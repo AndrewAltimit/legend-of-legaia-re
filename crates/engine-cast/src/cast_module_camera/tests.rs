@@ -556,6 +556,49 @@ fn aluru_frames_the_victim_then_its_creature() {
     assert_eq!(arm4.focus[0], (half(sin) - i32::from(s.victim.x)) as i16);
 }
 
+/// Arm 15's cut frames the creature where its clip has carried it, not the
+/// seat arm 4 stood it on (the `0x8E` recording: focus `(11, -2763)` off a
+/// seat at `(30, -2307)`).
+#[test]
+fn aluru_cuts_on_the_creature_s_live_pair() {
+    let at = |x, z| ModuleSeat {
+        x,
+        y: 0,
+        z,
+        facing: 13,
+    };
+    let mut st = ModuleCamState {
+        creature: Some(at(30, -2307)),
+        creature_live: Some(at(11, -2763)),
+        ..Default::default()
+    };
+    let cut = aluru_direct(&mut st, 15, seats());
+    let mut d = cut;
+    for _ in 0..4 {
+        if d.shot.is_some() {
+            break;
+        }
+        d = aluru_direct(&mut st, 15, seats());
+    }
+    let shot = d.shot.expect("the spent word cuts");
+    assert_eq!((shot.focus[0], shot.focus[2]), (-11, 2763));
+}
+
+/// PROT 0910's arm 3 stands the creature's clip on its park frame on every
+/// pass, the one that leaves the arm included, and stores the node's radius.
+#[test]
+fn swordie_s_streak_arm_holds_the_creature_on_its_park_frame() {
+    let mut st = ModuleCamState::default();
+    for phase in [2, 3, 3, 3] {
+        st.creature_seek = None;
+        st.creature_radius = None;
+        swordie_direct(&mut st, phase, seats());
+        let want = (phase == 3).then_some(SWORDIE_STREAK_CURSOR);
+        assert_eq!(st.creature_seek, want, "arm {phase}");
+        assert_eq!(st.creature_radius.is_some(), phase == 3);
+    }
+}
+
 /// Aluru's chain reaches `0xFF` on both paths: the damage path steps
 /// through arms `0x12`, `0x13` and `0x14`, the kill path leaves `0x13` for
 /// `0xFF`. The band word grows `scalar` a tick, so arm `0x12` lasts until it

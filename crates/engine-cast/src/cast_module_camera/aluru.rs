@@ -245,7 +245,10 @@ pub fn aluru_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) -
     let (sin, cos) = trig12(h);
     let p = MODULE_DRAIN_PER_TICK;
     let s = SPEED_SCALAR;
-    let creature = st.creature.unwrap_or_default();
+    // The creature's live pair (`lhu v0,0x34(s2)` / `lhu v1,0x38(s2)`, as at
+    // `0x801F7B80..0x801F7B90`), not the seat arm 4 stood it on: clip 1's root
+    // motion backs it some `450` units off by arm 15's cut.
+    let creature = st.creature_live.or(st.creature).unwrap_or_default();
     let f = i32::from(creature.facing);
     let on_creature = focus_on(creature);
     let on_victim = focus_on(v);

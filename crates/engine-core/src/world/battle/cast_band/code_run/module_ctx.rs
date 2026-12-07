@@ -334,14 +334,15 @@ impl World {
     ) -> Option<legaia_engine_cast::cast_module_camera::ArmDirection> {
         let direct = legaia_engine_cast::cast_module_camera::module_director(entry)?;
         let latched = self.casting.module_cam.victim_slot?;
-        // A seat owed to a later arm still holds the pass for the next arm's
-        // first tick.
+        // A seat owed to a later arm is no part of this pass: Orb's arm 2 makes
+        // its four calls behind the star swarm's on one pass, the creature an
+        // arm away, and the `0x89` recording's star has spun once on the row
+        // that seats it. Held for the next arm's first tick, the four ran a
+        // pass behind.
         let seating = match self.casting.summon_seat_owed {
             Some((arm, spell, at)) => {
-                if !legaia_engine_battle_loop::module_seat_arm::seat_due(Some(entry), arm, phase) {
-                    return None;
-                }
-                Some((spell, at))
+                legaia_engine_battle_loop::module_seat_arm::seat_due(Some(entry), arm, phase)
+                    .then_some((spell, at))
             }
             None => self.casting.pending_summon_spawn,
         };
