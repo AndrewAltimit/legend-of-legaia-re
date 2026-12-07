@@ -100,6 +100,9 @@ navigation logic depends on the GPU backend.
   state `0x3C`) and the art-name banner's measured centring (`FUN_8004C650`).
 - `prize_exchange` - the casino prize-exchange sub-screen (`0x20`,
   `FUN_801DC1CC`), drawn while a `PrizeExchangeSession` owns the pad.
+- `prompt_words` - the pad buttons the port's own screens name, put as the
+  player's key or the last pressed controller's button (`set_prompt_source`,
+  from each host's `Mapping::prompt_label`).
 - `muscle_dome_hud` - the PROT 0977 arena overlay's HUD primitive layer: a
   table-driven textured-Gouraud-quad emitter plus the decimal readout on it.
 - `dialog_reading_box` - the field dialog reading box's text rows: the draw
