@@ -630,7 +630,8 @@ link rather than per pixel (`Renderer::set_field_prim_order`, `prim_mean_depth` 
 the vertex stage). Retail has no depth buffer, and three rules set the link:
 
 - A primitive links at the mean `SZ` of its corners (`mfc2 s2, OTZ` / `andi s2,
-  s2, 0xFFFC` / `addu s2, s2, t0` in `FUN_80043B58`).
+  s2, 0xFFFC` / `addu s2, s2, t0` in `FUN_80043B58`), a corner behind the eye
+  counting as `0`.
 - A primitive of a draw whose colour word carries `0x10000000` links at its
   farthest corner, the banks' max of `SZ0..SZ3` (`FUN_80045194` at
   `0x800452AC..0x800452F8`). The word comes from an object record's flag `0x800`

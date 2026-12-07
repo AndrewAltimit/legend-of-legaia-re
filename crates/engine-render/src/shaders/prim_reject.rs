@@ -104,14 +104,16 @@ fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>,
         return clip;
     }
     let m = u.mvp;
-    let w0 = (m * vec4<f32>(c0.xyz, 1.0)).w;
-    let w1 = (m * vec4<f32>(c1, 1.0)).w;
-    let w2 = (m * vec4<f32>(c2, 1.0)).w;
+    // Each corner as the GTE's `SZ` holds it: a corner behind the eye counts
+    // as `0`, not as a negative depth.
+    let w0 = max((m * vec4<f32>(c0.xyz, 1.0)).w, 0.0);
+    let w1 = max((m * vec4<f32>(c1, 1.0)).w, 0.0);
+    let w2 = max((m * vec4<f32>(c2, 1.0)).w, 0.0);
     var w = w0 + w1 + w2;
     var far = max(max(w0, w1), w2);
     var n = 3.0;
     if (c0.w > 3.5) {
-        let w3 = (m * vec4<f32>(c3, 1.0)).w;
+        let w3 = max((m * vec4<f32>(c3, 1.0)).w, 0.0);
         w = w + w3;
         far = max(far, w3);
         n = 4.0;

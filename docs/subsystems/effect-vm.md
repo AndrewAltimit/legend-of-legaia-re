@@ -606,6 +606,12 @@ part:
 
 Its builder is SCUS code, so unlike the ribbon it draws in every mode.
 
+With a texture mode other than `0` the quad is an `FT4`, which PCSX-Redux walks
+whole where it splits a `GT4`. The arm tags it so (`TSB_FLAT_QUAD_BIT`) for the
+[capture rule](renderer-port.md#the-native-target). The Genesis Tree's revival
+sheets (`map01_tree_revival_cutscene`, code `0x2E`, CLUT `0x774A`, up to `300`
+pixels wide) are the case: `.971` by triangles, `.986` by the walk.
+
 **A bank-3 colour word splits the quad.** The quad goes out as a gouraud `GT4`
 (kind 19) when its texture mode `(+0x9E >> 3) & 7` is `0`, and the prim
 dispatcher `FUN_80043390` sends a colour word with mode bit `0x20` to handler

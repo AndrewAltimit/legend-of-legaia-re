@@ -619,14 +619,15 @@ float primMeanW(mat4 m, float vw) {
     return vw > 0.0 ? max(vw - 320.0 / 6.0, 1.0) : -1.0;
   }
   if (a_prim_c0.w < 2.5) return -1.0;
-  float w0 = (m * vec4(a_prim_c0.xyz, 1.0)).w;
-  float w1 = (m * vec4(a_prim_c1, 1.0)).w;
-  float w2 = (m * vec4(a_prim_c2, 1.0)).w;
+  /* Each corner as the GTE's SZ holds it: one behind the eye counts as 0. */
+  float w0 = max((m * vec4(a_prim_c0.xyz, 1.0)).w, 0.0);
+  float w1 = max((m * vec4(a_prim_c1, 1.0)).w, 0.0);
+  float w2 = max((m * vec4(a_prim_c2, 1.0)).w, 0.0);
   float sum = w0 + w1 + w2;
   float far = max(max(w0, w1), w2);
   float n = 3.0;
   if (a_prim_c0.w > 3.5) {
-    float w3 = (m * vec4(a_prim_c3, 1.0)).w;
+    float w3 = max((m * vec4(a_prim_c3, 1.0)).w, 0.0);
     sum += w3;
     far = max(far, w3);
     n = 4.0;
