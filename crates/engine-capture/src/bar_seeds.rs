@@ -49,6 +49,10 @@ pub struct BarSeed {
     /// The Spirit gauge `+0x170` of a body whose size follows it (Dohati's,
     /// `World::tick_dohati_growth`); `None` keeps the engine's.
     pub gauge: Option<u16>,
+    /// A monster seat a split added before the capture, whose display name
+    /// the fight's formation does not give
+    /// ([`legaia_engine_battle_vm::battle_action::SplitName`]).
+    pub split_name: legaia_engine_battle_vm::battle_action::SplitName,
 }
 
 /// The status-word bits a seed carries over: the ailments the engine tracks
@@ -157,6 +161,7 @@ pub fn apply_bar_seeds(world: &mut legaia_engine_core::world::World, seeds: &[Ba
         if let Some(k) = s.init_key {
             a.battle.init_key = k;
         }
+        a.battle.split_name = s.split_name;
         if let Some(g) = s.gauge {
             a.battle.spirit_gauge = g;
         }
@@ -177,9 +182,10 @@ pub fn apply_bar_seeds(world: &mut legaia_engine_core::world::World, seeds: &[Ba
     }
 }
 
-/// `slot:hp:mp[:x:z[:facing]][:d<lanes>][:s<status>][:k[<key>]][:m<max>][:g<gauge>][:v],...` for
+/// `slot:hp:mp[:x:z[:facing]][:d<lanes>][:s<status>][:k[<key>]][:m<max>][:g<gauge>][:v][:p|:l],...` for
 /// `LEGAIA_BATTLE_BARS`.
 pub fn bar_seeds_to_env(seeds: &[BarSeed]) -> String {
+    use legaia_engine_battle_vm::battle_action::SplitName;
     seeds
         .iter()
         .map(|s| {
@@ -213,10 +219,15 @@ pub fn bar_seeds_to_env(seeds: &[BarSeed]) -> String {
                 Some(g) => format!("{head}:g{g}"),
                 None => head,
             };
-            if s.heal_latch {
+            let head = if s.heal_latch {
                 format!("{head}:v")
             } else {
                 head
+            };
+            match s.split_name {
+                SplitName::Formation => head,
+                SplitName::Cloned => format!("{head}:p"),
+                SplitName::Divided => format!("{head}:l"),
             }
         })
         .collect::<Vec<_>>()
@@ -225,9 +236,15 @@ pub fn bar_seeds_to_env(seeds: &[BarSeed]) -> String {
 
 /// The inverse of [`bar_seeds_to_env`]; malformed entries are skipped.
 pub fn bar_seeds_from_env(v: &str) -> Vec<BarSeed> {
+    use legaia_engine_battle_vm::battle_action::SplitName;
     v.split(',')
         .filter_map(|e| {
             let e = e.trim();
+            let (e, split_name) = match (e.strip_suffix(":p"), e.strip_suffix(":l")) {
+                (Some(head), _) => (head, SplitName::Cloned),
+                (_, Some(head)) => (head, SplitName::Divided),
+                _ => (e, SplitName::Formation),
+            };
             let (e, heal_latch) = match e.strip_suffix(":v") {
                 Some(head) => (head, true),
                 None => (e, false),
@@ -282,6 +299,7 @@ pub fn bar_seeds_from_env(v: &str) -> Vec<BarSeed> {
                 init_key,
                 heal_latch,
                 gauge,
+                split_name,
             })
         })
         .collect()

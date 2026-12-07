@@ -955,6 +955,15 @@ pub fn capture_director_seats_all(prot_entry: u32, body: Option<u32>) -> bool {
         {
             true
         }
+        // The split body (`0x801F78B8`, Divide and Clone) makes no spawn call
+        // at all: its eight `jal`s are a cue, two shots, the seat installer,
+        // the display node, two string edits and the coin. Glare seats its
+        // sphere on arm 0. Paged whole, the cell drew Mystic Shield's sphere,
+        // floor ring and light shafts over the splitting monster.
+        940 => matches!(
+            body,
+            Some(crate::cast_arm_ticks::GLARE_DIVIDE_SPLIT_TICK | super::GLARE_BODY)
+        ),
         964 => true,
         963 => body == Some(super::GENOCIDAL_CANNON_BODY),
         947 | 948 => true,
@@ -1009,7 +1018,10 @@ pub fn capture_spawns_per_arm(prot_entry: u32, body: Option<u32>) -> bool {
             body,
             Some(super::SHADOW_BREAK_BODY | super::ROLLING_FLARE_BODY)
         ),
-        940 => matches!(body, Some(0x801F_7240 | super::GLARE_BODY)),
+        940 => matches!(
+            body,
+            Some(0x801F_7240 | super::GLARE_BODY | crate::cast_arm_ticks::GLARE_DIVIDE_SPLIT_TICK)
+        ),
         944 => matches!(body, Some(0x801F_6A04 | super::CURSE_ALL_BODY)),
         946..=949 => true,
         945 => matches!(
@@ -1239,6 +1251,7 @@ pub fn capture_arm_spawns_for(prot_entry: u32, phase: u8, action: u8) -> &'stati
         // sphere on arm 0 alone.
         (940, 0) if action == GLARE_ACTION => &E940_GLARE_0,
         (940, _) if action == GLARE_ACTION => &[],
+        (940, _) if matches!(action, 0x50 | 0xAE) => &[],
         // PROT 0943's per-arm tables are Lapis Wave's.
         (943, _) if action != 0xB5 => &[],
         // PROT 0956's per-arm tables are Water Hazard's.

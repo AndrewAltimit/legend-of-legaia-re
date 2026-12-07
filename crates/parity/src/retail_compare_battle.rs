@@ -529,6 +529,9 @@ pub struct RetailBattle {
     /// (`legaia_engine_battle_vm::battle_impact_fx::dohati_growth`); `None`
     /// in any other formation.
     pub dohati_gauge: Option<u16>,
+    /// How each monster seat's display name `+0x1BC` was composed: a seat a
+    /// split added reads unlike one the formation seated.
+    pub split_names: Vec<legaia_engine_battle_vm::battle_action::SplitName>,
     /// Vsyncs the two passes the displayed frame lags by spanned, each on
     /// its own step ([`display_pass_steps`]).
     pub display_pass_lag: u16,

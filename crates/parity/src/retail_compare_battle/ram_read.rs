@@ -1511,6 +1511,7 @@ impl RetailBattle {
             effect_masters_ram: retail_effect_masters_ram(ram),
             ghost_ring: retail_ghost_ring(ram, party_count, monster_count),
             backdrop_slot_1_yaw: game_anchors::u16_at(ram, BACKDROP_SLOT_1_YAW),
+            split_names: split_names(ram, &monster_ids),
             monster_ids,
             seat_chars: (0..u32::from(party_count))
                 .map(|s| game_anchors::u8_at(ram, SEAT_CHARS + s))
@@ -2131,6 +2132,41 @@ fn retail_arts_list(ram: &[u8], ctx: u32) -> Option<(u8, u8)> {
 const ARRIVAL_COLUMN_RECORD: u32 = 0x801F_72D0;
 /// The evolved Cort's formation head (`0x8007BD0C`).
 const ARRIVAL_FORMATION_HEAD: u8 = 0xB5;
+
+/// [`RetailBattle::split_names`] off the display names: a seat that shares
+/// the nearest earlier twin's name whole was cloned, and one lettered behind
+/// a twin still on the plain name was divided off it (the installer letters
+/// both of a pair the formation seats together).
+fn split_names(ram: &[u8], ids: &[u8]) -> Vec<legaia_engine_battle_vm::battle_action::SplitName> {
+    use legaia_engine_battle_vm::battle_action::SplitName;
+    let name = |m: usize| -> Vec<u8> {
+        let a = game_anchors::u32_at(ram, ACTOR_TABLE + (3 + m as u32) * 4);
+        if !in_ram(a) {
+            return Vec::new();
+        }
+        (0..0x1Cu32)
+            .map(|i| game_anchors::u8_at(ram, a + 0x1BC + i))
+            .take_while(|&b| b != 0)
+            .collect()
+    };
+    (0..ids.len())
+        .map(|i| {
+            let Some(j) = (0..i).rev().find(|&j| ids[j] == ids[i] && ids[i] != 0) else {
+                return SplitName::Formation;
+            };
+            let (own, twin) = (name(i), name(j));
+            if own.is_empty() || twin.is_empty() {
+                SplitName::Formation
+            } else if own == twin {
+                SplitName::Cloned
+            } else if own.len() > twin.len() && own.starts_with(&twin) {
+                SplitName::Divided
+            } else {
+                SplitName::Formation
+            }
+        })
+        .collect()
+}
 
 /// The evolved Cort's arrival columns as the displayed frame holds them,
 /// once PROT 0968 has handed the fight back: the drop's column waits out

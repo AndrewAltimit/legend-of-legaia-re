@@ -335,6 +335,26 @@ impl ActorFlags {
     }
 }
 
+/// What the display name `+0x1BC` of a seat went through on its way in. The
+/// seat installer `FUN_80054CB0` letters a seat against the nearest earlier
+/// one of the same monster id; what differs is a seat the split (PROT 0940,
+/// `FUN_801F78B8`) adds during an action.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SplitName {
+    /// Seated with the formation: the installer letters the pair `A` / `B`.
+    #[default]
+    Formation,
+    /// Added by Divide (`0x50`). The installer runs with `ctx[+7]` raised and
+    /// so leaves the earlier seat's name alone (`bne v0,zero` at
+    /// `0x800550BC`): a lone monster keeps its plain name and the newcomer
+    /// takes ` B`.
+    Divided,
+    /// Added by Clone (`0xAE`), whose arm then cuts the newcomer's name at
+    /// the caster's own length (`0x801F80FC..0x801F8120`): both halves read
+    /// the same.
+    Cloned,
+}
+
 /// Per-actor state read or written by `FUN_801E295C`.
 ///
 /// Field naming uses the byte-offset convention from `docs/subsystems/battle-action.md`
@@ -546,6 +566,9 @@ pub struct BattleActor {
     /// inflictors reset it to `0x1000`. `FUN_80050120` arm 0 drains it by
     /// `0x20` per frame back to `0` once the colour word has eased neutral.
     pub render_blend: u32,
+    /// How this seat's display name `+0x1BC` was composed, when PROT 0940's
+    /// split built the seat mid-fight ([`SplitName`]).
+    pub split_name: SplitName,
     /// `+0x226` - the additive fade the tint pass reads (`0x8004AD0C`),
     /// written only by the per-art attack camera's art `0x1A` arms.
     pub additive_fade: u8,

@@ -167,6 +167,7 @@ impl RetailBattle {
                     init_key: None,
                     heal_latch: false,
                     gauge: None,
+                    split_name: Default::default(),
                 })
             })
             .collect()

@@ -36,21 +36,56 @@ pub fn monster_name(world: &legaia_engine_core::world::World, slot: u8) -> Strin
     let Some(name) = catalog(slot as usize) else {
         return format!("M{}", (slot as usize).saturating_sub(pc) + 1);
     };
-    // The actor's display payload `+0x1BC` carries an instance letter when
-    // the formation seats the same monster more than once (`Skeleton A`,
-    // `Gilium Lv3 A`), lettered over the seated slots so a twin dying does
-    // not re-letter the survivor - the same rule the target rows use.
-    let twins: Vec<usize> = (pc..pc + legaia_engine_battle::target_picker::FORMATION_SLOTS)
-        .filter(|&s| {
-            world.actors.get(s).is_some_and(|a| a.battle.max_hp != 0)
-                && catalog(s).as_deref() == Some(name.as_str())
-        })
-        .collect();
-    if twins.len() < 2 {
+    let Some(ordinal) = (slot as usize).checked_sub(pc) else {
         return name;
+    };
+    match seat_letters(world, pc).get(ordinal).copied().flatten() {
+        Some(letter) => format!("{name} {}", letter as char),
+        None => name,
     }
-    let ordinal = twins.iter().position(|&s| s == slot as usize).unwrap_or(0) as u8;
-    format!("{name} {}", (b'A' + ordinal) as char)
+}
+
+/// The instance letter each monster seat's display name `+0x1BC` carries
+/// (`Skeleton A`, `Gilium Lv3 A`), over the seated slots dead or alive, so a
+/// twin dying does not re-letter the survivor.
+///
+/// The seat installer walks back to the nearest earlier seat of the same
+/// monster id (`0x80055000..0x80055144`). If neither name is lettered yet the
+/// newcomer takes `B` and the earlier one `A` - except during an action,
+/// when the earlier name is left as it is. Past that the newcomer takes the
+/// earlier letter plus one. Seat `4` returns before any of it
+/// (`0x80054D60`).
+///
+/// REF: FUN_80054CB0, FUN_801F78B8
+fn seat_letters(
+    world: &legaia_engine_core::world::World,
+    pc: usize,
+) -> [Option<u8>; legaia_engine_battle::target_picker::FORMATION_SLOTS] {
+    use legaia_engine_battle_vm::battle_action::SplitName;
+    const SLOTS: usize = legaia_engine_battle::target_picker::FORMATION_SLOTS;
+    let seat = |i: usize| {
+        let a = world.actors.get(pc + i).filter(|a| a.battle.max_hp != 0)?;
+        Some((a.battle_monster_id?, a.battle.split_name))
+    };
+    let mut letters = [None; SLOTS];
+    for i in 1..SLOTS {
+        let Some((id, split)) = seat(i) else {
+            continue;
+        };
+        let Some(j) = (0..i).rev().find(|&j| seat(j).is_some_and(|s| s.0 == id)) else {
+            continue;
+        };
+        if letters[j].is_none() {
+            match split {
+                SplitName::Formation => letters[j] = Some(b'A'),
+                SplitName::Divided => {}
+                // Cut back to the plain name's length.
+                SplitName::Cloned => continue,
+            }
+        }
+        letters[i] = Some(letters[j].map_or(b'B', |l| l + 1));
+    }
+    letters
 }
 
 /// Any actor's display name by slot.

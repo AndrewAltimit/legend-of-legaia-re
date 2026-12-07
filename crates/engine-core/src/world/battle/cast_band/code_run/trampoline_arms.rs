@@ -298,6 +298,7 @@ impl World {
         caster_slot: u8,
         split: &legaia_engine_cast::cast_arm_ticks::GlareDivideSplit,
     ) -> bool {
+        use legaia_engine_battle_vm::battle_action::SplitName;
         use legaia_engine_cast::cast_arm_ticks::{
             SPLIT_CLONE_ACTION, SPLIT_CLONE_CATEGORY, SPLIT_CLONE_COLOUR, SPLIT_WEAK_AGL,
             SplitWeakened,
@@ -339,6 +340,12 @@ impl World {
         // record until this pass's write-back) does not carry over.
         clone.battle.render_flag = 0;
         clone.battle.render_color = SPLIT_CLONE_COLOUR;
+        // Only `0xAE` throws the coin, behind the branch that also cuts the
+        // newcomer's name back (`bne v1,v0` at `0x801F80F4`).
+        clone.battle.split_name = match split.weakened {
+            Some(_) => SplitName::Cloned,
+            None => SplitName::Divided,
+        };
         clone.battle.init_key = 0;
         clone.battle.action_category = SPLIT_CLONE_CATEGORY;
         if let Some(p) = clone.battle.params.first_mut() {

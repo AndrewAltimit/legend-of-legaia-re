@@ -703,6 +703,10 @@ pub fn run_engine_battle(
                         == usize::from(engine_seat(battle.active_actor, battle.party_count))
                         && (battle.heal_gate_passed() || battle.caster_latch_raised()),
                     gauge: battle.dohati_gauge.filter(|_| slot == pc),
+                    split_name: slot
+                        .checked_sub(pc)
+                        .and_then(|m| battle.split_names.get(m).copied())
+                        .unwrap_or_default(),
                 })
             })
             .collect::<Vec<_>>()
