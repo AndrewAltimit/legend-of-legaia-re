@@ -30,6 +30,7 @@ pub mod battle_fx;
 pub mod battle_value_readout;
 // --- end lane B ---
 mod battle_item;
+pub mod cast_pace_hint;
 pub mod dev_menu;
 pub mod expansion_modes;
 pub mod field_frame;

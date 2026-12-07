@@ -72,7 +72,7 @@ const SKIP_POINTS: &[(u8, u8, u16)] = &[
     (0x9A, 19, 26),   // Palma: the last blow
     (0x9B, 18, 56),   // Mule: the last blow
     (0x9C, 10, 249),  // Horn: the heal
-    (0x9D, 30, 186),  // Jedo
+    (0x9D, 28, 0),    // Jedo: ahead of the body's shatter, which leads the HP store
     (0x9E, 21, 0),    // Meta: the last blow
     (0x9F, 18, 88),   // Terra: the last blow
     (0xA0, 23, 85),   // Ozma: the closing four
@@ -186,9 +186,7 @@ mod tests {
             let hit = crate::cast_module_camera::module_profile(entry)
                 .and_then(|m| m.hit_arm)
                 .expect("hit arm");
-            // Jedo's hit lands on the exit of the arm past the named one.
-            let last = if spell == 0x9D { hit + 1 } else { hit };
-            assert!(p.arm <= last, "{spell:#04x}: {p:?} past hit arm {hit}");
+            assert!(p.arm <= hit, "{spell:#04x}: {p:?} past hit arm {hit}");
         }
     }
 }

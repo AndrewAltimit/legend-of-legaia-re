@@ -1106,6 +1106,7 @@
     "engine-capture",
     "engine-core",
     "engine-scene-host",
+    "engine-screens",
     "engine-session",
     "engine-shell",
     "parity",
@@ -2599,6 +2600,7 @@
    "deps": [
     "engine-battle",
     "engine-battle-hud",
+    "engine-battle-loop",
     "engine-battle-menus",
     "engine-battle-vm",
     "engine-camera",
@@ -2637,6 +2639,7 @@
     "battle_command",
     "battle_fx",
     "battle_value_readout",
+    "cast_pace_hint",
     "dev_menu",
     "expansion_modes",
     "field_frame",

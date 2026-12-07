@@ -283,7 +283,13 @@ impl PlayWindowApp {
         let Some(rec) = slot.as_mut() else {
             return;
         };
-        let ticks = self.tick_no.saturating_sub(rec.last_tick);
+        // Filming the cast speed controls, a redraw is one 1/60 s of sound
+        // however many ticks it ran.
+        let ticks = if crate::window::run::diag_cast_pace() {
+            1
+        } else {
+            self.tick_no.saturating_sub(rec.last_tick)
+        };
         if ticks == 0 {
             return;
         }

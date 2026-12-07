@@ -102,8 +102,8 @@ struct Live {
     /// cuts the message it holds): presses are its own there.
     closing: bool,
     standing: u8,
-    /// Further ticks this display step has run.
-    extra: u8,
+    /// The tick that ran was a doubled step's second.
+    second: bool,
 }
 
 /// What the sound does about a tick.
@@ -152,13 +152,12 @@ impl CastPace {
             .then_some(CastPaceSound::Resume)
     }
 
-    /// A display step's fresh presses, ahead of its tick. Only a press made
+    /// A tick's fresh presses, ahead of it. Only a press made
     /// while the cast is already under way counts: the one that confirmed
     /// the command came before it, and a button held from then makes no
     /// fresh press.
     pub fn press(&mut self, edge: u16) -> Option<CastPaceSound> {
         let live = self.live.as_mut()?;
-        live.extra = 0;
         if live.skip != Skip::Idle || live.closing {
             return None;
         }
@@ -210,8 +209,8 @@ impl CastPace {
         let felled = live.observe(v);
         match live.skip {
             Skip::Idle => {
-                let more = live.double && live.extra == 0;
-                live.extra = u8::from(more);
+                let more = live.double && !live.second;
+                live.second = more;
                 (more, None)
             }
             Skip::Closing(n) if n + 1 < SKIP_CLOSE_STEPS && !live.landed => {
@@ -267,6 +266,11 @@ impl CastPace {
         self.live.is_some()
     }
 
+    /// Whether the cast runs at double speed.
+    pub fn doubled(&self) -> bool {
+        self.live.is_some_and(|l| l.double)
+    }
+
     /// Whether a skip pressed now would be taken.
     pub fn can_skip(&self) -> bool {
         self.live
@@ -317,7 +321,7 @@ impl Live {
             landed: false,
             closing: false,
             standing: v.standing,
-            extra: 0,
+            second: false,
         }
     }
 

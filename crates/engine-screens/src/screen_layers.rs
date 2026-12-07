@@ -71,6 +71,9 @@ pub struct HostScreenPrims {
     /// An in-world golf round's or race's pieces (balls, cup, aim arrow,
     /// bodies, trails), `HostView::pack_mode_world_prims`.
     pub pack_mode_world: Vec<ScreenPrim>,
+    /// How black a skipped cast's dip is, `0.0..=1.0`
+    /// (`CastPace::curtain`).
+    pub cast_curtain: f32,
 }
 
 /// One frame of the PROT-0900 screen-effect widget family as screen
@@ -179,6 +182,7 @@ pub fn compose_screen_prims(
         world_map_markers,
         world_map_sky,
         pack_mode_world,
+        cast_curtain,
     } = host;
 
     // A run-rules screen (the New Game rules, the Boss Rush intermission or
@@ -293,6 +297,10 @@ pub fn compose_screen_prims(
     // A shop opening's fade to black, then the pause menu's wipe.
     if let Some(level) = menu.shop_fade_level() {
         over.push(level_fade(level));
+    }
+    // A skipped cast's dip to black, over the HUD.
+    if cast_curtain > 0.0 {
+        over.push(level_fade((cast_curtain.min(1.0) * 255.0).round() as u8));
     }
     if let Some(level) = pause_wipe {
         over.extend(pause_curtain(level));
@@ -439,6 +447,7 @@ mod tests {
             world_map_markers: tag(110),
             world_map_sky: tag(111),
             pack_mode_world: tag(112),
+            cast_curtain: 0.0,
         };
         let (under, over) = compose_screen_prims(&w, &menu, None, host);
         // A readout prim deeper than bucket 0 (the popups' bucket 1) stays

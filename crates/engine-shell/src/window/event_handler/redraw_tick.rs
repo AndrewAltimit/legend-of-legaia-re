@@ -6,6 +6,12 @@ use super::super::*;
 use super::redraw::tick_menu_runtime_session;
 use legaia_engine_session::TickOwner;
 
+/// How long a frame may run a skipped cast's undrawn ticks before it draws;
+/// the rest of the skip goes on in the next. Longer than a display frame on
+/// purpose: the picture is black, so a dropped frame costs nothing and a
+/// short black does.
+const CAST_SKIP_FRAME_TIME: std::time::Duration = std::time::Duration::from_millis(40);
+
 impl PlayWindowApp {
     /// Drain this redraw's sim ticks (the shared `frame_step::SimStepper`
     /// rule, or one tick under a `--screenshot` capture), ending a finished
@@ -225,6 +231,7 @@ impl PlayWindowApp {
             self.prev_pad = held_pad;
         }
         let mut first_tick = true;
+        let frame_start = std::time::Instant::now();
         for _ in 0..run_ticks {
             // A phase-gated capture stops ticking the frame its phase is
             // reached, so the frame drawn is that one and not up to three
@@ -261,6 +268,16 @@ impl PlayWindowApp {
             // the pause menu) returns before its tail, so it moves no NPC
             // clip: the players step in the tail's `drain_anim_cues`.
             self.sim_tick();
+            // The cast speed controls: a doubled cast runs a second tick
+            // this step, a skipped one as many as the frame has time for.
+            while self
+                .session
+                .cast_pace_again(frame_start.elapsed() < CAST_SKIP_FRAME_TIME)
+            {
+                self.pad = held_pad;
+                self.tick_no += 1;
+                self.sim_tick();
+            }
         }
         // The tap was one tick held; the word the key events maintain is
         // the keyboard's held set again (the controller's word stays in
@@ -285,6 +302,19 @@ impl PlayWindowApp {
         if self.screenshot.is_some() {
             self.pad_taps.clear();
         }
+    }
+
+    /// Hand the tick's fresh presses to the cast speed controls
+    /// (`BootSession::cast_pace_press`), which are the player's: a scripted
+    /// run counts its ticks, and a multiplayer room's peers wait on one a
+    /// step.
+    fn step_cast_pace_press(&mut self, edge: u16) {
+        let held = (self.screenshot.is_some() && !crate::window::run::diag_cast_pace())
+            || self.netplay.is_some()
+            || self.boot_ui.is_active();
+        self.session
+            .set_cast_pace(self.options_state.cast_speed_controls, held);
+        self.session.cast_pace_press(edge);
     }
 
     /// The wipe has spawned the pause menu: the boot-UI arm owns the frame,
@@ -326,6 +356,7 @@ impl PlayWindowApp {
         // A Boss Rush's stage entries and screens, an ironman run's card.
         self.poll_run_rules();
         let pressed_edge = self.pad & !self.prev_pad;
+        self.step_cast_pace_press(pressed_edge);
         // The tick's owner, in the order both play hosts share
         // (`BootSession::claim_tick`): the window's boot UI (title, save
         // select, options, the spawned pause menu, the party-wipe hold); the

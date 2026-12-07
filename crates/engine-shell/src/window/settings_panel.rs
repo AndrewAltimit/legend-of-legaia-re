@@ -30,7 +30,7 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *Original game only*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS: [OptionRow; 63] = [
+pub(super) const SETTINGS_ROWS: [OptionRow; 64] = [
     OptionRow::Preset,
     OptionRow::Picture,
     OptionRow::Fullscreen,
@@ -62,6 +62,7 @@ pub(super) const SETTINGS_ROWS: [OptionRow; 63] = [
     OptionRow::ActionMovement,
     OptionRow::InstantControls,
     OptionRow::SkipLoadPauses,
+    OptionRow::CastSpeed,
     OptionRow::SmartMonsters,
     OptionRow::ArtsSavedList,
     OptionRow::HealNumerals,

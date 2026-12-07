@@ -234,6 +234,14 @@ fn apply_launch_toggles(
     switches
 }
 
+/// `LEGAIA_DIAG_CAST_PACE=1`: a `--screenshot` run takes the cast speed
+/// controls, for filming them off a `--pad-script`. Without it a scripted
+/// run ticks once a redraw whatever is pressed.
+pub(super) fn diag_cast_pace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("LEGAIA_DIAG_CAST_PACE").is_some())
+}
+
 /// Enter the launch scene: a `--resume-save` landing through the card-load
 /// path, an overworld through the world-map entry, anything else through the
 /// live field entry.

@@ -14,6 +14,7 @@ mod battle_spell_plate_disc;
 mod boss_approach_disc;
 mod boss_rush_disc;
 mod casino_floor_softlock;
+mod cast_pace_native;
 mod chapter1_boss_spine_oracle;
 mod chapter1_hub_breadth_oracle;
 mod chapter1_hub_depth_oracle;

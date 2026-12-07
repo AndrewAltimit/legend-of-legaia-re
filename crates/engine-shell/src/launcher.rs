@@ -1808,6 +1808,9 @@ pub enum OptionRow {
     PreciseMovement,
     ActionMovement,
     ReduceFlashing,
+    /// Cross speeds a long cast up, Triangle skips it
+    /// (`OptionsState::cast_speed_controls`).
+    CastSpeed,
     MasterVolume,
     /// Every sound off (`OptionsState::muted`, the play window's `F2`).
     Mute,
@@ -1850,7 +1853,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 64] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 65] = [
     (Some("Start here"), OptionRow::Preset),
     (None, OptionRow::Picture),
     (Some("Window"), OptionRow::Fullscreen),
@@ -1883,6 +1886,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 64] = [
     (None, OptionRow::ActionMovement),
     (None, OptionRow::InstantControls),
     (None, OptionRow::SkipLoadPauses),
+    (None, OptionRow::CastSpeed),
     (None, OptionRow::SmartMonsters),
     (None, OptionRow::ArtsSavedList),
     (None, OptionRow::HealNumerals),
@@ -2066,6 +2070,7 @@ impl OptionRow {
             Self::SfxVolume => "Sound effects volume",
             Self::MonoDownmix => "Mono output",
             Self::PauseOnFocusLoss => "Pause when not focused",
+            Self::CastSpeed => "Cast speed controls",
             Self::StickDeadZone => "Stick dead zone",
             Self::EntryPulse => "Living ground pulse",
             Self::SmoothMotion => "Smooth motion",
@@ -2212,6 +2217,10 @@ impl OptionRow {
             Self::StickDeadZone => {
                 "How far a controller's stick moves before it walks or moves a cursor. \
                  Higher ignores a worn stick's drift; lower answers a lighter push."
+            }
+            Self::CastSpeed => {
+                "During a magic cast, Cross doubles its speed and Triangle skips to just \
+                 before the hit. Damage and results are the same."
             }
             Self::PauseOnFocusLoss => {
                 "Hold the game and its music still while you are in another window. Off (the \
@@ -2447,6 +2456,7 @@ impl OptionRow {
             Self::SfxVolume => opts.sfx_volume.to_string(),
             Self::MonoDownmix => on_off(opts.downmix_mono),
             Self::PauseOnFocusLoss => on_off(opts.pause_on_focus_loss),
+            Self::CastSpeed => on_off(opts.cast_speed_controls),
             Self::StickDeadZone => format!("{}%", opts.stick_dead_zone),
             Self::EntryPulse => on_off(!s.switches.no_entry_pulse),
             Self::SmoothMotion => on_off(!s.switches.no_smooth_motion),
@@ -2697,6 +2707,7 @@ impl OptionRow {
             Self::SfxVolume => opts.sfx_volume = o.sfx_volume,
             Self::MonoDownmix => opts.downmix_mono = o.downmix_mono,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss = o.pause_on_focus_loss,
+            Self::CastSpeed => opts.cast_speed_controls = o.cast_speed_controls,
             Self::StickDeadZone => opts.stick_dead_zone = o.stick_dead_zone,
             Self::EntryPulse => w.no_entry_pulse = d.no_entry_pulse,
             Self::SmoothMotion => w.no_smooth_motion = d.no_smooth_motion,
@@ -2826,6 +2837,7 @@ impl OptionRow {
             Self::Mute => opts.muted ^= true,
             Self::MonoDownmix => opts.downmix_mono ^= true,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
+            Self::CastSpeed => opts.cast_speed_controls ^= true,
             Self::StickDeadZone => opts.step_stick_dead_zone(dir),
             Self::EntryPulse => s.switches.no_entry_pulse ^= true,
             Self::SmoothMotion => s.switches.no_smooth_motion ^= true,
@@ -4178,6 +4190,7 @@ mod tests {
             SfxVolume => "play-sfx-volume",
             MonoDownmix => "play-downmix-mono",
             PauseOnFocusLoss => "play-pause-on-blur",
+            CastSpeed => "play-cast-speed",
             StickDeadZone => "play-stick-dead-zone",
             EntryPulse => "play-entry-pulse",
             SmartMonsters => "play-smart-monsters",

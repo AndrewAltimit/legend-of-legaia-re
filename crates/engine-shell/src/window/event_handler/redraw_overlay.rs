@@ -548,6 +548,26 @@ impl PlayWindowApp {
                 _ => Vec::new(),
             }
         };
+        // The cast speed controls' hint, placed like a message window: at
+        // the foot of the frame, whatever the layout (the page's call too).
+        if let Some(hint) = self.session.cast_pace().hint() {
+            let label = |b: &str| self.mapping.prompt_label(b, self.last_pad);
+            let mut line = legaia_engine_screens::cast_pace_hint::cast_pace_hint_draws(
+                &self.font,
+                &hint,
+                label("Cross").as_deref(),
+                label("Triangle").as_deref(),
+                w,
+                h,
+            );
+            self.apply_ui_layout(
+                legaia_engine_ui::ui_layout::UiGroup::Dialogue,
+                w,
+                h,
+                &mut [&mut line],
+            );
+            hud.extend(line);
+        }
         OverlayDraws {
             hud,
             logo_draw_vec,
@@ -766,6 +786,7 @@ impl PlayWindowApp {
             // An in-world golf round's or race's pieces, through the same
             // `HostView::pack_mode_world_prims` kernel as the page.
             pack_mode_world: self.host_view().pack_mode_world_prims(),
+            cast_curtain: self.session.cast_pace().curtain(),
         };
         let (mut under, mut over) = legaia_engine_screens::screen_layers::compose_screen_prims(
             &self.session.host.world,
