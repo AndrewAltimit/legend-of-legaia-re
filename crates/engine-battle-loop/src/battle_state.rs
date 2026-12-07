@@ -1220,6 +1220,13 @@ pub struct BattleState {
     /// The retail frame time (hblanks) the step track names for the frame
     /// [`Self::pending_frame_step`] opens, handed on with it.
     pub pending_frame_cost: Option<u16>,
+    /// The census's price of the last closed pass's own work, in hblanks,
+    /// whatever table its step came from.
+    pub pass_own_work: Option<u16>,
+    /// Vsyncs the fight's passes have needed past their steps
+    /// (`World::close_pass_frame_cost`), for a drive read that is timed on
+    /// the wall clock.
+    pub late_vsyncs: u64,
     /// The retail frame time (hblanks) of the battle frame in flight, off a
     /// film's step track: where retail's drain keys the frame's ring cues. A
     /// harness seat.
@@ -2281,6 +2288,8 @@ impl BattleState {
             pending_frame_step_from: 0,
             retail_step_track: None,
             pending_frame_cost: None,
+            pass_own_work: None,
+            late_vsyncs: 0,
             retail_frame_cost: None,
             retail_rand_track: None,
             effect_walk_cost: 0,

@@ -418,6 +418,7 @@ impl World {
         // poll ratio was fitted over.
         let arm_census = census_line.filter(|_| self.toggles.battle_poly_frame_cost);
         let arm_census_leaf = census.filter(|_| self.toggles.battle_poly_frame_cost);
+        self.battle.pass_own_work = arm_census_leaf;
         let census = census.filter(|_| !table_kept);
         let poly = census.filter(|_| self.toggles.battle_poly_frame_cost);
         let poly_line = census_line
@@ -1520,6 +1521,16 @@ impl World {
         // (`battle-stage-camera.md`, the frame step). An arm table's step is
         // the cost retail's frames ran under the arm, pushed like any other.
         let span_cost = self.push_frame_cost(measured);
+        // A pass drains by the frame before's measure and lasts as long as its
+        // own work: one over a vsync's lines on a step of `1` takes two. The
+        // frame here keeps its step's length, so a read timed on the wall
+        // clock counts the rest (`World::step_sideband_passes`).
+        if let Some(work) = self.battle.pass_own_work {
+            let lines = legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC;
+            let step = u32::from(self.battle.frame_clock.step.max(1));
+            let late = u32::from(work).div_ceil(lines).saturating_sub(step);
+            self.battle.late_vsyncs += u64::from(late);
+        }
         // An arm table names the cost of the arm's own frames, which the push
         // above stored: the ring's step after it is the larger of the arm's and
         // what the passes before left, so a cheaper arm after a dear one runs

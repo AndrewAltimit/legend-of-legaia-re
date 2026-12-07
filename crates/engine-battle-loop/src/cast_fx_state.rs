@@ -870,7 +870,7 @@ pub struct SidebandTurnPasses {
     pub summon: bool,
     /// Vsyncs the next slot's read spends seeking ahead of its sectors.
     pub seek: u16,
-    /// A step track's late vsyncs as the read was issued
-    /// ([`crate::frame_clock::RetailStepTrack::late_vsyncs`]); `0` in play.
+    /// The late vsyncs counted as the read was issued
+    /// ([`crate::battle_state::BattleState::late_vsyncs`], or a step track's).
     pub issue_late: u64,
 }

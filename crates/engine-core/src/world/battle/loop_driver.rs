@@ -1148,8 +1148,14 @@ impl World {
     fn step_sideband_passes(&mut self, now: u64) {
         let xa_busy = self.audio.battle_xa_busy_frames != 0;
         let base = self.battle_ctx.summon_frame_idx;
+        // Over `5378` recorded passes under a read, every one the rule names
+        // late ran late; a turn's seed keeps the plain count.
         let track = self.battle.retail_step_track.as_ref();
-        let late = track.map_or(0, |t| t.late_vsyncs());
+        let late = match track.filter(|t| t.armed()) {
+            Some(t) => t.late_vsyncs(),
+            None => self.battle.late_vsyncs,
+        };
+        let tracked = track.is_some_and(|t| t.armed());
         let Some(st) = self.casting.sideband_turn_passes.as_mut() else {
             return;
         };
@@ -1177,7 +1183,11 @@ impl World {
                 }
                 if let (Some(o), Some(i)) = (older, st.issue)
                     && legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(
-                        o + late.saturating_sub(st.issue_late),
+                        o + if st.summon || tracked {
+                            late.saturating_sub(st.issue_late)
+                        } else {
+                            0
+                        },
                         i + u64::from(st.seek),
                     )
                 {
@@ -1550,6 +1560,35 @@ mod sideband_hold_tests {
         assert_eq!(w.casting.sideband_read_left, Some(1));
         w.tick_sideband_token();
         assert_eq!(w.battle_ctx.menu_open, 0);
+    }
+
+    /// A read is timed on the wall clock: a vsync a pass needed past its step
+    /// counts toward a summon's slot, and not toward a turn's.
+    #[test]
+    fn a_late_pass_brings_a_summon_slot_in_sooner() {
+        let landed = |summon: bool, late: u64| {
+            let mut w = World::new();
+            w.battle_ctx.menu_open = 1;
+            w.casting.sideband_turn_passes = Some(
+                legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
+                    slots_left: 1,
+                    request: 99,
+                    issue: Some(100),
+                    // The poll's pass stands `25` ticks past the issue, under
+                    // the read's `25.6` vsyncs.
+                    starts: [Some(127), Some(125)],
+                    summon,
+                    seek: 0,
+                    issue_late: 0,
+                },
+            );
+            w.battle.late_vsyncs = late;
+            w.step_sideband_passes(129);
+            w.battle_ctx.menu_open == 0
+        };
+        assert!(!landed(true, 0));
+        assert!(landed(true, 1));
+        assert!(!landed(false, 1));
     }
 
     /// Ticks from a summon invoke's pass to the first pass that opens with
