@@ -6,6 +6,7 @@
 use legaia_engine_minigame_scenes::minigame_state::MinigameState;
 use legaia_engine_ui::dance as ud;
 use legaia_render_kernels::screen_prim::ScreenPrim;
+use legaia_render_kernels::ui_tint::gouraud_row;
 
 /// The dance HUD's textured quads, off the seat's one predicate
 /// (`MinigameState::dance_hud_quads`: HUD up and page resident). Empty
@@ -328,11 +329,12 @@ pub struct HubSprite {
 /// [`muscle_hub_quads`] with the first visit's shade between the wall tiles
 /// and the screens drawn over them.
 ///
-/// - A hub quad's extent is the sprite-table emitters' inclusive `+ 1`.
+/// - A hub quad covers `[x0, x1)` by `[y0, y1)`, the GPU's fill rule on the
+///   packet's own corners, and its texels step from `u0` toward `u1` over that
+///   span: a wall tile is 128 pixels over `0..=127`, so one texel repeats.
 ///   The retail display is the 320x240 frame and the GPU clips to it; the
 ///   first visit's wall tiles run past it (three 128-wide columns, two
-///   128-high rows), so each draw is clipped here, its texel window shrunk
-///   with the same ratio.
+///   128-high rows), so each draw is clipped here.
 /// - A packet's vertical two-stop colour gradient (the course-title face's
 ///   record carries one) goes out as one draw per display row, each at the
 ///   Gouraud colour of its row and sampling the texel row the GPU steps to.
@@ -405,116 +407,112 @@ fn hub_quad_sprites(
         tpage: q.tpage,
         clut: q.clut,
     };
-    let dw = (i32::from(q.xy[1].0) - i32::from(q.xy[0].0) + 1).max(0) as u32;
-    let dh = (i32::from(q.xy[2].1) - i32::from(q.xy[0].1) + 1).max(0) as u32;
-    let sw = (i32::from(q.uv[1].0) - i32::from(q.uv[0].0) + 1).max(0) as u32;
-    let sh = (i32::from(q.uv[2].1) - i32::from(q.uv[0].1) + 1).max(0) as u32;
-    if dw == 0 || dh == 0 || sw == 0 || sh == 0 {
+    let ends = |a: (i16, i16), b: (i16, i16)| {
+        let (x, y) = (i32::from(a.0), i32::from(a.1));
+        (x, y, i32::from(b.0) - x, i32::from(b.1) - y)
+    };
+    let (dx, dy, dw, dh) = ends(q.xy[0], q.xy[3]);
+    let (u0, v0) = (i32::from(q.uv[0].0), i32::from(q.uv[0].1));
+    let (u1, v1) = (i32::from(q.uv[3].0), i32::from(q.uv[3].1));
+    if dw <= 0 || dh <= 0 || u1 < u0 || v1 < v0 {
         return Vec::new();
     }
+    // The display's part of each axis, in pixels from the quad's corner.
+    let (px0, px1) = ((-dx).max(0), dw.min(320 - dx));
+    let (py0, py1) = ((-dy).max(0), dh.min(240 - dy));
+    if px1 <= px0 || py1 <= py0 {
+        return Vec::new();
+    }
+    let columns = axis_runs(u0, u1, dw, px0..px1);
     // PSX texture modulation is `texel * c / 128`, with `c` the Gouraud
     // colour of the row: the per-vertex colours are a vertical two-stop
     // gradient, top corners to bottom corners.
-    let tint_at = |row: i64| -> [u8; 3] {
-        let span = (dh as i64 - 1).max(1);
+    let tint_at = |row: i32| -> [u8; 3] {
         std::array::from_fn(|k| {
-            let (a, b) = (i64::from(q.rgb[0][k]), i64::from(q.rgb[2][k]));
-            (a + (b - a) * row / span).clamp(0, 255) as u8
+            let (a, b) = (i32::from(q.rgb[0][k]), i32::from(q.rgb[2][k]));
+            gouraud_row(a, b, row, dh).clamp(0, 255) as u8
         })
     };
-    let (dx, dy) = (i64::from(q.xy[0].0), i64::from(q.xy[0].1));
-    let (x0, x1) = (dx.max(0), (dx + dw as i64).min(320));
-    let (y0, y1) = (dy.max(0), (dy + dh as i64).min(240));
-    if x1 <= x0 || y1 <= y0 {
-        return Vec::new();
-    }
-    let sx = i64::from(q.uv[0].0) + (x0 - dx) * sw as i64 / dw as i64;
-    let sy = i64::from(q.uv[0].1) + (y0 - dy) * sh as i64 / dh as i64;
-    let csw = ((x1 - x0) * sw as i64 / dw as i64).max(1) as u32;
-    let csh = ((y1 - y0) * sh as i64 / dh as i64).max(1) as u32;
-    let draws: Vec<HubSprite> = if q.rgb[0] != q.rgb[2] {
-        (y0..y1)
-            .map(|y| {
-                let row = y - dy;
-                let v = i64::from(q.uv[0].1) + row * sh as i64 / dh as i64;
-                HubSprite {
-                    source,
-                    dst: (x0 as i32, y as i32, (x1 - x0) as u32, 1),
-                    src: (sx as u32, v as u32, csw, 1),
-                    color: tint_at(row),
-                    abr,
-                }
+    let rows: Vec<AxisRun> = if q.rgb[0] != q.rgb[2] {
+        (py0..py1)
+            .map(|row| AxisRun {
+                at: row,
+                len: 1,
+                texel: gouraud_row(v0, v1, row, dh),
+                texels: 1,
             })
             .collect()
     } else {
-        vec![HubSprite {
-            source,
-            dst: (x0 as i32, y0 as i32, (x1 - x0) as u32, (y1 - y0) as u32),
-            src: (sx as u32, sy as u32, csw, csh),
-            color: tint_at(0),
-            abr,
-        }]
+        axis_runs(v0, v1, dh, py0..py1)
     };
-    draws.iter().flat_map(unit_runs).collect()
-}
-
-/// Most stretched runs an axis is split into by [`unit_runs`]; an axis that
-/// needs more (the title's zoom) stays one scaled draw.
-const UNIT_RUNS_MAX: usize = 3;
-
-/// One axis of a draw, `d` pixels over `s` texels, as the runs over which the
-/// centre-sampling rule `t(p) = floor((p + 1/2) * s / d)` steps one texel per
-/// pixel: `(pixel offset, texel offset, length)`. `None` when that takes
-/// more than [`UNIT_RUNS_MAX`] runs.
-fn axis_runs(d: u32, s: u32) -> Option<Vec<(u32, u32, u32)>> {
-    let t = |p: u32| ((2 * u64::from(p) + 1) * u64::from(s) / (2 * u64::from(d))) as u32;
-    let mut runs: Vec<(u32, u32, u32)> = Vec::new();
-    for p in 0..d {
-        let tp = t(p);
-        match runs.last_mut() {
-            Some((p0, t0, n)) if tp == *t0 + (p - *p0) => *n += 1,
-            _ => {
-                if runs.len() == UNIT_RUNS_MAX {
-                    return None;
-                }
-                runs.push((p, tp, 1));
-            }
-        }
-    }
-    Some(runs)
-}
-
-/// A draw whose texel window is one or two texels off its pixel extent
-/// (the emitters' inclusive `+ 1` stretches a 128-texel wall tile over 129
-/// pixels, the frame clip leaves 63 over 64) as one-texel-per-pixel draws,
-/// with the repeated texel the one the centre-sampling rule picks.
-///
-/// A stretch of that kind puts one pixel's sample exactly on a texel edge,
-/// and which side a rasteriser takes there is its own half-texel convention:
-/// the native window's sprite pass and the play page's screen-primitive pass
-/// differ, so each drew the wall's repeated column one texel apart. Deciding
-/// the repeat here leaves neither a tie. A draw that needs more runs (the
-/// title's zoom) stays scaled.
-fn unit_runs(d: &HubSprite) -> Vec<HubSprite> {
-    let (x, y, dw, dh) = d.dst;
-    let (u, v, sw, sh) = d.src;
-    if (dw, dh) == (sw, sh) {
-        return vec![*d];
-    }
-    let (Some(xr), Some(yr)) = (axis_runs(dw, sw), axis_runs(dh, sh)) else {
-        return vec![*d];
-    };
-    let mut out = Vec::with_capacity(xr.len() * yr.len());
-    for &(py, ty, ny) in &yr {
-        for &(px, tx, nx) in &xr {
+    let mut out = Vec::with_capacity(rows.len() * columns.len());
+    for r in &rows {
+        for c in &columns {
             out.push(HubSprite {
-                dst: (x + px as i32, y + py as i32, nx, ny),
-                src: (u + tx, v + ty, nx, ny),
-                ..*d
+                source,
+                dst: (dx + c.at, dy + r.at, c.len as u32, r.len as u32),
+                src: (
+                    c.texel as u32,
+                    r.texel as u32,
+                    c.texels as u32,
+                    r.texels as u32,
+                ),
+                color: tint_at(r.at),
+                abr,
             });
         }
     }
     out
+}
+
+/// Most one-texel-per-pixel runs an axis is split into by [`axis_runs`]; an
+/// axis that needs more (the title's zoom) stays one scaled draw.
+const UNIT_RUNS_MAX: usize = 3;
+
+/// A run of one axis of a quad: `len` pixels at `at` from its corner over
+/// `texels` texels from `texel`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct AxisRun {
+    at: i32,
+    len: i32,
+    texel: i32,
+    texels: i32,
+}
+
+/// The pixels `shown` of an axis `d` pixels long stepping from texel `t0`
+/// toward `t1` as the GPU's interpolator does
+/// ([`legaia_render_kernels::ui_tint::gouraud_row`]), split into the runs over
+/// which it steps one texel per pixel. Deciding each repeated texel here
+/// leaves no host's sampler a tie on a texel edge.
+fn axis_runs(t0: i32, t1: i32, d: i32, shown: std::ops::Range<i32>) -> Vec<AxisRun> {
+    let mut runs: Vec<AxisRun> = Vec::new();
+    for at in shown.clone() {
+        let texel = gouraud_row(t0, t1, at, d);
+        let full = runs.len() == UNIT_RUNS_MAX;
+        match runs.last_mut() {
+            Some(r) if texel == r.texel + r.len => {
+                r.len += 1;
+                r.texels += 1;
+            }
+            _ if full => {
+                let first = gouraud_row(t0, t1, shown.start, d);
+                let last = gouraud_row(t0, t1, shown.end - 1, d);
+                return vec![AxisRun {
+                    at: shown.start,
+                    len: shown.end - shown.start,
+                    texel: first,
+                    texels: last - first + 1,
+                }];
+            }
+            _ => runs.push(AxisRun {
+                at,
+                len: 1,
+                texel,
+                texels: 1,
+            }),
+        }
+    }
+    runs
 }
 
 /// The first visit's shade as one subtractive row per display row.
@@ -526,7 +524,7 @@ fn shade_rows(sh: &legaia_engine_ui::ringside_backdrop::BackdropShade) -> Vec<Hu
     let bottom = i32::from(sh.rgb[2][0]);
     (0..h)
         .filter_map(|row| {
-            let f = (top + (bottom - top) * row / h) & !7;
+            let f = gouraud_row(top, bottom, row, h) & !7;
             (f > 0).then(|| HubSprite {
                 source: HubSpriteSource::Shade,
                 dst: (x0, y0 + row, w, 1),
@@ -763,34 +761,50 @@ mod hub_sprite_tests {
         }
     }
 
+    /// A packet's `[x0, x1)` and its inclusive texel ends: a wall tile is 128
+    /// pixels over texels `0..=127`, stepped 127 / 128 a pixel.
     #[test]
-    fn a_wall_tile_stretched_by_one_repeats_the_centre_samples_texel() {
-        // 128 texels over 129 pixels: pixel 64's centre sits on texel edge
-        // 64 exactly; the rule takes texel 64 there and repeats it at 65.
-        assert_eq!(axis_runs(129, 128), Some(vec![(0, 0, 65), (65, 64, 64)]));
-        // The frame clip's 63 texels over 64 pixels: one repeat.
-        let r = axis_runs(64, 63).unwrap();
-        assert_eq!(r.len(), 2);
-        assert_eq!(r.iter().map(|&(_, _, n)| n).sum::<u32>(), 64);
-        assert_eq!(r.last().map(|&(p, t, n)| (p + n, t + n)), Some((64, 63)));
-        // The title's zoom stays one scaled draw.
-        assert_eq!(axis_runs(296, 218), None);
+    fn a_wall_tile_repeats_one_texel() {
+        let run = |at, len, texel| AxisRun {
+            at,
+            len,
+            texel,
+            texels: len,
+        };
+        assert_eq!(
+            axis_runs(0, 127, 128, 0..128),
+            vec![run(0, 65, 0), run(65, 63, 64)]
+        );
+        // The frame's clip keeps the same steps.
+        assert_eq!(axis_runs(0, 127, 128, 0..64), vec![run(0, 64, 0)]);
+        // An unscaled axis is one run, the title's zoom one scaled draw.
+        assert_eq!(axis_runs(8, 225, 217, 0..217), vec![run(0, 217, 8)]);
+        assert_eq!(axis_runs(0, 217, 296, 0..296).len(), 1);
     }
 
     #[test]
-    fn unit_runs_tile_the_draw_one_texel_per_pixel() {
-        let d = page_sprite((0, 0, 129, 129), (0, 64, 128, 128));
-        let runs = unit_runs(&d);
-        assert_eq!(runs.len(), 4);
-        let mut area = 0;
-        for r in &runs {
-            assert_eq!((r.dst.2, r.dst.3), (r.src.2, r.src.3), "1:1: {r:?}");
-            area += r.dst.2 * r.dst.3;
+    fn a_hub_quad_fills_its_packets_span_and_the_frame_clips_it() {
+        let quad = legaia_engine_ui::muscle_dome_hud::HudQuad {
+            xy: [(256, 128), (384, 128), (256, 256), (384, 256)],
+            uv: [(0, 64), (127, 64), (0, 191), (127, 191)],
+            rgb: [[0x7F; 3]; 4],
+            tpage: 5,
+            clut: 0x7D84,
+            semi_transparent: false,
+        };
+        let draws = hub_quad_sprites(&quad, None);
+        let area: u32 = draws.iter().map(|d| d.dst.2 * d.dst.3).sum();
+        assert_eq!(area, 64 * 112);
+        for d in &draws {
+            assert_eq!((d.dst.2, d.dst.3), (d.src.2, d.src.3), "1:1: {d:?}");
         }
-        assert_eq!(area, 129 * 129);
-        // An unscaled draw passes through untouched.
-        let flat = page_sprite((40, 111, 240, 18), (0, 224, 240, 18));
-        assert_eq!(unit_runs(&flat), vec![flat]);
+        let whole = legaia_engine_ui::muscle_dome_hud::HudQuad {
+            xy: [(0, 0), (128, 0), (0, 128), (128, 128)],
+            ..quad
+        };
+        let draws = hub_quad_sprites(&whole, None);
+        let area: u32 = draws.iter().map(|d| d.dst.2 * d.dst.3).sum();
+        assert_eq!(area, 128 * 128);
     }
 
     #[test]
