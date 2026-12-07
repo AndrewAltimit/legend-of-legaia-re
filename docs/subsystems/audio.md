@@ -730,19 +730,26 @@ source only when the hold has the poll's reads left
 (`SceneHost::bgm_door_close`), so the old score fades under the black as
 retail's does. A film of `korout` into `kor` reads retail's volume stepping
 `107 -> 1` over vsyncs `108..214` and the engine's on the same steps, the
-close `127` vsyncs after the ramp begins on both. The new track still
-attaches with the first frame, where retail's plays from the end of its own
-read, one side-band read (`55` vsyncs) ahead of the picture: the MAN
+close `127` vsyncs after the ramp begins on both. Retail's new track plays
+from the end of its own read, one side-band read (`55` vsyncs) ahead of the picture: the MAN
 installer runs the entry script's first slice (`FUN_8003AB2C` at
 `0x8003BAD8`) ahead of the init's poll loop, the loop reads the track and
 then the side-band bank the slice asked for (`0x801D72D4..0x801D7320`), and
 stage 6 plays the track as its own read ends. `korout` into `kor` reads the
 slice's word store on vsync `186`, the source closed on `235`, the track
 playing on `291`, the side-band acknowledge on `345` and mode `3` on `346`.
-The port's hold stands for the whole init and the slice runs behind it, so
-its attach is the first frame's. Moving it means running the slice at the
-close and holding the frame for the poll's reads alone, which re-times
-every entry script against its first frame.
+The port runs the slice inside the hold once the track has settled
+(`World::run_install_slice_in_load`), so its attach stands that read ahead too.
+
+<a id="the-first-door-after-a-menu-reads-the-player-pack"></a>
+**The first door after a menu reads the player pack.** The init opens on `FUN_8001E890`, which
+reads PROT 0874 (raw `0x36C`, `51` sectors) only while the residency word `0x8007B9C4` is `0`
+(`0x8001E900..0x8001E944`) and leaves it at `1`. A menu-overlay screen (game modes `0x16` / `0x17`: the
+pause menu, a shop) zeroes it, so the next door pays `45` vsyncs more: `korout` into `kor` holds mode `2`
+for `241` vsyncs, and for `286` with the pause menu opened and closed on the way. The old score stays at full
+for the read and fades behind it: a Door of Light used from `kor` starts its ramp `48` vsyncs into
+mode `2`, where a walked door starts it on the third. Port: `World::player_pack_dropped`,
+`DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS`. Grade `disassembly` + `capture`.
 Pinned by `engine-session/tests/door_close_ramp_disc.rs`.
 
 Both kinds of scene change take retail's order. The field init's voice
@@ -1136,7 +1143,7 @@ fight the field played without its music for `66` frames. Pinned by
 `engine-session/tests/battle_return_audio_disc.rs` (a `teien` fight: battle voices gone
 by the second frame, the field track on the second).
 
-The port does not play the `0xB4` ramp at its retail length. Retail runs it, and the
+With an instant load the port does not play the `0xB4` ramp at its retail length. Retail runs it, and the
 field track's first `55` vsyncs, over a loading screen: the player never hears the
 fade with the field in view, and hears the field's music from the field's first frame.
 Played over the engine's instant return, the ramp would either sound the battle score
@@ -1145,16 +1152,24 @@ scores over each other, which retail never does. The compressed close keeps both
 things the player hears: the battle score ends in a fade, and the field's track is
 at its head when the field appears.
 
-The recordings of [real retail PCM](#real-retail-pcm) hold the same return. `noa_levelup_fight_pre`
-plays on with no input through its last blow, the results and the load: mednafen's score ramps down
-from `16.7` s to silence at `19.3` s and the field's track opens at `19.35` s. The engine's own mix of
-the seeded fight, music bus included (`LEGAIA_DIAG_AUDIO_WAV_BUS=all`, the cast channel's child run on
-past its Done band), cuts the battle score and opens the field's track from its head, and that head
-reads `0.996` and `0.994` against the recording's over its first two half-seconds at `0.00` dB.
-`rim_elm_gimard_seru_capture_after` reads `0.89` to `0.94` over four seconds with Rim Elm's river
-under it. Past the first second the best lag walks about `-120` samples a second: the child pulls a
-console vsync of samples a tick (`737.14`) while the sequencer flushes every `735`, so the walk is the
-harness's two clocks and not a tempo.
+<a id="a-held-return-keeps-the-inits-clock"></a>
+**A held return keeps the init's clock.** In the retail-faithful mode the return holds the frame for
+the init's reads, and there the score has retail's three stretches. It plays on at full while the overlay
+and the scene's main entry read; the ramp starts behind that entry's descriptor walk (`0x801D6B7C`, past
+`FUN_80020224` at `0x801D6B0C` and ahead of the pack at `0x801D6C18`), so the pack, the sound restore and
+the poller's two reads are what is left of the load when it does (`mode_entry_init::battle_return_ramp_left_vsyncs`);
+and the source closes as the field's track attaches, a side-band read ahead of the first field frame. The
+host keeps the return's close and start back from the director until then (`SceneHost::step_battle_return_bgm`,
+`World::take_battle_return_bgm`). Handed over on the load's first tick instead, the battle score is cut there
+and the field's track plays through five seconds of black. Counted back from the first field frame, `teien` ramps at `185`
+and attaches at `55`, and the port reads the same within two
+(`battle_return_audio_disc.rs`, `a_held_return_fades_the_battle_score_under_the_load`).
+
+The recordings of [real retail PCM](#real-retail-pcm) hold the same return, and the
+[`mix` channel](#the-mix-channel) scores it: `noa_levelup_fight_pre` plays on with no input through its
+last blow, the results and the load, and mednafen's score ramps down from `16.7` s to silence at `19.3` s with
+the field's track opening at `19.35` s. The engine's own mix of the seeded fight ramps from `16.2` s and opens
+the track at `18.5` s, and from there every second's band levels are the recording's to `0.3` dB.
 
 The load's length is the scene's, so the offsets move and the order does not. From
 `rim_elm_gimard_victory` (`town0b`, a scripted fight on the scene-local `1000`), with `E` the
@@ -1171,10 +1186,12 @@ whose `0xB4` ramp starts at `E + 167` and steps one unit a vsync; mode `0x16` is
 the CARD init closes both sources at `E + 244` with the score at `31`, nothing sounds for `128`
 vsyncs, and the title theme starts from its head at mode `0x17`, `E + 373`, at `0` and then `107`.
 The port holds the black for the reads' length in the retail-faithful mode
-(`mode_entry_init::party_wipe_hold_vsyncs`) and for one frame otherwise, and stops the battle score
-and starts the title theme where the hold resolves (`NativeSession::step_party_wipe_hold`): the ramp
-and the silence are not modelled inside the hold, and the theme starts with the title's wash, `45`
-vsyncs behind retail's mode `0x17`.
+(`mode_entry_init::party_wipe_hold_vsyncs`) and runs the same sound inside it
+(`mode_entry_init::party_wipe_audio_step`, from `BootSession::step_party_wipe_hold` on both hosts): the ramp
+two vsyncs ahead of mode `0x16`, the close `75` vsyncs into it with the score at `30`, the silence, and the
+title theme `45` vsyncs ahead of the title's wash. The wipe arm's own stop (`FUN_800266E0(0x8007052C)` at
+`0x8003B5EC`) is the field source's, so it silences a fight that kept the field's score and leaves a battle
+source playing. With instant loads the hold is one frame, and the battle score stops as it resolves.
 
 **A fight on the park word ends the music.** The return loads what the track word
 names, and the word `0x1000` names nothing. `retockin`'s word is the park, the door
@@ -4466,7 +4483,7 @@ would otherwise report as correlation `0` at `0.0` dB, a level match.
 | `menu_equipment_town` | | `0.9990` | `-27` dB | `0.00` dB | the town's track under the Equipment page |
 | `ending_panel_corner` | | `0.9996` | `-32` dB | `0.00` dB | the credits theme under a cornered panel |
 | `ending_scene_load_gap` | | `0.9995` | `-31` dB | `0.00` dB | the same theme through the black between two vignettes |
-| `zeto_call_wave_mid_cast` | | `0.9995` | `-30` dB | `+5.09` dB | the cast's CD-XA voice, which this channel does not render: `+2` to `+16` dB over the recording's first six seconds, then within `0.11` dB in every two-second window. The [`cast` channel](#the-cast-channel) renders it |
+| `zeto_call_wave_mid_cast` | | `0.9995` | `-30` dB | `+5.09` dB | the cast's CD-XA voice, which this channel does not render: `+2` to `+16` dB over the recording's first six seconds, then within `0.11` dB in every two-second window. The [`cast` channel](#the-cast-channel) renders it and is the state's ratchet; this score is kept as `place_corr` / `place_level`, as an emitter state's is |
 
 The other mednafen states the channel was run over stay out of it, each for a reason the score does
 not carry. `rim_elm_zoom_intro`, `vahn_walks_out` and `minigame_dance_noa` stand before their
@@ -4512,6 +4529,11 @@ section is `57120` samples, `5.3` to `6.0` s at those pitches (read off the stat
 voice registers), so the windows are the loop's own swell, a seed keying it at scene entry against
 a state that keyed it long before. The voices themselves are retail's register for register
 ([measured](#positional-sound-emitters)); nothing in the port's river differs.
+
+Heard whole, the port's shore is retail's. `v0_1_post_battle_tetsu_town` stands near the head of its score, where
+a seed starts it, so the engine's own mix of the seeded state, score and river together, can be read against the
+recording over the same bars: over `40` s every octave from `40` Hz to `16` kHz agrees on both sides within
+`0.6` dB, and all but one within `0.3`. The `+1.7` dB its plain track score reads is the river.
 
 <a id="the-cast-channel"></a>
 **The cast channel.** A battle state mid-cast keeps sounding what the cast keys after its instant:
@@ -4644,7 +4666,7 @@ level tracks a frame-stepped retail one within `8` units across the ramp.
 | `battle_gimard_tail_fire_a`, `_b` | `0.992`, `0.999` | `-0.10`, `+0.00` dB | | Tail Fire's two frames: the monster's own cues alone |
 | `zora_glare_petrify_pre` | `0.947` | `-0.01` dB | | Glare from inside the capture band's seek ([seated](#the-capture-bands-seek)); the voice `XA23` channel `7` |
 | `cort_evil_seru_magic_mid_cast` | `0.996` | `+0.04` dB | | Evil Seru Magic from inside the same seek; the voice `XA22` channel `6` |
-| `cort_mystic_circle_mid_cast` | `0.962` | `-0.03` dB | | not split window by window |
+| `cort_mystic_circle_mid_cast` | `0.962` | `+0.04` dB | | [the drain](#what-the-drain-does-to-the-cast-rows) |
 | `gi_delilas_blazing_slash_mid_cast` | `0.995` | `-0.06` dB | | Blazing Slash from inside the capture band's seek, its offset on [the seated seek's reach](#a-seated-seek-reaches-a-step-and-a-vsync); the voice `XA20` channel `0` |
 | `che_delilas_megaton_press_mid_cast` | `0.999` | `0.00` dB | | Megaton Press, the same; channel `1` |
 | `lu_delilas_plasma_strike_mid_cast` | `0.996` | `-0.02` dB | | Plasma Strike, the same; channel `2`, [read from inside the file](#plasma-strikes-voice-starts-inside-its-file) |
@@ -4665,7 +4687,7 @@ Three party actions stand beside the casts, so a strike's sound is scored as a c
 
 | State | `cast` corr | Level | Reading |
 |---|---|---|---|
-| `battle_melee_hit_spark` | `0.9993` | `+0.01` dB | a melee impact; `cast_core` `0.997` at `-0.06` dB ([held cues once](#the-held-cues-sound-once)) |
+| `battle_melee_hit_spark` | `0.997` | `-0.08` dB | a melee impact; `cast_core` `0.998` at `0.00` dB ([held cues once](#the-held-cues-sound-once), [the drain](#what-the-drain-does-to-the-cast-rows)) |
 | `noa_levelup_fight_pre` | `0.9996` | `0.00` dB | Noa's last blow; the engine's recording ends `20` vsyncs past the Done band, before the level-up banner, and the retail cue tail is silent past `0.5` s: no cue sounds for the level-up |
 | `player_steal_skeleton_pre` | `0.71` | `+0.18` dB | Vahn's arts string into the kill and the steal banner, `5.7` s of cues. Quarter-second windows fit `0.65..0.99` at their best lag, and the lag walks from `+1` to `+4` vsyncs (the engine early) over the string: [the frame step](#the-casts-step-is-pcsx-reduxs) on a party strike. The last second, cue `0x0D` decaying, fits `0.99`. Its shouts are `rand()` picks past the gate ([the stream at the gate](#the-stream-at-the-gate-is-the-states)) |
 
@@ -4828,7 +4850,7 @@ Done band.
 | `gilium_summon_mid_cast` | `0.991` | `0.996` | `0.92` |
 | `zora_glare_petrify_pre` | `0.947` | `0.996` | `0.79` |
 | `cort_evil_seru_magic_mid_cast` | `0.996` | `0.999` | `0.60` |
-| `cort_mystic_circle_mid_cast` | `0.962` | `0.977` | `0.24` |
+| `cort_mystic_circle_mid_cast` | `0.962` | `0.967` | `0.25` |
 | `gi_delilas_blazing_slash_mid_cast` | `0.995` | `0.998` | `0.61` |
 | `che_delilas_megaton_press_mid_cast` | `0.999` | `0.9995` | `0.97` |
 | `lu_delilas_plasma_strike_mid_cast` | `0.996` | `0.995` | `0.59` |
@@ -4863,6 +4885,36 @@ What it found on Call Wave, both from the disassembly and both confirmed by the 
 Over the six seconds the per-second levels sit within `0.15` dB, and second six at `-0.4` dB. The first second keeps `+0.65` dB in
 its first `100` ms, which is the recorder's start: the track channel skips that window for the same
 reason.
+
+<a id="the-mix-channel"></a>
+**The `mix` channel: what the player hears.** Every channel above stands something of the state's under the
+engine: its score, its SPU, its held voices. The eighth stands nothing. The child plays on from the seeded state
+with both buses open (`LEGAIA_DIAG_AUDIO_WAV_BUS=all`) for as long as the recording, through whatever the state
+leads into with no input: a fight's end and the field's return, a cutscene's fade into its next scene, a
+minigame's front end. Its score and its scene changes are the engine's own, so no waveform lines up with the
+recording's; each second is compared on its band envelopes (four bands and both sides, twenty a second) at its own
+best lag. `mix_within` is the share of seconds within `2.5` dB and `mix_lag` the widest lag among them.
+
+| State | `mix_within` | `mix_lag` | What it crosses |
+|---|---|---|---|
+| `noa_levelup_fight_pre` | `0.84` | `0.90` s | the battle score's ramp, the close and the field track's head |
+| `rim_elm_gimard_seru_capture_after` | `0.96` | `0.85` s | the same from a scripted fight, with the river behind it |
+| `minigame_muscle_dome` | `1.00` | `0.10` s | the ROUND card's line, silence, the battle theme |
+| `minigame_baka_fighter` | `1.00` | `0.10` s | the duel's theme |
+| `new_game_cutscene_intro_a` | `1.00` | `0.10` s | the prologue |
+| `vahn_walks_out`, `rim_elm_zoom_intro` | `1.00`, `1.00` | `0.05`, `0.15` s | Rim Elm's opening: the river alone, then the town's track over it |
+
+A battle end is read from its score's ramp on, because a replay stands anywhere in the fight's score. What the
+two returns keep is the fight's own clock: their fields open `0.6` and `0.85` s ahead of mednafen's.
+
+<a id="the-round-cards-line-waits-for-the-sled"></a>
+**The ROUND card's line waits for the sled.** The Muscle Dome hub raises the line
+(`FUN_8003D53C(0x1F, round, 0x54)` at `0x801CFF6C`) as the battle's pre-stage ends, and the pre-stage's last act parks
+the head on `XA1`. Frame-stepped, `minigame_muscle_dome` seeks `XA1` from the pre-stage's reads on vsync `97`,
+raises the line on `101`, seeks `XA32` on `121` once the first seek is done, and is heard on `164`. Started on
+the parked-head figure, the port's line sounded `0.80` s early against the theme behind it; the two seeks on
+the drive's law put it on retail's (`battle_cd_drive::dome_round_line_cycles`,
+`AudioDirector::set_xa_start_lead`). Grade `capture` for the order, the law for the lengths.
 
 <a id="the-drive-holds-a-summons-voice"></a>
 **The drive holds a summon's voice.** Placed against its decoded channel on both sides, a summon's head
@@ -4987,6 +5039,16 @@ Zenoir, Theeder and Guilty Cross read the same either way, to `0.001`. Rounding 
 nearest vsync instead reads the steal `0.823` / `0.740`. Rage's step-`4` frames store the clamp `0x2BC`,
 which names no time past it. Harness-only, as the hold is.
 
+<a id="what-the-drain-does-to-the-cast-rows"></a>
+**What the engine's own drain does to the cast rows.** With each batch keyed where its pass's priced work ends
+(`World::battle_ring_drain_vsyncs`, Mednafen's timing), the tail cues close on the recording: Viguro's `cast_core`
+level reads `+0.02` dB for `-0.10`, and quarter-second by quarter-second Mystic Circle's hit cues fit `2.5` vsyncs
+early where they fitted `4.5`, its tail `1.5` where it fitted `2.5`. Its `cast_core` median falls with it, `0.967` from
+`0.977`: the windows are scored at the cast's one offset, where a cue two vsyncs off correlates by its phase and not by
+its distance. `battle_melee_hit_spark` reads `cast` `0.997` from `0.9996` for another reason. Its voice is seated on
+the state's drive head, so it stands on the state's instant, and its held cues now key a vsync later against it: one
+offset cannot hold both. The cues alone read `0.998` at `0.00` dB, from `0.998` at `-0.05`.
+
 <a id="final-crisis-ends-on-a-frozen-party"></a>
 **Final Crisis ends on a frozen party.** The state stands its party at `1` HP, so the hit fells all
 three, and the engine's recording held two sounds retail's never does: at `+17.3` s and `+18.8..19.5` s,
@@ -4996,7 +5058,7 @@ fight on its last pass ([the wipe freezes the fallen](cast-module.md#the-fourtee
 freeze and the end in, `cast` reads `0.997` at `+0.01` dB (from `0.994` at `-0.10`) and `cast_core`
 `0.999` at `0.00` dB (from `-0.11`). Grade `disassembly` + `capture`.
 
-Viguro's `-0.13` dB is not a missing voice either: second by second its `cast_core` reads `0.00` dB
+Viguro's level is no missing voice either. With its cues keyed on the pushing tick the row read `-0.13` dB, and second by second its `cast_core` reads `0.00` dB
 until the band's last arm, and retail's ring takes the three monsters' `0x18`, `0x18` and `0x27A` at
 `+1186`, `+1222` and `+1264` vsyncs where the engine pushes them at `+1188`, `+1224` and `+1266`. Nor is
 it the voices. Cue `0x18` keys two voices (tones `4` and `5`), so three of them in one drain make six
@@ -5106,6 +5168,24 @@ the applier, not the drive. On the five summon states with a wait the voice land
 cast's offset on Theeder, `-7.7` on Nighto, `+3.2` on Orb, `0.0` on Swordie and `-7.8` on Gilium. These
 shifts are against mednafen, the emulator the seek law is fitted to, so they are a residual of the port's
 drive and of the band ahead of the module that the window covers, not emulator variance.
+
+<a id="the-drive-takes-a-vsync-a-tick"></a>
+**The drive takes one vsync a tick.** `World::tick_cast_drive` steps the drive on every vsync of a cast, and a pass
+of the module's code steps it no further. Stepped by each of a tick's passes as well, a step-`2` summon's seek
+runs half again as fast as the console's. From the side-band stage's drop to the voice, frame-stepped, Orb takes `65` vsyncs and
+Swordie `48`: the port read `56` and `38`, and reads `68` and `47` on one vsync a tick. Two more
+measurements agree. With the seek seated where the state's drive stands (below), Vera's voice fits `0.0` vsyncs
+from the cast's offset, where it had fitted `+6.7`; and Gola Gola's, Palma's and Horn's `0.0`, `-1.1`
+and `-1.9`, where they had fitted `-7.2`, `-22.0` and `-17.2`.
+
+<a id="a-summons-seek-is-seated-at-the-gate"></a>
+**A summon's seek is seated at the gate.** A state inside the sustain `0x35` with the side-band stage down and
+a seek in flight holds what is left of that seek in mednafen's CD controller, as the
+[capture band's](#the-capture-bands-seek) does, and the child takes it at its gate
+(`LEGAIA_DIAG_GATE_SEEK_LEFT`, harness-only). Unseated, `nova_summon_mid_cast` stood on its seek's last vsync
+with `22` to run in the replay, and the voice window could not reach back that far: the whole-recording lag
+followed the loud voice and left the score `1.3` vsyncs off it, `0.950` for `0.998`. A replay still behind its
+stage drops it and takes the battle selector's seek at that point.
 
 <a id="where-a-voices-lateness-sits"></a>
 **Where a voice's lateness sits.** Stepped frame by frame from each state's first vsync

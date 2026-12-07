@@ -108,6 +108,10 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("states/*/*_corr", "up"),
         ("states/*/*_residual", "down"),
         ("states/*/*_level", "absdown"),
+        # The whole mix: the share of seconds inside the tolerance, and the
+        # widest lag among them.
+        ("states/*/mix_within", "up"),
+        ("states/*/mix_lag", "down"),
     ],
     "scripts/ci/audio-sweep-baseline.json": [("states/*", "up")],
     "scripts/ghidra-analysis/dump-base-baseline.json": [("shifted", "set")],
