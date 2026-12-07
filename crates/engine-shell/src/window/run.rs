@@ -787,10 +787,13 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
         .map(super::pack_reload::PackReload::new);
     app.netplay = super::netplay::start_netplay(&debug_seeds.netplay, &app.session.host.world)?;
     if app.netplay.is_none() && debug_seeds.netplay.menu {
-        app.netplay_menu = Some(super::netplay::NetMenu::new(
-            debug_seeds.netplay.name.as_deref(),
-            &app.remembered_room(),
-        ));
+        app.netplay_menu = Some(
+            super::netplay::NetMenu::new(
+                debug_seeds.netplay.name.as_deref(),
+                &app.remembered_room(),
+            )
+            .after_the_opening(),
+        );
     }
     app.cheat_file = cheat_file.map(Path::to_path_buf);
     Ok(app)

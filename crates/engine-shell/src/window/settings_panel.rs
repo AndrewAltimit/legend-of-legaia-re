@@ -5,8 +5,10 @@
 //! with the launcher's words and the same green for a value the original
 //! game does not have, and writes the same `legaia-options.toml`, so a change
 //! made in either place is the one the other shows. Up / Down pick a row,
-//! Left / Right change it, Cross steps it; `L1` / `R1` (or `Tab`) flip to the
-//! next page, Circle, Start, `F12` or `Esc` close the panel. The game holds
+//! Left / Right change it, Cross steps it; `L2` / `R2` (or `Page Up` /
+//! `Page Down`) jump a section; `L1` / `R1` (or `Shift+Tab` / `Tab`) turn to
+//! the page before or after, Circle, Start, `F12` or `Esc` close the panel,
+//! and the mouse works it too (`window::panel_mouse`). The game holds
 //! still under the panel, except in a multiplayer session, whose peers would
 //! stall: there `F12` shows the key list alone and takes no pad input. The
 //! pages run Settings, Cheats (`window::cheats_panel`), Scenes
@@ -131,19 +133,7 @@ pub(super) const LIVE_SWITCH_ROWS: [OptionRow; 28] = [
     OptionRow::Retail,
 ];
 
-/// The launcher's group heading over `row` (its option list's heading).
-pub(super) fn group_of(row: OptionRow) -> &'static str {
-    let mut group = "";
-    for (heading, r) in crate::launcher::OPTION_ROWS {
-        if let Some(h) = heading {
-            group = h;
-        }
-        if r == row {
-            return group;
-        }
-    }
-    ""
-}
+pub(super) use crate::launcher::group_of;
 
 /// How many rows a list page's plate shows at once; the list scrolls under
 /// it. Fourteen at the [`ROW_H`] pitch leave the tallest plate (Settings,
@@ -187,6 +177,23 @@ pub(super) enum PanelPage {
     Keys,
 }
 
+impl PanelPage {
+    const ORDER: [Self; 5] = [
+        Self::Settings,
+        Self::Cheats,
+        Self::Scenes,
+        Self::Tools,
+        Self::Keys,
+    ];
+
+    /// The page `dir` pages on, wrapping.
+    fn turned(self, dir: i8) -> Self {
+        let n = Self::ORDER.len() as i32;
+        let i = Self::ORDER.iter().position(|p| *p == self).unwrap_or(0) as i32;
+        Self::ORDER[(i + i32::from(dir)).rem_euclid(n) as usize]
+    }
+}
+
 /// What a frame's pad edges ask of the panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PanelInput {
@@ -196,7 +203,10 @@ pub(super) enum PanelInput {
     Change(i8),
     /// Cross: step a setting forward, apply a cheat.
     Confirm,
-    Flip,
+    /// `L1` / `R1`: the page before, the page after.
+    Flip(i8),
+    /// `L2` / `R2`: the section before, the section after.
+    Section(i32),
     Close,
     /// Square: the row back on its default, the keyboard's `Delete`.
     Reset,
@@ -213,8 +223,14 @@ pub(super) fn panel_input(edge: u16) -> Option<PanelInput> {
     let hit = |b: PadButton| edge & b.mask() != 0;
     if hit(PadButton::Circle) || hit(PadButton::Start) {
         Some(PanelInput::Close)
-    } else if hit(PadButton::L1) || hit(PadButton::R1) {
-        Some(PanelInput::Flip)
+    } else if hit(PadButton::L1) {
+        Some(PanelInput::Flip(-1))
+    } else if hit(PadButton::R1) {
+        Some(PanelInput::Flip(1))
+    } else if hit(PadButton::L2) {
+        Some(PanelInput::Section(-1))
+    } else if hit(PadButton::R2) {
+        Some(PanelInput::Section(1))
     } else if hit(PadButton::Up) {
         Some(PanelInput::Move(-1))
     } else if hit(PadButton::Down) {
@@ -290,9 +306,9 @@ const HELP_LINES: usize = 4;
 /// The help lines the *UI layout* row's preset previews stand as tall as.
 const PREVIEW_LINES: usize = 3;
 const HELP_H: i32 = 12;
-const CONTROLS: &str = "Arrows pick, change  Del default  Esc close";
+const CONTROLS: &str = "Arrows change  PgDn section  Del reset  Esc close";
 /// [`CONTROLS`] while a controller was pressed last ([`pad_controls`]).
-const PAD_CONTROLS: &str = "D-pad pick, change  {square} default  {circle} close";
+const PAD_CONTROLS: &str = "{r2} section  {square} reset  {circle} close";
 /// The longest button labels a page's controller line names: what the
 /// tests fit each line with (a PlayStation pad, or Cross rebound to
 /// Triangle).
@@ -322,6 +338,7 @@ pub(super) fn widest_word_tables() -> [Vec<(&'static str, String)>; 3] {
 /// as the labels printed on the buttons the game's Cross and Circle are on.
 pub(super) fn pad_controls(template: &str, cross: &str, circle: &str) -> String {
     template
+        .replace("{r2}", "R2")
         .replace("{square}", "Square")
         .replace("{cross}", cross)
         .replace("{circle}", circle)
@@ -374,12 +391,12 @@ impl PlayWindowApp {
             && !self.scripted_run()
             && self.win.renderer.is_some()
             && self.netplay.is_none()
-            && self.netplay_menu.is_none()
+            && !self.netplay_menu_up()
     }
 
     /// The page to draw: a session that cannot hold still gets the key list.
     pub(super) fn panel_page(&self) -> PanelPage {
-        if self.netplay.is_some() || self.netplay_menu.is_some() {
+        if self.netplay.is_some() || self.netplay_menu_up() {
             PanelPage::Keys
         } else {
             self.panel_page
@@ -399,7 +416,8 @@ impl PlayWindowApp {
                         .unwrap_or_else(|| b.to_string())
                 };
                 pad_controls(
-                    &pad.replace("{square}", &label("Square")),
+                    &pad.replace("{r2}", &label("R2"))
+                        .replace("{square}", &label("Square")),
                     &label("Cross"),
                     &label("Circle"),
                 )
@@ -410,8 +428,8 @@ impl PlayWindowApp {
     /// A page heading's flip hint: the key or button that turns to the
     /// `next` page, in the words of the device used last, so a heading never
     /// mixes a keyboard key with a controller button. `Tab` on the keyboard;
-    /// on a controller the button the game's `R1` is on (`L1` flips forward
-    /// too, and naming the one keeps the hint short).
+    /// on a controller the button the game's `R1` is on (`L1` turns back,
+    /// and naming the one keeps the hint short).
     pub(super) fn flip_hint(&self, next: &str) -> String {
         match self.last_pad {
             None => format!("Tab: {next}"),
@@ -558,34 +576,87 @@ impl PlayWindowApp {
         let page = self.panel_page();
         match input {
             PanelInput::Close => self.hotkey_help = false,
-            PanelInput::Flip => self.flip_panel(),
-            PanelInput::Move(d) if page == PanelPage::Settings => {
+            PanelInput::Flip(dir) => self.flip_panel(dir),
+            PanelInput::Confirm => self.panel_confirm(),
+            // Any other press on the Keys page takes the armed reset back.
+            _ if page == PanelPage::Keys => self.keys_reset = Default::default(),
+            PanelInput::Move(d) => self.panel_move(d),
+            PanelInput::Change(dir) => self.panel_change(dir),
+            PanelInput::Section(dir) => self.panel_section(dir),
+            PanelInput::Reset if page == PanelPage::Settings => self.reset_setting(),
+            PanelInput::Reset if page == PanelPage::Tools => self.tools_square(),
+            PanelInput::Reset => {}
+        }
+    }
+
+    /// Move the shown page's row cursor by `d` rows.
+    pub(super) fn panel_move(&mut self, d: i32) {
+        match self.panel_page() {
+            PanelPage::Settings => {
                 let n = SETTINGS_ROWS.len() as i32;
                 self.settings_cursor = (self.settings_cursor as i32 + d).rem_euclid(n) as usize;
                 self.settings_scroll = scroll_to_cursor(self.settings_scroll, self.settings_cursor);
             }
-            PanelInput::Change(dir) if page == PanelPage::Settings => self.change_setting(dir),
-            PanelInput::Confirm if page == PanelPage::Settings => self.change_setting(1),
-            PanelInput::Reset if page == PanelPage::Settings => self.reset_setting(),
-            PanelInput::Move(d) if page == PanelPage::Cheats => self.cheats_page.move_cursor(d),
-            PanelInput::Change(dir) if page == PanelPage::Cheats => self.cheats_change(dir),
-            PanelInput::Confirm if page == PanelPage::Cheats => self.cheats_apply(),
-            PanelInput::Move(d) if page == PanelPage::Scenes => self.scenes_move(d),
-            PanelInput::Change(dir) if page == PanelPage::Scenes => {
-                self.scenes_move(i32::from(dir) * super::scenes_panel::PAGE_STEP)
+            PanelPage::Cheats => self.cheats_page.move_cursor(d),
+            PanelPage::Scenes => self.scenes_move(d),
+            PanelPage::Tools => self.tools_page.move_cursor(d),
+            PanelPage::Keys => {}
+        }
+    }
+
+    /// Step the row under the cursor of the shown page.
+    pub(super) fn panel_change(&mut self, dir: i8) {
+        match self.panel_page() {
+            PanelPage::Settings => self.change_setting(dir),
+            PanelPage::Cheats => self.cheats_change(dir),
+            PanelPage::Scenes => self.scenes_move(i32::from(dir) * super::scenes_panel::PAGE_STEP),
+            PanelPage::Tools => self.tools_change(dir),
+            PanelPage::Keys => {}
+        }
+    }
+
+    /// Cross, `Enter` or a click on the picked row of the shown page.
+    pub(super) fn panel_confirm(&mut self) {
+        match self.panel_page() {
+            PanelPage::Settings => self.change_setting(1),
+            PanelPage::Cheats => self.cheats_apply(),
+            PanelPage::Scenes => self.scenes_go(),
+            PanelPage::Tools => self.tools_apply(),
+            PanelPage::Keys => self.keys_reset_press(),
+        }
+    }
+
+    /// `Page Up` / `Page Down`, `L2` / `R2`: a section of the settings list
+    /// (the sound rows are fifty rows down it), a page of the scene list. The
+    /// Cheats and Tools pages are short: there it goes to the list's end.
+    pub(super) fn panel_section(&mut self, dir: i32) {
+        match self.panel_page() {
+            PanelPage::Settings => {
+                let to =
+                    crate::launcher::section_step(&SETTINGS_ROWS, Some(self.settings_cursor), dir);
+                // The section's first row at the top of the plate, so the
+                // rows that follow it are the ones shown.
+                self.settings_cursor = to;
+                self.settings_scroll = scroll_to_cursor(to, to);
             }
-            PanelInput::Confirm if page == PanelPage::Scenes => self.scenes_go(),
-            PanelInput::Move(d) if page == PanelPage::Tools => self.tools_page.move_cursor(d),
-            PanelInput::Change(dir) if page == PanelPage::Tools => self.tools_change(dir),
-            PanelInput::Confirm if page == PanelPage::Tools => self.tools_apply(),
-            PanelInput::Reset if page == PanelPage::Tools => self.tools_square(),
-            PanelInput::Confirm if page == PanelPage::Keys => self.keys_reset_press(),
-            // Any other press on the Keys page takes the armed reset back.
-            _ if page == PanelPage::Keys => self.keys_reset = Default::default(),
-            PanelInput::Move(_)
-            | PanelInput::Change(_)
-            | PanelInput::Confirm
-            | PanelInput::Reset => {}
+            PanelPage::Scenes => self.scenes_move(dir * super::scenes_panel::PAGE_STEP),
+            PanelPage::Cheats => {
+                let to = if dir > 0 {
+                    super::cheats_panel::CHEAT_ROWS - 1
+                } else {
+                    0
+                };
+                self.panel_move(to as i32 - self.cheats_page.cursor as i32);
+            }
+            PanelPage::Tools => {
+                let to = if dir > 0 {
+                    super::tools_panel::TOOL_COUNT - 1
+                } else {
+                    0
+                };
+                self.panel_move(to as i32 - self.tools_page.cursor as i32);
+            }
+            PanelPage::Keys => {}
         }
     }
 
@@ -614,16 +685,11 @@ impl PlayWindowApp {
         };
     }
 
-    /// `Tab`, `L1`, `R1`: the other page.
-    pub(super) fn flip_panel(&mut self) {
+    /// `Tab`, `R1` (`dir` 1): the page after; `Shift+Tab`, `L1` (-1): the
+    /// page before.
+    pub(super) fn flip_panel(&mut self, dir: i8) {
         self.keys_reset = Default::default();
-        self.panel_page = match self.panel_page {
-            PanelPage::Settings => PanelPage::Cheats,
-            PanelPage::Cheats => PanelPage::Scenes,
-            PanelPage::Scenes => PanelPage::Tools,
-            PanelPage::Tools => PanelPage::Keys,
-            PanelPage::Keys => PanelPage::Settings,
-        };
+        self.panel_page = self.panel_page.turned(dir);
         if self.panel_page == PanelPage::Scenes {
             self.scenes_page_shown();
         }
@@ -648,6 +714,20 @@ impl PlayWindowApp {
             return;
         }
         self.edit_setting(|row, opts, s| row.reset(opts, s));
+    }
+
+    /// `Shift+Delete`: every row of the section under the cursor back on its
+    /// default, as the launcher's does.
+    pub(super) fn reset_setting_section(&mut self) {
+        let at = self.settings_cursor;
+        let group = group_of(SETTINGS_ROWS[at]);
+        for (i, row) in SETTINGS_ROWS.iter().enumerate() {
+            if group_of(*row) == group {
+                self.settings_cursor = i;
+                self.reset_setting();
+            }
+        }
+        self.settings_cursor = at;
     }
 
     /// The *Look and feel* row, as the launcher's: a step flips between
@@ -1010,6 +1090,9 @@ impl PlayWindowApp {
             } else {
                 value
             };
+            if focused {
+                self.panel_value_w.set(width(&shown));
+            }
             put(&mut out, &shown, (right - width(&shown), y - 2), ink);
             y += ROW_H;
         }
@@ -1197,7 +1280,7 @@ mod tests {
     fn pad_controls_names_the_controllers_buttons() {
         assert_eq!(
             pad_controls(PAD_CONTROLS, "A", "B"),
-            "D-pad pick, change  Square default  B close"
+            "R2 section  Square reset  B close"
         );
         assert_eq!(
             pad_controls("{cross} use  {circle} close", "Cross", "Circle"),
@@ -1325,6 +1408,17 @@ mod tests {
     }
 
     #[test]
+    fn the_pages_turn_both_ways() {
+        let mut p = PanelPage::Settings;
+        for _ in 0..PanelPage::ORDER.len() {
+            assert_eq!(p.turned(1).turned(-1), p);
+            p = p.turned(1);
+        }
+        assert_eq!(p, PanelPage::Settings, "a full turn");
+        assert_eq!(p.turned(-1), PanelPage::Keys);
+    }
+
+    #[test]
     fn pad_edges_map_to_panel_actions() {
         use PanelInput::*;
         let cases = [
@@ -1333,8 +1427,10 @@ mod tests {
             (PadButton::Left, Change(-1)),
             (PadButton::Right, Change(1)),
             (PadButton::Cross, Confirm),
-            (PadButton::L1, Flip),
-            (PadButton::R1, Flip),
+            (PadButton::L1, Flip(-1)),
+            (PadButton::R1, Flip(1)),
+            (PadButton::L2, Section(-1)),
+            (PadButton::R2, Section(1)),
             (PadButton::Circle, Close),
             (PadButton::Start, Close),
         ];

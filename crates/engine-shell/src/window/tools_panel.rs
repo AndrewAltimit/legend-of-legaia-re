@@ -502,7 +502,7 @@ impl ToolsPage {
     }
 
     /// The first row the plate shows, keeping the cursor on it.
-    fn first_shown(&self) -> usize {
+    pub(super) fn first_shown(&self) -> usize {
         (self.cursor + 1).saturating_sub(SHOWN)
     }
 }
@@ -1165,6 +1165,13 @@ impl PlayWindowApp {
                 (_, true) => key_ink,
                 _ => text,
             };
+            if focused {
+                self.panel_value_w.set(if shown.starts_with('<') {
+                    width(&shown)
+                } else {
+                    0
+                });
+            }
             put(&mut out, &shown, (right - width(&shown), y - 2), ink);
             y += ROW_H;
         }

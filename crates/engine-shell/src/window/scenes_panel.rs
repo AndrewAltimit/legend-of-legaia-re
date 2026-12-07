@@ -162,6 +162,11 @@ impl ScenesPage {
         }
     }
 
+    /// The first row the plate shows.
+    pub(super) fn first_shown(&self) -> usize {
+        self.scroll
+    }
+
     fn keep_in_view(&mut self, n: usize) {
         let max = n.saturating_sub(SHOWN);
         if self.cursor < self.scroll {
@@ -217,7 +222,7 @@ impl PlayWindowApp {
     }
 
     /// The page's rows over the pack the game plays with now.
-    fn scenes_rows(&self) -> Vec<SceneRow> {
+    pub(super) fn scenes_rows(&self) -> Vec<SceneRow> {
         page_rows(self.session.host.world.expansion.pack.as_deref())
     }
 

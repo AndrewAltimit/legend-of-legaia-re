@@ -114,6 +114,11 @@ impl PlayWindowApp {
                     .unwrap_or_else(|| "-".into())
             };
             startup_line = match self.last_pad {
+                // *Play online*: the room needs a game to walk in, so the
+                // Multiplayer screen waits for one.
+                _ if self.netplay_menu.is_some() && self.boot_ui.is_active() => {
+                    crate::window::app_state::online_hint_line(&key("Cross"))
+                }
                 None => crate::window::app_state::startup_hint_line(&key("Cross"), &key("Circle")),
                 Some(_) => crate::window::app_state::startup_hint_line_pad(
                     &key("Cross"),
@@ -306,7 +311,7 @@ impl PlayWindowApp {
             (l.x0 + title_w + COLUMN_GAP, l.y0),
             ink.changed,
         );
-        if self.netplay.is_none() && self.netplay_menu.is_none() {
+        if self.netplay.is_none() && !self.netplay_menu_up() {
             let back = self.flip_hint("settings");
             let w = self.font.layout_ascii(&back).advance_x as i32;
             put(&back, (l.x0 + l.width - w, l.y0), ink.text);
@@ -357,7 +362,7 @@ impl PlayWindowApp {
         // player's panel has, though a scripted panel holds no game.
         let holds = self.panel_holds_game()
             || (self.netplay.is_none()
-                && self.netplay_menu.is_none()
+                && !self.netplay_menu_up()
                 && self.screenshot.as_ref().is_some_and(|s| s.chrome));
         let footer = keys_footer(self.keys_reset, holds, cross.as_deref());
         let footer_ink = match self.keys_reset {

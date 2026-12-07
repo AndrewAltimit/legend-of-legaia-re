@@ -152,7 +152,7 @@ impl PlayWindowApp {
             && !self.scripted_run()
             && self.win.renderer.is_some()
             && self.netplay.is_none()
-            && self.netplay_menu.is_none()
+            && !self.netplay_menu_up()
             && crate::window::settings_panel::settings_chord(
                 first_tick_pad,
                 first_tick_pad & !self.prev_pad,

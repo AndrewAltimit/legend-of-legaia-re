@@ -272,8 +272,27 @@ impl ApplicationHandler for PlayWindowApp {
                     self.handle_keyboard(evl, code, state);
                 }
             }
-            // Alt is read for the Alt+Enter fullscreen toggle only.
-            WindowEvent::ModifiersChanged(m) => self.alt_held = m.state().alt_key(),
+            // Alt is read for the Alt+Enter fullscreen toggle, Shift for the
+            // `F12` panel's `Shift+Tab` and `Shift+Delete`.
+            WindowEvent::ModifiersChanged(m) => {
+                self.alt_held = m.state().alt_key();
+                self.shift_held = m.state().shift_key();
+            }
+            // The panel holds the game: the mouse is its own.
+            WindowEvent::MouseInput { state, button, .. } if self.panel_holds_game() => {
+                self.orbit_drag_last_x = None;
+                self.orbit_drag_last_y = None;
+                if state == ElementState::Pressed {
+                    self.last_pad = None;
+                    self.panel_click(button);
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } if self.panel_holds_game() => {
+                self.panel_wheel(match delta {
+                    winit::event::MouseScrollDelta::LineDelta(_, y) => y,
+                    winit::event::MouseScrollDelta::PixelDelta(p) => (p.y as f32) / 40.0,
+                });
+            }
             // Left-mouse drag-orbit. Horizontal drag rotates the field camera
             // around the player (`Camera::manual_orbit`); the movement
             // compass reads the same field, so the d-pad remap tracks the

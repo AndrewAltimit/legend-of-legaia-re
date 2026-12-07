@@ -249,6 +249,12 @@ pub(in crate::window) fn startup_hint_line(cross: &str, circle: &str) -> String 
     format!("{cross}: confirm  {circle}: back  F12: settings  Esc twice: quit")
 }
 
+/// The title's line after the launcher's *Play online*: what opens the
+/// Multiplayer screen. `cross` is the key or button Cross is on.
+pub(in crate::window) fn online_hint_line(cross: &str) -> String {
+    format!("{cross}: start or continue a game, then go online")
+}
+
 /// [`startup_hint_line`] while a controller was pressed last: its own
 /// buttons, and the settings chord (`settings_panel::settings_chord`) in
 /// place of `F12`.
@@ -1097,6 +1103,9 @@ pub(super) struct PlayWindowApp {
     pub(super) window_launch: crate::window::WindowLaunch,
     /// Alt held (`ModifiersChanged`), for the Alt+Enter fullscreen toggle.
     pub(super) alt_held: bool,
+    /// Shift held (`ModifiersChanged`), for the `F12` panel's `Shift+Tab`
+    /// and `Shift+Delete`.
+    pub(super) shift_held: bool,
     /// The fullscreen key's leading edge (a held key repeats).
     pub(super) fullscreen_key_held: bool,
     /// The occlusion fade's **visibility gate**: the static scene's
@@ -1190,6 +1199,11 @@ pub(super) struct PlayWindowApp {
     pub(super) hotkey_help: bool,
     /// Which page of that panel is up.
     pub(super) panel_page: super::settings_panel::PanelPage,
+    /// How wide the picked row's `< value >` was drawn, in stage pixels, 0
+    /// with none: where `window::panel_mouse` finds its two arrows.
+    pub(super) panel_value_w: std::cell::Cell<i32>,
+    /// The part of a wheel step that has not moved the panel's list yet.
+    pub(super) panel_wheel_rest: f32,
     /// The settings page's row cursor.
     pub(super) settings_cursor: usize,
     /// The shared launch switch set as the launch applied it

@@ -802,13 +802,13 @@ div.play-vis-head { cursor: default; }
                  title="Pause when not focused: hold the game still while you are in another window or tab (the native launcher's row of the same name, persisted with the other options). Off, the default, keeps the game running, for streaming.">
             <input type="checkbox" id="play-pause-on-blur"> Pause when not focused
           </label>
-          <label class="play-volume" title="Music level, 0-10 (8 is the retail mix): the mixer's BGM bus, the native launcher's Music volume row. Persisted with the other options.">
+          <label class="play-volume" title="Music level, 0-100% (80% is the original mix): the mixer's BGM bus, the native launcher's Music volume row. Persisted with the other options.">
             Music volume <input type="range" id="play-bgm-volume" min="0" max="10" step="1" value="8">
-            <span id="play-bgm-volume-value">8</span>
+            <span id="play-bgm-volume-value">80%</span>
           </label>
-          <label class="play-volume" title="Sound-effect level, 0-10 (8 is the retail mix): the mixer's SFX bus, the native launcher's Sound effects volume row. Persisted with the other options.">
+          <label class="play-volume" title="Sound-effect level, 0-100% (80% is the original mix): the mixer's SFX bus, the native launcher's Sound effects volume row. Persisted with the other options.">
             Sound effects volume <input type="range" id="play-sfx-volume" min="0" max="10" step="1" value="8">
-            <span id="play-sfx-volume-value">8</span>
+            <span id="play-sfx-volume-value">80%</span>
           </label>
           <label class="play-dev-menu"
                  title="Mono output: mix everything - voices and movie audio included - down to one channel, for single-speaker setups (the native launcher's Mono output row, persisted with the other options). The in-game Sound: Monaural row is the original's own mono mode and is separate.">
@@ -1994,7 +1994,7 @@ div.play-vis-head { cursor: default; }
       const refused = err.discProblem || msg.startsWith('load_disc:');
       prog.fail(refused ? 'This file cannot be played' : "Couldn't load the disc");
       statusEl.textContent = err.discProblem ? msg
-        : refused ? 'This is not a disc image of the game. Choose the .bin of a raw dump (2352-byte sectors) of your own copy.'
+        : refused ? 'This is not a disc image of the game. Choose the .bin of your own disc copy, or the .cue beside it.'
         : `The disc did not load: ${msg}. Reload the page to try again; Copy report has the details for a bug report.`;
       statusEl.classList.add('is-error');
       console.warn(err);
@@ -4689,6 +4689,9 @@ div.play-vis-head { cursor: default; }
   const sfxVolEl = document.getElementById('play-sfx-volume');
   const bgmVolValEl = document.getElementById('play-bgm-volume-value');
   const sfxVolValEl = document.getElementById('play-sfx-volume-value');
+  // A bus level is 0..10; it reads as a percentage, the master volume's scale
+  // and the native launcher's.
+  const busPercent = (el) => `${parseInt(el.value, 10) * 10}%`;
   const downmixEl = document.getElementById('play-downmix-mono');
   const pauseOnBlurEl = document.getElementById('play-pause-on-blur');
   function syncAudioOptions() {
@@ -4704,8 +4707,8 @@ div.play-vis-head { cursor: default; }
     } catch (e) {}
     deadZoneValEl.textContent = deadZoneEl.value + '%';
     if (typeof window.legaiaPadStatus === 'function') window.legaiaPadStatus();
-    bgmVolValEl.textContent = bgmVolEl.value;
-    sfxVolValEl.textContent = sfxVolEl.value;
+    bgmVolValEl.textContent = busPercent(bgmVolEl);
+    sfxVolValEl.textContent = busPercent(sfxVolEl);
   }
   flashEl.addEventListener('change', () => { rtCall('set_reduce_flashing', !!flashEl.checked); canvas.focus(); });
   downmixEl.addEventListener('change', () => { rtCall('set_downmix_mono', !!downmixEl.checked); canvas.focus(); });
@@ -4741,11 +4744,11 @@ div.play-vis-head { cursor: default; }
     rtCall('set_stick_dead_zone', parseInt(deadZoneEl.value, 10));
   });
   bgmVolEl.addEventListener('input', () => {
-    bgmVolValEl.textContent = bgmVolEl.value;
+    bgmVolValEl.textContent = busPercent(bgmVolEl);
     rtCall('set_bgm_volume', parseInt(bgmVolEl.value, 10));
   });
   sfxVolEl.addEventListener('input', () => {
-    sfxVolValEl.textContent = sfxVolEl.value;
+    sfxVolValEl.textContent = busPercent(sfxVolEl);
     rtCall('set_sfx_volume', parseInt(sfxVolEl.value, 10));
   });
   window.__playApplyPreciseMove = applyPreciseMove;

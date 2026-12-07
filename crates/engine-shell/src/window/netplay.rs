@@ -31,7 +31,7 @@ pub struct NetLaunch {
     /// `--name NAME`: the name the room shows.
     pub name: Option<String>,
     /// `--multiplayer`: open the Multiplayer screen (host or join) once the
-    /// field is up - the launcher's Play online button.
+    /// player has a field to walk - the launcher's Play online button.
     pub menu: bool,
 }
 
@@ -45,7 +45,15 @@ impl NetLaunch {
 pub(in crate::window) struct NetMenu {
     pub menu: legaia_engine_netplay::connect::ConnectMenu,
     prev_pad: u16,
+    /// Made by *Play online* (`--multiplayer`) before there is a game: the
+    /// ticks the player has had the field so far, until [`FIELD_SETTLED`] of
+    /// them show the screen. `None` for a screen opened in play.
+    waiting: Option<u32>,
 }
+
+/// How many ticks running the field is the player's before *Play online*
+/// opens its screen: past the gaps between a New Game's opening scenes.
+const FIELD_SETTLED: u32 = 60;
 
 impl NetMenu {
     /// The screen seeded with `name` (`--name`), else the name it was last
@@ -62,7 +70,15 @@ impl NetMenu {
         Self {
             menu,
             prev_pad: u16::MAX,
+            waiting: None,
         }
+    }
+
+    /// The same screen, held back until the player has a field to walk
+    /// (*Play online*).
+    pub fn after_the_opening(mut self) -> Self {
+        self.waiting = Some(0);
+        self
     }
 }
 
@@ -252,9 +268,17 @@ impl PlayWindowApp {
     /// asks for. `true` while it is open (it holds the pad).
     fn step_netplay_menu(&mut self, pad: u16) -> bool {
         use legaia_engine_netplay::connect::ConnectAction;
+        let settled = self.field_is_the_players();
         let Some(m) = self.netplay_menu.as_mut() else {
             return false;
         };
+        // Still waiting for the field: the pad is the game's.
+        if let Some(ticks) = m.waiting {
+            let ticks = if settled { ticks + 1 } else { 0 };
+            m.waiting = (ticks < FIELD_SETTLED).then_some(ticks);
+            m.prev_pad = pad;
+            return false;
+        }
         let pressed = pad & !m.prev_pad;
         m.prev_pad = pad;
         let action = m.menu.step(pressed);
@@ -340,8 +364,8 @@ impl PlayWindowApp {
             // Offline, Tab opens (or closes) the Multiplayer screen.
             if code == KeyCode::Tab {
                 self.netplay_menu = match self.netplay_menu.take() {
-                    Some(_) => None,
-                    None => Some(NetMenu::new(None, &self.remembered_room())),
+                    Some(_) if self.netplay_menu_up() => None,
+                    _ => Some(NetMenu::new(None, &self.remembered_room())),
                 };
                 return true;
             }
@@ -404,12 +428,41 @@ impl PlayWindowApp {
         true
     }
 
+    /// Whether the Multiplayer screen's menu is on screen. *Play online*
+    /// (`--multiplayer`) makes it before the title, where it waits: until the
+    /// player has a field to walk, past a New Game's opening, nothing of it
+    /// draws and it holds no input.
+    pub(in crate::window) fn netplay_menu_up(&self) -> bool {
+        !self.boot_ui.is_active()
+            && self
+                .netplay_menu
+                .as_ref()
+                .is_some_and(|m| m.waiting.is_none())
+    }
+
+    /// Whether the player walks a scene now: no title, menu or movie, and
+    /// none of the opening's scripted scenes or its name entry.
+    fn field_is_the_players(&self) -> bool {
+        let world = &self.session.host.world;
+        !self.boot_ui.is_active()
+            && self.cutscene.is_none()
+            && matches!(world.mode, SceneMode::Field | SceneMode::WorldMap)
+            && !world.cutscene.opening_chain_active
+            && !world.cutscene.entering_town01_opening
+            && !world.cutscene_timeline_active()
+            && !world.cutscene_narration_active()
+            && !world.name_entry_active()
+    }
+
     /// Whether the Multiplayer screen covers the stage: the menu before a
     /// room, or the room screen or a party card (not the roaming panel). The
     /// window's own readouts - the field party's, the start-up key line -
     /// step aside under it.
     pub(in crate::window) fn multiplayer_screen_up(&self) -> bool {
-        self.netplay_menu.is_some()
+        if self.boot_ui.is_active() {
+            return false;
+        }
+        self.netplay_menu_up()
             || self
                 .netplay
                 .as_ref()
@@ -471,12 +524,20 @@ impl PlayWindowApp {
 
     /// The room screen / roaming panel's prims, in stage pixels.
     pub(in crate::window) fn netplay_prims(&self) -> Vec<ScreenPrim> {
+        // The title, the save screen and the pause menu own the whole stage
+        // and draw no text but their own (`build_hud`): the panels alone
+        // stood behind the title as empty boxes.
+        if self.boot_ui.is_active() {
+            return Vec::new();
+        }
         let mut prims = match (&self.netplay, &self.netplay_menu) {
             (Some(nh), _) => {
                 legaia_engine_netplay::screens::net_overlay_prims(&nh.net, &self.session.host.world)
             }
-            (None, Some(m)) => legaia_engine_netplay::screens::connect_overlay_prims(&m.menu),
-            (None, None) => Vec::new(),
+            (None, Some(m)) if self.netplay_menu_up() => {
+                legaia_engine_netplay::screens::connect_overlay_prims(&m.menu)
+            }
+            (None, _) => Vec::new(),
         };
         if let Some(light) = self.light_multiplayer_screen() {
             legaia_engine_ui::expansion_modes::light::light_prims(&mut prims, &light);
@@ -492,10 +553,10 @@ impl PlayWindowApp {
                 &self.session.host.world,
                 &self.font,
             ),
-            (None, Some(m)) => {
+            (None, Some(m)) if self.netplay_menu_up() => {
                 legaia_engine_netplay::screens::connect_overlay_stage_texts(&m.menu, &self.font)
             }
-            (None, None) => Vec::new(),
+            (None, _) => Vec::new(),
         }
     }
 

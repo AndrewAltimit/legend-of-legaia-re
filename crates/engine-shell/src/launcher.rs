@@ -1921,6 +1921,89 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 65] = [
     (None, OptionRow::Retail),
 ];
 
+/// The heading over `row` in [`OPTION_ROWS`].
+pub fn group_of(row: OptionRow) -> &'static str {
+    let mut group = "";
+    for (heading, r) in OPTION_ROWS {
+        if let Some(h) = heading {
+            group = h;
+        }
+        if r == row {
+            return group;
+        }
+    }
+    ""
+}
+
+/// The headings of [`OPTION_ROWS`] in screen order.
+pub fn sections() -> impl Iterator<Item = &'static str> {
+    OPTION_ROWS.iter().filter_map(|(h, _)| *h)
+}
+
+/// Where a section jump from row `cur` of `rows` lands: the first row of the
+/// section after, or (`dir` negative) of this one, and from there of the one
+/// before. Past either end it wraps. `None`: the list has no focus yet, and
+/// the jump goes to its first or last section.
+pub fn section_step(rows: &[OptionRow], cur: Option<usize>, dir: i32) -> usize {
+    let starts: Vec<usize> = (0..rows.len())
+        .filter(|&i| i == 0 || group_of(rows[i]) != group_of(rows[i - 1]))
+        .collect();
+    let (Some(&first), Some(&last)) = (starts.first(), starts.last()) else {
+        return 0;
+    };
+    match (cur, dir < 0) {
+        (None, false) => first,
+        (None, true) => last,
+        (Some(c), false) => starts.iter().copied().find(|&s| s > c).unwrap_or(first),
+        (Some(c), true) => starts
+            .iter()
+            .rev()
+            .copied()
+            .find(|&s| s < c)
+            .unwrap_or(last),
+    }
+}
+
+/// Put every row of section `name` back on its default; the rows that moved.
+pub fn reset_section(
+    name: &str,
+    opts: &mut legaia_engine_menus::options::OptionsState,
+    s: &mut LauncherSettings,
+) -> Vec<OptionRow> {
+    let mut changed = Vec::new();
+    for (_, row) in OPTION_ROWS {
+        if group_of(row) == name && !row.is_default(opts, s) {
+            row.reset(opts, s);
+            changed.push(row);
+        }
+    }
+    changed
+}
+
+/// The row typed text `query` finds in [`OPTION_ROWS`]: a label that starts
+/// with it, else a label with a word that does, else one that holds it, else
+/// a row whose help does. Looks from row `from` on and wraps.
+pub fn find_option(query: &str, from: usize) -> Option<usize> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return None;
+    }
+    let n = OPTION_ROWS.len();
+    let from_here = || (0..n).map(move |i| (from + i) % n);
+    let label = |i: usize| OPTION_ROWS[i].1.label().to_lowercase();
+    from_here()
+        .find(|&i| label(i).starts_with(&q))
+        .or_else(|| {
+            from_here().find(|&i| {
+                label(i)
+                    .split([' ', '-'])
+                    .any(|w| w.starts_with(q.as_str()))
+            })
+        })
+        .or_else(|| from_here().find(|&i| label(i).contains(&q)))
+        .or_else(|| from_here().find(|&i| OPTION_ROWS[i].1.help().to_lowercase().contains(&q)))
+}
+
 /// The options and launch switches the original game plays with: the
 /// options under `OptionsState::pin_retail`, the switches at
 /// `WorldToggles::pin_retail`'s values. [`OptionRow::original_value`] and
@@ -2013,6 +2096,12 @@ fn temporal_aa_label(t: legaia_engine_camera::temporal_aa::TemporalAa) -> String
         (TemporalAa::Dlss, Some(why)) => format!("DLSS (unavailable: {why})"),
         (t, _) => t.display().to_string(),
     }
+}
+
+/// A music or effect bus level (`0..=10`) as a percentage, the scale the
+/// *Master volume* row beside it uses.
+fn bus_level_label(level: u8) -> String {
+    format!("{}%", u32::from(level) * 10)
 }
 
 /// The *Resolution* row's value as shown.
@@ -2212,8 +2301,8 @@ impl OptionRow {
                 "Silence music, effects, voices and movies; the levels are kept for \
                  when it is off. Remembered between games. In game: F2."
             }
-            Self::MusicVolume => "Music level, 0 to 10; 8 is the original mix.",
-            Self::SfxVolume => "Sound effect level, 0 to 10; 8 is the original mix.",
+            Self::MusicVolume => "Music level, 0 to 100%; 80% is the original mix.",
+            Self::SfxVolume => "Sound effect level, 0 to 100%; 80% is the original mix.",
             Self::StickDeadZone => {
                 "How far a controller's stick moves before it walks or moves a cursor. \
                  Higher ignores a worn stick's drift; lower answers a lighter push."
@@ -2452,8 +2541,8 @@ impl OptionRow {
             Self::ReduceFlashing => on_off(opts.reduce_flashing),
             Self::MasterVolume => format!("{}%", opts.master_volume),
             Self::Mute => on_off(opts.muted),
-            Self::MusicVolume => opts.bgm_volume.to_string(),
-            Self::SfxVolume => opts.sfx_volume.to_string(),
+            Self::MusicVolume => bus_level_label(opts.bgm_volume),
+            Self::SfxVolume => bus_level_label(opts.sfx_volume),
             Self::MonoDownmix => on_off(opts.downmix_mono),
             Self::PauseOnFocusLoss => on_off(opts.pause_on_focus_loss),
             Self::CastSpeed => on_off(opts.cast_speed_controls),
@@ -4404,6 +4493,74 @@ mod tests {
         assert_eq!(OptionRow::GroundFog.hotkey_label(), Some("F9"));
         assert_eq!(OptionRow::EnhancedLighting.hotkey_label(), Some("I"));
         assert_eq!(OptionRow::PsxRender.hotkey_label(), None);
+    }
+
+    #[test]
+    fn section_jumps_visit_every_section_and_wrap() {
+        let rows: Vec<OptionRow> = OPTION_ROWS.iter().map(|(_, r)| *r).collect();
+        let count = sections().count();
+        for dir in [1, -1] {
+            let mut at = section_step(&rows, None, dir);
+            let start = at;
+            let mut seen = Vec::new();
+            for _ in 0..count {
+                assert!(OPTION_ROWS[at].0.is_some(), "a section's first row");
+                seen.push(group_of(rows[at]));
+                at = section_step(&rows, Some(at), dir);
+            }
+            assert_eq!(at, start, "wraps after the last section");
+            seen.sort_unstable();
+            seen.dedup();
+            assert_eq!(seen.len(), count, "every section once");
+        }
+        // From inside a section, back goes to its own first row first.
+        let music = rows.iter().position(|r| *r == OptionRow::MusicVolume);
+        let back = section_step(&rows, music, -1);
+        assert_eq!(rows[back], OptionRow::MasterVolume);
+    }
+
+    #[test]
+    fn a_section_resets_alone() {
+        let (mut opts, mut s): (legaia_engine_menus::options::OptionsState, LauncherSettings) =
+            Default::default();
+        let defaults = opts.clone();
+        opts.bgm_volume = 3;
+        opts.master_volume = 90;
+        opts.bloom = !opts.bloom;
+        let moved = reset_section("Sound", &mut opts, &mut s);
+        assert_eq!(moved, [OptionRow::MasterVolume, OptionRow::MusicVolume]);
+        assert_eq!(opts.bgm_volume, defaults.bgm_volume);
+        assert_eq!(opts.master_volume, defaults.master_volume);
+        assert_ne!(opts.bloom, defaults.bloom, "another section's row");
+        assert!(reset_section("Sound", &mut opts, &mut s).is_empty());
+    }
+
+    #[test]
+    fn typed_text_finds_a_row_by_its_name_then_its_help() {
+        let found = |q: &str, from| find_option(q, from).map(|i| OPTION_ROWS[i].1);
+        assert_eq!(found("mus", 0), Some(OptionRow::MusicVolume));
+        assert_eq!(found("Volume", 0), Some(OptionRow::MasterVolume));
+        // Looking on from a row finds the next one, and wraps.
+        let music = find_option("mus", 0).unwrap();
+        assert_eq!(found("volume", music + 1), Some(OptionRow::SfxVolume));
+        // A word only the help says.
+        assert_eq!(found("photosens", 0), Some(OptionRow::ReduceFlashing));
+        assert_eq!(found("zzzz", 0), None);
+        assert_eq!(found("  ", 0), None);
+    }
+
+    #[test]
+    fn every_volume_row_reads_as_a_percentage() {
+        let (opts, s) = Default::default();
+        for row in [
+            OptionRow::MasterVolume,
+            OptionRow::MusicVolume,
+            OptionRow::SfxVolume,
+        ] {
+            let v = row.value(&opts, &s);
+            assert!(v.ends_with('%'), "{row:?}: {v}");
+        }
+        assert_eq!(OptionRow::MusicVolume.value(&opts, &s), "80%");
     }
 
     #[test]
