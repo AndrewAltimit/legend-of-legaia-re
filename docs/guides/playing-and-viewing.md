@@ -559,7 +559,9 @@ key at its bottom left and the play page's status line does the same.
 
 `Esc` twice quits: the first press only shows *Press Esc again to quit* at
 the bottom left of the window, and a second press within three seconds closes it,
-so a stray press does not lose an unsaved game. The window's close button
+so a stray press does not lose an unsaved game. In a game the launcher started,
+`Backspace` after the first `Esc` goes back to the launcher instead (*Back to
+launcher* on the `F12` Tools page does the same from a controller). The window's close button
 (or `Alt+F4`) asks the same way during a game: the first shows *Close the
 window again to quit*, a second within three seconds closes. The browser play page ships a *different* default layout (`X` is
 Circle there, `C` / `V` carry Triangle / Square, and WASD doubles the arrows),

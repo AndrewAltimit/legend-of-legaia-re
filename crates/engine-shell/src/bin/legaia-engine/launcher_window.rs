@@ -53,8 +53,9 @@
 //!   loop per process, and the launcher holds it) and closes the window.
 //!   A dropped session save (`.lgsf`) makes the next Play continue it
 //!   (`--resume-save`); Delete on Play forgets it.
-//!   A clean exit ends the launcher; a failure brings the window back with
-//!   the end of the game's log (`legaia-engine-game.log`).
+//!   A clean exit ends the launcher; a player who leaves the game for the
+//!   launcher (`BACK_TO_LAUNCHER_EXIT`) gets the window back, and so does a
+//!   failure, with the end of the game's log (`legaia-engine-game.log`).
 //!
 //! A controller works the screen as the game's menus do: the D-pad or left
 //! stick moves, Cross activates, Triangle is the right-click, Circle leaves
@@ -2247,8 +2248,26 @@ impl LauncherApp {
         }
     }
 
-    /// Notice the game ending: a clean exit ends the launcher, a failure
-    /// brings the window back with the end of the log.
+    /// The game writes the options, the launch switches and the key
+    /// bindings while it runs (its `F12` panel, its Key Config): take what it
+    /// left, so the next change here does not write the values it had at Play
+    /// back over them.
+    fn read_back_settings(&mut self) {
+        self.options = OptionsState::load_or_default(Path::new(launcher::OPTIONS_FILE));
+        self.rebind =
+            KeyRebindSession::new(Mapping::load_or_default(Path::new(launcher::INPUT_FILE)));
+        if let Some(stored) = self
+            .settings_file
+            .as_deref()
+            .and_then(|f| LauncherSettings::load(f).ok())
+        {
+            self.settings.switches = stored.switches;
+        }
+    }
+
+    /// Notice the game ending: a clean exit ends the launcher, a player
+    /// who asked for the launcher gets its window back, and so does a
+    /// failure, with the end of the log.
     fn poll_game(&mut self, evl: &ActiveEventLoop) {
         let Some(game) = &mut self.game else { return };
         match game.child.try_wait() {
@@ -2265,6 +2284,14 @@ impl LauncherApp {
                 if status.success() {
                     log::info!("launcher: the game closed");
                     evl.exit();
+                    return;
+                }
+                if status.code() == Some(legaia_app_theme::game_exit::BACK_TO_LAUNCHER_EXIT) {
+                    log::info!("launcher: back from the game");
+                    self.read_back_settings();
+                    self.status = None;
+                    evl.set_control_flow(ControlFlow::Wait);
+                    self.open_window(evl);
                     return;
                 }
                 // The disc going away under a running launcher (unplugged,
@@ -2285,18 +2312,7 @@ impl LauncherApp {
                     disc_problem.as_ref(),
                 );
                 self.failure_report = Some(failure_report(&status, log_text.as_deref()));
-                // The game writes both files while it runs (its `F12`
-                // panel: the options, the PlayStation pixel look): show what
-                // it left, and do not write the values it had at Play back
-                // over them on the next change here.
-                self.options = OptionsState::load_or_default(Path::new(launcher::OPTIONS_FILE));
-                if let Some(stored) = self
-                    .settings_file
-                    .as_deref()
-                    .and_then(|f| LauncherSettings::load(f).ok())
-                {
-                    self.settings.switches = stored.switches;
-                }
+                self.read_back_settings();
                 if let Some(p) = disc_problem {
                     log::info!("launcher: after the failed start, {p}");
                     self.disc = None;
@@ -2584,7 +2600,12 @@ impl LauncherApp {
                 self.rebind.begin_bind(row);
                 self.status = None;
             }
+            Item::BindReset if !self.reset_armed => {
+                self.reset_armed = true;
+                self.status = None;
+            }
             Item::BindReset => {
+                self.reset_armed = false;
                 self.rebind = KeyRebindSession::new(Mapping::default());
                 self.save_bindings("Every key is back on its default.".into());
             }
@@ -2599,12 +2620,7 @@ impl LauncherApp {
                 self.option_changed(row);
             }
         }
-            Item::BindReset if !self.reset_armed => {
-                self.reset_armed = true;
-                self.status = None;
-            }
         self.win.request_redraw();
-                self.reset_armed = false;
     }
 
     /// The Controls page is waiting for the key of this rebind row.
@@ -4476,6 +4492,7 @@ impl LauncherApp {
     }
 
     fn redraw(&mut self, evl: &ActiveEventLoop) {
+        self.reset_armed &= self.focus == Item::BindReset && self.panel == Panel::Controls;
         let Some(atlas) = self.atlas.as_ref() else {
             return;
         };
@@ -4491,7 +4508,6 @@ impl LauncherApp {
             atlas,
             draws: &draws,
             blend: &[],
-        self.reset_armed &= self.focus == Item::BindReset && self.panel == Panel::Controls;
         };
         // A capture that looks for an update waits for the answer.
         if !self.updater.busy()
@@ -5251,6 +5267,7 @@ fn spawn_game(
     if online {
         cmd.arg("--multiplayer");
     }
+    cmd.env(launcher::FROM_LAUNCHER_ENV, "1");
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

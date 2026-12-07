@@ -1178,6 +1178,13 @@ pub(super) struct PlayWindowApp {
     /// within [`QUIT_CONFIRM_WINDOW`] quits, and the HUD shows the prompt
     /// meanwhile.
     pub(super) quit_prompt: Option<std::time::Instant>,
+    /// The launcher started this game and waits for it
+    /// ([`crate::launcher::FROM_LAUNCHER_ENV`]): the quit prompt and the
+    /// Tools page offer the way back.
+    pub(super) from_launcher: bool,
+    /// Leave for the launcher: the loop ends at its next turn and the
+    /// process with `BACK_TO_LAUNCHER_EXIT`.
+    pub(super) to_launcher: bool,
     /// When the window was last asked to close during a game without
     /// closing (`PlayWindowApp::close_press`): a second request within
     /// [`QUIT_CONFIRM_WINDOW`] closes, and the HUD shows the prompt.

@@ -73,12 +73,13 @@ pub(super) enum ToolRow {
     /// Leave the running game for the title card: the page's *Back to
     /// title*. Two presses, as Esc takes two to quit.
     BackToTitle,
+    BackToLauncher,
     /// A press of the window key that enters a minigame or a mode.
     Enter(KeyCode),
 }
 
 /// The rows: control, label, one line of help.
-pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 29] = [
+pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 30] = [
     (
         ToolRow::DevMenu,
         "Developer menu",
@@ -183,6 +184,11 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 29] = [
         ToolRow::BackToTitle,
         "Back to title",
         "Cross twice: leave for the title card. Progress since your last save is lost.",
+    ),
+    (
+        ToolRow::BackToLauncher,
+        "Back to launcher",
+        "Cross twice: close the game and open the launcher again. Progress since your last save is lost.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyL),
@@ -526,6 +532,10 @@ const REFUSED: &str = "Not from here: stand in a town, a field or on the world m
 /// The note the first *Back to title* press leaves; a second press with it
 /// still up leaves the game.
 const TITLE_ARMED: &str = "Cross again to leave for the title. Unsaved progress is lost.";
+/// The same for *Back to launcher*.
+const LAUNCHER_ARMED: &str = "Cross again to leave for the launcher. Unsaved progress is lost.";
+/// *Back to launcher* in a game started from a terminal or another program.
+const NO_LAUNCHER: &str = "This game was not started from the launcher.";
 
 /// A row's value column.
 enum ToolValue {
@@ -614,7 +624,9 @@ impl PlayWindowApp {
             ToolRow::ExportSession => return ToolValue::Press("Cross: write"),
             ToolRow::CopyReport => return ToolValue::Press("Cross: copy"),
             ToolRow::StartBattle => return ToolValue::Press("Cross: start"),
-            ToolRow::BackToTitle => return ToolValue::Press("Cross: leave"),
+            ToolRow::BackToTitle | ToolRow::BackToLauncher => {
+                return ToolValue::Press("Cross: leave");
+            }
             ToolRow::Enter(_) => return ToolValue::Press("Cross: start"),
         })
     }
@@ -661,6 +673,7 @@ impl PlayWindowApp {
                 | ToolRow::GameShark
                 | ToolRow::StartBattle
                 | ToolRow::BackToTitle
+                | ToolRow::BackToLauncher
                 | ToolRow::MemoryCard
                 | ToolRow::MemoryCardOne
                 | ToolRow::ExpansionPack
@@ -687,6 +700,7 @@ impl PlayWindowApp {
     pub(super) fn tools_apply(&mut self) {
         let (row, _, _) = TOOL_ROWS[self.tools_page.cursor];
         let title_armed = self.tools_page.note.as_deref() == Some(TITLE_ARMED);
+        let launcher_armed = self.tools_page.note.as_deref() == Some(LAUNCHER_ARMED);
         self.tools_page.note = None;
         match row {
             ToolRow::DevMenu => self.set_dev_menu(!self.dev_menu_on),
@@ -879,6 +893,15 @@ impl PlayWindowApp {
                 } else {
                     self.hotkey_help = false;
                     self.reopen_title();
+                }
+            }
+            ToolRow::BackToLauncher => {
+                if !self.from_launcher {
+                    self.tools_page.note = Some(NO_LAUNCHER.into());
+                } else if launcher_armed {
+                    self.to_launcher = true;
+                } else {
+                    self.tools_page.note = Some(LAUNCHER_ARMED.into());
                 }
             }
             ToolRow::Enter(key) => {
@@ -1295,6 +1318,9 @@ mod tests {
             ToolRow::CopyReport => ("play-copy-report", None),
             ToolRow::StartBattle => ("play-force-battle", None),
             ToolRow::BackToTitle => ("play-back-to-title", None),
+            // The page is its own launcher: the settings and the disc sit
+            // round the picture, and the title is the way out of a game.
+            ToolRow::BackToLauncher => ("play-title-bar", None),
             ToolRow::Enter(KeyCode::KeyL) => ("play-mg-warp", Some("0")),
             ToolRow::Enter(KeyCode::KeyO) => ("play-mg-warp", Some("3")),
             ToolRow::Enter(KeyCode::KeyB) => ("play-mg-warp", Some("4")),

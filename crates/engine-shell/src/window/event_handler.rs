@@ -155,7 +155,11 @@ impl ApplicationHandler for PlayWindowApp {
     /// audio thread carried on. Asking again whenever the loop goes idle
     /// re-arms it; a request while one is pending coalesces, so the frame
     /// rate does not change.
-    fn about_to_wait(&mut self, _evl: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, evl: &ActiveEventLoop) {
+        if self.to_launcher {
+            evl.exit();
+            return;
+        }
         self.win.request_redraw();
     }
 
@@ -404,11 +408,11 @@ impl ApplicationHandler for PlayWindowApp {
                 }
             }
             WindowEvent::RedrawRequested => {
+                self.name_prompt_buttons();
                 self.handle_redraw();
             }
             _ => {}
         }
-                self.name_prompt_buttons();
     }
 }
 

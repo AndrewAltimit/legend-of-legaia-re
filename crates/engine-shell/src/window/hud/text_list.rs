@@ -70,7 +70,12 @@ impl PlayWindowApp {
                 .quit_prompt
                 .is_some_and(|t| t.elapsed() <= QUIT_CONFIRM_WINDOW)
         {
-            rows.push(("Press Esc again to quit", ink.heading));
+            let line = if self.from_launcher {
+                "Press Esc again to quit, Backspace for the launcher"
+            } else {
+                "Press Esc again to quit"
+            };
+            rows.push((line, ink.heading));
         }
         if timed
             && self
@@ -93,8 +98,8 @@ impl PlayWindowApp {
         }
         // The start-up pointer at the keys and the help panel, under the
         // panel's own gold; never with the panel up, nor over a screen that
-        // owns the stage (Multiplayer, the game-mode picker and the modes),
-        // whose footer sits on the same rows. It waits out the
+        // owns the stage (Multiplayer, the game-mode picker and the modes,
+        // the New Game rules), whose footer sits on the same rows. It waits out the
         // publisher logos and stays up on the title, where a first-time
         // player is waiting to be told which key does what; the clock starts
         // when the title is left.
@@ -106,13 +111,13 @@ impl PlayWindowApp {
             && self.startup_hint.live()
             && (self.boot_ui.title_session().is_some()
                 || self.startup_hint.visible(std::time::Instant::now()))
+            // Last, so its clock runs on behind the rules.
+            && self.session.host.world.run_rules.setup.is_none()
         {
             // The controller's buttons once one was pressed last.
             let key = |b| {
                 self.mapping
                     .prompt_label(b, self.last_pad)
-            // Last, so its clock runs on behind the rules.
-            && self.session.host.world.run_rules.setup.is_none()
                     .unwrap_or_else(|| "-".into())
             };
             startup_line = match self.last_pad {

@@ -508,6 +508,10 @@ pub(super) fn cmd_play_window_with_record(
     {
         log::error!("record: flush on exit failed: {e:#}");
     }
+    if app.to_launcher {
+        drop(app);
+        std::process::exit(legaia_app_theme::game_exit::BACK_TO_LAUNCHER_EXIT);
+    }
     Ok(())
 }
 
