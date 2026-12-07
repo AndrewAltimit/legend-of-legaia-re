@@ -271,7 +271,7 @@ impl LegaiaRuntime {
 /// ([`crate::pad_bindings::prompt_label`], the minigame captions' rule).
 pub(crate) fn prompt_keys() -> legaia_engine_screens::run_rules::PromptKeys {
     legaia_engine_screens::run_rules::PromptKeys {
-        keyboard: crate::pad_bindings::last_pad().is_none(),
+        keyboard: crate::pad_bindings::last_pad().is_none() && !crate::pad_bindings::last_touch(),
         ..legaia_engine_screens::run_rules::PromptKeys::from_labels(
             crate::pad_bindings::prompt_label,
         )

@@ -147,7 +147,7 @@
 
     const middle = el('div', 'tp-middle');
     for (const [name, label] of MIDDLE) {
-      const b = el('div', 'tp-btn tp-small', label);
+      const b = el('div', 'tp-btn tp-small tp-' + name.toLowerCase(), label);
       releases.push(holdButton(b, name, onPress));
       middle.appendChild(b);
     }

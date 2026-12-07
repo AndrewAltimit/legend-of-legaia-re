@@ -153,6 +153,10 @@ body.play-embedded.xw-preview .play-screen, body.play-embedded.xw-preview .play-
 .play-canvas {
   width: 100%; aspect-ratio: 4 / 3; display: block;
   background: #05070c; border: 1px solid var(--border); outline: none;
+  /* Taking the focus scrolls the picture clear of the fixed top bar (over the
+     root's 24px scroll padding), and no lower: on a phone on its side it fills
+     what is left of the height. */
+  scroll-margin-top: calc(var(--topbar-h) - 22px);
 }
 .play-canvas:focus { border-color: var(--accent); }
 .play-focus-veil {
@@ -219,15 +223,21 @@ body.xw-preview .touch-pad { display: none; }
   .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-r1, .tp-r2) { bottom: calc(5% + clamp(110px, 26cqw, 180px) + 8px); }
 }
 /* A phone on its side leaves room beside the picture; the pad reaches out into
-   it, off the scene. */
+   it, off the scene, SELECT and START to its top corners. */
 @media (max-width: 980px) and (orientation: landscape) {
+  .play-screen:not(:fullscreen) .play-canvas-wrap > .touch-pad {
+    --ls-side: max(0px, calc((100vw - (100dvh - var(--topbar-h) - 0.5rem) * var(--play-aspect, 4 / 3)) / 2 - 4px)); }
   .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad {
-    --ls-side: max(0px, calc((100vw - (100dvh - var(--topbar-h) - 0.5rem) * var(--play-aspect, 4 / 3)) / 2 - 4px));
     left: calc(-1 * var(--ls-side)); right: calc(-1 * var(--ls-side)); }
   .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-dpad, .tp-l2) { left: 6px; }
   .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-face, .tp-r2) { right: 6px; }
   .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad .tp-l1 { left: calc(12px + clamp(44px, 10%, 72px)); }
   .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad .tp-r1 { right: calc(12px + clamp(44px, 10%, 72px)); }
+}
+@media (max-width: 980px) and (min-aspect-ratio: 8/5) {
+  .play-screen:not(:fullscreen) .play-canvas-wrap > .touch-pad .tp-middle {
+    left: 6px; right: 6px; top: 8px; bottom: auto; transform: none; justify-content: space-between; pointer-events: none; }
+  .play-screen:not(:fullscreen) .play-canvas-wrap > .touch-pad .tp-small { padding: 0.5rem 0.8rem; }
 }
 /* A phone held upright: the picture is too small to share with the pad, whose
    shoulder buttons covered the party's HP readout and whose D-pad and face
@@ -246,14 +256,31 @@ body.xw-preview .touch-pad { display: none; }
 /* The title and the screens it hands off to (the New Game rules, Continue,
    Options) draw their tabs along the top and their help and key hint along the
    foot, where the pad's shoulders, D-pad, face buttons and START / SELECT sat
-   over them in every landscape layout. While the title runs (`pad-band` on the
-   wrap) the pad takes the band under the picture there too. */
-.play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) { margin-bottom: 212px; }
-.play-screen:not(:fullscreen) .pad-band > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
-.play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
-.play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-face { width: 152px; bottom: 3%; }
-.play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-middle { bottom: auto; top: 3%; }
-.play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-small { padding: 0.45rem 0.7rem; }
+   over them. While the title runs (`pad-band` on the wrap) the pad takes the
+   band under the picture there too. A phone on its side fills its height with
+   the picture, and a band under it is off the screen: there the title's pad
+   takes the columns beside the picture and no more. */
+@media not all and (max-width: 980px) and (min-aspect-ratio: 8/5) {
+  .play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) { margin-bottom: 212px; }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-face { width: 152px; bottom: 3%; }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-middle { bottom: auto; top: 3%; }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-small { padding: 0.45rem 0.7rem; }
+}
+@media (max-width: 980px) and (min-aspect-ratio: 8/5) {
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad {
+    --tp-col: clamp(84px, calc(var(--ls-side) - 8px), 170px);
+    left: calc(-1 * var(--ls-side)); right: calc(-1 * var(--ls-side)); }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-dpad { left: 4px; width: var(--tp-col); }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-face { right: 4px; width: var(--tp-col); }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-shoulder {
+    top: auto; bottom: calc(5% + var(--tp-col) + 8px); width: calc((var(--tp-col) - 6px) / 2); }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-l2 { left: 4px; }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-l1 { left: calc(10px + (var(--tp-col) - 6px) / 2); }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-r2 { right: 4px; }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-r1 { right: calc(10px + (var(--tp-col) - 6px) / 2); }
+}
 /* Fullscreen keeps the picture 4:3 in the middle of the screen, so the title's
    pad goes where the letterbox is: down both sides on a wide landscape screen
    (shoulders at the top, START / SELECT under the right pair, D-pad and face
@@ -4317,6 +4344,20 @@ div.play-vis-head { cursor: default; }
       show(stored === null ? LegaiaTouchPad.wantedByDefault() : stored === '1', false);
       /* A finger taps; the pad's own buttons take the controls too. */
       if (LegaiaTouchPad.wantedByDefault()) veil.textContent = 'Tap to take the controls';
+      /* A phone that also reports a fine pointer (a stylus, a paired mouse)
+       * is not taken for a touch device above, and its player had no pad and
+       * was told keyboard keys. A finger on the picture says what it is; on
+       * a coarse primary pointer, a finger anywhere on the page. */
+      if (stored === null && !touchPad.shown()) {
+        const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+        const target = coarse ? document : canvas.closest('.play-canvas-wrap');
+        const onTouch = (e) => {
+          if (e.pointerType !== 'touch') return;
+          target.removeEventListener('pointerdown', onTouch, true);
+          if (!touchPad.shown()) show(true, false);
+        };
+        target.addEventListener('pointerdown', onTouch, true);
+      }
       touchBtn.addEventListener('click', () => show(!touchPad.shown(), true));
     } else if (touchBtn) {
       touchBtn.hidden = true;

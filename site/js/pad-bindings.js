@@ -151,7 +151,13 @@
    * and up between two polls, and is held for the one that follows. */
   const virtualTaps = new Set();
   window.legaiaVirtualPad = {
-    press(name) { virtualHeld.add(name); virtualTaps.add(name); },
+    press(name) {
+      virtualHeld.add(name);
+      virtualTaps.add(name);
+      /* Prompts name the on-screen buttons from here, not keys. */
+      try { if (FOLD_SRC && typeof FOLD_SRC.pad_note_touch === 'function') FOLD_SRC.pad_note_touch(); } catch (e) {}
+      noteDevice('touch');
+    },
     release(name) { virtualHeld.delete(name); },
     releaseAll() { virtualHeld.clear(); virtualTaps.clear(); },
     held() { return Array.from(virtualHeld); },

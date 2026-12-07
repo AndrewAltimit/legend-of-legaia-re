@@ -287,6 +287,19 @@ pub fn help_lines(font: &legaia_font::Font, text: &str) -> Vec<String> {
     wrap(font, text, HELP_W, 2)
 }
 
+/// The key hint with only the entries that fit whole: a controller's button
+/// names run longer than keys, and the last is the one to spare.
+fn whole_hint(font: &legaia_font::Font, hint: &str) -> String {
+    let mut h = hint;
+    while font.layout_ascii(h).advance_x as i32 > STAGE_TEXT_W {
+        match h.rfind("  ") {
+            Some(at) => h = h[..at].trim_end(),
+            None => break,
+        }
+    }
+    h.to_string()
+}
+
 /// A run's summary in at most `lines` rows: broken between its rules when it
 /// is wider than `max_w`, the last row cut with `..` if it still is.
 pub fn run_summary_rows(
@@ -528,7 +541,7 @@ fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> Menu
         );
     }
     c.label(
-        v.hint,
+        font.map_or_else(|| v.hint.to_string(), |f| whole_hint(f, v.hint)),
         STAGE_W / 2,
         hint_y,
         STAGE_TEXT_W,
@@ -952,6 +965,16 @@ mod tests {
             grey
         );
         assert_eq!(c.windows, vec![MENU_MAIN_FRAME, MENU_HELP_FRAME]);
+    }
+
+    #[test]
+    fn a_hint_too_long_drops_whole_entries() {
+        let font = legaia_font::synthetic_for_tests();
+        assert_eq!(whole_hint(&font, "Z OK  X back"), "Z OK  X back");
+        let long = "L1/R1 tab  Cross OK  Start begin  Circle back  Square reset the tab";
+        let got = whole_hint(&font, long);
+        assert!(font.layout_ascii(&got).advance_x as i32 <= STAGE_TEXT_W);
+        assert!(long.starts_with(&format!("{got}  ")), "{got:?}");
     }
 
     #[test]

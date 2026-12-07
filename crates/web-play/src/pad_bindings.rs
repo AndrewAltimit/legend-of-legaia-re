@@ -77,6 +77,8 @@ thread_local! {
     /// controller before a runtime exists.
     static LAST_PAD: std::cell::Cell<Option<legaia_engine_system::gamepad::PadStyle>> =
         const { std::cell::Cell::new(None) };
+    /// The on-screen pad was pressed last.
+    static LAST_TOUCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The live table, loading the persisted one (or the default layout) on first
@@ -105,6 +107,13 @@ pub fn last_pad() -> Option<legaia_engine_system::gamepad::PadStyle> {
 /// A key was pressed: prompts name keys again.
 pub fn note_keyboard() {
     LAST_PAD.with(|c| c.set(None));
+    LAST_TOUCH.with(|c| c.set(false));
+}
+
+/// Whether the on-screen pad was pressed last: it wears the pad's own
+/// buttons, so prompts name those and no key.
+pub fn last_touch() -> bool {
+    LAST_TOUCH.with(|c| c.get())
 }
 
 /// A controller with `Gamepad.id` `id`, reporting in `space`, was pressed.
@@ -114,6 +123,7 @@ pub fn note_pad(space: legaia_engine_system::gamepad::ButtonSpace, id: &str) {
         space,
     };
     LAST_PAD.with(|c| c.set(Some(style)));
+    LAST_TOUCH.with(|c| c.set(false));
 }
 
 /// Fold one `navigator.getGamepads()` pad through the live controller
@@ -154,8 +164,12 @@ pub fn gamepad_fold(
 }
 
 /// What a prompt names for pad button `button`: the live table's key, or
-/// the last pressed controller's button ([`Mapping::prompt_label`]).
+/// the last pressed controller's button ([`Mapping::prompt_label`]), or the
+/// button itself on the on-screen pad.
 pub fn prompt_label(button: &str) -> Option<String> {
+    if last_touch() {
+        return Some(button.to_string());
+    }
     let pad = last_pad();
     with_live_mapping(|m| m.prompt_label(button, pad))
 }
@@ -172,6 +186,13 @@ pub fn pad_prompt_label(button: &str) -> String {
 #[wasm_bindgen]
 pub fn pad_note_keyboard() {
     note_keyboard();
+}
+
+/// The on-screen pad was pressed: prompts name its buttons.
+#[wasm_bindgen]
+pub fn pad_note_touch() {
+    LAST_PAD.with(|c| c.set(None));
+    LAST_TOUCH.with(|c| c.set(true));
 }
 
 /// Adopt `mapping` as the live table and persist it - the browser twin of the
@@ -407,6 +428,11 @@ impl LegaiaRuntime {
     /// See [`pad_note_keyboard`].
     pub fn pad_note_keyboard(&self) {
         pad_note_keyboard();
+    }
+
+    /// See [`pad_note_touch`].
+    pub fn pad_note_touch(&self) {
+        pad_note_touch();
     }
 
     /// See [`gamepad_fold`].
