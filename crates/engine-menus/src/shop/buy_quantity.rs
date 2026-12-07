@@ -123,6 +123,9 @@ pub enum BuyQtyEvent {
     None,
     /// Quantity moved (SFX `0x21`).
     Moved,
+    /// The press that buys (SFX `0x2C`, `0x801DB940`): the commit is the next
+    /// frame's.
+    Confirmed,
     /// Purchase committed (`FUN_800421D4(id, qty)` + gold debit):
     /// consume `cost` gold, add `qty` copies, and - when
     /// `point_credit > 0` - credit the Point Card counter (the credit is
@@ -135,6 +138,9 @@ pub enum BuyQtyEvent {
     },
     /// Backed out (SFX `0x37`) - return to the buy list.
     Cancelled,
+    /// The Point Card notice took its press (SFX `0x20`, `0x801DBC2C`) - back
+    /// to the buy list.
+    NoticeDismissed,
     /// Session finished - back to the buy list (submenu `0x1B`).
     ExitToBuyList,
 }
@@ -217,7 +223,7 @@ impl BuyQuantitySession {
             BuyQtyPhase::Interactive => {
                 if pressed & PadButton::Cross.mask() != 0 {
                     self.phase = BuyQtyPhase::Commit;
-                    return BuyQtyEvent::None;
+                    return BuyQtyEvent::Confirmed;
                 }
                 if pressed & (PadButton::Circle.mask() | PadButton::Triangle.mask()) != 0 {
                     self.phase = BuyQtyPhase::Done;
@@ -256,7 +262,7 @@ impl BuyQuantitySession {
                     != 0
                 {
                     self.phase = BuyQtyPhase::Done;
-                    BuyQtyEvent::ExitToBuyList
+                    BuyQtyEvent::NoticeDismissed
                 } else {
                     BuyQtyEvent::None
                 }

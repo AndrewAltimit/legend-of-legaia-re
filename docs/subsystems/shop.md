@@ -1066,7 +1066,7 @@ a recipient buy). The sub-screens add their own ring writes:
 
 | Screen | Step | Commit | Cancel |
 |---|---|---|---|
-| Buy quantity `FUN_801DB7F4` | `0x21`, behind each bound test (`0x801DB9B0` and siblings) | `0x2C`, through the overwrite producer `FUN_80035BD0` (`0x801DB940`) | `0x37` (`0x801DB970`) |
+| Buy quantity `FUN_801DB7F4` | `0x21`, behind each bound test (`0x801DB9B0` and siblings) | `0x2C`, through the overwrite producer `FUN_80035BD0` (`0x801DB940`), on the press's frame; the Point Card notice's dismissal `0x20` (`0x801DBC2C`) | `0x37` (`0x801DB970`) |
 | Sell quantity `FUN_801DBD94` | `0x21` (`0x801DC064` and siblings) | `0x36` (`0x801DBE78`) | `0x37` (`0x801DC020`) |
 | Buy recipient `FUN_801DB380` | the kernel's `0x21` | `0x2C` into the bag (`0x801DB480`), `0x24` buy-and-equip (`0x801DB5C8`), `0x23` a member who cannot wear it (`0x801DB5AC`) | the kernel's `0x37` |
 

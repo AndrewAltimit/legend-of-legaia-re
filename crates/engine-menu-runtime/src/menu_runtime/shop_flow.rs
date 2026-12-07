@@ -277,7 +277,9 @@ impl MenuRuntime {
                 point_credit,
             } => {
                 let landed = Self::apply_quantity_buy(world, item_id, qty, cost);
-                if landed && point_credit > 0 {
+                // Held, not credited, is what raises the notice
+                // ([`Self::arm_point_card_toast`]).
+                if landed {
                     self.arm_point_card_toast(world, point_credit);
                 }
             }
