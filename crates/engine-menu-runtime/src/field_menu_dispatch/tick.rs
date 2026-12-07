@@ -61,6 +61,7 @@ pub fn tick_open_subsession(
     }
     if !try_open_arts_editor(active, edge, world) {
         active.tick_pad_edge_with_key(edge, key_pressed);
+        super::arts_editor::return_from_arts_editor(active, world);
     }
     resume_after_use(active, world);
     // An Events-vibration-Off commit zeroes the two motor words

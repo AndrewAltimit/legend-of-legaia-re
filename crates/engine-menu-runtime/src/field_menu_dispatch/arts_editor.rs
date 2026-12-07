@@ -138,6 +138,29 @@ pub fn arts_editor_view(editor: &ChainEditor, world: &World) -> ArtsEditorView {
     }
 }
 
+/// Step out of a finished chain editor: store its edit and put back the
+/// Status screen it was opened from, on the character it edited. Every way
+/// out (a save, a delete, Circle on the list) lands there rather than on the
+/// pause menu's root list, as a retail sub-screen steps back to the one that
+/// opened it.
+pub(super) fn return_from_arts_editor(sub: &mut FieldMenuSubsession, world: &mut World) {
+    let FieldMenuSubsession::Arts(editor) = sub else {
+        return;
+    };
+    if !editor.is_done() {
+        return;
+    }
+    let snapshots = status_snapshots(world);
+    let cursor = snapshots
+        .iter()
+        .position(|s| s.slot == editor.char_slot())
+        .unwrap_or(0) as u8;
+    let status =
+        FieldMenuSubsession::Status(StatusScreenSession::new(snapshots).with_cursor(cursor));
+    let finished = std::mem::replace(sub, status);
+    let _ = finish_subsession(finished, world);
+}
+
 /// Engine-extension entry point for the Tactical Arts chain editor.
 ///
 /// Retail's pause menu is the seven rows in [`FieldMenuRow::ALL`] and has

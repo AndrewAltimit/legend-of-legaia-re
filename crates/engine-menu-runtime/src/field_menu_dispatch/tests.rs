@@ -415,6 +415,34 @@ fn triangle_on_status_opens_the_arts_editor_for_the_shown_character() {
 }
 
 #[test]
+fn every_way_out_of_the_arts_editor_lands_on_status() {
+    let mut w = fresh_world();
+    let mut s = build(FieldMenuRow::Status, &w);
+    let press = |s: &mut FieldMenuSubsession, w: &mut World, b: PadButton| {
+        let _ = tick_open_subsession(s, b.mask(), None, w);
+    };
+    let slot = |s: &FieldMenuSubsession| match s {
+        FieldMenuSubsession::Status(st) => st.current().map(|c| c.slot),
+        _ => None,
+    };
+    let home = slot(&s);
+    press(&mut s, &mut w, PadButton::Triangle);
+    assert!(matches!(s, FieldMenuSubsession::Arts(_)));
+    press(&mut s, &mut w, PadButton::Circle);
+    assert_eq!(slot(&s), home, "Circle on the list");
+    // A new chain: three inputs, then the name, then the save.
+    press(&mut s, &mut w, PadButton::Triangle);
+    press(&mut s, &mut w, PadButton::Cross);
+    for _ in 0..3 {
+        press(&mut s, &mut w, PadButton::Left);
+    }
+    press(&mut s, &mut w, PadButton::Cross);
+    press(&mut s, &mut w, PadButton::Cross);
+    assert_eq!(slot(&s), home, "a saved chain");
+    assert_eq!(w.chain_library().total_count(), 1);
+}
+
+#[test]
 fn arts_editor_open_button_is_inert_outside_the_status_screen() {
     let w = fresh_world();
     for row in [FieldMenuRow::Items, FieldMenuRow::Equip, FieldMenuRow::Save] {
