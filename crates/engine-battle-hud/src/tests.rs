@@ -1483,3 +1483,44 @@ fn the_all_allies_confirms_cancel_on_their_steps_and_keep_the_panels() {
         "the all-enemies confirm parks them"
     );
 }
+
+/// A formation pair is lettered `A` / `B`. A Divide leaves the lone
+/// monster's plain name and letters the newcomer, whose own split then counts
+/// on from it; a Clone leaves both halves reading the same; seat 4 is never
+/// lettered (`FUN_80054CB0`, `FUN_801F78B8`).
+#[test]
+fn a_split_seat_is_named_as_the_installer_names_it_mid_action() {
+    use legaia_engine_battle::monster_catalog::MonsterDef;
+    use legaia_engine_battle_vm::battle_action::SplitName::{self, *};
+    use legaia_engine_core::world::{Actor, World};
+    let names = |seats: &[SplitName]| -> Vec<String> {
+        let mut w = World::new();
+        w.actors.resize_with(8, Actor::default);
+        w.party.party_count = 1;
+        w.tables
+            .monster_catalog
+            .insert(MonsterDef::new(7, "Slime", 40, 5));
+        for (a, &split) in w.actors[1..].iter_mut().zip(seats) {
+            a.battle.max_hp = 40;
+            a.battle_monster_id = Some(7);
+            a.battle.split_name = split;
+        }
+        (0..seats.len() as u8)
+            .map(|i| monster_name(&w, 1 + i))
+            .collect()
+    };
+    assert_eq!(names(&[Formation, Formation]), ["Slime A", "Slime B"]);
+    assert_eq!(
+        names(&[Formation, Divided, Divided]),
+        ["Slime", "Slime B", "Slime C"]
+    );
+    assert_eq!(
+        names(&[Formation, Formation, Divided]),
+        ["Slime A", "Slime B", "Slime C"]
+    );
+    assert_eq!(names(&[Formation, Cloned]), ["Slime", "Slime"]);
+    assert_eq!(
+        names(&[Formation, Divided, Divided, Divided, Divided])[4],
+        "Slime"
+    );
+}

@@ -393,22 +393,34 @@ impl World {
     /// per-seat store - so the pass reads them off the HP it took, `before`
     /// being each seat's as the pass opened.
     fn turn_swept_seats(&mut self, spell_id: u8, before: [u16; 3]) {
-        use legaia_engine_cast::cast_module_camera::{SweepTurn, capture_sweep_turn};
-        let caster = self.battle_ctx.active_actor;
-        if caster < self.party.party_count || self.party_seat_hp() == before {
+        if self.battle_ctx.active_actor < self.party.party_count || self.party_seat_hp() == before {
             return;
         }
         let Some(entry) = self.cast_module_for(spell_id) else {
             return;
         };
         let body = legaia_engine_cast::cast_module_ticks::capture_tick_body(entry, spell_id);
-        let from = match capture_sweep_turn(entry, body) {
-            Some(SweepTurn::Origin) => (0, 0),
-            Some(SweepTurn::Caster) => match self.actors.get(usize::from(caster)) {
-                Some(c) => (c.move_state.world_x, c.move_state.world_z),
-                None => return,
-            },
-            None => return,
+        if let Some(turn) = legaia_engine_cast::cast_module_camera::capture_sweep_turn(entry, body)
+        {
+            self.turn_struck_seats(turn, before);
+        }
+    }
+
+    /// Turn every party seat whose HP fell from `before` as `turn` says.
+    fn turn_struck_seats(
+        &mut self,
+        turn: legaia_engine_cast::cast_module_camera::SweepTurn,
+        before: [u16; 3],
+    ) {
+        use legaia_engine_cast::cast_module_camera::SweepTurn;
+        let from = match turn {
+            SweepTurn::Origin => (0, 0),
+            SweepTurn::Caster => {
+                let Some(c) = self.actors.get(usize::from(self.battle_ctx.active_actor)) else {
+                    return;
+                };
+                (c.move_state.world_x, c.move_state.world_z)
+            }
         };
         let after = self.party_seat_hp();
         for s in 0..before.len() {
@@ -687,5 +699,45 @@ impl World {
             }
             run.busy
         })
+    }
+}
+
+#[cfg(test)]
+mod sweep_turn_tests {
+    use super::*;
+    use legaia_engine_cast::cast_module_camera::SweepTurn;
+
+    /// A row sweep turns the seats its pass struck, away from the caster or
+    /// from the origin, and leaves the ones it did not reach.
+    #[test]
+    fn a_sweep_turns_only_the_seats_it_struck() {
+        let turned = |turn: SweepTurn| {
+            let mut w = World::new();
+            for slot in 0..4 {
+                w.spawn_actor(slot);
+                w.actors[slot].battle.hp = 100;
+            }
+            w.party.party_count = 3;
+            w.battle_ctx.active_actor = 3;
+            w.actors[3].move_state.world_z = -0x200;
+            for (slot, x) in [(0, 0x100), (1, -0x100), (2, 0)] {
+                w.actors[slot].move_state.world_x = x;
+                w.actors[slot].battle.facing_angle = 0x123;
+            }
+            let before = w.party_seat_hp();
+            w.actors[0].battle.hp = 60;
+            w.actors[1].battle.hp = 0;
+            w.turn_struck_seats(turn, before);
+            std::array::from_fn::<_, 3, _>(|s| w.actors[s].battle.facing_angle)
+        };
+        // Straight out from the origin, the two seats on either side of it
+        // face opposite ways.
+        let stone = turned(SweepTurn::Origin);
+        assert_eq!(stone[0].wrapping_sub(stone[1]) & 0xFFF, 0x800);
+        assert_eq!(stone[2], 0x123, "untouched");
+        // Off a caster to one side of them they do not.
+        let star = turned(SweepTurn::Caster);
+        assert_ne!(star[0].wrapping_sub(star[1]) & 0xFFF, 0x800);
+        assert_eq!(star[2], 0x123);
     }
 }
