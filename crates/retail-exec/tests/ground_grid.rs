@@ -12,13 +12,14 @@
 //! GTE run on the port's points, as in `drop_shadow`. Random battle-like
 //! cameras over grids up to `12 x 12` cells; the visibility buffer, every
 //! packet, the OT slot, the packet pointer and the colour word's code byte
-//! are compared whole.
+//! are compared whole, and so are the call's cycles (`GridWalk`, the battle
+//! frame cost's price of the grid).
 
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_battle_vm::battle_ground_grid::{
-    CLUT_ATTR, CODE_AFTER_EMITTING, CODE_WHILE_EMITTING, CellVis, TPAGE_ATTR, cell_lattice,
-    classify_cell, grid_ir0_raw, implied_y, probe_point, quad_on_screen, sub_quad_lattice,
-    sub_tile_index, sub_tile_uv,
+    CLUT_ATTR, CODE_AFTER_EMITTING, CODE_WHILE_EMITTING, CellVis, GridWalk, TPAGE_ATTR,
+    cell_lattice, classify_cell, grid_ir0_raw, implied_y, probe_point, quad_on_screen,
+    sub_quad_lattice, sub_tile_index, sub_tile_uv,
 };
 use psx_retail_exec::Stop;
 use psx_retail_exec::gte::Gte;
@@ -102,7 +103,10 @@ fn the_ground_grid_emits_what_the_port_kernels_say() {
         let slot = OT + ((0x3FEC >> shift) << 2);
         let ot_seed = 0xA500_0000 | (rng.next() & 0x00FF_FFFF);
         cpu.mem.wr32(slot, ot_seed);
+        let clock = cpu.mem.clock;
         assert_eq!(cpu.call(GRID, &[]), Stop::Returned, "n {n}");
+        let cycles = cpu.mem.clock - clock;
+        let mut walk = GridWalk::open(h);
 
         // Pass 1: the probe's view depth through the rotation and translation.
         let mut vis = Vec::new();
@@ -137,6 +141,7 @@ fn the_ground_grid_emits_what_the_port_kernels_say() {
         let mut code_now = code;
         for (k, c) in vis.iter().enumerate() {
             if *c != CellVis::Visible {
+                walk.cell(*c, || unreachable!());
                 continue;
             }
             let (row, col) = (k as i32 / i32::from(w), k as i32 % i32::from(w));
@@ -159,7 +164,9 @@ fn the_ground_grid_emits_what_the_port_kernels_say() {
             // on, and `CODE_AFTER_EMITTING` once the cell is done.
             code_now = CODE_AFTER_EMITTING;
             let corner = |r: usize, i: usize| (sxy[r][i] as i16, (sxy[r][i] >> 16) as i16);
-            if !quad_on_screen([corner(0, 0), corner(0, 2), corner(2, 0), corner(2, 2)]) {
+            let corners = [corner(0, 0), corner(0, 2), corner(2, 0), corner(2, 2)];
+            walk.cell(*c, || corners);
+            if !quad_on_screen(corners) {
                 rejected += 1;
                 continue;
             }
@@ -187,6 +194,8 @@ fn the_ground_grid_emits_what_the_port_kernels_say() {
                 }
             }
         }
+        assert_eq!(u64::from(walk.cycles), cycles, "n {n} {w}x{h} cycles");
+        assert_eq!(walk.kept * 4 * PACKET_WORDS as usize, packets.len());
         let got: Vec<u32> = (0..packets.len() as u32)
             .map(|k| cpu.mem.rd32(PACKETS + 4 * k))
             .collect();

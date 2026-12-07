@@ -274,7 +274,12 @@ pub fn body_draw_cycles(
 /// cell, refit on the film states (`1528` frames, rms `1.3` hblanks), with
 /// the field render `FUN_80026CE4` that calls it (`2103` cycles on every
 /// frame that draws the grid, and `FUN_8001D058`'s `27`).
+/// The mean over the film states: a caller that holds the walk's own branches
+/// prices those ([`GRID_CALL_CYCLES`]).
 pub const GRID_CYCLES: (u32, u32) = (151_860 + 2130, 332);
+/// What the grid's frame costs outside its emitter: the field render
+/// `FUN_80026CE4` (`2103`) and `FUN_8001D058` (`27`).
+pub const GRID_CALL_CYCLES: u32 = 2130;
 
 /// The draw ticks `FUN_800480D8` and their ghost walks `FUN_80049348`
 /// outside the draws they make: a frame, a body drawn and a ghost drawn
@@ -611,6 +616,9 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
             + u64::from(u.effect_build_cycles)
             + c(u.sprite_builds, dc::SPRITE_ARM_CYCLES),
         grid: match u.grid_cells {
+            Some(_) if u.grid_walk_cycles > 0 => {
+                u64::from(GRID_CALL_CYCLES) + u64::from(u.grid_walk_cycles)
+            }
             Some(cells) => u64::from(GRID_CYCLES.0) + c(cells, GRID_CYCLES.1),
             None => 0,
         },

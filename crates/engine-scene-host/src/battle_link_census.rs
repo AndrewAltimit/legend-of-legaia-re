@@ -896,9 +896,10 @@ pub fn battle_link_count(
     out.stage_tally = units.prims;
     if world.battle_ground_grid_drawn() {
         let cells = legaia_scene_formats::battle_backdrop::GRID_CELLS as i16;
-        let kept = grid::visible_cell_count(&pose, BATTLE_WORLD_SCALE, cells, cells);
-        out.grid = (kept * grid::QUADS_PER_CELL) as u32;
-        units.grid_cells = Some(kept as u32);
+        let walk = grid::grid_walk(&pose, BATTLE_WORLD_SCALE, cells, cells);
+        out.grid = (walk.kept * grid::QUADS_PER_CELL) as u32;
+        units.grid_cells = Some(walk.kept as u32);
+        units.grid_walk_cycles = walk.cycles;
     }
     let actor_cam = cam * Mat4::from_scale(Vec3::splat(BATTLE_WORLD_SCALE));
     let outdoor = world.battle.stage_outdoor;
