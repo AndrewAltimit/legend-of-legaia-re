@@ -1018,6 +1018,9 @@ pub(super) fn battle_image(
     // round's first turn, the yaw counter's `+4 * step / 3` behind an
     // earlier one (`nilboa_lava_face_pre_fissure`, a later turn at step `3`:
     // eight units forward `.999`, the orbit's eight back `.996`).
+    // Where the last action's framing still carries an open yaw record, its
+    // walker owns the yaw instead, and the displayed frame stands where the
+    // table walks back to (`RetailBattle::open_yaw_walk`).
     if battle.orbit_owns_yaw() {
         let back = if crate::retail_compare_battle::ORBIT_FLOWS.contains(&battle.flow) {
             ORBIT_YAW_PER_VSYNC * i32::from(battle.display_pass_lag)
@@ -1028,7 +1031,10 @@ pub(super) fn battle_image(
         } else {
             ORBIT_YAW_PER_VSYNC * 2 * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES)
         };
-        let yaw = (i32::from(retail.camera.yaw) + back).rem_euclid(4096);
+        let yaw = battle
+            .open_yaw_walk()
+            .unwrap_or_else(|| i32::from(retail.camera.yaw) + back)
+            .rem_euclid(4096);
         env.push(("LEGAIA_BATTLE_ORBIT_YAW", yaw.to_string()));
     }
     // The item / magic window hand's bob phase on the displayed frame.

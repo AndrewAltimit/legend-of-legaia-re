@@ -89,6 +89,25 @@ impl RetailBattle {
         ORBIT_FLOWS.contains(&self.flow) || self.span_gate == SpanGate::Landed
     }
 
+    /// The displayed frame's yaw in the wait arm `0x0A` while the last
+    /// action's framing still walks it: the tween table's yaw record has an
+    /// increment and a gap, so `FUN_8002149C` moves the yaw each pass and the
+    /// frame on screen stands where the table walks back to
+    /// (`displayed_cam_live`), not two passes of the arm's own turn back. The
+    /// two read `1` or `2` units apart, under half a pixel to one on the
+    /// backdrop, which the block score does not see: on twenty-three
+    /// `*_pre_*` captures the share of identical pixels goes from about
+    /// `.73` to `.96` (`teien_berserker_pre_spore_gas` `.804` to `.997`).
+    /// `None` elsewhere.
+    pub fn open_yaw_walk(&self) -> Option<i32> {
+        let (live, end) = self.cam_tween;
+        (self.flow == 0xFF
+            && self.action_state == legaia_engine_battle_vm::battle_cam_script::WAIT_ARM_STATE
+            && self.cam_tween_steps[1] > 0
+            && live.yaw != end.yaw)
+            .then_some(self.displayed_cam_live.yaw.round() as i32)
+    }
+
     ///
     /// A party cast replayed from its dispatch ([`SeedPlan::Cast`]) has the
     /// same victims: a capture past the spell's kill (the Done band's hold,
@@ -2044,6 +2063,9 @@ impl RetailBattle {
         {
             return Some(w.saturating_add(64 * self.display_pass_lag).min(0x1000));
         }
+        if let Some(n) = self.displayed_dim_vsyncs() {
+            return Some(64 * n);
+        }
         let w = self.capture_band_backdrop_cue()?;
         Some(if matches!(w, 0x800 | 0xC00 | 0x1000) {
             w
@@ -2068,12 +2090,53 @@ impl RetailBattle {
     /// holds base `0x38` (nine vsyncs of dim, the backdrop weight's `576`
     /// agreeing) where the replay, its wait `36` passes longer, sat on the
     /// floor `0x20` and drew the ground at half retail's brightness.
+    ///
+    /// Every other action capture reads it off the same two clocks. While the
+    /// latch is up the base and the backdrop weight count one ramp
+    /// ([`Self::displayed_dim_vsyncs`]), so a base already on the floor is
+    /// still dated by its weight (`battle_jou_vera_v3_heal_mid_cast`, weight
+    /// `960`: base `0x20` in RAM, `0x38` on screen). With the latch down the
+    /// base climbs back `2` a vsync (`0x80050714..0x8005075C`), so the frame on
+    /// screen drew it that much darker (`koru_pre_*`: `0x44` in RAM, `0x38` on
+    /// screen). One 5-bit step over the whole ground is all this moves on most
+    /// of them, which the block score does not see.
     pub fn displayed_ambient_base(&self) -> Option<u8> {
-        if !(self.monster_magic_band_age() || self.monster_spirit_band_age()) {
+        if !matches!(self.seed_plan(), SeedPlan::Action { .. }) {
             return None;
         }
         let base = u16::from(self.ambient_word).checked_sub(0x40)?;
-        (base > 0x20).then(|| (base + 8 * self.display_lag).min(0x80) as u8)
+        if self.backdrop_latch == 0 {
+            return (0x21..0x80)
+                .contains(&base)
+                .then(|| base.saturating_sub(2 * self.display_pass_lag).max(0x20) as u8);
+        }
+        if let Some(n) = self.displayed_dim_vsyncs() {
+            return Some(dimmed_base(n) as u8);
+        }
+        (self.monster_magic_band_age() || self.monster_spirit_band_age())
+            .then_some(base)
+            .filter(|&b| b > 0x20)
+            .map(|b| (b + 8 * self.display_lag).min(0x80) as u8)
+    }
+
+    /// How many vsyncs into the stage's dimming the displayed frame stood, on an
+    /// action capture whose latch `ctx[+0x243]` is up. `FUN_80050120` raises the
+    /// backdrop weight `64` and lowers the ambient base `8` a channel every
+    /// vsync from the pass the latch rose (`0x80050600..0x80050714`), so a
+    /// weight short of its ceiling counts the vsyncs since, and the base
+    /// vouches for the count. The displayed frame stood the display lag less:
+    /// `battle_map01_frog_strike` holds two vsyncs of dimming behind a screen
+    /// that has none yet. `None` where the two disagree (the latch rose before
+    /// an earlier ramp had run out) or the weight sits on a ceiling.
+    pub fn displayed_dim_vsyncs(&self) -> Option<u16> {
+        let w = self.backdrop_cue?;
+        let base = u16::from(self.ambient_word).checked_sub(0x40)?;
+        (matches!(self.seed_plan(), SeedPlan::Action { .. })
+            && self.backdrop_latch != 0
+            && !matches!(w, 0x800 | 0xC00 | 0x1000)
+            && w % 64 == 0
+            && base == dimmed_base(w / 64))
+        .then(|| (w / 64).saturating_sub(self.display_phase_lag))
     }
 
     /// A monster's Attack captured in a round every party seat committed
@@ -2907,3 +2970,9 @@ pub fn stale_pass_gap(gap: i32, s1: i32, s2: i32) -> i32 {
 /// pass's re-face: a heading a pass moves by far less than this
 /// (`battle_jou_party_gala_chain_mid`'s `28` is the widest the corpus holds).
 const STRIKE_ARM_TURN_MAX: i32 = 0x80;
+
+/// The ambient base `vsyncs` into a ramp down from the neutral `0x80`, `8` a
+/// vsync onto the floor `0x20`.
+fn dimmed_base(vsyncs: u16) -> u16 {
+    0x80u16.saturating_sub(8 * vsyncs).max(0x20)
+}

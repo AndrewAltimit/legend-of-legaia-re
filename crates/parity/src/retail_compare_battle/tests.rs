@@ -3198,6 +3198,40 @@ fn a_commit_capture_stands_two_steps_behind_the_tables_depth() {
     assert_eq!(b.displayed_commit_live().tr[2], 1945.0);
 }
 
+/// In the wait arm a yaw record still short of its end is the table walker's,
+/// so the displayed yaw is the table's walk back, not the arm's own turn.
+#[test]
+fn an_open_yaw_record_owns_the_wait_arms_yaw() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx, 3);
+    put8(&mut ram, ctx + 1, 2);
+    put8(&mut ram, ctx + 6, 0x1E);
+    put8(&mut ram, FORMATION_CELL, 0x4F);
+    put8(&mut ram, SEAT_CHARS, 1);
+    put32(&mut ram, ACTOR_TABLE, 0x800E_C9E8);
+    put16(&mut ram, 0x800E_C9E8 + 0x14C, 99);
+    put16(&mut ram, 0x800E_C9E8 + 0x14E, 99);
+    let mut b = RetailBattle::from_ram(&ram).expect("seedable");
+    b.flow = 0xFF;
+    b.action_state = 0x0A;
+    b.cam_tween.0.yaw = 1000.0;
+    b.cam_tween.1.yaw = 1040.0;
+    b.cam_tween_steps[1] = 2;
+    b.displayed_cam_live.yaw = 994.0;
+    assert_eq!(b.open_yaw_walk(), Some(994));
+    // Landed, unarmed, or past the wait arm: not the table's.
+    b.cam_tween.0.yaw = 1040.0;
+    assert_eq!(b.open_yaw_walk(), None);
+    b.cam_tween.0.yaw = 1000.0;
+    b.cam_tween_steps[1] = 0;
+    assert_eq!(b.open_yaw_walk(), None);
+    b.cam_tween_steps[1] = 2;
+    b.action_state = 0x0B;
+    assert_eq!(b.open_yaw_walk(), None);
+}
+
 /// With the latch down the depth-cue pass takes `step << 6` off the backdrop
 /// weight a pass, so the displayed frame two passes back drew it higher:
 /// `koru_pre_*` holds `896` at step `3` in its Done band and shows `1280`.
@@ -3234,6 +3268,24 @@ fn a_falling_backdrop_weight_shows_its_lagging_passes() {
     b.backdrop_cue = Some(896);
     b.backdrop_latch = 1;
     assert_eq!(b.displayed_backdrop_cue(), None);
+    // ... until the ambient base vouches for the weight: fifteen vsyncs of
+    // dimming put the base on its floor, and six fewer do not.
+    b.display_phase_lag = 6;
+    b.ambient_word = 0x60;
+    b.backdrop_cue = Some(15 * 64);
+    assert_eq!(b.displayed_backdrop_cue(), Some(9 * 64));
+    assert_eq!(b.displayed_ambient_base(), Some(0x38));
+    // A ramp younger than the lag has not begun on screen.
+    b.ambient_word = 0xB0;
+    b.backdrop_cue = Some(2 * 64);
+    assert_eq!(b.displayed_backdrop_cue(), Some(0));
+    assert_eq!(b.displayed_ambient_base(), Some(0x80));
+    // Off a fallen latch the base climbs two a vsync.
+    b.backdrop_latch = 0;
+    b.ambient_word = 0x84;
+    assert_eq!(b.displayed_ambient_base(), Some(0x38));
+    b.ambient_word = 0xC0;
+    assert_eq!(b.displayed_ambient_base(), None);
 }
 
 /// Case 7 re-arms `ceil(gap / 0xC)` from `0x700` under the approach's case 6,

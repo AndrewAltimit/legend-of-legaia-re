@@ -4123,6 +4123,17 @@ backdrop weight `576` agreeing), where the replay, its wait `36` passes longer,
 had sat on the floor `0x20` and drew the ground at half retail's brightness
 (`image` `.703` to `1.000`).
 
+Every other action capture reads both off the same clocks. While the latch is up
+`FUN_80050120` raises the weight `64` and lowers the base `8` a vsync from one
+start (`0x80050600..0x80050714`), so a weight short of its ceiling counts the
+vsyncs since, and the base must agree with it
+(`RetailBattle::displayed_dim_vsyncs`). The displayed frame stood the display lag
+less: `battle_jou_vera_v3_heal_mid_cast` holds weight `960` and base `0x20`, and
+shows `0x38`. With the latch down the base climbs `2` a vsync
+(`0x80050714..0x8005075C`), so the frame on screen was darker (`koru_pre_*`: `0x44`
+in RAM, `0x38` on screen). Most of these are one 5-bit step over the ground, which
+only the `exact` share sees.
+
 A capture past the band's start read its counter that many ticks into `0x70`
 too, so for a `0x70` gate the hold stands short of retail's counter by the
 module ticks the band takes to reach the gate's arm and countdown
@@ -5533,6 +5544,12 @@ twelve units round of the RAM's yaw on screen, not eight: `.954` to `.994`;
 orbit. The engine's camera does not double the opening pass: its action SM
 enters `0x00` for every actor's arm, not once a round, so the edge it sees is not
 the round's.
+
+Neither rule holds while the last action's framing still walks the yaw. A tween
+table whose yaw record has an increment and a gap is `FUN_8002149C`'s to move, so
+the displayed yaw is where the table walks back to (`RetailBattle::open_yaw_walk`).
+The arm's own turn stood one or two units off it, which `image` does not see:
+`teien_berserker_pre_spore_gas` goes from `.804` of its pixels identical to `.997`.
 
 **A component that landed on the RAM's pass.** The magic band's framings
 (`0x29..0x2E`, `FUN_801DC0A0` case `0xA` and its group shot) re-arm the table
