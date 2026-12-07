@@ -143,7 +143,9 @@
 <pre><code>scripts/ci/host-pair.mjs --site &lt;site&gt; --engine target/release-test/legaia-engine --out &lt;scratch&gt; \
     [--scene town_walk,menu,...] [--mode retail,enhanced] [--every n] [--ticks n] [--from n]</code></pre>
   <dl class="kv terms">
-    <dt>Scenes</dt><dd>A walk, each pause row, a talk, a shop, an inn, a fight to its results, a summon, every minigame, retail card saves carried from one host to the other, and seeded random presses over the whole pad.</dd>
+    <dt>Scenes</dt><dd>A walk, each pause row, a talk, a shop, an inn, a fight to its results, a summon, every minigame, retail card saves carried from one host to the other, the title and the New Game rules, five accessory slots, a catch, a level, a Door of Wind, and seeded random presses over the whole pad.</dd>
+    <dt>Made saves</dt><dd>A scene can write its own save: the page stands a New Game on its rules screen, fills the bag and exports the file both hosts resume, so the run&rsquo;s rules cross with it.</dd>
+    <dt>Cast speed</dt><dd>Both hosts take the cast speed controls. A doubled or skipped frame runs several ticks and pairs on the tick it ends on.</dd>
     <dt><code>--mode enhanced</code></dt><dd>Can drop one pass on both hosts (<code>no_ssao</code>, <code>no_lighting</code>, <code>no_fog</code>, <code>no_fade</code>) to split a pixel difference by the pass behind it.</dd>
     <dt><code>--mode wide169</code>, <code>wide219</code></dt><dd>The enhanced defaults drawn widened. A scripted window and an automated page both hold 4:3 unless told, so the window takes <code>--aspect</code> and the page <code>?aspect=</code>, both at the <code>3x</code> render scale: a 720-line target of the view's shape on each, whatever the window's own size. <code>wide169_pillar</code> adds <em>Pillarbox cutscenes</em> on both sides, for a scene a script frames (<code>door_beat</code>, the endings).</dd>
     <dt>Card scenes</dt><dd>A save carries no RNG state, so a card scene seeds one <code>rand()</code> stream on both hosts after the landing (<code>LEGAIA_RNG_SEED</code> natively, <code>debug_seed_rng</code> on the page). Unseeded, the two drew different fights.</dd>

@@ -1528,7 +1528,22 @@ a scratch directory only.
 | `late_*`, `late4_*`, `ladder_*` | a retail card save: the page lands it and writes an LGSF, the window resumes that file, so each also carries a save from one host to the other |
 | `slot_save` | a save the window wrote, resumed on both |
 | `pack_village`, `pack_tower`, `pack_menu` | a map of the sample expansion pack (`packs/sample`): the window's `--expansion --map` against the page's library load of the `.lxpack` the `asset` binary bundles (beside the engine, else the first `target/` profile that built one; a scene with none prints `NOT RUN`), and its map entry. The page enters over town01, as its pack library always does, and both seed one `rand()` stream around the entry |
+| `rules` | the front end from a cold boot (`--boot-ui`, the page's own title loop): the logos skipped, the title, every tab of the New Game rules, a held value, the seed editor, the confirm. `--mode enhanced`; No enhancements has no rules screen |
+| `slots5_equip`, `slots5_status`, `steal5`, `steal5_after` | a run with five accessory slots through Equip and Status, and Void Accessories on a member who wears five |
+| `door_of_wind`, `badge`, `flute`, `prizes` | a Door of Wind's flight, the passive badge over the lead, a summon flute, the casino's prize counter (`LEGAIA_SEAT_PRIZE`, `debug_arm_prize_exchange`) |
+| `catch`, `level_up`, `magic_growth` | a Seru absorbed on the killing blow, a level gained, a spell's level under the growth rule |
+| `battle_vozz` | a fight among Voz Forest's trunks, whose entries hold a backdrop and a ground shadow both |
+| `cast_double`, `cast_skip` | a summon doubled by Cross and skipped by Triangle |
 | `monkey_*` | a seeded rhythm of presses over the whole pad. Where it goes does not matter, only that both go there |
+
+A scene with `make` writes its own save: the page stands a New Game on its rules
+screen (or lands a card's block), takes it to a scene, cheats a bag in, presses a pad
+script and exports the LGSF both hosts resume. The run's rules cross to the window in
+it. Both hosts take the cast speed controls, as a player has them
+(`LEGAIA_DIAG_CAST_PACE`); a doubled or skipped frame runs several ticks and pairs on
+the tick it ends on, and the summary counts native frames that fell inside one. The
+`rules` scene's key hint differs by the two default key layouts, about `1%` of a
+frame, and its trace by the window's scene loaded behind the title.
 
 A card landing enters from the page's running scene first, so its audio record starts a
 command apart and the actor table is longer; `monkey_fight`, `late_*` and the rest filter
@@ -1676,6 +1691,10 @@ the world was right and the picture was not:
 | A balloon left to a substitute | Opening the pause menu over a pack map's place-name banner, the window drew the banner under the wipe while the page, which clears its overlay for the wipe, did not (`pack_menu` tick `91`, `6.6%` of the frame). The world agreed: the engine stands for retail's engaged bit with "a dialogue owns the input", which a pause press is not, so the banner outlived the press on both hosts and would have come back when the menu closed. Retail's accept raises the bit and the unlinked balloon ends on it; the session's `open_field_menu` now ends it too (`World::end_unlinked_balloon_on_engage`). `pack_menu` reads `0.06%` mean where it read `0.24%`, worst frame `0.37%`. Pinned by `save_gate_field_menu::the_pause_press_ends_the_place_name_banner` |
 | A frame drawn by the menu's rules | The pause menu's load hold (retail-faithful mode) shows the stopped field's last frame, but the mode word is already the menu's, so each host drew it by the menu's rules its own way: a save crystal's spike drew over its pedestal on the page only (`late4_menu`, ticks `410..423`). The hold draws by the field's rules now (`MenuState::held_frame_mode`); tick `421` reads `0.25%` where it read `0.38%`. The crystal's edges, a hair apart on the hold's frames only, stay open. Pinned by `the_load_hold_draws_the_field_by_its_own_rules` |
 | A seated corner's depth on one host | Under PSX mode the GTE seats a corner behind the eye on screen. The window writes that corner at the nearest depth, but the page's log depth read the seated corner's `w` instead, `H / 2` units out. Pairing the register limits by evaluation found it (`the_gte_register_limits_agree_on_both_hosts`); the page writes the nearest depth too |
+| Catalogs one entry installs | The window installed the equipment records, the steal table and the joining members' records in its field entry alone. A session that began on an overworld (the launcher's Continue on a save made there) offered "(no items)" in every accessory slot, where the page, which installs them with the disc, listed the bag (`badge` from tick `441`). `enter_world_map_live` installs the same set |
+| A Y-up matrix over a Y-down point | The page's view-projection is for its Y-up draw frame, and its party readout and passive badges projected raw retail points through it. A lead above the ground read as sinking: over a Door of Wind's flight the readout stayed at the top where the window drops it to the low row (`door_of_wind` ticks `581..621`, `8.9%`). Both project through `y_down_vp` |
+| A close a tick late | A sub-screen that closes the whole menu closed it on its own tick on the page and on the next in the window, so every field clock after a Door of Wind's pick parted by one. Both close on the tick (`close_finished_menu`) |
+| A fade added to a fade | A map install added its fade pair to the one still running, so a save resumed while the last scene came up stood darker for the older pair's ticks (`slots5_equip` tick `21`, `6.3%`). The install drops an earlier install's pair |
 
 ### The cross-mesh blend merge
 

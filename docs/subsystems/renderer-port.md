@@ -860,8 +860,9 @@ trunk and a creature's shadow (`battle_vozz_mushrin_strike` `.992` to `1.000`,
 `battle_rikuroa2_golem_strike` `.996` to `1.000`), and drops two
 (`battle_vozz_viguro_thunder_break_mid_cast` `1.000` to `.998`,
 `battle_jou_cort_181_strike` `.989` to `.988`). Grade `disassembly` (the leaves) +
-`capture` (the table). The page bakes the ground shadows into its effect stream, so there
-they link with the effects. The host pair's `cast_doomsday` scene films the cast on both.
+`capture` (the table). On such a frame the page draws the ground shadows from a stream of their own
+(`play_battle_fx_shadow_*`), linked with the bodies; on any other they ride its effect
+stream. The host pair's `cast_doomsday` scene films the cast on both.
 
 The mean is the primitive's, not the triangle's: retail links a quad at the `AVSZ4`
 mean of its four corners with each `SZ` saturated at `0` (`RTPT` and `RTPS` at

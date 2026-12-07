@@ -615,15 +615,16 @@ controller as it takes the keyboard, its file pickers included.
 On a touch screen the browser play page draws an on-screen pad over the
 picture: a D-pad you can roll a thumb around (diagonals included), the four
 face buttons, L1 / L2 / R1 / R2 and Select / Start. It shows by default on a
-phone or tablet; the **Touch pad** button under the picture shows or hides it
-on any device, and the choice is remembered. Its presses reach the game as a
+phone or tablet, and anywhere else once you touch the picture; the **Touch pad**
+button under the picture shows or hides it on any device, and the choice is
+remembered. Its presses reach the game as a
 controller's do, so every screen that takes a pad takes it; a drag on the
 picture outside the buttons still turns the camera. On a phone held upright
 the pad sits under the picture rather than over it, so the HUD and the scene
-stay clear; turned sideways or in fullscreen it is back over the picture. The
-title and the screens it opens (the New Game rules, Continue, Options) keep it
-under the picture, or in fullscreen beside it on a wide screen, so their tabs,
-help line and key hint stay readable.
+stay clear; turned sideways it sits beside the picture, and in fullscreen over
+it. The title and the screens it opens (the New Game rules, Continue, Options)
+keep it clear of the picture where the screen has room, so their tabs, help line
+and key hint stay readable.
 
 **Camera.** Left-mouse drag orbits the camera around your character
 (horizontal) and tilts it (vertical), the wheel zooms in and out, and a

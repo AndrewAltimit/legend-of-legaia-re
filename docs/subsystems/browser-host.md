@@ -272,16 +272,24 @@ The D-pad is one surface read by angle from its centre (a dead zone in the middl
 about a 45-degree wedge per diagonal), so a thumb rolls between directions without
 lifting. A first touch focuses the canvas and unlocks audio, as a canvas click does.
 It shows by default where the only pointer is coarse (`(pointer: coarse)` without
-`(any-pointer: fine)`); the *Touch pad* button toggles it and the choice is stored
-under `legaia.touch-pad`. Hiding it releases whatever it held. On a phone held
+`(any-pointer: fine)`), and on the first touch of the picture anywhere else, so a
+phone that also reports a stylus gets one; the *Touch pad* button toggles it and the
+choice is stored under `legaia.touch-pad`. Hiding it releases whatever it held. Once
+one of its buttons is pressed, prompts name the pad's buttons instead of keys
+(`pad_note_touch`), until a key or a controller is pressed.
+
+On a phone held
 upright (portrait, at most 620px wide) and out of fullscreen the pad sits in a
 band under the picture instead, START and SELECT between the shoulders: over a
 picture that small its shoulder buttons covered the party's HP readout and its
-D-pad and face buttons a third of the scene. Landscape and fullscreen keep it over
-the picture, except while the boot title runs: the title and its handoffs (the New
-Game rules, Continue, Options) draw tabs along the top and a help line and key hint
-along the foot, so the wrap carries `pad-band` and the pad takes the band in every
-layout out of fullscreen. In fullscreen it takes the letterbox: down both sides of
+D-pad and face buttons a third of the scene. On a phone on its side it reaches out
+into the columns beside the picture, SELECT and START in their top corners. Any
+other screen, and fullscreen, keeps it over the picture, except while the boot title
+runs: the title and its handoffs (the New Game rules, Continue, Options) draw tabs
+along the top and a help line and key hint along the foot, so the wrap carries
+`pad-band` and the pad takes the band under the picture. A phone on its side fills
+its height with the picture and a band would be off the screen, so there the title's
+pad is cut to the side columns. In fullscreen it takes the letterbox: down both sides of
 a screen at least twice as wide as tall, the band under the picture on one at
 least five thirds as tall as wide; a screen near 4:3 has none and keeps it over
 the picture. The rules screen's Back / Begin bar is laid over the letterbox there
@@ -297,6 +305,21 @@ opens the pause menu and the first touch has brought sound up; a controller
 on the standard mapping walks by D-pad and by stick and opens and closes the
 menu on Start; the Fullscreen button presents the 4:3 picture at the screen's
 height with the keyboard still on the canvas.
+
+## The key hint on the picture
+
+The status line that names the keys sits above the stage, scrolled past once the
+picture is in view. The page therefore lays a line of its own over the picture's
+foot (`#play-key-hint`), as the window's start-up hint does: the title's keys while
+the title card is up, *Hold Right Shift to skip the opening* while the skip would
+work, and the walking keys for the first seconds a visit walks free.
+`play_key_hint` says which of the last two applies; the names are the bound keys'
+or the controller's. A notice takes the line's place, and it is hidden with the
+on-screen pad up.
+
+A hidden tab gets no display frames, so the game stands still; the page holds the
+audio output with it (`play_set_focus_held` on `visibilitychange`) and the music
+picks up on the same sample.
 
 ## Controllers (`pad_bindings` + `pad-bindings.js`)
 
