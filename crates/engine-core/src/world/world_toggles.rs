@@ -505,6 +505,16 @@ pub struct WorldToggles {
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_H_DECO_OUTCOMES=0` / `=1` over the default.
     pub field_cost_prim_outcomes: bool,
+    /// Under [`Self::derived_frame_cost`], price three data-dependent loops
+    /// by the path each step takes, counted off the disassembly, rather than
+    /// at their profiled means: a decoration primitive's leaf
+    /// ([`field_deco_outcomes`](super::field_deco_outcomes)), a
+    /// decoration-loop cell outside the walk box, and the elevation-table
+    /// scan a floor sample runs on a stair tile. On by default; a timing
+    /// model like [`Self::field_cost_placed_walk`], so [`Self::pin_retail`]
+    /// leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_EXACT_PATHS=0` / `=1` over the default.
+    pub field_cost_exact_paths: bool,
     /// Under [`Self::derived_frame_cost`], price the field party HUD's panel
     /// into the frame whose player tick builds it (`FUN_801D0D38`, a host's
     /// [`World::note_field_hud_drawn`](super::World::note_field_hud_drawn)).
@@ -1082,6 +1092,7 @@ impl WorldToggles {
             field_cost_placed_walk: true,
             field_cost_own_draw: true,
             field_cost_prim_outcomes: true,
+            field_cost_exact_paths: true,
             field_cost_hud: true,
             field_cost_box: false,
             field_cost_irq_count: true,

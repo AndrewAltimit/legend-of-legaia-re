@@ -114,6 +114,92 @@ fn outcome_cycles_x10(cued: bool, kind: u8, o: Outcome) -> Option<i64> {
     Some(v)
 }
 
+/// A leaf's paths, in PCSX-Redux cycles (`2` an instruction, `1` a data
+/// access), counted off its disassembly from the loop's head to its
+/// back-edge. Where the fate alone does not fix the path, the difference is
+/// its own entry: [`QUAD_SECOND_HALF_CYCLES`], [`LeafPaths::far_sort`],
+/// [`off_test_cycles`].
+#[derive(Clone, Copy)]
+struct LeafPaths {
+    /// Dropped by the winding test.
+    wound: i64,
+    /// Dropped at the near floor, with no off-screen test before it.
+    near: i64,
+    /// Dropped by the off-screen test, the call to it apart.
+    off: i64,
+    /// Linked, the call to the off-screen test apart where one runs.
+    linked: i64,
+    /// What the far-corner sort (colour word `0x10000000`) costs over
+    /// `AVSZ`, less `2` a corner that raises the maximum.
+    far_sort: i64,
+}
+
+/// The paths of kind `kind`'s leaf: the opaque handlers
+/// `0x80043658..0x80043F10`, the depth-cued ones `0x800448B0..0x80045584`.
+/// A triangle the near floor drops runs on past its packet writes
+/// (`0x800454D8..0x80045528`), so it costs twice a back face's `72`.
+fn leaf_paths(cued: bool, kind: u8) -> Option<LeafPaths> {
+    let p = |wound, near, off, linked, far_sort| LeafPaths {
+        wound,
+        near,
+        off,
+        linked,
+        far_sort,
+    };
+    Some(match (cued, kind) {
+        (false, 12) => p(72, 94, 0, 119, 0),
+        (false, 13) => p(96, 115, 0, 140, 0),
+        (false, 14) => p(66, 100, 0, 125, 0),
+        (false, 15) => p(96, 109, 0, 158, 0),
+        (false, 16) => p(72, 114, 0, 139, 0),
+        (false, 17) => p(96, 118, 0, 165, 0),
+        (false, 18) => p(72, 126, 0, 151, 0),
+        (false, 19) => p(96, 109, 0, 183, 0),
+        (true, 12) => p(73, 131, 0, 156, 17),
+        (true, 13) => p(97, 148, 0, 173, 25),
+        (true, 14) => p(67, 141, 157, 180, 17),
+        (true, 15) => p(96, 125, 196, 219, 23),
+        (true, 16) => p(72, 144, 160, 183, 15),
+        (true, 17) => p(96, 124, 138, 211, 23),
+        (true, 18) => p(72, 156, 172, 195, 17),
+        (true, 19) => p(96, 129, 135, 239, 23),
+        _ => return None,
+    })
+}
+
+/// A quad kept on its second half's winding over one kept on its first.
+const QUAD_SECOND_HALF_CYCLES: i64 = 6;
+/// A tested kind-`19` quad the near floor drops, over an untested one
+/// (`141` / `129`), and an untested one linked, under a tested one (`227` /
+/// `239`): the test's call set-up.
+const LOOSE_QUAD_TEST_CYCLES: i64 = 12;
+
+/// Cycles of the off-screen test `FUN_80044798` over the corners in the
+/// order it reads them: four edges in turn, each left at the first corner
+/// inside it, the test ending on the first edge every corner is outside.
+/// `true` when one is.
+///
+// REF: FUN_80044798 (its path, `0x80044798..0x800448AC`)
+fn off_test_cycles(c: [(i32, i32); 4]) -> (i64, bool) {
+    // The saves and the first corner unpack, then the restores.
+    let mut cycles = 24 + 14;
+    // Above, below, left of and right of the screen, each behind its set-up.
+    for (edge, set_up) in [(0, 0), (1, 2), (2, 20), (3, 6)] {
+        let outside = |&&(x, y): &&(i32, i32)| match edge {
+            0 => y < 0,
+            1 => y >= 0xF0,
+            2 => x <= 0,
+            _ => x >= 0x140,
+        };
+        let held = c.iter().take_while(outside).count() as i64;
+        cycles += set_up + 4 * (held + 1);
+        if held == 4 {
+            return (cycles, true);
+        }
+    }
+    (cycles + 2, false)
+}
+
 /// The leaf's cull shape, by kind and topology (the depth-cued handlers'
 /// rules, `battle-stage-camera.md`, "The census"; the opaque handlers keep
 /// the same winding and near tests and run no off-screen test).
@@ -186,11 +272,16 @@ impl DecoTransform {
 /// The cycles `geom` costs through the decoration leaves under `t`, x 10,
 /// with the primitives it priced by kind; a primitive with no outcome row
 /// is left to the pooled figure (not counted in either).
+///
+/// `far` is `None` to price each fate at its profiled mean, or the colour
+/// word's far-corner sort bit to price the path the primitive takes
+/// (`WorldToggles::field_cost_exact_paths`).
 pub fn price_decoration(
     geom: &DecoGeom,
     t: &DecoTransform,
     cued: bool,
     offtest: bool,
+    far: Option<bool>,
     scratch: &mut Vec<(i32, i32, i64)>,
 ) -> (i64, [u32; 12]) {
     scratch.clear();
@@ -240,7 +331,14 @@ pub fn price_decoration(
         } else {
             (ZSF3 * sum) >> 12
         };
-        let near = otz < NEAR_FLOOR;
+        let far_sort = cued && far == Some(true);
+        // The far-corner sort's key is the deepest corner's, over the same
+        // shift (`0x800454C4..0x800454D4`, `0x1F8003A4`).
+        let near = if far_sort {
+            k.iter().map(|x| x.2).max().unwrap_or(0) >> 3 < NEAR_FLOOR
+        } else {
+            otz < NEAR_FLOOR
+        };
         let off = || {
             let all = |f: &dyn Fn(&(i32, i32, i64)) -> bool| k.iter().all(f);
             all(&|x| x.1 < 0)
@@ -275,7 +373,64 @@ pub fn price_decoration(
         } else {
             Outcome::Linked
         };
-        if let Some(v) = outcome_cycles_x10(cued, p.kind, o) {
+        let exact = far.and(leaf_paths(cued, p.kind)).map(|l| {
+            if !faced {
+                return l.wound * 10;
+            }
+            let first_kept = match leaf {
+                Leaf::Tri => true,
+                Leaf::QuadStrict => first > 0,
+                Leaf::QuadLoose => first >= 0,
+            };
+            let mut c = if first_kept {
+                0
+            } else {
+                QUAD_SECOND_HALF_CYCLES
+            };
+            if far_sort {
+                // The running maximum over the corners' depths in order.
+                let mut top = k[0].2;
+                c += l.far_sort;
+                for x in &k[1..] {
+                    if x.2 > top {
+                        top = x.2;
+                        c += 2;
+                    }
+                }
+            }
+            // The test runs ahead of the near floor on the loose quad only.
+            let at = |i: usize| (k[i].0, k[i].1);
+            let corners = if p.quad {
+                [at(0), at(1), at(2), at(3)]
+            } else {
+                [at(2), at(0), at(1), at(2)]
+            };
+            let test = |c: &mut i64| {
+                let (cycles, _) = off_test_cycles(corners);
+                *c += cycles;
+            };
+            c += match o {
+                Outcome::RejectedOff => {
+                    test(&mut c);
+                    l.off
+                }
+                Outcome::LinkedOff => {
+                    test(&mut c);
+                    l.linked
+                }
+                Outcome::Linked if leaf == Leaf::QuadLoose && cued => {
+                    l.linked - LOOSE_QUAD_TEST_CYCLES
+                }
+                Outcome::Linked => l.linked,
+                Outcome::Rejected if leaf == Leaf::QuadLoose && tested => {
+                    test(&mut c);
+                    l.near + LOOSE_QUAD_TEST_CYCLES
+                }
+                Outcome::Rejected => l.near,
+            };
+            c * 10
+        });
+        if let Some(v) = exact.or_else(|| outcome_cycles_x10(cued, p.kind, o)) {
             cycles += v;
             kinds[usize::from(p.kind - 8)] += 1;
         }
@@ -358,17 +513,42 @@ mod tests {
         let mut scratch = Vec::new();
         let at = |z: i32| DecoTransform::new(&view(), [0, 0, z], [0, 0, 0]);
         // On screen, facing: linked through the tested cued leaf.
-        let (c, k) = price_decoration(&quad(true), &at(400), true, true, &mut scratch);
+        let (c, k) = price_decoration(&quad(true), &at(400), true, true, None, &mut scratch);
         assert_eq!((c, k[17 - 8]), (3022, 1));
         // Back-facing: rejected before the test.
-        let (c, _) = price_decoration(&quad(false), &at(400), true, true, &mut scratch);
+        let (c, _) = price_decoration(&quad(false), &at(400), true, true, None, &mut scratch);
         assert_eq!(c, 966);
         // The opaque bank runs no test.
-        let (c, _) = price_decoration(&quad(true), &at(400), false, false, &mut scratch);
+        let (c, _) = price_decoration(&quad(true), &at(400), false, false, None, &mut scratch);
         assert_eq!(c, 1672);
         // Wholly off to the side: the test drops it.
         let side = DecoTransform::new(&view(), [600, 0, 400], [0, 0, 0]);
-        let (c, _) = price_decoration(&quad(true), &side, true, true, &mut scratch);
+        let (c, _) = price_decoration(&quad(true), &side, true, true, None, &mut scratch);
         assert_eq!(c, 2165);
+    }
+
+    /// The exact paths land on the interpreter's counts: the ordinary drawn
+    /// and dropped figures of the cued quad, and a near-floor triangle at
+    /// more than twice a back face.
+    #[test]
+    fn a_primitive_costs_its_own_path() {
+        let mut scratch = Vec::new();
+        let at = |z: i32| DecoTransform::new(&view(), [0, 0, z], [0, 0, 0]);
+        let mut price = |g: &DecoGeom, t: &DecoTransform, far| {
+            price_decoration(g, t, true, true, Some(far), &mut scratch).0 / 10
+        };
+        // On screen, every edge left at its first corner: `84` of test.
+        assert_eq!(price(&quad(true), &at(400), false), 211 + 84);
+        assert_eq!(price(&quad(false), &at(400), false), 96);
+        // One depth throughout: the far sort raises nothing.
+        assert_eq!(price(&quad(true), &at(400), true), 211 + 84 + 23);
+        let mut tri = quad(true);
+        tri.prims[0].quad = false;
+        tri.prims[0].kind = 18;
+        assert_eq!(price(&tri, &at(20), false), 156);
+        assert_eq!(price(&tri, &at(400), false), 195 + 84);
+        // Above the screen: out on the first edge.
+        let up = DecoTransform::new(&view(), [0, -600, 400], [0, 0, 0]);
+        assert_eq!(price(&tri, &up, false), 172 + 38 + 20);
     }
 }

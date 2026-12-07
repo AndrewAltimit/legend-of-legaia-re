@@ -468,6 +468,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_H_DECO_OUTCOMES",
             &mut toggles.field_cost_prim_outcomes,
         ),
+        // Decoration leaves, out-of-box cells and floor-sample scans priced
+        // by their own path (`WorldToggles::field_cost_exact_paths`).
+        (
+            "LEGAIA_FIELD_COST_EXACT_PATHS",
+            &mut toggles.field_cost_exact_paths,
+        ),
         // The field party HUD's panel in its frame's price
         // (`WorldToggles::field_cost_hud`).
         ("LEGAIA_FIELD_COST_HUD", &mut toggles.field_cost_hud),

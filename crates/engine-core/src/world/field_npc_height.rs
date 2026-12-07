@@ -135,6 +135,90 @@ impl World {
         }
     }
 
+    /// Cycles the frame's floor samples spend scanning the elevation table.
+    ///
+    /// On a tile with the cell's `0x800` bit the sampler `FUN_80019278`
+    /// looks its stair record up (`jal 0x801D5630` at `0x80019398`) and
+    /// `FUN_801D5AE0` walks the kind-2 table from its head, primary block
+    /// then fallback, until the tile matches. The player's tick samples once
+    /// (`0x801D1D30`), and so does every script actor the height arm does
+    /// not hold: `nilboa`'s `304`-odd records cost `10550` cycles a sample,
+    /// `rayman`'s three samples `40136` (`18.7` hblanks of the frame).
+    ///
+    // REF: FUN_80019278, FUN_801D5630, FUN_801D5AE0, FUN_8003BC08, FUN_801D1BA0
+    pub(crate) fn field_floor_scan_cycles(&self) -> u32 {
+        let mut cycles = 0;
+        // A bound object's actor carries its record's cull radius.
+        let radius = |c: &legaia_engine_field::field_channels::FieldChannel| {
+            self.field_cost_table
+                .as_ref()
+                .filter(|_| c.object_bind)
+                .and_then(|t| {
+                    t.placed
+                        .iter()
+                        .find(|p| p.object == Some(c.placement_index))
+                })
+                .map_or(0, |p| i16::from(p.radius))
+        };
+        for c in self.field_vm.channels.iter().filter(|c| c.is_live()) {
+            let slot = u8::try_from(c.placement_index).ok();
+            let (x, z) = (!c.object_bind)
+                .then(|| slot.and_then(|s| self.npcs.positions.get(&s).copied()))
+                .flatten()
+                .unwrap_or((c.ctx.world_x as i16, c.ctx.world_z as i16));
+            let ambient = (!c.object_bind)
+                .then(|| slot.and_then(|s| self.npcs.ambient.get(&s)))
+                .flatten();
+            let flags = c.ctx.flags
+                | ambient.map_or(0, |a| a.vm.actor_flags)
+                | if c.object_bind { 0 } else { MOVING_CLASS };
+            let scan = self.floor_scan_at(x, z);
+            if scan == 0
+                || flags & 0x2000_0000 != 0
+                || (flags & 0x0002_0200 == 0 && !self.party.scene_save_allowed)
+                || self.field_actor_culled_at(x, z, radius(c))
+            {
+                continue;
+            }
+            cycles += scan;
+        }
+        if let Some(m) = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map(|a| &a.move_state)
+            && m.flags & 0x2000_0000 == 0
+        {
+            cycles += self.floor_scan_at(m.world_x, m.world_z);
+        }
+        cycles
+    }
+
+    /// One floor sample's table scan at `(x, z)`, `0` off a stair tile.
+    fn floor_scan_at(&self, x: i16, z: i16) -> u32 {
+        use super::field_frame_units as u;
+        let (tx, tz) = (i32::from(x) / 128, i32::from(z) / 128);
+        let cell = self
+            .terrain
+            .object_cells
+            .get(((tz & 0x7F) as usize) * super::FIELD_GRID_STRIDE + (tx & 0x7F) as usize)
+            .copied()
+            .unwrap_or(0);
+        if cell & legaia_engine_field::field_elevation::CELL_ELEVATION_OVERRIDE == 0 {
+            return 0;
+        }
+        let mut cycles = u::FLOOR_SCAN_CALL_CYCLES;
+        for r in &self.terrain.elevation_overrides {
+            if i32::from(r.tile_x) != tx {
+                cycles += u::FLOOR_SCAN_MISS_CYCLES;
+            } else if i32::from(r.tile_z) != tz {
+                cycles += u::FLOOR_SCAN_COLUMN_CYCLES;
+            } else {
+                return cycles + u::FLOOR_SCAN_HIT_CYCLES;
+            }
+        }
+        cycles
+    }
+
     /// The floor sampler's rewrite of a placement's near-bucket bit, on the
     /// placement's field-VM context (the half of `+0x10` the draw reads,
     /// [`World::near_bucket_npcs`]), at where the arm samples it.

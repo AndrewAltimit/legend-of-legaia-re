@@ -1835,7 +1835,7 @@ impl World {
     /// none of them in mode `2`. Returns whether the slice ran; one that did
     /// leaves the first tick only the script's second pass.
     ///
-    /// PORT: FUN_801D6704 (the order of the install and the poller loop)
+    // REF: FUN_801D6704 (the order of the install and the poller loop)
     // REF: FUN_8003AEB0, FUN_8003AB2C, FUN_800243F0
     pub fn run_install_slice_in_load(&mut self) -> bool {
         use legaia_engine_field::field_events::FieldEvent;

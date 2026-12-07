@@ -382,9 +382,16 @@ impl World {
             } else {
                 0
             };
+            let mut slice_ops = 0u32;
             while budget > 0 {
                 budget -= 1;
                 let pc = tl.pc;
+                // The slice's first op is in a script actor's mean tick.
+                if slice_ops > 0 {
+                    host.world
+                        .note_record_op(tl.bytecode.get(pc..).unwrap_or(&[]));
+                }
+                slice_ops += 1;
                 // Arrived at an inline narration block.
                 //
                 // Crawl (`op0 0x80`): retail spawns the roller as a CHILD
