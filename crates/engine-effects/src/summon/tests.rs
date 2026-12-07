@@ -667,3 +667,37 @@ fn a_call_from_the_seat_run_seats_a_node_the_walk_reaches() {
         "the walk's own reading is restored after the seat run"
     );
 }
+
+/// A fade the arm spawned after its records stands behind the newest one, so
+/// what that record's walk step seats is reached on the same walk, for that
+/// walk alone (PROT 0961's arm 3).
+#[test]
+fn an_actor_linked_behind_the_newest_part_lets_the_walk_reach_its_seats() {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(&(-1i16).to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    // WAIT 1 ; SLOT_B_HOOK 3,0 ; WAIT 1 ; SLOT_B_HOOK 4,0 ; WAIT 0x7F ; HALT
+    for w in [
+        0x09u16, 1, 0x20, 3, 0, 0x09, 1, 0x20, 4, 0, 0x09, 0x7F, 0x08,
+    ] {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    let parts = vec![SummonPart {
+        record_off: 0,
+        model_sel: -1,
+        reserved: 0,
+        bytecode: 4..bytes.len(),
+    }];
+    let calls = |followed: bool| {
+        let mut scene = SummonScene::spawn_parts(&parts, &bytes, 0, [0, 0, 0]);
+        scene.tail_followed = followed;
+        let mut host = CallHost::default();
+        for _ in 0..4 {
+            scene.tick(&mut host, 0x0400);
+        }
+        assert!(!scene.tail_followed);
+        host.calls
+    };
+    assert_eq!(calls(false), [false, false]);
+    assert_eq!(calls(true), [true, false]);
+}
