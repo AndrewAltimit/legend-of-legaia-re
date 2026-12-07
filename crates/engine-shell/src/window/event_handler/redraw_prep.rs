@@ -1262,6 +1262,16 @@ impl PlayWindowApp {
             {
                 world.seat_battle_body_pairs(&pairs);
             }
+            // ... and the near-camera ghosts as its RAM holds them
+            // (`LEGAIA_FILM_GHOSTS`, the ghosted slots): the gate pass's test
+            // read the replay's camera, so a body beside the seated pose drew
+            // solid until the next pass. A harness seat.
+            if on_gate
+                && seat_now
+                && let Some(slots) = sc.film_ghosts.take()
+            {
+                world.seat_battle_ghosts(&slots);
+            }
         }
         // Colour the ground grid from this frame's battle ambient (a summon
         // close-up dims it); re-uploads the grid only when it moved.

@@ -162,6 +162,9 @@ pub struct Row {
     /// whose word differs from the row before it is one a pass has started
     /// ahead of ([`Side::wait_ends`]).
     pub rand: Option<u32>,
+    /// The live camera on this row (`cam.csv`: pitch, yaw, `TR` y, `TR` z),
+    /// when the recording holds one. Every pass that turns it does so once.
+    pub pose: Option<[i32; 4]>,
 }
 
 /// The engine recorder's drive columns (`drive_seek_arm`, `drive_poll_arm`,
@@ -231,6 +234,15 @@ impl Side {
     pub fn read(dir: &Path) -> Result<Self> {
         let recs = parse_csv(&dir.join("meta.csv"))?;
         let mut rows = Vec::with_capacity(recs.len());
+        let poses: BTreeMap<u64, [i32; 4]> = parse_csv(&dir.join("cam.csv"))
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|r| {
+                let t = field::<u64>(r, "vsync").or_else(|| field(r, "tick"))?;
+                let c = |k| field::<i32>(r, k);
+                Some((t, [c("pitch")?, c("yaw")?, c("try")?, c("trz")?]))
+            })
+            .collect();
         for r in &recs {
             let Some(t) = field::<u64>(r, "vsync").or_else(|| field(r, "tick")) else {
                 continue;
@@ -253,6 +265,7 @@ impl Side {
                 fade_back: field::<u8>(r, "fade_back").filter(|&b| b > 0),
                 over: field::<u8>(r, "over").is_some_and(|o| o > 0),
                 rand: field::<u32>(r, "rand"),
+                pose: poses.get(&t).copied(),
                 fade: match field::<i32>(r, "fade_white") {
                     Some(w) if w >= 0 => Some(field(r, "fade_level").unwrap_or(255)),
                     _ => None,
@@ -435,6 +448,9 @@ impl Side {
         let mut out: Vec<(usize, u8)> = Vec::with_capacity(runs.len());
         for (i, j, paced) in runs {
             let own = self.rows[j - 1].step.max(1);
+            if i == 0 && self.opens_inside_a_pass(j) {
+                continue;
+            }
             // The next pass draws `rand()` at its head, on the vsync after the
             // wait: the first row past the bump whose word moved, up to the
             // next bump's row, places the wait end outright. The passes
@@ -484,6 +500,31 @@ impl Side {
             out.push((w, own));
         }
         Some(out)
+    }
+
+    /// Whether the recording's first row was read inside a pass, between two
+    /// of its draws: over the first counter run (rows `0..j`) the word moves
+    /// on the second row alone, under one state and one camera, and the camera
+    /// does turn by the next run's end. The moved word opened no pass there, so
+    /// the wait end lies ahead of the recording. Counted as one, the rows of
+    /// `battle_garmel_vera_v2_heal_mid_cast`'s opening pass stood for two and
+    /// each later grab paired a pass late.
+    fn opens_inside_a_pass(&self, j: usize) -> bool {
+        let Some(next) = self.rows.get(j) else {
+            return false;
+        };
+        let run = &self.rows[..j];
+        let after = self.rows[j..].iter().take_while(|r| r.frame == next.frame);
+        let f = &run[0];
+        run.len() > 1
+            && f.pose.is_some()
+            && f.rand.is_some()
+            && run[1].rand != f.rand
+            && run[1..].iter().all(|r| r.rand == run[1].rand)
+            && run
+                .iter()
+                .all(|r| (r.st7, r.phase, r.pose) == (f.st7, f.phase, f.pose))
+            && after.last().is_some_and(|r| r.pose != f.pose)
     }
 
     /// The rows cut into game frames: `(first row, end row, step)` per run of
@@ -880,10 +921,16 @@ pub struct DriveWait {
 fn pairing_clock(rows: &[Row], frozen: &std::collections::BTreeSet<u64>) -> BTreeMap<u64, u64> {
     let mut live = BTreeMap::new();
     let mut n = 0u64;
+    // A pass opened on the row after the gate's overruns at a step past it at
+    // the earliest, so an overrun tick inside the first step, on the word the
+    // gate's release left, is the gate's own frame.
+    let gate_word = rows.get(1).and_then(|r| r.rand);
     let mut leading = true;
-    for r in rows {
+    for (i, r) in rows.iter().enumerate() {
         live.insert(r.t, n);
-        leading &= r.over;
+        leading &= r.over
+            || i == 0
+            || (i < usize::from(r.step.max(1)) && r.rand.is_some() && r.rand == gate_word);
         if !frozen.contains(&r.t) && (!r.over || leading) {
             n += 1;
         }
@@ -1013,7 +1060,8 @@ pub fn compare_with(
     // frame (`battle_kor_gaza_166_astral_wave_mid_cast`'s gate tick) left
     // the engine's first pass on the clock of the tick before it, a game
     // vsync behind retail's, and each grab of a pass's last row paired
-    // with the engine's next pass (`--retail-steps` `.900`).
+    // with the engine's next pass (`--retail-steps` `.900`). The overrun may
+    // begin a tick behind the gate ([`pairing_clock`]).
     let live = pairing_clock(&engine.rows, &frozen);
     let last_wait_ri = wait_segs.iter().map(|&(ri, _)| ri).max();
     // The engine ticks the absorbed shift may move a pair across: from the
@@ -1683,6 +1731,7 @@ mod tests {
             fade_back: None,
             over: false,
             rand: None,
+            pose: None,
         };
         let side = Side {
             dir: PathBuf::new(),
@@ -1782,6 +1831,7 @@ mod tests {
                     fade_back: None,
                     over: false,
                     rand: None,
+                    pose: None,
                 });
                 t += 1;
             }
@@ -1883,6 +1933,15 @@ mod tests {
         let c = pairing_clock(&s.rows, &Default::default());
         let got: Vec<u64> = s.rows.iter().map(|r| c[&r.t]).collect();
         assert_eq!(got, [0, 1, 2, 3, 4, 5]);
+        // The gate tick inside its step, the overrun behind it: the gate's
+        // frame all the same (`battle_jou_aluru_v3_aluru_cannon_mid_cast`).
+        for (i, r) in s.rows.iter_mut().enumerate() {
+            r.over = i == 1;
+            r.rand = Some([9, 1, 2, 2, 2, 2][i]);
+        }
+        let c = pairing_clock(&s.rows, &Default::default());
+        let got: Vec<u64> = s.rows.iter().map(|r| c[&r.t]).collect();
+        assert_eq!(got, [0, 1, 2, 3, 4, 5]);
     }
 
     /// A recording cut by its start whose first counter run holds one word
@@ -1907,6 +1966,28 @@ mod tests {
         // The first pass in the recording opens on row 5, a step past the
         // first row: the rows ahead of it are the lead's.
         assert_eq!((c[0], c[1], c[4], c[5]), (0, 0, 3, 4));
+    }
+
+    /// A first row read between two draws of one pass is not ahead of a pass:
+    /// the camera stands on that pass's pose already.
+    #[test]
+    fn a_first_row_inside_a_pass_holds_no_wait_end() {
+        let mut s = side(&[(1, 3, 6), (2, 4, 4), (3, 4, 4)]);
+        for (i, r) in s.rows.iter_mut().enumerate() {
+            r.rand = Some(u32::from(i >= 1) + u32::from(i >= 7) + u32::from(i >= 11));
+            r.pose = Some([0, if i < 7 { 3353 } else { 3521 }, 1280, 4530]);
+        }
+        let ends = |s: &Side| {
+            s.wait_ends()
+                .unwrap()
+                .iter()
+                .map(|w| w.0)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ends(&s)[0], 6);
+        // The camera turning with the word is a pass let go there.
+        s.rows[0].pose = Some([0, 3185, 1280, 4401]);
+        assert_eq!(ends(&s)[0], 0);
     }
 
     /// A fade linked in the other table alone is younger than the scene only

@@ -891,6 +891,17 @@ impl PlayWindowApp {
                         &legaia_engine_capture::cast_parts::cast_parts_from_env(&v),
                     );
                 }
+                // ... and the backdrop pair's cue weight, the RAM's own word
+                // (`LEGAIA_FILM_BACKDROP_CUE`): the still's seat waits for
+                // the captured tick, which a film never takes, and the ramp
+                // is a clock the gate does not hold the replay to. A seat of
+                // the harness.
+                if let Some(w) = std::env::var("LEGAIA_FILM_BACKDROP_CUE")
+                    .ok()
+                    .and_then(|v| v.trim().parse::<u16>().ok())
+                {
+                    world.seat_battle_backdrop_cue(w);
+                }
                 // ... and the numerals on the state's ring timers
                 // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first).
                 if let Ok(v) = std::env::var("LEGAIA_FILM_POPUPS") {

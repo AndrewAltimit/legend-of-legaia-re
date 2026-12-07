@@ -1140,7 +1140,7 @@ def retail_cast_begin_key(out: Path, done: dict) -> str | None:
 def record_key(exe: str, env: dict, args: list[str]) -> str:
     """What an engine recording is a function of: the binary's bytes, the
     child's `LEGAIA_*` environment and arguments, the contents of every file
-    an argument names, and the disc's identity. The child is tick-locked, so a
+    either names, and the disc's identity. The child is tick-locked, so a
     matching key means the recording it already made."""
     h = hashlib.sha256()
     with open(exe, "rb") as f:
@@ -1149,6 +1149,13 @@ def record_key(exe: str, env: dict, args: list[str]) -> str:
     for k, v in sorted(env.items()):
         if k.startswith(("LEGAIA_", "WGPU_")):
             h.update(f"{k}={v}\0".encode())
+            # A step, rand or hit track is named by a path that stays the same
+            # while the file behind it changes. The disc goes by its stat.
+            p = Path(v) if v.startswith("/") else None
+            if p is not None and p.is_file():
+                st = p.stat()
+                h.update(p.read_bytes() if st.st_size < 1 << 24
+                         else f"{st.st_size} {st.st_mtime_ns}\0".encode())
     for t in args:
         h.update(f"{t}\0".encode())
         p = Path(t)
@@ -1231,7 +1238,7 @@ def retail_step_track(out: Path, from_cast: bool = False) -> str:
                            for (f, l, _), n in zip(frames, late))
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     state_word = ram_u32(ram, RAND_SEED_VA) if ram else None
-    return frame_step_rows(rows, state_word, state_key(ram) if ram else None)
+    return frame_step_rows(rows, state_word, state_key(ram) if ram else None, _retail_poses(out))
 
 
 def rows_from_cast(rows: list[dict], cast: int) -> list[dict]:
@@ -1274,6 +1281,37 @@ def late_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
 RAND_SEED_VA = 0x80009010
 
 
+def state_ghosts(out: Path) -> str | None:
+    """The bodies the state's RAM holds as near-camera ghosts, for
+    `LEGAIA_FILM_GHOSTS`: the seats of `(&DAT_801C9370)` whose `+0x08` carries
+    `FUN_8004DC68`'s bits `0x83000000`, as engine slots (the monsters packed
+    behind the party). A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    ctx = ram_u32(ram, 0x8007BD24) if ram else 0
+    if not (RAM_BASE <= ctx < RAM_TOP - 0x400):
+        return None
+    party = max(1, ram[ctx - RAM_BASE])
+    slots = []
+    for seat in range(7):
+        p = ram_u32(ram, 0x801C9370 + 4 * seat)
+        if RAM_BASE <= p < RAM_TOP - 0x240 and ram_u32(ram, p + 8) & 0x83000000 == 0x83000000:
+            slots.append(seat if seat < 3 else party + seat - 3)
+    return ",".join(map(str, slots))
+
+
+def state_backdrop_cue(out: Path) -> int | None:
+    """The backdrop pair's depth-cue weight in the state's RAM (`+0x78` of the
+    record at `ctx[+0x106C]`), for `LEGAIA_FILM_BACKDROP_CUE`. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    ctx = ram_u32(ram, 0x8007BD24) if ram else 0
+    if not (RAM_BASE <= ctx < RAM_TOP - 0x1080):
+        return None
+    rec = ram_u32(ram, ctx + 0x106C)
+    if not (RAM_BASE <= rec < RAM_TOP - 0x80):
+        return None
+    return ram_u32(ram, rec + 0x78) & 0xFFFF
+
+
 def state_key(ram: bytes) -> tuple[int, int] | None:
     """The action SM's `(state, module phase)` in a state's RAM: the battle
     context's `ctx[+0x07]` and `ctx[+0x279]`. `None` without a context."""
@@ -1298,7 +1336,8 @@ def row_frames(rows: list[dict]) -> list[tuple]:
 
 
 def frame_step_rows(rows: list[dict], state_word: int | None = None,
-                    key: tuple[int, int] | None = None) -> str:
+                    key: tuple[int, int] | None = None,
+                    poses: dict[int, tuple] | None = None) -> str:
     """The step track's lines off `meta.csv` rows ([`retail_step_track`]).
 
     A recording that opens on a state's own instant can open on a frame whose
@@ -1329,20 +1368,49 @@ def frame_step_rows(rows: list[dict], state_word: int | None = None,
     the state the pass left: a strike state's first pass leaves `0x1E` for
     `0x1F`, a capture band's leaves phase `0` for `1`, and keyed on the row
     the kept step went to the pass after it (`tunnelb_mush_mush_strike`
-    `.960` to `.905`, Kiss of Death `.994` to `.895`)."""
+    `.960` to `.905`, Kiss of Death `.994` to `.895`).
+
+    The first row can be read inside that pass, between two of its draws, and
+    the word then moves on the second row with no pass behind it
+    ([`_one_pass`]): Lip Kid's Kiss of Death keyed its kept step on arm `1`
+    and ran the close-up's second pass on `3` for retail's `4` (`.890`, `.997`
+    rekeyed)."""
     frames = row_frames(rows)
     lines = [_step_row(f, l) for f, l, _ in frames]
     if frames and frames[0][2] is not None and "rand" in frames[0][0]:
         f0, _, nxt = frames[0]
         run0 = [r for r in rows if r["frame"] == f0["frame"]]
         drew_before = state_word is not None and int(f0["rand"]) & 0xFFFFFFFF != state_word
-        if all(r["rand"] == nxt["rand"] for r in run0):
+        if all(r["rand"] == nxt["rand"] for r in run0) or (drew_before and _one_pass(run0, frames[1][1], poses or {})):
             if not drew_before:
                 lines = lines[1:]
             elif key is not None:
                 st7, phase = key
                 lines[0] = _step_row({"st7": st7, "phase": phase}, frames[0][1])
     return "".join(lines)
+
+
+def _one_pass(run: list[dict], after: dict, poses: dict[int, tuple]) -> bool:
+    """Whether the rows `run` of a recording's first frame hold one pass
+    whose draws the first row caught halfway: the word moves on the second row
+    alone, over one state, one phase and one camera pose, while the camera
+    does move by `after`, the next frame's last row."""
+    pose = poses.get(int(run[0]["vsync"]))
+    return (pose is not None
+            and len({r["rand"] for r in run[1:]}) == 1
+            and all(r[k] == run[0][k] for r in run for k in ("st7", "phase"))
+            and all(poses.get(int(r["vsync"])) == pose for r in run)
+            and poses.get(int(after["vsync"])) != pose)
+
+
+def _retail_poses(out: Path) -> dict[int, tuple]:
+    """Each row's live camera off the recording's `cam.csv`."""
+    try:
+        with open(out / "retail" / "cam.csv") as f:
+            return {int(r["vsync"]): tuple(r[k] for k in ("pitch", "yaw", "try", "trz"))
+                    for r in csv.DictReader(f)}
+    except (OSError, KeyError, ValueError):
+        return {}
 
 
 def retail_rand_track(out: Path) -> str:
@@ -1754,6 +1822,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # the hit on its own pass, and every draw since stood apart by it.
         if (popups := state_popup_ring(out)) is not None:
             env["LEGAIA_FILM_POPUPS"] = popups
+    if a.physical and (ghosts := state_ghosts(out)) is not None:
+        env["LEGAIA_FILM_GHOSTS"] = ghosts
+    if a.physical and (cue := state_backdrop_cue(out)) is not None:
+        env["LEGAIA_FILM_BACKDROP_CUE"] = str(cue)
     # A monster strike's drive (`action,<seat>,<state>,3,...`) plays the
     # state's own queue unless the still already steered it: by its own `q`,
     # or by a gate on the first swing's clip and cursor (`k` / `u`), which

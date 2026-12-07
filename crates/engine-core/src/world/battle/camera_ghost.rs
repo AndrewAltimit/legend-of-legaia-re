@@ -76,6 +76,20 @@ impl World {
         self.camera_ghost_pass_on(pose);
     }
 
+    /// Stand the near-camera ghost bits of every seated body on a capture's:
+    /// set on the engine slots in `ghosted`, clear on the rest. The next pass
+    /// writes its own. The capture harness's handle. Nothing in play calls it.
+    pub fn seat_battle_ghosts(&mut self, ghosted: &[u8]) {
+        use legaia_engine_battle_vm::battle_action::GHOST_BITS;
+        for (slot, a) in self.actors.iter_mut().enumerate().take(8) {
+            if ghosted.iter().any(|&g| usize::from(g) == slot) {
+                a.battle.flag_word |= GHOST_BITS;
+            } else {
+                a.battle.flag_word &= !GHOST_BITS;
+            }
+        }
+    }
+
     /// The ghost pass as the Done tail of a finished actor ran it. A capture
     /// parked in `0x0A` reads every bit clear (`0x5A`'s sweep at `0x801E6478`,
     /// and no ghost below state `0x0B`), yet its displayed frame is two passes

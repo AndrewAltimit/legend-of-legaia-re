@@ -887,6 +887,10 @@ pub struct ScreenshotConfig {
     /// `scripts/ci/cast-sequence.py`; taken once.
     pub cast_seq_seat_pose:
         std::cell::Cell<Option<legaia_engine_camera::projection::BattleCamPose>>,
+    /// `LEGAIA_FILM_GHOSTS=slot,..`: the bodies a gate film's state holds as
+    /// near-camera ghosts (`+0x08 & 0x83000000`), by engine slot; empty for
+    /// none. Seated once on the gate.
+    pub film_ghosts: std::cell::Cell<Option<Vec<u8>>>,
     /// `LEGAIA_SEAT_MODULE_SHOT=pitch,yaw,x,y,z,fx,fy,fz,left`: retail's module
     /// shot still walking at a `0x70` capture, its endpoints and the vsyncs
     /// its table has left (`RetailBattle::module_shot_seat` in
@@ -2008,6 +2012,11 @@ impl ScreenshotConfig {
                         left.trim().parse().ok()?,
                     ))
                 }),
+            ),
+            film_ghosts: std::cell::Cell::new(
+                std::env::var("LEGAIA_FILM_GHOSTS")
+                    .ok()
+                    .map(|v| v.split(',').filter_map(|s| s.trim().parse().ok()).collect()),
             ),
             cast_seq_seat_pose: std::cell::Cell::new(
                 std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_POSE")

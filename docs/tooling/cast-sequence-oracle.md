@@ -833,7 +833,11 @@ Frames pair on the action-SM clock, never on wall time:
    eight: the vsync rule scored the phase-8 shots still on screen against
    the engine's phase-9 close-up. A
    capture without the frame counter falls back to `2 * step` read off the
-   grab's own row; with it, a grab of the pass ahead of the first row has no pair. `--retail-lag <n>` fixes it instead. The engine renders the tick it
+   grab's own row; with it, a grab of the pass ahead of the first row has no pair.
+   A first row read inside a pass, between two of its draws, opens none: the word
+   moves on the second row while the camera stands on that pass's pose already
+   (`Side::opens_inside_a_pass`, and `_one_pass` for the step track).
+   `garmel_vera_v2_heal` paired a pass late without it (`.964`, `.998` with). `--retail-lag <n>` fixes it instead. The engine renders the tick it
    just ran and takes no lag. On a cast whose close-up the engine already
    matches, `auto` scores those segments higher than a fixed lag of `0`, `2`,
    `6` or `10`; a re-score with `--score-only --retail-lag` repeats that check.
@@ -2315,6 +2319,13 @@ scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --eve
   gate. A state with none retires the replay's, and the gate's own pass steps neither
   again: the RAM's have had that pass. `jou_vahn_chain_late` reads `.991` to `.998` on
   `--retail-steps`, `garmel_vahn_hyper_elbow_mid` `.996` to `.999`. A harness seat.
+- **The stage cue and the near-camera ghosts.** The still's seats for both wait for the
+  captured tick, which a film never takes. The gate stands the backdrop pair on the RAM's
+  own weight (`LEGAIA_FILM_BACKDROP_CUE`; `uru2_nurga_heal`'s sky opened half again as
+  bright and dimmed over four passes, `.971` to `.998`), and the ghost bits of `+0x08` on
+  the RAM's (`LEGAIA_FILM_GHOSTS`): the gate pass's test reads the replay's camera, so a
+  body beside the seated pose drew solid for a pass (`ropeway_noa_sonic_javelin_open`'s
+  first grab `.812` to `1.000`). Harness seats.
 - **Ground.** The child stands each seat on the RAM's pairs
   (`LEGAIA_BATTLE_GROUND_SNAP_RAM`, which the still's command carries where the
   two part), not on the displayed frame's ground the still stands a walker on.
