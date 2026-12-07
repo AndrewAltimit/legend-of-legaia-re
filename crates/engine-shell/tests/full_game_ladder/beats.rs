@@ -2400,10 +2400,13 @@ fn band_only_draws(
 /// A talk (`'t'`) or a walk-on (`'b'`) by its slot or record.
 type WalkGoal = (char, u8);
 
+/// By scene and goal: the stalls, and every flag that was up at one of them.
+type FailedWalks = BTreeMap<(String, WalkGoal), (u32, BTreeSet<u16>)>;
+
 thread_local! {
     /// Beats whose pad walk stalled this stretch: how often, and every flag that
     /// was up at one of the stalls.
-    static FAILED_WALKS: std::cell::RefCell<BTreeMap<(String, WalkGoal), (u32, BTreeSet<u16>)>> =
+    static FAILED_WALKS: std::cell::RefCell<FailedWalks> =
         const { std::cell::RefCell::new(BTreeMap::new()) };
 }
 
