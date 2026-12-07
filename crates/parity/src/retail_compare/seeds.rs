@@ -302,6 +302,100 @@ pub fn retail_scroll_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
     out
 }
 
+/// Every live flipbook's target rects as the displayed frame sampled them: a
+/// `FUN_80021DF4` part idling in a never-retiring loop of `MoveImage` copies
+/// (op `0x40 sx sy w h dx dy`) and waits (`0x09 v`) alone.
+///
+/// The program steps a row a run, so which strip frame a target holds is time
+/// since the entry, which the replay does not share. The copies are queued
+/// behind the table already handed to the GPU, so the displayed frame sampled
+/// the last copy made by its own pass, [`DISPLAY_LAG_FRAMES`] ticks before the
+/// RAM's; its source still stands in VRAM. `koin3`'s wall screens turn six
+/// frames `(712 + 8k, 256, 8, 128)` onto `(704, 256)`, one a pass.
+pub fn retail_flipbook_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
+    if vram.len() != 1024 * 512 * 2 {
+        return Vec::new();
+    }
+    let step = crate::retail_compare_battle::frame_step(ram);
+    let mut out: Vec<SeededVramRect> = Vec::new();
+    for n in crate::retail_compare_script::actor_nodes(ram) {
+        if game_anchors::u32_at(ram, n + 0x0C) != PART_TICK {
+            continue;
+        }
+        let Some(k) = cell_fx_idle_ticks(ram, n, step) else {
+            continue;
+        };
+        let buf = game_anchors::u32_at(ram, n + 0x48);
+        let words: Vec<i16> = (0..CYCLER_PROGRAM_WORDS)
+            .map(|i| game_anchors::i16_at(ram, buf + i * 2))
+            .collect();
+        let Ok(pc) = usize::try_from(game_anchors::i16_at(ram, n + 0x70)) else {
+            continue;
+        };
+        for c in flipbook_displayed(&words, pc, k, step, DISPLAY_LAG_FRAMES).unwrap_or_default() {
+            let [sx, sy, w, h, dx, dy] = c.map(|v| v as u16);
+            let rect = (dx, dy, w, h);
+            if w == 0 || h == 0 || w > 1024 || h > 512 || out.iter().any(|(r, _)| *r == rect) {
+                continue;
+            }
+            let texels = (0..h)
+                .flat_map(|row| (0..w).map(move |col| (row, col)))
+                .map(|(row, col)| {
+                    let o = (((usize::from(sy + row) & 0x1FF) * 1024)
+                        + (usize::from(sx + col) & 0x3FF))
+                        * 2;
+                    u16::from_le_bytes([vram[o], vram[o + 1]])
+                })
+                .collect();
+            out.push((rect, texels));
+        }
+    }
+    out
+}
+
+/// The copies (`[sx, sy, w, h, dx, dy]`) of the row a flipbook had run `lag`
+/// ticks before the RAM's, its program `words` standing `k` ticks past its last
+/// run at word `pc`. `None` for a program that is not a never-retiring loop of
+/// `0x40` copies and `0x09` waits.
+pub(super) fn flipbook_displayed(
+    words: &[i16],
+    pc: usize,
+    k: i32,
+    step: u8,
+    lag: i32,
+) -> Option<Vec<[i16; 6]>> {
+    if !matches!(words.get(2)?, 0x18 | 0x1A) || *words.get(3)? as u16 & 0x4000 == 0 {
+        return None;
+    }
+    // Each row: its copies, its wait, and the word past that wait.
+    let mut rows: Vec<(Vec<[i16; 6]>, i16, usize)> = Vec::new();
+    let mut copies = Vec::new();
+    let mut i = 4;
+    loop {
+        match *words.get(i)? {
+            0x40 => {
+                copies.push(<[i16; 6]>::try_from(words.get(i + 1..i + 7)?).ok()?);
+                i += 7;
+            }
+            0x09 => {
+                rows.push((std::mem::take(&mut copies), *words.get(i + 1)?, i + 2));
+                i += 2;
+            }
+            0x19 | 0x1B if copies.is_empty() => break,
+            _ => return None,
+        }
+    }
+    let mut at = rows.iter().position(|r| r.2 == pc)?;
+    let dt = i32::from(step.max(1)) * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
+    let mut run_ago = k;
+    while run_ago < lag {
+        at = (at + rows.len() - 1) % rows.len();
+        run_ago += i32::from(rows[at].1).max(0) * 8 / dt + 1;
+    }
+    let copies = std::mem::take(&mut rows[at].0);
+    (!copies.is_empty()).then_some(copies)
+}
+
 /// Game frames the displayed frame lags the RAM by (the double-buffer law of
 /// [`crate::retail_compare_battle::display_lag_vsyncs`], in frames).
 pub(super) const DISPLAY_LAG_FRAMES: i32 = 2;
@@ -721,24 +815,39 @@ pub fn retail_object_models(ram: &[u8]) -> Vec<(u16, i16)> {
 /// included. So the cursor, spent back over the recent passes' steps, counts
 /// the ticks since the swap, and a swap within [`DISPLAY_LAG_PASSES`] ticks
 /// is newer than the frame on screen. `koin3`'s video wall
-/// (`P0[5..=8]`, a swap every `12` vsyncs) holds two panels three vsyncs
-/// past their swap on `koin3_disco_king_talk_open`, the globe still on the
-/// TV.
+/// (`P0[5..=8]`, a swap every `12` or `6` vsyncs) holds two panels six vsyncs
+/// past their swap on `koin3_disco_king_talk_open`, their waits just run out.
+///
+/// A wait that runs out clears the cursor and steps over itself on that tick
+/// and yields (`0x800388AC..0x800388C0`), so a cursor of `0` past a `0x05` is a wait spent whole.
 ///
 /// [`DISPLAY_LAG_PASSES`]: crate::retail_compare_battle::DISPLAY_LAG_PASSES
 // REF: FUN_80038158 (case 0x05 at 0x8003882C, case 0x0E)
-fn displayed_stream_model(ram: &[u8], node: u32, model: i32, steps: &[u8; 16]) -> Option<i32> {
+pub(super) fn displayed_stream_model(
+    ram: &[u8],
+    node: u32,
+    model: i32,
+    steps: &[u8; 16],
+) -> Option<i32> {
     use legaia_scene_formats::man_motion::{SELECTOR_DEFAULT, op_width};
     let stream = game_anchors::u32_at(ram, node + 0x80);
     if !(0x8000_0000..0x801F_F000).contains(&stream) {
         return None;
     }
     let pc = u32::from(game_anchors::u16_at(ram, node + 0x84));
-    if game_anchors::u8_at(ram, stream + pc) != 0x05 {
+    let cursor = game_anchors::u8_at(ram, node + 0x8B);
+    // The wait the swap ran into and how much of it is spent: the one the
+    // stream is parked on, or the one it finished on the RAM's own tick, which
+    // cleared the cursor, stepped over the op and yielded ahead of the next.
+    let (wait, spent) = if game_anchors::u8_at(ram, stream + pc) == 0x05 {
+        (pc, cursor)
+    } else if cursor == 0 && pc >= 2 && game_anchors::u8_at(ram, stream + pc - 2) == 0x05 {
+        (pc - 2, game_anchors::u8_at(ram, stream + pc - 1))
+    } else {
         return None;
-    }
+    };
     // Ticks since the swap, its own included.
-    let mut left = i32::from(game_anchors::u8_at(ram, node + 0x8B));
+    let mut left = i32::from(spent);
     let mut ticks = 0u16;
     while left > 0 && usize::from(ticks) < steps.len() {
         left -= i32::from(steps[usize::from(ticks)].max(1));
@@ -754,7 +863,7 @@ fn displayed_stream_model(ram: &[u8], node: u32, model: i32, steps: &[u8; 16]) -
         let selector = game_anchors::u16_at(ram, stream + header);
         let delta = u32::from(game_anchors::u16_at(ram, stream + header + 2));
         let end = header + delta;
-        if selector == SELECTOR_DEFAULT || (header + 4..end).contains(&pc) {
+        if selector == SELECTOR_DEFAULT || (header + 4..end).contains(&wait) {
             break header + 4;
         }
         if delta < 4 || header > 0x400 {
@@ -762,7 +871,7 @@ fn displayed_stream_model(ram: &[u8], node: u32, model: i32, steps: &[u8; 16]) -
         }
         header = end;
     };
-    if pc < code {
+    if wait < code {
         return None;
     }
     // Every swap operand in the variant, and which one ran last before the
@@ -778,7 +887,7 @@ fn displayed_stream_model(ram: &[u8], node: u32, model: i32, steps: &[u8; 16]) -
     let mut at = code;
     while at < code + 0x400 {
         let op = game_anchors::u8_at(ram, stream + at);
-        if at == pc {
+        if at == wait {
             newest = Some(swaps.len());
         }
         if op == 0x01 {
@@ -793,8 +902,8 @@ fn displayed_stream_model(ram: &[u8], node: u32, model: i32, steps: &[u8; 16]) -
     if newest == 0 || swaps.len() < 2 {
         return None;
     }
-    // The cursor sits straight after the swap that set the RAM's model.
-    if swaps[newest - 1] != (pc - 3, model) {
+    // The wait sits straight after the swap that set the RAM's model.
+    if swaps[newest - 1] != (wait - 3, model) {
         return None;
     }
     let before = if newest >= 2 {
@@ -2244,6 +2353,9 @@ pub(super) fn cell_fx_displayed_phase(
     if let Some(follower) = dance_cell_displayed(ram, n, step, fx) {
         return Some(follower);
     }
+    if let Some(cell) = slot_cell_displayed(ram, n, step, fx) {
+        return Some(cell);
+    }
     let lag = DISPLAY_LAG_FRAMES;
     let k = cell_fx_idle_ticks(ram, n, step)?;
     let vel = [
@@ -2397,6 +2509,143 @@ fn dance_cell_displayed(
     })
 }
 
+/// A field cycler's adds as the displayed frame uploaded them, when `n` is a
+/// slot leader or one of its followers. The leader saves its adds into an actor
+/// slot on every run (`2F 27 slot`, `FUN_801D362C` at `0x801D42A8`) and a
+/// follower's whole loop loads them back scaled (`2F 28 slot sy sz`,
+/// `0x801D42D8`), an optional `2D` offset and a `09 0` wait.
+///
+/// A part uploads its cell before its program runs, so the displayed frame
+/// painted the run [`DISPLAY_LAG_FRAMES`]` + 1` passes behind the RAM's. A
+/// follower copies on every pass: the leader's run of that pass when it ticks
+/// after the leader, the run before when it ticks ahead of it. `koin3`'s
+/// leader `(16, 507)` strobes V by `100`s and `50`s a pass under
+/// `koin3_disco_king_points_box`, and its hall walls `(128, 508)` carry a
+/// quarter of it: `-13` in the RAM, `-50` on screen.
+fn slot_cell_displayed(
+    ram: &[u8],
+    n: u32,
+    step: u8,
+    fx: legaia_engine_field::clut_cell_fx::ClutCellFx,
+) -> Option<legaia_engine_field::clut_cell_fx::ClutCellFx> {
+    let program = |node: u32| -> Vec<i16> {
+        let buf = game_anchors::u32_at(ram, node + 0x48);
+        if (buf & 0xFFE0_0000) != 0x8000_0000 {
+            return Vec::new();
+        }
+        (0..CYCLER_PROGRAM_WORDS)
+            .map(|i| game_anchors::i16_at(ram, buf + i * 2))
+            .collect()
+    };
+    let pc = |node: u32| usize::try_from(game_anchors::i16_at(ram, node + 0x70)).ok();
+    let painted = DISPLAY_LAG_FRAMES + 1;
+    let own = program(n);
+    let follower = slot_follower(&own, pc(n)?);
+    let slot = match &follower {
+        Some(f) => f.slot,
+        None => slot_leader(&own)?,
+    };
+    let nodes = crate::retail_compare_script::actor_nodes(ram);
+    let is_leader = |&m: &u32| {
+        game_anchors::u32_at(ram, m + 0x0C) == PART_TICK
+            && game_anchors::i16_at(ram, m + 0x5A) == 3
+            && slot_leader(&program(m)) == Some(slot)
+    };
+    let mut leaders = nodes.iter().enumerate().filter(|(_, m)| is_leader(m));
+    let (leader_at, &leader) = leaders.next()?;
+    // Two writers of one slot: which run a follower read is not in the state.
+    if leaders.next().is_some() {
+        return None;
+    }
+    let run_back = match &follower {
+        None => painted,
+        Some(f) => {
+            let ahead = nodes.iter().position(|&m| m == n)? < leader_at;
+            f.copy.copy_at_or_before(painted) + i32::from(ahead)
+        }
+    };
+    let words = program(leader);
+    let (mut syn, at) = dance_leader_strobe(&words, pc(leader)?)?;
+    // The loop counter `+0x8C` at its set value: the strobe's first round, so
+    // a walk past its first row lands in the outer loop's round before.
+    let count = game_anchors::i16_at(ram, leader + 0x8C);
+    if let Some(d) = outer_hue_step(&words, count) {
+        syn[STROBE_HEAD.len() + 1] += d;
+    }
+    let k = cell_fx_idle_ticks(ram, leader, step)?;
+    let adds = [0x90, 0x92, 0x94].map(|o| game_anchors::i16_at(ram, leader + o));
+    // The walk's lag `l` lands on the adds after the run `l + 1` passes back.
+    let adds = cycler_displayed_adds(&syn, at, k, adds, [0; 3], step, run_back - 1)?;
+    let [h_add, s_add, v_add] = follower.map_or(adds, |f| f.load(adds));
+    Some(legaia_engine_field::clut_cell_fx::ClutCellFx {
+        h_add,
+        s_add,
+        v_add,
+        ..fx
+    })
+}
+
+/// A follower of a slot leader, read off its program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct SlotFollower {
+    /// The actor slot it loads.
+    pub slot: i16,
+    /// The S and V scales of its load, `0x1000` = one.
+    pub scale: [i16; 2],
+    /// Its offset and its copy's cadence.
+    pub copy: DanceFollower,
+}
+
+impl SlotFollower {
+    /// Its adds off the leader's: `2F 28`'s scale and clamp, then the offset.
+    pub(super) fn load(&self, [h, s, v]: [i16; 3]) -> [i16; 3] {
+        let scaled =
+            |x: i16, k: i16| (((i32::from(x) * i32::from(k)) >> 12) as i16).clamp(-0xFF, 0xFF);
+        let o = self.copy.offset;
+        [
+            h.wrapping_add(o[0]),
+            scaled(s, self.scale[0]).wrapping_add(o[1]),
+            scaled(v, self.scale[1]).wrapping_add(o[2]),
+        ]
+    }
+}
+
+/// Read a slot follower: its loop opens on `2F 28 slot sy sz`, then an optional
+/// `2D h s v` and its `09 0` waits. `None` for any other program, or a PC past
+/// none of its waits.
+pub(super) fn slot_follower(words: &[i16], pc: usize) -> Option<SlotFollower> {
+    let at = cycler_after_setup(words)?;
+    if words.get(at..at + 2)? != [0x2F, 0x28] {
+        return None;
+    }
+    let args = words.get(at + 2..at + 5)?;
+    Some(SlotFollower {
+        slot: args[0],
+        scale: [args[1], args[2]],
+        copy: follower_cadence(words, at + 5, pc)?,
+    })
+}
+
+/// The slot a leader's strobe loop saves its adds into (`2F 27 slot`), or
+/// `None` for a program with no such loop.
+pub(super) fn slot_leader(words: &[i16]) -> Option<i16> {
+    let (syn, _) = strobe_loop(words)?;
+    syn.windows(3)
+        .find(|w| w[0] == 0x2F && w[1] == 0x27)
+        .map(|w| w[2])
+}
+
+/// The hue an outer round of a leader steps ahead of its strobe, when the
+/// strobe's loop counter `count` says its first round is running: the body opens
+/// on `2F 1E 1 d`, which adds `d` to the hue operand of the `2B` after it.
+/// Folded into the strobe's first row, the walk back over that row undoes it
+/// (the strobe's rows sum to zero, so V needs nothing).
+pub(super) fn outer_hue_step(words: &[i16], count: i16) -> Option<i16> {
+    let at = cycler_after_setup(words)?;
+    let w = words.get(at..at + 10)?;
+    (w[..3] == [0x2F, 0x1E, 1] && w[4] == 0x2B && w[8] == 0x18 && w[9] == count).then_some(w[3])
+}
+
 /// The word past the setup ops of a cycler's program: the head of its body.
 fn cycler_after_setup(words: &[i16]) -> Option<usize> {
     let mut i = 2;
@@ -2440,7 +2689,12 @@ pub(super) fn dance_follower(words: &[i16], pc: usize) -> Option<DanceFollower> 
     if words.get(at..at + 2)? != [0x20, 0] {
         return None;
     }
-    let at = at + 3;
+    follower_cadence(words, at + 3, pc)
+}
+
+/// A follower's optional `2D` offset and its `09 0` waits, from the word past
+/// its copy.
+fn follower_cadence(words: &[i16], at: usize, pc: usize) -> Option<DanceFollower> {
     let (mut i, offset) = if *words.get(at)? == 0x2D {
         (at + 4, [words[at + 1], words[at + 2], words[at + 3]])
     } else {
@@ -2467,11 +2721,26 @@ pub(super) fn dance_follower(words: &[i16], pc: usize) -> Option<DanceFollower> 
 /// infinite loop [`cycler_displayed_adds`] reads, and `pc` moved onto it. `None`
 /// when `pc` stands outside that loop.
 pub(super) fn dance_leader_strobe(words: &[i16], pc: usize) -> Option<(Vec<i16>, usize)> {
+    let (syn, body) = strobe_loop(words)?;
+    let last = body + syn.len() - STROBE_HEAD.len() - 1;
+    (body..=last)
+        .contains(&pc)
+        .then(|| (syn, pc - body + STROBE_HEAD.len()))
+}
+
+/// What [`strobe_loop`] puts ahead of a strobe's rows: the record's head pair
+/// and a never-retiring loop-open.
+const STROBE_HEAD: [i16; 4] = [0, 0, 0x18, 0x4000];
+
+/// A leader's strobe loop rewritten as an infinite one, through its loop-back,
+/// and the word its rows start at in `words`.
+fn strobe_loop(words: &[i16]) -> Option<(Vec<i16>, usize)> {
     let mut i = cycler_after_setup(words)?;
     let open = loop {
         match *words.get(i)? {
             0x2B | 0x2D | 0x2E => i += 4,
             0x20 => i += 3,
+            0x2F if *words.get(i + 1)? == 0x1E => i += 4,
             0x18 => break i,
             _ => return None,
         }
@@ -2482,15 +2751,13 @@ pub(super) fn dance_leader_strobe(words: &[i16], pc: usize) -> Option<(Vec<i16>,
         close += match words[close] {
             0x2D => 4,
             0x09 => 2,
+            0x2F if *words.get(close + 1)? == 0x27 => 3,
             _ => return None,
         };
     }
-    if !(body..=close).contains(&pc) {
-        return None;
-    }
-    let mut syn = vec![0, 0, 0x18, 0x4000];
+    let mut syn = STROBE_HEAD.to_vec();
     syn.extend_from_slice(&words[body..=close]);
-    Some((syn, pc - body + 4))
+    Some((syn, body))
 }
 
 /// How many words of a cycler's record [`cycler_displayed_adds`] reads.
@@ -2558,6 +2825,11 @@ fn cycler_loop(
                 i += 4;
             }
             0x2C if body.is_none() => i += 5,
+            // `2F 27 slot` saves the adds for a follower; it moves none.
+            0x2F if body.is_some() && *words.get(i + 1)? == 0x27 => {
+                body.as_mut()?.push((i, CyclerOp::Pass));
+                i += 3;
+            }
             0x2F if body.is_some() => {
                 let op = match *words.get(i + 1)? {
                     // `buffer[pc + off + 4] += d` (`0x801D3E18..`), size 4.

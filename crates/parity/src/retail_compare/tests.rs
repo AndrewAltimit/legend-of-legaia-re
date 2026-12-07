@@ -994,6 +994,106 @@ fn a_dance_follower_copies_on_its_loops_period() {
     assert_eq!(dance_follower(&dance_leader_words(), 22), None);
 }
 
+/// A field slot leader's strobe (`2F 27` after each `2D` row) walks back like
+/// the hall's, and a follower's load scales S and V by its own words: the
+/// shape of `koin3`'s hall cyclers, one `-50` run into the strobe.
+#[test]
+fn a_slot_leader_walks_back_and_its_follower_scales_it() {
+    let head = [
+        0x4000, 0, 0x2B, 0, 0, 0, 0x2E, 0, 0, 0, 0x2C, 16, 507, 16, 1, 0x1A, 0x4000,
+    ];
+    let mut words: Vec<i16> = head.to_vec();
+    words.extend([0x2F, 0x1E, 1, 96, 0x2B, 96, 0, -200, 0x18, 3]);
+    let mut pc = 0;
+    for (row, d) in [100, 100, -50, -50, -50, -50].into_iter().enumerate() {
+        words.extend([0x2D, 0, 0, d, 0x2F, 0x27, 0, 0x09, 1]);
+        if row == 2 {
+            pc = words.len();
+        }
+    }
+    words.extend([0x2F, 0x27, 0, 0x09, 7, 0x19]);
+    assert_eq!(slot_leader(&words), Some(0));
+    let (syn, at) = dance_leader_strobe(&words, pc).unwrap();
+    let back = |l| cycler_displayed_adds(&syn, at, 0, [96, 0, -50], [0; 3], 3, l).unwrap();
+    assert_eq!([0, 1, 2].map(|l| back(l)[2]), [0, -100, -200]);
+    // In the strobe's first round the row before it stands a hue step back.
+    assert_eq!(outer_hue_step(&words, 3), Some(96));
+    assert_eq!(outer_hue_step(&words, 2), None);
+
+    let mut wall: Vec<i16> = head.to_vec();
+    wall.extend([0x2F, 0x28, 0, 0x400, 0x400, 0x09, 0, 0x1B, 8]);
+    let f = slot_follower(&wall, 24).unwrap();
+    assert_eq!((f.slot, f.copy.copy_at_or_before(3)), (0, 3));
+    assert_eq!(f.load([96, 0, -50]), [96, 0, -13]);
+    assert_eq!(f.load(back(2)), [96, 0, -50]);
+    assert_eq!(slot_follower(&words, pc), None);
+    assert_eq!(slot_leader(&wall), None);
+}
+
+/// A stream whose wait ran out on the RAM's own tick stands past it with a
+/// cleared cursor: the swap ahead of that wait is as old as the whole wait, so
+/// a six-vsync one at step `3` is newer than the displayed frame and a
+/// twelve-vsync one is not.
+#[test]
+fn a_spent_stream_wait_dates_its_swap() {
+    let (node, stream) = (0x8008_0000u32, 0x8009_0000u32);
+    let base = 5u16;
+    let model = |wait: u8, pc: u16, cursor: u8| {
+        let mut ram = vec![0u8; 0x20_0000];
+        let mut put = |a: u32, b: &[u8]| {
+            let i = (a & 0x1F_FFFF) as usize;
+            ram[i..i + b.len()].copy_from_slice(b);
+        };
+        // One variant, the default: three swaps, a wait after each.
+        put(stream, &[0xFF, 0xFF, 0x20, 0]);
+        for (k, m) in [30u8, 29, 28].into_iter().enumerate() {
+            put(stream + 4 + 5 * k as u32, &[0x0E, m, 0, 0x05, wait]);
+        }
+        put(stream + 19, &[0x01]);
+        put(0x8007_B6F8, &base.to_le_bytes());
+        // The player list's head, one node long.
+        put(0x8007_C34C, &node.to_le_bytes());
+        put(node + 0x0C, &0x8003_BC08u32.to_le_bytes());
+        put(node + 0x50, &7u16.to_le_bytes());
+        put(node + 0x64, &(29 + base).to_le_bytes());
+        put(node + 0x80, &stream.to_le_bytes());
+        put(node + 0x84, &pc.to_le_bytes());
+        put(node + 0x8B, &[cursor]);
+        displayed_stream_model(&ram, node, 29, &[3; 16])
+    };
+    // Parked on the second wait at word 12, or past it at 14.
+    assert_eq!(model(6, 12, 3), Some(30));
+    assert_eq!(model(6, 14, 0), Some(30));
+    assert_eq!(model(12, 14, 0), None);
+}
+
+/// A flipbook's displayed row is the one it ran the lag's ticks back, a held
+/// row counted for its whole hold, and a loop with any other op is not read.
+#[test]
+fn a_flipbook_stands_on_the_row_the_display_sampled() {
+    let book = |waits: [i16; 4]| {
+        let mut w: Vec<i16> = vec![-1, 0, 0x1A, 0x4000];
+        let mut ends = Vec::new();
+        for (k, v) in waits.into_iter().enumerate() {
+            w.extend([0x40, 712 + 8 * k as i16, 256, 8, 128, 704, 256, 0x09, v]);
+            ends.push(w.len());
+        }
+        w.extend([0x1B, 8]);
+        (w, ends)
+    };
+    let sx = |w: &[i16], pc, k, lag| flipbook_displayed(w, pc, k, 3, lag).map(|c| c[0][0]);
+    let (w, ends) = book([0; 4]);
+    assert_eq!(sx(&w, ends[3], 0, 2), Some(712 + 8));
+    assert_eq!(sx(&w, ends[0], 0, 2), Some(712 + 16));
+    // `09 9` holds four ticks at step 3.
+    let (w, ends) = book([0, 9, 0, 0]);
+    assert_eq!(sx(&w, ends[1], 2, 2), Some(712 + 8));
+    assert_eq!(sx(&w, ends[2], 0, 2), Some(712 + 8));
+    let mut other = w.clone();
+    other[4] = 0x2B;
+    assert_eq!(flipbook_displayed(&other, ends[1], 0, 3, 2), None);
+}
+
 /// A keyframe-pose node's packed entries taken back the display lag: at no
 /// lag the re-blend reproduces the block's own entries, and a lag re-blends
 /// at the cursor `+0xD0 * lag` back; a cursor that would rewind past zero

@@ -759,6 +759,15 @@ engine verdict:
     a black tick, while the frame on screen is lit at the hue one step below
     the record's.
 
+  A cycler that follows another is read off its leader (`slot_cell_displayed`).
+  The leader saves its adds into an actor slot on every run (`2F 27 slot`,
+  `0x801D42A8`), and a follower's loop loads them back with its own S and V
+  scales (`2F 28 slot sy sz`, `0x801D42D8`), an optional `2D` and a `09 0`
+  wait. The follower copies the leader's run of its own pass when it ticks
+  after the leader, the run before when it ticks ahead of it. `koin3`'s hall
+  walls `(128, 508)` carry a quarter of the leader `(16, 507)`'s strobe: V `-13`
+  in the RAM of `koin3_disco_king_points_box`, `-50` on its screen.
+
   A cycler neither rule reads (any other `0x2F` op, a branch its flag takes,
   a counted loop) falls
   back on the nearest record left: the cells as the frame **after** the
@@ -966,6 +975,13 @@ engine verdict:
   ticks, so the rotations it fired over the last two game frames are
   undone (`scroll_fires_within`, `unrotate_rect`). `jouine`'s two flesh
   columns, period `2` on a step-`3` frame, fire every tick.
+
+  A flipbook's target goes the same way (`retail_flipbook_rects`): a part
+  idling in a loop of `MoveImage` copies (op `0x40`) and waits alone. Which strip
+  frame the target holds is time since the entry. The displayed frame sampled
+  the last copy its own pass made, two ticks before the RAM's, and that copy's
+  source still stands in VRAM. `koin3` turns six frames onto `(704, 256)`, one a
+  pass.
 
   A program that switched its rates inside those two frames rolled the
   frame before the switch at the old ones. The dance hall's top drum,
@@ -7275,10 +7291,14 @@ each record's captured model (`retail_object_models`,
 model, not the RAM's. A swap runs without a yield and the `0x05` wait after it
 adds the frame step to its cursor `+0x8B` on the swap's own tick, so a cursor
 spent back over the recent steps in two ticks or fewer dates a swap newer than
-the frame on screen, which still shows the swap before it. On
-`koin3_disco_king_talk_open` two panels sit three vsyncs past their swap at
-step `3`, and the globe retail shows behind the Disco King reads `.941` to
-`.976` seeded on the swap before. The dance floor's
+the frame on screen, which still shows the swap before it. A wait that runs
+out clears the cursor, steps over itself and yields ahead of the next swap
+(`0x800388AC..0x800388C0`), so a cursor of `0` past a `0x05` dates the swap by
+the whole wait. Two of the panels swap every six vsyncs, two passes at step `3`,
+so they are caught there on both Disco King states: `koin3_disco_king_talk_open`
+reads `.991` to `1.000`, and `koin3_disco_king_points_box` `.983` to `.998` with the
+walls' strobe above. The hall's beams are not part of it: they are placed
+objects on clip `2`, all on one cursor, and stand on retail's frame. The dance floor's
 palette cells are on the strobe the photosensitivity section describes
 ([field-ambient-fx](../subsystems/field-ambient-fx.md#photosensitivity-guard)),
 re-keyed every game tick.

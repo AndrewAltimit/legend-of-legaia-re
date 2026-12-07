@@ -1155,6 +1155,8 @@ impl RetailObs {
             if let Some(p) = self.panel {
                 self.scroll_rects.extend(panel_source_rects(&p, v));
             }
+            // The flipbooks' targets, on the row the displayed frame sampled.
+            self.scroll_rects.extend(retail_flipbook_rects(ram, v));
             // The cycled CLUT cells as the frame after the displayed one
             // uploaded them, written after the engine's own cycler output.
             self.scroll_rects
