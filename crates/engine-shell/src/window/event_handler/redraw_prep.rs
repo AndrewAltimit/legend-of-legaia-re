@@ -1175,7 +1175,10 @@ impl PlayWindowApp {
         let seat_now = if on_gate {
             self.capture_gate_met()
         } else {
-            matches!(self.session.host.world.battle_ctx.action_state, 0x28 | 0x3C)
+            {
+                let world = &self.session.host.world;
+                world.battle.film_begins_on(world.battle_ctx.action_state)
+            }
         };
         if let Some(sc) = self.screenshot.as_ref() {
             let world = &mut self.session.host.world;
@@ -1196,7 +1199,7 @@ impl PlayWindowApp {
             let seat_cursor = if on_gate {
                 seat_now
             } else {
-                matches!(world.battle_ctx.action_state, 0x28 | 0x3C)
+                world.battle.film_begins_on(world.battle_ctx.action_state)
             };
             if seat_cursor && let Some((clip, cursor, walks)) = sc.cast_seq_seat_cursor.take() {
                 let slot = usize::from(world.battle_ctx.active_actor);

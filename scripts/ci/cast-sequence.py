@@ -44,6 +44,9 @@ PROFILE = "release-test"
 MAX_GATE_FILM_SKIP = 8
 # `LEGAIA_CAST_SEQ_EXE` scores another build (a before / after pair) without
 # rebuilding over the one in the tree.
+# The action states a recording begins on: a cast's 0x28, or the item / heal
+# flow's 0x3C (`--spirit` sets the Spirit band's 0x46).
+CAST_BEGIN = (0x28, 0x3C)
 EXE = Path(os.environ.get("LEGAIA_CAST_SEQ_EXE") or REPO / "target" / PROFILE / "legaia-engine")
 PROBE = "scripts/pcsx-redux/autorun_cast_sequence.lua"
 # Draws in one frame that mark a melee hit (`retail_hit_words`).
@@ -215,6 +218,7 @@ def run_retail(a, out: Path) -> bool:
     env = dict(os.environ)
     env.update({
         "LEGAIA_SPELL": str(a.spell or 0),
+        "LEGAIA_CATEGORY": str(a.category),
         "LEGAIA_CASTER_SEAT": str(a.caster),
         "LEGAIA_TARGET_SEAT": str(a.target),
         "LEGAIA_SHOT_EVERY": str(a.every),
@@ -306,7 +310,7 @@ def run_retail(a, out: Path) -> bool:
     if not (a.battle_end or a.formation or a.monster_pick or a.sfx_callers or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
             or a.range_trace or a.hit_trace or a.wrapper_trace or a.ghost_trace or a.ribbon_trace or a.popup_trace or a.calc_clock or a.cd_trace):
         cmd.insert(5, "--fast")
-    print(f"[retail] capturing {a.state} {'strike' if a.physical else f'spell 0x{a.spell:02X}'} (an emulator run, minutes)")
+    print(f"[retail] capturing {a.state} {'strike' if a.physical else {1: 'item', 4: 'Spirit'}.get(a.category, 'spell') + f' 0x{a.spell:02X}'} (an emulator run, minutes)")
     with open(rdir / "stdout.txt", "w") as log:
         rc = subprocess.run(cmd, cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
     done = read_kv(rdir / "done.txt")
@@ -419,7 +423,7 @@ def retail_opening_pose(out: Path, first_row: bool = False) -> str | None:
     the gate's tick."""
     if first_row and (pose := state_camera_pose(out)):
         return pose
-    begin = (0x28, 0x3C)
+    begin = CAST_BEGIN
     keep = (lambda r: True) if first_row else (lambda r: int(r["st7"]) in begin)
     try:
         with open(out / "retail" / "cam.csv") as f:
@@ -972,7 +976,7 @@ def retail_opening_cursor(out: Path, first_row: bool = False) -> str | None:
     The first row is a pass past the state's instant, so a physical film
     takes `state_opening_cursor` first and this only when the state's RAM
     cannot be read."""
-    begin = (0x28, 0x3C)
+    begin = CAST_BEGIN
     keep = (lambda r: True) if first_row else (lambda r: int(r["st7"]) in begin)
     try:
         with open(out / "retail" / "body.csv") as f:
@@ -991,7 +995,7 @@ def retail_begin_body_cursors(out: Path, party_count: int) -> str | None:
     fight on its own phases and reached the cast begin elsewhere:
     `teien_berserker_pre_spore_gas`'s party stood on `72`, `36`, `72` where
     retail's stands on `0`, `0`, `96`. A harness seat."""
-    begin = (0x28, 0x3C)
+    begin = CAST_BEGIN
     try:
         with open(out / "retail" / "meta.csv") as f:
             row = next((r for r in csv.DictReader(f) if int(r["st7"]) in begin), None)
@@ -1119,7 +1123,7 @@ def retail_cast_burn_accum(out: Path) -> int | None:
         if w != word:
             acc += int(r["step"]) << 3
             word = w
-        if int(r["st7"]) in (0x28, 0x3C):
+        if int(r["st7"]) in CAST_BEGIN:
             return acc & 0xFFFF
     return None
 
@@ -1760,6 +1764,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     elif caster < 3:
         ground = engine_ground(done.get("ground", "")) if not a.no_ground else ""
         env["LEGAIA_BATTLE_INFLIGHT"] = f"{caster},{a.spell},{a.target}" + (f";{ground}" if ground else "")
+        if a.category != 2:
+            env["LEGAIA_DIAG_INFLIGHT_CATEGORY"] = str(a.category)
     else:
         # The seam takes the engine's actor index, and the engine packs the
         # party ahead of the monsters: retail seat 3 + m is engine slot
@@ -2116,6 +2122,11 @@ def gate_film_skip(out: Path) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--spell", type=num, help="action id to inject (0x81..); not with --physical")
+    ap.add_argument("--item", type=lambda v: int(v, 0), metavar="ID",
+                    help="item id the party caster uses (category 1) in place of --spell; --target 8 is the whole "
+                         "party, 9 every enemy")
+    ap.add_argument("--spirit", action="store_true",
+                    help="the party caster takes the Spirit turn (category 4) in place of --spell")
     ap.add_argument("--physical", action="store_true",
                     help="no inject: record the strike a mid-strike state (action state 0x1E) already "
                          "holds, on both sides, from the state's own instant to past the Done band")
@@ -2293,8 +2304,14 @@ def main() -> int:
     ap.add_argument("--camera-only", action="store_true",
                     help="score only the camera channel (camera.csv); no frame is read")
     a = ap.parse_args()
-    if a.spell is None and not a.physical:
-        ap.error("--spell is required without --physical")
+    if sum((a.spell is not None, a.item is not None, a.spirit, a.physical)) != 1:
+        ap.error("give one of --spell, --item, --spirit and --physical")
+    a.category = 2
+    if a.item is not None:
+        a.category, a.spell = 1, a.item
+    elif a.spirit:
+        global CAST_BEGIN
+        a.category, a.spell, CAST_BEGIN = 4, 0, (0x46,)
     if a.battle_end and a.tail == 60:
         a.tail = 3000
         a.frames = max(a.frames, 9000)
@@ -2308,7 +2325,7 @@ def main() -> int:
               "retail states only (--allow-patched to measure it anyway)")
         return 2
 
-    out = Path(a.out) if a.out else REPO / "captures" / "cast-sequence" / f"{a.state}_{'strike' if a.physical else format(a.spell, '02x')}"
+    out = Path(a.out) if a.out else REPO / "captures" / "cast-sequence" / f"{a.state}_{'strike' if a.physical else {1: 'item_', 4: 'spirit_'}.get(a.category, '') + format(a.spell, '02x')}"
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if not a.no_build and not a.retail_only:

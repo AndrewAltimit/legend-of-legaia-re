@@ -273,7 +273,6 @@ pub fn battle_panels_visible(world: &legaia_engine_core::world::World) -> bool {
         BattleHudPhase::Action => {
             let a = world.battle_ctx.active_actor;
             world.actors.get(a as usize).is_some_and(|actor| {
-                use legaia_engine_battle_vm::battle_action::{ActionCategory, ActionState};
                 let s = world.battle_ctx.action_state;
                 let cat = actor.battle.action_category;
                 let party_wide = actor.battle.seed_party_wide
@@ -282,10 +281,10 @@ pub fn battle_panels_visible(world: &legaia_engine_core::world::World) -> bool {
                 let open = panels_still_open(s);
                 let monster_seed =
                     a >= party_count(world) as u8 && seed_plates_reach_the_target_arm(cat);
-                let item_band =
-                    cat == ActionCategory::Item.as_byte() && s >= ActionState::SpiritFire as u8;
-                let module_raise = world.battle.action_panels_glide.is_some();
-                open && (module_raise || (party_wide && (monster_seed || item_band)))
+                // The item band's raise comes as its `0x3E` leaves, on the
+                // glide the host starts, as a module's does.
+                let raised = world.battle.action_panels_glide.is_some();
+                open && (raised || (party_wide && monster_seed))
             })
         }
         BattleHudPhase::Idle => false,

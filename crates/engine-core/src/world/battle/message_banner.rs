@@ -123,7 +123,7 @@ impl World {
     }
 
     /// The NUL-terminated string at `va` in the battle overlay image.
-    fn battle_overlay_string(&self, va: u32) -> Option<String> {
+    pub fn battle_overlay_string(&self, va: u32) -> Option<String> {
         let off = va.checked_sub(BATTLE_OVERLAY_BASE)? as usize;
         let bytes = self.tables.move_power_overlay.as_deref()?.get(off..)?;
         let end = bytes.iter().position(|&b| b == 0)?;

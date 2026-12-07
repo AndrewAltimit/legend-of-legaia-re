@@ -1449,8 +1449,9 @@ pub struct BattleActionCtx {
     /// The gauge-extension item's bar: the HUD record `ctx[+0x1080]`'s
     /// `+0x0E`, which state `0x40` grows toward `ctx[+0x6DC] - 6` one frame
     /// step at a time while the committed class is `5` (Fury Boost,
-    /// `0x801E415C..0x801E419C`), the same law as
-    /// [`Self::spirit_bar_width`] on the other record.
+    /// `0x801E415C..0x801E419C`). The arm raises the same placement record
+    /// `0x0F` and writes the grown width back to it (`0x801E41B4`), so the
+    /// bar on screen is [`Self::spirit_bar_width`].
     pub gauge_extend_bar: i16,
     /// The Spirit band's **AP plate** value - the `+0x10` halfword of the
     /// element-`0x52` widget whose handle the dispatch arm parks at

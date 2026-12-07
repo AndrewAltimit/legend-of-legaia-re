@@ -24,8 +24,8 @@ use legaia_engine_camera::projection;
 /// the Spirit / Item band's `0x3F` and `0x40` the argument is the stacked
 /// target byte (`lw a0,0x20(sp)` at `0x801E40D8` and `0x801E4148`, the
 /// `+0x1DD` the prologue read at `0x801E29B0`), so a heal's camera turns to its
-/// patient for the effect. A group code indexes no seat here; those keep the
-/// caster.
+/// patient for the effect. A group code indexes no seat: the group arm
+/// ([`spirit_band_group`]) reads the caster's facing.
 ///
 /// The pass that leaves `0x40` frames the patient too: the arm's head arms
 /// `FUN_801D5854(target, 6)` (`0x801E4148`) ahead of the exit test, and the
@@ -36,8 +36,17 @@ use legaia_engine_camera::projection;
 ///
 /// REF: FUN_801E295C
 fn spirit_band_framed_slot(world: &World) -> u8 {
-    use legaia_engine_battle_vm::battle_action::ActionState;
     let acting = ran_pass_actor(world);
+    spirit_band_target(world, acting)
+        .filter(|&t| t < 8 && world.actors.get(usize::from(t)).is_some())
+        .unwrap_or(acting)
+}
+
+/// The target byte the Spirit / Item band's framing call takes this pass
+/// ([`spirit_band_framed_slot`]), or `None` on a pass that frames the acting
+/// seat.
+fn spirit_band_target(world: &World, acting: u8) -> Option<u8> {
+    use legaia_engine_battle_vm::battle_action::ActionState;
     let state = world.battle_ctx.action_state;
     let post_damage_exit = world.battle.sm_ran_state
         == Some(ActionState::SpiritPostDamage.as_byte())
@@ -46,14 +55,57 @@ fn spirit_band_framed_slot(world: &World) -> u8 {
         && state != ActionState::SpiritPostDamage.as_byte()
         && !post_damage_exit
     {
-        return acting;
+        return None;
     }
-    world
-        .actors
-        .get(usize::from(acting))
-        .map(|a| a.battle.active_target)
-        .filter(|&t| t < 8 && world.actors.get(usize::from(t)).is_some())
-        .unwrap_or(acting)
+    Some(world.actors.get(usize::from(acting))?.battle.active_target)
+}
+
+/// The group `FUN_801D5854` frames when the Item band hands it a row's code
+/// (`script::GroupFraming`): an all-ally item (Healing Bloom) turns the camera
+/// on the whole party for its effect, not on the user.
+///
+/// REF: FUN_801D5854 (`0x801D6EF4..0x801D6F60`), FUN_801DCEAC
+fn spirit_band_group(world: &World) -> Option<script::GroupFraming> {
+    let code = spirit_band_target(world, ran_pass_actor(world)).filter(|c| matches!(c, 8 | 9))?;
+    target_group_of(world, code).map(|g| script::GroupFraming {
+        centre: [g.centroid_x.wrapping_neg(), g.centroid_z.wrapping_neg()],
+        extent: g.extent,
+    })
+}
+
+/// `FUN_801DCEAC` over the live battle pool. It walks retail numbering (party
+/// `0..3`, monsters `3..7`); the engine seats monsters straight after the
+/// party.
+fn target_group_of(
+    world: &World,
+    code: u8,
+) -> Option<legaia_engine_battle_vm::battle_target_group::GroupAim> {
+    use legaia_engine_battle_vm::battle_target_group::{GroupSlot, target_group_aim};
+    let seats = world.battle_seat_map();
+    let mut slots = [GroupSlot {
+        live: false,
+        x: 0,
+        z: 0,
+    }; 8];
+    for (retail, out) in slots.iter_mut().enumerate() {
+        let Some(engine) = seats.engine(retail as u8) else {
+            continue;
+        };
+        let Some(t) = world.actors.get(usize::from(engine)) else {
+            continue;
+        };
+        // A party seat counts by its roster id `DAT_8007BD10[seat]`
+        // (`0x801DCF34`), a monster seat by its colour word `+0x04`
+        // (`0x801DCF54`): a monster faded out after its death drops
+        // out of the group, and one frozen in the ice stays in it.
+        let live = seats.is_party(engine) || world.battle_body_drawn(usize::from(engine));
+        *out = GroupSlot {
+            live,
+            x: t.move_state.world_x,
+            z: t.move_state.world_z,
+        };
+    }
+    target_group_aim(code, &slots)
 }
 
 /// The acting seat of the pass the camera frames. The camera frames the state
@@ -764,7 +816,6 @@ pub fn battle_attack_channels(world: &World, acting_slot: u8) -> Option<script::
 ///
 /// REF: FUN_801DC0A0, FUN_801DCEAC, FUN_801F0348
 pub fn spell_cam_inputs(world: &World, slot: u8, case: u8) -> script::SpellCamInputs {
-    use legaia_engine_battle_vm::battle_target_group::{GroupSlot, target_group_aim};
     let seats = world.battle_seat_map();
     let Some(a) = world.actors.get(usize::from(slot)) else {
         return script::SpellCamInputs {
@@ -800,33 +851,7 @@ pub fn spell_cam_inputs(world: &World, slot: u8, case: u8) -> script::SpellCamIn
                 }
             })
     } else {
-        // `FUN_801DCEAC` walks retail numbering (party `0..3`, monsters
-        // `3..7`); the engine seats monsters straight after the party.
-        let mut slots = [GroupSlot {
-            live: false,
-            x: 0,
-            z: 0,
-        }; 8];
-        for (retail, out) in slots.iter_mut().enumerate() {
-            let retail = retail as u8;
-            let Some(engine) = seats.engine(retail) else {
-                continue;
-            };
-            let Some(t) = world.actors.get(usize::from(engine)) else {
-                continue;
-            };
-            // A party seat counts by its roster id `DAT_8007BD10[seat]`
-            // (`0x801DCF34`), a monster seat by its colour word `+0x04`
-            // (`0x801DCF54`): a monster faded out after its death drops
-            // out of the group, and one frozen in the ice stays in it.
-            let live = seats.is_party(engine) || world.battle_body_drawn(usize::from(engine));
-            *out = GroupSlot {
-                live,
-                x: t.move_state.world_x,
-                z: t.move_state.world_z,
-            };
-        }
-        target_group_aim(code, &slots).map_or(script::SpellCamTarget::None, |g| {
+        target_group_of(world, code).map_or(script::SpellCamTarget::None, |g| {
             script::SpellCamTarget::Group {
                 centroid: [-f32::from(g.centroid_x), -f32::from(g.centroid_z)],
                 extent: i32::from(g.extent),
@@ -931,6 +956,7 @@ pub fn battle_action_framing(world: &World, acting_slot: u8) -> script::ActionFr
             .strike_arm_latch
             .unwrap_or(world.battle_ctx.gauge_rearm_latch)
             != 0,
+        group: spirit_band_group(world),
     }
 }
 

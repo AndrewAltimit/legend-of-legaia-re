@@ -793,33 +793,42 @@ fn a_monster_cast_on_a_member_shows_that_member_bar_and_damage_style() {
 }
 
 #[test]
-fn a_party_item_shows_the_actor_bar_and_a_party_wide_item_shows_the_panels() {
+fn a_party_item_shows_the_target_bar_and_a_party_wide_item_shows_the_panels() {
     use legaia_engine_battle_vm::battle_action::ActionCategory;
+    use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
     use legaia_engine_battle_vm::battle_cue_group::TARGET_PARTY_WIDE;
     let mut w = battle_world(2);
     arm_action(&mut w, 1, ActionCategory::Item.as_byte(), 0);
+    w.battle.readout_bar_glide = None;
     assert_eq!(
         battle_readout_bar_slot(&w),
-        Some(1),
-        "item: the acting member's bar"
+        None,
+        "the item leg of 0x3C opens no bar"
     );
+    // `0x3E` opens record 7 for the target it stored at `ctx[+0x20]`.
+    w.battle.readout_bar_glide = Some(LogLaunch::new(false));
+    w.battle_ctx.readout_bar_member = 0;
+    assert_eq!(battle_readout_bar_slot(&w), Some(0), "the target's bar");
     assert!(!battle_panels_visible(&w));
     arm_action(&mut w, 1, ActionCategory::Item.as_byte(), TARGET_PARTY_WIDE);
-    w.battle_ctx.action_state = 0x3C;
-    assert!(
-        !battle_panels_visible(&w),
-        "a party-wide item pre-arms through 0x3C without the panels"
-    );
-    assert_eq!(battle_readout_bar_slot(&w), Some(1));
+    w.battle.readout_bar_glide = None;
     w.battle_ctx.action_state = 0x3E;
     assert!(
-        battle_panels_visible(&w),
-        "the item band's 0x3E arm raises all the panels"
+        !battle_panels_visible(&w),
+        "a party-wide item holds 0x3E without the panels"
     );
+    w.battle_ctx.action_state = 0x3F;
+    w.battle.action_panels_glide = Some(LogLaunch::new(false));
+    assert!(
+        battle_panels_visible(&w),
+        "the pass that leaves 0x3E raises all the panels"
+    );
+    assert_eq!(battle_readout_bar_slot(&w), None);
     w.battle_ctx.action_state = 0x51;
     assert!(battle_panels_visible(&w), "up through the Done hold");
     w.battle_ctx.action_state = 0x52;
     assert!(!battle_panels_visible(&w), "the Done hold closed them");
+    w.battle.action_panels_glide = None;
     arm_action(
         &mut w,
         1,

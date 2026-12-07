@@ -764,7 +764,7 @@ impl PlayWindowApp {
                 .ok()
                 .and_then(|v| v.parse::<usize>().ok());
             w.mode == SceneMode::Battle
-                && matches!(w.battle_ctx.action_state, 0x28 | 0x3C)
+                && w.battle.film_begins_on(w.battle_ctx.action_state)
                 && seat.is_none_or(|s| s == acting)
         }
     }

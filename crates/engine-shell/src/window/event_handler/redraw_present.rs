@@ -756,12 +756,6 @@ struct AudioWavRecorder {
     opened_in_done: bool,
 }
 
-/// Action state `0x28`, cast begin: the state every Magic action - a party
-/// summon, a monster spell, a capture-class cast - passes through first.
-const CAST_BEGIN_STATE: u8 = 0x28;
-/// Action state `0x3C`: where a heal-class Magic action begins instead.
-const HEAL_BEGIN_STATE: u8 = 0x3C;
-
 impl PlayWindowApp {
     /// `LEGAIA_DIAG_AUDIO_WAV=<path>` instrument: the engine half of the
     /// real-PCM `cast` channel (`docs/subsystems/audio.md`, real retail PCM).
@@ -1242,9 +1236,7 @@ impl PlayWindowApp {
                 CAST_SEQ_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
                 tick
             }
-            None if (st == CAST_BEGIN_STATE || st == HEAL_BEGIN_STATE)
-                && rec.seat.is_none_or(|s| s == acting) =>
-            {
+            None if w.battle.film_begins_on(st) && rec.seat.is_none_or(|s| s == acting) => {
                 eprintln!("cast sequence: cast begin at tick {tick} (seat {acting})");
                 rec.start = Some(tick);
                 CAST_SEQ_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);

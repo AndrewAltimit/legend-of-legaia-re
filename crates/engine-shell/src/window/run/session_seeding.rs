@@ -412,6 +412,15 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
         let (x, z, f) = (it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?);
         Some((x as i16, z as i16, (f & 0xFFF) as u16))
     });
+    // `LEGAIA_DIAG_INFLIGHT_CATEGORY=1|4`: the seed below uses an item, or
+    // takes the Spirit turn, instead of casting a spell
+    // (`BattleState::inflight_category`).
+    if let Some(c) = std::env::var("LEGAIA_DIAG_INFLIGHT_CATEGORY")
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+    {
+        world.battle.inflight_category = c;
+    }
     // `LEGAIA_BATTLE_INFLIGHT=caster,spell,target[;x:z[:facing],...[;cursor,...]]`:
     // dispatch that cast the moment the first command prompt opens - the
     // retail comparison corpus's replay of a capture taken mid-cast

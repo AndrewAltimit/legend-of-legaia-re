@@ -460,6 +460,12 @@ pub struct BattleState {
     /// (`0x8004AF08..0x8004AF88`). A physical attack's clip names its move
     /// this way (Nighto's swing), with no spell queued.
     pub monster_move_label: Option<u8>,
+    /// The item id the name label was opened for: the Item band's `0x3C`
+    /// pass opens it (`FUN_801D8DE8(0x4C, 0)` at `0x801E3DC8`), so the pass
+    /// that seeds `0x3C` shows none, and it stands through the Done band's
+    /// `0x50` after `0x40` has zeroed the actor's category, until the
+    /// teardown wipes the list ([`Self::action_hud_wiped`]).
+    pub item_move_label: Option<u8>,
     /// The field-to-battle transition entity, live only while the encounter
     /// session sits in [`legaia_engine_battle::encounter::EncounterPhase::Transition`].
     /// `None` outside that window.
@@ -615,6 +621,10 @@ pub struct BattleState {
     /// band's own debit lands on the state's MP, wrap and all. `false` on
     /// every ordinary fight and on a still's mid-cast replay.
     pub seed_mp_unpaid: bool,
+    /// The category `+0x1DE` an [`Self::inflight_seed`] stands on its caster:
+    /// `1` reads the seed's id as an item, `4` takes the Spirit turn, anything
+    /// else casts it. A debug seam (`LEGAIA_DIAG_INFLIGHT_CATEGORY`).
+    pub inflight_category: u8,
     /// Bit 0 of the creature seat's `+0x1DC` as the last cast left it: a
     /// stage bump made on seat 7 after its node was taken off, which no tick
     /// consumed. The seat installer `FUN_801F19EC` leaves the byte alone, so
@@ -2059,6 +2069,16 @@ pub struct ClipRibbon {
 }
 
 impl BattleState {
+    /// Whether `state` is the action state a film of the seeded action opens
+    /// on: the Spirit band's `0x46` for a Spirit turn, else the cast begin
+    /// `0x28` or the item / heal flow's `0x3C`.
+    pub fn film_begins_on(&self, state: u8) -> bool {
+        match self.inflight_category {
+            4 => state == 0x46,
+            _ => matches!(state, 0x28 | 0x3C),
+        }
+    }
+
     pub fn new() -> Self {
         Self {
             map_id: 0,
@@ -2112,6 +2132,7 @@ impl BattleState {
             art_turn_spirit: 0,
             move_label_closed: false,
             monster_move_label: None,
+            item_move_label: None,
             player_driven: false,
             command: None,
             item_menu: None,
@@ -2132,6 +2153,7 @@ impl BattleState {
             art_seed_ra_seru: false,
             forced_monster_cast: None,
             seed_mp_unpaid: false,
+            inflight_category: 2,
             creature_seat_restage: false,
             summon_seat_seed: None,
             forced_monster_target: None,

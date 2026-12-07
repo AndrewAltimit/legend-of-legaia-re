@@ -1421,7 +1421,7 @@ impl BattleCamera {
                     &mut from,
                     self.action_pose(),
                     self.live_action_framing().raw_z(),
-                    self.steps_of(ACTION_STEPS),
+                    self.steps_of(self.action.tween_frames() / 2),
                     true,
                 ));
             }
@@ -1806,7 +1806,7 @@ impl BattleCamera {
             &mut from,
             live,
             raw_z,
-            ACTION_STEPS * 2,
+            self.action.tween_frames(),
             f32::from(self.frame_step),
         );
         self.pose = from;

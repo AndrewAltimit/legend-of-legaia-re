@@ -25,6 +25,11 @@ from ui_host_drift.roots import REPO
 # the env name on both sides.
 DIAG_GATES: list[dict[str, object]] = [
     {
+        "env": "LEGAIA_DIAG_INFLIGHT_CATEGORY",
+        "additive": False,
+        "note": "cast-sequence oracle: the seeded action is an item or the Spirit turn instead of a spell; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_S5_BOXLEAN",
         "additive": False,
         "note": "full-game ladder: prints each box-talk lean step of the pad hand; draws nothing",

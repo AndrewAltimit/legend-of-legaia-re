@@ -334,8 +334,12 @@ fn gauge_extend_fire<H: BattleActionHost + ?Sized>(
             (t.agl as i16).wrapping_sub(SPIRIT_BAR_WIDTH_BIAS)
         };
     }
-    host.ui_element(0x0F, 0);
-    host.ui_element(0x52, 0);
+    // The raised bar takes the record's width, and the plate reads the acting
+    // member's Spirit gauge (`lhu v1,0x170(v1)` at `0x801D9070`).
+    ctx.gauge_extend_bar = ctx.spirit_bar_width;
+    ctx.spirit_plate_value = host.actor(slot).map_or(0, |a| a.spirit_gauge) as i16;
+    host.ui_element(SPIRIT_AP_BAR_ELEMENT, 0);
+    host.ui_element(SPIRIT_AP_PLATE_ELEMENT, 0);
     ctx.spirit_action_count = ctx.spirit_action_count.wrapping_add(1);
     ctx.camera_variant = ((host.rng() % 2) * 2) as u8;
     let base = host.actor(target).map(|t| t.agl_base).unwrap_or(0);
@@ -515,6 +519,8 @@ pub(super) fn spirit_post_damage<H: BattleActionHost + ?Sized>(
     {
         let step = host.frame_dt();
         ctx.gauge_extend_bar = ctx.gauge_extend_bar.wrapping_add(step);
+        // The grown width goes back to the placement record (`0x801E41B4`).
+        ctx.spirit_bar_width = ctx.gauge_extend_bar;
         step_spirit_plate(ctx, step);
     }
     if ctx.frame_timer >= 0 {

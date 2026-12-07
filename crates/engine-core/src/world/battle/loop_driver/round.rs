@@ -469,6 +469,35 @@ impl World {
         if seated {
             self.settle_seated_clips();
         }
+        // An item or a Spirit turn pays no MP and resolves no spell target.
+        if matches!(self.battle.inflight_category, 1 | 4) {
+            // The clip the ring's commit stamps (`+0x1E7`), as the probe does.
+            let action = if self.battle.inflight_category == 4 {
+                self.stamp_commit_clip(
+                    seed.caster,
+                    crate::world::battle::command_flow::SPIRIT_COMMIT_CLIP,
+                );
+                PendingPartyAction::Spirit
+            } else {
+                self.stamp_commit_clip(
+                    seed.caster,
+                    crate::world::battle::command_flow::CAST_COMMIT_CLIP,
+                );
+                let pc = self.party.party_count.max(1);
+                PendingPartyAction::Item {
+                    item_id: seed.spell_id,
+                    used_slots: match seed.target {
+                        8 => (0..pc).collect(),
+                        // The row's own code stands in at the dispatch.
+                        9 => vec![pc],
+                        t if t < MONSTER_SLOT_FIRST => vec![t],
+                        t => vec![pc + (t - MONSTER_SLOT_FIRST)],
+                    },
+                }
+            };
+            self.dispatch_pending_party_action(seed.caster, action);
+            return;
+        }
         // A film's inject stands before that debit (`seed_mp_unpaid`): no credit.
         let price = if self.battle.seed_mp_unpaid {
             0

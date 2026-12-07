@@ -118,6 +118,47 @@ pub struct ActionFraming {
     /// `_DAT_8007BD2C != 0` - the results sequence's phase word has left its
     /// first value. Only case 8 reads it off Close (`0x801D69CC`).
     pub results_word: bool,
+    /// The actor argument is a group code (`8` the party, `9` the enemy row),
+    /// which frames the row and not a seat ([`GroupFraming`]).
+    pub group: Option<GroupFraming>,
+}
+
+/// `FUN_801D5854` asked to frame a target group. A case from `6` up with an
+/// actor argument past the table is turned into case `9`
+/// (`0x801D58C8..0x801D58F0`), and case `9` sends the codes `8` and `9` to an
+/// arm of their own (`0x801D6EF4..0x801D6F60`): `FUN_801DCEAC`'s centroid is
+/// the focus, the eye stands three extents back at TR.y `0x300` and pitch
+/// `0x20`, and the yaw is half a turn off the acting seat's facing. The Item
+/// band reaches it: states `0x3F` / `0x40` hand the stacked target byte
+/// straight through (`0x801E40D8`, `0x801E4148`), so an all-ally item frames
+/// the whole party.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GroupFraming {
+    /// The row's centre on the ground (`FUN_801DCEAC`'s output, un-negated).
+    pub centre: [i16; 2],
+    /// The row's larger extent, floored at `0x400` by the same routine.
+    pub extent: i16,
+}
+
+impl GroupFraming {
+    /// The tween length the arm shares with case `9`: `a3 = 0xE`
+    /// (`0x801D712C`).
+    pub const TWEEN_FRAMES: u32 = 0xE;
+
+    /// The raw eye depth, stored with `sh` (`0x801D6F48..0x801D6F50`).
+    pub const fn raw_z(self) -> i32 {
+        self.extent.wrapping_mul(3) as i32
+    }
+
+    fn pose(self, facing: i32) -> BattleCamPose {
+        BattleCamPose {
+            pitch: 32.0,
+            yaw: (0x800 - facing).rem_euclid(4096) as f32,
+            tr: [0.0, 768.0, prescale_tr_z(self.raw_z())],
+            focus: [f32::from(self.centre[0]), 0.0, f32::from(self.centre[1])],
+            roll: 0.0,
+        }
+    }
 }
 
 impl Default for ActionFraming {
@@ -138,6 +179,7 @@ impl Default for ActionFraming {
             solo: false,
             scripted: false,
             results_word: false,
+            group: None,
         }
     }
 }
@@ -151,13 +193,24 @@ impl ActionFraming {
         self.party_slot && self.battle_over
     }
 
+    /// The tween length the framing hands `FUN_801D829C`: case `6`'s `0xC`, or
+    /// the group arm's `0xE`.
+    pub const fn tween_frames(self) -> u32 {
+        match self.group {
+            Some(_) => GroupFraming::TWEEN_FRAMES,
+            None => ACTION_STEPS * 2,
+        }
+    }
+
     /// The framing's eye-space Z in **raw world units**, before the
     /// projection prescale - the value retail's case 6 hands the tween
     /// builder. The battle-over arm's is `0x500` moved by the win-pose
     /// script ([`battle_over_script`], which never reads the actor for it);
     /// the in-fight arm's is `ctx[+0x6D0]`, or the character-`4` override.
     pub fn raw_z(self) -> i32 {
-        if self.takes_party_arm() {
+        if let Some(g) = self.group {
+            g.raw_z()
+        } else if self.takes_party_arm() {
             let mut s = BattleOverSlots::seed(0, 0);
             battle_over_script(self, &mut s);
             i32::from(s.tr_z)
@@ -386,6 +439,9 @@ pub fn battle_over_slots(actor: BattleCamActor, f: ActionFraming) -> BattleOverS
 /// REF: FUN_801D5854 (case 6)
 pub fn action_framing(actor: BattleCamActor, f: ActionFraming) -> BattleCamPose {
     let wrap = |a: i32| a.rem_euclid(4096) as f32;
+    if let Some(g) = f.group {
+        return g.pose(actor.facing);
+    }
     if f.takes_party_arm() {
         // `tr[1] = -actor[+0x3E] * 5`, the win-pose script, then the floor +
         // pitch compensation.

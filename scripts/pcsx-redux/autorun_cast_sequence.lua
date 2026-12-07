@@ -220,6 +220,13 @@ local SSTATE_PATH  = probe.getenv("LEGAIA_SSTATE", "")
 local FRAMES       = probe.getenv_num("LEGAIA_FRAMES", 4000)
 local SPELL        = probe.getenv_num("LEGAIA_SPELL", 0x86)
 local CASTER_SEAT  = probe.getenv_num("LEGAIA_CASTER_SEAT", 0)
+-- The injected category +0x1DE: 2 casts SPELL, 1 uses it as an item id, 4 takes
+-- the Spirit turn (its recording begins on the Spirit band's 0x46).
+probe.inject_category = probe.getenv_num("LEGAIA_CATEGORY", 2)
+probe.begins_on = function(st7)
+    if probe.inject_category == 4 then return st7 == 0x46 end
+    return st7 == 0x28 or st7 == 0x3C
+end
 local TARGET_SEAT  = probe.getenv_num("LEGAIA_TARGET_SEAT", 3)
 local INJECT_STATE = probe.getenv_num("LEGAIA_INJECT_STATE", 0x0A)
 local FORCE_ROW    = probe.getenv("LEGAIA_FORCE_ROW", "")
@@ -1344,7 +1351,9 @@ probe.run({
             inject_vsync = elapsed
         end
         if not injected and not MONSTER_PICK and in_battle and st7 == INJECT_STATE
-            and (CASTER_SEAT == 255 or CASTER_SEAT >= 3 or acting == CASTER_SEAT) then
+            -- ctx[+0x13] still names the actor before this one at 0x0A; the
+            -- seat about to act is ctx[+0x274].
+            and (CASTER_SEAT == 255 or CASTER_SEAT >= 3 or u8(cx + 0x274) == CASTER_SEAT) then
             injected = true
             inject_vsync = elapsed
             local seats = {}
@@ -1352,8 +1361,12 @@ probe.run({
             for _, s in ipairs(seats) do
                 local a = actor(s)
                 if a ~= nil then
-                    if MP_TOPUP > 0 then probe.write_u16(a + 0x150, MP_TOPUP) end
-                    probe.write_u8(a + 0x1DE, 2)
+                    if MP_TOPUP > 0 and probe.inject_category == 2 then probe.write_u16(a + 0x150, MP_TOPUP) end
+                    probe.write_u8(a + 0x1DE, probe.inject_category)
+                    -- The clip the command ring stamps at the commit.
+                    if probe.inject_category ~= 2 then
+                        probe.write_u8(a + 0x1E7, probe.inject_category == 4 and 0x10 or 9)
+                    end
                     probe.write_u8(a + 0x1DF, SPELL)
                     probe.write_u8(a + 0x1DD, TARGET_SEAT)
                 end
@@ -1386,7 +1399,7 @@ probe.run({
         -- starts on the state's own instant, a heal's Spirit / Item flow
         -- 0x3C..0x40 among them (the harvester saves heals at 0x3E); without
         -- those the recording waited for the next actor's strike.
-        if not cast_seen and ((PHYSICAL and probe.run_away.on and st7 == 0x65) or (PHYSICAL and not probe.run_away.on and (st7 == 0x1E or st7 == 0x1F or st7 == 0x20 or st7 == 0x2B or st7 == 0x70 or st7 == 0x6E or (st7 >= 0x3C and st7 <= 0x40))) or (not PHYSICAL and (st7 == 0x28 or st7 == 0x3C)
+        if not cast_seen and ((PHYSICAL and probe.run_away.on and st7 == 0x65) or (PHYSICAL and not probe.run_away.on and (st7 == 0x1E or st7 == 0x1F or st7 == 0x20 or st7 == 0x2B or st7 == 0x70 or st7 == 0x6E or (st7 >= 0x3C and st7 <= 0x40))) or (not PHYSICAL and probe.begins_on(st7)
             and ((CASTER_SEAT == 255 and acting < 3) or acting == CASTER_SEAT))) then
             cast_seen = true
             cast_vsync = elapsed
