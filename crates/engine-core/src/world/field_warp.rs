@@ -276,6 +276,12 @@ impl World {
         if from_white {
             self.system_flag_clear(MAP_INSTALL_WHITE_FLAG);
         }
+        // The load takes the old scene's fades down with its actors. A pair
+        // still running from an install moments ago (a save resumed as its
+        // scene comes up) would darken this one's ramp a second time.
+        self.presentation
+            .module_fades
+            .retain(|f| f.mode[2] != MAP_INSTALL_FADE_ID);
         for t in map_install_fade_templates(from_white) {
             let mut seat = None;
             legaia_engine_system::fade::spawn_fade(&mut seat, &t, MAP_INSTALL_FADE_ID);
@@ -555,6 +561,16 @@ mod tests {
         }
         assert_eq!(lit.iter().position(|&n| n < 2), Some(8));
         assert_eq!(lit.iter().position(|&n| n == 0), Some(30));
+    }
+
+    #[test]
+    fn a_second_install_restarts_the_entry_pair() {
+        let mut w = world_with_player();
+        w.seat_map_install_tail();
+        let first = w.screen_fade_draws();
+        w.lead_screen_fades(10);
+        w.seat_map_install_tail();
+        assert_eq!(w.screen_fade_draws(), first);
     }
 
     #[test]
