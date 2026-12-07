@@ -173,6 +173,20 @@ pub(super) fn worth_fighting(w: &legaia_engine_core::world::World) -> bool {
     if foes.is_empty() {
         return false;
     }
+    // With nothing left to heal with, what a fight takes stays taken. The
+    // exchange rate is a mean, and a pair that hits the whole party is not:
+    // `concnow`'s F4 (3600 + 2000 HP), taken at three fifths with a dry bag and
+    // no MP for a group heal after Zora, left three members at 555, 355 and 153
+    // in one round and reloaded the whole stretch, Zora's castle and all. Short
+    // of nine tenths such a party runs from foes that hold more HP than it does.
+    let max: u64 = (0..n).map(|i| u64::from(w.actors[i].battle.max_hp)).sum();
+    if party * 10 < max * 9
+        && foes.iter().sum::<u64>() > party
+        && !bag_can_heal(w)
+        && !(0..n as u8).any(|i| can_cast_group_heal(w, i))
+    {
+        return false;
+    }
     let (lost, dealt) = EXCHANGE.with(std::cell::Cell::get);
     let cost = foes.iter().sum::<u64>() * lost / dealt.max(1) * (foes.len() as u64 + 1) / 2;
     cost * 5 <= party * 3

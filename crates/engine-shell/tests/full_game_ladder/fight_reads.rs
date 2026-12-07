@@ -914,7 +914,7 @@ pub(super) fn spell_heal(w: &legaia_engine_core::world::World, actor: u8) -> Opt
 }
 
 /// Whether `actor` knows a group heal it can pay for now.
-fn can_cast_group_heal(w: &legaia_engine_core::world::World, actor: u8) -> bool {
+pub(super) fn can_cast_group_heal(w: &legaia_engine_core::world::World, actor: u8) -> bool {
     use legaia_engine_battle::spells::SpellEffect;
     let Some(a) = w.actors.get(usize::from(actor)) else {
         return false;

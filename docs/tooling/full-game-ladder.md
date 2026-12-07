@@ -999,6 +999,10 @@ restoratives the bag holds beyond the boss's reserve and with no field cast
 heal that spent them before the walk traded fewer walk-in reloads for more
 of Cort's.
 
+A party with nothing left to heal with, in the bag or in MP for a group heal, and short of nine tenths of its HP runs from
+random foes that hold more HP than it does (`worth_fighting`). `concnow` after Zora is where that bites: its F4 (3600 and
+2000 HP) took such a party from 3670 HP to 1063 in one round, and the wipe replayed Zora's castle with it.
+
 On the road the bag spends only what it holds above that reserve, and so does
 any scene whose rests no longer work, except for a member under a quarter of
 its HP: the reserve is for a fight the party still has to reach. `concnow`
