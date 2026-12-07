@@ -629,6 +629,7 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
     let (mut spawns_matched, mut spawn_failures) = (0usize, Vec::<String>::new());
     let (mut shadow_passes, mut shadow_left) = (0usize, 0usize);
     let mut creature_passes = 0usize;
+    let mut halted_creature_passes = 0usize;
     let mut fold_passes = 0usize;
     let mut drive_polls_held = 0usize;
     let mut chase_hits = 0usize;
@@ -2159,7 +2160,18 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
                         // `0` under a lowered flag (`apply_mushura_writes`,
                         // `apply_palma_writes`): retail's `0x20080200` there.
                         let shown = |c: u32, f: u8| if f == 0 && c == 0x2008_0200 { 0 } else { c };
-                        let got = (shown(got.0, got.1), got.1, got.2, got.3);
+                        let mut got = (shown(got.0, got.1), got.1, got.2, got.3);
+                        // A halted creature node (`+0x10 & 8`, the flute's
+                        // flee at `0x801F79B0`) draws nothing and keeps its
+                        // actor's words; the port stands the seat on the
+                        // hidden words (`World::hide_battle_seat`).
+                        if s == CREATURE as usize {
+                            let node = cpu.mem.rd32(a + 0x22C);
+                            if node != 0 && cpu.mem.rd32(node + 0x10) & 8 != 0 {
+                                halted_creature_passes += 1;
+                                (got.0, got.1) = (0, 0xFF);
+                            }
+                        }
                         let port = (
                             shown(b.render_color, b.render_flag),
                             b.render_flag,
@@ -2641,6 +2653,11 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
     assert!(
         creature_passes >= 60_000,
         "summon shadow seat 7 passes {creature_passes}"
+    );
+    // PROT 0925's flee halts its creature, two passes a cast.
+    assert!(
+        halted_creature_passes >= 100,
+        "{halted_creature_passes} halted creature passes"
     );
     // Every directed hit's fold ran on its pass, but PROT 0927's, which its
     // stager sweeps spend outside the walk.
