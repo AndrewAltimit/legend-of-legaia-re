@@ -592,8 +592,9 @@ impl<S: AudioSink> BootSession<S> {
         }
         // A summon module's seek arm blocks the game loop inside its
         // `CdlSetloc` while the drive finishes the seek before it: the frame
-        // driver that steps the duck and drains the cue ring does not run.
-        if self.host.world.cast_drive_blocks_frame() {
+        // driver that steps the duck and drains the cue ring does not run. The
+        // battle's load blocks it the same way.
+        if self.host.world.cast_drive_blocks_frame() || self.host.world.battle_load_blocks_frame() {
             return Some(SfxFrameReport::default());
         }
         // A New Game's `LaunchFade`: the title theme under the black takes

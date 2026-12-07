@@ -633,6 +633,15 @@ impl SceneHost {
             if !was_battle || self.world.audio.battle_sfx_bank.is_none() {
                 self.install_battle_sfx_bank();
             }
+            // The stage loader's read of the region's stage stream.
+            // REF: FUN_800513F0
+            if !was_battle
+                && let Some(e) = self
+                    .battle_stage_entry()
+                    .and_then(|idx| self.index.entries().get(idx as usize))
+            {
+                self.world.arm_battle_load((e.start_lba, e.size_sectors));
+            }
             self.install_battle_monster_action_clips();
             self.ensure_battle_party_forms();
             // A pass this tick opened waits for its frame's census at the

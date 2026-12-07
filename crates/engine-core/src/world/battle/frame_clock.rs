@@ -59,6 +59,8 @@ impl World {
         use legaia_engine_battle_vm::battle_cam_script::ENTRY_FIRST_PASS_STEP;
         let style = self.battle.intro_completion_style.take();
         self.battle.opening_first_step = None;
+        self.battle.load_hold = 0;
+        self.battle.loader_pass = None;
         let fallback = self.battle.frame_clock.step.clamp(1, ENTRY_FIRST_PASS_STEP);
         if !self.toggles.battle_opening_frame_cost || !self.toggles.battle_sm_frame_cadence {
             return fallback;
@@ -82,6 +84,53 @@ impl World {
         let tick = self.clock.display_frames + 1;
         self.battle.frame_clock.open_frame_at(tick, step);
         step
+    }
+
+    /// Hold the fight an intro has just led into for its load
+    /// ([`legaia_engine_battle_vm::battle_load`]): `opening` vsyncs ahead of
+    /// the sweep's first pass, and the stage loader's read time inside its
+    /// pass. The host calls it on the tick the fight is entered, since the
+    /// stage stream is its to place; a fight no intro led into (a seated
+    /// battle state, a direct entry) has nothing to hold.
+    pub fn arm_battle_load(&mut self, stage: (u32, u32)) {
+        use legaia_engine_battle_vm::{battle_cam_script, battle_load};
+        let Some(first_step) = self.battle.opening_first_step else {
+            return;
+        };
+        if self.toggles.skip_load_holds || self.mode != legaia_engine_mode::mode::SceneMode::Battle
+        {
+            return;
+        }
+        let mut species: Vec<u16> = Vec::new();
+        for id in self
+            .actors
+            .iter()
+            .filter(|a| a.active)
+            .filter_map(|a| a.battle_monster_id)
+        {
+            if !species.contains(&id) {
+                species.push(id);
+            }
+        }
+        let holds = battle_load::BattleLoad {
+            party: self.party.party_count,
+            species,
+            stage,
+            seeking: self.toggles.battle_cd_timing != crate::world::CdTiming::PcsxRedux,
+        }
+        .holds();
+        self.battle.load_hold = holds.opening;
+        self.battle.loader_pass = Some((
+            battle_cam_script::entry_stage_load_pass(first_step),
+            holds.loader,
+        ));
+    }
+
+    /// Whether the battle load holds this vsync
+    /// ([`legaia_engine_battle_loop::battle_state::BattleState::load_hold`]):
+    /// the main loop is inside the loader, so nothing but the interrupts runs.
+    pub fn battle_load_blocks_frame(&self) -> bool {
+        self.mode == legaia_engine_mode::mode::SceneMode::Battle && self.battle.load_hold > 0
     }
 
     /// The battle bundle the intro's phase 2 reads, as an offset from
@@ -2057,6 +2106,15 @@ impl World {
             return;
         }
         self.battle.pass_draw_frame = Some(frame);
+        // The stage loader runs inside its pass and keeps the next from
+        // opening until its reads are in.
+        if let Some((passes, hold)) = self.battle.loader_pass.take() {
+            if passes > 1 {
+                self.battle.loader_pass = Some((passes - 1, hold));
+            } else {
+                self.battle.load_hold = hold;
+            }
+        }
         self.seat_retail_rand_word();
         let _discarded = self.next_rand();
         // The stage loader's pass: its draws stand behind this discard, and
@@ -2812,6 +2870,50 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The battle load blocks the world for its two holds: ahead of the
+    /// sweep's first pass, then inside the stage loader's pass. Instant loads
+    /// and a fight no intro led into block nothing.
+    #[test]
+    fn the_battle_load_blocks_the_world_for_its_reads() {
+        let entered = |skip: bool, step: Option<u8>| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.toggles.skip_load_holds = skip;
+            w.battle.opening_first_step = step;
+            w.party.party_count = 1;
+            for (slot, id) in [(1usize, 0x3E), (2, 0x3F)] {
+                w.actors[slot].active = true;
+                w.actors[slot].battle_monster_id = Some(id);
+            }
+            w.arm_battle_load((1628, 40));
+            w
+        };
+        assert!(!entered(true, Some(2)).battle_load_blocks_frame());
+        assert!(!entered(false, None).battle_load_blocks_frame());
+        let mut w = entered(false, Some(2));
+        let (clock, seed) = (w.clock.display_frames, w.rng_state);
+        let mut held = 0;
+        while w.battle_load_blocks_frame() {
+            w.tick();
+            held += 1;
+        }
+        // The Queen Bee's fight: 37 vsyncs to the first pass.
+        assert_eq!(held, 37);
+        assert_eq!((w.clock.display_frames, w.rng_state), (clock, seed));
+        // Its loader is the fourth pass, 96 vsyncs long on retail.
+        let (passes, hold) = w.battle.loader_pass.expect("the loader is owed");
+        assert_eq!(passes, 4);
+        assert!(hold.abs_diff(95) <= 3, "{hold}");
+        for pass in 0..4u64 {
+            assert!(!w.battle_load_blocks_frame());
+            w.battle.frame_clock.open_frame_at(pass + 1, 1);
+            w.clock.display_frames = pass + 1;
+            w.battle.pass_draw_frame = None;
+            w.tick_battle_pass_draw();
+        }
+        assert_eq!(w.battle.load_hold, hold);
+    }
 
     /// `advance_battle_pass` lands on the tick that opens the next frame:
     /// a whole step from a frame's first tick, the remainder from inside

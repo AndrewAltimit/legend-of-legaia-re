@@ -99,6 +99,12 @@ impl World {
             self.observe_battle_present();
             return None;
         }
+        // So does the battle's load (`World::arm_battle_load`).
+        if self.battle_load_blocks_frame() {
+            self.battle.load_hold -= 1;
+            self.observe_battle_present();
+            return None;
+        }
         // A pinned encounter entry ([`EncounterState::rng_hold`]).
         if let Some(seed) = self.encounters.rng_hold {
             if self.mode == SceneMode::Battle {

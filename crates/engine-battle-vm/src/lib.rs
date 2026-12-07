@@ -38,6 +38,7 @@ pub mod battle_gauge_rearm;
 pub mod battle_ground_grid;
 pub mod battle_hp_bar;
 pub mod battle_impact_fx;
+pub mod battle_load;
 pub mod battle_party_panel;
 pub mod battle_pose_blend;
 pub mod battle_record_writer;

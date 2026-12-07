@@ -1475,6 +1475,14 @@ pub struct BattleState {
     /// ([`crate::frame_clock::intro_completion_frame_cost`]). `None` when no
     /// priced intro led into the fight.
     pub opening_first_step: Option<u8>,
+    /// Vsyncs left of the battle load's hold in force: no pass runs and the
+    /// screen stays on the frame ahead of it
+    /// (`legaia_engine_battle_vm::battle_load`). `0` with the port's instant
+    /// loads.
+    pub load_hold: u16,
+    /// The sweep passes left up to the stage loader's, and the hold that pass
+    /// takes.
+    pub loader_pass: Option<(u8, u16)>,
     /// The player's **Auto** attack: the per-fighter flag, the round-start
     /// pool-arm queues and their disc inputs
     /// ([`crate::auto_combo::AutoComboState`]).
@@ -2356,6 +2364,8 @@ impl BattleState {
             entry_load_draws: None,
             intro_completion_style: None,
             opening_first_step: None,
+            load_hold: 0,
+            loader_pass: None,
             auto_combo: Default::default(),
             camera: None,
             tutorial: None,
