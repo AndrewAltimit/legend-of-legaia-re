@@ -1231,14 +1231,26 @@ pub fn shatter_completion_work(drawn: u16) -> u16 {
 /// measurements, `109` for sub-styles `0` / `1` (three walked random fights,
 /// `106..112`) and `217` for sub-style `2` (`rim_elm_queen_bee_battle`). The spin-up's is a
 /// measurement of one film: at least `543` over `vozz_genesis_tree_songi`
-/// (its frame clamps; its last whole intro frame reads `575`). The scatter,
-/// the curtain and the swirl have no filmed opening and price nothing.
+/// (its frame clamps; its last whole intro frame reads `575`).
+///
+/// The scatter, the curtain and the swirl are measured on one walked `map03`
+/// fight whose init was handed another first monster
+/// (`autorun_battle_entry_timeline.lua`), the attach of bundle `0x36F` taken
+/// off: the scatter's completion frames store `591`, `639` and `716` on
+/// sub-styles `0..=2` and open the fight on step `3`, the curtain's `329` on
+/// step `2`, and the swirl's frames stand on the ring's clamp from its late
+/// phase on and open it on step `4`.
 pub fn intro_completion_work(style: u8, sub_style: u8, drawn: Option<u16>) -> Option<u16> {
     match (style, sub_style, drawn) {
         (2, 0..=2, Some(n)) => Some(shatter_completion_work(n)),
         (2, 0 | 1, None) => Some(109),
         (2, 2, None) => Some(217),
         (1, _, _) => Some(575),
+        (0, 0, _) => Some(464),
+        (0, 1, _) => Some(512),
+        (0, 2, _) => Some(589),
+        (3, _, _) => Some(202),
+        (4, _, _) => Some(700),
         _ => None,
     }
 }
@@ -1974,7 +1986,13 @@ mod tests {
         assert_eq!(step(2, 2, Some(4), None), Some(2));
         assert_eq!(step(1, 0, Some(1), None), Some(4));
         assert_eq!(intro_completion_frame_cost(2, 0, None, None), Some(109));
-        assert_eq!(intro_completion_frame_cost(4, 0, Some(0), None), None);
+        // The scatter, the curtain and the swirl on bundle `0x36F`.
+        for sub in 0..3 {
+            assert_eq!(step(0, sub, Some(0), None), Some(3));
+        }
+        assert_eq!(step(3, 0, Some(0), None), Some(2));
+        assert_eq!(step(4, 0, Some(0), None), Some(4));
+        assert_eq!(intro_completion_frame_cost(5, 0, Some(0), None), None);
     }
 
     /// The shatter's completion work from its drawn records: the walked
