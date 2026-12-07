@@ -2669,6 +2669,7 @@ prices a class at its mean:
 | The template tick `FUN_8004DA00` | a packet it links | the HUD's surfaces and the readout bar's digits |
 | The effect walker | its branches | the pool's walk |
 | The interrupts | a level, and a step at each vertical blank the frame reaches (`252`, `514`, then every `263` hblanks) | the price itself |
+| The GPU DMA's interrupts | the last table's words against the calls that move VRAM rects | the census, the party seats |
 | A side-band read's CD interrupts | the applier's stage up | the world |
 
 The first two rows are where a class mean loses a fight. A primitive off the top of the
@@ -2858,24 +2859,46 @@ walk off the census's frame at that frame's step, and the walker's rms against t
 falls from `2.6`, `3.9` and `2.4` hblanks to `.6`, `.1` and `.3` on Frog, Neo Grude and King
 Frog.
 
-With the walker and the grid held, the work stands within about two hblanks of the runner's
-and what is left is the interrupts' level, which is flat in a fight and differs between
-them: a quiet two-blank frame's entry runs `31` hblanks over the runner's parts on Frog, `34`
-on King Frog and `36` on Neo Grude, where the table holds one level for all three. The
-runner's own blank handler costs `5.9` hblanks on each of them, so the level is in what it
-leaves out. Grade `capture` (runner and recordings).
+What was left was the interrupts' level, flat in a fight and different between them: a quiet
+two-blank frame's entry ran `31` hblanks over the runner's parts on Frog, `34` on King Frog, `36`
+on Neo Grude and `38` on Aluru. It is the GPU's DMA. The frame end hands the GPU the table
+as the window opens, and PCSX-Redux's transfer takes a cycle a word. Each party seat's facial animator
+(`FUN_8004C7B4`) then moves two VRAM rects through libgpu's queue (`FUN_8005A120`), which holds a
+command behind a transfer in flight, for that transfer's one interrupt to drain, and runs it at
+once on an idle channel, where its own transfer raises an interrupt. A long table outlasts every
+seat's moves and takes two DMA interrupts (Songi), a short one takes eight (Aluru), and a lone
+member has one seat's moves to queue.
 
-Filmed plain with the grid's own walk and the walker on the census's frame, against the
-fitted leaves on one build:
+With the transfer timed and its interrupt taken in the runner
+(`retail-exec battle-cost --mode dma`), the recordings' entries stand `15.6` hblanks over it on
+two-blank passes whichever the fight (`72` of `74` films inside `13.4..16.9`) and `9.3` on one-blank passes. That rest is the pad
+exchange. The table counts the DMA interrupts from the words the last frame linked
+(`grounded_cost::table_words`, `dma_irq_cycles`), and no constant belongs to a fight. On retail's
+steps King Frog's passes then part from retail's rung once where they parted five times. Grade
+`disassembly` for the queue, `capture` (runner and recordings) for the levels.
 
-| Set | Films | Fitted | Grounded | Net | Past `.01` |
-|---|---:|---:|---:|---:|---|
-| Party arts | `22` | `.9886` | `.9953` | `+.148` | five up, none down |
-| Monster strikes | `65` | `.9942` | `.9947` | `+.030` | two up, King Frog `.937` to `.918` and Neo Grude `.951` to `.936` down |
+Filmed plain against the fitted leaves on one build, every set whole:
 
-Frog's strike is up, `.995` to `.998`; every cue plays on both pricings, and a plain run's
-step agrees with retail's on `.993` of the arts' frames against `.984` and `.992` of the
-strikes' against `.988`. The table stays opt-in on the two strikes left. On the fitted leaves the walker's own frame is no gain: one pass of
+| Set | Films | Fitted | Grounded | Net | Step agrees with retail's | Past `.01` |
+|---|---:|---:|---:|---:|---|---|
+| Party arts | `22` | `.9886` | `.9955` | `+.152` | `.993` against `.984` | six up, none down |
+| Monster strikes | `65` | `.9942` | `.9939` | `-.024` | `.992` against `.988` | one up, two down |
+| Enemy casts | `110` | `.9821` | `.9842` | `+.233` | `.955` against `.950` | eleven up, five down |
+| Seru casts | `29` | - | - | `0` | - | none: their passes run their arm tables |
+
+Down past `.01`: Frog's strike `.995` to `.973` and Neo Grude's `.951` to `.936`; Zeto's Poisonous
+Bubbles `.913` to `.894`, Caruban's two `rugi` Fire Breaths `.978` to `.959` and `.976` to `.962`,
+Rogue's Flame `.992` to `.974` and Thunder `.952` to `.935`. King Frog's strike falls `.008`. No
+cue changes, and the table stays opt-in.
+
+The strikes' scores turn on single passes: with one interrupt level for every fight the same set
+read `+.030`, Frog up and King Frog down `.019`. That is not a better level. On the runner's own work
+for `2331` unpolled passes of the strike and arts recordings, the DMA count puts `12` off
+retail's rung and one level `14`, and half of the entries stand within `1.5` hblanks of the first against `1.7`.
+What is left in the table is its fixed routines, priced by action state: the list walks and the
+tick pass read one to three hblanks under the runner's on these fights.
+
+On the fitted leaves the walker's own frame is no gain: one pass of
 Noa's Chain that the early walker lifted over the `0x1FF` rung drops under it and the film
 falls `.998` to `.964`, so the toggle is off there and the grounded pricing always reads the
 census's frame.
@@ -3650,18 +3673,37 @@ under the shouts price `469`, `443` and `437` where Mednafen reads `469`, `443` 
 and its three strikes span `248` vsyncs to Mednafen's `249`, where the PCSX-Redux price
 spans `240`.
 
-| `audio-pcm.py` row | PCSX-Redux's price | The console's clock |
-|---|---:|---:|
-| Rage, `cast_corr` / `cast_core_corr` | `.4228` / `.7129` | `.6147` / `.8132` |
-| Steal, `cast_corr` / `cast_core_corr` | `.8002` / `.6530` | `.6942` / `.6646` |
+Three parts of a Mednafen pass fall elsewhere than at its edges, each read off
+`frame-cost-film.py`'s rows, which log the CD controller's own counters beside the frame:
 
-Rage's entries ride the rung within two or three hblanks for a dozen passes, so its sound rows
-move with any hblank of the price: one pass on the other step reads `.97` on the second row.
-On the recordings' own steps Rage reads `.7466` / `.9769` and the steal `.8367` / `.8967`.
-The steal's whole-mix row falls with its passes nearer retail's: what parts it is its second
-shout, one vsync off the recording's and so out of phase with it, on the pass where the shout's commit
-costs Mednafen `484` to `496` hblanks and the port `430`: the polls the new clip opens
-inside its own pass, which the port charges from the pass after it. Grade `capture`.
+- **A shout loads its own pass.** The clip player's `CdlSetloc` goes out `83` hblanks into the
+  steal's commit pass (`20` and the `63` of its `"ME"` decode, the interpreter's clock at
+  `FUN_8003D53C`). The sequencer `FUN_8003D764` sends nothing while the `CdlSeekL` runs; it
+  completes about `200` hblanks later, `52` of them the sled's travel from `XA1` to `XA2`, and from
+  there every command goes out of the last one's interrupt, the read's own as the stop
+  watch's after it. The `Pause` goes out `79.5` vsyncs past that point on a `75`-vsync clip. So the
+  commit pass costs `484` and `496` hblanks where its own work is `441` and `444`. Port:
+  `battle_cd_drive::mednafen_clip_open_cycles` / `mednafen_clip_load_cycles`,
+  `World::time_mednafen_shout`.
+- **A pass waits on the table before its own.** The GPU draws the last pass's table while this
+  one runs. The census prices a pass on the frame drawn last, so the wait beside it is the
+  frame's before that (`BattleState::waited_table_cost`). As the steal's ghosts leave, the CPU word
+  falls `495`, `416`, `346` and the entry `520`, `516`, `467`.
+- **A cue keys where the work ends.** The frame end drains the sound ring before it waits
+  ([the drain's vsync](audio.md#a-ring-cue-keys-at-its-frames-end)).
+
+With all three the steal's passes run retail's state, step and vsync through both shouts. Rage's
+entries ride the `0x2D1` rung, so its whole-mix row still moves with a hblank of the price (`.71` to
+`.85` on two builds a hblank apart).
+
+| `audio-pcm.py` row | PCSX-Redux's price | Mednafen's clock, polls, GPU and drain | On the recording's steps |
+|---|---:|---:|---:|
+| Rage, `cast_corr` / `cast_core_corr` | `.4228` / `.7129` | `.7137` / `.9903` | `.7466` / `.9769` |
+| Steal, `cast_corr` / `cast_core_corr` | `.8002` / `.6530` | `.8367` / `.9040` | `.8367` / `.8967` |
+
+Of the other cast states Mystic Circle's `cast_core_corr` falls `.977` to `.967`, the melee spark's
+`cast_corr` `.9996` to `.9970` and Theeder's `.9644` to `.9623`; Final Crisis, Freed, Zenoir and
+Slippery rise by up to `.003`. Grade `capture`.
 
 <a id="the-cd-stop-watch"></a>
 

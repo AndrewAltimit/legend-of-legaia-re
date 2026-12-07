@@ -367,11 +367,14 @@ long one, and with every interrupt priced at `6.0` six passes change step.
 Against the same films' PCSX-Redux recordings, the recording's entry runs over the
 interpreter's (interrupts in) by a level that is nearly flat inside a fight: `18` to `23`
 hblanks on the fights whose passes span two blanks, `10` to `12` on the lone member's
-fights whose passes span one (sd about one hblank a fight, `64` fights). About ten hblanks a
-blank is what the interpreter's interrupt leaves out: the pad exchange it returns from at
-once (`FUN_8006CFC8`) and the DMA interrupts it does not raise ([what the interrupts
-cost](#what-the-interrupts-cost)). Grade `capture` (runner and recordings) for the levels,
-inference for their owner.
+fights whose passes span one (sd about one hblank a fight, `64` fights). The level moves with the fight by the DMA interrupts `--mode irq` does not raise.
+`--mode dma` times the GPU's channel as PCSX-Redux does, a cycle a word, and takes its
+interrupt (`Memory::gpu_dma`); against it the level is `15.6` hblanks on two-blank passes
+and `9.3` on one-blank passes, sd about one over the `74` strike and arts films, the pad
+exchange the interpreter returns from at once (`FUN_8006CFC8`). Why the count of them differs
+between fights is in
+[the three strikes against the runner](../subsystems/battle-stage-camera.md#the-three-strikes-against-the-runner).
+Each pass's transfers are listed as `cycle:words`. Grade `capture` (runner and recordings).
 
 On the console clock, with the GTE's latency in, a battle pass costs `.93` of its
 PCSX-Redux cycles (sd `.02`, `1740` passes of the strike and arts states, `.77` to `.97`);

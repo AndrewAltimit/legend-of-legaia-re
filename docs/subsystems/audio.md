@@ -4707,8 +4707,9 @@ arm from 4 to the module's `0xFF` lands within `2` vsyncs of mednafen's frame-st
 one frame step before the director keys it (`LEGAIA_DIAG_CAST_RING_AT_FRAME_END`, in
 `AudioDirector::route_world_sfx`): the frame driver drains the ring after the frame's work, so a cue keys
 a frame step after the pass that pushed it ([settled](../reference/re-settled-threads/audio.md#when-does-a-ring-cue-sound-against-the-frame-that-pushed-it)).
-The engine itself keeps keying on the pushing tick, one step from retail's order where the held cue would
-be two; `cast` keeps that, because a hold on the engine's own steps is a hold on steps retail does not run.
+The play hosts keep keying on the pushing tick, with the picture they show on it. On Mednafen's battle
+timing, whose frames the engine prices on that machine's own clock, the `cast` rows hear the engine's own
+drain: each batch keys where its pass's priced CPU work ends (`World::battle_ring_drain_vsyncs`).
 
 | State | `cast` (the engine's steps) | `cast_steps` (mednafen's steps) |
 |---|---|---|
