@@ -777,7 +777,7 @@ impl World {
             self.battle_ctx.camera_variant = draw;
             style = Some(draw);
             if let Some(cam) = self.battle.camera.as_mut() {
-                cam.set_action_yaw_base(yaw);
+                cam.store_action_yaw_in_pass(yaw);
             }
         }
         let Some(director) = body.and_then(|b| {
@@ -787,7 +787,16 @@ impl World {
         };
         let seats = self.module_cam_seats(caster, victim);
         let mut scratch = legaia_engine_cast::cast_module_camera::ModuleCamState::default();
-        if let Some(m) = director(&mut scratch, 0, seats).vram_move {
+        let arm = director(&mut scratch, 0, seats);
+        // Arm 0 saves the victim's pair ahead of the walk, before the bodies
+        // meet: the later arms write back this one.
+        if scratch.pin_saved & 1 != 0 {
+            let st = &mut self.casting.module_cam;
+            st.horns_pin = scratch.horns_pin;
+            st.horns_lift = scratch.horns_lift;
+            st.pin_saved |= 1;
+        }
+        if let Some(m) = arm.vram_move {
             self.battle
                 .vram_moves
                 .push(legaia_engine_field::script_vram_move::ScriptVramMove {
@@ -797,6 +806,21 @@ impl World {
                 });
         }
         style
+    }
+
+    /// The tail of a walk-in pass whose arm 0 saved the victim's pair: the
+    /// pair put back (`0x801F7AB8..0x801F7AD8` in PROT 0951 `0x5B`), ahead of
+    /// the frame's own separation. Without it the arrival pass pushed Scythe
+    /// Wind's victim off a seat it had already pushed it from.
+    fn pin_walk_victim(&mut self, victim: u8) {
+        let st = &self.casting.module_cam;
+        if st.pin_saved & 1 == 0 {
+            return;
+        }
+        let [_, _, x, z] = st.horns_pin;
+        if let Some(v) = self.actors.get_mut(usize::from(victim)) {
+            (v.move_state.world_x, v.move_state.world_z) = (x, z);
+        }
     }
 
     /// `FUN_80019B28(victim, caster) + 0x800` onto the caster's facing: the
@@ -842,7 +866,7 @@ impl World {
     fn follow_capture_walk(&mut self, caster: u8, victim: u8, style: u8) {
         let seats = self.module_cam_seats(caster, victim);
         if let Some(cam) = self.battle.camera.as_mut() {
-            let yaw_base = cam.action_yaw_base();
+            let yaw_base = cam.action_yaw_in_pass();
             let actor = legaia_engine_battle_vm::battle_cam_script::BattleCamActor {
                 facing: i32::from(seats.caster.facing),
                 world: [
@@ -919,6 +943,7 @@ impl World {
                     if let Some(style) = walk_in.filter(|_| on_arm_0) {
                         self.follow_capture_walk(run.slot, victim, style);
                     }
+                    self.pin_walk_victim(victim);
                     if run.clips.is_empty() || !run.at_arms.is_empty() {
                         run.phase = CasterStagePhase::Module;
                         self.casting.caster_stages = Some(run);
@@ -937,6 +962,7 @@ impl World {
                 if let Some(style) = walk_in.filter(|_| on_arm_0) {
                     self.follow_capture_walk(run.slot, victim, style);
                 }
+                self.pin_walk_victim(victim);
                 CasterStageGate::Hold
             }
             CasterStagePhase::Staging => {

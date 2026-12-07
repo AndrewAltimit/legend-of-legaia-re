@@ -84,6 +84,8 @@
     <li><strong>The Lost Grail's Final Heal can.</strong> The Done band runs this auto-revive itself on a member whose HP has just reached zero. Measured across many auto-revives it has always landed on an already-drained accumulator, with a comfortable margin at mid-game HP totals; the margin shrinks as max HP grows, because a bigger readout takes more frames to drain.</li>
     <li><strong>The Point Card is a second paper trigger.</strong> Aimed at a party member, its discharge writes live HP and seeds neither side (see the <a href="../writeups/glitches/items-and-equipment.html">items glitch write-up</a>).</li>
   </ul>
+  <h3 id="a-revive-fades-its-member-in">A revive fades its member in</h3>
+  <p>A Phoenix (or the Final Heal) restores HP and leaves the body kneeling. The applier stores <code>+0x21C = 2</code> (<code>0x800410D0</code>), the same fade a defeated monster takes: the kneel drains to black, drawn additive, and when a party member&rsquo;s colour reaches zero the arm stages the idle (<code>0x80050344..0x80050354</code>), which comes up out of black on its feet. A recording holds the kneel for 116 vsyncs after the revive.</p>
   <p><strong>What clears it.</strong> The one re-sync in the battle code is the per-round status ticker, which force-assigns displayed HP to live HP after each of its own writes. A poison or regen tick on the affected member clears the park.</p>
 
   <h3>The exit tests the value, not the crossing</h3>

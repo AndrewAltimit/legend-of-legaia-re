@@ -3336,13 +3336,19 @@ The set is [`film-sets/item.txt`](../../scripts/ci/film-sets/item.txt). An item 
 `0x3C..0x40`, a Spirit turn `0x46..0x48`, and a flute (`0x98`, `0x99`) the summon band with
 its own module. Three traps:
 
-- **The target must be seated and alive.** `--target` is retail's numbering; an item aimed
-  at an empty party seat films the band with nobody in it.
+- **The target must be seated.** `--target` is retail's numbering; an item aimed
+  at an empty party seat films the band with nobody in it. A Phoenix wants a fallen one:
+  `battle_jou_puera_v3_strike` holds Noa and Gala down.
 - **A healing item needs a wound.** `--party-hp` cuts the party so the readout has
   something to count up.
-- **A flute's sparks are drawn from `rand()`.** The Spikefish's anger marks and rays land
-  elsewhere on each side, so its arms 7 and 8 read `.48` to `.69` with camera, creature and
-  cues all matching.
+- **A flute's sparks are drawn from `rand()`.** The Spikefish's anger marks and rays can land
+  elsewhere on each side: on the jou state arm 8 reads `.589` with camera, creature and
+  cues all matching, and `.987` under `--rand-track`.
+
+The harness seats two words the replay cannot know, both in `LEGAIA_DIAG_INFLIGHT_CATEGORY`:
+the party's live AGL `+0x154` from the state (a Spirit turn the round before leaves `288` over a
+base of `280`, and the AP bar is sized on it) and the camera variant the action seed rolled,
+read off the recording's settled caster shot.
 
 ## A monster cast from any battle state
 

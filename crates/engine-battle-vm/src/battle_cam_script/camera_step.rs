@@ -381,6 +381,35 @@ impl BattleCamera {
         self.pending_yaw_seed = Some(yaw & 0xFFFF);
     }
 
+    /// `ctx[+0x6DA]` as an arm inside the state switch reads it: the pass has
+    /// drifted the counter by then, and this camera takes that drift after
+    /// the arm, when it advances. An arm's own store this pass stands.
+    pub fn action_yaw_in_pass(&self) -> i32 {
+        if let Some(seed) = self.pending_yaw_seed {
+            return seed;
+        }
+        if !self.pass_granular
+            || self.results_sequencer
+            || self.results_yaw_held
+            || self.option == CAMERA_OPTION_FAR
+        {
+            return self.action_yaw;
+        }
+        let inc = action_yaw_pass_increment(self.frame_step.max(1));
+        self.action_yaw.wrapping_add(i32::from(inc)) & 0xFFFF
+    }
+
+    /// An arm's store into `ctx[+0x6DA]` from inside the state switch, the
+    /// twin of [`Self::action_yaw_in_pass`]: a value the arm only read back
+    /// is no store.
+    pub fn store_action_yaw_in_pass(&mut self, yaw: i32) {
+        if !self.pass_granular {
+            self.set_action_yaw_base(yaw);
+        } else if yaw & 0xFFFF != self.action_yaw_in_pass() {
+            self.set_action_yaw_base_after_drift(yaw);
+        }
+    }
+
     /// How far the prologue drift has carried the yaw counter since it was
     /// last stored outright ([`Self::action_yaw_base`] less this is the rung
     /// it stands on).

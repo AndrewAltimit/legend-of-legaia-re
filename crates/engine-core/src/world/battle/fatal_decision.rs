@@ -296,7 +296,9 @@ impl World {
         if p.camera_reset {
             self.battle_ctx.camera_variant = 0;
             if let Some(cam) = self.battle.camera.as_mut() {
-                cam.set_action_yaw_base(0);
+                // The pass has drifted the counter already: a recording reads
+                // `0` on arm 10's pass and `4` on the next.
+                cam.set_action_yaw_base_after_drift(0);
             }
         }
         match p.prompt {

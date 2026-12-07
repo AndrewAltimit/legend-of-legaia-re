@@ -3557,7 +3557,8 @@ reverse-angle camera (`0x801F78C8`, armed after the arm's own far shot and so th
 that stands), the escape line and the plaque's exit (`FUN_801D8DE8(0x43, 0)` /
 `(0x44, 1)`, `0x801F7900..0x801F7910`), live HP floored at `1`, and stores `ctx[7] = 0x65` with
 `ctx[+0x6D8] = 0x3C` and the escape outcome, so the action SM leaves the
-summon band for the run band's wait and then the escape teardown. On a
+summon band for the run band's wait and then the escape teardown. It also halts
+the creature's node, its shards with it (`0x801F799C..0x801F79B0`). On a
 scripted fight none of that runs, except the arm's **round tail**, which runs
 on every fight (`0x801F79B4..0x801F7A88`):
 
@@ -3603,7 +3604,9 @@ Each module's profile paces the band, so `0x36` lasts as long as the module.
 PROT 0925's records wait for their arms: arm 4's pass seats the ring emitter
 `0x801F7D3C` on the creature and arm 6's halts it (handle `0x801F801C`), arm 6's
 seats the ray part `0x801F7F2C`, arm 7's the five shells `0x801F7DB0..0x801F7EE0`,
-and arm 8's flushes the pool. The creature's stores are
+and arm 8's flushes the pool. Every ring but the first is seated with an earlier
+one behind the emitter, so the part walk reaches it on that frame and it first
+shows one step along (level `0x1000 - 0x80 * step`). The creature's stores are
 `World::apply_spikefish_writes`: the seat's colour word `0x3FFFFFFF` and node
 scale `0x300`, arm 5's `+0x72 += 10 * step`, arm 6's freeze (`+0x21D = 0`) with
 the red tint state `+0x21C = 3`. Seating the record set at the band's entry

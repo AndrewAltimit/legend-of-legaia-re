@@ -346,6 +346,7 @@
     <li>stages the party's flee, the run band's staging: members walk off at facing <code>0x800</code>, the group re-centred on <code>(0, 0x400)</code>. Where the run band halves <code>x</code> and quarters <code>z</code> by arithmetic shift, rounding down, the flute divides toward zero (<code>0x801F7480..0x801F74B4</code>);</li>
     <li>sets the reverse-angle camera (<code>0x801F78C8</code>), after the arm's own far shot and so the one that stands;</li>
     <li>raises the escape line and sends the actor plaque out (<code>0x801F7900..0x801F7910</code>);</li>
+    <li>halts the creature&rsquo;s node, its shards with it (<code>0x801F799C..0x801F79B0</code>);</li>
     <li>floors live HP at <code>1</code>;</li>
     <li>stores <code>ctx[7] = 0x65</code> with <code>ctx[+0x6D8] = 0x3C</code> and the escape outcome, so the action SM leaves the summon band for the run band's wait and then the escape teardown.</li>
   </ul>

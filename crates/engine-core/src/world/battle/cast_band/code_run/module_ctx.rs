@@ -14,7 +14,7 @@ impl World {
     ) -> legaia_engine_cast::cast_module_camera::ModuleCamState {
         let mut st = self.casting.module_cam;
         if let Some(cam) = self.battle.camera.as_ref() {
-            st.yaw_base = cam.action_yaw_base();
+            st.yaw_base = cam.action_yaw_in_pass();
         }
         st
     }
@@ -26,7 +26,7 @@ impl World {
         st: legaia_engine_cast::cast_module_camera::ModuleCamState,
     ) {
         if let Some(cam) = self.battle.camera.as_mut() {
-            cam.set_action_yaw_base(st.yaw_base);
+            cam.store_action_yaw_in_pass(st.yaw_base);
         }
         self.casting.module_cam = st;
     }

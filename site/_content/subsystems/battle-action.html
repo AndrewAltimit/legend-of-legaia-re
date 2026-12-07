@@ -127,7 +127,7 @@
   <p>State <code>0x64</code> rolls the <a href="battle-formulas.html#escape-example">escape</a>, raises the outcome line (record <code>0x43</code>) and takes the other party members out of the round, so one Run is one roll. The two outcomes part there:</p>
   <ul class="bullets">
     <li><strong>A failed run</strong> returns to <code>0x50</code>: the turn is consumed and the battle continues.</li>
-    <li><strong>A success</strong> enters <code>0x66</code>, which stages a 64-frame fade, raises the battle-end signal and parks.</li>
+    <li><strong>A success</strong> enters <code>0x66</code>, which stages a 64-frame fade, raises the battle-end signal and parks. The party runs off alone: from the pass after the escape every monster seat halts its own node (<code>FUN_80047430</code>, <code>0x80047484..0x800474C0</code>).</li>
   </ul>
 
   <h3>A button press cuts two waits short</h3>

@@ -1219,6 +1219,12 @@ view with both combatants in frame - while a spell or item keeps the seed's
 `0x800`. The drift is about one unit per display frame; the
 `battle_melee_hit_spark` capture reads `0x298`, `0x280` plus 24 frames.
 
+A cast module's arm is inside the switch too: its framing calls read the pass's
+drifted counter (`BattleCamera::action_yaw_in_pass`), and a word it stores stands
+that pass undrifted (`store_action_yaw_in_pass`). Read a drift short, the walk-in
+of Koru's three casts eased its yaw two units off wherever the gap was a multiple
+of `12`.
+
 The prologue's drift runs ahead of the state switch, so a rung an arm stores
 overwrites its own pass's drift: the pass that runs `0x0C` ends on `0x800`
 exactly, and the next pass adds the first drift. Every enemy cast film reads
