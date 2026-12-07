@@ -570,6 +570,24 @@ impl Side {
         Some(self.rows[ws[j].0].t)
     }
 
+    /// Whether the run of `fade_back = 1` rows `ix` sits in is the fade's end.
+    ///
+    /// Only the other table links the quad in two places. A pass that has not
+    /// reached its fade actor yet has linked nothing so far, and its own quad
+    /// follows: the column goes back to `2`. A fade that stepped its last on
+    /// the pass before links nothing again, and the column falls to `0` (`None` here). There
+    /// the other table is the one waiting to be shown, not a younger fade on
+    /// screen: the grabs of `0x8C`'s arm 5 at step `4` match the scene's own
+    /// pass, fade and all, to a mean error of `.6`, and the pass after it to
+    /// `12`.
+    fn fade_spent_at(&self, ix: usize) -> bool {
+        self.rows[ix..]
+            .iter()
+            .map(|r| r.fade_back)
+            .find(|&f| f != Some(FADE_FRAMES_BACK as u8))
+            == Some(None)
+    }
+
     fn row_at(&self, t: u64) -> Option<&Row> {
         let i = self.rows.binary_search_by_key(&t, |r| r.t).ok()?;
         self.rows.get(i)
@@ -1131,6 +1149,7 @@ pub fn compare_with(
         // scene pairs with shows a fade, the pair moves to the fade's row.
         let fade_job = (lag == Lag::Auto
             && row.fade_back == Some(FADE_FRAMES_BACK as u8)
+            && !retail.fade_spent_at(ix)
             && job.cands[0].2.fade.is_some_and(|level| level > 0))
         .then(|| {
             retail
@@ -1883,6 +1902,23 @@ mod tests {
         // The first pass in the recording opens on row 5, a step past the
         // first row: the rows ahead of it are the lead's.
         assert_eq!((c[0], c[1], c[4], c[5]), (0, 0, 3, 4));
+    }
+
+    /// A fade linked in the other table alone is younger than the scene only
+    /// while the pass has yet to link its own; past the fade's last step it is
+    /// the next image's.
+    #[test]
+    fn a_spent_fade_is_not_a_younger_one() {
+        let mut s = side(&[(1, 4, 4), (2, 4, 4), (3, 4, 4)]);
+        let backs = [2, 2, 1, 1, 2, 2, 2, 1, 1, 1, 0, 0];
+        for (r, b) in s.rows.iter_mut().zip(backs) {
+            r.fade_back = Some(b).filter(|&b| b > 0);
+        }
+        let spent: Vec<usize> = (0..12).filter(|&i| s.fade_spent_at(i)).collect();
+        assert_eq!(spent, [7, 8, 9, 10, 11]);
+        // A recording that ends inside the run says nothing of the fade's end.
+        s.rows.truncate(9);
+        assert!(!s.fade_spent_at(7));
     }
 
     /// A shot shows the pass two wait ends back, so a slow frame holds the
