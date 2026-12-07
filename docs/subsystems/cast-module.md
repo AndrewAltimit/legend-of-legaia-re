@@ -5622,11 +5622,12 @@ a tick at a time, a step of `3` runs each swap one tick short and draws the next
 inside the pass that ended the last. Arm 9 drains and grows the pick a pass at a time
 too, so a tick that leaves ahead of the pass's last takes the rest of both.
 So the shuffle follows the frame steps: each swap's draws come off the word the
-frame driver has reached on the pass that opens it, and a film whose arm-4 passes run
-step `3` where retail's run `2` ends its swaps on other passes, deals other crossings
-and turns another card up (`jou_puera_v3_death_game` picks the `2`, arm 11, where
-retail picks a `1`, arm 10, and reads `.902`). On `--retail-steps` it takes arm 10 and
-reads `.996`: the gap is the frame step's, not the module's. Grade `capture`.
+frame driver has reached on the pass that opens it, and a film whose
+passes run another step than retail's ends its swaps on other passes, deals other
+crossings and turns another card up: `taiku_puera_death_game` runs arms 2 and 3 on step
+`4` where retail's run `3`, picks a `1` (arm 10) where retail picks the `2` (arm 11) and
+reads `.877`. On `--retail-steps` it takes arm 11: the gap is the frame step's, not the
+module's. Grade `capture`.
 Arm 6's pick is the handle whose `+0x14` equals `(target - 0x28) * 192 / 76 - 0x120`.
 
 **The two sprites** are screen-space `0x2C` `POLY_FT4` (textured, opaque, colour

@@ -410,8 +410,8 @@
   <h4 id="death-game-swap-counter">The swap counter moves once a pass</h4>
   <p>The swap&rsquo;s frame counter <code>0x801FA27C</code> moves the same way: by the pass&rsquo;s step, once, on the opening tick (<code>0x801F8240..0x801F8264</code>, <code>0x801F84CC..0x801F84F0</code>), clamped to <code>16</code> before the end test, and the next swap is drawn on the pass that opens it. Moved a tick at a time, a step of <code>3</code> runs each swap one tick short and draws the next swap inside the pass that ended the last.</p>
   <p>Arm 9 drains and grows the pick a pass at a time too, so a tick that leaves ahead of the pass&rsquo;s last takes the rest of both.</p>
-  <p>So the shuffle follows the frame steps: each swap&rsquo;s draws come off the word the frame driver has reached on the pass that opens it, and a film whose arm-4 passes run step <code>3</code> where retail&rsquo;s run <code>2</code> ends its swaps on other passes, deals other crossings and turns another card up (<code>jou_puera_v3_death_game</code> picks the <code>2</code>, arm 11, where retail picks a <code>1</code>, arm 10, and reads <code>.902</code>).</p>
-  <p>On <code>--retail-steps</code> it takes arm 10 and reads <code>.996</code>: the gap is the frame step&rsquo;s, not the module&rsquo;s.</p>
+  <p>So the shuffle follows the frame steps: each swap&rsquo;s draws come off the word the frame driver has reached on the pass that opens it, and a film whose passes run another step than retail&rsquo;s ends its swaps on other passes, deals other crossings and turns another card up: <code>taiku_puera_death_game</code> runs arms 2 and 3 on step <code>4</code> where retail&rsquo;s run <code>3</code>, picks a <code>1</code> (arm 10) where retail picks the <code>2</code> (arm 11) and reads <code>.877</code>.</p>
+  <p>On <code>--retail-steps</code> it takes arm 11: the gap is the frame step&rsquo;s, not the module&rsquo;s.</p>
   <p class="provenance">Grade <code>capture</code>.</p>
   <p>Arm 6&rsquo;s pick is the handle whose <code>+0x14</code> equals <code>(target - 0x28) * 192 / 76 - 0x120</code>.</p>
   <h4 id="death-game-sprites">The two sprites</h4>
