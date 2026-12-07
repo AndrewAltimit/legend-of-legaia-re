@@ -736,7 +736,13 @@ impl World {
         let fx_delta = channel_delta * u16::from(pass);
         let fx_step = self.move_vm.ramp_ratio.max(1) * pass;
         let mut action_fx = std::mem::take(&mut self.casting.active_action_fx);
-        for scene in action_fx.iter_mut().filter(|_| pass > 0) {
+        // A burst the anim pass seated had its part tick in the seat.
+        let seated = std::mem::take(&mut self.casting.bursts_seated_in_pass);
+        for (_, scene) in action_fx
+            .iter_mut()
+            .enumerate()
+            .filter(|(i, _)| pass > 0 && !seated.contains(i))
+        {
             self.integrate_battle_part_cyclers(&mut scene.parts, pass);
             let mut host = MoveVmHostImpl {
                 world: self,

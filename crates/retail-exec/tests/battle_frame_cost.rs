@@ -309,3 +309,108 @@ fn a_culled_primitive_runs_the_winding_or_the_near_path() {
         assert!((mean(tn) - want).abs() / want <= 0.06, "near {}", mean(tn));
     }
 }
+
+/// `console_cost`'s leaf deltas and routine ratios on the same frames run on
+/// both clocks, and the whole pass's: a console runs the battle frame at
+/// about `.93` of PCSX-Redux's cycles, no routine at that figure.
+#[test]
+fn the_console_table_reads_the_console_clock() {
+    not_a_differential!(
+        "prices the same retail battle frames on two CPU clocks against the console table; compares no port"
+    );
+    use legaia_engine_battle_loop::console_cost as cc;
+    let mut sums: std::collections::BTreeMap<Part, [u64; 3]> = Default::default();
+    for (label, fp) in STATES {
+        let Some(mut state) = library_state(fp) else {
+            continue;
+        };
+        for clock in [0, 1] {
+            state.console_clock = clock == 1;
+            let mut run = PartRunner::new(&state).unwrap_or_else(|e| panic!("{label}: {e}"));
+            for _ in 0..2 {
+                // Each clock's own ring would part the two runs' steps.
+                run.force_step(3);
+                let f = run.frame().unwrap_or_else(|e| panic!("{label}: {e}"));
+                for (p, &(v, cy)) in &f.parts {
+                    let e = sums.entry(*p).or_default();
+                    e[clock] += cy;
+                    e[2] += if clock == 0 { v } else { 0 };
+                }
+            }
+        }
+    }
+    if sums.is_empty() {
+        return;
+    }
+    for (p, [pcsx, console, n]) in &sums {
+        let Part::Prim(leaf, fate) = *p else { continue };
+        if *n < 3000 {
+            continue;
+        }
+        let row = dc::LEAF_COSTS
+            .iter()
+            .position(|l| l.entry == leaf)
+            .unwrap_or_else(|| panic!("leaf {leaf:08X} not in the table"));
+        let want = cc::LEAF_CONSOLE_DELTA[row][match fate {
+            PrimFate::Linked => 0,
+            PrimFate::OffScreen => 1,
+            PrimFate::Culled => 2,
+        }] as f64;
+        let got = (*console as f64 - *pcsx as f64) / *n as f64;
+        assert!(
+            (got - want).abs() <= 14.0,
+            "leaf {leaf:08X} {fate:?}: {got:.1} cycles over {n}, table {want}"
+        );
+    }
+    for (va, want) in [
+        (GRID, cc::milli::GRID),
+        (BODY_DRAW, cc::milli::DRAWS),
+        (0x8004_998C, cc::milli::DECODES),
+        (0x8002_8158, cc::milli::BUILDS),
+        (WALKER, cc::milli::WALKER),
+        (TEMPLATE_TICK, cc::milli::HUD),
+    ] {
+        let [pcsx, console, _] = sums[&Part::Call(va)];
+        let got = console as f64 * 1000.0 / pcsx as f64;
+        assert!(
+            (got - want as f64).abs() <= 60.0,
+            "{va:08X}: {got:.0} thousandths, table {want}"
+        );
+    }
+}
+
+/// A state's own RAM seated as a frame image runs the pass the state runs.
+#[test]
+fn a_frame_image_runs_the_pass_it_stands_before() {
+    not_a_differential!(
+        "seats a retail frame's RAM on another state's registers; compares no port"
+    );
+    use psx_retail_exec::frame_runner::FrameRunner;
+    use psx_retail_exec::pcsx_state::FRAME_END_WAIT;
+    let (Some(state), Some(mut base)) = (library_state(STATES[4].1), library_state(STATES[5].1))
+    else {
+        return;
+    };
+    let mut run = FrameRunner::with_routines(&state, &[]);
+    let budget = run.budget;
+    assert_eq!(
+        run.cpu.resume(state.pc, FRAME_END_WAIT, 1, budget),
+        psx_retail_exec::Stop::Returned
+    );
+    let mut image = run.cpu.mem.read(0x8000_0000, 0x20_0000);
+    image.extend(run.cpu.mem.read(0x1F80_0000, 0x400));
+    let spent = |pc: u32, run: &mut FrameRunner| {
+        let t = run.cpu.mem.clock;
+        assert_eq!(
+            run.cpu.resume(pc, 0x8001_74CC, 1, budget),
+            psx_retail_exec::Stop::Returned
+        );
+        run.cpu.mem.clock - t
+    };
+    let own = spent(FRAME_END_WAIT, &mut run);
+    base.seat_frame_image(&image).expect("the image seats");
+    let mut seated = FrameRunner::with_routines(&base, &[]);
+    let got = spent(base.pc, &mut seated);
+    let parted = own.abs_diff(got);
+    assert!(parted * 1000 < own, "own {own}, seated {got}");
+}

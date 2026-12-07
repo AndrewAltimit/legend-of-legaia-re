@@ -123,6 +123,8 @@ const MAY_DIFFER: &[(&str, &str)] = &[
     // pass's step, and the loader's place behind its discards, follow them.
     ("opening_first_step", "rand stream"),
     ("entry_load_draws", "rand stream"),
+    // The first pass's walk sweeps that step's vsyncs.
+    ("walker_pass_sweeps", "rand stream"),
     // Per-pass records the next pass overwrites before anything reads them.
     ("sm_ran_state", "per pass"),
     ("sm_ran_actor", "per pass"),

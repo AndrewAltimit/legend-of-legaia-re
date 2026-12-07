@@ -561,6 +561,15 @@ impl PartRunner {
         })
     }
 
+    /// Run the next frame on `step` (`0x1F800393`), as a recording ran it. The
+    /// runner's frames carry no interrupts, so its own ring can hold another
+    /// step than the recording's, and from there every cursor stands elsewhere.
+    pub fn force_step(&mut self, step: u8) {
+        for run in [&mut self.runner.run, &mut self.linked] {
+            run.cpu.mem.wr8(crate::frame_runner::STEP, step);
+        }
+    }
+
     pub fn frame(&mut self) -> Result<FrameParts> {
         let (children, masters) = pool_live(&mut self.runner.run.cpu.mem);
         let state = {

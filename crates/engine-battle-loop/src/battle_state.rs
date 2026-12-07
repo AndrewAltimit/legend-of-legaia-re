@@ -1278,6 +1278,8 @@ pub struct BattleState {
     /// draws, so on the battle frame cadence the mode tick leaves its sweeps
     /// to the anim pass's draw preamble.
     pub walker_sweeps_owed: u8,
+    /// The sweeps the last anim pass's walker made.
+    pub walker_pass_sweeps: u8,
     /// Whether this tick's battle pass reached the anim tick's slot (its
     /// root motion and hit walk), which on retail's cadence run after the
     /// pass (`World::tick_battle_anim_pass`).
@@ -2258,6 +2260,7 @@ impl BattleState {
             summon_fx_pass_frame: None,
             anim_pass_vsyncs: 1,
             walker_sweeps_owed: 0,
+            walker_pass_sweeps: 0,
             anim_slot_reached: false,
             cast_tick_due: false,
             draw_spawns: Vec::new(),

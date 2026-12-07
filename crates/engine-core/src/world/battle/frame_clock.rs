@@ -174,6 +174,8 @@ impl World {
             || state == ActionState::SummonActorFreeze.as_byte();
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
+        let console_clock = self.toggles.battle_console_frame_cost
+            && self.toggles.battle_cd_timing != CdTiming::PcsxRedux;
         let mut diag = None;
         let mut grounded_diag = None;
         let mut leaf_terms = (-1i16, 0u16, 0i16);
@@ -273,7 +275,7 @@ impl World {
                         let hud = if self.toggles.battle_leaf_part_walk {
                             hud + i32::from(
                                 legaia_engine_battle_loop::frame_clock::leaf_part_walk_work(
-                                    self.battle_frame_load().0,
+                                    self.priced_parts(),
                                 ),
                             )
                         } else {
@@ -362,10 +364,11 @@ impl World {
                 // its line's clip on frames retail's ring clamps, the line's
                 // `251` under the ratio reaching the clamp where the derived
                 // `245` read `681` and step `3`.
-                match (
+                let grounded = grounded.filter(|_| self.toggles.battle_grounded_frame_cost);
+                let priced = match (
                     self.toggles.battle_derived_frame_cost,
                     self.battle.derived_units,
-                    grounded.filter(|_| self.toggles.battle_grounded_frame_cost),
+                    grounded,
                 ) {
                     // The grounded table, retail's own routines on the
                     // frame's own paths, interrupts in.
@@ -375,6 +378,20 @@ impl World {
                         (d, line)
                     }
                     _ => (w, line),
+                };
+                // On a console's and Mednafen's timing the same work runs on
+                // the R3000's own clock, routine by routine
+                // (`WorldToggles::battle_console_frame_cost`).
+                match (self.battle.derived_units, grounded_diag) {
+                    (Some(units), Some((_, _, gw))) if console_clock => {
+                        use legaia_engine_battle_loop::console_cost as cc;
+                        let line = cc::rescale(priced.1, &units, &gw);
+                        match grounded {
+                            Some(_) => (cc::frame_hblanks(&units, &gw), line),
+                            None => (cc::rescale(priced.0, &units, &gw), line),
+                        }
+                    }
+                    _ => priced,
                 }
             })
         };
@@ -383,7 +400,7 @@ impl World {
             self.battle.price_diag = Some((n, leaf, derived, terms));
             self.battle.leaf_terms_diag = leaf_terms;
             self.battle.grounded_diag = grounded_diag;
-            self.battle.parts_priced = self.battle_frame_load().0;
+            self.battle.parts_priced = self.priced_parts();
         }
         // A command surface's frame draws the surface's own windows, rows
         // and cursors through the battle template's tick (`FUN_8004DA00`),
@@ -429,16 +446,8 @@ impl World {
                 )
             }
         };
-        // A console's CPU runs the census's work cheaper than PCSX-Redux's
-        // two cycles an instruction (`WorldToggles::battle_console_cpu_milli`).
-        let console = |w: u16| match self.toggles.battle_console_cpu_milli {
-            m if m > 0 && self.toggles.battle_cd_timing != CdTiming::PcsxRedux => {
-                (u32::from(w) * u32::from(m) / 1000).min(u32::from(u16::MAX)) as u16
-            }
-            _ => w,
-        };
-        let poly = poly.map(with_me).map(console);
-        let poly_line = poly_line.map(with_me).map(console);
+        let poly = poly.map(with_me);
+        let poly_line = poly_line.map(with_me);
         let work = poly.unwrap_or(legaia_engine_battle_loop::frame_clock::with_uncounted_work(
             table_work,
             me_decode,
@@ -449,7 +458,10 @@ impl World {
         // The walker's branches up to here are this pass's.
         self.battle.effect_walk_cost =
             legaia_engine_battle_loop::frame_clock::effect_walk_cost(self.effect_walk_counts());
-        self.effect_walk_priced = self.effect_pool.work;
+        self.effect_walk_priced = match self.noted_walk() {
+            Some(n) => n.work,
+            None => self.effect_pool.work,
+        };
         // A frame the seek arm's `CdlSetloc` held for longer than one of
         // PCSX-Redux's ordinary seeks ran past its step. The full-party
         // Zenoir recording (`battle_tower_swordie_strike`) spends `11` vsyncs
@@ -534,6 +546,12 @@ impl World {
                             self.toggles.battle_module_line_ratio_milli,
                         ),
                     },
+                    // Mednafen's polls take their own share of a frame priced
+                    // on its own clock. A frame off the state table stands on
+                    // PCSX-Redux's, which a console's share reads nearer.
+                    (Some(_), CdTiming::Mednafen, _) if console_clock && n > 0 => {
+                        legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost(work)
+                    }
                     _ => legaia_engine_battle_loop::frame_clock::xa_stream_pass_cost(
                         n,
                         work,
@@ -546,7 +564,15 @@ impl World {
                 _ => loaded.unwrap_or(work),
             };
             let cost = match self.battle.drawn_table_cost {
-                Some(gpu) if self.toggles.battle_gpu_cost_step => cost.max(gpu),
+                // Mednafen's GPU draws at a cost, and its entry is the wait's
+                // where the table outlasts the CPU (`max(cpu, gpu)`). Its arm
+                // tables are recorded steps and hold it already.
+                Some(gpu)
+                    if self.toggles.battle_gpu_cost_step
+                        || (poly.is_some() && self.toggles.battle_mednafen_gpu_wait()) =>
+                {
+                    cost.max(gpu)
+                }
                 _ => cost,
             };
             let cost = if seek_held {
@@ -635,7 +661,7 @@ impl World {
         wash: bool,
     ) -> (u16, legaia_engine_battle_loop::derived_cost::DerivedTerms) {
         use legaia_engine_battle_loop::derived_cost as dc;
-        let (parts, _) = self.battle_frame_load();
+        let parts = self.priced_parts();
         let wash = if wash {
             u64::from(legaia_engine_battle_loop::frame_clock::SCANLINE_WASH_WORK) * 2152
         } else {
@@ -667,7 +693,7 @@ impl World {
     ) {
         use legaia_engine_battle_loop::frame_clock as fc;
         use legaia_engine_battle_loop::grounded_cost as gc;
-        let (parts, _) = self.battle_frame_load();
+        let parts = self.priced_parts();
         let wash = if wash {
             u64::from(fc::SCANLINE_WASH_WORK) * 2152
         } else {
@@ -709,7 +735,7 @@ impl World {
         wash: bool,
     ) -> u16 {
         use legaia_engine_battle_loop::derived_cost as dc;
-        let (parts, _) = self.battle_frame_load();
+        let parts = self.priced_parts();
         let wash = if wash {
             // `SCANLINE_WASH_WORK` is an instruction count over `2152`.
             u64::from(legaia_engine_battle_loop::frame_clock::SCANLINE_WASH_WORK) * 2152
@@ -733,6 +759,12 @@ impl World {
     ) {
         if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
             self.battle.derived_units = Some(units);
+            self.effect_walk_noted = Some(crate::world::NotedWalk {
+                work: self.effect_pool.work,
+                drawn: self.live_effect_pool_children(),
+                sweeps: self.battle.walker_pass_sweeps,
+                parts: self.battle_live_parts(),
+            });
         }
     }
 
@@ -911,15 +943,7 @@ impl World {
     /// both hosts draw from). `(parts, ghosts)`.
     pub fn battle_frame_load(&self) -> (u16, u16) {
         use legaia_engine_battle::battle_afterimage as ai;
-        let c = &self.casting;
-        let scene_parts = |s: &legaia_engine_effects::summon::SummonScene| {
-            s.parts.iter().filter(|p| !p.finished).count()
-        };
-        let parts = c.active_summon.as_ref().map_or(0, scene_parts)
-            + c.active_move_fx.as_ref().map_or(0, scene_parts)
-            + c.active_action_fx.iter().map(scene_parts).sum::<usize>()
-            + c.mystic_shield_fx.as_ref().map_or(0, scene_parts)
-            + c.stage_fx.as_ref().map_or(0, scene_parts);
+        let parts = self.battle_live_parts();
         let per_frame = self.ghost_ring_slots_per_frame();
         let pose = self.battle_cam_pose();
         let mut ghosts = 0;
@@ -948,10 +972,7 @@ impl World {
             )
             .len();
         }
-        (
-            u16::try_from(parts).unwrap_or(u16::MAX),
-            u16::try_from(ghosts).unwrap_or(u16::MAX),
-        )
+        (parts, u16::try_from(ghosts).unwrap_or(u16::MAX))
     }
 
     /// What a battle frame's draw load costs over its state's base, in
@@ -981,7 +1002,7 @@ impl World {
         use legaia_engine_battle_loop::frame_clock::{
             EFFECT_PART_COST, effect_pool_cost, effect_walk_cost,
         };
-        let (parts, _) = self.battle_frame_load();
+        let parts = self.priced_parts();
         let pool = if self.toggles.battle_effect_walk_cost {
             effect_walk_cost(self.effect_walk_counts())
         } else {
@@ -993,24 +1014,56 @@ impl World {
     /// [`Self::battle_frame_tick_cost`]'s move-VM parts alone, without the
     /// effect pool.
     pub fn battle_frame_parts_cost(&self) -> u16 {
-        let (parts, _) = self.battle_frame_load();
+        let parts = self.priced_parts();
         parts.saturating_mul(legaia_engine_battle_loop::frame_clock::EFFECT_PART_COST)
     }
 
     /// The effect walker's branches since the last priced pass, and the
     /// children its second pass draws now.
     pub fn effect_walk_counts(&self) -> legaia_engine_battle_loop::frame_clock::EffectWalkCounts {
-        let w = self.effect_pool.work.since(&self.effect_walk_priced);
+        let noted = self.noted_walk();
+        let work = noted.map_or(self.effect_pool.work, |n| n.work);
+        let w = work.since(&self.effect_walk_priced);
         let n = |v: u64| u32::try_from(v).unwrap_or(u32::MAX);
         legaia_engine_battle_loop::frame_clock::EffectWalkCounts {
-            live_sweeps: n(w.live_sweeps),
+            // A master seated behind the walk is caught up by a walk of its
+            // own (`Pool::catch_up_master`); retail's one walk sweeps it with
+            // the rest, `frame_skip` times.
+            live_sweeps: n(w.live_sweeps).min(noted.map_or(u32::MAX, |n| u32::from(n.sweeps))),
             masters: n(w.masters),
             spawns: n(w.spawns),
             child_waits: n(w.child_waits),
             advances: n(w.advances),
             overruns: n(w.overruns),
-            drawn: u32::from(self.live_effect_pool_children()),
+            drawn: u32::from(noted.map_or_else(|| self.live_effect_pool_children(), |n| n.drawn)),
         }
+    }
+
+    /// The walk of the frame the census counted, while the price reads it
+    /// there (`WorldToggles::battle_walker_census_frame`).
+    fn noted_walk(&self) -> Option<crate::world::NotedWalk> {
+        self.effect_walk_noted
+            .filter(|_| self.toggles.battle_walker_census_frame)
+    }
+
+    /// The live move-VM parts the pass is priced with, off the same frame.
+    fn priced_parts(&self) -> u16 {
+        self.noted_walk()
+            .map_or_else(|| self.battle_live_parts(), |n| n.parts)
+    }
+
+    /// The live move-VM parts of every effect scene.
+    fn battle_live_parts(&self) -> u16 {
+        let c = &self.casting;
+        let scene_parts = |s: &legaia_engine_effects::summon::SummonScene| {
+            s.parts.iter().filter(|p| !p.finished).count()
+        };
+        let parts = c.active_summon.as_ref().map_or(0, scene_parts)
+            + c.active_move_fx.as_ref().map_or(0, scene_parts)
+            + c.active_action_fx.iter().map(scene_parts).sum::<usize>()
+            + c.mystic_shield_fx.as_ref().map_or(0, scene_parts)
+            + c.stage_fx.as_ref().map_or(0, scene_parts);
+        u16::try_from(parts).unwrap_or(u16::MAX)
     }
 
     /// The effect pool's live children (`frame_count != 0`).
@@ -1032,7 +1085,7 @@ impl World {
         use legaia_engine_battle_loop::frame_clock::{
             EFFECT_PART_COST, PARTY_GHOST_DRAW_COST, effect_pool_cost, ghost_draw_cost,
         };
-        let (parts, _) = self.battle_frame_load();
+        let parts = self.priced_parts();
         let mut cost = parts
             .saturating_mul(EFFECT_PART_COST)
             .saturating_add(effect_pool_cost(self.live_effect_pool_children()));
@@ -2366,6 +2419,7 @@ impl World {
         // into its frame, its legs take the next `32`, and the walker and
         // the puffs follow.
         let walker_sweeps = std::mem::take(&mut self.battle.walker_sweeps_owed);
+        self.battle.walker_pass_sweeps = walker_sweeps;
         if walker_sweeps > 0 {
             self.seat_queued_pool_spawns_ahead_of_walker();
         }
@@ -4035,6 +4089,87 @@ mod tests {
         assert_eq!(cost, xa_polled_work_cost(work));
         assert!(frame_span(cost, 4) >= 6, "{cost}");
         assert_eq!(w.battle.frame_cost_step, 4, "the step stays the table's");
+    }
+
+    /// The walk of a priced pass is the one behind the census's frame, not
+    /// the pass's own, and a master caught up behind that frame's walk adds
+    /// no sweep retail's one walk does not make.
+    #[test]
+    fn the_effect_walk_is_priced_on_the_census_frame() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.toggles.battle_walker_census_frame = true;
+        w.battle.walker_pass_sweeps = 3;
+        // The frame's walk, and a burst's catch-up in its tail.
+        w.effect_pool.work.live_sweeps += 3 + 3;
+        w.effect_pool.work.advances += 5;
+        w.note_derived_units(Default::default());
+        // The next pass walks before it is priced.
+        w.effect_pool.work.live_sweeps += 3;
+        w.effect_pool.work.advances += 40;
+        let c = w.effect_walk_counts();
+        assert_eq!((c.live_sweeps, c.advances), (3, 5));
+        w.push_frame_cost(None);
+        w.note_derived_units(Default::default());
+        let c = w.effect_walk_counts();
+        assert_eq!((c.live_sweeps, c.advances), (3, 40));
+    }
+
+    /// A census-priced frame on Mednafen's timing costs its console cycles,
+    /// its clip's polls Mednafen's share, and the GPU's wait where the drawn
+    /// table outlasts both; on PCSX-Redux's it reads none of them.
+    #[test]
+    fn a_mednafen_frame_costs_its_own_clock_polls_and_gpu() {
+        use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
+        use legaia_engine_cast::cast_module_frame_step::{CdTiming, mednafen_poll_cost};
+        let price = |timing: CdTiming, on: bool, gpu: Option<u16>, clip: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.toggles.battle_cd_timing = timing;
+            w.toggles.battle_console_frame_cost = on;
+            w.party.party_count = 3;
+            w.battle_ctx.action_state = 0x1E;
+            let mut leaves = [[0; 3]; 10];
+            leaves[6] = [900, 0, 700];
+            leaves[8] = [600, 0, 0];
+            w.note_linked_polys(2600);
+            w.note_derived_units(DerivedUnits {
+                prims: PrimTally {
+                    tris_linked: 900,
+                    tris_culled: 700,
+                    quads_linked: 600,
+                    leaves,
+                    path_cycles: 480_000,
+                    groups: 130,
+                    ..Default::default()
+                },
+                objects: 70,
+                bodies: 4,
+                grid_cells: Some(117),
+                ..Default::default()
+            });
+            w.battle.drawn_table_cost = gpu;
+            if clip {
+                w.audio.battle_xa_busy_frames = 200;
+                w.audio.battle_xa_load_frames = 200;
+                w.audio.battle_xa_frame_load = true;
+                w.audio.battle_xa_cue_frame = Some(w.battle_frame_id());
+                w.clock.display_frames += 3 * w.battle.frame_clock.span();
+            }
+            w.push_frame_cost(None);
+            w.battle.push_diag.0
+        };
+        let pcsx = price(CdTiming::PcsxRedux, true, None, false);
+        assert_eq!(pcsx, price(CdTiming::PcsxRedux, true, Some(900), false));
+        assert_eq!(pcsx, price(CdTiming::Mednafen, false, Some(900), false));
+        let own = price(CdTiming::Mednafen, true, None, false);
+        assert_eq!(own, price(CdTiming::Console, true, Some(900), false));
+        assert!(own < pcsx && own * 100 > pcsx * 80, "{own} {pcsx}");
+        assert_eq!(price(CdTiming::Mednafen, true, Some(900), false), 900);
+        assert_eq!(
+            price(CdTiming::Mednafen, true, None, true),
+            mednafen_poll_cost(own)
+        );
     }
 
     /// On a console the clip's stop watch takes a sixteenth of the CPU: the

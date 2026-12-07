@@ -165,13 +165,34 @@ pub struct WorldToggles {
     /// hardware-scale experiment. Neither touches a frame while both steps
     /// are down. The native session takes `LEGAIA_GPU_COST_TIMING=mednafen`.
     pub gpu_cost_timing: legaia_engine_system::gpu_draw_cost::GpuTiming,
-    /// Opt-in, `0` (off) by default: on a console's or Mednafen's battle
-    /// timing ([`Self::battle_cd_timing`] not PCSX-Redux), a census-priced
-    /// frame's work in thousandths of its PCSX-Redux price. The retail
-    /// interpreter's console clock (Mednafen's CPU model, the GTE's latency
-    /// in) runs a battle pass at `.93` of PCSX-Redux's cycles. The native
-    /// session takes `LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI`.
-    pub battle_console_cpu_milli: u16,
+    /// Price a battle pass's effect walk and move-VM parts off the frame its
+    /// census counted. The census is taken behind a pass, so the price a pass
+    /// pushes holds the last drawn frame's primitives, poses and parts; the
+    /// walker's branches were read at the push, a pass ahead of the rest, and
+    /// a spark burst caught up in the tail counted its sweeps twice. Held
+    /// against the retail runner on the recordings' steps, the walker lands
+    /// on its own frame with this on. Native sessions take
+    /// `LEGAIA_BATTLE_WALKER_CENSUS_FRAME` (`0` / `1`).
+    pub battle_walker_census_frame: bool,
+    /// Seat a hit's spark burst (effect ids `4` / `0x13`) where retail's anim
+    /// tick does, trigger and burst ahead of the frame's effect-pool walker
+    /// (`FUN_801DFDF0` under `FUN_80047430`, the walker `FUN_801E0080` from
+    /// the draw tick behind it), so one walk sweeps the new master with the
+    /// rest and the pass that spawned it is the pass it costs. Off, the burst
+    /// is seated in the frame's tail and its master caught up there: the
+    /// walker's draws for the older masters come ahead of the burst's, and
+    /// the next pass is priced with both walks. Native sessions take
+    /// `LEGAIA_BATTLE_BURST_SPAWN_ORDER` (`0` / `1`).
+    pub battle_burst_spawn_order: bool,
+    /// On by default: on a console's or Mednafen's battle timing
+    /// ([`Self::battle_cd_timing`] not PCSX-Redux), a census-priced frame's
+    /// work runs on the R3000's own clock, each routine at its console cycles
+    /// (`legaia_engine_battle_loop::console_cost`), and Mednafen's CD polls
+    /// take Mednafen's share of it, its GPU's wait beside them
+    /// ([`Self::battle_mednafen_gpu_wait`]). Off, those timings read the price
+    /// PCSX-Redux's two cycles an instruction make. PCSX-Redux's timing never
+    /// reads it. `LEGAIA_BATTLE_CONSOLE_FRAME_COST=0` on a native session.
+    pub battle_console_frame_cost: bool,
     /// Opt-in, off by default: a field or cutscene frame's cost is the larger
     /// of the field model's price ([`Self::field_frame_cost`]) and the
     /// modelled GPU wait over the table the host drew last
@@ -1053,7 +1074,9 @@ impl WorldToggles {
             battle_party_cost_step: true,
             battle_gpu_cost_step: false,
             gpu_cost_timing: legaia_engine_system::gpu_draw_cost::GpuTiming::DuckStation,
-            battle_console_cpu_milli: 0,
+            battle_walker_census_frame: false,
+            battle_burst_spawn_order: false,
+            battle_console_frame_cost: true,
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
             battle_arts_shout_cd: false,
@@ -1141,6 +1164,15 @@ impl WorldToggles {
 }
 
 impl WorldToggles {
+    /// Whether a census-priced battle frame waits out the table the GPU
+    /// draws: on Mednafen's timing, with the frame on its clock
+    /// ([`Self::battle_console_frame_cost`]). A console waits it out too, but
+    /// pricing the drawn table keeps a CPU copy of every mesh, so the play
+    /// hosts leave it to [`Self::battle_gpu_cost_step`].
+    pub fn battle_mednafen_gpu_wait(&self) -> bool {
+        self.battle_console_frame_cost && self.battle_cd_timing == super::CdTiming::Mednafen
+    }
+
     /// Pin every fidelity toggle to retail's behaviour: no entry pulse, no
     /// photosensitivity slew, the retail tile crop, no volumetric fog, the
     /// uniform monster target, the damage finisher and the battle pass's

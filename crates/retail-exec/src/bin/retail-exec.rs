@@ -154,6 +154,11 @@ enum Cmd {
         /// cycles and the calls it reached).
         #[arg(long, default_value = "reached")]
         mode: String,
+        /// `parts`: the frame step each frame runs on, comma separated, in
+        /// place of the runner's own (a recording's steps from the state's
+        /// first whole frame on).
+        #[arg(long, value_delimiter = ',')]
+        steps: Vec<u8>,
     },
 }
 
@@ -179,6 +184,15 @@ struct StateArg {
     /// The manifest to resolve `--scenario` against.
     #[arg(long, default_value = "scripts/scenarios.toml")]
     manifest: PathBuf,
+    /// A raw RAM + scratchpad image of a battle frame (another emulator's
+    /// film) to stand on the state's registers, taken while the CPU waits in
+    /// the frame end's `VSync(n)` (`PcsxState::seat_frame_image`).
+    #[arg(long)]
+    frame_image: Option<PathBuf>,
+    /// Price everything on the console clock (`console_clock`, Mednafen's CPU
+    /// model) instead of PCSX-Redux's.
+    #[arg(long)]
+    console_clock: bool,
 }
 
 impl StateArg {
@@ -207,7 +221,13 @@ impl StateArg {
     }
     fn load(&self) -> Result<PcsxState> {
         let p = self.path()?;
-        PcsxState::from_path(&p)
+        let mut s = PcsxState::from_path(&p)?;
+        if let Some(img) = &self.frame_image {
+            let b = std::fs::read(img).with_context(|| format!("reading {}", img.display()))?;
+            s.seat_frame_image(&b)?;
+        }
+        s.console_clock = self.console_clock;
+        Ok(s)
     }
 }
 
@@ -331,7 +351,8 @@ fn main() -> Result<()> {
             state,
             frames,
             mode,
-        } => battle_cost(&state.load()?, frames, &mode)?,
+            steps,
+        } => battle_cost(&state.load()?, frames, &mode, &steps)?,
         Cmd::FrameCost {
             state,
             frames,
@@ -478,7 +499,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
+fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result<()> {
     use psx_retail_exec::battle_cost as bc;
     match mode {
         "console" | "irq" => {
@@ -486,7 +507,7 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
             // (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), on
             // PCSX-Redux's clock and on a console's (`console_clock`),
             // interrupts out. The pass ahead of the first window is run out.
-            const OPEN: u32 = 0x8001_71C8;
+            const OPEN: u32 = psx_retail_exec::pcsx_state::FRAME_END_WAIT;
             const CLOSE: u32 = 0x8001_74CC;
             let irq = mode == "irq";
             let mut run = FrameRunner::with_routines(s, &[]);
@@ -494,7 +515,13 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
                 run.take_interrupts();
             }
             let mut pc = s.pc;
-            for (halt, what) in [(CLOSE, "close"), (OPEN, "open")] {
+            // A seated frame image already stands where its window opens.
+            let lead: &[(u32, &str)] = if pc == OPEN {
+                &[]
+            } else {
+                &[(CLOSE, "close"), (OPEN, "open")]
+            };
+            for &(halt, what) in lead {
                 if run.cpu.resume(pc, halt, 1, run.budget) != psx_retail_exec::Stop::Returned {
                     bail!("console: no {what} window before the first pass");
                 }
@@ -688,6 +715,9 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
             let mut run = bc::PartRunner::new(s)?;
             println!("frame,ring,step,sweeps,part,n,cycles,extra,children,inclusive,st7");
             for f in 0..frames {
+                if let Some(&s) = steps.get(f) {
+                    run.force_step(s);
+                }
                 let fp = run.frame()?;
                 let (ring, step) = (fp.ring, fp.step);
                 for (p, (n, c)) in &fp.parts {
@@ -1098,6 +1128,8 @@ fn census(
             state: None,
             scenario: Some(label.clone()),
             manifest: manifest.to_path_buf(),
+            frame_image: None,
+            console_clock: false,
         };
         let path = match arg.path() {
             Ok(p) if p.exists() => p,

@@ -624,6 +624,10 @@ pub struct Cpu {
     /// When set, every instruction run is also charged on a console's scale
     /// ([`console_clock::ConsoleClock`]) beside [`Memory::clock`].
     pub console_clock: Option<Box<console_clock::ConsoleClock>>,
+    /// Run [`Memory::clock`] on the console clock instead of PCSX-Redux's,
+    /// so every span, interrupt and frame price reads a console's cycles
+    /// (seats [`Self::console_clock`] if none is).
+    pub clock_is_console: bool,
     /// Each interrupt taken under [`Cpu::vblank_irq`], as its `rfe` returns:
     pub irq_log: Vec<IrqSpan>,
     irq_open: Option<(u64, u32, usize)>,
@@ -1002,8 +1006,16 @@ impl Cpu {
             }
             let after = next.wrapping_add(4);
             after_delay = next != pc.wrapping_add(4);
+            if self.clock_is_console && self.console_clock.is_none() {
+                self.console_clock = Some(Box::default());
+            }
             if let Some(c) = self.console_clock.as_mut() {
+                let before = c.cycles;
                 c.charge(pc, w, &self.regs.r);
+                if self.clock_is_console {
+                    // In place of the two cycles charged above.
+                    self.mem.clock = self.mem.clock - 2 + (c.cycles - before);
+                }
             }
             let touched = self.accesses.total();
             let mut stepped = self.step(pc, w, next);
@@ -1024,7 +1036,9 @@ impl Cpu {
                 }
             }
             let made = self.accesses.total() - touched;
-            self.mem.clock += made;
+            if !self.clock_is_console {
+                self.mem.clock += made;
+            }
             if let Some(t) = self.hist_within
                 && self.open_calls.iter().any(|c| c.0 == t)
             {

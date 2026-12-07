@@ -27,7 +27,7 @@ spec = importlib.util.spec_from_file_location("audio_pcm", REPO / "scripts" / "c
 audio_pcm = importlib.util.module_from_spec(spec); sys.modules["audio_pcm"] = audio_pcm; spec.loader.exec_module(audio_pcm)
 u32 = lambda r, a: struct.unpack_from('<I', r, a & 0x1FFFFF)[0]
 
-def row(path):
+def row(path, image=None):
     raw = path.read_bytes()
     try: b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
     except Exception: return None
@@ -36,6 +36,7 @@ def row(path):
     ram = b[i + 1 + len(n) + 4:][:0x200000]
     if len(ram) != 0x200000: return None
     sp = b.find(b'ScratchRAM.data8'); scr = b[sp + 20: sp + 20 + 0x400]
+    if image: image.write_bytes(gzip.compress(ram + scr, 1))
     ctx = u32(ram, 0x8007BD24)
     otlen = struct.unpack_from('<H', scr, 0x3A6)[0]; idx = struct.unpack_from('<h', ram, 0x7B74C)[0] & 1
     g = []
@@ -59,11 +60,15 @@ def main():
     ap.add_argument('state'); ap.add_argument('--frames', type=int, default=120)
     ap.add_argument('--out', required=True); ap.add_argument('--display', type=int, default=389)
     ap.add_argument('--settle', type=float, default=0.15)
+    ap.add_argument('--ram-out', type=Path, help='also keep each frame\'s RAM + scratchpad here, '
+                    '<row>.bin.gz (Sony-derived: a gitignored folder); see battle-cost --frame-image')
     a = ap.parse_args()
     disc = Path(os.environ["LEGAIA_DISC_BIN"])
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
     state = audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
     if state is None: print('no state', a.state); return 1
+    if a.ram_out: a.ram_out.mkdir(parents=True, exist_ok=True)
+    image = lambda: a.ram_out / f'{len(rows):05d}.bin.gz' if a.ram_out else None
     rows = []
     with tempfile.TemporaryDirectory(prefix="frame-cost-film-") as t:
         tmp = Path(t); stage, home = tmp / "disc", tmp / "home"
@@ -73,7 +78,7 @@ def main():
         fw = Path.home() / ".mednafen" / "firmware" / "scph5501.bin"
         shutil.copy(fw, home / "firmware" / fw.name)
         shutil.copy(state, home / "mcs" / "state.mca")
-        r0 = row(state); r0['src'] = 'state'; rows.append(r0)
+        r0 = row(state, image()); r0['src'] = 'state'; rows.append(r0)
         env = dict(os.environ, MEDNAFEN_HOME=str(home), SDL_AUDIODRIVER="dummy", MEDNAFEN_ALLOWMULTI="1", DISPLAY=f":{a.display}")
         server = subprocess.Popen(["Xvfb", f":{a.display}", "-screen", "0", "800x600x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1)
@@ -91,7 +96,7 @@ def main():
                     time.sleep(0.03)
                     if saved.exists() and saved.stat().st_mtime_ns != seen:
                         time.sleep(0.03)
-                        r = row(saved)
+                        r = row(saved, image())
                         if r: seen = saved.stat().st_mtime_ns; r['src'] = 'adv'; rows.append(r); break
         finally:
             emu.terminate(); time.sleep(0.5); emu.kill(); server.terminate()

@@ -630,6 +630,10 @@ pub struct CastFxState {
     /// hands `FUN_80050ED4` as `rot[1]`. Queued by the effect host and seated
     /// by `World::flush_battle_bursts`.
     pub pending_burst_triggers: Vec<(u32, [i16; 3], u16)>,
+    /// The scenes of `active_action_fx` a hit's burst seated inside this
+    /// tick's anim pass (`WorldToggles::battle_burst_spawn_order`). Their seat
+    /// gave them the frame's part tick, so the tick's own tail passes them by.
+    pub bursts_seated_in_pass: std::ops::Range<usize>,
     /// Move-VM op `0x17` calls a part made this step - the battle-overlay
     /// escape `FUN_801F30C4(actor, mode)`, with the parent's position, rotation
     /// trio and `+0x72` scale - run by `World::flush_battle_bursts`.
@@ -816,6 +820,7 @@ impl CastFxState {
             module_caption: None,
             pending_move_fx_cue: None,
             pending_burst_triggers: Vec::new(),
+            bursts_seated_in_pass: 0..0,
             pending_bursts: Vec::new(),
         }
     }

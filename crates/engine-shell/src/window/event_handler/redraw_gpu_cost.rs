@@ -105,6 +105,7 @@ impl PlayWindowApp {
         let w = &self.session.host.world;
         if w.mode == SceneMode::Battle {
             w.toggles.battle_gpu_cost_step
+                || w.toggles.battle_mednafen_gpu_wait()
                 || (w.toggles.battle_poly_frame_cost && w.toggles.battle_poly_window_count)
                 || gpu_cost_diag_path().is_some()
         } else {
@@ -171,7 +172,12 @@ impl PlayWindowApp {
             }
         }
         // Stored either way; the next pass reads it only under the toggle.
-        let timing = self.session.host.world.toggles.gpu_cost_timing;
+        let w = &self.session.host.world;
+        let timing = if w.mode == SceneMode::Battle && w.toggles.battle_mednafen_gpu_wait() {
+            legaia_engine_system::gpu_draw_cost::GpuTiming::Mednafen
+        } else {
+            w.toggles.gpu_cost_timing
+        };
         self.session
             .host
             .world

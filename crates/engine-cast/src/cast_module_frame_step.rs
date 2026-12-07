@@ -178,11 +178,12 @@ pub enum CdTiming {
     /// [`MEDNAFEN_POLL_SHARE_PER_MILLE`] of its CPU, between a console's and
     /// PCSX-Redux's. The comparison children of a Mednafen capture run it
     /// (`LEGAIA_BATTLE_CD_TIMING=mednafen`). A summon whose band a Mednafen
-    /// film covers reads that film's steps ([`MEDNAFEN_ARM_STEPS`]); every
-    /// other frame prices as a console's, since Mednafen's CPU runs the work
-    /// cheaper than PCSX-Redux's scale prices it by about what its larger
-    /// poll share takes back (`docs/tooling/emulator-timing.md`, "CD
-    /// response").
+    /// film covers reads that film's steps ([`MEDNAFEN_ARM_STEPS`]), a
+    /// census-priced frame its own clock and poll share
+    /// ([`mednafen_poll_cost`]), and every other frame prices as a console's:
+    /// those tables stand on PCSX-Redux's scale, which Mednafen's CPU runs
+    /// cheaper by about what its larger poll share takes back
+    /// (`docs/tooling/emulator-timing.md`, "CD response").
     Mednafen,
 }
 
@@ -202,6 +203,19 @@ pub const CONSOLE_POLL_SHARE_PER_MILLE: u32 = 65;
 /// the stop watch polls: the work over the share the polls leave.
 pub const fn console_poll_cost(work: u16) -> u16 {
     let c = work as u32 * 1000 / (1000 - CONSOLE_POLL_SHARE_PER_MILLE);
+    if c > u16::MAX as u32 {
+        u16::MAX
+    } else {
+        c as u16
+    }
+}
+
+/// What a frame whose own work costs `work` hblanks on Mednafen's clock costs
+/// there while the stop watch polls. `player_steal_skeleton_pre`'s frames
+/// under its two shouts read `1.27` to `1.31` times the interpreter's console
+/// clock over the same frames (`476` / `372`, `702` / `543`).
+pub const fn mednafen_poll_cost(work: u16) -> u16 {
+    let c = work as u32 * 1000 / (1000 - MEDNAFEN_POLL_SHARE_PER_MILLE);
     if c > u16::MAX as u32 {
         u16::MAX
     } else {

@@ -479,16 +479,22 @@ impl World {
     /// and seated here apart from its burst, the trigger's draws moved
     /// ahead of the pass's walker while the burst's stayed behind it:
     /// `jou_noa_chain_mid`'s hit sparks drew other words (`.997` to `.968`).
+    /// Under `WorldToggles::battle_burst_spawn_order` they are seated here
+    /// with the burst on the spot, retail's own order: the trigger and its
+    /// thirty-six draws in the anim tick, then one walk over every master.
     ///
     /// REF: FUN_801DEA50, FUN_801DFDF0
     pub(in crate::world) fn seat_queued_pool_spawns_ahead_of_walker(&mut self) {
+        self.casting.bursts_seated_in_pass = 0..0;
+        let bursts = self.toggles.battle_burst_spawn_order;
         let early = |s: &legaia_engine_battle::battle_events::BattleEffectSpawn| {
-            s.direct && vm::battle_burst::trigger_for_effect(s.effect).is_none()
+            s.direct && (bursts || vm::battle_burst::trigger_for_effect(s.effect).is_none())
         };
         if !self.battle.effect_spawns.iter().any(early) {
             return;
         }
         let queued = std::mem::take(&mut self.battle.effect_spawns);
+        let scenes = self.casting.active_action_fx.len();
         for s in queued {
             if early(&s) {
                 let at = [s.at.0, s.at.1, s.at.2]
@@ -498,6 +504,7 @@ impl World {
                 self.battle.effect_spawns.push(s);
             }
         }
+        self.casting.bursts_seated_in_pass = scenes..self.casting.active_action_fx.len();
     }
 
     /// The landing flash's fade actor.

@@ -4,6 +4,19 @@
 use super::*;
 use legaia_engine_mode::mode::SceneMode;
 
+/// See [`World::effect_walk_noted`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotedWalk {
+    /// The walker's running counts, the frame's walk in.
+    pub work: vm::effect_vm::WalkWork,
+    /// Children the walk's second pass draws.
+    pub drawn: u16,
+    /// Sweeps the frame's walker made: its step.
+    pub sweeps: u8,
+    /// Live move-VM parts.
+    pub parts: u16,
+}
+
 /// Singleton world / scene held by an engine integration.
 ///
 /// Holds the actor table, the active battle-action ctx (when the scene mode
@@ -24,6 +37,10 @@ pub struct World {
     /// branches since are the next pass's
     /// (`World::battle_frame_tick_cost`).
     pub effect_walk_priced: vm::effect_vm::WalkWork,
+    /// The effect pool and the move-VM parts as the census counted the frame
+    /// (`World::note_derived_units`): what the next priced pass reads beside
+    /// the census's own units (`WorldToggles::battle_walker_census_frame`).
+    pub effect_walk_noted: Option<NotedWalk>,
     /// Script catalog for the effect VM. Populated at battle-enter time
     /// from PROT 873 (`efect.dat`) pack1 data via
     /// [`legaia_engine_vm::effect_vm::EffectCatalog::from_pack1_bytes`].
@@ -511,6 +528,7 @@ impl World {
             effect_pool: Box::new(Pool::new()),
             effect_pool_spare: None,
             effect_walk_priced: vm::effect_vm::WalkWork::default(),
+            effect_walk_noted: None,
             effect_catalog: vm::effect_vm::EffectCatalog::default(),
             debug_effects: Vec::new(),
             field_ctx: FieldCtx::default(),
