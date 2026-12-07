@@ -1031,6 +1031,54 @@ mod tests {
         );
     }
 
+    /// The vsyncs the smooth camera carries through a party body leave it
+    /// out while a command is open; off the commands, and on a frame drawn
+    /// as stored, the body stays.
+    #[test]
+    fn a_body_the_glide_passes_through_is_left_out() {
+        let mut w = battle_world();
+        w.party.party_count = 1;
+        w.actors[0].active = true;
+        w.observe_battle_present();
+        vsync(&mut w);
+        // Stand the body on the lens: `eye = focus - R^T * tr`.
+        let pose = w.battle_draw_pose();
+        let rad = |u: f32| u / 4096.0 * std::f32::consts::TAU;
+        let eye = legaia_engine_camera::psx_camera::psx_camera_eye(
+            rad(pose.pitch),
+            rad(pose.yaw),
+            rad(pose.roll),
+            pose.tr,
+            pose.focus,
+        );
+        let scale = legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
+        w.actors[0].move_state.world_x = (eye[0] / scale) as i16;
+        w.actors[0].move_state.world_z = (eye[2] / scale) as i16;
+        for _ in 0..8 {
+            vsync(&mut w);
+        }
+        assert!(!w.battle_body_on_lens(0), "no command is open");
+        w.battle.command = Some(
+            legaia_engine_battle_menus::battle_input::BattleCommandSession {
+                actor: 0,
+                party_slot: 0,
+                no_escape: false,
+                phase: legaia_engine_battle_menus::battle_input::CommandPhase::SpiritGuard,
+            },
+        );
+        while w.battle_present.lag().is_none() {
+            vsync(&mut w);
+        }
+        assert!(w.battle_body_on_lens(0), "on the lens");
+        w.actors[0].battle_monster_id = Some(1);
+        w.party.party_count = 0;
+        assert!(!w.battle_body_on_lens(0), "a monster stays");
+        w.party.party_count = 1;
+        w.toggles.smooth_camera = false;
+        w.observe_battle_present();
+        assert!(!w.battle_body_on_lens(0), "retail draws the body");
+    }
+
     /// A yaw across the 12-bit wrap moves the short way round.
     #[test]
     fn the_yaw_wraps_the_short_way() {

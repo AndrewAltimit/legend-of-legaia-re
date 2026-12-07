@@ -110,6 +110,7 @@ impl LegaiaRuntime {
                     facing / 4096.0 * std::f32::consts::TAU,
                     if actor.active
                         && !host.world.battle_body_hidden(a.actor_idx)
+                        && !host.world.battle_body_on_lens(a.actor_idx)
                         && self.battle_draw_plan(a.actor_idx).is_none_or(|p| p.drawn)
                     {
                         1.0

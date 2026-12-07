@@ -5066,6 +5066,13 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   ground shadows, the weapon trails, the ghost push, the value readout's
   anchor, the grid cull and the screen-FX projection draw through the same
   drawn camera and roots. The shake stays the live one, so it keeps its bite.
+- A party body the carried lens passes through is left out of those vsyncs
+  while a command is open (`World::battle_body_on_lens`). Confirming a spell
+  that asks for a target turns the command shot half round in four battle
+  frames, and the line between the two shots crosses the seat beside the
+  caster. Retail takes the same turn and draws only its stored poses, none of
+  them inside the body (filmed from `gaza2_card_first_menu`: yaw `2288`,
+  `2741`, `3194`, `3647`, `4096`).
 - The passes that hang off a body read the body's drawn state, not its live
   one, so each moves with the body vsync by vsync. Read live, each stood
   still for a frame and jumped while the body glided, and at the end of an

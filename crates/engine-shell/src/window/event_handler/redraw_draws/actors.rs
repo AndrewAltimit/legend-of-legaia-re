@@ -409,7 +409,10 @@ impl<'m> DrawCtx<'_, 'm> {
             // seat and living monster is off screen while the
             // creature performs, restored at `0x36`. The zero word is
             // the hide, not the byte (`World::battle_body_hidden`).
-            if in_battle && app.session.host.world.battle_body_hidden(i) {
+            if in_battle
+                && (app.session.host.world.battle_body_hidden(i)
+                    || app.session.host.world.battle_body_on_lens(i))
+            {
                 continue;
             }
             // Retail's per-body battle draw (`FUN_800480D8` over the

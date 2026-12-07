@@ -566,6 +566,47 @@ impl World {
         })
     }
 
+    /// Whether the smooth battle camera carries the lens through party body
+    /// `actor_idx` this vsync, so the hosts leave the body out of it (port,
+    /// `WorldToggles::smooth_camera`).
+    ///
+    /// Choosing a target turns the command shot half round in four battle
+    /// frames, along a line that passes through the seat beside the caster.
+    /// Retail draws the four stored poses alone, none of them inside the
+    /// body; the vsyncs the smooth camera draws between them are, and the
+    /// body's inside faces covered the screen. Judged on the command
+    /// surfaces alone, whose shots glide so; under `pin_retail` every body
+    /// stays.
+    pub fn battle_body_on_lens(&self, actor_idx: usize) -> bool {
+        let b = &self.battle;
+        let commanding = b.command.is_some()
+            || b.arts_input.is_some()
+            || b.arts_menu.is_some()
+            || b.spell_menu.is_some()
+            || b.item_menu.is_some();
+        if actor_idx >= usize::from(self.party.party_count)
+            || !commanding
+            || self.battle_draw_lag() == 0.0
+        {
+            return false;
+        }
+        let Some((root, _)) = self.battle_draw_root(actor_idx) else {
+            return false;
+        };
+        let scale = legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
+        let rad = |units: f32| units / 4096.0 * std::f32::consts::TAU;
+        let pose = self.battle_draw_pose();
+        let eye = legaia_engine_camera::psx_camera::psx_camera_eye(
+            rad(pose.pitch),
+            rad(pose.yaw),
+            rad(pose.roll),
+            pose.tr,
+            pose.focus.map(|f| f * scale),
+        );
+        let off = (eye[0] - root[0] * scale).hypot(eye[2] - root[2] * scale);
+        off < f32::from(PARTY_BODY_RADIUS)
+    }
+
     /// Seat retail table slot `slot`'s tint blend `+0x0C` (a capture seat).
     ///
     /// Only on a body whose tint state machine sits in its decay arm with the
