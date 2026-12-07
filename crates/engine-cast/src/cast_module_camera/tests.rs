@@ -2075,11 +2075,13 @@ fn rolling_flare_seats_none_of_its_cells_records() {
 #[test]
 fn mule_first_anchor_push_is_lost_to_the_cut() {
     let mut st = ModuleCamState::default();
+    // Arm 0's own pass closes, which pushed nothing.
+    st.land_mule_cut();
     let mut seen = Vec::new();
     for _ in 0..4 {
+        st.ramp += 4;
         st.land_mule_cut();
         seen.push(st.ramp);
-        st.ramp += 4;
     }
-    assert_eq!(seen, [0, 0, 4, 8]);
+    assert_eq!(seen, [0, 4, 8, 12]);
 }

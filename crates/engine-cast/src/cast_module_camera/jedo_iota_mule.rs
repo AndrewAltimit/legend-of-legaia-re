@@ -528,17 +528,16 @@ pub fn mule_backdrop_origin(pitch: i32, yaw: i32, tr_x: i32, tr_y: i32) -> (u8, 
 }
 
 impl ModuleCamState {
-    /// A pass of PROT 0929's arm 1 or 2 opens. Arm 0's one-frame cut lands
-    /// behind arm 1's first pass, in the camera walker and not in the module,
-    /// and stores the origin over the push that pass made
+    /// A pass that left PROT 0929 on arm 1 or 2 closes: arm 0's own, then arm
+    /// 1's first. Arm 0's one-frame cut lands in the camera walker behind both
+    /// and stores the origin over the push arm 1's pass made
     /// (`0x801F6D60..0x801F6D90`): the `0x9B` recording's anchor still reads
-    /// `0` with the band timer at `119`, and `-4` at `118`. So the second pass
-    /// opens on an anchor of `0`.
+    /// `0` with the band timer at `119`, and `-4` at `118`.
     pub fn land_mule_cut(&mut self) {
-        if self.mule_anchor_passes == 1 {
+        if self.mule_cut_passes < 2 {
+            self.mule_cut_passes += 1;
             self.ramp = 0;
         }
-        self.mule_anchor_passes = (self.mule_anchor_passes + 1).min(2);
     }
 }
 

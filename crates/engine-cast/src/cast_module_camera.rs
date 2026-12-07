@@ -195,9 +195,9 @@ pub struct ModuleCamState {
     /// ([`summon_holds::Gate::RampUp`] / [`summon_holds::Gate::RampDown`]):
     /// PROT 0918's creature record `+0x72`, PROT 0922's clip frame `+0x68`.
     pub ramp: i32,
-    /// Passes the host has opened on PROT 0929's anchor since arm 0's cut, up
-    /// to the second ([`Self::land_mule_cut`]).
-    pub mule_anchor_passes: u8,
+    /// Passes PROT 0929's opening cut has landed behind
+    /// ([`Self::land_mule_cut`]).
+    pub mule_cut_passes: u8,
     /// A module's own pass counter: PROT 0955's `0x801F9D30`, zeroed by Kiss
     /// of Death's arm 0 and bumped by every pass of arms 1 and 2.
     pub pass_count: u32,

@@ -19,12 +19,6 @@ impl World {
         use legaia_engine_battle_vm::battle_target_group::{
             GroupSlot, MIN_GROUP_EXTENT, RENDER_FLAG_HIDDEN, target_group_aim,
         };
-        if entry == 929
-            && matches!(self.casting.module_phase, 1 | 2)
-            && self.module_tick_opens_pass()
-        {
-            st.land_mule_cut();
-        }
         st.live_yaw = self
             .battle
             .camera

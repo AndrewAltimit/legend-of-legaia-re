@@ -1245,6 +1245,22 @@ impl World {
         self.casting.sideband_read_left = Some(1);
     }
 
+    /// PROT 0929's opening cut, landed with the camera walker as its pass
+    /// closes
+    /// ([`legaia_engine_cast::cast_module_camera::ModuleCamState::land_mule_cut`]).
+    pub(in crate::world) fn land_mule_opening_cut(&mut self) {
+        let mule = self
+            .casting
+            .summon_stager
+            .as_ref()
+            .and_then(|st| self.cast_module_for(st.spell_id))
+            == Some(929);
+        if mule && matches!(self.casting.module_phase, 1 | 2) && self.battle_sm_pass_due_next_tick()
+        {
+            self.casting.module_cam.land_mule_cut();
+        }
+    }
+
     /// The applier's step of a summon invoke's stage, at its own place: the
     /// end of the pass, so the stage it drops is down for the whole of the
     /// next one. A module's seek arm is what reads the difference. The pass

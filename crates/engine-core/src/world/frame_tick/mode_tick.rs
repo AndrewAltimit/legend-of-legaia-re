@@ -133,6 +133,7 @@ impl World {
         // mode (outside battle it drops its state) - once, here, for every
         // host (`crate::battle_cam_inputs`).
         self.tick_battle_camera();
+        self.land_mule_opening_cut();
         self.tick_battle_anim_pass();
         self.close_sideband_summon_pass();
         // The frame this pass opened is priced with its node ticks behind it
