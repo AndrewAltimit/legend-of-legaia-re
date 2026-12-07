@@ -5098,6 +5098,7 @@
    "dev_deps": [
     "engine-cast",
     "engine-effects",
+    "engine-run-rules",
     "overlay-images",
     "prot"
    ],

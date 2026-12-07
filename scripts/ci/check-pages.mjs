@@ -550,7 +550,7 @@ async function main() {
         ['garbage.bin', Buffer.alloc(3 << 20, 0x5a), /not a copy of a CD/],
         ['empty.bin', Buffer.alloc(0), /too small/],
         ['game.cue', Buffer.from('FILE "game.bin" BINARY\n  TRACK 01 MODE2/2352\n'), /cue sheet/],
-        ['cooked.iso', cooked, /2048-byte/],
+        ['cooked.iso', cooked, /leaves out the game's movies and voices/],
       ];
       for (const [name, buffer, says] of refused) {
         await page.evaluate(() => document.getElementById('play-status').classList.remove('is-error'));
