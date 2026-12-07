@@ -2298,12 +2298,27 @@ pub fn clip_to_stage_with(
     scale: u32,
     rects: &MenuRects,
 ) {
+    clip_to_stage_and_sides(draws, origin, scale, rects, 0);
+}
+
+/// [`clip_to_stage_with`] for a stage with `side` stage pixels of room past
+/// each side: the Save / Load screen where the widescreen UI layout places
+/// it, whose boxes slide in across the whole frame
+/// (`SaveSelectOverlayView::side`). Cut at the stage's own edge they came in
+/// behind an edge in the middle of the picture.
+pub fn clip_to_stage_and_sides(
+    draws: &mut [TextDraw],
+    origin: (i32, i32),
+    scale: u32,
+    rects: &MenuRects,
+    side: i32,
+) {
     let s = scale.max(1) as i64;
     let (sx0, sy0) = (i64::from(origin.0), i64::from(origin.1));
     let stage = (
-        sx0,
+        sx0 - i64::from(side) * s,
         sy0,
-        sx0 + i64::from(crate::BOOT_UI_STAGE_W) * s,
+        sx0 + (i64::from(crate::BOOT_UI_STAGE_W) + i64::from(side)) * s,
         sy0 + i64::from(crate::BOOT_UI_STAGE_H) * s,
     );
     let widened: Vec<(i64, i64, i64, i64)> = if rects.list_columns() > 1 {

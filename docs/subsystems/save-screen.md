@@ -1584,6 +1584,12 @@ slide out):
 | `3` | `DAT_801ef1a4` | Confirm dialog | `(160, 344) -> (160, 88)` |
 | `4` | `_DAT_801f01cc` | Transfer panel (drawn at fixed `y = 0x50`) | `(576, 112) -> (160, 112)` |
 
+In the port, where the widescreen UI layout places this screen, the pieces that
+come in from the right (modes `0` and `4`, and the block grid) start further out
+by the room past the stage (`SaveSelectOverlayView::side`), so they slide in from
+the frame's edge and land where the table says. With the layout on *Original* the
+room is `0`.
+
 `DAT_1f800393` is the adaptive frame-skip factor - the vsyncs the current tick
 spans. The frame-flip path rewrites it from the measured frame cost (`1`
 baseline, `2` past `0xF0`, `3` past `0x1FE`, `4` past `0x2D0`), clamped up to

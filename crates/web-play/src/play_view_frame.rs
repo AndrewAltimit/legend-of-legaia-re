@@ -192,6 +192,14 @@ impl LegaiaRuntime {
         }
     }
 
+    /// The room past each side of the stage the Save / Load screen slides
+    /// its boxes in across (the native window's rule): none under
+    /// *Original*.
+    pub(crate) fn save_screen_side_room(&self, surface_w: u32, surface_h: u32) -> i32 {
+        self.ui_layout_frame(surface_w, surface_h)
+            .map_or(0, |(_, frame)| frame.side_room())
+    }
+
     /// The session's preset and the frame it places in on the canvas, `None`
     /// under *Original*. The canvas is the view, except while *Pillarbox
     /// cutscenes* holds a scripted shot at 4:3: then the frame is the 4:3

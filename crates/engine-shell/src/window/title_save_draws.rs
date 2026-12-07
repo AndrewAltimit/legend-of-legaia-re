@@ -158,6 +158,7 @@ impl PlayWindowApp {
             stage_origin,
             stage_scale,
             place.as_deref(),
+            self.save_screen_side_room(surface_w, surface_h),
         )
         .unwrap_or_default()
     }
@@ -269,8 +270,25 @@ impl PlayWindowApp {
                 draws, origin, scale, &rects, &windows,
             );
         } else {
-            legaia_engine_ui::pause_menu::clip_to_stage_with(draws, origin, scale, &rects);
+            let side = if self.pause_save_screen_up() {
+                self.save_screen_side_room(surface_w, surface_h)
+            } else {
+                0
+            };
+            legaia_engine_ui::pause_menu::clip_to_stage_and_sides(
+                draws, origin, scale, &rects, side,
+            );
         }
+    }
+
+    /// The room past each side of the stage the Save / Load screen slides
+    /// its boxes in across: the widened view's where the UI layout places
+    /// the screen, none under *Original*.
+    pub(super) fn save_screen_side_room(&self, surface_w: u32, surface_h: u32) -> i32 {
+        if self.ui_layout() == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
+            return 0;
+        }
+        self.ui_layout_frame(surface_w, surface_h).side_room()
     }
 
     /// Build the [`legaia_engine_ui::SpriteDraw`] list for the

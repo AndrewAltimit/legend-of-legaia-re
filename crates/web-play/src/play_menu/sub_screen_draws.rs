@@ -21,6 +21,7 @@ impl LegaiaRuntime {
         origin: (i32, i32),
         scale: u32,
         in_game: bool,
+        side: i32,
     ) -> Option<(usize, u8)> {
         // A screen the game opened carries the current place name beside its
         // header tab; the title's Continue screen does not.
@@ -39,6 +40,7 @@ impl LegaiaRuntime {
             origin,
             scale,
             place.as_deref(),
+            side,
         )?;
         let darken = out.darken.map(|d| (sprites.len() + d.sprite, d.level));
         sprites.extend(out.sprites);

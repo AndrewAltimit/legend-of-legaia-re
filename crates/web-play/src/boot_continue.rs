@@ -114,6 +114,7 @@ impl LegaiaRuntime {
             origin,
             scale,
             false,
+            self.save_screen_side_room(surface_w, surface_h),
         );
         // Placed whole by the UI layout, as the pause menu's Save / Load
         // screen is; the title art behind it keeps the stage.

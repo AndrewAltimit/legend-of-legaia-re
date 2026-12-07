@@ -97,6 +97,7 @@ impl LegaiaRuntime {
                         origin,
                         scale,
                         true,
+                        self.save_screen_side_room(surface_w, surface_h),
                     );
                     PauseMenuDraws::default()
                 }
@@ -213,7 +214,18 @@ impl LegaiaRuntime {
                     &windows,
                 );
             } else {
-                legaia_engine_ui::pause_menu::clip_to_stage_with(list, origin, scale, &clip_rects);
+                let side = if saving {
+                    self.save_screen_side_room(surface_w, surface_h)
+                } else {
+                    0
+                };
+                legaia_engine_ui::pause_menu::clip_to_stage_and_sides(
+                    list,
+                    origin,
+                    scale,
+                    &clip_rects,
+                    side,
+                );
             }
         }
         // The widescreen UI layout by window (the native window's rule): the

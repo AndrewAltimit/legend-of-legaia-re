@@ -568,6 +568,12 @@ pub struct LayoutFrame {
 }
 
 impl LayoutFrame {
+    /// The room past each side of the stage in whole stage pixels, as a
+    /// screen sliding in across it needs it.
+    pub fn side_room(&self) -> i32 {
+        self.extra.ceil() as i32
+    }
+
     /// The frame for a `surface_w x surface_h` surface whose 3D view is
     /// `view_w` surface pixels wide, centred on the stage (the window's
     /// widened scene rect; the play page's whole canvas).

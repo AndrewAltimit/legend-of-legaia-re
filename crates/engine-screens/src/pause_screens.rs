@@ -1423,6 +1423,8 @@ pub fn arts_editor_draws(
 /// `location_tab` is the current place name for a screen the game opened
 /// (the pause menu's Load / Save rows), `None` on the title's Continue
 /// screen - retail draws it beside the header tab only off the title.
+/// `side` is the room the widescreen UI layout has past the stage
+/// (`SaveSelectOverlayView::side`), `0` where it does not place the screen.
 pub fn save_select_overlay_draws(
     flow: &legaia_engine_menus::save_screen::SaveScreenFlow,
     s: &legaia_engine_menus::save_select::SaveSelectSession,
@@ -1431,6 +1433,7 @@ pub fn save_select_overlay_draws(
     origin: (i32, i32),
     scale: u32,
     location_tab: Option<&str>,
+    side: i32,
 ) -> Option<ui::SaveSelectOverlayDraws> {
     let m = flow.overlay_model(s)?;
     let rows: Vec<ui::SaveSelectRow<'_>> = s
@@ -1488,6 +1491,7 @@ pub fn save_select_overlay_draws(
         grid_t: p.grid_t,
     });
     let view = ui::SaveSelectOverlayView {
+        side,
         title: m.title,
         rows: &rows,
         cursor: m.cursor,

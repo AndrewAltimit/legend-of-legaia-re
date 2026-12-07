@@ -265,16 +265,17 @@ impl PlayWindowApp {
         {
             let base = save_chrome_draw_vec.len() as u32;
             let (mut save_sprites, darken) = self.save_select_chrome_sprite_draws(w, h);
-            // Nothing of the pause menu's Save screen past the stage (a box
+            // Nothing of the pause menu's Save screen past the frame (a box
             // sliding in from the side), as its texts and the page's one
             // list are clipped; the title's Continue screen is the stage.
             if self.pause_save_screen_up() {
                 let (origin, scale) = self.save_select_stage(w, h);
-                legaia_engine_ui::pause_menu::clip_to_stage_with(
+                legaia_engine_ui::pause_menu::clip_to_stage_and_sides(
                     &mut save_sprites,
                     origin,
                     scale,
                     &self.menu_ctx(w, h).rects,
+                    self.save_screen_side_room(w, h),
                 );
             }
             // The pause menu's Save / Load screen and the title's Continue
