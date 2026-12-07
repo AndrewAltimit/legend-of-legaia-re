@@ -147,6 +147,10 @@ pub struct LayoutRule {
     /// mid-slide never moves the rest of the rule. `None` keeps what is
     /// drawn.
     pub keep: Option<[i32; 4]>,
+    /// Draw at the stage's scale where the kept box's rows at
+    /// [`Self::scale`] do not fit the frame, instead of moving the rule's
+    /// elements: for a composition with neighbours above or below it.
+    pub fit: bool,
 }
 
 impl Default for LayoutRule {
@@ -163,6 +167,7 @@ impl Default for LayoutRule {
             snap: None,
             scale: 1.0,
             keep: None,
+            fit: false,
         }
     }
 }
@@ -196,6 +201,11 @@ impl LayoutRule {
 
     fn keep(mut self, rest: [i32; 4]) -> Self {
         self.keep = Some(rest);
+        self
+    }
+
+    fn fit(mut self) -> Self {
+        self.fit = true;
         self
     }
 
@@ -334,6 +344,20 @@ const BANNER_MIN_W: i32 = 280;
 /// on each side.
 const MENU_PULL: f32 = 0.45;
 
+/// The arts list's offset under the battle HUD's scale `k`: its left edge
+/// where the centre's rule takes the command bar's, its rows centred between
+/// the breadcrumb trail's foot (row 28, scaled from the top) and the bar's
+/// top (row 188, scaled about the middle).
+fn arts_list_offset(k: f32) -> [i32; 2] {
+    let [x, y, _, h] = crate::arts_input::LIST_FRAME.map(|v| v as f32);
+    let (cx, cy) = (STAGE_W / 2.0, STAGE_H / 2.0);
+    let (top, bottom) = (y * k, cy + (y + h - cy) * k);
+    [
+        ((cx + (x - cx) * k) - x).round() as i32,
+        ((top + bottom - h) / 2.0 - y).round() as i32,
+    ]
+}
+
 /// The edge-anchored spec at `k` (1 = *Wide*). Stage coordinates are the
 /// builders' own: see `battle_hud_layout` (roster panels at y 164, the
 /// active bar at y 188, plaques and tabs on row 8), `field_party_hud` and the
@@ -357,6 +381,28 @@ fn wide_spec(k: f32) -> LayoutSpec {
             LayoutRule::named("banner", [-FAR, -FAR, 2 * FAR, FAR + 30], Centre, Top, k)
                 .min(BANNER_MIN_W, 24)
                 .keep([8, 4, 296, 28]),
+            // The magic window (`battle_item_ui::spell_window_glides`): the
+            // `Lv` / `MP` tabs, the list under them and the description
+            // beside it, one composition down to the panels. Left to the
+            // rules below, the list grew up from the middle row into the
+            // tabs, which stood on the top row and covered its page count.
+            // A 720-line frame has no row to spare above the tabs, so there
+            // it keeps the stage's scale.
+            LayoutRule::named("spell-window", [140, 60, 40, 60], Centre, Middle, k)
+                .min(300, 150)
+                .keep(crate::battle_item_ui::SPELL_SCREEN)
+                .fit(),
+            // The arts list, which fills the rows between the breadcrumb
+            // trail and the command bar: it keeps the stage's scale and
+            // stands in the middle of the rows the two leave it, on the
+            // command bar's left edge. Scaled with the centre it stood over
+            // the trail, whose words ran through its first row.
+            LayoutRule {
+                offset: arts_list_offset(k),
+                ..LayoutRule::named("arts-list", [60, 90, 50, 40], Centre, Middle, 1.0)
+                    .min(150, 150)
+                    .keep(crate::arts_input::LIST_FRAME)
+            },
             // The top row: the breadcrumb trail and the acting member's plaque
             // on the left, the target plaque (right-aligned to 312) on the
             // right.
@@ -751,14 +797,38 @@ pub fn apply(
 /// one rule and then the other, jumping between them where it crosses. Its
 /// draws are placed by both instead, blended by how far along the glide it
 /// is: from where its starting rule puts it to where its landing rule does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Glide {
     pub drawn: [i32; 4],
     pub from: [i32; 4],
     pub to: [i32; 4],
+    /// The piece's own draws. No other draw is on the glide, whatever
+    /// crosses its rect, and no other glide takes these. Empty: each draw
+    /// whose centre is in `drawn`.
+    pub members: Vec<GlideQuad>,
+}
+
+/// A draw by its destination and source rects, as [`Glide::members`] holds
+/// it.
+pub type GlideQuad = ((i32, i32, u32, u32), (u32, u32, u32, u32));
+
+/// `draws` as [`Glide::members`].
+pub fn glide_members<'a>(draws: impl IntoIterator<Item = &'a TextDraw>) -> Vec<GlideQuad> {
+    draws.into_iter().map(|d| (d.dst, d.src)).collect()
 }
 
 impl Glide {
+    /// A piece that stays with the rule claiming `seat` while it slides: its
+    /// own draws, placed apart from whatever they cross.
+    pub fn held(seat: [i32; 4], members: Vec<GlideQuad>) -> Self {
+        Self {
+            drawn: seat,
+            from: seat,
+            to: seat,
+            members,
+        }
+    }
+
     /// How far along the glide `drawn` is, `0` at `from` and `1` at `to`.
     fn progress(&self) -> f32 {
         let (dx, dy) = (
@@ -777,9 +847,9 @@ impl Glide {
     }
 }
 
-/// [`apply`] with the draws on a [`Glide`] named: each draw whose centre is
-/// in a glide's `drawn` rect is placed along that glide, apart from the
-/// elements around it.
+/// [`apply`] with the draws on a [`Glide`] named: its members (or each draw
+/// whose centre is in its `drawn` rect) are placed along that glide, apart
+/// from the elements around it.
 pub fn apply_glides(
     preset: UiLayoutPreset,
     group: UiGroup,
@@ -881,13 +951,23 @@ pub fn apply_glides_spec(
     }
     // A draw on a glide is placed along it, never joined: it would take
     // whatever it flies over with it.
+    let mut member_of: std::collections::HashMap<GlideQuad, usize> = Default::default();
+    for (i, g) in glides.iter().enumerate() {
+        for &q in &g.members {
+            member_of.entry(q).or_insert(i);
+        }
+    }
     let glide_of: Vec<Option<usize>> = items
         .iter()
         .map(|it| {
+            let d = &layers[it.0][it.1];
+            if let Some(&g) = member_of.get(&(d.dst, d.src)) {
+                return Some(g);
+            }
             let (cx, cy) = ((it.2[0] + it.2[2]) / 2.0, (it.2[1] + it.2[3]) / 2.0);
             glides.iter().position(|g| {
                 let [x, y, w, h] = g.drawn.map(|v| v as f32);
-                cx >= x && cx < x + w && cy >= y && cy < y + h
+                g.members.is_empty() && cx >= x && cx < x + w && cy >= y && cy < y + h
             })
         })
         .collect();
@@ -1591,7 +1671,12 @@ fn place(
     let mut places: Vec<Option<Place>> = rules
         .iter()
         .zip(&rule_bounds)
-        .map(|(rule, bounds)| bounds.map(|u| Place::of(rule, u, frame, unscaled, !fit_height)))
+        .map(|(rule, bounds)| {
+            bounds.map(|u| {
+                let unscaled = unscaled || (rule.fit && !Place::rows_fit(rule, u, frame));
+                Place::of(rule, u, frame, unscaled, !fit_height)
+            })
+        })
         .collect();
     if fit_height {
         let s = frame.scale as f32;
@@ -1681,6 +1766,15 @@ impl Place {
         let k = step_scale(frame.scale, rule.scale) / frame.scale as f32;
         let [_, t, _, b] = frame.safe_bounds();
         k <= 1.0 || (content[3] - content[1]) * k <= b - t
+    }
+
+    /// Whether `content`'s rows, scaled about `rule`'s anchor, stay inside
+    /// the frame where they land ([`LayoutRule::fit`]).
+    fn rows_fit(rule: &LayoutRule, content: [f32; 4], frame: &LayoutFrame) -> bool {
+        let k = step_scale(frame.scale, rule.scale) / frame.scale as f32;
+        let (_, ay) = rule.anchor();
+        let [_, t, _, b] = frame.safe_bounds();
+        k <= 1.0 || (ay + (content[1] - ay) * k >= t && ay + (content[3] - ay) * k <= b)
     }
 
     /// `unscaled`: the group's scale is dropped for want of room.
@@ -2246,6 +2340,70 @@ mod tests {
         assert_eq!(windows.len(), 1, "{windows:?}");
     }
 
+    /// The magic window's tabs stand on its list at every size, under every
+    /// preset, and a command chip leaving across the list keeps its own
+    /// place: the list's draws are named, not found by where they lie.
+    #[test]
+    fn the_magic_window_is_one_piece_and_a_chip_crossing_it_another() {
+        use crate::battle_item_ui::{LIST_WINDOW, SPELL_SCREEN};
+        for (preset, (w, h)) in [
+            (UiLayoutPreset::Wide, (1280, 720)),
+            (UiLayoutPreset::WideLarge, (1280, 720)),
+            (UiLayoutPreset::WideLarge, (1920, 1080)),
+            (UiLayoutPreset::WideLarge, (2560, 1080)),
+        ] {
+            let frame = LayoutFrame::new(w, h, w);
+            let (o, s) = (frame.origin, frame.scale as i32);
+            let (lx, ly, lw, lh) = LIST_WINDOW;
+            let list = stage_quad(o, s, lx, ly, lw, lh);
+            let tab = stage_quad(o, s, 250, 8, 64, 20);
+            let chip = stage_quad(o, s, 200, 43, 60, 20);
+            let alone = {
+                let mut d = [chip];
+                apply_glides(preset, UiGroup::Battle, &frame, &mut [&mut d], &[]);
+                d[0].dst
+            };
+            let mut d = [list, tab, chip];
+            let held = Glide::held(SPELL_SCREEN, glide_members(&d[..2]));
+            apply_glides(preset, UiGroup::Battle, &frame, &mut [&mut d], &[held]);
+            let [list, tab, chip] = d.map(|d| d.dst);
+            assert_eq!(list.1, tab.1 + tab.3 as i32, "{preset:?} {w}x{h}");
+            assert_eq!(chip, alone, "{preset:?} {w}x{h}");
+            let margin = (SAFE_MARGIN * frame.scale as f32) as i32;
+            assert!(tab.1 >= margin, "{preset:?} {w}x{h}: {tab:?}");
+        }
+    }
+
+    /// The arts list stands between the breadcrumb trail and the command bar,
+    /// touching neither, at every size; under *Wide* it keeps its seat.
+    #[test]
+    fn the_arts_list_clears_the_trail_and_the_bar() {
+        use crate::arts_input::LIST_FRAME;
+        for (preset, (w, h)) in [
+            (UiLayoutPreset::Wide, (1280, 720)),
+            (UiLayoutPreset::WideLarge, (1280, 720)),
+            (UiLayoutPreset::WideLarge, (1920, 1080)),
+        ] {
+            let frame = LayoutFrame::new(w, h, w);
+            let (o, s) = (frame.origin, frame.scale as i32);
+            let [lx, ly, lw, lh] = LIST_FRAME;
+            let seat = stage_quad(o, s, lx, ly, lw, lh);
+            let mut d = [
+                seat,
+                stage_quad(o, s, 8, 8, 60, 20),
+                stage_quad(o, s, 8, 188, 170, 20),
+            ];
+            let held = Glide::held(LIST_FRAME, glide_members(&d[..1]));
+            apply_glides(preset, UiGroup::Battle, &frame, &mut [&mut d], &[held]);
+            let [list, trail, bar] = d.map(|d| d.dst);
+            assert!(trail.1 + trail.3 as i32 <= list.1, "{preset:?} {w}x{h}");
+            assert!(list.1 + list.3 as i32 <= bar.1, "{preset:?} {w}x{h}");
+            if preset == UiLayoutPreset::Wide {
+                assert_eq!(list, seat.dst);
+            }
+        }
+    }
+
     #[test]
     fn a_glide_between_rules_runs_from_one_place_to_the_other() {
         // A tab gliding from the command ring (the centre rule) up onto the
@@ -2265,6 +2423,7 @@ mod tests {
                 drawn: [x, y, 64, 20],
                 from: [from.0, from.1, 64, 20],
                 to: [to.0, to.1, 64, 20],
+                members: Vec::new(),
             }];
             let spec = LayoutSpec::builtin(UiLayoutPreset::WideLarge);
             let glides: &[Glide] = if glide { &glides } else { &[] };

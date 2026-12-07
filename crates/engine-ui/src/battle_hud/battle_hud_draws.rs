@@ -685,6 +685,7 @@ pub fn battle_hud_draws_for(
         let (base, hp_tint, mp_tint) = tints(slot);
         // The raise glide ([`BattleHudFrame::bar_dy`]) moves the whole plate.
         let dy = frame.bar_dy;
+        let (text_from, sprites_from) = (text.len(), sprites.len());
         plate_run(
             &mut text,
             &mut sprites,
@@ -775,6 +776,14 @@ pub fn battle_hud_draws_for(
                 );
             }
         }
+        // The bar drops out under the roster panels rising in: joined with
+        // them, it fell apart into three and followed each to its side.
+        glides.push(crate::ui_layout::Glide::held(
+            [BAR_X, BAR_Y, BAR_INTERIOR_W + 2 * PLATE_CAP_W, PLATE_H],
+            crate::ui_layout::glide_members(
+                text[text_from..].iter().chain(&sprites[sprites_from..]),
+            ),
+        ));
         popup_anchor[i] = (
             origin.0 + BAR_HP_LABEL.0 * scale,
             origin.1 + (BAR_Y + dy - 26) * scale,
@@ -922,17 +931,7 @@ pub fn battle_hud_draws_for(
             }
             let label_w = font.layout_ascii(label).advance_x as i32;
             let plate_w = interior(label_w, frame.third_tab_measured) + 2 * PLATE_CAP_W;
-            if let Some(((fx, fy), _, _)) = frame.third_tab_glide
-                && (dx, dy) != (0, 0)
-            {
-                // The record's pen is one cap right of the plate's edge.
-                let from = (fx - PLATE_CAP_W, PLAQUE_Y + fy - THIRD_TAB_RECORD_Y);
-                glides.push(crate::ui_layout::Glide {
-                    drawn: [tab_x + dx, PLAQUE_Y + dy, plate_w, PLATE_H],
-                    from: [from.0, from.1, plate_w, PLATE_H],
-                    to: [tab_x, PLAQUE_Y, plate_w, PLATE_H],
-                });
-            }
+            let (text_from, sprites_from) = (text.len(), sprites.len());
             plate_run(
                 &mut text,
                 &mut sprites,
@@ -949,6 +948,20 @@ pub fn battle_hud_draws_for(
                 PLAQUE_Y + dy + PLAQUE_CONTENT_DY,
                 ink,
             );
+            if let Some(((fx, fy), _, _)) = frame.third_tab_glide
+                && (dx, dy) != (0, 0)
+            {
+                // The record's pen is one cap right of the plate's edge.
+                let from = (fx - PLATE_CAP_W, PLAQUE_Y + fy - THIRD_TAB_RECORD_Y);
+                glides.push(crate::ui_layout::Glide {
+                    drawn: [tab_x + dx, PLAQUE_Y + dy, plate_w, PLATE_H],
+                    from: [from.0, from.1, plate_w, PLATE_H],
+                    to: [tab_x, PLAQUE_Y, plate_w, PLATE_H],
+                    members: crate::ui_layout::glide_members(
+                        text[text_from..].iter().chain(&sprites[sprites_from..]),
+                    ),
+                });
+            }
         }
     }
     if let Some(message) = banner {
@@ -1567,6 +1580,7 @@ fn begin_tab_glide(glides: &mut Vec<crate::ui_layout::Glide>, frame: &BattleHudF
         drawn: rect(dx, dy),
         from: rect(fx, fy),
         to: rect(0, 0),
+        members: Vec::new(),
     });
 }
 

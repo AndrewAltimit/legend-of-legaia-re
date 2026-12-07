@@ -78,6 +78,9 @@ use crate::{SaveMenuAtlasRects, SpriteDraw, TextDraw, text_draws_for};
 
 /// Item-list window stage rect `(x, y, w, h)` - packet-pinned.
 pub const LIST_WINDOW: (i32, i32, i32, i32) = (166, 28, 147, 136);
+/// The item window's composition at rest, stage `[x, y, w, h]`: the list and
+/// the description beside it, for the widescreen UI layout.
+pub const ITEM_SCREEN: [i32; 4] = [8, 28, 305, 136];
 /// Description window stage rect - packet-pinned.
 pub const DESC_WINDOW: (i32, i32, i32, i32) = (8, 122, 159, 42);
 /// The list kernel's content pen `WX`: placement record `0x16` (the item
@@ -547,6 +550,11 @@ pub const DESC_LINE_PITCH: i32 = 14;
 pub const SPELL_LV_TAB: ((i32, i32), i32) = ((196, 12), 43);
 /// The `MP` tab plate's glyph pen and interior width (plate x `250..=313`).
 pub const SPELL_MP_TAB: ((i32, i32), i32) = ((258, 12), 47);
+
+/// The magic window's whole composition at rest, stage `[x, y, w, h]`: the
+/// tabs' top row down to the list's foot, the description's left edge to the
+/// `MP` tab's right.
+pub const SPELL_SCREEN: [i32; 4] = [8, 8, 306, 156];
 
 /// One row of the battle magic window.
 #[derive(Debug, Clone, Copy)]

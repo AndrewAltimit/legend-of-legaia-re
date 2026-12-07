@@ -185,6 +185,9 @@ pub const AP_FILL_H: i32 = 6;
 /// style `3`) and the arts-list driver `FUN_801D3444` only rewrites its `x`
 /// (node `+0x0A`); the class-0 frame around it covers `(6, 28)..(160, 188)`.
 pub const LIST_RECT: (i32, i32, i32, i32) = (14, 36, 138, 144);
+/// The list window at rest with its 8-pixel border, stage `[x, y, w, h]`,
+/// for the widescreen UI layout.
+pub const LIST_FRAME: [i32; 4] = [6, 28, 154, 160];
 /// The list rect's `x` with the slide counter at `0`: one window left of
 /// the screen.
 pub const LIST_OFFSCREEN_X: i32 = -146;

@@ -1972,6 +1972,20 @@ landing rule's place by how far along the glide it is: it leaves where the
 ring's rule draws it, lands where the trail's does, and moves one way
 between.
 
+A glide may list its own draws (`Glide::members`): they are placed with it
+whatever crosses them, and a piece that only slides in place is held to its
+rule the same way (`Glide::held`). The active-member bar is, because it drops
+out under the roster panels rising in, and so are the item, magic and arts
+lists, which the command chips cross. Found by where they lie, the bar came
+apart into three and followed the panels to the sides, and a chip's halves
+and a list's rows traded places for the slide.
+
+The magic window is one composition with its `Lv` / `MP` tabs (the
+`spell-window` rule): it takes the larger scale where the rows above the stage
+have room for the tabs, and the stage's on a 720-line frame (`LayoutRule::fit`).
+The arts list fills the rows between the breadcrumb trail and the command
+bar, so it keeps the stage's scale at every size (`arts-list`).
+
 An edge a snap or a nudge holds to a frame line is each axis's reference
 line: every draw of the rule maps by its offset from that edge, so the edge
 lands on the line's pixel exactly and the rule's borders and glyphs keep

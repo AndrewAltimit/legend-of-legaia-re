@@ -438,7 +438,7 @@ pub fn battle_chrome_sprite_draws_and_glides(
     let hud = battle_hud_frame_draws(inputs, surface_w, surface_h);
     // The glides are a battle's alone (`battle_layout_glides`).
     let glides = if w.mode == SceneMode::Battle {
-        hud.glides
+        with_list_window_glides(inputs, (surface_w, surface_h), hud.glides)
     } else {
         Vec::new()
     };
@@ -446,35 +446,13 @@ pub fn battle_chrome_sprite_draws_and_glides(
     // The battle item window's chrome (both packet-pinned 9-slice windows
     // and the hand cursor) rides the same atlas layer as the rest of the
     // menu chrome; its breadcrumb trail is the HUD's.
-    if let (Some(rects), Some(model)) = (
-        inputs.chrome,
-        legaia_engine_battle_hud::battle_item_menu_model(w),
-    ) {
-        out.extend(crate::with_battle_item_frame_at(
-            &model,
-            crate::battle_item_window_slide(w),
-            |frame| {
-                use legaia_engine_ui::battle_item_ui as biu;
-                let bob = battle_list_hand_bob(w, biu::battle_item_hand_call(frame));
-                biu::battle_item_window_sprites(rects, frame, origin, scale, bob)
-            },
-        ));
+    if let Some(rects) = inputs.chrome {
+        out.extend(item_window_sprites(w, rects, origin, scale));
     }
     // The magic window (`0x46`): the item window's two windows, the `Lv` /
     // `MP` tabs and the hand; its breadcrumb trail is the HUD's.
-    if let (Some(rects), Some(model)) = (
-        inputs.chrome,
-        legaia_engine_battle_hud::battle_spell_menu_model(w),
-    ) {
-        out.extend(crate::with_battle_spell_frame_at(
-            &model,
-            crate::battle_spell_window_slide(w),
-            |frame| {
-                use legaia_engine_ui::battle_item_ui as biu;
-                let bob = battle_list_hand_bob(w, biu::battle_spell_hand_call(frame));
-                biu::battle_spell_window_sprites(rects, frame, origin, scale, bob)
-            },
-        ));
+    if let Some(rects) = inputs.chrome {
+        out.extend(spell_window_sprites(w, rects, origin, scale));
     }
     // The command chips sample the same blue plate 3-slice the party bar
     // does, so they ride this list rather than a second one.
@@ -577,12 +555,7 @@ pub fn arts_input_chrome_draws(
     // whose host named no learned list, or no arts-name table: an empty
     // frame is not retail's). The window outlives its entry: an ended
     // entry's list slides out.
-    let list_frame = match (chrome, world.arts_list_window()) {
-        (Some(r), Some((_, _, slide))) if world.arts_list_rows().is_some() => {
-            ai::arts_list_frame_draws(r, slide, origin, scale)
-        }
-        _ => Vec::new(),
-    };
+    let list_frame = arts_list_frame(world, chrome, origin, scale);
     // An aborted entry's chips and bar still leave under the next surface.
     let entry = world
         .arts_input_view()
@@ -974,7 +947,129 @@ pub fn battle_layout_glides(
     if inputs.world.mode != SceneMode::Battle {
         return Vec::new();
     }
-    battle_hud_frame_draws(inputs, surface_w, surface_h).glides
+    with_list_window_glides(
+        inputs,
+        (surface_w, surface_h),
+        battle_hud_frame_draws(inputs, surface_w, surface_h).glides,
+    )
+}
+
+/// The HUD builder's glides and the item, magic and arts lists' own draws, for
+/// the UI layout. The command chips leave across those windows and the third
+/// tab flies over them: joined by where they lie, a chip's halves and a
+/// list's rows traded places for the slide.
+fn with_list_window_glides(
+    inputs: &BattleScreenInputs<'_>,
+    (surface_w, surface_h): (u32, u32),
+    mut glides: Vec<legaia_engine_ui::ui_layout::Glide>,
+) -> Vec<legaia_engine_ui::ui_layout::Glide> {
+    use legaia_engine_ui::battle_item_ui as biu;
+    use legaia_engine_ui::ui_layout::{Glide, glide_members};
+    let w = inputs.world;
+    let (origin, scale) = legaia_engine_ui::pause_menu::stage_transform(surface_w, surface_h);
+    let text = list_window_text(w, inputs.font, origin, scale);
+    let Some(rects) = inputs.chrome else {
+        return glides;
+    };
+    if !w.dialogue_owns_input() {
+        let mut list = arts_list_frame(w, inputs.chrome, origin, scale);
+        if !list.is_empty() {
+            list.extend(arts_list_draws(w, inputs.font, origin, scale));
+            glides.push(Glide::held(
+                legaia_engine_ui::arts_input::LIST_FRAME,
+                glide_members(&list),
+            ));
+        }
+    }
+    let mut sprites = item_window_sprites(w, rects, origin, scale);
+    if !sprites.is_empty() {
+        sprites.extend(text.item);
+        glides.push(Glide::held(biu::ITEM_SCREEN, glide_members(&sprites)));
+    }
+    let mut sprites = spell_window_sprites(w, rects, origin, scale);
+    if !sprites.is_empty() {
+        sprites.extend(text.spell);
+        glides.push(Glide::held(biu::SPELL_SCREEN, glide_members(&sprites)));
+    }
+    glides
+}
+
+/// The Triangle arts list's window frame where it stands this frame, empty
+/// while it is down or its rows cannot be drawn.
+fn arts_list_frame(
+    world: &World,
+    chrome: Option<&SaveMenuAtlasRects>,
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<SpriteDraw> {
+    match (chrome, world.arts_list_window()) {
+        (Some(r), Some((_, _, slide))) if world.arts_list_rows().is_some() => {
+            legaia_engine_ui::arts_input::arts_list_frame_draws(r, slide, origin, scale)
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The item window's chrome and hand, empty while it is down.
+fn item_window_sprites(
+    w: &World,
+    rects: &SaveMenuAtlasRects,
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<SpriteDraw> {
+    use legaia_engine_ui::battle_item_ui as biu;
+    let Some(model) = legaia_engine_battle_hud::battle_item_menu_model(w) else {
+        return Vec::new();
+    };
+    crate::with_battle_item_frame_at(&model, crate::battle_item_window_slide(w), |frame| {
+        let bob = battle_list_hand_bob(w, biu::battle_item_hand_call(frame));
+        biu::battle_item_window_sprites(rects, frame, origin, scale, bob)
+    })
+}
+
+/// The magic window's chrome, tabs and hand, empty while it is down.
+fn spell_window_sprites(
+    w: &World,
+    rects: &SaveMenuAtlasRects,
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<SpriteDraw> {
+    use legaia_engine_ui::battle_item_ui as biu;
+    let Some(model) = legaia_engine_battle_hud::battle_spell_menu_model(w) else {
+        return Vec::new();
+    };
+    crate::with_battle_spell_frame_at(&model, crate::battle_spell_window_slide(w), |frame| {
+        let bob = battle_list_hand_bob(w, biu::battle_spell_hand_call(frame));
+        biu::battle_spell_window_sprites(rects, frame, origin, scale, bob)
+    })
+}
+
+/// The item and magic windows' text.
+struct ListWindowText {
+    item: Vec<TextDraw>,
+    spell: Vec<TextDraw>,
+}
+
+fn list_window_text(
+    w: &World,
+    font: &legaia_font::Font,
+    origin: (i32, i32),
+    scale: u32,
+) -> ListWindowText {
+    use legaia_engine_ui::battle_item_ui as biu;
+    let blink = crate::pause_screens::list_arrows_blink(Some(w));
+    ListWindowText {
+        item: legaia_engine_battle_hud::battle_item_menu_model(w).map_or_else(Vec::new, |m| {
+            crate::with_battle_item_frame_at(&m, crate::battle_item_window_slide(w), |frame| {
+                biu::battle_item_window_text(font, frame, blink, origin, scale)
+            })
+        }),
+        spell: legaia_engine_battle_hud::battle_spell_menu_model(w).map_or_else(Vec::new, |m| {
+            crate::with_battle_spell_frame_at(&m, crate::battle_spell_window_slide(w), |frame| {
+                biu::battle_spell_window_text(font, frame, blink, origin, scale)
+            })
+        }),
+    }
 }
 
 /// The battle overlay's text list, in surface pixels: in a battle the HUD
