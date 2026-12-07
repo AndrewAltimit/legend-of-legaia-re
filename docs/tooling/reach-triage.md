@@ -1928,7 +1928,7 @@ row missed - see below.
 
 | gate | rows | what has to happen |
 |---|---|---|
-| a pose `>= 6` on battle actor slot `>= 8` | `801db9c4` | `FUN_801D5854`'s invalid-slot guard (`0x801D58C8..0x801D58E8`: `sltiu v0,s4,0x6` then `sltiu v0,s5,0x8`, and only when both fail `li s4,0x9` + `jal 0x801DB9C4`). A pose request for a slot the eight-seat pointer table does not hold; no member issues one, and whether a shipped formation can is not established |
+| a pose `>= 6` on battle actor slot `>= 8` | `801db9c4` | `FUN_801D5854`'s invalid-slot guard (`0x801D58C8..0x801D58E8`: `sltiu v0,s4,0x6` then `sltiu v0,s5,0x8`, and only when both fail `li s4,0x9` + `jal 0x801DB9C4`). The Item band issues it: states `0x3F` / `0x40` pass the stacked target byte, which is a group code (`8` / `9`) for an all-target item such as Healing Bloom |
 
 **The Master-course gate closed on the other raiser.** `801dbc30` needs bit
 `0x200` of the special word in a command ring a member opens. The dome's Master

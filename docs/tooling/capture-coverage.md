@@ -29,7 +29,7 @@ disc is missing.
 
 ## What counts as covered
 
-Two tiers, per item:
+Three tiers, per item:
 
 - **held** - some corpus state made on a retail disc shows the item. A state
   with a `resident_patch` ([the ratchet](retail-compare.md#the-ratchet))
@@ -37,6 +37,11 @@ Two tiers, per item:
 - **scored** - that state is in
   [`retail-compare-baseline.json`](../../scripts/ci/retail-compare-baseline.json)
   with an `image` channel, so the corpus median already measures it.
+- **filmed** - a film of the action sets (`seru`, `enemy`, `strike`, `arts`, `item` under
+  [`scripts/ci/film-sets/`](../../scripts/ci/film-sets/)) plays the item, so its motion,
+  pacing and sound are measured and not one instant of it. It applies to the attack, cast,
+  art, item and module rows, and the report lists what has no film beside what has no
+  state.
 
 A held item that is not scored is a capture the corpus cannot yet seed: its
 class is one the [seeding model](retail-compare.md#the-corpus) does not reach,
@@ -53,6 +58,8 @@ or its frame is a fade.
 | enemy magic attacks | the distinct ids of the row above | as above, any monster |
 | player casts | the named summon-band spells `0x81..=0xA0` of the [spell table](../formats/spell-table.md) | a party seat acts with that id queued, category `1` or `2` |
 | party strikes | each character's direction chain and Hyper Art | a party seat in the attack band, category `3`: the first queued byte a swing (`0x0C..=0x0F`, a chain) or the Hyper Art starter (`0x1A`) |
+| party arts | every Regular, Hyper, Super and Miracle Art of the three characters | a party seat in the attack band holds the art in its action queue; a Super or Miracle Art is named by its replaced queue |
+| battle items | every item the battle item window can use | a party seat acts with category `1` and that item id |
 | cast modules | the slot-B images PROT `0903..=0966` | an acting cast pages the module ([below](#which-module-a-cast-pages)) |
 | mode classes | the corpus classes | a state of the class |
 | menu screens | every player-reachable id of the [sub-screen table](../subsystems/save-screen.md#sub-screen-function-pointer-table), the title family (word clear) and the map display (game mode `0x0D`) | a menu state's sub-screen word `DAT_801E46A4` |
@@ -155,7 +162,8 @@ Party strikes are the census's thinnest dimension and where a harvest finds
 the most new reading: a command ring with `LEGAIA_PARTY_ARTS` set (per seat, a
 `,` list of arts as art-data tokens, `1` Left, `2` Right, `3` Down, `4` Up, cycled
 over the rounds) takes Attack, enters the art and commits, and each seat's strike
-loop `0x1E` is captured at `LEGAIA_PARTY_HOLDS` vsyncs in. `LEGAIA_MONSTER_TOUGH=1`
+loop `0x1E` is captured at `LEGAIA_PARTY_HOLDS` vsyncs in. `LEGAIA_PARTY_ONLY=1` saves
+no monster action, so the capture budget goes to the arts. `LEGAIA_MONSTER_TOUGH=1`
 restores the monsters at each round prompt so a fight outlasts the list, and
 `LEGAIA_PARTY_TRACE=1` writes `party_trace.csv` (state, cursor, committed and staged
 clip, close-up accumulator, yaw) per vsync of a party's attack chain. The states

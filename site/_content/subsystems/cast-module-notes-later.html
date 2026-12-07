@@ -148,6 +148,8 @@
   </ol>
   <p>The port draws the verdict at the arming seam, the module's first tick, from the world <code>rand()</code> stream (<code>World::ultimate_rave_verdict</code> over <code>ultimate_rave_kill_verdict</code>), raises the cue it picks (<code>ultimate_rave_cue</code>) there, and lands the kill on arm 10's pass.</p>
   <p>The head-cue census reads <code>0x189</code> for 0924 because the scan takes the kill path's literal; a missed roll plays <code>0x18A</code>.</p>
+  <p><strong>The exit.</strong> Arm 10's pass clips the creature at the floor (<code>0x801F7668</code>) and arm 11 sinks it through. Past arm 11's countdown (<code>0x801F77C8</code>) the module clears the stage byte <code>ctx[+0x278]</code>, closes the caption and zeroes the yaw counter <code>ctx[+0x6DA]</code>, so the backdrop stays black until the creature is gone and the closing shot frames the caster from yaw <code>0</code>.</p>
+  <p>Both flutes keep the Item category while they cast, with the queue head swapped for the spell id, so a HUD that reads module captions for Magic alone shows none of theirs.</p>
 
   <h4 id="measured-against-retail">Measured against retail</h4>
   <p>Measured against the cast-sequence oracle's retail captures (<code>0x90</code>, <code>0x94</code>, <code>0x99</code> on seat 3), every arm retail runs at a frame step of <code>1</code> to <code>3</code> matches the table within a battle frame.</p>
@@ -337,7 +339,8 @@
   <p><strong>With the byte clear, the party flees.</strong> The arm:</p>
   <ul class="bullets">
     <li>stages the party's flee, the run band's staging: members walk off at facing <code>0x800</code>, the group re-centred on <code>(0, 0x400)</code>. Where the run band halves <code>x</code> and quarters <code>z</code> by arithmetic shift, rounding down, the flute divides toward zero (<code>0x801F7480..0x801F74B4</code>);</li>
-    <li>sets the reverse-angle camera;</li>
+    <li>sets the reverse-angle camera (<code>0x801F78C8</code>), after the arm's own far shot and so the one that stands;</li>
+    <li>raises the escape line and sends the actor plaque out (<code>0x801F7900..0x801F7910</code>);</li>
     <li>floors live HP at <code>1</code>;</li>
     <li>stores <code>ctx[7] = 0x65</code> with <code>ctx[+0x6D8] = 0x3C</code> and the escape outcome, so the action SM leaves the summon band for the run band's wait and then the escape teardown.</li>
   </ul>

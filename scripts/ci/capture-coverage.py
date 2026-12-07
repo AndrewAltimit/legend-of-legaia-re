@@ -203,11 +203,13 @@ class Coverage:
 
 
 def read_films():
-    """Each committed film as `(name, args)`: its state, and the spell and the
-    caster it injects."""
+    """Each committed film as `(name, args)`: its state, and the caster with
+    the spell, item or Spirit turn it injects."""
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--state")
     ap.add_argument("--spell", type=lambda v: int(v, 0))
+    ap.add_argument("--item", type=lambda v: int(v, 0))
+    ap.add_argument("--spirit", action="store_true")
     ap.add_argument("--caster", type=int, default=255)
     for stem in ACTION_FILM_SETS:
         path = FILM_SETS / f"{stem}.txt"
@@ -385,8 +387,9 @@ def build(census: dict, baseline: dict) -> dict:
             mo.cover(mid, lab, sco)
         cover_action(b, lab, sco)
 
-    # A film plays the action its line injects (`--spell` on `--caster`), or the
-    # one its state holds (`--physical`).
+    # A film plays the action its line injects (`--spell` on `--caster`, or a
+    # party member's `--item`), or the one its state holds (`--physical`).
+    flute_spell = {item: spell for spell, item in FLUTE_CASTS.items()}
     by_label = {s["label"]: s for s in retail}
     unread = []
     for name, film in read_films():
@@ -400,6 +403,11 @@ def build(census: dict, baseline: dict) -> dict:
             ids = b["monster_ids"]
             b = dict(b, band="magic", category=2, queued_action=film.spell,
                      active_monster=ids[seat] if 0 <= seat < len(ids) else None)
+        elif film.item is not None:
+            b = dict(b, band="spirit", category=1, active_monster=None,
+                     queued_action=flute_spell.get(film.item, film.item))
+        elif film.spirit:
+            continue
         cover_action(b, film.state, False, film=name)
     for d in (ea, es, pc, pa, ps, it, cm):
         d.has_films = True

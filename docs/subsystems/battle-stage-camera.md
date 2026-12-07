@@ -1369,6 +1369,24 @@ reads `0x50` on that pass, and turned to the caster a pass early: on
 retail's from `0x50` to the band's end. `battle_cam_inputs::spirit_band_framed_slot` keeps
 the patient for the pass that ran `0x40` and stored `0x50`. Grade `disassembly` + `capture`.
 
+#### An all-target item frames the group
+
+`0x3F` and `0x40` pass the target byte through unchecked, so an all-ally or all-enemy item
+hands `FUN_801D5854` a group code. The routine's guard turns case 6 on an actor `>= 8` into
+case 9 (`0x801D58C8..0x801D58F0`), and case 9 sends the codes `8` and `9` to an arm of
+their own (`0x801D6EF4..0x801D6F60`):
+
+- the focus is the row's centroid off `FUN_801DCEAC`;
+- TR y is `0x300` and raw TR z three times the row's extent (floored at `0x400`);
+- pitch is `0x20`, yaw `0x800` less the acting seat's facing;
+- the tween runs `0xE` frames, case 9's length, not case 6's `0xC`.
+
+The port is `battle_cam_script::GroupFraming`, held to the retail code by
+`the_group_framing_is_retails` in
+[`battle_framing.rs`](../../crates/retail-exec/tests/battle_framing.rs). Grade
+`disassembly`, with the Healing Bloom film of
+[`item.txt`](../../scripts/ci/film-sets/item.txt) as its capture.
+
 `player_steal_skeleton_pre` (`0x1E`) reads case 7's tween targets;
 `player_steal_skeleton_banner` (`0x20`, the skeleton on its knockdown at HP
 `0`) reads case 8's death re-frame at the ramp cap.

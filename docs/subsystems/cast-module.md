@@ -3540,7 +3540,9 @@ Arm 8 of `FUN_801F6A00` carries the outcome. With the no-escape byte
 members walk off at facing `0x800`, the group re-centred on `(0, 0x400)`; where
 the run band halves `x` and quarters `z` by arithmetic shift, rounding down,
 the flute divides toward zero, `0x801F7480..0x801F74B4`), the
-reverse-angle camera, live HP floored at `1`, and stores `ctx[7] = 0x65` with
+reverse-angle camera (`0x801F78C8`, armed after the arm's own far shot and so the one
+that stands), the escape line and the plaque's exit (`FUN_801D8DE8(0x43, 0)` /
+`(0x44, 1)`, `0x801F7900..0x801F7910`), live HP floored at `1`, and stores `ctx[7] = 0x65` with
 `ctx[+0x6D8] = 0x3C` and the escape outcome, so the action SM leaves the
 summon band for the run band's wait and then the escape teardown. On a
 scripted fight none of that runs, except the arm's **round tail**, which runs
@@ -3606,6 +3608,17 @@ arming seam - the module's first tick - from the world `rand()` stream
 the cue it picks (`ultimate_rave_cue`) there, and lands the kill on arm 10's
 pass. The head-cue census reads `0x189` for 0924 because the scan takes the
 kill path's literal; a missed roll plays `0x18A`.
+
+Its exit is three stores. Arm 10's pass clips the creature at the floor
+(`sh v0,0x42(v1)` at `0x801F7668`) and arm 11 sinks it through, `+0x36 += 4 * step`. Past
+arm 11's countdown (`bgtz` at `0x801F77C8`) the module clears the stage byte
+`ctx[+0x278]`, closes the caption and zeroes the yaw counter `ctx[+0x6DA]`
+(`0x801F77E0..0x801F77E8`), so the backdrop stays black until the creature is gone and
+the Done band frames the caster from yaw `0`.
+
+Both flutes keep the Item category while they cast: the seed arm swaps the queue head
+for the spell id ([the summon override](battle-action.md#the-item-arms-summon-override)),
+so a HUD that reads module captions for category `2` alone shows none of theirs.
 
 | PROT | word | drain | gate shapes beyond the plain countdown |
 |---|---|---|---|

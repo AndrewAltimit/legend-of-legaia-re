@@ -338,6 +338,9 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
     <dt class="rpe-evidence">Evidence</dt><dd>With the hold, that film&rsquo;s first Done-band pair reads <code>.980</code>; without it, <code>.668</code>.</dd>
   </dl>
 
+  <h3 id="an-all-target-item-frames-the-group">An all-target item frames the group</h3>
+  <p>The item band hands the camera its target byte unchecked, so a Healing Bloom asks it to frame &ldquo;seat&rdquo; 8, the code for the whole party. The routine turns that into case 9 (<code>0x801D58C8..0x801D58F0</code>), which has an arm for the two group codes (<code>0x801D6EF4..0x801D6F60</code>): it looks at the middle of the row from three times the row&rsquo;s width, pitch <code>0x20</code>, half a turn off the user&rsquo;s facing, and gets there in <code>0xE</code> frames. The port is <code>GroupFraming</code>, held to the retail code by a differential test.</p>
+
   <h3>The two-shot lets go of its pull-in a pass late</h3>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>A monster&rsquo;s two-shot (case 7) pulls in close while a byte in the battle context says its strike clip is a solo one. The strike band&rsquo;s tail clears that byte once the monster leaves the clip, but the framing call earlier in the same pass has already read it, so the release starts on the pass after.</dd>

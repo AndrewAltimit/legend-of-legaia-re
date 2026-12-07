@@ -126,7 +126,8 @@ Flags worth knowing:
 | Flag | Effect |
 |---|---|
 | `--caster <seat>` | Seat whose queued action is rewritten (default `0`; `255` = whichever party seat acts first). A seat `>= 3` is a monster: the engine side then seeds `LEGAIA_BATTLE_MONSTER_CAST` |
-| `--target <seat>` | Target seat (default `3`) |
+| `--target <seat>` | Target seat (default `3`); `8` is the whole party, `9` every monster |
+| `--item <id>` / `--spirit` | Film a party member's battle item or Spirit turn instead of a spell: the probe writes category `1` or `4` and the commit clip `+0x1E7`, and the engine seeds the same action ([item films](#item-and-spirit-films)) |
 | `--every <n>` | Retail vsyncs between frames (default `2`; the engine records every tick) |
 | `--battle-end <vsyncs>` | Both sides: film through the battle's end and this many vsyncs of the field after it ([the battle-end films](#the-battle-end-films)). Retail records on the breakpoint core, and `--tail` is the cap (`3000` by default here) |
 | `--end-presses <spec>` | With `--battle-end`, both sides: `<anchor>+<vsyncs>:<BUTTON>[:<hold>]` presses, comma separated, each counted from `s` (the end signal), `r` (the results frame), `x` (the battle's exit) or `f` (the field's first vsync) |
@@ -188,7 +189,8 @@ Flags worth knowing:
 | `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>` (engine child) | The recording drive's seek into the first `summon.dat` slot; the driver passes `0` ([the side-band read](#the-side-band-reads-seek)), `--engine-env` overrides it |
 | `LEGAIA_CAST_SEQ_EXE=<path>` (environment) | Score another `legaia-engine` build (a before / after pair) without rebuilding the tree's |
 | `LEGAIA_PRESS_UNTIL=<vsync>` (environment) | Retail: tap CROSS through the party's command input until this vsync (default `600`). A three-member party or a long opening needs more before the monster's turn comes round |
-| `LEGAIA_PARK=<vsyncs>` (environment) | Retail: how long the action state and the module phase may stand still before the probe calls the cast parked and quits (default `900`). Fatal Decision's arm 6 holds its wheel for `1202` vsyncs with no button, so its recording needs `1500` |
+| `LEGAIA_PARK=<vsyncs>` (environment) | Retail: how long the action state and the module phase may stand still before the probe calls the cast parked and quits (default `900`). Fatal Decision's arm 6 holds its wheel for `1202` vsyncs with no button, so its recording needs `1500`. A `--physical` film defaults to `2400`: a Miracle Art stands past `900` |
+| `LEGAIA_FILM_LIBRARY=<dir>` (environment) | Both sides: a save library other than `saves/library`, for a state not yet registered there. It must hold every state the batch names |
 | `LEGAIA_POKE32=addr=value,...` (environment) | Retail only: words the probe writes at the inject. A capture-class module that forks its choreography off RAM rather than the action id needs it: PROT 0946's arm 0 takes Big Wave's branch only while the caster's latch `0x801C8FE0 + (seat + 1) * 4` is set, so a seat-0 cast of `0x56` needs `0x801C8FE4=1` and otherwise records Call Wave |
 
 <a id="a-traced-recording-is-not-a-scoring-recording"></a>
@@ -3303,8 +3305,6 @@ corpus scores it in.
   runs its module phases `0..6` and then leaves for `0x22` and the game-over
   flow `0x3C`, so the probe reports a park and there is nothing to pair. A film
   of it needs a state whose party outlives the cast.
-- **An item cast (the flutes) is not injectable.** The probe writes category
-  `2` (Magic). An item summon needs the item category and its own id space.
 - **A cast longer than `LEGAIA_MAX_SHOTS` (default `1500` grabs) is cut.** At
   `--every 2` that is 3000 vsyncs: the closing arms of Meta and Ozma carry no
   pairs. Set the variable higher to score them.
@@ -3312,6 +3312,26 @@ corpus scores it in.
   spell rolls a capped hit
   ([battle-formulas](../subsystems/battle-formulas.md#a-spell-the-caster-has-not-learned)),
   and the engine mirrors it, so popups match but read `9999`.
+
+## Item and Spirit films
+
+```bash
+scripts/ci/cast-sequence.py --item 0x7A --target 8 --party-hp 900 --caster 1 \
+    --state battle_jou_party_vahn_power_punch_open
+scripts/ci/cast-sequence.py --spirit --state party_basic_attack_vs_gobu_gobu --caster 0 --target 0
+```
+
+The set is [`film-sets/item.txt`](../../scripts/ci/film-sets/item.txt). An item runs the band
+`0x3C..0x40`, a Spirit turn `0x46..0x48`, and a flute (`0x98`, `0x99`) the summon band with
+its own module. Three traps:
+
+- **The target must be seated and alive.** `--target` is retail's numbering; an item aimed
+  at an empty party seat films the band with nobody in it.
+- **A healing item needs a wound.** `--party-hp` cuts the party so the readout has
+  something to count up.
+- **A flute's sparks are drawn from `rand()`.** The Spikefish's anger marks and rays land
+  elsewhere on each side, so its arms 7 and 8 read `.48` to `.69` with camera, creature and
+  cues all matching.
 
 ## A monster cast from any battle state
 

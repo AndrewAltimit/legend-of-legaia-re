@@ -51,7 +51,7 @@
   </dl>
 </section>
 
-<section class="doc-section" id="running-it" data-doc="running-it">
+<section class="doc-section" id="running-it" data-doc="running-it,item-and-spirit-films">
   <h2>Running it</h2>
 <pre><code># first run: retail capture (an emulator run, a few minutes), engine seed, engine run, score
 scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
@@ -70,6 +70,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
     <tbody>
       <tr><td><code>--caster</code> / <code>--target</code></td><td>The seat whose queue is rewritten and the seat it aims at. A caster seat of 3 or more is a monster.</td></tr>
       <tr><td><code>--monster-pick</code></td><td>Write a monster's cast where its AI pick returns, so any battle state that reaches the monster's turn records any spell it owns a clip for.</td></tr>
+      <tr><td><code>--item</code>, <code>--spirit</code></td><td>Film a battle item (the flutes included) or a Spirit turn instead of a spell. The target must be seated and alive; <code>--party-hp</code> gives a healing item a wound to heal.</td></tr>
       <tr><td><code>--physical</code></td><td>Film the strike a harvested state already holds instead of injecting a cast; <code>--strike-deal</code> stands the engine on retail's hand.</td></tr>
       <tr><td><code>--hit-trace</code></td><td>Log the <code>rand()</code> seed word every melee hit draws from on the retail side (breakpoint core), at the head of the strike kernel's hit body; <code>--strike-deal</code> then deals those words, blocked swings included. A cast whose hits are the melee kernel's (Astral Slash's four-beat clip) takes the words alone. The same run writes each landed hit's damage roll (its inputs and both rolled sides) to <code>damage.csv</code>, and traced words go out in hit order, not by vsync, since retail's vsyncs count slow frames the engine does not run.</td></tr>
       <tr><td><code>--retail-steps</code></td><td>Run the engine on the recording's own frame steps, a disclosed harness seat that takes the frame's cost out of what is left.</td></tr>
@@ -412,7 +413,8 @@ scripts/ci/battle-end-films.py --out &lt;dir&gt; --propose /tmp/be.json</code></
       <li><strong>The cast starts from the first prompt.</strong> Ground pairs and facings carry over (an earlier actor leaves its seat turned, and the range law measures a target by its turned body point: unturned, Gala stood out of Xain&rsquo;s reach and Bloody Horns skipped its walk-in); status, HP already lost and the camera history an earlier action left do not, so the frames before the module owns the camera can part on framing alone.</li>
       <li><strong>Damage and <code>rand()</code> are not aligned</strong> unless <code>--rand-at</code> holds the stream on one key or <code>--rand-track</code> on every band pass, so popups and HP readouts can differ.</li>
       <li><strong>The target has to suit the spell.</strong> A heal aimed at a monster parks the module; the probe quits on a park and the driver reports it.</li>
-      <li><strong>An item cast (the flutes) is not injectable</strong>, and a cast longer than the grab cap is cut unless the cap is raised.</li>
+      <li><strong>A cast longer than the grab cap is cut</strong> unless the cap is raised.</li>
+      <li><strong>A flute's sparks are random.</strong> The Spikefish's anger marks and rays land elsewhere on each side, so its last arms score low with camera, creature and cues all matching.</li>
       <li><strong>A stage&rsquo;s cyclers and scrollers are seated on retail&rsquo;s clock.</strong> The seat gives a mode-3 cycler the state&rsquo;s adds, rates, program position and capture and runs it on to the recording&rsquo;s cast begin, and rolls each seeded scroller rect on by the vsyncs between the state and the recording&rsquo;s first row, so the evolved Cort&rsquo;s flame-streak backdrop matches retail&rsquo;s through Doomsday (B6 <code>.990</code> on retail&rsquo;s steps).</li>
       <li><strong>A physical film seats the state&rsquo;s body pairs on the gate.</strong> A capture module&rsquo;s arm frames its shot on the caster&rsquo;s stored body pair, which the replay&rsquo;s own pose decode stood elsewhere (Ogre&rsquo;s Power Charge <code>.953</code> to <code>.989</code>).</li>
     </ul>
