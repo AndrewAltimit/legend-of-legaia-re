@@ -479,7 +479,7 @@ impl World {
         // clip's read span runs the frame on the CD interrupt path
         // (`FUN_8005DAB0`) once the stream is up, and an arm table's step
         // stands in for a cost the world cannot price.
-        let price = |poly: Option<u16>, work: u16, work_line: u16| -> (Option<u16>, u16) {
+        let price = |poly: Option<u16>, work: u16, work_line: u16| -> (Option<u16>, u16, u16) {
             let poll_wait = self.audio.battle_xa_poll_wait;
             let loaded =
                 xa_passes.map(|n| match (poly, self.toggles.battle_cd_timing, poll_wait) {
@@ -549,7 +549,23 @@ impl World {
                     // Mednafen's polls take their own share of a frame priced
                     // on its own clock. A frame off the state table stands on
                     // PCSX-Redux's, which a console's share reads nearer.
-                    (Some(_), CdTiming::Mednafen, _) if console_clock && n > 0 => {
+                    //
+                    // A shout's open where its seek ends, inside the cue's
+                    // own pass, and end part way into the last
+                    // (`World::time_arts_voice_seek`).
+                    (Some(_), CdTiming::Mednafen, Some(wait)) if console_clock => {
+                        use legaia_engine_battle_loop::frame_clock as fc;
+                        let c = fc::xa_partly_polled_cost(
+                            wait,
+                            work,
+                            legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost,
+                        );
+                        let left = (u32::from(self.audio.battle_xa_load_frames)
+                            * fc::HBLANKS_PER_VSYNC)
+                            .saturating_sub(u32::from(self.audio.battle_xa_load_short));
+                        fc::xa_poll_tail_cost_hblanks(left, work, c)
+                    }
+                    (Some(_), CdTiming::Mednafen, None) if console_clock && n > 0 => {
                         legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost(work)
                     }
                     _ => legaia_engine_battle_loop::frame_clock::xa_stream_pass_cost(
@@ -563,7 +579,8 @@ impl World {
                 (Some(step), None) => cost_of_step(step),
                 _ => loaded.unwrap_or(work),
             };
-            let cost = match self.battle.drawn_table_cost {
+            let cpu = cost;
+            let cost = match self.battle.waited_table_cost {
                 // Mednafen's GPU draws at a cost, and its entry is the wait's
                 // where the table outlasts the CPU (`max(cpu, gpu)`). Its arm
                 // tables are recorded steps and hold it already.
@@ -580,9 +597,11 @@ impl World {
             } else {
                 cost
             };
-            (loaded, cost)
+            (loaded, cpu, cost)
         };
-        let (loaded, cost) = price(poly, work, work_line);
+        let (loaded, cpu, cost) = price(poly, work, work_line);
+        self.battle.frame_cpu_cost = cpu;
+        self.battle.waited_table_cost = self.battle.drawn_table_cost;
         // A sweep pass ahead of the stage load draws nothing the census
         // counts as retail does: no stage, no bodies and no HUD are up until
         // the loader's pass (`World::tick_battle_ambient`). The camera has
@@ -829,6 +848,25 @@ impl World {
         if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
             self.battle.floor_clip_walk = prims;
         }
+    }
+
+    /// Vsyncs into its frame the pass just priced drains its sound ring: the
+    /// frame driver `FUN_80016B6C` drains at its head, behind the frame's work
+    /// and ahead of the GPU's wait (`0x80016BD4`, `jal 0x800173BC` at
+    /// `0x8001703C`), so a cue keys where the work ends. On Mednafen's timing
+    /// alone, whose clock the comparison hears; a play host keys a cue with
+    /// the picture it shows on the same tick.
+    ///
+    /// REF: FUN_80016B6C
+    pub fn battle_ring_drain_vsyncs(&self) -> Option<u8> {
+        use legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC;
+        if self.mode != legaia_engine_mode::mode::SceneMode::Battle
+            || !self.toggles.battle_mednafen_gpu_wait()
+        {
+            return None;
+        }
+        let into = u32::from(self.battle.frame_cpu_cost) / HBLANKS_PER_VSYNC;
+        Some(into.clamp(1, u32::from(self.battle_frame_step().max(1))) as u8)
     }
 
     /// Note the GPU's wait over the battle frame the host just drew, in
@@ -1333,6 +1371,9 @@ impl World {
             .is_some_and(|(_, state)| self.battle_frame_step_seed_holds(state))
         {
             self.battle.pending_frame_step = None;
+            // A held step prices no pass: its rung stands in.
+            self.battle.frame_cpu_cost =
+                legaia_engine_battle_loop::frame_clock::cost_of_step(self.battle_frame_step());
             self.battle
                 .frame_clock
                 .retime_span(self.clock.display_frames, 0);
@@ -4152,7 +4193,7 @@ mod tests {
                 grid_cells: Some(117),
                 ..Default::default()
             });
-            w.battle.drawn_table_cost = gpu;
+            w.battle.waited_table_cost = gpu;
             if clip {
                 w.audio.battle_xa_busy_frames = 200;
                 w.audio.battle_xa_load_frames = 200;
@@ -4174,6 +4215,24 @@ mod tests {
             price(CdTiming::Mednafen, true, None, true),
             mednafen_poll_cost(own)
         );
+    }
+
+    /// A pass waits on the table built before the one its census counted.
+    #[test]
+    fn a_pass_waits_on_the_table_before_its_own() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.toggles.battle_gpu_cost_step = true;
+        w.party.party_count = 1;
+        w.battle_ctx.action_state = 0x1E;
+        let mut costs = Vec::new();
+        for table in [900, 20, 20] {
+            w.note_drawn_table_cost(table);
+            w.push_frame_cost(None);
+            costs.push(w.battle.push_diag.0);
+        }
+        assert_eq!(costs[1], 900, "{costs:?}");
+        assert!(costs[0] < 900 && costs[2] < 900, "{costs:?}");
     }
 
     /// On a console the clip's stop watch takes a sixteenth of the CPU: the

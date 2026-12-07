@@ -8,7 +8,8 @@ hblanks to the CPU's end of frame) and `gp+0x3AC` (after `DrawSync`, the ring's 
 the ring's newest entry, the GPU draw-time model (`gpu_cost.py`) of the table the GPU
 was handed last (`*_drawn`) and of the one the CPU builds (`*_cur`), in hblanks (`gpu_*` +
 `dma_*` on DuckStation's costs, `med_*` the whole wait on mednafen's own rules), and the
-CPU's PC and `ra` at the frame boundary. Numbers only: it changes nothing and gates
+CPU's PC and `ra` at the frame boundary, with the clip sequencer's state word and the CD
+controller's counters (`PSRCounter`, the cycles its drive state has left). Numbers only: it changes nothing and gates
 nothing. Steps the emulator as `drive-timeline.py` does (advance-frame and save-state
 keys through xdotool on a private Xvfb).
 
@@ -50,10 +51,16 @@ def row(path, image=None):
     cx = ctx & 0x1FFFFF
     pi = b.find(bytes([9]) + b'BACKED_PC'); pc = struct.unpack_from('<I', b, pi + 10 + 4)[0] if pi >= 0 else 0
     gi = b.find(bytes([3]) + b'GPR'); ra = struct.unpack_from('<I', b, gi + 4 + 4 + 31 * 4)[0] if gi >= 0 else 0
+    cdc = max(b.find(b'CDC'), 0); var = lambda k: audio_pcm.mednafen_var(b, k, cdc)
+    s32 = lambda v: v - (1 << 32) if v is not None and v >= 1 << 31 else v
     return dict(vsync=u32(ram, 0x8007A894), frame=u32(ram, 0x8007B798), st7=ram[cx + 7], phase=ram[cx + 0x279],
                 party=ram[cx], step=scr[0x393], cpu=u32(ram, 0x8007B6C0), tot=u32(ram, 0x8007B6C4), newest=newest,
                 gpu_drawn=g[0], dma_drawn=g[1], polys_drawn=g[2], gpu_cur=g[4], dma_cur=g[5], polys_cur=g[6],
-                med_drawn=g[3], med_cur=g[7], pc=hex(pc), ra=hex(ra))
+                med_drawn=g[3], med_cur=g[7], pc=hex(pc), ra=hex(ra),
+                # The CD: the clip sequencer's state `gp+0x928` and the drive's own counters.
+                xa=u32(ram, 0x8007BC40), drive=s32(var('DriveStatus')), psr=s32(var('PSRCounter')),
+                cmd=var('PendingCommand'), cmd_phase=var('PendingCommandPhase'), cmd_left=s32(var('PendingCommandCounter')),
+                head=var('CurSector'), target=var('SeekTarget'), mode=var('Mode'))
 
 def main():
     ap = argparse.ArgumentParser()

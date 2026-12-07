@@ -1330,6 +1330,13 @@ pub const fn arts_shout_window_hblanks(wait: u32, span: u16) -> u32 {
     wait + ARTS_SHOUT_READ_TAIL_HBLANKS + (span as u32 * ARTS_SHOUT_SPAN_MILLI_HBLANKS + 500) / 1000
 }
 
+/// Hblanks into a pass that its anim commit reaches the voice site on a
+/// console's clock, outside the commit's `"ME"` decode: the retail
+/// interpreter's clock at the clip player's `CdlSetloc` on the steal's two
+/// shout commits (`178185` and `176776` cycles of the pass, `135123` of them
+/// the decode, `retail-exec frame-cost --frame-image --console-clock --marks`).
+pub const COMMIT_VOICE_HBLANKS: u32 = 20;
+
 /// What a frame an arts shout's polls load costs over the work of the same
 /// pass unloaded, in thousandths. The same two recordings' fully polled
 /// frames run `1851..1930` hblanks (eight vsyncs) where the passes beside the

@@ -1090,6 +1090,13 @@ pub struct BattleState {
     /// while `WorldToggles::battle_gpu_cost_step` is up. `None` before the
     /// first such frame.
     pub drawn_table_cost: Option<u16>,
+    /// [`Self::drawn_table_cost`] as the last priced pass found it: the table
+    /// a pass waits on. The census prices a pass on the frame drawn last, so
+    /// the table the GPU was drawing while that frame was built is the one
+    /// before it.
+    pub waited_table_cost: Option<u16>,
+    /// The last priced pass's CPU share of its cost, the GPU's wait out.
+    pub frame_cpu_cost: u16,
     /// The polygons the table the host drew last links
     /// (`World::note_drawn_polys`), which a pass prices its work from while
     /// `WorldToggles::battle_poly_frame_cost` is up. `None` before the first
@@ -2242,6 +2249,8 @@ impl BattleState {
             film_cost_ring: None,
             frame_cost_step: crate::frame_clock::DEFAULT_BATTLE_FRAME_STEP,
             drawn_table_cost: None,
+            waited_table_cost: None,
+            frame_cpu_cost: 0,
             frame_cost_state: None,
             frame_work: 0,
             drawn_polys: None,

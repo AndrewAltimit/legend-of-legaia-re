@@ -139,7 +139,9 @@ impl World {
     /// REF: FUN_8004DA00, FUN_8003D53C
     fn time_arts_voice_seek(&mut self, char_id: u8, (busy, queued): (bool, usize)) {
         use legaia_engine_battle_loop::frame_clock as fc;
-        if self.toggles.battle_cd_timing != fc::CdTiming::PcsxRedux {
+        let mednafen = self.toggles.battle_console_frame_cost
+            && self.toggles.battle_cd_timing == fc::CdTiming::Mednafen;
+        if self.toggles.battle_cd_timing != fc::CdTiming::PcsxRedux && !mednafen {
             return;
         }
         let Some(cue) = self
@@ -152,6 +154,10 @@ impl World {
             return;
         };
         let (clip, duration) = cue;
+        if mednafen {
+            self.time_mednafen_shout(char_id, clip, duration);
+            return;
+        }
         let parked = !busy && clip == u32::from(char_id.wrapping_sub(1)) * 2;
         let wait = if parked {
             fc::ARTS_SHOUT_PARKED_POLL_HBLANKS
@@ -180,5 +186,33 @@ impl World {
             self.audio.battle_xa_load_frames = window;
             self.audio.battle_xa_retail_left = window;
         }
+    }
+
+    /// [`Self::time_arts_voice_seek`] on Mednafen's drive: the commands that
+    /// load the frame open inside the cue's own pass, where the clip's
+    /// `CdlSeekL` from the parked bank completes, and end at the `Pause` past
+    /// its last sector
+    /// (`battle_cd_drive::mednafen_clip_open_cycles`, `mednafen_clip_load_cycles`).
+    ///
+    /// REF: FUN_8003D53C, FUN_8003D764
+    fn time_mednafen_shout(&mut self, char_id: u8, clip: u32, duration: u32) {
+        use legaia_engine_battle_loop::frame_clock as fc;
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let hblanks = |cycles: u64| (cycles * 10 / 21_526) as u32;
+        let Some(to) = cd::clip_lba(clip) else {
+            return;
+        };
+        let from = cd::clip_lba(u32::from(char_id.wrapping_sub(1)) * 2).unwrap_or(to);
+        let wait = fc::COMMIT_VOICE_HBLANKS
+            + u32::from(self.battle.me_decode_work)
+            + hblanks(cd::mednafen_clip_open_cycles(from, to));
+        let span = duration.min(u32::from(u16::MAX));
+        let end = wait + hblanks(cd::mednafen_clip_load_cycles(span));
+        let vsyncs = end.div_ceil(fc::HBLANKS_PER_VSYNC);
+        self.audio.battle_xa_poll_wait = Some(wait);
+        self.audio.battle_xa_load_short = (vsyncs * fc::HBLANKS_PER_VSYNC - end) as u16;
+        let window = vsyncs.min(u32::from(u16::MAX)) as u16;
+        self.audio.battle_xa_load_frames = window;
+        self.audio.battle_xa_retail_left = window;
     }
 }

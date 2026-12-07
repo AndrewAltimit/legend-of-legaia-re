@@ -207,13 +207,56 @@ pub fn clip_lba(index: u32) -> Option<u32> {
     XA_FILE_LBA.get(index as usize).copied()
 }
 
+/// Cycles of the sled's own travel from `from` to `to`.
+pub fn physical_seek_cycles(from: u32, to: u32) -> u64 {
+    let d = from.abs_diff(to);
+    let cycles = (u64::from(d) * CPU_HZ / TRAVERSE_SECTORS_PER_SECOND).max(MIN_SEEK_CYCLES);
+    if d >= LONG_SEEK_SECTORS {
+        cycles + LONG_SEEK_CYCLES
+    } else {
+        cycles
+    }
+}
+
+/// CPU cycles a sector takes at double speed.
+pub const SECTOR_CYCLES: u64 = CPU_HZ / 150;
+
+/// Mednafen's cycles from the clip player's `CdlSetloc` (`FUN_8003D53C`) to
+/// its `CdlSeekL`'s completion, outside the sled's travel: the two commands'
+/// responses, the logical seek's sector and the interrupts between them.
+/// `frame-cost-film.py` on `player_steal_skeleton_pre`: the drive's own
+/// `PSRCounter` puts the completion `203` and `198` hblanks past the issue on
+/// the two shouts, `52` of them the travel from `XA1` to `XA2`.
+pub const MEDNAFEN_CLIP_SEEK_CYCLES: u64 = 320_000;
+
+/// Mednafen's cycles from that completion to the stop watch's `Pause` outside
+/// the clip's own sectors: the four commands to `CdlReadS`, the spin back up
+/// from a paused drive (`1237952` cycles, `psx/cdc.cpp`) and the sectors the
+/// head runs past the end before a `GetlocL` reads it. `4.5` vsyncs on
+/// the first shout, off the `Pause`'s own count; the second's falls in the
+/// same vsync.
+pub const MEDNAFEN_CLIP_READ_CYCLES: u64 = 2_550_000;
+
+/// Mednafen's cycles from a clip's `CdlSetloc` to the first of the commands
+/// that run back to back until its `Pause`. The sequencer `FUN_8003D764` sends
+/// nothing while the `CdlSeekL` runs (state `1`); from its completion on each
+/// command goes out of the last one's interrupt, the read's own
+/// (`0x0E`, `0x02`, `0x0D`, `0x1B`, then `CdlGetstat` until the drive reads)
+/// as the stop watch's after it.
+pub fn mednafen_clip_open_cycles(from: u32, to: u32) -> u64 {
+    MEDNAFEN_CLIP_SEEK_CYCLES + physical_seek_cycles(from, to)
+}
+
+/// Mednafen's cycles from that point to the `Pause` on a clip of `span`
+/// vsyncs, whose end sector the player puts `ceil(span * 2.5)` past its first
+/// (`0x8003D698..0x8003D6D8`).
+pub fn mednafen_clip_load_cycles(span: u32) -> u64 {
+    MEDNAFEN_CLIP_READ_CYCLES + u64::from(span * 5).div_ceil(2) * SECTOR_CYCLES
+}
+
 /// Vsyncs from issuing a seek from `from` to `to` to the command's completion.
 pub fn seek_vsyncs(from: u32, to: u32) -> u32 {
-    let d = from.abs_diff(to);
-    let mut cycles = (u64::from(d) * CPU_HZ / TRAVERSE_SECTORS_PER_SECOND).max(MIN_SEEK_CYCLES);
-    if d >= LONG_SEEK_SECTORS {
-        cycles += LONG_SEEK_CYCLES;
-    }
+    let cycles = physical_seek_cycles(from, to);
     let per_vsync_milli = CPU_HZ * 1000;
     // cycles * vsync_hz / cpu_hz, rounded up.
     let v = (cycles * VSYNC_MILLIHZ).div_ceil(per_vsync_milli);
@@ -325,6 +368,17 @@ mod tests {
                 "{from} -> {to}: {physical} vsyncs against {first_frame} cycles"
             );
         }
+    }
+
+    /// The steal's two shouts on Mednafen, `75` vsyncs of `XA2` from the bank
+    /// the selector parks on: the seek completes about `200` hblanks past the
+    /// cue and the `Pause` goes out `79.5` vsyncs after that.
+    #[test]
+    fn a_shout_loads_a_mednafen_frame_from_its_seeks_end() {
+        let open = mednafen_clip_open_cycles(XA_FILE_LBA[0], XA_FILE_LBA[1]) as f64 / 2152.6;
+        assert!((open - 200.5).abs() < 3.0, "{open}");
+        let load = mednafen_clip_load_cycles(75) as f64 / VSYNC_CYCLES;
+        assert!((load - 79.5).abs() < 0.2, "{load}");
     }
 
     /// The capture band's seek from the module's head to the two voice files
