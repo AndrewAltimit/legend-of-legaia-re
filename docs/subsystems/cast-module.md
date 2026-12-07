@@ -1741,9 +1741,18 @@ the gate: every seat the sweep hits re-arms the module timer `0x801F8040` to
 `0x32` (`0x801F7880`), and arm 3 spends that timer out of the caster's
 `+0x170` a frame step at a time (`0x801F793C..0x801F7978`). A cast leaves the
 gauge at zero, and the breath returns only after the monster takes fresh
-damage. The port folds the whole drain at the sweep. The timer stops on zero:
+damage. The timer stops on zero:
 a pass with less than its step left spends the rest and stores `0`
 (`0x801F7930..0x801F7944`), so the word the walk below tests never goes negative.
+The drain is visible: Dohati's actor-pass arm writes his node scale `+0x72` and
+radius `+0x58` off the gauge every frame
+([battle](battle.md)), so he shrinks over arm 3 as the gauge empties. RAM images
+of the arm hold the scale at `3768` and then `2949` twenty vsyncs on. Folded whole
+at the sweep, the port's Dohati dropped to half size on the sweep's pass and stood
+lower and further off than retail's through the arm; spent a step a pass off the
+director's word (`CaptureCamArm::caster_gauge_drain`, the budget armed only by a
+sweep that hit a seat), `dohaty_dohati_chaos_breath`'s arm 3 reads `.950` against
+`.936` on both seats. Grade `disassembly` + `capture`.
 
 **Chaos Breath's shove is once a pass.** Arm 1 pushes each party seat along its
 bearing from the caster by `(table * 2 * step) >> 12` on each plane lane, once a
