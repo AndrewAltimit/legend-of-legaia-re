@@ -5356,7 +5356,8 @@ the parent runs the child again with `LEGAIA_DIAG_CAPTURE_TICK` set to it.
 The child is tick-locked, so the re-run walks the same frames. A party seat's
 clip-age gate and every capture-band hold take it, and a monster's
 magic-band clip age takes it where the gate shows another shot
-([below](#a-shot-armed-after-the-displayed-frame)). A results frame opened
+([below](#a-shot-armed-after-the-displayed-frame)). A load-window capture takes
+it too (`SpanGate::Loading`, [the victory camera](../subsystems/battle-round-loop.md#the-victory-camera)). A results frame opened
 inside the lag (`SpanGate::Results` with its hold `gp+0xA54` under the lag,
 `RetailBattle::results_opened_inside_lag`) takes it across the entry: the RAM
 has opened the report or loss window and dismissed the HUD, while the screen

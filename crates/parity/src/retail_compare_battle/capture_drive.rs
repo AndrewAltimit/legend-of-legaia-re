@@ -256,6 +256,9 @@ impl RetailBattle {
     /// * a monster's [`SpanGate::Age`] in the magic band takes it only where
     ///   the gate's frame is another shot than the display showed
     ///   ([`Self::retake_on_shot_only`]);
+    /// * a [`SpanGate::Loading`] capture takes it: the window's yaw counter is
+    ///   its clock, and the floor of both load-window states' displayed frames
+    ///   is the grid under the counter two passes before the RAM's word;
     /// * a [`SpanGate::Landed`] capture keeps the RAM's frame: retail sat
     ///   parked on the CD wait with its glide long landed, while the
     ///   engine's gate is the tick its own glide lands, so the frames before
@@ -274,6 +277,7 @@ impl RetailBattle {
                     SpanGate::Age { .. } => seat < 3 || self.retake_on_shot_only(),
                     SpanGate::CaptureFade { .. } => !self.walk_in_shot_aligned(),
                     SpanGate::Results { .. } => self.results_opened_inside_lag(),
+                    SpanGate::Loading => true,
                     _ => false,
                 },
                 _ => false,

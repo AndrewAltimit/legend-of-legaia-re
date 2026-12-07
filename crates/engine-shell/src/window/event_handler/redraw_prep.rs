@@ -626,10 +626,21 @@ impl PlayWindowApp {
         {
             sc.load_window_seated.set(true);
             let snaps = sc.battle_ground_snap.clone();
-            legaia_engine_capture::ground_snap::snap_battle_ground(
+            let framed = legaia_engine_capture::ground_snap::snap_battle_ground(
                 &mut self.session.host.world,
                 &snaps,
             );
+            // Retail's camera stands on the stand-off by now: the Done band
+            // armed the same case 8 sixty vsyncs before the window opens
+            // (`rim_elm_gimard_victory` filmed: the glide starts at vsync
+            // `262` and lands at `318`, the window opens at `322`). The
+            // replay's glide landed too, on its own ground, so the move
+            // carries the camera to the stand-off on the capture's.
+            if let (Some(pose), Some(cam)) =
+                (framed, self.session.host.world.battle.camera.as_mut())
+            {
+                cam.stand_on_pose(pose);
+            }
         }
         // The cast's own start: retail's camera at the acting seat's `0x0A`,
         // off the capture's pre-cast state (`LEGAIA_BATTLE_CAM_START`), so

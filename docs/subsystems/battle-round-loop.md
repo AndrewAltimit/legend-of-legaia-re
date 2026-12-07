@@ -464,7 +464,11 @@ The sequencer, not the action SM, steps the yaw counter `ctx[+0x6DA]` from the s
 
 On a party win the load window is where the step shows: `autorun_victory_timeline.lua` from `rim_elm_gimard_victory` (column `yaw6da`) holds the counter at `68` while the side-band request is up (vsyncs `322..350`), then steps it `1` a pass at step `2` to `93` before the results frame stores `0x780` at vsync `402`.
 `rim_elm_gimard_victory_load_window` (vsync `366`, counter `76`) and `_late` (`392`, `89`) are stills inside it.
-Their image child places the frame on the counter rather than seating it: the capture's ground is seated on the window's first tick, and the frame is the first whose engine counter has come forward to retail's word, framed on the engine's own case-8 law with no camera alignment (`ScreenshotConfig::seats_load_window`, `battle_drive::loading_counter_reached`), so the still scores the window's drift. They read `.972` and `.999`, the engine's yaw `2387` / `2400` on retail's.
+Their image child places the frame on the counter rather than seating it. The capture's ground is seated on the window's first tick, the gate is the first tick whose engine counter has come forward to retail's word, and the frame is the display lag (two passes) before it, framed on the engine's own case-8 law with no camera alignment (`ScreenshotConfig::seats_load_window`, `battle_drive::loading_counter_reached`). So the still scores the window's drift.
+
+The camera moves with the ground. Retail's Done band arms the same case 8 sixty vsyncs before the window: a film of the fight starts the glide at vsync `262` and lands it at `318`, and the window opens at `322`. The replay's own glide has landed there too, on its own ground, so the child stands it on the stand-off over the capture's.
+
+Both read `1.000`. Taken at the RAM's word, with the camera still gliding in from the replay's ground, the near floor drifts sideways and the first reads `.988`. The floor's projection is not at fault: the grid's drawn corners fit the pose `(yaw, focus)` to `0.03` pixels, and retail's packets fit the same law on the yaws `2387` / `2386` its two tables hold.
 
 The sequencer frames its pose actor `ctx[+0x13]` on every frame it runs, in two ways:
 
