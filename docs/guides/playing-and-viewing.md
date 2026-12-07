@@ -319,7 +319,7 @@ applies.
 | Play | Action movement: Square jumps (twice in the air), R2 dashes (`--action-movement`) | `launcher.toml` | - | off |
 | Play | Instant controls: a press acts on the frame it lands (off = `--no-instant-controls`) | `launcher.toml` | - | on |
 | Play | Skip loading pauses around menus, shops, doors and a battle's end (off = `--load-pauses`) | `launcher.toml` | - | on |
-| Play | [Cast speed controls](#casts): during a magic cast, Cross doubles its speed and Triangle skips to just before the hit | `legaia-options.toml` | Cross / Triangle during a cast | on |
+| Play | [Cast speed controls](#casts): during a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn | `legaia-options.toml` | Cross / Triangle during a cast | on |
 | Play | Smarter monsters (`--smart-monsters`) | `launcher.toml` | - | off |
 | Play | Saved-chain Arts list: in battle, Arts picks from your saved combos (`--arts-saved-list`) | `launcher.toml` | - | off |
 | Play | Heal numbers (on = `--heal-numerals`) | `launcher.toml` | - | off |
@@ -665,8 +665,10 @@ key on; the game's shot then needs that shortcut freed.
 
 **Long casts.** While a Seru spell, a summon or a long enemy special plays,
 `Cross` doubles its speed (press it again for normal speed) and `Triangle`
-skips to just before the hit, so you still see the blow, the numbers and a
-fall. A small line at the foot of the picture names your two keys or
+skips to just before the hit. You still see the blow, the numbers and a fall;
+about a second after the total is up, the rest goes by too, stopping only for
+a message such as a magic level gained. Press `Triangle` again once the
+numbers are up to move on at once. A small line at the foot of the picture names your two keys or
 controller buttons as the cast starts; on a touch screen the on-screen pad's
 own two buttons read *2x* and *SKIP*. They are the game's `Cross` and
 `Triangle`, so a rebind moves them. Every cast starts at normal speed.

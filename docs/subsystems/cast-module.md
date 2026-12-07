@@ -8425,7 +8425,8 @@ actor-pool reset at the mode switch
 ## Cast speed controls
 
 A port enhancement with no retail counterpart: during a module cast, `Cross`
-doubles its speed and `Triangle` skips it to just ahead of its hit
+doubles its speed and `Triangle` skips it: to just ahead of its hit, and once
+the result has been read, on to the next turn
 (`OptionsState::cast_speed_controls`, default on, off under `pin_retail`).
 
 **Same ticks, shown differently.** A doubled display step runs two sim ticks;
@@ -8449,16 +8450,40 @@ it was.
 | One hit, a heal, a status | ahead of it |
 | Several hits | ahead of the last, or of the first of a closing flurry |
 | Jedo (PROT 0931) | ahead of the body's shatter, which leads the HP store |
-| A seat falls during the skip | at once, on the blow; the rest can be skipped again |
+| A seat falls during the skip | at once, on the blow; a capture-class module, which goes on striking, then lands as usual |
 | The point never comes | after `SKIP_MAX_TICKS` undrawn ticks |
+
+**Past the landing** the hit, its numerals and a fall play at their own speed,
+until the last of them has stood for a fixed time. Then the rest of the cast
+goes undrawn behind a second dip, and the picture comes back on the turn after
+it, or earlier for anything new to see.
+
+| Last thing to come up | Ticks shown after it |
+|---|---|
+| A hit, a heal, a verdict with no number | 80 |
+| A fall | 95 |
+| A line of text (a magic level, "No effect.", a status) | 95, then its timer runs at six ticks a step |
+| A hit whose total the module keeps back (Blazing Slash) | 40, then 80 from where the total comes up |
+| Aluru's victim (PROT 0916), which its beam covers | 40 after the blow, then 80 from where the body drops into view |
+
+A summon stores its HP at the cast's fold, behind the numerals, so the wait
+starts there; a capture-class module stores each hit as it lands. Jedo's
+bodies burst 256 vsyncs ahead of the HP store with only shards and white
+between, so the burst stands for the result. A second `Triangle` once the
+result is up ends the reading at once; pressed ahead of the hit it does
+nothing, so a double tap cannot pass the hit over. A party wipe takes the cast
+off the controls as the fight's end sequence starts, so its defeat line is
+shown in full.
 
 **What is covered.** The player ids `0x81..=0xA0` and the capture-class
 specials. A special whose hit follows its opening within about two seconds
 takes the doubling only. Fatal Decision (`0x5F`) and Death Game (`0x76`) read
 the pad and take neither. A monster's magic-band cast, which pages no module,
-is short and is left alone. Retail reads no button in the covered states; in
-the closing states `0x50` / `0x51` a press is the fight's own (it cuts the
-message that is up), so the controls leave it there.
+is short and is left alone. Retail reads no button in the covered states, but
+the closing states `0x50` / `0x51` cut the message that is up on any press or
+on a button held for 32 vsyncs. A press the controls take is therefore hidden
+from the world until the button is let go (`CastPace::swallowed`), and any
+other press there is the fight's own.
 
 **Sound.** Undrawn ticks start no effect and no voice line
 (`AudioDirector::begin_undrawn`); releases, bank residency and the duck ramp
@@ -8466,7 +8491,8 @@ run on, and the score's sequencer is clocked by the mix and keeps its tempo. A
 doubled cast's line plays at its own speed and fades once the cast is over.
 
 `crates/web-play/tests/cast_pace_page.rs` runs every covered cast watched,
-doubled and skipped off one seed and compares the fight, the camera, the
+doubled, skipped and skipped with every further press it would take, off one
+seed, on victims that stand and victims that fall, and compares the fight, the camera, the
 battle VRAM and the audio levels on one tick past its end;
 `crates/engine-shell/tests/cast_pace_native.rs` is the native window's half.
 `LEGAIA_DIAG_CAST_PACE=1` gives a `--screenshot` run the controls, for filming
