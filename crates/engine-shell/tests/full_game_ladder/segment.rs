@@ -139,6 +139,7 @@ pub(super) fn traverse(
     REFUSED_DOORS.with(|r| r.borrow_mut().clear());
     TURNBACK.with(|t| t.borrow_mut().clear());
     RAN_ON_WALK.with(|t| t.borrow_mut().clear());
+    reset_failed_walks();
     PLAYING_BEAT.with(|b| b.set(None));
     // Each pass answers pickers from a fresh rotation: a count carried over
     // from the seated pass (or an earlier segment) made the pad hand's

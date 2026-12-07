@@ -415,7 +415,7 @@ pub(super) fn play_beats(
                 return Err(w);
             }
             pad_budget(session)?;
-            if ran >= MAX_BEATS {
+            if ran >= MAX_BEATS || walk_given_up(session, ('t', slot)) {
                 continue;
             }
             ran += 1;
@@ -456,6 +456,9 @@ pub(super) fn play_beats(
                     requeued += 1;
                     talks.push_front(d);
                 }
+            }
+            if matches!(&r, Run::Parked(e) if e.contains("pad walk stalled")) {
+                note_failed_walk(session, ('t', slot));
             }
             trace_beat(session, &f0, || format!("{name} talk P1[{slot}] -> {r:?}"));
             match r {
@@ -685,6 +688,15 @@ pub(super) fn play_beats(
                 continue;
             }
             if continuous::PLAYS_ON.with(std::cell::Cell::get)
+                && (band_only_draws(&mf, &man, usize::from(rec))
+                    || walk_given_up(session, ('b', rec)))
+            {
+                if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
+                    eprintln!("    [beat-skip] {name} P2[{rec}] only draws, or no walk gets there");
+                }
+                continue;
+            }
+            if continuous::PLAYS_ON.with(std::cell::Cell::get)
                 && band_is_closer(&mf, &man, usize::from(rec))
             {
                 if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
@@ -815,6 +827,7 @@ pub(super) fn play_beats(
             }
             if pad_props() && matches!(&r, Run::Parked(e) if e.contains("pad walk stalled")) {
                 stalled_walks.insert(rec, flags_of_world(session));
+                note_failed_walk(session, ('b', rec));
             }
             rearmed.remove(&rec);
             if matches!(r, Run::Released) && flags_of_world(session) == f0 {
@@ -2351,6 +2364,82 @@ pub(super) fn prop_wall_clears(session: &NativeSession, anchor: (u8, u8)) -> Opt
         }
     }
     (paints > 0).then_some(open)
+}
+
+/// Does walk-on record `rec` change nothing but how actors are drawn? Its every
+/// op is `4C D6`, the draw's semi-transparency, on some actor, or the idle loop
+/// a record ends on. `chitei2`'s P2[0], P2[1], P2[9] and P2[10] are such bands:
+/// they see through the shaft's near walls on one side and not on the other.
+/// Walked as beats they took the party across the fortress and back by the cars
+/// two or three times a pass.
+fn band_only_draws(
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+    rec: usize,
+) -> bool {
+    const DRAW_FLAGS: u8 = 0xD6;
+    let Some((start, pc0, len)) =
+        legaia_engine_field::man_field_scripts::partition_record_span(mf, man, 2, rec)
+    else {
+        return false;
+    };
+    let body = &man[start..start + len];
+    let mut draws = 0;
+    for i in legaia_scene_formats::field_disasm::LinearWalker::new(body, pc0) {
+        let Ok(i) = i else { return false };
+        let at = i.pc + usize::from(i.extended.is_some());
+        match (body[i.pc] & 0x7F, body.get(at + 1)) {
+            (0x4C, Some(&DRAW_FLAGS)) => draws += 1,
+            (0x21 | 0x25 | 0x26, _) => {}
+            _ => return false,
+        }
+    }
+    draws > 0
+}
+
+/// A talk (`'t'`) or a walk-on (`'b'`) by its slot or record.
+type WalkGoal = (char, u8);
+
+thread_local! {
+    /// Beats whose pad walk stalled this stretch: how often, and every flag that
+    /// was up at one of the stalls.
+    static FAILED_WALKS: std::cell::RefCell<BTreeMap<(String, WalkGoal), (u32, BTreeSet<u16>)>> =
+        const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
+/// Stalls after which a beat's walk waits for a flag none of them had seen.
+const WALK_FAILS: u32 = 2;
+
+/// Forget the failed walks: a new stretch, or another go at one.
+pub(super) fn reset_failed_walks() {
+    FAILED_WALKS.with(|f| f.borrow_mut().clear());
+}
+
+fn note_failed_walk(session: &NativeSession, goal: WalkGoal) {
+    FAILED_WALKS.with(|f| {
+        let mut f = f.borrow_mut();
+        let e = f.entry((scene_name(session), goal)).or_default();
+        e.0 += 1;
+        e.1.extend(flags_of_world(session));
+    });
+}
+
+/// Whether the continuous hand leaves `goal` alone: its walk has stalled twice
+/// this stretch, and every flag up now was up at one of the stalls. A round of
+/// the beats pass moves the room markers and little else, and each new pass
+/// walked to the same wall again: `chitei2` P1[29] at (94, 32), past the car's
+/// far end, took eight walks and the car rides between them, and the stretch to
+/// `jette_fortress_late` ran out its 216000 frames on those before the pass
+/// turned to the way round through `deroa`.
+fn walk_given_up(session: &NativeSession, goal: WalkGoal) -> bool {
+    continuous::PLAYS_ON.with(std::cell::Cell::get)
+        && FAILED_WALKS.with(|f| {
+            f.borrow()
+                .get(&(scene_name(session), goal))
+                .is_some_and(|(n, seen)| {
+                    *n >= WALK_FAILS && flags_of_world(session).is_subset(seen)
+                })
+        })
 }
 
 /// Is walk-on record `rec` (with the records it spawns) a **closer**? It
