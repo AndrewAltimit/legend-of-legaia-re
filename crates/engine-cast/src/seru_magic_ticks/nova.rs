@@ -173,6 +173,9 @@ pub fn nova_tick(
                 if *settle <= NOVA_LIFT_END {
                     return CastArmStep::Hold;
                 }
+                // Retail climbs the pass's whole step ahead of the test, and
+                // arm `0x13` brings the victim down off the word this leaves.
+                *settle += i32::from(c.pass_rest) * (SETTLE_DRAIN_PER_TICK >> 1);
                 c.ctx_278 = 0;
                 CastArmStep::Advance
             }
