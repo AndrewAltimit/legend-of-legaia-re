@@ -134,15 +134,26 @@ pub fn field_menu_root_draws(
             party_ap: &party_ap,
         }),
     );
-    if world.expansion.is_active() {
+    // The port's lines under the windows ride no window of their own, so
+    // they wait for the root's: drawn while it slides in, they lay over the
+    // windows of the screen still leaving.
+    use legaia_game_tables::menu_windows::window_ids;
+    let home = ctx.rects.home_rect(window_ids::TOP_COMMAND_LIST);
+    let settled = ctx
+        .rects
+        .live_origin(window_ids::TOP_COMMAND_LIST)
+        .is_none_or(|at| at == (home.0, home.1));
+    if settled && world.expansion.is_active() {
         out.texts
             .extend(journal_hint_draws(ctx, world.cards_available()));
     }
     // The run's rules (difficulty, New Game+, seed ...), under retail rules
     // nothing.
-    out.texts.extend(crate::run_rules::run_summary_draws(
-        ctx.font, world, ctx.origin, ctx.scale,
-    ));
+    if settled {
+        out.texts.extend(crate::run_rules::run_summary_draws(
+            ctx.font, world, ctx.origin, ctx.scale,
+        ));
+    }
     if let Some(message) = refusal {
         // The notice's box covers the root's rows and party lines under it;
         // every host draws text after sprites, so those go first.
@@ -1425,6 +1436,7 @@ pub fn arts_editor_draws(
 /// screen - retail draws it beside the header tab only off the title.
 /// `side` is the room the widescreen UI layout has past the stage
 /// (`SaveSelectOverlayView::side`), `0` where it does not place the screen.
+#[allow(clippy::too_many_arguments)]
 pub fn save_select_overlay_draws(
     flow: &legaia_engine_menus::save_screen::SaveScreenFlow,
     s: &legaia_engine_menus::save_select::SaveSelectSession,
