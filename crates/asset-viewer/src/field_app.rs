@@ -268,6 +268,7 @@ fn field_event_tag(e: &legaia_engine_field::field_events::FieldEvent) -> &'stati
         E::ActorSpawned { .. } => "ActorSpawned",
         E::ActorSpawnFailed { .. } => "ActorSpawnFailed",
         E::WorldMapTransition { .. } => "WorldMapTransition",
+        E::CameraZoneArm => "CameraZoneArm",
     }
 }
 
