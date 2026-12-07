@@ -40,7 +40,7 @@ def passes(rows):
 
 
 def record_retail(a, out, fast):
-    env = dict(os.environ, LEGAIA_PAD_SCRIPT=a.pad)
+    env = dict(os.environ, LEGAIA_PAD_SCRIPT=a.pad, LEGAIA_POKE=a.poke, LEGAIA_PAGE_AFTER=str(a.page))
     subprocess.run(
         ["timeout", "--kill-after=5", str(max(a.frames, 300)), "bash",
          str(REPO / "scripts/pcsx-redux/run_probe.sh"),
@@ -79,6 +79,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("label")
     ap.add_argument("--pad", required=True, help="A-B:BTN spans; retail in vsyncs, engine scaled by --ticks-per-vsync")
+    ap.add_argument("--poke", default="",
+                    help="V:X:Z entries: stand the player at world X, Z on vsync V, on both sides (a beat's walk-on tile)")
+    ap.add_argument("--page", type=int, default=0,
+                    help="page every box on both sides, this many vsyncs after its pager settles")
     ap.add_argument("--frames", type=int, default=240)
     ap.add_argument("--out")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
@@ -109,8 +113,11 @@ def main():
             LEGAIA_RC_WALK_FILM=a.pad,
             LEGAIA_RC_WALK_OUT=str(out / "engine.csv"),
             LEGAIA_RC_WALK_TICKS=str(a.frames),
+            LEGAIA_RC_WALK_POKE=a.poke,
             RUST_LOG="error",
         )
+        if a.page:
+            env["LEGAIA_RC_WALK_PAGE"] = str(a.page)
         if a.run:
             env["LEGAIA_RC_WALK_RUN"] = "1"
         if a.audio:
