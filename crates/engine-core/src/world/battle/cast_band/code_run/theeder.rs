@@ -117,6 +117,21 @@ impl World {
         else {
             return;
         };
+        self.face_struck_seats_to(seats, map, creature);
+    }
+
+    /// [`Self::face_struck_seats`] toward a point `(x, z)`: PROT 0912's arm-17
+    /// hit turns each seat it strikes to the stage origin (`clear a2` /
+    /// `move a3,a2` ahead of `jal 0x80019B28`, `sh v0,0x46(v1)` at
+    /// `0x801F810C..0x801F8128`), so the thaw's knockback runs away from it.
+    ///
+    /// REF: FUN_801F69D8 (PROT 0912 arm 17, the struck seat's facing store)
+    pub(in crate::world::battle::cast_band) fn face_struck_seats_to(
+        &mut self,
+        seats: &[u8],
+        map: legaia_engine_battle_loop::cast_seat_map::CastSeatMap,
+        point: (i16, i16),
+    ) {
         for &seat in seats {
             let Some(a) = map
                 .engine(seat)
@@ -125,7 +140,7 @@ impl World {
                 continue;
             };
             a.battle.facing_angle = legaia_engine_cast::seru_magic_ticks::struck_seat_facing(
-                creature,
+                point,
                 (a.move_state.world_x, a.move_state.world_z),
             );
         }
@@ -329,5 +344,23 @@ mod tests {
         let f = world.actors[victim].battle.facing_angle;
         assert!((i32::from(f) - 1413).abs() <= 2, "{f}");
         assert_eq!(world.actors[other].battle.facing_angle, 2048);
+    }
+
+    /// PROT 0912's hit turns the seat to the stage origin: Gobu Gobu at
+    /// `(70, -260)` reads `3925` on the `0x8A` recording.
+    #[test]
+    fn a_thawed_seat_faces_the_stage_origin() {
+        let mut world = World::default();
+        world.party.party_count = 1;
+        for _ in 0..8 {
+            world.actors.push(Actor::default());
+        }
+        let map = world.cast_seat_map();
+        let victim = usize::from(map.engine(3).unwrap());
+        world.actors[victim].move_state.world_x = 70;
+        world.actors[victim].move_state.world_z = -260;
+        world.actors[victim].battle.facing_angle = 2069;
+        world.face_struck_seats_to(&[3], map, (0, 0));
+        assert_eq!(world.actors[victim].battle.facing_angle, 3925);
     }
 }

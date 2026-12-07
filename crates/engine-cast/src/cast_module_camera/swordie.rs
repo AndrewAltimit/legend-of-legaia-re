@@ -64,6 +64,14 @@ pub const SWORDIE_SWAY_YAW: [i16; 5] = [0, 0x300, -0x100, 0x100, -0x200];
 /// then pulls the sway in to the victim.
 pub const SWORDIE_SWAY_LANDED: i32 = SPEED_SCALAR << 6;
 
+/// PROT 0910's arm 3, the streak down the cut.
+const SWORDIE_STREAK_PHASE: u8 = crate::seru_magic_ticks::SWORDIE_STREAK_ARM;
+/// The cursor arm 3 stands the creature's clip `1` on every pass: frame `7`,
+/// the clip's park frame.
+pub const SWORDIE_STREAK_CURSOR: u16 = 0x70;
+/// The body radius arm 3 stores on the creature's node beside it.
+pub const SWORDIE_STREAK_RADIUS: i16 = 0x2A0;
+
 /// One `FUN_801D829C` call of PROT 0910 framing its own creature: focus on
 /// the creature's seat, yaw `k - creature[+0x46]`.
 fn on_creature(c: ModuleSeat, pitch: i16, k: i32, tr: [i16; 3], frames: u16) -> ArmDirection {
@@ -104,7 +112,7 @@ fn on_creature(c: ModuleSeat, pitch: i16, k: i32, tr: [i16; 3], frames: u16) -> 
 /// ([`SWORDIE_SWAY_LANDED`]). The host feeds the two module words through
 /// [`ModuleCamState::module_words`] (`[hits, fourth slash progress]`).
 ///
-/// PORT: overlay_summon_swordie_0910_801f69ec (PROT 0910; camera arms 0, 5..10, the arm 2 creature placement, the arm 4/5 captions, the settle arm's caption clear and the spawn calls of arms 5 and 8)
+/// PORT: overlay_summon_swordie_0910_801f69ec (PROT 0910; camera arms 0, 5..10, the arm 2 creature placement, arm 3's cursor and radius stores, the arm 4/5 captions, the settle arm's caption clear and the spawn calls of arms 5 and 8)
 pub fn swordie_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) -> ArmDirection {
     let v = seats.victim;
     let h = heading(v, seats.caster).wrapping_add(0x800) & 0xFFF;
@@ -162,6 +170,16 @@ pub fn swordie_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats)
             each: |st, arm, _| match arm {
                 2 => {
                     st.creature = Some(point);
+                    ArmDirection::PASS
+                }
+                // Every pass of the streak's arm, the one that leaves it
+                // included, stores the creature node's radius and stands its
+                // cursor on clip 1's park frame (`sh 0x2A0,0x58` /
+                // `sh 0x70,0x68` at `0x801F6EC0..0x801F6EDC`): the clip's
+                // first seven frames never show.
+                SWORDIE_STREAK_PHASE => {
+                    st.creature_radius = Some(SWORDIE_STREAK_RADIUS);
+                    st.creature_seek = Some(SWORDIE_STREAK_CURSOR);
                     ArmDirection::PASS
                 }
                 SWORDIE_SETTLE_PHASE => {

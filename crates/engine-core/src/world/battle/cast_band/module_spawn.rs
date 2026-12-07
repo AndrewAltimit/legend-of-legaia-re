@@ -112,6 +112,8 @@ impl World {
         // creature's scale (PROT 0923 zeroes and grows its own) does not
         // carry over.
         a.battle.render_scale = None;
+        // `sh v1,0x58(v0)` at `0x801F1DF0`: the record's size class `<< 5`.
+        a.battle.render_radius = None;
         // `sb zero,0x1fb(v0)` over 32 bytes (`0x801F1E98..0x801F1EB0`): the
         // committed-anim-id ring `FUN_80047430` shifts each frame and the
         // after-image walk `FUN_80049348` gates on (`0x10 < id`). Only the id

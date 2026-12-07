@@ -377,6 +377,9 @@ pub struct ModuleCamState {
     /// A cursor store an arm made on the creature's node this pass (PROT
     /// 0928's `sh 0xF0, 0x68`). The host takes it once.
     pub creature_seek: Option<u16>,
+    /// A body-radius store `+0x58` an arm made on the creature's node this
+    /// pass (PROT 0910's arm 3). The host takes it once.
+    pub creature_radius: Option<i16>,
     /// An anim-rate store `+0x21D` an arm made on the creature this pass
     /// (PROT 0914's arm `0xC` ramp). The host takes it once.
     pub creature_rate: Option<u8>,
