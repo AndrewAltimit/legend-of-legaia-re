@@ -3524,6 +3524,11 @@ impl World {
                 }
             }
             self.casting.module_flee = true;
+            // The creature's node is halted here, its shards with it
+            // (`0x801F799C..0x801F79B0`).
+            if let Some(slot) = self.casting.summon_actor_slot {
+                self.hide_battle_seat(usize::from(slot));
+            }
         }
         let mut party: Vec<_> = (0..party_n as u8)
             .map(|s| self.cast_actor_state(s))

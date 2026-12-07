@@ -1338,6 +1338,7 @@ impl World {
         if self.mode != SceneMode::Battle {
             return;
         }
+        self.clear_fled_stage();
         self.tick_battle_tint_sm(None);
         self.tick_battle_defeat_sink();
         // On retail's cadence the draw that closes the pass sheds the puffs

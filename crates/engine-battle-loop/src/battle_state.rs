@@ -1003,6 +1003,11 @@ pub struct BattleState {
     /// (`World::tick_battle_camera_ghost`): once a pass, as the controller
     /// node runs it.
     pub ghost_pass_frame: Option<u64>,
+    /// The battle frame a successful escape was staged on, which raises the
+    /// survived bit `0x8007BD60 & 0x80`. From the next frame on every seat
+    /// past the party is off the stage (`FUN_80047430`, `0x80047484..
+    /// 0x800474C0`).
+    pub flee_frame: Option<u64>,
     /// The battle frame the separation pass last ran on
     /// (`World::tick_battle_separation`): retail runs it once a battle
     /// frame, so a per-vsync replay runs it on the frame's first tick.
@@ -2250,6 +2255,7 @@ impl BattleState {
             backdrop_slot_1_yaw: 0,
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
+            flee_frame: None,
             separation_frame: None,
             separation_tint_zero: [false; 7],
             separation_nudges: Vec::new(),

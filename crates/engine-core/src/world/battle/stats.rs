@@ -245,6 +245,37 @@ impl World {
         if let Some(cam) = self.battle.camera.as_mut() {
             cam.arm_escape_shot();
         }
+        self.battle.flee_frame = Some(self.battle_frame_id());
+    }
+
+    /// The anim tick's head on a stage the party has fled: each seat past the
+    /// party halts its own node (`+0x10 |= 8`) on the first pass after the
+    /// escape raised `0x8007BD60 & 0x80`, so the party runs off alone. A
+    /// fight whose first formation cell is Cort's `0xB5` keeps them. The port
+    /// stands a halted seat on the summon band's hidden words.
+    ///
+    /// PORT: FUN_80047430 (`0x80047484..0x800474C8`)
+    pub(in crate::world) fn clear_fled_stage(&mut self) {
+        const CORT_CELL: u8 = 0xB5;
+        if self
+            .battle
+            .flee_frame
+            .is_none_or(|f| f == self.battle_frame_id())
+            || self.battle_formation_cell(0) == CORT_CELL
+        {
+            return;
+        }
+        for slot in usize::from(self.party.party_count)..self.actors.len() {
+            self.hide_battle_seat(slot);
+        }
+    }
+
+    /// Take one battle seat off the stage.
+    pub(in crate::world) fn hide_battle_seat(&mut self, slot: usize) {
+        if let Some(a) = self.actors.get_mut(slot) {
+            a.battle.render_color = 0;
+            a.battle.render_flag = legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+        }
     }
 
     /// The engine's mirror of retail's seated-monster count `ctx[+1]`: the
