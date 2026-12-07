@@ -1309,7 +1309,9 @@ pub fn battle_tutorial_stage_draws(
         if tbox.waits_for_input && !has_chrome {
             let lines = tbox.text.lines().count() as i32;
             out.extend(legaia_engine_ui::text_draws_for(
-                &font.layout_ascii("Cross=continue"),
+                &font.layout_ascii(&legaia_engine_ui::prompt_words::prompt_words(
+                    "Cross=continue",
+                )),
                 (rect.0, rect.1 + lines * 14),
                 MENU_DIM,
             ));

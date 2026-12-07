@@ -411,12 +411,13 @@ pub fn journal_draws(
 /// cards). Stage pixels, under the money / play-time box.
 pub fn journal_hint_draws(ctx: &PauseMenuCtx<'_>, cards: bool) -> Vec<ui::TextDraw> {
     let hint = if cards {
-        "SELECT: Journal / Cards"
+        "Select: Journal / Cards"
     } else {
-        "SELECT: Journal"
+        "Select: Journal"
     };
     let mut texts = ui::text_draws_for(
-        &ctx.font.layout_ascii(hint),
+        &ctx.font
+            .layout_ascii(&legaia_engine_ui::prompt_words::prompt_words(hint)),
         JOURNAL_HINT_PEN,
         [0.8, 0.8, 0.8, 1.0],
     );

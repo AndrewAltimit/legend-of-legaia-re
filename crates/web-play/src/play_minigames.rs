@@ -339,18 +339,20 @@ impl LegaiaRuntime {
         };
         let [cross, circle, square, triangle, start] =
             ["Cross", "Circle", "Square", "Triangle", "Start"].map(key);
-        host.world.minigame_caption(&ms::StatusHost {
-            slot_machine_drawn: self.play_mg_slot_cabinet_ready(),
-            fishing_keys: ms::FishingKeys {
-                cast: &cross,
-                back: &circle,
-                reel_a: &cross,
-                reel_b: &square,
-                menu: &triangle,
-                quit: &start,
-                prizes: "Prize exchange button",
-            },
-        })
+        host.world
+            .minigame_caption(&ms::StatusHost {
+                slot_machine_drawn: self.play_mg_slot_cabinet_ready(),
+                fishing_keys: ms::FishingKeys {
+                    cast: &cross,
+                    back: &circle,
+                    reel_a: &cross,
+                    reel_b: &square,
+                    menu: &triangle,
+                    quit: &start,
+                    prizes: "Prize exchange button",
+                },
+            })
+            .map(|c| c.in_words(legaia_engine_ui::prompt_words::prompt_words))
     }
 
     /// Overlay quads (surface pixels) for the active in-world minigame,

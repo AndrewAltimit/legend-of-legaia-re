@@ -709,11 +709,13 @@ impl ItemScreen {
             _ => None,
         };
         let footer = match self.stage {
-            Stage::List { .. } if is_shop => "L/R: Buy/Sell  X: choose  O: leave",
-            Stage::List { .. } => "L/R: Items/Gear  X: choose  O: leave",
-            Stage::Quantity { .. } => "Left/Right: 1  Up/Down: 10  X: confirm  O: back",
-            Stage::Target { .. } if self.tab == Tab::Gear => "X: equip / take off  O: back",
-            Stage::Target { .. } => "X: use  O: back",
+            Stage::List { .. } if is_shop => "L1/R1: Buy/Sell  Cross: choose  Circle: leave",
+            Stage::List { .. } => "L1/R1: Items/Gear  Cross: choose  Circle: leave",
+            Stage::Quantity { .. } => "Left/Right: 1  Up/Down: 10  Cross: OK  Circle: back",
+            Stage::Target { .. } if self.tab == Tab::Gear => {
+                "Cross: equip / take off  Circle: back"
+            }
+            Stage::Target { .. } => "Cross: use  Circle: back",
         };
         ScreenModel {
             title,

@@ -344,7 +344,7 @@ pub(super) fn pad_controls(template: &str, cross: &str, circle: &str) -> String 
         .replace("{circle}", circle)
 }
 
-pub(super) use crate::launcher::device_words;
+pub(super) use legaia_engine_ui::prompt_words::device_words;
 /// The gap between a row's label and the window key lettered after it.
 const KEY_GAP: i32 = 6;
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
@@ -451,6 +451,20 @@ impl PlayWindowApp {
     /// them.
     pub(super) fn panel_words(&self, text: &str) -> String {
         device_words(text, &self.panel_word_table())
+    }
+
+    /// Name the pad buttons of the port's own screens (the Multiplayer
+    /// screen, the saved-arts editor, a pack's screens) as the device used
+    /// last does ([`legaia_engine_ui::prompt_words`]).
+    pub(super) fn name_prompt_buttons(&self) {
+        use legaia_engine_ui::prompt_words::{PROMPT_BUTTONS, set_prompt_source};
+        let names = PROMPT_BUTTONS.map(|b| (b, self.mapping.prompt_label(b, self.last_pad)));
+        set_prompt_source(move |b| {
+            names
+                .iter()
+                .find(|(n, _)| *n == b)
+                .and_then(|(_, label)| label.clone())
+        });
     }
 
     fn panel_word_table(&self) -> Vec<(&'static str, String)> {

@@ -9,6 +9,7 @@
 
 use legaia_engine_system::pad::PadButton;
 use legaia_engine_ui::expansion_modes::netplay::NetMenuRow;
+use legaia_engine_ui::prompt_words::prompt_words;
 use legaia_netplay::DEFAULT_PORT;
 use legaia_netplay::protocol::{MAX_NAME_LEN, RoomCode};
 
@@ -77,7 +78,9 @@ impl ConnectMenu {
             address: String::new(),
             room: String::new(),
             name: name.to_string(),
-            cursor: 0,
+            // A host that can host opens on "Host a room", the port over it
+            // being a detail most rooms leave alone.
+            cursor: usize::from(can_host),
             editing: None,
             notice: None,
             release: None,
@@ -256,7 +259,9 @@ impl ConnectMenu {
             out.push("Host: others join at this machine's address.".to_string());
         }
         out.push("Join: the host's address and room code.".to_string());
-        out.push("Cross on a field types into it; Enter keeps it.".to_string());
+        out.push(prompt_words(
+            "Cross on a field types into it; Enter keeps it.",
+        ));
         if let Some(v) = &self.release {
             out.push(format!("Version {v}"));
         }
@@ -283,9 +288,7 @@ mod tests {
     #[test]
     fn join_takes_the_typed_address_code_and_name() {
         let mut m = ConnectMenu::new(true, "Vahn");
-        for _ in 0..2 {
-            press(&mut m, PadButton::Down);
-        }
+        press(&mut m, PadButton::Down);
         press(&mut m, PadButton::Cross);
         m.type_text("192.168.1.4");
         m.commit();
@@ -309,6 +312,8 @@ mod tests {
     #[test]
     fn host_takes_the_port_and_a_browser_offers_only_join() {
         let mut m = ConnectMenu::new(true, "");
+        assert_eq!(m.menu_rows()[m.cursor()].label, "Host a room");
+        press(&mut m, PadButton::Up);
         press(&mut m, PadButton::Right);
         press(&mut m, PadButton::Down);
         assert_eq!(

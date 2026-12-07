@@ -238,7 +238,7 @@ mod tests {
                 "Forged in the tower's heart.".into(),
                 "Weapon  ATK +108".into(),
             ],
-            footer: "X: choose".into(),
+            footer: "Cross: choose".into(),
             ..Default::default()
         }
     }

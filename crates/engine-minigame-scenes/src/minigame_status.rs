@@ -173,6 +173,20 @@ impl MinigameCaption {
             .collect::<Vec<_>>()
             .join(" | ")
     }
+
+    /// The caption with the pad buttons its hints name put as the player's
+    /// own controls (`legaia_engine_ui::prompt_words`). The pond's rows
+    /// already are ([`FishingKeys`]).
+    pub fn in_words(mut self, words: impl Fn(&str) -> String) -> Self {
+        if self.game != StatusGame::Fishing {
+            for row in self.rows.iter_mut().filter(|r| r.kind == RowKind::Hint) {
+                for c in &mut row.clauses {
+                    *c = words(c);
+                }
+            }
+        }
+        self
+    }
 }
 
 /// What the Muscle Dome rows read off the world rather than the minigame

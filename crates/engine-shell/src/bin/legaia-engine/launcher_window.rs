@@ -4452,7 +4452,7 @@ impl LauncherApp {
                 ("Esc", self.pad_label("Circle", g)),
             ];
             for (text, _) in &mut lines {
-                *text = launcher::device_words(text, &table);
+                *text = legaia_engine_ui::prompt_words::device_words(text, &table);
             }
         }
         lines

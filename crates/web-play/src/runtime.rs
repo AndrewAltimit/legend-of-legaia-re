@@ -509,6 +509,7 @@ impl LegaiaRuntime {
     #[wasm_bindgen(constructor)]
     pub fn new() -> LegaiaRuntime {
         console_error_panic_hook::set_once();
+        legaia_engine_ui::prompt_words::set_prompt_source(crate::pad_bindings::prompt_label);
         let mut world = World::default();
         world.spawn_actor(0).default_pos = legaia_engine_vm::Position::new(0, 0);
         world.mode = SceneMode::Title;

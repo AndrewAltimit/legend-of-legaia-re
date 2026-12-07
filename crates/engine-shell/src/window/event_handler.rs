@@ -408,6 +408,7 @@ impl ApplicationHandler for PlayWindowApp {
             }
             _ => {}
         }
+                self.name_prompt_buttons();
     }
 }
 

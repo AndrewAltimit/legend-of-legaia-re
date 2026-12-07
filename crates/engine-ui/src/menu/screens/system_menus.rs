@@ -1,3 +1,4 @@
+use crate::prompt_words::prompt_words;
 use crate::*;
 
 // There is deliberately no game-over panel builder here.
@@ -258,12 +259,12 @@ pub fn key_rebind_draws_for(
         ("Cross: Bind   Circle: Cancel", "Start: Save")
     };
     out.extend(text_draws_for(
-        &font.layout_ascii(first),
+        &font.layout_ascii(&prompt_words(first)),
         (pen.0, hint_y),
         dim,
     ));
     out.extend(text_draws_for(
-        &font.layout_ascii(second),
+        &font.layout_ascii(&prompt_words(second)),
         (pen.0, hint_y + LINE_H),
         dim,
     ));

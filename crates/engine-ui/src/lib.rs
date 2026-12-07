@@ -73,6 +73,7 @@ pub mod minigame_fx;
 pub mod muscle_dome_hud;
 pub mod pause_menu;
 pub mod prize_exchange;
+pub mod prompt_words;
 pub mod ringside_backdrop;
 pub mod run_rules_screen;
 pub mod shop_screen;
