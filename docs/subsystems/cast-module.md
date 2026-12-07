@@ -564,7 +564,13 @@ exactly the arms its `sltiu` allows and stops on the terminal arm with no
   they spend the countdown, test the victim's settle state, then clear the
   busy register and `ctx[+0x0D]` and return without touching `ctx[+0x279]`
   (`0x801F77A0`, `0x801F8138`, `0x801F7AF4`). A port that advances through
-  that arm walks into the parked state.
+  that arm walks into the parked state. PROT 0945's Water Column ends so on arm 7
+  (`clear s6` at `0x801F769C`), and the summons 0921, 0922 and 0930..0934 on their
+  last arm (0921's arm 11, `sw zero,0x38(sp)` at `0x801F7FD4`): state `0x70` or
+  `0x36` reads the zero and leaves on that same pass, where a body that stores
+  `0xFF` holds the band one pass more. The pass is a frame-driver `rand()` draw and a
+  step of the yaw counter `ctx[+0x6DA]`, so one too many shows in the Done band's
+  framing.
 - *Most capture bodies end on three stores:* the busy result cleared,
   `sb zero,0xd` (the framing style) and `0x780` into the yaw counter
   `ctx[+0x6DA]` (Zora's Glare at `0x801F7208` in PROT 0940, for one). PROT
@@ -4088,7 +4094,8 @@ Grade `disassembly` + `capture`.
 The streak that crosses the screen is the spear arm 9 seats on the creature
 (`0x801F8ED8`, `0x801F8F48`, `0x801F8FB8`, handles at `0x801F92CC..0x801F92D4`), which
 arms 13 to 17 walk by handle (`World::kemaro_spear_writes`): arm 13 walks its `z` down
-`(scalar * step) << 5` a pass while the word is at or under `scalar << 5` and the first
+`(scalar * step) << 5` a pass while the word, read ahead of the pass's drain
+(`0x801F7C2C`, the drain from `0x801F7D40`), is at or under `scalar << 5` and the first
 record stands at or past `-0x7FF`, and its pass sets `z = 0x1400`; arm `0xE` sets
 `z = word * 32 - 0xA00` each pass and on its pass `z = ctx[+0x6D0] / 8 + 0x800` at four
 thirds of the victim's height; arms 15 and 16 walk it down again, arm 16's pass stands it
