@@ -191,8 +191,8 @@ Owning page: [`cutscene.md`](../../subsystems/cutscene.md).
 
 **Answer:** it writes the dither word `_DAT_8007BA66` (`sh` at `0x801E351C`), which the frame-begin driver `FUN_80016B6C` copies into the DRAWENV `dtd` bit. Boot writes `1` at `0x8001D520`.
 
-**Evidence:** `disassembly` for the writers; `capture` for the word, which reads `1` in every library state, `ending_vignette_fullscreen` included. The census (`asset field-op-census --only "4C ED" --context`) finds `00` only in the ending scenes, immediately ahead of the closing `43 12` / `43 13` wipe of a vignette, with the next vignette's head raising it again. So the word is off for the wipe and the wait that follows it, not for the picture.
+**Evidence:** `disassembly` for the writers; `capture` for the word, which is up in every library state but the credits panels (`edbylon`, `edkorout`, `edretoin`, `edson`, `edstati3`, whose draw environment's `E1` word is `0x41F`). The census (`asset field-op-census --only "4C ED" --context`) finds `00` only in the ending scenes, immediately ahead of the closing `43 12` / `43 13` wipe of a vignette, with the next vignette's head raising it again. So the word is off for the wipe and what stands after it, a credits panel included, not for the vignette.
 
-**Port:** `World::toggles.draw_dither`, read per frame by both hosts into PSX mode's dither gate (`Renderer::set_draw_dither`, the page's `setDrawDither`). No channel of the retail-compare corpus can see it, because no state stands inside the window.
+**Port:** `World::toggles.draw_dither`, read per frame by both hosts into PSX mode's dither gate (`Renderer::set_draw_dither`, the page's `setDrawDither`). Only the [pixel scores](../../tooling/retail-compare.md#the-pixel-scores) can see it: a dither pattern does not move a block's mean.
 
 Owning page: [`shading.md`](../../subsystems/shading.md#step-7-dither-and-the-15-bit-framebuffer).

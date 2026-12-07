@@ -215,10 +215,12 @@ its drift, and the capture's own pairs in the trace.
 ## The ratchet
 
 `scripts/ci/retail-compare-baseline.json` holds, per state label, each
-measured channel's score, plus every state's class. The test
+measured channel's score, plus every state's class, plus (in `pixels`) each
+scored frame's [`exact`](#the-pixel-scores). The test
 `retail_compare_corpus` re-runs the corpus and fails when any state's
 channel falls more than `0.0005` (the JSON round-trip slack) below its
-baselined score, when a baselined channel of a state the run did seed goes
+baselined score, when a frame's `exact` falls more than `0.002`
+(`PIXEL_RATCHET_MARGIN`, `143` pixels) below its own, when a baselined channel of a state the run did seed goes
 unmeasured, when a seedable state fails to seed, or when no state is seeded
 at all. A rise is allowed and is folded in
 by a reviewed `--bless`. A bless merges into the existing file: a state
@@ -5091,17 +5093,22 @@ scale `s` of the stage (engine row `s * y` is retail row `y`), whose top
 `224 * s` rows are box-filtered down by `s`; those modes are the
 [smoke tier](#the-smoke-tier), never the score.
 
-Two numbers per state:
+Four numbers per state:
 
-- `mae` - mean absolute error per channel per pixel, 8-bit units;
 - `within` - the fraction of `8 x 8` blocks whose mean colour is within
-  `24` of retail's on every channel. This is the score.
+  `24` of retail's on every channel. This is the `image` score;
+- `exact` - the fraction of pixels identical to retail's, compared as the 15-bit
+  words the framebuffer holds;
+- `step` - the fraction of pixels within one 5-bit step on every channel;
+- `mae` - mean absolute error per channel per pixel, 8-bit units.
 
-Block means rather than pixels: even at the native size a per-pixel test
-would mostly score dither phase, a texel rounding on one capture's emulator
-and the last sub-pixel of an edge. A block test moves on wrong camera,
-missing or extra geometry, wrong CLUTs and wrong overlays, and not on
-rasteriser noise. A retail frame whose mean luma is below `8` - a fade - is not scored:
+**An `image` of `1.000` is not an identical frame.** It says that no block of the
+picture is visibly the wrong colour. A block test moves on wrong camera,
+missing or extra geometry, wrong CLUTs and wrong overlays, which is what it is
+for: ranking states by what a player would notice. It does not move on a
+texture sampled a texel off, an edge a pixel out or a limb a pass early, and a
+frame can score `1.000` with half its pixels different. `exact` is the number
+that says identical ([below](#the-pixel-scores)). A retail frame whose mean luma is below `8` - a fade - is not scored:
 a dark engine frame would match it and say nothing about the scene.
 
 The engine frame comes from `play-window` run as a child in a scratch
@@ -5123,6 +5130,45 @@ moved with machine load, which is what made image runs load-sensitive.
 The report writes `retail | engine | |diff|` side by side for every scored
 state. **Those PNGs are retail pixels**; the report directory must stay
 gitignored (`captures/` is).
+
+### The pixel scores
+
+`exact` and `step` ask the stricter question, and for them the floor is zero
+loss. A save state holds the ordering table and the frame, so retail's own
+packets can be drawn again under the rules of the GPU that drew them. Where the
+state still holds the displayed frame's table, that raster reproduces the
+frame to the last pixel on both emulators (`karisto_overworld_resident` on
+Mednafen, `map03_field_door_hop` on PCSX-Redux). So there is no rasteriser noise
+to forgive, and a pixel that differs is one of two things:
+
+- **the engine's**: a vertex, a texel, a colour or a draw retail did not have;
+- **the seat's**: the state is drawn a pass early or late, so a walking NPC, a
+  scrolling fog sheet or a clip stands on another frame. Most battle states
+  hold a later table than the frame on screen, and there this share cannot be
+  told from the first by the state alone.
+
+The two emulators need their own rules, since each departs from the other by
+more than a pixel of noise:
+
+| | Console (Mednafen) | PCSX-Redux software GPU |
+|---|---|---|
+| Interpolated colour | rounded (starts half a unit up) | truncated |
+| Interpolated texel | rounded | truncated, at the pixel centre along the row |
+| Gradients | 12-bit quotients, truncated, stepped from one corner | 16.16 down the left edge, then along the row |
+| Flat textured quad | two triangles | one polygon walked along its outline |
+| Dither table | `-4..3` | `0..7` |
+| What dithers | Gouraud and texture-blended polygons | Gouraud polygons only |
+| A textured semi-transparent foreground | dithered to 5 bits, then blended | blended in 8 bits, then dithered |
+
+The report's table gives both scores per class and emulator. Read the two
+together: a high `step` under a low `exact` is colour arithmetic or a light
+level one unit off; a low `step` is texels or geometry out of place.
+
+A reading order for a low `exact`: the third panel of the side-by-side PNG. A
+difference along outlines is a vertex a pixel off, speckle inside one polygon is
+a texel or colour rule, a flat region is a level or a blend, a doubled figure is
+the seat's pass. `ot-raster.py --rule console` or `--rule pcsx` then draws
+retail's packets alone, to say which side of the difference is the engine's.
 
 ### The smoke tier
 
@@ -5242,6 +5288,10 @@ surface the window manager resized off `960 x 720` still compares the
 picture.
 
 ### One binary, one frame
+
+The pixel ratchet's margin is not for noise between runs, which is nil on one
+machine. It covers another GPU's float rounding, which can move a vertex that
+lands on a pixel boundary and with it one polygon's edge.
 
 A gated child is tick-locked and every seed is an environment variable, so
 two runs of one binary on one state produce the same PNG byte for byte. When

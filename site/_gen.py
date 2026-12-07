@@ -2000,17 +2000,18 @@ def _playability_tiles() -> list[str]:
         corpus = f"{total // 100 * 100}+" if total >= 100 else str(total)
         tiles.append(tile(
             f"{mean:.1f}<small>%</small>",
-            f"mean frame match against retail, across {corpus} captured states "
+            f"of picture blocks match retail's colour, across {corpus} captured states "
             f"({len(scores)} with a scored frame)",
             mean,
-            f"Retail compare: mean frame match {mean:.1f} percent over {len(scores)} "
+            f"Retail compare: mean block match {mean:.1f} percent over {len(scores)} "
             f"scored frames from {total} captured states",
             f"Retail compare: {total} retail save states are catalogued; the engine is "
             f"seeded from each it can stand in and scored against the state's RAM and "
             f"VRAM, and {len(scores)} carry a scored frame, compared with retail's own. "
             f"The score is the share of "
             f"8x8 blocks whose mean colour is within 24 of retail's on every channel, "
-            f"averaged over the states that carry a scored frame.",
+            f"averaged over the states that carry a scored frame: close in colour, not "
+            f"identical pixel for pixel.",
             DOCS_BLOB + "tooling/retail-compare.md"))
     return tiles
 

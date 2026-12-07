@@ -2941,6 +2941,29 @@ of the Caruban fight (`rikuroa_pre_caruban`, monster HP poked to 1,
 the port's flat dark-blue frames on the same sweep are that, not a stray
 primitive.
 
+### Whole units inside the limits
+
+The GTE works in integers, and each step floors. `FUN_80026988` builds the camera
+rotation as q3.12 words from a truncated sine table; `MulMatrix` floors the product
+with an object's own matrix to q3.12; `MVMVA` floors the translation it carries
+through; `RTPS` floors the eye-space sum, divides through a reciprocal table, and
+floors the screen point. The rounding is always down, so it does not average out:
+against a real-number projection it moves whole outlines a pixel up and left, and
+it was the largest share of the pixels that differed between a port frame and
+retail's.
+
+PSX mode repeats it. `psx_camera::camera_rotation` is the q3.12 matrix at every
+whole angle, blended between them so that a frame drawn between two ticks does not
+step, and the mesh vertex stages floor the matrix, the translation and the sum in
+the same places (`gte_eye_point`, `gte_quotient`; `gteEyePoint`, `gteQuotient` on
+the page). The ground emitters differ in one step: they load the eye words as `TR`
+and hand over corners relative to the focus, so no translation is floored.
+
+The q3.12 matrix is not quite a rotation: its truncated entries shrink it by up to
+a thousandth. Code that takes a point back from eye space therefore uses its inverse
+(`camera_rotation_inverse`), not its transpose, which stood a camera-locked part
+`22` units off at a depth of `4752`.
+
 ### The GTE's register limits
 
 `RTPS` / `RTPT` write a corner's screen position from saturated registers:

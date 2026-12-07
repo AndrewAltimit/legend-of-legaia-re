@@ -16,12 +16,12 @@ field's [draw order](#the-field-sorts-by-each-primitives-link). The hosts run PS
   (no perspective-correct division) - this reproduces the warping you
   see on retail PSX surfaces with steep depth gradients. UV is
   `@interpolate(linear)` in WGSL, on every path regardless of PSX mode.
-- **The GTE's register limits.** Ahead of the snap, a corner whose
-  eye-space X / Y or depth passes the GTE's `IR` / `SZ` saturation moves
-  where `RTPS` wrote it (`gte_saturate_clip`, from
-  `camera_frame::gte_saturation`'s `H` and `sz_per_w`, on the field and in
-  battle); one inside them is untouched
-  ([renderer](renderer.md#the-gtes-register-limits)).
+- **The GTE's registers.** Ahead of the snap, a corner goes
+  where `RTPS` wrote it: whole eye-space units, the table-driven `H / SZ`
+  quotient, the screen point floored, and the `IR` / `SZ` / `SX` / `SY` limits
+  (`gte_place_prim`, from `camera_frame::gte_saturation`'s `H` and `sz_per_w`,
+  on the field, the overworld and in battle)
+  ([renderer](renderer.md#whole-units-inside-the-limits)).
 - **Sub-pixel vertex snap ("vertex jitter").** Clip-space `x`/`y` are
   truncated onto the 320 x 240 stage's pixel grid (rows top-down), whatever
   scale the host draws the stage at - the GTE's `SX` / `SY` are an
@@ -160,13 +160,19 @@ untextured halves. The dispatcher never writes ABR into an untextured packet
 (`apply_render_state_color` in `summon/part_draw.rs`), so the port's mode `0`
 is the carried mode for each of them.
 
-The other carried fields hold no case either. `E2` (texture window) and `E6`
-(mask bits) occur in no table. An `E1` that lowers the dither bit occurs only as
-the DR_MODE ahead of 2D chrome - the HUD's buckets `0..1`, the menu and shop
-windows' bucket `2096` - so no 3D primitive draws undithered after one, and the
-port's menu stills already score `1.000`. A field table's `E3` / `E4` pair at
-bucket `2096` narrows the drawing area and puts it back before any packet
-draws.
+`E2` (texture window) and `E6` (mask bits) occur in no table. An `E1` that lowers
+the dither bit comes ahead of the 2D chrome (the HUD's buckets `0..1`, the menu and
+shop windows) and, on the overworld, in the farthest bucket of all: the sky band
+[`FUN_801F73E4`](world-map.md#sky-band-fun_801f73e4) links its draw-mode packet
+there with `dtd` clear, so every overworld frame draws undithered from its first
+primitive. `World::frame_dither` answers no while the overworld shows. A field
+table's `E3` / `E4` pair narrows the drawing area and puts it back before any
+packet draws.
+
+A field or overworld ordering table is `2048` buckets long, a battle one `4096`
+(the length word at scratchpad `0x1F8003A6`). The two buffers' tables lie back to
+back, so a walk that assumes `4096` on a field starts in the other buffer's table
+and never reaches this one's far buckets.
 
 The Call Wave film's (`garmel_zeto_pre_call_wave__55`) dark disc behind Zeto is
 not a draw-mode case: retail draws it as a textured `GT4` (`0x3E`, page `0x3F`,
@@ -224,12 +230,12 @@ once at upload time by the tail builders; the per-frame list lives in a
 reused buffer, and contiguous same-draw, same-mode runs coalesce into
 single indexed draws (`psx_blend::coalesce_sorted`).
 
-**Dither parity** follows retail's rule that only shading arithmetic is
-dithered: the untextured blend entries dither `F` (a gouraud result)
-before the blend; the textured blend pass draws raw texels and stays
-undithered. Its foreground is truncated to a 5-bit channel before the blend
-equation reads it (`psx_blend_foreground`, both hosts, every render mode),
-which is how the GPU hands the modulated texel to the blend
+**Dither parity** follows the GPU's rule: a Gouraud fill and every
+texture-blended polygon, flat or Gouraud, goes to 5 bits through the dither, and
+so does the foreground of a semi-transparent one ahead of the blend. A flat
+untextured polygon and a sprite are cut without it. With the dither bit down the
+same values are truncated (`psx_write5`, both hosts). The clean frame's textured
+blend pass truncates its foreground too (`psx_blend_foreground`)
 ([shading](shading.md#step-6-semi-transparency)). In PSX mode the blend
 itself is the GPU's 5-bit arithmetic too, on the console's rule or the
 PCSX-Redux instrument's, and the native target presents and captures the
@@ -241,9 +247,11 @@ pair's `cast` scene at a 4-level threshold the share of pixels apart is under 3%
 through the readout against about 17% read raw. The instrument stays the window's alone: the page scores
 no PCSX-Redux capture.
 
-**The screen-space pass dithers its Gouraud quads too.** The GPU dithers a
-`POLY_G4` and a `POLY_GT4` as it writes them, opaque or not, and writes a flat
-quad undithered (PCSX-Redux: `drawPoly3Gi` through `getShadeTransColDither`,
+**The screen-space pass dithers its polygons too.** The GPU dithers a
+`POLY_G4` and a `POLY_GT4` as it writes them, opaque or not. The console dithers a
+`POLY_FT4` as well, so a flat textured quad linked behind the 2D chrome (a fog
+sheet) carries `screen_prim::FLAG_BLENDED_POLY`, which only the console's table
+reads. PCSX-Redux writes every flat quad undithered (PCSX-Redux: `drawPoly3Gi` through `getShadeTransColDither`,
 `drawPoly3TGEx4i` through `getTextureTransColShadeXDither`, both under the draw
 mode's dither bit). In PSX mode the overlay's opaque entries (`opaque_out` in
 the screen-overlay shader) do the same for a quad carrying
@@ -483,12 +491,10 @@ quad drawn one texel per pixel reads the same texel under every rule; a scaled
 one - a fog sheet - reads its emulator's. Taking the console's bias there had
 put every fog sheet on a PCSX-Redux state half a texel off its capture.
 
-The Gouraud colour is not rounded the way the UV is. Rounding the
-interpolated colour to a whole step (a half-step start, as an emulator's
-colour interpolators take) moves only shaded primitives, and on the retail
-states it touches it makes the frame brighter than the capture:
-`v0_1_battle_command_menu`'s exactly matching pixels fall by a hundredth,
-and no state's score rises. The colour stays the interpolated value.
+The Gouraud colour is rounded as the UV is: the console's interpolators start
+half a unit up for both. Drawn from its own packets, `keikoku_chest_pre`'s frame
+matches on `.945` of its pixels with a truncated colour and `.995` with a rounded
+one.
 
 Where along the row it is interpolated is the PCSX-Redux rule's, as the
 texel's is. That GPU's row loops start the Gouraud `R` / `G` / `B` from the
@@ -501,6 +507,28 @@ case: each is two `GT4`s bright on their shared edge and black on the outer
 ones, under an additive blend, and at the host's centre every ray drew one
 to two pixels off along both sides
 (`battle_rugi_rogue_rogue_flame_mid_cast` `.988` against `.996`).
+
+### The GPU's own interpolation
+
+On the native target a fragment does not take the host's interpolated UV and
+colour. The vertex stage hands down the primitive's corners in whole stage pixels;
+the fragment extrapolates its varying to those corners, which lands on the
+packet's own bytes, and runs the GPU's integer rule from there
+(`psx_interp.rs`, `gpuInterp` on the page): each gradient a 12-bit quotient truncated
+toward zero, stepped from one corner's value plus one half. About a hundredth of
+a frame's pixels depend on that truncation. Under the PCSX-Redux instrument the
+same corners run that emulator's 16.16 edge and row steps, and a flat textured
+quad its outline walk, in integers too.
+
+Three more rules travel with it:
+
+- the depth cue runs on the corner colours, as `DPCS` does, and the GPU
+  interpolates the result;
+- a quad whose two halves face opposite ways is drawn whole, since retail links
+  the packet when either half faces the eye;
+- a ground cell's corners come from its flat reference with the mesh's
+  depth-test sink (`GROUND_SINK`) taken back out, through the ground emitter's own
+  arithmetic.
 
 ### What the clean rasteriser leaves on a retail frame
 

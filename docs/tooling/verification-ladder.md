@@ -107,6 +107,12 @@ only rise, and a fall goes through the
 [Capture coverage](capture-coverage.md) takes its denominator from the disc,
 so the corpus is widened where no state yet looks.
 
+The frame carries two kinds of score. `image` is the share of `8 x 8` blocks whose
+mean colour is close to retail's: `1.000` means nothing on the picture is visibly
+wrong, not that the picture is identical. `exact` is the share of
+[identical pixels](retail-compare.md#the-pixel-scores), and it is the one to quote
+for "the same frame".
+
 **Blind to:** time. A state is one instant; a cast's order, length and timing
 and a walk's path between two states are invisible to it.
 
