@@ -2070,3 +2070,16 @@ fn rolling_flare_seats_none_of_its_cells_records() {
     }
     assert!(!capture_arm_spawns_for(950, 0, 0xAB).is_empty());
 }
+
+/// Arm 0's cut lands over the push of Mule's first arm-1 pass and no other.
+#[test]
+fn mule_first_anchor_push_is_lost_to_the_cut() {
+    let mut st = ModuleCamState::default();
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        st.land_mule_cut();
+        seen.push(st.ramp);
+        st.ramp += 4;
+    }
+    assert_eq!(seen, [0, 0, 4, 8]);
+}
