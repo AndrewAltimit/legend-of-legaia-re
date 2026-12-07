@@ -1132,7 +1132,7 @@ def retail_cast_burn_accum(out: Path) -> int | None:
     return None
 
 
-def retail_step_track(out: Path) -> str:
+def retail_step_track(out: Path, from_cast: bool = False) -> str:
     """`state phase step` per retail frame, in film order, for
     `LEGAIA_CAST_STEP_TRACK`: the state a frame's pass opens on and the step
     it drains by, the phase counted only inside the module bands, as the
@@ -1147,12 +1147,42 @@ def retail_step_track(out: Path) -> str:
     a countdown that drains by it ends each arm on the frame retail's does
     (Water Crystals' arm 3 runs `33` frames, one of them at step `3`).
     Keyed by the frame's last row instead, a frame's step went to the pass
-    after it."""
+    after it.
+
+    The engine counts a key's frames from the pass it arms the track on. With
+    `from_cast` that is the cast's begin (`done.txt`'s `cast`), and the frames
+    a recording holds ahead of it belong to no pass the film runs: a Seru
+    recording opens on the round before the cast, whose own Done band is a
+    visit to `0x50` / `0x51` too, and counted from there the cast's `0x51` ran
+    on that round's steps (`2` where retail's first frames run `3`). The frame
+    just ahead of the begin stays, for the step the opening pass ran on."""
     with open(out / "retail" / "meta.csv") as f:
         rows = list(csv.DictReader(f))
+    if from_cast:
+        kept = rows_from_cast(rows, int(read_kv(out / "retail" / "done.txt").get("cast", "-1")))
+        if len(kept) < len(rows):
+            # The opening-frame rules below are the recording's first frame's.
+            return "".join(_step_row(f, l) for f, l, _ in row_frames(kept))
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     state_word = ram_u32(ram, RAND_SEED_VA) if ram else None
     return frame_step_rows(rows, state_word, state_key(ram) if ram else None)
+
+
+def rows_from_cast(rows: list[dict], cast: int) -> list[dict]:
+    """`meta.csv` rows from the frame ahead of the one vsync `cast` falls in."""
+    at = next((i for i, r in enumerate(rows) if int(r["vsync"]) >= cast), 0)
+    if cast < 0 or at == 0:
+        return rows
+    for _ in range(2):
+        frame = rows[at]["frame"]
+        while at > 0 and rows[at - 1]["frame"] == frame:
+            at -= 1
+        if at == 0:
+            break
+        at -= 1
+    else:
+        at += 1
+    return rows[at:]
 
 
 # The BIOS `rand()` seed word.
@@ -1167,6 +1197,19 @@ def state_key(ram: bytes) -> tuple[int, int] | None:
         return None
     off = ctx - RAM_BASE
     return ram[off + 0x07], ram[off + 0x279]
+
+
+def row_frames(rows: list[dict]) -> list[tuple]:
+    """`(first row, last row, next frame's first row)` of each frame."""
+    frames, first, last = [], None, None
+    for r in rows + [None]:
+        if last is not None and (r is None or r["frame"] != last["frame"]):
+            frames.append((first, last, r))
+            first = None
+        if r is not None and first is None:
+            first = r
+        last = r
+    return frames
 
 
 def frame_step_rows(rows: list[dict], state_word: int | None = None,
@@ -1202,14 +1245,7 @@ def frame_step_rows(rows: list[dict], state_word: int | None = None,
     `0x1F`, a capture band's leaves phase `0` for `1`, and keyed on the row
     the kept step went to the pass after it (`tunnelb_mush_mush_strike`
     `.960` to `.905`, Kiss of Death `.994` to `.895`)."""
-    frames, first, last = [], None, None
-    for r in rows + [None]:
-        if last is not None and (r is None or r["frame"] != last["frame"]):
-            frames.append((first, last, r))
-            first = None
-        if r is not None and first is None:
-            first = r
-        last = r
+    frames = row_frames(rows)
     lines = [_step_row(f, l) for f, l, _ in frames]
     if frames and frames[0][2] is not None and "rand" in frames[0][0]:
         f0, _, nxt = frames[0]
@@ -1922,7 +1958,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_RAND_CALLERS"] = str(out / "engine-randcall.csv")
     if a.retail_steps:
         track = out / "retail-steps.txt"
-        track.write_text(retail_step_track(out))
+        track.write_text(retail_step_track(out, "LEGAIA_DIAG_CAST_SEQ_BEGIN" not in env))
         env["LEGAIA_CAST_STEP_TRACK"] = str(track)
     if a.strike_deal:
         env["LEGAIA_STRIKE_DEAL"] = ",".join(retail_hit_words(out))
@@ -2191,6 +2227,8 @@ def main() -> int:
                          "(breakpoint core)")
     ap.add_argument("--ghost-trace", action="store_true",
                     help="retail: each after-image ghost FUN_80049348 draws to retail/ghosts.csv (breakpoint core)")
+    ap.add_argument("--gte-at", default="", metavar="VA,..",
+                    help="retail: the GTE control words at each execution of these addresses to gte.csv (breakpoint core)")
     ap.add_argument("--ribbon-trace", action="store_true",
                     help="retail: each streak-ribbon call FUN_801E1D98 with its seed word, anchor, "
                          "projected corners and GTE view registers to retail/ribbons.csv (breakpoint core)")
