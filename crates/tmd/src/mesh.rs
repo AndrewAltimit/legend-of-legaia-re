@@ -74,6 +74,8 @@ pub const TSB_GOURAUD_BIT: u16 = 0x4000;
 /// (`POLY_G3` / `POLY_G4`), whatever its corner colours hold. The GPU dithers
 /// a Gouraud fill and writes a flat one (`POLY_F3` / `POLY_F4`) truncated, and
 /// a Gouraud packet of one colour looks flat to the shaders' derivative test.
+/// A hybrid mesh carries the word in its TSB lane, where bit 12 of a *textured*
+/// prim is the lit-window tag: read it with the prim's textured flag.
 pub const BLEND_GOURAUD_BIT: u16 = 0x1000;
 
 /// The blend word of an untextured TMD group's prims: the group's ABE in bit
