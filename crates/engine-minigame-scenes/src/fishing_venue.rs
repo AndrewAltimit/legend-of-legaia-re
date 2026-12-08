@@ -508,6 +508,14 @@ impl FishingVenue {
         }
     }
 
+    /// Put the water on the swell of one `angle`: the still comparison's seat,
+    /// since the angle is time since the venue opened.
+    pub fn seat_swell(&mut self, angle: i32) {
+        fc::water_swell(swell_sine_table(), angle, 0)
+            .0
+            .apply(&mut self.floor_ladder);
+    }
+
     /// One frame of the ripple parts' tick `FUN_80021DF4` (the move VM and
     /// the channel / motion blocks), retiring the parts whose program halted.
     fn tick_ripples(&mut self) {

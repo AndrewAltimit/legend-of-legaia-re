@@ -129,14 +129,21 @@ impl PlayWindowApp {
         let (_, aspect) = super::super::geometry::scene_viewport_for(sw, sh, self.view_aspect());
         let mvp = Mat4::from_cols_array(&scene.vp_raw(aspect));
         let normals = vec![[0.0f32; 3]; scene.positions.len()];
+        // PSX mode draws the pond's cells as the field's: by their own corners.
+        let ground_refs = r
+            .psx_mode()
+            .then(|| self.fishing_surface.ground_refs())
+            .flatten()
+            .unwrap_or_default();
         let textured = r
-            .upload_vram_mesh(
+            .upload_vram_mesh_with_flat_refs(
                 &scene.positions,
                 &scene.uvs,
                 &scene.cba_tsb,
                 &normals,
                 &scene.colors,
                 &scene.textured_indices,
+                &ground_refs,
             )
             .map_err(|e| log::warn!("fishing pond: textured upload failed: {e:#}"))
             .ok();

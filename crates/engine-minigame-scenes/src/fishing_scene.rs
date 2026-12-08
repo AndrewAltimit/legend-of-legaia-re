@@ -840,6 +840,7 @@ impl FishingSurface {
         });
         self.cursors.resize(assets.bodies.len(), 0);
         let mut lead_pose = None;
+        let mut posed = Vec::new();
         for (i, b) in assets.bodies.iter().enumerate() {
             let Some(seat) = seats.iter().find(|s| s.model == b.seat.model) else {
                 continue;
@@ -869,14 +870,8 @@ impl FishingSurface {
             };
             let base = scene.bases[i];
             let len = b.mesh.positions.len();
-            pose_into(
-                &mut scene.positions[base..base + len],
-                &b.mesh.positions,
-                &b.oids,
-                b.frames.get(frame),
-                [f32::from(x), y, f32::from(z)],
-                facing,
-            );
+            let at = [f32::from(x), y, f32::from(z)];
+            posed.push((base..base + len, b, b.frames.get(frame), at, facing));
         }
         let (x, y, z, facing) = lead_pose.unwrap_or((seats[0].x, 0, seats[0].z, seats[0].facing));
         // The venue's scripted camera (shore view, cast dolly, in-water view,
@@ -896,6 +891,28 @@ impl FishingSurface {
             }
         };
         scene.camera = camera;
+        // PSX mode poses the party as the GTE does, under this frame's camera.
+        let gte = legaia_engine_camera::psx_camera::fixed_point()
+            .then(|| legaia_render_kernels::gte::ActorGtePlace::new(&camera));
+        for (range, b, keys, at, facing) in posed {
+            let out = &mut scene.positions[range];
+            match (&gte, keys) {
+                (Some(g), Some(keys)) => {
+                    let bones: Vec<_> = keys
+                        .iter()
+                        .map(|k| {
+                            let k = k.map(|c| c as i16);
+                            ([k[0], k[1], k[2]], [k[3], k[4], k[5]])
+                        })
+                        .collect();
+                    let bones = g.bones_at(at, [0, facing as u16, 0], 1.0, &bones);
+                    for ((o, p), &oid) in out.iter_mut().zip(&b.mesh.positions).zip(&b.oids) {
+                        *o = g.world(bones.get(oid as usize), p.map(|c| c.round() as i16));
+                    }
+                }
+                _ => pose_into(out, &b.mesh.positions, &b.oids, keys, at, facing),
+            }
+        }
         let base = scene.sky_base;
         scene.positions[base..base + sky.len()].copy_from_slice(&sky);
         if let Some((_, hf)) = assets.ground.as_ref() {
@@ -935,6 +952,21 @@ impl FishingSurface {
     /// The live scene, as the last [`Self::frame`] posed it.
     pub fn scene(&self) -> Option<&FishingScene> {
         self.scene.as_ref()
+    }
+
+    /// Each vertex's ground cell, as the field's ground uploads them
+    /// ([`legaia_engine_scene::field_ground::flat_refs`]): the walk ground's
+    /// span, zeros on every other vertex. PSX mode places and samples a cell
+    /// by them.
+    pub fn ground_refs(&self) -> Option<Vec<[f32; 8]>> {
+        let scene = self.scene.as_ref()?;
+        let (_, hf) = self.assets.as_ref()?.ground.as_ref()?;
+        let (base, n) = scene.ground_span;
+        let mut out = vec![[0.0; 8]; scene.positions.len()];
+        let refs =
+            legaia_engine_scene::field_ground::flat_refs(hf, &scene.positions[base..base + n]);
+        out[base..base + n].copy_from_slice(&refs);
+        Some(out)
     }
 
     /// The pond's VRAM.

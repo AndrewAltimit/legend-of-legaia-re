@@ -101,6 +101,12 @@ impl PlayWindowApp {
                     g.seat_hall_prop_displayed(clip, cursor, passes);
                 }
             }
+            // ... and the pond's water on the displayed frame's swell
+            // (`LEGAIA_DIAG_FISHING_SWELL`).
+            if due && let Some(angle) = sc.seat_fishing_swell.take() {
+                let mg = &mut self.session.host.world.minigames;
+                mg.fishing_venue.seat_swell(angle);
+            }
             // ... and the text balloon the displayed frame drew, or none
             // (`LEGAIA_SEAT_BALLOON`).
             if due && let Some(b) = sc.seat_balloon.take() {

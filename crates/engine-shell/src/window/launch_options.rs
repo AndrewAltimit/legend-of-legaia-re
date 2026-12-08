@@ -807,6 +807,10 @@ pub struct ScreenshotConfig {
     /// stands behind, written over the game's on the frame the capture is
     /// taken (`DanceGame::seat_hall_prop_displayed`); taken once.
     pub seat_dance_props: std::cell::Cell<Option<Vec<(u8, i16, u16)>>>,
+    /// `LEGAIA_DIAG_FISHING_SWELL`: the pond swell's angle in a retail state's
+    /// displayed frame, laid on the water on the frame the capture is taken
+    /// (`FishingVenue::seat_swell`); taken once.
+    pub seat_fishing_swell: std::cell::Cell<Option<i32>>,
     /// `LEGAIA_SEAT_BALLOON`: the text balloon a retail state's displayed
     /// frame drew (the place-name banner a door leaves up, which a card
     /// load never raises), or none, written over the field's on the frame
@@ -1824,6 +1828,11 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_SEAT_DANCE_PROPS")
                     .ok()
                     .map(|v| legaia_engine_capture::field_seeds::dance_props_from_env(&v)),
+            ),
+            seat_fishing_swell: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_FISHING_SWELL")
+                    .ok()
+                    .and_then(|v| v.parse().ok()),
             ),
             seat_turning_parts: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_TURNING_PARTS")
