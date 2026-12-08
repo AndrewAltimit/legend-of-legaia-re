@@ -72,6 +72,17 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("settle_ticks", "pin"),
         ("classes/*", "skip"),
         ("states/*", "up"),
+        # Identical pixels of a still (`baseline_report::ratcheted_pixels`).
+        ("pixels/*", "up"),
+    ],
+    # The strict film score: a film's identical pixels and frames rise and its
+    # worst moment falls. The pair count, words and steps name the run.
+    "scripts/ci/film-strict-baseline.json": [
+        ("*/pairs", "skip"),
+        ("*/rand", "skip"),
+        ("*/steps", "skip"),
+        ("*/worst", "down"),
+        ("*", "up"),
     ],
     "scripts/ci/film-cue-baseline.json": [
         ("films/*/retail_cues", "skip"),

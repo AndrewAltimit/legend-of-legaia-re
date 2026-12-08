@@ -220,7 +220,8 @@ scored frame's [`exact`](#the-pixel-scores). The test
 `retail_compare_corpus` re-runs the corpus and fails when any state's
 channel falls more than `0.0005` (the JSON round-trip slack) below its
 baselined score, when a frame's `exact` falls more than `0.002`
-(`PIXEL_RATCHET_MARGIN`, `143` pixels) below its own, when a baselined channel of a state the run did seed goes
+(`PIXEL_RATCHET_MARGIN`, `143` pixels) below its own, when a frame that was
+identical to retail's loses a single pixel, when a baselined channel of a state the run did seed goes
 unmeasured, when a seedable state fails to seed, or when no state is seeded
 at all. A rise is allowed and is folded in
 by a reviewed `--bless`. A bless merges into the existing file: a state

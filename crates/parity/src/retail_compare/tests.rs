@@ -1270,6 +1270,13 @@ fn the_pixel_ratchet_sees_what_the_block_score_cannot() {
         ..blessed.clone()
     };
     assert!(old.regressions(&fell, &[]).is_empty());
+    // An identical still keeps every pixel: one of 71 680 fails it, where the
+    // margin would let 143 through, and does not round back up to identical.
+    let whole = Baseline::from_reports(&[pixel_still("a", 1.0)]);
+    let one_off = [pixel_still("a", 1.0 - 1.0 / 71_680.0)];
+    assert!(whole.regressions(&[pixel_still("a", 1.0)], &[]).is_empty());
+    assert_eq!(whole.regressions(&one_off, &[]).len(), 1);
+    assert_eq!(Baseline::from_reports(&one_off).pixels["a"], 0.9999);
     // A patched-disc still is no retail picture: it is never ratcheted.
     let mut patched = pixel_still("p", 0.5);
     patched.resident_patch = Some("party swap".into());

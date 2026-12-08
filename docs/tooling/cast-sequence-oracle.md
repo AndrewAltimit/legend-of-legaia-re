@@ -3165,10 +3165,18 @@ scripts/ci/film-strict.py captures/films/enemy-forced --check baseline.json
 
 The tool prints each set's scores, one list of the worst moments over every film, and the
 splits. `--check` holds films to a baseline `--bless` wrote: a film may lose `.002` of
-`exact` or `step`, and its worst moment may not rank `.05` higher. One binary scores a film
+`exact` or `step`, its worst moment may not rank `.05` higher, and it may not hold fewer
+frames identical to retail's than it did. One binary scores a film
 the same to the last digit on every run, so the margin buys no noise; it lets a change that
 moves one polygon's rounding through. A film run on other words or steps than its baseline's
 fails rather than compares.
+
+`film-strict.py --gate --out DIR` is the full gate's step. It films the Seru and enemy sets
+forced, on retail's steps, from the recordings on the machine, and holds them to
+`scripts/ci/film-strict-baseline.json`, whose falls need a
+[ledger entry](ratchet-integrity.md#a-baseline-may-not-loosen-silently) as any baseline's do.
+It keeps each film's report and `moments.png` and deletes its frames. `--propose JSON` writes
+the run as a candidate baseline.
 
 ## The step agreement table
 

@@ -104,14 +104,25 @@ pub(super) const RATCHET_EPS: f64 = 0.0005;
 /// rebuilt shader or another driver takes in float ties (a texel boundary or
 /// an edge that lies exactly on a sample point), and the size of a change
 /// nobody could point at. Anything wider is a primitive, a texel law or a pose.
+///
+/// It does not apply to a still that has reached `1`: every pixel is retail's
+/// there, so one that is not has a cause, and the still has to keep them all
+/// ([`pixels_fell`]).
 pub const PIXEL_RATCHET_MARGIN: f64 = 0.002;
 
+/// Whether a still's identical pixels fell from `want` to `got` by more than
+/// the ratchet lets through: past the margin, or at all from identical.
+fn pixels_fell(want: f64, got: f64) -> bool {
+    got + PIXEL_RATCHET_MARGIN < want || (want == 1.0 && got < 1.0)
+}
+
 /// A still's identical-pixel fraction as the ratchet holds it, `None` when the
-/// frame was not scored.
+/// frame was not scored. `1` is every pixel: a frame a pixel short rounds down.
 fn ratcheted_pixels(r: &StateReport) -> Option<f64> {
     let img = r.image.as_ref().filter(|_| !r.frame_failed())?;
     r.channels.contains_key("image").then_some(())?;
-    Some((img.exact * 10_000.0).round() / 10_000.0)
+    let v = (img.exact * 10_000.0).round() / 10_000.0;
+    Some(if img.exact < 1.0 { v.min(0.9999) } else { v })
 }
 
 impl StateReport {
@@ -168,7 +179,7 @@ impl Baseline {
         // row: a run of them would walk the ratchet down unseen.
         for (label, now) in self.pixels {
             let row = out.pixels.entry(label).or_insert(now);
-            if now > *row || now + PIXEL_RATCHET_MARGIN < *row {
+            if now > *row || pixels_fell(*row, now) {
                 *row = now;
             }
         }
@@ -225,7 +236,7 @@ impl Baseline {
     }
 
     /// The stills whose identical pixels fell by more than
-    /// [`PIXEL_RATCHET_MARGIN`]. A still this run did not score is left to
+    /// [`PIXEL_RATCHET_MARGIN`], or that were identical and are not. A still this run did not score is left to
     /// the `image` channel's own "not measured".
     pub fn pixel_drops(&self, reports: &[StateReport]) -> Vec<String> {
         reports
@@ -233,7 +244,7 @@ impl Baseline {
             .filter(|r| r.resident_patch.is_none() && r.resident_disc_missing.is_none())
             .filter_map(|r| {
                 let (&want, got) = (self.pixels.get(&r.label)?, ratcheted_pixels(r)?);
-                (got + PIXEL_RATCHET_MARGIN < want).then(|| {
+                pixels_fell(want, got).then(|| {
                     format!(
                         "{}.pixels: {got:.4} < baseline {want:.4} (margin {PIXEL_RATCHET_MARGIN})",
                         r.label

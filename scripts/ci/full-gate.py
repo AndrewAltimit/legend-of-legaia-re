@@ -97,7 +97,7 @@ SKIP_LINE = re.compile(r"^\s*\[skip\]|\bSKIPPED\b|^\[no baseline\]", re.M)
 # lints among them, because a lint failure is worth hearing about in the first minutes.
 START_FIRST = (
     "preflight", "ladder-bin", "engine-bin",
-    "retail-compare", "smoke-clean", "smoke-enhanced", "film-cues", "battle-end-films",
+    "retail-compare", "smoke-clean", "smoke-enhanced", "film-strict", "film-cues", "battle-end-films",
     "lint-clippy", "lint-clippy-engine-shell-oracles", "lint-wasm32-type-check",
     "tests-build", "tests-disc", "wasm-build", "wasm-freshness", "audio-pcm",
     "pages", "quality-ladder", "cost-ratchet",
@@ -626,6 +626,19 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             scope=True,
             needs=("engine-bin",),
             read_log=tail_detail(r"^\[(?:film-cues|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
+            "film-strict",
+            "retail",
+            f"python3 scripts/ci/film-strict.py --gate --jobs {a.jobs} --out \"{drop('film-strict')}\"",
+            env={"LEGAIA_CAST_SEQ_EXE": str(p.bin / "legaia-engine")},
+            cpu=a.jobs,
+            locks=("display",),
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^(?:\[film-strict\]|\[skip\]|  \[fall\]).*$"),
         )
     )
     p.add(

@@ -657,7 +657,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     </tbody>
   </table>
   </div>
-  <p>The report gives both scores per class and emulator. A high <code>step</code> under a low <code>exact</code> is colour arithmetic or a light level one unit off; a low <code>step</code> is texels or geometry out of place. The baseline keeps each frame&rsquo;s <code>exact</code> under <code>pixels</code> and the check fails on a fall of more than <code>0.002</code> (143 pixels).</p>
+  <p>The report gives both scores per class and emulator. A high <code>step</code> under a low <code>exact</code> is colour arithmetic or a light level one unit off; a low <code>step</code> is texels or geometry out of place. The baseline keeps each frame&rsquo;s <code>exact</code> under <code>pixels</code> and the check fails on a fall of more than <code>0.002</code> (143 pixels), or of a single pixel from a frame that was identical.</p>
   <div class="callout callout-limit">
     <p class="callout-title">A fade is not scored</p>
     <p>A retail frame whose mean luma is below <code>8</code> is a fade and is not scored: a dark engine frame would match it and say nothing about the scene.</p>
