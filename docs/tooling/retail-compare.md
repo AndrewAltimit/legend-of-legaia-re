@@ -4830,13 +4830,16 @@ Only a phase the warp itself reaches is seeded:
   `DAT_801D4114` still equals the coin bank, which the init `FUN_801CEC94`
   assigns it from. A flag-clear launch carries the init's 70-coin dev
   balance; a balance off the bank is a played machine.
-- The slot machine runs in the 640-wide video mode (its init sets `0x280`):
-  the retail frame is box-filtered to 320 columns, a pair of pixels each,
-  before it is scored (`Frame::from_vram_display_hires`, minigame class
-  only). The PSX-mode child draws the same display, `640 x 240`
+- The slot machine runs in the 640-wide video mode (its init sets `0x280`).
+  The PSX-mode child draws the same display, `640 x 240`
   ([`renderer-port.md`](../subsystems/renderer-port.md#the-native-target)),
-  and its capture is reduced the same way (`Frame::from_engine_capture`, each
-  pixel at its 5-bit value first), so two identical displays score identical.
+  and `exact`, `step` and `moved` compare the two displays pixel for pixel in
+  their 15-bit words (`Frame::from_vram_display_hires`,
+  `Frame::from_engine_capture`, `retail_compare_image::pixel_view`): a
+  still's pixel count is `640 x 224` (`ImageScore::pixels`) and its
+  side-by-side PNG is three 640-wide panels. The block `within` and `mae`
+  read the pairs' means on the 320-wide frame, a separate number that never
+  feeds the pixel channels or the register.
 
 The strips are not history: the LCG starts on a literal, so the machine the warp
 builds stands on retail's symbols, and the frame needs no seat. It reads `1.000`

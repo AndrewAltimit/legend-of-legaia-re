@@ -144,6 +144,37 @@ pub fn frame_render() -> FrameRender {
 #[derive(Clone)]
 pub struct Frame {
     pub rgb: Vec<u8>,
+    /// The display at its own width when it runs wider than the stage (the
+    /// slot machine's 640-wide mode): `HIRES_W x FRAME_H`, 3 bytes per pixel,
+    /// each pixel the 15-bit word's own colour. [`Self::rgb`] is then its
+    /// pair means, which only the block and mean channels read; `exact`,
+    /// `step` and `moved` compare this, pixel for pixel, when both sides
+    /// hold one ([`pixel_view`]).
+    pub hires: Option<Vec<u8>>,
+}
+
+/// Width of the slot machine's hi-res display (`FUN_8001DAF8(0x280)`).
+pub const HIRES_W: usize = FRAME_W * 2;
+
+/// The two frames the pixel channels compare and their width: the 640-wide
+/// displays when both sides hold one, the 320-wide frames otherwise.
+pub fn pixel_view<'a>(retail: &'a Frame, engine: &'a Frame) -> (&'a [u8], &'a [u8], usize) {
+    match (&retail.hires, &engine.hires) {
+        (Some(r), Some(e)) => (r, e, HIRES_W),
+        _ => (&retail.rgb, &engine.rgb, FRAME_W),
+    }
+}
+
+/// Pair means of a `HIRES_W x FRAME_H` RGB display: the 320-wide view the
+/// block and mean channels read.
+fn pair_means(wide: &[u8]) -> Vec<u8> {
+    wide.as_chunks::<6>()
+        .0
+        .iter()
+        .flat_map(|p| {
+            (0..3).map(move |c| (u16::from(p[c]) + u16::from(p[c + 3])).div_ceil(2) as u8)
+        })
+        .collect()
 }
 
 impl Frame {
@@ -152,32 +183,33 @@ impl Frame {
     /// display with room for the draw area.
     /// [`Self::from_vram_display`] that also takes a 640-wide display, the
     /// hi-res mode the slot machine runs in (its init sets the video mode to
-    /// `0x280`): each output pixel is the mean of a horizontal pixel pair, so
-    /// the frame is compared at the 320-wide stage both sides draw for.
+    /// `0x280`): the display is kept whole for the pixel channels
+    /// ([`Self::hires`]), and [`Self::rgb`] holds its pair means for the
+    /// block and mean channels alone.
     pub fn from_vram_display_hires(vram: &[u8], rect: (u32, u32, u32, u32)) -> Option<Self> {
         let (x0, y0, w, h) = rect;
-        if w as usize != FRAME_W * 2 {
+        if w as usize != HIRES_W {
             return Self::from_vram_display(vram, rect);
         }
-        if (h as usize) < FRAME_H || vram.len() != 1024 * 512 * 2 || x0 as usize + 640 > 1024 {
+        if (h as usize) < FRAME_H || vram.len() != 1024 * 512 * 2 || x0 as usize + HIRES_W > 1024 {
             return None;
         }
-        let mut rgb = Vec::with_capacity(FRAME_W * FRAME_H * 3);
+        let mut wide = Vec::with_capacity(HIRES_W * FRAME_H * 3);
         for y in 0..FRAME_H {
             let vy = y0 as usize + y;
             if vy >= 512 {
                 return None;
             }
-            for x in 0..FRAME_W {
-                let px = |dx: usize| {
-                    let o = (vy * 1024 + x0 as usize + 2 * x + dx) * 2;
-                    psx_mednafen::bgr555_to_rgba8(u16::from_le_bytes([vram[o], vram[o + 1]]))
-                };
-                let (a, b) = (px(0), px(1));
-                rgb.extend((0..3).map(|c| (u16::from(a[c]) + u16::from(b[c])).div_ceil(2) as u8));
+            for x in 0..HIRES_W {
+                let o = (vy * 1024 + x0 as usize + x) * 2;
+                let px = psx_mednafen::bgr555_to_rgba8(u16::from_le_bytes([vram[o], vram[o + 1]]));
+                wide.extend_from_slice(&px[..3]);
             }
         }
-        Some(Self { rgb })
+        Some(Self {
+            rgb: pair_means(&wide),
+            hires: Some(wide),
+        })
     }
 
     pub fn from_vram_display(vram: &[u8], rect: (u32, u32, u32, u32)) -> Option<Self> {
@@ -197,7 +229,7 @@ impl Frame {
                 rgb.extend_from_slice(&px[..3]);
             }
         }
-        Some(Self { rgb })
+        Some(Self { rgb, hires: None })
     }
 
     /// Box-filter an engine capture (`width x height` RGBA) down to the
@@ -213,30 +245,28 @@ impl Frame {
     /// fixed 3x would compare the bars and a misscaled picture.
     ///
     /// A `640 x 240` capture is the slot machine's hi-res display, drawn on
-    /// its own target in PSX mode (`minigame_hud::display_width`): it is read
-    /// as [`Self::from_vram_display_hires`] reads retail's, each pixel the
-    /// mean of a horizontal pair, so both sides reach the 320-wide frame
-    /// through the same arithmetic and identical displays compare identical.
+    /// its own target in PSX mode (`minigame_hud::display_width`): it is kept
+    /// whole ([`Self::hires`]) and compared pixel for pixel with retail's
+    /// ([`Self::from_vram_display_hires`]).
     pub fn from_engine_capture(rgba: &[u8], width: usize, height: usize) -> Result<Self> {
-        if (width, height) == (FRAME_W * 2, 240) && rgba.len() >= width * height * 4 {
-            let mut rgb = Vec::with_capacity(FRAME_W * FRAME_H * 3);
-            for y in 0..FRAME_H {
-                for x in 0..FRAME_W {
-                    let o = (y * width + 2 * x) * 4;
-                    // Each side at its 5-bit value, expanded as retail's VRAM
-                    // word is (`bgr555_to_rgba8`), so the pair means agree
-                    // wherever the 15-bit pixels do.
-                    let five = |v: u8| {
-                        let c = v >> 3;
-                        u16::from((c << 3) | (c >> 2))
-                    };
-                    rgb.extend(
-                        (0..3)
-                            .map(|c| (five(rgba[o + c]) + five(rgba[o + 4 + c])).div_ceil(2) as u8),
-                    );
-                }
-            }
-            return Ok(Self { rgb });
+        if (width, height) == (HIRES_W, 240) && rgba.len() >= width * height * 4 {
+            // Each byte at its 5-bit value, expanded as retail's VRAM word is
+            // (`bgr555_to_rgba8`), so the two sides agree wherever the 15-bit
+            // pixels do.
+            let five = |v: u8| {
+                let c = v >> 3;
+                (c << 3) | (c >> 2)
+            };
+            let wide: Vec<u8> = rgba[..HIRES_W * FRAME_H * 4]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|p| [five(p[0]), five(p[1]), five(p[2])])
+                .collect();
+            return Ok(Self {
+                rgb: pair_means(&wide),
+                hires: Some(wide),
+            });
         }
         let ((x0, y0), s) =
             legaia_engine_ui::pause_menu::stage_transform(width as u32, height as u32);
@@ -267,7 +297,7 @@ impl Frame {
                 }
             }
         }
-        Ok(Self { rgb })
+        Ok(Self { rgb, hires: None })
     }
 
     /// Retail's displayed frame when the display scans 24-bit: three bytes per
@@ -286,7 +316,7 @@ impl Frame {
             let row = (vy * 1024 + x0 as usize) * 2;
             rgb.extend_from_slice(vram.get(row..row + FRAME_W * 3)?);
         }
-        Some(Self { rgb })
+        Some(Self { rgb, hires: None })
     }
 
     /// A decoded movie frame, centred in the 240-line display (a `224`-line
@@ -302,7 +332,7 @@ impl Frame {
                 }
             }
         }
-        Self { rgb }
+        Self { rgb, hires: None }
     }
 
     fn px(&self, x: usize, y: usize) -> [u8; 3] {
@@ -327,6 +357,11 @@ pub struct ImageScore {
     /// neighbouring engine pixel ([`moved_share`]).
     #[serde(default)]
     pub moved: f64,
+    /// Pixels `exact`, `step` and `moved` are shares of: the 320-wide
+    /// frame's, or a 640-wide display's when both sides hold one
+    /// ([`pixel_view`]). `0` in a report written before it, the 320-wide.
+    #[serde(default)]
+    pub pixels: u32,
     /// Retail frame's mean luma, for spotting a black / faded retail frame.
     pub retail_luma: f64,
     pub engine_luma: f64,
@@ -377,8 +412,9 @@ pub fn panel_score(retail: &Frame, engine: &Frame, rect: (usize, usize, usize, u
 /// less, since its box filter mixes pixels retail never mixed.
 pub fn pixel_scores(retail: &Frame, engine: &Frame) -> (f64, f64) {
     let (mut same, mut step) = (0usize, 0usize);
-    let px = retail.rgb.as_chunks::<3>().0;
-    for (r, e) in px.iter().zip(engine.rgb.as_chunks::<3>().0) {
+    let (r, e, _) = pixel_view(retail, engine);
+    let px = r.as_chunks::<3>().0;
+    for (r, e) in px.iter().zip(e.as_chunks::<3>().0) {
         let d = (0..3)
             .map(|c| (r[c] >> 3).abs_diff(e[c] >> 3))
             .max()
@@ -396,23 +432,26 @@ pub fn pixel_scores(retail: &Frame, engine: &Frame) -> (f64, f64) {
 /// engine does not draw there at all. A flat area has matching neighbours by
 /// chance, so the figure is an upper bound on displacement.
 pub fn moved_share(retail: &Frame, engine: &Frame) -> f64 {
-    let five = |p: [u8; 3]| p.map(|c| c >> 3);
+    let (rf, ef, w) = pixel_view(retail, engine);
+    let at = |f: &[u8], x: usize, y: usize| {
+        let o = (y * w + x) * 3;
+        [f[o] >> 3, f[o + 1] >> 3, f[o + 2] >> 3]
+    };
     let like = |a: [u8; 3], b: [u8; 3]| (0..3).all(|c| a[c].abs_diff(b[c]) <= 1);
     let mut moved = 0usize;
     for y in 0..FRAME_H {
-        for x in 0..FRAME_W {
-            let r = five(retail.px(x, y));
-            if like(r, five(engine.px(x, y))) {
+        for x in 0..w {
+            let r = at(rf, x, y);
+            if like(r, at(ef, x, y)) {
                 continue;
             }
             let near = (y.saturating_sub(1)..=(y + 1).min(FRAME_H - 1)).any(|ny| {
-                (x.saturating_sub(1)..=(x + 1).min(FRAME_W - 1))
-                    .any(|nx| like(r, five(engine.px(nx, ny))))
+                (x.saturating_sub(1)..=(x + 1).min(w - 1)).any(|nx| like(r, at(ef, nx, ny)))
             });
             moved += usize::from(near);
         }
     }
-    moved as f64 / (FRAME_W * FRAME_H) as f64
+    moved as f64 / (w * FRAME_H) as f64
 }
 
 /// Mean BT.601 luma of a frame.
@@ -467,6 +506,7 @@ pub fn score(retail: &Frame, engine: &Frame) -> ImageScore {
         exact,
         exact_step,
         moved: moved_share(retail, engine),
+        pixels: (pixel_view(retail, engine).2 * FRAME_H) as u32,
         retail_luma: rl,
         engine_luma: el,
         note,
@@ -487,7 +527,12 @@ impl ImageScore {
     /// arithmetic (`step - exact`), placement (`moved`) and the rest, a colour
     /// the engine does not draw there. The three add up to the pixels that differ.
     pub fn loss_split(&self) -> [u32; 3] {
-        let px = |share: f64| (share * (FRAME_W * FRAME_H) as f64).round() as u32;
+        let n = if self.pixels == 0 {
+            (FRAME_W * FRAME_H) as u32
+        } else {
+            self.pixels
+        };
+        let px = |share: f64| (share * f64::from(n)).round() as u32;
         let (colour, moved) = (px(self.exact_step - self.exact), px(self.moved));
         let differing = px(1.0 - self.exact);
         [
@@ -839,18 +884,26 @@ pub fn work_dir(out_dir: Option<&Path>) -> PathBuf {
 }
 
 /// Write `retail | engine | |diff|` as one PNG for a human reader.
+///
+/// The panels are what the pixel channels compared ([`pixel_view`]): a
+/// 640-wide display's when both sides hold one, so each panel is that wide.
 pub fn write_side_by_side(path: &Path, retail: &Frame, engine: &Frame) -> Result<()> {
-    let w = FRAME_W * 3;
+    let (rf, ef, fw) = pixel_view(retail, engine);
+    let at = |f: &[u8], x: usize, y: usize| {
+        let o = (y * fw + x) * 3;
+        [f[o], f[o + 1], f[o + 2]]
+    };
+    let w = fw * 3;
     let mut rgb = Vec::with_capacity(w * FRAME_H * 3);
     for y in 0..FRAME_H {
-        for x in 0..FRAME_W {
-            rgb.extend_from_slice(&retail.px(x, y));
+        for x in 0..fw {
+            rgb.extend_from_slice(&at(rf, x, y));
         }
-        for x in 0..FRAME_W {
-            rgb.extend_from_slice(&engine.px(x, y));
+        for x in 0..fw {
+            rgb.extend_from_slice(&at(ef, x, y));
         }
-        for x in 0..FRAME_W {
-            let (r, e) = (retail.px(x, y), engine.px(x, y));
+        for x in 0..fw {
+            let (r, e) = (at(rf, x, y), at(ef, x, y));
             let d = (0..3).map(|c| r[c].abs_diff(e[c])).max().unwrap_or(0);
             let v = d.saturating_mul(2);
             rgb.extend_from_slice(&[v, v, v]);
@@ -927,6 +980,7 @@ mod tests {
     fn solid(v: u8) -> Frame {
         Frame {
             rgb: vec![v; FRAME_W * FRAME_H * 3],
+            hires: None,
         }
     }
 
@@ -1040,9 +1094,9 @@ mod tests {
         assert_eq!(FrameRender::Psx.child_args(), &["--retail", "--psx-render"]);
     }
 
-    /// The slot machine's 640-wide display, captured at its own size, reads
-    /// as retail's VRAM display does: two identical displays make identical
-    /// frames, the engine's 8-bit bytes taken at their 5-bit value.
+    /// The slot machine's 640-wide display, captured at its own size, is
+    /// compared with retail's pixel for pixel: two identical displays score
+    /// every pixel, and a pair swapped inside one pair mean is two pixels lost.
     #[test]
     fn a_640_wide_capture_reads_as_the_hires_display() {
         let (w, h) = (FRAME_W * 2, 240usize);
@@ -1065,7 +1119,20 @@ mod tests {
         }
         let retail = Frame::from_vram_display_hires(&vram, (0, 0, w as u32, h as u32)).unwrap();
         let engine = Frame::from_engine_capture(&rgba, w, h).unwrap();
-        assert!(retail.rgb == engine.rgb);
+        assert!(retail.rgb == engine.rgb && retail.hires == engine.hires);
+        let s = score(&retail, &engine);
+        assert_eq!((s.exact, s.pixels), (1.0, (HIRES_W * FRAME_H) as u32));
+        // Two pixels of one pair swapped: the pair mean is the same, the
+        // display is not, and the pixel channels count both.
+        let o = (3 * w + 10) * 4;
+        let (a, b) = (rgba[o], rgba[o + 4]);
+        assert_ne!(a >> 3, b >> 3);
+        rgba[o] = b;
+        rgba[o + 4] = a;
+        let swapped = Frame::from_engine_capture(&rgba, w, h).unwrap();
+        assert!(swapped.rgb == retail.rgb);
+        let s = score(&retail, &swapped);
+        assert_eq!(s.loss_split().iter().sum::<u32>(), 2);
     }
 
     /// A surface taller than the 3x stage centres it; the band above it is

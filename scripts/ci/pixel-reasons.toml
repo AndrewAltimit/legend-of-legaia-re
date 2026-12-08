@@ -34,3 +34,19 @@ method = "mask"
 what = "The name entry's 3D figure, untextured Gouraud POLY_G3 / POLY_G4 packets (buckets 100..106), takes another 5-bit colour than retail at a few pixels each, most along the triangles' edges."
 how = "Mask the figure's box, (54, 18) 42 x 68."
 evidence = "name_input_ui's record-0 ordering table drawn under the console rule reproduces retail's frame to the pixel; each of the engine's differing pixels in the box is drawn last by one of those packets (G3 0x30 and G4 0x38, corner colours such as 0x385068 / 0x507090), and none is a texture."
+
+[[cause]]
+id = "slot-payline-line-raster"
+kind = "engine-gap"
+method = "mask"
+what = "The slot machine's five paylines are GP0 0x43 lines (FUN_801D3380, both endpoints RTPS-projected), which the GPU steps a pixel a column; the port draws each as a one-pixel-thick flat quad along the float segment (slot_paylines::payline_screen_prims_at), so its pixels take other rows than retail's along the slope and the semi-transparent blend lands on other pixels."
+how = "A computed region on the 640-wide display: the Bresenham path between each segment's floored endpoints (the five segments of the table DAT_801D3680 at z = -768 through the captured GTE mapping, docs/subsystems/minigame-slot-machine.md#the-projection), one row either side. Claimed before slot-reel-face-texel-columns."
+evidence = "The green dotted strokes of the 640-wide diff of minigame_slot_machine_retail_reels lie on the five segments and nowhere else outside the reels; the band holds about 2.0k of the still's 19.9k differing pixels."
+
+[[cause]]
+id = "slot-reel-face-texel-columns"
+kind = "engine-gap"
+method = "mask"
+what = "The slot machine's reel faces (FUN_801D0FA8, POLY_GT4 0x3C, the symbol pages stretched across the 640-wide display) read other texel columns and rows than retail at the face seams and inside the symbols: the art stands a texel off in places along each row."
+how = "Mask the three reel windows of the 640-wide display: 118,52,97,140; 221,52,98,140; 324,52,97,140, less what slot-payline-line-raster holds."
+evidence = "Inside the windows most differing pixels are past one 5-bit step with retail's colour on a neighbouring engine pixel (the still's moved share), the symbol shapes shifted a column, not recoloured; the face seams' rows also differ. The windows hold about 11k of the reels still's 19.9k differing pixels."

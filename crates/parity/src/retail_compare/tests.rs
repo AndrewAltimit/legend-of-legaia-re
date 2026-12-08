@@ -1240,6 +1240,7 @@ fn pixel_still(label: &str, exact: f64) -> StateReport {
             exact,
             exact_step: 1.0,
             moved: 0.0,
+            pixels: 0,
             retail_luma: 80.0,
             engine_luma: 80.0,
             note: String::new(),

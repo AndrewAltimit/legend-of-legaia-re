@@ -103,8 +103,12 @@ filtered run is enough.
 
 Prefer a correction. A mask shows where the pixels are and leaves the why to `evidence`;
 its claim records the region's area, so a wide mask over a few pixels can be seen. A
-region computed from the state (`@` a `.npy` of `224 x 320` booleans) says in `how` how it
-was computed, so it can be computed again.
+region computed from the state (`@` a `.npy` of `224` rows by the still's width of
+booleans) says in `how` how it was computed, so it can be computed again.
+
+A still is as wide as the display it compares: `320`, or `640` for the slot machine's
+hi-res mode, whose two displays are compared pixel for pixel. Its row in the baseline
+then carries its pixel count (`pixels`), and its masks and claims are in its own pixels.
 
 An `engine-gap` row is work, not an excuse. It stays until the engine is fixed, and then
 its claims read `[resolved]`.

@@ -183,13 +183,18 @@ def digest(mask, retail, engine) -> str:
 
 
 class Still:
-    """One state's two frames at the framebuffer's five bits, off the side-by-side PNG."""
+    """One state's two frames at the framebuffer's five bits, off the side-by-side PNG.
+
+    A panel is as wide as the display compared: 320, or 640 for the slot machine's hi-res
+    mode, whose pixels are compared one for one (`retail_compare_image::pixel_view`)."""
 
     def __init__(self, png: Path):
         import numpy as np
         from PIL import Image
         a = np.asarray(Image.open(png).convert("RGB")) >> 3
-        self.retail, self.engine = a[:H, :W].copy(), a[:H, W:2 * W].copy()
+        self.w = a.shape[1] // 3
+        self.pixels = H * self.w
+        self.retail, self.engine = a[:H, :self.w].copy(), a[:H, self.w:2 * self.w].copy()
         self.off = np.abs(self.retail.astype(int) - self.engine.astype(int)).max(-1)
         self.differs = self.off > 0
 
@@ -201,15 +206,16 @@ class Still:
         r, e = self.retail.astype(int), np.pad(self.engine.astype(int), ((1, 1), (1, 1), (0, 0)), constant_values=99)
         for dy in range(3):
             for dx in range(3):
-                near |= np.abs(r - e[dy:dy + H, dx:dx + W]).max(-1) <= 1
+                near |= np.abs(r - e[dy:dy + H, dx:dx + self.w]).max(-1) <= 1
         moved = int((far & near).sum())
-        return {"colour": int((self.off == 1).sum()), "moved": moved, "rest": int(far.sum()) - moved}
+        out = {"colour": int((self.off == 1).sum()), "moved": moved, "rest": int(far.sum()) - moved}
+        return out if self.pixels == PIXELS else {**out, "pixels": self.pixels}
 
     def claimed(self, claim: dict):
         import numpy as np
         if claim["px"] == "all":
             return self.differs
-        return np.unpackbits(np.frombuffer(unpack_bits(claim["px"]), np.uint8)).astype(bool).reshape(H, W)
+        return np.unpackbits(np.frombuffer(unpack_bits(claim["px"]), np.uint8)).astype(bool).reshape(H, self.w)
 
 
 def verdict(still: Still, claim: dict) -> str:
@@ -230,11 +236,12 @@ class Run:
                      if r.get("image") and "image" in r["channels"] and not r["resident_patch"]
                      and (root / f"{r['label']}.png").is_file()}
         self.exact = {r["label"]: r["image"]["exact"] for r in report["states"] if r["label"] in self.sets}
+        self.pixels = {r["label"]: r["image"].get("pixels") or PIXELS for r in report["states"] if r["label"] in self.sets}
         self._stills: dict[str, Still] = {}
 
     def still(self, label: str) -> Still:
         s = Still(self.root / f"{label}.png")
-        want = round((1 - self.exact[label]) * PIXELS)
+        want = round((1 - self.exact[label]) * self.pixels[label])
         if int(s.differs.sum()) != want:
             sys.exit(f"{label}: the picture has {int(s.differs.sum())} differing pixels, the report {want}: "
                      f"the PNG and report.json of {self.root} are not one run's")
@@ -335,16 +342,16 @@ def claim_masked(base: dict, cause: str, run: Run, specs: list[str]) -> None:
         label, _, rects = spec.partition("=")
         if label not in run.sets:
             sys.exit(f"{label}: not a scored still of {run.root}")
+        s = run.still(label)
         if rects.startswith("@"):
-            # A region computed elsewhere: a `.npy` of `H x W` booleans.
-            region = np.load(rects[1:]).astype(bool).reshape(H, W)
+            # A region computed elsewhere: a `.npy` of `H x width` booleans, the still's width.
+            region = np.load(rects[1:]).astype(bool).reshape(H, s.w)
             rects = f"@{Path(rects[1:]).name}"
         else:
-            region = np.zeros((H, W), bool)
+            region = np.zeros((H, s.w), bool)
             for r in rects.split(";"):
                 x, y, w, h = (int(v) for v in r.split(","))
                 region[y:y + h, x:x + w] = True
-        s = run.still(label)
         print(claim_still(base, cause, label, s, region, 0, int((s.differs & ~region).sum()),
                           {"mask": rects, "area": int(region.sum())}))
 
@@ -421,7 +428,7 @@ def file_problems(causes: dict, base: dict, stills_ratchet: dict, films_ratchet:
             if any(c["px"] == "all" for _, c in held):
                 bad.append(f"{label}: one cause holds every pixel and another holds some")
                 continue
-            seen = bytes(PIXELS // 8)
+            seen = bytes(row.get("pixels", PIXELS) // 8)
             for i, c in held:
                 bits = unpack_bits(c["px"])
                 if any(a & b for a, b in zip(seen, bits)):
@@ -431,10 +438,11 @@ def file_problems(causes: dict, base: dict, stills_ratchet: dict, films_ratchet:
     slack = RATCHET_SLACK * PIXELS
     for label, exact in stills_ratchet.items():
         row = base["stills"].get(label)
+        n = (row or {}).get("pixels", PIXELS)
         if row is None:
             bad.append(f"{label}: ratcheted, and not in {BASELINE.name}")
-        elif loss(row) > ((1 - exact) * PIXELS + slack if exact < 1 else 0):
-            bad.append(f"{label}: {loss(row)} differing pixels here, {round((1 - exact) * PIXELS)} by the stills' ratchet")
+        elif loss(row) > ((1 - exact) * n + RATCHET_SLACK * n if exact < 1 else 0):
+            bad.append(f"{label}: {loss(row)} differing pixels here, {round((1 - exact) * n)} by the stills' ratchet")
     for f, b in films_ratchet.items():
         row = base["films"].get(f)
         if row is None:
@@ -514,6 +522,7 @@ def self_test() -> int:
 
     def frame(edits=()):
         s = Still.__new__(Still)
+        s.w, s.pixels = W, PIXELS
         s.retail = np.full((H, W, 3), 10, np.uint8)
         s.engine = s.retail.copy()
         for (x, y), v in edits:
@@ -578,7 +587,7 @@ def main() -> int:
     ap.add_argument("--check-files", action="store_true", help="disc-free: check the committed files against each other")
     ap.add_argument("--claim", metavar="ID", help="measure a cause of the register and file its claims")
     ap.add_argument("--corrected", type=Path, help="--claim: the stills with the cause corrected")
-    ap.add_argument("--mask", action="append", default=[], metavar="LABEL=X,Y,W,H;...", help="--claim: the region of the cause, rectangles or @ a .npy of 224 x 320 booleans")
+    ap.add_argument("--mask", action="append", default=[], metavar="LABEL=X,Y,W,H;...", help="--claim: the region of the cause, rectangles or @ a .npy of 224 x the still's width (320, or 640 for a hi-res display) booleans")
     ap.add_argument("--corrected-films", type=Path, action="append", default=[], help="--claim: the films with the cause corrected")
     ap.add_argument("--moment", action="append", default=[], metavar="FILM:LO..HI", help="--claim: these vsyncs, not the film's ranked moments")
     ap.add_argument("--only", default="", help="--claim: only these stills, by comma")

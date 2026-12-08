@@ -125,8 +125,8 @@ machine seated at the aligned tick (`LEGAIA_DIAG_SLOT_SEAT`: the two generators 
 the animation counter, the entry fade run out) and the pad train on the same ticks.
 The displayed frame stands two ticks behind the words it shows, so the child's frame
 is taken there; a tick either side reads `.89` on a spinning reel, which turns `0.4`
-of a row a frame. Each pair is scored as a state's frame is, a 640-wide frame
-box-filtered a pixel pair each, into `film-images.tsv` and a `retail | engine | diff`
+of a row a frame. Each pair is scored as a state's frame is, two 640-wide displays
+compared pixel for pixel, into `film-images.tsv` and a `retail | engine | diff`
 PNG a shot.
 
 A hundred frames across the train read a mean `.988`, every one between `.977` and
