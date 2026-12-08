@@ -843,7 +843,8 @@ the original game's value and the cursor starts on *Begin*, so one press of
 the confirm button is the original New Game. L1 / R1 (`Q` / `W`) switch its
 tabs, Up / Down pick a row, Left / Right change it (hold to go faster), Square
 (`X`) puts the tab back to the original game and Start begins. The line under
-the rows says what the row does.
+the rows says what the row does. The keys here are the desktop's; the play page
+has its own (`Q` / `E` and `V`), and the foot of the screen names yours.
 
 | Tab | Row | Range | Original |
 |---|---|---|---|
