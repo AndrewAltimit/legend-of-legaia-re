@@ -329,12 +329,17 @@ fn vs_main(
             }
         }
     }
-    clip = pcsx_widened(clip, position, prim_c0, prim_c1, prim_c2, prim_c3);
+    // A walk-ground cell is a primitive of its own (`PRIM_GROUND_CELL`), which
+    // the span test does not trim.
+    let ground = any(flat_a != vec4<f32>(0.0));
+    if !ground {
+        clip = pcsx_widened(clip, position, prim_c0, prim_c1, prim_c2, prim_c3);
+    }
     // The same emulator's opaque flat triangle, whose spans no sample point
     // covers (`pcsx_tri_covers`): the three vertices cover the packet's box and
     // the fragment keeps the walk's pixels. A battle primitive has one depth.
-    if u.psx_params.z > 2.5 && prim_c0.w > 2.5 && prim_c0.w < 3.5 && normal_in.x >= 0.0
-        && gte_sat_params().x > 0.0 && gte_sat_params().x < 1.5 && clip.w > 0.0 {
+    if pcsx_exact_spans() && prim_c0.w > 2.5 && prim_c0.w < 3.5 && normal_in.x >= 0.0
+        && clip.w > 0.0 && !ground {
         let a = quad_corner_stage(prim_c0.xyz, false);
         let b = quad_corner_stage(prim_c1, false);
         let c = quad_corner_stage(prim_c2, false);
@@ -385,8 +390,7 @@ fn vs_main(
         // The normal lane carries the quad's UVs under this rule
         // (`Renderer::upload_vram_mesh_with_flat_refs`).
         out.normal = vec3<f32>(0.0, 1.0, 0.0);
-        let battle = gte_sat_params().x > 0.0 && gte_sat_params().x < 1.5;
-        if normal_in.x >= 0.0 && (prim_c0.w > 3.5 || battle) {
+        if normal_in.x >= 0.0 && (prim_c0.w > 3.5 || (pcsx_exact_spans() && !ground)) {
             quad_walk_stage(&out, normal_in);
         }
     }
@@ -396,10 +400,12 @@ fn vs_main(
 }
 
 // Whether the fragment stage holds each primitive to the PCSX-Redux walk's own
-// pixels (`winding_dropped`): that instrument, on a battle frame.
+// pixels (`winding_dropped`): that instrument, on a battle frame, whose draws
+// all link at their primitives' entries (`flags.w < 0`). The overworld's map
+// display shares the battle's `SZ` scale and does not.
 fn pcsx_exact_spans() -> bool {
     let p = gte_sat_params();
-    return u.psx_params.z > 2.5 && p.x > 0.0 && p.x < 1.5;
+    return u.psx_params.z > 2.5 && p.x > 0.0 && p.x < 1.5 && u.flags.w < 0.0;
 }
 
 // A battle primitive's corner a hair past its outline (`pcsx_edge_margin`).
