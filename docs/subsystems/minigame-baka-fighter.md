@@ -1242,7 +1242,7 @@ The statically extracted Baka Fighter overlay stops at `0x801DC818` and cannot h
 | `0x13` | `FUN_801F1D90` | deactivate with a chosen re-arm state |
 | `0x1A` | `FUN_801F20B0` | draw tick - the hand-back re-arm target |
 | `0x25` | `FUN_801F0ADC` | casino coin counter |
-| `0x27` | `FUN_801F1138` | start / confirm menu |
+| `0x27` | `FUN_801F1138` | Genesis Tree notice ([`script-vm.md`](script-vm.md#sub-op-8-the-genesis-tree-notice)) |
 | `0x28` | `FUN_801F1FDC` | prompt |
 | `0x32` | `FUN_801F1E48` | Incense wear-off notice ([`script-vm.md`](script-vm.md)) |
 
@@ -1287,7 +1287,7 @@ Port `engine-field::submode_hub_actors::coin_exchange`, whose `HubAction::BuyCoi
 
 | Address | Role |
 |---|---|
-| `FUN_801F1138` | start / confirm menu tick (2-state): counts active entries from `_DAT_8007B450`, sizes the panel, waits a face button, then plays confirm cue `0x20` and re-arms |
+| `FUN_801F1138` | the [Genesis Tree notice](script-vm.md#sub-op-8-the-genesis-tree-notice)'s tick (2-state): counts its Ra-Seru rows from `_DAT_8007B450`, sizes the panel, waits a face button, then plays confirm cue `0x20` and re-arms |
 | `FUN_801F16C0` | stacked per-entry label list over the `DAT_80084594` entries; publishes each code to `DAT_8007B469` first, draws only codes below `3`, restores `y` |
 | `FUN_801F17D8` | header string + a row of per-row sprite cells keyed by the grid actor's `+0x54` bytes (`_DAT_8007BB88` rows) |
 | `FUN_801F1890` | three-line panel draw + a cursor sprite positioned by `_DAT_8007BB98` |

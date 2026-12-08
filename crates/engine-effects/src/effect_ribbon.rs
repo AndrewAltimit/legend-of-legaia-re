@@ -768,7 +768,8 @@ pub fn ribbon_mesh_for_actor(
     let tsb = legaia_tmd::mesh::pack_tsb_semi(
         (RIBBON_TPAGE & !0x60) | (u16::from(colour.abr) << 5),
         colour.semi,
-    ) | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT;
+    ) | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT
+        | legaia_tmd::mesh::TSB_GOURAUD_BIT;
     for c in &mut mesh.cba_tsb {
         c[1] = tsb;
     }

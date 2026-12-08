@@ -132,6 +132,11 @@ impl World {
                         seru::SWORDIE_SOLO_FLAG,
                     );
                 }
+                // Each landing turns the victim to face the creature
+                // (`0x801F8984..0x801F89A0`), along which the reaction's
+                // knockback carries it.
+                let struck: Vec<u8> = hits.iter().map(|h| h.seat).collect();
+                self.face_struck_seats(&struck, map, summon_slot);
                 self.swordie_blades(
                     phase_in,
                     ctx.phase,
@@ -216,6 +221,8 @@ impl World {
                     seru::freed_tick(ctx, seats, r_summon, &mut settle, cursor, |_| 0);
                 self.casting.module_settle_countdown = settle;
                 self.freed_body_effects(phase_in, ctx.phase, caster_slot);
+                let struck: Vec<u8> = hits.iter().map(|h| h.seat).collect();
+                self.face_struck_seats_to(&struck, self.cast_seat_map(), (0, 0));
                 (step, lift(&hits))
             }
             _ => {

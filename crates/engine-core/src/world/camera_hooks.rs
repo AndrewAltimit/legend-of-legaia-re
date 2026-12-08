@@ -51,6 +51,8 @@ impl World {
         const CAP: usize = 16;
         if self.camera.zone_requests.len() < CAP {
             self.camera.zone_requests.push(req);
+            self.pending_field_events
+                .push(legaia_engine_field::field_events::FieldEvent::CameraZoneArm);
         }
     }
 

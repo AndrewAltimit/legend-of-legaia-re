@@ -606,7 +606,9 @@ stopping when the coefficient index saturates.
 
 ### 4. Dequantize + IDCT
 
-DC: `coef[0] = DC * Q_MAT[0]`. AC: `coef[zigzag[i]] = (level * Q_MAT[i] * qscale + 4) >> 3`
+DC: `coef[0] = DC * Q_MAT[0]`. AC: `coef[zigzag[i]] = (level * Q_MAT[zigzag[i]] * qscale + 4) >> 3`,
+`Q_MAT` in raster order; the movie overlay uploads the same matrix in scan order
+(`2, 16, 16, 19, 16, 19, ...`, the table `FUN_801CFCDC` copies)
 (arithmetic shift = floor, matching PSX rounding; not range-clamped - escape codes carry large
 levels). Two-pass separable 8x8 IDCT using `IDCT_C[k][n]` (pre-scaled by 2048); the row pass
 keeps full `i64` precision and the single `>> 24` after the column pass normalises a DC-only
@@ -1082,6 +1084,13 @@ with the install slice, ahead of the record contexts
 (`World::step_install_slice_ahead_of_records`, all three field-run arms); the tick's own system
 pass then runs as the script's second.
 
+Where the load is held (the retail-faithful mode), the slice runs inside the hold instead, and the
+first tick runs only the second pass (`World::run_install_slice_in_load`). The field init's poller
+loop (`0x801D72D4..0x801D7320`) reads the track the slice named and then the side-band bank, `55`
+vsyncs each, so the new scene's music opens `55` vsyncs ahead of its first frame, under the last of
+the black. The slice's cues, camera words and effects wait for that frame, since nothing drains
+them in game mode `2`.
+
 The order is visible in `town01`. `P1[0]` sets the walking tile window `46 24 F6 FA 08 0E`
 (`(-10, -6, 8, 14)`), and the opening record `P2[3]` then sets `46 24 EF F3 0A 1F`
 (`(-17, -13, 10, 31)`), the window the `rim_elm_zoom_intro` capture holds through the
@@ -1518,6 +1527,17 @@ over the same globals, is the per-node camera-relative variant, reached only for
   hands it a 40-byte block of ten `(start, end)` u16 pairs. `start` comes from the live globals,
   `end` from the staging struct. It then sets `actor[+0x9C] = 0` (progress),
   `actor[+0x9E] = apply` (duration) and `actor[+0x50] = curve`.
+
+**APPLY and the zone arms write in the op.** `45 C0 00 00` (`FUN_801DAB90`, `FUN_801DAA50`,
+`FUN_801DE084`) composes the follow shot for the player's position and the region box
+`0x1F800384..87` as they stand at that op, and is spent there; a shot staged behind it in the same
+slice holds. The snap arms `4C 39` and `4C 3E` (`FUN_801DB8EC`) are the same. `garmel`'s teleporters
+move the player across the map, apply, and glide on in one record.
+
+**A record can hand the camera back while it holds the player.** Scratchpad bit `0x10000` (`2E 10`,
+cleared by `2F 10`) makes an engaged player's tick pin the focus on him and run the follow ease
+(`0x801D1704..0x801D1740`). `conc2` `P2[13]` raises it around a walk, and the camera walks with the
+party.
 
 Two structural consequences:
 
@@ -2235,8 +2255,10 @@ theme plays across every load (the credits latch `_DAT_8007B9B8`), and the
 eight skipped holds put the last vignette about 17 seconds ahead of the
 score. So under the latch (`AudioState::credits_latch`, raised by the
 theme's start) a committed scene change arms `World::field_init_hold` for
-`CREDITS_FIELD_INIT_HOLD_VSYNCS` (`130`): `SceneHost::tick` runs none of the
-scene and both hosts draw the frame black (`screen_layers`).
+`CREDITS_FIELD_INIT_HOLD_VSYNCS` (`130`, the committing tick included): `SceneHost::tick` runs none of the
+scene and both hosts draw the frame black (`screen_layers`). The tick after it is the scene's first
+game frame, as behind a door, and the `rand()` words of `edkorout`'s and `eddoman`'s first frames
+then fall on retail's vsyncs.
 
 An ordinary door holds too, and its length is what the outgoing scene left
 behind it. A per-vsync PCSX-Redux film of the init's own words (the vsync
@@ -2325,6 +2347,14 @@ reads by the same rule and a vsync of its call's own: town01's `180`
 sectors read `85.9` vsyncs from `FUN_8002541C`'s entry to its return, the
 drive's `84.8` from the read command.
 
+<a id="a-door-on-a-seeking-drive"></a>
+**A door on a seeking drive.** Two doors frame-stepped on Mednafen hold mode `2` for `250` vsyncs (`town01` ->
+`map01`, step `2`) and `251` (`map01` -> `keikoku`, step `3`), `9` past PCSX-Redux's: the block's reads still end
+under the floor, and of the poll's two one lies past a long seek, `47.8` and `64.9` vsyncs on the first,
+`64.5` and `48.2` on the second. The departure's chunk leaves from the party's battle files, where the field's
+pre-stage left the head, and takes `77.1` and `63.5` against `64.1` and `50.5`. Console and
+Mednafen timing take both (`door_poll_vsyncs`, `SceneHost::departure_chunk_vsyncs`), with the load pauses kept.
+
 A battle's return to the field runs the same init with the field-entry word
 at `2`, which skips the floor (`0x801D70E8..0x801D70F4`), so its length is
 its reads. `--cd-trace` films of eight PCSX-Redux battle ends read the same
@@ -2378,6 +2408,15 @@ the flee exits on a step-`3` pass (its teardown frames) and reads it two in.
 The model holds the step-`2` lead: priced off the engine's own exit pass, the
 lead read `rugi` `352` and moved `ropeway` to `430`, whose exit fade the
 engine runs at step `3` where retail's ring has aged to `2`.
+
+<a id="a-return-on-a-seeking-drive"></a>
+**On a seeking drive.** The eight reads come from five places in PROT tens of thousands of sectors apart,
+so a drive that takes time to seek ([the law](../tooling/emulator-timing.md#data-reads)) holds mode `2` longer:
+frame-stepped on Mednafen, `477` vsyncs on `town0b` and `405` on `map01`, against PCSX-Redux's `424` and `346`.
+The head opens on the scene's own block, where the battle's teardown read its staging chunk under the
+results hold. The init's work between the reads runs at about `.69` of PCSX-Redux's.
+`SceneHost::battle_return_reads` prices the same reads that way whenever `WorldToggles::field_cd_timing` is not
+PCSX-Redux's, which is every player's session; with the load pauses skipped there is no hold on either.
 
 The fade's step is the ring's edge `0x1FF`. `ropeway`'s calm fade frames
 cost `496..509` hblanks on retail and the last results-hold pass `540`; that
@@ -3196,10 +3235,11 @@ two-buffer model reproduces. Grade `capture`.
 The port draws the style on retail's cadence and blend. `BattleIntro::advance_to` steps it on
 the multiples of three its clock passes, at step `3` (`SCATTER_FRAME_STEP`), so the display
 model lands a frame's patches once every three units as retail's buffers do; stepped once a
-unit, every patch smeared a continuous trail. The capture lands with the mask bit clear for this
-style: a moved patch is a semi-transparent packet, and two pixels in three of the display at the
-field exit carry no mask bit, so retail draws them opaquely. With the bit set, every moved patch
-added itself over the model's copy of its cell and the frame washed out to yellow.
+unit, every patch smeared a continuous trail. A moved patch is a semi-transparent packet and
+adds wherever it lands: the init ORs the mask bit over every pixel of its readback
+(`0x801CEBF8..0x801CEC30`), whatever the display held. On a walked `map03` fight filmed under
+each style ([below](#one-fight-under-every-style)), the field brightens to yellow-green where its
+patches cross, on retail and in the port.
 
 The engine side of the film is the retail-compare child for `retona_field_card_boot` run with
 `--battle 11` (the row the harvester's `LEGAIA_WANT=136` rolled), `--screenshot-every 1` and
@@ -3263,8 +3303,22 @@ expanding discs (`0x801D222C`) leave filled trails that whiten the centre. The p
 on the particle styles' display model too, washed by the scatter's drain in its late phase. A
 retail film of the style (the `retona` exit state with slot-0 monster `0xB5` poked into the
 selector input) scores `.641` against the engine's at its best pairing, `.636` composed from
-scratch; the rest is the late-phase band geometry, which the port turns as whole quads where retail
-hands the band to the shatter renderer.
+scratch, with the late bands turned as whole quads.
+
+The late bands add as well: `FUN_80029888` reads the flag word's top byte `0x81`, whose `0x80`
+raises the packet's semi-transparency and whose low bits pick `B + F` (`0x80029A14..0x80029AAC`).
+The style draws every `3` clock units while the field's dear frames stand in the pacer's ring,
+every `2` from clock `51` and every `4` through the late phase, whose frames stand on the
+ring's clamp, and the port steps it there (`tick.rs`'s `draw_step`): stepped once a unit, the discs
+and bands pile up on the uncleared display until the screen is white.
+
+<a id="one-fight-under-every-style"></a>
+**One fight under every style.** `scripts/pcsx-redux/autorun_battle_entry_timeline.lua` walks a state
+into a fight, hands the intro's init another first monster for its own run and puts the
+formation's back on its return, so one encounter films every style and loads its own fight.
+From `karisto_sol_pre_encounter` the scatter's and the swirl's frames stand on the port's, patch for
+patch, and the curtain's row and column grids, its stretch and its fade match, the port a few vsyncs
+ahead where its fight is armed without a walked roll.
 
 #### The init's parts: the starburst
 

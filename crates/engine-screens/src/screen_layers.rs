@@ -30,6 +30,29 @@ use legaia_engine_core::world::World;
 use legaia_engine_menu_runtime::menu_runtime::MenuRuntime;
 use legaia_render_kernels::screen_prim::{self, FlatQuad, ScreenPrim, ScreenQuad};
 
+/// The lowest fade id that names an ordering-table entry among the battle's
+/// bodies. The fades' ids are `0` and `1`, in front of everything, but for
+/// Cross Beam's `0x80`.
+const SCENE_FADE_ENTRY: u32 = 0x10;
+
+/// A fade's quad. `FUN_80024EE4` links it at `ot + 4 * id`, so a battle fade
+/// whose id is an entry among the bodies washes what links behind it alone:
+/// Cross Beam's red (`li a1,0x80` at
+/// `0x801F852C`) lies under its beams, which stay white.
+fn scene_fade_prim(rgb: u32, abr: u8, ot: u32, battle: bool) -> ScreenPrim {
+    let mut p = screen_prim::fade_prim(rgb, abr, ot);
+    if battle
+        && ot >= SCENE_FADE_ENTRY
+        && let ScreenPrim::Flat(q) = &mut p
+    {
+        q.depth = Some(
+            screen_prim::CornerDepth::new([crate::battle_fx::battle_link_depth(ot); 4])
+                .with_scene_key((ot * 16) as f32),
+        );
+    }
+    p
+}
+
 /// The primitives a host projects itself (its camera, its VRAM residency),
 /// one field per layer. A layer a host does not draw stays empty.
 #[derive(Clone, Debug, Default)]
@@ -71,6 +94,9 @@ pub struct HostScreenPrims {
     /// An in-world golf round's or race's pieces (balls, cup, aim arrow,
     /// bodies, trails), `HostView::pack_mode_world_prims`.
     pub pack_mode_world: Vec<ScreenPrim>,
+    /// How black a skipped cast's dip is, `0.0..=1.0`
+    /// (`CastPace::curtain`).
+    pub cast_curtain: f32,
 }
 
 /// One frame of the PROT-0900 screen-effect widget family as screen
@@ -179,6 +205,7 @@ pub fn compose_screen_prims(
         world_map_markers,
         world_map_sky,
         pack_mode_world,
+        cast_curtain,
     } = host;
 
     // A run-rules screen (the New Game rules, the Boss Rush intermission or
@@ -255,9 +282,10 @@ pub fn compose_screen_prims(
     // that bucket and so runs before the scene in retail; a host whose target
     // keeps its frames adds it (`World::cast_armed_wash_prim`).
     under.extend(world.cast_wash_prims());
-    // PROT 0920's Deadly Rain streaks (additive, depth-sorted in retail).
+    // PROT 0920's Deadly Rain streaks, additive at their own links.
     under.extend(legaia_render_kernels::cast_rain::rain_line_prims(
         world.module_rain_lines(),
+        legaia_engine_world_views::screen_passes::ribbon_link_depth,
     ));
     // PROT 0910's Swordie packets: the opaque split panels (entry `3`) and
     // the slash streak over them (entry `2`), both under the HUD text.
@@ -269,15 +297,25 @@ pub fn compose_screen_prims(
             under.extend(legaia_render_kernels::cast_swordie::swordie_split_prims(&p));
         }
     }
-    // PROT 0916's light bands (additive, at the framing depth in retail).
+    // PROT 0916's light bands, additive at the framing depth's entry.
     if let Some(s) = world.aluru_band_draw() {
-        under.extend(legaia_render_kernels::cast_aluru::aluru_band_prims(s));
+        use legaia_render_kernels::cast_aluru::{aluru_band_entry, aluru_band_prims_linked};
+        under.extend(aluru_band_prims_linked(
+            s,
+            aluru_band_entry(world.battle.camera_frame_height),
+            crate::battle_fx::battle_link_depth,
+        ));
     }
     // The world's one live full-screen fade, split at the text layer by its
     // ordering-table id: the summon band's flashes (id `1`) under the HUD,
     // a field warp's fade (id `0`) over it.
     for (rgb, abr, ot) in world.screen_fade_draws() {
-        let p = screen_prim::fade_prim(rgb, abr, ot);
+        let p = scene_fade_prim(
+            rgb,
+            abr,
+            ot,
+            world.mode == legaia_engine_mode::mode::SceneMode::Battle,
+        );
         let ot = i16::try_from(p.ot_index()).unwrap_or(i16::MAX);
         if screen_prim::push_covers_text(ot) {
             over.push(p);
@@ -292,6 +330,10 @@ pub fn compose_screen_prims(
     // A shop opening's fade to black, then the pause menu's wipe.
     if let Some(level) = menu.shop_fade_level() {
         over.push(level_fade(level));
+    }
+    // A skipped cast's dip to black, over the HUD.
+    if cast_curtain > 0.0 {
+        over.push(level_fade((cast_curtain.min(1.0) * 255.0).round() as u8));
     }
     if let Some(level) = pause_wipe {
         over.extend(pause_curtain(level));
@@ -438,6 +480,7 @@ mod tests {
             world_map_markers: tag(110),
             world_map_sky: tag(111),
             pack_mode_world: tag(112),
+            cast_curtain: 0.0,
         };
         let (under, over) = compose_screen_prims(&w, &menu, None, host);
         // A readout prim deeper than bucket 0 (the popups' bucket 1) stays
@@ -447,6 +490,17 @@ mod tests {
             tags(&over),
             vec![100, 103, 104, 105, 106, 107, 108, 109, 110]
         );
+    }
+
+    /// Cross Beam's fade (id `0x80`) sorts into the battle's bodies; the
+    /// front fades, and every fade outside a battle, wash the whole frame.
+    #[test]
+    fn a_deep_battle_fade_sorts_among_the_bodies() {
+        let key = |ot, battle| scene_fade_prim(0x0020_2000, 2, ot, battle).scene_key();
+        assert_eq!(key(0x80, true), Some(2048.0));
+        assert_eq!(key(0, true), None);
+        assert_eq!(key(1, true), None);
+        assert_eq!(key(0x80, false), None);
     }
 
     /// The readout splits at the text bucket: a popup digit (bucket 1)

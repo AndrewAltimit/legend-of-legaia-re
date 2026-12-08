@@ -93,6 +93,8 @@
       <tr><td>0906 Gizam</td><td>13</td><td><code>0x801F7460..0x801F7488</code></td><td>the creature</td><td><code>World::face_struck_seats</code></td></tr>
       <tr><td>0908 Zenoir</td><td>6</td><td><code>0x801F7328..0x801F7370</code></td><td>the creature, which faces the victim back</td><td><code>World::face_zenoir_pair</code></td></tr>
       <tr><td>0908 Zenoir</td><td>11 (splash)</td><td><code>0x801F7FB4..0x801F7FDC</code></td><td>the creature</td><td><code>World::face_struck_seats</code></td></tr>
+      <tr><td>0910 Swordie</td><td>each slash</td><td><code>0x801F8984..0x801F89A0</code></td><td>the creature</td><td>the Swordie slash hits</td></tr>
+      <tr><td>0912 Freed</td><td><code>0x11</code></td><td><code>0x801F810C..0x801F8128</code></td><td>the stage origin</td><td><code>World::face_struck_seats_to</code></td></tr>
       <tr><td>0916 Aluru</td><td><code>0x12</code> (damage path)</td><td><code>0x801F8644..0x801F867C</code></td><td>the creature</td><td><code>World::apply_aluru_seat_writes</code></td></tr>
       <tr><td>0920 Slippery</td><td>9</td><td><code>0x801F7938..0x801F7968</code></td><td>the camera's focus point</td><td><code>World::slippery_hit_exit</code></td></tr>
       <tr><td>0921 Iota</td><td><code>0xA</code></td><td><code>0x801F7CEC..0x801F7D10</code></td><td><code>(0, 0x400)</code></td><td><code>World::apply_iota_writes</code></td></tr>
@@ -742,6 +744,7 @@ lane  = table * (w/2 + 0x200) &gt;&gt; 11</pre>
 
   <h3 id="prot-0910-swordie">PROT 0910 (Swordie)</h3>
   <p>Swordie's cast opens on two opaque grey panels that cover the whole frame and fall away along a diagonal cut, with a red slash running down the cut. The module draws both itself. The creature then strikes four times (a quarter of the roll each), leaving after-images.</p>
+  <p>Arm 3 stores the creature's cursor (<code>0x70</code>) and radius (<code>0x2A0</code>) on every pass (<code>0x801F6EC0..0x801F6EDC</code>), so clip <code>1</code>'s first seven frames never show.</p>
 
   <h4 id="the-panels-and-the-slash">The panels and the slash</h4>
   <p>Both are drawn by the module's own builders, which read only module words.</p>

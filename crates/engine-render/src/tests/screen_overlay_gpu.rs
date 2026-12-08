@@ -7,7 +7,7 @@
 
 use super::*;
 use legaia_render_kernels::screen_prim::{
-    BlendClass, FlatQuad, SCREEN_VERTEX_STRIDE, ScreenPrim, ScreenQuad, build_geometry,
+    BlendClass, FlatQuad, ScreenPrim, ScreenQuad, build_geometry,
 };
 use wgpu::util::DeviceExt;
 
@@ -52,41 +52,6 @@ fn open_headless_device() -> Option<(wgpu::Device, wgpu::Queue)> {
     }))
     .ok()?;
     Some((device, queue))
-}
-
-fn vram_attributes() -> [wgpu::VertexAttribute; 6] {
-    [
-        wgpu::VertexAttribute {
-            offset: 0,
-            shader_location: 0,
-            format: wgpu::VertexFormat::Float32x2,
-        },
-        wgpu::VertexAttribute {
-            offset: 8,
-            shader_location: 1,
-            format: wgpu::VertexFormat::Float32x2,
-        },
-        wgpu::VertexAttribute {
-            offset: 16,
-            shader_location: 2,
-            format: wgpu::VertexFormat::Uint32x2,
-        },
-        wgpu::VertexAttribute {
-            offset: 24,
-            shader_location: 3,
-            format: wgpu::VertexFormat::Float32x4,
-        },
-        wgpu::VertexAttribute {
-            offset: 40,
-            shader_location: 4,
-            format: wgpu::VertexFormat::Uint32,
-        },
-        wgpu::VertexAttribute {
-            offset: legaia_render_kernels::screen_prim::SCREEN_VERTEX_OFF_DEPTH,
-            shader_location: 5,
-            format: wgpu::VertexFormat::Float32,
-        },
-    ]
 }
 
 /// Build the full test harness: opaque + per-mode blend pipelines, a small
@@ -243,9 +208,9 @@ pub(super) fn build_harness_with(
         bind_group_layouts: &[Some(&vram_bgl)],
         immediate_size: 0,
     });
-    let attrs = vram_attributes();
+    let attrs = crate::renderer::overlay_attributes();
     let vlayout = wgpu::VertexBufferLayout {
-        array_stride: SCREEN_VERTEX_STRIDE,
+        array_stride: crate::renderer::OVERLAY_VERTEX_STRIDE,
         step_mode: wgpu::VertexStepMode::Vertex,
         attributes: &attrs,
     };
@@ -395,19 +360,45 @@ pub(super) fn render_center_pixel(h: &Harness, prims: &[ScreenPrim], clear: [f64
 /// [`crate::CaptureImage`] carries, so `vram_capture` can be driven with a
 /// frame the real pipeline drew.
 pub(super) fn render_frame_rgba(h: &Harness, prims: &[ScreenPrim], clear: [f64; 4]) -> Vec<u8> {
+    render_frame_with(h, prims, clear, None)
+}
+
+/// [`render_frame_rgba`], with each quad's packet staged under a PSX-mode rule
+/// as `Renderer::stage_screen_overlay_split` stages it on the native target.
+fn render_frame_with(
+    h: &Harness,
+    prims: &[ScreenPrim],
+    clear: [f64; 4],
+    rule: Option<legaia_render_kernels::screen_prim::PsxScreenRule>,
+) -> Vec<u8> {
+    use legaia_render_kernels::screen_prim::{PsxScreenRule, psx_rule_flags, quad_packet};
     let (tw, th) = h.target;
     // The geometry space is the PSX display, not the attachment - the same
     // rule `Renderer::stage_screen_overlay` follows. The square harness is
     // deliberately authored in its own size, so pass the target for it and
     // the PSX display for a display-sized one.
-    let geo = build_geometry(prims, tw, th);
+    let mut geo = build_geometry(prims, tw, th);
+    let mut packets = Vec::new();
+    if let Some(rule) = rule {
+        packets.extend(geo.vertices.chunks(4).map(|q| quad_packet(q, tw, th)));
+        let dx = if rule == PsxScreenRule::PcsxRedux {
+            -(1.0 - 2.0 / 256.0)
+        } else {
+            1.0
+        };
+        for v in &mut geo.vertices {
+            v.flags |= psx_rule_flags(rule, false);
+            v.pos[0] += dx / tw as f32;
+            v.pos[1] -= 1.0 / th as f32;
+        }
+    }
     // Empty geometry -> clear only (an empty buffer slice is invalid).
     let buffers = (!geo.is_empty()).then(|| {
         let vbuf = h
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("test overlay vbuf"),
-                contents: bytemuck::cast_slice(&geo.vertices),
+                contents: &crate::renderer::overlay_vertices(&geo.vertices, &packets),
                 usage: wgpu::BufferUsages::VERTEX,
             });
         let ibuf = h
@@ -529,6 +520,51 @@ pub(super) fn render_frame_rgba(h: &Harness, prims: &[ScreenPrim], clear: [f64; 
     drop(data);
     buf.unmap();
     frame
+}
+
+/// A packet quad reads its texels off the GPU's integer rule: rows of one-line
+/// strips at one texel a pixel, from every start column, read texel `u + x` on
+/// both rules, where a float varying lands a hair under some of them.
+#[test]
+fn a_packet_strip_reads_every_texel_in_turn_on_gpu() {
+    use legaia_render_kernels::screen_prim::PsxScreenRule;
+    let Some((device, queue)) = headless_device() else {
+        return;
+    };
+    // A 15bpp page at (512, 0) whose texel is its own column, opaque.
+    let mut vram = psx_tim::Vram::new();
+    let row: Vec<u8> = (0..256u16)
+        .flat_map(|u| (0x8000 | u).to_le_bytes())
+        .collect();
+    vram.write_block(512, 0, 256, 240, &row.repeat(240));
+    let h = build_harness_vram(device, queue, &vram, (320, 240));
+    let strips: Vec<ScreenPrim> = (0..240i16)
+        .map(|y| {
+            let u = y as u8;
+            ScreenPrim::Textured(ScreenQuad {
+                xy: [(0, y), (255 - y, y), (0, y + 1), (255 - y, y + 1)],
+                uv: [(u, y as u8), (255, y as u8), (u, y as u8), (255, y as u8)],
+                clut: 0,
+                tpage: 0x108,
+                color: 0x80_8080,
+                gouraud: None,
+                semi_transparent: false,
+                ot_index: 8,
+                depth: None,
+            })
+        })
+        .collect();
+    for rule in [PsxScreenRule::Gpu, PsxScreenRule::PcsxRedux] {
+        let f = render_frame_with(&h, &strips, [0.0; 4], Some(rule));
+        for y in 0..240usize {
+            for x in 0..255 - y {
+                let at = (y * 320 + x) * 4;
+                let t = (x + y) as u16;
+                let got = u16::from(f[at] >> 3) | (u16::from(f[at + 1] >> 3) << 5);
+                assert_eq!(got, t, "{rule:?} row {y} column {x}");
+            }
+        }
+    }
 }
 
 #[test]

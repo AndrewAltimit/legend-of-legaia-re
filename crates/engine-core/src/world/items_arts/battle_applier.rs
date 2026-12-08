@@ -314,8 +314,8 @@ impl World {
     /// seat draws nothing and takes nothing, but its readout word is assigned
     /// zero all the same.
     ///
-    /// The arm's `+0x21C = 2` is the fade that puts the body back on its feet;
-    /// `stand_revived_party_member` is that step here.
+    /// The arm's `+0x21C = 2` is the fade that puts the body back on its feet
+    /// (`World::raise_revival_fade`).
     ///
     /// PORT: FUN_800402F4 (class 4, `0x80040F14..0x800410D0`)
     fn battle_revive(&mut self, tier: u8, target: u8) -> ItemOutcome {
@@ -343,7 +343,7 @@ impl World {
         a.assign_hp_bar(restored as i16);
         if restored != 0 {
             a.liveness = 1;
-            self.stand_revived_party_member(i);
+            self.raise_revival_fade(i);
         }
         ItemOutcome::Revived { hp_after: restored }
     }

@@ -62,17 +62,17 @@
   <table>
     <thead><tr><th>Where</th><th>Switch</th></tr></thead>
     <tbody>
-      <tr><td>Desktop launcher</td><td>First row, <em>Look and feel</em>: <em>Original</em> (adds the PlayStation pixel look), or the <em>Original game only</em> row alone</td></tr>
+      <tr><td>Desktop launcher</td><td>First row, <em>Look and feel</em>: <em>Original</em> (adds the PlayStation pixel look), or the <em>No enhancements</em> row alone</td></tr>
       <tr><td>In the desktop game</td><td><kbd>F12</kbd> opens the settings panel on <em>Look and feel</em>; one Right press plays the original, the next gives your mix back</td></tr>
       <tr><td>Terminal</td><td><code>legaia-engine play-window --disc &lt;bin&gt; --boot-ui --retail</code></td></tr>
-      <tr><td>Browser play page</td><td><em>Visual enhancements</em> panel: <em>Look and feel</em>, or the <em>Retail-faithful</em> box</td></tr>
+      <tr><td>Browser play page</td><td><em>Visual enhancements</em> panel: <em>Look and feel</em>, or the <em>No enhancements</em> box alone</td></tr>
     </tbody>
   </table>
   <p>Original mode also brings back the original's short loading pauses, which the default mode skips:</p>
   <ul class="bullets">
     <li>about a second on a held or black screen while the pause menu or a shop loads, and again on the way back to the map;</li>
     <li>three to four seconds of black behind each door while the next scene loads (longer when the music changes);</li>
-    <li>five to seven seconds on the way back from a battle.</li>
+    <li>two to three seconds of black on the way into a battle, and five to eight on the way back.</li>
   </ul>
   <p>It also plays the original's timing on the field and the world map: a button press acts two screen refreshes after it lands (a very short tap can go unread), your character moves a whole step once a game frame, and the <kbd>L1</kbd> map draws twelve frames a second. The default reads a press at once and moves both every refresh, at the original's speeds.</p>
 
@@ -94,7 +94,16 @@
   <p>The gameplay tweaks (Shiny Seru, the Fortress and Tetsu fixes, the battle freeze guard, heal numbers, EXP rate and the rest) are rows on the launcher and boxes on the play page; each says in its help whether the original has it. Full lists: <a href="playing-and-viewing-options.html#launcher-options">launcher options</a> and <a href="desktop-apps.html#port-toggles">display toggles and the F12 panel</a>.</p>
 
   <h3 id="psx-look">Can it look like a PlayStation picture?</h3>
-  <p>Yes: <em>PlayStation pixel look</em> on the launcher and in the <kbd>F12</kbd> panel (<code>--psx-render</code>), or <em>PlayStation pixel look</em> on the play page. It draws the console's own 320x240 picture, magnified, with its wobbling vertices and colour dithering.</p>
+  <p>Yes: <em>PlayStation pixel look</em> on the launcher and in the <kbd>F12</kbd> panel (<code>--psx-render</code>), or <em>PlayStation pixel look</em> on the play page. It draws the console's own 320x240 picture, magnified, with its wobbling vertices and colour dithering. It is off by default and changes the picture only; <em>No enhancements</em> is the switch for how the game plays, and <em>Look and feel: Original</em> turns both on.</p>
+
+  <h3 id="title-sides">Widescreen is on, but the title has black sides. Is it broken?</h3>
+  <p>No. The logos, the title, the New Game rules and the movies are 4:3 pictures, so they sit in the middle of the wide frame. The world, battles and menus fill it once you play (<a href="playing-and-viewing-options.html#widescreen">widescreen</a>).</p>
+
+  <h3 id="skip-casts">Can I skip the long Seru and summon scenes?</h3>
+  <p>Yes, on by default. While one plays, Cross doubles its speed and Triangle skips to just before the hit, so you still see the damage. The result is the same either way. <em>Cast speed controls</em> in the settings turns it off (<a href="playing-and-viewing.html#casts">details</a>).</p>
+
+  <h3 id="rules">Can I make the game easier, harder or random?</h3>
+  <p>Yes. NEW GAME opens a rules screen with difficulty, Seru catching and magic growth, zero to five accessory slots (the original has three), a starting level, New Game+ and a randomizer. It starts on the original game's rules; press confirm to play those. Rules are picked once per run (<a href="playing-and-viewing.html#new-game-rules">every rule</a>).</p>
 </section>
 
 <section class="doc-section" id="controls">
@@ -112,7 +121,7 @@
       <tr><td>D-pad and left stick</td><td>Both walk</td></tr>
     </tbody>
   </table>
-  <p>Plug it in at any time; the notice line says <em>Controller connected</em>. A browser sees a controller only after its first button press. One the browser does not map in the standard way still plays, with its buttons guessed; Key Config with that pad fixes the rest. On a phone or tablet the play page draws a touch pad over the picture.</p>
+  <p>Plug it in at any time; the notice line says <em>Controller connected</em>. A browser sees a controller only after its first button press. One the browser does not map in the standard way still plays, with its buttons guessed; Key Config with that pad fixes the rest. A phone or tablet needs none: the play page draws a <a href="playing-and-viewing.html#touch">touch pad</a>.</p>
 
   <h3 id="keys">Which key is which button?</h3>
   <table>
@@ -195,7 +204,7 @@
     <li><strong>Smoother input and motion:</strong> a press acts the moment it lands, and the cameras, walking, the townsfolk and cutscene walkers (their animations too) and the <kbd>L1</kbd> map move every screen refresh rather than once a game frame, at the same speeds. The picture runs one game frame behind the game to do it; nothing the game reads moves (<a href="../subsystems/field-locomotion.html#smooth-actors">diagram</a>). Original mode plays the original's timing.</li>
     <li><strong>Start opens the pause menu</strong> as well as Triangle, and leaves any minigame, so no minigame can trap you.</li>
     <li><strong>A few original softlocks are closed.</strong> The battle freeze guard, a guard on ledge hops that could box you in, and the slot machine, where pressing Cross and Circle together on the rules screen spins the reels forever in the original and does not here.</li>
-    <li><strong>Additions with no original counterpart:</strong> the scene selector, the <kbd>F12</kbd> panel, cheats, the saved-chain Arts list, custom game modes, expansion packs and online play. Each is off or out of the way until you use it.</li>
+    <li><strong>Additions with no original counterpart:</strong> the New Game rules, the cast speed controls, the scene selector, the <kbd>F12</kbd> panel, cheats, the saved-chain Arts list, custom game modes, expansion packs and online play. Each is off or out of the way until you use it.</li>
   </ul>
   <p>Why each one is the way it is: <a href="../subsystems/engine.html#fidelity">fidelity and enhancements</a> and <a href="../subsystems/gameplay-tweaks.html">gameplay tweaks</a>.</p>
 

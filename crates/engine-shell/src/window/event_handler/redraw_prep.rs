@@ -101,6 +101,12 @@ impl PlayWindowApp {
                     g.seat_hall_prop_displayed(clip, cursor, passes);
                 }
             }
+            // ... and the pond's water on the displayed frame's swell
+            // (`LEGAIA_DIAG_FISHING_SWELL`).
+            if due && let Some(angle) = sc.seat_fishing_swell.take() {
+                let mg = &mut self.session.host.world.minigames;
+                mg.fishing_venue.seat_swell(angle);
+            }
             // ... and the text balloon the displayed frame drew, or none
             // (`LEGAIA_SEAT_BALLOON`).
             if due && let Some(b) = sc.seat_balloon.take() {
@@ -232,8 +238,11 @@ impl PlayWindowApp {
                     .set_counter(n);
             }
             if due {
-                for &(slot, blend) in &sc.seat_tint_blends {
-                    self.session.host.world.seat_battle_tint_blend(slot, blend);
+                for &(slot, blend, lanes) in &sc.seat_tint_blends {
+                    self.session
+                        .host
+                        .world
+                        .seat_battle_tint_blend(slot, blend, lanes);
                 }
             }
             if due && sc.seat_hud_glides_landed {
@@ -626,10 +635,21 @@ impl PlayWindowApp {
         {
             sc.load_window_seated.set(true);
             let snaps = sc.battle_ground_snap.clone();
-            legaia_engine_capture::ground_snap::snap_battle_ground(
+            let framed = legaia_engine_capture::ground_snap::snap_battle_ground(
                 &mut self.session.host.world,
                 &snaps,
             );
+            // Retail's camera stands on the stand-off by now: the Done band
+            // armed the same case 8 sixty vsyncs before the window opens
+            // (`rim_elm_gimard_victory` filmed: the glide starts at vsync
+            // `262` and lands at `318`, the window opens at `322`). The
+            // replay's glide landed too, on its own ground, so the move
+            // carries the camera to the stand-off on the capture's.
+            if let (Some(pose), Some(cam)) =
+                (framed, self.session.host.world.battle.camera.as_mut())
+            {
+                cam.stand_on_pose(pose);
+            }
         }
         // The cast's own start: retail's camera at the acting seat's `0x0A`,
         // off the capture's pre-cast state (`LEGAIA_BATTLE_CAM_START`), so
@@ -1164,7 +1184,10 @@ impl PlayWindowApp {
         let seat_now = if on_gate {
             self.capture_gate_met()
         } else {
-            matches!(self.session.host.world.battle_ctx.action_state, 0x28 | 0x3C)
+            {
+                let world = &self.session.host.world;
+                world.battle.film_begins_on(world.battle_ctx.action_state)
+            }
         };
         if let Some(sc) = self.screenshot.as_ref() {
             let world = &mut self.session.host.world;
@@ -1185,7 +1208,7 @@ impl PlayWindowApp {
             let seat_cursor = if on_gate {
                 seat_now
             } else {
-                matches!(world.battle_ctx.action_state, 0x28 | 0x3C)
+                world.battle.film_begins_on(world.battle_ctx.action_state)
             };
             if seat_cursor && let Some((clip, cursor, walks)) = sc.cast_seq_seat_cursor.take() {
                 let slot = usize::from(world.battle_ctx.active_actor);
@@ -1203,6 +1226,18 @@ impl PlayWindowApp {
             // ... and every other body on its loop as the state's RAM holds it
             // (a gate film), or as retail's cast begin holds it (a spell film,
             // seated with the caster's cursor on the begin).
+            // The rates an earlier arm of the capture module left on them.
+            if seat_now
+                && let Some(rates) = sc.cast_seq_seat_rates.take()
+                && (0x6E..=0x71).contains(&world.battle_ctx.action_state)
+            {
+                for (slot, rate) in rates {
+                    if let Some(a) = world.actors.get_mut(usize::from(slot)) {
+                        a.battle.anim_rate =
+                            legaia_engine_battle_vm::battle_anim_rate::AnimRate(rate);
+                    }
+                }
+            }
             if seat_now && let Some(seeds) = sc.cast_seq_seat_clips.take() {
                 for s in seeds {
                     world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);
@@ -1232,6 +1267,16 @@ impl PlayWindowApp {
                 && !(0x14..=0x20).contains(&world.battle_ctx.action_state)
             {
                 world.seat_battle_body_pairs(&pairs);
+            }
+            // ... and the near-camera ghosts as its RAM holds them
+            // (`LEGAIA_FILM_GHOSTS`, the ghosted slots): the gate pass's test
+            // read the replay's camera, so a body beside the seated pose drew
+            // solid until the next pass. A harness seat.
+            if on_gate
+                && seat_now
+                && let Some(slots) = sc.film_ghosts.take()
+            {
+                world.seat_battle_ghosts(&slots);
             }
         }
         // Colour the ground grid from this frame's battle ambient (a summon

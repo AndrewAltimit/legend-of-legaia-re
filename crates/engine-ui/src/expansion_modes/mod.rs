@@ -570,7 +570,14 @@ pub(crate) fn stage_banner_at(c: &mut Canvas, text: &str, y: i32) {
 /// The control hint bar along the bottom.
 pub(crate) fn footer(c: &mut Canvas, hint: &str) {
     c.rect(0, STAGE_H - 15, STAGE_W, 15, ink::BAR);
-    c.text_in(hint, 6, STAGE_H - 15, STAGE_W - 12, pen::DIM, Align::Left);
+    c.text_in(
+        crate::prompt_words::prompt_words(hint),
+        6,
+        STAGE_H - 15,
+        STAGE_W - 12,
+        pen::DIM,
+        Align::Left,
+    );
 }
 
 /// Break `s` into lines of at most `width` characters on spaces; a word
@@ -660,7 +667,7 @@ pub(crate) fn modal(c: &mut Canvas, title: &str, body: &[&str], hint: &str) {
         );
     }
     c.text_in(
-        hint,
+        crate::prompt_words::prompt_words(hint),
         STAGE_W / 2,
         y + h - LINE - 4,
         w - 8,

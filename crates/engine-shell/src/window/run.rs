@@ -234,6 +234,14 @@ fn apply_launch_toggles(
     switches
 }
 
+/// `LEGAIA_DIAG_CAST_PACE=1`: a `--screenshot` run takes the cast speed
+/// controls, for filming them off a `--pad-script`. Without it a scripted
+/// run ticks once a redraw whatever is pressed.
+pub(super) fn diag_cast_pace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("LEGAIA_DIAG_CAST_PACE").is_some())
+}
+
 /// Enter the launch scene: a `--resume-save` landing through the card-load
 /// path, an overworld through the world-map entry, anything else through the
 /// live field entry.
@@ -499,6 +507,10 @@ pub(super) fn cmd_play_window_with_record(
         && let Err(e) = log.flush()
     {
         log::error!("record: flush on exit failed: {e:#}");
+    }
+    if app.to_launcher {
+        drop(app);
+        std::process::exit(legaia_app_theme::game_exit::BACK_TO_LAUNCHER_EXIT);
     }
     Ok(())
 }
@@ -779,10 +791,13 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
         .map(super::pack_reload::PackReload::new);
     app.netplay = super::netplay::start_netplay(&debug_seeds.netplay, &app.session.host.world)?;
     if app.netplay.is_none() && debug_seeds.netplay.menu {
-        app.netplay_menu = Some(super::netplay::NetMenu::new(
-            debug_seeds.netplay.name.as_deref(),
-            &app.remembered_room(),
-        ));
+        app.netplay_menu = Some(
+            super::netplay::NetMenu::new(
+                debug_seeds.netplay.name.as_deref(),
+                &app.remembered_room(),
+            )
+            .after_the_opening(),
+        );
     }
     app.cheat_file = cheat_file.map(Path::to_path_buf);
     Ok(app)

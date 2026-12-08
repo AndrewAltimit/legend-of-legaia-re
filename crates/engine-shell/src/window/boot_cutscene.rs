@@ -420,11 +420,23 @@ impl PlayWindowApp {
                         // `play_run_rules_open`); its retail rules with the
                         // cursor on Start make one confirm the original New
                         // Game.
+                        // The suggested seed comes off the clock, as the
+                        // page's does: the frame count is the same at every
+                        // title, and dealt every player one seed. A scripted
+                        // run keeps a fixed one.
+                        let entropy = if self.scripted_run() {
+                            0x5EED
+                        } else {
+                            std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map_or(0, |d| d.as_millis() as u64)
+                                ^ 0x5EED
+                        };
                         let ports = [self.port1_card.as_ref(), self.card.as_ref()];
                         legaia_engine_session::run_rules::open_run_rules_screen(
                             &mut self.session.host.world,
                             ports,
-                            self.session.frames ^ 0x5EED,
+                            entropy,
                         );
                         self.boot_ui = BootUiState::RunRules;
                     }
@@ -487,7 +499,7 @@ impl PlayWindowApp {
             }
             BootUiState::RunRules => {
                 use legaia_engine_session::run_rules::{RunRulesStep, step_run_rules_screen};
-                match step_run_rules_screen(&mut self.session.host.world, raw_pressed) {
+                match step_run_rules_screen(&mut self.session.host.world, raw_pressed, self.pad) {
                     RunRulesStep::Running => {}
                     RunRulesStep::Cancelled => self.reopen_title(),
                     RunRulesStep::Start { rules, source } => {
@@ -579,7 +591,6 @@ impl PlayWindowApp {
                     FieldMenuSubsession, SubsessionHandoff, finish_subsession,
                     tick_open_subsession, tick_root_list,
                 };
-                use legaia_engine_menus::field_menu::FieldMenuOutcome;
                 // The menu session is hosted by the NativeSession (so headless
                 // drivers share it); if it vanished out from under the UI
                 // arm, drop back to the scene.
@@ -695,6 +706,9 @@ impl PlayWindowApp {
                         self.mapping = mapping;
                         self.persist_bindings();
                     }
+                    // A sub-screen whose exit closes the menu closes it on
+                    // this tick, as the page does (`play_menu_input`).
+                    self.close_finished_menu();
                     return true;
                 }
                 // Select with an expansion pack active opens its Journal
@@ -747,22 +761,7 @@ impl PlayWindowApp {
                     built.arm_key_rebind(self.mapping.clone());
                     *sub = Some(built);
                 }
-                let outcome = self.session.field_menu.as_ref().and_then(|m| m.outcome());
-                if let Some(outcome) = outcome {
-                    match outcome {
-                        FieldMenuOutcome::Closed | FieldMenuOutcome::Confirmed(_) => {
-                            // Closed = player backed out; Confirmed = a
-                            // sub-session signaled "close menu entirely" via
-                            // resume(true). Either way restore the suspended
-                            // scene mode and drop straight to the scene.
-                            self.session.close_field_menu();
-                            self.boot_ui = BootUiState::Inactive;
-                            if std::mem::take(&mut self.menu_from_title) {
-                                self.reopen_title();
-                            }
-                        }
-                    }
-                }
+                self.close_finished_menu();
                 true
             }
             BootUiState::GameOver(session) => {
@@ -871,6 +870,22 @@ impl PlayWindowApp {
         match self.decode_fmv(fmv_id, rel) {
             Some(decoded) => self.stage_windowed_cutscene(decoded),
             None => log::info!("title attract: fmv_id={fmv_id} did not decode; staying on title"),
+        }
+    }
+
+    /// Drop the pause menu once its session is over: the player backed out,
+    /// or a sub-screen asked to close the menu entirely (`resume(true)`).
+    /// Restores the suspended scene mode, or the title a menu was opened
+    /// from.
+    fn close_finished_menu(&mut self) {
+        let menu = self.session.field_menu.as_ref();
+        if menu.and_then(|m| m.outcome()).is_none() {
+            return;
+        }
+        self.session.close_field_menu();
+        self.boot_ui = BootUiState::Inactive;
+        if std::mem::take(&mut self.menu_from_title) {
+            self.reopen_title();
         }
     }
 
@@ -1046,6 +1061,11 @@ impl PlayWindowApp {
                 // then opens their own one, so the command rows are not on
                 // screen while either is up.
                 let context_screen = self.context_locked_screen_draws(surface_w, surface_h);
+                let mut modal = None;
+                let mut texts_of = |d: legaia_engine_ui::pause_menu::PauseMenuDraws| {
+                    modal = d.modal.map(|m| (m.window, m.texts));
+                    d.texts
+                };
                 let draws = if !context_screen.is_empty() {
                     context_screen.texts
                 } else if let Some(FieldMenuSubsession::Save(s)) = sub {
@@ -1054,8 +1074,7 @@ impl PlayWindowApp {
                     // which pre-scales to surface coords.
                     self.field_save_sub_draws(s, surface_w, surface_h)
                 } else if let Some(active_sub) = sub {
-                    self.field_menu_sub_draws(active_sub, surface_w, surface_h)
-                        .texts
+                    texts_of(self.field_menu_sub_draws(active_sub, surface_w, surface_h))
                 } else {
                     // Command rows fill the id-50 list window,
                     // money/play-time the id-49 corner box, and the party
@@ -1065,19 +1084,8 @@ impl PlayWindowApp {
                 };
                 // The screen a press leaves stays up on the press frame and
                 // slides its windows out under the new one.
-                let mut draws = self.carry_pause_draws(draws, true, surface_w, surface_h);
-                // Window 7 - the spell level-up notice - overlays whichever
-                // menu screen is current while `MenuRuntime` holds the beat.
-                // Its window covers the screen's text under it; the text
-                // pass runs after every sprite, so the covered glyphs go.
-                legaia_engine_ui::pause_menu::occlude_under_menu_notices(
-                    &self.menu_ctx(surface_w, surface_h),
-                    self.menu_runtime.spell_level_notice().is_some(),
-                    self.menu_runtime.art_learned_notice().is_some(),
-                    &mut draws,
-                );
-                draws.extend(self.magic_level_notice_draws(surface_w, surface_h));
-                draws.extend(self.art_learned_notice_window_draws(surface_w, surface_h));
+                let mut draws = self.carry_pause_draws(draws, modal, true, surface_w, surface_h);
+                self.add_menu_notice_texts(surface_w, surface_h, &mut draws);
                 // Unclipped: the overlay clips it to the stage
                 // (`clip_pause_menu_to_stage`) once the UI layout has
                 // measured the windows whole.

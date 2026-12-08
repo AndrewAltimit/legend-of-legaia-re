@@ -134,11 +134,11 @@ impl PlayWindowApp {
                     * Mat4::from_scale(Vec3::splat(scale));
             props.push(PosedPropDraw {
                 anchor: d.anchor,
-                cell: d.cell,
+                key: legaia_engine_scene::field_view_window::CellKey::of_draw(d),
                 anim_id: d.anim_id,
                 model: t * rot,
+                lift: off.into(),
                 baked,
-                cull_radius: d.cull_radius,
             });
         }
         log::info!(

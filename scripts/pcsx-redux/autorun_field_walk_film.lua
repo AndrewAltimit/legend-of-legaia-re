@@ -12,6 +12,13 @@
 --                         row per change of the held word, where bit N of the
 --                         mask is probe.BTN index N - the engine pad word, so
 --                         a `LEGAIA_DIAG_TICK_DIGEST` run's pad replays as is.
+--      LEGAIA_POKE        `V:X:Z` entries: write the player's `+0x14` / `+0x18`
+--                         on vsync V (world units), so a beat's walk-on tile
+--                         is reached without the walk. The engine side's is
+--                         LEGAIA_RC_WALK_POKE.
+--      LEGAIA_PAGE_AFTER  page every box: Cross for four vsyncs once the pager
+--                         state `_DAT_801F2734` has stood for this many on a
+--                         state that waits for the pad. The engine side's is LEGAIA_RC_WALK_PAGE.
 --      LEGAIA_SAVE_AT     comma list of vsyncs to keep the whole emulator
 --                         state at, as <out dir>/film_<v>.rawsstate: a film
 --                         that crosses a scene load can seat a new state past it.
@@ -101,6 +108,25 @@ if PAD_FILE ~= "" then
         if v then timeline[#timeline + 1] = { tonumber(v), tonumber(m, 16) } end
     end
     PCSX.log(string.format("[walk-film] %d pad rows from %s", #timeline, PAD_FILE))
+end
+
+local PAGE_AFTER = probe.getenv_num("LEGAIA_PAGE_AFTER", 0)
+local PAGE_HOLD = 4
+local PAGE_WAITS = { [0x12] = true, [0x14] = true, [0x16] = true, [0x18] = true, [0x19] = true, [0x100] = true }
+local page_state, page_stood = 1, 0
+local function page_press(state)
+    if state ~= page_state then page_state, page_stood = state, 0 end
+    -- 0x19 waits on a page, 0x12 / 0x14 / 0x16 / 0x18 on a picker.
+    if not PAGE_WAITS[state] then return false end
+    page_stood = page_stood + 1
+    local down = page_stood > PAGE_AFTER
+    if page_stood == PAGE_AFTER + PAGE_HOLD then page_stood = 0 end
+    return down
+end
+
+local pokes = {}
+for v, x, z in string.gmatch(probe.getenv("LEGAIA_POKE", ""), "(%d+):(%-?%d+):(%-?%d+)") do
+    pokes[tonumber(v)] = { tonumber(x), tonumber(z) }
 end
 
 local held = {}
@@ -220,11 +246,25 @@ probe.run({
         for b = 0, 15 do
             if math.floor(timeline_mask / 2 ^ b) % 2 == 1 then want[b] = true end
         end
+        if PAGE_AFTER > 0 and probe.read_u32(GAME_MODE) % 256 == 3 then
+            -- A panel an op-0x49 park holds up (`_DAT_8007B450`) is confirmed
+            -- like a box.
+            local state = (probe.read_u32(0x801F2734) or 1) % 256
+            if (probe.read_u32(0x8007B450) or 0) > 1 then state = 0x100 end
+            if page_press(state) then want[probe.BTN.CROSS] = true end
+        end
         for btn, _ in pairs(held) do
             if not want[btn] then probe.pad_release(btn); held[btn] = nil end
         end
         for btn, _ in pairs(want) do
             if not held[btn] then probe.pad_force(btn); held[btn] = true end
+        end
+        if pokes[el] then
+            local pl = probe.read_u32(PLAYER_PTR)
+            if probe.in_ram(pl) then
+                probe.write_u16(pl + 0x14, pokes[el][1] % 0x10000)
+                probe.write_u16(pl + 0x18, pokes[el][2] % 0x10000)
+            end
         end
         if SAVE_AT[el] then
             local path = probe.out_path(string.format("film_%d.rawsstate", el))

@@ -1,14 +1,15 @@
 /* layout.js - shared app-shell layout for the multi-page site.
  *
  * Each page calls injectLayout({ active: 'subsystems/script-vm' }).
- * The site is split into two zones:
+ * The site is split into three zones:
  *   - EXPLORE: the interactive pages (play, viewers, tables, patcher).
  *     App chrome only - top bar + icon rail, no sidebar, full width.
- *   - DOCS: guides / write-ups / subsystems / formats / tooling / reference.
- *     Same top bar + rail, plus a docs-scoped sidebar and the in-page TOC.
+ *   - GUIDES: using the tools, mods, packs, glitches, the porting method.
+ *   - TECHNICAL DOCS: subsystems / formats / tooling / reference.
+ *     Both: same top bar + rail, plus a zone-scoped sidebar and the in-page TOC.
  *
  * injectLayout builds:
- *   - Fixed top bar: brand, Explore/Docs zone pills, search, disc chip, GitHub.
+ *   - Fixed top bar: brand, Explore / Guides / Technical docs zone pills, search, disc chip, GitHub.
  *   - Fixed left icon rail (zone shortcuts).
  *   - Docs pages only: collapsible docs sidebar + TOC rail + prev/next footer.
  *   - Search overlay (filters NAV + headings + page snippets) on every page.
@@ -38,31 +39,47 @@
 window.LEGAIA_MASTER_TRIM = 0.25;
 
 const NAV = [
+  /* ----- Guides zone: using the tools, and the game as its players know it ----- */
   {
-    label: 'overview',
+    label: 'guides',
     title: 'Start here',
     items: [
-      { href: 'index.html', text: 'Home', key: 'home' },
-      { href: 'architecture.html', text: 'How it stacks', key: 'architecture' },
+      { href: 'guides/index.html', text: 'Guides index', key: 'guides/index' },
       { href: 'quickstart.html', text: 'Quick start', key: 'quickstart' },
-      { href: 'crates.html', text: 'Crate map', key: 'crates' },
+      { href: 'guides/getting-started.html', text: 'Getting started', key: 'guides/getting-started' },
+      { href: 'guides/faq.html', text: 'Player FAQ', key: 'guides/faq' },
     ],
   },
   {
-    label: 'guides',
-    title: 'Guides',
+    label: 'using the tools',
+    title: 'Play and explore',
     items: [
-      { href: 'guides/getting-started.html', text: 'Getting started', key: 'guides/getting-started' },
       { href: 'guides/desktop-apps.html', text: 'Desktop apps', key: 'guides/desktop-apps' },
-      { href: 'guides/faq.html', text: 'Player FAQ', key: 'guides/faq' },
-      { href: 'guides/extracting-assets.html', text: 'Extracting assets', key: 'guides/extracting-assets' },
       { href: 'guides/playing-and-viewing.html', text: 'Playing and viewing', key: 'guides/playing-and-viewing' },
       { href: 'guides/playing-and-viewing-options.html', text: 'Options and the in-game panel', key: 'guides/playing-and-viewing-options', indent: true },
+      { href: 'guides/extracting-assets.html', text: 'Extracting assets', key: 'guides/extracting-assets' },
+      { href: 'tooling/extraction.html', text: 'Extraction CLIs', key: 'tooling/extraction', indent: true },
+      { href: 'guides/vrchat-world.html', text: 'VRChat world', key: 'guides/vrchat-world' },
+      { href: 'tooling/vrchat-world-export.html', text: 'World export reference', key: 'tooling/vrchat-world-export', indent: true },
+    ],
+  },
+  {
+    label: 'mods',
+    title: 'Mods and translation',
+    items: [
       { href: 'guides/installing-mods.html', text: 'Installing mods', key: 'guides/installing-mods' },
       { href: 'guides/contributing-mods.html', text: 'Contributing a mod', key: 'guides/contributing-mods', indent: true },
       { href: 'guides/modding-and-translation.html', text: 'Modding and translation', key: 'guides/modding-and-translation' },
-      { href: 'guides/translating.html', text: 'Translating the game', key: 'guides/translating', indent: true },
-      { href: 'guides/vrchat-world.html', text: 'VRChat world', key: 'guides/vrchat-world' },
+      { href: 'tooling/rom-patcher-options.html', text: 'ROM patcher: every option', key: 'tooling/rom-patcher-options', indent: true },
+      { href: 'tooling/randomizer.html', text: 'Randomizer and disc patcher', key: 'tooling/randomizer', indent: true },
+      { href: 'guides/translating.html', text: 'Translating the game', key: 'guides/translating' },
+      { href: 'tooling/translation.html', text: 'Translation packs', key: 'tooling/translation', indent: true },
+    ],
+  },
+  {
+    label: 'packs',
+    title: 'Expansion packs',
+    items: [
       { href: 'guides/expansion-packs.html', text: 'Expansion packs', key: 'guides/expansion-packs' },
       { href: 'guides/playing-expansion-packs.html', text: 'Playing a pack', key: 'guides/playing-expansion-packs', indent: true },
       { href: 'guides/making-expansion-packs.html', text: 'Making a pack', key: 'guides/making-expansion-packs', indent: true },
@@ -72,42 +89,10 @@ const NAV = [
     ],
   },
   {
-    label: 'explore',
-    title: 'Explore',
-    items: [
-      { href: 'play.html',                      text: 'Play the port',            key: 'play' },
-      { href: 'viewer.html',                    text: 'Asset viewer',             key: 'viewer' },
-      { href: 'media.html',                     text: 'Media browser',            key: 'media' },
-      { href: 'tooling/rom-patcher.html',       text: 'ROM patcher',              key: 'tooling/rom-patcher' },
-      { href: 'tooling/save-editor.html',       text: 'Save editor',              key: 'tooling/save-editor' },
-      { href: 'tooling/translation-workbench.html', text: 'Translation workbench', key: 'tooling/translation-workbench' },
-      { href: 'tooling/expansion-workbench.html', text: 'Expansion workbench',   key: 'tooling/expansion-workbench' },
-      { href: 'world.html',                     text: 'Game world',               key: 'world' },
-      { href: 'shops.html',                     text: 'Shops & vendors',          key: 'shops' },
-      { href: 'minigames.html',                 text: 'Minigames',                key: 'minigames' },
-      { href: 'modes.html',                     text: 'Custom game modes',        key: 'modes' },
-      { href: 'arts.html',                      text: 'Tactical Arts',            key: 'arts' },
-      { href: 'magic.html',                     text: 'Seru magic & summons',     key: 'magic' },
-      { href: 'monsters.html',                  text: 'Enemy table',              key: 'monsters' },
-      { href: 'characters.html',                text: 'Characters',               key: 'characters' },
-      { href: 'npcs.html',                      text: 'NPCs',                     key: 'npcs' },
-      { href: 'world-overview.html',            text: 'World overview',           key: 'world-overview' },
-      { href: 'disc-map.html',                  text: 'Disc map',                 key: 'disc-map' },
-    ],
-  },
-  {
     label: 'write-ups',
-    title: 'Write-ups',
+    title: 'Glitches and game secrets',
     items: [
-      { href: 'writeups/index.html', text: 'Technical write-ups', key: 'writeups/index' },
-      { heading: 'Beyond Legaia' },
-      { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Decomp, recomp, reimplementation', key: 'tooling/decomp-recomp-reimplementation' },
-      { href: 'tooling/porting-by-reimplementation.html', text: 'Porting by reimplementation', key: 'tooling/porting-by-reimplementation' },
-      { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing for other PS1 games', key: 'tooling/reusing-for-other-ps1-games' },
-      { href: 'tooling/retail-oracle-method.html', text: 'The retail-oracle method', key: 'tooling/retail-oracle-method' },
-      { heading: 'Investigations' },
-      { href: 'writeups/gaza-orbit-softlock.html', text: 'The endless camera orbit', key: 'writeups/gaza-orbit-softlock' },
-      { href: 'writeups/spirit-fish.html', text: 'The Spirit fish gate', key: 'writeups/spirit-fish' },
+      { href: 'writeups/index.html', text: 'All write-ups', key: 'writeups/index' },
       { heading: 'Glitches and oversights' },
       { href: 'writeups/glitches/index.html', text: 'Glitches, traced', key: 'writeups/glitches/index' },
       { href: 'writeups/glitches/name-centering.html', text: 'Off-centre attack names', key: 'writeups/glitches/name-centering' },
@@ -118,15 +103,33 @@ const NAV = [
       { href: 'writeups/glitches/items-and-equipment.html', text: 'Items, stats and equipment', key: 'writeups/glitches/items-and-equipment' },
       { href: 'writeups/glitches/field-sequence-breaks.html', text: 'Incense and door skips', key: 'writeups/glitches/field-sequence-breaks' },
       { href: 'writeups/glitches/field-oddities.html', text: 'WORK ERR and script slips', key: 'writeups/glitches/field-oddities' },
-      { heading: 'Disc patching' },
-      { href: 'writeups/disc-patching/index.html', text: 'Patching a sealed disc', key: 'writeups/disc-patching/index' },
-      { href: 'writeups/disc-patching/a-static-tables.html', text: 'Tier A: static tables', key: 'writeups/disc-patching/a-static-tables' },
-      { href: 'writeups/disc-patching/b-lzs-slots.html', text: 'Tier B: editing inside LZS', key: 'writeups/disc-patching/b-lzs-slots' },
-      { href: 'writeups/disc-patching/c-field-vm-operands.html', text: 'Tier C: field-VM bytecode', key: 'writeups/disc-patching/c-field-vm-operands' },
-      { href: 'writeups/disc-patching/d-man-relocation.html', text: 'Tier D: MAN relocation', key: 'writeups/disc-patching/d-man-relocation' },
-      { href: 'writeups/disc-patching/e-rodata-gap-code.html', text: 'Tier E: rodata-gap code', key: 'writeups/disc-patching/e-rodata-gap-code' },
-      { href: 'writeups/disc-patching/f-overlay-dead-region.html', text: 'Tier F: overlay dead region', key: 'writeups/disc-patching/f-overlay-dead-region' },
-      { href: 'writeups/disc-patching/g-ram-payload-carrier.html', text: 'Tier G: RAM-patch carrier', key: 'writeups/disc-patching/g-ram-payload-carrier' },
+      { heading: 'Investigations' },
+      { href: 'writeups/gaza-orbit-softlock.html', text: 'The endless camera orbit', key: 'writeups/gaza-orbit-softlock' },
+      { href: 'writeups/spirit-fish.html', text: 'The Spirit fish gate', key: 'writeups/spirit-fish' },
+      { heading: 'Names' },
+      { href: 'reference/music-tracks.html', text: 'Music tracks', key: 'reference/music-tracks' },
+    ],
+  },
+  {
+    label: 'beyond legaia',
+    title: 'Beyond Legaia',
+    /* Written for a general reader: how a game gets ported this way, not how
+       this game works, so they sit with the guides and not the tools. */
+    items: [
+      { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Decomp, recomp, reimplementation', key: 'tooling/decomp-recomp-reimplementation' },
+      { href: 'tooling/porting-by-reimplementation.html', text: 'Porting by reimplementation', key: 'tooling/porting-by-reimplementation' },
+      { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing for other PS1 games', key: 'tooling/reusing-for-other-ps1-games' },
+      { href: 'tooling/retail-oracle-method.html', text: 'The retail-oracle method', key: 'tooling/retail-oracle-method' },
+    ],
+  },
+  /* ----- Technical docs zone: the reverse engineering and the port's internals ----- */
+  {
+    label: 'overview',
+    title: 'Start here',
+    items: [
+      { href: 'index.html', text: 'Home', key: 'home' },
+      { href: 'architecture.html', text: 'How it stacks', key: 'architecture' },
+      { href: 'crates.html', text: 'Crate map', key: 'crates' },
     ],
   },
   {
@@ -330,21 +333,24 @@ const NAV = [
   {
     label: 'tooling',
     title: 'Tools and methods',
-    /* Task groups, in the order tooling/index.html presents them. The two
-       in-browser tools (ROM patcher, translation workbench) are explore
-       pages and live in the rail, not here. */
+    /* Task groups, in the order tooling/index.html presents them. That index
+       is the directory's own and also lists the how-to pages (extraction, the
+       randomizer, language packs), which the sidebar files under Guides. The
+       in-browser tools are explore pages and live in the rail. */
     items: [
       { href: 'tooling/index.html', text: 'Tooling index', key: 'tooling/index' },
-      { heading: 'Extract assets' },
-      { href: 'tooling/extraction.html', text: 'Extraction CLIs', key: 'tooling/extraction' },
-      { href: 'tooling/vrchat-world-export.html', text: 'World export reference', key: 'tooling/vrchat-world-export', indent: true },
       { heading: 'Patch a disc' },
-      { href: 'tooling/randomizer.html', text: 'Randomizer and disc patcher', key: 'tooling/randomizer' },
-      { href: 'tooling/randomizer-internals.html', text: 'Randomizer: internals', key: 'tooling/randomizer-internals', indent: true },
-      { href: 'tooling/randomizer-delilas.html', text: 'Delilas Challenge and party swap', key: 'tooling/randomizer-delilas', indent: true },
-      { href: 'tooling/rom-patcher-options.html', text: 'ROM patcher: every option', key: 'tooling/rom-patcher-options', indent: true },
-      { href: 'tooling/translation.html', text: 'Translation packs', key: 'tooling/translation' },
-      { href: 'tooling/pal-localizations.html', text: 'Official PAL localizations', key: 'tooling/pal-localizations', indent: true },
+      { href: 'tooling/randomizer-internals.html', text: 'Randomizer: internals', key: 'tooling/randomizer-internals' },
+      { href: 'tooling/randomizer-delilas.html', text: 'Delilas Challenge and party swap', key: 'tooling/randomizer-delilas' },
+      { href: 'tooling/pal-localizations.html', text: 'Official PAL localizations', key: 'tooling/pal-localizations' },
+      { href: 'writeups/disc-patching/index.html', text: 'Patching a sealed disc', key: 'writeups/disc-patching/index' },
+      { href: 'writeups/disc-patching/a-static-tables.html', text: 'Tier A: static tables', key: 'writeups/disc-patching/a-static-tables' },
+      { href: 'writeups/disc-patching/b-lzs-slots.html', text: 'Tier B: editing inside LZS', key: 'writeups/disc-patching/b-lzs-slots' },
+      { href: 'writeups/disc-patching/c-field-vm-operands.html', text: 'Tier C: field-VM bytecode', key: 'writeups/disc-patching/c-field-vm-operands' },
+      { href: 'writeups/disc-patching/d-man-relocation.html', text: 'Tier D: MAN relocation', key: 'writeups/disc-patching/d-man-relocation' },
+      { href: 'writeups/disc-patching/e-rodata-gap-code.html', text: 'Tier E: rodata-gap code', key: 'writeups/disc-patching/e-rodata-gap-code' },
+      { href: 'writeups/disc-patching/f-overlay-dead-region.html', text: 'Tier F: overlay dead region', key: 'writeups/disc-patching/f-overlay-dead-region' },
+      { href: 'writeups/disc-patching/g-ram-payload-carrier.html', text: 'Tier G: RAM-patch carrier', key: 'writeups/disc-patching/g-ram-payload-carrier' },
       { heading: 'Dig in Ghidra' },
       { href: 'tooling/ghidra.html', text: 'Ghidra in Docker', key: 'tooling/ghidra' },
       { href: 'tooling/static-overlay-pipeline.html', text: 'Static overlay pipeline', key: 'tooling/static-overlay-pipeline' },
@@ -405,7 +411,6 @@ const NAV = [
       { heading: 'Names and labels' },
       { href: 'reference/gamedata.html', text: 'Game-data tables', key: 'reference/gamedata' },
       { href: 'reference/cheats.html', text: 'Cheat databases', key: 'reference/cheats' },
-      { href: 'reference/music-tracks.html', text: 'Music tracks', key: 'reference/music-tracks' },
       { href: 'reference/scene-names.html', text: 'Scene names', key: 'reference/scene-names' },
       { heading: 'State of the research' },
       { href: 'reference/open-rev-eng-threads.html', text: 'Open RE threads', key: 'reference/open-rev-eng-threads' },
@@ -413,24 +418,65 @@ const NAV = [
       { href: 'reference/re-do-not-re-walk.html', text: 'Do not re-walk', key: 'reference/re-do-not-re-walk' },
     ],
   },
+  /* ----- Explore zone: the interactive pages (grouped by EXPLORE_GROUPS) ----- */
+  {
+    label: 'explore',
+    title: 'Explore',
+    items: [
+      { href: 'play.html',                      text: 'Play the port',            key: 'play' },
+      { href: 'viewer.html',                    text: 'Asset viewer',             key: 'viewer' },
+      { href: 'media.html',                     text: 'Media browser',            key: 'media' },
+      { href: 'tooling/rom-patcher.html',       text: 'ROM patcher',              key: 'tooling/rom-patcher' },
+      { href: 'tooling/save-editor.html',       text: 'Save editor',              key: 'tooling/save-editor' },
+      { href: 'tooling/translation-workbench.html', text: 'Translation workbench', key: 'tooling/translation-workbench' },
+      { href: 'tooling/expansion-workbench.html', text: 'Expansion workbench',   key: 'tooling/expansion-workbench' },
+      { href: 'world.html',                     text: 'Game world',               key: 'world' },
+      { href: 'shops.html',                     text: 'Shops & vendors',          key: 'shops' },
+      { href: 'minigames.html',                 text: 'Minigames',                key: 'minigames' },
+      { href: 'modes.html',                     text: 'Custom game modes',        key: 'modes' },
+      { href: 'arts.html',                      text: 'Tactical Arts',            key: 'arts' },
+      { href: 'magic.html',                     text: 'Seru magic & summons',     key: 'magic' },
+      { href: 'monsters.html',                  text: 'Enemy table',              key: 'monsters' },
+      { href: 'characters.html',                text: 'Characters',               key: 'characters' },
+      { href: 'npcs.html',                      text: 'NPCs',                     key: 'npcs' },
+      { href: 'world-overview.html',            text: 'World overview',           key: 'world-overview' },
+      { href: 'disc-map.html',                  text: 'Disc map',                 key: 'disc-map' },
+    ],
+  },
 ];
 
 /* ---------- Zones ---------- */
-/* Interactive pages get app chrome (no sidebar); everything else is docs. */
+/* Interactive pages get app chrome; everything else is read: a guide or a technical doc. */
 const EXPLORE_KEYS = new Set([
   'home', 'play', 'viewer', 'media', 'tooling/rom-patcher', 'tooling/save-editor', 'tooling/translation-workbench', 'tooling/expansion-workbench', 'world', 'shops',
   'minigames', 'modes', 'arts', 'magic', 'monsters', 'characters', 'npcs', 'world-overview', 'disc-map',
 ]);
-/* Docs sections that open collapsed unless they hold the current page (or the
-   reader opened them before): each is a long reference list, and five of
-   them expanded at once bury the short sections a newcomer wants first. */
-const COLLAPSED_BY_DEFAULT = new Set(['write-ups', 'subsystems', 'formats', 'tooling', 'reference']);
-/* NAV sections rendered in the docs sidebar (order preserved). The 'explore'
-   section is deliberately absent - those pages live in the rail + home grid. */
-const DOCS_SECTIONS = new Set(['overview', 'guides', 'write-ups', 'subsystems', 'formats', 'tooling', 'reference']);
+/* The two reading zones, each a list of NAV section labels. A page's zone is
+   the zone of the section that lists it, never its URL: tooling/ holds both
+   how-to pages (Guides) and instruments (Technical docs). */
+const READING_ZONES = {
+  guides: { title: 'Guides', landing: 'guides/index', sections: ['guides', 'using the tools', 'mods', 'packs', 'write-ups', 'beyond legaia'] },
+  docs: { title: 'Technical docs', landing: 'architecture', sections: ['overview', 'subsystems', 'formats', 'tooling', 'reference'] },
+};
+/* Sections that open collapsed unless they hold the current page (or the
+   reader opened them before): each is a long reference list, and all of them
+   expanded at once bury the short section a newcomer wants first. */
+const COLLAPSED_BY_DEFAULT = new Set(['subsystems', 'formats', 'tooling', 'reference']);
+
+/* NAV sections of one reading zone, in NAV order. The 'explore' section is in
+   neither - those pages live in the rail + home grid. */
+function zoneSections(zone) {
+  const z = READING_ZONES[zone];
+  return z ? NAV.filter(s => z.sections.includes(s.label)) : [];
+}
+
+function readingSections() {
+  return Object.keys(READING_ZONES).flatMap(zoneSections);
+}
 
 function zoneForKey(key) {
-  return EXPLORE_KEYS.has(key || 'home') ? 'explore' : 'docs';
+  if (EXPLORE_KEYS.has(key || 'home')) return 'explore';
+  return zoneSections('guides').some(s => s.items.some(i => i.key === key)) ? 'guides' : 'docs';
 }
 
 /* Explore sidebar: every interactive page, grouped like the home launcher,
@@ -466,8 +512,10 @@ const RAIL = [
     icon: '<path d="M4 8h4c3.5 0 4.5 8 8 8h4M4 16h4c1.4 0 2.4-1.1 3.2-2.3M12.8 10.2C13.8 9 14.8 8 16 8h4"/><path d="M18 6l2.5 2L18 10M18 14l2.5 2-2.5 2"/>' },
   { label: 'Browse', href: 'viewer.html',             match: k => ['viewer', 'media', 'world', 'world-overview', 'characters', 'npcs', 'monsters', 'shops', 'arts', 'magic', 'disc-map'].includes(k),
     icon: '<path d="M7 9 12 6l5 3v6l-5 3-5-3z"/><path d="M7 9l5 3 5-3M12 12v6"/>' },
-  { label: 'Docs',   href: 'architecture.html',       match: (k, zone) => zone === 'docs',
+  { label: 'Guides', href: 'guides/index.html',       match: (k, zone) => zone === 'guides',
     icon: '<path d="M4 6.5C5.5 5.5 7.5 5 9 5s3 .5 3 .5V19s-1.5-.5-3-.5-3.5.5-5 1.5zM20 6.5C18.5 5.5 16.5 5 15 5s-3 .5-3 .5V19s1.5-.5 3-.5 3.5.5 5 1.5z"/>' },
+  { label: 'Docs',   href: 'architecture.html',       match: (k, zone) => zone === 'docs',
+    icon: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M11 12l-2 2.5 2 2.5M14 12l2 2.5-2 2.5"/>' },
 ];
 
 /* ---------- Helpers ---------- */
@@ -489,11 +537,10 @@ function flattenNav() {
 }
 
 function findSiblings(activeKey) {
-  /* Prev/next stays within the docs zone: walking off the end of `formats`
-     into an interactive page (or vice versa) made no sense as reading order. */
+  /* Prev/next stays within the page's own zone: walking off the end of the
+     guides into a RAM map (or an interactive page) is no reading order. */
   const flat = [];
-  for (const section of NAV) {
-    if (!DOCS_SECTIONS.has(section.label)) continue;
+  for (const section of zoneSections(zoneForKey(activeKey))) {
     for (const item of section.items) if (item.key && item.key !== 'home') flat.push(item);
   }
   const idx = flat.findIndex(x => x.key === activeKey);
@@ -530,12 +577,12 @@ function buildSidebar(active, depth, zone) {
 
   const head = document.createElement('div');
   head.className = 'sidebar-head';
-  head.textContent = zone === 'explore' ? 'Explore' : 'Documentation';
+  head.textContent = zone === 'explore' ? 'Explore' : READING_ZONES[zone].title;
   list.appendChild(head);
 
   const sections = zone === 'explore'
     ? exploreNavSections()
-    : NAV.filter(s => DOCS_SECTIONS.has(s.label));
+    : zoneSections(zone);
   for (const section of sections) {
     const sec = document.createElement('div');
     sec.className = 'sidebar-section';
@@ -626,30 +673,32 @@ function buildSidebar(active, depth, zone) {
  * fallback. Written by hand, the trails drifted: some linked their section and
  * some did not, and the leaf text was whatever the page's first draft called
  * itself. Rebuilt here from NAV, every trail reads the same way - Home, the
- * section (linked to its index page when it has one), any index page the page
+ * zone, the section (linked to its index page when it has one), any index page the page
  * sits under (a write-up series, an indented companion's parent), then the
  * page's own sidebar label. */
 function syncBreadcrumb(active, depth) {
   const crumb = document.querySelector('.page-header .breadcrumb');
   if (!crumb) return;
-  const section = NAV.find(s => DOCS_SECTIONS.has(s.label) && s.items.some(i => i.key === active));
+  const section = readingSections().find(s => s.items.some(i => i.key === active));
   if (!section) return;
   const pages = section.items.filter(i => i.key);
   const byKey = new Map(pages.map(i => [i.key, i]));
   const sectionIndex = pages.find(i => /^[^/]+\/index$/.test(i.key));
-  /* The sidebar may file a page under a section other than the one its path
-     names (the method pages under tooling/ are listed with the write-ups).
-     The trail follows the path: the section crumb is the one whose index
-     page is `<directory>/index`, so it agrees with the URL and with the
-     fragment's own no-JS breadcrumb. */
-  const homeKey = active.split('/')[0] + '/index';
-  const home = NAV.find(s => DOCS_SECTIONS.has(s.label) && s.items.some(i => i.key === homeKey)) || section;
-  const homeIndex = home === section ? sectionIndex : home.items.find(i => i.key === homeKey);
+  /* The trail follows the sidebar, not the path: zone, section, page. One
+     directory can serve two zones (tooling/ holds how-to pages and
+     instruments), so a trail built from the path would lead a reader out of
+     the zone they are in. A zone's first section is its landing page's own
+     and adds no crumb. */
+  const zone = READING_ZONES[zoneForKey(active)];
   const trail = [{ text: 'Home', href: 'index.html' }];
-  if (sectionIndex && sectionIndex.key === active) {
+  if (active !== zone.landing) trail.push({ text: zone.title, href: zone.landing + '.html' });
+  const named = section.label !== zone.sections[0];
+  if (active === zone.landing) {
+    trail.push({ text: zone.title });
+  } else if (sectionIndex && sectionIndex.key === active) {
     trail.push({ text: section.title });
   } else {
-    trail.push({ text: home.title, href: homeIndex && homeIndex.href });
+    if (named) trail.push({ text: section.title, href: sectionIndex && sectionIndex.href });
     /* A nested series index: writeups/glitches/x sits under writeups/glitches/index. */
     const parts = active.split('/');
     for (let n = 2; n < parts.length; n++) {
@@ -967,7 +1016,8 @@ function buildTopbar(active, zone, depth) {
     '</a>' +
     '<nav class="tb-zones" aria-label="Site zones">' +
       '<a class="tb-zone' + (zone === 'explore' ? ' active' : '') + '" href="' + resolveHref('index.html', depth) + '">Explore</a>' +
-      '<a class="tb-zone' + (zone === 'docs' ? ' active' : '') + '" href="' + resolveHref('architecture.html', depth) + '">Docs</a>' +
+      '<a class="tb-zone' + (zone === 'guides' ? ' active' : '') + '" href="' + resolveHref('guides/index.html', depth) + '">Guides</a>' +
+      '<a class="tb-zone' + (zone === 'docs' ? ' active' : '') + '" href="' + resolveHref('architecture.html', depth) + '">Technical docs</a>' +
     '</nav>' +
     '<div class="tb-spacer"></div>' +
     '<button type="button" class="tb-search" id="open-search" aria-label="Open search">' +
@@ -1342,7 +1392,8 @@ function injectLayout(opts) {
   const depth = depthFromKey(active);
   const zone = zoneForKey(active);
 
-  document.body.classList.add(zone === 'docs' ? 'zone-docs' : 'zone-explore');
+  /* Guides and technical docs share one page layout; `zone-docs` names it. */
+  document.body.classList.add(zone === 'explore' ? 'zone-explore' : 'zone-docs');
   if (active === 'home') document.body.classList.add('page-home');
 
   /* Shell chrome on every page */
@@ -1395,13 +1446,13 @@ function injectLayout(opts) {
   restoreSidebarScroll(sidebar);
   revealActiveRow(sidebar);
 
-  if (zone === 'docs') syncBreadcrumb(active, depth);
+  if (zone !== 'explore') syncBreadcrumb(active, depth);
   wrapWideTables();
   classifyTableColumns();
 
   /* Order matters: assign IDs first → build TOC (clean text) → add § anchors */
   assignHeadingIds();
-  if (zone === 'docs') {
+  if (zone !== 'explore') {
     const toc = buildTocRail();
     if (toc && app) app.appendChild(toc);
     else if (app) app.classList.add('no-toc');
@@ -1410,7 +1461,7 @@ function injectLayout(opts) {
   }
   injectHeadingAnchors();
 
-  if (zone === 'docs') {
+  if (zone !== 'explore') {
     const content = document.querySelector('.content');
     if (content) {
       const pn = buildPageNav(active, depth);

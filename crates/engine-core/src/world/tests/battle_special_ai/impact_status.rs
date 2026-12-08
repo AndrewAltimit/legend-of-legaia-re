@@ -70,17 +70,6 @@ fn flame_caster_battle(impact: u8) -> World {
     world
 }
 
-/// Stage one already-resolved damaging impact on `target` so the applier has an
-/// impact list without re-running the cast.
-fn stage_impact(world: &mut World, target: u8) {
-    world.battle.hit_fx.push(BattleHitFx {
-        target_slot: target,
-        amount: 100,
-        is_heal: false,
-        is_crit: false,
-    });
-}
-
 /// **The monster -> party status wire.** A monster special whose move-power
 /// record carries impact selector `5` (the random limb-disable arm, which has
 /// no probability gate of its own) puts Rot on the party member it hits, with
@@ -172,8 +161,7 @@ fn enemy_special_dot_arms_are_a_one_in_eight_roll() {
         for seed in 0..SEEDS {
             let mut world = flame_caster_battle(selector);
             world.rng_state = seed;
-            stage_impact(&mut world, 0);
-            world.apply_enemy_move_status(1, 0x20, 0);
+            world.apply_enemy_move_status(1, 0x20, &[0]);
             if world.battle.status_effects.has(0, kind) {
                 landed += 1;
             }
@@ -198,16 +186,14 @@ fn enemy_applied_toxic_ticks_at_the_round_boundary() {
         .find(|&s| {
             let mut w = flame_caster_battle(4);
             w.rng_state = s;
-            stage_impact(&mut w, 0);
-            w.apply_enemy_move_status(1, 0x20, 0);
+            w.apply_enemy_move_status(1, 0x20, &[0]);
             w.battle.status_effects.has(0, StatusKind::Toxic)
         })
         .expect("some seed lands the 1-in-8 Toxic gate");
 
     let mut world = flame_caster_battle(4);
     world.rng_state = seed;
-    stage_impact(&mut world, 0);
-    world.apply_enemy_move_status(1, 0x20, 0);
+    world.apply_enemy_move_status(1, 0x20, &[0]);
     assert!(world.battle.status_effects.has(0, StatusKind::Toxic));
 
     let hp_before = world.actors[0].battle.hp;
@@ -224,8 +210,7 @@ fn enemy_applied_toxic_ticks_at_the_round_boundary() {
 #[test]
 fn enemy_move_status_applier_rejects_a_party_caster() {
     let mut world = flame_caster_battle(5);
-    stage_impact(&mut world, 1);
-    world.apply_enemy_move_status(0, 0x20, 0);
+    world.apply_enemy_move_status(0, 0x20, &[1]);
     assert!(
         !world.battle.status_effects.is_afflicted(1),
         "a party-slot caster is rejected by the applier's own seat guard"

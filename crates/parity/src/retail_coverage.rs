@@ -7,8 +7,8 @@
 //! module is the denominator half: for every corpus state it records the
 //! scene, the class and - on a battle state - who is acting and with what
 //! ([`CensusBattle`]); from the disc it lists every monster record with the
-//! attacks it can use, every spell-table record with its cast class, and
-//! every scene's MAN formation rows. `scripts/ci/capture-coverage.py` joins
+//! attacks it can use, every spell-table record with its cast class, every
+//! party art, every battle item and every scene's MAN formation rows. `scripts/ci/capture-coverage.py` joins
 //! the two into the per-item worklist (`docs/tooling/capture-coverage.md`).
 //!
 //! Nothing here writes disc bytes into a committed file: the census JSON
@@ -22,7 +22,14 @@ use anyhow::{Context, Result};
 use psx_ram_image::ScenarioManifest;
 use serde::Serialize;
 
+use legaia_art::super_art::SUPER_ARTS;
+use legaia_art::tables::art_display_name;
+use legaia_art::{ActionConstant, Character, Command, MIRACLE_ARTS};
+
 use crate::retail_compare::{StateClass, enumerate_corpus, read_retail};
+
+mod scene_lists;
+pub use scene_lists::{CensusRecord, CensusSceneParts, scene_lists};
 
 /// The battle-action state bands in which an action is on screen
 /// (`docs/subsystems/battle-action.md`, outer dispatch): the attack chain
@@ -41,6 +48,9 @@ pub fn action_band(action_state: u8) -> Option<&'static str> {
         _ => None,
     }
 }
+
+/// The system flags a script's 12-bit operand can name.
+const SYSTEM_FLAGS: u16 = 0x1000;
 
 /// What a battle state shows.
 #[derive(Debug, Clone, Serialize)]
@@ -63,6 +73,9 @@ pub struct CensusBattle {
     pub category: u8,
     /// The active seat's queued action `+0x1DF` (a spell id on a cast).
     pub queued_action: u8,
+    /// The art a party seat's committed attack queue plays ([`queue_art`]);
+    /// `None` for a raw direction chain and any other action.
+    pub art: Option<String>,
     /// `0x8007B7FC`: non-zero on a fight entered by battle id.
     pub battle_id: u8,
     /// The scripted-fight bit.
@@ -89,6 +102,12 @@ pub struct CensusState {
     /// Why a battle / menu state is not one the seed drives to, when it is not.
     pub not_seedable: Option<String>,
     pub battle: Option<CensusBattle>,
+    /// A field state's contexts the script runner steps (`+0x10 & 0x100`,
+    /// `FUN_80039B7C`), by flat MAN index: the records on screen.
+    pub running: Vec<u16>,
+    /// Every system flag the state holds raised (the `0x80085758` bank): which
+    /// records' gates stand open, and which variant of its scene it shows.
+    pub flags: Vec<u16>,
     /// Why the state did not read.
     pub error: Option<String>,
 }
@@ -120,6 +139,28 @@ pub struct CensusSpell {
     pub module_prot: Option<u16>,
 }
 
+/// One party art: a row of the executable's arts table, or a Super Art of the
+/// battle overlay's find / replace table.
+#[derive(Debug, Clone, Serialize)]
+pub struct CensusArt {
+    /// 1-based roster id.
+    pub character: u8,
+    pub name: String,
+    /// `regular`, `hyper`, `super` or `miracle`.
+    pub kind: &'static str,
+}
+
+/// One item usable from the battle item window.
+#[derive(Debug, Clone, Serialize)]
+pub struct CensusItem {
+    pub id: u8,
+    pub name: String,
+    /// The effect descriptor's class byte.
+    pub class: u8,
+    /// Aimed at the enemy side: an attack item.
+    pub enemy_side: bool,
+}
+
 /// One scene's MAN formation rows.
 #[derive(Debug, Clone, Serialize)]
 pub struct CensusScene {
@@ -127,6 +168,9 @@ pub struct CensusScene {
     pub define: u32,
     /// Each rollable row's monster ids.
     pub formations: Vec<Vec<u16>>,
+    /// The talk and beat records of partitions 1 and 2.
+    pub records: Vec<CensusRecord>,
+    pub parts: CensusSceneParts,
 }
 
 /// The disc's lists.
@@ -134,6 +178,8 @@ pub struct CensusScene {
 pub struct CensusDisc {
     pub monsters: Vec<CensusMonster>,
     pub spells: Vec<CensusSpell>,
+    pub arts: Vec<CensusArt>,
+    pub items: Vec<CensusItem>,
     pub scenes: Vec<CensusScene>,
 }
 
@@ -157,6 +203,47 @@ pub fn spell_module_prot(id: u8, class: u8, sub_class: u8) -> Option<u16> {
     }
 }
 
+/// The playable character behind a 1-based roster id.
+fn roster_character(id: u8) -> Option<Character> {
+    match id {
+        1 => Some(Character::Vahn),
+        2 => Some(Character::Noa),
+        3 => Some(Character::Gala),
+        _ => None,
+    }
+}
+
+/// The art a committed attack queue (`+0x1DF..`, zero-terminated) plays: the
+/// Miracle Art whose replacement string it is, else the Super Art whose
+/// `replace` string it ends with, else the last art behind a starter (`0x19`
+/// regular, `0x1A` Hyper). `None` when the queue holds swings alone.
+pub fn queue_art(character: Character, queue: &[u8]) -> Option<String> {
+    let len = queue.iter().position(|&b| b == 0).unwrap_or(queue.len());
+    let queue = &queue[..len];
+    if let Some(m) = MIRACLE_ARTS.iter().find(|m| {
+        m.character == character
+            && m.replacement
+                .iter()
+                .map(|a| a.as_byte())
+                .eq(queue.iter().copied())
+    }) {
+        return Some(m.name.to_string());
+    }
+    if let Some(s) = SUPER_ARTS
+        .iter()
+        .find(|s| s.character == character && queue.ends_with(s.replace))
+    {
+        return Some(s.name.to_string());
+    }
+    let starter = queue.iter().rposition(|b| matches!(b, 0x19 | 0x1A))?;
+    let art = ActionConstant::from_byte(*queue.get(starter + 1)?)?;
+    // Noa's Hurricane Kick is three chained records under one name.
+    if character == Character::Noa && matches!(art.as_byte(), 0x1C..=0x1E) {
+        return Some("Hurricane Kick".into());
+    }
+    art_display_name(character, art).map(str::to_string)
+}
+
 fn read_state(
     entry: &crate::retail_compare::CorpusEntry,
     scus: &[u8],
@@ -175,6 +262,8 @@ fn read_state(
         menu_subscreen: None,
         not_seedable: None,
         battle: None,
+        running: Vec::new(),
+        flags: Vec::new(),
         error: None,
     };
     let mut obs = match read_retail(entry, scus) {
@@ -191,6 +280,17 @@ fn read_state(
     st.game_mode = obs.game_mode;
     st.has_frame = obs.frame.is_some();
     st.menu_subscreen = obs.menu_word;
+    st.running = obs
+        .actor_facings
+        .iter()
+        .filter(|a| a.flags & 0x100 != 0)
+        .map(|a| a.flat)
+        .collect();
+    if let Some(save) = &obs.save {
+        st.flags = (0..SYSTEM_FLAGS)
+            .filter(|&f| crate::retail_compare::system_flag_held(save, f))
+            .collect();
+    }
     if let Some(Err(why)) = &obs.menu {
         st.not_seedable = Some(why.clone());
     }
@@ -209,6 +309,11 @@ fn read_state(
                 active_monster,
                 category: b.queued_category,
                 queued_action: b.queued_action,
+                art: (b.queued_category == 3)
+                    .then(|| b.seat_chars.get(b.active_actor as usize).copied())
+                    .flatten()
+                    .and_then(roster_character)
+                    .and_then(|c| queue_art(c, &b.committed_queue)),
                 battle_id: b.battle_id,
                 scripted: b.scripted,
             });
@@ -252,6 +357,56 @@ fn disc_lists(
             })
         })
         .collect();
+    let mut arts: Vec<CensusArt> = legaia_art::arts_table::parse_from_scus(scus)
+        .context("arts table")?
+        .into_iter()
+        .map(|a| {
+            // A Hyper Art's command opens on the Ra-Seru arm.
+            let ra_seru = if a.character == Character::Noa {
+                Command::Left
+            } else {
+                Command::Right
+            };
+            CensusArt {
+                character: a.character as u8 + 1,
+                kind: match (a.is_miracle, a.commands.first() == Some(&ra_seru)) {
+                    (true, _) => "miracle",
+                    (_, true) => "hyper",
+                    _ => "regular",
+                },
+                // The Miracle rows spell the character's name with an escape.
+                name: MIRACLE_ARTS
+                    .iter()
+                    .find(|m| a.is_miracle && m.character == a.character)
+                    .map_or(a.name, |m| m.name.to_string()),
+            }
+        })
+        .collect();
+    arts.extend(SUPER_ARTS.iter().map(|s| CensusArt {
+        character: s.character as u8 + 1,
+        name: s.name.to_string(),
+        kind: "super",
+    }));
+    let effects = legaia_game_tables::item_effect::ItemEffectTable::from_scus(scus)
+        .context("item effect table")?;
+    let names =
+        legaia_game_tables::item_names::ItemNameTable::from_scus(scus).context("item names")?;
+    let items = (1..=u8::MAX)
+        .filter_map(|id| {
+            let e = effects.effect(id).filter(|e| e.battle_usable())?;
+            // Equipment shares the index byte; only a kind-2 row reads the
+            // effect table.
+            if effects.kind(id) != 2 {
+                return None;
+            }
+            Some(CensusItem {
+                id,
+                name: names.name(id).filter(|n| !n.is_empty())?.to_string(),
+                class: e.class,
+                enemy_side: e.enemy_side(),
+            })
+        })
+        .collect();
     let index = legaia_engine_scene::scene::ProtIndex::open_extracted(extracted)?;
     let mut scenes = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
@@ -269,15 +424,22 @@ fn disc_lists(
             .into_iter()
             .map(|f| f.slots.iter().map(|s| s.monster_id).collect())
             .collect();
+        let (mut triggers, fallback) = scene.field_tile_triggers(&index).unwrap_or_default();
+        triggers.extend(fallback);
+        let (records, parts) = scene_lists(&man, &triggers).unwrap_or_default();
         scenes.push(CensusScene {
             label: label.clone(),
             define,
             formations,
+            records,
+            parts,
         });
     }
     Ok(CensusDisc {
         monsters,
         spells,
+        arts,
+        items,
         scenes,
     })
 }
@@ -341,6 +503,36 @@ mod tests {
         assert_eq!(spell_module_prot(0x83, 0x00, 0x03), Some(905));
         // A plain cast pages nothing.
         assert_eq!(spell_module_prot(0x27, 0x14, 0), None);
+    }
+
+    #[test]
+    fn a_queue_names_the_art_it_plays() {
+        let art = |c, q: &[u8]| queue_art(c, q);
+        // Queues read off retail states at actor +0x1DF.
+        assert_eq!(
+            art(
+                Character::Vahn,
+                &[
+                    0x0C, 0x0D, 0x0E, 0x0F, 0x1A, 0x22, 0x28, 0x23, 0x27, 0x20, 0x2A, 0
+                ]
+            )
+            .as_deref(),
+            Some("Vahn's Craze")
+        );
+        assert_eq!(
+            art(
+                Character::Noa,
+                &[0x0F, 0x0F, 0x0C, 0x0E, 0x19, 0x22, 0x0E, 0x1A, 0x2F, 0]
+            )
+            .as_deref(),
+            Some("Super Javelin")
+        );
+        assert_eq!(
+            art(Character::Vahn, &[0x0F, 0x0E, 0x19, 0x27, 0, 0]).as_deref(),
+            Some("Somersault")
+        );
+        assert_eq!(art(Character::Vahn, &[0x0E, 0x0D, 0x0F, 0x0C, 0]), None);
+        assert_eq!(art(Character::Gala, &[0, 0x19, 0x27]), None);
     }
 
     #[test]

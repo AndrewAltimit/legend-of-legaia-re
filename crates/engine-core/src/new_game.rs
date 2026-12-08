@@ -17,9 +17,7 @@
 //! each character is later introduced, so [`World::seed_starting_party`] seeds
 //! Vahn alone.
 
-use legaia_engine_menus::new_game::{
-    NewGameDefaults, PICKER_PARTY_SLOTS, starter_loadout, starting_record,
-};
+use legaia_engine_menus::new_game::{NewGameDefaults, PICKER_PARTY_SLOTS, starter_loadout};
 use legaia_game_tables::new_game::{StartingInventory, StartingParty};
 use legaia_save::{CharacterRecord, Party};
 
@@ -64,7 +62,7 @@ impl World {
             return;
         };
         self.load_party(Party {
-            members: vec![starting_record(vahn)],
+            members: vec![self.run_starting_record(vahn, 0)],
         });
         // Seed EVERY template row's display name, not just the lead's.
         //
@@ -125,7 +123,7 @@ impl World {
             let Some(tpl) = starting.member(idx) else {
                 continue;
             };
-            self.party.roster.members[idx] = starting_record(tpl);
+            self.party.roster.members[idx] = self.run_starting_record(tpl, idx);
             if self.party.party_names.len() <= idx {
                 self.party.party_names.resize(idx + 1, String::new());
             }
@@ -170,7 +168,7 @@ impl World {
             let Some(tpl) = starting.member(slot as usize) else {
                 break;
             };
-            let mut rec = starting_record(tpl);
+            let mut rec = self.run_starting_record(tpl, usize::from(slot));
             if let Some(t) = table.as_ref() {
                 rec.set_equipment(starter_loadout(t, slot));
             }

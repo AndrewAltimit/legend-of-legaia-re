@@ -276,11 +276,43 @@ impl World {
         if from_white {
             self.system_flag_clear(MAP_INSTALL_WHITE_FLAG);
         }
+        // The load takes the old scene's fades down with its actors. A pair
+        // still running from an install moments ago (a save resumed as its
+        // scene comes up) would darken this one's ramp a second time.
+        self.presentation
+            .module_fades
+            .retain(|f| f.mode[2] != MAP_INSTALL_FADE_ID);
         for t in map_install_fade_templates(from_white) {
             let mut seat = None;
             legaia_engine_system::fade::spawn_fade(&mut seat, &t, MAP_INSTALL_FADE_ID);
             self.presentation.module_fades.extend(seat);
         }
+    }
+
+    /// Lift the field out of black behind a menu-overlay screen (a shop, the
+    /// prize counter): the subtractive ramp that took it down, run back.
+    ///
+    /// Filmed on PCSX-Redux from `shop_arms_root_retock_retail` (Circle at
+    /// vsync `40`), the field is black through vsync `137`, loses `219`,
+    /// `182`, `146`, `109`, `73` and `36` of `255` on the game frames from
+    /// `139` and stands clear on `151`: `255` over
+    /// [`MENU_RETURN_FADE_FRAMES`] vsyncs.
+    pub fn spawn_menu_return_fade(&mut self) {
+        let t = legaia_engine_system::fade::FadeTemplate {
+            kind: 2,
+            duration: MENU_RETURN_FADE_FRAMES,
+            start_rgb: [0xFF; 3],
+            end_rgb: [0; 3],
+            mode: [0, 0, 0],
+        };
+        let mut seat = None;
+        legaia_engine_system::fade::spawn_fade(&mut seat, &t, 0);
+        // The screen's own black stands for the ramp's first frame: the
+        // frame that uncovers the field is already one step down.
+        if let Some(f) = seat.as_mut() {
+            f.step_vsyncs(2);
+        }
+        self.presentation.module_fades.extend(seat);
     }
 
     /// Take back what [`Self::seat_map_install_tail`] seated: its fade pair
@@ -400,6 +432,10 @@ impl World {
         (self.locomotion.warp.timer, self.locomotion.warp.hold)
     }
 }
+
+/// Vsyncs the field takes to lift out of black behind a shop
+/// ([`World::spawn_menu_return_fade`]), the length of the fade into it.
+pub const MENU_RETURN_FADE_FRAMES: i16 = 14;
 
 /// `FUN_8003ADAC`'s ramp length (`li v0,0x1e` at `0x8003AE28`).
 pub const MAP_INSTALL_FADE_FRAMES: i16 = 0x1E;
@@ -525,6 +561,16 @@ mod tests {
         }
         assert_eq!(lit.iter().position(|&n| n < 2), Some(8));
         assert_eq!(lit.iter().position(|&n| n == 0), Some(30));
+    }
+
+    #[test]
+    fn a_second_install_restarts_the_entry_pair() {
+        let mut w = world_with_player();
+        w.seat_map_install_tail();
+        let first = w.screen_fade_draws();
+        w.lead_screen_fades(10);
+        w.seat_map_install_tail();
+        assert_eq!(w.screen_fade_draws(), first);
     }
 
     #[test]

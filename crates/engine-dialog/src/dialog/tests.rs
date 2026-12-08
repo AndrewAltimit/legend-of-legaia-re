@@ -775,3 +775,22 @@ fn a_press_on_the_opening_call_is_spent_and_the_page_types_on() {
         Some(crate::dialog_window::SPEED_SKIP)
     );
 }
+
+/// The call that reads the press on the wait dispatches it, so the next call
+/// loads the line; a press handed over between calls costs one more.
+#[test]
+fn a_press_read_in_the_call_turns_the_page_in_it() {
+    use crate::dialog_window::WindowPhase;
+    let bytes = Arc::new(vec![
+        0x1F, b'A', 0x00, 0x24, 0x1F, b'B', 0x00, 0x24, 0x1F, b'C', 0x00, 0x25,
+    ]);
+    let mut panel = OwnedDialogPanel::at_segment(bytes, 0);
+    assert!(run_to_wait(&mut panel));
+    panel.advance_page_in_call(1);
+    assert_eq!(panel.window().unwrap().phase, WindowPhase::Load);
+    panel.tick();
+    assert_eq!(panel.window().unwrap().phase, WindowPhase::Typing);
+    assert!(run_to_wait(&mut panel));
+    panel.advance_page();
+    assert_eq!(panel.window().unwrap().phase, WindowPhase::PressTurn);
+}

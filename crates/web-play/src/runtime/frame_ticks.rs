@@ -10,6 +10,7 @@
 //! (blitters, geometry rebuilds, the quit hand-back), which the report names.
 
 use super::*;
+use crate::play_expansion_live::now_ms;
 use legaia_engine_session::{TickClaims, TickOwner};
 
 /// What one frame's ticks did ([`LegaiaRuntime::frame_ticks`]), for the
@@ -45,6 +46,12 @@ pub struct FrameTicksReport {
     pub quit: bool,
 }
 
+/// How long, in milliseconds, a frame may run a skipped cast's undrawn ticks
+/// before it draws; the skip goes on in the next frame, still behind the
+/// black. Shorter than the native window's: the page mixes its sound on this
+/// thread, and the music must not break up on a slow phone.
+const CAST_SKIP_FRAME_MS: f64 = 24.0;
+
 impl LegaiaRuntime {
     /// Run `steps` sim ticks of one display frame (see the module docs).
     /// `edge` is the frame's just-pressed pad bits, `pad` the held word the
@@ -57,10 +64,32 @@ impl LegaiaRuntime {
         pad: u16,
     ) -> Result<FrameTicksReport, String> {
         let mut r = FrameTicksReport::default();
-        let mut edge = edge;
         let rig_gen = self.player_rig_gen;
+        let started = now_ms();
+        self.run_ticks(steps, edge, pad, &mut r, Some(started))?;
+        r.player_rig_rebuilt = self.player_rig_gen != rig_gen;
+        self.step_battle_prewarm();
+        Ok(r)
+    }
+
+    /// `steps` ticks of [`Self::frame_ticks`]. `paced` is when the frame
+    /// began, for a display step's own ticks, which the cast speed controls
+    /// may follow with more (the native window's loop in `run_sim_ticks`);
+    /// `None` for those further ticks themselves.
+    fn run_ticks(
+        &mut self,
+        steps: u32,
+        edge: u16,
+        pad: u16,
+        r: &mut FrameTicksReport,
+        paced: Option<f64>,
+    ) -> Result<(), String> {
+        let mut edge = edge;
         for s in 0..steps {
             r.ticks = s + 1;
+            if paced.is_some() {
+                self.step_cast_pace_press(edge, pad);
+            }
             // A Boss Rush's next stage, an ironman run's card rules: the
             // native window's `poll_run_rules`, at the same point of its
             // tick (after the wipe probe, ahead of the owner claim).
@@ -205,7 +234,11 @@ impl LegaiaRuntime {
                 TickOwner::Field(neutral) => {
                     // The room frame first: its screen may hold the pad.
                     let pad = if neutral { 0 } else { pad };
-                    let pad = pad & net_pad_filter;
+                    let taken = self
+                        .scene_host
+                        .session()
+                        .map_or(0, |s| s.cast_pace().swallowed());
+                    let pad = pad & net_pad_filter & !taken;
                     self.set_pad(pad);
                 }
             }
@@ -218,10 +251,41 @@ impl LegaiaRuntime {
             if !entered.is_empty() {
                 r.scenes.push(entered);
             }
+            // The cast speed controls: a doubled cast runs a second tick
+            // this step, a skipped one as many as the frame has time for.
+            if let Some(started) = paced {
+                while self.scene_host.session_mut().is_some_and(|session| {
+                    session.cast_pace_again(now_ms() - started < CAST_SKIP_FRAME_MS)
+                }) {
+                    self.run_ticks(1, 0, pad, r, None)?;
+                }
+                r.ticks = s + 1;
+                // The step moved the skip's dip after its last tick composed
+                // the screen layers; its last step clears it.
+                let curtain = self
+                    .scene_host
+                    .session()
+                    .map_or(0.0, |s| s.cast_pace().curtain());
+                if curtain != self.cast_curtain_shown {
+                    self.cast_curtain_shown = curtain;
+                    self.rebuild_screen_geom();
+                }
+            }
         }
-        r.player_rig_rebuilt = self.player_rig_gen != rig_gen;
-        self.step_battle_prewarm();
-        Ok(r)
+        Ok(())
+    }
+
+    /// Hand the step's fresh presses to the cast speed controls
+    /// (`BootSession::cast_pace_press`), as the native window does: never in
+    /// a multiplayer room, whose peers wait on one tick a step.
+    fn step_cast_pace_press(&mut self, edge: u16, pad: u16) {
+        let on = self.options_state.cast_speed_controls;
+        let held = self.netplay.is_some();
+        if let Some(session) = self.scene_host.session_mut() {
+            session.set_cast_pace(on, held);
+            // What it takes is left out of every tick's pad below.
+            let _ = session.cast_pace_press(edge, pad);
+        }
     }
 }
 

@@ -473,31 +473,46 @@ impl World {
     /// frame's walker, which sweeps them with the rest; the table form stays
     /// queued for the host's routing.
     ///
-    /// The burst-trigger ids `4` / `0x13` stay queued too: their spawn seats
-    /// a move-VM trigger whose burst (`FUN_801F30C4`, thirty-six draws) the
-    /// host's routing runs right behind it (`World::seat_run_hit_bursts`),
-    /// and seated here apart from its burst, the trigger's draws moved
-    /// ahead of the pass's walker while the burst's stayed behind it:
-    /// `jou_noa_chain_mid`'s hit sparks drew other words (`.997` to `.968`).
+    /// The burst-trigger ids `4` / `0x13` are seated with their burst on the
+    /// spot (`World::seat_run_hit_bursts`): the trigger and its thirty-six
+    /// draws in the anim tick, then one walk over every master. With
+    /// `WorldToggles::battle_burst_spawn_order` off they stay queued for the
+    /// host's routing, behind the walk: the older masters' mirror draws then
+    /// take the burst's first words. Returns whether a burst was seated
+    /// beside other live slots.
     ///
     /// REF: FUN_801DEA50, FUN_801DFDF0
-    pub(in crate::world) fn seat_queued_pool_spawns_ahead_of_walker(&mut self) {
+    pub(in crate::world) fn seat_queued_pool_spawns_ahead_of_walker(&mut self) -> bool {
+        self.casting.bursts_seated_in_pass = 0..0;
+        let bursts = self.toggles.battle_burst_spawn_order;
         let early = |s: &legaia_engine_battle::battle_events::BattleEffectSpawn| {
-            s.direct && vm::battle_burst::trigger_for_effect(s.effect).is_none()
+            s.direct && (bursts || vm::battle_burst::trigger_for_effect(s.effect).is_none())
         };
         if !self.battle.effect_spawns.iter().any(early) {
-            return;
+            return false;
         }
         let queued = std::mem::take(&mut self.battle.effect_spawns);
+        let scenes = self.casting.active_action_fx.len();
+        let pool = &self.effect_pool;
+        let mut busy = pool.master_slots.iter().any(|m| m.child_count != 0)
+            || pool.children.iter().any(|c| c.frame_count != 0);
+        let mut burst = false;
         for s in queued {
             if early(&s) {
                 let at = [s.at.0, s.at.1, s.at.2]
                     .map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
                 self.spawn_effect_caught_up(s.effect, at, s.facing, 0);
+                if vm::battle_burst::trigger_for_effect(s.effect).is_some() {
+                    burst = true;
+                } else {
+                    busy = true;
+                }
             } else {
                 self.battle.effect_spawns.push(s);
             }
         }
+        self.casting.bursts_seated_in_pass = scenes..self.casting.active_action_fx.len();
+        burst && busy
     }
 
     /// The landing flash's fade actor.

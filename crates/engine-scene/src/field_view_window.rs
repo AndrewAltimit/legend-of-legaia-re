@@ -335,6 +335,15 @@ impl CellKey {
             near_reject_exempt: d.near_reject_exempt,
         }
     }
+
+    /// Whether the object draws with a bit in its colour word's top byte: both
+    /// the decoration sweep (`0x801F7898..0x801F78C8`) and the placed-object
+    /// spawners (`FUN_8003A55C` at `0x8003A720..0x8003A76C`, `FUN_801D7B50`)
+    /// OR `0x40000000` in for a record with a cull radius and `0x10000000` for
+    /// its farthest-corner flag.
+    pub fn colour_word_flagged(&self) -> bool {
+        self.cull_radius != 0 || self.far_corner_order
+    }
 }
 
 /// The terrain-list gate a host applies per draw: `true` = draw it. With no

@@ -3,6 +3,18 @@
 
 use super::*;
 
+/// A battle seat's stat block, each stat's `(working, base)` pair: ATK
+/// `+0x158`, UDF `+0x15C`, LDF `+0x160`, SPD `+0x164`, INT `+0x168`
+/// ([`World::seat_stats`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::world) struct SeatStats {
+    pub atk: (u16, u16),
+    pub udf: (u16, u16),
+    pub ldf: (u16, u16),
+    pub spd: (u16, u16),
+    pub int: (u16, u16),
+}
+
 impl World {
     /// The defender's equipment-derived resist / spirit-gain flags for an
     /// actor slot: the first two words of the occupying character's
@@ -245,6 +257,37 @@ impl World {
         if let Some(cam) = self.battle.camera.as_mut() {
             cam.arm_escape_shot();
         }
+        self.battle.flee_frame = Some(self.battle_frame_id());
+    }
+
+    /// The anim tick's head on a stage the party has fled: each seat past the
+    /// party halts its own node (`+0x10 |= 8`) on the first pass after the
+    /// escape raised `0x8007BD60 & 0x80`, so the party runs off alone. A
+    /// fight whose first formation cell is Cort's `0xB5` keeps them. The port
+    /// stands a halted seat on the summon band's hidden words.
+    ///
+    /// PORT: FUN_80047430 (`0x80047484..0x800474C8`)
+    pub(in crate::world) fn clear_fled_stage(&mut self) {
+        const CORT_CELL: u8 = 0xB5;
+        if self
+            .battle
+            .flee_frame
+            .is_none_or(|f| f == self.battle_frame_id())
+            || self.battle_formation_cell(0) == CORT_CELL
+        {
+            return;
+        }
+        for slot in usize::from(self.party.party_count)..self.actors.len() {
+            self.hide_battle_seat(slot);
+        }
+    }
+
+    /// Take one battle seat off the stage.
+    pub(in crate::world) fn hide_battle_seat(&mut self, slot: usize) {
+        if let Some(a) = self.actors.get_mut(slot) {
+            a.battle.render_color = 0;
+            a.battle.render_flag = legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+        }
     }
 
     /// The engine's mirror of retail's seated-monster count `ctx[+1]`: the
@@ -344,7 +387,7 @@ impl World {
         };
         let defender_is_party = defender_slot < self.party.party_count;
         let resist = self.defender_resist(defender_slot);
-        let damage_ap = self.run_scale_ap(self.toggles.damage_ap);
+        let damage_ap = self.run_damage_ap();
         let Some(a) = self.actors.get_mut(defender_slot as usize) else {
             return;
         };
@@ -589,6 +632,49 @@ impl World {
         match outcome {
             StagerOutcome::Staged { kind, amount, .. } => Some((kind, amount)),
             _ => None,
+        }
+    }
+
+    /// Seat `slot`'s stat block `+0x158..+0x16A`, the halfwords every roll
+    /// reads. Retail has one copy of each; so does the engine
+    /// (`BattleState::attack` and its neighbours), and a module's view of a seat
+    /// is lifted from it and stored back to it.
+    pub(in crate::world) fn seat_stats(&self, slot: u8) -> SeatStats {
+        let i = usize::from(slot);
+        let b = &self.battle;
+        let at = |v: &[u16; 8]| v.get(i).copied().unwrap_or(0);
+        let split = b.defense_split.get(i).copied().flatten().unwrap_or((0, 0));
+        let base = b.defense_base.get(i).copied().flatten().unwrap_or(split);
+        SeatStats {
+            atk: (at(&b.attack), at(&b.attack_base)),
+            udf: (split.0, base.0),
+            ldf: (split.1, base.1),
+            spd: (at(&b.speed), at(&b.speed_base)),
+            int: (at(&b.accuracy), at(&b.accuracy_base)),
+        }
+    }
+
+    /// Store `s` as seat `slot`'s stat block ([`Self::seat_stats`]).
+    pub(in crate::world) fn store_seat_stats(&mut self, slot: u8, s: SeatStats) {
+        let i = usize::from(slot);
+        let b = &mut self.battle;
+        if i >= b.attack.len() {
+            return;
+        }
+        (b.attack[i], b.attack_base[i]) = s.atk;
+        (b.speed[i], b.speed_base[i]) = s.spd;
+        if b.accuracy[i] != s.int.0 {
+            // The port's second name for the same halfword.
+            b.evasion[i] = s.int.0;
+        }
+        (b.accuracy[i], b.accuracy_base[i]) = s.int;
+        if b.defense_split[i].is_some() {
+            let now = (s.udf.0, s.ldf.0);
+            if b.defense_split[i] != Some(now) {
+                b.defense[i] = now.0.max(now.1);
+            }
+            b.defense_split[i] = Some(now);
+            b.defense_base[i] = Some((s.udf.1, s.ldf.1));
         }
     }
 

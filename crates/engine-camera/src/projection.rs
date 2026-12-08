@@ -144,10 +144,48 @@ pub fn battle_view_depth(pose: &BattleCamPose, world_scale: f32, raw_pos: [f32; 
     let r =
         crate::psx_camera::camera_rotation(to_rad(pose.pitch), to_rad(pose.yaw), to_rad(pose.roll));
     let row = [r[2], r[6], r[10]];
+    if crate::psx_camera::fixed_point() {
+        return gte_view_depth(row, world_scale, pose, raw_pos);
+    }
     let v = [
         (raw_pos[0] - pose.focus[0]) * world_scale,
         (raw_pos[1] - pose.focus[1]) * world_scale,
         (raw_pos[2] - pose.focus[2]) * world_scale,
     ];
     row[0] * v[0] + row[1] * v[1] + row[2] * v[2] + pose.tr[2]
+}
+
+/// [`battle_view_depth`] as the GTE leaves it: the camera's translation is one
+/// `MVMVA`'s whole unit and the node's point through it another's, each floored,
+/// where the plain product floors neither. The tint pass steps its weight six
+/// 4096ths on one unit in sixteen of this and picks the flat prim bank off it, so
+/// a unit too deep redraws a whole body (`battle_actor_tint::BIT26_NEAR_DEPTH`).
+fn gte_view_depth(row: [f32; 3], scale: f32, pose: &BattleCamPose, raw_pos: [f32; 3]) -> f32 {
+    let row = row.map(|v| (f64::from(v * scale) * 4096.0).round());
+    let dot =
+        |p: [f32; 3]| -> f64 { (0..3).map(|k| row[k] * f64::from(p[k])).sum::<f64>() / 4096.0 };
+    let tr = (f64::from(pose.tr[2]) - dot(pose.focus)).floor();
+    (tr + dot(raw_pos)).floor() as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each `MVMVA` floors: a point on the focus stands one unit short of the
+    /// eye translation when the product has a fraction.
+    #[test]
+    fn the_gte_depth_floors_twice() {
+        let pose = BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            tr: [0.0, 972.0, 2867.0],
+            focus: [59.0, 0.0, -641.0],
+            roll: 0.0,
+        };
+        let row = [-1000.0 / 4096.0, 0.0, 3971.0 / 4096.0];
+        assert_eq!(gte_view_depth(row, 4.0, &pose, pose.focus), 2866.0);
+        let whole = [0.0, 0.0, 1.0];
+        assert_eq!(gte_view_depth(whole, 4.0, &pose, pose.focus), 2867.0);
+    }
 }

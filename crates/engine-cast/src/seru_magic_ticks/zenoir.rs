@@ -89,6 +89,9 @@ pub const ZENOIR_POSE_RENDER_FLAG: u8 = 7;
 /// defeat fade. A seat the hits leave alive stays at `0`.
 pub const ZENOIR_FINISH_RENDER_FLAG: u8 = 2;
 
+/// `+0x225` on a seat arm 11 kills: the defeat fade does not sink it.
+pub const ZENOIR_KILL_CAPTURE_BYTE: u8 = 2;
+
 /// The `ctx+0x278` value PROT 0908's finisher arm writes
 /// (`li s0,0x2` at `0x801F7BB0`, stored at `0x801F7BF4`).
 pub const ZENOIR_FINISH_CTX_278: u8 = 2;
@@ -313,7 +316,14 @@ pub fn zenoir_tick(
 /// `0x801F7F88..0x801F7FB0` (splash). A survivor keeps `0` and stays drawn;
 /// a defeat fade on it would drain its colour word to nothing while it
 /// fights on.
+///
+/// The kill also stores the capture byte `+0x225 = 2` beside the fade
+/// (`0x801F7D98`, `0x801F7FB0`). The defeat fade tests it ahead of its sink
+/// (`0x8005042C..0x80050438`), so the body shatters where it stands.
 fn zenoir_hit_render_flag(v: &mut CastActorState) {
+    if v.hp == 0 {
+        v.render_225 = ZENOIR_KILL_CAPTURE_BYTE;
+    }
     v.render_flag = if v.hp == 0 {
         ZENOIR_FINISH_RENDER_FLAG
     } else {

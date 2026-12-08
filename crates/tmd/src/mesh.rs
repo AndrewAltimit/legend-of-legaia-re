@@ -70,6 +70,21 @@ pub const TSB_RUNTIME_PACKET_BIT: u16 = 0x0800;
 /// shaders decode and the other tags above.
 pub const TSB_GOURAUD_BIT: u16 = 0x4000;
 
+/// Bit 12 of a colour mesh's per-vertex blend word marks a **Gouraud packet**
+/// (`POLY_G3` / `POLY_G4`), whatever its corner colours hold. The GPU dithers
+/// a Gouraud fill and writes a flat one (`POLY_F3` / `POLY_F4`) truncated, and
+/// a Gouraud packet of one colour looks flat to the shaders' derivative test.
+/// A hybrid mesh carries the word in its TSB lane, where bit 12 of a *textured*
+/// prim is the lit-window tag: read it with the prim's textured flag.
+pub const BLEND_GOURAUD_BIT: u16 = 0x1000;
+
+/// The blend word of an untextured TMD group's prims: the group's ABE in bit
+/// 15 ([`pack_tsb_semi`]) and [`BLEND_GOURAUD_BIT`].
+pub(crate) fn fill_blend_word(abe: bool, desc: Option<crate::descriptor::Descriptor>) -> u16 {
+    let gouraud = desc.is_some_and(|d| d.packet_shape.is_gouraud());
+    pack_tsb_semi(0, abe) | if gouraud { BLEND_GOURAUD_BIT } else { 0 }
+}
+
 /// Pack the prim semi-transparency enable into bit 15 of a TSB word (see
 /// [`TSB_SEMI_TRANSPARENT_BIT`]). Clears the bit first so on-disc garbage
 /// in the unused high bits can't leak through as a phantom enable.
@@ -86,6 +101,13 @@ pub fn pack_tsb_semi(tsb: u16, abe: bool) -> u16 {
 /// which kind a quad is. Outside every field and tag [`TSB_RUNTIME_PACKET_BIT`]
 /// lists.
 pub const TSB_FLAT_QUAD_BIT: u16 = 0x0400;
+
+/// Bit 9 of the per-vertex TSB attribute marks a **light-source row's** packet
+/// colour (group flags `0x10..=0x17`), shaded by the host through the GTE light
+/// for this draw. Its leaf takes no depth cue at the dispatcher's raised weight
+/// of `1`. The host that shades the row sets it; no builder here does. Outside
+/// every field and tag [`TSB_RUNTIME_PACKET_BIT`] lists.
+pub const TSB_LIT_ROW_BIT: u16 = 0x0200;
 
 /// The per-vertex TSB word of a TMD primitive: its page word, the group's ABE
 /// ([`pack_tsb_semi`]), [`TSB_FLAT_QUAD_BIT`] and [`TSB_GOURAUD_BIT`].

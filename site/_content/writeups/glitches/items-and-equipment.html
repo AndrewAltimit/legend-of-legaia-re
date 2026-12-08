@@ -784,7 +784,7 @@
   <p>The painter <code>FUN_801D1B20</code> draws the name and then places the count after it at <code>WX + 8 + n * 12</code>, where <code>n</code> is meant to be the name's glyph count. It reads <code>n</code> from the first byte of the name string (<code>0x801D1BB4</code>).</p>
   <p>The names on this disc carry no count byte and open on a letter, so <code>n</code> is that letter's code: <code>P</code> is 80, and the pen lands 968 pixels right of the window. "You are about to" follows the count there.</p>
   <h3>In the port</h3>
-  <p>The port draws the count and the line after the name. Retail's off-screen position is kept as a <a href="../../reference/glossary.html#t-kernel">kernel</a> (a pure Rust function that ports one retail rule), and that is what the <a href="../../tooling/retail-kernel-differential.html">retail differential</a> compares with the routine. The differential runs the game's own routine off the disc in an interpreter beside the Rust function that ports it.</p>
+  <p>The port keeps the original position, because "You are about to" does not fit the window after the name. That position is a <a href="../../reference/glossary.html#t-kernel">kernel</a> (a pure Rust function that ports one retail rule), and is what the <a href="../../tooling/retail-kernel-differential.html">retail differential</a> compares with the routine. The differential runs the game's own routine off the disc in an interpreter beside the Rust function that ports it.</p>
   <h3>Verifying it</h3>
   <p>Open Items &gt; Throw Out, pick any stack, and read the window: the name's row holds the name alone. In a debugger, break at <code>0x801D1C20</code> and read <code>a2</code>, the count's pen x.</p>
 </section>

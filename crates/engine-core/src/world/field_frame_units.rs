@@ -301,7 +301,17 @@ const TICK_EMITTER_PART_CYCLES: i64 = 1_023;
 const TICK_STATIC_PART_CYCLES: i64 = 1_437;
 const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
 const TICK_PLAYER_MOVING_CYCLES: i64 = 31_115;
-const TICK_SYSTEM_CYCLES: i64 = 4452 + 4245 + 3109 + 109 + 109 + 39;
+const TICK_SYSTEM_CYCLES: i64 = TICK_SYSTEM_SCRIPT_CYCLES + 4245 + 3109 + 109 + 109 + 39;
+const TICK_SYSTEM_SCRIPT_CYCLES: i64 = 4_452;
+/// The system script's tick `FUN_801DA51C` by the ops its frame runs: the
+/// tick around the runner, a field-VM op, and what an op addressed to another
+/// actor adds. Least squares over the `121` cost states that tick it
+/// (`retail-exec actor-ticks`, `472..19687` cycles, against the port's count
+/// of the same frame): `rms` `706` cycles, where the mean alone leaves
+/// `4063`.
+const SYSTEM_TICK_CYCLES: i64 = 1197;
+const SYSTEM_OP_CYCLES: i64 = 200;
+const SYSTEM_ADDRESSED_OP_CYCLES: i64 = 147;
 const TICK_SPRITE_PART_CYCLES: i64 = 1_475;
 /// A sprite part's tick split by its move-VM call, under
 /// [`WorldToggles::field_cost_sprite_vm`](super::WorldToggles::field_cost_sprite_vm):
@@ -488,6 +498,30 @@ pub fn derived_field_frame_cost(f: &FieldFrameFeatures) -> i32 {
     derived_field_frame_parts(f)[5]
 }
 
+/// A decoration-loop cell outside the walk box, by the test that drops it
+/// (`0x801F74DC..0x801F7544`, then the inner tail `0x801F78D4`): column
+/// under the box, column past it, row under it, row past it. Counted off the
+/// disassembly; `nivora_cutscene_delilas_intro`'s `528` cells all fail the
+/// last and cost `73.0` each on `retail-exec field-units`, where the mean
+/// over the profiled states is `54`.
+pub const OUTSIDE_CELL_CYCLES: [i64; 4] = [29, 42, 60, 73];
+
+/// The elevation-table scan `FUN_801D5AE0` by step: the call, a record on
+/// another column, one on the column and another row, and the record found.
+pub const FLOOR_SCAN_CALL_CYCLES: u32 = 35;
+pub const FLOOR_SCAN_MISS_CYCLES: u32 = 17;
+pub const FLOOR_SCAN_COLUMN_CYCLES: u32 = 26;
+pub const FLOOR_SCAN_HIT_CYCLES: u32 = 22;
+
+/// One more field-VM op in a record's slice: the runner's loop
+/// (`FUN_80039B7C`, `214` cycles) and the dispatcher's path less its actor
+/// find (`FUN_801DE840`, `170..413`, mean `245`), on `kor5` `P2[5]`'s
+/// sixteen-op raise.
+pub const RECORD_OP_CYCLES: u32 = 214 + 245;
+/// The actor find `FUN_8003C83C`: its fixed path and an actor it passes.
+pub const ACTOR_FIND_CYCLES: u32 = 37;
+pub const ACTOR_FIND_STEP_CYCLES: u32 = 18;
+
 /// A mid-scene camera re-centre `FUN_80017EC8` less its window sweep: the
 /// region latch `FUN_800180EC` and the `32 x 32` per-cell emit through the
 /// empty stub `FUN_8002B96C` (`0x80017F18..0x80017F78`), the same every call.
@@ -572,7 +606,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         // A drawn cell's path (`503`) is the whole iteration, its box test
         // among it: the box's other cells take the `99` one.
         + (n(f.decoration_box_cells) - n(f.decoration_draws)).max(0) * 99
-        + outside * 54
+        + f.decoration_outside_cycles.map_or(outside * 54, i64::from)
         + n(f.decoration_draws) * DECORATION_DRAW_CYCLES
         + n(f.decoration_groups) * GROUP_CYCLES
         // The primitives priced by their leaf outcome
@@ -684,6 +718,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     } + n(f.tick_actors).saturating_sub(n(f.tick_model_actors)) * TICK_ACTOR_CYCLES
         + n(f.tick_model_actors) * TICK_MODEL_ACTOR_CYCLES
         + TICK_SYSTEM_CYCLES
+        + f.system_ops.map_or(0, |(ops, addressed)| {
+            SYSTEM_TICK_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
+                + n(ops) * SYSTEM_OP_CYCLES
+                + n(addressed) * SYSTEM_ADDRESSED_OP_CYCLES
+        })
         + if f.sprite_vm_split {
             n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_WAIT_CYCLES
                 + n(f.sprite_vm_ops) * MOVE_VM_PASS_CYCLES
@@ -705,6 +744,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // The frame's mid-scene camera re-centres, whose sweep the field VM runs
     // inside the tick pass.
     let tick = tick + n(f.event_cycles);
+    let tick = tick + n(f.floor_scan_cycles);
     // The morph-weight actors' apply pass.
     let tick = tick
         + n(f.morph_weight_actors) * MORPH_WEIGHT_ACTOR_CYCLES
@@ -769,6 +809,22 @@ mod tests {
             assert!(*n > 0 && *c > 0, "{u}");
         }
         assert_eq!(unit_cycles("decoration.cell[inbox]"), Some(99.0));
+    }
+
+    /// The system script prices by its ops: `chitei2`'s `79`, `21` of them
+    /// addressed, ran `19687` cycles on retail.
+    #[test]
+    fn the_system_script_prices_by_its_ops() {
+        let tick = |ops| {
+            derived_field_frame_parts(&FieldFrameFeatures {
+                system_ops: ops,
+                ..FieldFrameFeatures::default()
+            })[4]
+        };
+        assert!(tick(Some((79, 21))) > tick(None));
+        assert!(tick(Some((0, 0))) < tick(None));
+        let cycles = SYSTEM_TICK_CYCLES + 79 * SYSTEM_OP_CYCLES + 21 * SYSTEM_ADDRESSED_OP_CYCLES;
+        assert!((cycles - 19_687).abs() < 1_000, "{cycles}");
     }
 
     /// The dialogue box prices into the tick share: a two-row page at rest

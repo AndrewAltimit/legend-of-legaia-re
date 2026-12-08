@@ -246,10 +246,12 @@ pub struct SummonPartDraw {
     /// vantage stands in. `None` measures along the part's own axes
     /// ([`legaia_render_kernels::shatter::SweepFrame::MODEL`]).
     pub shatter_sweep: Option<legaia_render_kernels::shatter::SweepFrame>,
-    /// The part's `+0x42` is raised: the actor render's model loop sends it
+    /// The part's `+0x42`. Raised, the actor render's model loop sends it
     /// down its far arm (`bne s7,zero` at `0x8001B454`), through the table
-    /// renderer `FUN_8002735C` instead of the prim dispatcher.
-    pub far_arm: bool,
+    /// renderer `FUN_8002735C` instead of the prim dispatcher: row
+    /// `+0x42 - 1` of the object-effect table clips the mesh, and every face
+    /// takes the winding test whatever the colour word says.
+    pub object_effect_kind: u16,
 }
 
 impl SummonPartDraw {
@@ -264,6 +266,7 @@ impl SummonPartDraw {
             && self.colour.abr == 0
             && self.colour.ir0 == 0
             && self.shatter == 0
+            && self.object_effect_kind == 0
     }
 
     /// Apply the model draw's per-part render state to a local-space mesh:

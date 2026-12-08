@@ -164,3 +164,55 @@ fn wide_layout_menu_windows_slide_whole_or_skip() {
         );
     }
 }
+
+/// At 16:9 on a 720-line surface the sub-screens have no room for the larger
+/// scale. The Equip page's steps change windows under one tab, and the step
+/// sliding out, measured without the tab, grew by an eighth on the press.
+#[test]
+fn the_equip_steps_keep_their_scale_or_skip() {
+    let Ok(disc) = std::env::var("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let mut rt = LegaiaRuntime::new();
+    rt.load_disc(std::fs::read(&disc).expect("read disc"), String::new())
+        .expect("load disc");
+    rt.enter_field("town01").expect("enter town01");
+    rt.set_ui_layout_session("wide-large");
+    let mut press = |pad: u16, settle: usize| {
+        let mut texts = Vec::new();
+        for n in 0..=settle {
+            let m = if n == 0 { pad } else { 0 };
+            rt.play_frame_ticks(1, m, m).expect("tick");
+            let json: serde_json::Value =
+                serde_json::from_str(&rt.play_menu_draws_json(1280, 720)).expect("json");
+            let empty = Vec::new();
+            for q in json["texts"].as_array().unwrap_or(&empty) {
+                let (d, s) = (q["dst"][3].as_i64().unwrap(), q["src"][3].as_i64().unwrap());
+                if d > 0 && s > 0 {
+                    texts.push((n, d as f64 / s as f64));
+                }
+            }
+        }
+        texts
+    };
+    press(0, 60);
+    press(PadButton::Start.mask(), 60);
+    for _ in 0..2 {
+        press(PadButton::Down.mask(), 10);
+    }
+    press(PadButton::Cross.mask(), 40);
+    for (name, pad) in [
+        ("the slot browse", PadButton::Cross),
+        ("the candidates", PadButton::Cross),
+        ("back out", PadButton::Circle),
+    ] {
+        let glyphs = press(pad.mask(), 40);
+        assert!(!glyphs.is_empty(), "{name}: the menu draws");
+        let odd: Vec<_> = glyphs.iter().filter(|(_, k)| *k > 3.2).collect();
+        assert!(
+            odd.is_empty(),
+            "{name}: text rescaled, (frame, scale): {odd:?}"
+        );
+    }
+}

@@ -47,19 +47,32 @@ fn loaded_runtime() -> Option<LegaiaRuntime> {
     Some(rt)
 }
 
-/// The linear part of `site/js/webgl-math.js`'s `placementModelEuler`,
-/// transcribed. Row-major `R = Rx * Ry * Rz`, the same nine entries the page
-/// writes (its model additionally folds `T` and the `diag(sc, -sc, sc)` flip,
-/// which are not part of the rotation the two hosts have to agree on).
+/// `site/js/webgl-math.js`'s `eulerRows` on whole 12-bit angles, transcribed:
+/// row-major `R = Rx * Ry * Rz`, the nine entries `placementModelEuler` writes
+/// (its model additionally folds `T` and the `diag(sc, -sc, sc)` flip, which are
+/// not part of the rotation the two hosts have to agree on).
 fn page_euler_rows(rot_x: f32, rot_y: f32, rot_z: f32) -> [[f32; 3]; 3] {
-    let (cx, sx) = (rot_x.cos(), rot_x.sin());
-    let (cy, sy) = (rot_y.cos(), rot_y.sin());
-    let (cz, sz) = (rot_z.cos(), rot_z.sin());
+    let sin_cos = |rad: f32| -> (f64, f64) {
+        let u = (f64::from(rad) / std::f64::consts::TAU * 4096.0).round();
+        let t = |u: f64| {
+            let a = u.rem_euclid(4096.0) * std::f64::consts::TAU / 4096.0;
+            (a.sin() * 4096.0).trunc()
+        };
+        (t(u), t(u + 1024.0))
+    };
+    let ((sx, cx), (sy, cy), (sz, cz)) = (sin_cos(rot_x), sin_cos(rot_y), sin_cos(rot_z));
+    let q = |v: f64| (v / 4096.0).floor();
+    let (a, b) = (q(cz * -sy), q(sz * -sy));
     [
-        [cy * cz, -cy * sz, sy],
-        [sx * sy * cz + cx * sz, -sx * sy * sz + cx * cz, -sx * cy],
-        [-cx * sy * cz + sx * sz, cx * sy * sz + sx * cz, cx * cy],
+        [q(cz * cy), q(-(sz * cy)), sy],
+        [
+            q(sz * cx) - q(a * sx),
+            q(cz * cx) + q(b * sx),
+            q(-(cy * sx)),
+        ],
+        [q(sz * sx) + q(a * cx), q(cz * sx) - q(b * cx), q(cy * cx)],
     ]
+    .map(|r| r.map(|v| (v / 4096.0) as f32))
 }
 
 /// Advance until some catalogued actor reports a tilt, up to `frames`.

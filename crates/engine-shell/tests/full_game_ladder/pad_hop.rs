@@ -294,7 +294,14 @@ pub(super) fn pad_hop(
             av.remove(t);
         }
         let probe_from = tile_center((goal.0, goal.1 - 3));
+        // A plan leaves press points and failed searches behind for the walks
+        // after it. This one is only printed, so both go back as they were.
+        use super::path_planner::{PRESS_AT, UNREACHED};
+        let presses = PRESS_AT.with(|m| m.borrow().clone());
+        let unreached = UNREACHED.with(|u| u.borrow().clone());
         let p = plan_path(session, cell_of(probe_from.0, probe_from.1), goal, &av);
+        PRESS_AT.with(|m| *m.borrow_mut() = presses);
+        UNREACHED.with(|u| *u.borrow_mut() = unreached);
         eprintln!(
             "      [hop] plan from {:?}: {:?}",
             (goal.0, goal.1 - 3),

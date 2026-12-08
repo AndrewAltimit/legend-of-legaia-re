@@ -7,6 +7,30 @@ use crate::battle_intro_swirl as swirl;
 use crate::battle_intro_tiles as tiles;
 use crate::screen_prim::ScreenPrim;
 
+/// Clock units from a style's draw at `clock` to its next, for the styles
+/// whose frames take more than one: the scatter's and the spin-up's hold step
+/// [`SCATTER_FRAME_STEP`]. A film of the swirl (a walked `map03` fight,
+/// `autorun_battle_entry_timeline.lua`) draws every `3` units while the field's
+/// dear frames stand in the pacer's ring, every `2` from clock `51`, and
+/// every `4` through the late phase, whose frames stand on the ring's clamp. The
+/// step is what spaces the discs' and bands' layers on the uncleared display.
+fn draw_step(style: IntroStyle, clock: i16) -> Option<i16> {
+    const RING_CLEARS: i16 = 51;
+    match style {
+        IntroStyle::ScatterParticles | IntroStyle::SpinUpParticles => {
+            Some(i16::from(SCATTER_FRAME_STEP))
+        }
+        IntroStyle::Swirl => Some(if clock < RING_CLEARS {
+            3
+        } else if i32::from(clock) < swirl::LATE_PHASE_FRAME {
+            2
+        } else {
+            4
+        }),
+        _ => None,
+    }
+}
+
 impl BattleIntro {
     /// Bring the working set up to the live transition clock and emit its
     /// frame - the call both play hosts make, once per **drawn** frame.
@@ -28,7 +52,8 @@ impl BattleIntro {
     /// draws it once every three clock units, integrating three units a
     /// draw. It steps on the multiples of three the clock passes, at that
     /// step, and the display shows each draw for three units, which is what
-    /// spaces a flying patch's trail as retail's is.
+    /// spaces a flying patch's trail as retail's is. The swirl's frames cost
+    /// more than a vsync and it draws on their step ([`draw_step`]).
     pub fn advance_to(&mut self, elapsed: i16) -> IntroFrame {
         if let Some((last, frame)) = self.last_frame.as_ref()
             && *last == elapsed
@@ -41,26 +66,35 @@ impl BattleIntro {
         // spreads the field further out and dims it (mean patch distance
         // `53` px at clock `36` against retail's `~39`, colour `88` against
         // `~115`); one call per three units lands on retail's packets.
-        if matches!(
-            self.style,
-            IntroStyle::ScatterParticles | IntroStyle::SpinUpParticles
-        ) {
-            let step = i16::from(SCATTER_FRAME_STEP);
-            let target = elapsed.max(0) - elapsed.max(0) % step;
-            let mut e = match self.last_frame.as_ref() {
-                Some((last, frame)) if *last == target => return frame.clone(),
-                Some((last, _)) if *last < target => last + step,
-                // A clock that moved backwards: one draw at the new value.
-                Some(_) => target,
-                None => 0,
+        if draw_step(self.style, 0).is_some() {
+            let style = self.style;
+            let clock = elapsed.max(0);
+            let step = |at: i16| draw_step(style, at).unwrap_or(1);
+            let mut at = match self.last_frame.as_ref() {
+                Some((last, _)) if *last <= clock => *last,
+                last => {
+                    // A fresh emitter opens on the entity's first frame; a
+                    // clock that moved backwards makes one draw, the one it
+                    // now stands on.
+                    let mut at = 0;
+                    while last.is_some() && at + step(at) <= clock {
+                        at += step(at);
+                    }
+                    let frame = self.tick(at, step(at) as u8);
+                    self.last_frame = Some((at, frame));
+                    at
+                }
             };
-            let mut frame = self.tick(e, SCATTER_FRAME_STEP);
-            while e < target {
-                e += step;
-                frame = self.tick(e, SCATTER_FRAME_STEP);
+            while at + step(at) <= clock {
+                at += step(at);
+                let frame = self.tick(at, step(at) as u8);
+                self.last_frame = Some((at, frame));
             }
-            self.last_frame = Some((target, frame.clone()));
-            return frame;
+            return self
+                .last_frame
+                .as_ref()
+                .map(|(_, frame)| frame.clone())
+                .unwrap_or_default();
         }
         let first = match self.last_frame.as_ref() {
             Some((last, _)) if *last < elapsed => last.wrapping_add(1),

@@ -189,6 +189,10 @@ pub fn prize_exchange_draws_for(
         for (i, row) in view.rows.iter().enumerate() {
             let y = rect.y + (i as i32) * PAINTER_ROW_PITCH;
             let ink = match row.ink {
+                // PSX mode draws the font CLUT's own entry.
+                PRIZE_INK_GREY if legaia_render_kernels::ui_tint::fill_rows() => {
+                    crate::MENU_TEXT_GREY
+                }
                 PRIZE_INK_GREY => PRIZE_TEXT_GREY,
                 PRIZE_INK_MARKED => crate::MENU_TEXT_GOLD,
                 _ => MENU_TEXT_WHITE,
@@ -233,11 +237,14 @@ pub fn prize_exchange_draws_for(
     if let Some(confirm) = view.confirm_cursor
         && let Some((d, _)) = painter_at(table, WIN_CONFIRM, MenuWindowPainter::ChoicePanel)
     {
+        use crate::menu::window_painters::pool_label;
+        use legaia_game_tables::menu_pool::MenuLabel;
+        let label = |l, fallback| pool_label(Some(&table.labels), l, fallback);
         let (t, s) = choice_panel_draws_for(
             font,
             painter_rect(d),
-            "Exchange for this prize?",
-            ["Yes", "No"],
+            label(MenuLabel::IsThisOk, "Is this OK?"),
+            [label(MenuLabel::Yes, "Yes"), label(MenuLabel::No, "No")],
             ChoiceFlags(u32::from(confirm)),
         );
         text.extend(t);

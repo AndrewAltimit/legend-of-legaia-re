@@ -30,6 +30,21 @@ pub(super) const HORN_FORMATION: [[[i16; 2]; 3]; 4] = [
 /// with (`lui 0x40; ori 0x1004` at `0x801F8520..0x801F8538`).
 const JEDO_STRUCK_WORD: u32 = 0x0040_1004;
 
+/// PROT 0923's six bolts round the portal (`0x801F6F18`, arm 4's pass).
+const GILIUM_BOLT_RECORD: u32 = 0x801F_928C;
+
+/// Where arm 5 stands bolt `k` for the module word `w`: `682 k` round a ring of
+/// radius `11 w / 8` about `y = -0x180`, each divide rounding toward zero
+/// (`0x801F7350..0x801F73E4`). At arm 4's `0x200` that is the `704` it seats
+/// them on.
+fn gilium_bolt_seat(k: i32, w: i32) -> (i16, i16) {
+    let r = 11 * w / 8;
+    let (sin, cos) = legaia_engine_system::trig::trig12((682 * k) as u16);
+    let x = i32::from(sin) * r / 4096;
+    let y = -i32::from(cos) * r / 4096 - 0x180;
+    (x as i16, y as i16)
+}
+
 impl World {
     /// Draw PROT 0916's arm-0 verdict once per cast and hold it on the
     /// module state ([`ModuleCamState::kill`]), the way retail parks it in
@@ -765,9 +780,7 @@ impl World {
         phase_in: u8,
         passed: bool,
     ) {
-        use legaia_engine_cast::cast_module_camera::{
-            MULE_BACKDROP_FOLLOW_ARM, mule_backdrop_origin,
-        };
+        use legaia_engine_cast::cast_module_camera::MULE_BACKDROP_FOLLOW_ARM;
         if phase_in == 0 {
             self.casting.module_mule_backdrop_follow = false;
             return;
@@ -775,6 +788,16 @@ impl World {
         if phase_in == MULE_BACKDROP_FOLLOW_ARM && passed {
             self.casting.module_mule_backdrop_follow = true;
         }
+        self.store_mule_backdrop_origin();
+    }
+
+    /// The follow's two stores off the camera globals as they stand. The tail
+    /// runs behind the arm's own camera adds, so a pass stores the origin of the
+    /// camera it leaves: `World::module_pass` runs this once its last tick has
+    /// nudged the camera. Off the tick before, the wash stood a texel short on
+    /// two passes in three of arm 16's truck.
+    pub(in crate::world::battle) fn store_mule_backdrop_origin(&mut self) {
+        use legaia_engine_cast::cast_module_camera::mule_backdrop_origin;
         if !self.casting.module_mule_backdrop_follow {
             return;
         }
@@ -1364,6 +1387,9 @@ impl World {
                     if passed && a.battle.facing_angle == 0 {
                         a.move_state.world_z = stand(a.move_state.world_x);
                         a.battle.render_color = LIT;
+                        // The node's own word with it (`sw a3,0x74(v0)` at
+                        // `0x801F8348`), so its tick runs on this pass.
+                        a.battle_node_colour_zero = Some(false);
                         a.battle.render_flag = STATE_RED_SOFT;
                         a.battle_anim_cue_cursor =
                             legaia_engine_battle::anim_cue::ANIM_CUE_TRACK_LEN;
@@ -1458,6 +1484,12 @@ impl World {
                         a.battle.facing_angle = h.wrapping_add(0x800) & 0xFFF;
                     }
                     a.battle.render_color = LIT;
+                    // The store reaches the node's word too (`lui 0xF0` /
+                    // `sw v0,0x74(v1)` at `0x801F8B1C..0x801F8B24`): the row
+                    // stood hidden, and a zero word there would hold the
+                    // node's tick, and the knockdown this pass staged, to
+                    // the pass after.
+                    a.battle_node_colour_zero = Some(false);
                     a.battle.render_flag = 0;
                 }
             }
@@ -1505,6 +1537,24 @@ impl World {
         // loop skips a seat with no HP or in Stone (`0x801F88DC..0x801F88F8`).
         if (phase_in, passed) == (0x15, true) {
             self.turn_row_away_from(monster_count, (0, 0), true);
+        }
+        // Arm 5 draws the six bolts arm 4 stood round the portal in to its
+        // middle: the ring's radius follows the word down on every held pass
+        // (`0x801F72F8..0x801F73F0`), and the pass that spends it halts them.
+        if phase_in == 5
+            && !passed
+            && let Some(scene) = self.casting.active_summon.as_mut()
+        {
+            let w = self.casting.module_cam.countdown.0;
+            let bolts = scene
+                .parts
+                .iter_mut()
+                .filter(|p| p.tag == Some(GILIUM_BOLT_RECORD));
+            for (k, part) in bolts.enumerate() {
+                let (x, y) = gilium_bolt_seat(k as i32, w);
+                part.state.world_x = x;
+                part.state.world_y = y;
+            }
         }
         let d = legaia_engine_cast::cast_module_camera::DELTA_PER_TICK as i16;
         // Arm 4's rise sits inside its word's `blez`: every pass that opens
@@ -1626,5 +1676,28 @@ mod palma_tests {
             legaia_engine_battle::anim_cue::ANIM_CUE_TRACK_LEN
         );
         assert_eq!(w.actors[2].battle_anim_cue_cursor, 0);
+    }
+}
+
+#[cfg(test)]
+mod gilium_bolt_tests {
+    use super::gilium_bolt_seat;
+
+    /// The seats a `--retail-parts` recording of `0x95` holds on arm 5's
+    /// first passes, at step `4`.
+    #[test]
+    fn the_portal_bolts_close_on_its_middle() {
+        let ring = |w| -> Vec<(i16, i16)> { (0..6).map(|k| gilium_bolt_seat(k, w)).collect() };
+        let at_480 = [
+            (0, -1044),
+            (571, -714),
+            (572, -56),
+            (1, 275),
+            (-570, -52),
+            (-573, -710),
+        ];
+        assert_eq!(ring(480), at_480);
+        assert_eq!(gilium_bolt_seat(0, 512), (0, -1088));
+        assert!(ring(0).iter().all(|&p| p == (0, -384)));
     }
 }

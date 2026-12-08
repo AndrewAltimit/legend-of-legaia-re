@@ -92,7 +92,10 @@ fn every_lit_window_art_tags_a_town_prim() {
             sl::tag_emissive_hybrid(&rtmd.raw, &mut mesh, &flat, &a.res.vram);
             for tri in mesh.indices.as_chunks::<3>().0 {
                 let [cba, tsb] = mesh.cba_tsb[tri[0] as usize];
-                if tsb & sl::WINDOW_BIT == 0 {
+                // On an untextured prim bit 12 names a Gouraud packet
+                // (`legaia_tmd::mesh::BLEND_GOURAUD_BIT`).
+                let untextured = flat.get(tri[0] as usize * 4 + 3) == Some(&0);
+                if untextured || tsb & sl::WINDOW_BIT == 0 {
                     continue;
                 }
                 tagged += 1;

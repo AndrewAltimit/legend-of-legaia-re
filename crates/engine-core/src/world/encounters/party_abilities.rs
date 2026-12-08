@@ -30,6 +30,9 @@ impl World {
     /// rebuild-on-every-aggregator-pass behaviour.
     pub fn refresh_party_ability_bits(&mut self) {
         use legaia_engine_battle::accessory_passives::ABILITY_WORDS;
+        // Every equipment writer ends in this pass, so nothing stays worn in
+        // a slot the run has closed.
+        self.close_accessory_slots();
         if self.tables.accessory_passives.is_empty() {
             return;
         }
@@ -43,7 +46,7 @@ impl World {
         let mut by_record = [[0u32; ABILITY_WORDS]; 3];
         let mut global = [0u32; ABILITY_WORDS];
         for (rslot, own_words) in by_record.iter_mut().enumerate().take(records) {
-            let equip = self.party.roster.members[rslot].equipment().slots;
+            let equip = self.party.roster.members[rslot].worn_gear();
             let mut words = self.tables.accessory_passives.bits_for_equipment(&equip);
             // An expansion pack's worn gear and set tiers add their passives
             // (nothing without a pack).
@@ -228,7 +231,7 @@ impl World {
                 base_evasion: agl,
                 base_spd: spd,
                 base_int: int,
-                equip: rec.equipment().slots,
+                equip: rec.worn_gear(),
             };
             let mut stats = legaia_engine_battle::battle_stats::compute_battle_stats_with_passives(
                 &record,

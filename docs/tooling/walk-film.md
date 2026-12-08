@@ -150,7 +150,7 @@ The report pairs edges, each retail edge with the engine's nearest of the same k
 
 Retail's attach is the play flag and not the open word: the poller opens the source on its install pass and plays it on the next ([audio](../subsystems/audio.md#the-swap-takes-a-settle-and-a-read)), and pairing the open with the engine's attach hides a frame. A cue-slot record drops for a vsync and returns inside one cue, so a bit that was up within the last three rows is the same key. A retail cue with no ring push on the engine's side pairs with the scheduler's key of that id, and the cue column is read sixteen vsyncs past the field's end, where the battle-start cue lands.
 
-Two stretches are left out of the pairing. What the field init does inside its load (the word and the side-band request its entry slice stores, the poller's pairs parting and levelling, all in game mode `2`) is one black hold on screen, so only the close, the attach and the first key are paired there. And a film that runs on into a fight is scored up to the vsync retail leaves the field's modes (`2`, `3`, the menu overlay's `0x17`): the battle's own cues ride another queue.
+Two stretches are left out of the pairing. What the field init does inside its load (the word and the side-band request its entry slice stores, the poller's pairs parting and levelling, all in game mode `2`) is one black hold on screen, so only the close, the attach and the first key are paired there, on both sides. And a film that runs on into a fight is scored up to the vsync retail leaves the field's modes (`2`, `3`, the menu overlay's `0x17`): the battle's own cues ride another queue.
 
 A film paged with a Cross mash reads a dialogue's pace as well as its sound: a box the engine closes a few vsyncs sooner takes the mash's earlier press, so the offset of every cue behind it steps by the mash period. Read a boxed film's cue order and count first, and its offsets against the last box.
 
@@ -160,9 +160,9 @@ What the set shows:
 
 - **A committed swap plays three passes after its commit.** `kor5` `P2[5]` closes the old track on vsync `41`, opens the source on `47` and plays on `50` at frame step `3`; `garmel`'s pre-Songi commit closes on `32` and plays on `38` at step `2`. The engine's attach reads `0` on both and its first key-on `-1`.
 - **A mid-scene side-band load is counted in game frames.** `nilboa`'s Delilas intro requests `2093` on vsync `313`: its opening passes fall on frames of `4`, `3` and `3` vsyncs, the read runs `323..379`, and the acknowledge lands on `383`, `70` vsyncs after the store. The record behind its barrier then stores the track word on `395` and rings its hop cues on `603` and `605`; the engine reads `-1`, `0`, `0` and `0`.
-- **A walked door that restarts the music fades it under the load.** `korout` into `kor`: mode `2` on `105`, the sequence's volume stepping `107 -> 1` from `108` to `214`, the source closed on `235`, the new track playing on `291`, its first key on `307`, the side-band bank acknowledged on `345` and mode `3` on `346`. The engine's volume walks the same steps and its close reads `-6`, the door's own walk-out; its attach waits for the first frame (`+49`), since the entry's slice runs behind the hold.
+- **A walked door that restarts the music fades it under the load.** `korout` into `kor`: mode `2` on `105`, the sequence's volume stepping `107 -> 1` from `108` to `214`, the source closed on `235`, the new track playing on `291`, its first key on `307`, the side-band bank acknowledged on `345` and mode `3` on `346`. The engine's volume walks the same steps; its close and attach read `-2` and its first key `-3`, the door's own walk-out. `korb2` into `doman`, `juui1` into `rugi` and `dolk` into `map01` hold the same `55` vsyncs from the attach to mode `3`, and the engine's attach is within three of each.
 - **A door behind sub-op 6 changes no sound.** `map01`'s Genesis Tree record into `vozz` and `koin2`'s door into `kor` cross their load with the source open and playing on both sides, and neither side closes, attaches or keys.
-- **A boxed beat keeps the pager's pace.** With the pager's rest and press laws ([mes](../formats/mes.md#between-two-boxes-the-collapse-and-the-rest)) `garmel`'s pre-Zeto cue rings on retail's vsync and its commit three off, `kor5`'s late cues eight off, and a three-page town talk reaches every page wait within a vsync over three talks. What a mash still amplifies is a frame of phase ahead of a box: `nilboa`'s intro resumes its record a frame early after the hop's landing (clip change on `663` against `665`), and every cue behind the next box reads a mash period or more early.
+- **A boxed beat keeps the pager's pace.** With the pager's rest and press laws ([mes](../formats/mes.md#between-two-boxes-the-collapse-and-the-rest)) `garmel`'s pre-Zeto cue rings on retail's vsync and its commit three off, `kor5`'s late cues on it too, and a three-page town talk reaches every page wait within a vsync over three talks. A mash amplifies any frame of phase ahead of a box, so these films also hold the field frame-cost model to retail: `nilboa`'s intro pairs its thirteen cues within two vsyncs.
 - **An inn stay stops and replays its track.** `retock`'s stay arms the timed release on vsync `142`: the volume walks `107 -> 16`, the sequence stops on `240`, replays on `356` and keys its first chord on `372`. The engine's stop and replay read `-6` and `-5` (retail's last five frames before the stop run four vsyncs each under the rest cue's CD seek, and the release counts the step) and its first chord `-6`, the header's lead-in.
 - **A placed emitter follows the player through a door.** Rim Elm's shore loop (cue voices `18..20`) falls silent on vsync `32` as the player walks into a house, and the engine's within a vsync of it.
 - **A rolled fight stores its start cue in the intro.** `karisto_sol_pre_encounter` leaves mode `3` on vsync `39` and stores `0x1F` on `46`; the engine's intro stores it on `43`. The film reads the engine's battle cue queue while the intro owns the frame, since that cue rides it and not the ring.
@@ -215,7 +215,7 @@ not a finding by itself; a placement off retail from the first row is.
 
 - Field placements stand still under the battle intro. Its init rebuilds the actor lists and stores game mode `9` (`FUN_801CE8CC`), so no placement's driver `FUN_8003BC08` runs until the fight.
   Until the mode-`8` store the field frame runs whole: a walked roll and a scripted fight's op `3E` both store it on the frame after, and `vozz_genesis_tree_songi`'s ambient emitter draws a whole pass there (`84` words, vsync `1852..1854`). `rim_elm_queen_bee_battle` (interpreter film) holds the seed `0xE49D91B4` from the intro's seeding (vsync `92`) to the battle's first draw (`234`); the engine's wanderers stand still through that window too (drawing, they would draw twenty times and open the fight on another seed), so it opens on retail's. What still parts is the opening's clock and one seat in its order.
-  The engine's intro starts at the trigger, where retail spends six vsyncs in mode `8` loading the intro overlay, and its fight opens at once, where retail's stands on the battle load from mode `21` (vsync `235`) to its first steady pass at `363`.
+  The engine's intro starts at the trigger, where retail spends six vsyncs in mode `8` loading the intro overlay, and with the load pauses kept its fight stands on [the battle load](../subsystems/battle-stage-camera.md#the-battle-load) as retail's does from mode `21` (vsync `235`) to its first steady pass at `363`.
   A `--rand-callers` recording of the state lists retail's draws through that load: the species order (`ra` `0x80055CE4`, vsync `233`), four frame-driver discards (`0x80046D34`, `263..267`), the idle phases (`0x8005154C` once and `0x800518D8` four times, `277` and `318`) and the formation roll (`0x80051EF0`, `0x80051F14`, `0x80051F6C`, `361`).
   The engine deals the same nine setup words in one tick and stands on retail's seed at its first steady pass (`0xD3638576` on both).
   It gets there with the round's five initiative rolls already drawn, though: retail rolls them (`0x801DA7F8`) on the round-start pass at `545`, behind that pass's discard and ahead of the pick's tie draw (`0x801DAD14`), and has run four discards under the load that the engine has not.
@@ -309,6 +309,42 @@ A film seats a turn the state holds in flight as far along as retail's (`RetailO
 A film replays retail's pad, and retail's menu accept opens the menu on Select as on Triangle (`FUN_801D01B0`, `0x801D0258..0x801D0284`); the hosts leave Select to their settings chord, so the film's session takes retail's mask (`RETAIL_MENU_BUTTONS`; `LEGAIA_RC_NO_SELECT_MENU=1` keeps the hosts').
 A shop or prize-counter state opens its screen on a menu-overlay runtime the film keeps and steps as a play host does: the field frozen under a suspending screen, the pad pumped for the screen's edges, a screen the field VM opens taking its first step on no edge. A shop state's screen is settled past its fade and the menu overlay's load hold before the film's first vsync, as retail's film opens on the settled screen; its blips go to the film's `cues` column.
 Harness seats; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone. The `conc` menu film opened on Select reads `0` camera and position rows off (`556` before), the `retock` shop film `0` (`336`) with its seven cues paired. The pause menu's own blips are a host's; the film's column carries them by the hosts' rule (above).
+
+## Cutscene films
+
+A cutscene can be filmed from any state of its scene. `--poke V:X:Z` stands the
+player at a world position on vsync `V` on both sides (`LEGAIA_POKE`,
+`LEGAIA_RC_WALK_POKE`), so a beat opens through its own walk-on tile and its own
+flag gates with nothing else written, and `--page N` presses Cross once the
+pager has stood `N` vsyncs on a state that waits for the pad. A press on a fixed
+grid does not do: every eight vsyncs aliases with frames of four, and `korb3`
+`P2[2]` read as a softlock under it.
+
+```bash
+scripts/ci/cutscene-films.py                                  # every beat with a cached retail side
+scripts/ci/cutscene-films.py --only jiji_p2_7 --ops           # one beat, each op its lag changes on
+scripts/ci/cutscene-films.py --record --iso DISC              # record the retail sides the cache lacks
+```
+
+The set is [`film-sets/cutscene.txt`](../../scripts/ci/film-sets/cutscene.txt),
+the retail side `captures/film-retail/cutscene/<film>/`. The report is a row a
+film:
+
+| Column | Counts |
+|---|---|
+| ops | retail's stops of the record's program counter (`+0x9E`) the engine makes; a stop of one vsync inside a frame is retail's alone |
+| last, widest | the engine's lag in vsyncs on the last op both made, and the largest |
+| camera off | vsyncs on which any of the eight camera words differs, by any amount |
+| place, turn, clip | rows of the cast, at the same op, more than `32` units or `64` of `4096` off, or on another clip |
+| cues | the cue ring's pushes: retail's, paired, the engine's own |
+
+A lag that grows through a record is the [frame cost](../subsystems/engine.md#the-derived-field-frame-cost-model):
+retail runs the frame at step `3` where the model prices `2`. A lag that jumps
+on one op is that op. The report gates nothing.
+
+The beat's first vsyncs carry the poke: a player stood on another floor height
+glides to it, and retail's follow ease takes one step from the old shot before
+the record holds the camera.
 
 ## The field sound ratchet
 

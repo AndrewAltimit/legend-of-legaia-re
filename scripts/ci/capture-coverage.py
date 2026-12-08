@@ -12,12 +12,25 @@ retail-disc corpus state covers it:
     enemy attacks   every (monster, attack) pair: its physical attack plus
                     each named magic attack its record carries
     player casts    every named summon-band spell (0x81..=0xA0)
+    party arts      every art of the executable's arts table, plus the Super Arts
+    battle items    every item the battle window offers, attack items first
     cast modules    every slot-B cast / summon image (PROT 0903..0966)
     mode classes    every corpus class, and the pause-menu screens
+    cutscenes       every partition-2 record that stages the camera over a text
+                    or two or more actors, by the record a state is running
+    scene parts     per field scene: placements with a motion stream, tracks,
+                    palette fades, morphs, lights and tints, and how many values
+                    the corpus holds of the story flags its spawn sections read
 
-"Covered" has two tiers: `held` (a retail-disc state shows it) and `scored`
+"Covered" has these tiers: `held` (a retail-disc state shows it) and `scored`
 (that state is in the committed baseline with an image score). States made on a
 patched disc (`resident_patch`) never cover anything.
+
+The battle dimensions carry a third tier, `filmed`: a film of the committed sets
+(`scripts/ci/film-sets/*.txt`) plays the item, so its motion, pacing and sound
+are measured and not only one instant of it. The cutscenes carry it too, off
+`film-sets/cutscene.txt` (`scripts/ci/cutscene-films.py`), which also scores
+their cues.
 
 The per-state facts come from `legaia-engine retail-compare --census`
 (`crates/parity/src/retail_coverage.rs`), which reads each state's RAM with no
@@ -37,6 +50,7 @@ import argparse
 import importlib.util
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -46,6 +60,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "retail-compare-baseline.json"
 SCENES = REPO / "data" / "gamedata" / "scenes.toml"
+FILM_SETS = REPO / "scripts" / "ci" / "film-sets"
+# The sets whose films play a battle action start to end (`gate` repeats lines
+# of the others; `field-*` hold no battle action).
+ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item")
 PROFILE = "release-test"
 
 # Scene categories a state can stand in (the rest are cutscene, system,
@@ -103,8 +121,13 @@ BATTLE_SURFACES = {
 CLASSES = ("field", "world_map", "battle", "menu", "field_init", "minigame", "cutscene", "other")
 # The summon band the player casts (`FUN_8003EC70(id - 0x79)`, PROT 0903..0934).
 PLAYER_CASTS = range(0x81, 0xA1)
+# A summon flute's turn swaps its item id in the queue for the spell it casts.
+FLUTE_CASTS = {0x96: 0x98, 0x97: 0x99}
 CAST_MODULES = range(903, 967)
 PHYSICAL = "physical"
+# System flag 7 stands raised in every played state, so a record it blocks
+# never spawns.
+NEVER_CLEAR = 7
 
 
 def _load_retail_compare_driver():
@@ -154,6 +177,9 @@ class Coverage:
         self.items: dict = {}  # key -> label
         self.held: dict = defaultdict(list)
         self.scored: dict = defaultdict(list)
+        self.filmed: dict = defaultdict(list)
+        self.has_films = False
+        self.film_covers = False  # a film takes an item off the worklist
         self.rank: dict = {}  # key -> sort weight (higher = more valuable)
         self.hint: dict = {}  # key -> where to capture it
 
@@ -162,12 +188,19 @@ class Coverage:
         self.rank[key] = rank
         self.hint[key] = hint
 
-    def cover(self, key, state_label, scored):
+    def cover(self, key, state_label, scored, film=None):
         if key not in self.items:
+            return
+        if film is not None:
+            self.filmed[key].append(film)
             return
         self.held[key].append(state_label)
         if scored:
             self.scored[key].append(state_label)
+
+    def unfilmed(self):
+        keys = [k for k in self.items if not self.filmed[k]]
+        return sorted(keys, key=lambda k: (-self.rank[k], list(self.items).index(k)))
 
     def counts(self):
         n = len(self.items)
@@ -176,8 +209,88 @@ class Coverage:
         return n, held, scored
 
     def uncovered(self):
-        keys = [k for k in self.items if not self.held[k]]
+        keys = [k for k in self.items if not self.held[k] and not (self.film_covers and self.filmed[k])]
         return sorted(keys, key=lambda k: (-self.rank[k], list(self.items).index(k)))
+
+
+def read_films():
+    """Each committed film as `(name, args)`: its state, and the caster with
+    the spell, item or Spirit turn it injects."""
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--state")
+    ap.add_argument("--spell", type=lambda v: int(v, 0))
+    ap.add_argument("--item", type=lambda v: int(v, 0))
+    ap.add_argument("--spirit", action="store_true")
+    ap.add_argument("--caster", type=int, default=255)
+    for stem in ACTION_FILM_SETS:
+        path = FILM_SETS / f"{stem}.txt"
+        if not path.exists():
+            continue
+        for line in path.read_text().splitlines():
+            line = line.split("#", 1)[0].strip()
+            if line:
+                name, *args = shlex.split(line)
+                yield name, ap.parse_known_args(args)[0]
+
+
+def cutscene_films():
+    """The `(scene, flat)` each film of the cutscene set opens, with its name."""
+    path = FILM_SETS / "cutscene.txt"
+    for line in path.read_text().splitlines() if path.exists() else []:
+        line = line.split("#", 1)[0].split()
+        if line:
+            yield (line[0].split("_p2_")[0], int(line[5])), line[0]
+
+
+def is_cutscene(r):
+    """A beat: a partition-2 record that stages a shot over a line or a cast,
+    and that a play can open."""
+    return (r["partition"] == 2 and r["camera"] and (r["texts"] or r["actors"] >= 2)
+            and NEVER_CLEAR not in r["blocked_by"])
+
+
+def openers(r, states):
+    """The scene's field states whose story flags let the record spawn."""
+    return [s for s in states if s["class"] == "field"
+            and not set(r["blocked_by"]) & set(s["flags"]) and set(r["needs"]) <= set(s["flags"])]
+
+
+def cutscenes(disc, retail, scored):
+    """The cutscene dimension, and the per-scene table of everything else."""
+    dim = Coverage("cutscenes (camera-staged records)")
+    dim.has_films = dim.film_covers = True
+    here = defaultdict(list)
+    for s in retail:
+        here[s["scene"]].append(s)
+    table = []
+    for sc in disc["scenes"]:
+        states, recs = here[sc["label"]], sc.get("records") or []
+        for r in recs:
+            if not is_cutscene(r):
+                continue
+            src = openers(r, states)
+            hint = f'from {src[0]["label"]}' if src else "no state's flags open it"
+            if r["tiles"]:
+                x, z = r["tiles"][len(r["tiles"]) // 2]
+                hint += f", walk-on tile ({x}, {z}) = world ({x * 128 + 64}, {z * 128 + 64})"
+            # Length on screen: what it waits, and about a second a line.
+            dim.add((sc["label"], r["flat"]),
+                    f'{sc["label"]} P2[{r["index"]}]: {r["texts"]} lines, {r["camera"]} shots, {r["actors"]} actors'
+                    + (f', to {"/".join(r["changes"])}' if r["changes"] else ""),
+                    rank=r["waits"] + 60 * r["texts"], hint=hint)
+        p = sc.get("parts")
+        if p:
+            flags = p["entry_flags"]
+            table.append({
+                "scene": sc["label"], "stills": len(states), "scored": sum(scored(s["label"]) for s in states),
+                "parts": p, "variants": len({tuple(f in set(s["flags"]) for f in flags) for s in states}),
+            })
+    for s in retail:
+        for flat in s.get("running") or []:
+            dim.cover((s["scene"], flat), s["label"], scored(s["label"]))
+    for key, name in cutscene_films():
+        dim.cover(key, None, False, film=name)
+    return dim, table
 
 
 def build(census: dict, baseline: dict) -> dict:
@@ -243,6 +356,16 @@ def build(census: dict, baseline: dict) -> dict:
         ps.add((cid, "chain"), f"{cname}: direction chain")
         ps.add((cid, "hyper"), f"{cname}: Hyper Art")
 
+    pa = dims["party_arts"] = Coverage("party arts")
+    roster = {1: "Vahn", 2: "Noa", 3: "Gala"}
+    for a in disc["arts"]:
+        pa.add((a["character"], a["name"]), f'{roster[a["character"]]}: {a["name"]} ({a["kind"]})',
+               rank={"miracle": 3, "super": 2, "hyper": 1}.get(a["kind"], 0))
+    it = dims["battle_items"] = Coverage("battle items")
+    for i in disc["items"]:
+        it.add(i["id"], f'0x{i["id"]:02X} {i["name"]} (effect class {i["class"]})',
+               rank=int(i["enemy_side"]))
+
     cm = dims["cast_modules"] = Coverage("slot-B cast modules")
     module_spells = defaultdict(list)
     for s in disc["spells"]:
@@ -261,6 +384,51 @@ def build(census: dict, baseline: dict) -> dict:
     bs = dims["battle_surfaces"] = Coverage("battle screens")
     for k, v in BATTLE_SURFACES.items():
         bs.add(k, f"0x{k:02X} {v}" if isinstance(k, int) else v)
+
+    def cover_action(b, lab, sco, film=None):
+        """Cover what the battle row `b` has on screen, as a still or a film."""
+        acting = b["band"] in ("attack", "magic", "summon", "module") or (
+            b["band"] == "spirit" and b["category"] in (1, 2)  # an item or a heal-class cast
+        )
+        if not acting:
+            return
+        q = b["queued_action"]
+        m = b["active_monster"]
+        if m is None and b["category"] == 3 and b["band"] == "attack":
+            seat = b["active_seat"]
+            if seat is not None and seat < len(b["party"]):
+                # The first queue byte: a swing opens a chain, 0x1A a Hyper Art.
+                who = b["party"][seat]
+                if b.get("art"):
+                    pa.cover((who, b["art"]), lab, sco, film)
+                if 0x0C <= q <= 0x0F:
+                    ps.cover((who, "chain"), lab, sco, film)
+                elif q == 0x1A:
+                    ps.cover((who, "hyper"), lab, sco, film)
+        if m is not None:
+            if b["category"] == 3 and b["band"] == "attack":
+                ea.cover((m, PHYSICAL), lab, sco, film)
+            elif b["category"] == 2:
+                # A boss's scripted cast (the picker's per-monster switch)
+                # names an id its record does not carry: the census is the
+                # only witness, so it joins the denominator when seen.
+                if (m, q) not in ea.items:
+                    name = next((x["name"] for x in disc["monsters"] if x["id"] == m), "?")
+                    ea.add((m, q), f"{m:3} {name}: 0x{q:02X} {spell_name.get(q)} (scripted)")
+                if q not in es.items:
+                    es.add(q, f"0x{q:02X} {spell_name.get(q)} (scripted)")
+                ea.cover((m, q), lab, sco, film)
+                es.cover(q, lab, sco, film)
+                cm.cover(spell_module.get(q), lab, sco, film)
+        elif b["category"] == 1 and q in FLUTE_CASTS:
+            it.cover(FLUTE_CASTS[q], lab, sco, film)
+            pc.cover(q, lab, sco, film)
+            cm.cover(spell_module.get(q), lab, sco, film)
+        elif b["category"] == 1:
+            it.cover(q, lab, sco, film)
+        elif b["category"] == 2:
+            pc.cover(q, lab, sco, film)
+            cm.cover(spell_module.get(q), lab, sco, film)
 
     for s in retail:
         lab, sco, cls = s["label"], scored(s["label"]), s["class"]
@@ -288,41 +456,36 @@ def build(census: dict, baseline: dict) -> dict:
             continue
         for mid in set(b["monster_ids"]):
             mo.cover(mid, lab, sco)
-        acting = b["band"] in ("attack", "magic", "summon", "module") or (
-            b["band"] == "spirit" and b["category"] == 2  # a heal-class cast
-        )
-        if not acting:
-            continue
-        q = b["queued_action"]
-        if b["active_monster"] is None and b["category"] == 3 and b["band"] == "attack":
-            seat = b["active_seat"]
-            if seat is not None and seat < len(b["party"]):
-                # The first queue byte: a swing opens a chain, 0x1A a Hyper Art.
-                if 0x0C <= q <= 0x0F:
-                    ps.cover((b["party"][seat], "chain"), lab, sco)
-                elif q == 0x1A:
-                    ps.cover((b["party"][seat], "hyper"), lab, sco)
-        if b["active_monster"] is not None:
-            m = b["active_monster"]
-            if b["category"] == 3 and b["band"] == "attack":
-                ea.cover((m, PHYSICAL), lab, sco)
-            elif b["category"] == 2:
-                # A boss's scripted cast (the picker's per-monster switch)
-                # names an id its record does not carry: the census is the
-                # only witness, so it joins the denominator when seen.
-                if (m, q) not in ea.items:
-                    name = next((x["name"] for x in disc["monsters"] if x["id"] == m), "?")
-                    ea.add((m, q), f"{m:3} {name}: 0x{q:02X} {spell_name.get(q)} (scripted)")
-                if q not in es.items:
-                    es.add(q, f"0x{q:02X} {spell_name.get(q)} (scripted)")
-                ea.cover((m, q), lab, sco)
-                es.cover(q, lab, sco)
-                cm.cover(spell_module.get(q), lab, sco)
-        elif b["category"] in (1, 2):
-            pc.cover(q, lab, sco)
-            cm.cover(spell_module.get(q), lab, sco)
+        cover_action(b, lab, sco)
 
-    return {"dims": dims, "retail_states": len(retail), "states": len(census["states"])}
+    # A film plays the action its line injects (`--spell` on `--caster`, or a
+    # party member's `--item`), or the one its state holds (`--physical`).
+    flute_spell = {item: spell for spell, item in FLUTE_CASTS.items()}
+    by_label = {s["label"]: s for s in retail}
+    unread = []
+    for name, film in read_films():
+        st = by_label.get(film.state)
+        b = st and st["battle"]
+        if not b:
+            unread.append(name)
+            continue
+        if film.spell is not None:
+            seat = film.caster - 3
+            ids = b["monster_ids"]
+            b = dict(b, band="magic", category=2, queued_action=film.spell,
+                     active_monster=ids[seat] if 0 <= seat < len(ids) else None)
+        elif film.item is not None:
+            b = dict(b, band="spirit", category=1, active_monster=None,
+                     queued_action=flute_spell.get(film.item, film.item))
+        elif film.spirit:
+            continue
+        cover_action(b, film.state, False, film=name)
+    for d in (ea, es, pc, pa, ps, it, cm):
+        d.has_films = True
+
+    dims["cutscenes"], table = cutscenes(disc, retail, scored)
+
+    return {"scene_parts": table, "dims": dims, "unread_films": unread, "retail_states": len(retail), "states": len(census["states"])}
 
 
 def render(result: dict, worklist_rows: int) -> str:
@@ -330,12 +493,17 @@ def render(result: dict, worklist_rows: int) -> str:
     out = ["# Capture coverage", ""]
     out.append(f'{result["retail_states"]} retail-disc corpus states of {result["states"]} read; '
                "`held` = a retail state shows the item, `scored` = that state carries a baselined image score.")
-    out += ["", "| Dimension | Items | Held | Scored |", "|---|---|---|---|"]
+    out += ["", "| Dimension | Items | Held | Scored | Filmed |", "|---|---|---|---|---|"]
     for d in dims.values():
         n, h, s = d.counts()
-        out.append(f"| {d.name} | {n} | {h} ({h / n:.0%}) | {s} ({s / n:.0%}) |" if n else f"| {d.name} | 0 | - | - |")
-    for key in ("enemy_attacks", "monsters", "enemy_spells", "scene_walk", "cast_modules",
-                "player_casts", "party_strikes", "menu_screens", "battle_surfaces", "mode_classes"):
+        f = n - len(d.unfilmed())
+        film = f"{f} ({f / n:.0%})" if n and d.has_films else "-"
+        out.append(f"| {d.name} | {n} | {h} ({h / n:.0%}) | {s} ({s / n:.0%}) | {film} |" if n
+                   else f"| {d.name} | 0 | - | - | - |")
+    if result["unread_films"]:
+        out += ["", "Films whose state the census holds no battle for: " + ", ".join(result["unread_films"])]
+    for key in ("cutscenes", "enemy_attacks", "monsters", "enemy_spells", "scene_walk", "cast_modules",
+                "player_casts", "party_arts", "battle_items", "party_strikes", "menu_screens", "battle_surfaces", "mode_classes"):
         d = dims[key]
         un = d.uncovered()
         out += ["", f"## Uncovered {d.name} ({len(un)})", ""]
@@ -347,6 +515,21 @@ def render(result: dict, worklist_rows: int) -> str:
             out.append(f"| {d.items[k]} | {d.rank[k]} | {d.hint[k]} |")
         if len(un) > worklist_rows:
             out.append(f"| ... {len(un) - worklist_rows} more | | |")
+    for d in dims.values():
+        if not d.has_films:
+            continue
+        un = d.unfilmed()
+        out += ["", f"## No film: {d.name} ({len(un)})", ""]
+        out += [f"- {d.items[k]}" + ("" if d.held[k] else " [no still either]") for k in un] or ["none"]
+    out += ["", "## Scene parts", "",
+            "`Variants` is how many settings of the spawn sections' story flags the corpus holds.", "",
+            "| Scene | Stills | Scored | Placements | Moving | Tracks | CLUT | Morphs | Lights | Tints | Entry flags | Variants |",
+            "|" + "---|" * 12]
+    for t in result["scene_parts"]:
+        p = t["parts"]
+        out.append(f'| {t["scene"]} | {t["stills"]} | {t["scored"]} | {p["placements"]} | {len(p["moving"])} '
+                   f'| {len(p["tracks"])} | {p["clut_fx"]} | {p["morphs"]} | {p["lights"]} | {p["tints"]} '
+                   f'| {len(p["entry_flags"])} | {t["variants"]} |')
     out += ["", "## Held items and their states", ""]
     for d in dims.values():
         held = [k for k in d.items if d.held[k]]
@@ -363,7 +546,12 @@ def render(result: dict, worklist_rows: int) -> str:
 
 
 def summary_json(result: dict) -> dict:
-    return {k: dict(zip(("items", "held", "scored"), d.counts())) for k, d in result["dims"].items()}
+    out = {}
+    for k, d in result["dims"].items():
+        out[k] = dict(zip(("items", "held", "scored"), d.counts()))
+        if d.has_films:
+            out[k]["filmed"] = len(d.items) - len(d.unfilmed())
+    return out
 
 
 def main() -> int:
@@ -387,7 +575,8 @@ def main() -> int:
     for k, v in summary_json(result).items():
         n = v["items"] or 1
         print(f'{k:<14} {v["items"]:4} items  held {v["held"]:4} ({v["held"] / n:5.1%})  '
-              f'scored {v["scored"]:4} ({v["scored"] / n:5.1%})')
+              f'scored {v["scored"]:4} ({v["scored"] / n:5.1%})'
+              + (f'  filmed {v["filmed"]:4} ({v["filmed"] / n:5.1%})' if "filmed" in v else ""))
     if not a.summary:
         print(f"report -> {a.out / 'report.md'}")
     return 0

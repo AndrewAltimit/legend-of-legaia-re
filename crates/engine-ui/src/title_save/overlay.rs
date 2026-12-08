@@ -78,6 +78,12 @@ pub struct SaveSelectOverlayView<'a> {
     /// flag `_DAT_8007BB00` is clear (`0x801E1D7C..0x801E1DBC`). `None`
     /// on the title's Continue screen.
     pub location_tab: Option<&'a str>,
+    /// Stage pixels the view shows past each side of the stage, where the
+    /// widescreen UI layout places the screen
+    /// (`ui_layout::LayoutFrame::side_room`); `0` is retail's screen. The
+    /// pieces that slide in from the right start that much further out, so
+    /// they come in from the frame's edge as they do from the stage's.
+    pub side: i32,
 }
 
 /// The in-game location box beside the header tab:
@@ -133,13 +139,15 @@ fn darken_level_panel(t: u16) -> u8 {
 }
 
 /// Push the darkening quad under the panel about to be emitted and darken
-/// the texts already emitted. A zero level pushes nothing.
+/// the texts already emitted. A zero level pushes nothing. The quad covers
+/// the stage and the `side` of room past it a piece may be sliding through.
 fn darken_under(
     out: &mut SaveSelectOverlayDraws,
     level: u8,
     rects: Option<&SaveMenuAtlasRects>,
     stage_origin: (i32, i32),
     stage_scale: u32,
+    side: i32,
 ) {
     if level == 0 || out.darken.is_some() {
         return;
@@ -155,19 +163,26 @@ fn darken_under(
     }
     let scale = stage_scale.max(1);
     let (tx, ty, _, _) = legaia_ui_formats::title_pak::SAVE_MENU_ATLAS_WHITE_TEXEL;
+    // PSX mode takes the flat quad's colour as the GPU cuts it, `grey >> 3`;
+    // the white texel's own 5-bit modulate of `grey / 255` reads a step under.
+    let quad = if legaia_render_kernels::ui_tint::fill_rows() {
+        f32::from(level >> 3) / 31.0
+    } else {
+        g
+    };
     out.darken = Some(SaveScreenDarken {
         sprite: out.sprites.len(),
         level,
     });
     out.sprites.push(SpriteDraw {
         dst: (
-            stage_origin.0,
+            stage_origin.0 - side * scale as i32,
             stage_origin.1,
-            STAGE_W as u32 * scale,
+            (STAGE_W + 2 * side) as u32 * scale,
             STAGE_H as u32 * scale,
         ),
         src: (tx + 1, ty + 1, 2, 2),
-        color: [g, g, g, 1.0],
+        color: [quad, quad, quad, 1.0],
     });
 }
 
@@ -180,6 +195,19 @@ const STAGE_H: i32 = 240;
 /// (the engine's `save_select::interpolate_anim`).
 fn slide(start: i32, target: i32, t: u16) -> i32 {
     start + (target - start) * i32::from(t) / 0x1000
+}
+
+/// How much further right a piece `t` into its slide stands for `side`
+/// stage pixels of room past the stage.
+fn slide_room(side: i32, t: u16) -> i32 {
+    side * (0x1000 - i32::from(t.min(0x1000))) / 0x1000
+}
+
+/// Move the draws from `start` on `dx` stage pixels right.
+fn shift_right(draws: &mut [TextDraw], dx: i32, stage_scale: u32) {
+    for d in draws {
+        d.dst.0 += dx * stage_scale.max(1) as i32;
+    }
 }
 
 /// Compose the save-select screen. `rects` is the system-UI atlas; without
@@ -216,6 +244,7 @@ pub fn save_select_overlay_draws(
                 rects,
                 stage_origin,
                 stage_scale,
+                view.side,
             );
         }
         let block = view.preview.as_ref().map(|p| p.cell);
@@ -325,6 +354,7 @@ pub fn save_select_overlay_draws(
     // panel come up under the dialog once the card answers).
     if let Some(p) = view.preview.as_ref() {
         if let Some(rects) = rects {
+            let start = out.sprites.len();
             out.sprites.extend(slot_preview_grid_draws_at(
                 rects,
                 p.cells,
@@ -333,6 +363,11 @@ pub fn save_select_overlay_draws(
                 stage_origin,
                 stage_scale,
             ));
+            shift_right(
+                &mut out.sprites[start..],
+                slide_room(view.side, p.grid_t),
+                stage_scale,
+            );
             out.sprites.extend(slot_info_panel_draws_for(
                 rects,
                 p.info.as_ref(),
@@ -377,13 +412,17 @@ pub fn save_select_overlay_draws(
             rects,
             stage_origin,
             stage_scale,
+            view.side,
         );
         let x = slide(
             NOW_CHECKING_SLIDE_START_X,
             NOW_CHECKING_SLIDE_TARGET_X,
             view.now_checking_t,
         );
-        let offset = (x - NOW_CHECKING_SLIDE_TARGET_X, 0);
+        let offset = (
+            x - NOW_CHECKING_SLIDE_TARGET_X + slide_room(view.side, view.now_checking_t),
+            0,
+        );
         if let Some(rects) = rects {
             let (px, py) = NOW_CHECKING_PANEL_POS;
             let (pw, ph) = NOW_CHECKING_PANEL_SIZE;
@@ -415,15 +454,20 @@ pub fn save_select_overlay_draws(
                 rects,
                 stage_origin,
                 stage_scale,
+                view.side,
             );
         }
         let block = view.preview.as_ref().map(|p| p.cell);
-        let (sprites, texts) =
+        let (mut sprites, mut texts) =
             card_banner_draws_for(font, rects, banner, block, stage_origin, stage_scale);
+        let room = slide_room(view.side, banner.slide_t);
+        shift_right(&mut sprites, room, stage_scale);
+        shift_right(&mut texts, room, stage_scale);
         if rects.is_some() {
+            let (x, y, w, h) = super::now_checking::card_banner_frame(banner);
             occlude_text_under_frames(
                 &mut out.texts,
-                &[super::now_checking::card_banner_frame(banner)],
+                &[(x + room, y, w, h)],
                 stage_origin,
                 stage_scale,
             );
@@ -445,6 +489,7 @@ pub fn save_select_overlay_draws(
             rects,
             stage_origin,
             stage_scale,
+            view.side,
         );
         if let Some(rects) = rects {
             // The two boxes are linked after the info panel, so their opaque
@@ -515,6 +560,16 @@ pub fn occlude_text_under_frames(
 
 #[cfg(test)]
 mod tests {
+    /// The room past the stage moves where a sliding piece starts, never
+    /// where it lands.
+    #[test]
+    fn the_side_room_is_spent_by_the_end_of_a_slide() {
+        assert_eq!(super::slide_room(53, 0), 53);
+        assert_eq!(super::slide_room(53, 0x800), 26);
+        assert_eq!(super::slide_room(53, 0x1000), 0);
+        assert_eq!(super::slide_room(0, 0), 0);
+    }
+
     use super::*;
 
     /// Without the chrome atlas the phase overlays still print: the
@@ -524,6 +579,7 @@ mod tests {
         let font = legaia_font::Font::placeholder();
         let cells = [SlotGridCell::default(); 15];
         let base = SaveSelectOverlayView {
+            side: 0,
             title: "Save",
             rows: &[],
             cursor: 0,
@@ -591,6 +647,7 @@ mod tests {
         };
         let cells = [SlotGridCell::default(); 15];
         let view = |cursor| SaveSelectOverlayView {
+            side: 0,
             title: "Save",
             rows: &[],
             cursor: 0,
@@ -668,6 +725,7 @@ mod tests {
         };
         let prompt = "Do you wish to overwrite?";
         let view = |confirm| SaveSelectOverlayView {
+            side: 0,
             title: "Save",
             rows: &[],
             cursor: 0,
@@ -742,6 +800,7 @@ mod tests {
             progress_t: 0,
         };
         let base = SaveSelectOverlayView {
+            side: 0,
             title: "Save",
             rows: &[],
             cursor: 0,
@@ -801,6 +860,7 @@ mod tests {
         let font = legaia_font::Font::placeholder();
         let cells = [SlotGridCell::default(); 15];
         let base = SaveSelectOverlayView {
+            side: 0,
             title: "Save",
             rows: &[],
             cursor: 0,

@@ -24,7 +24,7 @@ culling, the port's render passes and knobs. How a pixel gets its colour is
   through the GTE light. The port does both by default on both hosts
   ([Lighting](#lighting)).
 - **Rasterisation defaults to clean.** `Renderer::set_psx_mode` is opt-in and
-  gates the retail vertex snap (truncated onto the 320×240 grid, with its scanline texel row), the GTE register limits on field corners, each field and battle primitive's draw at its ordering-table link, 15-bit dither and the GPU's 5-bit blend arithmetic only. Affine UVs are unconditional, and
+  gates the retail vertex snap (truncated onto the 320×240 grid, with its scanline texel row), the GTE's [register limits](#the-gtes-register-limits) and [whole units](#whole-units-inside-the-limits), the GPU's [integer interpolation](renderer-port.md#the-gpus-own-interpolation), each field and battle primitive's draw at its ordering-table link, 15-bit dither and the GPU's 5-bit blend arithmetic only. Affine UVs are unconditional, and
   they are the faithful behaviour
   ([knobs](#rendering-knobs-what-is-faithful-what-is-a-choice)).
 - **Simulation is faithful with no opt-out.**
@@ -1565,20 +1565,24 @@ including frames where the staging trio differs from the live one;
 ### The rotation's precision: q3.12 against the port's `f32`
 
 `FUN_80026988` forms the camera rotation in q3.12 from the truncating sin
-LUT, with every product shifted down on its own; the port's retail-exact
-rendition is `render-kernels::battle_intro::euler_rot_psx`. Both play hosts build
-the camera from the shared `engine-camera::psx_camera::camera_rotation` instead -
-the same `Rx * Ry * Rz` product in `f32`. The two differ by at most about
-2.4/4096 in any element over the camera angle trios of the 98 catalogued
-mednafen states.
+LUT, with every product shifted down on its own. Both play hosts build the camera
+from the shared `engine-camera::psx_camera::camera_rotation`. In PSX mode that is
+retail's matrix (`camera_rotation_q12`, switched by `set_fixed_point`; see [whole
+units inside the limits](#whole-units-inside-the-limits)). Otherwise it is the same
+`Rx * Ry * Rz` product in `f32`. The two differ by at most about 2.4/4096 in any
+element over the camera angle trios of the 98 catalogued mednafen states.
 
 Projecting a uniform sample of the view volume through both rotations (4000
 points per state over the 320x240 screen and eye depths 1000 to 20000, each
 state's own `H` and eye trio) moves 0.8% of points by half a pixel or more.
 The median per-state worst case is 0.18 px; the worst is 3.0 px on
 `ending_vignette_fullscreen`, whose eye trio sits 25,888 units back. The
-sample bounds the effect rather than counting changed pixels. The port keeps
-the `f32` product: neither host projects through the integer GTE.
+sample bounds the effect rather than counting changed pixels.
+
+The clean picture keeps the `f32` product because the fixed-point one shows in
+motion. At a 960x720 window the battle's opening orbit moves the backdrop
+`2.04..2.09` pixels a tick under exact sines and `1.98..2.18` under the q3.12
+matrix: an unevenness the 320x240 vertex snap hides and a clean window does not.
 
 ### Camera-relative nodes: `FUN_8001CF50`
 
@@ -2941,6 +2945,32 @@ of the Caruban fight (`rikuroa_pre_caruban`, monster HP poked to 1,
 the port's flat dark-blue frames on the same sweep are that, not a stray
 primitive.
 
+### Whole units inside the limits
+
+The GTE works in integers, and each step floors. `FUN_80026988` builds the camera
+rotation as q3.12 words from a truncated sine table; `MulMatrix` floors the product
+with an object's own matrix to q3.12; `MVMVA` floors the translation it carries
+through; `RTPS` floors the eye-space sum, divides through a reciprocal table, and
+floors the screen point. The rounding is always down, so it does not average out:
+against a real-number projection it moves whole outlines a pixel up and left, and
+it was the largest share of the pixels that differed between a port frame and
+retail's.
+
+PSX mode repeats it. `psx_camera::camera_rotation` is then the q3.12 matrix at every
+whole angle, blended between them so that a frame drawn between two ticks does not
+step, and the mesh vertex stages floor the matrix, the translation and the sum in
+the same places (`gte_eye_point`, `gte_quotient`; `gteEyePoint`, `gteQuotient` on
+the page). The ground emitters differ in one step: they load the eye words as `TR`
+and hand over corners relative to the focus, so no translation is floored.
+The dance hall and the Baka duel go through the same stages on their own camera's
+`H` (`camera_frame::gte_saturation`, `MinigameState::stage_h`). The fishing venue does
+not: its sky stands at a depth past what `SZ` holds.
+
+The q3.12 matrix is not quite a rotation: its truncated entries shrink it by up to
+a thousandth. Code that takes a point back from eye space therefore uses its inverse
+(`camera_rotation_inverse`), not its transpose, which stood a camera-locked part
+`22` units off at a depth of `4752`.
+
 ### The GTE's register limits
 
 `RTPS` / `RTPT` write a corner's screen position from saturated registers:
@@ -3284,7 +3314,7 @@ axes, so each knob states both:
 
 | Knob | Renderer default | Play hosts | Which side is retail | Gates |
 |---|---|---|---|---|
-| `Renderer::set_psx_mode` | off | off (`--psx-render`, `LEGAIA_PSX_RENDER=1`, the page's "PlayStation pixel look" box) | *on* | vertex snap, GTE register limits, field draw order by ordering-table link, 15-bit dither, and nothing else |
+| `Renderer::set_psx_mode` | off | off (`--psx-render`, `LEGAIA_PSX_RENDER=1`, the page's "PlayStation pixel look" box) | *on* | vertex snap, the GTE's register limits and whole units, the GPU's integer interpolation, field and battle draw order by ordering-table link, 5-bit blends, 15-bit dither, and nothing else |
 | `Renderer::set_semi_blend` | on | on | *on* | ABE semi-transparency; independent of `psx_mode` |
 | `Renderer::set_dynamic_lighting` | off | on (`I`, `--no-dynamic-lighting`, the page's "Enhanced lighting" box) | *off*, pixel-identical | enhanced lighting: mood, point lights, emissives, glow |
 | `Renderer::set_dyn_shadows` | on | on (`Y`, `--no-dyn-shadows`, "Lamp shadows") | inert while dynamic lighting is off | the point-light shadow maps only |

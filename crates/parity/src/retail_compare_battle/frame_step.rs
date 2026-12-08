@@ -157,6 +157,77 @@ pub fn frame_cost_ring(ram: &[u8]) -> Option<([u16; 16], u8)> {
     Some((entries, cursor))
 }
 
+/// The vsyncs the summon band's sustain word opens on (`0x34` arms it).
+const SUMMON_BAND_VSYNCS: i32 = 0x78;
+
+/// The steps a summon band's passes have run at since the band opened, off the
+/// ring `entries` (oldest first) and the band's word `ctx[+0x6D8]`, oldest
+/// first. `None` when the ring does not reach back to the opening.
+///
+/// An entry is the duration of a pass that has ended, and the next pass steps
+/// by the largest of the sixteen, or by the raw duration behind a clamped one
+/// ([`pass_steps`]). The pass that arms the word drains nothing of it and each
+/// later one drains its step, so the opening pass is the one whose followers'
+/// steps sum to what the word has lost. Every library state in the band whose
+/// ring holds the opening has such a pass, to the vsync: `zenoir` (`23`),
+/// `nova` (`25`) and `mushura_summon_mid_cast` (`22`) behind a drive's hold,
+/// `gilium` (`7`) and `barra` (`10`) without one.
+pub fn summon_band_steps(entries: &[i16; 16], word: i16) -> Option<Vec<u8>> {
+    let spent = SUMMON_BAND_VSYNCS - i32::from(word);
+    if word <= 0 || spent <= 0 {
+        return None;
+    }
+    let step = |pass: usize| -> u8 {
+        if entries[pass - 1] == FRAME_HISTORY_CLAMP {
+            return 4;
+        }
+        match entries[..pass].iter().copied().max().unwrap_or(0) {
+            ..0xF1 => 1,
+            0xF1..0x1FF => 2,
+            0x1FF..0x2D1 => 3,
+            _ => 4,
+        }
+    };
+    (1..15).rev().find_map(|open| {
+        let steps: Vec<u8> = (open + 1..16).map(step).collect();
+        (steps.iter().map(|&s| i32::from(s)).sum::<i32>() == spent).then_some(steps)
+    })
+}
+
+#[cfg(test)]
+mod band_step_tests {
+    use super::summon_band_steps;
+
+    #[test]
+    fn the_ring_and_the_word_name_the_bands_passes() {
+        // Two passes ahead of the hold's, the hold's own, the raw step once,
+        // then the clamp's.
+        let zenoir = [
+            88, 90, 89, 89, 88, 85, 148, 267, 264, 246, 700, 242, 241, 238, 237, 268,
+        ];
+        assert_eq!(
+            summon_band_steps(&zenoir, 97),
+            Some(vec![1, 2, 2, 2, 4, 3, 3, 3, 3])
+        );
+        let mushura = [
+            96, 96, 96, 93, 92, 92, 94, 154, 242, 700, 270, 270, 273, 270, 269, 270,
+        ];
+        assert_eq!(
+            summon_band_steps(&mushura, 98),
+            Some(vec![1, 2, 4, 3, 3, 3, 3, 3])
+        );
+        let gilium = [
+            92, 99, 92, 99, 92, 93, 93, 93, 92, 92, 94, 160, 248, 230, 229, 229,
+        ];
+        assert_eq!(summon_band_steps(&gilium, 113), Some(vec![1, 2, 2, 2]));
+        // A ring the band has outrun names no opening.
+        let slippery = [
+            700, 236, 238, 238, 239, 238, 239, 240, 239, 239, 239, 240, 239, 261, 239, 239,
+        ];
+        assert_eq!(summon_band_steps(&slippery, 72), None);
+    }
+}
+
 /// How many of the capture's newest passes ran at the newest pass's step
 /// ([`recent_pass_steps`]): `(step, passes)`, `passes == 16` for a history
 /// that never left it.
@@ -345,13 +416,60 @@ pub fn magic_band_older_steps(ram: &[u8]) -> Option<[u8; 2]> {
 /// `49`, and a block `6` vsyncs past its delay on a step-`3` frame shows no
 /// flash at all.
 ///
-/// The two passes need not share a step ([`display_pass_steps`]), but this
-/// lag stays two of [`frame_step`]: taken as the confirmed passes' sum, the
-/// part seeds it drives split the captures it reaches
-/// (`delilas_gi_spirit_streaks_v2` `0.956` to `0.988`,
-/// `delilas_gi_spirit_distortion_v3` `0.889` to `0.864`,
-/// `gimard_burning_attack` `0.817` to `0.808`). The camera walk-back, the
-/// idle clip cursors and the glide seats take the per-pass steps.
+/// The two passes need not share a step, and the duration history cannot
+/// name it: it stores a step-`4` pass as the clamp `0x2BC`, under the `3`
+/// rung. The bodies can ([`body_ring_steps`]): in a battle the lag is the sum
+/// of the two steps their cursor rings hold, and two of [`frame_step`] where
+/// no ring answers. `battle_menu_rugi_barra_retail`'s history reads step `3`
+/// and every body's ring `4`, `4`: on six vsyncs its heal pillars stood two
+/// ahead of the screen's.
 pub fn display_lag_vsyncs(ram: &[u8]) -> u16 {
+    if let Some([a, b]) = body_ring_steps(ram) {
+        return u16::from(a) + u16::from(b);
+    }
     DISPLAY_LAG_PASSES * u16::from(frame_step(ram))
+}
+
+/// The steps of the capture's last two passes as its bodies' anim-cursor
+/// rings name them, newest first: slot `k` less slot `k + 1` is one pass of
+/// the clip, `(step * speed * rate) >> 1` with the entry's speed `+0x78` and
+/// the body's rate `+0x21D` (`0x80047A08..`). A slot that changed record,
+/// wrapped or stood still says nothing; every body that says something has
+/// to say the same. `None` outside a battle or where no body plays.
+pub fn body_ring_steps(ram: &[u8]) -> Option<[u8; 2]> {
+    Some([body_ring_step(ram, 0)?, body_ring_step(ram, 1)?])
+}
+
+/// The step of the pass ring slot `k` was pushed on ([`body_ring_steps`]).
+pub fn body_ring_step(ram: &[u8], k: u32) -> Option<u8> {
+    if !matches!(game_anchors::game_mode(ram), 0x14 | 0x15) {
+        return None;
+    }
+    let mut named: Option<u8> = None;
+    for seat in 0..7u32 {
+        let p = game_anchors::u32_at(ram, ACTOR_TABLE + seat * 4);
+        if !in_ram(p) {
+            continue;
+        }
+        let entry = game_anchors::u32_at(ram, p + 0x234 + k * 4);
+        if !in_ram(entry) || entry != game_anchors::u32_at(ram, p + 0x238 + k * 4) {
+            continue;
+        }
+        let cursor = |s: u32| i32::from(game_anchors::u16_at(ram, p + 0x17A + s * 2));
+        let moved = cursor(k) - cursor(k + 1);
+        let pace = i32::from(game_anchors::u8_at(ram, entry + 0x78))
+            * i32::from(game_anchors::u8_at(ram, p + 0x21D));
+        if moved <= 0 {
+            continue;
+        }
+        let mut fits = (1..=4u8).filter(|&s| (i32::from(s) * pace) >> 1 == moved);
+        let (Some(step), None) = (fits.next(), fits.next()) else {
+            continue;
+        };
+        if named.is_some_and(|n| n != step) {
+            return None;
+        }
+        named = Some(step);
+    }
+    named
 }

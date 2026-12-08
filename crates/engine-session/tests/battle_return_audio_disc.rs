@@ -227,3 +227,155 @@ fn the_battle_score_is_silent_before_the_field_track_starts() {
         levels[8]
     );
 }
+
+/// `(track, sequence volume)` of what the director plays.
+fn playing(s: &Session) -> (Option<u16>, Option<i32>) {
+    let vol = s.bgm.as_ref().and_then(|b| {
+        use legaia_engine_audio::AudioSink;
+        b.audio()
+            .sequencer_progress()
+            .map(|p| i32::from(p.master_vol))
+    });
+    (s.bgm.as_ref().and_then(|b| b.last_started), vol)
+}
+
+/// With the loads held (the retail-faithful mode) the return's sound keeps the
+/// field init's clock: `teien` on PCSX-Redux, from mode `2`, ramps the battle
+/// score from `121`, attaches the field's track at `251` and shows the field
+/// at `306`.
+#[test]
+fn a_held_return_fades_the_battle_score_under_the_load() {
+    let Some(mut s) = session() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let opts = FieldLiveOpts {
+        live_loop: false,
+        player_battle: true,
+        battle_bgm: None,
+    };
+    s.enter_scene_live("teien", &opts).expect("enter teien");
+    s.host.world.toggles.skip_load_holds = false;
+    let mut pcm = Vec::new();
+    for _ in 0..120 {
+        frame(&mut s, &mut pcm);
+    }
+    let field_track = playing(&s).0;
+    let row = s.host.world.registered_formation_ids()[0];
+    assert!(s.host.world.force_encounter(row));
+    for _ in 0..900 {
+        frame(&mut s, &mut pcm);
+        if s.host.world.mode == SceneMode::Battle {
+            break;
+        }
+    }
+    for _ in 0..240 {
+        frame(&mut s, &mut pcm);
+    }
+    let (battle_track, full) = playing(&s);
+    assert_ne!(battle_track, field_track, "the fight has its own theme");
+    s.host.world.battle.end =
+        Some(legaia_engine_battle_vm::battle_action::BattleEndCause::MonsterWipe);
+    s.host.world.begin_battle_end_sequence();
+    for _ in 0..3000 {
+        frame(&mut s, &mut pcm);
+        if s.host.world.field_init_hold > 0 {
+            break;
+        }
+    }
+    let (mut ramp, mut attach, mut shown, mut last) = (None, None, None, full);
+    for v in 1..600 {
+        let (track, vol) = playing(&s);
+        if track == battle_track {
+            if vol < full && ramp.is_none() {
+                ramp = Some(v);
+            }
+            last = vol;
+        }
+        if track == field_track && attach.is_none() {
+            attach = Some(v);
+        }
+        if s.host.world.field_init_hold == 0 {
+            shown = Some(v);
+            break;
+        }
+        frame(&mut s, &mut pcm);
+    }
+    eprintln!("[ran] ramp {ramp:?}, last volume {last:?}, attach {attach:?}, field {shown:?}");
+    assert!(last.is_some_and(|v| v <= 2), "the ramp runs out: {last:?}");
+    // The load's length is the scene's reads; the two edges stand where the
+    // reads behind them put them, counted back from the first field frame.
+    let left = |at: Option<i32>| shown.zip(at).map(|(s, a)| s - a);
+    let near = |got: Option<i32>, want: i32| got.is_some_and(|g| (g - want).abs() <= 2);
+    assert!(near(left(ramp), 306 - 121), "ramp {:?} ahead", left(ramp));
+    assert!(
+        near(left(attach), 306 - 251),
+        "attach {:?} ahead",
+        left(attach)
+    );
+}
+
+/// A wipe's load, held: the battle score plays on into it, ramps and is closed
+/// with the ramp still running, and the title theme opens `45` vsyncs ahead of
+/// the title (`battle_jou_party_wipe_results_retail`: the ramp two vsyncs
+/// ahead of mode `0x16`, the close at `31` of `107`, `128` vsyncs of silence).
+#[test]
+fn a_held_wipe_fades_the_battle_score_and_opens_the_title_theme_under_the_black() {
+    let Some(mut s) = session() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let opts = FieldLiveOpts {
+        live_loop: false,
+        player_battle: true,
+        battle_bgm: None,
+    };
+    s.enter_scene_live("teien", &opts).expect("enter teien");
+    s.host.world.toggles.skip_load_holds = false;
+    let mut pcm = Vec::new();
+    let row = s.host.world.registered_formation_ids()[0];
+    assert!(s.host.world.force_encounter(row));
+    for _ in 0..1200 {
+        frame(&mut s, &mut pcm);
+    }
+    assert_eq!(s.host.world.mode, SceneMode::Battle);
+    let (battle_track, full) = playing(&s);
+    for a in s.host.world.actors.iter_mut().take(3) {
+        a.battle.liveness = 0;
+    }
+    s.host.world.battle.end =
+        Some(legaia_engine_battle_vm::battle_action::BattleEndCause::PartyWipe);
+    s.host.world.finish_battle();
+    frame(&mut s, &mut pcm);
+    let mut hold = s.take_party_wipe(false).expect("the wipe's hold");
+    let title = Some(legaia_engine_system::music_labels::TITLE_THEME_BGM_ID);
+    let (mut ramp, mut close, mut theme, mut last) = (None, None, None, full);
+    let sink = s.bgm.as_ref().expect("audio").audio().clone();
+    loop {
+        let done = s.step_party_wipe_hold(&mut hold);
+        let left = hold.frames_remaining();
+        for _ in 0..sink.frames_per_video_frame() {
+            sink.next_frame();
+        }
+        let (track, vol) = playing(&s);
+        if track == battle_track {
+            last = vol;
+            if vol < full && ramp.is_none() {
+                ramp = Some(left);
+            }
+        } else if track.is_none() && close.is_none() {
+            close = Some(left);
+        } else if track == title && theme.is_none() {
+            theme = Some(left);
+        }
+        if done {
+            break;
+        }
+    }
+    eprintln!("[ran] ramp {ramp:?}, close {close:?} from {last:?}, theme {theme:?}");
+    assert!(ramp.is_some_and(|r| (247..=251).contains(&r)), "{ramp:?}");
+    assert_eq!(close, Some(174));
+    assert!(last.is_some_and(|v| (25..=37).contains(&v)), "{last:?}");
+    assert_eq!(theme, Some(45));
+    assert_eq!(playing(&s).0, title, "the theme plays on into the title");
+}

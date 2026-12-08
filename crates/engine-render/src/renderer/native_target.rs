@@ -116,6 +116,16 @@ pub(crate) fn native_present_rect(sw: u32, sh: u32, nw: u32, nh: u32) -> (f32, f
     (x, y, w, h)
 }
 
+/// The inverse of [`native_present_rect`]: window pixel `(x, y)` in the
+/// pixels of the `(nw, nh)` frame shown on an `(sw, sh)` surface.
+fn window_to_native((x, y): (f64, f64), (sw, sh): (u32, u32), (nw, nh): (u32, u32)) -> (f64, f64) {
+    let (rx, ry, rw, rh) = native_present_rect(sw, sh, nw, nh);
+    (
+        (x - f64::from(rx)) * f64::from(nw) / f64::from(rw.max(1.0)),
+        (y - f64::from(ry)) * f64::from(nh) / f64::from(rh.max(1.0)),
+    )
+}
+
 impl Renderer {
     /// Draw every frame at a native `(width, height)` target and present it
     /// with a nearest-neighbour integer upscale (`Some`), or straight onto
@@ -142,6 +152,17 @@ impl Renderer {
     /// The window surface's own size, whatever the frame is drawn at.
     pub fn presented_size(&self) -> (u32, u32) {
         (self.config.width, self.config.height)
+    }
+
+    /// Where window pixel `(x, y)` falls on the frame, in the pixels the
+    /// frame's passes draw at: a click on the window, as a place in the
+    /// picture. Outside the presented rect it runs past the frame's edges.
+    pub fn window_to_frame(&self, (x, y): (f64, f64)) -> (f64, f64) {
+        let Some((nw, nh)) = self.native_resolution() else {
+            return (x, y);
+        };
+        let (sw, sh) = self.presented_size();
+        window_to_native((x, y), (sw, sh), (nw, nh))
     }
 
     /// The size every pass of a frame draws at: the native target's when
@@ -386,7 +407,17 @@ impl Renderer {
 
 #[cfg(test)]
 mod tests {
-    use super::{fill_target_for, native_present_rect};
+    use super::{fill_target_for, native_present_rect, window_to_native};
+
+    #[test]
+    fn a_window_point_lands_on_the_frame_pixel_shown_there() {
+        // 1440x1080 shows the frame at 4x with an 80 / 60 px border.
+        let at = |x, y| window_to_native((x, y), (1440, 1080), (320, 240));
+        assert_eq!(at(80.0, 60.0), (0.0, 0.0));
+        assert_eq!(at(84.0, 68.0), (1.0, 2.0));
+        assert_eq!(at(1360.0, 1020.0), (320.0, 240.0));
+        assert!(at(0.0, 0.0).0 < 0.0, "the border is off the frame");
+    }
 
     #[test]
     fn a_window_just_short_of_a_step_draws_at_it() {

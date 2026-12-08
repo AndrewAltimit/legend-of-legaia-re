@@ -164,6 +164,7 @@ validate` name it as a warning (`wide_large.battle.rules[0].scal`). How the pres
 | `snap` | rule | none | Stand the elements this many pixels from the top or bottom edge (with `v = "top"` / `"bottom"`) |
 | `scale` | rule | `1` | Scale about the anchor |
 | `keep` | rule | none | `[x, y, w, h]` kept inside the screen in place of what is drawn, for windows that slide in pieces |
+| `fit` | rule | `false` | Draw at the original scale where the kept box does not fit the screen's height at `scale` |
 
 ```toml
 # The battle HUD down the left edge in Wide Large.

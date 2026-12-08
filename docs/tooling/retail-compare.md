@@ -215,10 +215,13 @@ its drift, and the capture's own pairs in the trace.
 ## The ratchet
 
 `scripts/ci/retail-compare-baseline.json` holds, per state label, each
-measured channel's score, plus every state's class. The test
+measured channel's score, plus every state's class, plus (in `pixels`) each
+scored frame's [`exact`](#the-pixel-scores). The test
 `retail_compare_corpus` re-runs the corpus and fails when any state's
 channel falls more than `0.0005` (the JSON round-trip slack) below its
-baselined score, when a baselined channel of a state the run did seed goes
+baselined score, when a frame's `exact` falls more than `0.002`
+(`PIXEL_RATCHET_MARGIN`, `143` pixels) below its own, when a frame that was
+identical to retail's loses a single pixel, when a baselined channel of a state the run did seed goes
 unmeasured, when a seedable state fails to seed, or when no state is seeded
 at all. A rise is allowed and is folded in
 by a reviewed `--bless`. A bless merges into the existing file: a state
@@ -640,7 +643,7 @@ engine verdict:
   `World::seed_placement_tilt`). The party in `juui1` sways on looping
   streams that the gate meets out of phase: the replay drew Vahn rolled
   `-137` and Noa `-251` where retail held them upright, and Gala upright where
-  retail's `16 00 00 3C 00` had just begun her `-20` to `0` ramp. With the
+  retail's `16 00 00 3C 00` had just begun his `-20` to `0` ramp. With the
   angles seated, `juui1_vortex_tunnel` goes from `image` `.958` to `1.000`
   and `juui1_vortex_entry` from `.970` to `.981`.
   The field menu lock is the same kind of history. A record raises it with
@@ -758,6 +761,15 @@ engine verdict:
     and the cell goes black between. The RAM and the older buffer both hold
     a black tick, while the frame on screen is lit at the hue one step below
     the record's.
+
+  A cycler that follows another is read off its leader (`slot_cell_displayed`).
+  The leader saves its adds into an actor slot on every run (`2F 27 slot`,
+  `0x801D42A8`), and a follower's loop loads them back with its own S and V
+  scales (`2F 28 slot sy sz`, `0x801D42D8`), an optional `2D` and a `09 0`
+  wait. The follower copies the leader's run of its own pass when it ticks
+  after the leader, the run before when it ticks ahead of it. `koin3`'s hall
+  walls `(128, 508)` carry a quarter of the leader `(16, 507)`'s strobe: V `-13`
+  in the RAM of `koin3_disco_king_points_box`, `-50` on its screen.
 
   A cycler neither rule reads (any other `0x2F` op, a branch its flag takes,
   a counted loop) falls
@@ -966,6 +978,13 @@ engine verdict:
   ticks, so the rotations it fired over the last two game frames are
   undone (`scroll_fires_within`, `unrotate_rect`). `jouine`'s two flesh
   columns, period `2` on a step-`3` frame, fire every tick.
+
+  A flipbook's target goes the same way (`retail_flipbook_rects`): a part
+  idling in a loop of `MoveImage` copies (op `0x40`) and waits alone. Which strip
+  frame the target holds is time since the entry. The displayed frame sampled
+  the last copy its own pass made, two ticks before the RAM's, and that copy's
+  source still stands in VRAM. `koin3` turns six frames onto `(704, 256)`, one a
+  pass.
 
   A program that switched its rates inside those two frames rolled the
   frame before the switch at the old ones. The dance hall's top drum,
@@ -2056,6 +2075,14 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   the loop's passes since backed Cort off his target: `(-201, 530)`
   displayed against `(-206, 546)` live (`image` `.870` to `.957`). The
   `10`-unit yaw its child peaked on past the walk back was that body.
+- **The struck body.** A hit's push carries its target through its reaction,
+  and the ground snap stands it on the body pair, from which the child takes
+  the live pair by the centroid of its own pose. A frame of the reaction off
+  retail's puts the whole body off with it. The target therefore takes the
+  ring's displayed pair as well, after the alignment, in the strike loop and
+  in a monster special's `0x2B..=0x2D` (`RetailBattle::displayed_target_seat`).
+  `battle_melee_hit_spark` reads `.977` to `.999`, `battle_deene_lapis_strike`
+  `.979` to `1.000`, `battle_noaru_slippery_v2_strike` `.986` to `.998`.
 - **After-image ghosts on the displayed frame.** The ghost walk
   ([`FUN_80049348`](../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348))
   re-poses each ghost from the history ring's cursor `+0x17A` and live pair
@@ -2133,8 +2160,11 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   (`0x8004AA04`), and with neutral lanes that is the body's own colour, so a far
   body draws undimmed. When the flash fired is the replay's own timing, so a
   party seat in that phase (`+0x21C == 0`, `+0x04` neutral) takes its blend,
-  less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend`,
-  `World::seat_battle_tint_blend`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
+  less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend[:lanes]`,
+  `World::seat_battle_tint_blend`). Before that the lanes ease home by `8` a
+  vsync under the stamped blend, and a seat still easing takes them taken back
+  the same way: `battle_menu_rugi_barra_retail`'s Vahn glows yellow at
+  `743 / 743 / 280` of a stamp `1023 / 1023 / 0`. `taiku_topaz_pre_hyper_heal` holds `0x17C0`
   on all three seats and reads `.991` to `1.0`, `rugi_berserker_3_pre_spore_gas`
   `.994` to `1.0`. On `battle_taiku_topaz_hyper_heal_mid_cast` (`.988` to `.977`)
   retail draws far Vahn with the near-camera ghost's mode bits, which the
@@ -4105,6 +4135,17 @@ backdrop weight `576` agreeing), where the replay, its wait `36` passes longer,
 had sat on the floor `0x20` and drew the ground at half retail's brightness
 (`image` `.703` to `1.000`).
 
+Every other action capture reads both off the same clocks. While the latch is up
+`FUN_80050120` raises the weight `64` and lowers the base `8` a vsync from one
+start (`0x80050600..0x80050714`), so a weight short of its ceiling counts the
+vsyncs since, and the base must agree with it
+(`RetailBattle::displayed_dim_vsyncs`). The displayed frame stood the display lag
+less: `battle_jou_vera_v3_heal_mid_cast` holds weight `960` and base `0x20`, and
+shows `0x38`. With the latch down the base climbs `2` a vsync
+(`0x80050714..0x8005075C`), so the frame on screen was darker (`koru_pre_*`: `0x44`
+in RAM, `0x38` on screen). Most of these are one 5-bit step over the ground, which
+only the `exact` share sees.
+
 A capture past the band's start read its counter that many ticks into `0x70`
 too, so for a `0x70` gate the hold stands short of retail's counter by the
 module ticks the band takes to reach the gate's arm and countdown
@@ -4338,8 +4379,11 @@ vsync, so each kind of capture adds the clock that places it inside:
 | PROT 0903 countdown arms (`1..=10`) | module countdown word `0x801F7960`, draining `scalar` a vsync (`ModuleCamState::countdown`) | `c<count>` |
 | Done band `0x51` / `0x52` | hold countdown `ctx[+0x6D8]` (the pad-driven plan's `DoneHold`): `0x3C` frames, or `0x96` behind a magic level-up banner | `d<timer>` |
 | `0x35` / `0x36` under a ported pacing director | module phase byte `ctx[+0x279]` (`PhaseGate::module_phase`) | `m<phase>` |
-| On a module's stream-poll arm (`cast_module_camera::stream_poll_arm`: PROT 0910 / 0913 arm 2) | none: the engine's tick on the arm is the frame (`PhaseGate::stream_wait`) | `m<phase>,s` |
+| On a module's stream-poll arm (`cast_module_camera::stream_poll_arm`: PROT 0910 / 0913 arm 2) | the band's word where the pacer ring still holds its opening, the engine waiting out its own drive's read on the arm (`nova_summon_mid_cast` `exact` `.999`, `.562` on the arm's first tick); else the engine's tick on the arm (`PhaseGate::stream_wait`) | `m<phase>,s` |
 | On a module's side-band wait arm (`cast_module_camera::sideband_wait_arm`: PROT 0930 arm 2) | the flash's age, with the engine's arm held busy until it gets there (`PhaseGate::sideband_wait`, `steer`) | `m<phase>,h` |
+| `0x35` with the band's opening still in the pacer ring | the passes' own steps since the opening (`PhaseGate::band_steps`), and for the displayed frame the band's word two passes back (`PhaseGate::band_word`) | `b<steps>,w<word>` |
+| `0x35` no older than the display lag | neither arm nor wait: the screen still shows the white the band opens on | - |
+| `0x33` / `0x34` on the invoke clip | the close-up's yaw less twice its accumulator, aligned within a unit (`PhaseGate::yaw_trail`) | `t<trail>` |
 
 Notes on the rows:
 
@@ -4755,7 +4799,10 @@ The engine's is the frame the stream word `DAT_801CAD90` names, through
 on screen (`3` frames at most, the best taken and named in the detail). A tie
 on `within` goes to the smaller `mae`: on a low-detail fade every candidate
 scores `1.000`, and the earliest of them is a step of the fade brighter than
-the frame retail showed (`movie_mv2_t900_retail`).
+the frame retail showed (`movie_mv2_t900_retail`). A PCSX-Redux capture is decoded
+with that emulator's MDEC arithmetic (`psx_mdec::set_pcsx_arithmetic`: a fixed-point
+AAN transform, the pixel rounded once), and both movie stills then match it on
+every 24-bit byte.
 [`autorun_movie_state.lua`](../../scripts/pcsx-redux/autorun_movie_state.lua) makes
 these states with op `4C E2`'s two stores.
 
@@ -4789,6 +4836,9 @@ builds stands on retail's symbols, and the frame needs no seat. It reads `1.000`
   departure scene the mode-24 init backed up (`_DAT_8007BAC4`). State `0xB`, the
   fade in front of it, still shows what stood before: `minigame_fishing_retail_ready`
   is parked there on the rod and water of an earlier cast, and stays unseeded.
+  The pond's swell is a clock of the frames since the venue opened, so the child
+  takes its angle (`LEGAIA_DIAG_FISHING_SWELL`): `0x801D9118` less three passes'
+  steps, the display lag's two and the one `FUN_801D03B0` adds after it stores.
 - **The fishing hub's screens**: the help pages (`0x65` / `0x66`, hub row 1),
   the tackle list (`0x6E`, row 2) and the prize exchange's list, quantity
   picker and confirm (`0x78..=0x7A`, row 3), read off the hub menu's cursor
@@ -5075,17 +5125,22 @@ scale `s` of the stage (engine row `s * y` is retail row `y`), whose top
 `224 * s` rows are box-filtered down by `s`; those modes are the
 [smoke tier](#the-smoke-tier), never the score.
 
-Two numbers per state:
+Four numbers per state:
 
-- `mae` - mean absolute error per channel per pixel, 8-bit units;
 - `within` - the fraction of `8 x 8` blocks whose mean colour is within
-  `24` of retail's on every channel. This is the score.
+  `24` of retail's on every channel. This is the `image` score;
+- `exact` - the fraction of pixels identical to retail's, compared as the 15-bit
+  words the framebuffer holds;
+- `step` - the fraction of pixels within one 5-bit step on every channel;
+- `mae` - mean absolute error per channel per pixel, 8-bit units.
 
-Block means rather than pixels: even at the native size a per-pixel test
-would mostly score dither phase, a texel rounding on one capture's emulator
-and the last sub-pixel of an edge. A block test moves on wrong camera,
-missing or extra geometry, wrong CLUTs and wrong overlays, and not on
-rasteriser noise. A retail frame whose mean luma is below `8` - a fade - is not scored:
+**An `image` of `1.000` is not an identical frame.** It says that no block of the
+picture is visibly the wrong colour. A block test moves on wrong camera,
+missing or extra geometry, wrong CLUTs and wrong overlays, which is what it is
+for: ranking states by what a player would notice. It does not move on a
+texture sampled a texel off, an edge a pixel out or a limb a pass early, and a
+frame can score `1.000` with half its pixels different. `exact` is the number
+that says identical ([below](#the-pixel-scores)). A retail frame whose mean luma is below `8` - a fade - is not scored:
 a dark engine frame would match it and say nothing about the scene.
 
 The engine frame comes from `play-window` run as a child in a scratch
@@ -5107,6 +5162,45 @@ moved with machine load, which is what made image runs load-sensitive.
 The report writes `retail | engine | |diff|` side by side for every scored
 state. **Those PNGs are retail pixels**; the report directory must stay
 gitignored (`captures/` is).
+
+### The pixel scores
+
+`exact` and `step` ask the stricter question, and for them the floor is zero
+loss. A save state holds the ordering table and the frame, so retail's own
+packets can be drawn again under the rules of the GPU that drew them. Where the
+state still holds the displayed frame's table, that raster reproduces the
+frame to the last pixel on both emulators (`karisto_overworld_resident` on
+Mednafen, `map03_field_door_hop` on PCSX-Redux). So there is no rasteriser noise
+to forgive, and a pixel that differs is one of two things:
+
+- **the engine's**: a vertex, a texel, a colour or a draw retail did not have;
+- **the seat's**: the state is drawn a pass early or late, so a walking NPC, a
+  scrolling fog sheet or a clip stands on another frame. Most battle states
+  hold a later table than the frame on screen, and there this share cannot be
+  told from the first by the state alone.
+
+The two emulators need their own rules, since each departs from the other by
+more than a pixel of noise:
+
+| | Console (Mednafen) | PCSX-Redux software GPU |
+|---|---|---|
+| Interpolated colour | rounded (starts half a unit up) | truncated |
+| Interpolated texel | rounded | truncated, at the pixel centre along the row |
+| Gradients | 12-bit quotients, truncated, stepped from one corner | 16.16 down the left edge, then along the row |
+| Flat textured quad | two triangles | one polygon walked along its outline |
+| Dither table | `-4..3` | `0..7` |
+| What dithers | Gouraud and texture-blended polygons | Gouraud polygons only |
+| A textured semi-transparent foreground | dithered to 5 bits, then blended | blended in 8 bits, then dithered |
+
+The report's table gives both scores per class and emulator. Read the two
+together: a high `step` under a low `exact` is colour arithmetic or a light
+level one unit off; a low `step` is texels or geometry out of place.
+
+A reading order for a low `exact`: the third panel of the side-by-side PNG. A
+difference along outlines is a vertex a pixel off, speckle inside one polygon is
+a texel or colour rule, a flat region is a level or a blend, a doubled figure is
+the seat's pass. `ot-raster.py --rule console` or `--rule pcsx` then draws
+retail's packets alone, to say which side of the difference is the engine's.
 
 ### The smoke tier
 
@@ -5226,6 +5320,10 @@ surface the window manager resized off `960 x 720` still compares the
 picture.
 
 ### One binary, one frame
+
+The pixel ratchet's margin is not for noise between runs, which is nil on one
+machine. It covers another GPU's float rounding, which can move a vertex that
+lands on a pixel boundary and with it one polygon's edge.
 
 A gated child is tick-locked and every seed is an environment variable, so
 two runs of one binary on one state produce the same PNG byte for byte. When
@@ -5356,7 +5454,8 @@ the parent runs the child again with `LEGAIA_DIAG_CAPTURE_TICK` set to it.
 The child is tick-locked, so the re-run walks the same frames. A party seat's
 clip-age gate and every capture-band hold take it, and a monster's
 magic-band clip age takes it where the gate shows another shot
-([below](#a-shot-armed-after-the-displayed-frame)). A results frame opened
+([below](#a-shot-armed-after-the-displayed-frame)). A load-window capture takes
+it too (`SpanGate::Loading`, [the victory camera](../subsystems/battle-round-loop.md#the-victory-camera)). A results frame opened
 inside the lag (`SpanGate::Results` with its hold `gp+0xA54` under the lag,
 `RetailBattle::results_opened_inside_lag`) takes it across the entry: the RAM
 has opened the report or loss window and dismissed the HUD, while the screen
@@ -5466,6 +5565,12 @@ twelve units round of the RAM's yaw on screen, not eight: `.954` to `.994`;
 orbit. The engine's camera does not double the opening pass: its action SM
 enters `0x00` for every actor's arm, not once a round, so the edge it sees is not
 the round's.
+
+Neither rule holds while the last action's framing still walks the yaw. A tween
+table whose yaw record has an increment and a gap is `FUN_8002149C`'s to move, so
+the displayed yaw is where the table walks back to (`RetailBattle::open_yaw_walk`).
+The arm's own turn stood one or two units off it, which `image` does not see:
+`teien_berserker_pre_spore_gas` goes from `.804` of its pixels identical to `.997`.
 
 **A component that landed on the RAM's pass.** The magic band's framings
 (`0x29..0x2E`, `FUN_801DC0A0` case `0xA` and its group shot) re-arm the table
@@ -5624,13 +5729,10 @@ base). Split consumer by consumer on the clamped states, that lag is the only
 reader that moves a monster cast:
 `battle_noaru_songi_genocidal_cannon_mid_cast` `.973` to `1.000` and
 `battle_jou_aluru_v3_aluru_cannon_mid_cast` `.938` to `.950` (ambient base
-`112` to `128`) on a retake of eight vsyncs. A party action keeps six:
-`battle_jou_party_vahn_chain_late`, whose film ran its displayed passes `4, 3`,
-falls `.957` to `.939` on eight. The stored frame step, the popup, spirit and
+`112` to `128`) on a retake of eight vsyncs. The stored frame step, the popup, spirit and
 HUD-glide lags, the fade lags and the camera's own step readers move nothing
-above `.002` either way, and the party hit-spark walk-back
-(`retail_action_fx_parts`) stays on the history's lag
-(`battle_jou_cort_181_strike` `.963` to `.961` on the bytes).
+above `.002` either way. Where the bodies' rings name the passes, the lag is
+theirs ([below](#the-bodies-name-the-passes)).
 
 The battle half still keeps the history's rung in `frame_step` itself, and
 not for want of a step: everything else that reads it measured both ways.
@@ -5653,12 +5755,21 @@ and the slot-B part seeds take the history's per-pass steps unconfirmed
 (`pass_steps`): a glide record steps by its pass's own step, and
 `zeto_call_wave_mid_cast`'s message bar shows it - elapsed `11` in the RAM,
 `7` in the older table (the bar's frame top at `y = 208`), `3` on screen
-(`y = 219`), where twice the history's step-`3` word would seat `5`. The display lag in vsyncs
-(`display_lag_vsyncs`) stays two of the history's step: as the confirmed
-passes' sum it moves the part seeds it drives both ways
-(`delilas_gi_spirit_streaks_v2` `0.956` to `0.988`, its sparkles thinned to
-retail's, against `delilas_gi_spirit_distortion_v3` `0.889` to `0.864` and
-`gimard_burning_attack` `0.817` to `0.808`). An older table that fits a large
+(`y = 219`), where twice the history's step-`3` word would seat `5`.
+
+<a id="the-bodies-name-the-passes"></a>
+
+**The bodies name the passes.** The anim tick keeps each body's cursor in a ring
+of one slot a pass (`+0x17A`), and a pass moves it `(step * speed * rate) >> 1`
+(the entry's `+0x78`, the body's `+0x21D`). Slot `k` less slot `k + 1` is
+therefore the step of that pass, whatever the duration history says: it stores
+a step-`4` pass as the clamp `0x2BC`, under the `3` rung. In a battle the display lag in vsyncs
+(`display_lag_vsyncs`) is the sum of the two newest (`body_ring_steps`), and two
+of the history's step where no ring answers: a slot that changed clip, wrapped
+or stood still says nothing, and bodies that disagree leave it to the history.
+`battle_menu_rugi_barra_retail` reads `3` off the history and `4`, `4` off all
+six bodies; its heal pillars and rings stand on the screen's at eight vsyncs.
+Grade `disassembly` + `capture`. An older table that fits a large
 step is not proof of the step either: `nivora_duel_pre_plasma_strike` and
 `rim_elm_gimard_seru_capture_before` have unclamped histories of step `2`, yet
 their floor fits the one-pass walk-back best at `4`, so the table moved more
@@ -5925,7 +6036,7 @@ The walker tasks name both frames without the heading: `battle_kor_shade_strike`
 Grade `capture`.
 
 The body's own heading follows the same two laws. A capture on the strike loop's first passes, its stream cursor `ctx[+0x15]` still `0`, shows a frame two passes back whose clip-record slot can still hold the monster's walk entry: that pass ran the approach, which bears off the target's **live** pair, and the RAM's heading is the loop's, off its **body** pair.
-The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off her live pair `(0, 0)` (`image` `.963` to `.997`);
+The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off his live pair `(0, 0)` (`image` `.963` to `.997`);
 `battle_garmel_vera_v2_strike` `.985` to `1.000`, `battle_garmel_zeto_strike` and `battle_jou_mad_golem_forced_strike` `.990` to `1.000`, `battle_map02_death_wings_strike` `.994` to `1.000`. A later swing's walk entry is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading. Grade `disassembly` for the laws, `capture` for the slot.
 
 The strike loop re-arms case 7 on the walker's re-arm law every pass, as the magic band re-arms case `0xA`, so its oldest pass carries the second root to the image child too (`displayed_cam_live_alt`), and the child takes it only where its own forward replay lands there (`pick_displayed_roots`). A seated strike replay rarely walks retail's sweep: `battle_vozz_mushrin_strike`'s upper root is yaw `700`, where a sweep reads best, but its replay's gate stands `33` units off the RAM's and names neither root, and `battle_stone_zenoir_v2_strike`'s (`705`) lands three hundred units off both.
@@ -6432,7 +6543,7 @@ A capture taken in the first passes of a short walk-in holds them still on the m
 the frame on screen drew them two ring slots back. Beside the camera that is a long way:
 `battle_rikuroa_party_vahn_chain_open`'s second monster, whose ghosted wing panels are the
 purple band, steps `(14, -8)` a pass, and `battle_ropeway_party_noa_sonic_javelin_open`'s
-Gala `(18, 14)`, her ghost the translucent figure across the left of the frame.
+Gala `(18, 14)`, his ghost the translucent figure across the left of the frame.
 
 So while the countdown is above zero the image child stands each bystander whose ring
 moved on the displayed frame's pair (`RetailBattle::engine_image_displayed_bystanders`,
@@ -7274,10 +7385,14 @@ each record's captured model (`retail_object_models`,
 model, not the RAM's. A swap runs without a yield and the `0x05` wait after it
 adds the frame step to its cursor `+0x8B` on the swap's own tick, so a cursor
 spent back over the recent steps in two ticks or fewer dates a swap newer than
-the frame on screen, which still shows the swap before it. On
-`koin3_disco_king_talk_open` two panels sit three vsyncs past their swap at
-step `3`, and the globe retail shows behind the Disco King reads `.941` to
-`.976` seeded on the swap before. The dance floor's
+the frame on screen, which still shows the swap before it. A wait that runs
+out clears the cursor, steps over itself and yields ahead of the next swap
+(`0x800388AC..0x800388C0`), so a cursor of `0` past a `0x05` dates the swap by
+the whole wait. Two of the panels swap every six vsyncs, two passes at step `3`,
+so they are caught there on both Disco King states: `koin3_disco_king_talk_open`
+reads `.991` to `1.000`, and `koin3_disco_king_points_box` `.983` to `.998` with the
+walls' strobe above. The hall's beams are not part of it: they are placed
+objects on clip `2`, all on one cursor, and stand on retail's frame. The dance floor's
 palette cells are on the strobe the photosensitivity section describes
 ([field-ambient-fx](../subsystems/field-ambient-fx.md#photosensitivity-guard)),
 re-keyed every game tick.
@@ -8154,6 +8269,9 @@ every pass, so it moves with the phase of both clips):
   the last camera step to retail's. The pitch ramp `ctx[+0x26E]` runs beside
   the accumulator until its cap and is carried with it, which is what pitches
   an early `0x33` capture (`theeder`, two frames of ramp short without it).
+  The close-up's yaw keeps a constant off its law, a unit more or less by where
+  the idle orbit stood at the dispatch, and takes the state's the same way
+  (`orb_summon_mid_cast` `exact` `.898` without it, `1.000` with it).
   A gap wider than one three-vsync pass (`24`) is left for the channel to
   read. The image gate takes the display
   lag off the value, as it does off the flash's age. With it the summon

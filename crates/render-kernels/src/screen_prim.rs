@@ -906,6 +906,62 @@ pub struct ScreenVertex {
     pub depth: f32,
 }
 
+/// One quad's packet as its four corners share it, for PSX mode on the native
+/// target: the fragment runs the GPU's integer interpolation over it, where the
+/// host's float varyings land a hair either side of a texel or colour step the
+/// packet puts exactly on a pixel. A cast backdrop drawn as one-line strips
+/// at one texel a pixel read whole rows a texel off that way.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct QuadPacket {
+    /// Screen columns and rows, whole stage pixels, packet order.
+    pub x: [i16; 4],
+    pub y: [i16; 4],
+    pub u: [u8; 4],
+    pub v: [u8; 4],
+    /// The corner colour bytes, by channel.
+    pub r: [u8; 4],
+    pub g: [u8; 4],
+    pub b: [u8; 4],
+    /// `4` for a whole packet, `0` for a quad with none (a corner the
+    /// widened view put between pixels): the host's interpolation stands.
+    pub n: u32,
+}
+
+/// Byte stride of a [`QuadPacket`].
+pub const QUAD_PACKET_STRIDE: u64 = std::mem::size_of::<QuadPacket>() as u64;
+
+/// The packet of one built quad (four vertices in packet order, ahead of any
+/// host's pixel-centre move) on a `w x h` stage.
+pub fn quad_packet(quad: &[ScreenVertex], w: u32, h: u32) -> QuadPacket {
+    let mut out = QuadPacket::default();
+    let [a, b, c, d] = quad else {
+        return out;
+    };
+    let one = if a.flags & FLAG_TEXTURED != 0 {
+        128.0
+    } else {
+        255.0
+    };
+    for (i, q) in [a, b, c, d].into_iter().enumerate() {
+        let x = (q.pos[0] + 1.0) * 0.5 * w as f32;
+        let y = (1.0 - q.pos[1]) * 0.5 * h as f32;
+        if (x - x.round()).abs() > 0.01 || (y - y.round()).abs() > 0.01 {
+            return QuadPacket::default();
+        }
+        out.x[i] = x.round() as i16;
+        out.y[i] = y.round() as i16;
+        out.u[i] = q.uv[0] as u8;
+        out.v[i] = q.uv[1] as u8;
+        let byte = |c: f32| (c * one).round().clamp(0.0, 255.0) as u8;
+        out.r[i] = byte(q.color[0]);
+        out.g[i] = byte(q.color[1]);
+        out.b[i] = byte(q.color[2]);
+    }
+    out.n = 4;
+    out
+}
+
 /// Byte stride of [`ScreenVertex`] in a host vertex buffer.
 pub const SCREEN_VERTEX_STRIDE: u64 = std::mem::size_of::<ScreenVertex>() as u64;
 
@@ -939,6 +995,21 @@ pub const FLAG_DEPTH_TESTED: u32 = 2;
 /// `POLY_FT4` can be walked whole, which only an emulator's texel rule tells
 /// apart (`PsxTexelRule::PcsxRedux` in `engine-render`).
 pub const FLAG_GOURAUD: u32 = 4;
+/// `flags` bit set on a flat textured quad linked behind the 2D chrome
+/// (bucket [`CHROME_OT_BUCKETS`] and up): a `POLY_FT4` drawn while the draw
+/// mode's dither is up. The console dithers every texture-blended polygon,
+/// flat or Gouraud, so PSX mode's console rule reads it; the chrome's own
+/// draw-mode packets lower the bit ahead of buckets `0` and `1`.
+pub const FLAG_BLENDED_POLY: u32 = 8;
+/// The ordering-table buckets the 2D chrome links in, behind a draw-mode
+/// packet that lowers the dither bit: retail's `0` and `1`, and the one the
+/// port stands a window box in to keep it behind its own words.
+pub const CHROME_OT_BUCKETS: u32 = 3;
+/// `flags` bit set on a Gouraud quad linked with the 2D chrome: drawn behind
+/// that packet, so neither dither table reaches it (the slot machine's rules
+/// page fills its window with `POLY_GT4` tiles in bucket `1`, behind
+/// `0xE100001E`).
+pub const FLAG_CHROME: u32 = 16;
 /// `flags` bit PSX mode stamps on every vertex: the blend passes run the
 /// GPU's 5-bit arithmetic ([`psx_rule_flags`]).
 pub const FLAG_PSX_BLEND: u32 = 0x100;
@@ -979,12 +1050,24 @@ pub fn psx_rule_flags(rule: PsxScreenRule, dither: bool) -> u32 {
     }
 }
 
+/// A Gouraud quad's `flags` in ordering-table bucket `ot_index`.
+fn gouraud_flags(ot_index: u32) -> u32 {
+    if ot_index < CHROME_OT_BUCKETS {
+        FLAG_GOURAUD | FLAG_CHROME
+    } else {
+        FLAG_GOURAUD
+    }
+}
+
 /// Whether a vertex's opaque write takes the ordered dither: a Gouraud quad
-/// (`POLY_G4` / `POLY_GT4`) under either dither table. The shaders on both
-/// hosts (`opaque_out` natively, `opaqueOut` on the page) test the same two
-/// bits.
+/// (`POLY_G4` / `POLY_GT4`) behind the 2D chrome under either dither table,
+/// and under the console's a flat textured one too ([`FLAG_BLENDED_POLY`]).
+/// The shaders on both hosts (`opaque_out` natively, `opaqueOut` on the page)
+/// test the same bits.
 pub fn dithers_opaque_write(flags: u32) -> bool {
-    flags & FLAG_GOURAUD != 0 && flags & (FLAG_CONSOLE_DITHER | FLAG_PCSX_DITHER) != 0
+    flags & (FLAG_GOURAUD | FLAG_CHROME) == FLAG_GOURAUD
+        && flags & (FLAG_CONSOLE_DITHER | FLAG_PCSX_DITHER) != 0
+        || flags & FLAG_BLENDED_POLY != 0 && flags & FLAG_CONSOLE_DITHER != 0
 }
 
 /// One contiguous run of quads sharing a [`BlendClass`], expressed as an
@@ -1335,7 +1418,9 @@ fn push_prim(
                 None => [tex_mod_factor(q.color); 4],
             },
             if q.gouraud.is_some() {
-                FLAG_TEXTURED | FLAG_GOURAUD
+                FLAG_TEXTURED | gouraud_flags(q.ot_index)
+            } else if q.ot_index >= CHROME_OT_BUCKETS {
+                FLAG_TEXTURED | FLAG_BLENDED_POLY
             } else {
                 FLAG_TEXTURED
             },
@@ -1362,7 +1447,16 @@ fn push_prim(
                     Some(g) => std::array::from_fn(|i| corner(g[i])),
                     None => [flat_gpu_color(q.color); 4],
                 },
-                if q.gouraud.is_some() { FLAG_GOURAUD } else { 0 },
+                // A semi-transparent quad with no texture brings a draw mode of
+                // its own for the blend, and every Gouraud one on record keeps
+                // the dither up there, in the chrome buckets too: the attached
+                // lights (`0xE100023E`), the credits' fade bands
+                // (`0xE1000255`), the dialog fill.
+                match (q.gouraud.is_some(), q.semi_transparent) {
+                    (false, _) => 0,
+                    (true, true) => FLAG_GOURAUD,
+                    (true, false) => gouraud_flags(q.ot_index),
+                },
                 q.depth,
                 sw,
                 sh,
@@ -2160,7 +2254,7 @@ mod tests {
         assert_eq!(geo.runs[1].index_count, 6);
 
         let v0 = geo.vertices[0];
-        assert_eq!(v0.flags, FLAG_TEXTURED);
+        assert_eq!(v0.flags, FLAG_TEXTURED | FLAG_BLENDED_POLY);
         // Neutral 0x808080 modulation -> /128 factor of 1.0.
         assert_eq!(v0.color, [1.0, 1.0, 1.0, 1.0]);
 
@@ -2192,9 +2286,23 @@ mod tests {
             [10, 5, 20, 255],
             [10, 5, 20, 255],
         ];
-        let geo = build_geometry(&[quad(Some(g), 1), quad(None, 0)], 320, 240);
+        let geo = build_geometry(&[quad(Some(g), 900), quad(None, 0)], 320, 240);
         assert!(geo.vertices[..4].iter().all(|v| v.flags == FLAG_GOURAUD));
         assert!(geo.vertices[4..].iter().all(|v| v.flags == 0));
+        // Among the 2D chrome the draw mode's dither is down.
+        let geo = build_geometry(&[quad(Some(g), 1)], 320, 240);
+        let on = psx_rule_flags(PsxScreenRule::Gpu, true);
+        for v in &geo.vertices {
+            assert_eq!(v.flags, FLAG_GOURAUD | FLAG_CHROME);
+            assert!(!dithers_opaque_write(v.flags | on));
+        }
+        // A blended quad brings its own draw mode, dither up.
+        let ScreenPrim::Flat(mut q) = quad(Some(g), 1) else {
+            unreachable!()
+        };
+        q.semi_transparent = true;
+        let geo = build_geometry(&[ScreenPrim::Flat(q)], 320, 240);
+        assert!(geo.vertices.iter().all(|v| v.flags == FLAG_GOURAUD));
     }
 
     /// The rule bits each host stamps: the dither table only with the draw

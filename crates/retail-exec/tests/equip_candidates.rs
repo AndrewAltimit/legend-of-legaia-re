@@ -323,7 +323,9 @@ fn the_candidate_step_previews_and_commits_as_retail_does() {
         );
         let worn: [u8; 8] = std::array::from_fn(|i| cpu.mem.rd8(rec + 0x196 + i as u32));
         assert_eq!(
-            engine_equip_from_record(worn, ch as u8),
+            legaia_engine_battle::battle_stats::worn_from_record(engine_equip_from_record(
+                worn, ch as u8
+            )),
             session.record().equip,
             "{what}: worn"
         );

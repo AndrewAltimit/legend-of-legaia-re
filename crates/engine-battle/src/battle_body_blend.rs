@@ -19,6 +19,15 @@
 //!
 //! REF: FUN_80043390 (the ABE / ABR OR into each packet), FUN_8004DC68
 
+/// The `IR0` the prim leaves cue with for a draw's colour word and weight
+/// (`+0x74` / `+0x78`): `FUN_80043390` raises the weight's low bit whenever the
+/// word's mode byte is non-zero (`srl s7,a1,0x18` / `ori a2,a2,0x1`,
+/// `0x800433C0..0x800433CC`).
+// PORT: FUN_80043390 (the weight's low bit)
+pub fn draw_word_ir0(word: u32, weight: u16) -> u16 {
+    weight | u16::from(word >> 24 != 0)
+}
+
 /// The colour word's semi-transparency: `Some(abr)` when bit 31 (ABE) is
 /// set, with the ABR mode from bits 24..25; `None` for an opaque body.
 pub fn draw_colour_semi_mode(word: u32) -> Option<u8> {
@@ -66,10 +75,12 @@ pub fn draw_colour_flat_bank(word: u32) -> bool {
 
 /// Take a bank-2 body's packets for flat ones: drop the Gouraud packet-kind
 /// tag its TMD groups carry ([`legaia_tmd::mesh::TSB_GOURAUD_BIT`]), which
-/// the PCSX-Redux instrument dithers by.
+/// the PCSX-Redux instrument dithers by, and tag the quads `FT4`
+/// ([`legaia_tmd::mesh::TSB_FLAT_QUAD_BIT`], read on a quad alone), which it
+/// walks whole where it splits a `GT4`.
 pub fn apply_flat_bank(cba_tsb: &mut [[u16; 2]]) {
     for ct in cba_tsb {
-        ct[1] &= !legaia_tmd::mesh::TSB_GOURAUD_BIT;
+        ct[1] = (ct[1] & !legaia_tmd::mesh::TSB_GOURAUD_BIT) | legaia_tmd::mesh::TSB_FLAT_QUAD_BIT;
     }
 }
 
@@ -137,7 +148,8 @@ mod tests {
         let g = legaia_tmd::mesh::TSB_GOURAUD_BIT;
         let mut ct = [[0x7980, 0x8035 | g], [0x7980, 0x0015]];
         apply_flat_bank(&mut ct);
-        assert_eq!(ct, [[0x7980, 0x8035], [0x7980, 0x0015]]);
+        let q = legaia_tmd::mesh::TSB_FLAT_QUAD_BIT;
+        assert_eq!(ct, [[0x7980, 0x8035 | q], [0x7980, 0x0015 | q]]);
     }
 
     #[test]

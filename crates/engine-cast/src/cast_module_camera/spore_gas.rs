@@ -77,7 +77,6 @@ pub fn spore_gas_camera(
             tr_z: SPEED_SCALAR as i16,
             ..Default::default()
         });
-        arm.drift_first = true;
     }
     if (1..=4).contains(&phase) && st.countdown.drain_above(0) {
         arm.hold = true;
@@ -200,7 +199,6 @@ mod tests {
         let held = spore_gas_camera(&mut st, 4, seats());
         assert!(held.hold);
         assert_eq!(held.drift.map(|d| d.tr_z), Some(SPEED_SCALAR as i16));
-        assert!(held.drift_first);
         assert!(spore_gas_camera(&mut st, 2, seats()).drift.is_none());
     }
 

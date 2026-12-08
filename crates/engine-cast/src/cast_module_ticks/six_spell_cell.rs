@@ -352,7 +352,8 @@ pub fn power_charge_tick(ctx: &mut CastModuleCtx, caster: &mut CastActorState) -
     })
 }
 
-/// The three accessory slots PROT 0955's Void Accessories rolls between -
+/// The accessory slots PROT 0955's Void Accessories rolls between in the
+/// original game -
 /// `rand() % 3` at `0x801F6EBC` (magic `0x55555556`).
 pub const ACCESSORY_SLOTS: u8 = 3;
 
@@ -363,10 +364,16 @@ pub const ACCESSORY_SLOTS: u8 = 3;
 /// (`0x801F6EF8..0x801F6F24`).
 pub const ACCESSORY_SLOT_0: usize = 0x19B;
 
+/// The slot a Void Accessories draw picks of `slots`; `0` with none open.
+pub fn void_accessory_slot(roll: u32, slots: usize) -> u8 {
+    (roll % slots.max(1) as u32) as u8
+}
+
 /// What PROT 0955's Void Accessories arm decided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VoidAccessoriesOutcome {
-    /// The slot the `rand() % 3` picked, `0..=2`.
+    /// The slot the `rand() % 3` picked, `0..=2` (over the run's own slot
+    /// count when it differs).
     pub slot: u8,
     /// The accessory id lifted out of the record - `None` when the slot was
     /// empty or the second coin flip refused.
@@ -375,7 +382,10 @@ pub struct VoidAccessoriesOutcome {
 
 /// PROT 0955 (Void Accessories) tick body - action id `0x73`, 1840 B.
 ///
-/// Arms `0`, `1`, `2`, `3` and `4` (`0x801F6AB0..0x801F6B04`); victim
+/// Arms `0`, `1`, `2`, `3`, `4` and `0xFF` (`0x801F6AB0..0x801F6B04`): arm 4
+/// drains the countdown and stores `0xFF` (`0x801F70C8..0x801F70D0`), and the
+/// `0xFF` arm clears `ctx[+0x0D]` and the busy register a pass later
+/// (`0x801F70D4..0x801F7120`). Victim
 /// `s1 = actor_table[caster[+0x1DD]]`, and its **character** id comes from
 /// `0x8007BD10[victim_seat]`.
 ///
@@ -399,6 +409,10 @@ pub struct VoidAccessoriesOutcome {
 /// commit runs, which is why the passive the accessory granted disappears
 /// with it.
 ///
+/// `accessories` is the victim's worn accessory slots: retail's three
+/// ([`ACCESSORY_SLOTS`]), or a run rule's own count, none included, where the
+/// spell finds nothing.
+///
 /// `rolls` carries the two `FUN_80056798` draws in order, so the caller keeps
 /// retail's RNG cursor. Returns the outcome for the host to apply to its own
 /// save record.
@@ -409,15 +423,15 @@ pub struct VoidAccessoriesOutcome {
 pub fn void_accessories_tick(
     ctx: &mut CastModuleCtx,
     victim: &mut CastActorState,
-    accessories: [u8; ACCESSORY_SLOTS as usize],
+    accessories: &[u8],
     rolls: Option<(u32, u32)>,
 ) -> (CastTickStep, Option<VoidAccessoriesOutcome>) {
     let mut outcome = None;
     let step = run_tick_latched(ctx, |c| match c.phase {
         3 => {
             if let Some((slot_roll, keep_roll)) = rolls {
-                let slot = (slot_roll % u32::from(ACCESSORY_SLOTS)) as u8;
-                let id = accessories[slot as usize];
+                let slot = void_accessory_slot(slot_roll, accessories.len());
+                let id = accessories.get(usize::from(slot)).copied().unwrap_or(0);
                 let voided = (id != 0 && keep_roll & 1 == 0).then_some(id);
                 if voided.is_some() {
                     let knockdown = victim.knockdown_anim;
@@ -428,6 +442,10 @@ pub fn void_accessories_tick(
             CastArmStep::Advance
         }
         4 => {
+            c.phase = CHOREOGRAPHY_DONE_PHASE;
+            CastArmStep::Hold
+        }
+        CHOREOGRAPHY_DONE_PHASE => {
             c.ctx_0d = 0;
             CastArmStep::Finish
         }

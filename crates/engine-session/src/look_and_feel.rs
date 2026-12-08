@@ -22,9 +22,11 @@ use legaia_engine_menus::options::OptionsState;
 pub enum LookAndFeel {
     /// Every row the preset speaks for at its first-start value.
     Enhanced,
-    /// The retail-faithful switch on (the rows under it keep their values).
+    /// As on a PlayStation: the retail-faithful switch (*No enhancements*)
+    /// and the PlayStation's rasterisation (*PlayStation pixel look*), both
+    /// on. The rows under them keep their values.
     Original,
-    /// Any other mix.
+    /// Any other mix, *No enhancements* over the sharp picture among them.
     Custom,
 }
 
@@ -55,6 +57,7 @@ fn look_options(
     (bool, String, bool, bool, bool, bool, bool),
     (
         legaia_engine_camera::camera_distance::CameraDistance,
+        bool,
         bool,
         bool,
         bool,
@@ -90,6 +93,7 @@ fn look_options(
             o.reduce_flashing,
             o.retail_view_window,
             o.retail_static_window,
+            o.cast_speed_controls,
         ),
         (
             o.view_aspect,
@@ -111,8 +115,11 @@ fn look_options(
 /// and `switches` (the remembered launch switches) add up to. Every
 /// [`PersistedSwitches`] field but `retail` is a preset row.
 pub fn look_and_feel(opts: &OptionsState, switches: &PersistedSwitches) -> LookAndFeel {
-    if switches.retail {
+    if switches.retail && switches.psx_render {
         return LookAndFeel::Original;
+    }
+    if switches.retail {
+        return LookAndFeel::Custom;
     }
     let rows_default = look_options(opts) == look_options(&OptionsState::default())
         && *switches == PersistedSwitches::default();
@@ -127,7 +134,7 @@ pub fn look_and_feel(opts: &OptionsState, switches: &PersistedSwitches) -> LookA
 /// off again (rasterisation back off), the rows under it untouched. Returns
 /// whether Original now holds.
 pub fn toggle_original(switches: &mut PersistedSwitches) -> bool {
-    let on = !switches.retail;
+    let on = !(switches.retail && switches.psx_render);
     switches.retail = on;
     switches.psx_render = on;
     on
@@ -141,6 +148,7 @@ pub fn reset_to_enhanced(opts: &mut OptionsState, switches: &mut PersistedSwitch
     opts.reset_visual_enhancements();
     opts.precise_movement = d.precise_movement;
     opts.reduce_flashing = d.reduce_flashing;
+    opts.cast_speed_controls = d.cast_speed_controls;
     *switches = PersistedSwitches::default();
 }
 
@@ -176,6 +184,13 @@ mod tests {
             LookAndFeel::Custom,
             "the mix is kept"
         );
+        // No enhancements alone keeps the sharp picture, which Original does
+        // not: a mix of its own, and the step from it raises both.
+        s.retail = true;
+        assert_eq!(look_and_feel(&o, &s), LookAndFeel::Custom);
+        assert!(toggle_original(&mut s));
+        assert_eq!(look_and_feel(&o, &s), LookAndFeel::Original);
+        toggle_original(&mut s);
         s.smart_monsters = true;
         reset_to_enhanced(&mut o, &mut s);
         assert_eq!(look_and_feel(&o, &s), LookAndFeel::Enhanced);

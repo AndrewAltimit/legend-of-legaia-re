@@ -556,6 +556,49 @@ fn aluru_frames_the_victim_then_its_creature() {
     assert_eq!(arm4.focus[0], (half(sin) - i32::from(s.victim.x)) as i16);
 }
 
+/// Arm 15's cut frames the creature where its clip has carried it, not the
+/// seat arm 4 stood it on (the `0x8E` recording: focus `(11, -2763)` off a
+/// seat at `(30, -2307)`).
+#[test]
+fn aluru_cuts_on_the_creature_s_live_pair() {
+    let at = |x, z| ModuleSeat {
+        x,
+        y: 0,
+        z,
+        facing: 13,
+    };
+    let mut st = ModuleCamState {
+        creature: Some(at(30, -2307)),
+        creature_live: Some(at(11, -2763)),
+        ..Default::default()
+    };
+    let cut = aluru_direct(&mut st, 15, seats());
+    let mut d = cut;
+    for _ in 0..4 {
+        if d.shot.is_some() {
+            break;
+        }
+        d = aluru_direct(&mut st, 15, seats());
+    }
+    let shot = d.shot.expect("the spent word cuts");
+    assert_eq!((shot.focus[0], shot.focus[2]), (-11, 2763));
+}
+
+/// PROT 0910's arm 3 stands the creature's clip on its park frame on every
+/// pass, the one that leaves the arm included, and stores the node's radius.
+#[test]
+fn swordie_s_streak_arm_holds_the_creature_on_its_park_frame() {
+    let mut st = ModuleCamState::default();
+    for phase in [2, 3, 3, 3] {
+        st.creature_seek = None;
+        st.creature_radius = None;
+        swordie_direct(&mut st, phase, seats());
+        let want = (phase == 3).then_some(SWORDIE_STREAK_CURSOR);
+        assert_eq!(st.creature_seek, want, "arm {phase}");
+        assert_eq!(st.creature_radius.is_some(), phase == 3);
+    }
+}
+
 /// Aluru's chain reaches `0xFF` on both paths: the damage path steps
 /// through arms `0x12`, `0x13` and `0x14`, the kill path leaves `0x13` for
 /// `0xFF`. The band word grows `scalar` a tick, so arm `0x12` lasts until it
@@ -859,7 +902,7 @@ fn capture_bodies_that_finish_on_the_0x780_yaw_counter() {
     assert_eq!(capture_exit_yaw_base(966, SINGLE_BODY), Some(0x780));
     assert_eq!(capture_exit_yaw_base(962, ULTRA_CHARGE_BODY), None);
     assert_eq!(capture_exit_yaw_base(959, 0x801F_69F0), Some(0));
-    assert_eq!(capture_exit_yaw_base(958, BLAZING_SLASH_BODY), Some(0));
+    assert_eq!(capture_exit_yaw_base(958, BLAZING_SLASH_BODY), None);
     assert_eq!(capture_exit_yaw_base(960, 0x801F_69D8), Some(0));
     assert_eq!(capture_exit_yaw_base(960, 0x801F_74E4), Some(0));
 }
@@ -1750,6 +1793,8 @@ fn each_body_of_a_cell_flushes_on_its_own_arms() {
         assert!(!capture_arm_flushes_pool_for(940, arm, 0x50));
     }
     assert!(capture_arm_flushes_pool_for(938, 2, 0xB7));
+    // The leaving pass of arm 4 (`0x801F7220`): the circle goes with the cast.
+    assert!(capture_arm_flushes_pool_for(938, 4, 0xB7));
     // PROT 0962 per body: Gigaton Press's arms 3 and 4, Ultra Charge's 1.
     assert!(capture_arm_flushes_pool_for(962, 4, 0xA4));
     assert!(!capture_arm_flushes_pool_for(962, 4, 0xA2));
@@ -2026,4 +2071,19 @@ fn rolling_flare_seats_none_of_its_cells_records() {
         assert!(capture_arm_spawns_for(950, arm, 0x5A).is_empty());
     }
     assert!(!capture_arm_spawns_for(950, 0, 0xAB).is_empty());
+}
+
+/// Arm 0's cut lands over the push of Mule's first arm-1 pass and no other.
+#[test]
+fn mule_first_anchor_push_is_lost_to_the_cut() {
+    let mut st = ModuleCamState::default();
+    // Arm 0's own pass closes, which pushed nothing.
+    st.land_mule_cut();
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        st.ramp += 4;
+        st.land_mule_cut();
+        seen.push(st.ramp);
+    }
+    assert_eq!(seen, [0, 4, 8, 12]);
 }

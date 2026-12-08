@@ -70,7 +70,9 @@ pub fn notice_mark_sprite(
 }
 
 /// The notice line at `pen`, in stage pixels (the host scales it with
-/// [`scale_stage_text_draws`]).
+/// [`scale_stage_text_draws`]), from ink `7`; a `0xCF n` pair restages the ink
+/// for the glyphs behind it (the Genesis Tree notice names each Ra-Seru in its
+/// own).
 pub fn incense_notice_text_draws_for(
     font: &legaia_font::Font,
     pen: (i32, i32),
@@ -79,7 +81,15 @@ pub fn incense_notice_text_draws_for(
     if line.is_empty() {
         return Vec::new();
     }
-    text_draws_for(&font.layout(line), pen, MENU_TEXT_WHITE)
+    let mut ink = DIALOG_DEFAULT_INK;
+    let (laid, inks) = font.layout_padded_inked(line, 0, &mut ink);
+    let mut draws = text_draws_for(&laid, pen, MENU_TEXT_WHITE);
+    for (d, ink) in draws.iter_mut().zip(inks) {
+        if ink != DIALOG_DEFAULT_INK {
+            d.color = menu_ink_color(ink);
+        }
+    }
+    draws
 }
 
 #[cfg(test)]
@@ -93,5 +103,16 @@ mod tests {
         assert!(!draws.is_empty());
         assert!(draws.iter().all(|d| d.dst.1 == 32));
         assert!(incense_notice_text_draws_for(&f, (46, 32), b"").is_empty());
+    }
+
+    #[test]
+    fn an_ink_pair_colours_the_glyphs_behind_it_and_moves_none() {
+        let f = legaia_font::synthetic_for_tests();
+        let plain = incense_notice_text_draws_for(&f, (0, 0), b"AB");
+        let inked = incense_notice_text_draws_for(&f, (0, 0), b"\xCF\x04A\xCF\x07B");
+        assert_eq!(inked.len(), 2);
+        assert_eq!(inked[0].color, menu_ink_color(4));
+        assert_eq!(inked[1].color, MENU_TEXT_WHITE);
+        assert_eq!(inked[1].dst, plain[1].dst);
     }
 }

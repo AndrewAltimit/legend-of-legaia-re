@@ -310,11 +310,12 @@ the console's rule or, for a PCSX-Redux capture, that emulator's
 ([renderer](renderer.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
 
 `F` for a textured
-primitive is the step-4 modulate truncated to 5 bits, `texel5 * colour / 128`
-floored, so a faint additive layer loses up to one step per channel and a
-large dim one adds nothing at all. The port's textured blend pass reads `F`
-the same way on both hosts (`psx_blend_foreground`), whatever the dither
-setting: in `cort_evolved_ultra_charge_mid_cast` the full-precision sum of the
+polygon is the step-4 modulate cut to 5 bits: through the dither while the draw
+mode's bit is up, as an opaque write is, and floored while it is down. Either way a
+faint additive layer loses half a step per channel on the mean, and a
+large dim one adds nothing or nearly nothing. The port's textured blend pass
+cuts `F` before the blend on both hosts, in PSX mode by that rule and on a clean
+frame by the floor (`psx_blend_foreground`): in `cort_evolved_ultra_charge_mid_cast` the full-precision sum of the
 camera-locked discs washed the lower frame about ten levels brighter than
 retail.
 
@@ -337,8 +338,11 @@ The framebuffer is 15-bit. Retail boots with dithering **on** (`FUN_8001D424`
 writes `1` to `_DAT_8007BA66`, and the frame-begin driver `FUN_80016B6C`
 copies it into the DRAWENV `dtd` bit every frame). Field op `4C ED` writes it,
 and only the ending scenes write `0`: each vignette clears it right before its
-closing `43 12` / `43 13` wipe and the next one's head raises it again, so the
-word reads `1` in every library state. `World::toggles.draw_dither` carries it,
+closing `43 12` / `43 13` wipe and the next one's head raises it again. The
+credits panels stand with it down: the draw environment's `E1` word of `edbylon`,
+`edkorout`, `edretoin`, `edson` and `edstati3` is `0x41F`. The overworld draws
+undithered whatever the word says, from the draw-mode packet in its farthest
+bucket ([sky band](world-map.md#sky-band-fun_801f73e4)). `World::toggles.draw_dither` carries the word,
 and both hosts gate PSX mode's dither on it. With dither on, a 4x4 ordered offset is added before each
 channel is cut to 5 bits, which is where the fine cross-hatch on gradients
 comes from. The offsets run `-4..3`, so a dithered channel averages half a

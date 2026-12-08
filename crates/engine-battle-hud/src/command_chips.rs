@@ -322,7 +322,7 @@ pub fn battle_commit_log(world: &legaia_engine_core::world::World) -> Vec<Commit
                     _ => slot_target(*target_row, *target_slot),
                 };
                 (
-                    spell_log_name(world, *spell_id),
+                    crate::chrome::spell_tab_label(world, *spell_id).unwrap_or_default(),
                     log::RECORD_COMMIT_NAME,
                     target,
                 )
@@ -416,22 +416,6 @@ pub fn battle_commit_log(world: &legaia_engine_core::world::World) -> Vec<Commit
     rows
 }
 
-/// A spell's name as the commit log stages it into record `0x3B`: the
-/// spell table's name (`0x800754C8 + 12 * id`, `+8`), and for an id of
-/// `0x65` or more the first entry's (`slti v0,a1,0x65` at `0x801D42FC`,
-/// `lw v1,0x54d0(v1)` at `0x801D4310`).
-///
-/// PORT: FUN_801D388C (`0x801D42F0..0x801D4348`)
-fn spell_log_name(world: &legaia_engine_core::world::World, spell_id: u8) -> String {
-    let id = if spell_id >= 0x65 { 0 } else { spell_id };
-    world
-        .tables
-        .spell_catalog
-        .get(id)
-        .map(|d| d.name.clone())
-        .unwrap_or_default()
-}
-
 /// The combo cluster style the action in flight draws its hits in, or
 /// `None` outside an action: a physical / arts chain counts `HIT` +
 /// `TOTAL` (`player_steal_skeleton_banner`), a cast, item or spirit action
@@ -469,6 +453,14 @@ pub fn battle_combo_style(world: &legaia_engine_core::world::World) -> Option<Co
             == legaia_engine_battle_vm::battle_cue_group::TARGET_PARTY_WIDE;
     if party_wide
         && (cat == ActionCategory::Magic.as_byte() || cat == ActionCategory::Item.as_byte())
+    {
+        return None;
+    }
+    // The Point Card throws its numeral itself (`FUN_801F44A0` from the
+    // applier's class-`0x0E` arm) and never reaches the finisher, so its
+    // strike opens no readout either.
+    if cat == ActionCategory::Item.as_byte()
+        && actor.battle.params[0] == legaia_engine_battle_vm::battle_action::POINT_CARD_ID
     {
         return None;
     }

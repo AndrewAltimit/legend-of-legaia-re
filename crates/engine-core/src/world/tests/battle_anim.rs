@@ -695,14 +695,16 @@ fn an_art_clip_turns_effect_code_zero_into_nine() {
 
 /// On retail's cadence the pass's walker seats a direct record ahead of its
 /// sweeps, as the anim tick's walk hands it to `FUN_801DFDF0` before the
-/// draw tick walks the pool; a burst trigger (id `4`) stays queued for the
-/// frame tail, which runs its burst right behind it.
+/// draw tick walks the pool, a burst trigger (id `4`) with them; with the
+/// burst order off a trigger stays queued for the frame tail, which runs its
+/// burst right behind it.
 #[test]
-fn the_walker_seats_direct_records_but_not_burst_triggers() {
-    for (code, queued) in [(0x86u8, 0usize), (0x84, 1)] {
+fn the_walker_seats_direct_records_and_burst_triggers() {
+    for (code, order, queued) in [(0x86u8, true, 0usize), (0x84, true, 0), (0x84, false, 1)] {
         let mut world = World::new();
         world.enter_battle(1, 1);
         world.toggles.battle_sm_frame_cadence = true;
+        world.toggles.battle_burst_spawn_order = order;
         let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 16];
         clips[0] = Some(pose_test_clip(0, 2, 0));
         clips[0x0C] = Some(scripted_clip(0x0C, (1, code, 0, 300, 250)));

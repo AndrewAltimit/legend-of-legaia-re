@@ -48,6 +48,8 @@ pub enum QuantityPickerEvent {
     None,
     /// The number stepped (retail cues SFX `0x21`).
     Moved,
+    /// The press that buys (SFX `0x2C`), a frame ahead of the purchase.
+    Confirmed,
     /// The purchase landed: consume `cost` gold, add `qty` copies, and
     /// credit the Point Card by `point_credit` when non-zero.
     Bought {
@@ -64,6 +66,9 @@ pub enum QuantityPickerEvent {
     },
     /// Backed out (SFX `0x37`) - the list takes the pad back.
     Cancelled,
+    /// The Point Card notice took its press (SFX `0x20`); the flow returns to
+    /// the list.
+    NoticeDismissed,
     /// The screen is finished and the flow returns to the list it came from.
     Finished,
 }
@@ -135,7 +140,9 @@ impl QuantityPicker {
                     cost,
                     point_credit,
                 },
+                BuyQtyEvent::Confirmed => QuantityPickerEvent::Confirmed,
                 BuyQtyEvent::Cancelled => QuantityPickerEvent::Cancelled,
+                BuyQtyEvent::NoticeDismissed => QuantityPickerEvent::NoticeDismissed,
                 BuyQtyEvent::ExitToBuyList => QuantityPickerEvent::Finished,
             },
             Self::Sell(s) => match s.tick(pressed, frame_delta) {

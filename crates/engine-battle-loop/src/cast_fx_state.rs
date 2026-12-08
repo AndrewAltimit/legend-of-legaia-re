@@ -107,9 +107,9 @@ pub struct CastFxState {
     /// issued yet: `FUN_8004DA00` sends it once the side-band applier stage
     /// `ctx[+0x276]` has dropped back to `0`, so it waits out the token.
     pub selector_seek: Option<u32>,
-    /// The world's tick has already run this vsync of the drive
-    /// (`World::tick_cast_drive`); the module's pass after it in the same
-    /// tick does not run it again.
+    /// The world's tick runs the drive's vsyncs (`World::tick_cast_drive`),
+    /// so no pass of the module runs one, however many a tick makes. Down for a
+    /// module stepped without the world's tick.
     pub drive_vsync_done: bool,
     /// Vsyncs the seek arm's `CdlSetloc` has held the frame since the last
     /// pass closed (`World::cast_drive_blocks_frame`): that pass's frame ran
@@ -347,14 +347,9 @@ pub struct CastFxState {
     /// `0..=2` (the flash pair, the creature shown, the phase release), kept
     /// here from the part tick for the module's next tick, and the module
     /// ticks phase 5 has waited on the part's release.
-    /// How many of the summon scene's parts the frame's draw has dealt its
-    /// `rand()` words to (`World::deal_battle_draw_rands`): a part seated
-    /// behind the draw in the same battle frame is dealt as it is seated.
-    pub summon_parts_dealt: usize,
-    /// How many parts the summon scene held when its last part tick ended:
-    /// the parts behind it have not run their program yet.
-    pub summon_parts_ticked: usize,
     pub module_gizam_calls: Vec<u8>,
+    /// The rain call this pass's draw tick owes ([`RainCall`]).
+    pub module_rain_due: Option<RainCall>,
     /// The seats PROT 0966's stager sweeps hit on their caller's frame, kept
     /// for the module's next tick to report (the popups and cues come up a
     /// battle frame behind the HP write, as retail's do).
@@ -390,6 +385,9 @@ pub struct CastFxState {
     pub module_mushura_spin: i32,
     /// The top of PROT 0919's clip row, `0x8008401E`.
     pub module_spoon_clip: i16,
+    /// PROT 0922's height deal (`0x801FA0D0`), which arm 19 draws and arm 23
+    /// reads again.
+    pub module_puera_deal: [u8; 24],
     /// PROT 0915's chase target `0x801F8154`, an engine slot.
     pub module_mushura_target: u8,
     /// PROT 0915's chase target as retail's seat (`3..=6`), for a draw that
@@ -405,8 +403,9 @@ pub struct CastFxState {
     pub module_meta_tail: u32,
     /// Seats a stager arm run inside its caller's op-`0x20` step decided
     /// (PROT 0925's, which writes into its caller), for the band to seat on
-    /// the module's next tick.
-    pub module_stager_seats: Vec<legaia_engine_cast::cast_module_ticks::StagerSpawn>,
+    /// the module's next tick, each with whether the part walk reaches it
+    /// (`SummonScene::seat_walk`).
+    pub module_stager_seats: Vec<(legaia_engine_cast::cast_module_ticks::StagerSpawn, bool)>,
     /// The clocks of PROT 0909's stager-calling records the host did not
     /// seat, as `(record, stager arm, frames left)`
     /// ([`legaia_engine_cast::cast_module_camera::VIGURO_STAGER_CALLERS`]).
@@ -510,6 +509,17 @@ pub struct CastFxState {
     /// ([`legaia_engine_cast::cast_module_camera::ArmDirection::rest_drift`]):
     /// what the rest of a handing-over pass repeats in place of the drift.
     pub module_tick_rest: Option<Option<legaia_engine_cast::cast_module_camera::CaptureDrift>>,
+    /// The standing party seats as a monster's module pass opened, which its
+    /// per-seat spawns read: a hit loop seats its records on each member
+    /// ahead of that member's damage (Neo Star Slash,
+    /// `0x801F721C..0x801F7280`), so one the hit fells still gets them, at
+    /// the heading from before it.
+    pub module_pass_party: Option<[Option<legaia_engine_cast::cast_module_camera::ModuleSeat>; 3]>,
+    /// A clip that carries the solo byte committed during this module pass.
+    /// Retail commits behind the pass, so the bystander sweep reads every
+    /// store the arm makes; the engine commits a bumped stage inside the
+    /// pass and runs the sweep again at its end.
+    pub module_solo_commit: bool,
     /// The newest module tick's pose stores and shot when its director runs
     /// retail's drift-first order (drift, stores, shot): the rest of a
     /// handing-over pass's drift lands ahead of them, so `World::module_pass`
@@ -630,6 +640,10 @@ pub struct CastFxState {
     /// hands `FUN_80050ED4` as `rot[1]`. Queued by the effect host and seated
     /// by `World::flush_battle_bursts`.
     pub pending_burst_triggers: Vec<(u32, [i16; 3], u16)>,
+    /// The scenes of `active_action_fx` a hit's burst seated inside this
+    /// tick's anim pass (`WorldToggles::battle_burst_spawn_order`). Their seat
+    /// gave them the frame's part tick, so the tick's own tail passes them by.
+    pub bursts_seated_in_pass: std::ops::Range<usize>,
     /// Move-VM op `0x17` calls a part made this step - the battle-overlay
     /// escape `FUN_801F30C4(actor, mode)`, with the parent's position, rotation
     /// trio and `+0x72` scale - run by `World::flush_battle_bursts`.
@@ -650,6 +664,16 @@ pub struct ModuleRain {
     pub colour: u32,
     /// What the routine's last call drew and spawned.
     pub frame: legaia_render_kernels::cast_rain::RainFrame,
+}
+
+/// One owed call of PROT 0920's rain routine, with what it reads as the
+/// module's pass leaves it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RainCall {
+    /// The frame step `*(0x1F800393)`.
+    pub rate: u8,
+    /// The creature's heading.
+    pub facing: u16,
 }
 
 /// PROT 0911 (Orb)'s words: the opening star swarm's per-star offsets
@@ -755,9 +779,8 @@ impl CastFxState {
             module_stager_calls: Vec::new(),
             stager_arm_calls_run: 0,
             module_barra_counter: 0,
-            summon_parts_dealt: 0,
-            summon_parts_ticked: 0,
             module_gizam_calls: Vec::new(),
+            module_rain_due: None,
             module_esm_hits: Vec::new(),
             module_gizam_waited: 0,
             module_barra_scroll: (0, 0),
@@ -770,6 +793,7 @@ impl CastFxState {
             module_ozma_spray: Vec::new(),
             module_mushura_spin: 0,
             module_spoon_clip: 0,
+            module_puera_deal: [0; 24],
             module_mushura_target: 0,
             module_mushura_retail_seat: 0,
             module_mule_front: 0,
@@ -799,6 +823,8 @@ impl CastFxState {
             module_tick_rest: None,
             module_tick_after_drift: None,
             module_bump_commits: 0,
+            module_pass_party: None,
+            module_solo_commit: false,
             module_bump_deferred: 0,
             module_held_moves: None,
             caster_stages: None,
@@ -816,6 +842,7 @@ impl CastFxState {
             module_caption: None,
             pending_move_fx_cue: None,
             pending_burst_triggers: Vec::new(),
+            bursts_seated_in_pass: 0..0,
             pending_bursts: Vec::new(),
         }
     }
@@ -827,8 +854,8 @@ impl Default for CastFxState {
     }
 }
 
-/// Where the side-band applier `FUN_801F12D0` stands in a turn pick's seed,
-/// on battle-pass start ticks.
+/// Where the side-band applier `FUN_801F12D0` stands in a turn pick's or a
+/// summon invoke's seed, on battle-pass start ticks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SidebandTurnPasses {
     /// Slots still to land, this one included.
@@ -840,4 +867,17 @@ pub struct SidebandTurnPasses {
     pub issue: Option<u64>,
     /// The start ticks of the last two passes, newest first.
     pub starts: [Option<u64>; 2],
+    /// A summon invoke's seed (`0x32`), stepped at the end of each pass.
+    pub summon: bool,
+    /// Vsyncs the next slot's read spends seeking ahead of its sectors, on a
+    /// drive that prices no distance.
+    pub seek: u16,
+    /// Where the head stands as the next slot's read goes out, on a drive that
+    /// takes time to seek; `None` on PCSX-Redux's.
+    pub head: Option<u32>,
+    /// The next slot's place on the disc.
+    pub lba: u32,
+    /// The late vsyncs counted as the read was issued
+    /// ([`crate::battle_state::BattleState::late_vsyncs`], or a step track's).
+    pub issue_late: u64,
 }

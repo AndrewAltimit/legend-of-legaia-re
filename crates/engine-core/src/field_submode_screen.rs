@@ -55,8 +55,10 @@ use legaia_engine_menus::equipment::{DiscEquipEntry, DiscEquipInfo};
 
 mod art_notice;
 mod coin_counter;
+mod genesis_notice;
 mod hub_env;
 mod op49_park;
+mod panel_slide;
 mod panels;
 #[cfg(test)]
 mod tests;
@@ -64,6 +66,8 @@ mod tick;
 
 pub use art_notice::*;
 pub use coin_counter::*;
+pub use genesis_notice::*;
+pub use panel_slide::*;
 pub use panels::*;
 
 /// Which field-VM context armed the op-`0x49` park.
@@ -225,6 +229,11 @@ pub struct SubmodeScreen {
     /// primitive's strip, [`World::art_notice_mark`]), stepped once a pass
     /// while window record `9` is up.
     pub notice_mark_frame: u8,
+    /// The panel windows' slide and the pad latch it holds.
+    pub slide: PanelSlide,
+    /// The height and top edge the start screen wrote into window record
+    /// `8` (`0x801F11CC`, `0x801F11E4`).
+    pub sized_panel: Option<(i16, i16)>,
 }
 
 /// Handler slot op `49 0C` installs: `FUN_801EDF00`, the return-to-title soft

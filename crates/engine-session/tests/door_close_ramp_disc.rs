@@ -7,8 +7,10 @@
 //! (`0x801D7154..0x801D7170`), with the poll's reads still ahead. A walk film
 //! of `korout` -> `kor` on PCSX-Redux reads mode `2` on vsync 105, the
 //! sequence's volume stepping `107 -> 1` from 108 to 214, the source closed
-//! on 235 and mode `3` on 346. The port cut the score on the door's own tick
-//! and left the whole load silent.
+//! on 235, the new track playing on 291 and mode `3` on 346: the init's
+//! poller loop reads the track the entry script's install slice named, then
+//! the side-band bank, so the new score opens a side-band read ahead of the
+//! first field frame.
 //!
 //! Skip-pass (CLAUDE.md disc-gated convention): `LEGAIA_DISC_BIN` unset.
 
@@ -80,7 +82,7 @@ fn a_held_doors_score_fades_under_the_load_and_closes_after_the_floor() {
             (None, _) if close_at.is_none() => close_at = Some((held, hold)),
             // Whichever track the overworld's entry starts on a cold story.
             (Some(_), _) => {
-                start_at = Some(held);
+                start_at = Some((held, hold));
                 break;
             }
             _ => {}
@@ -106,9 +108,7 @@ fn a_held_doors_score_fades_under_the_load_and_closes_after_the_floor() {
         "{hold_left} vsyncs of the load left at the close"
     );
     assert!(close > 120, "the close waits for the floor: tick {close}");
-    let start = start_at.expect("the overworld's track starts");
-    assert!(
-        (u32::from(hold_left)..=u32::from(hold_left) + 8).contains(&(start - close)),
-        "the next track waits for the load: close {close}, start {start}"
-    );
+    let (start, left): (u32, u16) = start_at.expect("the overworld's track starts");
+    assert_eq!(start - close, 56, "the track's read behind the close");
+    assert_eq!(left, 54, "the side-band bank's read is still ahead");
 }

@@ -19,6 +19,7 @@ mod vram_capture_gpu;
 // --- lane B ---
 mod fog_volume_parity;
 mod page_glsl;
+mod psx_spans;
 mod shader_eval;
 mod shading_law_parity;
 mod texture_filter_parity;

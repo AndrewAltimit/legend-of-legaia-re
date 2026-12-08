@@ -23,7 +23,7 @@ runtime, and writes only into folders the user chooses.
 | Script | A scene bundle's field-VM scripts, one per MAN record (`analyze::scene_scripts` over `field_disasm`): the scene-entry script and the placed actors first, then the objects and the cutscene events. A line is the record-relative offset, the first bytes and the mnemonic, with a give's item name, a text segment's dialog and, leading a jump's line, a *> 0x...* link to its target (a list for a choice's several; *Back* returns). *Record* picker, *Find* over every record, *Copy*, *Save script*. |
 | Hex | A virtualised hex / ASCII dump of the whole entry, 16 bytes a row, or 8 where 16 do not fit the pane (`hex_row_bytes`), so a row never wraps; *Go to* takes a hex offset (`parse_hex_offset`) and puts its row at the top, or says the entry is shorter. |
 | Characters & monsters | The four party members assembled from their player files (PROT 863..866) with a per-section equipment picker named from the build's own executable (`ItemNameTable::from_exe`: the USA table or the French, German or Italian one, accents kept), and the monster archive (PROT 867) listed by name as the font draws it, with its element badge; every battle animation clip, and for Vahn, Noa and Gala every Tactical Art by name, plays or steps frame by frame (`Space` plays and pauses where it stopped, `Left` / `Right` step a frame); animated `.glb` export. The five equipment pickers fold under one *Equipment* header (closed, naming how many pieces are changed) when they would need more than one row; the view's tools keep one row, a long name above them. |
-| Movies & voice | The STR movies (`MOV/*.STR`), each saying where it plays and which scene the game goes on in (`media::movie_note`, from the FMV table's hand-offs in [`str-fmv-table.md`](../../docs/formats/str-fmv-table.md)): frames decoded on demand (Iki MDEC), played paced by their XA soundtrack's clock (a movie resumed from a paused frame resumes its soundtrack at that frame's sample), PNG frame export, with the same `Space` and `Left` / `Right` keys as the animations; the CD-XA files (`XA/*.XA`) demultiplexed per `(file, channel)` and decoded at their subheader rate, with play and WAV export, each file and channel naming what plays where a cue table does (`media::xa_file_note`, `xa_channel_note`); a channel plays under the [transport row](#the-audio-transport). Disc images only. |
+| Music & movies | The game's songs by name ([below](#songs)); the STR movies (`MOV/*.STR`), each saying where it plays and which scene the game goes on in (`media::movie_note`, from the FMV table's hand-offs in [`str-fmv-table.md`](../../docs/formats/str-fmv-table.md)): frames decoded on demand (Iki MDEC), played paced by their XA soundtrack's clock, PNG frame export, with the same `Space` and `Left` / `Right` keys as the animations; the CD-XA files (`XA/*.XA`) demultiplexed per `(file, channel)` and decoded at their subheader rate, with play and WAV export, each file and channel naming what plays where a cue table does (`media::xa_file_note`, `xa_channel_note`); a channel plays under the [transport row](#the-audio-transport). Disc images only. |
 | Play | Starts `legaia-engine` (`command-line-tools/` in the archive, or beside a `cargo build`'s binary) as `play-window --disc <bin> --boot-ui` on the open USA disc, in the engine's per-user data folder, so saves and settings match a game started directly (`launch`). Its output goes to `legaia-explorer-game.log` there; a failed exit puts the reason on the error banner, whose *Copy report* takes the log's end along (`game_exit::report_text`). `F5` presses it, or says why not; the launcher's switches ride along (below). A start also writes the disc into the engine's `launcher.toml` (`record_disc_for_engine`: the `disc` key only), so the game started directly boots it without its picker. Disabled with the reason on hover for an extracted folder, another region's disc, a missing engine. |
 | Status line | A settings file that will not save says so on the error banner, once. A confirmation clears itself after a few seconds (the clock restarts while the pointer is on it); an error is a wrapping banner that stays, with *Copy* and *Dismiss* ahead of the text so a long path never pushes them off the window; a game that stopped with an error adds *Copy report* and *Show log* (the folder holding its log). |
 | View | *Menu colours*: *System*, *Light* or *Dark*, under the game's own name for the row it shares (`launch::record_theme_for_engine`), the UI zoom (also Ctrl+= / Ctrl+- / Ctrl+0), both remembered (the zoom is held to what the window has room for, `settings::fit_zoom`, so a small window keeps the layouts of the minimum size and a larger one gets the asked-for zoom back), and the keyboard-shortcuts box (`?`). Both themes carry the Legaia look (`theme`, over the shared [`legaia-app-theme`](../app-theme/README.md) palette the launcher draws in too): blue-grey panels, the launcher's text inks, the palette's button states (a pressed button goes gold, as on the launcher) and the title gold for the selection and the primary buttons. |
@@ -32,7 +32,27 @@ runtime, and writes only into folders the user chooses.
 
 Every view that needs a disc shows the start page until one is open. The page closes
 its gaps on a short window (`start_gaps`), so all of it shows at the minimum
-size. The *Movies & voice* list opens scrolled to the file open last.
+size. The *Music & movies* list opens scrolled to the song or file open last.
+
+## Songs
+
+The *Music* group (`music`) is the music bank in the order of the game's own
+sound test, each song under the place or scene it plays in
+(`legaia_engine_system::music_labels` over the
+[music-track table](../../docs/reference/music-tracks.md)); slots left as
+filler are not listed. A song on the disc is a score and an instrument bank, so
+opening one performs it off the UI thread (`music::render`): once through on
+the `legaia-engine-audio` SPU and sequencer, to its end or to where it starts
+over. The result is plain PCM, which is what gives it a length, the
+[transport row](#the-audio-transport)'s slider and *Save as WAV...*
+(`Ctrl+E`). *Show in Browse* opens its archive entry, where the instruments
+play one by one. An extracted folder has the songs too; the movies and voice
+need the disc image.
+
+The search over the list narrows songs, movies and voice files by any word of
+their names and notes. *Browse*'s search looks there as well: under its match
+count it links the characters, monsters and songs the words name
+(`App::found_elsewhere`), which no archive entry is called after.
 
 ## Kinds
 
@@ -207,7 +227,7 @@ against the monitors the windowing system reports as the event loop
 starts); otherwise the window opens centred.
 
 Keyboard: Ctrl+O opens a disc image, Ctrl+L shows the path field, Ctrl+1 .. Ctrl+4 switch between Browse,
-Characters & monsters, Movies & voice and Extract, F5 plays the open disc,
+Characters & monsters, Music & movies and Extract, F5 plays the open disc,
 Shift+F5 opens the game's options (its launcher screen),
 Ctrl+E presses the shown view's main export (the selected texture's PNG, the
 model as textured glTF, the raw `.BIN` on Overview and Hex, the first text
@@ -301,7 +321,7 @@ These environment variables drive a run without a person at the keyboard
 | `LEGAIA_EXPLORER_TAB` | A preview tab (`overview`, `textures`, `model`, `audio`, `text`, `hex`), a view (`browse`, `actors`, `media`, `extract`), `about` for the About box, or `keys` for the shortcuts box. |
 | `LEGAIA_EXPLORER_SEARCH` | Start with this text in the archive search. |
 | `LEGAIA_EXPLORER_FIND` | Start with this text in the Text tab's *Find* field. |
-| `LEGAIA_EXPLORER_MEDIA` | Open *Movies & voice* on an ISO path (`MOV/MV1.STR`, `XA/XA14.XA`), a movie optionally at `@<frame>`. |
+| `LEGAIA_EXPLORER_MEDIA` | Open *Music & movies* on a song (`music:16`, its sound-test number) or an ISO path (`MOV/MV1.STR`, `XA/XA14.XA`), a movie optionally at `@<frame>`. |
 | `LEGAIA_EXPLORER_EXTRACT_TO` | Start an extraction into this folder. |
 | `LEGAIA_EXPLORER_SCREENSHOT` | Save a PNG of the window once settled (after the extraction, if one runs) and its next frames drawn, then quit, writing no settings back. With nothing to open it captures the start screen. A read-back with nothing painted (a covered or unmapped window on a shared desktop) is asked again, and saves nothing if it never paints; run under `xvfb-run` there. |
 | `LEGAIA_EXPLORER_EXPORT_DIR` | Export buttons write here instead of opening a save dialog. |

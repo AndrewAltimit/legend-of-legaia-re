@@ -95,6 +95,15 @@ impl World {
     /// legitimately sits below live HP with its accumulator drained. Measured
     /// against live HP alone, the guard would count that readout back up
     /// between hits - a down / up / down roll on every multi-hit attack.
+    ///
+    /// The guard also caps the accumulator at the figure on the bar. Retail's
+    /// melee seed makes that cap (`0x801EDB70`), its cast appliers do not:
+    /// they clamp the damage against **live** HP (`0x801F77D8..0x801F7814` in
+    /// PROT 0965, Doomsday) and add the whole of it. A readout already below
+    /// live HP, on a combo still banked, then drains through zero and the
+    /// halfword reads `65529`. No monster reaches that with its own casts
+    /// (`no_monster_cast_wraps_a_party_readout`); a fight that hands a cast to
+    /// another caster does, on a clip of its that carries a hit.
     pub(in crate::world) fn tick_battle_hp_bars(&mut self) {
         let seats = self.battle_seat_map();
         let guard = self.toggles.hp_readout_guard;
@@ -103,13 +112,13 @@ impl World {
             let retail_slot = seats.retail(slot);
             if guard
                 && retail_slot.is_party()
-                && a.battle.hp_bar_pending == 0
                 && let Some(shown) = a.battle.hp_display
             {
                 let rest = readout_rest(a.battle.hp, a.battle.damage_accum);
-                if shown != rest {
+                if a.battle.hp_bar_pending == 0 && shown != rest {
                     a.battle.hp_bar_pending = i32::from(shown) - i32::from(rest);
                 }
+                a.battle.hp_bar_pending = a.battle.hp_bar_pending.min(i32::from(shown));
             }
             a.battle.tick_hp_bar(retail_slot);
             a.battle.tick_mp_bar(retail_slot);
@@ -252,19 +261,19 @@ impl World {
                 continue;
             };
             let mut bits = record.ability_bits();
-            let mut eq = record.equipment();
             let mut m = FinalHealMember {
                 hp: 0,
                 ability_word1: u32::from_le_bytes([bits[4], bits[5], bits[6], bits[7]]),
-                accessories: [eq.slots[5], eq.slots[6], eq.slots[7]],
+                accessories: record.accessories(),
             };
             // The bit spends the first equipped Lost Grail (accessory slots
             // 5..8) and stays while another is equipped.
             if !final_heal_member(&mut m) {
                 continue;
             }
-            eq.slots[5..8].copy_from_slice(&m.accessories);
-            record.set_equipment(eq);
+            for (i, &id) in m.accessories.iter().enumerate() {
+                record.set_worn_slot(legaia_save::ACCESSORY_SLOT_0 + i, id);
+            }
             bits[4..8].copy_from_slice(&m.ability_word1.to_le_bytes());
             record.set_ability_bits(bits);
             // Full revive (FUN_800402F4 class 4, tier 1): max HP + statuses
@@ -298,7 +307,7 @@ impl World {
             // Retail throws no numeral: `FUN_801E6968` and the applier's
             // revive arm push nothing onto the ring, so the readout rolls up
             // to max HP alone. The heal-numeral enhancement throws one.
-            self.stand_revived_party_member(slot);
+            self.raise_revival_fade(slot);
             self.push_heal_numeral(slot as u8, max_hp);
         }
     }
@@ -1098,8 +1107,13 @@ impl World {
             self.casting.sideband_turn_passes = None;
             return;
         }
-        if self.casting.sideband_turn_passes.is_some() {
-            self.tick_sideband_turn_passes();
+        if let Some(st) = self.casting.sideband_turn_passes {
+            if !st.summon {
+                let now = self.clock.display_frames;
+                if self.battle.sm_pass_frame != Some(self.battle_frame_id()) {
+                    self.step_sideband_passes(now);
+                }
+            }
             return;
         }
         if self.audio.battle_xa_busy_frames != 0 {
@@ -1131,14 +1145,21 @@ impl World {
     /// vsync-counted token restarts.
     ///
     /// PORT: FUN_801F12D0 (the turn seed's stage walk, on passes)
-    fn tick_sideband_turn_passes(&mut self) {
-        let now = self.clock.display_frames;
-        let pass_start = self.battle.sm_pass_frame != Some(self.battle_frame_id());
+    fn step_sideband_passes(&mut self, now: u64) {
         let xa_busy = self.audio.battle_xa_busy_frames != 0;
+        let base = self.battle_ctx.summon_frame_idx;
+        // Over `5378` recorded passes under a read, every one the rule names
+        // late ran late; a turn's seed keeps the plain count.
+        let track = self.battle.retail_step_track.as_ref();
+        let late = match track.filter(|t| t.armed()) {
+            Some(t) => t.late_vsyncs(),
+            None => self.battle.late_vsyncs,
+        };
+        let tracked = track.is_some_and(|t| t.armed());
         let Some(st) = self.casting.sideband_turn_passes.as_mut() else {
             return;
         };
-        if pass_start && st.starts[0] != Some(now) {
+        if st.starts[0] != Some(now) {
             // The applier of the pass that just ended: it finds the slot the
             // transfer SM saw on the pass before it.
             let older = st.starts[1];
@@ -1146,20 +1167,42 @@ impl World {
             if xa_busy {
                 st.request = now;
                 st.issue = None;
+                if st.summon {
+                    // `li v0,1` / `sb v0,0x276` (`0x801F12F0..0x801F1300`):
+                    // the whole group streams again from its base slot.
+                    st.slots_left =
+                        legaia_engine_battle_vm::battle_action::sideband_slot_count(base);
+                    st.lba = legaia_engine_battle_vm::battle_action::sideband_slot_lba(base);
+                }
             } else {
                 // The transfer SM issues the read on the pass after the
                 // request's (phase `0` steps on behind the request, phase
                 // `1` reads).
                 if st.issue.is_none() && now > st.request {
                     st.issue = Some(now);
+                    st.issue_late = late;
                 }
                 if let (Some(o), Some(i)) = (older, st.issue)
-                    && legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(o, i)
+                    && legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(
+                        o + if st.summon || tracked {
+                            late.saturating_sub(st.issue_late)
+                        } else {
+                            0
+                        },
+                        i + u64::from(st.seek),
+                        legaia_engine_battle_vm::battle_action::sideband_slot_read_milli(
+                            st.head, st.lba,
+                        ),
+                    )
                 {
                     st.slots_left = st.slots_left.saturating_sub(1);
                     // The next slot's request is that applier's next pass.
                     st.request = now;
                     st.issue = None;
+                    // Only the first slot seeks in from the clip band.
+                    st.seek = 0;
+                    st.lba += legaia_engine_battle_vm::battle_action::SIDEBAND_SLOT_SECTORS;
+                    st.head = st.head.map(|_| st.lba);
                 }
             }
         }
@@ -1169,6 +1212,101 @@ impl World {
             self.casting.sideband_read_left = None;
         } else {
             self.casting.sideband_read_left = Some(1);
+        }
+    }
+
+    /// Start the applier's pass walk for the stage a summon invoke (`0x32`)
+    /// raised on this tick. The applier
+    /// runs behind the action SM, so it requests the first slot on the
+    /// invoke's own pass: the pass the last claimed frame start names. The
+    /// first slot of a `summon.dat` base seeks in from the clip band
+    /// ([`legaia_engine_battle_vm::battle_action::SIDEBAND_FIRST_SLOT_SEEK_VSYNCS`]).
+    fn seed_sideband_summon_passes(&mut self) {
+        use legaia_engine_battle_vm::battle_action as ba;
+        if !(self.toggles.battle_sideband_turn_passes && self.toggles.battle_sm_frame_cadence) {
+            return;
+        }
+        let Some(at) = self.battle.frame_start_ticks[0] else {
+            return;
+        };
+        let base = self.battle_ctx.summon_frame_idx;
+        // A film's own drive seat stands in for either timing's. The read
+        // `0x32` waited on was the cast's module, so the head stands there.
+        let seat = self.casting.sideband_first_seek_seat;
+        let head = (seat.is_none()
+            && self.toggles.battle_cd_timing
+                != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux)
+            .then_some(legaia_engine_battle_vm::battle_cd_drive::CAST_MODULE_LBA);
+        let seek = if base & 0x80 != 0 && head.is_none() {
+            seat.unwrap_or(ba::SIDEBAND_FIRST_SLOT_SEEK_VSYNCS)
+        } else {
+            0
+        };
+        self.casting.sideband_turn_passes = Some(
+            legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
+                slots_left: ba::sideband_slot_count(base),
+                request: at,
+                issue: None,
+                starts: [Some(at), None],
+                summon: true,
+                seek,
+                head,
+                lba: ba::sideband_slot_lba(base),
+                issue_late: 0,
+            },
+        );
+        self.casting.sideband_read_left = Some(1);
+    }
+
+    /// PROT 0929's opening cut, landed with the camera walker as its pass
+    /// closes
+    /// ([`legaia_engine_cast::cast_module_camera::ModuleCamState::land_mule_cut`]).
+    pub(in crate::world) fn land_mule_opening_cut(&mut self) {
+        let mule = self
+            .casting
+            .summon_stager
+            .as_ref()
+            .and_then(|st| self.cast_module_for(st.spell_id))
+            == Some(929);
+        if mule && matches!(self.casting.module_phase, 1 | 2) && self.battle_sm_pass_due_next_tick()
+        {
+            self.casting.module_cam.land_mule_cut();
+        }
+    }
+
+    /// The applier's step of a summon invoke's stage, at its own place: the
+    /// end of the pass, so the stage it drops is down for the whole of the
+    /// next one. A module's seek arm is what reads the difference. The pass
+    /// that finds the stage down calls `CdlSetloc` inside itself, behind the
+    /// frame driver's `rand()` and its own timer, and blocks there: that pass
+    /// draws and drains once and leaves the arm when the drive lets it go. The
+    /// port holds the frame ahead of the pass
+    /// ([`Self::cast_drive_blocks_frame`]) and runs the whole pass after it,
+    /// which is the same pass only if the stage is already down when it opens.
+    /// Dropped inside a pass, the arm ran that pass, held, and ran another.
+    ///
+    /// Every PCSX-Redux recording of a four-slot base reads this law: the
+    /// stage falls on a pass (vsync `458` at step `1` on `0x9D`, `459` at step
+    /// `2` on `0x9A`, `0x9C` and `0xA0`) and the arm leaves on the very next.
+    ///
+    // PORT: FUN_801F12D0 (the summon seed's stage walk, on passes)
+    pub(in crate::world) fn close_sideband_summon_pass(&mut self) {
+        if self.mode != legaia_engine_mode::mode::SceneMode::Battle
+            || self.battle_ctx.menu_open == 0
+        {
+            return;
+        }
+        if self.casting.sideband_turn_passes.is_none() && self.casting.sideband_read_left.is_none()
+        {
+            self.seed_sideband_summon_passes();
+        }
+        if self.battle_sm_pass_due_next_tick()
+            && self
+                .casting
+                .sideband_turn_passes
+                .is_some_and(|st| st.summon)
+        {
+            self.step_sideband_passes(self.clock.display_frames + 1);
         }
     }
 
@@ -1451,6 +1589,78 @@ mod sideband_hold_tests {
         assert_eq!(w.casting.sideband_read_left, Some(1));
         w.tick_sideband_token();
         assert_eq!(w.battle_ctx.menu_open, 0);
+    }
+
+    /// A read is timed on the wall clock: a vsync a pass needed past its step
+    /// counts toward a summon's slot, and not toward a turn's.
+    #[test]
+    fn a_late_pass_brings_a_summon_slot_in_sooner() {
+        let landed = |summon: bool, late: u64| {
+            let mut w = World::new();
+            w.battle_ctx.menu_open = 1;
+            w.casting.sideband_turn_passes = Some(
+                legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
+                    slots_left: 1,
+                    request: 99,
+                    issue: Some(100),
+                    // The poll's pass stands `25` ticks past the issue, under
+                    // the read's `25.6` vsyncs.
+                    starts: [Some(127), Some(125)],
+                    summon,
+                    seek: 0,
+                    head: None,
+                    lba: 0,
+                    issue_late: 0,
+                },
+            );
+            w.battle.late_vsyncs = late;
+            w.step_sideband_passes(129);
+            w.battle_ctx.menu_open == 0
+        };
+        assert!(!landed(true, 0));
+        assert!(landed(true, 1));
+        assert!(!landed(false, 1));
+    }
+
+    /// Ticks from a summon invoke's pass to the first pass that opens with
+    /// the stage down, at `step` vsyncs a pass, and whether that tick opens
+    /// one.
+    fn summon_stage_ticks(step: u8) -> (u64, bool) {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.toggles.battle_sm_frame_cadence = true;
+        w.toggles.battle_sideband_turn_passes = true;
+        w.casting.sideband_first_seek_seat = Some(0);
+        w.set_battle_frame_step(step);
+        // A pass ahead of the invoke's, so the clock stands on its grid.
+        while !w.battle_sm_pass_due() {
+            w.clock.display_frames += 1;
+        }
+        let seed = w.clock.display_frames;
+        w.battle_ctx.summon_frame_idx = 0xCF;
+        w.battle_ctx.menu_open = 1;
+        w.close_sideband_summon_pass();
+        for _ in 0..400 {
+            w.clock.display_frames += 1;
+            let opens = w.battle_sm_pass_due();
+            if w.battle_ctx.menu_open == 0 {
+                return (w.clock.display_frames - seed, opens);
+            }
+            w.tick_sideband_token();
+            w.close_sideband_summon_pass();
+        }
+        panic!("the stage never fell");
+    }
+
+    /// The summon seed's stage walks the applier's passes: a slot is one pass
+    /// to request, one to issue, its `25.6`-vsync read and the applier's pass
+    /// behind the poll that finds it. The `0x9D` recording's step-`1` passes
+    /// hold a slot `28` vsyncs and the next request one more. The stage falls
+    /// at a pass's end, so the next pass opens with it down.
+    #[test]
+    fn a_summon_seed_drops_its_stage_at_the_end_of_a_pass() {
+        assert_eq!(summon_stage_ticks(1), (3 * 29 + 29, true));
+        assert_eq!(summon_stage_ticks(2), (3 * 32 + 32, true));
     }
 }
 

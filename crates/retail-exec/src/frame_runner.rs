@@ -55,7 +55,7 @@ const VSYNC_COUNTER: u32 = 0x8007_A894;
 /// The pad / card interrupt handler the kernel chains on the vblank.
 const SIO_INTERRUPT: u32 = 0x8006_CFC8;
 /// The frame step byte.
-const STEP: u32 = 0x1F80_0393;
+pub(crate) const STEP: u32 = 0x1F80_0393;
 /// The frame's ordering table: its base (`*(0x1F8003F4)`) and its length in
 /// entries (`0x1F8003A6`), the pair the pacer hands `DrawOTag` the far end
 /// of (`0x80017264..0x8001728C`).

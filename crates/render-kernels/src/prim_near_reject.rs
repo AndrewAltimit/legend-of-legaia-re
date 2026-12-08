@@ -169,6 +169,12 @@ pub fn gte_saturation_params(gte: Option<(f32, f32)>) -> [f32; 4] {
     }
 }
 
+/// An eye depth, in GTE units, no vertex reaches: three halfword coordinates
+/// under entries of at most `8` and the translation stay well under it. What
+/// stands past it is a host's own stand-in for a 2D backdrop (the fishing
+/// sky's strip), which the register limits do not touch.
+pub const GTE_REACH: f32 = 1_048_576.0;
+
 /// One vertex's clip position as retail's `RTPS` places it, with the GTE's
 /// register limits applied: `IR1` / `IR2` saturate to `-0x8000..=0x7FFF`,
 /// `SZ` to `0..=0xFFFF`, the divide's quotient at `0x1FFFF` (`H / SZ` capped
@@ -197,11 +203,13 @@ pub fn gte_saturation_params(gte: Option<(f32, f32)>) -> [f32; 4] {
 /// word `clip.z / clip.w` when that lies in `0..=1` (the primitive's mean
 /// depth) and the nearest (`1`) otherwise.
 ///
-/// `None` when nothing saturates.
+/// `None` when nothing saturates. This is the limits alone, in real numbers;
+/// the vertex stages (`gte_place_prim` in `engine-render`, `gteSaturateClip` on
+/// the page) also take the registers' whole units inside them.
 // REF: FUN_80044DC8
 pub fn gte_saturated_clip(clip: [f32; 4], sz_per_w: f32, h: f32) -> Option<[f32; 4]> {
     let w = clip[3];
-    if sz_per_w <= 0.0 || h <= 0.0 {
+    if sz_per_w <= 0.0 || h <= 0.0 || w * sz_per_w >= GTE_REACH {
         return None;
     }
     let bias = legaia_engine_camera::projection::GTE_OFY_NDC_BIAS;
@@ -533,9 +541,109 @@ pub fn prim_corner_plan_into(
     }
 }
 
+/// The ordinal of each vertex's primitive in its mesh, in draw order, and how
+/// many primitives there are: the order retail's leaf links them in. A
+/// primitive is a [`prim_corner_plan`] record of the same `indices`; a run of
+/// triangles with no single owner counts one per triangle and its vertices
+/// keep `0`.
+pub fn prim_link_ordinals(plan: &[[u32; 5]], indices: &[u32]) -> (Vec<u32>, u32) {
+    let mut ordinals = Vec::new();
+    let count = prim_link_ordinals_into(plan, indices, &mut ordinals);
+    (ordinals, count)
+}
+
+/// [`prim_link_ordinals`] into a caller's buffer.
+pub fn prim_link_ordinals_into(plan: &[[u32; 5]], indices: &[u32], ordinals: &mut Vec<u32>) -> u32 {
+    ordinals.clear();
+    ordinals.resize(plan.len(), 0);
+    let mut next = 0u32;
+    let mut last: Option<[u32; 5]> = None;
+    for tri in indices.as_chunks::<3>().0 {
+        let rec = plan.get(tri[0] as usize).copied().unwrap_or([0; 5]);
+        if rec[4] == 0 {
+            next += 1;
+            last = None;
+            continue;
+        }
+        if last != Some(rec) {
+            for &v in &rec[..rec[4] as usize] {
+                if let Some(o) = ordinals.get_mut(v as usize) {
+                    *o = next;
+                }
+            }
+            next += 1;
+            last = Some(rec);
+        }
+    }
+    next
+}
+
+/// Ordinals per unit of a [`PrimRef`]'s count lane: the lane holds
+/// `n + ordinal / PRIM_ORDINAL_SCALE` ([`prim_ref_count_lane`]), so the
+/// fraction stays under a half up to a million primitives and every test of
+/// the corner count (`< 2.5`, `> 3.5`) reads as before. `2^21` is the last
+/// step an `f32` in `4..8` resolves.
+pub const PRIM_ORDINAL_SCALE: f32 = 2_097_152.0;
+
+/// A [`PrimRef`]'s count lane carrying its primitive's link ordinal
+/// ([`prim_link_ordinals`]). `n = 0` stays `0`.
+pub fn prim_ref_count_lane(n: f32, ordinal: u32) -> f32 {
+    if n < 2.5 {
+        return n;
+    }
+    n + ordinal.min(0x7_FFFF) as f32 / PRIM_ORDINAL_SCALE
+}
+
+/// The ordering-table entry a primitive links at, from its corners' view
+/// depths: `OTZ & 0xFFFC` as a word index, `OTZ` from [`otz`] (its farthest
+/// corner's `SZ >> shift` when `far_corner`).
+pub fn ot_entry(view_depths: &[f32], far_corner: bool, sz_per_w: f32, ot_shift: u32) -> i32 {
+    let mut sz = [0i32; 4];
+    let n = view_depths.len().min(4);
+    for (s, &w) in sz.iter_mut().zip(view_depths) {
+        *s = screen_z(w * sz_per_w);
+    }
+    let sz = &sz[..n];
+    if far_corner {
+        return (sz.iter().copied().max().unwrap_or(0) >> ot_shift) >> 2;
+    }
+    otz(sz, ot_shift) >> 2
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A mesh's primitives number in index order, a quad's two triangles as
+    /// one, and the count lane gives the count and the ordinal back.
+    #[test]
+    fn link_ordinals_number_primitives_in_draw_order() {
+        // A triangle on vertices 4..=6 drawn first, then a quad on 0..=3.
+        let indices = [4, 5, 6, 0, 1, 2, 1, 3, 2];
+        let plan = prim_corner_plan(7, &indices);
+        let (ord, count) = prim_link_ordinals(&plan, &indices);
+        assert_eq!(count, 2);
+        assert_eq!(ord, [1, 1, 1, 1, 0, 0, 0]);
+        for n in [3.0f32, 4.0] {
+            for o in [0u32, 1, 2, 4095, 0x7_FFFF] {
+                let lane = prim_ref_count_lane(n, o);
+                assert_eq!(lane > 3.5, n > 3.5);
+                assert_eq!(lane.floor(), n);
+                assert_eq!((lane.fract() * PRIM_ORDINAL_SCALE) as u32, o);
+            }
+        }
+        assert_eq!(prim_ref_count_lane(0.0, 9), 0.0);
+    }
+
+    /// A battle entry is sixteen `SZ` of mean depth: a triangle and a quad of
+    /// one depth share it.
+    #[test]
+    fn a_battle_entry_spans_sixteen_sz() {
+        assert_eq!(ot_entry(&[11072.0; 4], false, 1.0, 2), 692);
+        assert_eq!(ot_entry(&[11087.9; 4], false, 1.0, 2), 692);
+        assert_eq!(ot_entry(&[11088.0; 4], false, 1.0, 2), 693);
+        assert_eq!(ot_entry(&[100.0, 200.0, 11072.0], true, 1.0, 2), 692);
+    }
 
     /// Twenty battle slots are `320` `SZ` (`16` each, shift `2`), ten field
     /// slots `320` `SZ` too (`32` each, shift `3`) over the field's `6` `SZ`

@@ -308,18 +308,21 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
             psx_blend::SemiPrim {
                 corners: tri_corners(2.0),
                 corner_count: 3,
+                ordinal: 1,
                 mode: 0,
                 first_index: 12,
             },
             psx_blend::SemiPrim {
                 corners: tri_corners(3.0),
                 corner_count: 3,
+                ordinal: 2,
                 mode: 2,
                 first_index: 15,
             },
             psx_blend::SemiPrim {
                 corners: tri_corners(4.0),
                 corner_count: 3,
+                ordinal: 3,
                 mode: 3,
                 first_index: 18,
             },
@@ -474,6 +477,38 @@ fn psx_blend_list_equal_depth_bucket_is_lifo() {
     assert_eq!(seqs, vec![3, 2, 1, 0]);
     let draws: Vec<u32> = list.iter().map(|e| e.draw_index).collect();
     assert_eq!(draws, vec![1, 1, 0, 0]);
+}
+
+/// Drawn by entry, the list keys a primitive at its integer ordering-table
+/// entry and draws one entry's last-linked first, by the draw's place in the
+/// link order, not its place in the list. A quad's two triangles stay
+/// together in index order.
+#[test]
+fn a_linked_blend_list_draws_an_entry_last_linked_first() {
+    let semi = psx_blend::TSB_SEMI_TRANSPARENT_BIT;
+    // A quad, its corners `z` deep.
+    let quad = |z: f32| {
+        let positions = [[0.0, 0.0, z], [1.0, 0.0, z], [0.0, 1.0, z], [1.0, 1.0, z]];
+        let idx = [0u32, 1, 2, 1, 3, 2];
+        let plan = legaia_render_kernels::prim_near_reject::prim_corner_plan(4, &idx);
+        psx_blend::append_semi_tail(&idx, &[[0u16, semi]; 4], &positions, &plan).2
+    };
+    let link = |base| psx_blend::LinkDraw {
+        base,
+        deeper: 0,
+        far_corner: false,
+        sz_per_w: 1.0,
+        ot_shift: 2,
+    };
+    let mvp = z_to_w_mvp(0.0);
+    let mut list = Vec::new();
+    // Entry 2 spans `32..48`: the deeper mean of the two was linked first.
+    psx_blend::push_linked_draw_prims(&mut list, false, 0, &mvp, &quad(33.0), &link(7));
+    psx_blend::push_linked_draw_prims(&mut list, false, 1, &mvp, &quad(47.0), &link(3));
+    psx_blend::push_linked_draw_prims(&mut list, false, 2, &mvp, &quad(48.0), &link(0));
+    psx_blend::sort_blend_list(&mut list);
+    let got: Vec<(u32, u32)> = list.iter().map(|e| (e.draw_index, e.first_index)).collect();
+    assert_eq!(got, [(2, 6), (2, 9), (0, 6), (0, 9), (1, 6), (1, 9)]);
 }
 
 /// Sorted-run coalescing: consecutive entries from the same draw +
@@ -846,6 +881,7 @@ fn screen_prim_page_consts() -> std::collections::HashMap<String, super::page_gl
 fn both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike() {
     use super::page_glsl::{es300_to_450, parse_glsl, parse_wgsl, template};
     use super::shader_eval::{Machine, Val};
+    use legaia_render_kernels::screen_prim::QuadPacket;
     use legaia_render_kernels::screen_prim::{
         FLAG_GOURAUD, FLAG_TEXTURED, PsxScreenRule, dithers_opaque_write, psx_rule_flags,
     };
@@ -891,6 +927,10 @@ fn both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike() {
                                     "cba_tsb" => Val::u(&[0, 2 << 7]),
                                     "color" => Val::f(&color),
                                     "flags" => Val::u(&[flags]),
+                                    // No packet: the host's own values.
+                                    "pkt_n" => Val::u(&[0]),
+                                    "pkt_r" | "pkt_g" | "pkt_b" => Val::u(&[0; 4]),
+                                    n if n.starts_with("pkt_") => Val::f(&[0.0; 4]),
                                     other => panic!("unstaged overlay input {other}"),
                                 })
                                 .collect(),
@@ -907,6 +947,7 @@ fn both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike() {
                         m.set_global("v_cba_tsb", Val::u(&[0, 2 << 7]));
                         m.set_global("v_color", Val::f(&color));
                         m.set_global("v_flags", Val::u(&[flags]));
+                        stage_page_packet(&mut m, &QuadPacket::default());
                         let main = m.function("main");
                         m.call(main, Vec::new()).expect("no discard");
                         let got = &m.global("o_color").floats()[..3];
@@ -929,6 +970,137 @@ fn both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike() {
         }
     }
     assert!(dithered_somewhere, "the dither moved no untextured channel");
+}
+
+/// The page's flat inputs of a screen quad's packet.
+fn stage_page_packet(
+    m: &mut super::shader_eval::Machine,
+    q: &legaia_render_kernels::screen_prim::QuadPacket,
+) {
+    use super::shader_eval::Val;
+    let i = |v: [i16; 4]| Val::I(v.iter().map(|&c| i32::from(c)).collect());
+    let b = |v: [u8; 4]| Val::u(&v.map(u32::from));
+    m.set_global("v_pkt_x", i(q.x));
+    m.set_global("v_pkt_y", i(q.y));
+    m.set_global("v_pkt_u", b(q.u));
+    m.set_global("v_pkt_v", b(q.v));
+    m.set_global("v_pkt_r", b(q.r));
+    m.set_global("v_pkt_g", b(q.g));
+    m.set_global("v_pkt_b", b(q.b));
+    m.set_global("v_pkt_n", Val::u(&[q.n]));
+}
+
+/// Both hosts run the GPU's integer interpolation over a screen quad's packet:
+/// the native overlay's `gpu_fragment` (its console arm) and the page's
+/// `gpuFragment` hand the rest of the shader the same texel and colour at every
+/// pixel of quads whose ramps the GPU's truncated quotients move off the exact
+/// plane.
+#[test]
+fn both_hosts_interpolate_a_screen_packet_alike() {
+    use super::page_glsl::{es300_to_450, parse_glsl, parse_wgsl, template};
+    use super::shader_eval::{Machine, Val};
+    use legaia_render_kernels::screen_prim::{
+        FLAG_GOURAUD, FLAG_TEXTURED, PsxScreenRule, QuadPacket, psx_rule_flags,
+    };
+    const FB_H: f32 = 240.0;
+    let native = parse_wgsl(&crate::shaders::screen_overlay_shader_src());
+    let page = parse_glsl(
+        &es300_to_450(&template(&screen_prim_page_consts(), "FS_SCREEN_PRIM")),
+        naga::ShaderStage::Fragment,
+    );
+    let fetch = || -> Box<super::shader_eval::ImageFetch> { Box::new(|_, _, _| [0; 4]) };
+    let quads = [
+        // The cast wash's band, and a scaled, skewed sheet.
+        QuadPacket {
+            x: [0, 319, 0, 319],
+            y: [3, 3, 67, 67],
+            u: [0, 255, 0, 255],
+            v: [10, 10, 11, 11],
+            r: [13, 13, 90, 90],
+            g: [0, 0, 77, 77],
+            b: [43, 43, 5, 5],
+            n: 4,
+        },
+        QuadPacket {
+            x: [20, 181, 33, 160],
+            y: [40, 52, 133, 121],
+            u: [63, 0, 63, 0],
+            v: [0, 0, 127, 127],
+            r: [128, 64, 200, 0],
+            g: [128, 3, 9, 255],
+            b: [0, 31, 64, 128],
+            n: 4,
+        },
+    ];
+    for q in quads {
+        for textured in [true, false] {
+            let flags = FLAG_GOURAUD
+                | psx_rule_flags(PsxScreenRule::Gpu, true)
+                | if textured { FLAG_TEXTURED } else { 0 };
+            for (x, y) in (0..240).map(|k| (k * 37 % 320, k * 53 % 240)) {
+                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                let mut m = Machine::new(&native, fetch());
+                let f = m.function("gpu_fragment");
+                let names = m.struct_member_names(f.arguments[0].ty);
+                let fl = |v: [u8; 4]| Val::f(&v.map(f32::from));
+                let by = |v: [u8; 4]| Val::u(&v.map(u32::from));
+                let arg = Val::Struct(
+                    names
+                        .iter()
+                        .map(|n| match n.as_str() {
+                            "clip_pos" => Val::f(&[px, py, 1.0, 1.0]),
+                            "uv" => Val::f(&[0.0, 0.0]),
+                            "cba_tsb" => Val::u(&[0, 0]),
+                            "color" => Val::f(&[0.0, 0.0, 0.0, 1.0]),
+                            "flags" => Val::u(&[flags]),
+                            "pkt_x" => Val::f(&q.x.map(f32::from)),
+                            "pkt_y" => Val::f(&q.y.map(f32::from)),
+                            "pkt_u" => fl(q.u),
+                            "pkt_v" => fl(q.v),
+                            "pkt_r" => by(q.r),
+                            "pkt_g" => by(q.g),
+                            "pkt_b" => by(q.b),
+                            "pkt_n" => Val::u(&[q.n]),
+                            other => panic!("unstaged overlay input {other}"),
+                        })
+                        .collect(),
+                );
+                // The opaque run's pixel pairs are PCSX-Redux's: under the
+                // console's rule the flag changes nothing.
+                let run = |opaque| vec![arg.clone(), Val::B(vec![opaque])];
+                let Some(Val::Struct(out)) = m.call(f, run(true)).expect("no discard") else {
+                    panic!("gpu_fragment returns the fragment");
+                };
+                let Some(Val::Struct(blended)) = m.call(f, run(false)).expect("no discard") else {
+                    panic!("gpu_fragment returns the fragment");
+                };
+                for (a, b) in out
+                    .iter()
+                    .zip(&blended)
+                    .filter(|(a, _)| matches!(a, Val::F(_)))
+                {
+                    assert_eq!(a.floats(), b.floats(), "textured {textured} at ({x}, {y})");
+                }
+                let lane = |n: &str| out[names.iter().position(|m| m == n).unwrap()].floats();
+
+                let mut m = Machine::new(&page, fetch());
+                m.set_uniform("u_fb_h", Val::f(&[FB_H]));
+                m.set_uniform("u_flip_y", Val::f(&[1.0]));
+                m.set_global("gl_FragCoord", Val::f(&[px, FB_H - py, 0.5, 1.0]));
+                m.set_global("v_uv", Val::f(&[0.0, 0.0]));
+                m.set_global("v_color", Val::f(&[0.0, 0.0, 0.0, 1.0]));
+                m.set_global("v_flags", Val::u(&[flags]));
+                stage_page_packet(&mut m, &q);
+                let f = m.function("gpuFragment");
+                m.call(f, Vec::new()).expect("no discard");
+                assert_eq!(
+                    (m.global("g_uv").floats(), m.global("g_color").floats()),
+                    (lane("uv"), lane("color")),
+                    "textured {textured} at ({x}, {y})"
+                );
+            }
+        }
+    }
 }
 
 /// Both hosts read PSX mode's frame out as the same 15-bit framebuffer: the
@@ -1065,6 +1237,7 @@ fn psx_blend_semi_key_floors_each_corner_at_zero() {
             [1.0, 1.0, 60.0],
         ],
         corner_count: 4,
+        ordinal: 0,
         mode: 1,
         first_index: 0,
     };

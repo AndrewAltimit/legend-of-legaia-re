@@ -430,7 +430,7 @@ fn buy_quantity_commit_with_point_card_waits_for_toast() {
     assert_eq!(s.tick(0), BuyQtyEvent::None); // init
     assert_eq!(s.tick(PadButton::Right.mask()), BuyQtyEvent::Moved);
     assert_eq!(s.qty, 2);
-    assert_eq!(s.tick(PadButton::Cross.mask()), BuyQtyEvent::None);
+    assert_eq!(s.tick(PadButton::Cross.mask()), BuyQtyEvent::Confirmed);
     assert_eq!(
         s.tick(0),
         BuyQtyEvent::Bought {
@@ -442,7 +442,10 @@ fn buy_quantity_commit_with_point_card_waits_for_toast() {
     );
     // Point Card toast holds until a button press.
     assert_eq!(s.tick(0), BuyQtyEvent::None);
-    assert_eq!(s.tick(PadButton::Cross.mask()), BuyQtyEvent::ExitToBuyList);
+    assert_eq!(
+        s.tick(PadButton::Cross.mask()),
+        BuyQtyEvent::NoticeDismissed
+    );
     assert!(s.is_done());
 }
 

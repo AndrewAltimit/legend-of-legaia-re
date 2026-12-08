@@ -194,9 +194,20 @@ struct SceneState {
     ramp: Option<[f32; 3]>,
     /// DPCS far colour, display 0..1.
     far: [f32; 3],
+    /// PSX mode: every write cut to 5 bits.
+    psx: bool,
+    /// The draw mode's dither bit, under PSX mode.
     dither: bool,
     /// The enhancement layer this frame stages, or none (the faithful path).
     enh: Option<&'static Enhance>,
+}
+
+impl SceneState {
+    /// The PSX word both hosts stage (`psx_params` / `u_psx`).
+    fn psx_word(&self) -> [f32; 4] {
+        let on = |b: bool| if b { 1.0 } else { 0.0 };
+        [STAGE_W, STAGE_H, on(self.psx), on(self.psx && self.dither)]
+    }
 }
 
 /// One frame's enhancement layer, in the engine's (retail Y-down) frame -
@@ -356,10 +367,7 @@ fn run_native(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
         "depth_cue",
         Val::f(&[scene.far[0], scene.far[1], scene.far[2], cue_a]),
     );
-    m.set_uniform(
-        "psx_params",
-        Val::f(&[STAGE_W, STAGE_H, 0.0, if scene.dither { 1.0 } else { 0.0 }]),
-    );
+    m.set_uniform("psx_params", Val::f(&scene.psx_word()));
     m.set_uniform("grade", Val::f(&scene.grade));
     m.set_uniform("palette", Val::f(&scene.palette));
     m.set_uniform("cue_ramp", Val::f(&ramp));
@@ -381,6 +389,8 @@ fn run_native(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
     // width; these fragments run the console's rule, where it never decides.
     m.gradients
         .insert("prim_color".into(), (vec![0.0; 3], vec![0.0; 3]));
+    m.gradients
+        .insert("color".into(), (vec![0.0; 4], vec![0.0; 4]));
     // The renderer's per-ABR blend pipelines pick the mode's own entry
     // (`psx_blend::blend_entry`).
     let entry = match frag.blend {
@@ -649,14 +659,14 @@ fn run_page(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
         Some([near, far, max]) => [near, far, max, 1.0],
         None => [0.0; 4],
     };
-    m.set_uniform(
-        "u_psx",
-        Val::f(&[STAGE_W, STAGE_H, 0.0, if scene.dither { 1.0 } else { 0.0 }]),
-    );
+    m.set_uniform("u_psx", Val::f(&scene.psx_word()));
     m.set_uniform("u_grade", Val::f(&scene.grade));
     m.set_uniform("u_palette", Val::f(&scene.palette));
     m.set_uniform("u_cue_far", Val::f(&scene.far));
     m.set_uniform("u_semi_pass", Val::I(vec![i32::from(frag.blend.is_some())]));
+    // `_setSemiBlend` stages the mode with its blend state.
+    let semi_mode = frag.blend.filter(|_| scene.psx).map_or(-1, i32::from);
+    m.set_uniform("u_semi_mode", Val::I(vec![semi_mode]));
     m.set_uniform("u_use_flat_colors", Val::I(vec![1]));
     m.set_uniform("u_pair_front", Val::I(vec![1]));
     stage_page_enhancements(m, scene.enh);
@@ -676,6 +686,15 @@ fn run_page(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
         .insert("v_uv".into(), (vec![0.0; 2], vec![0.0; 2]));
     m.gradients
         .insert("v_prim_bary".into(), (vec![0.0; 4], vec![0.0; 4]));
+    m.gradients
+        .insert("v_flat_rgba".into(), (vec![0.0; 4], vec![0.0; 4]));
+    // Both vertex stages run a PSX-mode draw's cue on its corners
+    // (`cue_at_vertex`), and hand the fragment stage the cued colour.
+    let cued = scene.psx && scene.palette[3] <= 0.5 && scene.ramp.is_some();
+    m.set_global("v_cued", Val::I(vec![i32::from(cued)]));
+    m.set_global("v_prim_n", Val::I(vec![0]));
+    m.set_global("v_corner_x", Val::f(&[0.0; 4]));
+    m.set_global("v_corner_y", Val::f(&[0.0; 4]));
     m.set_global("v_obj_pos", Val::f(&g.pos));
     m.set_global("v_normal", Val::f(&g.normal));
     m.set_global("v_world", Val::f(&flip(g.world)));
@@ -721,6 +740,7 @@ fn scenes() -> Vec<SceneState> {
         palette: [1.0, 1.0, 1.0, 0.0],
         ramp: None,
         far: [0.0; 3],
+        psx: false,
         dither: false,
         enh: None,
     };
@@ -728,8 +748,12 @@ fn scenes() -> Vec<SceneState> {
     let ramp = Some([200.0, 2200.0, 0.85]);
     let far = [0.62, 0.48, 0.21];
     let mut out = Vec::new();
-    for dither in [false, true] {
-        let b = SceneState { dither, ..base };
+    for (psx, dither) in [(false, false), (true, false), (true, true)] {
+        let b = SceneState {
+            psx,
+            dither,
+            ..base
+        };
         out.push(b);
         out.push(SceneState { grade, ..b });
         out.push(SceneState {
@@ -795,11 +819,15 @@ const BACKGROUNDS: [f32; 4] = [0.0, 0.3, 0.7, 1.0];
 
 /// One channel through a native blend pipeline: the `wgpu::BlendState` the
 /// renderer builds for ABR mode `abr` (`psx_blend::blend_state`), with the
-/// blend constant its passes set (`MODE0_BLEND_CONSTANT`).
-fn native_composite(abr: u8, f: f32, b: f32) -> f32 {
+/// blend constant its passes set (`psx_blend::mode0_blend_constant`).
+fn native_composite(psx: bool, abr: u8, f: f32, b: f32) -> f32 {
     use wgpu::{BlendFactor as Bf, BlendOperation as Bop};
     let c = crate::psx_blend::blend_state(abr).color;
-    let k = crate::psx_blend::MODE0_BLEND_CONSTANT as f32;
+    let k = if psx {
+        crate::psx_blend::MODE0_PSX_BLEND_CONSTANT
+    } else {
+        crate::psx_blend::MODE0_BLEND_CONSTANT
+    } as f32;
     let factor = |x: Bf| match x {
         Bf::One => 1.0,
         Bf::Zero => 0.0,
@@ -832,10 +860,11 @@ const PAGE_SEMI_BLEND_BODY: &str = "const gl = this.gl; const psx = !!this.psxMo
      else { gl.blendFunc(gl.ONE, gl.ONE); } \
      if (modeLoc) gl.uniform1i(modeLoc, psx ? mode : -1);";
 
-/// The page's blend state off PSX mode, the arm the grid's fragments run
-/// (their `psx_params.z` is `0`).
-fn page_composite(abr: u8, f: f32, b: f32) -> f32 {
+/// The page's blend state on either side of PSX mode.
+fn page_composite(psx: bool, abr: u8, f: f32, b: f32) -> f32 {
     let r = match abr {
+        0 if psx => f + 0.4985 * b,
+        3 if psx => f + b,
         0 => 0.5 * f + (1.0 - 0.5) * b,
         3 => 0.25 * f + b,
         2 => b - f,
@@ -954,9 +983,13 @@ fn compare_against(frags: &[Fragment], page_glsl: &str, scenes: &[SceneState]) -
                 Some(abr) => BACKGROUNDS
                     .iter()
                     .map(|&b| {
-                        let comp =
-                            |o: Out, f: fn(u8, f32, f32) -> f32| o.map(|c| c.map(|x| f(abr, x, b)));
-                        (comp(native, native_composite), comp(page, page_composite))
+                        let comp = |o: Out, f: &dyn Fn(u8, f32, f32) -> f32| {
+                            o.map(|c| c.map(|x| f(abr, x, b)))
+                        };
+                        (
+                            comp(native, &|m, f, b| native_composite(scene.psx, m, f, b)),
+                            comp(page, &|m, f, b| page_composite(scene.psx, m, f, b)),
+                        )
                     })
                     .collect(),
             };
@@ -1544,6 +1577,7 @@ fn enh_scene(enh: &'static Enhance, dither: bool) -> SceneState {
         palette: [1.0, 1.0, 1.0, 0.0],
         ramp: None,
         far: [0.0; 3],
+        psx: dither,
         dither,
         enh: Some(enh),
     }
@@ -2179,10 +2213,11 @@ fn a_flat_quad_takes_the_pcsx_redux_outline_walk() {
         [v[0], v[1]]
     };
     let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 0.01 && (a[1] - b[1]).abs() < 0.01;
-    assert!(near(at(50.0, 50.0), [25.0, 25.0]), "{:?}", at(50.0, 50.0));
+    // The walk returns its texel's centre.
+    assert!(near(at(50.0, 50.0), [25.5, 25.5]), "{:?}", at(50.0, 50.0));
     // The chains' own values at a row's two ends.
-    assert!(near(at(0.0, 50.0), [0.0, 50.0]), "{:?}", at(0.0, 50.0));
-    assert!(near(at(100.0, 50.0), [50.0, 0.0]), "{:?}", at(100.0, 50.0));
+    assert!(near(at(0.0, 50.0), [0.5, 50.5]), "{:?}", at(0.0, 50.0));
+    assert!(near(at(100.0, 50.0), [50.5, 0.5]), "{:?}", at(100.0, 50.0));
 }
 
 /// The walk fills the polygon its chains bound, so a quad whose outline the
@@ -2228,4 +2263,153 @@ fn a_twisted_flat_quad_covers_the_pcsx_redux_walks_outline() {
         slots([0.0, 100.0, 0.0, 30.0], [0.0, 0.0, 100.0, 30.0]),
         [0, 1, 2, 3]
     );
+}
+
+/// The console's interpolated byte at pixel `p`, written out from the rule: a
+/// q12 gradient per axis truncated toward zero, stepped from the corner the GPU
+/// starts at, off that corner's value plus one half. Drawing retail's own
+/// packets by it reproduces Mednafen's frames to the last pixel.
+fn console_byte(x: [i64; 3], y: [i64; 3], a: [i64; 3], p: [i64; 2]) -> i64 {
+    let cross =
+        |u: [i64; 3], v: [i64; 3]| (u[1] - u[0]) * (v[2] - v[1]) - (u[2] - u[1]) * (v[1] - v[0]);
+    let den = cross(x, y);
+    let core = match (x[1] <= x[0], x[2] <= x[1], x[2] < x[0]) {
+        (true, true, _) | (false, _, true) => 2,
+        (true, false, _) => 1,
+        _ => 0,
+    };
+    let (gx, gy) = (cross(a, y) * 4096 / den, cross(x, a) * 4096 / den);
+    (a[core] * 4096 + 2048 + gx * (p[0] - x[core]) + gy * (p[1] - y[core])) >> 12
+}
+
+/// Both hosts read the GPU's own byte off the host's float varying: the corner
+/// bytes come back exactly from the value and its derivatives, and the integer
+/// rule runs from there, on either half of a quad and on a wedge whose first
+/// half has no area.
+#[test]
+fn both_hosts_interpolate_the_gpus_own_bytes() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_fragment_glsl());
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut wgsl = Machine::new(&native, no_fetch());
+    let mut glsl = Machine::new(&page, no_fetch());
+    glsl.set_uniform("u_flip_y", Val::I(vec![1]));
+    let quads: [([i64; 4], [i64; 4], [i64; 4]); 4] = [
+        ([100, 139, 103, 140], [181, 181, 155, 155], [0, 31, 0, 31]),
+        ([-40, 300, 12, 260], [20, 33, 200, 170], [255, 3, 90, 180]),
+        // A battle shadow's wedge: `v0` on `v2`.
+        ([120, 143, 120, 138], [64, 73, 64, 80], [63, 7, 63, 7]),
+        ([10, 9, 200, 210], [10, 90, 11, 95], [12, 200, 14, 190]),
+    ];
+    let mut checked = 0;
+    for (x, y, a) in quads {
+        for half in [[0usize, 1, 2], [1, 2, 3]] {
+            let pick = |v: [i64; 4]| half.map(|k| v[k]);
+            let (tx, ty, ta) = (pick(x), pick(y), pick(a));
+            let cross = |u: [i64; 3], v: [i64; 3]| {
+                (u[1] - u[0]) * (v[2] - v[1]) - (u[2] - u[1]) * (v[1] - v[0])
+            };
+            let den = cross(tx, ty);
+            if den == 0 {
+                continue;
+            }
+            let (gx, gy) = (
+                cross(ta, ty) as f64 / den as f64,
+                cross(tx, ta) as f64 / den as f64,
+            );
+            for px in (0..320).step_by(7) {
+                for py in (0..240).step_by(5) {
+                    // Strictly inside this half.
+                    let e = |i: usize, j: usize| {
+                        ((tx[j] - tx[i]) * (py - ty[i]) - (ty[j] - ty[i]) * (px - tx[i]))
+                            * den.signum()
+                    };
+                    if !(e(0, 1) > 0 && e(1, 2) > 0 && e(2, 0) > 0) {
+                        continue;
+                    }
+                    let v = ta[0] as f64 + gx * (px - tx[0]) as f64 + gy * (py - ty[0]) as f64;
+                    let want = console_byte(tx, ty, ta, [px, py]);
+                    let host = Val::f(&[px as f32, py as f32]);
+                    let corners = [x, y].map(|c| Val::f(&c.map(|k| k as f32)));
+                    let t = wgsl
+                        .call(
+                            wgsl.function("prim_tri_at"),
+                            vec![
+                                corners[0].clone(),
+                                corners[1].clone(),
+                                Val::u(&[4]),
+                                host.clone(),
+                            ],
+                        )
+                        .ok()
+                        .flatten()
+                        .expect("triangle");
+                    let at = wgsl
+                        .call(
+                            wgsl.function("prim_drawn_at"),
+                            vec![
+                                t.clone(),
+                                corners[0].clone(),
+                                corners[1].clone(),
+                                Val::u(&[4]),
+                                Val::B(vec![false]),
+                            ],
+                        )
+                        .ok()
+                        .flatten()
+                        .expect("drawn corners");
+                    let bytes = wgsl
+                        .call(
+                            wgsl.function("prim_corner_bytes"),
+                            vec![
+                                at,
+                                Val::f(&[v as f32]),
+                                Val::f(&[gx as f32]),
+                                Val::f(&[gy as f32]),
+                                host.clone(),
+                            ],
+                        )
+                        .ok()
+                        .flatten()
+                        .expect("corner bytes");
+                    let int = |v: Val| match v {
+                        Val::I(v) => i64::from(v[0]),
+                        other => panic!("{other:?}"),
+                    };
+                    let p = Val::I(vec![px as i32, py as i32]);
+                    let n = wgsl
+                        .call(wgsl.function("gpu_interp"), vec![t, bytes, p])
+                        .ok()
+                        .flatten()
+                        .expect("native byte");
+                    assert_eq!(int(n), want, "native {x:?} {y:?} at ({px}, {py})");
+                    glsl.set_global("v_corner_x", corners[0].clone());
+                    glsl.set_global("v_corner_y", corners[1].clone());
+                    glsl.set_global("v_prim_n", Val::I(vec![4]));
+                    let t = glsl
+                        .call(glsl.function("primTriAt"), vec![host.clone()])
+                        .ok()
+                        .flatten()
+                        .expect("page triangle");
+                    let g = glsl
+                        .call(
+                            glsl.function("gpuInterp"),
+                            vec![
+                                t,
+                                Val::f(&[v as f32]),
+                                Val::f(&[gx as f32]),
+                                Val::f(&[gy as f32]),
+                                host,
+                            ],
+                        )
+                        .ok()
+                        .flatten()
+                        .expect("page byte");
+                    assert_eq!(int(g), want, "page {x:?} {y:?} at ({px}, {py})");
+                    checked += 1;
+                }
+            }
+        }
+    }
+    assert!(checked > 500, "{checked}");
 }

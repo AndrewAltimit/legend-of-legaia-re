@@ -199,12 +199,114 @@ pub fn wgsl_ui_tint() -> String {
     s
 }
 
+/// Set while the window draws for a PCSX-Redux capture: that emulator's
+/// software GPU truncates the interpolated colour the console rounds. An
+/// instrument switch of the still comparison, never a player's.
+static TRUNCATED_ROWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Switch [`gouraud_row`] to the PCSX-Redux software GPU's truncation.
+pub fn set_truncated_rows(on: bool) {
+    TRUNCATED_ROWS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Set while the window draws the 15-bit frame (PSX mode).
+static FILL_ROWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Draw the dialog window's gradient fill one strip a row, for a host whose
+/// sprite shader blends it at the framebuffer's 5 bits. Off, the fill is one
+/// stretched sprite: a page that tints its atlas on a canvas would hold a
+/// copy of the sheet per row colour.
+pub fn set_fill_rows(on: bool) {
+    FILL_ROWS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether [`set_fill_rows`] is on.
+pub fn fill_rows() -> bool {
+    FILL_ROWS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A sprite draw's tint alpha standing for "one quad of a polygon the GPU
+/// draws with its dither bit up": a Gouraud one (`POLY_GT4`), which both the
+/// console and the PCSX-Redux software GPU dither. PSX mode reads it
+/// (`poly_dither` in the text shader); to any other frame it is an opaque
+/// tint, `1`.
+pub const ALPHA_GOURAUD_POLY: f32 = 2.0;
+/// [`ALPHA_GOURAUD_POLY`] for a flat textured polygon (`POLY_FT4`), which the
+/// console alone dithers.
+pub const ALPHA_FLAT_POLY: f32 = 3.0;
+
+/// The colour byte the GPU reads on row `row` of a Gouraud quad `h` rows tall
+/// running from `top` to `bottom`: a 12-bit gradient truncated toward zero,
+/// stepped from the top edge's value plus one half.
+pub fn gouraud_row(top: i32, bottom: i32, row: i32, h: i32) -> i32 {
+    if TRUNCATED_ROWS.load(std::sync::atomic::Ordering::Relaxed) {
+        // `setupSectionsShadeTextured3`: the edge's 16.16 slope, truncated,
+        // added once a row.
+        return ((top << 16) + ((bottom - top) << 16) / h.max(1) * row) >> 16;
+    }
+    (top * 4096 + 2048 + (bottom - top) * 4096 / h.max(1) * row) >> 12
+}
+
+/// The colour byte of each half of that row. The GPU splits the quad along
+/// `v1`-`v2` and steps each triangle's gradient from its own leftmost corner,
+/// the second one's at the bottom edge, so the truncated gradient's error runs
+/// the other way there and a row that sits on a step can read one unit apart
+/// across the diagonal. The PCSX-Redux software GPU walks both from the top,
+/// and a frame that is not PSX mode's draws one row of one colour.
+pub fn gouraud_row_halves(top: i32, bottom: i32, row: i32, h: i32) -> (i32, i32) {
+    let first = gouraud_row(top, bottom, row, h);
+    if !fill_rows() || TRUNCATED_ROWS.load(std::sync::atomic::Ordering::Relaxed) {
+        return (first, first);
+    }
+    let h = h.max(1);
+    let second = (bottom * 4096 + 2048 + (bottom - top) * 4096 / h * (row - h)) >> 12;
+    (first, second)
+}
+
+/// The first column of a `w x h` quad's row `row` that its second triangle
+/// covers: the pixel on the diagonal or right of it.
+pub fn diagonal_column(w: i32, row: i32, h: i32) -> i32 {
+    let h = h.max(1);
+    (w * (h - row) + h - 1) / h
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// The window fill retail shows, from the texels and the band grey: the
     /// engine's 8-bit multiply drew each one above the 5-bit grid.
+    /// The status window's first band (`0x40 -> 0x4B` over 32 rows) steps at
+    /// the half, where a truncated ramp steps at the whole.
+    #[test]
+    fn a_gouraud_row_rounds_as_the_console_does() {
+        let rows: Vec<i32> = (0..32).map(|r| gouraud_row(64, 75, r, 32)).collect();
+        assert_eq!(&rows[..6], &[64, 64, 65, 65, 65, 66]);
+        assert_eq!(rows[31], 75);
+        assert!(rows.windows(2).all(|w| w[1] - w[0] <= 1 && w[1] >= w[0]));
+    }
+
+    /// The hub's shade, `0x64` to `0` over 240 rows: the halves part on the
+    /// rows whose value sits on a step, and on no other.
+    #[test]
+    fn a_quads_halves_step_from_their_own_corners() {
+        let halves = || -> Vec<(i32, i32)> {
+            (0..240)
+                .map(|r| gouraud_row_halves(100, 0, r, 240))
+                .collect()
+        };
+        assert!(halves().iter().all(|(a, b)| a == b));
+        set_fill_rows(true);
+        let rows = halves();
+        set_fill_rows(false);
+        assert!(rows.iter().all(|(a, b)| (a - b).abs() <= 1));
+        assert!(rows.iter().any(|(a, b)| a != b));
+        assert_eq!(rows[0].0, 100);
+        assert_eq!(diagonal_column(320, 0, 240), 320);
+        assert_eq!(diagonal_column(320, 1, 240), 319);
+        assert_eq!(diagonal_column(320, 239, 240), 2);
+    }
+
     #[test]
     fn modulation_truncates_to_the_5_bit_grid() {
         // A grey band tint of 0x54 / 128 over the marbled patch's texels.

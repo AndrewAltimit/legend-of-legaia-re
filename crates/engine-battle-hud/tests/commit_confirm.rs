@@ -122,6 +122,27 @@ fn the_commit_log_lists_every_member_the_cursor_walked_past() {
     assert!(battle_commit_log(&world).is_empty());
 }
 
+/// A Seru spell's row carries spell `0`'s name (`slti v0,a1,0x65` at
+/// `0x801D42FC`), which the live catalog does not hold: the row read blank,
+/// a hole between the caster and the target.
+#[test]
+fn a_seru_spells_row_reads_magic() {
+    use legaia_engine_battle::target_picker::CursorRow;
+    let mut world = party_world(2);
+    world.battle.round_flow.phase = legaia_engine_battle_loop::round_flow::RoundPhase::Command;
+    world.tables.spell_catalog = legaia_engine_battle::retail_magic::retail_seru_magic_catalog();
+    world.commit_party_command(
+        0,
+        PendingPartyAction::Spell {
+            spell_id: 0x81,
+            target_row: CursorRow::Enemy,
+            target_slot: 0,
+        },
+    );
+    let rows = legaia_engine_battle_hud::battle_commit_log(&world);
+    assert_eq!(rows[0].command, "Magic");
+}
+
 /// Leaving the ring for the `Auto | Command` prompt launches the log off the
 /// left edge over sixteen frames (`FUN_801D388C` step `0x2A`, mode `0`);
 /// cancelling back onto the ring slides it home (step `0x2B`, mode `1`).

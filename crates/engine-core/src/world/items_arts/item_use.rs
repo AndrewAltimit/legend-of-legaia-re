@@ -167,7 +167,7 @@ impl World {
                         a.battle.liveness = 1;
                     }
                     if before == 0 {
-                        self.stand_revived_party_member(idx);
+                        self.raise_revival_fade(idx);
                     }
                 }
             }

@@ -51,6 +51,20 @@ impl World {
         let Some(mut scene) = self.casting.active_summon.take() else {
             return;
         };
+        // Retail ticks the parts ahead of the draw's effect-pool walk, so what
+        // a stager draws comes off the stream before the walker's mirror
+        // words. Megaton Press's ring of rocks drew four words late on the
+        // pass the flinch's dust was seeded, and every rock of it flew
+        // elsewhere. Only where nothing but the walker drew since.
+        // REF: FUN_8002519C, FUN_800480D8 (`jal 0x801E0080` at `0x80048128`)
+        let walker = self
+            .battle
+            .walker_mirror_deal
+            .take()
+            .filter(|(_, behind, _)| *behind == self.rng_state);
+        if let Some((ahead, _, _)) = walker {
+            self.rng_state = ahead;
+        }
         // A part a module arm seated earlier this frame is still unrun here:
         // the scene tick below gives it the seater's VM run and then this
         // frame's part tick, whose mode-3 arm follows it.
@@ -99,7 +113,16 @@ impl World {
             self.casting.active_summon = Some(scene);
         }
         self.run_summon_part_stager_calls();
-        self.deal_late_seated_draw_rands();
+        if let Some((ahead, behind, slots)) = walker {
+            if self.rng_state == ahead {
+                self.rng_state = behind;
+            } else {
+                let mut pool = std::mem::take(&mut self.effect_pool);
+                pool.redeal_mirrors(&slots, || self.next_rand() as i32);
+                self.effect_pool = pool;
+            }
+        }
+        self.deal_summon_draw_rands();
     }
 
     /// The op-`0x20` stager calls this frame's part tick queued, run on the
@@ -204,8 +227,18 @@ impl World {
         } else {
             0
         };
-        self.run_part_stager_calls(entry, walked);
-        self.seat_walk_active_summon();
+        // A part the call seats runs its program inside the seater
+        // (`FUN_80021B04`), so a program that opens on op `0x20` calls the
+        // stager again on the same frame: PROT 0959's arm 2 seats the emitter
+        // `0x801F8E18`, whose first op is its first ring of twelve rocks.
+        const NESTED_CALLS: usize = 8;
+        for _ in 0..NESTED_CALLS {
+            self.run_part_stager_calls(entry, walked);
+            self.seat_walk_active_summon();
+            if self.casting.module_stager_calls.is_empty() {
+                break;
+            }
+        }
     }
 
     /// Give the parts a stager call just seated the seater's own move-VM run

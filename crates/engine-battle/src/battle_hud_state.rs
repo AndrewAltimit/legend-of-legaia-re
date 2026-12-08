@@ -85,6 +85,9 @@ pub struct BattleHud {
     /// Private: the pairing is what makes the overwrite land on the same
     /// *slot* retail's cursor names.
     popup_ring_slots: Vec<u8>,
+    /// The battle frame [`Self::seat_popup_ring`] stood the numerals on: the
+    /// seated timers have had that frame's draw.
+    pub popups_seated_on: Option<u64>,
     /// Battle event log (ring buffer, oldest first).
     pub log: Vec<LogLine>,
     /// Maximum log lines retained. Older lines fall off the front when a
@@ -274,6 +277,7 @@ impl BattleHud {
             popups: Vec::new(),
             popup_ring: DamagePopupRing::default(),
             popup_ring_slots: Vec::new(),
+            popups_seated_on: None,
             log: Vec::new(),
             log_capacity: 6,
             status_clut: Default::default(),
@@ -477,7 +481,7 @@ impl BattleHud {
         // flight: one more `HIT`, its amount into `TOTAL` / `DAMAGE`. Heals
         // and status tags carry no numeral on the cluster.
         //
-        // A cast's hit opens (and re-opens) the cluster two battle frames
+        // A cast's hit opens (and re-opens) the cluster on the battle frame
         // after it lands: the finisher `FUN_801DDB30` raises the readout
         // flag `DAT_8007B64C` per hit (`0x801DE39C` / `0x801DE428`), which
         // the next pass answers ([`Self::release_cast_open`]). A melee hit does not
@@ -502,7 +506,7 @@ impl BattleHud {
             && let Some(style) = self.combo_style
         {
             let held = self.combo_held || self.combo_melee;
-            // Every cluster opens off the readout flag a pass or two on, so
+            // Every cluster opens off the readout flag a pass on, so
             // it is seated hidden ([`Self::release_cast_open`],
             // [`Self::land_combo_total`], [`Self::hold_combo`]).
             let c = self.combo.get_or_insert(ComboReadout {
@@ -538,8 +542,8 @@ impl BattleHud {
         }
     }
 
-    /// Open (or restart) the cluster a cast's hit raised its flag for, two
-    /// battle frames after the frame it landed on.
+    /// Open (or restart) the cluster a cast's hit raised its flag for, on the
+    /// battle frame after the one it landed on.
     ///
     /// The finisher `FUN_801DDB30` raises `DAT_8007B64C = 0x78` on the hit's
     /// pass (`0x801DE39C` / `0x801DE428`); the readout pass `FUN_801E805C`
@@ -547,16 +551,16 @@ impl BattleHud {
     /// `0x801E8068`, from the action SM's head) with `FUN_801D8DE8(0x50, 0)`,
     /// which seats record 80 at seat A, and the record takes its first glide
     /// step on the pass after - the delay [`Self::hold_combo_at`] gives a
-    /// released module cluster. Opened on the hit's own frame, the `DAMAGE`
-    /// word of every monster cast slid in two passes ahead of retail's on the
-    /// recordings' own steps (Tail Fire, Fire Claw, Eye Beam, Jewel Beam,
-    /// Poisonous Bubbles, Aluru Cannon).
+    /// released module cluster. The glides step ahead of the opens
+    /// ([`Self::step_slides`]), so a cluster opened here holds seat A for its
+    /// pass. On Gigaton Press's film the `DAMAGE` word stands one step in two
+    /// passes past the hit.
     pub fn release_cast_open(&mut self, frame: u64) {
         let Some(stamp) = self.pending_cast_open.as_mut() else {
             return;
         };
         let landed = *stamp.get_or_insert(frame);
-        if frame > landed + 1 {
+        if frame > landed {
             self.pending_cast_open = None;
             if let Some(c) = self.combo.as_mut().filter(|_| !self.combo_held) {
                 c.hidden = false;
@@ -903,6 +907,32 @@ impl BattleHud {
             p.vsyncs = p.vsyncs.saturating_add(1);
         }
         self.popups.len()
+    }
+
+    /// Stand the numeral ring where a captured state's stood: `(slot, value,
+    /// timer)` a live entry, oldest first, each on the timer `ctx[+0x85C]` its
+    /// last draw left. A film's gate seat (a harness's alone): the entries of
+    /// the replay's own round go, and the cluster's counts stay.
+    pub fn seat_popup_ring(&mut self, entries: &[(u8, i16, i32)], step: u8, frame: u64) {
+        self.popups_seated_on = Some(frame);
+        self.popups.clear();
+        self.popup_ring_slots.clear();
+        for &(slot, value, timer) in entries {
+            let ring = self.popup_ring.cursor & 0x7;
+            self.popup_ring.push(value, slot);
+            let base = if value < 0 {
+                DamagePopup::heal(slot, value.unsigned_abs())
+            } else {
+                DamagePopup::damage(slot, value.unsigned_abs())
+            };
+            self.popups.push(DamagePopup {
+                vsyncs: (timer / 0x10).max(0) as u16,
+                timer,
+                drawn_step: if timer > 0 { step.max(1) } else { 0 },
+                ..base
+            });
+            self.popup_ring_slots.push(ring);
+        }
     }
 
     /// Number of slots currently active.

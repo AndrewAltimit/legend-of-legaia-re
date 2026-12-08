@@ -241,18 +241,22 @@ impl PlayWindowApp {
         };
         let [cross, circle, square, triangle, start] =
             ["Cross", "Circle", "Square", "Triangle", "Start"].map(label);
-        self.session.host.world.minigame_caption(&ms::StatusHost {
-            slot_machine_drawn: self.slot_gpu.is_some(),
-            fishing_keys: ms::FishingKeys {
-                cast: &cross,
-                back: &circle,
-                reel_a: &cross,
-                reel_b: &square,
-                menu: &triangle,
-                quit: &start,
-                prizes: "P",
-            },
-        })
+        self.session
+            .host
+            .world
+            .minigame_caption(&ms::StatusHost {
+                slot_machine_drawn: self.slot_gpu.is_some(),
+                fishing_keys: ms::FishingKeys {
+                    cast: &cross,
+                    back: &circle,
+                    reel_a: &cross,
+                    reel_b: &square,
+                    menu: &triangle,
+                    quit: &start,
+                    prizes: "P",
+                },
+            })
+            .map(|c| c.in_words(legaia_engine_ui::prompt_words::prompt_words))
     }
 
     /// The title bar text for this frame: the window's name, then the

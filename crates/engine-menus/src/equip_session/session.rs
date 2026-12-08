@@ -199,6 +199,8 @@ pub struct EquipSession {
     pub(super) weapon_category: Vec<crate::menu_item_category::CategoryEntry>,
     /// The character picker owns the pad ([`Self::set_slot_cursor_hidden`]).
     slot_cursor_hidden: bool,
+    /// How many Goods slots the character has ([`Self::with_goods_slots`]).
+    pub(super) goods_slots: u8,
     /// Swaps committed on this session's own record and bag and not yet
     /// handed to the host, as `(engine slot, removed, added)` in the order
     /// they landed. Retail's appliers (`FUN_801CF760` for Best Equipment, the
@@ -231,6 +233,7 @@ impl EquipSession {
             active_party_slot: 0,
             weapon_category: Vec::new(),
             slot_cursor_hidden: false,
+            goods_slots: RETAIL_GOODS_SLOTS,
             swaps: Vec::new(),
         }
     }
@@ -287,6 +290,19 @@ impl EquipSession {
     ) -> Self {
         self.weapon_category = table;
         self
+    }
+
+    /// Set how many Goods slots the character has, `0..=`[`MAX_GOODS_SLOTS`]:
+    /// the browse lists that many Goods rows and the hand never lands past
+    /// them. A session is built with the original game's three.
+    pub fn with_goods_slots(mut self, slots: u8) -> Self {
+        self.goods_slots = slots.min(MAX_GOODS_SLOTS);
+        self
+    }
+
+    /// How many Goods slots the character has.
+    pub fn goods_slots(&self) -> u8 {
+        self.goods_slots
     }
 
     /// Set which party slot (`0` Vahn, `1` Noa, `2` Gala) this session is
@@ -388,10 +404,7 @@ impl EquipSession {
     /// slot; [`Self::unequip`] keeps retail's empty-slot buzz guard.
     pub fn items_for_slot(&self, slot: u8) -> Vec<EquipItem> {
         if let Some(info) = &self.restrictions
-            && matches!(
-                EquipSlot::from_index(slot),
-                Some(EquipSlot::Ring1 | EquipSlot::Ring2 | EquipSlot::Accessory)
-            )
+            && is_goods_slot(slot)
         {
             return self.goods_rows(slot, info);
         }
@@ -526,7 +539,7 @@ impl EquipSession {
         }))
     }
 
-    /// The three **Goods** slots' candidate list, in retail's row order.
+    /// The **Goods** slots' candidate list, in retail's row order.
     ///
     /// Runs [`crate::menu_list_rows::build_goods_candidate_rows`] over the
     /// bag's active window: the Remove verb always leads (even on an empty
@@ -601,10 +614,7 @@ impl EquipSession {
                 // (`crate::menu_list_rows::build_goods_candidate_rows`).
                 // Asking the armament question here is what left every
                 // Goods row with an empty list.
-                if matches!(
-                    EquipSlot::from_index(slot),
-                    Some(EquipSlot::Ring1 | EquipSlot::Ring2 | EquipSlot::Accessory)
-                ) {
+                if is_goods_slot(slot) {
                     return info.is_goods_candidate(id);
                 }
                 // The four armament rows are retail's own filter
@@ -637,7 +647,8 @@ impl EquipSession {
             }
             // Legacy placeholder: the item id encodes its target slot in the
             // upper 3 bits (slot = id >> 5).
-            None => ((id >> 5) & 0x07) == slot,
+            // The extra Goods slots take the last Goods slot's band.
+            None => ((id >> 5) & 0x07) == slot.min(EQUIP_SLOTS - 1),
         }
     }
 }

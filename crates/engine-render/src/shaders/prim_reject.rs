@@ -41,11 +41,55 @@ pub(crate) const PRIM_NEAR_WGSL: &str = r#"
 // the table base less `0x28`, ten slots of `32` `SZ`, `320 / 6` port units on
 // the field's 6x scale). The depth row is `z = a * w + b` in clip space, read
 // as `depth_affine` reads it.
+//
+// In a frame that draws each ordering-table entry in link order
+// (`Renderer::set_link_entries`, `gte_sat_params().z` the frame's primitive
+// count) the word also carries `LINK_WORD_STRIDE` times one more than the
+// number of primitives linked ahead of the draw, and the primitive's own
+// ordinal is the fraction of `c0.w` (`prim_near_reject::prim_ref_count_lane`).
+// The primitive then keys at its integer entry, stepped back inside it by its
+// place in the link order: `AddPrim` prepends, so the first linked draws last
+// and stands nearest, whatever its blend.
+const LINK_WORD_STRIDE: u32 = 64u;
+
+fn prim_link_entry_w(
+    m: mat4x4<f32>,
+    c0: vec4<f32>,
+    c1: vec3<f32>,
+    c2: vec3<f32>,
+    c3: vec3<f32>,
+    far_corner: bool,
+    base: u32,
+    total: f32,
+) -> f32 {
+    let p = prim_near_params();
+    let shift = u32(p.z);
+    let z0 = prim_sz(m, c0.xyz, p.y);
+    let z1 = prim_sz(m, c1, p.y);
+    let z2 = prim_sz(m, c2, p.y);
+    var sum = z0 + z1 + z2;
+    var far = max(max(z0, z1), z2);
+    var zsf = 0x555 >> shift;
+    if (c0.w > 3.5) {
+        let z3 = prim_sz(m, c3, p.y);
+        sum = sum + z3;
+        far = max(far, z3);
+        zsf = 0x400 >> shift;
+    }
+    var entry = (zsf * sum) >> 14u;
+    if (far_corner) {
+        entry = far >> (shift + 2u);
+    }
+    let ordinal = fract(c0.w) * 2097152.0;
+    let place = clamp((f32(base) + ordinal + 0.5) / total, 0.0, 1.0);
+    return (f32(entry) + place) * f32(4u << shift) / p.y;
+}
+
 fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> vec4<f32> {
     // A clean frame's near shift (`DRAW_ORDER_NEAR_CLEAN`, staged as
     // `flags.w = -16`): each vertex tests depth ten buckets nearer than it
     // stands, so a seated actor paints over the furniture it sits in.
-    if (u.flags.w < -31.5) {
+    if (u.flags.w < -31.5 && u.psx_params.z < 0.5) {
         if (clip.w <= 0.0) {
             return clip;
         }
@@ -60,22 +104,30 @@ fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>,
         return clip;
     }
     let m = u.mvp;
-    let w0 = (m * vec4<f32>(c0.xyz, 1.0)).w;
-    let w1 = (m * vec4<f32>(c1, 1.0)).w;
-    let w2 = (m * vec4<f32>(c2, 1.0)).w;
+    // Each corner as the GTE's `SZ` holds it: a corner behind the eye counts
+    // as `0`, not as a negative depth.
+    let w0 = max((m * vec4<f32>(c0.xyz, 1.0)).w, 0.0);
+    let w1 = max((m * vec4<f32>(c1, 1.0)).w, 0.0);
+    let w2 = max((m * vec4<f32>(c2, 1.0)).w, 0.0);
     var w = w0 + w1 + w2;
     var far = max(max(w0, w1), w2);
     var n = 3.0;
     if (c0.w > 3.5) {
-        let w3 = (m * vec4<f32>(c3, 1.0)).w;
+        let w3 = max((m * vec4<f32>(c3, 1.0)).w, 0.0);
         w = w + w3;
         far = max(far, w3);
         n = 4.0;
     }
-    let order = select(u32(round(-u.flags.w)), z_word, u.flags.w >= 0.0) - 1u;
+    let word = select(u32(round(-u.flags.w)), z_word, u.flags.w >= 0.0);
+    let linked = word / LINK_WORD_STRIDE;
+    let order = word % LINK_WORD_STRIDE - 1u;
     var mean_w = w / n;
     if ((order & 1u) != 0u) {
         mean_w = far;
+    }
+    let total = gte_sat_params().z;
+    if (linked > 0u && total > 0.0) {
+        mean_w = prim_link_entry_w(m, c0, c1, c2, c3, (order & 1u) != 0u, linked - 1u, total);
     }
     if ((order & 2u) != 0u) {
         // Ten buckets are `320` `SZ` units: `320 / 6` port units on the field's
@@ -137,10 +189,19 @@ fn clip_depth_affine(m: mat4x4<f32>) -> vec2<f32> {
     return vec2<f32>(a, m[3].z - a * m[3].w);
 }
 
+// A corner's `SZ`: the depth row of `gte_eye_point`, its matrix floored to
+// q3.12 and its translation to a whole unit, since a unit moves a primitive to
+// the next ordering-table entry. `SZ_FLOAT_SLACK` (and the matrix's
+// `GTE_MATRIX_SLACK`): a value a float's error under an integer floors to it.
 fn prim_sz(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32) -> i32 {
-    let w = m[0].w * c.x + m[1].w * c.y + m[2].w * c.z + m[3].w;
-    // `SZ_FLOAT_SLACK`: a corner a float's error under an integer floors to it.
-    return clamp(i32(floor(w * sz_per_w + 0.015625)), 0, 0xFFFF);
+    let row = vec4<f32>(m[0].w, m[1].w, m[2].w, m[3].w) * sz_per_w;
+    if (gte_whole_registers(row, c)) {
+        let z = gte_mvmva(vec3<i32>(round(row.xyz * 4096.0)), vec3<i32>(round(c)));
+        return clamp(z + i32(round(row.w)), 0, 0xFFFF);
+    }
+    let r = floor(vec3<f32>(m[0].w, m[1].w, m[2].w) * sz_per_w * 4096.0 + 0.0625) / 4096.0;
+    let sz = floor(dot(r, c) + 0.015625) + floor(m[3].w * sz_per_w + 0.015625);
+    return clamp(i32(sz), 0, 0xFFFF);
 }
 
 fn prim_near_rejected(
@@ -174,16 +235,6 @@ fn prim_near_rejected(
     let s0 = prim_sxy(m, c0.xyz, p.y, p.x);
     let s1 = prim_sxy(m, c1, p.y, p.x);
     let s2 = prim_sxy(m, c2, p.y, p.x);
-    // A PCSX-Redux capture runs its own limit in place of the console's: it
-    // drops more (a whole quad on one corner pair) and less (no pair counts
-    // unless one of its corners is negative). PSX mode takes it with that
-    // emulator's texel rule (`psx_params.z = 3`).
-    if (u.psx_params.z > 2.5) {
-        if (c0.w > 3.5) {
-            return pcsx_quad_rejected(s0, s1, s2, prim_sxy(m, c3, p.y, p.x));
-        }
-        return pcsx_tri_rejected(s0, s1, s2);
-    }
     // A clean or enhanced frame (no PSX snap) is not bound by the console's
     // limit: it skips an oversize half only when the half is an artefact the
     // limit keeps off a retail screen - one of its corners is garbled by the
@@ -205,11 +256,24 @@ fn prim_near_rejected(
         }
         return true;
     }
-    if (!span_too_big(s0, s1, s2)) {
+    // A PCSX-Redux capture runs its own limit in place of the console's: it
+    // drops more (a whole quad on one corner pair) and less (no pair counts
+    // unless one of its corners is negative). PSX mode takes it with that
+    // emulator's texel rule (`psx_params.z = 3`).
+    let q0 = packet_sxy(m, c0.xyz, p.y, p.x);
+    let q1 = packet_sxy(m, c1, p.y, p.x);
+    let q2 = packet_sxy(m, c2, p.y, p.x);
+    if (u.psx_params.z > 2.5) {
+        if (c0.w > 3.5) {
+            return pcsx_quad_rejected(q0, q1, q2, packet_sxy(m, c3, p.y, p.x));
+        }
+        return pcsx_tri_rejected(q0, q1, q2);
+    }
+    if (!span_too_big(q0, q1, q2)) {
         return false;
     }
     if (c0.w > 3.5) {
-        return span_too_big(s1, prim_sxy(m, c3, p.y, p.x), s2);
+        return span_too_big(q1, packet_sxy(m, c3, p.y, p.x), q2);
     }
     return true;
 }
@@ -332,8 +396,10 @@ fn span_too_big(a: vec2<f32>, b: vec2<f32>, c: vec2<f32>) -> bool {
 // (`prim_near_reject::gte_saturated_clip`): `IR1` / `IR2` saturate to
 // `-0x8000..=0x7FFF`, `SZ` to `0..=0xFFFF`, the divide at `H / SZ = 2` and
 // `SX` / `SY` to `-0x400..=0x3FF`, in GTE units (`sz_per_w` times the eye
-// space; `gte_sat_params()` = `(sz_per_w, H)`, zero off). `w` is kept, a
-// corner inside every limit is returned as it came.
+// space; `gte_sat_params()` = `(sz_per_w, H)`, zero off), and its precision
+// inside them: the eye-space point in whole units, the quotient in 16.16 and
+// the screen point floored, so a corner lands on the pixel retail's packet
+// holds. `w` is kept.
 //
 // A corner on or behind the eye has `SZ = 0`, so the capped divide puts it at
 // `OF + 2 * IR`, a real screen point the GPU draws the primitive to - not a
@@ -342,14 +408,40 @@ fn span_too_big(a: vec2<f32>, b: vec2<f32>, c: vec2<f32>) -> bool {
 // primitive's mean (`prim_mean_depth`) or, with none, the nearest.
 const GTE_OFY_BIAS: f32 = 0.05;
 
+// How far above its exact value an eye-space coordinate is read before the
+// floor, in GTE units. The exact value is a multiple of `1 / 4096`; the host
+// carries it in an f32 whose error at the register's range is under a
+// hundredth of a unit, and a coordinate that is whole must floor to itself.
+const GTE_FLOAT_SLACK: f32 = 0.015625;
+
+// The GTE's `H / SZ` quotient in 16.16, at most `0x1FFFF`: its
+// Newton-Raphson divide off the 257-entry reciprocal table, which is a closed
+// form of its index. `legaia_render_kernels::gte::gte_divide` is the CPU twin.
+fn gte_quotient(h: u32, sz: u32) -> u32 {
+    if (h >= sz * 2u) {
+        return 0x1FFFFu;
+    }
+    let z = countLeadingZeros(sz) - 16u;
+    let n = h << z;
+    let d = sz << z;
+    let i = (d - 0x7FC0u) >> 7u;
+    let t = u32(max((0x40000 / (i32(i) + 0x100) + 1) / 2 - 0x101, 0)) + 0x101u;
+    let r = (0x2000080u - d * t) >> 8u;
+    let f = (0x80u + r * t) >> 8u;
+    // `(n * f + 0x8000) >> 16`, whose product takes 34 bits.
+    let lo = f & 0xFFFFu;
+    let part = (n >> 1u) * lo + (((n & 1u) * lo + 0x8000u) >> 1u);
+    return min(n * (f >> 16u) + (part >> 15u), 0x1FFFFu);
+}
+
 // `gte_saturate_clip` for a mesh vertex: a corner behind the eye is seated
 // on screen only when its primitive reaches in front of the eye. A
 // primitive wholly behind it, or a vertex with no single owner (`c0.w`
 // below 3: a welded ground mesh, whose own emitter culls such cells), keeps
 // the near-plane clip.
-fn gte_saturate_prim(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> vec4<f32> {
+fn gte_saturate_prim(clip: vec4<f32>, e: vec3<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> vec4<f32> {
     if (clip.w > 0.0) {
-        return gte_saturate_clip(clip);
+        return gte_saturate_clip(clip, e);
     }
     if (c0.w < 2.5) {
         return clip;
@@ -377,23 +469,55 @@ fn gte_saturate_prim(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32
         }
         c.z = z * clip.w;
     }
-    return gte_saturate_clip(c);
+    return gte_saturate_clip(c, e);
 }
 
-fn gte_saturate_clip(clip: vec4<f32>) -> vec4<f32> {
+// An eye depth no vertex reaches: past it stands only a host's own backdrop,
+// 2D in retail (`prim_near_reject::GTE_REACH`).
+const GTE_REACH: f32 = 1048576.0;
+
+// The `SXY` of an eye-space point under the projection distance `h`, with the
+// GTE's register limits.
+fn gte_screen_point(e: vec3<f32>, h: f32) -> vec2<f32> {
+    let irc = clamp(e.xy, vec2<f32>(-32768.0), vec2<f32>(32767.0));
+    let sz = clamp(e.z, 0.0, 65535.0);
+    let d = max(sz, h * 0.5);
+    let centre = vec2<f32>(160.0, 120.0 - GTE_OFY_BIAS * 120.0);
+    var s = clamp(centre + h * irc / d, vec2<f32>(-1024.0), vec2<f32>(1023.0));
+    // On the stage's side of the limits the product fits 32 bits: take it as
+    // the GTE does, `(OF << 16 + IR * quotient) >> 16`.
+    if (all(s > vec2<f32>(-1024.0)) && all(s < vec2<f32>(1023.0))) {
+        let q = i32(gte_quotient(u32(h), u32(sz)));
+        s = round(centre) + vec2<f32>((vec2<i32>(irc) * q) >> vec2<u32>(16u));
+    }
+    return s;
+}
+
+// The packet's whole corner, as an offset from the screen's centre with Y up
+// (`prim_sxy`'s frame): what a PSX-mode size limit measures. The fraction
+// `prim_sxy` carries put a panel `512` rows tall past the limit it stands on.
+fn packet_sxy(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32, h: f32) -> vec2<f32> {
+    let half = vec2<f32>(160.0, 120.0);
+    let p = gte_sat_params();
+    var s: vec2<f32>;
+    if (p.x > 0.0 && p.y > 0.0) {
+        s = gte_screen_point(gte_eye_point(c, false), p.y);
+    } else {
+        let a = prim_sxy(m, c, sz_per_w, h);
+        s = vec2<f32>(half.x + a.x, half.y - a.y);
+    }
+    s = floor(s);
+    return vec2<f32>(s.x - half.x, half.y - s.y);
+}
+
+fn gte_saturate_clip(clip: vec4<f32>, e: vec3<f32>) -> vec4<f32> {
     let p = gte_sat_params();
     let w = clip.w;
-    if (p.x <= 0.0 || p.y <= 0.0) {
+    if (p.x <= 0.0 || p.y <= 0.0 || e.z >= GTE_REACH) {
         return clip;
     }
-    let h = p.y;
-    let ir = vec2<f32>(clip.x * 160.0, -(clip.y - GTE_OFY_BIAS * w) * 120.0) * p.x / h;
-    let irc = clamp(ir, vec2<f32>(-32768.0), vec2<f32>(32767.0));
-    let sz = w * p.x;
-    let d = max(clamp(sz, 0.0, 65535.0), h * 0.5);
-    let centre = vec2<f32>(160.0, 120.0 - GTE_OFY_BIAS * 120.0);
-    let s_raw = centre + h * irc / d;
-    let s = clamp(s_raw, vec2<f32>(-1024.0), vec2<f32>(1023.0));
+    let d = max(clamp(e.z, 0.0, 65535.0), p.y * 0.5);
+    let s = gte_screen_point(e, p.y);
     if (w <= 0.0) {
         let wc = d / p.x;
         var z = 1.0;
@@ -402,15 +526,145 @@ fn gte_saturate_clip(clip: vec4<f32>) -> vec4<f32> {
         }
         return vec4<f32>((s.x - 160.0) / 160.0 * wc, (120.0 - s.y) / 120.0 * wc, z * wc, wc);
     }
-    if (all(irc == ir) && d == sz && all(s == s_raw)) {
+    return vec4<f32>((s.x - 160.0) / 160.0 * w, (120.0 - s.y) / 120.0 * w, clip.z, w);
+}
+
+// The eye-space point `MAC1..3` hold for a vertex of this draw, in whole GTE
+// units. `u.mvp` is the projection over the object's eye matrix, whose rows
+// give back the GTE's `RT` and `TR`: `MulMatrix` floors each entry of the
+// camera matrix times the object's rotation to q3.12, `MVMVA` floors the
+// object's position under the camera to whole units, and `RTPS` floors the
+// sum of the two (`FUN_8001ADA4`, `FUN_8001B964`). The camera and the object
+// rotations come in as retail's q3.12 entries, so the exact product floors to
+// the GTE's own.
+//
+// A ground cell (`ground`) skips the translation's floor: its emitters load
+// the eye words as `TR` and hand the GTE corners relative to the focus
+// (`FUN_801F89B8`), so nothing but the final sum is floored.
+//
+// Under a retail camera PSX mode stages the registers themselves
+// (`legaia_render_kernels::gte::GteDrawCamera`): whole entries, which the
+// f32 carries exactly, over whole corners. The product then runs in integers
+// (`gte_mvmva`), and a ground cell takes the frame's focus and eye words. A
+// draw off that grid keeps the floats, read a margin past each floor.
+const GTE_MATRIX_SLACK: f32 = 0.0625;
+
+// `(r . v) >> 12` over q3.12 entries, the shift flooring the exact sum, whose
+// terms fit 32 bits and whose sum may not.
+fn gte_mvmva(r: vec3<i32>, v: vec3<i32>) -> i32 {
+    let p = r * v;
+    let hi = p >> vec3<u32>(12u);
+    let lo = p & vec3<i32>(4095);
+    return hi.x + hi.y + hi.z + ((lo.x + lo.y + lo.z) >> 12u);
+}
+
+// Whether an eye-space row holds a whole register pair and the corner is a
+// whole vertex.
+fn gte_whole_registers(row: vec4<f32>, v: vec3<f32>) -> bool {
+    if (gte_focus_word().w < 0.5) {
+        return false;
+    }
+    let q = vec4<f32>(row.xyz * 4096.0, row.w);
+    return all(abs(q - round(q)) < vec4<f32>(0.03)) && all(abs(v - round(v)) < vec3<f32>(0.002));
+}
+
+fn gte_eye_point(v: vec3<f32>, ground: bool) -> vec3<f32> {
+    let p = gte_sat_params();
+    let m = u.mvp;
+    let s = p.x / p.y;
+    let rw = vec4<f32>(m[0].w, m[1].w, m[2].w, m[3].w);
+    let rx = vec4<f32>(m[0].x, m[1].x, m[2].x, m[3].x) * (160.0 * s);
+    let ry = (rw * GTE_OFY_BIAS - vec4<f32>(m[0].y, m[1].y, m[2].y, m[3].y)) * (120.0 * s);
+    let rz = rw * p.x;
+    if (gte_whole_registers(rx, v) && gte_whole_registers(ry, v) && gte_whole_registers(rz, v)) {
+        var c = vec3<i32>(round(v));
+        var tr = vec3<i32>(round(vec3<f32>(rx.w, ry.w, rz.w)));
+        if (ground) {
+            c = c - vec3<i32>(gte_focus_word().xyz);
+            tr = vec3<i32>(gte_eye_word().xyz);
+        }
+        return vec3<f32>(tr + vec3<i32>(
+            gte_mvmva(vec3<i32>(round(rx.xyz * 4096.0)), c),
+            gte_mvmva(vec3<i32>(round(ry.xyz * 4096.0)), c),
+            gte_mvmva(vec3<i32>(round(rz.xyz * 4096.0)), c),
+        ));
+    }
+    if (ground) {
+        let g = vec4<f32>(v, 1.0);
+        return floor(vec3<f32>(dot(rx, g), dot(ry, g), dot(rz, g)) + GTE_FLOAT_SLACK);
+    }
+    let q = vec3<f32>(GTE_MATRIX_SLACK);
+    let r0 = floor(rx.xyz * 4096.0 + q) / 4096.0;
+    let r1 = floor(ry.xyz * 4096.0 + q) / 4096.0;
+    let r2 = floor(rz.xyz * 4096.0 + q) / 4096.0;
+    let t = floor(vec3<f32>(rx.w, ry.w, rz.w) + GTE_FLOAT_SLACK);
+    return floor(vec3<f32>(dot(r0, v), dot(r1, v), dot(r2, v)) + GTE_FLOAT_SLACK) + t;
+}
+
+// One corner as the packet holds it: the GTE's screen point of the vertex,
+// then the overworld bend's whole rows on its `SY`, the order the overworld
+// leaves run them in. Off a retail camera (`gte_sat_params()` zero) the bend
+// alone.
+fn gte_place_clip(v: vec3<f32>, ground: bool) -> vec4<f32> {
+    let clip = u.mvp * vec4<f32>(v, 1.0);
+    let p = gte_sat_params();
+    if (p.x <= 0.0 || p.y <= 0.0) {
+        return overworld_curve_clip(clip, u.flags.w);
+    }
+    let e = gte_eye_point(v, ground);
+    let c = gte_saturate_clip(clip, e);
+    let rows = overworld_curve_rows(e.z / p.x, u.flags.w);
+    return vec4<f32>(c.x, c.y - rows * (2.0 / 240.0) * c.w, c.z, c.w);
+}
+
+// `gte_place_clip` for a mesh vertex (`gte_saturate_prim`): `clip` carries the
+// bent vertex and the depth its draw links at.
+fn gte_place_prim(
+    clip: vec4<f32>,
+    v: vec3<f32>,
+    ground: bool,
+    c0: vec4<f32>,
+    c1: vec3<f32>,
+    c2: vec3<f32>,
+    c3: vec3<f32>,
+) -> vec4<f32> {
+    let p = gte_sat_params();
+    if (p.x <= 0.0 || p.y <= 0.0) {
         return clip;
     }
-    return vec4<f32>((s.x - 160.0) / 160.0 * w, (120.0 - s.y) / 120.0 * w, clip.z, w);
+    let e = gte_eye_point(v, ground);
+    let placed = gte_saturate_prim(clip, e, c0, c1, c2, c3);
+    let rows = overworld_curve_rows(e.z / p.x, u.flags.w);
+    return vec4<f32>(placed.x, placed.y - rows * (2.0 / 240.0) * placed.w, placed.z, placed.w);
 }
 
 // Where a rejected primitive's corners go: one point outside the clip
 // volume, so the triangle has no area and is clipped.
 const PRIM_REJECTED_CLIP: vec4<f32> = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+
+// Whether the depth cue runs on the packet's corner colours, as retail's
+// `DPCS` does before the GPU interpolates them: every cued PSX-mode draw
+// but the palette-law ones, which cue the pixel.
+fn cue_at_vertex() -> bool {
+    return u.psx_params.z >= 0.5 && u.palette.w <= 0.5
+        && (u.depth_cue.a > 0.0 || u.cue_ramp.w > 0.0);
+}
+
+// The corner's `IR0`: the draw's one value, or its view-depth ramp at the
+// corner's own floored `SZ` (the battle ground grid's `SZ >> 2`,
+// `battle_ground_grid::grid_ir0_raw`), in whole 4096ths as `mtc2` loads it.
+fn vertex_ir0(v: vec3<f32>) -> f32 {
+    if (u.cue_ramp.w <= 0.0) {
+        return u.depth_cue.a;
+    }
+    let p = gte_sat_params();
+    var z = (u.mvp * vec4<f32>(v, 1.0)).w;
+    if (p.x > 0.0 && p.y > 0.0) {
+        z = gte_eye_point(v, false).z / p.x;
+    }
+    let ir0 = clamp((z - u.cue_ramp.x) * u.cue_ramp.y, 0.0, 1.0) * u.cue_ramp.z;
+    return floor(ir0 * 4096.0 + 0.02) / 4096.0;
+}
 "#;
 
 #[cfg(test)]

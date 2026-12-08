@@ -20,6 +20,8 @@
 //!   against its paired engine tick (`camera.csv`).
 //! - [`cast_sequence_sound`] - the same cast's sound cues, matched on id and
 //!   on the action-SM clock.
+//! - [`cast_sequence_strict`] - the same cast's pixel scores, worst moments and
+//!   `rand()` ledger;
 //! - [`window_child`] - spawn a `play-window` child, retrying once the X11
 //!   startup race (`SIGSEGV` inside libXi before the event loop opens).
 //!
@@ -32,6 +34,7 @@ pub mod capture_observations;
 pub mod cast_sequence;
 pub mod cast_sequence_camera;
 pub mod cast_sequence_sound;
+pub mod cast_sequence_strict;
 pub mod cue_differential;
 pub mod mode_trace_oracle;
 pub mod parallel;

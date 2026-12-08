@@ -22,10 +22,13 @@ use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
 ///   record 7 for that member and stores it as `ctx[+0x18]` for the close.
 ///   Tail Fire and Glare on Vahn show `Vahn`; Vahn's Somersault on Gimard
 ///   shows nothing;
-/// * the Item pre-arm `0x3C` (`0x801E3DA0..0x801E3DC0`) opens it for the
-///   acting member when that member is a party slot. A Spirit action never
-///   reaches `0x3C` - its seed arm goes straight to `0x46` - and raises the
-///   AP bar + plate pair instead, so it has no readout bar.
+/// * the item band's `0x3E` (`0x801E401C..0x801E4044`) opens it for a party
+///   **target** as the band fires, so a Power Elixir Noa uses on Vahn shows
+///   Vahn's bar. The band's pre-arm `0x3C` opens it for the acting member on
+///   the spell leg alone: its item leg jumps past that call
+///   (`bne v1,v0,0x801e3dc4` at `0x801E3C4C`). A Spirit action never reaches
+///   `0x3C` - its seed arm goes straight to `0x46` - and raises the AP bar +
+///   plate pair instead, so it has no readout bar.
 pub fn battle_readout_bar_slot(world: &legaia_engine_core::world::World) -> Option<u8> {
     use legaia_engine_battle_vm::battle_action::ActionCategory;
     let pc = party_count(world) as u8;
@@ -104,7 +107,8 @@ pub fn battle_readout_bar_slot(world: &legaia_engine_core::world::World) -> Opti
                 // retail Spirit captures carry no readout bar.
                 None
             } else if cat == ActionCategory::Item.as_byte() {
-                if a < pc { Some(a) } else { party_target }
+                // The member `0x3E` wrote to `ctx[+0x20]` as it opened the bar.
+                Some(world.battle_ctx.readout_bar_member).filter(|&s| s < pc)
             } else {
                 party_target
             }
@@ -207,6 +211,10 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
     let actor = world.actors.get(a as usize)?;
     let pc = party_count(world) as u8;
     let cat = actor.battle.action_category;
+    // The item label outlives the category `0x40` clears.
+    if let Some(id) = world.battle.item_move_label {
+        return item_label_text(world, id);
+    }
     if cat == ActionCategory::Attack.as_byte() || cat == ActionCategory::TacticalArts.as_byte() {
         if a >= pc {
             // A monster's swing names its move off the clip entry's `+0x77`
@@ -256,7 +264,7 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
                 .and_then(|c| legaia_art::tables::art_display_name(character, c))
                 .map(str::to_string)
         })
-    } else if cat == ActionCategory::Magic.as_byte() {
+    } else if runs_a_spell(&actor.battle) {
         // PROT 0954's arm 9 re-opens the label on the landed outcome's name
         // (`FUN_801D8DE8(0x4C, 0)` at `0x801F7CD4`, the string at
         // `0x801F8D50 + id * 0x28`).
@@ -312,24 +320,45 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
             .as_ref()
             .and_then(|t| t.spell_name(id))
             .map(str::to_string)
-    } else if cat == ActionCategory::Item.as_byte() {
-        let id = actor.battle.params[0];
-        if world.pack_item_alias(id).is_some() {
-            return world
-                .tables
-                .item_catalog
-                .get(id)
-                .map(|e| e.name.to_string());
-        }
-        world
-            .menu
-            .text
-            .as_ref()
-            .and_then(|t| t.item_name(id))
-            .map(str::to_string)
     } else {
         None
     }
+}
+
+/// The Point Card's label string in the battle overlay,
+/// `s_Points_returned_801CED34` (`0x801E3C5C..0x801E3C68`).
+const POINT_CARD_LABEL_VA: u32 = 0x801C_ED34;
+
+/// Where its label starts: `0x7C` typed in rather than centred
+/// (`li v0,0x7c` at `0x801E3C50`).
+const POINT_CARD_LABEL_X: i16 = 0x7C;
+
+/// Whether the name label up is the Point Card's, whose `0x3C` arm swaps the
+/// item's name for a line of its own.
+fn point_card_label(world: &legaia_engine_core::world::World) -> bool {
+    world.battle.item_move_label == Some(legaia_engine_battle_vm::battle_action::POINT_CARD_ID)
+}
+
+/// The name of item `id` as the label prints it.
+fn item_label_text(world: &legaia_engine_core::world::World, id: u8) -> Option<String> {
+    if point_card_label(world)
+        && let Some(line) = world.battle_overlay_string(POINT_CARD_LABEL_VA)
+    {
+        return Some(line);
+    }
+    if world.pack_item_alias(id).is_some() {
+        return world
+            .tables
+            .item_catalog
+            .get(id)
+            .map(|e| e.name.to_string());
+    }
+    world
+        .menu
+        .text
+        .as_ref()
+        .and_then(|t| t.item_name(id))
+        .map(str::to_string)
 }
 
 /// The text of a module's own line for cast `id`: the spell table's raw
@@ -364,13 +393,22 @@ fn module_caption_text(
     }
 }
 
+/// Whether the action's queue head is a spell id: a Magic action, or a summon
+/// flute's item turn, whose seed swaps the item id for the spell it casts
+/// (`sb v0,0x1df(s3)` at `0x801E2EAC`) and keeps the Item category.
+fn runs_a_spell(a: &legaia_engine_battle_vm::battle_action::BattleActor) -> bool {
+    use legaia_engine_battle_vm::battle_action::ActionCategory;
+    a.action_category == ActionCategory::Magic.as_byte()
+        || (a.action_category == ActionCategory::Item.as_byte()
+            && matches!(a.params[0], 0x96 | 0x97))
+}
+
 /// Whether [`battle_move_name`] names a module's own line - a Magic action
 /// under a module caption (a party summon's, or PROT 0966's creature name
 /// line on Cort's Evil Seru Magic), which the module prints
 /// through `FUN_8003541C` rather than through the label's placement record
 /// (`BattleHudFrame::move_name_module_line`).
 pub fn battle_move_name_is_module_line(world: &legaia_engine_core::world::World) -> bool {
-    use legaia_engine_battle_vm::battle_action::ActionCategory;
     use legaia_engine_cast::cast_module_camera::ModuleCaption;
     if battle_hud_phase(world) != BattleHudPhase::Action
         || world.mode == legaia_engine_mode::mode::SceneMode::MuscleDome
@@ -382,20 +420,26 @@ pub fn battle_move_name_is_module_line(world: &legaia_engine_core::world::World)
     let Some(actor) = world.actors.get(a as usize) else {
         return false;
     };
-    actor.battle.action_category == ActionCategory::Magic.as_byte()
+    runs_a_spell(&actor.battle)
         && !matches!(
             world.casting.module_caption,
             None | Some(ModuleCaption::Cleared)
         )
 }
 
-/// The pen of a summon module's own line, or `None` when
+/// The pen of a label no string width centres: the Point Card's typed-in X, or
+/// a summon module's own line, and `None` when
 /// [`battle_move_name_is_module_line`] is `false`: the module's centre
 /// constant or typed-in X for the caption it is printing
 /// ([`legaia_engine_cast::cast_module_camera::module_caption_pen`]).
 pub fn battle_move_name_module_pen(
     world: &legaia_engine_core::world::World,
 ) -> Option<legaia_engine_cast::cast_module_camera::ModuleCaptionPen> {
+    if point_card_label(world) {
+        return Some(
+            legaia_engine_cast::cast_module_camera::ModuleCaptionPen::At(POINT_CARD_LABEL_X),
+        );
+    }
     if !battle_move_name_is_module_line(world) {
         return None;
     }

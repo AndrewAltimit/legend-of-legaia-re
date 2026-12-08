@@ -43,6 +43,14 @@ impl PlayWindowApp {
             }
             return;
         }
+        if code == KeyCode::Backspace
+            && state == ElementState::Pressed
+            && self.from_launcher
+            && escape_quits(self.quit_prompt, std::time::Instant::now())
+        {
+            self.to_launcher = true;
+            return;
+        }
         if self.fullscreen_key(code, state) {
             return;
         }

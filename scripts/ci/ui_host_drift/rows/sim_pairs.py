@@ -140,7 +140,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "(`host_frame_parity`, `party_hud`)",
         "sites": {
             "native": ("crates/engine-shell/src/window/event_handler/redraw_tick.rs", "sim_tick"),
-            "web": ("crates/web-play/src/runtime/frame_ticks.rs", "frame_ticks"),
+            "web": ("crates/web-play/src/runtime/frame_ticks.rs", "run_ticks"),
         },
         "mode": "symbols_all",
         "symbols": ["tick_field_party_hud"],
@@ -1489,7 +1489,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "`TickOwner` it returns",
         "sites": {
             "native": (NATIVE_REDRAW_TICK, "sim_tick"),
-            "web": (WEB_RUNTIME_FRAME_TICKS, "frame_ticks"),
+            "web": (WEB_RUNTIME_FRAME_TICKS, "run_ticks"),
         },
         "mode": "symbols_all",
         "symbols": ["claim_tick", "TickClaims"],

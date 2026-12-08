@@ -117,6 +117,16 @@ impl LegaiaRuntime {
     }
 }
 
+/// [`camera_frame::frame_vp`]'s Y-up matrix for a raw retail (Y-down) world
+/// point: the flip the native window post-multiplies. The draws carry it in
+/// their model matrices; a point projected for the HUD has none.
+pub(crate) fn y_down_vp(mut m: [f32; 16]) -> [f32; 16] {
+    for v in &mut m[4..8] {
+        *v = -*v;
+    }
+    m
+}
+
 #[wasm_bindgen]
 impl LegaiaRuntime {
     /// This frame's engine view-projection, 16 floats column-major (the
@@ -252,7 +262,8 @@ impl LegaiaRuntime {
     /// `u_gte_sat`, read under PSX mode), from the shared
     /// [`camera_frame::gte_saturation`] the native window's
     /// `Renderer::set_gte_saturation` call also reads.
-    pub fn play_render_gte_sat(&self, retail_camera: bool) -> Vec<f32> {
+    pub fn play_render_gte_sat(&mut self, retail_camera: bool) -> Vec<f32> {
+        let curve_scale = self.play_render_curve_scale();
         let mode = self
             .scene_host
             .host()
@@ -262,6 +273,16 @@ impl LegaiaRuntime {
                 mode,
                 retail_camera,
                 self.scene_host.camera().globals.0[9] as f32,
+                curve_scale,
+                match mode {
+                    SceneMode::Fishing => {
+                        self.minigame_ui.fishing_surface.scene().map(|s| s.camera.h)
+                    }
+                    _ => self
+                        .scene_host
+                        .host()
+                        .and_then(|h| h.world.minigames.stage_h()),
+                },
             ),
         )
         .to_vec()
@@ -504,7 +525,8 @@ impl LegaiaRuntime {
                 ]
             });
         let frame = view.follow_frame();
-        let out = match (pos, camera_frame::frame_vp(&frame, aabb, aspect)) {
+        let vp = camera_frame::frame_vp(&frame, aabb, aspect).map(y_down_vp);
+        let out = match (pos, vp) {
             (Some(p), Some(m)) => {
                 // Column-major 4x4: row 1 is the Y row, row 3 the W row.
                 let cy = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13];

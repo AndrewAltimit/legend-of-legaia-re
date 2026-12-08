@@ -164,7 +164,26 @@ pub(crate) struct BattleFxFrame {
     /// (`meanDepth` `2`), built on the first such draw. Its own `far` and
     /// `models` stay empty.
     pub far: Option<Box<BattleFxFrame>>,
+    /// The battle ground shadows, on a frame drawn in link order
+    /// (`camera_frame::prim_link_entries` under PSX mode): retail links each
+    /// with its body (`BattleLinkClass::Body`), ahead of the backdrop and the
+    /// effects this frame's other streams link as. Any other frame bakes them
+    /// into the main stream. Its own sub-streams and `models` stay empty.
+    pub shadow: Option<Box<BattleFxFrame>>,
 }
+
+static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
+    positions: Vec::new(),
+    uvs: Vec::new(),
+    cba_tsb: Vec::new(),
+    indices: Vec::new(),
+    flat: Vec::new(),
+    normals: Vec::new(),
+    page_space_quads: false,
+    models: Vec::new(),
+    far: None,
+    shadow: None,
+};
 
 impl BattleFxFrame {
     /// Where a baked draw goes: the far-corner stream or the main one.
@@ -178,18 +197,12 @@ impl BattleFxFrame {
 
     /// The far-corner stream, empty when no draw went there.
     fn far_stream(&self) -> &BattleFxFrame {
-        static EMPTY: BattleFxFrame = BattleFxFrame {
-            positions: Vec::new(),
-            uvs: Vec::new(),
-            cba_tsb: Vec::new(),
-            indices: Vec::new(),
-            flat: Vec::new(),
-            normals: Vec::new(),
-            page_space_quads: false,
-            models: Vec::new(),
-            far: None,
-        };
-        self.far.as_deref().unwrap_or(&EMPTY)
+        self.far.as_deref().unwrap_or(&EMPTY_FX_FRAME)
+    }
+
+    /// The ground shadows' stream, empty when they went elsewhere.
+    fn shadow_stream(&self) -> &BattleFxFrame {
+        self.shadow.as_deref().unwrap_or(&EMPTY_FX_FRAME)
     }
 }
 
@@ -502,11 +515,15 @@ fn push_fx_models(
         // bank-3 word's quads take the leaf's whole-quad rejects, as the
         // native pass uploads them (`effect_draws::part_seen_mesh`): baked,
         // rest mesh or not. `cam` times the part matrix is the draw's MVP.
-        if (p.single_sided || p.draw.colour.split_quads)
+        // So is a part on the GTE's corners, which no library mesh holds.
+        if (p.single_sided || p.draw.colour.split_quads || p.gte.is_some())
             && let Some(cam) = cam
-            && let Some(m) =
+            && let Some(mut m) =
                 legaia_engine_world_views::effect_draws::part_seen_mesh(world, p, Some(cam))
         {
+            let model = p
+                .gte
+                .map_or(model, |g| mat4_mul(outer, &g.apply(&mut m.positions)));
             bake_mesh(frame.bake_target(p.far_corner), &model, &m);
             continue;
         }
@@ -597,7 +614,13 @@ impl LegaiaRuntime {
         // battle mode's base matrix, the scale the native window takes from
         // the same kernel, stage or no stage.
         let s = legaia_engine_session::battle_fx::battle_world_scale(world);
-        for b in effect_billboards(world, s) {
+        // PSX mode draws each quad and node on the GTE's own corners, as the native
+        // window does.
+        let place = self
+            .page_toggles
+            .psx_render
+            .then(|| legaia_render_kernels::gte::ActorGtePlace::battle(&self.battle_cam_pose()));
+        for b in effect_billboards(world, s, place.as_ref()) {
             let corners = b.corners(right, up).map(|c| [c[0] * s, c[1] * s, c[2] * s]);
             push_billboard(&mut frame, &b, corners, [right, up], s);
         }
@@ -610,24 +633,39 @@ impl LegaiaRuntime {
         // draw-kind-4 nodes and the battle ground shadows - the native order.
         let part_cam =
             legaia_render_kernels::gte::PartCameraPose::from_battle(&self.battle_cam_pose());
-        let lists = effect_model_draws_drawn(world, Some(&part_cam), |i| self.battle_draw_plan(i));
+        let lists = effect_model_draws_drawn(world, Some(&part_cam), place.as_ref(), |i| {
+            self.battle_draw_plan(i)
+        });
         let outer = mat4_scale(s);
         push_fx_models(&mut frame, world, &lists, &outer, Some(&cam));
-        for n in lists.kind4.iter().chain(&lists.shadows) {
-            let model = mat4_mul(&outer, &n.model);
+        let by_link = self.page_toggles.psx_render
+            && legaia_engine_field::camera_frame::prim_link_entries(SceneMode::Battle);
+        let nodes = lists.kind4.iter().map(|n| (n, false));
+        for (n, shadow) in nodes.chain(lists.shadows.iter().map(|n| (n, by_link))) {
+            let target = if shadow && !n.far_corner {
+                frame.shadow.get_or_insert_with(Default::default)
+            } else {
+                frame.bake_target(n.far_corner)
+            };
+            let mut model = mat4_mul(&outer, &n.model);
             // A single-sided node keeps retail's front faces only, as the
             // native pass uploads it (`effect_draws::retail_front_faces`).
-            if n.single_sided {
+            if n.single_sided || n.gte.is_some() {
                 let mut m = n.mesh.clone();
                 // `cam` is the page's VP with the 4x scale `outer` composed,
                 // so it times the node matrix is the draw's own MVP.
-                legaia_engine_world_views::effect_draws::retail_front_faces(
-                    &mut m,
-                    &mat4_mul(&cam, &n.model),
-                );
-                bake_mesh(frame.bake_target(n.far_corner), &model, &m);
+                if n.single_sided {
+                    legaia_engine_world_views::effect_draws::retail_front_faces(
+                        &mut m,
+                        &mat4_mul(&cam, &n.model),
+                    );
+                }
+                if let Some(g) = n.gte {
+                    model = mat4_mul(&outer, &g.apply(&mut m.positions));
+                }
+                bake_mesh(target, &model, &m);
             } else {
-                bake_mesh(frame.bake_target(n.far_corner), &model, &n.mesh);
+                bake_mesh(target, &model, &n.mesh);
             }
         }
         self.battle_fx = frame;
@@ -672,7 +710,7 @@ impl LegaiaRuntime {
         let up = transform_dir(&inv, [0.0, 1.0, 0.0]);
         let flip = |p: [f32; 3]| [p[0], -p[1], p[2]];
         frame.page_space_quads = true;
-        for b in effect_billboards(world, 1.0) {
+        for b in effect_billboards(world, 1.0, None) {
             let corners = b.corners_at(flip(b.sprite.world_pos), right, up);
             push_billboard(&mut frame, &b, corners, [right, up], 1.0);
         }
@@ -685,7 +723,7 @@ impl LegaiaRuntime {
             .filter(|(m, _)| *m == vp)
             .and_then(|(_, frame)| frame.field_view())
             .map(|v| legaia_render_kernels::gte::PartCameraPose::from_field_view(&v));
-        let lists = effect_model_draws_drawn(world, part_cam.as_ref(), |_| None);
+        let lists = effect_model_draws_drawn(world, part_cam.as_ref(), None, |_| None);
         let outer = WORLD_FLIP;
         // The page draws this frame both-sided (`nclip: 0`), so a
         // single-sided part or node drops its back faces here, as the native
@@ -999,6 +1037,49 @@ impl LegaiaRuntime {
         self.battle_fx.far_stream().normals.clone()
     }
 
+    /// The ground shadows' vertex count ([`BattleFxFrame::shadow`]) on a
+    /// frame drawn in link order, else `0`: the page uploads them as a mesh
+    /// of its own, linked with the bodies.
+    pub fn play_battle_fx_shadow_vertex_count(&self) -> u32 {
+        (self.battle_fx.shadow_stream().positions.len() / 3) as u32
+    }
+
+    /// [`Self::play_battle_fx_stamp`] for the ground shadows' stream
+    /// (`play_battle_fx_shadow_*`, laid out as the main stream's).
+    pub fn play_battle_fx_shadow_stamp(&mut self) -> u32 {
+        let key = fx_stream_key(self.battle_fx.shadow_stream());
+        match key {
+            Some(k) => self
+                .exact_stamps
+                .stamp(crate::play::exact_actors::EXACT_SLOT_FX + 2, k),
+            None => 0,
+        }
+    }
+
+    pub fn play_battle_fx_shadow_positions(&self) -> Vec<f32> {
+        self.battle_fx.shadow_stream().positions.clone()
+    }
+
+    pub fn play_battle_fx_shadow_uvs(&self) -> Vec<u8> {
+        self.battle_fx.shadow_stream().uvs.clone()
+    }
+
+    pub fn play_battle_fx_shadow_cba_tsb(&self) -> Vec<u16> {
+        self.battle_fx.shadow_stream().cba_tsb.clone()
+    }
+
+    pub fn play_battle_fx_shadow_indices(&self) -> Vec<u32> {
+        self.battle_fx.shadow_stream().indices.clone()
+    }
+
+    pub fn play_battle_fx_shadow_flat_rgba(&self) -> Vec<u8> {
+        self.battle_fx.shadow_stream().flat.clone()
+    }
+
+    pub fn play_battle_fx_shadow_normals(&self) -> Vec<f32> {
+        self.battle_fx.shadow_stream().normals.clone()
+    }
+
     /// Whether FX model draw `i` links its primitives at their farthest
     /// corner (`FxPartModel::far_corner`): the page's `meanDepth` `2`.
     pub fn play_battle_fx_model_far_corner(&self, i: u32) -> bool {
@@ -1111,6 +1192,7 @@ impl LegaiaRuntime {
                 legaia_engine_core::world::BattleActorDrawPlan::body_cue(
                     plan.as_ref(),
                     b.render_flag,
+                    self.page_toggles.psx_render,
                 )
             }) {
                 Some((far, max_ir0)) => {
@@ -1281,6 +1363,7 @@ mod tests {
             ),
             uv: legaia_engine_world_views::effect_draws::sprite_corner_uvs(&sprite),
             cba_tsb: [sprite.clut, sprite.packet_tsb()],
+            placed: None,
         };
         let [tl, tr, bl, br] = b.corners(right, up);
         for k in 0..3 {

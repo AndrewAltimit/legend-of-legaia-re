@@ -134,15 +134,26 @@ pub fn field_menu_root_draws(
             party_ap: &party_ap,
         }),
     );
-    if world.expansion.is_active() {
+    // The port's lines under the windows ride no window of their own, so
+    // they wait for the root's: drawn while it slides in, they lay over the
+    // windows of the screen still leaving.
+    use legaia_game_tables::menu_windows::window_ids;
+    let home = ctx.rects.home_rect(window_ids::TOP_COMMAND_LIST);
+    let settled = ctx
+        .rects
+        .live_origin(window_ids::TOP_COMMAND_LIST)
+        .is_none_or(|at| at == (home.0, home.1));
+    if settled && world.expansion.is_active() {
         out.texts
             .extend(journal_hint_draws(ctx, world.cards_available()));
     }
     // The run's rules (difficulty, New Game+, seed ...), under retail rules
     // nothing.
-    out.texts.extend(crate::run_rules::run_summary_draws(
-        ctx.font, world, ctx.origin, ctx.scale,
-    ));
+    if settled {
+        out.texts.extend(crate::run_rules::run_summary_draws(
+            ctx.font, world, ctx.origin, ctx.scale,
+        ));
+    }
     if let Some(message) = refusal {
         // The notice's box covers the root's rows and party lines under it;
         // every host draws text after sprites, so those go first.
@@ -169,7 +180,7 @@ pub fn save_refusal_draws(ctx: &PauseMenuCtx<'_>, message: &str) -> PauseMenuDra
             .map(|rects| ui::save_refusal_panel_draws_for(rects, ctx.origin, ctx.scale))
             .unwrap_or_default(),
         texts: ui::save_refusal_text_draws_for(ctx.font, message, ctx.origin, ctx.scale),
-        hands: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -411,12 +422,13 @@ pub fn journal_draws(
 /// cards). Stage pixels, under the money / play-time box.
 pub fn journal_hint_draws(ctx: &PauseMenuCtx<'_>, cards: bool) -> Vec<ui::TextDraw> {
     let hint = if cards {
-        "SELECT: Journal / Cards"
+        "Select: Journal / Cards"
     } else {
-        "SELECT: Journal"
+        "Select: Journal"
     };
     let mut texts = ui::text_draws_for(
-        &ctx.font.layout_ascii(hint),
+        &ctx.font
+            .layout_ascii(&legaia_engine_ui::prompt_words::prompt_words(hint)),
         JOURNAL_HINT_PEN,
         [0.8, 0.8, 0.8, 1.0],
     );
@@ -576,6 +588,7 @@ pub fn status_draws(
     let icon_page = ui::StatusIconPage {
         page: s.page(),
         seru: seru.is_some(),
+        equip_rows: snap.equip.len(),
         skills: snap.skills.len(),
         hand_row: list.and_then(|l| window_row(l.cursor, l.scroll)),
         latched_row: list.and_then(|l| l.latched.and_then(|r| window_row(r, l.scroll))),
@@ -1127,7 +1140,7 @@ pub fn equip_draws(
     // A slot an expansion pack's gear fills reads empty on the record (its
     // byte stays `0`); the row names the pack item instead.
     if let Some(w) = world {
-        let order = legaia_engine_menus::equip_session::BROWSE_SLOT_ORDER;
+        let order = legaia_engine_menus::equip_session::browse_slot_order(session.goods_slots());
         for (row, &slot) in model.slot_items.iter_mut().zip(order.iter()) {
             if row.is_empty() {
                 let index = legaia_engine_menus::equip_session::record_byte_for_engine_slot(
@@ -1421,6 +1434,9 @@ pub fn arts_editor_draws(
 /// `location_tab` is the current place name for a screen the game opened
 /// (the pause menu's Load / Save rows), `None` on the title's Continue
 /// screen - retail draws it beside the header tab only off the title.
+/// `side` is the room the widescreen UI layout has past the stage
+/// (`SaveSelectOverlayView::side`), `0` where it does not place the screen.
+#[allow(clippy::too_many_arguments)]
 pub fn save_select_overlay_draws(
     flow: &legaia_engine_menus::save_screen::SaveScreenFlow,
     s: &legaia_engine_menus::save_select::SaveSelectSession,
@@ -1429,6 +1445,7 @@ pub fn save_select_overlay_draws(
     origin: (i32, i32),
     scale: u32,
     location_tab: Option<&str>,
+    side: i32,
 ) -> Option<ui::SaveSelectOverlayDraws> {
     let m = flow.overlay_model(s)?;
     let rows: Vec<ui::SaveSelectRow<'_>> = s
@@ -1486,6 +1503,7 @@ pub fn save_select_overlay_draws(
         grid_t: p.grid_t,
     });
     let view = ui::SaveSelectOverlayView {
+        side,
         title: m.title,
         rows: &rows,
         cursor: m.cursor,

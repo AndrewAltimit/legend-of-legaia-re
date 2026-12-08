@@ -54,11 +54,13 @@ pub const KEMARO_ARM9_SPAWNS: [ModuleSpawn; 3] = [
 
 /// PROT 0918 arm 13's three calls (`0x801F7D08..0x801F7D38`), made once on
 /// the first held pass with the countdown at or below `scalar << 5` (the
-/// latch `0x801F92F8`), on the creature.
+/// latch `0x801F92F8`), on the creature's display trio (`addiu s1,s3,0x3c`
+/// at `0x801F7CF0`, where arm 9 passes `+0x34`): the bite's ring and cross
+/// stand at the jaws, not on the floor under them.
 pub const KEMARO_ARM13_SPAWNS: [ModuleSpawn; 3] = [
-    rec(0x801F_9028, SpawnAnchor::Creature),
-    rec(0x801F_907C, SpawnAnchor::Creature),
-    rec(0x801F_90D0, SpawnAnchor::Creature),
+    rec(0x801F_9028, SpawnAnchor::CreatureBodyFacing),
+    rec(0x801F_907C, SpawnAnchor::CreatureBodyFacing),
+    rec(0x801F_90D0, SpawnAnchor::CreatureBodyFacing),
 ];
 
 /// PROT 0918 arm 17's five calls (`0x801F8608..0x801F8688`): two on the

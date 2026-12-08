@@ -119,18 +119,18 @@ impl World {
     /// gives basic attacks no status - no extra guard needed.
     ///
     /// **Which targets.** Retail rolls once per arm that reaches the impact
-    /// phase. The engine's cast folds a `SpellOutcome` per target and pushes
-    /// exactly one damage-coloured [`BattleHitFx`] for each one that resolved
-    /// as damage, so the popups appended since `hit_fx_start` are this cast's
-    /// impact list. Magnitude is not consulted: retail's arm is upstream of the
-    /// damage subtraction and a fully-mitigated (or Stone-absorbed) hit still
-    /// reaches impact.
+    /// phase, upstream of the damage wrapper: a fully-mitigated (or
+    /// Stone-absorbed) hit still reaches impact, and the hit's own draws
+    /// follow the status roll. So the fold calls this ahead of its damage,
+    /// on the targets still standing. The three records that roll
+    /// (`0x28`, `0x33`, `0x67`) land with a zero counter, one impact pass a
+    /// target.
     ///
     /// PORT: FUN_801E09F8 (status-proc arm, `0x801E1584..0x801E1788`)
     /// REF: FUN_801DEA50 (the `ctx+0x1014` move-power record the arm reads)
     /// REF: FUN_801EC3E4 (the sibling arts/melee arm, whose selector comes from
     /// the art record's `+0x7A` instead - the party -> monster direction)
-    pub fn apply_enemy_move_status(&mut self, caster: u8, move_id: u8, hit_fx_start: usize) {
+    pub fn apply_enemy_move_status(&mut self, caster: u8, move_id: u8, targets: &[u8]) {
         // The move-power table is the *enemy* special-attack table; a party
         // caster's art power comes from the art record instead, and its status
         // byte rides the `ApplyArtStrike` event (`World::fold_battle_event`).
@@ -147,17 +147,8 @@ impl World {
         else {
             return;
         };
-        let targets: Vec<u8> = self
-            .battle
-            .hit_fx
-            .get(hit_fx_start..)
-            .unwrap_or(&[])
-            .iter()
-            .filter(|fx| !fx.is_heal)
-            .map(|fx| fx.target_slot)
-            .collect();
         let party_count = self.party.party_count;
-        for target in targets {
+        for &target in targets {
             // `sb v1,0x21f(...)` - the lingering status visual latches on the
             // selector itself, before and independent of the proc roll.
             if let Some(a) = self.actors.get_mut(target as usize) {

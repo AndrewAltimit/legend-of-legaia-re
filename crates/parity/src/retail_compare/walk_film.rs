@@ -16,8 +16,51 @@ pub(super) struct WalkFilm {
     /// (a `LEGAIA_DIAG_TICK_DIGEST` run's engine pad word), used instead of
     /// the spans; the same rows retail's `LEGAIA_PAD_FILE` replays.
     pad_rows: Vec<(u64, u16)>,
+    /// `LEGAIA_RC_WALK_POKE`: `tick:x:z` entries, the player's position
+    /// written on that tick, as the recorder's `LEGAIA_POKE` writes `+0x14` /
+    /// `+0x18`: a beat's walk-on tile is reached without walking to it.
+    pokes: Vec<(u64, i16, i16)>,
+    /// `LEGAIA_RC_WALK_PAGE=<n>`: [`Pager`]'s wait.
+    page_after: Option<u32>,
     ticks: u64,
     out: std::path::PathBuf,
+}
+
+/// The box-paging hand both sides of a film share: Cross goes down for
+/// [`PAGE_HOLD`] vsyncs once the pager's state word has stood for `after` on a
+/// state that waits for the pad. A press on a fixed grid turns a one-frame lag into a whole
+/// press period, or never lands on a frame at all; this one follows the box.
+struct Pager {
+    after: u32,
+    state: u16,
+    stood: u32,
+}
+
+/// [`Pager::press`]'s state while an op-`0x49` park holds a panel up
+/// (retail's `_DAT_8007B450`): it is confirmed as a box is paged.
+const PARKED_PANEL: u16 = 0x100;
+
+/// Vsyncs a page press is held: the longest game frame, so some frame's pad
+/// reads it.
+const PAGE_HOLD: u32 = 4;
+
+impl Pager {
+    /// Whether Cross is down this vsync, the pager reading `state` (`1` with
+    /// no box up).
+    fn press(&mut self, state: u16) -> bool {
+        if state != self.state {
+            (self.state, self.stood) = (state, 0);
+        }
+        if !matches!(state, 0x12 | 0x14 | 0x16 | 0x18 | 0x19 | PARKED_PANEL) {
+            return false;
+        }
+        self.stood += 1;
+        let down = self.stood > self.after;
+        if self.stood == self.after + PAGE_HOLD {
+            self.stood = 0;
+        }
+        down
+    }
 }
 
 /// The engine pad word's bit of a schedule's button name.
@@ -82,9 +125,26 @@ impl WalkFilm {
             .ok()
             .and_then(|t| t.parse().ok())
             .unwrap_or(600);
+        let pokes = std::env::var("LEGAIA_RC_WALK_POKE")
+            .unwrap_or_default()
+            .split(',')
+            .filter_map(|item| {
+                let mut f = item.trim().splitn(3, ':');
+                Some((
+                    f.next()?.parse().ok()?,
+                    f.next()?.parse().ok()?,
+                    f.next()?.parse().ok()?,
+                ))
+            })
+            .collect();
+        let page_after = std::env::var("LEGAIA_RC_WALK_PAGE")
+            .ok()
+            .and_then(|n| n.parse().ok());
         Some(Self {
             spans,
             pad_rows,
+            pokes,
+            page_after,
             ticks,
             out,
         })
@@ -343,8 +403,13 @@ impl WalkFilm {
             // change from the state's measured cost, not its own level
             // (`World::anchor_field_frame_cost`), once the camera and the
             // fog pool stand where the state's do (below). A harness seat;
-            // `LEGAIA_RC_NO_COST_ANCHOR=1` runs the model as play does.
+            // `LEGAIA_RC_NO_COST_ANCHOR=1` runs the model as play does. A
+            // state saved on a menu screen (game mode `0x17`) measured that
+            // screen, not the field the film returns to: anchored on its
+            // `49` hblanks, `menu_door_wind_map03_retail` ran the overworld at
+            // step `2` where retail and play run `3`.
             if world.toggles.field_frame_cost
+                && retail.game_mode == 0x03
                 && std::env::var_os("LEGAIA_RC_NO_COST_ANCHOR").is_none()
             {
                 anchor_cost = Some(anchor_level(
@@ -469,6 +534,14 @@ impl WalkFilm {
         draws_path.set_extension("draws.csv");
         let mut d = std::io::BufWriter::new(std::fs::File::create(&draws_path)?);
         writeln!(d, "tick,flat,draws")?;
+        // Every script context the engine steps, per tick: the flat index of
+        // its record and its PC from the record's base, against a retail
+        // context's `+0x50` and `+0x9E` (the actor rows' `flat` / `record`).
+        let mut records_path = self.out.clone();
+        records_path.set_extension("records.csv");
+        let mut rec = std::io::BufWriter::new(std::fs::File::create(&records_path)?);
+        writeln!(rec, "tick,flat,pc")?;
+        let mut bodies = record_bodies(session);
         let mut seen_draws: std::collections::BTreeMap<u8, u32> = session
             .host
             .world
@@ -511,7 +584,7 @@ impl WalkFilm {
                 let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
                 writeln!(
                     w,
-                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes"
+                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops"
                 )?;
                 Some(w)
             }
@@ -568,6 +641,10 @@ impl WalkFilm {
                 .world
                 .seat_field_xa_drive(retail.xa_drive_left.unwrap_or(0), retail.xa_seek_parked);
         }
+        // The side-band pair the state holds: a script's request for the bank
+        // already loaded passes at once, and the seed's entry had left the
+        // scene's own there (`conc3_field_inn_night`: `2070`, not `2116`).
+        super::retail_obs::seat_side_band(&mut session.host.world, retail);
         session.host.world.open_sfx_ring_tap();
         // The field party HUD a play host ticks, seated on the state's own
         // countdown so its panel goes up on retail's vsync: the frame-cost
@@ -603,6 +680,14 @@ impl WalkFilm {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(-1);
+        let mut pager = 1;
+        // The probe's hand reads the state of the vsync it presses on; this
+        // one reads the tick before, so it waits one less.
+        let mut hand = self.page_after.map(|after| Pager {
+            after: after.saturating_sub(1),
+            state: 1,
+            stood: 0,
+        });
         for t in 0..self.ticks {
             let score_fed = score.as_ref().map_or(0, |tl| {
                 usize::try_from(t as i64 + score_shift)
@@ -643,7 +728,31 @@ impl WalkFilm {
                 }
                 depart_seat = None;
             }
-            let pad = self.pad_at(t);
+            // Written between two passes, the probe's poke is read by the pass
+            // behind its vsync.
+            for &(_, x, z) in self.pokes.iter().filter(|p| p.0 + 1 == t) {
+                let world = &mut session.host.world;
+                if let Some(a) = world
+                    .player_actor_slot
+                    .and_then(|s| world.actors.get_mut(usize::from(s)))
+                {
+                    (a.move_state.world_x, a.move_state.world_z) = (x, z);
+                    let y = i32::from(a.move_state.world_y);
+                    session
+                        .camera
+                        .seat_settled_player([i32::from(x), y, i32::from(z)]);
+                }
+            }
+            let mut pad = self.pad_at(t);
+            if let Some(hand) = hand.as_mut()
+                && hand.press(if session.host.world.field_vm.submode_screen.is_open() {
+                    PARKED_PANEL
+                } else {
+                    u16::from(pager)
+                })
+            {
+                pad |= 0x4000;
+            }
             let edge = pad & !prev_pad;
             prev_pad = pad;
             // A shop or prize counter on the menu-overlay runtime runs as a
@@ -788,7 +897,7 @@ impl WalkFilm {
                 // model's finer counts (`field_frame_units`).
                 writeln!(
                     w,
-                    ",{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    ",{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                     legaia_engine_core::world::field_frame_cost::field_frame_cost(&f),
                     legaia_engine_core::world::field_frame_units::derived_field_frame_cost(&f),
                     f.decoration_box_cells,
@@ -820,10 +929,14 @@ impl WalkFilm {
                     f.mesh_parts,
                     f.event_cycles,
                     score_fed,
+                    f.floor_scan_cycles,
+                    f.system_ops.map_or(0, |o| o.0),
+                    f.system_ops.map_or(0, |o| o.1),
                 )?;
             }
             if session.host.world.active_scene_label != n0_scene {
                 n0 = partition0(session);
+                bodies = record_bodies(session);
                 n0_scene = session.host.world.active_scene_label.clone();
             }
             // The cue ring's writes this tick, `;`-joined ids (`-` none): the
@@ -908,7 +1021,7 @@ impl WalkFilm {
             };
             // The field pager's state as retail's `_DAT_801F2734` names it:
             // the script box's window phase, `1` with no box up.
-            let pager = session
+            pager = session
                 .host
                 .world
                 .dialog
@@ -916,8 +1029,19 @@ impl WalkFilm {
                 .as_ref()
                 .and_then(|i| i.panel.as_ref())
                 .or_else(|| session.host.world.script_dialog_panel())
-                .and_then(|d| d.window())
-                .map_or(1, |w| w.phase.retail_state());
+                .map_or(1, |d| match (d.menu_active(), d.picker_hand_drawn()) {
+                    // Retail numbers the slide and the menu by the open
+                    // byte: the odd state slides, the even one takes the pad.
+                    (true, open) => {
+                        d.picker().map_or(0x11, |p| match p.open_byte & 0x7F {
+                            0x27 => 0x13,
+                            0x28 => 0x15,
+                            0x29 => 0x17,
+                            _ => 0x11,
+                        }) + u8::from(open)
+                    }
+                    _ => d.window().map_or(1, |w| w.phase.retail_state()),
+                });
             let music = format!("{music},{pager}");
             let world = &session.host.world;
             let Some(ms) = world
@@ -932,6 +1056,19 @@ impl WalkFilm {
                 if c.vm.rand_draws > was {
                     writeln!(d, "{t},{},{}", n0 + u16::from(slot), c.vm.rand_draws - was)?;
                 }
+            }
+            let contexts = world
+                .cutscene
+                .timeline
+                .iter()
+                .chain(&world.field_vm.helper_contexts)
+                .filter(|tl| !tl.done);
+            for tl in contexts {
+                let flat = bodies
+                    .iter()
+                    .find(|(_, b)| b == tl.bytecode.as_ref())
+                    .map_or(-1, |&(f, _)| i32::from(f));
+                writeln!(rec, "{t},{flat},{}", tl.pc)?;
             }
             for (&slot, &(x, z)) in &world.npcs.positions {
                 let h = world.npcs.heading(slot).wrapping_sub(0x800);
@@ -1029,8 +1166,28 @@ impl WalkFilm {
         a.flush()?;
         mo.flush()?;
         d.flush()?;
+        rec.flush()?;
         Ok(())
     }
+}
+
+/// The loaded MAN's partition-2 record bodies by flat index, as the world
+/// slices them for a context.
+fn record_bodies(session: &NativeSession) -> Vec<(u16, Vec<u8>)> {
+    let Some(man) = session.host.world.field_vm.channels_man.as_deref() else {
+        return Vec::new();
+    };
+    let Ok(file) = legaia_scene_formats::man_section::parse(man) else {
+        return Vec::new();
+    };
+    let [n0, n1, n2] = file.header.partition_counts.map(|n| n.max(0) as usize);
+    (0..n2)
+        .filter_map(|i| {
+            let (start, _, len) =
+                legaia_scene_formats::field_disasm::partition_record_span(&file, man, 2, i)?;
+            Some(((n0 + n1 + i) as u16, man[start..start + len].to_vec()))
+        })
+        .collect()
 }
 
 /// The game-frame accumulators a walk film starts on

@@ -284,6 +284,28 @@ fn escape_shot_cuts_to_the_reverse_angle_and_holds_it() {
     assert_eq!(cam.pose().focus, landed.focus);
 }
 
+/// The Spikefish flute's module stages the flee from an arm that arms a shot of
+/// its own first; handed in behind the flee's, that shot does not take the
+/// camera back.
+#[test]
+fn a_module_shot_does_not_replace_the_escape_shot() {
+    let mut cam = traced_cam(BattleCamPhase::Menu);
+    cam.arm_escape_shot();
+    let (far, raw_z) = ModuleShot {
+        angles: [0; 3],
+        tr: [0, 0x2400, 0x4E20],
+        focus: [0; 3],
+        frames: 0x20,
+    }
+    .pose();
+    cam.arm_module_shot(far, raw_z, 0x20);
+    for f in 1..=0x30u64 {
+        cam.advance_to(f);
+    }
+    assert_eq!(cam.pose().yaw, 2048.0);
+    assert_eq!(cam.pose().tr, [0.0, 1536.0, 0.0]);
+}
+
 /// The magic exit's camera write (`0x801E4958..0x801E497C`): on the
 /// `0x2E -> 0x50` edge a pitch at or above `0x191` snaps to pitch `0`, eye Y
 /// `0x500`; a lower pitch, or any other edge, leaves the framing alone.

@@ -246,9 +246,10 @@ impl PlayWindowApp {
     /// retail's) and the world stream on the state's `rand()` seed word
     /// (`LEGAIA_FILM_RAND`; the replay reached the gate on its own draws),
     /// the track coin retail drew through the recording
-    /// (`LEGAIA_FILM_COIN`), the action yaw counter the state held
-    /// (`LEGAIA_FILM_YAW`) and the block roll's approach terms
-    /// (`LEGAIA_DIAG_FILM_APPROACH`).
+    /// (`LEGAIA_FILM_COIN`), the action yaw counter and framing depth the
+    /// state held (`LEGAIA_FILM_YAW`) and the block roll's approach terms
+    /// (`LEGAIA_DIAG_FILM_APPROACH`) and the monster picker's recent-target
+    /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`).
     fn seat_film_guard(&mut self) {
         if self.screenshot.as_ref().is_none_or(|sc| {
             sc.film_guard.is_none()
@@ -256,6 +257,7 @@ impl PlayWindowApp {
                 && sc.film_coins.is_empty()
                 && sc.film_yaw.is_none()
                 && sc.film_approach.is_none()
+                && sc.film_target_ring.is_none()
         }) || !self.capture_gate_met()
         {
             return;
@@ -267,7 +269,13 @@ impl PlayWindowApp {
         let coins = std::mem::take(&mut sc.film_coins);
         let yaw = sc.film_yaw.take();
         let approach = sc.film_approach.take();
+        let ring = sc.film_target_ring.take();
         let world = &mut self.session.host.world;
+        if let Some(ring) = ring {
+            let held = &mut world.battle.monster_ai_state.recent_targets;
+            eprintln!("film target ring: {ring:?} (was {held:?})");
+            *held = ring;
+        }
         if let Some((attack, guard)) = approach {
             eprintln!(
                 "film approach: {attack} / {guard} (was {} / {})",
@@ -276,7 +284,15 @@ impl PlayWindowApp {
             world.battle.attack_ramp = attack;
             world.battle.guard_ramp = guard;
         }
-        if let Some(yaw) = yaw
+        if let Some((_, Some(depth))) = yaw {
+            eprintln!(
+                "film depth: {depth} (was {})",
+                world.battle.camera_frame_height
+            );
+            world.battle.camera_frame_height = depth;
+            world.battle_ctx.camera_frame_height = depth;
+        }
+        if let Some((yaw, _)) = yaw
             && let Some(cam) = world.battle.camera.as_mut()
         {
             eprintln!("film yaw: {yaw} (was {})", cam.action_yaw_base() & 0xFFFF);
@@ -659,6 +675,7 @@ impl PlayWindowApp {
             for b in legaia_engine_world_views::effect_draws::effect_billboards(
                 &self.session.host.world,
                 view_scale,
+                None,
             ) {
                 let s = &b.sprite;
                 let Some((cx, cy, w)) = screen(s.world_pos) else {

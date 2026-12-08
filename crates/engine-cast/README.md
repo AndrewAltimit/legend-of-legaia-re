@@ -35,6 +35,7 @@ through, the tick ABI and the damage shapes are in
 | `cast_fatal_decision` | PROT 0954, Fatal Decision: the thirteen-arm roulette, its wheel and outcome. |
 | `cast_module_impact` | The hit-tint stores a tick body makes into a struck seat (colour word, blend, impact selector), as data keyed on the arm that makes them (`MODULE_IMPACTS`). |
 | `cast_module_rumble` | The modules' controller rumble writes behind the vibration setting, as data keyed on the arm and the edge they fire on (`MODULE_RUMBLE`). |
+| `cast_skip_point` | Where a skipped cast lands: the arm of each module a little ahead of its hit, and which casts take the speed controls at all. A port enhancement, not game data. |
 | `cast_module_frame_step` | The frame step a retail recording ran each module arm at: a measured table (`cast_arm_frame_step`), not game data. |
 
 What stays below, in `legaia-engine-battle-vm`, is the action SM's side of a

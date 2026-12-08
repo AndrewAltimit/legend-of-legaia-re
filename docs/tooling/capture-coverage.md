@@ -29,7 +29,7 @@ disc is missing.
 
 ## What counts as covered
 
-Two tiers, per item:
+Three tiers, per item:
 
 - **held** - some corpus state made on a retail disc shows the item. A state
   with a `resident_patch` ([the ratchet](retail-compare.md#the-ratchet))
@@ -37,6 +37,11 @@ Two tiers, per item:
 - **scored** - that state is in
   [`retail-compare-baseline.json`](../../scripts/ci/retail-compare-baseline.json)
   with an `image` channel, so the corpus median already measures it.
+- **filmed** - a film of the action sets (`seru`, `enemy`, `strike`, `arts`, `item` under
+  [`scripts/ci/film-sets/`](../../scripts/ci/film-sets/)) plays the item, so its motion,
+  pacing and sound are measured and not one instant of it. It applies to the attack, cast,
+  art, item and module rows, and the report lists what has no film beside what has no
+  state.
 
 A held item that is not scored is a capture the corpus cannot yet seed: its
 class is one the [seeding model](retail-compare.md#the-corpus) does not reach,
@@ -53,8 +58,11 @@ or its frame is a fade.
 | enemy magic attacks | the distinct ids of the row above | as above, any monster |
 | player casts | the named summon-band spells `0x81..=0xA0` of the [spell table](../formats/spell-table.md) | a party seat acts with that id queued, category `1` or `2` |
 | party strikes | each character's direction chain and Hyper Art | a party seat in the attack band, category `3`: the first queued byte a swing (`0x0C..=0x0F`, a chain) or the Hyper Art starter (`0x1A`) |
+| party arts | every Regular, Hyper, Super and Miracle Art of the three characters | a party seat in the attack band holds the art in its action queue; a Super or Miracle Art is named by its replaced queue |
+| battle items | every item the battle item window can use | a party seat acts with category `1` and that item id |
 | cast modules | the slot-B images PROT `0903..=0966` | an acting cast pages the module ([below](#which-module-a-cast-pages)) |
 | mode classes | the corpus classes | a state of the class |
+| cutscenes | every partition-2 record that stages the camera (op `0x45`) over a text or two or more other actors, less those system flag `7` blocks, which every played state holds raised | a field state has the record's context running (`+0x10 & 0x100`) with that flat index at `+0x50` |
 | menu screens | every player-reachable id of the [sub-screen table](../subsystems/save-screen.md#sub-screen-function-pointer-table), the title family (word clear) and the map display (game mode `0x0D`) | a menu state's sub-screen word `DAT_801E46A4` |
 | battle screens | the [command flow](../subsystems/battle-command-flow.md)'s surfaces and the results window | a battle state's `ctx[+0x06]`, or `ctx[+0x07] = 0x5A` past the hand-off |
 
@@ -76,6 +84,25 @@ does not carry. The census is the only witness to it, so a seen scripted cast
 joins the denominator as its own item (`(scripted)` in the report). The
 denominator therefore grows as such casts are captured; the record-carried
 items are fixed by the disc.
+
+### Cutscenes and scene parts
+
+The scenes row says a state stands in the block, not that any of its beats was
+seen. The census reads every field scene's MAN and lists its partition-1 and
+partition-2 records with their texts, camera ops, cast, waits, story-flag gates
+and walk-on tiles. A cutscene counts as filmed when
+[`film-sets/cutscene.txt`](../../scripts/ci/film-sets/cutscene.txt) opens it
+([cutscene films](walk-film.md#cutscene-films)), which scores its timing,
+camera, cast and cues; a filmed one leaves the worklist.
+
+The worklist ranks a cutscene by its length on screen (its waits, and a second a
+line) and names what opens it: a state of the scene whose raised flags pass the
+record's gates, and the world position of its walk-on tile.
+
+The report ends on a **scene parts** table, one row a scene: its stills, its
+placements and those with a motion stream, the tracks its scripts name, its
+palette fades, morphs, lights and tints, the story flags its spawn sections
+test, and how many settings of those flags the corpus holds.
 
 ### Which module a cast pages
 
@@ -155,7 +182,8 @@ Party strikes are the census's thinnest dimension and where a harvest finds
 the most new reading: a command ring with `LEGAIA_PARTY_ARTS` set (per seat, a
 `,` list of arts as art-data tokens, `1` Left, `2` Right, `3` Down, `4` Up, cycled
 over the rounds) takes Attack, enters the art and commits, and each seat's strike
-loop `0x1E` is captured at `LEGAIA_PARTY_HOLDS` vsyncs in. `LEGAIA_MONSTER_TOUGH=1`
+loop `0x1E` is captured at `LEGAIA_PARTY_HOLDS` vsyncs in. `LEGAIA_PARTY_ONLY=1` saves
+no monster action, so the capture budget goes to the arts. `LEGAIA_MONSTER_TOUGH=1`
 restores the monsters at each round prompt so a fight outlasts the list, and
 `LEGAIA_PARTY_TRACE=1` writes `party_trace.csv` (state, cursor, committed and staged
 clip, close-up accumulator, yaw) per vsync of a party's attack chain. The states

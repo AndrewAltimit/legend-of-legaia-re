@@ -265,6 +265,11 @@ pub struct LegaiaRuntime {
     /// world's live layers and the shop / pause fades by
     /// [`crate::play_battle`]'s `rebuild_screen_geom`.
     pub(crate) screen_prims_base: legaia_engine_screens::screen_layers::HostScreenPrims,
+    /// The skipped cast's dip to black the screen layers were last composed
+    /// with.
+    pub(crate) cast_curtain_shown: f32,
+    /// The page's on-screen pad is up: it carries the cast hint itself.
+    pub(crate) touch_prompts: bool,
     /// The multiplayer room the page joined ([`crate::play_netplay`]).
     pub(crate) netplay: Option<legaia_engine_netplay::room::NetPlay>,
     /// The scene the netplay prop catalog was last built for.
@@ -504,6 +509,7 @@ impl LegaiaRuntime {
     #[wasm_bindgen(constructor)]
     pub fn new() -> LegaiaRuntime {
         console_error_panic_hook::set_once();
+        legaia_engine_ui::prompt_words::set_prompt_source(crate::pad_bindings::prompt_label);
         let mut world = World::default();
         world.spawn_actor(0).default_pos = legaia_engine_vm::Position::new(0, 0);
         world.mode = SceneMode::Title;
@@ -561,6 +567,8 @@ impl LegaiaRuntime {
             screen_backdrop_run_end: 0,
             screen_sorted: Vec::new(),
             screen_prims_base: Default::default(),
+            cast_curtain_shown: 0.0,
+            touch_prompts: false,
             netplay: None,
             netplay_props_scene: None,
             occl_fade: Default::default(),

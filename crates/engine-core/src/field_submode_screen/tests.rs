@@ -54,6 +54,7 @@ fn the_coin_counter_resolves_to_positioned_lines() {
             .any(|l| l.text == b"7" && (l.x, l.y) == (x + 0x78 + 7 * 8, y + 2))
     );
 
+    w.settle_submode_slide();
     w.field_vm.submode_screen.counter.set_entered(3);
     w.input.set_pad(legaia_engine_system::pad::retail_packed(
         SUBMODE_ACCEPT_MASK as u16,
@@ -92,6 +93,7 @@ fn the_coin_counter_moves_coins_and_gold_through_a_world_tick() {
     w.tick_submode_screen(1);
     assert!(w.system_flag_test(8));
     assert!(!w.system_flag_test(0x40), "the counter opens with no sale");
+    w.settle_submode_slide();
     // Type 12 coins.
     w.field_vm.submode_screen.counter.set_entered(12);
     // Frame 2: accept.
@@ -105,6 +107,7 @@ fn the_coin_counter_moves_coins_and_gold_through_a_world_tick() {
     );
     // Frame 3: pick Yes on the confirm panel.
     w.input.set_pad(0);
+    w.settle_submode_slide();
     w.field_vm.submode_screen.counter.yes_no = 0;
     w.field_vm.submode_screen.picker_result = hub::PICK_ACCEPT;
     w.tick_submode_screen(1);
@@ -206,6 +209,7 @@ fn a_painted_screen_emits_draws() {
     // opens, and the entry panel's record stays installed under it.
     w.tick_submode_screen(1);
     assert_eq!(w.field_vm.submode_screen.installed_windows, vec![0, 10, 10]);
+    w.settle_submode_slide();
     w.field_vm.submode_screen.counter.set_entered(2);
     w.input.set_pad(legaia_engine_system::pad::retail_packed(
         SUBMODE_ACCEPT_MASK as u16,
@@ -312,6 +316,12 @@ fn the_art_learned_prompt_names_the_character_and_the_art() {
     assert_eq!(first, b"Noa uses".to_vec());
     assert_eq!(second, b"[\xCF\x06Test Dive\xCF\x07]".to_vec());
 
+    // The window rises from its park over twelve frames and takes no pad on
+    // the way; the cursor primitive re-seats its strip while the mark moves.
+    let park = (0xE8 - 0x60) * 11 / 12;
+    assert_eq!(w.art_notice_offset(), Some((0, park)));
+    w.settle_submode_slide();
+    assert_eq!(w.art_notice_offset(), Some((0, 0)));
     // The painter's page mark (`FUN_8002B994(1, 1, x + w - 0x10,
     // y + h - 0x0E)`): frame 0 on the call that seats it, frame 1 once the
     // kind's sixteen-vsync period has run.
@@ -326,6 +336,10 @@ fn the_art_learned_prompt_names_the_character_and_the_art() {
         SUBMODE_ACCEPT_MASK as u16,
     ));
     for _ in 0..4 {
+        w.tick_submode_screen(1);
+    }
+    assert!(w.art_notice_shown().is_some(), "sliding out");
+    for _ in 0..12 {
         w.tick_submode_screen(1);
     }
     assert_eq!(w.art_notice_shown(), None);
@@ -364,4 +378,54 @@ fn art_row(
         name_bytes: name.to_vec(),
         glyphs: Vec::new(),
     }
+}
+
+/// `49 08 07 06 05`: a heading and a row for each Ra-Seru, sized and centred
+/// by the screen, sliding in from above and out the same way.
+#[test]
+fn the_genesis_notice_names_each_ra_seru_and_its_level() {
+    let mut w = world_with_driver();
+    w.tables.inline_names = vec![b"Aa".to_vec(), b"Bb".to_vec(), b"Cc".to_vec()];
+    let read = |va: u32| match va {
+        GENESIS_NOTICE_HEADING_VA => b"Head\0x".to_vec(),
+        GENESIS_NOTICE_ROW_VA => b"\xCF\x07\xC7\0\xCF\x07 to $1.\0x".to_vec(),
+        GENESIS_NOTICE_INKS_VA => vec![9, 4, 5, 7],
+        _ => Vec::new(),
+    };
+    w.open_field_submode_screen(slot::START_MENU, None);
+    w.set_submode_board_entries(&[0x49, 0x08, 0x07, 0x00, 0x05]);
+    w.tick_submode_screen(2);
+    // Two rows under the heading: 40 tall, centred on 0x2C; one pass of six.
+    let top = 0x2C - 20;
+    let n = w.genesis_notice().expect("the window is up");
+    assert_eq!(n.levels, [7, 0, 5]);
+    assert_eq!(n.rect, (0x22, top + (-0x30 - top) * 10 / 12, 0xFC, 40));
+    w.settle_submode_slide();
+    let lines = w.genesis_notice_lines(read).expect("lines");
+    assert_eq!(lines[0], ((0x22, top), b"Head".to_vec()));
+    assert_eq!(
+        lines[1],
+        ((0x2E, top + 14), b"\xCF\x09Aa\xCF\x07 to $7.".to_vec())
+    );
+    assert_eq!(
+        lines[2],
+        ((0x2E, top + 28), b"\xCF\x05Cc\xCF\x07 to $5.".to_vec())
+    );
+    assert_eq!(lines.len(), 3);
+    assert_eq!(n.frame_rect().2, 0xFC + 16);
+
+    // The confirm slides it out; the screen hands back once it has gone.
+    w.input.set_pad(legaia_engine_system::pad::retail_packed(
+        SUBMODE_ACCEPT_MASK as u16,
+    ));
+    let mut passes = 0;
+    while !w.tick_submode_screen(2) {
+        passes += 1;
+        assert!(passes < 20);
+        assert!(w.genesis_notice().is_some());
+    }
+    // The pass that reads the press and five of the close; the sixth, which
+    // lands it, retires the driver (a film of `bubu1` `P2[1]` reads the cue
+    // and the script's next op fourteen vsyncs apart at step 2).
+    assert_eq!(passes, 6);
 }

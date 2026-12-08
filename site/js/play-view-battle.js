@@ -10,8 +10,13 @@
   const {
     poseInto, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
     BATTLE_FX_MODEL_BASE, BATTLE_MESH_BASE, BATTLE_BACKDROP_SPUN_MESH,
-    BATTLE_FX_FAR_MESH, uploadFxStream,
+    BATTLE_FX_FAR_MESH, BATTLE_FX_SHADOW_MESH, uploadFxStream,
   } = window.LegaiaPlayShared;
+
+  /* `camera_frame::BattleLinkClass`: the order retail links a battle's draws
+   * in. The bodies, their ghosts and the grid take the default, class 0; the
+   * ground shadows name it. */
+  const LINK_BODY = 0, LINK_STAGE = 1, LINK_EFFECT = 2;
 
   /* Collapse the vertices of the objects a battle body leaves out this frame
    * to a point - the page's not-drawn convention. The list is the engine's:
@@ -112,8 +117,14 @@
        * this tick; re-upload only when texels really changed. Guarded so a
        * cached bundle predating the export still runs. */
       if (typeof rt.play_battle_vram_take_dirty === 'function' && rt.play_battle_vram_take_dirty()) {
-        const vram = rt.play_battle_vram_bytes();
-        if (vram.length) this.renderer.uploadVram(vram);
+        /* Only the rows the re-stamps wrote, where the texture still holds
+         * this fight's image; else the whole megabyte. */
+        const rows = typeof rt.play_battle_vram_take_rows === 'function' ? rt.play_battle_vram_take_rows() : null;
+        if (!(rows && rows.length === 2 && this.renderer.uploadVramRows && this.renderer.uploadVramRows(
+          rt.play_battle_vram_rows_view(rows[0], rows[1]), rows[0], 'battle'))) {
+          const vram = rt.play_battle_vram_bytes();
+          if (vram.length) this.renderer.uploadVram(vram, 'battle');
+        }
         if (typeof rt.play_battle_vram_serial === 'function') b.vramSerial = rt.play_battle_vram_serial();
       } else if (typeof rt.play_battle_vram_serial === 'function' &&
                  b.vramSerial != null && rt.play_battle_vram_serial() !== b.vramSerial) {
@@ -122,8 +133,17 @@
          * past the copy the GPU holds (a re-stamp the dirty edge did not
          * report, or an upload the page missed), so re-upload it. */
         const vram = rt.play_battle_vram_bytes();
-        if (vram.length) this.renderer.uploadVram(vram);
+        if (vram.length) this.renderer.uploadVram(vram, 'battle');
         b.vramSerial = rt.play_battle_vram_serial();
+      }
+      /* The entry fade stands at full over the whole scene (the
+       * retail-faithful load, some 150 vsyncs): the frame is the clear under
+       * the fade, and the scene is neither posed nor drawn. Only with no
+       * pass that reads the finished scene: bloom's glow adds over the fade. */
+      if (this.psxRender && !this.ssao && !this.bloom && !this._postFxWords(rt)
+          && typeof rt.play_battle_scene_covered === 'function'
+          && rt.play_battle_scene_covered()) {
+        return this._renderBattleDraws(rt, [], skipDraw);
       }
 
       const draws = [];
@@ -154,7 +174,7 @@
           ? rt.play_battle_backdrop_nclip() : undefined;
         draws.push({
           meshId: b.backdrop, x: 0, y: 0, z: 0, rotY: 0, scale: 1.0, cue: backdropCue,
-          nclip: shellNclip, meanDepth: true,
+          nclip: shellNclip, meanDepth: true, linkClass: LINK_STAGE,
         });
       }
       /* The backdrop's drawn slot 1 (on a stage that keeps object 1, the
@@ -173,7 +193,7 @@
           draws.push({
             meshId: b.backdropSpun, model: models.slice(o, o + 16), cue: backdropCue,
             nclip: (spunNclip && k < spunNclip.length) ? spunNclip[k] : undefined,
-            meanDepth: true,
+            meanDepth: true, linkClass: LINK_STAGE,
           });
         }
       }
@@ -189,7 +209,13 @@
         if (typeof rt.play_battle_ground_ambient_key === 'function') {
           const ambientKey = rt.play_battle_ground_ambient_key();
           if (ambientKey !== b.groundAmbientKey) {
-            if (b.groundAmbientKey !== undefined) {
+            /* One colour over the whole grid, so the page fills the stream
+             * it holds. A cached WASM hands the live stream itself, already
+             * in the scene's upload the first time. */
+            if (b.groundFlat && typeof rt.play_battle_ground_colour === 'function') {
+              new Uint32Array(b.groundFlat.buffer).fill((rt.play_battle_ground_colour() | 0xFF000000) >>> 0);
+              this.renderer.updateSceneMeshFlat(b.ground, b.groundFlat);
+            } else if (b.groundAmbientKey !== undefined) {
               this.renderer.updateSceneMeshFlat(b.ground, rt.play_battle_ground_flat_rgba());
             }
             try {
@@ -621,7 +647,9 @@
               strictDepth: true,
               cue: {
                 far: [gh[j + 3], gh[j + 4], gh[j + 5]],
-                nearZ: -1, farZ: 0, maxIr0: 1,
+                /* PSX mode cues at the dispatcher's 0x1001
+                 * (battle_afterimage::ghost_ir0). */
+                nearZ: -1, farZ: 0, maxIr0: this.psxRender ? 4097 / 4096 : 1,
               },
             });
             /* Placed corners are the world-scaled render frame already. */
@@ -629,7 +657,11 @@
           }
         }
       }
+      const fxAt = draws.length;
       this._battleFxDraws(rt, b, draws);
+      for (let i = fxAt; i < draws.length; i++) {
+        if (draws[i].linkClass === undefined) draws[i].linkClass = LINK_EFFECT;
+      }
       /* Retail links every battle mesh primitive - bodies, ghosts, effect
        * parts, the backdrop shell - at its corners' mean in one ordering
        * table (renderer-port.md, "The battle sorts by each primitive's
@@ -640,6 +672,11 @@
         for (const d of draws) if (!d.meanDepth) d.meanDepth = 1;
       }
 
+      return this._renderBattleDraws(rt, draws, skipDraw);
+    }
+
+    /* Stage the battle camera and draw `draws` under it. */
+    _renderBattleDraws(rt, draws, skipDraw) {
       /* Camera: the engine hands the page a READY view-projection - the
        * shared retail phase script's live pose (dialogue close-up / far
        * menu framing + idle orbit / per-character submenu close-up)
@@ -671,10 +708,17 @@
       let verts = 0;
       try { verts = rt.play_battle_fx_sync(aspect); } catch (e) { return; }
       if (verts > 0) {
-        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, false);
+        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, 'play_battle_fx_');
         draws.push({ meshId: BATTLE_FX_BILLBOARD_MESH, model: IDENTITY_MODEL });
       }
       this._fxFarDraw(rt, draws, {});
+      /* In link order the ground shadows are a stream of their own, linked
+       * after the bodies and ahead of the backdrop. */
+      if (typeof rt.play_battle_fx_shadow_vertex_count === 'function'
+          && rt.play_battle_fx_shadow_vertex_count() > 0) {
+        uploadFxStream(rt, this.renderer, BATTLE_FX_SHADOW_MESH, 'play_battle_fx_shadow_');
+        draws.push({ meshId: BATTLE_FX_SHADOW_MESH, model: IDENTITY_MODEL, linkClass: LINK_BODY });
+      }
       const n = rt.play_battle_fx_model_count();
       if (!n) return;
       const mats = rt.play_battle_fx_model_matrices();
@@ -708,7 +752,7 @@
     _fxFarDraw(rt, draws, extra) {
       if (typeof rt.play_battle_fx_far_vertex_count !== 'function'
           || rt.play_battle_fx_far_vertex_count() === 0) return;
-      uploadFxStream(rt, this.renderer, BATTLE_FX_FAR_MESH, true);
+      uploadFxStream(rt, this.renderer, BATTLE_FX_FAR_MESH, 'play_battle_fx_far_');
       draws.push(Object.assign({ meshId: BATTLE_FX_FAR_MESH, model: IDENTITY_MODEL,
         meanDepth: 2, fxFarCorner: true }, extra));
     }
@@ -727,7 +771,7 @@
       this._battle = null;
       const vram = rt.play_battle_vram_bytes();
       if (!vram.length) return;
-      this.renderer.uploadVram(vram);
+      this.renderer.uploadVram(vram, 'battle');
       const vramSerial = (typeof rt.play_battle_vram_serial === 'function')
         ? rt.play_battle_vram_serial() : null;
       const up = (meshId, pos, uvs, ct, idx, flat) => {
@@ -771,11 +815,11 @@
       b.groundCullKey = 0;
       b.groundCulled = null;
       b.groundPositions = Float32Array.from(rt.play_battle_ground_positions());
+      b.groundFlat = (typeof rt.play_battle_ground_flat_rgba === 'function')
+        ? Uint8Array.from(rt.play_battle_ground_flat_rgba()) : null;
       b.ground = up(BATTLE_MESH_BASE + 1, b.groundPositions,
         rt.play_battle_ground_uvs(), rt.play_battle_ground_cba_tsb(),
-        rt.play_battle_ground_indices(),
-        (typeof rt.play_battle_ground_flat_rgba === 'function')
-          ? rt.play_battle_ground_flat_rgba() : null);
+        rt.play_battle_ground_indices(), b.groundFlat);
       const n = rt.play_battle_actor_count();
       for (let i = 0; i < n; i++) {
         const base = rt.play_battle_actor_positions(i);
@@ -817,10 +861,14 @@
             ghostCt[k] = gcb[k];
             ghostCt[k + 1] = gcb[k + 1] | 0x8020;   /* ABE | ABR 1 (B + F) */
           }
+          /* The ghost word's handler bank writes flat packets. Guarded
+           * against a cached WASM. */
+          const ghostRgba = (typeof rt.play_battle_actor_ghost_rgba === 'function')
+            ? rt.play_battle_actor_ghost_rgba(i) : actorFlat;
           for (let g = 0; g < 2; g++) {
             const gid = up(BATTLE_MESH_BASE + 32 + i * 2 + g, base,
               rt.play_battle_actor_uvs(i), ghostCt, idx,
-              (actorFlat && actorFlat.length) ? actorFlat : null);
+              (ghostRgba && ghostRgba.length) ? ghostRgba : null);
             if (gid) rec.ghostMeshIds.push(gid);
           }
           /* Kept for a shattering ghost's de-indexed companion. */

@@ -95,6 +95,8 @@
 --                    LEGAIA_PARTY_HOLDS (default "6,30,60") into the loop,
 --                    key p<char>_a<art tokens>_h<hold>. LEGAIA_SPIRIT_ROUNDS
 --                    still applies first (0 = attack from round one).
+--                    LEGAIA_PARTY_ONLY=1 captures no monster action, so
+--                    LEGAIA_MAX_CAPS counts party strikes alone.
 --                    LEGAIA_PARTY_KEY_BATTLE=1 adds the battle count to the
 --                    key, so LEGAIA_PER_KEY counts per fight.
 --   LEGAIA_SAVE_RETURN 1 = save <prefix>_return_v<vsync> on the first vsync the
@@ -196,6 +198,7 @@ P.trace = {}
 P.MONSTER_TOUGH = probe.getenv_num("LEGAIA_MONSTER_TOUGH", 0) == 1
 -- 1 = key each party capture by the battle count too (`_b<n>`), so
 -- LEGAIA_PER_KEY counts per fight rather than per art.
+P.ONLY = probe.getenv_num("LEGAIA_PARTY_ONLY", 0) == 1
 P.KEY_BATTLE = probe.getenv_num("LEGAIA_PARTY_KEY_BATTLE", 0) == 1
 local SCENE_SETTLE = probe.getenv_num("LEGAIA_SCENE_SETTLE", 150)
 local LOADED_DEFINE = 0x80084540
@@ -708,7 +711,8 @@ probe.run({
                 round_pokes(rounds)
             end
             last_flow = flow
-            next_menu_press = vsync + 10
+            -- The arts entry drops a direction pressed while its bar opens.
+            next_menu_press = vsync + (flow == 0x50 and 30 or 10)
         end
 
         if flow == 0xFF then
@@ -739,10 +743,12 @@ probe.run({
                             if save_checkpoint(name, vsync) then
                                 per_key[key] = (per_key[key] or 0) + 1
                                 caps = caps + 1
-                                logf("party %s seat=%d q=%02x %02x %02x", key, seat,
-                                    probe.read_u8(probe.read_u32(ACTORS + seat * 4) + 0x1DF) or 0,
-                                    probe.read_u8(probe.read_u32(ACTORS + seat * 4) + 0x1E0) or 0,
-                                    probe.read_u8(probe.read_u32(ACTORS + seat * 4) + 0x1E1) or 0)
+                                local ap, q = probe.read_u32(ACTORS + seat * 4), {}
+                                for i = 0, 19 do
+                                    q[#q + 1] = string.format("%02x", probe.read_u8(ap + 0x1DF + i) or 0)
+                                end
+                                logf("party %s seat=%d target=%d q=%s", key, seat,
+                                    probe.read_u8(ap + 0x1DD) or 0, table.concat(q, " "))
                                 if caps >= MAX_CAPS then ctx.request_quit = true end
                             end
                             break
@@ -756,7 +762,7 @@ probe.run({
                 P.held_pre = PCSX.createSaveState()
             end
             last_st = st
-            if seat >= 3 and seat < 8 and b ~= nil then
+            if seat >= 3 and seat < 8 and b ~= nil and not P.ONLY then
                 local ap = probe.read_u32(ACTORS + seat * 4)
                 if ok_ptr(ap) then
                     local mid = probe.read_u8(MONSTER_IDS + seat - 3) or 0

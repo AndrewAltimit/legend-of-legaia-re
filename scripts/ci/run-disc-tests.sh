@@ -15,6 +15,9 @@
 #                            from the disc, so it is never uploaded.
 # LEGAIA_MAX_OTHER_SKIPS     fail when more tests than this skip on an input
 #                            other than the disc. Unset: reported, not bounded.
+# LEGAIA_DISC_TEST_SKIP      libtest `--skip` filters, space separated, for tests
+#                            the caller runs another way (full-gate.py's ladder
+#                            gates). Unset: the whole suite, which is what CI runs.
 
 set -euo pipefail
 
@@ -33,10 +36,15 @@ cd "${REPO_ROOT}"
 LOG="${LEGAIA_DISC_TEST_LOG:-${CARGO_TARGET_DIR:-target}/disc-test.log}"
 mkdir -p "$(dirname "${LOG}")"
 
+skip_args=()
+for filter in ${LEGAIA_DISC_TEST_SKIP:-}; do
+    skip_args+=(--skip "${filter}")
+done
+
 # The test run's status is read from the command itself, never from a pipe.
 status=0
 cargo test --workspace --profile release-test --no-fail-fast "$@" \
-    -- --show-output >"${LOG}" 2>&1 || status=$?
+    -- --show-output "${skip_args[@]}" >"${LOG}" 2>&1 || status=$?
 
 # The log carries every passing test's output; show what a reader needs.
 grep -E '^(test result:|test .* \.\.\. FAILED|error(\[|:)|failures:$|    [a-zA-Z0-9_:]+$)' "${LOG}" || true

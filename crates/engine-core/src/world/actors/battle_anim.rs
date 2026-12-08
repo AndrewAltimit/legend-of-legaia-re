@@ -762,6 +762,17 @@ impl World {
                     || self.spirit_stage_waits_for_cycle(i))
                     && self.actors[i].battle.queued_anim != self.actors[i].battle.current_anim;
                 if !hands_over {
+                    // The re-installed entry's solo byte (`0x8004BE18`), ahead
+                    // of the camera reset: a looping clip that carries it dims
+                    // the bystanders and draws the track coin at every wrap.
+                    // PROT 0910's arm 7 stores the byte on Swordie's strike
+                    // clip while it plays, so the clip's first commit draws
+                    // nothing and the wrap in arm 10 draws one.
+                    let solo = self.actors[i]
+                        .battle_animation
+                        .as_ref()
+                        .map_or(0, |p| p.solo_flag());
+                    self.commit_solo_handoff(solo);
                     self.note_active_clip_commit(i);
                 }
                 // The natural-end commit installs whatever `+0x1DA` holds:
@@ -1374,11 +1385,12 @@ impl World {
             return;
         }
         self.sweep_solo_bystanders();
+        self.casting.module_solo_commit = true;
         if v == 2
             && self.battle_ctx.gauge_rearm_latch != 2
             && self.battle_ctx.active_actor < self.party.party_count
         {
-            let drawn = (legaia_engine_system::rand::world_rand(&mut self.rng_state) & 1) as u8;
+            let drawn = (self.next_rand() & 1) as u8;
             // A capture's strike deal hands out retail's coin for the
             // draw (`BattleState::capture_yaw_coin`); the word is drawn
             // either way.
@@ -1391,8 +1403,7 @@ impl World {
         // The routine's tail: `ctx[+0x26D] = rand() % 2`
         // (`0x8004E2BC..0x8004E2DC`), on every such commit, after the
         // re-seed's own draw.
-        self.battle_ctx.track_coin =
-            (legaia_engine_system::rand::world_rand(&mut self.rng_state) & 1) as u8;
+        self.battle_ctx.track_coin = (self.next_rand() & 1) as u8;
         if let Some(coin) = self.dealt_track_coin() {
             self.battle_ctx.track_coin = coin;
         }

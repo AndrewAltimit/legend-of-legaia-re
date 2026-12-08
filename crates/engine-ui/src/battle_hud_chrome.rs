@@ -149,7 +149,9 @@ pub fn message_banner_chrome_draws_for(
 /// ramp `rects.panel_interior` is baked with - so it draws as whole-height
 /// column sprites of that tile. A taller frame draws one-row strips of the
 /// raw `rects.panel_filigree` tile, each tinted to its row's grey (the atlas
-/// carries the patch's full 32 texel rows; a shorter tile wraps).
+/// carries the patch's full 32 texel rows; a shorter tile wraps). So does
+/// every frame in PSX mode, whose rows follow the rule it runs and not the
+/// one the tile was baked by.
 pub fn class0_fill_draws_at(
     rects: &SaveMenuAtlasRects,
     frame: (i32, i32, i32, i32),
@@ -175,7 +177,7 @@ pub fn class0_fill_draws_at(
         });
     };
     let baked = rects.panel_interior;
-    if baked.2 > 0 && fh <= baked.3 as i32 {
+    if baked.2 > 0 && fh <= baked.3 as i32 && !legaia_render_kernels::ui_tint::fill_rows() {
         let mut x = 0;
         while x < fw {
             let cw = CLASS0_FILL_TILE.min(fw - x).min(baked.2 as i32);
@@ -294,7 +296,7 @@ pub fn class0_fill_rows_at(
         let band = &quads[first..end];
         let (bh, top, bottom) = (band[0].h, band[0].top, band[0].bottom);
         for row in 0..bh {
-            let grey = top + (bottom - top) * row / bh;
+            let grey = legaia_render_kernels::ui_tint::gouraud_row(top, bottom, row, bh);
             let tex_row = raw.1 + (row as u32 % raw.3);
             for q in band {
                 push(
@@ -569,6 +571,7 @@ pub fn message_banner_glide(content: (i32, i32), dy: i32) -> crate::ui_layout::G
         drawn: [x, y + dy, w, h],
         from: [x, y, w, h],
         to: [x, y, w, h],
+        members: Vec::new(),
     }
 }
 

@@ -39,7 +39,6 @@
 //! is involved.
 
 use legaia_randomizer::drops::DropMode;
-use legaia_randomizer::rng::SplitMix64;
 
 /// Bytes per prize record (`[u16 id][u16 gate][u32 price]`).
 pub const RECORD_SIZE: usize = 8;
@@ -137,28 +136,9 @@ impl CasinoExchange {
     /// Deterministic in `(self, seed, mode)`.
     pub fn randomize(&mut self, seed: u64, mode: DropMode) {
         let pool: Vec<PrizeRecord> = self.blocks.iter().flatten().copied().collect();
-        if pool.is_empty() {
-            return;
-        }
-        let mut rng = SplitMix64::new(seed);
-        match mode {
-            DropMode::Shuffle => {
-                let mut bag = pool;
-                rng.shuffle(&mut bag);
-                let mut it = bag.into_iter();
-                for block in &mut self.blocks {
-                    for slot in block.iter_mut() {
-                        *slot = it.next().expect("bag has one entry per active slot");
-                    }
-                }
-            }
-            DropMode::Random => {
-                for block in &mut self.blocks {
-                    for slot in block.iter_mut() {
-                        *slot = pool[rng.below(pool.len())];
-                    }
-                }
-            }
+        let mut it = legaia_randomizer::tables::plan_column(&pool, seed, mode).into_iter();
+        for slot in self.blocks.iter_mut().flatten() {
+            *slot = it.next().expect("one planned record per active slot");
         }
     }
 

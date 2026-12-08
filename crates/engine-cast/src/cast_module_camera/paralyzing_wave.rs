@@ -62,10 +62,7 @@ pub fn paralyzing_wave_camera(
     let s = SPEED_SCALAR as i16;
     let c = seats.caster;
     let v = seats.victim;
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     let push = |k: i16| CaptureDrift {
         tr_z: k,
         ..Default::default()

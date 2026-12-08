@@ -139,6 +139,9 @@ impl<S: AudioSink> AudioDirector<S> {
     pub fn play_art_shout(&mut self, cslot: u8, action: u8) -> Option<u8> {
         self.commands
             .push(super::AudioCommand::Shout(cslot, action));
+        if self.undrawn {
+            return None;
+        }
         let picked = self
             .shout_bank
             .as_mut()
@@ -148,6 +151,7 @@ impl<S: AudioSink> AudioDirector<S> {
             self.xa_stats.shouts_unvoiced += 1;
             return None;
         };
+        self.xa_fade = None;
         self.audio.play_xa_shout(
             pcm,
             sample_rate,
@@ -307,6 +311,9 @@ impl<S: AudioSink> AudioDirector<S> {
             channel,
             duration_sectors,
         ));
+        if self.undrawn {
+            return None;
+        }
         self.start_xa_clip(clip_slot, channel, duration_sectors)
     }
 
@@ -351,12 +358,14 @@ impl<S: AudioSink> AudioDirector<S> {
         } else {
             psx_xa::Channels::Mono
         };
+        self.xa_fade = None;
         self.audio.play_xa_shout(
             clip.pcm,
             clip.sample_rate,
             channels,
             XA_CUE_GAIN,
-            legaia_engine_audio::xa_start_delay(u32::from(ch), self.xa_seeking),
+            legaia_engine_audio::xa_start_delay(u32::from(ch), self.xa_seeking)
+                + std::mem::take(&mut self.xa_start_lead),
         );
         self.xa_stats.clips_fired += 1;
         self.xa_stats.last_clip = Some((slot, ch, frames));
@@ -423,6 +432,14 @@ impl<S: AudioSink> AudioDirector<S> {
     /// the drive is parked on (`World::xa_clip_seeks`).
     pub fn set_xa_seeking(&mut self, seeking: bool) {
         self.xa_seeking = seeking;
+    }
+
+    /// The next clip's start waits `cycles` of the CPU's on the drive ahead of
+    /// its parked start: the sled is still travelling to the file.
+    pub fn set_xa_start_lead(&mut self, cycles: u64) {
+        let samples = cycles * u64::from(legaia_engine_audio::SPU_INTERNAL_RATE)
+            / legaia_engine_battle_vm::battle_cd_drive::CPU_HZ;
+        self.xa_start_lead = u32::try_from(samples).unwrap_or(0);
     }
 
     /// The XA lane's request counters.

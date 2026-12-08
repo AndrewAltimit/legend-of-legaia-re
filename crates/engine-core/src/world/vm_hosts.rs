@@ -277,6 +277,7 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
             scale: state.field_72,
             disp: [state.anim_3c, state.anim_3e, state.anim_40],
             walk_successor: state.walk_successor,
+            seat_run: state.seat_run,
         };
         // PROT 0925's stager writes into its caller, so its arm runs here,
         // inside the caller's step as retail's does; what it seats waits
@@ -296,7 +297,10 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
                 &mut rand,
             );
             self.world.casting.module_spikefish_words = words;
-            self.world.casting.module_stager_seats.extend(seats);
+            self.world
+                .casting
+                .module_stager_seats
+                .extend(seats.into_iter().map(|s| (s, caller.walk_successor)));
             [state.world_x, state.world_y, state.world_z] = caller.pos;
             [state.render_24, state.render_26, state.render_28] = caller.rot;
             return;
@@ -314,6 +318,16 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
                 });
             state.anim_84 = v84;
             state.render_28 = z;
+            return;
+        }
+        // PROT 0957's arms 2 and 3 stand the calling card on a height and seat
+        // nothing: inside the caller's step, ahead of the velocity its script
+        // sets next.
+        if self.world.casting.module_running_entry == Some(957)
+            && let Some(y) =
+                legaia_engine_cast::cast_module_ticks::death_game_card_height(arg0 as u8)
+        {
+            state.world_y = y;
             return;
         }
         self.world

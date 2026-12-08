@@ -115,6 +115,7 @@ pub use field_npc_state::{AmbientEngageOwner, FieldFaceRow, FieldNpcState, SPAWN
 pub use field_prop_state::FieldPropState;
 pub use field_terrain::{FieldTerrain, step_floor_ladder};
 pub use field_vm_state::FieldVmState;
+pub(crate) use field_vm_state::LoadSliceQueues;
 use legaia_engine_battle::encounter_state::EncounterState;
 use legaia_engine_battle::seru_state::SeruState;
 use legaia_engine_battle_loop::battle_state::{

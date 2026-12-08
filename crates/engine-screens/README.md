@@ -20,6 +20,8 @@ nothing. This crate is the projection between them for:
   projected into `engine-ui::expansion_modes` - its panels as the whole
   under-text prim list while it owns the frame (`screen_layers`), its labels
   as stage texts each host's text layer appends;
+- the **cast speed controls' hint** (`cast_pace_hint`): the line that names
+  the two buttons as a cast opens;
 - the **level-up / Seru-capture banners** (framed outside battle with the
   chrome, loose pens without);
 - the **fishing HUD banner step** (`fishing_banner_frame`): the pond session's

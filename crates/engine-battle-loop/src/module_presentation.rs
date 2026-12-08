@@ -106,13 +106,17 @@ impl CastFxState {
     /// same pass: it steps the whole frame step. PROT 0946's Big Wave arms its
     /// wash so; folded at one, its bands ran `(step - 1) * rate` lines behind
     /// retail's for the rest of the cast.
-    pub fn finish_cast_wash_tick(&mut self) {
+    ///
+    /// So does any pass that leaves an arm: `rest` is the vsyncs of it the
+    /// engine does not tick. Folded at one, Mule's (PROT 0929) scanline wave
+    /// fell one or two lines further behind on every arm.
+    pub fn finish_cast_wash_tick(&mut self, rest: u8) {
         let entered = !self.module_pres.wash_live;
         let pass = std::mem::take(&mut self.module_pres.wash_pass_vsyncs);
         let w = &mut self.module_pres.wash;
         self.module_pres.wash_live = w.armed();
         if w.armed() {
-            w.step_scroll(if entered && pass > 0 { pass } else { 1 });
+            w.step_scroll(if entered && pass > 0 { pass } else { 1 + rest });
         }
     }
 }

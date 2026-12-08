@@ -30,9 +30,9 @@ fn fd_world() -> World {
     v.battle.max_hp = 400;
     v.battle.liveness = 1;
     v.battle.mp = 41;
-    v.battle.atk_working = 90;
-    v.battle.atk_base = 90;
     v.move_state.world_z = -600;
+    world.battle.attack[VICTIM as usize] = 90;
+    world.battle.attack_base[VICTIM as usize] = 90;
     world.set_character_max_mp(VICTIM, 60);
     let c = &mut world.actors[CASTER as usize];
     c.active = true;
@@ -113,11 +113,13 @@ fn numb_and_stone_hand_a_queued_item_back_and_cancel_the_action() {
 fn stat_outcomes_halve_the_attack_and_defence_pairs() {
     let mut w = fd_world();
     w.battle.defense_split[0] = Some((50, 3));
+    w.battle.defense_base[0] = Some((50, 3));
     w.apply_fatal_outcome(CASTER, VICTIM, FatalOutcome::HalveAtk);
     w.apply_fatal_outcome(CASTER, VICTIM, FatalOutcome::HalveDef);
-    let b = &w.actors[0].battle;
-    assert_eq!((b.atk_working, b.atk_base), (45, 45));
-    assert_eq!(w.battle.defense_split[0], Some((25, 1)));
+    let b = &w.battle;
+    assert_eq!((b.attack[0], b.attack_base[0]), (45, 45));
+    assert_eq!(b.defense_split[0], Some((25, 1)));
+    assert_eq!(b.defense_base[0], Some((25, 1)));
 }
 
 #[test]

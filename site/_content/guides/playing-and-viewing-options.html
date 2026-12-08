@@ -13,7 +13,7 @@
   <p>The first row, <em>Look and feel</em>, speaks for every row below it except the window and the sound levels. It has three readings:</p>
   <dl class="kv">
     <dt><em>Enhanced</em></dt><dd>The first-start set: the defaults in the tables below.</dd>
-    <dt><em>Original</em></dt><dd><em>Original game only</em> with the <em>PlayStation pixel look</em> on: the game as on a PlayStation.</dd>
+    <dt><em>Original</em></dt><dd><em>No enhancements</em> with the <em>PlayStation pixel look</em> on: the game as on a PlayStation.</dd>
     <dt><em>Custom</em></dt><dd>What the row reads once any row it speaks for has moved.</dd>
   </dl>
   <p>Stepping it to <em>Original</em> and back leaves a mix where it was. <kbd>Delete</kbd> on the row puts all of them back on <em>Enhanced</em>. The row is stored in both settings files, since it speaks for rows of both.</p>
@@ -96,7 +96,8 @@
       <tr><td>Free-angle movement</td><td>Walk at any angle. Off keeps the original eight directions.</td><td>on</td><td><kbd>R</kbd></td><td>-</td></tr>
       <tr><td>Action movement</td><td>A faster, platformer-style walk in towns and dungeons: Square jumps (twice in the air), R2 dashes. Not in the original.</td><td>off</td><td>-</td><td><code>--action-movement</code></td></tr>
       <tr><td>Instant controls</td><td>Your character answers a button on the frame you press it. Off acts on it a frame late, as the original does.</td><td>on</td><td>-</td><td>off = <code>--no-instant-controls</code></td></tr>
-      <tr><td>Skip loading pauses</td><td>Skips the black loading holds around menus, shops, doors and the end of a battle, which the original waits through.</td><td>on</td><td>-</td><td>off = <code>--load-pauses</code></td></tr>
+      <tr><td>Skip loading pauses</td><td>Skips the black loading holds around menus, shops, doors and battles, which the original waits through.</td><td>on</td><td>-</td><td>off = <code>--load-pauses</code></td></tr>
+      <tr><td><a href="playing-and-viewing.html#casts">Cast speed controls</a></td><td>During a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn. Damage and results are the same.</td><td>on</td><td>Cross / Triangle during a cast</td><td>-</td></tr>
       <tr><td>Smarter monsters</td><td>Monsters aim single-target attacks at your weakest party member, not at random. Harder than the original.</td><td>off</td><td>-</td><td><code>--smart-monsters</code></td></tr>
       <tr><td>Saved-chain Arts list</td><td>In battle, Arts opens a list of your saved combos to pick from, instead of entering each press (<a href="#saved-chain-arts">below</a>).</td><td>off</td><td>-</td><td><code>--arts-saved-list</code></td></tr>
       <tr><td>Heal numbers</td><td>Show the amount, in green, over a character healed in battle. The original only counts the HP figure up.</td><td>off</td><td>-</td><td>on = <code>--heal-numerals</code></td></tr>
@@ -106,7 +107,7 @@
     </tbody>
   </table>
   </div>
-  <p><em>Free-angle movement</em>, <em>Reduce flashing</em>, <em>Pause when not focused</em> and <em>Stick dead zone</em> are stored in <code>legaia-options.toml</code>; the other six are launch switches in <code>launcher.toml</code>. On the play page the three pacing rows (<em>Smooth motion</em>, <em>Instant controls</em>, <em>Skip loading pauses</em>) sit under its <em>Gameplay tweaks</em>, and the stick dead zone is a slider in its <em>Controls</em> card.</p>
+  <p><em>Free-angle movement</em>, <em>Cast speed controls</em>, <em>Reduce flashing</em>, <em>Pause when not focused</em> and <em>Stick dead zone</em> are stored in <code>legaia-options.toml</code>; the other six are launch switches in <code>launcher.toml</code>. On the play page the three pacing rows (<em>Smooth motion</em>, <em>Instant controls</em>, <em>Skip loading pauses</em>) sit under its <em>Gameplay tweaks</em>, and the stick dead zone is a slider in its <em>Controls</em> card.</p>
 
   <h4 id="opt-tweaks">Gameplay tweaks</h4>
   <div class="table-wrap">
@@ -152,8 +153,8 @@
     <tbody>
       <tr><td>Master volume</td><td>Overall output level, 0 to 100%; 100% is the full mix.</td><td>25%, a quarter of the full mix</td><td><code>master_volume</code></td></tr>
       <tr><td>Mute</td><td>Silence music, effects, voices and movies; the levels are kept for when it is off. In game: <kbd>F2</kbd>.</td><td>off</td><td><code>muted</code></td></tr>
-      <tr><td>Music volume</td><td>Music level, 0 to 10; 8 is the original mix.</td><td>8</td><td><code>bgm_volume</code></td></tr>
-      <tr><td>Sound effects volume</td><td>Sound effect level, 0 to 10; 8 is the original mix.</td><td>8</td><td><code>sfx_volume</code></td></tr>
+      <tr><td>Music volume</td><td>Music level, 0 to 100%; 80% is the original mix.</td><td>80%</td><td><code>bgm_volume</code></td></tr>
+      <tr><td>Sound effects volume</td><td>Sound effect level, 0 to 100%; 80% is the original mix.</td><td>80%</td><td><code>sfx_volume</code></td></tr>
       <tr><td>Mono output</td><td>Mix everything, voices and movies included, down to one channel for a single speaker.</td><td>off</td><td><code>downmix_mono</code></td></tr>
     </tbody>
   </table>
@@ -167,7 +168,7 @@
     <tbody>
       <tr><td>Original ground culling</td><td>Draw only the ground the PlayStation's camera would see, as the original does. Off draws the whole map.</td><td>on</td><td><code>retail_view_window</code> in <code>legaia-options.toml</code></td></tr>
       <tr><td>Original prop culling</td><td>Hide props outside the camera's area, as the original does. Off draws every prop in the map.</td><td>on</td><td><code>retail_static_window</code> in <code>legaia-options.toml</code></td></tr>
-      <tr><td>Original game only</td><td>Play exactly as the original looks and moves: every enhancement off for the session. The settings above are kept for next time.</td><td>off</td><td><code>launcher.toml</code>; <code>--retail</code></td></tr>
+      <tr><td>No enhancements</td><td>Play as the original does: every enhancement off, your settings kept for later. The picture stays sharp; <em>PlayStation pixel look</em> is its own row.</td><td>off</td><td><code>launcher.toml</code>; <code>--retail</code></td></tr>
     </tbody>
   </table>
   </div>
@@ -184,18 +185,24 @@
     <li><strong>A dim value</strong> is the original's, whatever the value's words. <em>PlayStation pixel look: Off</em> reads green, because the original's picture is the PlayStation's own, and <em>Smarter monsters: Off</em> reads dim.</li>
     <li><strong>A gold choice of words</strong> is a row the original game has no setting for (window size, menu colours, time of day).</li>
   </ul>
-  <p>The help box names the original's value under a row that departs from it (<em>Not as in the original game (Off).</em>), and a changed row's default note carries it too (<em>Default: On (Delete). Original: Off.</em>). The window, time-of-day and volume rows have no original counterpart and keep their plain colours. The original values are the ones <em>Original game only</em> plays with.</p>
+  <p>The help box names the original's value under a row that departs from it (<em>Not as in the original game (Off).</em>), and a changed row's default note carries it too (<em>Default: On (Delete). Original: Off.</em>). The window, time-of-day and volume rows have no original counterpart and keep their plain colours. The original values are the ones <em>No enhancements</em> plays with.</p>
 
-  <h3 id="original-game-only">What <em>Original game only</em> changes</h3>
-  <p><em>Original game only</em> starts the game retail-faithful (<code>play-window --retail</code>): every enhancement off for that session, the saved options untouched. The rows it overrides read <em>Original</em> while it is on. It is the one switch for a run that looks and moves as the PlayStation game does, and the browser play page's <strong>Original game only</strong> switch applies the same pin.</p>
+  <h3 id="original-game-only">What <em>No enhancements</em> changes</h3>
+  <p>Two switches bring the original back, one for how the game plays and one for how it is drawn. Both are off by default, and <em>Look and feel: Original</em> turns both on:</p>
+  <dl class="kv">
+    <dt><em>No enhancements</em></dt><dd>The game plays as the original does: the port's lighting, camera, widescreen, smooth motion, shortcuts and tweaks are all off. The picture stays sharp at your window's size.</dd>
+    <dt><em>PlayStation pixel look</em></dt><dd>The picture is drawn as a PlayStation draws it: 320x240, magnified, with its wobbling corners and dithered colours. How the game plays does not change.</dd>
+  </dl>
+  <p><em>No enhancements</em> is <code>--retail</code> from a terminal and a box in the play page's <em>Visual enhancements</em> panel. Your saved options are kept for when you turn it off, and the rows it overrides read <em>Original</em> while it is on. The New Game rules screen and quick saves are the port's own, so they are off too.</p>
   <p>Beyond the enhancement rows, it restores the original's pacing. Each row below is something the default mode changes without changing the game's speed:</p>
   <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>What</th><th>Original game only</th><th>The default</th></tr></thead>
+  <table class="compact stack">
+    <thead><tr><th>What</th><th>No enhancements</th><th>The default</th></tr></thead>
     <tbody>
       <tr><td>Opening the pause menu or a shop, and going back to the map</td><td>The screen holds on the last field frame and then black for about a second while it loads</td><td>Opens and closes at once</td></tr>
       <tr><td>A door</td><td>Holds black for three to four seconds while the next scene loads, longer when the music changes</td><td>Enters the next scene at once</td></tr>
-      <tr><td>The way back from a battle</td><td>Holds black for five to seven seconds</td><td>At once</td></tr>
+      <tr><td>The way into a battle</td><td>Holds black for two to three seconds after the screen breaks up, with the battle music playing</td><td>At once</td></tr>
+      <tr><td>The way back from a battle</td><td>Holds black for five to eight seconds</td><td>At once</td></tr>
       <tr><td>The L1 overworld map</td><td>Runs at twelve frames a second, panning a tile at a time</td><td>Moves every frame at the same speed and reads every button tap</td></tr>
       <tr><td>Reading the controller on the field and the world map</td><td>Once a game frame, acting on a press two screen refreshes late, so a very short tap can go unread</td><td>Reads a press the refresh it lands</td></tr>
       <tr><td>Walking</td><td>A whole step once a game frame: every two refreshes in a town, every three on the world map</td><td>Each step spread over the refreshes, at the same walking speed</td></tr>
@@ -210,7 +217,7 @@
   <p><em>Saved-chain Arts list</em> is an addition of the port's; the original has nothing like it.</p>
   <p>In the original, the battle command ring's <strong>Arts</strong> opens an entry where each command is one D-pad press until the AP runs out. With the option on, Arts opens a list of the chains saved for the acting character instead. The chains are the ones composed and named in the chain editor (Triangle on the pause menu's <em>Status</em> screen).</p>
   <p>Confirming a row plays that chain's arrows through the same arts queue the entry builds from typed presses, so learning an art by using it, Miracle Arts and Super Arts work from a row as they do from the entry.</p>
-  <p>Two cases still open the press-by-press entry: the sparring tutorial, whose drill checks the presses themselves, and a character with no saved chain. <em>Original game only</em> holds the option off.</p>
+  <p>Two cases still open the press-by-press entry: the sparring tutorial, whose drill checks the presses themselves, and a character with no saved chain. <em>No enhancements</em> holds the option off.</p>
 
   <h3 id="menu-colours">Menu colours</h3>
   <p>The launcher and the game's own chrome draw in the same two palettes as Legaia Explorer. <em>Menu colours</em> follows the desktop's light or dark preference (GNOME's colour scheme or <code>GTK_THEME</code> on Linux, the system setting elsewhere), or stays light or dark. The <kbd>F12</kbd> page changes it live.</p>
@@ -250,43 +257,46 @@
   </figure>
   <script src="../js/wipe-compare.js"></script>
   <ul class="bullets">
-    <li>Fades, flashes and tints cover the whole picture; the title, movies and menu backdrops sit in the middle with black at the sides.</li>
+    <li><strong>It applies from the first logo on.</strong> The frame has your chosen shape before a game starts, and a change to <em>Aspect</em> or <em>UI layout</em> shows at once. The logos, the title, the New Game rules and the movies only exist as 4:3 pictures, so they sit whole in the middle with black at the sides; that is not a setting gone wrong. The Continue screen follows <em>UI layout</em>.</li>
+    <li>Fades, flashes and tints cover the whole picture.</li>
     <li><em>UI layout</em> places the HUD and the dialogue boxes in the wider picture. <strong>Wide Large</strong>, the default, moves the outer battle party panels to the screen's sides, the command trail to the top left and the target name to the top right, spreads the field party readout across the top, takes dialogue boxes to the top or bottom edge, parts the pause menu's and the shops' two columns, and draws all of it an eighth larger (the menus and shops only on a screen tall enough for them), always a little in from the screen's edges. The save screen is one picture whose parts point at each other, so it stays whole in the middle (Wide Large scales it, again only where the screen is tall enough), and the pause menu's windows slide in and out at their parted places. <strong>Wide</strong> does the same at the original size; <strong>Original</strong> keeps everything in the middle 4:3 picture. The launcher's help box, the <code>F12</code> panel and the play page show a picture of each choice; on a 4:3 picture all three look the same. <code>--ui-layout original|wide|wide-large</code> picks one for a session without storing it. A modder can rewrite the presets with a <code>ui_layout.toml</code> file (<a href="making-expansion-packs.html#ui-layout">expansion packs</a>), and <code>--ui-layout-file &lt;FILE&gt;</code> tries one for a session without a pack.</li>
     <li><em>Resolution</em> is separate: <em>Window</em>, <em>Native 240p</em> (426x240 at 16:9), 2x, 3x or 4x, magnified to the window (<code>--render-scale</code>). The PlayStation pixel look always draws its native 240 lines, widened too.</li>
     <li><em>Pillarbox cutscenes</em> (off by default, <code>--pillarbox-cutscenes</code>) plays scripted field scenes at 4:3, the bars easing in and out.</li>
     <li>The play page takes the same three choices from its address for one visit, never stored: <code>?aspect=16:9</code> (<code>4:3</code>, <code>16:10</code>, <code>21:9</code>, <code>window</code>), <code>?render-scale=native</code> (<code>window</code>, <code>2x</code>, <code>3x</code>, <code>4x</code>) and <code>?ui-layout=wide</code> (<code>original</code>, <code>wide-large</code>).</li>
     <li>The battle-entry shatter breaks up the whole widened picture, fog sheets drift on past the old screen edge, and darkness and tint overlays cover the sides.</li>
     <li>Some scenes still show their 4:3 roots: a few interiors end just past the old edge, so the sides show the darkness beyond the room, and the battle entries a few fights take instead of the shatter (the curtain, the swirl and the two particle bursts) play in the middle with black beside them. On a window narrower than a fixed shape the desktop window stops the view at its edges where the browser page letterboxes it.</li>
-    <li><em>Original game only</em> (<code>--retail</code>) draws 4:3.</li>
+    <li><em>No enhancements</em> (<code>--retail</code>) draws 4:3.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="f12-panel">
   <h2>The in-game panel: <kbd>F12</kbd></h2>
   <p>The panel is the launcher's option list, the cheats, a scene list and a set of tools, reachable without leaving the game. <kbd>F12</kbd> opens it (or <kbd>?</kbd>, wherever your keyboard layout puts it); a controller opens it with Select + Start. The game holds still under it, and the field party readout, which the panel's plate covers, is not drawn until it closes.</p>
-  <p>It has five pages. <kbd>L1</kbd> / <kbd>R1</kbd> (or <kbd>Tab</kbd>) flip through them in this order: <strong>Settings</strong>, <strong>Cheats</strong>, <strong>Scenes</strong>, <strong>Tools</strong>, <strong>Keys</strong>. <kbd>Esc</kbd>, <kbd>F12</kbd>, Circle or Start close the panel.</p>
+  <p>It has five pages. <kbd>R1</kbd> (or <kbd>Tab</kbd>) turns to the next and <kbd>L1</kbd> (or <kbd>Shift</kbd>+<kbd>Tab</kbd>) back, in this order: <strong>Settings</strong>, <strong>Cheats</strong>, <strong>Scenes</strong>, <strong>Tools</strong>, <strong>Keys</strong>. <kbd>Esc</kbd>, <kbd>F12</kbd>, Circle or Start close the panel.</p>
   <p>The panel's chrome is the same on every page:</p>
   <ul class="bullets">
     <li>Each page names its flip key at its heading's right, in the words of the device used last (<em>Tab: cheats</em>, or the pad's own <kbd>R1</kbd> label).</li>
     <li>The focused row is marked as on the launcher: a lighter band with a gold bar down its left edge.</li>
-    <li>Each page's last line names its keys, or, while a controller was the last thing pressed, that controller's buttons by the labels its maker prints (<em>D-pad pick, change  X default  B close</em>).</li>
+    <li>Each page's last line names its keys, or, while a controller was the last thing pressed, that controller's buttons by the labels its maker prints (<em>RT section  X reset  B close</em>).</li>
     <li>The row helps and the value column's press labels follow the same device. On the keyboard they say <em>Enter</em> and <em>Esc</em> for the panel's Cross and Circle and name the key bound to any other button (<em>X on its list</em>); on a controller they use its own labels (<em>A insert</em>, <em>X: back to Enhanced</em>).</li>
     <li>A state the original game does not have is drawn green (<em>Enhanced lighting: on</em>), with the same marking and the same original values as the launcher's option list.</li>
     <li>A toggle's notice line stays hidden while the panel is up.</li>
+    <li>The mouse works every page: the wheel walks the list, and a click on the heading's right side turns the page. A click on a setting steps it (the right button, or the <code>&lt;</code> beside its value, steps it back); a click on a cheat, a scene or a tool picks it and a second one presses it.</li>
   </ul>
 
   <h3 id="panel-settings">Settings</h3>
-  <p>The first page lists what the game reads live: every launcher row but the window size, in the launcher's order and words. <em>Look and feel</em> and <em>Picture</em> come first, then the window, graphics, lighting, camera and motion and play rows, the gameplay tweaks, the battle tuning, the volumes and <em>Original game only</em>.</p>
+  <p>The first page lists what the game reads live: every launcher row but the window size, in the launcher's order and words. <em>Look and feel</em> and <em>Picture</em> come first, then the window, graphics, lighting, camera and motion and play rows, the gameplay tweaks, the battle tuning, the volumes and <em>No enhancements</em>.</p>
   <ul class="bullets">
     <li><strong>Moving:</strong> Up / Down pick a row. Left / Right (Cross, or <kbd>Enter</kbd>) change it. <kbd>Delete</kbd> (Square on a controller) puts it back on its default, as on the launcher. The row's help is underneath.</li>
+    <li><strong>Jumping a section:</strong> <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd> (L2 / R2) go to the section before or after. On the panel's list pages those keys never quick-save or quick-load. <kbd>Shift</kbd>+<kbd>Delete</kbd> puts the focused row's whole section back on its defaults.</li>
     <li><strong>A change takes effect behind the panel at once</strong>, and the list scrolls under the plate.</li>
-    <li><strong>The panel opens on <em>Look and feel</em>,</strong> so one Right press plays the original game (<em>Original game only</em> with the PlayStation pixel look) and the next gives the mix back. <kbd>Delete</kbd> on it puts every row it speaks for back on <em>Enhanced</em>.</li>
+    <li><strong>The panel opens on <em>Look and feel</em>,</strong> so one Right press plays the original game (<em>No enhancements</em> with the PlayStation pixel look) and the next gives the mix back. <kbd>Delete</kbd> on it puts every row it speaks for back on <em>Enhanced</em>.</li>
     <li><strong>A row with a window key letters the key after its label</strong> (<em>Ground fog F9</em>, <em>Enhanced lighting I</em>), dimmed while the original game holds the row.</li>
     <li><strong>The heading names the launcher group the focused row is in</strong> (<em>Settings: Battle tuning</em>).</li>
-    <li><strong>While <em>Original game only</em> is on,</strong> the rows it holds read <em>Original</em> and do not change, as on the launcher.</li>
-    <li><strong>A faint row</strong> (one <em>Original game only</em> holds, or one another row switches off) is faint label and value alike, and its help ends with the launcher's reason (<em>No effect while Temporal AA is Off.</em>).</li>
+    <li><strong>While <em>No enhancements</em> is on,</strong> the rows it holds read <em>Original</em> and do not change, as on the launcher.</li>
+    <li><strong>A faint row</strong> (one <em>No enhancements</em> holds, or one another row switches off) is faint label and value alike, and its help ends with the launcher's reason (<em>No effect while Temporal AA is Off.</em>).</li>
   </ul>
-  <p>Changes are saved where the launcher saves them. Options go to <code>legaia-options.toml</code>. The launcher's own rows (the PlayStation pixel look, the living ground pulse, action movement, smarter monsters, the saved-chain Arts list, the tweaks and tuning, <em>Original game only</em>) go to <code>launcher.toml</code>: the one field a change moved and nothing else. The next Play therefore starts the way this game ended, as the play page remembers its boxes.</p>
+  <p>Changes are saved where the launcher saves them. Options go to <code>legaia-options.toml</code>. The launcher's own rows (the PlayStation pixel look, the living ground pulse, action movement, smarter monsters, the saved-chain Arts list, the tweaks and tuning, <em>No enhancements</em>) go to <code>launcher.toml</code>: the one field a change moved and nothing else. The next Play therefore starts the way this game ended, as the play page remembers its boxes.</p>
   <p>The page shows twelve rows, so a four-line help (the longest help with a faint row's reason after it) and the controls line both fit.</p>
 
   <h3 id="panel-cheats">Cheats</h3>
@@ -345,7 +355,7 @@
   <div class="callout callout-warn"><p class="callout-title">In a multiplayer session the panel is the Keys page alone</p><p>The other players would stall on a held game, so in a room <kbd>F12</kbd> shows the Keys page only and takes no pad input.</p></div>
 
   <h3 id="panel-browser">The same switches on the browser play page</h3>
-  <p>Every presentation toggle sits in one <strong>Visual enhancements</strong> panel under the canvas. Each row names its key, a one-line description and whether it is a port enhancement or a piece of retail's own drawing. The panel opens with the same <em>Look and feel</em> choice as the desktop's first row (Enhanced, Original, Custom), and also carries the Original game only switch and a <strong>Reset to defaults</strong> button for the panel's settings.</p>
+  <p>Every presentation toggle sits in one <strong>Visual enhancements</strong> panel under the canvas. Each row names its key, a one-line description and whether it is a port enhancement or a piece of retail's own drawing. The panel opens with the same <em>Look and feel</em> choice as the desktop's first row (Enhanced, Original, Custom), and also carries the No enhancements switch and a <strong>Reset to defaults</strong> button for the panel's settings.</p>
 </section>
 
 <section class="doc-section" id="see-also">

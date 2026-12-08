@@ -87,16 +87,44 @@ fn the_walkability_probe_matches_retail() {
     assert!(walls > 10_000, "{walls}");
 }
 
+/// How many tests the elevation sweep is dealt over, scene by scene. It walks
+/// every tile of every field scene through the interpreter, long enough as one
+/// test to be most of this binary's wall clock.
+const ELEVATION_PARTS: usize = 4;
+
 #[test]
-fn every_elevation_record_is_found_where_retail_finds_it() {
+fn every_elevation_record_is_found_where_retail_finds_it_part_0() {
     differential!(prot(897, LOOKUP), prot(897, RECORD));
+    elevation_records_match(0);
+}
+
+#[test]
+fn every_elevation_record_is_found_where_retail_finds_it_part_1() {
+    differential!(prot(897, LOOKUP), prot(897, RECORD));
+    elevation_records_match(1);
+}
+
+#[test]
+fn every_elevation_record_is_found_where_retail_finds_it_part_2() {
+    differential!(prot(897, LOOKUP), prot(897, RECORD));
+    elevation_records_match(2);
+}
+
+#[test]
+fn every_elevation_record_is_found_where_retail_finds_it_part_3() {
+    differential!(prot(897, LOOKUP), prot(897, RECORD));
+    elevation_records_match(3);
+}
+
+fn elevation_records_match(part: usize) {
     let Some(mut cpu) = retail_cpu() else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
     let index = index();
     let (mut scenes, mut hits, mut fallback_hits) = (0, 0, 0);
-    for name in index.cdname_scene_names() {
+    let names = index.cdname_scene_names();
+    for name in names.into_iter().skip(part).step_by(ELEVATION_PARTS) {
         let Ok(scene) = Scene::load(&index, &name) else {
             continue;
         };
@@ -144,7 +172,8 @@ fn every_elevation_record_is_found_where_retail_finds_it() {
             }
         }
     }
-    assert!(scenes > 50 && hits > 100, "{scenes} {hits} {fallback_hits}");
+    eprintln!("part {part}: {scenes} scenes, {hits} hits, {fallback_hits} in the fallback");
+    assert!(scenes > 12 && hits > 25, "{scenes} {hits} {fallback_hits}");
 }
 
 /// Op `4C 83` (`0x801E20A8..0x801E2130`) stepped by the field VM on every field

@@ -60,6 +60,11 @@ struct SceneLightsU {
     // (sz_per_w, H, 0, 0). Read by the vertex stage under PSX mode; all-zero
     // (the default) leaves every corner where it projects.
     gte_sat: vec4<f32>,
+    // The frame's camera words for the ground emitters
+    // (`Renderer::set_gte_camera`): the focus point, `w` set while the draws'
+    // matrices hold whole registers, and the eye translation.
+    gte_focus: vec4<f32>,
+    gte_eye: vec4<f32>,
     // The field ground's depth rule (`Renderer::set_field_ground_drop`):
     // (drop, 0, 0, 0). All-zero (the default) keeps retail's buckets.
     ground_drop: vec4<f32>,
@@ -77,6 +82,14 @@ fn prim_near_params() -> vec4<f32> {
 
 fn gte_sat_params() -> vec4<f32> {
     return sl.gte_sat;
+}
+
+fn gte_focus_word() -> vec4<f32> {
+    return sl.gte_focus;
+}
+
+fn gte_eye_word() -> vec4<f32> {
+    return sl.gte_eye;
 }
 
 fn ground_drop_param() -> f32 {
@@ -252,6 +265,14 @@ fn prim_near_params() -> vec4<f32> {
 }
 
 fn gte_sat_params() -> vec4<f32> {
+    return vec4<f32>(0.0);
+}
+
+fn gte_focus_word() -> vec4<f32> {
+    return vec4<f32>(0.0);
+}
+
+fn gte_eye_word() -> vec4<f32> {
     return vec4<f32>(0.0);
 }
 

@@ -102,6 +102,30 @@ fn occlusion_focus_is_the_shared_body_centre_and_drops_under_a_scripted_shot() {
     assert!(dropped, "no fade focus while a timeline owns the camera");
 }
 
+/// Retail's Y runs down: a lead carried up (a Door of Wind's flight)
+/// projects higher on the stage, which drops the party readout to its low
+/// row. The Y-up draw matrix over the raw point read it sinking.
+#[test]
+fn a_lead_carried_up_projects_up_the_stage() {
+    let Some(mut rt) = loaded_runtime() else {
+        eprintln!("LEGAIA_DISC_BIN unset - skipping");
+        return;
+    };
+    rt.enter_field("map01").expect("enter map01");
+    for _ in 0..60 {
+        rt.set_pad(0);
+        rt.tick_frame().expect("tick");
+    }
+    rt.play_field_hud_project(960.0, 720.0);
+    let standing = rt.field_player_screen_y();
+    let world = &mut rt.scene_host.host_mut().expect("host").world;
+    let slot = usize::from(world.player_actor_slot.expect("a lead"));
+    world.actors[slot].move_state.world_y -= 600;
+    rt.play_field_hud_project(960.0, 720.0);
+    let flying = rt.field_player_screen_y();
+    assert!(flying < standing, "{standing} standing, {flying} flying");
+}
+
 /// The field party HUD's projection is the engine's, taken through the
 /// FOLLOW camera - so it survives a scripted shot rather than reading the
 /// cutscene framing.

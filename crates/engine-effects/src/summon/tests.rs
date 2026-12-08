@@ -551,7 +551,7 @@ fn colour_render_state_packs_the_blend_word_and_scale() {
         shatter: 0,
         shatter_row: Default::default(),
         shatter_sweep: None,
-        far_arm: false,
+        object_effect_kind: 0,
     };
     let mut mesh = legaia_tmd::mesh::ColorMesh {
         positions: vec![[1.0, 2.0, 3.0]; 3],
@@ -666,4 +666,106 @@ fn a_call_from_the_seat_run_seats_a_node_the_walk_reaches() {
         !scene.parts[0].state.walk_successor,
         "the walk's own reading is restored after the seat run"
     );
+}
+
+/// An emitter that a stager call seated: what its seat run calls for is
+/// reached when it is, and what its first walk step calls for when the same
+/// call seated a node behind it (PROT 0959's arm 2).
+#[test]
+fn a_seated_emitters_calls_are_reached_past_what_stands_behind_it() {
+    let scene = |ops: &[u16], n: usize| {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&(-1i16).to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        for w in ops {
+            bytes.extend_from_slice(&w.to_le_bytes());
+        }
+        let part = SummonPart {
+            record_off: 0,
+            model_sel: -1,
+            reserved: 0,
+            bytecode: 4..bytes.len(),
+        };
+        SummonScene::spawn_parts(&vec![part; n], &bytes, 0, [0, 0, 0])
+    };
+    // SLOT_B_HOOK 2,0 ; WAIT 0x7F ; HALT: the seat run's call.
+    for reached in [true, false] {
+        let mut s = scene(&[0x20, 2, 0, 0x09, 0x7F, 0x08], 1);
+        s.parts[0].walk_reached = reached;
+        let mut host = CallHost::default();
+        assert_eq!(s.seat_walk(&mut host), vec![0]);
+        assert_eq!(host.calls, vec![reached]);
+        assert!(s.seat_walk(&mut host).is_empty(), "one seat run");
+    }
+    // WAIT 1 ; SLOT_B_HOOK 2,0 ; WAIT 0x7F ; HALT: the walk step's.
+    let mut s = scene(&[0x09, 1, 0x20, 2, 0, 0x09, 0x7F, 0x08], 2);
+    s.last_frame_delta = 0x0400;
+    for p in &mut s.parts {
+        p.walk_reached = true;
+    }
+    let mut host = CallHost::default();
+    s.seat_walk(&mut host);
+    assert_eq!(host.calls, vec![true, false], "the tail has none behind it");
+}
+
+/// A fade the arm spawned after its records stands behind the newest one, so
+/// what that record's walk step seats is reached on the same walk, for that
+/// walk alone (PROT 0961's arm 3).
+#[test]
+fn an_actor_linked_behind_the_newest_part_lets_the_walk_reach_its_seats() {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(&(-1i16).to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    // WAIT 1 ; SLOT_B_HOOK 3,0 ; WAIT 1 ; SLOT_B_HOOK 4,0 ; WAIT 0x7F ; HALT
+    for w in [
+        0x09u16, 1, 0x20, 3, 0, 0x09, 1, 0x20, 4, 0, 0x09, 0x7F, 0x08,
+    ] {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    let parts = vec![SummonPart {
+        record_off: 0,
+        model_sel: -1,
+        reserved: 0,
+        bytecode: 4..bytes.len(),
+    }];
+    let calls = |followed: bool| {
+        let mut scene = SummonScene::spawn_parts(&parts, &bytes, 0, [0, 0, 0]);
+        scene.tail_followed = followed;
+        let mut host = CallHost::default();
+        for _ in 0..4 {
+            scene.tick(&mut host, 0x0400);
+        }
+        assert!(!scene.tail_followed);
+        host.calls
+    };
+    assert_eq!(calls(false), [false, false]);
+    assert_eq!(calls(true), [true, false]);
+}
+
+/// A part posed the way `FUN_80021B04` seats one flies from its spawn point
+/// on its program's speed along the seated heading: op `0x02`'s `-16 << 3`,
+/// Tough Love's heart, sixteen units a vsync away from the heading.
+#[test]
+fn a_posed_part_flies_on_its_own_speed() {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(&(-1i16).to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    // SPEED -16 ; WAIT 0x7F ; HALT
+    for w in [0x02u16, 0xFFF0, 0x09, 0x7F, 0x08] {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    let parts = vec![SummonPart {
+        record_off: 0,
+        model_sel: -1,
+        reserved: 0,
+        bytecode: 4..bytes.len(),
+    }];
+    let mut scene = SummonScene::spawn_parts(&parts, &bytes, 0, [100, -256, 40]);
+    scene.pose_parts([0, 0x400, 0], 0x1000);
+    let mut host = CallHost::default();
+    scene.channel_delta = 8 * 3;
+    scene.seat_run(&mut host);
+    scene.tick(&mut host, 8 * 3);
+    let s = &scene.parts[0].state;
+    assert_eq!([s.world_x, s.world_y, s.world_z], [100 - 2 * 48, -256, 40]);
 }

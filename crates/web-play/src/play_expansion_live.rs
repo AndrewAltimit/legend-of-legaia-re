@@ -531,8 +531,9 @@ impl LegaiaRuntime {
     }
 }
 
-/// Wall-clock milliseconds (the reload's own cost, reported to the page).
-fn now_ms() -> f64 {
+/// Wall-clock milliseconds (the reload's own cost, reported to the page; the
+/// frame's clock under a skipped cast).
+pub(crate) fn now_ms() -> f64 {
     #[cfg(target_arch = "wasm32")]
     {
         js_sys::Date::now()

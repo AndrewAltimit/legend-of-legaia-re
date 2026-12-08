@@ -86,10 +86,14 @@ impl ApplicationHandler for PlayWindowApp {
             && let Some(r) = self.win.renderer.as_mut()
         {
             r.set_psx_mode(true);
+            legaia_render_kernels::ui_tint::set_fill_rows(true);
+            legaia_engine_camera::psx_camera::set_fixed_point(true);
             // Instrument: a retail-compare child scoring a PCSX-Redux capture
             // samples that emulator's texel rule, not the console's.
             if std::env::var("LEGAIA_PSX_CAPTURE_RASTER").as_deref() == Ok("pcsx-redux") {
                 r.set_psx_texel_rule(legaia_engine_render::PsxTexelRule::PcsxRedux);
+                legaia_render_kernels::ui_tint::set_truncated_rows(true);
+                psx_mdec::set_pcsx_arithmetic(true);
             }
             log::info!("play-window: PSX-faithful render mode enabled (native 320x240)");
         }
@@ -136,6 +140,7 @@ impl ApplicationHandler for PlayWindowApp {
             let t = &self.session.host.world.toggles;
             r.set_keep_cpu_meshes(
                 t.battle_gpu_cost_step
+                    || t.battle_mednafen_gpu_wait()
                     || t.field_gpu_cost_step
                     || (t.battle_poly_frame_cost && t.battle_poly_window_count)
                     || redraw_gpu_cost::gpu_cost_diag_path().is_some()
@@ -154,7 +159,11 @@ impl ApplicationHandler for PlayWindowApp {
     /// audio thread carried on. Asking again whenever the loop goes idle
     /// re-arms it; a request while one is pending coalesces, so the frame
     /// rate does not change.
-    fn about_to_wait(&mut self, _evl: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, evl: &ActiveEventLoop) {
+        if self.to_launcher {
+            evl.exit();
+            return;
+        }
         self.win.request_redraw();
     }
 
@@ -271,8 +280,27 @@ impl ApplicationHandler for PlayWindowApp {
                     self.handle_keyboard(evl, code, state);
                 }
             }
-            // Alt is read for the Alt+Enter fullscreen toggle only.
-            WindowEvent::ModifiersChanged(m) => self.alt_held = m.state().alt_key(),
+            // Alt is read for the Alt+Enter fullscreen toggle, Shift for the
+            // `F12` panel's `Shift+Tab` and `Shift+Delete`.
+            WindowEvent::ModifiersChanged(m) => {
+                self.alt_held = m.state().alt_key();
+                self.shift_held = m.state().shift_key();
+            }
+            // The panel holds the game: the mouse is its own.
+            WindowEvent::MouseInput { state, button, .. } if self.panel_holds_game() => {
+                self.orbit_drag_last_x = None;
+                self.orbit_drag_last_y = None;
+                if state == ElementState::Pressed {
+                    self.last_pad = None;
+                    self.panel_click(button);
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } if self.panel_holds_game() => {
+                self.panel_wheel(match delta {
+                    winit::event::MouseScrollDelta::LineDelta(_, y) => y,
+                    winit::event::MouseScrollDelta::PixelDelta(p) => (p.y as f32) / 40.0,
+                });
+            }
             // Left-mouse drag-orbit. Horizontal drag rotates the field camera
             // around the player (`Camera::manual_orbit`); the movement
             // compass reads the same field, so the d-pad remap tracks the
@@ -384,6 +412,7 @@ impl ApplicationHandler for PlayWindowApp {
                 }
             }
             WindowEvent::RedrawRequested => {
+                self.name_prompt_buttons();
                 self.handle_redraw();
             }
             _ => {}

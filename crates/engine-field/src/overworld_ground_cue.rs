@@ -184,6 +184,19 @@ pub fn decoration_draw_cue(origin_clip_w: f32, sz_scale: f32) -> Option<Decorati
     })
 }
 
+/// [`decoration_draw_cue`] as PSX mode takes it: off the `TR` z the sweep
+/// stored (`+0x40`, whole units), with the low bit the dispatcher raises for a
+/// record whose colour word carries a flag (`FUN_80043390` at `0x800433CC`) -
+/// so a flagged cell near the eye still draws at weight `1` toward `0xD0`.
+pub fn decoration_draw_cue_exact(trz: i32, flagged: bool) -> Option<DecorationCue> {
+    let ir0 = decoration_cue_ir0(i64::from(trz)) | i32::from(flagged);
+    let far = f32::from(DECORATION_FAR_BYTE) / 255.0;
+    (ir0 != 0).then(|| DecorationCue {
+        far: [far; 3],
+        ir0: ir0 as f32 / 4096.0,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,6 +210,15 @@ mod tests {
         assert_eq!(decoration_cue_ir0(0x5000 + 8 * 0x800), 0x800);
         assert_eq!(decoration_cue_ir0(0x5000 + 8 * 0x1000), 0x1000);
         assert_eq!(decoration_cue_ir0(0x7FFF_FFFF), 0x1000);
+    }
+
+    #[test]
+    fn a_flagged_decoration_is_cued_at_one_under_the_eye() {
+        assert_eq!(decoration_draw_cue_exact(0x1000, false), None);
+        let ir0 = |z, f| decoration_draw_cue_exact(z, f).unwrap().ir0 * 4096.0;
+        assert_eq!(ir0(0x1000, true), 1.0);
+        assert_eq!(ir0(0x5010, true), 3.0);
+        assert_eq!(ir0(0x5010, false), 2.0);
     }
 
     #[test]

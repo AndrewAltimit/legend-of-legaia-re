@@ -590,6 +590,7 @@ fn the_card_pills_slide_where_the_port_draws_them() {
         // finished (`SaveScreen::overlay_model`'s `faded_in`).
         let pill_cursor = (t == 0 && fade == 0x1000).then_some(row as usize);
         let view = SaveSelectOverlayView {
+            side: 0,
             title: "Load",
             rows: &[],
             cursor: 0,
@@ -748,6 +749,7 @@ fn the_panel_darkening_is_the_port_level() {
             progress_t: 0,
         };
         let view = SaveSelectOverlayView {
+            side: 0,
             title: "Load",
             rows: &[],
             cursor: 0,

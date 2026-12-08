@@ -327,6 +327,37 @@ impl World {
         }
     }
 
+    /// PROT 0931's tick epilogue on the wash
+    /// ([`legaia_engine_cast::cast_module_camera::jedo_wash_pulse`]), behind
+    /// the arm and its presentation stores: once a pass, on the tick that
+    /// hands over or the pass's last.
+    pub(in crate::world::battle::cast_band) fn pulse_jedo_wash(
+        &mut self,
+        phase_in: u8,
+        phase_out: u8,
+    ) {
+        use legaia_engine_cast::cast_module_camera::{JEDO_PULSE_PHASES, jedo_wash_pulse};
+        let passed = phase_out != phase_in;
+        if !(passed || self.casting.module_cam.countdown.1 == 0)
+            || !JEDO_PULSE_PHASES.contains(&phase_out)
+        {
+            return;
+        }
+        if passed && phase_in == 5 {
+            // Arm 5's pass: full alpha, the walk turned down
+            // (`0x801F70DC..0x801F70E8`).
+            self.casting.module_pres.wash.alpha = 0x80;
+            self.casting.module_cam.jedo_pulse_rising = false;
+        }
+        let (alpha, rising) = jedo_wash_pulse(
+            self.casting.module_pres.wash.alpha,
+            self.casting.module_cam.jedo_pulse_rising,
+            self.module_frame_step(),
+        );
+        self.casting.module_pres.wash.alpha = alpha;
+        self.casting.module_cam.jedo_pulse_rising = rising;
+    }
+
     /// PROT 0931 (Jedo)'s stores on the row and the creature, outside its
     /// director.
     ///
@@ -610,7 +641,7 @@ impl World {
         {
             a.move_state.world_z = -0x1C0;
         }
-        self.meta_tail(phase, creature);
+        self.meta_tail(phase, passed, creature);
     }
 
     /// PROT 0932's per-pass tail once arm 4 has seated the creature
@@ -625,7 +656,11 @@ impl World {
     /// the puffs follow the pass count at any frame step: the tick that opens
     /// the pass reads and bumps it. Counted in vsyncs at a fixed step of `4`,
     /// a step-`3` or step-`2` pass shed them a frame or more off retail's.
-    fn meta_tail(&mut self, phase: u8, creature: u8) {
+    ///
+    /// The tail runs behind the arm's phase store and reloads the phase
+    /// (`lbu v0,0x0(s6)` at `0x801F83C8`), so the pass that leaves arm `0x15`
+    /// sheds nothing.
+    fn meta_tail(&mut self, phase: u8, passed: bool, creature: u8) {
         if phase <= 4 {
             self.casting.module_meta_tail = 0;
             return;
@@ -638,7 +673,7 @@ impl World {
             Some(p) if clip == 0 => ((i32::from(p.cursor_sixteenths()) - 800) * 16) as i16,
             _ => 0,
         };
-        if phase >= 0x16 || clip == 0 || !self.module_tick_opens_pass() {
+        if phase + u8::from(passed) >= 0x16 || clip == 0 || !self.module_tick_opens_pass() {
             return;
         }
         let pass = self.casting.module_meta_tail;

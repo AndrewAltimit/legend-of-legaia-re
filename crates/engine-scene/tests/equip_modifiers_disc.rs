@@ -122,7 +122,7 @@ fn disc_equip_restrictions_gate_equip_session_item_list() {
         base_evasion: 20,
         base_spd: 35,
         base_int: 18,
-        equip: [0; 8],
+        equip: [0; 10],
     };
 
     let vahn = EquipSession::new_with_restrictions(

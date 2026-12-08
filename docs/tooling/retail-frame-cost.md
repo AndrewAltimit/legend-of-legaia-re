@@ -338,8 +338,14 @@ routine's calls with their clock spans (a routine's own cycles are its span
 less the spans inside it), `--mode primhist` each leaf's passes by their
 cycles, and `--mode drawctx` each body draw `FUN_80048A08` beside what its
 actor holds as the call opens: the seat `+0x5A`, the stream's object count,
-the cursor `+0x68`, the party record's `+0x16E` flags, and the lanes, records
+the cursor `+0x68`, the party record's `+0x16E` flags, the lanes, records
 and vertices of the entry's [clip morphs](../formats/monster-animation.md#clip-morphs-fun_800495c8--fun_80049858).
+
+The runner carries no interrupts, so its own ring can drop to another step than the
+recording's, and from that pass on every animation cursor stands elsewhere than the film's.
+`--steps 2,2,3,...` runs each frame of `--mode parts` on the recording's step
+(`retail-steps.txt`); without it a term-by-term comparison past the first step change pairs
+frames of two trajectories.
 
 ### A pass's window and its interrupts
 
@@ -361,16 +367,61 @@ long one, and with every interrupt priced at `6.0` six passes change step.
 Against the same films' PCSX-Redux recordings, the recording's entry runs over the
 interpreter's (interrupts in) by a level that is nearly flat inside a fight: `18` to `23`
 hblanks on the fights whose passes span two blanks, `10` to `12` on the lone member's
-fights whose passes span one (sd about one hblank a fight, `64` fights). About ten hblanks a
-blank is what the interpreter's interrupt leaves out: the pad exchange it returns from at
-once (`FUN_8006CFC8`) and the DMA interrupts it does not raise ([what the interrupts
-cost](#what-the-interrupts-cost)). Grade `capture` (runner and recordings) for the levels,
-inference for their owner.
+fights whose passes span one (sd about one hblank a fight, `64` fights). The level moves with the fight by the DMA interrupts `--mode irq` does not raise.
+`--mode dma` times the GPU's channel as PCSX-Redux does, a cycle a word, and takes its
+interrupt (`Memory::gpu_dma`); against it the level is `15.6` hblanks on two-blank passes
+and `9.3` on one-blank passes, sd about one over the `74` strike and arts films, the pad
+exchange the interpreter returns from at once (`FUN_8006CFC8`). Why the count of them differs
+between fights is in
+[the three strikes against the runner](../subsystems/battle-stage-camera.md#the-three-strikes-against-the-runner).
+Each pass's transfers are listed as `cycle:words`. Grade `capture` (runner and recordings).
 
 On the console clock, with the GTE's latency in, a battle pass costs `.93` of its
 PCSX-Redux cycles (sd `.02`, `1740` passes of the strike and arts states, `.77` to `.97`);
 without the GTE's latency it read `.85`, so on Mednafen's model the CPU spends about a
 twelfth of a battle pass waiting on the GTE. Grade `capture` (runner).
+
+### A Mednafen frame in the interpreter
+
+`retail-exec` resumes PCSX-Redux states, whose registers it can read. A Mednafen film's
+frame needs none of them: `battle-cost --frame-image <ram+scratchpad>` stands a raw image
+taken inside the frame end's `VSync(n)` on any battle state's registers. The frame end
+(`FUN_80016B6C`) reloads every saved register from its own stack frame behind that wait, so
+only the stack pointer, the GTE and the kernel's RAM below `0x10000` are the state's, and the
+tool refuses an image whose return address differs. The first image of each frame in a film
+written by `frame-cost-film.py --ram-out` is such an image. `--console-clock` prices every
+mode on the console clock in place of PCSX-Redux's.
+
+Held against Mednafen's own CPU word `gp+0x3A8` on `evil_medallion_rage_battle` (`184`
+frames, states `0x0A` to `0x20`), the console clock with the interpreter's interrupts in
+reads every steady frame `15` hblanks under with two vertical blanks inside the window and
+`24` under with three, to about one hblank; interrupts out, the word runs `19.2`, `37.6` and
+`54.7` over the clock with one, two and three blanks. So Mednafen's battle frame is the
+console clock's work plus eighteen hblanks a blank. On `player_steal_skeleton_pre` the frames
+no clip polls read the same, the frames under its shouts `1.27` to `1.31` times the clock
+([the polls' share](emulator-timing.md#cd-response-psxcdccpp)), and the lone member's idle
+frames are the GPU's (`350` of CPU under a `400`-hblank table).
+
+The ratio of the two clocks belongs to the routine. Over the `87` strike and arts states,
+three frames each:
+
+| Routine | Console cycles over PCSX-Redux's |
+|---|---:|
+| The ground grid `FUN_801D02C0` | `.641` |
+| The weapon trail `FUN_8002735C` | `.65` |
+| The ring builder `FUN_80028158` | `.706` |
+| The walker's call and sweeps `FUN_801E0080` | `.732` |
+| A linked primitive, by leaf | `.69` to `1.06` |
+| An off-screen primitive, by leaf | `.69` to `.98` |
+| The pose decode `FUN_8004998C` | `.981` |
+| The body draw `FUN_80048A08` | `1.005` |
+| The tick pass `FUN_8002519C`, the frame driver `FUN_80046A20` | `1.20`, `1.29` |
+| A culled primitive, by leaf | `1.01` to `1.39` |
+| The `"ME"` reader `FUN_8002B28C` | `.515` |
+
+A culled primitive costs a console more than PCSX-Redux because the CPU waits out the
+transform it then throws away. Priced unit by unit the library's frames read the console
+clock at rms `2.8` hblanks, at a flat `.926` at `10.2`. Grade `capture` (runner and films).
 
 ### What each unit costs
 

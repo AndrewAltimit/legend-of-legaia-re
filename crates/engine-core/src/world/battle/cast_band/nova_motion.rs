@@ -135,8 +135,13 @@ impl World {
             NOVA_LIFT_PHASE => {
                 // The pass's sine reads the countdown after the whole
                 // pass's climb (`W += (rate * speed) >> 1`, `0x801F7FE4..
-                // 0x801F7FF8`), where the port's word has climbed one tick.
-                let w_pass = w + (pass_ticks - 1) * (SETTLE_DRAIN_PER_TICK >> 1);
+                // 0x801F7FF8`), where the port's word has climbed one tick;
+                // the leaving tick has climbed the rest already.
+                let w_pass = if passed {
+                    w
+                } else {
+                    w + (pass_ticks - 1) * (SETTLE_DRAIN_PER_TICK >> 1)
+                };
                 // The turn sits ahead of the arm's gate (`sh v0,0x46(s2)` at
                 // `0x801F8038`, the `slti 0x401` test at `0x801F80A8`), so the
                 // pass that leaves the arm turns too: near the top of the

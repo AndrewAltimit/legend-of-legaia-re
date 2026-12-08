@@ -398,7 +398,8 @@ impl PlayWindowApp {
         Vec<legaia_engine_ui::SpriteDraw>,
         Vec<legaia_engine_render::OverlayBlendSpan>,
     ) {
-        use legaia_engine_screens::minigame_hud::HubSpriteSource;
+        use legaia_engine_screens::minigame_hud::{HubDither, HubSpriteSource};
+        use legaia_render_kernels::ui_tint;
         let Some(assets) = self.muscle_hub.as_ref() else {
             return (Vec::new(), Vec::new());
         };
@@ -460,7 +461,16 @@ impl PlayWindowApp {
             out.push(legaia_engine_ui::SpriteDraw {
                 dst: s.dst,
                 src,
-                color: [color[0], color[1], color[2], 1.0],
+                color: [
+                    color[0],
+                    color[1],
+                    color[2],
+                    match s.dither {
+                        HubDither::Off => 1.0,
+                        HubDither::Gouraud => ui_tint::ALPHA_GOURAUD_POLY,
+                        HubDither::Flat => ui_tint::ALPHA_FLAT_POLY,
+                    },
+                ],
             });
         }
         // The quads sit in the retail 320x240 frame; map them through the

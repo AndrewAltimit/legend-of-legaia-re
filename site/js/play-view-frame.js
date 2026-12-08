@@ -36,6 +36,17 @@
       } else if (this.debugCamera || !this.cam.vp) {
         rt.set_camera_azimuth(azimuthUnits(this.cam.yaw));
       }
+      /* While the on-screen pad is up its own Cross and Triangle read what
+       * they do to a cast, in place of the engine's hint line. */
+      const touchPad = window.__playTouchPad;
+      const touch = !!(touchPad && touchPad.shown());
+      if (touch && typeof rt.play_cast_pace_offer === 'function') {
+        touchPad.setCastOffer(rt.play_cast_pace_offer());
+      }
+      if (touch !== this._touchPrompts && typeof rt.play_set_touch_prompts === 'function') {
+        this._touchPrompts = touch;
+        rt.play_set_touch_prompts(touch);
+      }
       let r;
       try { r = JSON.parse(rt.play_frame_ticks(steps, padMaskOf(this.pulse), pad)); } catch (e) {
         this._onEngineTrap('engine tick', e);
@@ -806,7 +817,7 @@
        * presents. */
       if (presenting) this._drawOverlay();
       /* ... and the screen primitives that cover it. */
-      this._drawScreenPrimsOver();
+      this._drawScreenPrimsOver(presenting);
 
       /* Field-to-battle transition capture: every intro style textures its
        * geometry with the field frame the player was just looking at, so on
@@ -1291,12 +1302,23 @@
      * primitives the 2D layers are composited into the GL frame first
      * (`ScreenPrimPass.drawLayer`) and their DOM canvases hidden for that
      * frame. A frame without any keeps the plain DOM stack. */
-    _drawScreenPrimsOver() {
+    _drawScreenPrimsOver(presenting) {
       const span = this._screenOver;
       this._screenOver = null;
       const layers = [this.menuOverlay]
         .filter(c => c && !c.hidden && c.width > 0 && c.height > 0);
       let inGl = false;
+      /* The reading box's fill blends with the frame under it at 5 bits, which
+       * a canvas over that frame cannot: it goes in ahead of the 2D layers. */
+      if (presenting && this._dialogFill && !this._dialogFillBroken) {
+        try {
+          if (!this._screenPrims) this._screenPrims = new ScreenPrimPass(this.renderer);
+          this._screenPrims.drawDialogFill(this._dialogFill);
+        } catch (e) {
+          this._dialogFillBroken = true;
+          try { console.warn('dialogue fill pass disabled:', e); } catch (_) { /* no console */ }
+        }
+      }
       if (span && this._screenPrims && !this._screenPrimBroken) {
         try {
           for (const c of layers) this._screenPrims.drawLayer(c);
@@ -1501,6 +1523,8 @@
        * page-wide presentation choices, so every branch draws under the
        * checkbox state. Both off unless the player ticked them. */
       if (this.renderer.setPsxMode) this.renderer.setPsxMode(!!this.psxRender);
+      /* PSX mode's camera turns by the GTE's fixed-point matrix. */
+      if (typeof rt.play_set_psx_camera === 'function') rt.play_set_psx_camera(!!this.psxRender);
       /* The game's own dither word (field op `4C ED`), under the PSX box. */
       if (this.renderer.setDrawDither && typeof rt.play_draw_dither === 'function') {
         this.renderer.setDrawDither(rt.play_draw_dither());
@@ -1581,6 +1605,15 @@
         try { g = rt.play_render_gte_sat(!this.debugCamera); } catch (_) { g = null; }
         this.renderer.setGteSat(g);
       }
+      /* Each ordering-table entry in link order
+       * (camera_frame::prim_link_entries): a battle, under PSX mode only. */
+      if (this.renderer.setLinkEntries) {
+        let on = false;
+        if (typeof rt.play_render_link_entries === 'function') {
+          try { on = rt.play_render_link_entries(); } catch (_) { on = false; }
+        }
+        this.renderer.setLinkEntries(on);
+      }
       /* The field ground's depth rule (field_view_window::field_ground_drop):
        * retail's ordering-table buckets at retail's vantage, and off it a
        * flat bucketed cell depth-tested as the floor a few units lower, so a
@@ -1642,7 +1675,7 @@
       let verts = 0;
       try { verts = rt.play_field_fx_sync(vp); } catch (e) { return; }
       if (verts > 0) {
-        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, false);
+        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, 'play_battle_fx_');
         /* Both sides: what this mesh bakes - camera-facing billboards, the
          * draw-kind-4 nodes and the field parts with a colour word of their
          * own (opdeene's light cone) - draws under the double-sided word

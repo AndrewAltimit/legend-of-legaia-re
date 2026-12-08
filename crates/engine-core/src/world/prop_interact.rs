@@ -663,7 +663,11 @@ impl World {
                     dismissed = true;
                 } else if panel.is_waiting_for_input() {
                     // Multi-page box: turn the page in the same window.
-                    panel.advance_page();
+                    if frame_pad {
+                        panel.advance_page_in_call(self.clock.frame_step);
+                    } else {
+                        panel.advance_page();
+                    }
                     if panel.is_done() {
                         id.pc = panel.pc;
                         let held = HeldBox::after_press(panel, post_page_byte(panel));

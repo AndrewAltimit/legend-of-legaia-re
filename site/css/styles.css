@@ -623,7 +623,7 @@ body:has(> .app.no-chrome) { padding-top: 0; }
    at the drawer breakpoint. */
 .sidebar-zones {
   display: none;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 0.2rem;
   padding-bottom: 0.75rem;
   margin-bottom: 0.6rem;
@@ -3366,6 +3366,7 @@ kbd {
   font-size: 0.83rem;
   font-weight: 600;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 .tb-zone:hover { color: var(--text); text-decoration: none; }
 .tb-zone.active { background: var(--acc-fill); color: #fff; }
@@ -4203,10 +4204,15 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
   .content .table-wrap > table td:first-child > code:only-child { white-space: nowrap; }
 }
 
-/* Small phone: the zone pills and the GitHub link both live in the drawer, so
-   the bar keeps only the controls that have no other home. */
-@media (max-width: 620px) {
+/* Three zone pills need more bar than a small tablet has; the drawer's strip
+   carries the same destinations. */
+@media (max-width: 800px) {
   .tb-zones { display: none; }
+}
+
+/* Small phone: the GitHub link lives in the drawer too, so the bar keeps only
+   the controls that have no other home. */
+@media (max-width: 620px) {
   .tb-gh { display: none; }
   .disc-chip { max-width: none; padding: 0.42rem 0.6rem; }
 }

@@ -420,9 +420,12 @@ impl Camera {
     /// does not run while a record holds the shot, and `bylon` `P2[6]`'s
     /// `45 C0 00 00` before "Noa: Vahn!" then kept the stair shot for the
     /// whole box where a retail recording has cut to the follow pose
-    /// (pitch `215`, `H` `768`) twenty frames before it opens. The snap stays
-    /// armed for the follow tick as well. A non-zero trigger composes now
-    /// and arms the mover toward that pose.
+    /// (pitch `215`, `H` `768`) twenty frames before it opens. No snap is
+    /// left armed: one kept for the follow tick ran at the record's next
+    /// beat, from wherever the player had walked to by then, so `garmel`'s
+    /// teleporters (`P2[0]` / `[1]` / `[8]` / `[9]`) cut over their closing
+    /// `45 C0 10 00` glide. A non-zero trigger composes now and arms the
+    /// mover toward that pose.
     ///
     /// PORT: FUN_801DE084
     /// REF: FUN_801DAB90, FUN_801DAA50
@@ -442,10 +445,7 @@ impl Camera {
         if apply_trigger == 0 {
             self.mover = None;
             self.prime_zone_before_script(world);
-            if let Some((target, _)) = self.compose_follow_globals(world) {
-                self.globals.0 = target;
-            }
-            self.zone.snap_pending = true;
+            self.snap_to_follow_shot(world);
             return;
         }
         // Bring the block up to date (an arrival still pending re-queries the
@@ -464,6 +464,44 @@ impl Camera {
         self.mover = Some(mv);
     }
 
+    /// The snap `FUN_801DB8EC` makes inside the op that calls it: the composed
+    /// follow pose, written straight into the globals. Armed for the follow
+    /// tick when there is no player to compose for.
+    ///
+    /// REF: FUN_801DB8EC, FUN_801DAA50
+    fn snap_to_follow_shot<W: CameraWorld + ?Sized>(&mut self, world: &W) {
+        let Some((target, _)) = self.compose_follow_globals(world) else {
+            self.zone.snap_pending = true;
+            return;
+        };
+        self.globals.0 = target;
+        self.zone.snap_pending = false;
+        self.zone.active = true;
+        self.zone.focus_held = Some([target[6], target[8]]);
+        self.zone.prev_player = world.player_world_pos().map(|(x, y, z)| [x, y, z]);
+        self.present.cut = true;
+    }
+
+    /// Stand the follow ease's settle test on `pos` without a walk: a harness
+    /// that writes the player's position between two passes, as a probe writes
+    /// `+0x14` / `+0x18`, leaves retail's test still, since the actor iterator
+    /// copies the pair at the top of the next pass.
+    #[doc(hidden)]
+    pub fn seat_settled_player(&mut self, pos: [i32; 3]) {
+        self.zone.prev_player = Some(pos);
+        self.zone.pass_player = Some([pos[0], pos[2]]);
+    }
+
+    /// Whether a script holds the shot, so the follow tick does not run.
+    pub(super) fn scripted_shot_held<W: CameraWorld + ?Sized>(&self, world: &W) -> bool {
+        zone_camera_scene(world)
+            && self.mode == CameraMode::Follow
+            && (self.mover.is_some()
+                || self.script_owns_focus
+                || world.cutscene_timeline_holds_camera())
+            && !world.script_arc_follow_camera()
+    }
+
     /// The ten camera globals the follow camera's snap would write for the
     /// player's current position: the composed pitch / yaw / eye trio / `H`
     /// (`FUN_801DAB90`), the focus on the player (a mode-5 shot's on its
@@ -478,12 +516,19 @@ impl Camera {
         use crate::camera_zone::{ComposeInputs, compose, snap};
         let (x, y, z) = world.player_world_pos()?;
         let zone = &self.zone;
+        // The box the composer and the clamp read is the scratchpad latch
+        // `0x1F800384..87` as it stands, which the record's own player move
+        // re-centres (`FUN_80017EC8` in op `0x23`'s player arm). The follow
+        // tick's copy is stale under a scripted shot: `garmel` `P2[0]` moves
+        // the player across the map and applies in one slice, and clamped to
+        // the box it left, the arrival drew pitch `2448` at the far corner.
+        let attrs = world.region_attributes();
         let composed = compose(
             &zone.config,
             &ComposeInputs {
                 player: [x, y, z],
                 floor_y: world.sample_field_floor_height_static(x, z),
-                attr_box: zone.attrs.box_bytes,
+                attr_box: attrs.box_bytes,
                 live_pitch: self.globals.0[0],
                 live_yaw: self.globals.0[1],
                 half_eye_y: world.scene_save_allowed(),
@@ -506,8 +551,8 @@ impl Camera {
         let clamped = crate::camera_zone::clamp_focus(
             focus,
             zone.config.mode_nibble(),
-            zone.attrs.kind != 0,
-            zone.attrs.box_bytes,
+            attrs.kind != 0,
+            attrs.box_bytes,
             zone.view_window,
             world.scene_save_allowed(),
             world.script_focus_override(),
@@ -557,21 +602,50 @@ impl Camera {
     /// yaw `-630`, `H` `768`) and glided there before the hand-back snapped
     /// to the market's own (pitch `200`, yaw `0`, `H` `520`).
     ///
-    /// The loads land here; the snap stays armed (`snap_pending`) for the
-    /// first compose that reads the block - the record's first staged shot
-    /// ([`Self::prime_zone_before_script`]) or the hand-back.
+    /// [`Self::run_zone_request_under_script`] runs each at its place among
+    /// the frame's camera beats ([`crate::field_events::FieldEvent::CameraZoneArm`]),
+    /// snap included; what is left here is an arm queued before the shot was
+    /// held, whose snap stays armed (`snap_pending`) for the first compose
+    /// that reads the block.
     ///
     /// REF: FUN_801DE3E0, FUN_801DB8EC, FUN_801D1EC4
     pub(super) fn drain_zone_requests_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W) {
-        use crate::field_regions::RegionTable;
+        let pending = std::mem::take(&mut self.zone.pending);
+        self.run_zone_requests(world, pending);
+    }
+
+    /// Run the oldest queued zone arm inside the script beat it belongs to.
+    /// A snap arm (`[4C 39]`, `[4C 3E]`) writes the globals now, as
+    /// `FUN_801DB8EC` does from the op; a glide in flight writes over it on
+    /// its next tick.
+    pub(super) fn run_zone_request_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W) {
         if self.zone.pending.is_empty() {
+            return;
+        }
+        if self.zone.reload_pending {
+            self.load_scene_zone_block(world);
+        }
+        let req = self.zone.pending.remove(0);
+        let armed = std::mem::take(&mut self.zone.snap_pending);
+        self.run_zone_requests(world, vec![req]);
+        if std::mem::replace(&mut self.zone.snap_pending, armed) {
+            self.snap_to_follow_shot(world);
+        }
+    }
+
+    fn run_zone_requests<W: CameraWorld + ?Sized>(
+        &mut self,
+        world: &W,
+        pending: Vec<CameraZoneRequest>,
+    ) {
+        use crate::field_regions::RegionTable;
+        if pending.is_empty() {
             return;
         }
         let Some((x, _, z)) = world.player_world_pos() else {
             return;
         };
         let tile = ((x - 0x40) >> 7, (z - 0x40) >> 7);
-        let pending = std::mem::take(&mut self.zone.pending);
         let table = RegionTable::parse(world.map_region_block());
         let zone = &mut self.zone;
         zone.attrs = world.region_attributes();

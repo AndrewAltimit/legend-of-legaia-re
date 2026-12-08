@@ -54,12 +54,11 @@
 //!   (`sp+0x24`, `sp+0x26`) that this routine never writes - stale stack.
 //!   The port treats them as off screen, so a splash it spawns is one whose
 //!   `SX` or `SY` passes.
-//! - The streaks draw over the finished scene instead of interleaving with
-//!   it through the ordering table, so a streak behind a body still shows.
-//!   Additive blending is order-free among the streaks themselves.
+//! - The streaks draw after the scene, depth-tested at the entry retail links
+//!   them at. Additive blending is order-free among the streaks themselves.
 
 use crate::gte::{GteMat3, GteVec3, ScreenXY, gte_divide, gte_persp_term, psx_cos, psx_sin};
-use crate::screen_prim::{ScreenPrim, line_quad};
+use crate::screen_prim::{CornerDepth, ScreenPrim, line_quad};
 
 /// The routine's record count (`slti v0,s4,0x400`).
 pub const RAIN_DROPS: usize = 0x400;
@@ -314,8 +313,11 @@ impl DeadlyRain {
 }
 
 /// The streaks as screen primitives: one-pixel additive lines from the
-/// coloured head to the black tail.
-pub fn rain_line_prims(lines: &[RainLine]) -> Vec<ScreenPrim> {
+/// coloured head to the black tail, each tested against the scene at the
+/// entry retail links it at: `depth / 2`, the line's mean `SZ`, which
+/// `link_depth` maps to the hosts' shared projection's depth. A streak behind
+/// the creature stays behind it.
+pub fn rain_line_prims(lines: &[RainLine], link_depth: impl Fn(f32) -> f32) -> Vec<ScreenPrim> {
     lines
         .iter()
         .filter_map(|l| {
@@ -331,6 +333,7 @@ pub fn rain_line_prims(lines: &[RainLine]) -> Vec<ScreenPrim> {
             )?;
             // `line_quad` lays its corners out `[a0, b0, a1, b1]`.
             q.gouraud = Some([a, b, a, b]);
+            q.depth = Some(CornerDepth::new([link_depth((l.depth / 2) as f32); 4]));
             Some(ScreenPrim::Flat(q))
         })
         .collect()
@@ -442,12 +445,13 @@ mod tests {
     /// The streaks draw additively, coloured head to black tail.
     #[test]
     fn streak_prims_are_additive_gradient_lines() {
-        let p = rain_line_prims(&[RainLine {
+        let line = RainLine {
             head: (100, 100),
             tail: (90, 60),
             rgb: [0x40, 0x40, 0x40],
             depth: 0x1000,
-        }]);
+        };
+        let p = rain_line_prims(&[line], |sz| sz / 65536.0);
         let ScreenPrim::Flat(q) = p[0] else {
             panic!("flat")
         };
@@ -456,5 +460,8 @@ mod tests {
         let g = q.gouraud.unwrap();
         assert_eq!(g[0], [0x40, 0x40, 0x40, 0xFF]);
         assert_eq!(g[1], [0, 0, 0, 0xFF]);
+        // Linked at the two ends' mean `SZ`.
+        let d = q.depth.expect("tested against the scene").get();
+        assert_eq!(d, [2048.0 / 65536.0; 4]);
     }
 }

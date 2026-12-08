@@ -261,6 +261,11 @@ pub(super) struct SceneLightsUniform {
     /// mode: [`legaia_render_kernels::prim_near_reject::gte_saturation_params`].
     /// All-zero (the `Zeroable` default) leaves every corner unclamped.
     pub(super) gte_sat: [f32; 4],
+    /// The frame's focus and eye words ([`crate::Renderer::set_gte_camera`]):
+    /// `gte_focus[3]` is `1` while the staged clip matrices hold whole GTE
+    /// registers. All-zero (the `Zeroable` default) keeps the host's floats.
+    pub(super) gte_focus: [f32; 4],
+    pub(super) gte_eye: [f32; 4],
     /// The field ground's depth rule (`[drop, 0, 0, 0]`, see
     /// [`crate::Renderer::set_field_ground_drop`]). All-zero (the
     /// `Zeroable` default) keeps retail's buckets.
@@ -380,6 +385,9 @@ pub struct UploadedVramMesh {
     /// PSX-faithful blend pass re-orders these per frame by projected
     /// depth, mirroring the retail ordering table.
     pub(super) semi_prims: Vec<psx_blend::SemiPrim>,
+    /// Primitives in the mesh as uploaded
+    /// ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]).
+    pub(super) prim_count: u32,
     /// The upload's CPU streams, kept while [`Renderer::set_keep_cpu_meshes`]
     /// is up (the frame-cost model prices the drawn triangles off them).
     ///
@@ -459,6 +467,9 @@ pub struct UploadedColorMesh {
     /// PSX-faithful blend pass re-orders these per frame by projected
     /// depth, mirroring the retail ordering table.
     pub(super) semi_prims: Vec<psx_blend::SemiPrim>,
+    /// Primitives in the mesh as uploaded
+    /// ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]).
+    pub(super) prim_count: u32,
     /// As [`UploadedVramMesh::cpu_copy`].
     pub(super) cpu: Option<std::sync::Arc<MeshCpuCopy>>,
 }

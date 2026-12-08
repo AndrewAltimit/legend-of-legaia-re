@@ -16,12 +16,12 @@ field's [draw order](#the-field-sorts-by-each-primitives-link). The hosts run PS
   (no perspective-correct division) - this reproduces the warping you
   see on retail PSX surfaces with steep depth gradients. UV is
   `@interpolate(linear)` in WGSL, on every path regardless of PSX mode.
-- **The GTE's register limits.** Ahead of the snap, a corner whose
-  eye-space X / Y or depth passes the GTE's `IR` / `SZ` saturation moves
-  where `RTPS` wrote it (`gte_saturate_clip`, from
-  `camera_frame::gte_saturation`'s `H` and `sz_per_w`, on the field and in
-  battle); one inside them is untouched
-  ([renderer](renderer.md#the-gtes-register-limits)).
+- **The GTE's registers.** Ahead of the snap, a corner goes
+  where `RTPS` wrote it: whole eye-space units, the table-driven `H / SZ`
+  quotient, the screen point floored, and the `IR` / `SZ` / `SX` / `SY` limits
+  (`gte_place_prim`, from `camera_frame::gte_saturation`'s `H` and `sz_per_w`,
+  on the field, the overworld and in battle)
+  ([renderer](renderer.md#whole-units-inside-the-limits)).
 - **Sub-pixel vertex snap ("vertex jitter").** Clip-space `x`/`y` are
   truncated onto the 320 x 240 stage's pixel grid (rows top-down), whatever
   scale the host draws the stage at - the GTE's `SX` / `SY` are an
@@ -160,13 +160,19 @@ untextured halves. The dispatcher never writes ABR into an untextured packet
 (`apply_render_state_color` in `summon/part_draw.rs`), so the port's mode `0`
 is the carried mode for each of them.
 
-The other carried fields hold no case either. `E2` (texture window) and `E6`
-(mask bits) occur in no table. An `E1` that lowers the dither bit occurs only as
-the DR_MODE ahead of 2D chrome - the HUD's buckets `0..1`, the menu and shop
-windows' bucket `2096` - so no 3D primitive draws undithered after one, and the
-port's menu stills already score `1.000`. A field table's `E3` / `E4` pair at
-bucket `2096` narrows the drawing area and puts it back before any packet
-draws.
+`E2` (texture window) and `E6` (mask bits) occur in no table. An `E1` that lowers
+the dither bit comes ahead of the 2D chrome (the HUD's buckets `0..1`, the menu and
+shop windows) and, on the overworld, in the farthest bucket of all: the sky band
+[`FUN_801F73E4`](world-map.md#sky-band-fun_801f73e4) links its draw-mode packet
+there with `dtd` clear, so every overworld frame draws undithered from its first
+primitive. `World::frame_dither` answers no while the overworld shows. A field
+table's `E3` / `E4` pair narrows the drawing area and puts it back before any
+packet draws.
+
+A field or overworld ordering table is `2048` buckets long, a battle one `4096`
+(the length word at scratchpad `0x1F8003A6`). The two buffers' tables lie back to
+back, so a walk that assumes `4096` on a field starts in the other buffer's table
+and never reaches this one's far buckets.
 
 The Call Wave film's (`garmel_zeto_pre_call_wave__55`) dark disc behind Zeto is
 not a draw-mode case: retail draws it as a textured `GT4` (`0x3E`, page `0x3F`,
@@ -224,12 +230,12 @@ once at upload time by the tail builders; the per-frame list lives in a
 reused buffer, and contiguous same-draw, same-mode runs coalesce into
 single indexed draws (`psx_blend::coalesce_sorted`).
 
-**Dither parity** follows retail's rule that only shading arithmetic is
-dithered: the untextured blend entries dither `F` (a gouraud result)
-before the blend; the textured blend pass draws raw texels and stays
-undithered. Its foreground is truncated to a 5-bit channel before the blend
-equation reads it (`psx_blend_foreground`, both hosts, every render mode),
-which is how the GPU hands the modulated texel to the blend
+**Dither parity** follows the GPU's rule: a Gouraud fill and every
+texture-blended polygon, flat or Gouraud, goes to 5 bits through the dither, and
+so does the foreground of a semi-transparent one ahead of the blend. A flat
+untextured polygon and a sprite are cut without it. With the dither bit down the
+same values are truncated (`psx_write5`, both hosts). The clean frame's textured
+blend pass truncates its foreground too (`psx_blend_foreground`)
 ([shading](shading.md#step-6-semi-transparency)). In PSX mode the blend
 itself is the GPU's 5-bit arithmetic too, on the console's rule or the
 PCSX-Redux instrument's, and the native target presents and captures the
@@ -241,9 +247,11 @@ pair's `cast` scene at a 4-level threshold the share of pixels apart is under 3%
 through the readout against about 17% read raw. The instrument stays the window's alone: the page scores
 no PCSX-Redux capture.
 
-**The screen-space pass dithers its Gouraud quads too.** The GPU dithers a
-`POLY_G4` and a `POLY_GT4` as it writes them, opaque or not, and writes a flat
-quad undithered (PCSX-Redux: `drawPoly3Gi` through `getShadeTransColDither`,
+**The screen-space pass dithers its polygons too.** The GPU dithers a
+`POLY_G4` and a `POLY_GT4` as it writes them, opaque or not. The console dithers a
+`POLY_FT4` as well, so a flat textured quad linked behind the 2D chrome (a fog
+sheet) carries `screen_prim::FLAG_BLENDED_POLY`, which only the console's table
+reads. PCSX-Redux writes every flat quad undithered (PCSX-Redux: `drawPoly3Gi` through `getShadeTransColDither`,
 `drawPoly3TGEx4i` through `getTextureTransColShadeXDither`, both under the draw
 mode's dither bit). In PSX mode the overlay's opaque entries (`opaque_out` in
 the screen-overlay shader) do the same for a quad carrying
@@ -258,6 +266,24 @@ stream leaves the engine with them (`OverlayGeometry::vertex_bytes_with_flags`)
 for `FS_SCREEN_PRIM`'s `opaqueOut`, the console's table under the game's dither
 word. A test evaluates both shaders over every cell of the matrix
 (`both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike`).
+
+A Gouraud quad linked with the 2D chrome sits behind the packet that lowers the
+dither bit, so it carries `screen_prim::FLAG_CHROME` and neither table reaches it.
+The slot machine's rules page is the case: its window is `POLY_GT4` marble tiles in
+bucket `1` behind `0xE100001E`.
+
+**The dialogue window's fill raises the bit again.** `FUN_8002C69C` links its own
+draw mode with dither on (`SetDrawMode(p, 0, 1, 0x1E)`, the `jal` at `0x8002FEE4`)
+ahead of two identical mode-0 `POLY_G4`s, then lowers it for the border
+(`0x8002FF44`). Two dithered halvings on 5-bit channels come to `(B + 3F) >> 2`.
+In PSX mode both hosts draw the fill a row at a time (`ui_tint::set_fill_rows`) and
+do that sum in a shader: the window in the text shader's `dialog_fill`, the page in
+`ScreenPrimPass.drawDialogFill`. The page's dialogue is on a 2D canvas over the GL one,
+which cannot read the frame it covers, so `play_dialog_draws_json` hands the rows over
+apart (`fill`) and they go into the GL frame under the canvas, which keeps the border
+and the text. The clean picture draws one sprite at alpha `191` on both, the same blend
+at 8 bits. The PCSX-Redux box stills read about `.88` of
+their pixels identical on the sprite and `.97` to `.99` on the rows.
 
 In the `legaia-engine play-window` binary PSX mode is opt-in
 (`--psx-render`, the launcher's PSX rendering row, or `LEGAIA_PSX_RENDER=1`),
@@ -392,18 +418,23 @@ left of where the console's rule puts the beam's first pixel.
 One row loop keeps a pixel the rule drops: an opaque flat-shaded textured
 triangle on a 4- or 8-bit page (`drawPoly3TEx4` / `drawPoly3TEx8`, the path
 without semi-transparency or the mask test) fills `xmax = right >> 16`, less
-one only when that leaves the span non-empty, so a row narrower than a pixel
-inside one column still draws that column. Every other polygon path - flat,
-Gouraud, textured or not, semi-transparent or not, the 15-bit pages, the
-outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and fills are
-whole rectangles. The port does not model the exception. Against that
-emulator's own frames (a probe dumps RAM at one `DrawOTag`, `0x80058704`, and
-a save state at the next, which holds the table's raster in VRAM) a raster of
-the table with the exception differs from one without at `3`, `8`, `25` and
-`40` pixels of four frames, with the exception nearer the capture at `72` of them and farther at `3`, where the
-row-fill rule above moves `2797` to `6386` pixels per frame, between half and
-three quarters of them toward the capture: a triangle's tip pixel and an edge-on sliver,
-under the block score's resolution.
+one only where that leaves a pixel, so a row whose edges meet in one pixel
+paints it. A body's edge-on triangles show as hairlines. Every other polygon
+path - flat, Gouraud, textured or not, semi-transparent or not, the 15-bit
+pages, the outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and
+fills are whole rectangles.
+
+No sample point draws that row, nor the pixel a truncated edge quotient adds where
+the exact edge meets a whole pixel. A battle frame under the instrument therefore
+draws each primitive a hair wide (`pcsx_edge_margin`, an opaque `FT3` over its
+whole box) and the fragment keeps the pixels the integer walk fills
+(`pcsx_tri_span`, `quad_walk_span`).
+
+The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
+pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
+in the 15-bit word, so mode 3's shift and mode 2's subtraction keep fractions the pair
+routine drops, and its mode 0 halves the texel ahead of the modulate
+(`pcsx_odd_pixel_foreground`).
 
 The same emulator draws a `POLY_FT4` whole. The console splits every quad into
 two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but
@@ -483,12 +514,10 @@ quad drawn one texel per pixel reads the same texel under every rule; a scaled
 one - a fog sheet - reads its emulator's. Taking the console's bias there had
 put every fog sheet on a PCSX-Redux state half a texel off its capture.
 
-The Gouraud colour is not rounded the way the UV is. Rounding the
-interpolated colour to a whole step (a half-step start, as an emulator's
-colour interpolators take) moves only shaded primitives, and on the retail
-states it touches it makes the frame brighter than the capture:
-`v0_1_battle_command_menu`'s exactly matching pixels fall by a hundredth,
-and no state's score rises. The colour stays the interpolated value.
+The Gouraud colour is rounded as the UV is: the console's interpolators start
+half a unit up for both. Drawn from its own packets, `keikoku_chest_pre`'s frame
+matches on `.945` of its pixels with a truncated colour and `.995` with a rounded
+one.
 
 Where along the row it is interpolated is the PCSX-Redux rule's, as the
 texel's is. That GPU's row loops start the Gouraud `R` / `G` / `B` from the
@@ -501,6 +530,77 @@ case: each is two `GT4`s bright on their shared edge and black on the outer
 ones, under an additive blend, and at the host's centre every ray drew one
 to two pixels off along both sides
 (`battle_rugi_rogue_rogue_flame_mid_cast` `.988` against `.996`).
+
+### The GPU's own interpolation
+
+On the native target a fragment does not take the host's interpolated UV and
+colour. The vertex stage hands down the primitive's corners in whole stage pixels;
+the fragment extrapolates its varying to those corners, which lands on the
+packet's own bytes, and runs the GPU's integer rule from there
+(`psx_interp.rs`, `gpuInterp` on the page): each gradient a 12-bit quotient truncated
+toward zero, stepped from one corner's value plus one half. About a hundredth of
+a frame's pixels depend on that truncation. Under the PCSX-Redux instrument the
+same corners run that emulator's 16.16 edge and row steps, and a flat textured
+quad its outline walk, in integers too.
+
+Three more rules travel with it:
+
+- the depth cue runs on the corner colours, as `DPCS` does, and the GPU
+  interpolates the result;
+- a quad whose two halves face opposite ways is drawn whole, since retail links
+  the packet when either half faces the eye;
+- a ground cell's corners come from its flat reference with the mesh's
+  depth-test sink (`GROUND_SINK`) taken back out, through the ground emitter's own
+  arithmetic.
+
+The window's 2D primitives (`ScreenPrim`) run it too: each quad carries its whole
+packet to the fragment (`screen_prim::QuadPacket`). A blended
+untextured Gouraud quad brings its own draw mode, which keeps the dither up in the
+chrome buckets as well:
+the attached lights (`0xE100023E`), the credits' fade bands (`0xE1000255`).
+
+One quirk is the PCSX-Redux instrument's alone. That emulator writes an undithered
+opaque Gouraud texture two pixels at a time (`drawPoly3TGEx4i`) and hands each
+pair's colours down in one `int16_t`, so the second pixel takes the first's colour
+(`prim_colour_rule`).
+
+### An object's registers are floored on the CPU
+
+Retail floors three times before a vertex reaches the GTE: `MulMatrix`
+(`FUN_8005B3A8`) each entry of camera times object to q3.12, and `MVMVA` the
+camera's and then the object's translation to whole units. An `f32` clip matrix
+cannot hold the value those floors read, so a translation just under a whole unit
+came out one high and the object stood up to half a pixel off.
+
+`render_kernels::gte::GteDrawCamera` takes a draw's placement back out of its clip
+matrix as the whole units and q3.12 entries it was built from, multiplies them by
+the frame's camera words in integers and hands the shader whole registers, which an
+`f32` keeps; the vertex stage then runs `MVMVA` in integers (`gte_mvmva`). A draw
+off that grid keeps the host's matrix. Where the translation floors depends on the
+walk:
+
+- an actor or placed object (`FUN_8001ADA4`) runs its world position through the
+  camera's `TR`, floored once already;
+- a decoration cell (`FUN_801F7088`, the overworld's `FUN_801F69D8`) and a ground
+  cell are taken relative to the focus on the CPU and run under the eye words, so
+  they floor once (`cop2 0x480012` at `0x801F76F8` / `0x801F7058`). The draw's
+  `DRAW_ORDER_CELL` word says so.
+
+The field, the overworld (a scripted shot over it is a `1x` frame like the
+field's), the dance hall, the Baka duel and the fishing pond draw this way. The
+play page still floors the `f32` matrix.
+
+### A flagged colour word raises the cue's low bit
+
+`FUN_80043390` sets bit 0 of the cue weight when the colour word's top byte is not
+zero (`ori a2,a2,1` at `0x800433CC`), and the object then draws through the
+depth-cue leaves. At weight `1` toward the word's own `0x808080` a channel above
+`0x80` drops by one and any other stays. The top byte is set by a record's cull
+radius (`+0x1E`) or its flag `+0x12 & 0x800`. A script's 24-bit colour write clears
+it (`World::object_colour_word_cleared`), and a light-source row takes no part
+(`TSB_LIT_ROW_BIT`). An overworld decoration cues toward `0xD0D0D0` instead, by its
+`TR` z with the same bit raised. `DRAW_ORDER_CUE_RAISED` carries it in PSX mode on
+the window; the page does not draw it.
 
 ### What the clean rasteriser leaves on a retail frame
 
@@ -609,8 +709,8 @@ world-scaled render frame, so a placed body draws through the battle camera
 without the world scale the other actor draws compose on. Both halves of a
 body take it (the window's posed override and `battle_body_color_mesh_placed`;
 the page's `play_battle_actor_exact_positions` over either rig); a shattering
-body, which reads its mesh space, stays on the `f32` skin, as do the
-after-image ghosts. A floor-clipped body is placed too, its mesh-space clip
+body, which reads its mesh space, stays on the `f32` skin; the after-image
+ghosts are placed at their own ring position. A floor-clipped body is placed too, its mesh-space clip
 taken into the placed frame through the body's model and the world scale
 (`battle_draws::battle_actor_placed_floor_clip` over `battle_body_model`, the
 model both hosts compose): on the `f32` skin Meta's clipped creature cost the
@@ -623,6 +723,26 @@ battle stills move the most where a body fills the frame
 `rikuroa_caruban_pre_fire_breath` `.954` to `.967`); the largest fall is
 `.006` (`battle_deene_ironman_jagged_earth_mid_cast`).
 
+#### What else a battle places
+
+In PSX mode the battle's effect nodes and parts, its effect-pool billboards, the
+ground shadows and the backdrop's turned slot 1 stand on the GTE's corners too
+(`ActorGtePlace::node`, `billboard`, `battle_ground_shadow_gte`,
+`backdrop_spun_model`; both hosts). A node's point goes through two floored
+`MVMVA`s, the camera's and its own. A billboard adds whole half-extents to a
+floored centre (`FUN_800195A8`, `0x800195C8..0x8001961C`). The backdrop's turn is
+three `MVMVA`s over the composed matrix (`FUN_8004629C`), so its floors are not
+those of a camera times a turn. Grade `disassembly` + `capture` (the packets).
+
+A body's tint reads its view depth off the same floored chain
+(`projection::battle_view_depth`). The depth over sixteen sets the cue weight and,
+at `0x180`, whether the body takes the flat prim bank, so one unit redraws a whole
+body. The weight reaches the GTE with its low bit raised for any colour word with a
+mode byte (`0x800433C0..0x800433CC`, `battle_body_blend::draw_word_ir0`): a ghost at
+weight `0x1000` is cued by `0x1001`, and a `0x20` ghost's packets carry `0x1F`.
+
+The clean picture takes none of this.
+
 ### The field sorts by each primitive's link
 
 In PSX mode the field pass draws each primitive at the depth of its ordering-table
@@ -630,7 +750,8 @@ link rather than per pixel (`Renderer::set_field_prim_order`, `prim_mean_depth` 
 the vertex stage). Retail has no depth buffer, and three rules set the link:
 
 - A primitive links at the mean `SZ` of its corners (`mfc2 s2, OTZ` / `andi s2,
-  s2, 0xFFFC` / `addu s2, s2, t0` in `FUN_80043B58`).
+  s2, 0xFFFC` / `addu s2, s2, t0` in `FUN_80043B58`), a corner behind the eye
+  counting as `0`.
 - A primitive of a draw whose colour word carries `0x10000000` links at its
   farthest corner, the banks' max of `SZ0..SZ3` (`FUN_80045194` at
   `0x800452AC..0x800452F8`). The word comes from an object record's flag `0x800`
@@ -744,6 +865,7 @@ battle units the port draws `SZ` is `w` itself.
 | Cast-arm ribbons | depth-tested at their link | depth-tested at their link |
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
 | Theeder prongs, charge beam's far half | over the 3D frame in their own order | depth-tested at their two ends' average entry |
+| Battle fades past the text's bucket | over the 3D frame | sorted and depth-tested at their layer's entry |
 | Other screen primitives (value readout, HUD) | over the 3D frame in their own order | unchanged |
 
 A fixed entry is a depth too: entry `n` holds the leaves whose mean `SZ` is
@@ -753,6 +875,13 @@ the case that needs it: retail links its pairs at entry `0x400`, ahead of the
 summon creature's panels (`0x23C..=0x2B5`) and the backdrop shell's near panels
 (down to `0x26`), so neither framebuffer of the rising frame shows any of its
 additive blue, where a fan composited over the frame paints it across them.
+
+A fade's layer is an entry as well: `FUN_80024EE4` links its quad at `ot + 4 * layer`.
+Cross Beam's subtractive wash links at `128` and its rings and beams at `64` and `63`,
+so the beams draw over it untouched (`screen_layers::link_battle_fade`). The fade also
+links a draw mode with the dither bit down (`0xE100004E` on that frame), so retail draws
+everything nearer undithered; the port dithers by the frame (`World::frame_dither`) and
+does not model that half.
 
 A streak ribbon links where its call projected it, not where the drawn camera
 puts its anchor. `FUN_801E1D98` links every segment at the entry its anchor's
@@ -780,22 +909,43 @@ corners reach past the camera. By mean they sort in front of the flame sheet
 inside them; the retail table holds the wall in buckets `828..938` and the
 flames in `397..584`.
 
-A semi-transparent primitive writes no depth and is drawn after every opaque one,
-sorted far to near by its primitive's mean corner depth (`psx_blend`); with every
-primitive at its mean, the depth test it runs against the opaque ones is the
-link comparison.
+<a id="one-entry-draws-its-last-link-first"></a>
 
-The comparison is not the table's where two primitives share an entry. Retail's
-`addPrim` prepends, so of two packets linked at one entry the later-linked draws
-first, whatever their blend; the port compares the continuous mean and draws every
-semi-transparent primitive after the opaque ones. Doomsday's arm `0x0A` (PROT 0965)
-shows it: its blue planet is an opaque disc (word `0x48000000`, radius `320`) and an
-additive disc around it (word `0xC9000000`, radius `384`) on one node point. A retail
-table of the arm links all `64` of their packets at entry `692`, the additive ones
-first in the walk, so the opaque disc covers the additive one's centre and only the
-rim glows; the port draws the additive disc over the opaque one and the planet reads
-bright blue (`cort_evolved_card_pre_doomsday__B6` arm `0x0A` `.906`). Not ported: an
-equal-entry order needs each primitive's link index beside its depth on both hosts.
+**One entry draws its last link first.** Retail's `addPrim` prepends, so of two packets
+linked at one entry the later-linked draws first, whatever their blend, and the first
+linked paints over it. A battle frame draws that order (`Renderer::set_link_entries`,
+`camera_frame::prim_link_entries`; the page's `setLinkEntries`):
+
+- Each primitive keys at its integer entry, the leaf's own arithmetic over integer `SZ`
+  (`prim_near_reject::ot_entry`: `OTZ & 0xFFFC` as a word index, or the farthest corner's
+  `SZ >> shift`), not at its continuous mean.
+- Inside the entry it steps back by its place in the frame's link order, so the first
+  linked stands nearest. The place is the number of primitives linked ahead of its draw,
+  carried above the `DRAW_ORDER_*` bits of the draw's order word, plus the primitive's
+  ordinal in its mesh, the fraction of the corner record's count lane
+  (`prim_ref_count_lane`).
+- The opaque pass writes that depth and the blend pass tests it, so a semi-transparent
+  primitive linked after an opaque one of the same entry loses to it. The blend list keys
+  on the same entry and place (`psx_blend::push_linked_draw_prims`).
+- Draws link in retail's class order (`camera_frame::BattleLinkClass`): each body and its
+  ground shadow, the backdrop shell, then the effect nodes and billboards. A packet's
+  address in the frame's arena is its link order, and the captured tables read so.
+
+Doomsday's arm `0x0A` (PROT 0965) is the clearest case: its blue planet is an opaque disc
+(word `0x48000000`, radius `320`) and an additive disc around it (word `0xC9000000`,
+radius `384`) on one node point. A retail table of the arm links all `64` of their packets
+at entry `692`, the additive ones first in the walk, so the opaque disc covers the
+additive one's centre and only the rim glows. Sorted with every semi-transparent primitive
+after the opaque ones, the planet reads bright blue
+(`cort_evolved_card_pre_doomsday__B6` arm `0x0A` `.906` against `1.000`, arm `0x0B` `.957`
+against `1.000`). On the battle stills the order raises fourteen, the most on a backdrop
+trunk and a creature's shadow (`battle_vozz_mushrin_strike` `.992` to `1.000`,
+`battle_rikuroa2_golem_strike` `.996` to `1.000`), and drops two
+(`battle_vozz_viguro_thunder_break_mid_cast` `1.000` to `.998`,
+`battle_jou_cort_181_strike` `.989` to `.988`). Grade `disassembly` (the leaves) +
+`capture` (the table). On such a frame the page draws the ground shadows from a stream of their own
+(`play_battle_fx_shadow_*`), linked with the bodies; on any other they ride its effect
+stream. The host pair's `cast_doomsday` scene films the cast on both.
 
 The mean is the primitive's, not the triangle's: retail links a quad at the `AVSZ4`
 mean of its four corners with each `SZ` saturated at `0` (`RTPT` and `RTPS` at
@@ -859,13 +1009,6 @@ drops none: `battle_jou_nighto_v3_eye_beam_mid_cast` `.976` to `.994`,
 `battle_deene_ironman_jagged_earth_mid_cast` `.986` to `.996`,
 `battle_vahn_tri_somersault_super` `.971` to `.977`.
 
-Inside one slot the hosts compare each primitive's exact mean, where retail draws
-every primitive whose mean falls in the slot (`16` `SZ` in battle, `32` on the
-field) last-linked first. Ties already land retail's way: the blend list draws
-equal whole-`SZ` keys later-submitted first, and the opaque pass keeps the first
-primitive drawn. Keying the blend list by slot instead moved no still of the
-battle and field corpus, so it keeps whole-`SZ` keys.
-
 The battle's screen-space packets link among the scene's. `FUN_800485BC` links
 each weapon-trail band at its four corners' projector depths averaged
 (`0x80048950..0x80048980`; an entry is `(SZ >> 2) >> 2`, sixteen `SZ`: the
@@ -881,7 +1024,7 @@ they cover what is linked behind. They still draw after the scene's semi-transpa
 primitives, so among those they keep the overlay's order. The clean frame
 composites them over the 3D frame.
 
-Not modelled: the order of opaque primitives inside one slot, and a screen
+Not modelled: a screen
 packet's order among the scene's semi-transparent primitives. Clean rendering keeps
 per-pixel depth: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.
@@ -1112,7 +1255,7 @@ runs it - its vertex snap and dither are retail's own picture - and neither
 does any frame that is not a `RenderTarget::Scene`. `play-window` and the
 play page take it from the persisted `temporal_aa` option (`Insert` cycles
 off / TAA / DLSS, `--temporal-aa`, the launcher's and the `F12` panel's
-*Temporal AA* row, the page's selector); `--retail` and Retail-faithful pin
+*Temporal AA* row, the page's selector); `--retail` and *No enhancements* pin
 it off, and a scripted capture draws without it unless the flag names it.
 
 **Where it sits.** The 3D draws, the SSAO apply, the blend pass, the glow
@@ -1459,7 +1602,7 @@ IS the frame without it**: no pass is encoded, no pipeline is built, and the
 scene shaders' own sources carry no SSAO code. `play-window` and the play
 page turn it on from the persisted `ssao` option (`Home` toggles on both
 hosts, the page's "Ambient occlusion" box, `--no-ssao` forces it off;
-`--retail` and Retail-faithful pin it off, so every retail-compare tier and
+`--retail` and *No enhancements* pin it off, so every retail-compare tier and
 every replay renders without it). Retail has no ambient term to occlude - the field path
 draws baked colour words with no light source - so the AO multiplies the
 finished opaque colour.
@@ -1668,7 +1811,7 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   screen boxes, and the Baka duel floor mask (`floor_cell_mask_spanning`).
 - **Kept at 4:3:** the published visible-tile window the NPC cull, the
   collision candidates and the height hold read (`World::field_npc_culled`),
-  `quad_off_screen` itself, the battle link census and `visible_cell_count`
+  `quad_off_screen` itself, the battle link census and `grid_walk`
   the frame-cost model prices, the field frame-cost culls, and the fog
   pool's retire rule (its live count gates `rand()` in the spawner).
 - **Fog sheets past the old edge.** The pool still frees a sheet whose
@@ -1692,6 +1835,16 @@ script terms) the 3D rect eases to the stage over ten frames
 (`widescreen::pillarbox_rect`) and back after. The play page eases black
 bars over the canvas's side margins instead; under horizontal-plus the
 column between them is the same 4:3 view.
+
+**Before a game starts.** The frame has the chosen shape from the first logo
+on, and a change to the Aspect or UI layout row, a resize or fullscreen shows
+on the next frame. The publisher logos, the title, the New Game rules screen
+and the movies have only 4:3 art: they stand whole in the stage, black beside
+them. PROKION's exit wash is a flat fill over the display, so a widened frame
+takes it edge to edge (`boot_logos::publisher_logo_wash_rect`). On the page
+these screens run before any `PlayView` exists; `legaiaFrontEndShape`
+(`play-app.js`) shapes the canvases for them by the view's own rule, so the
+canvas a game starts on is the one its title had.
 
 **The two hosts.** The page sizes its canvas through
 `widescreen::page_canvas` (the runtime's `view_canvas_size`), the rule the
@@ -1816,6 +1969,16 @@ its rect overlaps, and a draw inside it its own. Left off the shop's window
 list, the toast's pieces inside the party window rode the left column and
 the rest the right, the toast in two halves.
 
+The pause menu's windows over a screen are modal too
+(`pause_menu::is_modal_window`): the Door of Light and Incense confirms and
+the spell-level and art-learned notices. A modal window stands about the
+frame's centre and the columns under it hold still. No rect tells its draws
+from the fill tiles of the window under it, so the composition names them
+(`PauseMenuDraws::modal`, `Measure::modals`), and the text under it is cut
+where the layout puts the window (`occlude_placed`). The Door of Wind's list
+closes the Items tab; the layout still measures the screen with it
+(`WindowRole::Reserved`), so the screen keeps its scale.
+
 A cursor a window's renderer draws past the window's frame belongs to that
 window wherever its bob takes it (`WindowElement::reach`). The Status pager's
 triangles stand beside "Condition" (`FUN_801D30A4`: kinds 2 / 3 at `WX-0x10`
@@ -1875,7 +2038,8 @@ the menu's windows slide out as the screen comes in, its own sprites and
 texts (the new screen's, after the carried ones) are still placed by the
 save rule, so its tab, bar and pills stand where they settle; placed by the
 menu's columns for those frames they jumped as the slide ended. The title's
-Continue screen is not placed at all: it keeps the stage. The arts chain editor,
+Continue screen is the same composition under the same rule; the title art
+behind it keeps the stage. The arts chain editor,
 one large window, keeps the centre and takes the menu's scale where it fits.
 
 **Wider list windows.** Where the frame has room, the Items and Magic list
@@ -1936,6 +2100,20 @@ tab is drawn, where the glide raised it, where it lands;
 landing rule's place by how far along the glide it is: it leaves where the
 ring's rule draws it, lands where the trail's does, and moves one way
 between.
+
+A glide may list its own draws (`Glide::members`): they are placed with it
+whatever crosses them, and a piece that only slides in place is held to its
+rule the same way (`Glide::held`). The active-member bar is, because it drops
+out under the roster panels rising in, and so are the item, magic and arts
+lists, which the command chips cross. Found by where they lie, the bar came
+apart into three and followed the panels to the sides, and a chip's halves
+and a list's rows traded places for the slide.
+
+The magic window is one composition with its `Lv` / `MP` tabs (the
+`spell-window` rule): it takes the larger scale where the rows above the stage
+have room for the tabs, and the stage's on a 720-line frame (`LayoutRule::fit`).
+The arts list fills the rows between the breadcrumb trail and the command
+bar, so it keeps the stage's scale at every size (`arts-list`).
 
 An edge a snap or a nudge holds to a frame line is each axis's reference
 line: every draw of the rule maps by its offset from that edge, so the edge
@@ -2011,7 +2189,7 @@ names `?ui-layout=` (`set_ui_layout_session`, not persisted). The retail
 comparison corpus runs PSX mode at 4:3, where every preset is the original.
 
 **Where it is off.** `OptionsState::pin_retail` (`--retail`, the page's
-Original game only box) pins 4:3, and a scripted run (`--screenshot`, every
+No enhancements box) pins 4:3, and a scripted run (`--screenshot`, every
 retail-compare, film and capture child) draws 4:3 unless `--aspect` names
 one; an automated browser holds the page at 4:3 unless its URL names
 `?aspect=`. The simulation never reads the view: the same pad script yields

@@ -417,18 +417,29 @@ pub fn battle_hud_draws_for(
     // one or the other and never both.
     let message_bar = frame.message_bar.filter(|m| !m.is_empty());
     // The message bar is queued behind the readout bar on the same seat and
-    // rises over it from below (`FUN_801D8DE8(0x5B, 0)`'s glide), so the
-    // readout stays in view until the bar's frame covers it: retail films of
-    // Glare and Melt Spray hold the plate through the first half of the
-    // glide, the frame's top edge climbing under it. The readout's numbers
-    // ride the text layer, which draws over every sprite, so the port drops
-    // the readout once the frame's top reaches the plate's bottom.
-    let bar_hides_readout = message_bar.is_some()
-        && BAR_NAME.1
-            - crate::battle_hud_chrome::BANNER_PEN_INSET
-            - crate::battle_hud_chrome::BANNER_BORDER
-            + frame.message_bar_dy
-            <= BAR_Y + PLATE_H;
+    // rises over it from below (`FUN_801D8DE8(0x5B, 0)`'s glide): its frame
+    // covers the readout row by row, so retail films of Glare and Steal show
+    // the top of the plate until the frame has climbed past it. The readout's
+    // numbers ride the text layer, which draws over every sprite, so the port
+    // cuts what the frame hides out of it, and drops the readout once the
+    // frame has reached the plate's top.
+    let message_rect = message_bar.map(|_| {
+        crate::battle_hud_chrome::banner_frame_at(
+            (BAR_NAME.0, BAR_NAME.1 + frame.message_bar_dy),
+            BAR_INTERIOR_W,
+            crate::battle_hud_chrome::BANNER_INTERIOR_H,
+        )
+    });
+    let message_frame_top = message_rect.map(|r| r.1);
+    let message_frame = message_rect.map(|(x, y, w, h)| {
+        (
+            origin.0 + x * scale,
+            origin.1 + y * scale,
+            w * scale,
+            h * scale,
+        )
+    });
+    let bar_hides_readout = message_frame_top.is_some_and(|top| top <= BAR_Y + frame.bar_dy);
     let bar_member = frame
         .active_slot
         .filter(|_| !bar_hides_readout)
@@ -685,6 +696,7 @@ pub fn battle_hud_draws_for(
         let (base, hp_tint, mp_tint) = tints(slot);
         // The raise glide ([`BattleHudFrame::bar_dy`]) moves the whole plate.
         let dy = frame.bar_dy;
+        let (text_from, sprites_from) = (text.len(), sprites.len());
         plate_run(
             &mut text,
             &mut sprites,
@@ -775,6 +787,18 @@ pub fn battle_hud_draws_for(
                 );
             }
         }
+        if let Some(hole) = message_frame {
+            cut_draws_under(&mut text, text_from, hole, scale);
+            cut_draws_under(&mut sprites, sprites_from, hole, scale);
+        }
+        // The bar drops out under the roster panels rising in: joined with
+        // them, it fell apart into three and followed each to its side.
+        glides.push(crate::ui_layout::Glide::held(
+            [BAR_X, BAR_Y, BAR_INTERIOR_W + 2 * PLATE_CAP_W, PLATE_H],
+            crate::ui_layout::glide_members(
+                text[text_from..].iter().chain(&sprites[sprites_from..]),
+            ),
+        ));
         popup_anchor[i] = (
             origin.0 + BAR_HP_LABEL.0 * scale,
             origin.1 + (BAR_Y + dy - 26) * scale,
@@ -922,17 +946,7 @@ pub fn battle_hud_draws_for(
             }
             let label_w = font.layout_ascii(label).advance_x as i32;
             let plate_w = interior(label_w, frame.third_tab_measured) + 2 * PLATE_CAP_W;
-            if let Some(((fx, fy), _, _)) = frame.third_tab_glide
-                && (dx, dy) != (0, 0)
-            {
-                // The record's pen is one cap right of the plate's edge.
-                let from = (fx - PLATE_CAP_W, PLAQUE_Y + fy - THIRD_TAB_RECORD_Y);
-                glides.push(crate::ui_layout::Glide {
-                    drawn: [tab_x + dx, PLAQUE_Y + dy, plate_w, PLATE_H],
-                    from: [from.0, from.1, plate_w, PLATE_H],
-                    to: [tab_x, PLAQUE_Y, plate_w, PLATE_H],
-                });
-            }
+            let (text_from, sprites_from) = (text.len(), sprites.len());
             plate_run(
                 &mut text,
                 &mut sprites,
@@ -949,6 +963,20 @@ pub fn battle_hud_draws_for(
                 PLAQUE_Y + dy + PLAQUE_CONTENT_DY,
                 ink,
             );
+            if let Some(((fx, fy), _, _)) = frame.third_tab_glide
+                && (dx, dy) != (0, 0)
+            {
+                // The record's pen is one cap right of the plate's edge.
+                let from = (fx - PLATE_CAP_W, PLAQUE_Y + fy - THIRD_TAB_RECORD_Y);
+                glides.push(crate::ui_layout::Glide {
+                    drawn: [tab_x + dx, PLAQUE_Y + dy, plate_w, PLATE_H],
+                    from: [from.0, from.1, plate_w, PLATE_H],
+                    to: [tab_x, PLAQUE_Y, plate_w, PLATE_H],
+                    members: crate::ui_layout::glide_members(
+                        text[text_from..].iter().chain(&sprites[sprites_from..]),
+                    ),
+                });
+            }
         }
     }
     if let Some(message) = banner {
@@ -1017,13 +1045,14 @@ pub fn battle_hud_draws_for(
             0,
         ));
         // A module line's pen is its module's: centred on its own constant
-        // (`0xA6` / `0xAC` for ten spell names) or typed in.
+        // (`0xA6` / `0xAC` for ten spell names) or typed in, as the Point
+        // Card's label is.
         let x = match (frame.move_name_module_line, frame.move_name_pen) {
+            (_, crate::battle_name_banner::LabelPen::At(x)) => x,
             (false, _) => centred,
             (true, crate::battle_name_banner::LabelPen::Centred(c)) => {
                 centred + c - crate::battle_name_banner::BANNER_CENTER_X
             }
-            (true, crate::battle_name_banner::LabelPen::At(x)) => x,
         };
         // A module's own line (`FUN_8003541C(.., 0x96, ..)`) puts its pen on
         // the row it is given, two rows under the label's.
@@ -1048,15 +1077,11 @@ pub fn battle_hud_draws_for(
     // Retail queues the plaque ahead of the message bar, so a bar that has
     // risen over it hides it; one still gliding up from below leaves it in
     // view (`zeto_call_wave_mid_cast`: the plaque on its row, the bar's top
-    // edge under it). The plaque's name rides the text layer, which draws
-    // over every sprite, so the port drops the plaque once the bar's frame
-    // has reached its top.
-    let plaque_hidden_by_bar = message_bar.is_some()
-        && BAR_NAME.1
-            - crate::battle_hud_chrome::BANNER_PEN_INSET
-            - crate::battle_hud_chrome::BANNER_BORDER
-            + frame.message_bar_dy
-            <= BAR_Y + frame.target_plaque_dy;
+    // edge under it). The plaque is cut under the frame as the readout is,
+    // and dropped once the frame has reached its top.
+    let plaque_hidden_by_bar =
+        message_frame_top.is_some_and(|top| top <= BAR_Y + frame.target_plaque_dy);
+    let (plaque_text_from, plaque_sprites_from) = (text.len(), sprites.len());
     if let Some((name, badge_index)) = frame
         .target_plaque
         .filter(|(n, _)| !n.is_empty() && !plaque_hidden_by_bar)
@@ -1079,6 +1104,10 @@ pub fn battle_hud_draws_for(
             stage_sprite(&mut sprites, src, content_x, content_y);
         }
         stage_text(&mut text, font, name, content_x + lead, content_y, ink);
+        if let Some(hole) = message_frame {
+            cut_draws_under(&mut text, plaque_text_from, hole, scale);
+            cut_draws_under(&mut sprites, plaque_sprites_from, hole, scale);
+        }
     }
 
     // ---- The value window's name plates ----
@@ -1567,6 +1596,7 @@ fn begin_tab_glide(glides: &mut Vec<crate::ui_layout::Glide>, frame: &BattleHudF
         drawn: rect(dx, dy),
         from: rect(fx, fy),
         to: rect(0, 0),
+        members: Vec::new(),
     });
 }
 

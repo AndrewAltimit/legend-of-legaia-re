@@ -12,13 +12,17 @@
 //! GTE run on the port's points, as in `drop_shadow`. Random battle-like
 //! cameras over grids up to `12 x 12` cells; the visibility buffer, every
 //! packet, the OT slot, the packet pointer and the colour word's code byte
-//! are compared whole.
+//! are compared whole, and so are the call's cycles (`GridWalk`, the battle
+//! frame cost's price of the grid).
+//!
+//! The frame's render pass `FUN_80026F50`, which calls the emitter, runs
+//! against `grid_focus_shift`: the matrix it leaves in the GTE for the grid.
 
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_battle_vm::battle_ground_grid::{
-    CLUT_ATTR, CODE_AFTER_EMITTING, CODE_WHILE_EMITTING, CellVis, TPAGE_ATTR, cell_lattice,
-    classify_cell, grid_ir0_raw, implied_y, probe_point, quad_on_screen, sub_quad_lattice,
-    sub_tile_index, sub_tile_uv,
+    CLUT_ATTR, CODE_AFTER_EMITTING, CODE_WHILE_EMITTING, CellVis, GridWalk, TPAGE_ATTR,
+    cell_lattice, classify_cell, grid_focus_shift, grid_ir0_raw, implied_y, probe_point,
+    quad_on_screen, sub_quad_lattice, sub_tile_index, sub_tile_uv,
 };
 use psx_retail_exec::Stop;
 use psx_retail_exec::gte::Gte;
@@ -102,7 +106,10 @@ fn the_ground_grid_emits_what_the_port_kernels_say() {
         let slot = OT + ((0x3FEC >> shift) << 2);
         let ot_seed = 0xA500_0000 | (rng.next() & 0x00FF_FFFF);
         cpu.mem.wr32(slot, ot_seed);
+        let clock = cpu.mem.clock;
         assert_eq!(cpu.call(GRID, &[]), Stop::Returned, "n {n}");
+        let cycles = cpu.mem.clock - clock;
+        let mut walk = GridWalk::open(h);
 
         // Pass 1: the probe's view depth through the rotation and translation.
         let mut vis = Vec::new();
@@ -137,6 +144,7 @@ fn the_ground_grid_emits_what_the_port_kernels_say() {
         let mut code_now = code;
         for (k, c) in vis.iter().enumerate() {
             if *c != CellVis::Visible {
+                walk.cell(*c, || unreachable!());
                 continue;
             }
             let (row, col) = (k as i32 / i32::from(w), k as i32 % i32::from(w));
@@ -159,7 +167,9 @@ fn the_ground_grid_emits_what_the_port_kernels_say() {
             // on, and `CODE_AFTER_EMITTING` once the cell is done.
             code_now = CODE_AFTER_EMITTING;
             let corner = |r: usize, i: usize| (sxy[r][i] as i16, (sxy[r][i] >> 16) as i16);
-            if !quad_on_screen([corner(0, 0), corner(0, 2), corner(2, 0), corner(2, 2)]) {
+            let corners = [corner(0, 0), corner(0, 2), corner(2, 0), corner(2, 2)];
+            walk.cell(*c, || corners);
+            if !quad_on_screen(corners) {
                 rejected += 1;
                 continue;
             }
@@ -187,6 +197,8 @@ fn the_ground_grid_emits_what_the_port_kernels_say() {
                 }
             }
         }
+        assert_eq!(u64::from(walk.cycles), cycles, "n {n} {w}x{h} cycles");
+        assert_eq!(walk.kept * 4 * PACKET_WORDS as usize, packets.len());
         let got: Vec<u32> = (0..packets.len() as u32)
             .map(|k| cpu.mem.rd32(PACKETS + 4 * k))
             .collect();
@@ -212,4 +224,89 @@ fn the_ground_grid_emits_what_the_port_kernels_say() {
     eprintln!("classes {classes:?}, {emitted} quads, {rejected} cells off screen");
     assert!(classes.iter().all(|&c| c > 3000), "{classes:?}");
     assert!(emitted > 10_000 && rejected > 500, "{emitted} {rejected}");
+}
+
+const RENDER: u32 = 0x8002_6F50;
+
+/// The render pass hands the emitter the camera's rotation at the battle's
+/// `4x` scale and a translation that stands the grid on the focus rounded to
+/// whole cells. The port keeps every battle draw under one matrix carrying
+/// the focus itself, so its grid is shifted in the world instead
+/// (`grid_focus_shift`): the two agree when the rotation of
+/// `shift - focus` on the eye is the translation retail loaded.
+#[test]
+fn the_render_pass_stands_the_grid_where_the_focus_shift_does() {
+    use legaia_render_kernels::battle_intro::euler_rot_psx;
+    use std::{cell::RefCell, rc::Rc};
+    const ANGLES: u32 = 0x8007_B790;
+    const BASE: u32 = 0x8007_BF10;
+    const EYE: u32 = 0x8008_40B8;
+    const FOCUS: u32 = 0x8008_9118;
+    differential!(scus(RENDER));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    // The trig table pointers the boot sets, and the battle's base matrix.
+    cpu.mem.wr32(0x8007_B81C, 0x8007_0A2C);
+    cpu.mem.wr32(0x8007_B7F8, 0x8007_122C);
+    for k in 0..9 {
+        let v = if k % 4 == 0 { 0x4000 } else { 0 };
+        cpu.mem.wr16(BASE + 2 * k, v);
+    }
+    // The debug bar behind the grid stays off, its timer reads answered.
+    cpu.mem.wr32(0x8007_B6D0, 0);
+    cpu.stub(0x8005_FB84, 0);
+    cpu.stub(GRID, 0);
+    let seen = Rc::new(RefCell::new(Vec::<[u32; 8]>::new()));
+    let s = seen.clone();
+    cpu.probe(GRID, move |_, _, g| {
+        s.borrow_mut().push(std::array::from_fn(|k| g.read_ctrl(k)));
+    });
+    let mut rng = Rng(0x464F_4353);
+    let (mut moved, mut edges) = (0, 0);
+    for n in 0..20_000u32 {
+        let ang: [i16; 3] = std::array::from_fn(|_| rng.next() as i16);
+        let eye: [i32; 3] = std::array::from_fn(|_| rng.below(0x8000) as i32 - 0x4000);
+        // The stored focus word: cell edges and the words beside them first.
+        let mut word = |k: u32| -> i16 {
+            if n < 768 {
+                (((n / 3) as i32 - 128) * 0x100 + (n % 3) as i32 - 1 + 0x200 * k as i32) as i16
+            } else {
+                rng.next() as i16
+            }
+        };
+        let stored = [word(0), word(1), word(2)];
+        for k in 0..3 {
+            cpu.mem.wr16(ANGLES + 2 * k as u32, ang[k] as u16);
+            cpu.mem.wr32(EYE + 4 * k as u32, eye[k] as u32);
+            cpu.mem
+                .wr32(FOCUS + 4 * k as u32, i32::from(stored[k]) as u32);
+        }
+        assert_eq!(cpu.call(RENDER, &[]), Stop::Returned, "n {n}");
+        let got = seen.borrow_mut().pop().expect("the pass calls the emitter");
+        assert!(seen.borrow().is_empty(), "n {n}: one call a pass");
+
+        let rot = euler_rot_psx((ang[0], ang[1], ang[2])).m;
+        let rot: [[i32; 3]; 3] = rot.map(|r| r.map(|v| i32::from(v) * 4));
+        let half = |k: usize| i32::from((got[k / 2] >> (16 * (k % 2))) as i16);
+        for (k, want) in rot.iter().flatten().enumerate() {
+            assert_eq!(half(k), *want, "n {n} rotation {k} {ang:?}");
+        }
+        let focus = stored.map(|w| -f32::from(w));
+        let (sx, sz) = grid_focus_shift(focus);
+        let v = [sx + i32::from(stored[0]), 0, sz + i32::from(stored[2])];
+        for k in 0..3 {
+            let turned: i64 = (0..3).map(|c| i64::from(rot[k][c]) * i64::from(v[c])).sum();
+            let want = ((i64::from(eye[k]) << 12) + turned) >> 12;
+            assert_eq!(
+                i64::from(got[5 + k] as i32),
+                want,
+                "n {n} translation {k}: focus words {stored:?}, shift ({sx}, {sz})"
+            );
+        }
+        moved += u32::from(sx != 0 && sz != 0);
+        edges += u32::from(v[0] == 0 || v[2] == 0);
+    }
+    assert!(moved > 10_000 && edges > 100, "{moved} {edges}");
 }

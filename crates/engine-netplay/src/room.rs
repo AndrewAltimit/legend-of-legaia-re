@@ -24,6 +24,7 @@ use legaia_engine_modes::active::{ModeEntry, ModeKind};
 use legaia_engine_modes::session::{AiTier, SeatKind};
 use legaia_engine_scene_host::scene_host::SceneHost;
 use legaia_engine_system::pad::PadButton;
+use legaia_engine_ui::prompt_words::prompt_words;
 use legaia_expansion_format::ExpansionPack;
 use legaia_netplay::lockstep::{LockstepSession, Step};
 use legaia_netplay::protocol::{
@@ -1093,7 +1094,9 @@ impl NetPlay {
             last: None,
             finished_for: 0,
         }));
-        self.note("Prop hunt: hiders pick a prop (Left / Right, Cross)".to_string());
+        self.note(prompt_words(
+            "Prop hunt: hiders pick a prop (Left / Right, Cross)",
+        ));
         self.screen_open = false;
         self.draft = None;
         self.notice = None;

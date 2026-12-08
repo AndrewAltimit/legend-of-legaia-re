@@ -597,7 +597,6 @@ fn seed_port(w: &mut World, h: &Hit) {
         a.battle.liveness = 1;
         a.battle.hp = h.hp[i];
         a.battle.max_hp = h.max_hp[i];
-        a.battle.spd = h.spd[i];
         a.battle.field_flags = h.status[i];
         a.battle.spirit_gauge = h.spirit[i];
         a.battle.damage_accum = 0;

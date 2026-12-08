@@ -291,8 +291,13 @@ pub fn viguro_direct(st: &mut ModuleCamState, phase: u8, _: ModuleCamSeats) -> A
         // live yaw the arm has just added to, TR z `0x1800` on the row over
         // `0x100` frames (`0x801F7748..0x801F7788`).
         13 => {
+            // The arm passes on the tick that opens its pass, and the add is
+            // the whole pass's (`scalar * delta / 4` in one `sh`): the shot
+            // reads the yaw all of it has moved. Off one tick's, the arm
+            // stood `6` units short at step `4` and arm 14 with it.
+            let whole = p / 4 * i32::from(st.frame_step.max(1));
             let shot = st.live_yaw.map(|y| ModuleShot {
-                angles: [0xC0, ((i32::from(y) + p / 4) & 0xFFF) as i16, 0],
+                angles: [0xC0, ((i32::from(y) + whole) & 0xFFF) as i16, 0],
                 tr: [0, 0, 0x1800],
                 focus: row_focus(st),
                 frames: 0x100,
@@ -300,6 +305,7 @@ pub fn viguro_direct(st: &mut ModuleCamState, phase: u8, _: ModuleCamSeats) -> A
             // `FUN_800319A8(0)` behind the shot (`0x801F7790`).
             ArmDirection {
                 shot,
+                drift_first: true,
                 caption: Some(ModuleCaption::Cleared),
                 ..ArmDirection::PASS
             }

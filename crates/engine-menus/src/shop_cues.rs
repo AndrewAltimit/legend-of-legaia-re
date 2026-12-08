@@ -111,8 +111,9 @@ pub const SHOP_REFUSAL_CUE: u8 = 0x23;
 /// The quantity steppers' cues. Buying (`FUN_801DB7F4`): a step `0x21` only
 /// when the number moved (`0x801DB9B0` and siblings, each behind its bound
 /// test), the purchase `0x2C` (`FUN_80035BD0(0x2C)` at `0x801DB940`, the
-/// overwrite producer, which replaces the confirm blip of the same frame),
-/// cancel `0x37` (`0x801DB970`). Selling (`FUN_801DBD94`): the same steps
+/// overwrite producer, which replaces the confirm blip of the same frame) on
+/// the press's own frame, the commit being the phase behind it, the Point Card
+/// notice's dismissal `0x20` (`0x801DBC2C`), cancel `0x37` (`0x801DB970`). Selling (`FUN_801DBD94`): the same steps
 /// and cancel (`0x801DC064..`, `0x801DC020`) and the sale `0x36`
 /// (`0x801DBE78`).
 // REF: FUN_801DB7F4, FUN_801DBD94
@@ -120,10 +121,11 @@ pub fn quantity_ui_cue(event: &crate::shop::QuantityPickerEvent) -> Option<u8> {
     use crate::shop::QuantityPickerEvent as E;
     match event {
         E::Moved => Some(crate::menu_cues::MENU_CURSOR_CUE),
-        E::Bought { .. } => Some(0x2C),
+        E::Confirmed => Some(0x2C),
+        E::NoticeDismissed => Some(POINT_CARD_DISMISS_CUE),
         E::Sold { .. } => Some(0x36),
         E::Cancelled => Some(crate::menu_cues::MENU_CANCEL_CUE),
-        E::None | E::Finished => None,
+        E::None | E::Bought { .. } | E::Finished => None,
     }
 }
 

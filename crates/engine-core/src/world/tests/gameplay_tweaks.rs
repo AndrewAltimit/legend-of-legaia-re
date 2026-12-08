@@ -311,6 +311,38 @@ fn hp_readout_guard_holds_a_readout_ahead_of_a_banked_combo() {
     assert_eq!((a.hp, a.hp_display, a.hp_bar_pending), (375, Some(375), 0));
 }
 
+/// A lethal cast on a seat whose combo total is still banked: live HP `180`,
+/// the readout already at `173`. The cast's applier clamps against live HP
+/// and owes the readout `180`, so retail's drain runs through zero (`65529`);
+/// the guard stops it on `0`.
+#[test]
+fn hp_readout_guard_stops_an_overkill_at_zero() {
+    let lowest = |guard: bool| {
+        let mut world = World {
+            party: legaia_engine_menus::party_state::PartyState {
+                party_count: 1,
+                ..Default::default()
+            },
+            ..World::default()
+        };
+        world.toggles.hp_readout_guard = guard;
+        let a = &mut world.actors[0].battle;
+        a.max_hp = 180;
+        a.damage_accum = 7;
+        a.hp_display = Some(173);
+        a.hp = 0;
+        a.hp_bar_pending = 180;
+        let mut shown = Vec::new();
+        for _ in 0..64 {
+            world.tick_battle_hp_bars();
+            shown.push(world.actors[0].battle.hp_display.unwrap());
+        }
+        (*shown.iter().max().unwrap() > 180, *shown.last().unwrap())
+    };
+    assert_eq!(lowest(false), (true, 65529), "retail's halfword wraps");
+    assert_eq!(lowest(true), (false, 0), "guarded: stops at zero");
+}
+
 /// Enemy-damage AP (`WorldToggles::damage_ap`): a hit taking a quarter of
 /// max HP charges 25 AP at retail's x100, 50 at x200, and drains at a
 /// negative scale.

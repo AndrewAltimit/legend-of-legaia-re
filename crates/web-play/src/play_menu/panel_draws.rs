@@ -51,9 +51,23 @@ impl LegaiaRuntime {
             surface_w,
             surface_h,
         );
+        let placed = self.ui_layout_places_windows(
+            legaia_engine_ui::ui_layout::UiGroup::Menu,
+            surface_w,
+            surface_h,
+        );
         let menu_ctx = || {
             let mut c = assets.menu_ctx(origin, scale);
-            c.rects = c.rects.with_live_origins(live).with_list_columns(cols);
+            c.rects = c
+                .rects
+                .with_live_origins(live)
+                .with_list_columns(cols)
+                .with_goods_slots(world.map_or(3, |w| w.accessory_slots()))
+                .with_layout_placed(placed)
+                .with_notice(legaia_engine_ui::pause_menu::held_notice(
+                    self.menu.spell_level_notice().is_some(),
+                    self.menu.art_learned_notice().is_some(),
+                ));
             c
         };
         let ctx = menu_ctx();
@@ -83,6 +97,7 @@ impl LegaiaRuntime {
                         origin,
                         scale,
                         true,
+                        self.save_screen_side_room(surface_w, surface_h),
                     );
                     PauseMenuDraws::default()
                 }
@@ -110,7 +125,15 @@ impl LegaiaRuntime {
         // any of it is on the stage (`clip_to_stage_by_window`) and windows
         // cover one another where the layout puts them (`occlude_placed`):
         // cut on the stage, both showed as cutouts in the wide frame.
-        let windows = carry_ctx.rects.pause_windows_closing(&closing, pending);
+        let parked = match (world, self.scene_host.session()) {
+            (Some(w), Some(session)) => field_menu_dispatch::pause_windows_parked(
+                w,
+                session.field_menu.as_ref(),
+                menu.sub.as_ref().map(|PlaySub::Session(s)| s.as_ref()),
+            ),
+            _ => false,
+        };
+        let windows = carry_ctx.rects.pause_windows_closing(&closing, parked);
         let saving = matches!(
             menu.sub.as_ref().map(|PlaySub::Session(s)| s.as_ref()),
             Some(FieldMenuSubsession::Save(_))
@@ -122,13 +145,14 @@ impl LegaiaRuntime {
         };
         let by_window = group == legaia_engine_ui::ui_layout::UiGroup::Menu
             && self.ui_layout_places_windows(group, surface_w, surface_h);
-        // A held notice drops the text under it from the list, so the text
-        // carry's draws no longer line up with their windows: cut on the
-        // stage then.
-        let notice =
-            self.menu.spell_level_notice().is_some() || self.menu.art_learned_notice().is_some();
-        for c in [&menu.sprite_carry, &menu.text_carry] {
-            c.borrow_mut().set_defer_occlusion(by_window && !notice);
+        let modal = screen.modal;
+        for (c, from) in [
+            (&menu.sprite_carry, modal.map(|m| (m.window, m.sprites))),
+            (&menu.text_carry, modal.map(|m| (m.window, m.texts))),
+        ] {
+            let mut c = c.borrow_mut();
+            c.set_defer_occlusion(by_window);
+            c.set_modal(from);
         }
         let carry = |c: &std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
                      now: Vec<TextDraw>| {
@@ -146,40 +170,33 @@ impl LegaiaRuntime {
         // places it as that screen.
         let carried = |c: &std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
                        at: usize| at..at + c.borrow().carried();
+        let spell = self.menu.spell_level_notice();
+        let art = self.menu.art_learned_notice();
         let sprites_at = sprites.len();
-        sprites.extend(carry(&menu.sprite_carry, screen.sprites));
+        let mut menu_sprites = carry(&menu.sprite_carry, screen.sprites);
+        // Windows 7 / 8 - the spell level-up and art-learned notices - over
+        // whichever screen is current while the shared runtime holds the
+        // beat, as the native window adds them.
+        legaia_engine_ui::pause_menu::add_notice_sprites(
+            &carry_ctx,
+            spell.is_some(),
+            art.is_some(),
+            &mut menu.sprite_carry.borrow_mut(),
+            &mut menu_sprites,
+        );
+        sprites.extend(menu_sprites);
         let leaving_sprites = carried(&menu.sprite_carry, sprites_at);
         let texts_at = texts.len();
-        texts.extend(carry(&menu.text_carry, screen.texts));
-        let leaving_texts = carried(&menu.text_carry, texts_at);
-        // A held notice's window covers the screen's text under it; the
-        // text pass runs after every sprite, so the covered glyphs go.
-        legaia_engine_ui::pause_menu::occlude_under_menu_notices(
-            &menu_ctx(),
-            self.menu.spell_level_notice().is_some(),
-            self.menu.art_learned_notice().is_some(),
-            &mut texts,
+        let mut menu_texts = carry(&menu.text_carry, screen.texts);
+        legaia_engine_ui::pause_menu::add_notice_texts(
+            &carry_ctx,
+            spell.map(|n| n.line.as_slice()),
+            art.map(|n| n.lines.as_slice()),
+            &mut menu.text_carry.borrow_mut(),
+            &mut menu_texts,
         );
-
-        // Window 7 - the spell level-up notice - overlays whichever menu
-        // screen is current while the shared runtime holds the beat. Both
-        // hosts route it through the one shared composition, so neither can
-        // pick a different painter or a different stand-in cursor.
-        if let Some(notice) = self.menu.spell_level_notice() {
-            texts.extend(spell_level_notice_draws(&menu_ctx(), &notice.line));
-        }
-        // Windows 7 / 8 are framed over the screen below, as the native
-        // window frames them.
-        sprites.extend(legaia_engine_ui::pause_menu::menu_notice_chrome(
-            &menu_ctx(),
-            self.menu.spell_level_notice().is_some(),
-            self.menu.art_learned_notice().is_some(),
-        ));
-        // Window 8 - the art-learned notice, through the same shared
-        // composition the native window calls.
-        if let Some(notice) = self.menu.art_learned_notice() {
-            texts.extend(art_learned_notice_draws(&menu_ctx(), &notice.lines));
-        }
+        texts.extend(menu_texts);
+        let leaving_texts = carried(&menu.text_carry, texts_at);
 
         // Nothing past the game area: a parked or sliding window would show
         // in a wide canvas's margins (the native window clips the same).
@@ -197,7 +214,18 @@ impl LegaiaRuntime {
                     &windows,
                 );
             } else {
-                legaia_engine_ui::pause_menu::clip_to_stage_with(list, origin, scale, &clip_rects);
+                let side = if saving {
+                    self.save_screen_side_room(surface_w, surface_h)
+                } else {
+                    0
+                };
+                legaia_engine_ui::pause_menu::clip_to_stage_and_sides(
+                    list,
+                    origin,
+                    scale,
+                    &clip_rects,
+                    side,
+                );
             }
         }
         // The widescreen UI layout by window (the native window's rule): the
@@ -235,6 +263,19 @@ impl LegaiaRuntime {
                 );
             }
             let shift = |r: std::ops::Range<usize>, at: usize| r.start - at..r.end - at;
+            let staying = menu.sprite_carry.borrow().staying().to_vec();
+            // Each carry's ranges count from where its list starts.
+            let modals =
+                |c: &std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
+                 at: usize| {
+                    c.borrow()
+                        .modals()
+                        .iter()
+                        .map(|r| r.start + at..r.end + at)
+                        .collect::<Vec<_>>()
+                };
+            let sprite_modals = modals(&menu.sprite_carry, sprites_at - menu_sprites_at);
+            let text_modals = modals(&menu.text_carry, texts_at - menu_texts_at);
             self.apply_ui_layout_windows_measured(
                 legaia_engine_ui::ui_layout::UiGroup::Menu,
                 surface_w,
@@ -249,6 +290,8 @@ impl LegaiaRuntime {
                         shift(leaving_sprites, menu_sprites_at),
                         shift(leaving_texts, menu_texts_at),
                     ],
+                    staying: &staying,
+                    modals: &[&sprite_modals, &text_modals],
                 },
                 &windows,
             );

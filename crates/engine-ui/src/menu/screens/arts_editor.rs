@@ -1,3 +1,4 @@
+use crate::prompt_words::prompt_words;
 use crate::*;
 
 /// One saved Tactical Arts chain row in the editor's browse list.
@@ -151,7 +152,7 @@ pub fn tactical_arts_editor_draws_for(
                 foot_y += LINE_H * (args.pack_arts.len() as i32 + 1);
             }
             out.extend(text_draws_for(
-                &font.layout_ascii("Cross: Edit  Triangle: Delete  Circle: Back"),
+                &font.layout_ascii(&prompt_words("Cross: Edit  Triangle: Delete  Circle: Back")),
                 (pen.0, foot_y),
                 dim,
             ));
@@ -169,7 +170,7 @@ pub fn tactical_arts_editor_draws_for(
                 color,
             ));
             out.extend(text_draws_for(
-                &font.layout_ascii("D-Pad: append   Triangle: pop"),
+                &font.layout_ascii(&prompt_words("D-Pad: append   Triangle: pop")),
                 (pen.0, pen.1 + LINE_H * 3),
                 dim,
             ));
@@ -179,12 +180,12 @@ pub fn tactical_arts_editor_draws_for(
                 "Cross: Name & Save  (need 3+ inputs)"
             };
             out.extend(text_draws_for(
-                &font.layout_ascii(cross_hint),
+                &font.layout_ascii(&prompt_words(cross_hint)),
                 (pen.0, pen.1 + LINE_H * 4),
                 if len_ok { gold } else { dim },
             ));
             out.extend(text_draws_for(
-                &font.layout_ascii("Circle: Back"),
+                &font.layout_ascii(&prompt_words("Circle: Back")),
                 (pen.0, pen.1 + LINE_H * 5),
                 dim,
             ));
@@ -203,7 +204,9 @@ pub fn tactical_arts_editor_draws_for(
                 white,
             ));
             out.extend(text_draws_for(
-                &font.layout_ascii("Square: cycle name   Cross: Save   Circle: Back"),
+                &font.layout_ascii(&prompt_words(
+                    "Square: cycle name   Cross: Save   Circle: Back",
+                )),
                 (pen.0, pen.1 + LINE_H * 4),
                 dim,
             ));

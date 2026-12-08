@@ -122,41 +122,10 @@ pub(super) fn play_beats(
     // room marker is raised on the way in and cleared on the way out, and
     // crossing a dungeon for one costs fights and buys nothing.
     let story_bands: Option<BTreeSet<usize>> = PROACTIVE.with(std::cell::Cell::get).then(|| {
-        use legaia_engine_field::man_field_scripts::FlagBank;
-        let w = &session.host.world;
-        let sites: Vec<_> = (0..3)
-            .flat_map(|part| walk_partition_gflag_sites(&mf, &man, part))
-            .collect();
-        let lowered: BTreeSet<u16> = sites
-            .iter()
-            .filter(|s| s.bank == FlagBank::System && s.kind == FlagKind::Clear && s.clean)
-            .map(|s| s.flag)
-            .collect();
-        let setters: BTreeSet<usize> = walk_partition_gflag_sites(&mf, &man, 2)
-            .iter()
-            .filter(|s| {
-                s.bank == FlagBank::System
-                    && s.kind == FlagKind::Set
-                    && s.clean
-                    && !s.text_alias
-                    && !s.debug_menu
-                    && !w.system_flag_test(s.flag)
-                    && next_anchor_has(s.flag)
-                    && !lowered.contains(&s.flag)
-            })
-            .map(|s| s.record)
-            .collect();
-        let n0 = mf.partitions.first().map_or(0, Vec::len);
-        let n1 = mf.partitions.get(1).map_or(0, Vec::len);
         first_tile
             .keys()
             .map(|&r| usize::from(r))
-            .filter(|&r| {
-                setters.contains(&r)
-                    || spawned_p2(&mf, &man, 2, r, n0 + n1, 3)
-                        .iter()
-                        .any(|s| setters.contains(s))
-            })
+            .filter(|&r| band_carries_story(session, &mf, &man, r))
             .collect()
     });
     let mut idle: BTreeMap<u8, BTreeSet<u16>> = BTreeMap::new();
@@ -415,7 +384,7 @@ pub(super) fn play_beats(
                 return Err(w);
             }
             pad_budget(session)?;
-            if ran >= MAX_BEATS {
+            if ran >= MAX_BEATS || walk_given_up(session, ('t', slot)) {
                 continue;
             }
             ran += 1;
@@ -456,6 +425,9 @@ pub(super) fn play_beats(
                     requeued += 1;
                     talks.push_front(d);
                 }
+            }
+            if matches!(&r, Run::Parked(e) if e.contains("pad walk stalled")) {
+                note_failed_walk(session, ('t', slot));
             }
             trace_beat(session, &f0, || format!("{name} talk P1[{slot}] -> {r:?}"));
             match r {
@@ -685,6 +657,15 @@ pub(super) fn play_beats(
                 continue;
             }
             if continuous::PLAYS_ON.with(std::cell::Cell::get)
+                && (band_only_draws(&mf, &man, usize::from(rec))
+                    || walk_given_up(session, ('b', rec)))
+            {
+                if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
+                    eprintln!("    [beat-skip] {name} P2[{rec}] only draws, or no walk gets there");
+                }
+                continue;
+            }
+            if continuous::PLAYS_ON.with(std::cell::Cell::get)
                 && band_is_closer(&mf, &man, usize::from(rec))
             {
                 if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
@@ -813,8 +794,14 @@ pub(super) fn play_beats(
             if matches!(&r, Run::Parked(e) if e.contains("no walkable path")) {
                 walked.remove(&rec);
             }
+            note_band(
+                session,
+                rec,
+                !matches!(&r, Run::Parked(e) if e.contains("no walkable path") || e.contains("pad walk stalled")),
+            );
             if pad_props() && matches!(&r, Run::Parked(e) if e.contains("pad walk stalled")) {
                 stalled_walks.insert(rec, flags_of_world(session));
+                note_failed_walk(session, ('b', rec));
             }
             rearmed.remove(&rec);
             if matches!(r, Run::Released) && flags_of_world(session) == f0 {
@@ -1631,6 +1618,8 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
     let mut carried = false;
     // Sides the pad pass found in another walk component.
     let mut unreachable = 0usize;
+    // Whether one of them lies past a band that leaves the scene.
+    let mut banded = false;
     for ((dx, dz), try_pad) in attempts {
         let (sx, sz) = (tx + dx, tz + dz);
         if !(0..128).contains(&sx) || !(0..128).contains(&sz) {
@@ -1666,7 +1655,9 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
             && pad_hand()
             && unwalkable_placement_refused()
             && unreachable == sides.len()
-            && (touch_moves_player(session, anchor) || session.host.world.party.party_count > 1)
+            && (banded
+                || touch_moves_player(session, anchor)
+                || session.host.world.party.party_count > 1)
         {
             refuse_placement(format_args!(
                 "touch in {} for {anchor:?}: out of reach: {}",
@@ -1708,6 +1699,14 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
                 Err(e) if e.contains("party wiped") => return Run::Battle(e),
                 Err(e) => {
                     carried |= walk_carried_off(&e);
+                    // A side whose only way crosses a band that leaves the
+                    // scene is out of reach too, whoever walks: the band is
+                    // the way through, not the prop. From inside the elder's
+                    // house the open sides of `town0b`'s door (31..33, 81) lie
+                    // past the crowded doorway's band, and Vahn was placed on
+                    // the door (`touch_seat`) once or twice a stream.
+                    unreachable += usize::from(e.contains("no walkable path"));
+                    banded |= e.contains("crosses a band that leaves the scene");
                     whys.push(format!(
                         "{:?} {}",
                         (sx, sz),
@@ -2055,9 +2054,31 @@ const ENCOUNTER_HOLD_TICKS: usize = 600;
 /// (`box_face`, `restore_xz`) on every stream that rolled there.
 /// `Err` when a scene change or the fight ended the beat.
 fn lean_after_encounter(session: &mut NativeSession, t: (u8, u8)) -> Result<(), Run> {
+    if !fight_rolled_encounter(session)? {
+        return Ok(());
+    }
+    if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
+        eprintln!(
+            "      [box-talk] an encounter rolled on the step into {t:?}: fought before the lean"
+        );
+    }
+    let goal = (i16::from(t.0), i16::from(t.1));
+    if let Ok(Walk::Entered(s)) = pad_walk(session, goal, &pad_avoid(session, Some(goal)), 0) {
+        return Err(Run::Entered(s));
+    }
+    match center_on_box_tile(session, t) {
+        Some(s) => Err(Run::Entered(s)),
+        None => Ok(()),
+    }
+}
+
+/// Play out an encounter that rolled on the last step, through both holds it
+/// puts on the player. Whether one had; `Err` when a scene change or the fight
+/// ended the beat.
+pub(super) fn fight_rolled_encounter(session: &mut NativeSession) -> Result<bool, Run> {
     let idle = |s: &NativeSession| encounter_roll_state(s).0;
     if !walking(session) || idle(session) {
-        return Ok(());
+        return Ok(false);
     }
     for _ in 0..ENCOUNTER_HOLD_TICKS {
         if session.host.world.mode == SceneMode::Battle || idle(session) {
@@ -2069,12 +2090,7 @@ fn lean_after_encounter(session: &mut NativeSession, t: (u8, u8)) -> Result<(), 
         }
     }
     if session.host.world.mode != SceneMode::Battle {
-        return Ok(());
-    }
-    if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
-        eprintln!(
-            "      [box-talk] an encounter rolled on the step into {t:?}: fought before the lean"
-        );
+        return Ok(false);
     }
     if let Some(r) = drain_battle(session) {
         return Err(r);
@@ -2088,14 +2104,7 @@ fn lean_after_encounter(session: &mut NativeSession, t: (u8, u8)) -> Result<(), 
             return Err(Run::Entered(name));
         }
     }
-    let goal = (i16::from(t.0), i16::from(t.1));
-    if let Ok(Walk::Entered(s)) = pad_walk(session, goal, &pad_avoid(session, Some(goal)), 0) {
-        return Err(Run::Entered(s));
-    }
-    match center_on_box_tile(session, t) {
-        Some(s) => Err(Run::Entered(s)),
-        None => Ok(()),
-    }
+    Ok(true)
 }
 
 /// The pad axes a box lean presses toward an actor `(dx, dz)` away: the
@@ -2329,6 +2338,141 @@ pub(super) fn prop_wall_clears(session: &NativeSession, anchor: (u8, u8)) -> Opt
         }
     }
     (paints > 0).then_some(open)
+}
+
+/// The system flags some script of the scene lowers.
+pub(super) fn lowered_flags(
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+) -> BTreeSet<u16> {
+    use legaia_engine_field::man_field_scripts::FlagBank;
+    (0..3)
+        .flat_map(|part| walk_partition_gflag_sites(mf, man, part))
+        .filter(|s| s.bank == FlagBank::System && s.kind == FlagKind::Clear && s.clean)
+        .map(|s| s.flag)
+        .collect()
+}
+
+/// The partition-2 records that raise a still-clear flag the next anchor carries
+/// and that nothing in the scene lowers again.
+fn story_setters(
+    session: &NativeSession,
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+) -> BTreeSet<usize> {
+    use legaia_engine_field::man_field_scripts::FlagBank;
+    let w = &session.host.world;
+    let lowered = lowered_flags(mf, man);
+    walk_partition_gflag_sites(mf, man, 2)
+        .iter()
+        .filter(|s| {
+            s.bank == FlagBank::System
+                && s.kind == FlagKind::Set
+                && s.clean
+                && !s.text_alias
+                && !s.debug_menu
+                && !w.system_flag_test(s.flag)
+                && next_anchor_has(s.flag)
+                && !lowered.contains(&s.flag)
+        })
+        .map(|s| s.record)
+        .collect()
+}
+
+/// Whether walk-on record `rec`, itself or through what it spawns, is one of the
+/// scene's [`story_setters`].
+pub(super) fn band_carries_story(
+    session: &NativeSession,
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+    rec: usize,
+) -> bool {
+    let setters = story_setters(session, mf, man);
+    let n0 = mf.partitions.first().map_or(0, Vec::len);
+    let n1 = mf.partitions.get(1).map_or(0, Vec::len);
+    setters.contains(&rec)
+        || spawned_p2(mf, man, 2, rec, n0 + n1, 3)
+            .iter()
+            .any(|s| setters.contains(s))
+}
+
+/// Does walk-on record `rec` change nothing but how actors are drawn? Its every
+/// op is `4C D6`, the draw's semi-transparency, on some actor, or the idle loop
+/// a record ends on. `chitei2`'s P2[0], P2[1], P2[9] and P2[10] are such bands:
+/// they see through the shaft's near walls on one side and not on the other.
+/// Walked as beats they took the party across the fortress and back by the cars
+/// two or three times a pass.
+fn band_only_draws(
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+    rec: usize,
+) -> bool {
+    const DRAW_FLAGS: u8 = 0xD6;
+    let Some((start, pc0, len)) =
+        legaia_engine_field::man_field_scripts::partition_record_span(mf, man, 2, rec)
+    else {
+        return false;
+    };
+    let body = &man[start..start + len];
+    let mut draws = 0;
+    for i in legaia_scene_formats::field_disasm::LinearWalker::new(body, pc0) {
+        let Ok(i) = i else { return false };
+        let at = i.pc + usize::from(i.extended.is_some());
+        match (body[i.pc] & 0x7F, body.get(at + 1)) {
+            (0x4C, Some(&DRAW_FLAGS)) => draws += 1,
+            (0x21 | 0x25 | 0x26, _) => {}
+            _ => return false,
+        }
+    }
+    draws > 0
+}
+
+/// A talk (`'t'`) or a walk-on (`'b'`) by its slot or record.
+type WalkGoal = (char, u8);
+
+/// By scene and goal: the stalls, and every flag that was up at one of them.
+type FailedWalks = BTreeMap<(String, WalkGoal), (u32, BTreeSet<u16>)>;
+
+thread_local! {
+    /// Beats whose pad walk stalled this stretch: how often, and every flag that
+    /// was up at one of the stalls.
+    static FAILED_WALKS: std::cell::RefCell<FailedWalks> =
+        const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
+/// Stalls after which a beat's walk waits for a flag none of them had seen.
+const WALK_FAILS: u32 = 2;
+
+/// Forget the failed walks: a new stretch, or another go at one.
+pub(super) fn reset_failed_walks() {
+    FAILED_WALKS.with(|f| f.borrow_mut().clear());
+}
+
+fn note_failed_walk(session: &NativeSession, goal: WalkGoal) {
+    FAILED_WALKS.with(|f| {
+        let mut f = f.borrow_mut();
+        let e = f.entry((scene_name(session), goal)).or_default();
+        e.0 += 1;
+        e.1.extend(flags_of_world(session));
+    });
+}
+
+/// Whether the continuous hand leaves `goal` alone: its walk has stalled twice
+/// this stretch, and every flag up now was up at one of the stalls. A round of
+/// the beats pass moves the room markers and little else, and each new pass
+/// walked to the same wall again: `chitei2` P1[29] at (94, 32), past the car's
+/// far end, took eight walks and the car rides between them, and the stretch to
+/// `jette_fortress_late` ran out its 216000 frames on those before the pass
+/// turned to the way round through `deroa`.
+fn walk_given_up(session: &NativeSession, goal: WalkGoal) -> bool {
+    continuous::PLAYS_ON.with(std::cell::Cell::get)
+        && FAILED_WALKS.with(|f| {
+            f.borrow()
+                .get(&(scene_name(session), goal))
+                .is_some_and(|(n, seen)| {
+                    *n >= WALK_FAILS && flags_of_world(session).is_subset(seen)
+                })
+        })
 }
 
 /// Is walk-on record `rec` (with the records it spawns) a **closer**? It

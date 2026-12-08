@@ -151,9 +151,15 @@ enum Cmd {
         /// `groups`, `groupcsv`, `bodies`, `builds`, `spans`; `console`
         /// (each pass's CPU window on PCSX-Redux's clock and a console's) and
         /// `irq` (the same with the vblank interrupt taken, each interrupt's
-        /// cycles and the calls it reached).
+        /// cycles and the calls it reached) and `dma` (`irq` with the GPU's
+        /// DMA timed and raising its interrupt, `Memory::gpu_dma`).
         #[arg(long, default_value = "reached")]
         mode: String,
+        /// `parts`, `irq`, `dma`: the frame step each frame runs on, comma separated, in
+        /// place of the runner's own (a recording's steps from the state's
+        /// first whole frame on).
+        #[arg(long, value_delimiter = ',')]
+        steps: Vec<u8>,
     },
 }
 
@@ -179,6 +185,15 @@ struct StateArg {
     /// The manifest to resolve `--scenario` against.
     #[arg(long, default_value = "scripts/scenarios.toml")]
     manifest: PathBuf,
+    /// A raw RAM + scratchpad image of a battle frame (another emulator's
+    /// film) to stand on the state's registers, taken while the CPU waits in
+    /// the frame end's `VSync(n)` (`PcsxState::seat_frame_image`).
+    #[arg(long)]
+    frame_image: Option<PathBuf>,
+    /// Price everything on the console clock (`console_clock`, Mednafen's CPU
+    /// model) instead of PCSX-Redux's.
+    #[arg(long)]
+    console_clock: bool,
 }
 
 impl StateArg {
@@ -207,7 +222,13 @@ impl StateArg {
     }
     fn load(&self) -> Result<PcsxState> {
         let p = self.path()?;
-        PcsxState::from_path(&p)
+        let mut s = PcsxState::from_path(&p)?;
+        if let Some(img) = &self.frame_image {
+            let b = std::fs::read(img).with_context(|| format!("reading {}", img.display()))?;
+            s.seat_frame_image(&b)?;
+        }
+        s.console_clock = self.console_clock;
+        Ok(s)
     }
 }
 
@@ -331,7 +352,8 @@ fn main() -> Result<()> {
             state,
             frames,
             mode,
-        } => battle_cost(&state.load()?, frames, &mode)?,
+            steps,
+        } => battle_cost(&state.load()?, frames, &mode, &steps)?,
         Cmd::FrameCost {
             state,
             frames,
@@ -478,23 +500,30 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
+fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result<()> {
     use psx_retail_exec::battle_cost as bc;
     match mode {
-        "console" | "irq" => {
+        "console" | "irq" | "dma" => {
             // Each pass's CPU window, from the frame end's `VSync(n)` return
             // (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), on
             // PCSX-Redux's clock and on a console's (`console_clock`),
             // interrupts out. The pass ahead of the first window is run out.
-            const OPEN: u32 = 0x8001_71C8;
+            const OPEN: u32 = psx_retail_exec::pcsx_state::FRAME_END_WAIT;
             const CLOSE: u32 = 0x8001_74CC;
-            let irq = mode == "irq";
+            let irq = mode != "console";
             let mut run = FrameRunner::with_routines(s, &[]);
             if irq {
                 run.take_interrupts();
             }
+            run.cpu.mem.gpu_dma = mode == "dma";
             let mut pc = s.pc;
-            for (halt, what) in [(CLOSE, "close"), (OPEN, "open")] {
+            // A seated frame image already stands where its window opens.
+            let lead: &[(u32, &str)] = if pc == OPEN {
+                &[]
+            } else {
+                &[(CLOSE, "close"), (OPEN, "open")]
+            };
+            for &(halt, what) in lead {
                 if run.cpu.resume(pc, halt, 1, run.budget) != psx_retail_exec::Stop::Returned {
                     bail!("console: no {what} window before the first pass");
                 }
@@ -502,7 +531,7 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
             }
             run.cpu.console_clock = Some(Box::default());
             println!(
-                "pass,state,pcsx_cycles,console_cycles,instructions,ratio,pcsx_hb,console_hb,irqs,irq_hb,irq_each,ring"
+                "pass,state,pcsx_cycles,console_cycles,instructions,ratio,pcsx_hb,console_hb,irqs,irq_hb,irq_each,ring,gpu_dma"
             );
             for f in 0..frames {
                 let state = {
@@ -514,9 +543,13 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
                         0
                     }
                 };
+                if let Some(&s) = steps.get(f) {
+                    run.cpu.mem.wr8(0x1F80_0393, s);
+                }
                 let p0 = run.cpu.mem.clock;
                 let c0 = run.cpu.console_clock.as_ref().map_or(0, |c| c.cycles);
                 run.cpu.irq_log.clear();
+                run.cpu.mem.gpu_transfers.clear();
                 if run.cpu.resume(pc, CLOSE, 1, run.budget) != psx_retail_exec::Stop::Returned {
                     bail!("console: pass {f} did not reach its VSync(1)");
                 }
@@ -524,6 +557,11 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
                 let pcsx = run.cpu.mem.clock - p0;
                 let console = run.cpu.console_clock.as_ref().map_or(0, |c| c.cycles) - c0;
                 let irqs = run.cpu.irq_log.len();
+                // Each GPU transfer of the window: cycles into it, and words.
+                let dma: Vec<String> = (run.cpu.mem.gpu_transfers.iter())
+                    .filter(|t| t.0 >= p0)
+                    .map(|t| format!("{}:{}", t.0 - p0, t.1))
+                    .collect();
                 let irq_cycles: u64 = run.cpu.irq_log.iter().map(|i| i.cycles).sum();
                 let each: Vec<String> = run
                     .cpu
@@ -551,12 +589,13 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
                     m.rd16(0x8008_4098 + (cursor.wrapping_sub(1) % 16) * 2)
                 };
                 println!(
-                    "{f},{state:#04x},{pcsx},{console},{steps},{:.4},{:.1},{:.1},{irqs},{:.1},{},{ring}",
+                    "{f},{state:#04x},{pcsx},{console},{steps},{:.4},{:.1},{:.1},{irqs},{:.1},{},{ring},{}",
                     console as f64 / pcsx.max(1) as f64,
                     pcsx as f64 / PCSX_CYCLES_PER_HBLANK,
                     console as f64 / PCSX_CYCLES_PER_HBLANK,
                     irq_cycles as f64 / PCSX_CYCLES_PER_HBLANK,
-                    each.join(" ")
+                    each.join(" "),
+                    dma.join(" ")
                 );
                 pc = OPEN;
             }
@@ -688,6 +727,9 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
             let mut run = bc::PartRunner::new(s)?;
             println!("frame,ring,step,sweeps,part,n,cycles,extra,children,inclusive,st7");
             for f in 0..frames {
+                if let Some(&s) = steps.get(f) {
+                    run.force_step(s);
+                }
                 let fp = run.frame()?;
                 let (ring, step) = (fp.ring, fp.step);
                 for (p, (n, c)) in &fp.parts {
@@ -1098,6 +1140,8 @@ fn census(
             state: None,
             scenario: Some(label.clone()),
             manifest: manifest.to_path_buf(),
+            frame_image: None,
+            console_clock: false,
         };
         let path = match arg.path() {
             Ok(p) if p.exists() => p,

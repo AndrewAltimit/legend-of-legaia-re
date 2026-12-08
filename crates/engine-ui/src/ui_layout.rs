@@ -147,6 +147,10 @@ pub struct LayoutRule {
     /// mid-slide never moves the rest of the rule. `None` keeps what is
     /// drawn.
     pub keep: Option<[i32; 4]>,
+    /// Draw at the stage's scale where the kept box's rows at
+    /// [`Self::scale`] do not fit the frame, instead of moving the rule's
+    /// elements: for a composition with neighbours above or below it.
+    pub fit: bool,
 }
 
 impl Default for LayoutRule {
@@ -163,6 +167,7 @@ impl Default for LayoutRule {
             snap: None,
             scale: 1.0,
             keep: None,
+            fit: false,
         }
     }
 }
@@ -196,6 +201,11 @@ impl LayoutRule {
 
     fn keep(mut self, rest: [i32; 4]) -> Self {
         self.keep = Some(rest);
+        self
+    }
+
+    fn fit(mut self) -> Self {
+        self.fit = true;
         self
     }
 
@@ -334,6 +344,20 @@ const BANNER_MIN_W: i32 = 280;
 /// on each side.
 const MENU_PULL: f32 = 0.45;
 
+/// The arts list's offset under the battle HUD's scale `k`: its left edge
+/// where the centre's rule takes the command bar's, its rows centred between
+/// the breadcrumb trail's foot (row 28, scaled from the top) and the bar's
+/// top (row 188, scaled about the middle).
+fn arts_list_offset(k: f32) -> [i32; 2] {
+    let [x, y, _, h] = crate::arts_input::LIST_FRAME.map(|v| v as f32);
+    let (cx, cy) = (STAGE_W / 2.0, STAGE_H / 2.0);
+    let (top, bottom) = (y * k, cy + (y + h - cy) * k);
+    [
+        ((cx + (x - cx) * k) - x).round() as i32,
+        ((top + bottom - h) / 2.0 - y).round() as i32,
+    ]
+}
+
 /// The edge-anchored spec at `k` (1 = *Wide*). Stage coordinates are the
 /// builders' own: see `battle_hud_layout` (roster panels at y 164, the
 /// active bar at y 188, plaques and tabs on row 8), `field_party_hud` and the
@@ -357,6 +381,28 @@ fn wide_spec(k: f32) -> LayoutSpec {
             LayoutRule::named("banner", [-FAR, -FAR, 2 * FAR, FAR + 30], Centre, Top, k)
                 .min(BANNER_MIN_W, 24)
                 .keep([8, 4, 296, 28]),
+            // The magic window (`battle_item_ui::spell_window_glides`): the
+            // `Lv` / `MP` tabs, the list under them and the description
+            // beside it, one composition down to the panels. Left to the
+            // rules below, the list grew up from the middle row into the
+            // tabs, which stood on the top row and covered its page count.
+            // A 720-line frame has no row to spare above the tabs, so there
+            // it keeps the stage's scale.
+            LayoutRule::named("spell-window", [140, 60, 40, 60], Centre, Middle, k)
+                .min(300, 150)
+                .keep(crate::battle_item_ui::SPELL_SCREEN)
+                .fit(),
+            // The arts list, which fills the rows between the breadcrumb
+            // trail and the command bar: it keeps the stage's scale and
+            // stands in the middle of the rows the two leave it, on the
+            // command bar's left edge. Scaled with the centre it stood over
+            // the trail, whose words ran through its first row.
+            LayoutRule {
+                offset: arts_list_offset(k),
+                ..LayoutRule::named("arts-list", [60, 90, 50, 40], Centre, Middle, 1.0)
+                    .min(150, 150)
+                    .keep(crate::arts_input::LIST_FRAME)
+            },
             // The top row: the breadcrumb trail and the acting member's plaque
             // on the left, the target plaque (right-aligned to 312) on the
             // right.
@@ -522,6 +568,12 @@ pub struct LayoutFrame {
 }
 
 impl LayoutFrame {
+    /// The room past each side of the stage in whole stage pixels, as a
+    /// screen sliding in across it needs it.
+    pub fn side_room(&self) -> i32 {
+        self.extra.ceil() as i32
+    }
+
     /// The frame for a `surface_w x surface_h` surface whose 3D view is
     /// `view_w` surface pixels wide, centred on the stage (the window's
     /// widened scene rect; the play page's whole canvas).
@@ -751,14 +803,38 @@ pub fn apply(
 /// one rule and then the other, jumping between them where it crosses. Its
 /// draws are placed by both instead, blended by how far along the glide it
 /// is: from where its starting rule puts it to where its landing rule does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Glide {
     pub drawn: [i32; 4],
     pub from: [i32; 4],
     pub to: [i32; 4],
+    /// The piece's own draws. No other draw is on the glide, whatever
+    /// crosses its rect, and no other glide takes these. Empty: each draw
+    /// whose centre is in `drawn`.
+    pub members: Vec<GlideQuad>,
+}
+
+/// A draw by its destination and source rects, as [`Glide::members`] holds
+/// it.
+pub type GlideQuad = ((i32, i32, u32, u32), (u32, u32, u32, u32));
+
+/// `draws` as [`Glide::members`].
+pub fn glide_members<'a>(draws: impl IntoIterator<Item = &'a TextDraw>) -> Vec<GlideQuad> {
+    draws.into_iter().map(|d| (d.dst, d.src)).collect()
 }
 
 impl Glide {
+    /// A piece that stays with the rule claiming `seat` while it slides: its
+    /// own draws, placed apart from whatever they cross.
+    pub fn held(seat: [i32; 4], members: Vec<GlideQuad>) -> Self {
+        Self {
+            drawn: seat,
+            from: seat,
+            to: seat,
+            members,
+        }
+    }
+
     /// How far along the glide `drawn` is, `0` at `from` and `1` at `to`.
     fn progress(&self) -> f32 {
         let (dx, dy) = (
@@ -777,9 +853,9 @@ impl Glide {
     }
 }
 
-/// [`apply`] with the draws on a [`Glide`] named: each draw whose centre is
-/// in a glide's `drawn` rect is placed along that glide, apart from the
-/// elements around it.
+/// [`apply`] with the draws on a [`Glide`] named: its members (or each draw
+/// whose centre is in its `drawn` rect) are placed along that glide, apart
+/// from the elements around it.
 pub fn apply_glides(
     preset: UiLayoutPreset,
     group: UiGroup,
@@ -881,13 +957,23 @@ pub fn apply_glides_spec(
     }
     // A draw on a glide is placed along it, never joined: it would take
     // whatever it flies over with it.
+    let mut member_of: std::collections::HashMap<GlideQuad, usize> = Default::default();
+    for (i, g) in glides.iter().enumerate() {
+        for &q in &g.members {
+            member_of.entry(q).or_insert(i);
+        }
+    }
     let glide_of: Vec<Option<usize>> = items
         .iter()
         .map(|it| {
+            let d = &layers[it.0][it.1];
+            if let Some(&g) = member_of.get(&(d.dst, d.src)) {
+                return Some(g);
+            }
             let (cx, cy) = ((it.2[0] + it.2[2]) / 2.0, (it.2[1] + it.2[3]) / 2.0);
             glides.iter().position(|g| {
                 let [x, y, w, h] = g.drawn.map(|v| v as f32);
-                cx >= x && cx < x + w && cy >= y && cy < y + h
+                g.members.is_empty() && cx >= x && cx < x + w && cy >= y && cy < y + h
             })
         })
         .collect();
@@ -1005,8 +1091,29 @@ pub enum WindowRole {
     /// and a draw inside it is its own before any window's under it. Joined
     /// by overlap, the toast took the windows of both columns into one
     /// element; left unlisted, its pieces inside the party window rode that
-    /// window's column and the rest the other column, the toast in two.
+    /// window's column and the rest the other column, the toast in two. It
+    /// stands over both columns, so it is placed as a stage-wide window is,
+    /// about the centre.
     Modal,
+    /// A [`WindowRole::Modal`] window the list is closing.
+    LeavingModal,
+    /// A window closed over a screen that otherwise stands (the Items tab
+    /// under the Door of Wind's list): nothing is drawn in it, and the
+    /// screen is measured with it. `leaving` while that screen closes.
+    Reserved { leaving: bool },
+}
+
+impl WindowRole {
+    fn is_leaving(self) -> bool {
+        matches!(
+            self,
+            Self::Leaving | Self::LeavingModal | Self::Reserved { leaving: true }
+        )
+    }
+
+    fn is_modal(self) -> bool {
+        matches!(self, Self::Modal | Self::LeavingModal)
+    }
 }
 
 /// How far outside every window a draw may sit and still belong to the
@@ -1045,6 +1152,50 @@ pub struct Measure<'a> {
     /// (`pause_menu::PauseScreenCarry::carried`); with no range for a list,
     /// a draw leaves with the window it stands in.
     pub leaving: &'a [std::ops::Range<usize>],
+    /// The homes (as [`WindowElement::home`]) of the open windows the screen
+    /// a press left had up too (`pause_menu::PauseScreenCarry::staying`): the
+    /// Equip page's tab under both of its steps. They count where the leaving
+    /// screen is measured, so it keeps the scale and the place it stood at.
+    /// Measured without the tab, the step sliding out was short enough for
+    /// the larger scale and grew by an eighth on the press.
+    pub staying: &'a [[i32; 4]],
+    /// Per list, the draws that are a modal window's
+    /// (`pause_menu::PauseScreenCarry::modals`). A fill tile of the window
+    /// under a modal one lies inside its rect just as its own do: taken by
+    /// rect, it moved with the modal window and left a hole in the window
+    /// under it. With no entry for a list, a draw wholly inside a modal
+    /// window is that window's.
+    pub modals: &'a [&'a [std::ops::Range<usize>]],
+}
+
+/// The window (of `windows`) a draw belongs to.
+fn owner_of_draw(
+    windows: &[WindowElement],
+    modals: &[&[std::ops::Range<usize>]],
+    &(li, di, r): &StageItem,
+) -> Option<usize> {
+    let named = modals.get(li);
+    if named.is_some_and(|m| m.iter().any(|range| range.contains(&di))) {
+        // The last: a notice stands over a confirm still sliding out.
+        return windows.iter().rposition(|w| w.role.is_modal());
+    }
+    reach_of(windows, r)
+        .or_else(|| named.is_none().then(|| modal_of(windows, r)).flatten())
+        .or_else(|| window_of(&drawn_rects(windows, named.is_some()), r))
+}
+
+/// Each window's drawn rect `[x0, y0, x1, y1]`; with `solid` one nothing
+/// lies in for a window no unnamed draw belongs to.
+fn drawn_rects(windows: &[WindowElement], solid: bool) -> Vec<[f32; 4]> {
+    const NOWHERE: [f32; 4] = [-1.0e6; 4];
+    windows
+        .iter()
+        .map(|w| match w.role {
+            WindowRole::Reserved { .. } => NOWHERE,
+            role if solid && role.is_modal() => NOWHERE,
+            _ => stage_rect(w.drawn),
+        })
+        .collect()
 }
 
 /// [`apply_windows`] for lists clipped to the stage, measured whole.
@@ -1117,15 +1268,11 @@ pub fn apply_windows_spec(
     // one stage-sized composition that kept the stage's scale, so the first
     // window in slid from the wrong place and jumped.
     // The window a draw belongs to.
-    let owner = |ws: &[WindowElement], r: [f32; 4]| {
-        let drawn: Vec<[f32; 4]> = ws.iter().map(|w| stage_rect(w.drawn)).collect();
-        reach_of(ws, r)
-            .or_else(|| modal_of(ws, r))
-            .or_else(|| window_of(&drawn, r))
-    };
+    let modals = measure.modals;
+    let owner = |ws: &[WindowElement], it: &StageItem| owner_of_draw(ws, modals, it);
     let mut holds = vec![false; windows.len()];
     for it in &shown {
-        if let Some(i) = owner(windows, it.2) {
+        if let Some(i) = owner(windows, it) {
             holds[i] = true;
         }
     }
@@ -1136,35 +1283,56 @@ pub fn apply_windows_spec(
         .map(|(w, _)| w)
         .map(|w| WindowElement {
             role: match w.role {
-                WindowRole::Leaving => WindowRole::Leaving,
-                WindowRole::Modal => WindowRole::Modal,
-                _ => WindowRole::Open,
+                WindowRole::Parked => WindowRole::Open,
+                role => role,
             },
             ..*w
         })
         .collect();
     // Each draw to the screen of its window: the leaving screen's, or the
     // new one's (with every draw in no window).
-    let leaving_draw = |&(li, di, r): &(usize, usize, [f32; 4])| match leaving.get(li) {
-        Some(range) => range.contains(&di),
-        None => owner(&windows, r).is_some_and(|i| windows[i].role == WindowRole::Leaving),
+    let leaving_draw = |it: &StageItem| match leaving.get(it.0) {
+        Some(range) => range.contains(&it.1),
+        None => owner(&windows, it).is_some_and(|i| windows[i].role.is_leaving()),
     };
     for leaving_set in [false, true] {
         let set: Vec<WindowElement> = windows
             .iter()
             .copied()
-            .filter(|w| (w.role == WindowRole::Leaving) == leaving_set)
+            .filter(|w| w.role.is_leaving() == leaving_set)
             .collect();
-        let set_items: Vec<(usize, usize, [f32; 4])> = items
+        let mut set_items: Vec<(usize, usize, [f32; 4])> = items
             .iter()
             .copied()
             .filter(|it| leaving_draw(it) == leaving_set)
             .collect();
-        if !set_items.is_empty() {
-            place_windows(rules, fit_height, frame, layers, &set_items, &set);
+        let moved = set_items.len();
+        if moved == 0 {
+            continue;
         }
+        let mut set = set;
+        if leaving_set && !measure.staying.is_empty() {
+            let stays =
+                |w: &WindowElement| w.role == WindowRole::Open && measure.staying.contains(&w.home);
+            set_items.extend(items.iter().copied().filter(|it| {
+                !leaving_draw(it) && owner(&windows, it).is_some_and(|i| stays(&windows[i]))
+            }));
+            let reserved = |w: &WindowElement| w.role == WindowRole::Reserved { leaving: false };
+            set.extend(windows.iter().copied().filter(|w| stays(w) || reserved(w)));
+        }
+        place_windows(
+            (rules, fit_height),
+            frame,
+            layers,
+            (&set_items, moved),
+            &set,
+            modals,
+        );
     }
 }
+
+/// A draw by layer and index, with its stage rect `[x0, y0, x1, y1]`.
+type StageItem = (usize, usize, [f32; 4]);
 
 /// The window (of `drawn`, `[x0, y0, x1, y1]` each) a draw `r` belongs to:
 /// the smallest holding the whole of it, else the smallest holding its
@@ -1206,7 +1374,7 @@ fn reach_of(windows: &[WindowElement], r: [f32; 4]) -> Option<usize> {
 fn modal_of(windows: &[WindowElement], r: [f32; 4]) -> Option<usize> {
     windows.iter().position(|w| {
         let d = stage_rect(w.drawn);
-        w.role == WindowRole::Modal && r[0] >= d[0] && r[1] >= d[1] && r[2] <= d[2] && r[3] <= d[3]
+        w.role.is_modal() && r[0] >= d[0] && r[1] >= d[1] && r[2] <= d[2] && r[3] <= d[3]
     })
 }
 
@@ -1216,15 +1384,15 @@ fn stage_rect(r: [i32; 4]) -> [f32; 4] {
     [x, y, x + w, y + h]
 }
 
-/// [`apply_windows_spec`] for one screen: `items` its draws, `windows` its
-/// windows.
+/// [`apply_windows_spec`] for one screen: `items` its draws, the first
+/// `moved` of them moved and the rest only measured, `windows` its windows.
 fn place_windows(
-    rules: &[LayoutRule],
-    fit_height: bool,
+    (rules, fit_height): (&[LayoutRule], bool),
     frame: &LayoutFrame,
     layers: &mut [&mut [TextDraw]],
-    items: &[(usize, usize, [f32; 4])],
+    (items, moved): (&[StageItem], usize),
     windows: &[WindowElement],
+    modals: &[&[std::ops::Range<usize>]],
 ) {
     let rect = stage_rect;
     let drawn: Vec<[f32; 4]> = windows.iter().map(|w| rect(w.drawn)).collect();
@@ -1235,7 +1403,7 @@ fn place_windows(
     let mut group: Vec<usize> = (0..windows.len()).collect();
     for a in 0..homes.len() {
         for b in a + 1..homes.len() {
-            if windows[a].role == WindowRole::Modal || windows[b].role == WindowRole::Modal {
+            if windows[a].role.is_modal() || windows[b].role.is_modal() {
                 continue;
             }
             let (ra, rb) = (homes[a], homes[b]);
@@ -1250,17 +1418,17 @@ fn place_windows(
     let window_elem: Vec<usize> = (0..windows.len()).map(|i| root(&mut group, i)).collect();
     let mut claim: Vec<Option<[f32; 4]>> = vec![None; windows.len()];
     for (i, h) in homes.iter().enumerate() {
-        claim[window_elem[i]] = Some(union(claim[window_elem[i]], *h));
+        let mut h = *h;
+        if windows[i].role.is_modal() {
+            (h[0], h[2]) = (h[0].min(0.0), h[2].max(STAGE_W));
+        }
+        claim[window_elem[i]] = Some(union(claim[window_elem[i]], h));
     }
     let centre = |r: [f32; 4]| ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
     let area = |d: &[f32; 4]| (d[2] - d[0]) * (d[3] - d[1]);
     let owner_of: Vec<Option<usize>> = items
         .iter()
-        .map(|it| {
-            reach_of(windows, it.2)
-                .or_else(|| modal_of(windows, it.2))
-                .or_else(|| window_of(&drawn, it.2))
-        })
+        .map(|it| owner_of_draw(windows, modals, it))
         .collect();
     let mut elem_of: Vec<Option<usize>> =
         owner_of.iter().map(|o| o.map(|i| window_elem[i])).collect();
@@ -1287,13 +1455,14 @@ fn place_windows(
         let r = root(&mut parent, a);
         cluster_box[r] = Some(union(cluster_box[r], items[rest[a]].2));
     }
+    let near_rects = drawn_rects(windows, !modals.is_empty());
     let mut cluster_elem: Vec<Option<usize>> = vec![None; rest.len()];
     let mut cluster_rides = vec![false; rest.len()];
     for (r, b) in cluster_box.iter().enumerate() {
         let Some(b) = *b else { continue };
         let small = b[2] - b[0] <= WINDOW_REACH && b[3] - b[1] <= WINDOW_REACH;
         let (cx, cy) = centre(b);
-        let near = drawn
+        let near = near_rects
             .iter()
             .enumerate()
             .map(|(i, d)| {
@@ -1380,6 +1549,12 @@ fn place_windows(
             [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy],
         ));
     }
+    for (i, w) in windows.iter().enumerate() {
+        if matches!(w.role, WindowRole::Reserved { .. }) {
+            let e = window_elem[i];
+            content[e] = Some(union(content[e], homes[i]));
+        }
+    }
     // A window's reach counts whole where it rests, so the frame keeps the
     // cursors it draws past its edge on screen at every step of their bob:
     // counted as drawn, the bob would move the column.
@@ -1399,8 +1574,8 @@ fn place_windows(
         false,
         frame,
         layers,
-        items,
-        &elem_of,
+        &items[..moved],
+        &elem_of[..moved],
         &claim,
         &content,
         (&[], &[]),
@@ -1502,7 +1677,12 @@ fn place(
     let mut places: Vec<Option<Place>> = rules
         .iter()
         .zip(&rule_bounds)
-        .map(|(rule, bounds)| bounds.map(|u| Place::of(rule, u, frame, unscaled, !fit_height)))
+        .map(|(rule, bounds)| {
+            bounds.map(|u| {
+                let unscaled = unscaled || (rule.fit && !Place::rows_fit(rule, u, frame));
+                Place::of(rule, u, frame, unscaled, !fit_height)
+            })
+        })
         .collect();
     if fit_height {
         let s = frame.scale as f32;
@@ -1592,6 +1772,15 @@ impl Place {
         let k = step_scale(frame.scale, rule.scale) / frame.scale as f32;
         let [_, t, _, b] = frame.safe_bounds();
         k <= 1.0 || (content[3] - content[1]) * k <= b - t
+    }
+
+    /// Whether `content`'s rows, scaled about `rule`'s anchor, stay inside
+    /// the frame where they land ([`LayoutRule::fit`]).
+    fn rows_fit(rule: &LayoutRule, content: [f32; 4], frame: &LayoutFrame) -> bool {
+        let k = step_scale(frame.scale, rule.scale) / frame.scale as f32;
+        let (_, ay) = rule.anchor();
+        let [_, t, _, b] = frame.safe_bounds();
+        k <= 1.0 || (ay + (content[1] - ay) * k >= t && ay + (content[3] - ay) * k <= b)
     }
 
     /// `unscaled`: the group's scale is dropped for want of room.
@@ -2157,6 +2346,70 @@ mod tests {
         assert_eq!(windows.len(), 1, "{windows:?}");
     }
 
+    /// The magic window's tabs stand on its list at every size, under every
+    /// preset, and a command chip leaving across the list keeps its own
+    /// place: the list's draws are named, not found by where they lie.
+    #[test]
+    fn the_magic_window_is_one_piece_and_a_chip_crossing_it_another() {
+        use crate::battle_item_ui::{LIST_WINDOW, SPELL_SCREEN};
+        for (preset, (w, h)) in [
+            (UiLayoutPreset::Wide, (1280, 720)),
+            (UiLayoutPreset::WideLarge, (1280, 720)),
+            (UiLayoutPreset::WideLarge, (1920, 1080)),
+            (UiLayoutPreset::WideLarge, (2560, 1080)),
+        ] {
+            let frame = LayoutFrame::new(w, h, w);
+            let (o, s) = (frame.origin, frame.scale as i32);
+            let (lx, ly, lw, lh) = LIST_WINDOW;
+            let list = stage_quad(o, s, lx, ly, lw, lh);
+            let tab = stage_quad(o, s, 250, 8, 64, 20);
+            let chip = stage_quad(o, s, 200, 43, 60, 20);
+            let alone = {
+                let mut d = [chip];
+                apply_glides(preset, UiGroup::Battle, &frame, &mut [&mut d], &[]);
+                d[0].dst
+            };
+            let mut d = [list, tab, chip];
+            let held = Glide::held(SPELL_SCREEN, glide_members(&d[..2]));
+            apply_glides(preset, UiGroup::Battle, &frame, &mut [&mut d], &[held]);
+            let [list, tab, chip] = d.map(|d| d.dst);
+            assert_eq!(list.1, tab.1 + tab.3 as i32, "{preset:?} {w}x{h}");
+            assert_eq!(chip, alone, "{preset:?} {w}x{h}");
+            let margin = (SAFE_MARGIN * frame.scale as f32) as i32;
+            assert!(tab.1 >= margin, "{preset:?} {w}x{h}: {tab:?}");
+        }
+    }
+
+    /// The arts list stands between the breadcrumb trail and the command bar,
+    /// touching neither, at every size; under *Wide* it keeps its seat.
+    #[test]
+    fn the_arts_list_clears_the_trail_and_the_bar() {
+        use crate::arts_input::LIST_FRAME;
+        for (preset, (w, h)) in [
+            (UiLayoutPreset::Wide, (1280, 720)),
+            (UiLayoutPreset::WideLarge, (1280, 720)),
+            (UiLayoutPreset::WideLarge, (1920, 1080)),
+        ] {
+            let frame = LayoutFrame::new(w, h, w);
+            let (o, s) = (frame.origin, frame.scale as i32);
+            let [lx, ly, lw, lh] = LIST_FRAME;
+            let seat = stage_quad(o, s, lx, ly, lw, lh);
+            let mut d = [
+                seat,
+                stage_quad(o, s, 8, 8, 60, 20),
+                stage_quad(o, s, 8, 188, 170, 20),
+            ];
+            let held = Glide::held(LIST_FRAME, glide_members(&d[..1]));
+            apply_glides(preset, UiGroup::Battle, &frame, &mut [&mut d], &[held]);
+            let [list, trail, bar] = d.map(|d| d.dst);
+            assert!(trail.1 + trail.3 as i32 <= list.1, "{preset:?} {w}x{h}");
+            assert!(list.1 + list.3 as i32 <= bar.1, "{preset:?} {w}x{h}");
+            if preset == UiLayoutPreset::Wide {
+                assert_eq!(list, seat.dst);
+            }
+        }
+    }
+
     #[test]
     fn a_glide_between_rules_runs_from_one_place_to_the_other() {
         // A tab gliding from the command ring (the centre rule) up onto the
@@ -2176,6 +2429,7 @@ mod tests {
                 drawn: [x, y, 64, 20],
                 from: [from.0, from.1, 64, 20],
                 to: [to.0, to.1, 64, 20],
+                members: Vec::new(),
             }];
             let spec = LayoutSpec::builtin(UiLayoutPreset::WideLarge);
             let glides: &[Glide] = if glide { &glides } else { &[] };
@@ -2393,7 +2647,7 @@ mod tests {
             let windows = [top, window(y, WindowRole::Open)];
             let measure = Measure {
                 unclipped: &[&whole],
-                leaving: &[],
+                ..Measure::default()
             };
             let spec = LayoutSpec::builtin(UiLayoutPreset::WideLarge);
             let measure = if measured {

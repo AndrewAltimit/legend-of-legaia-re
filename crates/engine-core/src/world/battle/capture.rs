@@ -296,7 +296,7 @@ impl World {
         }
         // Battle ordinal -> the occupying character's record (the XP holder).
         let char_slot = self.party_roster_slot(caster as usize);
-        let thresholds = self.tables.magic_xp_thresholds;
+        let thresholds = self.run_magic_thresholds();
         let Some(record) = self.party.roster.members.get_mut(char_slot) else {
             return;
         };

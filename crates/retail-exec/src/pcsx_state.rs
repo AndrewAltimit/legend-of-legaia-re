@@ -9,6 +9,10 @@ use crate::{Cpu, RAM_SIZE};
 use anyhow::{Context, Result, bail};
 use std::path::Path;
 
+/// Where the frame end's `VSync(n)` (`jal` at `0x800171C0` in `FUN_80016B6C`)
+/// returns: the instant a pass's cost window opens.
+pub const FRAME_END_WAIT: u32 = 0x8001_71C8;
+
 /// What a state holds that a run needs.
 pub struct PcsxState {
     /// Main RAM, 2 MiB.
@@ -32,6 +36,8 @@ pub struct PcsxState {
     /// The CD-ROM drive as the state holds it (the `CDRom` message, and
     /// the two drive events of the registers message's `interrupt` mask).
     pub cdrom: crate::cdrom::Saved,
+    /// Run the state on the console clock (`Cpu::clock_is_console`).
+    pub console_clock: bool,
 }
 
 fn varint(b: &[u8], mut o: usize) -> Option<(u64, usize)> {
@@ -161,6 +167,7 @@ impl PcsxState {
             })
             .unwrap_or_default();
         Ok(Self {
+            console_clock: false,
             cdrom,
             ram: p[rs..rs + RAM_SIZE].to_vec(),
             hardware: p[hs..hs + hl].to_vec(),
@@ -173,6 +180,48 @@ impl PcsxState {
             pc: varint_of(&regs, 5).context("no pc")? as u32,
             in_isr: varint_of(&regs, 18).unwrap_or(0) != 0,
         })
+    }
+
+    /// Stand another machine's battle frame on this state: `image` is main
+    /// RAM (2 MiB) followed by the scratchpad (1 KiB), taken while the CPU
+    /// waits in the frame end's `VSync(n)`, as a Mednafen RAM film's last
+    /// image of a frame is. The frame end reloads every saved register from
+    /// its own stack frame behind that wait, so the one register the image
+    /// does not hold is the stack pointer, and the frame end is always
+    /// entered at one depth from the main loop; it, the GTE's and COP0's
+    /// registers and the kernel's own RAM (below `0x10000`, which belongs to
+    /// the BIOS mapped beside it) are this state's. The next whole pass is
+    /// the image's.
+    pub fn seat_frame_image(&mut self, image: &[u8]) -> Result<()> {
+        const KERNEL: usize = 0x1_0000;
+        if image.len() < RAM_SIZE + 0x400 {
+            bail!(
+                "a frame image is RAM and scratchpad, not {:#x} bytes",
+                image.len()
+            );
+        }
+        let mut run = crate::frame_runner::FrameRunner::with_routines(self, &[]);
+        if run.cpu.resume(self.pc, FRAME_END_WAIT, 1, run.budget) != crate::Stop::Returned {
+            bail!("the base state never reaches the frame end's wait");
+        }
+        // The frame end's return address, `0x44` into its stack frame.
+        let sp = run.cpu.regs.r[29];
+        let ra = run.cpu.mem.rd32(sp + 0x44);
+        self.ram[KERNEL..].copy_from_slice(&image[KERNEL..RAM_SIZE]);
+        if self.u32_at(sp + 0x44) != ra {
+            bail!(
+                "the image's frame end returns to {:#010x}, the base state's to {ra:#010x}",
+                self.u32_at(sp + 0x44)
+            );
+        }
+        self.hardware[..0x400].copy_from_slice(&image[RAM_SIZE..RAM_SIZE + 0x400]);
+        self.gpr[..32].copy_from_slice(&run.cpu.regs.r);
+        self.cp0 = run.cpu.cop0;
+        self.cp2d = run.cpu.gte.data;
+        self.cp2c = run.cpu.gte.ctrl;
+        self.pc = FRAME_END_WAIT;
+        self.in_isr = false;
+        Ok(())
     }
 
     /// The RAM word at `va` (KSEG0 / KUSEG).
@@ -191,6 +240,7 @@ impl PcsxState {
     /// integer, COP0 and GTE register files.
     pub fn cpu(&self) -> Cpu {
         let mut cpu = Cpu::new();
+        cpu.clock_is_console = self.console_clock;
         cpu.mem.load(0x8000_0000, &self.ram);
         cpu.mem.load(
             0x1F80_0000,

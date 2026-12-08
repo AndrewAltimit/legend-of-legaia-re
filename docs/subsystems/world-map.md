@@ -2746,13 +2746,18 @@ at `0x801F6A18`), and it links into the farthest OT bucket
   to one 256-pixel period. Sprite `n` of five sits at `x0 + 128 n`.
 - **Sprites.** Five `SPRT`s (command `0x64`), 128x128, alternating the two
   tiles of the 8bpp page `(512, 256)` (draw-mode tpage `0x98`,
-  `FUN_80059010`) with CLUT `0x7A80`; the texture is the kingdom bundle's
+  `FUN_80059010`, called with `dfe = 0`, `dtd = 0` at `0x801F75BC..0x801F75E0`)
+  with CLUT `0x7A80`; the texture is the kingdom bundle's
   256-colour TIM. Each is clipped against the left and top screen edges by
   moving its `u` / `v` origin. The right-edge arm computes
   `w = 128 - (x - 320)`, which **widens** the last sprite; the draw area crops
   the overhang.
 - **Colour.** `0x808080`, or `0x404040` once system flag `0x14C` is set
   (`FUN_8003CE64`).
+- **Dither.** That draw-mode packet is the first the GPU reads, in the farthest
+  bucket, and it clears the dither bit. Nothing behind it raises the bit again, so
+  the whole overworld frame draws undithered: every overworld still in the library
+  shows it, and the map display too. Port: `World::frame_dither`.
 - It restores the yaw word and rebuilds the view before returning.
 
 Both resident overworld states' packets reproduce at `OFY = 114` (Sebucus:

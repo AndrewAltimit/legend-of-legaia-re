@@ -334,18 +334,14 @@ impl<S: AudioSink> BootSession<S> {
             }
         }
 
-        let equip_table = self.equip_modifier_table.clone().unwrap_or_else(|| {
-            legaia_engine_menus::equipment::vanilla_equipment_catalog().to_modifier_table()
-        });
+        // The field entry's catalogs: a session whose first scene is an
+        // overworld (a save made on one resumed at launch, the picker) has
+        // no field entry behind it. Without the equipment records its Equip
+        // screen offered no accessory and no steal found a table.
+        self.install_live_catalogs();
         let world = &mut self.host.world;
-        world.set_equipment_table(equip_table);
-        if opts.player_battle {
-            world.set_item_catalog(legaia_engine_menus::items::ItemCatalog::vanilla());
-            world.set_spell_catalog(
-                self.spell_catalog
-                    .clone()
-                    .unwrap_or_else(legaia_engine_battle::retail_magic::retail_seru_magic_catalog),
-            );
+        if let Some(steal) = self.steal_table.clone() {
+            world.set_steal_table(steal);
         }
         // The overworld always arms the loop (it is the encounter surface),
         // through the same shared kernel the field path uses.

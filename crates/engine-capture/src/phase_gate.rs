@@ -69,20 +69,39 @@ pub struct PhaseGate {
     /// but the value the engine's accumulator is aligned to once the gate
     /// holds ([`Self::align_camera`]).
     pub accum_align: Option<u32>,
+    /// Beside [`Self::accum_align`]: the close-up's yaw less twice its
+    /// accumulator, the part of the word the framing law does not carry. The
+    /// close-up is re-armed every pass and its ease trails the target by a
+    /// constant, a unit more or less by where the chase of `0x29` / `0x32` set
+    /// out from: the idle orbit's clock at the dispatch, which the replay
+    /// reaches on its own turn pick.
+    pub yaw_trail: Option<u16>,
     /// Whether the frame is the state after a whole pass of its camera: set
     /// for a `0x32` capture's RAM phase ([`Self::steer`], [`Self::met`]).
     /// The displayed frame is two game frames older than the RAM, which on a
     /// `0x32` capture is the pass that entered the state, so the display
     /// gate leaves it clear.
     pub camera_pass: bool,
+    /// For a capture in the summon band whose frame-cost ring reaches back to
+    /// the band's opening: the frame step of each pass since, first pass in the
+    /// low nibble, `0` past the last ([`Self::steer`]). The band's clocks (its
+    /// word, the fade, a walking shot) all drain by the step, so a replay on
+    /// another sequence of steps stops between the capture's passes.
+    pub band_steps: u64,
+    /// Beside [`Self::band_steps`]: the band's word `ctx[+0x6D8]` on the gated
+    /// pass, which then places the frame. The fade's age is a second clock,
+    /// spawned a pass aside of the word, and only follows it
+    /// ([`Self::align_fade`]).
+    pub band_word: Option<i16>,
     /// The capture sits on a module arm that polls the creature stream's CD
     /// read (`FUN_8003F2B8(1)`,
     /// `legaia_engine_cast::cast_module_camera::stream_poll_arm`). Retail
     /// holds the arm for as long as the drive takes - four vsyncs in one
-    /// PCSX-Redux cast, twenty in `nova_summon_mid_cast`'s Mednafen state -
-    /// while the engine's stream is resident and the arm passes on its first
-    /// tick. The clocks that ran on through the wait (the flash's age) then
-    /// cannot place the frame: the engine's frame is its tick on the arm.
+    /// PCSX-Redux cast, twenty in `nova_summon_mid_cast`'s Mednafen state. The
+    /// engine waits out its own drive's read there, so the band's word places
+    /// the frame where the state names it ([`Self::band_word`]); without one
+    /// the flash's age is no measure of another drive's wait, and the frame is
+    /// the engine's first tick on the arm.
     pub stream_wait: bool,
     /// The capture sits on a module arm that waits on the side-band applier
     /// stage `ctx[+0x276]`
@@ -127,8 +146,17 @@ impl PhaseGate {
         if let Some(k) = self.accum_align {
             s.push_str(&format!(",k{k}"));
         }
+        if let Some(t) = self.yaw_trail {
+            s.push_str(&format!(",t{t}"));
+        }
         if let Some(r) = self.trail_count {
             s.push_str(&format!(",r{r}"));
+        }
+        if self.band_steps != 0 {
+            s.push_str(&format!(",b{:x}", self.band_steps));
+        }
+        if let Some(w) = self.band_word {
+            s.push_str(&format!(",w{w}"));
         }
         if self.camera_pass {
             s.push_str(",p");
@@ -160,11 +188,36 @@ impl PhaseGate {
         if camera_pass {
             parts.pop();
         }
+        let band_word = match parts.last() {
+            Some(t) if t.starts_with('w') => {
+                let w = t[1..].parse().ok()?;
+                parts.pop();
+                Some(w)
+            }
+            _ => None,
+        };
+        let band_steps = match parts.last() {
+            Some(t) if t.starts_with('b') => {
+                // `black` is a fade's direction, never the last field.
+                let v = u64::from_str_radix(&t[1..], 16).ok()?;
+                parts.pop();
+                v
+            }
+            _ => 0,
+        };
         let trail_count = match parts.last() {
             Some(t) if t.starts_with('r') => {
                 let r = t[1..].parse().ok()?;
                 parts.pop();
                 Some(r)
+            }
+            _ => None,
+        };
+        let yaw_trail = match parts.last() {
+            Some(t) if t.starts_with('t') => {
+                let v = t[1..].parse().ok()?;
+                parts.pop();
+                Some(v)
             }
             _ => None,
         };
@@ -250,6 +303,9 @@ impl PhaseGate {
             module_countdown,
             trail_count,
             accum_align,
+            yaw_trail,
+            band_steps,
+            band_word,
             camera_pass,
             stream_wait,
             sideband_wait,
@@ -267,7 +323,11 @@ impl PhaseGate {
             (Some(accum), Some(cam)) => cam.align_close_up_accum(accum),
             _ => false,
         };
-        fade || accum
+        let yaw = match (self.yaw_trail, world.battle.camera.as_mut()) {
+            (Some(trail), Some(cam)) => cam.align_close_up_yaw(trail),
+            _ => false,
+        };
+        fade || accum || yaw
     }
 
     /// Once the gate holds, phase-align the summon flash to the capture's
@@ -354,6 +414,14 @@ impl PhaseGate {
     }
 
     pub fn steer(&self, world: &mut legaia_engine_core::world::World) {
+        if self.band_steps != 0 {
+            let steps = self.band_steps;
+            world.seat_capture_band_steps(
+                (0..16)
+                    .map(|i| (steps >> (4 * i) & 0xF) as u8)
+                    .take_while(|&s| s != 0),
+            );
+        }
         if self.sideband_wait {
             world.casting.module_cam.sideband_busy = world.mode == SceneMode::Battle
                 && world.battle_ctx.action_state == self.action_state
@@ -458,6 +526,15 @@ impl PhaseGate {
             && world.battle_ctx.frame_timer > t
         {
             return false;
+        }
+        if let Some(w) = self.band_word {
+            // A stream arm the engine's drive lets go of sooner than retail's:
+            // its exit is the nearest frame.
+            let left = self.stream_wait
+                && self
+                    .module_phase
+                    .is_some_and(|p| world.casting.module_phase > p);
+            return left || world.battle_ctx.frame_timer <= w;
         }
         let Some(want) = self.fade else {
             return true;

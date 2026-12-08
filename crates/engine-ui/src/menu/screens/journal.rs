@@ -1,3 +1,4 @@
+use crate::prompt_words::prompt_words;
 use crate::*;
 
 /// One objective under a selected [`JournalRowView`].
@@ -188,7 +189,12 @@ pub fn journal_draws_for(
         }
     }
     let foot_y = body_y + JOURNAL_BODY_LINES as i32 * JOURNAL_LINE_H + 4;
-    put(&fit(args.footer, JOURNAL_WIDTH), pen.0, foot_y, dim);
+    put(
+        &fit(&prompt_words(args.footer), JOURNAL_WIDTH),
+        pen.0,
+        foot_y,
+        dim,
+    );
     out
 }
 

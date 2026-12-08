@@ -438,8 +438,8 @@ impl BattleIntro {
     /// inside the column page for every style, since no style samples the
     /// rows rect (see the module docs) - after clearing the page around it as
     /// retail's init does ([`FIELD_CAPTURE_CLEARS`]). The mask
-    /// bit is set so a black field pixel samples as opaque black rather than
-    /// as a transparent hole, except for the scatter field (below).
+    /// bit is set, so a black field pixel samples as opaque black rather than
+    /// as a transparent hole.
     ///
     /// `base` is the scene's own VRAM, which is **cloned** rather than edited:
     /// the capture is transient and the host's pristine page has to survive
@@ -463,18 +463,12 @@ impl BattleIntro {
             None
         };
         let page = self.captured.insert(base.clone());
-        // The scatter field's packets are semi-transparent (ABR `1`), so a
-        // patch blends only where its texel carries the mask bit, which the
-        // captured display holds as the field drew it: two pixels in three
-        // clear in a PCSX-Redux state at the scatter's field exit
-        // (`retona_field_card_boot`), so a patch reconstructs its cell
-        // opaquely. A readback carries no mask bit, so the scatter lands it
-        // clear; with the bit set, every patch at rest added itself over the
-        // display model's copy of the same cell and the field read at about
-        // twice its brightness. A black pixel is then a hole, as retail's is.
-        let opts = CaptureOpts {
-            set_mask_bit: style != IntroStyle::ScatterParticles,
-        };
+        // Retail's init ORs the mask bit over every pixel of the readback
+        // (`0x801CEBF8..0x801CEC30`), whatever the display held, so a moved
+        // particle's semi-transparent packet adds wherever it lands: on
+        // `map03` a walked fight's scatter brightens to yellow where its
+        // patches cross.
+        let opts = CaptureOpts { set_mask_bit: true };
         // Retail's init clears the page around its capture to `0x0000`
         // (transparent): the rows above the frame, the rows below it and the
         // strip past the right edge (`FIELD_CAPTURE_CLEARS`). A texel
@@ -734,7 +728,6 @@ mod capture_landing_tests {
         let land = crate::vram_capture::FIELD_CAPTURE_LAND;
         let (x, y) = (land.x as usize, land.y as usize);
 
-        // The spin-up keeps the mask bit (the scatter lands it clear).
         let mut plain = bare_intro(IntroStyle::SpinUpParticles);
         plain.land_capture_rgba(&rgba, 2, 2, &Vram::new());
         let page = plain.captured_vram().expect("capture landed");
@@ -748,6 +741,28 @@ mod capture_landing_tests {
         let page = flipped.captured_vram().expect("capture landed");
         assert_eq!(page.pixel(x, y), blue, "flipped: bottom row first");
         assert_eq!(page.pixel(x, y + 239), red, "flipped: top row last");
+    }
+
+    /// The swirl draws on its filmed steps: `3` until the field's frames
+    /// leave the pacer's ring, then `2`, then `4` through the late phase.
+    #[test]
+    fn the_swirl_draws_on_its_own_steps() {
+        let mut intro = bare_intro(IntroStyle::Swirl);
+        let mut draws = Vec::new();
+        for e in 0..=103 {
+            let _ = intro.advance_to(e);
+            let at = intro.last_frame.as_ref().map(|(at, _)| *at).unwrap();
+            if draws.last() != Some(&at) {
+                draws.push(at);
+            }
+        }
+        assert_eq!(draws[..4], [0, 3, 6, 9]);
+        assert_eq!(draws[17..20], [51, 53, 55]);
+        assert_eq!(
+            draws[draws.len() - 5..],
+            [89, 91, 95, 99, 103][..],
+            "{draws:?}"
+        );
     }
 
     /// The scatter draws once every [`SCATTER_FRAME_STEP`] clock units:
@@ -766,12 +781,10 @@ mod capture_landing_tests {
         assert_eq!(intro.clock, 9);
     }
 
-    /// The scatter field lands its capture with the mask bit clear, so a
-    /// moved patch (a semi-transparent packet) draws opaquely where the
-    /// display's pixel has no mask bit, as two in three retail pixels at the
-    /// scatter's field exit have none, and a black pixel is a hole.
+    /// Every style's capture lands with the mask bit set, the scatter's
+    /// included: its moved patches add.
     #[test]
-    fn the_scatter_capture_lands_without_the_mask_bit() {
+    fn the_scatter_capture_lands_with_the_mask_bit() {
         let mut rgba = Vec::new();
         for c in [[0xF8u8, 0, 0], [0, 0, 0]] {
             rgba.extend_from_slice(&[c[0], c[1], c[2], 0xFF]);
@@ -781,8 +794,8 @@ mod capture_landing_tests {
         let mut scatter = bare_intro(IntroStyle::ScatterParticles);
         scatter.land_capture_rgba(&rgba, 2, 1, &Vram::new());
         let page = scatter.captured_vram().expect("capture landed");
-        assert_eq!(page.pixel(x, y), 0x1F);
-        assert_eq!(page.pixel(x + 319, y), 0);
+        assert_eq!(page.pixel(x, y), 0x801F);
+        assert_eq!(page.pixel(x + 319, y), 0x8000);
     }
 
     /// The page around the frame is retail's: drawn row `d` at

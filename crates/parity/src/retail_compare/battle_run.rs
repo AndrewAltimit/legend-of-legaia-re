@@ -107,6 +107,12 @@ pub(super) fn run_battle(
     // the plaque read "Green Slime A". Such a run is kept as a fallback
     // while the remaining streams are tried.
     let mut off_field = None;
+    // A member the capture holds standing that the replay's lead-in struck
+    // down kneels at the gate, and no seat stands it up again: a film then
+    // misses its near-camera ghost and every swing at it
+    // (`battle_korb2_ghost_knight_strike`'s Noa, `143` HP into the rounds
+    // ahead of the strike). Such a run is kept as a fallback.
+    let mut off_party = None;
     // A party attack's run that reached the phase with the acting seat on
     // another monster (`RetailBattle::party_target_matches`): kept as a
     // fallback while the streams run again with the other members on Spirit.
@@ -159,7 +165,11 @@ pub(super) fn run_battle(
     };
     for pass in 0..pin_passes {
         if pass == 1 {
-            if reached.is_some() || off_hits.is_some() || off_field.is_some() || off_pose.is_some()
+            if reached.is_some()
+                || off_hits.is_some()
+                || off_field.is_some()
+                || off_party.is_some()
+                || off_pose.is_some()
             {
                 break;
             }
@@ -253,6 +263,10 @@ pub(super) fn run_battle(
                             off_target.get_or_insert((e, victims));
                             continue;
                         }
+                        if battle.party_fell(e.fallen_party) {
+                            off_party.get_or_insert((e, victims));
+                            continue;
+                        }
                         if reached.is_none() {
                             reached = Some(e);
                             reached_victims = victims;
@@ -271,6 +285,13 @@ pub(super) fn run_battle(
                 }
             }
         }
+    }
+    // Every stream that reached the phase lost a member on the way.
+    if reached.is_none()
+        && let Some((e, victims)) = off_party.take()
+    {
+        reached = Some(e);
+        reached_victims = victims;
     }
     // No stream reached the phase on the capture's target: the earlier
     // members' replayed swings struck it down (a harvest's opening rounds
@@ -701,10 +722,7 @@ pub(super) fn run_battle(
         crate::retail_compare_battle::compare_battle(retail, battle, &engine, &unscored);
     if let Some(img) = &image {
         ch.insert("image".into(), round3(img.within));
-        det.insert(
-            "image".into(),
-            format!("mae={:.1} within={:.3} ({})", img.mae, img.within, img.note),
-        );
+        det.insert("image".into(), img.detail());
     }
     // A state made on a patched disc replays that build's executable: what
     // the patch writes into a combatant (the shiny-Seru boost's `x135/100`
@@ -900,6 +918,14 @@ pub(super) fn battle_image(
             legaia_engine_capture::cast_parts::cast_parts_env(&battle.action_fx_parts),
         ));
     }
+    // ... and as the RAM holds them, for a film (`cast-sequence.py
+    // --physical`). The play window never reads it.
+    if !battle.action_fx_parts_ram.is_empty() {
+        env.push((
+            "LEGAIA_SEAT_ACTION_FX_PARTS_RAM",
+            legaia_engine_capture::cast_parts::cast_parts_env(&battle.action_fx_parts_ram),
+        ));
+    }
     // The effect pool's billboards as the displayed frame held them: where a
     // burning body's sheds and a master's randomized legs put each child is
     // the stream's history. An empty pool is seated too, which retires the
@@ -1021,6 +1047,9 @@ pub(super) fn battle_image(
     // round's first turn, the yaw counter's `+4 * step / 3` behind an
     // earlier one (`nilboa_lava_face_pre_fissure`, a later turn at step `3`:
     // eight units forward `.999`, the orbit's eight back `.996`).
+    // Where the last action's framing still carries an open yaw record, its
+    // walker owns the yaw instead, and the displayed frame stands where the
+    // table walks back to (`RetailBattle::open_yaw_walk`).
     if battle.orbit_owns_yaw() {
         let back = if crate::retail_compare_battle::ORBIT_FLOWS.contains(&battle.flow) {
             ORBIT_YAW_PER_VSYNC * i32::from(battle.display_pass_lag)
@@ -1031,7 +1060,10 @@ pub(super) fn battle_image(
         } else {
             ORBIT_YAW_PER_VSYNC * 2 * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES)
         };
-        let yaw = (i32::from(retail.camera.yaw) + back).rem_euclid(4096);
+        let yaw = battle
+            .open_yaw_walk()
+            .unwrap_or_else(|| i32::from(retail.camera.yaw) + back)
+            .rem_euclid(4096);
         env.push(("LEGAIA_BATTLE_ORBIT_YAW", yaw.to_string()));
     }
     // The item / magic window hand's bob phase on the displayed frame.
@@ -1301,13 +1333,18 @@ pub(super) fn battle_image(
     if battle.camera_behind_commit() {
         env.push(("LEGAIA_SEAT_CAM_BEHIND_COMMIT", "1".to_string()));
     }
-    // A flash's blend still draining on a party seat whose lanes are home:
+    // A flash's blend and lanes still draining on a party seat:
     // time since the flash, which no replay keeps (`displayed_tint_blend`).
     let blends: Vec<String> = battle
         .party_tint_blends
         .iter()
         .enumerate()
-        .filter_map(|(s, b)| b.map(|b| format!("{s}:{b}")))
+        .filter_map(|(s, b)| {
+            b.map(|(b, lanes)| match lanes {
+                Some(l) => format!("{s}:{b}:{l}"),
+                None => format!("{s}:{b}"),
+            })
+        })
         .collect();
     if !blends.is_empty() {
         env.push(("LEGAIA_SEAT_TINT_BLENDS", blends.join(",")));

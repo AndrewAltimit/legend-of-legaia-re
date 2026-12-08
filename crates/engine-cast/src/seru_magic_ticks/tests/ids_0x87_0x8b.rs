@@ -998,3 +998,18 @@ fn swordie_slash_draws_its_blade_until_it_lands() {
     }
     assert_eq!(drawn, 15);
 }
+
+/// The pass that leaves Nova's climb has climbed its whole step: at step `2`
+/// the word it hands arm `0x13` is `0x408`, where the crossing tick alone
+/// leaves `0x404` and the landing runs four units of the sine low.
+#[test]
+fn nova_s_climb_leaves_the_whole_passes_word() {
+    for (rest, want) in [(0, 0x404), (1, 0x408), (2, 0x40C)] {
+        let mut ctx = ctx_at(NOVA_LIFT_PHASE);
+        ctx.pass_rest = rest;
+        let mut s = seats(8);
+        let mut settle = 0x400;
+        nova_tick(&mut ctx, &mut s, 7, 3, 0, &mut settle);
+        assert_eq!((ctx.phase, settle), (NOVA_LIFT_PHASE + 1, want));
+    }
+}

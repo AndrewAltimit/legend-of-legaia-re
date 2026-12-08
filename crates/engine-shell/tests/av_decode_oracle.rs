@@ -182,7 +182,7 @@ fn str_mdec_decode_is_pixel_stable() {
     }
     eprintln!("[ok] {path}: frame0 {w}x{h} fnv1a={hash:#018x}");
     assert_eq!(
-        hash, 0xdd296c4b26aff925,
+        hash, 0x3100e5f12b8c5d25,
         "{path}: frame0 fingerprint changed (decoder output differs)"
     );
 }

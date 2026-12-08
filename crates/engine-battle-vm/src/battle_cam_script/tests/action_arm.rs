@@ -657,6 +657,30 @@ fn action_yaw_counter_drifts_one_unit_per_display_frame() {
     assert_ne!(slot.as_ref().unwrap().framing_pose().yaw, first);
 }
 
+/// An arm inside the state switch reads the counter after its pass's drift
+/// and stores over it (`0x801E29E4..0x801E2A24` runs ahead of the switch).
+#[test]
+fn an_arm_reads_and_stores_the_counter_past_its_pass_drift() {
+    let inputs = BattleCamInputs::default();
+    let mut slot: Option<BattleCamera> = None;
+    drive(&mut slot, true, inputs, 0, None);
+    let cam = slot.as_mut().unwrap();
+    cam.set_pass_granular(true);
+    cam.set_frame_step(3);
+    cam.set_action_yaw_base(0x200);
+    assert_eq!(cam.action_yaw_in_pass(), 0x204);
+    // Reading the word back is no store: the pass's drift still lands once.
+    cam.store_action_yaw_in_pass(0x204);
+    cam.advance_to(3);
+    assert_eq!(cam.action_yaw_base(), 0x204);
+    cam.store_action_yaw_in_pass(0);
+    assert_eq!(cam.action_yaw_in_pass(), 0);
+    cam.advance_to(6);
+    assert_eq!(cam.action_yaw_base(), 0);
+    cam.advance_to(9);
+    assert_eq!(cam.action_yaw_base(), 4);
+}
+
 /// The active actor's clip commit re-zeroes the ramp, the accumulator and
 /// the latch (`FUN_8004AD80` `0x8004BF50..0x8004BF78`) - the death ramp is
 /// left alone - so the summon close-up swings from the cast clip's start.

@@ -316,21 +316,118 @@ impl World {
     /// `FUN_80019B28(caster[+0x38], caster[+0x34], seat[+0x38], seat[+0x34]) +
     /// 0x800` into `+0x46` (PROT 0957's sweep, `0x801F75A4..0x801F75CC`).
     pub(in crate::world::battle) fn face_seat_away_from_caster(&mut self, seat: u8, caster: u8) {
-        let (Some(s), Some(c)) = (
-            self.actors.get(usize::from(seat)),
-            self.actors.get(usize::from(caster)),
-        ) else {
+        let Some(c) = self.actors.get(usize::from(caster)) else {
             return;
         };
-        let facing = legaia_engine_battle_vm::battle_action::bearing_12bit_approx(
-            c.move_state.world_z,
-            c.move_state.world_x,
+        self.face_seat_away_from(seat, (c.move_state.world_x, c.move_state.world_z));
+    }
+
+    /// [`Self::face_seat_away_from_caster`] off the ground pair `(x, z)`.
+    fn face_seat_away_from(&mut self, seat: u8, (x, z): (i16, i16)) {
+        let Some(s) = self.actors.get_mut(usize::from(seat)) else {
+            return;
+        };
+        s.battle.facing_angle = legaia_engine_battle_vm::battle_action::bearing_12bit_approx(
+            z,
+            x,
             s.move_state.world_z,
             s.move_state.world_x,
         )
         .wrapping_add(0x800)
             & 0xFFF;
-        self.actors[usize::from(seat)].battle.facing_angle = facing;
+    }
+
+    /// [`Self::run_cast_module_code`] with what retail's frame does behind
+    /// the module's pass and the engine would otherwise do inside it or not
+    /// at all: the sweep's heading store ([`Self::turn_swept_seats`]) and the
+    /// order of a solo clip's commit.
+    ///
+    /// Retail's frame runs the module, then the tint and ambient pass
+    /// `FUN_80050120`, then the node ticks, which commit what the module
+    /// staged. A stage made with the `+0x1DC` bump commits inside the pass
+    /// here, so when that clip carries the solo byte:
+    ///
+    /// - the bystander sweep runs again, over the stores the arm made after
+    ///   the stage. Curse All's arm 0 stages its clip
+    ///   (`0x801F758C..0x801F75A0`) and then hides both rows
+    ///   (`0x801F7650..0x801F770C`); the commit zeroes `+0x21C` on the side
+    ///   the cast targets (`0x8004E240`), and the party stands lit beside
+    ///   the caster;
+    /// - the ambient pass still reads the latch from before the commit
+    ///   (`BattleState::ambient_latch_hold`): Astral Slash's floor draws for
+    ///   one more frame.
+    pub(super) fn run_module_pass_code(
+        &mut self,
+        spell_id: u8,
+        arm: u8,
+    ) -> Option<crate::world::CastModuleCodeRun> {
+        let party_hp = self.party_seat_hp();
+        let latch = self.battle_ctx.gauge_rearm_latch;
+        self.casting.module_solo_commit = false;
+        self.casting.module_pass_party = (self.battle_ctx.active_actor >= self.party.party_count)
+            .then(|| self.standing_party_seats());
+        let run = self.run_cast_module_code(spell_id, arm);
+        self.turn_swept_seats(spell_id, party_hp);
+        if std::mem::take(&mut self.casting.module_solo_commit) {
+            self.sweep_solo_bystanders();
+            self.battle.ambient_latch_hold = Some(latch);
+        }
+        run
+    }
+
+    /// Each party seat's live HP, for [`Self::turn_swept_seats`].
+    fn party_seat_hp(&self) -> [u16; 3] {
+        std::array::from_fn(|s| {
+            if s < usize::from(self.party.party_count) {
+                self.actors.get(s).map_or(0, |a| a.battle.hp)
+            } else {
+                0
+            }
+        })
+    }
+
+    /// The heading a monster's row sweep stores on every seat this module
+    /// pass struck
+    /// ([`legaia_engine_cast::cast_module_camera::capture_sweep_turn`]). The
+    /// sweeps land through several routes - the band's fold, the body's own
+    /// per-seat store - so the pass reads them off the HP it took, `before`
+    /// being each seat's as the pass opened.
+    fn turn_swept_seats(&mut self, spell_id: u8, before: [u16; 3]) {
+        if self.battle_ctx.active_actor < self.party.party_count || self.party_seat_hp() == before {
+            return;
+        }
+        let Some(entry) = self.cast_module_for(spell_id) else {
+            return;
+        };
+        let body = legaia_engine_cast::cast_module_ticks::capture_tick_body(entry, spell_id);
+        if let Some(turn) = legaia_engine_cast::cast_module_camera::capture_sweep_turn(entry, body)
+        {
+            self.turn_struck_seats(turn, before);
+        }
+    }
+
+    /// Turn every party seat whose HP fell from `before` as `turn` says.
+    fn turn_struck_seats(
+        &mut self,
+        turn: legaia_engine_cast::cast_module_camera::SweepTurn,
+        before: [u16; 3],
+    ) {
+        use legaia_engine_cast::cast_module_camera::SweepTurn;
+        let from = match turn {
+            SweepTurn::Origin => (0, 0),
+            SweepTurn::Caster => {
+                let Some(c) = self.actors.get(usize::from(self.battle_ctx.active_actor)) else {
+                    return;
+                };
+                (c.move_state.world_x, c.move_state.world_z)
+            }
+        };
+        let after = self.party_seat_hp();
+        for s in 0..before.len() {
+            if after[s] < before[s] {
+                self.face_seat_away_from(s as u8, from);
+            }
+        }
     }
 
     /// Whether the owed cast's outcome is its homing flight's to land: a
@@ -468,7 +565,6 @@ impl World {
             }
             return;
         };
-        let hit_fx_start = self.battle.hit_fx.len();
         // PROT 0918's hit is this fold: its arm `0x12` rolls the wrapper and,
         // when the roll reaches the victim's HP, adds one to the caster's
         // Monsters Defeated word before it clamps (`sltu` at `0x801F87C8`, the
@@ -484,6 +580,26 @@ impl World {
         } else {
             Vec::new()
         };
+        // The impact arm rolls its status ahead of the damage wrapper on the
+        // same pass (`jal 0x80056798` at `0x801E1630` / `0x801E1660` /
+        // `0x801E16FC`, then `jal 0x801DD0AC` at `0x801E188C`), so the
+        // damage rolls one draw later. A capture-class cast has no such arm:
+        // its module lands the hit and stores what it stores itself, so the
+        // move-power record its id maps to (Chaos Flare, Dead End Crisis and
+        // Stone Circle read impact `1`) lights no fire on the victim.
+        if pc.caster >= self.party.party_count && !self.is_capture_class_move(def.id) {
+            let standing: Vec<u8> = pc
+                .targets
+                .iter()
+                .copied()
+                .filter(|&t| {
+                    self.actors
+                        .get(usize::from(t))
+                        .is_some_and(|a| a.battle.hp != 0)
+                })
+                .collect();
+            self.apply_enemy_move_status(pc.caster, def.id, &standing);
+        }
         self.cast_spell_on_slots_prepaid(pc.caster, &def, &pc.targets);
         for (t, before) in kemaro_hp {
             if before > 0
@@ -498,7 +614,6 @@ impl World {
         self.casting.module_fold_quiet = false;
         self.casting.module_fold_unstaged = false;
         if pc.caster >= self.party.party_count {
-            self.apply_enemy_move_status(pc.caster, def.id, hit_fx_start);
             self.apply_enemy_agl_status(pc.caster, def.id, &pc.targets);
         }
     }
@@ -587,5 +702,45 @@ impl World {
             }
             run.busy
         })
+    }
+}
+
+#[cfg(test)]
+mod sweep_turn_tests {
+    use super::*;
+    use legaia_engine_cast::cast_module_camera::SweepTurn;
+
+    /// A row sweep turns the seats its pass struck, away from the caster or
+    /// from the origin, and leaves the ones it did not reach.
+    #[test]
+    fn a_sweep_turns_only_the_seats_it_struck() {
+        let turned = |turn: SweepTurn| {
+            let mut w = World::new();
+            for slot in 0..4 {
+                w.spawn_actor(slot);
+                w.actors[slot].battle.hp = 100;
+            }
+            w.party.party_count = 3;
+            w.battle_ctx.active_actor = 3;
+            w.actors[3].move_state.world_z = -0x200;
+            for (slot, x) in [(0, 0x100), (1, -0x100), (2, 0)] {
+                w.actors[slot].move_state.world_x = x;
+                w.actors[slot].battle.facing_angle = 0x123;
+            }
+            let before = w.party_seat_hp();
+            w.actors[0].battle.hp = 60;
+            w.actors[1].battle.hp = 0;
+            w.turn_struck_seats(turn, before);
+            std::array::from_fn::<_, 3, _>(|s| w.actors[s].battle.facing_angle)
+        };
+        // Straight out from the origin, the two seats on either side of it
+        // face opposite ways.
+        let stone = turned(SweepTurn::Origin);
+        assert_eq!(stone[0].wrapping_sub(stone[1]) & 0xFFF, 0x800);
+        assert_eq!(stone[2], 0x123, "untouched");
+        // Off a caster to one side of them they do not.
+        let star = turned(SweepTurn::Caster);
+        assert_ne!(star[0].wrapping_sub(star[1]) & 0xFFF, 0x800);
+        assert_eq!(star[2], 0x123);
     }
 }

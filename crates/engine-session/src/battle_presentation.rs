@@ -164,7 +164,9 @@ impl<S: AudioSink> BootSession<S> {
         // which run only while the battle is live (`DAT_8007BD71 == 0xFF`,
         // `0x80048114..0x80048138`): from the end signal on, no entry steps
         // or retires (nor draws, `battle_value_readout_layout`).
-        hud.tick_frame(pass_step.filter(|_| world.battle.end.is_none()));
+        // Nor on the frame a film stood them on (a harness seat).
+        let draws = world.battle.end.is_none() && hud.popups_seated_on != Some(frame);
+        hud.tick_frame(pass_step.filter(|_| draws));
         if let Some((frames, _)) = banner {
             *frames = frames.saturating_sub(1);
             if *frames == 0 {

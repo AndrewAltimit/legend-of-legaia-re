@@ -159,7 +159,9 @@ def step_track(rows: list[list]) -> str:
     first row (the state its pass opens on) and the step on its last, as
     `scripts/ci/cast-sequence.py`'s `retail_step_track` writes it. A row that
     repeats a vsync is a frame-advance key the emulator dropped, and is
-    skipped."""
+    skipped. Frames that ran between the state and the first stepped row (the
+    emulator plays while it is being paused) have no row of their own and take
+    the one before them's: left out, the track is that many passes short."""
     seen, frames = set(), []
     for r in rows:
         vsync, frame = r[0], r[-12]
@@ -169,6 +171,8 @@ def step_track(rows: list[list]) -> str:
         if frames and frames[-1][0] == frame:
             frames[-1][2] = r
         else:
+            missed = range(frames[-1][0] + 1, frame) if frames else ()
+            frames.extend([m, frames[-1][2], frames[-1][2]] for m in missed)
             frames.append([frame, r, r])
     out = []
     for n, (_, first, last) in enumerate(frames):

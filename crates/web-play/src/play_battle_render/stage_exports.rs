@@ -127,15 +127,16 @@ impl LegaiaRuntime {
             })
     }
 
-    /// The backdrop's drawn slot 1, one copy, in the stage's scaled space -
+    /// The backdrop's drawn slot 1, one copy -
     /// empty when the draw list has no slot 1. The page draws it once per
     /// model of [`Self::play_battle_backdrop_spun_models`].
+    /// In raw stage units: the models carry the battle's world scale, which
+    /// keeps PSX mode's turned matrix in the q12 steps the GTE holds it in.
     pub fn play_battle_backdrop_spun_positions(&self) -> Vec<f32> {
         self.battle_spun()
-            .map(|m| m.stage_positions())
+            .map(|m| m.mesh.positions.iter().flatten().copied().collect())
             .unwrap_or_default()
     }
-
     pub fn play_battle_backdrop_spun_uvs(&self) -> Vec<u8> {
         self.battle_spun().map(|m| m.uvs()).unwrap_or_default()
     }
@@ -174,11 +175,22 @@ impl LegaiaRuntime {
         let yaw = host.world.battle_backdrop_slot_1_yaw();
         let mut out = Vec::with_capacity(32);
         for copy_b in [false, true] {
+            if self.page_toggles.psx_render {
+                out.extend(
+                    legaia_engine_scene_host::scene_host::backdrop_slot_1_gte_model(
+                        sh.second,
+                        yaw,
+                        copy_b,
+                        &self.battle_cam_pose(),
+                    ),
+                );
+                continue;
+            }
             let r =
-                legaia_engine_scene_host::scene_host::backdrop_slot_1_basis(sh.second, yaw, copy_b);
-            // The page's stage model is the Y flip (`placementModelScaledY`
-            // at unit scale - the shell's own placement), so each model is
-            // `flip * basis`: row 1 negated.
+                legaia_engine_scene_host::scene_host::backdrop_slot_1_basis(sh.second, yaw, copy_b)
+                    .map(|row| row.map(|v| v * BATTLE_WORLD_SCALE));
+            // The page's stage model is the Y flip (`placementModelScaledY`),
+            // so each model is `flip * scale * basis`: row 1 negated.
             out.extend_from_slice(&[
                 r[0][0], -r[1][0], r[2][0], 0.0, r[0][1], -r[1][1], r[2][1], 0.0, r[0][2],
                 -r[1][2], r[2][2], 0.0, 0.0, 0.0, 0.0, 1.0,
@@ -308,31 +320,48 @@ impl LegaiaRuntime {
         mask.iter().map(|&k| u8::from(k)).collect()
     }
 
-    /// Per-vertex `[r, g, b, 255]` packet colours of the ground grid - the
-    /// modulation half of retail's `texel * colour / 128`. The colour is the
-    /// **live** battle ambient `0x8007B7B0` (`World::battle_ambient_base`
-    /// `+ 0x404040`), which a summon close-up ramps down; the page re-sends
-    /// this whenever [`Self::play_battle_ground_ambient_key`] moves, the way
-    /// the native window re-uploads its grid.
+    /// Per-vertex `[r, g, b, 255]` packet colours of the ground grid as the
+    /// scene uploads it, at the settled ambient. The live colour is
+    /// [`Self::play_battle_ground_colour`].
     pub fn play_battle_ground_flat_rgba(&self) -> Vec<u8> {
-        let Some(ground) = self.battle_render.as_ref().and_then(|b| b.ground.as_ref()) else {
-            return Vec::new();
-        };
-        let near = legaia_engine_battle_vm::battle_ground_grid::battle_ambient_colour(
+        self.battle_render
+            .as_ref()
+            .and_then(|b| b.ground.as_ref())
+            .map(|g| g.flat.clone())
+            .unwrap_or_default()
+    }
+
+    /// The one packet colour every vertex of the ground grid carries now,
+    /// packed `0x00BBGGRR` - the modulation half of retail's
+    /// `texel * colour / 128`. It is the **live** battle ambient `0x8007B7B0`
+    /// (`World::battle_ambient_base` `+ 0x404040`), which the opening ramps
+    /// up and a summon close-up ramps down; the page fills the grid's colour
+    /// stream with it whenever [`Self::play_battle_ground_ambient_key`]
+    /// moves, the way the native window re-uploads its grid.
+    pub fn play_battle_ground_colour(&self) -> u32 {
+        let [r, g, b] = legaia_engine_battle_vm::battle_ground_grid::battle_ambient_colour(
             self.battle_ambient_base(),
         );
-        if near == legaia_engine_battle_vm::battle_ground_grid::GRID_RGBC_SETTLED {
-            return ground.flat.clone();
-        }
-        crate::packet_color::textured(
-            &legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc_retail_plane(near),
-        )
+        u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16)
+    }
+
+    /// Whether the fight's entry fade covers the whole scene this frame:
+    /// battle init holds it at full (a black or a white screen,
+    /// `World::battle_entry_fade_draw`) until the stage has loaded, which the
+    /// retail-faithful mode's load makes some 150 vsyncs. Nothing of the 3D
+    /// pass shows through it, so a frame with no pass that reads the finished
+    /// scene (bloom's glow adds over the fade) leaves the scene out.
+    pub fn play_battle_scene_covered(&self) -> bool {
+        self.scene_host
+            .host()
+            .and_then(|h| h.world.battle_entry_fade_draw())
+            .is_some_and(|(rgb, abr, _)| rgb == 0x00FF_FFFF && matches!(abr, 1 | 2))
     }
 
     /// The battle ambient base (`World::battle_ambient_base`, 8 bits a
     /// channel) packed `0x00BBGGRR` - a change key for the ground grid's
     /// colour: when it moves, the page re-reads
-    /// [`Self::play_battle_ground_flat_rgba`] and
+    /// [`Self::play_battle_ground_colour`] and
     /// [`Self::play_battle_ground_cue_json`].
     pub fn play_battle_ground_ambient_key(&self) -> u32 {
         let [r, g, b] = self.battle_ambient_base();

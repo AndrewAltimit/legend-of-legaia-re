@@ -67,19 +67,21 @@ pub use magic::{
 mod summon;
 use summon::*;
 pub use summon::{
-    SIDEBAND_SLOT_READ_VSYNCS, SPELL_TRIGGER_SUMMON_MIN_ID, SUMMON_CAST_EFFECT_ID, SUMMON_FADE_ID,
-    SUMMON_FLASH_CUE, SUMMON_FLASH_IN, SUMMON_FLASH_OUT, SUMMON_INVOKE_DRIVE_VSYNCS,
+    SIDEBAND_FIRST_SLOT_SEEK_VSYNCS, SIDEBAND_SLOT_READ_VSYNCS, SIDEBAND_SLOT_SECTORS,
+    SPELL_TRIGGER_SUMMON_MIN_ID, SUMMON_CAST_EFFECT_ID, SUMMON_FADE_ID, SUMMON_FLASH_CUE,
+    SUMMON_FLASH_IN, SUMMON_FLASH_OUT, SUMMON_INVOKE_DRIVE_VSYNCS,
     SUMMON_INVOKE_SHORT_READ_SECTORS, SUMMON_INVOKE_SHORT_READ_VSYNCS, SummonFadeTemplate,
-    sideband_slot_count, sideband_token_vsyncs, sideband_token_vsyncs_on,
-    sideband_turn_seed_vsyncs, sideband_turn_slot_landed, summon_fade_template,
-    summon_invoke_drive_vsyncs,
+    sideband_slot_count, sideband_slot_lba, sideband_slot_read_milli, sideband_token_vsyncs,
+    sideband_token_vsyncs_on, sideband_turn_seed_vsyncs, sideband_turn_slot_landed,
+    summon_fade_template, summon_invoke_drive_vsyncs,
 };
 
 mod spirit;
 use spirit::*;
 pub use spirit::{
-    SPIRIT_AP_BAR_ELEMENT, SPIRIT_AP_PLATE_ELEMENT, SPIRIT_AP_RETAIL, SPIRIT_BAR_WIDTH_BIAS,
-    SPIRIT_CAMERA_DEPTH, SPIRIT_TURN_GAIN, expand_cue_group_on, extended_gauge, spirit_turn_gains,
+    POINT_CARD_ID, SPIRIT_AP_BAR_ELEMENT, SPIRIT_AP_PLATE_ELEMENT, SPIRIT_AP_RETAIL,
+    SPIRIT_BAR_WIDTH_BIAS, SPIRIT_CAMERA_DEPTH, SPIRIT_TURN_GAIN, expand_cue_group_on,
+    extended_gauge, spirit_turn_gains,
 };
 
 mod done;

@@ -12,7 +12,12 @@
 /// textured prims' STP-clear texels solid, then the blend entries take the
 /// STP-set texels and every pixel of its untextured prims.
 pub(crate) fn screen_overlay_shader_src() -> String {
-    format!("{}\n{}", super::PSX_BLEND_WGSL, SCREEN_OVERLAY_SHADER_BODY)
+    format!(
+        "{}\n{}\n{}",
+        super::PSX_BLEND_WGSL,
+        super::PSX_INTERP_WGSL,
+        SCREEN_OVERLAY_SHADER_BODY
+    )
 }
 
 const SCREEN_OVERLAY_SHADER_BODY: &str = r#"
@@ -24,6 +29,17 @@ struct VsOut {
     @location(1) @interpolate(flat) cba_tsb: vec2<u32>,
     @location(2) color: vec4<f32>,
     @location(3) @interpolate(flat) flags: u32,
+    // The quad's own packet (`screen_prim::QuadPacket`): its corners in
+    // whole stage pixels, their texels and colour bytes by channel. `pkt_n`
+    // is 0 off the native target.
+    @location(4) @interpolate(flat) pkt_x: vec4<f32>,
+    @location(5) @interpolate(flat) pkt_y: vec4<f32>,
+    @location(6) @interpolate(flat) pkt_u: vec4<f32>,
+    @location(7) @interpolate(flat) pkt_v: vec4<f32>,
+    @location(8) @interpolate(flat) pkt_r: vec4<u32>,
+    @location(9) @interpolate(flat) pkt_g: vec4<u32>,
+    @location(10) @interpolate(flat) pkt_b: vec4<u32>,
+    @location(11) @interpolate(flat) pkt_n: u32,
 };
 
 @vertex
@@ -34,6 +50,14 @@ fn vs_main(
     @location(3) color: vec4<f32>,
     @location(4) flags: u32,
     @location(5) depth: f32,
+    @location(6) pkt_x: vec4<i32>,
+    @location(7) pkt_y: vec4<i32>,
+    @location(8) pkt_u: vec4<u32>,
+    @location(9) pkt_v: vec4<u32>,
+    @location(10) pkt_r: vec4<u32>,
+    @location(11) pkt_g: vec4<u32>,
+    @location(12) pkt_b: vec4<u32>,
+    @location(13) pkt_n: u32,
 ) -> VsOut {
     var out: VsOut;
     // z = 1.0 is the reversed-Z near plane: overlay quads pass the
@@ -51,7 +75,60 @@ fn vs_main(
     out.cba_tsb = cba_tsb;
     out.color = color;
     out.flags = flags;
+    out.pkt_x = vec4<f32>(pkt_x);
+    out.pkt_y = vec4<f32>(pkt_y);
+    out.pkt_u = vec4<f32>(pkt_u);
+    out.pkt_v = vec4<f32>(pkt_v);
+    out.pkt_r = pkt_r;
+    out.pkt_g = pkt_g;
+    out.pkt_b = pkt_b;
+    out.pkt_n = pkt_n;
     return out;
+}
+
+// The fragment with its texel and colour as the GPU's own arithmetic gives
+// them from the packet (`PSX_INTERP_WGSL`): the triangle's interpolators, or
+// for a flat textured quad under the PCSX-Redux rule (`flags` bit 9) that
+// emulator's walk of the whole outline. The fragment as it came when the quad
+// carries no packet.
+fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
+    var in = f;
+    if in.pkt_n != 4u {
+        return in;
+    }
+    let pcsx = (in.flags & 0x200u) != 0u;
+    let z = select(2.0, 3.0, pcsx);
+    let gouraud = (in.flags & 4u) != 0u;
+    let textured = (in.flags & 1u) != 0u;
+    let t = prim_tri_at(in.pkt_x, in.pkt_y, 4u, prim_host_point(in.clip_pos.xy, z));
+    let second = all(t.x == vec3<i32>(in.pkt_x.yzw)) && all(t.y == vec3<i32>(in.pkt_y.yzw));
+    if textured {
+        if pcsx && !gouraud {
+            in.uv = quad_walk_uv(floor(in.clip_pos.xy), in.pkt_x, in.pkt_y, in.pkt_u, in.pkt_v);
+        } else {
+            let cu = vec4<i32>(in.pkt_u);
+            let cv = vec4<i32>(in.pkt_v);
+            let at = vec2<i32>(
+                prim_interp(t, select(cu.xyz, cu.yzw, second), in.clip_pos.xy, z),
+                prim_interp(t, select(cv.xyz, cv.yzw, second), in.clip_pos.xy, z),
+            );
+            in.uv = vec2<f32>(at & vec2<i32>(255)) + vec2<f32>(0.5);
+        }
+    }
+    if gouraud {
+        let one = select(255.0, 128.0, textured);
+        let r = vec4<i32>(in.pkt_r);
+        let g = vec4<i32>(in.pkt_g);
+        let b = vec4<i32>(in.pkt_b);
+        let zc = prim_colour_rule(z, opaque_run && textured && !poly_dithered(in.flags));
+        let c = vec3<i32>(
+            prim_interp(t, select(r.xyz, r.yzw, second), in.clip_pos.xy, zc),
+            prim_interp(t, select(g.xyz, g.yzw, second), in.clip_pos.xy, zc),
+            prim_interp(t, select(b.xyz, b.yzw, second), in.clip_pos.xy, zc),
+        );
+        in.color = vec4<f32>(vec3<f32>(clamp(c, vec3<i32>(0), vec3<i32>(255))) / one, in.color.a);
+    }
+    return in;
 }
 
 fn bgr555_to_rgba(c: u32) -> vec4<f32> {
@@ -104,9 +181,9 @@ fn fetch_vram_word(uv: vec2<f32>, cba: u32, tsb: u32) -> u32 {
 // saturated at 31, so a dim packet colour drops a faint texel to zero rather
 // than adding a fraction of a step. `texel` is the decoded 0..1 texel,
 // `factor` the vertex's `/128` colour factor. Exact at the neutral 0x80.
-fn psx_texture_blend(texel: vec3<f32>, factor: vec3<f32>) -> vec3<f32> {
+fn psx_texture_blend(texel: vec3<f32>, factor: vec3<f32>, flags: u32) -> vec3<f32> {
     let t5 = vec3<u32>(round(texel * 31.0));
-    let c8 = vec3<u32>(round(clamp(factor, vec3<f32>(0.0), vec3<f32>(255.0 / 128.0)) * 128.0));
+    let c8 = vec3<u32>(packet_bytes(factor, 128.0, flags));
     return vec3<f32>(min((t5 * c8) >> vec3<u32>(7u), vec3<u32>(31u))) / 31.0;
 }
 
@@ -121,51 +198,68 @@ fn overlay_color(in: VsOut) -> vec4<f32> {
             discard;
         }
         let texel = bgr555_to_rgba(word);
-        return vec4<f32>(psx_texture_blend(texel.rgb, in.color.rgb), in.color.a * texel.a);
+        return vec4<f32>(psx_texture_blend(texel.rgb, in.color.rgb, in.flags), in.color.a * texel.a);
     }
     return in.color;
 }
 
-// The GPU dithers a Gouraud primitive's shading as it writes it (`flags` bit
-// 2, a `POLY_G4` or `POLY_GT4`): an untextured quad's interpolated colour, a
-// textured one's modulated texel `(t5 * c8) >> 4`, each an 8-bit value, take
-// the 4x4 offset before the cut to 5 bits. A flat quad, textured or not, is
-// written undithered. PSX mode's staging sets bit 10 for the PCSX-Redux
-// instrument's table (`applyDither`, offsets `0..7`, what `drawPoly3Gi` and
-// `getTextureTransColShadeXDither` write with the dither bit up) and bit 11
-// for the console's (`-4..3`); neither bit is set off PSX mode or with the
-// draw mode's dither down.
+// Whether the fragment's polygon takes the ordered dither
+// (`screen_prim::dithers_opaque_write`): a `POLY_G4` / `POLY_GT4` (`flags` bit
+// 2) behind the 2D chrome (bit 4 clear) under either table, and under the console's (bit 11) a flat textured one
+// as well (bit 3), since the console dithers every texture-blended polygon.
+// PSX mode's staging sets bit 10 for the PCSX-Redux instrument's table
+// (`applyDither`, offsets `0..7`, which that emulator applies to Gouraud
+// polygons only) and bit 11 for the console's (`-4..3`); neither is set off
+// PSX mode or with the draw mode's dither down.
+fn poly_dithered(flags: u32) -> bool {
+    return ((flags & 20u) == 4u && (flags & 0xC00u) != 0u)
+        || ((flags & 8u) != 0u && (flags & 0x800u) != 0u);
+}
+
+// The packet colour in whole bytes over `one`: the console's interpolators
+// round it, the PCSX-Redux software GPU's (bit 9) truncate.
+fn packet_bytes(c: vec3<f32>, one: f32, flags: u32) -> vec3<f32> {
+    let bias = select(0.5, 0.004, (flags & 0x200u) != 0u);
+    return floor(clamp(c, vec3<f32>(0.0), vec3<f32>(255.0 / one)) * one + bias);
+}
+
+// The 8-bit channel a polygon's write cuts to 5 bits: an untextured quad's
+// interpolated colour, a textured one's modulated texel `(t5 * c8) >> 4`.
+fn poly_bytes(in: VsOut) -> vec3<f32> {
+    if (in.flags & 1u) == 0u {
+        return packet_bytes(in.color.rgb, 255.0, in.flags);
+    }
+    let word = fetch_vram_word(in.uv, in.cba_tsb.x, in.cba_tsb.y);
+    let t5 = round(bgr555_to_rgba(word).rgb * 31.0);
+    return min(floor(t5 * packet_bytes(in.color.rgb, 128.0, in.flags) / 16.0), vec3<f32>(255.0));
+}
+
+fn dithered5(m: vec3<f32>, frag: vec2<f32>, flags: u32) -> vec3<f32> {
+    if (flags & 0x400u) != 0u {
+        return min(floor((m + psx_pcsx_dither_offset(frag)) / 8.0), vec3<f32>(31.0));
+    }
+    var dm = array<f32, 16>(
+        -4.0,  0.0, -3.0,  1.0,
+         2.0, -2.0,  3.0, -1.0,
+        -3.0,  1.0, -4.0,  0.0,
+         3.0, -1.0,  2.0, -2.0,
+    );
+    let d = dm[(u32(frag.y) & 3u) * 4u + (u32(frag.x) & 3u)];
+    return floor(clamp(m + d, vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
+}
+
 fn opaque_out(in: VsOut) -> vec4<f32> {
     let c = overlay_color(in);
-    if (in.flags & 4u) == 0u || (in.flags & 0xC00u) == 0u {
+    if !poly_dithered(in.flags) {
         return c;
     }
-    var m = floor(clamp(c.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0 + 0.001);
-    if (in.flags & 1u) != 0u {
-        let word = fetch_vram_word(in.uv, in.cba_tsb.x, in.cba_tsb.y);
-        let t5 = round(bgr555_to_rgba(word).rgb * 31.0);
-        let c8 = round(clamp(in.color.rgb, vec3<f32>(0.0), vec3<f32>(255.0 / 128.0)) * 128.0);
-        m = min(floor(t5 * c8 / 16.0), vec3<f32>(255.0));
-    }
-    var c5: vec3<f32>;
-    if (in.flags & 0x400u) != 0u {
-        c5 = min(floor((m + psx_pcsx_dither_offset(in.clip_pos.xy)) / 8.0), vec3<f32>(31.0));
-    } else {
-        var dm = array<f32, 16>(
-            -4.0,  0.0, -3.0,  1.0,
-             2.0, -2.0,  3.0, -1.0,
-            -3.0,  1.0, -4.0,  0.0,
-             3.0, -1.0,  2.0, -2.0,
-        );
-        let d = dm[(u32(in.clip_pos.y) & 3u) * 4u + (u32(in.clip_pos.x) & 3u)];
-        c5 = floor(clamp(m + d, vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
-    }
+    let c5 = dithered5(poly_bytes(in), in.clip_pos.xy, in.flags);
     return vec4<f32>((c5 * 8.0 + floor(c5 / 4.0)) / 255.0, c.a);
 }
 
 @fragment
 fn fs_opaque(in: VsOut) -> @location(0) vec4<f32> {
-    return opaque_out(in);
+    return opaque_out(gpu_fragment(in, true));
 }
 
 // The STP bit of a textured fragment's VRAM word. A semi-transparent PSX
@@ -179,7 +273,8 @@ fn texel_stp(in: VsOut) -> bool {
 // pipeline, before the blend half): the STP-clear texels of its textured
 // prims. Untextured semi prims and STP-set texels belong to the blend half.
 @fragment
-fn fs_semi_opaque(in: VsOut) -> @location(0) vec4<f32> {
+fn fs_semi_opaque(f: VsOut) -> @location(0) vec4<f32> {
+    let in = gpu_fragment(f, false);
     if (in.flags & 1u) == 0u || texel_stp(in) {
         discard;
     }
@@ -209,14 +304,20 @@ fn blend_out(in: VsOut, mode: u32) -> vec4<f32> {
         return vec4<f32>(c.rgb * psx_blend_scale(mode), 1.0);
     }
     if (in.flags & 0x200u) == 0u {
-        return vec4<f32>(psx_blend_term_gpu(psx_bin5(c.rgb), mode), 1.0);
+        // The console cuts the polygon's 8-bit foreground to 5 bits, through
+        // the dither when the draw takes it, and blends that.
+        var f5 = psx_bin5(c.rgb);
+        if poly_dithered(in.flags) {
+            f5 = dithered5(poly_bytes(in), in.clip_pos.xy, in.flags);
+        }
+        return vec4<f32>(psx_blend_term_gpu(f5, mode), 1.0);
     }
     let dithered = (in.flags & 0x400u) != 0u;
     if textured {
         let word = fetch_vram_word(in.uv, in.cba_tsb.x, in.cba_tsb.y);
         let t5 = round(bgr555_to_rgba(word).rgb * 31.0);
-        let c8 = round(clamp(in.color.rgb, vec3<f32>(0.0), vec3<f32>(255.0 / 128.0)) * 128.0);
-        if dithered && (in.flags & 4u) != 0u {
+        let c8 = packet_bytes(in.color.rgb, 128.0, in.flags);
+        if dithered && (in.flags & 20u) == 4u {
             return vec4<f32>(psx_blend_term_pcsx_dithered(
                 floor(t5 * c8 / 16.0), psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);
         }
@@ -226,7 +327,7 @@ fn blend_out(in: VsOut, mode: u32) -> vec4<f32> {
         let fk = min(floor(floor(t5 / 4.0) * c8 / 128.0), vec3<f32>(31.0));
         return vec4<f32>(fk * (8.0 / 255.0), 1.0);
     }
-    if dithered && !pcsx_flat_colour(in.color.rgb) {
+    if dithered && (in.flags & 20u) == 4u {
         return vec4<f32>(psx_blend_term_pcsx_dithered(
             floor(clamp(c.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0 + 0.001),
             psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);
@@ -241,29 +342,24 @@ fn blend_out(in: VsOut, mode: u32) -> vec4<f32> {
     return vec4<f32>(fk * (8.0 / 255.0), 1.0);
 }
 
-// An untextured quad whose colour is one word on every corner.
-fn pcsx_flat_colour(rgb: vec3<f32>) -> bool {
-    return all(fwidth(rgb) == vec3<f32>(0.0));
-}
-
 // The per-ABR entries (`psx_blend::blend_entry`).
 @fragment
 fn fs_blend_half(in: VsOut) -> @location(0) vec4<f32> {
-    return blend_out(in, 0u);
+    return blend_out(gpu_fragment(in, false), 0u);
 }
 
 @fragment
 fn fs_blend(in: VsOut) -> @location(0) vec4<f32> {
-    return blend_out(in, 1u);
+    return blend_out(gpu_fragment(in, false), 1u);
 }
 
 @fragment
 fn fs_blend_sub(in: VsOut) -> @location(0) vec4<f32> {
-    return blend_out(in, 2u);
+    return blend_out(gpu_fragment(in, false), 2u);
 }
 
 @fragment
 fn fs_blend_quarter(in: VsOut) -> @location(0) vec4<f32> {
-    return blend_out(in, 3u);
+    return blend_out(gpu_fragment(in, false), 3u);
 }
 "#;

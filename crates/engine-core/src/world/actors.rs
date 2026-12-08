@@ -734,10 +734,9 @@ impl World {
     /// pointer, so a party-bank clip latches like a scene-bank one. `0` for
     /// a record the table does not carry (no bundle loaded).
     ///
-    /// Retail does not rewind a clip whose id is already bound (`+0x5C ==
-    /// +0x5E`, `0x8002057C`); the sim holds no party cursor to wait out the
-    /// rest of a pass, so a poke of the clip already playing waits a full
-    /// pass rather than the remainder of it.
+    /// A poke of the clip already playing waits a full pass too: the op
+    /// unlatches the bound id, so it rewinds
+    /// ([`Self::seat_player_poked_party_clip`]).
     ///
     /// REF: FUN_800204F8 (the step select and the end test)
     pub(crate) fn player_party_clip_end_ticks(&self, record: u16) -> u32 {
@@ -775,6 +774,32 @@ impl World {
         self.player_actor_slot
             .and_then(|s| self.actors.get(usize::from(s)))
             .is_some_and(|a| a.move_state.local_flags & legaia_engine_vm::actor_tick::CLIP_END != 0)
+    }
+
+    /// Vsyncs until the clip on the player's body next latches its end, off
+    /// the cursor it stands on: what an `AC F8 08` / `AD F8 08` pair with no
+    /// clip poke between waits out. `None` without a bound clip and for one
+    /// that does not advance toward its end (held, reversed, or clamped and
+    /// resting there, which re-latches on its next tick).
+    ///
+    /// REF: FUN_800204F8 (`0x800205F0..0x8002072C`)
+    pub(crate) fn player_clip_vsyncs_to_end(&self) -> Option<u32> {
+        use legaia_engine_vm::actor_tick::{CLIP_HOLD, CLIP_REVERSE};
+        let anim = self.locomotion.player_anim.as_ref()?;
+        let (_, _, cursor, frames) = anim.playing_clip();
+        let step = anim.playing_step().filter(|&s| s > 0)?;
+        let word = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))?
+            .move_state
+            .local_flags;
+        if word & (CLIP_HOLD | CLIP_REVERSE) != 0 {
+            return None;
+        }
+        let end = (frames as u32 * 16).checked_sub(1)?;
+        end.checked_sub(cursor)
+            .filter(|&left| left > 0)
+            .map(|left| left.div_ceil(step))
     }
 
     /// Clear the player's end latch, as the consumer call of a clip poke
@@ -816,11 +841,18 @@ impl World {
         // Over a bank clip the pick binds and steps on the poke frame: the
         // same film's `1500` reads `+0x68 = 8` on the frame a landed walk's
         // idle base binds, and `kor5`'s walk film the same on its `P2[5]`
-        // walk's end. Only a pick that changes the slot.
+        // walk's end.
         let (source, id, _, _) = anim.playing_clip();
         if source != "scene" {
+            // The op stores `-2` over the bound id `+0x5E` before its
+            // consumer call (`0x801DE9A8..0x801DE9B4`), so the clip already
+            // playing is bound again and rewound (`0x8002057C..0x8002059C`).
+            // `noaru` `P2[30]` plays clip `5` to its clamp twice in a row.
             if source == "bank" && id == bank_slot {
-                return;
+                let clamp = self.actors.get(usize::from(slot)).is_some_and(|a| {
+                    a.move_state.local_flags & legaia_engine_vm::actor_tick::CLIP_CLAMP != 0
+                });
+                anim.seat_bank_clip(bank_slot, 0, clamp);
             }
             let grid = self.clock.script_frame_delta();
             if grid > 0 {

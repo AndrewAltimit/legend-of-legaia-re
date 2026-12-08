@@ -18,6 +18,7 @@ fn bar_seeds_round_trip_through_the_child_env() {
             init_key: None,
             heal_latch: false,
             gauge: None,
+            split_name: Default::default(),
         },
         BarSeed {
             slot: 4,
@@ -32,6 +33,7 @@ fn bar_seeds_round_trip_through_the_child_env() {
             init_key: None,
             heal_latch: false,
             gauge: None,
+            split_name: legaia_engine_battle_vm::battle_action::SplitName::Cloned,
         },
         BarSeed {
             slot: 2,
@@ -46,6 +48,7 @@ fn bar_seeds_round_trip_through_the_child_env() {
             init_key: Some(0),
             heal_latch: false,
             gauge: None,
+            split_name: Default::default(),
         },
         BarSeed {
             slot: 3,
@@ -60,6 +63,7 @@ fn bar_seeds_round_trip_through_the_child_env() {
             init_key: Some(154),
             heal_latch: false,
             gauge: None,
+            split_name: Default::default(),
         },
     ];
     assert_eq!(bar_seeds_from_env(&bar_seeds_to_env(&seeds)), seeds);
@@ -90,6 +94,7 @@ fn an_empty_seat_seed_stands_the_seat() {
         init_key: None,
         heal_latch: false,
         gauge: None,
+        split_name: Default::default(),
     };
     let back = bar_seeds_from_env(&bar_seeds_to_env(&[seed]));
     assert_eq!(back, vec![seed]);
@@ -120,6 +125,7 @@ fn a_ground_seed_holds_the_seed_recentre() {
         init_key: None,
         heal_latch: false,
         gauge: None,
+        split_name: Default::default(),
     };
     apply_bar_seeds(&mut world, &[bars]);
     assert!(!world.battle.seed_recentre_held);
@@ -148,6 +154,7 @@ fn the_heal_latch_rides_the_bars_entry() {
         init_key: Some(300),
         heal_latch: true,
         gauge: None,
+        split_name: Default::default(),
     };
     let env = bar_seeds_to_env(&[seed]);
     assert!(env.ends_with(":k300:v"), "{env}");
@@ -169,6 +176,7 @@ fn a_raised_pool_seats_and_round_trips() {
         init_key: Some(0),
         heal_latch: false,
         gauge: None,
+        split_name: Default::default(),
     };
     let env = bar_seeds_to_env(&[seed]);
     assert_eq!(env, "0:9973:79:k:m9999");

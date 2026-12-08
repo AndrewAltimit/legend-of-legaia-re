@@ -138,7 +138,21 @@ impl World {
                 self.field_vm.submode_screen.picker_result = hub::PICK_CANCEL;
             }
         }
-        let env = self.submode_env(frame_delta);
+        let mut env = self.submode_env(frame_delta);
+        // The two close ticks walk the window list before they test the
+        // latch (`0x801F20FC..0x801F2110`), every other handler after its
+        // pad: the close starts and steps here, the rest steps below.
+        let state = self.field_vm.submode_screen.actor.state;
+        let closes = matches!(state, hub::slot::DRAW_TICK | 0 | 0x14..=0x18);
+        if closes {
+            let s = &mut self.field_vm.submode_screen;
+            if s.actor.sub == 0 {
+                let up = std::mem::take(&mut s.installed_windows);
+                s.slide.close(up.into_iter().filter(|&w| w > 3).collect());
+            }
+            s.slide.step(frame_delta);
+        }
+        env.input_blocked = i32::from(self.field_vm.submode_screen.slide.latched());
         // The latch is one-shot: a pass that ran has consumed every edge that
         // reached it, exactly as retail's per-game-tick pad sample is.
         self.field_vm.submode_screen.pad_edge_latch = 0;
@@ -162,6 +176,7 @@ impl World {
         let mut screen = std::mem::take(&mut self.field_vm.submode_screen);
         let window = screen.window;
         let mut installed = std::mem::take(&mut screen.installed_windows);
+        let mut opened = false;
         let mut reset_fx = Vec::new();
         let SubmodeScreen {
             actor,
@@ -233,6 +248,7 @@ impl World {
                 _ => None,
             }) {
                 let named = legaia_engine_field::field_submode_flag_window::installed_windows(desc);
+                opened = desc != hub::PANEL_SUBMENU_CONFIRM && named.iter().any(|&w| w > 3);
                 if descriptor_closes_all(desc) {
                     installed = named;
                 } else {
@@ -274,6 +290,18 @@ impl World {
             f
         });
         screen.installed_windows = installed;
+        if opened {
+            screen.slide.open();
+        }
+        if !closes {
+            screen.slide.step(frame_delta);
+        }
+        if let Some(sized) = frame.actions.iter().find_map(|a| match *a {
+            HubAction::SizePanel { height, top } => Some((height, top)),
+            _ => None,
+        }) {
+            screen.sized_panel = Some(sized);
+        }
 
         let retired = screen.actor.flags & ACTOR_RETIRE != 0;
         screen.frame = frame;
@@ -285,6 +313,7 @@ impl World {
         self.apply_submode_actions();
         self.paint_coin_entry_panel();
         self.step_art_notice_mark(frame_delta);
+        self.step_genesis_notice_mark(frame_delta);
         self.apply_soft_reset_effects(&reset_fx);
         if retired {
             self.field_vm.submode_screen.open = false;

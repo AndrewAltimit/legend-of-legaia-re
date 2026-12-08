@@ -206,18 +206,12 @@ impl PlayWindowApp {
     /// live cursor, blended between keyframes when its clip carries the blend
     /// gate, so the door is drawn mid-swing.
     ///
-    /// Returns `(baked_vram, baked_color, live_vram, live_color)` as
-    /// `(mesh index / uploaded mesh, model)` lists for the caller's draw pass.
-    #[allow(clippy::type_complexity)]
+    /// In PSX mode every prop is posed, resting or not, where the GTE puts its
+    /// corners ([`PosedPropFrame::placed`]).
     pub(in crate::window) fn posed_prop_frame_draws(
         &self,
         r: &legaia_engine_render::Renderer,
-    ) -> (
-        Vec<(usize, Mat4, Option<usize>)>,
-        Vec<(usize, Mat4, Option<usize>)>,
-        Vec<(UploadedVramMesh, Mat4, Option<usize>)>,
-        Vec<(UploadedColorMesh, Mat4, Option<usize>)>,
-    ) {
+    ) -> PosedPropFrames {
         // A script can move a posed prop's actor (`A3` seat, a `4C 42` lift)
         // like any placed object's; retail draws it at the actor
         // (`World::object_draw_displacements`). The object key also keys
@@ -225,6 +219,8 @@ impl PlayWindowApp {
         let moves = self.session.host.world.object_draw_displacements();
         let turns = self.session.host.world.object_draw_turn_matrices();
         let parked = self.session.host.world.hidden_object_records();
+        let place = self.exact_actor_place(r, true);
+        let mut gte = Vec::new();
         let mut baked_v = Vec::new();
         let mut baked_c = Vec::new();
         let mut live_v = Vec::new();
@@ -255,15 +251,19 @@ impl PlayWindowApp {
                 .props
                 .get(&p.anchor)
                 .map(|s| s.record);
-            let record = legaia_engine_scene::field_env::placed_object_key_of(record, p.cell);
+            let record = legaia_engine_scene::field_env::placed_object_key_of(record, p.key.cell);
             if record.is_some_and(|r| parked.contains(&r)) {
                 continue;
             }
+            let mut seat = p.model;
+            if place.is_some() {
+                seat.w_axis -= p.lift.extend(0.0);
+            }
             let base = match record.and_then(|r| turns.get(&r)) {
                 Some(t) => Mat4::from_cols_array(
-                    &legaia_engine_scene::field_env::turn_placed_model(&p.model.to_cols_array(), t),
+                    &legaia_engine_scene::field_env::turn_placed_model(&seat.to_cols_array(), t),
                 ),
-                None => p.model,
+                None => seat,
             };
             let model = match record.and_then(|r| moves.get(&r)) {
                 Some(d) => {
@@ -276,7 +276,7 @@ impl PlayWindowApp {
                 view_cells.as_ref(),
                 model.w_axis.x as i32,
                 model.w_axis.z as i32,
-                p.cull_radius,
+                p.key.cull_radius,
             ) {
                 continue;
             }
@@ -288,7 +288,8 @@ impl PlayWindowApp {
                 .bank
                 .pose_key(p.anchor)
                 .unwrap_or_default();
-            if key.is_rest() {
+            let mut placed = false;
+            if key.is_rest() && place.is_none() {
                 if let Some(i) = p.baked.vram {
                     // The copy shaded at this prop's rotation, when its mesh
                     // carries light-source rows.
@@ -296,10 +297,22 @@ impl PlayWindowApp {
                         Some(v) => v | LIT_VARIANT_TAG,
                         None => i,
                     };
-                    baked_v.push((i, model, record));
+                    baked_v.push(PosedPropFrame {
+                        mesh: i,
+                        model,
+                        record,
+                        key: p.key,
+                        placed,
+                    });
                 }
                 if let Some(i) = p.baked.color {
-                    baked_c.push((i, model, record));
+                    baked_c.push(PosedPropFrame {
+                        mesh: i,
+                        model,
+                        record,
+                        key: p.key,
+                        placed,
+                    });
                 }
                 continue;
             }
@@ -320,9 +333,19 @@ impl PlayWindowApp {
             ) else {
                 continue;
             };
+            placed = place
+                .as_ref()
+                .is_some_and(|at| at.bones_of_model_into(&model, &offsets, &mut gte));
+            let hook = |object: usize, v: [i16; 3]| -> [f32; 3] {
+                place
+                    .as_ref()
+                    .map_or([0.0; 3], |at| at.world(gte.get(object), v))
+            };
+            let hook: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]> =
+                if placed { Some(&hook) } else { None };
             if p.baked.vram.is_some() {
                 let (mut vmesh, posed_lit) =
-                    legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot_lit(tmd, raw, &offsets);
+                    legaia_tmd::mesh::tmd_to_vram_mesh_posed_placed(tmd, raw, &offsets, hook);
                 if let Some(light) = self.field_lit.light
                     && self
                         .field_lit
@@ -337,6 +360,10 @@ impl PlayWindowApp {
                         &posed_lit,
                         &light,
                         &legaia_engine_field::field_lit_mesh::rotation_from_matrix(m3),
+                    );
+                    legaia_engine_field::field_lit_mesh::tag_lit_rows(
+                        &mut vmesh.cba_tsb,
+                        &posed_lit,
                     );
                 }
                 if let Some(v) = self.cpu_vram_base.as_ref() {
@@ -354,11 +381,22 @@ impl PlayWindowApp {
                         &vmesh.indices,
                     )
                 {
-                    live_v.push((m, model, record));
+                    live_v.push(PosedPropFrame {
+                        mesh: m,
+                        model,
+                        record,
+                        key: p.key,
+                        placed,
+                    });
                 }
             }
             if p.baked.color.is_some() {
-                let mut cmesh = legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, &offsets);
+                let mut cmesh = match hook {
+                    Some(at) => {
+                        legaia_tmd::mesh::tmd_to_color_mesh_posed_with(tmd, raw, &offsets, at)
+                    }
+                    None => legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, &offsets),
+                };
                 legaia_render_kernels::scene_lighting::tag_emissive_color_mesh(raw, &mut cmesh);
                 if !cmesh.is_empty()
                     && let Ok(m) = r.upload_color_mesh_blended(
@@ -368,7 +406,13 @@ impl PlayWindowApp {
                         &cmesh.blend,
                     )
                 {
-                    live_c.push((m, model, record));
+                    live_c.push(PosedPropFrame {
+                        mesh: m,
+                        model,
+                        record,
+                        key: p.key,
+                        placed,
+                    });
                 }
             }
         }

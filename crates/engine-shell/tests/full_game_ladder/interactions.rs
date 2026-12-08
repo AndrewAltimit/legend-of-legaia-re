@@ -217,6 +217,9 @@ pub(super) fn interact_at(
     hits: &dyn Fn(&legaia_engine_core::world::World) -> bool,
     walked: bool,
 ) -> Run {
+    if pad_props() && continuous::PLAYS_ON.with(std::cell::Cell::get) {
+        step_out_of_corner(session, (nx, nz), hits);
+    }
     let (bx, bz) = player_xz(session);
     let mut last = Run::Released;
     // Whether the last seat tried was a placement, which is given back.
@@ -566,6 +569,51 @@ pub(super) enum Reach {
     Wiped(String),
 }
 
+/// Approaches [`pad_reach`] makes to one seat, each but the last cut short by a
+/// rolled encounter. `korb3`'s stone at (46, 23), reached on the step that
+/// rolled a fight, was leaned on through the lead-in from both its seats and
+/// placed (`examine_seat`, `examine_face`, `restore_xz`) on any stream that
+/// rolled there.
+const REACH_TRIES: usize = 4;
+
+/// Where walls stop all four straight steps, press the diagonals, the one
+/// toward `target` first, until one moves the player off the spot or `hits`
+/// holds. Whether one did.
+///
+/// The lattice has no way out of such a spot, so an examine begun there finds no
+/// seat but the one underfoot. `korb3`'s corridors run aslant, and (5760, 3008)
+/// is the tip of the one below the stone at (46, 23): a fight that rolled there
+/// left the next examine nothing but a placement.
+fn step_out_of_corner(
+    session: &mut NativeSession,
+    target: (i16, i16),
+    hits: &dyn Fn(&legaia_engine_core::world::World) -> bool,
+) -> bool {
+    let from @ (x, z) = player_xz(session);
+    if !walking(session) || (0..4).any(|d| !session.host.world.field_dir_blocked(x, z, d)) {
+        return false;
+    }
+    let mut diagonals = [(1i16, 1i16), (1, -1), (-1, 1), (-1, -1)];
+    diagonals.sort_by_key(|&(dx, dz)| {
+        let (gx, gz) = (i32::from(target.0 - x), i32::from(target.1 - z));
+        -(i32::from(dx) * gx + i32::from(dz) * gz)
+    });
+    for (dx, dz) in diagonals {
+        for _ in 0..16 {
+            let pad = pad_for_step(session, dx, dz);
+            session.host_pad(pad);
+            if session.tick().is_err() || hits(&session.host.world) || !walking(session) {
+                break;
+            }
+        }
+        session.host_pad(0);
+        if player_xz(session) != from {
+            return true;
+        }
+    }
+    false
+}
+
 /// Walk to seat tile `seat` with the pad, then lean toward `target` until
 /// `hits` holds: a press toward a solid body turns the player to face it
 /// and the collision stops the step, which is how a player lines up an
@@ -577,16 +625,28 @@ pub(super) fn pad_reach(
     target: (i16, i16),
     hits: &dyn Fn(&legaia_engine_core::world::World) -> bool,
 ) -> Reach {
-    match pad_walk(session, seat, &pad_avoid(session, Some(seat)), 0) {
-        Ok(Walk::Entered(s)) => return Reach::Entered(s),
-        Ok(Walk::Arrived) => {}
-        Err(e) if e.contains("party wiped") => return Reach::Wiped(e),
-        Err(e) => return Reach::Short(e.chars().take(160).collect()),
-    }
-    if !hits(&session.host.world)
-        && let Some(s) = pad_lean(session, |_| Some(target), 48, |s| hits(&s.host.world))
-    {
-        return Reach::Entered(s);
+    for _ in 0..REACH_TRIES {
+        match pad_walk(session, seat, &pad_avoid(session, Some(seat)), 0) {
+            Ok(Walk::Entered(s)) => return Reach::Entered(s),
+            Ok(Walk::Arrived) => {}
+            Err(e) if e.contains("party wiped") => return Reach::Wiped(e),
+            Err(e) => return Reach::Short(e.chars().take(160).collect()),
+        }
+        if !hits(&session.host.world)
+            && let Some(s) = pad_lean(session, |_| Some(target), 48, |s| hits(&s.host.world))
+        {
+            return Reach::Entered(s);
+        }
+        // An encounter that rolled on the walk's last step, or on the lean's,
+        // holds the player through its lead-in, and the lean moved nobody: the
+        // fight first, then the seat again.
+        match fight_rolled_encounter(session) {
+            Ok(true) => {}
+            Ok(false) => break,
+            Err(Run::Entered(s)) => return Reach::Entered(s),
+            Err(Run::Battle(e)) => return Reach::Wiped(e),
+            Err(r) => return Reach::Short(format!("{r:?}")),
+        }
     }
     session.host_pad(0);
     if walking(session) && hits(&session.host.world) {

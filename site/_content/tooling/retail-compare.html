@@ -625,12 +625,39 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>So the child for such a state runs with <code>LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux</code> (<code>PsxTexelRule::PcsxRedux</code>), and the score measures the engine, not the capture&rsquo;s rasteriser. A Mednafen capture matches the console&rsquo;s rule.</p>
   <p>Any other render mode is a capture at an integer scale <code>s</code> of the stage (engine row <code>s * y</code> is retail row <code>y</code>), whose top <code>224 * s</code> rows are box-filtered down by <code>s</code>. Those modes are the <a href="retail-compare-image.html#the-smoke-tier">smoke tier</a>, never the score.</p>
 
-  <h4 id="img-metric">Two numbers per state</h4>
+  <h4 id="img-metric">Four numbers per state</h4>
   <dl class="kv">
-    <dt><code>within</code> (the score)</dt><dd>the fraction of <code>8 &times; 8</code> blocks whose mean colour is within <code>24</code> of retail&rsquo;s on every channel</dd>
+    <dt><code>within</code> (the <code>image</code> score)</dt><dd>the fraction of <code>8 &times; 8</code> blocks whose mean colour is within <code>24</code> of retail&rsquo;s on every channel</dd>
+    <dt><code>exact</code></dt><dd>the fraction of pixels identical to retail&rsquo;s, compared as the 15-bit words the framebuffer holds</dd>
+    <dt><code>step</code></dt><dd>the fraction of pixels within one 5-bit step on every channel</dd>
     <dt><code>mae</code></dt><dd>mean absolute error per channel per pixel, in 8-bit units, for reference</dd>
   </dl>
-  <p>The score uses block means rather than pixels because, even at the native size, a per-pixel test would mostly score dither phase, a texel rounding on one capture&rsquo;s emulator and the last sub-pixel of an edge. A block test moves on a wrong camera, missing or extra geometry, wrong CLUTs and wrong overlays, and not on rasteriser noise.</p>
+  <div class="callout callout-limit" id="image-is-not-identical">
+    <p class="callout-title">An <code>image</code> of 1.000 is not an identical frame</p>
+    <p>It says that no block of the picture is visibly the wrong colour. A block test moves on a wrong camera, missing or extra geometry, wrong CLUTs and wrong overlays, which is what it is for: ranking states by what a player would notice. It does not move on a texture sampled a texel off, an edge a pixel out or a limb a pass early, and a frame can score 1.000 with half its pixels different. <code>exact</code> is the number that says identical.</p>
+  </div>
+
+  <h4 id="the-pixel-scores">The pixel scores have no noise to forgive</h4>
+  <p>A save state holds the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> and the frame, so retail&rsquo;s own packets can be drawn again under the rules of the GPU that drew them. Where the state still holds the displayed frame&rsquo;s table, that raster reproduces the frame to the last pixel on both emulators. So a pixel that differs is one of two things:</p>
+  <ul class="bullets">
+    <li><strong>the engine&rsquo;s</strong>: a vertex, a texel, a colour or a draw retail did not have;</li>
+    <li><strong>the seat&rsquo;s</strong>: the state is drawn a pass early or late, so a walking NPC, a scrolling fog sheet or a clip stands on another frame. Most battle states hold a later table than the frame on screen, and there the two cannot be told apart from the state alone.</li>
+  </ul>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th></th><th>Console (Mednafen)</th><th>PCSX-Redux software GPU</th></tr></thead>
+    <tbody>
+      <tr><td>Interpolated colour</td><td>rounded</td><td>truncated</td></tr>
+      <tr><td>Interpolated texel</td><td>rounded</td><td>truncated, at the pixel centre along the row</td></tr>
+      <tr><td>Gradients</td><td>12-bit quotients, truncated, stepped from one corner</td><td>16.16 down the left edge, then along the row</td></tr>
+      <tr><td>Flat textured quad</td><td>two triangles</td><td>one polygon walked along its outline</td></tr>
+      <tr><td>Dither table</td><td><code>-4..3</code></td><td><code>0..7</code></td></tr>
+      <tr><td>What dithers</td><td>Gouraud and texture-blended polygons</td><td>Gouraud polygons only</td></tr>
+      <tr><td>A textured semi-transparent foreground</td><td>dithered to 5 bits, then blended</td><td>blended in 8 bits, then dithered</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The report gives both scores per class and emulator. A high <code>step</code> under a low <code>exact</code> is colour arithmetic or a light level one unit off; a low <code>step</code> is texels or geometry out of place. The baseline keeps each frame&rsquo;s <code>exact</code> under <code>pixels</code> and the check fails on a fall of more than <code>0.002</code> (143 pixels), or of a single pixel from a frame that was identical.</p>
   <div class="callout callout-limit">
     <p class="callout-title">A fade is not scored</p>
     <p>A retail frame whose mean luma is below <code>8</code> is a fade and is not scored: a dark engine frame would match it and say nothing about the scene.</p>

@@ -21,6 +21,9 @@ impl<S: AudioSink> AudioDirector<S> {
     /// [`Self::tick_sfx_frame`] uses on a disc-free boot). Returns whether a
     /// voice keyed on.
     pub fn key_on_voice_attr(&mut self, attr: legaia_engine_audio::VoiceAttr) -> bool {
+        if self.undrawn {
+            return false;
+        }
         let slot = u8::try_from(attr.vab_id).unwrap_or(0);
         let Some(vab) = self
             .sfx_vabs
@@ -106,6 +109,9 @@ impl<S: AudioSink> AudioDirector<S> {
             ring_due: batch.ring.clone(),
             ..SfxFrameReport::default()
         };
+        if self.undrawn {
+            return report;
+        }
         // The queue is a `u16` because the battle cue space is - the action
         // SM's cast cues run to `0x20E` - while the SFX descriptor table is
         // `0x00..=0x63`. Truncating with `as u8` did not make an out-of-band
@@ -532,8 +538,12 @@ impl<S: AudioSink> AudioDirector<S> {
         self.sfx_in_battle = Some(in_battle);
         self.sfx_forced_slot = world.sfx_forced_slot();
         let mut ops = world.take_sfx_ring_ops();
-        if in_battle && ring_at_frame_end() {
-            // A harness seat for the cast channels (`scripts/ci/audio-pcm.py`'s
+        let drain = world.battle_ring_drain_vsyncs();
+        if in_battle && (ring_at_frame_end() || drain.is_some()) {
+            // On Mednafen's battle timing the engine prices where each pass
+            // drains (`World::battle_ring_drain_vsyncs`).
+            //
+            // Off it, a harness seat for the cast channels (`scripts/ci/audio-pcm.py`'s
             // `cast_steps`): retail's frame driver drains the ring at the
             // head of `FUN_80016B6C`, after the frame's work, so a battle cue
             // keys a frame step after the pass that pushed it (the settled
@@ -554,7 +564,8 @@ impl<S: AudioSink> AudioDirector<S> {
                     Some(cost) if ring_at_frame_cost() => {
                         (u64::from(cost) / HBLANKS_PER_VSYNC).clamp(1, step)
                     }
-                    _ => step,
+                    _ if ring_at_frame_end() => step,
+                    _ => drain.map_or(step, u64::from),
                 };
                 let due = now + hold;
                 self.ring_held.push((due, std::mem::take(&mut ops)));
@@ -691,6 +702,7 @@ impl<S: AudioSink> AudioDirector<S> {
                     .then_some((v as usize, (v - first) as u8))
             });
             match *op {
+                EmitterOp::Key { .. } if self.undrawn => {}
                 EmitterOp::Key { vol_l, vol_r, .. } => {
                     let voices: Vec<_> = voices.collect();
                     self.audio.with_spu(|spu| {
@@ -758,6 +770,7 @@ impl<S: AudioSink> AudioDirector<S> {
     pub fn tick_audio_frame(&mut self, configured_level: i32) -> SfxFrameReport {
         self.set_duck_reference(configured_level);
         self.tick_duck();
+        self.tick_xa_fade();
         self.tick_pack_deferred();
         // A scene switch's hold keeps the cue scheduler still, through the
         // frame it ends on: the next frame's routing restages the new scene's

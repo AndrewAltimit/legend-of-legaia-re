@@ -41,7 +41,7 @@ fn fresh_record() -> StatRecord {
         base_evasion: 20,
         base_spd: 35,
         base_int: 18,
-        equip: [0; 8],
+        equip: [0; 10],
     }
 }
 

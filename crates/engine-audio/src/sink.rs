@@ -208,6 +208,16 @@ pub trait AudioSink {
         });
     }
 
+    /// Set the active XA stream's gain (the scale [`Self::play_xa`] takes),
+    /// for a caller fading a line out. No-op with no stream.
+    fn set_xa_gain(&self, gain: u16) {
+        self.with_core(|s| {
+            if let Some(x) = s.xa.as_mut() {
+                x.gain = gain;
+            }
+        });
+    }
+
     /// `true` while an XA stream is attached and not yet exhausted.
     fn xa_active(&self) -> bool {
         self.with_core(|s| s.xa.as_ref().is_some_and(|x| !x.is_done()))

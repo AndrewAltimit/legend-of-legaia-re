@@ -461,8 +461,9 @@ the host's events in the lobby for this.
 Offline, `Tab` opens the Multiplayer screen: host on a port (Left / Right,
 or Cross to type one), or join by address, room code and name, each typed
 after Cross on its row and kept with Enter. The launcher's **Play online**
-button starts the game with that screen open (`play-window
---multiplayer`). The browser page joins from its Online panel; it cannot
+button (`play-window --multiplayer`) starts the game at the title, which says
+to start or continue a game; the screen opens once the player has a field to
+walk, past a New Game's opening. The browser page joins from its Online panel; it cannot
 host.
 
 ## Party night

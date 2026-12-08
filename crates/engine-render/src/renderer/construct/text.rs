@@ -6,7 +6,7 @@ use super::*;
 /// The text pipelines, the atlas layout + sampler, and the quad buffers.
 pub(super) struct TextParts {
     /// The alpha pipeline, indexed by `UI_QUANTIZE` (`[smooth, retail]`).
-    pub(super) pipeline: [wgpu::RenderPipeline; 2],
+    pub(super) pipeline: [[wgpu::RenderPipeline; 3]; 2],
     /// The per-ABR pipelines, indexed the same way.
     pub(super) blend_pipelines: [[[wgpu::RenderPipeline; 4]; 3]; 2],
     pub(super) atlas_bgl: wgpu::BindGroupLayout,
@@ -131,13 +131,15 @@ pub(super) fn build_text_overlay(
                 cache: None,
             })
         };
-    let text_pipeline: [wgpu::RenderPipeline; 2] = std::array::from_fn(|q| {
-        pipeline_for(
-            &consts(q, 0)[..1],
-            "fs_main",
-            wgpu::BlendState::ALPHA_BLENDING,
-            "legaia text pipeline",
-        )
+    let text_pipeline: [[wgpu::RenderPipeline; 3]; 2] = std::array::from_fn(|q| {
+        std::array::from_fn(|rule| {
+            pipeline_for(
+                &consts(q, rule),
+                "fs_main",
+                wgpu::BlendState::ALPHA_BLENDING,
+                "legaia text pipeline",
+            )
+        })
     });
     // The same quads through a PSX semi-transparency equation, one
     // pipeline per ABR mode (`OverlayBlendSpan`) and per blend rule (off PSX

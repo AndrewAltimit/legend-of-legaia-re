@@ -2,7 +2,7 @@
 
 use crate::{Tmd, legaia_prims};
 
-use super::{pack_tsb_semi, rot_zyx};
+use super::{fill_blend_word, rot_zyx};
 
 /// A flat / gouraud, **untextured** mesh: per-vertex position + RGB colour,
 /// no UVs or VRAM lookup. Built from a TMD's `F*`/`G*` primitives for the
@@ -110,7 +110,7 @@ pub fn tmd_to_color_mesh_with_object_ids(tmd: &Tmd, buf: &[u8]) -> (ColorMesh, V
             if desc.is_none_or(|d| d.packet_shape.is_textured()) {
                 continue;
             }
-            let blend_word = pack_tsb_semi(0, g.header.abe());
+            let blend_word = fill_blend_word(g.header.abe(), desc);
             for prim in &g.prims {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
@@ -213,7 +213,7 @@ fn tmd_to_color_mesh_posed_placed(
             if desc.is_none_or(|d| d.packet_shape.is_textured()) {
                 continue;
             }
-            let blend_word = pack_tsb_semi(0, g.header.abe());
+            let blend_word = fill_blend_word(g.header.abe(), desc);
             for prim in &g.prims {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {

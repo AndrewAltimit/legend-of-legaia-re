@@ -16,6 +16,7 @@ mod entry_seat;
 mod field_scene;
 mod fmv_handoff;
 mod tick;
+pub(crate) use tick::{BattleReturnBgm, DoorBgmClose, DoorBgmCloseStep};
 mod walk_on_triggers;
 mod world_map_scene;
 

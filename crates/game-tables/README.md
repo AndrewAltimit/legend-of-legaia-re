@@ -19,6 +19,7 @@ crate depends on that one and never the reverse.
   `equip_stats`, `accessory_passive`, `steal_table`.
 - **Spells** (`SCUS_942.54`) - `spell_names`.
 - **Progression** (`SCUS_942.54`) - `level_up_tables`, `new_game`,
+  `starting_level` (a New Game's party at a level past 1, off both),
   `victory_pose`.
 - **Battle overlay tables** (PROT 0898) - `move_power` (per-move power +
   behaviour, [`move-power.md`](../../docs/formats/move-power.md)),

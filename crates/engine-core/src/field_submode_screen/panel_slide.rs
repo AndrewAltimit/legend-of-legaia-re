@@ -1,0 +1,106 @@
+//! The slide of a submode screen's panel windows.
+//!
+//! A panel descriptor's open (`FUN_801E9B3C` op `1`, `FUN_80032434` then
+//! `FUN_800357FC`) creates the window on its park (record `+0x10` / `+0x12`)
+//! and slides it to its home (`+0x08` / `+0x0A`) over the record's `+0x14`
+//! frames, `0x0C` on every record; a close (`FUN_80035A4C`) carries it back.
+//! The walk `FUN_80031D00` steps the slide by the frame step and leaves the
+//! count of windows still moving in `_DAT_8007BB80`, which every handler
+//! tests before its pad and the two close ticks test before they hand the
+//! screen back.
+//!
+//! REF: FUN_80031AE4, FUN_80031D00, FUN_80032434, FUN_800357FC, FUN_80035A4C
+
+use super::*;
+
+/// Frames a panel window slides for (record `+0x14`).
+pub const PANEL_SLIDE_FRAMES: i32 = 0x0C;
+
+/// Where the windows of the installed panel stand on their slide.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PanelSlide {
+    /// `Some` while a window moves: the frames spent, and whether it closes.
+    moving: Option<(i32, bool)>,
+    /// The windows a close is carrying out.
+    closing: Vec<usize>,
+}
+
+impl PanelSlide {
+    /// `_DAT_8007BB80`, as the last walk left it.
+    pub fn latched(&self) -> bool {
+        self.moving.is_some()
+    }
+
+    /// A descriptor opened a window: it starts on its park.
+    pub(super) fn open(&mut self) {
+        self.closing.clear();
+        self.moving = Some((0, false));
+    }
+
+    /// `FUN_80035A4C` over `windows`: a still window starts from frame `0`,
+    /// one still opening runs its slide back.
+    pub(super) fn close(&mut self, windows: Vec<usize>) {
+        if windows.is_empty() || matches!(self.moving, Some((_, true))) {
+            return;
+        }
+        let at = match self.moving {
+            Some((p, false)) => PANEL_SLIDE_FRAMES - p,
+            _ => 0,
+        };
+        self.moving = Some((at, true));
+        self.closing = windows;
+    }
+
+    /// One walk of the window list.
+    pub(super) fn step(&mut self, frame_delta: u8) {
+        if let Some((p, closing)) = self.moving.as_mut() {
+            *p += i32::from(frame_delta);
+            if *p >= PANEL_SLIDE_FRAMES {
+                if *closing {
+                    self.closing.clear();
+                }
+                self.moving = None;
+            }
+        }
+    }
+
+    /// How far window `idx` stands from its home, on a slide from `park`
+    /// `(dx, dy)` away. `None` when it is not up.
+    fn offset(&self, installed: &[usize], idx: usize, park: (i32, i32)) -> Option<(i32, i32)> {
+        let at = |left: i32| {
+            (
+                park.0 * left / PANEL_SLIDE_FRAMES,
+                park.1 * left / PANEL_SLIDE_FRAMES,
+            )
+        };
+        if self.closing.contains(&idx) {
+            return self.moving.map(|(p, _)| at(p));
+        }
+        installed.contains(&idx).then(|| match self.moving {
+            Some((p, false)) => at(PANEL_SLIDE_FRAMES - p),
+            _ => (0, 0),
+        })
+    }
+}
+
+impl SubmodeScreen {
+    /// The offset from home of panel window `idx` while it is up, opening or
+    /// closing. `park` is its record's park less its home.
+    pub(super) fn panel_window_offset(&self, idx: usize, park: (i32, i32)) -> Option<(i32, i32)> {
+        self.open
+            .then(|| self.slide.offset(&self.installed_windows, idx, park))
+            .flatten()
+    }
+}
+
+impl World {
+    /// Tick the screen, pad up, until its windows stand still: what a test
+    /// or a probe waits out before it presses.
+    pub fn settle_submode_slide(&mut self) {
+        self.input.set_pad(0);
+        self.tick_submode_screen(1);
+        while self.field_vm.submode_screen.slide.latched() {
+            self.tick_submode_screen(1);
+        }
+    }
+}

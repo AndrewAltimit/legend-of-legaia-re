@@ -9,7 +9,7 @@ fn record() -> StatRecord {
         base_evasion: 30,
         base_spd: 40,
         base_int: 25,
-        equip: [1, 2, 0, 0, 0, 0, 0, 0],
+        equip: worn_from_record([1, 2, 0, 0, 0, 0, 0, 0]),
     }
 }
 
@@ -31,7 +31,7 @@ fn armor(udf: i16, ldf: i16) -> ItemModifier {
 #[test]
 fn empty_equip_returns_base_stats() {
     let mut r = record();
-    r.equip = [0; 8];
+    r.equip = [0; 10];
     let table = EquipmentTable::new();
     let s = compute_battle_stats_default(&r, &table, &[]);
     assert_eq!(s.atk, 100);
@@ -203,7 +203,7 @@ fn passive_boost_is_percent_of_base_and_composes_with_equipment() {
     t.set(0xC6, weapon(40));
     let mut r = record();
     r.base_attack = 103; // 103 / 5 = 20 (truncating)
-    r.equip = [0xC6, 0, 0, 0, 0, 0, 0, 0];
+    r.equip = worn_from_record([0xC6, 0, 0, 0, 0, 0, 0, 0]);
     let s = compute_battle_stats_with_passives(&r, &t, &passives, &[], &StatusModifiers::default());
     // 103 (base) + 40 (flat equipment) + 103/5 = 163, NOT (143)/5.
     assert_eq!(s.atk, 163);
@@ -219,7 +219,7 @@ fn passive_division_truncates_like_retail() {
     let passives = AccessoryPassives::from_entries([(0xC9, 0x07)], []);
     let mut r = record();
     r.base_udf = 49;
-    r.equip = [0xC9, 0, 0, 0, 0, 0, 0, 0];
+    r.equip = worn_from_record([0xC9, 0, 0, 0, 0, 0, 0, 0]);
     let s = compute_battle_stats_with_passives(
         &r,
         &EquipmentTable::new(),
@@ -238,7 +238,7 @@ fn passive_dual_defense_boost_applies_both_lines() {
     let mut r = record();
     r.base_udf = 50;
     r.base_ldf = 60;
-    r.equip = [0, 0, 0, 0, 0, 0, 0, 0xC9];
+    r.equip = worn_from_record([0, 0, 0, 0, 0, 0, 0, 0xC9]);
     let s = compute_battle_stats_with_passives(
         &r,
         &EquipmentTable::new(),
@@ -258,7 +258,7 @@ fn agility_passive_feeds_both_acc_and_eva_with_retail_cap() {
     let mut r = record();
     r.base_accuracy = 250;
     r.base_evasion = 250;
-    r.equip = [0xCC, 0, 0, 0, 0, 0, 0, 0];
+    r.equip = worn_from_record([0xCC, 0, 0, 0, 0, 0, 0, 0]);
     let s = compute_battle_stats_with_passives(
         &r,
         &EquipmentTable::new(),
@@ -277,7 +277,7 @@ fn passive_boost_caps_stat_lines_at_999() {
     let passives = AccessoryPassives::from_entries([(0xC6, 0x06)], []);
     let mut r = record();
     r.base_attack = 990;
-    r.equip = [0xC6, 0, 0, 0, 0, 0, 0, 0];
+    r.equip = worn_from_record([0xC6, 0, 0, 0, 0, 0, 0, 0]);
     let s = compute_battle_stats_with_passives(
         &r,
         &EquipmentTable::new(),
@@ -296,7 +296,7 @@ fn mp_saver_passive_sets_ability_bit_without_stat_change() {
     // point-of-use flag, no aggregator stat change.
     let passives = AccessoryPassives::from_entries([(0xC5, 0x05)], []);
     let mut r = record();
-    r.equip = [0, 0, 0, 0, 0, 0, 0, 0xC5];
+    r.equip = worn_from_record([0, 0, 0, 0, 0, 0, 0, 0xC5]);
     let s = compute_battle_stats_with_passives(
         &r,
         &EquipmentTable::new(),

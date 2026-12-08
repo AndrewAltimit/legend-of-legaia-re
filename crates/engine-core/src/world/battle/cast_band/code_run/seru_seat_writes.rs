@@ -50,6 +50,7 @@ impl World {
         let release = std::mem::take(&mut self.casting.module_cam.creature_loop_release);
         let rearm = std::mem::take(&mut self.casting.module_cam.creature_loop_arm);
         let seek = self.casting.module_cam.creature_seek.take();
+        let radius = self.casting.module_cam.creature_radius.take();
         let rate = self.casting.module_cam.creature_rate.take();
         let impact = self.casting.module_cam.creature_impact.take();
         let tint = self.casting.module_cam.creature_tint.take();
@@ -86,6 +87,9 @@ impl World {
             if let Some(p) = a.battle_animation.as_mut() {
                 p.set_loop_timer(0xFF0);
             }
+        }
+        if let Some(r) = radius {
+            a.battle.render_radius = Some(r);
         }
         // A cursor store on the creature's node (PROT 0928's `0xF0`).
         if let Some(c) = seek

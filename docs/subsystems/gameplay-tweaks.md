@@ -52,7 +52,7 @@ Classes:
 | `--monster-stats`, `--move-power`, `--element-affinity`, `--spell-cost`, `--equip-bonus`, `--equip-mask`, `--weapon-specialty`, `--swing-cost`, `--equip-owner` | (c) | Randomized or hand-set records the engine reads. |
 | `--arts`, `--arts-power`, `--super-art-power`, `--arts-ap-grant`, `--arts-ap-cost` | (c) | Per-art record edits. |
 | `--fishing-price`, `--earth-egg-price` | (c) | Script and table literals the engine reads. |
-| `--starting-items` and the starting-bag toggles, `--start-with`, `--all-warps`, `--starting-level` | (c) | New-game template and opening-scene script edits. |
+| `--starting-items` and the starting-bag toggles, `--start-with`, `--all-warps`, `--starting-level` | (c) | New-game template and opening-scene script edits. The New Game rules screen offers them for a run ([`run-rules.md`](run-rules.md#the-start-of-the-run)). |
 | `--unused-enemies`, `--unused-items`, `--custom-items` | (c) | Content the disc carries or gains. |
 | `--super-arts-pack`, `--delilas-challenge`, `--delilas-party` and its `--delilas-*` modes | (c) | Content mods: new arts, a course, a party swap. |
 | Texture replacement, custom monster models, translation packs | (c) | Asset and text replacement. |
@@ -135,6 +135,8 @@ Before each frame of the HP-readout ramp (`World::tick_battle_hp_bars`, retail `
 The resting value is live HP less the melee combo total still banked on the slot (`actor[+0x00]`): `FUN_801EC3E4` adds each hit to both the bank and the readout accumulator (`0x801EDB34..0x801EDB58`) but writes live HP once, at the combo's end (`0x801EEA10..0x801EEA3C`), so mid-combo retail's readout sits below live HP with nothing pending. Re-seeding restores `display - pending == live - banked`, the ramp counts the readout to rest, and state `0x51`'s settle check opens.
 
 Retail re-syncs only on a poison or regen tick (`FUN_801E752C`); without one, every party-targeted action parks in `0x51` for good ([battle-action-exit-gates](battle-action-exit-gates.md#softlock-class-the-absorbing-readout)). Monster slots are untouched: their readout settles in one frame and the gate never waits on it. Measured against live HP alone, the guard would count the readout back up between a multi-hit attack's hits, so it would roll down, up and down again.
+
+The guard also caps the accumulator at the figure the readout shows. Retail's melee seed caps it there (`0x801EDB70`); its cast appliers clamp the damage against live HP and add the whole of it (Doomsday, PROT 0965: `0x801F77D8..0x801F7814`). A lethal cast on a seat whose readout already sits below live HP therefore drains the halfword through zero, and the bar reads `65529`. No monster reaches this with its own casts; a fight that hands a cast to another caster can. Live HP is floored at zero in both modes, so nothing past the readout (the menu, a save, a revive) sees the wrap.
 
 ### Stoned foes keep their size
 

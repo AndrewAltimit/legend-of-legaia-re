@@ -187,6 +187,14 @@ impl World {
         let state = self.battle_ctx.action_state;
         let up = (S::SpiritArtsEntry.as_byte()..=S::DoneCleanup.as_byte()).contains(&state)
             || (state == S::DoneFadeDown.as_byte() && self.battle_ctx.done_ui_torn_down == 0);
+        // A gauge-extension item (Fury Boost) raises the same pair as its
+        // `0x3E` leaves (`0x801E3F04..0x801E3F10`) and bumps the same teardown
+        // latch, which the seed clears. `0x40` zeroes the category on its way
+        // out, so the latch is what tells its Done band apart.
+        let item_raise = self.battle_ctx.spirit_action_count != 0
+            && ((S::SpiritFireDamage.as_byte()..=S::DoneCleanup.as_byte()).contains(&state)
+                || state == S::DoneFadeDown.as_byte() && self.battle_ctx.done_ui_torn_down == 0);
+        let up = up || item_raise;
         // Past the teardown the pair rides its closing glide
         // (`FUN_801D8DE8(0x0F, 1)` / `(0x52, 1)` at `0x801E61DC..0x801E61E8`)
         // until the next seed's handle-list reset.
@@ -203,8 +211,10 @@ impl World {
             return None;
         }
         let actor = self.actors.get(usize::from(slot))?;
-        if actor.battle.action_category
-            != legaia_engine_battle_vm::battle_action::ActionCategory::Spirit.as_byte()
+        if !item_raise
+            && closing.is_none()
+            && actor.battle.action_category
+                != legaia_engine_battle_vm::battle_action::ActionCategory::Spirit.as_byte()
         {
             return None;
         }

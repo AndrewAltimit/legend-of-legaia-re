@@ -254,3 +254,52 @@ fn a_committed_items_cue_group_reaches_the_world_spawn_and_sfx_sinks() {
         site.actor_state
     );
 }
+
+/// The Power Elixir's crystals run on the expander's own tint: it stores
+/// level `0x800` and the body's red over the colour word the part's program
+/// set when the seater ran it (`0x801E2484..0x801E2494`). A recording reads
+/// `0x890000FF` at `1232` on the part's first pass, one `816` step in.
+#[test]
+fn an_elixirs_tint_stands_over_its_parts_own_colour() {
+    let Some(dir) = extracted() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ incomplete");
+        return;
+    };
+    let overlay = overlay_0898(&dir);
+    let scus = std::fs::read(dir.join("SCUS_942.54")).expect("read SCUS");
+    let items = legaia_game_tables::item_effect::ItemEffectTable::from_scus(&scus)
+        .expect("item-effect table");
+    let mut world = World::new();
+    world.tables.move_power = Some(MovePowerCatalog::from_overlay_0898(&overlay).expect("catalog"));
+    world.tables.move_power_overlay = Some(Arc::from(overlay.as_slice()));
+    world.set_item_effects(items);
+    world.party.party_count = 1;
+    for a in world.actors.iter_mut().take(2) {
+        a.battle.liveness = 100;
+        a.battle.hp = 100;
+        a.battle.max_hp = 100;
+    }
+    world.actors[0].battle.action_category = ActionCategory::Item.as_byte();
+    world.actors[0].battle.params[0] = 0x8B;
+    world.battle_ctx.action_state = ActionState::SpiritPreArm.as_byte();
+    for _ in 0..0x60 {
+        if world.battle_ctx.action_state == ActionState::SpiritPostDamage.as_byte() {
+            break;
+        }
+        if world.battle_ctx.action_state == ActionState::SpiritWait.as_byte() {
+            world.actors[0].battle.current_anim = world.actors[0].battle.queued_anim;
+        } else if world.battle_ctx.action_state == ActionState::SpiritFire.as_byte() {
+            world.actors[0].battle.current_anim = 0;
+        }
+        world.step_battle();
+    }
+    world.seat_run_battle_fx();
+    let part = &world
+        .casting
+        .active_action_fx
+        .last()
+        .expect("the elixir's cue spawns a part")
+        .parts[0];
+    assert_eq!(part.state.field_74, 0x8900_00FF);
+    assert!(part.state.field_78 <= 0x800, "{:#x}", part.state.field_78);
+}

@@ -50,19 +50,54 @@ pub(crate) struct PosedPropDraw {
     /// The placement's footprint-anchor tile - its key into
     /// `PlayWindowApp::field_prop_anims`.
     pub anchor: (u8, u8),
-    /// The placement's own cell: with its record, the key its actor's state
-    /// is found under (`field_env::placed_object_key_of`).
-    pub cell: (u8, u8),
+    /// The placement's own cell - with its record, the key its actor's state
+    /// is found under (`field_env::placed_object_key_of`) - and its record's
+    /// draw words: the cull radius (`+0x1E`, the actor's `+0x58`) for the
+    /// placed-object actor cull, and the farthest-corner flag.
+    pub key: legaia_engine_scene::field_view_window::CellKey,
     /// The clip id the prop's bind names (ANM record `anim_id - 1`).
     pub anim_id: u8,
-    /// World model matrix.
+    /// World model matrix, the coplanar lift folded into its translation.
     pub model: Mat4,
+    /// That lift, which a PSX-mode frame takes back out: it sorts primitives
+    /// by their links, and the lift would move the corners.
+    pub lift: Vec3,
     /// The baked frame-0 rest meshes + the raw TMD to re-pose from.
     pub baked: PosedMesh,
-    /// The record's `+0x1E` cull radius (the actor's `+0x58`), for the
-    /// placed-object actor cull.
-    pub cull_radius: u8,
 }
+
+/// One posed prop's draw this frame.
+pub(crate) struct PosedPropFrame<M> {
+    pub mesh: M,
+    /// Its model matrix; a `placed` mesh's corners already stand in the world.
+    pub model: Mat4,
+    /// Its object key and record words.
+    pub record: Option<usize>,
+    pub key: legaia_engine_scene::field_view_window::CellKey,
+    /// The corners stand where the GTE puts them (PSX mode), so the mesh
+    /// draws through the camera alone.
+    pub placed: bool,
+}
+
+impl<M> PosedPropFrame<M> {
+    /// The matrix that takes the mesh's corners to the world.
+    pub fn mesh_model(&self) -> Mat4 {
+        if self.placed {
+            Mat4::IDENTITY
+        } else {
+            self.model
+        }
+    }
+}
+
+/// The frame's posed props: baked textured / colour halves by mesh index, then
+/// the ones posed this frame.
+pub(crate) type PosedPropFrames = (
+    Vec<PosedPropFrame<usize>>,
+    Vec<PosedPropFrame<usize>>,
+    Vec<PosedPropFrame<UploadedVramMesh>>,
+    Vec<PosedPropFrame<UploadedColorMesh>>,
+);
 
 pub(super) use legaia_engine_session::battle_vram::BattleMemberFace;
 
@@ -247,6 +282,12 @@ pub(in crate::window) const STARTUP_HINT_DURATION: std::time::Duration =
 /// keys those buttons are on now.
 pub(in crate::window) fn startup_hint_line(cross: &str, circle: &str) -> String {
     format!("{cross}: confirm  {circle}: back  F12: settings  Esc twice: quit")
+}
+
+/// The title's line after the launcher's *Play online*: what opens the
+/// Multiplayer screen. `cross` is the key or button Cross is on.
+pub(in crate::window) fn online_hint_line(cross: &str) -> String {
+    format!("{cross}: start or continue a game, then go online")
 }
 
 /// [`startup_hint_line`] while a controller was pressed last: its own
@@ -1097,6 +1138,9 @@ pub(super) struct PlayWindowApp {
     pub(super) window_launch: crate::window::WindowLaunch,
     /// Alt held (`ModifiersChanged`), for the Alt+Enter fullscreen toggle.
     pub(super) alt_held: bool,
+    /// Shift held (`ModifiersChanged`), for the `F12` panel's `Shift+Tab`
+    /// and `Shift+Delete`.
+    pub(super) shift_held: bool,
     /// The fullscreen key's leading edge (a held key repeats).
     pub(super) fullscreen_key_held: bool,
     /// The occlusion fade's **visibility gate**: the static scene's
@@ -1169,6 +1213,13 @@ pub(super) struct PlayWindowApp {
     /// within [`QUIT_CONFIRM_WINDOW`] quits, and the HUD shows the prompt
     /// meanwhile.
     pub(super) quit_prompt: Option<std::time::Instant>,
+    /// The launcher started this game and waits for it
+    /// ([`crate::launcher::FROM_LAUNCHER_ENV`]): the quit prompt and the
+    /// Tools page offer the way back.
+    pub(super) from_launcher: bool,
+    /// Leave for the launcher: the loop ends at its next turn and the
+    /// process with `BACK_TO_LAUNCHER_EXIT`.
+    pub(super) to_launcher: bool,
     /// When the window was last asked to close during a game without
     /// closing (`PlayWindowApp::close_press`): a second request within
     /// [`QUIT_CONFIRM_WINDOW`] closes, and the HUD shows the prompt.
@@ -1190,12 +1241,17 @@ pub(super) struct PlayWindowApp {
     pub(super) hotkey_help: bool,
     /// Which page of that panel is up.
     pub(super) panel_page: super::settings_panel::PanelPage,
+    /// How wide the picked row's `< value >` was drawn, in stage pixels, 0
+    /// with none: where `window::panel_mouse` finds its two arrows.
+    pub(super) panel_value_w: std::cell::Cell<i32>,
+    /// The part of a wheel step that has not moved the panel's list yet.
+    pub(super) panel_wheel_rest: f32,
     /// The settings page's row cursor.
     pub(super) settings_cursor: usize,
     /// The shared launch switch set as the launch applied it
     /// (`run::apply_launch_toggles`), kept so the settings page's
-    /// *Original game only* row re-applies it with retail flipped, as the
-    /// play page's Original game only box does. `None` until the launch sets it.
+    /// *No enhancements* row re-applies it with retail flipped, as the
+    /// play page's No enhancements box does. `None` until the launch sets it.
     pub(super) launch_switches: Option<legaia_engine_session::session_switches::SessionSwitches>,
     /// The settings page's first shown row: it scrolls once it holds more
     /// rows than its plate ([`super::settings_panel::SETTINGS_SHOWN`]).

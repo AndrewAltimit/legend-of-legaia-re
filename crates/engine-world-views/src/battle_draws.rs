@@ -78,6 +78,45 @@ pub fn battle_ground_shadow(
     actor_idx: usize,
     plan: &BattleActorDrawPlan,
 ) -> Option<legaia_engine_effects::effect_ribbon::RibbonDraw> {
+    let scale = world
+        .actors
+        .get(actor_idx)
+        .and_then(|a| a.battle.render_scale)
+        .map_or(0x1000, i32::from);
+    ground_shadow_scaled(world, actor_idx, plan, scale)
+}
+
+/// [`battle_ground_shadow`] for a PSX-mode draw: the disc at its authored
+/// radius and the GTE state the shadow section loads for it, the body's own
+/// matrix (camera, angles, render scale) with the translation taken twice
+/// through `MVMVA` - the root with its height zeroed through the camera
+/// (`FUN_8003D344` at `0x80049058`), then the pose's centroid through the
+/// body's matrix (`0x80049104`). The floor lift is the clean frame's depth
+/// test's and stays out. `None` for a body with no clip, which the caller
+/// draws as [`battle_ground_shadow`] places it.
+// PORT: FUN_80048A08 (`0x80049034..0x80049140`, the shadow's matrix)
+pub fn battle_ground_shadow_gte(
+    world: &World,
+    actor_idx: usize,
+    plan: &BattleActorDrawPlan,
+    place: &legaia_render_kernels::gte::ActorGtePlace,
+) -> Option<(
+    legaia_engine_effects::effect_ribbon::RibbonDraw,
+    legaia_render_kernels::gte::ActorGteBone,
+)> {
+    let ([x, _, z], angles, scale) = battle_body_gte_inputs(world, actor_idx)?;
+    let (cx, cz) = world.battle_draw_shadow_centroid(actor_idx)?;
+    let draw = ground_shadow_scaled(world, actor_idx, plan, 0x1000)?;
+    let bones = place.bones_at([x, 0.0, z], angles, scale, &[([cx, 0, cz], [0; 3])]);
+    Some((draw, bones[0]))
+}
+
+fn ground_shadow_scaled(
+    world: &World,
+    actor_idx: usize,
+    plan: &BattleActorDrawPlan,
+    scale: i32,
+) -> Option<legaia_engine_effects::effect_ribbon::RibbonDraw> {
     if world.mode != SceneMode::Battle || !plan.drawn {
         return None;
     }
@@ -120,7 +159,6 @@ pub fn battle_ground_shadow(
     // (`0x80049084..0x800490AC`) with only its translation replaced, so a
     // row a module shrinks casts a shrunk disc - Terra's and Meta's
     // half-size row (`+0x72 = 0x800`, `+0x58` halved too) a quarter of it.
-    let scale = i32::from(actor.battle.render_scale.unwrap_or(0x1000));
     let scaled = |v: i16| ((i32::from(v) * scale) >> 12) as i16;
     let mesh = legaia_engine_effects::effect_default_arm::ground_shadow_mesh(
         shadow.inner,
@@ -324,12 +362,34 @@ pub fn battle_ground_shadows(
     world: &World,
     plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
 ) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
+    battle_ground_shadows_at(world, plan_of, None)
+        .into_iter()
+        .map(|(d, _)| d)
+        .collect()
+}
+
+/// [`battle_ground_shadows`], each on the GTE's own state where `place` is the
+/// frame's PSX-mode camera ([`battle_ground_shadow_gte`]).
+pub fn battle_ground_shadows_at(
+    world: &World,
+    plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
+    place: Option<&legaia_render_kernels::gte::ActorGtePlace>,
+) -> Vec<(
+    legaia_engine_effects::effect_ribbon::RibbonDraw,
+    Option<legaia_render_kernels::gte::ActorGteBone>,
+)> {
     if world.mode != SceneMode::Battle {
         return Vec::new();
     }
     (0..world.actors.len())
         .filter(|&i| world.actors[i].active)
-        .filter_map(|i| battle_ground_shadow(world, i, &plan_of(i)?))
+        .filter_map(|i| {
+            let plan = plan_of(i)?;
+            place
+                .and_then(|g| battle_ground_shadow_gte(world, i, &plan, g))
+                .map(|(d, b)| (d, Some(b)))
+                .or_else(|| Some((battle_ground_shadow(world, i, &plan)?, None)))
+        })
         .collect()
 }
 

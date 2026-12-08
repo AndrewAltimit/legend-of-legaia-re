@@ -1,9 +1,6 @@
 //! The tile shatter's projection: the intro GTE frame, the corner table and the per-tile quad emit.
 
-use crate::gte::{
-    GteMat3, GteVec3, ScreenXY, avsz4_with_scale, gte_divide, gte_persp_term, nclip, psx_cos,
-    psx_sin,
-};
+use crate::gte::{GteMat3, GteVec3, ScreenXY, avsz4_with_scale, gte_divide, gte_persp_term, nclip};
 use crate::screen_prim::{ScreenPrim, ScreenQuad};
 
 // ---------------------------------------------------------------------------
@@ -75,29 +72,11 @@ pub fn parse_tile_corner_table(as_loaded: &[u8], base_va: u32) -> Option<[i32; 4
 ///
 /// PORT: FUN_80026988
 pub fn euler_rot_psx(angles: (i16, i16, i16)) -> GteMat3 {
-    let ang = |a: i16| (a as u16) & 0xFFF;
-    let (cx, sx) = (psx_cos(ang(angles.0)), psx_sin(ang(angles.0)));
-    let (cy, sy) = (psx_cos(ang(angles.1)), psx_sin(ang(angles.1)));
-    let (cz, sz) = (psx_cos(ang(angles.2)), psx_sin(ang(angles.2)));
-    let q = |v: i32| v >> 12;
-    // The two shared two-step products (`iVar3` / `iVar2` in the decomp).
-    let a = q(cz * -sy);
-    let b = q(sz * -sy);
-    let e = |v: i32| v.clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+    let e = legaia_engine_camera::psx_camera::euler_q12(
+        [angles.0, angles.1, angles.2].map(|a| i32::from(a) & 0xFFF),
+    );
     GteMat3 {
-        m: [
-            [e(q(cz * cy)), e(q(-(sz * cy))), e(sy)],
-            [
-                e(q(sz * cx) - q(a * sx)),
-                e(q(cz * cx) + q(b * sx)),
-                e(q(-(cy * sx))),
-            ],
-            [
-                e(q(sz * sx) + q(a * cx)),
-                e(q(cz * sx) - q(b * cx)),
-                e(q(cy * cx)),
-            ],
-        ],
+        m: e.map(|r| r.map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16)),
     }
 }
 

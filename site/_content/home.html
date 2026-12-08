@@ -348,18 +348,26 @@
 
 <section class="doc-section" id="understand">
   <div class="group">
-    <div class="group-head"><h2>Read how it works</h2><span class="rule"></span><span class="count">docs zone</span></div>
+    <div class="group-head"><h2>Read how it works</h2><span class="rule"></span><span class="count">guides and technical docs</span></div>
     <p>The project runs on two tracks that feed each other. <strong>Preservation</strong> gets every
     asset off the disc and writes down each file format, with every claim traced back to the game's
     own code. <strong>Reimplementation</strong> is a from-scratch rewrite of the engine in Rust, built
     from those documents rather than from Sony's executable - so it can run the game faithfully and
     also go beyond it (dynamic lighting, see-through walls, VR) with the retail look one toggle away.
-    The docs below are the shared ground truth for both.</p>
+    The technical docs are the shared ground truth for both; the guides need no programming.</p>
     <div class="doc-tiles">
+      <a class="doc-tile" href="guides/index.html">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C5.5 4.5 7.5 4 9 4s3 .5 3 .5V19s-1.5-.5-3-.5-3.5.5-5 1.5zM20 5.5C18.5 4.5 16.5 4 15 4s-3 .5-3 .5V19s1.5-.5 3-.5 3.5.5 5 1.5z"/></svg></span>
+        <div>
+          <h3>Guides</h3>
+          <p>Play the port, use the tools, mod and translate your disc, and read the game's glitches explained.</p>
+          <span class="meta">Guides &rarr;</span>
+        </div>
+      </a>
       <a class="doc-tile" href="architecture.html">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h10M4 18h7"/></svg></span>
         <div>
-          <h3>Start here: how the game is put together</h3>
+          <h3>Technical docs: how the game is put together</h3>
           <p>The layer diagram from raw sectors to runtime VMs &mdash; disc &rarr; ISO9660 &rarr; PROT.DAT &rarr; containers &rarr; formats &rarr; engine.</p>
           <span class="meta">Architecture &rarr;</span>
         </div>
@@ -378,14 +386,6 @@
           <h3>Formats</h3>
           <p>Byte-level specs for everything on the disc &mdash; each traced to the game code that reads it, with a confidence badge.</p>
           <span class="meta">Formats &rarr;</span>
-        </div>
-      </a>
-      <a class="doc-tile" href="guides/getting-started.html">
-        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C5.5 4.5 7.5 4 9 4s3 .5 3 .5V19s-1.5-.5-3-.5-3.5.5-5 1.5zM20 5.5C18.5 4.5 16.5 4 15 4s-3 .5-3 .5V19s1.5-.5 3-.5 3.5.5 5 1.5z"/></svg></span>
-        <div>
-          <h3>Guides, tooling &amp; reference</h3>
-          <p>Build the workspace, extract assets, mod and translate. Reference &mdash; RAM map, function directory, game-data tables.</p>
-          <span class="meta">Guides &rarr;</span>
         </div>
       </a>
     </div>

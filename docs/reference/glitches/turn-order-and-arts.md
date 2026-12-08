@@ -586,7 +586,7 @@ ran the Gaza 2 fight from `gaza2_card_first_menu` (fingerprint `40d6a9ac...`, th
 at the first command input, Vahn, Noa and Gala). Poked: the Icon bit on Gala's record
 (`0x80085024`, `0x121000` to `0x123000`; `0x12B000` adds Counterattack), the Speed pairs held so
 that Gala acts first (or, for the counter run, right after Gaza), party HP restored at each round
-prompt and Gaza's HP held at 12000 so the fight runs on. Vahn and Noa take Spirit; Gala types her
+prompt and Gaza's HP held at 12000 so the fight runs on. Vahn and Noa take Spirit; Gala types his
 string by hand every round (`--seat-ring SPIRIT,SPIRIT,ATTACK --arts ,,31`), so the gauge store
 runs every round. Positions are never written. Over three runs Gala's own turns read range results
 of `0x1D8` to `0x804` against her threshold on 25 turns and 0 on one, the turn after Gaza's melee

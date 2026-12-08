@@ -929,6 +929,17 @@ pub fn capture_arm_resets_pass_counter(prot_entry: u32, spell: u8, phase: u8) ->
     spell == MYSTIC_SHIELD_ACTION && matches!((prot_entry, phase), (940, 1 | 3))
 }
 
+/// Whether capture-class module `prot_entry`'s arm `phase` spawns a screen
+/// fade after the last of its records on its pass, which links an actor
+/// behind that record on the list the frame then walks: PROT 0961's arm 3
+/// (eleven records to `0x801F728C`, then `jal 0x80024E80` at `0x801F72D8` and
+/// `0x801F7320`). Its last record calls the stager for a ring pair from its
+/// first step, and a recording holds that pair one step along on the pass it
+/// is seated.
+pub fn capture_arm_fades_behind(prot_entry: u32, phase: u8) -> bool {
+    (prot_entry, phase) == (961, 3)
+}
+
 /// The action PROT 0940's counted body runs: Cort's Mystic Shield.
 const MYSTIC_SHIELD_ACTION: u8 = 0xAC;
 
@@ -955,6 +966,15 @@ pub fn capture_director_seats_all(prot_entry: u32, body: Option<u32>) -> bool {
         {
             true
         }
+        // The split body (`0x801F78B8`, Divide and Clone) makes no spawn call
+        // at all: its eight `jal`s are a cue, two shots, the seat installer,
+        // the display node, two string edits and the coin. Glare seats its
+        // sphere on arm 0. Paged whole, the cell drew Mystic Shield's sphere,
+        // floor ring and light shafts over the splitting monster.
+        940 => matches!(
+            body,
+            Some(crate::cast_arm_ticks::GLARE_DIVIDE_SPLIT_TICK | super::GLARE_BODY)
+        ),
         964 => true,
         963 => body == Some(super::GENOCIDAL_CANNON_BODY),
         947 | 948 => true,
@@ -1009,7 +1029,10 @@ pub fn capture_spawns_per_arm(prot_entry: u32, body: Option<u32>) -> bool {
             body,
             Some(super::SHADOW_BREAK_BODY | super::ROLLING_FLARE_BODY)
         ),
-        940 => matches!(body, Some(0x801F_7240 | super::GLARE_BODY)),
+        940 => matches!(
+            body,
+            Some(0x801F_7240 | super::GLARE_BODY | crate::cast_arm_ticks::GLARE_DIVIDE_SPLIT_TICK)
+        ),
         944 => matches!(body, Some(0x801F_6A04 | super::CURSE_ALL_BODY)),
         946..=949 => true,
         945 => matches!(
@@ -1113,8 +1136,8 @@ pub fn capture_arm_moves_to_victim(prot_entry: u32, phase: u8) -> Option<u32> {
 
 /// The capture-class arms that flush the part pool (`jal 0x80050E74`) on
 /// their pass, ahead of their own spawns: every part the module seated
-/// through `FUN_80050ED4` gets its halt bit. PROT 0938's arms 2 and 3
-/// (`0x801F6DE4`, `0x801F6FA4`), PROT 0940's arm 7 (`0x801F7870`),
+/// through `FUN_80050ED4` gets its halt bit. PROT 0938's arms 2 to 4
+/// (`0x801F6DE4`, `0x801F6FA4`, `0x801F7220`), PROT 0940's arm 7 (`0x801F7870`),
 /// PROT 0944's arms 2 and 4 (`0x801F6E50`, `0x801F7268`), PROT 0958's arms 4,
 /// 6 and 22 (`0x801F722C`, `0x801F7464`, `0x801F8958`) and PROT 0959's
 /// arms 4, `0x0B`, `0x0E` and `0x0F` (`0x801F6ECC`, `0x801F77CC`,
@@ -1127,7 +1150,7 @@ pub fn capture_arm_moves_to_victim(prot_entry: u32, phase: u8) -> Option<u32> {
 pub fn capture_arm_flushes_pool(prot_entry: u32, phase: u8) -> bool {
     matches!(
         (prot_entry, phase),
-        (938, 2 | 3)
+        (938, 2..=4)
             | (940, 7)
             | (944, 2 | 4)
             | (946, 6)
@@ -1175,7 +1198,7 @@ pub fn capture_arm_flush_spares(prot_entry: u32, phase: u8) -> &'static [u32] {
 /// - PROT 0940's table is Mystic Shield's arm 7 (body `0x801F7240`); Glare
 ///   (`0x3C`) flushes on its arm 1 instead (`0x801F6DE4`, behind the
 ///   countdown gate), and the `0x50` / `0xAE` body `0x801F78B8` never.
-/// - PROT 0938's arms 2 and 3 are Mystic Circle's (`0xB7`, body
+/// - PROT 0938's arms 2 to 4 are Mystic Circle's (`0xB7`, body
 ///   `0x801F69EC`); Chaos Breath's body `0x801F726C` makes no flush.
 /// - PROT 0943's arm 2 is the `0xB5` body's (`0x801F6C5C`); Curse's body
 ///   `0x801F6EF4` makes none.
@@ -1239,6 +1262,7 @@ pub fn capture_arm_spawns_for(prot_entry: u32, phase: u8, action: u8) -> &'stati
         // sphere on arm 0 alone.
         (940, 0) if action == GLARE_ACTION => &E940_GLARE_0,
         (940, _) if action == GLARE_ACTION => &[],
+        (940, _) if matches!(action, 0x50 | 0xAE) => &[],
         // PROT 0943's per-arm tables are Lapis Wave's.
         (943, _) if action != 0xB5 => &[],
         // PROT 0956's per-arm tables are Water Hazard's.

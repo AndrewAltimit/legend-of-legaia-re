@@ -1064,6 +1064,12 @@ window `[01 46]` and its close `[0A 44][04 46]`; the Throw Out confirm's
 `0x19` close every window in phase 0 and start the card screen only once the
 latch drops (`0x801DAE94..0x801DAEA8`).
 
+The Door of Wind screen `0x0C` waits twice. Phase 0 closes the tab and the
+item list (`0x801E4CC4`, `[05][06 13][06 17]`); phase 1 opens window 11
+(`0x801E4CD4`) once the latch reads zero (`0x801D8C04`). A cancel closes
+window 11 on the press (`0x801E4CDC`), and phase 5 requests the Use list once
+that motion is over (`0x801D8D44..0x801D8D58`).
+
 The phase-0 program of each sub-screen, read off the `a0` each handler
 materialises ahead of its `jal 0x801D6628`:
 
@@ -1078,7 +1084,7 @@ materialises ahead of its `jal 0x801D6628`:
 | `0x09` | `0x801E4C30` | `0x14` | `0x801E4DC8` |
 | `0x0A` | `0x801E4C48` | `0x15` | `0x801E4DEC` |
 | `0x0B` | `0x801E4CBC` | `0x17` | `0x801E4E08` |
-| `0x0C` | `0x801E4CD4` | `0x18` / `0x19` | `0x801E4E28` / `0x801E4E30` |
+| `0x0C` | `0x801E4CC4` | `0x18` / `0x19` | `0x801E4E28` / `0x801E4E30` |
 | `0x0D` | `0x801E4CE4` | `0x20` | `0x801E4F18` |
 
 **Port.** `MenuWidgetState::step_motion` is the motion pass and keeps the
@@ -1551,7 +1557,8 @@ consumes one `0x88` (`FUN_80042310(0x88, 1)`, `801d8b20`) and exits the menu:
 
 **Door of Wind `FUN_801D8B90`** (sub-screen 0xC, class `0x81`). Phase 0 parks
 the kernel and saves the Use-list scroll (`_DAT_8007BB98/90 ->
-DAT_801EF070/74`, `801d8bd8..801d8bf8`); phase 1 zeroes the scroll and opens
+DAT_801EF070/74`, `801d8bd8..801d8bf8`) and closes the tab and the item list;
+phase 1 waits for them to leave, zeroes the scroll and opens
 **window 11**, the destination list (same rect as list 15, content id
 `0x19`); phase 2 re-arms the kernel; phase 3 on a pick reads the 6-byte
 quick-travel record `0x80073A98 + slot*6` (`legaia_game_tables::worldmap_menu`) and
@@ -1620,11 +1627,9 @@ out?" ([the oversight](../reference/glitches/items-and-equipment.md#the-throw-ou
 A `0xF1` second byte re-seats the pen off a party member's name (`+0x2A7`); no
 item name carries one.
 
-**The port does not ship that seat.** Both hosts draw the count 8 px past the
-name's own advance and the line after it (`ThrowConfirmSeat::AfterName`), the
-sentence the window was written to show. Retail's rule is kept as a kernel
-(`ThrowConfirmSeat::Retail`, `throw_confirm_count_x`), and the differential
-`crates/retail-exec/tests/items_panels.rs` holds that kernel to the routine. The
+The port seats them the same way (`throw_confirm_count_x`), held to the routine
+by `crates/retail-exec/tests/items_panels.rs`: seated after the name, the line
+runs out of the window and across the item list. The
 strings are in the rodata pool (`@You are about to` at `0x801CEA60`, then
 `@Throw out?` at `0x801CEA74` / `@Yes` / `@No`). Port: the confirm draws them
 from `pause_screens::ThrowConfirmLabels` (installed by
@@ -2063,6 +2068,20 @@ Rows 1..4 (weapon, helmet, body, footwear) always print ATK / UDF / LDF in
 window 25. The Goods rows depend on the hovered item: an HP-boost accessory
 draws the MAX HP / MAX MP pair, one outside the banded ranges draws the same
 ATK / UDF / LDF triple.
+
+### The Equip screen at other accessory counts
+
+The port's [accessory-slot rule](run-rules.md#accessory-slots) gives a character `0` to `5` Goods slots. Retail's layout is the one for three, number for number; `EquipMainLayout::for_goods` (`engine-ui` `menu::screens::equipment`) holds the others, and the browse lists `1 + 4 + n` rows with the hand wrapping at the last.
+
+| Slots | Main window | Row step | Compare block |
+|---|---|---|---|
+| `0` / `1` / `2` | retail's `(14,96,292,108)` | `24` / `19` / `16` | in window 23, which the browse leaves empty |
+| `3` | retail's | `14` | retail's, `(+0xA0, +0x48)` |
+| `4` / `5` | `14` / `19` taller, downward | `14` / `13` | lower by the growth |
+
+Under three slots the window keeps its size because the item panel needs all of it, and the rows open out to fill it; the Best Equipment change list stays level with its rows, so the compare block under it moves up into the list window. Over three, the item panel's two boxes share the growth and still end with the window. The candidate step (windows 23, 24 and 25) does not depend on the count. Each UI layout preset places the resized window as it does retail's.
+
+On the Status page a fourth accessory takes the free row of the equipment grid's right column and five stand at a step of `11`. The Skills page gives up to three passives retail's four lines each; with four or five the effect's name moves onto the item's line.
 
 ### Best Equipment: how the candidates are picked
 

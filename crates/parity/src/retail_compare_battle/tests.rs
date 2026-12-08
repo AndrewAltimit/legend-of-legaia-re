@@ -1482,6 +1482,41 @@ fn action_fx_part_seed_is_the_displayed_rotation() {
     );
 }
 
+/// A hit's ray burst past its lane's clamp is still aged by its last wait
+/// (`192 - 8 * age`): `battle_jou_party_vahn_chain_late`'s holds wait `56`,
+/// seventeen vsyncs, and its rays stood at nine of them on the screen. A film
+/// takes every word as the RAM holds it.
+#[test]
+fn a_clamped_ray_burst_is_aged_by_its_wait() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put32(&mut ram, frame_step::FORCED_STEP, 4);
+    let n = 0x8008_2C9C;
+    put32(&mut ram, 0x8007_C34C + 4, n);
+    put32(&mut ram, n + 0x0C, 0x8002_1DF4);
+    put32(&mut ram, n + 0x10, 0x0804_5880);
+    put32(&mut ram, n + 0x48, 0x801F_5484);
+    put16(&mut ram, n + 0x54, 56);
+    put16(&mut ram, n + 0x70, 22);
+    put16(&mut ram, n + 0x78, 2048);
+    put16(&mut ram, n + 0x90, 2048);
+    put16(&mut ram, n + 0xA0, 0x1000);
+    put16(&mut ram, n + 0xB8, 341);
+    let word = |seeds: &[legaia_engine_effects::summon::CastPartSeed], o: u16| {
+        seeds[0].pokes.iter().find(|p| p.0 == o).map(|p| p.1)
+    };
+    let shown = ram_read::retail_action_fx_parts(&ram);
+    assert_eq!(word(&shown, 0xA0), Some(9 * 341));
+    assert_eq!(word(&shown, 0x78), Some(0));
+    let film = ram_read::ram_action_fx_parts(&ram);
+    assert_eq!(film.len(), 1);
+    assert_eq!(word(&film, 0xA0), Some(0x1000));
+    assert_eq!(word(&film, 0x54), Some(56));
+    assert_eq!(word(&film, 0x70), Some(22));
+    // Before the last wait the clamp names no age.
+    put16(&mut ram, n + 0x70, 18);
+    assert_eq!(word(&ram_read::retail_action_fx_parts(&ram), 0xA0), None);
+}
+
 /// The ray fan fading out at the end of the invoke clip is seeded with its
 /// depth-cue level taken back the lag, and a fan its program killed on the
 /// RAM's pass is still seated while the displayed frame drew it short of
@@ -2624,7 +2659,7 @@ fn a_first_pass_monster_strike_shows_the_clip_before_its_commit() {
     let clips = b.engine_image_displayed_clips();
     assert_eq!(clips.len(), 1);
     assert_eq!((clips[0].slot, clips[0].clip, clips[0].cursor), (pc, 0, 0));
-    let seats = b.engine_image_displayed_seats();
+    let seats = b.displayed_attacker_seats();
     assert_eq!(seats.len(), 1);
     assert_eq!((seats[0].slot, seats[0].x, seats[0].z), (pc, -39, 291));
     b.span_gate = SpanGate::None;
@@ -2719,7 +2754,7 @@ fn a_first_pass_monster_strike_shows_the_clip_before_its_commit() {
         let clips = c.engine_image_displayed_clips();
         assert_eq!(clips.len(), 1, "the idle before the walk's commit");
         assert_eq!((clips[0].clip, clips[0].cursor), (0, 0));
-        let seats = c.engine_image_displayed_seats();
+        let seats = c.displayed_attacker_seats();
         assert_eq!(seats.len(), 1);
         assert_eq!((seats[0].x, seats[0].z), (-39, 291), "the ring's pair");
         c.caster_clip = 0;
@@ -2733,7 +2768,7 @@ fn a_first_pass_monster_strike_shows_the_clip_before_its_commit() {
         let clips = c.engine_image_displayed_clips();
         assert_eq!(clips.len(), 1, "a capture-band module arm");
         assert_eq!((clips[0].clip, clips[0].cursor), (0, 0));
-        let seats = c.engine_image_displayed_seats();
+        let seats = c.displayed_attacker_seats();
         assert_eq!(
             (seats[0].x, seats[0].z),
             (-39, 291),
@@ -2844,12 +2879,21 @@ fn a_monster_strike_that_moved_inside_the_lag_stands_on_the_displayed_pair() {
         b.engine_image_displayed_clips().is_empty(),
         "no commit in the window"
     );
-    let seats = b.engine_image_displayed_seats();
+    let seats = b.displayed_attacker_seats();
     assert_eq!(seats.len(), 1);
     assert_eq!((seats[0].slot, seats[0].x, seats[0].z), (pc, -201, 530));
+    // Its target stands on the ring's pair beside it, in the strike loop only.
+    b.target_code = 0;
+    b.displayed_ground[0] = Some([12, -34]);
+    let t = b.displayed_target_seat().expect("the struck seat");
+    assert_eq!((t.slot, t.x, t.z), (0, 12, -34));
+    assert_eq!(b.engine_image_displayed_seats().len(), 2);
+    b.action_state = 0x14;
+    assert!(b.displayed_target_seat().is_none(), "still walking in");
+    b.action_state = 0x1E;
     // Standing where it stood, it takes no seat.
     b.displayed_ground[3] = Some([-206, 546]);
-    assert!(b.engine_image_displayed_seats().is_empty());
+    assert!(b.displayed_attacker_seats().is_empty());
 }
 
 /// A round prompt caught on its far framing's arm: `gaza2_card_first_menu`'s
@@ -3198,6 +3242,40 @@ fn a_commit_capture_stands_two_steps_behind_the_tables_depth() {
     assert_eq!(b.displayed_commit_live().tr[2], 1945.0);
 }
 
+/// In the wait arm a yaw record still short of its end is the table walker's,
+/// so the displayed yaw is the table's walk back, not the arm's own turn.
+#[test]
+fn an_open_yaw_record_owns_the_wait_arms_yaw() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx, 3);
+    put8(&mut ram, ctx + 1, 2);
+    put8(&mut ram, ctx + 6, 0x1E);
+    put8(&mut ram, FORMATION_CELL, 0x4F);
+    put8(&mut ram, SEAT_CHARS, 1);
+    put32(&mut ram, ACTOR_TABLE, 0x800E_C9E8);
+    put16(&mut ram, 0x800E_C9E8 + 0x14C, 99);
+    put16(&mut ram, 0x800E_C9E8 + 0x14E, 99);
+    let mut b = RetailBattle::from_ram(&ram).expect("seedable");
+    b.flow = 0xFF;
+    b.action_state = 0x0A;
+    b.cam_tween.0.yaw = 1000.0;
+    b.cam_tween.1.yaw = 1040.0;
+    b.cam_tween_steps[1] = 2;
+    b.displayed_cam_live.yaw = 994.0;
+    assert_eq!(b.open_yaw_walk(), Some(994));
+    // Landed, unarmed, or past the wait arm: not the table's.
+    b.cam_tween.0.yaw = 1040.0;
+    assert_eq!(b.open_yaw_walk(), None);
+    b.cam_tween.0.yaw = 1000.0;
+    b.cam_tween_steps[1] = 0;
+    assert_eq!(b.open_yaw_walk(), None);
+    b.cam_tween_steps[1] = 2;
+    b.action_state = 0x0B;
+    assert_eq!(b.open_yaw_walk(), None);
+}
+
 /// With the latch down the depth-cue pass takes `step << 6` off the backdrop
 /// weight a pass, so the displayed frame two passes back drew it higher:
 /// `koru_pre_*` holds `896` at step `3` in its Done band and shows `1280`.
@@ -3234,6 +3312,24 @@ fn a_falling_backdrop_weight_shows_its_lagging_passes() {
     b.backdrop_cue = Some(896);
     b.backdrop_latch = 1;
     assert_eq!(b.displayed_backdrop_cue(), None);
+    // ... until the ambient base vouches for the weight: fifteen vsyncs of
+    // dimming put the base on its floor, and six fewer do not.
+    b.display_phase_lag = 6;
+    b.ambient_word = 0x60;
+    b.backdrop_cue = Some(15 * 64);
+    assert_eq!(b.displayed_backdrop_cue(), Some(9 * 64));
+    assert_eq!(b.displayed_ambient_base(), Some(0x38));
+    // A ramp younger than the lag has not begun on screen.
+    b.ambient_word = 0xB0;
+    b.backdrop_cue = Some(2 * 64);
+    assert_eq!(b.displayed_backdrop_cue(), Some(0));
+    assert_eq!(b.displayed_ambient_base(), Some(0x80));
+    // Off a fallen latch the base climbs two a vsync.
+    b.backdrop_latch = 0;
+    b.ambient_word = 0x84;
+    assert_eq!(b.displayed_ambient_base(), Some(0x38));
+    b.ambient_word = 0xC0;
+    assert_eq!(b.displayed_ambient_base(), None);
 }
 
 /// Case 7 re-arms `ceil(gap / 0xC)` from `0x700` under the approach's case 6,
@@ -4036,26 +4132,70 @@ fn the_wait_arms_yaw_walks_back_on_the_turns_begun_fork() {
     assert_eq!(back(&ram), -8);
 }
 
-/// A draining flash's blend comes out lag-corrected on a seat whose lanes
-/// are home, and nothing on a seat still tinted or under another arm.
+/// The bodies' cursor rings name each pass's step where the duration history
+/// stores a step-`4` pass as the clamp under the `3` rung, and the display lag
+/// sums them. A body that disagrees leaves the history its answer.
 #[test]
-fn a_draining_tint_blend_is_read_only_on_home_lanes() {
+fn the_display_lag_sums_the_steps_the_cursor_rings_hold() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put8(&mut ram, 0x8007_B83C, 0x15);
+    put16(&mut ram, STEP_MODE, 0x10);
+    for i in 0..16 {
+        put16(&mut ram, FRAME_HISTORY + 2 * i, 0x2BC);
+    }
+    assert_eq!(display_lag_vsyncs(&ram), 6, "no body: two of the rung");
+    let (entry, vahn, barra) = (0x8015_CC30u32, 0x800E_C9E8u32, 0x800E_D264u32);
+    let body = |ram: &mut Vec<u8>, seat: u32, at: u32, speed: u8, ring: [u16; 4]| {
+        put32(ram, ACTOR_TABLE + seat * 4, at);
+        put8(ram, at + 0x21D, 8);
+        put8(ram, entry + 0x100 * seat + 0x78, speed);
+        for (k, c) in ring.into_iter().enumerate() {
+            put32(ram, at + 0x234 + 4 * k as u32, entry + 0x100 * seat);
+            put16(ram, at + 0x17A + 2 * k as u32, c);
+        }
+    };
+    body(&mut ram, 0, vahn, 1, [92, 76, 64, 48]);
+    // The loop's wrap and a still cursor say nothing.
+    body(&mut ram, 3, barra, 2, [8, 280, 280, 248]);
+    assert_eq!(body_ring_steps(&ram), Some([4, 3]));
+    assert_eq!(body_ring_step(&ram, 2), Some(4));
+    assert_eq!(display_lag_vsyncs(&ram), 7);
+    body(&mut ram, 3, barra, 2, [72, 48, 24, 0]);
+    assert_eq!(
+        body_ring_steps(&ram),
+        None,
+        "the two disagree on the newest"
+    );
+    assert_eq!(display_lag_vsyncs(&ram), 6);
+}
+
+/// A draining flash comes out lag-corrected: the blend on a seat whose lanes
+/// are home, the lanes under the stamped blend while they ease, and nothing
+/// under another arm.
+#[test]
+fn a_draining_flash_is_read_back_the_display_lag() {
     let mut ram = vec![0u8; 0x20_0000];
     let base = 0x800E_C9E8;
     put32(&mut ram, ACTOR_TABLE, base);
     put32(&mut ram, base + 0x04, 0x2008_0200);
     put32(&mut ram, base + 0x0C, 0x17C0);
     // Three vsyncs of drain at `0x20` a vsync stood between.
-    assert_eq!(displayed_tint_blend(&ram, 0, 3), Some(0x1820));
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), Some((0x1820, None)));
     // Never past the expander's stamp.
-    assert_eq!(displayed_tint_blend(&ram, 0, 200), Some(0x2000));
+    assert_eq!(displayed_tint_blend(&ram, 0, 200), Some((0x2000, None)));
     // A drained seat reads nothing to seat.
     put32(&mut ram, base + 0x0C, 0);
     assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
-    // Lanes still easing, or a colour arm up: not the decay phase.
-    put32(&mut ram, base + 0x0C, 0x1000);
-    put32(&mut ram, base + 0x04, 0x2008_0300);
-    assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+    // Lanes still easing stand `8` a vsync further off home, inside ten bits.
+    put32(&mut ram, base + 0x0C, 0x2000);
+    put32(&mut ram, base + 0x04, 743 | 512 << 10 | 280 << 20);
+    let lanes = |l: u32| Some((0x2000, Some(l)));
+    assert_eq!(
+        displayed_tint_blend(&ram, 0, 8),
+        lanes(807 | 512 << 10 | 216 << 20)
+    );
+    assert_eq!(displayed_tint_blend(&ram, 0, 90), lanes(1023 | 512 << 10));
+    // A colour arm up: not the decay phase.
     put32(&mut ram, base + 0x04, 0x2008_0200);
     put8(&mut ram, base + 0x21C, 1);
     assert_eq!(displayed_tint_blend(&ram, 0, 3), None);

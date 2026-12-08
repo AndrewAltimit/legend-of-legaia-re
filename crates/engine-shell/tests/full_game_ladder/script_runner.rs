@@ -100,7 +100,10 @@ pub(super) fn script_pad(session: &NativeSession, f: usize) -> u16 {
     // which the box-less arm below reads as a talk running its ops. Unpressed,
     // `cave01` P1[2]'s notice held every walk after Noa's rest, and `dolk2`'s
     // book (P1[49]) every walk across Drake Castle's library.
-    if session.host.world.art_notice_shown().is_some() {
+    // So does the Genesis Tree's (`49 08`).
+    if session.host.world.art_notice_shown().is_some()
+        || session.host.world.genesis_notice().is_some()
+    {
         return PadButton::Cross.mask();
     }
     if let Some(ne) = session.host.world.party.name_entry.as_ref()
@@ -323,6 +326,7 @@ pub(super) fn picker_pad(session: &NativeSession) -> Option<u16> {
     let want = ride_option(session)
         .or_else(|| split_stay_option(session))
         .or_else(|| beat_progress_option(session))
+        .or_else(|| dial_option(session))
         .or_else(|| (visit == 1).then(|| wanted_flag_option(session)).flatten())
         .or_else(|| open_way_option(session))
         .or_else(|| quiz_option(session))
@@ -463,34 +467,14 @@ pub(super) fn beat_progress_option(session: &NativeSession) -> Option<usize> {
 /// (`tunnelc` P1[4], Xain, whose option 1 the rotation reaches on the
 /// second opening), and a reopened picker goes back to the rotation.
 pub(super) fn wanted_flag_option(session: &NativeSession) -> Option<usize> {
-    use legaia_scene_formats::field_disasm::{FlagKind, InsnInfo, decode};
     let (bc, pc, count, targets) = talk_or_script_picker(session)?;
     let bc = bc.as_slice();
     let wanted = NEXT_ANCHOR_FLAGS.with(|a| a.borrow().clone())?;
     let have = flags_of_world(session);
-    let raises = |mut at: usize| {
-        for _ in 0..256 {
-            let Ok(i) = decode(bc, at) else {
-                return false;
-            };
-            match i.info {
-                InsnInfo::SystemFlag {
-                    kind: FlagKind::Set,
-                    idx,
-                    ..
-                } if wanted.contains(&idx) && !have.contains(&idx) => return true,
-                InsnInfo::JmpRel { target, .. } => {
-                    at = target;
-                    continue;
-                }
-                _ => {}
-            }
-            if matches!(bc[at] & 0x7F, 0x21 | 0x3F) {
-                return false;
-            }
-            at += i.size.max(1);
-        }
-        false
+    let raises = |at: usize| {
+        branch_raises(bc, at)
+            .iter()
+            .any(|f| wanted.contains(f) && !have.contains(f))
     };
     let hits: Vec<usize> = (0..count.min(4)).filter(|&k| raises(targets[k])).collect();
     if hits.len() == 1 && std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
@@ -501,6 +485,76 @@ pub(super) fn wanted_flag_option(session: &NativeSession) -> Option<usize> {
         );
     }
     (hits.len() == 1).then(|| hits[0])
+}
+
+/// The answer to a dial: a picker whose every option raises a flag of its
+/// own, one of which the next anchor carries. The question can be asked again
+/// and the last answer stands, so it is answered the same way at every
+/// opening, where [`wanted_flag_option`] speaks on the first alone. `stone`'s
+/// four statues are read in passing as well as on purpose (a press meant for
+/// a fight's return lands on one), and the rotation's next answer turned a
+/// statue that stood right: the way on stayed shut for the other three.
+fn dial_option(session: &NativeSession) -> Option<usize> {
+    let (bc, _, count, targets) = talk_or_script_picker(session)?;
+    let wanted = NEXT_ANCHOR_FLAGS.with(|a| a.borrow().clone())?;
+    dial_answer(&bc, &targets[..count.min(4)], &wanted)
+}
+
+/// [`dial_option`] over a record's bytes and its picker's branch targets.
+fn dial_answer(bc: &[u8], targets: &[usize], wanted: &BTreeSet<u16>) -> Option<usize> {
+    let raised: Vec<BTreeSet<u16>> = targets.iter().map(|&t| branch_raises(bc, t)).collect();
+    let own = |k: usize| {
+        raised[k]
+            .iter()
+            .any(|f| (0..raised.len()).all(|o| o == k || !raised[o].contains(f)))
+    };
+    if raised.len() < 2 || !(0..raised.len()).all(own) {
+        return None;
+    }
+    let mut hits = (0..raised.len()).filter(|&k| !raised[k].is_disjoint(wanted));
+    hits.next().filter(|_| hits.next().is_none())
+}
+
+/// The system flags the branch at `at` raises before its first `0x21` or
+/// scene change, its jumps followed.
+fn branch_raises(bc: &[u8], mut at: usize) -> BTreeSet<u16> {
+    use legaia_scene_formats::field_disasm::{FlagKind, InsnInfo, decode};
+    let mut out = BTreeSet::new();
+    for _ in 0..256 {
+        let Ok(i) = decode(bc, at) else { break };
+        match i.info {
+            InsnInfo::SystemFlag {
+                kind: FlagKind::Set,
+                idx,
+                ..
+            } => {
+                out.insert(idx);
+            }
+            InsnInfo::JmpRel { target, .. } => {
+                at = target;
+                continue;
+            }
+            _ => {}
+        }
+        if matches!(bc[at] & 0x7F, 0x21 | 0x3F) {
+            break;
+        }
+        at += i.size.max(1);
+    }
+    out
+}
+
+#[test]
+fn a_dial_is_answered_the_same_at_every_opening() {
+    // Four branches, each `51 <flag>` then a `21`: flags 0x1D8..=0x1DB.
+    let bc: Vec<u8> = (0xD8..=0xDB).flat_map(|f| [0x51, f, 0x21]).collect();
+    let at = [0, 3, 6, 9];
+    let anchor = |f: &[u16]| f.iter().copied().collect::<BTreeSet<u16>>();
+    assert_eq!(dial_answer(&bc, &at, &anchor(&[0x1D9])), Some(1));
+    assert_eq!(dial_answer(&bc, &at, &anchor(&[0x1E0])), None);
+    assert_eq!(dial_answer(&bc, &at, &anchor(&[0x1D9, 0x1DA])), None);
+    // A question with an answer that raises nothing is a talk, not a dial.
+    assert_eq!(dial_answer(&bc, &[0, 3, 5], &anchor(&[0x1D9])), None);
 }
 
 /// The picker open in a talk (the inline runner's record) or, failing
@@ -1170,7 +1224,4 @@ thread_local! {
     /// The foe round a solo duel last chose Spirit in
     /// ([`duel_wants_spirit`]): the round after it swings the gauge it built.
     pub(super) static DUEL_SPIRIT_ROUND: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
-    /// A solo duel's foe HP at its last drop, and the round
-    /// ([`ROUND_HISTORY`] length) it dropped in ([`duel_wants_spirit`]).
-    pub(super) static DUEL_DENT: std::cell::Cell<Option<(u32, usize)>> = const { std::cell::Cell::new(None) };
 }

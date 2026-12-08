@@ -70,7 +70,12 @@ impl PlayWindowApp {
                 .quit_prompt
                 .is_some_and(|t| t.elapsed() <= QUIT_CONFIRM_WINDOW)
         {
-            rows.push(("Press Esc again to quit", ink.heading));
+            let line = if self.from_launcher {
+                "Press Esc again to quit, Backspace for the launcher"
+            } else {
+                "Press Esc again to quit"
+            };
+            rows.push((line, ink.heading));
         }
         if timed
             && self
@@ -93,19 +98,23 @@ impl PlayWindowApp {
         }
         // The start-up pointer at the keys and the help panel, under the
         // panel's own gold; never with the panel up, nor over a screen that
-        // owns the stage (Multiplayer, the game-mode picker and the modes),
-        // whose footer sits on the same rows. It waits out the
+        // owns the stage (Multiplayer, the game-mode picker and the modes,
+        // the New Game rules), whose footer sits on the same rows. It waits out the
         // publisher logos and stays up on the title, where a first-time
         // player is waiting to be told which key does what; the clock starts
-        // when the title is left.
+        // when the title is left. On the title it gives its row to a timed
+        // line: a second row would sit on the copyright lines.
         let startup_line;
         if !self.hotkey_help
             && !self.multiplayer_screen_up()
             && self.session.host.world.mode != SceneMode::Expansion
             && self.boot_ui.logos_session().is_none()
             && self.startup_hint.live()
+            && (self.boot_ui.title_session().is_none() || rows.is_empty())
             && (self.boot_ui.title_session().is_some()
                 || self.startup_hint.visible(std::time::Instant::now()))
+            // Last, so its clock runs on behind the rules.
+            && self.session.host.world.run_rules.setup.is_none()
         {
             // The controller's buttons once one was pressed last.
             let key = |b| {
@@ -114,6 +123,11 @@ impl PlayWindowApp {
                     .unwrap_or_else(|| "-".into())
             };
             startup_line = match self.last_pad {
+                // *Play online*: the room needs a game to walk in, so the
+                // Multiplayer screen waits for one.
+                _ if self.netplay_menu.is_some() && self.boot_ui.is_active() => {
+                    crate::window::app_state::online_hint_line(&key("Cross"))
+                }
                 None => crate::window::app_state::startup_hint_line(&key("Cross"), &key("Circle")),
                 Some(_) => crate::window::app_state::startup_hint_line_pad(
                     &key("Cross"),
@@ -306,7 +320,7 @@ impl PlayWindowApp {
             (l.x0 + title_w + COLUMN_GAP, l.y0),
             ink.changed,
         );
-        if self.netplay.is_none() && self.netplay_menu.is_none() {
+        if self.netplay.is_none() && !self.netplay_menu_up() {
             let back = self.flip_hint("settings");
             let w = self.font.layout_ascii(&back).advance_x as i32;
             put(&back, (l.x0 + l.width - w, l.y0), ink.text);
@@ -357,7 +371,7 @@ impl PlayWindowApp {
         // player's panel has, though a scripted panel holds no game.
         let holds = self.panel_holds_game()
             || (self.netplay.is_none()
-                && self.netplay_menu.is_none()
+                && !self.netplay_menu_up()
                 && self.screenshot.as_ref().is_some_and(|s| s.chrome));
         let footer = keys_footer(self.keys_reset, holds, cross.as_deref());
         let footer_ink = match self.keys_reset {
@@ -386,7 +400,9 @@ impl PlayWindowApp {
         // and just render the active panel (title screen / save-select).
         if self.boot_ui.is_active() {
             let out = self.boot_ui_draws(w, h);
-            if self.pause_menu_screen_up() {
+            if self.title_continue_up() {
+                ranges.save = 0..out.len();
+            } else if self.pause_menu_screen_up() {
                 ranges.menu = 0..out.len();
             } else if self.pause_save_screen_up() {
                 // While menu windows slide to or from the Save screen they

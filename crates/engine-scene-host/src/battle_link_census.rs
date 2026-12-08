@@ -23,7 +23,7 @@
 //! - **Winding.** A single-sided draw word drops a back-facing primitive
 //!   (`NCLIP` over corners `0..=2`), a double-sided one keeps both.
 //! - **The ground grid** links four `POLY_GT4` a visible cell
-//!   ([`legaia_engine_battle_vm::battle_ground_grid::visible_cell_count`]).
+//!   ([`legaia_engine_battle_vm::battle_ground_grid::grid_walk`]).
 //!
 //! What is not counted: the effect parts and billboards, and the 2D layers
 //! (the HUD, the menus, the readouts). Those reach the frame cost through its
@@ -896,9 +896,10 @@ pub fn battle_link_count(
     out.stage_tally = units.prims;
     if world.battle_ground_grid_drawn() {
         let cells = legaia_scene_formats::battle_backdrop::GRID_CELLS as i16;
-        let kept = grid::visible_cell_count(&pose, BATTLE_WORLD_SCALE, cells, cells);
-        out.grid = (kept * grid::QUADS_PER_CELL) as u32;
-        units.grid_cells = Some(kept as u32);
+        let walk = grid::grid_walk(&pose, BATTLE_WORLD_SCALE, cells, cells);
+        out.grid = (walk.kept * grid::QUADS_PER_CELL) as u32;
+        units.grid_cells = Some(walk.kept as u32);
+        units.grid_walk_cycles = walk.cycles;
     }
     let actor_cam = cam * Mat4::from_scale(Vec3::splat(BATTLE_WORLD_SCALE));
     let outdoor = world.battle.stage_outdoor;
@@ -1169,7 +1170,7 @@ fn count_effects(
         // A part with its `+0x42` raised leaves the prim dispatcher for the
         // model loop's far arm (`0x8001B454`): the table renderer
         // `FUN_8002735C` walks its objects whole, as a floor-clipped body's.
-        if p.draw.far_arm && world.toggles.battle_far_arm_parts {
+        if p.draw.object_effect_kind != 0 && world.toggles.battle_far_arm_parts {
             let prims: u32 = mesh.objects.iter().map(|o| o.prims.len() as u32).sum();
             *table_walk += prims;
             units.floor_clip_objects += mesh.objects.len() as u32;

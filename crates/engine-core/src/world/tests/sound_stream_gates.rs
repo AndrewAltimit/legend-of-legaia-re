@@ -406,7 +406,9 @@ fn the_side_band_walk_waits_behind_a_bgm_swap() {
         }
     }
     let (b, l) = (bgm_done.unwrap(), landed.unwrap());
-    // No frame clock is live here, so every tick is a pass: the BGM's own
-    // settling pass, three to the kick, the read and three past it.
-    assert_eq!(l - b, 1 + 3 + 56 + 2, "the walk opens behind the BGM's");
+    // No frame clock is live here, so every tick is a pass: three to the
+    // kick from the one behind the BGM's re-attach, the read and three past
+    // it, the first of them on the read's last vsync (`docs/subsystems/audio.md`:
+    // attached at +68, kicked at +74, acknowledged at +134 at step 2).
+    assert_eq!(l - b, 3 + 56 + 2, "the walk opens behind the BGM's");
 }

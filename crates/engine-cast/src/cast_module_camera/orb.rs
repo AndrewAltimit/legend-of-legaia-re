@@ -156,36 +156,45 @@ pub fn orb_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) -> 
                             )
                         }
                     }
+                    // The swing and the shot sit ahead of the countdown test
+                    // (`bgtz` at `0x801F7F94`), so the pass that leaves makes
+                    // both, for its whole step.
+                    10 => {
+                        let ticks = 1 + i32::from(st.countdown.1);
+                        orb_swing(st, ORB_SWING_PER_TICK * ticks, 0)
+                    }
                     _ => ArmDirection::PASS,
                 }
             },
             each: |st, arm, ticks| match arm {
                 9 => drift(0, 0, 0, 2 * MODULE_DRAIN_PER_TICK),
-                10 => {
-                    let c = st.creature_live.or(st.creature).unwrap_or_default();
-                    let step = ORB_SWING_PER_TICK;
-                    // The yaw the arm's add leaves; without a live camera,
-                    // arm 9's cut plus the swing so far.
-                    let yaw = st
-                        .live_yaw
-                        .map_or(i32::from(yaw_from(0x600, c.facing)) + step * ticks, |y| {
-                            i32::from(y) + step
-                        });
-                    let (focus, extent) = group_aim(st);
-                    ArmDirection {
-                        drift: drift(0, step, 0, 0).drift,
-                        ..shot(
-                            [0x80, (yaw & 0xFFF) as i16],
-                            [0, 0x300, extent.wrapping_mul(6)],
-                            focus,
-                            0x80,
-                        )
-                    }
-                }
+                10 => orb_swing(st, ORB_SWING_PER_TICK, ticks),
                 _ => ArmDirection::PASS,
             },
         },
     )
+}
+
+/// Arm 10's turn of `step` round the party, and the pull-back shot it re-arms
+/// on the yaw that leaves. Without a live camera the yaw is arm 9's cut plus
+/// the swing over the `ticks` so far.
+fn orb_swing(st: &ModuleCamState, step: i32, ticks: i32) -> ArmDirection {
+    let c = st.creature_live.or(st.creature).unwrap_or_default();
+    let yaw = st
+        .live_yaw
+        .map_or(i32::from(yaw_from(0x600, c.facing)) + step * ticks, |y| {
+            i32::from(y) + step
+        });
+    let (focus, extent) = group_aim(st);
+    ArmDirection {
+        drift: drift(0, step, 0, 0).drift,
+        ..shot(
+            [0x80, (yaw & 0xFFF) as i16],
+            [0, 0x300, extent.wrapping_mul(6)],
+            focus,
+            0x80,
+        )
+    }
 }
 
 /// What PROT 0911's arm 10 adds to the yaw global per engine tick: `4 *
@@ -228,5 +237,11 @@ mod tests {
         let s = d.shot.expect("arm 10 re-arms");
         assert_eq!((s.angles[1], s.tr[2], s.frames), (0x604, 0x1200, 0x80));
         assert_eq!(d.drift.map(|d| d.yaw), Some(4));
+        // The leaving pass swings for the tick it leaves on and those owed.
+        st.countdown.1 = 1;
+        st.body_pass_now = true;
+        let left = orb_direct(&mut st, 0xFF, seats);
+        assert_eq!(left.drift.map(|d| d.yaw), Some(8));
+        assert_eq!(left.shot.map(|s| s.angles[1]), Some(0x608));
     }
 }

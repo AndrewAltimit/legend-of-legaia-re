@@ -121,7 +121,10 @@ impl World {
         self.casting.drive_ticked_at = self.clock.display_frames;
         // A pass the world's tick did not lead (a module stepped on its own)
         // runs its vsync of the drive here.
-        if !std::mem::take(&mut self.casting.drive_vsync_done) {
+        // A tick that leads can step the module more than once, and the drive
+        // has had its vsync: ticked on each, a step-`2` summon's seek ran half
+        // again as fast as the console's.
+        if !self.casting.drive_vsync_done {
             self.drive_vsync();
         }
         if let Some((a, issued)) = self.casting.drive_arms
@@ -565,6 +568,20 @@ mod tests {
             w.casting.drive.tick();
         }
         assert!(!w.module_drive_holds(3));
+    }
+
+    /// The drive takes one vsync a world tick, not one a module pass.
+    #[test]
+    fn a_second_module_pass_in_a_tick_leaves_the_drive_alone() {
+        let mut w = armed(904);
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.step_module_drive(2);
+        let seek = w.casting.drive.busy;
+        assert!(seek > 4);
+        w.tick_cast_drive();
+        w.step_module_drive(3);
+        w.step_module_drive(3);
+        assert_eq!(w.casting.drive.busy, seek - 1);
     }
 
     /// Every other module seeks at its seek arm's head and holds the arm

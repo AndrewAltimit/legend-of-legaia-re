@@ -53,6 +53,7 @@ psx-vab.workspace = true
 psx-xa.workspace = true
 legaia-container-formats.workspace = true
 legaia-engine-battle.workspace = true
+legaia-engine-battle-loop.workspace = true
 legaia-engine-field.workspace = true
 legaia-engine-minigame-scenes.workspace = true
 legaia-engine-mode.workspace = true

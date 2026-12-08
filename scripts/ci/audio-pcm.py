@@ -21,7 +21,9 @@ Two channels per state:
            a looping positional emitter holds its voices for the whole recording.
            It is such a state's ratchet; its plain track score is kept as
            `place_corr` / `place_level`, where the score stands under the
-           emitter's energy, printed by `--check` and never a drop
+           emitter's energy, printed by `--check` and never a drop. A state that is
+           also a `cast` row keeps its track score the same way: the cast's voice
+           is in the recording and not in the track render
     cast   the track channel with the engine's own cues mixed in: the fight
            seeded into a battle state by the retail comparison corpus's child,
            its mix recorded from the seed's gate on with the music bus silent
@@ -50,9 +52,20 @@ Two channels per state:
            a frame step after its push, where retail's drain keys it.
            Harness-only: `cast` stays the engine's own clock
 
+    mix    what the player hears: the engine's whole mix, both buses, from a state
+           that plays on with no input into something that changes the sound (a
+           fight's end and the field's return, a cutscene's fade, a minigame's
+           front end), against the same seconds of the recording. The engine's
+           own clock and its own score, so no waveform lines up: each second is
+           compared on its band envelopes (four bands and both sides, 20 a
+           second) at its own best lag, where a neighbouring second shares it.
+           `mix_within` is the share of seconds inside `MIX_WITHIN_DB`, `mix_lag`
+           the widest lag of those seconds
+
     scripts/ci/audio-pcm.py --capture             # record what is missing, score
     scripts/ci/audio-pcm.py --capture --jobs 6    # the recordings side by side
     scripts/ci/audio-pcm.py --check               # fail below the baseline
+    scripts/ci/audio-pcm.py --check --jobs 8      # states side by side, same report
     scripts/ci/audio-pcm.py --propose PATH        # candidate baseline (never the committed one)
 
 Retail recordings (and the scratch states and frame steps they were recorded
@@ -62,6 +75,11 @@ may not be `--out`. `captures/` is shared between checkouts, so a check reads
 the retail folder and writes nothing into it; only `--capture` adds recordings
 there. Paths under `--work` are never resolved through symlinks, so a link to a
 retail file can not carry an engine render into the retail folder.
+
+`--jobs` is how many states are scored at once. Each state's channels write files
+named for the state, its lines are held and printed in the order the lists below
+give, and the rows are merged in that order, so the report and the proposal are
+the same bytes at any job count.
 
 Exit 0 and a `[skip]` line when the recordings or the disc are missing, matching
 the repo's disc-gated convention.
@@ -80,6 +98,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -237,6 +256,26 @@ CAST_STEP_STATES = {
     "evil_medallion_rage_battle": 800,
     "gi_delilas_blazing_slash_mid_cast": 1300,
 }
+# States for the `mix` channel: the second the comparison opens on (a fight's
+# replay stands anywhere in its score, so a battle end opens on the score's ramp)
+# and the engine's length in seconds.
+MIX_STATES = {
+    "noa_levelup_fight_pre": (16, 39),
+    "rim_elm_gimard_seru_capture_after": (12, 39),
+    "minigame_muscle_dome": (1, 44),
+    "minigame_baka_fighter": (0, 44),
+    "new_game_cutscene_intro_a": (0, 44),
+    "vahn_walks_out": (0, 44),
+    "rim_elm_zoom_intro": (0, 44),
+}
+MIX_BANDS = ((40, 250), (250, 1000), (1000, 4000), (4000, 12000))
+MIX_WITHIN_DB = 2.5  # a second's mean envelope difference
+MIX_FLOOR_DB = 5.0  # both sides under this are silence
+MIX_REACH_SECONDS = 2.0
+MIX_SHARED_LAG = 2  # rows of twenty a second: how near two seconds' lags are one
+MIX_WITHIN_SLACK = 0.05
+MIX_LAG_SLACK = 0.1
+MEDNAFEN_RECORD_GAIN = 0.75  # legaia_parity::pcm_retail's
 CAST_DONE_TAIL = 20
 CAST_RECORD_SECONDS = 40
 OPEN_SEQUENCE_BITMAP = 0x1C_D2B8  # _DAT_801CD2B8, main-RAM offset
@@ -269,6 +308,7 @@ def main_ram_offset(b: bytes | bytearray) -> int:
 
 BATTLE_CTX_PTR = 0x07_BD24  # gp+0xA0C, the battle context pointer
 SUMMON_SUSTAIN = 0x35
+SUMMON_CLOSE_UP = (0x33, 0x34)
 
 
 def band_instant(state: Path) -> str | None:
@@ -289,6 +329,42 @@ def band_instant(state: Path) -> str | None:
         return None
     word = struct.unpack_from("<h", ram, ctx + 0x6D8)[0]
     return f"{ram[ctx + 0x07]},{ram[ctx + 0x279]},{word}" if word >= 0 else None
+
+
+def close_up_lag(ram: bytes, gate: str) -> int | None:
+    """Vsyncs from the still's gate to a state inside a summon's close-up.
+
+    The gate `LEGAIA_CAPTURE_GATE` is the displayed frame's, two passes before
+    the RAM the recording plays on from. The close-up's accumulator
+    `ctx[+0x87C]` takes eight a vsync, and the gate's `k` field is its value on
+    the displayed frame.
+    """
+    ctx = struct.unpack_from("<I", ram, BATTLE_CTX_PTR)[0] & 0x1F_FFFF
+    shown = [int(f[1:]) for f in gate.split(",") if f[:1] == "k" and f[1:].isdigit()]
+    if not ctx or ram[ctx + 0x07] not in SUMMON_CLOSE_UP or not shown:
+        return None
+    return max(struct.unpack_from("<I", ram, ctx + 0x87C)[0] - shown[0], 0) // 8
+
+
+LAST_VSYNC = 0x07_97D4  # the vblank count libetc's `VSync` stored on its last return
+VBLANKS = 0x07_A894  # its vblank counter
+COST_RING = 0x08_4098  # 0x80084098, sixteen frame times in hblanks
+COST_CURSOR = 0x07_B758  # gp+0x440, the slot the next frame stores to
+
+
+def frame_phase(ram: bytes) -> int:
+    """The vsync of its game frame a state was saved on.
+
+    The pacer waits each frame out with `VSync(step)`, which stores the vblank
+    count on return (`0x8005FC9C`), and the frame's pass runs from there.
+    """
+    return struct.unpack_from("<I", ram, VBLANKS)[0] - struct.unpack_from("<I", ram, LAST_VSYNC)[0]
+
+
+def cost_ring(ram: bytes) -> str:
+    """The frame pacer's history as `LEGAIA_DIAG_GATE_COST_RING` spells it."""
+    entries = struct.unpack_from("<16H", ram, COST_RING)
+    return f"{','.join(map(str, entries))};{struct.unpack_from('<I', ram, COST_CURSOR)[0] & 0xF}"
 
 
 # The action states that poll the drive (`FUN_8003F2B8(1)`): the capture band's
@@ -335,6 +411,28 @@ def capture_read_left(state: Path) -> int | None:
     if status == 2 and psr and psr > 0:
         return -(-psr * VSYNC_HZ // CPU_HZ) + LOGICAL_SEEK_VSYNCS
     return None
+
+
+def summon_seek_left(state: Path) -> int | None:
+    """Vsyncs a summon state inside a CD seek, its side-band stage down, has left of it.
+
+    `DriveStatus` `2` is the physical seek, `PSRCounter` cycles from its end with
+    the logical seek behind it; `-2` is that tail, under a vsync from done. The
+    seek is the battle selector's or the module's own, whichever the child's module
+    stands on at the gate. A harness seat (`LEGAIA_DIAG_GATE_SEEK_LEFT`); `None` outside the sustain `0x35`,
+    behind the side-band stage, or with no seek in flight.
+    """
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    ctx = struct.unpack_from("<I", ram, BATTLE_CTX_PTR)[0] & 0x1F_FFFF
+    if not ctx or ram[ctx + 0x07] != SUMMON_SUSTAIN or ram[ctx + 0x276]:
+        return None
+    cdc = max(b.find(b"CDC"), 0)
+    status, psr = mednafen_var(b, "DriveStatus", cdc), mednafen_var(b, "PSRCounter", cdc)
+    if status == 2 and psr and psr > 0:
+        return int(-(-psr * VSYNC_HZ // CPU_HZ)) + LOGICAL_SEEK_VSYNCS
+    return 1 if status == 0xFFFF_FFFE else None
 
 
 DRIVE_READING = 5  # mednafen's DriveStatus while it reads data
@@ -526,6 +624,7 @@ def capture_missing(want, library: Path, manifest: dict, out: Path, disc: Path, 
 
     tasks = []
     for labels, suffix, fn in ((STATES, "", track), (CAST_STATES, "", cast),
+                               (MIX_STATES, "", track),
                                (CAST_STATES, ".castcore", cast_core),
                                (CORE_STATES, ".core", core), (XA_STATES, ".core", core)):
         for label in filter(want, labels):
@@ -547,6 +646,15 @@ def capture_missing(want, library: Path, manifest: dict, out: Path, disc: Path, 
                                 "--steps-out", str(steps)], check=True)
 
 
+# The report lines of the task this thread runs, held so `side_by_side` can print
+# every task's in report order.
+_task = threading.local()
+
+
+def say(line: str) -> None:
+    _task.lines.append(line)
+
+
 def score(exe: Path, args: list[str], wav: Path, samples: int, out: Path) -> dict:
     env = dict(os.environ)
     env.setdefault("RUST_LOG", "error")
@@ -555,14 +663,17 @@ def score(exe: Path, args: list[str], wav: Path, samples: int, out: Path) -> dic
     out.unlink(missing_ok=True)
     # A pass the score never gets back to (a position before its last Loop
     # Start) is no error: the caller takes the pass that exists.
-    if subprocess.run(cmd, cwd=REPO, env=env, stderr=subprocess.DEVNULL).returncode != 0:
+    run = subprocess.run(cmd, cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    for line in run.stdout.splitlines():
+        say(line)
+    if run.returncode != 0:
         return {"corr_median": -1.0, "level_db": 0.0}
     s = json.loads(out.read_text())
     # Every window of the recording under the silence floor scores nothing, and
     # the oracle's empty score reads corr `0` and level `0` dB: an unscored row
     # must not pass for a level match, so it reads as a failed score instead.
     if s.get("windows", 1) == 0:
-        print(f"[unscored] {out.name}: every window of {wav.name} is silent")
+        say(f"[unscored] {out.name}: every window of {wav.name} is silent")
         return {"corr_median": -1.0, "level_db": 0.0}
     return s
 
@@ -580,8 +691,12 @@ def held_cue_voices(log: Path) -> int | None:
 
 
 def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
-                    steps: Path | None = None, fresh: bool = False) -> Path | None:
+                    steps: Path | None = None, fresh: bool = False,
+                    mix_seconds: int | None = None) -> Path | None:
     """The engine's mix of a battle state's cast, the music bus silent.
+
+    With `mix_seconds` it is the whole mix instead, that long, whatever the state
+    (`<label>.mix.wav`): a state with no gate opens on the tick its still is taken.
 
     The retail comparison corpus seeds the state (its image child, kept with
     `LEGAIA_RC_CHILD_LOG=1`); the child is run again with its director on a
@@ -606,7 +721,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                         str(REPO / "scripts" / "scenarios.toml"), "--images", "--filter", f"={label}"],
                        cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not kept.exists():
-        print(f"[cast] {label}: retail-compare kept no child command")
+        say(f"[cast] {label}: retail-compare kept no child command")
         return None
     toks = shlex.split(kept.read_text())
     work, rest = Path(toks[1]), toks[3:]
@@ -618,12 +733,15 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     args = [t for t in rest[i + 1:] if t != "--no-audio"]
     # The child exits when its frame tick passes with the frame untaken.
     if "--screenshot-tick" in args:
-        args[args.index("--screenshot-tick") + 1] = "40000"
+        j = args.index("--screenshot-tick") + 1
+        if mix_seconds and "LEGAIA_BATTLE_DRIVE" not in env:
+            env["LEGAIA_DIAG_AUDIO_WAV_FROM_TICK"] = args[j]
+        args[j] = "40000"
     if "--extracted-root" in args:
         j = args.index("--extracted-root")
         args[j : j + 2] = ["--disc", str(disc)]
     stem = f"{label}.steps" if steps else label
-    stem += ".fresh.cast" if fresh else ".cast"
+    stem += ".mix" if mix_seconds else ".fresh.cast" if fresh else ".cast"
     # Absolute for the child (it runs in its own work dir), but not resolved:
     # a symlink here is unlinked, not followed into the folder it points at.
     wav = Path(os.path.abspath(eng / f"{stem}.wav"))
@@ -650,10 +768,24 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     # The gate places a summon band's state at its arm's entry; the band word
     # places it inside the arm (`slippery_summon_mid_cast` stands `8` vsyncs into
     # arm 2), so the recording opens there.
-    if (st := state_file(label, library, manifest)) and (at := band_instant(st)):
-        env["LEGAIA_DIAG_AUDIO_WAV_ARM"] = at
+    if st := state_file(label, library, manifest):
+        raw = st.read_bytes()
+        b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+        ram = b[main_ram_offset(b):][:0x20_0000]
+        at, lag = band_instant(st), close_up_lag(ram, env.get("LEGAIA_CAPTURE_GATE", ""))
+        if at:
+            env["LEGAIA_DIAG_AUDIO_WAV_ARM"] = at
+        elif lag is not None:
+            env["LEGAIA_DIAG_AUDIO_WAV_LAG"] = str(lag)
+    if st and (at or lag is not None):
+        # Either clock names the state's pass, and the state stands this far
+        # behind it, on this history of frame times.
+        env["LEGAIA_DIAG_AUDIO_WAV_PHASE"] = str(frame_phase(ram))
+        env["LEGAIA_DIAG_GATE_COST_RING"] = cost_ring(ram)
     if (st := state_file(label, library, manifest)) and (left := capture_read_left(st)):
         env["LEGAIA_SEAT_CAPTURE_SEEK_LEFT"] = str(int(left))
+    if (st := state_file(label, library, manifest)) and (left := summon_seek_left(st)):
+        env["LEGAIA_DIAG_GATE_SEEK_LEFT"] = str(left)
     if st := state_file(label, library, manifest):
         env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
         env["LEGAIA_SEAT_GATE_HP"] = state_seat_hp(st)
@@ -669,12 +801,15 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         "LEGAIA_DIAG_AUDIO_WAV_SECONDS": str(CAST_RECORD_SECONDS),
         "LEGAIA_DIAG_AUDIO_WAV_DONE_TAIL": str(CAST_DONE_TAIL),
     })
+    if mix_seconds:
+        env.update({"LEGAIA_DIAG_AUDIO_WAV_SECONDS": str(mix_seconds), "LEGAIA_DIAG_AUDIO_WAV_BUS": "all"})
+        del env["LEGAIA_DIAG_AUDIO_WAV_DONE_TAIL"]
     log = eng / f"{stem}.log"
     with log.open("w") as f:
         subprocess.run([str(exe), *args], cwd=work, env=env, stdout=f, stderr=subprocess.STDOUT,
                        timeout=900)
     if not wav.exists():
-        print(f"[cast] {label}: the child wrote no recording (see {log})")
+        say(f"[cast] {label}: the child wrote no recording (see {log})")
         return None
     return wav
 
@@ -707,13 +842,92 @@ def cast_core_score(exe: Path, label: str, work: Path, library: Path, disc: Path
     return run(fresh, f"{stem}.fresh.castcore.json") if fresh else None
 
 
+def band_envelopes(wav: Path, gain: float):
+    """`wav`'s level in dB, twenty rows a second: `MIX_BANDS`, then each side."""
+    import numpy as np
+
+    raw = wav.read_bytes()[44:]
+    pcm = np.frombuffer(raw[: len(raw) // 4 * 4], "<i2").reshape(-1, 2) / gain
+    n, hop = 4096, 44100 // 20
+    window = np.hanning(n)[:, None]
+    f = np.fft.rfftfreq(n, 1 / 44100)
+    rows = []
+    for i in range(0, len(pcm) - n, hop):
+        p = np.abs(np.fft.rfft(pcm[i : i + n] * window, axis=0)) ** 2
+        rows.append([p[(f >= lo) & (f < hi)].sum() for lo, hi in MIX_BANDS] + [*p.sum(axis=0)])
+    return np.maximum(10 * np.log10(np.array(rows) * 8 / 3 / (n * n) + 1e-3), MIX_FLOOR_DB)
+
+
+def mix_score(retail: Path, engine: Path, opens: int) -> dict:
+    """The `mix` channel: two seconds of envelopes a second, each at the lag of
+    the engine's that fits it best within `MIX_REACH_SECONDS`.
+
+    A score that starts late is late in every second after it, and the spans
+    overlap, so a lag no neighbouring second shares is a bar that repeats and
+    not a time: such a second is read at its nearest neighbour's shared lag.
+    """
+    import numpy as np
+
+    r, e = band_envelopes(retail, MEDNAFEN_RECORD_GAIN), band_envelopes(engine, 1.0)
+    span, reach = 40, int(MIX_REACH_SECONDS * 20)
+    starts = range(opens * 20, min(len(r), len(e) - reach) - span, 20)
+    off = [{d: np.abs(r[i : i + span] - e[i + d : i + d + span]).mean()
+            for d in range(-min(reach, i), reach + 1)} for i in starts]
+    best = [min(o, key=lambda d: (o[d], abs(d))) for o in off]
+    shared = [k for k in range(len(best))
+              if any(abs(best[k] - n) <= MIX_SHARED_LAG for n in best[max(k - 1, 0) : k] + best[k + 1 : k + 2])]
+    inside, widest = 0, 0.0
+    for k, i in enumerate(starts):
+        d = best[k]
+        if shared and k not in shared:
+            near = best[min(shared, key=lambda n: abs(n - k))]
+            d = near if near in off[k] else d
+            say(f"[mix] {engine.name}: {i / 20:.0f} s fits {best[k] / 20:+.2f} s alone, read at {d / 20:+.2f} s")
+        mad = off[k][d]
+        if mad <= MIX_WITHIN_DB:
+            inside += 1
+            widest = max(widest, abs(d) / 20)
+        else:
+            diff = (r[i : i + span] - e[i + d : i + d + span]).mean(axis=0)
+            mark = "  " + " ".join(f"{v:+.1f}" for v in diff)
+            say(f"[mix] {engine.name}: {i / 20:.0f} s is {mad:.1f} dB off at {d / 20:+.2f} s (bands, L, R:{mark})")
+    return {"mix_within": inside / max(len(best), 1), "mix_lag": widest}
+
+
+def side_by_side(tasks: list[tuple], jobs: int, cost=lambda t: 0):
+    """Run `(fn, *args)` tasks `jobs` at a time, costliest first; yield their
+    results in the list's order, each after printing the lines it said."""
+    def run(task: tuple) -> tuple[list[str], object]:
+        _task.lines = lines = []
+        try:
+            return lines, task[0](*task[1:])
+        except BaseException:
+            # The lines before a failure say where it was.
+            print("\n".join(lines), flush=True)
+            raise
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        futures = {i: pool.submit(run, tasks[i])
+                   for i in sorted(range(len(tasks)), key=lambda i: -cost(tasks[i]))}
+        try:
+            for i in range(len(tasks)):
+                lines, value = futures[i].result()
+                for line in lines:
+                    print(line, flush=True)
+                yield value
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--capture", action="store_true", help="record the WAVs that are missing")
     ap.add_argument("--check", action="store_true", help="assert the baseline")
     ap.add_argument("--propose", help="write a candidate baseline to this path")
     ap.add_argument("--filter", help="only labels containing this (comma = any of several)")
-    ap.add_argument("--jobs", type=int, default=4, help="--capture: recordings side by side")
+    ap.add_argument("--jobs", type=int, default=4,
+                    help="states scored, and --capture's recordings made, side by side (same report at any count)")
     ap.add_argument("--out", default=str(REPO / "captures" / "audio-pcm"),
                     help="the retail recordings (written only by --capture)")
     ap.add_argument("--work", default=str(REPO / "target" / "audio-pcm"),
@@ -735,7 +949,7 @@ def main() -> int:
         return 0
     out.mkdir(parents=True, exist_ok=True)
     work = Path(a.work)
-    work.mkdir(parents=True, exist_ok=True)
+    (work / "mix").mkdir(parents=True, exist_ok=True)
     if work.resolve() == out.resolve():
         ap.error("--work must not be the retail folder --out")
 
@@ -762,16 +976,11 @@ def main() -> int:
     if a.capture:
         capture_missing(want, library, manifest, out, disc, a.jobs)
 
-    results: dict[str, dict] = {}
-    for label in filter(want, STATES):
+    def track_rows(label: str) -> dict:
         state = state_file(label, library, manifest)
         wav = out / f"{label}.wav"
-        if state is None:
-            continue
-        if not wav.exists():
-            if not a.capture:
-                continue
-            record(state, wav, TRACK_SECONDS, disc)
+        if state is None or not wav.exists():
+            return {}
         # A state can sit on a later pass of its score, with its own tick phase
         # against the vsync. `0` finds the pass whose wait matches the state's;
         # a state whose wait no pass reproduces takes whichever early pass fits.
@@ -781,33 +990,36 @@ def main() -> int:
              for p in ("0", "1", "2")),
             key=lambda r: r["corr_median"],
         )
-        results[label] = {"track_corr": s["corr_median"], "track_level": s["level_db"]}
+        rows = {"track_corr": s["corr_median"], "track_level": s["level_db"]}
+        if label in CAST_STATES:
+            # The recording holds the cast's voice and cues, which the track
+            # render does not: where the score stands, not how it sounds. The
+            # cast channel renders both, and is the state's ratchet.
+            rows = {"place_corr": s["corr_median"], "place_level": s["level_db"]}
         if label in EMITTER_STATES:
             # An emitter sounds through the whole recording and the track
             # render holds none of it, so the plain track score reads the
             # emitter's energy as a loss: it says where the score stands
             # (`place_*`, reported and never ratcheted), and the state's
             # ratchet is the emitter channel.
-            results[label] = {"place_corr": s["corr_median"], "place_level": s["level_db"]}
+            rows = {"place_corr": s["corr_median"], "place_level": s["level_db"]}
             e = max(
                 (score(exe, ["--label", label, "--pass", p, "--cue-voices"], wav, seconds * 44100,
                        work / f"{label}.emitter.json")
                  for p in ("0", "1", "2")),
                 key=lambda r: r["corr_median"],
             )
-            results[label] |= {"emitter_corr": e["corr_median"], "emitter_level": e["level_db"]}
-    for label in filter(want, CAST_STATES):
+            rows |= {"emitter_corr": e["corr_median"], "emitter_level": e["level_db"]}
+        return rows
+
+    def cast_rows(label: str) -> dict:
         state = state_file(label, library, manifest)
         wav = out / f"{label}.wav"
-        if state is None:
-            continue
-        if not wav.exists():
-            if not a.capture:
-                continue
-            record(state, wav, CAST_RECORD_SECONDS, disc)
+        if state is None or not wav.exists():
+            return {}
         cast = engine_cast_wav(exe, label, work, library, disc)
         if cast is None:
-            continue
+            return {}
         # A state seated inside a CD seek: its gate can stand a frame step and
         # the seek's rounded-up vsync off the state's instant.
         reach = ["--cast-reach-extra", "1"] if capture_read_left(state) else []
@@ -822,17 +1034,16 @@ def main() -> int:
             # The voice past the cast's CD-seek wait is aligned on its own, within
             # the seek window (docs/subsystems/audio.md): reported, never silent.
             vs = 737.1365
-            print(f"[cast] {label}: CD-seek wait {d['held_ticks']} ticks; voice "
-                  f"{(d['voice_offset'] - d['offset']) / vs:+.1f} vsyncs past the cast's offset, "
-                  f"window {d['window'][0] / vs:+.1f}..{d['window'][1] / vs:+.1f} vsyncs")
-        results.setdefault(label, {})
-        results[label] |= {"cast_corr": c["corr_median"], "cast_level": c["level_db"]}
+            say(f"[cast] {label}: CD-seek wait {d['held_ticks']} ticks; voice "
+                f"{(d['voice_offset'] - d['offset']) / vs:+.1f} vsyncs past the cast's offset, "
+                f"window {d['window'][0] / vs:+.1f}..{d['window'][1] / vs:+.1f} vsyncs")
+        rows = {"cast_corr": c["corr_median"], "cast_level": c["level_db"]}
         core_wav = out / f"{label}.castcore.wav"
         if core_wav.exists():
             silent = silenced(label, "castcore", state, stop_score=True)
             k = cast_core_score(exe, label, work, library, disc, silent, core_wav, cast, None, reach)
             if k and k["corr_median"] >= 0:
-                results[label] |= {"cast_core_corr": k["corr_median"], "cast_core_level": k["level_db"]}
+                rows |= {"cast_core_corr": k["corr_median"], "cast_core_level": k["level_db"]}
         steps = out / f"{label}.steps"
         if steps.exists() and (sc := engine_cast_wav(exe, label, work, library, disc, steps)):
             samples = (sc.stat().st_size - 44) // 4
@@ -842,48 +1053,65 @@ def main() -> int:
                  for p in ("0", "1", "2")),
                 key=lambda r: r["corr_median"],
             )
-            results[label] |= {"cast_steps_corr": c["corr_median"],
-                               "cast_steps_level": c["level_db"]}
+            rows |= {"cast_steps_corr": c["corr_median"],
+                     "cast_steps_level": c["level_db"]}
             if core_wav.exists():
                 silent = silenced(label, "castcore", state, stop_score=True)
                 k = cast_core_score(exe, label, work, library, disc, silent, core_wav, sc, steps, reach)
                 if k and k["corr_median"] >= 0:
-                    results[label] |= {"cast_core_steps_corr": k["corr_median"],
-                                       "cast_core_steps_level": k["level_db"]}
-    for label in filter(want, CORE_STATES):
+                    rows |= {"cast_core_steps_corr": k["corr_median"],
+                             "cast_core_steps_level": k["level_db"]}
+        return rows
+
+    def mix_rows(label: str) -> dict:
+        state = state_file(label, library, manifest)
+        wav = out / f"{label}.wav"
+        if state is None or not wav.exists():
+            return {}
+        opens, seconds = MIX_STATES[label]
+        mix = engine_cast_wav(exe, label, work / "mix", library, disc, mix_seconds=seconds)
+        return mix_score(wav, mix, opens) if mix else {}
+
+    def core_rows(label: str) -> dict:
         state = state_file(label, library, manifest)
         wav = out / f"{label}.core.wav"
-        if state is None:
-            continue
-        if not wav.exists():
-            if not a.capture:
-                continue
-            silenced_copy(state, out / f"{label}.core.mcr")
-            record(out / f"{label}.core.mcr", wav, CORE_SECONDS, disc)
+        if state is None or not wav.exists():
+            return {}
         silent = silenced(label, "core", state)
         s = score(exe, ["--resume-state", str(silent)], wav, CORE_SECONDS * 44100,
                   work / f"{label}.core.json")
-        results.setdefault(label, {})
-        results[label].update(core_corr=s["corr_median"], core_level=s["level_db"],
-                              core_residual=s.get("residual_db", 0.0))
-    for label, (channel, start, samples) in XA_STATES.items():
-        if not want(label):
-            continue
+        return {"core_corr": s["corr_median"], "core_level": s["level_db"],
+                "core_residual": s.get("residual_db", 0.0)}
+
+    def xa_rows(label: str) -> dict:
+        channel, start, samples = XA_STATES[label]
         state = state_file(label, library, manifest)
         wav = out / f"{label}.core.wav"
         decoded = REPO / "extracted" / "XA_WAV" / channel
-        if state is None or not decoded.exists():
-            continue
-        if not wav.exists():
-            if not a.capture:
-                continue
-            silenced_copy(state, out / f"{label}.core.mcr")
-            record(out / f"{label}.core.mcr", wav, CORE_SECONDS, disc)
+        if state is None or not wav.exists() or not decoded.exists():
+            return {}
         silent = silenced(label, "core", state)
         s = score(exe, ["--resume-state", str(silent), "--xa-wav", str(decoded),
                         "--xa-start", str(start)], wav, samples, work / f"{label}.xa.json")
-        results.setdefault(label, {})
-        results[label] |= {"xa_corr": s["corr_median"], "xa_level": s["level_db"]}
+        return {"xa_corr": s["corr_median"], "xa_level": s["level_db"]}
+
+    tasks = [(fn, label) for fn, labels in ((track_rows, STATES), (cast_rows, CAST_STATES),
+                                            (mix_rows, MIX_STATES),
+                                            (core_rows, CORE_STATES), (xa_rows, XA_STATES))
+             for label in filter(want, labels)]
+
+    def cost(task: tuple) -> int:
+        """A cast plays its child, and one with frame steps plays it again: begun
+        last, one of those would be the whole run's tail."""
+        fn, label = task
+        if fn is mix_rows:
+            return 1
+        return 0 if fn is not cast_rows else 2 if label in CAST_STEP_STATES else 1
+
+    results: dict[str, dict] = {}
+    for (_, label), rows in zip(tasks, side_by_side(tasks, a.jobs, cost)):
+        if rows:
+            results.setdefault(label, {}).update(rows)
 
     if not results:
         print("[skip] no recordings (run with --capture)")
@@ -907,6 +1135,10 @@ def main() -> int:
                     print(f"[new] {label}.{c}={v}")
                 elif c.endswith("corr") and v < was - CORR_SLACK:
                     drops.append(f"{label}.{c}: {was} -> {v}")
+                elif c == "mix_within" and v < was - MIX_WITHIN_SLACK:
+                    drops.append(f"{label}.{c}: {was} -> {v}")
+                elif c == "mix_lag" and v > was + MIX_LAG_SLACK:
+                    drops.append(f"{label}.{c}: {was} -> {v} s")
                 elif c.endswith("level") and abs(v) > abs(was) + LEVEL_SLACK:
                     drops.append(f"{label}.{c}: {was} -> {v}")
                 elif c.endswith("residual") and v > was + RESIDUAL_SLACK:

@@ -210,8 +210,12 @@ impl FieldClipPlayer {
         self.step
     }
 
-    /// Replace the per-tick step and restart the clip at frame 0 (the cursor
-    /// must stay a multiple of the step).
+    /// The record's blend gate and step divisor, what [`clip_step`] folds the
+    /// actor's live rate through.
+    pub fn step_gate(&self) -> (bool, u8) {
+        (self.blend, self.div)
+    }
+
     /// Re-derive the step from the actor's clip rate `rate` (`actor+0x6A`),
     /// the record's gate and divisor ([`clip_step`]), keeping the cursor - a
     /// rate change does not rewind the clip.
@@ -219,6 +223,8 @@ impl FieldClipPlayer {
         self.step = u32::from(clip_step(rate.max(1) as u16, self.blend, self.div)).max(1);
     }
 
+    /// Replace the per-tick step and restart the clip at frame 0 (the cursor
+    /// must stay a multiple of the step).
     pub fn set_step(&mut self, step: u32) {
         self.step = step.max(1);
         self.rewind();

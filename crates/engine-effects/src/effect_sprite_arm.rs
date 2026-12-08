@@ -72,17 +72,18 @@ pub fn sprite_arm_vram_mesh(s: &ActorState) -> Option<legaia_tmd::mesh::VramMesh
     // packet rewrite never reaches it (`TSB_RUNTIME_PACKET_BIT`).
     // A `GT4` (or bank 3's `GT3`s) carries one colour on every corner, so
     // it is tagged Gouraud for the dither the shaders cannot read off it
-    // (`TSB_GOURAUD_BIT`).
+    // (`TSB_GOURAUD_BIT`). An `FT4` is tagged as one (`TSB_FLAT_QUAD_BIT`):
+    // PCSX-Redux walks it whole, where the console splits both.
     let tsb = {
         let t = quad.tpage | (u16::from(colour.abr) << 5);
-        let gouraud = if quad.gouraud {
+        let kind = if quad.gouraud {
             legaia_tmd::mesh::TSB_GOURAUD_BIT
         } else {
-            0
+            legaia_tmd::mesh::TSB_FLAT_QUAD_BIT
         };
         legaia_tmd::mesh::pack_tsb_semi(t, colour.semi)
             | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT
-            | gouraud
+            | kind
     };
     let k = f32::from(s.field_72) / 4096.0;
     if splits_into_gt3s(&quad, &colour) {
@@ -331,6 +332,11 @@ mod tests {
             m.cba_tsb[0][1] & legaia_tmd::mesh::TSB_GOURAUD_BIT,
             0,
             "an FT4"
+        );
+        assert_ne!(
+            m.cba_tsb[0][1] & legaia_tmd::mesh::TSB_FLAT_QUAD_BIT,
+            0,
+            "tagged for the PCSX-Redux quad walk"
         );
         assert!(!sprite_arm_draw(&flat).unwrap().tessellated);
         assert!(!sprite_arm_draw(&node()).unwrap().tessellated);

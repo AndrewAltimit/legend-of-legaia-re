@@ -50,6 +50,12 @@ impl<S: AudioSink> BootSession<S> {
             return false;
         }
         let world = &mut self.host.world;
+        // The menu button's installer re-reads the region under the player
+        // before the menu opens (`FUN_801F1278` calls `FUN_801D9E1C(player,
+        // 0)` at `0x801F12F8`), so the Door items answer for the tile stood
+        // on, not for the last one a step landed on - in another scene, on
+        // the first open after a door.
+        world.apply_region_battle_setup_at_player();
         // Menu-open state 0 (`FUN_801DC6B4`, `0x801DC7EC..0x801DC800`): a
         // non-zero casino coin bank raises the system flag the money box's
         // coin row tests. The flag is never cleared.
@@ -95,6 +101,7 @@ impl<S: AudioSink> BootSession<S> {
     fn enter_card_mode(&mut self) {
         let world = &mut self.host.world;
         world.mode = SceneMode::Menu;
+        world.player_pack_dropped = true;
         world.menu.suspended_mode = None;
         // Retail opens the menu by writing the mode word, not by calling the
         // menu: `CARD INIT` (22) stages the menu overlay and hands the word to

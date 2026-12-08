@@ -128,7 +128,22 @@ impl SceneHost {
         };
         name.and_then(|n| self.index.block_range_extraction(&n))
             .and_then(|(start, _)| self.index.entries().get(start as usize + 3))
-            .map_or(0, |e| chunk_stream_vsyncs(e.size_sectors))
+            .map_or(0, |e| {
+                if !self.field_drive_seeks() {
+                    return chunk_stream_vsyncs(e.size_sectors);
+                }
+                // The head stands in the party's battle files, where the
+                // field's pre-stage left it: `town01` -> `map01` reads its
+                // `129` sectors in `77.1` vsyncs, `map01` -> `keikoku` its
+                // `95` in `63.5`, against PCSX-Redux's `64.1` and `50.5`.
+                const PRESTAGE_LBA: u32 = 29_000;
+                legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli(
+                    PRESTAGE_LBA,
+                    242 + e.start_lba,
+                    e.size_sectors,
+                )
+                .div_ceil(1000)
+            })
     }
 
     /// Arm the field MAIN INIT hold behind a committed door
@@ -148,14 +163,18 @@ impl SceneHost {
             source_open: departure.source_open,
             departure_step: departure.step,
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
+            player_pack_read: std::mem::take(&mut self.world.player_pack_dropped),
+            seeking: self.field_drive_seeks(),
         };
         self.world.field_init_hold = legaia_engine_system::mode_entry_init::field_init_hold_vsyncs(
             self.world.audio.credits_latch,
             self.world.toggles.skip_load_holds,
             door,
         );
-        self.world.field_init_hold_opens_frame =
-            self.world.field_init_hold > 0 && !self.world.audio.credits_latch;
+        self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
+        let (poll, side_band) =
+            legaia_engine_system::mode_entry_init::door_poll_vsyncs(door.keeps_music, door.seeking);
+        self.world.field_init_side_band = side_band;
         // The init closes the field-BGM source after its floor, with the
         // poll's reads still to come, and ramps it down until then: the old
         // score is heard fading under the black, not cut at the door.
@@ -163,12 +182,30 @@ impl SceneHost {
         // source's flag `0x20` up from 108 to 214, the source closed on 235
         // and mode `3` on 346.
         // REF: FUN_801D6704 (0x801D6AC0 the decrescendo, 0x801D7154..0x801D7170 the close)
-        let poll = legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS;
+        // The decrescendo follows the player pack's read where the init makes
+        // one: a Door of Light's ramp starts `48` vsyncs into mode `2`.
+        use legaia_engine_system::mode_entry_init as init;
+        let ahead = if door.player_pack_read {
+            init::DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS
+        } else {
+            0
+        };
         self.bgm_door_close = (!self.world.audio.credits_latch
             && !departure.keeps_music
             && departure.source_open
             && self.world.field_init_hold > poll)
-            .then_some((poll, false));
+            .then_some(DoorBgmClose {
+                ramp_left: self.world.field_init_hold.saturating_sub(ahead),
+                close_left: poll,
+                step: DoorBgmCloseStep::Waiting,
+            });
+    }
+
+    /// Whether the field's loads run on a drive that takes time to seek: a
+    /// console's or Mednafen's timing (`WorldToggles::field_cd_timing`).
+    fn field_drive_seeks(&self) -> bool {
+        self.world.toggles.field_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
     }
 
     /// What a door's field init is timed from, read off the outgoing scene
@@ -228,7 +265,95 @@ impl SceneHost {
             pack_walk_cycles: self.scene.as_ref().map_or(0, |scene| {
                 super::streamed_pack_walk_cycles(&self.index, scene)
             }),
+            seeking: self.battle_return_seeks(),
         }
+    }
+
+    /// The same reads as a drive that takes time to seek runs them, one from
+    /// where the last left the head; `None` on PCSX-Redux's timing
+    /// (`WorldToggles::field_cd_timing`) and where the index places no scene.
+    ///
+    /// The head opens on the scene's own block: the battle's teardown reads the
+    /// staging chunk there under the results hold (`965` to `1075` on `town0b`,
+    /// `3517` to `3632` on `map01`).
+    // REF: FUN_801D6704 (the reads' order), FUN_800243F0 (the poller's two)
+    fn battle_return_seeks(
+        &self,
+    ) -> Option<legaia_engine_system::mode_entry_init::SeekingReturnReads> {
+        use legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli;
+        use legaia_engine_system::{mode_entry_init as init, music_labels};
+        /// Where `PROT.DAT` opens on the disc.
+        const PROT_LBA: u32 = 242;
+        /// The sound restore's two entries and their reads, in sectors.
+        const RESTORE: (u32, u32) = (876, 110);
+        const RESTORE_TAIL: (u32, u32) = (900, 5);
+        /// The field overlay, PROT 0897.
+        const OVERLAY: (u32, u32) = (897, 74);
+        /// The fixed read at the block's head, and each of the poller's.
+        const FIXED_SECTORS: u32 = 40;
+        const POLLER_SECTORS: u32 = 105;
+        if !self.field_drive_seeks() {
+            return None;
+        }
+        let (start, _) = self
+            .index
+            .block_range_extraction(&self.world.active_scene_label)?;
+        let entries = self.index.entries();
+        let place = |idx: u32| {
+            let e = entries.get(idx as usize)?;
+            Some((PROT_LBA + e.start_lba, e.size_sectors))
+        };
+        let (block, block_sectors) = place(start + 3)?;
+        let mut head = block + block_sectors;
+        let mut read = |lba: u32, sectors: u32| {
+            let t = seeking_read_vsyncs_milli(head, lba, sectors);
+            head = lba + sectors;
+            t
+        };
+        let overlay = read(place(OVERLAY.0)?.0, OVERLAY.1);
+        let main = read(block, block_sectors);
+        let fixed = read(place(start)?.0, FIXED_SECTORS);
+        let pack = if self.entered_scene_pack_vsyncs() > 0 {
+            let (lba, sectors) = place(start + 4)?;
+            read(lba, sectors)
+        } else {
+            0
+        };
+        let restore = read(place(RESTORE.0)?.0, RESTORE.1);
+        let restore_tail = read(place(RESTORE_TAIL.0)?.0, RESTORE_TAIL.1);
+        let track = if self.world.audio.battle_sound_set < 0 {
+            0
+        } else {
+            // A scene-local id streams the pool's fallback track.
+            let entry = self
+                .world
+                .audio
+                .current_bgm
+                .and_then(music_labels::prot_entry_for_bgm_id)
+                .or_else(|| {
+                    music_labels::prot_entry_for_bgm_id(super::SCENE_LOCAL_BGM_FALLBACK_ID)
+                })?;
+            read(place(entry)?.0, POLLER_SECTORS)
+        };
+        let bank = self
+            .world
+            .side_band_bank()
+            .or_else(|| {
+                legaia_engine_core::world::side_band_bank_for_request(
+                    legaia_engine_core::world::FIELD_INIT_SIDE_BAND_REQUEST,
+                )
+            })?
+            .prot_entry;
+        Some(init::SeekingReturnReads {
+            overlay,
+            block: main,
+            fixed,
+            pack,
+            restore,
+            restore_tail,
+            track,
+            side_band: read(place(bank)?.0, POLLER_SECTORS),
+        })
     }
 
     /// The LZS decoder's instructions over every asset of a scene's main
@@ -262,9 +387,62 @@ impl SceneHost {
                 self.world.toggles.skip_load_holds,
                 self.battle_return_reads(),
             );
+        self.world.field_init_side_band =
+            legaia_engine_system::mode_entry_init::battle_return_side_band_vsyncs(
+                self.battle_return_reads(),
+            );
         // The return's init is the door's routine on its `== 2` arm, and it
         // returns into the main loop's field frame as the door's does.
         self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
+        self.bgm_battle_return = None;
+        if self.world.field_init_hold > 0 {
+            let events = self.world.take_battle_return_bgm();
+            self.bgm_battle_return = (!events.is_empty()).then(|| BattleReturnBgm {
+                ramp_left: Some(
+                    legaia_engine_system::mode_entry_init::battle_return_ramp_left_vsyncs(
+                        self.battle_return_reads(),
+                    ),
+                ),
+                events,
+            });
+        }
+    }
+
+    /// The battle score's way out of a held battle return, on the hold's
+    /// clock: it plays on at full while the scene's main entry reads, ramps
+    /// down under the rest of the load, and closes as the poller attaches the
+    /// field's track, a side-band read ahead of the first field frame.
+    ///
+    /// Vsyncs from mode `2` on PCSX-Redux: `teien` ramps from `121`, attaches
+    /// at `251` and shows the field at `306`; `town0b` `151`, `368` and `424`.
+    ///
+    // PORT: FUN_801D6704 (`0x801D6B30..0x801D6B80`, the ramp; `0x801D72D4..0x801D7320`, the poll)
+    fn step_battle_return_bgm(&mut self) {
+        use legaia_engine_system::mode_entry_init as init;
+        let hold = self.world.field_init_hold;
+        let Some(ret) = self.bgm_battle_return.as_mut() else {
+            return;
+        };
+        if ret.ramp_left.is_some_and(|at| hold <= at) {
+            ret.ramp_left = None;
+            self.world.pending_field_events.push(
+                legaia_engine_field::field_events::FieldEvent::Bgm {
+                    text_id: init::BATTLE_RETURN_DECRESCENDO_TICKS as u16,
+                    sub_op: legaia_engine_core::world::BGM_SUB_OP_ENGINE_DECRESCENDO,
+                },
+            );
+        }
+        // The close ahead of the start takes the director's two frames of
+        // fade (`BgmDirector::close_field_source`) on a score already down to
+        // `1`, so it leaves that much sooner and the track attaches on time.
+        const CLOSE_FRAMES: u16 = 2;
+        if init::field_init_track_settled(
+            hold.saturating_sub(CLOSE_FRAMES),
+            self.world.field_init_side_band,
+        ) && let Some(ret) = self.bgm_battle_return.take()
+        {
+            self.world.pending_field_events.extend(ret.events);
+        }
     }
 
     /// The exit fade of the overworld entrance at entity `slot`, on the
@@ -325,6 +503,61 @@ impl SceneHost {
         }
     }
 
+    /// Field-VM op-`0x44` SPAWN_RECORD: resolve each queued request against
+    /// the current scene MAN and install the partition-2 record as a
+    /// spawned context (retail FUN_8003BDE0 runs every spawned record as
+    /// an independent field-VM context). Cutscene-class spawns - the
+    /// opening chain's opstati / opurud entry scripts launching their
+    /// prologue records - install as THE modal cutscene timeline (cutscene
+    /// camera + locomotion lock + the chain's beat sequencing); an
+    /// ordinary scene's mid-play helper spawn installs as a concurrent
+    /// helper context that leaves the camera alone but, like the timeline,
+    /// holds the pad while it runs (`World::script_context_engages_player`).
+    fn install_pending_record_spawns(&mut self) {
+        let pending_spawns = std::mem::take(&mut self.world.field_vm.pending_record_spawns);
+        if !pending_spawns.is_empty()
+            && let Some(Ok(Some(man_bytes))) = self
+                .scene
+                .as_ref()
+                .map(|s| s.field_man_payload(&self.index))
+            && let Ok(man_file) = legaia_scene_formats::man_section::parse(&man_bytes)
+        {
+            for global_index in pending_spawns {
+                if self.world.cutscene.opening_chain_active {
+                    // Opening-chain sequencing: one modal beat at a time. A
+                    // request issued while a beat still plays is dropped -
+                    // the retail opening never issues one - preserving the
+                    // chain's install-at-scene-entry cadence.
+                    if !self.world.cutscene_timeline_active()
+                        && self
+                            .world
+                            .install_spawned_record(&man_file, &man_bytes, global_index)
+                    {
+                        log::info!(
+                            "opening: op-0x44 spawned P2 record (global index {global_index}) as the cutscene timeline",
+                        );
+                    }
+                } else if self.world.install_spawned_helper_record(
+                    &man_file,
+                    &man_bytes,
+                    global_index,
+                ) {
+                    // The spawner held the player, and the spawn's share of
+                    // the runner's depth keeps it held past the spawner's
+                    // end: the record holds the player from here.
+                    // REF: FUN_8003BDE0 (0x8003C0C0..0x8003C0CC)
+                    if let Some(tl) = self.world.field_vm.helper_contexts.last_mut() {
+                        tl.held_from_install = true;
+                    }
+                    self.world.step_last_helper_in_spawn_pass();
+                    log::info!(
+                        "field: op-0x44 spawned P2 record (global index {global_index}) as a concurrent helper context",
+                    );
+                }
+            }
+        }
+    }
+
     /// One frame: tick the world, materialize any actor-spawn requests
     /// queued by the field VM's `0x4C 0x80` opcode, then process any
     /// pending `scene_transition(map_id)` request. Returns the
@@ -366,6 +599,23 @@ impl SceneHost {
                 .display_frame_step
                 .clamp(1, u16::from(u8::MAX));
             self.world.field_init_hold = self.world.field_init_hold.saturating_sub(dt);
+            self.step_battle_return_bgm();
+            // The entry script's install slice runs inside the init, and the
+            // track it starts is read and attached ahead of the side-band
+            // bank's read: the new scene's music plays under the last of the
+            // black. The credits chain's init polls no track, and its slice
+            // names none.
+            if self.world.field_init_hold_opens_frame
+                && legaia_engine_system::mode_entry_init::field_init_track_settled(
+                    self.world.field_init_hold,
+                    self.world.field_init_side_band,
+                )
+                && self.world.run_install_slice_in_load()
+            {
+                // A record the slice spawns is on the actor list when the
+                // field's first frame walks it.
+                self.install_pending_record_spawns();
+            }
             if self.world.field_init_hold == 0
                 && std::mem::take(&mut self.world.field_init_hold_opens_frame)
             {
@@ -373,6 +623,10 @@ impl SceneHost {
             }
             return Ok(SceneTickEvent::Stepped);
         }
+        // A hold dropped from outside (a card load, a picked scene) takes the
+        // return's commands with it; one that ran out has handed them over.
+        self.bgm_battle_return = None;
+        self.world.release_load_slice_queues();
         let was_battle = matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Battle);
         // The pass the previous tick opened closes on the census of the frame
         // it drew: the tick, then its frame tail, then the draw. Retail prices
@@ -401,6 +655,15 @@ impl SceneHost {
         if matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Battle) {
             if !was_battle || self.world.audio.battle_sfx_bank.is_none() {
                 self.install_battle_sfx_bank();
+            }
+            // The stage loader's read of the region's stage stream.
+            // REF: FUN_800513F0
+            if !was_battle
+                && let Some(e) = self
+                    .battle_stage_entry()
+                    .and_then(|idx| self.index.entries().get(idx as usize))
+            {
+                self.world.arm_battle_load((e.start_lba, e.size_sectors));
             }
             self.install_battle_monster_action_clips();
             self.ensure_battle_party_forms();
@@ -459,57 +722,7 @@ impl SceneHost {
         }
         self.world
             .materialize_actor_spawns(legaia_engine_core::world::FIELD_SPAWN_START_SLOT);
-        // Field-VM op-0x44 SPAWN_RECORD: resolve each queued request against
-        // the current scene MAN and install the partition-2 record as a
-        // spawned context (retail FUN_8003BDE0 runs every spawned record as
-        // an independent field-VM context). Cutscene-class spawns - the
-        // opening chain's opstati / opurud entry scripts launching their
-        // prologue records - install as THE modal cutscene timeline (cutscene
-        // camera + locomotion lock + the chain's beat sequencing); an
-        // ordinary scene's mid-play helper spawn installs as a concurrent
-        // helper context that leaves the camera alone but, like the timeline,
-        // holds the pad while it runs (`World::script_context_engages_player`).
-        let pending_spawns = std::mem::take(&mut self.world.field_vm.pending_record_spawns);
-        if !pending_spawns.is_empty()
-            && let Some(Ok(Some(man_bytes))) = self
-                .scene
-                .as_ref()
-                .map(|s| s.field_man_payload(&self.index))
-            && let Ok(man_file) = legaia_scene_formats::man_section::parse(&man_bytes)
-        {
-            for global_index in pending_spawns {
-                if self.world.cutscene.opening_chain_active {
-                    // Opening-chain sequencing: one modal beat at a time. A
-                    // request issued while a beat still plays is dropped -
-                    // the retail opening never issues one - preserving the
-                    // chain's install-at-scene-entry cadence.
-                    if !self.world.cutscene_timeline_active()
-                        && self
-                            .world
-                            .install_spawned_record(&man_file, &man_bytes, global_index)
-                    {
-                        log::info!(
-                            "opening: op-0x44 spawned P2 record (global index {global_index}) as the cutscene timeline",
-                        );
-                    }
-                } else if self.world.install_spawned_helper_record(
-                    &man_file,
-                    &man_bytes,
-                    global_index,
-                ) {
-                    // The spawner held the player, and the spawn's share of
-                    // the runner's depth keeps it held past the spawner's
-                    // end: the record holds the player from here.
-                    // REF: FUN_8003BDE0 (0x8003C0C0..0x8003C0CC)
-                    if let Some(tl) = self.world.field_vm.helper_contexts.last_mut() {
-                        tl.held_from_install = true;
-                    }
-                    log::info!(
-                        "field: op-0x44 spawned P2 record (global index {global_index}) as a concurrent helper context",
-                    );
-                }
-            }
-        }
+        self.install_pending_record_spawns();
         // Walk-on tile trigger: the per-frame tile compare that spawns a
         // gate-1 trigger's partition-2 record when the player crosses onto
         // its tile - town exits + walk-on story beats. Runs after the world
@@ -811,6 +1024,37 @@ impl SceneHost {
             self.world.fog_volume.field_luma = Some((self.world.active_scene_label.clone(), l));
         }
     }
+}
+
+/// A held door's close of the field-BGM source, on the init's clock.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct DoorBgmClose {
+    /// Vsyncs of the hold left when the decrescendo starts.
+    pub(crate) ramp_left: u16,
+    /// Vsyncs of the hold left when the source closes: the poll's reads.
+    pub(crate) close_left: u16,
+    pub(crate) step: DoorBgmCloseStep,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DoorBgmCloseStep {
+    /// The entry's close command has not been routed.
+    Waiting,
+    /// Routed, the decrescendo still ahead.
+    Routed,
+    /// The decrescendo runs, the close ahead.
+    Ramping,
+}
+
+/// A held battle return's score commands, waiting for the init's clock
+/// (`SceneHost::step_battle_return_bgm`).
+#[derive(Debug)]
+pub(crate) struct BattleReturnBgm {
+    /// Vsyncs of the hold left when the battle score's decrescendo starts;
+    /// `None` once it has.
+    ramp_left: Option<u16>,
+    /// The battle source's close and the field track's start, in order.
+    events: Vec<legaia_engine_field::field_events::FieldEvent>,
 }
 
 /// The outgoing scene's state a door's field init is timed from

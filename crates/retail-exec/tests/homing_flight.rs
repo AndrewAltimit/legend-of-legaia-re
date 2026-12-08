@@ -18,7 +18,6 @@
 //! `enemy_impact` compares the arm entered on its own.
 
 use crate::common::{Rng, disc, scus_cpu};
-use legaia_engine_battle::battle_events::BattleHitFx;
 use legaia_engine_battle_vm::battle_cast_census::{
     CensusSlot, EffectChildVictim, cast_census, effect_child_hit,
 };
@@ -633,15 +632,8 @@ fn the_projectile_flies_lands_and_hits_as_retails_does() {
                         r.raw[0x1A7] = 0x41;
                         r.raw[0x1B7] = 0x42;
                     }
-                    w.battle.hit_fx.clear();
-                    w.battle.hit_fx.push(BattleHitFx {
-                        target_slot: t,
-                        amount: 1,
-                        is_heal: false,
-                        is_crit: false,
-                    });
                     let state = w.rng_state;
-                    w.apply_enemy_move_status(4, id, 0);
+                    w.apply_enemy_move_status(4, id, &[t]);
                     port_draws += u32::from(w.rng_state != state);
                     let landed = w.raw_status_word(t);
                     // A Rot limb already rotted lands nothing new, and

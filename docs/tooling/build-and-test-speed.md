@@ -103,7 +103,9 @@ RUSTC_BOOTSTRAP=1 ../../target/release-test/deps/integration-<hash> -Zunstable-o
 
 Run from the crate directory, as cargo does: tests read paths relative to it.
 
-The suite's wall clock is set by the slowest binary, since cargo runs binaries one at a time and tests within one in parallel. With a disc, that is `engine-shell`'s `integration`, whose length is part C of the [full-game ladder](full-game-ladder.md#what-the-time-goes-to). `patcher`'s `integration` is the most CPU, nearly all of it in the tests that apply a whole mod to a whole disc. Disc-gated tests that open a session read `PROT.DAT` out of the image each time, which is a real but small share next to those, and small enough that sharing one index across a test binary is not worth tests no longer starting from a fresh one.
+The suite's wall clock is set by the slowest binary, since cargo runs binaries one at a time and tests within one in parallel. With a disc and the extracted tree, that is `engine-shell`'s `integration`, whose length is part C of the [full-game ladder](full-game-ladder.md#what-the-time-goes-to). Without the ladder it is one test, the retail comparison corpus, which takes its threads from `LEGAIA_RC_JOBS`. After the ladder, `retail-exec`'s `integration` is the most CPU: it steps retail's own code through an interpreter.
+
+libtest starts tests in alphabetical order, so a long test late in the alphabet runs on alone after the rest are done. A sweep over many scenes is better dealt over several tests, as `retail-exec`'s elevation sweep is, than left as one. Disc-gated tests that open a session read `PROT.DAT` out of the image each time, which is a real but small share next to those, and small enough that sharing one index across a test binary is not worth tests no longer starting from a fresh one.
 
 ## Page faults
 
@@ -158,11 +160,34 @@ Every failure is reported with its log, not the first: a gate whose prerequisite
 
 Output goes under `--out` (default `target/full-gate`): `logs/<gate>.log`, `timing.md` and `state.json`. `timing.md` gives each gate's start, length and CPU seconds, which are what a critical path and a gate's real share of the budget are read from. `--resume` refuses a tree that has changed since the run it would resume.
 
-Three flags set the load on a shared box: `--max-cpu` is the budget each gate is weighed against, `--jobs` is what `retail-compare`, the audio sweep and libtest get, and `--cargo-jobs` is `CARGO_BUILD_JOBS`. `--memory-max` is the `systemd-run --user --scope` cap on each engine-looping gate. A gate over the budget starts when the budget has room, or alone.
+### Sharing the box
 
-The budget and the jobs flags fit together: at the default twelve and six, two heavy gates run side by side, where a job count above six makes each heavy gate run alone. What sets the wall clock is the chain the `display` lock serialises: `retail-compare`, the two smokes, `pages`, `quality-ladder`, `cost-ratchet`. `tests-build` and `tests-disc` hold `cargo-rt` beside it, and that is the second chain. So the scheduler offers those two chains the budget first, with the lints among them because a lint failure is worth hearing about early, and the seeds last: they block nothing and each takes one core. The order is `START_FIRST` in the script; `timing.md` keeps plan order.
+The machine is also the CI runner, so the defaults come from its core count and leave it room:
 
-What saves time beyond running side by side: `cargo test --workspace` already runs parts B and C, so `ladder-b` and `ladder-c` read their verdict out of the suite's log, and run on their own only when the suite did not reach them; the seeds share one binary and skip cargo's lock; `wasm-build` is answered by a freshness stamp that vouches for a shipped-profile bundle from this tree; and the drivers read `LEGAIA_ENGINE_BIN`, so the suite's relink of `target/release-test/legaia-engine` with other features cannot pull the binary out from under them. Ratchet modes measure fresh whatever the flags: `--check` reads no result cache.
+| Flag | What it sets | Default, on 20 cores |
+|---|---|---|
+| `--max-cpu` | The budget every gate but the ladder's is weighed against. | Three fifths of the cores: 12 |
+| `--ladder-cpu` | How many ladder runs go at once, beside that budget, at `nice 10`. | Two fifths: 8 |
+| `--jobs` | The audio gates and libtest, and the weight of each heavy gate. | 6 |
+| `--cargo-jobs` | `CARGO_BUILD_JOBS`. | 6 |
+| `--memory-max` | The `systemd-run --user --scope` cap on each engine-looping gate, every ladder run among them. | 24G |
+
+The ladder has its own budget because it is a different kind of load: one core and about 300 MB a run, twenty-odd minutes, nothing waiting on it. Weighed with the rest, the runs filled whatever a finished heavy gate gave back, and the next heavy gate waited for several of them to end. At `nice 10` they take the cores nobody else wants, so a CI job or a person at the desk gets those back at once and the ladder is what slows. A gate wider than its budget starts once nothing else draws on it.
+
+At twelve and six, two heavy gates run side by side; a job count above six makes each run alone. `retail-compare` and the smokes get five thirds of `--jobs` as their own count and still weigh `--jobs`, because an image child spends about half its life waiting on the Vulkan driver.
+
+### What sets the wall clock
+
+Two things, of about equal length. One is the chain the `display` lock serialises: `retail-compare`, the two smokes, the film gates, `pages`, `quality-ladder`, `cost-ratchet`. The other is two rounds of ladder runs. So the binaries those wait on are built first, and the display chain goes widest first, each gate handing its share to the next. The tests and the lints come after, then `audio-pcm`, which fits beside the chain. The order is `START_FIRST` in the script; `timing.md` keeps plan order.
+
+### What runs once
+
+- **The ladder** leaves the suite when `ladder-b` and `ladder-c` are both in the run. Cargo runs test binaries one at a time, so inside `tests-disc` part C held up every binary after it. The gate passes `run-disc-tests.sh` the module as `LEGAIA_DISC_TEST_SKIP`, and the two ladder gates run all of it between them. With either left out (`--only tests-disc`, `--skip ladder-c`) the suite keeps the whole module, and `--resume` reruns a suite whose left-out tests the new run does not hold. No workflow sets the variable, and `--selftest` fails if one does.
+- **The ladder's binary** is shared by every run, which also skips cargo's lock.
+- **`wasm-build`** is answered by a freshness stamp that vouches for a shipped-profile bundle from this tree.
+- **The engine** is read through `LEGAIA_ENGINE_BIN`, so the suite's relink of `target/release-test/legaia-engine` with other features cannot pull the binary out from under the drivers.
+
+Ratchet modes measure fresh whatever the flags: `--check` reads no result cache. The parallel ones write the same report at any job count.
 
 ## Profiling without perf
 

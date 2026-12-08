@@ -1289,3 +1289,49 @@ fn the_retail_mode_holds_the_map_display_load() {
     }
     assert_eq!(held, 24, "the open frame plus 24 held vsyncs");
 }
+
+/// The overworld's steps run the region reader's battle-setup half too
+/// (`FUN_801D9E1C` is one routine): the stage of the step's fight and the
+/// Door items' gates are the tile's, not what the last town left.
+#[test]
+fn an_overworld_step_stores_the_regions_battle_setup() {
+    use legaia_engine_battle::region_encounter::{
+        EncounterRegion, RegionEncounterTable, RegionSetupBytes,
+    };
+
+    let mut world = World::default();
+    world.toggles.live_gameplay_loop = true;
+    // A town's region: both Doors shut, stage 0.
+    world.seed_battle_stage_variant(0);
+    assert_eq!(world.region_door_gates(), (true, true));
+    world.enter_world_map();
+    world.install_field_player(0);
+    let mut table = RegionEncounterTable::new("test");
+    table.regions.push(EncounterRegion {
+        tile_x_min: 0,
+        tile_z_min: 0,
+        tile_x_max: 60,
+        tile_z_max: 60,
+        rate_increment: 0,
+        formation_base: 5,
+        formation_count: 1,
+        setup: RegionSetupBytes {
+            byte5: 0,
+            byte8: 0x42,
+            ext: Some([0x55, 37, 109]),
+        },
+    });
+    world.set_world_map_regions(table);
+    for tx in [10i16, 11] {
+        world.actors[0].move_state.world_x = tx * 0x80 + 0x40;
+        world.actors[0].move_state.world_z = 10 * 0x80 + 0x40;
+        for _ in 0..6 {
+            let _ = world.tick();
+        }
+    }
+    assert_eq!(world.region_door_gates(), (true, false));
+    assert_eq!(
+        world.encounters.region_setup.map(|s| s.stage_variant),
+        Some(2)
+    );
+}

@@ -123,7 +123,7 @@ id = "builtin-golf"
 | `card_menu` | - | `World::open_card_menu` |
 | `battle` | `formation` | `World::start_expansion_battle` |
 | `map` | `map`, `spawn` | `SceneHost::enter_expansion_map` (a scene host only) |
-| `run_rules` | `rules` (a table: `mode`, `difficulty`, optional `ng_plus` / `ironman` / `randomizer`) | `World::run_rules` ([run-rules](../subsystems/run-rules.md#saves-and-replays)); a value row the recorder notes on every change |
+| `run_rules` | `rules` (a table: `mode`, `difficulty`, optional `custom` / `party` / `start` / `ng_plus` / `ironman` / `randomizer`) | `World::run_rules` ([run-rules](../subsystems/run-rules.md#saves-and-replays)); a value row the recorder notes on every change |
 
 The `hash` is `replay::pack_content_hash`: SHA-256 over the pack's canonical
 file tree (`ExpansionPack::to_files`), each file as its path, a NUL, its
@@ -211,7 +211,10 @@ simulation effect - only the orbit reaches the compass), and replays run with
 `precise_movement` off (the retail-faithful quantised remap), matching
 the engine-core defaults. The play hosts default precise movement on, so
 `record` pins it off for the session; a session that turns it back on with
-`R` (or records a non-zero drag-orbit compass) is not replay-stable.
+`R` (or records a non-zero drag-orbit compass) is not replay-stable. The
+[cast speed controls](../subsystems/cast-module.md#cast-speed-controls) are
+safe to record under: they change how many ticks a redraw runs, and the pad
+stream is keyed on ticks.
 
 ## Determinism gate
 

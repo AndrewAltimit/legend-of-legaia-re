@@ -1155,6 +1155,8 @@ impl RetailObs {
             if let Some(p) = self.panel {
                 self.scroll_rects.extend(panel_source_rects(&p, v));
             }
+            // The flipbooks' targets, on the row the displayed frame sampled.
+            self.scroll_rects.extend(retail_flipbook_rects(ram, v));
             // The cycled CLUT cells as the frame after the displayed one
             // uploaded them, written after the engine's own cycler output.
             self.scroll_rects
@@ -1351,7 +1353,14 @@ impl RetailObs {
         if let Some(mut t) = self.grade {
             let back =
                 u16::from(self.frame_step()) * crate::retail_compare_battle::DISPLAY_LAG_PASSES;
-            t.clock = (t.clock as i16).saturating_sub(back as i16).max(0) as u16;
+            // A held tween's clock stops where its ramp ends (the tick's hold
+            // arm leaves `+0xC8` alone), so there it is no longer a clock: the
+            // displayed pass drew the target, as both of the state's tables do.
+            let landed = t.hold == legaia_engine_field::actor_colour_tween::TWEEN_HOLD_FOREVER
+                && i32::from(t.clock as i16) >= i32::from(t.delay) + i32::from(t.duration);
+            if !landed {
+                t.clock = (t.clock as i16).saturating_sub(back as i16).max(0) as u16;
+            }
             env.push((
                 "LEGAIA_SEAT_GRADE",
                 legaia_engine_capture::field_seeds::grade_env(&t),

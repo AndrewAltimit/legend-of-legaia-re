@@ -104,6 +104,22 @@ pub fn ghost_far_colour(color: [u8; 3]) -> [f32; 3] {
     color.map(|c| f32::from(c) / 255.0)
 }
 
+/// A ghost's cue weight as the hosts' `DrawCue.max_ir0`: the walk's `0x1000`,
+/// and with `gte` (PSX mode, whose cue runs at the GTE's precision) the `0x1001`
+/// the prim dispatcher makes of it for a word with a mode byte
+/// ([`crate::battle_body_blend::draw_word_ir0`]). The extra step takes one unit
+/// off every channel the prim baked brighter than the ghost: a `0x20` ghost's
+/// packets carry `0x1F`.
+pub fn ghost_ir0(gte: bool) -> f32 {
+    const WEIGHT: u16 = 0x1000;
+    let w = if gte {
+        crate::battle_body_blend::draw_word_ir0(GHOST_WORD_MODE, WEIGHT)
+    } else {
+        WEIGHT
+    };
+    f32::from(w) / 4096.0
+}
+
 /// Ring-id threshold: a ghost draws only for history ids **greater than**
 /// `0x10` (`sltiu 0x11` at `0x80049460`).
 pub const GHOST_RING_ID_MIN: u8 = 0x11;

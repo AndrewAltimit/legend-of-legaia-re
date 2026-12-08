@@ -269,6 +269,404 @@ impl Knobs {
     };
 }
 
+/// The party's own rules: how Seru are caught, how their magic grows, how
+/// many accessories each character wears. Every
+/// field is retail's at [`PartyRules::default`], and a field at its retail
+/// value is not written, so the block stays small on a card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PartyRules {
+    /// One flat chance, in percent, that a killing blow absorbs a
+    /// capturable monster's Seru (the disc patcher's `--seru-catch-rate`);
+    /// `None` keeps each monster's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seru_catch_pct: Option<u8>,
+    /// Scales each monster's own catch chance while no flat one is set.
+    #[serde(skip_serializing_if = "is_unit")]
+    pub seru_catch_permille: u16,
+    /// How fast Seru magic levels from use: the experience a spell's casts
+    /// are worth against its level thresholds.
+    #[serde(skip_serializing_if = "is_unit")]
+    pub magic_growth_permille: u16,
+    /// Accessory ("Goods") slots every character has,
+    /// `0..=`[`PartyRules::MAX_ACCESSORY_SLOTS`].
+    #[serde(skip_serializing_if = "is_retail_slots")]
+    pub accessory_slots: u8,
+    /// The AP a Spirit turn charges (the patcher's `--spirit-ap`), negative
+    /// to drain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spirit_ap: Option<i16>,
+    /// The AP a member gains per 100% of max HP lost (`--damage-ap`),
+    /// negative to drain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage_ap: Option<i16>,
+    /// Scales what the party's Tactical Arts deal.
+    #[serde(skip_serializing_if = "is_unit")]
+    pub arts_power_permille: u16,
+}
+
+fn is_unit(v: &u16) -> bool {
+    *v == 1000
+}
+
+/// Step an AP amount by `by` inside its bounds; back at the original game's
+/// value it is no rule at all.
+fn step_ap(v: &mut Option<i16>, retail: i16, (lo, hi): (i16, i16), by: i16, dir: i8) {
+    let next = v.unwrap_or(retail) + if dir < 0 { -by } else { by };
+    *v = Some(next.clamp(lo, hi)).filter(|&n| n != retail);
+}
+
+fn is_retail_slots(v: &u8) -> bool {
+    *v == PartyRules::RETAIL_ACCESSORY_SLOTS
+}
+
+impl Default for PartyRules {
+    fn default() -> Self {
+        Self {
+            seru_catch_pct: None,
+            seru_catch_permille: 1000,
+            magic_growth_permille: 1000,
+            accessory_slots: Self::RETAIL_ACCESSORY_SLOTS,
+            spirit_ap: None,
+            damage_ap: None,
+            arts_power_permille: 1000,
+        }
+    }
+}
+
+/// One row of [`PartyRules`], in the order a rules screen lists them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartyRow {
+    CatchPct,
+    CatchScale,
+    MagicGrowth,
+    Accessories,
+    SpiritAp,
+    DamageAp,
+    ArtsPower,
+}
+
+impl PartyRow {
+    /// Every row, top to bottom.
+    pub const ALL: [PartyRow; 7] = [
+        PartyRow::CatchPct,
+        PartyRow::CatchScale,
+        PartyRow::MagicGrowth,
+        PartyRow::Accessories,
+        PartyRow::SpiritAp,
+        PartyRow::DamageAp,
+        PartyRow::ArtsPower,
+    ];
+
+    /// The row's label.
+    pub const fn label(self) -> &'static str {
+        match self {
+            PartyRow::CatchPct => "Seru catch",
+            PartyRow::CatchScale => "Catch scale",
+            PartyRow::MagicGrowth => "Magic growth",
+            PartyRow::Accessories => "Accessories",
+            PartyRow::SpiritAp => "Spirit AP",
+            PartyRow::DamageAp => "AP when hit",
+            PartyRow::ArtsPower => "Arts power",
+        }
+    }
+
+    /// What the row changes and the original game's value.
+    pub const fn help(self) -> &'static str {
+        match self {
+            PartyRow::CatchPct => {
+                "The chance a killing blow absorbs a Seru. Original: each Seru's own, 1 to 80%."
+            }
+            PartyRow::CatchScale => {
+                "Multiplies each Seru's own catch chance. Original: x1. Unused with one flat chance."
+            }
+            PartyRow::MagicGrowth => {
+                "How fast Seru magic levels from casting it, one level a cast at most. Original: x1."
+            }
+            PartyRow::Accessories => {
+                "How many accessories each character can wear, none to five. Original: 3."
+            }
+            PartyRow::SpiritAp => {
+                "The AP a Spirit turn charges; below 0 it drains. The AP gain scale applies on top. Original: 32."
+            }
+            PartyRow::DamageAp => {
+                "The AP losing a full HP bar charges; below 0 it drains. AP gain applies on top. Original: 100."
+            }
+            PartyRow::ArtsPower => "What the party's Tactical Arts deal. Original: x1.",
+        }
+    }
+}
+
+impl PartyRules {
+    /// Bounds of the two scales: a catch scale of `x0` catches nothing.
+    pub const CATCH_SCALE_BOUNDS: (u16, u16) = (0, 5000);
+    pub const MAGIC_GROWTH_BOUNDS: (u16, u16) = (100, 10_000);
+    /// The original game's accessory slots, and the most a run can open.
+    pub const RETAIL_ACCESSORY_SLOTS: u8 = 3;
+    pub const MAX_ACCESSORY_SLOTS: u8 = 5;
+    /// The original game's Spirit AP and AP from damage, and the patcher's
+    /// ranges for them.
+    pub const RETAIL_SPIRIT_AP: i16 = 32;
+    pub const SPIRIT_AP_BOUNDS: (i16, i16) = (-100, 100);
+    pub const RETAIL_DAMAGE_AP: i16 = 100;
+    pub const DAMAGE_AP_BOUNDS: (i16, i16) = (-200, 200);
+    pub const ARTS_POWER_BOUNDS: (u16, u16) = (100, 5000);
+
+    /// `row`'s value as a player reads it.
+    pub fn value(&self, row: PartyRow) -> String {
+        match row {
+            PartyRow::CatchPct => self
+                .seru_catch_pct
+                .map_or_else(|| "Each Seru's".into(), |p| format!("{p}%")),
+            PartyRow::CatchScale => permille_label(self.seru_catch_permille),
+            PartyRow::MagicGrowth => permille_label(self.magic_growth_permille),
+            PartyRow::Accessories => self.accessory_slots.to_string(),
+            PartyRow::SpiritAp => self.spirit_ap.unwrap_or(Self::RETAIL_SPIRIT_AP).to_string(),
+            PartyRow::DamageAp => self.damage_ap.unwrap_or(Self::RETAIL_DAMAGE_AP).to_string(),
+            PartyRow::ArtsPower => permille_label(self.arts_power_permille),
+        }
+    }
+
+    /// Whether changing `row` does anything (the scale has nothing to scale
+    /// under one flat chance).
+    pub fn enabled(&self, row: PartyRow) -> bool {
+        row != PartyRow::CatchScale || self.seru_catch_pct.is_none()
+    }
+
+    /// Whether `row` is at the original game's value.
+    pub fn is_retail(&self, row: PartyRow) -> bool {
+        self.value(row) == Self::default().value(row)
+    }
+
+    /// Step `row` one notch (`dir < 0` down). The flat chance cycles
+    /// *each Seru's own*, then `0..=100` in fives.
+    pub fn step(&mut self, row: PartyRow, dir: i8) {
+        let scale = |v: &mut u16, (lo, hi): (u16, u16)| *v = permille_step(*v, dir).clamp(lo, hi);
+        match row {
+            PartyRow::CatchPct => {
+                self.seru_catch_pct = match (self.seru_catch_pct, dir < 0) {
+                    (None, false) => Some(0),
+                    (None, true) => Some(100),
+                    (Some(p), false) => (p < 100).then(|| (p + 5).min(100)),
+                    (Some(p), true) => (p > 0).then(|| p.saturating_sub(5)),
+                }
+            }
+            PartyRow::CatchScale => scale(&mut self.seru_catch_permille, Self::CATCH_SCALE_BOUNDS),
+            PartyRow::MagicGrowth => {
+                scale(&mut self.magic_growth_permille, Self::MAGIC_GROWTH_BOUNDS)
+            }
+            PartyRow::Accessories => {
+                self.accessory_slots = if dir < 0 {
+                    self.accessory_slots.saturating_sub(1)
+                } else {
+                    (self.accessory_slots + 1).min(Self::MAX_ACCESSORY_SLOTS)
+                }
+            }
+            PartyRow::SpiritAp => step_ap(
+                &mut self.spirit_ap,
+                Self::RETAIL_SPIRIT_AP,
+                Self::SPIRIT_AP_BOUNDS,
+                4,
+                dir,
+            ),
+            PartyRow::DamageAp => step_ap(
+                &mut self.damage_ap,
+                Self::RETAIL_DAMAGE_AP,
+                Self::DAMAGE_AP_BOUNDS,
+                10,
+                dir,
+            ),
+            PartyRow::ArtsPower => scale(&mut self.arts_power_permille, Self::ARTS_POWER_BOUNDS),
+        }
+    }
+
+    /// A capturable monster's catch chance in percent: the flat chance, else
+    /// `own` scaled (a chance above zero stays above zero unless the scale
+    /// is), at most 100.
+    pub fn catch_pct(&self, own: u8) -> u8 {
+        match self.seru_catch_pct {
+            Some(p) => p.min(100),
+            None if self.seru_catch_permille == 1000 => own,
+            None if self.seru_catch_permille == 0 || own == 0 => 0,
+            None => mul_permille(u32::from(own), self.seru_catch_permille).clamp(1, 100) as u8,
+        }
+    }
+
+    /// A spell level threshold under the growth scale. The stored experience
+    /// stays in the original game's units: a spell levels once its
+    /// experience is past `t / scale`, which is the same test as scaling
+    /// every cast's worth, with no rounding lost on a small one.
+    pub fn magic_threshold(&self, t: u16) -> u16 {
+        if self.magic_growth_permille == 1000 {
+            return t;
+        }
+        (u32::from(t) * 1000 / u32::from(self.magic_growth_permille.max(1)))
+            .min(u32::from(u16::MAX)) as u16
+    }
+}
+
+/// What a New Game starts with past the original game: the patcher's
+/// starting level, its convenience items and the opened warps. All at the
+/// original's values by default, and only what differs is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StartRules {
+    /// The level each hero starts (and joins) at.
+    #[serde(skip_serializing_if = "is_one")]
+    pub level: u8,
+    /// Copies of each convenience item in the starting bag.
+    #[serde(skip_serializing_if = "is_default")]
+    pub door_of_wind: u8,
+    #[serde(skip_serializing_if = "is_default")]
+    pub incense: u8,
+    #[serde(skip_serializing_if = "is_default")]
+    pub speed_chain: u8,
+    #[serde(skip_serializing_if = "is_default")]
+    pub chicken_heart: u8,
+    #[serde(skip_serializing_if = "is_default")]
+    pub good_luck_bell: u8,
+    /// Every Door of Wind destination is open from the start.
+    #[serde(skip_serializing_if = "is_default")]
+    pub all_warps: bool,
+}
+
+fn is_one(v: &u8) -> bool {
+    *v == 1
+}
+
+impl Default for StartRules {
+    fn default() -> Self {
+        Self {
+            level: 1,
+            door_of_wind: 0,
+            incense: 0,
+            speed_chain: 0,
+            chicken_heart: 0,
+            good_luck_bell: 0,
+            all_warps: false,
+        }
+    }
+}
+
+/// One row of [`StartRules`], in the order a rules screen lists them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartRow {
+    Level,
+    DoorOfWind,
+    AllWarps,
+    Incense,
+    SpeedChain,
+    ChickenHeart,
+    GoodLuckBell,
+}
+
+impl StartRow {
+    /// Every row, top to bottom.
+    pub const ALL: [StartRow; 7] = [
+        StartRow::Level,
+        StartRow::DoorOfWind,
+        StartRow::AllWarps,
+        StartRow::Incense,
+        StartRow::SpeedChain,
+        StartRow::ChickenHeart,
+        StartRow::GoodLuckBell,
+    ];
+
+    /// The row's label.
+    pub const fn label(self) -> &'static str {
+        match self {
+            StartRow::Level => "Starting level",
+            StartRow::DoorOfWind => "Door of Wind",
+            StartRow::AllWarps => "All warps open",
+            StartRow::Incense => "Incense",
+            StartRow::SpeedChain => "Speed Chain",
+            StartRow::ChickenHeart => "Chicken Heart",
+            StartRow::GoodLuckBell => "Good Luck Bell",
+        }
+    }
+
+    /// What the row changes and the original game's value.
+    pub const fn help(self) -> &'static str {
+        match self {
+            StartRow::Level => "The level each hero starts and joins at, up to 14. Original: 1.",
+            StartRow::DoorOfWind => "Warps the party to a visited town; used up. Original: none.",
+            StartRow::AllWarps => {
+                "Door of Wind lists every town from the start, visited or not. Original: No."
+            }
+            StartRow::Incense => "Keeps random fights away for a while; used up. Original: none.",
+            StartRow::SpeedChain => "Accessory: its wearer always goes first. Original: none.",
+            StartRow::ChickenHeart => "Accessory: running away works more often. Original: none.",
+            StartRow::GoodLuckBell => "Accessory: fewer random fights. Original: none.",
+        }
+    }
+}
+
+impl StartRules {
+    /// The highest starting level (the patcher's: past it the executable's
+    /// seed code has no room for the experience words).
+    pub const MAX_LEVEL: u8 = 14;
+    /// The most of an accessory worth starting with: one a hero and slot.
+    pub const MAX_ACCESSORIES: u8 = 15;
+
+    /// `row`'s value as a player reads it.
+    pub fn value(&self, row: StartRow) -> String {
+        let count = |n: u8| if n == 0 { "None".into() } else { n.to_string() };
+        match row {
+            StartRow::Level => self.level.to_string(),
+            StartRow::DoorOfWind => count(self.door_of_wind),
+            StartRow::AllWarps => if self.all_warps { "Yes" } else { "No" }.into(),
+            StartRow::Incense => count(self.incense),
+            StartRow::SpeedChain => count(self.speed_chain),
+            StartRow::ChickenHeart => count(self.chicken_heart),
+            StartRow::GoodLuckBell => count(self.good_luck_bell),
+        }
+    }
+
+    /// Whether `row` is at the original game's value.
+    pub fn is_retail(&self, row: StartRow) -> bool {
+        self.value(row) == Self::default().value(row)
+    }
+
+    /// Step `row` one notch (`dir < 0` down): a consumable by five, an
+    /// accessory or the level by one.
+    pub fn step(&mut self, row: StartRow, dir: i8) {
+        let step = |v: &mut u8, by: u8, lo: u8, hi: u8| {
+            *v = if dir < 0 {
+                v.saturating_sub(by).max(lo)
+            } else {
+                v.saturating_add(by).min(hi)
+            }
+        };
+        match row {
+            StartRow::Level => step(&mut self.level, 1, 1, Self::MAX_LEVEL),
+            StartRow::AllWarps => self.all_warps = !self.all_warps,
+            StartRow::DoorOfWind => step(&mut self.door_of_wind, 5, 0, 95),
+            StartRow::Incense => step(&mut self.incense, 5, 0, 95),
+            StartRow::SpeedChain => step(&mut self.speed_chain, 1, 0, Self::MAX_ACCESSORIES),
+            StartRow::ChickenHeart => step(&mut self.chicken_heart, 1, 0, Self::MAX_ACCESSORIES),
+            StartRow::GoodLuckBell => step(&mut self.good_luck_bell, 1, 0, Self::MAX_ACCESSORIES),
+        }
+    }
+
+    /// The starting bag's options as the shared planner takes them, with
+    /// `random_items` random consumables.
+    pub fn seed_options(
+        &self,
+        random_items: usize,
+    ) -> legaia_randomizer::starting::StartingSeedOptions {
+        legaia_randomizer::starting::StartingSeedOptions {
+            random_items,
+            door_of_wind: self.door_of_wind,
+            incense: self.incense,
+            speed_chain: self.speed_chain,
+            chicken_heart: self.chicken_heart,
+            good_luck_bell: self.good_luck_bell,
+            all_warps: self.all_warps,
+            extra_items: Vec::new(),
+        }
+    }
+}
+
 /// What a New Game+ keeps from the save it starts from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarrySet {
@@ -369,6 +767,16 @@ pub struct Randomizer {
     pub monster_stats: bool,
     #[serde(default = "yes")]
     pub starting_equipment: bool,
+    /// The parts below came later and start off: a run saved without them
+    /// plays on without them.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub starting_items: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub casino: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub move_power: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub element_affinity: bool,
 }
 
 fn yes() -> bool {
@@ -376,7 +784,8 @@ fn yes() -> bool {
 }
 
 impl Randomizer {
-    /// Every part on, from `seed`.
+    /// The standard parts on, from `seed`: every one but the starting bag,
+    /// the casino, the special attacks and the elements, which are opted into.
     pub fn all(seed: impl Into<String>) -> Self {
         Self {
             seed: seed.into(),
@@ -387,11 +796,22 @@ impl Randomizer {
             chests: true,
             monster_stats: true,
             starting_equipment: true,
+            starting_items: false,
+            casino: false,
+            move_power: false,
+            element_affinity: false,
         }
     }
 
+    /// How many parts [`Self::parts`] lists.
+    pub const PARTS: usize = 11;
+
+    /// Random consumables the starting-bag part deals in place of the
+    /// Healing Leaves (the patcher's `--starting-items 5`).
+    pub const STARTING_ITEMS: usize = 5;
+
     /// Each part as `(label, on)`, in the order a host lists them.
-    pub fn parts(&self) -> [(&'static str, bool); 7] {
+    pub fn parts(&self) -> [(&'static str, bool); Self::PARTS] {
         [
             ("Encounters", self.encounters),
             ("Drops", self.drops),
@@ -400,6 +820,10 @@ impl Randomizer {
             ("Chests and gifts", self.chests),
             ("Monster stats", self.monster_stats),
             ("Starting gear", self.starting_equipment),
+            ("Starting bag", self.starting_items),
+            ("Casino prizes", self.casino),
+            ("Special attacks", self.move_power),
+            ("Elements", self.element_affinity),
         ]
     }
 
@@ -412,7 +836,11 @@ impl Randomizer {
             3 => &mut self.shops,
             4 => &mut self.chests,
             5 => &mut self.monster_stats,
-            _ => &mut self.starting_equipment,
+            6 => &mut self.starting_equipment,
+            7 => &mut self.starting_items,
+            8 => &mut self.casino,
+            9 => &mut self.move_power,
+            _ => &mut self.element_affinity,
         };
         *f = !*f;
     }
@@ -451,6 +879,16 @@ pub struct RunRules {
     pub custom: Option<Knobs>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub randomizer: Option<Randomizer>,
+    /// Seru catching and magic growth.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub party: PartyRules,
+    /// What the New Game starts with.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub start: StartRules,
+}
+
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
 }
 
 /// Round-half-up permille product, the identity when `b == 1000`.
@@ -512,6 +950,12 @@ impl RunRules {
             parts.push("Boss Rush".into());
         }
         parts.push(self.difficulty.label().into());
+        if self.party != PartyRules::default() {
+            parts.push("Party rules".into());
+        }
+        if self.start != StartRules::default() {
+            parts.push("Head start".into());
+        }
         if let Some(n) = self.ng_plus {
             parts.push(format!("NG+{}", n.cycle));
         }
@@ -574,6 +1018,8 @@ mod tests {
             ironman: Some(Ironman { hardcore: true }),
             randomizer: Some(Randomizer::all("legaia")),
             custom: None,
+            party: PartyRules::default(),
+            start: StartRules::default(),
         };
         let json = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<RunRules>(&json).unwrap(), r);
@@ -653,6 +1099,89 @@ mod tests {
         let rows = Difficulty::Nightmare.knobs().rows();
         assert_eq!(rows[0], ("Foe stats", "x1.8".to_string()));
         assert_eq!(rows[9], ("No escape", "Yes".to_string()));
+    }
+
+    #[test]
+    fn party_rules_scale_catches_and_growth() {
+        let mut p = PartyRules::default();
+        assert_eq!((p.catch_pct(37), p.magic_threshold(17)), (37, 17));
+        p.seru_catch_permille = 2000;
+        assert_eq!((p.catch_pct(37), p.catch_pct(80)), (74, 100));
+        p.seru_catch_permille = 100;
+        assert_eq!((p.catch_pct(1), p.catch_pct(0)), (1, 0));
+        p.seru_catch_permille = 0;
+        assert_eq!(p.catch_pct(80), 0);
+        p.step(PartyRow::CatchPct, -1);
+        assert_eq!((p.seru_catch_pct, p.catch_pct(3)), (Some(100), 100));
+        assert!(!p.enabled(PartyRow::CatchScale));
+        p.step(PartyRow::CatchPct, 1);
+        assert_eq!(p.seru_catch_pct, None, "wraps back to each Seru's own");
+        // Scaling the threshold is scaling the experience, exactly.
+        for m in [100u16, 350, 1500, 2000, 10_000] {
+            p.magic_growth_permille = m;
+            for t in [17u16, 50, 92, 536] {
+                for xp in 0..6000u32 {
+                    let scaled = xp * u32::from(m) > u32::from(t) * 1000;
+                    assert_eq!(xp > u32::from(p.magic_threshold(t)), scaled, "{m} {t} {xp}");
+                }
+            }
+        }
+        // An AP amount steps through the patcher's range and is no rule at
+        // the original game's value.
+        p = PartyRules::default();
+        p.step(PartyRow::SpiritAp, 1);
+        assert_eq!(
+            (p.spirit_ap, p.value(PartyRow::SpiritAp)),
+            (Some(36), "36".into())
+        );
+        p.step(PartyRow::SpiritAp, -1);
+        assert_eq!(p, PartyRules::default());
+        for _ in 0..100 {
+            p.step(PartyRow::SpiritAp, -1);
+            p.step(PartyRow::DamageAp, 1);
+        }
+        assert_eq!((p.spirit_ap, p.damage_ap), (Some(-100), Some(200)));
+        // Only what differs from the original game is written.
+        let r = RunRules {
+            party: PartyRules {
+                magic_growth_permille: 2000,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(!r.is_retail());
+        assert_eq!(
+            serde_json::to_string(&r).unwrap(),
+            r#"{"mode":"story","difficulty":"normal","party":{"magic_growth_permille":2000}}"#
+        );
+        let json = serde_json::to_string(&r).unwrap();
+        assert_eq!(serde_json::from_str::<RunRules>(&json).unwrap(), r);
+    }
+
+    #[test]
+    fn start_rules_step_and_write_only_what_differs() {
+        let mut s = StartRules::default();
+        for row in StartRow::ALL {
+            assert!(s.is_retail(row));
+            s.step(row, -1);
+            assert_eq!(s.is_retail(row), row != StartRow::AllWarps, "{row:?}");
+        }
+        s = StartRules::default();
+        for _ in 0..200 {
+            for row in StartRow::ALL {
+                s.step(row, 1);
+            }
+        }
+        assert_eq!((s.level, s.door_of_wind, s.speed_chain), (14, 95, 15));
+        let mut r = RunRules::default();
+        r.start.level = 10;
+        assert_eq!(r.summary().unwrap(), "Normal / Head start");
+        let json = serde_json::to_string(&r).unwrap();
+        assert!(json.ends_with(r#""start":{"level":10}}"#), "{json}");
+        assert_eq!(serde_json::from_str::<RunRules>(&json).unwrap(), r);
+        // A run saved before the later randomizer parts keeps them off.
+        let old: Randomizer = serde_json::from_str(r#"{"seed":"x"}"#).unwrap();
+        assert!(!(old.starting_items || old.casino || old.move_power || old.element_affinity));
     }
 
     /// A save written before the randomizer's parts or the carry set

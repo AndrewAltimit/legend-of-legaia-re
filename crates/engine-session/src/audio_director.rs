@@ -40,6 +40,7 @@ mod pack_audio;
 mod scene_switch;
 mod sfx_banks;
 mod sfx_fire;
+mod undrawn;
 mod xa_clips;
 
 pub use command_log::{AudioCommand, AudioCommandLog};
@@ -137,6 +138,9 @@ pub struct AudioDirector<S: AudioSink> {
     /// The next clip's file is not the one the drive is parked on
     /// ([`Self::set_xa_seeking`]): its start takes the seek.
     xa_seeking: bool,
+    /// SPU samples the next clip's start waits on the sled
+    /// ([`Self::set_xa_start_lead`]).
+    xa_start_lead: u32,
     /// The battle audio duck, in retail's own units: `_DAT_8007B910` is the
     /// live level (seeded `0xD7` = [`DUCK_LEVEL_REF`] by the cold reset
     /// `FUN_8001FFA4`), ramped one unit per vsync toward a target the action
@@ -223,6 +227,11 @@ pub struct AudioDirector<S: AudioSink> {
     /// A direct scene entry's fade and the BGM commands it holds
     /// ([`scene_switch`]).
     switch: scene_switch::SceneSwitchHold,
+    /// The ticks go undrawn: nothing keys ([`Self::begin_undrawn`]).
+    undrawn: bool,
+    /// The sounding CD-XA line's fade, `(frames left, of)`
+    /// ([`Self::fade_out_xa`]).
+    xa_fade: Option<(u8, u8)>,
 }
 
 /// `_DAT_8007B910`'s reference value (`0xD7`, `FUN_8001FFA4`): the un-ducked
@@ -304,6 +313,7 @@ impl<S: AudioSink> AudioDirector<S> {
             xa_pending: Vec::new(),
             xa_stats: XaLaneStats::default(),
             xa_seeking: false,
+            xa_start_lead: 0,
             duck_level: DUCK_LEVEL_REF,
             duck_target: DUCK_LEVEL_REF,
             duck_applied: DUCK_LEVEL_REF,
@@ -325,6 +335,8 @@ impl<S: AudioSink> AudioDirector<S> {
             silent_ring: SilentRingLog::default(),
             pack: Default::default(),
             switch: Default::default(),
+            undrawn: false,
+            xa_fade: None,
         }
     }
 

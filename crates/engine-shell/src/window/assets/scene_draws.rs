@@ -88,7 +88,7 @@ impl PlayWindowApp {
         posed_props: &[PosedPropDraw],
     ) -> WorldMapDraws {
         let posed_cells: crate::window::field_render::PosedLandmarkCells =
-            posed_props.iter().map(|p| (p.anchor, p.cell)).collect();
+            posed_props.iter().map(|p| (p.anchor, p.key.cell)).collect();
         let terrain = self.resolve_world_map_terrain_draws(res, &geo.tmd_src_index, &posed_cells);
         let terrain_color =
             self.resolve_world_map_terrain_draws(res, &geo.color_tmd_src_index, &posed_cells);

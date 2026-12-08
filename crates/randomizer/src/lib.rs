@@ -20,3 +20,5 @@ pub mod items;
 pub mod monsters;
 pub mod rng;
 pub mod sites;
+pub mod starting;
+pub mod tables;

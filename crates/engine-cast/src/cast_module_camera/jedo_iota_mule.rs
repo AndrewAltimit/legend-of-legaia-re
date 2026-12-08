@@ -57,6 +57,28 @@ fn jedo_creature_advance_by(st: &mut ModuleCamState, ticks: i32) {
     }
 }
 
+/// The phases PROT 0931's tick epilogue pulses the wash under
+/// (`addiu v0,v0,-0x6; sltiu v0,v0,0x11` at `0x801F89FC..0x801F8A00`), read
+/// after the arm's own phase store.
+pub const JEDO_PULSE_PHASES: std::ops::RangeInclusive<u8> = 6..=0x16;
+
+/// One pass of PROT 0931's wash pulse: the alpha `ctx[+0x27A]` walks by the
+/// frame step between `0x60` and `0x80`, turning at each end, and stands
+/// where it was once the phase leaves [`JEDO_PULSE_PHASES`] (retail RAM holds
+/// `0x68` through arms 23 to 25). Returns the alpha and the direction.
+///
+/// PORT: overlay_summon_jedo_0931_801f6a58 (epilogue `0x801F89F4..0x801F8AA8`)
+pub fn jedo_wash_pulse(alpha: u8, rising: bool, step: u8) -> (u8, bool) {
+    if rising {
+        let a = alpha.wrapping_add(step);
+        // `lb` / `bgez`: at `0x80` and past the byte reads negative.
+        if a < 0x80 { (a, true) } else { (0x80, false) }
+    } else {
+        let a = alpha.wrapping_sub(step);
+        if a >= 0x61 { (a, false) } else { (0x60, true) }
+    }
+}
+
 /// PROT 0931 (Jedo): its word `0x801F95FC` drains by the frame delta and
 /// re-arms by literals. Every framing aims at the raw focus `(0, 0, 0x600)`
 /// through arm 8 and `(0, 0, 0x400)` after it.
@@ -527,6 +549,20 @@ pub fn mule_backdrop_origin(pitch: i32, yaw: i32, tr_x: i32, tr_y: i32) -> (u8, 
     (u as u8, v as u8)
 }
 
+impl ModuleCamState {
+    /// A pass that left PROT 0929 on arm 1 or 2 closes: arm 0's own, then arm
+    /// 1's first. Arm 0's one-frame cut lands in the camera walker behind both
+    /// and stores the origin over the push arm 1's pass made
+    /// (`0x801F6D60..0x801F6D90`): the `0x9B` recording's anchor still reads
+    /// `0` with the band timer at `119`, and `-4` at `118`.
+    pub fn land_mule_cut(&mut self) {
+        if self.mule_cut_passes < 2 {
+            self.mule_cut_passes += 1;
+            self.ramp = 0;
+        }
+    }
+}
+
 /// PROT 0929 (Mule): its word `0x801F9A80` drains by `p`. From arm 5 on its
 /// framings aim at `(0, 0, a)`, where `a` is the world anchor's Z
 /// `0x80089120` that arms 1..4 push by `p / 2` a pass; the port models the
@@ -804,5 +840,17 @@ mod jedo_arm7_tests {
         assert!(!jedo_arm7_sheds(0xA3, 2));
         assert!(jedo_arm7_sheds(0xA4, 2));
         assert!(jedo_arm7_sheds(0xC0, 3));
+    }
+
+    #[test]
+    fn jedo_s_wash_pulses_between_its_ends_by_the_step() {
+        let (mut a, mut up, mut seen) = (0x80u8, false, Vec::new());
+        for _ in 0..18 {
+            (a, up) = jedo_wash_pulse(a, up, 4);
+            seen.push(a);
+        }
+        assert_eq!(&seen[..3], &[0x7C, 0x78, 0x74]);
+        assert_eq!((seen[7], seen[8]), (0x60, 0x64));
+        assert_eq!((seen[15], seen[16]), (0x80, 0x7C));
     }
 }

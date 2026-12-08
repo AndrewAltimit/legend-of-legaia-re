@@ -15,7 +15,7 @@ use legaia_engine_run_rules::rules::{Difficulty, RunMode};
 use legaia_engine_run_rules::setup::{RulesSetup, SetupOverlay, SetupTab, SetupTap, seed_grid};
 use legaia_engine_ui::run_rules_screen::{
     InfoLine, ListWindowView, MenuHit, RulesMenuRow, RulesMenuView, SeedGridView, rules_menu_hit,
-    rules_menu_prims, rules_menu_sprites, rules_menu_strings, rules_menu_texts,
+    rules_menu_prims, rules_menu_sprites, rules_menu_strings, rules_menu_texts, run_summary_rows,
 };
 use legaia_engine_ui::{SaveMenuAtlasRects, SpriteDraw, TextDraw};
 use legaia_render_kernels::screen_prim::ScreenPrim;
@@ -189,6 +189,9 @@ pub fn stacking_tweaks_note(world: &World) -> Option<String> {
     }
     if t.spirit_ap != base.spirit_ap || t.damage_ap != base.damage_ap {
         on.push("AP".to_string());
+    }
+    if t.seru_catch_pct.is_some() {
+        on.push("Seru catch".to_string());
     }
     if t.smarter_monster_targeting {
         on.push("smart foes".to_string());
@@ -475,8 +478,9 @@ pub fn setup_tap(world: &World, at: (i32, i32)) -> Option<SetupTap> {
     })
 }
 
-/// The pause menu's run line (difficulty, New Game+, seed ...), `None`
-/// under retail rules. Drawn under the journal hint's line.
+/// The pause menu's run line (difficulty, New Game+, seed ...), nothing
+/// under retail rules. It sits on the stage's last row, a long one on the
+/// last two - where the first is an active pack's journal hint, on one.
 pub fn run_summary_draws(
     font: &legaia_font::Font,
     world: &World,
@@ -486,21 +490,48 @@ pub fn run_summary_draws(
     let Some(line) = world.run_rules_summary() else {
         return Vec::new();
     };
-    let mut texts = legaia_engine_ui::text_draws_for(
-        &font.layout_ascii(&line),
-        RUN_SUMMARY_PEN,
-        [0.93, 0.74, 0.26, 1.0],
-    );
+    let free = if world.expansion.is_active() { 1 } else { 2 };
+    let rows = run_summary_rows(font, &line, RUN_SUMMARY_W, free);
+    let top = RUN_SUMMARY_PEN.1 - (rows.len() as i32 - 1) * RUN_SUMMARY_PITCH;
+    let mut texts = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        texts.extend(legaia_engine_ui::text_draws_for(
+            &font.layout_ascii(row),
+            (RUN_SUMMARY_PEN.0, top + i as i32 * RUN_SUMMARY_PITCH),
+            [0.93, 0.74, 0.26, 1.0],
+        ));
+    }
     legaia_engine_ui::scale_stage_text_draws(&mut texts, origin, scale);
     texts
 }
 
 /// Where [`run_summary_draws`] writes, in stage pixels.
 pub const RUN_SUMMARY_PEN: (i32, i32) = (24, 224);
+/// The widest a row of it may be: to the party window's right edge.
+const RUN_SUMMARY_W: i32 = 280;
+/// Its rows' pitch.
+const RUN_SUMMARY_PITCH: i32 = 12;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_run_line_breaks_between_its_rules() {
+        let font = legaia_font::synthetic_for_tests();
+        let width = |s: &str| font.layout_ascii(s).advance_x as i32;
+        assert_eq!(
+            run_summary_rows(&font, "Hard / NG+1", RUN_SUMMARY_W, 2),
+            vec!["Hard / NG+1".to_string()]
+        );
+        let long = "Nightmare / Party rules / Head start / NG+1 / Hardcore / Seed GENESIS-0042";
+        for lines in [1, 2] {
+            let rows = run_summary_rows(&font, long, RUN_SUMMARY_W, lines);
+            assert_eq!(rows.len(), lines);
+            assert!(rows.iter().all(|r| width(r) <= RUN_SUMMARY_W), "{rows:?}");
+            assert!(rows[0].starts_with("Nightmare / Party rules"));
+        }
+    }
     use legaia_engine_run_rules::setup::{NgSource, SetupInput};
 
     fn press(s: &mut RulesSetup, f: impl Fn(&mut SetupInput)) {
@@ -517,8 +548,9 @@ mod tests {
         for t in [
             "Run",
             "Difficulty",
-            "New Game+",
-            "Randomizer",
+            "Party",
+            "NG+",
+            "Random",
             "Mode",
             "Original rules",
         ] {
@@ -583,8 +615,7 @@ mod tests {
             cycle: 0,
         };
         let mut s = RulesSetup::new(vec![src], 3);
-        press(&mut s, |i| i.tab_next = true);
-        press(&mut s, |i| i.tab_next = true);
+        s.tab = SetupTab::NgPlus;
         press(&mut s, |i| i.confirm = true);
         let m = setup_menu(&s, &PromptKeys::default(), None);
         let l = m.list.as_ref().unwrap();
@@ -595,7 +626,7 @@ mod tests {
         let m = setup_menu(&s, &PromptKeys::default(), None);
         let l = m.list.as_ref().unwrap();
         assert_eq!(l.title, "Begin with these rules?");
-        assert_eq!(l.facts[0].0, "New Game+ 1");
+        assert_eq!(l.facts[0].0, "NG+1");
         assert!(m.strings().iter().any(|t| t == "Begin"));
     }
 

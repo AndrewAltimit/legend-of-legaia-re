@@ -79,20 +79,19 @@ impl EquipSession {
             return;
         };
         // Retail's applier addresses the record's own `+0x196` window, so
-        // stage the eight bytes in retail order, run the ported body over
+        // stage the bytes in retail order (the extra Goods slots
+        // after them), run the ported body over
         // them, and fold the result back into the engine's slot order. The
         // Hand Guard byte has no retail home and is carried across untouched.
         let base = legaia_engine_dev_menu::dev_equip_commit::EQUIP_SLOT_BASE;
-        let mut record = vec![0u8; base + 8];
+        let mut record = vec![0u8; base + legaia_save::WORN_SLOTS];
         {
             let win = &mut record[base..];
             win[0] = self.record.equip[2];
             win[1] = self.record.equip[1];
             win[weapon_byte] = self.record.equip[0];
             win[4] = self.record.equip[4];
-            win[5] = self.record.equip[5];
-            win[6] = self.record.equip[6];
-            win[7] = self.record.equip[7];
+            win[5..].copy_from_slice(&self.record.equip[5..]);
         }
         let mut host = SessionEquipHost {
             inventory: &mut self.inventory,
@@ -120,10 +119,9 @@ impl EquipSession {
             self.record.equip[1] = win[1];
             self.record.equip[0] = win[weapon_byte];
             self.record.equip[4] = win[4];
-            self.record.equip[5] = win[5];
-            self.record.equip[6] = win[6];
-            self.record.equip[7] = win[7];
+            self.record.equip[5..].copy_from_slice(&win[5..]);
         }
+        // A Goods slot past the record's bytes is the same index in both.
         let slot = RETAIL_EQUIP_BYTE_TO_ENGINE_SLOT
             .get(committed.slot)
             .copied()

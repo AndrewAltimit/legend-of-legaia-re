@@ -14,6 +14,7 @@ mod auto_command;
 mod camera_ghost;
 mod capture;
 mod cast_band;
+mod cast_pace;
 mod casting;
 pub(in crate::world) use casting::seru_module_heal;
 #[cfg(feature = "test-drivers")]

@@ -41,7 +41,9 @@ pub fn parse_party_spec(spec: &str) -> Result<Vec<u8>, String> {
 /// (`World::seed_party_members`) is the caller's step before this one: the
 /// hosts read the SCUS new-game template from different places.
 pub fn install_party_composition(world: &mut World, slots: Vec<u8>) {
-    world.set_active_party(slots);
+    // The field list with it: once a script's party op has written one, the
+    // pause menu and the party ops read that list, not the battle's.
+    world.install_present_party_list(slots);
     world.seed_party_battle_stats();
     for member in 0..world.party.active_party.len() {
         let rslot = world.party_roster_slot(member);
@@ -133,6 +135,19 @@ mod tests {
         // Alone, or behind a full field list, is no seat retail makes.
         assert!(split_ai_companion(&[3]).is_err());
         assert!(split_ai_companion(&[0, 1, 2, 3]).is_err());
+    }
+
+    #[test]
+    fn a_seated_party_is_the_menus_party_too() {
+        let mut world = World::new();
+        // A town's script has written the field list (the New Game's is
+        // Vahn alone).
+        world.install_present_party_list(vec![0]);
+        assert_eq!(
+            seat_party_spec(&mut world, None, "vahn,noa"),
+            Ok(vec![0, 1])
+        );
+        assert_eq!(world.present_party_list(), vec![0, 1]);
     }
 
     #[test]

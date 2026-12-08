@@ -512,6 +512,8 @@ impl LegaiaRuntime {
             let (x, y, w_, h) = legaia_engine_ui::boot_logos::publisher_logo_wash_rect(
                 w.rect,
                 STAGE,
+                // The canvas is the view.
+                (self.page_toggles.view_widen > 1.0).then_some((0, surface_w.max(1))),
                 surface_w.max(1),
                 surface_h.max(1),
             );

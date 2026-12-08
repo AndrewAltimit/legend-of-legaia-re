@@ -548,6 +548,22 @@ impl OwnedDialogPanel {
         }
     }
 
+    /// [`Self::advance_page`] from inside the pager call that read the press,
+    /// at frame step `frame_step`. State `0x19`'s own call dispatches on the
+    /// page's control byte, and the dialog SM behind it in the walk steps the
+    /// state on to the load, so the next call loads the line: a film of
+    /// `town01` `P1[16]` reads the wait's press on vsync `23` and types from
+    /// `25`. A press a host hands over between calls leaves the dispatch to
+    /// the next one.
+    pub fn advance_page_in_call(&mut self, frame_step: u8) {
+        self.advance_page();
+        if let Some(w) = self.window.as_mut()
+            && w.phase == crate::dialog_window::WindowPhase::PressTurn
+        {
+            w.call(frame_step, false, |_| 0);
+        }
+    }
+
     pub fn page_glyphs(&self) -> &[PanelGlyph] {
         &self.page
     }

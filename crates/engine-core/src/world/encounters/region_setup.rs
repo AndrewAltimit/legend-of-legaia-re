@@ -23,15 +23,38 @@ impl World {
         else {
             return;
         };
-        let Some(mut tracker) = self.terrain.region_tracker.take() else {
+        // The overworld keeps its regions on the world-map seat; one routine
+        // reads both in retail.
+        let overworld = self.mode == legaia_engine_mode::mode::SceneMode::WorldMap;
+        let tracker = if overworld {
+            self.world_map.region_tracker.take()
+        } else {
+            self.terrain.region_tracker.take()
+        };
+        let Some(mut tracker) = tracker else {
             return;
         };
         tracker.select_group(|flag| self.encounter_condition_flag_test(flag));
-        if let Some(region) = tracker.table().region_at_world(wx, wz) {
+        self.store_region_setup_at(tracker.table(), wx, wz);
+        if overworld {
+            self.world_map.region_tracker = Some(tracker);
+        } else {
+            self.terrain.region_tracker = Some(tracker);
+        }
+    }
+
+    /// The setup half for world `(wx, wz)` over a tracker's live group:
+    /// nothing is stored when the tile is in no region.
+    pub(in crate::world) fn store_region_setup_at(
+        &mut self,
+        table: &legaia_engine_battle::region_encounter::RegionEncounterTable,
+        wx: i16,
+        wz: i16,
+    ) {
+        if let Some(region) = table.region_at_world(wx, wz) {
             let setup = legaia_engine_battle::region_encounter::region_battle_setup(&region.setup);
             self.store_region_battle_setup(setup);
         }
-        self.terrain.region_tracker = Some(tracker);
     }
 
     /// Store a region setup the way retail's globals take it: a short-layout

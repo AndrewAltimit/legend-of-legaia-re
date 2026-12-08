@@ -269,6 +269,9 @@ pub struct SemiPrim {
     pub corners: [[f32; 3]; 4],
     /// Corners in use: `4` for a quad, `3` for a triangle.
     pub corner_count: u8,
+    /// The primitive's place in its mesh's link order
+    /// ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]).
+    pub ordinal: u32,
     /// ABR blend mode 0..=3 (selects the blend pipeline).
     pub mode: u8,
     /// First index of this triangle inside the mesh's semi tail
@@ -297,6 +300,60 @@ impl SemiPrim {
             sum += prim_depth_key(mvp, c).max(0.0);
         }
         sum / n as f32
+    }
+
+    /// The ordering-table entry the primitive links at under `mvp`
+    /// ([`legaia_render_kernels::prim_near_reject::ot_entry`]), the key of a
+    /// frame drawn by entry ([`LinkDraw`]).
+    pub fn link_entry(&self, mvp: &glam::Mat4, draw: &LinkDraw) -> i32 {
+        let n = self.corner_count.clamp(1, 4) as usize;
+        let w = self.corners.map(|c| prim_depth_key(mvp, c));
+        legaia_render_kernels::prim_near_reject::ot_entry(
+            &w[..n],
+            draw.far_corner,
+            draw.sz_per_w,
+            draw.ot_shift,
+        )
+    }
+}
+
+/// How one draw links in a frame drawn by entry
+/// ([`crate::Renderer::set_link_entries`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LinkDraw {
+    /// Primitives linked ahead of the draw's first.
+    pub base: u32,
+    /// Entries the draw links deeper than its corners put it.
+    pub deeper: i32,
+    /// Its primitives link at their farthest corner.
+    pub far_corner: bool,
+    /// `prim_near_reject::shader_params`' view depth to `SZ` factor.
+    pub sz_per_w: f32,
+    /// The ordering table's shift.
+    pub ot_shift: u32,
+}
+
+/// [`push_draw_prims`] for a frame drawn by entry: the key is the entry and
+/// the sequence the primitive's place in the frame's link order, so one
+/// entry draws its last-linked primitive first.
+pub fn push_linked_draw_prims(
+    list: &mut Vec<BlendListEntry>,
+    untextured: bool,
+    draw_index: u32,
+    mvp: &glam::Mat4,
+    prims: &[SemiPrim],
+    draw: &LinkDraw,
+) {
+    for p in prims {
+        list.push(BlendListEntry {
+            key: (p.link_entry(mvp, draw) + draw.deeper) as f32,
+            seq: draw.base + p.ordinal,
+            untextured,
+            draw_index,
+            mode: p.mode,
+            first_index: p.first_index,
+            count: 3,
+        });
     }
 }
 
@@ -428,9 +485,15 @@ pub fn push_forced_draw(
 /// blend. Equal keys (one OT bucket) draw in descending `seq` - the
 /// retail LIFO bucket order (later-submitted prims draw first). Uses
 /// IEEE `total_cmp` so degenerate keys still give a deterministic
-/// order (positive NaN sorts farthest).
+/// order (positive NaN sorts farthest). A quad's two triangles share one
+/// `seq` in a frame drawn by entry and run in index order.
 pub fn sort_blend_list(list: &mut [BlendListEntry]) {
-    list.sort_unstable_by(|a, b| b.key.total_cmp(&a.key).then(b.seq.cmp(&a.seq)));
+    list.sort_unstable_by(|a, b| {
+        b.key
+            .total_cmp(&a.key)
+            .then(b.seq.cmp(&a.seq))
+            .then(a.first_index.cmp(&b.first_index))
+    });
 }
 
 /// Walk a sorted blend list and emit one GPU draw per *run*:
@@ -623,7 +686,18 @@ fn append_semi_tail_by(
     // `first_index` holds the triangle's slot in its bucket until the
     // buckets are laid out.
     let mut semi_prims: Vec<SemiPrim> = Vec::new();
+    // `prim_near_reject::prim_link_ordinals`, per triangle.
+    let mut linked = 0u32;
+    let mut last: Option<[u32; 5]> = None;
     for tri in indices.as_chunks::<3>().0 {
+        let rec = plan
+            .get(tri[0] as usize)
+            .copied()
+            .filter(|r| r[4] != 0 && tri.iter().all(|v| r[..4].contains(v)));
+        if rec.is_none() || rec != last {
+            linked += 1;
+        }
+        last = rec;
         let word = word_of(tri[0] as usize);
         if prim_semi_transparent(word) {
             let mode = abr_mode(word);
@@ -633,6 +707,7 @@ fn append_semi_tail_by(
             semi_prims.push(SemiPrim {
                 corners,
                 corner_count,
+                ordinal: linked - 1,
                 mode,
                 first_index: slot,
             });

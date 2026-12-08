@@ -106,10 +106,7 @@ pub fn thunder_storm_camera(
             ..Default::default()
         })
     };
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     let gate = |st: &mut ModuleCamState| st.countdown.drain_above(0);
     match phase {
         0 => {

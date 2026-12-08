@@ -22,12 +22,13 @@ impl World {
     /// | 18 (`0x801F7FE0..0x801F8020`, pass) | the creature at `(0, -0x1100, -0x1100)`, shown (its next clip is the director's) |
     /// | 19 (`0x801F81C8..0x801F8210`, while counting; pass `0x801F82B4..0x801F82C0`) | with `w = (scalar << 6) - countdown` off the pass's drained word, unclamped, the creature at `y = 17 w / 2 - 0x1100`, `z = 13 w - 0x1100`; on the pass it is hidden and arm 18's ring re-seated as the crystals ([`Self::seat_puera_crystals`]) |
     /// | 20 (every pass, `0x801F85F8..0x801F8690`) | the crystals fall ([`Self::fall_puera_crystals`]) |
+    /// | 23 (while counting, `0x801F8A98..0x801F8D10`) | arm 13's structure breaks up ([`Self::break_puera_structure`]) |
     /// | 24 (`0x801F9014..0x801F90A0`, pass) | each live monster back on its saved pose |
     ///
     /// plus the part halts of [`legaia_engine_cast::cast_module_camera::puera_arm_kills`]
     /// on each pass.
     ///
-    /// PORT: overlay_summon_puera_0922_801f6a3c (PROT 0922; the monster, creature and part-halt writes of arms 0, 5, 11 (sink, yellow tint), 12, 18, 19, 22 and 24, the crystal re-seat of arm 19 and the fall of arm 20)
+    /// PORT: overlay_summon_puera_0922_801f6a3c (PROT 0922; the monster, creature and part-halt writes of arms 0, 5, 11 (sink, yellow tint), 12, 18, 19, 22 and 24, the crystal re-seat of arm 19, the fall of arm 20 and the break-up of arm 23)
     pub(in crate::world) fn apply_puera_writes(
         &mut self,
         phase: u8,
@@ -77,6 +78,11 @@ impl World {
         // Arm 20's fall runs ahead of its gate, on every pass.
         if phase == 20 {
             self.fall_puera_crystals();
+        }
+        // Arm 23 drains its whole pass first and steps each part once off the
+        // word that leaves (`0x801F8A98..0x801F8D10`).
+        if phase == 23 && before > 0 && self.module_tick_opens_pass() {
+            self.break_puera_structure(before);
         }
         if !passed {
             return;
@@ -183,12 +189,54 @@ impl World {
     fn seat_puera_crystals(&mut self) {
         let seats =
             legaia_engine_cast::cast_module_camera::puera_crystal_seats(|| self.next_rand());
+        self.casting.module_puera_deal =
+            legaia_engine_cast::cast_module_camera::puera_deal_of(&seats);
         for (part, seat) in self.casting.puera_ring_parts().zip(seats.iter()) {
             let st = &mut part.state;
             [st.world_x, st.world_y, st.world_z] = seat.pos;
             st.world_y_mirror = seat.pos[1];
             [st.render_24, st.render_26, st.render_28] = seat.rot;
         }
+    }
+
+    /// One pass of PROT 0922's arm 23, which breaks up the structure arm 13
+    /// stood: the body's four parts shatter, then the rim's twelve, and each
+    /// rim part falls away off arm 19's deal. `before` is the module word the
+    /// pass opened on.
+    fn break_puera_structure(&mut self, before: i32) {
+        use legaia_engine_cast::cast_module_camera as cam;
+        let step = i32::from(self.module_frame_step()).max(1);
+        let w = before - step * cam::SPEED_SCALAR;
+        let deal = self.casting.module_puera_deal;
+        let Some(scene) = self.casting.active_summon.as_mut() else {
+            return;
+        };
+        let mut live = |tags: &[u32], f: &mut dyn FnMut(usize, &mut _)| {
+            let parts = scene.parts.iter_mut();
+            parts
+                .filter(|p| !p.finished && p.tag.is_some_and(|t| tags.contains(&t)))
+                .enumerate()
+                .for_each(|(i, p)| f(i, &mut p.state));
+        };
+        live(
+            &cam::PUERA_BODY_RECORDS,
+            &mut |_, st: &mut legaia_engine_vm::move_vm::ActorState| {
+                st.field_7a = st.field_7a.wrapping_add(cam::puera_body_shatter(w, step));
+            },
+        );
+        live(&cam::PUERA_RIM_RECORDS, &mut |i, st| {
+            if i >= 12 {
+                return;
+            }
+            let d = cam::puera_rim_step(i, w, step, &deal);
+            st.field_7a = st.field_7a.wrapping_add(d.shatter);
+            let away = |v: i16| v.wrapping_add(if v > 0 { d.out } else { -d.out });
+            st.world_x = away(st.world_x);
+            st.world_z = away(st.world_z);
+            st.world_y = st.world_y.wrapping_add(d.down);
+            st.world_y_mirror = st.world_y;
+            st.render_24 = st.render_24.wrapping_add(d.pitch);
+        });
     }
 
     /// PROT 0922 arm 20, every pass: each crystal drops `(step * scalar) <<

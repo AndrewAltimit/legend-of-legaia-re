@@ -96,10 +96,7 @@ pub fn shadow_break_camera(
 ) -> CaptureCamArm {
     let c = seats.caster;
     let s = SPEED_SCALAR as i16;
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     let drift = |tr_z: i16, tr_y: i16, pitch: i16, yaw: i16| {
         Some(CaptureDrift {
             tr_z,

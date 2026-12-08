@@ -15,6 +15,8 @@ mod mesh;
 mod quad;
 mod scene;
 mod screen_overlay;
+#[cfg(test)]
+pub(crate) use screen_overlay::overlay_attributes;
 mod surface;
 mod text;
 
@@ -291,6 +293,7 @@ impl Renderer {
             prim_near: std::cell::Cell::new([0.0; 4]),
             ground_drop: std::cell::Cell::new([0.0; 4]),
             gte_sat: std::cell::Cell::new([0.0; 4]),
+            gte_camera: std::cell::Cell::new(None),
             // Semi-transparency (ABE) blending on by default: retail's GPU
             // always blends ABE prims, so field water / glass / effects should
             // composite in the clean render, not just under LEGAIA_PSX_RENDER.
@@ -314,6 +317,8 @@ impl Renderer {
             occl_fade_draws: std::cell::RefCell::new(None),
             field_prim_order: std::cell::Cell::new(false),
             draw_order: std::cell::RefCell::new((Vec::new(), Vec::new())),
+            link_entries: std::cell::Cell::new(false),
+            draw_link_rank: std::cell::RefCell::new((Vec::new(), Vec::new())),
             scene_lights: std::cell::RefCell::new(Vec::new()),
             scene_view_proj: std::cell::Cell::new(None),
             scene_lights_buf: light_layer.buf,

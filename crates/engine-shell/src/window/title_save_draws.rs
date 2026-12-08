@@ -50,6 +50,11 @@ impl PlayWindowApp {
         // pair's 0xA); then the tail's white stage.
         let mut blend = Vec::new();
         if let Some(wash) = session.screen_wash() {
+            use super::geometry::{scene_viewport_for, stage_viewport_for};
+            let view = scene_viewport_for(surface_w, surface_h, self.view_aspect()).0;
+            let wide = view
+                .filter(|v| Some(*v) != stage_viewport_for(surface_w, surface_h))
+                .map(|v| (v.0, v.2));
             blend.push(legaia_engine_render::OverlayBlendSpan {
                 start: draws.len() as u32,
                 count: 1,
@@ -60,6 +65,7 @@ impl PlayWindowApp {
                 STAGE,
                 assets.white,
                 wash.level,
+                wide,
                 surface_w,
                 surface_h,
             ));
@@ -152,6 +158,7 @@ impl PlayWindowApp {
             stage_origin,
             stage_scale,
             place.as_deref(),
+            self.save_screen_side_room(surface_w, surface_h),
         )
         .unwrap_or_default()
     }
@@ -214,25 +221,29 @@ impl PlayWindowApp {
         {
             return Vec::new();
         }
+        let mut modal = None;
         let sprites = match sub {
             // The Save screen's own chrome is the save-select stage's; this
             // list still carries the screen a press into it leaves (the
             // root's windows sliding out), as the page's does.
             Some(FieldMenuSubsession::Save(_)) => Vec::new(),
             Some(active) => {
-                self.field_menu_sub_draws(active, surface_w, surface_h)
-                    .sprites
+                let d = self.field_menu_sub_draws(active, surface_w, surface_h);
+                modal = d.modal.map(|m| (m.window, m.sprites));
+                d.sprites
             }
             None => self.field_menu_root_draws(surface_w, surface_h).sprites,
         };
-        let mut sprites = self.carry_pause_draws(sprites, false, surface_w, surface_h);
+        let mut sprites = self.carry_pause_draws(sprites, modal, false, surface_w, surface_h);
         // Windows 7 / 8 - the spell level-up and art-learned notices - are
         // framed over the screen below while the runtime holds their beat.
-        sprites.extend(legaia_engine_ui::pause_menu::menu_notice_chrome(
+        legaia_engine_ui::pause_menu::add_notice_sprites(
             &self.menu_ctx(surface_w, surface_h),
             self.menu_runtime.spell_level_notice().is_some(),
             self.menu_runtime.art_learned_notice().is_some(),
-        ));
+            &mut self.pause_sprite_carry.borrow_mut(),
+            &mut sprites,
+        );
         // Unclipped: the overlay clips it to the stage
         // (`Self::clip_pause_menu_to_stage`) once the UI layout has
         // measured the windows whole.
@@ -259,8 +270,25 @@ impl PlayWindowApp {
                 draws, origin, scale, &rects, &windows,
             );
         } else {
-            legaia_engine_ui::pause_menu::clip_to_stage_with(draws, origin, scale, &rects);
+            let side = if self.pause_save_screen_up() {
+                self.save_screen_side_room(surface_w, surface_h)
+            } else {
+                0
+            };
+            legaia_engine_ui::pause_menu::clip_to_stage_and_sides(
+                draws, origin, scale, &rects, side,
+            );
         }
+    }
+
+    /// The room past each side of the stage the Save / Load screen slides
+    /// its boxes in across: the widened view's where the UI layout places
+    /// the screen, none under *Original*.
+    pub(super) fn save_screen_side_room(&self, surface_w: u32, surface_h: u32) -> i32 {
+        if self.ui_layout() == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
+            return 0;
+        }
+        self.ui_layout_frame(surface_w, surface_h).side_room()
     }
 
     /// Build the [`legaia_engine_ui::SpriteDraw`] list for the

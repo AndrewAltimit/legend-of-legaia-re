@@ -107,6 +107,23 @@ impl MovePowerCatalog {
         move_power::record_for_move_id(&self.table, &self.id_index_map, move_id)
     }
 
+    /// The `+0` power words of the table's populated records, in table order:
+    /// the slots a power randomizer redeals. The empty records, the index-0
+    /// sentinel among them, take no part.
+    pub fn powers(&self) -> Vec<i16> {
+        let used = self.table.iter().filter(|r| !r.is_empty());
+        used.map(|r| r.power_raw).collect()
+    }
+
+    /// The same table with [`Self::powers`]' slots holding `powers`.
+    pub fn with_powers(mut self, powers: &[i16]) -> Self {
+        let used = self.table.iter_mut().filter(|r| !r.is_empty());
+        for (r, &p) in used.zip(powers) {
+            r.power_raw = p;
+        }
+        self
+    }
+
     /// The power record at table index `idx` - the index the effect
     /// script's terminator stages (`ctx[+0x1014]` = table base + `idx * 26`).
     pub fn record_at_index(&self, idx: usize) -> Option<&MoveRecord> {

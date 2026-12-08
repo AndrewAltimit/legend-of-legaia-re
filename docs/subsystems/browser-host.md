@@ -272,16 +272,24 @@ The D-pad is one surface read by angle from its centre (a dead zone in the middl
 about a 45-degree wedge per diagonal), so a thumb rolls between directions without
 lifting. A first touch focuses the canvas and unlocks audio, as a canvas click does.
 It shows by default where the only pointer is coarse (`(pointer: coarse)` without
-`(any-pointer: fine)`); the *Touch pad* button toggles it and the choice is stored
-under `legaia.touch-pad`. Hiding it releases whatever it held. On a phone held
+`(any-pointer: fine)`), and on the first touch of the picture anywhere else, so a
+phone that also reports a stylus gets one; the *Touch pad* button toggles it and the
+choice is stored under `legaia.touch-pad`. Hiding it releases whatever it held. Once
+one of its buttons is pressed, prompts name the pad's buttons instead of keys
+(`pad_note_touch`), until a key or a controller is pressed.
+
+On a phone held
 upright (portrait, at most 620px wide) and out of fullscreen the pad sits in a
 band under the picture instead, START and SELECT between the shoulders: over a
 picture that small its shoulder buttons covered the party's HP readout and its
-D-pad and face buttons a third of the scene. Landscape and fullscreen keep it over
-the picture, except while the boot title runs: the title and its handoffs (the New
-Game rules, Continue, Options) draw tabs along the top and a help line and key hint
-along the foot, so the wrap carries `pad-band` and the pad takes the band in every
-layout out of fullscreen. In fullscreen it takes the letterbox: down both sides of
+D-pad and face buttons a third of the scene. On a phone on its side it reaches out
+into the columns beside the picture, SELECT and START in their top corners. Any
+other screen, and fullscreen, keeps it over the picture, except while the boot title
+runs: the title and its handoffs (the New Game rules, Continue, Options) draw tabs
+along the top and a help line and key hint along the foot, so the wrap carries
+`pad-band` and the pad takes the band under the picture. A phone on its side fills
+its height with the picture and a band would be off the screen, so there the title's
+pad is cut to the side columns. In fullscreen it takes the letterbox: down both sides of
 a screen at least twice as wide as tall, the band under the picture on one at
 least five thirds as tall as wide; a screen near 4:3 has none and keeps it over
 the picture. The rules screen's Back / Begin bar is laid over the letterbox there
@@ -297,6 +305,21 @@ opens the pause menu and the first touch has brought sound up; a controller
 on the standard mapping walks by D-pad and by stick and opens and closes the
 menu on Start; the Fullscreen button presents the 4:3 picture at the screen's
 height with the keyboard still on the canvas.
+
+## The key hint on the picture
+
+The status line that names the keys sits above the stage, scrolled past once the
+picture is in view. The page therefore lays a line of its own over the picture's
+foot (`#play-key-hint`), as the window's start-up hint does: the title's keys while
+the title card is up, *Hold Right Shift to skip the opening* while the skip would
+work, and the walking keys for the first seconds a visit walks free.
+`play_key_hint` says which of the last two applies; the names are the bound keys'
+or the controller's. A notice takes the line's place, and it is hidden with the
+on-screen pad up.
+
+A hidden tab gets no display frames, so the game stands still; the page holds the
+audio output with it (`play_set_focus_held` on `visibilitychange`) and the music
+picks up on the same sample.
 
 ## Controllers (`pad_bindings` + `pad-bindings.js`)
 
@@ -467,6 +490,9 @@ pins that in both modes.
 | A draw in `renderAssembled`'s opaque, SSAO and blend passes (`boxOffScreen`, `boxOffScreenGte`) | The body's box lies past one side of the clip volume, under PSX mode by a margin and clear of the GTE's limits | Skipping leaves the others' order alone: the mesh keeps its seat in the grouping map even with no placement on screen, since depth ties and blend runs read that order. The depth planes are not tested, because depth writes move them. A curved overworld frame tests Y past the most and the least the curvature lowers the box (its rows at the box's nearest and farthest depth), and X alone for a box reaching behind the eye. |
 | A draw per placement in `renderAssembled`'s opaque and SSAO passes (`_instanceRun`) | Placements of one mesh that follow each other in its list and stage the same uniforms but their model and depth-cue word: one instanced draw takes them all | The instances draw in list order inside the one draw, so depth ties go as before. Each instance's affine model and cue word reach the vertex stage as `u_model` and `u_cue` did. The run shares one cue far colour, which an uncued instance (IR0 0) never reads. A lifted draw, a haze decoration or an effect clip draws alone. |
 | Re-sending the scene VRAM (`field_vram_take_rows`, `uploadVramRows`) | Outside the rows a write touched since the field's last re-upload | Every write to a `Vram` widens its touched span. The whole image goes when the shown page swaps (the battle intro's captured page in or out) or when another upload went through the texture since. |
+| Re-sending the battle VRAM (`play_battle_vram_take_rows`) | Outside the rows written by the ticks whose re-stamps moved a texel | A tick that re-issues the same face set writes rows and moves nothing, so it adds none. A battle scene's upload sends the whole image. |
+| The battle ground's colour stream (`play_battle_ground_colour`) | Always: the page fills the stream it holds with the one colour | Every vertex of the grid carries the battle ambient. |
+| The battle scene's poses and draws (`play_battle_scene_covered`) | Under PSX mode, while the fight's entry fade stands at full: the retail-faithful load, some 150 vsyncs | A full additive or subtractive quad leaves one colour whatever is under it. A frame with SSAO, bloom or a post pass draws as before, since bloom's glow adds over the fade. |
 | A posed body's GTE placement, its copy out of the module and its upload (`player_exact_stamp`, `play_battle_actor_exact_stamp`) | The placement's stamp, and on the battle rig the hidden objects, are the ones its corners were sent under | A stamp changes whenever any placement input does (camera, root, angles, scale, pose, rig), and a new stamp is never an old one. A morphed battle rig always places. |
 | The FX batch's streams and their upload (`play_battle_fx_stamp`, `_far_stamp`, `uploadFxStream`); the screen primitives' staging (`play_screen_prim_stamp`); the player's `f32` pose (`player_mesh_stamp`); the overlay layer's answer crossing the boundary (`play_overlay_draws_stamp`); a mesh's corner plan (`sameWords`) | The stamp is the one the mesh or string was taken under; for the plan, the fresh index list holds the same words | A stream's stamp keys on every word of all six streams and on whether normals ride along. The overlay answer is still built once a frame. The plan depends on the indices alone. |
 | A posed actor's pose, upload, normals and draw (`pendingPose`, `_settleDraws`) | A sphere round the pose reaches neither the camera nor a light | The sphere comes off the bones (`poseReach`): a bone is rigid, so a vertex stays within its object's rest radius of the translation. The actor's `lastFrame` stays put, so the first frame anything can see it poses it to its current clip frame. |
@@ -819,7 +845,7 @@ and applies what it names.
 - **A player's choice wins.** Touching a rung's box or key takes that rung out of the ladder
   for the session and puts it where the player set it. "Put it back" on the note, or Reset to
   defaults, restores everything and disarms the ladder for the session.
-- **Retail is exempt.** While Retail-faithful or PSX rasterisation holds, no rung steps and
+- **Retail is exempt.** While *No enhancements* or PSX rasterisation holds, no rung steps and
   one already stepped stops counting.
 - **It says so.** A note under the picture names what is off for as long as it is off, so a
   screenshot can be explained.
@@ -875,10 +901,10 @@ gate:
 | Seru-trade shop screens | Closed. Config + name table install at `load_disc`, and both hosts draw the trade screens through the one shared composition (`legaia_engine_screens`). |
 | Options screen | Closed. The page persists `OptionsState` to `localStorage` (`legaia.options`, `runtime/options.rs`) through the same serde impl the native window writes to `legaia-options.toml`, and both save `OptionsPins::persistable` on an Options close. |
 | Remembered launch switches | Closed. PSX rasterisation, retail-faithful, the entry pulse, smart monsters, the gameplay tweaks and the pacing rows persist to `localStorage` (`legaia.switches`, `play_toggles`) as `PersistedSwitches`, the type the native launcher flattens into its settings file ([`host-drift.md`](../tooling/host-drift.md#remembered-between-runs)). |
-| Look and feel preset | Closed. The page's *Look and feel* selector is the launcher's and the `F12` panel's first row over one kernel (`legaia_engine_session::look_and_feel`): Original is Retail-faithful plus PSX rasterisation, Enhanced resets every row the preset speaks for ([`host-drift.md`](../tooling/host-drift.md#the-look-and-feel-preset)). |
+| Look and feel preset | Closed. The page's *Look and feel* selector is the launcher's and the `F12` panel's first row over one kernel (`legaia_engine_session::look_and_feel`): Original is *No enhancements* plus PSX rasterisation, Enhanced resets every row the preset speaks for ([`host-drift.md`](../tooling/host-drift.md#the-look-and-feel-preset)). |
 | Picture preset | Closed. The page's *Picture* selector is the launcher's and the `F12` panel's second row over one kernel (`legaia_engine_session::picture_preset`): Crisp, Smooth, Scanlines, CRT, LCD or Custom over the six filter rows ([`host-drift.md`](../tooling/host-drift.md#the-picture-preset)). |
 | Temporal upscale | Open, by platform cost. The window's *Upscale quality* row draws the 3D at a lower internal size under temporal AA. On the page every 3D pass (the scene, the ambient-occlusion G-buffer, the ground fog, bloom) draws at the WebGL2 canvas's drawing-buffer size, so an internal rect would have to reach each of them; the page draws temporal AA at its canvas size, and its *Resolution* row and quality step-down cover a slow GPU instead. DLSS is native-only (no NGX in a browser). |
-| Live launch switches | Closed. The page's boxes act mid-game; the window's `F12` panel carries the same launcher rows live (*PlayStation pixel look*, entry pulse, action movement, smarter monsters, the saved-chain Arts list, the gameplay tweaks and battle tuning, *Original game only*) over the same `SessionSwitches::apply` and option pins, and writes each change to `launcher.toml` as the page writes `legaia.switches`. |
+| Live launch switches | Closed. The page's boxes act mid-game; the window's `F12` panel carries the same launcher rows live (*PlayStation pixel look*, entry pulse, action movement, smarter monsters, the saved-chain Arts list, the gameplay tweaks and battle tuning, *No enhancements*) over the same `SessionSwitches::apply` and option pins, and writes each change to `launcher.toml` as the page writes `legaia.switches`. |
 | Scene picker | Closed. The page's *Scenes* list and the window's `F12` *Scenes* page offer the same rows (the scene-name table's towns, field areas and overworlds) and enter through the same picker rules (`World::stage_picker_entry`, `SceneHost::arm_picker_entry_seat`) and scene entry. The page's list also starts a game from the title; the window's page refuses under a front-end screen, where a New Game or Continue is the way in. |
 | Debug tools | Closed. The page's *Battle tools* (party, force a battle, learn a spell, story flags, GameShark codes) and its other tools (dev menu, diagnostics, debug camera, auto-battle, the cadence and voice-pacing boxes, the minigame and mode pickers, the card rack, the pack library, *Export save*, *Copy report*, *Back to title*) are rows of the window's `F12` Tools page as well as launch switches. `tools_panel::tests::every_tool_row_has_a_play_page_twin` maps every Tools row to its page control. |
 | Pacing rows | Closed. The launcher's *Smooth motion*, *Instant controls* and *Skip loading pauses* rows are three boxes in the page's *Gameplay tweaks* (`set_smooth_motion`, `set_instant_controls`, `set_skip_load_pauses`) over one `session_switches::Pacing` value, remembered with the launch switches; a bundle without the exports hides the boxes. Smooth motion carries the smooth field actors: `smooth_actors_page` drives `izumi`'s intro through the runtime and finds the page's drawn bodies moving between game frames with it on and on the stored bodies with it off. |

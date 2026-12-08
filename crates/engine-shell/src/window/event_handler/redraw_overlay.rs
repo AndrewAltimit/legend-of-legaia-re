@@ -43,6 +43,9 @@ pub(super) struct FxFrame {
     /// dropped, `effect_draws::retail_front_faces`), drawn both-sided.
     /// Each with its far-corner link (`FxPartModel::far_corner`).
     pub summon_part_draws: Vec<(UploadedVramMesh, Mat4, bool)>,
+    /// How many of [`Self::summon_part_draws`]' last entries are battle
+    /// ground shadows.
+    pub shadow_draws: usize,
     /// The field move-VM parts, each with its colour word's double-sided bit
     /// (`ColourWord::double_sided`) and far-corner link.
     pub field_fx_draws: Vec<(UploadedVramMesh, Mat4, bool, bool)>,
@@ -60,6 +63,8 @@ impl FxFrame {
     /// mark in `nclip_marks`: the prim dispatcher `FUN_80043390` lowers its
     /// winding mask for that word (`0x80043520..0x80043540`), so the field
     /// pass's back-face cull never drops its packets.
+    ///
+    /// Returns the textured draws that are battle ground shadows, by index.
     pub(super) fn push_draws<'x>(
         &'x self,
         draws: &mut Vec<SceneDraw<'x>>,
@@ -68,7 +73,7 @@ impl FxFrame {
         color_nclip_marks: &mut Vec<(usize, u32)>,
         order_marks: &mut Vec<(usize, u8)>,
         color_order_marks: &mut Vec<(usize, u8)>,
-    ) {
+    ) -> std::ops::Range<usize> {
         use legaia_engine_render::DRAW_ORDER_FAR_CORNER;
         let fx_cam = self.fx_cam;
         let effect_billboard = &self.effect_billboard;
@@ -110,6 +115,7 @@ impl FxFrame {
                 cue: None,
             });
         }
+        let shadows = draws.len() - self.shadow_draws..draws.len();
         for (mesh, model, double_sided, far_corner) in field_fx_draws {
             if *double_sided {
                 nclip_marks.push((draws.len(), 0));
@@ -136,6 +142,7 @@ impl FxFrame {
                 cue: None,
             });
         }
+        shadows
     }
 }
 
@@ -258,22 +265,25 @@ impl PlayWindowApp {
         {
             let base = save_chrome_draw_vec.len() as u32;
             let (mut save_sprites, darken) = self.save_select_chrome_sprite_draws(w, h);
-            // Nothing of the pause menu's Save screen past the stage (a box
+            // Nothing of the pause menu's Save screen past the frame (a box
             // sliding in from the side), as its texts and the page's one
             // list are clipped; the title's Continue screen is the stage.
             if self.pause_save_screen_up() {
                 let (origin, scale) = self.save_select_stage(w, h);
-                legaia_engine_ui::pause_menu::clip_to_stage_with(
+                legaia_engine_ui::pause_menu::clip_to_stage_and_sides(
                     &mut save_sprites,
                     origin,
                     scale,
                     &self.menu_ctx(w, h).rects,
+                    self.save_screen_side_room(w, h),
                 );
             }
-            // The pause menu's Save / Load screen placed whole by the UI
-            // layout (`UiGroup::Save`); the title's Continue screen keeps the
-            // stage.
-            if self.pause_save_screen_up() && !hud_groups.save.is_empty() {
+            // The pause menu's Save / Load screen and the title's Continue
+            // placed whole by the UI layout (`UiGroup::Save`); the title art
+            // behind the Continue keeps the stage.
+            if (self.pause_save_screen_up() || self.title_continue_up())
+                && !hud_groups.save.is_empty()
+            {
                 let before: Vec<_> = save_sprites.iter().map(|d| d.dst).collect();
                 self.apply_ui_layout(
                     legaia_engine_ui::ui_layout::UiGroup::Save,
@@ -431,6 +441,9 @@ impl PlayWindowApp {
                     0..self.pause_sprite_carry.borrow().carried(),
                     0..text_carried,
                 ];
+                let staying = self.pause_sprite_carry.borrow().staying().to_vec();
+                let sprite_modals = self.pause_sprite_carry.borrow().modals().to_vec();
+                let text_modals = self.pause_text_carry.borrow().modals().to_vec();
                 self.apply_ui_layout_windows_measured(
                     UiGroup::Menu,
                     w,
@@ -439,6 +452,8 @@ impl PlayWindowApp {
                     legaia_engine_ui::ui_layout::Measure {
                         unclipped: &[&menu_chrome_whole, text_whole],
                         leaving: &leaving,
+                        staying: &staying,
+                        modals: &[&sprite_modals, &text_modals],
                     },
                     &windows,
                 );
@@ -537,6 +552,26 @@ impl PlayWindowApp {
                 _ => Vec::new(),
             }
         };
+        // The cast speed controls' hint, placed like a message window: at
+        // the foot of the frame, whatever the layout (the page's call too).
+        if let Some(hint) = self.session.cast_pace().hint() {
+            let label = |b: &str| self.mapping.prompt_label(b, self.last_pad);
+            let mut line = legaia_engine_screens::cast_pace_hint::cast_pace_hint_draws(
+                &self.font,
+                &hint,
+                label("Cross").as_deref(),
+                label("Triangle").as_deref(),
+                w,
+                h,
+            );
+            self.apply_ui_layout(
+                legaia_engine_ui::ui_layout::UiGroup::Dialogue,
+                w,
+                h,
+                &mut [&mut line],
+            );
+            hud.extend(line);
+        }
         OverlayDraws {
             hud,
             logo_draw_vec,
@@ -659,8 +694,13 @@ impl PlayWindowApp {
         // camera-relative bits resolve against the retail camera
         // (`FUN_8001CF50`); `None` under a host vantage.
         let part_cam = self.part_camera_pose(in_world_map, cutscene_cam);
-        let (effect_model_draws, summon_part_draws, field_fx_draws, field_fx_color_draws) =
-            self.build_effect_draws(r, part_cam.as_ref(), fx_cam);
+        let (
+            effect_model_draws,
+            summon_part_draws,
+            field_fx_draws,
+            field_fx_color_draws,
+            shadow_draws,
+        ) = self.build_effect_draws(r, part_cam.as_ref(), fx_cam);
         FxFrame {
             fx_cam,
             effect_billboard,
@@ -670,6 +710,7 @@ impl PlayWindowApp {
             summon_part_draws,
             field_fx_draws,
             field_fx_color_draws,
+            shadow_draws,
         }
     }
 
@@ -749,6 +790,7 @@ impl PlayWindowApp {
             // An in-world golf round's or race's pieces, through the same
             // `HostView::pack_mode_world_prims` kernel as the page.
             pack_mode_world: self.host_view().pack_mode_world_prims(),
+            cast_curtain: self.session.cast_pace().curtain(),
         };
         let (mut under, mut over) = legaia_engine_screens::screen_layers::compose_screen_prims(
             &self.session.host.world,

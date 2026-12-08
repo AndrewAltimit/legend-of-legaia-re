@@ -18,7 +18,7 @@
 
 use std::collections::BTreeMap;
 
-use legaia_engine_battle::battle_stats::ItemModifier;
+use legaia_engine_battle::battle_stats::{ItemModifier, WORN_SLOTS};
 use legaia_expansion_format::ExpansionPack;
 use legaia_expansion_format::items::{ItemDef, ItemEffectDef, ItemKind, ItemRef, SetDef};
 
@@ -66,9 +66,11 @@ impl ItemKey {
 /// The retail equipment-byte index (`+0x196 + i`) a worn pack item of
 /// `kind` occupies on roster slot `roster`'s record: body armour `0`, head
 /// `1`, the weapon `2` (Noa's `3` - her Ra-Seru sits at `2`), footwear `4`,
-/// the three Goods slots `5..=7`. `None` for an item that is not worn or a
+/// the open Goods slots from `5` (`goods` of them, three in the original
+/// game, `5..=9` at most). Empty for an item that is not worn or a
 /// roster slot past the three heroes.
-pub fn equip_indices(kind: ItemKind, roster: u8) -> &'static [u8] {
+pub fn equip_indices(kind: ItemKind, roster: u8, goods: usize) -> &'static [u8] {
+    const GOODS: [u8; WORN_SLOTS - 5] = [5, 6, 7, 8, 9];
     if roster > 2 {
         return &[];
     }
@@ -78,7 +80,7 @@ pub fn equip_indices(kind: ItemKind, roster: u8) -> &'static [u8] {
         ItemKind::Weapon if roster == 1 => &[3],
         ItemKind::Weapon => &[2],
         ItemKind::Boots => &[4],
-        ItemKind::Accessory => &[5, 6, 7],
+        ItemKind::Accessory => &GOODS[..goods.min(GOODS.len())],
         ItemKind::Consumable | ItemKind::Key => &[],
     }
 }
@@ -284,13 +286,18 @@ impl ItemProgress {
     /// Drop every worn entry whose retail slot the record now fills itself
     /// (a retail item equipped over the pack one while the pack was away, or
     /// through the retail equip screen): the pack item goes back to the bag.
-    /// `retail_slots(roster)` reads the record's eight equipment bytes.
-    pub fn reconcile(&mut self, retail_slots: impl Fn(u8) -> Option<[u8; 8]>) -> Vec<String> {
+    /// `retail_slots(roster)` reads what the record wears, slot by slot.
+    pub fn reconcile(
+        &mut self,
+        retail_slots: impl Fn(u8) -> Option<[u8; WORN_SLOTS]>,
+    ) -> Vec<String> {
         let clash: Vec<(u8, u8)> = self
             .worn
             .keys()
             .copied()
-            .filter(|&(r, i)| retail_slots(r).is_none_or(|s| s[usize::from(i)] != 0))
+            .filter(|&(r, i)| {
+                retail_slots(r).is_none_or(|s| s.get(usize::from(i)).is_none_or(|&b| b != 0))
+            })
             .collect();
         let mut back = Vec::new();
         for (r, i) in clash {
@@ -308,7 +315,7 @@ impl ItemProgress {
 pub struct WornBonus {
     /// Per equipment byte, the attack each worn item adds (the battle's
     /// per-slot fold).
-    pub slot_atk: [i16; 8],
+    pub slot_atk: [i16; WORN_SLOTS],
     /// The sum of every worn item and every reached set tier.
     pub total: ItemModifier,
     /// The four ability words the worn gear and set tiers grant.
@@ -346,7 +353,9 @@ impl CompiledItems {
             let Some(item) = self.get(key) else {
                 continue;
             };
-            out.slot_atk[usize::from(index.min(7))] = item.modifier.atk;
+            if let Some(a) = out.slot_atk.get_mut(usize::from(index)) {
+                *a = item.modifier.atk;
+            }
             add_modifier(&mut out.total, &item.modifier);
             for &p in &item.passives {
                 set_passive(&mut out.ability_words, p);
@@ -532,11 +541,13 @@ bonuses = [{ pieces = 2, attack = 10, passives = [0x24] }]
 
     #[test]
     fn noa_wears_her_weapon_in_byte_three() {
-        assert_eq!(equip_indices(ItemKind::Weapon, 0), [2]);
-        assert_eq!(equip_indices(ItemKind::Weapon, 1), [3]);
-        assert_eq!(equip_indices(ItemKind::Accessory, 2), [5, 6, 7]);
-        assert!(equip_indices(ItemKind::Weapon, 3).is_empty());
-        assert!(equip_indices(ItemKind::Consumable, 0).is_empty());
+        assert_eq!(equip_indices(ItemKind::Weapon, 0, 3), [2]);
+        assert_eq!(equip_indices(ItemKind::Weapon, 1, 3), [3]);
+        assert_eq!(equip_indices(ItemKind::Accessory, 2, 3), [5, 6, 7]);
+        assert!(equip_indices(ItemKind::Accessory, 2, 0).is_empty());
+        assert_eq!(equip_indices(ItemKind::Accessory, 2, 5), [5, 6, 7, 8, 9]);
+        assert!(equip_indices(ItemKind::Weapon, 3, 3).is_empty());
+        assert!(equip_indices(ItemKind::Consumable, 0, 3).is_empty());
     }
 
     #[test]
@@ -584,7 +595,7 @@ bonuses = [{ pieces = 2, attack = 10, passives = [0x24] }]
         let mut p = ItemProgress::default();
         p.add("blade", 1);
         p.equip("blade", 0, 2);
-        let mut slots = [0u8; 8];
+        let mut slots = [0u8; WORN_SLOTS];
         assert!(p.reconcile(|_| Some(slots)).is_empty());
         slots[2] = 0x27;
         assert_eq!(p.reconcile(|_| Some(slots)), ["blade"]);

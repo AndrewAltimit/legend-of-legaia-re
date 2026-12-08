@@ -48,6 +48,12 @@ impl BattleCamera {
     ///
     /// REF: FUN_801D829C, FUN_8002149C
     pub fn arm_module_shot(&mut self, target: BattleCamPose, raw_tr_z: i32, frames: u32) {
+        // The granted flee's tween is the last one armed: PROT 0925's arm 8
+        // calls its own shot ahead of the flee it stages (`0x801F7364`,
+        // `0x801F78C8`), and the port's director hands it in after.
+        if self.escape_shot {
+            return;
+        }
         // A shot armed after the pass's case 8 replaces its table.
         self.module_end_frame_fresh = false;
         let mut from = self.pose;
@@ -139,11 +145,29 @@ impl BattleCamera {
     /// (`vozz_gizam_water_column`) reads TR z increments `615`, `410`, `273`
     /// on gaps of `7373`, `4913`, `3273` at step `4`.
     ///
+    /// The call sits inside the action SM's state switch, behind the pass's
+    /// drift of the counter (`0x801E29E4..0x801E2A24`), and this camera takes
+    /// that drift after the arm. So the frame built here is a preview on the
+    /// drifted counter ([`Self::action_yaw_in_pass`]); the step behind it
+    /// builds it again and makes the death framing's store, which stands the
+    /// pass undrifted (Aluru's `0xFF` arm leaves `0` on `0x37`).
+    ///
     /// REF: FUN_801D5854 (case 8), FUN_801D829C, FUN_8002149C
     pub fn arm_module_end_frame(&mut self) {
+        let (held, drift) = (self.action_yaw, self.action_yaw_drift);
+        self.action_yaw = self.action_yaw_in_pass();
+        self.build_module_end_frame();
+        if self.pass_granular {
+            // The step builds it again behind the drift, and stores there.
+            (self.action_yaw, self.action_yaw_drift) = (held, drift);
+        }
+        self.module_end_frame_fresh = true;
+    }
+
+    /// The end frame off the counter as it stands, zero and all.
+    fn build_module_end_frame(&mut self) {
         let (target, raw_z) = self.action_end_pose();
         self.arm_module_shot(target, raw_z, POST_ACTION_STEPS * 2);
-        self.module_end_frame_fresh = true;
     }
 
     /// A module arm's direct writes into the live camera globals (pitch, TR
@@ -440,9 +464,8 @@ impl BattleCamera {
         // Column's arm 7 reads yaw endpoint `2219` on the pass the counter
         // stands at `2699`, not the `2694` of the pass before.
         if std::mem::take(&mut self.module_end_frame_fresh) {
-            self.arm_module_end_frame();
+            self.build_module_end_frame();
         }
-        self.module_end_frame_fresh = false;
         let Some(g) = self.module_glide else {
             return;
         };
@@ -595,6 +618,20 @@ impl BattleCamera {
             // the next pass: Aluru's pitch reads `108` there, a quarter of
             // the way to the death framing's `0x140`.
             if SUMMON_MODULE_STATES.contains(&prev) || self.module_end_frame_fresh {
+                if std::mem::take(&mut self.module_end_frame_fresh) {
+                    // This step runs ahead of the pass's drift: build on the
+                    // drifted counter, and land the zero behind the drift.
+                    let (held, drift) = (self.action_yaw, self.action_yaw_drift);
+                    let live = self.action_yaw_in_pass();
+                    self.action_yaw = live;
+                    self.build_module_end_frame();
+                    if self.pass_granular {
+                        if self.action_yaw != live {
+                            self.set_action_yaw_base_after_drift(self.action_yaw);
+                        }
+                        (self.action_yaw, self.action_yaw_drift) = (held, drift);
+                    }
+                }
                 if self.module_glide.is_some() {
                     self.step_module_shot();
                 } else {

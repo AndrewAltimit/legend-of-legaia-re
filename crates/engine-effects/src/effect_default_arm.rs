@@ -878,10 +878,14 @@ pub fn vram_mesh(d: &Decoded, scale: u16, colour: &ColourWord) -> legaia_tmd::me
     for p in &d.packets {
         let base = mesh.positions.len() as u32;
         // Draw-time packets: outside the prologue grade's TMD-word rewrite.
+        // The builder writes every packet as a `GT4` (`sb 0x3C` into the
+        // group header), and a disc lit one grey end to end holds one colour
+        // on all four corners: the tag keeps it Gouraud for the dither.
         let tsb = legaia_tmd::mesh::pack_tsb_semi(
             (p.tpage & !0x60) | (u16::from(colour.abr) << 5),
             colour.semi,
-        ) | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT;
+        ) | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT
+            | legaia_tmd::mesh::TSB_GOURAUD_BIT;
         if colour.split_quads {
             // Handler bank 3's quad leaf (`FUN_80045BB4`): sixteen `GT3`s.
             use legaia_render_kernels::sprite_arm::{SplitVertex, subdivide_quad_quad_wound};

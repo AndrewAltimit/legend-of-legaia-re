@@ -59,6 +59,11 @@ pub fn exit_headline(status: &std::process::ExitStatus) -> String {
 /// failure read as two failures.
 pub const ALREADY_REPORTED_EXIT: i32 = 3;
 
+/// The exit status of a game the player left for the launcher rather than
+/// the desktop (the quit prompt's `Backspace`, the `F12` Tools row): the
+/// launcher that started it opens its window again instead of ending too.
+pub const BACK_TO_LAUNCHER_EXIT: i32 = 4;
+
 /// What a program says when its window could not be opened: what happened,
 /// the fix a player can make, then `detail` (the graphics library's own
 /// words) for a bug report.

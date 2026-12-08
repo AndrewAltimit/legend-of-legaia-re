@@ -185,10 +185,7 @@ pub fn genocidal_cannon_camera(
     seats: ModuleCamSeats,
 ) -> CaptureCamArm {
     let c = seats.caster;
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     // The per-pass halves, ahead of each arm's gate.
     match phase {
         1 => {

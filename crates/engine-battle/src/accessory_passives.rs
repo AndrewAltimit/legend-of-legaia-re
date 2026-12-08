@@ -103,7 +103,7 @@ impl AccessoryPassives {
     /// derive - the bit-resolution arm of `FUN_80042558`: every equipped
     /// item's passive index becomes bit `index & 0x1F` of word `index >> 5`.
     /// Empty slots (id `0`) and items without a passive contribute nothing.
-    pub fn bits_for_equipment(&self, equip: &[u8; 8]) -> [u32; ABILITY_WORDS] {
+    pub fn bits_for_equipment(&self, equip: &[u8]) -> [u32; ABILITY_WORDS] {
         let mut words = [0u32; ABILITY_WORDS];
         for &id in equip {
             if id == 0 {

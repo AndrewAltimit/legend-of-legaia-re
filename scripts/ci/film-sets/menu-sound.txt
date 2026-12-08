@@ -1,0 +1,32 @@
+# The menu sound film set: shops, the prize counter, item use, a picker and the doors a menu
+# leads to, filmed as field-sound.txt's films are. Report only, against its own cache:
+#
+#   scripts/ci/field-sound-films.py --set scripts/ci/film-sets/menu-sound.txt \
+#       --cache captures/film-retail/_w73-s15/field-sound --no-retail --out target/menu-sound
+#
+#   shop_buy        a refused buy, ten times over
+#   shop_sell       a sale and the next pick
+#   shop_equip      a pick, a buy and the Point Card notice's press, four rounds
+#   shop_back       the cancels from the quantity to the root
+#   menu_use        an item on a member, then refusals
+#   menu_incense    Incense until the stack is gone
+#   menu_heal       a healing spell from the menu
+#   menu_doorlight  a Door of Light: the menu, the art, the load and the new score
+#   menu_doorwind   a Door of Wind: the lift off the overworld, the load and the new score
+#   menu_then_door  a pause-menu visit and then a walked door (the player pack's read)
+#   quiz            Mrs. Usha's picker
+#   prize           a refused prize
+#   town_menu       the pause menu opened from a town
+shop_buy shop_items_buy_retock_retail 400 CROSS@20+40
+shop_sell shop_sell_quantity_retock_retail 400 CROSS@20+40
+shop_equip shop_arms_buy_retock_retail 500 CROSS@20+40
+shop_back shop_buy_quantity_retock_retail 300 CIRCLE@20+40
+menu_use menu_items_target_kor_retail 400 CROSS@20+60
+menu_incense menu_incense_kor_retail 400 CROSS@20+40
+menu_doorlight menu_door_light_kor_retail 800 CROSS@20+40
+menu_heal menu_magic_target_kor_retail 400 CROSS@20+60
+quiz doman_mrs_usha_quiz_picker_open 900 CROSS@20+20
+prize casino_prize_counter_retail 500 CROSS@20+40
+town_menu town01_field_card_boot 500 30-33:TRIANGLE,110-113:DOWN,130-133:DOWN,150-153:CROSS,220-223:DOWN,240-243:CIRCLE,300-303:CIRCLE
+menu_doorwind menu_door_wind_map03_retail 800 CROSS@20+40
+menu_then_door korout_field_door_hop 900 20-23:TRIANGLE,160-163:CIRCLE,300-500:UP

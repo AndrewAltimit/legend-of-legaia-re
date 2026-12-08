@@ -725,7 +725,7 @@ pub fn cell_mask(
 /// on each side: the screen reject's X edges move out by `extra`, so the
 /// widened margins draw the cells retail's 320-wide reject drops. The far
 /// bracket is unchanged; `extra = 0` is [`cell_mask`] exactly. Draw-side
-/// only - the frame-cost count ([`visible_cell_count`]) keeps the 4:3 test.
+/// only - the frame-cost count ([`grid_walk`]) keeps the 4:3 test.
 pub fn cell_mask_spanning(
     pose: &legaia_engine_camera::projection::BattleCamPose,
     world_scale: f32,
@@ -774,9 +774,96 @@ fn mask_cells(
     mask
 }
 
-/// How many cells the emitter keeps this frame, counted without building the
-/// mask: the emitter links four `POLY_GT4` a kept cell, so this is the grid's
-/// share of a battle frame's ordering table, a quarter of it.
+/// What one call of the emitter did: the cells it linked and the cycles the
+/// branches it took cost.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GridWalk {
+    pub kept: usize,
+    /// On PCSX-Redux's clock (two an instruction, one a data access).
+    pub cycles: u32,
+}
+
+/// The emitter's cycles by the instructions and accesses each of its paths
+/// runs (`FUN_801D02C0`, `0x801D02C0..0x801D0744`).
+mod walk_cost {
+    /// The entry to pass 1's first row, pass 1's end to pass 2's first row,
+    /// and the epilogue.
+    pub const FIXED: u32 = 208 + 16 + 31;
+    /// Pass 1's row head and tail (`0x801D0418`, `0x801D0474`) and pass 2's
+    /// (`0x801D0498`, `0x801D070C`).
+    pub const ROW: u32 = 11 + 17;
+    /// Both passes over a cell pass 1 stores `-1` (behind), `0` (far).
+    pub const BEHIND: u32 = 37 + 19;
+    pub const FAR: u32 = 37 + 31;
+    /// Both passes over a cell in range up to the screen tests: pass 1, the
+    /// flag, the set-up and the three `RTPT` rows of the lattice, and the
+    /// cell's exit behind them.
+    pub const IN_RANGE: u32 = 39 + 11 + 4 + 19 + 3 * 42 + 9 + 8;
+    /// An edge's test that loads its four coordinates (top, left) and one
+    /// that reuses them (bottom, right), ended by the first corner; each
+    /// corner more; a test no corner ends, over the fourth corner's.
+    pub const TEST_LOADING: u32 = 14;
+    pub const TEST: u32 = 6;
+    pub const CORNER: u32 = 4;
+    pub const REJECT: u32 = 4;
+    /// The four `POLY_GT4` of a kept cell (`0x801D05EC..0x801D06DC`).
+    pub const KEPT: u32 = 9 + 2 * 8 + 4 * (2 * 53 + 28);
+}
+
+/// Pass 2's screen reject as [`quad_on_screen`] decides it, with the cycles
+/// its four scans run: each stops at the first corner inside its edge.
+///
+/// PORT: FUN_801D02C0 (`0x801D052C..0x801D05E8`)
+fn screen_tests(c: [(i16, i16); 4]) -> (bool, u32) {
+    use walk_cost::{CORNER, REJECT, TEST, TEST_LOADING};
+    let first = |base: u32, inside: [bool; 4]| match inside.iter().position(|&p| p) {
+        Some(k) => (true, base + CORNER * k as u32),
+        None => (false, base + 3 * CORNER + REJECT),
+    };
+    let mut cycles = 0;
+    for (base, inside) in [
+        (TEST_LOADING, c.map(|p| p.1 > 0)),
+        (TEST, c.map(|p| i32::from(p.1) < SCREEN_H)),
+        (TEST_LOADING, c.map(|p| p.0 > 0)),
+        (TEST, c.map(|p| i32::from(p.0) < SCREEN_W)),
+    ] {
+        let (inside, spent) = first(base, inside);
+        cycles += spent;
+        if !inside {
+            return (false, cycles);
+        }
+    }
+    (true, cycles)
+}
+
+impl GridWalk {
+    /// The call's fixed part on a grid `rows` cells deep.
+    pub fn open(rows: i16) -> Self {
+        Self {
+            kept: 0,
+            cycles: walk_cost::FIXED + walk_cost::ROW * u32::from(rows.unsigned_abs()),
+        }
+    }
+
+    /// One cell through both passes: the class pass 1 stores, and for a cell
+    /// in range its lattice's outer corners on the screen.
+    pub fn cell(&mut self, class: CellVis, corners: impl FnOnce() -> [(i16, i16); 4]) {
+        self.cycles += match class {
+            CellVis::Behind => walk_cost::BEHIND,
+            CellVis::Far => walk_cost::FAR,
+            CellVis::Visible => {
+                let (kept, tests) = screen_tests(corners());
+                self.kept += usize::from(kept);
+                walk_cost::IN_RANGE + tests + if kept { walk_cost::KEPT } else { 0 }
+            }
+        };
+    }
+}
+
+/// How many cells the emitter keeps this frame and what its walk costs,
+/// without building the mask: the emitter links four `POLY_GT4` a kept cell,
+/// so `kept` is a quarter of the grid's share of a battle frame's ordering
+/// table.
 ///
 /// The cells stand where retail's emitter finds them: `FUN_801D02C0` loads
 /// no matrix of its own (no `ctc2` to the rotation or translation), so both
@@ -786,30 +873,33 @@ fn mask_cells(
 /// focus shift ([`grid_focus_shift`] of `pose.focus`). So the walk prices
 /// the shifted cells, the ones [`cell_mask_shifted`] keeps at 4:3.
 ///
+/// Every cell pays for the class pass 1 gives it, and a cell in range for its
+/// lattice's nine transforms whether or not the screen tests keep it, so two
+/// stages that keep the same cells part by the cells their camera turns away
+/// from.
+///
 /// PORT: FUN_801D02C0 (`0x801D03A4..0x801D0558`, the two culls)
-pub fn visible_cell_count(
+pub fn grid_walk(
     pose: &legaia_engine_camera::projection::BattleCamPose,
     world_scale: f32,
     width: i16,
     height: i16,
-) -> usize {
+) -> GridWalk {
     let vp = legaia_engine_camera::projection::battle_vp(pose, world_scale, 320.0 / 240.0);
     let shift = grid_focus_shift(pose.focus);
     let clip = |x, z| grid_clip_shifted(&vp, world_scale, shift, x, z);
-    let mut kept = 0;
+    let mut out = GridWalk::open(height);
     for row in 0..i32::from(height) {
         for col in 0..i32::from(width) {
             let (px, pz) = probe_point(width, height, col, row);
             let ir3 = clip(px, pz)[3].clamp(-32768.0, 32767.0);
-            if classify_cell(ir3.floor() as i32) != CellVis::Visible {
-                continue;
-            }
-            let l = cell_lattice(width, height, col, row);
-            let corners = [l[0][0], l[0][2], l[2][0], l[2][2]].map(|(x, z)| grid_sxy(clip(x, z)));
-            kept += usize::from(quad_on_screen(corners));
+            out.cell(classify_cell(ir3.floor() as i32), || {
+                let l = cell_lattice(width, height, col, row);
+                [l[0][0], l[0][2], l[2][0], l[2][2]].map(|(x, z)| grid_sxy(clip(x, z)))
+            });
         }
     }
-    kept
+    out
 }
 
 /// Quads the emitter links a kept cell (`POLY_GT4`, four a visible cell).

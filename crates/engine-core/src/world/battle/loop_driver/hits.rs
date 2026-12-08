@@ -1022,6 +1022,7 @@ impl World {
             raw = self.forced_melee_amount(target, clip, raw, kill_check);
             // An expansion pack art's damage percent and element.
             raw = self.expansion_scale_art_hit(attacker, target, raw);
+            raw = self.run_scale_art_hit(committed, raw);
         }
         // A Stoned defender takes nothing from this routine: `0x801EDA34`
         // jumps from the status test straight to `0x801EDD5C`, past the
@@ -1525,14 +1526,8 @@ impl World {
         let in_block = t.battle_reaction_entry == Some(block_entry);
         let side = |w: &Self, slot: u8| -> BlockSide {
             let i = usize::from(slot);
-            let own = w.actors.get(i).map(|a| a.battle.spd).unwrap_or(0);
-            let spd = if own != 0 {
-                own
-            } else {
-                w.battle.speed.get(i).copied().unwrap_or(0)
-            };
             BlockSide {
-                spd,
+                spd: w.battle.speed.get(i).copied().unwrap_or(0),
                 atk: w.battle.attack.get(i).copied().unwrap_or(0),
                 status: w.raw_status_word(slot),
                 ability: (slot < w.party.party_count).then(|| w.party_ability_word(i)),
@@ -1639,7 +1634,7 @@ impl World {
     fn accrue_melee_spirit_gauge(&mut self, defender_slot: u8, over: u16) {
         let defender_is_party = defender_slot < self.party.party_count;
         let resist = self.defender_resist(defender_slot);
-        let damage_ap = self.run_scale_ap(self.toggles.damage_ap);
+        let damage_ap = self.run_damage_ap();
         let Some(a) = self.actors.get_mut(usize::from(defender_slot)) else {
             return;
         };

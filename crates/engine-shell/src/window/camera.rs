@@ -320,15 +320,12 @@ impl PlayWindowApp {
         // Retail's own composition order, `Rx * Ry * Rz` with pitch outermost
         // (the Euler kernel `FUN_80026988` the view build `FUN_800172C0` runs
         // over the angle globals; `FUN_8001CF50` is the per-node
-        // camera-relative variant, not this). `glam`'s `from_rotation_*` build the
-        // same right-handed factors as the crate's own q3.12 rendition
-        // `legaia_render_kernels::gte::math::camera_view_rotation`, so this is
-        // that product in float. Roll (op-`0x45` slot 2, `_DAT_8007B794`) is
+        // camera-relative variant, not this), in its q3.12 entries. Roll (op-`0x45` slot 2, `_DAT_8007B794`) is
         // authored by retail - eight scenes stage a non-zero one; see
         // `crates/engine-core/tests/thread_camera_roll_execution.rs`.
-        let r = Mat4::from_rotation_x(pitch_rad)
-            * Mat4::from_rotation_y(yaw_rad)
-            * Mat4::from_rotation_z(roll_rad);
+        let r = Mat4::from_cols_array(&legaia_engine_camera::psx_camera::camera_rotation(
+            pitch_rad, yaw_rad, roll_rad,
+        ));
         let t = Mat4::from_translation(tr);
         let f = Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0));
         // PSX perspective onto a 320x240 frame: ndc.x = H*Ex/(160*Ez),

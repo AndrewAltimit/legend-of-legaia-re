@@ -85,7 +85,7 @@ pub struct RulesMenuView<'a> {
     pub info: &'a [InfoLine],
     /// The help window's text, wrapped to its two lines.
     pub help: &'a str,
-    /// The run's one-line summary under the help window.
+    /// The run's summary under the help window, on one row or two.
     pub summary: &'a str,
     /// The key hint at the foot.
     pub hint: &'a str,
@@ -108,10 +108,13 @@ pub enum MenuHit {
     Cell(usize, usize),
 }
 
-/// The tab plaques' content width and pitch: four plaques (8-px caps each
-/// side) across the stage with a 2-px gap.
-const TAB_CONTENT_W: i32 = 58;
-const TAB_PITCH: i32 = TAB_CONTENT_W + 16 + 2;
+/// A tab plaque's 8-px caps, both sides, and the gap between plaques.
+const TAB_CAPS: i32 = 16;
+const TAB_GAP: i32 = 2;
+/// The menu font's width per heading character, which shares the row out
+/// before the font is at hand (the sprites and the taps are laid without
+/// one); [`Canvas`] labels cut what would still run over.
+const TAB_CHAR_W: i32 = 6;
 /// The tab plaques' content origin row.
 const TAB_PEN_Y: i32 = 8;
 /// The rows' window, `(x, y, w, h)` with its border.
@@ -147,8 +150,14 @@ pub const MENU_VISIBLE_ROWS: usize = ((MENU_MAIN_FRAME.3 - 2 * INSET_Y) / MENU_L
 const INFO_CELL_GAP: i32 = 12;
 const SUMMARY_Y: i32 = 209;
 const MENU_HINT_Y: i32 = 224;
+/// The summary on two rows, and the hint under them.
+const SUMMARY_PAIR_Y: i32 = 205;
+const SUMMARY_PITCH: i32 = 11;
+const MENU_HINT_LOW_Y: i32 = 227;
 /// A text box the width of the stage, less a margin each side.
 const STAGE_TEXT_W: i32 = STAGE_W - 16;
+/// A help line's box.
+pub const HELP_W: i32 = MENU_HELP_FRAME.2 - 2 * INSET;
 /// A help line's pitch.
 const HELP_LINE: i32 = 13;
 /// Grid cell pitch.
@@ -273,12 +282,82 @@ fn wrap(font: &legaia_font::Font, text: &str, max_w: i32, lines: usize) -> Vec<S
     out
 }
 
+/// The help window's lines for `text`; one wider than [`HELP_W`] is cut.
+pub fn help_lines(font: &legaia_font::Font, text: &str) -> Vec<String> {
+    wrap(font, text, HELP_W, 2)
+}
+
+/// The key hint with only the entries that fit whole: a controller's button
+/// names run longer than keys, and the last is the one to spare.
+fn whole_hint(font: &legaia_font::Font, hint: &str) -> String {
+    let mut h = hint;
+    while font.layout_ascii(h).advance_x as i32 > STAGE_TEXT_W {
+        match h.rfind("  ") {
+            Some(at) => h = h[..at].trim_end(),
+            None => break,
+        }
+    }
+    h.to_string()
+}
+
+/// A run's summary in at most `lines` rows: broken between its rules when it
+/// is wider than `max_w`, the last row cut with `..` if it still is.
+pub fn run_summary_rows(
+    font: &legaia_font::Font,
+    line: &str,
+    max_w: i32,
+    lines: usize,
+) -> Vec<String> {
+    let width = |s: &str| font.layout_ascii(s).advance_x as i32;
+    let mut rows = vec![String::new()];
+    for part in line.split(" / ") {
+        let last = rows.len() - 1;
+        if rows[last].is_empty() {
+            rows[last] = part.to_string();
+            continue;
+        }
+        let joined = format!("{} / {part}", rows[last]);
+        if width(&joined) <= max_w || rows.len() == lines {
+            rows[last] = joined;
+        } else {
+            rows.push(part.to_string());
+        }
+    }
+    rows.into_iter()
+        .map(|r| crate::expansion_modes::fit_text(font, &r, max_w))
+        .collect()
+}
+
 /// The first row a window of `fit` rows shows with the cursor on `cursor`.
 fn scroll_first(cursor: Option<usize>, n: usize, fit: usize) -> usize {
     cursor.map_or(0, |cur| {
         cur.saturating_sub(fit.saturating_sub(1))
             .min(n.saturating_sub(fit))
     })
+}
+
+/// Each tab plaque's content `(x, width)`: the plaques fill the main
+/// window's width, each as wide as its heading plus an equal share of what
+/// is left over, so a short heading leaves room to a long one.
+fn tab_spans(tabs: &[&str]) -> Vec<(i32, i32)> {
+    let n = tabs.len() as i32;
+    if n == 0 {
+        return Vec::new();
+    }
+    let avail = MENU_MAIN_FRAME.2 - n * TAB_CAPS - (n - 1) * TAB_GAP;
+    let want = |t: &str| t.chars().count() as i32 * TAB_CHAR_W;
+    let spare = avail - tabs.iter().map(|t| want(t)).sum::<i32>();
+    let mut x = MENU_MAIN_FRAME.0;
+    (0..n)
+        .map(|i| {
+            // The remainder goes out a pixel at a time, left to right.
+            let share = spare.div_euclid(n) + i32::from(i < spare.rem_euclid(n));
+            let w = want(tabs[i as usize]) + share;
+            let span = (x + TAB_CAPS / 2, w);
+            x += w + TAB_CAPS + TAB_GAP;
+            span
+        })
+        .collect()
 }
 
 fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> MenuCanvas {
@@ -289,11 +368,12 @@ fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> Menu
 
     // The tabs, or one plaque the window's width for a screen's title.
     let single = v.tabs.len() == 1;
+    let spans = tab_spans(v.tabs);
     for (i, name) in v.tabs.iter().enumerate() {
         let (pen, w) = if single {
             ((MENU_MAIN_FRAME.0 + 8, TAB_PEN_Y), MENU_MAIN_FRAME.2 - 16)
         } else {
-            ((8 + i as i32 * TAB_PITCH + 8, TAB_PEN_Y), TAB_CONTENT_W)
+            ((spans[i].0, TAB_PEN_Y), spans[i].1)
         };
         let active = single || i == v.tab;
         c.tabs.push((pen, w, active));
@@ -431,27 +511,39 @@ fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> Menu
 
     c.windows.push(MENU_HELP_FRAME);
     let help_x = MENU_HELP_FRAME.0 + INSET;
-    let help_w = MENU_HELP_FRAME.2 - 2 * INSET;
+    let help_w = HELP_W;
     let help_lines = match font {
-        Some(f) => wrap(f, v.help, help_w, 2),
+        Some(f) => help_lines(f, v.help),
         None => vec![v.help.to_string()],
     };
     for (k, line) in help_lines.into_iter().enumerate() {
         let y = MENU_HELP_FRAME.1 + 4 + k as i32 * HELP_LINE;
         c.label(line, help_x, y, help_w, white, Align::Left);
     }
+    // A long run (a seed may be twenty characters) takes a second row, and the
+    // three lines close up under the help window.
+    let summary = match font {
+        Some(f) => run_summary_rows(f, v.summary, STAGE_TEXT_W, 2),
+        None => vec![v.summary.to_string()],
+    };
+    let (top, hint_y) = match summary.len() {
+        2 => (SUMMARY_PAIR_Y, MENU_HINT_LOW_Y),
+        _ => (SUMMARY_Y, MENU_HINT_Y),
+    };
+    for (i, row) in summary.into_iter().enumerate() {
+        c.label(
+            row,
+            STAGE_W / 2,
+            top + i as i32 * SUMMARY_PITCH,
+            STAGE_TEXT_W,
+            gold,
+            Align::Centre,
+        );
+    }
     c.label(
-        v.summary,
+        font.map_or_else(|| v.hint.to_string(), |f| whole_hint(f, v.hint)),
         STAGE_W / 2,
-        SUMMARY_Y,
-        STAGE_TEXT_W,
-        gold,
-        Align::Centre,
-    );
-    c.label(
-        v.hint,
-        STAGE_W / 2,
-        MENU_HINT_Y,
+        hint_y,
         STAGE_TEXT_W,
         grey,
         Align::Centre,
@@ -466,13 +558,19 @@ fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> Menu
     c
 }
 
-/// The list window over the rows: its title, its facts, then its choices
-/// with the hand on the cursor's, scrolling past the window.
-/// The most facts a choice window lists; more are summed up on one line.
-const LIST_FACTS_MAX: usize = 5;
+/// The fact rows a choice window has; past them the facts go two to a row.
+const FACT_ROWS: usize = 5;
+/// The most facts a choice window lists; more are summed up in the last
+/// cell.
+const LIST_FACTS_MAX: usize = 2 * FACT_ROWS;
 /// A choice window's width (the confirm): sized to its content, centred
 /// over the rows.
 const CHOICE_W: i32 = 232;
+
+/// How many facts share a row of a choice window.
+fn fact_columns(l: &ListWindowView<'_>) -> usize {
+    if l.facts.len() > FACT_ROWS { 2 } else { 1 }
+}
 
 /// The list window's frame: a list with many rows (the save list) takes the
 /// fixed list frame and scrolls; a choice window (two or three choices
@@ -482,7 +580,15 @@ pub fn list_window_frame(l: &ListWindowView<'_>) -> (i32, i32, i32, i32) {
     if l.rows.len() > 3 {
         return MENU_LIST_FRAME;
     }
-    let facts = l.facts.len().min(LIST_FACTS_MAX) as i32;
+    let columns = fact_columns(l);
+    let facts = l.facts.len().min(LIST_FACTS_MAX).div_ceil(columns) as i32;
+    // Two columns of facts, or rows with a value of their own (the save
+    // list's place and time), take the list frame's width.
+    let w = if columns > 1 || l.rows.iter().any(|r| !r.value.is_empty()) {
+        MENU_LIST_FRAME.2
+    } else {
+        CHOICE_W
+    };
     let h = INSET_Y
         + MENU_LINE
         + 4
@@ -492,9 +598,11 @@ pub fn list_window_frame(l: &ListWindowView<'_>) -> (i32, i32, i32, i32) {
         + INSET_Y
         + 2;
     let (mx, my, mw, mh) = MENU_MAIN_FRAME;
-    (mx + (mw - CHOICE_W) / 2, my + (mh - h) / 2, CHOICE_W, h)
+    (mx + (mw - w) / 2, my + (mh - h) / 2, w, h)
 }
 
+/// The list window over the rows: its title, its facts, then its choices
+/// with the hand on the cursor's, scrolling past the window.
 fn compose_list(c: &mut MenuCanvas, l: &ListWindowView<'_>) {
     let white = crate::MENU_TEXT_WHITE;
     let gold = crate::MENU_TEXT_GOLD;
@@ -503,9 +611,9 @@ fn compose_list(c: &mut MenuCanvas, l: &ListWindowView<'_>) {
     c.cover(frame);
     c.windows.push(frame);
     let x = fx + INSET + 18;
-    let compact = frame != MENU_LIST_FRAME;
-    let value_x = if compact { x + 92 } else { x + 128 };
-    let value_w = fx + fw - INSET - value_x - 6;
+    // A row's own value (a save's place and time) is the longer half.
+    let value_x = x + if l.facts.is_empty() { 76 } else { 92 };
+    let value_w = fx + fw - INSET - value_x - if l.rows.len() > 3 { 6 } else { 0 };
     c.label(
         l.title,
         fx + fw / 2,
@@ -522,15 +630,36 @@ fn compose_list(c: &mut MenuCanvas, l: &ListWindowView<'_>) {
     } else {
         l.facts.len()
     };
-    for (label, value) in l.facts.iter().take(shown_facts) {
-        c.label(label.clone(), x, y, value_x - x - 4, white, Align::Left);
-        c.label(value.clone(), value_x, y, value_w, gold, Align::Left);
-        y += MENU_LINE;
-    }
-    if over {
-        let more = l.facts.len() - shown_facts;
-        c.label(format!("+{more} more"), x, y, fw - 44, white, Align::Left);
-        y += MENU_LINE;
+    if fact_columns(l) == 1 {
+        for (label, value) in l.facts {
+            c.label(label.clone(), x, y, value_x - x - 4, white, Align::Left);
+            c.label(value.clone(), value_x, y, value_w, gold, Align::Left);
+            y += MENU_LINE;
+        }
+    } else {
+        // Down the left column, then the right; a cell's value sits on its
+        // right edge.
+        let left = fx + INSET + 4;
+        let pitch = (fx + fw - INSET - 4 - left) / 2;
+        let cell_w = pitch - 8;
+        let rows = l.facts.len().min(LIST_FACTS_MAX).div_ceil(2);
+        let cell = |i: usize| {
+            (
+                left + (i / rows) as i32 * (pitch + 4),
+                y + (i % rows) as i32 * MENU_LINE,
+            )
+        };
+        for (i, (label, value)) in l.facts.iter().take(shown_facts).enumerate() {
+            let (cx, cy) = cell(i);
+            c.label(label.clone(), cx, cy, cell_w, white, Align::Left);
+            c.label(value.clone(), cx + cell_w, cy, cell_w, gold, Align::Right);
+        }
+        if over {
+            let more = l.facts.len() - shown_facts;
+            let (cx, cy) = cell(shown_facts);
+            c.label(format!("+{more} more"), cx, cy, cell_w, white, Align::Left);
+        }
+        y += rows as i32 * MENU_LINE;
     }
     if !l.facts.is_empty() {
         y += 4;
@@ -839,6 +968,57 @@ mod tests {
     }
 
     #[test]
+    fn a_hint_too_long_drops_whole_entries() {
+        let font = legaia_font::synthetic_for_tests();
+        assert_eq!(whole_hint(&font, "Z OK  X back"), "Z OK  X back");
+        let long = "L1/R1 tab  Cross OK  Start begin  Circle back  Square reset the tab";
+        let got = whole_hint(&font, long);
+        assert!(font.layout_ascii(&got).advance_x as i32 <= STAGE_TEXT_W);
+        assert!(long.starts_with(&format!("{got}  ")), "{got:?}");
+    }
+
+    #[test]
+    fn a_long_run_keeps_its_whole_seed() {
+        let font = legaia_font::synthetic_for_tests();
+        let rows = menu_rows(3);
+        let seed = "Seed ABCDEFGHIJKLMNOPQRST";
+        let summary = format!("Nightmare / Party rules / NG+1 / {seed}");
+        let mut v = menu_view(&rows, &[], None);
+        let lines = |v: &RulesMenuView<'_>| -> Vec<Label> {
+            let c = compose_menu(v, Some(&font));
+            let gold = |l: &&Label| v.summary.contains(&*l.text) || l.text == v.hint;
+            c.labels.iter().filter(gold).cloned().collect()
+        };
+        assert_eq!(lines(&v).len(), 2, "a short run is one row over the hint");
+        v.summary = &summary;
+        let got = lines(&v);
+        assert_eq!(got.len(), 3);
+        assert!(got[1].text.ends_with(seed), "{:?}", got[1].text);
+        for l in &got {
+            assert!(font.layout_ascii(&l.text).advance_x as i32 <= STAGE_TEXT_W);
+            assert!(l.y + 13 <= STAGE_H);
+        }
+        assert!(got.windows(2).all(|p| p[1].y - p[0].y >= SUMMARY_PITCH));
+        assert!(got[0].y + 1 >= MENU_HELP_FRAME.1 + MENU_HELP_FRAME.3);
+    }
+
+    #[test]
+    fn the_tabs_fill_the_window_without_touching() {
+        for tabs in [
+            vec!["Run", "Difficulty", "Party", "NG+", "Random"],
+            vec!["Run", "Difficulty", "Party", "Start", "NG+", "Random"],
+        ] {
+            let spans = tab_spans(&tabs);
+            assert_eq!(spans[0].0 - 8, MENU_MAIN_FRAME.0);
+            let last = spans.last().unwrap();
+            assert_eq!(last.0 + last.1 + 8, MENU_MAIN_FRAME.0 + MENU_MAIN_FRAME.2);
+            for w in spans.windows(2) {
+                assert_eq!(w[0].0 + w[0].1 + 8 + TAB_GAP, w[1].0 - 8);
+            }
+        }
+    }
+
+    #[test]
     fn hidden_rows_are_marked_with_the_list_arrows() {
         let marks = |rows: &[RulesMenuRow], cursor| {
             let v = RulesMenuView {
@@ -875,7 +1055,7 @@ mod tests {
             Some(MenuHit::Next(1))
         );
         assert_eq!(
-            rules_menu_hit(&v, (8 + 3 * TAB_PITCH + 20, 10)),
+            rules_menu_hit(&v, (tab_spans(v.tabs)[3].0 + 20, 10)),
             Some(MenuHit::Tab(3))
         );
         assert_eq!(rules_menu_hit(&v, (160, 190)), None, "the help window");
@@ -996,7 +1176,7 @@ mod tests {
     fn the_confirm_is_sized_to_its_content_and_centred() {
         let rows = menu_rows(3);
         let choices = [RulesMenuRow::action("Begin"), RulesMenuRow::action("Back")];
-        for n in [1usize, 5, 9] {
+        for n in [1usize, 5, 9, 14] {
             let facts: Vec<(String, String)> = (0..n)
                 .map(|i| (format!("Rule {i}"), "On".to_string()))
                 .collect();
@@ -1020,7 +1200,16 @@ mod tests {
                 let lab = c.labels.iter().find(|x| x.text == t).unwrap();
                 assert!(inside(lab, f), "{t} inside with {n} facts");
             }
-            assert_eq!(c.labels.iter().any(|x| x.text == "+5 more"), n == 9);
+            assert_eq!(c.labels.iter().any(|x| x.text == "+5 more"), n == 14);
+            // Every fact listed is inside the window, above the choices.
+            let begin = c.labels.iter().find(|x| x.text == "Begin").unwrap().y;
+            let listed: Vec<_> = c
+                .labels
+                .iter()
+                .filter(|x| x.text.starts_with("Rule ") && !rows.iter().any(|r| r.label == x.text))
+                .collect();
+            assert_eq!(listed.len(), if n == 14 { 9 } else { n });
+            assert!(listed.iter().all(|x| inside(x, f) && x.y < begin));
         }
     }
 }

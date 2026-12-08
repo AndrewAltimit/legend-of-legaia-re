@@ -82,7 +82,26 @@ in uvec2 a_cba_tsb;     /* GP0 CLUT base + texpage words */
 in vec4 a_color;        /* textured: /128 factor. flat: /255 colour. */
 in uint a_flags;        /* bit 0 = textured, bit 1 = depth-tested */
 in float a_depth;       /* scene depth, read only with flags bit 1 */
+/* The quad's own packet (screen_prim::QuadPacket), PSX rasterisation on the
+ * native canvas only: corners in whole stage pixels, their texels and colour
+ * bytes by channel. a_pkt_n is 0 without one. */
+in ivec4 a_pkt_x;
+in ivec4 a_pkt_y;
+in uvec4 a_pkt_u;
+in uvec4 a_pkt_v;
+in uvec4 a_pkt_r;
+in uvec4 a_pkt_g;
+in uvec4 a_pkt_b;
+in uint a_pkt_n;
 
+flat out ivec4 v_pkt_x;
+flat out ivec4 v_pkt_y;
+flat out uvec4 v_pkt_u;
+flat out uvec4 v_pkt_v;
+flat out uvec4 v_pkt_r;
+flat out uvec4 v_pkt_g;
+flat out uvec4 v_pkt_b;
+flat out uint v_pkt_n;
 out vec2 v_uv;
 flat out uvec2 v_cba_tsb;
 out vec4 v_color;
@@ -105,6 +124,14 @@ void main() {
   v_cba_tsb = a_cba_tsb;
   v_color = a_color;
   v_flags = a_flags;
+  v_pkt_x = a_pkt_x;
+  v_pkt_y = a_pkt_y;
+  v_pkt_u = a_pkt_u;
+  v_pkt_v = a_pkt_v;
+  v_pkt_r = a_pkt_r;
+  v_pkt_g = a_pkt_g;
+  v_pkt_b = a_pkt_b;
+  v_pkt_n = a_pkt_n;
   /* A depth-tested quad (the overworld markers) carries the shared
    * view-projection's clip z / w - the value the 3D pass's gl_Position
    * produces for the same world point - so it hides behind nearer terrain.
@@ -137,6 +164,14 @@ uniform usampler2D u_vram;
 in vec2 v_uv;
 flat in uvec2 v_cba_tsb;
 in vec4 v_color;
+flat in ivec4 v_pkt_x;
+flat in ivec4 v_pkt_y;
+flat in uvec4 v_pkt_u;
+flat in uvec4 v_pkt_v;
+flat in uvec4 v_pkt_r;
+flat in uvec4 v_pkt_g;
+flat in uvec4 v_pkt_b;
+flat in uint v_pkt_n;
 flat in uint v_flags;
 in float v_log_depth;
 
@@ -157,6 +192,54 @@ uniform int u_stp_pass;
  * native renderer's clip position, and gl_FragCoord counts from the bottom. */
 uniform float u_fb_h;
 uniform float u_flip_y;
+
+/* The fragment's texel and colour: the host's own values, or the GPU's off
+ * the quad's packet (gpuFragment). */
+vec2 g_uv;
+vec4 g_color;
+
+/* The console's interpolator on one packet channel - engine-render's
+ * gpu_interp: both gradients in q12, truncated, stepped from the corner the
+ * GPU starts at off its value plus one half. */
+int packetInterp(ivec3 x, ivec3 y, ivec3 a, ivec2 p) {
+  int den = (x.y - x.x) * (y.z - y.y) - (x.z - x.y) * (y.y - y.x);
+  int k = 0;
+  if (x.y <= x.x) k = x.z <= x.y ? 2 : 1;
+  else if (x.z < x.x) k = 2;
+  if (den == 0) return a[k];
+  int gx = ((a.y - a.x) * (y.z - y.y) - (a.z - a.y) * (y.y - y.x)) * 4096 / den;
+  int gy = ((x.y - x.x) * (a.z - a.y) - (x.z - x.y) * (a.y - a.x)) * 4096 / den;
+  return (a[k] * 4096 + 2048 + gx * (p.x - x[k]) + gy * (p.y - y[k])) >> 12;
+}
+
+/* engine-render's gpu_fragment, its console arm. */
+void gpuFragment() {
+  g_uv = v_uv;
+  g_color = v_color;
+  if (v_pkt_n != 4u) return;
+  ivec2 p = ivec2(int(gl_FragCoord.x),
+                  int(u_flip_y < 0.0 ? gl_FragCoord.y : u_fb_h - gl_FragCoord.y));
+  ivec2 e = ivec2(v_pkt_x.z - v_pkt_x.y, v_pkt_y.z - v_pkt_y.y);
+  int here = e.x * (p.y - v_pkt_y.y) - e.y * (p.x - v_pkt_x.y);
+  int apex = e.x * (v_pkt_y.x - v_pkt_y.y) - e.y * (v_pkt_x.x - v_pkt_x.y);
+  int far = e.x * (v_pkt_y.w - v_pkt_y.y) - e.y * (v_pkt_x.w - v_pkt_x.y);
+  bool second = (here != 0 && apex != 0 && (here < 0) != (apex < 0)) || (apex == 0 && far != 0);
+  ivec3 x = second ? v_pkt_x.yzw : v_pkt_x.xyz;
+  ivec3 y = second ? v_pkt_y.yzw : v_pkt_y.xyz;
+  bool textured = (v_flags & 1u) != 0u;
+  if (textured) {
+    ivec4 u4 = ivec4(v_pkt_u), v4 = ivec4(v_pkt_v);
+    g_uv = vec2(float(packetInterp(x, y, second ? u4.yzw : u4.xyz, p) & 255),
+                float(packetInterp(x, y, second ? v4.yzw : v4.xyz, p) & 255)) + 0.5;
+  }
+  if ((v_flags & 4u) != 0u) {
+    ivec4 r = ivec4(v_pkt_r), g = ivec4(v_pkt_g), b = ivec4(v_pkt_b);
+    ivec3 c = ivec3(packetInterp(x, y, second ? r.yzw : r.xyz, p),
+                    packetInterp(x, y, second ? g.yzw : g.xyz, p),
+                    packetInterp(x, y, second ? b.yzw : b.xyz, p));
+    g_color = vec4(vec3(clamp(c, 0, 255)) / (textured ? 128.0 : 255.0), v_color.a);
+  }
+}
 
 vec4 bgr555_to_rgba(uint c) {
   float r = float(c & 31u) / 31.0;
@@ -208,49 +291,61 @@ vec3 psxTextureBlend(vec3 texel, vec3 factor) {
   return vec3(min((t5 * c8) >> 7u, uvec3(31u))) / 31.0;
 }
 
-/* The GPU dithers a Gouraud primitive's shading as it writes it (flags bit
- * 2, a POLY_G4 or POLY_GT4) and writes a flat one undithered: an untextured
- * quad's interpolated colour, a textured one's modulated texel (t5 * c8) >> 4,
- * each an 8-bit value, take the console's 4x4 offset before the cut to 5 bits.
+/* Whether the fragment's polygon takes the console's ordered dither - the
+ * native overlay shader's poly_dithered (screen_prim::dithers_opaque_write): a
+ * POLY_G4 / POLY_GT4 (flags bit 2, bit 4 clear) or a flat textured POLY_FT4 behind the 2D
+ * chrome (bit 3), since the console dithers every texture-blended polygon.
  * The engine stamps the console's dither bit (screen_prim::FLAG_CONSOLE_DITHER,
- * bit 11) on the stream only under PSX mode with the draw mode's dither up, so
- * the decision is the shared kernel's (screen_prim::psx_rule_flags); this is
- * the native overlay shader's opaque_out on the console's table. */
-vec4 opaqueOut(vec4 c) {
-  if ((v_flags & 4u) == 0u || (v_flags & 0x800u) == 0u) return c;
-  vec3 m = floor(clamp(c.rgb, 0.0, 1.0) * 255.0 + 0.001);
+ * bit 11) on the stream only under PSX mode with the draw mode's dither up
+ * (screen_prim::psx_rule_flags). */
+bool polyDithered() {
+  return ((v_flags & 20u) == 4u || (v_flags & 8u) != 0u) && (v_flags & 0x800u) != 0u;
+}
+
+/* The polygon's 8-bit channel (an untextured quad's interpolated colour, a
+ * textured one's modulated texel (t5 * c8) >> 4) through the 4x4 offset and
+ * the cut to 5 bits. */
+vec3 dithered5() {
+  vec3 m = floor(clamp(g_color.rgb, 0.0, 1.0) * 255.0 + 0.5);
   if ((v_flags & 1u) != 0u) {
-    uint word = fetch_vram_word(v_uv, v_cba_tsb.x, v_cba_tsb.y);
+    uint word = fetch_vram_word(g_uv, v_cba_tsb.x, v_cba_tsb.y);
     vec3 t5 = round(bgr555_to_rgba(word).rgb * 31.0);
-    vec3 c8 = round(clamp(v_color.rgb, vec3(0.0), vec3(255.0 / 128.0)) * 128.0);
+    vec3 c8 = floor(clamp(g_color.rgb, vec3(0.0), vec3(255.0 / 128.0)) * 128.0 + 0.5);
     m = min(floor(t5 * c8 / 16.0), vec3(255.0));
   }
   float dm[16] = float[16](${PSX_DITHER_MATRIX.map(glslFloat).join(', ')});
   int xi = int(gl_FragCoord.x) & 3;
   /* Upside down, the row from the bottom is the stage row. */
   int yi = (u_flip_y < 0.0 ? int(gl_FragCoord.y) : int(u_fb_h - gl_FragCoord.y)) & 3;
-  vec3 c5 = floor(clamp(m + dm[yi * 4 + xi], 0.0, 255.0) / 8.0);
+  return floor(clamp(m + dm[yi * 4 + xi], 0.0, 255.0) / 8.0);
+}
+
+vec4 opaqueOut(vec4 c) {
+  if (!polyDithered()) return c;
+  vec3 c5 = dithered5();
   return vec4((c5 * 8.0 + floor(c5 / 4.0)) / 255.0, c.a);
 }
 
 void main() {
+  gpuFragment();
   gl_FragDepth = (u_log_depth.x > 0.5 && (v_flags & 2u) != 0u)
     ? v_log_depth : gl_FragCoord.z;
   if ((v_flags & 1u) != 0u) {
-    uint word = fetch_vram_word(v_uv, v_cba_tsb.x, v_cba_tsb.y);
+    uint word = fetch_vram_word(g_uv, v_cba_tsb.x, v_cba_tsb.y);
     if (word == 0u) discard;
     bool stp = (word & 0x8000u) != 0u;
     if ((u_stp_pass == 1 && stp) || (u_stp_pass == 2 && !stp)) discard;
     vec4 texel = bgr555_to_rgba(word);
-    o_color = vec4(psxTextureBlend(texel.rgb, v_color.rgb), v_color.a * texel.a);
+    o_color = vec4(psxTextureBlend(texel.rgb, g_color.rgb), g_color.a * texel.a);
   } else {
     if (u_stp_pass == 1) discard;
-    o_color = v_color;
+    o_color = g_color;
   }
   /* The blend half in PSX mode writes its mode's term of the GPU's 5-bit
    * result (engine-render's psx_blend, "The GPU's 5-bit arithmetic"). */
   if (u_stp_pass == 2 && u_semi_mode >= 0) {
     vec3 f5 = min(floor(clamp(o_color.rgb, 0.0, 1.0) * 255.0 / 8.0 + 0.001), vec3(31.0));
+    if (polyDithered()) f5 = dithered5();
     if (u_semi_mode == 0) o_color = vec4(f5 * (4.0 / 255.0), 1.0);
     else if (u_semi_mode == 3) o_color = vec4(floor(f5 / 4.0) * (8.0 / 255.0), 1.0);
     else o_color = vec4(f5 * (8.0 / 255.0), 1.0);
@@ -279,6 +374,23 @@ out vec4 o_color;
 void main() { o_color = texture(u_layer, v_uv); }
 `;
 
+  /* One row of the dialogue window's fill: the native text shader's
+   * `dialog_fill`. Retail draws a dithered mode-0 POLY_G4 twice, which comes to
+   * (B + 3F) >> 2 on 5-bit channels; source-over lands that in its 8-wide bin. */
+  const FS_DIALOG_FILL = `#version 300 es
+precision highp float;
+uniform vec3 u_rgb;
+uniform float u_fb_h;
+out vec4 o_color;
+void main() {
+  float dm[16] = float[16](${PSX_DITHER_MATRIX.map(glslFloat).join(', ')});
+  int xi = int(gl_FragCoord.x) & 3;
+  int yi = int(u_fb_h - gl_FragCoord.y) & 3;
+  vec3 f5 = floor(clamp(u_rgb + dm[yi * 4 + xi], 0.0, 255.0) / 8.0);
+  o_color = vec4(f5 * (6.0 / 255.0), 0.7515);
+}
+`;
+
   /* Byte layout of `legaia_render_kernels::screen_prim::ScreenVertex`. Pinned on
    * the Rust side by `the_vertex_field_offsets_match_the_layout_hosts_read_as_bytes`
    * so a field reorder fails a test rather than a shader. */
@@ -289,6 +401,42 @@ void main() { o_color = texture(u_layer, v_uv); }
   const SCREEN_VERTEX_OFF_COLOR = 24;
   const SCREEN_VERTEX_OFF_FLAGS = 40;
   const SCREEN_VERTEX_OFF_DEPTH = 44;
+  /* Byte layout of `screen_prim::QuadPacket`: x and y at 0 and 8 (4 x i16), u,
+   * v, r, g, b from 16 (4 x u8 each), n at 36. */
+  const QUAD_PACKET_STRIDE = 40;
+
+  /* Each vertex's quad packet (`screen_prim::quad_packet`) off a stream the
+   * native canvas's moves are already on (`PlayView._psxScreenVertices`). */
+  function quadPackets(vertexBytes) {
+    const vb = (vertexBytes.byteOffset & 3) ? vertexBytes.slice() : vertexBytes;
+    const f = new Float32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
+    const w = new Uint32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
+    const S = SCREEN_VERTEX_STRIDE >> 2;
+    const quads = Math.floor(f.length / (S * 4));
+    const out = new ArrayBuffer(Math.floor(f.length / S) * QUAD_PACKET_STRIDE);
+    const i16 = new Int16Array(out), u8 = new Uint8Array(out), u32 = new Uint32Array(out);
+    const byte = (v) => Math.min(255, Math.max(0, Math.round(v)));
+    for (let q = 0; q < quads; q++) {
+      const at = q * 4 * S, to = q * 4 * QUAD_PACKET_STRIDE;
+      const textured = (w[at + 10] & 1) !== 0;
+      let whole = true;
+      for (let c = 0; c < 4; c++) {
+        const o = at + c * S;
+        const x = (f[o] + 1) * 160 - 0.5, y = (1 - f[o + 1]) * 120 - 0.5;
+        if (Math.abs(x - Math.round(x)) > 0.01 || Math.abs(y - Math.round(y)) > 0.01) { whole = false; break; }
+        i16[(to >> 1) + c] = Math.round(x);
+        i16[(to >> 1) + 4 + c] = Math.round(y);
+        if (textured) {
+          u8[to + 16 + c] = f[o + 2];
+          u8[to + 20 + c] = f[o + 3];
+        }
+        for (let k = 0; k < 3; k++) u8[to + 24 + k * 4 + c] = byte(f[o + 6 + k] * (textured ? 128 : 255));
+      }
+      u32[(to >> 2) + 9] = whole ? 4 : 0;
+      for (let c = 1; c < 4; c++) u8.copyWithin(to + c * QUAD_PACKET_STRIDE, to, to + QUAD_PACKET_STRIDE);
+    }
+    return u8;
+  }
 
   /* Whether two staged quads (two triangles each, `[x, y]` x 6) share
    * interior: some pair of their triangles with no separating edge normal,
@@ -396,8 +544,37 @@ void main() { o_color = texture(u_layer, v_uv); }
       bindF('a_color', 4, SCREEN_VERTEX_OFF_COLOR);
       bindI('a_flags', 1, SCREEN_VERTEX_OFF_FLAGS);
       bindF('a_depth', 1, SCREEN_VERTEX_OFF_DEPTH);
+      this.packetVbo = gl.createBuffer();
+      /* One packet of zeros, for the frames that carry none. */
+      this.noPacketVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.noPacketVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(QUAD_PACKET_STRIDE), gl.STATIC_DRAW);
+      this.packetAttribs = [
+        ['a_pkt_x', 4, gl.SHORT, 0], ['a_pkt_y', 4, gl.SHORT, 8],
+        ['a_pkt_u', 4, gl.UNSIGNED_BYTE, 16], ['a_pkt_v', 4, gl.UNSIGNED_BYTE, 20],
+        ['a_pkt_r', 4, gl.UNSIGNED_BYTE, 24], ['a_pkt_g', 4, gl.UNSIGNED_BYTE, 28],
+        ['a_pkt_b', 4, gl.UNSIGNED_BYTE, 32], ['a_pkt_n', 1, gl.UNSIGNED_INT, 36],
+      ].map(([name, size, type, off]) => [gl.getAttribLocation(this.program, name), size, type, off])
+        .filter(([l]) => l >= 0);
+      for (const [l] of this.packetAttribs) gl.enableVertexAttribArray(l);
+      this._bindPackets(false);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
       gl.bindVertexArray(null);
+    }
+
+    /* Point the packet attributes (this pass's VAO bound) at the frame's
+     * packets, or at the one of zeros for every vertex: stepped per instance,
+     * a plain draw reads its first element throughout. Never a disabled array:
+     * its constant is the context's, not the VAO's, and the mesh programs read
+     * theirs at the same locations. */
+    _bindPackets(on) {
+      const gl = this.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER, on ? this.packetVbo : this.noPacketVbo);
+      for (const [l, size, type, off] of this.packetAttribs) {
+        gl.vertexAttribIPointer(l, size, type, QUAD_PACKET_STRIDE, off);
+        gl.vertexAttribDivisor(l, on ? 0 : 1);
+      }
+      this.packetsBound = on;
     }
 
     /* Upload one frame's screen primitives. `vertexBytes` is a Uint8Array in
@@ -410,6 +587,11 @@ void main() { o_color = texture(u_layer, v_uv); }
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, vertexBytes, gl.STREAM_DRAW);
+      if (this.psxNative) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, quadPackets(vertexBytes), gl.STREAM_DRAW);
+      }
+      if (this.packetsBound !== !!this.psxNative) this._bindPackets(!!this.psxNative);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
       /* As much again past the indices, for the merged runs `_mergeRuns`
        * gathers out of order. */
@@ -622,13 +804,49 @@ void main() { o_color = texture(u_layer, v_uv); }
       if (depthWasOn) gl.enable(gl.DEPTH_TEST);
     }
 
+    /* The dialogue window's fill, `[x, y, w, h, r, g, b]` a row in surface
+     * pixels (`play_dialog_draws_json`), blended into the frame. */
+    drawDialogFill(rows) {
+      const gl = this.gl;
+      if (!this.fillProgram) {
+        this.fillProgram = compileProgramPair(gl, VS_LAYER, FS_DIALOG_FILL, 'dialog fill');
+        this.locFillRgb = gl.getUniformLocation(this.fillProgram, 'u_rgb');
+        this.locFillH = gl.getUniformLocation(this.fillProgram, 'u_fb_h');
+      }
+      const fbH = gl.drawingBufferHeight;
+      gl.bindVertexArray(null);
+      gl.useProgram(this.fillProgram);
+      gl.uniform1f(this.locFillH, fbH);
+      const depthWasOn = gl.isEnabled(gl.DEPTH_TEST);
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND);
+      gl.blendEquation(gl.FUNC_ADD);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enable(gl.SCISSOR_TEST);
+      for (const [x, y, w, h, r, g, b] of rows) {
+        if (w <= 0 || h <= 0) continue;
+        gl.scissor(x, fbH - y - h, w, h);
+        gl.uniform3f(this.locFillRgb, r, g, b);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      if (depthWasOn) gl.enable(gl.DEPTH_TEST);
+    }
+
     dispose() {
       const gl = this.gl;
       gl.deleteProgram(this.program);
+      if (this.fillProgram) gl.deleteProgram(this.fillProgram);
       if (this.layerProgram) gl.deleteProgram(this.layerProgram);
       if (this.layerTex) gl.deleteTexture(this.layerTex);
       gl.deleteVertexArray(this.vao);
       gl.deleteBuffer(this.vbo);
+      gl.deleteBuffer(this.packetVbo);
+      gl.deleteBuffer(this.noPacketVbo);
       gl.deleteBuffer(this.ibo);
     }
   }
@@ -661,6 +879,120 @@ void main() { o_color = texture(u_layer, v_uv); }
     return compileProgramPair(gl, VS_SCREEN_PRIM, FS_SCREEN_PRIM, 'screen-prim');
   }
 
+  /* ---- the view's shape ----
+   * A shape host is what the canvases are sized for: the running PlayView, or
+   * - before a scene exists - the page's front end (the logos, the title, the
+   * Continue and rules screens, the attract movie: `legaiaFrontEndShape`). It
+   * holds `rt`, `canvas`, `menuOverlay`, the four fields below and `psxRender`,
+   * and both take the one rule, so a game starts on the canvas its title had. */
+
+  /* Each canvas's line count as the page authored it. */
+  const windowSizes = new WeakMap();
+
+  /* Widescreen: the persisted aspect and render scale, a `?aspect=` /
+   * `?render-scale=` URL override, and an automated browser held at 4:3
+   * unless its URL names one. */
+  function initViewShape(host, runtime) {
+    const q = new URLSearchParams(window.location.search);
+    const read = (fn, dflt) => {
+      try { return typeof runtime[fn] === 'function' ? runtime[fn]() : dflt; } catch (e) { return dflt; }
+    };
+    host.viewAspectLabel = q.get('aspect') || read('view_aspect', 'window');
+    host.renderScaleLabel = q.get('render-scale') || read('render_scale', 'window');
+    host.viewAutomated = !!navigator.webdriver && !q.get('aspect');
+    if (host.viewAutomated && !q.get('render-scale')) host.renderScaleLabel = 'window';
+    /* The UI layout preset: a `?ui-layout=` override for the session, or
+     * the original layout for an automated browser that names none (the
+     * window's scripted-run rule). Neither is persisted. */
+    if (typeof runtime.set_ui_layout_session === 'function') {
+      const ui = q.get('ui-layout') || (navigator.webdriver ? 'original' : '');
+      try { runtime.set_ui_layout_session(ui); } catch (e) {}
+    }
+    host.viewWiden = 1;
+  }
+
+  function applyViewShape(host) {
+    const canvases = [host.canvas, host.menuOverlay].filter(Boolean);
+    for (const c of canvases) if (!windowSizes.has(c)) windowSizes.set(c, c.height);
+    /* A quality step scales the 3D canvas alone: the overlay canvas keeps
+     * its text at the window's size. */
+    const qualityOff = (id) => !!host._qualityOff && host._qualityOff(id);
+    const scale = qualityOff('scale50') ? 0.5 : qualityOff('scale75') ? 0.75 : 1;
+    /* Widescreen (the window's `view_frame`): the canvases take the view's
+     * ratio at their line count - 240 under PSX rasterisation, a fixed
+     * render scale's 240 n, or the window size's 720 - and the engine
+     * keeps every 2D draw in the centred 4:3 stage. 4:3 is the size the
+     * canvas always had. */
+    const ratio = viewRatio(host);
+    const fixedLines = { native: 240, '2x': 480, '3x': 720, '4x': 960 }[host.renderScaleLabel];
+    /* The engine's own rule (`widescreen::page_canvas`, the one the
+     * window's frame target follows and the host-parity test pins) when
+     * the bundle has it; the same arithmetic in JS otherwise. */
+    const label = host.viewAutomated && !{ '16:9': 1, '16:10': 1, '21:9': 1 }[host.viewAspectLabel]
+      ? '4:3' : (host.viewAspectLabel || 'window');
+    const engineCanvas = (lines) => {
+      if (!host.rt || typeof host.rt.view_canvas_size !== 'function') return null;
+      try {
+        return host.rt.view_canvas_size(label, window.innerWidth || 4, window.innerHeight || 3, lines);
+      } catch (e) { return null; }
+    };
+    const widthAt = (lines) => {
+      const c = engineCanvas(lines);
+      if (c && c.length >= 3) return c[0];
+      return ratio <= 4 / 3 + 1e-6 ? Math.round(lines * 4 / 3) : Math.round(lines * ratio / 2) * 2;
+    };
+    canvases.forEach((c) => {
+      const wh = windowSizes.get(c);
+      const lines = host.psxRender ? 240 : (fixedLines && c === host.canvas ? fixedLines : wh);
+      const [w, h] = host.psxRender || (fixedLines && c === host.canvas) ? [widthAt(lines), lines]
+        : c === host.canvas ? [Math.round(widthAt(wh) * scale), Math.round(wh * scale)]
+        : [widthAt(wh), wh];
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      c.style.imageRendering = host.psxRender ? 'pixelated' : '';
+    });
+    const viewCanvas = engineCanvas(240);
+    host.viewWiden = viewCanvas && viewCanvas.length >= 3 ? viewCanvas[2]
+      : ratio <= 4 / 3 + 1e-6 ? 1 : ratio / (4 / 3);
+    /* The canvas column takes the view's shape (`--play-aspect`, read by
+     * the page's canvas and fullscreen layout rules); 4:3 clears it. */
+    const shape = host.viewWiden > 1 ? String(ratio) : '';
+    if (host.canvas) host.canvas.style.aspectRatio = shape;
+    if (shape) document.documentElement.style.setProperty('--play-aspect', shape);
+    else document.documentElement.style.removeProperty('--play-aspect');
+    if (host.rt && typeof host.rt.set_view_widen === 'function') {
+      try { host.rt.set_view_widen(host.viewWiden); } catch (e) { /* presentation-only */ }
+    }
+    if (typeof host.onViewShape === 'function') host.onViewShape(ratio);
+  }
+
+  /* The view's ratio: the persisted aspect's, or - *Match window* - the
+   * browser window's own shape (the screen's in fullscreen), never
+   * narrower than 4:3. An automated browser (a page gate, a parity child)
+   * draws 4:3 unless its URL names `?aspect=`, as the window's scripted
+   * runs do. */
+  function viewRatio(host) {
+    const label = host.viewAspectLabel || 'window';
+    const fixed = { '4:3': 4 / 3, '16:9': 16 / 9, '16:10': 16 / 10, '21:9': 21 / 9 }[label];
+    if (fixed) return fixed;
+    if (host.viewAutomated) return 4 / 3;
+    const w = window.innerWidth || 4, h = window.innerHeight || 3;
+    return Math.max(4 / 3, Math.min(w / h, 32 / 9));
+  }
+
+  /* The front end's shape host, shaped on the spot. */
+  window.legaiaFrontEndShape = function (runtime, canvas, menuOverlay, psxRender) {
+    const host = {
+      rt: runtime, canvas, menuOverlay, psxRender: !!psxRender,
+      setViewAspect(label) { this.viewAspectLabel = label; applyViewShape(this); },
+      setRenderScale(label) { this.renderScaleLabel = label; applyViewShape(this); },
+      setPsxRender(on) { this.psxRender = !!on; applyViewShape(this); },
+      _applyNativeResolution() { applyViewShape(this); },
+    };
+    initViewShape(host, runtime);
+    applyViewShape(host);
+    return host;
+  };
+
   class PlayView {
     /* `runtime` is the WASM LegaiaRuntime (disc already loaded); `canvas` an
      * unused <canvas> in the DOM. `opts.onState` fires once per frame with the
@@ -672,27 +1004,7 @@ void main() { o_color = texture(u_layer, v_uv); }
         throw new Error('TmdRenderer global missing (webgl-tmd.js not loaded?)');
       }
       this.rt = runtime;
-      /* Widescreen (`_viewRatio`): the persisted aspect and render scale,
-       * a `?aspect=` / `?render-scale=` URL override, and an automated
-       * browser held at 4:3 unless its URL names one. */
-      {
-        const q = new URLSearchParams(window.location.search);
-        const read = (fn, dflt) => {
-          try { return typeof runtime[fn] === 'function' ? runtime[fn]() : dflt; } catch (e) { return dflt; }
-        };
-        this.viewAspectLabel = q.get('aspect') || read('view_aspect', 'window');
-        this.renderScaleLabel = q.get('render-scale') || read('render_scale', 'window');
-        this.viewAutomated = !!navigator.webdriver && !q.get('aspect');
-        if (this.viewAutomated && !q.get('render-scale')) this.renderScaleLabel = 'window';
-        /* The UI layout preset: a `?ui-layout=` override for the session, or
-         * the original layout for an automated browser that names none (the
-         * window's scripted-run rule). Neither is persisted. */
-        if (typeof runtime.set_ui_layout_session === 'function') {
-          const ui = q.get('ui-layout') || (navigator.webdriver ? 'original' : '');
-          try { runtime.set_ui_layout_session(ui); } catch (e) {}
-        }
-        this.viewWiden = 1;
-      }
+      initViewShape(this, runtime);
       /* One binding table, read from the engine rather than typed here. */
       adoptPadBindings(runtime);
       this.canvas = canvas;
@@ -1332,74 +1644,7 @@ void main() { o_color = texture(u_layer, v_uv); }
       if (this.temporalAa) this.setTemporalAa(true);
     }
 
-    _applyNativeResolution() {
-      const canvases = [this.canvas, this.menuOverlay].filter(Boolean);
-      if (!this._windowSize) {
-        this._windowSize = canvases.map((c) => [c.width, c.height]);
-      }
-      /* A quality step scales the 3D canvas alone: the overlay canvas keeps
-       * its text at the window's size. */
-      const scale = this._qualityOff('scale50') ? 0.5 : this._qualityOff('scale75') ? 0.75 : 1;
-      /* Widescreen (the window's `view_frame`): the canvases take the view's
-       * ratio at their line count - 240 under PSX rasterisation, a fixed
-       * render scale's 240 n, or the window size's 720 - and the engine
-       * keeps every 2D draw in the centred 4:3 stage. 4:3 is the size the
-       * canvas always had. */
-      const ratio = this._viewRatio();
-      const fixedLines = { native: 240, '2x': 480, '3x': 720, '4x': 960 }[this.renderScaleLabel];
-      /* The engine's own rule (`widescreen::page_canvas`, the one the
-       * window's frame target follows and the host-parity test pins) when
-       * the bundle has it; the same arithmetic in JS otherwise. */
-      const label = this.viewAutomated && !{ '16:9': 1, '16:10': 1, '21:9': 1 }[this.viewAspectLabel]
-        ? '4:3' : (this.viewAspectLabel || 'window');
-      const engineCanvas = (lines) => {
-        if (!this.rt || typeof this.rt.view_canvas_size !== 'function') return null;
-        try {
-          return this.rt.view_canvas_size(label, window.innerWidth || 4, window.innerHeight || 3, lines);
-        } catch (e) { return null; }
-      };
-      const widthAt = (lines) => {
-        const c = engineCanvas(lines);
-        if (c && c.length >= 3) return c[0];
-        return ratio <= 4 / 3 + 1e-6 ? Math.round(lines * 4 / 3) : Math.round(lines * ratio / 2) * 2;
-      };
-      canvases.forEach((c, i) => {
-        const [, wh] = this._windowSize[i];
-        const lines = this.psxRender ? 240 : (fixedLines && c === this.canvas ? fixedLines : wh);
-        const [w, h] = this.psxRender || (fixedLines && c === this.canvas) ? [widthAt(lines), lines]
-          : c === this.canvas ? [Math.round(widthAt(wh) * scale), Math.round(wh * scale)]
-          : [widthAt(wh), wh];
-        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-        c.style.imageRendering = this.psxRender ? 'pixelated' : '';
-      });
-      const viewCanvas = engineCanvas(240);
-      this.viewWiden = viewCanvas && viewCanvas.length >= 3 ? viewCanvas[2]
-        : ratio <= 4 / 3 + 1e-6 ? 1 : ratio / (4 / 3);
-      /* The canvas column takes the view's shape (`--play-aspect`, read by
-       * the page's canvas and fullscreen layout rules); 4:3 clears it. */
-      const shape = this.viewWiden > 1 ? String(ratio) : '';
-      if (this.canvas) this.canvas.style.aspectRatio = shape;
-      if (shape) document.documentElement.style.setProperty('--play-aspect', shape);
-      else document.documentElement.style.removeProperty('--play-aspect');
-      if (this.rt && typeof this.rt.set_view_widen === 'function') {
-        try { this.rt.set_view_widen(this.viewWiden); } catch (e) { /* presentation-only */ }
-      }
-      if (typeof this.onViewShape === 'function') this.onViewShape(ratio);
-    }
-
-    /* The view's ratio: the persisted aspect's, or - *Match window* - the
-     * browser window's own shape (the screen's in fullscreen), never
-     * narrower than 4:3. An automated browser (a page gate, a parity child)
-     * draws 4:3 unless its URL names `?aspect=`, as the window's scripted
-     * runs do. */
-    _viewRatio() {
-      const label = this.viewAspectLabel || 'window';
-      const fixed = { '4:3': 4 / 3, '16:9': 16 / 9, '16:10': 16 / 10, '21:9': 21 / 9 }[label];
-      if (fixed) return fixed;
-      if (this.viewAutomated) return 4 / 3;
-      const w = window.innerWidth || 4, h = window.innerHeight || 3;
-      return Math.max(4 / 3, Math.min(w / h, 32 / 9));
-    }
+    _applyNativeResolution() { applyViewShape(this); }
 
     /* The *Aspect* and *Resolution* rows (`OptionsState::view_aspect` /
      * `render_scale`); the page persists them through the runtime. */

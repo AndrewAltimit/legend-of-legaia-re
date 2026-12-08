@@ -8219,7 +8219,7 @@ topics = ["battle", "party strike", "arts", "garmel", "harvest"]
 [[scenarios]]
 label = "battle_garmel_party_vahn_hyper_elbow_mid"
 backup_fingerprint = "43847a54ab9689b614b3a3f0958cfbb31d5685764b29edf1f0d19c3fdde080f1"
-description = "garmel battle, formation [64, 11], party strike: Vahn, Hyper Elbow, thirty vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS (the party's Arts entered on the pad), formation row picked by LEGAIA_WANT (the MAN region rows point at it), party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 3169 vsyncs in."
+description = "garmel battle, formation [64, 11], party strike: Vahn, a raw three-arrow chain (Left Right Up; action queue 0C 0D 0F, no art despite the label), thirty vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS (the party's Arts entered on the pad), formation row picked by LEGAIA_WANT (the MAN region rows point at it), party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 3169 vsyncs in."
 phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "garmel"
@@ -9383,3 +9383,493 @@ phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "rugi"
 topics = ["battle", "monster cast", "Caruban", "Fire Breath", "pre-cast", "rugi", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_craze_open"
+backup_fingerprint = "9a6c3eb0b959748d374631ee86ae169da5c4c789479965e8d63cd93b1d6900ef"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Vahn's Craze (Miracle Art entered on the pad, 2 3 1 4 1 4 2 3 1; action queue 0C 0D 0E 0F 1A 22 28 23 27 20 2A), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 4 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 9639 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "miracle art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_ark_open"
+backup_fingerprint = "ce32f7d5bff4555119a2e6be4670d4d734a764e28e0cf5699b8d817deb8ac9b0"
+description = "jou battle, formation [27,27,27], party strike: Noa, Noa's Ark (Miracle Art entered on the pad, 1 4 2 3 4 1 4 3 2; action queue 0D 0C 0F 0E 1A 2A 26 27 2B 24 2C 2D), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 4 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 11337 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "miracle art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_biron_rage_open"
+backup_fingerprint = "c335e893dbef0e9e7072556dc14ac623a25127fb9b24a9b5476e8b3bd049cc7a"
+description = "jou battle, formation [27,27,27], party strike: Gala, Biron Rage (Miracle Art entered on the pad, 2 2 3 4 3 4 3 1 1; action queue 0C 0D 0E 0F 1A 26 23 27 20 28 2A), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 4 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 13037 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "miracle art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_burning_flare_open"
+backup_fingerprint = "870174ac786ffaa00bb672ffdb77197cec38bf270323328e2b9a6256c491677c"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Burning Flare (Hyper Art entered on the pad, 2 3 1 3 1; action queue 1A 1C), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 5273 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "hyper art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_explosive_fist_open"
+backup_fingerprint = "9b9ce5340ae893cb047a4188a22cb2d7055f1b8b11656b5c61da5d19169b797b"
+description = "jou battle, formation [27,27,27], party strike: Gala, Explosive Fist (Hyper Art entered on the pad, 2 2 1 1 1; action queue 1A 1C), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 6537 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "hyper art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_fire_blow_open"
+backup_fingerprint = "62f2135739d764fa7bb638ccd78aee612c0e999ab0ff5b43fef15f2f63dc2ee1"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Fire Blow (Hyper Art entered on the pad, 2 2 3 1; action queue 1A 1D), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 5174 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "hyper art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_hurricane_kick_open"
+backup_fingerprint = "c6301cdbbe2b07726385e9470084f9f3f31c9655bf450be1965d774951b7a5bc"
+description = "jou battle, formation [27,27,27], party strike: Noa, Hurricane Kick (Hyper Art entered on the pad, 1 4 4 4 4 3 2; action queue 1A 1D 1E), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 6070 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "hyper art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_lightning_storm_open"
+backup_fingerprint = "c58c08cf30ce718a16cdf7b49c5e49a0cd4acf202543218272f80229e6ec3e83"
+description = "jou battle, formation [27,27,27], party strike: Gala, Lightning Storm (Hyper Art entered on the pad, 2 2 4 1; action queue 1A 1D), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 6948 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "hyper art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_power_slash_open"
+backup_fingerprint = "5d51c7600aa02560819a5275613adfdd05db5820896b389312faabd7e9dba07f"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Power Slash (Super Art entered on the pad, 3 2 4 3 4 3 1; action queue 0E 0D 19 28 0E 19 27 0E 1A 2E), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 5359 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_super_javelin_open"
+backup_fingerprint = "5a4f01f81f27381427bdefef03e225a1f51f65b29ec469d59d68e1e4082d451f"
+description = "jou battle, formation [27,27,27], party strike: Noa, Super Javelin (Super Art entered on the pad, 4 4 1 3 2 3 2; action queue 0F 0F 0C 0E 19 22 0E 1A 2F), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 6656 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_rushing_crush_open"
+backup_fingerprint = "37a5e61add5fe1c4081098d2876dd8e656362011f0a0c28b2986d2f9dc19fd3f"
+description = "jou battle, formation [27,27,27], party strike: Gala, Rushing Crush (Super Art entered on the pad, 1 2 3 4 1 4 4; action queue 0C 0D 19 28 0F 19 29 0F 1A 2D), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 7622 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_fire_tackle_open"
+backup_fingerprint = "72abe81f29624448a46ceb5f0ee9269ced1c042e4c911f0ccd2eccb03225d4cf"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Fire Tackle (Super Art entered on the pad, 1 2 1 1 3 2 4; action queue 0C 0D 19 29 0C 19 25 0D 1A 2D), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 5371 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_triple_lizard_open"
+backup_fingerprint = "c6448bece7b84a6eea7755ebf3c459f9ce8a06b2e8f81cc7639a1fc384c99208"
+description = "jou battle, formation [27,27,27], party strike: Noa, Triple Lizard (Super Art entered on the pad, 3 3 3 4 4 4 3 4; action queue 0E 0E 0E 19 25 0F 19 24 0E 1A 2E 2E 2E), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 6508 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_back_punch_x3_open"
+backup_fingerprint = "4ff2bdd0d092fd63f4b48ac29215c09b9df573a9829c576dabbeac065b8577c1"
+description = "jou battle, formation [27,27,27], party strike: Gala, Back Punch x3 (Super Art entered on the pad, 4 3 3 4 1 2 1; action queue 0F 0E 19 27 0F 19 29 0D 1A 2B 2B 2B), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 7633 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_maximum_blow_open"
+backup_fingerprint = "828c9009ae6f55aca06eefe32d586bbb59ecb1a92a230e9ec289cbd5fc4bc24b"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Maximum Blow (Super Art entered on the pad, 3 2 4 3 1 1 3; action queue 0E 0D 19 28 0E 19 26 0C 1A 2C), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 3 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 7434 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_super_tempest_open"
+backup_fingerprint = "1000bb9d2d1eaa396f8e6a4b5806b4964925c29ddd16d34027fd0dd49a0184ad"
+description = "jou battle, formation [27,27,27], party strike: Noa, Super Tempest (Super Art entered on the pad, 2 2 1 2 2 1 4 4 4; action queue 0D 0D 0C 19 26 0D 0C 0F 0F 1A 30), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 3 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 8613 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_neo_static_raising_open"
+backup_fingerprint = "1244a65a2a4a3e27d7f5617a39278ce8b2943daf6e702ce412dc01481bb3ff7b"
+description = "jou battle, formation [27,27,27], party strike: Gala, Neo Static Raising (Super Art entered on the pad, 1 2 1 4 1 1 2 4 1; action queue 0C 0D 19 26 0F 19 25 0C 0D 0F 1A 2F), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 3 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 9628 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_rolling_combo_open"
+backup_fingerprint = "45aba4249645891b5d303c20ba84db81f5b5fb9498890f212a87bae053d8c087"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Rolling Combo (Super Art entered on the pad, 4 3 2 1 1 3 4 4 1; action queue 0F 0E 0D 19 22 0C 19 25 0F 0F 1A 2F 30), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 3 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 7436 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_love_you_open"
+backup_fingerprint = "140e6401ae246de0c99972a4bcb36c3f6e12d0e836e46ceed07824379429a6fd"
+description = "jou battle, formation [27,27,27], party strike: Noa, Love You (Super Art entered on the pad, 2 2 4 4 3 4 3 1 2; action queue 0D 0D 0F 19 27 0E 19 2B 0E 0C 1A 31), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 3 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 8650 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "super art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_neo_raising_open"
+backup_fingerprint = "ba698ce459aa06a2c58bdfe3e5a189b43e53705f42c508e1ee0861173f014fb3"
+description = "jou battle, formation [27,27,27], party strike: Gala, Neo Raising (Tactical Art entered on the pad, 1 1 2 4 1; action queue 0C 0C 0D 0F 19 21), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 3 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 9821 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_charging_scorch_open"
+backup_fingerprint = "7177fe9acc826778cb2ae5364ff5d38a0765a28a33d5b95fce7ecf3573218819"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Charging Scorch (Tactical Art entered on the pad, 3 2 4; action queue 0E 0D 19 28), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3130 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_blizzard_bash_open"
+backup_fingerprint = "8973ef7f25bad0f101ca24fa8f7dacf1f8d3488a60b6ee1d6082901de06cc66f"
+description = "jou battle, formation [27,27,27], party strike: Noa, Blizzard Bash (Tactical Art entered on the pad, 2 1 3; action queue 0D 0C 19 28), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3573 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_battering_ram_open"
+backup_fingerprint = "b6de0604880aa2eb07a3e488f1c5a854f8333520281f7ae064b5c708e195782e"
+description = "jou battle, formation [27,27,27], party strike: Gala, Battering Ram (Tactical Art entered on the pad, 1 2 3; action queue 0C 0D 19 28), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 4055 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_pyro_pummel_open"
+backup_fingerprint = "9757d221bbc6adedbd2b1cd969e6b917245527093337924963a26803b36e513e"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Pyro Pummel (Tactical Art entered on the pad, 1 2 4 1; action queue 0C 0D 0F 19 23), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3158 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_ironhead_open"
+backup_fingerprint = "c423c3d3e2a116ecbaeb344b07d9151545c9945210145be4263228a9d34395fd"
+description = "jou battle, formation [27,27,27], party strike: Gala, Ironhead (Tactical Art entered on the pad, 4 3 3; action queue 0F 0E 19 27), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 4019 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_back_punch_open"
+backup_fingerprint = "3e7461f5b7b50dd3688da4e7faf6d4d16f2b777e11401b165b1c0d70da86182b"
+description = "jou battle, formation [27,27,27], party strike: Gala, Back Punch (Tactical Art entered on the pad, 1 2 1; action queue 0C 0D 19 26), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 4015 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_pk_combo_open"
+backup_fingerprint = "eda06f3f962099b54ae3e7a5b4e19ee1261b93e1e19da6898a5b2f16b58f3301"
+description = "jou battle, formation [27,27,27], party strike: Vahn, PK Combo (Tactical Art entered on the pad, 3 4 4 1; action queue 0E 0F 0F 19 21), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3158 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_guillotine_open"
+backup_fingerprint = "bb779028ce8c976500773d2f5b9c8b982c3468da3686a252d5591709c4b57878"
+description = "jou battle, formation [27,27,27], party strike: Gala, Guillotine (Tactical Art entered on the pad, 1 4 1; action queue 0C 0F 19 25), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3971 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_hurricane_open"
+backup_fingerprint = "dbb315fa8537f1044b4c344ca538e6391b3736bc26d4c28d34307e0b20836545"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Hurricane (Tactical Art entered on the pad, 4 4 3 3; action queue 0F 0F 0E 19 20), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3092 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_head_splitter_open"
+backup_fingerprint = "b46dd3361c9082a640e702b4ae95cae3aebc7dc0402033ee3251fdce13eff89f"
+description = "jou battle, formation [27,27,27], party strike: Gala, Head-Splitter (Tactical Art entered on the pad, 1 4 4; action queue 0C 0F 19 24), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3587 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_swan_driver_open"
+backup_fingerprint = "e3e464f53eb7ee2be714fc1ad32ba7bae823b99f32f52217e7693700030dcbbe"
+description = "jou battle, formation [27,27,27], party strike: Noa, Swan Driver (Tactical Art entered on the pad, 3 4 4 4; action queue 0E 0F 0F 19 24), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 4108 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_cyclone_open"
+backup_fingerprint = "16b356b7ab264e8b67533c0e1245e51f38f9f167095154e9452b82dab8edec92"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Cyclone (Tactical Art entered on the pad, 3 4 4 4; action queue 0E 0F 0F 19 1F), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3186 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_side_kick_open"
+backup_fingerprint = "b7bcbc84279a0038d870dc9da108db96cc8744aa6b39ee6a77024b38de17a4c5"
+description = "jou battle, formation [27,27,27], party strike: Gala, Side Kick (Tactical Art entered on the pad, 3 3 4 4; action queue 0E 0E 0F 19 23), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 4081 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_cross_kick_open"
+backup_fingerprint = "3828c6d65aa481dadb8d02ab88ab4136518190f4cde0e6ea821f8a4bc36dbfa9"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Cross-Kick (Tactical Art entered on the pad, 3 3 3 4; action queue 0E 0E 0E 19 24), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3186 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_black_rain_open"
+backup_fingerprint = "0cd42968ec273b720c5fa276ef4ee35cef6659623b298961b763b501b0f152de"
+description = "jou battle, formation [27,27,27], party strike: Gala, Black Rain (Tactical Art entered on the pad, 4 1 3 3; action queue 0F 0C 0E 19 22), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 4041 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_somersault_open"
+backup_fingerprint = "80ec1e59c5e658ac438c570f44fb241ec0582d48951e1fb0746b55fe9cfdedcf"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Somersault (Tactical Art entered on the pad, 4 3 4; action queue 0F 0E 19 27), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3200 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_tempest_break_open"
+backup_fingerprint = "7eb2de13307da6de95eed5626c9081cfb57d0700f738049b4ea9238dd50ca4e9"
+description = "jou battle, formation [27,27,27], party strike: Noa, Tempest Break (Tactical Art entered on the pad, 2 2 1 4 4 4; action queue 0D 0D 0C 0F 0F 19 21), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3648 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_electro_thrash_open"
+backup_fingerprint = "15eca2d60503f4523e11fd6f24f8f9b233a041aa0a62bd9d03300343d70e4e83"
+description = "jou battle, formation [27,27,27], party strike: Gala, Electro Thrash (Tactical Art entered on the pad, 4 1 3 2 1; action queue 0F 0C 0E 0D 19 20), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 4241 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_power_punch_open"
+backup_fingerprint = "d180ae690ee5c3898c3d123d549c32fb9855e7f7f6fa45f2c666fe338643c45f"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Power Punch (Tactical Art entered on the pad, 1 1 3; action queue 0C 0C 19 25), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3158 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_acrobatic_blitz_open"
+backup_fingerprint = "121716a4e59e9d5331f34a9f4e7739e717ace1c558deee300c0103c96fb672c6"
+description = "jou battle, formation [27,27,27], party strike: Noa, Acrobatic Blitz (Tactical Art entered on the pad, 4 3 3; action queue 0F 0E 19 2A), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3691 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_bull_horns_open"
+backup_fingerprint = "a74dca7601aeceeb5ec0c5434a9fef0d6d5b882e2d66df5c55d0b1142da3ea68"
+description = "jou battle, formation [27,27,27], party strike: Gala, Bull Horns (Tactical Art entered on the pad, 1 4 2 3 1; action queue 0C 0F 0D 0E 19 1F), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 4127 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_vulture_blade_open"
+backup_fingerprint = "9963bee9865caefabdc8e2e376edf01602b92466c38230a2bde6375cc48f41e2"
+description = "jou battle, formation [27,27,27], party strike: Noa, Vulture Blade (Hyper Art entered on the pad, 1 1 2 1 2; action queue 1A 1F), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 6326 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "hyper art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_dolphin_attack_open"
+backup_fingerprint = "a969eb503f50ddc418cc7c4a585ab4235c7bad3fe8e45737a47dc0bbc0c0748f"
+description = "jou battle, formation [27,27,27], party strike: Noa, Dolphin Attack (Tactical Art entered on the pad, 2 2 1 2; action queue 0D 0D 0C 19 26), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3785 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_mirage_lancer_open"
+backup_fingerprint = "4e80782da325d3aa5760e12e662c543c0fdc31f0c240e87a1247c1501e5fe874"
+description = "jou battle, formation [27,27,27], party strike: Noa, Mirage Lancer (Tactical Art entered on the pad, 2 2 4 4; action queue 0D 0D 0F 19 27), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3786 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_bird_step_open"
+backup_fingerprint = "77fba054397db440936c96070f6a8d8dae02d7b754ec65ec5c605cacd194a1e1"
+description = "jou battle, formation [27,27,27], party strike: Noa, Bird Step (Tactical Art entered on the pad, 3 3 3 4; action queue 0E 0E 0E 19 25), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3786 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_rushing_gale_open"
+backup_fingerprint = "79c1d2e55aea7a40e4fa2325bedf90056850069c139a54ef9f4e8255be6892f6"
+description = "jou battle, formation [27,27,27], party strike: Noa, Rushing Gale (Tactical Art entered on the pad, 4 4 1 3 2; action queue 0F 0F 0C 0E 19 22), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 3802 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_tough_love_open"
+backup_fingerprint = "20e8fb1169fd2d07e2f4a2f6e50d4ca8d456f4905c8656931ca1db328236b762"
+description = "jou battle, formation [27,27,27], party strike: Noa, Tough Love (Tactical Art entered on the pad, 3 4 3 1 2; action queue 0E 0F 0E 0C 19 23), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 4221 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_hyper_elbow_open"
+backup_fingerprint = "bdbecff3c03966caa7a014fdad9522ebe9376dfac2621528c3125957c7c369f8"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Hyper Elbow (Tactical Art entered on the pad, 1 2 1; action queue 0C 0D 19 29), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 5151 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_spin_combo_open"
+backup_fingerprint = "365bb4ba661ac3f2117cc51849a9a6e607eadddf99dca486bc7c535a2386ff57"
+description = "jou battle, formation [27,27,27], party strike: Vahn, Spin Combo (Tactical Art entered on the pad, 4 3 2 1; action queue 0F 0E 0D 19 22), six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 2 Spirit rounds (the gauge), formation row picked by LEGAIA_WANT, party and monster HP restored at round prompts. Saved 5263 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "tactical art", "jou", "harvest"]

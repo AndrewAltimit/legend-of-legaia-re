@@ -430,7 +430,7 @@
       <tr><td>Its first row types (<code>0x0B</code>)</td><td>171</td></tr>
     </tbody>
   </table></div>
-  <p>A <code>0x24</code> continuation and a <code>0x25</code> teardown neither collapse nor rest. A picker's commit stores the idle state before it tests its continuation byte (<code>0x801D9548</code>), so it collapses and rests on a <code>0x48</code> continuation only: the box after a <em>Yes</em> that continues on a label loads at once. The port keeps the clock as <code>dialog_window::PagerRest</code>, one call a game frame.</p>
+  <p>A <code>0x24</code> continuation, a <code>0x25</code> teardown and a <code>4C FF</code> (state <code>6</code>) neither collapse nor rest, so the line behind a <code>4C FF</code> types on the second call in the box still up. A page turn is dispatched in the call that reads the press: the next call loads the line. A picker's commit stores the idle state before it tests its continuation byte (<code>0x801D9548</code>), so it collapses and rests on a <code>0x48</code> continuation only: the box after a <em>Yes</em> that continues on a label loads at once. The port keeps the clock as <code>dialog_window::PagerRest</code>, one call a game frame.</p>
   <h3 id="where-the-press-is-read" data-doc-sub="where-the-press-is-read">Where the press is read</h3>
   <p>The pager reads the frame's newly pressed bits once, at its head, and dispatches on the state it entered with.</p>
   <ul class="bullets">

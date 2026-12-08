@@ -35,12 +35,15 @@ pub const ART_NOTICE_LINE_PITCH: i32 = 0x0F;
 /// window-system convention the Incense notice uses).
 pub const ART_NOTICE_FRAME_PAD: i32 = 8;
 
+/// Record `9`'s park y (`+0x12`), below the screen's foot.
+const ART_NOTICE_PARK_Y: i32 = 0xE8;
+
 /// The frame rect `(x, y, w, h)` a host draws the notice chrome at.
-pub fn art_notice_frame_rect() -> (i32, i32, i32, i32) {
+pub fn art_notice_frame_rect((dx, dy): (i32, i32)) -> (i32, i32, i32, i32) {
     let (x, y, w, h) = ART_NOTICE_CONTENT_RECT;
     (
-        x - ART_NOTICE_FRAME_PAD,
-        y - ART_NOTICE_FRAME_PAD,
+        x + dx - ART_NOTICE_FRAME_PAD,
+        y + dy - ART_NOTICE_FRAME_PAD,
         w + 2 * ART_NOTICE_FRAME_PAD,
         h + 2 * ART_NOTICE_FRAME_PAD,
     )
@@ -49,14 +52,15 @@ pub fn art_notice_frame_rect() -> (i32, i32, i32, i32) {
 /// Where the painter draws its marker: `FUN_8002B994(1, 1, x + w - 0x10,
 /// y + h - 0x0E)` over the window's `+0x0A..+0x10` words
 /// (`0x801E73F4..0x801E741C`) - kind `1`, the two-frame page mark, animated.
-pub fn art_notice_mark_pos() -> (i32, i32) {
+pub fn art_notice_mark_pos((dx, dy): (i32, i32)) -> (i32, i32) {
     let (x, y, w, h) = ART_NOTICE_CONTENT_RECT;
-    (x + w - 0x10, y + h - 0x0E)
+    (x + dx + w - 0x10, y + dy + h - 0x0E)
 }
 
 /// The two lines' pens `(x, y)` in 320x240 stage pixels.
-pub fn art_notice_pens() -> [(i32, i32); 2] {
+pub fn art_notice_pens((dx, dy): (i32, i32)) -> [(i32, i32); 2] {
     let (x, y, _, _) = ART_NOTICE_CONTENT_RECT;
+    let (x, y) = (x + dx, y + dy);
     [(x, y), (x, y + ART_NOTICE_LINE_PITCH)]
 }
 
@@ -96,18 +100,24 @@ impl World {
     /// through `_DAT_8007B450`.
     pub fn art_notice_shown(&self) -> Option<(u8, u8)> {
         let s = &self.field_vm.submode_screen;
-        (s.open
-            && s.actor.state == slot::PROMPT
-            && s.installed_windows.contains(&hub::window::ART_NOTICE))
-        .then(|| (s.op49_operand[2], s.op49_operand[3]))
+        self.art_notice_offset()
+            .map(|_| (s.op49_operand[2], s.op49_operand[3]))
+    }
+
+    /// How far the notice's window stands from its home on its slide, while
+    /// it is up.
+    pub fn art_notice_offset(&self) -> Option<(i32, i32)> {
+        self.field_vm.submode_screen.panel_window_offset(
+            hub::window::ART_NOTICE,
+            (0, ART_NOTICE_PARK_Y - ART_NOTICE_CONTENT_RECT.1),
+        )
     }
 
     /// The painter's marker while the notice is up: its stage position and
     /// the strip frame to draw (`ATLAS_RECT_ADVANCE_ICON[frame]`).
     pub fn art_notice_mark(&self) -> Option<((i32, i32), u8)> {
-        self.art_notice_shown()?;
         Some((
-            art_notice_mark_pos(),
+            art_notice_mark_pos(self.art_notice_offset()?),
             self.field_vm.submode_screen.notice_mark_frame,
         ))
     }
@@ -117,10 +127,10 @@ impl World {
     /// dialogue pager and the Incense notice). No-op while the notice is
     /// not up.
     pub(crate) fn step_art_notice_mark(&mut self, frame_delta: u8) {
-        if self.art_notice_shown().is_none() {
+        let Some(off) = self.art_notice_offset() else {
             return;
-        }
-        let (mx, my) = art_notice_mark_pos();
+        };
+        let (mx, my) = art_notice_mark_pos(off);
         self.field_vm.submode_screen.notice_mark_frame = self
             .dialog
             .cursor_sprites
@@ -155,9 +165,10 @@ impl World {
         ])
     }
 
-    /// Expand the `0xC1` (party name; `0x63` the leader) and `0xC5` (arts
-    /// name) tokens. Other pairs - the `0xCF` ink escapes - pass through.
-    fn expand_notice_tokens(&self, raw: &[u8]) -> Vec<u8> {
+    /// Expand the `0xC1` (party name; `0x63` the leader), `0xC5` (arts name)
+    /// and `0xC7` (Ra-Seru name) tokens. Other pairs - the `0xCF` ink
+    /// escapes - pass through.
+    pub(super) fn expand_notice_tokens(&self, raw: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(raw.len() + 16);
         let mut i = 0;
         while i < raw.len() && raw[i] != 0 {
@@ -174,6 +185,13 @@ impl World {
                         out.extend_from_slice(self.party_name(who).as_bytes());
                     }
                     0xC5 => out.extend(self.arts_name_token(op).unwrap_or_default()),
+                    0xC7 => out.extend(
+                        self.tables
+                            .inline_names
+                            .get(usize::from(op))
+                            .into_iter()
+                            .flatten(),
+                    ),
                     _ => out.extend_from_slice(&[b, op]),
                 }
                 i += 2;

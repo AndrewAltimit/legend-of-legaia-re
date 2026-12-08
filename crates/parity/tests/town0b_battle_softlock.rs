@@ -380,3 +380,82 @@ fn every_town0b_formation_resolves_under_a_human_command_mix() {
     }
     assert!(parks.is_empty(), "town0b battles parked: {parks:#?}");
 }
+
+/// `town0b`'s Gimard on the path, partition-1 record 7, and the cue its record
+/// plays as it speaks (`36 00 80 4B 02`, then the box and `3E 00 02`).
+const TOWN0B_GIMARD: u8 = 7;
+const GIMARD_CUE: i16 = 0x24B;
+
+/// The Gimard calls out once, on the way into its fight. Past the battle op the
+/// record parks the actor off the map (`23 7F 7F`), so the field the party
+/// returns to is silent even with the player still standing where it was
+/// touched. A state taken inside the fight has no such record to resume, which
+/// is how a replay of one hears the cue again.
+#[test]
+fn the_gimard_is_gone_and_silent_after_its_fight() {
+    use legaia_engine_system::sound_state::SfxRingOp;
+    let Some(inputs) = inputs() else {
+        return;
+    };
+    let mut session = resume_town0b(&inputs);
+    session.host.world.open_sfx_ring_tap();
+    let mut cues = [0usize; 2];
+    let step = |session: &mut NativeSession, pad: u16| {
+        session.host.world.set_pad(pad);
+        session.tick().expect("tick");
+        host_drains(session);
+        let ops = session.host.world.take_sfx_ring_tap();
+        ops.iter()
+            .filter(|op| matches!(op, SfxRingOp::Push(id) if *id == GIMARD_CUE))
+            .count()
+    };
+    for _ in 0..60 {
+        cues[0] += step(&mut session, 0);
+    }
+    let gimard = |s: &NativeSession| s.host.world.npcs.positions.get(&TOWN0B_GIMARD).copied();
+    let stood = gimard(&session).expect("the Gimard is placed");
+    // Solid bodies, as both hosts play; then beside it, the walk in the player's.
+    session.host.world.npcs.solid = true;
+    session.host.world.toggles.use_vm_dialogue = true;
+    session.host.world.toggles.live_gameplay_loop = true;
+    let w = &mut session.host.world;
+    let player = usize::from(w.player_actor_slot.expect("a player"));
+    w.actors[player].move_state.world_x = stood.0;
+    w.actors[player].move_state.world_z = stood.1 - 160;
+    let mut rng = Rng(1);
+    let (mut fought, mut back) = (false, None);
+    for tick in 0..BATTLE_TICKS {
+        let battle = session.host.world.mode == SceneMode::Battle;
+        if battle {
+            fought = true;
+            // The fight's length is not the subject: one hit ends it.
+            let n = session.host.world.party.party_count.clamp(1, 3) as usize;
+            for a in &mut session.host.world.actors[n..] {
+                a.battle.hp = a.battle.hp.min(1);
+            }
+        }
+        let pad = match (tick % 2, battle) {
+            (0, true) => human_pad(&session, &mut rng),
+            // Walk into it and talk, then page its box.
+            (_, false) if !fought && cues[0] > 0 => [PadButton::Cross.mask(), 0][tick as usize % 2],
+            (_, false) if !fought => {
+                [PadButton::Up.mask(), PadButton::Cross.mask(), 0][tick as usize / 10 % 3]
+            }
+            _ => 0,
+        };
+        cues[usize::from(fought)] += step(&mut session, pad);
+        if fought && session.host.world.mode == SceneMode::Field {
+            let at = *back.get_or_insert(tick);
+            if tick > at + 600 {
+                break;
+            }
+        }
+    }
+    assert!(back.is_some(), "the fight ends back on the field");
+    eprintln!(
+        "[ran] Gimard {stood:?} -> {:?}, cues {cues:?}",
+        gimard(&session)
+    );
+    assert_eq!(cues, [1, 0], "one call before the fight, none after it");
+    assert_ne!(gimard(&session), Some(stood), "the beaten Gimard is gone");
+}

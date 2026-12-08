@@ -1,0 +1,154 @@
+//! How long the battle load keeps the screen black.
+//!
+//! The intro's completion frame stores game mode `0x14`; the fight's picture
+//! comes up some hundred and sixty vsyncs later, and almost nothing runs in
+//! between. Mode `0x14`'s init loads the first monster species and stores mode
+//! `0x15`; the frame driver `FUN_80046A20` then runs the entry sweep's opening
+//! passes (`2` to `5`, [`crate::battle_cam_script::entry_stage_load_pass`]),
+//! and the last of them calls the stage loader `FUN_800513F0`, which seats the
+//! party, reads the rest of the fight and returns `90` to `125` vsyncs on. No
+//! pass of the pacer runs through either stretch, so no `rand()` draw, camera
+//! step or cue does.
+//!
+//! The reads are the fight's own: one `0x14000`-byte block of the monster
+//! archive (PROT 0867) a species, the sound index (PROT 0888) and the region's
+//! stage stream. `autorun_battle_entry_timeline.lua` on PCSX-Redux, the two
+//! stretches in vsyncs (retail / model):
+//!
+//! | Fight | Party | Species | Stage | Opening | Loader |
+//! |---|---|---|---|---|---|
+//! | `map03` (`karisto_sol_pre_encounter`) | 3 | 2 | 40 | `37` / `37` | `125` / `122` |
+//! | `town0c`'s Queen Bee | 1 | 2 | 40 | `37` / `37` | `96` / `96` |
+//! | `noaru` | 3 | 1 | 47 | `37` / `37` | `95` / `92` |
+//! | `kor` | 3 | 2 | 39 | `37` / `37` | `123` / `122` |
+//! | `tower` | 3 | 2 | 37 | `37` / `37` | `116` / `121` |
+//! | `retona` | 3 | 2 | 28 | `37` / `37` | `118` / `117` |
+//!
+//! The retail-faithful mode holds both (`WorldToggles::skip_load_holds` off);
+//! with the port's instant loads the fight opens at once.
+//!
+//! REF: FUN_800513F0, FUN_80046A20, FUN_80055B6C
+
+use crate::battle_cd_drive as cd;
+
+/// Where `PROT.DAT` opens on the disc.
+const PROT_LBA: u32 = 242;
+/// The monster archive, PROT 0867, and the sectors of one species' block.
+const MONSTER_ARCHIVE_LBA: u32 = PROT_LBA + 29_022;
+const MONSTER_BLOCK_SECTORS: u32 = 40;
+/// The sound index, PROT 0888.
+const SOUND_INDEX_LBA: u32 = PROT_LBA + 37_956;
+const SOUND_INDEX_SECTORS: u32 = 2;
+/// Where the intro's phase 5 left the head: the battle overlay, PROT 0898.
+const BATTLE_OVERLAY_END_LBA: u32 = PROT_LBA + 47_227;
+
+/// Mode `0x14`'s init ahead of its read, in thousandths of a vsync: `8` on
+/// every film.
+const INIT_MILLI: u32 = 8_000;
+/// The loader's party assembly ahead of its reads: `19` vsyncs for Vahn
+/// alone, `43` to `48` for a party of three.
+const PARTY_BASE_MILLI: u32 = 6_000;
+const PARTY_MEMBER_MILLI: u32 = 13_200;
+/// The unpacking of a species behind its block's read (`3` to `6`).
+const SPECIES_MILLI: u32 = 4_300;
+/// The stage's unpacking and the pass's way out (`1` or `2`).
+const TAIL_MILLI: u32 = 1_500;
+/// The same work on a console's clock, per mille of PCSX-Redux's: the field
+/// init's decode reads `0.69` on Mednafen
+/// (`legaia_engine_system::mode_entry_init`).
+const CONSOLE_WORK_PER_MILLE: u32 = 690;
+
+/// What one fight's load reads.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BattleLoad {
+    /// Seated party members.
+    pub party: u8,
+    /// The formation's monster ids (`1`-based), one entry a species, in the
+    /// order they load.
+    pub species: Vec<u16>,
+    /// The stage stream's place in `PROT.DAT` and its length, in sectors.
+    pub stage: (u32, u32),
+    /// The drive takes time to seek (a console's, Mednafen's).
+    pub seeking: bool,
+}
+
+/// The two stretches of a battle's load no pass runs in, in vsyncs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BattleLoadHolds {
+    /// From the store of mode `0x14` to the entry sweep's first pass.
+    pub opening: u16,
+    /// The stage loader's pass, past its own vsync.
+    pub loader: u16,
+}
+
+impl BattleLoad {
+    /// The load's two holds.
+    pub fn holds(&self) -> BattleLoadHolds {
+        let mut head = BATTLE_OVERLAY_END_LBA;
+        let mut read = |lba: u32, sectors: u32| {
+            let milli = if self.seeking {
+                cd::seeking_read_vsyncs_milli(head, lba, sectors)
+            } else {
+                cd::pcsx_read_vsyncs_milli(sectors)
+            };
+            head = lba + sectors;
+            milli
+        };
+        let work = |milli: u32| {
+            if self.seeking {
+                milli * CONSOLE_WORK_PER_MILLE / 1000
+            } else {
+                milli
+            }
+        };
+        let mut blocks = self.species.iter().map(|&id| {
+            MONSTER_ARCHIVE_LBA + u32::from(id.saturating_sub(1)) * MONSTER_BLOCK_SECTORS
+        });
+        let first = blocks.next().unwrap_or(MONSTER_ARCHIVE_LBA);
+        let opening = work(INIT_MILLI) + read(first, MONSTER_BLOCK_SECTORS);
+        let mut loader = work(PARTY_BASE_MILLI + u32::from(self.party) * PARTY_MEMBER_MILLI);
+        for lba in blocks {
+            loader += read(lba, MONSTER_BLOCK_SECTORS) + work(SPECIES_MILLI);
+        }
+        loader += read(SOUND_INDEX_LBA, SOUND_INDEX_SECTORS);
+        loader += read(PROT_LBA + self.stage.0, self.stage.1);
+        loader += work(TAIL_MILLI);
+        let vsyncs = |milli: u32| u16::try_from(milli.div_ceil(1000)).unwrap_or(u16::MAX);
+        BattleLoadHolds {
+            opening: vsyncs(opening),
+            loader: vsyncs(loader).saturating_sub(1),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Six PCSX-Redux entries, `(party, species, stage sectors, loader)`.
+    #[test]
+    fn a_fights_load_is_its_reads() {
+        for (party, species, stage, measured) in [
+            (3, 2u16, 40, 125),
+            (1, 2, 40, 96),
+            (3, 1, 47, 95),
+            (3, 2, 39, 123),
+            (3, 2, 37, 116),
+            (3, 2, 28, 118),
+        ] {
+            let h = BattleLoad {
+                party,
+                species: (1..=species).collect(),
+                stage: (14_079, stage),
+                seeking: false,
+            }
+            .holds();
+            assert_eq!(h.opening, 37);
+            assert!(
+                (h.loader + 1).abs_diff(measured) <= 6,
+                "{party}/{species}/{stage}: {} against {measured}",
+                h.loader + 1
+            );
+        }
+    }
+}

@@ -32,6 +32,9 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 const KEY = { Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight', Cross: 'KeyZ', Circle: 'KeyX', Triangle: 'KeyC', Square: 'KeyV', Start: 'Enter', L1: 'KeyQ', R1: 'KeyE' };
 
+/* The PSX pad word's bits (`PadButton::mask`), for a screen stepped with no key. */
+const PAD_BIT = { Start: 0x0008, Up: 0x0010, Right: 0x0020, Down: 0x0040, Left: 0x0080, L2: 0x0100, R2: 0x0200, L1: 0x0400, R1: 0x0800, Triangle: 0x1000, Circle: 0x2000, Cross: 0x4000, Square: 0x8000 };
+
 const walk = [[30, 110, 'Down'], [120, 200, 'Up'], [210, 290, 'Left']];
 /* The pause press waits for the scene's arrival to hand the pad back: a Start in the first
  * second of a door entry reaches no accept, and a scene that never opens its menu pairs two
@@ -85,6 +88,9 @@ export const SCENES = {
   dialog: { scene: 'town01', ticks: 600, every: 30, talk: { tick: 30, slot: 0 }, taps: every(120, 590, 40, 'Cross') },
   shop: { scene: 'bylon', ticks: 420, every: 15, reach: OPEN_SHOP, shop: { tick: 30, idx: 0 }, taps: [[90, 'Cross'], [150, 'Down'], [200, 'Cross'], [260, 'Circle'], [320, 'Circle']] },
   battle: { scene: 'map01', ticks: 900, every: 30, battle: 30, taps: every(300, 890, 40, 'Cross') },
+  /* Ground shadows and a backdrop's trunks on one ordering-table entry (Vozz Forest): a shadow
+   * links with its body, ahead of the shell. */
+  battle_vozz: { scene: 'vozz', ticks: 900, every: 15, battle: 30, taps: every(300, 890, 40, 'Cross') },
   results: { scene: 'map01', ticks: 3600, every: 60, battle: 30, taps: every(300, 3590, 20, 'Cross') },
   cast: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 138, 3] },
   /* Seru casts whose arms persist the frame under PSX mode (the armed wash, the ring two
@@ -96,6 +102,9 @@ export const SCENES = {
    * (`readef.DAT` group 0x17), where a party seat's seeded cast left the dev placeholder page.
    * Begin on the round prompt opens the first command prompt, which the cast takes. */
   cast_cannon: { scene: 'noaru', ticks: 2400, every: 40, battle: 30, row: 4, monsterCast: [3, 0xB3], taps: [[450, 'Cross']] },
+  /* Doomsday (PROT 0965): arm 0x0A's planet is an opaque disc and an additive one on one
+   * ordering-table entry, which only the link order inside the entry draws as retail does. */
+  cast_doomsday: { scene: 'map01', ticks: 2000, every: 40, battle: 30, monsterCast: [3, 0xB6], taps: [[450, 'Cross']] },
   cast_thunder: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x77, 9] },
   /* The player Seru casts whose creature, trail ring and packets each stage their own arms:
    * Theeder (0x82), Viguro (0x87), Nova (0x8B), Mushura (0x8D), Barra (0x8F), Kemaro (0x90),
@@ -167,6 +176,52 @@ SCENES.wipe = { scene: 'noaru', ticks: 3400, every: 20, battle: 30, row: 4, mons
 /* A dialogue paged a box at a time, sampled every fourth tick: the pager's rest between boxes
  * and the press it reads in the state it entered. */
 SCENES.dialog_dense = { scene: 'town01', ticks: 600, every: 4, talk: { tick: 30, slot: 0 }, taps: every(120, 590, 40, 'Cross') };
+/* The front end from a cold boot (`--boot-ui`, the page's own title loop): the logos skipped, the
+ * title, then the New Game rules screen through every tab, a value held, the seed editor and
+ * the confirm. Enhanced only: No enhancements has no rules screen. */
+SCENES.rules = { scene: 'town01', boot: true, ticks: 1080, every: 10, hold: [[430, 490, 'Right']], taps: [
+  [20, 'Cross'], [140, 'Start'], [190, 'Cross'],
+  [250, 'R1'], [270, 'Down'], [290, 'Right'], [310, 'Down'], [330, 'Right'],
+  [360, 'R1'], [390, 'Down'], [410, 'Down'], [520, 'R1'], [540, 'Down'], [560, 'Right'],
+  [590, 'R1'], [620, 'R1'], [640, 'Cross'], [670, 'Down'], [690, 'Cross'],
+  ...every(710, 890, 12, 'Cross'), [900, 'Right'], [912, 'Cross'], [930, 'Start'], [980, 'Start'], [1040, 'Circle']] };
+/* Five accessory slots (a run rule), through the Equip screen and the Status pages: the save is
+ * made on the page's rules screen, so each also carries the run's rules to the window. */
+const FIVE_SLOTS = { scene: 'town01', rules: ['R1', 'R1', 'Down', 'Down', 'Down', 'Right', 'Right'],
+  cheats: [['level', 20], ['item', 2, 'Life Ring'], ['item', 2, 'Power Ring'], ['item', 1, 'Speed Ring'], ['item', 1, 'Magic Ring'], ['item', 1, 'Guardian Ring'], ['item', 5, 'Door of Wind'], ['item', 3, 'Healing Leaf'], ['seru', 3], ['travel', 1]] };
+SCENES.slots5_equip = { make: FIVE_SLOTS, ticks: 900, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'],
+  ...every(300, 440, 20, 'Down'), [480, 'Cross'], [520, 'Cross'], [570, 'Up'], [600, 'Cross'], [640, 'Down'], [670, 'Cross'], [720, 'Circle'], [760, 'Circle'], [800, 'Circle']] };
+SCENES.slots5_status = { make: FIVE_SLOTS, ticks: 700, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [190, 'Down'], [210, 'Cross'], [270, 'Cross'], [330, 'Right'], [390, 'Right'], [450, 'Down'], [510, 'Right'], [570, 'Circle'], [630, 'Circle']] };
+/* A Door of Wind from the bag: the item list, its confirm, the destinations and the warp. */
+SCENES.door_of_wind = { make: { scene: 'map01', rules: ['R1', 'R1', 'R1', 'Down', 'Right', 'Down', 'Right'] }, ticks: 1200, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Cross'], [210, 'Cross'], [250, 'Down'], [290, 'Cross'], [360, 'Down'], [380, 'Down'], [410, 'Cross'], [480, 'Up'], [510, 'Cross'], [580, 'Cross']] };
+/* Magic growth at x10 (a run rule): every spell at level 1, the first cast from the Magic window. */
+SCENES.magic_growth = { make: { scene: 'map01', rules: ['R1', 'R1', 'Down', 'Down', ...Array(52).fill('Right')], cheats: [['level', 20], ['seru', 1]] },
+  ticks: 2400, every: 30, battle: 30, taps: [[380, 'Cross'], [430, 'Right'], [480, 'Cross'], [530, 'Cross'], [600, 'Cross'], ...every(1900, 2390, 40, 'Cross')] };
+/* Void Accessories on a party member who wears five: the bar names what went (the spell flips a
+ * coin for it, which `seed` settles). */
+const wearFive = () => {
+  const t = [];
+  let at = 190;
+  const go = (...keys) => { for (const k of keys) { t.push([at, k]); at += 24; } at += 24; };
+  t.push([90, 'Start'], [140, 'Down'], [164, 'Down']);
+  go('Cross'); go('Cross'); go('Down', 'Down', 'Down', 'Down', 'Down');
+  for (const downs of [0, 1, 2, 2, 2]) { go('Cross'); go(...Array(downs).fill('Down'), 'Cross'); }
+  go('Circle'); go('Circle'); go('Circle');
+  return t;
+};
+SCENES.steal5 = { make: { ...FIVE_SLOTS, scene: 'map01', taps: wearFive() }, seed: 1000, ticks: 1500, every: 30, battle: 30, monsterCast: [1, 0x73], taps: [[450, 'Cross'], [1000, 'Cross']] };
+SCENES.steal5_after = { make: { ...FIVE_SLOTS, scene: 'map01', taps: wearFive() }, ticks: 420, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'], [320, 'Down']] };
+/* The passive badge over the lead's head: a Good Luck Bell put on from the Equip screen. */
+SCENES.badge = { make: { scene: 'map01', rules: [], cheats: [['item', 1, 'Good Luck Bell']] }, ticks: 900, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS, [760, 840, 'Down']],
+  taps: [[150, 'Down'], [170, 'Down'], [200, 'Cross'], [260, 'Cross'], ...every(300, 380, 20, 'Down'), [430, 'Cross'], [480, 'Cross'], [530, 'Circle'], [570, 'Circle'], [610, 'Circle']] };
+/* A summon flute from the battle's Item window. */
+SCENES.flute = { make: { scene: 'map01', rules: [], cheats: [['level', 20], ['item', 2, 'Lippian Flute']] }, ticks: 1500, every: 30, battle: 30, taps: [[380, 'Cross'], [430, 'Up'], [470, 'Down'], [500, 'Cross'], [550, 'Cross'], [620, 'Cross']] };
+/* The casino's prize counter: the list, a pick, its confirm and the refusal past the purse. */
+SCENES.prizes = { scene: 'koin1', viaTown: true, coins: 20000, prize: { tick: 900, block: 0 }, ticks: 1540, every: 10, taps: [...every(60, 800, 20, 'Cross'), [970, 'Cross'], [1030, 'Down'], [1070, 'Cross'], [1130, 'Up'], [1160, 'Cross'], [1220, 'Cross'], [1280, 'Down'], [1320, 'Cross'], [1380, 'Circle'], [1440, 'Circle']] };
+/* The cast speed controls: Cross a moment into a summon doubles it, Triangle skips it. A doubled
+ * frame runs two ticks on both hosts and is paired on the tick it ends on. */
+SCENES.cast_double = { scene: 'map01', ticks: 1100, every: 30, battle: 30, inflight: [0, 138, 3], taps: [[430, 'Cross']] };
+SCENES.cast_skip = { scene: 'map01', ticks: 1100, every: 10, battle: 30, inflight: [0, 138, 3], taps: [[430, 'Triangle']] };
 /* The five minigames from the picker's own entries, on a rhythm of presses. */
 const mgPad = () => {
   const t = [];
@@ -196,6 +251,10 @@ const cardScenes = (key, card, block) => ({
 });
 Object.assign(SCENES, cardScenes('late', CARD.late, 1), cardScenes('late4', CARD.late, 4), cardScenes('ladder', CARD.ladder, 3));
 
+/* A catch: Vahn with Meta (a retail card) against a Nighto of East Voz Forest, the catch tweak
+ * at 100%, fought to its results. A level: a New Game's Vahn under the EXP tweak's x5. */
+SCENES.catch = { make: { card: CARD.ladder, block: 1, scene: 'vozz' }, ticks: 3480, every: 30, battle: 30, row: 2, tweaks: { native: ['--seru-catch-rate', '100'], page: [['set_seru_catch_rate', 100]] }, taps: every(300, 3470, 20, 'Cross') };
+SCENES.level_up = { make: { scene: 'map01', rules: [], cheats: [] }, ticks: 2850, every: 30, battle: 30, tweaks: { native: ['--exp-rate', '5'], page: [['set_exp_rate_permille', 5000]] }, taps: every(300, 2840, 20, 'Cross') };
 /* A seeded rhythm of presses over the whole pad: both hosts reach whichever screens it reaches,
  * and agreeing is the point, not where it goes. */
 const monkey = (seed, from, to, step) => {
@@ -289,14 +348,17 @@ function nativeRun(engine, name, sc, mode, dir, opts) {
   for (const f of sc.flags || []) a.push('--set-flag', '0x' + f.toString(16));
   if (sc.warp) a.push('--key-script', `${sc.warp.tick}:${sc.warp.key}`);
   if (sc.lgsfPath) a.push('--resume-save', sc.lgsfPath);
-  const env = { ...process.env, LEGAIA_SWEEP_TRACE: '1', LEGAIA_CAPTURE_NO_PRESENT: '1', LEGAIA_AUDIO_DETACHED: '1' };
+  if (sc.boot) a.push('--boot-ui');
+  if (sc.tweaks) a.push(...sc.tweaks.native);
+  const env = { ...process.env, LEGAIA_SWEEP_TRACE: '1', LEGAIA_CAPTURE_NO_PRESENT: '1', LEGAIA_AUDIO_DETACHED: '1', LEGAIA_DIAG_CAST_PACE: '1' };
   if (sc.talk) env.LEGAIA_CAPTURE_TALK = `${sc.talk.slot}@${sc.talk.tick}`;
   if (sc.shop) env.LEGAIA_CAPTURE_SHOP = `${sc.shop.idx}@${sc.shop.tick}`;
+  if (sc.prize) env.LEGAIA_SEAT_PRIZE = `${sc.prize.tick}:${sc.prize.block}`;
   if (sc.seat) env.LEGAIA_SEAT = sc.seat.join(',');
   if (sc.knobs) env.LEGAIA_DIAG_FOLLOW_KNOBS = sc.knobs.join(',');
   if (sc.battle) env.LEGAIA_CAPTURE_BATTLE = [sc.battle, ...(sc.inflight || [])].join(',') + (sc.row !== undefined ? `@${sc.row}` : '');
   if (sc.monsterCast) env.LEGAIA_BATTLE_MONSTER_CAST = `${sc.monsterCast[0]},${sc.monsterCast[1]},p`;
-  if (sc.lgsfPath || sc.viaTown || sc.pack) env.LEGAIA_RNG_SEED = String(CARD_RNG_SEED);
+  if (sc.lgsfPath || sc.viaTown || sc.pack) env.LEGAIA_RNG_SEED = String(sc.seed || CARD_RNG_SEED);
   const cwd = fs.mkdtempSync(path.join(dir, 'cwd-')); /* a clean options file on each run */
   if (MODES[mode].options) fs.writeFileSync(path.join(cwd, 'legaia-options.toml'), MODES[mode].options);
   const r = spawnSync(engine, a, { env, cwd, encoding: 'utf8', timeout: 1200000 });
@@ -310,6 +372,9 @@ const traceFrame = (text) => { const m = /^\s*frames?: (\d+),/m.exec(text || '')
 async function pageRun(cfg) {
   const rt = window.__playRuntime;
   const sc = cfg.sc;
+  /* A boot scene opens the page's own front end: the rules screen suggests a seed off the clock,
+   * and a scripted window off a fixed word, which a clock at zero gives here too. */
+  if (sc.boot) Date.now = () => 0;
   /* A scene the picker does not list (the ending vignettes) is entered from town01's. */
   const pick = document.querySelector(`[data-scene="${sc.scene || 'town01'}"]`);
   const btn = pick || document.querySelector('[data-scene="town01"]');
@@ -329,10 +394,14 @@ async function pageRun(cfg) {
   if (pick) seedRng();
   /* The window raises `--set-flag` ahead of its scene entry, so this page does too. */
   for (const f of sc.flags || []) { if (!rt.set_system_flag(f, true)) throw new Error('flag refused ' + f); }
-  btn.click();
-  const view = window.__playView;
-  view.stop();
-  view.setPaused(true);
+  if (sc.boot) window.__playBootNewGame(); else btn.click();
+  let view = window.__playView;
+  /* The page's own loop stands still: this run steps it. A New Game off the title starts one. */
+  const takeView = () => {
+    view = window.__playView;
+    if (view && (view.raf || !view.paused)) { view.stop(); view.setPaused(true); }
+  };
+  takeView();
   if (cfg.lxpack) {
     const bin = atob(cfg.lxpack);
     const bytes = new Uint8Array(bin.length);
@@ -363,19 +432,20 @@ async function pageRun(cfg) {
     view.resumeSave();
     seedRng();
   }
+  for (const [fn, v] of (sc.tweaks && sc.tweaks.page) || []) rt[fn](v);
   if (sc.coins) rt.cheat_apply('coins', sc.coins, '');
   const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+  /* The buttons the script holds on tick n, as the window reads them off its table. */
+  let held = new Set();
   const padAt = (n) => {
-    for (const [from, to, b] of sc.hold || []) {
-      if (n === from) send('keydown', cfg.key[b]);
-      if (n === to + 1) send('keyup', cfg.key[b]);
-    }
-    for (const [at, b] of sc.taps || []) {
-      if (n === at) send('keydown', cfg.key[b]);
-      if (n === at + 1) send('keyup', cfg.key[b]);
-    }
+    const now = new Set();
+    for (const [from, to, b] of sc.hold || []) if (n >= from && n <= to) now.add(cfg.key[b]);
+    for (const [at, b] of sc.taps || []) if (n === at) now.add(cfg.key[b]);
+    for (const k of held) if (!now.has(k)) send('keyup', k);
+    for (const k of now) if (!held.has(k)) send('keydown', k);
+    held = now;
   };
-  const syncGl = view.canvas.getContext('webgl2');
+  const canvas = document.getElementById('play-canvas');
   const syncPx = new Uint8Array(4);
   const comp = document.createElement('canvas');
   comp.width = 320; comp.height = 240;
@@ -387,18 +457,27 @@ async function pageRun(cfg) {
    * sixtieth of a second of `performance.now`): from there a step is the clock moved on a tick
    * and one animation frame let through, and the view, whose world the hold left frozen, is not
    * stepped again. */
+  const titleLoop = () => canvas.parentNode.classList.contains('pad-band');
+  const ticksRun = () => JSON.parse(rt.state_json()).ticks || 0;
+  /* Answers how many ticks the step ran: more than one only while a cast runs at double speed
+   * or skips, where the window's counter runs on by as many. */
   const stepPage = async () => {
     P.vt += 1000 / 60;
-    if (typeof rt.boot_title_is_active === 'function' && rt.boot_title_is_active()) {
+    if (titleLoop()) {
       await new Promise((res) => requestAnimationFrame(res));
-      return;
+      takeView();
+      return 1;
     }
+    const before = cfg.paced ? ticksRun() : 0;
     view.step();
     view._frame();
+    return cfg.paced ? Math.max(1, ticksRun() - before) : 1;
   };
   const wanted = new Set(cfg.ticks.map((t) => t - 1)); /* the page's step n ends on world frame n + 1 */
   const last = Math.max(...cfg.ticks) - 1;
-  for (let n = 0; n <= last; n++) {
+  const missed = [];
+  for (let n = 0, ran = 1; n <= last; n += ran) {
+    ran = 1;
     if (sc.battle === n + 1) {
       if (sc.inflight) rt.debug_seed_inflight_cast(...sc.inflight);
       if (sc.monsterCast) rt.debug_seed_monster_cast(sc.monsterCast[0], sc.monsterCast[1], true);
@@ -406,14 +485,18 @@ async function pageRun(cfg) {
     }
     if (sc.talk && sc.talk.tick === n + 1) rt.debug_talk_to_placement(sc.talk.slot);
     if (sc.shop && sc.shop.tick === n + 1) rt.debug_arm_scene_shop(sc.shop.idx);
+    if (sc.prize && sc.prize.tick === n + 1 && !rt.debug_arm_prize_exchange(sc.prize.block)) throw new Error('prize counter refused');
     if (sc.warp && sc.warp.tick === n + 1) {
       if (sc.warp.sub === 0) rt.play_fishing_start(); else rt.play_mg_debug_warp(sc.warp.sub);
     }
     holdKnobs();
     padAt(n + 1); /* the native script names the world frame the tick ends on, and step n ends on n + 1 */
-    if (wanted.has(n)) {
-      await stepPage();
-      const o = view.menuOverlay;
+    ran = await stepPage();
+    /* The tick the step ended on, and the native frames it ran past. */
+    for (let k = n; k < n + ran - 1; k++) if (wanted.has(k)) missed.push(k + 1);
+    const at = n + ran - 1;
+    if (wanted.has(at)) {
+      const o = document.getElementById('play-menu-canvas');
       /* The page's picture: the GL canvas, what stacks on it. */
       const page = document.createElement('canvas');
       page.width = cfg.size[0]; page.height = cfg.size[1];
@@ -424,15 +507,16 @@ async function pageRun(cfg) {
        * black on a share of frames, one in three in a fight, while the buffer itself holds the
        * frame and a display shows it. Nothing the page left bound or masked (the state at the
        * end of a black frame is the default one), and no frame without multisampling does it. */
+      const syncGl = view && canvas.getContext('webgl2');
       if (syncGl) { syncGl.finish(); syncGl.readPixels(0, 0, 1, 1, syncGl.RGBA, syncGl.UNSIGNED_BYTE, syncPx); }
-      pc.drawImage(view.canvas, 0, 0, page.width, page.height);
+      pc.drawImage(canvas, 0, 0, page.width, page.height);
       /* Every layer stacked over it, in stacking order: the menu overlay and a minigame's hub layer. */
-      for (const c of view.canvas.parentNode.querySelectorAll('canvas')) {
+      for (const c of canvas.parentNode.querySelectorAll('canvas')) {
         /* A frame that composites its layers into GL hides their canvases by visibility. */
-        if (c !== view.canvas && !c.hidden && c.style.visibility !== 'hidden') pc.drawImage(c, 0, 0, page.width, page.height);
+        if (c !== canvas && !c.hidden && c.style.visibility !== 'hidden') pc.drawImage(c, 0, 0, page.width, page.height);
       }
       const trace = rt.debug_host_trace_text();
-      const nativeB64 = await window.__pairNative(n + 1);
+      const nativeB64 = await window.__pairNative(at + 1);
       const img = await load(nativeB64);
       cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
       cx.drawImage(img, 0, 0, 320, 240);
@@ -450,8 +534,8 @@ async function pageRun(cfg) {
         }
       }
       const score = off / (320 * 240);
-      const titleUp = typeof rt.boot_title_is_active === 'function' && rt.boot_title_is_active();
-      const r = { tick: n + 1, titleUp, score, mean: sum / (320 * 240), box: x1 < 0 ? null : [x0, y0, x1, y1], native: img.width + 'x' + img.height, page: `${view.canvas.width}x${view.canvas.height}+${o ? o.width + 'x' + o.height : '-'}`, trace };
+      const titleUp = titleLoop();
+      const r = { tick: at + 1, titleUp, score, mean: sum / (320 * 240), box: x1 < 0 ? null : [x0, y0, x1, y1], native: img.width + 'x' + img.height, page: `${canvas.width}x${canvas.height}+${o ? o.width + 'x' + o.height : '-'}`, trace };
       if (score > cfg.report || cfg.keepAll) {
         const d = cx.createImageData(320, 240);
         for (let i = 0; i < na.length; i += 4) {
@@ -459,17 +543,15 @@ async function pageRun(cfg) {
           d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.min(255, v * 3); d.data[i + 3] = 255;
         }
         cx.putImageData(d, 0, 0);
-        await window.__pairShot(n + 1, 'page', page.toDataURL('image/png'));
-        await window.__pairShot(n + 1, 'diff', comp.toDataURL('image/png'));
+        await window.__pairShot(at + 1, 'page', page.toDataURL('image/png'));
+        await window.__pairShot(at + 1, 'diff', comp.toDataURL('image/png'));
       }
       out.push(r);
-    } else {
-      await stepPage();
     }
-    if (n % 20 === 19) await new Promise((res) => setTimeout(res, 0));
-    if (n % 300 === 299) await window.__pairProgress(n + 1, last + 1);
+    if ((n % 20) + ran > 19) await new Promise((res) => setTimeout(res, 0));
+    if ((n % 300) + ran > 299) await window.__pairProgress(at + 1, last + 1);
   }
-  return { out, stats: rt.state_json() };
+  return { out, missed, stats: rt.state_json() };
 }
 
 function traceDiff(a, b) {
@@ -511,6 +593,54 @@ async function cardToLgsf(browser, port, sc, file) {
   return r;
 }
 
+/* A save with run rules and a bag: the page stands a New Game on its rules screen (or lands a
+ * retail card's block, `card` and `block`), takes it to `sc.make.scene`, cheats the bag in and writes the LGSF both hosts then resume. */
+async function makeLgsf(browser, port, sc, file) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`http://127.0.0.1:${port}/play.html`);
+  await (await page.$('input[type=file]')).setInputFiles(process.env.LEGAIA_DISC_BIN);
+  await page.waitForFunction(() => !!window.__playRuntime, null, { timeout: 300000 });
+  const b64 = await page.evaluate(({ make, pad, key, card }) => {
+    const rt = window.__playRuntime;
+    /* The button starts the view; its scene is left for the rules' own New Game. */
+    document.querySelector(`[data-scene="${make.scene}"]`).click();
+    const view = window.__playView;
+    view.stop();
+    view.setPaused(true);
+    if (card) {
+      rt.import_card_save(Uint8Array.from(atob(card), (c) => c.charCodeAt(0)), make.block);
+      view.resumeSave();
+    } else {
+      if (!rt.play_run_rules_open()) throw new Error('no rules screen');
+      for (const b of make.rules) { rt.play_run_rules_step(pad[b], pad[b]); rt.play_run_rules_step(0, 0); }
+      let step = rt.play_run_rules_button(true);
+      if (step !== 'start') step = rt.play_run_rules_step(pad.Cross, pad.Cross);
+      if (step !== 'start') throw new Error('the rules did not begin: ' + step);
+      rt.play_new_game();
+      rt.play_abandon_opening_chain();
+    }
+    view.enter(make.scene);
+    if (!rt.debug_seed_rng(0x12345678)) throw new Error('rng seed refused');
+    for (const [key, n, text] of make.cheats || []) rt.cheat_apply(key, n, text || '');
+    const taps = new Map(make.taps || []);
+    const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+    const last = Math.max(90, ...taps.keys()) + 60; /* the arrival's hold, then the presses */
+    for (let i = 0; i < last; i++) {
+      const k = taps.get(i);
+      if (k) send('keydown', key[k]);
+      view.step(); view._frame();
+      if (k) send('keyup', key[k]);
+    }
+    const out = rt.export_save();
+    let s = '';
+    for (let i = 0; i < out.length; i += 0x8000) s += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
+    return btoa(s);
+  }, { make: sc.make, pad: PAD_BIT, key: KEY, card: sc.make.card && fs.readFileSync(path.join(REPO, 'saves/library/cards', sc.make.card)).toString('base64') });
+  await context.close();
+  fs.writeFileSync(file, Buffer.from(b64, 'base64'));
+}
+
 async function main() {
   const site = path.resolve(arg('site', path.join(REPO, 'site')));
   const engine = path.resolve(arg('engine', path.join(REPO, 'target/release-test/legaia-engine')));
@@ -539,6 +669,11 @@ async function main() {
       const c = await cardToLgsf(browser, port, sc, sc.lgsfPath);
       sc.landed = c.scene;
       console.error(`[host-pair] ${name}: ${sc.card} block ${sc.block} lands on ${c.scene}`);
+    }
+    if (sc.make && !sc.lgsfPath) {
+      const file = path.join(dir, 'made.lgsf');
+      await makeLgsf(browser, port, sc, file);
+      Object.assign(sc, { lgsfPath: file, landed: sc.make.scene });
     }
     console.error(`[host-pair] ${name}/${mode}: native`);
     const shots = nativeRun(engine, name, sc, mode, path.join(dir, 'native'), opts);
@@ -592,7 +727,7 @@ async function main() {
       }
       lxpack = fs.readFileSync(bundle).toString('base64');
     }
-    const r = await page.evaluate(pageRun, { lgsf, lxpack, sc, ticks, boxes: MODES[mode].boxes, unboxes: MODES[mode].unboxes || [], selects: MODES[mode].selects || {}, ssaoView: !!process.env.LEGAIA_SSAO_VIEW, key: KEY, rngSeed: CARD_RNG_SEED, size, threshold: opts.threshold, report: opts.report, keepAll: opts.keepAll });
+    const r = await page.evaluate(pageRun, { lgsf, lxpack, sc, ticks, paced: !!sc.battle, boxes: MODES[mode].boxes, unboxes: MODES[mode].unboxes || [], selects: MODES[mode].selects || {}, ssaoView: !!process.env.LEGAIA_SSAO_VIEW, key: KEY, rngSeed: sc.seed || CARD_RNG_SEED, size, threshold: opts.threshold, report: opts.report, keepAll: opts.keepAll });
     await context.close();
     let worst = null, sum = 0, offFrames = 0, firstTrace = null, traceOff = 0;
     let titleFrames = 0;
@@ -611,7 +746,7 @@ async function main() {
        * there; the line says only that, and the summary counts the frames it was dropped on. */
       if (f.titleUp) titleFrames++;
       const d = traceDiff(nt, f.trace).filter((l) => !(f.titleUp && /^pad_pump:/.test(l)))
-        .filter((l) => !(sc.card || sc.viaTown || sc.pack) || !/^audio_recent|^pad_pump:|^\d+,\s+\|\s+\d+,$|^\d{10,},\s+\|\s+\d{10,},$/.test(l));
+        .filter((l) => !(sc.card || sc.make || sc.viaTown || sc.pack) || !/^audio_recent|^pad_pump:|^seat_edges:|^\d+,\s+\|\s+\d+,$|^\d{10,},\s+\|\s+\d{10,},$/.test(l));
       fs.writeFileSync(path.join(dir, `${String(f.tick).padStart(5, '0')}-page.trace`), f.trace);
       if (d.length) { traceOff++; if (!firstTrace) firstTrace = { tick: f.tick, d }; }
       sum += f.score;
@@ -620,7 +755,7 @@ async function main() {
       rows.push(`${f.tick}\tframe ${traceFrame(nt)}/${traceFrame(f.trace)}\tpix ${(f.score * 100).toFixed(2)}%\tmean ${f.mean.toFixed(2)}\tbox ${f.box ? f.box.join(',') : '-'}\ttrace ${d.length}`);
     }
     fs.writeFileSync(path.join(dir, 'frames.tsv'), rows.join('\n') + '\n');
-    const say = `${name}/${mode}: ${r.out.length} pairs (native ${r.out[0]?.native}, page ${r.out[0]?.page}); mean ${(100 * sum / r.out.length).toFixed(2)}% off, ${offFrames} over ${(opts.report * 100).toFixed(1)}%, worst tick ${worst?.tick} ${(100 * (worst?.score || 0)).toFixed(2)}%; trace differs on ${traceOff}${firstTrace ? `, first tick ${firstTrace.tick}: ${firstTrace.d.slice(0, 4).join(' ;; ')}` : ''}${titleFrames ? `; ${titleFrames} frames under the page's title (pad_pump not compared)` : ''}${problems.length ? '; ' + problems.join('; ') : ''}${reached[0] && reached[1] ? '' : `; VACUOUS: ${sc.reach.what} never seen ${reached[0] ? 'on the page' : reached[1] ? 'in the window' : 'on either host'}`}`;
+    const say = `${name}/${mode}: ${r.out.length} pairs (native ${r.out[0]?.native}, page ${r.out[0]?.page}); mean ${(100 * sum / r.out.length).toFixed(2)}% off, ${offFrames} over ${(opts.report * 100).toFixed(1)}%, worst tick ${worst?.tick} ${(100 * (worst?.score || 0)).toFixed(2)}%; trace differs on ${traceOff}${firstTrace ? `, first tick ${firstTrace.tick}: ${firstTrace.d.slice(0, 4).join(' ;; ')}` : ''}${titleFrames ? `; ${titleFrames} frames under the page's title (pad_pump not compared)` : ''}${r.missed.length ? `; ${r.missed.length} native frames inside a page step, first ${r.missed[0]}` : ''}${problems.length ? '; ' + problems.join('; ') : ''}${reached[0] && reached[1] ? '' : `; VACUOUS: ${sc.reach.what} never seen ${reached[0] ? 'on the page' : reached[1] ? 'in the window' : 'on either host'}`}`;
     console.log(say);
     lines.push(say);
   }

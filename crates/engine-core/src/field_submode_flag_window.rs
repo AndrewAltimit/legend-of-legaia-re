@@ -152,6 +152,7 @@ mod tests {
         assert!(s.installed_windows.contains(&FLAG_WINDOW_RECORD));
         assert!(!w.system_flag_test(0x139), "phase 0 clears the range");
         assert!(!w.flag_window_lines([b"", b""]).is_empty());
+        w.settle_submode_slide();
         // Phase 1: one step and Cross, each a fresh edge.
         let pack = |m: u32| legaia_engine_system::pad::retail_packed(m as u16);
         for m in [0x1000u32, 0, SUBMODE_ACCEPT, 0] {
@@ -163,7 +164,7 @@ mod tests {
         assert_ne!(set[0], 0x139, "a different floor from the current one");
         // The hand-back retires the driver and unparks the script.
         let mut retired = false;
-        for _ in 0..6 {
+        for _ in 0..16 {
             if w.tick_submode_screen(1) {
                 retired = true;
                 break;

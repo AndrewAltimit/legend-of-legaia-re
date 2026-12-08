@@ -187,7 +187,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     far: ai::ghost_far_colour(g.color),
                     near_z: -1.0,
                     far_z: 0.0,
-                    max_ir0: 1.0,
+                    max_ir0: ai::ghost_ir0(self.r.psx_mode()),
                     blend: None,
                 }),
             });

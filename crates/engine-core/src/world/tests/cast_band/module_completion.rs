@@ -394,6 +394,8 @@ fn the_slippery_band_rains_from_arm_five_to_the_done_arm() {
             done = true;
             break;
         }
+        // The draw tick's half of the pass.
+        world.run_due_module_rain();
         if world.casting.module_rain.budget != 0 {
             rain_ticks += 1;
             first_rain_phase.get_or_insert(world.casting.module_phase);

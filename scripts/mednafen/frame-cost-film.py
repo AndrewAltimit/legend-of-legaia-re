@@ -8,7 +8,8 @@ hblanks to the CPU's end of frame) and `gp+0x3AC` (after `DrawSync`, the ring's 
 the ring's newest entry, the GPU draw-time model (`gpu_cost.py`) of the table the GPU
 was handed last (`*_drawn`) and of the one the CPU builds (`*_cur`), in hblanks (`gpu_*` +
 `dma_*` on DuckStation's costs, `med_*` the whole wait on mednafen's own rules), and the
-CPU's PC and `ra` at the frame boundary. Numbers only: it changes nothing and gates
+CPU's PC and `ra` at the frame boundary, with the clip sequencer's state word and the CD
+controller's counters (`PSRCounter`, the cycles its drive state has left). Numbers only: it changes nothing and gates
 nothing. Steps the emulator as `drive-timeline.py` does (advance-frame and save-state
 keys through xdotool on a private Xvfb).
 
@@ -27,7 +28,7 @@ spec = importlib.util.spec_from_file_location("audio_pcm", REPO / "scripts" / "c
 audio_pcm = importlib.util.module_from_spec(spec); sys.modules["audio_pcm"] = audio_pcm; spec.loader.exec_module(audio_pcm)
 u32 = lambda r, a: struct.unpack_from('<I', r, a & 0x1FFFFF)[0]
 
-def row(path):
+def row(path, image=None):
     raw = path.read_bytes()
     try: b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
     except Exception: return None
@@ -36,6 +37,7 @@ def row(path):
     ram = b[i + 1 + len(n) + 4:][:0x200000]
     if len(ram) != 0x200000: return None
     sp = b.find(b'ScratchRAM.data8'); scr = b[sp + 20: sp + 20 + 0x400]
+    if image: image.write_bytes(gzip.compress(ram + scr, 1))
     ctx = u32(ram, 0x8007BD24)
     otlen = struct.unpack_from('<H', scr, 0x3A6)[0]; idx = struct.unpack_from('<h', ram, 0x7B74C)[0] & 1
     g = []
@@ -49,21 +51,31 @@ def row(path):
     cx = ctx & 0x1FFFFF
     pi = b.find(bytes([9]) + b'BACKED_PC'); pc = struct.unpack_from('<I', b, pi + 10 + 4)[0] if pi >= 0 else 0
     gi = b.find(bytes([3]) + b'GPR'); ra = struct.unpack_from('<I', b, gi + 4 + 4 + 31 * 4)[0] if gi >= 0 else 0
+    cdc = max(b.find(b'CDC'), 0); var = lambda k: audio_pcm.mednafen_var(b, k, cdc)
+    s32 = lambda v: v - (1 << 32) if v is not None and v >= 1 << 31 else v
     return dict(vsync=u32(ram, 0x8007A894), frame=u32(ram, 0x8007B798), st7=ram[cx + 7], phase=ram[cx + 0x279],
                 party=ram[cx], step=scr[0x393], cpu=u32(ram, 0x8007B6C0), tot=u32(ram, 0x8007B6C4), newest=newest,
                 gpu_drawn=g[0], dma_drawn=g[1], polys_drawn=g[2], gpu_cur=g[4], dma_cur=g[5], polys_cur=g[6],
-                med_drawn=g[3], med_cur=g[7], pc=hex(pc), ra=hex(ra))
+                med_drawn=g[3], med_cur=g[7], pc=hex(pc), ra=hex(ra),
+                # The CD: the clip sequencer's state `gp+0x928` and the drive's own counters.
+                xa=u32(ram, 0x8007BC40), drive=s32(var('DriveStatus')), psr=s32(var('PSRCounter')),
+                cmd=var('PendingCommand'), cmd_phase=var('PendingCommandPhase'), cmd_left=s32(var('PendingCommandCounter')),
+                head=var('CurSector'), target=var('SeekTarget'), mode=var('Mode'))
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('state'); ap.add_argument('--frames', type=int, default=120)
     ap.add_argument('--out', required=True); ap.add_argument('--display', type=int, default=389)
     ap.add_argument('--settle', type=float, default=0.15)
+    ap.add_argument('--ram-out', type=Path, help='also keep each frame\'s RAM + scratchpad here, '
+                    '<row>.bin.gz (Sony-derived: a gitignored folder); see battle-cost --frame-image')
     a = ap.parse_args()
     disc = Path(os.environ["LEGAIA_DISC_BIN"])
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
     state = audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
     if state is None: print('no state', a.state); return 1
+    if a.ram_out: a.ram_out.mkdir(parents=True, exist_ok=True)
+    image = lambda: a.ram_out / f'{len(rows):05d}.bin.gz' if a.ram_out else None
     rows = []
     with tempfile.TemporaryDirectory(prefix="frame-cost-film-") as t:
         tmp = Path(t); stage, home = tmp / "disc", tmp / "home"
@@ -73,7 +85,7 @@ def main():
         fw = Path.home() / ".mednafen" / "firmware" / "scph5501.bin"
         shutil.copy(fw, home / "firmware" / fw.name)
         shutil.copy(state, home / "mcs" / "state.mca")
-        r0 = row(state); r0['src'] = 'state'; rows.append(r0)
+        r0 = row(state, image()); r0['src'] = 'state'; rows.append(r0)
         env = dict(os.environ, MEDNAFEN_HOME=str(home), SDL_AUDIODRIVER="dummy", MEDNAFEN_ALLOWMULTI="1", DISPLAY=f":{a.display}")
         server = subprocess.Popen(["Xvfb", f":{a.display}", "-screen", "0", "800x600x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1)
@@ -91,7 +103,7 @@ def main():
                     time.sleep(0.03)
                     if saved.exists() and saved.stat().st_mtime_ns != seen:
                         time.sleep(0.03)
-                        r = row(saved)
+                        r = row(saved, image())
                         if r: seen = saved.stat().st_mtime_ns; r['src'] = 'adv'; rows.append(r); break
         finally:
             emu.terminate(); time.sleep(0.5); emu.kill(); server.terminate()

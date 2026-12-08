@@ -277,8 +277,8 @@
   <p>A recomp is faithful as far as its hardware model is, because the original's code runs. Here nothing of the original runs at play time, so fidelity is a measurement, and each instrument scores one axis of it against retail and commits the result as a ratchet that may only rise.</p>
   <dl class="kv">
     <dt>Stills</dt><dd>The <a href="retail-compare.html">retail comparison corpus</a> seats the engine where each catalogued retail save state stood (the manifest is <code>scripts/scenarios.toml</code>) and scores the frame, camera, player, placements, music, flags, party and enemies per state, in <code>scripts/ci/retail-compare-baseline.json</code>.</dd>
-    <dt>Film</dt><dd>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> records a spell, summon or monster cast on both sides and scores it frame by frame on the game's own state-machine clock, where a still would see one instant. The <a href="walk-film.html">walk film</a> does the same for a field walk on a fixed pad schedule. Films carry retail pixels, so their image scores are reported and not committed.</dd>
-    <dt>Sound</dt><dd>The <a href="../subsystems/audio.html#state-sweep">audio-state sweep and real retail PCM</a> compare the music and cues against what the emulator actually played, in <code>scripts/ci/audio-sweep-baseline.json</code> and <code>scripts/ci/audio-pcm-baseline.json</code>. A film's sound cues are the one part of it that is ratcheted (<a href="cast-sequence-oracle.html#cue-ratchet">the cue ratchet</a>).</dd>
+    <dt>Film</dt><dd>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> records a spell, summon or monster cast on both sides and scores it frame by frame on the game's own state-machine clock, where a still would see one instant. The <a href="walk-film.html">walk film</a> does the same for a field walk on a fixed pad schedule. Films carry retail pixels, so the recordings are never committed, only numbers read from them.</dd>
+    <dt>Sound</dt><dd>The <a href="../subsystems/audio.html#state-sweep">audio-state sweep and real retail PCM</a> compare the music and cues against what the emulator actually played, in <code>scripts/ci/audio-sweep-baseline.json</code> and <code>scripts/ci/audio-pcm-baseline.json</code>. A film's sound cues have a ratchet of their own (<a href="cast-sequence-oracle.html#cue-ratchet">the cue ratchet</a>).</dd>
     <dt>Routines</dt><dd><p>The <a href="retail-kernel-differential.html">retail kernel differential</a> runs a retail routine off the user's disc in the <code>crates/retail-exec</code> R3000 interpreter, GTE included, beside the Rust kernel that ports it, on generated inputs, with no hand reading between the two.</p><p>The emulator-side instruments watch retail's code run on the inputs a capture happened to hold. This one runs a single routine on inputs it chooses, so it is the only one that reaches inputs no capture holds (<a href="#one-routine">one routine, end to end</a>).</p><p>Every test declares and proves the routines it runs, and the count of tagged routines it covers is a ratchet (<code>scripts/ci/differential-coverage-baseline.json</code>).</p><p>What it cannot see is when, and with what, the engine calls the kernel.</p></dd>
     <dt>Modules across a walk</dt><dd>The <a href="#shadows">shadow walks</a> run a whole retail module in the same interpreter beside the engine's own state, from a cast's first pass to its end, and compare what both sides wrote after every pass. They see the engine's call order and what it carries between passes, which a single routine cannot show.</dd>
     <dt>The whole game</dt><dd>The <a href="full-game-ladder.html">full-game ladder</a> plays New Game to credits on pad input, segment by segment and as one continuous run.</dd>
@@ -541,13 +541,16 @@
   </ul>
   <p>No instrument blesses itself: <code>--propose</code> writes a candidate baseline beside the committed one, for review.</p>
 
-  <h3 id="films">Films: reported, except their sound cues</h3>
-  <p>A film has no committed image baseline, since its recordings carry retail pixels and its score moves a little with every change; a change reports before and after on one command.</p>
-  <p>Its sound-cue channel is the exception. A cast plays the cue retail plays, on the same clock, or it does not, so <a href="cast-sequence-oracle.html#cue-ratchet"><code>film-cues.py</code></a> holds the committed film sets to a baseline.</p>
+  <h3 id="films">Films: commit the numbers, never the recording</h3>
+  <p>A film's recordings carry retail pixels and are never committed; a change reports before and after on one command. Two of its channels repeat exactly and can be held to a baseline:</p>
+  <ul class="bullets">
+    <li><strong>Sound cues.</strong> A cast plays the cue retail plays, on the same clock, or it does not (<a href="cast-sequence-oracle.html#cue-ratchet"><code>film-cues.py</code></a>).</li>
+    <li><strong>Identical pixels.</strong> Under one pinned configuration a pixel is retail's or it is not, so <a href="cast-sequence-oracle.html#strict-score"><code>film-strict.py</code></a> counts them and ranks the worst moments.</li>
+  </ul>
 
   <h3 id="order-and-timing">Order and timing: a wrong routine or a different deal</h3>
   <p>A film can score low with every routine right, because the engine reaches an arm after another number of <code>rand()</code> draws and the arm's look is its draws.</p>
-  <p>The film logs retail's seed word every vsync and can seat the engine's stream on it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>), which separates a wrong routine from a different deal. Frames pair on the game's own clock, never on wall time (<a href="cast-sequence-oracle.html#pairing">the pairing rule</a>).</p>
+  <p>The film logs retail's seed word every vsync and can seat the engine's stream on it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>), which separates a wrong routine from a different deal. A forced run goes further and opens every pass on retail's word; it is read beside the free run, because forcing hides a wrong number of draws (<a href="cast-sequence-oracle.html#strict-rand">the rand ledger</a>). Frames pair on the game's own clock, never on wall time (<a href="cast-sequence-oracle.html#pairing">the pairing rule</a>).</p>
 
   <h3 id="shadows">Between a routine and a state: the shadow walks</h3>
   <p>A one-routine differential chooses its inputs and sees none of the engine around the kernel. A save state sees the whole engine, at the one instant it holds. The shadow pattern sits between the two.</p>
@@ -919,6 +922,11 @@ pub fn bearing12(dz: i32, dx: i32) -> u16 {
     <div class="callout-title">A still frame cannot prove a cast</div>
     <p>The corpus scores one frame per state, and a cast runs for hundreds of vsyncs. A high image score on a mid-cast state says that frame matches, and nothing about the order, timing or length around it. On most summons the state's one instant is the white flash, which the metric cannot see under.</p>
     <p>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> records both sides and pairs frames on the game's own state-machine clock.</p>
+  </div>
+  <div class="callout callout-trap">
+    <div class="callout-title">A tolerance that suits a rough port flatters a close one</div>
+    <p>A block score with a colour tolerance ranks a missing wall above a rounding difference, which is right while walls are missing. Later it reads <code>1.000</code> on frames where a good share of the pixels differ, and a film's mean of it hides an effect that is absent for two frames.</p>
+    <p>Once it stops ranking states, count identical pixels under one pinned configuration, keep the old score as an alarm, and never call a score under a tolerance a match (<a href="retail-oracle-method.html#identical">make a match mean identical</a>).</p>
   </div>
   <div class="callout callout-trap">
     <div class="callout-title">A save state replays old RAM</div>

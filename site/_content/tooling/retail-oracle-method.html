@@ -110,7 +110,7 @@
   <p>A channel is one observable read from both sides and scored in <code>0..1</code>, with a stated tolerance and falloff so a near miss counts and noise does not move the number (<a href="retail-compare.html#channels">channels</a>). Channels come in three kinds:</p>
   <ul class="bullets">
     <li><strong>State channels</strong> compare values read from memory: scene, mode, position, camera, music track, flags, combatants. Cheap, headless, precise; a failing one names the subsystem. Each needs its source address documented with evidence (<a href="retail-compare.html#observables">retail observables</a>).</li>
-    <li><strong>The image channel</strong> compares the displayed frame, cropped from video memory by the original's own display registers, with the engine's. Render the engine's side the way the console did, at native resolution (<a href="../subsystems/renderer-port.html#psx">PSX-mode rasterisation</a>, <a href="retail-compare.html#image">the image channel</a>), and score with a block metric that tolerates dithering rather than a mean pixel error.</li>
+    <li><strong>The image channel</strong> compares the displayed frame, cropped from video memory by the original's own display registers, with the engine's. Render the engine's side the way the console did, at native resolution (<a href="../subsystems/renderer-port.html#psx">PSX-mode rasterisation</a>, <a href="retail-compare.html#image">the image channel</a>), and keep two scores: a forgiving one for what is badly wrong, and a strict one for whether the frames are <a href="#identical">the same</a>.</li>
     <li><strong>Time-axis oracles</strong> judge what one frame cannot: record both sides from one state and pair frames on the game's own state-machine clock, not wall time (<a href="cast-sequence-oracle.html#pairing">cast-sequence oracle</a>).</li>
   </ul>
   <h3 id="films">Films: comparing a stretch of time</h3>
@@ -118,11 +118,44 @@
   <ul class="bullets">
     <li><strong>Film movement as well as set pieces.</strong> The same recording under a fixed pad schedule, with the player, camera and actors logged per pass, measures how a walk and a camera ease unfold, which no pair of stills brackets (<a href="walk-film.html">walk film</a>).</li>
     <li><strong>Log the original's random seed on every frame.</strong> An arm whose look is its random draws plays another pattern when the engine reaches it after another number of draws. Seating the engine's stream on the original's at a named phase separates a wrong routine from a different deal (<a href="cast-sequence-oracle.html#rand">the rand stream</a>).</li>
-    <li><strong>Ratchet the discrete channel, report the continuous one.</strong> A film's picture score moves a little with every change, and its recordings are the original's pixels, so it is reported before and after and never committed. A sound cue either plays on the same clock or does not, so that channel takes a baseline (<a href="cast-sequence-oracle.html#cue-ratchet">the cue ratchet</a>).</li>
+    <li><strong>Commit numbers, never recordings.</strong> A recording is the original's pixels and stays on the machine that made it. A baseline can hold a score that repeats to the last digit: a sound cue that plays on the same clock or does not (<a href="cast-sequence-oracle.html#cue-ratchet">the cue ratchet</a>), and a pixel count under one pinned configuration (<a href="cast-sequence-oracle.html#strict-score">the strict film score</a>).</li>
   </ul>
   <p>A recorded input stream cannot run blind on the original for long: the two sides reach a door a few frames apart and every later press lands somewhere else. Replay it stretch by stretch instead, cutting the run at changes of game state and waiting for the original at each one, so a disagreement stays in the stretch that caused it (<a href="gate-replay.html">gate replay</a>).</p>
   <h3 id="reading-scores">Reading the scores</h3>
   <p>Read the worst states first. For each, decide whether the divergence is the instrument's (a seeding gap) or the engine's, and catalogue the shapes that recur (<a href="retail-compare.html#divergence">divergence shapes</a>).</p>
+</section>
+
+<section class="doc-section" id="identical" data-doc="make-a-match-mean-identical">
+  <h2>Make a match mean identical</h2>
+  <p>Early on, a forgiving image score is the useful one. It counts the small blocks whose average colour is near the original's, so it ranks a missing wall above a rounding difference. As the port closes in, that score saturates and stops ranking anything.</p>
+  <div class="callout callout-trap"><p class="callout-title">A missing spear that scored .9997</p><p>Here a summon's spear was missing for two drawn frames. Those frames scored <code>.977</code> and <code>.988</code>, and the film averaged <code>.9997</code>.</p></div>
+  <p>Keep the forgiving score as an alarm, and call only identical pixels a match.</p>
+  <h3 id="predictable-oracle">Five things that make the oracle predictable</h3>
+  <p>Counting identical pixels is fair only when nothing but the port can cause a difference.</p>
+  <ol class="bullets">
+    <li><strong>Show that the floor is zero.</strong> Take the draw commands the original left in a state's memory, redraw them under the rules of the GPU that drew them, and compare with the frame on screen. If that reproduces it to the last pixel, there is no rasteriser noise to forgive and every difference has a cause (<a href="retail-compare.html#the-pixel-scores">the pixel scores</a>).</li>
+    <li><strong>Pin one configuration, and read it back.</strong> Native resolution, the console's raster rules, every enhancement off, and the rules of the emulator that made the recording: two faithful emulators round and dither differently. Record what the run really used instead of what it was asked for, and refuse to call any other score strict (<a href="cast-sequence-oracle.html#strict-config">the one configuration</a>).</li>
+    <li><strong>Hold the random numbers, and also let them go.</strong> A <em>forced</em> run opens every pass on the original's random word, so what differs is drawing and timing. A <em>free</em> run draws its own. Both are needed, because forcing hides a routine that takes the wrong number of draws; on the free run, the first pass that closes on another word names that fault (<a href="cast-sequence-oracle.html#strict-rand">the rand ledger</a>).</li>
+    <li><strong>Prove the pair before judging it.</strong> Two frames one pass apart look like a drawing fault. A matching random word, or a neighbouring frame that fits better, tells a clock offset from a wrong picture.</li>
+    <li><strong>Report the worst moments beside the mean.</strong> Group neighbouring weak frames into one entry and rank by depth and length, so a short hole in the picture is not averaged away.</li>
+  </ol>
+  <h3 id="loss-kinds">Split what is left by kind</h3>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>The pixel is</th><th>Look at</th></tr></thead>
+    <tbody>
+      <tr><td>One colour step off</td><td>Arithmetic: rounding, dither, blending, light</td></tr>
+      <tr><td>The right colour, a pixel away</td><td>Placement: vertices, edges, texture coordinates</td></tr>
+      <tr><td>A colour the engine does not draw there</td><td>Game logic: an effect, a camera, a missing draw</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="identical-limits">A definition, not a pass mark</h3>
+  <ul class="bullets">
+    <li><strong>Gate on the count not falling,</strong> and on a frame that reaches identical staying there. A camera a pixel off fails most of a frame a player would call the same.</li>
+    <li><strong>Record a reason where identical is out of reach.</strong> A state can lack what a frame depended on, such as random numbers spent before it was saved. That frame gets a reason, not a looser score.</li>
+    <li><strong>Judge the faithful mode alone.</strong> A picture meant to look better than the original has nothing to be identical to.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="sound" data-doc="score-sound-against-what-was-played">
@@ -318,13 +351,13 @@
     <li>A state reader for your emulator and a manifest naming states by their bytes.</li>
     <li>One state channel (scene and position) over a handful of states, reported worst first.</li>
     <li>The ratchet, its loosening ledger and the skip tally, before regressions have room to hide.</li>
-    <li>The image channel at native resolution.</li>
+    <li>The image channel at native resolution, with the forgiving score first. Add the <a href="#identical">identical-pixel count</a> when that score stops ranking states, and the pinned configuration with it.</li>
     <li>The routine differential, once the port has rules worth holding to the original's bytes, with its declarations and coverage ratchet from the first test. Branch coverage and its scope entries once most routines have a differential; module shadows once the engine composes kernels into sequences that run over many passes.</li>
     <li>Evidence grades and the falsified register: free to start, and they only grow in value.</li>
     <li>The disc-derived denominators, once a count over done work starts to flatter.</li>
     <li>Determinism replay, as soon as the engine takes input.</li>
     <li>The sound driver's state as a channel, then recorded output, once music plays.</li>
-    <li>Films, once stills agree and the play-through still looks wrong: the pairing rule first, then the random-stream seat and the cue ratchet.</li>
+    <li>Films, once stills agree and the play-through still looks wrong: the pairing rule first, then the random-stream seat, the cue ratchet and the strict score with its worst moments.</li>
     <li>The self-checks (paired hosts, frame hashes, counted costs) as each becomes possible: a second host, a performance round.</li>
   </ol>
 </section>

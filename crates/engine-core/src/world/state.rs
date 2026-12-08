@@ -4,6 +4,19 @@
 use super::*;
 use legaia_engine_mode::mode::SceneMode;
 
+/// See [`World::effect_walk_noted`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotedWalk {
+    /// The walker's running counts, the frame's walk in.
+    pub work: vm::effect_vm::WalkWork,
+    /// Children the walk's second pass draws.
+    pub drawn: u16,
+    /// Sweeps the frame's walker made: its step.
+    pub sweeps: u8,
+    /// Live move-VM parts.
+    pub parts: u16,
+}
+
 /// Singleton world / scene held by an engine integration.
 ///
 /// Holds the actor table, the active battle-action ctx (when the scene mode
@@ -24,6 +37,10 @@ pub struct World {
     /// branches since are the next pass's
     /// (`World::battle_frame_tick_cost`).
     pub effect_walk_priced: vm::effect_vm::WalkWork,
+    /// The effect pool and the move-VM parts as the census counted the frame
+    /// (`World::note_derived_units`): what the next priced pass reads beside
+    /// the census's own units (`WorldToggles::battle_walker_census_frame`).
+    pub effect_walk_noted: Option<NotedWalk>,
     /// Script catalog for the effect VM. Populated at battle-enter time
     /// from PROT 873 (`efect.dat`) pack1 data via
     /// [`legaia_engine_vm::effect_vm::EffectCatalog::from_pack1_bytes`].
@@ -214,6 +231,15 @@ pub struct World {
     /// runs out opens a game frame at once
     /// ([`Self::open_game_frame_after_field_init`]).
     pub field_init_hold_opens_frame: bool,
+    /// Vsyncs of the [`Self::field_init_hold`] in force left once its track is
+    /// attached: the side-band bank's read, whose length is the drive's
+    /// ([`legaia_engine_system::mode_entry_init::field_init_track_settled`]).
+    pub field_init_side_band: u16,
+    /// Retail's player pack is not resident: a menu-overlay screen has run
+    /// since the last field init, and the next door's reads it again
+    /// ([`legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS`],
+    /// the word `0x8007B9C4` at `0`).
+    pub player_pack_dropped: bool,
     /// The title's `LaunchFade` / `LaunchGame` frames a New Game runs before
     /// its field MAIN INIT ([`legaia_engine_system::mode_entry_init::LaunchFade`]):
     /// the opening scene is loaded, nothing of it runs and the frame is black
@@ -511,6 +537,7 @@ impl World {
             effect_pool: Box::new(Pool::new()),
             effect_pool_spare: None,
             effect_walk_priced: vm::effect_vm::WalkWork::default(),
+            effect_walk_noted: None,
             effect_catalog: vm::effect_vm::EffectCatalog::default(),
             debug_effects: Vec::new(),
             field_ctx: FieldCtx::default(),
@@ -565,6 +592,9 @@ impl World {
             scene_transition_hold: None,
             field_init_hold: 0,
             field_init_hold_opens_frame: false,
+            field_init_side_band:
+                legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS,
+            player_pack_dropped: false,
             launch_fade: None,
             encounters: EncounterState::new(),
             pending_field_events: Vec::new(),
@@ -798,6 +828,7 @@ impl World {
         self.audio.credits_latch = false;
         self.field_init_hold = 0;
         self.field_init_hold_opens_frame = false;
+        self.player_pack_dropped = false;
         self.launch_fade = None;
         // The staged run's rules take over (retail when nothing is staged).
         self.begin_run_new_game();

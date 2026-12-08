@@ -50,8 +50,75 @@ fn vs_main(
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let texel = textureSample(t_atlas, s_atlas, in.uv);
+    if PSX_BLEND != 0u && abs(texel.a * 255.0 - DIALOG_FILL_ALPHA) < 0.5 {
+        return dialog_fill(texel.rgb * in.color.rgb, in.clip_pos.xy);
+    }
+    if poly_dithered(in.color.a) && texel.a >= 0.5 {
+        let m = poly_bytes(texel, in.color.rgb);
+        var c5 = floor(clamp(m + console_dither_offset(in.clip_pos.xy), vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
+        if PSX_BLEND == 2u {
+            c5 = min(floor((m + psx_pcsx_dither_offset(in.clip_pos.xy)) / 8.0), vec3<f32>(31.0));
+        }
+        return vec4<f32>((c5 * 8.0 + floor(c5 / 4.0)) / 255.0, 1.0);
+    }
     let tinted = ui_tint(texel, in.color.rgb, UI_QUANTIZE);
-    return vec4<f32>(tinted.rgb, in.color.a * tinted.a);
+    // Half-transparent black is a mode-0 `POLY_F4` of colour 0 (the field
+    // HUD's plates): `B >> 1`. At exactly one half a bright odd background's
+    // own low bits round up into the next bin, as `psx_blend`'s mode 0 says.
+    if PSX_BLEND != 0u && in.color.a == 0.5 && tinted.a == 1.0 && all(tinted.rgb == vec3<f32>(0.0)) {
+        return vec4<f32>(0.0, 0.0, 0.0, HALF_BLACK_ALPHA);
+    }
+    return vec4<f32>(tinted.rgb, min(in.color.a, 1.0) * tinted.a);
+}
+
+// `1 - psx_blend::MODE0_PSX_BLEND_CONSTANT`.
+const HALF_BLACK_ALPHA: f32 = 0.5015;
+
+// A draw standing for one quad of a polygon the GPU dithers, by its tint's
+// alpha (`ui_tint::ALPHA_GOURAUD_POLY`, `ALPHA_FLAT_POLY`): the console dithers
+// every texture-blended polygon, the PCSX-Redux software GPU a Gouraud one.
+fn poly_dithered(alpha: f32) -> bool {
+    return (PSX_BLEND != 0u && alpha > 1.5 && alpha < 2.5) || (PSX_BLEND == 1u && alpha >= 2.5);
+}
+
+// The polygon's 8-bit modulate `(t5 * c8) >> 4`, which the dither cuts.
+fn poly_bytes(texel: vec4<f32>, tint: vec3<f32>) -> vec3<f32> {
+    let t5 = floor(texel.rgb * 255.0 / 8.0 + 0.001);
+    let m = floor(t5 * floor(tint * 128.0 + 0.5) / 16.0 + 0.001);
+    if PSX_BLEND == 2u {
+        return m;
+    }
+    return min(m, vec3<f32>(255.0));
+}
+
+fn console_dither_offset(frag: vec2<f32>) -> f32 {
+    var dm = array<f32, 16>(
+        -4.0,  0.0, -3.0,  1.0,
+         2.0, -2.0,  3.0, -1.0,
+        -3.0,  1.0, -4.0,  0.0,
+         3.0, -1.0,  2.0, -2.0,
+    );
+    return dm[(u32(frag.y) & 3u) * 4u + (u32(frag.x) & 3u)];
+}
+
+// The dialog window's fill in PSX mode. Retail draws one dithered mode-0
+// `POLY_G4` twice, `(((B + F) >> 1) + F) >> 1` on 5-bit channels, which is
+// `(B + 3F) >> 2` whatever the bits. `F` is the row's colour cut through the
+// console's `-4..3` table; the PCSX-Redux software GPU halves the 8-bit colour
+// and adds its `0..7` offset before each cut, which comes to the same sum over
+// `F = ((c >> 1) + d) >> 2`. Source-over then lands the result in its 8-wide
+// bin: `6F` from the source, and just under a quarter of the background so
+// its own low bits never carry.
+const DIALOG_FILL_ALPHA: f32 = 191.0;
+const DIALOG_FILL_SRC: f32 = 0.7515;
+fn dialog_fill(rgb: vec3<f32>, frag: vec2<f32>) -> vec4<f32> {
+    let c = floor(rgb * 255.0 + 0.5);
+    let d = console_dither_offset(frag);
+    var f5 = floor(clamp(c + d, vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
+    if PSX_BLEND == 2u {
+        f5 = floor((floor(c / 2.0) + psx_pcsx_dither_offset(frag)) / 4.0);
+    }
+    return vec4<f32>(f5 * (6.0 / 255.0) / DIALOG_FILL_SRC, DIALOG_FILL_SRC);
 }
 
 // PSX semi-transparent quads (`OverlayBlendSpan`): the foreground F is the
@@ -68,8 +135,14 @@ fn blend_color(in: VsOut, mode: u32) -> vec4<f32> {
     if PSX_BLEND == 0u {
         return vec4<f32>(tinted.rgb * psx_blend_scale(mode), 1.0);
     }
-    let f5 = psx_bin5(tinted.rgb);
-    if PSX_BLEND == 2u && mode == 0u {
+    var f5 = psx_bin5(tinted.rgb);
+    if poly_dithered(in.color.a) {
+        let m = poly_bytes(texel, in.color.rgb);
+        if PSX_BLEND == 2u {
+            return vec4<f32>(psx_blend_term_pcsx_dithered(m, psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);
+        }
+        f5 = floor(clamp(m + console_dither_offset(in.clip_pos.xy), vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
+    } else if PSX_BLEND == 2u && mode == 0u {
         return vec4<f32>(floor(f5 / 2.0) * (8.0 / 255.0), 1.0);
     }
     return vec4<f32>(psx_blend_term_gpu(f5, mode), 1.0);

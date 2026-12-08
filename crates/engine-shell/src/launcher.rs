@@ -61,35 +61,10 @@ fn env_dir(var: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// `text` with each control word in `table` put as the device's own: the
-/// row helps and the press labels are written in one vocabulary (`Cross`,
-/// `Delete`, `Enter`, ...), and a page shows them in the words of the
-/// keyboard or the controller pressed last (the play window's `F12` pages,
-/// the launcher's help box), as its controls line already is. A word is replaced whole, and not after
-/// a `+`, so `Alt+Enter` stays the key chord it names.
-pub fn device_words(text: &str, table: &[(&str, String)]) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    'scan: while !rest.is_empty() {
-        let prev = out.chars().last();
-        let boundary = prev.is_none_or(|c| !c.is_alphanumeric() && c != '+');
-        if boundary {
-            for (from, to) in table {
-                if let Some(tail) = rest.strip_prefix(from)
-                    && !tail.starts_with(|c: char| c.is_alphanumeric())
-                {
-                    out.push_str(to);
-                    rest = tail;
-                    continue 'scan;
-                }
-            }
-        }
-        let mut chars = rest.chars();
-        out.extend(chars.next());
-        rest = chars.as_str();
-    }
-    out
-}
+/// Set on the game the launcher starts, so the game can offer the way back
+/// to it ([`legaia_app_theme::game_exit::BACK_TO_LAUNCHER_EXIT`]). A game
+/// started any other way has no launcher waiting for it.
+pub const FROM_LAUNCHER_ENV: &str = "LEGAIA_FROM_LAUNCHER";
 
 /// Full path of the settings file, if a config directory is known.
 pub fn settings_path() -> Option<PathBuf> {
@@ -1753,9 +1728,9 @@ pub const INPUT_FILE: &str = "legaia-input.toml";
 /// The log a launcher-started game writes, in [`data_dir`].
 pub const GAME_LOG: &str = "legaia-engine-game.log";
 
-/// A row *Original game only* holds: its help's last sentence on both
+/// A row *No enhancements* holds: its help's last sentence on both
 /// option lists ([`OptionRow::faint_reason`]).
-pub const RETAIL_HOLDS_ROW: &str = "Off while Original game only is on.";
+pub const RETAIL_HOLDS_ROW: &str = "Off while No enhancements is on.";
 
 /// One row of the launcher's option list: a game option (persisted in
 /// [`OPTIONS_FILE`], the same value the in-game key toggles) or a launch
@@ -1808,6 +1783,9 @@ pub enum OptionRow {
     PreciseMovement,
     ActionMovement,
     ReduceFlashing,
+    /// Cross speeds a long cast up, Triangle skips it
+    /// (`OptionsState::cast_speed_controls`).
+    CastSpeed,
     MasterVolume,
     /// Every sound off (`OptionsState::muted`, the play window's `F2`).
     Mute,
@@ -1850,7 +1828,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 64] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 65] = [
     (Some("Start here"), OptionRow::Preset),
     (None, OptionRow::Picture),
     (Some("Window"), OptionRow::Fullscreen),
@@ -1883,6 +1861,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 64] = [
     (None, OptionRow::ActionMovement),
     (None, OptionRow::InstantControls),
     (None, OptionRow::SkipLoadPauses),
+    (None, OptionRow::CastSpeed),
     (None, OptionRow::SmartMonsters),
     (None, OptionRow::ArtsSavedList),
     (None, OptionRow::HealNumerals),
@@ -1916,6 +1895,89 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 64] = [
     (None, OptionRow::RetailObjectWindow),
     (None, OptionRow::Retail),
 ];
+
+/// The heading over `row` in [`OPTION_ROWS`].
+pub fn group_of(row: OptionRow) -> &'static str {
+    let mut group = "";
+    for (heading, r) in OPTION_ROWS {
+        if let Some(h) = heading {
+            group = h;
+        }
+        if r == row {
+            return group;
+        }
+    }
+    ""
+}
+
+/// The headings of [`OPTION_ROWS`] in screen order.
+pub fn sections() -> impl Iterator<Item = &'static str> {
+    OPTION_ROWS.iter().filter_map(|(h, _)| *h)
+}
+
+/// Where a section jump from row `cur` of `rows` lands: the first row of the
+/// section after, or (`dir` negative) of this one, and from there of the one
+/// before. Past either end it wraps. `None`: the list has no focus yet, and
+/// the jump goes to its first or last section.
+pub fn section_step(rows: &[OptionRow], cur: Option<usize>, dir: i32) -> usize {
+    let starts: Vec<usize> = (0..rows.len())
+        .filter(|&i| i == 0 || group_of(rows[i]) != group_of(rows[i - 1]))
+        .collect();
+    let (Some(&first), Some(&last)) = (starts.first(), starts.last()) else {
+        return 0;
+    };
+    match (cur, dir < 0) {
+        (None, false) => first,
+        (None, true) => last,
+        (Some(c), false) => starts.iter().copied().find(|&s| s > c).unwrap_or(first),
+        (Some(c), true) => starts
+            .iter()
+            .rev()
+            .copied()
+            .find(|&s| s < c)
+            .unwrap_or(last),
+    }
+}
+
+/// Put every row of section `name` back on its default; the rows that moved.
+pub fn reset_section(
+    name: &str,
+    opts: &mut legaia_engine_menus::options::OptionsState,
+    s: &mut LauncherSettings,
+) -> Vec<OptionRow> {
+    let mut changed = Vec::new();
+    for (_, row) in OPTION_ROWS {
+        if group_of(row) == name && !row.is_default(opts, s) {
+            row.reset(opts, s);
+            changed.push(row);
+        }
+    }
+    changed
+}
+
+/// The row typed text `query` finds in [`OPTION_ROWS`]: a label that starts
+/// with it, else a label with a word that does, else one that holds it, else
+/// a row whose help does. Looks from row `from` on and wraps.
+pub fn find_option(query: &str, from: usize) -> Option<usize> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return None;
+    }
+    let n = OPTION_ROWS.len();
+    let from_here = || (0..n).map(move |i| (from + i) % n);
+    let label = |i: usize| OPTION_ROWS[i].1.label().to_lowercase();
+    from_here()
+        .find(|&i| label(i).starts_with(&q))
+        .or_else(|| {
+            from_here().find(|&i| {
+                label(i)
+                    .split([' ', '-'])
+                    .any(|w| w.starts_with(q.as_str()))
+            })
+        })
+        .or_else(|| from_here().find(|&i| label(i).contains(&q)))
+        .or_else(|| from_here().find(|&i| OPTION_ROWS[i].1.help().to_lowercase().contains(&q)))
+}
 
 /// The options and launch switches the original game plays with: the
 /// options under `OptionsState::pin_retail`, the switches at
@@ -2011,6 +2073,12 @@ fn temporal_aa_label(t: legaia_engine_camera::temporal_aa::TemporalAa) -> String
     }
 }
 
+/// A music or effect bus level (`0..=10`) as a percentage, the scale the
+/// *Master volume* row beside it uses.
+fn bus_level_label(level: u8) -> String {
+    format!("{}%", u32::from(level) * 10)
+}
+
 /// The *Resolution* row's value as shown.
 fn render_scale_label(r: legaia_engine_camera::widescreen::RenderScale) -> &'static str {
     match r {
@@ -2066,6 +2134,7 @@ impl OptionRow {
             Self::SfxVolume => "Sound effects volume",
             Self::MonoDownmix => "Mono output",
             Self::PauseOnFocusLoss => "Pause when not focused",
+            Self::CastSpeed => "Cast speed controls",
             Self::StickDeadZone => "Stick dead zone",
             Self::EntryPulse => "Living ground pulse",
             Self::SmoothMotion => "Smooth motion",
@@ -2094,7 +2163,7 @@ impl OptionRow {
             Self::EnemyStats => "Enemy strength",
             Self::RetailTileCrop => "Original ground culling",
             Self::RetailObjectWindow => "Original prop culling",
-            Self::Retail => "Original game only",
+            Self::Retail => "No enhancements",
         }
     }
 
@@ -2102,7 +2171,8 @@ impl OptionRow {
     pub fn help(self) -> &'static str {
         match self {
             Self::Preset => {
-                "Enhanced: the port's choices. Original: as on a PlayStation. Delete: back to Enhanced."
+                "Enhanced: the port's choices. Original: No enhancements and PlayStation pixel \
+                 look, both on. Delete: back to Enhanced."
             }
             Self::Picture => {
                 "Every Graphics filter at once: Crisp (all off), Smooth (temporal AA, \
@@ -2207,11 +2277,15 @@ impl OptionRow {
                 "Silence music, effects, voices and movies; the levels are kept for \
                  when it is off. Remembered between games. In game: F2."
             }
-            Self::MusicVolume => "Music level, 0 to 10; 8 is the original mix.",
-            Self::SfxVolume => "Sound effect level, 0 to 10; 8 is the original mix.",
+            Self::MusicVolume => "Music level, 0 to 100%; 80% is the original mix.",
+            Self::SfxVolume => "Sound effect level, 0 to 100%; 80% is the original mix.",
             Self::StickDeadZone => {
                 "How far a controller's stick moves before it walks or moves a cursor. \
                  Higher ignores a worn stick's drift; lower answers a lighter push."
+            }
+            Self::CastSpeed => {
+                "During a magic cast, Cross doubles its speed and Triangle skips to the hit \
+                 and then to the next turn. Damage and results are the same."
             }
             Self::PauseOnFocusLoss => {
                 "Hold the game and its music still while you are in another window. Off (the \
@@ -2328,8 +2402,8 @@ impl OptionRow {
                  every prop in the map."
             }
             Self::Retail => {
-                "Play exactly as the original looks and moves: every enhancement off for \
-                 the session. The settings above are kept for next time."
+                "Play as the original does: every enhancement off, your settings kept for \
+                 later. The picture stays sharp; PlayStation pixel look is its own row."
             }
         }
     }
@@ -2443,10 +2517,11 @@ impl OptionRow {
             Self::ReduceFlashing => on_off(opts.reduce_flashing),
             Self::MasterVolume => format!("{}%", opts.master_volume),
             Self::Mute => on_off(opts.muted),
-            Self::MusicVolume => opts.bgm_volume.to_string(),
-            Self::SfxVolume => opts.sfx_volume.to_string(),
+            Self::MusicVolume => bus_level_label(opts.bgm_volume),
+            Self::SfxVolume => bus_level_label(opts.sfx_volume),
             Self::MonoDownmix => on_off(opts.downmix_mono),
             Self::PauseOnFocusLoss => on_off(opts.pause_on_focus_loss),
+            Self::CastSpeed => on_off(opts.cast_speed_controls),
             Self::StickDeadZone => format!("{}%", opts.stick_dead_zone),
             Self::EntryPulse => on_off(!s.switches.no_entry_pulse),
             Self::SmoothMotion => on_off(!s.switches.no_smooth_motion),
@@ -2496,7 +2571,7 @@ impl OptionRow {
     /// the options under `OptionsState::pin_retail` and the launch switches
     /// under `WorldToggles::pin_retail`'s values. `None` for a row the
     /// original has no counterpart for (the window, the volumes, the
-    /// enhanced lighting's time of day, the *Original game only* switch
+    /// enhanced lighting's time of day, the *No enhancements* switch
     /// itself).
     pub fn original_value(self) -> Option<String> {
         match self {
@@ -2613,7 +2688,7 @@ impl OptionRow {
         }
     }
 
-    /// Why the row reads faint, if it does: held by *Original game only*
+    /// Why the row reads faint, if it does: held by *No enhancements*
     /// (`retail`, the row [`Self::overridden_by_retail`]), else switched off
     /// by another row ([`Self::inactive_reason`]). Both option lists put it
     /// after the row's help, in the same words.
@@ -2697,6 +2772,7 @@ impl OptionRow {
             Self::SfxVolume => opts.sfx_volume = o.sfx_volume,
             Self::MonoDownmix => opts.downmix_mono = o.downmix_mono,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss = o.pause_on_focus_loss,
+            Self::CastSpeed => opts.cast_speed_controls = o.cast_speed_controls,
             Self::StickDeadZone => opts.stick_dead_zone = o.stick_dead_zone,
             Self::EntryPulse => w.no_entry_pulse = d.no_entry_pulse,
             Self::SmoothMotion => w.no_smooth_motion = d.no_smooth_motion,
@@ -2826,6 +2902,7 @@ impl OptionRow {
             Self::Mute => opts.muted ^= true,
             Self::MonoDownmix => opts.downmix_mono ^= true,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
+            Self::CastSpeed => opts.cast_speed_controls ^= true,
             Self::StickDeadZone => opts.step_stick_dead_zone(dir),
             Self::EntryPulse => s.switches.no_entry_pulse ^= true,
             Self::SmoothMotion => s.switches.no_smooth_motion ^= true,
@@ -3388,7 +3465,7 @@ mod tests {
     /// Every row with an original counterpart reads as the original under
     /// the retail pins both halves use (`OptionsState::pin_retail`, the
     /// `--retail` tweaks), so the launcher's "original" marking agrees
-    /// with what *Original game only* plays.
+    /// with what *No enhancements* plays.
     #[test]
     fn original_values_are_the_retail_pins() {
         use legaia_engine_menus::options::OptionsState;
@@ -4178,6 +4255,7 @@ mod tests {
             SfxVolume => "play-sfx-volume",
             MonoDownmix => "play-downmix-mono",
             PauseOnFocusLoss => "play-pause-on-blur",
+            CastSpeed => "play-cast-speed",
             StickDeadZone => "play-stick-dead-zone",
             EntryPulse => "play-entry-pulse",
             SmartMonsters => "play-smart-monsters",
@@ -4391,6 +4469,74 @@ mod tests {
         assert_eq!(OptionRow::GroundFog.hotkey_label(), Some("F9"));
         assert_eq!(OptionRow::EnhancedLighting.hotkey_label(), Some("I"));
         assert_eq!(OptionRow::PsxRender.hotkey_label(), None);
+    }
+
+    #[test]
+    fn section_jumps_visit_every_section_and_wrap() {
+        let rows: Vec<OptionRow> = OPTION_ROWS.iter().map(|(_, r)| *r).collect();
+        let count = sections().count();
+        for dir in [1, -1] {
+            let mut at = section_step(&rows, None, dir);
+            let start = at;
+            let mut seen = Vec::new();
+            for _ in 0..count {
+                assert!(OPTION_ROWS[at].0.is_some(), "a section's first row");
+                seen.push(group_of(rows[at]));
+                at = section_step(&rows, Some(at), dir);
+            }
+            assert_eq!(at, start, "wraps after the last section");
+            seen.sort_unstable();
+            seen.dedup();
+            assert_eq!(seen.len(), count, "every section once");
+        }
+        // From inside a section, back goes to its own first row first.
+        let music = rows.iter().position(|r| *r == OptionRow::MusicVolume);
+        let back = section_step(&rows, music, -1);
+        assert_eq!(rows[back], OptionRow::MasterVolume);
+    }
+
+    #[test]
+    fn a_section_resets_alone() {
+        let (mut opts, mut s): (legaia_engine_menus::options::OptionsState, LauncherSettings) =
+            Default::default();
+        let defaults = opts.clone();
+        opts.bgm_volume = 3;
+        opts.master_volume = 90;
+        opts.bloom = !opts.bloom;
+        let moved = reset_section("Sound", &mut opts, &mut s);
+        assert_eq!(moved, [OptionRow::MasterVolume, OptionRow::MusicVolume]);
+        assert_eq!(opts.bgm_volume, defaults.bgm_volume);
+        assert_eq!(opts.master_volume, defaults.master_volume);
+        assert_ne!(opts.bloom, defaults.bloom, "another section's row");
+        assert!(reset_section("Sound", &mut opts, &mut s).is_empty());
+    }
+
+    #[test]
+    fn typed_text_finds_a_row_by_its_name_then_its_help() {
+        let found = |q: &str, from| find_option(q, from).map(|i| OPTION_ROWS[i].1);
+        assert_eq!(found("mus", 0), Some(OptionRow::MusicVolume));
+        assert_eq!(found("Volume", 0), Some(OptionRow::MasterVolume));
+        // Looking on from a row finds the next one, and wraps.
+        let music = find_option("mus", 0).unwrap();
+        assert_eq!(found("volume", music + 1), Some(OptionRow::SfxVolume));
+        // A word only the help says.
+        assert_eq!(found("photosens", 0), Some(OptionRow::ReduceFlashing));
+        assert_eq!(found("zzzz", 0), None);
+        assert_eq!(found("  ", 0), None);
+    }
+
+    #[test]
+    fn every_volume_row_reads_as_a_percentage() {
+        let (opts, s) = Default::default();
+        for row in [
+            OptionRow::MasterVolume,
+            OptionRow::MusicVolume,
+            OptionRow::SfxVolume,
+        ] {
+            let v = row.value(&opts, &s);
+            assert!(v.ends_with('%'), "{row:?}: {v}");
+        }
+        assert_eq!(OptionRow::MusicVolume.value(&opts, &s), "80%");
     }
 
     #[test]

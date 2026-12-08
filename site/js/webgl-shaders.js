@@ -369,9 +369,9 @@ in vec3 a_prim_c2;
 in vec3 a_prim_c3;
 
 int primSz(mat4 m, vec3 c, float szPerW) {
-  float w = m[0].w * c.x + m[1].w * c.y + m[2].w * c.z + m[3].w;
-  // SZ_FLOAT_SLACK: a corner a float's error under an integer floors to it.
-  return clamp(int(floor(w * szPerW + 0.015625)), 0, 0xFFFF);
+  /* The depth row of gteEyePoint (engine-render's prim_sz). */
+  vec3 r = floor(vec3(m[0].w, m[1].w, m[2].w) * szPerW * 4096.0 + 0.0625) / 4096.0;
+  return clamp(int(floor(dot(r, c) + 0.015625) + floor(m[3].w * szPerW + 0.015625)), 0, 0xFFFF);
 }
 
 /* The SXY the GPU receives (prim_near_reject::gte_screen_offset): IR1 / IR2
@@ -396,31 +396,105 @@ vec2 primSxy(mat4 m, vec3 c) {
  * H / SZ = 2 and SX / SY to -0x400..0x3FF, in GTE units (sz_per_w times the
  * eye space; 6 on the field). u_gte_sat = (sz_per_w, H, 0, 0) from the
  * shared camera_frame::gte_saturation (play_render_gte_sat -> setGteSat),
- * applied under PSX mode; all zeros never clamps. w is kept, a corner inside
- * every limit is returned as it came. A corner on or behind the eye (SZ = 0)
+ * applied under PSX mode; all zeros never clamps. Inside the limits the corner
+ * lands on the GTE's own pixel: whole eye units, a 16.16 quotient, the screen
+ * point floored. w is kept. A corner on or behind the eye (SZ = 0)
  * lands at OF + 2 * IR, the capped divide's real screen point, returned at
  * the cap's depth (w = H / 2 / sz_per_w) so no near-plane clip trims the
  * primitive there; its depth word stays when in range, else the nearest. */
 uniform vec4 u_gte_sat;
 const float GTE_OFY_BIAS = 0.05;
-vec4 gteSaturateClip(vec4 clip) {
-  float w = clip.w;
-  if (u_gte_sat.x <= 0.0 || u_gte_sat.y <= 0.0) return clip;
-  float h = u_gte_sat.y;
-  vec2 ir = vec2(clip.x * 160.0, -(clip.y - GTE_OFY_BIAS * w) * 120.0) * u_gte_sat.x / h;
-  vec2 irc = clamp(ir, vec2(-32768.0), vec2(32767.0));
-  float sz = w * u_gte_sat.x;
-  float d = max(clamp(sz, 0.0, 65535.0), h * 0.5);
+/* How far above its exact value an eye-space coordinate, and a matrix entry in
+ * 4096ths, is read before its floor (GTE_FLOAT_SLACK / GTE_MATRIX_SLACK). */
+const float GTE_FLOAT_SLACK = 0.015625;
+const float GTE_MATRIX_SLACK = 0.0625;
+/* The walk-ground mesh's depth-test sink (coplanar_draws::GROUND_SINK), taken
+ * back out of a PSX-mode cell: its depth is a bucket. */
+const float GROUND_SINK = 0.4;
+
+/* The GTE's H / SZ quotient in 16.16, at most 0x1FFFF - engine-render's
+ * gte_quotient: the Newton-Raphson divide off the reciprocal table, a closed
+ * form of its index. */
+int gteQuotient(int h, int sz) {
+  if (h >= sz * 2) return 0x1FFFF;
+  int z = 0;
+  while (z < 15 && (sz << (z + 1)) < 0x10000) z++;
+  uint n = uint(h << z);
+  int d = sz << z;
+  int i = (d - 0x7FC0) >> 7;
+  int t = max((0x40000 / (i + 0x100) + 1) / 2 - 0x101, 0) + 0x101;
+  int r = (0x2000080 - d * t) >> 8;
+  uint f = uint((0x80 + r * t) >> 8);
+  uint lo = f & 0xFFFFu;
+  uint part = (n >> 1u) * lo + (((n & 1u) * lo + 0x8000u) >> 1u);
+  return min(int(n * (f >> 16u) + (part >> 15u)), 0x1FFFF);
+}
+
+/* The eye-space point MAC1..3 hold for a vertex of the draw whose projection
+ * over its eye matrix is m, in whole GTE units - the twin of engine-render's
+ * gte_eye_point: MulMatrix floors each matrix entry to q3.12, MVMVA the
+ * translation, RTPS the sum. A ground cell's emitter loads the eye words and
+ * hands over corners relative to the focus, so only its sum is floored. */
+vec3 gteEyePoint(mat4 m, vec3 v, bool ground) {
+  float s = u_gte_sat.x / u_gte_sat.y;
+  vec4 rw = vec4(m[0].w, m[1].w, m[2].w, m[3].w);
+  vec4 rx = vec4(m[0].x, m[1].x, m[2].x, m[3].x) * (160.0 * s);
+  vec4 ry = (rw * GTE_OFY_BIAS - vec4(m[0].y, m[1].y, m[2].y, m[3].y)) * (120.0 * s);
+  vec4 rz = rw * u_gte_sat.x;
+  if (ground) {
+    vec4 g = vec4(v, 1.0);
+    return floor(vec3(dot(rx, g), dot(ry, g), dot(rz, g)) + GTE_FLOAT_SLACK);
+  }
+  vec3 r0 = floor(rx.xyz * 4096.0 + GTE_MATRIX_SLACK) / 4096.0;
+  vec3 r1 = floor(ry.xyz * 4096.0 + GTE_MATRIX_SLACK) / 4096.0;
+  vec3 r2 = floor(rz.xyz * 4096.0 + GTE_MATRIX_SLACK) / 4096.0;
+  vec3 t = floor(vec3(rx.w, ry.w, rz.w) + GTE_FLOAT_SLACK);
+  return floor(vec3(dot(r0, v), dot(r1, v), dot(r2, v)) + GTE_FLOAT_SLACK) + t;
+}
+
+/* The SXY of eye point e under the projection distance h, with the GTE's
+ * register limits (engine-render's gte_screen_point). */
+vec2 gteScreenPoint(vec3 e, float h) {
+  vec2 irc = clamp(e.xy, vec2(-32768.0), vec2(32767.0));
+  float sz = clamp(e.z, 0.0, 65535.0);
+  float d = max(sz, h * 0.5);
   vec2 centre = vec2(160.0, 120.0 - GTE_OFY_BIAS * 120.0);
-  vec2 sRaw = centre + h * irc / d;
-  vec2 sc = clamp(sRaw, vec2(-1024.0), vec2(1023.0));
+  vec2 sc = clamp(centre + h * irc / d, vec2(-1024.0), vec2(1023.0));
+  /* Inside the limits the product fits 32 bits: (OF << 16 + IR * q) >> 16. */
+  if (all(greaterThan(sc, vec2(-1024.0))) && all(lessThan(sc, vec2(1023.0)))) {
+    int q = gteQuotient(int(h), int(sz));
+    sc = floor(centre + 0.5) + vec2((ivec2(irc) * q) >> 16);
+  }
+  return sc;
+}
+
+/* The packet's whole corner in primSxy's frame, what PSX mode's size limit
+ * measures (engine-render's packet_sxy). */
+vec2 packetSxy(mat4 m, vec3 c) {
+  vec2 sc;
+  if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) {
+    sc = gteScreenPoint(gteEyePoint(m, c, false), u_gte_sat.y);
+  } else {
+    vec2 a = primSxy(m, c);
+    sc = vec2(160.0 + a.x, 120.0 - a.y);
+  }
+  sc = floor(sc);
+  return vec2(sc.x - 160.0, 120.0 - sc.y);
+}
+
+/* clip moved to the screen point the GTE writes for eye point e. */
+vec4 gteSaturateClip(vec4 clip, vec3 e) {
+  float w = clip.w;
+  /* Past any vertex's reach: a host's own backdrop (prim_near_reject::GTE_REACH). */
+  if (u_gte_sat.x <= 0.0 || u_gte_sat.y <= 0.0 || e.z >= 1048576.0) return clip;
+  float d = max(clamp(e.z, 0.0, 65535.0), u_gte_sat.y * 0.5);
+  vec2 sc = gteScreenPoint(e, u_gte_sat.y);
   if (w <= 0.0) {
     float wc = d / u_gte_sat.x;
     float z = -1.0;
     if (w < 0.0 && abs(clip.z / w) <= 1.0) z = clip.z / w;
     return vec4((sc.x - 160.0) / 160.0 * wc, (120.0 - sc.y) / 120.0 * wc, z * wc, wc);
   }
-  if (irc == ir && d == sz && sc == sRaw) return clip;
   return vec4((sc.x - 160.0) / 160.0 * w, (120.0 - sc.y) / 120.0 * w, clip.z, w);
 }
 
@@ -511,8 +585,11 @@ bool primNearRejected(mat4 m, bool clean) {
     }
     return true;
   }
-  if (!spanTooBig(s0, s1, s2)) return false;
-  if (a_prim_c0.w > 3.5) return spanTooBig(s1, primSxy(m, a_prim_c3), s2);
+  vec2 q0 = packetSxy(m, a_prim_c0.xyz);
+  vec2 q1 = packetSxy(m, a_prim_c1);
+  vec2 q2 = packetSxy(m, a_prim_c2);
+  if (!spanTooBig(q0, q1, q2)) return false;
+  if (a_prim_c0.w > 3.5) return spanTooBig(q1, packetSxy(m, a_prim_c3), q2);
   return true;
 }
 
@@ -553,6 +630,13 @@ int overworldCurveEntry(int i) {
   return min((960 * y) / 2000 + 120, 1023) - 120;
 }
 
+/* The rows the bend adds to a corner's SY off the GTE's own floored SZ
+ * (engine-render's overworld_curve_rows); sz is in GTE units. */
+float overworldCurveRows(float sz) {
+  if (u_curve <= 0.0 || u_curve == 1.0 + 1.0 / 4096.0) return u_curve_bias;
+  return u_curve_bias + float(overworldCurveEntry((clamp(int(sz), 0, 0xFFFF) >> 5) + 1));
+}
+
 vec4 overworldCurve(vec4 clip) {
   float t = u_curve_bias;
   /* 1 + 1/4096 is overworld_curvature::FLAT_TABLE_SCALE: the map display's
@@ -580,9 +664,37 @@ vec2 depthAffine(mat4 m) {
  * retail links it by, so one quad's whole area sorts as that mean. Twin of
  * engine-render's prim_mean_depth; -1 where it keeps the per-pixel depth. */
 uniform float u_prim_mean_depth;
+/* The depth of a primitive in a frame drawn by entry (setLinkEntries; twin of
+ * engine-render's prim_link_entry_w): its integer ordering-table entry, stepped
+ * back inside it by its place in the link order - base primitives linked
+ * ahead of its draw, its own ordinal the fraction of a_prim_c0.w - since
+ * AddPrim prepends and the first linked draws last. */
+float primLinkEntryW(mat4 m, bool farCorner, int base) {
+  int shift = int(u_prim_near.z);
+  int z0 = primSz(m, a_prim_c0.xyz, u_prim_near.y);
+  int z1 = primSz(m, a_prim_c1, u_prim_near.y);
+  int z2 = primSz(m, a_prim_c2, u_prim_near.y);
+  int sum = z0 + z1 + z2;
+  int far = max(max(z0, z1), z2);
+  int zsf = 0x555 >> shift;
+  if (a_prim_c0.w > 3.5) {
+    int z3 = primSz(m, a_prim_c3, u_prim_near.y);
+    sum += z3;
+    far = max(far, z3);
+    zsf = 0x400 >> shift;
+  }
+  int entry = farCorner ? far >> (shift + 2) : (zsf * sum) >> 14;
+  float ordinal = fract(a_prim_c0.w) * 2097152.0;
+  float place = clamp((float(base) + ordinal + 0.5) / u_gte_sat.z, 0.0, 1.0);
+  return (float(entry) + place) * float(4 << shift) / u_prim_near.y;
+}
 float primMeanW(mat4 m, float vw) {
   if (u_prim_mean_depth < 0.5) return -1.0;
-  int word = int(u_prim_mean_depth + 0.5) - 1;
+  int full = int(u_prim_mean_depth + 0.5);
+  /* Above the order bits, one more than the draw's link base
+   * (LINK_WORD_STRIDE, TmdRenderer._meanWord). */
+  int linked = full / 64;
+  int word = full % 64 - 1;
   /* A clean frame keeps per-pixel depth but for DRAW_ORDER_NEAR_CLEAN (bit 2,
    * engine-render's clean arm of prim_mean_depth): each vertex tests depth ten
    * buckets nearer, so a seated NPC paints over the furniture it sits in. */
@@ -591,14 +703,15 @@ float primMeanW(mat4 m, float vw) {
     return vw > 0.0 ? max(vw - 320.0 / 6.0, 1.0) : -1.0;
   }
   if (a_prim_c0.w < 2.5) return -1.0;
-  float w0 = (m * vec4(a_prim_c0.xyz, 1.0)).w;
-  float w1 = (m * vec4(a_prim_c1, 1.0)).w;
-  float w2 = (m * vec4(a_prim_c2, 1.0)).w;
+  /* Each corner as the GTE's SZ holds it: one behind the eye counts as 0. */
+  float w0 = max((m * vec4(a_prim_c0.xyz, 1.0)).w, 0.0);
+  float w1 = max((m * vec4(a_prim_c1, 1.0)).w, 0.0);
+  float w2 = max((m * vec4(a_prim_c2, 1.0)).w, 0.0);
   float sum = w0 + w1 + w2;
   float far = max(max(w0, w1), w2);
   float n = 3.0;
   if (a_prim_c0.w > 3.5) {
-    float w3 = (m * vec4(a_prim_c3, 1.0)).w;
+    float w3 = max((m * vec4(a_prim_c3, 1.0)).w, 0.0);
     sum += w3;
     far = max(far, w3);
     n = 4.0;
@@ -608,6 +721,7 @@ float primMeanW(mat4 m, float vw) {
    * bit 3 twenty buckets deeper. */
   int order = word & 3;
   float w = (order == 1 || order == 3) ? far : sum / n;
+  if (linked > 0 && u_gte_sat.z > 0.0) w = primLinkEntryW(m, (order & 1) != 0, linked - 1);
   if (order >= 2) w = max(w - 320.0 / (u_curve > 0.0 ? u_curve : 6.0), 1.0);
   /* Bit 3, twenty buckets deeper (DRAW_ORDER_FAR_BUCKETS): a battle ghost's
    * table offset, twenty 16-SZ battle slots; staged on battle ghosts only. */
@@ -805,6 +919,55 @@ out vec3 v_normal;     /* object-space smoothed normal (dynamic light only) */
 out vec3 v_obj_pos;    /* object-space position: the facet-normal fallback */
 out vec3 v_world;      /* page-frame world position (enhanced lighting's point lights) */
 flat out vec4 v_cue;   /* the draw's depth-cue word: u_cue, or the instance's */
+uniform vec3 u_cue_far;
+uniform vec4 u_grade;
+uniform vec4 u_palette;
+/* The primitive's corners in whole stage pixels, packet order, and how many
+ * there are (PSX_INTERP_GLSL); 0 off the native target. */
+flat out vec4 v_corner_x;
+flat out vec4 v_corner_y;
+flat out int v_prim_n;
+/* 1 when the vertex stage already ran the depth cue on the corner colour. */
+flat out int v_cued;
+
+/* One corner on the snapped stage; z < 0 for one with no screen position. */
+vec3 cornerStage(mat4 m, vec3 c, bool ground) {
+  vec4 clip = m * vec4(c, 1.0);
+  if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) {
+    vec3 e = gteEyePoint(m, c, ground);
+    clip = gteSaturateClip(clip, e);
+    clip.y -= overworldCurveRows(e.z * (u_curve > 0.0 ? u_curve : 1.0) / u_gte_sat.x) * (2.0 / 240.0) * clip.w;
+  } else {
+    clip = overworldCurve(clip);
+  }
+  if (clip.w <= 0.0) return vec3(0.0, 0.0, -1.0);
+  vec4 s = psxSnapClip(clip, 320.0, 240.0);
+  return vec3(floor((s.x / s.w * 0.5 + 0.5) * 320.0 + 0.5), floor((0.5 - s.y / s.w * 0.5) * 240.0 + 0.5), 1.0);
+}
+
+/* engine-render's prim_corner_stage: the record's corners, or a ground cell's
+ * four off its flat reference (whose far-bucket mark swaps one pair). */
+void primCornerStage(mat4 m, bool ground) {
+  v_prim_n = 0;
+  int n = int(a_prim_c0.w + 0.25);
+  vec3 c0 = a_prim_c0.xyz, c1 = a_prim_c1, c2 = a_prim_c2, c3 = a_prim_c3;
+  if (ground) {
+    vec2 lo = min(a_ground_ref_xz.xy, a_ground_ref_xz.zw);
+    vec2 hi = max(a_ground_ref_xz.xy, a_ground_ref_xz.zw);
+    c0 = vec3(lo.x, a_ground_ref_y.x - GROUND_SINK, lo.y);
+    c1 = vec3(hi.x, a_ground_ref_y.y - GROUND_SINK, lo.y);
+    c2 = vec3(lo.x, a_ground_ref_y.z - GROUND_SINK, hi.y);
+    c3 = vec3(hi.x, a_ground_ref_y.w - GROUND_SINK, hi.y);
+    n = 4;
+  }
+  if (n < 3) return;
+  vec3 a = cornerStage(m, c0, ground), b = cornerStage(m, c1, ground), c = cornerStage(m, c2, ground);
+  vec3 d = n == 4 ? cornerStage(m, c3, ground) : c;
+  if (min(min(a.z, b.z), min(c.z, d.z)) < 0.0) return;
+  v_corner_x = vec4(a.x, b.x, c.x, d.x);
+  v_corner_y = vec4(a.y, b.y, c.y, d.y);
+  v_prim_n = n;
+}
 
 /* Which corner of its primitive record the vertex is, one-hot - the twin of
  * engine-render's prim_corner_weight. A vertex with no single owner (or an
@@ -852,11 +1015,42 @@ void main() {
   /* A corner behind the eye the GTE seats on screen (gteSaturateClip): its
    * depth word is the nearest, as engine-render's gte_saturate_prim writes it,
    * unless the draw links at its primitive's mean (primMeanW). */
+  /* The depth cue on the packet's corner colour, as DPCS runs it before the
+   * GPU interpolates: engine-render's cue_at_vertex / vertex_ir0. A ramp reads
+   * the corner's own floored SZ (the battle grid's SZ >> 2). Every PSX-mode
+   * draw outside the palette law, textured or not; the fragment stage cues the
+   * rest. */
+  v_cued = 0;
+  if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
+    mat4 m = u_mvp * model;
+    float z = (m * vec4(a_position, 1.0)).w;
+    if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) z = gteEyePoint(m, a_position, false).z / u_gte_sat.x;
+    float ir = clamp((z - v_cue.x) / max(v_cue.y - v_cue.x, 1.0), 0.0, 1.0) * v_cue.z;
+    float w12 = floor(ir * 4096.0 + 0.02);
+    if (w12 > 0.0) {
+      vec3 near = mix(flat_rgba.rgb, flat_rgba.rgb * u_grade.rgb, u_grade.a);
+      vec3 c = floor(clamp(near, 0.0, 1.0) * 255.0 + 0.5);
+      vec3 f = floor(clamp(u_cue_far, 0.0, 1.0) * 255.0 + 0.5);
+      vec3 inner = floor((f - c) * 16.0 * w12 / 4096.0);
+      flat_rgba.rgb = clamp(floor((c * 16.0 + inner) / 16.0), 0.0, 255.0) / 255.0;
+    }
+    v_cued = 1;
+  }
   bool seatedCorner = false;
+  bool groundCell = a_ground_ref_xz.xyz != vec3(0.0);
+  v_prim_n = 0;
+  if (u_psx.z >= 1.5) primCornerStage(u_mvp * model, groundCell);
   if (u_psx.z >= 0.5) {
     if (gl_Position.w > 0.0 || primReachesFront(u_mvp * model)) {
       seatedCorner = gl_Position.w <= 0.0 && u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0;
-      gl_Position = gteSaturateClip(gl_Position);
+      if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) {
+        /* The GTE's point of the unbent vertex, then the bend's whole rows. */
+        vec3 p = vec3(a_position.x, a_position.y - (groundCell ? GROUND_SINK : 0.0), a_position.z);
+        vec3 e = gteEyePoint(u_mvp * model, p, groundCell);
+        gl_Position = gteSaturateClip(gl_Position, e);
+        gl_Position.y -= overworldCurveRows(e.z * (u_curve > 0.0 ? u_curve : 1.0) / u_gte_sat.x)
+          * (2.0 / 240.0) * gl_Position.w;
+      }
     }
     gl_Position = psxSnapClip(gl_Position, 320.0, 240.0);
   }
@@ -1081,6 +1275,10 @@ centroid in float v_affine_w;
 centroid in vec4 v_prim_bary_pw;
 flat in uvec2 v_cba_tsb;
 flat in vec4 v_cue;
+flat in vec4 v_corner_x;
+flat in vec4 v_corner_y;
+flat in int v_prim_n;
+flat in int v_cued;
 in float v_fog_t;
 /* The screen-linear UV and colour, recovered from their w-premultiplied
  * varyings at the top of main() (see the vertex shader). */
@@ -1165,8 +1363,7 @@ vec2 frag_top_px() {
 /* PSX 24-bit -> 15-bit ordered dither (opt-in; identity while u_psx.w is 0).
  * Twin of engine-render's psx_dither: the signed 4x4 PSX matrix is added to
  * each 8-bit component before the truncation to 5 bits, then expanded back
- * as (c5 << 3) | (c5 >> 2). Retail dithers shading arithmetic only, so the
- * textured blend pass (a raw texel) never calls this. */
+ * as (c5 << 3) | (c5 >> 2). */
 vec3 psx_dither(vec3 rgb) {
   if (u_psx.w < 0.5) return rgb;
   float dm[16] = float[16](${PSX_DITHER_MATRIX.map(glslFloat).join(', ')});
@@ -1174,9 +1371,68 @@ vec3 psx_dither(vec3 rgb) {
   int xi = int(f.x) & 3;
   int yi = int(f.y) & 3;
   float d = dm[yi * 4 + xi];
-  vec3 c8 = clamp(rgb * 255.0 + d, 0.0, 255.0);
+  /* A byte over 255 reads back a hair under itself (native's psx_dither). */
+  vec3 c8 = clamp(floor(rgb * 255.0 + 0.01) + d, 0.0, 255.0);
   vec3 c5 = floor(c8 / 8.0);
   return (c5 * 8.0 + floor(c5 / 4.0)) / 255.0;
+}
+
+/* One framebuffer write in PSX mode: through the dither while the draw mode's
+ * bit is up, plain truncation while it is down (engine-render's psx_write5). */
+vec3 psx_write5(vec3 rgb, bool dithered) {
+  if (u_psx.z < 0.5) return rgb;
+  if (dithered && u_psx.w >= 0.5) return psx_dither(rgb);
+  vec3 c5 = floor(clamp(rgb, 0.0, 1.0) * 255.0 / 8.0 + 0.001);
+  return (c5 * 8.0 + floor(c5 / 4.0)) / 255.0;
+}
+
+/* The GPU's own interpolation of a primitive's UV and colour, in integers -
+ * the twin of engine-render's PSX_INTERP_WGSL (its console arm). The flat
+ * corners are whole stage pixels, the corner values whole bytes that the
+ * varying extrapolates back to exactly, and the gradients are the GPU's
+ * truncated q12 quotients stepped from the corner it starts at. */
+struct PrimTri { ivec3 x; ivec3 y; };
+
+vec2 primHostPoint() {
+  vec2 p = floor(frag_top_px());
+  return vec2(p.x, p.y + (u_flip_y != 0 ? 0.0 : ${glslFloat(PSX_NATIVE_TIE_ROWS)}));
+}
+
+PrimTri primTriAt(vec2 host) {
+  ivec4 x = ivec4(v_corner_x), y = ivec4(v_corner_y);
+  if (v_prim_n >= 4) {
+    vec2 e = vec2(v_corner_x.z - v_corner_x.y, v_corner_y.z - v_corner_y.y);
+    float here = e.x * (host.y - v_corner_y.y) - e.y * (host.x - v_corner_x.y);
+    float apex = e.x * (v_corner_y.x - v_corner_y.y) - e.y * (v_corner_x.x - v_corner_x.y);
+    float far = e.x * (v_corner_y.w - v_corner_y.y) - e.y * (v_corner_x.w - v_corner_x.y);
+    if (here * apex < 0.0 || (apex == 0.0 && far != 0.0)) return PrimTri(x.yzw, y.yzw);
+  }
+  return PrimTri(x.xyz, y.xyz);
+}
+
+/* Whether a quad's halves face opposite ways on screen: retail links the
+ * whole packet when either faces the eye (engine-render's quad_folded). */
+bool quadFolded() {
+  if (v_prim_n < 4) return false;
+  vec4 x = v_corner_x, y = v_corner_y;
+  float a = (x.y - x.x) * (y.z - y.x) - (x.z - x.x) * (y.y - y.x);
+  float b = (x.w - x.y) * (y.z - y.y) - (x.z - x.y) * (y.w - y.y);
+  return a * b < 0.0;
+}
+
+/* v at the pixel (bytes), dx / dy its steps per stage column and row. */
+int gpuInterp(PrimTri t, float v, float dx, float dy, vec2 host) {
+  vec3 c = v + dx * (vec3(t.x) - host.x) + dy * (vec3(t.y) - host.y);
+  ivec3 a = clamp(ivec3(floor(c + 0.5)), ivec3(0), ivec3(255));
+  ivec2 p = ivec2(floor(host));
+  int den = (t.x.y - t.x.x) * (t.y.z - t.y.y) - (t.x.z - t.x.y) * (t.y.y - t.y.x);
+  int k = 0;
+  if (t.x.y <= t.x.x) k = t.x.z <= t.x.y ? 2 : 1;
+  else if (t.x.z < t.x.x) k = 2;
+  if (den == 0) return a[k];
+  int gx = ((a.y - a.x) * (t.y.z - t.y.y) - (a.z - a.y) * (t.y.y - t.y.x)) * 4096 / den;
+  int gy = ((t.x.y - t.x.x) * (a.z - a.y) - (t.x.z - t.x.y) * (a.y - a.x)) * 4096 / den;
+  return (a[k] * 4096 + 2048 + gx * (p.x - t.x[k]) + gy * (p.y - t.y[k])) >> 12;
 }
 
 /* The textured blend pass's foreground truncated to its 5-bit channel, as
@@ -1719,7 +1975,28 @@ void main() {
   v_uv = psxSampleUv(v_uv, uv_dy, v_prim_bary, bary_dy);
   v_flat_rgba = v_flat_rgba_pw / v_affine_w;
   /* The Gouraud colour at the pixel, not at the tie nudge's sub-row. */
-  if (u_psx.z >= 1.5 && u_flip_y == 0) v_flat_rgba += dFdy(v_flat_rgba) * ${glslFloat(PSX_NATIVE_TIE_ROWS)};
+  vec4 rgba_dx = dFdx(v_flat_rgba), rgba_dy = dFdy(v_flat_rgba);
+  /* One colour on every corner, past the rounding noise a constant
+   * interpolates with (engine-render's pcsx_flat_shaded). */
+  bool fill_flat = all(lessThan(fwidth(v_flat_rgba).rgb * 255.0, vec3(1.0 / 1024.0)));
+  if (u_psx.z >= 1.5 && v_prim_n >= 3) {
+    /* The GPU's own texel and colour byte at this pixel. GL's rows run up
+     * except in a flipped pass. */
+    float down = u_flip_y != 0 ? 1.0 : -1.0;
+    vec2 host = primHostPoint();
+    PrimTri tri = primTriAt(host);
+    if (u_tex_filter == 0) {
+      v_uv = vec2(float(gpuInterp(tri, uv_raw.x, uv_dx.x, uv_dy.x * down, host) & 255),
+                  float(gpuInterp(tri, uv_raw.y, uv_dx.y, uv_dy.y * down, host) & 255)) + 0.5;
+    }
+    for (int i = 0; i < 3; i++) {
+      v_flat_rgba[i] = float(clamp(gpuInterp(tri, v_flat_rgba[i] * 255.0, rgba_dx[i] * 255.0,
+                                             rgba_dy[i] * 255.0 * down, host), 0, 255)) / 255.0;
+    }
+  } else if (u_psx.z >= 0.5) {
+    if (u_psx.z >= 1.5 && u_flip_y == 0) v_flat_rgba += rgba_dy * ${glslFloat(PSX_NATIVE_TIE_ROWS)};
+    v_flat_rgba.rgb = floor(clamp(v_flat_rgba.rgb, 0.0, 1.0) * 255.0 + 0.504) / 255.0;
+  }
   if (u_eclip_m.w > 0.5) {
     float ey = dot(u_eclip_m.xyz, v_obj_pos);
     if (ey < u_eclip_b.x || ey > u_eclip_b.y) discard;
@@ -1752,7 +2029,7 @@ void main() {
   /* Retail NCLIP: on this page's assembled chain the camera-facing (retail
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */
-  if (u_nclip_cull >= 2 && frontFacing()) discard;
+  if (u_nclip_cull >= 2 && frontFacing() && !quadFolded()) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so
    * both prim families fade; identity while u_occl_focus.w is zero; actor
@@ -1802,6 +2079,10 @@ void main() {
      * its colour word), the screen tint is the whole-pixel term and the cue
      * ramp is inert. Byte-for-byte the native COLOR_MESH shader's arm. */
     bool flat_palette = u_palette.w > 0.5;
+    /* The GPU dithers a Gouraud fill and truncates a flat one; the packet kind
+     * is TSB bit 12 on an untextured prim (BLEND_GOURAUD_BIT), else the
+     * colour's own change across the fragment's quad. */
+    bool fill_dithers = (tsb & 0x1000u) != 0u || !fill_flat;
     vec3 flat_base = v_flat_rgba.rgb;
     if (flat_palette) {
       flat_base = prologue_sepia_word(max(flat_base.r, max(flat_base.g, flat_base.b)));
@@ -1815,15 +2096,15 @@ void main() {
                           (tsb & 0x2000u) != 0u);
     vec3 flat_lit = apply_distance_fog(flat_base);
     if (flat_palette) {
-      emit(vec4(semi_out(psx_dither(flat_lit * u_palette.rgb)), 1.0));
+      emit(vec4(semi_out(psx_write5(flat_lit * u_palette.rgb, fill_dithers)), 1.0));
       return;
     }
-    flat_lit = grade_near(flat_lit);
+    if (v_cued == 0) flat_lit = grade_near(flat_lit);
     /* An untextured prim's colour is shading arithmetic in both passes, so
      * it dithers in both (native COLOR_MESH fs_main and blend_pass_color). */
-    float flat_ir0 = cue_ir0(v_view_z);
+    float flat_ir0 = v_cued != 0 ? 0.0 : cue_ir0(v_view_z);
     vec3 flat_cued = mix(flat_lit, dyn_far(u_cue_far), flat_ir0);
-    if (u_psx.w >= 0.5 && flat_ir0 > 0.0) {
+    if (u_psx.z >= 0.5 && flat_ir0 > 0.0) {
       /* The GTE's own precision, twin of engine-render's psx_fill_cue_gte. */
       vec3 c = floor(flat_lit * 255.0 + 0.5);
       vec3 f = floor(clamp(dyn_far(u_cue_far), 0.0, 1.0) * 255.0 + 0.5);
@@ -1831,7 +2112,7 @@ void main() {
       vec3 inner = floor((f - c) * 16.0 * w / 4096.0);
       flat_cued = clamp(floor((c * 16.0 + inner) / 16.0) / 255.0, 0.0, 1.0);
     }
-    emit(vec4(semi_out(psx_dither(flat_cued)), 1.0));
+    emit(vec4(semi_out(psx_write5(flat_cued, fill_dithers)), 1.0));
     return;
   }
 
@@ -1944,7 +2225,9 @@ void main() {
    * (grade_near would double-grade), carries the global screen tint
    * whole-pixel, and holds the cue ramp inert. */
   float ir0 = palette_on ? 0.0 : cue_ir0(v_view_z);
-  if (ir0 > 0.0 && u_psx.w >= 0.5) {
+  if (v_cued != 0) {
+    /* The corners carry the cue already. */
+  } else if (ir0 > 0.0 && u_psx.z >= 0.5) {
     /* The GTE's own precision (twin of engine-render's psx_cue_colour_gte):
      * DPCS floors its sum, so any IR0 toward a darker far colour takes a
      * whole unit off - the battle backdrop's IR0 = 1 hands the GPU 0x7F for
@@ -1959,11 +2242,11 @@ void main() {
   }
   vec3 lit = clamp(color.rgb * prim_color * (255.0 / 128.0),
                    vec3(0.0), vec3(1.0));
-  /* A dithered opaque draw blends at the GPU's precision: the 5-bit texel
-   * times the colour byte, (t5 * c8) >> 4, which the dither then cuts. Twin
+  /* PSX mode blends at the GPU's precision: the 5-bit texel times the colour
+   * byte, (t5 * c8) >> 4, which the write then cuts (psx_write5). Twin
    * of engine-render's psx_modulate_gpu: the display expansion of the texel
    * (t5 * 255 / 31) reads every modulated texel up to 2.8% too bright. */
-  if (u_psx.w >= 0.5 && u_semi_pass != 1) {
+  if (u_psx.z >= 0.5) {
     vec3 t5 = floor(clamp(color.rgb, 0.0, 1.0) * 31.0 + 0.5);
     lit = min(floor(t5 * floor(prim_color * 255.0 + 0.5) / 16.0), vec3(255.0)) / 255.0;
   }
@@ -1990,10 +2273,14 @@ void main() {
     return;
   }
 
-  /* 15-bit dither on the opaque pass only: the textured blend pass's
-   * foreground is a raw texel, which retail never dithers, read by the
-   * blend equation as a truncated 5-bit channel. */
-  emit(vec4(u_semi_pass == 1 ? semi_out(psx_blend_foreground(lit)) : psx_dither(lit), 1.0));
+  /* PSX mode cuts the texture-blended value to 5 bits, dithered or not, on
+   * the opaque pass and ahead of the blend equation alike. Off it the blend
+   * pass keeps its truncated foreground. */
+  if (u_psx.z >= 0.5) {
+    emit(vec4(u_semi_pass == 1 ? semi_out(psx_write5(lit, true)) : psx_write5(lit, true), 1.0));
+    return;
+  }
+  emit(vec4(u_semi_pass == 1 ? semi_out(psx_blend_foreground(lit)) : lit, 1.0));
 }
 `;
 

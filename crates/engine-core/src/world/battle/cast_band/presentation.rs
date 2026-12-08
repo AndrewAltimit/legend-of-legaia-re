@@ -113,6 +113,9 @@ const MESSAGE_BAR_BODIES_PORTED_BY_HAND: [(u32, u32); 2] = [
     (956, PARALYZING_WAVE_TICK),
 ];
 
+/// PROT 0955's "froze with fear." line, whose name escape arm 0 patches.
+const TERROR_SCREAM_LINE: (u32, u32) = (955, 0x801F_9AD0);
+
 /// PROT 0956's `0x75` tick body.
 pub(in crate::world::battle::cast_band) const PARALYZING_WAVE_TICK: u32 = 0x801F_69D8;
 /// The `+0x16E` bit PROT 0956's arm 2 marks its victim with (`0x801F6FC0`).
@@ -174,7 +177,12 @@ impl World {
             }
             self.fire_arm_calls(&pres, entry, body, phase_in, phase_out, finished);
         }
-        self.casting.finish_cast_wash_tick();
+        let rest = if phase_out != phase_in || finished {
+            self.casting.module_cam.countdown.1
+        } else {
+            0
+        };
+        self.casting.finish_cast_wash_tick(rest);
     }
 
     /// One arm's calls for this tick ([`Self::fire_cast_presentation`]).
@@ -404,7 +412,13 @@ impl World {
                     // seated straight through `FUN_80021B04` is in no pool
                     // word and lives on (PROT 0930's arm-9 record
                     // `0x801F8F44`, parked in its own image).
-                    let pooled = pres.pool_records();
+                    // A part stager's seats are pool seats too where it goes
+                    // through the wrapper: Terra's rays outlived arm `0xB`'s
+                    // flush (`0x801F78CC`) into the sweep's shot.
+                    let mut pooled = pres.pool_records();
+                    pooled.extend(
+                        legaia_engine_cast::cast_module_ticks::creature_stager_pool_records(entry),
+                    );
                     if let Some(scene) = self.casting.active_summon.as_mut() {
                         for part in &mut scene.parts {
                             if part.tag.is_some_and(|t| pooled.contains(&t)) {
@@ -524,7 +538,14 @@ impl World {
                     field,
                     store: Some(WashStore::Add(d)),
                     ..
-                } if each => {
+                } if each
+                    // PROT 0931's epilogue walks the alpha both ways on a
+                    // module word (`World::pulse_jedo_wash`).
+                    && !(entry == 931
+                        && field == 0x27A
+                        && legaia_engine_cast::cast_module_camera::JEDO_PULSE_PHASES
+                            .contains(&phase_out)) =>
+                {
                     let bound = sites.iter().find_map(|c| match c.call {
                         PresentationCall::WashField {
                             field: f,
@@ -761,7 +782,7 @@ impl World {
     ///
     /// REF: FUN_8003CA78, FUN_8003CAC4
     pub(crate) fn raise_composed_message_bar(&mut self, entry: u32, va: u32, subject: Option<u8>) {
-        let Some(raw) = self
+        let Some(mut raw) = self
             .casting
             .effect_pool
             .as_ref()
@@ -771,6 +792,19 @@ impl World {
         else {
             return;
         };
+        // Terror Scream's one line names its victim by a store: arm 0 finds
+        // the `0xC1` escape (`FUN_8003CBF8`) and writes the victim's character
+        // id less one behind it (`0x801F7860..0x801F7898`). The image's own
+        // operand is `0`, Vahn.
+        if (entry, va) == TERROR_SCREAM_LINE
+            && let Some(victim) = self
+                .actors
+                .get(usize::from(self.battle_ctx.active_actor))
+                .map(|a| a.battle.active_target)
+                .filter(|&v| v < self.party.party_count)
+        {
+            patch_name_escape(&mut raw, self.party_roster_slot(usize::from(victim)) as u8);
+        }
         let text = self.expand_name_escapes(&raw);
         self.battle_ctx.message_id = legaia_overlay_images::cast_presentation::MESSAGE_BAR_ELEMENT;
         self.battle.steal_caption = Some(legaia_engine_battle::battle_steal::StealCaption {
@@ -809,9 +843,28 @@ fn wash_add(field: u16, v: i32, d: i32, bound: Option<i32>) -> i32 {
     }
 }
 
+/// Write `member` behind a line's first `0xC1` name escape.
+fn patch_name_escape(line: &mut [u8], member: u8) {
+    if let Some(at) = line.iter().position(|&b| b == 0xC1)
+        && let Some(operand) = line.get_mut(at + 1)
+    {
+        *operand = member;
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::wash_add;
+    use super::{patch_name_escape, wash_add};
+
+    #[test]
+    fn a_name_escape_takes_the_victim() {
+        let mut line = *b"\xC1\x00 x";
+        patch_name_escape(&mut line, 2);
+        assert_eq!(&line, b"\xC1\x02 x");
+        let mut cut = *b"x\xC1";
+        patch_name_escape(&mut cut, 2);
+        assert_eq!(&cut, b"x\xC1");
+    }
 
     #[test]
     fn ramps_hold_at_their_bound() {

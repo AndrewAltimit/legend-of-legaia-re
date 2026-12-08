@@ -277,7 +277,18 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
                 _ => None,
             }
         });
-        let want = if let Some(item) = race_item {
+        let duel = duel_choice(w, false);
+        let want = if let Some(act) = duel {
+            match act {
+                DuelAct::Item(POINT_CARD_ID) => Some((POINT_CARD_ID, ANY_TARGET)),
+                DuelAct::Item(id)
+                    if (0..menu.filtered_items.len()).any(|i| listed(i) == Some(id)) =>
+                {
+                    Some((id, actor))
+                }
+                _ => None,
+            }
+        } else if let Some(item) = race_item {
             wanted_cure_item(w, (0..menu.filtered_items.len()).filter_map(listed))
                 .or(heal_want)
                 .or(item)
@@ -537,6 +548,18 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
             {
                 PadButton::Down.mask()
             }
+            // A Delilas duel: the planner's turn ([`duel_choice`]).
+            CommandPhase::Menu { .. } if lesson.is_none() && delilas_duel(w) => {
+                let no_item = NO_ITEM.with(|n| n.borrow().contains(&(cmd.actor, party_hp_key(w))));
+                let act = duel_choice(w, refused()).unwrap_or(DuelAct::Swing);
+                trace_duel(w, act);
+                match act {
+                    DuelAct::Stance => PadButton::Down.mask(),
+                    DuelAct::Item(_) if !no_item => PadButton::Up.mask(),
+                    DuelAct::Cast(_) if !refused() => ask_magic(),
+                    _ => PadButton::Left.mask(),
+                }
+            }
             // The finishing blow: damage ahead of every heal, item and
             // stance - a spell when that is what the count rests on.
             // A member with every limb rotted has no such swing: the ring refuses
@@ -577,15 +600,6 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
                     _ => PadButton::Left.mask(),
                 }
             }
-            // A Delilas special is due this round: the stance ahead of any
-            // heal. Unguarded it outweighs the member's whole bar, so a heal
-            // spent on this round is spent on a member about to drop; guarded
-            // it costs about a quarter.
-            CommandPhase::Menu { .. }
-                if lesson.is_none() && solo_duel(w) && delilas_special_due(w) =>
-            {
-                PadButton::Down.mask()
-            }
             // The evolved Cort has charged: its party-wide cast lands this
             // round, and the stance halves it.
             CommandPhase::Menu { .. } if lesson.is_none() && wants_cort_guard(w, cmd.actor) => {
@@ -614,10 +628,7 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
                 PadButton::Down.mask()
             }
             CommandPhase::Menu { .. }
-                if lesson.is_none()
-                    && heal()
-                    && !duel_stalled(w)
-                    && !heal_delegated(w, cmd.actor) =>
+                if lesson.is_none() && heal() && !heal_delegated(w, cmd.actor) =>
             {
                 PadButton::Up.mask()
             }
@@ -641,6 +652,10 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
             // Behind a Mystic Shield a plain string deals nothing: the stance,
             // until the gauge pays for the Miracle Art.
             CommandPhase::Menu { .. } if lesson.is_none() && wants_miracle_stance(w, cmd.actor) => {
+                PadButton::Down.mask()
+            }
+            // Short of the pool for the Miracle Art: the stance that buys it.
+            CommandPhase::Menu { .. } if lesson.is_none() && charges_miracle(w, cmd.actor) => {
                 PadButton::Down.mask()
             }
             // A ring that answers Magic by reopening itself (a fight whose
@@ -924,7 +939,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
     NO_HEAL_SPELL.with(|n| n.borrow_mut().clear());
     MAGIC_REFUSED.with(|n| n.borrow_mut().clear());
     DUEL_SPIRIT_ROUND.with(|d| d.set(None));
-    DUEL_DENT.with(|d| d.set(None));
+    duel_reset();
     BIGGEST_HIT.with(|b| b.set(0));
     ROUND_LOSS.with(|r| r.set([0; 3]));
     ROUND_HISTORY.with(|h| h.borrow_mut().clear());
@@ -1022,6 +1037,22 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             .filter_map(|id| Some((id, w.tables.monster_catalog.get(id)?.swing_class)))
             .collect();
         eprintln!("    [party] foe swing classes {classes:?}");
+        let b = &w.battle;
+        for (i, a) in w.actors.iter().enumerate().take(b.attack.len()) {
+            let Some(id) = a.battle_monster_id else {
+                continue;
+            };
+            eprintln!(
+                "    [foe] seat {i} monster {id} agl {} atk {} udf/ldf {:?} spd {} int {} hp {} mp {}",
+                a.battle.agl,
+                b.attack[i],
+                b.defense_split[i],
+                b.speed[i],
+                b.accuracy[i],
+                a.battle.hp,
+                a.battle.mp
+            );
+        }
     }
     let trace_hits = trace && std::env::var_os("LEGAIA_FGL_TRACE_HITS").is_some();
     let hp_all = |s: &NativeSession| -> Vec<u16> {
@@ -1127,6 +1158,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             for (i, p) in w.battle.round_flow.pending.iter().enumerate().take(3) {
                 if let Some(p) = p {
                     act_kind[i] = dealt_kind(p);
+                    duel_commit(w, p);
                     act_seq[i] = match p {
                         legaia_engine_battle_loop::round_flow::PendingPartyAction::Art {
                             sequence,
@@ -1204,6 +1236,11 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             }
         }
         if window && !was_window {
+            duel_round(
+                &session.host.world,
+                guarded[0],
+                run.first().copied().unwrap_or(0),
+            );
             flush(&mut acting, &act_race, &act_seq, foe_now == 0);
             // A cast that spent its MP and took nothing off the foes is a
             // measured zero, not an unmeasured spell.

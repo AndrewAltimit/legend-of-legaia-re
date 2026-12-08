@@ -296,7 +296,9 @@ impl World {
         if p.camera_reset {
             self.battle_ctx.camera_variant = 0;
             if let Some(cam) = self.battle.camera.as_mut() {
-                cam.set_action_yaw_base(0);
+                // The pass has drifted the counter already: a recording reads
+                // `0` on arm 10's pass and `4` on the next.
+                cam.set_action_yaw_base_after_drift(0);
             }
         }
         match p.prompt {
@@ -369,13 +371,7 @@ impl World {
         let Some(a) = self.actors.get(usize::from(victim)) else {
             return true;
         };
-        let (udf, ldf) = self
-            .battle
-            .defense_split
-            .get(usize::from(victim))
-            .copied()
-            .flatten()
-            .unwrap_or((0, 0));
+        let mut stats = self.seat_stats(victim);
         let mut v = fd::FatalVictim {
             hp: a.battle.hp,
             max_hp: a.battle.max_hp,
@@ -384,12 +380,12 @@ impl World {
             hp_bar_delta: a.battle.hp_bar_pending,
             mp_readout: a.battle.last_mp_cost,
             status: self.raw_status_word(victim),
-            atk: a.battle.atk_working,
-            atk_base: a.battle.atk_base,
-            udf,
-            udf_base: udf,
-            ldf,
-            ldf_base: ldf,
+            atk: stats.atk.0,
+            atk_base: stats.atk.1,
+            udf: stats.udf.0,
+            udf_base: stats.udf.1,
+            ldf: stats.ldf.0,
+            ldf_base: stats.ldf.1,
         };
         let step = fd::apply_outcome_to(&mut v, outcome);
         if let Some(a) = self.actors.get_mut(usize::from(victim)) {
@@ -399,17 +395,14 @@ impl World {
             a.battle.mp_max = v.max_mp;
             a.battle.hp_bar_pending = v.hp_bar_delta;
             a.battle.last_mp_cost = v.mp_readout;
-            a.battle.atk_working = v.atk;
-            a.battle.atk_base = v.atk_base;
             if step.status_cleared {
                 a.battle.field_flags = 0;
             }
         }
-        if let Some(s) = self.battle.defense_split.get_mut(usize::from(victim))
-            && s.is_some()
-        {
-            *s = Some((v.udf, v.ldf));
-        }
+        stats.atk = (v.atk, v.atk_base);
+        stats.udf = (v.udf, v.udf_base);
+        stats.ldf = (v.ldf, v.ldf_base);
+        self.store_seat_stats(victim, stats);
         if step.status_cleared {
             self.battle.status_effects.cure_all(victim);
             // `0x801F80A0..0x801F8114`: a party victim's full heal reloads its

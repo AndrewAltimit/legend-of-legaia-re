@@ -460,6 +460,12 @@ pub struct BattleState {
     /// (`0x8004AF08..0x8004AF88`). A physical attack's clip names its move
     /// this way (Nighto's swing), with no spell queued.
     pub monster_move_label: Option<u8>,
+    /// The item id the name label was opened for: the Item band's `0x3C`
+    /// pass opens it (`FUN_801D8DE8(0x4C, 0)` at `0x801E3DC8`), so the pass
+    /// that seeds `0x3C` shows none, and it stands through the Done band's
+    /// `0x50` after `0x40` has zeroed the actor's category, until the
+    /// teardown wipes the list ([`Self::action_hud_wiped`]).
+    pub item_move_label: Option<u8>,
     /// The field-to-battle transition entity, live only while the encounter
     /// session sits in [`legaia_engine_battle::encounter::EncounterPhase::Transition`].
     /// `None` outside that window.
@@ -615,6 +621,17 @@ pub struct BattleState {
     /// band's own debit lands on the state's MP, wrap and all. `false` on
     /// every ordinary fight and on a still's mid-cast replay.
     pub seed_mp_unpaid: bool,
+    /// The category `+0x1DE` an [`Self::inflight_seed`] stands on its caster:
+    /// `1` reads the seed's id as an item, `4` takes the Spirit turn, anything
+    /// else casts it. A debug seam (`LEGAIA_DIAG_INFLIGHT_CATEGORY`).
+    pub inflight_category: u8,
+    /// The party's live AGL `+0x154` as the film's state holds it, seated with
+    /// the seed (`0` keeps the replay's). A Spirit turn the round before
+    /// leaves a member over its base, and the AP bar opens on this word.
+    pub inflight_agl: [u16; 3],
+    /// The camera variant the recording's action seed rolled, when the film
+    /// shows it (`BattleActionCtx::camera_variant_pin`).
+    pub inflight_variant: Option<u8>,
     /// Bit 0 of the creature seat's `+0x1DC` as the last cast left it: a
     /// stage bump made on seat 7 after its node was taken off, which no tick
     /// consumed. The seat installer `FUN_801F19EC` leaves the byte alone, so
@@ -986,6 +1003,11 @@ pub struct BattleState {
     /// (`World::tick_battle_camera_ghost`): once a pass, as the controller
     /// node runs it.
     pub ghost_pass_frame: Option<u64>,
+    /// The battle frame a successful escape was staged on, which raises the
+    /// survived bit `0x8007BD60 & 0x80`. From the next frame on every seat
+    /// past the party is off the stage (`FUN_80047430`, `0x80047484..
+    /// 0x800474C0`).
+    pub flee_frame: Option<u64>,
     /// The battle frame the separation pass last ran on
     /// (`World::tick_battle_separation`): retail runs it once a battle
     /// frame, so a per-vsync replay runs it on the frame's first tick.
@@ -1080,6 +1102,16 @@ pub struct BattleState {
     /// while `WorldToggles::battle_gpu_cost_step` is up. `None` before the
     /// first such frame.
     pub drawn_table_cost: Option<u16>,
+    /// [`Self::drawn_table_cost`] as the last priced pass found it: the table
+    /// a pass waits on. The census prices a pass on the frame drawn last, so
+    /// the table the GPU was drawing while that frame was built is the one
+    /// before it.
+    pub waited_table_cost: Option<u16>,
+    /// Words of the table the last priced pass's census counted: the one the
+    /// next pass's window opens on (`grounded_cost::table_words`).
+    pub waited_table_words: u32,
+    /// The last priced pass's CPU share of its cost, the GPU's wait out.
+    pub frame_cpu_cost: u16,
     /// The polygons the table the host drew last links
     /// (`World::note_drawn_polys`), which a pass prices its work from while
     /// `WorldToggles::battle_poly_frame_cost` is up. `None` before the first
@@ -1200,6 +1232,13 @@ pub struct BattleState {
     /// The retail frame time (hblanks) the step track names for the frame
     /// [`Self::pending_frame_step`] opens, handed on with it.
     pub pending_frame_cost: Option<u16>,
+    /// The census's price of the last closed pass's own work, in hblanks,
+    /// whatever table its step came from.
+    pub pass_own_work: Option<u16>,
+    /// Vsyncs the fight's passes have needed past their steps
+    /// (`World::close_pass_frame_cost`), for a drive read that is timed on
+    /// the wall clock.
+    pub late_vsyncs: u64,
     /// The retail frame time (hblanks) of the battle frame in flight, off a
     /// film's step track: where retail's drain keys the frame's ring cues. A
     /// harness seat.
@@ -1207,6 +1246,10 @@ pub struct BattleState {
     /// A film's retail `rand()` word per battle frame (`RetailRandTrack`): a
     /// harness seat the frame driver's pass seats ahead of its draws.
     pub retail_rand_track: Option<crate::frame_clock::RetailRandTrack>,
+    /// The `rand()` word the newest pass opened on, ahead of the frame
+    /// driver's own draw. Read by the film recorder only: with the word the
+    /// pass left it says how many draws the pass made.
+    pub pass_rand_in: u32,
     /// What the effect walker's branches cost the newest census-priced pass,
     /// in hblanks (`frame_clock::effect_walk_cost`): a diagnostic the
     /// cast-sequence recorder logs (`walk`).
@@ -1278,6 +1321,14 @@ pub struct BattleState {
     /// draws, so on the battle frame cadence the mode tick leaves its sweeps
     /// to the anim pass's draw preamble.
     pub walker_sweeps_owed: u8,
+    /// The sweeps the last anim pass's walker made.
+    pub walker_pass_sweeps: u8,
+    /// The last anim pass's walker draws: the stream ahead of them, behind
+    /// them, and the child slots they mirrored. The part tick runs behind the
+    /// walker here and ahead of it in retail (`FUN_8002519C`'s tick walk, then
+    /// `jal 0x801E0080` in the draw), so a stager that draws takes these words
+    /// first and the walker's are dealt again (`World::tick_summon`).
+    pub walker_mirror_deal: Option<(u32, u32, Vec<u8>)>,
     /// Whether this tick's battle pass reached the anim tick's slot (its
     /// root motion and hit walk), which on retail's cadence run after the
     /// pass (`World::tick_battle_anim_pass`).
@@ -1434,6 +1485,14 @@ pub struct BattleState {
     /// ([`crate::frame_clock::intro_completion_frame_cost`]). `None` when no
     /// priced intro led into the fight.
     pub opening_first_step: Option<u8>,
+    /// Vsyncs left of the battle load's hold in force: no pass runs and the
+    /// screen stays on the frame ahead of it
+    /// (`legaia_engine_battle_vm::battle_load`). `0` with the port's instant
+    /// loads.
+    pub load_hold: u16,
+    /// The sweep passes left up to the stage loader's, and the hold that pass
+    /// takes.
+    pub loader_pass: Option<(u8, u16)>,
     /// The player's **Auto** attack: the per-fighter flag, the round-start
     /// pool-arm queues and their disc inputs
     /// ([`crate::auto_combo::AutoComboState`]).
@@ -1678,6 +1737,13 @@ pub struct BattleState {
     /// `World::tick_battle_ambient`; hosts read it through
     /// `World::battle_ambient_base`.
     pub ambient_stored: [u8; 3],
+    /// The close-up latch `ctx[+0x243]` the next ambient pass reads, where a
+    /// clip committed inside the module pass ahead of it. Retail's frame runs
+    /// the module, then the ambient pass, then the node ticks that commit
+    /// (`0x801F7678`, `0x8005059C`, `0x8004E240` in a store trace of Curse
+    /// All's arm 0), so the pass a stage is made on still reads the latch the
+    /// clip before it left.
+    pub ambient_latch_hold: Option<u8>,
     /// The backdrop pair's depth-cue weight `+0x78` (`ctx + 0x106C` /
     /// `+0x1070`, driven in lockstep), `0x1000` = full: ramped by
     /// `World::tick_battle_ambient` through
@@ -1829,6 +1895,9 @@ pub struct BattleState {
     /// pass hands the next one on as the step of the frame it opens. A
     /// harness seat, never in play.
     pub capture_walk_steps: std::collections::VecDeque<u8>,
+    /// Whether a replayed summon's band has taken its capture's pass steps
+    /// ([`Self::capture_walk_steps`], `World::seat_capture_band_steps`).
+    pub capture_band_seated: bool,
 }
 
 /// [`BattleState::capture_approach_yaw`]: where a driven monster-melee
@@ -2057,6 +2126,16 @@ pub struct ClipRibbon {
 }
 
 impl BattleState {
+    /// Whether `state` is the action state a film of the seeded action opens
+    /// on: the Spirit band's `0x46` for a Spirit turn, else the cast begin
+    /// `0x28` or the item / heal flow's `0x3C`.
+    pub fn film_begins_on(&self, state: u8) -> bool {
+        match self.inflight_category {
+            4 => state == 0x46,
+            _ => matches!(state, 0x28 | 0x3C),
+        }
+    }
+
     pub fn new() -> Self {
         Self {
             map_id: 0,
@@ -2110,6 +2189,7 @@ impl BattleState {
             art_turn_spirit: 0,
             move_label_closed: false,
             monster_move_label: None,
+            item_move_label: None,
             player_driven: false,
             command: None,
             item_menu: None,
@@ -2130,6 +2210,9 @@ impl BattleState {
             art_seed_ra_seru: false,
             forced_monster_cast: None,
             seed_mp_unpaid: false,
+            inflight_category: 2,
+            inflight_agl: [0; 3],
+            inflight_variant: None,
             creature_seat_restage: false,
             summon_seat_seed: None,
             forced_monster_target: None,
@@ -2193,6 +2276,7 @@ impl BattleState {
             backdrop_slot_1_yaw: 0,
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
+            flee_frame: None,
             separation_frame: None,
             separation_tint_zero: [false; 7],
             separation_nudges: Vec::new(),
@@ -2211,6 +2295,9 @@ impl BattleState {
             film_cost_ring: None,
             frame_cost_step: crate::frame_clock::DEFAULT_BATTLE_FRAME_STEP,
             drawn_table_cost: None,
+            waited_table_cost: None,
+            waited_table_words: 0,
+            frame_cpu_cost: 0,
             frame_cost_state: None,
             frame_work: 0,
             drawn_polys: None,
@@ -2237,8 +2324,11 @@ impl BattleState {
             pending_frame_step_from: 0,
             retail_step_track: None,
             pending_frame_cost: None,
+            pass_own_work: None,
+            late_vsyncs: 0,
             retail_frame_cost: None,
             retail_rand_track: None,
+            pass_rand_in: 0,
             effect_walk_cost: 0,
             death_game_deal_seat: None,
             capture_read_until: 0,
@@ -2258,6 +2348,8 @@ impl BattleState {
             summon_fx_pass_frame: None,
             anim_pass_vsyncs: 1,
             walker_sweeps_owed: 0,
+            walker_pass_sweeps: 0,
+            walker_mirror_deal: None,
             anim_slot_reached: false,
             cast_tick_due: false,
             draw_spawns: Vec::new(),
@@ -2287,6 +2379,8 @@ impl BattleState {
             entry_load_draws: None,
             intro_completion_style: None,
             opening_first_step: None,
+            load_hold: 0,
+            loader_pass: None,
             auto_combo: Default::default(),
             camera: None,
             tutorial: None,
@@ -2318,6 +2412,7 @@ impl BattleState {
             flight_ribbon_links: [0.0; 16],
             move_fx_streak_quads: None,
             burn_emit_accum: 0,
+            ambient_latch_hold: None,
             ambient_stored: legaia_engine_battle_vm::battle_ground_grid::GRID_FAR_BASE_NEUTRAL,
             backdrop_cue: 0,
             ground_grid_drawn: true,
@@ -2340,6 +2435,7 @@ impl BattleState {
             capture_approach_yaw: None,
             capture_approach_due: false,
             capture_walk_steps: std::collections::VecDeque::new(),
+            capture_band_seated: false,
         }
     }
 

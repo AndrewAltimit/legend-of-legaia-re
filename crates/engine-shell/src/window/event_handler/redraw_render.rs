@@ -259,7 +259,7 @@ impl PlayWindowApp {
         let fx_cam = fx.fx_cam;
         // Where the effect draws start on each pass, for the primitive census.
         let fx_start = (draws.len(), color_draws.len());
-        fx.push_draws(
+        let shadow_draws = fx.push_draws(
             &mut draws,
             &mut nclip_marks,
             &mut color_draws,
@@ -347,6 +347,27 @@ impl PlayWindowApp {
                 color_order: color_order_marks,
             },
         );
+        if r.link_entries_active() {
+            use legaia_engine_field::camera_frame::BattleLinkClass as Link;
+            let stage = r.occlusion_env_draws();
+            let rank = |i: usize, stage: usize, fx: usize| {
+                (if i < stage {
+                    Link::Stage
+                } else if i < fx {
+                    Link::Body
+                } else {
+                    Link::Effect
+                }) as u32
+            };
+            let mut textured: Vec<u32> = (0..draws.len())
+                .map(|i| rank(i, stage.0, fx_start.0))
+                .collect();
+            textured[shadow_draws].fill(Link::Body as u32);
+            let color = (0..color_draws.len())
+                .map(|i| rank(i, stage.1, fx_start.1))
+                .collect();
+            r.set_draw_link_rank(textured, color);
+        }
         let scene = RenderScene {
             vram,
             draws: &draws,
@@ -414,6 +435,9 @@ impl PlayWindowApp {
             );
         }
         if let Some(c) = gpu_cost.as_mut() {
+            if self.session.host.world.mode == SceneMode::Battle {
+                c.add_battle_clear();
+            }
             super::redraw_gpu_cost::price_screen_prims(c, &screen_prims);
             super::redraw_gpu_cost::price_screen_prims(c, &light_prims);
         }

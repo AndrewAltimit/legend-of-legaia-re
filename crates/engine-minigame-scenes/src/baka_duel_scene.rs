@@ -46,7 +46,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation};
+use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation, camera_rotation_inverse};
 use legaia_engine_minigames::baka_fighter::BakaFight;
 use legaia_minigame_formats::baka_opponents as bo;
 
@@ -378,6 +378,8 @@ pub struct BakaDuelScene {
     floor: Range<usize>,
     /// The epilogue's warm floor glow at the focus (`FUN_801D6BB8` mode `1`).
     glow: Range<usize>,
+    /// PSX mode's placement through this frame's camera.
+    gte: Option<legaia_render_kernels::gte::ActorGtePlace>,
     /// Each fighter's drop shadow (`FUN_801D6BB8` mode `0`).
     shadows: [Range<usize>; 2],
     walls: Vec<(Range<usize>, StagePlacement)>,
@@ -424,6 +426,7 @@ impl BakaDuelScene {
             lineup: Vec::new(),
             floor: 0..0,
             glow: 0..0,
+            gte: None,
             shadows: [0..0, 0..0],
             walls: Vec::new(),
             impact_sprites: Vec::new(),
@@ -745,6 +748,8 @@ impl BakaDuelScene {
     pub fn pose(&mut self, assets: &BakaDuelAssets, fight: &BakaFight) {
         let state = fight.cabinet().state();
         let arena = legaia_engine_minigames::baka_cabinet::draws_arena(state);
+        self.gte = legaia_engine_camera::psx_camera::fixed_point()
+            .then(|| legaia_render_kernels::gte::ActorGtePlace::new(&fight.duel_camera().view()));
         let floor = self.floor.clone();
         if arena {
             self.positions[floor.clone()].copy_from_slice(&self.base[floor.clone()]);
@@ -799,8 +804,16 @@ impl BakaDuelScene {
         for i in 0..self.walls.len() {
             let (range, (pos, yaw)) = self.walls[i].clone();
             if arena {
-                let (base, out) = (&self.base[range.clone()], &mut self.positions[range]);
-                place_stage_model(&camera, pos, yaw, base, out);
+                let (base, out) = (
+                    &self.base[range.clone()],
+                    &mut self.positions[range.clone()],
+                );
+                if place_stage_model(&camera, pos, yaw, base, out)
+                    && let Some(g) = &self.gte
+                {
+                    g.place_model(pos, yaw, base, out);
+                }
+                self.raise_wall_cue(range);
             } else {
                 self.collapse(range);
             }
@@ -904,6 +917,14 @@ impl BakaDuelScene {
     /// pulled toward the `eye` instead ([`GLOW_EYE_PULL`] of its distance),
     /// along its own ray, so its screen position is unchanged.
     fn place_glow(&mut self, point: [f32; 3], eye: [f32; 3]) {
+        if let Some(g) = &self.gte {
+            let bone = g.bones_at(point, [0; 3], 1.0, &[([0; 3], [0; 3])])[0];
+            for i in self.glow.clone() {
+                let v = self.base[i].map(|c| c.round() as i16);
+                self.positions[i] = g.world_pulled(&bone, v, GLOW_EYE_PULL);
+            }
+            return;
+        }
         for i in self.glow.clone() {
             let b = self.base[i];
             let p = [b[0] + point[0], b[1] + point[1], b[2] + point[2]];
@@ -962,8 +983,23 @@ impl BakaDuelScene {
         floor: Range<usize>,
     ) {
         let mut changed = false;
+        // PSX mode: the emitter's own point, whose depth is the cue's `SZ`.
+        let ground = self.gte.map(|g| {
+            let view = camera.view();
+            (
+                g,
+                legaia_render_kernels::gte::GteDrawCamera::from_field_view(&view, 1.0),
+            )
+        });
         for i in floor {
-            let c = floor_cue_colour(camera.eye_depth(self.base[i]).max(0.0) as i32);
+            let c = match &ground {
+                Some((g, cam)) => {
+                    let e = cam.ground_eye_point(self.base[i].map(|c| c.round() as i16));
+                    self.positions[i] = g.world_of_eye(e);
+                    floor_cue_colour(e[2].clamp(0, 0xFFFF))
+                }
+                None => floor_cue_colour(camera.eye_depth(self.base[i]).max(0.0) as i32),
+            };
             let rgb = [c, c, c];
             if self.colors[i] != rgb {
                 self.colors[i] = rgb;
@@ -1054,18 +1090,47 @@ impl BakaDuelScene {
                 }
             }
         }
-        self.pose_cameo(assets, fight, &view, &r);
+        self.pose_cameo(assets, fight, &view);
         self.pose_clear_fighter(assets, fight);
         for i in 0..self.walls.len() {
             let (range, (pos, yaw)) = self.walls[i].clone();
             if arena {
-                let (base, out) = (&self.base[range.clone()], &mut self.positions[range]);
-                place_stage_model(camera, pos, yaw, base, out);
+                let (base, out) = (
+                    &self.base[range.clone()],
+                    &mut self.positions[range.clone()],
+                );
+                if place_stage_model(camera, pos, yaw, base, out)
+                    && let Some(g) = &self.gte
+                {
+                    g.place_model(pos, yaw, base, out);
+                }
+                self.raise_wall_cue(range);
             } else {
                 self.collapse(range);
             }
         }
         self.pose_impact(fight);
+    }
+
+    /// PSX mode: a wall's colour word has a bit in its top byte, so
+    /// `FUN_80043390` raises its cue weight to `1` (`0x800433CC`) and a channel
+    /// above the word's `0x808080` drops by one. The wall's packets hold
+    /// `0x878F97` where the model authors `0x889098`.
+    fn raise_wall_cue(&mut self, range: Range<usize>) {
+        if self.gte.is_none() {
+            return;
+        }
+        let cue = |c: u8| c - u8::from(c > 0x80);
+        let mut changed = false;
+        for i in range {
+            changed |= set(&mut self.colors[i], self.base_colors[i].map(cue));
+            for k in i * 4..i * 4 + 3 {
+                changed |= set(&mut self.flat_rgba[k], cue(self.base_flat[k]));
+            }
+        }
+        if changed {
+            self.attr_generation = self.attr_generation.wrapping_add(1);
+        }
     }
 
     /// Cue a duel fighter's packets under its colour word and level (the
@@ -1135,13 +1200,7 @@ impl BakaDuelScene {
     /// base matrix alone (`0x8001D018`) instead of the camera rotation, so
     /// its eye position is `6 * (Ry(yaw) . pose(v) + pos)`, which this maps
     /// back into the world frame the scene's view-projection takes.
-    fn pose_cameo(
-        &mut self,
-        assets: &BakaDuelAssets,
-        fight: &BakaFight,
-        view: &FieldCameraView,
-        r: &[f32; 16],
-    ) {
+    fn pose_cameo(&mut self, assets: &BakaDuelAssets, fight: &BakaFight, view: &FieldCameraView) {
         let range = self.cameo.clone();
         let (Some(actor), Some((tmd, _)), Some(bank)) = (
             fight.cameo(),
@@ -1170,20 +1229,17 @@ impl BakaDuelScene {
         let origin = [f32::from(pose.x), f32::from(pose.y), f32::from(pose.z)];
         let yaw = i32::from(pose.yaw);
         self.pose_range(tmd, bank, record, frame, range.clone(), origin, yaw);
-        // eye/6 -> world: p = focus + R^T (q - tr/6).
+        // eye/6 -> world: p = focus + R^-1 (q - tr/6).
+        let inv = camera_rotation_inverse(view.pitch, view.yaw, view.roll);
         for p in &mut self.positions[range] {
             let d = [
                 p[0] - view.tr_eye[0],
                 p[1] - view.tr_eye[1],
                 p[2] - view.tr_eye[2],
             ];
-            let mut w = view.focus;
-            for (i, wi) in w.iter_mut().enumerate() {
-                for (j, dj) in d.iter().enumerate() {
-                    *wi += r[i * 4 + j] * dj;
-                }
-            }
-            *p = w;
+            *p = std::array::from_fn(|i| {
+                view.focus[i] + (0..3).map(|j| inv[i][j] * d[j]).sum::<f32>()
+            });
         }
     }
 
@@ -1231,6 +1287,27 @@ impl BakaDuelScene {
                 ])
             })
             .collect();
+        // PSX mode poses the fighter as the GTE does.
+        if let Some(g) = &self.gte {
+            let bones: Vec<_> = (0..parts)
+                .map_while(|p| bank.bone_transform(record, frame, p))
+                .map(|t| {
+                    let i = |c: i32| c as i16;
+                    (
+                        [i(t.t_x), i(t.t_y), i(t.t_z)],
+                        [i(t.r_x), i(t.r_y), i(t.r_z)],
+                    )
+                })
+                .collect();
+            if bones.len() == parts {
+                let bones = g.bones_at(origin, [0, yaw as u16, 0], 1.0, &bones);
+                for i in range {
+                    let v = self.base[i].map(|c| c.round() as i16);
+                    self.positions[i] = g.world(bones.get(self.object_ids[i] as usize), v);
+                }
+                return;
+            }
+        }
         let (wsy, wcy) = angle(yaw).sin_cos();
         for i in range {
             let [mut x, mut y, mut z] = self.base[i];

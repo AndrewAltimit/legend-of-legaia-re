@@ -102,6 +102,9 @@ impl LegaiaRuntime {
             world_map_markers: self.world_map_marker_prims(),
             world_map_sky: self.world_map_sky_prims(),
             pack_mode_world: self.pack_mode_world_prims(),
+            // Read fresh at each composition (`rebuild_screen_geom`): it
+            // moves after the tick that builds these.
+            cast_curtain: 0.0,
         };
         // A battle frame's depth-tested screen primitives (the linked trail
         // and streak, the cast ribbons) carry the battle view-projection's
@@ -148,12 +151,19 @@ impl LegaiaRuntime {
             .scene_host
             .session()
             .and_then(|s| s.pause_wipe().curtain_level());
+        let cast_curtain = self
+            .scene_host
+            .session()
+            .map_or(0.0, |s| s.cast_pace().curtain());
         let (mut under, over) = match self.scene_host.host() {
             Some(h) => legaia_engine_screens::screen_layers::compose_screen_prims(
                 &h.world,
                 &self.menu,
                 pause_wipe,
-                self.screen_prims_base.clone(),
+                legaia_engine_screens::screen_layers::HostScreenPrims {
+                    cast_curtain,
+                    ..self.screen_prims_base.clone()
+                },
             ),
             None => (Vec::new(), Vec::new()),
         };

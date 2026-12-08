@@ -201,7 +201,9 @@ fn the_buy_stepper_buys_what_retail_buys() {
                         }
                         committed = true;
                     }
-                    BuyQtyEvent::Cancelled | BuyQtyEvent::ExitToBuyList => port_done = true,
+                    BuyQtyEvent::Cancelled
+                    | BuyQtyEvent::NoticeDismissed
+                    | BuyQtyEvent::ExitToBuyList => port_done = true,
                     _ => {}
                 }
             }

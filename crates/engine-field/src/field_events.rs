@@ -21,6 +21,10 @@ use legaia_engine_vm::field::CameraParam;
 /// for the per-opcode citation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FieldEvent {
+    /// A camera-zone arm ran here: the next request of the world's
+    /// [`crate::camera::CameraZoneRequest`] queue belongs at this point of
+    /// the camera events around it. Retail runs the arm inside the op.
+    CameraZoneArm,
     /// Field-VM op 0x35 (BGM control).
     Bgm { text_id: u16, sub_op: u8 },
     /// Field-VM op 0x39 (`GIVE_ITEM`): the player was given one of `item_id`
@@ -260,6 +264,7 @@ impl FieldEvent {
             FieldEvent::CameraSave => "CameraSave".into(),
             FieldEvent::CameraApply { .. } => "CameraApply".into(),
             FieldEvent::CameraRetireMovers => "CameraRetireMovers".into(),
+            FieldEvent::CameraZoneArm => "CameraZoneArm".into(),
             FieldEvent::SetupAnimation {
                 count,
                 base_id,

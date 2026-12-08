@@ -13,7 +13,7 @@ bottom, every rung assumes the ones below it.
 | 2. Port provenance | Does a `// PORT:` address name the routine the Rust implements? | The executable's and overlays' bytes at the tagged address | `check-port-provenance.py --check` |
 | 3. Retail kernel differential | Does the Rust compute what the bytes compute? | The routine itself, run off the disc in an R3000 interpreter | `differential-coverage.py --check` |
 | 4. Retail-compare stills | Does the engine stand where retail stood, at one instant? | A save state's RAM and VRAM | `retail-compare-baseline.json` ratchet |
-| 5. Films | Does it unfold the same over time? | An emulator recording, one row a vsync | `film-cues.py`, `walk-film-rand.py`, `battle-end-films.py` and `field-sound-films.py` ratchet the discrete channels; images are reported against `film-image-table.tsv` |
+| 5. Films | Does it unfold the same over time? | An emulator recording, one row a vsync | `film-cues.py`, `film-strict.py`, `walk-film-rand.py`, `battle-end-films.py` and `field-sound-films.py` ratchet the discrete channels; block scores are reported against `film-image-table.tsv` |
 | 6. Full-game ladder | Does the whole game play, New Game to credits, on pad input? | Retail saves at each story milestone | `full_game_baseline.toml` ratchet |
 
 ## Contents
@@ -107,6 +107,12 @@ only rise, and a fall goes through the
 [Capture coverage](capture-coverage.md) takes its denominator from the disc,
 so the corpus is widened where no state yet looks.
 
+The frame carries two kinds of score. `image` is the share of `8 x 8` blocks whose
+mean colour is close to retail's: `1.000` means nothing on the picture is visibly
+wrong, not that the picture is identical. `exact` is the share of
+[identical pixels](retail-compare.md#the-pixel-scores), and it is the one to quote
+for "the same frame".
+
 **Blind to:** time. A state is one instant; a cast's order, length and timing
 and a walk's path between two states are invisible to it.
 
@@ -121,7 +127,12 @@ change, so it is reported, not gated: `film-images.py --report` reads a fresh
 run against the committed per-film table
 ([the image table](cast-sequence-oracle.md#the-image-table)).
 
-Two channels of a film are ratcheted, because each is discrete. A cast plays
+Three channels of a film are ratcheted, because each is discrete. Under one
+pinned configuration a pixel is retail's or it is not, so `film-strict.py
+--gate` films the Seru and enemy sets on retail's random words and holds their
+identical pixels, their identical frames and their worst moments to
+`scripts/ci/film-strict-baseline.json`
+([the strict film score](cast-sequence-oracle.md#the-strict-film-score)). A cast plays
 the cue retail plays, on the same clock, or it does not, so `film-cues.py
 --check` holds the sound cues of the committed film sets to
 `scripts/ci/film-cue-baseline.json`

@@ -265,3 +265,52 @@ fn the_defeat_fade_holds_under_the_absorb_get_up() {
         "the fade runs on idle"
     );
 }
+
+/// The run's catch rule reads over the monster's own chance and the session
+/// tweak's flat one, and every arm still consumes the roll's one draw.
+#[test]
+fn the_runs_catch_rule_reads_over_the_monsters_chance() {
+    use legaia_engine_run_rules::rules::PartyRules;
+    let absorbs = |own: u8, tweak: Option<u8>, party: PartyRules| {
+        let mut w = absorb_world(own, true);
+        w.toggles.seru_catch_pct = tweak;
+        w.run_rules.rules.party = party;
+        let mut control = absorb_world(own, true);
+        let _ = control.next_rand();
+        w.roll_seru_absorb(0, 1);
+        assert_eq!(w.rng_state, control.rng_state, "one draw");
+        w.battle_ctx.absorbed_seru != 0
+    };
+    let rule = |pct, permille| PartyRules {
+        seru_catch_pct: pct,
+        seru_catch_permille: permille,
+        ..Default::default()
+    };
+    assert!(absorbs(100, None, PartyRules::default()));
+    assert!(!absorbs(100, None, rule(Some(0), 1000)), "flat 0%");
+    assert!(absorbs(1, Some(0), rule(Some(100), 1000)), "over the tweak");
+    assert!(absorbs(20, None, rule(None, 5000)), "20% times five");
+    assert!(!absorbs(100, None, rule(None, 0)), "a x0 scale");
+}
+
+/// The growth scale moves the thresholds a cast's experience is tested
+/// against; the stored experience keeps retail's units.
+#[test]
+fn the_growth_scale_levels_magic_faster_or_slower() {
+    let level_after = |permille: u16| {
+        let mut w = absorb_world(100, true);
+        w.tables.magic_xp_thresholds = Some([17, 50, 92, 150, 220, 310, 410, 536]);
+        w.run_rules.rules.party.magic_growth_permille = permille;
+        w.learn_absorbed_seru(0, 1);
+        for _ in 0..4 {
+            w.accrue_summon_spell_xp(0, 0x81, 12);
+        }
+        let rec = &w.party.roster.members[0];
+        assert_eq!(legaia_engine_battle::magic_xp::spell_xp(rec, 0), 48);
+        rec.spell_list().levels[0]
+    };
+    assert_eq!(level_after(1000), 2, "48 points: past 17, short of 50");
+    assert_eq!(level_after(500), 2, "34 reached only at the third cast");
+    assert_eq!(level_after(250), 1, "68 not reached");
+    assert_eq!(level_after(2000), 4, "past 8, 25 and 46");
+}

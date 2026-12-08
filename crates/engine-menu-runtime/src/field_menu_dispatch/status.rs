@@ -60,38 +60,40 @@ pub fn status_snapshots(world: &World) -> Vec<StatusSnapshot> {
         // `[body, head, weapon, weapon, footwear, goods x3]`, so reading it
         // in place put body armour on the weapon row.
         let engine_slots = legaia_engine_menus::equip_session::engine_equip_from_record(
-            member.equipment().slots,
+            member.worn_gear(),
             i as u8,
         );
-        let equip_views: Vec<EquipSlotView> = legaia_engine_menus::equip_session::BROWSE_SLOT_ORDER
-            .iter()
-            .map(|&s| EquipSlotView {
-                label: equip_slot_label(s),
-                // Empty slots stay blank (retail draws only the slot
-                // pictogram); an occupied slot prints the item's name out of
-                // the SCUS item table (`PTR_DAT_8007436C`), the raw id only
-                // when no table was staged.
-                item_name: match engine_slots[usize::from(s)] {
-                    // An expansion pack's worn gear leaves the record's
-                    // byte `0`; its row names the pack item.
-                    0 => world
-                        .pack_worn_item_name(
-                            i as u8,
-                            legaia_engine_menus::equip_session::record_byte_for_engine_slot(
-                                s, i as u8,
-                            ) as u8,
-                        )
-                        .unwrap_or_default(),
-                    id => world
-                        .menu
-                        .text
-                        .as_ref()
-                        .and_then(|t| t.item_name(id))
-                        .map(str::to_string)
-                        .unwrap_or_else(|| format!("#{id:02X}")),
-                },
-            })
-            .collect();
+        let goods = world.accessory_slots() as u8;
+        let equip_views: Vec<EquipSlotView> =
+            legaia_engine_menus::equip_session::browse_slot_order(goods)
+                .iter()
+                .map(|&s| EquipSlotView {
+                    label: equip_slot_label(s),
+                    // Empty slots stay blank (retail draws only the slot
+                    // pictogram); an occupied slot prints the item's name out of
+                    // the SCUS item table (`PTR_DAT_8007436C`), the raw id only
+                    // when no table was staged.
+                    item_name: match engine_slots[usize::from(s)] {
+                        // An expansion pack's worn gear leaves the record's
+                        // byte `0`; its row names the pack item.
+                        0 => world
+                            .pack_worn_item_name(
+                                i as u8,
+                                legaia_engine_menus::equip_session::record_byte_for_engine_slot(
+                                    s, i as u8,
+                                ) as u8,
+                            )
+                            .unwrap_or_default(),
+                        id => world
+                            .menu
+                            .text
+                            .as_ref()
+                            .and_then(|t| t.item_name(id))
+                            .map(str::to_string)
+                            .unwrap_or_else(|| format!("#{id:02X}")),
+                    },
+                })
+                .collect();
         out.push(StatusSnapshot {
             slot: i as u8,
             name: names.get(i).cloned().unwrap_or_else(|| format!("Slot {i}")),
@@ -167,7 +169,8 @@ fn status_seru_level(member: &legaia_save::CharacterRecord, char_slot: usize) ->
     (id != 0).then(|| id.wrapping_sub(RA_SERU_BASE[char_slot]).wrapping_add(1))
 }
 
-/// The Skills page's rows: the record's three Goods bytes, each whose item
+/// The Skills page's rows: the worn Goods (the record's three bytes, then the
+/// extra slots), each whose item
 /// grants a passive under `0x40` (`0x801D3EBC..0x801D3F38`).
 fn status_skills(
     world: &World,
@@ -179,7 +182,8 @@ fn status_skills(
     let Some(passives) = text.passives.as_ref() else {
         return Vec::new();
     };
-    member.equipment().slots[5..8]
+    member
+        .accessories()
         .iter()
         .filter_map(|&id| {
             let (_, record) = passives.passive(id)?;

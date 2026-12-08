@@ -624,6 +624,7 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
     </tbody>
   </table>
   <ul class="bullets">
+    <li><strong>One stat block a seat.</strong> The damage rolls, the Elixirs and the cast modules all load and store these same halfwords, so what one changes the next one reads: an Elixir&rsquo;s ramp outlasts later specials, and Power Charge or Melt Spray moves the next hit. The port keeps one copy too (<code>World::seat_stats</code>).</li>
     <li><strong>UDF and LDF are two facets of one defense.</strong> The single "Defense Up" buff raising them together confirms it.</li>
     <li><strong>The parser</strong> exposes all six via <code>legaia_actor_formats::monster_archive::MonsterRecord</code>.</li>
     <li id="spell-list-record-0x4c"><strong>The <a href="../monsters.html">enemy table</a></strong> renders them per enemy, along with each monster's castable spell list and AGL costs. Those are decoded from the record's spell-offset array: the entry head byte is the spell id, and <code>+0x74</code> is the AGL cost the AI checks and spends.</li>

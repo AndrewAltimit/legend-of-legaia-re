@@ -630,11 +630,7 @@ pub fn compare(
         put("inventory", s, d);
     }
     if let Some(img) = image {
-        put(
-            "image",
-            img.within,
-            format!("mae={:.1} within={:.3} ({})", img.mae, img.within, img.note),
-        );
+        put("image", img.within, img.detail());
     }
     if let Some(p) = engine.script {
         det.insert(

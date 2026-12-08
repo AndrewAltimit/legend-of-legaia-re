@@ -50,6 +50,7 @@ impl LegaiaRuntime {
         serde_json::json!({
             "scene": h.scene.as_ref().map(|s| s.name.clone()),
             "frame": w.frame,
+            "ticks": self.scene_host.session().map_or(0, |s| s.frames),
             "mode": format!("{:?}", w.mode),
             "actors": w.actors.iter().filter(|a| a.active).count(),
             "npcs": self.actors.npcs.as_ref().map(|n| n.pack.entries.len()).unwrap_or(0),
@@ -62,6 +63,25 @@ impl LegaiaRuntime {
             })),
         })
         .to_string()
+    }
+
+    /// Which key hint the page lays over the picture: `1` while a held
+    /// Select would skip the opening (the native window's line asks the same
+    /// `World::prologue_skip_ready`), `2` while the player walks free (the
+    /// menu button would open the pause menu), else `0`.
+    pub fn play_key_hint(&self) -> u8 {
+        let Some(w) = self.scene_host.host().map(|h| &h.world) else {
+            return 0;
+        };
+        if w.prologue_skip_ready() {
+            1
+        } else if matches!(w.mode, SceneMode::Field | SceneMode::WorldMap)
+            && w.field_menu_open_allowed()
+        {
+            2
+        } else {
+            0
+        }
     }
 
     /// The `F1` diagnostic rows, one per line: the native window's rows from

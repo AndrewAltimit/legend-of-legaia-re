@@ -112,6 +112,8 @@ impl World {
         // creature's scale (PROT 0923 zeroes and grows its own) does not
         // carry over.
         a.battle.render_scale = None;
+        // `sh v1,0x58(v0)` at `0x801F1DF0`: the record's size class `<< 5`.
+        a.battle.render_radius = None;
         // `sb zero,0x1fb(v0)` over 32 bytes (`0x801F1E98..0x801F1EB0`): the
         // committed-anim-id ring `FUN_80047430` shifts each frame and the
         // after-image walk `FUN_80049348` gates on (`0x10 < id`). Only the id
@@ -297,7 +299,22 @@ impl World {
         if let Some(a) = self.actors.get_mut(slot) {
             a.battle_node_colour_zero = Some(false);
         }
-        self.tick_battle_animations_walk_of(false, Some(slot));
+        let own = self.tick_battle_animations_walk_of(false, Some(slot));
+        // A seat arm that bumped the installer's clip commits it behind the
+        // advance, and the same tick walks the clip it installed
+        // (`0x80047BC4..0x80047C38`): clip 0's frame-1 records spawn twice on
+        // PROT 0915's seat pass, once off the installer's entry and once off
+        // the commit's.
+        if own.get(slot).copied().unwrap_or(false)
+            && let Some(frame) = self
+                .actors
+                .get(slot)
+                .and_then(|a| a.battle_animation.as_ref())
+                .map(|p| p.current_frame())
+        {
+            self.step_actor_effect_script(slot, frame);
+            self.step_actor_anim_cues(slot, frame);
+        }
         self.latch_battle_node_colours();
         // The pass's draw decode reaches the new body too, and sheds the
         // puffs of a selector its seat arm stored behind the installer.
@@ -585,7 +602,6 @@ impl World {
                     facing: a.battle.facing_angle & 0xFFF,
                 })
         };
-        let party_count = usize::from(self.party.party_count);
         let caster_slot = usize::from(self.battle_ctx.active_actor);
         // An arm that moves the caster after its calls leaves the height
         // they read (`CaptureCamArm::spawn_caster_y`).
@@ -624,11 +640,10 @@ impl World {
                     facing: self.actors.get(usize::from(c))?.battle.facing_angle & 0xFFF,
                 })
             }),
-            party: std::array::from_fn(|n| {
-                (n < party_count && self.actors.get(n).is_some_and(|a| a.battle.hp != 0))
-                    .then(|| seat_of(n))
-                    .flatten()
-            }),
+            party: self
+                .casting
+                .module_pass_party
+                .unwrap_or_else(|| self.standing_party_seats()),
             depth: self.battle.camera_frame_height,
             camera_focus_xz: [
                 cam.focus[0].round() as i32 as i16,
@@ -637,6 +652,24 @@ impl World {
             camera_tr_z: cam.tr[2].round() as i32,
         };
         (creature, victim, anchor_seats)
+    }
+
+    /// Each party member with HP, where it stands.
+    pub(super) fn standing_party_seats(
+        &self,
+    ) -> [Option<legaia_engine_cast::cast_module_camera::ModuleSeat>; 3] {
+        std::array::from_fn(|n| {
+            let a = self
+                .actors
+                .get(n)
+                .filter(|a| n < usize::from(self.party.party_count) && a.battle.hp != 0)?;
+            Some(legaia_engine_cast::cast_module_camera::ModuleSeat {
+                x: a.move_state.world_x,
+                y: a.move_state.world_y,
+                z: a.move_state.world_z,
+                facing: a.battle.facing_angle & 0xFFF,
+            })
+        })
     }
 
     /// Spawn a module arm's `efect.dat` pool calls

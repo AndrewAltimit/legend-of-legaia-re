@@ -333,6 +333,7 @@ fn bottom_bar(c: &mut Canvas, mode: &ActiveMode, v: &DuelView, me: usize) {
     let (x, w) = (STAGE_W - 4 - 112, 112);
     c.panel(x, STAGE_H - 36, w, 34, [8, 12, 20, 170], ink::PANEL_EDGE);
     c.text_in(a, x + w - 5, STAGE_H - 35, w - 10, pen::DIM, Align::Right);
+    let b = crate::prompt_words::prompt_words(b);
     c.text_in(b, x + w - 5, STAGE_H - 20, w - 10, pen::DIM, Align::Right);
 }
 

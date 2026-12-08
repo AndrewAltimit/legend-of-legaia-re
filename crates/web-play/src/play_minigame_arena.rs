@@ -512,8 +512,11 @@ impl LegaiaRuntime {
         use legaia_render_kernels::screen_prim::{
             PSX_DISPLAY_H, PSX_DISPLAY_W, build_geometry_widened,
         };
-        let prims =
-            legaia_engine_screens::minigame_hud::hub_sprite_prims(&self.muscle_hub_sprites());
+        // PSX mode's shade parts its quad's halves (`gouraud_row_halves`).
+        legaia_render_kernels::ui_tint::set_fill_rows(self.page_toggles.psx_render);
+        let sprites = self.muscle_hub_sprites();
+        legaia_render_kernels::ui_tint::set_fill_rows(false);
+        let prims = legaia_engine_screens::minigame_hud::hub_sprite_prims(&sprites);
         let n = prims.len() as u32;
         let widen = self.page_toggles.view_widen;
         self.minigame_ui.muscle.hub_geom = (n > 0).then(|| {

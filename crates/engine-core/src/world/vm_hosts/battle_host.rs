@@ -705,12 +705,19 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     /// roster index the character record sits at. Monster slots report `4`,
     /// the value the cast-cue dispatcher's enemy leg tests for.
     /// The Point Card goes back in the bag as the action starts
-    /// (`jal 0x800421d4` with `(0xFE, 1)` at `0x801F3A58`).
+    /// (`jal 0x800421d4` with `(0xFE, 1)` at `0x801F3A58`), and the character
+    /// speaks over it: `FUN_8003D53C(char + 0x19, 0, 0x5A)` at
+    /// `0x801F3A6C..0x801F3A80`.
     ///
-    /// PORT: FUN_801F3990 (the `+0x1DF == 0xFE` leg's give; the voice stays with
-    /// the cast cue's sound seat)
-    fn cast_item_give(&mut self, _voice_arg: u8) {
+    /// PORT: FUN_801F3990 (the `+0x1DF == 0xFE` leg)
+    fn cast_item_give(&mut self, voice_arg: u8) {
         let _ = self.world.party.inventory.add(0xFE, 1);
+        self.world
+            .push_battle_xa_cue(legaia_engine_system::sound_state::XaVoiceClip {
+                clip: u32::from(voice_arg),
+                channel: 0,
+                duration_sectors: 0x5A,
+            });
     }
     fn roster_character_id(&self, slot: u8) -> u8 {
         if slot < self.world.party.party_count {
@@ -769,7 +776,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         actor_slot: u8,
         spawn: legaia_engine_battle_vm::battle_cue_group::CueSpawn,
     ) {
-        use legaia_engine_battle_vm::battle_cue_group::{CUE_YAW_BIAS, CueSpawn};
+        use legaia_engine_battle_vm::battle_cue_group::{CUE_TINT_BLEND, CUE_YAW_BIAS, CueSpawn};
         let at = self
             .world
             .actors
@@ -836,9 +843,17 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
                         .and_then(|scene| scene.parts.first_mut())
                 {
                     // `sh v0,0x78(a0)` / `sw v0,0x74(a0)` on the spawn's
-                    // returned node (`0x801E2484..0x801E2494`).
-                    root.state.field_78 = 0x800;
-                    root.state.field_74 = word;
+                    // returned node (`0x801E2484..0x801E2494`). The seater
+                    // has run the part's program once by then (`jal
+                    // 0x80023070` at `0x80021DC0`), so these stores win over
+                    // its own op `0x0C`: an elixir's crystals fade to the
+                    // body's red from level `0x800`, not to black from
+                    // `0x1000`.
+                    root.seat_pokes.extend([
+                        (0x78, CUE_TINT_BLEND),
+                        (0x74, word as u16),
+                        (0x76, (word >> 16) as u16),
+                    ]);
                 }
             }
         }
@@ -893,7 +908,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     }
 
     fn spirit_turn_ap(&self) -> i16 {
-        self.world.run_scale_ap(self.world.toggles.spirit_ap)
+        self.world.run_spirit_ap()
     }
     /// Character record `+0x185` count / `+0x186..` ids - the displayed-skill
     /// list the AI auto-fill arm draws its queue bytes from.

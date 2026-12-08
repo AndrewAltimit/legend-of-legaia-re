@@ -126,14 +126,45 @@ CPU that runs a battle frame's work at `.67..1.12` of PCSX-Redux's price, arm by
 Theeder's band its steps are `3`, `1`, `1`, `2`, `2`, `3` where a console's table reads
 `2` throughout and PCSX-Redux's `4`, `3`, `3`, `4`, `4`, `4` (arms 5, 7, 8, 9, 12, 13).
 `CdTiming::Mednafen` (`LEGAIA_BATTLE_CD_TIMING=mednafen`) carries it, and a Mednafen
-capture's comparison child runs it: the summon bands a Mednafen recording covers end to
-end read that recording's steps (Theeder, Zenoir, Swordie: `MEDNAFEN_ARM_STEPS`), and every
-other frame prices as a console's, whose reading of the PCSX-Redux traces agrees with
-Mednafen's own per-arm steps on `.64` of their vsyncs against `.13` for PCSX-Redux's
-(`scripts/ci/cd-poll-steps.py --mednafen`). Mednafen's own `.22` read at PCSX-Redux's CPU
-scale agrees on `.49`: its cheaper CPU gives back about what its larger share takes, so
-the console's factor (`1 / .935`) stands nearer Mednafen's (`.86 / .78` on a heavy frame)
-than the share alone.
+capture's comparison child runs it. The summon bands a Mednafen recording covers end to
+end read that recording's steps (Theeder, Zenoir, Swordie: `MEDNAFEN_ARM_STEPS`). A frame
+priced from its own work runs on the console clock, under the polls at the `.22` share and
+behind the GPU's wait where the drawn table outlasts the CPU
+([the console's clock](../subsystems/battle-stage-camera.md#the-consoles-clock)).
+
+A frame priced off a PCSX-Redux table (an arm's step, the action-state table) keeps the
+console's factor. Read there, the tables agree with Mednafen's own per-arm steps on `.64` of
+their vsyncs against `.13` for PCSX-Redux's (`scripts/ci/cd-poll-steps.py --mednafen`), and
+at Mednafen's own `.22` on `.49`: its cheaper CPU gives back about what its larger share
+takes, so `1 / .935` stands nearer Mednafen's `.93 / .78` on PCSX-Redux's scale than the
+share alone.
+
+### Data reads
+
+| Part | Rule | Where |
+|---|---|---|
+| Travel | `1 / 324000` s a sector between the head and the target, `20000` cycles at the least | `PS_CDC::CalcSeekTime` |
+| A long seek | `0.3` s more from `2250` sectors on | `CalcSeekTime` |
+| Restart from a pause | `1237952` cycles, where the seek is shorter than that | `CalcSeekTime` |
+| Read | a sector to settle, one to find the header, then `1 / 150` s a sector at double speed | `PS_CDC::Update` |
+| Pause behind it | `1124584` cycles, `9.5` a sector of the head's distance out and a random `0` to `100000` | `Command_Pause` |
+
+PCSX-Redux answers a read's first sector `12.8` vsyncs after the command whatever the
+distance and pauses at once, so the two drives part both ways: a `33`-sector side-band slot
+behind another takes `25.6` vsyncs there and `19.0` on Mednafen, and the same slot read from a
+voice file `25.6` and `38`.
+
+`battle_cd_drive::seeking_read_cycles` is this law with a flat `80000` cycles for what is left:
+about `50000` are the mean of the pause's random part, and the rest is the commands.
+Frame-stepped ([`drive-timeline.py`](../../scripts/mednafen/drive-timeline.py)), it names
+every read of two battle ends and returns and of five summons within `0.35` of a vsync. The
+console timing a player's session runs on takes it, as Mednafen's does; a PCSX-Redux film
+keeps the flat law. Four places read it: a battle's return
+([cutscene](../subsystems/cutscene.md#a-return-on-a-seeking-drive)), a door
+([cutscene](../subsystems/cutscene.md#a-door-on-a-seeking-drive)), a battle's load
+([battle-stage-camera](../subsystems/battle-stage-camera.md#the-battle-load)) and the side-band
+slots ([cast-module](../subsystems/cast-module.md#the-side-band-token)). A party wipe's
+hold is PCSX-Redux's on either timing.
 
 ## The GPU model against these rules
 
@@ -187,20 +218,27 @@ over the walk in order at the median, `6` at most.
 `legaia_engine_system::gpu_draw_cost` carries the Mednafen price beside the DuckStation one
 ([`gpu_draw_cost/mednafen.rs`](../../crates/engine-system/src/gpu_draw_cost/mednafen.rs)):
 each packet the native window links costs `max(15 + words, units / 2)` cycles, each bucket
-it leaves empty `10`, with the triangle walk, the texture cache (off the meshes' own UVs,
+`10` (its word is an empty node of its own, whatever links behind it), with the triangle walk, the texture cache (off the meshes' own UVs,
 TSB and CBA words) and the CLUT cache as above. Over a retail table's polygons it gives
 the Python price to the hundredth of an hblank (`keikoku_chest_pre` `255.72`,
 `zenoir_summon_mid_cast` `234.85`, polygons only).
 
 Over the engine's own table (the window's frame on the seeded state, `retail-compare
 --images` with `LEGAIA_DIAG_GPU_COST`, whose last column is this price) it lands near the
-entries mednafen's films record on the same states, though the engine links more polygons
-than retail does:
+entries mednafen's films record on the same states, on a few more polygons than retail links:
 
 | State | Mednafen entry (film median) | Engine, Mednafen price | Engine, DuckStation price | Polygons, retail / engine |
 |---|---:|---:|---:|---:|
-| `keikoku_chest_pre` | `271` | `262` | `280` | `1130` / `1776` |
-| `zenoir_summon_mid_cast`, action state `0x35` phase `3` | `241` | `248` | `277` | `676` / `1305` |
+| `keikoku_chest_pre` | `271` | `266` | `263` | `1130` / `1193` |
+| `zenoir_summon_mid_cast`, action state `0x35` phase `3` | `241` | `264` | `265` | `676` / `793` |
+
+A quad reaches the pricer as two triangles, which it joins by their corners' indices or, in a posed mesh that gives each
+triangle its own, by position; a double-sided pair's copy that the fragment stage drops links nothing. Every battle
+table also opens on a black `320 x 228` tile in the farthest bucket (`60000000`, in each of the library's Mednafen
+battle states), `17` hblanks on either GPU's rules, which the host clears to and the pricer adds
+(`TableCost::add_battle_clear`). Over `player_steal_skeleton_pre`'s string the price reads `385` to `420` against
+the film's `398` to `410`, and `488` to `503` against `511` to `521` under two afterimages.
+
 `WorldToggles::gpu_cost_timing` (`LEGAIA_GPU_COST_TIMING=mednafen`) hands that figure to the
 GPU-cost frame steps in place of DuckStation's, and `WorldToggles::field_gpu_cost_step`
 (`LEGAIA_FIELD_GPU_COST=1`) gives the field the same `max(cpu, gpu of the previous table)`

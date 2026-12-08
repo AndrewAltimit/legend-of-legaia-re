@@ -499,6 +499,32 @@ fn real_disc_battle_actors_and_scene_textures() {
     let _ = psx_tim::write_png(&out.join("scene.png"), 200, 200, &scene);
 }
 
+/// Every song the list names performs: it has sound in it and an end.
+#[test]
+fn real_disc_songs_perform() {
+    let Some(bin) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN not set; skipping explorer music test");
+        return;
+    };
+    let lib = legaia_explorer::Library::open(&bin).expect("open disc");
+    let songs = legaia_explorer::music::songs(&lib);
+    assert!(songs.len() >= 70, "{} songs", songs.len());
+    let theme = songs
+        .iter()
+        .find(|s| s.matches("rim elm theme"))
+        .expect("Rim Elm's theme is named");
+    let last = songs.last().unwrap();
+    for s in [theme, &songs[0], last] {
+        let t0 = std::time::Instant::now();
+        let t = legaia_explorer::music::render(&lib, s.entry)
+            .unwrap_or_else(|e| panic!("{}: {e:#}", s.title));
+        let secs = t.duration_secs();
+        eprintln!("{}: {secs:.1} s in {:?}", s.title, t0.elapsed());
+        assert!((1.0..600.0).contains(&secs), "{}: {secs} s", s.title);
+        assert!(t.pcm.iter().any(|p| p.abs() > 500), "{} is silent", s.title);
+    }
+}
+
 #[test]
 fn real_disc_search_and_streamed_media() {
     let Some(bin) = disc() else {

@@ -3,6 +3,14 @@
 
 use super::*;
 
+/// The summon modules whose last arm is in range and clears the busy word
+/// itself (PROT 0921's arm 11: `sw zero,0x38(sp)` at `0x801F7FD4`, straight
+/// into the epilogue) with no `0xFF` arm behind it: state `0x36` reads the
+/// zero and leaves on that very pass. Given the `0xFF` pass of the others, the
+/// band made one frame-driver `rand()` draw and one step of the yaw ladder
+/// `ctx[+0x6DA]` more than retail, and the Done band framed off it.
+const TERMINAL_ARM_SUMMONS: [u32; 7] = [921, 922, 930, 931, 932, 933, 934];
+
 impl World {
     /// Arm the stager for `caster`'s `spell_id` cast. Called from the cast
     /// trigger (`FUN_801DBF9C`'s `>= 0x25` arm); the band's first stager
@@ -74,8 +82,6 @@ impl World {
         self.casting.module_nighto_outcome = None;
         self.casting.module_stager_calls.clear();
         self.casting.module_barra_counter = 0;
-        self.casting.summon_parts_dealt = 0;
-        self.casting.summon_parts_ticked = 0;
         self.casting.module_gizam_calls.clear();
         self.casting.module_gizam_waited = 0;
         self.casting.module_barra_scroll = (0, 0);
@@ -151,6 +157,14 @@ impl World {
         let Some(mut st) = self.casting.summon_stager.take() else {
             return false;
         };
+        // The pass that opens on `0xFF` runs the done arm alone, which returns
+        // `0`, and `0x36` leaves on it. A pass of two ticks or more leaves on
+        // the tick behind the done arm's; at step `1` the one tick is both.
+        let opened_done = self.toggles.battle_sm_frame_cadence
+            && self.casting.module_phase
+                == legaia_engine_cast::cast_module_ticks::CHOREOGRAPHY_DONE_PHASE
+            && self.module_tick_opens_pass()
+            && self.module_tick_closes_pass();
         let run = self.summon_module_pass(st.caster, st.spell_id, st.walked);
         // A module whose arms are paced by their own countdown
         // (`legaia_engine_cast::cast_module_camera`) owns the band's length the way retail's
@@ -438,7 +452,16 @@ impl World {
                     self.despawn_summon_actor();
                     st.phase = SummonPhase::Done;
                 }
-                true
+                // A module whose last arm returns `0` itself lets the band go
+                // on that pass; one that stores `0xFF` has the done arm's
+                // pass more. At step `1` a pass is one tick, so a band that
+                // left on the tick after the done arm's ran two.
+                st.phase != SummonPhase::Done
+                    || stalled
+                    || !(opened_done
+                        || run
+                            .as_ref()
+                            .is_some_and(|r| TERMINAL_ARM_SUMMONS.contains(&r.prot_entry)))
             }
             SummonPhase::Done => false,
         };
@@ -534,7 +557,7 @@ impl World {
         let placed_before = self.casting.module_cam.creature.is_some();
         self.draw_ozma_spray(spell_id, module_arm);
         let phase_in = self.casting.module_phase;
-        let run = self.run_cast_module_code(spell_id, module_arm);
+        let run = self.run_module_pass_code(spell_id, module_arm);
         // PROT 0920's rain routine, which the draw tick calls after the
         // module's pass while the module's budget word is set. A pass here
         // is `step` one-vsync ticks, cut short by the one that leaves its

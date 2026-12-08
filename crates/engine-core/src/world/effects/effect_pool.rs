@@ -340,11 +340,12 @@ impl World {
             }
             seed
         };
+        // The summon's own parts are dealt behind their part tick
+        // (`Self::deal_summon_draw_rands`).
         for scene in self
             .casting
-            .active_summon
+            .active_move_fx
             .iter_mut()
-            .chain(self.casting.active_move_fx.iter_mut())
             .chain(self.casting.active_action_fx.iter_mut())
             .chain(self.casting.mystic_shield_fx.iter_mut())
             .chain(self.casting.stage_fx.iter_mut())
@@ -353,50 +354,33 @@ impl World {
         }
         self.diag_rand_span(self.rng_state, state, "effect_pool:306");
         self.rng_state = state;
-        // A part the module's tick seated ahead of this draw has not run
-        // its program yet: the part tick behind the draw deals it
-        // (`Self::deal_late_seated_draw_rands`).
-        self.casting.summon_parts_dealt = self
-            .casting
-            .active_summon
-            .as_ref()
-            .map_or(0, |s| s.parts.len().min(self.casting.summon_parts_ticked));
     }
 
-    /// Deal the draw's `rand()` words to the summon parts seated since the
-    /// frame's draw ran. Retail's module tick seats a part ahead of the
-    /// frame's part walk and draw, which reach it at the list's tail the same
-    /// frame: the ring PROT 0934's arm 15 seats on its pass (`0x801FA170`, 32
-    /// columns) draws its `96` words on that frame (`ra` `0x800289FC` /
-    /// `0x80028A80` / `0x80028AAC` in a watch of the seed word). The draw
-    /// here deals ahead of the part tick, so a part seated this pass is dealt
-    /// once the part tick has run its program.
-    pub(in crate::world) fn deal_late_seated_draw_rands(&mut self) {
+    /// Deal the draw's `rand()` words to the summon's parts, behind the part
+    /// tick as retail's render passes are (`FUN_80016444` runs the five tick
+    /// passes, then the five render ones). Both ends of a part's life read the
+    /// order. A part the module seats on this pass draws on it: the ring PROT
+    /// 0934's arm 15 seats (`0x801FA170`, 32 columns) takes its `96` words on
+    /// that frame (`ra` `0x800289FC` / `0x80028A80` / `0x80028AAC` in a watch
+    /// of the seed word). A part whose program halts on this pass does not:
+    /// PROT 0923's opening ring raises its kill bit on arm 4's leaving pass
+    /// (`+0x10 |= 8` in a `--retail-parts` recording of `0x95`) and that
+    /// frame's `144` words are never drawn.
+    pub(in crate::world) fn deal_summon_draw_rands(&mut self) {
         if self.mode != legaia_engine_mode::mode::SceneMode::Battle {
-            self.casting.summon_parts_ticked = 0;
             return;
         }
         let Some(scene) = self.casting.active_summon.as_mut() else {
-            self.casting.summon_parts_ticked = 0;
-            self.casting.summon_parts_dealt = 0;
             return;
         };
-        let from = self.casting.summon_parts_dealt.min(scene.parts.len());
         let mut state = self.rng_state;
-        for p in &mut scene.parts[from..] {
-            if p.finished {
-                continue;
+        scene.deal_draw_rands(&mut |n: u32| {
+            let seed = state;
+            for _ in 0..n {
+                state = legaia_engine_system::rand::world_lcg_step(state);
             }
-            let n = legaia_engine_effects::effect_default_arm::default_arm_rand_draws(&p.state);
-            if n != 0 {
-                p.state.draw_rand_seed = state;
-                for _ in 0..n {
-                    state = legaia_engine_system::rand::world_lcg_step(state);
-                }
-            }
-        }
-        self.casting.summon_parts_dealt = scene.parts.len();
-        self.casting.summon_parts_ticked = scene.parts.len();
+            seed
+        });
         self.diag_rand_span(self.rng_state, state, "effect_pool:351");
         self.rng_state = state;
     }

@@ -757,7 +757,7 @@ impl World {
         else {
             return false;
         };
-        let thresholds = self.tables.magic_xp_thresholds;
+        let thresholds = self.run_magic_thresholds();
         let up = self
             .expansion
             .quests

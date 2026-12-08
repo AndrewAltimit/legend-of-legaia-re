@@ -176,6 +176,10 @@ pub struct ActorState {
     /// its own tick (op `0x20`) is reached on the same walk exactly when
     /// this is set. The host that runs the parts keeps it current.
     pub walk_successor: bool,
+    /// Whether the program runs inside its seater (`FUN_80021B04`), ahead of
+    /// the frame's list walks, for a part a module arm seated. What such a
+    /// run spawns the walks still reach on that frame.
+    pub seat_run: bool,
     /// Engine-side, not an actor word: an op-`0x20` stager call ran in this
     /// part's step. The host that runs the parts clears it ahead of the
     /// seater's own run and reads it after: what that run seated is linked

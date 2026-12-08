@@ -123,8 +123,21 @@ impl World {
     pub(in crate::world) fn run_part_stager_calls(&mut self, entry: u32, walked: u8) {
         // The seats of the arms run inside their caller's step (PROT
         // 0925's), in call order.
-        for s in std::mem::take(&mut self.casting.module_stager_seats) {
+        for (s, reached) in std::mem::take(&mut self.casting.module_stager_seats) {
+            let before = self
+                .casting
+                .active_summon
+                .as_ref()
+                .map_or(0, |sc| sc.parts.len());
             self.casting.seat_stager_spawn(entry, &s);
+            // Every ring but the first is seated with an earlier one behind
+            // the emitter, so retail's walk reaches it on that frame: a
+            // recording first shows each one `0x80 * step` along.
+            if reached && let Some(sc) = self.casting.active_summon.as_mut() {
+                for p in sc.parts.iter_mut().skip(before) {
+                    p.walk_reached = true;
+                }
+            }
         }
         let calls = std::mem::take(&mut self.casting.module_stager_calls);
         // A capture cell's stager runs only for the body whose arms seat
@@ -179,8 +192,18 @@ impl World {
             self.casting.stager_arm_calls_run = self.casting.stager_arm_calls_run.wrapping_add(1);
             // PROT 0906's arms 0..=2 touch the module's state, not the pool:
             // the module's tick runs them (`World::run_gizam_record_calls`).
+            // Arm 2's release is the caller's frame: the pass ends on phase 6
+            // (`0x801F7848`), and the next one runs arm 6 under its own key.
             if entry == 906 && arm <= 2 {
-                self.casting.module_gizam_calls.push(arm);
+                if arm == 2
+                    && self.casting.module_phase
+                        == legaia_engine_cast::seru_magic_ticks::GIZAM_MISSING_ARM
+                    && self.gizam_record_runs()
+                {
+                    self.casting.module_phase += 1;
+                } else {
+                    self.casting.module_gizam_calls.push(arm);
+                }
                 continue;
             }
             let stager_fades: &[_] = match (entry, arm) {
@@ -207,7 +230,19 @@ impl World {
                         &legaia_engine_battle_vm::battle_action::summon_fade_template(t),
                         fade_id,
                     );
-                    self.presentation.module_fades_next_pass.extend(fade);
+                    // A call out of the caller's seat run comes ahead of the
+                    // frame's walks, which step the new fade once: Aluru's
+                    // `0x801F8B88` calls arm 1 ahead of its first wait, and
+                    // the white stands a step up its ramp on arm 3's way out.
+                    if caller.seat_run {
+                        let step = self.battle_frame_step().max(1);
+                        fade.iter_mut().for_each(|f| {
+                            f.step_vsyncs(step);
+                        });
+                        self.presentation.module_fades.extend(fade);
+                    } else {
+                        self.presentation.module_fades_next_pass.extend(fade);
+                    }
                 }
                 continue;
             }

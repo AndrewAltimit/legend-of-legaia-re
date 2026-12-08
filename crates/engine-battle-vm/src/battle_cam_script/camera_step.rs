@@ -35,6 +35,12 @@ pub(super) const ALIGN_FOCUS_EASE_BAND: f32 = 256.0;
 /// How far [`BattleCamera::align_close_up_accum`] moves the close-up
 /// accumulator: one three-vsync pass, `8` a vsync.
 const CLOSE_UP_ALIGN_TOLERANCE: u32 = 24;
+
+/// How far the close-up's yaw may stand from retail's and still be the same
+/// chase set out from another unit of the orbit: the builder rounds each
+/// pass's increment up, so the two ends differ by one
+/// ([`BattleCamera::align_close_up_yaw`]).
+const CLOSE_UP_YAW_TRAIL_TOLERANCE: f32 = 1.0;
 pub(super) const ALIGN_TR_TOLERANCE: f32 = 2.0;
 pub(super) const ALIGN_FOCUS_TOLERANCE: f32 = 8.0;
 
@@ -379,6 +385,35 @@ impl BattleCamera {
     /// this camera takes ([`Self::set_action_yaw_base`] lands before it).
     pub fn set_action_yaw_base_after_drift(&mut self, yaw: i32) {
         self.pending_yaw_seed = Some(yaw & 0xFFFF);
+    }
+
+    /// `ctx[+0x6DA]` as an arm inside the state switch reads it: the pass has
+    /// drifted the counter by then, and this camera takes that drift after
+    /// the arm, when it advances. An arm's own store this pass stands.
+    pub fn action_yaw_in_pass(&self) -> i32 {
+        if let Some(seed) = self.pending_yaw_seed {
+            return seed;
+        }
+        if !self.pass_granular
+            || self.results_sequencer
+            || self.results_yaw_held
+            || self.option == CAMERA_OPTION_FAR
+        {
+            return self.action_yaw;
+        }
+        let inc = action_yaw_pass_increment(self.frame_step.max(1));
+        self.action_yaw.wrapping_add(i32::from(inc)) & 0xFFFF
+    }
+
+    /// An arm's store into `ctx[+0x6DA]` from inside the state switch, the
+    /// twin of [`Self::action_yaw_in_pass`]: a value the arm only read back
+    /// is no store.
+    pub fn store_action_yaw_in_pass(&mut self, yaw: i32) {
+        if !self.pass_granular {
+            self.set_action_yaw_base(yaw);
+        } else if yaw & 0xFFFF != self.action_yaw_in_pass() {
+            self.set_action_yaw_base_after_drift(yaw);
+        }
     }
 
     /// How far the prologue drift has carried the yaw counter since it was
@@ -1168,6 +1203,27 @@ impl BattleCamera {
         true
     }
 
+    /// Put the summon close-up's yaw on retail's `trail`: the yaw less twice
+    /// the accumulator. The ease into the close-up leaves the yaw a constant
+    /// off its law, which a unit of the orbit's clock at the dispatch moves by
+    /// one ([`CLOSE_UP_YAW_TRAIL_TOLERANCE`]); a yaw further off is another
+    /// framing and is left alone. The capture harness's handle, beside
+    /// [`Self::align_close_up_accum`]; nothing in play calls it.
+    pub fn align_close_up_yaw(&mut self, trail: u16) -> bool {
+        if self.phase != BattleCamPhase::Action
+            || !SUMMON_CAST_STATES.contains(&self.last_action_state)
+        {
+            return false;
+        }
+        let want = f32::from(trail) + 2.0 * self.attack.ctx.accum as f32;
+        let off = (want - self.pose.yaw + 2048.0).rem_euclid(4096.0) - 2048.0;
+        if off == 0.0 || off.abs() > CLOSE_UP_YAW_TRAIL_TOLERANCE {
+            return false;
+        }
+        self.pose.yaw = (self.pose.yaw + off).rem_euclid(4096.0);
+        true
+    }
+
     /// Stand the summon close-up's focus on the body pair `body` (`x`, `z`)
     /// a retail capture's **displayed** frame was framed on.
     ///
@@ -1421,7 +1477,7 @@ impl BattleCamera {
                     &mut from,
                     self.action_pose(),
                     self.live_action_framing().raw_z(),
-                    self.steps_of(ACTION_STEPS),
+                    self.steps_of(self.action.tween_frames() / 2),
                     true,
                 ));
             }
@@ -1506,6 +1562,7 @@ impl BattleCamera {
                         angle_left: [0.0; 2],
                         angle_dir: [1.0; 2],
                         lane_dir: [1.0; 6],
+                        chase_step: 0.0,
                     });
                 } else {
                     // Submenu exit: swing up over the shoulder, then ease
@@ -1806,7 +1863,7 @@ impl BattleCamera {
             &mut from,
             live,
             raw_z,
-            ACTION_STEPS * 2,
+            self.action.tween_frames(),
             f32::from(self.frame_step),
         );
         self.pose = from;
@@ -2124,9 +2181,18 @@ impl BattleCamera {
 
     /// Step the front glide segment once, popping it when it lands.
     pub(super) fn step_front_glide(&mut self) {
-        let Some(g) = self.glides.front().copied() else {
+        let Some(mut g) = self.glides.front().copied() else {
             return;
         };
+        // A chase glide's increment on this pass's step (`0x8002149C`): `0x86`
+        // arms `0x37`'s tween on a step-`1` pass and walks it twice as far on
+        // `0x38`'s step-`2` one.
+        let step = f32::from(self.frame_step.max(1));
+        if self.pass_granular && g.chase_step > 0.0 && g.chase_step != step {
+            for r in &mut g.rate {
+                *r *= step / g.chase_step;
+            }
+        }
         let done = match g.steps_left {
             // Arrive-together glide: the final step lands ON the target
             // (no float residue from the per-step rate division).

@@ -38,8 +38,8 @@ use legaia_engine_core::world::{BattleActorDrawPlan, EffectSprite, World};
 use legaia_engine_effects::summon::SummonPartDraw;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_render_kernels::gte::{
-    PartCameraPose, nclip_area, node_model_prefix, part_model_place, part_model_place_node,
-    part_rotation,
+    ActorGteBone, ActorGtePlace, PartCameraPose, nclip_area, node_model_prefix, part_model_place,
+    part_model_place_node, part_rotation,
 };
 
 const IDENTITY: [f32; 16] = [
@@ -64,6 +64,10 @@ pub struct FxBillboard {
     /// `[clut, tsb]` with the prim-ABE enable in bit 15
     /// (`EffectSprite::packet_tsb`): every child is semi-transparent.
     pub cba_tsb: [u16; 2],
+    /// The quad's corners (TL / TR / BL / BR, draw frame) where the projector
+    /// `FUN_800195A8` forms them, in PSX mode
+    /// ([`ActorGtePlace::billboard`]).
+    pub placed: Option<[[f32; 3]; 4]>,
 }
 
 impl FxBillboard {
@@ -83,9 +87,11 @@ impl FxBillboard {
         out
     }
 
+    /// The GTE's corners where the frame placed them, else
     /// [`Self::corners_at`] around the billboard's own centre.
     pub fn corners(&self, right: [f32; 3], up: [f32; 3]) -> [[f32; 3]; 4] {
-        self.corners_at(self.sprite.world_pos, right, up)
+        self.placed
+            .unwrap_or_else(|| self.corners_at(self.sprite.world_pos, right, up))
     }
 }
 
@@ -113,8 +119,13 @@ pub fn sprite_corner_uvs(s: &EffectSprite) -> [[u8; 2]; 4] {
 ///
 /// Empty on the overworld: retail's pool walker has one caller on the disc,
 /// the battle draw tick `FUN_800480D8`, and the field-run overworld never
-/// reaches it.
-pub fn effect_billboards(world: &World, view_scale: f32) -> Vec<FxBillboard> {
+/// reaches it. `place` is the frame's GTE camera in PSX mode
+/// ([`FxBillboard::placed`]).
+pub fn effect_billboards(
+    world: &World,
+    view_scale: f32,
+    place: Option<&ActorGtePlace>,
+) -> Vec<FxBillboard> {
     if world.mode == SceneMode::WorldMap {
         return Vec::new();
     }
@@ -123,6 +134,7 @@ pub fn effect_billboards(world: &World, view_scale: f32) -> Vec<FxBillboard> {
         .active_effect_sprites()
         .into_iter()
         .map(|mut sprite| {
+            let mut placed = None;
             if battle {
                 // The smooth battle camera's frame: the child where it stood
                 // on the drawn phase (`World::battle_sprite_shift`), so a
@@ -133,6 +145,7 @@ pub fn effect_billboards(world: &World, view_scale: f32) -> Vec<FxBillboard> {
                         *p += d;
                     }
                 }
+                placed = place.map(|g| g.billboard(sprite.world_pos, sprite.size));
                 sprite.world_pos = legaia_render_kernels::effect_billboard::battle_billboard_centre(
                     sprite.world_pos,
                 );
@@ -144,10 +157,47 @@ pub fn effect_billboards(world: &World, view_scale: f32) -> Vec<FxBillboard> {
                 ),
                 uv: sprite_corner_uvs(&sprite),
                 cba_tsb: [sprite.clut, sprite.packet_tsb()],
+                placed,
                 sprite,
             }
         })
         .collect()
+}
+
+/// A node's GTE state under PSX mode: where the render dispatcher's integer
+/// matrices put its corners ([`ActorGtePlace::node`]). The model matrix beside it
+/// is exact where retail floors, up to a unit of eye space per stage, which
+/// moves a corner a pixel: a glow's fan centred on the camera's axis stands on
+/// column `159` on retail's packets and on `160` through the matrix.
+#[derive(Debug, Clone, Copy)]
+pub struct FxPlacement {
+    place: ActorGtePlace,
+    node: ActorGteBone,
+    scale: u16,
+}
+
+impl FxPlacement {
+    fn new(
+        place: &ActorGtePlace,
+        flags: u16,
+        pos: [f32; 3],
+        rot: [f32; 3],
+        scale: u16,
+    ) -> FxPlacement {
+        FxPlacement {
+            place: *place,
+            node: place.node(flags, pos, rot, scale),
+            scale,
+        }
+    }
+
+    /// Put a node's culled mesh on the GTE's corners and return the model
+    /// matrix it then draws under. The winding tests read the mesh before
+    /// this, through the node's own model matrix.
+    pub fn apply(&self, positions: &mut [[f32; 3]]) -> [f32; 16] {
+        self.place.place_node(&self.node, self.scale, positions);
+        self.place.placed_model()
+    }
 }
 
 /// A model drawn from a mesh library by index, with its placement.
@@ -183,6 +233,8 @@ pub struct FxPartModel {
     /// the far-corner order word (`DRAW_ORDER_FAR_CORNER`, the page's
     /// `meanDepth` `2`).
     pub far_corner: bool,
+    /// The GTE's own placement, in PSX mode ([`FxPlacement`]).
+    pub gte: Option<FxPlacement>,
 }
 
 /// A node that carries its own per-frame mesh (a draw-kind-4 ribbon or
@@ -205,6 +257,8 @@ pub struct FxMeshModel {
     /// The node's primitives link at their farthest corner
     /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::far_corner`]).
     pub far_corner: bool,
+    /// The GTE's own placement, in PSX mode ([`FxPlacement`]).
+    pub gte: Option<FxPlacement>,
 }
 
 /// Drop the triangles of `mesh` that retail's `NCLIP` winding test rejects
@@ -485,20 +539,22 @@ pub fn effect_model_draws(
     part_cam: Option<&PartCameraPose>,
     plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
 ) -> FxModelDraws {
-    effect_model_draws_at(world, part_cam, plan_of, false)
+    effect_model_draws_at(world, part_cam, None, plan_of, false)
 }
 
 /// [`effect_model_draws`] as the hosts draw them: under the smooth battle
 /// camera each scene part and draw-kind-4 node stands where the drawn phase
 /// puts it (`World::battle_fx_shift`), on the phase the bodies and the
 /// camera draw on. [`effect_model_draws`] keeps the live placement, which is
-/// what the frame census counts.
+/// what the frame census counts. `place` is the frame's GTE camera in PSX mode:
+/// each node then carries its integer placement ([`FxPlacement`]).
 pub fn effect_model_draws_drawn(
     world: &World,
     part_cam: Option<&PartCameraPose>,
+    place: Option<&ActorGtePlace>,
     plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
 ) -> FxModelDraws {
-    effect_model_draws_at(world, part_cam, plan_of, true)
+    effect_model_draws_at(world, part_cam, place, plan_of, true)
 }
 
 /// A draw's node carried onto the drawn phase.
@@ -514,6 +570,7 @@ fn drawn_node(world: &World, node: Option<u32>, pos: &mut [f32; 3], rot: &mut [f
 fn effect_model_draws_at(
     world: &World,
     part_cam: Option<&PartCameraPose>,
+    place: Option<&ActorGtePlace>,
     plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
     drawn: bool,
 ) -> FxModelDraws {
@@ -568,8 +625,13 @@ fn effect_model_draws_at(
                         Some(cam) => mat4_mul(&cam.tessellated_link_nearer(battle), &model),
                         None => model,
                     },
-                    single_sided: per_word_cull && !draw.colour.double_sided,
+                    // The far arm of a raised `+0x42` has no double-sided mask.
+                    single_sided: per_word_cull
+                        && (!draw.colour.double_sided || draw.object_effect_kind != 0),
                     far_corner: draw.colour.links_at_far_corner(),
+                    gte: place.map(|g| {
+                        FxPlacement::new(g, draw.flags_52, draw.world_pos, draw.rot, draw.scale)
+                    }),
                     draw,
                 }
             })
@@ -641,13 +703,17 @@ fn effect_model_draws_at(
                 },
                 single_sided: per_word_cull && rb.single_sided,
                 far_corner: rb.far_corner,
+                gte: place.map(|g| {
+                    let scale = (rb.object_effect_scale * 4096.0).round() as u16;
+                    FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale)
+                }),
                 mesh: rb.mesh,
             }
         })
         .collect();
-    out.shadows = crate::battle_draws::battle_ground_shadows(world, plan_of)
+    out.shadows = crate::battle_draws::battle_ground_shadows_at(world, plan_of, place)
         .into_iter()
-        .map(|rb| FxMeshModel {
+        .map(|(rb, node)| FxMeshModel {
             // Placed like a part (the frame flip on the translation too),
             // with no rotation: a bare `T(world_pos)` put the disc's lift on
             // the wrong side of the floor in the Y-up frame.
@@ -657,6 +723,11 @@ fn effect_model_draws_at(
             ),
             single_sided: battle && rb.single_sided,
             far_corner: rb.far_corner,
+            gte: place.zip(node).map(|(g, node)| FxPlacement {
+                place: *g,
+                node,
+                scale: 0x1000,
+            }),
             mesh: rb.mesh,
         })
         .collect();
@@ -668,19 +739,18 @@ fn effect_model_draws_at(
         .active_field_fx_part_draws()
         .into_iter()
         .map(|fp| {
-            let place =
+            let at =
                 node_model_prefix(fp.flags_52, fp.world_pos, fp.rot, fp.scale, part_cam, false)
                     .unwrap_or_else(|| mat4_translation(fp.world_pos));
             FxPartModel {
-                model: mat4_mul(
-                    &place,
-                    &mat4_mul(&part_rotation(fp.rot, false), &model_flip),
-                ),
+                model: mat4_mul(&at, &mat4_mul(&part_rotation(fp.rot, false), &model_flip)),
                 // The native field pass culls these on the GPU under the
                 // part's own double-sided bit (`FxFrame::push_draws`); the
                 // play page bakes them, so it drops the back faces itself.
                 single_sided: per_word_cull && !fp.colour.double_sided,
                 far_corner: fp.colour.links_at_far_corner(),
+                gte: place
+                    .map(|g| FxPlacement::new(g, fp.flags_52, fp.world_pos, fp.rot, fp.scale)),
                 draw: fp,
             }
         })
@@ -800,6 +870,7 @@ mod tests {
             half: (2.0, 1.0),
             uv: [[0, 0]; 4],
             cba_tsb: [0, 0],
+            placed: None,
         };
         let [tl, tr, bl, br] = b.corners([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
         assert_eq!(tl, [8.0, -19.0, 30.0]);
@@ -863,7 +934,7 @@ mod tests {
             mode: SceneMode::WorldMap,
             ..World::default()
         };
-        assert!(effect_billboards(&w, 1.0).is_empty());
+        assert!(effect_billboards(&w, 1.0, None).is_empty());
         let lists = effect_model_draws(&w, None, |_| None);
         assert!(lists.effect_models.is_empty() && lists.parts.is_empty());
         assert!(lists.field_parts.is_empty());

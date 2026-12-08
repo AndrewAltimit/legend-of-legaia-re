@@ -60,7 +60,7 @@ fn retail_rules_leave_every_reader_alone() {
     assert!(!w.run_smart_monsters() && !w.run_no_escape() && w.run_battle_items_allowed());
     assert_eq!(w.run_encounter_rate_permille(), 1000);
     assert_eq!(
-        w.run_rules_save_block(),
+        w.run_rules_save_block(Vec::new()),
         None,
         "a retail run writes no block"
     );
@@ -116,6 +116,8 @@ fn staged_rules_take_over_at_new_game_and_round_trip_the_save_block() {
         randomizer: Some(Randomizer::all("legaia")),
         ng_plus: None,
         custom: None,
+        party: Default::default(),
+        start: Default::default(),
     };
     w.stage_run(Some(crate::world::run_rules::StagedRun {
         rules: r.clone(),
@@ -129,7 +131,7 @@ fn staged_rules_take_over_at_new_game_and_round_trip_the_save_block() {
         "hardcore refuses battle items"
     );
     let block = w
-        .run_rules_save_block()
+        .run_rules_save_block(Vec::new())
         .expect("a ruled run writes a block");
     let id = w.ironman_run_id();
     let mut back = one_member_world();
@@ -330,4 +332,79 @@ fn a_custom_run_at_hards_enemy_stats_raises_run_hard() {
     };
     assert!(flag(1350), "Hard's x1.35");
     assert!(!flag(1300));
+}
+
+/// The run's AP amounts read over the session tweaks, under the difficulty's
+/// AP scale; at the original's rules the tweaks stand alone.
+#[test]
+fn the_runs_ap_amounts_read_over_the_tweaks() {
+    let mut w = one_member_world();
+    assert_eq!((w.run_spirit_ap(), w.run_damage_ap()), (32, 100));
+    w.toggles.spirit_ap = 64;
+    w.toggles.damage_ap = 50;
+    assert_eq!((w.run_spirit_ap(), w.run_damage_ap()), (64, 50));
+    w.run_rules.rules = rules(Difficulty::Nightmare);
+    w.run_rules.rules.party.spirit_ap = Some(40);
+    w.run_rules.rules.party.damage_ap = Some(-20);
+    assert_eq!(
+        (w.run_spirit_ap(), w.run_damage_ap()),
+        (30, -20),
+        "x0.75 on a gain, a drain passes through"
+    );
+    assert_eq!(w.run_scale_art_hit(0x11, 500), 500);
+    w.run_rules.rules.party.arts_power_permille = 1500;
+    assert_eq!(w.run_scale_art_hit(0x11, 500), 750);
+    assert_eq!(w.run_scale_art_hit(0x11, 9000), 9999, "the damage cap");
+    assert_eq!(w.run_scale_art_hit(0x10, 500), 500, "a plain swing");
+    assert_eq!(w.run_scale_art_hit(0x11, 0), 0);
+}
+
+/// The start rules add to the New Game's bag and open the warps, and a Boss
+/// Rush, which supplies its own party, ignores them.
+#[test]
+fn the_start_rules_seed_the_bag_and_the_warps() {
+    use legaia_randomizer::starting::{DOOR_OF_WIND_ID, SPEED_CHAIN_ID, STARTING_ITEM_POOL};
+    let inv = legaia_game_tables::new_game::StartingInventory::from_items(vec![(0x77, 5)]);
+    let start = |r: RunRules| {
+        let mut w = one_member_world();
+        w.stage_run(Some(crate::world::run_rules::StagedRun {
+            rules: r,
+            carry: None,
+        }));
+        w.begin_new_game_seeded(None, Some(&inv));
+        w
+    };
+    let mut r = RunRules::default();
+    let bag =
+        |w: &World| -> Vec<(u8, u8)> { w.party.inventory.iter().map(|(&i, &n)| (i, n)).collect() };
+    let w = start(r.clone());
+    assert_eq!(bag(&w), [(0x77, 5)]);
+    let warps = |w: &World| -> Vec<u8> {
+        let bank = w.flags.system_flags.iter().copied();
+        bank.chain([0; 8]).skip(4).take(4).collect()
+    };
+    assert_eq!(warps(&w), [0; 4]);
+    r.start.door_of_wind = 10;
+    r.start.speed_chain = 2;
+    r.start.all_warps = true;
+    let w = start(r.clone());
+    assert_eq!(
+        bag(&w),
+        [(0x77, 5), (DOOR_OF_WIND_ID, 10), (SPEED_CHAIN_ID, 2)]
+    );
+    assert_eq!(warps(&w), [0x7F, 0xF7, 0xFF, 0xF8]);
+    // The randomizer's bag stands in for the Healing Leaves, not the extras.
+    let mut z = Randomizer::all("legaia");
+    z.starting_items = true;
+    r.randomizer = Some(z);
+    let w = start(r.clone());
+    let got = bag(&w);
+    assert_eq!(got.len(), 7);
+    assert!(
+        got.iter()
+            .all(|(id, _)| { STARTING_ITEM_POOL.contains(id) || *id == SPEED_CHAIN_ID })
+    );
+    assert_eq!(got, bag(&start(r.clone())), "a function of the seed");
+    r.mode = RunMode::BossRush;
+    assert_eq!(bag(&start(r)), [(0x77, 5)]);
 }

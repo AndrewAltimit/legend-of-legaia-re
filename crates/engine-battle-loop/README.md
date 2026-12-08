@@ -29,10 +29,12 @@ re-export them.
 | `frame_clock` | `BattleFrameClock`: how one-vsync ticks group into retail's battle frames (`FUN_80016B6C`). |
 | `derived_cost` | A battle frame's CPU work by unit, counted off retail code in `retail-exec` on PCSX-Redux's clock. Its `DerivedUnits` feed the default leaf pricing (`frame_clock::leaf_frame_work`); its own price table prices a frame only under the opt-in `WorldToggles::battle_derived_frame_cost`. |
 | `grounded_cost` | A battle frame's CPU work as one additive table of retail's own routines, each priced on the path the frame takes through it (a primitive's leaf pass and off-screen exit, a draw's objects, angles, clip morph and decode path, the fixed routines by action state and actors, the interrupts as a step at each vertical blank). Prices a frame under the opt-in `WorldToggles::battle_grounded_frame_cost`. |
+| `console_cost` | The grounded table on a console's CPU clock, routine by routine, for the console and Mednafen battle timings |
 | `clip_ladder` | The staged-anim commit's clip-tag ladder and reaction maps (`FUN_8004AD80`). |
 | `ui_cues` | The SFX cue each command-surface phase submits (`FUN_801D0748`). |
 | `cast_fx_state` | `CastFxState`: the active summon scene, the slot-B module phase bytes and carried words, the cast stager and move-FX spawns. |
 | `cast_band` | The cast band's records: `PendingCast`, `SummonStager`, `CasterStageRun`, `CastModuleCodeRun`. |
+| `cast_pace` | The cast speed controls: how many ticks a display step runs while a cast is doubled or skipped, the dip to black and the hint. Reads the fight, writes nothing to it. |
 | `cast_seat_map` | How the slot-B modules' retail actor-table rows map onto engine battle slots. |
 | `module_stagers` | The module stager spawn seat and part-pool flush, the Puera / Orb / Juggernaut / Megaton Press calls, Slippery Rain, the Fatal Decision parts. |
 | `module_presentation` | The presentation hook's per-cast state, its fades, part parking and wash tail. |

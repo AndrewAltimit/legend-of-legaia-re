@@ -90,6 +90,8 @@ pub struct CostCell {
     pub view_skip: u16,
     pub cued: bool,
     pub offtest: bool,
+    /// `+0x12 & 0x800`: the colour word's far-corner sort bit.
+    pub far: bool,
     /// Index into [`FieldCostTable::decoration_geoms`], `u32::MAX` for none.
     pub geom: u32,
 }
@@ -498,6 +500,12 @@ pub struct FieldFrameFeatures {
     /// and the actors the five render lists walk.
     pub decoration_rows: u32,
     pub decoration_box_cells: u32,
+    /// What the loop's cells outside the box cost by the test each fails
+    /// (`WorldToggles::field_cost_exact_paths`); `None` prices the mean.
+    pub decoration_outside_cycles: Option<u32>,
+    /// The elevation-table scans of the frame's floor samples
+    /// (`World::field_floor_scan_cycles`).
+    pub floor_scan_cycles: u32,
     pub decoration_groups: u32,
     pub decoration_kinds: [u32; 12],
     /// Of [`Self::decoration_kinds`]: the primitives priced by their leaf
@@ -607,6 +615,10 @@ pub struct FieldFrameFeatures {
     /// `FUN_801D7B50`, [`World::note_field_recentre`]) and the BGM swap
     /// poller's install (`FUN_8001E54C`, [`World::tick_bgm_swap`]).
     pub event_cycles: u32,
+    /// The ops the system script's last game frame ran and those addressed
+    /// to another actor ([`crate::world::FieldVmState::system_slice_ops`]);
+    /// `None` prices the actor at its mean.
+    pub system_ops: Option<(u32, u32)>,
     /// The player's model, when the scene's table holds it.
     pub player: Option<MeshCost>,
     /// The player's `+0x42` is raised: its model takes the clip arm.
@@ -737,6 +749,41 @@ impl World {
         }
         let cycles = super::field_frame_units::RECENTRE_CYCLES
             + super::field_frame_units::window_sweep_cycles(paths, freed);
+        self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
+    }
+
+    /// A spawned record's slice ran on to the op at `code`: its dispatch
+    /// goes into the price of the frame in flight.
+    ///
+    /// The runner's loop and the dispatcher's own path cost about the same
+    /// whatever the op, and an op addressed to another actor (`0x80` up)
+    /// first walks the script-actor list from its head for the target's id
+    /// (`FUN_8003C83C`, `18` cycles an actor passed): placements in record
+    /// order, then the bound objects. `kor5` `P2[5]`'s raise runs sixteen
+    /// such ops on one frame, `16547` cycles over the frame before it, `9952`
+    /// of them in the walk, which carries the frame past the `0x2D0` rung.
+    ///
+    // REF: FUN_801DE840, FUN_80039B7C, FUN_8003C83C
+    pub(in crate::world) fn note_record_op(&mut self, code: &[u8]) {
+        use super::field_frame_units as u;
+        if !self.toggles.field_frame_cost || !self.toggles.field_cost_exact_paths {
+            return;
+        }
+        let Some(&op) = code.first() else {
+            return;
+        };
+        let mut cycles = u::RECORD_OP_CYCLES;
+        if op & 0x80 != 0
+            && let Some(&target) = code.get(1)
+            && target < 0xF8
+        {
+            let channels = &self.field_vm.channels;
+            let passed = channels
+                .iter()
+                .position(|c| c.ctx.script_id == u16::from(target))
+                .unwrap_or(channels.len());
+            cycles += u::ACTOR_FIND_CYCLES + passed as u32 * u::ACTOR_FIND_STEP_CYCLES;
+        }
         self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
     }
 
@@ -1280,6 +1327,11 @@ impl World {
             morph_weight_rest_vertices: morph_weights[1],
             morph_weight_deltas: morph_weights[2],
             irq_by_vblank: self.toggles.field_cost_irq_count,
+            floor_scan_cycles: if self.toggles.field_cost_exact_paths {
+                self.field_floor_scan_cycles()
+            } else {
+                0
+            },
             ..FieldFrameFeatures::default()
         };
         let outcome_gte = (self.toggles.derived_frame_cost
@@ -1299,6 +1351,7 @@ impl World {
                         &t,
                         d.cued,
                         d.offtest,
+                        self.toggles.field_cost_exact_paths.then_some(d.far),
                         &mut scratch,
                     );
                     f.decoration_outcome_cycles_x10 += c as u64;
@@ -1328,6 +1381,24 @@ impl World {
             let rows = (w0.max(r1 - 1)..(w0 + cells.span[1].max(0)).min(r3)).len() as u32;
             f.decoration_box_cells = cols * rows;
             f.decoration_rows = cells.span[1].max(0) as u32;
+            if self.toggles.field_cost_exact_paths {
+                // A cell outside the box costs by the test that drops it:
+                // column low, column high, row low, row high.
+                let (w, h) = (cells.span[0].max(0), cells.span[1].max(0));
+                let below = |lo: i32, n: i32, edge: i32| (edge - lo).clamp(0, n);
+                let col_low = below(c0, w, r0);
+                let col_high = w - below(c0, w, r2).max(col_low);
+                let row_low = below(w0, h, r1 - 1);
+                let row_high = h - below(w0, h, r3).max(row_low);
+                let kept = w - col_low - col_high;
+                let out = [col_low * h, col_high * h, kept * row_low, kept * row_high];
+                f.decoration_outside_cycles = Some(
+                    out.iter()
+                        .zip(super::field_frame_units::OUTSIDE_CELL_CYCLES)
+                        .map(|(&n, c)| i64::from(n) * c)
+                        .sum::<i64>() as u32,
+                );
+            }
         }
         if table.overworld {
             f.overworld = true;
@@ -1591,6 +1662,10 @@ impl World {
                         [m.world_x, m.world_y, m.world_z].map(f32::from),
                     )
                 });
+        f.system_ops = self
+            .toggles
+            .field_cost_exact_paths
+            .then_some(self.field_vm.system_slice_ops);
         f.fog = u32::from(self.fog.live);
         // The quads the last walk left; a closed gate runs no walk.
         f.fog_quads = if self.fog.gate {

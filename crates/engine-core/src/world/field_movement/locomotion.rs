@@ -911,7 +911,15 @@ impl World {
         // 0x400`) route to the no-hop glide arm (`0x801D1CC8`).
         let bind_block = self.settle_bind_block();
         let hop_allowed = flags & 0x0008_0000 == 0 && !self.dialogue_owns_input() && !bind_block;
-        let scalar = self.move_vm.ramp_ratio.max(1);
+        // Under the retail walk the settle runs once a game frame, like the
+        // pad step ahead of it, and glides the frame's whole step.
+        let frame_walk = !self.toggles.smooth_walk && self.clock.game_tick_live;
+        let between_frames = frame_walk && !self.clock.game_tick_fired;
+        let scalar = if frame_walk {
+            self.clock.frame_step.max(1)
+        } else {
+            self.move_vm.ramp_ratio.max(1)
+        };
         // The `+0x8E` mirror arm comes first and jumps past both ground arms
         // - see [`Self::field_actor_mirrored_y`]. A scripted eased move that
         // carries the flag holds the actor's Y outright; no glide, no sample.
@@ -919,6 +927,8 @@ impl World {
         self.locomotion.ladder_seen = self.terrain.floor_height_lut;
         if let Some(mirror) = self.field_actor_mirrored_y(slot) {
             self.actors[slot].move_state.world_y = mirror;
+        } else if self.locomotion.vertical_settle && between_frames {
+            // The height stands until the next pass.
         } else if self.locomotion.vertical_settle {
             // The glide (`0x801D1C30..0x801D1C68`): `+0x16` steps toward the
             // floor sample, clamped to the rate, so a step onto a raised tier

@@ -75,14 +75,63 @@ pub const WORLD_FLIP: [f32; 16] = [
     0.0, 0.0, 0.0, 1.0,
 ];
 
+/// The sine of a 12-bit angle as retail's table at `0x80070A2C` holds it:
+/// q3.12, truncated toward zero.
+fn sin_q12(angle: i32) -> i32 {
+    let a = f64::from(angle & 0xFFF) * std::f64::consts::TAU / 4096.0;
+    (a.sin() * 4096.0).trunc() as i32
+}
+
+/// The Euler matrix `FUN_80026988` builds from three 12-bit angles (pitch,
+/// yaw, roll), `[row][column]` in q3.12: `Rx * Ry * Rz` with every product of
+/// two table entries floored, the middle two rows' shared products twice.
+/// `legaia_render_kernels::battle_intro::euler_rot_psx` is the `i16` matrix
+/// the GTE kernels load.
+// REF: FUN_80026988
+pub fn euler_q12(angles: [i32; 3]) -> [[i32; 3]; 3] {
+    let [(sx, cx), (sy, cy), (sz, cz)] = angles.map(|a| (sin_q12(a), sin_q12(a + 0x400)));
+    let q = |v: i32| v >> 12;
+    let (a, b) = (q(cz * -sy), q(sz * -sy));
+    [
+        [q(cz * cy), q(-(sz * cy)), sy],
+        [
+            q(sz * cx) - q(a * sx),
+            q(cz * cx) + q(b * sx),
+            q(-(cy * sx)),
+        ],
+        [q(sz * sx) + q(a * cx), q(cz * sx) - q(b * cx), q(cy * cx)],
+    ]
+}
+
+/// How near a whole 12-bit unit an angle reads as that unit: the round trip
+/// through `f32` radians leaves a few ten-thousandths of a unit.
+const WHOLE_ANGLE_SLACK: f32 = 0.004;
+
+/// Whether [`camera_rotation`] is the GTE's fixed-point matrix.
+static FIXED_POINT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Turn every camera by the GTE's q3.12 matrix ([`camera_rotation_q12`]), for a
+/// host drawing PSX mode's 320x240 frame. Off, the camera turns by the exact
+/// angles: at a window's resolution the fixed-point matrix's rounding shows as
+/// an uneven step in a slow orbit (a tenth of a window pixel from one tick to
+/// the next), and no vertex snap is there to want it.
+pub fn set_fixed_point(on: bool) {
+    FIXED_POINT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the camera runs at the GTE's precision ([`set_fixed_point`]).
+pub fn fixed_point() -> bool {
+    FIXED_POINT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The retail camera rotation `R = Rx(pitch) * Ry(yaw) * Rz(roll)`, the
 /// product the Euler kernel `FUN_80026988` forms when `FUN_800172C0` builds
-/// the view. Column-major, rotation-only, in `f32`: retail's q3.12 LUT product
-/// (`battle_intro::euler_rot_psx` in `legaia-engine-ui`) differs from it by at
-/// most about 2.4/4096 per element, which moves a projected point by a
-/// median of under 0.2 px and by up to about 3 px for geometry near the eye
-/// of a long cutscene shot (see `docs/subsystems/renderer.md`).
+/// the view. Column-major, rotation-only: exact, or in PSX mode the GTE's own
+/// ([`set_fixed_point`]).
 pub fn camera_rotation(pitch_rad: f32, yaw_rad: f32, roll_rad: f32) -> [f32; 16] {
+    if fixed_point() {
+        return camera_rotation_q12(pitch_rad, yaw_rad, roll_rad);
+    }
     let (sp, cp) = pitch_rad.sin_cos();
     let (sy, cy) = yaw_rad.sin_cos();
     let (sr, cr) = roll_rad.sin_cos();
@@ -105,6 +154,68 @@ pub fn camera_rotation(pitch_rad: f32, yaw_rad: f32, roll_rad: f32) -> [f32; 16]
         0.0, 0.0, 0.0, 1.0,
     ];
     mat4_mul(&rx, &mat4_mul(&ry, &rz))
+}
+
+/// [`camera_rotation`] as the GTE holds it: the q3.12 matrix [`euler_q12`]
+/// builds, over `4096`.
+///
+/// The table's truncation and the floored products move an element by up to
+/// about `2.4 / 4096` against the exact sines, which is a median of a fifth of
+/// a pixel on screen and up to three near the eye of a long cutscene shot, so
+/// a camera built from exact sines rounds whole rows of corners to the wrong
+/// pixel. Retail's angles are whole units. An angle between two (a
+/// presentation frame drawn between ticks) takes the blend of the matrices
+/// either side of it, so the rotation stays continuous and lands on retail's
+/// at each whole unit.
+pub fn camera_rotation_q12(pitch_rad: f32, yaw_rad: f32, roll_rad: f32) -> [f32; 16] {
+    let (mut lo, mut frac) = ([0i32; 3], [0f32; 3]);
+    for (k, rad) in [pitch_rad, yaw_rad, roll_rad].into_iter().enumerate() {
+        let units = rad / std::f32::consts::TAU * 4096.0;
+        let whole = units.round();
+        if (units - whole).abs() <= WHOLE_ANGLE_SLACK {
+            lo[k] = whole as i32;
+        } else {
+            lo[k] = units.floor() as i32;
+            frac[k] = units - units.floor();
+        }
+    }
+    let mut m = [[0f32; 3]; 3];
+    for corner in 0..8usize {
+        let at = |k: usize| (corner >> k) & 1;
+        let weight: f32 = (0..3)
+            .map(|k| if at(k) == 1 { frac[k] } else { 1.0 - frac[k] })
+            .product();
+        if weight == 0.0 {
+            continue;
+        }
+        let e = euler_q12(std::array::from_fn(|k| lo[k] + at(k) as i32));
+        for (row, er) in m.iter_mut().zip(e) {
+            for (v, ev) in row.iter_mut().zip(er) {
+                *v += weight * ev as f32 / 4096.0;
+            }
+        }
+    }
+    [
+        m[0][0], m[1][0], m[2][0], 0.0, //
+        m[0][1], m[1][1], m[2][1], 0.0, //
+        m[0][2], m[1][2], m[2][2], 0.0, //
+        0.0, 0.0, 0.0, 1.0,
+    ]
+}
+
+/// The inverse of [`camera_rotation`], `[row][column]`. The q3.12 matrix is
+/// not quite a rotation (its truncated entries shrink it by up to a
+/// thousandth), so its transpose is not its inverse: undone by the transpose,
+/// a part locked `4752` units from the eye stands `22` units off.
+pub fn camera_rotation_inverse(pitch_rad: f32, yaw_rad: f32, roll_rad: f32) -> [[f32; 3]; 3] {
+    let r = camera_rotation(pitch_rad, yaw_rad, roll_rad);
+    let m = |row: usize, col: usize| f64::from(r[(col % 3) * 4 + row % 3]);
+    // Cyclic indices carry each cofactor's sign.
+    let cof = |row: usize, col: usize| {
+        m(row + 1, col + 1) * m(row + 2, col + 2) - m(row + 1, col + 2) * m(row + 2, col + 1)
+    };
+    let det: f64 = (0..3).map(|c| m(0, c) * cof(0, c)).sum();
+    std::array::from_fn(|i| std::array::from_fn(|j| (cof(j, i) / det) as f32))
 }
 
 /// The PSX perspective onto the 320x240 frame, column-major:
@@ -167,7 +278,7 @@ pub fn psx_camera_vp(
 /// Y-down world coordinates.
 ///
 /// The view on raw world coordinates is `R * (v - focus) + tr`, so the eye -
-/// the point that maps to the eye-space origin - is `focus - R^T * tr`.
+/// the point that maps to the eye-space origin - is `focus - R^-1 * tr`.
 /// Consumed by the camera-occlusion fade's visibility gate, which ray-casts
 /// eye->player against the static scene geometry in that same frame.
 pub fn psx_camera_eye(
@@ -177,18 +288,8 @@ pub fn psx_camera_eye(
     tr: [f32; 3],
     focus: [f32; 3],
 ) -> [f32; 3] {
-    let r = camera_rotation(pitch_rad, yaw_rad, roll_rad);
-    // `(R^T * tr)_i = sum_j R[j][i] * tr[j]`; column-major `r[c*4 + row]`
-    // stores `R[row][c]`, so `R[j][i] = r[i*4 + j]`.
-    let mut out = [0.0f32; 3];
-    for (i, o) in out.iter_mut().enumerate() {
-        let mut s = 0.0;
-        for (j, &t) in tr.iter().enumerate() {
-            s += r[i * 4 + j] * t;
-        }
-        *o = focus[i] - s;
-    }
-    out
+    let inv = camera_rotation_inverse(pitch_rad, yaw_rad, roll_rad);
+    std::array::from_fn(|i| focus[i] - (0..3).map(|j| inv[i][j] * tr[j]).sum::<f32>())
 }
 
 /// The inputs one frame of a retail-model camera resolves to: the ten
@@ -400,6 +501,7 @@ mod tests {
     fn psx_camera_vp_matches_the_handrolled_retail_projection() {
         use crate::projection::{GTE_OFX, GTE_OFY};
         let (pitch, yaw, roll) = (0.69f32, -0.245f32, 0.0f32);
+        let r = camera_rotation(pitch, yaw, roll);
         let tr = [0.0f32, 0.0, 1200.0];
         let focus = [820.0f32, -160.0, 2400.0];
         let h = 512.0f32;
@@ -411,10 +513,8 @@ mod tests {
         ] {
             // Hand-rolled retail chain on the raw Y-down vertex.
             let p = [v[0] - focus[0], v[1] - focus[1], v[2] - focus[2]];
-            let (sy, cy) = yaw.sin_cos();
-            let (sp, cp) = pitch.sin_cos();
-            let ry = [cy * p[0] + sy * p[2], p[1], -sy * p[0] + cy * p[2]];
-            let e = [ry[0], cp * ry[1] - sp * ry[2], sp * ry[1] + cp * ry[2]];
+            let e: [f32; 3] =
+                std::array::from_fn(|k| r[k] * p[0] + r[4 + k] * p[1] + r[8 + k] * p[2]);
             let ez = e[2] + tr[2];
             assert!(ez > 1.0);
             let want = (
@@ -430,9 +530,46 @@ mod tests {
             let cw = m[3] * vu[0] + m[7] * vu[1] + m[11] * vu[2] + m[15];
             let got = (160.0 * (1.0 + cx / cw), 120.0 * (1.0 - cyc / cw));
             assert!(
-                (got.0 - want.0).abs() < 0.01 && (got.1 - want.1).abs() < 0.01,
+                (got.0 - want.0).abs() < 0.01 + want.0.abs() * 1e-5
+                    && (got.1 - want.1).abs() < 0.01 + want.1.abs() * 1e-5,
                 "v={v:?} got={got:?} want={want:?}"
             );
+        }
+    }
+
+    /// The camera matrix is retail's q3.12 one at every whole angle, close to
+    /// the exact rotation everywhere, and continuous between units: a
+    /// presentation frame drawn between ticks must not step.
+    #[test]
+    fn the_camera_rotation_is_the_gtes_at_whole_angles() {
+        let rad = |u: f32| u / 4096.0 * std::f32::consts::TAU;
+        for a in [
+            [440, 0, 0],
+            [476, -160, 0],
+            [210, -2573, 37],
+            [4095, 1024, 2048],
+        ] {
+            let r = camera_rotation_q12(rad(a[0] as f32), rad(a[1] as f32), rad(a[2] as f32));
+            let e = euler_q12(a);
+            for row in 0..3 {
+                for col in 0..3 {
+                    assert_eq!(r[col * 4 + row] * 4096.0, e[row][col] as f32, "{a:?}");
+                }
+            }
+        }
+        // `karisto_overworld_resident`'s camera words, under the 6x base.
+        assert_eq!(
+            euler_q12([476, 0, 0]),
+            [[4096, 0, 0], [0, 3051, -2732], [0, 2732, 3051]]
+        );
+        let (mut last, mut u) = (camera_rotation_q12(rad(440.0), rad(7.0), 0.0), 440.0f32);
+        while u < 442.0 {
+            u += 1.0 / 64.0;
+            let r = camera_rotation_q12(rad(u), rad(7.0), 0.0);
+            for (a, b) in r.iter().zip(&last) {
+                assert!((a - b).abs() < 1.5 / 4096.0 / 16.0, "{u}");
+            }
+            last = r;
         }
     }
 

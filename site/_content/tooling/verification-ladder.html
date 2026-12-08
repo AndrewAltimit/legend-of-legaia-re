@@ -197,6 +197,7 @@
   <h2>Rung 4 &middot; Retail-compare stills: does the engine stand where retail stood?</h2>
   <p>The <a href="retail-compare.html">retail comparison corpus</a> is a library of retail save states, each one an instant of the real game. For each state the engine is placed in the same situation through its own load path, and two things are scored: the frame it draws, and the observables the state's RAM holds, which are the scene, camera, player, placements, music, flags, party and enemies.</p>
   <p>The scores are kept per state and per channel. Each may only rise, and a fall needs a ledger entry.</p>
+  <p>The frame carries two kinds of score. <code>image</code> is the share of 8&times;8 blocks whose mean colour is close to retail's: 1.000 means nothing on the picture is visibly wrong, not that the picture is identical. <code>exact</code> is the share of <a href="retail-compare.html#the-pixel-scores">identical pixels</a>.</p>
   <p>A corpus only measures where it has a state. <a href="capture-coverage.html">Capture coverage</a> takes its denominator from the disc, so the corpus widens where no state yet looks.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
@@ -218,6 +219,7 @@
   <h3 id="rung-5-ratcheted">The discrete channels are ratcheted</h3>
   <p>Some channels of a film have yes-or-no answers or whole-vsync lengths, so each can hold a baseline.</p>
   <ul class="bullets">
+    <li><strong>Identical pixels.</strong> Under one pinned configuration a pixel is retail's or it is not. <code>film-strict.py --gate</code> films the Seru and enemy sets on retail's random words and holds their identical pixels, identical frames and worst moments to a baseline (<a href="cast-sequence-oracle.html#strict-score">the strict film score</a>).</li>
     <li><strong>Sound cues.</strong> A cast plays the cue retail plays, on the same clock, or it does not. <code>film-cues.py --check</code> holds the sound cues of the committed film sets to a baseline (<a href="cast-sequence-oracle.html#cue-ratchet">the cue ratchet</a>), and the end-of-work gate films a fixed dozen of them on every run. A cue that stops playing fails there while the picture's score barely moves.</li>
     <li><strong>Random draws.</strong> A walk film's <code>rand()</code> word agrees with retail's draw for draw or parts from it. <code>walk-film-rand.py --check</code> holds how far each field state's idle film agrees (<a href="walk-film.html#the-rand-ratchet">the rand ratchet</a>).</li>
     <li><strong>The battle's end.</strong> <code>battle-end-films.py --gate</code> films the battle-end set against its cached recordings and holds each film's cues, and each battle-end state's reach, length against retail's and random word where it opens, to a baseline; the picture is held inside a small tolerance (<a href="cast-sequence-oracle.html#battle-end-ratchet">the battle-end ratchet</a>).</li>

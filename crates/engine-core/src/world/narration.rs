@@ -1449,7 +1449,11 @@ impl World {
             if panel.is_done() {
                 closed = true;
             } else if panel.is_waiting_for_input() {
-                panel.advance_page();
+                if frame_pad {
+                    panel.advance_page_in_call(self.clock.frame_step);
+                } else {
+                    panel.advance_page();
+                }
                 closed = panel.is_done();
             } else if !panel.opening_call_now() {
                 panel.confirm_while_typing();
@@ -1574,7 +1578,11 @@ impl World {
                 // Multi-page conversation: turn the page in place (the
                 // timeline stays parked on the segment until the last
                 // page is dismissed).
-                panel.advance_page();
+                if frame_pad {
+                    panel.advance_page_in_call(self.clock.frame_step);
+                } else {
+                    panel.advance_page();
+                }
                 if panel.is_done() {
                     tl.pc = panel.pc;
                     let held = HeldBox::after_press(panel, post_page_byte(panel));
@@ -1841,6 +1849,33 @@ impl World {
             rec.entry_pc = tl.pc;
             rec.resume = true;
         }
+    }
+
+    /// The first slice of the helper just installed, inside the frame that
+    /// spawned it.
+    ///
+    /// `FUN_80020DE0` appends a record's context to the actor list, and the
+    /// walk reads each node's link before it ticks the node (`lw s1,(s1)` at
+    /// `0x800251D8`), so a spawn is reached in the same walk unless its
+    /// spawner stood last on the list. Films read the record past its first
+    /// slice on the vsync it appears for a system script's spawn (`edkorout`
+    /// flat `23`) and a record's (`conc2` `P2[11]`, `nilboa` `P2[7]`). Left to
+    /// the next tick, off the game-frame grid, every wait the record opened
+    /// with ran two vsyncs long, and the slice's one-off work was dropped
+    /// from the frame's price. `uru` `P2[30]` / `[32]` / `[34]` do stand last,
+    /// and their spawn runs a frame on; the port keeps no list order to tell.
+    ///
+    /// REF: FUN_8002519C, FUN_8003BDE0, FUN_80020DE0
+    pub fn step_last_helper_in_spawn_pass(&mut self) {
+        if !self.clock.game_tick_fired {
+            return;
+        }
+        let Some(tl) = self.field_vm.helper_contexts.pop() else {
+            return;
+        };
+        let others = std::mem::replace(&mut self.field_vm.helper_contexts, vec![tl]);
+        self.step_helper_contexts();
+        self.field_vm.helper_contexts.splice(0..0, others);
     }
 
     /// Step every concurrent helper context ([`crate::world::FieldVmState::helper_contexts`]) one

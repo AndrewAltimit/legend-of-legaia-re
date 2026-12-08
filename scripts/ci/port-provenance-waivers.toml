@@ -1374,13 +1374,3 @@ Partial: GUARD_SWEEP_MASKS is the seven (bit, andi) pairs at 0x8004CEF4..
 status appliers, which write the word this sweep clears and form none of its data.
 """
 
-[[waiver]]
-key = "module-orphan:crates/engine-core/src/world/battle/stats.rs:801ddb30"
-reason = """
-Partial, the spirit stage 0x801DE1C4..0x801DE2D8 of PROT 0898's finisher:
-pct = over * 100 / +0x14E with a floor of 1 (`sltiu a1,v0,0x1; addu`), and for a
-seat below 3 the record's +0xF8 (0x80084140 + 0x6C0) adds pct >> 2 on bit 0x200
-and pct / 10 (multu 0xCCCCCCCD, >> 3) on bit 0x100, then +pct, clamped to 0x64.
-spirit_gauge_fill is that arithmetic. The finisher is 889 instructions; this
-module ports one stage and its siblings are other stat stages with other data.
-"""

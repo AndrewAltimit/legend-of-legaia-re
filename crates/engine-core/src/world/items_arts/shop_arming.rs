@@ -68,6 +68,7 @@ impl World {
         self.shops.pending_shop = Some(session);
         self.shops.shop_armed = true;
         self.shops.shop_open = true;
+        self.player_pack_dropped = true;
         true
     }
 
@@ -138,6 +139,7 @@ impl World {
         self.shops.pending_shop = Some(session);
         self.shops.shop_armed = true;
         self.shops.shop_open = true;
+        self.player_pack_dropped = true;
         true
     }
 
@@ -155,7 +157,7 @@ impl World {
                 .roster
                 .members
                 .get(self.party_roster_slot(m))
-                .map(|r| r.equipment().slots)
+                .map(|r| r.worn_gear())
         });
         legaia_engine_menus::menu_list_rows::shop_tail_rows_allowed(held, equipment)
     }
@@ -192,7 +194,7 @@ impl World {
             return false;
         }
         let block_idx = instr.get(2).copied().unwrap_or(0) as usize;
-        let Some(block) = self.shops.prize_blocks.get(block_idx).cloned() else {
+        let Some(block) = self.run_rules_prize_block(block_idx) else {
             return false;
         };
         // Retail state 0: `FUN_8003CE08(8)` on entry.
@@ -211,6 +213,7 @@ impl World {
         self.shops.pending_prize_exchange = Some(session);
         self.shops.prize_exchange_armed = true;
         self.shops.prize_exchange_open = true;
+        self.player_pack_dropped = true;
         true
     }
 

@@ -145,6 +145,9 @@ pub const ASTRAL_SLASH_WALK_CLIP: u8 = 1;
 /// cast's damage lands mid-swing, not at the band's exit.
 pub const ASTRAL_SLASH_STRIKE_PARK_ARM: u8 = 2;
 
+/// The party byte arm 3 tests before it raises the victim's rate: Noa.
+pub const ASTRAL_SLASH_RATE_CHARACTER: u8 = 2;
+
 /// PROT 0952 (Astral Slash) tick body.
 ///
 /// Five phase arms behind `sltiu v1, 5` through the head table at
@@ -172,8 +175,9 @@ pub const ASTRAL_SLASH_STRIKE_PARK_ARM: u8 = 2;
 /// * arm `2` stages clip `0x0A` with a bump, and writes `+0x21D = 1` on both
 ///   the caster and the victim - the slow-motion the move is known for;
 /// * arm `3` writes `+0x1DA = 0` **without** a `+0x1DC` bump (`0x801F6EA4`),
-///   restores the caster to `+0x21D = 8`, and drops the victim to `2` when
-///   `0x8007BD10[victim] == 2`;
+///   restores the caster to `+0x21D = 8`, and puts the victim on `2` when
+///   `0x8007BD10[victim] == 2` (`0x801F6FAC..0x801F6FC8`): Noa alone, every
+///   other member staying on arm 2's `1` until the first hit;
 /// * arm `4` is terminal - it advances nothing, and it is the arm that
 ///   **ends** the module: it drains the module countdown `0x801F7BA8` by the
 ///   scratchpad frame-step product and, once the word is `<= 0`
@@ -195,7 +199,9 @@ pub const ASTRAL_SLASH_STRIKE_PARK_ARM: u8 = 2;
 ///
 /// `arrived` is the host's answer to the range poll (`FUN_8004E2F0 == 0`),
 /// read by arms 0 and 1; `arm0_rand` is the `rand()` arm 0 draws (the host
-/// draws it only on that arm, so the shared stream moves as retail's).
+/// draws it only on that arm, so the shared stream moves as retail's);
+/// `victim_character` is the party byte `0x8007BD10[victim]`, `0` for a
+/// victim outside the party.
 ///
 /// PORT: FUN_801F6A0C (phase machine + staging; packet arms unported)
 pub fn astral_slash_tick(
@@ -204,6 +210,7 @@ pub fn astral_slash_tick(
     victim: &mut CastActorState,
     arrived: bool,
     arm0_rand: u16,
+    victim_character: u8,
 ) -> CastTickStep {
     if ctx.phase == ASTRAL_SLASH_TERMINAL_ARM {
         ctx.ctx_0d = 0;
@@ -231,7 +238,9 @@ pub fn astral_slash_tick(
                 // The unpaired `+0x1DA` store: no restage bump here.
                 caster.staged_anim = 0;
                 caster.anim_rate = ANIM_RATE_NORMAL;
-                victim.anim_rate = 2;
+                if victim_character == ASTRAL_SLASH_RATE_CHARACTER {
+                    victim.anim_rate = 2;
+                }
             }
             _ => {}
         }
@@ -319,6 +328,11 @@ pub fn blazing_slash_tick(
 /// the hit in arm 5 (`0x801F7490`), and doubles both back in arm 7
 /// (`0x801F76AC`, `0x801F76BC`), so the knockdown runs at half speed.
 ///
+/// Arm 7 is terminal: its passing path clears the busy register
+/// (`clear s6` at `0x801F769C`) and stores no phase, so the tick returns `0`
+/// on that pass. Advanced to an eighth phase instead, the band ran a pass
+/// more than retail's and the Done band framed a step off.
+///
 /// Wired: `World::run_cast_module_code`.
 ///
 /// PORT: FUN_801F6EDC (phase machine + damage/staging; packet arms unported)
@@ -329,7 +343,8 @@ pub fn water_column_tick(
     hit: Option<i32>,
     flags_set: u16,
 ) -> CastTickStep {
-    run_tick(ctx, 8, |c| {
+    let terminal = ctx.phase == WATER_COLUMN_TERMINAL_ARM;
+    let step = run_tick(ctx, 8, |c| {
         match c.phase {
             0 => caster.anim_rate >>= 1,
             5 => victim.anim_rate >>= 1,
@@ -345,9 +360,13 @@ pub fn water_column_tick(
             let knockdown = victim.knockdown_anim;
             stage_clip(victim, knockdown);
         }
-        false
-    })
+        terminal
+    });
+    if terminal { CastTickStep::Done } else { step }
 }
+
+/// PROT 0945 Water Column's last arm, which returns `0` itself.
+pub const WATER_COLUMN_TERMINAL_ARM: u8 = 7;
 
 /// PROT 0960's confirm-gated phase (`ctx+0x279 == 5`).
 pub const PLASMA_STRIKE_CONFIRM_PHASE: u8 = 5;

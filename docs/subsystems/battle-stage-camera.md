@@ -125,7 +125,7 @@ cell's probe point (`cop2 0x480012`, `0x801D0430`) and pass 2's `RTPT` on the
 outer corners (`cop2 0x280030`, `0x801D0504`) both run under the matrix
 `FUN_80026F50` set just before the call, the one carrying the focus shift
 (between them only `VSync(1)`, `0x800270F8`). So the frame-cost census
-(`visible_cell_count`) counts the cells standing at
+(`grid_walk`) counts the cells standing at
 `grid_focus_shift(focus)` under the live pose.
 
 The packets are Gouraud ones whose four corners are cued off one `RGBC`, and the
@@ -1219,6 +1219,12 @@ view with both combatants in frame - while a spell or item keeps the seed's
 `0x800`. The drift is about one unit per display frame; the
 `battle_melee_hit_spark` capture reads `0x298`, `0x280` plus 24 frames.
 
+A cast module's arm is inside the switch too: its framing calls read the pass's
+drifted counter (`BattleCamera::action_yaw_in_pass`), and a word it stores stands
+that pass undrifted (`store_action_yaw_in_pass`). Read a drift short, the walk-in
+of Koru's three casts eased its yaw two units off wherever the gap was a multiple
+of `12`.
+
 The prologue's drift runs ahead of the state switch, so a rung an arm stores
 overwrites its own pass's drift: the pass that runs `0x0C` ends on `0x800`
 exactly, and the next pass adds the first drift. Every enemy cast film reads
@@ -1368,6 +1374,24 @@ reads `0x50` on that pass, and turned to the caster a pass early: on
 `ropeway_orb_pre_heal`'s recording steps the Done band's camera ran one pass ahead of
 retail's from `0x50` to the band's end. `battle_cam_inputs::spirit_band_framed_slot` keeps
 the patient for the pass that ran `0x40` and stored `0x50`. Grade `disassembly` + `capture`.
+
+#### An all-target item frames the group
+
+`0x3F` and `0x40` pass the target byte through unchecked, so an all-ally or all-enemy item
+hands `FUN_801D5854` a group code. The routine's guard turns case 6 on an actor `>= 8` into
+case 9 (`0x801D58C8..0x801D58F0`), and case 9 sends the codes `8` and `9` to an arm of
+their own (`0x801D6EF4..0x801D6F60`):
+
+- the focus is the row's centroid off `FUN_801DCEAC`;
+- TR y is `0x300` and raw TR z three times the row's extent (floored at `0x400`);
+- pitch is `0x20`, yaw `0x800` less the acting seat's facing;
+- the tween runs `0xE` frames, case 9's length, not case 6's `0xC`.
+
+The port is `battle_cam_script::GroupFraming`, held to the retail code by
+`the_group_framing_is_retails` in
+[`battle_framing.rs`](../../crates/retail-exec/tests/battle_framing.rs). Grade
+`disassembly`, with the Healing Bloom film of
+[`item.txt`](../../scripts/ci/film-sets/item.txt) as its capture.
 
 `player_steal_skeleton_pre` (`0x1E`) reads case 7's tween targets;
 `player_steal_skeleton_banner` (`0x20`, the skeleton on its knockdown at HP
@@ -1917,7 +1941,7 @@ rules are the dispatcher's:
 | Every primitive | Not under the near floor (mean corner `SZ` under `64`, `OTZ` `0x10` at shift `2`), no corner behind the eye | disassembly |
 | A single-sided draw | Front faces only; a quad is kept when either half faces the eye (`0x80045A38..0x80045A6C`) | disassembly |
 | The backdrop pair | Copy A front faces, copy B by its word, slot 1 under the frame's angle; a primitive with every corner past one screen edge is dropped | disassembly (quads), capture (triangles) |
-| The ground grid | Four `POLY_GT4` a visible cell (`visible_cell_count`) | disassembly, capture |
+| The ground grid | Four `POLY_GT4` a visible cell (`grid_walk`) | disassembly, capture |
 | A drawn body's ground shadow | `24` packets, gated as the disc is | capture |
 | The effects | Each part through its library mesh (a bank-3 quad as sixteen `GT3`), each kind-4 node's quads, one `POLY_FT4` a pool sprite, one packet a weapon-trail, streak or ribbon quad | port |
 
@@ -2651,6 +2675,7 @@ prices a class at its mean:
 | The template tick `FUN_8004DA00` | a packet it links | the HUD's surfaces and the readout bar's digits |
 | The effect walker | its branches | the pool's walk |
 | The interrupts | a level, and a step at each vertical blank the frame reaches (`252`, `514`, then every `263` hblanks) | the price itself |
+| The GPU DMA's interrupts | the last table's words against the calls that move VRAM rects | the census, the party seats |
 | A side-band read's CD interrupts | the applier's stage up | the world |
 
 The first two rows are where a class mean loses a fight. A primitive off the top of the
@@ -2731,8 +2756,13 @@ kinds of count, none a price, and each is now held or named:
   `69` against the model's `77`, Worm's `60` against `68`). The bar takes `23` packets and
   `2` a digit.
 
-The grid's law (rms `1.3` hblanks, a stage's own offset up to `3`) is the widest price
-left among the drawn units.
+The grid has no mean price either. `FUN_801D02C0` pays for every cell by the class its first
+pass stores, and a cell in depth range for its lattice's nine transforms whether or not the
+four screen tests keep it, so a fixed walk and a visible cell's price read each stage up to
+`3` hblanks off (Frog `+0.9`, King Frog `+1.2`). `battle_ground_grid::grid_walk` counts both
+passes' paths; its cycles are the interpreter's exactly over random cameras
+(`retail-exec`'s `the_ground_grid_emits_what_the_port_kernels_say`) and within `.15` of a
+hblank on the film frames.
 
 Inside a film the same holds. States written inside the films (`LEGAIA_RAM_AT`), each
 played on in the interpreter and paired with the engine's pass on the recording's step:
@@ -2815,29 +2845,79 @@ table stays opt-in. What each one is:
 
 <a id="the-three-strikes-against-the-runner"></a>
 
-**The three strikes against the runner.** Re-filmed on one build, the trade stands: the
-arts gain `.156` over `22` films with none down, the Seru casts do not move, and
-the strikes lose `.033` over `65`, King Frog `.937` to `.921`, Neo Grude `.951` to `.937` and
-Frog `.995` to `.981`. On retail's own steps each pass that parts the grounded table from
-retail is a few hblanks from a rung: King Frog's `715..719` frames price `722..724`, Neo
-Grude's `717..719` price `722..727`, and Frog's spark-burst passes at `506..512`, which stop
-short of the second blank, price `529..533` because their work (`496..500` with the first
-blank's interrupt, against retail's alternating `493..497`) takes the second blank's thirteen.
-Set term by term against the retail runner's parts of the same passes (`retail-exec
-battle-cost --mode parts` on each film's state, aligned on the keyframe decode, which the
-table reads to `.1` hblanks on Neo Grude), the table's work stands `0` to `+5` over the
-runner's on the steady frames. No single term carries the miss. The primitives' leaves
-and the dispatcher's groups trade six to nine hblanks between them and cancel, and the list
-walk with the part ticks reads the burst's `13` parts within two (retail's sprite arm
-`FUN_8002A5A4`, `12` calls and `5664` cycles, runs inside the walk). One term is off on
-one pass: on a direct spawn's pass the port counts six live walker sweeps at step `3`, three
-from the spawn's catch-up (`Pool::catch_up_master`) and three from the vsyncs after it,
-where retail's walker `FUN_801E0080` sweeps `frame_skip` times once a frame. Capped at the
-pass's step, the walker prices Frog's spawn pass `527` against `533` and the burst's last
-`512` against `529`, and the three films' passes off retail's step do not change. The
-blocker is the rung itself: retail's own frames there move by the keyframe decode's
-`10..26` hblank cycle and the spark parts' ticks from pass to pass, and the table reads each
-pass to about three. Grade `capture` (runner and recordings).
+**The three strikes against the runner.** Three strike films held the grounded table back:
+King Frog, Neo Grude and Frog. On retail's own steps each pass that parts the table from
+retail stands a few hblanks from a rung, King Frog's and Neo Grude's `715..719` frames on
+`0x2D1` and Frog's spark-burst passes, which stop short of the second blank.
+Set term by term against the retail runner's parts of the same passes on the recording's own
+steps (`retail-exec battle-cost --mode parts --steps`), the pose decodes land on the runner's
+to `.2` hblanks rms on all three films, pass for pass, so no cursor stands half a keyframe
+off. Run on its own ring, with no interrupts in it, the runner holds step `2` seven passes
+longer than Frog's recording, and from there its decodes alternate against the film's.
+
+One term stood on the wrong pass, the effect walker's. The census is taken behind a pass, so
+the price a pass pushes holds the last drawn frame's primitives, poses and parts, and the
+walker's branches were read at the push, a frame ahead of them; a spark burst caught up in
+the tail (`Pool::catch_up_master`) also counted its sweeps beside the frame's own, six where
+retail's `FUN_801E0080` sweeps `frame_skip` times once.
+`WorldToggles::battle_walker_census_frame` (`LEGAIA_BATTLE_WALKER_CENSUS_FRAME`) reads the
+walk off the census's frame at that frame's step, and the walker's rms against the runner
+falls from `2.6`, `3.9` and `2.4` hblanks to `.6`, `.1` and `.3` on Frog, Neo Grude and King
+Frog.
+
+What was left was the interrupts' level, flat in a fight and different between them: a quiet
+two-blank frame's entry ran `31` hblanks over the runner's parts on Frog, `34` on King Frog, `36`
+on Neo Grude and `38` on Aluru. It is the GPU's DMA. The frame end hands the GPU the table
+as the window opens, and PCSX-Redux's transfer takes a cycle a word. Each party seat's facial animator
+(`FUN_8004C7B4`) then moves two VRAM rects through libgpu's queue (`FUN_8005A120`), which holds a
+command behind a transfer in flight, for that transfer's one interrupt to drain, and runs it at
+once on an idle channel, where its own transfer raises an interrupt. A long table outlasts every
+seat's moves and takes two DMA interrupts (Songi), a short one takes eight (Aluru), and a lone
+member has one seat's moves to queue.
+
+With the transfer timed and its interrupt taken in the runner
+(`retail-exec battle-cost --mode dma`), the recordings' entries stand `15.6` hblanks over it on
+two-blank passes whichever the fight (`72` of `74` films inside `13.4..16.9`) and `9.3` on one-blank passes. That rest is the pad
+exchange. The table counts the DMA interrupts from the words the last frame linked
+(`grounded_cost::table_words`, `dma_irq_cycles`), and no constant belongs to a fight. On retail's
+steps King Frog's passes then part from retail's rung once where they parted five times. Grade
+`disassembly` for the queue, `capture` (runner and recordings) for the levels.
+
+Filmed plain against the fitted leaves on one build, every set whole:
+
+| Set | Films | Fitted | Grounded | Net | Step agrees with retail's | Past `.01` |
+|---|---:|---:|---:|---:|---|---|
+| Party arts | `22` | `.9886` | `.9955` | `+.152` | `.993` against `.984` | six up, none down |
+| Monster strikes | `65` | `.9942` | `.9939` | `-.024` | `.992` against `.988` | one up, two down |
+| Enemy casts | `110` | `.9821` | `.9842` | `+.233` | `.955` against `.950` | eleven up, five down |
+| Seru casts | `29` | - | - | `0` | - | none: their passes run their arm tables |
+
+Down past `.01`: Frog's strike `.995` to `.973` and Neo Grude's `.951` to `.936`; Zeto's Poisonous
+Bubbles `.913` to `.894`, Caruban's two `rugi` Fire Breaths `.978` to `.959` and `.976` to `.962`,
+Rogue's Flame `.992` to `.974` and Thunder `.952` to `.935`. King Frog's strike falls `.008`. No
+cue changes, and the table stays opt-in.
+
+The strikes' scores turn on single passes: with one interrupt level for every fight the same set
+read `+.030`, Frog up and King Frog down `.019`. That is not a better level. On the runner's own work
+for `2331` unpolled passes of the strike and arts recordings, the DMA count puts `12` off
+retail's rung and one level `14`, and half of the entries stand within `1.5` hblanks of the first against `1.7`.
+What is left in the table is its fixed routines, priced by action state: the list walks and the
+tick pass read one to three hblanks under the runner's on these fights.
+
+On the fitted leaves the walker's own frame is no gain: one pass of
+Noa's Chain that the early walker lifted over the `0x1FF` rung drops under it and the film
+falls `.998` to `.964`, so the toggle is off there and the grounded pricing always reads the
+census's frame.
+
+`WorldToggles::battle_burst_spawn_order` (on; `LEGAIA_BATTLE_BURST_SPAWN_ORDER=0` turns it
+off) is the other half of the catch-up: it seats a hit's spark burst where the anim tick
+does, trigger and burst ahead of the one walk that sweeps it, so the burst's draws come
+ahead of the walker's for the older masters. A pass that does both draws as many words
+either way; what moves is who takes them. A `--retail-parts` recording of Thunder Punch
+holds Gala's lightning child for child until the first hit that lands among it, and the
+children seeded on that pass then stood elsewhere. The fitted leaves count the burst's
+sweeps as they did behind the walk, so no frame step and no later word moves. Explosive
+Fist reads `.993` to `.998` on `--retail-steps`, Lightning Storm `.992` to `.995`.
 
 Three more fell before their counts were held. Noa's Chain (`.969`) read under retail by
 her weapon's two morph lanes and ran step `2` for fourteen passes retail ran on `3`; with
@@ -3575,6 +3655,66 @@ A CD wait is a third term, and on PCSX-Redux the largest. Guilty Cross's arms 1 
 `3`), with the GPU near `540` on both. The arms play the cast's voice (`XA22`). What spends
 them is the clip's stop watch, below.
 
+<a id="the-consoles-clock"></a>
+
+**The console's clock.** `WorldToggles::battle_console_frame_cost`
+(`LEGAIA_BATTLE_CONSOLE_FRAME_COST=0` lowers it, on by default) prices a census-priced frame
+on the CPU a console's or Mednafen's timing names. The census's prices are PCSX-Redux's
+cycles, and the two machines part by routine, not by one factor
+([a Mednafen frame in the interpreter](../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)).
+`console_cost` holds each of the grounded table's terms on the console clock, with
+eighteen hblanks of interrupts a vertical blank; the pricing in force keeps its level and
+takes the frame's own ratio of the two tables (`console_cost::rescale`), and the grounded
+pricing reads the console table itself. On Mednafen's timing the clip's polls take `.22` of
+the frame and its entry is the larger of that and the drawn table's GPU wait
+(`WorldToggles::battle_mednafen_gpu_wait`). A console waits on its GPU too, but pricing the
+drawn table keeps a CPU copy of every mesh, so the play hosts leave that half off. The
+PCSX-Redux timing reads none of it.
+
+The case is the Evil Medallion's Rage string (`evil_medallion_rage_battle`), five bodies and
+two ghosts in view. Seated in the interpreter, its frames under two ghosts cost `745` to
+`757` hblanks on PCSX-Redux's clock with interrupts in, about `765` to `777` as a PCSX-Redux
+ring reads them, and the census prices them `767` to `775`: it counts retail's bodies and
+ghosts and prices them right, on the wrong machine. Mednafen's entries are `714` to `726`,
+on either side of the `0x2D1` rung. Over the string's
+`0x1E` the port runs `30` frames of `85` on step `4` to the recording's `30` of `86`, where the
+PCSX-Redux price runs `60` of `74`. On the steal (`player_steal_skeleton_pre`) the frames
+under the shouts price `469`, `443` and `437` where Mednafen reads `469`, `443` and `431`,
+and its three strikes span `248` vsyncs to Mednafen's `249`, where the PCSX-Redux price
+spans `240`.
+
+Three parts of a Mednafen pass fall elsewhere than at its edges, each read off
+`frame-cost-film.py`'s rows, which log the CD controller's own counters beside the frame:
+
+- **A shout loads its own pass.** The clip player's `CdlSetloc` goes out `83` hblanks into the
+  steal's commit pass (`20` and the `63` of its `"ME"` decode, the interpreter's clock at
+  `FUN_8003D53C`). The sequencer `FUN_8003D764` sends nothing while the `CdlSeekL` runs; it
+  completes about `200` hblanks later, `52` of them the sled's travel from `XA1` to `XA2`, and from
+  there every command goes out of the last one's interrupt, the read's own as the stop
+  watch's after it. The `Pause` goes out `79.5` vsyncs past that point on a `75`-vsync clip. So the
+  commit pass costs `484` and `496` hblanks where its own work is `441` and `444`. Port:
+  `battle_cd_drive::mednafen_clip_open_cycles` / `mednafen_clip_load_cycles`,
+  `World::time_mednafen_shout`.
+- **A pass waits on the table before its own.** The GPU draws the last pass's table while this
+  one runs. The census prices a pass on the frame drawn last, so the wait beside it is the
+  frame's before that (`BattleState::waited_table_cost`). As the steal's ghosts leave, the CPU word
+  falls `495`, `416`, `346` and the entry `520`, `516`, `467`.
+- **A cue keys where the work ends.** The frame end drains the sound ring before it waits
+  ([the drain's vsync](audio.md#a-ring-cue-keys-at-its-frames-end)).
+
+With all three the steal's passes run retail's state, step and vsync through both shouts. Rage's
+entries ride the `0x2D1` rung, so its whole-mix row still moves with a hblank of the price (`.71` to
+`.85` on two builds a hblank apart).
+
+| `audio-pcm.py` row | PCSX-Redux's price | Mednafen's clock, polls, GPU and drain | On the recording's steps |
+|---|---:|---:|---:|
+| Rage, `cast_corr` / `cast_core_corr` | `.4228` / `.7129` | `.7137` / `.9903` | `.7466` / `.9769` |
+| Steal, `cast_corr` / `cast_core_corr` | `.8002` / `.6530` | `.8367` / `.9040` | `.8367` / `.8967` |
+
+Of the other cast states Mystic Circle's `cast_core_corr` falls `.977` to `.967`, the melee spark's
+`cast_corr` `.9996` to `.9970` and Theeder's `.9644` to `.9623`; Final Crisis, Freed, Zenoir and
+Slippery rise by up to `.003`. Grade `capture`.
+
 <a id="the-cd-stop-watch"></a>
 
 **The CD stop watch.** The clip player `FUN_8003D53C` hands the drive to the sequencer
@@ -3927,10 +4067,12 @@ and each followed by two ring nodes' builds (counts `6` and `12`): `13` model pa
 `+0x42` raised, which the model loop sends down its far arm (`bne s7,zero` at `0x8001B454`),
 `31k` to `45k` cycles each, `222` hblanks of the frame. PROT 0960's body writes `+0x42` only on
 the caster's node (`0x801F7044`, `0x801F74A4`), so the parts' come from their own move-VM state.
-The census walks such a part's objects as a floor-clipped body's (`SummonPartDraw::far_arm`,
+The census walks such a part's objects as a floor-clipped body's (`SummonPartDraw::object_effect_kind`,
 `WorldToggles::battle_far_arm_parts`, `LEGAIA_BATTLE_FAR_ARM_PARTS`): arm 6 reads `1267..1391`
 against the runner's `1349` and the default's `1064..1135`. The film does not move, its arms
-being table-stepped. Grade `disassembly` for the arm, `capture` (runner) for the calls.
+being table-stepped. The draw clips such a part as it clips a body
+(`World::part_draw_vram_mesh_viewed`) and draws it single-sided. Grade `disassembly` for the arm,
+`capture` (runner) for the calls.
 
 <a id="viguros-offset-is-the-hud"></a>
 
@@ -4040,17 +4182,13 @@ frame the native window drew last (`legaia_engine_system::gpu_draw_cost`,
 (`Renderer::set_keep_cpu_meshes`), projects every textured and untextured draw through its own
 view-projection, links a mesh's split quads back as one quad packet, leaves out the faces the
 draw's NCLIP word culls and corners on or behind the eye, and adds the screen primitives as
-quad packets. The text and sprite overlays are not priced. `LEGAIA_DIAG_GPU_COST=<csv>` logs
+quad packets and the black tile a battle table opens on. The text and sprite overlays are not priced. `LEGAIA_DIAG_GPU_COST=<csv>` logs
 the priced frame a tick, whether or not the step reads it.
 
-On Zenoir from the Gobu Gobu opener the engine's frame reads retail's table close in time
-(action states `0x29` to `0x35`: `357` against `347`, `227` against `232`, `161` against `157`,
-`280` against `285` hblanks of draw, PCSX-Redux `--gpu-cost`) but links half again as many
-polygons (`1377` against `828` in the module band). Against mednafen's model of the same arm in
-nine mid-summon states the engine reads a median `7%` over (tenth to ninetieth percentile `-3%`
-to `+26%`). The excess is geometry retail never links: under the summon flash `0x34`
-mednafen's table holds about `50` polygons (Gizam, Swordie) and the engine's `626`, the stage
-and the bodies drawn under the white. A light arm that retail's GPU holds just under `0xF1` (Theeder's arms 1 and 2 at
+Against the table each Mednafen state holds, priced on Mednafen's rules, the engine's frame reads `-3%` to `+12%` in
+the module band `0x35` (Zenoir `264` hblanks against `252`, on `793` packets against `764`; Horn `534` against `551`).
+In the close-up (`0x33`, `0x34`) it reads `12%` to `66%` over. The excess is geometry retail never links: the stage
+and the bodies the engine draws under the white flash (Swordie, `1096` packets against `580`). A light arm that retail's GPU holds just under `0xF1` (Theeder's arms 1 and 2 at
 `228`, Gizam's at `218`, Nighto's at `220`) the engine prices at `242` to `246`, one step up.
 
 Measured as films (`scripts/ci/film-sets/`, engine side only, each film plain and with the
@@ -4592,8 +4730,10 @@ the step each arm spends the most vsyncs on. Measured against that and three oth
 - **A long seek hold loads the frame it ends on.** A module's seek arm waits on the drive
   when the selector's seek is still in flight. One of PCSX-Redux's ordinary `1..4`-vsync
   seeks fits inside the frame's own wait and stores nothing dear
-  (`SEEK_HOLD_FREE_VSYNCS`); a longer one stores a step-`3` entry, on the summon band's
-  states, which is where it is measured. The full-party Zenoir
+  (`SEEK_HOLD_FREE_VSYNCS`); a longer one is charged its length, on the summon band's
+  states, which is where it is measured. The driver stores a duration of `0x2D0` or more as
+  `0x2BC` but steps off the raw one (`0x800170F8..0x80017154`), so the pass behind the hold
+  runs at `4` and the fifteen behind that at the clamp's `3`. The full-party Zenoir
   recording (`battle_tower_swordie_strike`) spends `11` vsyncs on its seek arm and its
   ring reads `3` for the sixteen frames behind, on arm 3's own `164` hblanks, where the
   full-party Barra recording holds `3` vsyncs and runs on at the close-up's `2`. Without
@@ -4928,6 +5068,13 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   ground shadows, the weapon trails, the ghost push, the value readout's
   anchor, the grid cull and the screen-FX projection draw through the same
   drawn camera and roots. The shake stays the live one, so it keeps its bite.
+- A party body the carried lens passes through is left out of those vsyncs
+  while a command is open (`World::battle_body_on_lens`). Confirming a spell
+  that asks for a target turns the command shot half round in four battle
+  frames, and the line between the two shots crosses the seat beside the
+  caster. Retail takes the same turn and draws only its stored poses, none of
+  them inside the body (filmed from `gaza2_card_first_menu`: yaw `2288`,
+  `2741`, `3194`, `3647`, `4096`).
 - The passes that hang off a body read the body's drawn state, not its live
   one, so each moves with the body vsync by vsync. Read live, each stood
   still for a frame and jumped while the body glided, and at the end of an
@@ -5356,6 +5503,39 @@ retail's display is double-buffered, so its per-buffer trail may interleave at
 half this rate. The second is an inference; settling it needs a retail frame
 capture of one of the three curtain formations.
 
+<a id="the-battle-load"></a>
+### The battle load
+
+The screen stays black for about `160` vsyncs between the intro's last frame and the
+fight's first picture. `autorun_battle_entry_timeline.lua` reads it in two stretches no
+pacer pass runs in:
+
+- **The opening**, `37` vsyncs on every entry: mode `0x14`'s init works for `8`, stores mode
+  `0x15` and reads the first monster species' `0x14000`-byte block (PROT 0867).
+- **The stage loader's pass.** The sweep then runs its opening passes
+  ([`entry_stage_load_pass`](#the-battle-entry-sweep)), and the last calls `FUN_800513F0`,
+  which keeps that pass for `95` to `125`: the party's assembly (`19` for Vahn alone, `43` to
+  `48` for three), a block for each further species, two sectors of the sound index (PROT 0888) and the
+  region's stage stream.
+
+| Fight | Party | Species | Stage sectors | Loader, retail / port |
+|---|---|---|---|---|
+| `map03` | 3 | 2 | 40 | `125` / `122` |
+| `town0c`'s Queen Bee | 1 | 2 | 40 | `96` / `96` |
+| `noaru` | 3 | 1 | 47 | `95` / `92` |
+| `kor` | 3 | 2 | 39 | `123` / `122` |
+| `tower` | 3 | 2 | 37 | `116` / `121` |
+| `retona` | 3 | 2 | 28 | `118` / `117` |
+
+On Mednafen, whose drive seeks, a `map01` fight with one species reads `51` from mode `0x14` to the
+first pass (the intro's last frame included) and `99` for the loader; the port prices `47` and `99`
+([the drive's law](../tooling/emulator-timing.md#data-reads)).
+
+The retail-faithful mode holds both (`legaia_engine_battle_vm::battle_load`,
+`World::arm_battle_load`): the world stands still, draws no `rand()` and drains no cue,
+and the battle theme plays on over the black as retail's does. With the load pauses
+skipped, the default, the fight opens on the tick after the intro.
+
 ### The transition owns the whole frame
 
 Retail's transition init writes game mode `9`, and the field renderer does not
@@ -5377,6 +5557,6 @@ and the fade ramp does not start until `total - 0x18`. Retail spends the gap on
 the CD: phase 5 issues the battle-data read and phases 3 and 6 sit in
 `FUN_8003DE7C`'s "READ WAIT" poll. Because the completion arm needs
 `clock > total` **and** `ready == 3`, the 132 frames are a floor rather than a
-length. The port's loads are instant, so the floor is the whole window and the
-gap draws as black. Guard: `every_transition_frame_covers_the_screen` in
+length. The intro's own reads end inside the floor on every filmed entry, so the
+floor is the whole window and the gap draws as black. Guard: `every_transition_frame_covers_the_screen` in
 `crates/engine-render/src/tests/battle_intro_emitter.rs`.

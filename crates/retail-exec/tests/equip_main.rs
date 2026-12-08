@@ -267,6 +267,7 @@ fn the_equip_main_window_matches() {
             phase: EquipDrawPhase::SlotPicker,
             cursor: (flags & 0xFFF) as u16,
             active_slot: 0,
+            layout: legaia_engine_ui::EquipMainLayout::RETAIL,
             text_cursor: false,
         };
         let mut port: Vec<TextDraw> = equip_screen_draws_for_with(
@@ -336,6 +337,7 @@ fn the_equip_main_window_matches() {
         let sprites = equip_screen_sprites_for(
             &atlas,
             7,
+            legaia_engine_ui::EquipMainLayout::RETAIL,
             (r.x, r.y),
             (0x4000, 0x4000),
             1,
@@ -367,9 +369,16 @@ fn the_equip_main_window_matches() {
             .collect();
         let rows: Vec<u8> = best_changes.iter().map(|c| c.0).collect();
         port_icons.extend(
-            equip_best_change_sprites_for(&atlas, &rows, (r.x, r.y), (0, 0), 1)
-                .iter()
-                .map(|s| (icon_id(s.src.0), s.dst.0, s.dst.1)),
+            equip_best_change_sprites_for(
+                &atlas,
+                &rows,
+                legaia_engine_ui::EquipMainLayout::RETAIL,
+                (r.x, r.y),
+                (0, 0),
+                1,
+            )
+            .iter()
+            .map(|s| (icon_id(s.src.0), s.dst.0, s.dst.1)),
         );
         let want: Vec<(u32, i32, i32)> = pictos(&log)
             .iter()
@@ -390,7 +399,12 @@ fn the_equip_main_window_matches() {
                     detail: None,
                     scope: None,
                 };
-                let (_, boxes) = equip_browse_info_draws(&rig.font, (r.x, r.y), &info);
+                let (_, boxes) = equip_browse_info_draws(
+                    &rig.font,
+                    (r.x, r.y),
+                    &info,
+                    legaia_engine_ui::EquipMainLayout::RETAIL,
+                );
                 let (px, py) = (boxes[0].0, boxes[0].1);
                 assert_eq!(
                     *panels.borrow(),
@@ -484,6 +498,7 @@ fn the_equip_party_window_hands_match() {
         let port: Vec<(i32, i32)> = equip_screen_sprites_for(
             &atlas,
             0,
+            legaia_engine_ui::EquipMainLayout::RETAIL,
             (0x4000, 0x4000),
             (r.x, r.y),
             count as usize,

@@ -164,17 +164,6 @@ impl LegaiaRuntime {
         true
     }
 
-    /// Arm the casino prize counter exactly as a clerk's `49 07 <block>`
-    /// does (`World::try_arm_prize_exchange` on the instruction bytes), so
-    /// the page's own drain opens it on the next frame. `false` when the
-    /// scene carries no prize block `block` (the blocks are read off the
-    /// disc at boot) or a counter is already armed.
-    pub fn debug_arm_prize_exchange(&mut self, block: u8) -> bool {
-        self.scene_host
-            .host_mut()
-            .is_some_and(|h| h.world.try_arm_prize_exchange(&[0x49, 0x07, block]))
-    }
-
     /// Arm + open a shop stocked with **equipment** ids, the rows whose
     /// buy-list confirm takes the retail `RecipientPicker` route
     /// (`shop::buy_list_confirm_route` kind `1`) instead of the quantity
@@ -243,6 +232,18 @@ impl LegaiaRuntime {
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
+    /// Arm the casino prize counter exactly as a clerk's `49 07 <block>`
+    /// does (`World::try_arm_prize_exchange` on the instruction bytes), so
+    /// the page's own drain opens it on the next frame. `false` when the
+    /// scene carries no prize block `block` (the blocks are read off the
+    /// disc at boot) or a counter is already armed. A debug seam for a
+    /// headless driver; the native twin is `LEGAIA_SEAT_PRIZE=<tick>:<block>`.
+    pub fn debug_arm_prize_exchange(&mut self, block: u8) -> bool {
+        self.scene_host
+            .host_mut()
+            .is_some_and(|h| h.world.try_arm_prize_exchange(&[0x49, 0x07, block]))
+    }
+
     /// Debug seam for a headless driver: stage the live scene's shop `idx` as its merchant would
     /// (`World::debug_arm_scene_shop`); the page's own drain opens it on the
     /// next frame. The native twin is `LEGAIA_CAPTURE_SHOP=<idx>@<tick>`.
@@ -389,7 +390,9 @@ impl LegaiaRuntime {
         // below ([`crate::play_battle`]). Empty outside battle.
         // The HUD half and the value readout's font fallback (over the struck
         // actor, so the UI layout leaves it where it is) come apart here.
-        let (mut battle, battle_readout) = self.battle_overlay_draws(assets, surface_w, surface_h);
+        let (mut battle, mut battle_readout) =
+            self.battle_overlay_draws(assets, surface_w, surface_h);
+        battle_readout.extend(self.cast_pace_hint_draws(font, surface_w, surface_h));
         // Post-battle spoils / game over / "no encounters here" hint: all
         // three are OUTSIDE battle mode, so they append here rather than
         // inside `battle_overlay_draws` (which returns early off battle).

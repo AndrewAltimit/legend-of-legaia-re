@@ -179,6 +179,16 @@ impl BattleActorDrawPlan {
         f32::from(self.tint.weight) / 4096.0
     }
 
+    /// [`Self::cue_ir0`] as the prim dispatcher hands it to the leaves
+    /// ([`legaia_engine_battle::battle_body_blend::draw_word_ir0`]), for PSX
+    /// mode's cue at the GTE's precision.
+    pub fn cue_ir0_gte(&self) -> f32 {
+        f32::from(legaia_engine_battle::battle_body_blend::draw_word_ir0(
+            self.draw_colour,
+            self.tint.weight,
+        )) / 4096.0
+    }
+
     /// The constant per-draw cue a battle body takes this frame, as
     /// `(far colour, max IR0)`, `None` for no cue - the one precedence both
     /// hosts stage: the tint pass's word when it applies
@@ -187,10 +197,13 @@ impl BattleActorDrawPlan {
     /// [`World::battle_actor_draw_plan`], `None` with no plan (the dimmed
     /// monsters still dim). The native window used to stage the cursor and
     /// then overwrite it, the page to test the tint first and fall through:
-    /// the same answer by two routes.
-    pub fn body_cue(plan: Option<&Self>, render_flag: u8) -> Option<([f32; 3], f32)> {
+    /// the same answer by two routes. `gte` is PSX mode
+    /// ([`Self::cue_ir0_gte`]).
+    pub fn body_cue(plan: Option<&Self>, render_flag: u8, gte: bool) -> Option<([f32; 3], f32)> {
         match plan {
-            Some(p) if p.tint_cue_applies(render_flag) => Some((p.cue_far(), p.cue_ir0())),
+            Some(p) if p.tint_cue_applies(render_flag) => {
+                Some((p.cue_far(), if gte { p.cue_ir0_gte() } else { p.cue_ir0() }))
+            }
             _ => legaia_engine_battle_vm::battle_action::cursor_cue(render_flag),
         }
     }
@@ -566,6 +579,47 @@ impl World {
         })
     }
 
+    /// Whether the smooth battle camera carries the lens through party body
+    /// `actor_idx` this vsync, so the hosts leave the body out of it (port,
+    /// `WorldToggles::smooth_camera`).
+    ///
+    /// Choosing a target turns the command shot half round in four battle
+    /// frames, along a line that passes through the seat beside the caster.
+    /// Retail draws the four stored poses alone, none of them inside the
+    /// body; the vsyncs the smooth camera draws between them are, and the
+    /// body's inside faces covered the screen. Judged on the command
+    /// surfaces alone, whose shots glide so; under `pin_retail` every body
+    /// stays.
+    pub fn battle_body_on_lens(&self, actor_idx: usize) -> bool {
+        let b = &self.battle;
+        let commanding = b.command.is_some()
+            || b.arts_input.is_some()
+            || b.arts_menu.is_some()
+            || b.spell_menu.is_some()
+            || b.item_menu.is_some();
+        if actor_idx >= usize::from(self.party.party_count)
+            || !commanding
+            || self.battle_draw_lag() == 0.0
+        {
+            return false;
+        }
+        let Some((root, _)) = self.battle_draw_root(actor_idx) else {
+            return false;
+        };
+        let scale = legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
+        let rad = |units: f32| units / 4096.0 * std::f32::consts::TAU;
+        let pose = self.battle_draw_pose();
+        let eye = legaia_engine_camera::psx_camera::psx_camera_eye(
+            rad(pose.pitch),
+            rad(pose.yaw),
+            rad(pose.roll),
+            pose.tr,
+            pose.focus.map(|f| f * scale),
+        );
+        let off = (eye[0] - root[0] * scale).hypot(eye[2] - root[2] * scale);
+        off < f32::from(PARTY_BODY_RADIUS)
+    }
+
     /// Seat retail table slot `slot`'s tint blend `+0x0C` (a capture seat).
     ///
     /// Only on a body whose tint state machine sits in its decay arm with the
@@ -576,9 +630,10 @@ impl World {
     /// it instead of the distance fade (`0x8004AA04`). With neutral lanes
     /// that is the body's own colour, so a far body a replay has drained
     /// draws darker than retail's. When the flash fired is a replay's own
-    /// timing, which the capture names.
+    /// timing, which the capture names. `lanes` is the colour word `+0x04` of
+    /// a flash that has not eased home yet.
     // REF: FUN_8004A908, FUN_801E22C8
-    pub fn seat_battle_tint_blend(&mut self, slot: u8, blend: u32) {
+    pub fn seat_battle_tint_blend(&mut self, slot: u8, blend: u32, lanes: Option<u32>) {
         let Some(idx) = self.retail_table_actor(usize::from(slot)) else {
             return;
         };
@@ -589,6 +644,9 @@ impl World {
         );
         if b.render_flag == 0 && neutral {
             b.render_blend = blend;
+            if let Some(lanes) = lanes {
+                b.render_color = lanes;
+            }
         }
     }
 
@@ -764,6 +822,17 @@ mod tests {
         assert!(world.frame_dither(), "the grid's packets set it again");
         world.casting.module_pres.armed_wash = None;
         world.toggles.draw_dither = false;
+        assert!(!world.frame_dither());
+    }
+
+    /// The sky band's draw-mode packet clears the bit in the overworld's
+    /// farthest bucket, whatever the game's word holds.
+    #[test]
+    fn the_overworld_draws_undithered() {
+        let mut world = crate::world::World::new();
+        world.mode = SceneMode::Field;
+        assert!(world.frame_dither());
+        world.mode = SceneMode::WorldMap;
         assert!(!world.frame_dither());
     }
 

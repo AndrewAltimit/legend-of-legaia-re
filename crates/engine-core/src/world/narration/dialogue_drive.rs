@@ -196,7 +196,11 @@ impl World {
                     // panel instead of tearing the window down. Mark the new
                     // page's row leads in the wrap map so a tail that jumps
                     // back onto one of them still reads as a wrap.
-                    panel.advance_page();
+                    if frame_pad {
+                        panel.advance_page_in_call(self.clock.frame_step);
+                    } else {
+                        panel.advance_page();
+                    }
                     if panel.is_done() {
                         id.pc = legaia_mes::dialog_box::shown_text_end(&panel.bytes, panel.pc);
                         let post = panel.bytes.get(id.pc).map(|b| b & 0x7F);

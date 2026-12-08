@@ -147,10 +147,19 @@
    * reader - the field tick, the menus, the title card, the minigames page's
    * named-button handlers - and needs no call site of its own. */
   const virtualHeld = new Set();
+  /* Pressed since the last poll: a tap shorter than a display frame is down
+   * and up between two polls, and is held for the one that follows. */
+  const virtualTaps = new Set();
   window.legaiaVirtualPad = {
-    press(name) { virtualHeld.add(name); },
+    press(name) {
+      virtualHeld.add(name);
+      virtualTaps.add(name);
+      /* Prompts name the on-screen buttons from here, not keys. */
+      try { if (FOLD_SRC && typeof FOLD_SRC.pad_note_touch === 'function') FOLD_SRC.pad_note_touch(); } catch (e) {}
+      noteDevice('touch');
+    },
     release(name) { virtualHeld.delete(name); },
-    releaseAll() { virtualHeld.clear(); },
+    releaseAll() { virtualHeld.clear(); virtualTaps.clear(); },
     held() { return Array.from(virtualHeld); },
   };
 
@@ -177,7 +186,8 @@
   /* The pad buttons every connected gamepad holds now, through the engine's
    * fold, and the on-screen control's. */
   function gamepadButtons() {
-    const out = new Set(virtualHeld);
+    const out = new Set([...virtualHeld, ...virtualTaps]);
+    virtualTaps.clear();
     if (FOLD_SRC) {
       let pads = [];
       try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
@@ -298,7 +308,7 @@
   window.legaiaPollGamepad = (held, pulse) => {
     /* No layout (a stale bundle) reads no controller, but the on-screen
      * control still names its buttons directly. */
-    if (!GP_LAYOUT && !virtualHeld.size && !gamepadHeld.size) return false;
+    if (!GP_LAYOUT && !virtualHeld.size && !virtualTaps.size && !gamepadHeld.size) return false;
     const { now, pressed, released } = pollGamepadEdges();
     flushCaptures();
     let changed = false;

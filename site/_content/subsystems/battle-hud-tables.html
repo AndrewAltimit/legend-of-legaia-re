@@ -325,6 +325,7 @@ bit 6 set:    fb_y = 498 + ((b &amp; 0x3F) &gt;&gt; 2)
 
   <h4 id="message-bar-rise">It rises on a glide</h4>
   <p><code>FUN_801D8DE8(0x5B, 0)</code> spawns the bar at seat A and registers a glide record to seat B like any mode-<code>0</code> raise. The record <code>zeto_call_wave_mid_cast</code> holds reads start <code>(16, 234)</code>, target <code>(16, 192)</code>, total <code>16</code>, elapsed <code>11</code>; the older ordering table draws the frame's top edge at <code>y = 208</code> (elapsed <code>7</code>, a step-<code>4</code> pass) and the displayed frame at <code>y = 219</code> (elapsed <code>3</code>).</p>
+  <p>The frame covers the plates on its row from below, row by row: the readout bar and the target plaque keep the rows above its top edge until it has climbed past them. The hosts draw every glyph over every sprite, so the builder cuts the hidden rows out of both (<code>cut_draws_under</code>).</p>
   <p>The other raises are mode-<code>0</code> calls too:</p>
   <ul class="bullets">
     <li>Glare's (<code>clear a1</code> at <code>0x801F7160</code> / <code>0x801F7178</code>, <code>jal 0x801D8DE8</code> at <code>0x801F7188</code>);</li>

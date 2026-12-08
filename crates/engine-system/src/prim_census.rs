@@ -29,7 +29,7 @@
 //!
 //! [`renderer-port.md`]: ../../../docs/subsystems/renderer-port.md
 
-use crate::gpu_draw_cost::{Faces, MeshStreams};
+use crate::gpu_draw_cost::{Faces, MeshStreams, drops_paired_copy, split_quad};
 use std::fmt::Write as _;
 
 /// The Gouraud tag of a TSB word (`legaia_tmd::mesh::TSB_GOURAUD_BIT`).
@@ -165,10 +165,7 @@ pub fn prims_jsonl<'a>(
             // Screen `y` runs down, so NDC's counter-clockwise is a negative
             // screen cross.
             let cross = (b[0] - a[0]) * (e[1] - a[1]) - (e[0] - a[0]) * (b[1] - a[1]);
-            // A double-sided pair's copy (CBA bit 15,
-            // `legaia_tmd::mesh::mark_double_sided_pairs`) draws only while it
-            // does not face NDC-counter-clockwise, as the fragment stage keeps it.
-            if s.textured && word[0] & 0x8000 != 0 && cross < 0.0 {
+            if drops_paired_copy(s.textured, word[0], cross < 0.0) {
                 return false;
             }
             match d.faces {
@@ -191,33 +188,10 @@ pub fn prims_jsonl<'a>(
         while k < tris.len() {
             let t = tris[k];
             let word = s.words.get(t[0] as usize).copied().unwrap_or([0, 0]);
-            // A corner is shared by index, or by position where a builder
-            // gave each triangle vertices of its own. Two neighbours on one
-            // page word that share an edge are one quad, whichever diagonal
-            // order the builder split it in.
-            let same = |i: u32, j: u32| {
-                i == j || s.positions.get(i as usize) == s.positions.get(j as usize)
-            };
-            let quad = tris.get(k + 1).copied().and_then(|b| {
-                if s.words.get(b[0] as usize).copied() != Some(word) {
-                    return None;
-                }
-                // Match each of `b`'s corners to an unused one of `t`, so a
-                // fan quad's repeated centre pairs once.
-                let mut used = [false; 3];
-                let mut lone_b = Vec::new();
-                for &v in &b {
-                    match (0..3).find(|&i| !used[i] && same(t[i], v)) {
-                        Some(i) => used[i] = true,
-                        None => lone_b.push(v),
-                    }
-                }
-                let shared: Vec<usize> = (0..3).filter(|&i| used[i]).collect();
-                (shared.len() == 2 && lone_b.len() == 1).then(|| {
-                    let lone_t = (0..3).find(|&i| !used[i]).expect("one lone corner");
-                    (b, [t[lone_t], t[shared[0]], t[shared[1]], lone_b[0]])
-                })
-            });
+            let quad = tris
+                .get(k + 1)
+                .copied()
+                .and_then(|b| Some((b, split_quad(&s, t, b)?)));
             let first = tri_corners(t).filter(|c| kept(c, word));
             if let Some((b, vs)) = quad {
                 let second = tri_corners(b).filter(|c| kept(c, word));

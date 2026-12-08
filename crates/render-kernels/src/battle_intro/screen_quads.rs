@@ -68,10 +68,26 @@ pub fn fade_quad(f: &IntroFade) -> ScreenPrim {
 ///
 /// REF: FUN_80026988, FUN_8003A55C, FUN_8001ADA4
 pub fn placement_rotation(rot_x: u16, rot_y: u16, rot_z: u16) -> glam::Mat4 {
-    let a = |v: u16| f32::from(v & 0x0FFF) * (std::f32::consts::TAU / 4096.0);
-    glam::Mat4::from_rotation_x(a(rot_x))
-        * glam::Mat4::from_rotation_y(a(rot_y))
-        * glam::Mat4::from_rotation_z(a(rot_z))
+    let e = legaia_engine_camera::psx_camera::euler_q12([rot_x, rot_y, rot_z].map(i32::from));
+    let f = |r: usize, c: usize| e[r][c] as f32 / 4096.0;
+    glam::Mat4::from_cols_array(&[
+        f(0, 0),
+        f(1, 0),
+        f(2, 0),
+        0.0, //
+        f(0, 1),
+        f(1, 1),
+        f(2, 1),
+        0.0, //
+        f(0, 2),
+        f(1, 2),
+        f(2, 2),
+        0.0, //
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+    ])
 }
 
 #[cfg(test)]

@@ -27,7 +27,7 @@ use sha2::{Digest, Sha256};
 use crate::retail_compare::{CorpusEntry, RunOptions, StateReport};
 
 /// Bumped when the entry format or what a report means changes.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 /// Per-binary generations kept; older ones are deleted on open.
 const KEEP_GENERATIONS: usize = 3;
 
@@ -110,6 +110,8 @@ fn report_floats(r: &mut StateReport) -> Vec<&mut f64> {
         out.extend([
             &mut i.mae,
             &mut i.within,
+            &mut i.exact,
+            &mut i.exact_step,
             &mut i.retail_luma,
             &mut i.engine_luma,
         ]);
@@ -334,6 +336,8 @@ mod tests {
             image: Some(ImageScore {
                 mae: 3.989_699_590_773_809_6,
                 within: 0.1,
+                exact: 2.0 / 7.0,
+                exact_step: 3.0 / 7.0,
                 retail_luma: 81.632_577_357_687_45,
                 engine_luma: 83.973_537_890_611_55,
                 note: String::new(),

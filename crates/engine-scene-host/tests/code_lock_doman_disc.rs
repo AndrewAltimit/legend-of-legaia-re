@@ -122,8 +122,9 @@ fn run(host: &mut SceneHost, site: &Site, code: &[u8]) -> (bool, usize) {
     w.man_load_actor_reset();
     w.load_field_script_at(site.body.clone(), site.pc);
     let pack = |m: u16| legaia_engine_system::pad::retail_packed(m);
-    // Let the op arm and the slot's phase 0 install its window.
-    for _ in 0..4 {
+    // Let the op arm, the slot's phase 0 install its window and the window
+    // slide in: it takes no pad on the way.
+    for _ in 0..20 {
         w.set_pad(0);
         let _ = w.tick();
     }

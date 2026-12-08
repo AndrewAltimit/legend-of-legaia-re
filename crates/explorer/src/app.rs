@@ -133,7 +133,7 @@ pub struct Automation {
     /// `LEGAIA_EXPLORER_ACTOR`: open the Actors view on `monster:<id>`,
     /// `char:<slot>` (0 Vahn .. 3 Terra), optionally `@<clip>:<frame>`.
     pub actor: Option<String>,
-    /// `LEGAIA_EXPLORER_MEDIA`: open the Movies & voice view on this ISO path
+    /// `LEGAIA_EXPLORER_MEDIA`: open the Music & movies view on this ISO path
     /// (`MOV/MV1.STR`), optionally `@<frame>`.
     pub media: Option<String>,
     /// `LEGAIA_EXPLORER_SEARCH`: start with this text in the archive search.
@@ -399,6 +399,9 @@ pub struct App {
     scenes: HashMap<String, SceneSlot>,
     actors: actors_ui::ActorsState,
     media: media_ui::MediaState,
+    /// The library [`Self::actors`] and [`Self::media`] list from
+    /// ([`Self::forget_old_disc`]).
+    listed_disc: Option<std::sync::Arc<crate::Library>>,
     /// Entry the browser should expand and scroll to on its next frame.
     reveal: Option<usize>,
     // Audio tab.
@@ -579,6 +582,7 @@ impl App {
             scenes: HashMap::new(),
             actors: actors_ui::ActorsState::default(),
             media: media_ui::MediaState::default(),
+            listed_disc: None,
             reveal: None,
             vab_sel: 0,
             seq_loop: false,
@@ -776,6 +780,85 @@ impl App {
         self.tim_tex = None;
         self.tim_err = None;
         self.explorer.open(p);
+    }
+
+    /// Drop what the by-name views read from the disc open before: its party,
+    /// monsters and songs.
+    fn forget_old_disc(&mut self) {
+        let now = self.explorer.library.clone();
+        let same = match (&now, &self.listed_disc) {
+            (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        if same {
+            return;
+        }
+        if self.listed_disc.is_some() {
+            self.actors.forget_disc();
+            self.media.forget_disc();
+        }
+        self.listed_disc = now;
+    }
+
+    /// Show archive entry `pos` in Browse.
+    pub(crate) fn show_entry(&mut self, pos: usize) {
+        self.mode = Mode::Browse;
+        self.filter.clear();
+        self.class_filter = None;
+        self.select(pos);
+        self.reveal = Some(pos);
+    }
+
+    /// Under the search: the characters, monsters and songs it names, which
+    /// the archive's entries do not (*Vahn* is a file of packed models there),
+    /// each a link into its own view.
+    fn found_elsewhere(&mut self, ui: &mut egui::Ui, lib: &crate::Library, query: &str) {
+        const SHOWN: usize = 4;
+        if query.chars().count() < 3 || query.chars().all(|c| c.is_ascii_digit()) {
+            return;
+        }
+        let actors = self.actors.named(lib, query);
+        let songs: Vec<(String, String)> = self
+            .songs(lib)
+            .iter()
+            .filter(|s| s.matches(query))
+            .map(|s| (s.title.clone(), s.key()))
+            .collect();
+        let (mut pick, mut song) = (None, None);
+        if !actors.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Characters & monsters:").weak());
+                for (name, p) in actors.iter().take(SHOWN) {
+                    if ui.link(name).clicked() {
+                        pick = Some(*p);
+                    }
+                }
+                if actors.len() > SHOWN {
+                    ui.label(RichText::new(format!("+{}", actors.len() - SHOWN)).weak());
+                }
+            });
+        }
+        if !songs.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Music:").weak());
+                for (name, key) in songs.iter().take(SHOWN) {
+                    if ui.link(name).clicked() {
+                        song = Some(key.clone());
+                    }
+                }
+                if songs.len() > SHOWN {
+                    ui.label(RichText::new(format!("+{}", songs.len() - SHOWN)).weak());
+                }
+            });
+        }
+        if let Some(p) = pick {
+            self.mode = Mode::Actors;
+            self.actors.pick = Some(p);
+        }
+        if let Some(key) = song {
+            self.show_media(key);
+        }
     }
 
     fn select(&mut self, pos: usize) {
@@ -1318,7 +1401,7 @@ impl App {
             for (mode, label, key) in [
                 (Mode::Browse, "Browse", "Ctrl+1"),
                 (Mode::Actors, "Characters & monsters", "Ctrl+2"),
-                (Mode::Media, "Movies & voice", "Ctrl+3"),
+                (Mode::Media, "Music & movies", "Ctrl+3"),
                 (Mode::Extract, "Extract", "Ctrl+4"),
             ] {
                 ui.selectable_value(&mut self.mode, mode, label)
@@ -2141,6 +2224,7 @@ impl App {
                 }
             });
         }
+        self.found_elsewhere(ui, &lib, &filter);
         ui.separator();
         if filtering && visible.is_empty() {
             ui.add_space(8.0);
@@ -2283,8 +2367,8 @@ impl App {
                  and by the place it is (town01 - Rim Elm).",
                 "Search by place, kind of data or entry number (Ctrl+F); the arrow keys \
                  walk the list.",
-                "Characters & monsters (Ctrl+2) and Movies & voice (Ctrl+3) show the \
-                 game's actors and movies directly; Extract (Ctrl+4) unpacks everything.",
+                "Characters & monsters (Ctrl+2) and Music & movies (Ctrl+3) list the game's \
+                 actors, songs and movies by name; Extract (Ctrl+4) unpacks everything.",
             ] {
                 ui.add(egui::Label::new(line).wrap());
             }
@@ -3968,6 +4052,7 @@ impl eframe::App for App {
         self.poll_export(ctx);
         // A sound that has played out stops reading as playing.
         self.player.poll();
+        self.forget_old_disc();
     }
 
     /// Input and drawing. Everything that reads this frame's events (drops,
@@ -4306,7 +4391,7 @@ fn pad_menu_button<R>(
 const KEYS: &[(&str, &str)] = &[
     ("Ctrl+O", "open a disc image"),
     ("Ctrl+L", "type a path to open"),
-    ("Ctrl+1 .. Ctrl+4", "Browse, Characters, Movies, Extract"),
+    ("Ctrl+1 .. Ctrl+4", "Browse, Characters, Music, Extract"),
     ("F5", "play the open disc"),
     ("Shift+F5", "the game's options, keys and saves"),
     ("Ctrl+E", "save the view's texture, model, entry or frame"),
@@ -4530,9 +4615,9 @@ impl App {
                                          each battle animation and Tactical Art.",
                                     ),
                                     (
-                                        "Movies & voice",
-                                        "The disc's movies with their soundtrack, and the \
-                                         streamed voice and music.",
+                                        "Music & movies",
+                                        "Every song by name, the movies with their \
+                                         soundtrack and the voice lines, to play and save.",
                                     ),
                                     (
                                         "Extract",

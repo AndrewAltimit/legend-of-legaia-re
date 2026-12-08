@@ -195,6 +195,9 @@ pub struct ModuleCamState {
     /// ([`summon_holds::Gate::RampUp`] / [`summon_holds::Gate::RampDown`]):
     /// PROT 0918's creature record `+0x72`, PROT 0922's clip frame `+0x68`.
     pub ramp: i32,
+    /// Passes PROT 0929's opening cut has landed behind
+    /// ([`Self::land_mule_cut`]).
+    pub mule_cut_passes: u8,
     /// A module's own pass counter: PROT 0955's `0x801F9D30`, zeroed by Kiss
     /// of Death's arm 0 and bumped by every pass of arms 1 and 2.
     pub pass_count: u32,
@@ -377,6 +380,9 @@ pub struct ModuleCamState {
     /// A cursor store an arm made on the creature's node this pass (PROT
     /// 0928's `sh 0xF0, 0x68`). The host takes it once.
     pub creature_seek: Option<u16>,
+    /// A body-radius store `+0x58` an arm made on the creature's node this
+    /// pass (PROT 0910's arm 3). The host takes it once.
+    pub creature_radius: Option<i16>,
     /// An anim-rate store `+0x21D` an arm made on the creature this pass
     /// (PROT 0914's arm `0xC` ramp). The host takes it once.
     pub creature_rate: Option<u8>,
@@ -447,6 +453,9 @@ pub struct ModuleCamState {
     /// word was still at most `0xC0` as the pass opened), so the frame's
     /// ribbons stand for every tick of it.
     pub ring_widening: bool,
+    /// PROT 0931's wash pulse on its way up: the module word `0x801F9604`,
+    /// which arm 5's pass clears ([`jedo_wash_pulse`]).
+    pub jedo_pulse_rising: bool,
 }
 
 /// `FUN_801D5854(7, 6)` out of a module arm: the action SM's own case-6

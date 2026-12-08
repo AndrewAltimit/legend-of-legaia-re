@@ -30,6 +30,7 @@ pub const RULE_FIELDS: &[&str] = &[
     "snap",
     "scale",
     "keep",
+    "fit",
 ];
 
 /// One key the engine does not read.

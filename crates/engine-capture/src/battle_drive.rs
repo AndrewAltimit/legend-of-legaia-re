@@ -2381,19 +2381,41 @@ pub(crate) fn saved_command_string(world: &legaia_engine_core::world::World, sea
 /// and every other byte is an arrow already. A Hyper Art's run collapses
 /// whole into `0x1A` and its constant(s) (`legaia_art::tokenize_bank`), so a
 /// pair whose constant is in `collapsed` stands for the art's every arrow,
-/// and the chained constants behind it for nothing. `combo_of` names an
-/// art's arrows; an art it does not know - a Super or Miracle replacement,
-/// whose tail the finish rewrote whole - leaves the entry unrecoverable
+/// and the chained constants behind it for nothing. A Miracle Art replaced
+/// the whole queue, so its command string is the entry. A Super Art rewrote
+/// the tail its `find` string matched, so that string goes back in first:
+/// read as it stands, a finisher record's own command bytes name an arrow
+/// nobody entered (Power Slash's `1A 2E` a second Down). `combo_of` names an
+/// art's arrows; an art it does not know leaves the entry unrecoverable
 /// (`None`).
 pub fn entered_arrows(
+    character: legaia_art::Character,
     queue: &[u8; 16],
     collapsed: &[u8],
     combo_of: impl Fn(u8) -> Option<Vec<legaia_art::Command>>,
 ) -> Option<[u8; 16]> {
     let mut out = [0u8; 16];
+    let len = queue.iter().position(|&b| b == 0).unwrap_or(queue.len());
+    if let Some(m) = legaia_art::MIRACLE_ARTS.iter().find(|m| {
+        let row = m.replacement.iter().map(|a| a.as_byte());
+        m.character == character && row.eq(queue[..len].iter().copied())
+    }) {
+        for (o, c) in out.iter_mut().zip(m.commands) {
+            *o = 0x0B + *c as u8;
+        }
+        return Some(out);
+    }
+    let mut queue = queue[..len].to_vec();
+    if let Some(s) = legaia_art::super_art::SUPER_ARTS
+        .iter()
+        .find(|s| s.character == character && queue.ends_with(s.replace))
+    {
+        queue.truncate(len - s.replace.len());
+        queue.extend_from_slice(s.find);
+    }
     let mut n = 0;
     let mut i = 0;
-    while i < queue.len() && queue[i] != 0 {
+    while i < queue.len() {
         match queue[i] {
             b @ 0x0C..=0x0F => {
                 *out.get_mut(n)? = b;
@@ -2445,7 +2467,7 @@ pub(crate) fn seed_entered_arrows(
         .into_iter()
         .flat_map(|(_, c)| c)
         .collect();
-    let Some(arrows) = entered_arrows(queue, &collapsed, |art| {
+    let Some(arrows) = entered_arrows(character, queue, &collapsed, |art| {
         let action = legaia_art::ActionConstant::from_byte(art)?;
         world
             .tables

@@ -811,7 +811,8 @@ pub fn vanilla_equipment_catalog() -> EquipmentCatalog {
 /// `DAT_80084594`, records at `0x80084708 + id * 0x414`) - a roster member
 /// who is not in it keeps what they wear - and scans each
 /// record's three accessory ("Goods") slots - equipment indices `5..=7`,
-/// record offsets `+0x19B..0x19D` (Ring 1 / Ring 2 / Accessory). On the
+/// record offsets `+0x19B..0x19D` (Ring 1 / Ring 2 / Accessory), then the
+/// extra slots a run rule opens. On the
 /// **first** slot whose byte equals `item_id` it zeroes the slot and
 /// stops. Returns `true` when a slot was cleared (retail return `0`) and
 /// `false` when no member carries the id (retail `0x100`).
@@ -866,13 +867,9 @@ pub fn party_unequip_accessory_by_id(
         let Some(member) = party.members.get_mut(usize::from(id)) else {
             continue;
         };
-        let mut eq = member.equipment();
-        for slot in 5..8usize {
-            if eq.slots[slot] == item_id {
-                eq.slots[slot] = 0;
-                member.set_equipment(eq);
-                return true;
-            }
+        if let Some(i) = member.accessory_position(item_id) {
+            member.set_worn_slot(legaia_save::ACCESSORY_SLOT_0 + i, 0);
+            return true;
         }
     }
     false

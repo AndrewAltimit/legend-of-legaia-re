@@ -3,7 +3,8 @@
 
 `display-list.py` says which packets a frame links; this draws them. It walks
 one of the two double-buffer records at `0x8007BF30` (`0x74` bytes each, the
-bucket array at `+0x70`, 4096 buckets walked from the top) in chain order -
+bucket array at `+0x70`, walked from the top: 4096 buckets in battle, 2048 on
+a field or overworld frame, `ot_buckets`) in chain order -
 retail's painter's order, no depth buffer - and rasterises every polygon and
 sprite packet against the state's own VRAM, at the GPU's 5-bit depth. The
 records are the SCUS frame driver's, so a battle, a field or a minigame frame
@@ -11,7 +12,8 @@ records are the SCUS frame driver's, so a battle, a field or a minigame frame
 
 - textures read from VRAM (4 / 8 / 15 bpp, CLUT from the packet), texel `0`
   transparent, the `(t5 * c8) >> 7` texture blend unless the raw bit is set;
-- flat colours truncated to 5 bits, Gouraud colours interpolated;
+- flat colours truncated to 5 bits, Gouraud colours interpolated (the console
+  rounds the interpolated colour and texel, `--rule console`);
 - the four ABR modes, on every pixel of an untextured semi prim and on the
   STP texels of a textured one;
 - quads split `(v0, v1, v2)` + `(v1, v2, v3)`, UVs affine, prims wider than
@@ -57,7 +59,6 @@ DOUBLE_BUFFER = 0x8007_BF30
 DOUBLE_BUFFER_STRIDE = 0x74
 DOUBLE_BUFFER_OT = 0x70
 DRENV = 0x1C
-OT_BUCKETS = 4096
 W, H = 320, 224
 CONSOLE_DITHER = np.array([[-4, 0, -3, 1], [2, -2, 3, -1], [-3, 1, -4, 0], [3, -1, 2, -2]])
 PCSX_DITHER = 7 - np.array([[7, 0, 6, 1], [2, 5, 3, 4], [1, 6, 0, 7], [4, 3, 5, 2]])
@@ -117,8 +118,9 @@ class Raster:
 
     def shade(self, ys, xs, cols, uvs, bary, tex, tpage, clut, semi, raw, gour):
         l0, l1, l2 = bary
+        half = 0.5 if self.rule == "console" else 1e-6
         if gour:
-            c = [l0 * cols[0][k] + l1 * cols[1][k] + l2 * cols[2][k] for k in range(3)]
+            c = [l0 * cols[0][k] + l1 * cols[1][k] + l2 * cols[2][k] + half for k in range(3)]
         else:
             c = [np.full(l0.shape, cols[0][k], dtype=float) for k in range(3)]
         # Which draws dither: the console's shaded and texture-blended ones,
@@ -133,17 +135,16 @@ class Raster:
             sm = np.ones(len(ys), bool) if semi else None
             self.blend(ys, xs, src, sm, (self.tpage >> 5) & 3)
             return
-        u = np.floor(l0 * uvs[0][0] + l1 * uvs[1][0] + l2 * uvs[2][0] + 1e-6).astype(np.int32)
-        v = np.floor(l0 * uvs[0][1] + l1 * uvs[1][1] + l2 * uvs[2][1] + 1e-6).astype(np.int32)
+        u = np.floor(l0 * uvs[0][0] + l1 * uvs[1][0] + l2 * uvs[2][0] + half).astype(np.int32)
+        v = np.floor(l0 * uvs[0][1] + l1 * uvs[1][1] + l2 * uvs[2][1] + half).astype(np.int32)
         r, g, b, stp, transparent = self.texel(tpage, clut, u, v)
         t = [r, g, b]
         if not raw:
-            # The 8-bit modulate `(t5 * c8) >> 4`; the console floors a blend
-            # foreground, PCSX-Redux dithers its blended sum (taken here as
-            # the foreground rounded on its table).
+            # The 8-bit modulate `(t5 * c8) >> 4`; the console dithers it ahead
+            # of the blend as it does an opaque write, PCSX-Redux dithers its
+            # blended sum (taken here as the foreground rounded on its table).
             m8 = [np.minimum((t[k] * c[k].astype(np.int32)) >> 4, 255) for k in range(3)]
-            fg = dithered and not (semi and self.rule == "console")
-            t = [self.cut(m8[k], ys, xs, fg) for k in range(3)]
+            t = [self.cut(m8[k], ys, xs, dithered) for k in range(3)]
         keep = ~transparent
         src = np.stack([t[k][keep] for k in range(3)], -1)
         sm = stp[keep].astype(bool) if semi else None
@@ -221,6 +222,14 @@ def xy(w: int):
     return (s11(w & 0xFFFF), s11(w >> 16))
 
 
+def ot_buckets(r: Raster) -> int:
+    """The table's length. The two records' arrays are allocated back to back, so
+    a gap under 4096 words is a 2048-bucket table; walked as 4096 it would start
+    inside the other record's array and miss its own far buckets."""
+    a, b = (r.u32(DOUBLE_BUFFER + k * DOUBLE_BUFFER_STRIDE + DOUBLE_BUFFER_OT) for k in (0, 1))
+    return 4096 if abs(a - b) >= 0x4000 else 2048
+
+
 def walk(r: Raster, record: int, wanted, log):
     base = DOUBLE_BUFFER + record * DOUBLE_BUFFER_STRIDE
     # The texpage register at the table's start: the E1 word of the DR_ENV
@@ -230,10 +239,11 @@ def walk(r: Raster, record: int, wanted, log):
         if word >> 24 == 0xE1:
             r.tpage = word & 0xFF_FFFF
     ot = r.u32(base + DOUBLE_BUFFER_OT)
-    a = ot + (OT_BUCKETS - 1) * 4
-    bucket = OT_BUCKETS - 1
+    buckets = ot_buckets(r)
+    a = ot + (buckets - 1) * 4
+    bucket = buckets - 1
     for _ in range(200_000):
-        if ot <= a < ot + OT_BUCKETS * 4:
+        if ot <= a < ot + buckets * 4:
             bucket = (a - ot) // 4
         tag = r.u32(a)
         p, end = a + 4, a + 4 + (tag >> 24) * 4
@@ -327,7 +337,7 @@ def main() -> int:
 
     ram = open(args.ram, "rb").read()
     vram = np.frombuffer(open(args.vram, "rb").read(), dtype="<u2").reshape(512, 1024).copy()
-    lo, hi = (int(v) for v in args.buckets.split(":")) if args.buckets else (0, OT_BUCKETS)
+    lo, hi = (int(v) for v in args.buckets.split(":")) if args.buckets else (0, 4096)
     words = lambda s: {int(v, 16) for v in s.split(",")} if s else set()
     only, skip = words(args.clut), words(args.skip_clut)
 

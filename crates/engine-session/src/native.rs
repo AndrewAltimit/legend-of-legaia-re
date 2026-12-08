@@ -342,13 +342,21 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     if std::env::var("LEGAIA_FIELD_GPU_COST").is_ok_and(|v| v.trim() == "1") {
         toggles.field_gpu_cost_step = true;
     }
-    // Opt-in: a console's CPU scale over a census-priced battle frame
-    // (`WorldToggles::battle_console_cpu_milli`).
-    if let Some(m) = std::env::var("LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI")
-        .ok()
-        .and_then(|v| v.trim().parse::<u16>().ok())
-    {
-        toggles.battle_console_cpu_milli = m;
+    // The effect walk priced off the census's frame, or off the push's own
+    // (`WorldToggles::battle_walker_census_frame`).
+    if let Ok(v) = std::env::var("LEGAIA_BATTLE_WALKER_CENSUS_FRAME") {
+        toggles.battle_walker_census_frame = v.trim() == "1";
+    }
+    // A hit's spark burst ahead of the effect-pool walker, or in the tail
+    // (`WorldToggles::battle_burst_spawn_order`).
+    if let Ok(v) = std::env::var("LEGAIA_BATTLE_BURST_SPAWN_ORDER") {
+        toggles.battle_burst_spawn_order = v.trim() == "1";
+    }
+    // On by default: the R3000's own clock over a census-priced battle frame
+    // on a console's or Mednafen's timing
+    // (`WorldToggles::battle_console_frame_cost`).
+    if std::env::var("LEGAIA_BATTLE_CONSOLE_FRAME_COST").is_ok_and(|v| v.trim() == "0") {
+        toggles.battle_console_frame_cost = false;
     }
     if std::env::var("LEGAIA_GPU_COST_TIMING").is_ok_and(|v| v.trim() == "mednafen") {
         toggles.gpu_cost_timing = legaia_engine_system::gpu_draw_cost::GpuTiming::Mednafen;
@@ -467,6 +475,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_H_DECO_OUTCOMES",
             &mut toggles.field_cost_prim_outcomes,
+        ),
+        // Decoration leaves, out-of-box cells and floor-sample scans priced
+        // by their own path (`WorldToggles::field_cost_exact_paths`).
+        (
+            "LEGAIA_FIELD_COST_EXACT_PATHS",
+            &mut toggles.field_cost_exact_paths,
         ),
         // The field party HUD's panel in its frame's price
         // (`WorldToggles::field_cost_hud`).

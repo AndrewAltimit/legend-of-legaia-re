@@ -277,7 +277,9 @@ impl MenuRuntime {
                 point_credit,
             } => {
                 let landed = Self::apply_quantity_buy(world, item_id, qty, cost);
-                if landed && point_credit > 0 {
+                // Held, not credited, is what raises the notice
+                // ([`Self::arm_point_card_toast`]).
+                if landed {
                     self.arm_point_card_toast(world, point_credit);
                 }
             }
@@ -444,6 +446,7 @@ impl MenuRuntime {
             }
             legaia_engine_minigames::prize_exchange::PrizeEvent::Exit => {
                 self.prize_session = None;
+                world.spawn_menu_return_fade();
                 world.finish_prize_exchange();
             }
             _ => {}

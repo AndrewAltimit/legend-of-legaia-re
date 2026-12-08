@@ -81,6 +81,16 @@ pub struct FishingHudAtlas<'a> {
     pub sprites_drawn: bool,
 }
 
+/// The ink of a line the game's font draws: staging `7`, the CLUT's light
+/// grey (`0x7F8D`), in PSX mode; the HUD's flat tint on the clean picture.
+fn font_ink() -> [f32; 4] {
+    if legaia_render_kernels::ui_tint::fill_rows() {
+        crate::MENU_TEXT_WHITE
+    } else {
+        hud_tint(HUD_BRIGHTNESS)
+    }
+}
+
 /// Map a retail brightness byte to a vertex tint.
 ///
 /// `0x80` is the PSX GPU's neutral (unmodulated) vertex brightness, so it maps
@@ -238,7 +248,7 @@ pub fn fishing_hud_draws_for(
                     origin.0 + x,
                     origin.1 + y,
                     digits as i32,
-                    hud_tint(HUD_BRIGHTNESS),
+                    font_ink(),
                 ));
             }
             HudDraw::Caption { text, x, y } => {
@@ -254,7 +264,11 @@ pub fn fishing_hud_draws_for(
                         .map(String::as_str)
                         .unwrap_or(""),
                 };
+                let from = out.len();
                 text_at(&mut out, s, x, y, HUD_BRIGHTNESS);
+                for d in &mut out[from..] {
+                    d.color = font_ink();
+                }
             }
             HudDraw::Glyph {
                 id,

@@ -1105,7 +1105,9 @@ the top edge (`FUN_801E6D84`). The port keeps the wipe
 nothing under it once its closing glide has landed
 (`legaia_engine_battle_hud::battle_active_actor`), as the move label does.
 The readout bar (record 7) follows the same wipe
-(`battle_readout_bar_slot`). A retail recording across a turn handoff
+(`battle_readout_bar_slot`). On an item turn it names the member in `ctx[+0x20]`, the
+item's target, and a Fury Boost raises the AP bar and plate (`0x0F` / `0x52`) over that
+target in its place ([state `0x3E`](battle-action.md#state-0x3e---spirit---fire)). A retail recording across a turn handoff
 (map01's Gobu Gobu strike into Evil Fly's turn, every vsync) holds it so:
 the plaque slides out over twelve vsyncs, the band shows no plaque for
 twelve more (`0x0A`, the seed `0x0C`, `0x14`, `0x19`), and the next plaque
@@ -1216,14 +1218,11 @@ anim tick raised the flag, so the flag waits a frame. On
 vsyncs past the bank on the displayed frame, where a same-tick open put the
 engine's there in eight.
 
-**A cast's hit opens it two battle frames on.** The finisher `FUN_801DDB30` raises the
+**A cast's hit opens it on the next battle frame.** The finisher `FUN_801DDB30` raises the
 flag on the hit's own pass (below), the readout pass answers it at the head of the next
 (`0x801E8068`) by seating record 80 at seat A, and the record takes its first glide step
-on the pass after, the delay a released module cluster takes as well. On the recordings'
-own steps (`--retail-steps`) the `DAMAGE` word of Gimard's Tail Fire, Zenoir's Fire Claw,
-Nighto's Eye Beam, Orb's Jewel Beam, Zeto's Poisonous Bubbles and Aluru's Cannon reached
-each slide position two passes ahead of retail's while the port opened it on the hit's
-frame. A later hit leaves a cluster already up where it stands until its own open
+on the pass after, the delay a released module cluster takes as well. On Gigaton Press's
+film the `DAMAGE` word stands one step in (`x = 314`) two passes past the hit. A later hit leaves a cluster already up where it stands until its own open
 restarts the slide. Port: `BattleHud::release_cast_open`. Grade `disassembly` for the
 order, `capture` for the films.
 
@@ -1779,6 +1778,8 @@ rest (`clear a1` at `0x801F7160` / `0x801F7178`, `jal 0x801D8DE8` at
 `0x801F7188`) and glides the same way. So are the melee steal's two raises
 (`jal 0x801D8DE8` / `move a1,zero` at `0x8004B37C` and `0x8004B628`) and
 Fatal Decision's prompt and outcome lines.
+
+The frame covers the plates on its row from below, row by row: the readout bar and the target plaque keep the rows above its top edge until it has climbed past them. The hosts draw every glyph over every sprite, so the builder cuts the hidden rows out of both (`cut_draws_under`).
 
 **A mode-`1` call sends it back down.** Fatal Decision's arm 6 calls the
 spawner with `a1 = 1` as the wheel is stopped (`0x801F7708`): mode bit 0 set
@@ -2446,7 +2447,7 @@ The HUD is fed by `World` events:
   ([battle round loop](battle-round-loop.md)). The port throws the
   `push_heal` numeral for every one of them under the **heal numerals**
   enhancement (`WorldToggles::heal_numerals`, off by default and turned on
-  by `--heal-numerals`; always off under `pin_retail`, `--retail` and the page's Original game only), through the
+  by `--heal-numerals`; always off under `pin_retail`, `--retail` and the page's No enhancements), through the
   one gate `World::push_heal_numeral`, which the spell-catalog fold
   (`World::fold_spell_outcome`) takes too. The figure is the damage sheet's
   own digits under a green modulation word

@@ -5,6 +5,9 @@ use super::*;
 
 mod capture;
 mod overlay_staging;
+pub(crate) use overlay_staging::OVERLAY_VERTEX_STRIDE;
+#[cfg(test)]
+pub(crate) use overlay_staging::overlay_vertices;
 mod scene_staging;
 
 pub use capture::*;
@@ -606,6 +609,39 @@ impl Renderer {
                         });
                         let draw_order = self.draw_order.borrow();
                         let order_textured = &draw_order.0;
+                        // Drawn by entry, each draw's semi prims key at their
+                        // integer entry and their place in the link order,
+                        // as the vertex stage keys every prim.
+                        let links = self.link_bases(scene);
+                        let near = self.prim_near.get();
+                        let link_draw = |color: bool, i: usize| -> Option<psx_blend::LinkDraw> {
+                            let links = links.as_ref()?;
+                            let (bases, orders) = if color {
+                                (&links.color, &draw_order.1)
+                            } else {
+                                (&links.textured, &draw_order.0)
+                            };
+                            let order = orders.get(i).copied().unwrap_or(0);
+                            Some(psx_blend::LinkDraw {
+                                base: bases[i],
+                                deeper: if order & crate::DRAW_ORDER_FAR_BUCKETS != 0 {
+                                    20
+                                } else {
+                                    0
+                                },
+                                far_corner: order & crate::DRAW_ORDER_FAR_CORNER != 0,
+                                sz_per_w: near[1],
+                                ot_shift: near[2] as u32,
+                            })
+                        };
+                        // A key held in view depth (a forced draw's centre,
+                        // a scene-sorted overlay) as an entry.
+                        let keyed = |w: f32| -> f32 {
+                            if links.is_none() {
+                                return w;
+                            }
+                            (w * near[1] / (4u32 << near[2] as u32) as f32).floor()
+                        };
                         for (i, draw) in scene.draws.iter().enumerate() {
                             if let Some(mode) = forced(draw.cue) {
                                 psx_blend::push_forced_draw(
@@ -616,6 +652,21 @@ impl Renderer {
                                     centre(draw.mesh.bounds),
                                     mode,
                                     draw.mesh.index_count,
+                                );
+                                if let (Some(l), Some(e)) = (link_draw(false, i), list.last_mut()) {
+                                    e.key = keyed(e.key);
+                                    e.seq = l.base;
+                                }
+                                continue;
+                            }
+                            if let Some(l) = link_draw(false, i) {
+                                psx_blend::push_linked_draw_prims(
+                                    &mut list,
+                                    false,
+                                    i as u32,
+                                    &draw.mvp,
+                                    draw.mesh.semi_prims(),
+                                    &l,
                                 );
                                 continue;
                             }
@@ -648,6 +699,21 @@ impl Renderer {
                                     mode,
                                     draw.mesh.index_count,
                                 );
+                                if let (Some(l), Some(e)) = (link_draw(true, i), list.last_mut()) {
+                                    e.key = keyed(e.key);
+                                    e.seq = l.base;
+                                }
+                                continue;
+                            }
+                            if let Some(l) = link_draw(true, i) {
+                                psx_blend::push_linked_draw_prims(
+                                    &mut list,
+                                    true,
+                                    i as u32,
+                                    &draw.mvp,
+                                    draw.mesh.semi_prims(),
+                                    &l,
+                                );
                                 continue;
                             }
                             psx_blend::push_draw_prims(
@@ -660,7 +726,8 @@ impl Renderer {
                         }
                         // Staged in draw order: a tie draws the earlier
                         // entry first, so it takes the higher `seq`.
-                        let seq_top = (list.len() + sorted_overlay.len()) as u32;
+                        let seq_top = links.as_ref().map_or(list.len() as u32, |l| l.total)
+                            + sorted_overlay.len() as u32;
                         for (i, o) in sorted_overlay.iter().enumerate() {
                             // One wholly off the screen draws nothing, so it
                             // splits no run of the scene's.
@@ -671,7 +738,7 @@ impl Renderer {
                                 continue;
                             }
                             list.push(psx_blend::BlendListEntry {
-                                key: o.key,
+                                key: keyed(o.key),
                                 seq: seq_top - 1 - i as u32,
                                 untextured: false,
                                 draw_index: SORTED_OVERLAY_DRAW,

@@ -382,9 +382,16 @@ impl World {
             } else {
                 0
             };
+            let mut slice_ops = 0u32;
             while budget > 0 {
                 budget -= 1;
                 let pc = tl.pc;
+                // The slice's first op is in a script actor's mean tick.
+                if slice_ops > 0 {
+                    host.world
+                        .note_record_op(tl.bytecode.get(pc..).unwrap_or(&[]));
+                }
+                slice_ops += 1;
                 // Arrived at an inline narration block.
                 //
                 // Crawl (`op0 0x80`): retail spawns the roller as a CHILD
@@ -1221,6 +1228,16 @@ impl World {
                         host.world.player_clip_flag_op(op == 0x2B, bit);
                         if bit == 8 {
                             tl.player_latch_lowered = op == 0x2C;
+                            // With the clip's own countdown spent, the latch
+                            // the spin waits for is the next one the cursor
+                            // reaches. The double nod of a Yes answer plays
+                            // clip `4` to its clamp, lets the clamp go for
+                            // `4A 03` (the cursor wraps), raises it again and
+                            // spins on the second pass.
+                            if op == 0x2C && tl.player_clip_ticks == 0 {
+                                tl.player_clip_ticks =
+                                    host.world.player_clip_vsyncs_to_end().unwrap_or(0);
+                            }
                         }
                     }
                     // Halt-acquire of the player (`CC F8 85|8E|8F`): the

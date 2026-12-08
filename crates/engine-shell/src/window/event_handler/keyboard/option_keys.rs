@@ -173,8 +173,12 @@ impl PlayWindowApp {
         self.notice = Some((text, std::time::Instant::now()));
     }
 
-    /// `Tab` and `Enter` while the panel is up: flip its page, step the
-    /// row. Only the press is taken: the `Enter` of a `Right Shift` + `Enter`
+    /// The panel's own keys while it is up: `Tab` turns its page, `Enter`
+    /// presses the row, `Delete` resets it (`Shift+Delete` its section) and
+    /// `Page Up` / `Page Down` jump a section - on the list pages, so a
+    /// player paging through the settings never quick-saves over a save or
+    /// quick-loads out of the game - and `Home` / `End` go to the list's
+    /// ends, not to the *Ambient occlusion* the key is outside the panel. Only the press is taken: the `Enter` of a `Right Shift` + `Enter`
     /// that opened the panel still has its release to clear Start with.
     pub(super) fn panel_key(&mut self, code: KeyCode, state: ElementState, repeat: bool) -> bool {
         if !self.hotkey_help || state != ElementState::Pressed {
@@ -183,26 +187,36 @@ impl PlayWindowApp {
         match code {
             KeyCode::Tab => {
                 if !repeat {
-                    self.flip_panel();
+                    self.flip_panel(if self.shift_held { -1 } else { 1 });
                 }
                 true
             }
             KeyCode::Enter | KeyCode::NumpadEnter if self.panel_holds_game() => {
-                use super::super::super::settings_panel::PanelPage;
                 if !repeat {
-                    match self.panel_page() {
-                        PanelPage::Settings => self.change_setting(1),
-                        PanelPage::Cheats => self.cheats_apply(),
-                        PanelPage::Scenes => self.scenes_go(),
-                        PanelPage::Tools => self.tools_apply(),
-                        PanelPage::Keys => self.keys_reset_press(),
-                    }
+                    self.panel_confirm();
                 }
+                true
+            }
+            KeyCode::PageUp | KeyCode::PageDown
+                if self.panel_holds_game()
+                    && self.panel_page()
+                        != super::super::super::settings_panel::PanelPage::Keys =>
+            {
+                self.panel_section(if code == KeyCode::PageUp { -1 } else { 1 });
+                true
+            }
+            KeyCode::Home | KeyCode::End
+                if self.panel_holds_game()
+                    && self.panel_page()
+                        != super::super::super::settings_panel::PanelPage::Keys =>
+            {
+                self.panel_to_end(code == KeyCode::End);
                 true
             }
             KeyCode::Delete | KeyCode::Backspace if self.panel_holds_game() => {
                 use super::super::super::settings_panel::PanelPage;
                 match self.panel_page() {
+                    PanelPage::Settings if self.shift_held => self.reset_setting_section(),
                     PanelPage::Settings => self.reset_setting(),
                     PanelPage::Keys if !repeat => self.keys_reset_press(),
                     _ => {}

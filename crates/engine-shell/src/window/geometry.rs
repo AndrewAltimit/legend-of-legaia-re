@@ -310,8 +310,9 @@ mod effect_billboard_tests {
                 0,
                 "page {page:#04x} must keep the prim-ABE enable"
             );
+            // The packet-kind tag sits outside the page's own bits.
             assert_eq!(
-                tsb & !TSB_SEMI_TRANSPARENT_BIT,
+                tsb & !(TSB_SEMI_TRANSPARENT_BIT | legaia_tmd::mesh::TSB_FLAT_QUAD_BIT),
                 page,
                 "page {page:#04x} must survive the packing unchanged"
             );

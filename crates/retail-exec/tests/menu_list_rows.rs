@@ -1498,7 +1498,9 @@ fn the_equip_session_lists_the_armament_rows_retail_lists() {
         }
         let session = EquipSession::new(
             legaia_engine_battle::battle_stats::StatRecord {
-                equip: engine_equip_from_record(bytes, who as u8),
+                equip: legaia_engine_battle::battle_stats::worn_from_record(
+                    engine_equip_from_record(bytes, who as u8),
+                ),
                 ..Default::default()
             },
             ItemBag::from_slots(&slots),

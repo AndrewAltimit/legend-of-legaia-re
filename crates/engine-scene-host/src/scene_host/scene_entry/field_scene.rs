@@ -1771,6 +1771,7 @@ pub fn field_cost_table(
                     view_skip: d.view_skip,
                     cued: d.cull_radius != 0 || d.far_corner_order,
                     offtest: d.cull_radius != 0,
+                    far: d.far_corner_order,
                     geom: geom_of.get(&d.res_tmd).copied().unwrap_or(u32::MAX),
                     col: d.cell.0,
                     row: d.cell.1,

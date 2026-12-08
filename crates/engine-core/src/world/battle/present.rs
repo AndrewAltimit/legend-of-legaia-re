@@ -931,6 +931,17 @@ impl World {
         Some(shadow_offset_of(a, Some(drawn), facing))
     }
 
+    /// The centroid [`Self::battle_draw_shadow_offset`] turns, in the body's
+    /// own frame: the vector `(pool[0x120], 0, pool[0x124])` the shadow's
+    /// `MVMVA` takes through the body's matrix (`0x800490B0..0x80049104`).
+    pub fn battle_draw_shadow_centroid(&self, slot: usize) -> Option<(i16, i16)> {
+        let a = self.actors.get(slot)?;
+        let pose = self
+            .battle_draw_pose_frame(slot)
+            .or(a.pose_frame.as_ref())?;
+        shadow_centroid_of(a, Some(pose))
+    }
+
     /// Slot `slot`'s drawn root on the integer grid the retail-arithmetic
     /// passes take: `([x, z], facing)`, rounded. The live record's own
     /// values when it draws live.
@@ -954,9 +965,15 @@ impl World {
 /// fractional): the centroid of the playing stream's own parts
 /// ([`super::locomotion::stream_pose`]'s cut), turned onto the ground.
 fn shadow_offset_of(a: &Actor, pose: Option<&legaia_anm::PoseFrame>, facing: f32) -> (i16, i16) {
-    let (Some(player), Some(pose)) = (a.battle_animation.as_ref(), pose) else {
+    let Some((cx, cz)) = shadow_centroid_of(a, pose) else {
         return (0, 0);
     };
+    let facing = (facing.round() as i32).rem_euclid(4096) as u16;
+    super::locomotion::body_offset(facing, cx, cz, 0x1000)
+}
+
+fn shadow_centroid_of(a: &Actor, pose: Option<&legaia_anm::PoseFrame>) -> Option<(i16, i16)> {
+    let (player, pose) = (a.battle_animation.as_ref()?, pose?);
     let parts = &pose.bone_outputs;
     let n = usize::from(player.variant_track().stream_parts);
     let parts = if n != 0 && n < parts.len() {
@@ -964,9 +981,7 @@ fn shadow_offset_of(a: &Actor, pose: Option<&legaia_anm::PoseFrame>, facing: f32
     } else {
         &parts[..]
     };
-    let (cx, cz) = super::locomotion::pose_centroid_xz(parts);
-    let facing = (facing.round() as i32).rem_euclid(4096) as u16;
-    super::locomotion::body_offset(facing, cx, cz, 0x1000)
+    Some(super::locomotion::pose_centroid_xz(parts))
 }
 
 #[cfg(test)]
@@ -1029,6 +1044,54 @@ mod tests {
             190.0,
             "the next frame opens on it"
         );
+    }
+
+    /// The vsyncs the smooth camera carries through a party body leave it
+    /// out while a command is open; off the commands, and on a frame drawn
+    /// as stored, the body stays.
+    #[test]
+    fn a_body_the_glide_passes_through_is_left_out() {
+        let mut w = battle_world();
+        w.party.party_count = 1;
+        w.actors[0].active = true;
+        w.observe_battle_present();
+        vsync(&mut w);
+        // Stand the body on the lens: `eye = focus - R^T * tr`.
+        let pose = w.battle_draw_pose();
+        let rad = |u: f32| u / 4096.0 * std::f32::consts::TAU;
+        let eye = legaia_engine_camera::psx_camera::psx_camera_eye(
+            rad(pose.pitch),
+            rad(pose.yaw),
+            rad(pose.roll),
+            pose.tr,
+            pose.focus,
+        );
+        let scale = legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
+        w.actors[0].move_state.world_x = (eye[0] / scale) as i16;
+        w.actors[0].move_state.world_z = (eye[2] / scale) as i16;
+        for _ in 0..8 {
+            vsync(&mut w);
+        }
+        assert!(!w.battle_body_on_lens(0), "no command is open");
+        w.battle.command = Some(
+            legaia_engine_battle_menus::battle_input::BattleCommandSession {
+                actor: 0,
+                party_slot: 0,
+                no_escape: false,
+                phase: legaia_engine_battle_menus::battle_input::CommandPhase::SpiritGuard,
+            },
+        );
+        while w.battle_present.lag().is_none() {
+            vsync(&mut w);
+        }
+        assert!(w.battle_body_on_lens(0), "on the lens");
+        w.actors[0].battle_monster_id = Some(1);
+        w.party.party_count = 0;
+        assert!(!w.battle_body_on_lens(0), "a monster stays");
+        w.party.party_count = 1;
+        w.toggles.smooth_camera = false;
+        w.observe_battle_present();
+        assert!(!w.battle_body_on_lens(0), "retail draws the body");
     }
 
     /// A yaw across the 12-bit wrap moves the short way round.

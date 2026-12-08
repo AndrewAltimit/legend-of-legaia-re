@@ -230,6 +230,17 @@ pub struct Memory {
     /// Without them those registers read as the state saved them.
     pub stand_ins: bool,
     pub dicr: u32,
+    /// DMA channel 2 (the GPU's) as PCSX-Redux runs it: a transfer takes a
+    /// cycle a word (`scheduleGPUDMAIRQ`, `src/core/gpu.cc`), its busy bit up
+    /// until then, and its end raises the channel's `DICR` flag and the DMA
+    /// interrupt. libgpu's queue (`FUN_8005A120`) runs a command at once on an
+    /// idle channel and queues it behind a busy one, for the interrupt to
+    /// drain. Off, a transfer completes as it starts and raises nothing.
+    pub gpu_dma: bool,
+    /// The clock the GPU's transfer in flight ends at.
+    pub gpu_due: Option<u64>,
+    /// Every transfer the channel started, `(clock, words)`.
+    pub gpu_transfers: Vec<(u64, u64)>,
 }
 
 impl Default for Memory {
@@ -247,6 +258,9 @@ impl Default for Memory {
             cd: None,
             stand_ins: false,
             dicr: 0,
+            gpu_dma: false,
+            gpu_due: None,
+            gpu_transfers: Vec::new(),
         }
     }
 }
@@ -311,13 +325,52 @@ impl Memory {
     /// when the channel's interrupt is enabled, and the DMA interrupt with
     /// it when that raises bit 31.
     fn dma_done(&mut self, ch: u32) {
-        if !self.stand_ins || ch != 4 || self.dicr & (1 << (16 + ch)) == 0 {
+        let modelled = (self.stand_ins && ch == 4) || (self.gpu_dma && ch == 2);
+        if !modelled || self.dicr & (1 << (16 + ch)) == 0 {
             return;
         }
         let before = self.dicr_read() >> 31;
         self.dicr |= 1 << (24 + ch);
         if before == 0 && self.dicr_read() >> 31 != 0 {
             self.i_stat |= 8;
+        }
+    }
+
+    /// The words channel 2's transfer moves: a linked list's nodes with their
+    /// headers, or `BCR`'s blocks.
+    fn gpu_dma_words(&self) -> u64 {
+        let io = self.io.as_ref().expect("mapped");
+        let word = |o: usize| u32::from_le_bytes([io[o], io[o + 1], io[o + 2], io[o + 3]]);
+        let (madr, bcr, chcr) = (word(0xA0), word(0xA4), word(0xA8));
+        if (chcr >> 9) & 3 != 2 {
+            return u64::from((bcr & 0xFFFF).max(1)) * u64::from((bcr >> 16).max(1));
+        }
+        let (mut at, mut words) = (madr & 0x00FF_FFFF, 0u64);
+        for _ in 0..0x10_0000 {
+            let o = at as usize & (RAM_SIZE - 4);
+            let head = u32::from_le_bytes([
+                self.ram[o],
+                self.ram[o + 1],
+                self.ram[o + 2],
+                self.ram[o + 3],
+            ]);
+            words += 1 + u64::from(head >> 24);
+            at = head & 0x00FF_FFFF;
+            if at & 0x80_0000 != 0 {
+                break;
+            }
+        }
+        words
+    }
+
+    /// End channel 2's transfer if its time has come.
+    fn gpu_dma_tick(&mut self) {
+        if self.gpu_due.is_some_and(|due| self.clock >= due) {
+            self.gpu_due = None;
+            if let Some(io) = self.io.as_mut() {
+                io[0xAB] &= !0x11;
+            }
+            self.dma_done(2);
         }
     }
 
@@ -361,7 +414,7 @@ impl Memory {
                     ^ field
             }
             0x1F80_1110 => (self.rcnt1_seed + (self.clock / CYCLES_PER_SCANLINE) as u32) & 0xFFFF,
-            0x1F80_10F4 if self.stand_ins => self.dicr_read(),
+            0x1F80_10F4 if self.stand_ins || self.gpu_dma => self.dicr_read(),
             0x1F80_1DAC if self.stand_ins => {
                 // SPUSTAT is the upper half of this word: the mode bits of
                 // SPUCNT (`0x1F80_1DAA`), the lower half's neighbour.
@@ -447,7 +500,7 @@ impl Memory {
                     0x1F80_1074 => {
                         self.i_mask = (self.i_mask & !(0xFF << sh)) | (u32::from(v) << sh)
                     }
-                    0x1F80_10F4 if self.stand_ins => {
+                    0x1F80_10F4 if self.stand_ins || self.gpu_dma => {
                         let w = u32::from(v) << sh;
                         let m = 0xFFu32 << sh;
                         // Flags (24..30) clear where a 1 is written; the
@@ -473,6 +526,17 @@ impl Memory {
                         // CHCR's top byte: start (bit 28) and busy (bit 24)
                         // drop as the transfer is done.
                         let chcr_top = phys & 0xF == 0xB;
+                        if self.gpu_dma && phys == 0x1F80_10AB {
+                            if let Some(io) = self.io.as_mut() {
+                                io[(phys - IO_BASE) as usize] = v;
+                            }
+                            if v & 0x01 != 0 {
+                                let words = self.gpu_dma_words();
+                                self.gpu_transfers.push((self.clock, words));
+                                self.gpu_due = Some(self.clock + words);
+                            }
+                            return;
+                        }
                         if let Some(io) = self.io.as_mut() {
                             io[(phys - IO_BASE) as usize] = if chcr_top { v & !0x11 } else { v };
                         }
@@ -624,6 +688,10 @@ pub struct Cpu {
     /// When set, every instruction run is also charged on a console's scale
     /// ([`console_clock::ConsoleClock`]) beside [`Memory::clock`].
     pub console_clock: Option<Box<console_clock::ConsoleClock>>,
+    /// Run [`Memory::clock`] on the console clock instead of PCSX-Redux's,
+    /// so every span, interrupt and frame price reads a console's cycles
+    /// (seats [`Self::console_clock`] if none is).
+    pub clock_is_console: bool,
     /// Each interrupt taken under [`Cpu::vblank_irq`], as its `rfe` returns:
     pub irq_log: Vec<IrqSpan>,
     irq_open: Option<(u64, u32, usize)>,
@@ -889,6 +957,7 @@ impl Cpu {
                     self.next_vblank += PCSX_CYCLES_PER_VBLANK;
                     self.vblanks += 1;
                 }
+                self.mem.gpu_dma_tick();
                 let now = self.mem.clock;
                 if let Some(cd) = self.mem.cd.as_mut()
                     && now >= cd.due
@@ -1002,8 +1071,16 @@ impl Cpu {
             }
             let after = next.wrapping_add(4);
             after_delay = next != pc.wrapping_add(4);
+            if self.clock_is_console && self.console_clock.is_none() {
+                self.console_clock = Some(Box::default());
+            }
             if let Some(c) = self.console_clock.as_mut() {
+                let before = c.cycles;
                 c.charge(pc, w, &self.regs.r);
+                if self.clock_is_console {
+                    // In place of the two cycles charged above.
+                    self.mem.clock = self.mem.clock - 2 + (c.cycles - before);
+                }
             }
             let touched = self.accesses.total();
             let mut stepped = self.step(pc, w, next);
@@ -1024,7 +1101,9 @@ impl Cpu {
                 }
             }
             let made = self.accesses.total() - touched;
-            self.mem.clock += made;
+            if !self.clock_is_console {
+                self.mem.clock += made;
+            }
             if let Some(t) = self.hist_within
                 && self.open_calls.iter().any(|c| c.0 == t)
             {

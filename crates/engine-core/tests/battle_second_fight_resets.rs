@@ -123,10 +123,14 @@ const MAY_DIFFER: &[(&str, &str)] = &[
     // pass's step, and the loader's place behind its discards, follow them.
     ("opening_first_step", "rand stream"),
     ("entry_load_draws", "rand stream"),
+    // The first pass's walk sweeps that step's vsyncs.
+    ("walker_pass_sweeps", "rand stream"),
     // Per-pass records the next pass overwrites before anything reads them.
     ("sm_ran_state", "per pass"),
     ("sm_ran_actor", "per pass"),
     ("sm_ran_target_clip", "per pass"),
+    // The film recorder's copy of the word the newest pass opened on.
+    ("pass_rand_in", "rand stream"),
     // The last ring push, which every pass's own push overwrites before the
     // film seat that reads it can run.
     ("last_push", "per pass"),

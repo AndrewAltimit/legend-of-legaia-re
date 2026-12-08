@@ -105,7 +105,7 @@ pub fn pause_slide_gate(
 }
 
 /// Whether the next [`pause_slide_gate`] lets the pad through: the lock has
-/// seen the screen the menu stands on and no window is moving. A driver that
+/// seen the screen the menu stands on, with no window moving or still to open. A driver that
 /// presses into the menu (a test, a scripted hand) waits on this rather than
 /// on a frame count. Always `true` without the overlay's programs, where the
 /// lock is open.
@@ -118,7 +118,8 @@ pub fn pause_slide_settled(
         return true;
     }
     let screen = menu.and_then(|m| pause_screen(m, sub));
-    world.menu.pause_slide_lock.screen() == screen && world.menu.widgets.slide_latch() == 0
+    let lock = &world.menu.pause_slide_lock;
+    lock.screen() == screen && !lock.opening_later() && world.menu.widgets.slide_latch() == 0
 }
 
 /// Where the pause menu's draw places each window this frame
@@ -137,12 +138,37 @@ pub fn pause_window_origins<const N: usize>(
     if screen.subscreen == PORT_ONLY_SUBSCREEN {
         return None;
     }
-    let pending = world.menu.pause_slide_lock.screen() != Some(screen);
-    world
-        .menu
-        .widgets
-        .live_origins(&scripts.lock_window_ids::<N>(), pending)
+    let lock = &world.menu.pause_slide_lock;
+    let pending = lock.screen() != Some(screen);
+    let managed = scripts.lock_window_ids::<N>();
+    let mut origins = world.menu.widgets.live_origins(&managed, pending)?;
+    // A window the screen has yet to open draws nothing. Out of reach of its
+    // park, where the window leaving for the same park would lie over it.
+    if !pending && lock.opening_later() {
+        for (o, managed) in origins.iter_mut().zip(managed) {
+            if managed && o.is_none() {
+                *o = Some((NOT_OPENED, NOT_OPENED));
+            }
+        }
+    }
+    Some(origins)
 }
+
+/// Whether [`pause_window_origins`] stands windows that are not on the list
+/// on their parks this frame (`pause_menu::MenuRects::pause_windows_closing`'s
+/// `pending`): the press frame, and a screen that waits for the windows it
+/// closed before it opens its own (the Door of Wind's list).
+pub fn pause_windows_parked(
+    world: &World,
+    menu: Option<&FieldMenuSession>,
+    sub: Option<&FieldMenuSubsession>,
+) -> bool {
+    world.menu.pause_slide_lock.opening_later()
+        || pause_screen_carry(world, menu, sub).is_some_and(|(pending, _)| pending)
+}
+
+/// Where a window stands that its screen has not opened yet.
+const NOT_OPENED: i32 = -4096;
 
 /// Each closing window's id and live origin.
 pub type ClosingWindows = Vec<(usize, (i32, i32))>;

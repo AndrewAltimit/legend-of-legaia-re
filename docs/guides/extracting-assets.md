@@ -68,10 +68,15 @@ common cases with buttons:
    equipment, and every monster by name (`Gimard Lv2`, with its element
    badge), each with its battle animations - for Vahn, Noa and Gala also
    every Tactical Art by name; export them as animated `.glb`.
-7. **Movies & voice**: the disc's six movies, each naming where in the game it plays, played with their
-   soundtrack or stepped frame by frame (PNG export), and the CD-XA audio
-   files channel by channel (play, WAV export). These read raw CD sectors,
-   so they need the disc image rather than an extracted folder.
+7. **Music & movies**: the game's songs, named for where they play (*Rim Elm
+   theme*, *Battle theme 1*), each with its length, to play, move through and
+   save as WAV; the disc's six movies, each naming where in the game it plays, played with their
+   soundtrack or stepped frame by frame (PNG export); and the CD-XA voice
+   files channel by channel (play, WAV export). The search above the list
+   narrows all three. Movies and voice read raw CD sectors, so they need the
+   disc image; an extracted folder lists the songs alone.
+   *Browse*'s search names matching characters, monsters and songs too, as
+   links into their views.
 
 8. **Play**: the button in the top bar starts the game (`legaia-engine`,
    from the archive's `command-line-tools` folder) on the open disc, at the

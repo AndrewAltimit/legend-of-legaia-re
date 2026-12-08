@@ -4,6 +4,7 @@
 
 use super::*;
 use legaia_engine_save_state::WorldSaveState;
+use std::collections::BTreeSet;
 
 /// What the engine shows after the battle seed.
 pub struct EngineBattle {
@@ -69,6 +70,9 @@ pub struct EngineBattle {
     /// replayed Divide / Clone added after them: retail's `ctx[+1]`, which a
     /// capture's `monster_ids` is as long as.
     pub seated_monsters: usize,
+    /// The party slots at HP `0` when sampled, whatever [`Self::party`] holds
+    /// (it is read ahead of a driven round).
+    pub fallen_party: [bool; 3],
     pub party: Vec<Combatant>,
     pub monsters: Vec<Combatant>,
     pub flow: BattleFlowState,
@@ -182,7 +186,8 @@ pub(super) fn matching_row(world: &legaia_engine_core::world::World, ids: &[u8])
 ///
 /// Returns `(raise, lower, park)`: the SET arms the save holds up, the CLEAR
 /// arms of the same row the save holds down
-/// ([`legaia_engine_field::man_field_scripts::BattleEntryArm::clears`]), and
+/// ([`legaia_engine_field::man_field_scripts::BattleEntryArm::clears`]) with
+/// the [`SpawnPark`] record's own ([`SpawnPark::lowers`]), and
 /// the system script's [`SpawnPark`] when retail's is parked on one - whose
 /// guard flag joins `raise`.
 pub fn entry_latches(
@@ -278,15 +283,16 @@ pub fn entry_latches(
         .filter(|a| !a.clears && held.contains(&a.flag))
         .map(|a| a.flag)
         .chain(tail)
-        .chain(park.map(|p| p.guard))
+        .chain(park.as_ref().map(|p| p.guard))
         .chain(record_sets)
         .collect();
     raise.sort_unstable();
     raise.dedup();
     let mut lower: Vec<u16> = arms
-        .filter(|a| a.clears && !held.contains(&a.flag))
+        .filter(|a| a.clears)
         .map(|a| a.flag)
-        .filter(|f| !raise.contains(f))
+        .chain(park.iter().flat_map(|p| p.lowers.iter().copied()))
+        .filter(|f| !held.contains(f) && !raise.contains(f))
         .collect();
     lower.sort_unstable();
     lower.dedup();
@@ -313,12 +319,17 @@ pub fn entry_latches(
 /// from the landing ([`entry_latches`]) and stops its settle on the tick
 /// the engine's system script parks on the same PC
 /// ([`RetailBattle::entry_park`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpawnPark {
     /// The PC after the `0x21` (retail's system `+0x9E`).
     pub pc: usize,
     /// The test's flag, which the spawned record raises itself.
     pub guard: u16,
+    /// The flags the record raises and lowers again ahead of its entry op.
+    /// The record takes its first slice on the spawning frame, so the settle
+    /// stops with the opening's up (`town0b` `P2[26]`'s `0x0B`), and the
+    /// fight starts with them down.
+    pub lowers: Vec<u16>,
 }
 
 /// The [`SpawnPark`] retail's system script holds at `pc`, when the spawned
@@ -362,10 +373,41 @@ fn spawn_park(
     }
     let (start, pc0, len) = mfs::partition_record_span(&mf, &man, 2, idx)?;
     let body = man.get(start..start + len)?;
-    let raises = LinearWalker::new(body, pc0).flatten().any(
-        |i| matches!(i.info, InsnInfo::SystemFlag { kind: FlagKind::Set, idx, .. } if idx == guard),
-    );
-    raises.then_some(SpawnPark { pc, guard })
+    let mut raised = BTreeSet::new();
+    let (mut up, mut lowered) = (BTreeSet::new(), BTreeSet::new());
+    let mut entered = false;
+    for insn in LinearWalker::new(body, pc0).flatten() {
+        match insn.info {
+            InsnInfo::WarpOrInteract {
+                op1,
+                is_warp: false,
+                ..
+            } if u16::from(op1) == row => entered = true,
+            InsnInfo::SystemFlag {
+                kind: FlagKind::Set,
+                idx,
+                ..
+            } => {
+                raised.insert(idx);
+                if !entered {
+                    up.insert(idx);
+                }
+            }
+            InsnInfo::SystemFlag {
+                kind: FlagKind::Clear,
+                idx,
+                ..
+            } if !entered && up.remove(&idx) => {
+                lowered.insert(idx);
+            }
+            _ => {}
+        }
+    }
+    raised.contains(&guard).then(|| SpawnPark {
+        pc,
+        guard,
+        lowers: lowered.difference(&up).copied().collect(),
+    })
 }
 
 /// Seed the engine into `retail`'s battle and sample it.
@@ -703,6 +745,10 @@ pub fn run_engine_battle(
                         == usize::from(engine_seat(battle.active_actor, battle.party_count))
                         && (battle.heal_gate_passed() || battle.caster_latch_raised()),
                     gauge: battle.dohati_gauge.filter(|_| slot == pc),
+                    split_name: slot
+                        .checked_sub(pc)
+                        .and_then(|m| battle.split_names.get(m).copied())
+                        .unwrap_or_default(),
                 })
             })
             .collect::<Vec<_>>()
@@ -1278,6 +1324,10 @@ pub fn run_engine_battle(
                 .filter(|a| a.battle_monster_id.is_some())
                 .count()
         },
+        fallen_party: std::array::from_fn(|s| {
+            s < usize::from(world.party.party_count)
+                && world.actors.get(s).is_some_and(|a| a.battle.hp == 0)
+        }),
         party: snap.party,
         monsters: snap.monsters,
         flow: world.battle.flow,

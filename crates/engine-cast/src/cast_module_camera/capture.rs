@@ -83,7 +83,11 @@ pub struct CaptureCamArm {
     pub element_stream: bool,
     /// The `FUN_801D829C` call the arm makes, if any.
     pub shot: Option<ModuleShot>,
-    /// The drift the arm adds to the globals, if any.
+    /// The drift the arm adds to the globals, if any. Every capture body
+    /// stores it ahead of its gate and calls [`Self::shot`]'s builder behind
+    /// the gate, so a pass's cut lands on its own endpoint and a tween builds
+    /// from the drifted globals. With the two the other way round each of
+    /// Final Crisis's cuts stood a vsync of drift past retail's.
     pub drift: Option<CaptureDrift>,
     /// The arm's countdown gate holds: the body's phase chain must not run
     /// this pass (retail's arm returns busy before any of its writes).
@@ -146,9 +150,6 @@ pub struct CaptureCamArm {
     /// `+0x85` / `+0x86` alone, the count `+0x84` left as it stands (PROT
     /// 0963's arms 2 and 6 move clip 8's loop through the cannon's charge).
     pub caster_clip_bounds: Option<(u8, [u8; 2])>,
-    /// The arm drifts ahead of its gate and shoots after it, so a pass's
-    /// cut lands on its own endpoint (the drift is spent before the cut).
-    pub drift_first: bool,
     /// A damage-wrapper hit the arm lands on this pass, by its site index
     /// into the module's baked powers
     /// ([`crate::cast_module_ticks::damage_shape_for`]); the module then
@@ -492,12 +493,12 @@ pub fn capture_shot_rearms_every_pass(entry: u32, body: u32, phase: u8) -> bool 
 /// | 0965 | `0x801F69D8` | `0x801F7AA4` |
 /// | 0966 | single body `0x801F6A74` | `0x801F8A90` |
 ///
-/// Four bodies zero the counter instead (`sh zero,0x2(base)`): PROT 0958
-/// Blazing Slash (`0x801F8C58`, on its arm 25), PROT 0959 Megaton Press
-/// (`0x801F8214`), PROT 0960 Plasma Strike (`0x801F85FC`) and Neo Star Slash
-/// (`0x801F74A8`), the last three beside their `sb zero,0xd`. Retail films of
-/// all four read the counter `0` on `0x71`, and the first Done pass adds its
-/// drift.
+/// Three bodies zero the counter instead (`sh zero,0x2(base)`): PROT 0959
+/// Megaton Press (`0x801F8214`), PROT 0960 Plasma Strike (`0x801F85FC`) and
+/// Neo Star Slash (`0x801F74A8`), beside their `sb zero,0xd`. Retail films of
+/// the three read the counter `0` on `0x71`, and the first Done pass adds its
+/// drift. PROT 0958's Blazing Slash zeroes it a pass earlier, on its arm 25
+/// (`0x801F8C58`, the director's).
 ///
 /// The bodies of 0946..0948 and 0953 clear `ctx[+0x0D]` without the store
 /// ([`capture_exit_clears_style`]).
@@ -517,8 +518,7 @@ pub fn capture_exit_yaw_base(entry: u32, body: u32) -> Option<i32> {
         | (963, 0x801F_6A20)
         | (964, 0x801F_69D8 | 0x801F_88EC)
         | (966, SINGLE_BODY) => Some(YAW),
-        (958, super::BLAZING_SLASH_BODY)
-        | (959, super::MEGATON_PRESS_BODY)
+        (959, super::MEGATON_PRESS_BODY)
         | (960, super::PLASMA_STRIKE_BODY | super::NEO_STAR_SLASH_BODY) => Some(0),
         _ => None,
     }
@@ -2040,6 +2040,50 @@ pub fn terio_punch_camera(
             }
         }
         _ => CaptureCamArm::default(),
+    }
+}
+
+/// What a capture-class body's row sweep turns each seat it strikes away from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SweepTurn {
+    /// The caster's live pair `+0x34` / `+0x38`.
+    Caster,
+    /// The battle's origin: the blast stands there.
+    Origin,
+}
+
+/// The heading store a body's hit loop makes on each party seat it strikes:
+/// `FUN_80019B28(source z, source x, seat[+0x38], seat[+0x34]) + 0x800` into
+/// `+0x46`, behind the same HP and Stone tests as the damage. The knockdown's
+/// root motion runs along the heading, so it picks where the seat lands and
+/// which way it stands back up.
+///
+/// | PROT | Body | Store | Source |
+/// |---|---|---|---|
+/// | 0935 | Earthquake | `0x801F7BA8`, `0x801F7D34` | caster |
+/// | 0936 | Hyper Crush | `0x801F7A28` | caster |
+/// | 0938 | Mystic Circle, Chaos Breath | `0x801F71B4`, `0x801F7874` | caster |
+/// | 0941 | Stone Circle | `0x801F7034` | origin |
+/// | 0950 | Shadow Break | `0x801F7798` | caster |
+/// | 0956 | Water Hazard | `0x801F7980`, `0x801F7B28` | caster |
+/// | 0960 | Neo Star Slash | `0x801F732C` | caster |
+/// | 0963 | Genocidal Cannon | `0x801F7CDC` | origin |
+/// | 0964 | the three Rogue casts | `0x801F7558`, `0x801F7DB4`, `0x801F85C8` | caster |
+///
+/// PROT 0942's Dark Typhoon and PROT 0957's Thunder Storm make the same store
+/// beside their own arms; the single-target bodies turn their victim through
+/// [`CaptureCamArm::victim_write`].
+pub fn capture_sweep_turn(entry: u32, body: Option<u32>) -> Option<SweepTurn> {
+    match (entry, body) {
+        (935 | 936, _) => Some(SweepTurn::Caster),
+        (938, Some(0x801F_69EC | super::CHAOS_BREATH_BODY)) => Some(SweepTurn::Caster),
+        (941, Some(super::STONE_CIRCLE_BODY)) => Some(SweepTurn::Origin),
+        (950, Some(super::SHADOW_BREAK_BODY)) => Some(SweepTurn::Caster),
+        (956, Some(crate::cast_arm_ticks::WATER_HAZARD_TICK)) => Some(SweepTurn::Caster),
+        (960, Some(super::NEO_STAR_SLASH_BODY)) => Some(SweepTurn::Caster),
+        (963, Some(super::GENOCIDAL_CANNON_BODY)) => Some(SweepTurn::Origin),
+        (964, Some(0x801F_69D8)) => Some(SweepTurn::Caster),
+        _ => None,
     }
 }
 

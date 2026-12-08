@@ -19,7 +19,7 @@ use legaia_engine_battle::encounter::EncounterRoll;
 use legaia_engine_battle::monster_catalog::{FormationDef, MonsterDef};
 use legaia_engine_run_rules::boss_rush::{BossRushRecord, BossRushRun, Intermission};
 use legaia_engine_run_rules::rules::{CarrySet, Knobs, RunRules, mul_permille};
-use legaia_engine_run_rules::save::RunSave;
+use legaia_engine_run_rules::save::{RunSave, WornExtra};
 use legaia_randomizer::items::ItemPools;
 
 use super::World;
@@ -93,6 +93,9 @@ pub struct RunRulesState {
     pending_carry: Option<NgPlusSnapshot>,
     /// The randomizer's item populations, built from the disc once.
     pools: Option<Arc<ItemPools>>,
+    /// The disc's battle tables while a fight plays under redealt ones.
+    disc_affinity: Option<legaia_game_tables::element_affinity::ElementAffinity>,
+    disc_move_power: Option<legaia_engine_battle::move_power::MovePowerCatalog>,
     /// Catalog entries a fight's randomized swap replaced.
     shadowed: Vec<(u16, Option<MonsterDef>)>,
     /// The fight's randomized steals.
@@ -133,6 +136,31 @@ pub fn carry_record(fresh: &[u8], src: &[u8], carry: &CarrySet) -> Vec<u8> {
         copy(EQUIP_SPAN);
     }
     out
+}
+
+/// Take one of `w`'s item out of a save's bag, from the slot the save put it
+/// in when that still holds it: the physical array a load restores from, and
+/// the id-sorted list beside it. `false` when the bag holds none.
+fn take_saved_item(ext: &mut legaia_save::SaveExt, w: &WornExtra) -> bool {
+    let held = |&(id, n): &(u8, u8)| id == w.item && n != 0;
+    let mut took = false;
+    for (bag, first) in [
+        (&mut ext.item_slots, w.bag.map(usize::from)),
+        (&mut ext.inventory, None),
+    ] {
+        let at = first
+            .filter(|&i| bag.get(i).is_some_and(held))
+            .or_else(|| bag.iter().position(held));
+        if let Some(i) = at {
+            took = true;
+            bag[i].1 -= 1;
+            if bag[i].1 == 0 {
+                bag[i].0 = 0;
+            }
+        }
+    }
+    ext.inventory.retain(|&(id, _)| id != 0);
+    took
 }
 
 impl World {
@@ -251,6 +279,108 @@ impl World {
         mul_permille(ap as u32, p).min(i16::MAX as u32) as i16
     }
 
+    /// A capturable monster's catch chance under the run's catch rule:
+    /// `pct` is its own (or the session tweak's flat one).
+    pub(in crate::world) fn run_catch_pct(&self, pct: u8) -> u8 {
+        self.run_rules.rules.party.catch_pct(pct)
+    }
+
+    /// The spell level thresholds (the disc's table at `0x8007656C`) under
+    /// the run's magic-growth scale, which every accrue-then-level walk
+    /// reads. The stored spell experience stays in retail's units.
+    pub fn run_magic_thresholds(
+        &self,
+    ) -> Option<[u16; legaia_engine_battle::magic_xp::THRESHOLD_STEPS]> {
+        let party = &self.run_rules.rules.party;
+        self.tables
+            .magic_xp_thresholds
+            .map(|t| t.map(|v| party.magic_threshold(v)))
+    }
+
+    /// The AP a Spirit turn charges: the run's own amount, else the session
+    /// tweak's, under the difficulty's AP scale.
+    pub fn run_spirit_ap(&self) -> i16 {
+        let rule = self.run_rules.rules.party.spirit_ap;
+        self.run_scale_ap(rule.unwrap_or(self.toggles.spirit_ap))
+    }
+
+    /// The AP a full bar of damage charges: the same, for the hit-taken gauge.
+    pub fn run_damage_ap(&self) -> i16 {
+        let rule = self.run_rules.rules.party.damage_ap;
+        self.run_scale_ap(rule.unwrap_or(self.toggles.damage_ap))
+    }
+
+    /// A party hit's damage under the run's arts power: `clip` is the
+    /// committed battle clip, and the roll's own art test decides.
+    pub(in crate::world) fn run_scale_art_hit(&self, clip: u8, dmg: u16) -> u16 {
+        let p = self.run_rules.rules.party.arts_power_permille;
+        use legaia_engine_battle_vm::battle_formulas::{ART_ANIM_THRESHOLD, PHYSICAL_DAMAGE_CAP};
+        if p == 1000 || dmg == 0 || clip <= ART_ANIM_THRESHOLD {
+            return dmg;
+        }
+        mul_permille(u32::from(dmg), p).clamp(1, PHYSICAL_DAMAGE_CAP) as u16
+    }
+
+    /// How many accessory slots each character has: the run's rule, the
+    /// original game's three without one.
+    pub fn accessory_slots(&self) -> usize {
+        usize::from(self.run_rules.rules.party.accessory_slots)
+            .min(legaia_save::MAX_ACCESSORY_SLOTS)
+    }
+
+    /// Put whatever sits in an accessory slot the run has closed back in the
+    /// bag (a pack item in the pack's), so starting gear, a script's equip
+    /// op, a New Game+ carry or a loaded save loses nothing to the rule. An
+    /// item the bag cannot take (a full stack) stays worn until it can.
+    /// Nothing to do at the original game's three, whose extra slots nothing
+    /// fills. Runs at the head of [`Self::refresh_party_ability_bits`], which
+    /// every equipment writer ends in.
+    pub fn close_accessory_slots(&mut self) {
+        use legaia_save::{ACCESSORY_SLOT_0, WORN_SLOTS};
+        let first = ACCESSORY_SLOT_0 + self.accessory_slots();
+        for member in &mut self.party.roster.members {
+            let worn = member.worn_gear();
+            for (slot, &id) in worn.iter().enumerate().skip(first) {
+                if id != 0 && self.party.inventory.add_kept(id).is_some() {
+                    member.set_worn_slot(slot, 0);
+                }
+            }
+        }
+        let items = &mut self.expansion.quests.progress.items;
+        let closed: Vec<(u8, u8)> = items
+            .worn
+            .keys()
+            .copied()
+            .filter(|&(_, i)| (first..WORN_SLOTS).contains(&usize::from(i)))
+            .collect();
+        for (roster, index) in closed {
+            let _ = items.unequip(roster, index);
+        }
+    }
+
+    /// The extra accessories as a save carries them ([`WornExtra`]): each put
+    /// in `bag`, the save's own copy, and noted with its wearer.
+    pub fn bank_extra_accessories(
+        &self,
+        bag: &mut legaia_engine_menus::item_bag::ItemBag,
+    ) -> Vec<WornExtra> {
+        let mut out = Vec::new();
+        for (who, member) in self.party.roster.members.iter().enumerate() {
+            for (slot, &item) in member.extra_goods.iter().enumerate() {
+                if item == 0 {
+                    continue;
+                }
+                out.push(WornExtra {
+                    who: who as u8,
+                    slot: slot as u8,
+                    item,
+                    bag: bag.add_kept(item).map(|i| i as u8),
+                });
+            }
+        }
+        out
+    }
+
     /// Whether a monster's single-target attack picks the weakest member:
     /// the session switch, or the difficulty's.
     pub fn run_smart_monsters(&self) -> bool {
@@ -275,6 +405,8 @@ impl World {
     /// [`World::begin_new_game`]; the New Game+ carry waits for
     /// [`Self::finish_run_new_game`].
     pub(crate) fn begin_run_new_game(&mut self) {
+        // A New Game out of a fight leaves the disc's tables behind.
+        self.run_rules_end_battle();
         let staged = self.run_rules.staged.take().unwrap_or_default();
         let record = std::mem::take(&mut self.run_rules.record);
         let pools = self.run_rules.pools.take();
@@ -308,7 +440,97 @@ impl World {
         {
             self.randomize_starting_equipment();
         }
+        self.seed_run_start();
+        self.close_accessory_slots();
         self.sync_run_pack_flags();
+    }
+
+    /// The record template row `tpl` seeds for roster slot `slot`, at the
+    /// run's starting level: the patcher's plan (`starting_level::plan`) over
+    /// the same executable, so a member who joins later joins at it too. The
+    /// original game's level-1 record without the rule, in a Boss Rush (which
+    /// levels its own party) and for Terra, who has no growth curve.
+    pub(crate) fn run_starting_record(
+        &self,
+        tpl: &legaia_game_tables::new_game::StartingChar,
+        slot: usize,
+    ) -> legaia_save::CharacterRecord {
+        use legaia_engine_menus::new_game::starting_record;
+        use legaia_game_tables::starting_level::{is_active, plan};
+        let rules = &self.run_rules.rules;
+        let level = rules.start.level;
+        if rules.mode != legaia_engine_run_rules::rules::RunMode::Story || !is_active(level) {
+            return starting_record(tpl);
+        }
+        let Some((p, stats)) = self
+            .tables
+            .scus
+            .as_deref()
+            .and_then(|scus| plan(scus, level).ok())
+            .and_then(|p| p.party_stats.get(slot).copied().map(|s| (p, s)))
+        else {
+            return starting_record(tpl);
+        };
+        let [hp_max, mp_max, agl, atk, udf, ldf, spd, intel] = stats;
+        let mut rec = starting_record(&legaia_game_tables::new_game::StartingChar {
+            name: tpl.name.clone(),
+            hp_max,
+            mp_max,
+            agl,
+            atk,
+            udf,
+            ldf,
+            spd,
+            intel,
+        });
+        rec.set_level(p.level);
+        rec.set_cumulative_xp(u32::from(p.current_xp));
+        rec.set_next_level_xp(u32::from(p.next_threshold));
+        rec
+    }
+
+    /// The New Game's bag and warps under the run's start rules: the
+    /// convenience items on top of the disc's own starting bag, the
+    /// randomizer's consumables in place of it, and the visited-towns word
+    /// Door of Wind reads (`0x8008575C`) with every town marked. Ids, order
+    /// and draw are the patcher's (`legaia_randomizer::starting`).
+    fn seed_run_start(&mut self) {
+        use legaia_randomizer::starting::{
+            STARTING_ITEM_POOL, forced_items, plan_random_items_capped,
+        };
+        let rules = self.run_rules.rules.clone();
+        if rules.mode != legaia_engine_run_rules::rules::RunMode::Story {
+            return;
+        }
+        let forced = forced_items(&rules.start.seed_options(0));
+        if let Some(r) = rules.randomizer.as_ref().filter(|r| r.starting_items) {
+            let taken: Vec<u8> = forced.iter().map(|&(id, _)| id).collect();
+            let n = legaia_engine_run_rules::rules::Randomizer::STARTING_ITEMS;
+            let drawn =
+                plan_random_items_capped(r.seed_value(), n, &taken, STARTING_ITEM_POOL.len());
+            // A New Game+ keeps the bag it carried.
+            if !rules.ng_plus.is_some_and(|n| n.carry.items) {
+                self.party.inventory.clear();
+            }
+            for (id, count) in drawn {
+                let _ = self.party.inventory.add(id, count);
+            }
+        }
+        for (id, count) in forced {
+            let _ = self.party.inventory.add(id, count);
+        }
+        if rules.start.all_warps {
+            use legaia_game_tables::new_game::{
+                STORY_FLAGS_SC_OFFSET, WARP_ALL_FLAGS_HI, WARP_ALL_FLAGS_LO, WARP_FLAGS_SC_OFFSET,
+            };
+            let at = (WARP_FLAGS_SC_OFFSET - STORY_FLAGS_SC_OFFSET) as usize;
+            let bank = &mut self.flags.system_flags;
+            if bank.len() < at + 4 {
+                bank.resize(at + 4, 0);
+            }
+            bank[at..at + 2].copy_from_slice(&WARP_ALL_FLAGS_LO.to_le_bytes());
+            bank[at + 2..at + 4].copy_from_slice(&WARP_ALL_FLAGS_HI.to_le_bytes());
+        }
     }
 
     /// What a New Game+ would keep from this world's progress: call on a
@@ -358,13 +580,18 @@ impl World {
                     .starting_party
                     .as_ref()
                     .and_then(|t| t.member(slot))
-                    .map(legaia_engine_menus::new_game::starting_record)
+                    .map(|t| self.run_starting_record(t, slot))
                     .unwrap_or_else(|| src.clone())
             } else {
                 fresh.clone()
             };
             let raw = carry_record(&base.raw, &src.raw, carry);
             self.party.roster.members[slot].raw = raw;
+            self.party.roster.members[slot].extra_goods = if carry.equipment {
+                src.extra_goods
+            } else {
+                Default::default()
+            };
             let rec = &self.party.roster.members[slot];
             if slot < self.party.level_up_tracker.level.len() {
                 self.party.level_up_tracker.xp[slot] = rec.cumulative_xp();
@@ -521,10 +748,18 @@ impl World {
         let Some(r) = self.run_randomizer().cloned() else {
             return;
         };
+        let seed = r.seed_value();
+        // The redealt battle tables stand in for the disc's until the fight
+        // ends ([`Self::run_rules_end_battle`]).
+        if let Some(a) = self.run_redealt_affinity() {
+            self.run_rules.disc_affinity = self.tables.element_affinity.replace(a);
+        }
+        if let Some(t) = self.run_redealt_move_power() {
+            self.run_rules.disc_move_power = self.tables.move_power.replace(t);
+        }
         if !(r.monster_stats || r.drops || r.steals) {
             return;
         }
-        let seed = r.seed_value();
         let pools = self.run_item_pools();
         let pack_swapped: Vec<u16> = self.expansion.battle.shadowed.iter().map(|s| s.0).collect();
         let mut ids: Vec<u16> = formation.slots.iter().map(|s| s.monster_id).collect();
@@ -597,8 +832,78 @@ impl World {
         }
     }
 
-    /// Put back the catalog entries the randomizer swapped for a fight.
+    /// The element matrix a fight plays under with the randomizer's elements
+    /// part on: the patcher's shuffle of the disc's cells, so one seed gives
+    /// both the same game. `None` without the part or the disc's table.
+    pub fn run_redealt_affinity(
+        &self,
+    ) -> Option<legaia_game_tables::element_affinity::ElementAffinity> {
+        let r = self.run_randomizer().filter(|r| r.element_affinity)?;
+        let mut aff = self.tables.element_affinity.clone()?;
+        let cells = aff.matrix.as_flattened_mut();
+        let plan = legaia_randomizer::tables::plan_column(
+            cells,
+            r.seed_value(),
+            legaia_randomizer::drops::DropMode::Shuffle,
+        );
+        cells.copy_from_slice(&plan);
+        Some(aff)
+    }
+
+    /// The special-attack table with its powers traded, the same way.
+    pub fn run_redealt_move_power(
+        &self,
+    ) -> Option<legaia_engine_battle::move_power::MovePowerCatalog> {
+        let r = self.run_randomizer().filter(|r| r.move_power)?;
+        let t = self.tables.move_power.clone()?;
+        let plan = legaia_randomizer::tables::plan_column(
+            &t.powers(),
+            r.seed_value(),
+            legaia_randomizer::drops::DropMode::Shuffle,
+        );
+        Some(t.with_powers(&plan))
+    }
+
+    /// Casino counter `block`'s prizes: the disc's, or under the randomizer
+    /// the patcher's shuffle of every counter's, each prize keeping its price
+    /// and its unlock and each counter its count.
+    pub fn run_rules_prize_block(
+        &self,
+        block: usize,
+    ) -> Option<Vec<legaia_engine_minigames::prize_exchange::PrizeRecord>> {
+        let blocks = &self.shops.prize_blocks;
+        let mut out = blocks.get(block)?.clone();
+        let Some(r) = self.run_randomizer().filter(|r| r.casino) else {
+            return Some(out);
+        };
+        // A counter's list is its leading run of records with an item.
+        let active = |b: &[legaia_engine_minigames::prize_exchange::PrizeRecord]| {
+            b.iter().take_while(|p| p.item_id != 0).count()
+        };
+        let pool: Vec<_> = blocks
+            .iter()
+            .flat_map(|b| b[..active(b)].iter().copied())
+            .collect();
+        let plan = legaia_randomizer::tables::plan_column(
+            &pool,
+            r.seed_value(),
+            legaia_randomizer::drops::DropMode::Shuffle,
+        );
+        let first: usize = blocks[..block].iter().map(|b| active(b)).sum();
+        let n = active(&out);
+        out[..n].copy_from_slice(&plan[first..first + n]);
+        Some(out)
+    }
+
+    /// Put back the catalog entries and battle tables the randomizer swapped
+    /// for a fight.
     pub(in crate::world) fn run_rules_end_battle(&mut self) {
+        if let Some(a) = self.run_rules.disc_affinity.take() {
+            self.tables.element_affinity = Some(a);
+        }
+        if let Some(t) = self.run_rules.disc_move_power.take() {
+            self.tables.move_power = Some(t);
+        }
         for (id, old) in std::mem::take(&mut self.run_rules.shadowed)
             .into_iter()
             .rev()
@@ -760,7 +1065,9 @@ impl World {
     }
 
     /// Give Vahn a random weapon and body armour he can wear, from the
-    /// disc's equipment table, keyed by the seed.
+    /// disc's equipment table, keyed by the seed. A piece a New Game+ kept
+    /// stays on him: the draw replaces what a New Game starts with, and
+    /// would otherwise lose it.
     fn randomize_starting_equipment(&mut self) {
         use legaia_game_tables::equip_stats::EquipSlot;
         let Some(r) = self.run_randomizer().cloned() else {
@@ -771,11 +1078,19 @@ impl World {
         };
         let pools = self.run_item_pools();
         let seed = r.seed_value();
+        let keeps_gear = self
+            .run_rules
+            .rules
+            .ng_plus
+            .is_some_and(|n| n.carry.equipment);
         let Some(rec) = self.party.roster.members.first_mut() else {
             return;
         };
         let mut eq = rec.equipment();
         for (cat, byte) in [(EquipSlot::Weapon, 2usize), (EquipSlot::Body, 0)] {
+            if keeps_gear && eq.slots[byte] != 0 {
+                continue;
+            }
             let pool: Vec<u8> = (1u8..=255)
                 .filter(|&id| pools.sellable.contains(&id))
                 .filter(|&id| {
@@ -835,13 +1150,16 @@ impl World {
 
     /// The run block a save of this world carries, `None` for a retail run
     /// with no Boss Rush record - so such saves are byte-identical.
-    pub fn run_rules_save_block(&self) -> Option<Vec<u8>> {
+    /// `worn_extra` is what [`Self::bank_extra_accessories`] put in the save's
+    /// bag.
+    pub fn run_rules_save_block(&self, worn_extra: Vec<WornExtra>) -> Option<Vec<u8>> {
         RunSave {
             v: 0,
             rules: self.run_rules.rules.clone(),
             boss_rush: self.run_rules.boss_rush.clone(),
             record: self.run_rules.record.clone(),
             run_id: self.run_rules.run_id,
+            worn_extra,
         }
         .encode()
     }
@@ -849,6 +1167,7 @@ impl World {
     /// Restore a loaded save's run block (`None`: it carries none, so the
     /// run is retail).
     pub fn run_rules_load_block(&mut self, block: Option<&[u8]>) {
+        self.run_rules_end_battle();
         let s = block.and_then(RunSave::decode).unwrap_or_default();
         let pools = self.run_rules.pools.take();
         self.run_rules = RunRulesState {
@@ -859,6 +1178,31 @@ impl World {
             pools,
             ..Default::default()
         };
+    }
+
+    /// Put a loaded save's extra accessories back on ([`WornExtra`]): each
+    /// taken out of `sf`'s bag and onto its wearer in `sf`'s party. Runs on
+    /// the save before any of it is loaded, so the first stat pass already
+    /// counts them. An item no longer in the bag (sold or moved in the
+    /// original game or an editor) stays where it went.
+    pub fn wear_saved_accessories(sf: &mut legaia_save::SaveFile) {
+        let Some(run) = sf.ext_v2.run_rules.as_deref().and_then(RunSave::decode) else {
+            return;
+        };
+        for w in &run.worn_extra {
+            let Some(slot) = sf
+                .party
+                .members
+                .get_mut(usize::from(w.who))
+                .and_then(|m| m.extra_goods.get_mut(usize::from(w.slot)))
+            else {
+                continue;
+            };
+            if w.item == 0 || (w.bag.is_some() && !take_saved_item(&mut sf.ext, w)) {
+                continue;
+            }
+            *slot = w.item;
+        }
     }
 
     /// The one line the pause menu shows for the run, `None` under retail

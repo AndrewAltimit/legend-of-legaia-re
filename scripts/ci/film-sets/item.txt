@@ -1,0 +1,26 @@
+# Battle items and Spirit turns, injected with --item / --spirit (scripts/ci/film-cues.py)
+item_antidote --item 0x7E --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --retail-from captures/film-retail/_w73-s5/items/item_antidote/retail
+item_fury_boost --item 0x81 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 1 --retail-from captures/film-retail/_w73-s5/items/item_fury_boost/retail
+item_healing_berry --item 0x79 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --party-hp 900 --retail-from captures/film-retail/_w73-s12/items/item_healing_berry/retail
+item_healing_bloom --item 0x7A --state battle_jou_party_vahn_power_punch_open --caster 1 --target 8 --party-hp 900 --retail-from captures/film-retail/_w73-s5/items/item_healing_bloom/retail
+item_healing_flower --item 0x78 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --party-hp 900 --retail-from captures/film-retail/_w73-s12/items/item_healing_flower/retail
+item_healing_fruit --item 0x7B --state battle_jou_party_vahn_power_punch_open --caster 1 --target 8 --party-hp 900 --retail-from captures/film-retail/_w73-s12/items/item_healing_fruit/retail
+item_healing_leaf --item 0x77 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --party-hp 900 --retail-from captures/film-retail/_w73-s5/items/item_healing_leaf/retail
+item_healing_shroom --item 0xA3 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --party-hp 900 --retail-from captures/film-retail/_w73-s12/items/item_healing_shroom/retail
+item_lippian_flute_gobu --item 0x98 --state party_basic_attack_vs_gobu_gobu --caster 0 --target 3 --retail-from captures/film-retail/_w73-s5/items-gobu/s96/retail
+item_lippian_flute --item 0x98 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 4 --retail-from captures/film-retail/_w73-s5/items/item_lippian_flute/retail
+item_magic_fruit --item 0x7D --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --retail-from captures/film-retail/_w73-s12/items/item_magic_fruit/retail
+item_magic_leaf --item 0x7C --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --retail-from captures/film-retail/_w73-s5/items/item_magic_leaf/retail
+item_medicine --item 0x7F --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --retail-from captures/film-retail/_w73-s5/items/item_medicine/retail
+item_phoenix --item 0x80 --state battle_jou_puera_v3_strike --caster 0 --target 1 --retail-from captures/film-retail/_w73-s12/items/item_phoenix/retail
+item_point_card --item 0xFE --state battle_jou_party_vahn_power_punch_open --caster 1 --target 4 --retail-from captures/film-retail/_w73-s5/items/item_point_card/retail
+item_power_elixir --item 0x8B --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --retail-from captures/film-retail/_w73-s5/items/item_power_elixir/retail
+item_shield_elixir --item 0x8C --state battle_jou_party_vahn_power_punch_open --caster 1 --target 1 --retail-from captures/film-retail/_w73-s5/items/item_shield_elixir/retail
+item_soru_bread --item 0xB2 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --party-hp 900 --retail-from captures/film-retail/_w73-s12/items/item_soru_bread/retail
+item_speed_elixir --item 0x8D --state battle_jou_party_vahn_power_punch_open --caster 1 --target 2 --retail-from captures/film-retail/_w73-s5/items/item_speed_elixir/retail
+item_spikefish_flute_gobu --item 0x99 --state party_basic_attack_vs_gobu_gobu --caster 0 --target 9 --retail-from captures/film-retail/_w73-s5/items-gobu/s97/retail
+item_spikefish_flute --item 0x99 --state battle_jou_party_vahn_power_punch_open --caster 1 --target 9 --retail-from captures/film-retail/_w73-s5/items/item_spikefish_flute/retail
+item_wonder_elixir --item 0x8E --state battle_jou_party_vahn_power_punch_open --caster 1 --target 0 --retail-from captures/film-retail/_w73-s5/items/item_wonder_elixir/retail
+spirit_gala --spirit --state battle_jou_party_noa_acrobatic_blitz_open --caster 2 --target 2 --retail-from captures/film-retail/_w73-s5/items/spirit_gala/retail
+spirit_noa --spirit --state battle_jou_party_vahn_power_punch_open --caster 1 --target 1 --retail-from captures/film-retail/_w73-s5/items/spirit_noa/retail
+spirit_vahn --spirit --state party_basic_attack_vs_gobu_gobu --caster 0 --target 0 --retail-from captures/film-retail/_w73-s5/items/spirit_vahn/retail

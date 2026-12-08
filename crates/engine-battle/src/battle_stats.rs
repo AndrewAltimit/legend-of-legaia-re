@@ -34,6 +34,16 @@
 
 use legaia_engine_battle_vm::status_effects::StatusKind;
 
+/// The slots a record wears things in (`legaia_save::CharacterRecord::worn_gear`).
+pub const WORN_SLOTS: usize = legaia_save::WORN_SLOTS;
+
+/// A record's eight equipment bytes as worn slots, the extra ones empty.
+pub fn worn_from_record(bytes: [u8; 8]) -> [u8; WORN_SLOTS] {
+    let mut out = [0; WORN_SLOTS];
+    out[..8].copy_from_slice(&bytes);
+    out
+}
+
 /// Stat record consumed by the aggregator. Fields mirror the relevant
 /// halfwords on the character record (see `docs/subsystems/battle.md`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -52,8 +62,9 @@ pub struct StatRecord {
     pub base_spd: u16,
     /// Base intelligence (`INT`) - magic stat, equipment-boosted by head gear.
     pub base_int: u16,
-    /// Currently-equipped item ids in the 8 equipment slots.
-    pub equip: [u8; 8],
+    /// Currently-equipped item ids: the eight equipment slots, then the extra
+    /// accessory slots a run rule can open (`0` otherwise).
+    pub equip: [u8; WORN_SLOTS],
 }
 
 /// Per-item modifier table entry. Each equipment item adds these

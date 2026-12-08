@@ -1089,6 +1089,9 @@ fn zenoir_finisher_fades_only_the_seats_it_kills() {
     );
     assert_eq!(seats[6].hp, 0);
     assert_eq!(seats[6].render_flag, ZENOIR_FINISH_RENDER_FLAG);
+    // `+0x225 = 2` beside the fade: the body does not sink.
+    assert_eq!(seats[6].render_225, ZENOIR_KILL_CAPTURE_BYTE);
+    assert_ne!(seats[4].render_225, ZENOIR_KILL_CAPTURE_BYTE);
     assert_eq!(
         seats[7].render_flag, ZENOIR_FINISH_RENDER_FLAG,
         "the creature"

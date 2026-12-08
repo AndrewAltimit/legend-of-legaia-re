@@ -31,18 +31,44 @@
 //! `SetDrawMode` runs first and the bands draw additively, sorted into the
 //! scene at that depth.
 //!
-//! # Engine mapping, disclosed
+//! # Engine mapping
 //!
-//! The overlay draws over the finished scene rather than at the framing
-//! depth; the bands are additive, so their order among themselves does not
-//! matter.
+//! [`aluru_band_prims_linked`] tests the bands at that entry's depth: the
+//! victim stands nearer than the framing depth, so it draws after them, a
+//! dark figure in the glow that the fade then greys. Their order among
+//! themselves does not matter.
 
-use crate::screen_prim::{FlatQuad, ScreenPrim};
+use crate::screen_prim::{CornerDepth, FlatQuad, ScreenPrim};
 
 /// ABR mode the bands draw under (tpage `0x3F`).
 pub const ALURU_BAND_ABR_MODE: u8 = 1;
-/// Where the overlay links the bands (retail: the framing depth).
+/// The bands' entry before [`aluru_band_prims_linked`] puts them at the
+/// fight's own.
 pub const ALURU_BAND_OT: u32 = 0x200;
+
+/// The ordering-table entry the bands link at: the framing depth
+/// `ctx[+0x6D0]` over eight, rounded toward zero.
+pub fn aluru_band_entry(framing_depth: i16) -> u32 {
+    (i32::from(framing_depth) / 8).max(0) as u32
+}
+
+/// [`aluru_band_prims`] linked at entry `entry`, `link_depth` the depth a
+/// battle packet linked there tests at.
+pub fn aluru_band_prims_linked(
+    s: i16,
+    entry: u32,
+    link_depth: impl Fn(u32) -> f32,
+) -> Vec<ScreenPrim> {
+    let depth = Some(CornerDepth::new([link_depth(entry); 4]));
+    let mut prims = aluru_band_prims(s);
+    for p in &mut prims {
+        if let ScreenPrim::Flat(q) = p {
+            q.ot_index = entry;
+            q.depth = depth;
+        }
+    }
+    prims
+}
 
 /// The four bands at spread `s`, in `AddPrim` order.
 pub fn aluru_band_prims(s: i16) -> Vec<ScreenPrim> {
@@ -93,5 +119,17 @@ mod tests {
         let wide = at(64);
         assert_eq!(wide[0].xy[0].1, 0x58 - 64);
         assert_eq!(wide[3].xy[0].1, 0x98 + 64);
+    }
+
+    #[test]
+    fn the_linked_bands_stand_at_the_framing_depths_entry() {
+        assert_eq!(aluru_band_entry(0x0C00), 0x180);
+        for p in aluru_band_prims_linked(8, aluru_band_entry(0x0C00), |e| e as f32 / 4096.0) {
+            let ScreenPrim::Flat(q) = p else {
+                panic!("flat")
+            };
+            assert_eq!(q.ot_index, 0x180);
+            assert_eq!(q.depth, Some(CornerDepth::new([0.09375; 4])));
+        }
     }
 }

@@ -548,7 +548,7 @@ pub const LINKED_FRAME_BASE: u16 = 75;
 /// while they draw, over the primitives of theirs it links: every backdrop
 /// primitive is transformed before the quad leaves' off-screen reject
 /// (`FUN_80044798`) or the winding test drops it, and the grid walks its
-/// cells to cull them (`battle_ground_grid::visible_cell_count`), so the
+/// cells to cull them (`battle_ground_grid::grid_walk`), so the
 /// pair costs a near-constant share of the frame the census's linked count
 /// does not see. Read off the cost-carrying PCSX-Redux recordings of the
 /// strike, arts and enemy film sets: the frames that draw neither (a black
@@ -1231,14 +1231,26 @@ pub fn shatter_completion_work(drawn: u16) -> u16 {
 /// measurements, `109` for sub-styles `0` / `1` (three walked random fights,
 /// `106..112`) and `217` for sub-style `2` (`rim_elm_queen_bee_battle`). The spin-up's is a
 /// measurement of one film: at least `543` over `vozz_genesis_tree_songi`
-/// (its frame clamps; its last whole intro frame reads `575`). The scatter,
-/// the curtain and the swirl have no filmed opening and price nothing.
+/// (its frame clamps; its last whole intro frame reads `575`).
+///
+/// The scatter, the curtain and the swirl are measured on one walked `map03`
+/// fight whose init was handed another first monster
+/// (`autorun_battle_entry_timeline.lua`), the attach of bundle `0x36F` taken
+/// off: the scatter's completion frames store `591`, `639` and `716` on
+/// sub-styles `0..=2` and open the fight on step `3`, the curtain's `329` on
+/// step `2`, and the swirl's frames stand on the ring's clamp from its late
+/// phase on and open it on step `4`.
 pub fn intro_completion_work(style: u8, sub_style: u8, drawn: Option<u16>) -> Option<u16> {
     match (style, sub_style, drawn) {
         (2, 0..=2, Some(n)) => Some(shatter_completion_work(n)),
         (2, 0 | 1, None) => Some(109),
         (2, 2, None) => Some(217),
         (1, _, _) => Some(575),
+        (0, 0, _) => Some(464),
+        (0, 1, _) => Some(512),
+        (0, 2, _) => Some(589),
+        (3, _, _) => Some(202),
+        (4, _, _) => Some(700),
         _ => None,
     }
 }
@@ -1329,6 +1341,13 @@ pub const ARTS_SHOUT_SPAN_MILLI_HBLANKS: u32 = 266_140;
 pub const fn arts_shout_window_hblanks(wait: u32, span: u16) -> u32 {
     wait + ARTS_SHOUT_READ_TAIL_HBLANKS + (span as u32 * ARTS_SHOUT_SPAN_MILLI_HBLANKS + 500) / 1000
 }
+
+/// Hblanks into a pass that its anim commit reaches the voice site on a
+/// console's clock, outside the commit's `"ME"` decode: the retail
+/// interpreter's clock at the clip player's `CdlSetloc` on the steal's two
+/// shout commits (`178185` and `176776` cycles of the pass, `135123` of them
+/// the decode, `retail-exec frame-cost --frame-image --console-clock --marks`).
+pub const COMMIT_VOICE_HBLANKS: u32 = 20;
 
 /// What a frame an arts shout's polls load costs over the work of the same
 /// pass unloaded, in thousandths. The same two recordings' fully polled
@@ -1726,12 +1745,20 @@ pub struct RetailStepTrack {
     /// step, so those passes neither spend the recording's frames nor run on
     /// them.
     armed: bool,
+    /// Vsyncs each frame's pass ran past its step, beside `frames`.
+    late: std::collections::BTreeMap<(u8, u8), Vec<u16>>,
+    /// The late vsyncs of every frame handed out ahead of the last one.
+    late_total: u64,
+    /// The last one's.
+    late_last: u16,
 }
 
 impl RetailStepTrack {
     /// Parse `state phase step [cost]` lines, one retail frame each, in film
     /// order. `cost` is the frame's time in hblanks as the pacer stored it
-    /// (`DAT_80084098`, `scripts/mednafen/drive-timeline.py`).
+    /// (`DAT_80084098`, `scripts/mednafen/drive-timeline.py`). A trailing
+    /// `late=n` says the frame's pass ran `n` vsyncs past its step
+    /// ([`Self::late_vsyncs`]).
     pub fn parse(text: &str) -> Self {
         let mut track = Self::default();
         let mut prev_step: Option<u8> = None;
@@ -1760,6 +1787,11 @@ impl RetailStepTrack {
                 .entry((state, phase))
                 .or_default()
                 .push((step.max(1), cost));
+            let late = line
+                .split_whitespace()
+                .find_map(|w| w.strip_prefix("late=")?.parse().ok())
+                .unwrap_or(0);
+            track.late.entry((state, phase)).or_default().push(late);
             prev_step = Some(step.max(1));
         }
         track
@@ -1791,6 +1823,13 @@ impl RetailStepTrack {
         let frames = self.frames.get(&(state, phase))?;
         let n = self.passes.entry((state, phase)).or_default();
         let frame = frames.get(*n).or(frames.last()).copied();
+        self.late_total += u64::from(self.late_last);
+        self.late_last = self
+            .late
+            .get(&(state, phase))
+            .and_then(|l| l.get(*n))
+            .copied()
+            .unwrap_or(0);
         *n += 1;
         self.last_key = Some((state, phase));
         self.last_cost = frame.and_then(|(_, c)| c);
@@ -1813,6 +1852,7 @@ impl RetailStepTrack {
         if let Some(n) = self.passes.get_mut(&last) {
             *n = n.saturating_sub(1);
         }
+        self.late_last = 0;
         self.next_step(state, phase)
     }
 
@@ -1824,6 +1864,15 @@ impl RetailStepTrack {
         self.passes.clear();
         self.armed = true;
         self.next_step(state, phase)
+    }
+
+    /// Vsyncs the recording's passes have run past their steps so far. A pass
+    /// here spans exactly its step, so a drive read that retail times on the
+    /// wall clock lands this many vsyncs sooner than the ticks say. The `0x9C`
+    /// recording has one, in the summon's last slot: a pass that drains `1`
+    /// and takes `2`.
+    pub fn late_vsyncs(&self) -> u64 {
+        self.late_total
     }
 
     /// Whether the film has begun.
@@ -1850,13 +1899,32 @@ pub struct RetailRandTrack {
     passes: std::collections::BTreeMap<(u8, u8), usize>,
     /// Whether the last pass stood in a module band.
     in_band: bool,
+    /// The track covers every pass of the film, not the module bands alone
+    /// (a leading [`Self::EVERY_PASS`] line).
+    every_pass: bool,
+    /// Whether the film has begun ([`Self::arm`]); read by an every-pass
+    /// track only.
+    armed: bool,
+    /// The word the film's first pass opens on, whatever key it opens under
+    /// (an [`Self::OPENING`] line).
+    opening: Option<u32>,
 }
 
 impl RetailRandTrack {
+    /// The line that makes a track cover every pass of the film.
+    pub const EVERY_PASS: &'static str = "every-pass";
+    /// The head of the line that holds the first pass's word.
+    pub const OPENING: &'static str = "opening";
+
     /// Parse `state phase word` lines, one retail frame each, in film order.
     pub fn parse(text: &str) -> Self {
         let mut track = Self::default();
         for line in text.lines() {
+            track.every_pass |= line.trim() == Self::EVERY_PASS;
+            if let Some(word) = line.trim().strip_prefix(Self::OPENING) {
+                track.opening = word.trim().parse().ok();
+                continue;
+            }
             let f: Vec<u32> = line
                 .split_whitespace()
                 .filter_map(|w| w.parse().ok())
@@ -1887,11 +1955,38 @@ impl RetailRandTrack {
         self.passes.clear();
     }
 
+    /// The film began: an every-pass track counts from the next pass.
+    pub fn arm(&mut self) {
+        if !self.armed {
+            self.passes.clear();
+            self.armed = true;
+        }
+    }
+
+    /// Whether the track still waits for its film to begin.
+    pub fn waiting(&self) -> bool {
+        self.every_pass && !self.armed
+    }
+
+    /// Whether the track covers every pass of the film.
+    pub fn covers_every_pass(&self) -> bool {
+        self.every_pass
+    }
+
     /// The word for a pass opening under `(state, phase)`, the phase counted
     /// only inside a module band. The track covers the bands alone: a drive
     /// that replays rounds passes through other states the recording never
     /// held, and a band entered afresh restarts the counts.
+    ///
+    /// An every-pass track has no bands: it counts each key's passes from the
+    /// film's begin, as the step track does, and seats nothing before it.
     pub fn pass_word(&mut self, state: u8, phase: u8, band: bool) -> Option<u32> {
+        if self.every_pass {
+            if !self.armed {
+                return None;
+            }
+            return self.opening.take().or_else(|| self.next_word(state, phase));
+        }
         if band && !self.in_band {
             self.restart();
         }
@@ -1903,6 +1998,19 @@ impl RetailRandTrack {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A late pass counts once the pass behind it opens, and a rekeyed pass
+    /// hands its own back.
+    #[test]
+    fn a_step_track_counts_the_passes_that_ran_late() {
+        let mut t = RetailStepTrack::parse("53 2 1\n53 2 1 late=1\n53 2 2\n53 3 2\n");
+        assert_eq!(t.arm(53, 2), Some(1));
+        assert_eq!((t.next_step(53, 2), t.late_vsyncs()), (Some(1), 0));
+        assert_eq!((t.next_step(53, 2), t.late_vsyncs()), (Some(2), 1));
+        let mut t = RetailStepTrack::parse("53 2 1 late=1\n53 3 2\n53 3 2\n");
+        t.arm(53, 2);
+        assert_eq!((t.rekey_last(53, 3), t.late_vsyncs()), (Some(2), 0));
+    }
 
     /// The intro's completion frame reads retail's first sweep step on the
     /// three filmed openings: a walked random fight's tile shatter with the
@@ -1924,7 +2032,13 @@ mod tests {
         assert_eq!(step(2, 2, Some(4), None), Some(2));
         assert_eq!(step(1, 0, Some(1), None), Some(4));
         assert_eq!(intro_completion_frame_cost(2, 0, None, None), Some(109));
-        assert_eq!(intro_completion_frame_cost(4, 0, Some(0), None), None);
+        // The scatter, the curtain and the swirl on bundle `0x36F`.
+        for sub in 0..3 {
+            assert_eq!(step(0, sub, Some(0), None), Some(3));
+        }
+        assert_eq!(step(3, 0, Some(0), None), Some(2));
+        assert_eq!(step(4, 0, Some(0), None), Some(4));
+        assert_eq!(intro_completion_frame_cost(5, 0, Some(0), None), None);
     }
 
     /// The shatter's completion work from its drawn records: the walked
@@ -2212,6 +2326,17 @@ mod tests {
         assert_eq!(t.pass_word(0x51, 0, false), None);
         assert_eq!(t.pass_word(112, 4, true), Some(10));
         assert_eq!(t.pass_word(112, 4, true), Some(11));
+    }
+
+    #[test]
+    fn an_opening_word_goes_to_the_first_pass_under_any_key() {
+        let mut t = RetailRandTrack::parse("every-pass\nopening 9\n112 1 10\n112 1 11\n");
+        assert_eq!(t.pass_word(112, 0, true), None, "the film has not begun");
+        t.arm();
+        // Opened in arm 0 and handing over to arm 1: it spends no word of 1's.
+        assert_eq!(t.pass_word(112, 0, true), Some(9));
+        assert_eq!(t.pass_word(112, 1, true), Some(10));
+        assert_eq!(t.pass_word(112, 1, true), Some(11));
     }
 
     #[test]

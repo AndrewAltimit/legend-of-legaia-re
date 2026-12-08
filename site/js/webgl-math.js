@@ -231,7 +231,7 @@ function placementModelScaled(x, z, rotY, scale) {
  * after the flip, matching the native engine's
  * `T(x, world_y, z) * S(1, -1, 1)`. */
 function placementModelScaledY(x, y, z, rotY, scale) {
-  const c = Math.cos(rotY), s = Math.sin(rotY);
+  const [s, c] = retailSinCos(rotY).map((v) => v / 4096);
   const sc = scale;
   return new Float32Array([
      sc * c,    0,  sc * s, 0,
@@ -239,6 +239,30 @@ function placementModelScaledY(x, y, z, rotY, scale) {
     -sc * s,    0,  sc * c, 0,
      x,         y,  z,      1,
   ]);
+}
+
+/* [sin, cos] of a retail angle, in 4096ths: the table's truncated entries on a
+ * whole 12-bit unit, the exact value between two (a frame drawn between ticks). */
+function retailSinCos(rad) {
+  const u = rad / (2 * Math.PI) * 4096;
+  const s = Math.sin(rad) * 4096, c = Math.cos(rad) * 4096;
+  if (Math.abs(u - Math.round(u)) > 0.004) return [s, c];
+  const a = (Math.round(u) & 4095) * 2 * Math.PI / 4096, b = ((Math.round(u) + 1024) & 4095) * 2 * Math.PI / 4096;
+  return [Math.trunc(Math.sin(a) * 4096), Math.trunc(Math.sin(b) * 4096)];
+}
+
+/* R = Rx * Ry * Rz row-major, as FUN_80026988 builds it: q3.12 with every
+ * product of two entries floored (engine-camera's euler_q12). */
+function eulerRows(rotX, rotY, rotZ) {
+  const [sx, cx] = retailSinCos(rotX), [sy, cy] = retailSinCos(rotY), [sz, cz] = retailSinCos(rotZ);
+  const whole = [sx, cx, sy, cy, sz, cz].every(Number.isInteger);
+  const q = whole ? (v) => Math.floor(v / 4096) : (v) => v / 4096;
+  const a = q(cz * -sy), b = q(sz * -sy);
+  return [
+    [q(cz * cy), q(-(sz * cy)), sy],
+    [q(sz * cx) - q(a * sx), q(cz * cx) + q(b * sx), q(-(cy * sx))],
+    [q(sz * sx) + q(a * cx), q(cz * sx) - q(b * cx), q(cy * cx)],
+  ].map((r) => r.map((v) => v / 4096));
 }
 
 /* Per-placement model carrying all THREE authored angles from the object
@@ -252,13 +276,7 @@ function placementModelScaledY(x, y, z, rotY, scale) {
  * That cancellation does not generalise to X and Z, so a tilted placement
  * must come through here instead. */
 function placementModelEuler(x, y, z, rotX, rotY, rotZ, scale) {
-  const cx = Math.cos(rotX), sx = Math.sin(rotX);
-  const cy = Math.cos(rotY), sy = Math.sin(rotY);
-  const cz = Math.cos(rotZ), sz = Math.sin(rotZ);
-  /* R = Rx * Ry * Rz, row-major. */
-  const r00 = cy * cz,                  r01 = -cy * sz,                 r02 = sy;
-  const r10 = sx * sy * cz + cx * sz,   r11 = -sx * sy * sz + cx * cz,  r12 = -sx * cy;
-  const r20 = -cx * sy * cz + sx * sz,  r21 = cx * sy * sz + sx * cz,   r22 = cx * cy;
+  const [[r00, r01, r02], [r10, r11, r12], [r20, r21, r22]] = eulerRows(rotX, rotY, rotZ);
   /* M = T * diag(sc,-sc,sc) * R; emitted column-major for WebGL. */
   const sc = scale;
   return new Float32Array([
@@ -404,7 +422,46 @@ function sameWords(a, b) {
   return true;
 }
 
-function fillPrimRefs(plan, positions, out) {
+/* `prim_near_reject::prim_link_ordinals`: each vertex's primitive's place in
+ * its mesh's link order, off the plan of the same indices, and the mesh's
+ * primitive count. */
+function primLinkOrdinals(plan, indices) {
+  const ordinals = new Uint32Array((plan.length / 5) | 0);
+  let next = 0;
+  let last = -1;
+  for (let i = 0; i + 3 <= indices.length; i += 3) {
+    const r = indices[i] * 5;
+    const n = plan[r + 4] || 0;
+    if (n === 0) { next++; last = -1; continue; }
+    /* A record names its primitive by its first corner. */
+    if (plan[r] !== last) {
+      for (let k = 0; k < n; k++) ordinals[plan[r + k]] = next;
+      next++;
+      last = plan[r];
+    }
+  }
+  return { ordinals, count: next };
+}
+
+/* `prim_near_reject::PRIM_ORDINAL_SCALE`: the count lane of a corner record
+ * holds `count + ordinal / PRIM_ORDINAL_SCALE`. */
+const PRIM_ORDINAL_SCALE = 2097152;
+
+/* `prim_near_reject::ot_entry` for one primitive's corner view depths (`n`
+ * of them in `w`): the ordering-table entry its leaf links it at. */
+function otEntry(w, n, farCorner, szPerW, shift) {
+  let sum = 0;
+  let far = 0;
+  for (let k = 0; k < n; k++) {
+    const sz = Math.min(Math.max(Math.floor(w[k] * szPerW + 1 / 64), 0), 0xFFFF);
+    sum += sz;
+    if (sz > far) far = sz;
+  }
+  if (farCorner) return far >> (shift + 2);
+  return Math.floor(((n === 4 ? 0x400 : 0x555) >> shift) * sum / 16384);
+}
+
+function fillPrimRefs(plan, positions, out, ordinals) {
   const n = (plan.length / 5) | 0;
   for (let i = 0; i < n; i++) {
     const c = i * 5, o = i * 13;
@@ -415,7 +472,7 @@ function fillPrimRefs(plan, positions, out) {
     }
     const a = plan[c] * 3, b = plan[c + 1] * 3, d = plan[c + 2] * 3, e = plan[c + 3] * 3;
     out[o] = positions[a]; out[o + 1] = positions[a + 1]; out[o + 2] = positions[a + 2];
-    out[o + 3] = count;
+    out[o + 3] = ordinals ? count + Math.min(ordinals[i], 0x7FFFF) / PRIM_ORDINAL_SCALE : count;
     out[o + 4] = positions[b]; out[o + 5] = positions[b + 1]; out[o + 6] = positions[b + 2];
     out[o + 7] = positions[d]; out[o + 8] = positions[d + 1]; out[o + 9] = positions[d + 2];
     out[o + 10] = positions[e]; out[o + 11] = positions[e + 1]; out[o + 12] = positions[e + 2];

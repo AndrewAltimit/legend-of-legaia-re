@@ -770,6 +770,44 @@ impl LegaiaRuntime {
         self.options_state.pause_on_focus_loss
     }
 
+    /// *Cast speed controls* (`OptionsState::cast_speed_controls`, the native
+    /// launcher's row): Cross doubles a long cast's speed, Triangle skips it
+    /// to just ahead of the hit. Persisted with the other options.
+    pub fn set_cast_speed_controls(&mut self, on: bool) {
+        if self.options_state.cast_speed_controls != on {
+            self.options_state.cast_speed_controls = on;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// Whether [`Self::set_cast_speed_controls`] is on.
+    pub fn cast_speed_controls(&self) -> bool {
+        self.options_state.cast_speed_controls
+    }
+
+    /// Whether the page's on-screen pad is up: its own buttons then carry the
+    /// cast speed controls' labels, and no hint line is drawn.
+    pub fn play_set_touch_prompts(&mut self, on: bool) {
+        self.touch_prompts = on;
+    }
+
+    /// What the cast speed controls would do with a press now, for the
+    /// on-screen pad's labels: `""` with no cast under them, else `"2x"` or
+    /// `"1x"` (Cross), with `" skip"` after it while Triangle is on offer.
+    pub fn play_cast_pace_offer(&self) -> String {
+        let Some(p) = self
+            .scene_host
+            .session()
+            .map(|s| s.cast_pace())
+            .filter(|p| p.active())
+        else {
+            return String::new();
+        };
+        let speed = if p.doubled() { "1x" } else { "2x" };
+        let skip = if p.can_skip() { " skip" } else { "" };
+        format!("{speed}{skip}")
+    }
+
     /// Whether the page losing the focus holds the game now: the option, and
     /// no multiplayer room (whose peers wait on this page's ticks).
     pub fn play_focus_loss_pauses(&self) -> bool {
@@ -885,8 +923,8 @@ impl LegaiaRuntime {
     /// The *Look and feel* preset the stored options and remembered switches
     /// add up to - `Enhanced`, `Original` or `Custom` - through the shared
     /// `legaia_engine_session::look_and_feel`, the native launcher's and
-    /// `F12` panel's own row. Read over the options as stored, so a
-    /// Retail-faithful pin is Original rather than a Custom mix.
+    /// `F12` panel's own row. Read over the options as stored, not as *No
+    /// enhancements* pins them.
     pub fn look_and_feel(&self) -> String {
         let opts = self.options_pins.persistable(&self.options_state);
         legaia_engine_session::look_and_feel::look_and_feel(&opts, &self.page_toggles.persisted())
@@ -894,8 +932,8 @@ impl LegaiaRuntime {
             .to_string()
     }
 
-    /// Pick a preset, as the native row steps it: `Original` raises
-    /// Retail-faithful and the PlayStation rasterisation together; `Custom`
+    /// Pick a preset, as the native row steps it: `Original` raises *No
+    /// enhancements* and the PlayStation rasterisation together; `Custom`
     /// leaves Original for the mix the rows under it still hold; `Enhanced`
     /// puts every row the preset speaks for back on its first-start value
     /// (`look_and_feel::reset_to_enhanced`) - the window, the sound levels
@@ -905,7 +943,7 @@ impl LegaiaRuntime {
         use legaia_engine_session::look_and_feel::{self as laf, LookAndFeel};
         match LookAndFeel::from_label(name) {
             Some(LookAndFeel::Original) => {
-                if !self.page_toggles.retail {
+                if self.look_and_feel() != LookAndFeel::Original.label() {
                     let mut p = self.page_toggles.persisted();
                     laf::toggle_original(&mut p);
                     self.set_psx_render(p.psx_render);
@@ -913,7 +951,7 @@ impl LegaiaRuntime {
                 }
             }
             Some(LookAndFeel::Custom) => {
-                if self.page_toggles.retail {
+                if self.look_and_feel() == LookAndFeel::Original.label() {
                     let mut p = self.page_toggles.persisted();
                     laf::toggle_original(&mut p);
                     self.set_retail_mode(p.retail);
@@ -954,6 +992,13 @@ impl LegaiaRuntime {
     pub fn set_psx_render(&mut self, on: bool) {
         self.page_toggles.psx_render = on;
         self.persist_page_toggles();
+    }
+
+    /// Turn the cameras by the GTE's fixed-point matrix while the page draws
+    /// PSX mode (`legaia_engine_camera::psx_camera::set_fixed_point`, which the
+    /// native window sets beside its own PSX mode).
+    pub fn play_set_psx_camera(&self, on: bool) {
+        legaia_engine_camera::psx_camera::set_fixed_point(on);
     }
 
     /// Whether [`Self::set_psx_render`] is on - remembered from the last

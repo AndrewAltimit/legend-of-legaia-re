@@ -16,7 +16,7 @@ jouind_gilium_lv3_strike --physical --state battle_jouind_gilium_lv3_strike --ev
 jou_nova_v3_strike --physical --state battle_jou_nova_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x7F4A7C15
 jou_orb_v3_strike --physical --state battle_jou_orb_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678
 korb2_aluru_strike --physical --state battle_korb2_aluru_strike --every 8 --hit-trace --strike-deal --pin-seed 0x0BADF00D
-korb2_ghost_knight_strike --physical --state battle_korb2_ghost_knight_strike --every 8 --hit-trace --strike-deal --pin-seed 0x9B05688C
+korb2_ghost_knight_strike --physical --state battle_korb2_ghost_knight_strike --every 8 --hit-trace --strike-deal --pin-seed 0x7B54AE6C
 korb2_kemaro_strike --physical --state battle_korb2_kemaro_strike --every 8 --hit-trace --strike-deal --pin-seed 0x0BADF00D
 korb2_mage_strike --physical --state battle_korb2_mage_strike --every 8 --hit-trace --strike-deal --pin-seed 0x9B05688C
 korb2_medusa_strike --physical --state battle_korb2_medusa_strike --every 8 --hit-trace --strike-deal --pin-seed 0xBB67AE85
@@ -64,3 +64,108 @@ nilboa_gi_delilas_strike --physical --state battle_nilboa_gi_delilas_strike --ev
 deene_lapis_strike --physical --state battle_deene_lapis_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678
 jou_cort_181_strike --physical --state battle_jou_cort_181_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678
 noaru_songi_strike --physical --state battle_noaru_songi_strike --every 8 --hit-trace --strike-deal --pin-seed 0x9E3779B9
+balden_verial_strike --physical --state battle_balden_verial_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/balden_verial_strike/retail
+bubu2_sorcerer_strike --physical --state battle_bubu2_sorcerer_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/bubu2_sorcerer_strike/retail
+bubu2_wailing_bird_strike --physical --state battle_bubu2_wailing_bird_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/bubu2_wailing_bird_strike/retail
+bylon_gimard_v2_strike --physical --state battle_bylon_gimard_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/bylon_gimard_v2_strike/retail
+bylon_theeder_v2_strike --physical --state battle_bylon_theeder_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/bylon_theeder_v2_strike/retail
+cave01_black_piura_strike --physical --state battle_cave01_black_piura_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/cave01_black_piura_strike/retail
+cave01_blue_piura_strike --physical --state battle_cave01_blue_piura_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/cave01_blue_piura_strike/retail
+cave01_mushroom_strike --physical --state battle_cave01_mushroom_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/cave01_mushroom_strike/retail
+cave01_red_piura_strike --physical --state battle_cave01_red_piura_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/cave01_red_piura_strike/retail
+cave01_theeder_strike --physical --state battle_cave01_theeder_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/cave01_theeder_strike/retail
+deroa_iota_v2_strike --physical --state battle_deroa_iota_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/deroa_iota_v2_strike/retail
+deroa_jette_strike --physical --state battle_deroa_jette_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/deroa_jette_strike/retail
+dohaty_dohati_strike --physical --state battle_dohaty_dohati_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/dohaty_dohati_strike/retail
+dolk_drake_ghost_strike --physical --state battle_dolk_drake_ghost_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/dolk_drake_ghost_strike/retail
+dolk_gimard_strike --physical --state battle_dolk_gimard_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/dolk_gimard_strike/retail
+dolk_skeleton_strike --physical --state battle_dolk_skeleton_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/dolk_skeleton_strike/retail
+doman_boogie_pump_strike --physical --state battle_doman_boogie_pump_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/doman_boogie_pump_strike/retail
+garmel_vera_v2_strike --physical --state battle_garmel_vera_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/garmel_vera_v2_strike/retail
+garmel_zenoir_strike --physical --state battle_garmel_zenoir_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/garmel_zenoir_strike/retail
+garmel_zeto_strike --physical --state battle_garmel_zeto_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/garmel_zeto_strike/retail
+geremi_kabuki_rat_strike --physical --state battle_geremi_kabuki_rat_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/geremi_kabuki_rat_strike/retail
+geremi_ogre_strike --physical --state battle_geremi_ogre_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/geremi_ogre_strike/retail
+geremi_spikefish_strike --physical --state battle_geremi_spikefish_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/geremi_spikefish_strike/retail
+jagaroom_van_saryu_strike --physical --state battle_jagaroom_van_saryu_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jagaroom_van_saryu_strike/retail
+jou_aluru_v3_strike --physical --state battle_jou_aluru_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_aluru_v3_strike/retail
+jou_barra_v3_strike --physical --state battle_jou_barra_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_barra_v3_strike/retail
+jou_freed_v3_strike --physical --state battle_jou_freed_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_freed_v3_strike/retail
+jou_gimard_v3_strike --physical --state battle_jou_gimard_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_gimard_v3_strike/retail
+jou_gizam_v3_strike --physical --state battle_jou_gizam_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_gizam_v3_strike/retail
+jou_gola_gola_v3_strike --physical --state battle_jou_gola_gola_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_gola_gola_v3_strike/retail
+jou_iota_v3_strike --physical --state battle_jou_iota_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_iota_v3_strike/retail
+jou_kemaro_v3_strike --physical --state battle_jou_kemaro_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_kemaro_v3_strike/retail
+jou_lamia_forced_strike --physical --state battle_jou_lamia_forced_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_lamia_forced_strike/retail
+jou_mad_golem_forced_strike --physical --state battle_jou_mad_golem_forced_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_mad_golem_forced_strike/retail
+jou_mushura_v3_strike --physical --state battle_jou_mushura_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_mushura_v3_strike/retail
+jou_nightmare_forced_strike --physical --state battle_jou_nightmare_forced_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_nightmare_forced_strike/retail
+jou_nighto_v3_strike --physical --state battle_jou_nighto_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_nighto_v3_strike/retail
+jou_puera_v3_strike --physical --state battle_jou_puera_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_puera_v3_strike/retail
+jou_slippery_v3_strike --physical --state battle_jou_slippery_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_slippery_v3_strike/retail
+jou_spoon_v3_strike --physical --state battle_jou_spoon_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_spoon_v3_strike/retail
+jou_swordie_v3_strike --physical --state battle_jou_swordie_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_swordie_v3_strike/retail
+jou_theeder_v3_strike --physical --state battle_jou_theeder_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_theeder_v3_strike/retail
+jou_vera_v3_strike --physical --state battle_jou_vera_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_vera_v3_strike/retail
+jou_viguro_v3_strike --physical --state battle_jou_viguro_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_viguro_v3_strike/retail
+jou_zenoir_v3_strike --physical --state battle_jou_zenoir_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/jou_zenoir_v3_strike/retail
+kor_gaza_165_strike --physical --state battle_kor_gaza_165_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/kor_gaza_165_strike/retail
+kor_gaza_166_strike --physical --state battle_kor_gaza_166_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/kor_gaza_166_strike/retail
+map01_evil_fly_strike --physical --state battle_map01_evil_fly_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map01_evil_fly_strike/retail
+map01_green_slime_strike --physical --state battle_map01_green_slime_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map01_green_slime_strike/retail
+map01_hornet_strike --physical --state battle_map01_hornet_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map01_hornet_strike/retail
+map01_ostrich_strike --physical --state battle_map01_ostrich_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map01_ostrich_strike/retail
+map02_death_wings_strike --physical --state battle_map02_death_wings_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_death_wings_strike/retail
+map02_hell_s_trigger_strike --physical --state battle_map02_hell_s_trigger_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_hell_s_trigger_strike/retail
+map02_high_gomboo_strike --physical --state battle_map02_high_gomboo_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_high_gomboo_strike/retail
+map02_killer_bison_strike --physical --state battle_map02_killer_bison_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_killer_bison_strike/retail
+map02_lip_kid_strike --physical --state battle_map02_lip_kid_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_lip_kid_strike/retail
+map02_oak_slime_strike --physical --state battle_map02_oak_slime_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_oak_slime_strike/retail
+map02_poisonous_worm_strike --physical --state battle_map02_poisonous_worm_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_poisonous_worm_strike/retail
+map03_acid_slime_strike --physical --state battle_map03_acid_slime_strike --every 8 --hit-trace --strike-deal --pin-seed 0xB5C0FBCF --retail-from captures/film-retail/_w73-s5/enemy/map03_acid_slime_strike/retail
+map03_dark_ogre_strike --physical --state battle_map03_dark_ogre_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_dark_ogre_strike/retail
+map03_death_trigger_strike --physical --state battle_map03_death_trigger_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_death_trigger_strike/retail
+map03_giant_rat_strike --physical --state battle_map03_giant_rat_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_giant_rat_strike/retail
+map03_gold_bison_strike --physical --state battle_map03_gold_bison_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_gold_bison_strike/retail
+map03_high_mantis_strike --physical --state battle_map03_high_mantis_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_high_mantis_strike/retail
+map03_moldy_worm_strike --physical --state battle_map03_moldy_worm_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_moldy_worm_strike/retail
+map03_scale_lizard_strike --physical --state battle_map03_scale_lizard_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_scale_lizard_strike/retail
+map03_speed_wolf_strike --physical --state battle_map03_speed_wolf_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_speed_wolf_strike/retail
+nilboa_aluru_v2_strike --physical --state battle_nilboa_aluru_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/nilboa_aluru_v2_strike/retail
+nilboa_amethyst_strike --physical --state battle_nilboa_amethyst_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/nilboa_amethyst_strike/retail
+nilboa_che_delilas_strike --physical --state battle_nilboa_che_delilas_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/nilboa_che_delilas_strike/retail
+nilboa_lu_delilas_strike --physical --state battle_nilboa_lu_delilas_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/nilboa_lu_delilas_strike/retail
+nilboa_lucifer_strike --physical --state battle_nilboa_lucifer_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/nilboa_lucifer_strike/retail
+nilboa_rock_lizard_strike --physical --state battle_nilboa_rock_lizard_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/nilboa_rock_lizard_strike/retail
+nilboa_warfish_strike --physical --state battle_nilboa_warfish_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/nilboa_warfish_strike/retail
+retona_lip_king_strike --physical --state battle_retona_lip_king_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/retona_lip_king_strike/retail
+retona_songi_strike --physical --state battle_retona_songi_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/retona_songi_strike/retail
+rikuroa2_golem_strike --physical --state battle_rikuroa2_golem_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rikuroa2_golem_strike/retail
+rikuroa2_pump_bat_strike --physical --state battle_rikuroa2_pump_bat_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rikuroa2_pump_bat_strike/retail
+rikuroa2_vera_strike --physical --state battle_rikuroa2_vera_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rikuroa2_vera_strike/retail
+ropeway_curry_devil_strike --physical --state battle_ropeway_curry_devil_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/ropeway_curry_devil_strike/retail
+rugi_berserker_2_strike --physical --state battle_rugi_berserker_2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_berserker_2_strike/retail
+rugi_caruban_2_strike --physical --state battle_rugi_caruban_2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_caruban_2_strike/retail
+rugi_caruban_3_strike --physical --state battle_rugi_caruban_3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_caruban_3_strike/retail
+rugi_gola_gola_v2_strike --physical --state battle_rugi_gola_gola_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_gola_gola_v2_strike/retail
+rugi_iota_strike --physical --state battle_rugi_iota_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_iota_strike/retail
+rugi_puera_v2_strike --physical --state battle_rugi_puera_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_puera_v2_strike/retail
+stone_gizam_v2_strike --physical --state battle_stone_gizam_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/stone_gizam_v2_strike/retail
+stone_gold_face_strike --physical --state battle_stone_gold_face_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/stone_gold_face_strike/retail
+stone_zenoir_v2_strike --physical --state battle_stone_zenoir_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/stone_zenoir_v2_strike/retail
+taiku_mushura_v2_strike --physical --state battle_taiku_mushura_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/taiku_mushura_v2_strike/retail
+taiku_puera_strike --physical --state battle_taiku_puera_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/taiku_puera_strike/retail
+taiku_zora_strike --physical --state battle_taiku_zora_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/taiku_zora_strike/retail
+tower_nighto_v2_strike --physical --state battle_tower_nighto_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/tower_nighto_v2_strike/retail
+town01_killer_bee_strike --physical --state battle_town01_killer_bee_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/town01_killer_bee_strike/retail
+town01_queen_bee_strike --physical --state battle_town01_queen_bee_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/town01_queen_bee_strike/retail
+town01_tetsu_strike --physical --state battle_town01_tetsu_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/town01_tetsu_strike/retail
+tunnela_mad_bird_strike --physical --state battle_tunnela_mad_bird_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/tunnela_mad_bird_strike/retail
+tunnelb_stone_lizard_strike --physical --state battle_tunnelb_stone_lizard_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/tunnelb_stone_lizard_strike/retail
+tunnelc_freed_strike --physical --state battle_tunnelc_freed_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/tunnelc_freed_strike/retail
+tunnelc_xain_strike_2 --physical --state battle_tunnelc_xain_strike_2 --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/tunnelc_xain_strike_2/retail
+uru2_nurga_strike --physical --state battle_uru2_nurga_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/uru2_nurga_strike/retail
+vell_lippian_strike --physical --state battle_vell_lippian_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/vell_lippian_strike/retail
+vell_nighto_49_strike --physical --state battle_vell_nighto_49_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/vell_nighto_49_strike/retail
+vozz_mushrin_strike --physical --state battle_vozz_mushrin_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/vozz_mushrin_strike/retail
+vozz_viguro_strike --physical --state battle_vozz_viguro_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/vozz_viguro_strike/retail

@@ -55,7 +55,7 @@ fn record() -> StatRecord {
         base_evasion: 20,
         base_spd: 30,
         base_int: 15,
-        equip: [0; 8],
+        equip: [0; 10],
     }
 }
 
@@ -197,9 +197,7 @@ fn the_commit_round_trips_through_the_retail_record_accessors() {
 
     // The typed accessor sees the same byte the applier wrote.
     assert_eq!(rec.equipment().slots[1], HEAD_ITEM);
-    let reparsed = legaia_save::character::CharacterRecord {
-        raw: rec.raw.clone(),
-    };
+    let reparsed = legaia_save::character::CharacterRecord::parse(&rec.raw).unwrap();
     assert_eq!(reparsed.equipment().slots[1], HEAD_ITEM);
 }
 

@@ -6,6 +6,12 @@ use super::super::*;
 use super::redraw::tick_menu_runtime_session;
 use legaia_engine_session::TickOwner;
 
+/// How long a frame may run a skipped cast's undrawn ticks before it draws;
+/// the rest of the skip goes on in the next. Longer than a display frame on
+/// purpose: the picture is black, so a dropped frame costs nothing and a
+/// short black does.
+const CAST_SKIP_FRAME_TIME: std::time::Duration = std::time::Duration::from_millis(40);
+
 impl PlayWindowApp {
     /// Drain this redraw's sim ticks (the shared `frame_step::SimStepper`
     /// rule, or one tick under a `--screenshot` capture), ending a finished
@@ -146,7 +152,7 @@ impl PlayWindowApp {
             && !self.scripted_run()
             && self.win.renderer.is_some()
             && self.netplay.is_none()
-            && self.netplay_menu.is_none()
+            && !self.netplay_menu_up()
             && crate::window::settings_panel::settings_chord(
                 first_tick_pad,
                 first_tick_pad & !self.prev_pad,
@@ -225,6 +231,7 @@ impl PlayWindowApp {
             self.prev_pad = held_pad;
         }
         let mut first_tick = true;
+        let frame_start = std::time::Instant::now();
         for _ in 0..run_ticks {
             // A phase-gated capture stops ticking the frame its phase is
             // reached, so the frame drawn is that one and not up to three
@@ -261,6 +268,16 @@ impl PlayWindowApp {
             // the pause menu) returns before its tail, so it moves no NPC
             // clip: the players step in the tail's `drain_anim_cues`.
             self.sim_tick();
+            // The cast speed controls: a doubled cast runs a second tick
+            // this step, a skipped one as many as the frame has time for.
+            while self
+                .session
+                .cast_pace_again(frame_start.elapsed() < CAST_SKIP_FRAME_TIME)
+            {
+                self.pad = held_pad;
+                self.tick_no += 1;
+                self.sim_tick();
+            }
         }
         // The tap was one tick held; the word the key events maintain is
         // the keyboard's held set again (the controller's word stays in
@@ -285,6 +302,27 @@ impl PlayWindowApp {
         if self.screenshot.is_some() {
             self.pad_taps.clear();
         }
+    }
+
+    /// Hand the tick's fresh presses to the cast speed controls
+    /// (`BootSession::cast_pace_press`) and return the bits they took, which
+    /// the field's pad leaves out. The controls are the player's: a scripted
+    /// run counts its ticks, and a multiplayer room's peers wait on one a
+    /// step.
+    fn step_cast_pace_press(&mut self, edge: u16) -> u16 {
+        let held = (self.screenshot.is_some() && !crate::window::run::diag_cast_pace())
+            || self.netplay.is_some()
+            || self.boot_ui.is_active();
+        self.session
+            .set_cast_pace(self.options_state.cast_speed_controls, held);
+        let taken = self.session.cast_pace_press(edge, self.pad);
+        // A recording carries the word the world is handed.
+        if taken != 0
+            && let Some(log) = self.record_log.as_mut()
+        {
+            log.record_transition(self.session.frames, self.pad & !taken);
+        }
+        taken
     }
 
     /// The wipe has spawned the pause menu: the boot-UI arm owns the frame,
@@ -326,6 +364,7 @@ impl PlayWindowApp {
         // A Boss Rush's stage entries and screens, an ironman run's card.
         self.poll_run_rules();
         let pressed_edge = self.pad & !self.prev_pad;
+        let taken = self.step_cast_pace_press(pressed_edge);
         // The tick's owner, in the order both play hosts share
         // (`BootSession::claim_tick`): the window's boot UI (title, save
         // select, options, the spawned pause menu, the party-wipe hold); the
@@ -440,7 +479,7 @@ impl PlayWindowApp {
         let field_suspended = owner == TickOwner::OverlayScreen;
         self.arm_cast_step_track();
         let field_pad = self.resolve_tick_pad(field_pad);
-        let field_pad = field_pad & net_pad_filter;
+        let field_pad = field_pad & net_pad_filter & !taken;
         // A suspending screen's tick is not the field's: the tick claim has
         // pumped the pad for the screen's cursor auto-repeat, and a second
         // pump here (on a neutral word) would clear it. The published pad
@@ -705,12 +744,18 @@ impl PlayWindowApp {
         // No early `return`: the frame-path drift gate splices this step
         // into the tick body, where a `return` reads as a frame arm.
         let waiting = w.mode == SceneMode::Battle
-            && w.battle
+            && (w
+                .battle
                 .retail_step_track
                 .as_ref()
-                .is_some_and(|t| !t.armed());
+                .is_some_and(|t| !t.armed())
+                || w.battle
+                    .retail_rand_track
+                    .as_ref()
+                    .is_some_and(|t| t.waiting()));
         if waiting && self.cast_step_track_begins() {
             self.session.host.world.arm_retail_step_track();
+            self.session.host.world.arm_retail_rand_track();
         }
     }
 
@@ -743,6 +788,11 @@ impl PlayWindowApp {
                     && i32::from(w.casting.module_phase) == phase
                     && i32::from(w.battle_ctx.frame_timer) <= word
             }
+            // A state the gate names by its displayed frame: the recorder says
+            // when the replay stands on the state's own pass.
+            None if super::redraw_present::step_track_lag().is_some() => {
+                super::redraw_present::AT_STATE_PASS.load(std::sync::atomic::Ordering::Relaxed)
+            }
             None => self.cast_film_begun(),
         }
     }
@@ -764,7 +814,7 @@ impl PlayWindowApp {
                 .ok()
                 .and_then(|v| v.parse::<usize>().ok());
             w.mode == SceneMode::Battle
-                && matches!(w.battle_ctx.action_state, 0x28 | 0x3C)
+                && w.battle.film_begins_on(w.battle_ctx.action_state)
                 && seat.is_none_or(|s| s == acting)
         }
     }
@@ -820,6 +870,16 @@ impl PlayWindowApp {
                         a.battle.active_target = target;
                     }
                 }
+                // The plates and bars the capture holds landed
+                // (`LEGAIA_SEAT_HUD_GLIDES_LANDED`): the still's seat waits
+                // for the captured tick, which a film never takes, and the
+                // replay's raise began on its own clock. The first three
+                // passes of `jou_gala_lightning_storm_open` drew both name
+                // plates on their way in over retail's standing ones. A seat
+                // of the harness.
+                if sc.seat_hud_glides_landed {
+                    world.battle.land_battle_hud_glides();
+                }
                 // The capture's frame-cost ring (`LEGAIA_BATTLE_COST_RING`,
                 // `entries;cursor`): the frames after the gate run on the
                 // ring from where retail's stood, not on the step the walk
@@ -841,6 +901,45 @@ impl PlayWindowApp {
                         world.install_effect_child_snapshot(&children);
                     }
                     world.install_effect_master_snapshot(&masters);
+                }
+                // ... and the effect-script table's parts, the hit rays and
+                // sparks of a state saved inside a swing
+                // (`LEGAIA_FILM_ACTION_FX_PARTS`, the RAM's): the replay's own
+                // burst stands where the replay's hit landed, on its age. A
+                // seat of the harness.
+                if let Ok(v) = std::env::var("LEGAIA_FILM_ACTION_FX_PARTS") {
+                    world.seat_film_action_fx_parts(
+                        &legaia_engine_capture::cast_parts::cast_parts_from_env(&v),
+                    );
+                }
+                // ... and the backdrop pair's cue weight, the RAM's own word
+                // (`LEGAIA_FILM_BACKDROP_CUE`): the still's seat waits for
+                // the captured tick, which a film never takes, and the ramp
+                // is a clock the gate does not hold the replay to. A seat of
+                // the harness.
+                if let Some(w) = std::env::var("LEGAIA_FILM_BACKDROP_CUE")
+                    .ok()
+                    .and_then(|v| v.trim().parse::<u16>().ok())
+                {
+                    world.seat_battle_backdrop_cue(w);
+                }
+                // ... and the numerals on the state's ring timers
+                // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first).
+                if let Ok(v) = std::env::var("LEGAIA_FILM_POPUPS") {
+                    let entries: Vec<(u8, i16, i32)> = v
+                        .split(',')
+                        .filter_map(|e| {
+                            let mut f = e.split(':').map(str::trim);
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                            ))
+                        })
+                        .collect();
+                    let step = world.battle_frame_step();
+                    let frame = world.battle_frame_id();
+                    self.battle_hud.seat_popup_ring(&entries, step, frame);
                 }
                 // A capture inside a voice line's read (`LEGAIA_SEAT_XA_LEFT=
                 // <vsyncs>`, the recording's loaded frames from the gate):

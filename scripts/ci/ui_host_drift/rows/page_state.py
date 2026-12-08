@@ -15,6 +15,22 @@ from ui_host_drift.roots import REPO
 # - `before`: `source` must appear in `path`, ahead of the first `then`.
 PAGE_STATE_RULES = [
     {
+        "what": "the screens before a game starts take the view's shape",
+        "path": REPO / "site/_content/play.html",
+        "kind": "contains",
+        "source": "frontShape = window.legaiaFrontEndShape(runtime, canvas, menuCanvas,",
+        "why": "the Aspect row reached only a running view, so the logos, the title, "
+        "the Continue and the rules screens stood on a 4:3 canvas whatever it said, "
+        "and the canvas changed shape as the game started",
+    },
+    {
+        "what": "a movie keeps its 4:3 picture in a wider view",
+        "path": REPO / "site/js/play-fmv.js",
+        "kind": "contains",
+        "source": "cv.style.objectFit = 'contain';",
+        "why": "the overlay canvas spans the view and stretched the movie across it",
+    },
+    {
         "what": "a stopped view hands the overlay canvas back to the DOM stack",
         "path": REPO / "site/js/play-app.js",
         "kind": "contains",

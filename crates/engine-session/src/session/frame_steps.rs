@@ -144,19 +144,58 @@ impl<S: AudioSink> BootSession<S> {
     /// stopped, so a failed title-theme start leaves silence rather than the
     /// stale score. The host then drops the hold and raises its title screen.
     ///
+    /// A hold as long as retail's load carries retail's sound: the battle
+    /// score plays on, ramps down and closes, and the title theme opens under
+    /// the last of the black
+    /// ([`legaia_engine_system::mode_entry_init::party_wipe_audio_step`]). The
+    /// host's own start of the theme then finds it playing and leaves it.
+    ///
     /// No input: retail's wipe arm offers the player nothing.
     pub fn step_party_wipe_hold(&mut self, hold: &mut GameOverSession) -> bool {
         use legaia_engine_menus::game_over::GameOverOutcome;
         use legaia_engine_scene_host::scene_host::BgmDirector;
         hold.tick();
         if hold.outcome() != Some(GameOverOutcome::ReturnToTitle) {
+            self.step_party_wipe_audio(hold.frames_remaining());
             return false;
         }
         self.host.world.resolve_game_over_hold();
-        if let Some(bgm) = self.bgm.as_mut() {
+        let title = legaia_engine_system::music_labels::TITLE_THEME_BGM_ID;
+        if let Some(bgm) = self.bgm.as_mut()
+            && bgm.last_started != Some(title)
+        {
             bgm.stop();
         }
         true
+    }
+
+    /// The party wipe's sound with `left` vsyncs of its load to run.
+    fn step_party_wipe_audio(&mut self, left: u16) {
+        use legaia_engine_core::world::BGM_DECRESCENDO_AMOUNT;
+        use legaia_engine_scene_host::scene_host::BgmDirector;
+        use legaia_engine_system::mode_entry_init::{self as init, PartyWipeAudio as A};
+        let Some(step) = init::party_wipe_audio_step(left) else {
+            return;
+        };
+        let battle_source = self.host.world.audio.wipe_on_battle_source;
+        if step == A::TitleTheme {
+            self.start_title_bgm();
+            return;
+        }
+        let Some(bgm) = self.bgm.as_mut() else {
+            return;
+        };
+        match step {
+            A::Decrescendo if battle_source => {
+                bgm.decrescendo(
+                    BGM_DECRESCENDO_AMOUNT,
+                    init::BATTLE_RETURN_DECRESCENDO_TICKS,
+                );
+            }
+            A::StopFieldSource if !battle_source => bgm.pause(),
+            A::Close => bgm.stop(),
+            _ => {}
+        }
     }
 
     /// The field-overlay poll of the frame tail: open the shop (field-VM op
@@ -452,6 +491,11 @@ impl<S: AudioSink> BootSession<S> {
         };
         bgm.set_cd_reverb(cd_reverb);
         if let Some(c) = frame.xa {
+            if c.is_round_card() {
+                bgm.set_xa_start_lead(
+                    legaia_engine_battle_vm::battle_cd_drive::dome_round_line_cycles(),
+                );
+            }
             let fired = bgm
                 .play_xa_clip(
                     u32::from(c.clip),
@@ -548,8 +592,9 @@ impl<S: AudioSink> BootSession<S> {
         }
         // A summon module's seek arm blocks the game loop inside its
         // `CdlSetloc` while the drive finishes the seek before it: the frame
-        // driver that steps the duck and drains the cue ring does not run.
-        if self.host.world.cast_drive_blocks_frame() {
+        // driver that steps the duck and drains the cue ring does not run. The
+        // battle's load blocks it the same way.
+        if self.host.world.cast_drive_blocks_frame() || self.host.world.battle_load_blocks_frame() {
             return Some(SfxFrameReport::default());
         }
         // A New Game's `LaunchFade`: the title theme under the black takes

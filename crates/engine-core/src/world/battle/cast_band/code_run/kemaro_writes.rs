@@ -50,6 +50,13 @@ impl World {
         let v = usize::from(victim);
         let depth = i32::from(self.battle.camera_frame_height);
         self.kemaro_spear_writes(phase, passed, victim, countdown, depth);
+        // The spear's records carry `+0x42 = 2`: object-effect row 1 clips
+        // them at a plane across `z`. Arm 9's pass stands the row as it seats
+        // them, everything up to `0x320` (`0x801F78C8..0x801F78F0`).
+        if phase == 9 && passed {
+            self.object_effect
+                .write(1, [-0x400, 0, 0, i16::MIN, SPEAR_CLIP_TOP]);
+        }
         if let Some(a) = creature.and_then(|c| self.actors.get_mut(c)) {
             match phase {
                 // The creature grows in from nothing: arm 4's seat leaves it
@@ -86,8 +93,12 @@ impl World {
                 // the leaving tick owes the rest of its pass's step.
                 13 if pass_word <= s << 5 => {
                     let ticks = 1 + if passed { rest } else { 0 };
-                    a.move_state.world_z =
-                        a.move_state.world_z.wrapping_add((s / 4 * ticks) as i16);
+                    let z = a.move_state.world_z.wrapping_add((s / 4 * ticks) as i16);
+                    a.move_state.world_z = z;
+                    // ... and the spear's clip rides ahead of it, `z - 0xE0`
+                    // (`0x801F7D74..0x801F7D78`).
+                    self.object_effect
+                        .write(1, [-0x400, 0, 0, i16::MIN, z.wrapping_sub(0xE0)]);
                 }
                 _ => {}
             }
@@ -182,6 +193,10 @@ impl World {
                         a.battle.render_color = 0x0040_1004;
                         a.battle.render_flag = 0xC8;
                     }
+                    // Either arm stores the node's word beside it
+                    // (`sw v1,0x74(v0)` at `0x801F8238` / `0x801F8250`), so a
+                    // body arm 13 hid ticks on this pass.
+                    a.battle_node_colour_zero = Some(false);
                     // ... and the pass freezes it on its flinch: the node's
                     // cursor `+0x68 = 0x30`, rate `+0x21D = 0`, pitch
                     // `+0x44 = 1` (`0x801F8370..0x801F8388`), until arm
@@ -200,6 +215,18 @@ impl World {
                 }
             }
             0x13 => {
+                // The pass halts the seven parts it kept handles on
+                // (`ori 0x8` into each of `0x801F92C4..0x801F92DC`,
+                // `0x801F8890..0x801F8938`): the cliff arm 7 stood up, the
+                // spear and arm 17's discs with the rest. None of them ends
+                // on its own program, and the Done band frames the stage.
+                if let Some(scene) = self.casting.active_summon.as_mut() {
+                    for part in &mut scene.parts {
+                        if part.tag.is_some_and(|t| HANDLE_RECORDS.contains(&t)) {
+                            part.finished = true;
+                        }
+                    }
+                }
                 let mut view = self.cast_view(victim);
                 view.staged_anim = 0;
                 view.anim_rate = 8;
@@ -254,8 +281,22 @@ impl World {
 /// (`0x801F92CC..0x801F92D4`, `sw v0` at `0x801F78A4..0x801F78C4`): the spear
 /// arms 13 to 17 walk down the victim's line.
 const SPEAR_RECORDS: [u32; 3] = [0x801F_8ED8, 0x801F_8F48, 0x801F_8FB8];
-/// The record arm 7 seats and keeps at `0x801F92C8` (`0x801F7500`).
+/// The top bound arm 9 stores on the spear's clip row (`sh 0x320,0x26`).
+const SPEAR_CLIP_TOP: i16 = 0x320;
+/// The record arm 7 seats and keeps at `0x801F92C8` (`0x801F7500`): the cliff.
 const ARM7_RECORD: u32 = 0x801F_8E88;
+/// The records behind the handle table `0x801F92C4`, in its order: stager arm
+/// 0's, arm 7's, the spear's three and arm 17's two discs (`sw v0,0x14(s0)` /
+/// `sw v0,0x18(s0)` at `0x801F8630` / `0x801F864C`).
+const HANDLE_RECORDS: [u32; 7] = [
+    0x801F_8C40,
+    ARM7_RECORD,
+    SPEAR_RECORDS[0],
+    SPEAR_RECORDS[1],
+    SPEAR_RECORDS[2],
+    0x801F_911C,
+    0x801F_9160,
+];
 
 impl World {
     /// The part writes PROT 0918's arms 13..17 make by handle, one module
@@ -286,6 +327,15 @@ impl World {
     ) {
         let s = legaia_engine_cast::cast_module_camera::SPEED_SCALAR;
         let walk = (s << 5) as i16;
+        let cam = &self.casting.module_cam;
+        let (word_in, step) = (cam.pass_word_in, i16::from(cam.frame_step.max(1)));
+        let opens = cam.opens_pass || cam.frame_step <= 1;
+        // The leaving tick owes the rest of its pass's step.
+        let ticks = 1 + if passed {
+            i16::from(self.casting.module_cam.countdown.1)
+        } else {
+            0
+        };
         let body_y = self.module_body_seat(victim).map(|b| i32::from(b.y));
         let monster = self
             .actors
@@ -312,9 +362,13 @@ impl World {
             }
             match phase {
                 13 if passed => p.world_z = 0x1400,
-                // The test reads the first record alone (`lw a0,0x8(a2)`).
-                13 if countdown <= s << 5 && first_z.is_some_and(|z| z >= -0x7FF) => {
-                    p.world_z = p.world_z.wrapping_sub(walk);
+                // Both tests are the pass's: the word as it stood ahead of
+                // the pass's drain (`lw v1,-0x6d1c(v0)` at `0x801F7C2C`, the
+                // drain from `0x801F7D40`) and the first record alone
+                // (`lw a0,0x8(a2)`). On the drained word the spear left a
+                // pass before retail's.
+                13 if opens && word_in <= s << 5 && first_z.is_some_and(|z| z >= -0x7FF) => {
+                    p.world_z = p.world_z.wrapping_sub(walk.wrapping_mul(step));
                 }
                 14 if passed => {
                     p.world_z = (depth / 8 + 0x800) as i16;
@@ -324,7 +378,11 @@ impl World {
                 }
                 14 => p.world_z = (countdown * 32 - 0xA00) as i16,
                 16 if passed => p.world_z = -0xB00,
-                15 | 16 => p.world_z = p.world_z.wrapping_sub(walk),
+                // The whole pass's step, the leaving pass's too: the store
+                // (arm 15's `0x801F7FF4..0x801F8004`) sits ahead of the
+                // gate. A `--retail-parts` recording holds the spear at
+                // `-1664` on arm 15's way out, four ticks past `-640`.
+                15 | 16 => p.world_z = p.world_z.wrapping_sub(walk.wrapping_mul(ticks)),
                 17 => {
                     if let Some(h) = body_y {
                         p.world_y = kemaro_spear_height(h, monster);

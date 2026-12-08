@@ -31,7 +31,7 @@
   <ul class="bullets">
     <li>Character meshes - the player, NPCs, battle bodies - receive none but still occlude the ground.</li>
     <li>Semi-transparent primitives, sprites, effects and the HUD never darken.</li>
-    <li>Replays, <code>retail-compare</code> and Retail-faithful force it off.</li>
+    <li>Replays, <code>retail-compare</code> and <em>No enhancements</em> force it off.</li>
   </ul>
   <p class="provenance"><code>Renderer::set_ssao</code>, persisted as <code>OptionsState::ssao</code>. <strong>On</strong> on both hosts; off in the renderer's own default. Key <code>Home</code> on both hosts; <code>--no-ssao</code> disables for the session; the launcher's Ambient occlusion row, the play page's box.</p>
 
@@ -71,6 +71,7 @@
   <p>Horizontal-plus widescreen: the 3D view widens about the 4:3 stage and shows more at the sides; the HUD, message windows, menus and shops follow the UI layout preset (<a href="renderer-port.html#enhancements">renderer port: widescreen</a>).</p>
   <ul class="bullets">
     <li>The values are <code>4:3</code> (the original), <code>16:9</code>, <code>16:10</code>, <code>21:9</code> and <code>window</code>, which fills the window at its own shape and is the default ("Match window").</li>
+    <li>It applies from the first logo on. The publisher logos, the title, the New Game rules and the movies have only 4:3 art, so they stand whole in the middle with black beside them; the title's Continue screen follows the UI layout as the pause menu's Load screen does.</li>
     <li><code>pin_retail</code> pins 4:3.</li>
     <li>Every scripted run - retail-compare, films, captures (<code>--screenshot</code>) - draws 4:3 unless <code>--aspect</code> names one.</li>
     <li>Presentation only: world traces are identical at every aspect.</li>
@@ -160,7 +161,7 @@
   <p class="provenance"><code>OptionsState::ui_layout</code> (<code>legaia_engine_ui::ui_layout</code>). <strong>Wide Large</strong> on both hosts. <code>--ui-layout original|wide|wide-large</code>; the UI layout row of the launcher, the <code>F12</code> panel and the play page.</p>
 
   <h4 id="knob-psx-rasterisation">PlayStation pixel look (PSX rasterisation)</h4>
-  <p>Strict PlayStation rasterisation at the display's own 320&times;240, magnified nearest-neighbour: the retail vertex snap, the GTE register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). This is the one knob whose <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>
+  <p>Strict PlayStation rasterisation at the display's own 320&times;240, magnified nearest-neighbour: the retail vertex snap, the GTE's whole units and register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). This is the one knob whose <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>
   <p class="provenance"><code>Renderer::set_psx_mode</code> + <code>set_native_resolution</code>. Off. <code>--psx-render</code> or <code>LEGAIA_PSX_RENDER=1</code>; the window's <code>F12</code> <em>PlayStation pixel look</em> row; the "PlayStation pixel look" checkbox on the browser play page.</p>
 
   <h4 id="knob-semi-blend">Semi-transparency blend</h4>
@@ -169,7 +170,7 @@
 
   <h4 id="knob-entry-pulse">Living ground pulse</h4>
   <p>The scene-entry VDF pulse: a rolling vertex-morph envelope over the packs it is authored for - jou's flesh ground, Rim Elm's shoreline. Every other scene keeps retail's still geometry (<a href="field-ambient-fx.html#morphs">field ambient effects: strip cycling and vertex morphs</a>). Scenes whose morph retail itself arms are unaffected either way.</p>
-  <p class="provenance"><code>World::toggles.entry_pulse_enabled</code>. On; off under <code>--retail</code> and the page's Original game only. <code>--no-entry-pulse</code> disables; the launcher's and the browser play page's "Living ground pulse" row.</p>
+  <p class="provenance"><code>World::toggles.entry_pulse_enabled</code>. On; off under <code>--retail</code> and the page's No enhancements. <code>--no-entry-pulse</code> disables; the launcher's and the browser play page's "Living ground pulse" row.</p>
 
   <h4 id="knob-reduce-flashing">Reduce flashing: the photosensitivity guard</h4>
   <p>Slew-limits the applied luminance channels of the ambient palette cyclers - the animations that rewrite colour-table (CLUT) cells every frame (<a href="field-ambient-fx.html#guard">field ambient effects: photosensitivity guard</a>). Retail's koin3 dance floor strobes bright / black at 15 Hz, far past the 3-flashes-per-second guideline, so the safe presentation is the default; off restores the retail-exact palette steps.</p>
@@ -180,8 +181,13 @@
 
   <h4 id="knob-free-angle-movement">Free-angle movement</h4>
   <p>Free-angle locomotion instead of retail's 4 / 8-way quantisation of the d-pad (<a href="field-locomotion.html">field locomotion: movement compass and precise movement</a>).</p>
-  <p><code>--retail</code>, the page's Original game only box and <code>pin_retail</code> force the retail decode. Headless sessions, oracles, walk films, the ladder and <code>retail-compare</code> keep the <code>World</code> default, which is off.</p>
+  <p><code>--retail</code>, the page's No enhancements box and <code>pin_retail</code> force the retail decode. Headless sessions, oracles, walk films, the ladder and <code>retail-compare</code> keep the <code>World</code> default, which is off.</p>
   <p class="provenance"><code>World::locomotion.precise_movement</code>, persisted as <code>OptionsState::precise_movement</code> (file key <code>free_angle_movement</code>). <strong>On</strong> in <code>play-window</code> and on the browser play page; off in the <code>World</code> default. Key <code>R</code>; the "Free-angle movement" row and checkbox.</p>
+
+  <h4 id="knob-cast-speed">Cast speed controls</h4>
+  <p>During a Seru spell, a summon or a long enemy special, Cross doubles the cast's speed and Triangle skips to just ahead of its hit, and once the result has been read, on to the next turn. The simulation is the same either way: a doubled display step runs two sim ticks, and a skip runs them undrawn behind a short dip to black, so damage, the random-number order, MP and spell experience match a watched cast.</p>
+  <p>A skip lands on an arm of the cast module's own phase machine about 72 vsyncs ahead of its damage store, and comes back at once if a blow fells someone. Past it the hit, the numbers and a fall play at their own speed for about a second and a half after the last of them; then the rest goes undrawn too, stopping for any line of text. A second press ends that wait (<a href="cast-module.html">cast modules</a>). The two modules that read the pad, Fatal Decision and Death Game, are left out.</p>
+  <p class="provenance"><code>OptionsState::cast_speed_controls</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page; off under <code>pin_retail</code> / <code>--retail</code>, in a multiplayer room and in every scripted, headless and scoring run. The "Cast speed controls" row and checkbox.</p>
 
   <h4 id="knob-action-movement">Action movement</h4>
   <p>The platformer field controller in place of the walk and its settle: momentum, sprint, Square to jump and double jump, R2 to dash, gravity onto floor levels (<a href="field-locomotion.html#action-movement">field locomotion: action movement</a>). Every pad lock still holds. Not retail.</p>
@@ -206,11 +212,12 @@
   </dl>
 
   <h4 id="knob-skip-loading-pauses">Skip loading pauses</h4>
-  <p>Skips the black holds retail spends waiting on the CD around the pause menu, a shop, a door and a battle's return. Retail holds the screen:</p>
+  <p>Skips the black holds retail spends waiting on the CD around the pause menu, a shop, a door and a battle. Retail holds the screen:</p>
   <ul class="bullets">
     <li>while the menu overlay loads after the wipe or the shop's fade;</li>
     <li>while the field overlay reloads after a close;</li>
     <li>while a departing door streams the next scene's chunk past its countdown;</li>
+    <li>while a fight loads behind its intro (<a href="battle-stage-camera.html#the-battle-load">the battle load</a>);</li>
     <li>while a door's, a battle's or a New Game's field init loads the scene;</li>
     <li>while the Baka Fighter cabinet loads its next opponent.</li>
   </ul>
@@ -413,7 +420,7 @@
   <p class="provenance"><code>World::toggles.battle_derived_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_DERIVED_FRAME_COST=1</code> raises it.</p>
 
   <h4 id="knob-battle-grounded">Grounded battle frame cost</h4>
-  <p>Prices a battle frame as one additive table of retail's own routines, each priced on the path the frame takes through it: a primitive's leaf pass and the edge it leaves the off-screen test at, a draw's objects, angles, clip morph and decode path, the fixed routines by action state and actors, the interrupts as a step at each vertical blank (<a href="battle-stage-camera.html#the-grounded-table">battle stage and camera: the grounded table</a>). Its work reads the retail interpreter's within a hblank or two and its step agrees with retail's on more passes of every film set; it is off while four films fall past <code>.01</code> (three strikes that sit on a step's rung or the second blank, and Thunder Blast's bolt step).</p>
+  <p>Prices a battle frame as one additive table of retail's own routines, each priced on the path the frame takes through it: a primitive's leaf pass and the edge it leaves the off-screen test at, a draw's objects, angles, clip morph and decode path, the fixed routines by action state and actors, the interrupts as a step at each vertical blank (<a href="battle-stage-camera.html#the-grounded-table">battle stage and camera: the grounded table</a>). Its work reads the retail interpreter's within a hblank or two and its step agrees with retail's on more passes of every film set; it is off while seven of <code>226</code> films fall past <code>.01</code>.</p>
   <p class="provenance"><code>World::toggles.battle_grounded_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code> raises it; it stands ahead of the derived pricing when both are raised.</p>
 
   <h4 id="knob-field-frame-cost">Field frame cost</h4>
@@ -431,6 +438,10 @@
   <h4 id="knob-deco-outcomes">Decoration primitives by outcome</h4>
   <p>Under the derived field frame cost, each decoration (scenery) primitive is priced by the path its leaf routine takes under the frame's camera - turned away, off screen or drawn - rather than its kind's pooled mix over profiled scenes (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). A view that turns most of its scenery away, such as the Conkram ceremony's mist, then prices at the original's three vsyncs a frame, not four. A timing model, so <code>--retail</code> leaves it on.</p>
   <p class="provenance"><code>World::toggles.field_cost_prim_outcomes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_H_DECO_OUTCOMES</code>, <code>0</code> lowers it.</p>
+
+  <h4 id="knob-exact-paths">Field loops priced by path</h4>
+  <p>Under the derived field frame cost, the scenery's draw routines, the map cells outside the walk box, the stair-tile floor samples and a script's burst of commands are each priced by the path they take, not at a mean over profiled scenes (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). A timing model, so <code>--retail</code> leaves it on.</p>
+  <p class="provenance"><code>World::toggles.field_cost_exact_paths</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_EXACT_PATHS</code>, <code>0</code> lowers it.</p>
 
   <h4 id="knob-field-cd-timing">Field voice pacing: the field CD timing</h4>
   <p>Which machine's CD response time a voiced field frame reads under the frame-span law (<a href="cutscene-internals.html#pacing">cutscenes: record pacing, the 60 Hz sub-clock</a>). Play seats <code>PLAY_FIELD_CD_TIMING</code>, a console's, so a voice line runs at a console's pace. The films, parity runs and retail-compare children keep PCSX-Redux's, the recordings' own.</p>
@@ -459,7 +470,9 @@
       <tr><td><code>gpu_cost_timing</code></td><td>Whose GPU timing rules price the drawn table</td><td>DuckStation's</td><td><code>LEGAIA_GPU_COST_TIMING=mednafen</code></td></tr>
       <tr><td><code>battle_arts_shout_cd</code></td><td>An arts shout's CD read priced from its own recordings</td><td>off</td><td><code>LEGAIA_BATTLE_ARTS_SHOUT_CD</code></td></tr>
       <tr><td><code>battle_effect_walk_cost</code></td><td>The effect pool priced on the retail walker's branches</td><td>off</td><td><code>LEGAIA_BATTLE_WALK_COST=1</code></td></tr>
-      <tr><td><code>battle_console_cpu_milli</code></td><td>Experiment: a census-priced battle frame's work in thousandths of its PCSX-Redux price, on a console's or Mednafen's timing</td><td><code>0</code> (off)</td><td><code>LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI</code></td></tr>
+      <tr><td><code>battle_console_frame_cost</code></td><td>On a console's or Mednafen's timing, a battle frame priced on that machine's own CPU clock, routine by routine (<a href="battle-stage-camera.html#the-consoles-clock">why</a>)</td><td>on</td><td><code>LEGAIA_BATTLE_CONSOLE_FRAME_COST</code></td></tr>
+      <tr><td><code>battle_walker_census_frame</code></td><td>The effect walk priced on the frame the census counted (the grounded pricing always does)</td><td>off</td><td><code>LEGAIA_BATTLE_WALKER_CENSUS_FRAME=1</code></td></tr>
+      <tr><td><code>battle_burst_spawn_order</code></td><td>A hit's spark burst seated ahead of the frame's effect walk, in retail's draw order</td><td>on</td><td><code>LEGAIA_BATTLE_BURST_SPAWN_ORDER=0</code></td></tr>
       <tr><td><code>battle_poly_window_count</code></td><td>Diagnostic: the polygon cost reads the window's drawn table, not the census</td><td>off</td><td><code>LEGAIA_BATTLE_POLY_SOURCE=window</code></td></tr>
       <tr><td><code>field_frame_span_law</code></td><td>A voiced field frame priced under the clip's CD stop watch</td><td>on</td><td><code>LEGAIA_FIELD_FRAME_SPAN</code></td></tr>
       <tr><td><code>field_cost_own_draw</code></td><td>A field frame priced off its own draw, re-priced once its scripts have run</td><td>on</td><td><code>LEGAIA_FIELD_COST_OWN_DRAW</code></td></tr>
@@ -498,7 +511,7 @@
   <p>One key writes the running game to a single slot and another lands it again, on both play hosts. It is a port enhancement with no retail counterpart. The slot holds an engine session save - an <a href="engine.html#the-lgsf-save-format">LGSF</a> file with its resume trailer, the file the <code>F12</code> Tools page and the play page's <em>Export session</em> write - and a load lands it the way a dropped or imported save lands. The two hosts differ only in where the slot lives: the native window's saves folder (<code>quicksave.lgsf</code>), the page's browser save store.</p>
   <p>A press is refused, with a notice saying why, in these cases (<code>quick_refusal</code>):</p>
   <ul class="bullets">
-    <li>in the original-game mode (<code>--retail</code>, the page's Original game only), where no port feature reaches the game;</li>
+    <li>in the original-game mode (<code>--retail</code>, the page's No enhancements), where no port feature reaches the game;</li>
     <li>in an ironman run, whose one save is the card's autosave;</li>
     <li>in a multiplayer room, and during a movie;</li>
     <li>with the pause menu open, or on another host screen (game over, the run-rules and Boss Rush screens, a naming prompt);</li>

@@ -6,6 +6,26 @@ use super::*;
 /// The Spikefish flute's band entry (spell `0x97`).
 const SPIKEFISH_ENTRY: u32 = 925;
 
+/// The modules that drop the backdrop outright as they raise the stage byte
+/// `ctx[+0x278]` to `2` or `3`: beside that store each puts `0x1000` into both
+/// backdrop records' cue weight `+0x78` (`ctx[+0x106C]` / `ctx[+0x1070]`), so
+/// the pair is gone on that very frame. The byte alone only raises the
+/// ceiling the ambient pass ramps the weight to, `step << 6` a pass, and the
+/// sky stood behind Holy Orb's and Plasma Storm's first frames for five
+/// passes.
+///
+/// | Module | Stage byte | Weights |
+/// |---|---|---|
+/// | 0909 Viguro | `0x801F6BA0` | `0x801F6BB8..0x801F6BBC` |
+/// | 0911 Orb | `0x801F775C` | `0x801F7774..0x801F7778` |
+/// | 0912 Freed | `0x801F7D5C` | `0x801F7D74..0x801F7D7C` |
+/// | 0931 Jedo | `0x801F6B50` | `0x801F6B64..0x801F6B70` |
+/// | 0966 Evil Seru Magic | `0x801F7088` | `0x801F709C..0x801F70A8` |
+///
+/// PROT 0927, 0933, 0934, 0951, 0960 and 0965 make the same pair of stores,
+/// carried with their other writes.
+const STAGE_DROPPING_MODULES: [u32; 5] = [909, 911, 912, 931, 966];
+
 /// The player-Seru modules whose `0xFF` arm clears the creature's
 /// `+0x21B` / `+0x176` (Theeder, Gizam, Nighto, Zenoir, Swordie, Orb, Freed,
 /// Nova). PROT 0903 and 0905 have no such store, and 0909's clear sits in
@@ -496,6 +516,16 @@ impl World {
             {
                 a.battle.floor_clip = matches!(ctx.phase, 5 | 6);
             }
+            // PROT 0962's Thunder Needle raises it on arm 2, with clip `6`
+            // staged (`sh s8,0x42(v1)` at `0x801F7760`), and drops it in its
+            // `0xFF` arm (`0x801F7AAC`): Koru drives his claws into the
+            // ground and nothing of them draws below it.
+            if entry == 962
+                && body == Some(legaia_engine_cast::cast_module_camera::THUNDER_NEEDLE_BODY)
+                && let Some(a) = self.actors.get_mut(usize::from(caster_slot))
+            {
+                a.battle.floor_clip = matches!(ctx.phase, 2..=4);
+            }
             let seats = self.module_cam_seats(caster_slot, victim_slot);
             let mut st = self.module_cam_with_yaw_base();
             self.feed_capture_cam(caster_slot, victim_slot, &mut st);
@@ -559,7 +589,8 @@ impl World {
                 self.write_clip_solo_flag(caster_slot, clip, flag);
             }
             run.capture_focus_z = arm.focus_z;
-            run.capture_drift_first = arm.drift_first;
+            // The arm's drift is ahead of its gate, its shot behind it.
+            run.capture_drift_first = true;
             capture_held = arm.hold;
             self.casting.module_debris.extend(
                 arm.pass_spawns
@@ -1210,6 +1241,11 @@ impl World {
                         &mut victim,
                         arrived,
                         arm0_rand,
+                        if victim_slot < self.party.party_count {
+                            self.party_roster_slot(usize::from(victim_slot)) as u8 + 1
+                        } else {
+                            0
+                        },
                     ))
                 }
                 (945, Some(ticks::WATER_COLUMN_TICK)) => Some(ticks::water_column_tick(
@@ -1432,13 +1468,14 @@ impl World {
                     // only behind a filled slot.
                     let rolls = (ctx.phase == 3).then(|| {
                         let slot = self.next_rand();
-                        let id = self.cast_victim_accessories(victim_slot)
-                            [(slot % u32::from(ticks::ACCESSORY_SLOTS)) as usize];
+                        let worn = self.cast_victim_accessories(victim_slot);
+                        let pick = ticks::void_accessory_slot(slot, worn.len());
+                        let id = worn.get(usize::from(pick)).copied().unwrap_or(0);
                         (slot, if id != 0 { self.next_rand() } else { 1 })
                     });
                     let accessories = self.cast_victim_accessories(victim_slot);
                     let (step, outcome) =
-                        ticks::void_accessories_tick(&mut ctx, &mut victim, accessories, rolls);
+                        ticks::void_accessories_tick(&mut ctx, &mut victim, &accessories, rolls);
                     run.voided_accessory = outcome;
                     Some(step)
                 }
@@ -3211,6 +3248,7 @@ impl World {
                 .push(legaia_engine_battle::battle_events::BattleEvent::BattleEnd { cause });
             self.begin_battle_end_sequence();
         }
+        let stage_before = self.casting.module_ctx_278;
         self.casting.module_ctx_278 = ctx.ctx_278;
         self.casting.module_ring_angle = ctx.ctx_6d8;
         self.casting.module_phase = ctx.phase;
@@ -3231,11 +3269,7 @@ impl World {
         {
             let rslot = self.party_roster_slot(victim_slot as usize);
             if let Some(rec) = self.party.roster.members.get_mut(rslot) {
-                let mut eq = rec.equipment();
-                if let Some(slot) = eq.slots.get_mut(ACCESSORY_EQUIP_SLOT_0 + out.slot as usize) {
-                    *slot = 0;
-                }
-                rec.set_equipment(eq);
+                rec.set_worn_slot(legaia_save::ACCESSORY_SLOT_0 + usize::from(out.slot), 0);
             }
             let _ = self.party.inventory.add(id, 1);
             self.refresh_party_ability_bits();
@@ -3254,6 +3288,16 @@ impl World {
             ctx.phase,
             run.tick_ported && !run.busy,
         );
+        if entry == 931 {
+            self.pulse_jedo_wash(phase_in, ctx.phase);
+        }
+        if STAGE_DROPPING_MODULES.contains(&entry)
+            && stage_before < 2
+            && self.casting.module_ctx_278 >= 2
+        {
+            self.battle.backdrop_cue =
+                legaia_engine_battle_vm::battle_ground_grid::BACKDROP_CUE_FULL;
+        }
         // PROT 0955's Void Accessories composes its line at run time, the
         // strip's `0xC2`-escape template or the module's `Nothing happened.`
         // (`0x801F6F94`, `0x801F7048`); the decoder sees both sites.
@@ -3368,14 +3412,24 @@ impl World {
         // that entry's pro-rated `+0x0E`, along the heading the arm turned it
         // onto: each bolt of Hyper Lightning slides its victim a little
         // further back (`retona_songi_hyper_lightning`: `(+12, +6)`,
-        // `(+25, +13)`, `(+25, +13)` on hits 2 to 4).
+        // `(+25, +13)`, `(+25, +13)` on hits 2 to 4). That tick advances the
+        // outgoing flinch and walks its scripts first, so a hit that cuts one
+        // still throws the flinch's due record: the dust puff (effect `7`)
+        // of Spore Gas's second to fourth hits, and its walker's draw.
+        let staged = self
+            .battle_reaction_map(v)
+            .map(|m| m[if dead { 2 } else { index }]);
+        if self.battle_reaction_waits_for_node_tick() {
+            if let Some(clip) = staged {
+                self.stage_battle_reaction_entry(v, clip, 1);
+            }
+            self.turn_victim_to_caster(victim_slot, caster_slot);
+            return Some(dead);
+        }
         let cut = hits
             .steps_on_cut
             .then(|| self.outgoing_clip_cut(v))
             .flatten();
-        let staged = self
-            .battle_reaction_map(v)
-            .map(|m| m[if dead { 2 } else { index }]);
         if let Some(clip) = staged {
             self.commit_battle_reaction_entry(v, clip);
         }
@@ -3511,6 +3565,11 @@ impl World {
                 }
             }
             self.casting.module_flee = true;
+            // The creature's node is halted here, its shards with it
+            // (`0x801F799C..0x801F79B0`).
+            if let Some(slot) = self.casting.summon_actor_slot {
+                self.hide_battle_seat(usize::from(slot));
+            }
         }
         let mut party: Vec<_> = (0..party_n as u8)
             .map(|s| self.cast_actor_state(s))

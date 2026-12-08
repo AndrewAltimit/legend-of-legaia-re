@@ -772,8 +772,8 @@ mod tests {
         for v in 3..6 {
             assert_eq!(
                 mesh.cba_tsb[v],
-                [0, 0],
-                "colour vert {v} carries no VRAM address"
+                [0, legaia_tmd::mesh::BLEND_GOURAUD_BIT],
+                "colour vert {v} carries its packet tag and no VRAM address"
             );
             assert_eq!(mesh.uvs[v], [0, 0]);
         }

@@ -793,33 +793,42 @@ fn a_monster_cast_on_a_member_shows_that_member_bar_and_damage_style() {
 }
 
 #[test]
-fn a_party_item_shows_the_actor_bar_and_a_party_wide_item_shows_the_panels() {
+fn a_party_item_shows_the_target_bar_and_a_party_wide_item_shows_the_panels() {
     use legaia_engine_battle_vm::battle_action::ActionCategory;
+    use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
     use legaia_engine_battle_vm::battle_cue_group::TARGET_PARTY_WIDE;
     let mut w = battle_world(2);
     arm_action(&mut w, 1, ActionCategory::Item.as_byte(), 0);
+    w.battle.readout_bar_glide = None;
     assert_eq!(
         battle_readout_bar_slot(&w),
-        Some(1),
-        "item: the acting member's bar"
+        None,
+        "the item leg of 0x3C opens no bar"
     );
+    // `0x3E` opens record 7 for the target it stored at `ctx[+0x20]`.
+    w.battle.readout_bar_glide = Some(LogLaunch::new(false));
+    w.battle_ctx.readout_bar_member = 0;
+    assert_eq!(battle_readout_bar_slot(&w), Some(0), "the target's bar");
     assert!(!battle_panels_visible(&w));
     arm_action(&mut w, 1, ActionCategory::Item.as_byte(), TARGET_PARTY_WIDE);
-    w.battle_ctx.action_state = 0x3C;
-    assert!(
-        !battle_panels_visible(&w),
-        "a party-wide item pre-arms through 0x3C without the panels"
-    );
-    assert_eq!(battle_readout_bar_slot(&w), Some(1));
+    w.battle.readout_bar_glide = None;
     w.battle_ctx.action_state = 0x3E;
     assert!(
-        battle_panels_visible(&w),
-        "the item band's 0x3E arm raises all the panels"
+        !battle_panels_visible(&w),
+        "a party-wide item holds 0x3E without the panels"
     );
+    w.battle_ctx.action_state = 0x3F;
+    w.battle.action_panels_glide = Some(LogLaunch::new(false));
+    assert!(
+        battle_panels_visible(&w),
+        "the pass that leaves 0x3E raises all the panels"
+    );
+    assert_eq!(battle_readout_bar_slot(&w), None);
     w.battle_ctx.action_state = 0x51;
     assert!(battle_panels_visible(&w), "up through the Done hold");
     w.battle_ctx.action_state = 0x52;
     assert!(!battle_panels_visible(&w), "the Done hold closed them");
+    w.battle.action_panels_glide = None;
     arm_action(
         &mut w,
         1,
@@ -991,6 +1000,18 @@ fn a_party_wide_cast_opens_no_combo_cluster() {
     assert_eq!(battle_combo_style(&w), None);
     w.battle_ctx.action_state = 0x2B;
     assert!(battle_panels_visible(&w));
+}
+
+/// The Point Card's strike never reaches the finisher that opens the readout.
+#[test]
+fn a_point_card_opens_no_combo_cluster() {
+    use legaia_engine_battle_vm::battle_action::{ActionCategory, POINT_CARD_ID};
+    let mut w = battle_world(1);
+    let monster = w.party.party_count;
+    arm_action(&mut w, 0, ActionCategory::Item.as_byte(), monster);
+    assert_eq!(battle_combo_style(&w), Some(ComboStyle::Damage));
+    w.actors[0].battle.params[0] = POINT_CARD_ID;
+    assert_eq!(battle_combo_style(&w), None);
 }
 
 /// PROT 0957's arm 3 draws two lines under each card, each centred on the
@@ -1472,5 +1493,46 @@ fn the_all_allies_confirms_cancel_on_their_steps_and_keep_the_panels() {
     assert!(
         !battle_panels_visible(&w),
         "the all-enemies confirm parks them"
+    );
+}
+
+/// A formation pair is lettered `A` / `B`. A Divide leaves the lone
+/// monster's plain name and letters the newcomer, whose own split then counts
+/// on from it; a Clone leaves both halves reading the same; seat 4 is never
+/// lettered (`FUN_80054CB0`, `FUN_801F78B8`).
+#[test]
+fn a_split_seat_is_named_as_the_installer_names_it_mid_action() {
+    use legaia_engine_battle::monster_catalog::MonsterDef;
+    use legaia_engine_battle_vm::battle_action::SplitName::{self, *};
+    use legaia_engine_core::world::{Actor, World};
+    let names = |seats: &[SplitName]| -> Vec<String> {
+        let mut w = World::new();
+        w.actors.resize_with(8, Actor::default);
+        w.party.party_count = 1;
+        w.tables
+            .monster_catalog
+            .insert(MonsterDef::new(7, "Slime", 40, 5));
+        for (a, &split) in w.actors[1..].iter_mut().zip(seats) {
+            a.battle.max_hp = 40;
+            a.battle_monster_id = Some(7);
+            a.battle.split_name = split;
+        }
+        (0..seats.len() as u8)
+            .map(|i| monster_name(&w, 1 + i))
+            .collect()
+    };
+    assert_eq!(names(&[Formation, Formation]), ["Slime A", "Slime B"]);
+    assert_eq!(
+        names(&[Formation, Divided, Divided]),
+        ["Slime", "Slime B", "Slime C"]
+    );
+    assert_eq!(
+        names(&[Formation, Formation, Divided]),
+        ["Slime A", "Slime B", "Slime C"]
+    );
+    assert_eq!(names(&[Formation, Cloned]), ["Slime", "Slime"]);
+    assert_eq!(
+        names(&[Formation, Divided, Divided, Divided, Divided])[4],
+        "Slime"
     );
 }

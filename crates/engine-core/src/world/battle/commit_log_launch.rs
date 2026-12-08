@@ -27,6 +27,9 @@ use super::*;
 /// Placement record 7 - the active-actor readout bar.
 const READOUT_BAR_ELEMENT: u8 = 7;
 
+/// Placement record 76 - the name label under an action.
+const MOVE_NAME_ELEMENT: u8 = 0x4C;
+
 /// Placement record 6 - the first roster panel; the teardown's close of it
 /// drags `0x4E` / `0x4F` with it (`0x801E6194..0x801E61B0`).
 const ROSTER_PANEL_ELEMENT: u8 = 6;
@@ -65,6 +68,7 @@ impl World {
             self.battle.target_plate_cleared = false;
             self.battle.action_hud_wiped = false;
             self.battle.counter_hud = None;
+            self.battle.item_move_label = None;
             // A module's panel raise belongs to the action that made it.
             self.battle.action_panels_glide = None;
             // The seed's own record-7 open (`0x801E2F24..0x801E2F44`): the
@@ -82,6 +86,15 @@ impl World {
             // arm (`0x801E4054..0x801E405C`). Records `0x4E` / `0x4F` follow
             // on the same pass and ride the one glide.
             self.battle.action_panels_glide = Some(LogLaunch::new(false));
+        } else if element == MOVE_NAME_ELEMENT {
+            self.battle.item_move_label = self
+                .actors
+                .get(usize::from(self.battle_ctx.active_actor))
+                .filter(|a| {
+                    a.battle.action_category
+                        == legaia_engine_battle_vm::battle_action::ActionCategory::Item.as_byte()
+                })
+                .map(|a| a.battle.params[0]);
         } else if element == READOUT_BAR_ELEMENT {
             self.battle.readout_bar_glide = Some(LogLaunch::new(false));
         } else if element == legaia_engine_battle_vm::battle_action::SPIRIT_AP_BAR_ELEMENT {
@@ -115,7 +128,7 @@ impl World {
     /// launch; a launch already under way belongs to an earlier action.
     ///
     /// PORT: FUN_801E295C (`0x801E6178..0x801E6204`, the closing half)
-    fn note_action_hud_close(&mut self, element: u8) {
+    pub(in crate::world) fn note_action_hud_close(&mut self, element: u8) {
         use legaia_engine_battle_loop::battle_state::ActionHudClose;
         use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
         use legaia_engine_battle_vm::battle_cue_group::HUD_CASTER_BANNER;

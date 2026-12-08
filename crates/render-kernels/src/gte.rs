@@ -56,6 +56,9 @@ pub use camera::*;
 mod field_view;
 pub use field_view::*;
 
+mod draw_matrix;
+pub use draw_matrix::*;
+
 mod actor_pose;
 pub use actor_pose::*;
 

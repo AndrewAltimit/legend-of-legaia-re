@@ -233,6 +233,13 @@ impl PlayWindowApp {
                 _ if focused && !value.is_empty() => format!("< {value} >"),
                 _ => value,
             };
+            if focused {
+                self.panel_value_w.set(if shown.starts_with('<') {
+                    width(&shown)
+                } else {
+                    0
+                });
+            }
             put(&mut out, &shown, (right - width(&shown), y - 2), ink);
             y += ROW_H;
         }

@@ -298,6 +298,7 @@ impl World {
         caster_slot: u8,
         split: &legaia_engine_cast::cast_arm_ticks::GlareDivideSplit,
     ) -> bool {
+        use legaia_engine_battle_vm::battle_action::SplitName;
         use legaia_engine_cast::cast_arm_ticks::{
             SPLIT_CLONE_ACTION, SPLIT_CLONE_CATEGORY, SPLIT_CLONE_COLOUR, SPLIT_WEAK_AGL,
             SplitWeakened,
@@ -339,6 +340,17 @@ impl World {
         // record until this pass's write-back) does not carry over.
         clone.battle.render_flag = 0;
         clone.battle.render_color = SPLIT_CLONE_COLOUR;
+        // Nothing writes the fresh seat's tint weight `+0x0C`, so the white
+        // word tints nothing: Jette's clone stands in the dimmed stage light
+        // from its first frame beside a caster lit at full weight.
+        clone.battle.render_blend = 0;
+        clone.battle.impact_state = 0;
+        // Only `0xAE` throws the coin, behind the branch that also cuts the
+        // newcomer's name back (`bne v1,v0` at `0x801F80F4`).
+        clone.battle.split_name = match split.weakened {
+            Some(_) => SplitName::Cloned,
+            None => SplitName::Divided,
+        };
         clone.battle.init_key = 0;
         clone.battle.action_category = SPLIT_CLONE_CATEGORY;
         if let Some(p) = clone.battle.params.first_mut() {
@@ -354,15 +366,8 @@ impl World {
         // did to the caster - spent MP, stat changes, the ailment word
         // `+0x16E` - reaches the newcomer. The engine keeps the caster's
         // display state (mesh, node, clips) and resets the simulation half:
-        // the stat pairs the cast views write, the flag word, the seat's
-        // tracked statuses, then the record's block through the same seat
-        // seed battle entry runs.
-        clone.battle.atk_working = 0;
-        clone.battle.atk_base = 0;
-        clone.battle.spd = 0;
-        clone.battle.spd_base = 0;
-        clone.battle.intel = 0;
-        clone.battle.intel_base = 0;
+        // the flag word, the seat's tracked statuses, then the record's block
+        // through the same seat seed battle entry runs.
         clone.battle.field_flags = 0;
         let monster_id = clone.battle_monster_id;
         self.actors[seat] = clone;
@@ -390,7 +395,7 @@ impl World {
         if split.weakened == Some(SplitWeakened::Clone) {
             a.battle.hp = 1;
             a.battle.mp = 0;
-            a.battle.atk_working = 1;
+            self.battle.attack[seat] = 1;
             a.battle.agl = SPLIT_WEAK_AGL;
             a.battle.agl_base = SPLIT_WEAK_AGL;
         }
@@ -404,30 +409,17 @@ impl World {
         true
     }
 
-    /// The three accessory ids PROT 0955's Void Accessories rolls between -
-    /// `record[+0x19B + slot]` for the character seated at `slot`.
-    pub(in crate::world::battle::cast_band) fn cast_victim_accessories(&self, slot: u8) -> [u8; 3] {
-        let mut out = [0u8; 3];
-        let Some(rec) = self
-            .party
+    /// The accessory ids PROT 0955's Void Accessories rolls between -
+    /// `record[+0x19B + slot]` for the character seated at `slot`, over the
+    /// run's open slots (three in the original game).
+    pub(in crate::world::battle::cast_band) fn cast_victim_accessories(&self, slot: u8) -> Vec<u8> {
+        self.party
             .roster
             .members
             .get(self.party_roster_slot(slot as usize))
-        else {
-            return out;
-        };
-        // `+0x196` is equipment slot 0, so `+0x19B` - the module's
-        // `+ 0x75E + 5` - is index 5, and the three accessory slots are
-        // 5, 6, 7 (`legaia_save::character::EquipmentSlots`).
-        let eq = rec.equipment();
-        for (i, o) in out.iter_mut().enumerate() {
-            *o = eq
-                .slots
-                .get(ACCESSORY_EQUIP_SLOT_0 + i)
-                .copied()
-                .unwrap_or(0);
-        }
-        out
+            .map_or([0; legaia_save::MAX_ACCESSORY_SLOTS], |r| r.accessories())
+            [..self.accessory_slots()]
+            .to_vec()
     }
 
     /// Apply one enemy-cast hit through retail's **safe** applier - the hit

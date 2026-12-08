@@ -67,6 +67,16 @@ pub fn shade_lit_rows(
     }
 }
 
+/// Mark every lit-row vertex ([`legaia_tmd::mesh::TSB_LIT_ROW_BIT`]) of a mesh
+/// [`shade_lit_rows`] has shaded.
+pub fn tag_lit_rows(cba_tsb: &mut [[u16; 2]], lit: &[Option<LitVertex>]) {
+    for (ct, v) in cba_tsb.iter_mut().zip(lit) {
+        if v.is_some() {
+            ct[1] |= legaia_tmd::mesh::TSB_LIT_ROW_BIT;
+        }
+    }
+}
+
 /// [`shade_lit_rows`] for a hybrid mesh's `[r, g, b, flag]` side stream
 /// (`legaia_engine_scene::scene_assembly::build_hybrid_env_mesh`): the textured half
 /// leads it, one entry per lit-mask vertex, and its RGB is the same packet

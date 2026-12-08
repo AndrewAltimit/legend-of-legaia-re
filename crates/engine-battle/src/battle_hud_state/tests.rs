@@ -867,20 +867,15 @@ fn a_let_go_cluster_opens_the_battle_frame_after_the_release() {
 }
 
 #[test]
-fn a_cast_hit_opens_the_cluster_two_battle_frames_after_it_lands() {
+fn a_cast_hit_opens_the_cluster_on_the_next_battle_frame() {
     let mut h = BattleHud::default();
     h.arm_combo(Some(ComboStyle::Damage), 3);
     h.push_damage(4, 35);
     h.release_cast_open(20);
     assert!(h.combo.unwrap().hidden, "the hit's own frame");
     h.release_cast_open(21);
-    assert!(
-        h.combo.unwrap().hidden,
-        "the readout pass answers next pass"
-    );
-    h.release_cast_open(22);
     let c = h.combo.unwrap();
-    assert!(!c.hidden, "the record glides from the pass after");
+    assert!(!c.hidden, "the readout pass answers next pass");
     assert_eq!((c.age, c.total), (0, 35));
     // A second hit leaves the cluster up where it stands until its own open
     // restarts the slide.
@@ -890,7 +885,7 @@ fn a_cast_hit_opens_the_cluster_two_battle_frames_after_it_lands() {
     let c = h.combo.unwrap();
     assert!(!c.hidden);
     assert_eq!((c.age, c.total), (5, 55));
-    h.release_cast_open(25);
+    h.release_cast_open(24);
     assert_eq!(h.combo.unwrap().age, 0);
 }
 
@@ -958,4 +953,25 @@ fn the_combo_cluster_slides_by_the_frame_step_once_a_pass() {
         ]
     );
     assert!(h.combo.unwrap().settled());
+}
+
+/// A film's gate stands the numerals on the captured ring: oldest first, each
+/// on its own timer, with the replay's own gone.
+#[test]
+fn a_seated_popup_ring_replaces_the_replays_numerals() {
+    let mut hud = BattleHud::new();
+    hud.push_damage(0, 9);
+    hud.seat_popup_ring(&[(3, 346, 608 - 48), (3, 464, 144)], 3, 77);
+    let drawn: Vec<_> = hud
+        .popups
+        .iter()
+        .map(|p| (p.slot, p.amount, p.timer))
+        .collect();
+    assert_eq!(drawn, [(3, 346, 560), (3, 464, 144)]);
+    assert_eq!(hud.popups_seated_on, Some(77));
+    assert_eq!(hud.popups[1].drawn_age(), Some((6, 3)));
+    hud.tick_frame(Some(3));
+    assert_eq!(hud.popups[1].timer, 192);
+    hud.tick_frame(Some(3));
+    assert_eq!(hud.popups.len(), 1, "the older one's draw retired it");
 }

@@ -88,6 +88,7 @@ impl SceneHost {
             pending_bgm_install: None,
             bgm_latched: None,
             bgm_door_close: None,
+            bgm_battle_return: None,
             bgm_ending_source: false,
         }
     }

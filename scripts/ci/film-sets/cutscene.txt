@@ -1,0 +1,70 @@
+# The cutscene film set (scripts/ci/cutscene-films.py): scripted beats that stage the camera,
+# each recorded from a retail library state of its scene. The film stands the player on the
+# beat's walk-on tile on vsync 30, on both sides, and pages every box sixteen vsyncs after its
+# pager settles; nothing else is written, so the record opens through its own trigger and its
+# own flag gates. Each line: the film's name (scene, partition, record), its state, its length
+# in vsyncs, the tile's world X and Z, and the record's flat index. Retail states only (no
+# `resident_patch` state). See docs/tooling/walk-film.md, "Cutscene films".
+bubu1_p2_1 bubu1_field_door_hop 1125 9024 1984 85
+bubu2_p2_2 bubu2_field_door_hop 8000 8896 3520 30
+bylon_p2_17 bylon_field_door_hop 6487 12992 4544 108
+chitei2_p2_13 chitei2_field_card_boot 6328 2240 11456 92
+conc2_p2_11 conc2_field_route_walk 5970 11072 6848 107
+conc2_p2_12 conc2_field_route_walk 3077 13760 4416 108
+conc2_p2_13 conc2_field_route_walk 6632 5440 13632 109
+conc2_p2_19 conc2_field_route_walk 6053 15168 14784 115
+conc2_p2_9 conc2_field_route_walk 1080 5184 2240 105
+conc3_p2_12 conc3_field_inn_night 975 4032 1984 92
+conc3_p2_9 conc3_field_inn_night 980 3008 2112 89
+conc_p2_12 conc_field_card_boot 975 4032 1984 114
+conc_p2_16 conc_field_card_boot 1000 3520 1984 118
+deroa_p2_9 deroa_field_route_walk 8000 704 15424 43
+dohaty_p2_10 dohaty_field_card_walk 2540 3008 6592 49
+dohaty_p2_9 dohaty_field_card_walk 1202 3008 5440 48
+dolk_p2_9 drake_castle_to_worldmap 4470 4416 704 76
+doman_p2_1 doman_field_card_boot 1170 9152 11584 47
+doman_p2_7 doman_field_card_boot 1517 5440 10688 53
+garmel_p2_0 garmel_field_card_boot 860 14656 8000 51
+jiji_p2_10 jiji_field_door_hop 1220 9024 9024 41
+jiji_p2_7 jiji_field_door_hop 2846 8640 12224 38
+jouinb_p2_6 jouinb_field_door_hop 1052 1216 4288 32
+jouinb_p2_7 jouinb_field_door_hop 1015 3520 8384 33
+jouinb_p2_8 jouinb_field_door_hop 1490 13888 14272 34
+jouind_p2_4 jouind_field_card_boot 3410 1344 12608 30
+koin1b_p2_5 koin1b_field_route_walk 8000 4544 960 43
+kor5_p2_3 kor5_field_card_boot 6686 4160 5568 40
+kor_p2_8 kor_field_route_walk 2558 3008 832 59
+korb3_p2_2 korb3_field_walk 5692 4800 2880 41
+nilboa_p2_0 nilboa_field_door_hop 3516 9152 2112 78
+nilboa_p2_1 nilboa_field_door_hop 2275 12608 12736 79
+nilboa_p2_11 nilboa_field_door_hop 7397 12096 12992 89
+nilboa_p2_2 nilboa_field_door_hop 2075 10432 14912 80
+nilboa_p2_20 nilboa_field_door_hop 998 12864 14016 98
+nilboa_p2_33 nilboa_field_door_hop 3627 2112 7616 111
+noaru_p2_29 noaru_field_card_walk 3061 12224 2112 55
+noaru_p2_30 noaru_field_card_walk 4815 12224 6208 56
+noaru_p2_31 noaru_field_card_walk 8000 12224 7104 57
+rayman_p2_14 rayman_field_door_hop 1086 14784 1344 119
+retock_p2_17 retock_field_card_boot 1460 5568 1472 102
+retona_p2_10 retona_field_card_boot 1318 9024 10176 33
+ropeway_p2_31 ropeway_field_route_walk 3970 5184 1984 115
+taiku_p2_13 taiku_field_card_walk 1122 1088 1088 83
+taiku_p2_18 taiku_field_card_walk 2667 1344 1344 88
+taiku_p2_24 taiku_field_card_walk 4848 6976 2368 94
+teien_p2_1 teien_field_run 1875 5568 5952 15
+town01_p2_20 town01_field_card_boot 2641 11840 8000 109
+town01_p2_4 first_town_interactive 3002 2880 3392 93
+town0b_p2_19 town0b_field_door_hop 3470 3648 12608 114
+town0b_p2_28 town0b_field_door_hop 1405 4160 10560 123
+town0e_p2_6 town0e_epilogue_vahn_alone 1486 3136 6208 47
+tunnelc_p2_14 tunnelc_field_route_walk 2483 3008 6592 40
+tunnelc_p2_5 tunnelc_field_route_walk 1248 7104 2240 31
+tunnelc_p2_6 tunnelc_field_route_walk 2593 2880 6336 32
+uru_p2_29 uru_field_run 3703 14272 4544 77
+uru_p2_30 uru_field_run 2200 14272 6720 78
+uru_p2_31 uru_field_run 3160 10432 12736 79
+uru_p2_32 uru_field_run 2170 10304 14912 80
+uru_p2_33 uru_field_run 3066 1472 12608 81
+uru_p2_34 uru_field_run 2337 1344 14784 82
+urudre1_p2_1 urudre1_house_free 4993 12480 1344 42
+urudre1_p2_2 urudre1_house_free 1640 4544 3008 43

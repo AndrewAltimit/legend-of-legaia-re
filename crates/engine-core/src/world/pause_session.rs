@@ -228,7 +228,7 @@ impl World {
             }
             PauseSessionStage::Art(mut actor) => {
                 if let Some(y) = self.player_world_y() {
-                    actor.player_y = y;
+                    actor.player_y = self.overworld_lift_footing(y, frame_delta);
                 }
                 let effect_busy = self.system_flag_test(u16::from(
                     legaia_engine_field::field_actor_program::FLAG_PLAYER_BUSY,
@@ -287,6 +287,50 @@ impl World {
                 }
             }
         }
+    }
+
+    /// The player's Y as Rula's lift finds it on the overworld. The player's
+    /// own tick leads the frame, and its settle (`FUN_801D1BA0`) glides `+0x16`
+    /// back toward the ground by `12` a vsync ahead of the lift's subtraction,
+    /// so the player hangs a step off the ground until the lift outruns the
+    /// glide: filmed on `map03`, `136` vsyncs to the art's end where the
+    /// lift alone takes about `100`. The port's overworld walk snaps to its
+    /// footing and has no settle to run; a town's does, in its own tick.
+    ///
+    /// With the port's load pauses skipped the art keeps the shorter lift.
+    // REF: FUN_801D1BA0 (`0x801D1C30..0x801D1C68`), FUN_801EE328
+    fn overworld_lift_footing(&self, y: i16, frame_step: u8) -> i16 {
+        use legaia_engine_field::field_player_clip as clip;
+        if self.mode != legaia_engine_mode::mode::SceneMode::WorldMap
+            || self.toggles.skip_load_holds
+        {
+            return y;
+        }
+        let Some(a) = self
+            .player_actor_slot
+            .and_then(|slot| self.actors.get(slot as usize))
+        else {
+            return y;
+        };
+        let (x, z) = (
+            i32::from(a.move_state.world_x),
+            i32::from(a.move_state.world_z),
+        );
+        clip::settle_head(
+            &clip::SettleInputs {
+                flags: a.move_state.flags & !clip::SETTLE_MIRROR_FLAG,
+                word_9e: clip::SETTLE_GROUNDED,
+                y,
+                mirror: 0,
+                bind_block: false,
+                frame_step: frame_step.max(1),
+                warp_timer: 0,
+                warp_hold: 0,
+                step_delta: (0, 0),
+            },
+            || self.sample_field_floor_height(x, z),
+        )
+        .y
     }
 
     fn player_world_y(&self) -> Option<i16> {

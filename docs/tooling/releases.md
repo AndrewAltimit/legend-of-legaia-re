@@ -25,6 +25,9 @@ That is the whole procedure. The workflow runs the test gate, builds each
 target, and creates the release for the tag if it does not already exist,
 attaching the archives to it.
 
+The release's notes are written from its PR bodies, for players rather than
+reviewers: [`release-notes.md`](release-notes.md) is the guideline.
+
 The workflow has four jobs:
 
 | Job | Runner | Does |

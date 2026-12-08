@@ -25,6 +25,11 @@ from ui_host_drift.roots import REPO
 # the env name on both sides.
 DIAG_GATES: list[dict[str, object]] = [
     {
+        "env": "LEGAIA_DIAG_INFLIGHT_CATEGORY",
+        "additive": False,
+        "note": "cast-sequence oracle: the seeded action is an item or the Spirit turn instead of a spell; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_S5_BOXLEAN",
         "additive": False,
         "note": "full-game ladder: prints each box-talk lean step of the pad hand; draws nothing",
@@ -112,6 +117,9 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_BEGIN", "additive": False, "note": "start the LEGAIA_DIAG_CAST_SEQ recording on the capture's own gate instead of on cast begin; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT_POSE", "additive": False, "note": "the LEGAIA_DIAG_CAST_SEQ child stands on retail's pose at cast begin; capture seating, draws nothing of its own"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_EVERY", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ frame cadence; draws nothing"},
+    {"env": "LEGAIA_DIAG_CAST_SEQ_AMBIENT", "additive": False, "note": "the LEGAIA_* names a film's child inherited from the shell, written to its config.txt for the strict score's configuration check; draws nothing"},
+    {"env": "LEGAIA_DIAG_CAST_SEQ_OVERRIDES", "additive": False, "note": "the --engine-env settings a film's child ran with, written to its config.txt for the strict score's configuration check; draws nothing"},
+    {"env": "LEGAIA_DIAG_FISHING_SWELL", "additive": False, "note": "retail-compare minigame child: stand the pond swell's angle on the state's frame clock; draws nothing of its own"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_MAX", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ frame cap; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_BODIES", "additive": False, "note": "beside LEGAIA_DIAG_CAST_SEQ, write every battle body a tick (drawn, triangles, position) to bodies.csv; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_PARTS", "additive": False, "note": "beside LEGAIA_DIAG_CAST_SEQ, write every live part of the cast scene to parts.csv; draws nothing"},
@@ -133,8 +141,12 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_END_XP", "additive": False, "note": "end film harness seat: stand roster slots one experience point short of a level at the Done band; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV", "additive": False, "note": "record the capture child's mix from its gate on to a WAV for the real-PCM cast channel (and the applied audio level beside it); draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_ARM", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: `state,phase,word` the summon band instant the recording opens on; draws nothing"},
+    {"env": "LEGAIA_DIAG_AUDIO_WAV_LAG", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: vsyncs from the still's gate (the displayed frame) to the state's own pass; draws nothing"},
+    {"env": "LEGAIA_DIAG_AUDIO_WAV_PHASE", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the vsync of its game frame the state stands on; draws nothing"},
+    {"env": "LEGAIA_DIAG_GATE_COST_RING", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the state's frame-cost history, seated at the gate; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_BUS", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: `all` keeps the music bus (default silent); draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_FRESH", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: `1` moves the cue voices sounding at the gate to the silent music bus, for the cast_core channel; draws nothing"},
+    {"env": "LEGAIA_DIAG_GATE_SEEK_LEFT", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: vsyncs the state's CD controller has left of the summon seek in flight, seated at the gate; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_DONE_TAIL", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV ticks past the Done band before it stops; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_SECONDS", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV length cap; draws nothing"},
     {"env": "LEGAIA_DIAG_SFX_LOG", "additive": False, "note": "lane C: write every cue the audio director was handed (`tick,id,kind,mode,menu`), any scene, for filming menu blips against retail's cue ring; draws nothing"},
@@ -146,9 +158,11 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_NO_PRIM_NEAR", "additive": False, "note": "disarm the per-primitive near reject (A/B attribution; the browser never disarms it)"},
     {"env": "LEGAIA_DIAG_NO_GROUND_DROP", "additive": False, "note": "keep the field ground's retail buckets off retail's vantage (A/B attribution; the browser always drops)"},
     {"env": "LEGAIA_DIAG_NO_PRIM_ORDER", "additive": False, "note": "draw the field per pixel instead of at each primitive's link in PSX mode (A/B attribution; the browser always links)"},
+    {"env": "LEGAIA_DIAG_NO_LINK_ENTRIES", "additive": False, "note": "sort a battle's primitives by exact mean instead of by ordering-table entry and link order in PSX mode (A/B attribution; the browser always draws by entry)"},
     {"env": "LEGAIA_DIAG_NOSEMI", "additive": False, "note": "semi-transparent blend off"},
     {"env": "LEGAIA_DIAG_NO_LIT_ROWS", "additive": False, "note": "leave the light-source rows at the neutral texel (A/B attribution; the browser always shades them)"},
     {"env": "LEGAIA_DIAG_IMMEDIATE_PAD", "additive": False, "note": "lane W: the pad reaches the game on its tick under --retail, for one-tick harness press scripts; draws nothing"},
+    {"env": "LEGAIA_DIAG_CAST_PACE", "additive": False, "note": "a --screenshot run takes the cast speed controls off its pad script, for filming them; the page has them on by its option and reads no environment"},
     {"env": "LEGAIA_DIAG_BATTLE_STEP_AT", "additive": False, "note": "lane O: run the fight on frames of a step from a tick, for filming a battle prompt on a retail state's frame grid; draws nothing"},
     {"env": "LEGAIA_DIAG_IMMEDIATE_PAD_UNTIL", "additive": False, "note": "lane C: LEGAIA_DIAG_IMMEDIATE_PAD until this tick, then the retail pad pipeline, for filming a screen a one-tick drive reached (a battle drive lets go there, lane O); draws nothing"},
     {"env": "LEGAIA_DIAG_NO_DECO_CUE", "additive": False, "note": "drop the overworld decoration depth cue (before/after frames)"},
@@ -167,11 +181,6 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_TIMELINE", "additive": False, "note": "narration-timeline log"},
     {"env": "LEGAIA_DIAG_MEI", "additive": False, "note": "test-only NPC-entry log"},
     {
-        "env": "LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI",
-        "additive": False,
-        "note": "battle frame-step experiment: a console's CPU scale over a census-priced pass on a non-PCSX-Redux timing; draws nothing",
-    },
-    {
         "env": "LEGAIA_DIAG_S17_NO_RING_SEAT",
         "additive": False,
         "note": "retail-compare A/B: hold the acting party seat off the ring's displayed pair unless a swing recommitted; draws nothing",
@@ -185,6 +194,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "env": "LEGAIA_DIAG_FILM_APPROACH",
         "additive": False,
         "note": "cast-sequence oracle: stands a --physical film's block-roll approach terms ctx[+0x6D2]/[+0x6D4] on the battle at the capture's gate; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_FILM_TARGET_RING",
+        "additive": False,
+        "note": "cast-sequence oracle: stands the monster picker's recent-target ring 0x8007BDBC a --physical film's state held on the battle at the capture's gate; draws nothing",
     },
     {
         "env": "LEGAIA_DIAG_S12_NO_WALKER_TASKS",

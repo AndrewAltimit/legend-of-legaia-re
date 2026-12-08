@@ -19,6 +19,13 @@ pub struct Baseline {
     /// takes them in.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub patched_states: BTreeMap<String, BTreeMap<String, f64>>,
+    /// Label -> the fraction of identical pixels
+    /// ([`ImageScore::exact`]) of each retail-disc still: the strict ratchet
+    /// beside the `image` channel, which saturates long before two frames are
+    /// the same picture. Checked with [`PIXEL_RATCHET_MARGIN`]; a file without
+    /// the list checks nothing.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pixels: BTreeMap<String, f64>,
     /// Label -> class, for the non-seeded states too (a class change is
     /// itself worth a review).
     pub classes: BTreeMap<String, StateClass>,
@@ -91,6 +98,33 @@ impl SmokeFrame {
 /// Slack for float round-trips through the JSON baseline.
 pub(super) const RATCHET_EPS: f64 = 0.0005;
 
+/// How far a still's identical-pixel fraction may fall before the ratchet
+/// reads it as a drop: 143 pixels of the frame's 71 680. One binary draws one
+/// frame byte for byte, so this is no measurement noise; it is the room a
+/// rebuilt shader or another driver takes in float ties (a texel boundary or
+/// an edge that lies exactly on a sample point), and the size of a change
+/// nobody could point at. Anything wider is a primitive, a texel law or a pose.
+///
+/// It does not apply to a still that has reached `1`: every pixel is retail's
+/// there, so one that is not has a cause, and the still has to keep them all
+/// ([`pixels_fell`]).
+pub const PIXEL_RATCHET_MARGIN: f64 = 0.002;
+
+/// Whether a still's identical pixels fell from `want` to `got` by more than
+/// the ratchet lets through: past the margin, or at all from identical.
+fn pixels_fell(want: f64, got: f64) -> bool {
+    got + PIXEL_RATCHET_MARGIN < want || (want == 1.0 && got < 1.0)
+}
+
+/// A still's identical-pixel fraction as the ratchet holds it, `None` when the
+/// frame was not scored. `1` is every pixel: a frame a pixel short rounds down.
+fn ratcheted_pixels(r: &StateReport) -> Option<f64> {
+    let img = r.image.as_ref().filter(|_| !r.frame_failed())?;
+    r.channels.contains_key("image").then_some(())?;
+    let v = (img.exact * 10_000.0).round() / 10_000.0;
+    Some(if img.exact < 1.0 { v.min(0.9999) } else { v })
+}
+
 impl StateReport {
     /// The state seeded, but its frame could not be produced (the play window
     /// would not open, the device was lost, no screenshot was written). That
@@ -116,6 +150,9 @@ impl Baseline {
             if !r.channels.is_empty() && r.resident_disc_missing.is_none() {
                 b.list_mut(r.resident_patch.is_some())
                     .insert(r.label.clone(), r.channels.clone());
+                if let (None, Some(v)) = (&r.resident_patch, ratcheted_pixels(r)) {
+                    b.pixels.insert(r.label.clone(), v);
+                }
             }
         }
         b
@@ -138,6 +175,14 @@ impl Baseline {
         let Some(mut out) = prior else { return self };
         out.settle_ticks = self.settle_ticks;
         out.classes.extend(self.classes);
+        // A fall inside the margin is not a change, so it does not lower the
+        // row: a run of them would walk the ratchet down unseen.
+        for (label, now) in self.pixels {
+            let row = out.pixels.entry(label).or_insert(now);
+            if now > *row || pixels_fell(*row, now) {
+                *row = now;
+            }
+        }
         let measured = self
             .states
             .into_iter()
@@ -185,7 +230,28 @@ impl Baseline {
     /// failure otherwise. A patched-disc state never fails the ratchet -
     /// see [`Self::patched_drift`].
     pub fn regressions(&self, reports: &[StateReport], allow_unmeasured: &[&str]) -> Vec<String> {
-        self.drops(reports, allow_unmeasured, false)
+        let mut out = self.drops(reports, allow_unmeasured, false);
+        out.extend(self.pixel_drops(reports));
+        out
+    }
+
+    /// The stills whose identical pixels fell by more than
+    /// [`PIXEL_RATCHET_MARGIN`], or that were identical and are not. A still this run did not score is left to
+    /// the `image` channel's own "not measured".
+    pub fn pixel_drops(&self, reports: &[StateReport]) -> Vec<String> {
+        reports
+            .iter()
+            .filter(|r| r.resident_patch.is_none() && r.resident_disc_missing.is_none())
+            .filter_map(|r| {
+                let (&want, got) = (self.pixels.get(&r.label)?, ratcheted_pixels(r)?);
+                pixels_fell(want, got).then(|| {
+                    format!(
+                        "{}.pixels: {got:.4} < baseline {want:.4} (margin {PIXEL_RATCHET_MARGIN})",
+                        r.label
+                    )
+                })
+            })
+            .collect()
     }
 
     /// The same drops on the states made on a patched disc
@@ -331,6 +397,52 @@ impl Baseline {
     }
 }
 
+/// The strict pixel scores per class and capturing emulator, over the
+/// retail-disc stills. The two emulators rasterise by different rules, so
+/// they are never averaged together.
+fn pixel_table(reports: &[StateReport]) -> String {
+    use std::fmt::Write as _;
+    let mut groups: BTreeMap<(String, &str), Vec<(f64, f64)>> = BTreeMap::new();
+    for r in reports.iter().filter(|r| r.resident_patch.is_none()) {
+        if let (Some(img), Some(_)) = (&r.image, ratcheted_pixels(r)) {
+            groups
+                .entry((format!("{:?}", r.class), r.emulator.as_str()))
+                .or_default()
+                .push((img.exact, img.exact_step));
+        }
+    }
+    let mut s = String::new();
+    if groups.is_empty() {
+        return s;
+    }
+    let _ = writeln!(s, "\n## Identical pixels (retail-disc stills)\n");
+    let _ = writeln!(
+        s,
+        "`image` 1.000 means the same scene in the same place, not the same picture. \
+         This is the share of pixels whose 15-bit colour is retail's.\n"
+    );
+    let _ = writeln!(
+        s,
+        "| class | capture | stills | mean | median | lowest | within one step, mean | whole frame identical |\n\
+         |---|---|---|---|---|---|---|---|"
+    );
+    for ((class, emulator), mut v) in groups {
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let n = v.len();
+        let mean = |f: fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>() / n as f64;
+        let _ = writeln!(
+            s,
+            "| {class} | {emulator} | {n} | {:.4} | {:.4} | {:.4} | {:.4} | {} |",
+            mean(|p| p.0),
+            v[n / 2].0,
+            v[0].0,
+            mean(|p| p.1),
+            v.iter().filter(|p| p.0 >= 1.0).count()
+        );
+    }
+    s
+}
+
 /// Render the human report as markdown.
 pub fn markdown_report(reports: &[StateReport], summary: &CorpusSummary) -> String {
     use std::fmt::Write as _;
@@ -380,6 +492,7 @@ pub fn markdown_report(reports: &[StateReport], summary: &CorpusSummary) -> Stri
             }
         }
     }
+    s.push_str(&pixel_table(reports));
     let _ = writeln!(s, "\n## Classes\n");
     for (k, v) in &summary.classes {
         let _ = writeln!(s, "- {k}: {v}");

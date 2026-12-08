@@ -4,7 +4,6 @@
 //! the draws it takes, the lingering latch and the Auto strings a new Rot empties.
 
 use crate::common::{Rng, disc, scus_cpu};
-use legaia_engine_battle::battle_events::BattleHitFx;
 use legaia_engine_core::world::World;
 use legaia_save::Party;
 use psx_retail_exec::{RA, RETURN_SENTINEL, Stop, V0};
@@ -129,15 +128,8 @@ fn an_enemy_specials_impact_lands_what_retail_lands() {
             r.raw[0x1A7] = 0x41;
             r.raw[0x1B7] = 0x42;
         }
-        w.battle.hit_fx.clear();
-        w.battle.hit_fx.push(BattleHitFx {
-            target_slot: target,
-            amount: 1,
-            is_heal: false,
-            is_crit: false,
-        });
         w.rng_state = seed;
-        w.apply_enemy_move_status(4, id, 0);
+        w.apply_enemy_move_status(4, id, &[target]);
         let port = (
             w.raw_status_word(target),
             retail.1,

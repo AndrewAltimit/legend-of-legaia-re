@@ -259,9 +259,23 @@ impl Renderer {
                 v.flags |= rule_bits;
             }
         }
+        use legaia_render_kernels::screen_prim::{QuadPacket, quad_packet};
+        let mut packets: Vec<QuadPacket> = Vec::new();
         if snap >= 1.5 {
-            let (dx, dy) = (1.0 / w as f32, 1.0 / h as f32);
+            // The quad's packet, for the fragment's integer interpolation.
+            // The biases below serve a quad that has none.
+            if self.target_size() == (w, h) {
+                packets.extend(geo.vertices.chunks(4).map(|q| quad_packet(q, w, h)));
+            }
             let pcsx = snap >= 2.5;
+            // The sample point of `psx_native_centre_rule`: the console's
+            // integer point, or the PCSX-Redux span's.
+            let dx = if pcsx {
+                -(1.0 - 2.0 / 256.0) / w as f32
+            } else {
+                1.0 / w as f32
+            };
+            let dy = 1.0 / h as f32;
             for quad in geo.vertices.chunks_mut(4) {
                 let flags = quad[0].flags;
                 let bias = if !pcsx {
@@ -303,7 +317,7 @@ impl Renderer {
             *self.screen_overlay_vbuf.borrow_mut() =
                 self.device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("screen overlay vertex buffer (resized)"),
-                    size: (cap as u64) * legaia_render_kernels::screen_prim::SCREEN_VERTEX_STRIDE,
+                    size: (cap as u64) * OVERLAY_VERTEX_STRIDE,
                     usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
                 });
@@ -323,7 +337,7 @@ impl Renderer {
         let vbuf_borrow = self.screen_overlay_vbuf.borrow();
         let ibuf_borrow = self.screen_overlay_ibuf.borrow();
         self.queue
-            .write_buffer(&vbuf_borrow, 0, bytemuck::cast_slice(&geo.vertices));
+            .write_buffer(&vbuf_borrow, 0, &overlay_vertices(&geo.vertices, &packets));
         self.queue
             .write_buffer(&ibuf_borrow, 0, bytemuck::cast_slice(&geo.indices));
     }
@@ -372,7 +386,7 @@ impl Renderer {
         self.queue.write_buffer(
             &self.viewport_fill_vbuf,
             0,
-            bytemuck::cast_slice(&geo.vertices),
+            &overlay_vertices(&geo.vertices, &[]),
         );
         self.queue.write_buffer(
             &self.viewport_fill_ibuf,
@@ -399,7 +413,9 @@ impl Renderer {
         rp.set_bind_group(0, &overlay.atlas.bind_group, &[]);
         for (start, n, abr) in OverlayBlendSpan::segments(overlay.blend, count) {
             match abr {
-                None => rp.set_pipeline(&self.text_pipeline[usize::from(self.ui_psx_tint.get())]),
+                None => rp.set_pipeline(
+                    &self.text_pipeline[usize::from(self.ui_psx_tint.get())][self.psx_blend_rule()],
+                ),
                 Some(mode) => {
                     rp.set_blend_constant(self.mode0_blend_color());
                     rp.set_pipeline(
@@ -550,3 +566,25 @@ impl Renderer {
 /// keeps a texel the walk lands on exactly from reading as the one before
 /// through the host's interpolation.
 const PCSX_TEXEL_NUDGE: f32 = 1.0 / 64.0;
+
+/// Byte stride of the overlay pipelines' vertex: the shared
+/// [`legaia_render_kernels::screen_prim::ScreenVertex`], then its quad's
+/// [`legaia_render_kernels::screen_prim::QuadPacket`].
+pub(crate) const OVERLAY_VERTEX_STRIDE: u64 =
+    legaia_render_kernels::screen_prim::SCREEN_VERTEX_STRIDE
+        + legaia_render_kernels::screen_prim::QUAD_PACKET_STRIDE;
+
+/// The overlay's vertex bytes: each vertex with quad `i / 4`'s packet behind
+/// it, a zero one where `packets` has none.
+pub(crate) fn overlay_vertices(
+    vertices: &[legaia_render_kernels::screen_prim::ScreenVertex],
+    packets: &[legaia_render_kernels::screen_prim::QuadPacket],
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(vertices.len() * OVERLAY_VERTEX_STRIDE as usize);
+    for (i, v) in vertices.iter().enumerate() {
+        let p = packets.get(i / 4).copied().unwrap_or_default();
+        out.extend_from_slice(bytemuck::bytes_of(v));
+        out.extend_from_slice(bytemuck::bytes_of(&p));
+    }
+    out
+}

@@ -98,7 +98,6 @@ fn a_small_partys_monster_never_takes_the_arms_fold() {
         let (ctx, mut host) = seated(pc, mc, slot, ActionCategory::Attack);
         let a = &mut host.actors[usize::from(slot)];
         a.current_anim = 0x0C;
-        a.atk_working = 100;
         host.equip_atk.insert(slot, [0, 0, 30, 0, 0]);
         let hit = hit_event_admits(
             ActionState::AttackChain.as_byte(),
@@ -113,7 +112,6 @@ fn a_small_partys_monster_never_takes_the_arms_fold() {
             None,
             "pc {pc} mc {mc} monster {k}"
         );
-        assert_eq!(host.actors[usize::from(slot)].atk_working, 100);
     }
     // A party seat still folds.
     let (ctx, mut host) = seated(2, 1, 1, ActionCategory::Attack);

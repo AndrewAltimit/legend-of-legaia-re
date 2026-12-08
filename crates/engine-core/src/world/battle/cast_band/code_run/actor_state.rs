@@ -51,6 +51,7 @@ impl World {
             param(0x1F2),
             0,
         ]);
+        let stats = self.seat_stats(slot);
         CastActorState {
             // `+0x0C` is the tint blend the tint pass `FUN_8004A908` weights
             // the colour word by (`render_blend`): a module's `0x1000` there
@@ -85,40 +86,19 @@ impl World {
             render_225: a.battle.capture_state,
             anim_rate: a.battle.anim_rate.get(),
             // The whole `+0x158..+0x16A` stat block, five `(working, base)`
-            // pairs, now has a home on the battle actor - so every one of
-            // Melt Spray's ten halfword stores and both of Power Charge's
-            // `+0x15A` stores land instead of stopping at the view. The
-            // defence pair is still kept in the world's per-slot split,
-            // which is where the physical-defence facet reads it.
+            // pairs, off the store the rolls read ([`Self::seat_stats`]).
             agl: a.battle.agl,
             agl_base: a.battle.agl_base,
-            atk: a.battle.atk_working,
-            atk_base: a.battle.atk_base,
-            udf: self.cast_defence_split(slot).0,
-            udf_base: self.cast_defence_split(slot).0,
-            ldf: self.cast_defence_split(slot).1,
-            ldf_base: self.cast_defence_split(slot).1,
-            // SPD and INT live in two places: the actor's own halfwords (new,
-            // so the band's writers have somewhere to land) and the world's
-            // per-slot mirrors, which are what turn order / the escape roll
-            // (`battle_speed`) and the accuracy seed (`battle_accuracy`)
-            // actually read. Seed from the mirror whenever the actor's own
-            // halfword is still zero - `seed_party_battle_stats` fills the
-            // mirrors, not the actor - so a debuff computes on a real number
-            // instead of underflowing zero.
-            spd: nonzero_or(a.battle.spd, self.battle.speed.get(slot as usize).copied()),
-            spd_base: nonzero_or(
-                a.battle.spd_base,
-                self.battle.speed.get(slot as usize).copied(),
-            ),
-            intel: nonzero_or(
-                a.battle.intel,
-                self.battle.accuracy.get(slot as usize).copied(),
-            ),
-            intel_base: nonzero_or(
-                a.battle.intel_base,
-                self.battle.accuracy.get(slot as usize).copied(),
-            ),
+            atk: stats.atk.0,
+            atk_base: stats.atk.1,
+            udf: stats.udf.0,
+            udf_base: stats.udf.1,
+            ldf: stats.ldf.0,
+            ldf_base: stats.ldf.1,
+            spd: stats.spd.0,
+            spd_base: stats.spd.1,
+            intel: stats.int.0,
+            intel_base: stats.int.1,
             spirit_gauge: a.battle.spirit_gauge,
             init_key: a.battle.init_key,
             action_category: a.battle.action_category,
@@ -151,18 +131,6 @@ impl World {
                         in_band && next.is_some_and(|&f| f != 0)
                     }),
         }
-    }
-
-    /// The live UDF / LDF pair for one battle slot, out of the world's own
-    /// per-slot defence split (the same store the physical-defence facet
-    /// reads).
-    pub(in crate::world::battle::cast_band) fn cast_defence_split(&self, slot: u8) -> (u16, u16) {
-        self.battle
-            .defense_split
-            .get(slot as usize)
-            .copied()
-            .flatten()
-            .unwrap_or((0, 0))
     }
 
     /// The monster **record**'s AGL (`+0x0E`) for one battle seat - what
@@ -323,12 +291,6 @@ impl World {
         a.battle.anim_rate = AnimRate(st.anim_rate);
         a.battle.agl = st.agl;
         a.battle.agl_base = st.agl_base;
-        a.battle.atk_working = st.atk;
-        a.battle.atk_base = st.atk_base;
-        a.battle.spd = st.spd;
-        a.battle.spd_base = st.spd_base;
-        a.battle.intel = st.intel;
-        a.battle.intel_base = st.intel_base;
         a.battle.init_key = st.init_key;
         a.battle.spirit_gauge = st.spirit_gauge;
         a.battle.action_category = st.action_category;
@@ -344,20 +306,16 @@ impl World {
         {
             p.set_loop_timer(st.loop_timer);
         }
-        // ...and back into the mirrors the rest of the engine reads, so a
-        // five-stat debuff is visible to turn order and the accuracy seed
-        // rather than only to the next module tick.
-        if let Some(s) = self.battle.speed.get_mut(slot as usize) {
-            *s = st.spd;
-        }
-        if let Some(s) = self.battle.accuracy.get_mut(slot as usize) {
-            *s = st.intel;
-        }
-        if let Some(s) = self.battle.defense_split.get_mut(slot as usize)
-            && s.is_some()
-        {
-            *s = Some((st.udf, st.ldf));
-        }
+        self.store_seat_stats(
+            slot,
+            crate::world::battle::stats::SeatStats {
+                atk: (st.atk, st.atk_base),
+                udf: (st.udf, st.udf_base),
+                ldf: (st.ldf, st.ldf_base),
+                spd: (st.spd, st.spd_base),
+                int: (st.intel, st.intel_base),
+            },
+        );
         if let Some(entry) = reaction {
             self.stage_battle_reaction_entry(slot as usize, entry, st.restage);
         }
@@ -476,5 +434,39 @@ mod tests {
         w.write_cast_view(caster, &v);
         assert_eq!(w.casting.module_bump_commits, 0);
         assert_eq!(w.casting.module_bump_deferred, 1 << caster);
+    }
+}
+
+#[cfg(test)]
+mod seat_stat_tests {
+    use super::*;
+
+    /// A seat has one stat block. Kept twice, a module's pass stored the copy it
+    /// took before an Elixir back over the ramp, and what a module did to ATK
+    /// never reached the damage roll.
+    #[test]
+    fn a_module_pass_keeps_an_elixirs_ramp_and_moves_the_stats_the_rolls_read() {
+        let mut w = World::new();
+        w.spawn_actor(0);
+        w.party.party_count = 1;
+        w.battle.attack[0] = 100;
+        w.battle.speed[0] = 200;
+        w.battle.accuracy[0] = 50;
+        w.battle.defense_split[0] = Some((60, 70));
+        w.battle.sync_battle_stat_bases();
+        let st = w.cast_actor_state(0);
+        w.write_cast_actor_state(0, &st);
+        // The ramp `FUN_800402F4` stores on both halves.
+        (w.battle.speed[0], w.battle.speed_base[0]) = (240, 240);
+        let mut st = w.cast_actor_state(0);
+        assert_eq!((st.spd, st.spd_base), (240, 240));
+        w.write_cast_actor_state(0, &st);
+        assert_eq!((w.battle.speed[0], w.battle.speed_base[0]), (240, 240));
+        // Power Charge's two stores (`+0x158` / `+0x15A`).
+        (st.atk, st.atk_base) = (150, 150);
+        w.write_cast_actor_state(0, &st);
+        assert_eq!((w.battle.attack[0], w.battle.attack_base[0]), (150, 150));
+        assert_eq!(w.battle.defense_split[0], Some((60, 70)));
+        assert_eq!(w.battle.defense_base[0], Some((60, 70)));
     }
 }

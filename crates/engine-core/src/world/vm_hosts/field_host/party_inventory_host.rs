@@ -192,7 +192,7 @@ impl<'a> FieldPartyInventoryHost for FieldHostImpl<'a> {
                 .roster
                 .members
                 .get(usize::from(ch))
-                .is_some_and(|m| m.equipment().slots.contains(&needle))
+                .is_some_and(|m| m.wears(needle))
         })
     }
 

@@ -37,6 +37,11 @@ pub struct SummonScene {
     /// The `frame_delta` the last [`Self::tick`] ran with - the drain a part
     /// [`Self::seat_run`] seats after that tick takes on its first frame.
     pub last_frame_delta: u16,
+    /// An actor that is no part of this scene was linked behind the newest
+    /// part before the coming walk - a screen fade the same arm spawned after
+    /// its records - so that part is not the walk's tail
+    /// ([`ActorState::walk_successor`]). Spent by the next [`Self::tick`].
+    pub tail_followed: bool,
     /// The homing slot whose handle this scene's first part is - the actor
     /// `FUN_801E09F8` stored at `ctx[+0x1018 + slot * 4]` when its flight
     /// spawned it, and drags along the flight while the move-power record's
@@ -113,6 +118,7 @@ impl SummonScene {
             channel_delta: RETAIL_CHANNEL_DELTA,
             retail_wait_drain: false,
             last_frame_delta: RETAIL_CHANNEL_DELTA,
+            tail_followed: false,
             homing_slot: None,
             follow_legs: None,
             diag_hidden: Vec::new(),
@@ -192,8 +198,16 @@ impl SummonScene {
     /// heading `+0x96` (`0x80021D78`), `scale` into `+0x72` (`0x80021DAC`) -
     /// for a scene [`Self::spawn_parts`] seated at zeroed angles and unit
     /// scale.
+    ///
+    /// Such a part stands on the point it was handed and its program moves it
+    /// from there, so it runs the motion block like any seated part: Tough
+    /// Love's heart (record `0x801F626C`, op `0x02`'s `+0x98 = -16 << 3`)
+    /// flies `16` units a vsync at its target, and parked on its spawn point
+    /// it stood behind Noa for the whole art.
     pub fn pose_parts(&mut self, rot: [i16; 3], scale: u16) {
+        let origin = self.origin;
         for part in &mut self.parts {
+            part.origin = Some(origin);
             part.state.render_24 = rot[0];
             part.state.render_26 = rot[1];
             part.state.render_28 = rot[2];
@@ -296,7 +310,7 @@ impl SummonScene {
         }
         // Whether each part has a node still linked behind it as the walk
         // reaches it ([`ActorState::walk_successor`]).
-        let mut behind = false;
+        let mut behind = std::mem::take(&mut self.tail_followed);
         for p in self.parts.iter_mut().rev() {
             p.state.walk_successor = behind;
             behind |= p.walk_linked();
@@ -320,7 +334,9 @@ impl SummonScene {
             let behind = self.parts[i].state.walk_successor;
             self.parts[i].state.walk_successor = true;
             self.parts[i].state.hook_called = false;
+            self.parts[i].state.seat_run = true;
             let seated = self.seat_part(i, host);
+            self.parts[i].state.seat_run = false;
             let seated_behind = seated && self.parts[i].state.hook_called;
             self.parts[i].state.walk_successor = behind || seated_behind;
             self.parts[i].walk_reached = false;
@@ -342,12 +358,30 @@ impl SummonScene {
     pub fn seat_walk<H: MoveHost + ?Sized>(&mut self, host: &mut H) -> Vec<usize> {
         let mut ran = Vec::new();
         for i in 0..self.parts.len() {
-            if self.seat_part(i, host) {
-                if std::mem::take(&mut self.parts[i].walk_reached) {
-                    self.tick_part(i, host, self.last_frame_delta);
-                }
-                ran.push(i);
+            // A seat run's own call seats at the tail behind the part, so the
+            // walk that reaches the part reaches that too.
+            let reached = self.parts[i].walk_reached;
+            let state = &mut self.parts[i].state;
+            let before = (state.walk_successor, state.seat_run, state.hook_called);
+            (state.walk_successor, state.seat_run, state.hook_called) = (reached, reached, false);
+            let seated = self.seat_part(i, host);
+            let state = &mut self.parts[i].state;
+            let called = state.hook_called;
+            state.seat_run = before.1;
+            if !seated {
+                (state.walk_successor, state.hook_called) = (before.0, before.2);
+                continue;
             }
+            // The part's walk step has the call's other seats behind it: PROT
+            // 0959's arm 2 seats the emitter `0x801F8E18` ahead of
+            // `0x801F8E60`, and the ring of rocks the emitter's first step
+            // calls for shows one step along on that frame.
+            let followed = self.parts[i + 1..].iter().any(|p| p.walk_linked());
+            self.parts[i].state.walk_successor = followed || (reached && called);
+            if std::mem::take(&mut self.parts[i].walk_reached) {
+                self.tick_part(i, host, self.last_frame_delta);
+            }
+            ran.push(i);
         }
         ran
     }
@@ -546,7 +580,7 @@ impl SummonScene {
                     shatter: crate::part_shatter::part_shatter_word(s),
                     shatter_row: row_of(s.face_rotation),
                     shatter_sweep: None,
-                    far_arm: s.field_42 != 0,
+                    object_effect_kind: s.field_42,
                 }
             })
             .collect()

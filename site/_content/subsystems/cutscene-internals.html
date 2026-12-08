@@ -116,6 +116,7 @@
   <p><strong>The scene's entry script runs first.</strong> The MAN loader <code>FUN_8003AEB0</code> runs the script's install slice itself (<code>FUN_8003AB2C</code>, which calls the dispatcher directly), before any actor-list pass. So on the arrival frame the entry script's ops land before an arrival record's.</p>
   <p>In <code>town01</code> that order decides the visible tile window. The entry script sets the walking window <code>(-10, -6, 8, 14)</code>, and the opening record then sets <code>(-17, -13, 10, 31)</code>, which keeps the whole village in the establishing pan.</p>
   <p>The engine opens its first tick with that slice, ahead of a record installed at scene entry, and then runs the frame's own system pass, the script's second, as retail's first frame does.</p>
+  <p>With the retail load times on, the slice runs inside the load. The init then reads the track it named and the side-band bank, 55 vsyncs each, so the new scene's music starts 55 vsyncs before its first frame, while the screen is still black.</p>
   <p>A shot crops by the region box its record's player moves latched, even when it aims outside it. The opening's first shot (<code>opdeene</code> <code>P2[18]</code>, focus tile <code>(84, 95)</code>) looks past the box <code>(33, 0)..(73, 67)</code>, so retail draws nothing behind the first lines of the crawl until the next shot re-aims at the player; the engine holds the same black frame instead of drawing the map's far side.</p>
   <table class="layout">
     <thead><tr><th>Field</th><th>Size</th><th>Meaning</th></tr></thead>
@@ -133,6 +134,7 @@
 
   <h3 id="camera">Camera Configure (op <code>0x45</code>)</h3>
   <p>A big-endian 10-bit mask selects which of ten signed-16 parameters follow; each is written to a camera struct at <code>0x801C6EA8</code> and committed by <code>FUN_801DE084</code>, which either snaps (<code>apply == 0</code>, killing any glide in flight) or hands a mover actor ten <code>(start, end)</code> pairs plus one shared progress, duration and curve.</p>
+  <p>APPLY (<code>45 C0 00 00</code>) and the snap zone arms <code>4C 39</code> / <code>4C 3E</code> write the follow shot inside the op, for the player and the region box as they stand there; a shot staged behind one in the same slice holds. Scratchpad bit <code>0x10000</code> (<code>2E 10</code>) lets the follow camera run while a record holds the player (<code>0x801D1704..0x801D1740</code>): <code>conc2</code> <code>P2[13]</code> raises it around a walk, and the camera walks with the party.</p>
   <table>
     <thead><tr><th>Param</th><th>Global</th><th>Role</th></tr></thead>
     <tbody>

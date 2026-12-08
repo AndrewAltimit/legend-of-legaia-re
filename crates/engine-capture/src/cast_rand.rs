@@ -67,8 +67,18 @@ pub fn apply_cast_rand_seed(world: &mut World, s: &CastRandSeed) -> bool {
         return false;
     }
     world.rng_state = s.seed;
+    // A Spirit turn's seed draws its camera variant last (`(rand % 2) * 2`,
+    // `ctx[+0xD]`), one pass ahead of the film's first key, so the recorded
+    // word is that draw's own.
+    if s.st7 == SPIRIT_BEGIN_STATE && world.battle.film_begins_on(SPIRIT_BEGIN_STATE) {
+        let draw = legaia_engine_system::rand::bios_rand_shape(s.seed);
+        world.battle_ctx.camera_variant = ((draw % 2) * 2) as u8;
+    }
     true
 }
+
+/// The action state a Spirit turn's film opens on.
+const SPIRIT_BEGIN_STATE: u8 = 0x46;
 
 #[cfg(test)]
 mod tests {

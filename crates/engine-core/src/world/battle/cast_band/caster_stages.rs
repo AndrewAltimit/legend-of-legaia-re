@@ -109,7 +109,7 @@ impl World {
                 });
             self.spawn_cast_module_stager_records(spell_id, origin);
         }
-        let Some(mut run) = self.run_cast_module_code(spell_id, arm) else {
+        let Some(mut run) = self.run_module_pass_code(spell_id, arm) else {
             if self.close_caster_stages() {
                 return true;
             }
@@ -386,6 +386,11 @@ impl World {
                 );
                 if !spawns.is_empty() {
                     self.stage_module_arm_spawns(run.prot_entry, spawns, run.camera_shot, None);
+                    if cmc::capture_arm_fades_behind(run.prot_entry, arm)
+                        && let Some(scene) = self.casting.active_summon.as_mut()
+                    {
+                        scene.tail_followed = true;
+                    }
                 }
                 // Dark Typhoon's ring follows the arm's two calls.
                 if run.prot_entry == 942
@@ -772,7 +777,7 @@ impl World {
             self.battle_ctx.camera_variant = draw;
             style = Some(draw);
             if let Some(cam) = self.battle.camera.as_mut() {
-                cam.set_action_yaw_base(yaw);
+                cam.store_action_yaw_in_pass(yaw);
             }
         }
         let Some(director) = body.and_then(|b| {
@@ -782,7 +787,16 @@ impl World {
         };
         let seats = self.module_cam_seats(caster, victim);
         let mut scratch = legaia_engine_cast::cast_module_camera::ModuleCamState::default();
-        if let Some(m) = director(&mut scratch, 0, seats).vram_move {
+        let arm = director(&mut scratch, 0, seats);
+        // Arm 0 saves the victim's pair ahead of the walk, before the bodies
+        // meet: the later arms write back this one.
+        if scratch.pin_saved & 1 != 0 {
+            let st = &mut self.casting.module_cam;
+            st.horns_pin = scratch.horns_pin;
+            st.horns_lift = scratch.horns_lift;
+            st.pin_saved |= 1;
+        }
+        if let Some(m) = arm.vram_move {
             self.battle
                 .vram_moves
                 .push(legaia_engine_field::script_vram_move::ScriptVramMove {
@@ -792,6 +806,21 @@ impl World {
                 });
         }
         style
+    }
+
+    /// The tail of a walk-in pass whose arm 0 saved the victim's pair: the
+    /// pair put back (`0x801F7AB8..0x801F7AD8` in PROT 0951 `0x5B`), ahead of
+    /// the frame's own separation. Without it the arrival pass pushed Scythe
+    /// Wind's victim off a seat it had already pushed it from.
+    fn pin_walk_victim(&mut self, victim: u8) {
+        let st = &self.casting.module_cam;
+        if st.pin_saved & 1 == 0 {
+            return;
+        }
+        let [_, _, x, z] = st.horns_pin;
+        if let Some(v) = self.actors.get_mut(usize::from(victim)) {
+            (v.move_state.world_x, v.move_state.world_z) = (x, z);
+        }
     }
 
     /// `FUN_80019B28(victim, caster) + 0x800` onto the caster's facing: the
@@ -837,7 +866,7 @@ impl World {
     fn follow_capture_walk(&mut self, caster: u8, victim: u8, style: u8) {
         let seats = self.module_cam_seats(caster, victim);
         if let Some(cam) = self.battle.camera.as_mut() {
-            let yaw_base = cam.action_yaw_base();
+            let yaw_base = cam.action_yaw_in_pass();
             let actor = legaia_engine_battle_vm::battle_cam_script::BattleCamActor {
                 facing: i32::from(seats.caster.facing),
                 world: [
@@ -885,7 +914,18 @@ impl World {
                 // turns both seats at `0x801F7250..0x801F7270`, polls at
                 // `0x801F7278`, and reaches the case 6 at `0x801F72E4` from
                 // either side of the poll.
+                let on_arm_0 = self.casting.module_phase == 0;
                 let walk_in = self.open_capture_walk_pass(run.slot, victim);
+                // Arm 1 frames the caster ahead of its poll and the push
+                // behind it, in all nine bodies (PROT 0951 `0x5B`: case 6 at
+                // `0x801F7A58`, the poll at `0x801F7A6C`, the push at
+                // `0x801F7A90`), so the arrival pass aims at the pair the
+                // walk brought the caster to. Arm 0 makes the same calls the
+                // other way round (`0x801F7948`, `0x801F796C`, then case 6
+                // at `0x801F79B4`) and aims at the pushed-off pair.
+                if let Some(style) = walk_in.filter(|_| !on_arm_0) {
+                    self.follow_capture_walk(run.slot, victim, style);
+                }
                 if self.battle_range_metric(run.slot, victim) == 0 {
                     // Arrived. A body whose port stages its own strike takes
                     // the band from here; the rest go on to their stages.
@@ -900,10 +940,10 @@ impl World {
                             a.battle.queued_anim = 0;
                         }
                     }
-                    // The arrival pass frames the pushed-off seat.
-                    if let Some(style) = walk_in {
+                    if let Some(style) = walk_in.filter(|_| on_arm_0) {
                         self.follow_capture_walk(run.slot, victim, style);
                     }
+                    self.pin_walk_victim(victim);
                     if run.clips.is_empty() || !run.at_arms.is_empty() {
                         run.phase = CasterStagePhase::Module;
                         self.casting.caster_stages = Some(run);
@@ -919,9 +959,10 @@ impl World {
                 // The walk stage (`li v1,0x1; sb v1,0x1da(<caster>)`, e.g.
                 // `0x801F72C8` in PROT 0952).
                 self.actors[usize::from(run.slot)].battle.queued_anim = CAPTURE_WALK_ENTRY;
-                if let Some(style) = walk_in {
+                if let Some(style) = walk_in.filter(|_| on_arm_0) {
                     self.follow_capture_walk(run.slot, victim, style);
                 }
+                self.pin_walk_victim(victim);
                 CasterStageGate::Hold
             }
             CasterStagePhase::Staging => {

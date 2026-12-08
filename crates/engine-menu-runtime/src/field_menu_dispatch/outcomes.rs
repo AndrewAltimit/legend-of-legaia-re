@@ -10,14 +10,11 @@ fn write_equip_swap(world: &mut World, char_slot: u8, slot: u8, added: u8, remov
     let Some(member) = world.party.roster.members.get_mut(char_slot as usize) else {
         return;
     };
-    let mut eq = member.equipment();
     // The swap names an engine slot; the record byte is retail's.
     let byte = legaia_engine_menus::equip_session::record_byte_for_engine_slot(slot, char_slot);
-    if byte >= eq.slots.len() {
+    if member.set_worn_slot(byte, added).is_none() {
         return;
     }
-    eq.slots[byte] = added;
-    member.set_equipment(eq);
     // Reconcile the bag with the swap the session computed on its own
     // (cloned) copy: the newly-equipped item leaves inventory, the
     // swapped-out item (if any) returns to it. Without this the equipped
@@ -354,7 +351,7 @@ pub fn apply_spell_outcome(
         let (nominal, group_cast) = nominal_heal?;
         legaia_engine_battle::magic_xp::menu_heal_xp_gain(group_cast, healed == nominal)
     };
-    let thresholds = world.tables.magic_xp_thresholds;
+    let thresholds = world.run_magic_thresholds();
     let record = world.party.roster.members.get_mut(caster_slot as usize)?;
     let up = legaia_engine_battle::magic_xp::accrue_and_level(
         record,
@@ -430,7 +427,7 @@ fn apply_menu_heal_arm(
     target_slot: u8,
     group_cast: bool,
 ) -> Option<legaia_engine_battle::magic_xp::SpellLevelUp> {
-    let thresholds = world.tables.magic_xp_thresholds;
+    let thresholds = world.run_magic_thresholds();
     let caster = usize::from(caster_slot);
     let members: Vec<usize> = if group_cast {
         (0..3).collect()

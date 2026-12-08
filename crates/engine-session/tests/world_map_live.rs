@@ -60,6 +60,12 @@ fn world_map_live_installs_regions_and_player() {
         world.player_actor_slot.is_some(),
         "an overworld player actor is installed"
     );
+    // The catalogs a field entry installs: a save made on an overworld and
+    // resumed at launch has no field entry ahead of it, and its Equip screen
+    // offered no accessory.
+    let t = &world.tables;
+    assert!(t.equip_stats.is_some(), "equipment records");
+    assert!(t.starting_party.is_some(), "the joining members' records");
     let regions = world
         .world_map
         .region_tracker

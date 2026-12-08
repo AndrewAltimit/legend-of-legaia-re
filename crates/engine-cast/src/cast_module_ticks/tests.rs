@@ -62,7 +62,7 @@ fn a_tick_advances_the_phase_exactly_once_and_the_terminal_arm_ends_the_module()
     // the chain runs 0 -> 2 -> 3 -> 4.
     for expect in [2, 3, ASTRAL_SLASH_TERMINAL_ARM] {
         assert_eq!(
-            astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0),
+            astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0, 2),
             CastTickStep::Busy
         );
         assert_eq!(ctx.phase, expect);
@@ -71,7 +71,7 @@ fn a_tick_advances_the_phase_exactly_once_and_the_terminal_arm_ends_the_module()
     // countdown expiry, `clear s6` at `0x801F70DC`): the module is done and
     // the phase stays where it is.
     assert_eq!(
-        astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0),
+        astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0, 2),
         CastTickStep::Done
     );
     assert_eq!(ctx.phase, ASTRAL_SLASH_TERMINAL_ARM);
@@ -87,7 +87,7 @@ fn a_phase_past_the_bound_falls_through_and_writes_nothing() {
     let mut victim = actor(500);
     let before = (caster, victim, ctx);
     assert_eq!(
-        astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0),
+        astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0, 2),
         CastTickStep::Done
     );
     assert_eq!((caster, victim, ctx), before);
@@ -101,15 +101,20 @@ fn astral_slash_drops_and_restores_the_animation_rate() {
     };
     let mut caster = actor(100);
     let mut victim = actor(500);
-    astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0);
+    astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0, 2);
     assert_eq!(caster.staged_anim, ASTRAL_SLASH_ARM2_CLIP);
     assert_eq!(caster.restage, 1);
     assert_eq!((caster.anim_rate, victim.anim_rate), (1, 1));
     // Arm 3 restores the caster and leaves the victim slowed.
-    astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0);
+    astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0, 2);
     assert_eq!(caster.staged_anim, 0);
     assert_eq!(caster.restage, 1, "arm 3's `+0x1DA` store is unpaired");
     assert_eq!((caster.anim_rate, victim.anim_rate), (ANIM_RATE_NORMAL, 2));
+    // Any other member stays on arm 2's rate.
+    ctx.phase = 3;
+    victim.anim_rate = 1;
+    astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0, 1);
+    assert_eq!(victim.anim_rate, 1);
 }
 
 #[test]
@@ -493,20 +498,20 @@ fn astral_slash_walks_in_on_the_literal_walk_clip_and_waits_for_reach() {
     let mut caster = actor(100);
     caster.staged_anim = 6;
     let mut victim = actor(500);
-    astral_slash_tick(&mut ctx, &mut caster, &mut victim, false, 7);
+    astral_slash_tick(&mut ctx, &mut caster, &mut victim, false, 7, 2);
     assert_eq!(ctx.phase, 1);
     assert_eq!(ctx.ctx_0d, 3);
     assert_eq!(caster.staged_anim, ASTRAL_SLASH_WALK_CLIP);
     assert_eq!(caster.restage, 1);
     for _ in 0..3 {
         assert_eq!(
-            astral_slash_tick(&mut ctx, &mut caster, &mut victim, false, 0),
+            astral_slash_tick(&mut ctx, &mut caster, &mut victim, false, 0, 2),
             CastTickStep::Busy
         );
         assert_eq!(ctx.phase, 1, "arm 1 holds out of reach");
         assert_eq!(caster.restage, 1, "arm 1 stages nothing");
     }
-    astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0);
+    astral_slash_tick(&mut ctx, &mut caster, &mut victim, true, 0, 2);
     assert_eq!(ctx.phase, 2);
 }
 

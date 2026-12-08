@@ -206,14 +206,11 @@ pub(super) fn going_for_the_kill(w: &legaia_engine_core::world::World, actor: u8
     finishing_blow(w, actor) && !duel_kill_unsafe(w, actor)
 }
 
-/// A solo duel's kill that waits a round: the bag can still heal, and either
-/// a Delilas special is due ([`delilas_special_due`]) or the member holds no
-/// more than the foe's worst round so far ([`BIGGEST_HIT`]). The foe can act
-/// first, and in a duel nobody stands behind the member: a round spent on the
-/// stance or the bag costs one round, a swing that comes second costs the
-/// fight. Gala met Che Delilas at 681 HP left on it with 1017 of her 1818,
-/// swung into the special unguarded (797 off her, her string dealt nothing),
-/// then swung again at 220 and Che's plain hit came first.
+/// A solo duel's kill that waits a round: the bag can still heal and the
+/// member holds no more than the foe's worst round so far ([`BIGGEST_HIT`]).
+/// The foe can act first, and in a duel nobody stands behind the member: a
+/// round spent on the bag costs one round, a swing that comes second costs the
+/// fight. The Delilas duels weigh it in their own planner ([`duel_choice`]).
 pub(super) fn duel_kill_unsafe(w: &legaia_engine_core::world::World, actor: u8) -> bool {
     if !solo_duel(w) || !bag_can_heal(w) {
         return false;
@@ -222,7 +219,7 @@ pub(super) fn duel_kill_unsafe(w: &legaia_engine_core::world::World, actor: u8) 
         .get(usize::from(actor))
         .copied()
         .unwrap_or(0);
-    delilas_special_due(w) || hp <= BIGGEST_HIT.with(std::cell::Cell::get)
+    hp <= BIGGEST_HIT.with(std::cell::Cell::get)
 }
 
 /// Whether the coming round is the foe's heavy one, read off its cadence the
@@ -649,35 +646,21 @@ pub(super) fn solo_duel(w: &legaia_engine_core::world::World) -> bool {
     })
 }
 
-/// The duel's Spirit turn. The fighter alternates: a Spirit round, then an
-/// Arts round on the gauge it extended - the stance triples the member's
-/// guard for the foe's swings and halves its specials, so the rounds the foe
-/// spends against it cost little, and a Delilas special (Che's Megaton
-/// Press, Lu's Plasma Strike) lands on a guarded member far more often than
-/// not. Below five eighths of its HP the member holds the stance round after
+/// A solo duel's Spirit turn, the Delilas siblings' aside ([`duel_choice`]).
+/// The fighter alternates: a Spirit round, then an Arts round on the gauge it
+/// extended - the stance triples the member's guard for the foe's swings and
+/// halves its specials, so the rounds the foe spends against it cost little.
+/// Below five eighths of its HP the member holds the stance round after
 /// round until the heal arm ahead of this one has topped it up.
 pub(super) fn duel_wants_spirit(w: &legaia_engine_core::world::World, actor: u8) -> bool {
     if !solo_duel(w) {
         return false;
     }
-    // The round a Delilas special is due is always a Spirit round: unguarded
-    // it is the fight (an unguarded Megaton Press lands 218 + 238 + nine
-    // ~145s on a full 1446-HP Gala, retail's `nivora_duel_che_vs_gala_start`
-    // under the monster-pick probe; guarded, ~380).
-    if delilas_special_due(w) {
-        DUEL_SPIRIT_ROUND.with(|d| d.set(Some(ROUND_HISTORY.with(|h| h.borrow().len()))));
-        return true;
-    }
     let a = &w.actors[usize::from(actor)].battle;
-    // Held round after round below five eighths, or while one of the foe's
-    // heaviest rounds so far (a Delilas special lands most of a member's HP
-    // at once) would drop the member unguarded.
+    // Held round after round below five eighths, or while the foe's worst
+    // round so far, and three twentieths again for its swing count, would drop
+    // the member unguarded.
     let threat = BIGGEST_HIT.with(std::cell::Cell::get);
-    // A Delilas round varies by its swing count: Che's took 716 one round
-    // and 903 two rounds later, so an Arts round waits while the member sits
-    // within three twentieths again of the worst unguarded round seen, and
-    // below five eighths of its HP (a 900-HP Gala at 62% swung into 903).
-    // Half again starved the fight: Gala guarded and healed to the cap.
     // Held only while the bag can still top the member up: with no
     // restorative left the stance only waits for the foe to finish it.
     let low = bag_can_heal(w)
@@ -685,14 +668,6 @@ pub(super) fn duel_wants_spirit(w: &legaia_engine_core::world::World, actor: u8)
     // The choice is latched per foe round: the fighter re-reads the menu on
     // every pad poll until the press lands, and a choice that flipped under
     // it would press something else.
-    // Against a Delilas sibling the Spirit round is the special's, which
-    // the beat names; the rounds between go to Arts unless the member is low.
-    // The alternation below would spend them on Spirit too once a heal took
-    // its Arts round (special, heal, Spirit, special, ...), and the foe
-    // would never be dented.
-    if boss_monster_id(w).is_some_and(|id| (0xA2..=0xA4).contains(&id)) {
-        return low && !duel_stalled(w);
-    }
     let round = ROUND_HISTORY.with(|h| h.borrow().len());
     match DUEL_SPIRIT_ROUND.with(std::cell::Cell::get) {
         Some(r) if r == round => return true,
@@ -702,37 +677,6 @@ pub(super) fn duel_wants_spirit(w: &legaia_engine_core::world::World, actor: u8)
     DUEL_SPIRIT_ROUND.with(|d| d.set(Some(round)));
     true
 }
-
-/// Whether a solo duel against a Delilas sibling has stopped going
-/// anywhere: [`DUEL_STALL_ROUNDS`] foe rounds without a dent. Once the bag's
-/// heals no longer outpace the foe's rounds the member sits below its heal
-/// line for good, and a turn spent on the stance or the bag on that alone
-/// heals and guards until the bag runs dry: Gi took Vahn from 1000 HP to a
-/// wipe that way with 1120 of its 10000 left, thirteen rounds without an
-/// Arts turn. A stalled duel swings until it dents the foe again.
-pub(super) fn duel_stalled(w: &legaia_engine_core::world::World) -> bool {
-    if !solo_duel(w) || !boss_monster_id(w).is_some_and(|id| (0xA2..=0xA4).contains(&id)) {
-        return false;
-    }
-    let round = ROUND_HISTORY.with(|h| h.borrow().len());
-    let n = w.party.party_count.clamp(1, 3) as usize;
-    let foe: u32 = w
-        .actors
-        .iter()
-        .skip(n)
-        .map(|a| u32::from(a.battle.hp))
-        .sum();
-    DUEL_DENT.with(|d| match d.get() {
-        Some((hp, r)) if hp <= foe => round.saturating_sub(r) >= DUEL_STALL_ROUNDS,
-        _ => {
-            d.set(Some((foe, round)));
-            false
-        }
-    })
-}
-
-/// Foe rounds without a dent that make a duel [`duel_stalled`].
-const DUEL_STALL_ROUNDS: usize = 3;
 
 /// The Delilas siblings (Gi, Che, Lu: monsters `0xA2..=0xA4`) cast their
 /// special on every round whose battle-mode counter `ctx[+0x28A]` reads `2`
@@ -970,7 +914,7 @@ pub(super) fn spell_heal(w: &legaia_engine_core::world::World, actor: u8) -> Opt
 }
 
 /// Whether `actor` knows a group heal it can pay for now.
-fn can_cast_group_heal(w: &legaia_engine_core::world::World, actor: u8) -> bool {
+pub(super) fn can_cast_group_heal(w: &legaia_engine_core::world::World, actor: u8) -> bool {
     use legaia_engine_battle::spells::SpellEffect;
     let Some(a) = w.actors.get(usize::from(actor)) else {
         return false;

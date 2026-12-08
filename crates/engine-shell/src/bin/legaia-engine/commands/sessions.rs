@@ -63,7 +63,7 @@ pub(crate) fn cmd_equip(slot: u8, item: u8) -> Result<()> {
         base_evasion: 20,
         base_spd: 35,
         base_int: 18,
-        equip: [0; 8],
+        equip: [0; 10],
     };
     let mut inv = legaia_engine_menus::item_bag::ItemBag::new();
     // Re-encode the item id so its implied slot matches the requested

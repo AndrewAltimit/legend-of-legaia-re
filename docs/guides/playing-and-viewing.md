@@ -60,7 +60,8 @@ arrives in the launcher as if it were dropped on its window.
 
 The launcher is one screen: a disc card at the top, the actions on the left
 (*Play*, *Play online*, *Choose disc...* / *Change disc...*, *Mods...*,
-*Controls*, *Recent*, *Saves folder*, *Quit*) with a help box under them that explains whatever is
+*Controls*, *Recent* - which reads *Continue...* once a memory card holds a
+save - *Saves folder*, *Quit*) with a help box under them that explains whatever is
 focused, and the options on the right. The button with the keyboard or
 controller focus wears a blue ring, the focus ring Legaia Explorer draws, so it
 never reads as the gold of the primary button or of the *Update* button. The header's right side carries the
@@ -75,7 +76,10 @@ step (3/2, 4/3 or 5/4) so the launcher fills it rather than drawing at 1x in
 its middle. A window taller than a step keeps the step and lengthens the
 two columns instead, so the option list shows more rows at once (up to the
 whole list) rather than sitting in empty margins; a wider one widens both
-columns, up to a 16:9 layout, so the help text wraps less. The gold-filled
+columns, up to a 16:9 layout, so the help text wraps less. With that room the
+help box also lists the option sections (*Window*, *Graphics*, ... *Sound*),
+the focused row's marked and each with how many of its rows you changed; a
+click on one goes to it. The gold-filled
 button is the one under the cursor; *Play* letters itself in gold when it is
 not.
 
@@ -83,14 +87,17 @@ not.
 |---|---|
 | Up / Down | move between every control |
 | Tab, Right on a button | jump between the buttons and the option list, back to where you were in the other column |
-| Left / Right on an option | change it (a switch flips, a list steps, a volume moves by one) |
+| Left / Right on an option | change it (a switch flips, a list steps, a volume moves a step) |
 | Enter, Space, click | press the focused button, or step an option forward |
-| Shift+Enter, right-click | the second action: step an option back, or switch to the next remembered disc / pack / card |
+| Shift+Enter, right-click, a click on the `<` beside a value | the second action: step an option back, or switch to the next remembered disc / pack / card |
 | Page Up / Page Down, Home / End | move through the option list a page at a time, or to its ends |
+| Shift+Up / Shift+Down | the first row of the section before or after |
+| typing a word | find a setting by its name, or by a word of its help (*volume*, *flash*); the header shows what was typed, Esc clears it |
 | Delete (Backspace with nothing typed), middle-click an option | put it back on its default |
+| Shift+Delete on an option | put its whole section back on the defaults |
 | Enter, click on a *Controls* row | wait for the key that button goes on (Esc or a click calls it off) |
 | Ctrl+O | open the file dialog |
-| typing, Ctrl+V | enter or paste a disc path (Enter uses it, Esc clears it) |
+| Ctrl+V; typing a path (`/...`, `C:\...`), or anything before a disc is chosen | enter a disc path (Enter uses it, Esc clears it) |
 | Ctrl+C, a click on the help box | copy the report of a game that stopped with an error, for a bug report |
 | Esc | leave the Controls or Recent page, or quit |
 
@@ -223,7 +230,8 @@ the newest one that still passes in place of the advice to choose again.
 *Play* moves the disc it starts to the head of the list, and so does a game
 started from Legaia Explorer (`legaia-engine launch --disc`).
 
-*Recent* opens a page in place of the options, in three groups:
+*Recent* (*Continue...* with a save on a card) opens a page in place of the
+options, in three groups:
 
 | Group | Row | `Enter` | `Delete`, `Shift+Enter`, right-click |
 |---|---|---|---|
@@ -249,8 +257,9 @@ or left stick moves the focus and steps an option, Cross presses, Triangle is
 the right-click (an option a value back, the previous disc on *Choose
 disc...*), Square is `Delete` (an option back on its default, a remembered
 disc or card forgotten), Circle leaves the *Controls* or *Recent* page, Start
-plays a ready disc, L1 / R1 page the option list, and L2 / R2 move an
-enabled pack up or down the order on the *Mods* page. While the controller was
+plays a ready disc, L1 / R1 page the option list, and L2 / R2 jump to the
+section before or after in it, or move an enabled pack up or down the order
+on the *Mods* page. While the controller was
 pressed last, the help box names its buttons where the help says `Enter`,
 `Shift+Enter`, `Shift+Up`, `Shift+Down`, `Delete` or `Esc`. A held direction repeats, as a held arrow key
 does. A controller also rebinds: on the *Controls* page Cross starts a row's
@@ -258,7 +267,7 @@ wait and the next controller button takes it (see [Changing the keys](#changing-
 
 The first row, *Look and feel*, speaks for every row below it except the
 window and the sound levels. *Enhanced* is the first-start set, *Original* is
-*Original game only* with the PlayStation pixel look on, and *Custom* is what
+*No enhancements* with the PlayStation pixel look on, and *Custom* is what
 it reads once a row has moved. Stepping it to *Original* and back leaves a mix
 where it was; `Delete` on the row puts all of them back on *Enhanced*.
 
@@ -309,7 +318,8 @@ applies.
 | Play | Free-angle movement | `legaia-options.toml` | `R` | on |
 | Play | Action movement: Square jumps (twice in the air), R2 dashes (`--action-movement`) | `launcher.toml` | - | off |
 | Play | Instant controls: a press acts on the frame it lands (off = `--no-instant-controls`) | `launcher.toml` | - | on |
-| Play | Skip loading pauses around menus, shops, doors and a battle's end (off = `--load-pauses`) | `launcher.toml` | - | on |
+| Play | Skip loading pauses around menus, shops, doors and battles (off = `--load-pauses`) | `launcher.toml` | - | on |
+| Play | [Cast speed controls](#casts): during a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn | `legaia-options.toml` | Cross / Triangle during a cast | on |
 | Play | Smarter monsters (`--smart-monsters`) | `launcher.toml` | - | off |
 | Play | Saved-chain Arts list: in battle, Arts picks from your saved combos (`--arts-saved-list`) | `launcher.toml` | - | off |
 | Play | Heal numbers (on = `--heal-numerals`) | `launcher.toml` | - | off |
@@ -336,11 +346,11 @@ applies.
 | Battle tuning | Seru catch rate (`--seru-catch-rate`: Original or 10..100%) | `launcher.toml` | - | Original |
 | Sound | Master volume (overall output level, 0..100%) | `legaia-options.toml` | - | 25% |
 | Sound | Mute (every sound off, the levels kept; `F2` in game) | `legaia-options.toml` | - | off |
-| Sound | Music / sound effects volume (0..10, 8 = the original mix) | `legaia-options.toml` | - | 8 |
+| Sound | Music / sound effects volume (0..100%, 80% = the original mix) | `legaia-options.toml` | - | 80% |
 | Sound | Mono output | `legaia-options.toml` | - | off |
 | Original game | Original ground culling (`retail_view_window`) | `legaia-options.toml` | - | on |
 | Original game | Original prop culling (`retail_static_window`) | `legaia-options.toml` | - | on |
-| Original game | Original game only (`--retail`) | `launcher.toml` | - | off |
+| Original game | No enhancements (`--retail`) | `launcher.toml` | - | off |
 
 A row with a key of its own in the game names that key after its label, in
 the key colour the `F12` page uses (*Bloom F10*). A row moved off its
@@ -359,7 +369,7 @@ row that departs from it (*Not as in the original game (Off).*), and a
 changed row's default note carries it too (*Default: On (Delete). Original:
 Off.*). The window,
 time-of-day and volume rows have no original counterpart and keep their plain
-colours; the original values are the ones *Original game only* plays with.
+colours; the original values are the ones *No enhancements* plays with.
 
 The rows stored in `legaia-options.toml` are the game's own options: the
 launcher writes the same file the in-game keys change, so a toggle made in
@@ -369,14 +379,19 @@ switches with no option behind them; the browser play page has a box for each
 takes the two rates for one visit, never stored, in the flags' grammar:
 `?exp-rate=2`, `?gold-rate=1.5x`; the selector shows the linked rate, and
 picking another drops it.
-*Original game only* starts the game retail-faithful (`play-window --retail`):
-every enhancement off for that session, the saved options untouched; the rows
-it overrides read *Original* while it is on. It also plays the original's
+
+Two switches bring the original back, both off by default. *No enhancements*
+is how the game plays (`play-window --retail`): every enhancement off, the saved
+options untouched, the picture still sharp at the window's size; the rows it
+overrides read *Original* while it is on. *PlayStation pixel look*
+(`--psx-render`) is how it is drawn: the console's 320x240 picture, magnified,
+with its vertex wobble and dither. *Look and feel: Original* turns both on.
+*No enhancements* also plays the original's
 loading pauses: the screen holds on the last field frame and then black for
 about a second while the pause menu or a shop loads, and again on the way
 back to the map, where the default mode opens and closes them at once. Each
 door holds black for three to four seconds while the next scene loads (longer
-when the music changes), and the way back from a battle for five to seven;
+when the music changes), the way into a battle for two to three and the way back for five to eight;
 the default mode enters the next scene at once. The L1 overworld map runs at
 the original's twelve frames a second, panning a tile at a time; the default
 moves it every frame at the same speed and reads every button tap. On the
@@ -402,7 +417,7 @@ screen). Confirming a row plays that chain's arrows through the same arts queue
 the entry builds from typed presses, so learning an art by using it, Miracle Arts
 and Super Arts work from a row as they do from the entry. Two cases still open
 the press-by-press entry: the sparring tutorial, whose drill checks the presses
-themselves, and a character with no saved chain. *Original game only* holds it
+themselves, and a character with no saved chain. *No enhancements* holds it
 off.
 
 ### Changing the keys
@@ -545,11 +560,13 @@ Keyboard defaults are arrows = D-pad, then:
 Start opens the pause menu, and so does Triangle, the original game's menu
 button. Holding Select skips the New Game opening, as on the PlayStation (a
 press of Cross or Start does not); while it would work, the window names the
-key at its bottom left and the play page's status line does the same.
+key at the foot of the picture, as does the play page.
 
 `Esc` twice quits: the first press only shows *Press Esc again to quit* at
 the bottom left of the window, and a second press within three seconds closes it,
-so a stray press does not lose an unsaved game. The window's close button
+so a stray press does not lose an unsaved game. In a game the launcher started,
+`Backspace` after the first `Esc` goes back to the launcher instead (*Back to
+launcher* on the `F12` Tools page does the same from a controller). The window's close button
 (or `Alt+F4`) asks the same way during a game: the first shows *Close the
 window again to quit*, a second within three seconds closes. The browser play page ships a *different* default layout (`X` is
 Circle there, `C` / `V` carry Triangle / Square, and WASD doubles the arrows),
@@ -600,18 +617,18 @@ sliders beside the picture, and its disc and save file pickers (a browser
 opens a file dialog only for a click or a key). Legaia Explorer takes a
 controller as it takes the keyboard, its file pickers included.
 
-On a touch screen the browser play page draws an on-screen pad over the
-picture: a D-pad you can roll a thumb around (diagonals included), the four
+On a touch screen the browser play page draws an on-screen pad: a D-pad you can roll a thumb around (diagonals included), the four
 face buttons, L1 / L2 / R1 / R2 and Select / Start. It shows by default on a
-phone or tablet; the **Touch pad** button under the picture shows or hides it
-on any device, and the choice is remembered. Its presses reach the game as a
+phone or tablet, and anywhere else once you touch the picture; the **Touch pad**
+button under the picture shows or hides it on any device, and the choice is
+remembered. Its presses reach the game as a
 controller's do, so every screen that takes a pad takes it; a drag on the
 picture outside the buttons still turns the camera. On a phone held upright
 the pad sits under the picture rather than over it, so the HUD and the scene
-stay clear; turned sideways or in fullscreen it is back over the picture. The
-title and the screens it opens (the New Game rules, Continue, Options) keep it
-under the picture, or in fullscreen beside it on a wide screen, so their tabs,
-help line and key hint stay readable.
+stay clear; a phone turned sideways has it beside the picture, and a tablet or
+fullscreen over it. The title and the screens it opens (the New Game rules, Continue, Options)
+keep it clear of the picture where the screen has room, so their tabs, help line
+and key hint stay readable.
 
 **Camera.** Left-mouse drag orbits the camera around your character
 (horizontal) and tilts it (vertical), the wheel zooms in and out, and a
@@ -651,6 +668,22 @@ the browser play page downloads the same picture under the same name. A
 desktop that keeps `Print Screen` for its own screenshot tool may not pass the
 key on; the game's shot then needs that shortcut freed.
 
+<a id="casts"></a>
+
+**Long casts.** While a Seru spell, a summon or a long enemy special plays,
+`Cross` (`Z`) doubles its speed (press it again for normal speed) and `Triangle`
+(`A`, or `C` on the play page) skips to just before the hit. You still see the blow, the numbers and a fall;
+about a second after the total is up, the rest goes by too, stopping only for
+a message such as a magic level gained. Press `Triangle` again once the
+numbers are up to move on at once. A small line at the foot of the picture names your two keys or
+controller buttons as the cast starts; on a touch screen the on-screen pad's
+own two buttons read *2x* and *SKIP*. They are the game's `Cross` and
+`Triangle`, so a rebind moves them. Every cast starts at normal speed.
+Damage, drops, MP and spell experience come out exactly as if you had watched.
+Fatal Decision and Death Game, which you answer with the pad, always run at
+their own speed. *Cast speed controls* in the settings turns all of it off, as
+do *No enhancements* / `--retail` and a multiplayer room.
+
 **Quick save.** `Page Up` writes the game to one quick-save slot and says
 where (*Quick save: Rim Elm*); `Page Down` puts you back there, from the field,
 the overworld or the title screen (*Quick load: Rim Elm (saved 3 min ago)*).
@@ -660,7 +693,7 @@ menu or a multiplayer room, and say why. `Page Up` also refuses while a
 scripted scene holds the game (the opening narration, a cutscene, a script
 moving Vahn): the slot keeps the game and your spot, not the script's place,
 so it would load back at the scene's start. The keys are off in an ironman
-run (its one save is the card's autosave) and under *Original game only* /
+run (its one save is the card's autosave) and under *No enhancements* /
 `--retail`.
 A quick save is not a memory-card save: the in-game Save still writes the card.
 
@@ -675,10 +708,17 @@ plate covers, is not drawn until it closes. Its first page, **Settings**, lists 
 reads live: every launcher row but the window size, in the launcher's order
 and words - *Look and feel* and *Picture* first, then the window, graphics,
 lighting, camera and motion and play rows, the gameplay tweaks, the battle
-tuning, the volumes and *Original game only*. The panel opens on *Look and feel*, so one Right press plays the
-original game (*Original game only* with the PlayStation pixel look) and the
+tuning, the volumes and *No enhancements*. The panel opens on *Look and feel*, so one Right press plays the
+original game (*No enhancements* with the PlayStation pixel look) and the
 next gives the mix back; `Delete` on it puts every row it speaks for back on
-*Enhanced*. A row with a window key letters the key after its label (*Ground
+*Enhanced*. `Page Up` / `Page Down` (L2 / R2) jump to the section before or
+after, so the sound rows near the end are one press from the top, and on the
+panel's list pages they never quick-save or quick-load. `Shift+Delete` puts the
+focused row's whole section back on its defaults. The mouse works the panel
+too: the wheel walks the list, a click on a setting steps it (the right
+button, or the `<` beside its value, steps it back), a click on a cheat, a
+scene or a tool picks it and a second one presses it, and a click on the
+heading's right side turns the page. A row with a window key letters the key after its label (*Ground
 fog F9*, *Enhanced lighting I*), dimmed while the original game holds the row.
 The heading names the launcher group the focused row is in (*Settings: Battle
 tuning*); the focused row is marked as on the launcher, a lighter band with a
@@ -690,15 +730,16 @@ underneath; a change takes effect behind the panel at once, and the list
 scrolls under the plate. Options go to `legaia-options.toml`; the launcher's
 own rows (the PlayStation pixel look, the living ground pulse, action
 movement, smarter monsters, the saved-chain Arts list, the tweaks and tuning,
-*Original game only*) go to `launcher.toml`, the one field a change moved and
+*No enhancements*) go to `launcher.toml`, the one field a change moved and
 nothing else, so the next Play starts the way this game ended, as the play
-page remembers its boxes. While *Original game only* is on, the rows it holds
+page remembers its boxes. While *No enhancements* is on, the rows it holds
 read *Original* and do not change, as on the launcher. A faint row (one
-*Original game only* holds, or one another row switches off) is faint label
+*No enhancements* holds, or one another row switches off) is faint label
 and value alike, and its help ends with the launcher's reason (*No effect
-while Temporal AA is Off.*, *Off while Original game only is on.*). `L1` / `R1` (`Tab`)
-flip to the **Cheats** page ([below](#cheats)), then to the **Scenes** page,
-then to the **Tools** page, then to the **Keys** page; each page names its
+while Temporal AA is Off.*, *Off while No enhancements is on.*). `R1` (`Tab`)
+turns to the **Cheats** page ([below](#cheats)), then to the **Scenes** page,
+then to the **Tools** page, then to the **Keys** page, and `L1` (`Shift+Tab`)
+turns back; each page names its
 flip key at its heading's right in the words of the device used last (*Tab:
 cheats*, or the pad's own `R1` label). **Scenes** is the play page's scene list: every
 town, field area and overworld, grouped as on the page, opened on the scene you
@@ -753,8 +794,7 @@ button back on its default and writes `legaia-input.toml`, the way out of a
 rebind that left no way into the menu.
 `Esc`, `F12`, Circle or Start close the panel. Each page's last line names its
 keys, or, while a controller was the last thing pressed, that controller's
-buttons by the labels its maker prints (*D-pad pick, change  X default  B
-close*). The row helps and the value column's press labels follow the same
+buttons by the labels its maker prints (*RT section  X reset  B close*). The row helps and the value column's press labels follow the same
 device: on the keyboard they say *Enter* and *Esc* for the panel's Cross and
 Circle and name the key bound to any other button (*X on its list*), on a
 controller its own labels (*A insert*, *X: back to Enhanced*). The Settings
@@ -796,6 +836,43 @@ picture takes the largest whole multiple of 320x240 device pixels the page
 offers, and the rest of the column, or of the screen in fullscreen, stays
 black.
 
+### The New Game rules
+
+NEW GAME opens a rules screen before the opening. Everything on it starts at
+the original game's value and the cursor starts on *Begin*, so one press of
+the confirm button is the original New Game. L1 / R1 (`Q` / `W`) switch its
+tabs, Up / Down pick a row, Left / Right change it (hold to go faster), Square
+(`X`) puts the tab back to the original game and Start begins. The line under
+the rows says what the row does. The keys here are the desktop's; the play page
+has its own (`Q` / `E` and `V`), and the foot of the screen names yours.
+
+| Tab | Row | Range | Original |
+|---|---|---|---|
+| Run | Mode | Story, Boss Rush | Story |
+| Run | Ironman: one save per run, erased if the party falls | Off, On, Hardcore (no items in battle) | Off |
+| Difficulty | Preset | Easy, Normal, Hard, Nightmare, Custom (your own scales) | Normal |
+| Party | Seru catch: one flat chance | 0 to 100% | each Seru's own, 1 to 80% |
+| Party | Catch scale: multiplies each Seru's own chance | x0 to x5 | x1 |
+| Party | Magic growth: how fast Seru magic levels from casting it | x0.1 to x10 | x1 |
+| Party | Accessories: slots for each character | 0 to 5 | 3 |
+| Party | Spirit AP: what a Spirit turn gives | -100 to 100 | 32 |
+| Party | AP when hit: for losing a full HP bar | -200 to 200 | 100 |
+| Party | Arts power | x0.1 to x5 | x1 |
+| Start | Starting level | 1 to 14 | 1 |
+| Start | Door of Wind, Incense in the bag | 0 to 95 | none |
+| Start | All warps open | yes or no | no |
+| Start | Speed Chain, Chicken Heart, Good Luck Bell in the bag | 0 to 15 | none |
+| NG+ | A save to carry over, and what to keep from it | any save on a card | off |
+| Random | A seed, and what it shuffles | eleven parts; the starting bag, casino, special attacks and elements start off | off |
+
+The rules hold for the whole run and ride its saves
+([run rules](../subsystems/run-rules.md)). Seven have a setting that can move
+during a run as well, under *Battle tuning*: EXP, gold, enemy strength and
+attacks, Spirit AP, AP from damage and the Seru catch rate. With more than
+three accessory slots, a save opened in the original game shows the extra
+accessories in the bag. *No enhancements* set on the launcher or the play page
+skips this screen.
+
 ### Widescreen
 
 The view is widescreen by default: *Aspect* starts on *Match window*, so the
@@ -805,8 +882,10 @@ window shows the original 4:3 picture. `4:3` is the original picture; `16:9`,
 one session). The widening is horizontal-plus - the same
 height of the world, more of it at the sides - in the field, in battle, on
 the world map and in the 3D minigames, cutscenes included. Fades, flashes
-and tints cover the whole picture; the title, movies and the menu backdrops
-sit in the middle with black at the sides.
+and tints cover the whole picture. The frame has the chosen shape from the
+first logo on; the logos, the title, the New Game rules and the movies exist
+only as 4:3 pictures and sit in the middle with black at the sides, while the
+Continue screen follows *UI layout*.
 
 *UI layout* decides where the HUD, the dialogue boxes, the menus and the
 shops go in the wider picture. **Wide Large**, the default, moves the outer
@@ -849,7 +928,7 @@ entries a few fights take instead of the shatter (the curtain, the swirl
 and the two particle bursts, chosen by the battle and its first monster)
 play in the middle with black beside them.
 On a window narrower than a fixed shape the desktop window stops the view at
-its edges where the browser page letterboxes it. *Original game only*
+its edges where the browser page letterboxes it. *No enhancements*
 (`--retail`) draws 4:3 with the Original layout.
 
 The browser play page answers the same keys from the same table, with the
@@ -860,7 +939,7 @@ frame rate in place of the mesh count. Every presentation toggle sits in one
 description and whether it is a port enhancement or a piece of retail's own
 drawing; the panel opens with the same *Look and feel* choice as the
 desktop's first row (Enhanced, Original, Custom), and also carries the
-Original game only switch and a **Reset to defaults** button for the panel's
+No enhancements switch and a **Reset to defaults** button for the panel's
 settings.
 
 A handful of keys are development hand-triggers rather than player controls:

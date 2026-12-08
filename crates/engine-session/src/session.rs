@@ -36,6 +36,7 @@ use legaia_engine_system::input::PadButton;
 
 use crate::audio_director::AudioDirector;
 
+mod cast_pace;
 mod construct;
 mod disc_tables;
 mod field_menu;
@@ -176,6 +177,9 @@ pub struct BootSession<S: AudioSink> {
     /// The score's note-ons a vsync off the world alone
     /// ([`crate::score_shadow::ScoreShadow`]), for the frame-cost model.
     pub score_shadow: crate::score_shadow::ScoreShadow,
+    /// The cast speed controls (`session/cast_pace.rs`). Off until a play
+    /// host takes the option ([`Self::set_cast_pace`]).
+    cast_pace: legaia_engine_battle_loop::cast_pace::CastPace,
     /// Wall-clock frame counter, separate from `host.world.frame` (which
     /// includes pause-time skips when those land).
     pub frames: u64,

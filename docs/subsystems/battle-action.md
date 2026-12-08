@@ -542,6 +542,8 @@ Two camera arms on the outcome (`_DAT_8007726C == ctx + 0x189` = failed). **Fail
 
 **Next:** `0x50` (failed) or `0x66` (escaped).
 
+The monsters are off the stage by then. The escape raises the survived bit `0x8007BD60 & 0x80` (`0x801E8004..0x801E802C`, PROT 0925's `0x801F78CC`), and from the next pass the anim tick of every seat past the party halts its own node (`+0x10 |= 8`, `FUN_80047430` `0x80047484..0x800474C0`). A fight whose first formation cell is Cort's `0xB5` keeps them. Port: `World::clear_fled_stage`.
+
 #### State `0x66` - Run - successful-escape teardown
 
 Writes the fade template at `DAT_801C9070` - kind 2, time `0x40`, start `(0,0,0)` → end `(0xFF,0xFF,0xFF)` (a black→white ramp drawn with kind 2 = ABR `B - F`, i.e. a fade to **black**; ramped by the `FUN_80020B00` fade-state loader) - and spawns it via `func_0x80024E80(&DAT_801C9070, 0)`. Sets `DAT_8007BD71 = 0xFE` - the **battle-end signal**, the same byte the `0x5A` wipe gate sets - so the party leaves the battle. (The earlier "run failed, battle continues" reading of this state is falsified by that signal byte; the failed-run path is `0x65 → 0x50`.) Engine: `ActionState::RunEscape` → `BattleEndCause::Escaped`; the fade is the `engine_system::fade` kernel.

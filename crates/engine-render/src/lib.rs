@@ -64,6 +64,23 @@ pub const DRAW_ORDER_NEAR_CLEAN: u8 = 4;
 /// (`legaia_render_kernels::prim_near_reject::ot_buckets_view_depth`), `320`
 /// `SZ` in battle. PSX mode only.
 pub const DRAW_ORDER_FAR_BUCKETS: u8 = 8;
+/// [`Renderer::set_draw_order`]: a decoration cell, whose sweep places it
+/// relative to the focus under the eye words
+/// (`legaia_render_kernels::gte::GtePlacement::Cell`). It says nothing about
+/// the link; PSX mode only.
+pub const DRAW_ORDER_CELL: u8 = 16;
+/// [`Renderer::set_draw_order`]: the draw's colour word has a bit in its top
+/// byte, so the dispatcher raises the low bit of its cue weight
+/// (`ori a2,a2,0x1` at `0x800433CC` in `FUN_80043390`) and the object draws
+/// through the depth-cue leaves: toward the cue's far colour, or the word's own
+/// `0x808080` when it stages none. At weight `1` a channel above the far
+/// colour drops by one and any other stays. It says nothing about the link;
+/// PSX mode only.
+pub const DRAW_ORDER_CUE_RAISED: u8 = 32;
+/// Multiplier of the link base a draw's order word carries above its
+/// `DRAW_ORDER_*` bits in a frame drawn by entry
+/// ([`Renderer::set_link_entries`]); the WGSL `LINK_WORD_STRIDE`.
+pub(crate) const LINK_WORD_STRIDE: u32 = 64;
 /// The `flags.w` word that stages [`DRAW_ORDER_NEAR_CLEAN`] on a clean field
 /// frame, below every PSX-mode order word (`-1 - order`, `-1..=-16`).
 pub(crate) const CLEAN_NEAR_FLAG_W: f32 = -32.0;

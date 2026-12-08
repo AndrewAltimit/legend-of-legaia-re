@@ -90,6 +90,7 @@ TITLE_OVERRIDES: dict[str, str] = {
     "tooling/translation-workbench": "Legend of Legaia Translation Workbench - Edit a Language Pack in the Browser",
     "tooling/expansion-workbench": "Legend of Legaia Expansion Workbench - Build an Expansion Pack in the Browser",
     "guides/vrchat-world": "Legend of Legaia in VRChat - Build a World from Your Own Disc",
+    "guides/index": "Legend of Legaia Guides - Play, Mod, Translate, Glitches Explained",
     "guides/desktop-apps": "Legaia Explorer and the Native Legend of Legaia Port - Download and Run",
     "guides/faq": "Legend of Legaia Port Player FAQ - Disc, Saves, Original Mode, Controls, Party, Packs",
 }
@@ -211,6 +212,10 @@ DESCRIPTIONS: dict[str, str] = {
         "scene from your own disc as glTF, then build it in Unity with the "
         "project's kit - walkable retail terrain, animated villagers, doors "
         "that teleport you inside, and the scene's music on loop."
+    ),
+    "guides/index": (
+        "Guides to playing the Legend of Legaia port, using its tools, modding and "
+        "translating your disc, expansion packs, and the game's glitches explained."
     ),
     "guides/desktop-apps": (
         "Download Legaia Explorer and the native Legend of Legaia port for "
@@ -907,6 +912,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("disc-map.html",              "Disc map",                      "disc-map",                   "disc-map.html"),
     # depth = 1
     # User guides (release-binary walkthroughs, mirrored from docs/guides/)
+    ("guides/index.html",          "Guides",                         "guides/index",               "guides/index.html"),
     ("guides/getting-started.html", "Getting started (release tools)", "guides/getting-started",     "guides/getting-started.html"),
     ("guides/extracting-assets.html","Extracting assets",             "guides/extracting-assets",   "guides/extracting-assets.html"),
     ("guides/playing-and-viewing.html","Playing and viewing",         "guides/playing-and-viewing", "guides/playing-and-viewing.html"),
@@ -1994,17 +2000,18 @@ def _playability_tiles() -> list[str]:
         corpus = f"{total // 100 * 100}+" if total >= 100 else str(total)
         tiles.append(tile(
             f"{mean:.1f}<small>%</small>",
-            f"mean frame match against retail, across {corpus} captured states "
+            f"of picture blocks match retail's colour, across {corpus} captured states "
             f"({len(scores)} with a scored frame)",
             mean,
-            f"Retail compare: mean frame match {mean:.1f} percent over {len(scores)} "
+            f"Retail compare: mean block match {mean:.1f} percent over {len(scores)} "
             f"scored frames from {total} captured states",
             f"Retail compare: {total} retail save states are catalogued; the engine is "
             f"seeded from each it can stand in and scored against the state's RAM and "
             f"VRAM, and {len(scores)} carry a scored frame, compared with retail's own. "
             f"The score is the share of "
             f"8x8 blocks whose mean colour is within 24 of retail's on every channel, "
-            f"averaged over the states that carry a scored frame.",
+            f"averaged over the states that carry a scored frame: close in colour, not "
+            f"identical pixel for pixel.",
             DOCS_BLOB + "tooling/retail-compare.md"))
     return tiles
 

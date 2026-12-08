@@ -3,7 +3,8 @@
 
 use super::*;
 use crate::window::field_render::FieldDrawLifts;
-use legaia_engine_render::{DRAW_ORDER_FAR_CORNER, DRAW_ORDER_NEAR_BUCKETS};
+use legaia_engine_render::{DRAW_ORDER_CELL, DRAW_ORDER_CUE_RAISED, DRAW_ORDER_NEAR_BUCKETS};
+use legaia_engine_scene::field_view_window::CellKey;
 
 impl<'m> DrawCtx<'_, 'm> {
     /// The field's environment layers (ground, terrain tiles, placements,
@@ -160,13 +161,10 @@ impl<'m> DrawCtx<'_, 'm> {
                         .or_else(|| store.meshes.get(*mesh_idx))
                 });
                 if let Some(mesh) = mesh {
-                    if app
-                        .field_terrain_cell_keys
-                        .get(di)
-                        .is_some_and(|k| k.far_corner_order)
-                    {
-                        order_marks.push((draws.len(), DRAW_ORDER_FAR_CORNER));
-                    }
+                    order_marks.push((
+                        draws.len(),
+                        record_order(app.field_terrain_cell_keys.get(di)) + DRAW_ORDER_CELL,
+                    ));
                     let (model, cam) = FieldDrawLifts::depth_draw(
                         &app.field_draw_lifts.terrain,
                         di,
@@ -204,13 +202,10 @@ impl<'m> DrawCtx<'_, 'm> {
                     continue;
                 }
                 if let Some(mesh) = store.color_meshes.get(*mesh_idx) {
-                    if app
-                        .field_terrain_color_cell_keys
-                        .get(di)
-                        .is_some_and(|k| k.far_corner_order)
-                    {
-                        color_order_marks.push((color_draws.len(), DRAW_ORDER_FAR_CORNER));
-                    }
+                    color_order_marks.push((
+                        color_draws.len(),
+                        record_order(app.field_terrain_color_cell_keys.get(di)) + DRAW_ORDER_CELL,
+                    ));
                     let (model, cam) = FieldDrawLifts::depth_draw(
                         &app.field_draw_lifts.terrain_color,
                         di,
@@ -311,9 +306,20 @@ impl<'m> DrawCtx<'_, 'm> {
         // An object's ordering-table link: ten buckets nearer on its bound
         // actor's flag, at the farthest corner on its record's.
         let near_buckets = app.session.host.world.near_bucket_object_records();
-        let object_order = |record: Option<usize>, far_corner: bool| -> u8 {
-            let near = record.is_some_and(|r| near_buckets.contains(&r));
-            u8::from(far_corner) * DRAW_ORDER_FAR_CORNER + u8::from(near) * DRAW_ORDER_NEAR_BUCKETS
+        let object_order = |record: Option<usize>| -> u8 {
+            u8::from(record.is_some_and(|r| near_buckets.contains(&r))) * DRAW_ORDER_NEAR_BUCKETS
+        };
+        // ... and its record's word, less the flags a script's colour write
+        // cleared.
+        let cleared = app.session.host.world.object_colour_word_cleared();
+        let placed_order = |record: Option<usize>, key: Option<&CellKey>| -> u8 {
+            let word = record_order(key);
+            let keep = if record.is_some_and(|r| cleared.contains(&r)) {
+                !DRAW_ORDER_CUE_RAISED
+            } else {
+                !0
+            };
+            object_order(record) + (word & keep)
         };
         // Turn, then move: the shared `field_env::live_placed_model` the
         // overworld's landmarks go through too.
@@ -464,12 +470,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     }
                     order_marks.push((
                         draws.len(),
-                        object_order(
-                            record,
-                            app.field_placement_cell_keys
-                                .get(di)
-                                .is_some_and(|k| k.far_corner_order),
-                        ),
+                        placed_order(record, app.field_placement_cell_keys.get(di)),
                     ));
                     if fades_cell(app.field_placement_cell_keys.get(di)) {
                         occl_fade_marks.push(draws.len());
@@ -485,7 +486,9 @@ impl<'m> DrawCtx<'_, 'm> {
             // the ones resting on frame 0 replay their baked rest
             // mesh; the ones whose clip is running were re-posed
             // above, so the door draws mid-swing.
-            for (mesh_idx, model, record) in posed_prop_baked_v {
+            for p in posed_prop_baked_v {
+                let (model, record, key) = (&p.model, &p.record, &p.key);
+                let mesh_idx = &p.mesh;
                 if parked(*record) {
                     continue;
                 }
@@ -502,21 +505,25 @@ impl<'m> DrawCtx<'_, 'm> {
                     store.meshes.get(*mesh_idx)
                 };
                 if let Some(mesh) = baked {
-                    if let Some(c) = object_key(*record).and_then(|k| effect_clip(k, model)) {
+                    if let Some(c) =
+                        object_key(*record).and_then(|k| effect_clip(k, &p.mesh_model()))
+                    {
                         clip_marks.push((draws.len(), c));
                     }
-                    order_marks.push((draws.len(), object_order(*record, false)));
+                    order_marks.push((draws.len(), placed_order(*record, Some(key))));
                     if fades_object(*record) {
                         occl_fade_marks.push(draws.len());
                     }
                     draws.push(SceneDraw {
                         mesh,
-                        mvp,
+                        mvp: cam * p.mesh_model(),
                         cue: object_cue(*record),
                     });
                 }
             }
-            for (mesh, model, record) in posed_prop_live_v {
+            for p in posed_prop_live_v {
+                let (model, record, key) = (&p.model, &p.record, &p.key);
+                let mesh = &p.mesh;
                 if parked(*record) {
                     continue;
                 }
@@ -524,16 +531,16 @@ impl<'m> DrawCtx<'_, 'm> {
                 if place_near_culled(&mvp) {
                     continue;
                 }
-                if let Some(c) = object_key(*record).and_then(|k| effect_clip(k, model)) {
+                if let Some(c) = object_key(*record).and_then(|k| effect_clip(k, &p.mesh_model())) {
                     clip_marks.push((draws.len(), c));
                 }
-                order_marks.push((draws.len(), object_order(*record, false)));
+                order_marks.push((draws.len(), placed_order(*record, Some(key))));
                 if fades_object(*record) {
                     occl_fade_marks.push(draws.len());
                 }
                 draws.push(SceneDraw {
                     mesh,
-                    mvp,
+                    mvp: cam * p.mesh_model(),
                     cue: object_cue(*record),
                 });
             }
@@ -594,12 +601,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     }
                     color_order_marks.push((
                         color_draws.len(),
-                        object_order(
-                            record,
-                            app.field_placement_color_cell_keys
-                                .get(di)
-                                .is_some_and(|k| k.far_corner_order),
-                        ),
+                        placed_order(record, app.field_placement_color_cell_keys.get(di)),
                     ));
                     if fades_cell(app.field_placement_color_cell_keys.get(di)) {
                         color_occl_fade_marks.push(color_draws.len());
@@ -611,7 +613,9 @@ impl<'m> DrawCtx<'_, 'm> {
                     });
                 }
             }
-            for (mesh_idx, model, record) in posed_prop_baked_c {
+            for p in posed_prop_baked_c {
+                let (model, record, key) = (&p.model, &p.record, &p.key);
+                let mesh_idx = &p.mesh;
                 if parked(*record) {
                     continue;
                 }
@@ -620,21 +624,25 @@ impl<'m> DrawCtx<'_, 'm> {
                     continue;
                 }
                 if let Some(mesh) = store.color_meshes.get(*mesh_idx) {
-                    if let Some(c) = object_key(*record).and_then(|k| effect_clip(k, model)) {
+                    if let Some(c) =
+                        object_key(*record).and_then(|k| effect_clip(k, &p.mesh_model()))
+                    {
                         color_clip_marks.push((color_draws.len(), c));
                     }
-                    color_order_marks.push((color_draws.len(), object_order(*record, false)));
+                    color_order_marks.push((color_draws.len(), placed_order(*record, Some(key))));
                     if fades_object(*record) {
                         color_occl_fade_marks.push(color_draws.len());
                     }
                     color_draws.push(ColorSceneDraw {
                         mesh,
-                        mvp,
+                        mvp: cam * p.mesh_model(),
                         cue: object_cue(*record),
                     });
                 }
             }
-            for (mesh, model, record) in posed_prop_live_c {
+            for p in posed_prop_live_c {
+                let (model, record, key) = (&p.model, &p.record, &p.key);
+                let mesh = &p.mesh;
                 if parked(*record) {
                     continue;
                 }
@@ -642,16 +650,16 @@ impl<'m> DrawCtx<'_, 'm> {
                 if place_near_culled(&mvp) {
                     continue;
                 }
-                if let Some(c) = object_key(*record).and_then(|k| effect_clip(k, model)) {
+                if let Some(c) = object_key(*record).and_then(|k| effect_clip(k, &p.mesh_model())) {
                     color_clip_marks.push((color_draws.len(), c));
                 }
-                color_order_marks.push((color_draws.len(), object_order(*record, false)));
+                color_order_marks.push((color_draws.len(), placed_order(*record, Some(key))));
                 if fades_object(*record) {
                     color_occl_fade_marks.push(color_draws.len());
                 }
                 color_draws.push(ColorSceneDraw {
                     mesh,
-                    mvp,
+                    mvp: cam * p.mesh_model(),
                     cue: object_cue(*record),
                 });
             }

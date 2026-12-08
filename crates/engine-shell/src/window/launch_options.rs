@@ -441,11 +441,12 @@ pub struct ScreenshotConfig {
     /// ([`legaia_engine_capture::strike_deal::deal_track_coins`]). Set by the
     /// cast-sequence oracle; empty in play.
     pub film_coins: Vec<(u8, u32)>,
-    /// `LEGAIA_FILM_YAW=<counter>` (HARNESS, lane A): the action yaw counter
-    /// `ctx[+0x6DA]` a `--physical` film's state held, stood on the battle
-    /// camera when the capture's gate (the state's instant) opens. Set by the
-    /// cast-sequence oracle; `None` in play.
-    pub film_yaw: Option<u16>,
+    /// `LEGAIA_FILM_YAW=<counter>[:<depth>]` (HARNESS, lane A): the action yaw
+    /// counter `ctx[+0x6DA]` and framing depth `ctx[+0x6D0]` a `--physical`
+    /// film's state held, stood on the battle camera when the capture's gate
+    /// (the state's instant) opens. Set by the cast-sequence oracle; `None`
+    /// in play.
+    pub film_yaw: Option<(u16, Option<i16>)>,
     /// `LEGAIA_DIAG_FILM_APPROACH=<attack>,<guard>` (HARNESS): the block
     /// roll's approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]` a `--physical`
     /// film's state held, stood on the battle when the capture's gate opens.
@@ -453,6 +454,13 @@ pub struct ScreenshotConfig {
     /// (`FUN_801EC3E4`, `0x801EC5E4..0x801EC64C`) reads both. Set by the
     /// cast-sequence oracle; `None` in play.
     pub film_approach: Option<(i16, i16)>,
+    /// `LEGAIA_DIAG_FILM_TARGET_RING=<s>,<s>,<s>,<s>` (HARNESS): the monster
+    /// picker's recent-target ring `0x8007BDBC[0..4]` a `--physical` film's
+    /// state held (`255` = empty), stood on the battle when the capture's
+    /// gate opens. The rounds behind the state filled it, and the Done band's
+    /// next pick draws against it (`0x801EBE84..0x801EC054`). Set by the
+    /// cast-sequence oracle; `None` in play.
+    pub film_target_ring: Option<[u8; 4]>,
     /// `LEGAIA_LEADIN_TABLE_COST=1`: the replay's lead-in to the capture's
     /// gate prices its battle frames on the action-state table, and the
     /// polygon census takes over when the gate opens
@@ -530,12 +538,12 @@ pub struct ScreenshotConfig {
     /// `0x801C8FE4`, the roll PROT 0964's strike forks on. Set by the
     /// retail-compare image channel.
     pub seat_ai_counter: Option<i32>,
-    /// `LEGAIA_SEAT_TINT_BLENDS=slot:blend,...`: a party seat's tint blend
+    /// `LEGAIA_SEAT_TINT_BLENDS=slot:blend[:lanes],...`: a party seat's tint blend
     /// `+0x0C` as the capture's displayed frame drew it, on a seat whose
     /// lanes are home and whose flash is still draining
     /// (`World::seat_battle_tint_blend`). Time since the flash, which a
     /// replay does not keep. Set by the retail-compare image channel.
-    pub seat_tint_blends: Vec<(u8, u32)>,
+    pub seat_tint_blends: Vec<(u8, u32, Option<u32>)>,
     /// `LEGAIA_SEAT_COMBO_CLOSE=hits:total`: the combo cluster's values
     /// while its anchor glides back out (the glide itself rides
     /// `LEGAIA_SEAT_HUD_GLIDES`, target `(328, 168)`). Set by the
@@ -806,6 +814,10 @@ pub struct ScreenshotConfig {
     /// stands behind, written over the game's on the frame the capture is
     /// taken (`DanceGame::seat_hall_prop_displayed`); taken once.
     pub seat_dance_props: std::cell::Cell<Option<Vec<(u8, i16, u16)>>>,
+    /// `LEGAIA_DIAG_FISHING_SWELL`: the pond swell's angle in a retail state's
+    /// displayed frame, laid on the water on the frame the capture is taken
+    /// (`FishingVenue::seat_swell`); taken once.
+    pub seat_fishing_swell: std::cell::Cell<Option<i32>>,
     /// `LEGAIA_SEAT_BALLOON`: the text balloon a retail state's displayed
     /// frame drew (the place-name banner a door leaves up, which a card
     /// load never raises), or none, written over the field's on the frame
@@ -886,6 +898,10 @@ pub struct ScreenshotConfig {
     /// `scripts/ci/cast-sequence.py`; taken once.
     pub cast_seq_seat_pose:
         std::cell::Cell<Option<legaia_engine_camera::projection::BattleCamPose>>,
+    /// `LEGAIA_FILM_GHOSTS=slot,..`: the bodies a gate film's state holds as
+    /// near-camera ghosts (`+0x08 & 0x83000000`), by engine slot; empty for
+    /// none. Seated once on the gate.
+    pub film_ghosts: std::cell::Cell<Option<Vec<u8>>>,
     /// `LEGAIA_SEAT_MODULE_SHOT=pitch,yaw,x,y,z,fx,fy,fz,left`: retail's module
     /// shot still walking at a `0x70` capture, its endpoints and the vsyncs
     /// its table has left (`RetailBattle::module_shot_seat` in
@@ -906,7 +922,7 @@ pub struct ScreenshotConfig {
     /// (`clip,cursor,effect,cue`), seated with the clip cursor
     /// (`World::seat_battle_walk_cursors`).
     pub cast_seq_seat_cursor: std::cell::Cell<Option<SeatCursor>>,
-    /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS=slot:clip:cursor,..`: every other
+    /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS=slot:clip:cursor[:rate],..`: every other
     /// body's clip and cursor, on engine slots, seated with the acting body's
     /// ([`Self::cast_seq_seat_cursor`]): a gate film's from the state's own
     /// RAM on the gate (the capture's clip seeds land on the still's capture
@@ -921,6 +937,9 @@ pub struct ScreenshotConfig {
     pub seat_body_pairs: std::cell::Cell<Option<Vec<BodyPairSeat>>>,
     pub cast_seq_seat_clips:
         std::cell::Cell<Option<Vec<legaia_engine_capture::clip_cursors::ClipCursorSeed>>>,
+    /// The animation rates a gate film's [`Self::cast_seq_seat_clips`] value
+    /// carries behind the cursors, seated with them. Taken once.
+    pub cast_seq_seat_rates: std::cell::Cell<Option<Vec<(u8, u8)>>>,
     /// `LEGAIA_CAPTURE_RETAKE_ENTRY=1`: a monster's capture-band gate under
     /// the lag into its state may still retake: the displayed frame is the
     /// pass before the band's first arm spawned its parts, and it stands on
@@ -1605,14 +1624,23 @@ impl ScreenshotConfig {
             film_coins: std::env::var("LEGAIA_FILM_COIN")
                 .map(|v| legaia_engine_capture::strike_deal::track_coins_from_env(&v))
                 .unwrap_or_default(),
-            film_yaw: std::env::var("LEGAIA_FILM_YAW")
-                .ok()
-                .and_then(|v| v.trim().parse().ok()),
+            film_yaw: std::env::var("LEGAIA_FILM_YAW").ok().and_then(|v| {
+                let mut words = v.split(':').map(str::trim);
+                let yaw = words.next()?.parse().ok()?;
+                Some((yaw, words.next().and_then(|d| d.parse().ok())))
+            }),
             film_approach: std::env::var("LEGAIA_DIAG_FILM_APPROACH")
                 .ok()
                 .and_then(|v| {
                     let (a, g) = v.trim().split_once(',')?;
                     Some((a.trim().parse().ok()?, g.trim().parse().ok()?))
+                }),
+            film_target_ring: std::env::var("LEGAIA_DIAG_FILM_TARGET_RING")
+                .ok()
+                .and_then(|v| {
+                    let seats: Vec<u8> =
+                        v.split(',').map_while(|s| s.trim().parse().ok()).collect();
+                    seats.try_into().ok()
                 }),
             film_rand: std::env::var("LEGAIA_FILM_RAND")
                 .ok()
@@ -1674,8 +1702,12 @@ impl ScreenshotConfig {
                 .map(|v| {
                     v.split(',')
                         .filter_map(|e| {
-                            let (s, b) = e.split_once(':')?;
-                            Some((s.trim().parse().ok()?, b.trim().parse().ok()?))
+                            let mut f = e.split(':').map(str::trim);
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next().and_then(|l| l.parse().ok()),
+                            ))
                         })
                         .collect()
                 })
@@ -1810,6 +1842,11 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_SEAT_DANCE_PROPS")
                     .ok()
                     .map(|v| legaia_engine_capture::field_seeds::dance_props_from_env(&v)),
+            ),
+            seat_fishing_swell: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_FISHING_SWELL")
+                    .ok()
+                    .and_then(|v| v.parse().ok()),
             ),
             seat_turning_parts: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_TURNING_PARTS")
@@ -1985,6 +2022,11 @@ impl ScreenshotConfig {
                     .ok()
                     .map(|v| legaia_engine_capture::clip_cursors::clip_cursors_from_env(&v)),
             ),
+            cast_seq_seat_rates: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS")
+                    .ok()
+                    .map(|v| legaia_engine_capture::clip_cursors::clip_rates_from_env(&v)),
+            ),
             seat_module_shot: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_MODULE_SHOT").ok().and_then(|v| {
                     let (pose, left) = v.rsplit_once(',')?;
@@ -1993,6 +2035,11 @@ impl ScreenshotConfig {
                         left.trim().parse().ok()?,
                     ))
                 }),
+            ),
+            film_ghosts: std::cell::Cell::new(
+                std::env::var("LEGAIA_FILM_GHOSTS")
+                    .ok()
+                    .map(|v| v.split(',').filter_map(|s| s.trim().parse().ok()).collect()),
             ),
             cast_seq_seat_pose: std::cell::Cell::new(
                 std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_POSE")

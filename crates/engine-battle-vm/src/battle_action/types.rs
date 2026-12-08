@@ -335,6 +335,26 @@ impl ActorFlags {
     }
 }
 
+/// What the display name `+0x1BC` of a seat went through on its way in. The
+/// seat installer `FUN_80054CB0` letters a seat against the nearest earlier
+/// one of the same monster id; what differs is a seat the split (PROT 0940,
+/// `FUN_801F78B8`) adds during an action.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SplitName {
+    /// Seated with the formation: the installer letters the pair `A` / `B`.
+    #[default]
+    Formation,
+    /// Added by Divide (`0x50`). The installer runs with `ctx[+7]` raised and
+    /// so leaves the earlier seat's name alone (`bne v0,zero` at
+    /// `0x800550BC`): a lone monster keeps its plain name and the newcomer
+    /// takes ` B`.
+    Divided,
+    /// Added by Clone (`0xAE`), whose arm then cuts the newcomer's name at
+    /// the caster's own length (`0x801F80FC..0x801F8120`): both halves read
+    /// the same.
+    Cloned,
+}
+
 /// Per-actor state read or written by `FUN_801E295C`.
 ///
 /// Field naming uses the byte-offset convention from `docs/subsystems/battle-action.md`
@@ -546,6 +566,9 @@ pub struct BattleActor {
     /// inflictors reset it to `0x1000`. `FUN_80050120` arm 0 drains it by
     /// `0x20` per frame back to `0` once the colour word has eased neutral.
     pub render_blend: u32,
+    /// How this seat's display name `+0x1BC` was composed, when PROT 0940's
+    /// split built the seat mid-fight ([`SplitName`]).
+    pub split_name: SplitName,
     /// `+0x226` - the additive fade the tint pass reads (`0x8004AD0C`),
     /// written only by the per-art attack camera's art `0x1A` arms.
     pub additive_fade: u8,
@@ -667,31 +690,6 @@ pub struct BattleActor {
     /// ([`Self::strike_index`]) moving. Kernel:
     /// [`crate::battle_action::hit_event_admits`].
     pub input_cursor: u8,
-    /// `+0x158` - ATK **working** (the attacker's offense the damage routine
-    /// reads; `+0x15A` is the base a buff restores to). The Arms execution
-    /// resolver adds the equipped weapon's attack bonus to this value in a
-    /// register (`s0`, loaded at `0x801ECB84`) and never stores it back - see
-    /// [`crate::battle_formulas::arms_weapon_atk_fold`].
-    pub atk_working: u16,
-    /// `+0x15A` - ATK **base**, the half a buff restores to. The stat block
-    /// runs `+0x158..+0x16A` as five pairs `(working, base)`
-    /// (`docs/subsystems/battle-formulas.md`); this is the second half of
-    /// the ATK pair and the one PROT 0955's Power Charge and Melt Spray
-    /// arms write alongside `+0x158`.
-    pub atk_base: u16,
-    /// `+0x164` - SPD **working**, the turn-order initiative seed
-    /// `FUN_801DA780` reads.
-    pub spd: u16,
-    /// `+0x166` - SPD **base** (`FUN_80053CB8` resets `+0x164 = +0x166` each
-    /// round).
-    pub spd_base: u16,
-    /// `+0x168` - INT **working**: the magic-damage / magic-defence column
-    /// and the accuracy-evasion seed. The engine also mirrors it per slot in
-    /// `World::battle.accuracy`; this is the actor's own halfword, so the
-    /// band's five-stat writers have somewhere to land.
-    pub intel: u16,
-    /// `+0x16A` - INT **base**.
-    pub intel_base: u16,
     /// `+0x1F5` - anim-cue flag (read at state `SummonFadeIn` for fade-in
     /// trigger).
     pub anim_cue: u8,
@@ -1449,8 +1447,9 @@ pub struct BattleActionCtx {
     /// The gauge-extension item's bar: the HUD record `ctx[+0x1080]`'s
     /// `+0x0E`, which state `0x40` grows toward `ctx[+0x6DC] - 6` one frame
     /// step at a time while the committed class is `5` (Fury Boost,
-    /// `0x801E415C..0x801E419C`), the same law as
-    /// [`Self::spirit_bar_width`] on the other record.
+    /// `0x801E415C..0x801E419C`). The arm raises the same placement record
+    /// `0x0F` and writes the grown width back to it (`0x801E41B4`), so the
+    /// bar on screen is [`Self::spirit_bar_width`].
     pub gauge_extend_bar: i16,
     /// The Spirit band's **AP plate** value - the `+0x10` halfword of the
     /// element-`0x52` widget whose handle the dispatch arm parks at

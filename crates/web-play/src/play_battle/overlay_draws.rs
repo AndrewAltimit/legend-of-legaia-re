@@ -194,4 +194,39 @@ impl LegaiaRuntime {
         };
         (out, readout)
     }
+
+    /// The cast speed controls' hint, placed by the UI layout's dialogue
+    /// group, as the native window places it. None while the on-screen pad is
+    /// up and no controller was pressed: that pad covers the line's place, and
+    /// its own two buttons read what they do.
+    pub(crate) fn cast_pace_hint_draws(
+        &self,
+        font: &legaia_font::Font,
+        surface_w: u32,
+        surface_h: u32,
+    ) -> Vec<TextDraw> {
+        use crate::pad_bindings::{last_pad, prompt_label};
+        let pace = self.scene_host.session().map(|s| s.cast_pace());
+        let Some(hint) = pace
+            .filter(|_| !self.touch_prompts || last_pad().is_some())
+            .and_then(|p| p.hint())
+        else {
+            return Vec::new();
+        };
+        let mut line = legaia_engine_screens::cast_pace_hint::cast_pace_hint_draws(
+            font,
+            &hint,
+            prompt_label("Cross").as_deref(),
+            prompt_label("Triangle").as_deref(),
+            surface_w.max(1),
+            surface_h.max(1),
+        );
+        self.apply_ui_layout(
+            ui::ui_layout::UiGroup::Dialogue,
+            surface_w,
+            surface_h,
+            &mut [&mut line],
+        );
+        line
+    }
 }

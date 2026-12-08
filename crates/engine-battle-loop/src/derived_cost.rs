@@ -534,6 +534,10 @@ pub struct DerivedUnits {
     pub ghost_objects: u32,
     /// The ground grid's visible cells, `None` while it does not draw.
     pub grid_cells: Option<u32>,
+    /// The emitter's walk by the branches it took
+    /// (`legaia_engine_battle_vm::battle_ground_grid::grid_walk`), in cycles:
+    /// the grounded table's price. `0` where only the cells were counted.
+    pub grid_walk_cycles: u32,
     /// Kind-4 mesh builds (the shadows' among them) and their segments:
     /// the ring builder `FUN_80028158`'s.
     pub builds: u32,

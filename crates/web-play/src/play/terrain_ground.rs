@@ -198,6 +198,15 @@ impl LegaiaRuntime {
         })
     }
 
+    /// Whether this frame draws each ordering-table entry in link order
+    /// (`camera_frame::prim_link_entries`, the native window's
+    /// `Renderer::set_link_entries` gate); PSX mode only.
+    pub fn play_render_link_entries(&self) -> bool {
+        self.scene_host.session().is_some_and(|s| {
+            legaia_engine_field::camera_frame::prim_link_entries(s.frame_draw_mode())
+        })
+    }
+
     /// Per-terrain-draw `DRAW_ORDER_*` word (`1` = farthest corner), parallel
     /// to [`Self::field_terrain_slots`].
     pub fn field_terrain_draw_order(&self) -> Vec<u8> {

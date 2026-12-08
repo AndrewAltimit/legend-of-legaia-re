@@ -134,11 +134,27 @@ impl SceneHost {
     /// [`legaia_engine_core::field_submode_screen::ART_NOTICE_STRING_VAS`].
     pub fn art_notice_lines(&self) -> Option<[Vec<u8>; 2]> {
         self.world.art_notice_shown()?;
+        self.world.art_notice_lines(self.field_overlay_reader()?)
+    }
+
+    /// The Genesis Tree's Ra-Seru level notice while it is up (op `49 08`,
+    /// window record `8`): each line with its pen. See
+    /// [`legaia_engine_core::field_submode_screen::GenesisNotice`].
+    pub fn genesis_notice_lines(
+        &self,
+    ) -> Option<Vec<legaia_engine_core::field_submode_screen::NoticeLine>> {
+        self.world.genesis_notice()?;
+        self.world
+            .genesis_notice_lines(self.field_overlay_reader()?)
+    }
+
+    /// The field overlay's bytes (extraction entry `0897`) from a VA onward.
+    fn field_overlay_reader(&self) -> Option<impl Fn(u32) -> Vec<u8> + use<>> {
         let bytes = self
             .index
             .entry_bytes(legaia_engine_core::incense_notice::FIELD_OVERLAY_PROT_INDEX)
             .ok()?;
-        self.world.art_notice_lines(|va| {
+        Some(move |va| {
             let va = legaia_engine_field::field_overlay::resolve_va(&bytes, va);
             va.checked_sub(legaia_engine_field::field_overlay::FIELD_OVERLAY_BASE)
                 .and_then(|off| bytes.get(off as usize..))
@@ -215,6 +231,32 @@ impl SceneHost {
     /// dismisses the box (the field VM resumes the next frame).
     pub fn clear_dialog(&mut self) {
         self.world.dialog.current = None;
+    }
+
+    /// A held door's close, once routed: the decrescendo on the vsync the init
+    /// reaches it (`0x801D6AC0`), the close once the floor is out. Returns the
+    /// director calls made.
+    ///
+    /// REF: FUN_801D6704
+    fn step_door_bgm_close(&mut self, director: &mut dyn BgmDirector) -> usize {
+        use super::scene_entry::DoorBgmCloseStep as S;
+        let hold = self.world.field_init_hold;
+        let Some(door) = self.bgm_door_close.as_mut() else {
+            return 0;
+        };
+        match door.step {
+            S::Routed if hold <= door.ramp_left => {
+                door.step = S::Ramping;
+                director.decrescendo(super::BGM_DECRESCENDO_AMOUNT, FIELD_INIT_DECRESCENDO_TICKS);
+                1
+            }
+            S::Ramping if hold <= door.close_left => {
+                self.bgm_door_close = None;
+                self.close_field_bgm_source(director);
+                1
+            }
+            _ => 0,
+        }
     }
 
     /// The field init's close of the field-BGM source: a track still walking
@@ -303,14 +345,7 @@ impl SceneHost {
         // still take back - retail's poller reads the word once, after the
         // slice.
         let mut attached_this_drain = false;
-        // A door's close whose decrescendo has run to the init's close.
-        if let Some((at, true)) = self.bgm_door_close
-            && self.world.field_init_hold <= at
-        {
-            self.bgm_door_close = None;
-            self.close_field_bgm_source(director);
-            acted += 1;
-        }
+        acted += self.step_door_bgm_close(director);
         for ev in self.world.drain_field_events() {
             // An explicit restart: the slot is torn down first, so the start
             // behind it loads the track afresh even where it is the one
@@ -501,15 +536,13 @@ impl SceneHost {
                             // `0x801D6AC0`). The wait is the host's, not the
                             // queue's: a play host's own drain drops what
                             // this one puts back.
-                            if let Some((at, false)) = self.bgm_door_close
-                                && self.world.field_init_hold > at
+                            if let Some(door) = self.bgm_door_close.as_mut()
+                                && door.step == super::scene_entry::DoorBgmCloseStep::Waiting
+                                && self.world.field_init_hold > door.close_left
                                 && !self.bgm_ending_source
                             {
-                                director.decrescendo(
-                                    super::BGM_DECRESCENDO_AMOUNT,
-                                    FIELD_INIT_DECRESCENDO_TICKS,
-                                );
-                                self.bgm_door_close = Some((at, true));
+                                door.step = super::scene_entry::DoorBgmCloseStep::Routed;
+                                self.step_door_bgm_close(director);
                             } else {
                                 self.bgm_door_close = None;
                                 self.close_field_bgm_source(director);

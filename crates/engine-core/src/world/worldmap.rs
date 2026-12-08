@@ -909,6 +909,11 @@ impl World {
         if !crossed {
             return;
         }
+        // The reader's battle-setup half runs on every step that lands in a
+        // region, ahead of the Incense gate and the roll (`0x801DA058..
+        // 0x801DA12C`): the stage the step's fight is fought on, and whether
+        // the Door items work here.
+        self.apply_region_battle_setup_at_player();
         // Roll the active region. Take the tracker out so the RNG closure can
         // borrow `self` (same pattern as the entity-SM borrow window).
         // The Incense window skips the whole roll while it is non-zero

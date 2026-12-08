@@ -64,8 +64,8 @@ fn sweep_shot(word: i32, focus_z: i16) -> ArmDirection {
 /// | 6 | pitch `+= D`, TR y `-= D`, TR z `+= D` | the burst; cut: pitch `-0x40`, yaw `0x900 - f`, TR `(0, 0x400, 0x400)` on `c`; clip down one at rate `2` |
 /// | 7 | clip `2` bare, TR z `+= 4D` | cut: yaw `0x200 - f`, TR `(0, 0x300, 0x600)` on `c` |
 /// | 8, 9 | TR z `+= 4D`, yaw `+= 2D` | arm 8: the rate `0`; arm 9: the line, the finish |
-/// | 10 | - | cut: pitch `0x100`, yaw `-0x100 - f`, TR `(0, 0x300, 0x800)` on `c`; clip `3` at rate `4` |
-/// | 11 | - | the caption cleared |
+/// | 10 | - | cut: pitch `0x100`, yaw `-0x100 - f`, TR `(0, 0x300, 0x800)` on `c`; clip `3` at rate `4`; the creature clipped at the floor |
+/// | 11 | - | the caption cleared; the yaw counter zeroed |
 ///
 /// PORT: overlay_stager_ultimate_rave_0924_801f6a18 (PROT 0924; the camera arms, captions, creature clips and spawns; the one-in-128 kill's parts on arm 10 are not carried)
 pub fn ultimate_rave_direct(
@@ -197,6 +197,10 @@ pub fn ultimate_rave_direct(
             st.creature_stage = Some(3);
             st.creature_restage = true;
             st.creature_rate = Some(4);
+            // The creature goes back into the ground: its node takes the
+            // floor clip (`sh v0,0x42(v1)` at `0x801F7668`) arm 11 sinks it
+            // through.
+            st.creature_floor_clip = true;
             shot(
                 [0x100, yaw_from(-0x100, f)],
                 [0, 0x300, 0x800],
@@ -204,7 +208,13 @@ pub fn ultimate_rave_direct(
                 1,
             )
         }
-        11 if !hold => caption(ArmDirection::PASS, ModuleCaption::Cleared),
+        // The action yaw counter `ctx[+0x6DA]` is zeroed beside the caption's
+        // close (`sh zero,0x2(a2)` at `0x801F77E8`), and the Done band frames
+        // the caster from it.
+        11 if !hold => {
+            st.yaw_base = 0;
+            caption(ArmDirection::PASS, ModuleCaption::Cleared)
+        }
         _ => ArmDirection::PASS,
     };
     ArmDirection { hold, ..dir }
@@ -219,6 +229,22 @@ mod tests {
     fn the_sweep_closes_as_its_word_runs_out() {
         let d = sweep_shot(0, -0x4000);
         assert!(d.shot.is_some());
+    }
+
+    /// Arm 10's pass clips the creature at the floor it sinks through, and
+    /// arm 11's hands the Done band a zero yaw counter.
+    #[test]
+    fn the_exit_sinks_the_creature_and_zeroes_the_yaw_counter() {
+        let mut st = ModuleCamState {
+            yaw_base: 0x123,
+            ..Default::default()
+        };
+        ultimate_rave_direct(&mut st, 10, ModuleCamSeats::default());
+        assert!(st.creature_floor_clip);
+        st.countdown.0 = 0;
+        let d = ultimate_rave_direct(&mut st, 11, ModuleCamSeats::default());
+        assert!(!d.hold);
+        assert_eq!(st.yaw_base, 0);
     }
 
     /// Arm 5's pass stands the creature behind the victim, facing away from it.

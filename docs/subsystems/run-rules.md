@@ -1,6 +1,6 @@
 # Run rules: game modes and twists for a whole run
 
-Run rules are the port's run-wide twists: a difficulty preset, New Game+, ironman, an in-engine randomizer and a Boss Rush mode. A player picks them on the New Game rules screen between the title's NEW GAME and the opening, on both play hosts, and a run's saves carry them. None of them exists in the original game. The default rules are the retail game, and every engine reader folds a rule in as an identity at that default, so a run with no rules plays bit-identically to one before run rules existed and writes byte-identical saves.
+Run rules are the port's run-wide twists: a difficulty preset, rules for the party, a head start, New Game+, ironman, an in-engine randomizer and a Boss Rush mode. A player picks them on the New Game rules screen between the title's NEW GAME and the opening, on both play hosts, and a run's saves carry them. None of them exists in the original game. The default rules are the retail game, and every engine reader folds a rule in as an identity at that default, so a run with no rules plays bit-identically to one before run rules existed and writes byte-identical saves.
 
 | Piece | Where |
 |---|---|
@@ -15,7 +15,7 @@ Run rules are the port's run-wide twists: a difficulty preset, New Game+, ironma
 
 ## The rules
 
-`RunRules` holds a mode (`story` or `boss_rush`), a `Difficulty`, and three optional rules: `ng_plus`, `ironman`, `randomizer`. `RunRules::default()` is the retail game; `RunRules::is_retail` answers whether nothing is to be carried or saved.
+`RunRules` holds a mode (`story` or `boss_rush`), a `Difficulty`, the party's rules (`PartyRules`), what the New Game starts with (`StartRules`), and three optional rules: `ng_plus`, `ironman`, `randomizer`. `RunRules::default()` is the retail game; `RunRules::is_retail` answers whether nothing is to be carried or saved.
 
 The rules sit on `World::run_rules`. A host stages them before New Game (`World::stage_run`); `World::begin_new_game` takes the staged run (retail when nothing is staged), and `begin_new_game_seeded` folds in the New Game+ carry and the randomizer's starting gear after the starting party and bag are seeded. A save load restores the rules from the save's block, and a save without one plays retail rules.
 
@@ -40,13 +40,68 @@ The *Custom* preset is the player's own bundle: its ten knobs are rows of their 
 
 The AI knob is the existing smarter-targeting rule (a single-target attack picks the weakest living member); the monster AI port has no other clean aggression knob. Tetsu, the unwinnable sparring partner, keeps his stats at every preset, as the enemy-strength tweak pins him.
 
+## Party rules
+
+The *Party* tab's rows are `PartyRules`, each at the original game's value until stepped. A field at that value is not written to a save, and a save without the block plays every one of them at retail.
+
+| Row | Values | Original | Reader |
+|---|---|---|---|
+| Seru catch | each Seru's own, or one flat `0..=100%` | each Seru's own, `1..=80%` | `roll_seru_absorb`, through `World::run_catch_pct` |
+| Catch scale | `x0` to `x5` on each Seru's own chance | `x1` | the same |
+| Magic growth | `x0.1` to `x10` | `x1` | every spell level check, through `World::run_magic_thresholds` |
+| Accessories | `0` to `5` slots for every character | `3` | `World::accessory_slots`, see [below](#accessory-slots) |
+| Spirit AP | `-100..=100` | `32` | the Spirit turn's charge, `World::run_spirit_ap` |
+| AP when hit | `-200..=200` per full HP bar lost | `100` | both damage-to-AP fills, `World::run_damage_ap` |
+| Arts power | `x0.1` to `x5` | `x1` | a landed party hit on an art clip (`> 0x10`), `World::run_scale_art_hit` |
+
+**Seru catch** is the patcher's `--seru-catch-rate`: one percent in place of the monster record's `+0x3F`, on capturable records only. The flat chance reads over the session tweak of the same name; the scale multiplies whichever chance the tweak left (a chance above zero stays at `1%` or more, and caps at `100%`), and is greyed while a flat chance is set. The Ivory Book's `+30` still adds on top, and the roll still takes its one `rand()` draw.
+
+**Spirit AP** and **AP when hit** are the patcher's `--spirit-ap` and `--damage-ap`, in its ranges. Each reads over the session tweak of the same name, and the difficulty's *AP gain* scale multiplies the result unless it drains. **Arts power** scales the whole party's Tactical Arts after the damage roll and under the 9999 cap; the patcher's `--arts-power` edits one art's record instead.
+
+**Magic growth** scales how fast a Seru spell levels from being cast. The stored spell experience keeps retail's units and the level thresholds move instead (`threshold / scale`, rounded down, which is the same strict comparison as scaling every cast's worth, with nothing lost to rounding on a one-point heal). Battle casts, the pause menu's heals and a pack's spells all read the scaled table. A cast still raises a spell by one level at most, as `FUN_801E70BC` checks once per summon.
+
+## Accessory slots
+
+A character record holds three accessories ("Goods"), equipment bytes 5 to 7 at `+0x19B..+0x19D`, and the equipment block ends there. The *Accessories* rule gives every character `0` to `5` slots. The fourth and fifth live beside the record (`legaia_save::CharacterRecord::extra_goods`), never in it, and every reader of worn gear goes through the record's shared accessors, which count them:
+
+| Accessor | Readers |
+|---|---|
+| `worn_gear` | the ability-bit and stat aggregator, the Equip and Status screens, the shop's tail rows, a pack's worn gear |
+| `accessories` | the Lost Grail revive, Void Accessories, the Skills page |
+| `wears`, `wears_accessory` | the shop's "already worn" mark, the script ops `4C DC` / `4C DE`, the Talisman summons |
+| `accessory_position`, `set_worn_slot` | the script take-item fallback (`FUN_800430AC`), every writer |
+
+- **Stacking** follows the original game's own rule: each worn item ORs its passive bit, so a second copy of one adds nothing, whichever slot holds it. A second Lost Grail is a second revive, as in retail.
+- **Void Accessories** draws its slot over the run's count (`rand() % 3` at three), with the same number of `rand()` draws; with no slot open it finds nothing.
+- **A closed slot hands back what it holds.** `World::close_accessory_slots` runs at the head of `refresh_party_ability_bits`, the pass every equipment writer ends in, and at a New Game and a load: starting gear, a script's `3B`, a New Game+ carry or a loaded save puts nothing out of reach. An item whose stack is already at 99 stays worn until the bag can take it.
+- **No story beat needs a worn accessory.** No script on the disc runs the worn-only test `4C DE`; every `4C DC` accepts the bag too; and the only `3B` writes to bytes 5 to 7 empty them, in the epilogue scene `edlast` (`asset field-op-census --only`).
+
+**In a save, the extra accessories are in the bag.** A save has no byte for them either, so the writer puts each one in the save's own bag and notes who wore it in the run block (`RunSave::worn_extra`); the load takes it out again and puts it on before any stat is read. A card with such a save opened in the original game, or in the save editor, therefore shows every accessory: three worn, the rest in the bag. One sold there stays sold. An extra accessory whose stack was full at the save is the one case the block alone holds, and the original game would not show that hundredth copy. A run at three slots writes none of this.
+
+The [Equip screen](field-menu.md#the-equip-screen-at-other-accessory-counts) and the Status page lay themselves out for the count.
+
+## The start of the run
+
+The *Start* tab's rows are `StartRules`: what a New Game has past the original's. A Boss Rush seats and supplies its own party, so the rows are greyed there.
+
+| Row | Values | Original | Patcher option |
+|---|---|---|---|
+| Starting level | `1..=14` | `1` | `--starting-level` |
+| Door of Wind, Incense | `0..=95` in fives | none | `--door-of-wind`, `--incense` |
+| All warps open | yes or no | no | `--all-warps` |
+| Speed Chain, Chicken Heart, Good Luck Bell | `0..=15` | none | the options of those names |
+
+- **The level** is the patcher's own plan (`legaia_game_tables::starting_level::plan`), read off the same executable: each hero's stats along their growth curve and the middle of the level's experience band. It applies to the template row a member is seeded from (`World::run_starting_record`), so Noa and Gala join at it as well; Terra has no growth curve and keeps her own record. A New Game+ that keeps levels keeps the carried ones.
+- **The items** go into the bag after the disc's starting items, ids and order from the shared planner (`legaia_randomizer::starting`). A New Game+ adds them to what it carried.
+- **All warps** writes the visited-towns word Door of Wind reads (`0x8008575C`) with every town marked, as the patched seed routine does.
+
 ## New Game+
 
 A New Game+ starts a new run from any save on either card port. The rules screen lists every readable save; picking one turns on New Game+ at that save's own cycle plus one, with a carry set (levels, equipment, items, Seru magic, arts, gold, cards), each part switchable.
 
 The carry is lifted by loading the source save into the world (`load_full`, so it carries exactly what a Continue of that save would) and snapshotting the parts (`World::ng_plus_snapshot`); the New Game then resets the world and folds the chosen parts back in (`apply_ng_plus`):
 
-- each character record takes the carried spans over the fresh record (`carry_record`): levels are EXP, grown stats and HP / MP (`+0x000..+0x0F4`, `+0x104..+0x13C`), Seru magic `+0x13C..+0x185`, arts `+0x185..+0x196`, equipment `+0x196..+0x19E`; the ability bits are rebuilt from the gear, the name and the rest stay the fresh record's;
+- each character record takes the carried spans over the fresh record (`carry_record`): levels are EXP, grown stats and HP / MP (`+0x000..+0x0F4`, `+0x104..+0x13C`), Seru magic `+0x13C..+0x185`, arts `+0x185..+0x196`, equipment `+0x196..+0x19E` and the extra accessory slots; the ability bits are rebuilt from the gear, the name and the rest stay the fresh record's;
 - members the story has not introduced yet (Noa, Gala, Terra) are written into the roster without joining the party, so the story's join keeps the carried record (the join only seeds an empty slot);
 - the bag carries without its quest and key items (the priced-zero items), so no story gate opens early;
 - the per-character Seru capture log, learned arts and saved chains carry with their parts;
@@ -74,11 +129,18 @@ The in-engine randomizer reassigns game data from a seed string with no disc pat
 | Steals | both steal rolls (`Steal` and the spell steal) | the same, per monster |
 | Shops | `try_arm_field_shop` | each slot drawn from the sellable pool per scene, shop and slot, no repeats within a shop |
 | Chests and gifts | the field VM's give-item host | each item drawn from the sellable pool per scene and item |
-| Starting gear | the New Game | Vahn's weapon and body armour drawn from the gear he can wear |
+| Starting bag | the New Game | five random consumables in place of the disc's starting items (`--starting-items 5`) |
+| Casino prizes | the prize counters (`run_rules_prize_block`) | every counter's prizes shuffled together, each keeping its price and its unlock flag (`--casino shuffle`) |
+| Special attacks | the battle-entry swap | the special-attack table's powers shuffled among its populated records (`--move-power shuffle`) |
+| Elements | the battle-entry swap | the 8x8 affinity matrix's cells shuffled (`--element-affinity shuffle`) |
+| Starting gear | the New Game | Vahn's weapon and body armour drawn from the gear he can wear; a piece a New Game+ kept stays on him |
 
 The safety rules are the patcher's, read from the shared crate: the story bosses and the tutorial enemies (`monsters::PROTECTED_MONSTER_IDS`) keep their stats and never enter a random formation, the Gimard fight (`encounters::PROTECTED_FORMATION_IDS`) is never redrawn, scripted fights never pass the roll sites, a formation never exceeds `MAX_DISTINCT_SPECIES`, and a quest or key item (`items::ItemPools::keep`) never moves and never enters a pool - which is what keeps a randomized run completable. A pack's own fights keep the pack's monsters.
 
-A chest's dialogue still names the item the script names; the bag receives the randomized one. Arts commands are not randomized in the engine: the arts input is read both from the battle's art-animation bank and from the menu's arts table, and a remap has to move both (the patcher's `--arts` writes the disc records both are read from). The shuffle modes of the patcher need the whole disc at once and are not offered: each part is the patcher's `random` mode with order-independent site keys (`sites::site_rng`).
+A chest's dialogue still names the item the script names; the bag receives the randomized one. Arts commands are not randomized in the engine: the arts input is read both from the battle's art-animation bank and from the menu's arts table, and a remap has to move both (the patcher's `--arts` writes the disc records both are read from). Two kinds of part sit side by side:
+
+- **Whole tables.** The starting bag, the casino, the special attacks and the elements live in one table each, so the engine runs the patcher's own plan over it (`tables::plan_column`, `starting`). The same seed string deals the same result on a patched disc and in the port (`run_rules_patcher_parity`). These four start off when the randomizer is turned on, and a run saved before they existed plays on without them.
+- **Per site.** The other parts meet their sites one at a time, where the patcher's plans need the whole disc at once. Each is the patcher's `random` mode with order-independent site keys (`sites::site_rng`), so a seed names a different deal there.
 
 ## Boss Rush
 
@@ -90,26 +152,30 @@ A won stage pays `STAGE_PURSE` gold and opens the intermission: next battle, res
 
 ## The rules screen
 
-The title's NEW GAME opens the rules screen (`engine-session` `open_run_rules_screen`) on both hosts, except in retail-faithful mode, where NEW GAME is retail's straight start. It opens on the retail rules, on the *Run* tab with the cursor on *Start*, so one confirm is the original New Game.
+The title's NEW GAME opens the rules screen (`engine-session` `open_run_rules_screen`) on both hosts, except in retail-faithful mode, where NEW GAME is retail's straight start. It opens on the retail rules, on the *Run* tab with the cursor on *Begin*, so one confirm is the original New Game.
 
-Its rows sit on four tabs (`setup::SetupTab`), switched with L1 / R1:
+Its rows sit on tabs (`setup::SetupTab`), switched with L1 / R1:
 
 | Tab | Rows |
 |---|---|
-| Run | the mode (Story or Boss Rush), ironman (Off, On, Hardcore), *Start*; under Boss Rush, its record and stages |
+| Run | the mode (Story or Boss Rush), ironman (Off, On, Hardcore), *Begin*; under Boss Rush, its record and stages |
 | Difficulty | the preset, with every scale it sets listed under it (`Knobs::rows`), or under *Custom* each knob as a row |
-| New Game+ | the save to carry from, then the seven keep switches while one is picked |
-| Randomizer | on or off, then the seed and the seven parts (`Randomizer::parts`) while it is on |
+| Party | the [party rules](#party-rules) |
+| Start | the [start rules](#the-start-of-the-run) |
+| NG+ | the save to carry from, then the seven keep switches while one is picked |
+| Random | on or off, then the seed and the parts (`Randomizer::parts`) while it is on |
 
-Up / Down pick a row, Left / Right change it (the selected row shows the menu's gold arrows the same step either side of its value), Cross confirms, Square puts the tab on screen back to the original game's rules (`RulesSetup::reset_tab`), Start begins the run, Circle returns to the title. A list longer than the window scrolls, marked with the menu font's own list arrows (icons `0x67` / `0x68`). A help window says what the selected row does at its current value (`RulesSetup::help`), a summary line under it gives the run as the pause menu will (`Hard / NG+1 / Ironman / Seed RIM-0042`), and the key hint names the host's own bindings or the last pressed controller's buttons (`engine-screens` `run_rules::PromptKeys`, built from each host's `prompt_label`, the minigame captions' rule).
+Up / Down pick a row, Left / Right change it, repeating while held on a value with a range (`RulesSetup::step_held`; the selected row shows the menu's gold arrows the same step either side of its value), Cross confirms, Square puts the tab on screen back to the original game's rules (`RulesSetup::reset_tab`), Start begins the run, Circle returns to the title. A list longer than the window scrolls, marked with the menu font's own list arrows (icons `0x67` / `0x68`).
 
-Start on the original game's rules begins at once, so one confirm is still the retail New Game; any other rules open a confirm window first (*Begin with these rules?*, listing each rule that differs, `RulesSetup::confirm_lines`), sized to its content and centred over the rows as the game's choice windows are (`run_rules_screen::list_window_frame`). Cross on the New Game+ row opens the save list (`setup::SetupOverlay::Sources`): every readable save on either card port with its leader, the place it was written and its play time (the launcher's and the Continue screen's summary), and the help names the cycle it would start.
+A help window says what the selected row does at its current value (`RulesSetup::help`), a summary line under it gives the run as the pause menu will (`Hard / NG+1 / Ironman / Seed RIM-0042`), and the key hint names the host's own bindings or the last pressed controller's buttons (`engine-screens` `run_rules::PromptKeys`, built from each host's `prompt_label`, the minigame captions' rule).
 
-A Boss Rush hides the rows it ignores: the keep switches (it seats its own party, so only the cycle's tougher foes carry) and the randomizer parts it never reads (`RulesSetup::BOSS_RUSH_PARTS`: drops and steals stay; its fights are scripted, it buys by name, opens no chest, fights the protected story bosses and re-seeds the party's gear). The run tab then lists its record (the best any save on the cards or the session holds) and its stages with their levels, the active pack's bosses after the retail eight, the stages on one three-column grid (each name left, its level right-aligned in its cell).
+Start on the original game's rules begins at once, so one confirm is still the retail New Game; any other rules open a confirm window first (*Begin with these rules?*, listing each rule that differs, `RulesSetup::confirm_lines`), sized to its content and centred over the rows as the game's choice windows are (`run_rules_screen::list_window_frame`), past five rules in two columns. Cross on the New Game+ row opens the save list (`setup::SetupOverlay::Sources`): every readable save on either card port with its leader, the place it was written and its play time (the launcher's and the Continue screen's summary), and the help names its card and the cycle it would start.
+
+A Boss Rush hides the rows it ignores: the keep switches (it seats its own party, so only the cycle's tougher foes carry) and the randomizer parts it never reads (`RulesSetup::BOSS_RUSH_PARTS`: drops, steals, special attacks and elements stay; its fights are scripted, it buys by name, opens no chest, fights the protected story bosses and re-seeds the party's gear). The run tab then lists its record (the best any save on the cards or the session holds) and its stages with their levels, the active pack's bosses after the retail eight, the stages on one three-column grid (each name left, its level right-aligned in its cell).
 
 Left / Right on the seed row rolls a readable seed; Cross opens the seed editor (`setup::SeedEditor`), a letter grid over the rows: the capitals, the dash and the digits, then *Del* and *Done*. Cross types the cell, Circle erases (and leaves an empty grid), Start takes the seed.
 
-A keyboard types into the same editor: the native window sends letters, digits and the dash to it while it is up (Backspace erases, Enter takes the seed, Escape drops the edit), and the page lays a text box over the editor's text line (`play_run_rules_seed_rect`), whose text the engine filters to the characters the font draws. An empty seed keeps the old one. The help line says what the disc patcher does not: a seed names a different shuffle there, since each engine part is drawn per site rather than over the whole disc.
+A keyboard types into the same editor: the native window sends letters, digits and the dash to it while it is up (Backspace erases, Enter takes the seed, Escape drops the edit), and the page lays a text box over the editor's text line (`play_run_rules_seed_rect`), whose text the engine filters to the characters the font draws. An empty seed keeps the old one. The help line says where the disc patcher differs: only the four whole-table parts deal the same from one seed.
 
 On the page a tap or click goes to the engine, which resolves it from the geometry it draws (`run_rules_screen::rules_menu_hit`, `engine-screens` `run_rules::setup_tap`, `play_run_rules_tap`): a tab, a row (the first tap selects it, a second acts as Cross), the left or right half of a value (a step back or forward), a window's choice, a seed cell; *Begin* and *Back* buttons sit under the canvas (`play_run_rules_button`).
 
@@ -119,22 +185,49 @@ The screen sits on the world (`RunRulesState::setup`), so the shared screen laye
 
 ## Saves and replays
 
-The run's block is versioned JSON (`save::RunSave`): the rules, a Boss Rush in progress, the leaderboard and the ironman run id. An LGSF file carries it in the optional `LGXF` block after `LGXD`; a card block carries it as the engine-ext tail's fourth `u16`-length segment, after the expansion one, reserved first so the ironman id outranks a quest log. A run with retail rules, no Boss Rush and an empty leaderboard writes no block.
+The run's block is versioned JSON (`save::RunSave`): the rules, a Boss Rush in progress, the leaderboard, the ironman run id and the [extra accessories'](#accessory-slots) wearers. An LGSF file carries it in the optional `LGXF` block after `LGXD`; a card block carries it as the engine-ext tail's fourth `u16`-length segment, after the expansion one, reserved first so the ironman id outranks a quest log. A run with retail rules, no Boss Rush and an empty leaderboard writes no block.
 
 A j-replay-v1 file records the rules as a value row, `set = "run_rules"` with the rules as a `rules` table, noted whenever the world's rules change ([`determinism-replay.md`](../tooling/determinism-replay.md)). The row sets the rules; a New Game+ carry needs its source save, which a replay does not hold.
+
+## Patcher options in the port
+
+Where each [disc patcher](../tooling/randomizer.md) option stands in the port. A *session tweak* is a switch of the host rather than of the run ([`gameplay-tweaks.md`](gameplay-tweaks.md)); a rule of the same name on the rules screen rides the run's saves. A disc patched with any option still plays patched in the port where the option is data.
+
+| Patcher option | In the port |
+|---|---|
+| `--encounters`, `--drops`, `--steals`, `--shops`, `--chests`, `--monster-stats` | run rule: the randomizer's parts |
+| `--enemy-stat-scale` (uniform), `--exp-scale`, `--gold-scale`, `--enemy-attack-count` | run rule: the difficulty's knobs; session tweaks too |
+| `--seru-catch-rate` | run rule: *Seru catch*; session tweak too |
+| `--spirit-ap`, `--damage-ap` | run rules: *Spirit AP*, *AP when hit*; session tweaks too |
+| `--shiny-seru`, `--flee-exp`, `--equipment-drops` | session tweaks |
+| `--jewel-fix`, `--fortress-encounter-fix` | session tweaks |
+| `--approach-softlock-fix`, `--conkram-freeze-fix` | not applicable: the port cannot reach the defect |
+| `--starting-level`, the bag toggles, `--all-warps` | run rules: the *Start* tab |
+| `--starting-items`, `--casino`, `--move-power`, `--element-affinity` | run rules: randomizer parts, the same deal from the same seed |
+| `--start-with` | missing: a list of any items has no row on a pad |
+| `--spell-cost` | missing, medium: the costs sit in the spell catalogue each host holds and in the menu's name table, and both have to move |
+| `--equip-bonus`, `--equip-mask` | missing, medium: the bonus table is parsed into several holders, the hosts' own among them |
+| `--weapon-specialty` | missing, medium: the arm cost sits in the compressed player battle files, read again at each battle load |
+| `--arts`, `--arts-power` (per art; *Arts power* scales them all), `--super-art-power`, `--arts-ap-cost`, `--arts-ap-grant` | missing, hard: the command string, its menu row and the animation bank move together |
+| `--doors`, `--door-coupling`, house doors | missing, hard: the safety check walks every scene's script on the disc |
+| `--encounter-scope`, the solo-strong pass | missing, hard: a foreign monster needs its battle assets and the whole disc's averages |
+| `--enemy-hp-bar`, `--enemy-ally`, `--seru-trade`, `--show-super-arts`, `--oscillating-ap` | missing, hard: each is a battle or menu mechanic of its own |
+| `--unused-enemies`, `--unused-items`, `--custom-items`, `--super-arts-pack`, `--delilas-*` | not applicable: disc content; an expansion pack is the port's form |
+| `--swing-cost`, `--equip-owner`, `--fishing-price`, `--earth-egg-price`, `--rename-location`, textures, language | not applicable: hand edits of one record on a disc |
 
 ## Tests
 
 | Test | Crate |
 |---|---|
-| `retail_rules_are_the_identity`, `presets_order_and_step`, `rules_round_trip_and_summarise` (`rules`); `the_curve_grows_with_cycle_and_level_and_favours_bosses` (`scaling`); `a_run_walks_its_stages_and_records`, `the_intermission_cursor_wraps` (`boss_rush`); `retail_writes_nothing_and_rules_round_trip` (`save`); `knob_rows_read_as_multipliers`, `an_older_rules_block_decodes_with_every_part_on`, `custom_knobs_step_inside_their_bounds_and_save` (`rules`) | `engine-run-rules` |
+| `retail_rules_are_the_identity`, `presets_order_and_step`, `rules_round_trip_and_summarise` (`rules`); `the_curve_grows_with_cycle_and_level_and_favours_bosses` (`scaling`); `a_run_walks_its_stages_and_records`, `the_intermission_cursor_wraps` (`boss_rush`); `retail_writes_nothing_and_rules_round_trip` (`save`); `knob_rows_read_as_multipliers`, `an_older_rules_block_decodes_with_every_part_on`, `custom_knobs_step_inside_their_bounds_and_save`, `party_rules_scale_catches_and_growth`, `start_rules_step_and_write_only_what_differs` (`rules`) | `engine-run-rules` |
 | `one_confirm_starts_the_retail_game`, `start_begins_the_run_from_any_row_and_tab`, `tabs_wrap_and_keep_their_cursors`, `rows_set_every_rule`, `the_seed_is_typed_on_the_grid_or_the_keyboard` (`setup`); `custom_difficulty_edits_its_knobs_and_remembers_them`, `the_save_list_picks_a_source_and_starts_its_next_cycle`, `a_boss_rush_hides_the_rows_it_ignores`, `taps_act_as_the_pad_does` (`setup`) | `engine-run-rules` |
-| `retail_rules_leave_every_reader_alone`, `difficulty_presets_apply_and_clear`, `staged_rules_take_over_at_new_game_and_round_trip_the_save_block`, `ironman_marks_the_run_on_a_wipe_and_owes_autosaves`, `ng_plus_carries_the_chosen_parts`, `the_randomizer_is_a_function_of_its_seed`, `a_custom_run_at_hards_enemy_stats_raises_run_hard` (`world::tests::run_rules`); `carry_copies_only_the_chosen_spans` (`world::run_rules`) | `engine-core` |
+| `retail_rules_leave_every_reader_alone`, `difficulty_presets_apply_and_clear`, `staged_rules_take_over_at_new_game_and_round_trip_the_save_block`, `ironman_marks_the_run_on_a_wipe_and_owes_autosaves`, `ng_plus_carries_the_chosen_parts`, `the_randomizer_is_a_function_of_its_seed`, `a_custom_run_at_hards_enemy_stats_raises_run_hard` (`world::tests::run_rules`); `carry_copies_only_the_chosen_spans` (`world::run_rules`); `the_runs_catch_rule_reads_over_the_monsters_chance`, `the_growth_scale_levels_magic_faster_or_slower` (`world::tests::seru_absorb`); `the_runs_ap_amounts_read_over_the_tweaks`, `the_start_rules_seed_the_bag_and_the_warps` (`world::tests::run_rules`) | `engine-core` |
 | `picks_are_stable_per_key_and_spread_across_keys`, `kept_items_and_the_empty_sentinel_never_move`, `bands_hold_and_protected_monsters_keep_their_stats`, `rerolls_keep_the_seat_count_the_species_cap_and_the_guard`, `priced_items_pool_and_named_free_ones_are_kept` | `randomizer` |
-| `the_menu_keeps_each_label_in_its_window`, `hidden_rows_are_marked_with_the_list_arrows`, `taps_land_where_the_screen_draws`, `the_seed_grid_covers_the_rows_under_it`, `one_heading_is_a_title_plaque`, `the_value_arrows_sit_the_same_step_either_side_of_the_value`, `fact_lines_share_one_grid`, `the_confirm_is_sized_to_its_content_and_centred` (`run_rules_screen`) | `engine-ui` |
+| `the_menu_keeps_each_label_in_its_window`, `the_tabs_fill_the_window_without_touching`, `hidden_rows_are_marked_with_the_list_arrows`, `taps_land_where_the_screen_draws`, `the_seed_grid_covers_the_rows_under_it`, `one_heading_is_a_title_plaque`, `the_value_arrows_sit_the_same_step_either_side_of_the_value`, `fact_lines_share_one_grid`, `the_confirm_is_sized_to_its_content_and_centred` (`run_rules_screen`); `each_goods_count_fills_the_window_without_overlap` (`menu::screens::equipment`), `the_status_pages_hold_every_goods_count` (`status_screen`) | `engine-ui` |
 | `the_setup_screen_lists_the_rows_and_the_run`, `the_difficulty_tab_lists_its_scales_and_the_tweaks_on_top`, `a_boss_rush_fills_the_run_tab_with_its_stages_and_record`, `the_confirm_and_the_save_list_are_windows_over_the_rows`, `the_hint_names_the_hosts_keys` (`run_rules`) | `engine-screens` |
+| `the_battle_tables_and_the_casino_match_a_patched_disc`, `the_start_rules_match_a_patched_disc` (disc-gated, `tests/run_rules_patcher_parity.rs`) | `parity` |
 | `the_rules_screen_draws_nothing_until_opened` (`play_run_rules`) | `web-play` |
 | `erasing_a_save_frees_its_block` (`emu`) | `save` |
-| `ironman_keeps_one_save_and_a_wipe_erases_it` (`card_write`) | `engine-menu-runtime` |
+| `ironman_keeps_one_save_and_a_wipe_erases_it` (`card_write`); `every_count_equips_saves_and_gives_back`, `a_card_block_carries_every_count`, `an_extra_accessory_follows_its_copy_in_the_bag`, `new_game_plus_between_counts_loses_nothing`, `scripts_reach_the_slots_the_run_has`, `a_full_stack_keeps_a_closed_slots_item` (`tests/accessory_slots.rs`) | `engine-menu-runtime` |
 | `the_shoulders_switch_the_rules_tabs`, `the_best_boss_rush_record_wins` (`run_rules`) | `engine-session` |
 | `boss_rush_rows_seat_their_bosses`, `boss_rush_runs_its_first_stages` (disc-gated, `tests/boss_rush_disc.rs`); `switches_round_trip_in_every_shape` (`replay`); `seed_keys_type_capitals_and_digits` (`window::event_handler::keyboard`) | `engine-shell` |

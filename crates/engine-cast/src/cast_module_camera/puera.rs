@@ -222,11 +222,73 @@ pub fn puera_crystal_fall(y: i16, drop: i32) -> (i16, bool) {
     (y, false)
 }
 
+/// The records behind handles `1..=4` of the table `0x801F9F90`, arm 13's four
+/// calls on the stage origin: the structure's body.
+pub const PUERA_BODY_RECORDS: [u32; 4] = [0x801F_93E8, 0x801F_94EC, 0x801F_9540, 0x801F_95E0];
+/// The records behind handles `5..=16`, arm 13's two rings in seat order: eight
+/// horns, then four fins.
+pub const PUERA_RIM_RECORDS: [u32; 2] = [0x801F_9484, 0x801F_9594];
+
+/// The height deal arm 19 left at `0x801FA0D0`, off the crystals' seats
+/// (`-0x2000 - (table[i] << 10)`). The twenty-fourth byte stays zero.
+pub fn puera_deal_of(seats: &[PueraCrystalSeat; 23]) -> [u8; 24] {
+    std::array::from_fn(|i| {
+        seats
+            .get(i)
+            .map_or(0, |s| ((-0x2000 - i32::from(s.pos[1])) >> 10) as u8)
+    })
+}
+
+/// What one pass of arm 23 adds to a rim part (`0x801F8BA4..0x801F8CEC`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PueraRimStep {
+    /// `+0x7A`, the shatter word.
+    pub shatter: u16,
+    /// `+0x14` / `+0x18`, away from the axis.
+    pub out: i16,
+    /// `+0x16`.
+    pub down: i16,
+    /// `+0x24`.
+    pub pitch: i16,
+}
+
+/// The shatter step arm 23 adds to each of the body's four parts on a pass of
+/// `step` that leaves the word at `w`: `2 * step` once it is under
+/// `scalar << 6` (`0x801F8AC4..0x801F8B18`).
+pub fn puera_body_shatter(w: i32, step: i32) -> u16 {
+    if w < SPEED_SCALAR << 6 {
+        (2 * step) as u16
+    } else {
+        0
+    }
+}
+
+/// Arm 23's step on rim part `i` (`0..12`), on the same word: `step` of
+/// shatter under `56 * scalar` (`0x801F8B1C..0x801F8B78`), and the fall once
+/// the word is under `48` times the part's dealt byte - down by twice the
+/// frame product, out by `4 * step` on each axis, tumbling by half of it the
+/// way the byte twelve on says.
+pub fn puera_rim_step(i: usize, w: i32, step: i32, deal: &[u8; 24]) -> PueraRimStep {
+    let p = step * SPEED_SCALAR;
+    let mut out = PueraRimStep::default();
+    if w < 56 * SPEED_SCALAR {
+        out.shatter = step as u16;
+    }
+    if w < 48 * i32::from(deal[i]) {
+        out.down = (2 * p) as i16;
+        out.out = (4 * step) as i16;
+        let turn = (p >> 1) as i16;
+        out.pitch = if deal[i + 12] & 1 != 0 { turn } else { -turn };
+    }
+    out
+}
+
 /// The parts each arm halts on its pass (`ori 0x8` into the handle's flag
 /// word), by record: arm 5 arm 2's second (`0x801F6F28`), arm 12 arm 11's
 /// three (`0x801F75D8..0x801F7654`, with its two fades), arm 19 arm 17's
 /// five (`0x801F8214..0x801F8290`), arm 22 arm 18's ring and arm 20's five
-/// (`0x801F884C..0x801F886C`).
+/// (`0x801F884C..0x801F886C`), arm 23 the structure and the five arm 22 kept
+/// handles on (`0x801F8D14..0x801F8D40`).
 pub fn puera_arm_kills(phase: u8) -> &'static [u32] {
     match phase {
         5 => &[0x801F_917C],
@@ -245,6 +307,20 @@ pub fn puera_arm_kills(phase: u8) -> &'static [u32] {
             0x801F_998C,
             0x801F_99D8,
             0x801F_9A84,
+        ],
+        23 => &[
+            0x801F_939C,
+            PUERA_BODY_RECORDS[0],
+            PUERA_BODY_RECORDS[1],
+            PUERA_BODY_RECORDS[2],
+            PUERA_BODY_RECORDS[3],
+            PUERA_RIM_RECORDS[0],
+            PUERA_RIM_RECORDS[1],
+            0x801F_9AE4,
+            0x801F_9B34,
+            0x801F_9B84,
+            0x801F_9BD4,
+            0x801F_9C24,
         ],
         _ => &[],
     }
@@ -500,6 +576,33 @@ fn puera_pass(phase: u8) -> ArmDirection {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Arm 23 breaks the structure up as its word drains: the body first, the
+    /// rim after it, and each rim part falls from its own dealt byte on.
+    #[test]
+    fn arm_23_breaks_the_body_then_drops_the_rim() {
+        let mut deal = [0u8; 24];
+        deal[0] = 10;
+        deal[1] = 2;
+        deal[12] = 1;
+        assert_eq!(puera_body_shatter(512, 4), 0);
+        assert_eq!(puera_body_shatter(511, 4), 8);
+        let idle = PueraRimStep::default();
+        assert_eq!(puera_rim_step(1, 480, 4, &deal), idle);
+        let falls = PueraRimStep {
+            shatter: 0,
+            out: 16,
+            down: 64,
+            pitch: 16,
+        };
+        assert_eq!(puera_rim_step(0, 479, 4, &deal), falls);
+        let breaks = PueraRimStep {
+            shatter: 4,
+            pitch: -16,
+            ..falls
+        };
+        assert_eq!(puera_rim_step(1, 95, 4, &deal), breaks);
+    }
 
     /// PROT 0922's creature bytes, off the arms the disassembly places them
     /// on: arm 5's bare `1` at rate 8, arm 7's park at `0x1D0`, the bumped

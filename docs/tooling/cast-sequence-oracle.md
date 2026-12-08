@@ -126,7 +126,8 @@ Flags worth knowing:
 | Flag | Effect |
 |---|---|
 | `--caster <seat>` | Seat whose queued action is rewritten (default `0`; `255` = whichever party seat acts first). A seat `>= 3` is a monster: the engine side then seeds `LEGAIA_BATTLE_MONSTER_CAST` |
-| `--target <seat>` | Target seat (default `3`) |
+| `--target <seat>` | Target seat (default `3`); `8` is the whole party, `9` every monster |
+| `--item <id>` / `--spirit` | Film a party member's battle item or Spirit turn instead of a spell: the probe writes category `1` or `4` and the commit clip `+0x1E7`, and the engine seeds the same action ([item films](#item-and-spirit-films)) |
 | `--every <n>` | Retail vsyncs between frames (default `2`; the engine records every tick) |
 | `--battle-end <vsyncs>` | Both sides: film through the battle's end and this many vsyncs of the field after it ([the battle-end films](#the-battle-end-films)). Retail records on the breakpoint core, and `--tail` is the cap (`3000` by default here) |
 | `--end-presses <spec>` | With `--battle-end`, both sides: `<anchor>+<vsyncs>:<BUTTON>[:<hold>]` presses, comma separated, each counted from `s` (the end signal), `r` (the results frame), `x` (the battle's exit) or `f` (the field's first vsync) |
@@ -148,6 +149,7 @@ Flags worth knowing:
 | `--ghost-trace` | Retail: each after-image ghost the draw tick's walk `FUN_80049348` draws to `retail/ghosts.csv` (breakpoint core), a row per `jal 0x80048A08` at `0x8004950C` with the frame counter, the ring depth, the seat, the ghost's ring pose and the live ring slot 0 ([below](#the-ghost-trace)) |
 | `--range-trace` | Retail: each call of the range law `FUN_8004E2F0` to `retail/range.csv` (breakpoint core): its caller, the attacker's live pair and the target's live pair, body pair, heading, node cursor and clip, the inputs a walk-in's reach poll reads |
 | `--wrapper-trace` | Retail: each capture-class damage roll to `retail/wrappers.csv` (breakpoint core): at the entry of `FUN_801DD4B0` / `FUN_801DD6B4` the power, slots, seed word and the stat words the rolls read, then the two roll words `sp+0x18` / `sp+0x1C` before and after the finisher ([a roll against retail's](#a-capture-class-roll-against-retails)) |
+| `--gte-at <va,..>` | Retail: the GTE control registers each time one of these routines is entered, to `retail/gte.csv` (breakpoint core): the matrix a routine projects through when it loads none of its own |
 | `--rand-callers` | Retail: a breakpoint on the `rand()` thunk `FUN_80056798`, each draw's `ra` and the seed word it steps from to `retail/randcall.csv` (breakpoint core); engine: each draw's call site to `engine-randcall.csv` (`LEGAIA_DIAG_RAND_CALLERS`). Matched by seed word, they name the consumer that took each word ([below](#rand-callers)) |
 | `--sfx-callers` | Retail: breakpoints on the cue producers `FUN_80035B50` / `FUN_80035BD0`, the battle router `FUN_8004FE5C` and the dispatcher `FUN_8004FCC8`, each call's `a0` / `a1` / `ra` to `retail/sfxcall.csv` (breakpoint core): who fired a cue |
 | `--gpu-cost` | Retail: `gpu.csv`, per vsync the frame-cost words `gp+0x3A8` / `gp+0x3AC`, the ring's newest entry, the GPU draw-time model of the table the GPU was handed last (`lib/probe/gpu_cost.lua`, draw and DMA in hblanks, polygons) and the PC and `ra` at the vsync; [`frame-cost-agreement.py`](../../scripts/ci/frame-cost-agreement.py) scores it ([a real console's frame cost](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)) |
@@ -170,9 +172,11 @@ Flags worth knowing:
 | `LEGAIA_FILM_COIN=coin@vsync,..` (engine child) | The attack camera's track coin `ctx[+0x26D]` through the recording, dealt from the gate on a film no `--strike-deal` carries; the driver sets it whenever the recording has the `coin` column ([the track coin](#the-track-coin-on-a-film)). A harness seat |
 | `LEGAIA_FILM_YAW=<counter>` (engine child) | A `--physical` film's action yaw counter `ctx[+0x6DA]`, read off the state and stood on the camera at the gate (`--no-state-yaw` leaves the replay's own) ([the yaw counter](#the-yaw-counter-on-a-physical-film)). A harness seat |
 | `LEGAIA_DIAG_FILM_APPROACH=<attack>,<guard>` (engine child) | A `--physical` film's block-roll approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]`, read off the state and stood on the battle at the gate (`--no-state-approach` leaves the replay's own) ([the approach terms](#the-approach-terms-on-a-physical-film)). A harness seat |
+| `LEGAIA_DIAG_FILM_TARGET_RING=<four slots>` (engine child) | A `--physical` film's recent-target ring `0x8007BDBC`, read off the state and stood on the battle at the gate: the monster picker redraws a target the ring holds, so state `0x50`'s draws follow it. A harness seat |
 | `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (engine child, from the still) | The state's ring, which the gate seats after its own pass has pushed; the driver adds the push of the frame the state was saved inside, read off the recording (its first frame-counter bump past the state's, `0x8007B798`, and that row's `cost`), since the seat overwrote the engine's gate push and every entry aged out a pass after retail's: Ironhead's step fell `3` to `2` a pass late and its clip cursors ran `8` short to the Super commit (`.884` to `.909`). A harness seat |
 | `LEGAIA_LEADIN_SPAN_LAW=1` (engine child) | Engine: run the replay's lead-in on the default one-vsync overrun and raise the span law where the film starts, the same hold for the law's longer frames: under the law in the lead-in `battle_korb2_warhalf_strike`'s replay won its fight in round 3 and never met its gate, as Gilium, Slippery and Topaz did. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
 | `--rand-track` | Engine: seat every module-band pass on the `rand()` word retail's frame before it ended on (`LEGAIA_CAST_RAND_TRACK`, [below](#the-rand-stream)). A harness seat |
+| `--rand-force` | Engine: open every pass of the film on the `rand()` word retail's pass opened on ([the rand ledger](#the-rand-ledger)). A harness seat |
 | `--retail-steps` | Engine: run on the recording's own frame steps (`LEGAIA_CAST_STEP_TRACK`, `RetailStepTrack`), frame by frame under each key. A harness seat: what remains in the film is the law's, with the frame's cost taken out ([below](#the-camera-against-the-step)). Each pass is still priced and the push undone (`BattleState::shadow_cost`), so the engine's `meta.csv` holds both pricings of each pass beside the recording's steps: `pushes`, `p_leaf`, `p_derived`, the derived terms in cycles (`d_units`, `d_parts`, `d_walker`, `d_extra`, `d_irqs`) and `p_pushed` |
 | `--rand-at <st7>:<phase>` | Engine: hold the world `rand()` stream on retail's seed word under this cast key (`LEGAIA_CAST_RAND_SEED`, [below](#the-rand-stream)). `--rand-at 0x70:3` on Gigaton Press gives arm 3's pass retail's sixteen rock picks |
 | `--no-body-seat` | Engine: a spell film leaves the other bodies' clip cursors on the replay's own at the cast begin instead of retail's begin row ([what each side records](#what-each-side-records)) |
@@ -188,8 +192,15 @@ Flags worth knowing:
 | `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>` (engine child) | The recording drive's seek into the first `summon.dat` slot; the driver passes `0` ([the side-band read](#the-side-band-reads-seek)), `--engine-env` overrides it |
 | `LEGAIA_CAST_SEQ_EXE=<path>` (environment) | Score another `legaia-engine` build (a before / after pair) without rebuilding the tree's |
 | `LEGAIA_PRESS_UNTIL=<vsync>` (environment) | Retail: tap CROSS through the party's command input until this vsync (default `600`). A three-member party or a long opening needs more before the monster's turn comes round |
-| `LEGAIA_PARK=<vsyncs>` (environment) | Retail: how long the action state and the module phase may stand still before the probe calls the cast parked and quits (default `900`). Fatal Decision's arm 6 holds its wheel for `1202` vsyncs with no button, so its recording needs `1500` |
+| `LEGAIA_PARK=<vsyncs>` (environment) | Retail: how long the action state and the module phase may stand still before the probe calls the cast parked and quits (default `900`). Fatal Decision's arm 6 holds its wheel for `1202` vsyncs with no button, so its recording needs `1500`. A `--physical` film defaults to `2400`: a Miracle Art stands past `900` |
+| `LEGAIA_FILM_LIBRARY=<dir>` (environment) | Both sides: a save library other than `saves/library`, for a state not yet registered there. It must hold every state the batch names |
 | `LEGAIA_POKE32=addr=value,...` (environment) | Retail only: words the probe writes at the inject. A capture-class module that forks its choreography off RAM rather than the action id needs it: PROT 0946's arm 0 takes Big Wave's branch only while the caster's latch `0x801C8FE0 + (seat + 1) * 4` is set, so a seat-0 cast of `0x56` needs `0x801C8FE4=1` and otherwise records Call Wave |
+
+A `--retail-steps` track counts from the cast's begin: a Seru recording opens on the round
+before it, whose Done band shares the keys `0x50` / `0x51`. A pass that outlasts its step under a
+side-band read is marked `late=n`, and the read's clock takes the vsyncs
+(`RetailStepTrack::late_vsyncs`). In the Seru set that is one pass of `0x9C` and one of `0x85`'s
+Done band.
 
 <a id="a-traced-recording-is-not-a-scoring-recording"></a>
 **A traced recording is not a scoring recording.** A breakpoint-core flag stops the
@@ -824,7 +835,11 @@ Frames pair on the action-SM clock, never on wall time:
    eight: the vsync rule scored the phase-8 shots still on screen against
    the engine's phase-9 close-up. A
    capture without the frame counter falls back to `2 * step` read off the
-   grab's own row. `--retail-lag <n>` fixes it instead. The engine renders the tick it
+   grab's own row; with it, a grab of the pass ahead of the first row has no pair.
+   A first row read inside a pass, between two of its draws, opens none: the word
+   moves on the second row while the camera stands on that pass's pose already
+   (`Side::opens_inside_a_pass`, and `_one_pass` for the step track).
+   `garmel_vera_v2_heal` paired a pass late without it (`.964`, `.998` with). `--retail-lag <n>` fixes it instead. The engine renders the tick it
    just ran and takes no lag. On a cast whose close-up the engine already
    matches, `auto` scores those segments higher than a fixed lag of `0`, `2`,
    `6` or `10`; a re-score with `--score-only --retail-lag` repeats that check.
@@ -833,7 +848,10 @@ Frames pair on the action-SM clock, never on wall time:
    the grab's `fade_back` is `1` and the paired engine frame shows a fade
    (the recorder's `fade_level` above `0`), the pair is keyed one game frame
    back instead of two (`FADE_FRAMES_BACK`, the report's `fade_pairs`). A
-   recording without the column keeps the two-pass law. On the
+   recording without the column keeps the two-pass law. A run of `fade_back`
+   `1` rows that ends with no fade is the fade's end, not a younger one: the
+   table being built no longer links the quad, and the pair stays on the
+   scene's own pass (`fade_spent_at`). On the
    `battle_kor_spoon_strike` Zenoir film the summon's white rise scored `.44`
    under the law and `.80` at a fixed lag of `0`, which read like a display
    rule; the state's RAM says otherwise. Every vsync of the rise links the
@@ -1425,7 +1443,8 @@ Three more places part the stream, each a pass or a deal a frame off:
 - Vera's poll arm runs `2` passes on retail and `1` where the seek is not issued at the seek arm's way out, which is where its call sits.
 - Ozma's arm 15 seats its ring of `32` jittered columns on its passing pass and retail
   draws their `96` words on that same frame (callers `0x800289FC`, `0x80028A80`,
-  `0x80028AAC` on a `--watch` recording); dealt before the part tick, a frame's draw words would leave parts seated by the tick drawing a frame late, so a part seated behind the frame's deal draws on its own frame (`deal_late_seated_draw_rands`), and the plain
+  `0x80028AAC` on a `--watch` recording); dealt before the part tick, a frame's draw words would leave parts seated by the tick drawing a frame late, so the summon parts' words are dealt behind the part tick
+  (`deal_summon_draw_rands`; a part that halts on a pass draws none on it), and the plain
   stream holds retail's words through arm 22.
 
 | Seat | Without | With | Moved |
@@ -1838,8 +1857,10 @@ band (CLUT `0x77C1`), stood an eighth of a turn off retail's behind the whole ca
 
 A pick run therefore keeps its RAM at the cast begin (the driver sets
 `LEGAIA_RAM_AT=0`, so `retail/ram_<cast>.bin` sits beside the frames), and the driver
-hands the child that image's angle less the two passes the display lags it by
-(`recording_cast_backdrop_yaw`). The Fire Claw film reads `.909` (`.802` before),
+hands the child that image's angle (`recording_cast_backdrop_yaw`). The two passes a
+display lags the RAM by are not taken off, as they are for a still: the film pairs its
+sides on their game clocks, which holds them already. Retail's ribbon packets read the
+difference, `2` units on a step-`3` film and `4` on a step-`4` one. The Fire Claw film reads `.909` (`.802` before),
 `0x28` `.946` (`.832`), and `.973` on `--retail-steps` (`.855`), cues unchanged. A
 harness seat.
 
@@ -2294,6 +2315,21 @@ scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --eve
   `36`, `32`, retail's own count frame for frame. The seated master's children draw their
   mirror bits from `rand()` as retail's walker does, so such a film runs on another stream
   after its gate.
+- **Hit effects and numerals.** A state saved inside a hit holds its ray burst, its
+  sparks and its numeral on their own ages, and the replay landed the hit on another
+  pass from another point. The child takes the RAM's effect-script parts with their
+  program words (`LEGAIA_FILM_ACTION_FX_PARTS`, `World::seat_film_action_fx_parts`) and
+  the numeral ring's timers (`LEGAIA_FILM_POPUPS`, `BattleHud::seat_popup_ring`) at the
+  gate. A state with none retires the replay's, and the gate's own pass steps neither
+  again: the RAM's have had that pass. `jou_vahn_chain_late` reads `.991` to `.998` on
+  `--retail-steps`, `garmel_vahn_hyper_elbow_mid` `.996` to `.999`. A harness seat.
+- **The stage cue and the near-camera ghosts.** The still's seats for both wait for the
+  captured tick, which a film never takes. The gate stands the backdrop pair on the RAM's
+  own weight (`LEGAIA_FILM_BACKDROP_CUE`; `uru2_nurga_heal`'s sky opened half again as
+  bright and dimmed over four passes, `.971` to `.998`), and the ghost bits of `+0x08` on
+  the RAM's (`LEGAIA_FILM_GHOSTS`): the gate pass's test reads the replay's camera, so a
+  body beside the seated pose drew solid for a pass (`ropeway_noa_sonic_javelin_open`'s
+  first grab `.812` to `1.000`). Harness seats.
 - **Ground.** The child stands each seat on the RAM's pairs
   (`LEGAIA_BATTLE_GROUND_SNAP_RAM`, which the still's command carries where the
   two part), not on the displayed frame's ground the still stands a walker on.
@@ -2843,6 +2879,12 @@ same on the stream it was dealt whether the pin names it or the list finds it, s
 re-pin moves no number and only stops the next change to the earlier draws from
 re-dealing the film.
 
+The search passes over a stream whose replay lost a member the capture holds standing
+(`RetailBattle::party_fell`), as it passes over one that seated a monster too many: no
+seat stands a fallen member up again. `korb2_ghost_knight_strike`'s Noa knelt through
+the film where retail draws her ghosted beside the camera (`.939`, `1.000` on a stream
+that keeps her).
+
 Two cue drops show why. A summon kill's fade stand-in once faded the body before its
 knockdown committed, so the death arm and its defeat cue `0x0D` never ran: five Seru
 films read `.889` with the image near unchanged. Chaos Flare's victim lost its
@@ -3033,6 +3075,108 @@ The three kind-`5` parts retail spawns on the party at phase `12` (`0x801F5484`,
 `(6, -359, 177)`, `(-291, -324, 50)`, `(296, -402, 195)`) are not missing: the engine spawns
 them in its action-FX scenes on the same pass with the same level ramp. The cast-scene part
 dump (`parts.csv`) does not list those scenes; `fxparts.csv` does.
+
+## The strict film score
+
+`within` ranks what a player would notice in a still, and a film's mean of it hides
+anything short. Kemaro's spear was missing for two passes: those pairs read `.977` and
+`.988`, the film `.9997`. The strict score asks the two harder questions of the same
+pairs, and leaves `within` and its baselines alone.
+
+**Pixels.** Each pair carries `exact` (pixels identical to retail's as 15-bit words) and
+`step` (every channel within one 5-bit step), the
+[stills' pixel scores](retail-compare.md#the-pixel-scores), and `moved`: the pixels past
+one step whose retail colour stands on a neighbouring engine pixel, an edge or a texel
+out of place. Loss then splits three ways: `step - exact` is colour arithmetic, `moved`
+is placement, and the rest is a colour the engine does not draw there.
+
+**Moments.** Consecutive passes under one state or arm with `step` below `.98` (two steps
+off on more than `1433` pixels) group into one entry: the vsyncs and ticks it spans, its
+weakest pass and that pass's scores. Its `rank` is `(1 - worst step) * sqrt(vsyncs)`.
+Depth counts in full and length with diminishing return, so a short hole in the picture
+is not buried under a long faint run, and a fault held four times as long ranks twice as
+high. `moments.png` holds the weakest pass of each.
+
+**Blank frames.** White and dark pairs stay out of the means, as they do for `within`: two
+blank frames agree and say nothing. They do enter the moments, where a flash only one side
+shows is a fault, so a blank pair can add an entry and never hide one. Frames of a CD-seek
+wait the engine's drive answered sooner (`DriveHold`) enter neither. A pair inside a screen
+fade is a scene pair.
+
+### Is it the same pass?
+
+A pair one pass off looks like an engine fault, so each pair is checked two ways.
+
+- The battle frame driver draws `rand()` at the head of every pass, so two passes that
+  closed on one seed word are the same pass of the same fight (`same_word`). On a free run
+  that is proof; on a forced one the opening words agree by construction and only the
+  pass's own draws are tested.
+- The engine's two passes either side are scored too (`near`). Where one beats the pair by
+  `.02` of `exact`, the pair is marked `shift`: a clock offset, not a wrong drawing.
+
+### The rand ledger
+
+The generator is an LCG, so the steps between two words are the draws made between them.
+The ledger aligns the two sides' passes as the frames are aligned and names each **split**:
+a pass that opened on one word and closed on two, with both draw counts, or a key the sides
+ran for different pass counts. Retail's word for a pass is the one on the row its `VSync`
+wait ended on. The last row of a frame-counter value is not it: a pass longer than a vsync
+has drawn by then. On a free run the first split is the one that matters, since every later
+pass stands on another word. Each split is a fault to rank beside the moments, whatever the
+picture looks like.
+
+`--rand-force` opens every pass of a film on retail's word, in every state and not the
+module bands alone (`--rand-track`). What is left in the picture is drawing and timing; free
+less forced is what the stream costs. It does not replace the free run: forcing hides a
+wrong draw count from every later pass.
+
+A `--physical` film starts between two passes, and its recording's first row can already
+read the phase that pass moves to. The state's own word therefore stands on an `opening`
+line, which the first pass takes under any key. A sound track leaves a film whose free
+stream already agrees exactly where it was: a forced score under the free one is a fault
+of the track, not of the engine.
+
+### The one configuration
+
+The score holds only where both sides drew under these settings. The recorder writes what
+the child really runs with (`engine/config.txt`, off the live renderer, options and world,
+not its arguments), the recording's own logs name the emulator, and `StrictConfig` compares
+them. Any other score is printed as `NOT STRICT` with the reason, and `film-strict.py`
+leaves the film out.
+
+| Setting | Required |
+|---|---|
+| Recording | PCSX-Redux, its software renderer, an unpatched disc; the CPU core is reported, not required |
+| Session | `--retail`, every option at its retail pin, no enhancement on, no world toggle off retail |
+| Raster | PSX mode on the native `320x240` target, the PCSX-Redux rule (`PsxTexelRule::PcsxRedux`) |
+| CD timing | PCSX-Redux's |
+| Environment | no `LEGAIA_*` variable inherited from the shell, no `--engine-env` |
+
+The caller's environment reaches the child unfiltered, which is why it is listed. The
+recordings do not name the emulator's build, and the child draws on whichever GPU adapter
+the host offers (`adapter`); neither is pinned.
+
+### Ranking a set
+
+```bash
+scripts/ci/film-strict.py captures/films/enemy --forced captures/films/enemy-forced --out moments.tsv
+scripts/ci/film-strict.py captures/films/enemy-forced --check baseline.json
+```
+
+The tool prints each set's scores, one list of the worst moments over every film, and the
+splits. `--check` holds films to a baseline `--bless` wrote: a film may lose `.002` of
+`exact` or `step`, its worst moment may not rank `.05` higher, and it may not hold fewer
+frames identical to retail's than it did. One binary scores a film
+the same to the last digit on every run, so the margin buys no noise; it lets a change that
+moves one polygon's rounding through. A film run on other words or steps than its baseline's
+fails rather than compares.
+
+`film-strict.py --gate --out DIR` is the full gate's step. It films the Seru and enemy sets
+forced, on retail's steps, from the recordings on the machine, and holds them to
+`scripts/ci/film-strict-baseline.json`, whose falls need a
+[ledger entry](ratchet-integrity.md#a-baseline-may-not-loosen-silently) as any baseline's do.
+It keeps each film's report and `moments.png` and deletes its frames. `--propose JSON` writes
+the run as a candidate baseline.
 
 ## The step agreement table
 
@@ -3247,8 +3391,12 @@ come:
 - **Sound.** The cue score, then the timing misses and the lone cues with
   their segment key.
 
+- **Strict score.** The pixel scores, the worst moments and the `rand()` splits
+  ([the strict film score](#the-strict-film-score)).
+
 `report.json` carries every pair (retail vsync, shown vsync, engine tick, key,
-offset, both states, class, `within`, `mae`, both lumas) for scripts.
+offset, both states, class, `within`, `mae`, the pixel scores and pairing checks,
+both lumas) for scripts.
 
 ## Limits
 
@@ -3303,8 +3451,6 @@ corpus scores it in.
   runs its module phases `0..6` and then leaves for `0x22` and the game-over
   flow `0x3C`, so the probe reports a park and there is nothing to pair. A film
   of it needs a state whose party outlives the cast.
-- **An item cast (the flutes) is not injectable.** The probe writes category
-  `2` (Magic). An item summon needs the item category and its own id space.
 - **A cast longer than `LEGAIA_MAX_SHOTS` (default `1500` grabs) is cut.** At
   `--every 2` that is 3000 vsyncs: the closing arms of Meta and Ozma carry no
   pairs. Set the variable higher to score them.
@@ -3312,6 +3458,32 @@ corpus scores it in.
   spell rolls a capped hit
   ([battle-formulas](../subsystems/battle-formulas.md#a-spell-the-caster-has-not-learned)),
   and the engine mirrors it, so popups match but read `9999`.
+
+## Item and Spirit films
+
+```bash
+scripts/ci/cast-sequence.py --item 0x7A --target 8 --party-hp 900 --caster 1 \
+    --state battle_jou_party_vahn_power_punch_open
+scripts/ci/cast-sequence.py --spirit --state party_basic_attack_vs_gobu_gobu --caster 0 --target 0
+```
+
+The set is [`film-sets/item.txt`](../../scripts/ci/film-sets/item.txt). An item runs the band
+`0x3C..0x40`, a Spirit turn `0x46..0x48`, and a flute (`0x98`, `0x99`) the summon band with
+its own module. Three traps:
+
+- **The target must be seated.** `--target` is retail's numbering; an item aimed
+  at an empty party seat films the band with nobody in it. A Phoenix wants a fallen one:
+  `battle_jou_puera_v3_strike` holds Noa and Gala down.
+- **A healing item needs a wound.** `--party-hp` cuts the party so the readout has
+  something to count up.
+- **A flute's sparks are drawn from `rand()`.** The Spikefish's anger marks and rays can land
+  elsewhere on each side: on the jou state arm 8 reads `.589` with camera, creature and
+  cues all matching, and `.987` under `--rand-track`.
+
+The harness seats two words the replay cannot know, both in `LEGAIA_DIAG_INFLIGHT_CATEGORY`:
+the party's live AGL `+0x154` from the state (a Spirit turn the round before leaves `288` over a
+base of `280`, and the AP bar is sized on it) and the camera variant the action seed rolled,
+read off the recording's settled caster shot.
 
 ## A monster cast from any battle state
 
