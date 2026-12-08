@@ -176,6 +176,14 @@ jobs:
       - name: Crate layering
         run: python3 scripts/ci/check-crate-layering.py
 
+      # The Android signing secrets are named once (android-signing-names.sh);
+      # release.yml has to spell them out, so the two are compared. The setup
+      # script runs against a stub `gh` and a temporary folder, never GitHub.
+      - name: Android signing names and setup script
+        run: |
+          python3 scripts/ci/check-android-signing.py
+          python3 scripts/ci/test_android_signing.py
+
       # Cargo.lock against the RustSec advisory database, configured by
       # deny.toml (docs/tooling/dependency-policy.md). cargo-deny is built
       # from crates.io at an exact version with its own lockfile; the install

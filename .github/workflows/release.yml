@@ -5,12 +5,13 @@
 # SHA256SUMS file to that tag's GitHub release (creating the release if it
 # does not exist yet).
 #
-# Four jobs:
+# Five jobs:
 #
 #   verify          self-hosted   fmt + clippy + test gate
 #   build-cross     self-hosted   the three Linux-hosted targets below
 #   build-macos     macos-15      universal-apple-darwin (arm64 + x86_64, lipo)
-#   publish         self-hosted   SHA256SUMS over every archive + one release edit
+#   build-android   self-hosted   the arm64-v8a APK, signed (scripts/android/)
+#   publish         self-hosted   SHA256SUMS over every artifact + one release edit
 #
 # The self-hosted runner is arm64 Linux, which makes both of its non-native
 # targets cross-compiles:
@@ -217,12 +218,76 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # -- Android ----------------------------------------------------------------
+  # The APK for phones and handhelds. A release is signed with the project's
+  # key from two repository secrets (made once by the owner with
+  # scripts/ci/setup-android-signing.sh; names in android-signing-names.sh,
+  # which check-android-signing.py compares with this file). A dry run, which
+  # publishes nothing, signs with a throwaway key; a run that publishes
+  # without the secrets fails at the signing step and says why.
+  build-android:
+    name: Build (Android)
+    needs: [verify]
+    runs-on: self-hosted
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+          clean: true
+
+      - name: Derive version
+        id: version
+        run: |
+          version="$(scripts/ci/release-version.sh "${RELEASE_TAG}")"
+          if [ -z "$version" ]; then
+            echo "ERROR: could not derive a version from tag '${RELEASE_TAG}'" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Provision the Android SDK
+        env:
+          ANDROID_HOME: ${{ runner.tool_cache }}/legaia-android-sdk
+          # Accepting Google's Android SDK License: the build tools, the
+          # platform and the NDK are used to build, never shipped.
+          LEGAIA_ACCEPT_ANDROID_SDK_LICENSE: "1"
+        run: scripts/android/setup-android-sdk.sh
+
+      - name: Build and sign the APK
+        env:
+          ANDROID_HOME: ${{ runner.tool_cache }}/legaia-android-sdk
+          LEGAIA_ANDROID_KEYSTORE_BASE64: ${{ secrets.LEGAIA_ANDROID_KEYSTORE_BASE64 }}
+          LEGAIA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.LEGAIA_ANDROID_KEYSTORE_PASSWORD }}
+          PUBLISHING: ${{ github.event_name == 'push' || inputs.publish }}
+        run: |
+          mode=throwaway
+          if [ "$PUBLISHING" = "true" ]; then mode=release; fi
+          version="${{ steps.version.outputs.version }}"
+          apk="target/dist/legend-of-legaia-${version}-android-arm64.apk"
+          rm -rf target/dist
+          scripts/android/build-apk.sh "$version" "$mode" "$apk"
+          (cd target/dist && sha256sum "$(basename "$apk")" > "$(basename "$apk").sha256")
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-android
+          overwrite: true
+          path: |
+            target/dist/*.apk
+            target/dist/*.sha256
+          if-no-files-found: error
+          retention-days: 7
+
   # -- Checksums + publish ----------------------------------------------------
   # Waits for every build and the test gate. A single job performs exactly one
   # release edit -- a per-platform publish would race on creating the release.
   publish:
     name: Checksums + Release
-    needs: [verify, build-cross, build-macos]
+    needs: [verify, build-cross, build-macos, build-android]
     runs-on: self-hosted
     timeout-minutes: 30
     permissions:
@@ -253,7 +318,8 @@ jobs:
           for want in aarch64-unknown-linux-gnu.tar.gz \
                       x86_64-unknown-linux-gnu.tar.gz \
                       x86_64-pc-windows-gnu.zip \
-                      universal-apple-darwin.tar.gz; do
+                      universal-apple-darwin.tar.gz \
+                      android-arm64.apk; do
             if ! grep -q -- "-${want}\$" SHA256SUMS; then
               echo "ERROR: no archive for ${want}" >&2
               exit 1
@@ -270,7 +336,7 @@ jobs:
             echo ""
             echo "| Artifact | Size |"
             echo "|---|---|"
-            for f in dist/*.tar.gz dist/*.zip; do
+            for f in dist/*.tar.gz dist/*.zip dist/*.apk; do
               [ -f "$f" ] || continue
               echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) |"
             done
@@ -301,7 +367,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
-          files=(dist/*.tar.gz dist/*.zip dist/SHA256SUMS)
+          files=(dist/*.tar.gz dist/*.zip dist/*.apk dist/SHA256SUMS)
           if [ ! -f dist/SHA256SUMS ] || [ "${#files[@]}" -lt 2 ]; then
             echo "ERROR: no release archives in dist/" >&2
             exit 1
