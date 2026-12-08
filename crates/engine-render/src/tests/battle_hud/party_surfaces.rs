@@ -89,11 +89,11 @@ fn the_message_bar_takes_the_active_actor_bars_seat() {
     assert_eq!(on_pen[0].dst.0, 16 * STAGE_SCALE);
 }
 
-/// The readout bar stays in view under a message bar still rising from
-/// below, and goes once the bar's frame reaches its plate (retail films of
-/// Glare and Melt Spray: the plate on its row, the frame's top edge under it).
+/// A message bar rising from below covers the readout bar row by row (retail
+/// films of Glare and Steal): what stands above the frame's top edge stays in
+/// view, nothing of it shows over the frame, and a landed bar has the row.
 #[test]
-fn a_rising_message_bar_leaves_the_readout_up_until_its_frame_reaches_it() {
+fn a_rising_message_bar_covers_the_readout_from_below() {
     let font = legaia_font::synthetic_for_tests();
     let slot = slot_view("Vahn", true, true, 250, 300, 12, 30);
     let slots = [slot];
@@ -117,8 +117,16 @@ fn a_rising_message_bar_leaves_the_readout_up_until_its_frame_reaches_it() {
     assert!(on_name_pen(42) > 4, "the readout is up under a rising bar");
     // Landed: the caption's four glyphs alone.
     assert_eq!(on_name_pen(0), 4);
-    // The frame's top on the plate's bottom row: the readout is dropped.
-    assert_eq!(on_name_pen(20), 0);
+    // The frame's top inside the plate, 20 rows from landing: the name's row
+    // is still up, cut where the frame begins.
+    const FRAME_TOP: i32 = BAR_Y - 4 + 20;
+    assert_eq!(on_name_pen(20), on_name_pen(42));
+    for d in battle_hud_draws_for(&font, &frame(20), PEN).text {
+        if d.src != SOLID && d.dst.1 == BAR_NAME_Y * STAGE_SCALE {
+            let bottom = d.dst.1 + d.dst.3 as i32;
+            assert!(bottom <= FRAME_TOP * STAGE_SCALE, "{:?}", d.dst);
+        }
+    }
 }
 
 /// A message bar still gliding up (`FUN_801D8DE8(0x5B, 0)` spawns it at
