@@ -163,6 +163,13 @@ fn darken_under(
     }
     let scale = stage_scale.max(1);
     let (tx, ty, _, _) = legaia_ui_formats::title_pak::SAVE_MENU_ATLAS_WHITE_TEXEL;
+    // PSX mode takes the flat quad's colour as the GPU cuts it, `grey >> 3`;
+    // the white texel's own 5-bit modulate of `grey / 255` reads a step under.
+    let quad = if legaia_render_kernels::ui_tint::fill_rows() {
+        f32::from(level >> 3) / 31.0
+    } else {
+        g
+    };
     out.darken = Some(SaveScreenDarken {
         sprite: out.sprites.len(),
         level,
@@ -175,7 +182,7 @@ fn darken_under(
             STAGE_H as u32 * scale,
         ),
         src: (tx + 1, ty + 1, 2, 2),
-        color: [g, g, g, 1.0],
+        color: [quad, quad, quad, 1.0],
     });
 }
 

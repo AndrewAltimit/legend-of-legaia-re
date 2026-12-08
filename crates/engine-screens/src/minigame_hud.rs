@@ -6,7 +6,7 @@
 use legaia_engine_minigame_scenes::minigame_state::MinigameState;
 use legaia_engine_ui::dance as ud;
 use legaia_render_kernels::screen_prim::ScreenPrim;
-use legaia_render_kernels::ui_tint::gouraud_row;
+use legaia_render_kernels::ui_tint::{diagonal_column, gouraud_row, gouraud_row_halves};
 
 /// The dance HUD's textured quads, off the seat's one predicate
 /// (`MinigameState::dance_hud_quads`: HUD up and page resident). Empty
@@ -321,6 +321,24 @@ pub struct HubSprite {
     pub color: [u8; 3],
     /// The ABR equation the draw blends with, `None` for an opaque draw.
     pub abr: Option<u8>,
+    /// How the GPU cuts the draw's shading to 5 bits.
+    pub dither: HubDither,
+}
+
+/// A hub draw's packet kind and the draw mode it is linked under, as PSX
+/// mode's dither reads them. The frame opens with the dither bit up; the
+/// shade's own draw-mode packet (`0xE1000046`, linked with it at `0x384`)
+/// lowers it, so the wall behind the shade dithers and everything in front is
+/// truncated. A hub screen without a shade dithers throughout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HubDither {
+    /// Truncated: behind the shade's draw-mode packet, or an untextured row.
+    #[default]
+    Off,
+    /// A `POLY_GT4` with the bit up.
+    Gouraud,
+    /// A `POLY_FT4` with the bit up (the ringside still).
+    Flat,
 }
 
 /// The hub's draws this frame, back to front, through the one decomposition
@@ -374,6 +392,7 @@ pub fn muscle_hub_sprites(
                 src: d.src,
                 color: [d.level; 3],
                 abr: None,
+                dither: HubDither::Flat,
             });
         }
     }
@@ -385,7 +404,12 @@ pub fn muscle_hub_sprites(
         {
             out.extend(shade_rows(&sh));
         }
-        out.extend(hub_quad_sprites(q, stp.quad_abr(q)));
+        let dither = if shade.is_none() || i < shade_at {
+            HubDither::Gouraud
+        } else {
+            HubDither::Off
+        };
+        out.extend(hub_quad_sprites(q, stp.quad_abr(q), dither));
     }
     if shade_at >= quads.len()
         && let Some(sh) = shade
@@ -400,6 +424,7 @@ pub fn muscle_hub_sprites(
 fn hub_quad_sprites(
     q: &legaia_engine_ui::muscle_dome_hud::HudQuad,
     abr: Option<u8>,
+    dither: HubDither,
 ) -> Vec<HubSprite> {
     let source = HubSpriteSource::Page {
         sheet: u8::from(q.tpage & 0x10 != 0),
@@ -459,6 +484,7 @@ fn hub_quad_sprites(
                 ),
                 color: tint_at(r.at),
                 abr,
+                dither,
             });
         }
     }
@@ -522,17 +548,30 @@ fn shade_rows(sh: &legaia_engine_ui::ringside_backdrop::BackdropShade) -> Vec<Hu
     let h = (i32::from(sh.xy[2].1) - y0).max(0);
     let top = i32::from(sh.rgb[0][0]);
     let bottom = i32::from(sh.rgb[2][0]);
-    (0..h)
-        .filter_map(|row| {
-            let f = gouraud_row(top, bottom, row, h) & !7;
-            (f > 0).then(|| HubSprite {
-                source: HubSpriteSource::Shade,
-                dst: (x0, y0 + row, w, 1),
-                src: (0, 0, 1, 1),
-                color: [f.clamp(0, 255) as u8; 3],
-                abr: Some(sh.abr),
-            })
+    let strip = |x: i32, w: i32, row: i32, f: i32| {
+        (f > 0 && w > 0).then(|| HubSprite {
+            source: HubSpriteSource::Shade,
+            dst: (x, y0 + row, w as u32, 1),
+            src: (0, 0, 1, 1),
+            color: [f.clamp(0, 255) as u8; 3],
+            abr: Some(sh.abr),
+            dither: HubDither::Off,
         })
+    };
+    (0..h)
+        .flat_map(|row| {
+            let (a, b) = gouraud_row_halves(top, bottom, row, h);
+            let (a, b) = (a & !7, b & !7);
+            let w = w as i32;
+            // One strip a row, two where the quad's halves part.
+            let at = if a == b {
+                w
+            } else {
+                diagonal_column(w, row, h)
+            };
+            [strip(x0, at, row, a), strip(x0 + at, w - at, row, b)]
+        })
+        .flatten()
         .collect()
 }
 
@@ -550,7 +589,8 @@ pub fn still_page(sheet_x: u32) -> (u16, u32) {
 /// [`legaia_engine_ui::ringside_backdrop::hub_vram`]: each draw a quad over
 /// its rectangle sampling its texel rectangle by the retail texture page
 /// and CLUT, the still through a 15-bit page at its VRAM column, the shade a
-/// flat subtractive row. All share one ordering-table slot and are
+/// flat subtractive row. The dithered draws share one ordering-table slot and
+/// the rest another ([`HubDither`]), and they are
 /// submitted in reverse paint order, so the slot's LIFO walk
 /// (`screen_prim::order_primitives`) draws them in `sprites` order. A draw
 /// whose texel window would leave its texture page is dropped (none of the
@@ -558,6 +598,15 @@ pub fn still_page(sheet_x: u32) -> (u16, u32) {
 pub fn hub_sprite_prims(sprites: &[HubSprite]) -> Vec<ScreenPrim> {
     use legaia_render_kernels::screen_prim::{FlatQuad, ScreenQuad};
     let rgb = |c: [u8; 3]| (u32::from(c[0]) << 16) | (u32::from(c[1]) << 8) | u32::from(c[2]);
+    // The dither bit is the slot's: up from `CHROME_OT_BUCKETS` on. The dithered
+    // draws all paint first, so the slots keep the paint order.
+    let slot = |d: HubDither| {
+        if d == HubDither::Off {
+            0
+        } else {
+            legaia_render_kernels::screen_prim::CHROME_OT_BUCKETS
+        }
+    };
     let corners = |(x, y, w, h): (i32, i32, u32, u32)| {
         let (x1, y1) = (x + w as i32, y + h as i32);
         let p = |a: i32, b: i32| (a as i16, b as i16);
@@ -584,9 +633,9 @@ pub fn hub_sprite_prims(sprites: &[HubSprite]) -> Vec<ScreenPrim> {
                         None => tpage,
                     },
                     color: rgb(s.color),
-                    gouraud: None,
+                    gouraud: (s.dither != HubDither::Flat).then_some([rgb(s.color); 4]),
                     semi_transparent: s.abr.is_some(),
-                    ot_index: 0,
+                    ot_index: slot(s.dither),
                     depth: None,
                 })
             };
@@ -758,6 +807,7 @@ mod hub_sprite_tests {
             src,
             color: [0x80; 3],
             abr: None,
+            dither: HubDither::Gouraud,
         }
     }
 
@@ -792,7 +842,7 @@ mod hub_sprite_tests {
             clut: 0x7D84,
             semi_transparent: false,
         };
-        let draws = hub_quad_sprites(&quad, None);
+        let draws = hub_quad_sprites(&quad, None, HubDither::Gouraud);
         let area: u32 = draws.iter().map(|d| d.dst.2 * d.dst.3).sum();
         assert_eq!(area, 64 * 112);
         for d in &draws {
@@ -802,7 +852,7 @@ mod hub_sprite_tests {
             xy: [(0, 0), (128, 0), (0, 128), (128, 128)],
             ..quad
         };
-        let draws = hub_quad_sprites(&whole, None);
+        let draws = hub_quad_sprites(&whole, None, HubDither::Gouraud);
         let area: u32 = draws.iter().map(|d| d.dst.2 * d.dst.3).sum();
         assert_eq!(area, 128 * 128);
     }
@@ -816,6 +866,7 @@ mod hub_sprite_tests {
             src: (192, 0, 128, 240),
             color: [0x80; 3],
             abr: None,
+            dither: HubDither::Flat,
         };
         let shade = HubSprite {
             source: HubSpriteSource::Shade,
@@ -823,9 +874,10 @@ mod hub_sprite_tests {
             src: (0, 0, 1, 1),
             color: [0x60; 3],
             abr: Some(2),
+            dither: HubDither::Off,
         };
         let prims = hub_sprite_prims(&[still, a, shade]);
-        // One ordering-table slot, LIFO: submitted reversed, drawn in order.
+        // Two ordering-table slots, LIFO: submitted reversed, drawn in order.
         let order = legaia_render_kernels::screen_prim::order_primitives(&prims);
         let drawn: Vec<_> = order.iter().map(|&i| prims[i]).collect();
         let ScreenPrim::Textured(s) = drawn[0] else {

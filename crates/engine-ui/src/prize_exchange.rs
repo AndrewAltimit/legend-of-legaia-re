@@ -189,6 +189,10 @@ pub fn prize_exchange_draws_for(
         for (i, row) in view.rows.iter().enumerate() {
             let y = rect.y + (i as i32) * PAINTER_ROW_PITCH;
             let ink = match row.ink {
+                // PSX mode draws the font CLUT's own entry.
+                PRIZE_INK_GREY if legaia_render_kernels::ui_tint::fill_rows() => {
+                    crate::MENU_TEXT_GREY
+                }
                 PRIZE_INK_GREY => PRIZE_TEXT_GREY,
                 PRIZE_INK_MARKED => crate::MENU_TEXT_GOLD,
                 _ => MENU_TEXT_WHITE,

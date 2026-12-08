@@ -686,7 +686,17 @@ pub fn save_select_chrome_draws_for(
     let interior_w = rects.panel_interior.2 as i32; // 32
     let interior_h = rects.panel_interior.3 as i32; // 29
     let mut x_int = panel_x;
-    let interior_right = panel_x + panel_w;
+    let mut interior_right = panel_x + panel_w;
+    // PSX mode draws the rows of the interpolation rule it runs.
+    if legaia_render_kernels::ui_tint::fill_rows() {
+        out.extend(crate::battle_hud_chrome::class0_fill_rows_at(
+            rects.panel_filigree,
+            (panel_x, panel_y, panel_w, interior_h),
+            stage_origin,
+            stage_scale,
+        ));
+        interior_right = panel_x;
+    }
     while x_int < interior_right {
         let remaining = interior_right - x_int;
         let this_w = remaining.min(interior_w);

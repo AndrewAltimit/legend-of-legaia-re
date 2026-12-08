@@ -282,7 +282,8 @@ pub fn dance_countin_prims(
                 clut: art.clut,
                 tpage: art.tpage + u16::from(art.abr) * 0x20,
                 color: colour,
-                gouraud: None,
+                // A `POLY_GT4` of one colour, which the GPU dithers.
+                gouraud: Some([colour; 4]),
                 semi_transparent: semi,
                 ot_index,
                 depth: None,
@@ -336,7 +337,8 @@ pub fn dance_go_prims(
             clut: art.clut,
             tpage: art.tpage + u16::from(art.abr) * 0x20,
             color: colour,
-            gouraud: None,
+            // A `POLY_GT4` of one colour, which the GPU dithers.
+            gouraud: Some([colour; 4]),
             semi_transparent: true,
             ot_index,
             depth: None,
