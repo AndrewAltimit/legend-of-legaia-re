@@ -161,11 +161,13 @@ impl PlayWindowApp {
                 &light,
                 &rot,
             );
+            let mut cba_tsb = mesh.cba_tsb.clone();
+            legaia_engine_field::field_lit_mesh::tag_lit_rows(&mut cba_tsb, lit_vertices);
             let up = r
                 .upload_vram_mesh(
                     &mesh.positions,
                     &mesh.uvs,
-                    &mesh.cba_tsb,
+                    &cba_tsb,
                     &mesh.normals,
                     &colors,
                     &mesh.indices,

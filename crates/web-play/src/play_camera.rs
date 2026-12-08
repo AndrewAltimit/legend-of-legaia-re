@@ -262,7 +262,8 @@ impl LegaiaRuntime {
     /// `u_gte_sat`, read under PSX mode), from the shared
     /// [`camera_frame::gte_saturation`] the native window's
     /// `Renderer::set_gte_saturation` call also reads.
-    pub fn play_render_gte_sat(&self, retail_camera: bool) -> Vec<f32> {
+    pub fn play_render_gte_sat(&mut self, retail_camera: bool) -> Vec<f32> {
+        let curve_scale = self.play_render_curve_scale();
         let mode = self
             .scene_host
             .host()
@@ -272,9 +273,16 @@ impl LegaiaRuntime {
                 mode,
                 retail_camera,
                 self.scene_host.camera().globals.0[9] as f32,
-                self.scene_host
-                    .host()
-                    .and_then(|h| h.world.minigames.stage_h()),
+                curve_scale,
+                match mode {
+                    SceneMode::Fishing => {
+                        self.minigame_ui.fishing_surface.scene().map(|s| s.camera.h)
+                    }
+                    _ => self
+                        .scene_host
+                        .host()
+                        .and_then(|h| h.world.minigames.stage_h()),
+                },
             ),
         )
         .to_vec()

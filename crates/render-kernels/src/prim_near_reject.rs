@@ -169,6 +169,12 @@ pub fn gte_saturation_params(gte: Option<(f32, f32)>) -> [f32; 4] {
     }
 }
 
+/// An eye depth, in GTE units, no vertex reaches: three halfword coordinates
+/// under entries of at most `8` and the translation stay well under it. What
+/// stands past it is a host's own stand-in for a 2D backdrop (the fishing
+/// sky's strip), which the register limits do not touch.
+pub const GTE_REACH: f32 = 1_048_576.0;
+
 /// One vertex's clip position as retail's `RTPS` places it, with the GTE's
 /// register limits applied: `IR1` / `IR2` saturate to `-0x8000..=0x7FFF`,
 /// `SZ` to `0..=0xFFFF`, the divide's quotient at `0x1FFFF` (`H / SZ` capped
@@ -203,7 +209,7 @@ pub fn gte_saturation_params(gte: Option<(f32, f32)>) -> [f32; 4] {
 // REF: FUN_80044DC8
 pub fn gte_saturated_clip(clip: [f32; 4], sz_per_w: f32, h: f32) -> Option<[f32; 4]> {
     let w = clip[3];
-    if sz_per_w <= 0.0 || h <= 0.0 {
+    if sz_per_w <= 0.0 || h <= 0.0 || w * sz_per_w >= GTE_REACH {
         return None;
     }
     let bias = legaia_engine_camera::projection::GTE_OFY_NDC_BIAS;

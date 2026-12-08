@@ -142,8 +142,10 @@ pub fn tmd_to_vram_mesh_posed_with(
     tmd_to_vram_mesh_posed_placed(tmd, buf, bone_offsets, Some(place)).0
 }
 
+/// [`tmd_to_vram_mesh_posed_rot_lit`] with [`tmd_to_vram_mesh_posed_with`]'s
+/// hook, when there is one.
 #[allow(clippy::type_complexity)]
-fn tmd_to_vram_mesh_posed_placed(
+pub fn tmd_to_vram_mesh_posed_placed(
     tmd: &Tmd,
     buf: &[u8],
     bone_offsets: &[([i16; 3], [i16; 3])],

@@ -50,19 +50,54 @@ pub(crate) struct PosedPropDraw {
     /// The placement's footprint-anchor tile - its key into
     /// `PlayWindowApp::field_prop_anims`.
     pub anchor: (u8, u8),
-    /// The placement's own cell: with its record, the key its actor's state
-    /// is found under (`field_env::placed_object_key_of`).
-    pub cell: (u8, u8),
+    /// The placement's own cell - with its record, the key its actor's state
+    /// is found under (`field_env::placed_object_key_of`) - and its record's
+    /// draw words: the cull radius (`+0x1E`, the actor's `+0x58`) for the
+    /// placed-object actor cull, and the farthest-corner flag.
+    pub key: legaia_engine_scene::field_view_window::CellKey,
     /// The clip id the prop's bind names (ANM record `anim_id - 1`).
     pub anim_id: u8,
-    /// World model matrix.
+    /// World model matrix, the coplanar lift folded into its translation.
     pub model: Mat4,
+    /// That lift, which a PSX-mode frame takes back out: it sorts primitives
+    /// by their links, and the lift would move the corners.
+    pub lift: Vec3,
     /// The baked frame-0 rest meshes + the raw TMD to re-pose from.
     pub baked: PosedMesh,
-    /// The record's `+0x1E` cull radius (the actor's `+0x58`), for the
-    /// placed-object actor cull.
-    pub cull_radius: u8,
 }
+
+/// One posed prop's draw this frame.
+pub(crate) struct PosedPropFrame<M> {
+    pub mesh: M,
+    /// Its model matrix; a `placed` mesh's corners already stand in the world.
+    pub model: Mat4,
+    /// Its object key and record words.
+    pub record: Option<usize>,
+    pub key: legaia_engine_scene::field_view_window::CellKey,
+    /// The corners stand where the GTE puts them (PSX mode), so the mesh
+    /// draws through the camera alone.
+    pub placed: bool,
+}
+
+impl<M> PosedPropFrame<M> {
+    /// The matrix that takes the mesh's corners to the world.
+    pub fn mesh_model(&self) -> Mat4 {
+        if self.placed {
+            Mat4::IDENTITY
+        } else {
+            self.model
+        }
+    }
+}
+
+/// The frame's posed props: baked textured / colour halves by mesh index, then
+/// the ones posed this frame.
+pub(crate) type PosedPropFrames = (
+    Vec<PosedPropFrame<usize>>,
+    Vec<PosedPropFrame<usize>>,
+    Vec<PosedPropFrame<UploadedVramMesh>>,
+    Vec<PosedPropFrame<UploadedColorMesh>>,
+);
 
 pub(super) use legaia_engine_session::battle_vram::BattleMemberFace;
 

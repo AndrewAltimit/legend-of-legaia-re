@@ -384,6 +384,30 @@ impl World {
             .collect()
     }
 
+    /// Object key ([`Self::object_draw_keys`]) of every object whose colour
+    /// word a script has written: op `4C 81` and its ramps store the 24-bit
+    /// colour over the whole word, so the flag bits the spawner put in its top
+    /// byte are gone, and with them the raised low bit of the draw's cue weight
+    /// (`urudre2`'s sky draws `0x820A0A` at exactly `0x800`). An object whose
+    /// primitive flags `4C D6` has since set is not listed.
+    pub fn object_colour_word_cleared(&self) -> std::collections::HashSet<usize> {
+        let written = self
+            .field_vm
+            .channels
+            .iter()
+            .filter(|c| c.object_bind && c.ctx.field_74 >> 24 == 0)
+            .filter(|c| c.ctx.field_74 != 0 || c.ctx.field_78 != 0)
+            .map(|c| c.placement_index);
+        let prefixed = self.field_vm.actor_tints.keys().filter_map(|k| match *k {
+            ActorTintKey::Object(r) => Some(usize::from(r)),
+            _ => None,
+        });
+        written
+            .chain(prefixed)
+            .flat_map(|k| self.object_draw_keys(k))
+            .collect()
+    }
+
     /// Write a retail state's primitive-flag byte (bit 7 the
     /// semi-transparency enable, bits 0..=1 the ABR mode) into the top byte
     /// of object-bind record `record`'s `+0x74` word, as field-VM `4C D6`

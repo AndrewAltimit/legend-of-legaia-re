@@ -283,6 +283,9 @@ pub struct Renderer {
     /// The scene-lights block's `gte_sat` word (see
     /// [`Renderer::set_gte_saturation`]).
     pub(super) gte_sat: std::cell::Cell<[f32; 4]>,
+    /// The frame's camera in the GTE's words (see
+    /// [`Renderer::set_gte_camera`]).
+    pub(super) gte_camera: std::cell::Cell<Option<legaia_render_kernels::gte::GteDrawCamera>>,
     /// The scene-lights block's `ground_drop` word (see
     /// [`Renderer::set_field_ground_drop`]).
     pub(super) ground_drop: std::cell::Cell<[f32; 4]>,
@@ -1216,6 +1219,24 @@ impl Renderer {
     pub fn set_gte_saturation(&self, gte: Option<(f32, f32)>) {
         self.gte_sat
             .set(legaia_render_kernels::prim_near_reject::gte_saturation_params(gte));
+    }
+
+    /// The frame's camera in the GTE's own words, for a PSX-mode frame under
+    /// [`Self::set_gte_saturation`]: each draw's clip matrix is then staged
+    /// with the whole registers retail loads for it
+    /// ([`legaia_render_kernels::gte::GteDrawCamera`]). `None` (the default)
+    /// leaves the vertex stage to floor the host's `f32` matrix.
+    pub fn set_gte_camera(&self, cam: Option<legaia_render_kernels::gte::GteDrawCamera>) {
+        self.gte_camera.set(cam);
+    }
+
+    /// [`Self::set_gte_camera`]'s words while PSX mode draws through them.
+    pub(super) fn active_gte_camera(&self) -> Option<legaia_render_kernels::gte::GteDrawCamera> {
+        self.gte_camera.get().filter(|_| {
+            self.psx_mode.get()
+                && self.gte_sat.get()[0] > 0.0
+                && self.overworld_curve_bias.get() == 0.0
+        })
     }
 
     /// The field ground's depth rule: `None` (the default) draws a bucketed

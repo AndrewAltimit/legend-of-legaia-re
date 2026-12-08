@@ -194,6 +194,11 @@ fn clip_depth_affine(m: mat4x4<f32>) -> vec2<f32> {
 // the next ordering-table entry. `SZ_FLOAT_SLACK` (and the matrix's
 // `GTE_MATRIX_SLACK`): a value a float's error under an integer floors to it.
 fn prim_sz(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32) -> i32 {
+    let row = vec4<f32>(m[0].w, m[1].w, m[2].w, m[3].w) * sz_per_w;
+    if (gte_whole_registers(row, c)) {
+        let z = gte_mvmva(vec3<i32>(round(row.xyz * 4096.0)), vec3<i32>(round(c)));
+        return clamp(z + i32(round(row.w)), 0, 0xFFFF);
+    }
     let r = floor(vec3<f32>(m[0].w, m[1].w, m[2].w) * sz_per_w * 4096.0 + 0.0625) / 4096.0;
     let sz = floor(dot(r, c) + 0.015625) + floor(m[3].w * sz_per_w + 0.015625);
     return clamp(i32(sz), 0, 0xFFFF);
@@ -464,10 +469,14 @@ fn gte_saturate_prim(clip: vec4<f32>, e: vec3<f32>, c0: vec4<f32>, c1: vec3<f32>
     return gte_saturate_clip(c, e);
 }
 
+// An eye depth no vertex reaches: past it stands only a host's own backdrop,
+// 2D in retail (`prim_near_reject::GTE_REACH`).
+const GTE_REACH: f32 = 1048576.0;
+
 fn gte_saturate_clip(clip: vec4<f32>, e: vec3<f32>) -> vec4<f32> {
     let p = gte_sat_params();
     let w = clip.w;
-    if (p.x <= 0.0 || p.y <= 0.0) {
+    if (p.x <= 0.0 || p.y <= 0.0 || e.z >= GTE_REACH) {
         return clip;
     }
     let h = p.y;
@@ -505,7 +514,33 @@ fn gte_saturate_clip(clip: vec4<f32>, e: vec3<f32>) -> vec4<f32> {
 // A ground cell (`ground`) skips the translation's floor: its emitters load
 // the eye words as `TR` and hand the GTE corners relative to the focus
 // (`FUN_801F89B8`), so nothing but the final sum is floored.
+//
+// Under a retail camera PSX mode stages the registers themselves
+// (`legaia_render_kernels::gte::GteDrawCamera`): whole entries, which the
+// f32 carries exactly, over whole corners. The product then runs in integers
+// (`gte_mvmva`), and a ground cell takes the frame's focus and eye words. A
+// draw off that grid keeps the floats, read a margin past each floor.
 const GTE_MATRIX_SLACK: f32 = 0.0625;
+
+// `(r . v) >> 12` over q3.12 entries, the shift flooring the exact sum, whose
+// terms fit 32 bits and whose sum may not.
+fn gte_mvmva(r: vec3<i32>, v: vec3<i32>) -> i32 {
+    let p = r * v;
+    let hi = p >> vec3<u32>(12u);
+    let lo = p & vec3<i32>(4095);
+    return hi.x + hi.y + hi.z + ((lo.x + lo.y + lo.z) >> 12u);
+}
+
+// Whether an eye-space row holds a whole register pair and the corner is a
+// whole vertex.
+fn gte_whole_registers(row: vec4<f32>, v: vec3<f32>) -> bool {
+    if (gte_focus_word().w < 0.5) {
+        return false;
+    }
+    let q = vec4<f32>(row.xyz * 4096.0, row.w);
+    return all(abs(q - round(q)) < vec4<f32>(0.03)) && all(abs(v - round(v)) < vec3<f32>(0.002));
+}
+
 fn gte_eye_point(v: vec3<f32>, ground: bool) -> vec3<f32> {
     let p = gte_sat_params();
     let m = u.mvp;
@@ -514,6 +549,19 @@ fn gte_eye_point(v: vec3<f32>, ground: bool) -> vec3<f32> {
     let rx = vec4<f32>(m[0].x, m[1].x, m[2].x, m[3].x) * (160.0 * s);
     let ry = (rw * GTE_OFY_BIAS - vec4<f32>(m[0].y, m[1].y, m[2].y, m[3].y)) * (120.0 * s);
     let rz = rw * p.x;
+    if (gte_whole_registers(rx, v) && gte_whole_registers(ry, v) && gte_whole_registers(rz, v)) {
+        var c = vec3<i32>(round(v));
+        var tr = vec3<i32>(round(vec3<f32>(rx.w, ry.w, rz.w)));
+        if (ground) {
+            c = c - vec3<i32>(gte_focus_word().xyz);
+            tr = vec3<i32>(gte_eye_word().xyz);
+        }
+        return vec3<f32>(tr + vec3<i32>(
+            gte_mvmva(vec3<i32>(round(rx.xyz * 4096.0)), c),
+            gte_mvmva(vec3<i32>(round(ry.xyz * 4096.0)), c),
+            gte_mvmva(vec3<i32>(round(rz.xyz * 4096.0)), c),
+        ));
+    }
     if (ground) {
         let g = vec4<f32>(v, 1.0);
         return floor(vec3<f32>(dot(rx, g), dot(ry, g), dot(rz, g)) + GTE_FLOAT_SLACK);

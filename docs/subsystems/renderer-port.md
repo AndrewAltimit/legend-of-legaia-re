@@ -548,6 +548,55 @@ Three more rules travel with it:
   depth-test sink (`GROUND_SINK`) taken back out, through the ground emitter's own
   arithmetic.
 
+The window's 2D primitives (`ScreenPrim`) run it too: each quad carries its whole
+packet to the fragment (`screen_prim::QuadPacket`). A blended
+untextured Gouraud quad brings its own draw mode, which keeps the dither up in the
+chrome buckets as well:
+the attached lights (`0xE100023E`), the credits' fade bands (`0xE1000255`).
+
+One quirk is the PCSX-Redux instrument's alone. That emulator writes an undithered
+opaque Gouraud texture two pixels at a time (`drawPoly3TGEx4i`) and hands each
+pair's colours down in one `int16_t`, so the second pixel takes the first's colour
+(`prim_colour_rule`).
+
+### An object's registers are floored on the CPU
+
+Retail floors three times before a vertex reaches the GTE: `MulMatrix`
+(`FUN_8005B3A8`) each entry of camera times object to q3.12, and `MVMVA` the
+camera's and then the object's translation to whole units. An `f32` clip matrix
+cannot hold the value those floors read, so a translation just under a whole unit
+came out one high and the object stood up to half a pixel off.
+
+`render_kernels::gte::GteDrawCamera` takes a draw's placement back out of its clip
+matrix as the whole units and q3.12 entries it was built from, multiplies them by
+the frame's camera words in integers and hands the shader whole registers, which an
+`f32` keeps; the vertex stage then runs `MVMVA` in integers (`gte_mvmva`). A draw
+off that grid keeps the host's matrix. Where the translation floors depends on the
+walk:
+
+- an actor or placed object (`FUN_8001ADA4`) runs its world position through the
+  camera's `TR`, floored once already;
+- a decoration cell (`FUN_801F7088`, the overworld's `FUN_801F69D8`) and a ground
+  cell are taken relative to the focus on the CPU and run under the eye words, so
+  they floor once (`cop2 0x480012` at `0x801F76F8` / `0x801F7058`). The draw's
+  `DRAW_ORDER_CELL` word says so.
+
+The field, the overworld (a scripted shot over it is a `1x` frame like the
+field's), the dance hall, the Baka duel and the fishing pond draw this way. The
+play page still floors the `f32` matrix.
+
+### A flagged colour word raises the cue's low bit
+
+`FUN_80043390` sets bit 0 of the cue weight when the colour word's top byte is not
+zero (`ori a2,a2,1` at `0x800433CC`), and the object then draws through the
+depth-cue leaves. At weight `1` toward the word's own `0x808080` a channel above
+`0x80` drops by one and any other stays. The top byte is set by a record's cull
+radius (`+0x1E`) or its flag `+0x12 & 0x800`. A script's 24-bit colour write clears
+it (`World::object_colour_word_cleared`), and a light-source row takes no part
+(`TSB_LIT_ROW_BIT`). An overworld decoration cues toward `0xD0D0D0` instead, by its
+`TR` z with the same bit raised. `DRAW_ORDER_CUE_RAISED` carries it in PSX mode on
+the window; the page does not draw it.
+
 ### What the clean rasteriser leaves on a retail frame
 
 Off PSX mode the engine draws every vertex at its exact sub-pixel position.

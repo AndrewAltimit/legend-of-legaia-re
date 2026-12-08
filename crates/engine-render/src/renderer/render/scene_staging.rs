@@ -3,6 +3,10 @@
 use super::*;
 use bytemuck::Zeroable;
 
+/// The depth cue of a draw whose weight is the dispatcher's raised bit alone:
+/// `IR0 = 1` toward `0x808080`.
+const RAISED_CUE: [f32; 4] = [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0, 1.0 / 4096.0];
+
 impl Renderer {
     /// Expand the staged glow sprites against the registered scene camera
     /// into a one-frame vertex buffer and stage the glow VP uniform.
@@ -98,6 +102,12 @@ impl Renderer {
         u.gte_sat[2] = self
             .link_bases(scene)
             .map_or(0.0, |b| b.total.max(1) as f32);
+        if let Some(c) = self.active_gte_camera() {
+            let [fx, fy, fz] = c.focus.map(|v| v as f32);
+            let [ex, ey, ez] = c.eye.map(|v| v as f32);
+            u.gte_focus = [fx, fy, fz, 1.0];
+            u.gte_eye = [ex, ey, ez, 0.0];
+        }
         u.ground_drop = self.ground_drop.get();
         // A temporal frame's jitter: the textured entries undo it on the
         // texel lookup so a magnified texel keeps its footprint frame to
@@ -384,6 +394,7 @@ impl Renderer {
             self.overworld_curve.get(),
         ];
         let curve_bias = self.overworld_curve_bias.get();
+        let gte_camera = self.active_gte_camera();
         let (occl_env_textured, occl_env_color) = self.occl_env_counts.get();
         let occl_fade = self.occl_fade_draws.borrow();
         let occl_word = |i: usize, env: usize, color: bool| -> f32 {
@@ -436,6 +447,14 @@ impl Renderer {
             if flags[1] >= 0.5 && cue.is_some_and(|c| c.blend.is_some()) {
                 flags[1] = 2.0;
             }
+            let placement = if order.is_some_and(|o| o & crate::DRAW_ORDER_CELL != 0) {
+                legaia_render_kernels::gte::GtePlacement::Cell
+            } else {
+                legaia_render_kernels::gte::GtePlacement::Actor
+            };
+            let cue_raised = psx_params[2] >= 0.5
+                && order.is_some_and(|o| o & crate::DRAW_ORDER_CUE_RAISED != 0);
+            let order = order.map(|o| o & !(crate::DRAW_ORDER_CELL | crate::DRAW_ORDER_CUE_RAISED));
             // A clean field frame keeps per-pixel depth; only the clean
             // near shift rides through (`prim_mean_depth`'s first arm).
             let order = match order {
@@ -499,6 +518,25 @@ impl Renderer {
                 }
                 None => (self.depth_cue.get(), cue_ramp),
             };
+            // The raised low bit of the cue weight, toward the word's own
+            // `0x808080` when the draw stages no weight (an actor's colour word
+            // is born with it, and a word written for its primitive flags alone
+            // keeps it).
+            let (depth_cue, cue_ramp) = match cue {
+                _ if !cue_raised => (depth_cue, cue_ramp),
+                None if depth_cue[3] <= 0.0 && cue_ramp[3] <= 0.0 => (RAISED_CUE, [0.0; 4]),
+                Some(c) if c.max_ir0 <= 0.0 => (RAISED_CUE, [0.0; 4]),
+                // A constant weight (`near_z < 0 = far_z`).
+                Some(c) if c.near_z < 0.0 && c.far_z == 0.0 => {
+                    let w = ((c.max_ir0 * 4096.0).round() as u32) | 1;
+                    let [near, inv, _, on] = cue_ramp;
+                    (depth_cue, [near, inv, w as f32 / 4096.0, on])
+                }
+                _ => (depth_cue, cue_ramp),
+            };
+            let mvp = gte_camera
+                .and_then(|c| c.whole_register_matrix(&mvp, placement))
+                .unwrap_or(mvp);
             let u = MeshUniforms {
                 // Reversed-Z applied centrally (see `reverse_z`).
                 // The model rows above were recovered from the unbiased

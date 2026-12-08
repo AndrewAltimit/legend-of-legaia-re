@@ -124,6 +124,16 @@ fn depth_affine(m: mat4x4<f32>) -> vec2<f32> {
     return vec2<f32>(a, m[3].z - a * m[3].w);
 }
 
+// The `SZ` of a walk-ground cell's corner: the GTE's own where the draw holds
+// its registers (`gte_eye_point`), else the clip `w` in its units. `y` is the
+// mesh's height, `GROUND_SINK` under the authored one.
+fn ground_corner_sz(x: f32, y: f32, z: f32, sz_scale: f32) -> i32 {
+    if (u.psx_params.z >= 0.5 && gte_focus_word().w >= 0.5) {
+        return clamp(i32(gte_eye_point(vec3<f32>(x, y - GROUND_SINK, z), true).z), 0, 0xFFFF);
+    }
+    return clamp(i32(round((u.mvp * vec4<f32>(x, y, z, 1.0)).w * sz_scale)), 0, 0xFFFF);
+}
+
 // The overworld continent's flat bucket depth
 // (`legaia_engine_field::overworld_draw_order`): retail links each ground
 // cell (`FUN_801F89B8`) at `(max corner SZ >> 5) + 14` of the one ordering
@@ -137,11 +147,10 @@ fn overworld_flat_depth(clip: vec4<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_scale:
     if (sz_scale <= 0.0 || fa.z <= fa.x || clip.w <= 0.0) {
         return clip;
     }
-    let w0 = (u.mvp * vec4<f32>(fa.x, fb.x, fa.y, 1.0)).w;
-    let w1 = (u.mvp * vec4<f32>(fa.z, fb.y, fa.y, 1.0)).w;
-    let w2 = (u.mvp * vec4<f32>(fa.x, fb.z, fa.w, 1.0)).w;
-    let w3 = (u.mvp * vec4<f32>(fa.z, fb.w, fa.w, 1.0)).w;
-    let sz = clamp(i32(round(max(max(w0, w1), max(w2, w3)) * sz_scale)), 0, 0xFFFF);
+    let sz = max(
+        max(ground_corner_sz(fa.x, fb.x, fa.y, sz_scale), ground_corner_sz(fa.z, fb.y, fa.y, sz_scale)),
+        max(ground_corner_sz(fa.x, fb.z, fa.w, sz_scale), ground_corner_sz(fa.z, fb.w, fa.w, sz_scale)),
+    );
     let bucket = (sz >> 5u) + 14;
     let rep_w = (f32(bucket) * 32.0 + 32.0) / sz_scale;
     let ab = depth_affine(u.mvp);
@@ -248,11 +257,10 @@ fn field_sorted_cell_depth(clip: vec4<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_sca
         }
         return field_dropped_floor_depth(clip, fb, py);
     }
-    let w0 = (u.mvp * vec4<f32>(fa.x, fb.x, fa.y, 1.0)).w;
-    let w1 = (u.mvp * vec4<f32>(fa.z, fb.y, fa.y, 1.0)).w;
-    let w2 = (u.mvp * vec4<f32>(fa.x, fb.z, fa.w, 1.0)).w;
-    let w3 = (u.mvp * vec4<f32>(fa.z, fb.w, fa.w, 1.0)).w;
-    let sz = clamp(i32(round(max(max(w0, w1), max(w2, w3)) * FIELD_SZ_PER_W)), 0, 0xFFFF);
+    let sz = max(
+        max(ground_corner_sz(fa.x, fb.x, fa.y, FIELD_SZ_PER_W), ground_corner_sz(fa.z, fb.y, fa.y, FIELD_SZ_PER_W)),
+        max(ground_corner_sz(fa.x, fb.z, fa.w, FIELD_SZ_PER_W), ground_corner_sz(fa.z, fb.w, fa.w, FIELD_SZ_PER_W)),
+    );
     let bucket = (sz >> 5u) + 2;
     let rep_w = f32(bucket * 32) / FIELD_SZ_PER_W;
     let ab = depth_affine(u.mvp);
@@ -271,8 +279,7 @@ fn overworld_ground_cue(color: vec3<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_scale
     if (sz_scale <= 0.0 || fa.z <= fa.x) {
         return color;
     }
-    let w1 = (u.mvp * vec4<f32>(fa.z, fb.y, fa.y, 1.0)).w;
-    let sz1 = clamp(i32(round(w1 * sz_scale)), 0, 0xFFFF);
+    let sz1 = ground_corner_sz(fa.z, fb.y, fa.y, sz_scale);
     let ir0 = max(sz1 - 0x5000, 0) >> 3u;
     let base = vec3<i32>(color) << vec3<u32>(16u);
     let far = vec3<i32>(0x1000 << 12u);
@@ -364,7 +371,7 @@ fn vs_main(
         flat_b,
         u.flags.w,
     );
-    if cue_at_vertex() {
+    if cue_at_vertex() && !raised_cue_skipped(cba_tsb_in.y) {
         out.prim_color = psx_cue_colour_gte(
             apply_grade(out.prim_color, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(position),
         );
@@ -430,6 +437,13 @@ fn pcsx_widened(
 // How far the walk-ground mesh sits under its authored heights
 // (`legaia_engine_scene::coplanar_draws::GROUND_SINK`, raw Y-down units).
 const GROUND_SINK: f32 = 0.4;
+
+// A light-source row (`TSB_LIT_ROW_BIT`) under the dispatcher's raised weight
+// alone (`IR0 = 1`, `DRAW_ORDER_CUE_RAISED`): its leaf writes the lit colour as
+// it is.
+fn raised_cue_skipped(tsb: u32) -> bool {
+    return (tsb & 0x0200u) != 0u && u.cue_ramp.w <= 0.0 && u.depth_cue.a * 4096.0 < 1.5;
+}
 
 // A mesh vertex's clip position ahead of the near reject.
 fn mesh_vertex_clip(
@@ -955,7 +969,7 @@ fn fragment_sample_uv(
         let t = PrimTri(vec3<i32>(in.quad_x.xyz), vec3<i32>(in.quad_y.xyz));
         let p = vec2<i32>(floor(in.clip_pos.xy));
         let tex = vec2<i32>(
-            pcsx_interp(t, vec3<i32>(in.quad_u.xyz), p), pcsx_interp(t, vec3<i32>(in.quad_v.xyz), p),
+            pcsx_interp(t, vec3<i32>(in.quad_u.xyz), p, false), pcsx_interp(t, vec3<i32>(in.quad_v.xyz), p, false),
         );
         return vec2<f32>(tex & vec2<i32>(255)) + vec2<f32>(0.5);
     }
@@ -1072,7 +1086,11 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     if in.prim_n >= 3u {
         prim = prim_colour(
             in.prim_color, prim_dx, prim_dy, in.quad_x, in.quad_y, in.prim_n,
-            in.clip_pos.xy, u.psx_params.z, pcsx_exact_spans(),
+            in.clip_pos.xy,
+            prim_colour_rule(
+                u.psx_params.z,
+                u.psx_params.w < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
+            ), pcsx_exact_spans(),
         );
     } else {
         prim = psx_packet_colour(

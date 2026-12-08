@@ -55,10 +55,11 @@ pub(super) struct PosedFrame {
     /// camera alone.
     pub posed_exact: Vec<bool>,
     pub battle_ghost_uploads: Vec<BattleGhostUpload>,
-    pub posed_prop_baked_v: Vec<(usize, Mat4, Option<usize>)>,
-    pub posed_prop_baked_c: Vec<(usize, Mat4, Option<usize>)>,
-    pub posed_prop_live_v: Vec<(UploadedVramMesh, Mat4, Option<usize>)>,
-    pub posed_prop_live_c: Vec<(UploadedColorMesh, Mat4, Option<usize>)>,
+    /// The posed props.
+    pub posed_prop_baked_v: Vec<PosedPropFrame<usize>>,
+    pub posed_prop_baked_c: Vec<PosedPropFrame<usize>>,
+    pub posed_prop_live_v: Vec<PosedPropFrame<UploadedVramMesh>>,
+    pub posed_prop_live_c: Vec<PosedPropFrame<UploadedColorMesh>>,
     /// The key of each placed NPC's clip pose this redraw shows, the key
     /// into `npc_pose_cache`.
     pub npc_frames: Vec<legaia_engine_field::field_anim::NpcPoseKey>,
@@ -681,12 +682,11 @@ impl PlayWindowApp {
         );
         // The GTE's register limits (`camera_frame::gte_saturation`), read
         // by the mesh vertex stages under PSX mode only.
-        r.set_gte_saturation(legaia_engine_field::camera_frame::gte_saturation(
-            self.session.frame_draw_mode(),
-            retail_camera,
-            self.session.camera.globals.0[9] as f32,
-            self.session.host.world.minigames.stage_h(),
-        ));
+        let gte = self.frame_gte_saturation(retail_camera, cutscene_cam);
+        r.set_gte_saturation(gte);
+        // ... and the frame's camera in the GTE's words, so each object's
+        // registers are the ones retail floors for it.
+        r.set_gte_camera(self.frame_gte_camera(gte));
         // The field ground's ordering-table buckets hold at retail's
         // vantage under PSX mode; otherwise a flat bucketed cell is
         // depth-tested as a floor a few units lower, so faces buried under
@@ -704,6 +704,52 @@ impl PlayWindowApp {
         if std::env::var_os("LEGAIA_DIAG_NOSEMI").is_some() {
             r.set_semi_blend(false);
         }
+    }
+
+    /// `(sz_per_w, H)` of the GTE this frame's scene pass stands for
+    /// (`camera_frame::gte_saturation`).
+    pub(in crate::window) fn frame_gte_saturation(
+        &self,
+        retail_camera: bool,
+        cutscene_cam: Option<CutsceneCam>,
+    ) -> Option<(f32, f32)> {
+        legaia_engine_field::camera_frame::gte_saturation(
+            self.session.frame_draw_mode(),
+            retail_camera,
+            self.session.camera.globals.0[9] as f32,
+            self.overworld_curve_scale(cutscene_cam),
+            self.stage_view()
+                .map(|v| v.h)
+                .or_else(|| self.session.host.world.minigames.stage_h()),
+        )
+    }
+
+    /// The camera of a minigame surface that frames its own scene: the Baka
+    /// duel's, the fishing pond's.
+    fn stage_view(&self) -> Option<legaia_engine_camera::psx_camera::FieldCameraView> {
+        match self.session.frame_draw_mode() {
+            SceneMode::BakaFighter => {
+                let mg = &self.session.host.world.minigames;
+                Some(mg.baka_fighter.as_ref()?.duel_camera().view())
+            }
+            SceneMode::Fishing => Some(self.fishing_surface.scene()?.camera),
+            _ => None,
+        }
+    }
+
+    /// The camera of a field-shaped frame in the GTE's words; `None` in
+    /// battle and off a retail camera.
+    pub(in crate::window) fn frame_gte_camera(
+        &self,
+        gte: Option<(f32, f32)>,
+    ) -> Option<legaia_render_kernels::gte::GteDrawCamera> {
+        let view = match self.session.frame_draw_mode() {
+            SceneMode::Field | SceneMode::WorldMap | SceneMode::Dance => self.last_frame_field_view,
+            _ => self.stage_view(),
+        };
+        gte.zip(view).map(|((sz_per_w, _), v)| {
+            legaia_render_kernels::gte::GteDrawCamera::from_field_view(&v, sz_per_w)
+        })
     }
 
     /// Enhanced lighting's mood and the derived scene point lights with
@@ -1168,7 +1214,7 @@ const NPC_POSE_CACHE_CAP: usize = 4096;
 /// A posed field actor's vertices placed through the GTE's integer pipeline
 /// (`legaia_render_kernels::gte::ActorGtePlace`, the placement the play page
 /// takes too).
-pub(super) struct ExactActorPlace(legaia_render_kernels::gte::ActorGtePlace);
+pub(in crate::window) struct ExactActorPlace(legaia_render_kernels::gte::ActorGtePlace);
 
 impl PlayWindowApp {
     /// The GTE placement this redraw's field bodies take: PSX mode, a field
@@ -1179,7 +1225,7 @@ impl PlayWindowApp {
     /// the walk draws through the same `FUN_8001B964` chain under the same
     /// `6x` base matrix; `FieldCameraFrame::field_view` re-expresses its
     /// frame as a field view).
-    pub(super) fn exact_actor_place(
+    pub(in crate::window) fn exact_actor_place(
         &self,
         r: &legaia_engine_render::Renderer,
         world_map: bool,
@@ -1195,6 +1241,16 @@ impl PlayWindowApp {
 }
 
 impl ExactActorPlace {
+    /// [`legaia_render_kernels::gte::ActorGtePlace::bones_of_model_into`].
+    pub(in crate::window) fn bones_of_model_into(
+        &self,
+        model: &Mat4,
+        bones: &[([i16; 3], [i16; 3])],
+        out: &mut Vec<legaia_render_kernels::gte::ActorGteBone>,
+    ) -> bool {
+        self.0.bones_of_model_into(model, bones, out)
+    }
+
     /// The GTE state of each object of the body `pose` stands in, into a
     /// caller's buffer (cleared and refilled).
     pub(super) fn bones_into(
@@ -1225,7 +1281,7 @@ impl ExactActorPlace {
     }
 
     /// [`legaia_render_kernels::gte::ActorGtePlace::world`].
-    pub(super) fn world(
+    pub(in crate::window) fn world(
         &self,
         bone: Option<&legaia_render_kernels::gte::ActorGteBone>,
         v: [i16; 3],

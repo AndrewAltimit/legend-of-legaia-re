@@ -1,0 +1,245 @@
+//! The `RT` / `TR` pair retail loads ahead of one drawn object, recovered in
+//! integers from the host's `f32` clip matrix.
+//!
+//! PSX mode's vertex stage reads an object's GTE registers back out of the
+//! draw's model-view-projection. Retail floors three times on the way there:
+//! `MulMatrix` (`FUN_8005B3A8`) floors every entry of the camera matrix times
+//! the object's rotation to q3.12, and `MVMVA` floors the camera translation
+//! and the object's eye-space position to whole units ([`super::field_view`],
+//! [`super::actor_pose`]). An `f32` cannot hold the exact value those floors
+//! read: a translation in the thousands with twelve fractional bits needs
+//! about thirty. Floored from the `f32` with a margin for its error, a value
+//! just under a whole unit comes out one unit high, and the whole object
+//! stands up to half a pixel right or down of retail's.
+//!
+//! So the floors run here, on the CPU: the object's own placement comes back
+//! out of the clip matrix as the whole units and q3.12 entries it was built
+//! from, and the product with the frame's camera words is the GTE's. The
+//! matrix handed on to the shader holds whole registers, which an `f32` keeps.
+//!
+//! REF: FUN_800172C0, FUN_8001ADA4, FUN_8005B3A8, FUN_801F7088, FUN_801F69D8
+
+use super::{FieldGteView, GteMat3, mvmva};
+use glam::{DMat3, DVec3, Mat4};
+
+/// How far from a whole unit (or a whole 4096th) a recovered placement may
+/// read and still be one: above the clip matrix's `f32` error, below any
+/// placement between two units.
+const WHOLE_SLACK: f64 = 0.06;
+
+/// Which walk places a draw, and so where its translation floors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GtePlacement {
+    /// A field actor (`FUN_8001ADA4`): its world position runs through the
+    /// camera's own `TR`, floored once already.
+    Actor,
+    /// A decoration cell (`FUN_801F7088` on the field, `FUN_801F69D8` on the
+    /// overworld): the sweep takes the focus off the position on the CPU and
+    /// runs it under the eye words (`cop2 0x480012` at `0x801F76F8` /
+    /// `0x801F7058`), so the translation floors once.
+    Cell,
+}
+
+/// The frame's camera words and the scale between the host's clip `w` and
+/// the GTE's `SZ`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GteDrawCamera {
+    /// `RT` / `TR` as `FUN_800172C0` leaves them loaded.
+    pub view: FieldGteView,
+    /// The eye words `0x800840B8`, the `TR` of a ground emitter.
+    pub eye: [i32; 3],
+    /// The focus point (raw, Y down), which a ground emitter takes off each
+    /// corner on the CPU.
+    pub focus: [i32; 3],
+    /// GTE units per unit of the clip matrix's `w` (`gte_saturation`).
+    pub sz_per_w: f32,
+}
+
+impl GteDrawCamera {
+    /// The words of a resolved field view ([`FieldGteView::from_field_view`]).
+    pub fn from_field_view(
+        view: &legaia_engine_camera::psx_camera::FieldCameraView,
+        sz_per_w: f32,
+    ) -> Self {
+        let scale = f32::from(super::FIELD_BASE_Q12) / 4096.0;
+        Self {
+            view: FieldGteView::from_field_view(
+                view,
+                legaia_engine_camera::projection::GTE_OFY as i32,
+            ),
+            eye: view.tr_eye.map(|c| (c * scale).round() as i32),
+            focus: view.focus.map(|c| c.round() as i32),
+            sz_per_w,
+        }
+    }
+
+    /// The eye-space point of a world corner a ground emitter hands the GTE
+    /// relative to the focus, under the eye words.
+    pub fn ground_eye_point(&self, v: [i16; 3]) -> [i32; 3] {
+        let rel = std::array::from_fn(|r| (i32::from(v[r]) - self.focus[r]) as i16);
+        mvmva(&self.view.rot, self.eye, rel)
+    }
+
+    /// The object's `RT` (q3.12) and `TR`, for a draw whose clip matrix `mvp`
+    /// is this camera over a placement of whole units and q3.12 entries.
+    /// `None` for any other draw (a scaled or between-units placement, another
+    /// camera): it keeps the host's matrix.
+    pub fn draw_registers(
+        &self,
+        mvp: &Mat4,
+        placement: GtePlacement,
+    ) -> Option<(GteMat3, [i32; 3])> {
+        let rows = self.eye_rows(mvp)?;
+        let cam = self.view.rot.m;
+        let cam3 = DMat3::from_cols_array_2d(&std::array::from_fn(|c| {
+            std::array::from_fn(|r| f64::from(cam[r][c]) / 4096.0)
+        }));
+        let inv = cam3.inverse();
+        if !inv.is_finite() {
+            return None;
+        }
+        let col = |c: usize| DVec3::new(rows[0][c], rows[1][c], rows[2][c]);
+        let mut rot = GteMat3 { m: [[0; 3]; 3] };
+        for c in 0..3 {
+            let v = inv * col(c) * 4096.0;
+            for r in 0..3 {
+                rot.m[r][c] = i16::try_from(whole(v[r])?).ok()?;
+            }
+        }
+        let at = inv * (col(3) - DVec3::from_array(self.eye.map(f64::from)))
+            + DVec3::from_array(self.focus.map(f64::from));
+        let mut pos = [0i16; 3];
+        for (r, p) in pos.iter_mut().enumerate() {
+            *p = i16::try_from(whole(at[r])?).ok()?;
+        }
+        let tr = match placement {
+            GtePlacement::Actor => mvmva(&self.view.rot, self.view.tr, pos),
+            GtePlacement::Cell => {
+                let rel = std::array::from_fn(|r| (i32::from(pos[r]) - self.focus[r]) as i16);
+                mvmva(&self.view.rot, self.eye, rel)
+            }
+        };
+        Some((self.view.rot.mul(&rot), tr))
+    }
+
+    /// `mvp` with its `x`, `y` and `w` rows rebuilt from
+    /// [`Self::draw_registers`], and its depth row moved with `w`.
+    pub fn whole_register_matrix(&self, mvp: &Mat4, placement: GtePlacement) -> Option<Mat4> {
+        let (rt, tr) = self.draw_registers(mvp, placement)?;
+        let (h, k) = (f64::from(self.view.h), f64::from(self.sz_per_w));
+        let bias = f64::from(legaia_engine_camera::projection::GTE_OFY_NDC_BIAS);
+        let m = mvp.to_cols_array_2d().map(|c| c.map(f64::from));
+        let w3 = DVec3::new(m[0][3], m[1][3], m[2][3]);
+        let z3 = DVec3::new(m[0][2], m[1][2], m[2][2]);
+        let a = z3.dot(w3) / w3.length_squared();
+        let mut out = [[0.0f32; 4]; 4];
+        for (c, o) in out.iter_mut().enumerate() {
+            let e: [f64; 3] = std::array::from_fn(|r| {
+                if c < 3 {
+                    f64::from(rt.m[r][c]) / 4096.0
+                } else {
+                    f64::from(tr[r])
+                }
+            });
+            let w = e[2] / k;
+            *o = [
+                (e[0] * h / (160.0 * k)) as f32,
+                (w * bias - e[1] * h / (120.0 * k)) as f32,
+                (m[c][2] + a * (w - m[c][3])) as f32,
+                w as f32,
+            ];
+        }
+        Some(Mat4::from_cols_array_2d(&out))
+    }
+
+    /// The eye-space rows of `mvp` in GTE units: the projection taken off.
+    fn eye_rows(&self, mvp: &Mat4) -> Option<[[f64; 4]; 3]> {
+        let (h, k) = (f64::from(self.view.h), f64::from(self.sz_per_w));
+        if h <= 0.0 || k <= 0.0 {
+            return None;
+        }
+        let bias = f64::from(legaia_engine_camera::projection::GTE_OFY_NDC_BIAS);
+        let m = mvp.to_cols_array_2d().map(|c| c.map(f64::from));
+        Some([
+            std::array::from_fn(|c| m[c][0] * 160.0 * k / h),
+            std::array::from_fn(|c| (m[c][3] * bias - m[c][1]) * 120.0 * k / h),
+            std::array::from_fn(|c| m[c][3] * k),
+        ])
+    }
+}
+
+fn whole(v: f64) -> Option<i64> {
+    let r = v.round();
+    ((v - r).abs() <= WHOLE_SLACK).then_some(r as i64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use legaia_engine_camera::psx_camera::FieldCameraView;
+
+    fn view() -> FieldCameraView {
+        let a = |v: f32| v * std::f32::consts::TAU / 4096.0;
+        FieldCameraView {
+            pitch: a(450.0),
+            yaw: a(92.0),
+            roll: 0.0,
+            h: 512.0,
+            tr_eye: [-85.0 / 6.0, 554.0 / 6.0, 10953.0 / 6.0],
+            focus: [2854.0, -32.0, 1808.0],
+        }
+    }
+
+    /// Every placement on the grid comes back as the registers the walk
+    /// loads, through the `f32` matrix the host draws with.
+    #[test]
+    fn a_placed_draw_comes_back_as_the_registers_retail_loads() {
+        let v = view();
+        let cam = GteDrawCamera::from_field_view(&v, 6.0);
+        // `FieldCameraView::vp` in PSX mode, over raw (Y-down) coordinates.
+        use legaia_engine_camera::psx_camera::{camera_rotation_q12, psx_projection};
+        let vp = Mat4::from_cols_array(&psx_projection(v.h, 4.0 / 3.0))
+            * Mat4::from_translation(v.tr_eye.into())
+            * Mat4::from_cols_array(&camera_rotation_q12(v.pitch, v.yaw, v.roll))
+            * Mat4::from_translation(-glam::Vec3::from(v.focus));
+        for (i, yaw) in [0i16, 1024, 333, 3071].into_iter().enumerate() {
+            let pos = [1000 + 777 * i as i16, -64 * i as i16, 3001 - 450 * i as i16];
+            let rot = crate::battle_intro::euler_rot_psx((0, yaw, 0));
+            let model = Mat4::from_cols_array_2d(&std::array::from_fn(|c| {
+                std::array::from_fn(|r| match (r, c) {
+                    (3, 3) => 1.0,
+                    (3, _) => 0.0,
+                    (r, 3) => f32::from(pos[r]),
+                    (r, c) => f32::from(rot.m[r][c]) / 4096.0,
+                })
+            }));
+            let want = (
+                cam.view.rot.mul(&rot),
+                mvmva(&cam.view.rot, cam.view.tr, pos),
+            );
+            let m = vp * model;
+            assert_eq!(cam.draw_registers(&m, GtePlacement::Actor), Some(want));
+            let rel = std::array::from_fn(|r| pos[r] - v.focus[r] as i16);
+            assert_eq!(
+                cam.draw_registers(&m, GtePlacement::Cell),
+                Some((want.0, mvmva(&cam.view.rot, cam.eye, rel)))
+            );
+            // The rebuilt matrix holds the registers themselves.
+            let rows = cam
+                .eye_rows(&cam.whole_register_matrix(&m, GtePlacement::Actor).unwrap())
+                .unwrap();
+            for ((row, rt), tr) in rows.iter().zip(want.0.m).zip(want.1) {
+                for (got, want) in row.iter().zip(rt) {
+                    assert!((got * 4096.0 - f64::from(want)).abs() < 0.01, "{got}");
+                }
+                assert!((row[3] - f64::from(tr)).abs() < 0.01);
+            }
+        }
+        // Between two units: the host's matrix stands.
+        let half = Mat4::from_translation(glam::Vec3::new(100.5, 0.0, 0.25));
+        assert!(
+            cam.draw_registers(&(vp * half), GtePlacement::Actor)
+                .is_none()
+        );
+    }
+}

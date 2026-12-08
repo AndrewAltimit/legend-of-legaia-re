@@ -36,6 +36,16 @@ fn tint_draw_cue((colour, blend): (u32, u16)) -> Option<legaia_engine_render::Dr
     })
 }
 
+/// A record's share of its draw's order word: the farthest-corner sort and the
+/// raised cue bit.
+fn record_order(key: Option<&legaia_engine_scene::field_view_window::CellKey>) -> u8 {
+    use legaia_engine_render::{DRAW_ORDER_CUE_RAISED, DRAW_ORDER_FAR_CORNER};
+    key.map_or(0, |k| {
+        u8::from(k.far_corner_order) * DRAW_ORDER_FAR_CORNER
+            + u8::from(k.colour_word_flagged()) * DRAW_ORDER_CUE_RAISED
+    })
+}
+
 /// The uploaded meshes (and this frame's posed meshes) the draw lists
 /// borrow, one reference per window field so the borrow stays field-precise.
 pub(super) struct MeshStore<'m> {

@@ -95,8 +95,18 @@ pub fn field_actor_bones_into(
     if scale != 0x1000 {
         rot = scale_matrix_columns(&rot, [i32::from(scale); 3]);
     }
-    let tr = actor_eye_translation(view, pos);
     out.clear();
+    pose_bones_into(&rot, actor_eye_translation(view, pos), bones, out);
+}
+
+/// Steps 3 and 4: each bone's `RT` / `TR` under the actor's matrix and
+/// eye-space translation, appended to `out`.
+fn pose_bones_into(
+    rot: &GteMat3,
+    tr: [i32; 3],
+    bones: &[([i16; 3], [i16; 3])],
+    out: &mut Vec<ActorGteBone>,
+) {
     out.extend(bones.iter().map(|&(t, r)| {
         let angle = |a: i16| (a as u16) & 0xFFF;
         ActorGteBone {
@@ -104,7 +114,7 @@ pub fn field_actor_bones_into(
                 .mul(&GteMat3::rot_z_psx(angle(r[2])))
                 .mul(&GteMat3::rot_y_psx(angle(r[1])))
                 .mul(&GteMat3::rot_x_psx(angle(r[0]))),
-            tr: mvmva(&rot, tr, t),
+            tr: mvmva(rot, tr, t),
         }
     }));
 }
@@ -238,6 +248,41 @@ impl ActorGtePlace {
         );
     }
 
+    /// [`Self::bones_at_into`] for an object whose host model matrix (raw
+    /// mesh to raw world) is its placement: whole-unit position, q3.12
+    /// rotation. `false`, with `out` empty, for a model off that grid (a
+    /// scaled prop).
+    pub fn bones_of_model_into(
+        &self,
+        model: &glam::Mat4,
+        bones: &[([i16; 3], [i16; 3])],
+        out: &mut Vec<ActorGteBone>,
+    ) -> bool {
+        out.clear();
+        let whole = |v: f32| ((v - v.round()).abs() < 0.01).then(|| v.round() as i16);
+        let mut rot = GteMat3 { m: [[0; 3]; 3] };
+        let mut pos = [0i16; 3];
+        for (r, (row, pos)) in rot.m.iter_mut().zip(&mut pos).enumerate() {
+            for (c, entry) in row.iter_mut().enumerate() {
+                let Some(e) = whole(model.col(c)[r] * 4096.0) else {
+                    return false;
+                };
+                *entry = e;
+            }
+            let Some(p) = whole(model.w_axis[r]) else {
+                return false;
+            };
+            *pos = p;
+        }
+        pose_bones_into(
+            &self.gte.rot.mul(&rot),
+            actor_eye_translation(&self.gte, pos),
+            bones,
+            out,
+        );
+        true
+    }
+
     /// Where vertex `v` of an object with GTE state `bone` stands in raw world
     /// space; an object past the clip's bones stands at the origin, as the
     /// count-equality contract leaves no such object drawn.
@@ -248,10 +293,37 @@ impl ActorGtePlace {
         self.world_of_eye(b.eye_point(v))
     }
 
-    /// The draw-frame point that an eye-space point of whole GTE units
-    /// stands for.
-    fn world_of_eye(&self, eye: [i32; 3]) -> [f32; 3] {
-        let e = eye.map(|c| c as f32 * self.eye_scale);
+    /// A model of one object at `pos`, turned `yaw` about Y.
+    pub fn place_model(&self, pos: [i16; 3], yaw: i16, model: &[[f32; 3]], out: &mut [[f32; 3]]) {
+        let at = pos.map(f32::from);
+        let bone = self.bones_at(at, [0, yaw as u16, 0], 1.0, &[([0; 3], [0; 3])]);
+        for (o, v) in out.iter_mut().zip(model) {
+            *o = self.world(bone.first(), v.map(|c| c.round() as i16));
+        }
+    }
+
+    /// [`Self::world`] brought nearer the eye by `pull` of its depth, on the
+    /// same screen pixel: for a body retail links over geometry it lies in.
+    /// The floor of the projection cuts anywhere in a pixel, so the moved point
+    /// aims at the middle of the one the GTE wrote.
+    pub fn world_pulled(&self, bone: &ActorGteBone, v: [i16; 3], pull: f32) -> [f32; 3] {
+        let e = bone.eye_point(v);
+        let z = (e[2] as f32 * (1.0 - pull)) as i32;
+        let h = i32::from(self.gte.h);
+        if 2 * z <= h || e[2] > 0xFFFF {
+            return self.world_of_eye(e);
+        }
+        let q = super::gte_divide(self.gte.h, e[2] as u16).0;
+        let at = |c: i32| {
+            let s = (i64::from(c.clamp(-0x8000, 0x7FFF)) * q) >> 16;
+            ((s as f32 + 0.5) * z as f32 / h as f32).round() as i32
+        };
+        self.world_of_eye([at(e[0]), at(e[1]), z])
+    }
+
+    /// Where the eye-space point `e` (whole GTE units) stands in host space.
+    pub fn world_of_eye(&self, e: [i32; 3]) -> [f32; 3] {
+        let e = e.map(|c| c as f32 * self.eye_scale);
         let w = self.view_inv * glam::Vec4::new(e[0], e[1], e[2], 1.0);
         if self.raw_out {
             [w.x, -w.y, w.z]

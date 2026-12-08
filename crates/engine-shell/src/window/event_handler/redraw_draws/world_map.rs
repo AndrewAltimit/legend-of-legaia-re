@@ -2,7 +2,9 @@
 //! entrances and the map-mode actors.
 
 use super::*;
-use legaia_engine_render::{DRAW_ORDER_FAR_CORNER, DRAW_ORDER_NEAR_BUCKETS};
+use legaia_engine_render::{
+    DRAW_ORDER_CELL, DRAW_ORDER_CUE_RAISED, DRAW_ORDER_FAR_CORNER, DRAW_ORDER_NEAR_BUCKETS,
+};
 
 impl<'m> DrawCtx<'_, 'm> {
     /// The world map: the ground heightfield, the placed landmarks (live
@@ -77,8 +79,24 @@ impl<'m> DrawCtx<'_, 'm> {
         } else {
             app.overworld_curve_scale(cutscene_cam)
         };
-        let deco_cue = |mvp: Mat4| {
-            legaia_engine_field::overworld_ground_cue::decoration_draw_cue(mvp.w_axis.w, deco_curve)
+        // PSX mode reads the depth off the cell's own registers, and the
+        // flagged records' raised weight.
+        let gte = (self.r.psx_mode() && deco_curve > 0.0)
+            .then(|| app.frame_gte_camera(app.frame_gte_saturation(true, cutscene_cam)))
+            .flatten();
+        let deco_cue =
+            |mvp: Mat4, key: Option<&legaia_engine_scene::field_view_window::CellKey>| {
+                use legaia_engine_field::overworld_ground_cue as cue;
+                let exact = gte.and_then(|g| {
+                    g.draw_registers(&mvp, legaia_render_kernels::gte::GtePlacement::Cell)
+                });
+                match exact {
+                    Some((_, tr)) => cue::decoration_draw_cue_exact(
+                        tr[2],
+                        key.is_some_and(|k| k.colour_word_flagged()),
+                    ),
+                    None => cue::decoration_draw_cue(mvp.w_axis.w, deco_curve),
+                }
                 .map(|c| legaia_engine_render::DrawCue {
                     far: c.far,
                     near_z: -1.0,
@@ -86,7 +104,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     max_ir0: c.ir0,
                     blend: None,
                 })
-        };
+            };
         let (deco_start, color_deco_start) = app.world_map_deco_start;
         // A landmark whose actor carries an op-`4C 81` draw tint
         // (map02's Jeremi walls, map03's bridge spans) draws with it,
@@ -96,6 +114,13 @@ impl<'m> DrawCtx<'_, 'm> {
         let landmark_cue = |record: Option<&Option<usize>>| {
             let &(colour, blend) = object_tints.get(&(*record?)?)?;
             tint_draw_cue((colour, blend))
+        };
+        let cleared = app.session.host.world.object_colour_word_cleared();
+        let word_cleared = |record: Option<&Option<usize>>| {
+            record
+                .copied()
+                .flatten()
+                .is_some_and(|r| cleared.contains(&r))
         };
         // A landmark is an actor: retail's case-5 draw reads its live
         // position and mesh, so a script's `A3 <id>` seat and
@@ -200,18 +225,24 @@ impl<'m> DrawCtx<'_, 'm> {
             if let Some(mesh) = store.meshes.get(mesh_idx) {
                 let mvp = cam * model;
                 let far = app.world_map_terrain_far.get(i).copied().unwrap_or(false);
-                if far || near {
-                    order_marks.push((
-                        draws.len(),
-                        u8::from(far) * DRAW_ORDER_FAR_CORNER
-                            + u8::from(near) * DRAW_ORDER_NEAR_BUCKETS,
-                    ));
-                }
+                let raised = app
+                    .world_map_terrain_cells
+                    .get(i)
+                    .is_some_and(|k| k.colour_word_flagged())
+                    && i < deco_start
+                    && !word_cleared(app.world_map_terrain_keys.get(i));
+                order_marks.push((
+                    draws.len(),
+                    u8::from(far) * DRAW_ORDER_FAR_CORNER
+                        + u8::from(near) * DRAW_ORDER_NEAR_BUCKETS
+                        + u8::from(i >= deco_start) * DRAW_ORDER_CELL
+                        + u8::from(raised) * DRAW_ORDER_CUE_RAISED,
+                ));
                 draws.push(SceneDraw {
                     mesh,
                     mvp,
                     cue: if i >= deco_start {
-                        deco_cue(mvp)
+                        deco_cue(mvp, app.world_map_terrain_cells.get(i))
                     } else {
                         landmark_cue(app.world_map_terrain_keys.get(i))
                     },
@@ -250,18 +281,24 @@ impl<'m> DrawCtx<'_, 'm> {
                     .get(i)
                     .copied()
                     .unwrap_or(false);
-                if far || near {
-                    color_order_marks.push((
-                        color_draws.len(),
-                        u8::from(far) * DRAW_ORDER_FAR_CORNER
-                            + u8::from(near) * DRAW_ORDER_NEAR_BUCKETS,
-                    ));
-                }
+                let raised = app
+                    .world_map_terrain_color_cells
+                    .get(i)
+                    .is_some_and(|k| k.colour_word_flagged())
+                    && i < color_deco_start
+                    && !word_cleared(app.world_map_terrain_color_keys.get(i));
+                color_order_marks.push((
+                    color_draws.len(),
+                    u8::from(far) * DRAW_ORDER_FAR_CORNER
+                        + u8::from(near) * DRAW_ORDER_NEAR_BUCKETS
+                        + u8::from(i >= color_deco_start) * DRAW_ORDER_CELL
+                        + u8::from(raised) * DRAW_ORDER_CUE_RAISED,
+                ));
                 color_draws.push(ColorSceneDraw {
                     mesh,
                     mvp,
                     cue: if i >= color_deco_start {
-                        deco_cue(mvp)
+                        deco_cue(mvp, app.world_map_terrain_color_cells.get(i))
                     } else {
                         landmark_cue(app.world_map_terrain_color_keys.get(i))
                     },
@@ -275,7 +312,8 @@ impl<'m> DrawCtx<'_, 'm> {
         // rest mesh, or a re-pose when the clip has moved - and the static
         // stamps above leave them out (`resolve_world_map_draws`).
         let posed_cue = |record: &Option<usize>| landmark_cue(Some(record));
-        for (mesh_idx, model, record) in &store.posed.posed_prop_baked_v {
+        for p in &store.posed.posed_prop_baked_v {
+            let mesh_idx = &p.mesh;
             let tag = super::super::field_render::LIT_VARIANT_TAG;
             let baked = if *mesh_idx & tag != 0 {
                 store.field_lit.meshes.get(*mesh_idx & !tag)
@@ -283,34 +321,41 @@ impl<'m> DrawCtx<'_, 'm> {
                 store.meshes.get(*mesh_idx)
             };
             if let Some(mesh) = baked {
+                order_marks.push((draws.len(), record_order(Some(&p.key))));
                 draws.push(SceneDraw {
                     mesh,
-                    mvp: cam * *model,
-                    cue: posed_cue(record),
+                    mvp: cam * p.mesh_model(),
+                    cue: posed_cue(&p.record),
                 });
             }
         }
-        for (mesh, model, record) in &store.posed.posed_prop_live_v {
+        for p in &store.posed.posed_prop_live_v {
+            let mesh = &p.mesh;
+            order_marks.push((draws.len(), record_order(Some(&p.key))));
             draws.push(SceneDraw {
                 mesh,
-                mvp: cam * *model,
-                cue: posed_cue(record),
+                mvp: cam * p.mesh_model(),
+                cue: posed_cue(&p.record),
             });
         }
-        for (mesh_idx, model, record) in &store.posed.posed_prop_baked_c {
+        for p in &store.posed.posed_prop_baked_c {
+            let mesh_idx = &p.mesh;
             if let Some(mesh) = store.color_meshes.get(*mesh_idx) {
+                color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
                 color_draws.push(ColorSceneDraw {
                     mesh,
-                    mvp: cam * *model,
-                    cue: posed_cue(record),
+                    mvp: cam * p.mesh_model(),
+                    cue: posed_cue(&p.record),
                 });
             }
         }
-        for (mesh, model, record) in &store.posed.posed_prop_live_c {
+        for p in &store.posed.posed_prop_live_c {
+            let mesh = &p.mesh;
+            color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
             color_draws.push(ColorSceneDraw {
                 mesh,
-                mvp: cam * *model,
-                cue: posed_cue(record),
+                mvp: cam * p.mesh_model(),
+                cue: posed_cue(&p.record),
             });
         }
         // Last-resort fallback: nothing resolved at all -> draw

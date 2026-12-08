@@ -102,6 +102,13 @@ pub fn pack_tsb_semi(tsb: u16, abe: bool) -> u16 {
 /// lists.
 pub const TSB_FLAT_QUAD_BIT: u16 = 0x0400;
 
+/// Bit 9 of the per-vertex TSB attribute marks a **light-source row's** packet
+/// colour (group flags `0x10..=0x17`), shaded by the host through the GTE light
+/// for this draw. Its leaf takes no depth cue at the dispatcher's raised weight
+/// of `1`. The host that shades the row sets it; no builder here does. Outside
+/// every field and tag [`TSB_RUNTIME_PACKET_BIT`] lists.
+pub const TSB_LIT_ROW_BIT: u16 = 0x0200;
+
 /// The per-vertex TSB word of a TMD primitive: its page word, the group's ABE
 /// ([`pack_tsb_semi`]), [`TSB_FLAT_QUAD_BIT`] and [`TSB_GOURAUD_BIT`].
 ///
