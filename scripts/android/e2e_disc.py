@@ -27,9 +27,10 @@ DOWNLOAD = "/sdcard/Download"
 
 
 def ui_nodes(d):
-    """(text, centre x, centre y) of every labelled node on the screen."""
-    d.sh("uiautomator dump /sdcard/legaia-ui.xml", check=False)
-    xml = d.sh("cat /sdcard/legaia-ui.xml", check=False)
+    """(text, centre x, centre y) of every labelled node on the screen. The
+    dump stays out of shared storage, or the picker lists it as recent."""
+    d.sh("uiautomator dump /data/local/tmp/legaia-ui.xml", check=False)
+    xml = d.sh("cat /data/local/tmp/legaia-ui.xml", check=False)
     out = []
     for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
         x0, y0, x1, y1 = map(int, m.group(2, 3, 4, 5))
@@ -92,8 +93,15 @@ def disc_tier(run, disc):
     log.wait("first frame drawn", 300)
     pad = Pad(d, "xbox")
     log.state("launcher", focus="ChooseDisc", timeout=60)
-    pad.tap("south")
-    time.sleep(3)
+    # The picker can take several seconds to come up; a second press while
+    # it does would pick whatever it lists first.
+    for _ in range(2):
+        pad.tap("south")
+        end = time.time() + 15
+        while time.time() < end and "documentsui" not in focused(d):
+            time.sleep(1)
+        if "documentsui" in focused(d):
+            break
     check("the system file picker opens for the disc", "documentsui" in focused(d), focused(d).strip())
     tap_text(d, "Large files", 15)
     time.sleep(3)
@@ -184,11 +192,19 @@ def disc_tier(run, disc):
 
     # The opening's talk holds the menu and saving shut; Cross through it
     # until the game could be saved (`save=true`: the field, no script).
-    for _ in range(60):
+    # On the way is the naming screen, where Cross types the letter under
+    # the cursor: Start jumps to Select and Cross takes the name as it
+    # stands ("Vahn"); its "Is this name okay?" opens on No, as in retail,
+    # so Up before the last Cross.
+    for _ in range(90):
         if log.state("window")["save"] == "true":
             break
-        pad.tap("south")
-        time.sleep(1)
+        for button in ("start", "south", "up", "south"):
+            if button == "up":
+                pad.hat(0, -1, hold=0.4)
+            else:
+                pad.tap(button, hold=0.4)
+            time.sleep(1)
     st = log.state("window")
     check("the opening ends in a field the game could save in", st["save"] == "true", st["player"])
 

@@ -118,6 +118,10 @@ screenshots show game content, so neither is ever uploaded.
 `scripts/android/frame_compare.py` compares a phone screenshot with a
 desktop capture by area-averaged difference, searching a few picture sizes.
 
+The `nodisc` tier needs no game data, so CI can run it, but no workflow does
+yet: it needs an emulator on the runner, which the self-hosted runner does
+not provision. The release job builds and signs the APK without running it.
+
 The emulator used is Cuttlefish (`aosp_cf_arm64_only_phone`, run under
 Docker on an aarch64 KVM host), because Google's emulator has no aarch64
 Linux build. Its GPU is SwiftShader, a CPU renderer: the launcher and the
