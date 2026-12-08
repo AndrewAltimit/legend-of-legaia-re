@@ -1692,6 +1692,7 @@ impl RetailBattle {
                     .then(|| (game_anchors::u8_at(ram, p + 0x1D9), at(opener)))
             }),
             cam_accum: game_anchors::u32_at(ram, ctx + 0x87C),
+            band_word: game_anchors::i16_at(ram, ctx + 0x6D8),
             caster_clip: active.map_or(0, |p| game_anchors::u8_at(ram, p + 0x1D9)),
             caster_cursor: active
                 .map(|p| game_anchors::u32_at(ram, p + 0x22C))

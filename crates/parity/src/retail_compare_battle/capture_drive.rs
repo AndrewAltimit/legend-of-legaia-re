@@ -373,6 +373,11 @@ impl RetailBattle {
     /// (`cort_evolved_final_crisis_mid_cast` `1.000` to `.344`): those shots
     /// were not armed by the pass the table describes.
     ///
+    /// `0x20` re-arms its own case on every pass the same way (`8`, or `7`, at
+    /// `0x801E3AB8..0x801E3AC8`). `rim_elm_gimard_seru_capture_before`'s replay
+    /// reaches it on another turn pick and its focus endpoint stands past the
+    /// tolerance: `exact` `.404` on the agreeing components, `.996` here.
+    ///
     /// Scythe Wind's arms `3..=5` are the same shape: each held pass re-aims
     /// the shot (`scythe_wind_camera`'s sweep, `0x801F7C04` / `0x801F7D30` /
     /// `0x801F8008`), so the table describes its pass, and the replay's sweep
@@ -382,7 +387,13 @@ impl RetailBattle {
     pub fn stand_on_displayed_pose(&self) -> bool {
         let strike = matches!(
             (self.seed_plan(), self.span_gate),
-            (SeedPlan::Action { state: 0x1E, .. }, SpanGate::Age { .. })
+            (
+                SeedPlan::Action {
+                    state: 0x1E | 0x20,
+                    ..
+                },
+                SpanGate::Age { .. }
+            )
         ) && self.queued_category == 3;
         let scythe_sweep = self.active_actor >= 3
             && self.action_state == 0x70

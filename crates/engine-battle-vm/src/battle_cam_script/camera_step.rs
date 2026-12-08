@@ -35,6 +35,12 @@ pub(super) const ALIGN_FOCUS_EASE_BAND: f32 = 256.0;
 /// How far [`BattleCamera::align_close_up_accum`] moves the close-up
 /// accumulator: one three-vsync pass, `8` a vsync.
 const CLOSE_UP_ALIGN_TOLERANCE: u32 = 24;
+
+/// How far the close-up's yaw may stand from retail's and still be the same
+/// chase set out from another unit of the orbit: the builder rounds each
+/// pass's increment up, so the two ends differ by one
+/// ([`BattleCamera::align_close_up_yaw`]).
+const CLOSE_UP_YAW_TRAIL_TOLERANCE: f32 = 1.0;
 pub(super) const ALIGN_TR_TOLERANCE: f32 = 2.0;
 pub(super) const ALIGN_FOCUS_TOLERANCE: f32 = 8.0;
 
@@ -1194,6 +1200,27 @@ impl BattleCamera {
         self.attack.ctx.accum = accum;
         self.attack.ctx.ramp = ramp_at(accum);
         self.frame_accum = 0;
+        true
+    }
+
+    /// Put the summon close-up's yaw on retail's `trail`: the yaw less twice
+    /// the accumulator. The ease into the close-up leaves the yaw a constant
+    /// off its law, which a unit of the orbit's clock at the dispatch moves by
+    /// one ([`CLOSE_UP_YAW_TRAIL_TOLERANCE`]); a yaw further off is another
+    /// framing and is left alone. The capture harness's handle, beside
+    /// [`Self::align_close_up_accum`]; nothing in play calls it.
+    pub fn align_close_up_yaw(&mut self, trail: u16) -> bool {
+        if self.phase != BattleCamPhase::Action
+            || !SUMMON_CAST_STATES.contains(&self.last_action_state)
+        {
+            return false;
+        }
+        let want = f32::from(trail) + 2.0 * self.attack.ctx.accum as f32;
+        let off = (want - self.pose.yaw + 2048.0).rem_euclid(4096.0) - 2048.0;
+        if off == 0.0 || off.abs() > CLOSE_UP_YAW_TRAIL_TOLERANCE {
+            return false;
+        }
+        self.pose.yaw = (self.pose.yaw + off).rem_euclid(4096.0);
         true
     }
 

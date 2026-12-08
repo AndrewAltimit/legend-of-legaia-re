@@ -1895,6 +1895,9 @@ pub struct BattleState {
     /// pass hands the next one on as the step of the frame it opens. A
     /// harness seat, never in play.
     pub capture_walk_steps: std::collections::VecDeque<u8>,
+    /// Whether a replayed summon's band has taken its capture's pass steps
+    /// ([`Self::capture_walk_steps`], `World::seat_capture_band_steps`).
+    pub capture_band_seated: bool,
 }
 
 /// [`BattleState::capture_approach_yaw`]: where a driven monster-melee
@@ -2432,6 +2435,7 @@ impl BattleState {
             capture_approach_yaw: None,
             capture_approach_due: false,
             capture_walk_steps: std::collections::VecDeque::new(),
+            capture_band_seated: false,
         }
     }
 

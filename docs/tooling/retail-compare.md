@@ -4380,6 +4380,9 @@ vsync, so each kind of capture adds the clock that places it inside:
 | `0x35` / `0x36` under a ported pacing director | module phase byte `ctx[+0x279]` (`PhaseGate::module_phase`) | `m<phase>` |
 | On a module's stream-poll arm (`cast_module_camera::stream_poll_arm`: PROT 0910 / 0913 arm 2) | none: the engine's tick on the arm is the frame (`PhaseGate::stream_wait`) | `m<phase>,s` |
 | On a module's side-band wait arm (`cast_module_camera::sideband_wait_arm`: PROT 0930 arm 2) | the flash's age, with the engine's arm held busy until it gets there (`PhaseGate::sideband_wait`, `steer`) | `m<phase>,h` |
+| `0x35` with the band's opening still in the pacer ring | the passes' own steps since the opening (`PhaseGate::band_steps`), and for the displayed frame the band's word two passes back (`PhaseGate::band_word`) | `b<steps>,w<word>` |
+| `0x35` no older than the display lag | neither arm nor wait: the screen still shows the white the band opens on | - |
+| `0x33` / `0x34` on the invoke clip | the close-up's yaw less twice its accumulator, aligned within a unit (`PhaseGate::yaw_trail`) | `t<trail>` |
 
 Notes on the rows:
 
@@ -8265,6 +8268,9 @@ every pass, so it moves with the phase of both clips):
   the last camera step to retail's. The pitch ramp `ctx[+0x26E]` runs beside
   the accumulator until its cap and is carried with it, which is what pitches
   an early `0x33` capture (`theeder`, two frames of ramp short without it).
+  The close-up's yaw keeps a constant off its law, a unit more or less by where
+  the idle orbit stood at the dispatch, and takes the state's the same way
+  (`orb_summon_mid_cast` `exact` `.898` without it, `1.000` with it).
   A gap wider than one three-vsync pass (`24`) is left for the channel to
   read. The image gate takes the display
   lag off the value, as it does off the flash's age. With it the summon

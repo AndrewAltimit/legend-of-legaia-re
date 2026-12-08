@@ -157,6 +157,77 @@ pub fn frame_cost_ring(ram: &[u8]) -> Option<([u16; 16], u8)> {
     Some((entries, cursor))
 }
 
+/// The vsyncs the summon band's sustain word opens on (`0x34` arms it).
+const SUMMON_BAND_VSYNCS: i32 = 0x78;
+
+/// The steps a summon band's passes have run at since the band opened, off the
+/// ring `entries` (oldest first) and the band's word `ctx[+0x6D8]`, oldest
+/// first. `None` when the ring does not reach back to the opening.
+///
+/// An entry is the duration of a pass that has ended, and the next pass steps
+/// by the largest of the sixteen, or by the raw duration behind a clamped one
+/// ([`pass_steps`]). The pass that arms the word drains nothing of it and each
+/// later one drains its step, so the opening pass is the one whose followers'
+/// steps sum to what the word has lost. Every library state in the band whose
+/// ring holds the opening has such a pass, to the vsync: `zenoir` (`23`),
+/// `nova` (`25`) and `mushura_summon_mid_cast` (`22`) behind a drive's hold,
+/// `gilium` (`7`) and `barra` (`10`) without one.
+pub fn summon_band_steps(entries: &[i16; 16], word: i16) -> Option<Vec<u8>> {
+    let spent = SUMMON_BAND_VSYNCS - i32::from(word);
+    if word <= 0 || spent <= 0 {
+        return None;
+    }
+    let step = |pass: usize| -> u8 {
+        if entries[pass - 1] == FRAME_HISTORY_CLAMP {
+            return 4;
+        }
+        match entries[..pass].iter().copied().max().unwrap_or(0) {
+            ..0xF1 => 1,
+            0xF1..0x1FF => 2,
+            0x1FF..0x2D1 => 3,
+            _ => 4,
+        }
+    };
+    (1..15).rev().find_map(|open| {
+        let steps: Vec<u8> = (open + 1..16).map(step).collect();
+        (steps.iter().map(|&s| i32::from(s)).sum::<i32>() == spent).then_some(steps)
+    })
+}
+
+#[cfg(test)]
+mod band_step_tests {
+    use super::summon_band_steps;
+
+    #[test]
+    fn the_ring_and_the_word_name_the_bands_passes() {
+        // Two passes ahead of the hold's, the hold's own, the raw step once,
+        // then the clamp's.
+        let zenoir = [
+            88, 90, 89, 89, 88, 85, 148, 267, 264, 246, 700, 242, 241, 238, 237, 268,
+        ];
+        assert_eq!(
+            summon_band_steps(&zenoir, 97),
+            Some(vec![1, 2, 2, 2, 4, 3, 3, 3, 3])
+        );
+        let mushura = [
+            96, 96, 96, 93, 92, 92, 94, 154, 242, 700, 270, 270, 273, 270, 269, 270,
+        ];
+        assert_eq!(
+            summon_band_steps(&mushura, 98),
+            Some(vec![1, 2, 4, 3, 3, 3, 3, 3])
+        );
+        let gilium = [
+            92, 99, 92, 99, 92, 93, 93, 93, 92, 92, 94, 160, 248, 230, 229, 229,
+        ];
+        assert_eq!(summon_band_steps(&gilium, 113), Some(vec![1, 2, 2, 2]));
+        // A ring the band has outrun names no opening.
+        let slippery = [
+            700, 236, 238, 238, 239, 238, 239, 240, 239, 239, 239, 240, 239, 261, 239, 239,
+        ];
+        assert_eq!(summon_band_steps(&slippery, 72), None);
+    }
+}
+
 /// How many of the capture's newest passes ran at the newest pass's step
 /// ([`recent_pass_steps`]): `(step, passes)`, `passes == 16` for a history
 /// that never left it.

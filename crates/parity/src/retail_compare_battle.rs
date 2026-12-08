@@ -553,6 +553,8 @@ pub struct RetailBattle {
     /// `ctx[+0x87C]` - the close-up accumulator the active actor's clip
     /// commit zeroes.
     pub cam_accum: u32,
+    /// `ctx[+0x6D8]`, the summon band's sustain word while the band owns it.
+    pub band_word: i16,
     /// The active seat's committed clip `+0x1D9`.
     pub caster_clip: u8,
     /// The active seat's anim-node cursor (`*(+0x22C) + 0x68`, 12.4

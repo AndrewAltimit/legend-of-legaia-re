@@ -1816,6 +1816,30 @@ impl World {
         self.battle.pending_frame_step = Some(next);
     }
 
+    /// Run a replayed summon's band on its capture's own pass steps, once, on
+    /// the first tick that finds the band open: the pass that opened it has
+    /// left the step of the next ([`Self::claim_capture_walk_step`] hands on
+    /// the rest). Retail's step is the frames' measured cost, which the
+    /// capture's ring still holds. A harness seat.
+    pub fn seat_capture_band_steps(&mut self, steps: impl IntoIterator<Item = u8>) {
+        use legaia_engine_battle_vm::battle_action::ActionState as S;
+        if self.battle.capture_band_seated
+            || self.mode != legaia_engine_mode::mode::SceneMode::Battle
+            || self.battle_ctx.action_state != S::SummonSustain.as_byte()
+        {
+            return;
+        }
+        self.battle.capture_band_seated = true;
+        let mut steps = steps.into_iter();
+        if let Some(first) = steps.next() {
+            if self.battle.pending_frame_step.is_none() {
+                self.battle.pending_frame_step_from = self.battle_frame_id();
+            }
+            self.battle.pending_frame_step = Some(first);
+            self.battle.capture_walk_steps = steps.collect();
+        }
+    }
+
     /// Hand a capture-seated walk's next pass step on as the step of the
     /// frame the next pass opens
     /// ([`BattleState::capture_walk_steps`](legaia_engine_battle_loop::battle_state::BattleState::capture_walk_steps),

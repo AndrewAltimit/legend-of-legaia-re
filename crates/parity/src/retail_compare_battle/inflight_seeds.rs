@@ -764,8 +764,33 @@ impl RetailBattle {
         if self.display_lag > 0 {
             g.camera_pass = false;
         }
+        // A band no older than the display's lag is at most opening on screen:
+        // the frame is the white the band opens on, whatever arm the module
+        // has run to since (`jedo_summon_mid_cast`, two vsyncs in, its screen
+        // full white).
+        if g.action_state == 0x35
+            && g.fade
+                .is_some_and(|f| !f.to_white && f.age <= self.display_lag)
+        {
+            g.module_phase = None;
+            g.sideband_wait = false;
+        }
         if let Some(f) = g.fade.as_mut() {
-            f.age = f.age.saturating_sub(self.display_lag);
+            // Two passes, on the band's own steps where the ring names them:
+            // `horn_summon_mid_cast`'s bodies read `7` vsyncs, an age between
+            // two of its passes, and the screen shows the pass `6` back.
+            let lag = last_two_band_steps(g.band_steps).unwrap_or(self.display_lag);
+            f.age = f.age.saturating_sub(lag);
+        }
+        // The band's word places the displayed pass. The RAM's is left to the
+        // fade: a state can stand with its word drained and its camera not yet
+        // stepped (`horn_summon_mid_cast`, camera `.995` on the word). An arm
+        // that waits on the drive is placed by the arm.
+        if !g.stream_wait
+            && !g.sideband_wait
+            && let Some(lag) = last_two_band_steps(g.band_steps)
+        {
+            g.band_word = Some(self.band_word.saturating_add(lag as i16).min(0x78));
         }
         for a in [g.cam_accum.as_mut(), g.accum_align.as_mut()]
             .into_iter()
@@ -875,6 +900,26 @@ impl RetailBattle {
         let accum_align = ((0x33..=0x34).contains(&self.action_state)
             && self.caster_clip == SUMMON_INVOKE_CLIP)
             .then_some(self.cam_accum);
+        // Its yaw keeps the constant the chase into it left
+        // (`PhaseGate::yaw_trail`).
+        let yaw_trail = accum_align
+            .map(|a| (self.cam_tween.0.yaw as i32 - 2 * a as i32).rem_euclid(4096) as u16);
+        // The band's passes on their own steps. A module that has reached its
+        // own arms reuses the word, and its fade is no longer the band's.
+        let band_steps = (self.action_state == 0x35
+            && self.summon_fade.is_some_and(|f| !f.to_white))
+        .then(|| {
+            let (ring, cursor) = self.cost_ring?;
+            let entries: [i16; 16] =
+                std::array::from_fn(|i| ring[(usize::from(cursor) + i) & 0xF] as i16);
+            summon_band_steps(&entries, self.band_word)
+        })
+        .flatten()
+        .map_or(0, |s| {
+            s.iter()
+                .enumerate()
+                .fold(0, |acc, (i, &v)| acc | u64::from(v) << (4 * i))
+        });
         // A frame inside the stream poll's arm is placed by the arm alone.
         // A frame inside a side-band wait is placed by the band's clocks,
         // with the engine's arm held busy until they get there. A frame on
@@ -899,10 +944,36 @@ impl RetailBattle {
             module_countdown,
             trail_count,
             accum_align,
+            yaw_trail,
+            band_steps,
+            band_word: None,
             // The summon head's RAM is a pass in (`PhaseGate::steer`).
             camera_pass: self.action_state == SUMMON_INVOKE_STATE,
             stream_wait,
             sideband_wait,
         })
+    }
+}
+
+/// The vsyncs of the last two passes of [`PhaseGate::band_steps`], `None` where
+/// it holds fewer.
+fn last_two_band_steps(steps: u64) -> Option<u16> {
+    let n = (64 - steps.leading_zeros()).div_ceil(4);
+    (n >= 2).then(|| {
+        let at = |i: u32| (steps >> (4 * i) & 0xF) as u16;
+        at(n - 1) + at(n - 2)
+    })
+}
+
+#[cfg(test)]
+mod band_lag_tests {
+    use super::last_two_band_steps;
+
+    #[test]
+    fn the_display_stands_two_band_passes_back() {
+        assert_eq!(last_two_band_steps(0x333_3333_2221), Some(6));
+        assert_eq!(last_two_band_steps(0x21), Some(3));
+        assert_eq!(last_two_band_steps(0x2), None);
+        assert_eq!(last_two_band_steps(0), None);
     }
 }
