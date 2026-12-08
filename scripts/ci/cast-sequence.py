@@ -1678,7 +1678,7 @@ def recording_first_vsync(out: Path) -> int | None:
 
 
 def recording_cast_backdrop_yaw(out: Path) -> int | None:
-    """The backdrop's slot-1 angle retail's screen showed at the cast begin.
+    """The backdrop's slot-1 angle in retail's RAM at the cast begin.
 
     `0x800891D2` winds `step >> 1` a battle pass from boot while the stage
     keeps object 1 (`0x8007B64B`; `garmel`'s cave mist, `nilboa`'s horizon
@@ -1686,7 +1686,12 @@ def recording_cast_backdrop_yaw(out: Path) -> int | None:
     meets the cast on another angle than the state's: Zenoir's Fire Claw from
     `battle_garmel_zenoir_strike` opens on `942` where the state held `403`.
     Read off the recording's RAM image at the cast begin (`LEGAIA_RAM_AT=0`,
-    `ram_<cast>.bin`), less the two passes the display lags it by.
+    `ram_<cast>.bin`). The film pairs its two sides on their game clocks, so the
+    two passes a display lags the RAM by, which a still takes off
+    (`displayed_backdrop_slot_1_yaw`), are in the pairing already: taken off here
+    as well, every ribbon quad stood that far round. Retail's packets read it: the
+    ribbon of a step-`3` film fits `2` units past the seat less the lag, a
+    step-`4` film's `4`.
 
     A recording with no such image winds the state's own angle on to the
     cast begin ([`wound_state_backdrop_yaw`]). `None` on a stage that drops
@@ -1704,21 +1709,8 @@ def recording_cast_backdrop_yaw(out: Path) -> int | None:
     if len(ram) >= 0x0020_0000:
         if ram[0x7B64B] == 0:
             return None
-        yaw = int.from_bytes(ram[0x891D2:0x891D4], "little")
-    else:
-        yaw = wound_state_backdrop_yaw(out, cast)
-        if yaw is None:
-            return None
-    step = 2
-    try:
-        with open(out / "retail" / "meta.csv", newline="") as f:
-            for row in csv.DictReader(f):
-                if int(row["vsync"]) >= cast:
-                    step = int(row["step"])
-                    break
-    except (OSError, KeyError, ValueError):
-        pass
-    return (yaw - 2 * (step >> 1)) & 0xFFFF
+        return int.from_bytes(ram[0x891D2:0x891D4], "little")
+    return wound_state_backdrop_yaw(out, cast)
 
 
 def wound_state_backdrop_yaw(out: Path, cast: int) -> int | None:
