@@ -843,6 +843,11 @@ pub(super) fn menu_image(
             t.map(|v| v.to_string()).join(","),
         ));
     }
+    // The play counter the displayed frame read: the play time and the list
+    // triangles' blink.
+    if let Some(v) = retail.play_counter {
+        env.push(("LEGAIA_SEAT_PLAY_CLOCK", v.to_string()));
+    }
     if let Some(block) = menu.prize_block {
         env.push(("LEGAIA_SEAT_PRIZE", format!("{first}:{block}")));
     }

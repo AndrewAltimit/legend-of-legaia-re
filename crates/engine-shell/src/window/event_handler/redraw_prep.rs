@@ -358,6 +358,9 @@ impl PlayWindowApp {
             if due && let Some(f) = sc.seat_page_mark {
                 self.session.host.world.seat_page_mark_frame(f);
             }
+            if due && let Some(v) = sc.seat_play_clock {
+                self.session.host.world.seat_play_clock(v);
+            }
             if due && let Some(t) = sc.seat_cursor_timers {
                 self.session.host.world.seat_pause_cursor_timers(t);
             }

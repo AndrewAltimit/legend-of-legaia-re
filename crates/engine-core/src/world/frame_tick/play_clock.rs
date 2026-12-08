@@ -55,6 +55,20 @@ impl World {
             .wrapping_add(u32::from(self.clock.play_tick_phase))
     }
 
+    /// Stand the play counter on `vsyncs`, the retail comparison's seat of a
+    /// state's displayed frame (`LEGAIA_SEAT_PLAY_CLOCK`). The pause hands'
+    /// step reads the counter, so it is taken from here on: the seat moves
+    /// no timer.
+    pub fn seat_play_clock(&mut self, vsyncs: u32) {
+        let hz = u32::from(PLAY_COUNTER_HZ);
+        self.clock.play_time_seconds = vsyncs / hz;
+        self.clock.play_tick_phase = (vsyncs % hz) as u8;
+        let mut st = self.menu.pause_hands.borrow_mut();
+        if st.stepped_at.is_some() {
+            st.stepped_at = Some(vsyncs.wrapping_sub(1));
+        }
+    }
+
     /// The bob of the pause screen's animated (mode `1`) hand this frame,
     /// after the frame's `hands` (in the order the screen calls the cursor
     /// primitive) have stepped kind `0`'s timer by the vsyncs since the last

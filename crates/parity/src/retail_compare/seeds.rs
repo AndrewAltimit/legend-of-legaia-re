@@ -180,6 +180,23 @@ pub fn retail_page_mark(ram: &[u8]) -> Option<u8> {
     })
 }
 
+/// Retail's play counter, the vsyncs the game has run (`0x80084570`).
+const PLAY_COUNTER: u32 = 0x8008_4570;
+
+/// The play counter as a menu or battle state's **displayed** frame read it:
+/// the RAM's word taken back by the display lag.
+///
+/// Two things on screen are this word, and the seed's drive does not replay
+/// it: the root window's play time (seconds are the word over `60`) and the
+/// list kernel's page triangles, drawn while `word & 0x18` is non-zero
+/// (`0x80032FC0..0x80032FCC`). `menu_use_list_conc_retail` showed both a
+/// triangle retail had blinked off and, on the root window of its sister
+/// state, a play time two seconds on.
+pub fn retail_play_counter(ram: &[u8]) -> u32 {
+    let lag = u32::from(crate::retail_compare_battle::display_lag_vsyncs(ram));
+    game_anchors::u32_at(ram, PLAY_COUNTER).wrapping_sub(lag)
+}
+
 /// The cursor primitive's per-kind timer words (`0x801C6010 + kind*4`;
 /// `FUN_8002B994`).
 const CURSOR_TIMERS: u32 = 0x801C_6010;

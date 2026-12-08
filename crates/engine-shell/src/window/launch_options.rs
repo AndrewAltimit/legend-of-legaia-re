@@ -775,6 +775,11 @@ pub struct ScreenshotConfig {
     /// (`legaia_parity::retail_compare::retail_cursor_timers`), seated on the
     /// capture frame.
     pub seat_cursor_timers: Option<[i32; 4]>,
+    /// `LEGAIA_SEAT_PLAY_CLOCK=vsyncs`: retail's play counter (`0x80084570`)
+    /// as a menu or battle state's displayed frame read it
+    /// (`legaia_parity::retail_compare::retail_play_counter`), seated on the
+    /// capture frame: the play time and the list triangles' blink.
+    pub seat_play_clock: Option<u32>,
     /// `LEGAIA_SEAT_FOG`: a retail state's live fog-pool records, installed
     /// over the pool on the frame the capture is taken
     /// (`FogPool::install_snapshot`); taken once.
@@ -1876,6 +1881,9 @@ impl ScreenshotConfig {
                         .collect::<Option<_>>()?;
                     t.try_into().ok()
                 }),
+            seat_play_clock: std::env::var("LEGAIA_SEAT_PLAY_CLOCK")
+                .ok()
+                .and_then(|v| v.trim().parse().ok()),
             seat_panel: std::env::var("LEGAIA_SEAT_PANEL")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::panel_from_env(&v)),

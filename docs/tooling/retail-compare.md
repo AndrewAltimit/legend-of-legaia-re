@@ -1236,7 +1236,15 @@ engine verdict:
   A menu or battle state hands the child the four timers, taken back by the
   display lag, as `LEGAIA_SEAT_CURSOR_TIMERS` (`retail_cursor_timers`), and
   they are seated on the capture frame (`World::seat_pause_cursor_timers`):
-  the pause screens' hands and the battle item and magic windows' hand.
+  the pause screens' hands and the battle item and magic windows' hand. A
+  field state takes them too, for the name entry's hands.
+
+  The play counter `0x80084570` is a clock the drive does not replay either:
+  the root window's play time is that word over `60`, and the list kernel's
+  page triangles draw while `word & 0x18` is non-zero (`0x80032FC0`). A menu
+  or battle state hands the child the word taken back by the display lag as
+  `LEGAIA_SEAT_PLAY_CLOCK` (`retail_play_counter`), seated on the capture
+  frame (`World::seat_play_clock`).
 
   The `cort_evolved_pre_battle` walls that still read differently are not
   a scroller's: they sample texture page `(512, 0)` through CLUT
