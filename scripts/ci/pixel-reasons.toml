@@ -17,7 +17,7 @@ kind = "engine-gap"
 method = "mask"
 what = "The Muscle Dome hub's banner, a semi-transparent Gouraud textured POLY_GT4 (V 64..103 and colour 0x32..0x7F over rows 120..160), draws its middle row from another texel row and colour than retail in the quad's second triangle."
 how = "Mask row 140, x 89..161."
-evidence = "Row 140 is where the V and colour planes land on a half (V 84.0, colour 88.5); the console's 12-bit truncated gradients put the second triangle (stepped from its corner (8, 160)) on V 84 and the first on 83. The state's own ordering table drawn under the console rule (Mednafen state, record 0) reproduces retail's frame to the pixel; 52 of the engine frame's 53 differing pixels lie on this row, 49 of them drawn last by that packet and the rest by the two packets over and under it."
+evidence = "Row 140 is where the V and colour planes land on a half (V 84.0, colour 88.5); the console's 12-bit truncated gradients put the second triangle (stepped from its corner (8, 160)) on V 84 and the first on 83. The state's own ordering table drawn under the console rule (Mednafen state, record 0) reproduces retail's frame to the pixel when each gradient is the q12 quotient truncated toward zero, as gpu_interp takes it (exact planes leave 617 pixels): the law gpu_interp states matches the capture on retail's own packet; 52 of the engine frame's 53 differing pixels lie on this row, 49 of them drawn last by that packet and the rest by the two packets over and under it."
 
 [[cause]]
 id = "field-quad-top-edge-row"
@@ -33,7 +33,7 @@ kind = "engine-gap"
 method = "mask"
 what = "The name entry's 3D figure, untextured Gouraud POLY_G3 / POLY_G4 packets (buckets 100..106), takes another 5-bit colour than retail at a few pixels each, most along the triangles' edges."
 how = "Mask the figure's box, (54, 18) 42 x 68."
-evidence = "name_input_ui's record-0 ordering table drawn under the console rule reproduces retail's frame to the pixel; each of the engine's differing pixels in the box is drawn last by one of those packets (G3 0x30 and G4 0x38, corner colours such as 0x385068 / 0x507090), and none is a texture."
+evidence = "name_input_ui's record-0 ordering table drawn under the console rule with gpu_interp's truncated q12 gradients reproduces retail's frame to the pixel (exact planes leave 11 pixels): the law gpu_interp states matches the capture on retail's own packets; each of the engine's differing pixels in the box is drawn last by one of those packets (G3 0x30 and G4 0x38, corner colours such as 0x385068 / 0x507090), and none is a texture."
 
 [[cause]]
 id = "slot-payline-line-raster"
