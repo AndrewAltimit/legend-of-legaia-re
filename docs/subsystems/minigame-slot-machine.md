@@ -594,6 +594,8 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)
 
 Every path reduces to it. The reel renderer and the cabinet's actor renderer project under the camera matrix. The billboard projector `FUN_800195a8` transforms the centre with `MVMVA` (`FUN_8003D344`), loads an identity matrix with a zero translation (`FUN_8003D178`), and projects the view-space corners, so a billboard's half-extent is `H * half / vz` on both axes.
 
+On the 640-wide display (PSX mode) the port projects as the GTE does: `H / SZ` through the hardware reciprocal and `SX = OFX + (IR1 * q) >> 16`, the fraction dropped (`slot_cabinet::rtps_view`), each billboard corner its own `RTPS` of the view-space centre plus the half-extent. The float form rounded put most reel-face corners a pixel off retail's packets (`392.74` where the reels state's table holds `392`), and floored it still missed where the reciprocal sits a hair under `H / SZ` (a red medallion's right edge, `104.997` against retail's `105`).
+
 Port: `legaia_minigame_formats::minigame_slot_scene::project` / `billboard_half` (`GTE_*`). The exporters (`asset slot-art`'s manifest, the VRChat kit) carry the same form rearranged around its vanishing point: `k = z0 / (z0 + z)` with `z0 = TRz / Sz = 8160`, scaling about model `(-TRx / Sx, -TRy / Sy) = (240, -20/3)` rather than the model origin (`PROJ_Z0` / `PROJ_SX0` / `PROJ_VANISH`).
 
 Not the lamp-fitted projection (`OFX 253`, `OFY 118.5`, `z0 9324`, `sx0 0.2547`): it matches x to a pixel on the glass plane but sits `3.6` rows low and diverges away from that plane. Nothing emits those constants.
@@ -655,8 +657,8 @@ Retail links the packet at the OT bucket derived from the **second** endpoint's 
 Port: `slot_machine::payline_prims` + `payline_ot_depth`, with the geometry from the parsed table (`legaia_minigame_formats::minigame_slot_scene::SlotScene::paylines`). The projection runs once for every host, in `slot_machine::projected_paylines`, through `minigame_slot_scene::project`.
 
 - Both browser pages stroke the projected segments in the prim's colour, half-blended for the `0x43` code (`sa` / `sb` in `slot_payline_prims_json` / `play_mg_slot_payline_prims_json`).
-- The native window stages the geometry on the machine (`SlotMachine::with_paylines`) and draws the segments as one-pixel flat quads through `engine-ui::slot_paylines`, as the play page does whenever it draws the machine through the shared builder ([who draws the machine](#who-draws-the-machine)).
-- OT linkage stays caller-side: all three hosts draw the lines over the reels.
+- The native window stages the geometry on the machine (`SlotMachine::with_paylines`) and draws the segments through `engine-ui::slot_paylines`, as the play page does whenever it draws the machine through the shared builder ([who draws the machine](#who-draws-the-machine)). On the 640-wide display each segment is the GPU's line walk between the truncated endpoints ([the GPU's line walk](renderer-port.md#the-gpus-line-walk)), linked by its depth among the machine's buckets; on the clean 320-wide stage, a one-pixel flat quad over the scene.
+- The packet's depth puts the lines behind the glass furniture: the reels state's table links them in bucket `693` and the medallions and lamps (`z = -800`) in `690`, so a line's ends run under the medallion and lamp it meets.
 
 ### The furniture is billboards - `FUN_801d08e4`
 
@@ -811,11 +813,9 @@ In PSX mode both hosts draw that display (`minigame_hud::display_width`): the na
 
 The dot matrix's draw-mode packet, `FUN_80059010(p, 0, 0, 0x1D, 0)` linked in bucket 10 after the dots (`0x801D0F44..0x801D0F70`), lowers the draw mode's dither bit ahead of every bucket under it, so the `POLY_GT4` board and "COIN" label draw undithered. The port links both in one of the chrome's buckets (`screen_prim::CHROME_OT_BUCKETS`), the screen primitives' way of saying the dither is down, the label first so the board draws under it, as in retail's bucket `3`.
 
-Residuals:
+The marquee's dot palette is a clock: the reel renderer's tail copies CLUT column `DAT_801d3c9c & 1` into column 15 every frame. The window counts its own marquee clock from the machine's entry, so a retail-compare still stands it on the capture's words (`LEGAIA_DIAG_SLOT_MARQUEE`: the animation counter, the legend scroll `DAT_801d3ca0` and the last legend id `DAT_801d3c88`).
 
-- The reel faces read other texel columns than the capture at a few places a row, and the paylines are one-pixel quads where retail draws GP0 `0x43` lines.
-- The reel faces and cabinet are drawn without retail's 15-bit dither, the port's clean-rasterisation default.
-- The cabinet body lands on the capture's rows `15..214` and columns `22..486` through the captured projection.
+In PSX mode against the PCSX-Redux captures the machine's three stills differ at the same 15 pixels each, beside the split diagonal of the cabinet's two side-strip `POLY_G4`s: that emulator draws a Gouraud quad's halves second first, each by its own truncated walk, and the port's cabinet is the TMD's triangles under the fill rule (`slot-cabinet-g4-diagonal` in the [register of pixel reasons](../tooling/pixel-reasons.md)).
 
 ## Art pack (PROT 1200)
 

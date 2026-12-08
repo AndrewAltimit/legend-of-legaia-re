@@ -556,6 +556,49 @@ ones, under an additive blend, and at the host's centre every ray drew one
 to two pixels off along both sides
 (`battle_rugi_rogue_rogue_flame_mid_cast` `.988` against `.996`).
 
+### The GPU's line walk
+
+The GPU draws a line packet (GP0 `0x40..=0x5F`) between two whole-pixel
+endpoints, one pixel a step along the longer axis, both ends lit. The screen
+primitives are quads, so PSX mode stands a line in as the runs of a row it
+lights, each a one-row flat quad (`render-kernels::gpu_line`): a
+semi-transparent line blends each of its pixels once. Two rules step the
+minor axis, and they part only where the ideal line crosses a pixel boundary
+exactly half way:
+
+- the console's fixed-point walk orders the ends left to right, steps the
+  delta over the longer extent in 32.32 with the division rounded away from
+  zero, and starts half a pixel in, so a tie rounds toward the far end and a
+  zero-length line lights its pixel. This is the rule the accuracy emulators
+  document from hardware tests; no console capture in the corpus pins it;
+- PCSX-Redux's software GPU (`drawSoftwareLineFlat` in its `soft.cc`) runs a
+  midpoint Bresenham per octant that keeps the row on a tie and draws nothing
+  for a zero-length line. It is that emulator's capture rule, read where its
+  span rules are (`ui_tint::truncated_rows`).
+
+The slot machine's paylines take it on the 640-wide display
+([paylines](minigame-slot-machine.md#the-paylines-are-3d-lines---fun_801d3380));
+their diagonals cross a row boundary half way at step 177 of 354, the one
+pixel each where the two rules part.
+
+The other line packets retail builds, by the code byte stored at a packet's
+`+7` or the word at `+4` (a sweep over `SCUS_942.54` and every overlay; a
+packet whose code is copied from a table would not show):
+
+| Builder | Where | Code | Draws |
+|---|---|---|---|
+| `FUN_801D3380` | slot machine (PROT 0975) | `0x43` | the five paylines |
+| `FUN_801F7B88` | Slippery summon (PROT 0920) | `0x53` | Deadly Rain's streaks (`render-kernels::cast_rain`) |
+| `FUN_801D7EA0` | field (PROT 0897) | `0x40` | the world map's horizon scanline |
+| `FUN_801E7448` | field (PROT 0897) | `0x40` | a grey cross under the debug top view |
+| `FUN_801D26CC` | fishing (PROT 0972) | `0x50` | the fishing line, fish to rod tip |
+| `FUN_801D5298` | fishing (PROT 0972) | `0x50` | the line a landed fish hangs from |
+| `FUN_8001CE34` / `FUN_8001CCFC` | `SCUS_942.54` | `0x40` | dev 3D and 2D lines; no live caller |
+
+The PsyQ `SetLineF2` .. `SetLineG4` helpers in `SCUS_942.54` have no caller,
+and no builder makes a polyline. Only the paylines draw through the walk; the
+others keep their own quads.
+
 ### The GPU's own interpolation
 
 On the native target a fragment does not take the host's interpolated UV and
