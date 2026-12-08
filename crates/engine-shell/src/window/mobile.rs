@@ -33,6 +33,10 @@ pub(in crate::window) struct MobileWindow {
     snapshot: Option<Vec<u8>>,
     snapshot_at: Option<Instant>,
     diag_at: Option<Instant>,
+    /// Frames drawn since `fps_since`, for the state line.
+    fps_count: u32,
+    fps_since: Option<Instant>,
+    fps: f32,
 }
 
 impl MobileWindow {
@@ -53,6 +57,13 @@ impl PlayWindowApp {
         );
         for e in events {
             self.mobile_event(e);
+        }
+        self.mobile.fps_count += 1;
+        let since = *self.mobile.fps_since.get_or_insert_with(Instant::now);
+        if since.elapsed() >= Duration::from_secs(2) {
+            self.mobile.fps = self.mobile.fps_count as f32 / since.elapsed().as_secs_f32();
+            self.mobile.fps_count = 0;
+            self.mobile.fps_since = Some(Instant::now());
         }
         let mut at = self.mobile.diag_at.take();
         crate::platform::diag_line(&mut at, || self.diag_state());
@@ -201,7 +212,10 @@ impl PlayWindowApp {
     fn diag_state(&self) -> String {
         let screen = match &self.boot_ui {
             BootUiState::Inactive => "game",
-            BootUiState::FrontEnd(_) => "title",
+            BootUiState::FrontEnd(f) => match f.screen() {
+                legaia_engine_session::front_end::FrontEndScreen::Logos(_) => "logos",
+                legaia_engine_session::front_end::FrontEndScreen::Title(_) => "title",
+            },
             BootUiState::Continue(_) => "continue",
             BootUiState::FieldMenu { .. } => "menu",
             BootUiState::RunRules => "rules",
@@ -217,9 +231,9 @@ impl PlayWindowApp {
             ""
         };
         format!(
-            "window screen={screen} mode={:?} scene={} frames={} panel={} row={row:?} \
+            "window screen={screen} mode={:?} scene={} frames={} fps={:.1} movie={} panel={} row={row:?} \
              touch={} controllers={controllers} pad={:#06x} away={} silenced={} paused={} \
-             snapshot={} touch_controls={:?} touch_return={} touch_hide={}",
+             snapshot={} touch_controls={:?} touch_return={} touch_hide={} player={},{}",
             self.session.host.world.mode,
             self.session
                 .host
@@ -227,6 +241,8 @@ impl PlayWindowApp {
                 .as_ref()
                 .map_or("-", |s| s.name.as_str()),
             self.session.frames,
+            self.mobile.fps,
+            self.cutscene.is_some(),
             self.hotkey_help,
             self.mobile.touch.shown(),
             self.pad | self.gamepad_held,
@@ -237,6 +253,8 @@ impl PlayWindowApp {
             self.options_state.touch_controls,
             self.options_state.touch_return,
             self.options_state.touch_hide_on_pad,
+            self.session.host.world.fog_player_world_pos()[0],
+            self.session.host.world.fog_player_world_pos()[2],
         )
     }
 
@@ -250,6 +268,6 @@ impl PlayWindowApp {
 /// buttons carry the PlayStation's shapes.
 pub(in crate::window) const TOUCH_STYLE: legaia_engine_system::gamepad::PadStyle =
     legaia_engine_system::gamepad::PadStyle {
-        glyphs: legaia_engine_system::gamepad::GlyphSet::PlayStation,
+        glyphs: legaia_engine_system::gamepad::GlyphSet::Touch,
         space: legaia_engine_system::gamepad::ButtonSpace::Standard,
     };

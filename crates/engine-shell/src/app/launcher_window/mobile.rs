@@ -15,6 +15,9 @@ use legaia_engine_system::gamepad::GlyphSet;
 pub(super) const DOWNLOAD_PAGE: &str =
     "https://github.com/AndrewAltimit/legend-of-legaia-re/releases/latest";
 
+/// The help box's last line after a failed game.
+pub(super) const SHARE_REPORT_HINT: &str = "Tap here: share report";
+
 /// The header's reminder before anything was pressed.
 pub(super) const TOUCH_HINT: &str = "Tap, or press a button";
 
@@ -64,7 +67,7 @@ impl LauncherApp {
         let mut at = self.mobile.diag_at.take();
         crate::platform::diag_line(&mut at, || {
             format!(
-                "launcher focus={:?} panel={:?} disc={} touch={} pad_last={:?} status={:?} \
+                "launcher focus={:?} panel={:?} disc={:?} touch={} pad_last={:?} status={:?} \
                  touch_controls={:?}",
                 self.focus,
                 self.panel,
@@ -161,7 +164,7 @@ impl LauncherApp {
     /// few millimetres tall, so the first tap picks it and the second presses
     /// it. `dir` negative is the second action (a held finger).
     fn tap(&mut self, at: (f32, f32), dir: i8, evl: &ActiveEventLoop) {
-        self.pad_last = Some(GlyphSet::PlayStation);
+        self.pad_last = Some(GlyphSet::Touch);
         self.cursor = Some((f64::from(at.0), f64::from(at.1)));
         if self.awaiting_key().is_some() {
             self.capture_key(PhysicalKey::Code(winit::keyboard::KeyCode::Escape));
@@ -290,10 +293,7 @@ impl LauncherApp {
                 log_text().as_deref(),
                 None,
             ));
-            self.status = Some(vec![
-                (what, WARN),
-                ("Tap here to share a report.".into(), DIM),
-            ]);
+            self.status = Some(vec![(what, WARN)]);
         }
         let saved = Path::new(launcher::INTERRUPTED_SAVE);
         if self.disc.is_some() && saved.is_file() {

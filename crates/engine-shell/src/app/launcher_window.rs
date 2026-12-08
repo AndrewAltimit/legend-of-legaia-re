@@ -2240,7 +2240,7 @@ impl LauncherApp {
         if let Some((_, glyphs)) = poll.capture {
             self.pad_last = Some(glyphs);
         } else if poll.touched {
-            self.pad_last = Some(legaia_engine_system::gamepad::GlyphSet::PlayStation);
+            self.pad_last = Some(legaia_engine_system::gamepad::GlyphSet::Touch);
         } else if self.pad_last.is_none() {
             self.pad_last = Some(legaia_engine_system::gamepad::GlyphSet::default());
         }
@@ -3769,7 +3769,7 @@ impl LauncherApp {
                     _ => "Recent",
                 },
                 Item::Expansion => &expansion_label,
-                Item::DataFolder if crate::platform::get().is_some() => "Back up saves",
+                Item::DataFolder if crate::platform::get().is_some() => "Back up",
                 Item::DataFolder => "Saves folder",
                 Item::Quit => "Quit",
                 Item::Opt(_)
@@ -3814,7 +3814,12 @@ impl LauncherApp {
         // The key reminder sits in the header ([`header_right`]); the box's
         // last line is kept only for the failure report's copy hint.
         if hl.footer {
-            c.text(help.x + 6, help.y + help.h - 14, COPY_REPORT_HINT, FAINT);
+            let hint = if crate::platform::get().is_some() {
+                mobile::SHARE_REPORT_HINT
+            } else {
+                COPY_REPORT_HINT
+            };
+            c.text(help.x + 6, help.y + help.h - 14, hint, FAINT);
         }
 
         // Right column.

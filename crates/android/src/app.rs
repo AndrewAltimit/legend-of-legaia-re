@@ -275,6 +275,22 @@ impl State {
             }
             return;
         };
+        // The system's virtual keyboard (an injected key) presses, but is no
+        // controller: it holds nothing and hides nothing.
+        if known.is_virtual || device < 0 {
+            if down && !repeat {
+                let (index, raw) = match slot {
+                    Slot::Standard(i) => (i, false),
+                    Slot::Raw(i) => (i, true),
+                };
+                self.events.push(Event::PadPress {
+                    controller: device,
+                    index,
+                    raw,
+                });
+            }
+            return;
+        }
         // A device that sends a gamepad button is a controller from now on,
         // whatever it said of itself.
         if !self.pads.contains_key(&device) {
