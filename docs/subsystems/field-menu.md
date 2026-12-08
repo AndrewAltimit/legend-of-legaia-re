@@ -1301,9 +1301,12 @@ through the CLUT `ink + 0x7F86`, the same place walk as `FUN_80034B78`.
 `FUN_8002B994(0, browsing, WX - 6, row_y)`, suppressed when parked and, in
 mode 0, for window 11. Blink-gated page triangles (`0x80084570 & 0x18`): ICO
 `0x27` at `(WX - 0xC, WY + h/2 - 3)` while scrolled, ICO `0x28` at
-`(WX + w + 4, WY + h/2 - 3)` while rows remain. The live list rect is
-`128 x 172` (trimmed from the descriptor's `132 x 182`), which puts the right
-arrow at `(WX + 0x84, WY + 0x53)`.
+`(WX + w + 4, WY + h/2 - 3)` while rows remain. The kernel's node is the
+list's live window, whose rect is its descriptor's `(174, 22, 132, 182)` (the
+window at `0x800DC910` on the `menu_use_list_conc_retail`,
+`menu_spell_list_conc_retail` and `menu_equip_candidates_conc_retail`
+captures), which puts the right arrow at `(310, 110)` and the left at
+`(162, 110)` (`pause_lists::pause_list_node`).
 
 Port: `engine-menus::pause_screens::list_kernel_navigate` (navigation, page
 wrap, page flip) and `engine-menus::menu_list_rows` - the allocator
