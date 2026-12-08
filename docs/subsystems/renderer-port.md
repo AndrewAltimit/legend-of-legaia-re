@@ -442,6 +442,15 @@ entry as a battle frame does, and the host's sample point drew a slanted wall
 seam a pixel off its walk every few rows: `rayman2_field_door_hop` reads `.9945`
 without the walk's spans and `.9998` with them.
 
+The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
+a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half
+`(v0, v1, v2)` over it (`drawPoly4TGEx4`, `drawPolyShade4`), and each half's
+truncated walk puts the shared edge a hair off the exact one. A pixel the first
+half's walk fills takes that half's texel and colour, whichever side of the exact
+edge its sample point lies (`prim_tri_walked`): on a battle ground cell or a body's
+quad the other half's plane read a texel or a colour step apart, an isolated pixel
+on the diagonal.
+
 The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
 pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
 in the 15-bit word, so mode 3's shift and mode 2's subtraction keep fractions the pair

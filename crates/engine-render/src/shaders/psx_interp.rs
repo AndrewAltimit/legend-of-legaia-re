@@ -41,6 +41,26 @@ fn prim_tri_at(qx: vec4<f32>, qy: vec4<f32>, n: u32, host: vec2<f32>) -> PrimTri
     return PrimTri(x.xyz, y.xyz);
 }
 
+// The packet's triangle that paints pixel `p` under the PCSX-Redux walk
+// (`pcsx_exact_spans`). That emulator draws a split quad's second half
+// `(v1, v3, v2)` first and its first half `(v0, v1, v2)` over it
+// (`drawPoly4TGEx4`, `drawPolyShade4`, `drawPolyFlat4`), each by its own
+// truncated edge walk. The halves meet where the walks put the shared edge,
+// not where the exact edge passes, so a pixel the first half's walk fills takes
+// its texel and colour even when its sample point lies past the exact edge.
+fn prim_tri_walked(qx: vec4<f32>, qy: vec4<f32>, n: u32, host: vec2<f32>, p: vec2<i32>, walked: bool) -> PrimTri {
+    if (!walked || n != 4u) {
+        return prim_tri_at(qx, qy, n, host);
+    }
+    let x = vec4<i32>(qx);
+    let y = vec4<i32>(qy);
+    let s = pcsx_tri_span(PrimTri(x.xyz, y.xyz), p.y);
+    if (p.x >= s.x && p.x < s.y) {
+        return PrimTri(x.xyz, y.xyz);
+    }
+    return PrimTri(x.yzw, y.yzw);
+}
+
 // Whether a quad's two halves face opposite ways on screen (a cell folded by
 // its slope, a panel seen along its diagonal). Retail's quad leaves run `NCLIP`
 // on the first half and, when that faces away, on the second, and link the
@@ -310,7 +330,7 @@ fn prim_colour(
         return psx_packet_colour(c, z);
     }
     let host = prim_host_point(frag, z);
-    let t = prim_tri_at(qx, qy, n, host);
+    let t = prim_tri_walked(qx, qy, n, host, vec2<i32>(floor(frag)), widened);
     let at = prim_drawn_at(t, qx, qy, n, widened);
     var out = vec3<f32>(0.0);
     for (var i = 0; i < 3; i = i + 1) {
