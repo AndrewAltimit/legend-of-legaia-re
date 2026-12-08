@@ -545,7 +545,7 @@ fn property(name: &str) -> String {
     let n = unsafe { __system_property_get(name.as_ptr(), buf.as_mut_ptr()) };
     let bytes: Vec<u8> = buf[..n.clamp(0, 91) as usize]
         .iter()
-        .map(|c| *c as u8)
+        .map(|c| c.to_ne_bytes()[0])
         .collect();
     String::from_utf8_lossy(&bytes).into_owned()
 }
