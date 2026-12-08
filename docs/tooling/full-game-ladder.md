@@ -1077,7 +1077,7 @@ cargo test -p legaia-engine-shell --profile release-test \
 | `LEGAIA_FGL_RNG_SEED=<u32>` | Re-seeds the world rand stream once a pad segment is seeded, dealing it another hand. Part C takes it at its New Game (or the checkpoint it resumes) and mixes it into each wipe reload, and asserts the baseline's `[continuous_seeds]` row `seed_<n>` when it has one (see [the seed set](#the-seed-set)). |
 | `LEGAIA_FGL_SEATED_RNG_SEED=<u32>` | The same for the seated pass - how a seated boss fight is checked across streams. |
 | `LEGAIA_FGL_PIN_RETAIL=1` | Pins every fidelity toggle to retail's value (`WorldToggles::pin_retail`) in each session the ladder opens, so both parts measure the retail-faithful mode. The gameplay difference from the defaults is the ledge-hop landing guard, off; the rest is presentation. |
-| `LEGAIA_FGL_EDGE_PROBES=0` | Walks the hand's step on the centre test instead of the three-probe wall footprint both play hosts walk with ([the hand's wall test](#the-hands-wall-test)): a probe, not the measured configuration. |
+| `LEGAIA_FGL_EDGE_PROBES=1` | Arms the three-probe wall footprint both play hosts walk with. Off, the hand's step tests its centre alone ([the hand's wall test](#the-hands-wall-test)); on, part B clears every segment and part C's default deal stalls at Sol's baker, so it is a probe and not the measured configuration. |
 | `LEGAIA_FGL_SOLID_NPCS=0` | Disarms `npcs.solid` in each session the ladder opens, so the pad tier walks through NPC bodies. The default arms it, as both play hosts do ([solid NPCs](#solid-npcs)); a run with it off is a probe and no longer the measured configuration. |
 | `LEGAIA_FGL_CONTINUOUS_FROM=<id>` | Starts part C at that milestone, seeded once from its retail anchor and never again, and does not assert the baseline. A probe for a later stretch's carried state; the party it sets out with is retail's, so it is not the continuous score. |
 | `LEGAIA_FGL_CHECKPOINT_DIR=<dir>` | Part C keeps the engine's own save at each milestone it reaches in that directory (`<id>.lgsf`, naming its scene in the resume trailer, so `legaia-engine`'s `--resume-save` lands there without `--scene`; the rand stream and learned exchange rate beside it). The saves hold disc-derived state: keep the directory under `target/`. |
@@ -2606,13 +2606,20 @@ The other three were the hand's own, and the bodies only showed them:
   on the walk on retail.
 <a id="the-hands-wall-test"></a>
 
-- Both tiers walk on the players' wall footprint: three points 47 or 48 units
-  ahead ([wall probes](../subsystems/field-locomotion.md#wall-probes)), not the
-  centre alone, which let the hand walk lines no player can (`station`'s lift
-  while the story holds it shut,
-  [the case](../subsystems/field-locomotion.md#a-wall-that-is-the-only-gate)).
-  The footprint stops the player short of where a centre test would, so the
-  hand reads the walk as a player's:
+- The hand's step tests walls at the player's centre, where a player's step
+  tests three points 47 or 48 units ahead
+  ([wall probes](../subsystems/field-locomotion.md#wall-probes)), so the hand
+  can walk a line no player can: one let it ride `station`'s lift while the
+  story holds it shut
+  ([the case](../subsystems/field-locomotion.md#a-wall-that-is-the-only-gate)).
+  `LEGAIA_FGL_EDGE_PROBES=1` arms the players' footprint. Under it part B
+  clears every segment, and part C's default deal stalls on the way to
+  `sol_tower_b2`: at `koin4`'s counter the baker P1[3] stands between two
+  customers (P1[2] south of him, P1[10] west), the footprint stops the
+  hand's lean short of his probe, and the bread errand it could not buy
+  leaves `korb2`'s way shut. The footprint stops the player short of where a
+  centre test would, and the planner and follower read every walk that way,
+  under either test:
   - The planner tests a lattice step's footprint at every point of the step,
     not at the cell centre. A step the footprint stops short of the next
     centre costs more, and one that leaves the player on another tile than
