@@ -19,8 +19,9 @@
 //!
 //! The host hands it triangles, not packets: a mesh's quads arrive as the
 //! libgs split `(v0, v1, v2)` + `(v1, v3, v2)`, which [`add_mesh_draw`]
-//! pairs back into one quad, so a quad takes the quad setup once. Rectangles (`SPRT`), lines and fills, which the
-//! Python model also prices, have no engine source here.
+//! pairs back into one quad, so a quad takes the quad setup once. Of the rectangles, lines and fills the
+//! Python model also prices, the engine has a source for one: the black tile a
+//! battle table opens on ([`TableCost::add_battle_clear`]).
 //!
 //! A second price rides along: the same table on mednafen's own rules
 //! ([`mednafen`], `GpuTiming::Mednafen`), the rules the mednafen captures
@@ -54,6 +55,10 @@ pub const BATTLE_OT_LEN: u32 = 4096;
 /// The field ordering table's length (`0x1F8003A6`, `2048` in every field
 /// state).
 pub const FIELD_OT_LEN: u32 = 2048;
+
+/// The flat tile every battle table opens on (`0x60000000`, in the farthest
+/// bucket): the stage's `320 x 228` in black, which the host clears to instead.
+pub const BATTLE_CLEAR: [u64; 2] = [320, 228];
 
 /// DMA2 linked-list costs: a node's header read, a non-empty block's setup.
 const LL_HEADER: u64 = 8;
@@ -210,6 +215,17 @@ impl TableCost {
             GpuTiming::Mednafen => self.med.hblanks().0,
         };
         h.round().clamp(0.0, f64::from(u16::MAX)) as u16
+    }
+
+    /// The battle table's clear ([`BATTLE_CLEAR`]), a flat opaque rectangle
+    /// of three words: half a cycle a pixel and two a row past `50` of setup on
+    /// DuckStation's costs (`AddDrawRectangleTicks`), a unit a pixel past
+    /// `16` on Mednafen's (`Command_DrawSprite`).
+    pub fn add_battle_clear(&mut self) {
+        let [w, h] = BATTLE_CLEAR;
+        self.dma += LL_HEADER + LL_BLOCK + 3;
+        self.draw += 50 + ((16 + w * 4) * h).div_ceil(8);
+        self.med.open_packet(3, 16 + w * h);
     }
 
     /// One packet's node: its header, block setup and words.
@@ -369,11 +385,45 @@ const TSB_GOURAUD: u16 = 0x4000;
 /// The semi-transparency enable of a TSB / blend word.
 const WORD_SEMI: u16 = 0x8000;
 
+/// The quad two neighbouring triangles of a mesh split, if they are one
+/// packet's: the same page word and one shared edge, its corners matched by
+/// index or, where a builder gave each triangle vertices of its own, by
+/// position. `[lone, shared, shared, lone]`, the packet's corner order.
+pub(crate) fn split_quad(mesh: &MeshStreams<'_>, a: [u32; 3], b: [u32; 3]) -> Option<[u32; 4]> {
+    let word = |i: u32| mesh.words.get(i as usize).copied().unwrap_or([0, 0]);
+    if word(a[0]) != word(b[0]) {
+        return None;
+    }
+    let same =
+        |i: u32, j: u32| i == j || mesh.positions.get(i as usize) == mesh.positions.get(j as usize);
+    // Each of `b`'s corners takes an unused one of `a`, so a fan quad's
+    // repeated centre pairs once.
+    let mut used = [false; 3];
+    let mut lone_b = None;
+    for v in b {
+        match (0..3).find(|&i| !used[i] && same(a[i], v)) {
+            Some(i) => used[i] = true,
+            None if lone_b.is_none() => lone_b = Some(v),
+            None => return None,
+        }
+    }
+    let lone_a = (0..3).find(|&i| !used[i])?;
+    let mut shared = (0..3).filter(|&i| used[i]).map(|i| a[i]);
+    Some([a[lone_a], shared.next()?, shared.next()?, lone_b?])
+}
+
+/// Whether the fragment stage drops a double-sided pair's copy (CBA bit 15,
+/// `legaia_tmd::mesh::mark_double_sided_pairs`): it draws only while it does
+/// not face NDC-counter-clockwise. `ccw` is the triangle's facing.
+pub(crate) fn drops_paired_copy(textured: bool, cba: u16, ccw: bool) -> bool {
+    textured && cba & 0x8000 != 0 && ccw
+}
+
 /// Add every triangle of one draw - its streams, its column-major
 /// view-projection onto the `320 x 240` display and the faces it keeps - to
-/// `cost`. A mesh's quads arrive split as `(v0, v1, v2)` + `(v1, v3, v2)`
-/// (`legaia_tmd::mesh`); such a pair with one page word links as one quad
-/// packet. A triangle with a corner on or behind the eye (`w <= 0`) is not
+/// `cost`. A mesh's quads arrive split in two triangles
+/// (`legaia_tmd::mesh`); such a pair links as one quad
+/// packet (`split_quad`). A triangle with a corner on or behind the eye (`w <= 0`) is not
 /// linked, as retail's near reject drops it before the table; one whose
 /// winding the draw culls is not linked either (GTE `NCLIP`).
 pub fn add_mesh_draw(cost: &mut TableCost, mesh: MeshStreams<'_>, m: &[f32; 16], faces: Faces) {
@@ -402,18 +452,16 @@ pub fn add_mesh_draw(cost: &mut TableCost, mesh: MeshStreams<'_>, m: &[f32; 16],
         let t = tris[k];
         let word = mesh.words.get(t[0] as usize).copied().unwrap_or([0, 0]);
         let next = tris.get(k + 1).copied();
-        let paired = next.is_some_and(|b| {
-            b[0] == t[1]
-                && b[2] == t[2]
-                && b[1] != t[0]
-                && mesh.words.get(b[1] as usize).copied() == Some(word)
-        });
+        let paired = next.is_some_and(|b| split_quad(&mesh, t, b).is_some());
         let corners = |t: [u32; 3]| -> Option<[([i32; 2], [f32; 2]); 3]> {
             Some([project(t[0])?, project(t[1])?, project(t[2])?])
         };
         let kept = |c: &[([i32; 2], [f32; 2]); 3]| {
             let (a, b, d) = (c[0].1, c[1].1, c[2].1);
             let cross = (b[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (b[1] - a[1]);
+            if drops_paired_copy(mesh.textured, word[0], cross > 0.0) {
+                return false;
+            }
             match faces {
                 Faces::Both => true,
                 Faces::Ccw => cross > 0.0,
@@ -435,7 +483,7 @@ pub fn add_mesh_draw(cost: &mut TableCost, mesh: MeshStreams<'_>, m: &[f32; 16],
         };
         let tex = (mesh.textured && !mesh.uvs.is_empty()).then_some(TexWords {
             tsb: word[1] & !(TSB_GOURAUD | WORD_SEMI),
-            cba: word[0],
+            cba: word[0] & 0x7FFF,
         });
         let first = corners(t).filter(kept);
         if paired && let Some(b) = next {
@@ -557,6 +605,49 @@ mod tests {
         assert_eq!(cw, whole);
     }
 
+    /// A posed mesh gives each triangle corners of its own: the pair is still
+    /// one packet. A double-sided pair's copy that faces the eye links nothing.
+    #[test]
+    fn a_split_quad_pairs_by_position_and_a_paired_copy_drops() {
+        let mut ident = [0.0f32; 16];
+        for i in [0, 5, 10, 15] {
+            ident[i] = 1.0;
+        }
+        let (a, b) = ([-0.5, 0.5, 0.5], [0.5, 0.5, 0.5]);
+        let (c, d) = ([-0.5, -0.5, 0.5], [0.5, -0.5, 0.5]);
+        let price = |positions: [[f32; 3]; 6], cba: u16| {
+            let mesh = MeshStreams {
+                positions: &positions,
+                words: &[[cba, 0x4000]; 6],
+                colors: &[[0x80; 3]; 6],
+                indices: &[0, 1, 2, 3, 4, 5],
+                textured: true,
+                uvs: &[],
+            };
+            let mut t = TableCost::new(0);
+            add_mesh_draw(&mut t, mesh, &ident, Faces::Both);
+            t
+        };
+        let mut whole = TableCost::new(0);
+        whole.add_quad([[80, 60], [240, 60], [80, 180], [240, 180]], GT);
+        // Clockwise in NDC: the copy that stays.
+        assert_eq!(price([a, b, c, b, d, c], 0x7EC1), whole);
+        assert_eq!(price([a, b, c, b, d, c], 0xFEC1), whole);
+        // The other winding: the copy the fragment stage drops.
+        assert_eq!(price([a, c, b, b, c, d], 0xFEC1), TableCost::new(0));
+    }
+
+    /// The battle table's clear is seventeen hblanks on either GPU's rules, as
+    /// `gpu_cost.py` prices the packet.
+    #[test]
+    fn the_battle_clear_costs_its_pixels() {
+        let mut t = TableCost::new(0);
+        t.add_battle_clear();
+        assert_eq!(t.draw, 36_986);
+        assert_eq!(t.med.cycles(), (2.0 + 16.0 + 320.0 * 228.0) / 2.0);
+        assert_eq!(t.med.hblanks().0.round(), 17.0);
+    }
+
     /// The DuckStation figure is the default and what `total_hblanks`
     /// gives; the mednafen one rides along and differs.
     #[test]
@@ -568,11 +659,11 @@ mod tests {
             t.total_hblanks_for(GpuTiming::DuckStation),
             t.total_hblanks()
         );
-        // Mednafen: 4095 empty buckets at 10 cycles, the quad's packet at
+        // Mednafen: 4096 buckets at 10 cycles, the quad's packet at
         // (2 + 532 + 496 + 2 * 160 * 120) / 2 cycles, over a 2152.6-cycle line.
         let med = t.total_hblanks_for(GpuTiming::Mednafen);
         let want =
-            (4095.0 * 10.0 + (2.0 + 532.0 + 496.0 + 38_400.0) / 2.0) / mednafen::HBLANK_CPU_CYCLES;
+            (4096.0 * 10.0 + (2.0 + 532.0 + 496.0 + 38_400.0) / 2.0) / mednafen::HBLANK_CPU_CYCLES;
         assert!((f64::from(med) - want).abs() <= 1.0, "{med} vs {want}");
         assert_eq!(t.med.packets(), 1);
     }

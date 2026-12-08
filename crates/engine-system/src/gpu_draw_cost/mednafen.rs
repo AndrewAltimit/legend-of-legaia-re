@@ -12,10 +12,14 @@
 //! (`med_ot_cost`) runs the same rules over a retail table and matches the
 //! ring entry mednafen records on GPU-bound passes.
 //!
+//! The bucket words are nodes of the list themselves, each an empty one a
+//! packet links behind, so every bucket costs its header whatever it holds:
+//! `4096` empty nodes beside the packets in a battle table.
+//!
 //! What the engine cannot hand over: retail's own bucket order (the texture
 //! cache below runs in draw order) and the empty buckets' interleaving (an
 //! empty run lets the budget refill; the per-packet `max` ignores that, which
-//! overprices a table by a few hblanks).
+//! overprices a table by two or three hblanks).
 //!
 //! REF: DrawOTag (the table walk this prices)
 
@@ -272,7 +276,7 @@ pub struct MedTable {
     dma: u64,
     /// Packets placed.
     packets: u32,
-    /// The table's bucket count (empty nodes are what the packets leave).
+    /// The table's bucket count, an empty node each.
     ot_len: u32,
     pub cache: TexCache,
 }
@@ -309,18 +313,18 @@ impl MedTable {
         }
     }
 
-    /// The whole wait in CPU cycles: every packet, then every empty bucket.
+    /// The whole wait in CPU cycles: every packet, then every bucket.
     pub fn cycles(&self) -> f64 {
         let mut t = *self;
         t.close();
-        let empty = u64::from(self.ot_len.saturating_sub(self.packets));
+        let empty = u64::from(self.ot_len);
         (t.closed as f64) / 2.0 + (empty * EMPTY_NODE_CYCLES) as f64
     }
 
     /// `(total, dma)` in hblanks on mednafen's line length. The total is
     /// the whole wait, the DMA inside it.
     pub fn hblanks(&self) -> (f64, f64) {
-        let empty = u64::from(self.ot_len.saturating_sub(self.packets));
+        let empty = u64::from(self.ot_len);
         (
             self.cycles() / HBLANK_CPU_CYCLES,
             (self.dma + empty * EMPTY_NODE_CYCLES) as f64 / HBLANK_CPU_CYCLES,
@@ -421,18 +425,18 @@ mod tests {
         assert_eq!(t.load_clut(0x7E00), 256, "an 8-bit palette is 256 entries");
     }
 
-    /// A packet costs the longer of its DMA and its drawing; empty buckets
-    /// their header.
+    /// A packet costs the longer of its DMA and its drawing, and every bucket
+    /// its header.
     #[test]
     fn packets_run_in_series() {
         let mut m = MedTable::new(10);
         m.open_packet(9, 1000);
-        assert_eq!(m.cycles(), 501.0 + 9.0 * 10.0);
+        assert_eq!(m.cycles(), 501.0 + 10.0 * 10.0);
         let mut m = MedTable::new(1);
         m.open_packet(9, 10);
-        assert_eq!(m.cycles(), 24.0);
+        assert_eq!(m.cycles(), 24.0 + 10.0);
         m.add_to_packet(1000);
-        assert_eq!(m.cycles(), 506.0);
+        assert_eq!(m.cycles(), 506.0 + 10.0);
         assert_eq!(MedTable::new(4096).hblanks().0.round(), 19.0);
     }
 }

@@ -435,6 +435,9 @@ impl PlayWindowApp {
             );
         }
         if let Some(c) = gpu_cost.as_mut() {
+            if self.session.host.world.mode == SceneMode::Battle {
+                c.add_battle_clear();
+            }
             super::redraw_gpu_cost::price_screen_prims(c, &screen_prims);
             super::redraw_gpu_cost::price_screen_prims(c, &light_prims);
         }

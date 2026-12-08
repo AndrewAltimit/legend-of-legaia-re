@@ -218,20 +218,27 @@ over the walk in order at the median, `6` at most.
 `legaia_engine_system::gpu_draw_cost` carries the Mednafen price beside the DuckStation one
 ([`gpu_draw_cost/mednafen.rs`](../../crates/engine-system/src/gpu_draw_cost/mednafen.rs)):
 each packet the native window links costs `max(15 + words, units / 2)` cycles, each bucket
-it leaves empty `10`, with the triangle walk, the texture cache (off the meshes' own UVs,
+`10` (its word is an empty node of its own, whatever links behind it), with the triangle walk, the texture cache (off the meshes' own UVs,
 TSB and CBA words) and the CLUT cache as above. Over a retail table's polygons it gives
 the Python price to the hundredth of an hblank (`keikoku_chest_pre` `255.72`,
 `zenoir_summon_mid_cast` `234.85`, polygons only).
 
 Over the engine's own table (the window's frame on the seeded state, `retail-compare
 --images` with `LEGAIA_DIAG_GPU_COST`, whose last column is this price) it lands near the
-entries mednafen's films record on the same states, though the engine links more polygons
-than retail does:
+entries mednafen's films record on the same states, on a few more polygons than retail links:
 
 | State | Mednafen entry (film median) | Engine, Mednafen price | Engine, DuckStation price | Polygons, retail / engine |
 |---|---:|---:|---:|---:|
-| `keikoku_chest_pre` | `271` | `262` | `280` | `1130` / `1776` |
-| `zenoir_summon_mid_cast`, action state `0x35` phase `3` | `241` | `248` | `277` | `676` / `1305` |
+| `keikoku_chest_pre` | `271` | `266` | `263` | `1130` / `1193` |
+| `zenoir_summon_mid_cast`, action state `0x35` phase `3` | `241` | `264` | `265` | `676` / `793` |
+
+A quad reaches the pricer as two triangles, which it joins by their corners' indices or, in a posed mesh that gives each
+triangle its own, by position; a double-sided pair's copy that the fragment stage drops links nothing. Every battle
+table also opens on a black `320 x 228` tile in the farthest bucket (`60000000`, in each of the library's Mednafen
+battle states), `17` hblanks on either GPU's rules, which the host clears to and the pricer adds
+(`TableCost::add_battle_clear`). Over `player_steal_skeleton_pre`'s string the price reads `385` to `420` against
+the film's `398` to `410`, and `488` to `503` against `511` to `521` under two afterimages.
+
 `WorldToggles::gpu_cost_timing` (`LEGAIA_GPU_COST_TIMING=mednafen`) hands that figure to the
 GPU-cost frame steps in place of DuckStation's, and `WorldToggles::field_gpu_cost_step`
 (`LEGAIA_FIELD_GPU_COST=1`) gives the field the same `max(cpu, gpu of the previous table)`

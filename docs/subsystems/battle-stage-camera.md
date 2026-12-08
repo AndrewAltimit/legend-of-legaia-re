@@ -4182,17 +4182,13 @@ frame the native window drew last (`legaia_engine_system::gpu_draw_cost`,
 (`Renderer::set_keep_cpu_meshes`), projects every textured and untextured draw through its own
 view-projection, links a mesh's split quads back as one quad packet, leaves out the faces the
 draw's NCLIP word culls and corners on or behind the eye, and adds the screen primitives as
-quad packets. The text and sprite overlays are not priced. `LEGAIA_DIAG_GPU_COST=<csv>` logs
+quad packets and the black tile a battle table opens on. The text and sprite overlays are not priced. `LEGAIA_DIAG_GPU_COST=<csv>` logs
 the priced frame a tick, whether or not the step reads it.
 
-On Zenoir from the Gobu Gobu opener the engine's frame reads retail's table close in time
-(action states `0x29` to `0x35`: `357` against `347`, `227` against `232`, `161` against `157`,
-`280` against `285` hblanks of draw, PCSX-Redux `--gpu-cost`) but links half again as many
-polygons (`1377` against `828` in the module band). Against mednafen's model of the same arm in
-nine mid-summon states the engine reads a median `7%` over (tenth to ninetieth percentile `-3%`
-to `+26%`). The excess is geometry retail never links: under the summon flash `0x34`
-mednafen's table holds about `50` polygons (Gizam, Swordie) and the engine's `626`, the stage
-and the bodies drawn under the white. A light arm that retail's GPU holds just under `0xF1` (Theeder's arms 1 and 2 at
+Against the table each Mednafen state holds, priced on Mednafen's rules, the engine's frame reads `-3%` to `+12%` in
+the module band `0x35` (Zenoir `264` hblanks against `252`, on `793` packets against `764`; Horn `534` against `551`).
+In the close-up (`0x33`, `0x34`) it reads `12%` to `66%` over. The excess is geometry retail never links: the stage
+and the bodies the engine draws under the white flash (Swordie, `1096` packets against `580`). A light arm that retail's GPU holds just under `0xF1` (Theeder's arms 1 and 2 at
 `228`, Gizam's at `218`, Nighto's at `220`) the engine prices at `242` to `246`, one step up.
 
 Measured as films (`scripts/ci/film-sets/`, engine side only, each film plain and with the
