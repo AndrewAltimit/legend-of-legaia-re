@@ -36,20 +36,12 @@ how = "Mask the figure's box, (54, 18) 42 x 68."
 evidence = "name_input_ui's record-0 ordering table drawn under the console rule with gpu_interp's truncated q12 gradients reproduces retail's frame to the pixel (exact planes leave 11 pixels): the law gpu_interp states matches the capture on retail's own packets; each of the engine's differing pixels in the box is drawn last by one of those packets (G3 0x30 and G4 0x38, corner colours such as 0x385068 / 0x507090), and none is a texture."
 
 [[cause]]
-id = "slot-payline-line-raster"
-kind = "engine-gap"
+id = "slot-cabinet-g4-diagonal"
+kind = "other-emulator"
 method = "mask"
-what = "The slot machine's five paylines are GP0 0x43 lines (FUN_801D3380, both endpoints RTPS-projected), which the GPU steps a pixel a column; the port draws each as a one-pixel-thick flat quad along the float segment (slot_paylines::payline_screen_prims_at), so its pixels take other rows than retail's along the slope and the semi-transparent blend lands on other pixels."
-how = "A computed region on the 640-wide display: the Bresenham path between each segment's floored endpoints (the five segments of the table DAT_801D3680 at z = -768 through the captured GTE mapping, docs/subsystems/minigame-slot-machine.md#the-projection), one row either side. Claimed before slot-reel-face-texel-columns."
-evidence = "The green dotted strokes of the 640-wide diff of minigame_slot_machine_retail_reels lie on the five segments and nowhere else outside the reels; the band holds about 2.0k of the still's 19.9k differing pixels."
-
-[[cause]]
-id = "slot-reel-face-texel-columns"
-kind = "engine-gap"
-method = "mask"
-what = "The slot machine's reel faces (FUN_801D0FA8, POLY_GT4 0x3C, the symbol pages stretched across the 640-wide display) read other texel columns and rows than retail at the face seams and inside the symbols: the art stands a texel off in places along each row."
-how = "Mask the three reel windows of the 640-wide display: 118,52,97,140; 221,52,98,140; 324,52,97,140, less what slot-payline-line-raster holds."
-evidence = "Inside the windows most differing pixels are past one 5-bit step with retail's colour on a neighbouring engine pixel (the still's moved share), the symbol shapes shifted a column, not recoloured; the face seams' rows also differ. The windows hold about 11k of the reels still's 19.9k differing pixels."
+what = "The slot machine's cabinet side strips, POLY_G4 0x38 packets (the reels state's table, packets 25 and 30: (470,166)-(487,115) and (38,63)-(22,115)), take a colour one 5-bit step off retail's at the pixels beside their split diagonal v1-v2. The port draws the cabinet as the TMD's two triangles each, every edge pixel lit once by the fill rule; PCSX-Redux draws a G4 as its two halves, the second first and the first over it, each by its own truncated walk (drawPolyShade4 in soft.cc), so the first half takes a pixel the exact edge gives the second."
+how = "A computed region on the 640-wide display: the pixels the state's own ordering table (ot-soft over minigame_slot_machine_retail_reels, record 0) last drew with a 0x38 packet, within one pixel of that packet's v1-v2 segment."
+evidence = "ot-soft reproduces the reels still to the pixel. Each of the 15 differing pixels of the three slot stills (the same 15 on each) is owned by packet 25 or 30 and lies on the pixel column left of the v1-v2 diagonal; each differs by one 5-bit step, retail's from the half the emulator's walk paints last. The console's split is not captured in the corpus."
 
 [[cause]]
 id = "chitei2-dome-shade"
