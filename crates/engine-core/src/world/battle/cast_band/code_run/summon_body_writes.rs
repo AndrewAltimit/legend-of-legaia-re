@@ -780,9 +780,7 @@ impl World {
         phase_in: u8,
         passed: bool,
     ) {
-        use legaia_engine_cast::cast_module_camera::{
-            MULE_BACKDROP_FOLLOW_ARM, mule_backdrop_origin,
-        };
+        use legaia_engine_cast::cast_module_camera::MULE_BACKDROP_FOLLOW_ARM;
         if phase_in == 0 {
             self.casting.module_mule_backdrop_follow = false;
             return;
@@ -790,6 +788,16 @@ impl World {
         if phase_in == MULE_BACKDROP_FOLLOW_ARM && passed {
             self.casting.module_mule_backdrop_follow = true;
         }
+        self.store_mule_backdrop_origin();
+    }
+
+    /// The follow's two stores off the camera globals as they stand. The tail
+    /// runs behind the arm's own camera adds, so a pass stores the origin of the
+    /// camera it leaves: `World::module_pass` runs this once its last tick has
+    /// nudged the camera. Off the tick before, the wash stood a texel short on
+    /// two passes in three of arm 16's truck.
+    pub(in crate::world::battle) fn store_mule_backdrop_origin(&mut self) {
+        use legaia_engine_cast::cast_module_camera::mule_backdrop_origin;
         if !self.casting.module_mule_backdrop_follow {
             return;
         }

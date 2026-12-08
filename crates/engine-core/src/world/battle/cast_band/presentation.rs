@@ -174,7 +174,12 @@ impl World {
             }
             self.fire_arm_calls(&pres, entry, body, phase_in, phase_out, finished);
         }
-        self.casting.finish_cast_wash_tick();
+        let rest = if phase_out != phase_in || finished {
+            self.casting.module_cam.countdown.1
+        } else {
+            0
+        };
+        self.casting.finish_cast_wash_tick(rest);
     }
 
     /// One arm's calls for this tick ([`Self::fire_cast_presentation`]).

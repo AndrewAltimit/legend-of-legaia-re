@@ -2726,6 +2726,7 @@ impl World {
             1
         };
         let mut live = false;
+        let phase_in = self.casting.module_phase;
         for i in 0..delta {
             let phase = self.casting.module_phase;
             self.casting.module_pass_repeat = i != 0;
@@ -2753,6 +2754,11 @@ impl World {
                 }
                 break;
             }
+        }
+        // A pass that hands over has armed its shot, which lands in the walker
+        // behind the module: it keeps the origin its own tick stored.
+        if live && self.casting.module_phase == phase_in {
+            self.store_mule_backdrop_origin();
         }
         live
     }
