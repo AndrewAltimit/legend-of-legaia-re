@@ -643,7 +643,13 @@ impl World {
                 _ => cost,
             };
             let cost = if seek_held {
-                cost.max(cost_of_step(3))
+                // The frame's own length, hold and all. The driver clamps the
+                // entry it stores to `0x2BC` but steps off the raw duration
+                // (`0x800170F8..0x80017154`): the pass behind the hold runs at
+                // `4`, the fifteen behind that at the clamp's `3`.
+                let span =
+                    u32::from(held) * legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC;
+                cost.saturating_add(u16::try_from(span).unwrap_or(u16::MAX))
             } else {
                 cost
             };
@@ -4429,8 +4435,8 @@ mod tests {
         assert_eq!(w.battle.frame_clock.span_extra, 0);
     }
 
-    /// A seek arm held past one ordinary seek stores a step-`3` entry on the
-    /// summon band and nowhere else; a hold inside one stores nothing dear.
+    /// A seek arm held past one ordinary seek loads its frame on the summon
+    /// band and nowhere else; a hold inside one stores nothing dear.
     #[test]
     fn a_long_seek_hold_loads_the_summon_frame_it_ends_on() {
         use legaia_engine_battle_loop::frame_clock::SEEK_HOLD_FREE_VSYNCS;
@@ -4441,12 +4447,15 @@ mod tests {
             w.casting.drive_held_vsyncs = held;
             w.push_frame_cost(None);
             assert_eq!(w.casting.drive_held_vsyncs, 0, "the hold is spent");
-            w.battle.frame_cost_step
+            let first = w.battle.frame_cost_step;
+            w.push_frame_cost(None);
+            (first, w.battle.frame_cost_step)
         };
-        assert_eq!(pass(0x35, 0), 1);
-        assert_eq!(pass(0x35, SEEK_HOLD_FREE_VSYNCS), 1);
-        assert_eq!(pass(0x35, SEEK_HOLD_FREE_VSYNCS + 1), 3);
-        assert_eq!(pass(0x36, 9), 3);
+        assert_eq!(pass(0x35, 0), (1, 1));
+        assert_eq!(pass(0x35, SEEK_HOLD_FREE_VSYNCS), (1, 1));
+        // The raw duration's step once, then the stored clamp's.
+        assert_eq!(pass(0x35, SEEK_HOLD_FREE_VSYNCS + 1), (4, 3));
+        assert_eq!(pass(0x36, 9), (4, 3));
         // A capture cast's hold keeps its frame's cost.
         assert_eq!(pass(0x70, 9), pass(0x70, 0));
     }

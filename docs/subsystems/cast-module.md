@@ -7248,13 +7248,11 @@ step `3`: `nighto_summon_mid_cast` and `theeder_summon_mid_cast` read both, fram
 `25.6`, the stage dropped `9` to `15` vsyncs past the module's arm 1 where retail drops it `-1` to `9` past it
 (Orb, Theeder, Nighto, Swordie); on the seeking drive it drops `-1` to `5` past. What is left is the frame step under
 the flash `0x34`, which the port prices at `2` on Theeder and `3` on Nighto where the recordings run `3` and `2`.
-A state saved past the stage keeps the drop in its pacer ring, as the `700` of the pass blocked in `CdlSetloc`:
-`zenoir_summon_mid_cast` ran four passes of the band ahead of it, where the port runs two on the seeking drive and ran seven
-on PCSX-Redux's, and leaves the arm with the word at `112` (`116`, `106`). Its still's camera scores lower all the same
-(`.980`). The passes ahead of the hold run at step `2` and those behind it at `3`, and the state stands `23` vsyncs into the glide:
-`1`, `4` or `7` passes reach `23` exactly. Seven passes were three too many, and the six vsyncs they cost are two whole step-`3` passes.
-Two passes land on `25`. `nova_summon_mid_cast` leaves arm 1 after `4` vsyncs as its state did; the replay samples arm 2 on its first pass,
-where the state stands `21` vsyncs into it, and arm 2 pushes TR z all the while (`.997`).
+A state saved past the stage keeps the drop in its pacer ring, as the `700` of the pass blocked in `CdlSetloc`, and
+the ring with the band's word names every pass since the band opened: the opening pass drains nothing, each later one
+its step, and the pass behind the hold runs at `4` ([the hold's frame](battle-stage-camera.md)).
+`zenoir_summon_mid_cast` spent its `23` vsyncs as `1 + 2 + 2 + 2`, `4`, `4 x 3`, `nova` its `25` as `3 x 1`, `4`, `6 x 3` and
+`mushura` its `22` as `1 + 2`, `4`, `5 x 3`.
 A turn pick's two slots from a voice file take `70` vsyncs the same way (`party_battle_gobu_gobu`), and the
 port takes them so with the load pauses kept; with them skipped it keeps PCSX-Redux's `64`.
 
