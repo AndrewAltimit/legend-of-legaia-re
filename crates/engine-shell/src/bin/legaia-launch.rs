@@ -78,6 +78,9 @@ fn report(msg: &str) {
 fn report(msg: &str) {
     use std::io::IsTerminal;
     eprintln!("{msg}");
+    // rfd is a desktop dependency; this program is never built into the
+    // Android app, but the crate still checks for that target.
+    #[cfg(not(target_os = "android"))]
     if !std::io::stderr().is_terminal() {
         let _ = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Error)
@@ -86,6 +89,8 @@ fn report(msg: &str) {
             .set_buttons(rfd::MessageButtons::Ok)
             .show();
     }
+    #[cfg(target_os = "android")]
+    let _ = std::io::stderr().is_terminal();
 }
 
 /// What the player reads when the engine program cannot be started at all.
