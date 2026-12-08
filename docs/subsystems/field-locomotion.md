@@ -440,6 +440,8 @@ Some walk-on records carry no story gate, and the collision grid is what keeps t
 
 The platform the lift serves has no other way out on foot, so a ride before `0x1D7` would strand the party behind the upper doorway's wall. A player cannot take it: the footprint stops them short of the band from every side. A test of the centre alone does not hold the line `x = 15232`, where the wall read takes column `118` (open) and the walk-on compare (`x >> 7`) already takes tile `119`. Disc-gated: `engine-shell/tests/station_lift_gate_disc.rs`.
 
+`legaia-engine --no-edge-collision` walks that centre test, and it does let a player ride early: held up and right from the lift room's west edge (`x = 15104`, `z = 14720`), the walk slides onto `P2[17]` in either direction decode, and the ride sets the party down on the upper platform at `(15168, 11072)` with `0x1D7` still clear. The platform's door leads to a room at tiles `(40..=54, 100..=104)`. Flooded on the footprint, that room and the platform join nothing else; flooded on the centre test, the room's walls leak into the rest of the map, so such a player walks out through a seam the footprint closes rather than staying stranded.
+
 ### Actor probes (`FUN_801cfc40`)
 
 Before the wall probes, `FUN_801cfe4c` makes three calls to `FUN_801cfc40` with the pairs of the **sibling table `DAT_801f21b4`** (same stride and application; the fourth pair is unread here too). The actor sweep is wider than the wall edge - **64 ahead in the positive directions / 63 in the negative, spread +-32 laterally** - because actors block with a body box:

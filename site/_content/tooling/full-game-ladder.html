@@ -387,7 +387,7 @@
       <tr><td><code>LEGAIA_FGL_PAD_PROPS=0</code> / <code>_NO_SHORTCUTS=1</code></td><td>Places the player beside examined and touched props instead of walking there / refuses every placement.</td></tr>
       <tr><td><code>LEGAIA_FGL_SKIP_OPENING=1</code></td><td>Presses through the opening; the gate takes the intro hand-off on the first Cross, standing in for the hosts' held Select.</td></tr>
       <tr><td><code>LEGAIA_FGL_LEAD_IN_HEAL=0</code></td><td>Leaves out the heal before the walk to a boss door.</td></tr>
-      <tr><td><code>LEGAIA_FGL_EDGE_PROBES=1</code></td><td>Arms the three-point wall footprint players walk with. Off, the hand's step tests its centre alone, and it can walk a line no player can; on, a few of its approaches stall, so it is a probe.</td></tr>
+      <tr><td><code>LEGAIA_FGL_EDGE_PROBES=0</code></td><td>Walks the hand's step on the centre test instead of the three-point wall footprint players walk with, which lets it walk a line no player can: a probe.</td></tr>
       <tr><td><code>LEGAIA_FGL_SOLID_NPCS=0</code></td><td>Lets the pad tier walk through NPC bodies. The default keeps them solid, as both play hosts do; a run with them off is a probe, not the measured configuration.</td></tr>
       <tr><td><code>LEGAIA_FGL_CHECKPOINT_DIR=&lt;dir&gt;</code></td><td>Part C keeps its own save at each milestone (disc-derived state: keep it under <code>target/</code>).</td></tr>
       <tr><td><code>LEGAIA_FGL_CONTINUOUS_FROM</code> / <code>_RESUME</code> / <code>_UNTIL=&lt;id&gt;</code></td><td>Start part C from a later anchor, resume it from a kept checkpoint, or stop it at a milestone - probes for one stretch, none of which assert the baseline.</td></tr>
