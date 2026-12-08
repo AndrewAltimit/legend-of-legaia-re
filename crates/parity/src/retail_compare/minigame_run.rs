@@ -158,6 +158,9 @@ pub struct RetailMinigame {
     /// press (score, latch or miss non-zero), when the dance is the overlay
     /// resident.
     pub dance_song: Option<(u32, bool)>,
+    /// The pond swell's angle in the displayed frame, when the fishing overlay
+    /// is resident ([`displayed_fishing_swell`]).
+    pub fishing_swell: Option<i32>,
     /// The fishing exchange's words, when the fishing overlay is resident.
     pub fishing_exchange: Option<FishingExchangeWords>,
     /// The slot machine's cash-out picker cursor, when its overlay is
@@ -201,6 +204,20 @@ fn baka_lineup(ram: &[u8]) -> Option<[(usize, i32); 3]> {
         }
     }
     Some([out[0]?, out[1]?, out[2]?])
+}
+
+/// The pond swell's angle accumulator (`FUN_801D03B0`, `0x801D9118`).
+const FISHING_SWELL_ANGLE: u32 = 0x801D_9118;
+
+/// The angle the displayed frame's water stood on. The routine stores the
+/// rungs of the angle it finds and then steps it by `DAT_1F800393 << 4`, so
+/// the RAM's newest pass used one step less than the word, and the displayed
+/// pass the display lag's steps less again.
+fn displayed_fishing_swell(ram: &[u8]) -> i32 {
+    use crate::retail_compare_battle::{DISPLAY_LAG_PASSES, display_lag_vsyncs};
+    let lag = i32::from(display_lag_vsyncs(ram));
+    let vsyncs = lag + lag / i32::from(DISPLAY_LAG_PASSES);
+    game_anchors::u32_at(ram, FISHING_SWELL_ANGLE) as i32 - (vsyncs << 4)
 }
 
 /// The fishing prize exchange's words a capture on one of its screens holds.
@@ -426,6 +443,8 @@ impl RetailMinigame {
             },
             slot_lcg: game_anchors::u32_at(ram, SLOT_LCG),
             slot_anim: game_anchors::u32_at(ram, SLOT_LCG + 0x1C),
+            fishing_swell: (minigame == Some(MinigameSubId::Fishing))
+                .then(|| displayed_fishing_swell(ram)),
             fishing_exchange: (minigame == Some(MinigameSubId::Fishing)).then(|| {
                 FishingExchangeWords {
                     list_cursor: game_anchors::u32_at(ram, FISHING_LIST_CURSOR),
@@ -636,7 +655,8 @@ impl RetailMinigame {
 
 /// Whether the engine's session stands at the phase the capture holds.
 fn at_captured_phase(world: &legaia_engine_core::world::World, mg: &RetailMinigame) -> bool {
-    use legaia_engine_minigames::muscle_ringside::FirstVisitArm;
+    use legaia_engine_minigames::muscle_dome::HUB_FADE_STEP_SLOW;
+    use legaia_engine_minigames::muscle_ringside::{FirstVisitArm, HUB_FRAME_STEP};
     let m = &world.minigames;
     match (mg.minigame(), mg.phase) {
         (Some(MinigameSubId::SlotMachine), _) => {
@@ -700,6 +720,12 @@ fn at_captured_phase(world: &legaia_engine_core::world::World, mg: &RetailMiniga
                 })
         }
         (Some(MinigameSubId::MuscleDome), Some((arm, count))) => {
+            // A card's fade level moves every game frame, and the frame on
+            // screen is the display lag's passes behind the RAM's.
+            let shown = count as i32
+                - i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES)
+                    * i32::from(HUB_FRAME_STEP)
+                    * HUB_FADE_STEP_SLOW;
             world.mode == SceneMode::MuscleDome
                 && m.muscle_hub
                     .first_visit
@@ -709,9 +735,9 @@ fn at_captured_phase(world: &legaia_engine_core::world::World, mg: &RetailMiniga
                         1 => h.arm() == FirstVisitArm::IntroHold && h.counter() >= count as i32,
                         2 => h.arm() == FirstVisitArm::IntroOut,
                         3 => h.arm() == FirstVisitArm::TitleZoom,
-                        4 => h.arm() == FirstVisitArm::CardIn && h.counter() >= count as i32,
+                        4 => h.arm() == FirstVisitArm::CardIn && h.counter() >= shown,
                         5 => h.arm() == FirstVisitArm::CardHold && h.hold() <= mg.phase2 as i32,
-                        _ => h.arm() == FirstVisitArm::RoundIn && h.counter() >= count as i32,
+                        _ => h.arm() == FirstVisitArm::RoundIn && h.counter() >= shown,
                     })
         }
         _ => false,
@@ -1217,6 +1243,10 @@ pub(super) fn run_minigame(
             })
             .into_iter()
             .collect();
+        // The pond's water is a clock of the frames since the venue opened.
+        if let Some(angle) = mg.fishing_swell {
+            seats.push(("LEGAIA_DIAG_FISHING_SWELL", angle.to_string()));
+        }
         // The hall's animated props: their clip cursors are a clock of the
         // hall's game frames too.
         let props: Vec<(u8, i16)> = mg.dance_props.iter().flatten().copied().collect();
@@ -1294,6 +1324,7 @@ mod tests {
             dance_markers: Default::default(),
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
+            fishing_swell: None,
             fishing_exchange: None,
             slot_cursor: 0,
             slot_lcg: 0,
@@ -1326,6 +1357,7 @@ mod tests {
             dance_markers: Default::default(),
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
+            fishing_swell: None,
             fishing_exchange: None,
             slot_cursor: 0,
             slot_lcg: 0,
@@ -1349,6 +1381,7 @@ mod tests {
             dance_markers: Default::default(),
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
+            fishing_swell: None,
             fishing_exchange: None,
             slot_cursor: 0,
             slot_lcg: 0,
@@ -1432,6 +1465,7 @@ mod tests {
             dance_markers: Default::default(),
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
+            fishing_swell: None,
             fishing_exchange: Some(words),
             slot_cursor: 0,
             slot_lcg: 0,
@@ -1467,6 +1501,7 @@ mod tests {
         assert_eq!(fishing_exchange_presses(0x78, &words).len(), 6);
         // The help pages and the tackle list, through rows 1 and 2.
         let hub = |state, hub_cursor, tackle_cursor| RetailMinigame {
+            fishing_swell: None,
             fishing_exchange: Some(FishingExchangeWords {
                 hub_cursor,
                 tackle_cursor,

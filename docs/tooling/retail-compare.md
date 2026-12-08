@@ -4795,7 +4795,10 @@ The engine's is the frame the stream word `DAT_801CAD90` names, through
 on screen (`3` frames at most, the best taken and named in the detail). A tie
 on `within` goes to the smaller `mae`: on a low-detail fade every candidate
 scores `1.000`, and the earliest of them is a step of the fade brighter than
-the frame retail showed (`movie_mv2_t900_retail`).
+the frame retail showed (`movie_mv2_t900_retail`). A PCSX-Redux capture is decoded
+with that emulator's MDEC arithmetic (`psx_mdec::set_pcsx_arithmetic`: a fixed-point
+AAN transform, the pixel rounded once), and both movie stills then match it on
+every 24-bit byte.
 [`autorun_movie_state.lua`](../../scripts/pcsx-redux/autorun_movie_state.lua) makes
 these states with op `4C E2`'s two stores.
 
@@ -4829,6 +4832,9 @@ builds stands on retail's symbols, and the frame needs no seat. It reads `1.000`
   departure scene the mode-24 init backed up (`_DAT_8007BAC4`). State `0xB`, the
   fade in front of it, still shows what stood before: `minigame_fishing_retail_ready`
   is parked there on the rod and water of an earlier cast, and stays unseeded.
+  The pond's swell is a clock of the frames since the venue opened, so the child
+  takes its angle (`LEGAIA_DIAG_FISHING_SWELL`): `0x801D9118` less three passes'
+  steps, the display lag's two and the one `FUN_801D03B0` adds after it stores.
 - **The fishing hub's screens**: the help pages (`0x65` / `0x66`, hub row 1),
   the tackle list (`0x6E`, row 2) and the prize exchange's list, quantity
   picker and confirm (`0x78..=0x7A`, row 3), read off the hub menu's cursor
