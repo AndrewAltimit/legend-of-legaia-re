@@ -453,6 +453,9 @@ pub struct ModuleCamState {
     /// word was still at most `0xC0` as the pass opened), so the frame's
     /// ribbons stand for every tick of it.
     pub ring_widening: bool,
+    /// PROT 0931's wash pulse on its way up: the module word `0x801F9604`,
+    /// which arm 5's pass clears ([`jedo_wash_pulse`]).
+    pub jedo_pulse_rising: bool,
 }
 
 /// `FUN_801D5854(7, 6)` out of a module arm: the action SM's own case-6

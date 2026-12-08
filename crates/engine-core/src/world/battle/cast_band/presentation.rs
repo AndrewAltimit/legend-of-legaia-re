@@ -530,7 +530,14 @@ impl World {
                     field,
                     store: Some(WashStore::Add(d)),
                     ..
-                } if each => {
+                } if each
+                    // PROT 0931's epilogue walks the alpha both ways on a
+                    // module word (`World::pulse_jedo_wash`).
+                    && !(entry == 931
+                        && field == 0x27A
+                        && legaia_engine_cast::cast_module_camera::JEDO_PULSE_PHASES
+                            .contains(&phase_out)) =>
+                {
                     let bound = sites.iter().find_map(|c| match c.call {
                         PresentationCall::WashField {
                             field: f,

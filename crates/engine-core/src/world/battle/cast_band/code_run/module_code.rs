@@ -6,6 +6,26 @@ use super::*;
 /// The Spikefish flute's band entry (spell `0x97`).
 const SPIKEFISH_ENTRY: u32 = 925;
 
+/// The modules that drop the backdrop outright as they raise the stage byte
+/// `ctx[+0x278]` to `2` or `3`: beside that store each puts `0x1000` into both
+/// backdrop records' cue weight `+0x78` (`ctx[+0x106C]` / `ctx[+0x1070]`), so
+/// the pair is gone on that very frame. The byte alone only raises the
+/// ceiling the ambient pass ramps the weight to, `step << 6` a pass, and the
+/// sky stood behind Holy Orb's and Plasma Storm's first frames for five
+/// passes.
+///
+/// | Module | Stage byte | Weights |
+/// |---|---|---|
+/// | 0909 Viguro | `0x801F6BA0` | `0x801F6BB8..0x801F6BBC` |
+/// | 0911 Orb | `0x801F775C` | `0x801F7774..0x801F7778` |
+/// | 0912 Freed | `0x801F7D5C` | `0x801F7D74..0x801F7D7C` |
+/// | 0931 Jedo | `0x801F6B50` | `0x801F6B64..0x801F6B70` |
+/// | 0966 Evil Seru Magic | `0x801F7088` | `0x801F709C..0x801F70A8` |
+///
+/// PROT 0927, 0933, 0934, 0951, 0960 and 0965 make the same pair of stores,
+/// carried with their other writes.
+const STAGE_DROPPING_MODULES: [u32; 5] = [909, 911, 912, 931, 966];
+
 /// The player-Seru modules whose `0xFF` arm clears the creature's
 /// `+0x21B` / `+0x176` (Theeder, Gizam, Nighto, Zenoir, Swordie, Orb, Freed,
 /// Nova). PROT 0903 and 0905 have no such store, and 0909's clear sits in
@@ -3228,6 +3248,7 @@ impl World {
                 .push(legaia_engine_battle::battle_events::BattleEvent::BattleEnd { cause });
             self.begin_battle_end_sequence();
         }
+        let stage_before = self.casting.module_ctx_278;
         self.casting.module_ctx_278 = ctx.ctx_278;
         self.casting.module_ring_angle = ctx.ctx_6d8;
         self.casting.module_phase = ctx.phase;
@@ -3267,6 +3288,16 @@ impl World {
             ctx.phase,
             run.tick_ported && !run.busy,
         );
+        if entry == 931 {
+            self.pulse_jedo_wash(phase_in, ctx.phase);
+        }
+        if STAGE_DROPPING_MODULES.contains(&entry)
+            && stage_before < 2
+            && self.casting.module_ctx_278 >= 2
+        {
+            self.battle.backdrop_cue =
+                legaia_engine_battle_vm::battle_ground_grid::BACKDROP_CUE_FULL;
+        }
         // PROT 0955's Void Accessories composes its line at run time, the
         // strip's `0xC2`-escape template or the module's `Nothing happened.`
         // (`0x801F6F94`, `0x801F7048`); the decoder sees both sites.

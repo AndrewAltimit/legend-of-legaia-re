@@ -327,6 +327,37 @@ impl World {
         }
     }
 
+    /// PROT 0931's tick epilogue on the wash
+    /// ([`legaia_engine_cast::cast_module_camera::jedo_wash_pulse`]), behind
+    /// the arm and its presentation stores: once a pass, on the tick that
+    /// hands over or the pass's last.
+    pub(in crate::world::battle::cast_band) fn pulse_jedo_wash(
+        &mut self,
+        phase_in: u8,
+        phase_out: u8,
+    ) {
+        use legaia_engine_cast::cast_module_camera::{JEDO_PULSE_PHASES, jedo_wash_pulse};
+        let passed = phase_out != phase_in;
+        if !(passed || self.casting.module_cam.countdown.1 == 0)
+            || !JEDO_PULSE_PHASES.contains(&phase_out)
+        {
+            return;
+        }
+        if passed && phase_in == 5 {
+            // Arm 5's pass: full alpha, the walk turned down
+            // (`0x801F70DC..0x801F70E8`).
+            self.casting.module_pres.wash.alpha = 0x80;
+            self.casting.module_cam.jedo_pulse_rising = false;
+        }
+        let (alpha, rising) = jedo_wash_pulse(
+            self.casting.module_pres.wash.alpha,
+            self.casting.module_cam.jedo_pulse_rising,
+            self.module_frame_step(),
+        );
+        self.casting.module_pres.wash.alpha = alpha;
+        self.casting.module_cam.jedo_pulse_rising = rising;
+    }
+
     /// PROT 0931 (Jedo)'s stores on the row and the creature, outside its
     /// director.
     ///

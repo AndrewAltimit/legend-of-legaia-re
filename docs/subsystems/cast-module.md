@@ -8067,6 +8067,25 @@ lists run that render tail as the field's ambient parts do
 (`World::queue_battle_part_scrolls` queues the recolour, `apply_battle_vram_moves`
 lands it on the battle VRAM).
 
+<a id="jedos-wash-pulses"></a>
+
+**Jedo's wash pulses.** PROT 0931's tick epilogue (`0x801F89F4..0x801F8AA8`) walks the band
+wash's alpha by the frame step on every pass whose phase stands in `6..=0x16`, down from
+`0x80` to `0x60` and back, the direction in the module word `0x801F9604` that arm 5's pass
+clears. It stands where the last of those passes left it: a retail RAM image of each of arms
+23 to 25 holds `0x68`. Without the turn at each end the sky stood up to two 5-bit steps too
+bright, which no block of the picture shows: the `0x9D` film reads `exact` `.992` against
+`.772` with `within` at `.9999` on both. Port: `jedo_wash_pulse`, `World::pulse_jedo_wash`.
+Grade `disassembly` + `capture`.
+
+**A module can drop the backdrop outright.** Raising the stage byte `ctx[+0x278]` to `2` or
+`3` only lifts the ceiling the ambient pass ramps the backdrop's cue weight to
+([the ambient pass](battle-stage-camera.md)). PROT 0909, 0911,
+0912, 0927, 0931, 0933, 0934, 0951, 0960, 0965 and 0966 store the full weight `0x1000` into
+both records' `+0x78` beside it, so the sky is gone on that frame (0911's at
+`0x801F7774..0x801F7778`). Port: `STAGE_DROPPING_MODULES` and the modules' own writes.
+Grade `disassembly` + `capture`.
+
 **Sites behind a module word.** A site can sit on the fall-through of a
 branch on one of the module's own words: PROT 0918's arm 8 ramps the wash
 down only once its countdown `0x801F92E4` (pre-drain) is at or under
