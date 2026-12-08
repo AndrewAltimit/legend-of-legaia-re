@@ -105,6 +105,7 @@ impl LegaiaRuntime {
             // Read fresh at each composition (`rebuild_screen_geom`): it
             // moves after the tick that builds these.
             cast_curtain: 0.0,
+            by_link: self.page_toggles.psx_render,
         };
         // A battle frame's depth-tested screen primitives (the linked trail
         // and streak, the cast ribbons) carry the battle view-projection's

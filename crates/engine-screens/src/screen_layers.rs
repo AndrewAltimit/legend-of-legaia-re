@@ -74,6 +74,31 @@ pub struct HostScreenPrims {
     /// How black a skipped cast's dip is, `0.0..=1.0`
     /// (`CastPace::curtain`).
     pub cast_curtain: f32,
+    /// PSX mode, whose battle draws every mesh primitive at its ordering-table
+    /// link: a battle fade draws at its own entry too ([`link_battle_fade`]).
+    pub by_link: bool,
+}
+
+/// A battle fade deeper than the text's bucket, at its ordering-table entry:
+/// `FUN_80024EE4` links the quad at `ot + 4 * layer`, so retail's walk washes
+/// what stands farther and every primitive linked nearer draws over it
+/// untouched. Cross Beam's subtractive wash is the case: it links at `128`, the
+/// rings and beams at `64` and `63`.
+// REF: FUN_80024EE4
+fn link_battle_fade(prim: ScreenPrim) -> ScreenPrim {
+    match prim {
+        ScreenPrim::Flat(q) if q.ot_index as i32 > i32::from(screen_prim::TEXT_OT_BUCKET) => {
+            let depth = crate::battle_fx::battle_link_depth(q.ot_index);
+            ScreenPrim::Flat(FlatQuad {
+                depth: Some(
+                    screen_prim::CornerDepth::new([depth; 4])
+                        .with_scene_key((q.ot_index * 16) as f32),
+                ),
+                ..q
+            })
+        }
+        other => other,
+    }
 }
 
 /// One frame of the PROT-0900 screen-effect widget family as screen
@@ -183,6 +208,7 @@ pub fn compose_screen_prims(
         world_map_sky,
         pack_mode_world,
         cast_curtain,
+        by_link,
     } = host;
 
     // A run-rules screen (the New Game rules, the Boss Rush intermission or
@@ -287,7 +313,10 @@ pub fn compose_screen_prims(
     // ordering-table id: the summon band's flashes (id `1`) under the HUD,
     // a field warp's fade (id `0`) over it.
     for (rgb, abr, ot) in world.screen_fade_draws() {
-        let p = screen_prim::fade_prim(rgb, abr, ot);
+        let mut p = screen_prim::fade_prim(rgb, abr, ot);
+        if by_link && world.mode == legaia_engine_mode::mode::SceneMode::Battle {
+            p = link_battle_fade(p);
+        }
         let ot = i16::try_from(p.ot_index()).unwrap_or(i16::MAX);
         if screen_prim::push_covers_text(ot) {
             over.push(p);
@@ -453,6 +482,7 @@ mod tests {
             world_map_sky: tag(111),
             pack_mode_world: tag(112),
             cast_curtain: 0.0,
+            by_link: false,
         };
         let (under, over) = compose_screen_prims(&w, &menu, None, host);
         // A readout prim deeper than bucket 0 (the popups' bucket 1) stays
@@ -462,6 +492,17 @@ mod tests {
             tags(&over),
             vec![100, 103, 104, 105, 106, 107, 108, 109, 110]
         );
+    }
+
+    /// A battle fade past the text's bucket sorts into the scene at its entry;
+    /// one in the text's bucket stays over the whole frame.
+    #[test]
+    fn a_deep_battle_fade_links_at_its_entry() {
+        let deep = link_battle_fade(screen_prim::fade_prim(0x00_1313, 2, 128));
+        assert_eq!(deep.scene_key(), Some(2048.0));
+        assert!(!deep.is_backdrop());
+        let near = screen_prim::fade_prim(0xFF_FFFF, 1, 1);
+        assert_eq!(link_battle_fade(near), near);
     }
 
     /// The readout splits at the text bucket: a popup digit (bucket 1)
