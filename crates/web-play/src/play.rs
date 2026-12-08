@@ -35,6 +35,7 @@ use legaia_engine_scene::scene_resources::SceneResources;
 
 mod dynamic_actor_mesh;
 pub(crate) mod exact_actors;
+mod exact_props;
 mod field_mesh;
 mod npc_exports;
 mod placements;

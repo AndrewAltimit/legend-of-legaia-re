@@ -701,6 +701,18 @@ no packet and allocates nothing.
 `LEGAIA_DIAG_FLOAT_ACTORS=1` keeps the window on the `f32` skin as a probe,
 `window.__psxFloatActors = true` the page.
 
+A posed prop (a placed object whose bind names a clip: `town01`'s windmill, a
+house door) is an actor to retail's draw walk too, so in PSX mode both hosts
+pose every one, resting or not, on the GTE's corners: the placement's model
+without its coplanar lift, turned and moved by its actor, through
+`ActorGtePlace::bones_of_model_into`. The window builds the posed mesh through
+`tmd_to_vram_mesh_posed_placed`; the page asks `field_prop_exact_positions`
+(`engine-scene`'s `hybrid_env_positions_posed_placed`, the same two builders
+under one hook), keyed by `field_prop_exact_stamp`, and draws the answer under
+the frame flip alone with no depth lift (`psxPlaced` on the draw). On the host
+pair under `--mode retail` this took `town_walk` from `0.88%` to `0.20%` of
+pixels apart and `menu` from `1.52%` to `0.13%`.
+
 Measured on `town0e_epilogue_mei_closeup` against the packets on the state's
 own ordering tables (`LEGAIA_DIAG_DRAW_TRIS` beside `mednafen-state
 display-list --json`): with the `f32` skin Mei's corners sat about half a

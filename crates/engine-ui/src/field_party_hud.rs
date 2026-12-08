@@ -116,6 +116,14 @@ pub const NO_PROJECTION_STAND_IN: i16 = 0x30;
 /// `a = 0.5` is the same operation.
 pub const PLATE_COLOR: [f32; 4] = [0.0, 0.0, 0.0, 0.5];
 
+/// Whether `s` is one of the readout's plate rects ([`PLATE_COLOR`]): the
+/// mode-0 half-black polygon a PSX-mode host blends by the GPU's 5-bit rule
+/// (the native text shader's half-black arm), which a host compositing a 2D
+/// canvas over its frame cannot do on the canvas.
+pub fn is_plate(s: &crate::SpriteDraw) -> bool {
+    s.color == PLATE_COLOR
+}
+
 /// One member's readout, as the host projects it out of the character record.
 ///
 /// The record fields retail reads are `+0x2A7` (name), `+0x6F8` (the number

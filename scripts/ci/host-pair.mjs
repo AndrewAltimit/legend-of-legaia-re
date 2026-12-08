@@ -185,6 +185,13 @@ SCENES.rules = { scene: 'town01', boot: true, ticks: 1080, every: 10, hold: [[43
   [360, 'R1'], [390, 'Down'], [410, 'Down'], [520, 'R1'], [540, 'Down'], [560, 'Right'],
   [590, 'R1'], [620, 'R1'], [640, 'Cross'], [670, 'Down'], [690, 'Cross'],
   ...every(710, 890, 12, 'Cross'), [900, 'Right'], [912, 'Cross'], [930, 'Start'], [980, 'Start'], [1040, 'Circle']] };
+/* The rules screen's Random tab from a cold boot: the randomizer on, then down its parts to the
+ * last four (spell costs, gear stats, gear owners, weapon skill), each turned on. */
+SCENES.rules_random = { scene: 'town01', boot: true, ticks: 760, every: 20, taps: [
+  [20, 'Cross'], [140, 'Start'], [190, 'Cross'],
+  ...[250, 270, 290, 310, 330].map((t) => [t, 'R1']), [360, 'Cross'],
+  ...Array.from({ length: 13 }, (_, i) => [390 + i * 16, 'Down']),
+  [610, 'Cross'], [630, 'Down'], [650, 'Cross'], [670, 'Down'], [690, 'Cross'], [710, 'Down'], [730, 'Cross']] };
 /* Five accessory slots (a run rule), through the Equip screen and the Status pages: the save is
  * made on the page's rules screen, so each also carries the run's rules to the window. */
 const FIVE_SLOTS = { scene: 'town01', rules: ['R1', 'R1', 'Down', 'Down', 'Down', 'Right', 'Right'],

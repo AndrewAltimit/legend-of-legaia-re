@@ -391,6 +391,19 @@ void main() {
 }
 `;
 
+  /* The field readout's half-black plate in PSX mode: a mode-0 `POLY_F4` of
+   * colour 0, `B >> 1` on 5-bit channels. Source-over at just over one half
+   * keeps a bright odd background's low bits from rounding into the next bin:
+   * the native text shader's HALF_BLACK_ALPHA (`1 -
+   * psx_blend::MODE0_PSX_BLEND_CONSTANT`). */
+  const FS_HALF_BLACK = `#version 300 es
+precision highp float;
+out vec4 o_color;
+void main() {
+  o_color = vec4(0.0, 0.0, 0.0, 0.5015);
+}
+`;
+
   /* Byte layout of `legaia_render_kernels::screen_prim::ScreenVertex`. Pinned on
    * the Rust side by `the_vertex_field_offsets_match_the_layout_hosts_read_as_bytes`
    * so a field reorder fails a test rather than a shader. */
@@ -837,10 +850,40 @@ void main() {
       if (depthWasOn) gl.enable(gl.DEPTH_TEST);
     }
 
+    /* The field readout's plates, `[x, y, w, h]` a rect in surface pixels
+     * (`play_overlay_draws_json`'s `half_black`), blended into the frame. */
+    drawHalfBlack(rects) {
+      const gl = this.gl;
+      if (!this.halfBlackProgram) {
+        this.halfBlackProgram = compileProgramPair(gl, VS_LAYER, FS_HALF_BLACK, 'half black');
+      }
+      const fbH = gl.drawingBufferHeight;
+      gl.bindVertexArray(null);
+      gl.useProgram(this.halfBlackProgram);
+      const depthWasOn = gl.isEnabled(gl.DEPTH_TEST);
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND);
+      gl.blendEquation(gl.FUNC_ADD);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enable(gl.SCISSOR_TEST);
+      for (const [x, y, w, h] of rects) {
+        if (w <= 0 || h <= 0) continue;
+        gl.scissor(x, fbH - y - h, w, h);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      if (depthWasOn) gl.enable(gl.DEPTH_TEST);
+    }
+
     dispose() {
       const gl = this.gl;
       gl.deleteProgram(this.program);
       if (this.fillProgram) gl.deleteProgram(this.fillProgram);
+      if (this.halfBlackProgram) gl.deleteProgram(this.halfBlackProgram);
       if (this.layerProgram) gl.deleteProgram(this.layerProgram);
       if (this.layerTex) gl.deleteTexture(this.layerTex);
       gl.deleteVertexArray(this.vao);

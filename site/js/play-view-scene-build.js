@@ -263,7 +263,11 @@
             }
           }
           this.staticDraws.push(draw);
-          if (animRec) this.animProps.push(animRec);
+          if (animRec) {
+            /* The draw PSX mode places through the GTE (`psxPlaced`). */
+            animRec.draw = draw;
+            this.animProps.push(animRec);
+          }
         }
       };
       const terrainSlots = rt.field_terrain_slots();

@@ -180,6 +180,9 @@
        * pixels that go with it. */
       const fillLast = this._dialogFill;
       this._dialogFill = null;
+      /* The field readout's plates likewise (`half_black`). */
+      const platesLast = this._hudPlates;
+      this._hudPlates = null;
       /* PSX UI is nearest-neighbour: the native wgpu overlay samples the atlas
        * with no filtering, so the integer-scaled tiles butt edge-to-edge. Canvas
        * 2D defaults to bilinear (`imageSmoothingEnabled` true), which bleeds a
@@ -306,6 +309,7 @@
       if (paintedLast && paintKey.every((v, i) => v === paintedLast[i])) {
         this._overlayPainted = paintedLast;
         this._dialogFill = fillLast;
+        this._hudPlates = platesLast;
         return;
       }
       /* A fade: the same quads under another wash. The pixels read back for the
@@ -315,6 +319,7 @@
           && this._washFrom(ctx, held, washJson)) {
         this._overlayPainted = paintKey;
         this._dialogFill = fillLast;
+        this._hudPlates = platesLast;
         return;
       }
       this._washHeld = null;
@@ -335,6 +340,16 @@
       if (shop && shop.open) {
         this._ensureMenuBlitters();
         ctx.clearRect(0, 0, ov.width, ov.height);
+        /* PSX mode hands the readout's half-black plates over apart from the
+         * sprites (`half_black`): blended into the GL frame at 5 bits, under
+         * this canvas (`_drawScreenPrimsOver`). A pass that could not build
+         * paints them here, at the canvas's 8 bits. */
+        this._hudPlates = shop.half_black && shop.half_black.length ? shop.half_black : null;
+        if (this._hudPlates && this._hudPlatesBroken) {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+          for (const [x, y, w, h] of this._hudPlates) ctx.fillRect(x, y, w, h);
+        }
         /* A shop is a menu-overlay session: retail swaps the field overlay
          * out and draws the shop's windows on black (`MenuRuntime::
          * covers_field`), the same backdrop the native window clears to. */

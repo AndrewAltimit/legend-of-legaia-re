@@ -514,11 +514,43 @@
        * contact. A prop resting on frame 0 is left as its uploaded rest pose,
        * and one whose cursor has moved is re-posed - only when the frame
        * actually changed, not once per rendered frame. */
-      if (advance && this.animProps.length) {
+      /* PSX mode poses every prop, resting or not, where the GTE puts its
+       * corners (`field_prop_exact_positions`, the native window's PSX-mode
+       * prop re-pose through the one `ActorGtePlace`): raw world space, drawn
+       * through the frame flip alone (`psxPlaced`). The placement's stamp
+       * keeps the corners while camera, model and pose hold. An empty answer
+       * (no field camera, a scaled prop) poses the prop as below. */
+      const exactProps = this.psxRender && !window.__psxFloatActors
+        && typeof rt.field_prop_exact_positions === 'function';
+      if ((advance || exactProps) && this.animProps.length) {
         const pf = rt.field_placement_frames();
         for (const p of this.animProps) {
           const f = (p.i < pf.length) ? pf[p.i] : -1;
-          if (f < 0 || f === p.lastFrame) continue;
+          if (exactProps && f >= 0) {
+            const stamp = rt.field_prop_exact_stamp(p.i, p.slot, p.anim, f);
+            const key = stamp ? 'x' + stamp : null;
+            let placed = !!key && this.renderer.sceneMeshPositionsKey(p.meshId) === key;
+            if (placed) {
+              this.renderer.keepSceneMeshPositions(p.meshId);
+            } else if (key) {
+              const ex = rt.field_prop_exact_positions(p.i, p.slot, p.anim, f);
+              placed = ex.length > 0;
+              if (placed) this.renderer.updateSceneMeshPositions(p.meshId, ex, key);
+            }
+            if (placed) {
+              if (p.draw) p.draw.psxPlaced = true;
+              if (p.lit && p.litFrame !== f && typeof rt.field_mesh_posed_frame_lit_rgba === 'function') {
+                const flat = rt.field_mesh_posed_frame_lit_rgba(p.slot, p.anim, f, p.lit.rx, p.lit.ry, p.lit.rz);
+                if (flat.length) this.renderer.updateSceneMeshFlat(p.meshId, flat);
+                p.litFrame = f;
+              }
+              /* Back on the f32 pose, the prop is re-posed whatever its frame. */
+              p.lastFrame = -1;
+              continue;
+            }
+          }
+          if (p.draw && p.draw.psxPlaced) p.draw.psxPlaced = false;
+          if (!advance || f < 0 || f === p.lastFrame) continue;
           const posed = rt.field_mesh_posed_frame_positions(p.slot, p.anim, f);
           if (posed.length) {
             this.renderer.updateSceneMeshPositions(p.meshId, posed);
@@ -527,6 +559,7 @@
             if (p.lit && typeof rt.field_mesh_posed_frame_lit_rgba === 'function') {
               const flat = rt.field_mesh_posed_frame_lit_rgba(p.slot, p.anim, f, p.lit.rx, p.lit.ry, p.lit.rz);
               if (flat.length) this.renderer.updateSceneMeshFlat(p.meshId, flat);
+              p.litFrame = f;
             }
             p.lastFrame = f;
           }
@@ -1310,6 +1343,16 @@
       const layers = [this.menuOverlay]
         .filter(c => c && !c.hidden && c.width > 0 && c.height > 0);
       let inGl = false;
+      /* The field readout's half-black plates, the same way (`half_black`). */
+      if (presenting && this._hudPlates && !this._hudPlatesBroken) {
+        try {
+          if (!this._screenPrims) this._screenPrims = new ScreenPrimPass(this.renderer);
+          this._screenPrims.drawHalfBlack(this._hudPlates);
+        } catch (e) {
+          this._hudPlatesBroken = true;
+          try { console.warn('readout plate pass disabled:', e); } catch (_) { /* no console */ }
+        }
+      }
       /* The reading box's fill blends with the frame under it at 5 bits, which
        * a canvas over that frame cannot: it goes in ahead of the 2D layers. */
       if (presenting && this._dialogFill && !this._dialogFillBroken) {

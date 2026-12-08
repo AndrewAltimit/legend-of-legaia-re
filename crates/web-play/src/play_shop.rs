@@ -540,6 +540,22 @@ impl LegaiaRuntime {
         battle.extend(battle_readout);
         battle.extend(post_battle);
 
+        // In PSX mode the readout's plates are not among `sprites` but in
+        // `half_black`, one `[x, y, w, h]` a rect: the page blends them into
+        // the GL frame under the canvas by the GPU's 5-bit mode-0 rule, the
+        // native text shader's half-black arm, as it does the dialogue fill.
+        let half_black: Vec<[i32; 4]> = if self.page_toggles.psx_render {
+            let (plates, rest): (Vec<_>, Vec<_>) = field_hud_sprites
+                .into_iter()
+                .partition(ui::field_party_hud::is_plate);
+            field_hud_sprites = rest;
+            plates
+                .iter()
+                .map(|p| [p.dst.0, p.dst.1, p.dst.2 as i32, p.dst.3 as i32])
+                .collect()
+        } else {
+            Vec::new()
+        };
         // The field HUD leads the sprite array so its plate lands under its
         // own label / numeral cells: within one array the draw order is the
         // vec order, and the two never coexist with the chrome below.
@@ -576,6 +592,8 @@ impl LegaiaRuntime {
             open: bool,
             sprites: Vec<QuadText<'a>>,
             texts: Vec<QuadText<'a>>,
+            #[serde(skip_serializing_if = "Vec::is_empty")]
+            half_black: Vec<[i32; 4]>,
         }
         serde_json::to_string(&OverlayDraws {
             // A shop is a menu-overlay session: the field overlay is swapped
@@ -590,6 +608,7 @@ impl LegaiaRuntime {
             open: true,
             sprites: sprites.iter().map(QuadText::from).collect(),
             texts: texts.iter().map(QuadText::from).collect(),
+            half_black,
         })
         .unwrap_or_else(|_| CLOSED.to_string())
     }
