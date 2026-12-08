@@ -3127,6 +3127,12 @@ module bands alone (`--rand-track`). What is left in the picture is drawing and 
 less forced is what the stream costs. It does not replace the free run: forcing hides a
 wrong draw count from every later pass.
 
+A `--physical` film starts between two passes, and its recording's first row can already
+read the phase that pass moves to. The state's own word therefore stands on an `opening`
+line, which the first pass takes under any key. A sound track leaves a film whose free
+stream already agrees exactly where it was: a forced score under the free one is a fault
+of the track, not of the engine.
+
 ### The one configuration
 
 The score holds only where both sides drew under these settings. The recorder writes what

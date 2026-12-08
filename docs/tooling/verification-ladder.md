@@ -126,6 +126,8 @@ out of the repository. A film's image score moves a little with every engine
 change, so it is reported, not gated: `film-images.py --report` reads a fresh
 run against the committed per-film table
 ([the image table](cast-sequence-oracle.md#the-image-table)).
+Pixels identical to retail's, and the worst moments across the sets, are
+[the strict film score](cast-sequence-oracle.md#the-strict-film-score).
 
 Two channels of a film are ratcheted, because each is discrete. A cast plays
 the cue retail plays, on the same clock, or it does not, so `film-cues.py
