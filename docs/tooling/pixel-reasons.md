@@ -112,7 +112,9 @@ the setting to the engine. Such a film is strict but for that setting, which the
 and the gate never does. A film mask needs the pictures the gate deletes, so it reads a run
 of the same film that kept them (`--frames`): that run must lose what the gate's run loses on
 every pair of the stretch, or the claim is refused. The claim records the region and its
-area, and the check holds it by the gate's per-pair counts as any film claim. The committed figures take in whatever the run measured, so a
+area, and the check holds it by the gate's per-pair counts as any film claim. A region of
+`@parts:DIR` is each pair's footprint of the cast parts a run in `DIR` left out of the draw
+(`LEGAIA_DIAG_CAST_HIDE`): the pixels where the engine's frame changes without them. The committed figures take in whatever the run measured, so a
 filtered run is enough.
 
 Prefer a correction. A mask shows where the pixels are and leaves the why to `evidence`;

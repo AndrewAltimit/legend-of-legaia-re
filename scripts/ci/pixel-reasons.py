@@ -333,7 +333,13 @@ def film_frames(root: Path, report: dict, lo: int, hi: int):
             px16 = np.frombuffer(data, "<u2")[:w * h].reshape(h, w)[:H, :W].astype(np.int32)
             rgb = np.stack([px16 & 31, (px16 >> 5) & 31, (px16 >> 10) & 31], -1)
         eng = np.asarray(Image.open(root / "engine" / f"e_{p['engine_tick']:05d}.png").convert("RGB"))[:H, :W] >> 3
-        yield v, (rgb.astype(np.int32) != eng.astype(np.int32)).any(-1)
+        yield v, p["engine_tick"], (rgb.astype(np.int32) != eng.astype(np.int32)).any(-1)
+
+
+def engine_frame(root: Path, tick: int):
+    import numpy as np
+    from PIL import Image
+    return np.asarray(Image.open(root / "engine" / f"e_{tick:05d}.png").convert("RGB"))[:H, :W] >> 3
 
 
 def claim_films_masked(base: dict, cause: str, films: dict, frames: Path, specs: list[str]) -> None:
@@ -351,7 +357,14 @@ def claim_films_masked(base: dict, cause: str, films: dict, frames: Path, specs:
         rows = stretch(films[f]["report"], lo, hi)
         if stretch(report, lo, hi) != rows:
             sys.exit(f"{f}: the run in {kept} does not lose what --films loses over {lo}..{hi}")
-        if rects.startswith("@"):
+        # `@parts:DIR`: each pair's region is where the engine's frame changes when the
+        # cause's parts are hidden (`DIR`, the same film run with them left out of the draw,
+        # `LEGAIA_DIAG_CAST_HIDE`): the footprint of what draws there.
+        hidden = Path(rects[len("@parts:"):]) / f if rects.startswith("@parts:") else None
+        region = None
+        if hidden is not None:
+            rects = f"@parts:{hidden.parent.name}"
+        elif rects.startswith("@"):
             region = np.load(rects[1:]).astype(bool).reshape(H, W)
             rects = f"@{Path(rects[1:]).name}"
         else:
@@ -359,13 +372,15 @@ def claim_films_masked(base: dict, cause: str, films: dict, frames: Path, specs:
             for r in rects.split(";"):
                 x, y, w, h = (int(v) for v in r.split(","))
                 region[y:y + h, x:x + w] = True
-        inside = left = 0
-        for v, differs in film_frames(kept, report, lo, hi):
+        inside = left = area = 0
+        for v, tick, differs in film_frames(kept, report, lo, hi):
             n = dict(rows).get(v)
             if n is not None and int(differs.sum()) != n:
                 sys.exit(f"{f}: vsync {v} differs at {int(differs.sum())} pixels in {kept}, the score says {n}")
-            inside += int((differs & region).sum())
-            left += int((differs & ~region).sum())
+            here = region if hidden is None else (engine_frame(kept, tick) != engine_frame(hidden, tick)).any(-1)
+            area = max(area, int(here.sum()))
+            inside += int((differs & here).sum())
+            left += int((differs & ~here).sum())
         lost = sum(n for _, n in rows)
         held = base["claims"].setdefault(cause, {})
         held.pop(target, None)
@@ -376,7 +391,7 @@ def claim_films_masked(base: dict, cause: str, films: dict, frames: Path, specs:
             print(f"  [no claim] {target}: {inside} of {lost} in the region, {taken} already claimed")
             continue
         held[target] = {"film": f, "vsyncs": [lo, hi], "explained": n, "differing": lost, "left": left,
-                        "digest": film_digest(rows), "mask": rects, "area": int(region.sum())}
+                        "digest": film_digest(rows), "mask": rects, "area": area}
         print(f"  [claim] {target}: {n} of {lost} differing pixels in the region, {left} outside it")
 
 
