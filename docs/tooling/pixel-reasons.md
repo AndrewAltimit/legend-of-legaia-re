@@ -59,7 +59,8 @@ on one still add up and never overlap. If a pixel needs two corrections at once,
 second cause's corrected frame with the first corrected too.
 
 Films keep counts per pair and no pictures, so a film claim covers a range of vsyncs: what
-it lost, what it loses corrected, and a hash of the per-pair counts.
+it lost, what it loses corrected (or outside its mask), and a hash of the per-pair counts.
+A change to any frame of the stretch moves a count and makes the claim stale.
 
 The file holds places, counts and hashes, never a picture.
 
@@ -94,11 +95,24 @@ scripts/ci/pixel-reasons.py --run RUN --claim my-cause --mask 'LABEL=x,y,w,h;x,y
 scripts/ci/pixel-reasons.py --run RUN --claim my-cause --mask 'LABEL=@region.npy'  # computed
 
 # a film: its ranked moments, or the vsyncs --moment names
+scripts/ci/film-strict.py --gate --only FILM --engine-env K=V --out FIXED
 scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --corrected-films FIXED/enemy
+
+# a film masked: the same film run with its frames kept (cast-sequence.py, as the gate runs it)
+scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --frames KEPT \
+    --mask-film 'FILM:LO..HI=x,y,w,h'
 ```
 
 `--claim` files a claim for every still whose picture the correction changed and prints the
-ones that net nothing. The committed figures take in whatever the run measured, so a
+ones that net nothing.
+
+A film's correction is the gate's film run again with the cause's setting:
+`film-strict.py --gate --only` films the named films the gate's way and `--engine-env` hands
+the setting to the engine. Such a film is strict but for that setting, which the claim reads
+and the gate never does. A film mask needs the pictures the gate deletes, so it reads a run
+of the same film that kept them (`--frames`): that run must lose what the gate's run loses on
+every pair of the stretch, or the claim is refused. The claim records the region and its
+area, and the check holds it by the gate's per-pair counts as any film claim. The committed figures take in whatever the run measured, so a
 filtered run is enough.
 
 Prefer a correction. A mask shows where the pixels are and leaves the why to `evidence`;

@@ -3176,7 +3176,9 @@ forced, on retail's steps, from the recordings on the machine, and holds them to
 `scripts/ci/film-strict-baseline.json`, whose falls need a
 [ledger entry](ratchet-integrity.md#a-baseline-may-not-loosen-silently) as any baseline's do.
 It keeps each film's report and `moments.png` and deletes its frames. `--propose JSON` writes
-the run as a candidate baseline.
+the run as a candidate baseline. `--only FILM,..` films some of the gate's films the same way
+and holds them to their own rows; `--engine-env K=V` films them with a setting, the correction
+run a [film claim](pixel-reasons.md#adding-a-reason) is measured on, held to no baseline.
 
 ## The step agreement table
 

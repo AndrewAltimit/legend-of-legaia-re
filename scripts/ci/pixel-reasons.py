@@ -8,6 +8,7 @@
     scripts/ci/pixel-reasons.py --run RUN --claim ID --mask 'label=x,y,w,h;x,y,w,h'
     scripts/ci/pixel-reasons.py --run RUN --claim ID --mask 'label=@region.npy'
     scripts/ci/pixel-reasons.py --films DIR --claim ID --corrected-films DIR2 [--moment FILM:LO..HI]
+    scripts/ci/pixel-reasons.py --films DIR --claim ID --frames DIR3 --mask-film 'FILM:LO..HI=x,y,w,h;...'
     scripts/ci/pixel-reasons.py --run RUN --films DIR --bless
     scripts/ci/pixel-reasons.py --self-test
 
@@ -302,6 +303,83 @@ def film_verdict(report: dict, claim: dict) -> str:
     return "held" if film_digest(rows) == claim["digest"] else "stale"
 
 
+def film_frames(root: Path, report: dict, lo: int, hi: int):
+    """Each scene pair of a film run that kept its frames (`root`, a film directory whose
+    `engine/` still holds the `e_*.png` the gate's run deletes): its retail vsync and the
+    pixels that differ, as the strict score counts them (`retail_compare_image::pixel_scores`)."""
+    import numpy as np
+    from PIL import Image
+    geom = {}
+    with open(root / "retail" / "meta.csv") as f:
+        head = f.readline().strip().split(",")
+        for line in f:
+            row = dict(zip(head, line.strip().split(",")))
+            if row.get("shot"):
+                geom[int(row["vsync"])] = (int(row["w"]), int(row["h"]), int(row["bpp"]))
+    shots = sorted(geom)
+    for p in scene(report):
+        v = p["retail_vsync"]
+        if not lo <= v <= hi:
+            continue
+        # The retail row a pair reads is the last one at or before it that holds a frame.
+        at = max((s for s in shots if s <= v), default=None)
+        if at is None:
+            sys.exit(f"{root}: no retail frame at or before vsync {v}")
+        w, h, bpp = geom[at]
+        data = (root / "retail" / f"r_{at:05d}.raw").read_bytes()
+        if bpp == 24:
+            rgb = np.frombuffer(data, np.uint8)[:w * h * 3].reshape(h, w, 3)[:H, :W, ::-1] >> 3
+        else:
+            px16 = np.frombuffer(data, "<u2")[:w * h].reshape(h, w)[:H, :W].astype(np.int32)
+            rgb = np.stack([px16 & 31, (px16 >> 5) & 31, (px16 >> 10) & 31], -1)
+        eng = np.asarray(Image.open(root / "engine" / f"e_{p['engine_tick']:05d}.png").convert("RGB"))[:H, :W] >> 3
+        yield v, (rgb.astype(np.int32) != eng.astype(np.int32)).any(-1)
+
+
+def claim_films_masked(base: dict, cause: str, films: dict, frames: Path, specs: list[str]) -> None:
+    """A film stretch whose differing pixels lie in a region: counted on a run of the same
+    films that kept its frames, which must lose what the gate's run loses pair for pair."""
+    import numpy as np
+    for spec in specs:
+        target, _, rects = spec.partition("=")
+        f, _, span = target.rpartition(":")
+        lo, hi = (int(x) for x in span.split(".."))
+        if f not in films:
+            sys.exit(f"{f}: not a strict film of --films")
+        kept = frames / f
+        report = json.loads((kept / "report.json").read_text())
+        rows = stretch(films[f]["report"], lo, hi)
+        if stretch(report, lo, hi) != rows:
+            sys.exit(f"{f}: the run in {kept} does not lose what --films loses over {lo}..{hi}")
+        if rects.startswith("@"):
+            region = np.load(rects[1:]).astype(bool).reshape(H, W)
+            rects = f"@{Path(rects[1:]).name}"
+        else:
+            region = np.zeros((H, W), bool)
+            for r in rects.split(";"):
+                x, y, w, h = (int(v) for v in r.split(","))
+                region[y:y + h, x:x + w] = True
+        inside = left = 0
+        for v, differs in film_frames(kept, report, lo, hi):
+            n = dict(rows).get(v)
+            if n is not None and int(differs.sum()) != n:
+                sys.exit(f"{f}: vsync {v} differs at {int(differs.sum())} pixels in {kept}, the score says {n}")
+            inside += int((differs & region).sum())
+            left += int((differs & ~region).sum())
+        lost = sum(n for _, n in rows)
+        held = base["claims"].setdefault(cause, {})
+        held.pop(target, None)
+        taken = sum(c["explained"] for x in base["claims"].values() for c in x.values()
+                    if is_film(c) and c["film"] == f and c["vsyncs"][0] <= hi and lo <= c["vsyncs"][1])
+        n = min(inside, lost - taken)
+        if n <= 0:
+            print(f"  [no claim] {target}: {inside} of {lost} in the region, {taken} already claimed")
+            continue
+        held[target] = {"film": f, "vsyncs": [lo, hi], "explained": n, "differing": lost, "left": left,
+                        "digest": film_digest(rows), "mask": rects, "area": int(region.sum())}
+        print(f"  [claim] {target}: {n} of {lost} differing pixels in the region, {left} outside it")
+
+
 # -- claiming ------------------------------------------------------------------
 
 
@@ -592,6 +670,9 @@ def main() -> int:
     ap.add_argument("--mask", action="append", default=[], metavar="LABEL=X,Y,W,H;...", help="--claim: the region of the cause, rectangles or @ a .npy of 224 x the still's width (320, or 640 for a hi-res display) booleans")
     ap.add_argument("--corrected-films", type=Path, action="append", default=[], help="--claim: the films with the cause corrected")
     ap.add_argument("--moment", action="append", default=[], metavar="FILM:LO..HI", help="--claim: these vsyncs, not the film's ranked moments")
+    ap.add_argument("--mask-film", action="append", default=[], metavar="FILM:LO..HI=X,Y,W,H;...",
+                    help="--claim: the region of the cause over these vsyncs, counted on --frames")
+    ap.add_argument("--frames", type=Path, help="--mask-film: the same films run with their engine frames kept")
     ap.add_argument("--only", default="", help="--claim: only these stills, by comma")
     ap.add_argument("--bless", action="store_true", help="write the run's losses and the sets' floors; drop the claims that no longer hold")
     ap.add_argument("--top", type=int, default=20)
@@ -627,6 +708,10 @@ def main() -> int:
             claim_masked(base, a.claim, run, a.mask)
         if films and a.corrected_films:
             claim_films(base, a.claim, films, load_films(a.corrected_films, corrected=True), a.moment)
+        if films and a.mask_film:
+            if not a.frames:
+                sys.exit("--mask-film needs --frames")
+            claim_films_masked(base, a.claim, films, a.frames, a.mask_film)
         base["claims"] = {i: c for i, c in base["claims"].items() if c}
     stills, film_rows, held, marks = measure(base, run, films)
     sh = shares(stills, film_rows, held)
