@@ -418,18 +418,23 @@ left of where the console's rule puts the beam's first pixel.
 One row loop keeps a pixel the rule drops: an opaque flat-shaded textured
 triangle on a 4- or 8-bit page (`drawPoly3TEx4` / `drawPoly3TEx8`, the path
 without semi-transparency or the mask test) fills `xmax = right >> 16`, less
-one only when that leaves the span non-empty, so a row narrower than a pixel
-inside one column still draws that column. Every other polygon path - flat,
-Gouraud, textured or not, semi-transparent or not, the 15-bit pages, the
-outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and fills are
-whole rectangles. The port does not model the exception. Against that
-emulator's own frames (a probe dumps RAM at one `DrawOTag`, `0x80058704`, and
-a save state at the next, which holds the table's raster in VRAM) a raster of
-the table with the exception differs from one without at `3`, `8`, `25` and
-`40` pixels of four frames, with the exception nearer the capture at `72` of them and farther at `3`, where the
-row-fill rule above moves `2797` to `6386` pixels per frame, between half and
-three quarters of them toward the capture: a triangle's tip pixel and an edge-on sliver,
-under the block score's resolution.
+one only where that leaves a pixel, so a row whose edges meet in one pixel
+paints it. A body's edge-on triangles show as hairlines. Every other polygon
+path - flat, Gouraud, textured or not, semi-transparent or not, the 15-bit
+pages, the outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and
+fills are whole rectangles.
+
+No sample point draws that row, nor the pixel a truncated edge quotient adds where
+the exact edge meets a whole pixel. A battle frame under the instrument therefore
+draws each primitive a hair wide (`pcsx_edge_margin`, an opaque `FT3` over its
+whole box) and the fragment keeps the pixels the integer walk fills
+(`pcsx_tri_span`, `quad_walk_span`).
+
+The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
+pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
+in the 15-bit word, so mode 3's shift and mode 2's subtraction keep fractions the pair
+routine drops, and its mode 0 halves the texel ahead of the modulate
+(`pcsx_odd_pixel_foreground`).
 
 The same emulator draws a `POLY_FT4` whole. The console splits every quad into
 two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but
@@ -704,8 +709,8 @@ world-scaled render frame, so a placed body draws through the battle camera
 without the world scale the other actor draws compose on. Both halves of a
 body take it (the window's posed override and `battle_body_color_mesh_placed`;
 the page's `play_battle_actor_exact_positions` over either rig); a shattering
-body, which reads its mesh space, stays on the `f32` skin, as do the
-after-image ghosts. A floor-clipped body is placed too, its mesh-space clip
+body, which reads its mesh space, stays on the `f32` skin; the after-image
+ghosts are placed at their own ring position. A floor-clipped body is placed too, its mesh-space clip
 taken into the placed frame through the body's model and the world scale
 (`battle_draws::battle_actor_placed_floor_clip` over `battle_body_model`, the
 model both hosts compose): on the `f32` skin Meta's clipped creature cost the
@@ -717,6 +722,26 @@ battle stills move the most where a body fills the frame
 (`battle_nilboa_rock_lizard_earthquake_mid_cast` `.979` to `1`,
 `rikuroa_caruban_pre_fire_breath` `.954` to `.967`); the largest fall is
 `.006` (`battle_deene_ironman_jagged_earth_mid_cast`).
+
+#### What else a battle places
+
+In PSX mode the battle's effect nodes and parts, its effect-pool billboards, the
+ground shadows and the backdrop's turned slot 1 stand on the GTE's corners too
+(`ActorGtePlace::node`, `billboard`, `battle_ground_shadow_gte`,
+`backdrop_spun_model`; both hosts). A node's point goes through two floored
+`MVMVA`s, the camera's and its own. A billboard adds whole half-extents to a
+floored centre (`FUN_800195A8`, `0x800195C8..0x8001961C`). The backdrop's turn is
+three `MVMVA`s over the composed matrix (`FUN_8004629C`), so its floors are not
+those of a camera times a turn. Grade `disassembly` + `capture` (the packets).
+
+A body's tint reads its view depth off the same floored chain
+(`projection::battle_view_depth`). The depth over sixteen sets the cue weight and,
+at `0x180`, whether the body takes the flat prim bank, so one unit redraws a whole
+body. The weight reaches the GTE with its low bit raised for any colour word with a
+mode byte (`0x800433C0..0x800433CC`, `battle_body_blend::draw_word_ir0`): a ghost at
+weight `0x1000` is cued by `0x1001`, and a `0x20` ghost's packets carry `0x1F`.
+
+The clean picture takes none of this.
 
 ### The field sorts by each primitive's link
 
@@ -840,6 +865,7 @@ battle units the port draws `SZ` is `w` itself.
 | Cast-arm ribbons | depth-tested at their link | depth-tested at their link |
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
 | Theeder prongs, charge beam's far half | over the 3D frame in their own order | depth-tested at their two ends' average entry |
+| Battle fades past the text's bucket | over the 3D frame | sorted and depth-tested at their layer's entry |
 | Other screen primitives (value readout, HUD) | over the 3D frame in their own order | unchanged |
 
 A fixed entry is a depth too: entry `n` holds the leaves whose mean `SZ` is
@@ -849,6 +875,13 @@ the case that needs it: retail links its pairs at entry `0x400`, ahead of the
 summon creature's panels (`0x23C..=0x2B5`) and the backdrop shell's near panels
 (down to `0x26`), so neither framebuffer of the rising frame shows any of its
 additive blue, where a fan composited over the frame paints it across them.
+
+A fade's layer is an entry as well: `FUN_80024EE4` links its quad at `ot + 4 * layer`.
+Cross Beam's subtractive wash links at `128` and its rings and beams at `64` and `63`,
+so the beams draw over it untouched (`screen_layers::link_battle_fade`). The fade also
+links a draw mode with the dither bit down (`0xE100004E` on that frame), so retail draws
+everything nearer undithered; the port dithers by the frame (`World::frame_dither`) and
+does not model that half.
 
 A streak ribbon links where its call projected it, not where the drawn camera
 puts its anchor. `FUN_801E1D98` links every segment at the entry its anchor's

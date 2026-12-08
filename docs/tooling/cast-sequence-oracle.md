@@ -1856,8 +1856,10 @@ band (CLUT `0x77C1`), stood an eighth of a turn off retail's behind the whole ca
 
 A pick run therefore keeps its RAM at the cast begin (the driver sets
 `LEGAIA_RAM_AT=0`, so `retail/ram_<cast>.bin` sits beside the frames), and the driver
-hands the child that image's angle less the two passes the display lags it by
-(`recording_cast_backdrop_yaw`). The Fire Claw film reads `.909` (`.802` before),
+hands the child that image's angle (`recording_cast_backdrop_yaw`). The two passes a
+display lags the RAM by are not taken off, as they are for a still: the film pairs its
+sides on their game clocks, which holds them already. Retail's ribbon packets read the
+difference, `2` units on a step-`3` film and `4` on a step-`4` one. The Fire Claw film reads `.909` (`.802` before),
 `0x28` `.946` (`.832`), and `.973` on `--retail-steps` (`.855`), cues unchanged. A
 harness seat.
 
