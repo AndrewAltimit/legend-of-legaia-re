@@ -22,7 +22,9 @@ const FULL_RATE: u8 = 8;
 /// `0x801F77B4`), which arm 5 walks back down at eight drains a pass.
 const THROW_TOP: i16 = -0x1400;
 
-/// The shot every arm from 3 on re-aims each pass.
+/// The shot every arm from 3 on re-aims each pass. Its yaw reads the
+/// caster's heading, so one unit of heading moves the gap the camera's
+/// builder divides into `ceil(gap / 12)`: arm 2's turn decides it.
 fn sweep(on: [i16; 3], facing: u16, cd: i32, base: i32, far: i32) -> ModuleShot {
     ModuleShot {
         angles: [0x40, (cd / 8 + base - i32::from(facing as i16)) as i16, 0],
@@ -49,7 +51,7 @@ fn pin(st: &ModuleCamState, arm: &mut CaptureCamArm) {
 /// | arm | camera and seats | countdown |
 /// |---|---|---|
 /// | 0, 1 (`0x801F71D0`, `0x801F7334`) | the walk into reach, framed by case 6 (the host's approach leg) | - |
-/// | 2 (`0x801F7414`) | both seats' rate `1`, the caster on clip `9`; on the caster: pitch `0x40`, yaw `0xA00 - facing`, TR `(0, 0x500, 0x600)`, `0xC` frames | `= scalar << 6` |
+/// | 2 (`0x801F7414`) | both seats' rate `1`, the caster turned onto the victim's body pair and on clip `9`; on the caster: pitch `0x40`, yaw `0xA00 - facing`, TR `(0, 0x500, 0x600)`, `0xC` frames | `= scalar << 6` |
 /// | 3 (`0x801F752C`) | every pass on the caster: yaw base `0x9C0`, TR z `0x700 - cd/2`, clip `0xA` next. On the gate: the caster back to full rate, the victim's flinch at rate `1` | `+= scalar << 6` |
 /// | 4 (`0x801F7678`) | every pass on the victim: yaw base `0x980`, TR z `0x800 - cd/2`, the victim rising `3 * drain`. On the gate: the height to `-0x1400` | `+= scalar * 0x50` |
 /// | 5 (`0x801F77D4`) | the same: yaw base `0x930`, TR z `0x940 - cd/2`, falling `8 * drain`. On the gate: the hit | `+= scalar * 0x60` |
@@ -97,10 +99,20 @@ pub fn bloody_horns_camera(
             }
             st.pin_saved |= 3;
             st.horns_lift = 0;
+            // `0x801F7464..0x801F748C`: the caster turned onto the victim's
+            // body pair `+0x3C` / `+0x40` once more, as arm 1 turns it every
+            // pass, and the shot below reads that heading (`0x801F74D0`).
+            let facing = st
+                .victim_body
+                .map(|b| bearing_12bit_approx(b.z, b.x, c.z, c.x).wrapping_add(0x800) & 0xFFF);
+            if let Some(f) = facing {
+                c.facing = f;
+            }
             arm.caster_write = CaptureSeatWrite {
                 rate: Some(SLOW_RATE),
                 stage: Some(9),
                 restage: true,
+                facing,
                 ..Default::default()
             };
             arm.victim_write.rate = Some(SLOW_RATE);
