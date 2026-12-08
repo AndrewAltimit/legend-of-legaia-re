@@ -270,6 +270,8 @@ impl<'m> DrawCtx<'_, 'm> {
             color_nclip_marks,
             color_clip_marks,
             order_marks,
+            body_marks,
+            color_body_marks,
             ..
         } = out;
         // Flat tiled ground grid (retail's func_0x801d02c0 grass)
@@ -662,11 +664,17 @@ impl<'m> DrawCtx<'_, 'm> {
                         .get(i)
                         .copied()
                         .unwrap_or(false);
+                    if in_battle {
+                        color_body_marks.push(color_draws.len());
+                    }
                     color_draws.push(ColorSceneDraw {
                         mesh: cmesh,
                         mvp: if color_exact { cam } else { actor_cam * model },
                         cue,
                     });
+                }
+                if in_battle {
+                    body_marks.push(draws.len());
                 }
                 draws.push(SceneDraw {
                     mesh,

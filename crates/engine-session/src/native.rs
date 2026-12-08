@@ -358,6 +358,11 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     if std::env::var("LEGAIA_BATTLE_CONSOLE_FRAME_COST").is_ok_and(|v| v.trim() == "0") {
         toggles.battle_console_frame_cost = false;
     }
+    // The battle bodies' GPU price on the census's linked packets
+    // (`WorldToggles::battle_gpu_census_bodies`).
+    if let Ok(v) = std::env::var("LEGAIA_BATTLE_GPU_CENSUS_BODIES") {
+        toggles.battle_gpu_census_bodies = v.trim() == "1";
+    }
     if std::env::var("LEGAIA_GPU_COST_TIMING").is_ok_and(|v| v.trim() == "mednafen") {
         toggles.gpu_cost_timing = legaia_engine_system::gpu_draw_cost::GpuTiming::Mednafen;
     }

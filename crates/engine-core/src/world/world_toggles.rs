@@ -194,6 +194,17 @@ pub struct WorldToggles {
     /// PCSX-Redux's two cycles an instruction make. PCSX-Redux's timing never
     /// reads it. `LEGAIA_BATTLE_CONSOLE_FRAME_COST=0` on a native session.
     pub battle_console_frame_cost: bool,
+    /// The GPU's wait over the battle bodies priced on the packets retail's
+    /// leaves link, at their GTE corners (the census's linked set,
+    /// `SceneHost::battle_body_packets`), in place of the host's drawn body
+    /// meshes: the leaves cull a negative `NCLIP` only, so a body's faces
+    /// whose corners land on one pixel or one line are linked and drawn,
+    /// which the host's meshes leave out. On by default; read only where
+    /// the frame waits out the GPU ([`Self::battle_mednafen_gpu_wait`],
+    /// [`Self::battle_gpu_cost_step`]), so the play hosts' timing never
+    /// reads it. `LEGAIA_BATTLE_GPU_CENSUS_BODIES=0` on a native session
+    /// prices the host's drawn body meshes instead.
+    pub battle_gpu_census_bodies: bool,
     /// Opt-in, off by default: a field or cutscene frame's cost is the larger
     /// of the field model's price ([`Self::field_frame_cost`]) and the
     /// modelled GPU wait over the table the host drew last
@@ -1078,6 +1089,7 @@ impl WorldToggles {
             battle_walker_census_frame: false,
             battle_burst_spawn_order: true,
             battle_console_frame_cost: true,
+            battle_gpu_census_bodies: true,
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
             battle_arts_shout_cd: false,
