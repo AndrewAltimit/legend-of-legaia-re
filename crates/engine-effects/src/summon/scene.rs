@@ -334,7 +334,9 @@ impl SummonScene {
             let behind = self.parts[i].state.walk_successor;
             self.parts[i].state.walk_successor = true;
             self.parts[i].state.hook_called = false;
+            self.parts[i].state.seat_run = true;
             let seated = self.seat_part(i, host);
+            self.parts[i].state.seat_run = false;
             let seated_behind = seated && self.parts[i].state.hook_called;
             self.parts[i].state.walk_successor = behind || seated_behind;
             self.parts[i].walk_reached = false;
