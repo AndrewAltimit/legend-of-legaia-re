@@ -1447,10 +1447,15 @@ fn push_prim(
                     Some(g) => std::array::from_fn(|i| corner(g[i])),
                     None => [flat_gpu_color(q.color); 4],
                 },
-                if q.gouraud.is_some() {
-                    gouraud_flags(q.ot_index)
-                } else {
-                    0
+                // A semi-transparent quad with no texture brings a draw mode of
+                // its own for the blend, and every Gouraud one on record keeps
+                // the dither up there, in the chrome buckets too: the attached
+                // lights (`0xE100023E`), the credits' fade bands
+                // (`0xE1000255`), the dialog fill.
+                match (q.gouraud.is_some(), q.semi_transparent) {
+                    (false, _) => 0,
+                    (true, true) => FLAG_GOURAUD,
+                    (true, false) => gouraud_flags(q.ot_index),
                 },
                 q.depth,
                 sw,
@@ -2291,6 +2296,13 @@ mod tests {
             assert_eq!(v.flags, FLAG_GOURAUD | FLAG_CHROME);
             assert!(!dithers_opaque_write(v.flags | on));
         }
+        // A blended quad brings its own draw mode, dither up.
+        let ScreenPrim::Flat(mut q) = quad(Some(g), 1) else {
+            unreachable!()
+        };
+        q.semi_transparent = true;
+        let geo = build_geometry(&[ScreenPrim::Flat(q)], 320, 240);
+        assert!(geo.vertices.iter().all(|v| v.flags == FLAG_GOURAUD));
     }
 
     /// The rule bits each host stamps: the dither table only with the draw

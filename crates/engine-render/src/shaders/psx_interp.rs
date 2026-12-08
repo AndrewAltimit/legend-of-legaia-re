@@ -117,7 +117,13 @@ fn shl10_div(n: i32, d: i32) -> i32 {
 // `setupSectionsShadeTextured3` and their row loops, `src/gpu/soft/soft.cc`):
 // the left edge carries the value down the rows in 16.16, each row starts from
 // it at pixel `left >> 16` and steps by the triangle's one `x` gradient.
-fn pcsx_interp(t: PrimTri, a: vec3<i32>, p: vec2<i32>) -> i32 {
+//
+// `pair`: the emulator writes an undithered opaque Gouraud texture two pixels
+// at a time (`drawPoly3TGEx4i`, `getTextureTransColShadeX32Solid`) and hands
+// the pair's colours down in one `int16_t` each, which keeps the first pixel's,
+// so the second takes its neighbour's colour. Pairs count from the span's
+// first drawn column.
+fn pcsx_interp(t: PrimTri, a: vec3<i32>, p: vec2<i32>, pair: bool) -> i32 {
     var v = array<vec3<i32>, 3>(
         vec3<i32>(t.x.x, t.y.x, a.x), vec3<i32>(t.x.y, t.y.y, a.y), vec3<i32>(t.x.z, t.y.z, a.z),
     );
@@ -153,7 +159,12 @@ fn pcsx_interp(t: PrimTri, a: vec3<i32>, p: vec2<i32>) -> i32 {
     let left = (top.x << 16u) + (((bottom.x - top.x) << 16u) / h) * row;
     let start = (top.z << 16u) + (((bottom.z - top.z) << 16u) / h) * row;
     let step = shl10_div(temp * ((v[2].z - v[0].z) << 6u) + ((v[0].z - v[1].z) << 22u), longest);
-    return (start + step * (p.x - (left >> 16u))) >> 16u;
+    var column = p.x - (left >> 16u);
+    if (pair) {
+        let first = max(left >> 16u, 0) - (left >> 16u);
+        column = first + ((column - first) & ~1);
+    }
+    return (start + step * column) >> 16u;
 }
 
 // The row `y` of a triangle in that emulator's walk: the pixel its left edge
@@ -275,10 +286,16 @@ fn prim_host_point(frag: vec2<f32>, z: f32) -> vec2<f32> {
     return vec2<f32>(p.x + select(0.0, 1.0 - PCSX_SPAN_EPS, z > 2.5), p.y);
 }
 
+// The texel rule `z` a colour is interpolated under: 4 for PCSX-Redux's
+// undithered opaque Gouraud texture, which colours pixel pairs (`pcsx_interp`).
+fn prim_colour_rule(z: f32, paired: bool) -> f32 {
+    return select(z, 4.0, z > 2.5 && paired);
+}
+
 fn prim_interp(t: PrimTri, a: vec3<i32>, frag: vec2<f32>, z: f32) -> i32 {
     let p = vec2<i32>(floor(frag));
     if (z > 2.5) {
-        return pcsx_interp(t, a, p);
+        return pcsx_interp(t, a, p, z > 3.5);
     }
     return gpu_interp(t, a, p);
 }
