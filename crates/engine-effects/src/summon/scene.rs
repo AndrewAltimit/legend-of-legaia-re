@@ -358,12 +358,30 @@ impl SummonScene {
     pub fn seat_walk<H: MoveHost + ?Sized>(&mut self, host: &mut H) -> Vec<usize> {
         let mut ran = Vec::new();
         for i in 0..self.parts.len() {
-            if self.seat_part(i, host) {
-                if std::mem::take(&mut self.parts[i].walk_reached) {
-                    self.tick_part(i, host, self.last_frame_delta);
-                }
-                ran.push(i);
+            // A seat run's own call seats at the tail behind the part, so the
+            // walk that reaches the part reaches that too.
+            let reached = self.parts[i].walk_reached;
+            let state = &mut self.parts[i].state;
+            let before = (state.walk_successor, state.seat_run, state.hook_called);
+            (state.walk_successor, state.seat_run, state.hook_called) = (reached, reached, false);
+            let seated = self.seat_part(i, host);
+            let state = &mut self.parts[i].state;
+            let called = state.hook_called;
+            state.seat_run = before.1;
+            if !seated {
+                (state.walk_successor, state.hook_called) = (before.0, before.2);
+                continue;
             }
+            // The part's walk step has the call's other seats behind it: PROT
+            // 0959's arm 2 seats the emitter `0x801F8E18` ahead of
+            // `0x801F8E60`, and the ring of rocks the emitter's first step
+            // calls for shows one step along on that frame.
+            let followed = self.parts[i + 1..].iter().any(|p| p.walk_linked());
+            self.parts[i].state.walk_successor = followed || (reached && called);
+            if std::mem::take(&mut self.parts[i].walk_reached) {
+                self.tick_part(i, host, self.last_frame_delta);
+            }
+            ran.push(i);
         }
         ran
     }

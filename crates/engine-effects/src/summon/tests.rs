@@ -668,6 +668,46 @@ fn a_call_from_the_seat_run_seats_a_node_the_walk_reaches() {
     );
 }
 
+/// An emitter that a stager call seated: what its seat run calls for is
+/// reached when it is, and what its first walk step calls for when the same
+/// call seated a node behind it (PROT 0959's arm 2).
+#[test]
+fn a_seated_emitters_calls_are_reached_past_what_stands_behind_it() {
+    let scene = |ops: &[u16], n: usize| {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&(-1i16).to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        for w in ops {
+            bytes.extend_from_slice(&w.to_le_bytes());
+        }
+        let part = SummonPart {
+            record_off: 0,
+            model_sel: -1,
+            reserved: 0,
+            bytecode: 4..bytes.len(),
+        };
+        SummonScene::spawn_parts(&vec![part; n], &bytes, 0, [0, 0, 0])
+    };
+    // SLOT_B_HOOK 2,0 ; WAIT 0x7F ; HALT: the seat run's call.
+    for reached in [true, false] {
+        let mut s = scene(&[0x20, 2, 0, 0x09, 0x7F, 0x08], 1);
+        s.parts[0].walk_reached = reached;
+        let mut host = CallHost::default();
+        assert_eq!(s.seat_walk(&mut host), vec![0]);
+        assert_eq!(host.calls, vec![reached]);
+        assert!(s.seat_walk(&mut host).is_empty(), "one seat run");
+    }
+    // WAIT 1 ; SLOT_B_HOOK 2,0 ; WAIT 0x7F ; HALT: the walk step's.
+    let mut s = scene(&[0x09, 1, 0x20, 2, 0, 0x09, 0x7F, 0x08], 2);
+    s.last_frame_delta = 0x0400;
+    for p in &mut s.parts {
+        p.walk_reached = true;
+    }
+    let mut host = CallHost::default();
+    s.seat_walk(&mut host);
+    assert_eq!(host.calls, vec![true, false], "the tail has none behind it");
+}
+
 /// A fade the arm spawned after its records stands behind the newest one, so
 /// what that record's walk step seats is reached on the same walk, for that
 /// walk alone (PROT 0961's arm 3).
