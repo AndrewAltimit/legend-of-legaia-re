@@ -31,8 +31,17 @@ impl World {
     /// derived modifier table is a separate install
     /// ([`Self::set_equipment_table`]); this one keeps the record bytes the
     /// menu's list builders index by bonus row.
+    ///
+    /// A run that redeals the gear keeps its redeal over the new table
+    /// (`run_rules_tables`).
     pub fn set_equip_stats(&mut self, table: legaia_game_tables::equip_stats::EquipStatTable) {
+        if self.run_tables_equip_redealt() {
+            self.run_tables_take_equip_install(Some(table), None);
+            return;
+        }
         self.tables.equip_stats = Some(table);
+        self.tables.equip_stats_gen = self.tables.equip_stats_gen.wrapping_add(1);
+        self.run_tables_apply_equipment();
     }
 
     /// Install the per-item battle-stat modifier table (weapon / armor /
@@ -42,6 +51,10 @@ impl World {
         &mut self,
         table: legaia_engine_battle::battle_stats::EquipmentTable,
     ) {
+        if self.run_tables_equip_redealt() {
+            self.run_tables_take_equip_install(None, Some(table));
+            return;
+        }
         self.tables.equipment_table = table;
     }
 
@@ -65,6 +78,9 @@ impl World {
     /// [`legaia_engine_menus::pause_screens::MenuTextTables`].
     pub fn install_menu_text(&mut self, scus: &[u8]) {
         self.menu.text = Some(legaia_engine_menus::pause_screens::MenuTextTables::from_scus(scus));
+        // A run that redeals the spell costs keeps them on the new table.
+        self.run_tables_reinstalled_spells(false);
+        self.run_tables_apply_spells();
         // The same image carries the quick-travel landmark tables
         // (`DAT_80073A98` placements + `DAT_80073B18` names). Installing
         // them on this one call means both hosts get the pause menu's Door

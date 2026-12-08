@@ -284,6 +284,15 @@ impl DiscEquipInfo {
         }
     }
 
+    /// Rebuild the per-item restrictions and stat bytes from `table` (a run
+    /// rule's redealt rows in place of the disc's), keeping the Goods index
+    /// [`Self::install_goods`] put in.
+    pub fn reseat(&mut self, table: &legaia_game_tables::equip_stats::EquipStatTable) {
+        let goods = std::mem::take(&mut self.goods);
+        *self = Self::from_disc(table);
+        self.goods = goods;
+    }
+
     /// The sort key of one row of an armament candidate list, without the
     /// weapon's favour term: `FUN_800302E4` by the row's category
     /// (`0x8007B484` per content id, the same value the builder filters on).

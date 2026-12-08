@@ -426,11 +426,12 @@ impl RulesSetup {
     }
 
     /// The randomizer parts a Boss Rush reads: drops, steals, the special
-    /// attacks and the elements. Its fights
+    /// attacks, the elements, the spell costs, the gear and the weapon
+    /// specialty. Its fights
     /// are scripted (no encounter roll), it buys by name (no shop), opens
     /// no chest, seats the story bosses (whose stats the randomizer never
     /// moves) and re-seeds the party's gear.
-    pub const BOSS_RUSH_PARTS: [usize; 4] = [1, 2, 9, 10];
+    pub const BOSS_RUSH_PARTS: [usize; 8] = [1, 2, 9, 10, 11, 12, 13, 14];
 
     /// The rows of `tab`: the carry rows show while New Game+ is on, the
     /// seed and the parts while the randomizer is, the knobs under the
@@ -709,7 +710,11 @@ impl RulesSetup {
                 7 => "Five random consumables in place of the Healing Leaves.",
                 8 => "The casino counters trade their prizes; each keeps its price and unlock.",
                 9 => "Enemy specials and Seru magic trade their power; the moves look the same.",
-                _ => "Which element is strong or weak against which is reshuffled.",
+                10 => "Which element is strong or weak against which is reshuffled.",
+                11 => "Spells trade their MP costs; every cost still exists once.",
+                12 => "Gear trades its stat bonuses with gear of the same slot.",
+                13 => "Who can wear each piece of gear is traded within its slot.",
+                _ => "Each hero favours a different weapon family; others cost more AP.",
             }
             .into(),
             SetupRow::Start => "Begin the run.".into(),
@@ -1442,6 +1447,10 @@ mod tests {
                 SetupRow::Part(2),
                 SetupRow::Part(9),
                 SetupRow::Part(10),
+                SetupRow::Part(11),
+                SetupRow::Part(12),
+                SetupRow::Part(13),
+                SetupRow::Part(14),
             ]
         );
     }

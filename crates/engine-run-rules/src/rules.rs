@@ -777,6 +777,18 @@ pub struct Randomizer {
     pub move_power: bool,
     #[serde(default, skip_serializing_if = "is_default")]
     pub element_affinity: bool,
+    /// Spell MP costs traded among the named, costed spells.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub spell_costs: bool,
+    /// Gear stat bonuses traded within each slot (weapon, body, head, feet).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub equip_bonuses: bool,
+    /// Who can wear each piece of gear, traded within each slot.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub equip_owners: bool,
+    /// Which weapon family each hero favours (the arm's AP cost).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub weapon_specialty: bool,
 }
 
 fn yes() -> bool {
@@ -785,7 +797,8 @@ fn yes() -> bool {
 
 impl Randomizer {
     /// The standard parts on, from `seed`: every one but the starting bag,
-    /// the casino, the special attacks and the elements, which are opted into.
+    /// the casino, the special attacks, the elements, the spell costs, the
+    /// gear and the weapon specialty, which are opted into.
     pub fn all(seed: impl Into<String>) -> Self {
         Self {
             seed: seed.into(),
@@ -800,11 +813,15 @@ impl Randomizer {
             casino: false,
             move_power: false,
             element_affinity: false,
+            spell_costs: false,
+            equip_bonuses: false,
+            equip_owners: false,
+            weapon_specialty: false,
         }
     }
 
     /// How many parts [`Self::parts`] lists.
-    pub const PARTS: usize = 11;
+    pub const PARTS: usize = 15;
 
     /// Random consumables the starting-bag part deals in place of the
     /// Healing Leaves (the patcher's `--starting-items 5`).
@@ -824,6 +841,10 @@ impl Randomizer {
             ("Casino prizes", self.casino),
             ("Special attacks", self.move_power),
             ("Elements", self.element_affinity),
+            ("Spell costs", self.spell_costs),
+            ("Gear stats", self.equip_bonuses),
+            ("Gear owners", self.equip_owners),
+            ("Weapon skill", self.weapon_specialty),
         ]
     }
 
@@ -840,7 +861,11 @@ impl Randomizer {
             7 => &mut self.starting_items,
             8 => &mut self.casino,
             9 => &mut self.move_power,
-            _ => &mut self.element_affinity,
+            10 => &mut self.element_affinity,
+            11 => &mut self.spell_costs,
+            12 => &mut self.equip_bonuses,
+            13 => &mut self.equip_owners,
+            _ => &mut self.weapon_specialty,
         };
         *f = !*f;
     }
@@ -1182,6 +1207,9 @@ mod tests {
         // A run saved before the later randomizer parts keeps them off.
         let old: Randomizer = serde_json::from_str(r#"{"seed":"x"}"#).unwrap();
         assert!(!(old.starting_items || old.casino || old.move_power || old.element_affinity));
+        assert!(
+            !(old.spell_costs || old.equip_bonuses || old.equip_owners || old.weapon_specialty)
+        );
     }
 
     /// A save written before the randomizer's parts or the carry set

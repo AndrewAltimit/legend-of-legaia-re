@@ -232,6 +232,11 @@ pub struct DiscTables {
     /// [`crate::world::World::set_equip_stats`]; `None` on a disc-free load,
     /// where the Throw Out list simply dims nothing.
     pub equip_stats: Option<legaia_game_tables::equip_stats::EquipStatTable>,
+    /// Bumped on every change to [`Self::equip_stats`] (an install, or a run
+    /// rule's redeal put in or taken out), so a reader that keeps a table
+    /// derived from it (the menu runtime's equip restrictions) knows to
+    /// rebuild.
+    pub equip_stats_gen: u32,
     /// Accessory ("Goods") passive-effect catalog: item id → passive index +
     /// per-index party-wide scope, decoded from the executable. Empty by
     /// default; install via [`crate::world::World::set_accessory_passives`].
@@ -307,6 +312,7 @@ impl DiscTables {
             steal_table: None,
             equipment_table: legaia_engine_battle::battle_stats::EquipmentTable::new(),
             equip_stats: None,
+            equip_stats_gen: 0,
             accessory_passives: Default::default(),
             scene_toc_names: legaia_prot::cdname::IndexMap::new(),
             victory_pose_table: None,

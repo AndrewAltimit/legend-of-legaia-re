@@ -49,6 +49,7 @@ impl MenuRuntime {
         // `ctx.state` directly, so the entry edge lands here on the first
         // tick; the post-`step` call below catches in-menu transitions.
         self.sync_widget_choreo(world);
+        self.sync_equip_info(world);
         self.ui_frames = self.ui_frames.wrapping_add(1);
         // Age first, then slide: the tick whose age ends the fade is the
         // tick the windows leave their park edges. Stepped the other way

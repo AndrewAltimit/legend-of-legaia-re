@@ -170,6 +170,30 @@ impl MenuRuntime {
     /// `SCUS_942.54` equipment stat-bonus table).
     pub fn install_equip_info(&mut self, info: DiscEquipInfo) {
         self.equip_info = Some(info);
+        self.equip_info_gen = None;
+        self.equip_info_reseated = false;
+    }
+
+    /// Follow a run's gear redeal ([`World::run_tables_equip_redealt`]): the
+    /// installed restrictions are reseated on the world's table while the
+    /// redeal is in, and once more when it goes. A retail run leaves what the
+    /// host installed alone.
+    pub(super) fn sync_equip_info(&mut self, world: &World) {
+        let generation = world.tables.equip_stats_gen;
+        if self.equip_info_gen == Some(generation) {
+            return;
+        }
+        self.equip_info_gen = Some(generation);
+        let redealt = world.run_tables_equip_redealt();
+        if !(redealt || self.equip_info_reseated) {
+            return;
+        }
+        if let (Some(info), Some(table)) =
+            (self.equip_info.as_mut(), world.tables.equip_stats.as_ref())
+        {
+            info.reseat(table);
+            self.equip_info_reseated = redealt;
+        }
     }
 
     /// Install a shop session and prepare for `ShopBuy` entry. Engines call

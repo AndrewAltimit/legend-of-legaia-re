@@ -826,7 +826,13 @@ impl SceneHost {
         for s in &swings {
             let i = s.slot.checked_sub(0xC)? as usize;
             if i < 4 {
-                costs[i] = s.cost;
+                // A run's weapon specialty prices the card as it prices the
+                // battle arm (`refresh_battle_swing_costs`).
+                costs[i] = self
+                    .world
+                    .run_arm_cost(fighter, s.item_id as u8)
+                    .filter(|_| i < 3)
+                    .unwrap_or(s.cost);
             }
         }
         Some(costs)
