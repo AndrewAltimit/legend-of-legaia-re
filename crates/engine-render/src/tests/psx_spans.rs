@@ -190,3 +190,31 @@ fn an_odd_spans_last_pixel_blends_as_the_emulators() {
         }
     }
 }
+
+/// PSX mode's size limit measures the packet's whole corners: a panel from row
+/// `-94` to row `418` is `512` tall, which the PCSX-Redux limit draws, while the
+/// projection's own fractions (`-94 + 0.2` to `418 + 0.9`) read past it.
+#[test]
+fn a_panel_on_the_size_limit_is_measured_in_whole_rows() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    // Offsets from the screen's centre, Y up (`prim_sxy`'s frame).
+    let at = |x: f32, y: f32| Val::f(&[x - 160.0, 120.0 - y]);
+    let mut rejected = |rows: [f32; 2]| {
+        let [t, b] = rows;
+        let quad = vec![at(197.0, b), at(239.0, t), at(127.0, b), at(89.0, t)];
+        match m.call(m.function("pcsx_quad_rejected"), quad) {
+            Ok(Some(Val::B(v))) => v[0],
+            other => panic!("{other:?}"),
+        }
+    };
+    assert!(rejected([-93.8, 418.9]));
+    assert!(!rejected([-94.0, 418.0]));
+    assert!(rejected([-95.0, 418.0]));
+    // ... and the limit reads those corners.
+    let src = crate::shaders::compose_psx_shader(crate::shaders::VRAM_MESH_SHADER_SRC);
+    assert!(src.contains("pcsx_quad_rejected(q0, q1, q2, packet_sxy("));
+    assert!(src.contains("span_too_big(q0, q1, q2)"));
+}

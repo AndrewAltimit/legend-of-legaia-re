@@ -235,16 +235,6 @@ fn prim_near_rejected(
     let s0 = prim_sxy(m, c0.xyz, p.y, p.x);
     let s1 = prim_sxy(m, c1, p.y, p.x);
     let s2 = prim_sxy(m, c2, p.y, p.x);
-    // A PCSX-Redux capture runs its own limit in place of the console's: it
-    // drops more (a whole quad on one corner pair) and less (no pair counts
-    // unless one of its corners is negative). PSX mode takes it with that
-    // emulator's texel rule (`psx_params.z = 3`).
-    if (u.psx_params.z > 2.5) {
-        if (c0.w > 3.5) {
-            return pcsx_quad_rejected(s0, s1, s2, prim_sxy(m, c3, p.y, p.x));
-        }
-        return pcsx_tri_rejected(s0, s1, s2);
-    }
     // A clean or enhanced frame (no PSX snap) is not bound by the console's
     // limit: it skips an oversize half only when the half is an artefact the
     // limit keeps off a retail screen - one of its corners is garbled by the
@@ -266,11 +256,24 @@ fn prim_near_rejected(
         }
         return true;
     }
-    if (!span_too_big(s0, s1, s2)) {
+    // A PCSX-Redux capture runs its own limit in place of the console's: it
+    // drops more (a whole quad on one corner pair) and less (no pair counts
+    // unless one of its corners is negative). PSX mode takes it with that
+    // emulator's texel rule (`psx_params.z = 3`).
+    let q0 = packet_sxy(m, c0.xyz, p.y, p.x);
+    let q1 = packet_sxy(m, c1, p.y, p.x);
+    let q2 = packet_sxy(m, c2, p.y, p.x);
+    if (u.psx_params.z > 2.5) {
+        if (c0.w > 3.5) {
+            return pcsx_quad_rejected(q0, q1, q2, packet_sxy(m, c3, p.y, p.x));
+        }
+        return pcsx_tri_rejected(q0, q1, q2);
+    }
+    if (!span_too_big(q0, q1, q2)) {
         return false;
     }
     if (c0.w > 3.5) {
-        return span_too_big(s1, prim_sxy(m, c3, p.y, p.x), s2);
+        return span_too_big(q1, packet_sxy(m, c3, p.y, p.x), q2);
     }
     return true;
 }
@@ -473,13 +476,9 @@ fn gte_saturate_prim(clip: vec4<f32>, e: vec3<f32>, c0: vec4<f32>, c1: vec3<f32>
 // 2D in retail (`prim_near_reject::GTE_REACH`).
 const GTE_REACH: f32 = 1048576.0;
 
-fn gte_saturate_clip(clip: vec4<f32>, e: vec3<f32>) -> vec4<f32> {
-    let p = gte_sat_params();
-    let w = clip.w;
-    if (p.x <= 0.0 || p.y <= 0.0 || e.z >= GTE_REACH) {
-        return clip;
-    }
-    let h = p.y;
+// The `SXY` of an eye-space point under the projection distance `h`, with the
+// GTE's register limits.
+fn gte_screen_point(e: vec3<f32>, h: f32) -> vec2<f32> {
     let irc = clamp(e.xy, vec2<f32>(-32768.0), vec2<f32>(32767.0));
     let sz = clamp(e.z, 0.0, 65535.0);
     let d = max(sz, h * 0.5);
@@ -491,6 +490,34 @@ fn gte_saturate_clip(clip: vec4<f32>, e: vec3<f32>) -> vec4<f32> {
         let q = i32(gte_quotient(u32(h), u32(sz)));
         s = round(centre) + vec2<f32>((vec2<i32>(irc) * q) >> vec2<u32>(16u));
     }
+    return s;
+}
+
+// The packet's whole corner, as an offset from the screen's centre with Y up
+// (`prim_sxy`'s frame): what a PSX-mode size limit measures. The fraction
+// `prim_sxy` carries put a panel `512` rows tall past the limit it stands on.
+fn packet_sxy(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32, h: f32) -> vec2<f32> {
+    let half = vec2<f32>(160.0, 120.0);
+    let p = gte_sat_params();
+    var s: vec2<f32>;
+    if (p.x > 0.0 && p.y > 0.0) {
+        s = gte_screen_point(gte_eye_point(c, false), p.y);
+    } else {
+        let a = prim_sxy(m, c, sz_per_w, h);
+        s = vec2<f32>(half.x + a.x, half.y - a.y);
+    }
+    s = floor(s);
+    return vec2<f32>(s.x - half.x, half.y - s.y);
+}
+
+fn gte_saturate_clip(clip: vec4<f32>, e: vec3<f32>) -> vec4<f32> {
+    let p = gte_sat_params();
+    let w = clip.w;
+    if (p.x <= 0.0 || p.y <= 0.0 || e.z >= GTE_REACH) {
+        return clip;
+    }
+    let d = max(clamp(e.z, 0.0, 65535.0), p.y * 0.5);
+    let s = gte_screen_point(e, p.y);
     if (w <= 0.0) {
         let wc = d / p.x;
         var z = 1.0;

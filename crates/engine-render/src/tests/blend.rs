@@ -1065,9 +1065,22 @@ fn both_hosts_interpolate_a_screen_packet_alike() {
                         })
                         .collect(),
                 );
-                let Some(Val::Struct(out)) = m.call(f, vec![arg]).expect("no discard") else {
+                // The opaque run's pixel pairs are PCSX-Redux's: under the
+                // console's rule the flag changes nothing.
+                let run = |opaque| vec![arg.clone(), Val::B(vec![opaque])];
+                let Some(Val::Struct(out)) = m.call(f, run(true)).expect("no discard") else {
                     panic!("gpu_fragment returns the fragment");
                 };
+                let Some(Val::Struct(blended)) = m.call(f, run(false)).expect("no discard") else {
+                    panic!("gpu_fragment returns the fragment");
+                };
+                for (a, b) in out
+                    .iter()
+                    .zip(&blended)
+                    .filter(|(a, _)| matches!(a, Val::F(_)))
+                {
+                    assert_eq!(a.floats(), b.floats(), "textured {textured} at ({x}, {y})");
+                }
                 let lane = |n: &str| out[names.iter().position(|m| m == n).unwrap()].floats();
 
                 let mut m = Machine::new(&page, fetch());

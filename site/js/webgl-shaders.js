@@ -452,11 +452,9 @@ vec3 gteEyePoint(mat4 m, vec3 v, bool ground) {
   return floor(vec3(dot(r0, v), dot(r1, v), dot(r2, v)) + GTE_FLOAT_SLACK) + t;
 }
 
-/* clip moved to the screen point the GTE writes for eye point e. */
-vec4 gteSaturateClip(vec4 clip, vec3 e) {
-  float w = clip.w;
-  if (u_gte_sat.x <= 0.0 || u_gte_sat.y <= 0.0) return clip;
-  float h = u_gte_sat.y;
+/* The SXY of eye point e under the projection distance h, with the GTE's
+ * register limits (engine-render's gte_screen_point). */
+vec2 gteScreenPoint(vec3 e, float h) {
   vec2 irc = clamp(e.xy, vec2(-32768.0), vec2(32767.0));
   float sz = clamp(e.z, 0.0, 65535.0);
   float d = max(sz, h * 0.5);
@@ -467,6 +465,30 @@ vec4 gteSaturateClip(vec4 clip, vec3 e) {
     int q = gteQuotient(int(h), int(sz));
     sc = floor(centre + 0.5) + vec2((ivec2(irc) * q) >> 16);
   }
+  return sc;
+}
+
+/* The packet's whole corner in primSxy's frame, what PSX mode's size limit
+ * measures (engine-render's packet_sxy). */
+vec2 packetSxy(mat4 m, vec3 c) {
+  vec2 sc;
+  if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) {
+    sc = gteScreenPoint(gteEyePoint(m, c, false), u_gte_sat.y);
+  } else {
+    vec2 a = primSxy(m, c);
+    sc = vec2(160.0 + a.x, 120.0 - a.y);
+  }
+  sc = floor(sc);
+  return vec2(sc.x - 160.0, 120.0 - sc.y);
+}
+
+/* clip moved to the screen point the GTE writes for eye point e. */
+vec4 gteSaturateClip(vec4 clip, vec3 e) {
+  float w = clip.w;
+  /* Past any vertex's reach: a host's own backdrop (prim_near_reject::GTE_REACH). */
+  if (u_gte_sat.x <= 0.0 || u_gte_sat.y <= 0.0 || e.z >= 1048576.0) return clip;
+  float d = max(clamp(e.z, 0.0, 65535.0), u_gte_sat.y * 0.5);
+  vec2 sc = gteScreenPoint(e, u_gte_sat.y);
   if (w <= 0.0) {
     float wc = d / u_gte_sat.x;
     float z = -1.0;
@@ -563,8 +585,11 @@ bool primNearRejected(mat4 m, bool clean) {
     }
     return true;
   }
-  if (!spanTooBig(s0, s1, s2)) return false;
-  if (a_prim_c0.w > 3.5) return spanTooBig(s1, primSxy(m, a_prim_c3), s2);
+  vec2 q0 = packetSxy(m, a_prim_c0.xyz);
+  vec2 q1 = packetSxy(m, a_prim_c1);
+  vec2 q2 = packetSxy(m, a_prim_c2);
+  if (!spanTooBig(q0, q1, q2)) return false;
+  if (a_prim_c0.w > 3.5) return spanTooBig(q1, packetSxy(m, a_prim_c3), q2);
   return true;
 }
 
