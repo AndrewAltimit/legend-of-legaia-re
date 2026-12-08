@@ -641,7 +641,7 @@ impl World {
         {
             a.move_state.world_z = -0x1C0;
         }
-        self.meta_tail(phase, creature);
+        self.meta_tail(phase, passed, creature);
     }
 
     /// PROT 0932's per-pass tail once arm 4 has seated the creature
@@ -656,7 +656,11 @@ impl World {
     /// the puffs follow the pass count at any frame step: the tick that opens
     /// the pass reads and bumps it. Counted in vsyncs at a fixed step of `4`,
     /// a step-`3` or step-`2` pass shed them a frame or more off retail's.
-    fn meta_tail(&mut self, phase: u8, creature: u8) {
+    ///
+    /// The tail runs behind the arm's phase store and reloads the phase
+    /// (`lbu v0,0x0(s6)` at `0x801F83C8`), so the pass that leaves arm `0x15`
+    /// sheds nothing.
+    fn meta_tail(&mut self, phase: u8, passed: bool, creature: u8) {
         if phase <= 4 {
             self.casting.module_meta_tail = 0;
             return;
@@ -669,7 +673,7 @@ impl World {
             Some(p) if clip == 0 => ((i32::from(p.cursor_sixteenths()) - 800) * 16) as i16,
             _ => 0,
         };
-        if phase >= 0x16 || clip == 0 || !self.module_tick_opens_pass() {
+        if phase + u8::from(passed) >= 0x16 || clip == 0 || !self.module_tick_opens_pass() {
             return;
         }
         let pass = self.casting.module_meta_tail;

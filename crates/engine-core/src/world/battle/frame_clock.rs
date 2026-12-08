@@ -2551,9 +2551,14 @@ impl World {
         let walker_sweeps = std::mem::take(&mut self.battle.walker_sweeps_owed);
         self.battle.walker_pass_sweeps = walker_sweeps;
         let burst = walker_sweeps > 0 && self.seat_queued_pool_spawns_ahead_of_walker();
+        self.effect_pool.mirror_deals.clear();
+        let ahead = self.rng_state;
         for _ in 0..walker_sweeps {
             self.tick_effects();
         }
+        let slots = std::mem::take(&mut self.effect_pool.mirror_deals);
+        self.battle.walker_mirror_deal =
+            (!slots.is_empty()).then_some((ahead, self.rng_state, slots));
         // The fitted leaves were measured with a burst's master caught up by
         // a walk of its own (`Pool::catch_up_master`), whose sweeps they
         // count beside the frame's where that one found a slot live. The grounded walk counts the one retail

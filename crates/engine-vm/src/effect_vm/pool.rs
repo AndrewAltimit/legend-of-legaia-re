@@ -234,6 +234,10 @@ pub struct Pool {
     /// frame's walk cost on the CPU follows from the branches it took
     /// ([`WalkWork`]). Bookkeeping only; no walk reads it.
     pub work: WalkWork,
+    /// The child slots the walks seeded since the host last cleared the list,
+    /// in draw order: one mirror `rand()` each. Bookkeeping only, for a host
+    /// that has to deal a frame's words again ([`Pool::redeal_mirrors`]).
+    pub mirror_deals: Vec<u8>,
 }
 
 /// Running counts of the branches the effect walker `FUN_801E0080` takes,
@@ -327,6 +331,7 @@ impl Default for Pool {
             children: std::array::from_fn(|_| ChildSlot::default()),
             scribbled_legs: Default::default(),
             work: WalkWork::default(),
+            mirror_deals: Vec::new(),
         }
     }
 }
@@ -618,6 +623,17 @@ impl Pool {
         }
     }
 
+    /// Deal the mirror words of `slots` again, in the order the walk drew
+    /// them: the host found draws retail makes ahead of the walk.
+    pub fn redeal_mirrors(&mut self, slots: &[u8], mut rand: impl FnMut() -> i32) {
+        for &slot in slots {
+            let r = rand();
+            if let Some(c) = self.children.get_mut(usize::from(slot)) {
+                c.mirror = (r % 4) as u8;
+            }
+        }
+    }
+
     fn walk_retail<H: EffectHost + ?Sized>(
         &mut self,
         host: &mut H,
@@ -696,6 +712,10 @@ impl Pool {
                             && let Some(batch) = catalog.anim(rec.sprite_id)
                         {
                             let mirror_rand = host.next_random();
+                            // Bounded for a host that never clears it.
+                            if self.mirror_deals.len() < MAX_CHILD_SLOTS {
+                                self.mirror_deals.push(alloc as u8);
+                            }
                             let master = &self.master_slots[mi];
                             seeded_here[alloc] = true;
                             Self::seed_child(

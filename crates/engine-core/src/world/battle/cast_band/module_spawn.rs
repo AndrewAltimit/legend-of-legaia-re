@@ -299,7 +299,22 @@ impl World {
         if let Some(a) = self.actors.get_mut(slot) {
             a.battle_node_colour_zero = Some(false);
         }
-        self.tick_battle_animations_walk_of(false, Some(slot));
+        let own = self.tick_battle_animations_walk_of(false, Some(slot));
+        // A seat arm that bumped the installer's clip commits it behind the
+        // advance, and the same tick walks the clip it installed
+        // (`0x80047BC4..0x80047C38`): clip 0's frame-1 records spawn twice on
+        // PROT 0915's seat pass, once off the installer's entry and once off
+        // the commit's.
+        if own.get(slot).copied().unwrap_or(false)
+            && let Some(frame) = self
+                .actors
+                .get(slot)
+                .and_then(|a| a.battle_animation.as_ref())
+                .map(|p| p.current_frame())
+        {
+            self.step_actor_effect_script(slot, frame);
+            self.step_actor_anim_cues(slot, frame);
+        }
         self.latch_battle_node_colours();
         // The pass's draw decode reaches the new body too, and sheds the
         // puffs of a selector its seat arm stored behind the installer.

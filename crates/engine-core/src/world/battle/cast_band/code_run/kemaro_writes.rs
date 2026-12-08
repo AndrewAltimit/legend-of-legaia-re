@@ -193,6 +193,10 @@ impl World {
                         a.battle.render_color = 0x0040_1004;
                         a.battle.render_flag = 0xC8;
                     }
+                    // Either arm stores the node's word beside it
+                    // (`sw v1,0x74(v0)` at `0x801F8238` / `0x801F8250`), so a
+                    // body arm 13 hid ticks on this pass.
+                    a.battle_node_colour_zero = Some(false);
                     // ... and the pass freezes it on its flinch: the node's
                     // cursor `+0x68 = 0x30`, rate `+0x21D = 0`, pitch
                     // `+0x44 = 1` (`0x801F8370..0x801F8388`), until arm

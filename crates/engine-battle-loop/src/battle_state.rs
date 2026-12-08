@@ -1323,6 +1323,12 @@ pub struct BattleState {
     pub walker_sweeps_owed: u8,
     /// The sweeps the last anim pass's walker made.
     pub walker_pass_sweeps: u8,
+    /// The last anim pass's walker draws: the stream ahead of them, behind
+    /// them, and the child slots they mirrored. The part tick runs behind the
+    /// walker here and ahead of it in retail (`FUN_8002519C`'s tick walk, then
+    /// `jal 0x801E0080` in the draw), so a stager that draws takes these words
+    /// first and the walker's are dealt again (`World::tick_summon`).
+    pub walker_mirror_deal: Option<(u32, u32, Vec<u8>)>,
     /// Whether this tick's battle pass reached the anim tick's slot (its
     /// root motion and hit walk), which on retail's cadence run after the
     /// pass (`World::tick_battle_anim_pass`).
@@ -2340,6 +2346,7 @@ impl BattleState {
             anim_pass_vsyncs: 1,
             walker_sweeps_owed: 0,
             walker_pass_sweeps: 0,
+            walker_mirror_deal: None,
             anim_slot_reached: false,
             cast_tick_due: false,
             draw_spawns: Vec::new(),

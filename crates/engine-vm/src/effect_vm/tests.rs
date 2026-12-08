@@ -874,6 +874,25 @@ fn tick_retail_ages_active_masters() {
     }
 }
 
+/// A walk lists the children it drew a mirror word for, and a re-deal gives
+/// those children the new words in the same order.
+#[test]
+fn mirror_words_can_be_dealt_again() {
+    let records = [rec(0, 0), rec(0, 10)];
+    let catalog = walker_catalog(&[(0, &records)], &[&[(0, 10, 0)]], &[]);
+    let mut pool = Pool::new();
+    let mut host = RecHost::default();
+    pool.spawn_by_ui_id(&mut host, 0, [0, 0, 0], 0, &catalog)
+        .expect("spawn");
+    pool.tick_retail(&mut host, &catalog, 1);
+    let slots = std::mem::take(&mut pool.mirror_deals);
+    assert_eq!(slots, vec![0, 1]);
+    let mut words = [5, 2].into_iter();
+    pool.redeal_mirrors(&slots, || words.next().unwrap());
+    assert_eq!((pool.children[0].mirror, pool.children[1].mirror), (1, 2));
+    assert_eq!(words.next(), None);
+}
+
 /// A master seated after the frame's walker takes that frame's sweeps alone:
 /// its first record spawns and the child it seeds takes its first step,
 /// while a master and child the walker already stepped hold.

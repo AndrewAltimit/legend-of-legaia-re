@@ -3412,14 +3412,24 @@ impl World {
         // that entry's pro-rated `+0x0E`, along the heading the arm turned it
         // onto: each bolt of Hyper Lightning slides its victim a little
         // further back (`retona_songi_hyper_lightning`: `(+12, +6)`,
-        // `(+25, +13)`, `(+25, +13)` on hits 2 to 4).
+        // `(+25, +13)`, `(+25, +13)` on hits 2 to 4). That tick advances the
+        // outgoing flinch and walks its scripts first, so a hit that cuts one
+        // still throws the flinch's due record: the dust puff (effect `7`)
+        // of Spore Gas's second to fourth hits, and its walker's draw.
+        let staged = self
+            .battle_reaction_map(v)
+            .map(|m| m[if dead { 2 } else { index }]);
+        if self.battle_reaction_waits_for_node_tick() {
+            if let Some(clip) = staged {
+                self.stage_battle_reaction_entry(v, clip, 1);
+            }
+            self.turn_victim_to_caster(victim_slot, caster_slot);
+            return Some(dead);
+        }
         let cut = hits
             .steps_on_cut
             .then(|| self.outgoing_clip_cut(v))
             .flatten();
-        let staged = self
-            .battle_reaction_map(v)
-            .map(|m| m[if dead { 2 } else { index }]);
         if let Some(clip) = staged {
             self.commit_battle_reaction_entry(v, clip);
         }

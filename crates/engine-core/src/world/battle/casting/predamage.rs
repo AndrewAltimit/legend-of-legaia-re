@@ -264,7 +264,7 @@ impl World {
     /// the SCUS spell table installed at boot ([`Self::install_menu_text`]).
     /// Without a disc image the answer is `false`, which keeps disc-free
     /// battles on the shared kernel exactly as before.
-    pub(super) fn is_capture_class_move(&self, move_id: u8) -> bool {
+    pub(in crate::world::battle) fn is_capture_class_move(&self, move_id: u8) -> bool {
         self.spell_table_class(move_id) == Some(legaia_game_tables::spell_names::CAPTURE_CLASS)
     }
 

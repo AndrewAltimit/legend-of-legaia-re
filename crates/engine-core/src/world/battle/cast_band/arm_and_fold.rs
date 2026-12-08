@@ -583,8 +583,11 @@ impl World {
         // The impact arm rolls its status ahead of the damage wrapper on the
         // same pass (`jal 0x80056798` at `0x801E1630` / `0x801E1660` /
         // `0x801E16FC`, then `jal 0x801DD0AC` at `0x801E188C`), so the
-        // damage rolls one draw later.
-        if pc.caster >= self.party.party_count {
+        // damage rolls one draw later. A capture-class cast has no such arm:
+        // its module lands the hit and stores what it stores itself, so the
+        // move-power record its id maps to (Chaos Flare, Dead End Crisis and
+        // Stone Circle read impact `1`) lights no fire on the victim.
+        if pc.caster >= self.party.party_count && !self.is_capture_class_move(def.id) {
             let standing: Vec<u8> = pc
                 .targets
                 .iter()

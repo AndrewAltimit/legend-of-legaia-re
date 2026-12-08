@@ -266,6 +266,20 @@ pub const MODULE_IMPACTS: &[ModuleImpact] = &[
         selector: None,
         tint_state: Some(0),
     },
+    // PROT 0951 Chaos Flare: arm 8's hit stores the magenta word alone
+    // (`lui 0x3FF0` / `ori 0x3FF` / `sw a1,0x4(s1)` at
+    // `0x801F7478..0x801F749C`): no blend, no selector, so nothing burns.
+    ModuleImpact {
+        entry: 951,
+        body: crate::cast_module_ticks::CHAOS_FLARE_TICK,
+        arm: 8,
+        edge: ImpactEdge::Pass,
+        seat: ImpactSeat::Victim,
+        colour: Some(MAGENTA),
+        full_blend: false,
+        selector: None,
+        tint_state: None,
+    },
     // PROT 0958 Blazing Slash: arms 6 and 7 hold the victim's fire every pass
     // (`0x801F7440`, `0x801F7574`, `s1` the victim).
     ModuleImpact {

@@ -1387,6 +1387,9 @@ impl World {
                     if passed && a.battle.facing_angle == 0 {
                         a.move_state.world_z = stand(a.move_state.world_x);
                         a.battle.render_color = LIT;
+                        // The node's own word with it (`sw a3,0x74(v0)` at
+                        // `0x801F8348`), so its tick runs on this pass.
+                        a.battle_node_colour_zero = Some(false);
                         a.battle.render_flag = STATE_RED_SOFT;
                         a.battle_anim_cue_cursor =
                             legaia_engine_battle::anim_cue::ANIM_CUE_TRACK_LEN;
@@ -1481,6 +1484,12 @@ impl World {
                         a.battle.facing_angle = h.wrapping_add(0x800) & 0xFFF;
                     }
                     a.battle.render_color = LIT;
+                    // The store reaches the node's word too (`lui 0xF0` /
+                    // `sw v0,0x74(v1)` at `0x801F8B1C..0x801F8B24`): the row
+                    // stood hidden, and a zero word there would hold the
+                    // node's tick, and the knockdown this pass staged, to
+                    // the pass after.
+                    a.battle_node_colour_zero = Some(false);
                     a.battle.render_flag = 0;
                 }
             }
