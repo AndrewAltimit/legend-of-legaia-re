@@ -55,10 +55,34 @@ fn quad_folded(qx: vec4<f32>, qy: vec4<f32>, n: u32) -> bool {
     return a * b < 0.0;
 }
 
+// Where the host's rasteriser had a triangle's corners: the packet's, or a hair
+// past them on a widened primitive (`pcsx_edge_margin`).
+struct PrimAt {
+    x: vec3<f32>,
+    y: vec3<f32>,
+};
+
+fn prim_drawn_at(t: PrimTri, qx: vec4<f32>, qy: vec4<f32>, n: u32, widened: bool) -> PrimAt {
+    var at = PrimAt(vec3<f32>(t.x), vec3<f32>(t.y));
+    if (!widened || n < 3u || n > 4u) {
+        return at;
+    }
+    var first = 0;
+    if (n == 4u && all(at.x == qx.yzw) && all(at.y == qy.yzw)) {
+        first = 1;
+    }
+    for (var i = 0; i < 3; i = i + 1) {
+        let o = pcsx_edge_margin(qx, qy, n, first + i);
+        at.x[i] = at.x[i] + o.x;
+        at.y[i] = at.y[i] + o.y;
+    }
+    return at;
+}
+
 // The whole-byte values at the triangle's corners of a varying that reads `a`
 // at `host` and steps by `dx` / `dy` per stage pixel.
-fn prim_corner_bytes(t: PrimTri, a: f32, dx: f32, dy: f32, host: vec2<f32>) -> vec3<i32> {
-    let v = a + dx * (vec3<f32>(t.x) - host.x) + dy * (vec3<f32>(t.y) - host.y);
+fn prim_corner_bytes(t: PrimAt, a: f32, dx: f32, dy: f32, host: vec2<f32>) -> vec3<i32> {
+    let v = a + dx * (t.x - host.x) + dy * (t.y - host.y);
     return clamp(vec3<i32>(round(v)), vec3<i32>(0), vec3<i32>(255));
 }
 
@@ -132,6 +156,117 @@ fn pcsx_interp(t: PrimTri, a: vec3<i32>, p: vec2<i32>) -> i32 {
     return (start + step * (p.x - (left >> 16u))) >> 16u;
 }
 
+// The row `y` of a triangle in that emulator's walk: the pixel its left edge
+// opens the span at and the one its right edge closes it before, the closing
+// pixel left of the opening one where the triangle has no such row
+// (`setupSectionsFlatTextured3`, its edges stepped by truncated quotients).
+fn pcsx_tri_span(t: PrimTri, y: i32) -> vec2<i32> {
+    let none = vec2<i32>(0, -1);
+    var v = array<vec2<i32>, 3>(
+        vec2<i32>(t.x.x, t.y.x), vec2<i32>(t.x.y, t.y.y), vec2<i32>(t.x.z, t.y.z),
+    );
+    if (v[0].y > v[1].y) {
+        let s = v[0]; v[0] = v[1]; v[1] = s;
+    }
+    if (v[0].y > v[2].y) {
+        let s = v[0]; v[0] = v[2]; v[2] = s;
+    }
+    if (v[1].y > v[2].y) {
+        let s = v[1]; v[1] = v[2]; v[2] = s;
+    }
+    let height = v[2].y - v[0].y;
+    if (height == 0 || y < v[0].y || y >= v[2].y) {
+        return none;
+    }
+    let temp = ((v[1].y - v[0].y) << 16u) / height;
+    let longest = temp * (v[2].x - v[0].x) + ((v[0].x - v[1].x) << 16u);
+    if (longest == 0) {
+        return none;
+    }
+    var top = v[0];
+    var bottom = v[1];
+    if (y >= v[1].y) {
+        top = v[1];
+        bottom = v[2];
+    }
+    let bent = ((top.x << 16u) + (((bottom.x - top.x) << 16u) / max(bottom.y - top.y, 1)) * (y - top.y)) >> 16u;
+    let long = ((v[0].x << 16u) + (((v[2].x - v[0].x) << 16u) / height) * (y - v[0].y)) >> 16u;
+    return select(vec2<i32>(bent, long), vec2<i32>(long, bent), longest < 0);
+}
+
+// Whether `drawPoly3TEx4` / `drawPoly3TEx8` paint pixel `p` of an opaque flat
+// triangle (`drawPoly3TD`, a direct-colour page, has no such row). Their fast loop takes the closing pixel off a span only
+// where that leaves one (`if (xmax > xmin) xmax--`), so a row whose edges meet
+// in one pixel still paints it: a body's edge-on slivers show as hairlines that
+// no coverage rule of a sample point draws.
+fn pcsx_tri_covers(t: PrimTri, p: vec2<i32>) -> bool {
+    let s = pcsx_tri_span(t, p.y);
+    return p.x >= s.x && s.y >= s.x && p.x < max(s.y, s.x + 1);
+}
+
+// Whether the walk fills pixel `p` of any other packet drawn as triangles: a
+// span ends before its closing pixel, and a row with none is empty. A quad is
+// its halves `(v0, v1, v2)` and `(v1, v2, v3)`.
+fn pcsx_prim_covers(qx: vec4<f32>, qy: vec4<f32>, n: u32, p: vec2<i32>) -> bool {
+    let x = vec4<i32>(qx);
+    let y = vec4<i32>(qy);
+    let a = pcsx_tri_span(PrimTri(x.xyz, y.xyz), p.y);
+    if (p.x >= a.x && p.x < a.y) {
+        return true;
+    }
+    if (n < 4u) {
+        return false;
+    }
+    let b = pcsx_tri_span(PrimTri(x.yzw, y.yzw), p.y);
+    return p.x >= b.x && p.x < b.y;
+}
+
+// How far past its outline a primitive's corner `k` stands, in stage pixels, so
+// that the host's rasteriser offers every pixel that emulator's walk may fill
+// and the fragment keeps the ones it does. The walk steps an edge by a truncated
+// quotient: where the exact edge passes through a whole pixel the stepped one
+// sits a hair to its left, and the span opens a pixel sooner. The margin is two
+// of a host rasteriser's 1/256 steps, one past `PCSX_SPAN_EPS`.
+const PCSX_EDGE_MARGIN: f32 = 1.0 / 128.0;
+fn pcsx_edge_margin(qx: vec4<f32>, qy: vec4<f32>, n: u32, k: i32) -> vec2<f32> {
+    let q = array<vec2<f32>, 4>(
+        vec2<f32>(qx.x, qy.x), vec2<f32>(qx.y, qy.y), vec2<f32>(qx.z, qy.z), vec2<f32>(qx.w, qy.w),
+    );
+    // The outline's order: `0 1 2`, or a quad's `0 1 3 2`.
+    var next = array<i32, 4>(1, 2, 0, 0);
+    var prev = array<i32, 4>(2, 0, 1, 0);
+    if (n >= 4u) {
+        next = array<i32, 4>(1, 3, 0, 2);
+        prev = array<i32, 4>(2, 0, 3, 1);
+    }
+    var area = 0.0;
+    var i = 0;
+    for (var s = 0u; s < min(n, 4u); s = s + 1u) {
+        let j = next[i];
+        area = area + q[i].x * q[j].y - q[j].x * q[i].y;
+        i = j;
+    }
+    if (area == 0.0) {
+        return vec2<f32>(0.0);
+    }
+    let a = q[k] - q[prev[k]];
+    let b = q[next[k]] - q[k];
+    let side = sign(area);
+    var na = vec2<f32>(a.y, -a.x) * side;
+    var nb = vec2<f32>(b.y, -b.x) * side;
+    if (all(a == vec2<f32>(0.0))) {
+        na = nb;
+    } else if (all(b == vec2<f32>(0.0))) {
+        nb = na;
+    }
+    if (all(na == vec2<f32>(0.0))) {
+        return vec2<f32>(0.0);
+    }
+    na = normalize(na);
+    nb = normalize(nb);
+    return (na + nb) * PCSX_EDGE_MARGIN / max(1.0 + dot(na, nb), 0.0005);
+}
+
 // The sample point of a fragment in the packet's own coordinates: the stage
 // pixel, or the PCSX-Redux rule's span point a hair under one column right
 // (`psx_native_centre_rule`).
@@ -152,16 +287,17 @@ fn prim_interp(t: PrimTri, a: vec3<i32>, frag: vec2<f32>, z: f32) -> i32 {
 // of the host's value for a primitive with no corner record.
 fn prim_colour(
     c: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
-    qx: vec4<f32>, qy: vec4<f32>, n: u32, frag: vec2<f32>, z: f32,
+    qx: vec4<f32>, qy: vec4<f32>, n: u32, frag: vec2<f32>, z: f32, widened: bool,
 ) -> vec3<f32> {
     if (n < 3u || z < 1.5) {
         return psx_packet_colour(c, z);
     }
     let host = prim_host_point(frag, z);
     let t = prim_tri_at(qx, qy, n, host);
+    let at = prim_drawn_at(t, qx, qy, n, widened);
     var out = vec3<f32>(0.0);
     for (var i = 0; i < 3; i = i + 1) {
-        let a = prim_corner_bytes(t, c[i], dx[i], dy[i], host);
+        let a = prim_corner_bytes(at, c[i], dx[i], dy[i], host);
         out[i] = f32(clamp(prim_interp(t, a, frag, z), 0, 255));
     }
     return out;
@@ -397,13 +533,51 @@ fn quad_walk_uv(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>, qu: vec4<f32>, qv: v
     return vec2<f32>(at & vec2<i32>(255)) + vec2<f32>(0.5);
 }
 
-// Whether the walk fills pixel `p` of its row: from the left chain to the pixel
-// before the right one.
-fn quad_walk_covers(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>) -> bool {
+// The walk's row `y`: the pixel its left chain opens the span at and the one
+// its right chain closes it before.
+fn quad_walk_span(qx: vec4<f32>, qy: vec4<f32>, y: i32) -> vec2<i32> {
     let ch = quad_walk_chains(qx, qy);
     var none: array<vec2<f32>, 4>;
-    let l = quad_chain_at(ch.left, none, ch.nl, i32(p.y));
-    let r = quad_chain_at(ch.right, none, ch.nr, i32(p.y));
-    return i32(p.x) >= (l.x >> 16u) && i32(p.x) < (r.x >> 16u);
+    let l = quad_chain_at(ch.left, none, ch.nl, y);
+    let r = quad_chain_at(ch.right, none, ch.nr, y);
+    return vec2<i32>(l.x >> 16u, r.x >> 16u);
+}
+
+// Whether the walk fills pixel `p` of its row.
+fn quad_walk_covers(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>) -> bool {
+    let s = quad_walk_span(qx, qy, i32(p.y));
+    return i32(p.x) >= s.x && i32(p.x) < s.y;
+}
+
+// Whether column `x` is the pixel a flat span ends on alone: the flat textured
+// loops draw two pixels at a time and, where the drawn width is odd, the last by
+// itself (`if (j == xmax)`).
+fn pcsx_span_odd_pixel(s: vec2<i32>, x: i32) -> bool {
+    let first = max(s.x, 0);
+    let last = min(s.y - 1, 319);
+    return x == last && ((last - first) & 1) == 0;
+}
+
+// The foreground, in 5-bit steps, that single pixel blends
+// (`getTextureTransColShade`): `t5` its texel, `k` the packet colour over `128`.
+// The routine leaves green and blue in their places in the word, so its mode-3
+// shift and its mode-2 subtraction keep fractions the red channel, at bit 0, and
+// the pair routine drop; its mode 0 halves the texel ahead of the modulate.
+fn pcsx_odd_pixel_foreground(t5: vec3<f32>, k: vec3<f32>, mode: u32) -> vec3<f32> {
+    let tie = vec3<f32>(0.001);
+    if (mode == 0u) {
+        return floor(floor(t5 / 2.0) * k + tie);
+    }
+    if (mode == 2u) {
+        // Green sits five bits up the word and blue ten.
+        let unit = vec3<f32>(1.0, 32.0, 1024.0);
+        let v = floor(t5 * unit * k + tie) / unit;
+        return vec3<f32>(floor(t5.r * k.r + 0.001), ceil(v.g), ceil(v.b));
+    }
+    if (mode == 3u) {
+        let v = floor(t5 * k / 4.0 + tie / 4.0);
+        return vec3<f32>(floor(floor(t5.r / 4.0) * k.r + 0.001), v.g, v.b);
+    }
+    return floor(t5 * k + tie);
 }
 "#;

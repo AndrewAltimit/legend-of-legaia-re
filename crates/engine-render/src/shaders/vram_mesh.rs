@@ -322,6 +322,34 @@ fn vs_main(
             }
         }
     }
+    clip = pcsx_widened(clip, position, prim_c0, prim_c1, prim_c2, prim_c3);
+    // The same emulator's opaque flat triangle, whose spans no sample point
+    // covers (`pcsx_tri_covers`): the three vertices cover the packet's box and
+    // the fragment keeps the walk's pixels. A battle primitive has one depth.
+    if u.psx_params.z > 2.5 && prim_c0.w > 2.5 && prim_c0.w < 3.5 && normal_in.x >= 0.0
+        && gte_sat_params().x > 0.0 && gte_sat_params().x < 1.5 && clip.w > 0.0 {
+        let a = quad_corner_stage(prim_c0.xyz, false);
+        let b = quad_corner_stage(prim_c1, false);
+        let c = quad_corner_stage(prim_c2, false);
+        var k = quad_corner_slot(position, prim_c0.xyz, prim_c1, prim_c2, prim_c2);
+        if k >= 0 && min(a.z, min(b.z, c.z)) >= 0.0 {
+            let lo = min(a.xy, min(b.xy, c.xy)) - vec2<f32>(1.0);
+            let hi = max(a.xy, max(b.xy, c.xy)) + vec2<f32>(2.0);
+            // Wound as the packet is.
+            if k > 0 && quad_turn(a.xy, b.xy, c.xy) < 0.0 {
+                k = 3 - k;
+            }
+            var at = lo;
+            if k == 1 {
+                at.x = 2.0 * hi.x - lo.x;
+            } else if k == 2 {
+                at.y = 2.0 * hi.y - lo.y;
+            }
+            clip = vec4<f32>(
+                at.x / PSX_STAGE_W * 2.0 - 1.0, 1.0 - at.y / PSX_STAGE_H * 2.0, clip.z / clip.w, 1.0,
+            );
+        }
+    }
     if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
         clip = PRIM_REJECTED_CLIP;
     }
@@ -350,13 +378,53 @@ fn vs_main(
         // The normal lane carries the quad's UVs under this rule
         // (`Renderer::upload_vram_mesh_with_flat_refs`).
         out.normal = vec3<f32>(0.0, 1.0, 0.0);
-        if prim_c0.w > 3.5 && normal_in.x >= 0.0 {
+        let battle = gte_sat_params().x > 0.0 && gte_sat_params().x < 1.5;
+        if normal_in.x >= 0.0 && (prim_c0.w > 3.5 || battle) {
             quad_walk_stage(&out, normal_in);
         }
     }
     let p4 = vec4<f32>(position, 1.0);
     out.world_w = vec3<f32>(dot(u.model_r0, p4), dot(u.model_r1, p4), dot(u.model_r2, p4));
     return out;
+}
+
+// Whether the fragment stage holds each primitive to the PCSX-Redux walk's own
+// pixels (`winding_dropped`): that instrument, on a battle frame.
+fn pcsx_exact_spans() -> bool {
+    let p = gte_sat_params();
+    return u.psx_params.z > 2.5 && p.x > 0.0 && p.x < 1.5;
+}
+
+// A battle primitive's corner a hair past its outline (`pcsx_edge_margin`).
+fn pcsx_widened(
+    clip: vec4<f32>,
+    position: vec3<f32>,
+    c0: vec4<f32>,
+    c1: vec3<f32>,
+    c2: vec3<f32>,
+    c3: vec3<f32>,
+) -> vec4<f32> {
+    let n = u32(c0.w + 0.5);
+    if !pcsx_exact_spans() || n < 3u || clip.w <= 0.0 {
+        return clip;
+    }
+    let a = quad_corner_stage(c0.xyz, false);
+    let b = quad_corner_stage(c1, false);
+    let c = quad_corner_stage(c2, false);
+    var d = c;
+    if n == 4u {
+        d = quad_corner_stage(c3, false);
+    }
+    let k = quad_corner_slot(position, c0.xyz, c1, c2, select(c2, c3, n == 4u));
+    if k < 0 || min(min(a.z, b.z), min(c.z, d.z)) < 0.0 {
+        return clip;
+    }
+    let o = pcsx_edge_margin(
+        vec4<f32>(a.x, b.x, c.x, d.x), vec4<f32>(a.y, b.y, c.y, d.y), n, k,
+    );
+    return vec4<f32>(
+        clip.x + o.x / PSX_STAGE_W * 2.0 * clip.w, clip.y - o.y / PSX_STAGE_H * 2.0 * clip.w, clip.zw,
+    );
 }
 
 // How far the walk-ground mesh sits under its authored heights
@@ -484,11 +552,12 @@ fn prim_corner_stage(
 // is not the order the corner record lists them in.
 const PRIM_GROUND_CELL: u32 = 5u;
 
-// Hands the fragment stage the UVs of a quad PCSX-Redux walks. They arrive as
+// Hands the fragment stage the UVs of a quad PCSX-Redux walks, or of an opaque
+// flat triangle (the fourth repeats the third). They arrive as
 // three whole numbers of 24 bits each, which a float holds exactly: `u0 v0 u1`,
 // `v1 u2 v2`, `u3 v3`.
 fn quad_walk_stage(out: ptr<function, VsOut>, packed: vec3<f32>) {
-    if (*out).prim_n != 4u {
+    if (*out).prim_n != 4u && (*out).prim_n != 3u {
         return;
     }
     let n = vec3<u32>(packed);
@@ -781,6 +850,27 @@ fn psx_row_inset(bary: vec4<f32>, bary_dy: vec4<f32>, margin: f32) -> f32 {
     return min(d, 2.0 * margin);
 }
 
+// Whether the fragment is of an opaque flat triangle drawn by the PCSX-Redux
+// walk, whose vertices cover its box (`vs_main`).
+fn tri_walked(in: VsOut) -> bool {
+    return u.psx_params.z > 2.5 && in.prim_n == 3u && in.quad_u.x >= 0.0;
+}
+
+// Whether the fragment is the one a flat packet's odd span ends on
+// (`pcsx_span_odd_pixel`).
+fn pcsx_odd_pixel(in: VsOut) -> bool {
+    if !pcsx_exact_spans() || in.prim_n < 3u || in.prim_n > 4u {
+        return false;
+    }
+    let p = vec2<i32>(floor(in.clip_pos.xy));
+    if in.prim_n == 4u {
+        return in.quad_u.x >= 0.0
+            && pcsx_span_odd_pixel(quad_walk_span(in.quad_x, in.quad_y, p.y), p.x);
+    }
+    let t = PrimTri(vec3<i32>(in.quad_x.xyz), vec3<i32>(in.quad_y.xyz));
+    return pcsx_span_odd_pixel(pcsx_tri_span(t, p.y), p.x);
+}
+
 // Retail's winding rejection of a fragment. A quad whose halves face opposite
 // ways is linked whole (`quad_folded`); the console then draws both triangles,
 // and PCSX-Redux's walk of a flat one fills only its outline, the first half
@@ -788,8 +878,27 @@ fn psx_row_inset(bary: vec4<f32>, bary_dy: vec4<f32>, margin: f32) -> f32 {
 fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
     let back = (u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
         || (u.flags.x >= 1.5 && front_facing);
+    if tri_walked(in) {
+        // `bltz` on `NCLIP`: a packet with no area is not turned away.
+        let edge_on = quad_turn(
+            vec2<f32>(in.quad_x.x, in.quad_y.x),
+            vec2<f32>(in.quad_x.y, in.quad_y.y),
+            vec2<f32>(in.quad_x.z, in.quad_y.z),
+        ) == 0.0;
+        return (back && !edge_on) || !pcsx_tri_covers(
+            PrimTri(vec3<i32>(in.quad_x.xyz), vec3<i32>(in.quad_y.xyz)),
+            vec2<i32>(floor(in.clip_pos.xy)),
+        );
+    }
     if !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
-        return back;
+        // The spans the packet's walk fills, of the pixels `pcsx_widened` offers.
+        if back || !pcsx_exact_spans() || in.prim_n < 3u || in.prim_n > 4u {
+            return back;
+        }
+        if in.quad_u.x >= 0.0 {
+            return !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
+        }
+        return !pcsx_prim_covers(in.quad_x, in.quad_y, in.prim_n, vec2<i32>(floor(in.clip_pos.xy)));
     }
     return u.psx_params.z > 2.5 && in.quad_u.x >= 0.0
         && !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
@@ -842,6 +951,14 @@ fn fragment_sample_uv(
     bary_dx: vec4<f32>,
     bary_dy: vec4<f32>,
 ) -> vec2<f32> {
+    if tri_walked(in) {
+        let t = PrimTri(vec3<i32>(in.quad_x.xyz), vec3<i32>(in.quad_y.xyz));
+        let p = vec2<i32>(floor(in.clip_pos.xy));
+        let tex = vec2<i32>(
+            pcsx_interp(t, vec3<i32>(in.quad_u.xyz), p), pcsx_interp(t, vec3<i32>(in.quad_v.xyz), p),
+        );
+        return vec2<f32>(tex & vec2<i32>(255)) + vec2<f32>(0.5);
+    }
     if u.psx_params.z > 2.5 && in.quad_u.x >= 0.0 {
         return quad_walk_uv(floor(in.clip_pos.xy), in.quad_x, in.quad_y, in.quad_u, in.quad_v);
     }
@@ -849,8 +966,9 @@ fn fragment_sample_uv(
         let z = u.psx_params.z;
         let host = prim_host_point(in.clip_pos.xy, z);
         let t = prim_tri_at(in.quad_x, in.quad_y, in.prim_n, host);
-        let cu = prim_corner_bytes(t, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
-        let cv = prim_corner_bytes(t, in.uv_affine.y, uv_dx.y, uv_dy.y, host);
+        let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, pcsx_exact_spans());
+        let cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
+        let cv = prim_corner_bytes(at, in.uv_affine.y, uv_dx.y, uv_dy.y, host);
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
             // The emitter's `FT4`, which the walk takes whole. A cell's UVs
             // are a rectangle's corners, so the three here give the fourth.
@@ -954,7 +1072,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     if in.prim_n >= 3u {
         prim = prim_colour(
             in.prim_color, prim_dx, prim_dy, in.quad_x, in.quad_y, in.prim_n,
-            in.clip_pos.xy, u.psx_params.z,
+            in.clip_pos.xy, u.psx_params.z, pcsx_exact_spans(),
         );
     } else {
         prim = psx_packet_colour(
@@ -1089,7 +1207,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     if in.prim_n >= 3u {
         prim = prim_colour(
             in.prim_color, prim_dx, prim_dy, in.quad_x, in.quad_y, in.prim_n,
-            in.clip_pos.xy, u.psx_params.z,
+            in.clip_pos.xy, u.psx_params.z, pcsx_exact_spans(),
         );
     } else {
         prim = psx_packet_colour(
@@ -1176,11 +1294,15 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
         return vec4<f32>(psx_blend_term_pcsx_dithered(m8, psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);
     }
     let f5 = floor(clamp(cued, vec3<f32>(0.0), vec3<f32>(1.0)) * 31.0 + 0.001);
+    // The texel's share of the modulate, `cued` over the texel.
+    let t5 = round(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 31.0);
+    let gain = select(vec3<f32>(0.0), cued * raw_gain * 31.0 / max(t5, vec3<f32>(1.0)), t5 > vec3<f32>(0.0));
+    if pcsx_odd_pixel(in) {
+        let f = min(pcsx_odd_pixel_foreground(t5, gain, mode), vec3<f32>(31.0));
+        return vec4<f32>(f * (8.0 / 255.0), 1.0);
+    }
     if mode == 3u {
-        // `(t5 >> 2) * c8 >> 7`: the texel's share of the modulate, `cued`
-        // over the texel, carried onto the shifted texel.
-        let t5 = round(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 31.0);
-        let gain = select(vec3<f32>(0.0), cued * raw_gain * 31.0 / max(t5, vec3<f32>(1.0)), t5 > vec3<f32>(0.0));
+        // `(t5 >> 2) * c8 >> 7`.
         let fk = min(floor(floor(t5 / 4.0) * gain + 0.001), vec3<f32>(31.0));
         return vec4<f32>(fk * (8.0 / 255.0), 1.0);
     }

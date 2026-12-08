@@ -154,7 +154,7 @@ fn vs_main(
 // `legaia_tmd::mesh::BLEND_GOURAUD_BIT`); a mesh whose builder does not tag it
 // is Gouraud where its colour changes across the fragment's quad.
 fn fill_dither(width: vec3<f32>, blend: u32) -> f32 {
-    let flat = all(width == vec3<f32>(0.0));
+    let flat = pcsx_flat_shaded(width * 255.0);
     if flat && (blend & 0x1000u) == 0u {
         return 0.0;
     }
@@ -221,7 +221,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     if u.psx_params.z >= 0.5 {
         base = prim_colour(
             in.color.rgb * 255.0, color_dx.rgb * 255.0, color_dy.rgb * 255.0,
-            in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z,
+            in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z, false,
         ) / 255.0;
     }
     if palette_on {
@@ -301,7 +301,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     if u.psx_params.z >= 0.5 {
         base = prim_colour(
             in.color.rgb * 255.0, color_dx.rgb * 255.0, color_dy.rgb * 255.0,
-            in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z,
+            in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z, false,
         ) / 255.0;
     }
     if palette_on {

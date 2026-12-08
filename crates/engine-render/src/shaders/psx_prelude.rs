@@ -323,11 +323,13 @@ fn psx_blend_foreground(rgb: vec3<f32>) -> vec3<f32> {
 // Stacked additive layers (`jagaroom`'s curtains, Big Wave's water sheet)
 // gain that half step once each.
 // A primitive whose packet colour is one word on every corner: no change
-// across the fragment's quad (`width` is `fwidth` of the packet colour). The
-// PCSX-Redux instrument's test for the flat draw that emulator neither
-// dithers nor blends at full precision.
+// across the fragment's quad (`width` is `fwidth` of the packet colour, in
+// bytes). The PCSX-Redux instrument's test for the flat draw that emulator
+// neither dithers nor blends at full precision. A constant interpolates with
+// the rasteriser's rounding noise on it, so the test is a bound, under the
+// `1 / 320` a pixel of the shallowest ramp a packet can carry.
 fn pcsx_flat_shaded(width: vec3<f32>) -> bool {
-    return all(width == vec3<f32>(0.0));
+    return all(width < vec3<f32>(1.0 / 1024.0));
 }
 
 // A colour cut to the framebuffer's 5 bits with no dither, expanded back as

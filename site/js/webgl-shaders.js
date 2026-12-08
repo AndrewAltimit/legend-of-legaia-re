@@ -1951,7 +1951,9 @@ void main() {
   v_flat_rgba = v_flat_rgba_pw / v_affine_w;
   /* The Gouraud colour at the pixel, not at the tie nudge's sub-row. */
   vec4 rgba_dx = dFdx(v_flat_rgba), rgba_dy = dFdy(v_flat_rgba);
-  bool fill_flat = fwidth(v_flat_rgba).rgb == vec3(0.0);
+  /* One colour on every corner, past the rounding noise a constant
+   * interpolates with (engine-render's pcsx_flat_shaded). */
+  bool fill_flat = all(lessThan(fwidth(v_flat_rgba).rgb * 255.0, vec3(1.0 / 1024.0)));
   if (u_psx.z >= 1.5 && v_prim_n >= 3) {
     /* The GPU's own texel and colour byte at this pixel. GL's rows run up
      * except in a flipped pass. */

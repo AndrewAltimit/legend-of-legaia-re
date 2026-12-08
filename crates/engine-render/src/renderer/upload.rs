@@ -68,6 +68,18 @@ fn pack_vram_vertices(
             {
                 pack_quad_uvs([c0, c1, c2, c3].map(|v| uvs[v as usize]))
             }
+            // An opaque `FT3`, whose spans the instrument's vertex stage
+            // covers whole.
+            Some([c0, c1, c2, _, 3])
+                if cba_tsb[c0 as usize][1]
+                    & (psx_blend::TSB_SEMI_TRANSPARENT_BIT | psx_blend::TSB_GOURAUD_BIT)
+                    == 0
+                    && cba_tsb[c0 as usize][1] & 0x180 != 0x100
+                    && colors[c0 as usize] == colors[c1 as usize]
+                    && colors[c0 as usize] == colors[c2 as usize] =>
+            {
+                pack_quad_uvs([c0, c1, c2, c2].map(|v| uvs[v as usize]))
+            }
             Some(_) => [QUAD_WALK_OFF; 3],
             None => *n,
         };

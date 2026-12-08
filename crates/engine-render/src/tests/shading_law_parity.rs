@@ -2344,11 +2344,25 @@ fn both_hosts_interpolate_the_gpus_own_bytes() {
                         .ok()
                         .flatten()
                         .expect("triangle");
+                    let at = wgsl
+                        .call(
+                            wgsl.function("prim_drawn_at"),
+                            vec![
+                                t.clone(),
+                                corners[0].clone(),
+                                corners[1].clone(),
+                                Val::u(&[4]),
+                                Val::B(vec![false]),
+                            ],
+                        )
+                        .ok()
+                        .flatten()
+                        .expect("drawn corners");
                     let bytes = wgsl
                         .call(
                             wgsl.function("prim_corner_bytes"),
                             vec![
-                                t.clone(),
+                                at,
                                 Val::f(&[v as f32]),
                                 Val::f(&[gx as f32]),
                                 Val::f(&[gy as f32]),
