@@ -4378,7 +4378,7 @@ vsync, so each kind of capture adds the clock that places it inside:
 | PROT 0903 countdown arms (`1..=10`) | module countdown word `0x801F7960`, draining `scalar` a vsync (`ModuleCamState::countdown`) | `c<count>` |
 | Done band `0x51` / `0x52` | hold countdown `ctx[+0x6D8]` (the pad-driven plan's `DoneHold`): `0x3C` frames, or `0x96` behind a magic level-up banner | `d<timer>` |
 | `0x35` / `0x36` under a ported pacing director | module phase byte `ctx[+0x279]` (`PhaseGate::module_phase`) | `m<phase>` |
-| On a module's stream-poll arm (`cast_module_camera::stream_poll_arm`: PROT 0910 / 0913 arm 2) | none: the engine's tick on the arm is the frame (`PhaseGate::stream_wait`) | `m<phase>,s` |
+| On a module's stream-poll arm (`cast_module_camera::stream_poll_arm`: PROT 0910 / 0913 arm 2) | the band's word where the pacer ring still holds its opening, the engine waiting out its own drive's read on the arm (`nova_summon_mid_cast` `exact` `.999`, `.562` on the arm's first tick); else the engine's tick on the arm (`PhaseGate::stream_wait`) | `m<phase>,s` |
 | On a module's side-band wait arm (`cast_module_camera::sideband_wait_arm`: PROT 0930 arm 2) | the flash's age, with the engine's arm held busy until it gets there (`PhaseGate::sideband_wait`, `steer`) | `m<phase>,h` |
 | `0x35` with the band's opening still in the pacer ring | the passes' own steps since the opening (`PhaseGate::band_steps`), and for the displayed frame the band's word two passes back (`PhaseGate::band_word`) | `b<steps>,w<word>` |
 | `0x35` no older than the display lag | neither arm nor wait: the screen still shows the white the band opens on | - |

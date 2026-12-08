@@ -786,8 +786,7 @@ impl RetailBattle {
         // fade: a state can stand with its word drained and its camera not yet
         // stepped (`horn_summon_mid_cast`, camera `.995` on the word). An arm
         // that waits on the drive is placed by the arm.
-        if !g.stream_wait
-            && !g.sideband_wait
+        if !g.sideband_wait
             && let Some(lag) = last_two_band_steps(g.band_steps)
         {
             g.band_word = Some(self.band_word.saturating_add(lag as i16).min(0x78));
@@ -946,7 +945,9 @@ impl RetailBattle {
             accum_align,
             yaw_trail,
             band_steps,
-            band_word: None,
+            // On a stream arm the engine waits out its own drive's read, so the
+            // word places the RAM's pass too.
+            band_word: (band_steps != 0 && stream_wait).then_some(self.band_word),
             // The summon head's RAM is a pass in (`PhaseGate::steer`).
             camera_pass: self.action_state == SUMMON_INVOKE_STATE,
             stream_wait,

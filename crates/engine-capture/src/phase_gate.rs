@@ -97,10 +97,11 @@ pub struct PhaseGate {
     /// read (`FUN_8003F2B8(1)`,
     /// `legaia_engine_cast::cast_module_camera::stream_poll_arm`). Retail
     /// holds the arm for as long as the drive takes - four vsyncs in one
-    /// PCSX-Redux cast, twenty in `nova_summon_mid_cast`'s Mednafen state -
-    /// while the engine's stream is resident and the arm passes on its first
-    /// tick. The clocks that ran on through the wait (the flash's age) then
-    /// cannot place the frame: the engine's frame is its tick on the arm.
+    /// PCSX-Redux cast, twenty in `nova_summon_mid_cast`'s Mednafen state. The
+    /// engine waits out its own drive's read there, so the band's word places
+    /// the frame where the state names it ([`Self::band_word`]); without one
+    /// the flash's age is no measure of another drive's wait, and the frame is
+    /// the engine's first tick on the arm.
     pub stream_wait: bool,
     /// The capture sits on a module arm that waits on the side-band applier
     /// stage `ctx[+0x276]`
@@ -527,7 +528,13 @@ impl PhaseGate {
             return false;
         }
         if let Some(w) = self.band_word {
-            return world.battle_ctx.frame_timer <= w;
+            // A stream arm the engine's drive lets go of sooner than retail's:
+            // its exit is the nearest frame.
+            let left = self.stream_wait
+                && self
+                    .module_phase
+                    .is_some_and(|p| world.casting.module_phase > p);
+            return left || world.battle_ctx.frame_timer <= w;
         }
         let Some(want) = self.fade else {
             return true;
