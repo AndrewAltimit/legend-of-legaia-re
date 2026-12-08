@@ -267,9 +267,10 @@ impl EffectSprite {
     }
 }
 
-/// [`EffectSprite::packet_tsb`] for a bare page byte.
+/// [`EffectSprite::packet_tsb`] for a bare page byte, tagged `FT4`
+/// ([`legaia_tmd::mesh::TSB_FLAT_QUAD_BIT`]).
 pub fn effect_sprite_tsb(page: u16) -> u16 {
-    legaia_tmd::mesh::pack_tsb_semi(page, true)
+    legaia_tmd::mesh::pack_tsb_semi(page, true) | legaia_tmd::mesh::TSB_FLAT_QUAD_BIT
 }
 
 /// One dev-spawned synthetic effect ([`World::spawn_debug_effect`] /
@@ -989,7 +990,8 @@ mod effect_sprite_tests {
             };
             let tsb = s.packet_tsb();
             assert_ne!(tsb & TSB_SEMI_TRANSPARENT_BIT, 0, "page {page:#04x}");
-            assert_eq!(tsb & !TSB_SEMI_TRANSPARENT_BIT, page, "page {page:#04x}");
+            let tags = TSB_SEMI_TRANSPARENT_BIT | legaia_tmd::mesh::TSB_FLAT_QUAD_BIT;
+            assert_eq!(tsb & !tags, page, "page {page:#04x}");
         }
     }
 }

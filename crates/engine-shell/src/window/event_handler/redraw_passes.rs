@@ -1373,10 +1373,13 @@ impl PlayWindowApp {
                 &mut vmesh.cba_tsb,
                 Some(legaia_engine_battle::battle_afterimage::GHOST_ABR),
             );
-            // The walk's word takes bank 2: flat packets. The shatter
-            // renderer has no bank: it keeps each packet's own shading.
+            // The walk's word takes bank 2: flat packets, in the primitive's
+            // first colour. The shatter renderer has no bank: it keeps each
+            // packet's own shading.
             if g.shatter.is_none() {
-                legaia_engine_battle::battle_body_blend::apply_flat_bank(&mut vmesh.cba_tsb);
+                use legaia_engine_battle::battle_body_blend as bb;
+                bb::apply_flat_bank(&mut vmesh.cba_tsb);
+                bb::apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
             }
             match r.upload_vram_mesh(
                 &vmesh.positions,

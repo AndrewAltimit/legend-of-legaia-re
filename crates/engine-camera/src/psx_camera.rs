@@ -119,12 +119,17 @@ pub fn set_fixed_point(on: bool) {
     FIXED_POINT.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether the camera runs at the GTE's precision ([`set_fixed_point`]).
+pub fn fixed_point() -> bool {
+    FIXED_POINT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The retail camera rotation `R = Rx(pitch) * Ry(yaw) * Rz(roll)`, the
 /// product the Euler kernel `FUN_80026988` forms when `FUN_800172C0` builds
 /// the view. Column-major, rotation-only: exact, or in PSX mode the GTE's own
 /// ([`set_fixed_point`]).
 pub fn camera_rotation(pitch_rad: f32, yaw_rad: f32, roll_rad: f32) -> [f32; 16] {
-    if FIXED_POINT.load(std::sync::atomic::Ordering::Relaxed) {
+    if fixed_point() {
         return camera_rotation_q12(pitch_rad, yaw_rad, roll_rad);
     }
     let (sp, cp) = pitch_rad.sin_cos();

@@ -179,6 +179,16 @@ impl BattleActorDrawPlan {
         f32::from(self.tint.weight) / 4096.0
     }
 
+    /// [`Self::cue_ir0`] as the prim dispatcher hands it to the leaves
+    /// ([`legaia_engine_battle::battle_body_blend::draw_word_ir0`]), for PSX
+    /// mode's cue at the GTE's precision.
+    pub fn cue_ir0_gte(&self) -> f32 {
+        f32::from(legaia_engine_battle::battle_body_blend::draw_word_ir0(
+            self.draw_colour,
+            self.tint.weight,
+        )) / 4096.0
+    }
+
     /// The constant per-draw cue a battle body takes this frame, as
     /// `(far colour, max IR0)`, `None` for no cue - the one precedence both
     /// hosts stage: the tint pass's word when it applies
@@ -187,10 +197,13 @@ impl BattleActorDrawPlan {
     /// [`World::battle_actor_draw_plan`], `None` with no plan (the dimmed
     /// monsters still dim). The native window used to stage the cursor and
     /// then overwrite it, the page to test the tint first and fall through:
-    /// the same answer by two routes.
-    pub fn body_cue(plan: Option<&Self>, render_flag: u8) -> Option<([f32; 3], f32)> {
+    /// the same answer by two routes. `gte` is PSX mode
+    /// ([`Self::cue_ir0_gte`]).
+    pub fn body_cue(plan: Option<&Self>, render_flag: u8, gte: bool) -> Option<([f32; 3], f32)> {
         match plan {
-            Some(p) if p.tint_cue_applies(render_flag) => Some((p.cue_far(), p.cue_ir0())),
+            Some(p) if p.tint_cue_applies(render_flag) => {
+                Some((p.cue_far(), if gte { p.cue_ir0_gte() } else { p.cue_ir0() }))
+            }
             _ => legaia_engine_battle_vm::battle_action::cursor_cue(render_flag),
         }
     }

@@ -567,6 +567,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         legaia_engine_core::world::BattleActorDrawPlan::body_cue(
                             battle_plan.as_ref(),
                             b.render_flag,
+                            self.r.psx_mode(),
                         )
                     {
                         cue = Some(legaia_engine_render::DrawCue {

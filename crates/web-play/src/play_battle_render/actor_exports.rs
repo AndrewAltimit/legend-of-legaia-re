@@ -59,6 +59,26 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// [`Self::play_battle_actor_flat_rgba`] as the mesh's after-image ghosts
+    /// draw it: their word takes handler bank 2, so each primitive is flat in
+    /// its first corner's colour
+    /// (`battle_body_blend::apply_flat_bank_colours`, the native window's
+    /// `build_battle_ghost_uploads`).
+    pub fn play_battle_actor_ghost_rgba(&self, i: u32) -> Vec<u8> {
+        self.battle_render
+            .as_ref()
+            .and_then(|b| b.actors.get(i as usize))
+            .map(|a| {
+                let mut out = a.mesh.flat.clone();
+                legaia_engine_battle::battle_body_blend::apply_flat_bank_colours(
+                    out.as_chunks_mut::<4>().0,
+                    &a.mesh.mesh.indices,
+                );
+                out
+            })
+            .unwrap_or_default()
+    }
+
     /// Per-vertex TMD object ids (the pose rig); empty = the upload is
     /// statically posed and must not be re-posed.
     pub fn play_battle_actor_object_ids(&self, i: u32) -> Vec<u32> {

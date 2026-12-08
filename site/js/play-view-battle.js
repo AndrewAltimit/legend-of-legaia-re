@@ -647,7 +647,9 @@
               strictDepth: true,
               cue: {
                 far: [gh[j + 3], gh[j + 4], gh[j + 5]],
-                nearZ: -1, farZ: 0, maxIr0: 1,
+                /* PSX mode cues at the dispatcher's 0x1001
+                 * (battle_afterimage::ghost_ir0). */
+                nearZ: -1, farZ: 0, maxIr0: this.psxRender ? 4097 / 4096 : 1,
               },
             });
             /* Placed corners are the world-scaled render frame already. */
@@ -859,10 +861,14 @@
             ghostCt[k] = gcb[k];
             ghostCt[k + 1] = gcb[k + 1] | 0x8020;   /* ABE | ABR 1 (B + F) */
           }
+          /* The ghost word's handler bank writes flat packets. Guarded
+           * against a cached WASM. */
+          const ghostRgba = (typeof rt.play_battle_actor_ghost_rgba === 'function')
+            ? rt.play_battle_actor_ghost_rgba(i) : actorFlat;
           for (let g = 0; g < 2; g++) {
             const gid = up(BATTLE_MESH_BASE + 32 + i * 2 + g, base,
               rt.play_battle_actor_uvs(i), ghostCt, idx,
-              (actorFlat && actorFlat.length) ? actorFlat : null);
+              (ghostRgba && ghostRgba.length) ? ghostRgba : null);
             if (gid) rec.ghostMeshIds.push(gid);
           }
           /* Kept for a shattering ghost's de-indexed companion. */
