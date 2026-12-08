@@ -19,6 +19,7 @@ nothing itself and changes no score.
 - [A cause and its claims](#a-cause-and-its-claims)
 - [The split of a loss](#the-split-of-a-loss)
 - [Adding a reason](#adding-a-reason)
+- [Drawing a state's own table](#drawing-a-states-own-table)
 - [When a claim goes stale](#when-a-claim-goes-stale)
 - [What is checked](#what-is-checked)
 - [What it cannot see](#what-it-cannot-see)
@@ -131,6 +132,38 @@ then carries its pixel count (`pixels`), and its masks and claims are in its own
 
 An `engine-gap` row is work, not an excuse. It stays until the engine is fixed, and then
 its claims read `[resolved]`.
+
+## Drawing a state's own table
+
+A pixel's reason starts with the packet retail drew it with. For a PCSX-Redux
+state, [`ot-soft`](../../scripts/pcsx-redux/ot-soft/ot-soft.cpp) draws one of the
+state's two ordering-table records with that emulator's own software GPU, compiled
+from a local checkout (`scripts/pcsx-redux/ot-soft/build.sh`), and writes the frame
+with a map of the packet that last changed each pixel.
+
+```bash
+pcsxr-state extract STATE --start 0x80000000 --end 0x80200000 --out ram.bin
+pcsxr-state vram STATE --out vram.bin
+target/ot-soft ram.bin vram.bin 0 out/r0      # out/r0.fb, .own, .prev, .cnt, .pk
+```
+
+What it shows depends on when the state was saved:
+
+- On a battle state the record whose draw area the GPU has just filled is the back
+  buffer, and `ot-soft` reproduces it to the pixel on about half of them (58 of the
+  129 PCSX-Redux battle stills from 99.9% up). The capture is the other buffer, the
+  previous frame's, whose table the CPU is already rebuilding. Where nothing moves
+  between the two frames the drawn record is still an exact picture of the capture,
+  and its packets are the capture's.
+- On a field state the record often is the displayed frame: `dolk2_field_door_hop`
+  and `town0d_house_interior` read to the pixel.
+
+Where the record matches the capture at a differing pixel, its packet is the one
+retail drew there, with its corners, texels and colours. Running the port's rule on
+that packet tells a rule gap from an input gap: if the rule gives retail's texel and
+colour, the port fed the rasteriser something else.
+`SOFT_REVERSE=1` draws each bucket's packets in the opposite order and
+`SOFT_STOP=N` stops before packet `N`, for the background a blend read.
 
 ## When a claim goes stale
 

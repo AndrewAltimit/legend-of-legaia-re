@@ -62,6 +62,19 @@ scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --frames KEPT -
   <p>An <code>engine-gap</code> row is work, not an excuse. It stays until the engine is fixed.</p>
 </section>
 
+<section class="doc-section" id="own-table" data-doc="drawing-a-states-own-table">
+  <h2>Drawing a state's own table</h2>
+  <p>A pixel's reason starts with the packet retail drew it with. For a PCSX-Redux state, <code>scripts/pcsx-redux/ot-soft</code> draws one of the state's two ordering-table records with that emulator's own software GPU, compiled from a local checkout by its <code>build.sh</code>, and writes the frame with a map of the packet that last changed each pixel.</p>
+<pre><code>pcsxr-state extract STATE --start 0x80000000 --end 0x80200000 --out ram.bin
+pcsxr-state vram STATE --out vram.bin
+target/ot-soft ram.bin vram.bin 0 out/r0      # out/r0.fb, .own, .prev, .cnt, .pk</code></pre>
+  <ul class="bullets">
+    <li>On a battle state the record the GPU has just drawn is the back buffer, and <code>ot-soft</code> reproduces it to the pixel on about half of them. The capture is the other buffer, the previous frame's, whose table the CPU is already rebuilding. Where nothing moves between the two frames the drawn record is still an exact picture of the capture.</li>
+    <li>On a field state the record often is the displayed frame: <code>dolk2_field_door_hop</code> and <code>town0d_house_interior</code> read to the pixel.</li>
+  </ul>
+  <p>Where the record matches the capture at a differing pixel, its packet is the one retail drew there. Running the port's rule on that packet tells a rule gap from an input gap: if the rule gives retail's texel and colour, the port fed the rasteriser something else.</p>
+</section>
+
 <section class="doc-section" id="stale" data-doc="when-a-claim-goes-stale">
   <h2>When a claim goes stale</h2>
   <p>Each check compares a claim's hash with the fresh frame:</p>
