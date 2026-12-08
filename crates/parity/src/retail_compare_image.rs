@@ -211,7 +211,33 @@ impl Frame {
     /// the window manager resized off `960 x 720` puts the stage `(h - 720)
     /// / 2` rows down, or at a smaller scale; reading from the origin at a
     /// fixed 3x would compare the bars and a misscaled picture.
+    ///
+    /// A `640 x 240` capture is the slot machine's hi-res display, drawn on
+    /// its own target in PSX mode (`minigame_hud::display_width`): it is read
+    /// as [`Self::from_vram_display_hires`] reads retail's, each pixel the
+    /// mean of a horizontal pair, so both sides reach the 320-wide frame
+    /// through the same arithmetic and identical displays compare identical.
     pub fn from_engine_capture(rgba: &[u8], width: usize, height: usize) -> Result<Self> {
+        if (width, height) == (FRAME_W * 2, 240) && rgba.len() >= width * height * 4 {
+            let mut rgb = Vec::with_capacity(FRAME_W * FRAME_H * 3);
+            for y in 0..FRAME_H {
+                for x in 0..FRAME_W {
+                    let o = (y * width + 2 * x) * 4;
+                    // Each side at its 5-bit value, expanded as retail's VRAM
+                    // word is (`bgr555_to_rgba8`), so the pair means agree
+                    // wherever the 15-bit pixels do.
+                    let five = |v: u8| {
+                        let c = v >> 3;
+                        u16::from((c << 3) | (c >> 2))
+                    };
+                    rgb.extend(
+                        (0..3)
+                            .map(|c| (five(rgba[o + c]) + five(rgba[o + 4 + c])).div_ceil(2) as u8),
+                    );
+                }
+            }
+            return Ok(Self { rgb });
+        }
         let ((x0, y0), s) =
             legaia_engine_ui::pause_menu::stage_transform(width as u32, height as u32);
         let (x0, y0, s) = (x0.max(0) as usize, y0.max(0) as usize, s as usize);

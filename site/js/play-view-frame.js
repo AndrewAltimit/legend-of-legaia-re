@@ -1194,7 +1194,7 @@
         const f = new Float32Array(vbytes.buffer, vbytes.byteOffset, vbytes.byteLength >> 2);
         const u = new Uint32Array(vbytes.buffer, vbytes.byteOffset, vbytes.byteLength >> 2);
         for (let o = 0; o + 12 <= f.length; o += 12) {
-          f[o] += 1 / 320;
+          f[o] += 1 / this.canvas.width;
           f[o + 1] -= 1 / 240;
           if (u[o + 10] & 1) { f[o + 2] += 0.5; f[o + 3] += 0.5; }
         }
@@ -1203,9 +1203,11 @@
     }
 
     /* Whether screen primitives draw as PSX rasterisation's on the native
-     * 320 x 240 canvas (a pass's `psxNative`). */
+     * canvas (a pass's `psxNative`): 320 x 240, or the slot machine's
+     * 640-wide display (`play_screen_display_width`). */
     _psxNativePrims() {
-      return !!(this.psxRender && this.canvas && this.canvas.width === 320 && this.canvas.height === 240);
+      return !!(this.psxRender && this.canvas && this.canvas.width === (this.displayW || 320)
+        && this.canvas.height === 240);
     }
 
     /* The backdrops, from inside the 3D pass (`preSceneHook`). */

@@ -150,7 +150,7 @@ impl Renderer {
         over: &[legaia_render_kernels::screen_prim::ScreenPrim],
     ) {
         let (w, h) = (
-            legaia_render_kernels::vram_capture::PSX_SCREEN_WIDTH as u32,
+            self.screen_display_w.get(),
             legaia_render_kernels::vram_capture::PSX_SCREEN_HEIGHT as u32,
         );
         use legaia_render_kernels::screen_prim::{

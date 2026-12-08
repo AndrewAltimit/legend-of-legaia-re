@@ -164,9 +164,28 @@ pub struct SlotCabinetInput<'a> {
     pub balance: i32,
 }
 
+std::thread_local! {
+    /// Display pixels per framebuffer pixel across: `0.5` while the machine
+    /// is drawn into the 320-wide display space every screen primitive is
+    /// authored in, `1.0` while it is drawn at its own 640-wide display
+    /// ([`slot_cabinet_prims_at`], [`slot_menu_prims_at`]).
+    static DISPLAY_X: std::cell::Cell<f32> = const { std::cell::Cell::new(0.5) };
+}
+
+/// Run `f` with the machine drawn at `display_w` (`640`, the hi-res mode's
+/// own pixels, or `320`, the stage every other screen primitive uses).
+fn at_display_width<R>(display_w: u32, f: impl FnOnce() -> R) -> R {
+    let k = if display_w >= 640 { 1.0 } else { 0.5 };
+    let was = DISPLAY_X.with(|c| c.replace(k));
+    let r = f();
+    DISPLAY_X.with(|c| c.set(was));
+    r
+}
+
 /// The 640-wide framebuffer point `(x, y)` in display space.
 fn disp(p: (f32, f32)) -> (i16, i16) {
-    ((p.0 * 0.5).round() as i16, p.1.round() as i16)
+    let k = DISPLAY_X.with(std::cell::Cell::get);
+    ((p.0 * k).round() as i16, p.1.round() as i16)
 }
 
 /// Depth-derived OT bucket for model-space depth `z` (`-z` is toward the
@@ -499,8 +518,20 @@ fn coin_digit_prims(balance: i32, out: &mut Vec<ScreenPrim>) {
     }
 }
 
-/// The whole machine, as screen primitives, for one frame.
+/// The whole machine, as screen primitives, for one frame, in the 320-wide
+/// display space ([`slot_cabinet_prims_at`]).
 pub fn slot_cabinet_prims(input: &SlotCabinetInput<'_>) -> Vec<ScreenPrim> {
+    slot_cabinet_prims_at(input, 320)
+}
+
+/// [`slot_cabinet_prims`] in a display `display_w` wide: `640` keeps the
+/// machine on its own framebuffer's pixels (the hi-res mode its init sets,
+/// `SlotMachine::display_width`), for a host whose frame is that display.
+pub fn slot_cabinet_prims_at(input: &SlotCabinetInput<'_>, display_w: u32) -> Vec<ScreenPrim> {
+    at_display_width(display_w, || cabinet_frame_prims(input))
+}
+
+fn cabinet_frame_prims(input: &SlotCabinetInput<'_>) -> Vec<ScreenPrim> {
     let mut out = Vec::new();
     if let Some(mesh) = input.cabinet {
         cabinet_prims(mesh, &mut out);
@@ -535,9 +566,10 @@ const MENU_BOX_OT: u32 = 2;
 /// x for the 640-wide mode.
 fn box_fill(rect: (i32, i32, i32, i32), half_x: bool, ot: u32, out: &mut Vec<ScreenPrim>) {
     let (x, y, w, h) = (rect.0 - 4, rect.1 - 4, rect.2 + 8, rect.3 + 8);
+    let k = DISPLAY_X.with(std::cell::Cell::get);
     let sx = |v: i32| {
         if half_x {
-            (v as f32 * 0.5).round() as i16
+            (v as f32 * k).round() as i16
         } else {
             v as i16
         }
@@ -724,6 +756,33 @@ pub fn slot_menu_prims(
     screen: sc::SlotScreen,
     fade: i32,
 ) -> Vec<ScreenPrim> {
+    slot_menu_prims_at(assets, screen, fade, 320)
+}
+
+/// [`slot_menu_prims`] in a display `display_w` wide ([`slot_cabinet_prims_at`]).
+/// The rules pages are always the 320-wide mode's.
+pub fn slot_menu_prims_at(
+    assets: &SlotCabinetAssets,
+    screen: sc::SlotScreen,
+    fade: i32,
+    display_w: u32,
+) -> Vec<ScreenPrim> {
+    let display_w = if matches!(screen, sc::SlotScreen::Instructions { .. }) {
+        320
+    } else {
+        display_w
+    };
+    at_display_width(display_w, || {
+        menu_frame_prims(assets, screen, fade, display_w)
+    })
+}
+
+fn menu_frame_prims(
+    assets: &SlotCabinetAssets,
+    screen: sc::SlotScreen,
+    fade: i32,
+    display_w: u32,
+) -> Vec<ScreenPrim> {
     let mut out = Vec::new();
     match screen {
         sc::SlotScreen::Machine => {}
@@ -794,11 +853,9 @@ pub fn slot_menu_prims(
     }
     if fade > 0 {
         let f = fade.clamp(0, 0xFF) as u8;
-        out.push(legaia_render_kernels::screen_prim::screen_fade_prim(
-            [f, f, f],
-            2,
-            0,
-        ));
+        let mut q = legaia_render_kernels::screen_prim::screen_fade_prim([f, f, f], 2, 0);
+        legaia_render_kernels::screen_prim::scale_display_x(&mut q, display_w);
+        out.push(q);
     }
     out
 }

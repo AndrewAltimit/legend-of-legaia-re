@@ -309,6 +309,10 @@ pub struct Renderer {
     /// in this column. `None` = the stage is the scene viewport. Set with
     /// [`Renderer::set_stage_viewport`].
     pub(super) stage_viewport: std::cell::Cell<Option<(u32, u32, u32, u32)>>,
+    /// The width of the display the screen primitives are authored in
+    /// (`320`, or the slot machine's `640`). Set with
+    /// [`Renderer::set_screen_display_width`].
+    pub(super) screen_display_w: std::cell::Cell<u32>,
     /// Opt-in dynamic-lighting enhancement, staged into
     /// `MeshUniforms.light_dir[3]`. `false` (the default) keeps every mesh
     /// path pixel-identical to the faithful baked-shading render - retail's
@@ -644,6 +648,21 @@ impl Renderer {
     /// before.
     pub fn set_stage_viewport(&self, rect: Option<(u32, u32, u32, u32)>) {
         self.stage_viewport.set(rect);
+    }
+
+    /// The width of the display this frame's screen primitives are authored
+    /// in: `320`, the stage (the default), or `640`, the slot machine's
+    /// hi-res mode (`legaia_engine_screens::minigame_hud::display_width`),
+    /// which a PSX-mode host draws on a `640 x 240` native target. The
+    /// primitive pass maps that width across the target, and the target is
+    /// presented at the display's own 4:3, its pixels half as wide.
+    pub fn set_screen_display_width(&self, w: u32) {
+        self.screen_display_w.set(w.max(1));
+    }
+
+    /// [`Self::set_screen_display_width`]'s width.
+    pub fn screen_display_width(&self) -> u32 {
+        self.screen_display_w.get()
     }
 
     /// How many times wider than the stage the scene viewport is (`1.0`

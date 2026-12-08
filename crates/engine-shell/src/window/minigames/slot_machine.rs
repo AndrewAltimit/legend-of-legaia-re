@@ -22,7 +22,9 @@ impl PlayWindowApp {
             .minigames
             .slot_machine
             .as_ref()
-            .map(legaia_engine_screens::minigame_hud::slot_payline_prims)
+            .map(|m| {
+                legaia_engine_screens::minigame_hud::slot_payline_prims(m, self.screen_display_w())
+            })
             .unwrap_or_default()
     }
 
@@ -119,6 +121,7 @@ impl PlayWindowApp {
             assets,
             &self.slot_dots,
             self.slot_marquee_clock.blink,
+            self.screen_display_w(),
         )
     }
 

@@ -803,9 +803,15 @@ The standalone minigames page draws the same primitive list. Its slot panel is a
 
 The page keeps no projection of its own. Both pages keep a canvas composition only as the fallback for a bundle without the cabinet exports. The standalone page collects a resolved spin on the frame it lands, which drops the machine's own payout caption, so it holds the caption itself for the marquee.
 
+### The display is 640 wide
+
+The machine's init sets the display to 640 wide (`FUN_8001DAF8(0x280)` at `0x801CED1C`), the rules row's fade to black sets it back to 320 for the two pages (`0x801CFAF0`) and their fade out restores 640 (`0x801CFC20`). Each switch runs in its state's arm, ahead of the draws the frame's tail makes, so the frame that switches already draws in the new mode: the 320-wide frames are exactly the two rules pages (`SlotMachine::display_width`). Retail's only other displays not 320 wide are the boot logos' and the game-over screen's 640x480 interlaced mode (`0x400`, PROT 0895's `FUN_801CE9C0` and PROT 0902's `FUN_801CE844`) and the boot's first 256-wide environment (`FUN_8001D424`), which nothing draws into.
+
+In PSX mode both hosts draw that display (`minigame_hud::display_width`): the native window's frame target becomes `640 x 240` and is presented at 4:3, its pixels half as wide (`Renderer::set_screen_display_width`), and the play page's canvas takes the same backing store (`play_screen_display_width`). The builders emit the machine in the framebuffer's own pixels (`slot_cabinet_prims_at`, `slot_menu_prims_at`, `payline_screen_prims_at`), and `screen_layers::compose_screen_prims` carries every other layer of the frame, authored on the 320-wide stage, across to it. The default clean picture keeps the 320-wide stage, corners to the nearest even framebuffer column.
+
 Residuals:
 
-- Corners are snapped to the 320-wide display space every screen primitive is authored in, so a dot lands to the nearest even framebuffer column.
+- The reel faces read other texel columns than the capture at a few places a row, and the paylines are one-pixel quads where retail draws GP0 `0x43` lines.
 - The reel faces and cabinet are drawn without retail's 15-bit dither, the port's clean-rasterisation default.
 - The cabinet body lands on the capture's rows `15..214` and columns `22..486` through the captured projection.
 

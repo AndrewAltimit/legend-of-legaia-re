@@ -362,6 +362,8 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
       <p class="dg-note">Provenance: reel renderer <code>FUN_801D0FA8</code>, paylines <code>FUN_801D3380</code>, billboards <code>FUN_801D08E4</code>, marquee <code>FUN_801D0E1C</code>, HUD widgets <code>FUN_801D2CC0</code>; camera matrix and offsets read from the <code>minigame_slot_machine</code> capture&rsquo;s coprocessor registers. That the cabinet&rsquo;s per-frame draw is the shared mesh renderer is inferred, not traced to a GPU word.</p>
     </div>
   </details>
+  <h3 id="the-display-is-640-wide">The display is 640 wide</h3>
+  <p>The machine&rsquo;s init sets the display to 640 wide (<code>FUN_8001DAF8(0x280)</code>), the rules pages switch it back to 320, and their fade out restores 640; each switch runs ahead of the frame&rsquo;s draws, so the 320-wide frames are exactly the two rules pages. In PSX mode both hosts draw that display: the native window&rsquo;s frame becomes <code>640 &times; 240</code>, shown at 4:3 with its pixels half as wide, and the play page&rsquo;s canvas takes the same backing store. The machine is emitted in the framebuffer&rsquo;s own pixels and every other layer of the frame is carried across to it. The default clean picture keeps the 320-wide stage. Retail&rsquo;s only other displays not 320 wide are the boot logos&rsquo; and the game-over screen&rsquo;s 640&times;480 interlaced mode.</p>
 </section>
 
 <section class="doc-section" id="art" data-doc="art-pack-prot-1200">

@@ -38,7 +38,13 @@ pub struct PaylineSegment {
 /// Turn projected payline segments into flat one-pixel quads in display
 /// space. A zero-length segment produces nothing.
 pub fn payline_screen_prims(segments: &[PaylineSegment]) -> Vec<ScreenPrim> {
-    let sx = PSX_DISPLAY_W as f32 / SLOT_FRAMEBUFFER_W;
+    payline_screen_prims_at(segments, PSX_DISPLAY_W as u32)
+}
+
+/// [`payline_screen_prims`] in a display `display_w` wide: `640` keeps the
+/// segments on the machine's own framebuffer pixels, one of them thick.
+pub fn payline_screen_prims_at(segments: &[PaylineSegment], display_w: u32) -> Vec<ScreenPrim> {
+    let sx = display_w.min(SLOT_FRAMEBUFFER_W as u32) as f32 / SLOT_FRAMEBUFFER_W;
     segments
         .iter()
         .filter_map(|s| {

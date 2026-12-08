@@ -941,22 +941,32 @@ void main() {
       if (c && c.length >= 3) return c[0];
       return ratio <= 4 / 3 + 1e-6 ? Math.round(lines * 4 / 3) : Math.round(lines * ratio / 2) * 2;
     };
+    /* The display retail runs (`play_screen_display_width`): under PSX
+     * rasterisation the slot machine's 640-wide mode is the canvas, its
+     * 640 x 240 shown at 4:3 with its pixels half as wide - the native
+     * window's frame target (`wanted_frame_target`). */
+    const displayW = host.psxRender && host.rt && typeof host.rt.play_screen_display_width === 'function'
+      ? (host.rt.play_screen_display_width() >>> 0) || 320 : 320;
+    host.displayW = displayW;
+    const hires = displayW > 320;
     canvases.forEach((c) => {
       const wh = windowSizes.get(c);
       const lines = host.psxRender ? 240 : (fixedLines && c === host.canvas ? fixedLines : wh);
-      const [w, h] = host.psxRender || (fixedLines && c === host.canvas) ? [widthAt(lines), lines]
+      const [w, h] = hires && c === host.canvas ? [displayW, 240]
+        : host.psxRender || (fixedLines && c === host.canvas) ? [widthAt(lines), lines]
         : c === host.canvas ? [Math.round(widthAt(wh) * scale), Math.round(wh * scale)]
         : [widthAt(wh), wh];
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       c.style.imageRendering = host.psxRender ? 'pixelated' : '';
     });
     const viewCanvas = engineCanvas(240);
-    host.viewWiden = viewCanvas && viewCanvas.length >= 3 ? viewCanvas[2]
+    host.viewWiden = hires ? 1 : viewCanvas && viewCanvas.length >= 3 ? viewCanvas[2]
       : ratio <= 4 / 3 + 1e-6 ? 1 : ratio / (4 / 3);
     /* The canvas column takes the view's shape (`--play-aspect`, read by
-     * the page's canvas and fullscreen layout rules); 4:3 clears it. */
+     * the page's canvas and fullscreen layout rules); 4:3 clears it. A
+     * 640-wide display names its 4:3, which its backing store is not. */
     const shape = host.viewWiden > 1 ? String(ratio) : '';
-    if (host.canvas) host.canvas.style.aspectRatio = shape;
+    if (host.canvas) host.canvas.style.aspectRatio = hires ? '4 / 3' : shape;
     if (shape) document.documentElement.style.setProperty('--play-aspect', shape);
     else document.documentElement.style.removeProperty('--play-aspect');
     if (host.rt && typeof host.rt.set_view_widen === 'function') {
@@ -1019,6 +1029,12 @@ void main() {
       const drawFrame = this._frame;
       this._frame = (skipDraw) => {
         const psx = this.psxRender && !skipDraw && !this._movieCovers() && !(this.vr && this.vr.isActive());
+        /* The display width follows the game (the slot machine's 640-wide
+         * mode), so the canvas is re-shaped on the frame it changes. */
+        if (this.psxRender && typeof this.rt.play_screen_display_width === 'function'
+            && (this.rt.play_screen_display_width() >>> 0) !== (this.displayW || 320)) {
+          this._applyNativeResolution();
+        }
         if (psx) {
           /* A cast's frames build on earlier ones, the native window's
            * `Renderer::set_frame_persist`. The question is asked at the scene's

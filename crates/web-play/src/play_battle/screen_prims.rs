@@ -105,6 +105,7 @@ impl LegaiaRuntime {
             // Read fresh at each composition (`rebuild_screen_geom`): it
             // moves after the tick that builds these.
             cast_curtain: 0.0,
+            display_w: self.screen_display_w(),
         };
         // A battle frame's depth-tested screen primitives (the linked trail
         // and streak, the cast ribbons) carry the battle view-projection's
@@ -188,7 +189,10 @@ impl LegaiaRuntime {
             self.screen_sorted.clear();
             return;
         }
-        let (w, h) = (PSX_DISPLAY_W as u32, PSX_DISPLAY_H as u32);
+        // The display the list was composed for: the stage, or the slot
+        // machine's 640-wide mode under PSX rasterisation.
+        let w = self.screen_prims_base.display_w.max(PSX_DISPLAY_W as u32);
+        let h = PSX_DISPLAY_H as u32;
         // `under`'s backdrops lead the buffer as their own list: the page
         // draws them before the 3D scene, as the native renderer does.
         let (backdrop, under) = split_backdrop(&under);
@@ -471,6 +475,14 @@ impl LegaiaRuntime {
                 .collect::<Vec<_>>(),
         )
         .unwrap_or_else(|_| "[]".to_string())
+    }
+
+    /// The width of the display this frame draws (`screen_display_w`): `640`
+    /// in the slot machine's hi-res mode under PSX rasterisation, where the
+    /// page's canvas is that display and the screen primitives come in its
+    /// pixels, `320` otherwise.
+    pub fn play_screen_display_width(&self) -> u32 {
+        self.screen_display_w()
     }
 
     /// How many screen-space PSX primitives this frame carries. `0` is the

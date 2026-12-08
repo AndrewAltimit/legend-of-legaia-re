@@ -791,6 +791,7 @@ impl PlayWindowApp {
             // `HostView::pack_mode_world_prims` kernel as the page.
             pack_mode_world: self.host_view().pack_mode_world_prims(),
             cast_curtain: self.session.cast_pace().curtain(),
+            display_w: self.screen_display_w(),
         };
         let (mut under, mut over) = legaia_engine_screens::screen_layers::compose_screen_prims(
             &self.session.host.world,

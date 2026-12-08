@@ -278,6 +278,14 @@ impl PlayWindowApp {
     pub(super) fn wanted_frame_target(&self, window: (u32, u32)) -> Option<(u32, u32)> {
         let aspect = self.view_aspect();
         if self.psx_render {
+            // The slot machine's 640-wide display is the frame retail draws:
+            // its own 640 x 240, presented at 4:3 with its pixels half as
+            // wide. Its screen is all screen primitives, fixed to that
+            // display, so there is nothing for a wider view to show.
+            let display_w = self.screen_display_w();
+            if display_w > 320 {
+                return Some((display_w, 240));
+            }
             return Some(widescreen::psx_target(aspect, window));
         }
         if let Some(t) = widescreen::frame_target(self.render_scale(), aspect, window) {
@@ -287,6 +295,20 @@ impl PlayWindowApp {
             return None;
         }
         legaia_engine_render::fill_target_for(window.0, window.1)
+    }
+
+    /// The width of the display this frame's screen primitives are authored
+    /// in: retail's own (`minigame_hud::display_width`, the slot machine's
+    /// 640-wide mode) under PSX rasterisation, which draws on the display's
+    /// own target, and the 320-wide stage otherwise, so the default picture
+    /// is the one it always was. The play page's twin is
+    /// `LegaiaRuntime::screen_display_w`.
+    pub(in crate::window) fn screen_display_w(&self) -> u32 {
+        if self.psx_render {
+            legaia_engine_screens::minigame_hud::display_width(&self.session.host.world)
+        } else {
+            320
+        }
     }
 
     /// How many times wider than the stage the session's 3D view is on the

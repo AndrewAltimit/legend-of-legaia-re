@@ -310,6 +310,15 @@ the screen in fullscreen, stays letterbox (`fitPixelExact` in
 [`play.html`](../../site/_content/play.html)). Stretched to the layout's width,
 a stage pixel would come out two or three device pixels wide by turns.
 
+The target follows the display retail runs. The slot machine runs a 640-wide
+display ([`minigame-slot-machine.md`](minigame-slot-machine.md#the-display-is-640-wide)),
+so while it is up the window's PSX frame is `640 x 240`
+(`minigame_hud::display_width`, `Renderer::set_screen_display_width`): the screen
+primitives are authored in its pixels, the stage and scene rects stand down, and
+the blit lays the frame out as the 4:3 picture the display shows, each pixel half
+as wide as it is tall. The play page sizes its canvas the same way
+(`play_screen_display_width`). Off PSX mode the stage stays 320 wide.
+
 A display filter replaces the nearest-neighbour blit and fills the window at
 the frame's aspect ([display filter](#display-filter-enhancement-not-retail));
 the capture still reads the native frame itself.

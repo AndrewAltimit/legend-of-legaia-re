@@ -4833,7 +4833,10 @@ Only a phase the warp itself reaches is seeded:
 - The slot machine runs in the 640-wide video mode (its init sets `0x280`):
   the retail frame is box-filtered to 320 columns, a pair of pixels each,
   before it is scored (`Frame::from_vram_display_hires`, minigame class
-  only).
+  only). The PSX-mode child draws the same display, `640 x 240`
+  ([`renderer-port.md`](../subsystems/renderer-port.md#the-native-target)),
+  and its capture is reduced the same way (`Frame::from_engine_capture`, each
+  pixel at its 5-bit value first), so two identical displays score identical.
 
 The strips are not history: the LCG starts on a literal, so the machine the warp
 builds stands on retail's symbols, and the frame needs no seat. It reads `1.000`
