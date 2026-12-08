@@ -258,10 +258,12 @@ def film_strict():
     return mod
 
 
-def load_films(roots: list[Path]) -> dict[str, dict]:
+def load_films(roots: list[Path], corrected: bool = False) -> dict[str, dict]:
+    """The strict films under each root. `corrected`: a correction run's, strict but for the
+    `--engine-env` setting that corrected the cause (`film-strict.py --gate --engine-env`)."""
     out = {}
     for root in roots:
-        films, refused = film_strict().load(root)
+        films, refused = film_strict().load(root, corrected)
         for f, why in refused.items():
             print(f"  [not strict] {f}: {'; '.join(why)}")
         for f, r in films.items():
@@ -624,7 +626,7 @@ def main() -> int:
         if run and a.mask:
             claim_masked(base, a.claim, run, a.mask)
         if films and a.corrected_films:
-            claim_films(base, a.claim, films, load_films(a.corrected_films), a.moment)
+            claim_films(base, a.claim, films, load_films(a.corrected_films, corrected=True), a.moment)
         base["claims"] = {i: c for i, c in base["claims"].items() if c}
     stills, film_rows, held, marks = measure(base, run, films)
     sh = shares(stills, film_rows, held)
