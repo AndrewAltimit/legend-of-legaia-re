@@ -515,11 +515,15 @@ fn push_fx_models(
         // bank-3 word's quads take the leaf's whole-quad rejects, as the
         // native pass uploads them (`effect_draws::part_seen_mesh`): baked,
         // rest mesh or not. `cam` times the part matrix is the draw's MVP.
-        if (p.single_sided || p.draw.colour.split_quads)
+        // So is a part on the GTE's corners, which no library mesh holds.
+        if (p.single_sided || p.draw.colour.split_quads || p.gte.is_some())
             && let Some(cam) = cam
-            && let Some(m) =
+            && let Some(mut m) =
                 legaia_engine_world_views::effect_draws::part_seen_mesh(world, p, Some(cam))
         {
+            let model = p
+                .gte
+                .map_or(model, |g| mat4_mul(outer, &g.apply(&mut m.positions)));
             bake_mesh(frame.bake_target(p.far_corner), &model, &m);
             continue;
         }
@@ -610,7 +614,13 @@ impl LegaiaRuntime {
         // battle mode's base matrix, the scale the native window takes from
         // the same kernel, stage or no stage.
         let s = legaia_engine_session::battle_fx::battle_world_scale(world);
-        for b in effect_billboards(world, s) {
+        // PSX mode draws each quad and node on the GTE's own corners, as the native
+        // window does.
+        let place = self
+            .page_toggles
+            .psx_render
+            .then(|| legaia_render_kernels::gte::ActorGtePlace::battle(&self.battle_cam_pose()));
+        for b in effect_billboards(world, s, place.as_ref()) {
             let corners = b.corners(right, up).map(|c| [c[0] * s, c[1] * s, c[2] * s]);
             push_billboard(&mut frame, &b, corners, [right, up], s);
         }
@@ -623,7 +633,9 @@ impl LegaiaRuntime {
         // draw-kind-4 nodes and the battle ground shadows - the native order.
         let part_cam =
             legaia_render_kernels::gte::PartCameraPose::from_battle(&self.battle_cam_pose());
-        let lists = effect_model_draws_drawn(world, Some(&part_cam), |i| self.battle_draw_plan(i));
+        let lists = effect_model_draws_drawn(world, Some(&part_cam), place.as_ref(), |i| {
+            self.battle_draw_plan(i)
+        });
         let outer = mat4_scale(s);
         push_fx_models(&mut frame, world, &lists, &outer, Some(&cam));
         let by_link = self.page_toggles.psx_render
@@ -635,17 +647,22 @@ impl LegaiaRuntime {
             } else {
                 frame.bake_target(n.far_corner)
             };
-            let model = mat4_mul(&outer, &n.model);
+            let mut model = mat4_mul(&outer, &n.model);
             // A single-sided node keeps retail's front faces only, as the
             // native pass uploads it (`effect_draws::retail_front_faces`).
-            if n.single_sided {
+            if n.single_sided || n.gte.is_some() {
                 let mut m = n.mesh.clone();
                 // `cam` is the page's VP with the 4x scale `outer` composed,
                 // so it times the node matrix is the draw's own MVP.
-                legaia_engine_world_views::effect_draws::retail_front_faces(
-                    &mut m,
-                    &mat4_mul(&cam, &n.model),
-                );
+                if n.single_sided {
+                    legaia_engine_world_views::effect_draws::retail_front_faces(
+                        &mut m,
+                        &mat4_mul(&cam, &n.model),
+                    );
+                }
+                if let Some(g) = n.gte {
+                    model = mat4_mul(&outer, &g.apply(&mut m.positions));
+                }
                 bake_mesh(target, &model, &m);
             } else {
                 bake_mesh(target, &model, &n.mesh);
@@ -693,7 +710,7 @@ impl LegaiaRuntime {
         let up = transform_dir(&inv, [0.0, 1.0, 0.0]);
         let flip = |p: [f32; 3]| [p[0], -p[1], p[2]];
         frame.page_space_quads = true;
-        for b in effect_billboards(world, 1.0) {
+        for b in effect_billboards(world, 1.0, None) {
             let corners = b.corners_at(flip(b.sprite.world_pos), right, up);
             push_billboard(&mut frame, &b, corners, [right, up], 1.0);
         }
@@ -706,7 +723,7 @@ impl LegaiaRuntime {
             .filter(|(m, _)| *m == vp)
             .and_then(|(_, frame)| frame.field_view())
             .map(|v| legaia_render_kernels::gte::PartCameraPose::from_field_view(&v));
-        let lists = effect_model_draws_drawn(world, part_cam.as_ref(), |_| None);
+        let lists = effect_model_draws_drawn(world, part_cam.as_ref(), None, |_| None);
         let outer = WORLD_FLIP;
         // The page draws this frame both-sided (`nclip: 0`), so a
         // single-sided part or node drops its back faces here, as the native
@@ -1346,6 +1363,7 @@ mod tests {
             uv: legaia_engine_world_views::effect_draws::sprite_corner_uvs(&sprite),
             cba_tsb: [sprite.clut, sprite.packet_tsb()],
         };
+            placed: None,
         let [tl, tr, bl, br] = b.corners(right, up);
         for k in 0..3 {
             assert!(((tl[k] + br[k]) * 0.5 - sprite.world_pos[k]).abs() < 1e-4);

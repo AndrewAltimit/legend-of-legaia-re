@@ -129,6 +129,9 @@ pub struct ActorGtePlace {
     /// world flip), the battle the Y-up render frame its bodies' models
     /// flip into.
     raw_out: bool,
+    /// The camera's angle globals, for a node `FUN_8001CF50` turns by only
+    /// some of them.
+    angles: [u16; 3],
 }
 
 impl ActorGtePlace {
@@ -138,6 +141,7 @@ impl ActorGtePlace {
             FieldGteView::from_field_view(view, legaia_engine_camera::projection::GTE_OFY as i32),
             4096.0 / f32::from(super::FIELD_BASE_Q12),
             true,
+            [view.pitch, view.yaw, view.roll].map(super::psx_angle),
         )
     }
 
@@ -148,7 +152,13 @@ impl ActorGtePlace {
     /// this way draws through the battle camera without the scale the
     /// other actor draws compose on.
     pub fn battle(pose: &legaia_engine_camera::projection::BattleCamPose) -> Self {
-        Self::through(FieldGteView::from_battle_pose(pose), 1.0, false)
+        let angle = |a: f32| (a.round() as i64 & 0xFFF) as u16;
+        Self::through(
+            FieldGteView::from_battle_pose(pose),
+            1.0,
+            false,
+            [angle(pose.pitch), angle(pose.yaw), angle(pose.roll)],
+        )
     }
 
     /// The placement through `gte`, whose eye units are `1 / eye_scale` of
@@ -156,7 +166,7 @@ impl ActorGtePlace {
     /// `RT` / `TR`, not of the exact camera: PSX mode's vertex stage floors
     /// the camera's translation as `MVMVA` does, and a point taken back
     /// through the exact one would lose its last unit there.
-    fn through(gte: FieldGteView, eye_scale: f32, raw_out: bool) -> Self {
+    fn through(gte: FieldGteView, eye_scale: f32, raw_out: bool, angles: [u16; 3]) -> Self {
         use legaia_engine_camera::psx_camera::WORLD_FLIP;
         // The battle's world scale stays folded in the points it hands back.
         let unscale = if raw_out {
@@ -190,6 +200,7 @@ impl ActorGtePlace {
             view_inv: view.inverse().as_mat4(),
             eye_scale,
             raw_out,
+            angles,
         }
     }
 
@@ -234,13 +245,126 @@ impl ActorGtePlace {
         let Some(b) = bone else {
             return [0.0; 3];
         };
-        let e = b.eye_point(v).map(|c| c as f32 * self.eye_scale);
+        self.world_of_eye(b.eye_point(v))
+    }
+
+    /// The draw-frame point that an eye-space point of whole GTE units
+    /// stands for.
+    fn world_of_eye(&self, eye: [i32; 3]) -> [f32; 3] {
+        let e = eye.map(|c| c as f32 * self.eye_scale);
         let w = self.view_inv * glam::Vec4::new(e[0], e[1], e[2], 1.0);
         if self.raw_out {
             [w.x, -w.y, w.z]
         } else {
             [w.x, w.y, w.z]
         }
+    }
+
+    /// The GTE state the render dispatcher `FUN_8001ADA4` loads for a move-VM
+    /// node: position `+0x14` (raw, Y down), angle trio `+0x24` (radians),
+    /// render scale `+0x72` and the `+0x52` word whose `0x780` bits pick the
+    /// matrix.
+    ///
+    /// The node matrix is `RotMatrix` of the trio behind the scale
+    /// (`0x8001B240..0x8001B2CC`). With no `0x780` bit the camera matrix
+    /// multiplies it (`FUN_8005B3A8`); a skip bit leaves axes out of the camera
+    /// and scales by the literal `0x6000` first; `0x400` takes the base matrix
+    /// alone, for the rotation and the position both (`FUN_8001CF50`,
+    /// [`super::camera_relative_part`]). Any other node's position goes through
+    /// the camera matrix, whose own translation is already floored, so it
+    /// floors twice (`cop2 0x480012` at `0x8001AE20`).
+    // PORT: FUN_8001ADA4 (`0x8001AE0C..0x8001AE34`, `0x8001B240..0x8001B414`)
+    pub fn node(&self, flags: u16, pos: [f32; 3], rot: [f32; 3], scale: u16) -> ActorGteBone {
+        let [x, y, z] = rot.map(|a| super::psx_angle(a) as i16);
+        let mut node = crate::battle_intro::euler_rot_psx((x, y, z));
+        if scale != 0x1000 {
+            node = scale_matrix_columns(&GteMat3::IDENTITY, [i32::from(scale); 3]).mul(&node);
+        }
+        let pos = pos.map(|c| c.round() as i32 as i16);
+        let tr = actor_eye_translation(&self.gte, pos);
+        if flags & super::CAMERA_RELATIVE_MASK == 0 {
+            return ActorGteBone {
+                rot: self.gte.rot.mul(&node),
+                tr,
+            };
+        }
+        let [p, yw, r] = self
+            .angles
+            .map(|a| f32::from(a) / 4096.0 * std::f32::consts::TAU);
+        match super::camera_view_rotation(flags, p, yw, r) {
+            Some(partial) => ActorGteBone {
+                rot: partial.mul(&scale_matrix_columns(&node, [0x6000; 3])),
+                tr,
+            },
+            None => {
+                let base = if self.raw_out {
+                    FieldGteView::field_base()
+                } else {
+                    FieldGteView::battle_base()
+                };
+                ActorGteBone {
+                    rot: base.mul(&node),
+                    tr: mvmva(&base, [0; 3], pos),
+                }
+            }
+        }
+    }
+
+    /// The corners of a node's mesh where its [`Self::node`] state puts them,
+    /// in place. `positions` carry the render scale `scale` already (the hosts'
+    /// meshes do); the matrix carries it on retail, so it comes back out and the
+    /// corner is the authored halfword again. A corner that is not one (a
+    /// shard, a clipped edge) keeps its fraction to the final floor. The points
+    /// draw through the camera under [`Self::placed_model`].
+    pub fn place_node(&self, node: &ActorGteBone, scale: u16, positions: &mut [[f32; 3]]) {
+        let k = match scale {
+            0 => 0.0,
+            s => 4096.0 / f64::from(s),
+        };
+        for p in positions {
+            let v = p.map(|c| {
+                let c = f64::from(c) * k;
+                if (c - c.round()).abs() < 0.02 {
+                    c.round()
+                } else {
+                    c
+                }
+            });
+            let eye = std::array::from_fn(|r| {
+                let sum: f64 = (0..3)
+                    .map(|c| f64::from(node.rot.m[r][c]) * v[c])
+                    .sum::<f64>();
+                ((f64::from(node.tr[r]) * 4096.0 + sum) / 4096.0).floor() as i32
+            });
+            *p = self.world_of_eye(eye);
+        }
+    }
+
+    /// The corners (TL / TR / BL / BR) of an effect-pool quad around `pos`
+    /// (raw, Y down), `half` its half-extents in eye units, under
+    /// [`Self::placed_model`] already: the projector `FUN_800195A8` runs `MVMVA`
+    /// on the centre and adds the halves to the whole-unit result
+    /// (`0x800195C8..0x8001961C`), so the quad's sides are exact and its centre
+    /// floored.
+    // PORT: FUN_800195A8 (the corner half, in the hosts' draw frame)
+    pub fn billboard(&self, pos: [f32; 3], half: [f32; 2]) -> [[f32; 3]; 4] {
+        let c = actor_eye_translation(&self.gte, pos.map(|c| c.round() as i32 as i16));
+        let [w, h] = half.map(|c| c as i32);
+        let k = self.placed_model()[0];
+        [(-w, -h), (w, -h), (-w, h), (w, h)]
+            .map(|(x, y)| self.world_of_eye([c[0] + x, c[1] + y, c[2]]).map(|v| v * k))
+    }
+
+    /// The model matrix a placed mesh draws under where the host's camera
+    /// carries the base matrix's scale: the battle's points come back with it
+    /// folded in, so it divides out; the field's do not.
+    pub fn placed_model(&self) -> [f32; 16] {
+        let k = if self.raw_out {
+            1.0
+        } else {
+            4096.0 / f32::from(super::BATTLE_BASE_Q12)
+        };
+        glam::Mat4::from_scale(glam::Vec3::splat(k)).to_cols_array()
     }
 
     /// Every corner of a mesh placed in raw world space, flat `[x, y, z]`:
@@ -261,9 +385,90 @@ impl ActorGtePlace {
     }
 }
 
+/// The model matrix (column-major) a battle backdrop's drawn slot 1 stands
+/// under in PSX mode, for raw stage vertices: `FUN_8004629C` turns the composed
+/// matrix by three `MVMVA`s (`0x800462E0` / `0x80046300` / `0x80046324`), whose
+/// floors the product of a camera and a turn matrix does not have. The result
+/// goes through the inverse of the host's own battle view
+/// ([`legaia_engine_camera::projection::battle_vp`] under `pose`), so the two
+/// multiplied are the GTE's matrix.
+///
+/// `copy` is the copy's diagonal (`SecondCopy::scale`, all ones for copy A),
+/// exact under `MulMatrix`; `yaw` the angle the draw passes, negated already on
+/// a mirrored copy (`subu a0,zero,a0` at `0x8001AFF4`).
+// PORT: FUN_8004629C
+pub fn backdrop_spun_model(
+    pose: &legaia_engine_camera::projection::BattleCamPose,
+    copy: [f32; 3],
+    yaw: i16,
+) -> [f32; 16] {
+    use glam::{DMat3, DMat4, DVec3};
+    let gte = FieldGteView::from_battle_pose(pose);
+    let diag = GteMat3 {
+        m: std::array::from_fn(|r| {
+            std::array::from_fn(|c| if r == c { copy[r] as i16 * 4096 } else { 0 })
+        }),
+    };
+    let turned = gte
+        .rot
+        .mul(&diag)
+        .mul(&crate::battle_intro::euler_rot_psx((0, yaw, 0)));
+    let eye = DMat4::from_mat3_translation(
+        DMat3::from_cols_array_2d(&std::array::from_fn(|c| {
+            std::array::from_fn(|r| f64::from(turned.m[r][c]) / 4096.0)
+        })),
+        DVec3::from_array(gte.tr.map(f64::from)),
+    );
+    let rad = |units: f32| units / 4096.0 * std::f32::consts::TAU;
+    let view = legaia_engine_camera::psx_camera::camera_rotation(
+        rad(pose.pitch),
+        rad(pose.yaw),
+        rad(pose.roll),
+    );
+    let scale = f64::from(super::BATTLE_BASE_Q12) / 4096.0;
+    let view = DMat4::from_translation(DVec3::from_array(pose.tr.map(f64::from)))
+        * DMat4::from_cols_array(&view.map(f64::from))
+        * DMat4::from_translation(-DVec3::from_array(pose.focus.map(f64::from)) * scale);
+    let flip = DMat4::from_cols_array(&legaia_engine_camera::psx_camera::WORLD_FLIP.map(f64::from));
+    (flip * view.inverse() * eye).as_mat4().to_cols_array()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The turned backdrop is the plain turn to within the GTE's floors, and
+    /// through the host's view it is the GTE's integer matrix.
+    #[test]
+    fn a_spun_backdrop_goes_back_to_the_turned_gte_matrix() {
+        let pose = battle_pose();
+        for (copy, yaw) in [
+            ([1.0, 1.0, 1.0], 1494i16),
+            ([-1.0, 1.0, 1.0], -1494),
+            ([-1.0, 1.0, -1.0], 700),
+        ] {
+            let m = glam::Mat4::from_cols_array(&backdrop_spun_model(&pose, copy, yaw));
+            let (s, c) = (f32::from(yaw) / 4096.0 * std::f32::consts::TAU).sin_cos();
+            let v = [100.0f32, -40.0, 900.0];
+            let raw = [c * v[0] + s * v[2], v[1], c * v[2] - s * v[0]];
+            let got = m.transform_point3(glam::Vec3::from_array(v));
+            let want = [
+                4.0 * copy[0] * raw[0],
+                -4.0 * copy[1] * raw[1],
+                4.0 * copy[2] * raw[2],
+            ];
+            for k in 0..3 {
+                assert!((got[k] - want[k]).abs() < 6.0, "{got:?} {want:?}");
+            }
+            let vp = legaia_engine_camera::projection::battle_vp(&pose, 4.0, 4.0 / 3.0);
+            let mvp = glam::Mat4::from_cols_array(&vp) * m;
+            // The eye-depth row in q12 is whole, as the vertex stage reads it.
+            for k in 0..3 {
+                let q = mvp.row(3)[k] * 4096.0;
+                assert!((q - q.round()).abs() < 0.05, "{q}");
+            }
+        }
+    }
 
     fn view() -> FieldGteView {
         // `town0e_epilogue_mei_closeup`'s camera matrix and translation as
@@ -326,5 +531,97 @@ mod tests {
         };
         let s = scale_matrix_columns(&m, [0x2000, 0x1000, 0x800]);
         assert_eq!(s.m, [[8192, 2048, -2048], [0, 4096, 0], [200, 0, 2048]]);
+    }
+
+    fn battle_pose() -> legaia_engine_camera::projection::BattleCamPose {
+        legaia_engine_camera::projection::BattleCamPose {
+            pitch: 128.0,
+            yaw: 3205.0,
+            tr: [0.0, 972.0, 2867.0],
+            focus: [59.0, 0.0, -641.0],
+            roll: 0.0,
+        }
+    }
+
+    /// A node on the camera's focus: its own `MVMVA` takes back what the
+    /// camera's took off, floored on both sides, so it stands a unit short of
+    /// the eye translation wherever the product has a fraction.
+    #[test]
+    fn a_node_on_the_focus_floors_twice() {
+        let pose = battle_pose();
+        let place = ActorGtePlace::battle(&pose);
+        let n = place.node(0, pose.focus, [0.0; 3], 0x1000);
+        let rot = FieldGteView::from_battle_pose(&pose).rot;
+        assert_eq!(n.rot, rot);
+        for r in 0..3 {
+            let sum = i64::from(rot.m[r][0]) * 59 + i64::from(rot.m[r][2]) * -641;
+            let short = i32::from(sum & 0xFFF != 0);
+            assert_eq!(n.tr[r], pose.tr[r] as i32 - short, "row {r}");
+        }
+        assert_eq!(n.tr[0], -1);
+    }
+
+    /// `0x400` locks a node to the camera: the base matrix alone, for its
+    /// turn and its place.
+    #[test]
+    fn a_locked_node_takes_the_base_matrix() {
+        let place = ActorGtePlace::battle(&battle_pose());
+        let n = place.node(0x400, [3.0, -5.0, 100.0], [0.0; 3], 0x800);
+        assert_eq!(n.tr, [12, -20, 400]);
+        assert_eq!(n.rot.m, [[0x2000, 0, 0], [0, 0x2000, 0], [0, 0, 0x2000]]);
+    }
+
+    /// Placed corners go back through the camera onto the GTE's own eye
+    /// points, the render scale taken out of the mesh and into the matrix.
+    #[test]
+    fn placed_corners_come_back_on_whole_eye_units() {
+        let pose = battle_pose();
+        let place = ActorGtePlace::battle(&pose);
+        let scale = 0x1555u16;
+        let n = place.node(0, [200.0, -40.0, -300.0], [0.3, 1.1, 0.0], scale);
+        let verts = [[37i16, -120, 5], [-64, 0, 64], [0, 0, 0]];
+        let k = f32::from(scale) / 4096.0;
+        let mut p = verts.map(|v| v.map(|c| f32::from(c) * k));
+        place.place_node(&n, scale, &mut p);
+        let view = FieldGteView::from_battle_pose(&pose);
+        for (p, v) in p.iter().zip(verts) {
+            // The battle frame is Y up, with the base scale folded in.
+            let raw = [p[0] / 4.0, -p[1] / 4.0, p[2] / 4.0].map(f64::from);
+            for r in 0..3 {
+                let e: f64 = (0..3)
+                    .map(|c| f64::from(view.rot.m[r][c]) * raw[c])
+                    .sum::<f64>()
+                    / 4096.0
+                    + f64::from(view.tr[r]);
+                assert!((e - f64::from(n.eye_point(v)[r])).abs() < 0.01, "{e}");
+            }
+        }
+    }
+
+    /// An effect quad's sides are its half-extents exactly, about a floored
+    /// centre.
+    #[test]
+    fn a_billboard_adds_its_halves_to_the_floored_centre() {
+        let pose = battle_pose();
+        let place = ActorGtePlace::battle(&pose);
+        let q = place.billboard([10.0, -50.0, -600.0], [640.0, 320.0]);
+        let view = FieldGteView::from_battle_pose(&pose);
+        let c = actor_eye_translation(&view, [10, -50, -600]);
+        let eye = |p: [f32; 3], r: usize| -> f64 {
+            let raw = [p[0], -p[1], p[2]].map(f64::from);
+            (0..3)
+                .map(|c| f64::from(view.rot.m[r][c]) * raw[c])
+                .sum::<f64>()
+                / 4096.0
+                + f64::from(view.tr[r])
+        };
+        for (p, (x, y)) in q
+            .iter()
+            .zip([(-640, -320), (640, -320), (-640, 320), (640, 320)])
+        {
+            for (r, want) in [c[0] + x, c[1] + y, c[2]].into_iter().enumerate() {
+                assert!((eye(*p, r) - f64::from(want)).abs() < 0.01);
+            }
+        }
     }
 }

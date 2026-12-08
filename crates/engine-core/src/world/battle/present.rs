@@ -931,6 +931,17 @@ impl World {
         Some(shadow_offset_of(a, Some(drawn), facing))
     }
 
+    /// The centroid [`Self::battle_draw_shadow_offset`] turns, in the body's
+    /// own frame: the vector `(pool[0x120], 0, pool[0x124])` the shadow's
+    /// `MVMVA` takes through the body's matrix (`0x800490B0..0x80049104`).
+    pub fn battle_draw_shadow_centroid(&self, slot: usize) -> Option<(i16, i16)> {
+        let a = self.actors.get(slot)?;
+        let pose = self
+            .battle_draw_pose_frame(slot)
+            .or(a.pose_frame.as_ref())?;
+        shadow_centroid_of(a, Some(pose))
+    }
+
     /// Slot `slot`'s drawn root on the integer grid the retail-arithmetic
     /// passes take: `([x, z], facing)`, rounded. The live record's own
     /// values when it draws live.
@@ -954,9 +965,15 @@ impl World {
 /// fractional): the centroid of the playing stream's own parts
 /// ([`super::locomotion::stream_pose`]'s cut), turned onto the ground.
 fn shadow_offset_of(a: &Actor, pose: Option<&legaia_anm::PoseFrame>, facing: f32) -> (i16, i16) {
-    let (Some(player), Some(pose)) = (a.battle_animation.as_ref(), pose) else {
+    let Some((cx, cz)) = shadow_centroid_of(a, pose) else {
         return (0, 0);
     };
+    let facing = (facing.round() as i32).rem_euclid(4096) as u16;
+    super::locomotion::body_offset(facing, cx, cz, 0x1000)
+}
+
+fn shadow_centroid_of(a: &Actor, pose: Option<&legaia_anm::PoseFrame>) -> Option<(i16, i16)> {
+    let (player, pose) = (a.battle_animation.as_ref()?, pose?);
     let parts = &pose.bone_outputs;
     let n = usize::from(player.variant_track().stream_parts);
     let parts = if n != 0 && n < parts.len() {
@@ -964,9 +981,7 @@ fn shadow_offset_of(a: &Actor, pose: Option<&legaia_anm::PoseFrame>, facing: f32
     } else {
         &parts[..]
     };
-    let (cx, cz) = super::locomotion::pose_centroid_xz(parts);
-    let facing = (facing.round() as i32).rem_euclid(4096) as u16;
-    super::locomotion::body_offset(facing, cx, cz, 0x1000)
+    Some(super::locomotion::pose_centroid_xz(parts))
 }
 
 #[cfg(test)]

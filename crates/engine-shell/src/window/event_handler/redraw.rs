@@ -667,6 +667,7 @@ impl PlayWindowApp {
             for b in legaia_engine_world_views::effect_draws::effect_billboards(
                 &self.session.host.world,
                 view_scale,
+                None,
             ) {
                 let s = &b.sprite;
                 let Some((cx, cy, w)) = screen(s.world_pos) else {

@@ -127,15 +127,16 @@ impl LegaiaRuntime {
             })
     }
 
-    /// The backdrop's drawn slot 1, one copy, in the stage's scaled space -
+    /// The backdrop's drawn slot 1, one copy -
     /// empty when the draw list has no slot 1. The page draws it once per
     /// model of [`Self::play_battle_backdrop_spun_models`].
+    /// In raw stage units: the models carry the battle's world scale, which
+    /// keeps PSX mode's turned matrix in the q12 steps the GTE holds it in.
     pub fn play_battle_backdrop_spun_positions(&self) -> Vec<f32> {
         self.battle_spun()
-            .map(|m| m.stage_positions())
+            .map(|m| m.mesh.positions.iter().flatten().copied().collect())
             .unwrap_or_default()
     }
-
     pub fn play_battle_backdrop_spun_uvs(&self) -> Vec<u8> {
         self.battle_spun().map(|m| m.uvs()).unwrap_or_default()
     }
@@ -174,11 +175,22 @@ impl LegaiaRuntime {
         let yaw = host.world.battle_backdrop_slot_1_yaw();
         let mut out = Vec::with_capacity(32);
         for copy_b in [false, true] {
+            if self.page_toggles.psx_render {
+                out.extend(
+                    legaia_engine_scene_host::scene_host::backdrop_slot_1_gte_model(
+                        sh.second,
+                        yaw,
+                        copy_b,
+                        &self.battle_cam_pose(),
+                    ),
+                );
+                continue;
+            }
             let r =
-                legaia_engine_scene_host::scene_host::backdrop_slot_1_basis(sh.second, yaw, copy_b);
-            // The page's stage model is the Y flip (`placementModelScaledY`
-            // at unit scale - the shell's own placement), so each model is
-            // `flip * basis`: row 1 negated.
+                legaia_engine_scene_host::scene_host::backdrop_slot_1_basis(sh.second, yaw, copy_b)
+                    .map(|row| row.map(|v| v * BATTLE_WORLD_SCALE));
+            // The page's stage model is the Y flip (`placementModelScaledY`),
+            // so each model is `flip * scale * basis`: row 1 negated.
             out.extend_from_slice(&[
                 r[0][0], -r[1][0], r[2][0], 0.0, r[0][1], -r[1][1], r[2][1], 0.0, r[0][2],
                 -r[1][2], r[2][2], 0.0, 0.0, 0.0, 0.0, 1.0,

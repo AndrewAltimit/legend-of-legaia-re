@@ -344,7 +344,18 @@ impl<'m> DrawCtx<'_, 'm> {
                     *second, yaw, copy_b,
                 );
                 let basis = Mat4::from_mat3(glam::Mat3::from_cols_array_2d(&rows).transpose());
-                let mvp = cam * PlayWindowApp::battle_stage_model() * basis;
+                let mvp = if self.r.psx_mode() {
+                    cam * Mat4::from_cols_array(
+                        &legaia_engine_scene_host::scene_host::backdrop_slot_1_gte_model(
+                            *second,
+                            yaw,
+                            copy_b,
+                            &app.session.host.world.battle_draw_pose(),
+                        ),
+                    )
+                } else {
+                    cam * PlayWindowApp::battle_stage_model() * basis
+                };
                 if let Some(mesh) = app.battle_stage_spun_mesh.and_then(|i| store.meshes.get(i)) {
                     // Copy A culls its back faces, the mirrored copy B
                     // draws both sides (`backdrop_copy_nclip`).

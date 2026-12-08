@@ -166,6 +166,27 @@ pub fn backdrop_slot_1_basis(second: SecondCopy, yaw: u16, copy_b: bool) -> [[f3
     ]
 }
 
+/// [`backdrop_slot_1_basis`] as PSX mode draws it: the whole model matrix
+/// (column-major, over raw stage vertices) under which the battle camera `pose`
+/// puts the slot's corners where the GTE does
+/// ([`legaia_render_kernels::gte::backdrop_spun_model`]).
+///
+/// REF: FUN_8001ADA4, FUN_8004629C
+pub fn backdrop_slot_1_gte_model(
+    second: SecondCopy,
+    yaw: u16,
+    copy_b: bool,
+    pose: &legaia_engine_camera::projection::BattleCamPose,
+) -> [f32; 16] {
+    let units = (yaw & 0xFFF) as i16;
+    let mirrored = copy_b && second == SecondCopy::MirrorX;
+    legaia_render_kernels::gte::backdrop_spun_model(
+        pose,
+        if copy_b { second.scale() } else { [1.0; 3] },
+        if mirrored { -units } else { units },
+    )
+}
+
 /// The NCLIP word (`Renderer::set_backface_cull` encoding) one backdrop copy
 /// draws its slot-1 object with.
 ///

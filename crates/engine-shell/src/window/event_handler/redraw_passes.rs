@@ -845,6 +845,17 @@ impl PlayWindowApp {
         )
     }
 
+    /// PSX mode's placement of a battle frame's effects on the GTE's own
+    /// corners, as the bodies are placed; `None` in any other frame.
+    fn battle_gte_place(
+        &self,
+        r: &legaia_engine_render::Renderer,
+    ) -> Option<legaia_render_kernels::gte::ActorGtePlace> {
+        let world = &self.session.host.world;
+        (r.psx_mode() && world.mode == SceneMode::Battle)
+            .then(|| legaia_render_kernels::gte::ActorGtePlace::battle(&world.battle_draw_pose()))
+    }
+
     /// `view_scale` is the uniform scale `cam` composes ahead of the
     /// projection (`BATTLE_WORLD_SCALE` on the battle stage, `1.0` elsewhere).
     /// It sizes the quads: retail adds the half-extents in view space, so they
@@ -868,6 +879,7 @@ impl PlayWindowApp {
             let sprites = legaia_engine_world_views::effect_draws::effect_billboards(
                 &self.session.host.world,
                 view_scale,
+                self.battle_gte_place(r).as_ref(),
             );
             if sprites.is_empty() {
                 (None, None)
@@ -999,9 +1011,11 @@ impl PlayWindowApp {
             return (Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0);
         }
         let world = &self.session.host.world;
+        let place = self.battle_gte_place(r);
         let lists = legaia_engine_world_views::effect_draws::effect_model_draws_drawn(
             world,
             part_cam,
+            place.as_ref(),
             |i| self.body_draw_plan(i),
         );
         let upload = |vmesh: &legaia_tmd::mesh::VramMesh, what: &str| {
@@ -1042,12 +1056,13 @@ impl PlayWindowApp {
                 // The faces retail's leaves keep (a single-sided part's
                 // front faces, a bank-3 word's whole-quad rejects), as the
                 // draw-kind-4 nodes below do.
-                let vmesh = legaia_engine_world_views::effect_draws::part_seen_mesh(
+                let mut vmesh = legaia_engine_world_views::effect_draws::part_seen_mesh(
                     world,
                     p,
                     Some(&fx_cam.to_cols_array()),
                 )?;
-                let model = Mat4::from_cols_array(&p.model);
+                let model = p.gte.map_or(p.model, |g| g.apply(&mut vmesh.positions));
+                let model = Mat4::from_cols_array(&model);
                 Some((upload(&vmesh, "summon/move-FX part")?, model, p.far_corner))
             })
             .collect();
@@ -1063,7 +1078,7 @@ impl PlayWindowApp {
                 .iter()
                 .map(|n| (n, "battle ground shadow", true)),
         ) {
-            let model = Mat4::from_cols_array(&n.model);
+            let mut model = Mat4::from_cols_array(&n.model);
             if let Some(out) = kind4_tris.as_mut() {
                 append_kind4_tris(out, what, &(fx_cam * model), &n.mesh);
             }
@@ -1071,12 +1086,17 @@ impl PlayWindowApp {
             // faces the browser page bakes too
             // (`effect_draws::retail_front_faces`).
             let culled;
-            let mesh = if n.single_sided {
+            let mesh = if n.single_sided || n.gte.is_some() {
                 let mut m = n.mesh.clone();
-                legaia_engine_world_views::effect_draws::retail_front_faces(
-                    &mut m,
-                    &(fx_cam * model).to_cols_array(),
-                );
+                if n.single_sided {
+                    legaia_engine_world_views::effect_draws::retail_front_faces(
+                        &mut m,
+                        &(fx_cam * model).to_cols_array(),
+                    );
+                }
+                if let Some(g) = n.gte {
+                    model = Mat4::from_cols_array(&g.apply(&mut m.positions));
+                }
                 culled = m;
                 &culled
             } else {
