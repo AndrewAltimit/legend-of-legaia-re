@@ -31,7 +31,7 @@
   <ul class="bullets">
     <li>Character meshes - the player, NPCs, battle bodies - receive none but still occlude the ground.</li>
     <li>Semi-transparent primitives, sprites, effects and the HUD never darken.</li>
-    <li>Replays, <code>retail-compare</code> and Retail-faithful force it off.</li>
+    <li>Replays, <code>retail-compare</code> and <em>No enhancements</em> force it off.</li>
   </ul>
   <p class="provenance"><code>Renderer::set_ssao</code>, persisted as <code>OptionsState::ssao</code>. <strong>On</strong> on both hosts; off in the renderer's own default. Key <code>Home</code> on both hosts; <code>--no-ssao</code> disables for the session; the launcher's Ambient occlusion row, the play page's box.</p>
 
@@ -161,7 +161,7 @@
   <p class="provenance"><code>OptionsState::ui_layout</code> (<code>legaia_engine_ui::ui_layout</code>). <strong>Wide Large</strong> on both hosts. <code>--ui-layout original|wide|wide-large</code>; the UI layout row of the launcher, the <code>F12</code> panel and the play page.</p>
 
   <h4 id="knob-psx-rasterisation">PlayStation pixel look (PSX rasterisation)</h4>
-  <p>Strict PlayStation rasterisation at the display's own 320&times;240, magnified nearest-neighbour: the retail vertex snap, the GTE register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). This is the one knob whose <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>
+  <p>Strict PlayStation rasterisation at the display's own 320&times;240, magnified nearest-neighbour: the retail vertex snap, the GTE's whole units and register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). This is the one knob whose <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>
   <p class="provenance"><code>Renderer::set_psx_mode</code> + <code>set_native_resolution</code>. Off. <code>--psx-render</code> or <code>LEGAIA_PSX_RENDER=1</code>; the window's <code>F12</code> <em>PlayStation pixel look</em> row; the "PlayStation pixel look" checkbox on the browser play page.</p>
 
   <h4 id="knob-semi-blend">Semi-transparency blend</h4>

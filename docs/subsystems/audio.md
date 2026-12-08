@@ -1170,7 +1170,7 @@ The recordings of [real retail PCM](#real-retail-pcm) hold the same return, and 
 [`mix` channel](#the-mix-channel) scores it: `noa_levelup_fight_pre` plays on with no input through its
 last blow, the results and the load, and mednafen's score ramps down from `16.7` s to silence at `19.3` s with
 the field's track opening at `19.35` s. The engine's own mix of the seeded fight stands within `0.1` s of it
-throughout, and `rim_elm_gimard_seru_capture_after`'s within `0.1` s as well, because the load is priced on the
+throughout, and `rim_elm_gimard_seru_capture_after`'s field opens within `0.1` s as well, because the load is priced on the
 drive that recorded it ([a return on a seeking drive](cutscene.md#a-return-on-a-seeking-drive)). On PCSX-Redux's drive
 the same return runs `0.9` s short: the ramp opens half a second early and the track `0.85` s.
 
@@ -4900,15 +4900,17 @@ best lag. `mix_within` is the share of seconds within `2.5` dB and `mix_lag` the
 
 | State | `mix_within` | `mix_lag` | What it crosses |
 |---|---|---|---|
-| `noa_levelup_fight_pre` | `0.84` | `0.90` s | the battle score's ramp, the close and the field track's head |
-| `rim_elm_gimard_seru_capture_after` | `0.96` | `0.85` s | the same from a scripted fight, with the river behind it |
+| `noa_levelup_fight_pre` | `0.84` | `0.10` s | the battle score's ramp, the close and the field track's head |
+| `rim_elm_gimard_seru_capture_after` | `0.96` | `1.40` s | the same from a scripted fight, with the river behind it |
 | `minigame_muscle_dome` | `1.00` | `0.10` s | the ROUND card's line, silence, the battle theme |
 | `minigame_baka_fighter` | `1.00` | `0.10` s | the duel's theme |
 | `new_game_cutscene_intro_a` | `1.00` | `0.10` s | the prologue |
 | `vahn_walks_out`, `rim_elm_zoom_intro` | `1.00`, `1.00` | `0.05`, `0.15` s | Rim Elm's opening: the river alone, then the town's track over it |
 
-A battle end is read from its score's ramp on, because a replay stands anywhere in the fight's score. What the
-two returns keep is the fight's own clock: their fields open `0.6` and `0.85` s ahead of mednafen's.
+A battle end is read from its score's ramp on, because a replay stands anywhere in the fight's score. Both
+returns' fields open within `0.1` s of mednafen's, on the [seeking drive's reads](cutscene.md#a-return-on-a-seeking-drive).
+The Gimard row's `1.40` s is not its field's: from second `20` on every second fits at `0.05` s, and three
+seconds at the track's head (`17` to `19`) find their best fit at `+1.40`, `-0.15` and `-1.25` s.
 
 The Gimard replay also plays one cue retail does not, `0x24B` on the first field frames. It is the replay's: `town0b` `P1[7]`
 calls out (`36 00 80 4B 02`), commits the fight (`3E 00 02`) and then parks its actor off the map (`23 7F 7F`), and a state

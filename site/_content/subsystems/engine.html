@@ -390,9 +390,9 @@
     </tbody>
   </table>
   </div>
-  <h4 id="retail-switch">The one switch: <code>--retail</code>, <em>No enhancements</em>, <em>Retail-faithful</em></h4>
+  <h4 id="retail-switch">The one switch: <code>--retail</code>, <em>No enhancements</em></h4>
   <p><code>play-window --retail</code> turns every enhancement off and applies both pins for the session, writing nothing back: the options pin, and the world pin through the session switch set both hosts share (<code>legaia_engine_session::session_switches::SessionSwitches::apply</code>, which the browser's retail mode calls too). <code>--dynamic-lighting</code> beside it keeps enhanced lighting on (the retail-compare enhanced smoke tier); the flags that force a single enhancement, tweak or tuning value (<code>--no-ssao</code>, <code>--smart-monsters</code>, <code>--exp-rate</code> and the rest of that family) conflict with it.</p>
-  <p>Both hosts also take it live. The page's <em>Retail-faithful</em> box and the window's <code>F12</code> <em>No enhancements</em> row pin or release the options mid-game and re-apply the launch's switch set with <code>retail</code> flipped; the page's tweak boxes and the window's tweak rows re-apply it with the switch changed.</p>
+  <p>Both hosts also take it live. The page's <em>No enhancements</em> box and the window's <code>F12</code> row of that name pin or release the options mid-game and re-apply the launch's switch set with <code>retail</code> flipped; the page's tweak boxes and the window's tweak rows re-apply it with the switch changed.</p>
   <p>Released, the set gives back exactly what the pin lowered: the launch switches return to their launch values, and the two port guards no switch carries (the hop landing guard, the off-axis battle entry) return to the engine default (<code>retail_released_returns_every_switch_it_lowered</code>).</p>
   <p>The window logs <code>WorldToggles::retail_deviations</code> once the launch has landed, and under <code>--retail</code> the list is empty. <code>--retail</code> is what the retail-compare image child runs under, so a new enhancement that is added to <code>LaunchFidelity::retail</code> is off in the comparison without anyone remembering a <code>--no-*</code> flag.</p>
   <h4 id="look-and-feel">The <em>Look and feel</em> preset</h4>

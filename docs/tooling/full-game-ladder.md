@@ -1311,7 +1311,7 @@ full HP revived Vahn into Songi's next strike round after round with Songi at
 366 HP. An Arts entry is counted only while the gauge pays for it (`ART_DEALT`),
 since the entry a member types is the longest its gauge pays for: Gala's
 eight-press entry took 1000..2000 off Che Delilas at a full gauge, and read off
-that measure at a gauge of 58 she swung for the kill into Che's special
+that measure at a gauge of 58 he swung for the kill into Che's special
 unguarded, typed the five-press string the gauge allowed for 135, and fell with
 Che at 274 of 12000. Together they
 take the guarded hand from about two Songi wins in five to about three in
@@ -2147,8 +2147,8 @@ The rest is the same for every duellist:
   continuous run met Che with Gala in a Rot Guard and AP Boost 1 while the
   bag held a Power Ring, a War Soul and a Life Ring. Before the walk onto
   the duel band (and before any staged fight of the stretch to
-  `nivora_late`), Gala trades her least wanted worn accessory for the bag's
-  most wanted one she does not already wear, while the bag holds one worth
+  `nivora_late`), Gala trades his least wanted worn accessory for the bag's
+  most wanted one he does not already wear, while the bag holds one worth
   more (the upkeep's own ranking of passives), and fights Che with ATK
   +20%, Arts Power and Max HP +10% (1891 to 2080). Only Gala: Che's duel is
   the one the bag runs out on, and Noa's and Vahn's are won out of an empty
@@ -2183,7 +2183,7 @@ The rest is the same for every duellist:
   stretch to `nivora_late` the hand tops a party under nineteen twentieths
   up to full from the bag, whatever reserve the walk was holding for the
   boss: Che's duel is about thirty rounds out of one member's HP, and a Gala
-  met at 1305 of 1818 (the road had spent her HP, and the bag sat at its
+  met at 1305 of 1818 (the road had spent his HP, and the bag sat at its
   boss reserve) fell with 470 of Che's 12000 left.
 - **A kill waits a round it might come second in.** The finishing blow goes ahead of every heal and drink, but not into a
   special, and not with the member at the foe's worst round or under: the foe can act first, and a duellist has nobody

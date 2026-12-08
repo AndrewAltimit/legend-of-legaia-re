@@ -6635,7 +6635,7 @@ Spirit stance (`+0x1DE == 4`): the defender roll doubles in `FUN_801DD864`
 and the finisher halves the net, which puts the `0x80` hits at `67` / `71`
 and the `0x30` hits at `24..30`, `378` in all. Unguarded the cast is the
 fight: from `nivora_duel_che_vs_gala_start` (the monster-pick probe) it lands
-`218`, `238` and nine hits of `~145` on a full `1446`-HP Gala and drops her.
+`218`, `238` and nine hits of `~145` on a full `1446`-HP Gala and drops him.
 Che casts it on every round whose mode counter `ctx[+0x28A]` reads `2` mod 3
 (the monster AI's `0xA2..=0xA4` arm), so a player guards that round.
 

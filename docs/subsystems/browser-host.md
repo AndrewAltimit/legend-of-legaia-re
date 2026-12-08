@@ -842,7 +842,7 @@ and applies what it names.
 - **A player's choice wins.** Touching a rung's box or key takes that rung out of the ladder
   for the session and puts it where the player set it. "Put it back" on the note, or Reset to
   defaults, restores everything and disarms the ladder for the session.
-- **Retail is exempt.** While Retail-faithful or PSX rasterisation holds, no rung steps and
+- **Retail is exempt.** While *No enhancements* or PSX rasterisation holds, no rung steps and
   one already stepped stops counting.
 - **It says so.** A note under the picture names what is off for as long as it is off, so a
   screenshot can be explained.
@@ -898,7 +898,7 @@ gate:
 | Seru-trade shop screens | Closed. Config + name table install at `load_disc`, and both hosts draw the trade screens through the one shared composition (`legaia_engine_screens`). |
 | Options screen | Closed. The page persists `OptionsState` to `localStorage` (`legaia.options`, `runtime/options.rs`) through the same serde impl the native window writes to `legaia-options.toml`, and both save `OptionsPins::persistable` on an Options close. |
 | Remembered launch switches | Closed. PSX rasterisation, retail-faithful, the entry pulse, smart monsters, the gameplay tweaks and the pacing rows persist to `localStorage` (`legaia.switches`, `play_toggles`) as `PersistedSwitches`, the type the native launcher flattens into its settings file ([`host-drift.md`](../tooling/host-drift.md#remembered-between-runs)). |
-| Look and feel preset | Closed. The page's *Look and feel* selector is the launcher's and the `F12` panel's first row over one kernel (`legaia_engine_session::look_and_feel`): Original is Retail-faithful plus PSX rasterisation, Enhanced resets every row the preset speaks for ([`host-drift.md`](../tooling/host-drift.md#the-look-and-feel-preset)). |
+| Look and feel preset | Closed. The page's *Look and feel* selector is the launcher's and the `F12` panel's first row over one kernel (`legaia_engine_session::look_and_feel`): Original is *No enhancements* plus PSX rasterisation, Enhanced resets every row the preset speaks for ([`host-drift.md`](../tooling/host-drift.md#the-look-and-feel-preset)). |
 | Picture preset | Closed. The page's *Picture* selector is the launcher's and the `F12` panel's second row over one kernel (`legaia_engine_session::picture_preset`): Crisp, Smooth, Scanlines, CRT, LCD or Custom over the six filter rows ([`host-drift.md`](../tooling/host-drift.md#the-picture-preset)). |
 | Temporal upscale | Open, by platform cost. The window's *Upscale quality* row draws the 3D at a lower internal size under temporal AA. On the page every 3D pass (the scene, the ambient-occlusion G-buffer, the ground fog, bloom) draws at the WebGL2 canvas's drawing-buffer size, so an internal rect would have to reach each of them; the page draws temporal AA at its canvas size, and its *Resolution* row and quality step-down cover a slow GPU instead. DLSS is native-only (no NGX in a browser). |
 | Live launch switches | Closed. The page's boxes act mid-game; the window's `F12` panel carries the same launcher rows live (*PlayStation pixel look*, entry pulse, action movement, smarter monsters, the saved-chain Arts list, the gameplay tweaks and battle tuning, *No enhancements*) over the same `SessionSwitches::apply` and option pins, and writes each change to `launcher.toml` as the page writes `legaia.switches`. |

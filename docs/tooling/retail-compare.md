@@ -642,7 +642,7 @@ engine verdict:
   `World::seed_placement_tilt`). The party in `juui1` sways on looping
   streams that the gate meets out of phase: the replay drew Vahn rolled
   `-137` and Noa `-251` where retail held them upright, and Gala upright where
-  retail's `16 00 00 3C 00` had just begun her `-20` to `0` ramp. With the
+  retail's `16 00 00 3C 00` had just begun his `-20` to `0` ramp. With the
   angles seated, `juui1_vortex_tunnel` goes from `image` `.958` to `1.000`
   and `juui1_vortex_entry` from `.970` to `.981`.
   The field menu lock is the same kind of history. A record raises it with
@@ -6026,7 +6026,7 @@ The walker tasks name both frames without the heading: `battle_kor_shade_strike`
 Grade `capture`.
 
 The body's own heading follows the same two laws. A capture on the strike loop's first passes, its stream cursor `ctx[+0x15]` still `0`, shows a frame two passes back whose clip-record slot can still hold the monster's walk entry: that pass ran the approach, which bears off the target's **live** pair, and the RAM's heading is the loop's, off its **body** pair.
-The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off her live pair `(0, 0)` (`image` `.963` to `.997`);
+The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off his live pair `(0, 0)` (`image` `.963` to `.997`);
 `battle_garmel_vera_v2_strike` `.985` to `1.000`, `battle_garmel_zeto_strike` and `battle_jou_mad_golem_forced_strike` `.990` to `1.000`, `battle_map02_death_wings_strike` `.994` to `1.000`. A later swing's walk entry is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading. Grade `disassembly` for the laws, `capture` for the slot.
 
 The strike loop re-arms case 7 on the walker's re-arm law every pass, as the magic band re-arms case `0xA`, so its oldest pass carries the second root to the image child too (`displayed_cam_live_alt`), and the child takes it only where its own forward replay lands there (`pick_displayed_roots`). A seated strike replay rarely walks retail's sweep: `battle_vozz_mushrin_strike`'s upper root is yaw `700`, where a sweep reads best, but its replay's gate stands `33` units off the RAM's and names neither root, and `battle_stone_zenoir_v2_strike`'s (`705`) lands three hundred units off both.
@@ -6533,7 +6533,7 @@ A capture taken in the first passes of a short walk-in holds them still on the m
 the frame on screen drew them two ring slots back. Beside the camera that is a long way:
 `battle_rikuroa_party_vahn_chain_open`'s second monster, whose ghosted wing panels are the
 purple band, steps `(14, -8)` a pass, and `battle_ropeway_party_noa_sonic_javelin_open`'s
-Gala `(18, 14)`, her ghost the translucent figure across the left of the frame.
+Gala `(18, 14)`, his ghost the translucent figure across the left of the frame.
 
 So while the countdown is above zero the image child stands each bystander whose ring
 moved on the displayed frame's pair (`RetailBattle::engine_image_displayed_bystanders`,

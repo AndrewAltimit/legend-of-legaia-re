@@ -1173,7 +1173,7 @@ runs it - its vertex snap and dither are retail's own picture - and neither
 does any frame that is not a `RenderTarget::Scene`. `play-window` and the
 play page take it from the persisted `temporal_aa` option (`Insert` cycles
 off / TAA / DLSS, `--temporal-aa`, the launcher's and the `F12` panel's
-*Temporal AA* row, the page's selector); `--retail` and Retail-faithful pin
+*Temporal AA* row, the page's selector); `--retail` and *No enhancements* pin
 it off, and a scripted capture draws without it unless the flag names it.
 
 **Where it sits.** The 3D draws, the SSAO apply, the blend pass, the glow
@@ -1520,7 +1520,7 @@ IS the frame without it**: no pass is encoded, no pipeline is built, and the
 scene shaders' own sources carry no SSAO code. `play-window` and the play
 page turn it on from the persisted `ssao` option (`Home` toggles on both
 hosts, the page's "Ambient occlusion" box, `--no-ssao` forces it off;
-`--retail` and Retail-faithful pin it off, so every retail-compare tier and
+`--retail` and *No enhancements* pin it off, so every retail-compare tier and
 every replay renders without it). Retail has no ambient term to occlude - the field path
 draws baked colour words with no light source - so the AO multiplies the
 finished opaque colour.

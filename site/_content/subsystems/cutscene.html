@@ -458,14 +458,14 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   </div>
   <ul class="bullets">
     <li><strong>Port default.</strong> The default loads at once, which put the last vignette some 17 seconds ahead of the music, so while the credits theme plays a scene change holds the frame black for those 130 vsyncs. Everywhere else the default load is instant.</li>
-    <li><strong>Retail-faithful mode</strong> (<code>--retail</code>) also holds each door for retail's measured time: 184 to 242 vsyncs behind the doors measured. That time is made of
+    <li><strong>Retail-faithful mode</strong> (<code>--retail</code>) also holds each door for retail's measured time: 184 to 242 vsyncs behind the doors measured on PCSX-Redux, about 250 on a drive that takes time to seek, which is what a player&rsquo;s session is timed on. That time is made of
       <ul class="bullets">
         <li>the frame the door left on;</li>
         <li>the 126-vsync floor;</li>
         <li>the outgoing track's close when one is sounding;</li>
         <li>the reads of the next track and its sound bank.</li>
       </ul>
-      The mode also opens the destination's first frame the moment the load ends, waits out a long departure's chunk read, and holds a battle's way back for its reads.</li>
+      The mode also opens the destination's first frame the moment the load ends, waits out a long departure's chunk read, holds the <a href="battle-stage-camera.html#the-battle-load">way into a battle</a> and holds the way back for its reads: 405 and 477 vsyncs on the two filmed on that drive, against PCSX-Redux&rsquo;s 346 and 424.</li>
   </ul>
   <h3>A door waits on the disc before the black</h3>
   <p>The actor that hands a door to the field init runs once a game frame and polls the CD between its countdown's frames. Its read is the drive's. As PCSX-Redux times it, counting vsyncs from the read command:</p>
