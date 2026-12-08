@@ -161,6 +161,10 @@ On retail's trajectory, with retail's raw `701..0x2CF` entries scored (`film-ste
 
 Filmed plain, the grounded table gains `.152` over the arts and `.233` over the enemy casts, does not move the Seru casts and loses `.024` over the strikes; seven films fall past `.01`, Frog's and Neo Grude's strikes among them. Pass by pass on the recordings' steps its decodes, walker and grid are the retail runner's to a fraction of a hblank, and the interrupts' level that moved between fights is the GPU DMA's, which the table counts ([the three strikes against the runner](../subsystems/battle-stage-camera.md#the-three-strikes-against-the-runner)). Grade `capture`.
 
+The battle-end films meet the same edge on a full party. On `garmel_levelup_vahn` retail runs Vahn's `0x20` frames from vsync `385` at step `3` on entries `689..719`; the line prices the same passes `722..730` from the state's sixteenth pass on and runs them at `4`. On `ropeway_noa_javelin_kill` retail's exit fade (`0xE3`) costs `496..509`, so its ring falls to step `2` fourteen frames in and the fade lasts `65` vsyncs; the line prices it `517..522`, holds `3` and lasts `66`. On `rugi_flee` retail's run band `0x65` costs `456..494` and enters `0x66` at step `2`; the line prices its last passes `512..523` and enters at `3`. The grounded table prices all three `483..715`, on retail's side of each rung. Grade `capture`.
+
+Filmed with the grounded table (`--engine-env LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`), both garmel films read `.988` against `.980` and Vahn's `0x20` steps are retail's frame for frame, while `ropeway_noa_javelin_kill` falls from `.990` to `.829`: an earlier step there deals Noa's kill another pose (`0x14` against retail's `0x12`). Grade `capture`.
+
 **Next step.** A price that holds on a fight off the average mix. Neither grounded primitive price is that on its own: priced at the interpreter's class means or leaf by leaf, the films' per-fight offsets read wider than on the fitted prices, because the fit's terms stand in for each other. The terms would have to be re-grounded together, each against the interpreter's own part of the same frame (`retail-exec battle-cost --mode parts`), and the offsets of Neo Grude, King Frog and Mush Mush read on the result.
 
 ### A battle frame's interrupt time
@@ -190,7 +194,12 @@ The retail interpreter's console clock prices the GTE as Mednafen does (a comman
 
 The ratio is each routine's own, `.64` for the ground grid to `1.39` for a culled primitive, and a Mednafen film's frames seated in the interpreter read Mednafen's CPU word on that clock to about a hblank, with eighteen hblanks of interrupts a blank ([a Mednafen frame in the interpreter](../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)). The engine prices both timings on it ([the console's clock](../subsystems/battle-stage-camera.md#the-consoles-clock)), so Mednafen's side is closed. Grade `capture`.
 
-**Next step.** A real console's ring (`0x80084098`) with `gp+0x3A8` / `gp+0x3AC`, logged through a full party's strike and a cast's voice, decides both halves.
+The GPU half reads the host's drawn meshes, and they hold fewer polygons than retail's table. On `player_steal_skeleton_pre` (a Mednafen film, `frame-cost-film.py --ram-out`) the `0x1E` frames after Vahn's first shout are the GPU's: the CPU ends at `495`, `495` and `416` hblanks and the entries read `546`, `520` and `516`, the wait on Mednafen's rules over a table of `2368..2378` polygons reading `511..512`.
+The engine prices those passes `492..495` on its own table of `2255..2266`, under the step-`3` rung `0x1FF`, so its ring falls to `2` where retail's holds `3`. Retail's table links the bodies' faces whose `NCLIP` is zero (`172` of `1042` body packets on one frame; the leaves cull a negative area only, [the dispatch table](../subsystems/renderer.md#per-prim-dispatch-table-fun_80043390)), and the census counts them (`1028` body polygons against the host's `881`).
+
+Priced on whole screen pixels with a zero area kept, the same passes read `521..523` and the cast's sound moves from `.724` to `.837`, its score on retail's own steps (`cast_core` `.927` to `.904`); with the leaves' off-screen reject added as well they read `498`, the host's table still about `100` polygons short of the census's. Grade `capture`.
+
+**Next step.** A real console's ring (`0x80084098`) with `gp+0x3A8` / `gp+0x3AC`, logged through a full party's strike and a cast's voice, decides both halves. The GPU half wants the census's linked set: the wait priced on the primitives the census links, at their GTE corners, in place of the host's drawn meshes.
 
 ### The dance hall's `.988`
 
