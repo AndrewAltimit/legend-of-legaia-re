@@ -335,8 +335,31 @@ pub fn field_party_hud_draws_for(
             }
         };
     let battle_cells = chrome.and_then(|r| r.battle);
+    // The `/` is `FUN_8003C1F8` glyph 6: the 8x12 cell off the glyph page
+    // (`uv = (0x80, 0xD0)`, a `SPRT` at the seat itself), drawn in the text
+    // half as every separator glyph is. The 8x16 sheet `/` the battle strip
+    // draws is another drawing, whose outline carries a texel right of each
+    // step of the stroke; it stands in only for a font without the cell.
     let separator =
         |sprites: &mut Vec<SpriteDraw>, text: &mut Vec<TextDraw>, x: i32, y: i32, c: [f32; 4]| {
+            if let Some((cell, tint)) = crate::menu_numeral_cell(
+                font,
+                true,
+                u16::from(crate::menu::window_painters::SEPARATOR_GLYPH_SLASH),
+                c,
+            ) {
+                text.push(TextDraw {
+                    dst: (
+                        origin.0 + x * scale,
+                        origin.1 + y * scale,
+                        cell.w * scale as u32,
+                        cell.h * scale as u32,
+                    ),
+                    src: (cell.atlas_x, cell.atlas_y, cell.w, cell.h),
+                    color: tint,
+                });
+                return;
+            }
             match battle_cells {
                 Some(b) => sprites.push(SpriteDraw {
                     dst: (
