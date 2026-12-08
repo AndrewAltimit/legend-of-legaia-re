@@ -342,6 +342,24 @@ def engine_frame(root: Path, tick: int):
     return np.asarray(Image.open(root / "engine" / f"e_{tick:05d}.png").convert("RGB"))[:H, :W] >> 3
 
 
+def census_region(path: Path, select: dict[str, int]):
+    """The pixels a battle frame's primitive census (`LEGAIA_DIAG_BATTLE_PRIMS`, one packet
+    a line) covers with the packets whose fields equal `select` (`tpage`, `clut`, `draw`):
+    each packet's polygon filled, as the screen holds it."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    im = Image.new("1", (W, H), 0)
+    pen = ImageDraw.Draw(im)
+    for line in path.read_text().splitlines():
+        if '"src"' not in line:
+            continue
+        r = json.loads(line)
+        if all(r.get(k) == v for k, v in select.items()):
+            pts = [tuple(q) for q in r["xy"]]
+            pen.polygon([pts[0], pts[1], pts[3], pts[2]] if len(pts) == 4 else pts, fill=1)
+    return np.array(im, bool)
+
+
 def claim_films_masked(base: dict, cause: str, films: dict, frames: Path, specs: list[str]) -> None:
     """A film stretch whose differing pixels lie in a region: counted on a run of the same
     films that kept its frames, which must lose what the gate's run loses pair for pair."""
@@ -361,8 +379,16 @@ def claim_films_masked(base: dict, cause: str, films: dict, frames: Path, specs:
         # cause's parts are hidden (`DIR`, the same film run with them left out of the draw,
         # `LEGAIA_DIAG_CAST_HIDE`): the footprint of what draws there.
         hidden = Path(rects[len("@parts:"):]) / f if rects.startswith("@parts:") else None
+        # `@prims:DIR:tpage=T,clut=C`: each pair's region is what the census the engine
+        # wrote of that frame (`DIR/<tick:05>.txt`) covers with the packets so selected.
+        census = None
+        if rects.startswith("@prims:"):
+            where, _, sel = rects[len("@prims:"):].rpartition(":")
+            census = (Path(where), {k: int(v) for k, v in (x.split("=") for x in sel.split(","))})
         region = None
-        if hidden is not None:
+        if census is not None:
+            rects = f"@prims:{census[0].name}:{sel}"
+        elif hidden is not None:
             rects = f"@parts:{hidden.parent.name}"
         elif rects.startswith("@"):
             region = np.load(rects[1:]).astype(bool).reshape(H, W)
@@ -377,7 +403,12 @@ def claim_films_masked(base: dict, cause: str, films: dict, frames: Path, specs:
             n = dict(rows).get(v)
             if n is not None and int(differs.sum()) != n:
                 sys.exit(f"{f}: vsync {v} differs at {int(differs.sum())} pixels in {kept}, the score says {n}")
-            here = region if hidden is None else (engine_frame(kept, tick) != engine_frame(hidden, tick)).any(-1)
+            if census is not None:
+                here = census_region(census[0] / f"{tick:05}.txt", census[1])
+            elif hidden is not None:
+                here = (engine_frame(kept, tick) != engine_frame(hidden, tick)).any(-1)
+            else:
+                here = region
             area = max(area, int(here.sum()))
             inside += int((differs & here).sum())
             left += int((differs & ~here).sum())

@@ -114,7 +114,10 @@ of the same film that kept them (`--frames`): that run must lose what the gate's
 every pair of the stretch, or the claim is refused. The claim records the region and its
 area, and the check holds it by the gate's per-pair counts as any film claim. A region of
 `@parts:DIR` is each pair's footprint of the cast parts a run in `DIR` left out of the draw
-(`LEGAIA_DIAG_CAST_HIDE`): the pixels where the engine's frame changes without them. The committed figures take in whatever the run measured, so a
+(`LEGAIA_DIAG_CAST_HIDE`): the pixels where the engine's frame changes without them. A
+region of `@prims:DIR:tpage=T,clut=C` is what the engine's own census of each frame
+(`LEGAIA_DIAG_BATTLE_PRIMS=DIR/{tick}.txt`, written by the kept-frame run) covers with the
+packets of those fields: the pixels a named primitive set draws over, whoever drew it. The committed figures take in whatever the run measured, so a
 filtered run is enough.
 
 Prefer a correction. A mask shows where the pixels are and leaves the why to `evidence`;
