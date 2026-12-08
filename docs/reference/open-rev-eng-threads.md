@@ -109,7 +109,28 @@ stays short: an older correction leaves it and keeps its row in the
 
 ## Field / locomotion
 
-No open threads. Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
+| Thread | Status | What is known | What would close it |
+|---|---|---|---|
+| What parts the long cutscenes from retail's clock? | open (measured) | Of `63` filmed beats `53` end within `4` vsyncs of retail. Where the rest part, most of the lag comes at a few ops: `noaru` `P2[31]` gains `95` vsyncs at one op, and `uru`'s three spawns run a frame early because retail's spawner stands last on the actor list. Grade `capture`, `disassembly` for the list. | The op at each jump, read in the disassembly and against the film's frame cost ([write-up](#the-cutscene-films-that-end-off-retail)). |
+
+### The cutscene films that end off retail
+
+**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead.
+
+| Film | Last op | Where the lag jumps |
+|---|---|---|
+| `noaru` `P2[31]` | `-84` | `+0x70B` (`+4` to `+20`), `+0xB5D` (`+20` to `-10`), `+0xC00` (`-10` to `-105`) |
+| `bubu2` `P2[2]` | `-45` | steps of `14` to `33` at `+0x8CB`, `+0xBC5`, `+0xE25`, `+0x110F` (back by `32`) and `+0x126D` |
+| `uru` `P2[32]`, `[30]`, `[34]` | `-31`, `-17`, `-5` | `[32]`: `+0xE9` (`-8`), `+0x2E0` (`-18`) |
+| `nilboa` `P2[11]`, `bylon` `P2[17]` | `-12`, `+12` | not read op by op |
+
+`uru`'s three records open a frame early for a known reason: their spawner is the last node of the actor list, so retail's walk passes the new record over until the next frame ([op `0x44`](../subsystems/script-vm.md#0x44-spawn_record)), and the port keeps no list order. That is one frame, not `31` vsyncs. Grade `capture`.
+
+The camera is a second measure: any of its eight words differs on `17.7%` of the films' vsyncs. On half of those the engine holds retail's whole pose within `12` vsyncs either side, which is the clock again (`ropeway` `P2[31]`, `2131` of its `2547`). Two films are not the clock's: `jouind` `P2[4]` is off on `1418` vsyncs and finds retail's pose on `6` of them, and `nilboa` `P2[20]` is off from the vsync the player is stood on its tile to the end, on every word, with its ops on time. Grade `capture`.
+
+**Next step.** `noaru` `P2[31]` at `+0xC00`: what retail waits on there for `95` vsyncs that the port does not. Then `jouind` `P2[4]`'s shots from vsync `806` and `2052`, and for `nilboa` `P2[20]` whether the film's own placement of the player leaves retail on another camera region.
+
+Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
 ## Battle / rendering
 
@@ -125,8 +146,9 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 | What is left of `minigame_dance_retail_go_out`'s `.988`? | open (narrowed to the state's back buffer) | The still reads `.991`. A table rasterised under PCSX-Redux's rule reproduces the buffer its pass drew to a mean error of `4`, and every pass hands the GPU a table that already links its beams. Only the state's own back buffer lacks the `51` beam packets its complete table links. Grade `capture`. | What drew the state's back buffer: a second capture of the same instant, or the pass before it traced ([write-up](#the-dance-halls-988)). |
 | What is left of Koru's Gigaton Press film? | open (narrowed to the frame span) | Every cue is in place and `0x6E` reads `1.000`; arm 4 under the module's line runs `297` engine ticks against `349` retail vsyncs. The `koru_pre_*` stills read `1.000` on the backdrop weight their screen drew and the held pass's walker task. Grade `capture`. | The per-fight offset of the first row, which the line's frames carry ([write-up](#koru-gigaton-presss-arm-4)). |
 | What is left of the battle camera against retail? | open (measured) | The residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit. The strike films hold a sustained `0.24` px and the arts films `0.74`. Grade `capture`. | The frame-cost rows above; no director is open ([write-up](#the-battle-camera-against-retail)). |
-| What holds Seru arms low on every film seat? | open (narrowed) | Ozma's arms 8 and 9, Theeder's first sweep frame, Viguro's arm 12 and Zenoir's arm 7 hold retail's objects in retail's places, and what is left is ribbon and ray edges or the frame pairing. Slippery's arm 10 is the recording emulator's line rasteriser. Jedo's arms 6 and 7 closed on the pass the side-band stage falls on ([settled](re-settled-threads/battle.md)). Grade `disassembly` + `capture`. | A primitive read of Zenoir's arm 7 against a RAM image ([write-up](#seru-arms-low-on-retails-steps)). |
-| In what order does a fight's opening draw `rand()`? | open (narrowed to the Queen Bee's and the spin-up's last frames) | Three parts are laws the engine runs (the loader's words behind the opening passes' discards, the initiative seeder at the round start, a back attack's round on the intro timer's expiry). The discards ahead of the loader count the first pass's step, which the intro's completion frame leaves: its track attach and the tile shatter's records are priced from the disassembly, and the three filmed entries open on retail's step. Grade `disassembly` + `capture`. | A price of the Queen Bee's completion frame past its records, and of the spin-up's emitter ([write-up](#the-battle-openings-rand-order)). |
+| What holds Seru arms low on every film seat? | open (narrowed) | Ozma's arms 8 and 9, Theeder's first sweep frame, Viguro's arm 12 and Zenoir's arm 7 hold retail's objects in retail's places, and what is left is ribbon and ray edges or the frame pairing. Slippery's arm 10 is the recording emulator's line rasteriser. Kemaro's spear leaves its jaws a pass before retail's. Grade `disassembly` + `capture`. | A primitive read of Zenoir's arm 7 against a RAM image, and a part recording of Kemaro's arm 13 ([write-up](#seru-arms-low-on-retails-steps)). |
+| In what order does a fight's opening draw `rand()`? | open (narrowed to the spin-up's last frame) | Three parts are laws the engine runs (the loader's words behind the opening passes' discards, the initiative seeder at the round start, a back attack's round on the intro timer's expiry). The discards ahead of the loader count the first pass's step, which the intro's completion frame leaves: its track attach and the tile shatter's records are priced from the disassembly, and the filmed entries open on retail's step. The Queen Bee's frame runs over its price by one vblank, whose sequencer tick plays the new score's first events. Grade `disassembly` + `capture`. | A price of the spin-up's emitter ([write-up](#the-battle-openings-rand-order)). |
+| What step do a summon's opening states run on Mednafen? | open (measured) | Under the flash, state `0x34`, the port prices step `2` on Theeder and `3` on Nighto where the Mednafen recordings run `3` and `2`. The side-band read ahead of it is the drive's law, so the stage drops within `5` vsyncs of the module's first arm on both sides. Grade `capture`. | The two frames' parts on the console clock, against Mednafen's CPU word ([write-up](#a-summons-opening-on-mednafen)). |
 | What does the `"ME"` reader cost on a console's timing? | partial (rate modelled) | On PCSX-Redux the reader runs `2.275` cycles an instruction; on a console's and Mednafen's timing it runs out of the instruction cache at `1.165`, the retail interpreter's console clock (Mednafen's cache and load model) over every `readef.DAT` entry. A commit pass over that decode is one more blank, or its own shout's polls. Grade `capture`. | A real console's commit pass ([write-up](#the-me-readers-rate-on-a-consoles-timing)). |
 
 ### The frame step's per-fight offset
@@ -206,7 +228,7 @@ Ranked again over the strike set (`65` films) the mean sustained error is `0.24`
 
 ### Seru arms low on retail's steps
 
-**Known.** Read arm by arm on retail's steps, a few arms of the player Seru set stay low. Ozma's bolt arms 7 to 9 (`.97`, the `rand()` stream intact); on arm 8's first pass retail draws none of the eight bolts where the port draws seven. The eight bolts are arm 7's ring-builder pairs (records `0x801F9D10` / `0x801F9D70`, `+0x52 = 0x380`, `+0x9C = 8`) on a radius-`1024` circle about `(0, -64, -1280)`; a `--retail-parts` recording holds them on that pass at the port's channels (`+0xB6` `104` / `78`, `+0xB8` / `+0xBA` `0`) and at view depths `5710..9357`, clear of the draw-kind-4 near reject, so the pass's suppression is not their seated state.
+**Known.** Read arm by arm on retail's steps, a few arms of the player Seru set stay low. Ozma's bolt arms 7 to 9 read about `.98` with the `rand()` stream intact.
 The bolts of arms 8 and 9 are retail's packet for packet: RAM images of arm 8 (vsyncs `1450`, `1460`, `1480`) read against the engine's primitive census (`LEGAIA_DIAG_BATTLE_PRIMS_TICKS`) pair all `36..39` of each table's bolt packets with none moved on the ticks that table was built on (record 1 of `1460` with ticks `1004..1006`, record 0 with `1008..1010`), so what holds those arms is which pass's ring the paired frame shows, not the ring.
 Zenoir's arm 7 (`.931` at its lowest) reads low the same way: paired frames hold the same creature and rays, and the differences run along the rays' edges. It has had no primitive read against a RAM image, so this is a reading of the pictures. Grade `capture`.
 Slippery's arm 10 (`.977`) holds retail's `rand()` words, damage and camera; the recording lacks the rain streaks that lean one way, which is PCSX-Redux's shaded-line routine and not the game's ([its notes](../subsystems/cast-module.md#prot-0920-slippery)).
@@ -217,16 +239,11 @@ The recording's frames show what that order makes of the cut: the last charge pa
 Landing Theeder's module shots a pass late in the engine (a trial over every shot of `0x82`) dropped the film `.998` to `.988`, since every other frame of the film pairs on the cut as the engine lands it; the residual is the pairing of that one frame, not the module. Grade `disassembly` + `capture`.
 An arm low on the plain seat alone is the recording's pacing, not the director ([the image table](../tooling/cast-sequence-oracle.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
 
-Meta's arm 5 read `.933`: its last passes drew the creature coming down where retail's frame holds none. Arm 4's pass raises the creature node's `+0x42 = 2` over object-effect row 1, `[-0x400, 0, 0, -0x1E0, 0x7FFF]` (`0x801F6F00..0x801F6F2C`), whose effect space carries the node's `0x1800` scale (`0x801F6EF8`); arm 5 drops it to the floor row and arm 9 clears it. With the clip, its scale, and the clipped body kept on the GTE placement (its clip taken into the placed space), arm 5 reads `.993` and arm 7 holds `.996`. Grade `disassembly` + `capture`.
-
-Terra's arm-10 whirl read `.976` with its camera and every whirl part on the recording's (`parts.csv`, angle trio and channels equal pass for pass). A primitive read of one of its frames against a RAM image of retail's (`battle-prim-diff.py`, the census kept on the paired tick) names the residual: the victim's ground shadow, `24` packets under its feet, about `20` pixels across in retail's table and `80` in the port's. Terra's arm 0 seats the row at `+0x72 = 0x800` and halves each monster's `+0x58` (`0x801F6C38..0x801F6C68`), and the shadow goes through the body's scaled matrix ([the ground shadow](../subsystems/renderer.md#the-ground-shadow)). With both, arms 9 and 10 read `.996` / `.999` from `.981` / `.976`. Grade `disassembly` + `capture`.
-
 The arms that closed are in the settled register ([battle](re-settled-threads/battle.md#threads)) and on the [cast module](../subsystems/cast-module.md#summon-creature-directors) page.
 
-Ozma's first arm-8 frame drew bolts over the close-up's shell where retail's shows none. A `--ribbon-trace` recording settles it: every call of the ring carries the port's seed word and GTE view pass for pass, and the arm-7 exit pass, which deals its ring ahead of the cut, projects it through arm 7's view (TR `(0, 4936, 3092)`).
-`FUN_801E1D98` links each ribbon at the entry its anchor's projection returned, so that pass's table, the one the first arm-8 frame shows, holds the bolts at entries `342..=570`, behind the shell's `174..=455` ([the ribbon's link](../subsystems/renderer-port.md#the-battle-sorts-by-each-primitives-link)). The port tested the packets at the anchor's depth through the drawn camera, arm 8's; sorted at their link, the `0xA0` film's arms 7 and 8 read `.983` / `.977` from `.979` / `.971`. Grade `capture`.
+Kemaro's bite (PROT 0918) parts by one pass. On the `0x90` film (retail vsync `2303`, engine tick `2204`, `.977`) the frame that first shows the bite's ring and cross still holds the spear in retail, on its way out of the right edge, and the port's spear is gone; the frame before it, retail's spear stands at rest and the port's has started (`.988`). The arm's close stands at `.999`. Arm 19 is the film's other low run (`.973`). Grade `capture`.
 
-**Next step.** For each arm, a `--retail-parts` or `--watch` recording read part for part against the engine's: `parts.csv` on both sides names the record whose position, angle trio or level differs, and the arm's spawn call or handle block then says which word retail reads ([where a film leaves retail's words](../tooling/cast-sequence-oracle.md#where-a-plain-film-leaves-retails-words)).
+**Next step.** A primitive read of Zenoir's arm 7 against a RAM image. For Kemaro, a `--retail-parts` recording of arm 13: which pass first adds to the spear's node, against the port's first step of it ([where a film leaves retail's words](../tooling/cast-sequence-oracle.md#where-a-plain-film-leaves-retails-words)).
 
 ### The party arts' frame cost
 
@@ -297,6 +314,12 @@ Every pass sits over the modelled decode, by `11` to `50` hblanks, and the decod
 A shout's commands load its own pass from its seek's end, and the port times them there ([the console's clock](../subsystems/battle-stage-camera.md#the-consoles-clock)). What stays open is a real console's rate.
 
 **Next step.** A real console's commit pass, as for [its frame cost](#a-real-consoles-frame-cost).
+
+### A summon's opening on Mednafen
+
+**Known.** Priced on a seeking drive, the side-band stage drops `-1` to `5` vsyncs past the module's arm 1 on Orb, Theeder, Nighto and Swordie, where retail drops it `-1` to `9` past ([the side-band token](../subsystems/cast-module.md#the-side-band-token)). What is left is the frame step of state `0x34`, off by one rung in opposite directions on `theeder_summon_mid_cast` and `nighto_summon_mid_cast`, so no one scale of the price fixes both. Grade `capture`.
+
+**Next step.** Seat a frame of each recording's `0x34` in the retail interpreter (`retail-exec battle-cost --frame-image --console-clock`, [a Mednafen frame in the interpreter](../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)) and set its parts against the engine's census of the same frame.
 
 ### The battle opening's rand order
 
