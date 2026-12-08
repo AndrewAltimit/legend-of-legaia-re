@@ -531,7 +531,10 @@ impl Platform for AndroidPlatform {
 /// A system property, or empty.
 fn property(name: &str) -> String {
     unsafe extern "C" {
-        fn __system_property_get(name: *const std::ffi::c_char, value: *mut std::ffi::c_char) -> i32;
+        fn __system_property_get(
+            name: *const std::ffi::c_char,
+            value: *mut std::ffi::c_char,
+        ) -> i32;
     }
     let Ok(name) = std::ffi::CString::new(name) else {
         return String::new();
@@ -540,7 +543,10 @@ fn property(name: &str) -> String {
     let mut buf = [0 as std::ffi::c_char; 92];
     // SAFETY: a NUL-terminated name and a buffer of PROP_VALUE_MAX bytes.
     let n = unsafe { __system_property_get(name.as_ptr(), buf.as_mut_ptr()) };
-    let bytes: Vec<u8> = buf[..n.clamp(0, 91) as usize].iter().map(|c| *c as u8).collect();
+    let bytes: Vec<u8> = buf[..n.clamp(0, 91) as usize]
+        .iter()
+        .map(|c| *c as u8)
+        .collect();
     String::from_utf8_lossy(&bytes).into_owned()
 }
 

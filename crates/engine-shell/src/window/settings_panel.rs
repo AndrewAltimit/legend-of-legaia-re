@@ -669,11 +669,8 @@ impl PlayWindowApp {
     pub(super) fn panel_section(&mut self, dir: i32) {
         match self.panel_page() {
             PanelPage::Settings => {
-                let to = crate::launcher::section_step(
-                    settings_rows(),
-                    Some(self.settings_cursor),
-                    dir,
-                );
+                let to =
+                    crate::launcher::section_step(settings_rows(), Some(self.settings_cursor), dir);
                 // The section's first row at the top of the plate, so the
                 // rows that follow it are the ones shown.
                 self.settings_cursor = to;
