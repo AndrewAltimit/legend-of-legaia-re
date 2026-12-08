@@ -1,7 +1,7 @@
 {
  "floors": {
-  "films": {"share": 0.0, "unexplained": 123434764},
-  "films/enemy": {"share": 0.0, "unexplained": 95643886},
+  "films": {"share": 0.09078, "unexplained": 106822927},
+  "films/enemy": {"share": 0.1189, "unexplained": 79032049},
   "films/seru": {"share": 0.0, "unexplained": 27790878},
   "stills": {"share": 0.01159, "unexplained": 2410959},
   "stills/battle": {"share": 0.0, "unexplained": 1847417},
@@ -1064,7 +1064,7 @@
   "tunnela_mad_bird_power_up": {"colour": 14108, "moved": 17748, "pairs": 282, "rest": 10085, "set": "enemy"},
   "tunnelb_nova_pre_scythe_wind__5B": {"colour": 33267, "moved": 21630, "pairs": 273, "rest": 7746, "set": "enemy"},
   "tunnelc_freed_water_crystals": {"colour": 291191, "moved": 34536, "pairs": 494, "rest": 19885, "set": "enemy"},
-  "tunnelc_xain_bloody_horns": {"colour": 4381875, "moved": 1555375, "pairs": 281, "rest": 75647, "set": "enemy"},
+  "tunnelc_xain_bloody_horns": {"colour": 29797, "moved": 32767, "pairs": 281, "rest": 3765, "set": "enemy"},
   "tunnelc_xain_bull_charge": {"colour": 51878, "moved": 17704, "pairs": 162, "rest": 68833, "set": "enemy"},
   "tunnelc_xain_strike__5C": {"colour": 24239, "moved": 24779, "pairs": 251, "rest": 4833, "set": "enemy"},
   "tunnelc_xain_terio_punch": {"colour": 125358, "moved": 37389, "pairs": 453, "rest": 12123, "set": "enemy"},
@@ -1074,6 +1074,13 @@
   "vozz_viguro_thunder_break": {"colour": 15039, "moved": 20347, "pairs": 217, "rest": 10041, "set": "enemy"}
  },
  "claims": {
+  "chitei2-dome-shade": {
+   "chitei2_cort_pre_guilty_cross__37:1006..1188": {"area": 61186, "differing": 866942, "digest": "91feba3185f77521", "explained": 865070, "film": "chitei2_cort_pre_guilty_cross__37", "left": 1872, "mask": "@prims:chitei2_cort_pre_guilty_cross__37:tpage=54,clut=31040", "vsyncs": [1006, 1188]},
+   "chitei2_cort_pre_guilty_cross__37:44..454": {"area": 63732, "differing": 2344396, "digest": "1bc7242df3f66e4c", "explained": 2339099, "film": "chitei2_cort_pre_guilty_cross__37", "left": 5297, "mask": "@prims:chitei2_cort_pre_guilty_cross__37:tpage=54,clut=31040", "vsyncs": [44, 454]},
+   "chitei2_cort_pre_mystic_circle__AD:46..392": {"area": 71680, "differing": 2542161, "digest": "ec075ab655626190", "explained": 2541545, "film": "chitei2_cort_pre_mystic_circle__AD", "left": 616, "mask": "@prims:chitei2_cort_pre_mystic_circle__AD:tpage=54,clut=31040", "vsyncs": [46, 392]},
+   "chitei2_cort_pre_mystic_circle__AD:4616..4728": {"area": 71680, "differing": 506772, "digest": "cd6173a1c104db09", "explained": 502781, "film": "chitei2_cort_pre_mystic_circle__AD", "left": 3991, "mask": "@prims:chitei2_cort_pre_mystic_circle__AD:tpage=54,clut=31040", "vsyncs": [4616, 4728]},
+   "chitei2_cort_pre_mystic_circle__B7:44..860": {"area": 71680, "differing": 4433495, "digest": "ff7e6c256d3d5f7b", "explained": 4416774, "film": "chitei2_cort_pre_mystic_circle__B7", "left": 16721, "mask": "@prims:chitei2_cort_pre_mystic_circle__B7:tpage=54,clut=31040", "vsyncs": [44, 860]}
+  },
   "field-quad-top-edge-row": {
    "rimelm_wall_press_down": {"area": 25, "broken": 0, "differing": 64, "digest": "9a3e6123d81e16f4", "explained": 25, "left": 39, "mask": "106,64,25,1", "px": "eNrt0AERAAAEBDDN9G+hycvhbBFWBQDAW52MBQAAAAAA4LgFzm0DHg=="}
   },

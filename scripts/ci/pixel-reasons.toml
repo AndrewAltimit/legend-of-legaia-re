@@ -50,3 +50,11 @@ method = "mask"
 what = "The slot machine's reel faces (FUN_801D0FA8, POLY_GT4 0x3C, the symbol pages stretched across the 640-wide display) read other texel columns and rows than retail at the face seams and inside the symbols: the art stands a texel off in places along each row."
 how = "Mask the three reel windows of the 640-wide display: 118,52,97,140; 221,52,98,140; 324,52,97,140, less what slot-payline-line-raster holds."
 evidence = "Inside the windows most differing pixels are past one 5-bit step with retail's colour on a neighbouring engine pixel (the still's moved share), the symbol shapes shifted a column, not recoloured; the face seams' rows also differ. The windows hold about 11k of the reels still's 19.9k differing pixels."
+
+[[cause]]
+id = "chitei2-dome-shade"
+kind = "engine-gap"
+method = "mask"
+what = "Cort's chitei2 arena dome, a stage part drawn as 64 semi-transparent GT4s on tpage 54 / CLUT 0x7940 whose texture (384, 256, 32 x 255) a mode-4 stage scroller rolls up a row per frame step, takes other colours than retail's band by band while Mystic Circle, Evil Seru Magic and Guilty Cross frame Cort inside it. Why is open: the camera, the cast parts and the scroll agree with retail."
+how = "Each pair's region is the dome's packets (tpage 54, CLUT 31040) in the engine's own census of that frame (LEGAIA_DIAG_BATTLE_PRIMS={tick}), filled; the kept-frame run is the gate film run with the census written."
+evidence = "camera.csv reads no delta on any pair of the three films. A --retail-parts recording of Mystic Circle (captures/film-retail/_w74-s6/b7_parts) lists the ray parts with the engine's levels, radii and rotations word for word, and the dome part (render mode 2, draw kind 4, constant through the film) beside the scroller (state RAM part 0x80082AEC: mode 4, period 2, dy 1, rect 384, 256, 32, 255). Over the claimed stretches 99.1% to 100% of the differing pixels lie on the dome's packets. The deltas are zero-mean per channel and change sign band by band, a colour and not a placement, and the dome region reads identical at Mystic Circle's vsync 168."
