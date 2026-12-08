@@ -1710,7 +1710,31 @@ def recording_cast_backdrop_yaw(out: Path) -> int | None:
         if ram[0x7B64B] == 0:
             return None
         return int.from_bytes(ram[0x891D2:0x891D4], "little")
-    return wound_state_backdrop_yaw(out, cast)
+    yaw = wound_state_backdrop_yaw(out, cast)
+    if yaw is None:
+        return None
+    return (yaw - opening_pass_wind(out, cast)) & 0xFFFF
+
+
+def opening_pass_wind(out: Path, cast: int) -> int:
+    """The wind the state's RAM holds of a pass the film runs again.
+
+    A film that begins on its recording's first row replays the pass the row
+    stands in. Where the row opens that pass - its frame count lasts the whole
+    step - the RAM has wound the backdrop for it already, and so does the engine:
+    `map01_frog_strike`'s ribbon packets fit one unit short of the RAM's angle
+    from its first frame on, where a film that opens inside a pass fits it.
+    """
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            rows = [(int(r["vsync"]), int(r["frame"]), int(r["step"])) for r in csv.DictReader(f)]
+    except (OSError, KeyError, ValueError):
+        return 0
+    if not rows or rows[0][0] != cast:
+        return 0
+    step = rows[0][2]
+    held = sum(1 for _, frame, _ in rows[: step + 1] if frame == rows[0][1])
+    return step >> 1 if held == step else 0
 
 
 def wound_state_backdrop_yaw(out: Path, cast: int) -> int | None:
