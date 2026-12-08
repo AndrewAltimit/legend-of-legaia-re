@@ -1905,17 +1905,26 @@ pub struct RetailRandTrack {
     /// Whether the film has begun ([`Self::arm`]); read by an every-pass
     /// track only.
     armed: bool,
+    /// The word the film's first pass opens on, whatever key it opens under
+    /// (an [`Self::OPENING`] line).
+    opening: Option<u32>,
 }
 
 impl RetailRandTrack {
     /// The line that makes a track cover every pass of the film.
     pub const EVERY_PASS: &'static str = "every-pass";
+    /// The head of the line that holds the first pass's word.
+    pub const OPENING: &'static str = "opening";
 
     /// Parse `state phase word` lines, one retail frame each, in film order.
     pub fn parse(text: &str) -> Self {
         let mut track = Self::default();
         for line in text.lines() {
             track.every_pass |= line.trim() == Self::EVERY_PASS;
+            if let Some(word) = line.trim().strip_prefix(Self::OPENING) {
+                track.opening = word.trim().parse().ok();
+                continue;
+            }
             let f: Vec<u32> = line
                 .split_whitespace()
                 .filter_map(|w| w.parse().ok())
@@ -1973,7 +1982,10 @@ impl RetailRandTrack {
     /// film's begin, as the step track does, and seats nothing before it.
     pub fn pass_word(&mut self, state: u8, phase: u8, band: bool) -> Option<u32> {
         if self.every_pass {
-            return self.armed.then(|| self.next_word(state, phase)).flatten();
+            if !self.armed {
+                return None;
+            }
+            return self.opening.take().or_else(|| self.next_word(state, phase));
         }
         if band && !self.in_band {
             self.restart();
@@ -2314,6 +2326,17 @@ mod tests {
         assert_eq!(t.pass_word(0x51, 0, false), None);
         assert_eq!(t.pass_word(112, 4, true), Some(10));
         assert_eq!(t.pass_word(112, 4, true), Some(11));
+    }
+
+    #[test]
+    fn an_opening_word_goes_to_the_first_pass_under_any_key() {
+        let mut t = RetailRandTrack::parse("every-pass\nopening 9\n112 1 10\n112 1 11\n");
+        assert_eq!(t.pass_word(112, 0, true), None, "the film has not begun");
+        t.arm();
+        // Opened in arm 0 and handing over to arm 1: it spends no word of 1's.
+        assert_eq!(t.pass_word(112, 0, true), Some(9));
+        assert_eq!(t.pass_word(112, 1, true), Some(10));
+        assert_eq!(t.pass_word(112, 1, true), Some(11));
     }
 
     #[test]

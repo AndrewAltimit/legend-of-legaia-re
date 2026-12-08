@@ -362,18 +362,10 @@ pub fn rand_ledger(retail: &[Pass], engine: &[Pass]) -> RandLedger {
 /// `opening` is the word the film's first pass opens on, for a film that
 /// starts inside a state (`--physical`: the save state's own). Its recording
 /// can open after the wait that let that pass go, or before an earlier one,
-/// and the keys are counted from the film's first pass: the track starts on
-/// that word. Counted from the recording's first wait instead, every pass of
-/// the opening state stood on its neighbour's word, and eighteen enemy films
-/// scored lower forced than free.
+/// and after the pass has moved the phase on, so the word stands on a line of
+/// its own: the first pass takes it whatever key it opens under, and the keys
+/// count from the pass behind it.
 pub fn every_pass_track(side: &Side, from: u64, opening: Option<u32>) -> String {
-    let line = |r: &crate::cast_sequence::Row, word: u32| {
-        let phase = match Key::of(r.st7, r.phase) {
-            Key::State(_) => 0,
-            Key::Module(p) | Key::Capture(p) => p,
-        };
-        format!("{} {phase} {word}\n", r.st7)
-    };
     let mut passes: Vec<(&crate::cast_sequence::Row, u32)> = side
         .wait_end_rows()
         .into_iter()
@@ -381,15 +373,21 @@ pub fn every_pass_track(side: &Side, from: u64, opening: Option<u32>) -> String 
         .filter(|r| r.t >= from)
         .filter_map(|r| Some((r, r.rand?)))
         .collect();
-    if let (Some(word), Some(first)) = (opening, side.rows.first()) {
-        match passes.iter().take(4).position(|p| p.1 == word) {
-            Some(k) => drop(passes.drain(..k)),
-            None => passes.insert(0, (first, word)),
+    let mut s = String::from("every-pass\n");
+    if let Some(word) = opening {
+        if let Some(k) = passes.iter().take(4).position(|p| p.1 == word) {
+            passes.drain(..=k);
         }
+        s.push_str(&format!("opening {word}\n"));
     }
-    std::iter::once("every-pass\n".to_string())
-        .chain(passes.into_iter().map(|(r, w)| line(r, w)))
-        .collect()
+    for (r, word) in passes {
+        let phase = match Key::of(r.st7, r.phase) {
+            Key::State(_) => 0,
+            Key::Module(p) | Key::Capture(p) => p,
+        };
+        s.push_str(&format!("{} {phase} {word}\n", r.st7));
+    }
+    s
 }
 
 /// The one configuration a strict score is valid under, as the two
@@ -853,20 +851,20 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("meta.csv"), csv).unwrap();
         let side = Side::read(dir.path()).unwrap();
-        let track = |opening| -> Vec<u32> {
-            every_pass_track(&side, 0, opening)
-                .lines()
-                .skip(1)
-                .map(|l| l.split(' ').nth(2).unwrap().parse().unwrap())
-                .collect()
-        };
+        let track = |opening| every_pass_track(&side, 0, opening);
         let plain = track(None);
-        assert!(plain.len() >= 3, "{plain:?}");
-        // The pass let go ahead of the recording is put back.
-        let mut want = vec![words[0]];
-        want.extend(&plain);
-        assert_eq!(track(Some(words[0])), want);
+        let lines: Vec<&str> = plain.lines().skip(1).collect();
+        assert!(lines.len() >= 3, "{plain}");
+        // The pass let go ahead of the recording gets a line of its own.
+        assert_eq!(
+            track(Some(words[0])),
+            format!("every-pass\nopening {}\n{}\n", words[0], lines.join("\n"))
+        );
         // A wait ahead of the state's own pass is dropped.
-        assert_eq!(track(Some(plain[1])), plain[1..]);
+        let word = lines[1].split(' ').nth(2).unwrap();
+        assert_eq!(
+            track(Some(word.parse().unwrap())),
+            format!("every-pass\nopening {word}\n{}\n", lines[2..].join("\n"))
+        );
     }
 }
