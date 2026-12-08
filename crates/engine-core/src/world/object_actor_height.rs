@@ -179,7 +179,9 @@ impl World {
     /// actor the op addresses, never to the calling script's own record:
     ///
     /// - a placed object's actor (the executing object, or a target
-    ///   resolving to an object-bind channel) - [`Self::object_draw_tints`];
+    ///   resolving to an object-bind channel): the pair on that object's
+    ///   channel, whichever runner issued the op ([`Self::set_object_tint`],
+    ///   drawn through [`Self::object_draw_tints`]);
     /// - the player (`0xF8`, or an unprefixed op on the player's context) and
     ///   a field NPC (a target resolving to a placement channel, or an
     ///   unprefixed op stepped as that NPC) keep it in
@@ -216,10 +218,7 @@ impl World {
             // first actor, so a later object on the same record naming its
             // own id tints the first.
             Some(t) if own_record == Some(u16::from(t)) => {
-                if record == Some(u16::from(t)) {
-                    return self.set_object_tint(ctx, u16::from(t), colour, blend, ticks);
-                }
-                ActorTintKey::Object(u16::from(t))
+                return self.set_object_tint(ctx, u16::from(t), colour, blend, ticks);
             }
             Some(t) => {
                 let view = self.channel_view();
@@ -231,10 +230,7 @@ impl World {
                 let ch = &view[ci];
                 if ch.object_bind {
                     let r = ch.placement_index as u16;
-                    if record == Some(r) {
-                        return self.set_object_tint(ctx, r, colour, blend, ticks);
-                    }
-                    ActorTintKey::Object(r)
+                    return self.set_object_tint(ctx, r, colour, blend, ticks);
                 } else {
                     ActorTintKey::Npc(ch.placement_index)
                 }
@@ -273,8 +269,22 @@ impl World {
             .set(colour, blend, ticks);
     }
 
-    /// The placed-object arm of [`Self::set_actor_tint`]: the pair lives on
-    /// the object channel's context, its tweens on the object ramp list.
+    /// The placed-object arm of [`Self::set_actor_tint`]: the pair is one
+    /// per actor (`+0x74` / `+0x78` of the record in `s5`), so it lives on the
+    /// object's channel context and its tweens on the object ramp list,
+    /// whichever script issued the op.
+    ///
+    /// `korb3`'s gate maze is why the issuer must not matter: a stone's touch
+    /// body blacks the electric arc out (`CC 0A 81 .. 00 10 10 00`, run by the
+    /// prop runner) and the band past the gate brings it back (`CC 0A 81 ..
+    /// 00 00 08 00`, run as a walk-on record). Held in one store per runner,
+    /// the band tweened a blend that was already `0` and the arc stayed
+    /// black over a gate that had shut.
+    ///
+    /// While a stepping pass has the channels out, `ctx` is the object's own
+    /// channel. An object whose channel is still being built (a later object
+    /// of one record naming the first in its bind-time prologue) takes the
+    /// pair once its channel is in ([`Self::land_pending_object_tints`]).
     fn set_object_tint(
         &mut self,
         ctx: &mut legaia_engine_vm::field::FieldCtx,
@@ -283,31 +293,107 @@ impl World {
         blend: u16,
         ticks: u16,
     ) {
+        let executing = self.field_vm.executing_object == Some(record);
+        let live = self.object_channel_index(record);
+        let (mut word, mut level) = match live {
+            Some(ci) => {
+                let c = &self.field_vm.channels[ci].ctx;
+                (c.field_74, c.field_78)
+            }
+            None if executing => (ctx.field_74, ctx.field_78),
+            None => {
+                self.field_vm
+                    .actor_tints
+                    .entry(ActorTintKey::Object(record))
+                    .or_default()
+                    .set(colour, blend, ticks);
+                return;
+            }
+        };
+        // The tween back to blend `0` is the one arm that leaves the word.
+        if ticks == 0 || level == 0 || blend != 0 {
+            self.field_vm
+                .object_colour_written
+                .insert(usize::from(record));
+        }
         if ticks == 0 {
-            ctx.field_74 = colour;
-            ctx.field_78 = blend;
-            return;
-        }
-        let tween_colour = ctx.field_78 != 0 && blend != 0;
-        if ctx.field_78 == 0 {
-            ctx.field_74 = colour;
-        }
-        if tween_colour {
+            (word, level) = (colour, blend);
+        } else {
+            if level == 0 {
+                word = colour;
+            } else if blend != 0 {
+                self.schedule_object_ramp(
+                    record,
+                    ObjectRampSlot::TintColour,
+                    (word & 0x00FF_FFFF) as i32,
+                    colour as i32,
+                    ticks,
+                );
+            }
             self.schedule_object_ramp(
                 record,
-                ObjectRampSlot::TintColour,
-                (ctx.field_74 & 0x00FF_FFFF) as i32,
-                colour as i32,
+                ObjectRampSlot::TintBlend,
+                i32::from(level),
+                i32::from(blend as i16),
                 ticks,
             );
         }
-        self.schedule_object_ramp(
-            record,
-            ObjectRampSlot::TintBlend,
-            i32::from(ctx.field_78),
-            i32::from(blend),
-            ticks,
-        );
+        if let Some(ci) = live {
+            let c = &mut self.field_vm.channels[ci].ctx;
+            (c.field_74, c.field_78) = (word, level);
+        }
+        // The executing copy goes back over the channel after the op.
+        if executing {
+            (ctx.field_74, ctx.field_78) = (word, level);
+        }
+    }
+
+    /// Index of object key `record`'s channel in the live channel list.
+    fn object_channel_index(&self, record: u16) -> Option<usize> {
+        self.field_vm
+            .channels
+            .iter()
+            .position(|c| c.object_bind && c.placement_index == usize::from(record))
+    }
+
+    /// Hand every tint [`Self::set_object_tint`] held for an object whose
+    /// channel was not built yet to that channel, tweens included.
+    pub(crate) fn land_pending_object_tints(&mut self) {
+        let pending: Vec<u16> = self
+            .field_vm
+            .actor_tints
+            .keys()
+            .filter_map(|k| match *k {
+                ActorTintKey::Object(r) => Some(r),
+                _ => None,
+            })
+            .collect();
+        for r in pending {
+            let Some(ci) = self.object_channel_index(r) else {
+                continue;
+            };
+            let Some(t) = self.field_vm.actor_tints.remove(&ActorTintKey::Object(r)) else {
+                continue;
+            };
+            self.field_vm.object_colour_written.insert(usize::from(r));
+            let c = &mut self.field_vm.channels[ci].ctx;
+            (c.field_74, c.field_78) = (t.colour, t.blend);
+            for (slot, ramp) in [
+                (ObjectRampSlot::TintColour, t.colour_ramp),
+                (ObjectRampSlot::TintBlend, t.blend_ramp),
+            ] {
+                let ramps = &mut self.field_vm.object_slot_ramps;
+                ramps.retain(|o| !(ramp.is_some() && o.record == r && o.slot == slot));
+                ramps.extend(ramp.map(|p| ObjectSlotRamp {
+                    record: r,
+                    slot,
+                    start: p.start,
+                    end: p.end,
+                    total: p.total,
+                    remaining: p.remaining,
+                }));
+            }
+        }
     }
 
     /// One actor tick of the character tints' tweens.
@@ -358,25 +444,13 @@ impl World {
             .filter(|c| c.object_bind && (c.ctx.field_78 != 0 || c.ctx.field_74 & 0x8000_0000 != 0))
             .map(|c| (c.placement_index, (c.ctx.field_74, c.ctx.field_78)))
             .collect();
-        // A tint another script's prefixed op landed on the object: its
-        // colour and blend, under the word's primitive-flag byte.
+        // An object with no channel of its own keeps the pair in the tint
+        // table.
         for (k, t) in &self.field_vm.actor_tints {
-            if let ActorTintKey::Object(r) = *k {
-                let r = usize::from(r);
-                let flags = out.get(&r).map_or(0, |&(w, _)| w & 0xFF00_0000);
-                match t.drawn() {
-                    Some((colour, blend)) => {
-                        out.insert(r, ((colour & 0x00FF_FFFF) | flags, blend));
-                    }
-                    None if flags & 0x8000_0000 != 0 => {
-                        if let Some(e) = out.get_mut(&r) {
-                            e.1 = 0;
-                        }
-                    }
-                    None => {
-                        out.remove(&r);
-                    }
-                }
+            if let (ActorTintKey::Object(r), Some(pair)) = (*k, t.drawn())
+                && self.object_channel_index(r).is_none()
+            {
+                out.insert(usize::from(r), pair);
             }
         }
         out.into_iter()
@@ -391,19 +465,23 @@ impl World {
     /// (`urudre2`'s sky draws `0x820A0A` at exactly `0x800`). An object whose
     /// primitive flags `4C D6` has since set is not listed.
     pub fn object_colour_word_cleared(&self) -> std::collections::HashSet<usize> {
-        let written = self
-            .field_vm
+        let vm = &self.field_vm;
+        let written = vm
             .channels
             .iter()
             .filter(|c| c.object_bind && c.ctx.field_74 >> 24 == 0)
-            .filter(|c| c.ctx.field_74 != 0 || c.ctx.field_78 != 0)
+            .filter(|c| {
+                c.ctx.field_74 != 0
+                    || c.ctx.field_78 != 0
+                    || vm.object_colour_written.contains(&c.placement_index)
+            })
             .map(|c| c.placement_index);
-        let prefixed = self.field_vm.actor_tints.keys().filter_map(|k| match *k {
+        let channelless = vm.actor_tints.keys().filter_map(|k| match *k {
             ActorTintKey::Object(r) => Some(usize::from(r)),
             _ => None,
         });
         written
-            .chain(prefixed)
+            .chain(channelless)
             .flat_map(|k| self.object_draw_keys(k))
             .collect()
     }
@@ -565,7 +643,64 @@ mod tests {
         assert_eq!(w.object_draw_tints().get(&0x12), Some(&(0x123456, 0x800)));
         // A miss tints nobody.
         w.set_actor_tint(&mut caller, Some(0x77), false, 0, 0x1000, 0);
-        assert_eq!(w.field_vm.actor_tints.len(), 3);
+        assert_eq!(w.field_vm.actor_tints.len(), 2, "the player and the NPC");
+    }
+
+    /// `korb3`'s electric arc (object `0x0A`): the stone's touch body, on the
+    /// prop runner, blacks it out over sixteen frames, and the band behind the
+    /// gate, stepped on the arc's own channel, brings it back over eight. One
+    /// actor, one pair: the second op starts from what the first left.
+    #[test]
+    fn a_tint_one_runner_puts_on_another_takes_off() {
+        let mut w = World::default();
+        w.field_vm.channels = vec![channel(0x0A, 0x0A, true)];
+        let mut stone = legaia_engine_vm::field::FieldCtx::default();
+        w.set_actor_tint(&mut stone, Some(0x0A), false, 0, 0x1000, 0x10);
+        for _ in 0..0x10 {
+            w.tick_object_actor_heights();
+        }
+        assert_eq!(w.object_draw_tints().get(&0x0A), Some(&(0, 0x1000)));
+
+        // The band's step: the channels are out, the arc's context executes.
+        let mut channels = std::mem::take(&mut w.field_vm.channels);
+        w.field_vm.stepping_view = channels.clone();
+        w.field_vm.executing_object = Some(0x0A);
+        w.set_actor_tint(&mut channels[0].ctx, Some(0x0A), false, 0, 0, 8);
+        w.field_vm.executing_object = None;
+        w.field_vm.stepping_view.clear();
+        w.field_vm.channels = channels;
+        for left in (0..8).rev() {
+            w.tick_object_actor_heights();
+            let want = (left > 0).then_some((0, left * 0x200));
+            assert_eq!(w.object_draw_tints().get(&0x0A).copied(), want);
+        }
+        assert!(
+            w.object_colour_word_cleared().contains(&0x0A),
+            "the stored colour cleared the spawner's flag byte for good"
+        );
+    }
+
+    /// A tint on an object whose channel is still being built waits for it,
+    /// tween and all.
+    #[test]
+    fn a_tint_waits_for_the_objects_channel() {
+        let mut w = World::default();
+        let mut caller = legaia_engine_vm::field::FieldCtx {
+            script_id: 5,
+            ..Default::default()
+        };
+        // The second object of record 5, under its own key, naming `5`.
+        w.field_vm.executing_object = Some(0x1005);
+        w.set_object_tint(&mut caller, 5, 0x102030, 0x800, 4);
+        w.field_vm.executing_object = None;
+        assert_eq!(caller.field_78, 0);
+        w.field_vm.channels = vec![channel(5, 5, true)];
+        w.land_pending_object_tints();
+        assert!(w.field_vm.actor_tints.is_empty());
+        for _ in 0..4 {
+            w.tick_object_actor_heights();
+        }
+        assert_eq!(w.object_draw_tints().get(&5), Some(&(0x102030, 0x800)));
     }
 
     /// `taiku2`'s sky dome leg, `41` with `b0 = 0x84`, `b1 = 0x4A`: the step is

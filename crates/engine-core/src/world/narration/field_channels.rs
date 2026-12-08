@@ -1234,6 +1234,7 @@ impl World {
         self.pre_run_object_channel_prologues(&mut obj, man);
         self.field_vm.object_prerun = false;
         self.field_vm.channels.extend(obj);
+        self.land_pending_object_tints();
     }
 
     /// Record the scene's object binds ([`Self::seed_object_channels`]):
@@ -1252,6 +1253,7 @@ impl World {
         // reuses for another object: kept, it walked that object and, on
         // landing, cleared the `0x400` halt of a record it never parked.
         self.field_vm.object_glide_legs.clear();
+        self.field_vm.object_colour_written.clear();
         self.field_vm.object_binds_by_key =
             legaia_engine_field::field_channels::object_channel_keys(binds)
                 .into_iter()

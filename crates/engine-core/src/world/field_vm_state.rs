@@ -262,9 +262,16 @@ pub struct FieldVmState {
     // REF: FUN_8003BC08, FUN_8003774C (the 0x37 / 0x41 arm)
     pub(crate) object_glide_legs:
         std::collections::BTreeMap<u16, legaia_engine_field::object_tint::ObjectGlideLeg>,
-    /// Op-`4C 81` draw tints on the player, field NPCs and objects another
-    /// script tinted ([`legaia_engine_field::object_tint::ActorTint`]), stepped by the per-actor
-    /// tick. Scene-scoped: retail re-spawns every actor on a scene load.
+    /// Object keys whose `+0x74` word an op-`4C 81` has stored: the `sw` of a
+    /// 24-bit colour drops the flag bits the spawner put in the top byte, also
+    /// when the colour is black at blend `0` and the word reads as untouched
+    /// ([`crate::world::World::object_colour_word_cleared`]). Scene-scoped.
+    pub(crate) object_colour_written: std::collections::HashSet<usize>,
+    /// Op-`4C 81` draw tints on the player and field NPCs
+    /// ([`legaia_engine_field::object_tint::ActorTint`]), stepped by the per-actor
+    /// tick. Scene-scoped: retail re-spawns every actor on a scene load. A
+    /// placed object's pair is on its channel's context; it stands here only
+    /// while the object has no channel.
     pub actor_tints: std::collections::HashMap<
         legaia_engine_field::object_tint::ActorTintKey,
         legaia_engine_field::object_tint::ActorTint,
@@ -372,6 +379,7 @@ impl FieldVmState {
             object_channel_heights: Default::default(),
             object_slot_ramps: Vec::new(),
             object_glide_legs: Default::default(),
+            object_colour_written: std::collections::HashSet::new(),
             actor_tints: std::collections::HashMap::new(),
             pending_record_spawns: Vec::new(),
             system_slice_ops: (0, 0),

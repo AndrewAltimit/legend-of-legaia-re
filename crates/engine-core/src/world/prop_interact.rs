@@ -1077,6 +1077,9 @@ impl World {
                     step_npc_word_op(&mut host, &mut id, slot)
                 } else if let Some(key) = object_target {
                     let mut target_ctx = host.world.object_prop_ctx(key);
+                    // The cursor test (`CC <id> 8C`) reads the named object's
+                    // clip, as from a talk.
+                    host.world.field_vm.executing_object = u16::try_from(key).ok();
                     let r = vm::field::step_with_caller(
                         &mut host,
                         &mut target_ctx,
@@ -1085,6 +1088,7 @@ impl World {
                         &id.bytecode,
                         id.pc,
                     );
+                    host.world.field_vm.executing_object = None;
                     host.world.store_object_prop_ctx(key, &target_ctx);
                     r
                 } else {
@@ -1097,7 +1101,14 @@ impl World {
                     // arms the growth lanes with `4B 07 00 ..`; run on the
                     // record's own context alone, neither landed and the
                     // sprout stayed where the bridge should have grown.
-                    // REF: FUN_801DE840 (the op-0x4B arm 0x801E0820..0x801E08C0), FUN_80024E08
+                    // The tint (`4C 81`) is the same, and so is the cursor
+                    // test (`4C 8C`), which reads the object's clip: a
+                    // `korb3` gate stone ends `21` · `4C 8C C6 FF` · `26 FA
+                    // FF`, so a stone in use (its clip at the end) answers a
+                    // press with nothing until a band winds it back to frame
+                    // 0. Read off the record's own context the cursor was
+                    // always `0` and the whole touch body ran again.
+                    // REF: FUN_801DE840 (0x801E1FC4, 0x801E23EC; the op-0x4B arm 0x801E0820..0x801E08C0), FUN_80024E08
                     host.world.note_route_fallthrough(
                         crate::world::route_census::RouteRunner::Prop,
                         own_record.and_then(|k| u16::try_from(k).ok()),
@@ -1106,7 +1117,12 @@ impl World {
                     );
                     let own_actor_op = !player_target
                         && !other_target
-                        && (b == 0x4B || (b == 0x4C && id.bytecode.get(id.pc + 1) == Some(&0x50)));
+                        && (b == 0x4B
+                            || (b == 0x4C
+                                && matches!(
+                                    id.bytecode.get(id.pc + 1),
+                                    Some(&(0x50 | 0x81 | 0x8C))
+                                )));
                     if own_actor_op {
                         host.world.field_vm.executing_object =
                             own_record.and_then(|k| u16::try_from(k).ok());

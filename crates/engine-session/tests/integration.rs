@@ -55,6 +55,7 @@ mod new_game_launch_hold_disc;
 mod new_game_seed;
 mod npc_conversation_terminates;
 mod npc_run_clip_bind_disc;
+mod object_tint_one_store_disc;
 mod opdeene_first_shot_crop_disc;
 mod opening_long_frames_disc;
 mod opening_title_card_pager_disc;
