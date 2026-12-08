@@ -455,7 +455,11 @@ The same loops blend a flat packet in pixel pairs and, where a span is odd, its 
 pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
 in the 15-bit word, so mode 3's shift and mode 2's subtraction keep fractions the pair
 routine drops, and its mode 0 halves the texel ahead of the modulate
-(`pcsx_odd_pixel_foreground`).
+(`pcsx_odd_pixel_foreground`). The composited screen quads a field frame links
+into the same table take the rule too (`blend_out` in the screen overlay): an
+actor's drop shadow is four mode-0 `POLY_FT4` cells, and the last pixel of each
+odd row read a step brighter than the capture where the pair's average stood in
+for `(B >> 1) + ((t5 >> 1) * c8 >> 7)`.
 
 The same emulator draws a `POLY_FT4` whole. The console splits every quad into
 two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but

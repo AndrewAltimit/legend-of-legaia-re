@@ -321,6 +321,16 @@ fn blend_out(in: VsOut, mode: u32) -> vec4<f32> {
             return vec4<f32>(psx_blend_term_pcsx_dithered(
                 floor(t5 * c8 / 16.0), psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);
         }
+        // The walked quad's pairs leave the last pixel of an odd span to
+        // `getTextureTransColShade`, as the 3D pass's flat quads do
+        // (`pcsx_odd_pixel`): its mode 0 is `(B >> 1) + ((t5 >> 1) * c8 >> 7)`.
+        if in.pkt_n == 4u && (in.flags & 4u) == 0u {
+            let p = vec2<i32>(floor(in.clip_pos.xy));
+            if pcsx_span_odd_pixel(quad_walk_span(in.pkt_x, in.pkt_y, p.y), p.x) {
+                let f = min(pcsx_odd_pixel_foreground(t5, c8 / 128.0, mode), vec3<f32>(31.0));
+                return vec4<f32>(f * (8.0 / 255.0), 1.0);
+            }
+        }
         if mode != 3u {
             return vec4<f32>(psx_blend_term_gpu(min(floor(t5 * c8 / 128.0), vec3<f32>(31.0)), mode), 1.0);
         }
