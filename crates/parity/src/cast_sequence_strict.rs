@@ -358,20 +358,38 @@ pub fn rand_ledger(retail: &[Pass], engine: &[Pass]) -> RandLedger {
 /// `every-pass` line. The word is the one on the row the pass's `VSync` wait
 /// ended on. The last row of a frame-counter value is not it: a pass that
 /// takes longer than a vsync has drawn by then.
-pub fn every_pass_track(side: &Side, from: u64) -> String {
-    let mut s = String::from("every-pass\n");
-    for i in side.wait_end_rows() {
-        let r = &side.rows[i];
-        let Some(word) = r.rand.filter(|_| r.t >= from) else {
-            continue;
-        };
+///
+/// `opening` is the word the film's first pass opens on, for a film that
+/// starts inside a state (`--physical`: the save state's own). Its recording
+/// can open after the wait that let that pass go, or before an earlier one,
+/// and the keys are counted from the film's first pass: the track starts on
+/// that word. Counted from the recording's first wait instead, every pass of
+/// the opening state stood on its neighbour's word, and eighteen enemy films
+/// scored lower forced than free.
+pub fn every_pass_track(side: &Side, from: u64, opening: Option<u32>) -> String {
+    let line = |r: &crate::cast_sequence::Row, word: u32| {
         let phase = match Key::of(r.st7, r.phase) {
             Key::State(_) => 0,
             Key::Module(p) | Key::Capture(p) => p,
         };
-        s.push_str(&format!("{} {phase} {word}\n", r.st7));
+        format!("{} {phase} {word}\n", r.st7)
+    };
+    let mut passes: Vec<(&crate::cast_sequence::Row, u32)> = side
+        .wait_end_rows()
+        .into_iter()
+        .map(|i| &side.rows[i])
+        .filter(|r| r.t >= from)
+        .filter_map(|r| Some((r, r.rand?)))
+        .collect();
+    if let (Some(word), Some(first)) = (opening, side.rows.first()) {
+        match passes.iter().take(4).position(|p| p.1 == word) {
+            Some(k) => drop(passes.drain(..k)),
+            None => passes.insert(0, (first, word)),
+        }
     }
-    s
+    std::iter::once("every-pass\n".to_string())
+        .chain(passes.into_iter().map(|(r, w)| line(r, w)))
+        .collect()
 }
 
 /// The one configuration a strict score is valid under, as the two
@@ -657,12 +675,15 @@ pub struct RandTrackArgs {
     /// First vsync of the film (the cast's begin); the whole recording at `0`.
     #[arg(long, default_value_t = 0)]
     pub from: u64,
+    /// The word the film's first pass opens on (a `--physical` film's state).
+    #[arg(long)]
+    pub opening: Option<u32>,
     #[arg(long)]
     pub out: std::path::PathBuf,
 }
 
 pub fn run_rand_track(a: RandTrackArgs) -> anyhow::Result<()> {
-    let text = every_pass_track(&Side::read(&a.retail)?, a.from);
+    let text = every_pass_track(&Side::read(&a.retail)?, a.from, a.opening);
     anyhow::ensure!(
         text.lines().count() > 1,
         "{}: no pass with a rand word",
@@ -819,5 +840,33 @@ mod tests {
         assert_eq!(StrictConfig::judge(log, e).problems.len(), 1);
         assert!(!StrictConfig::judge("", good).valid());
         assert!(!StrictConfig::judge(log, BTreeMap::new()).valid());
+    }
+
+    #[test]
+    fn a_forced_film_starts_on_the_word_its_state_held() {
+        // Step-1 passes a vsync apart, one draw each: each row a wait end.
+        let words: Vec<u32> = (0..6).map(|n| draw(7, n)).collect();
+        let mut csv = String::from("vsync,st7,phase,step,frame,rand\n");
+        for (i, w) in words.iter().enumerate().skip(1) {
+            csv.push_str(&format!("{i},43,0,1,{i},{w}\n"));
+        }
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("meta.csv"), csv).unwrap();
+        let side = Side::read(dir.path()).unwrap();
+        let track = |opening| -> Vec<u32> {
+            every_pass_track(&side, 0, opening)
+                .lines()
+                .skip(1)
+                .map(|l| l.split(' ').nth(2).unwrap().parse().unwrap())
+                .collect()
+        };
+        let plain = track(None);
+        assert!(plain.len() >= 3, "{plain:?}");
+        // The pass let go ahead of the recording is put back.
+        let mut want = vec![words[0]];
+        want.extend(&plain);
+        assert_eq!(track(Some(words[0])), want);
+        // A wait ahead of the state's own pass is dropped.
+        assert_eq!(track(Some(plain[1])), plain[1..]);
     }
 }

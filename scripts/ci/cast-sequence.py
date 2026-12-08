@@ -2132,8 +2132,9 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # already finds (`cast_sequence_strict::every_pass_track`).
         track = out / "retail-rand.txt"
         begin = "0" if a.physical else done.get("cast", "0")
+        opening = ["--opening", env["LEGAIA_FILM_RAND"]] if a.physical and "LEGAIA_FILM_RAND" in env else []
         if subprocess.run([exe, "cast-sequence-rand-track", "--retail", str(out / "retail"),
-                           "--from", str(max(0, int(begin))), "--out", str(track)], cwd=REPO).returncode:
+                           "--from", str(max(0, int(begin))), "--out", str(track)] + opening, cwd=REPO).returncode:
             return False, 0, False
         env["LEGAIA_CAST_RAND_TRACK"] = str(track)
     if a.rand_callers:
