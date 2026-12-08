@@ -104,23 +104,9 @@ pub(super) fn ledge_hops(session: &NativeSession) -> WarpMap {
                             && let (Some(&d), Some(&n)) =
                                 (body.get(insn.pc + 2), body.get(insn.pc + 3))
                         {
-                            let rate = if insn.opcode == 0x37 { 0x80 } else { 0x40 };
-                            let len = rate * i32::from(n & 0x3F);
-                            let signs = COMPASS_AXIS_SIGNS[usize::from(d & 7)];
-                            let (mut dx, mut dz) = compass.unwrap_or((0, 0));
-                            if signs & 1 != 0 {
-                                dz += len;
-                            }
-                            if signs & 2 != 0 {
-                                dz -= len;
-                            }
-                            if signs & 4 != 0 {
-                                dx += len;
-                            }
-                            if signs & 8 != 0 {
-                                dx -= len;
-                            }
-                            compass = Some((dx, dz));
+                            let (lx, lz) = compass_leg(insn.opcode, d, n);
+                            let (dx, dz) = compass.unwrap_or((0, 0));
+                            compass = Some((dx + i32::from(lx), dz + i32::from(lz)));
                         }
                         match insn.info {
                             InsnInfo::ActorCtrl {
@@ -633,6 +619,20 @@ fn flag_path_from(
         {
             last = Some(cell_of(at(x), at(z)));
         }
+        // A compass leg on the player (`B7 F8 b0 b1` / `C1 F8 b0 b1`) walks
+        // on from the landing: `deroa`'s transporter hub P2[11] walks the
+        // player onto the shaft room's platform (`C7 F8 3A 54`) and then a
+        // tile north off it (`C1 F8 00 82`), into a room whose wall row the
+        // three-probe footprint does not cross.
+        if matches!(insn.opcode, 0x37 | 0x41)
+            && insn.extended == Some(0xF8)
+            && let Some(from) = last
+            && let (Some(&b0), Some(&b1)) = (body.get(pc + 2), body.get(pc + 3))
+        {
+            let (dx, dz) = compass_leg(insn.opcode, b0, b1);
+            let (x, z) = cell_center(from);
+            last = Some(cell_of(x.saturating_add(dx), z.saturating_add(dz)));
+        }
         match insn.info {
             InsnInfo::SystemFlag {
                 kind: FlagKind::Test,
@@ -693,6 +693,27 @@ fn flag_path_from(
         pc += insn.size.max(1);
     }
     last
+}
+
+/// How far a compass-walk leg (`37` at rate `0x80`, `41` at `0x40`) moves its
+/// walker: `body0 & 7` names the direction ([`COMPASS_AXIS_SIGNS`]) and the
+/// leg spends `(body1 & 0x3F) * div` speed units at `rate / div` a unit, so it
+/// covers `rate * (body1 & 0x3F)` along each flagged axis (engine-motion-vm's
+/// `compass_walk`, `FUN_8003774C`).
+fn compass_leg(op: u8, body0: u8, body1: u8) -> (i16, i16) {
+    let rate: i16 = if op == 0x37 { 0x80 } else { 0x40 };
+    let run = rate * i16::from(body1 & 0x3F);
+    let signs = COMPASS_AXIS_SIGNS[usize::from(body0 & 7)];
+    let axis = |plus: u8, minus: u8| {
+        if signs & plus != 0 {
+            run
+        } else if signs & minus != 0 {
+            -run
+        } else {
+            0
+        }
+    };
+    (axis(4, 8), axis(1, 2))
 }
 
 /// The loaded field scene's kind-0 intra-scene teleports (`.MAP` trigger

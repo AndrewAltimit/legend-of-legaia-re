@@ -1063,6 +1063,28 @@ impl WallTable {
     }
 }
 
+/// Where the walk's three-probe footprint stops a step from `cell`'s centre
+/// toward the next cell in `dir`: `None` when the step reaches the next
+/// centre, else the last point the footprint lets the player stand on. The
+/// locomotion tests the footprint at every 2-unit step from where the player
+/// stands, and the lattice tests it at the centre alone, so a step the
+/// lattice takes can leave the player up to a cell short. `deroa`'s walk
+/// back past the transporter hub planned down the line `x = 7552`, tile 59,
+/// and the player, stopped at 7546 in tile 58, stepped onto the hub's band.
+fn step_rest(w: &legaia_engine_core::world::World, cell: Cell, dir: usize) -> Option<(i16, i16)> {
+    let (cx, cz) = cell_center(cell);
+    let ((dx, dz), _) = STEPS[dir];
+    (0..SUBCELL / FIELD_STEP)
+        .map(|k| (cx + dx * k * FIELD_STEP, cz + dz * k * FIELD_STEP))
+        .find(|&(x, z)| w.field_dir_blocked(x, z, dir))
+}
+
+/// The locomotion's step, in world units.
+const FIELD_STEP: i16 = 2;
+
+/// What a lattice step the footprint stops short of pays on top of its own.
+const SHORT_STEP_COST: i32 = 4;
+
 /// Forget the remembered unreachable components at a new hop. [`UNREACHED`] is
 /// keyed on the scene, flags and avoid set, not on the NPC bodies a search
 /// stood against, so a failure remembered on one walk can steer a later
@@ -1474,7 +1496,25 @@ pub(super) fn plan_search(
             if nt != ct && avoid_tiles.contains(&nt) {
                 continue;
             }
-            s.step(None, cur, next, gcur + 1);
+            // A step the footprint stops short of the next centre is dearer:
+            // the player halts up to a cell's width back from where the
+            // lattice puts it, and the legs on from there run off the line
+            // the search tested ([`step_blocked`]).
+            // A step the footprint stops short of the next centre leaves the
+            // player off the line the search tests from: dearer, and refused
+            // outright when the player would stand on another tile than the
+            // lattice puts it on, since the bands it steps over are then
+            // not the ones the search avoided ([`step_rest`]).
+            let rest = if next != gc {
+                step_rest(w, cur, dir)
+            } else {
+                None
+            };
+            if rest.is_some_and(|(x, z)| dispatch_tile(x, z) != nt) {
+                continue;
+            }
+            let cost = 1 + if rest.is_some() { SHORT_STEP_COST } else { 0 };
+            s.step(None, cur, next, gcur + cost);
         }
     }
     WALL_TABLE.with(|t| t.set(Some(walls)));

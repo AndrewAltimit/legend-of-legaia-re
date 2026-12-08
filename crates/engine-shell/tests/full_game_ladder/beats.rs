@@ -920,10 +920,23 @@ pub(super) fn play_beats(
                 }
             }
             session.host_pad(0);
-            let r = match entered {
+            let mut r = match entered {
                 Some(s) => Run::Entered(s),
                 None => run_while_moving(session, DEEP_EXIT_TICKS),
             };
+            // A door whose live arm spawns a walk-on beat arms a band on the
+            // tile it was touched from, and a band fires on the step onto
+            // it, not on standing there: a player steps off and back on.
+            // `town01`'s front door spawns the measuring (P2[5]) this way.
+            // The seat's north side is walled to the three-probe footprint,
+            // so the step back on is taken from each open side in turn.
+            if matches!(r, Run::Released)
+                && walking(session)
+                && flags_of_world(session) == f0
+                && let Some(again) = step_back_onto(session)
+            {
+                r = again;
+            }
             trace_beat(session, &f0, || {
                 format!("{name} door object {slot} (flat record {flat:?}) at {contact:?} -> {r:?}")
             });
@@ -1783,6 +1796,69 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         }
     }
     Run::Released
+}
+
+/// The seated hand's step off the player's tile and back on, tried each way
+/// in turn: the press that re-enters the tile is the step a walk-on band
+/// fires on. `Some` once the step back started a script, moved a flag or
+/// changed scene (what it ran to); `None`, with the player seated back on the
+/// tile, when no way did.
+fn step_back_onto(session: &mut NativeSession) -> Option<Run> {
+    let (px, pz) = player_xz(session);
+    let here = tile_of(px, pz);
+    let f0 = flags_of_world(session);
+    // Hold one step until `done`; what the hold ran into, if anything.
+    let hold = |session: &mut NativeSession,
+                (dx, dz): (i16, i16),
+                done: &dyn Fn(&NativeSession) -> bool|
+     -> Option<Run> {
+        for _ in 0..40 {
+            let pad = pad_for_step(session, dx, dz);
+            session.host_pad(pad);
+            match session.tick() {
+                Ok(SceneTickEvent::SceneEntered { name }) => {
+                    session.host_pad(0);
+                    return Some(Run::Entered(name));
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    session.host_pad(0);
+                    return Some(Run::Error(format!("{e:#}")));
+                }
+            }
+            if !released(session) || flags_of_world(session) != f0 {
+                session.host_pad(0);
+                return Some(run_while_moving(session, DEEP_EXIT_TICKS));
+            }
+            if done(session) {
+                break;
+            }
+        }
+        session.host_pad(0);
+        None
+    };
+    let on = |s: &NativeSession| {
+        let (x, z) = player_xz(s);
+        tile_of(x, z) == here
+    };
+    for (dx, dz) in [(-1i16, 0i16), (1, 0), (0, -1), (0, 1)] {
+        if let Some(r) = hold(session, (dx, dz), &|s| !on(s)) {
+            return Some(r);
+        }
+        if on(session) {
+            continue;
+        }
+        if let Some(r) = hold(session, (-dx, -dz), &on) {
+            return Some(r);
+        }
+    }
+    if walking(session) && !on(session) {
+        session
+            .host
+            .world
+            .seat_player_at_tile(here.0 as u8, here.1 as u8);
+    }
+    None
 }
 
 /// With `LEGAIA_FGL_TRACE` set, print one line per played beat: what ran,
