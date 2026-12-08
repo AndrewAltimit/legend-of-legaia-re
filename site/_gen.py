@@ -1891,12 +1891,12 @@ def _playability_tiles() -> list[str]:
       re-seeded, drawn beside the segmented tiles: the distance between them
       is how much of each stretch rests on a retail player's party.
     * Retail compare (`scripts/ci/retail-compare-baseline.json`): the mean
-      `image` score - the fraction of 8x8 blocks whose mean colour is within
-      tolerance of retail's frame - over the baselined retail-disc states
-      (`states`, not `patched_states`) that carry one.
-      States with no scored frame (fades, image runs not taken) are outside
-      the denominator, and N is printed beside the figure. The mean rather
-      than the median, so a few badly drawn states move the number.
+      share of pixels identical to retail's frame (the baseline's `pixels`
+      map, the `exact` score in PSX mode at 320x240), over the baselined
+      retail-disc states that carry one, beside how many frames are identical
+      outright. Only 100% identical counts as a match; the block-tolerance
+      `image` score is an alarm in the ratchet, never a headline. The mean
+      rather than the median, so a few badly drawn states move the number.
     """
     tiles: list[str] = []
 
@@ -1980,16 +1980,22 @@ def _playability_tiles() -> list[str]:
         states = json.loads(rc.read_text(encoding="utf-8")).get("states", {})
     except (OSError, ValueError):
         states = {}
-    scores = [float(v["image"]) for v in states.values()
-              if isinstance(v, dict) and isinstance(v.get("image"), (int, float))]
+    try:
+        pixels = json.loads(rc.read_text(encoding="utf-8")).get("pixels", {})
+    except (OSError, ValueError):
+        pixels = {}
+    # `pixels` also holds the patched-disc states' rows; read only the
+    # retail-disc ones `states` names.
+    scores = [float(v) for k, v in pixels.items()
+              if k in states and isinstance(v, (int, float))]
     if scores:
         mean = 100.0 * sum(scores) / len(scores)
+        identical = sum(1 for s in scores if s >= 1.0)
         # The corpus is every catalogued retail capture (`scripts/scenarios.toml`),
         # not just the states the baseline seeded; it rounds down to a stable
         # "N00+" so the tile does not move with every state added, while the
         # mean's own count stays exact. A scenario with a `resident_patch` was
-        # made on a patched disc (a mod state): the baseline files it under
-        # `patched_states`, which this tile never reads, and it is not counted.
+        # made on a patched disc (a mod state) and is not counted.
         try:
             manifest = ROOT.parent / "scripts" / "scenarios.toml"
             total = sum(1 for sc in tomllib.loads(manifest.read_text(encoding="utf-8"))
@@ -2000,18 +2006,17 @@ def _playability_tiles() -> list[str]:
         corpus = f"{total // 100 * 100}+" if total >= 100 else str(total)
         tiles.append(tile(
             f"{mean:.1f}<small>%</small>",
-            f"of picture blocks match retail's colour, across {corpus} captured states "
-            f"({len(scores)} with a scored frame)",
+            f"of pixels identical to retail's, across {corpus} captured states "
+            f"({identical} of {len(scores)} scored frames identical outright)",
             mean,
-            f"Retail compare: mean block match {mean:.1f} percent over {len(scores)} "
-            f"scored frames from {total} captured states",
+            f"Retail compare: {mean:.1f} percent of pixels identical to retail on average "
+            f"over {len(scores)} scored frames; {identical} frames identical outright",
             f"Retail compare: {total} retail save states are catalogued; the engine is "
-            f"seeded from each it can stand in and scored against the state's RAM and "
-            f"VRAM, and {len(scores)} carry a scored frame, compared with retail's own. "
-            f"The score is the share of "
-            f"8x8 blocks whose mean colour is within 24 of retail's on every channel, "
-            f"averaged over the states that carry a scored frame: close in colour, not "
-            f"identical pixel for pixel.",
+            f"seeded from each it can stand in and its PSX-mode frame at the native "
+            f"320x240 is compared with retail's own, pixel for pixel. {len(scores)} carry "
+            f"a scored frame. The figure is the share of pixels identical to retail's, "
+            f"averaged over them; only a frame at 100% counts as a match, and "
+            f"{identical} are.",
             DOCS_BLOB + "tooling/retail-compare.md"))
     return tiles
 
