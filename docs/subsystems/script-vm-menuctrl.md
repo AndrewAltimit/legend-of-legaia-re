@@ -292,6 +292,18 @@ Typical uses:
   (map02's records 2.. go black at `0x800` or `0x1000` depending on a story
   flag; a retail map02 state holds records 2..28 at `0x800`).
 
+The pair is one per actor, so a tint one script puts on is the tint another
+takes off. `korb3`'s gate maze leans on it: a stone's touch body blacks out
+the electric arc across its gate (`CC <arc> 81 00 00 00 00 10 10 00`), and
+the band behind the gate fades it back in (`CC <arc> 81 00 00 00 00 00 08 00`)
+as it shuts the gate. The port keeps a placed object's pair on its channel
+context whichever runner steps the op (`World::set_object_tint`); held in one
+store per runner, the band tweened a blend that was already `0` and the arc
+stayed dark over a shut gate. `rugi` (`P1[0]` holds object 8 dark, `P2[71]`
+fades it in) and `nilboa` (`P0[8]` / `P0[22]` darken themselves, the lever
+`P0[6]` fades them in) are the same shape. Disc-gated:
+`engine-session/tests/object_tint_one_store_disc.rs`.
+
 #### `4C 83`: rectangular tile fill
 
 Walks the inclusive rectangle `[col_start..=col_end] × [row_start..=row_end]`
