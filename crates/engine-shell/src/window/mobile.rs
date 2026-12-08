@@ -58,6 +58,11 @@ impl PlayWindowApp {
         for e in events {
             self.mobile_event(e);
         }
+        // No keyboard hint on a phone: until a controller is pressed the
+        // prompts name the on-screen buttons.
+        if self.last_pad.is_none() {
+            self.last_pad = Some(TOUCH_STYLE);
+        }
         self.mobile.fps_count += 1;
         let since = *self.mobile.fps_since.get_or_insert_with(Instant::now);
         if since.elapsed() >= Duration::from_secs(2) {
@@ -233,7 +238,7 @@ impl PlayWindowApp {
         format!(
             "window screen={screen} mode={:?} scene={} frames={} fps={:.1} movie={} panel={} row={row:?} \
              touch={} controllers={controllers} pad={:#06x} away={} silenced={} paused={} \
-             snapshot={} touch_controls={:?} touch_return={} touch_hide={} player={},{}",
+             snapshot={} save={} touch_controls={:?} touch_return={} touch_hide={} player={},{}",
             self.session.host.world.mode,
             self.session
                 .host
@@ -250,6 +255,7 @@ impl PlayWindowApp {
             self.mobile.silenced,
             self.focus_paused,
             self.mobile.snapshot.is_some(),
+            self.can_snapshot(),
             self.options_state.touch_controls,
             self.options_state.touch_return,
             self.options_state.touch_hide_on_pad,

@@ -203,7 +203,7 @@ def metadata(triple: str, manifest: Path | None) -> dict:
     return json.loads(out)
 
 
-def shipped_packages(meta: dict, triple: str, manifest: Path | None) -> set[str]:
+def shipped_packages(meta: dict, triple: str, manifest: Path | None, roots: tuple = ()) -> set[str]:
     """Package ids reachable from the workspace's binary-building members over
     normal dependency edges, as the release build resolves them.
 
@@ -217,7 +217,7 @@ def shipped_packages(meta: dict, triple: str, manifest: Path | None) -> set[str]
     bin_members = {
         (by_id[pid]["name"], by_id[pid]["version"])
         for pid in members
-        if any("bin" in t["kind"] for t in by_id[pid]["targets"])
+        if any("bin" in t["kind"] for t in by_id[pid]["targets"]) or by_id[pid]["name"] in roots
     }
     by_name_ver = {}
     for pid, pkg in by_id.items():
@@ -280,6 +280,8 @@ def main() -> int:
     ap.add_argument("--target", action="append", required=True, help="rustc target triple (repeatable)")
     ap.add_argument("--manifest-path", type=Path)
     ap.add_argument("--out", type=Path, help="write here instead of stdout")
+    ap.add_argument("--root", action="append", default=[],
+                    help="also ship this workspace package (a library, e.g. legaia-android's cdylib)")
     ap.add_argument("-v", "--verbose", action="store_true", help="list the borrowed texts")
     args = ap.parse_args()
 
@@ -287,7 +289,7 @@ def main() -> int:
     for triple in args.target:
         meta = metadata(triple, args.manifest_path)
         by_id = {p["id"]: p for p in meta["packages"]}
-        for pid in shipped_packages(meta, triple, args.manifest_path):
+        for pid in shipped_packages(meta, triple, args.manifest_path, tuple(args.root)):
             pkgs[pid] = by_id[pid]
 
     problems: list[str] = []

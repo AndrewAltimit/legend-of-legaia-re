@@ -76,11 +76,21 @@ aapt2 link -o "$WORK/base.apk" -I "$ANDROID_JAR" --manifest "$WORK/AndroidManife
 log "package"
 # The dex compressed, the library stored so the system maps it in place
 # (extractNativeLibs="false"); zipalign then puts it on a 16 KiB page.
+# Our licence and the notices of every crate the library links, as in the
+# desktop archives (docs/tooling/releases.md#third-party-notices).
+mkdir -p "$WORK/assets"
+cp LICENSE "$WORK/assets/LICENSE"
+cp LICENSE-MIT "$WORK/assets/LICENSE-MIT"
+python3 scripts/ci/third-party-licenses.py --target aarch64-linux-android --root legaia-android \
+    --out "$WORK/assets/THIRD-PARTY-LICENSES.txt"
+
 python3 -I - "$WORK/base.apk" "$WORK" <<'PY'
 import sys, zipfile
 apk, work = sys.argv[1:]
 with zipfile.ZipFile(apk, "a") as z:
     z.write(f"{work}/classes.dex", "classes.dex", zipfile.ZIP_DEFLATED)
+    for name in ("LICENSE", "LICENSE-MIT", "THIRD-PARTY-LICENSES.txt"):
+        z.write(f"{work}/assets/{name}", f"assets/{name}", zipfile.ZIP_DEFLATED)
     z.write(f"{work}/lib/arm64-v8a/liblegaia_android.so", "lib/arm64-v8a/liblegaia_android.so", zipfile.ZIP_STORED)
 PY
 zipalign -f -P 16 4 "$WORK/base.apk" "$WORK/aligned.apk"

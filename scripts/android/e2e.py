@@ -85,11 +85,11 @@ class Log:
 
     def __init__(self, dev):
         self.dev = dev
-        self.seen = 0
+        self.seen = ""
 
     def clear(self):
         self.dev.adb("logcat", "-c")
-        self.seen = 0
+        self.seen = ""
 
     def lines(self):
         return self.dev.adb("logcat", "-d", "-s", "legaia:*").splitlines()
@@ -99,13 +99,21 @@ class Log:
         rx = re.compile(pattern)
         end = time.time() + timeout
         while time.time() < end:
-            lines = self.lines()
-            for i in range(self.seen, len(lines)):
-                if rx.search(lines[i]):
-                    self.seen = i + 1
-                    return lines[i]
+            for line in self.since(self.seen):
+                if rx.search(line):
+                    self.seen = line[:18]
+                    return line
             time.sleep(0.5)
         raise TimeoutError(f"no log line /{pattern}/ in {timeout}s")
+
+    def since(self, mark):
+        """Lines stamped after `mark` (logcat's `MM-DD hh:mm:ss.mmm`). The
+        log is a ring, so a line count is no position once it is full."""
+        return [line for line in self.lines() if line[:18] > mark]
+
+    def mark(self):
+        lines = self.lines()
+        return lines[-1][:18] if lines else ""
 
     def state(self, kind, timeout=30, **want):
         """Wait for a `state: <kind>` line whose fields hold `want`."""
@@ -113,9 +121,9 @@ class Log:
         last = None
         # Only a line written after this call: the app writes one every half
         # second, so a press just made has landed in it.
-        start = len(self.lines())
+        start = self.mark()
         while time.time() < end:
-            for line in reversed(self.lines()[start + 1:]):
+            for line in reversed(self.since(start)):
                 m = re.search(rf"state: {kind} (.*)$", line)
                 if not m:
                     continue
@@ -377,6 +385,8 @@ class Run:
         print(f"[{'ok' if ok else 'FAIL'}] {name}{': ' + str(detail) if detail else ''}", flush=True)
 
     def start(self, fresh=False):
+        # A wait after this reads this launch's lines only.
+        self.log.seen = self.log.mark()
         if fresh:
             self.dev.sh(f"pm clear {PACKAGE}", check=False)
         self.dev.sh(f"am start -n {ACTIVITY}")
@@ -576,6 +586,7 @@ def main():
     ap.add_argument("--serial", required=True)
     ap.add_argument("--apk", required=True, type=pathlib.Path)
     ap.add_argument("--tier", choices=["nodisc", "disc"], default="nodisc")
+    ap.add_argument("--skip-nodisc", action="store_true", help="disc tier only (local iteration)")
     ap.add_argument("--out", type=pathlib.Path, default=pathlib.Path("target/android-e2e"))
     a = ap.parse_args()
     if a.out.exists():
@@ -585,7 +596,8 @@ def main():
     run = Run(dev, a.apk)
     run.setup()
     try:
-        run.nodisc()
+        if not a.skip_nodisc:
+            run.nodisc()
         if a.tier == "disc":
             disc = os.environ.get("LEGAIA_DISC_BIN")
             if not disc:
