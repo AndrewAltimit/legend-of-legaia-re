@@ -11,7 +11,7 @@
 // them (`polyExec`, `rectExec`, `lineExec` in `src/gpu/soft/gpu.cc`). The draw
 // area is cleared to black first unless `keep` is given.
 //
-// Writes OUT.fb (the 320 x 224 draw area, BGR555 LE), OUT.own / OUT.prev
+// Writes OUT.fb (the 320 x 224 draw area, 640 wide on a hi-res one, BGR555 LE), OUT.own / OUT.prev
 // (int32 per pixel: the packet that last changed it and the one before, -1
 // for none), OUT.cnt (how many packets changed it) and OUT.pk (one line per
 // packet: index, bucket, command, corners `x,y,u,v,colour`, CLUT, page).
@@ -76,7 +76,8 @@ int main(int argc, char **argv) {
         fprintf(pk, "drenv %08x\n", w);
     }
     int ax = r.m_drawX, ay = r.m_drawY;
-    int W = 320, H = 224;
+    // The draw area's width: 320, or 640 for a hi-res display (the slot machine).
+    int W = (r.m_drawW - r.m_drawX + 1) >= 640 ? 640 : 320, H = 224;
     if (argc < 6) {
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) vram[(ay + y) * 1024 + ax + x] = 0;
     }
@@ -245,7 +246,9 @@ int main(int argc, char **argv) {
                     q += 4; lx.push_back(s11(val & 0xffff)); ly.push_back(s11(val >> 16));
                     if (!poly) break;
                 }
-                fprintf(pk, "%d b%d c%02x line n%zu\n", idx, bucket, cmd, lx.size());
+                fprintf(pk, "%d b%d c%02x line n%zu", idx, bucket, cmd, lx.size());
+                for (size_t i = 0; i < lx.size(); i++) fprintf(pk, " %d,%d,%06x", lx[i], ly[i], lc[i]);
+                fprintf(pk, "\n");
                 take();
                 r.m_drawSemiTrans = semi;
                 for (size_t i = 1; i < lx.size(); i++) {
