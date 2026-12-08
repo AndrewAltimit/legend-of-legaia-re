@@ -146,6 +146,13 @@ pub(super) fn open_session(extracted: &Path) -> NativeSession {
     // measured configuration.
     session.host.world.npcs.solid =
         std::env::var_os("LEGAIA_FGL_SOLID_NPCS").is_none_or(|v| v != "0");
+    // The walk itself tests walls at the player's centre, not with the
+    // three-probe footprint both play hosts arm: a line as wide as a point
+    // that no player can walk is open to the hand (`station`'s shut lift,
+    // `station_lift_gate_disc`). `LEGAIA_FGL_EDGE_PROBES=1` arms the
+    // footprint: a probe, since the hand's approaches are not fitted to it.
+    session.host.world.locomotion.leading_edge_wall_probes =
+        std::env::var_os("LEGAIA_FGL_EDGE_PROBES").is_some_and(|v| v != "0");
     // `LEGAIA_FGL_PIN_RETAIL=1`: every fidelity toggle at retail's value
     // (`WorldToggles::pin_retail`), so the run measures the retail-faithful
     // mode - the ledge-hop landing guard off among them.

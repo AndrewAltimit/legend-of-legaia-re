@@ -653,6 +653,29 @@ pub(super) fn expected_turn(w: &legaia_engine_core::world::World, seat: u8) -> u
     measured.max(estimate)
 }
 
+/// Whether `seat`'s turn is the stance that pays for a Miracle Art on the next:
+/// its own pool is short of the nine presses, the pool a Spirit turn leaves
+/// (`agl * 7/5 + 8`, at most `0x120`, `FUN_801D88CC`) is not, the gauge will hold
+/// the price, and the Miracle takes more than two turns of plain presses. The
+/// stance halves the round it is held through, so the pair costs nothing over
+/// two strings: Vahn's Miracle took about 2200 off Zora where a string took 500.
+pub(super) fn charges_miracle(w: &legaia_engine_core::world::World, seat: u8) -> bool {
+    if !boss_fight(w) || solo_duel(w) || racing_a_finisher(w) || shield_up(w) {
+        return false;
+    }
+    let Some(r) = racer(w, seat) else {
+        return false;
+    };
+    let need = r.press_cost * r.miracle_len;
+    let string = (r.pool_now / r.press_cost.max(1)).min(9) * r.press;
+    r.armed
+        && !r.boosted
+        && r.pool_now < need
+        && r.pool_boosted >= need
+        && (r.gauge + STANCE_INCOME).min(GAUGE_CAP) >= r.price
+        && r.miracle > 2 * string
+}
+
 /// Whether `seat` leaves this round's heal to a member still to commit whose
 /// turn is worth well under its own ([`expected_turn`]): in a boss fight with
 /// allies, the heavy hitter swings and the light one heals.

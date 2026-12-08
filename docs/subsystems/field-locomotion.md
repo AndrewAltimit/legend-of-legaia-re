@@ -430,9 +430,15 @@ quad = 1 << ((zc & 1) << 1 | (xc & 1))   ; tested against byte >> 4
 
 The `+2` (Z) and round-up / `-1` (X) push the half-tile-centred player (positions are `tile*128 + 64`) onto the **forward** tile, which is how the ~47-unit lookahead lands a full tile ahead.
 
-**The `+2` Z bias is authored into the wall bits.** The floor sampler `FUN_80019278` indexes the *same bytes* with no bias (`>> 6`, then halved toward zero, so `-64..0` is tile `0`) for the low nibble, while the wall probe applies the bias to the high nibble. So one byte's two nibbles live under two different world-to-cell mappings, and grid **row 0's wall bits are unreachable** for `z >= 0`. In X, `ceil - 1` equals the floor everywhere except exact 64-multiples, which the even step parity never reaches. Capture evidence is under [Engine model](#engine-model).
+**The `+2` Z bias is authored into the wall bits.** The floor sampler `FUN_80019278` indexes the *same bytes* with no bias (`>> 6`, then halved toward zero, so `-64..0` is tile `0`) for the low nibble, while the wall probe applies the bias to the high nibble. So one byte's two nibbles live under two different world-to-cell mappings, and grid **row 0's wall bits are unreachable** for `z >= 0`. In X, `ceil - 1` equals the floor everywhere except exact 64-multiples, where it still reads the column to the west. Capture evidence is under [Engine model](#engine-model).
 
 `FUN_801D56C4` (PROT 0897, `0x801D56C4..0x801D577C`) is the single-point form of the same sampler - same row / column / high-nibble / quadrant shape - which the wall-slide resolver calls. (`0x801D5718` is that probe's own row-index `sll` at `+0x54`, not an entry.)
+
+#### A wall that is the only gate
+
+Some walk-on records carry no story gate, and the collision grid is what keeps the player off them. Octam station's lift is one. `station` `P2[17]` (tiles `(119..=120, 117)`, up) and `P2[18]` (tile `(120, 86)`, down) have empty C1 and C2 lists. The `.MAP` walls both doorways, and the entry script (`P1[0]` `+0xF1`) opens them with six `4C 72` paints only while `0x1D7` is set. The one record that sets it is the attendant `P1[8]`, who is off the map until `0x1D4` (Dohati's castle).
+
+The platform the lift serves has no other way out on foot, so a ride before `0x1D7` would strand the party behind the upper doorway's wall. A player cannot take it: the footprint stops them short of the band from every side. A test of the centre alone does not hold the line `x = 15232`, where the wall read takes column `118` (open) and the walk-on compare (`x >> 7`) already takes tile `119`. Disc-gated: `engine-shell/tests/station_lift_gate_disc.rs`.
 
 ### Actor probes (`FUN_801cfc40`)
 

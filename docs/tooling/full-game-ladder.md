@@ -1077,6 +1077,7 @@ cargo test -p legaia-engine-shell --profile release-test \
 | `LEGAIA_FGL_RNG_SEED=<u32>` | Re-seeds the world rand stream once a pad segment is seeded, dealing it another hand. Part C takes it at its New Game (or the checkpoint it resumes) and mixes it into each wipe reload, and asserts the baseline's `[continuous_seeds]` row `seed_<n>` when it has one (see [the seed set](#the-seed-set)). |
 | `LEGAIA_FGL_SEATED_RNG_SEED=<u32>` | The same for the seated pass - how a seated boss fight is checked across streams. |
 | `LEGAIA_FGL_PIN_RETAIL=1` | Pins every fidelity toggle to retail's value (`WorldToggles::pin_retail`) in each session the ladder opens, so both parts measure the retail-faithful mode. The gameplay difference from the defaults is the ledge-hop landing guard, off; the rest is presentation. |
+| `LEGAIA_FGL_EDGE_PROBES=1` | Arms the three-probe wall footprint both play hosts walk with. Off, the hand's step tests its centre alone ([below](#the-hands-wall-test)); on, a few of its approaches stall, so it is a probe and not the measured configuration. |
 | `LEGAIA_FGL_SOLID_NPCS=0` | Disarms `npcs.solid` in each session the ladder opens, so the pad tier walks through NPC bodies. The default arms it, as both play hosts do ([solid NPCs](#solid-npcs)); a run with it off is a probe and no longer the measured configuration. |
 | `LEGAIA_FGL_CONTINUOUS_FROM=<id>` | Starts part C at that milestone, seeded once from its retail anchor and never again, and does not assert the baseline. A probe for a later stretch's carried state; the party it sets out with is retail's, so it is not the continuous score. |
 | `LEGAIA_FGL_CHECKPOINT_DIR=<dir>` | Part C keeps the engine's own save at each milestone it reaches in that directory (`<id>.lgsf`, naming its scene in the resume trailer, so `legaia-engine`'s `--resume-save` lands there without `--scene`; the rand stream and learned exchange rate beside it). The saves hold disc-derived state: keep the directory under `target/`. |
@@ -2103,6 +2104,18 @@ nine plain presses for nothing, so behind the shield it takes the stance until
 the gauge pays (`wants_miracle_stance`): `+0x20` a turn where a swung action
 earns `+8`, and half of the foe's round.
 
+Against any boss the stance also buys the Miracle's pool (`charges_miracle`).
+Nine presses cost 270 AP at 30 each, and a level-32 Vahn holds 198. The round
+after a Spirit turn opens on `base * 7 / 5 + 8`, at most 288
+([the round AGL restore](../subsystems/battle-formulas.md#per-round-agl-restore-fun_801d88cc)),
+which pays. So a member whose own pool is short takes the stance one turn and
+types the Miracle the next, when the gauge will hold its price and it takes more
+than two strings would: Vahn's took about 2200 off Zora where a string took 500,
+and the stance halves the round it is held through. From one `zora_castle` save
+on 24 deals, the fight against her went from 17.6 rounds, 44 members downed and
+one loss to 12.5 rounds, 11 downed and none. A Fury Boost, the Mystic Shield, the solo
+duels and the race against Koru keep their own rules.
+
 The three Delilas duels (`nilboa`: Che against Gala, Lu against Noa, Gi against Vahn) are one member alone against a foe of
 about six times its HP, fought out of one bag. The fight is retail's. Each sibling casts its special on every third round
 (`FUN_801E9FD4`, `0x801EB7C0..0x801EB81C`), its swings take retail's rolls, and the pick, the block, the hit, the special,
@@ -2276,6 +2289,13 @@ clips and matches the same arts a windowed one does. Beyond that:
   flags, and only the four right answers spawn the P2[5] that opens the
   Stone Flower. A reopened picker goes back to the rotation, since a staged
   conversation can want another answer first (`tunnelc` P1[4], Xain).
+
+  A dial is the exception (`dial_option`): where every option raises a flag
+  of its own and one of them is the anchor's, the question can be asked again
+  and the last answer stands, so it gets the same answer at every opening. The
+  walks between the four statues read them in passing, and the rotation's next
+  answer turned one that stood right. With one statue wrong the Stone Flower
+  stays shut, `tunnela` with it, and the hand wandered off through Octam.
 - A picker whose one option clears collision-grid wall bits (op `4C` nibble
   7, sub 0 or 2) while another sets them (sub 1 or 3) is answered with the
   option that opens the way, as a player who wants through answers it.
@@ -2584,6 +2604,17 @@ The other three were the hand's own, and the bodies only showed them:
   bodies ([above](#solid-npcs)). `LEGAIA_FGL_SOLID_NPCS=0` is the old walk through
   them, whose [gate replay](gate-replay.md) stops where a villager's box stands
   on the walk on retail.
+<a id="the-hands-wall-test"></a>
+
+- The pad tier's step tests walls at the player's centre, where a player's step
+  tests three points 47 or 48 units ahead
+  ([wall probes](../subsystems/field-locomotion.md#wall-probes)), so the hand can
+  walk a line no player can. One let it ride `station`'s lift while the story
+  holds it shut, up to a platform with no open way down
+  ([the case](../subsystems/field-locomotion.md#a-wall-that-is-the-only-gate)).
+  `LEGAIA_FGL_EDGE_PROBES=1` arms the players' footprint; under it the segmented
+  pad tier stalls on `fire_path`, `sol_tower` and `jette_fortress_late`, and the
+  Rim Elm quiz is not finished.
 - The seated tier talks only to NPCs whose record reaches a flag the next
   anchor carries or a destination the route needs, and picks conversation
   options by rotation, not by reading them. Neither segmented tier buys,

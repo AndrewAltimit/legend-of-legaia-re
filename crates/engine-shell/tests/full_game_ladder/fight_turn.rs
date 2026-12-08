@@ -654,6 +654,10 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
             CommandPhase::Menu { .. } if lesson.is_none() && wants_miracle_stance(w, cmd.actor) => {
                 PadButton::Down.mask()
             }
+            // Short of the pool for the Miracle Art: the stance that buys it.
+            CommandPhase::Menu { .. } if lesson.is_none() && charges_miracle(w, cmd.actor) => {
+                PadButton::Down.mask()
+            }
             // A ring that answers Magic by reopening itself (a fight whose
             // special word forbids the Ra-Seru chip, `battle_raseru_forbidden`,
             // or a caster with no spell session) is asked a few times and
@@ -1033,6 +1037,22 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             .filter_map(|id| Some((id, w.tables.monster_catalog.get(id)?.swing_class)))
             .collect();
         eprintln!("    [party] foe swing classes {classes:?}");
+        let b = &w.battle;
+        for (i, a) in w.actors.iter().enumerate().take(b.attack.len()) {
+            let Some(id) = a.battle_monster_id else {
+                continue;
+            };
+            eprintln!(
+                "    [foe] seat {i} monster {id} agl {} atk {} udf/ldf {:?} spd {} int {} hp {} mp {}",
+                a.battle.agl,
+                b.attack[i],
+                b.defense_split[i],
+                b.speed[i],
+                b.accuracy[i],
+                a.battle.hp,
+                a.battle.mp
+            );
+        }
     }
     let trace_hits = trace && std::env::var_os("LEGAIA_FGL_TRACE_HITS").is_some();
     let hp_all = |s: &NativeSession| -> Vec<u16> {

@@ -59,6 +59,7 @@ mod ropeway_gondola_walk_off_disc;
 mod scenarios;
 mod shop_slide_wide_layout_native;
 mod soak_harness;
+mod station_lift_gate_disc;
 mod tower_lift_arrival_disc;
 mod v0_1_playthrough;
 mod water_gate_issues;
