@@ -167,22 +167,14 @@ pub fn randomize_spell_costs(
         return Ok(0);
     };
 
-    // Randomizable population: named spells with a non-zero MP cost.
-    let names = legaia_game_tables::spell_names::SpellNameTable::from_scus(&scus);
-    let ids: Vec<usize> = (0..SPELL_COUNT)
-        .filter(|&id| {
-            let cost = table[id * RECORD_STRIDE + 3];
-            let named = names
-                .as_ref()
-                .and_then(|t| t.name(id as u8))
-                .is_some_and(|n| !n.is_empty());
-            cost > 0 && named
-        })
-        .collect();
-    let current: Vec<u8> = ids
-        .iter()
-        .map(|&id| table[id * RECORD_STRIDE + 3])
-        .collect();
+    // Randomizable population: named spells with a non-zero MP cost, the
+    // engine's run rules' population too (`SpellNameTable::costed_named`).
+    let Some(names) = legaia_game_tables::spell_names::SpellNameTable::from_scus(&scus) else {
+        return Ok(0);
+    };
+    let costed = names.costed_named();
+    let ids: Vec<usize> = costed.iter().map(|&(id, _)| usize::from(id)).collect();
+    let current: Vec<u8> = costed.iter().map(|&(_, mp)| mp).collect();
     let plan = crate::spell_cost::plan_costs(&current, seed, mode);
 
     let mut changed = 0usize;
@@ -281,25 +273,23 @@ pub fn randomize_equip_bonuses(
     };
 
     let all_rows: Vec<[u8; 8]> = table.rows().iter().map(|b| b.raw).collect();
-    let items = table.items_for_rows();
-    // Only rows an equippable item actually resolves to participate.
-    let participating: Vec<usize> = (0..all_rows.len())
-        .filter(|&i| !items[i].is_empty())
+    // Only rows an equippable item actually resolves to participate; the
+    // plan is the one the engine's run rules read (`legaia_randomizer::equipment`).
+    let used: Vec<bool> = table
+        .items_for_rows()
+        .iter()
+        .map(|i| !i.is_empty())
         .collect();
-    if participating.is_empty() {
-        return Ok(0);
-    }
-    let sub: Vec<[u8; 8]> = participating.iter().map(|&i| all_rows[i]).collect();
-    let planned = crate::equip_bonus::plan_bonus_shuffle(&sub, seed, mode);
-
-    let mut new_rows = all_rows.clone();
-    let mut changed = 0usize;
-    for (k, &i) in participating.iter().enumerate() {
-        if planned[k] != all_rows[i] {
-            new_rows[i] = planned[k];
-            changed += 1;
-        }
-    }
+    let what = legaia_randomizer::equipment::EquipRedeal {
+        bonuses: true,
+        owners: false,
+    };
+    let new_rows = legaia_randomizer::equipment::redeal_rows(&all_rows, &used, seed, mode, what);
+    let changed = new_rows
+        .iter()
+        .zip(&all_rows)
+        .filter(|(a, b)| a != b)
+        .count();
     if changed == 0 {
         return Ok(0);
     }
@@ -342,25 +332,23 @@ pub fn randomize_equip_masks(
     };
 
     let all_rows: Vec<[u8; 8]> = table.rows().iter().map(|b| b.raw).collect();
-    let items = table.items_for_rows();
-    // Only rows an equippable item actually resolves to participate.
-    let participating: Vec<usize> = (0..all_rows.len())
-        .filter(|&i| !items[i].is_empty())
+    // Only rows an equippable item actually resolves to participate; the
+    // plan is the one the engine's run rules read (`legaia_randomizer::equipment`).
+    let used: Vec<bool> = table
+        .items_for_rows()
+        .iter()
+        .map(|i| !i.is_empty())
         .collect();
-    if participating.is_empty() {
-        return Ok(0);
-    }
-    let sub: Vec<[u8; 8]> = participating.iter().map(|&i| all_rows[i]).collect();
-    let planned = crate::equip_mask::plan_mask_shuffle(&sub, seed, mode);
-
-    let mut new_rows = all_rows.clone();
-    let mut changed = 0usize;
-    for (k, &i) in participating.iter().enumerate() {
-        if planned[k] != all_rows[i] {
-            new_rows[i] = planned[k];
-            changed += 1;
-        }
-    }
+    let what = legaia_randomizer::equipment::EquipRedeal {
+        bonuses: false,
+        owners: true,
+    };
+    let new_rows = legaia_randomizer::equipment::redeal_rows(&all_rows, &used, seed, mode, what);
+    let changed = new_rows
+        .iter()
+        .zip(&all_rows)
+        .filter(|(a, b)| a != b)
+        .count();
     if changed == 0 {
         return Ok(0);
     }

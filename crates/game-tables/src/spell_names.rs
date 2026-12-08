@@ -345,6 +345,32 @@ impl SpellNameTable {
         self.entries.get(id as usize).map(|e| e.mp)
     }
 
+    /// Set spell `id`'s MP cost (a run rule's redealt cost); `false` past
+    /// the table.
+    pub fn set_mp(&mut self, id: u8, mp: u8) -> bool {
+        match self.entries.get_mut(id as usize) {
+            Some(e) => {
+                e.mp = mp;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The spells whose MP cost a randomizer moves, as `(id, cost)` in id
+    /// order: the named ones with a cost. An unnamed internal tier and a free
+    /// spell stay out, so neither ever gains a cost. The disc patcher's
+    /// population and the engine's run rules' both.
+    pub fn costed_named(&self) -> Vec<(u8, u8)> {
+        (0..self.entries.len().min(SPELL_COUNT))
+            .filter_map(|id| {
+                let e = &self.entries[id];
+                let named = e.name.as_deref().is_some_and(|n| !n.is_empty());
+                (named && e.mp > 0).then_some((id as u8, e.mp))
+            })
+            .collect()
+    }
+
     /// Info-window description for spell `id` (line breaks are `'\n'`), or
     /// `None` when the entry carries no description.
     pub fn desc(&self, id: u8) -> Option<&str> {
