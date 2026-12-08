@@ -364,6 +364,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
   </details>
   <h3 id="the-display-is-640-wide">The display is 640 wide</h3>
   <p>The machine&rsquo;s init sets the display to 640 wide (<code>FUN_8001DAF8(0x280)</code>), the rules pages switch it back to 320, and their fade out restores 640; each switch runs ahead of the frame&rsquo;s draws, so the 320-wide frames are exactly the two rules pages. In PSX mode both hosts draw that display: the native window&rsquo;s frame becomes <code>640 &times; 240</code>, shown at 4:3 with its pixels half as wide, and the play page&rsquo;s canvas takes the same backing store. The machine is emitted in the framebuffer&rsquo;s own pixels and every other layer of the frame is carried across to it. The default clean picture keeps the 320-wide stage. Retail&rsquo;s only other displays not 320 wide are the boot logos&rsquo; and the game-over screen&rsquo;s 640&times;480 interlaced mode.</p>
+  <p>The dot matrix&rsquo;s draw-mode packet (<code>FUN_80059010(p, 0, 0, 0x1D, 0)</code> in bucket 10) lowers the dither bit for every bucket under it, so the paytable board and the &ldquo;COIN&rdquo; label draw undithered; the port links both in one of the chrome&rsquo;s buckets, where a screen primitive draws with the dither down.</p>
 </section>
 
 <section class="doc-section" id="art" data-doc="art-pack-prot-1200">

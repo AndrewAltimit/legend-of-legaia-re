@@ -12,14 +12,6 @@
 # evidence = "what ties the pixels to the cause: an address, a packet, a docs section"
 
 [[cause]]
-id = "list-page-triangle-seat"
-kind = "engine-gap"
-method = "mask"
-what = "The Items and Equip lists' next-page triangle (ICO 0x28, the list kernel FUN_80032A44) stands two pixels left of retail's on the PCSX-Redux conc captures; the Magic list's lands on retail's."
-how = "Mask the triangle's 14 x 12 box at (306, 108); the blink gate and the bob are seated (LEGAIA_SEAT_PLAY_CLOCK, LEGAIA_SEAT_CURSOR_TIMERS)."
-evidence = "With the gate seated both frames draw the triangle: retail's left edge at x 310 on rows 110..117, the engine's at x 308 (pause_lists::list_page_arrow_seats on pause_list_node). Every differing pixel of the three stills is inside the box."
-
-[[cause]]
 id = "gouraud-quad-tie-row"
 kind = "engine-gap"
 method = "mask"
@@ -42,11 +34,3 @@ method = "mask"
 what = "The name entry's 3D figure, untextured Gouraud POLY_G3 / POLY_G4 packets (buckets 100..106), takes another 5-bit colour than retail at a few pixels each, most along the triangles' edges."
 how = "Mask the figure's box, (54, 18) 42 x 68."
 evidence = "name_input_ui's record-0 ordering table drawn under the console rule reproduces retail's frame to the pixel; each of the engine's differing pixels in the box is drawn last by one of those packets (G3 0x30 and G4 0x38, corner colours such as 0x385068 / 0x507090), and none is a texture."
-
-[[cause]]
-id = "slot-machine-hires"
-kind = "engine-gap"
-method = "mask"
-what = "The slot machine runs the display 640 wide (its init sets video mode 0x280) and the port draws it on the 320-wide native target, so a pixel whose two hi-res source pixels differ is a blend no 320-wide frame draws."
-how = "A computed region: the compared pixels whose VRAM pair (x * 2, x * 2 + 1) in the displayed rectangle holds two colours (the state's own VRAM, display origin y 4 or 244). Corrected by a 640 x 240 native target for this minigame."
-evidence = "The frame the comparison holds is the mean of each horizontal pair (Frame::from_vram_display_hires), which the state's VRAM reproduces to the pixel on all three stills; about 70% of each still's differing pixels lie where the pair differs."

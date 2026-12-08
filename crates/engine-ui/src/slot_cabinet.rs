@@ -42,10 +42,19 @@ pub const DIGITS_OT: u32 = 1;
 /// OT bucket of the "COIN" label. `FUN_801d2cc0` links at
 /// `DAT_801d379c` (3 after the first call), and the label is linked before
 /// the panel in the same bucket, so it draws over it.
-pub const LABEL_OT: u32 = 3;
-/// OT bucket of the info panel (same bucket as the label, linked after it, so
-/// drawn first - one deeper here).
-pub const PANEL_OT: u32 = 4;
+///
+/// Here the bucket is one of the chrome's (`screen_prim::CHROME_OT_BUCKETS`),
+/// which is how a screen primitive says it draws with the dither down: the
+/// dot matrix's draw-mode packet, `FUN_80059010(p, 0, 0, 0x1D, 0)` linked at
+/// bucket 10 after the dots (`0x801D0F44..0x801D0F70`), lowers the draw
+/// mode's dither bit ahead of every bucket under it, and the `POLY_GT4`
+/// label and panel are drawn undithered. The order is kept: both stay in
+/// one bucket, the label linked first, over the digits' bucket.
+pub const LABEL_OT: u32 = 2;
+/// OT bucket of the info panel (the label's, linked after it, so drawn
+/// first).
+pub const PANEL_OT: u32 = LABEL_OT;
+const _: () = assert!(LABEL_OT < legaia_render_kernels::screen_prim::CHROME_OT_BUCKETS);
 /// First OT bucket of the depth-sorted 3D scene. Everything projected sits
 /// behind the dot matrix and the HUD.
 const SCENE_OT_BASE: u32 = 16;

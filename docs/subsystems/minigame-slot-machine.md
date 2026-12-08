@@ -809,6 +809,8 @@ The machine's init sets the display to 640 wide (`FUN_8001DAF8(0x280)` at `0x801
 
 In PSX mode both hosts draw that display (`minigame_hud::display_width`): the native window's frame target becomes `640 x 240` and is presented at 4:3, its pixels half as wide (`Renderer::set_screen_display_width`), and the play page's canvas takes the same backing store (`play_screen_display_width`). The builders emit the machine in the framebuffer's own pixels (`slot_cabinet_prims_at`, `slot_menu_prims_at`, `payline_screen_prims_at`), and `screen_layers::compose_screen_prims` carries every other layer of the frame, authored on the 320-wide stage, across to it. The default clean picture keeps the 320-wide stage, corners to the nearest even framebuffer column.
 
+The dot matrix's draw-mode packet, `FUN_80059010(p, 0, 0, 0x1D, 0)` linked in bucket 10 after the dots (`0x801D0F44..0x801D0F70`), lowers the draw mode's dither bit ahead of every bucket under it, so the `POLY_GT4` board and "COIN" label draw undithered. The port links both in one of the chrome's buckets (`screen_prim::CHROME_OT_BUCKETS`), the screen primitives' way of saying the dither is down, the label first so the board draws under it, as in retail's bucket `3`.
+
 Residuals:
 
 - The reel faces read other texel columns than the capture at a few places a row, and the paylines are one-pixel quads where retail draws GP0 `0x43` lines.
