@@ -5,7 +5,7 @@
 //! page's battle VRAM copy, and `play_battle_vram_take_dirty` is the page's
 //! cue to re-upload.
 //!
-//! Three rungs, each driven on the real play page (a forced encounter on
+//! Four rungs, each driven on the real play page (a forced encounter on
 //! `map01` after the new-game seed), each asserting on the bytes
 //! `play_battle_vram_bytes` hands the page:
 //!
@@ -14,6 +14,7 @@
 //! | 1 | face stamps | the animator registered members; 120 idle ticks (a clip with no active record on disc) raise no dirty edge; a clip whose tracks carry active records, staged through the world's own `+0x1DA` commit, raises one and the face-stamp region (the rects `FaceFrameTables` names for the members) differs from the entry image |
 //! | 2 | status CLUT | a Stone affliction armed through the world's tracker restages party CLUT row `481 + slot` grey - every entry equal to the shared kernel's `bgr555_to_grey` of the pristine entry |
 //! | 3 | effect CLUT | a queued stage byte copies sixteen entries of row 476 from the source column onto column 224 |
+//! | 4 | re-sent rows | a copy of the image patched with only the rows `play_battle_vram_take_rows` names at each dirty edge equals the whole image, and the rows are not the whole image |
 //!
 //! Skips + passes when `LEGAIA_DISC_BIN` is unset. CI runs without disc data.
 
@@ -251,6 +252,46 @@ fn rung3_effect_clut(rt: &mut LegaiaRuntime) -> Result<(), String> {
     Ok(())
 }
 
+fn rung4_rows_rebuild_the_image(rt: &mut LegaiaRuntime) -> Result<(), String> {
+    let _ = rt.play_battle_vram_take_dirty();
+    let _ = rt.play_battle_vram_take_rows();
+    let mut held = rt.play_battle_vram_bytes();
+    let tracked = rt.debug_battle_face_tracked_ids(0);
+    let id = *tracked.first().ok_or("no face-tracked clip")?;
+    rt.debug_stage_battle_anim(0, id as u8);
+    rt.debug_apply_battle_status(1, "Stone");
+    let (mut edges, mut widest) = (0u32, 0u32);
+    for n in 0..240 {
+        if n == 60 {
+            rt.debug_stage_battle_effect_clut(0xC0);
+        }
+        let _ = rt.tick_frame();
+        if !rt.play_battle_active() {
+            break;
+        }
+        if rt.play_battle_vram_take_dirty() {
+            let &[lo, hi] = rt.play_battle_vram_take_rows().as_slice() else {
+                return Err(format!("tick {n}: a dirty edge named no rows"));
+            };
+            edges += 1;
+            widest = widest.max(hi - lo);
+            let rows = rt.battle_vram_rows(lo, hi);
+            let at = lo as usize * VRAM_WIDTH * 2;
+            held[at..at + rows.len()].copy_from_slice(rows);
+        }
+        if held != rt.play_battle_vram_bytes() {
+            return Err(format!("tick {n}: the patched copy is not the image"));
+        }
+    }
+    eprintln!("[rows] {edges} edges, widest {widest} rows");
+    if edges < 2 || widest >= 512 {
+        return Err(format!(
+            "{edges} edges, widest {widest} rows: proves nothing"
+        ));
+    }
+    Ok(())
+}
+
 #[test]
 fn battle_vram_channel_ladder() {
     let Some(disc) = disc_bytes() else {
@@ -263,10 +304,11 @@ fn battle_vram_channel_ladder() {
 
     let mut fail: Option<(&str, String)> = None;
     type Rung = fn(&mut LegaiaRuntime) -> Result<(), String>;
-    let rungs: [(&str, Rung); 3] = [
+    let rungs: [(&str, Rung); 4] = [
         ("face-stamps", rung1_face_stamps),
         ("status-clut", rung2_status_clut),
         ("effect-clut", rung3_effect_clut),
+        ("re-sent-rows", rung4_rows_rebuild_the_image),
     ];
     for (name, rung) in rungs {
         match rung(&mut rt) {

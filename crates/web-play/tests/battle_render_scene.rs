@@ -88,6 +88,14 @@ fn battle_render_builds_backdrop_grid_actors_and_camera() {
         !rt.play_battle_ground_positions().is_empty(),
         "ground grid geometry"
     );
+    // The page fills the grid's colour stream with the one live colour, which
+    // holds only while the uploaded stream is one colour too.
+    let flat = rt.play_battle_ground_flat_rgba();
+    let one = flat[..4].to_vec();
+    assert!(
+        one[3] == 255 && flat.as_chunks::<4>().0.iter().all(|c| c[..] == one[..]),
+        "the ground grid's colour stream is one textured colour"
+    );
     let cue: serde_json::Value =
         serde_json::from_str(&rt.play_battle_ground_cue_json()).expect("cue json");
     assert!(

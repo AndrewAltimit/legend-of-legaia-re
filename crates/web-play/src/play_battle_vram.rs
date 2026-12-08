@@ -59,6 +59,9 @@ pub(crate) struct BattleVramChannel {
     /// Count of distinct battle VRAM images the channel has published (the
     /// entry image plus one per dirty edge). Monotonic within a page load.
     pub(crate) serial: u32,
+    /// The rows `[lo, hi)` the re-stamps behind the standing dirty edge
+    /// wrote: what the page's copy can differ in.
+    rows: Option<(usize, usize)>,
     /// The battle-render generation the channel last saw; the tick that
     /// first sees a new one is the entry tick, whose full upload the page
     /// already does on the generation edge.
@@ -87,9 +90,28 @@ impl BattleVramChannel {
         }
         self.dirty = true;
     }
+
+    /// Add a re-stamp's rows to the span the page re-reads.
+    fn widen_rows(&mut self, touched: Option<(usize, usize)>) {
+        self.rows = match (self.rows, touched) {
+            (Some((a, b)), Some((lo, hi))) => Some((a.min(lo), b.max(hi))),
+            (kept, new) => kept.or(new),
+        };
+    }
 }
 
 impl LegaiaRuntime {
+    /// Rows `[lo, hi)` of the battle VRAM image; empty outside a fight.
+    pub fn battle_vram_rows(&self, lo: u32, hi: u32) -> &[u8] {
+        let bytes = self
+            .battle_render
+            .as_ref()
+            .map_or(&[][..], |b| b.vram.as_bytes());
+        let row = psx_tim::VRAM_WIDTH * 2;
+        let end = (hi as usize * row).min(bytes.len());
+        &bytes[(lo as usize * row).min(end)..end]
+    }
+
     /// Run the per-tick battle VRAM re-stamps. Cheap no-op outside battle.
     ///
     /// Order matches the native `redraw.rs` battle branch: faces, then the
@@ -126,6 +148,7 @@ impl LegaiaRuntime {
             // this same frame; the entry-tick stamps are already in those
             // bytes, so a second upload of the identical image is waste.
             self.battle_vram.dirty = false;
+            self.battle_vram.rows = None;
         }
     }
 
@@ -154,8 +177,15 @@ impl LegaiaRuntime {
             &mut self.battle_hud.status_clut,
             self.battle_render.as_mut().map(|br| &mut br.vram),
         );
+        // Taken every tick: a tick that moved no texel (the neutral face set
+        // re-issued each frame) adds no row to the page's re-upload.
+        let touched = self
+            .battle_render
+            .as_mut()
+            .and_then(|br| br.vram.take_touched_rows());
         if dirty {
             self.battle_vram.mark_dirty();
+            self.battle_vram.widen_rows(touched);
         }
     }
 }
@@ -166,6 +196,25 @@ impl LegaiaRuntime {
     /// last re-uploaded them (re-read `play_battle_vram_bytes`).
     pub fn play_battle_vram_take_dirty(&mut self) -> bool {
         std::mem::take(&mut self.battle_vram.dirty)
+    }
+
+    /// `[lo, hi)`: the rows of the battle VRAM that can differ from the image
+    /// the page last read, for a page that holds that image
+    /// ([`Self::play_battle_vram_rows_view`]); empty when none can. Reading
+    /// starts the span over, so the page reads it at every dirty edge.
+    pub fn play_battle_vram_take_rows(&mut self) -> Vec<u32> {
+        match self.battle_vram.rows.take() {
+            Some((lo, hi)) => vec![lo as u32, hi as u32],
+            None => Vec::new(),
+        }
+    }
+
+    /// Rows `[lo, hi)` of `play_battle_vram_bytes`, whole rows of 2048 bytes,
+    /// as a view of the engine's own image: valid until the next call into
+    /// the engine, so the page hands it straight to GL.
+    pub fn play_battle_vram_rows_view(&self, lo: u32, hi: u32) -> js_sys::Uint8Array {
+        // SAFETY: as `field_vram_view`.
+        unsafe { js_sys::Uint8Array::view(self.battle_vram_rows(lo, hi)) }
     }
 
     /// Count of distinct battle VRAM images the channel has published this
