@@ -133,17 +133,17 @@ fn the_shop_root_window_matches() {
             );
             let hand = hands(&log)[0];
             // The hand is drawn as the primitive's 15-texel quad shows it
-            // (`cursor_prim_texel_span`): the body one pixel right of the
-            // call, texel column 0 on the call's own column.
+            // under the console's rule (`cursor_prim_texel_span`): columns
+            // `0..=8` on the call, `8..=14` nine pixels on.
             let seats: Vec<(i32, i32)> = port.sprites.iter().map(|s| (s.dst.0, s.dst.1)).collect();
             assert_eq!(
                 seats,
-                vec![(hand.x + 1, hand.y), (hand.x, hand.y)],
+                vec![(hand.x, hand.y), (hand.x + 9, hand.y)],
                 "{what}: the composed hand"
             );
             assert_eq!(
                 port.sprites.iter().map(|s| s.src.2).collect::<Vec<_>>(),
-                vec![15, 1],
+                vec![9, 7],
                 "{what}: the hand's texel span"
             );
             composed += 1;

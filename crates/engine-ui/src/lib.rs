@@ -120,37 +120,88 @@ pub struct TextDraw {
 pub type SpriteDraw = TextDraw;
 
 /// Split a one-to-one 16 x 16 draw of the cursor primitive `FUN_8002B994`
-/// into the texels retail's quad shows: `(texels 0..15 from x + 1, texel
-/// column 0 at x)`.
+/// into the texels retail's quad shows, as two draws.
 ///
 /// The primitive's `POLY_FT4` spans 16 pixels (`x` to `x + 0x10`) but only 15
 /// texels (`u0` to `u0 + 0xF`, `addiu v1,t0,0xf` at `0x8002BBF4`), while its
-/// `v` span is the full 16. The rasteriser steps `u` by 15/16 a pixel from
-/// `u0`, so pixel `0` samples texel `0` and pixel `i` (1..=15) texel `i - 1`:
-/// the sprite stands one pixel right of a one-to-one draw, its texel column
-/// `0` shows twice and its last column never shows (measured: the Items
-/// screen's hand on `menu_items_conc_retail` stands one pixel right of the
-/// one-to-one draw on every row). The hand's column `0` carries outline
-/// texels, so the second draw is not empty.
+/// `v` span is the full 16. The GPU steps `u` by 15/16 a pixel, so one texel
+/// shows twice and the last never shows. Which texel is the rasteriser's:
+///
+/// - the console starts the interpolator at `u0` plus one half and takes the
+///   integer part, so pixel `i` samples texel `(15 i + 8) / 16`: pixels `0..=8`
+///   texels `0..=8`, pixels `9..=15` texels `8..=14`, column `8` twice. The
+///   Mednafen captures show it (`menu_options_town`'s hand: its columns `0..=8`
+///   one-to-one, column `8` again beside them). The draws are `(texels 0..9 at
+///   x, texels 8..15 from x + 9)`;
+/// - PCSX-Redux's software GPU walks the flat quad from its left edge's `u`
+///   and truncates, so pixel `0` samples texel `0` and pixel `i` texel `i - 1`:
+///   the sprite stands one pixel right of a one-to-one draw and column `0`
+///   shows twice (the Items screen's hand on `menu_items_conc_retail`). The
+///   draws are `(texels 0..15 from x + 1, texel column 0 at x)`. The image
+///   child takes it under that emulator's capture rule
+///   ([`legaia_render_kernels::ui_tint::truncated_rows`]).
 ///
 /// A draw whose source is not 16 texels wide, or whose destination is not a
 /// whole multiple of it, comes back unchanged with no second draw.
 pub fn cursor_prim_texel_span(d: SpriteDraw) -> (SpriteDraw, Option<SpriteDraw>) {
+    cursor_prim_texel_span_by(d, legaia_render_kernels::ui_tint::truncated_rows())
+}
+
+/// [`cursor_prim_texel_span`] under the PCSX-Redux rule when `truncated`, the
+/// console's otherwise.
+pub fn cursor_prim_texel_span_by(
+    d: SpriteDraw,
+    truncated: bool,
+) -> (SpriteDraw, Option<SpriteDraw>) {
     if d.src.2 != 16 || d.dst.2 == 0 || !d.dst.2.is_multiple_of(16) {
         return (d, None);
     }
     let px = d.dst.2 / 16;
-    let body = SpriteDraw {
-        src: (d.src.0, d.src.1, 15, d.src.3),
-        dst: (d.dst.0 + px as i32, d.dst.1, d.dst.2 - px, d.dst.3),
+    // `(first texel, texels, first pixel)` of each draw.
+    let (a, b) = if truncated {
+        ((0, 15, 1), (0, 1, 0))
+    } else {
+        ((0, 9, 0), (8, 7, 9))
+    };
+    let part = |(t, n, at): (u32, u32, u32)| SpriteDraw {
+        src: (d.src.0 + t, d.src.1, n, d.src.3),
+        dst: (d.dst.0 + (at * px) as i32, d.dst.1, n * px, d.dst.3),
         ..d
     };
-    let edge = SpriteDraw {
-        src: (d.src.0, d.src.1, 1, d.src.3),
-        dst: (d.dst.0, d.dst.1, px, d.dst.3),
-        ..d
-    };
-    (body, Some(edge))
+    (part(a), Some(part(b)))
+}
+
+#[cfg(test)]
+mod cursor_span_tests {
+    use super::*;
+
+    /// Both rules show 15 texels over 16 pixels; the console doubles column
+    /// `8`, PCSX-Redux column `0`.
+    #[test]
+    fn each_rule_doubles_its_own_texel_column() {
+        let d = SpriteDraw {
+            dst: (10, 20, 32, 32),
+            src: (100, 50, 16, 16),
+            color: [1.0; 4],
+        };
+        let texel_at = |(a, b): (SpriteDraw, Option<SpriteDraw>), x: i32| {
+            [Some(a), b].into_iter().flatten().find_map(|p| {
+                let k = x - p.dst.0;
+                (0..p.dst.2 as i32)
+                    .contains(&k)
+                    .then(|| p.src.0 as i32 + k / 2 - 100)
+            })
+        };
+        let console: Vec<_> = (0..16)
+            .map(|i| texel_at(cursor_prim_texel_span_by(d, false), 10 + 2 * i))
+            .collect();
+        let pcsx: Vec<_> = (0..16)
+            .map(|i| texel_at(cursor_prim_texel_span_by(d, true), 10 + 2 * i))
+            .collect();
+        let want = |f: fn(i32) -> i32| (0..16).map(|i| Some(f(i))).collect::<Vec<_>>();
+        assert_eq!(console, want(|i| (15 * i + 8) / 16));
+        assert_eq!(pcsx, want(|i| (i - 1).max(0)));
+    }
 }
 
 /// [`cursor_prim_texel_span`] over the draws `marked` names in `sprites`,

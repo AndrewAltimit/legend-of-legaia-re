@@ -209,6 +209,12 @@ pub fn set_truncated_rows(on: bool) {
     TRUNCATED_ROWS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether [`set_truncated_rows`] is on: the window draws for a PCSX-Redux
+/// capture, whose software GPU truncates every interpolated value.
+pub fn truncated_rows() -> bool {
+    TRUNCATED_ROWS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Set while the window draws the 15-bit frame (PSX mode).
 static FILL_ROWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

@@ -829,8 +829,8 @@ mod tests {
     /// The hand cursor's call is the kernel's `WX - 6` on the packet-pinned
     /// row-0 `y = 45` and pitch: one Down press = 14 further, exactly the two
     /// captures. The capture's `x = 167` is that call one bob step (`-1`)
-    /// along. The quad's 15 texels put the body one pixel right of the call
-    /// and texel column 0 on the call's own column.
+    /// along. The quad's 15 texels, under the console's rule, put columns
+    /// `0..=8` on the call and `8..=14` nine pixels on.
     #[test]
     fn the_hand_cursor_sits_on_the_pinned_seat_and_pitch() {
         let r = rects();
@@ -843,11 +843,11 @@ mod tests {
             let (body, edge) = (sprites[n - 2], sprites[n - 1]);
             assert_eq!(
                 (body.src.0, body.src.1, body.src.2),
-                (r.cursor.0, r.cursor.1, 15)
+                (r.cursor.0, r.cursor.1, 9)
             );
-            assert_eq!((edge.src.0, edge.src.2), (r.cursor.0, 1));
-            assert_eq!(edge.dst.0 + 1, body.dst.0);
-            (call, (edge.dst.0, edge.dst.1))
+            assert_eq!((edge.src.0, edge.src.2), (r.cursor.0 + 8, 7));
+            assert_eq!(body.dst.0 + 9, edge.dst.0);
+            (call, (body.dst.0, body.dst.1))
         };
         assert_eq!(hand_at(0, (0, 0)), ((168, 45), (168, 45)));
         assert_eq!(hand_at(1, (0, 0)), ((168, 59), (168, 59)));
@@ -1097,7 +1097,8 @@ mod tests {
             sprites[..list.len()].iter().map(key).collect::<Vec<_>>(),
             list.iter().map(key).collect::<Vec<_>>()
         );
-        let hand = sprites.last().unwrap();
+        // The hand's two draws close the list; the first stands on the call.
+        let hand = sprites[sprites.len() - 2];
         assert_eq!(
             (hand.dst.0, hand.dst.1),
             (HAND_SEAT.0, HAND_SEAT.1 + ROW_PITCH)
