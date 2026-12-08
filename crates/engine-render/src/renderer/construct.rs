@@ -15,6 +15,8 @@ mod mesh;
 mod quad;
 mod scene;
 mod screen_overlay;
+#[cfg(test)]
+pub(crate) use screen_overlay::overlay_attributes;
 mod surface;
 mod text;
 

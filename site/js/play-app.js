@@ -82,7 +82,26 @@ in uvec2 a_cba_tsb;     /* GP0 CLUT base + texpage words */
 in vec4 a_color;        /* textured: /128 factor. flat: /255 colour. */
 in uint a_flags;        /* bit 0 = textured, bit 1 = depth-tested */
 in float a_depth;       /* scene depth, read only with flags bit 1 */
+/* The quad's own packet (screen_prim::QuadPacket), PSX rasterisation on the
+ * native canvas only: corners in whole stage pixels, their texels and colour
+ * bytes by channel. a_pkt_n is 0 without one. */
+in ivec4 a_pkt_x;
+in ivec4 a_pkt_y;
+in uvec4 a_pkt_u;
+in uvec4 a_pkt_v;
+in uvec4 a_pkt_r;
+in uvec4 a_pkt_g;
+in uvec4 a_pkt_b;
+in uint a_pkt_n;
 
+flat out ivec4 v_pkt_x;
+flat out ivec4 v_pkt_y;
+flat out uvec4 v_pkt_u;
+flat out uvec4 v_pkt_v;
+flat out uvec4 v_pkt_r;
+flat out uvec4 v_pkt_g;
+flat out uvec4 v_pkt_b;
+flat out uint v_pkt_n;
 out vec2 v_uv;
 flat out uvec2 v_cba_tsb;
 out vec4 v_color;
@@ -105,6 +124,14 @@ void main() {
   v_cba_tsb = a_cba_tsb;
   v_color = a_color;
   v_flags = a_flags;
+  v_pkt_x = a_pkt_x;
+  v_pkt_y = a_pkt_y;
+  v_pkt_u = a_pkt_u;
+  v_pkt_v = a_pkt_v;
+  v_pkt_r = a_pkt_r;
+  v_pkt_g = a_pkt_g;
+  v_pkt_b = a_pkt_b;
+  v_pkt_n = a_pkt_n;
   /* A depth-tested quad (the overworld markers) carries the shared
    * view-projection's clip z / w - the value the 3D pass's gl_Position
    * produces for the same world point - so it hides behind nearer terrain.
@@ -137,6 +164,14 @@ uniform usampler2D u_vram;
 in vec2 v_uv;
 flat in uvec2 v_cba_tsb;
 in vec4 v_color;
+flat in ivec4 v_pkt_x;
+flat in ivec4 v_pkt_y;
+flat in uvec4 v_pkt_u;
+flat in uvec4 v_pkt_v;
+flat in uvec4 v_pkt_r;
+flat in uvec4 v_pkt_g;
+flat in uvec4 v_pkt_b;
+flat in uint v_pkt_n;
 flat in uint v_flags;
 in float v_log_depth;
 
@@ -157,6 +192,54 @@ uniform int u_stp_pass;
  * native renderer's clip position, and gl_FragCoord counts from the bottom. */
 uniform float u_fb_h;
 uniform float u_flip_y;
+
+/* The fragment's texel and colour: the host's own values, or the GPU's off
+ * the quad's packet (gpuFragment). */
+vec2 g_uv;
+vec4 g_color;
+
+/* The console's interpolator on one packet channel - engine-render's
+ * gpu_interp: both gradients in q12, truncated, stepped from the corner the
+ * GPU starts at off its value plus one half. */
+int packetInterp(ivec3 x, ivec3 y, ivec3 a, ivec2 p) {
+  int den = (x.y - x.x) * (y.z - y.y) - (x.z - x.y) * (y.y - y.x);
+  int k = 0;
+  if (x.y <= x.x) k = x.z <= x.y ? 2 : 1;
+  else if (x.z < x.x) k = 2;
+  if (den == 0) return a[k];
+  int gx = ((a.y - a.x) * (y.z - y.y) - (a.z - a.y) * (y.y - y.x)) * 4096 / den;
+  int gy = ((x.y - x.x) * (a.z - a.y) - (x.z - x.y) * (a.y - a.x)) * 4096 / den;
+  return (a[k] * 4096 + 2048 + gx * (p.x - x[k]) + gy * (p.y - y[k])) >> 12;
+}
+
+/* engine-render's gpu_fragment, its console arm. */
+void gpuFragment() {
+  g_uv = v_uv;
+  g_color = v_color;
+  if (v_pkt_n != 4u) return;
+  ivec2 p = ivec2(int(gl_FragCoord.x),
+                  int(u_flip_y < 0.0 ? gl_FragCoord.y : u_fb_h - gl_FragCoord.y));
+  ivec2 e = ivec2(v_pkt_x.z - v_pkt_x.y, v_pkt_y.z - v_pkt_y.y);
+  int here = e.x * (p.y - v_pkt_y.y) - e.y * (p.x - v_pkt_x.y);
+  int apex = e.x * (v_pkt_y.x - v_pkt_y.y) - e.y * (v_pkt_x.x - v_pkt_x.y);
+  int far = e.x * (v_pkt_y.w - v_pkt_y.y) - e.y * (v_pkt_x.w - v_pkt_x.y);
+  bool second = (here != 0 && apex != 0 && (here < 0) != (apex < 0)) || (apex == 0 && far != 0);
+  ivec3 x = second ? v_pkt_x.yzw : v_pkt_x.xyz;
+  ivec3 y = second ? v_pkt_y.yzw : v_pkt_y.xyz;
+  bool textured = (v_flags & 1u) != 0u;
+  if (textured) {
+    ivec4 u4 = ivec4(v_pkt_u), v4 = ivec4(v_pkt_v);
+    g_uv = vec2(float(packetInterp(x, y, second ? u4.yzw : u4.xyz, p) & 255),
+                float(packetInterp(x, y, second ? v4.yzw : v4.xyz, p) & 255)) + 0.5;
+  }
+  if ((v_flags & 4u) != 0u) {
+    ivec4 r = ivec4(v_pkt_r), g = ivec4(v_pkt_g), b = ivec4(v_pkt_b);
+    ivec3 c = ivec3(packetInterp(x, y, second ? r.yzw : r.xyz, p),
+                    packetInterp(x, y, second ? g.yzw : g.xyz, p),
+                    packetInterp(x, y, second ? b.yzw : b.xyz, p));
+    g_color = vec4(vec3(clamp(c, 0, 255)) / (textured ? 128.0 : 255.0), v_color.a);
+  }
+}
 
 vec4 bgr555_to_rgba(uint c) {
   float r = float(c & 31u) / 31.0;
@@ -223,11 +306,11 @@ bool polyDithered() {
  * textured one's modulated texel (t5 * c8) >> 4) through the 4x4 offset and
  * the cut to 5 bits. */
 vec3 dithered5() {
-  vec3 m = floor(clamp(v_color.rgb, 0.0, 1.0) * 255.0 + 0.5);
+  vec3 m = floor(clamp(g_color.rgb, 0.0, 1.0) * 255.0 + 0.5);
   if ((v_flags & 1u) != 0u) {
-    uint word = fetch_vram_word(v_uv, v_cba_tsb.x, v_cba_tsb.y);
+    uint word = fetch_vram_word(g_uv, v_cba_tsb.x, v_cba_tsb.y);
     vec3 t5 = round(bgr555_to_rgba(word).rgb * 31.0);
-    vec3 c8 = floor(clamp(v_color.rgb, vec3(0.0), vec3(255.0 / 128.0)) * 128.0 + 0.5);
+    vec3 c8 = floor(clamp(g_color.rgb, vec3(0.0), vec3(255.0 / 128.0)) * 128.0 + 0.5);
     m = min(floor(t5 * c8 / 16.0), vec3(255.0));
   }
   float dm[16] = float[16](${PSX_DITHER_MATRIX.map(glslFloat).join(', ')});
@@ -244,18 +327,19 @@ vec4 opaqueOut(vec4 c) {
 }
 
 void main() {
+  gpuFragment();
   gl_FragDepth = (u_log_depth.x > 0.5 && (v_flags & 2u) != 0u)
     ? v_log_depth : gl_FragCoord.z;
   if ((v_flags & 1u) != 0u) {
-    uint word = fetch_vram_word(v_uv, v_cba_tsb.x, v_cba_tsb.y);
+    uint word = fetch_vram_word(g_uv, v_cba_tsb.x, v_cba_tsb.y);
     if (word == 0u) discard;
     bool stp = (word & 0x8000u) != 0u;
     if ((u_stp_pass == 1 && stp) || (u_stp_pass == 2 && !stp)) discard;
     vec4 texel = bgr555_to_rgba(word);
-    o_color = vec4(psxTextureBlend(texel.rgb, v_color.rgb), v_color.a * texel.a);
+    o_color = vec4(psxTextureBlend(texel.rgb, g_color.rgb), g_color.a * texel.a);
   } else {
     if (u_stp_pass == 1) discard;
-    o_color = v_color;
+    o_color = g_color;
   }
   /* The blend half in PSX mode writes its mode's term of the GPU's 5-bit
    * result (engine-render's psx_blend, "The GPU's 5-bit arithmetic"). */
@@ -317,6 +401,42 @@ void main() {
   const SCREEN_VERTEX_OFF_COLOR = 24;
   const SCREEN_VERTEX_OFF_FLAGS = 40;
   const SCREEN_VERTEX_OFF_DEPTH = 44;
+  /* Byte layout of `screen_prim::QuadPacket`: x and y at 0 and 8 (4 x i16), u,
+   * v, r, g, b from 16 (4 x u8 each), n at 36. */
+  const QUAD_PACKET_STRIDE = 40;
+
+  /* Each vertex's quad packet (`screen_prim::quad_packet`) off a stream the
+   * native canvas's moves are already on (`PlayView._psxScreenVertices`). */
+  function quadPackets(vertexBytes) {
+    const vb = (vertexBytes.byteOffset & 3) ? vertexBytes.slice() : vertexBytes;
+    const f = new Float32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
+    const w = new Uint32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
+    const S = SCREEN_VERTEX_STRIDE >> 2;
+    const quads = Math.floor(f.length / (S * 4));
+    const out = new ArrayBuffer(Math.floor(f.length / S) * QUAD_PACKET_STRIDE);
+    const i16 = new Int16Array(out), u8 = new Uint8Array(out), u32 = new Uint32Array(out);
+    const byte = (v) => Math.min(255, Math.max(0, Math.round(v)));
+    for (let q = 0; q < quads; q++) {
+      const at = q * 4 * S, to = q * 4 * QUAD_PACKET_STRIDE;
+      const textured = (w[at + 10] & 1) !== 0;
+      let whole = true;
+      for (let c = 0; c < 4; c++) {
+        const o = at + c * S;
+        const x = (f[o] + 1) * 160 - 0.5, y = (1 - f[o + 1]) * 120 - 0.5;
+        if (Math.abs(x - Math.round(x)) > 0.01 || Math.abs(y - Math.round(y)) > 0.01) { whole = false; break; }
+        i16[(to >> 1) + c] = Math.round(x);
+        i16[(to >> 1) + 4 + c] = Math.round(y);
+        if (textured) {
+          u8[to + 16 + c] = f[o + 2];
+          u8[to + 20 + c] = f[o + 3];
+        }
+        for (let k = 0; k < 3; k++) u8[to + 24 + k * 4 + c] = byte(f[o + 6 + k] * (textured ? 128 : 255));
+      }
+      u32[(to >> 2) + 9] = whole ? 4 : 0;
+      for (let c = 1; c < 4; c++) u8.copyWithin(to + c * QUAD_PACKET_STRIDE, to, to + QUAD_PACKET_STRIDE);
+    }
+    return u8;
+  }
 
   /* Whether two staged quads (two triangles each, `[x, y]` x 6) share
    * interior: some pair of their triangles with no separating edge normal,
@@ -424,6 +544,18 @@ void main() {
       bindF('a_color', 4, SCREEN_VERTEX_OFF_COLOR);
       bindI('a_flags', 1, SCREEN_VERTEX_OFF_FLAGS);
       bindF('a_depth', 1, SCREEN_VERTEX_OFF_DEPTH);
+      this.packetVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
+      this.packetLocs = [
+        ['a_pkt_x', 4, gl.SHORT, 0], ['a_pkt_y', 4, gl.SHORT, 8],
+        ['a_pkt_u', 4, gl.UNSIGNED_BYTE, 16], ['a_pkt_v', 4, gl.UNSIGNED_BYTE, 20],
+        ['a_pkt_r', 4, gl.UNSIGNED_BYTE, 24], ['a_pkt_g', 4, gl.UNSIGNED_BYTE, 28],
+        ['a_pkt_b', 4, gl.UNSIGNED_BYTE, 32], ['a_pkt_n', 1, gl.UNSIGNED_INT, 36],
+      ].map(([name, size, type, off]) => {
+        const l = gl.getAttribLocation(this.program, name);
+        if (l >= 0) gl.vertexAttribIPointer(l, size, type, QUAD_PACKET_STRIDE, off);
+        return [l, type];
+      }).filter(([l]) => l >= 0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
       gl.bindVertexArray(null);
     }
@@ -438,6 +570,14 @@ void main() {
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, vertexBytes, gl.STREAM_DRAW);
+      if (this.psxNative) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, quadPackets(vertexBytes), gl.STREAM_DRAW);
+      }
+      for (const [l] of this.packetLocs) {
+        if (this.psxNative) gl.enableVertexAttribArray(l);
+        else gl.disableVertexAttribArray(l);
+      }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
       /* As much again past the indices, for the merged runs `_mergeRuns`
        * gathers out of order. */
@@ -474,6 +614,14 @@ void main() {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.texture || this.renderer.tex);
       gl.uniform1i(this.locVram, 0);
+      if (!this.psxNative) {
+        /* A disabled array reads the context's constant, whose type has to be
+         * the attribute's: no packet. */
+        for (const [l, type] of this.packetLocs) {
+          if (type === gl.SHORT) gl.vertexAttribI4i(l, 0, 0, 0, 0);
+          else gl.vertexAttribI4ui(l, 0, 0, 0, 0);
+        }
+      }
       if (this.locFbH) gl.uniform1f(this.locFbH, gl.drawingBufferHeight);
       /* A corner on the GPU's sample point puts an edge exactly through
        * pixel centres, and the rasteriser's fill rule decides who gets them.
@@ -691,6 +839,7 @@ void main() {
       if (this.layerTex) gl.deleteTexture(this.layerTex);
       gl.deleteVertexArray(this.vao);
       gl.deleteBuffer(this.vbo);
+      gl.deleteBuffer(this.packetVbo);
       gl.deleteBuffer(this.ibo);
     }
   }

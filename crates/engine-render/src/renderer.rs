@@ -14,6 +14,8 @@ use wgpu::util::DeviceExt;
 pub mod bloom;
 mod buffer_pool;
 mod construct;
+#[cfg(test)]
+pub(crate) use construct::overlay_attributes;
 mod depth;
 pub mod display_filter;
 #[cfg(feature = "dlss")]
@@ -23,6 +25,8 @@ mod letterbox;
 mod native_target;
 pub mod post_fx;
 mod render;
+#[cfg(test)]
+pub(crate) use render::{OVERLAY_VERTEX_STRIDE, overlay_vertices};
 pub mod ssao;
 mod state;
 pub mod temporal_aa;

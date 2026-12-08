@@ -169,11 +169,6 @@ fn psx_native_centre(clip: vec4<f32>, vp_w: f32, vp_h: f32) -> vec4<f32> {
     return vec4<f32>(clip.x + clip.w / vp_w, clip.y - clip.w / vp_h, clip.z, clip.w);
 }
 
-// How far short of a whole stage pixel the PCSX-Redux span sample sits
-// (`psx_native_centre_rule`), in stage pixels: far below any edge's
-// fixed-point step and far above the float error of a snapped corner.
-const PCSX_SPAN_EPS: f32 = 1.0 / 256.0;
-
 // `psx_native_centre` under the native target's texel rule `z`
 // (`psx_params.z`). On `z > 2.5` - the PCSX-Redux instrument, scoring a frame
 // against that emulator's captures - a row covers what its software GPU's
@@ -352,22 +347,6 @@ fn psx_write5(rgb: vec3<f32>, frag: vec2<f32>, z: f32, w: f32) -> vec3<f32> {
         return psx_floor5(rgb);
     }
     return psx_dither(rgb, frag, w);
-}
-
-// The packet colour a pixel's arithmetic reads, in whole bytes. The GPU's
-// colour interpolators start from the vertex value plus one half, as its UV
-// interpolators do, and the pixel takes the integer part: the interpolated
-// byte rounded. PCSX-Redux's software GPU (`z > 2.5`) starts from the vertex
-// value itself and truncates (`cR1 >> 16`). Identity off PSX mode, and on a
-// flat packet, whose colour is whole already.
-// `PSX_COLOUR_TIE` settles a value the interpolation should land on exactly.
-const PSX_COLOUR_TIE: f32 = 0.00390625;
-fn psx_packet_colour(c: vec3<f32>, z: f32) -> vec3<f32> {
-    if (z < 0.5) {
-        return c;
-    }
-    let bias = select(0.5, 0.0, z > 2.5);
-    return clamp(floor(c + vec3<f32>(bias + PSX_COLOUR_TIE)), vec3<f32>(0.0), vec3<f32>(255.0));
 }
 
 fn psx_blend_foreground_pcsx(rgb: vec3<f32>, frag: vec2<f32>) -> vec3<f32> {

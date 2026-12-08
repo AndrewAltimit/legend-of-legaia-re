@@ -2,6 +2,7 @@
 //! scene viewport fill quad that shares its vertex format.
 
 use super::*;
+use crate::renderer::render::OVERLAY_VERTEX_STRIDE;
 
 /// The overlay pipelines and their quad buffers.
 pub(super) struct ScreenOverlayParts {
@@ -38,43 +39,9 @@ pub(super) fn build_screen_overlay(
             bind_group_layouts: &[Some(vram_bgl)],
             immediate_size: 0,
         });
-    // pos(Float32x2)@0 + uv(Float32x2)@8 + cba_tsb(Uint32x2)@16 +
-    // color(Float32x4)@24 + flags(Uint32)@40 + depth(Float32)@44 = 48
-    // bytes (matches `screen_overlay::ScreenVertex`).
-    let screen_overlay_attributes = [
-        wgpu::VertexAttribute {
-            offset: 0,
-            shader_location: 0,
-            format: wgpu::VertexFormat::Float32x2,
-        },
-        wgpu::VertexAttribute {
-            offset: 8,
-            shader_location: 1,
-            format: wgpu::VertexFormat::Float32x2,
-        },
-        wgpu::VertexAttribute {
-            offset: 16,
-            shader_location: 2,
-            format: wgpu::VertexFormat::Uint32x2,
-        },
-        wgpu::VertexAttribute {
-            offset: 24,
-            shader_location: 3,
-            format: wgpu::VertexFormat::Float32x4,
-        },
-        wgpu::VertexAttribute {
-            offset: 40,
-            shader_location: 4,
-            format: wgpu::VertexFormat::Uint32,
-        },
-        wgpu::VertexAttribute {
-            offset: legaia_render_kernels::screen_prim::SCREEN_VERTEX_OFF_DEPTH,
-            shader_location: 5,
-            format: wgpu::VertexFormat::Float32,
-        },
-    ];
+    let screen_overlay_attributes = overlay_attributes();
     let screen_overlay_vertex_layout = wgpu::VertexBufferLayout {
-        array_stride: legaia_render_kernels::screen_prim::SCREEN_VERTEX_STRIDE,
+        array_stride: OVERLAY_VERTEX_STRIDE,
         step_mode: wgpu::VertexStepMode::Vertex,
         attributes: &screen_overlay_attributes,
     };
@@ -131,9 +98,7 @@ pub(super) fn build_screen_overlay(
     let initial_overlay_quads: u32 = 32;
     let screen_overlay_vbuf = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("screen overlay vertex buffer"),
-        size: (initial_overlay_quads as u64)
-            * 4
-            * legaia_render_kernels::screen_prim::SCREEN_VERTEX_STRIDE,
+        size: (initial_overlay_quads as u64) * 4 * OVERLAY_VERTEX_STRIDE,
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -157,7 +122,7 @@ pub(super) fn build_screen_overlay(
 pub(super) fn build_viewport_fill(device: &wgpu::Device) -> (wgpu::Buffer, wgpu::Buffer) {
     let viewport_fill_vbuf = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("scene viewport fill vertex buffer"),
-        size: 4 * legaia_render_kernels::screen_prim::SCREEN_VERTEX_STRIDE,
+        size: 4 * OVERLAY_VERTEX_STRIDE,
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -168,4 +133,57 @@ pub(super) fn build_viewport_fill(device: &wgpu::Device) -> (wgpu::Buffer, wgpu:
         mapped_at_creation: false,
     });
     (viewport_fill_vbuf, viewport_fill_ibuf)
+}
+
+/// The overlay pipelines' vertex attributes over [`OVERLAY_VERTEX_STRIDE`].
+pub(crate) fn overlay_attributes() -> [wgpu::VertexAttribute; 14] {
+    // pos(Float32x2)@0 + uv(Float32x2)@8 + cba_tsb(Uint32x2)@16 +
+    // color(Float32x4)@24 + flags(Uint32)@40 + depth(Float32)@44 = 48
+    // bytes (matches `screen_overlay::ScreenVertex`), then the quad's packet
+    // (`screen_prim::QuadPacket`): x, y (Sint16x4), u, v, r, g, b (Uint8x4), n.
+    let packet = |offset, shader_location, format| wgpu::VertexAttribute {
+        offset: legaia_render_kernels::screen_prim::SCREEN_VERTEX_STRIDE + offset,
+        shader_location,
+        format,
+    };
+    [
+        wgpu::VertexAttribute {
+            offset: 0,
+            shader_location: 0,
+            format: wgpu::VertexFormat::Float32x2,
+        },
+        wgpu::VertexAttribute {
+            offset: 8,
+            shader_location: 1,
+            format: wgpu::VertexFormat::Float32x2,
+        },
+        wgpu::VertexAttribute {
+            offset: 16,
+            shader_location: 2,
+            format: wgpu::VertexFormat::Uint32x2,
+        },
+        wgpu::VertexAttribute {
+            offset: 24,
+            shader_location: 3,
+            format: wgpu::VertexFormat::Float32x4,
+        },
+        wgpu::VertexAttribute {
+            offset: 40,
+            shader_location: 4,
+            format: wgpu::VertexFormat::Uint32,
+        },
+        wgpu::VertexAttribute {
+            offset: legaia_render_kernels::screen_prim::SCREEN_VERTEX_OFF_DEPTH,
+            shader_location: 5,
+            format: wgpu::VertexFormat::Float32,
+        },
+        packet(0, 6, wgpu::VertexFormat::Sint16x4),
+        packet(8, 7, wgpu::VertexFormat::Sint16x4),
+        packet(16, 8, wgpu::VertexFormat::Uint8x4),
+        packet(20, 9, wgpu::VertexFormat::Uint8x4),
+        packet(24, 10, wgpu::VertexFormat::Uint8x4),
+        packet(28, 11, wgpu::VertexFormat::Uint8x4),
+        packet(32, 12, wgpu::VertexFormat::Uint8x4),
+        packet(36, 13, wgpu::VertexFormat::Uint32),
+    ]
 }

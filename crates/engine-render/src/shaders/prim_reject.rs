@@ -566,6 +566,30 @@ fn gte_place_prim(
 // Where a rejected primitive's corners go: one point outside the clip
 // volume, so the triangle has no area and is clipped.
 const PRIM_REJECTED_CLIP: vec4<f32> = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+
+// Whether the depth cue runs on the packet's corner colours, as retail's
+// `DPCS` does before the GPU interpolates them: every cued PSX-mode draw
+// but the palette-law ones, which cue the pixel.
+fn cue_at_vertex() -> bool {
+    return u.psx_params.z >= 0.5 && u.palette.w <= 0.5
+        && (u.depth_cue.a > 0.0 || u.cue_ramp.w > 0.0);
+}
+
+// The corner's `IR0`: the draw's one value, or its view-depth ramp at the
+// corner's own floored `SZ` (the battle ground grid's `SZ >> 2`,
+// `battle_ground_grid::grid_ir0_raw`), in whole 4096ths as `mtc2` loads it.
+fn vertex_ir0(v: vec3<f32>) -> f32 {
+    if (u.cue_ramp.w <= 0.0) {
+        return u.depth_cue.a;
+    }
+    let p = gte_sat_params();
+    var z = (u.mvp * vec4<f32>(v, 1.0)).w;
+    if (p.x > 0.0 && p.y > 0.0) {
+        z = gte_eye_point(v, false).z / p.x;
+    }
+    let ir0 = clamp((z - u.cue_ramp.x) * u.cue_ramp.y, 0.0, 1.0) * u.cue_ramp.z;
+    return floor(ir0 * 4096.0 + 0.02) / 4096.0;
+}
 "#;
 
 #[cfg(test)]

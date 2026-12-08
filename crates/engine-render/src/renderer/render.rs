@@ -5,6 +5,9 @@ use super::*;
 
 mod capture;
 mod overlay_staging;
+pub(crate) use overlay_staging::OVERLAY_VERTEX_STRIDE;
+#[cfg(test)]
+pub(crate) use overlay_staging::overlay_vertices;
 mod scene_staging;
 
 pub use capture::*;

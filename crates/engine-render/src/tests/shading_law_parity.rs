@@ -688,9 +688,9 @@ fn run_page(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
         .insert("v_prim_bary".into(), (vec![0.0; 4], vec![0.0; 4]));
     m.gradients
         .insert("v_flat_rgba".into(), (vec![0.0; 4], vec![0.0; 4]));
-    // Both vertex stages run a PSX-mode draw's cue on its textured corners
+    // Both vertex stages run a PSX-mode draw's cue on its corners
     // (`cue_at_vertex`), and hand the fragment stage the cued colour.
-    let cued = scene.psx && scene.palette[3] <= 0.5 && scene.ramp.is_some() && frag.tex.is_some();
+    let cued = scene.psx && scene.palette[3] <= 0.5 && scene.ramp.is_some();
     m.set_global("v_cued", Val::I(vec![i32::from(cued)]));
     m.set_global("v_prim_n", Val::I(vec![0]));
     m.set_global("v_corner_x", Val::f(&[0.0; 4]));

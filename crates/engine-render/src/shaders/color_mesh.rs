@@ -132,6 +132,16 @@ fn vs_main(
     }
     out.world_pos = position;
     out.color = color;
+    if cue_at_vertex() {
+        // `DPCS` runs on the fill's corner words, as on a textured packet's,
+        // and the GPU interpolates the results.
+        out.color = vec4<f32>(
+            psx_fill_cue_gte(
+                apply_grade(color.rgb, u.grade), u.depth_cue.rgb, vertex_ir0(position),
+            ),
+            color.a,
+        );
+    }
     out.blend = blend;
     let p4 = vec4<f32>(position, 1.0);
     out.world_w = vec3<f32>(dot(u.model_r0, p4), dot(u.model_r1, p4), dot(u.model_r2, p4));
@@ -234,15 +244,15 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     if palette_on {
         graded = enhanced * u.palette.rgb;
         ir0 = u.depth_cue.a;
+    } else if cue_at_vertex() {
+        // The corners carry the cue already.
+        graded = enhanced;
+        ir0 = 0.0;
     } else {
         graded = apply_grade(enhanced, u.grade);
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
     }
-    var cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
-    // A PSX-mode fill cues at the GTE's precision (`psx_fill_cue_gte`).
-    if u.psx_params.z >= 0.5 && ir0 > 0.0 && !palette_on {
-        cued = psx_fill_cue_gte(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
-    }
+    let cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
     let rgb = psx_write5(
         fill_bytes(cued), in.clip_pos.xy, u.psx_params.z, fill_dither(color_w.rgb, in.blend),
     );
@@ -311,15 +321,15 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     if palette_on {
         graded = enhanced * u.palette.rgb;
         ir0 = u.depth_cue.a;
+    } else if cue_at_vertex() {
+        // The corners carry the cue already.
+        graded = enhanced;
+        ir0 = 0.0;
     } else {
         graded = apply_grade(enhanced, u.grade);
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
     }
-    var cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
-    // A PSX-mode fill cues at the GTE's precision (`psx_fill_cue_gte`).
-    if u.psx_params.z >= 0.5 && ir0 > 0.0 && !palette_on {
-        cued = psx_fill_cue_gte(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
-    }
+    let cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
     // Off PSX mode the blend state finishes the equation with the mode's
     // factor (`psx_blend::src_shader_scale`), saturated first (see the
     // VRAM-mesh blend pass).

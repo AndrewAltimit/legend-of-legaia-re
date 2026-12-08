@@ -906,6 +906,62 @@ pub struct ScreenVertex {
     pub depth: f32,
 }
 
+/// One quad's packet as its four corners share it, for PSX mode on the native
+/// target: the fragment runs the GPU's integer interpolation over it, where the
+/// host's float varyings land a hair either side of a texel or colour step the
+/// packet puts exactly on a pixel. A cast backdrop drawn as one-line strips
+/// at one texel a pixel read whole rows a texel off that way.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct QuadPacket {
+    /// Screen columns and rows, whole stage pixels, packet order.
+    pub x: [i16; 4],
+    pub y: [i16; 4],
+    pub u: [u8; 4],
+    pub v: [u8; 4],
+    /// The corner colour bytes, by channel.
+    pub r: [u8; 4],
+    pub g: [u8; 4],
+    pub b: [u8; 4],
+    /// `4` for a whole packet, `0` for a quad with none (a corner the
+    /// widened view put between pixels): the host's interpolation stands.
+    pub n: u32,
+}
+
+/// Byte stride of a [`QuadPacket`].
+pub const QUAD_PACKET_STRIDE: u64 = std::mem::size_of::<QuadPacket>() as u64;
+
+/// The packet of one built quad (four vertices in packet order, ahead of any
+/// host's pixel-centre move) on a `w x h` stage.
+pub fn quad_packet(quad: &[ScreenVertex], w: u32, h: u32) -> QuadPacket {
+    let mut out = QuadPacket::default();
+    let [a, b, c, d] = quad else {
+        return out;
+    };
+    let one = if a.flags & FLAG_TEXTURED != 0 {
+        128.0
+    } else {
+        255.0
+    };
+    for (i, q) in [a, b, c, d].into_iter().enumerate() {
+        let x = (q.pos[0] + 1.0) * 0.5 * w as f32;
+        let y = (1.0 - q.pos[1]) * 0.5 * h as f32;
+        if (x - x.round()).abs() > 0.01 || (y - y.round()).abs() > 0.01 {
+            return QuadPacket::default();
+        }
+        out.x[i] = x.round() as i16;
+        out.y[i] = y.round() as i16;
+        out.u[i] = q.uv[0] as u8;
+        out.v[i] = q.uv[1] as u8;
+        let byte = |c: f32| (c * one).round().clamp(0.0, 255.0) as u8;
+        out.r[i] = byte(q.color[0]);
+        out.g[i] = byte(q.color[1]);
+        out.b[i] = byte(q.color[2]);
+    }
+    out.n = 4;
+    out
+}
+
 /// Byte stride of [`ScreenVertex`] in a host vertex buffer.
 pub const SCREEN_VERTEX_STRIDE: u64 = std::mem::size_of::<ScreenVertex>() as u64;
 

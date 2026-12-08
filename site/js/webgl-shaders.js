@@ -992,10 +992,11 @@ void main() {
    * unless the draw links at its primitive's mean (primMeanW). */
   /* The depth cue on the packet's corner colour, as DPCS runs it before the
    * GPU interpolates: engine-render's cue_at_vertex / vertex_ir0. A ramp reads
-   * the corner's own floored SZ (the battle grid's SZ >> 2). Textured prims of
-   * a PSX-mode draw outside the palette law; the fragment stage cues the rest. */
+   * the corner's own floored SZ (the battle grid's SZ >> 2). Every PSX-mode
+   * draw outside the palette law, textured or not; the fragment stage cues the
+   * rest. */
   v_cued = 0;
-  if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5 && flat_rgba.a >= 0.5) {
+  if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
     mat4 m = u_mvp * model;
     float z = (m * vec4(a_position, 1.0)).w;
     if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) z = gteEyePoint(m, a_position, false).z / u_gte_sat.x;
@@ -2071,10 +2072,10 @@ void main() {
       emit(vec4(semi_out(psx_write5(flat_lit * u_palette.rgb, fill_dithers)), 1.0));
       return;
     }
-    flat_lit = grade_near(flat_lit);
+    if (v_cued == 0) flat_lit = grade_near(flat_lit);
     /* An untextured prim's colour is shading arithmetic in both passes, so
      * it dithers in both (native COLOR_MESH fs_main and blend_pass_color). */
-    float flat_ir0 = cue_ir0(v_view_z);
+    float flat_ir0 = v_cued != 0 ? 0.0 : cue_ir0(v_view_z);
     vec3 flat_cued = mix(flat_lit, dyn_far(u_cue_far), flat_ir0);
     if (u_psx.z >= 0.5 && flat_ir0 > 0.0) {
       /* The GTE's own precision, twin of engine-render's psx_fill_cue_gte. */
