@@ -196,6 +196,8 @@ MIRRORS = [
      "site/_content/guides/making-expansion-packs.html"),
     ("docs/guides/modding-sdk.md",
      "site/_content/guides/modding-sdk.html"),
+    ("docs/guides/android.md",
+     "site/_content/guides/android.html"),
     ("docs/guides/installing-mods.md",
      "site/_content/guides/installing-mods.html"),
     ("docs/guides/contributing-mods.md",

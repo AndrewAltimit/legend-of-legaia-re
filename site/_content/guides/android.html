@@ -1,0 +1,103 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; Android</div>
+  <h1>Playing on Android</h1>
+  <p class="lede">The port runs on Android phones, tablets and handhelds (the Retroid Pocket, AYN Odin and Anbernic families among them) as one app: the launcher and the game, with on-screen touch controls and support for built-in buttons and Bluetooth controllers. Like every other build it contains no game data: you choose your own Legend of Legaia (USA) disc image once and the app keeps a copy of it.</p>
+</header>
+
+<section class="doc-section" id="need" data-doc="what-you-need">
+  <h2>What you need</h2>
+  <ul>
+    <li>An <strong>arm64</strong> device (every phone and handheld from the last several years) running <strong>Android 10 or later</strong>, with a Vulkan driver.</li>
+    <li>Your disc image: the single-track <code>.bin</code> of the US release. Put it anywhere the system's file picker can reach: the Download folder, an SD card, a USB stick, or a cloud folder that offers files to other apps.</li>
+    <li>About twice the disc's size free (450&nbsp;MB for the app's copy, plus room while it copies).</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="install" data-doc="installing">
+  <h2>Installing</h2>
+  <ol>
+    <li>Download <code>legend-of-legaia-&lt;version&gt;-android-arm64.apk</code> from the project's GitHub release page. <code>SHA256SUMS</code> beside it lists its checksum.</li>
+    <li>Open the file. Android asks once whether the app you downloaded it with (the browser or a file manager) may install apps; allow it.</li>
+    <li>Start <strong>Legend of Legaia</strong> from the app list. It always runs in landscape, full screen.</li>
+  </ol>
+  <p>The release APK is signed with the project's own key. Android installs an update only over an app signed with the same key, so an update installs in place and keeps your saves.</p>
+  <p>A <strong>test build</strong> (an APK from a pull request or a dry run, named <em>(test)</em> on the home screen) uses a separate app id, <code>org.legaiaengine.app.test</code>, so it installs beside the release app and never replaces it. Test builds are signed with a throwaway key: to install a newer test build signed with a different throwaway key, uninstall the old test build first, which deletes the test build's saves.</p>
+</section>
+
+<section class="doc-section" id="disc" data-doc="choosing-the-disc">
+  <h2>Choosing the disc</h2>
+  <p>On the first start the launcher's top button is <strong>Choose disc</strong>. Tap it (or press the confirm button) and the system file picker opens; pick your disc image. The app copies it into its own storage, checks that it is the US disc, and shows <em>Disc ready</em>. From then on it starts with that disc; <strong>Change disc</strong> picks another, and forgetting a disc in <strong>Recent</strong> deletes the app's copy. The original file is never changed and can be deleted after the copy.</p>
+  <p>Nothing on the way to playing asks you to type: every screen from the first start to the game is buttons and lists.</p>
+</section>
+
+<section class="doc-section" id="controls" data-doc="controls">
+  <h2>Controls</h2>
+  <h3 id="pads">Controllers and handheld buttons</h3>
+  <p>Built-in buttons and controllers connected by USB or Bluetooth work without setup, including connecting or disconnecting one in the middle of a game. Buttons are read by their <strong>position</strong>: the bottom face button is Cross, the right one Circle, and so on, whatever is printed on them, and the prompts show the labels of the controller you last pressed.</p>
+  <ul>
+    <li>The d-pad works whether the device reports it as keys or as a hat.</li>
+    <li>L2 and R2 work as buttons or as analogue triggers.</li>
+    <li>The left stick moves, as the d-pad does.</li>
+    <li><strong>Back</strong> (or Select) together with <strong>Start</strong> opens the settings, as on the desktop.</li>
+  </ul>
+  <p><strong>Retroid Pocket 5 and Mini, AYN Odin:</strong> in their default <em>Android</em> mode the built-in buttons identify as <code>Retroid Pocket Controller</code> and send the Nintendo arrangement (A on the right). The port turns them back into positions, so the bottom button confirms. In <em>Xbox</em> mode they identify as an Xbox controller and work the same way.</p>
+  <p>A device that no list knows still works: its buttons count as soon as one is pressed, and <strong>Controls</strong> in the launcher reassigns any button. A fingerprint reader, the TV remote keys and the system's volume keys are never taken for a controller.</p>
+
+  <h3 id="touch">Touch controls</h3>
+  <p>With no controller the screen shows a d-pad, the four face buttons, L1/L2, R1/R2, Select, Start and a menu button for the settings. They follow the screen's rounded corners and cut-outs, work with several fingers at once, and vibrate lightly on a press. The <strong>Touch controls</strong> section of the launcher's options and of the in-game settings holds their switches; each row shows only on a touch screen.</p>
+  <table>
+    <thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead>
+    <tbody>
+      <tr><td>On-screen controls</td><td>Auto (shown until a controller is used), Always, Never</td><td>Auto</td></tr>
+      <tr><td>Show them on touch</td><td>A touch on the screen brings them back</td><td>On</td></tr>
+      <tr><td>Hide them for a controller</td><td>A controller press hides them</td><td>On</td></tr>
+      <tr><td>Controls opacity</td><td>How solid they are drawn</td><td>50%</td></tr>
+      <tr><td>Controls size</td><td>Larger or smaller buttons</td><td>100%</td></tr>
+      <tr><td>Vibrate on touch</td><td>A short buzz per press</td><td>On</td></tr>
+      <tr><td>Pause when not focused</td><td>Stop the game and its sound in the background</td><td>On</td></tr>
+    </tbody>
+  </table>
+  <p>So a phone shows the controls from the first start, and a handheld hides them at the first button press.</p>
+  <p><strong>The way back.</strong> With the controls set to <em>Never</em> and no controller, <strong>hold three fingers on the screen for about a second</strong>: the settings open, where <em>On-screen controls</em> can be set back. Android's Back button (or gesture) also opens and closes the settings in the game. When the last controller disconnects, the touch controls come back on their own unless they are set to <em>Never</em>.</p>
+
+  <h3 id="back">Back and leaving</h3>
+  <p>Back never ends a game: in the game it opens or closes the settings, in the launcher it closes the page you are on, and on the launcher's main page it sends the app to the background, like Home. <strong>Quit</strong> in the launcher closes the app.</p>
+</section>
+
+<section class="doc-section" id="saves" data-doc="saves-and-settings">
+  <h2>Saves and settings</h2>
+  <p>The game's memory-card saves, the options and the launcher's choices live in the app's private storage. They survive restarts and updates; uninstalling the app deletes them (Android's rule for app storage). They are left out of Android's cloud backup.</p>
+  <ul>
+    <li><strong>Back up</strong> in the launcher writes a copy of the saves to a folder you pick with the system picker (a cloud folder works too).</li>
+    <li><strong>Leaving in the middle of a game</strong> (Home, a call, the screen turning off) pauses the game and its sound and keeps a copy of where you were. If Android then closes the app to free memory, the next start says <em>Your game was interrupted</em> and <strong>Play</strong> carries on from that point. This copy is only taken where the game itself could save (the field and the world map), and it never replaces your memory-card saves.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="update" data-doc="updating">
+  <h2>Updating</h2>
+  <p>Install the newer release APK over the old one: the app updates in place and keeps the disc copy, the saves and the settings. A release never needs an uninstall. The launcher's update check is off on Android; the release page, or a store that tracks GitHub releases, says when there is a new version.</p>
+</section>
+
+<section class="doc-section" id="trouble" data-doc="if-something-goes-wrong">
+  <h2>If something goes wrong</h2>
+  <ul>
+    <li><strong>The game closed unexpectedly</strong>: the next start explains what happened; tap the message box to share a report (the app and Android version, the GPU and the game's log, nothing personal; nothing is sent unless you send it).</li>
+    <li><strong>Controls &rsaquo; Test controllers, device report</strong> lists every input device the app sees, what it took each one for, and live button and axis values, with <em>Share</em> and <em>Copy</em>. It is the page to send when a controller does not work.</li>
+    <li><strong>The disc is not accepted</strong>: it must be the US release. A European or Japanese disc, or a modified image, is refused with the reason.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="unconfirmed" data-doc="confirmed-on-an-emulator-not-yet-on-a-device">
+  <h2>Confirmed on an emulator, not yet on a device</h2>
+  <p>Everything above is tested on an Android emulator (an arm64 phone image, Android 17, with a software GPU) with virtual controllers made the way the kernel makes real ones. Some things only a real device can confirm: the frame rate and battery use on a real GPU and on 120&nbsp;Hz screens; sound latency and Bluetooth audio; the Retroid, AYN and Anbernic built-in buttons themselves (their names and layout come from the community controller databases); rumble; Bluetooth controllers connecting and dropping out; the shape of real screen cut-outs.</p>
+</section>
+
+<section class="doc-section" id="next" data-doc="see-also">
+  <h2>Related</h2>
+  <div class="see-also">
+    <span class="see-also-label">Guides</span>
+    <a href="playing-and-viewing.html">Playing and viewing</a>
+    <a href="desktop-apps.html">Desktop apps</a>
+    <a href="faq.html">Player FAQ</a>
+  </div>
+</section>

@@ -92,6 +92,7 @@ TITLE_OVERRIDES: dict[str, str] = {
     "guides/vrchat-world": "Legend of Legaia in VRChat - Build a World from Your Own Disc",
     "guides/index": "Legend of Legaia Guides - Play, Mod, Translate, Glitches Explained",
     "guides/desktop-apps": "Legaia Explorer and the Native Legend of Legaia Port - Download and Run",
+    "guides/android": "Legend of Legaia on Android - Phones, Tablets and Retroid Handhelds",
     "guides/faq": "Legend of Legaia Port Player FAQ - Disc, Saves, Original Mode, Controls, Party, Packs",
 }
 
@@ -222,6 +223,11 @@ DESCRIPTIONS: dict[str, str] = {
         "Windows, macOS or Linux: first start past SmartScreen and Gatekeeper, "
         "browsing and exporting your disc's textures, models, music and movies, "
         "and playing with keyboard or gamepad from your own disc image."
+    ),
+    "guides/android": (
+        "Play the Legend of Legaia port on Android: install the APK, choose "
+        "your own disc image with the file picker, touch controls, Retroid and "
+        "Bluetooth controllers, where saves live and how updates install."
     ),
     "guides/faq": (
         "Answers for players of the Legend of Legaia port: which disc image it "
@@ -918,6 +924,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("guides/playing-and-viewing.html","Playing and viewing",         "guides/playing-and-viewing", "guides/playing-and-viewing.html"),
     ("guides/playing-and-viewing-options.html","Playing and viewing: options and the in-game panel", "guides/playing-and-viewing-options", "guides/playing-and-viewing-options.html"),
     ("guides/desktop-apps.html",   "Desktop apps: Legaia Explorer and the native port", "guides/desktop-apps", "guides/desktop-apps.html"),
+    ("guides/android.html",        "Playing on Android",             "guides/android",             "guides/android.html"),
     ("guides/faq.html",            "Player FAQ",                     "guides/faq",                 "guides/faq.html"),
     ("guides/installing-mods.html", "Installing and using mods",     "guides/installing-mods",     "guides/installing-mods.html"),
     ("guides/contributing-mods.html", "Contributing a mod",          "guides/contributing-mods",   "guides/contributing-mods.html"),
