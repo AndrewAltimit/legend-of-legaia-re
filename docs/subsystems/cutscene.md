@@ -606,7 +606,9 @@ stopping when the coefficient index saturates.
 
 ### 4. Dequantize + IDCT
 
-DC: `coef[0] = DC * Q_MAT[0]`. AC: `coef[zigzag[i]] = (level * Q_MAT[i] * qscale + 4) >> 3`
+DC: `coef[0] = DC * Q_MAT[0]`. AC: `coef[zigzag[i]] = (level * Q_MAT[zigzag[i]] * qscale + 4) >> 3`,
+`Q_MAT` in raster order; the movie overlay uploads the same matrix in scan order
+(`2, 16, 16, 19, 16, 19, ...`, the table `FUN_801CFCDC` copies)
 (arithmetic shift = floor, matching PSX rounding; not range-clamped - escape codes carry large
 levels). Two-pass separable 8x8 IDCT using `IDCT_C[k][n]` (pre-scaled by 2048); the row pass
 keeps full `i64` precision and the single `>> 24` after the column pass normalises a DC-only

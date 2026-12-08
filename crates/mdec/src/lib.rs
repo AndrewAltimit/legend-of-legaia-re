@@ -26,7 +26,7 @@
 //!    word. Per block: AC run/level codes from the PSX VLC table (`AC_CODES`),
 //!    an escape (`000001` + 16-bit raw `run<<10 | signed10 level`), terminated
 //!    by the End-of-Block code `10`.
-//! 4. Dequantize (`DC * Q_MAT[0]`; `AC = (level * Q_MAT[zz] * qscale + 4) / 8`),
+//! 4. Dequantize (`DC * Q_MAT[0]`; `AC = (level * Q_MAT[raster] * qscale + 4) / 8`),
 //!    de-zigzag, run an 8x8 IDCT, and convert YCbCr -> RGBA (PSX MDEC output is
 //!    signed/zero-centred, so `+128` is added to the final RGB).
 //! 5. Blocks within a macroblock are ordered Cr, Cb, Y0, Y1, Y2, Y3.
@@ -49,9 +49,15 @@ pub mod str_sector;
 pub mod strv2_decode;
 pub mod strv2_table;
 
+mod pcsx_arith;
+pub use pcsx_arith::set_pcsx_arithmetic;
+
 // ── Tables ─────────────────────────────────────────────────────────────────
 
-/// PSX quantization matrix (luma and chroma share one matrix).
+/// PSX quantization matrix (luma and chroma share one matrix), in raster
+/// order: the entry of scan position `pos` is `Q_MAT[ZIGZAG[pos]]`. The movie
+/// overlay uploads the same matrix in scan order (`2, 16, 16, 19, 16, 19, ...`,
+/// the table `FUN_801CFCDC` copies), which is how the MDEC indexes it.
 const Q_MAT: [i32; 64] = [
     2, 16, 19, 22, 26, 27, 29, 34, 16, 16, 22, 24, 27, 29, 34, 37, 19, 22, 26, 27, 29, 34, 34, 38,
     22, 22, 26, 27, 29, 34, 37, 40, 22, 26, 27, 29, 32, 35, 40, 48, 26, 27, 29, 32, 35, 40, 48, 58,
@@ -542,12 +548,25 @@ pub fn decode_mdec_codes(codes: &[u16], width: usize, height: usize) -> Vec<u8> 
     let mut rgba = vec![0u8; width * height * 4];
     let mb_cols = width / 16;
     let mb_rows = height / 16;
+    let pcsx = pcsx_arith::on();
     let mut it = codes.iter().copied().peekable();
     let mut next_block = || -> Option<[i32; 64]> {
         while it.next_if_eq(&MDEC_EOB).is_some() {}
         let head = it.next()?;
         let qscale = i32::from(head >> 10).max(1);
         let mut coeffs = [0i32; 64];
+        if pcsx {
+            let mut levels = vec![(0usize, signed10(head))];
+            let mut pos = 0usize;
+            for code in it.by_ref() {
+                pos += usize::from(code >> 10) + 1;
+                if pos > 63 {
+                    break;
+                }
+                levels.push((pos, signed10(code)));
+            }
+            return Some(pcsx_arith::block(&levels, i32::from(head >> 10)));
+        }
         coeffs[0] = signed10(head) * Q_MAT[0];
         let mut pos = 0usize;
         for code in it.by_ref() {
@@ -557,7 +576,8 @@ pub fn decode_mdec_codes(codes: &[u16], width: usize, height: usize) -> Vec<u8> 
             }
             // Arithmetic shift (floor); the coefficient is not range-clamped
             // (escape codes carry large levels that the IDCT consumes directly).
-            coeffs[ZIGZAG[pos]] = (signed10(code) * Q_MAT[pos] * qscale + 4) >> 3;
+            let at = ZIGZAG[pos];
+            coeffs[at] = (signed10(code) * Q_MAT[at] * qscale + 4) >> 3;
         }
         idct_8x8(&mut coeffs);
         Some(coeffs)
@@ -586,11 +606,13 @@ pub fn decode_mdec_codes(codes: &[u16], width: usize, height: usize) -> Vec<u8> 
                             let pixel_x = mb_col * 16 + sub_x * 8 + px;
                             let pixel_y = mb_row * 16 + sub_y * 8 + py;
                             let idx = (pixel_y * width + pixel_x) * 4;
-                            rgba[idx..idx + 4].copy_from_slice(&ycbcr_to_rgba(
-                                luma,
-                                cb[cy * 8 + cx],
-                                cr[cy * 8 + cx],
-                            ));
+                            let (cb, cr) = (cb[cy * 8 + cx], cr[cy * 8 + cx]);
+                            let px = if pcsx {
+                                pcsx_arith::rgba(luma, cb, cr)
+                            } else {
+                                ycbcr_to_rgba(luma, cb, cr)
+                            };
+                            rgba[idx..idx + 4].copy_from_slice(&px);
                         }
                     }
                 }
@@ -621,6 +643,20 @@ pub struct VideoFrame {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The matrix read along the scan is the table the game uploads, whose
+    /// head and tail its movie overlay holds.
+    #[test]
+    fn the_quant_matrix_along_the_scan_is_the_uploaded_table() {
+        let scan: Vec<i32> = ZIGZAG.iter().map(|&at| Q_MAT[at]).collect();
+        assert_eq!(
+            scan[..16],
+            [
+                2, 16, 16, 19, 16, 19, 22, 22, 22, 22, 22, 22, 26, 24, 26, 27
+            ]
+        );
+        assert_eq!(scan[56..], [46, 46, 56, 56, 58, 69, 69, 83]);
+    }
 
     /// Build a minimal valid Iki frame: 10-byte header + an LZSS-compressed
     /// table whose entries are all `qscale=1, DC=0`, and an empty AC bitstream

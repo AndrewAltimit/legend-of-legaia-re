@@ -89,6 +89,8 @@ pub(super) fn run_movie(
     retail: &RetailObs,
     report: &mut StateReport,
 ) {
+    // Each emulator's MDEC rounds its own way.
+    psx_mdec::set_pcsx_arithmetic(entry.emulator == "pcsx-redux");
     let Some(movie) = retail.movie else {
         report.unseeded = "movie state with no readable frame word".into();
         return;
