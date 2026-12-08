@@ -3945,6 +3945,7 @@
     "cast_sequence",
     "cast_sequence_camera",
     "cast_sequence_sound",
+    "cast_sequence_strict",
     "cue_differential",
     "mode_trace_oracle",
     "parallel",

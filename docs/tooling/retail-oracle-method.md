@@ -131,10 +131,11 @@ rules make it a measurement rather than an impression. Render the engine's
 side the way the console did, at its native resolution with its rasterisation
 rules, so the comparison is not scored against an upscale
 ([the native target](../subsystems/renderer-port.md#the-native-target),
-[the image channel](retail-compare.md#the-image-channel)). And score with a
-block metric that tolerates dithering (the fraction of small blocks within a
-per-channel tolerance), not a mean pixel error that one bright object
-dominates.
+[the image channel](retail-compare.md#the-image-channel)). And keep two
+scores: a forgiving one that says something is badly wrong, and a strict one
+that says whether the frames are the same
+([below](#make-a-match-mean-identical)). A mean pixel error is neither, since
+one bright object dominates it.
 
 A single frame cannot judge something that unfolds over hundreds of frames. A
 time-axis oracle records both sides from the same starting state, pairs frames
@@ -154,11 +155,12 @@ Three things make a film worth more than its picture score.
   number of draws. Seating the engine's stream on the original's at a named
   phase separates a wrong routine from a different deal
   ([the rand stream](cast-sequence-oracle.md#the-rand-stream)).
-- **Ratchet the discrete channel, report the continuous one.** A film's
-  picture score moves a little with every change, and its recordings are the
-  original's pixels, so it is reported before and after and never committed. A
-  sound cue either plays on the same clock or does not, so that channel takes
-  a baseline ([the cue ratchet](cast-sequence-oracle.md#the-cue-ratchet)).
+- **Commit numbers, never recordings.** A recording is the original's pixels
+  and stays on the machine that made it. What a baseline can hold is a score
+  that repeats to the last digit: a sound cue that plays on the same clock or
+  does not ([the cue ratchet](cast-sequence-oracle.md#the-cue-ratchet)), and a
+  pixel count under one pinned configuration
+  ([the strict film score](cast-sequence-oracle.md#the-strict-film-score)).
 
 A recorded input stream cannot run blind on the original for long: the two
 sides reach a door a few frames apart and every later press lands somewhere
@@ -172,6 +174,53 @@ values and the side-by-side image, is the product; the mean is the headline.
 For each bad state, decide first whether the divergence is the instrument's
 (a seeding gap) or the engine's, and keep a catalogue of the divergence shapes
 that recur ([divergence shapes](retail-compare.md#divergence-shapes)).
+
+## Make a match mean identical
+
+Early on, a forgiving image score is the useful one. It counts the small
+blocks whose average colour is near the original's, so it ranks a missing
+wall above a rounding difference. As the port closes in, that score saturates
+and stops ranking anything: here a summon's spear was missing for two drawn
+frames, those frames scored `.977` and `.988`, and the film averaged `.9997`. Keep the
+forgiving score as an alarm and call only identical pixels a match.
+
+Counting identical pixels is fair only against a predictable oracle. Five
+things make it one.
+
+1. **Show that the floor is zero.** Take the draw commands the original left
+   in a state's memory, redraw them under the rules of the GPU that drew them,
+   and compare with the frame on screen. If that reproduces it to the last
+   pixel, there is no rasteriser noise to forgive and every difference has a
+   cause ([the pixel scores](retail-compare.md#the-pixel-scores)).
+2. **Pin one configuration, and read it back.** Native resolution, the
+   console's raster rules, every enhancement off, and the rules of the emulator that
+   made the recording: two faithful emulators round and dither differently.
+   Record what the run really used instead of what it was asked for, and
+   refuse to call any other score strict
+   ([the one configuration](cast-sequence-oracle.md#the-one-configuration)).
+3. **Hold the random numbers, and also let them go.** A forced run opens every
+   pass on the original's random word, so what differs is drawing and timing.
+   A free run draws its own. Both are needed, because forcing hides a routine
+   that takes the wrong number of draws; on the free run, the first pass that
+   closes on another word names that fault
+   ([the rand ledger](cast-sequence-oracle.md#the-rand-ledger)).
+4. **Prove the pair before judging it.** Two frames one pass apart look like a
+   drawing fault. A matching random word, or a neighbouring frame that fits
+   better, tells a clock offset from a wrong picture.
+5. **Report the worst moments beside the mean.** Group neighbouring weak frames into one entry
+   and rank by depth and length, so a short hole in the picture is not averaged away.
+
+Split what is left by kind, because each kind has another owner. One colour
+step off is arithmetic. The right colour a pixel away is placement. A colour
+the engine does not draw there is an effect, a camera or a missing draw.
+
+Identical is the definition and the direction, not a pass mark. A camera a
+pixel off fails most of a frame a player would call the same, so gate on the
+count not falling, and on a frame that reaches identical staying there. A
+state can also lack what a frame depended on, such as random numbers spent before
+it was saved. Such a frame gets a recorded reason, not a looser score. And
+this judges the faithful mode alone: a picture meant to look better than the
+original has nothing to be identical to.
 
 ## Score sound against what was played
 
@@ -456,7 +505,9 @@ The pieces have an order, because each makes the next one cheaper:
    report sorted worst first. Its first findings are usually seeding gaps.
 3. The ratchet, its loosening ledger and the skip tally, before the corpus is
    large enough for a silent regression to hide in.
-4. The image channel at native resolution.
+4. The image channel at native resolution, with the forgiving score first.
+   Add the identical-pixel count when that score stops ranking states, and
+   the pinned configuration with it.
 5. The routine differential, once the reimplementation has rules worth
    holding to the original's bytes, with its declarations and coverage
    ratchet from the first test. Branch coverage and its scope entries once
@@ -470,7 +521,8 @@ The pieces have an order, because each makes the next one cheaper:
 9. The sound driver's state as a channel, then recorded output, once music
    plays.
 10. Films, once stills agree and the play-through still looks wrong: the
-    pairing rule first, then the random-stream seat and the cue ratchet.
+    pairing rule first, then the random-stream seat, the cue ratchet and the
+    strict score with its worst moments.
 11. The self-checks (paired hosts, frame hashes, counted costs) as each
     becomes possible: a second host, a performance round.
 
