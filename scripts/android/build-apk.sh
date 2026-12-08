@@ -10,7 +10,7 @@
 #   release     sign with the key in the environment (android-sign-apk.sh)
 #   throwaway   sign with a key made for this build
 #   --test      package id with a `.test` suffix and "(test)" in the name, so
-#               a test build installs beside a release build
+#               a test build installs beside a release build; debuggable
 #   --profile   the cargo profile (default release)
 #
 # Needs: ANDROID_HOME with build-tools;36.0.0, platforms;android-36 and
@@ -67,8 +67,11 @@ log "resources and manifest ($PACKAGE $VERSION, code $CODE)"
 sed -e "s/@PACKAGE@/$PACKAGE/" -e "s/@LABEL@/$LABEL/" -e "s/@VERSION_CODE@/$CODE/" \
     -e "s/@VERSION_NAME@/$VERSION/" "$ROOT/crates/android/AndroidManifest.xml" >"$WORK/AndroidManifest.xml"
 aapt2 compile --dir "$ROOT/crates/android/res" -o "$WORK/res.zip"
+# A test build is debuggable, so its files can be read with `run-as`.
+DEBUG=()
+[[ $TEST == 1 ]] && DEBUG=(--debug-mode)
 aapt2 link -o "$WORK/base.apk" -I "$ANDROID_JAR" --manifest "$WORK/AndroidManifest.xml" \
-    "$WORK/res.zip"
+    "${DEBUG[@]}" "$WORK/res.zip"
 
 log "package"
 # The dex compressed, the library stored so the system maps it in place

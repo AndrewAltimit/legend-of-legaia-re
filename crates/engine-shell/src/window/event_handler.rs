@@ -173,6 +173,21 @@ impl ApplicationHandler for PlayWindowApp {
             evl.exit();
             return;
         }
+        // Off a mobile screen no frame is drawn, and the frame is where the
+        // platform is read: read it here, so leaving and coming back, a
+        // disconnected controller and lost audio focus still land.
+        if crate::platform::get().is_some()
+            && !self.win.renderer.as_ref().is_some_and(|r| r.has_surface())
+        {
+            self.platform_frame();
+            evl.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                std::time::Instant::now() + std::time::Duration::from_millis(100),
+            ));
+            return;
+        }
+        if crate::platform::get().is_some() {
+            evl.set_control_flow(winit::event_loop::ControlFlow::Wait);
+        }
         self.win.request_redraw();
     }
 

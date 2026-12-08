@@ -245,6 +245,7 @@ impl State {
 
     fn key(&mut self, device: i32, code: i32, down: bool, repeat: bool, source: u32) {
         if code == key::BACK || code == key::MENU {
+            log::debug!("back key from device {device}, down {down}");
             if down && !repeat {
                 self.events.push(Event::Back);
             }

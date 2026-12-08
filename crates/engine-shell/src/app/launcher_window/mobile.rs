@@ -44,11 +44,8 @@ impl LauncherApp {
         let events = self
             .touch
             .frame(self.win.renderer(), self.pad.as_mut(), &self.options);
-        if !self.win.renderer().is_some_and(|r| r.has_surface()) {
-            // Nothing to draw on: sleep until the system says otherwise.
-            evl.set_control_flow(ControlFlow::Wait);
-            return false;
-        }
+        // Every event is acted on, the window shown or not: a Back that comes
+        // in while the screen is still coming back counts.
         for e in events {
             self.mobile_event(e, evl);
             if self.mobile.launch.is_some() {
@@ -56,6 +53,14 @@ impl LauncherApp {
             }
         }
         self.poll_pick();
+        if !self.win.renderer().is_some_and(|r| r.has_surface()) {
+            // Nothing to draw on: look again shortly (the copy of a picked
+            // file reports while the picker's screen is still up).
+            evl.set_control_flow(ControlFlow::WaitUntil(
+                Instant::now() + Duration::from_millis(100),
+            ));
+            return false;
+        }
         let mut at = self.mobile.diag_at.take();
         crate::platform::diag_line(&mut at, || {
             format!(

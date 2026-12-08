@@ -111,8 +111,11 @@ class Log:
         """Wait for a `state: <kind>` line whose fields hold `want`."""
         end = time.time() + timeout
         last = None
+        # Only a line written after this call: the app writes one every half
+        # second, so a press just made has landed in it.
+        start = len(self.lines())
         while time.time() < end:
-            for line in reversed(self.lines()):
+            for line in reversed(self.lines()[start + 1:]):
                 m = re.search(rf"state: {kind} (.*)$", line)
                 if not m:
                     continue
@@ -235,28 +238,29 @@ def axis(code, lo=-32768, hi=32767, flat=0):
 
 
 # Each pad: its identity and capabilities, and which kernel code each position
-# sends. The codes follow the device's key layout file on the emulator (or
+# sends (canonical names: the `uinput` command knows BTN_SOUTH, not BTN_A).
+# The codes follow the device's key layout file on the emulator (or
 # Generic.kl): pressing "south" sends what that controller's south button
-# sends. The Retroid entry is the research's hypothesis of its default mode
+# sends. The Xbox layout file reads 0x132 as BUTTON_X and 0x134 as L1. The Retroid entry is the research's hypothesis of its default mode
 # (the east button sends BUTTON_A), not a capture of the device.
 PADS = {
     "retroid": {
         "spec": {"name": "Retroid Pocket Controller", "vid": 0x2022, "pid": 0x3001, "bus": "usb"},
-        "buttons": {"south": "BTN_B", "east": "BTN_A", "west": "BTN_Y", "north": "BTN_X",
+        "buttons": {"south": "BTN_EAST", "east": "BTN_SOUTH", "west": "BTN_WEST", "north": "BTN_NORTH",
                     "l1": "BTN_TL", "r1": "BTN_TR", "select": "BTN_SELECT", "start": "BTN_START"},
         "triggers": ("ABS_BRAKE", "ABS_GAS"),
         "glyphs": "Nintendo",
     },
     "xbox": {
         "spec": {"name": "Xbox Wireless Controller", "vid": 0x045E, "pid": 0x02E0, "bus": "bluetooth"},
-        "buttons": {"south": "BTN_A", "east": "BTN_B", "west": "BTN_C", "north": "BTN_X",
-                    "l1": "BTN_Y", "r1": "BTN_Z", "select": "BTN_TL2", "start": "BTN_TR2"},
+        "buttons": {"south": "BTN_SOUTH", "east": "BTN_EAST", "west": "BTN_C", "north": "BTN_NORTH",
+                    "l1": "BTN_WEST", "r1": "BTN_Z", "select": "BTN_TL", "start": "BTN_TR"},
         "triggers": ("ABS_Z", "ABS_RZ"),
         "glyphs": "Xbox",
     },
     "dualsense": {
         "spec": {"name": "DualSense Wireless Controller", "vid": 0x054C, "pid": 0x0CE6, "bus": "bluetooth"},
-        "buttons": {"south": "BTN_A", "east": "BTN_B", "west": "BTN_Y", "north": "BTN_X",
+        "buttons": {"south": "BTN_SOUTH", "east": "BTN_EAST", "west": "BTN_WEST", "north": "BTN_NORTH",
                     "l1": "BTN_TL", "r1": "BTN_TR", "select": "BTN_SELECT", "start": "BTN_START"},
         "triggers": ("ABS_Z", "ABS_RZ"),
         "glyphs": "PlayStation",
@@ -326,7 +330,7 @@ class Fingerprint(Uinput):
         super().__init__(dev, {"name": "uinput-fpc", "vid": 0, "pid": 0, "bus": "virtual",
                                "configuration": [{"type": "UI_SET_EVBIT", "data": ["EV_KEY"]},
                                                  {"type": "UI_SET_KEYBIT",
-                                                  "data": ["BTN_A", "BTN_B", "KEY_UP", "KEY_DOWN"]}]})
+                                                  "data": ["BTN_SOUTH", "BTN_EAST", "KEY_UP", "KEY_DOWN"]}]})
 
 
 class Touchscreen(Uinput):
@@ -430,7 +434,7 @@ class Run:
         self.check("a handheld's buttons hide the touch controls", True, st)
         pad.hat(0, 1)
         pad.hat(0, -1)
-        pad.tap("south")
+        pad.tap("select")
         st = log.state("launcher", pad_last="Some(Nintendo)")
         self.check("the handheld names its buttons in the Nintendo positions", True, st["focus"])
         # Cross on Choose disc opens the system picker.
@@ -448,7 +452,9 @@ class Run:
         st = log.state("launcher", status="No file chosen.")
         self.check("cancelling the picker comes back to the launcher", True)
 
-        # Back on the main page leaves the app without ending it.
+        # Back on the main page leaves the app without ending it. The window
+        # takes the focus back from the picker first.
+        time.sleep(4)
         d.sh("input keyevent KEYCODE_BACK")
         time.sleep(2)
         top = d.sh("dumpsys window | grep mCurrentFocus")
@@ -484,7 +490,8 @@ class Run:
         for kind in ("xbox", "dualsense"):
             p = Pad(d, kind)
             log.state("launcher", touch="false")
-            p.tap("south")
+            # Select names the pad and does nothing on this screen.
+            p.tap("select")
             st = log.state("launcher", pad_last=f"Some({PADS[kind]['glyphs']})")
             self.check(f"{kind}: detected, named by its labels", True, st["pad_last"])
             p.trigger("r", 255)
