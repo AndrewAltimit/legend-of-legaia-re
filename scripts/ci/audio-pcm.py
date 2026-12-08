@@ -58,8 +58,9 @@ Two channels per state:
            front end), against the same seconds of the recording. The engine's
            own clock and its own score, so no waveform lines up: each second is
            compared on its band envelopes (four bands and both sides, 20 a
-           second) at its own best lag. `mix_within` is the share of seconds
-           inside `MIX_WITHIN_DB`, `mix_lag` the widest lag of those seconds
+           second) at its own best lag, where a neighbouring second shares it.
+           `mix_within` is the share of seconds inside `MIX_WITHIN_DB`, `mix_lag`
+           the widest lag of those seconds
 
     scripts/ci/audio-pcm.py --capture             # record what is missing, score
     scripts/ci/audio-pcm.py --capture --jobs 6    # the recordings side by side
@@ -271,6 +272,7 @@ MIX_BANDS = ((40, 250), (250, 1000), (1000, 4000), (4000, 12000))
 MIX_WITHIN_DB = 2.5  # a second's mean envelope difference
 MIX_FLOOR_DB = 5.0  # both sides under this are silence
 MIX_REACH_SECONDS = 2.0
+MIX_SHARED_LAG = 2  # rows of twenty a second: how near two seconds' lags are one
 MIX_WITHIN_SLACK = 0.05
 MIX_LAG_SLACK = 0.1
 MEDNAFEN_RECORD_GAIN = 0.75  # legaia_parity::pcm_retail's
@@ -858,27 +860,38 @@ def band_envelopes(wav: Path, gain: float):
 
 def mix_score(retail: Path, engine: Path, opens: int) -> dict:
     """The `mix` channel: two seconds of envelopes a second, each at the lag of
-    the engine's that fits it best within `MIX_REACH_SECONDS`."""
+    the engine's that fits it best within `MIX_REACH_SECONDS`.
+
+    A score that starts late is late in every second after it, and the spans
+    overlap, so a lag no neighbouring second shares is a bar that repeats and
+    not a time: such a second is read at its nearest neighbour's shared lag.
+    """
     import numpy as np
 
     r, e = band_envelopes(retail, MEDNAFEN_RECORD_GAIN), band_envelopes(engine, 1.0)
     span, reach = 40, int(MIX_REACH_SECONDS * 20)
-    inside, total, widest = 0, 0, 0.0
-    for i in range(opens * 20, min(len(r), len(e) - reach) - span, 20):
-        fits = [(np.abs(r[i : i + span] - e[i + d : i + d + span]).mean(), abs(d), d)
-                for d in range(-min(reach, i), reach + 1)]
-        mad, _, d = min(fits)
-        total += 1
-        mark = ""
+    starts = range(opens * 20, min(len(r), len(e) - reach) - span, 20)
+    off = [{d: np.abs(r[i : i + span] - e[i + d : i + d + span]).mean()
+            for d in range(-min(reach, i), reach + 1)} for i in starts]
+    best = [min(o, key=lambda d: (o[d], abs(d))) for o in off]
+    shared = [k for k in range(len(best))
+              if any(abs(best[k] - n) <= MIX_SHARED_LAG for n in best[max(k - 1, 0) : k] + best[k + 1 : k + 2])]
+    inside, widest = 0, 0.0
+    for k, i in enumerate(starts):
+        d = best[k]
+        if shared and k not in shared:
+            near = best[min(shared, key=lambda n: abs(n - k))]
+            d = near if near in off[k] else d
+            say(f"[mix] {engine.name}: {i / 20:.0f} s fits {best[k] / 20:+.2f} s alone, read at {d / 20:+.2f} s")
+        mad = off[k][d]
         if mad <= MIX_WITHIN_DB:
             inside += 1
             widest = max(widest, abs(d) / 20)
         else:
             diff = (r[i : i + span] - e[i + d : i + d + span]).mean(axis=0)
             mark = "  " + " ".join(f"{v:+.1f}" for v in diff)
-        if mark:
             say(f"[mix] {engine.name}: {i / 20:.0f} s is {mad:.1f} dB off at {d / 20:+.2f} s (bands, L, R:{mark})")
-    return {"mix_within": inside / max(total, 1), "mix_lag": widest}
+    return {"mix_within": inside / max(len(best), 1), "mix_lag": widest}
 
 
 def side_by_side(tasks: list[tuple], jobs: int, cost=lambda t: 0):
