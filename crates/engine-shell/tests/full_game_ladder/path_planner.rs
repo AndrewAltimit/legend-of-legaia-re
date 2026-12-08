@@ -1505,7 +1505,7 @@ pub(super) fn plan_search(
             // outright when the player would stand on another tile than the
             // lattice puts it on, since the bands it steps over are then
             // not the ones the search avoided ([`step_rest`]).
-            let rest = if next != gc {
+            let rest = if next != gc && edge_probes() {
                 step_rest(w, cur, dir)
             } else {
                 None

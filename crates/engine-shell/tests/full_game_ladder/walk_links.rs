@@ -626,6 +626,7 @@ fn flag_path_from(
         // three-probe footprint does not cross.
         if matches!(insn.opcode, 0x37 | 0x41)
             && insn.extended == Some(0xF8)
+            && edge_probes()
             && let Some(from) = last
             && let (Some(&b0), Some(&b1)) = (body.get(pc + 2), body.get(pc + 3))
         {

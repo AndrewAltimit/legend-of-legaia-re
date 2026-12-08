@@ -1020,7 +1020,7 @@ pub(super) fn pad_walk(
         // the player's. `deroa`'s walk back past the transporter hub held a
         // line down `x = 7552`, tile 59, from `x = 7546`, and the step down
         // from there was onto the hub's band at (58, 103).
-        let off_tile = |p: i16, t: i16| (i32::from(p) >> 7) != (i32::from(t) >> 7);
+        let off_tile = |p: i16, t: i16| edge_probes() && (i32::from(p) >> 7) != (i32::from(t) >> 7);
         let lean = |d: i16, other: i16, astray: bool| {
             if d.abs() <= WALK_DEADBAND && other.abs() > WALK_DEADBAND && !squeezed && !astray {
                 0
@@ -1423,7 +1423,7 @@ pub(super) fn pad_walk(
             let undone = before.0.difference(&flags_now).any(|&f| {
                 NEXT_ANCHOR_FLAGS.with(|a| a.borrow().as_ref().is_some_and(|a| a.contains(&f)))
             });
-            if undone && crossings::OUTBOUND.with(std::cell::Cell::get) {
+            if undone && edge_probes() && crossings::OUTBOUND.with(std::cell::Cell::get) {
                 session.host_pad(0);
                 return Err(format!(
                     "story undone on the walk: a script at {fired_at:?} cleared a flag the next anchor holds"

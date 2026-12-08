@@ -2618,8 +2618,9 @@ The other three were the hand's own, and the bodies only showed them:
   customers (P1[2] south of him, P1[10] west), the footprint stops the
   hand's lean short of his probe, and the bread errand it could not buy
   leaves `korb2`'s way shut. The footprint stops the player short of where a
-  centre test would, and the planner and follower read every walk that way,
-  under either test:
+  centre test would, and under it the hand reads the walk that way (under the
+  centre test the walk crosses the wall rows these readings rest on, and the
+  hand reads it as before):
   - The planner tests a lattice step's footprint at every point of the step,
     not at the cell centre. A step the footprint stops short of the next
     centre costs more, and one that leaves the player on another tile than
@@ -2635,8 +2636,8 @@ The other three were the hand's own, and the bodies only showed them:
     direction) after its walk leg: `deroa`'s hub P2[11] walks the player onto
     a shaft room's platform and then a tile north off it, past a wall row the
     footprint does not cross.
-  - The seated hand steps off a touched door's tile and back on when the
-    touch set nothing: Vahn's front door (`town01` P0[29]) arms the measuring
+  - Under either test, the seated hand steps off a touched door's tile and
+    back on when the touch set nothing: Vahn's front door (`town01` P0[29]) arms the measuring
     band P2[5] on the tile it is touched from, and a band fires on the step
     onto it.
   - A crossing's walk out stops when a script on it clears a flag the next
