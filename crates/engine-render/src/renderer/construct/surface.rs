@@ -5,6 +5,10 @@ use super::*;
 
 /// The configured surface and the device it presents from.
 pub(crate) struct SurfaceParts {
+    /// What a surface lost with its window is made again from.
+    pub(crate) instance: wgpu::Instance,
+    /// The adapter in one line, as the log names it.
+    pub(crate) adapter_line: String,
     pub(crate) surface: wgpu::Surface<'static>,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
@@ -68,7 +72,7 @@ where
         .request_device(&device_descriptor(&adapter))
         .await
         .context("request device")?;
-    let mut parts = configure_surface(surface, &adapter, device, queue, width, height);
+    let mut parts = configure_surface(instance, surface, &adapter, device, queue, width, height);
     parts.upscaler_reason = upscaler_reason;
     Ok(parts)
 }
@@ -89,6 +93,7 @@ pub(crate) fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescript
 /// Log the adapter and configure `surface` on `device` at `width` x
 /// `height`; no upscaler.
 pub(crate) fn configure_surface(
+    instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
     adapter: &wgpu::Adapter,
     device: wgpu::Device,
@@ -97,13 +102,11 @@ pub(crate) fn configure_surface(
     height: u32,
 ) -> SurfaceParts {
     let info = adapter.get_info();
-    log::info!(
-        "wgpu adapter: {} ({:?}, {:?} backend, driver {})",
-        info.name,
-        info.device_type,
-        info.backend,
-        info.driver
+    let adapter_line = format!(
+        "{} ({:?}, {:?} backend, driver {})",
+        info.name, info.device_type, info.backend, info.driver
     );
+    log::info!("wgpu adapter: {adapter_line}");
 
     let caps = surface.get_capabilities(adapter);
     let (format, view_format) = choose_surface_format(&caps.formats);
@@ -135,6 +138,8 @@ pub(crate) fn configure_surface(
     };
     surface.configure(&device, &config);
     SurfaceParts {
+        instance,
+        adapter_line,
         surface,
         device,
         queue,

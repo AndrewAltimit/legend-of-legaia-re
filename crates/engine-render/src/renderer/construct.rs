@@ -113,6 +113,8 @@ impl Renderer {
         W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
     {
         let surface::SurfaceParts {
+            instance,
+            adapter_line,
             surface,
             device,
             queue,
@@ -227,7 +229,10 @@ impl Renderer {
             ssao_params: std::cell::Cell::new(ssao::SsaoParams::default()),
             ssao_debug: std::cell::Cell::new(false),
             scene_lights_bgl: light_layer.bgl,
-            surface,
+            instance,
+            adapter_line,
+            surface: Some(surface),
+            window_overlay: std::cell::RefCell::new(None),
             device,
             queue,
             config,

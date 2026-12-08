@@ -483,6 +483,14 @@ impl StreamResampler {
         Some((was, x.cursor / rate))
     }
 
+    /// Produce frames at `device_rate` from here on.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn set_device_rate(&mut self, device_rate: u32) {
+        self.step = SPU_INTERNAL_RATE as f64 / device_rate as f64;
+        self.host_resampler = (device_rate != SPU_INTERNAL_RATE)
+            .then(|| host_resample::HostResampler::new(self.step));
+    }
+
     fn new(device_rate: u32) -> Self {
         let step = SPU_INTERNAL_RATE as f64 / device_rate as f64;
         // Match retail: the SPU runs Studio C reverb globally with most voices

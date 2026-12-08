@@ -2,6 +2,7 @@
 //! [`StreamResampler`] mix core. The browser host's twin is
 //! [`crate::WebAudioOut`]; both pull frames from the same core.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, anyhow};
@@ -42,7 +43,10 @@ impl Sample for i32 {
 pub struct AudioOut {
     /// `None` for a [`Self::detached`] output: the mix core with no device
     /// pulling frames from it.
-    _stream: Option<cpal::Stream>,
+    stream: Mutex<Option<cpal::Stream>>,
+    /// The device went away under the stream (Android ends one whenever the
+    /// sound moves to other speakers or headphones).
+    lost: Arc<AtomicBool>,
     /// Shared SPU + resampler state. Locked once per cpal callback.
     pub(crate) state: Arc<Mutex<StreamResampler>>,
     pub device_rate: u32,
@@ -54,6 +58,24 @@ impl AudioOut {
     /// f32, f64, i16, i32 or u16 (cpal's default config ranks f32 first, then
     /// f64, then the integer widths).
     pub fn new() -> Result<Self> {
+        let state = Arc::new(Mutex::new(StreamResampler::new(SPU_INTERNAL_RATE)));
+        let lost = Arc::new(AtomicBool::new(false));
+        let (stream, device_rate, channels) = Self::open_device(&state, &lost)?;
+        Ok(Self {
+            stream: Mutex::new(Some(stream)),
+            lost,
+            state,
+            device_rate,
+            channels,
+        })
+    }
+
+    /// Open the default device over `state`, at the device's own rate, and
+    /// start it.
+    fn open_device(
+        state: &Arc<Mutex<StreamResampler>>,
+        lost: &Arc<AtomicBool>,
+    ) -> Result<(cpal::Stream, u32, u16)> {
         let host = cpal::default_host();
         let device = host
             .default_output_device()
@@ -63,25 +85,29 @@ impl AudioOut {
             .context("query default output config")?;
         let device_rate = config.sample_rate();
         let channels = config.channels();
-        let state = Arc::new(Mutex::new(StreamResampler::new(device_rate)));
+        state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .set_device_rate(device_rate);
 
         let format = config.sample_format();
         let config: cpal::StreamConfig = config.into();
+        let (state, lost) = (state.clone(), lost.clone());
         let stream = match format {
             cpal::SampleFormat::F32 => {
-                Self::build_stream::<f32>(&device, config, state.clone(), channels)?
+                Self::build_stream::<f32>(&device, config, state, channels, lost)?
             }
             cpal::SampleFormat::F64 => {
-                Self::build_stream::<f64>(&device, config, state.clone(), channels)?
+                Self::build_stream::<f64>(&device, config, state, channels, lost)?
             }
             cpal::SampleFormat::I16 => {
-                Self::build_stream::<i16>(&device, config, state.clone(), channels)?
+                Self::build_stream::<i16>(&device, config, state, channels, lost)?
             }
             cpal::SampleFormat::I32 => {
-                Self::build_stream::<i32>(&device, config, state.clone(), channels)?
+                Self::build_stream::<i32>(&device, config, state, channels, lost)?
             }
             cpal::SampleFormat::U16 => {
-                Self::build_stream::<u16>(&device, config, state.clone(), channels)?
+                Self::build_stream::<u16>(&device, config, state, channels, lost)?
             }
             other => return Err(anyhow!("unsupported sample format {:?}", other)),
         };
@@ -95,12 +121,30 @@ impl AudioOut {
             device_rate,
             channels
         );
-        Ok(Self {
-            _stream: Some(stream),
-            state,
-            device_rate,
-            channels,
-        })
+        Ok((stream, device_rate, channels))
+    }
+
+    /// Close the device, or open it again: an app in the background makes no
+    /// sound and keeps no audio path awake. The mix stands still meanwhile
+    /// and goes on from the same sample.
+    pub fn set_device_open(&self, open: bool) {
+        let mut stream = self.stream.lock().unwrap_or_else(|e| e.into_inner());
+        if open == stream.is_some() {
+            return;
+        }
+        *stream = None;
+        self.lost.store(false, Ordering::Relaxed);
+        if open {
+            match Self::open_device(&self.state, &self.lost) {
+                Ok((s, _, _)) => *stream = Some(s),
+                Err(e) => log::warn!("audio: {e:#}"),
+            }
+        }
+    }
+
+    /// Whether the device went away under an open stream: close and open it.
+    pub fn device_lost(&self) -> bool {
+        self.lost.load(Ordering::Relaxed)
     }
 
     /// The same output with no device: the mix core every control method
@@ -109,7 +153,8 @@ impl AudioOut {
     /// issues) and must not open the machine's audio device.
     pub fn detached(device_rate: u32) -> Self {
         Self {
-            _stream: None,
+            stream: Mutex::new(None),
+            lost: Arc::default(),
             state: Arc::new(Mutex::new(StreamResampler::new(device_rate))),
             device_rate,
             channels: 2,
@@ -121,6 +166,7 @@ impl AudioOut {
         config: cpal::StreamConfig,
         state: Arc<Mutex<StreamResampler>>,
         channels: u16,
+        lost: Arc<AtomicBool>,
     ) -> Result<cpal::Stream>
     where
         S: cpal::SizedSample + Sample,
@@ -153,7 +199,15 @@ impl AudioOut {
                     }
                 }
             },
-            |err| log::error!("audio output error: {err}"),
+            move |err| {
+                log::error!("audio output error: {err}");
+                if matches!(
+                    err.kind(),
+                    cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated
+                ) {
+                    lost.store(true, Ordering::Relaxed);
+                }
+            },
             None,
         )?;
         Ok(stream)
