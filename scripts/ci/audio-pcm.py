@@ -306,6 +306,7 @@ def main_ram_offset(b: bytes | bytearray) -> int:
 
 BATTLE_CTX_PTR = 0x07_BD24  # gp+0xA0C, the battle context pointer
 SUMMON_SUSTAIN = 0x35
+SUMMON_CLOSE_UP = (0x33, 0x34)
 
 
 def band_instant(state: Path) -> str | None:
@@ -326,6 +327,42 @@ def band_instant(state: Path) -> str | None:
         return None
     word = struct.unpack_from("<h", ram, ctx + 0x6D8)[0]
     return f"{ram[ctx + 0x07]},{ram[ctx + 0x279]},{word}" if word >= 0 else None
+
+
+def close_up_lag(ram: bytes, gate: str) -> int | None:
+    """Vsyncs from the still's gate to a state inside a summon's close-up.
+
+    The gate `LEGAIA_CAPTURE_GATE` is the displayed frame's, two passes before
+    the RAM the recording plays on from. The close-up's accumulator
+    `ctx[+0x87C]` takes eight a vsync, and the gate's `k` field is its value on
+    the displayed frame.
+    """
+    ctx = struct.unpack_from("<I", ram, BATTLE_CTX_PTR)[0] & 0x1F_FFFF
+    shown = [int(f[1:]) for f in gate.split(",") if f[:1] == "k" and f[1:].isdigit()]
+    if not ctx or ram[ctx + 0x07] not in SUMMON_CLOSE_UP or not shown:
+        return None
+    return max(struct.unpack_from("<I", ram, ctx + 0x87C)[0] - shown[0], 0) // 8
+
+
+LAST_VSYNC = 0x07_97D4  # the vblank count libetc's `VSync` stored on its last return
+VBLANKS = 0x07_A894  # its vblank counter
+COST_RING = 0x08_4098  # 0x80084098, sixteen frame times in hblanks
+COST_CURSOR = 0x07_B758  # gp+0x440, the slot the next frame stores to
+
+
+def frame_phase(ram: bytes) -> int:
+    """The vsync of its game frame a state was saved on.
+
+    The pacer waits each frame out with `VSync(step)`, which stores the vblank
+    count on return (`0x8005FC9C`), and the frame's pass runs from there.
+    """
+    return struct.unpack_from("<I", ram, VBLANKS)[0] - struct.unpack_from("<I", ram, LAST_VSYNC)[0]
+
+
+def cost_ring(ram: bytes) -> str:
+    """The frame pacer's history as `LEGAIA_DIAG_GATE_COST_RING` spells it."""
+    entries = struct.unpack_from("<16H", ram, COST_RING)
+    return f"{','.join(map(str, entries))};{struct.unpack_from('<I', ram, COST_CURSOR)[0] & 0xF}"
 
 
 # The action states that poll the drive (`FUN_8003F2B8(1)`): the capture band's
@@ -729,8 +766,20 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     # The gate places a summon band's state at its arm's entry; the band word
     # places it inside the arm (`slippery_summon_mid_cast` stands `8` vsyncs into
     # arm 2), so the recording opens there.
-    if (st := state_file(label, library, manifest)) and (at := band_instant(st)):
-        env["LEGAIA_DIAG_AUDIO_WAV_ARM"] = at
+    if st := state_file(label, library, manifest):
+        raw = st.read_bytes()
+        b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+        ram = b[main_ram_offset(b):][:0x20_0000]
+        at, lag = band_instant(st), close_up_lag(ram, env.get("LEGAIA_CAPTURE_GATE", ""))
+        if at:
+            env["LEGAIA_DIAG_AUDIO_WAV_ARM"] = at
+        elif lag is not None:
+            env["LEGAIA_DIAG_AUDIO_WAV_LAG"] = str(lag)
+    if st and (at or lag is not None):
+        # Either clock names the state's pass, and the state stands this far
+        # behind it, on this history of frame times.
+        env["LEGAIA_DIAG_AUDIO_WAV_PHASE"] = str(frame_phase(ram))
+        env["LEGAIA_DIAG_GATE_COST_RING"] = cost_ring(ram)
     if (st := state_file(label, library, manifest)) and (left := capture_read_left(st)):
         env["LEGAIA_SEAT_CAPTURE_SEEK_LEFT"] = str(int(left))
     if (st := state_file(label, library, manifest)) and (left := summon_seek_left(st)):

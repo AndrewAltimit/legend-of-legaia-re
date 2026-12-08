@@ -1257,6 +1257,23 @@ impl World {
         self.toggles.battle_party_cost_step = true;
     }
 
+    /// Stand the frame-cost ring where a capture's stood, on the pass the
+    /// capture was saved behind: the next frame runs on the ring's step, and a
+    /// seek hold the replay has not priced yet is dropped, the capture's own
+    /// being an entry of the ring. The sound recorder's half of
+    /// [`Self::seed_frame_cost_ring`], which also lifts a pinned step. A
+    /// harness seat.
+    pub fn seat_gate_cost_ring(&mut self, entries: [u16; 16], cursor: u8) {
+        use legaia_engine_battle_loop::frame_clock::FrameCostRing;
+        let ring = FrameCostRing::from_entries(entries, cursor);
+        self.battle.frame_cost_ring = ring;
+        self.battle.frame_cost_step = ring.step();
+        self.casting.drive_held_vsyncs = 0;
+        if self.battle.pending_frame_step.is_some() {
+            self.battle.pending_frame_step = Some(ring.step());
+        }
+    }
+
     /// Seed a replay's battle frame step: `step` vsyncs a frame on every tick
     /// the action SM sits in `state`, the default everywhere else
     /// ([`legaia_engine_vm::frame_clock::FrameClock::battle_frame_step_seed`]).
@@ -1851,6 +1868,13 @@ impl World {
         };
         self.battle.pending_frame_step = Some(want);
         self.battle.pending_frame_step_from = self.battle_frame_id();
+        // The capture's steps are its whole frames: a seek hold is in them, and
+        // the pass pushed nothing the film's opening could price again
+        // ([`Self::reprice_opening_pass_on_census`]). Left standing, Zenoir's
+        // `23` held vsyncs came off the band word at the gate, as a step `4`
+        // over the capture's `3`.
+        self.casting.drive_held_vsyncs = 0;
+        self.battle.last_push = None;
         self.battle
             .frame_clock
             .retime_span(self.clock.display_frames, 0);
@@ -4457,6 +4481,38 @@ mod tests {
         w.battle.frame_clock.step = w.battle.frame_cost_step;
         w.apply_cast_arm_frame_step();
         assert_eq!(w.battle.frame_clock.span_extra, 0);
+    }
+
+    /// A pass on a capture's own steps has its seek hold in them: the hold
+    /// reaches no later push, and the film's opening reprices nothing over the
+    /// step handed on. The state's ring then decides how long the band stays on
+    /// the hold's clamp: Zenoir's, five passes behind it, eleven more.
+    #[test]
+    fn a_captures_passes_spend_their_hold_and_hand_on_its_ring() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.battle_ctx.action_state = 0x35;
+        w.seat_capture_band_steps([1, 3]);
+        assert_eq!(w.battle.pending_frame_step, Some(1));
+        w.casting.drive_held_vsyncs = 23;
+        assert!(w.claim_capture_walk_step());
+        assert_eq!(w.casting.drive_held_vsyncs, 0);
+        w.battle.linked_polys = Some(500);
+        w.battle.reprice_opening_pass = true;
+        w.reprice_opening_pass_on_census();
+        assert_eq!(w.battle.pending_frame_step, Some(3));
+        assert!(!w.claim_capture_walk_step());
+
+        let ring = [
+            88, 90, 89, 89, 88, 85, 148, 267, 264, 246, 700, 242, 241, 238, 237, 268,
+        ];
+        w.seat_gate_cost_ring(ring, 0);
+        assert_eq!(w.battle.pending_frame_step, Some(3));
+        let steps: Vec<u8> = (0..12)
+            .map(|_| w.battle.frame_cost_ring.push(260))
+            .collect();
+        assert_eq!(steps[..10], [3; 10]);
+        assert_eq!(steps[10..], [2; 2]);
     }
 
     /// A seek arm held past one ordinary seek loads its frame on the summon

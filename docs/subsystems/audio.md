@@ -4623,6 +4623,9 @@ twice names none). `zenoir_summon_mid_cast` stands at `195`, which the engine pa
 cast fits `5.5` vsyncs from the gate, past any frame step, and reads `0.836` to `0.998`. Its gate is a
 black frame, which holds still for many vsyncs, so the image corpus cannot place it closer.
 
+That is the fit for a recording opened on the gate. Opened on [the state's own pass](#where-a-voices-lateness-sits),
+Zenoir's stands a tick past the duck's and fits `0.5` vsyncs off it, and the duck's candidate is a fallback.
+
 **The duck's candidate reaches a frame step.** The duck names a vsync, and the cast's instant can stand
 a frame step off it, as off the gate. Fitted second by second against both of its retail recordings (the
 full one less the track, and `.castcore`), `zenoir_summon_mid_cast`'s cast body lands `-5500` samples
@@ -4660,8 +4663,8 @@ level tracks a frame-stepped retail one within `8` units across the ramp.
 | `zeto_big_wave_mid_cast` | `0.986` | `-0.03` dB | `+104` | the voice alike to `5.5` s (quarter-seconds at `0.99..1.00`); from `5.75` to `7.25` s, the party's hit and its reactions, the quarters read `0.33..0.74` with the level right, and the best fit at `6.75..7.0` s puts the engine's sounds `67` ms (four vsyncs) early. No retail cue capture of the cast exists |
 | `cort_mystic_shield_mid_cast` | `0.995` | `+0.00` dB | `-1070` | the cast fits `1.45` vsyncs before its gate ([a frame step](#the-cast-offset-reaches-a-frame-step)) |
 | `cort_guilty_cross_mid_cast` | `0.859` | `+0.02` dB | `-1910` | [the frame step](#the-casts-step-is-pcsx-reduxs) moves the arms; the voice `XA22` channel `5` lands within `32` ms of retail's; the cast fits `1.89` vsyncs before its gate, past the one-vsync reach that read as the ring's cues |
-| `theeder_summon_mid_cast` | `0.954` | `+0.39` dB | `-804` | the score's held pad seated from the state ([below](#the-cast-channel-seats-the-scores-held-notes)); the cast ends with retail's, `17` s in, so the score is over those seconds alone; the band runs on its arm table, which the seed's `0x33` step had held off; the voice `6.4` vsyncs before the cast's offset, inside the seek window ([below](#the-cast-channels-seek-window)); the sweep strikes all three seats, as retail's does ([cast module](cast-module.md#prot-0904-theeder)) |
-| `zenoir_summon_mid_cast` | `0.855` | `+0.06` dB | `-5151` | [the frame step](#the-casts-step-is-pcsx-reduxs) moves the arms; the voice within `0.08` s of retail's; [Monaural](#the-monaural-states); the offset off [the duck](#the-duck-names-the-states-tick); seconds `13..14` hold both struck seats' reaction cues ([settled](../reference/re-settled-threads/audio.md#what-sounds-at-the-end-of-zenoirs-cast)), the port's a few vsyncs late on the module's frame step |
+| `theeder_summon_mid_cast` | `0.964` | `+0.03` dB | `+389` | the score's held pad seated from the state ([below](#the-cast-channel-seats-the-scores-held-notes)); the cast ends with retail's, `17` s in, so the score is over those seconds alone; the band runs on its arm table, which the seed's `0x33` step had held off; the voice on the cast's own offset; the sweep strikes all three seats, as retail's does ([cast module](cast-module.md#prot-0904-theeder)) |
+| `zenoir_summon_mid_cast` | `0.998` | `-0.03` dB | `-347` | opened on [the state's own pass](#where-a-voices-lateness-sits), where arm 3 drains its word to `0` exactly; [Monaural](#the-monaural-states); seconds `13..14` hold both struck seats' reaction cues ([settled](../reference/re-settled-threads/audio.md#what-sounds-at-the-end-of-zenoirs-cast)), the port's a few vsyncs late on the module's frame step |
 | `nighto_summon_mid_cast` | `0.983` | `-0.08` dB | `+463` | the voice past the drive's wait aligns `9.7` vsyncs earlier than the engine's, inside the seek window |
 | `orb_summon_mid_cast` | `0.993` | `-0.01` dB | `+608` | the voice `64` ms after retail's, at retail's gain (`0.906` against `0.905`); it started `0.99` s early and `0.7` dB quiet before the drive's wait and the CD volume |
 | `swordie_summon_mid_cast` | `0.990` | `+0.04` dB | `-1042` | the voice `6` ms after retail's, at retail's gain (`0.906` against `0.908`); it started `0.71` s early before |
@@ -4763,8 +4766,8 @@ arms is PCSX-Redux's CD command wait ([a real console's frame cost](battle-stage
 Swordie's loss is the step as well, and it sits in the kill. The finish's three ring cues (`0x18`
 twice, then `0x27A`, at `839`, `875` and `917` vsyncs from the state) fit `4.6` to `7.6` vsyncs behind
 the recording on the engine's steps; mednafen runs arms `9` and `10` at steps `2` and `3`
-(`scripts/mednafen/drive-timeline.py --steps-out`). On mednafen's steps they fit `0.6` vsyncs behind, the `cast_core` row reads
-`0.995` for `0.989` and its tenth percentile `0.79` for `0.28`. The cast-sequence film of the same
+(`scripts/mednafen/drive-timeline.py --steps-out`). On mednafen's timing they fit `0.6` vsyncs behind, and the `cast_core` row reads
+`0.995` with a tenth percentile of `0.84` (PCSX-Redux's: `0.989` and `0.28`). The cast-sequence film of the same
 cast from the Gobu Gobu opener (PCSX-Redux) keys its own finish's ring cues at `dt 0`, so the cues
 are not late against the game: the two emulators price the arms apart, as on Guilty Cross. What the `0.6`-vsync
 fit leaves is `0x27A` itself, a rising sweep whose pitch the two sides hold within `20` Hz at every
@@ -5055,9 +5058,18 @@ which names no time past it. Harness-only, as the hold is.
 level reads `+0.02` dB for `-0.10`, and quarter-second by quarter-second Mystic Circle's hit cues fit `2.5` vsyncs
 early where they fitted `4.5`, its tail `1.5` where it fitted `2.5`. Its `cast_core` median falls with it, `0.967` from
 `0.977`: the windows are scored at the cast's one offset, where a cue two vsyncs off correlates by its phase and not by
-its distance. `battle_melee_hit_spark` reads `cast` `0.997` from `0.9996` for another reason. Its voice is seated on
+its distance. `player_steal_skeleton_pre` reads `cast_core` `0.927` from `0.653` and `cast` `0.724` from `0.800`
+([below](#the-steals-frames-stand-on-a-rung)). `battle_melee_hit_spark` reads `cast` `0.997` from `0.9996` for another reason. Its voice is seated on
 the state's drive head, so it stands on the state's instant, and its held cues now key a vsync later against it: one
 offset cannot hold both. The cues alone read `0.998` at `0.00` dB, from `0.998` at `-0.05`.
+
+<a id="the-steals-frames-stand-on-a-rung"></a>
+**The steal's frames stand on a rung.** Under the string's two afterimages retail's frames wait on the GPU, and the
+pacer's entries read `516` and `520` hblanks where step `3` begins at `0x1FF` (`511`). Those two hold the string on
+step `3` through `0x1F`. The engine prices the same tables at `488` to `503`: the packets agree (`455` hblanks of
+polygons against `462`), and the rest is about a hundred small faces retail links and the engine leaves out. So its
+string runs eight passes at step `2` there, and the last two seconds' cues key two vsyncs off. The cast alone is
+retail's closer than it was; the full mix scores those seconds at one lag on a high tone, where two vsyncs read as noise.
 
 <a id="final-crisis-ends-on-a-frozen-party"></a>
 **Final Crisis ends on a frozen party.** The state stands its party at `1` HP, so the hit fells all
@@ -5194,34 +5206,43 @@ a seek in flight holds what is left of that seek in mednafen's CD controller, as
 [capture band's](#the-capture-bands-seek) does, and the child takes it at its gate
 (`LEGAIA_DIAG_GATE_SEEK_LEFT`, harness-only). Unseated, `nova_summon_mid_cast` stood on its seek's last vsync
 with `22` to run in the replay, and the voice window could not reach back that far: the whole-recording lag
-followed the loud voice and left the score `1.3` vsyncs off it, `0.950` for `0.998`. A replay still behind its
-stage drops it and takes the battle selector's seek at that point.
+followed the loud voice and left the score `1.3` vsyncs off it, `0.950` for `0.998`. Ahead of the module's own seek
+the one in flight is the battle selector's, and it is seated the same way (Gola Gola, `17` of `25` vsyncs left). A
+replay still behind its stage drops it and takes the selector's seek at that point. Opened on the state's own pass, the
+replay's drive needs little of this: Nova's, Barra's, Mushura's and Vera's seeks stand within a vsync of what the
+state's controller has left, and their voices fit within `0.6` vsyncs of the cast's offset.
 
 <a id="where-a-voices-lateness-sits"></a>
-**Where a voice's lateness sits.** Stepped frame by frame from each state's first vsync
-(`drive-timeline.py --settle 0.15`, the emulator paused about five vsyncs in) and against the engine's own
-tick log of the same child, the arms before the voice split in two. The clock from the state's instant to the
-module's arm 1 (`0x35` phase `1`) reads `+7..+10` vsyncs in every state; from arm 1 to the voice the two sides
-match to within `+2..+4`, the arm-by-arm spacing of the module.
+**A recording opens on the state, not on its still.** The still's gate is the *displayed* frame's, two passes before
+the memory a recording plays on from, and a state is saved some vsyncs into its own pass. A recording opened on the
+gate runs that much early, and every sound past the close-up stood `7` to `10` vsyncs late against retail. The child
+opens on the state's own instant instead:
 
-| State | Arm 1, retail / engine | Stage drop | Voice, retail / engine |
-|---|---|---|---|
-| Orb | `+23` / `+30` | `+25` / `+34` | `+90` / `+101` |
-| Theeder | `+86` / `+93` | `+94` / `+97` | `+229` / `+240` |
-| Nighto | `+38` / `+48` | `+37` / `+48` | `+180` / `+192` |
-| Swordie | `+41` / `+48` | `+46` / `+56` | `+94` / `+103` |
-| Gilium | state stands in arm 1 | - | `+78` / `+86` |
-| Gizam | `+56` / `+66` | `+59` / `+66` | `+200` / `+211` |
+- **The pass.** Inside the summon sustain `0x35` the band word `ctx[+0x6D8]` names it (`LEGAIA_DIAG_AUDIO_WAV_ARM`,
+  the step track's `band_instant`). Inside the close-up (`0x33`, `0x34`) the accumulator `ctx[+0x87C]` does: it takes
+  eight a vsync, and its distance from the gate's own is the vsyncs between the two (`LEGAIA_DIAG_AUDIO_WAV_LAG`).
+  The step track opens there too.
+- **The vsync in the pass.** libetc's `VSync` stores the vblank count as the pacer's wait returns (`0x800797D4`), so
+  the counter `0x8007A894` less it is how far into the pass the state stands (`LEGAIA_DIAG_AUDIO_WAV_PHASE`, as a
+  [walk film](../tooling/walk-film.md#the-game-frames-phase) reads it). `nova_summon_mid_cast` stands on the last vsync of a step-`3` pass.
+- **The frame times behind it.** A held seek's clamped entry keeps the band on step `3` for the sixteen passes it
+  stays in the pacer's ring, so the state's ring is seated (`LEGAIA_DIAG_GATE_COST_RING`). It decides more than a
+  vsync on `zenoir_summon_mid_cast`: arm 3 waits for the word to read exactly `0`, and from `97` eleven step-`3`
+  passes and thirty-two step-`2` ones get there. With sixteen of the first the word steps over `0`, `0x35` leaves in arm 3, and
+  arm 6 opens `20` vsyncs late.
 
-Times count from the state's instant. The state's place on the engine clock is the capture gate's
-(`PhaseGate`: the flash age or the close-up accumulator `ctx[+0x87C]`, within a frame step), so the first
-column's `+7..+10` is the distance between that instant and the end of the `0x33`/`0x34` band on the two
-clocks, not a defect in a module arm. A film from a pre-cast state, where the whole band is on the clock,
-agrees with retail: PCSX-Redux's `0x28..0x34` spans `132` vsyncs on Orb against the engine's `136`, and the
-Orb and Gizam films' sound channels read `1.000` with their cues inside the arms. Mednafen's `0x33` runs
-shorter than PCSX-Redux's (`theeder_summon_mid_cast` leaves `0x33` `26` vsyncs after the state, three into
-the band at a step of `3`), and the engine's stepped band is not known to carry that; the part of the
-`+7..+10` due to the gate and the part due to that band are not separated here.
+Frame-stepped from each state's first vsync (`drive-timeline.py --settle 0.15`) against the engine's tick log of the
+same child, both clocks then agree arm by arm:
+
+| State | Arm 1, retail / engine | Voice, retail / engine |
+|---|---|---|
+| Orb | `+23` / `+23` | `+90` / `+89` |
+| Theeder | `+86` / `+84` | `+229` / `+228` |
+| Nighto | `+38` / `+38` | `+180` / `+183` |
+| Swordie | `+41` / `+41` | `+94` / `+92` |
+| Gizam | `+56` / `+57` | `+200` / `+202` |
+
+Times count from the state's instant. Zenoir's arms 5 to 11 open within `2` vsyncs of retail's. Harness-only.
 
 The seek arm's wait was two vsyncs too long and is fixed: `CdControl` accepts the next command at the end of
 the physical seek, ahead of the logical seek's tail, so the arm's blocking `CdlSetloc` leaves the seek hold
@@ -5253,11 +5274,11 @@ the engine's own stage: `jedo_summon_mid_cast`'s arm 2 would hold until `0x35` e
 retail's exit, and key the voice `1.3` s late. The hold ends on the gated frame
 (`PhaseGate::release`). Harness-only.
 
-**The recording opens on the band word.** The gate places a summon band's state at its arm's entry;
-the band word `ctx[+0x6D8]` places it inside the arm, and the recording opens there
-(`LEGAIA_DIAG_AUDIO_WAV_ARM`, the step track's `band_instant`). `slippery_summon_mid_cast` stands `8`
-vsyncs into arm 2. While the module's own seek is still ahead or in flight, the seek places the
-voice (the seek window fits it), and the recording opens at the gate. A recording that opens inside the Done band stops past the band's exit, so
+**When the word does not place a state.** Two band states open by their drive
+([the rest open on the word](#where-a-voices-lateness-sits)). A state saved while its arm's `CdlSetloc` blocks the loop
+(Gilium, Gola Gola, Palma, Horn) opens on the replay's own wait on that arm: retail's pass drained the word before it
+blocked, where the replay holds ahead of the drain. A state with the module's seek ahead and nothing in its CD
+controller to seat opens at the gate, and the seek window fits the voice. A recording that opens inside the Done band stops past the band's exit, so
 `zora_glare_petrify_post` (`0x51`) records the cast's tail. Harness-only.
 
 **A call behind its arm's own gate.** Gilium's PROT 0923 arm 2 drains a countdown (`0x801FA4F8`,

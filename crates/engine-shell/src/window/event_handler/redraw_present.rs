@@ -734,10 +734,10 @@ struct AudioWavRecorder {
     /// channel aligns the voice after within the seek window.
     drive: Vec<u8>,
     /// The band each recorded tick stood in, written beside the WAV as
-    /// `<path>.band`: `action_state phase stage read_left xa_busy seat current queued cursor params mode hold step end`,
+    /// `<path>.band`: `action_state phase stage read_left xa_busy seat current queued cursor params mode hold step end word`,
     /// the action SM's state, the module phase, the side-band stage `ctx[+0x276]`, the stand-in's read
     /// time left and the CD-XA one-shot word, then the scene mode, the field load's vsyncs left, the
-    /// battle frame step and the results sequencer's phase, for lining the engine's cast up against a
+    /// battle frame step, the results sequencer's phase and the band word `ctx[+0x6D8]`, for lining the engine's cast up against a
     /// frame-stepped retail timeline (`scripts/mednafen/drive-timeline.py`).
     band: Vec<String>,
     /// The last tick pulled, so a redraw that ran no tick pulls nothing.
@@ -757,6 +757,16 @@ struct AudioWavRecorder {
     /// `ctx[+0x6D8]` at or below `word`, or any later state or phase. While the
     /// module's own seek is ahead, the gate opens it.
     arm: Option<(u8, u8, i16)>,
+    /// `LEGAIA_DIAG_AUDIO_WAV_LAG`: the vsyncs from the still's gate, which is
+    /// the displayed frame's, to the state's own pass, for a state no word of
+    /// the band names ([`Self::arm`]).
+    lag: u64,
+    /// `LEGAIA_DIAG_AUDIO_WAV_PHASE`: the vsync of its game frame the state
+    /// stands on. The gate names a pass, and the recording opens this many
+    /// ticks behind it.
+    phase: u64,
+    /// The tick the gate's pass was first seen.
+    gate: Option<u64>,
     /// Whether the recording opened inside the Done band: a state taken
     /// there (`zora_glare_petrify_post`, `0x51`) stops on the band's exit,
     /// not on the gate's own tick.
@@ -830,6 +840,12 @@ impl PlayWindowApp {
                             _ => None,
                         }
                     }),
+                lag: step_track_lag().unwrap_or(0),
+                phase: std::env::var("LEGAIA_DIAG_AUDIO_WAV_PHASE")
+                    .ok()
+                    .and_then(|v| v.trim().parse().ok())
+                    .unwrap_or(0),
+                gate: None,
                 opened_in_done: false,
             }))
         }) else {
@@ -844,17 +860,34 @@ impl PlayWindowApp {
         }
         let ticks = rec.last_tick.map_or(1, |t| tick.saturating_sub(t).max(1));
         rec.last_tick = Some(tick);
-        // While the module's own seek is still ahead or in flight, the seek
-        // places the voice, not the word (the cast channel's seek window fits
-        // the voice after it): `vera_summon_mid_cast` stands on arm 3 behind the
-        // `XA7` seek, and Gilium, Gola Gola, Barra and Mushura ahead of theirs.
-        // A seek down to its logical tail places nothing: Zenoir's arm 3 drains
-        // its word behind one.
+        // A state saved inside the seek arm's wait on the selector's seek
+        // (`LEGAIA_DIAG_GATE_SEEK_LEFT`, Gilium's arm 1) stands on a frame that
+        // holds still, so the replay's own wait on that arm is the state's
+        // instant: its fade's age is whatever the stage's drop froze it on, a
+        // pass or two short of the state's, and the gate on that age would open
+        // only past the whole seek. The arm's pass has drained the word before
+        // it blocks, where the replay holds ahead of the drain, so the word
+        // does not place it either.
+        let seek_seated = std::env::var_os("LEGAIA_DIAG_GATE_SEEK_LEFT").is_some();
+        let in_seek_wait = seek_seated
+            && rec.arm.is_some_and(|(state, phase, _)| {
+                let w = &self.session.host.world;
+                w.cast_drive_blocks_frame()
+                    && (w.battle_ctx.action_state, w.casting.module_phase) == (state, phase)
+            });
+        // While the module's own seek is still ahead or in flight and the state
+        // does not say how much of it is left, the seek places the voice, not
+        // the word (the cast channel's seek window fits the voice after it). A
+        // seek seated off the state's own drive places nothing: the still's gate
+        // stands two passes before the state, and a seek seated there ends with
+        // those passes too many left on the word (Nova, Barra, Mushura).
         let casting = &self.session.host.world.casting;
-        let seek_ahead = casting
-            .drive_arms
-            .is_some_and(|(_, issued)| !issued || !casting.drive.ready());
-        let at_arm = seek_ahead
+        let seek_ahead = !seek_seated
+            && casting
+                .drive_arms
+                .is_some_and(|(_, issued)| !issued || !casting.drive.ready());
+        let at_arm = in_seek_wait
+            || seek_ahead
             || rec.arm.is_none_or(|(state, phase, word)| {
                 let w = &self.session.host.world;
                 let (s, p) = (w.battle_ctx.action_state, w.casting.module_phase);
@@ -868,19 +901,17 @@ impl PlayWindowApp {
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
             .is_some_and(|t| tick >= t);
-        // A state saved inside the seek arm's wait on the selector's seek
-        // (`LEGAIA_DIAG_GATE_SEEK_LEFT`, Gilium's arm 1) stands on a frame that
-        // holds still, so the replay's own wait on that arm is the state's
-        // instant: its fade's age is whatever the stage's drop froze it on, a
-        // pass or two short of the state's, and the gate on that age would open
-        // only past the whole seek.
-        let in_seek_wait = std::env::var_os("LEGAIA_DIAG_GATE_SEEK_LEFT").is_some()
-            && rec.arm.is_some_and(|(state, phase, _)| {
-                let w = &self.session.host.world;
-                w.cast_drive_blocks_frame()
-                    && (w.battle_ctx.action_state, w.casting.module_phase) == (state, phase)
-            });
-        if rec.start.is_none() && at_arm && (self.capture_gate_met() || from_tick || in_seek_wait) {
+        if rec.gate.is_none() && at_arm && (self.capture_gate_met() || from_tick || in_seek_wait) {
+            rec.gate = Some(tick);
+            // A frame held inside a blocking seek has outrun its step, and the
+            // replay's own hold is what places it.
+            if rec.phase >= u64::from(self.session.host.world.battle.frame_clock.step) {
+                rec.phase = 0;
+            }
+        }
+        let at_pass = rec.gate.is_some_and(|g| tick >= g + rec.lag);
+        AT_STATE_PASS.store(at_pass, std::sync::atomic::Ordering::Relaxed);
+        if rec.start.is_none() && rec.gate.is_some_and(|g| tick >= g + rec.lag + rec.phase) {
             use legaia_engine_audio::spu::VoiceBus;
             // The cue voices sounding at the gate. With
             // `LEGAIA_DIAG_AUDIO_WAV_FRESH=1` they leave the recording: they are
@@ -962,7 +993,7 @@ impl PlayWindowApp {
                 .get(usize::from(w.battle_ctx.active_actor))
                 .map(|a| &a.battle);
             rec.band.push(format!(
-                "{} {} {} {} {} {} {:02x} {:02x} {} {:02x?} {:?} {} {} {:?}",
+                "{} {} {} {} {} {} {:02x} {:02x} {} {:02x?} {:?} {} {} {:?} {}",
                 w.battle_ctx.action_state,
                 w.casting.module_phase,
                 w.battle_ctx.menu_open,
@@ -977,6 +1008,7 @@ impl PlayWindowApp {
                 w.field_init_hold,
                 w.battle.frame_clock.step,
                 w.battle.victory.as_ref().map(|v| v.phase),
+                w.battle_ctx.frame_timer,
             ));
         }
         let pcm = &mut rec.pcm;
@@ -2452,6 +2484,21 @@ fn retake_note(sc: &super::super::launch_options::ScreenshotConfig, want: u64) -
 pub(super) static GATE_RAND_SEAT: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
+/// Whether the sound recorder's replay has reached the state's own pass
+/// (`LEGAIA_DIAG_AUDIO_WAV_LAG`): where its step track opens too
+/// (`PlayWindowApp::cast_step_track_begins`).
+pub(super) static AT_STATE_PASS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// `LEGAIA_DIAG_AUDIO_WAV_LAG=<vsyncs>` ([`AudioWavRecorder::lag`]).
+pub(super) fn step_track_lag() -> Option<u64> {
+    std::env::var("LEGAIA_DIAG_AUDIO_WAV_LAG")
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+}
+
 #[cfg(feature = "oracles")]
 impl PlayWindowApp {
     /// Seat the world stream on the word the audio recorder's gate left
@@ -2479,7 +2526,9 @@ impl PlayWindowApp {
             // side-band stage is down (`audio-pcm.py`). The gate stands the
             // replay on the module's arm, and its drive is as far along as its
             // own band brought it: `nova_summon_mid_cast` stands on its seek's
-            // last vsync where the replay has `22` to run. A replay still
+            // last vsync where the replay has `22` to run. Ahead of the module's
+            // own seek the one in flight is the battle selector's
+            // (`gola_gola_summon_mid_cast`, `17` of `25` left), and a replay still
             // behind its stage (`palma_summon_mid_cast`, `12` vsyncs into the
             // selector's seek) drops it and takes the selector's seek there.
             let world = &mut self.session.host.world;
@@ -2494,13 +2543,24 @@ impl PlayWindowApp {
                     world.casting.sideband_read_left = None;
                     world.casting.drive.lba = lba;
                     world.casting.drive.busy = left;
-                } else if issued && was > 0 {
+                } else if was > 0 {
                     world.casting.drive.busy = left;
                 }
                 eprintln!(
                     "audio wav: gate seek seat {was} -> {} (issued {issued})",
                     world.casting.drive.busy
                 );
+            }
+            // `LEGAIA_DIAG_GATE_COST_RING=e0,..,e15;cursor`: the state's
+            // frame-cost history (`0x80084098`, `gp+0x440`). How long the band
+            // stays on step `3` behind a held seek is how long the hold's
+            // clamped entry stands in that ring, and the replay's own hold fell
+            // on another pass.
+            if let Some((entries, cursor)) = std::env::var("LEGAIA_DIAG_GATE_COST_RING")
+                .ok()
+                .and_then(|v| super::redraw_tick::parse_cost_ring(&v))
+            {
+                self.session.host.world.seat_gate_cost_ring(entries, cursor);
             }
             // `LEGAIA_SEAT_GATE_HP=<hp>,<hp>,..`: each seat's HP `+0x14C` as the
             // state holds it (`audio-pcm.py`, `-1` for no actor). The seed

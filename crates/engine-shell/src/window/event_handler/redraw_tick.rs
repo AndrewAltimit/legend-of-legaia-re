@@ -788,6 +788,11 @@ impl PlayWindowApp {
                     && i32::from(w.casting.module_phase) == phase
                     && i32::from(w.battle_ctx.frame_timer) <= word
             }
+            // A state the gate names by its displayed frame: the recorder says
+            // when the replay stands on the state's own pass.
+            None if super::redraw_present::step_track_lag().is_some() => {
+                super::redraw_present::AT_STATE_PASS.load(std::sync::atomic::Ordering::Relaxed)
+            }
             None => self.cast_film_begun(),
         }
     }

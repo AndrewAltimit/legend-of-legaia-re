@@ -590,11 +590,11 @@ constant stands between them, so the hold is the drive's answer to the seek. Fra
 mednafen (`scripts/mednafen/drive-timeline.py`), every seek of the five summon states fits one law,
 `0.3` s plus a full-disc traverse a second, plus two vsyncs of logical seek, and the port runs it
 ([the drive holds a summon's voice](../../subsystems/audio.md#the-drive-holds-a-summons-voice),
-`battle_cd_drive`). On it the cast channel places Theeder's, Nighto's and Gilium's voices `6.5` to
-`7.8` vsyncs after mednafen's and Orb's and Swordie's within `3.2`, inside its
-[seek window](../../subsystems/audio.md#the-cast-channels-seek-window); what those residuals keep
-is the band ahead of the module, whose arm-by-arm spacing matches mednafen's to `2..4` vsyncs
-([where it sits](../../subsystems/audio.md#where-a-voices-lateness-sits)). From the cast's top the
+`battle_cd_drive`). On it the cast channel places Theeder's, Swordie's, Gizam's, Nighto's and Orb's
+voices within `3` vsyncs of mednafen's, and their arms within `2`
+([both clocks, arm by arm](../../subsystems/audio.md#where-a-voices-lateness-sits)). The `6.5` to `7.8`
+vsyncs once read there were the recording's: it opened on the state's still, the frame displayed two
+passes before its memory. From the cast's top the
 band is retail's: a PCSX-Redux film of Theeder from `theeder_pre_cast_vs_gobu_gobu` runs `0x32`,
 `0x33` and `0x34` `16`, `34` and `60` vsyncs on both sides, with the stage drop at `+106`, arm 1 at
 `+110`, arm 3 at `+230` and the voice at `+231`.

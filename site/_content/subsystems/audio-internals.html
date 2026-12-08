@@ -357,7 +357,7 @@
       <tr><td><code>cast</code></td><td>A battle state mid-cast: the track render with the engine's own cast mix laid over it</td></tr>
       <tr><td><code>cast_steps</code></td><td>The cast replayed on the recording&rsquo;s own frame steps</td></tr>
       <tr><td><code>cast_core</code></td><td>The cast alone, with the score taken out of both sides</td></tr>
-      <tr><td><code>mix</code></td><td>The whole mix on the engine&rsquo;s own clock and score, through a scene change the state leads into; compared on band levels, not waveforms</td></tr>
+      <tr><td><code>mix</code></td><td>The whole mix on the engine&rsquo;s own clock and score, through a scene change the state leads into; compared on band levels, not waveforms, at a lag neighbouring seconds share</td></tr>
     </tbody>
   </table>
   </div>
@@ -376,6 +376,8 @@
   <p>A monster&rsquo;s special and a boss cast take the same kind of wait. The capture band seeks the drive to the monster&rsquo;s voice file and polls the seek before the module&rsquo;s first arm. The port takes the same drive law for that poll: about half a second for Zora&rsquo;s Glare, not the few vsyncs PCSX-Redux answers any seek in. A state saved inside that seek is seated with what the emulator&rsquo;s controller says is left of it, and Glare and Cort&rsquo;s Evil Seru Magic read <code>0.947</code> and <code>0.996</code>.</p>
 
   <h4 id="aligning-the-cast-to-the-recording">Aligning the cast to the recording</h4>
+  <p>A saved state holds two moments: the picture on screen, and the memory two game frames ahead of it. The recording plays on from the memory, so the engine&rsquo;s recording opens there too, on the state&rsquo;s own vsync and with its history of frame times. On that instant the engine&rsquo;s summons run with retail&rsquo;s: the voices of Orb, Theeder, Nighto, Swordie and Gizam start within three vsyncs of the emulator&rsquo;s, one to four seconds into the cast.</p>
+  <p>The history matters most for Zenoir. One of his steps waits for a countdown to read exactly zero, and frames of the wrong length step over it.</p>
   <p>The cast&rsquo;s own offset reaches as far as the fight&rsquo;s frame step (the number of vsyncs one battle frame lasts). The engine&rsquo;s gate is a game-frame boundary, and a step-<code>3</code> fight puts the state&rsquo;s instant up to three vsyncs from one. On that offset Cort&rsquo;s Guilty Cross reads <code>0.981</code>, Mystic Shield <code>0.995</code> and Gilium <code>0.991</code>.</p>
   <p>The offset is searched at every sample of that reach. A cue&rsquo;s waveform has lobes a few samples apart, and a coarser grid moved a cast&rsquo;s score by up to <code>0.05</code> when the engine&rsquo;s recording started one sample later.</p>
   <p>Five of the summon states were saved with the options screen&rsquo;s Sound row on Monaural, where libsnd plays every voice at its louder side on both; the oracle renders them that way.</p>
