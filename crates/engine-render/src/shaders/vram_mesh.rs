@@ -400,12 +400,13 @@ fn vs_main(
 }
 
 // Whether the fragment stage holds each primitive to the PCSX-Redux walk's own
-// pixels (`winding_dropped`): that instrument, on a battle frame, whose draws
-// all link at their primitives' entries (`flags.w < 0`). The overworld's map
-// display shares the battle's `SZ` scale and does not.
+// pixels (`winding_dropped`): that instrument, on a battle or field frame whose
+// draws link at their primitives (`flags.w < 0`; the battle's `SZ` scale `1`,
+// the field's `6`). The overworld's map display shares the battle's `SZ` scale
+// and does not.
 fn pcsx_exact_spans() -> bool {
     let p = gte_sat_params();
-    return u.psx_params.z > 2.5 && p.x > 0.0 && p.x < 1.5 && u.flags.w < 0.0;
+    return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
 }
 
 // A battle primitive's corner a hair past its outline (`pcsx_edge_margin`).

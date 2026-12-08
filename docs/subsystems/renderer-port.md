@@ -434,10 +434,13 @@ pages, the outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and
 fills are whole rectangles.
 
 No sample point draws that row, nor the pixel a truncated edge quotient adds where
-the exact edge meets a whole pixel. A battle frame under the instrument therefore
-draws each primitive a hair wide (`pcsx_edge_margin`, an opaque `FT3` over its
+the exact edge meets a whole pixel. A battle or field frame under the instrument
+therefore draws each primitive a hair wide (`pcsx_edge_margin`, an opaque `FT3` over its
 whole box) and the fragment keeps the pixels the integer walk fills
-(`pcsx_tri_span`, `quad_walk_span`).
+(`pcsx_tri_span`, `quad_walk_span`). A field frame links each primitive at its own
+entry as a battle frame does, and the host's sample point drew a slanted wall
+seam a pixel off its walk every few rows: `rayman2_field_door_hop` reads `.9945`
+without the walk's spans and `.9998` with them.
 
 The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
 pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
