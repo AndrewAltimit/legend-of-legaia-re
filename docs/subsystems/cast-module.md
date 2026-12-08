@@ -1207,6 +1207,13 @@ the plain films parted named one unported site:
   summon damage inside the calling part's step (`0x801F8698` falls into arm 4); their
   rolls run with the frame's other stager calls (`World::run_juggernaut_sweeps_now`),
   and the fades and shakes the same calls make stay on the module's tick.
+- **Swordie's strike clip draws at its wrap.** PROT 0910's arm 7 stores the solo byte on the clip while it plays (`0x801F7708`), so its first commit draws no track coin and the re-commit at the clip's end does (`0x8004BE18`, `0x8004E2BC`).
+- **A seat pass that commits a clip walks it again.** The node tick commits and then runs the new clip's script and cues on the same pass (`0x80047BC4..0x80047C38`): Mushura's arm 5.
+- **Meta's puff tail reads the phase the arm left.** It reloads the byte behind the arm's store (`0x801F83C8`), so the pass that leaves arm `0x15` sheds nothing.
+- **Chaos Flare burns nobody.** Its arm 8 stores the colour word alone (`0x801F7478..0x801F749C`). No capture-class module reads the move-power record's status, so `apply_enemy_move_status` skips them all.
+- **A stager call that opens a record's program runs on the seating frame.** Megaton Press's arm 9 emitter calls stager arm 2 as its first op: 72 words on that pass.
+- **The parts tick ahead of the effect walker.** A stager's words come off the stream before the mirror word of each child the draw seeds (`jal 0x801E0080` at `0x80048128`). The port walks the pool first, so `World::tick_summon` deals the walker's words again when a stager drew.
+- **Zenoir's kill does not sink.** The hit stores `+0x225 = 2` on a seat it kills (`0x801F7D98`, `0x801F7FB0`), and the defeat fade tests it ahead of its sink (`0x8005042C..0x80050438`). The body shatters where it stands; a sunk one drops puffs below the floor, which draw nothing.
 - **Jedo's sparks are jittered.** Arms 5..7 seat record `0x801F8E20` every pass at
   `x = rand() % 0x301 - 0x180`, `y = rand() % 0x301 - 0x600`, on the creature's
   `z + 0x180` (`0x801F6FA0..0x801F7028` and its two copies).
@@ -5329,6 +5336,8 @@ other arm returns at `0x801F8508`). Record `0x801F867C` calls it after its openi
 (`CROSS_BEAM_STAGER_FADE`), and the three Cross Beam films' charge arm reads
 `.993` / `.994` / `.995` against `.980` / `.976` / `.974` without it. Grade `disassembly` + `capture`.
 
+The fade's id is its ordering-table entry: at `0x80` it links among the bodies, so it washes what stands behind it and leaves the beams in front white. The port sorts a battle fade with such an id into the scene (`screen_layers::scene_fade_prim`).
+
 ### PROT 0951 (Scythe Wind)
 
 `cast_module_camera::scythe_wind_camera` carries arms 2 to 5 of the `0x5B` body
@@ -5559,6 +5568,8 @@ scripted formation and Lava Face in random ones, but both take the switch's comm
 tail; Medusa `0x83` and Nurga `0x84` never cast it either. The
 `capture_cameras` differential holds the census
 (`terror_scream_casters_all_sit_in_a_framed_band`). Grade `disassembly` + disc data.
+
+Arm 0 writes its victim into the line arm 3 raises: it finds the `0xC1` name escape of the string at `0x801F9AD0` (`FUN_8003CBF8`) and stores the victim's character id less one behind it (`0x801F7860..0x801F7898`). The image's own operand is `0`, so an unpatched line names Vahn whoever froze.
 
 Arm 4 drains its word and then waits on the victim, and the wait forks on the victim's
 seat before its HP (`sltiu v0,s1,0x3` at `0x801F7EB0`): a standing victim settles on
@@ -6300,7 +6311,8 @@ Guilty Cross's arms 2 and 4 for Curse All (`capture_arm_flushes_pool_for`): the 
 reads arm 3 `.843` and arm 4 `.868` with them flushed, `1.000` and `.994` kept. Grade `disassembly` + `capture`.
 
 The other cells hold the same rule, a flush being one body's own call. PROT 0938's
-arms 2 and 3 (`0x801F6DE4`, `0x801F6FA4`) are Mystic Circle's body `0x801F69EC`, and
+arms 2 to 4 (`0x801F6DE4`, `0x801F6FA4`, `0x801F7220`) are Mystic Circle's body `0x801F69EC` (arm 4's
+takes the circle's rings down with the cast), and
 Chaos Breath's `0x801F726C` makes none (`dohaty_dohati_chaos_breath` arm 3 `.920` against
 `.898`); PROT 0943's arm 2 is the `0xB5` body's and Curse's `0x801F6EF4` makes none;
 PROT 0940's `0x50` / `0xAE` body `0x801F78B8` makes none. PROT 0962 flushes per body:
@@ -7239,7 +7251,10 @@ the flash `0x34`, which the port prices at `2` on Theeder and `3` on Nighto wher
 A state saved past the stage keeps the drop in its pacer ring, as the `700` of the pass blocked in `CdlSetloc`:
 `zenoir_summon_mid_cast` ran four passes of the band ahead of it, where the port runs two on the seeking drive and ran seven
 on PCSX-Redux's, and leaves the arm with the word at `112` (`116`, `106`). Its still's camera scores lower all the same
-(`.980`), since the seven passes had left the orbit on retail's unit by another route.
+(`.980`). The passes ahead of the hold run at step `2` and those behind it at `3`, and the state stands `23` vsyncs into the glide:
+`1`, `4` or `7` passes reach `23` exactly. Seven passes were three too many, and the six vsyncs they cost are two whole step-`3` passes.
+Two passes land on `25`. `nova_summon_mid_cast` leaves arm 1 after `4` vsyncs as its state did; the replay samples arm 2 on its first pass,
+where the state stands `21` vsyncs into it, and arm 2 pushes TR z all the while (`.997`).
 A turn pick's two slots from a voice file take `70` vsyncs the same way (`party_battle_gobu_gobu`), and the
 port takes them so with the load pauses kept; with them skipped it keeps PCSX-Redux's `64`.
 

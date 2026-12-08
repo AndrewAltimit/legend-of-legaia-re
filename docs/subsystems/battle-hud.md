@@ -1779,6 +1779,8 @@ rest (`clear a1` at `0x801F7160` / `0x801F7178`, `jal 0x801D8DE8` at
 (`jal 0x801D8DE8` / `move a1,zero` at `0x8004B37C` and `0x8004B628`) and
 Fatal Decision's prompt and outcome lines.
 
+The frame covers the plates on its row from below, row by row: the readout bar and the target plaque keep the rows above its top edge until it has climbed past them. The hosts draw every glyph over every sprite, so the builder cuts the hidden rows out of both (`cut_draws_under`).
+
 **A mode-`1` call sends it back down.** Fatal Decision's arm 6 calls the
 spawner with `a1 = 1` as the wheel is stopped (`0x801F7708`): mode bit 0 set
 spawns the element at seat B and glides it to seat A (`0x801D935C..0x801D93D8`),
