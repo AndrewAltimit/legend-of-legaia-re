@@ -46,7 +46,7 @@ impl LauncherApp {
         // Read while away too: leaving the screen is one of the events.
         let events = self
             .touch
-            .frame(self.win.renderer(), self.pad.as_mut(), &self.options);
+            .take_input(self.win.renderer(), self.pad.as_mut(), &self.options);
         // Every event is acted on, the window shown or not: a Back that comes
         // in while the screen is still coming back counts.
         for e in events {

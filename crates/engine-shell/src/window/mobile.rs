@@ -50,7 +50,7 @@ impl PlayWindowApp {
         if crate::platform::get().is_none() {
             return;
         }
-        let events = self.mobile.touch.frame(
+        let events = self.mobile.touch.take_input(
             self.win.renderer.as_ref(),
             self.gamepad.as_mut(),
             &self.options_state,

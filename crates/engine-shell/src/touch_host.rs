@@ -101,7 +101,7 @@ impl Default for TouchHost {
 
 impl TouchHost {
     /// Read the platform for this frame and update the controls' picture.
-    pub fn frame(
+    pub fn take_input(
         &mut self,
         renderer: Option<&Renderer>,
         pad: Option<&mut GamepadHost>,
