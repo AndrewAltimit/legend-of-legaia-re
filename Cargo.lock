@@ -1709,6 +1709,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "legaia-android"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "jni",
+ "legaia-engine-shell",
+ "legaia-engine-system",
+ "legaia-engine-touch",
+ "legaia-release-version",
+ "log",
+ "winit",
+]
+
+[[package]]
 name = "legaia-anm"
 version = "0.1.0"
 dependencies = [
@@ -2301,6 +2315,7 @@ dependencies = [
  "legaia-engine-dialog",
  "legaia-engine-minigames",
  "legaia-engine-system",
+ "legaia-engine-touch",
  "legaia-engine-vm",
  "legaia-font",
  "legaia-game-tables",
@@ -2711,6 +2726,7 @@ dependencies = [
  "legaia-engine-session",
  "legaia-engine-system",
  "legaia-engine-title",
+ "legaia-engine-touch",
  "legaia-engine-ui",
  "legaia-engine-world-views",
  "legaia-expansion-format",
@@ -2773,6 +2789,14 @@ dependencies = [
  "legaia-prot",
  "legaia-ui-formats",
  "psx-tim",
+]
+
+[[package]]
+name = "legaia-engine-touch"
+version = "0.1.0"
+dependencies = [
+ "legaia-engine-system",
+ "serde",
 ]
 
 [[package]]

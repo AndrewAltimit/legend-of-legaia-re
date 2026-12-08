@@ -12,7 +12,7 @@ Three pieces:
 |---|---|---|
 | `j-replay-v1` schema | [`legaia_engine_shell::replay`](../../crates/engine-shell/src/replay.rs) | TOML format + parser/writer/validator |
 | Determinism gate | [`crates/engine-shell/tests/determinism_j2.rs`](../../crates/engine-shell/tests/determinism_j2.rs) | Disc-free cargo-test; runs in CI |
-| `legaia-engine replay` / `record` | [`crates/engine-shell/src/bin/legaia-engine/cli.rs`](../../crates/engine-shell/src/bin/legaia-engine/cli.rs) | Headless playback + interactive capture (flag definitions) |
+| `legaia-engine replay` / `record` | [`crates/engine-shell/src/app/cli.rs`](../../crates/engine-shell/src/app/cli.rs) | Headless playback + interactive capture (flag definitions) |
 
 ## File format (`j-replay-v1`)
 

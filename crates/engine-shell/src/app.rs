@@ -13,20 +13,16 @@
 //!   TMDs against the software PSX VRAM each frame. Input: arrows = D-pad,
 //!   Z = Cross, Esc = quit.
 
-#[path = "legaia-engine/cli.rs"]
+#[path = "app/cli.rs"]
 mod cli;
-#[path = "legaia-engine/commands.rs"]
+#[path = "app/commands.rs"]
 mod commands;
-#[path = "legaia-engine/fatal_panic.rs"]
+#[path = "app/fatal_panic.rs"]
 mod fatal_panic;
-#[path = "legaia-engine/launcher_window.rs"]
+#[path = "app/launcher_window.rs"]
 mod launcher_window;
 
-#[cfg(feature = "bench-alloc")]
-#[global_allocator]
-static COUNTING_ALLOC: legaia_engine_render::profile::CountingAlloc =
-    legaia_engine_render::profile::CountingAlloc;
-
+use crate::window::{self, cmd_play_str, cmd_play_window, cmd_record};
 use anyhow::Result;
 use clap::Parser;
 use cli::{Cli, Cmd};
@@ -38,7 +34,6 @@ use commands::{
     cmd_mesh_catalog, cmd_play, cmd_replay, cmd_replay_compact, cmd_save, cmd_save_select,
     cmd_scenarios, cmd_seru_capture, cmd_target_pick, cmd_title,
 };
-use legaia_engine_shell::window::{self, cmd_play_str, cmd_play_window, cmd_record};
 use std::path::{Path, PathBuf};
 
 /// The subcommands behind the `oracles` feature, named so a build without it
@@ -115,7 +110,8 @@ fn set_window_icon() {
     }
 }
 
-fn main() -> Result<()> {
+/// The program: reads the process's command line and runs it.
+pub fn main() -> Result<()> {
     reset_sigpipe();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     set_window_icon();
@@ -165,6 +161,33 @@ fn main() -> Result<()> {
     if matches!(cmd, Cmd::PlayWindow { .. } | Cmd::Play { .. }) {
         fatal_panic::install();
     }
+    run_command(cmd)
+}
+
+/// The program where a [`platform`](crate::platform) is installed, which has
+/// no command line and one process: the launcher, the game it starts, and the
+/// launcher again, for as long as the app lives.
+pub fn run_on_platform() -> Result<()> {
+    set_window_icon();
+    fatal_panic::install();
+    let mut failure = None;
+    loop {
+        let Some(args) = launcher_window::run_after(None, failure.take())? else {
+            return Ok(());
+        };
+        let cmd = Cli::try_parse_from(args)?
+            .cmd
+            .expect("launcher play args name a subcommand");
+        crate::launcher::begin_run();
+        if let Err(e) = run_command(cmd) {
+            log::error!("the game ended with an error: {e:#}");
+            failure = Some(format!("The game could not run: {e:#}"));
+        }
+        crate::launcher::end_run();
+    }
+}
+
+fn run_command(cmd: Cmd) -> Result<()> {
     match cmd {
         Cmd::Launch { .. } => unreachable!("expanded into play-window above"),
         #[cfg(feature = "oracles")]
@@ -772,15 +795,13 @@ fn main() -> Result<()> {
                     .unwrap_or(0)
             };
             let ids: Vec<u32> = if ids.is_empty() {
-                (0..8)
-                    .map(|i| legaia_engine_shell::xa_clip::XA_CUE_BASE + i)
-                    .collect()
+                (0..8).map(|i| crate::xa_clip::XA_CUE_BASE + i).collect()
             } else {
                 ids.iter().map(parse).collect()
             };
             print!(
                 "{}",
-                legaia_engine_shell::xa_clip::report_cues(&ids, len, xa_dir.as_deref())
+                crate::xa_clip::report_cues(&ids, len, xa_dir.as_deref())
             );
             Ok(())
         }
@@ -805,7 +826,7 @@ fn main() -> Result<()> {
             repeat,
         } => {
             let scenes: Vec<String> = scenes.split(',').map(str::to_string).collect();
-            legaia_engine_shell::window::cmd_entry_bench(&extracted_root, &scenes, repeat)
+            crate::window::cmd_entry_bench(&extracted_root, &scenes, repeat)
         }
         Cmd::Title {
             script,
@@ -925,7 +946,7 @@ fn decode_str_frame_count(str_path: &Path) -> Result<usize> {
 /// `legaia-engine packs`: the installed and bundled expansion packs with
 /// their metadata.
 fn cmd_packs(dir: Option<&Path>, json: bool) -> Result<()> {
-    use legaia_engine_shell::launcher;
+    use crate::launcher;
     let dirs: Vec<PathBuf> = match dir {
         Some(d) => vec![d.to_path_buf()],
         None => launcher::pack_dirs(),

@@ -3,7 +3,7 @@
 //! one.
 //!
 //! **Why this ladder spawns the binary.** Everything under
-//! `crates/engine-shell/src/bin/legaia-engine/` is the native host's own
+//! `crates/engine-shell/src/app/` is the native host's own
 //! composition layer, and no integration test links against a `bin/` target -
 //! so the subcommand is reached by running it, exactly as
 //! `native_minigame_ladder` reaches the window. The mounted-card model the

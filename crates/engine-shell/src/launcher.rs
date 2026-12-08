@@ -1727,6 +1727,45 @@ pub const OPTIONS_FILE: &str = "legaia-options.toml";
 pub const INPUT_FILE: &str = "legaia-input.toml";
 /// The log a launcher-started game writes, in [`data_dir`].
 pub const GAME_LOG: &str = "legaia-engine-game.log";
+/// Where a phone's interrupted game is kept, beside the options: the system
+/// may end an app that left the screen, and this is what Play then continues
+/// (`window::mobile`). Gone once the player leaves the game by choice.
+pub const INTERRUPTED_SAVE: &str = "interrupted.lgsf";
+/// Stands while a game runs in the launcher's own process.
+const RUN_MARKER: &str = "game-running";
+/// Stands beside it while that game is off the screen, where the system ending
+/// it is ordinary.
+const AWAY_MARKER: &str = "game-away";
+
+/// A game starts in this process.
+pub fn begin_run() {
+    let _ = std::fs::write(RUN_MARKER, b"");
+    let _ = std::fs::remove_file(AWAY_MARKER);
+}
+
+/// The running game left the screen, or is back on it.
+pub fn run_away(away: bool) {
+    let _ = if away {
+        std::fs::write(AWAY_MARKER, b"")
+    } else {
+        std::fs::remove_file(AWAY_MARKER)
+    };
+}
+
+/// The game ended and says so itself.
+pub fn end_run() {
+    let _ = std::fs::remove_file(RUN_MARKER);
+    let _ = std::fs::remove_file(AWAY_MARKER);
+}
+
+/// Whether the last game in this process's place ended without a word while
+/// it was on the screen: a crash. Asked once.
+pub fn take_unfinished_run() -> bool {
+    let running = Path::new(RUN_MARKER).exists();
+    let away = Path::new(AWAY_MARKER).exists();
+    end_run();
+    running && !away
+}
 
 /// A row *No enhancements* holds: its help's last sentence on both
 /// option lists ([`OptionRow::faint_reason`]).
@@ -1796,6 +1835,16 @@ pub enum OptionRow {
     PauseOnFocusLoss,
     /// How far the controller's stick goes before it holds a direction.
     StickDeadZone,
+    /// The on-screen controls of a touch device (`OptionsState::touch_*`):
+    /// when they show, whether a touch or a controller changes that, how
+    /// they look and feel. Listed only where a platform with a touch screen
+    /// is installed ([`option_rows`]).
+    TouchControls,
+    TouchReturn,
+    TouchHideOnPad,
+    TouchOpacity,
+    TouchSize,
+    TouchVibration,
     EntryPulse,
     SmoothMotion,
     SkipLoadPauses,
@@ -1896,8 +1945,60 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 65] = [
     (None, OptionRow::Retail),
 ];
 
+/// The section the on-screen controls' rows make where they are listed.
+pub const TOUCH_SECTION: &str = "Touch controls";
+
+/// The touch rows, in screen order.
+pub const TOUCH_ROWS: [OptionRow; 6] = [
+    OptionRow::TouchControls,
+    OptionRow::TouchReturn,
+    OptionRow::TouchHideOnPad,
+    OptionRow::TouchOpacity,
+    OptionRow::TouchSize,
+    OptionRow::TouchVibration,
+];
+
+/// The option rows of this host: [`OPTION_ROWS`] on a desktop. Where a
+/// [`platform`](crate::platform) is installed the window rows go, since the
+/// system owns the window, and the touch rows come in after *Start here*.
+pub fn option_rows() -> &'static [(Option<&'static str>, OptionRow)] {
+    static MOBILE: std::sync::OnceLock<Vec<(Option<&'static str>, OptionRow)>> =
+        std::sync::OnceLock::new();
+    if crate::platform::get().is_none() {
+        return &OPTION_ROWS;
+    }
+    MOBILE.get_or_init(|| mobile_rows(&OPTION_ROWS))
+}
+
+/// `rows` as a phone or handheld lists them.
+pub fn mobile_rows(
+    rows: &[(Option<&'static str>, OptionRow)],
+) -> Vec<(Option<&'static str>, OptionRow)> {
+    let mut out = Vec::with_capacity(rows.len() + TOUCH_ROWS.len());
+    let mut pending = None;
+    for &(h, row) in rows {
+        if h == Some("Window") {
+            out.extend(
+                TOUCH_ROWS
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| ((i == 0).then_some(TOUCH_SECTION), *r)),
+            );
+        }
+        if matches!(row, OptionRow::Fullscreen | OptionRow::WindowSize) {
+            pending = h.or(pending);
+            continue;
+        }
+        out.push((h.or(pending.take()), row));
+    }
+    out
+}
+
 /// The heading over `row` in [`OPTION_ROWS`].
 pub fn group_of(row: OptionRow) -> &'static str {
+    if TOUCH_ROWS.contains(&row) {
+        return TOUCH_SECTION;
+    }
     let mut group = "";
     for (heading, r) in OPTION_ROWS {
         if let Some(h) = heading {
@@ -1912,7 +2013,7 @@ pub fn group_of(row: OptionRow) -> &'static str {
 
 /// The headings of [`OPTION_ROWS`] in screen order.
 pub fn sections() -> impl Iterator<Item = &'static str> {
-    OPTION_ROWS.iter().filter_map(|(h, _)| *h)
+    option_rows().iter().filter_map(|(h, _)| *h)
 }
 
 /// Where a section jump from row `cur` of `rows` lands: the first row of the
@@ -1946,7 +2047,7 @@ pub fn reset_section(
     s: &mut LauncherSettings,
 ) -> Vec<OptionRow> {
     let mut changed = Vec::new();
-    for (_, row) in OPTION_ROWS {
+    for &(_, row) in option_rows() {
         if group_of(row) == name && !row.is_default(opts, s) {
             row.reset(opts, s);
             changed.push(row);
@@ -1963,9 +2064,9 @@ pub fn find_option(query: &str, from: usize) -> Option<usize> {
     if q.is_empty() {
         return None;
     }
-    let n = OPTION_ROWS.len();
+    let n = option_rows().len();
     let from_here = || (0..n).map(move |i| (from + i) % n);
-    let label = |i: usize| OPTION_ROWS[i].1.label().to_lowercase();
+    let label = |i: usize| option_rows()[i].1.label().to_lowercase();
     from_here()
         .find(|&i| label(i).starts_with(&q))
         .or_else(|| {
@@ -1976,7 +2077,7 @@ pub fn find_option(query: &str, from: usize) -> Option<usize> {
             })
         })
         .or_else(|| from_here().find(|&i| label(i).contains(&q)))
-        .or_else(|| from_here().find(|&i| OPTION_ROWS[i].1.help().to_lowercase().contains(&q)))
+        .or_else(|| from_here().find(|&i| option_rows()[i].1.help().to_lowercase().contains(&q)))
 }
 
 /// The options and launch switches the original game plays with: the
@@ -2136,6 +2237,12 @@ impl OptionRow {
             Self::PauseOnFocusLoss => "Pause when not focused",
             Self::CastSpeed => "Cast speed controls",
             Self::StickDeadZone => "Stick dead zone",
+            Self::TouchControls => "On-screen controls",
+            Self::TouchReturn => "Show them on touch",
+            Self::TouchHideOnPad => "Hide them for a controller",
+            Self::TouchOpacity => "Controls opacity",
+            Self::TouchSize => "Controls size",
+            Self::TouchVibration => "Vibrate on touch",
             Self::EntryPulse => "Living ground pulse",
             Self::SmoothMotion => "Smooth motion",
             Self::SkipLoadPauses => "Skip loading pauses",
@@ -2283,9 +2390,28 @@ impl OptionRow {
                 "How far a controller's stick moves before it walks or moves a cursor. \
                  Higher ignores a worn stick's drift; lower answers a lighter push."
             }
+            Self::TouchControls => {
+                "Auto shows the buttons while no controller is in use. Always and Never keep \
+                 them on or off. Hold three fingers still on the screen for these settings."
+            }
+            Self::TouchReturn => {
+                "With Auto, touching the screen brings the buttons back after a controller \
+                 hid them. They also come back when the last controller disconnects."
+            }
+            Self::TouchHideOnPad => {
+                "With Auto, the buttons hide as soon as a controller or built-in button is \
+                 used, and while a controller is connected."
+            }
+            Self::TouchOpacity => "How see-through the on-screen buttons are.",
+            Self::TouchSize => "How big the on-screen buttons are. They shrink on a small screen.",
+            Self::TouchVibration => "A short tick under each on-screen button you press.",
             Self::CastSpeed => {
                 "During a magic cast, Cross doubles its speed and Triangle skips to the hit \
                  and then to the next turn. Damage and results are the same."
+            }
+            Self::PauseOnFocusLoss if crate::platform::get().is_some() => {
+                "Hold the game and its music still while a notification or another app is \
+                 over it. The game always stops when you leave the app."
             }
             Self::PauseOnFocusLoss => {
                 "Hold the game and its music still while you are in another window. Off (the \
@@ -2460,6 +2586,12 @@ impl OptionRow {
                 | Self::MonoDownmix
                 | Self::PauseOnFocusLoss
                 | Self::StickDeadZone
+                | Self::TouchControls
+                | Self::TouchReturn
+                | Self::TouchHideOnPad
+                | Self::TouchOpacity
+                | Self::TouchSize
+                | Self::TouchVibration
                 | Self::Fullscreen
                 | Self::WindowSize
                 | Self::WholeStepScale
@@ -2523,6 +2655,12 @@ impl OptionRow {
             Self::PauseOnFocusLoss => on_off(opts.pause_on_focus_loss),
             Self::CastSpeed => on_off(opts.cast_speed_controls),
             Self::StickDeadZone => format!("{}%", opts.stick_dead_zone),
+            Self::TouchControls => opts.touch_controls.label().to_string(),
+            Self::TouchReturn => on_off(opts.touch_return),
+            Self::TouchHideOnPad => on_off(opts.touch_hide_on_pad),
+            Self::TouchOpacity => format!("{}%", opts.touch_opacity),
+            Self::TouchSize => format!("{}%", opts.touch_size),
+            Self::TouchVibration => on_off(opts.touch_vibration),
             Self::EntryPulse => on_off(!s.switches.no_entry_pulse),
             Self::SmoothMotion => on_off(!s.switches.no_smooth_motion),
             Self::SkipLoadPauses => on_off(!s.switches.load_pauses),
@@ -2590,6 +2728,12 @@ impl OptionRow {
             | Self::MonoDownmix
             | Self::PauseOnFocusLoss
             | Self::StickDeadZone
+            | Self::TouchControls
+            | Self::TouchReturn
+            | Self::TouchHideOnPad
+            | Self::TouchOpacity
+            | Self::TouchSize
+            | Self::TouchVibration
             | Self::Retail => None,
             _ => {
                 let (opts, s) = original_state();
@@ -2677,7 +2821,16 @@ impl OptionRow {
         {
             return Some("No effect under the PlayStation pixel look.");
         }
+        use legaia_engine_touch::visibility::Show;
         match self {
+            Self::TouchReturn | Self::TouchHideOnPad if opts.touch_controls != Show::Auto => {
+                Some("Only with On-screen controls on Auto.")
+            }
+            Self::TouchOpacity | Self::TouchSize | Self::TouchVibration
+                if opts.touch_controls == Show::Never =>
+            {
+                Some("No effect while On-screen controls is Never.")
+            }
             Self::TemporalAaQuality if !opts.temporal_aa.is_on() => {
                 Some("No effect while Temporal AA is Off.")
             }
@@ -2774,6 +2927,12 @@ impl OptionRow {
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss = o.pause_on_focus_loss,
             Self::CastSpeed => opts.cast_speed_controls = o.cast_speed_controls,
             Self::StickDeadZone => opts.stick_dead_zone = o.stick_dead_zone,
+            Self::TouchControls => opts.touch_controls = o.touch_controls,
+            Self::TouchReturn => opts.touch_return = o.touch_return,
+            Self::TouchHideOnPad => opts.touch_hide_on_pad = o.touch_hide_on_pad,
+            Self::TouchOpacity => opts.touch_opacity = o.touch_opacity,
+            Self::TouchSize => opts.touch_size = o.touch_size,
+            Self::TouchVibration => opts.touch_vibration = o.touch_vibration,
             Self::EntryPulse => w.no_entry_pulse = d.no_entry_pulse,
             Self::SmoothMotion => w.no_smooth_motion = d.no_smooth_motion,
             Self::SkipLoadPauses => w.load_pauses = d.load_pauses,
@@ -2904,6 +3063,12 @@ impl OptionRow {
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
             Self::CastSpeed => opts.cast_speed_controls ^= true,
             Self::StickDeadZone => opts.step_stick_dead_zone(dir),
+            Self::TouchControls => opts.touch_controls = opts.touch_controls.step(dir),
+            Self::TouchReturn => opts.touch_return ^= true,
+            Self::TouchHideOnPad => opts.touch_hide_on_pad ^= true,
+            Self::TouchOpacity => opts.step_touch_opacity(dir),
+            Self::TouchSize => opts.step_touch_size(dir),
+            Self::TouchVibration => opts.touch_vibration ^= true,
             Self::EntryPulse => s.switches.no_entry_pulse ^= true,
             Self::SmoothMotion => s.switches.no_smooth_motion ^= true,
             Self::SkipLoadPauses => s.switches.load_pauses ^= true,
@@ -4215,6 +4380,10 @@ mod tests {
             // The page's canvas takes the size its layout gives it, and its
             // menus the site's theme.
             WindowSize | Theme => return None,
+            // The page's on-screen pad has its own switch beside the canvas,
+            // shown by the pointer the browser reports.
+            TouchControls | TouchReturn | TouchHideOnPad | TouchOpacity | TouchSize
+            | TouchVibration => return None,
             // The page draws at its canvas size: temporal AA never upscales
             // there.
             TemporalAaQuality => return None,

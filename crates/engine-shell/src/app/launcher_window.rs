@@ -3,7 +3,7 @@
 //! Legaia.exe`).
 //!
 //! The pure half - remembered disc path, validation, re-prompt reasons, the
-//! option rows - is [`legaia_engine_shell::launcher`]. This module is the
+//! option rows - is [`crate::launcher`]. This module is the
 //! window: one screen drawn with the engine's own text overlay, so it needs
 //! nothing the game does not already link.
 //!
@@ -82,6 +82,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::desktop::FileQuestion;
+use crate::launcher::OPTION_ROWS;
+use crate::launcher::{
+    self, DiscInfo, DiscProblem, ExpansionInfo, LaunchDecision, LauncherSettings, OptionRow,
+};
+use crate::platform::Pick;
+use crate::window_placement;
 use anyhow::{Context, Result};
 use legaia_engine_menus::key_rebind::{
     KeyRebindEvent, KeyRebindInput, KeyRebindPhase, KeyRebindSession,
@@ -89,11 +96,6 @@ use legaia_engine_menus::key_rebind::{
 use legaia_engine_menus::options::OptionsState;
 use legaia_engine_render::window::EngineWindow;
 use legaia_engine_render::{RenderTarget, TextOverlay, UploadedFontAtlas};
-use legaia_engine_shell::launcher::{
-    self, DiscInfo, DiscProblem, ExpansionInfo, LaunchDecision, LauncherSettings, OPTION_ROWS,
-    OptionRow,
-};
-use legaia_engine_shell::window_placement;
 use legaia_engine_system::input::Mapping;
 use legaia_engine_ui::TextDraw;
 use winit::application::ApplicationHandler;
@@ -101,6 +103,9 @@ use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, ModifiersState, NamedKey, PhysicalKey};
 use winit::window::WindowId;
+
+#[path = "launcher_window/mobile.rs"]
+mod mobile;
 
 /// Debug aid: when set, the launcher writes its first frame to this PNG and
 /// exits (lets a headless check see the screen without a human).
@@ -219,9 +224,20 @@ fn pad_key_hint(cross: &str, circle: &str) -> String {
 /// `Legend of Legaia` program's "Open with" or a drop on its icon): the
 /// window takes it as if it were dropped on it, once it is open.
 pub(crate) fn run(opened: Option<PathBuf>) -> Result<Option<Vec<OsString>>> {
+    run_after(opened, None)
+}
+
+/// [`run`], with what the game that ran before in this process left to say:
+/// how it failed, when it did. Only a platform host comes back here.
+pub(crate) fn run_after(
+    opened: Option<PathBuf>,
+    failure: Option<String>,
+) -> Result<Option<Vec<OsString>>> {
     console::detach_if_double_clicked();
     // What an earlier update set aside, no longer in use.
-    if let Ok(exe) = std::env::current_exe() {
+    if let Ok(exe) = std::env::current_exe()
+        && crate::platform::get().is_none()
+    {
         legaia_updater::cleanup(&exe);
     }
     // Resolved now: the launcher moves into the data directory below.
@@ -260,6 +276,18 @@ pub(crate) fn run(opened: Option<PathBuf>) -> Result<Option<Vec<OsString>>> {
     };
     let mut app = LauncherApp::new(disc, problem, settings, settings_file);
     app.opened = opened;
+    if crate::platform::get().is_some() {
+        app.adopt_last_run(failure);
+        let mut lease = crate::platform::LoopLease::take()?;
+        crate::platform::run_app(&mut lease, &mut app)?;
+        if let Some(why) = app.win.open_error.take() {
+            anyhow::bail!(
+                "{}",
+                legaia_app_theme::game_exit::window_failure_message(&why)
+            );
+        }
+        return Ok(app.mobile.launch.take());
+    }
     let event_loop = match picker_event_loop() {
         Ok(l) => l,
         Err(e) => no_window(&format!("{e:#}")),
@@ -281,12 +309,7 @@ fn no_window(why: &str) -> ! {
     let text = legaia_app_theme::game_exit::window_failure_message(why);
     eprintln!("{text}");
     if std::env::var_os(SCREENSHOT_ENV).is_none() {
-        let _ = rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Error)
-            .set_title(TITLE)
-            .set_description(&text)
-            .set_buttons(rfd::MessageButtons::Ok)
-            .show();
+        crate::desktop::error_box(TITLE, &text);
     }
     std::process::exit(legaia_app_theme::game_exit::ALREADY_REPORTED_EXIT);
 }
@@ -403,7 +426,7 @@ mod console {
 /// dialog and the typed path still work).
 fn picker_event_loop() -> Result<EventLoop<()>> {
     let mut builder = EventLoop::builder();
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
     if legaia_app_theme::drop_backend::prefer_x11_for_drop_from_env(
         legaia_app_theme::drop_backend::LAUNCHER_KEEP_WAYLAND,
     ) {
@@ -534,8 +557,8 @@ enum Line {
 
 /// The option list's lines in screen order.
 fn option_lines() -> Vec<Line> {
-    let mut v = Vec::with_capacity(OPTION_ROWS.len() + 6);
-    for (heading, row) in OPTION_ROWS {
+    let mut v = Vec::with_capacity(launcher::option_rows().len() + 6);
+    for &(heading, row) in launcher::option_rows() {
         if let Some(h) = heading {
             v.push(Line::Heading(h));
         }
@@ -620,6 +643,8 @@ enum Item {
     Bind(u8),
     /// The Controls page's last row: every key back on its default.
     BindReset,
+    /// The Controls page's way to the device page ([`mobile`]).
+    Device,
     /// The button that opens the Recent page.
     Recent,
     /// A row of the Recent page: an index into [`LauncherApp::recent`].
@@ -650,6 +675,8 @@ enum Panel {
     /// The Mods page: the installed packs (on in load order, then off), the
     /// patched disc copies, and the ways to add or remove either.
     Mods,
+    /// The device page of a phone or handheld ([`mobile`]).
+    Device,
 }
 
 /// What a row of the Recent page acts on.
@@ -688,6 +715,10 @@ enum RecentKind {
     OwnDisc(PathBuf),
     /// The Mods page: remove every patched copy not in use (asked twice).
     RemoveUnusedPatched,
+    /// The device page's actions ([`mobile`]).
+    ShareReport,
+    CopyReport,
+    DownloadPage,
 }
 
 /// One row of the Recent page.
@@ -807,9 +838,7 @@ struct LauncherApp {
     hover_saved: Option<Option<Vec<Message>>>,
     /// The last failed game's report, for Ctrl+C.
     failure_report: Option<String>,
-    /// Held once used: on X11 the copied text lives in this process, and the
-    /// last `Clipboard` dropped takes it away.
-    clipboard: Option<arboard::Clipboard>,
+    clipboard: crate::desktop::Clipboard,
     /// Path typed into the window (fallback when no file dialog is available).
     typed: String,
     /// A file the game was opened with (`--open`), taken as a drop once the
@@ -838,7 +867,7 @@ struct LauncherApp {
     /// The connected controllers, opened with the window (none in a
     /// scripted capture): the D-pad moves the focus, Cross activates, as in
     /// the game's own menus ([`Self::pad_input`]).
-    pad: Option<legaia_engine_shell::window::GamepadHost>,
+    pad: Option<crate::window::GamepadHost>,
     /// A held controller direction's auto-repeat.
     nav_repeat: NavRepeat,
     /// The Controls page's table and the key it may be waiting for. Read from
@@ -854,6 +883,11 @@ struct LauncherApp {
     updater: legaia_updater::Checker,
     /// Whether the updater was busy at the last idle ([`Self::poll_update`]).
     update_busy: bool,
+    /// The on-screen controls and the platform's input ([`mobile`]).
+    touch: crate::touch_host::TouchHost,
+    mobile: mobile::MobileState,
+    /// A frame reached the window since it opened (logged once).
+    drawn: bool,
 }
 
 impl LauncherApp {
@@ -918,7 +952,7 @@ impl LauncherApp {
             typed_tried: false,
             hover_saved: None,
             failure_report: None,
-            clipboard: None,
+            clipboard: Default::default(),
             typed: String::new(),
             opened: None,
             modifiers: ModifiersState::empty(),
@@ -938,14 +972,20 @@ impl LauncherApp {
             // A scripted capture does not look (its screenshot must not
             // depend on GitHub) unless it is told which release to look as
             // ([`legaia_updater::AS_VERSION_ENV`]), to picture the button.
-            updater: if std::env::var_os(SCREENSHOT_ENV).is_some()
-                && std::env::var_os(legaia_updater::AS_VERSION_ENV).is_none()
+            // An APK is updated by installing the next one: the device page
+            // links the download page instead.
+            updater: if crate::platform::get().is_some()
+                || std::env::var_os(SCREENSHOT_ENV).is_some()
+                    && std::env::var_os(legaia_updater::AS_VERSION_ENV).is_none()
             {
                 legaia_updater::Checker::off()
             } else {
                 legaia_updater::Checker::start()
             },
             update_busy: false,
+            touch: Default::default(),
+            mobile: Default::default(),
+            drawn: false,
             pad: None,
             nav_repeat: NavRepeat::default(),
         };
@@ -1290,17 +1330,10 @@ impl LauncherApp {
         self.win.request_redraw();
     }
 
-    fn clipboard(&mut self) -> Result<&mut arboard::Clipboard, arboard::Error> {
-        if self.clipboard.is_none() {
-            self.clipboard = Some(arboard::Clipboard::new()?);
-        }
-        Ok(self.clipboard.as_mut().expect("just set"))
-    }
-
     /// Ctrl+V: the clipboard's text into the disc path line. A file manager's
     /// "copy as path" brings its quotes, which `clean_typed_path` takes off.
     fn paste_path(&mut self) {
-        match self.clipboard().and_then(|c| c.get_text()) {
+        match self.clipboard.get_text() {
             Ok(t) if !t.trim().is_empty() => {
                 if std::mem::take(&mut self.typed_tried) {
                     self.typed.clear();
@@ -1320,7 +1353,7 @@ impl LauncherApp {
         let Some(report) = self.failure_report.clone() else {
             return;
         };
-        let done = self.clipboard().and_then(|c| c.set_text(report));
+        let done = self.clipboard.set_text(&report);
         self.status = Some(vec![match done {
             Ok(()) => (
                 "Report copied. Paste it into your bug report before closing this window.".into(),
@@ -1331,26 +1364,29 @@ impl LauncherApp {
     }
 
     fn browse(&mut self) {
-        let mut dialog = rfd::FileDialog::new()
-            .set_title("Choose your Legend of Legaia (USA) disc image, or a disc patch")
-            .add_filter("PlayStation disc image", &["bin", "cue", "BIN", "CUE"])
-            .add_filter("Disc patch (applied to a copy)", &["ppf", "PPF"]);
-        if let Some(dir) = self
+        if let Some(p) = crate::platform::get() {
+            p.pick_file(Pick::Disc);
+            return;
+        }
+        let folder = self
             .settings
             .disc
             .as_deref()
             .and_then(Path::parent)
             .map(Path::to_path_buf)
             .filter(|d| d.is_dir())
-            .or_else(|| launcher::packs_dir().filter(|d| d.is_dir()))
-        {
-            dialog = dialog.set_directory(dir);
-        }
-        if let Some(w) = self.win.window.as_deref() {
-            dialog = dialog.set_parent(w);
-        }
+            .or_else(|| launcher::packs_dir().filter(|d| d.is_dir()));
+        let dialog = FileQuestion {
+            title: "Choose your Legend of Legaia (USA) disc image, or a disc patch",
+            filters: &[
+                ("PlayStation disc image", &["bin", "cue", "BIN", "CUE"]),
+                ("Disc patch (applied to a copy)", &["ppf", "PPF"]),
+            ],
+            folder: folder.as_deref(),
+            parent: self.win.window.as_deref(),
+        };
         let asked = std::time::Instant::now();
-        match dialog.pick_file() {
+        match dialog.ask() {
             Some(p) => self.open_path(&p),
             None if asked.elapsed() < DIALOG_NEVER_SHOWN => {
                 self.dialog_fallback(FinderTarget::Disc);
@@ -1475,30 +1511,31 @@ impl LauncherApp {
     }
 
     fn browse_expansion(&mut self) {
+        if let Some(p) = crate::platform::get() {
+            p.pick_file(Pick::Expansion);
+            return;
+        }
         // A controller cannot work the file dialog: the finder instead.
         if self.pad_last.is_some() {
             self.open_finder_for(FinderTarget::Expansion);
             return;
         }
-        let mut dialog = rfd::FileDialog::new()
-            .set_title("Choose an expansion pack (.lxpack, or pack.toml in a pack folder)")
-            .add_filter("Expansion pack", &["lxpack", "LXPACK", "toml", "TOML"]);
-        if let Some(dir) = self
+        let folder = self
             .settings
             .expansion
             .as_deref()
             .and_then(Path::parent)
             .map(Path::to_path_buf)
             .filter(|d| d.is_dir())
-            .or_else(|| launcher::packs_dir().filter(|d| d.is_dir()))
-        {
-            dialog = dialog.set_directory(dir);
-        }
-        if let Some(w) = self.win.window.as_deref() {
-            dialog = dialog.set_parent(w);
-        }
+            .or_else(|| launcher::packs_dir().filter(|d| d.is_dir()));
+        let dialog = FileQuestion {
+            title: "Choose an expansion pack (.lxpack, or pack.toml in a pack folder)",
+            filters: &[("Expansion pack", &["lxpack", "LXPACK", "toml", "TOML"])],
+            folder: folder.as_deref(),
+            parent: self.win.window.as_deref(),
+        };
         let asked = std::time::Instant::now();
-        match dialog.pick_file() {
+        match dialog.ask() {
             Some(p) => self.try_expansion(&p),
             None if asked.elapsed() < DIALOG_NEVER_SHOWN => {
                 self.dialog_fallback(FinderTarget::Expansion);
@@ -1545,6 +1582,10 @@ impl LauncherApp {
             self.settings.remember_disc(&info.path);
             self.save_settings();
             self.refresh_recent_offer();
+        }
+        if crate::platform::get().is_some() {
+            self.play_in_process(&info, online, resume, evl);
+            return;
         }
         match spawn_game(&info, &self.settings, online, resume) {
             Ok(g) => {
@@ -2138,7 +2179,7 @@ impl LauncherApp {
         self.opened_at = Instant::now();
         self.refresh_saves();
         if self.pad.is_none() && self.screenshot.is_none() {
-            self.pad = legaia_engine_shell::window::GamepadHost::open();
+            self.pad = crate::window::GamepadHost::open();
         }
         if let Some(pad) = &mut self.pad {
             // A button still held from the game (the Start that quit it)
@@ -2176,8 +2217,11 @@ impl LauncherApp {
             self.win.request_redraw();
         }
         if let Some((_, glyphs)) = poll.capture {
-            self.rebind
-                .set_pad_style(glyphs, legaia_engine_system::gamepad::ButtonSpace::Standard);
+            let space = poll
+                .capture
+                .and_then(|(n, _)| legaia_engine_system::gamepad::parse_capture_name(n))
+                .map_or_else(Default::default, |(s, _)| s);
+            self.rebind.set_pad_style(glyphs, space);
         }
         if self.opened_at.elapsed() < Duration::from_millis(300) {
             return;
@@ -2195,6 +2239,8 @@ impl LauncherApp {
         }
         if let Some((_, glyphs)) = poll.capture {
             self.pad_last = Some(glyphs);
+        } else if poll.touched {
+            self.pad_last = Some(legaia_engine_system::gamepad::GlyphSet::PlayStation);
         } else if self.pad_last.is_none() {
             self.pad_last = Some(legaia_engine_system::gamepad::GlyphSet::default());
         }
@@ -2211,7 +2257,9 @@ impl LauncherApp {
                 // The desktop's file dialog cannot be worked with a
                 // controller: Cross opens the launcher's own finder there.
                 PadNav::Activate(1)
-                    if self.focus == Item::ChooseDisc && !self.uses_found_disc() =>
+                    if self.focus == Item::ChooseDisc
+                        && !self.uses_found_disc()
+                        && crate::platform::get().is_none() =>
                 {
                     self.open_finder()
                 }
@@ -2239,8 +2287,8 @@ impl LauncherApp {
     fn horizontal(&mut self, dir: i8, evl: &ActiveEventLoop) {
         match self.focus {
             Item::Opt(_) => self.activate(self.focus, dir, evl),
-            Item::Bind(_) | Item::BindReset if dir < 0 => self.focus = Item::Panel,
-            Item::Bind(_) | Item::BindReset => {}
+            Item::Bind(_) | Item::BindReset | Item::Device if dir < 0 => self.focus = Item::Panel,
+            Item::Bind(_) | Item::BindReset | Item::Device => {}
             Item::RecentRow(_) if dir < 0 => self.focus = self.list_button(),
             Item::RecentRow(_) => {}
             _ if dir > 0 => self.switch_column(),
@@ -2412,29 +2460,31 @@ impl LauncherApp {
     }
 
     fn browse_card(&mut self) {
+        if let Some(p) = crate::platform::get() {
+            p.pick_file(Pick::MemoryCard);
+            return;
+        }
         // A controller cannot work the file dialog: the finder instead.
         if self.pad_last.is_some() {
             self.open_finder_for(FinderTarget::Card);
             return;
         }
-        let mut dialog = rfd::FileDialog::new()
-            .set_title("Choose a memory card from your emulator")
-            .add_filter("PlayStation memory card", &launcher::CARD_EXTENSIONS)
-            .add_filter("Any file", &["*"]);
-        if let Some(dir) = self
-            .settings
-            .card
-            .as_deref()
-            .and_then(Path::parent)
-            .filter(|d| d.is_dir())
-        {
-            dialog = dialog.set_directory(dir);
-        }
-        if let Some(w) = self.win.window.as_deref() {
-            dialog = dialog.set_parent(w);
-        }
+        let dialog = FileQuestion {
+            title: "Choose a memory card from your emulator",
+            filters: &[
+                ("PlayStation memory card", &launcher::CARD_EXTENSIONS),
+                ("Any file", &["*"]),
+            ],
+            folder: self
+                .settings
+                .card
+                .as_deref()
+                .and_then(Path::parent)
+                .filter(|d| d.is_dir()),
+            parent: self.win.window.as_deref(),
+        };
         let asked = std::time::Instant::now();
-        match dialog.pick_file() {
+        match dialog.ask() {
             Some(p) => self.try_card(&p),
             None if asked.elapsed() < DIALOG_NEVER_SHOWN => {
                 self.dialog_fallback(FinderTarget::Card);
@@ -2577,7 +2627,7 @@ impl LauncherApp {
                         Panel::Controls
                     }
                     Panel::Controls => Panel::Options,
-                    Panel::Recent | Panel::Mods => {
+                    Panel::Recent | Panel::Mods | Panel::Device => {
                         self.finder = None;
                         self.rebind = KeyRebindSession::new(Mapping::load_or_default(Path::new(
                             launcher::INPUT_FILE,
@@ -2609,9 +2659,14 @@ impl LauncherApp {
                 self.rebind = KeyRebindSession::new(Mapping::default());
                 self.save_bindings("Every key is back on its default.".into());
             }
+            Item::Device => self.open_device_page(),
             Item::DataFolder if dir < 0 => self.step_card(),
+            Item::DataFolder if crate::platform::get().is_some() => self.export_saves(),
             Item::DataFolder => self.open_data_folder(),
-            Item::Quit => evl.exit(),
+            Item::Quit => match crate::platform::get() {
+                Some(p) => p.leave(),
+                None => evl.exit(),
+            },
             Item::Opt(row) => {
                 if self.panel != Panel::Options {
                     return;
@@ -2645,7 +2700,7 @@ impl LauncherApp {
             self.status = None;
             return;
         }
-        let name = legaia_engine_shell::window::keycode_to_name(code);
+        let name = crate::window::keycode_to_name(code);
         if name.is_empty() {
             self.status = Some(vec![(UNBINDABLE_KEY.to_string(), WARN)]);
             return;
@@ -2710,7 +2765,7 @@ impl LauncherApp {
         self.finder = None;
         self.panel = Panel::Options;
         match self.focus {
-            Item::Bind(_) | Item::BindReset => self.focus = Item::Panel,
+            Item::Bind(_) | Item::BindReset | Item::Device => self.focus = Item::Panel,
             Item::RecentRow(_) => self.focus = self.list_button(),
             _ => {}
         }
@@ -2719,15 +2774,15 @@ impl LauncherApp {
     /// Whether the right column shows a list of rows (the Recent page or
     /// the Mods page; both are [`Self::recent`]).
     fn list_page(&self) -> bool {
-        matches!(self.panel, Panel::Recent | Panel::Mods)
+        matches!(self.panel, Panel::Recent | Panel::Mods | Panel::Device)
     }
 
     /// The button that opened the list page on show.
     fn list_button(&self) -> Item {
-        if self.panel == Panel::Mods {
-            Item::Expansion
-        } else {
-            Item::Recent
+        match self.panel {
+            Panel::Mods => Item::Expansion,
+            Panel::Device => Item::Panel,
+            _ => Item::Recent,
         }
     }
 
@@ -2982,6 +3037,7 @@ impl LauncherApp {
             return format!("Find: {}_", self.find);
         }
         match self.pad_last {
+            None if crate::platform::get().is_some() => mobile::TOUCH_HINT.to_string(),
             None => KEY_HINT.to_string(),
             Some(g) => pad_key_hint(&self.pad_label("Cross", g), &self.pad_label("Circle", g)),
         }
@@ -3006,6 +3062,10 @@ impl LauncherApp {
         }
         if self.panel == Panel::Mods {
             self.build_mods();
+            return;
+        }
+        if self.panel == Panel::Device {
+            self.build_device();
             return;
         }
         let mut rows = Vec::new();
@@ -3232,6 +3292,13 @@ impl LauncherApp {
         match entry.kind.clone() {
             RecentKind::Note => {}
             RecentKind::FindDisc => self.open_finder(),
+            RecentKind::ShareReport => self.hand_over_device_report(true),
+            RecentKind::CopyReport => self.hand_over_device_report(false),
+            RecentKind::DownloadPage => {
+                if let Some(p) = crate::platform::get() {
+                    p.open_url(mobile::DOWNLOAD_PAGE);
+                }
+            }
             RecentKind::Folder(dir) => self.show_folder(dir),
             RecentKind::FinderFile(path) => {
                 // Taken: back to the options, focused where it shows.
@@ -3345,6 +3412,13 @@ impl LauncherApp {
                 if self.settings.disc.as_ref() == Some(&path) {
                     self.settings.disc = None;
                 }
+                // On a phone the disc is the app's own copy: forgetting it
+                // gives the room back.
+                if crate::platform::get().is_some()
+                    && launcher::data_dir().is_some_and(|d| path.starts_with(d))
+                {
+                    let _ = std::fs::remove_file(&path);
+                }
                 self.save_settings();
                 self.refresh_recent_offer();
             }
@@ -3370,6 +3444,9 @@ impl LauncherApp {
             | RecentKind::AddPack
             | RecentKind::OpenPacksFolder
             | RecentKind::OwnDisc(_)
+            | RecentKind::ShareReport
+            | RecentKind::CopyReport
+            | RecentKind::DownloadPage
             | RecentKind::RemoveUnusedPatched => return,
         }
         self.after_recent_change(self.list_button());
@@ -3491,12 +3568,15 @@ impl LauncherApp {
             }
         }
         match self.panel {
-            Panel::Options => v.extend(OPTION_ROWS.iter().map(|(_, r)| Item::Opt(*r))),
+            Panel::Options => v.extend(launcher::option_rows().iter().map(|(_, r)| Item::Opt(*r))),
             Panel::Controls => {
                 v.extend((0..BIND_ROWS).map(Item::Bind));
                 v.push(Item::BindReset);
+                if crate::platform::get().is_some() {
+                    v.push(Item::Device);
+                }
             }
-            Panel::Recent | Panel::Mods => v.extend(
+            Panel::Recent | Panel::Mods | Panel::Device => v.extend(
                 self.recent
                     .iter()
                     .enumerate()
@@ -3522,13 +3602,16 @@ impl LauncherApp {
         if self.panel != Panel::Options {
             return;
         }
-        let n = OPTION_ROWS.len() as i32;
+        let n = launcher::option_rows().len() as i32;
         let cur = match self.focus {
-            Item::Opt(r) => OPTION_ROWS.iter().position(|(_, o)| *o == r).unwrap_or(0) as i32,
+            Item::Opt(r) => launcher::option_rows()
+                .iter()
+                .position(|(_, o)| *o == r)
+                .unwrap_or(0) as i32,
             _ if delta < 0 => n,
             _ => -1,
         };
-        self.focus = Item::Opt(OPTION_ROWS[(cur + delta).clamp(0, n - 1) as usize].1);
+        self.focus = Item::Opt(launcher::option_rows()[(cur + delta).clamp(0, n - 1) as usize].1);
         self.status = None;
         self.reveal_focus();
     }
@@ -3573,9 +3656,9 @@ impl LauncherApp {
             button => {
                 self.left_at.0 = button;
                 let first = match self.panel {
-                    Panel::Options => Item::Opt(OPTION_ROWS[0].1),
+                    Panel::Options => Item::Opt(launcher::option_rows()[0].1),
                     Panel::Controls => Item::Bind(0),
-                    Panel::Recent | Panel::Mods => self.first_recent_row(),
+                    Panel::Recent | Panel::Mods | Panel::Device => self.first_recent_row(),
                 };
                 // A row of the other page (the panel switched since) or one
                 // that is gone does not count.
@@ -3588,7 +3671,11 @@ impl LauncherApp {
     // --- Drawing --------------------------------------------------------
 
     fn stage(&self) -> Stage {
-        stage_for(self.win.surface_size())
+        let size = self.win.surface_size();
+        match self.touch_stage(size) {
+            Some(st) => st,
+            None => stage_for(size),
+        }
     }
 
     /// How many list lines the right panel shows in the window as it is.
@@ -3682,11 +3769,13 @@ impl LauncherApp {
                     _ => "Recent",
                 },
                 Item::Expansion => &expansion_label,
+                Item::DataFolder if crate::platform::get().is_some() => "Back up saves",
                 Item::DataFolder => "Saves folder",
                 Item::Quit => "Quit",
                 Item::Opt(_)
                 | Item::Bind(_)
                 | Item::BindReset
+                | Item::Device
                 | Item::RecentRow(_)
                 | Item::Update => "",
             };
@@ -3734,7 +3823,7 @@ impl LauncherApp {
         match self.panel {
             Panel::Options => self.options_panel(c, panel, hits),
             Panel::Controls => self.controls_panel(c, panel, hits),
-            Panel::Recent | Panel::Mods => self.recent_panel(c, panel, hits),
+            Panel::Recent | Panel::Mods | Panel::Device => self.recent_panel(c, panel, hits),
         }
     }
 
@@ -3872,7 +3961,7 @@ impl LauncherApp {
             return;
         };
         self.status = None;
-        self.focus = Item::Opt(OPTION_ROWS[i].1);
+        self.focus = Item::Opt(launcher::option_rows()[i].1);
         self.scroll_to_focused_section();
     }
 
@@ -3892,7 +3981,7 @@ impl LauncherApp {
         if self.panel != Panel::Options {
             return;
         }
-        let rows: Vec<OptionRow> = OPTION_ROWS.iter().map(|(_, r)| *r).collect();
+        let rows: Vec<OptionRow> = launcher::option_rows().iter().map(|(_, r)| *r).collect();
         let cur = match self.focus {
             Item::Opt(r) => rows.iter().position(|o| *o == r),
             _ => None,
@@ -3961,7 +4050,7 @@ impl LauncherApp {
         }
         match launcher::find_option(&self.find, 0) {
             Some(i) => {
-                self.focus = Item::Opt(OPTION_ROWS[i].1);
+                self.focus = Item::Opt(launcher::option_rows()[i].1);
                 self.reveal_focus();
             }
             None => {
@@ -4040,6 +4129,9 @@ impl LauncherApp {
             (d.path.display().to_string(), DIM)
         } else {
             match &self.problem {
+                Some(DiscProblem::NotSet) | None if crate::platform::get().is_some() => {
+                    (mobile::FIRST_RUN_CARD.into(), DIM)
+                }
                 Some(DiscProblem::NotSet) | None => (FIRST_RUN_CARD.into(), DIM),
                 Some(p) => match problem_path(p) {
                     Some(path) => (path.display().to_string(), DIM),
@@ -4230,6 +4322,15 @@ impl LauncherApp {
         };
         c.text(panel.x + 10, y, label, ink);
         y += ROW_PITCH;
+        if crate::platform::get().is_some() {
+            let r = Rect::new(panel.x + 4, y - 1, panel.w - 8, ROW_PITCH);
+            hits.push((Item::Device, r));
+            if self.focus == Item::Device {
+                c.focus_row(r);
+            }
+            c.text(panel.x + 10, y, "Test controllers, device report", INK);
+            return;
+        }
         for (i, l) in controls_note_lines(c, panel).into_iter().enumerate() {
             c.text(panel.x + 10, y + 4 + i as i32 * 12, &l, DIM);
         }
@@ -4306,6 +4407,9 @@ impl LauncherApp {
     }
 
     fn help_text(&self) -> String {
+        if let Some(help) = self.mobile_help() {
+            return help;
+        }
         match self.focus {
             Item::Play => {
                 if let (Some(_), Some(session)) = (&self.disc, &self.pending_session) {
@@ -4403,6 +4507,7 @@ impl LauncherApp {
                     self.rebind_button_label(row)
                 ),
             },
+            Item::Device => String::new(),
             Item::BindReset => {
                 "Put every button back on the key and controller button it starts on. Asks once \
                  more first."
@@ -4494,6 +4599,7 @@ impl LauncherApp {
     fn redraw(&mut self, evl: &ActiveEventLoop) {
         self.reset_armed &= self.focus == Item::BindReset && self.panel == Panel::Controls;
         let Some(atlas) = self.atlas.as_ref() else {
+            log::debug!("launcher: no font atlas yet");
             return;
         };
         let stage = self.stage();
@@ -4515,7 +4621,7 @@ impl LauncherApp {
         {
             match r
                 .capture_rgba(RenderTarget::TextOnly(&overlay))
-                .and_then(|img| legaia_engine_shell::window::write_capture_png(&path, &img))
+                .and_then(|img| crate::window::write_capture_png(&path, &img))
             {
                 Ok(()) => println!("[ok] launcher screenshot {}", path.display()),
                 Err(e) => eprintln!("launcher screenshot failed: {e:#}"),
@@ -4525,6 +4631,9 @@ impl LauncherApp {
         }
         if let Err(e) = r.render(RenderTarget::TextOnly(&overlay)) {
             log::error!("launcher render: {e:#}");
+        } else if !self.drawn {
+            self.drawn = true;
+            log::info!("launcher: first frame drawn");
         }
     }
 
@@ -4567,6 +4676,9 @@ impl ApplicationHandler for LauncherApp {
     fn resumed(&mut self, evl: &ActiveEventLoop) {
         if self.game.is_none() && self.win.window.is_none() {
             self.open_window(evl);
+        } else {
+            // Back on a mobile screen: the same window, a new surface.
+            self.win.open(evl, TITLE);
         }
         if self.win.window.is_some()
             && let Some(path) = self.opened.take()
@@ -4575,7 +4687,14 @@ impl ApplicationHandler for LauncherApp {
         }
     }
 
+    fn suspended(&mut self, _evl: &ActiveEventLoop) {
+        self.win.suspend();
+    }
+
     fn about_to_wait(&mut self, evl: &ActiveEventLoop) {
+        if crate::platform::get().is_some() && !self.platform_frame(evl) {
+            return;
+        }
         self.poll_game(evl);
         self.poll_update(evl);
         self.pad_input(evl);
@@ -4837,10 +4956,10 @@ impl ApplicationHandler for LauncherApp {
                         self.step_option(self.lines_shown() as i32 - 2);
                     }
                     Key::Named(NamedKey::Home) if !typing => {
-                        self.step_option(-(OPTION_ROWS.len() as i32));
+                        self.step_option(-(launcher::option_rows().len() as i32));
                     }
                     Key::Named(NamedKey::End) if !typing => {
-                        self.step_option(OPTION_ROWS.len() as i32);
+                        self.step_option(launcher::option_rows().len() as i32);
                     }
                     Key::Named(NamedKey::ArrowLeft) | Key::Named(NamedKey::ArrowRight)
                         if !typing =>
@@ -6538,7 +6657,7 @@ mod tests {
 
     #[test]
     fn no_subcommand_parses_and_play_args_reach_play_window() {
-        use crate::cli::{Cli, Cmd};
+        use crate::app::cli::{Cli, Cmd};
         use clap::Parser;
         assert!(
             Cli::try_parse_from(["legaia-engine"])
@@ -7342,10 +7461,7 @@ mod tests {
             K::Space,
             K::ShiftRight,
         ] {
-            assert!(
-                !legaia_engine_shell::window::keycode_to_name(k).is_empty(),
-                "{k:?}"
-            );
+            assert!(!crate::window::keycode_to_name(k).is_empty(), "{k:?}");
         }
     }
 

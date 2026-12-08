@@ -1,0 +1,255 @@
+//! The play window where a [`platform`](crate::platform) is installed: a
+//! phone or a handheld.
+//!
+//! Once a frame, ahead of the controller poll, [`PlayWindowApp::platform_frame`]
+//! takes the platform's events. A finger off the on-screen controls works the
+//! settings panel while that is up and turns the camera otherwise; Back, the
+//! menu button and the three-finger hold open the panel.
+//!
+//! The system may take the app off the screen at any moment and end it there
+//! without asking. So leaving the screen closes the sound device and writes
+//! the running game to [`INTERRUPTED_SAVE`], which the launcher offers to
+//! continue. A fight or a scripted scene cannot be saved; for those the copy
+//! is the last one taken before it began.
+
+use super::settings_panel::PanelPage;
+use super::*;
+use crate::launcher::{INTERRUPTED_SAVE, run_away};
+use crate::touch_host::{TouchHost, Ui};
+use std::time::{Duration, Instant};
+
+/// How often a game that could be saved is copied to memory.
+const SNAPSHOT_EVERY: Duration = Duration::from_secs(20);
+
+/// The camera's drag rates are per pixel of the desktop's default window.
+const DRAG_REFERENCE_WIDTH: f32 = 960.0;
+
+#[derive(Default)]
+pub(in crate::window) struct MobileWindow {
+    pub(in crate::window) touch: TouchHost,
+    /// The app is off the screen; another app has the sound.
+    away: bool,
+    silenced: bool,
+    snapshot: Option<Vec<u8>>,
+    snapshot_at: Option<Instant>,
+    diag_at: Option<Instant>,
+}
+
+impl MobileWindow {
+    pub(in crate::window) fn quiet(&self) -> bool {
+        self.away || self.silenced
+    }
+}
+
+impl PlayWindowApp {
+    pub(in crate::window) fn platform_frame(&mut self) {
+        if crate::platform::get().is_none() {
+            return;
+        }
+        let events = self.mobile.touch.frame(
+            self.win.renderer.as_ref(),
+            self.gamepad.as_mut(),
+            &self.options_state,
+        );
+        for e in events {
+            self.mobile_event(e);
+        }
+        let mut at = self.mobile.diag_at.take();
+        crate::platform::diag_line(&mut at, || self.diag_state());
+        self.mobile.diag_at = at;
+        if !self.mobile.away {
+            self.keep_snapshot();
+            if let Some(out) = self.session.audio.as_ref()
+                && out.device_lost()
+            {
+                log::info!("audio: the output changed; opening it again");
+                out.set_device_open(false);
+                out.set_device_open(true);
+            }
+        }
+    }
+
+    fn mobile_event(&mut self, e: Ui) {
+        match e {
+            Ui::Tap(x, y) | Ui::LongPress(x, y) if self.panel_holds_game() => {
+                self.cursor_x = f64::from(x);
+                self.cursor_y = f64::from(y);
+                self.last_pad = Some(TOUCH_STYLE);
+                self.panel_tap(if matches!(e, Ui::LongPress(..)) {
+                    winit::event::MouseButton::Right
+                } else {
+                    winit::event::MouseButton::Left
+                });
+            }
+            Ui::Tap(..) | Ui::LongPress(..) => {}
+            Ui::Drag { dy, .. } if self.panel_holds_game() => {
+                let rows = dy / self.panel_row_pixels();
+                self.panel_wheel(rows);
+            }
+            Ui::Drag { dx, dy, .. } => {
+                let k = DRAG_REFERENCE_WIDTH / self.win.surface_size().0.max(1) as f32;
+                self.orbit_drag(dx * k, dy * k);
+            }
+            Ui::Settings | Ui::Back => {
+                if self.hotkey_help {
+                    self.hotkey_help = false;
+                } else {
+                    self.open_panel();
+                    if e == Ui::Settings && self.panel_page() == PanelPage::Settings {
+                        self.panel_to_touch_rows();
+                    }
+                }
+            }
+            Ui::Key(code, pressed) => {
+                let state = if pressed {
+                    ElementState::Pressed
+                } else {
+                    ElementState::Released
+                };
+                // Escape quits a desktop window; here it is Back.
+                if code == KeyCode::Escape {
+                    if pressed {
+                        self.mobile_event(Ui::Back);
+                    }
+                } else {
+                    self.handle_key(code, state);
+                }
+            }
+            Ui::Foreground(on) => self.set_away(!on),
+            Ui::AudioFocus(on) => {
+                self.mobile.silenced = !on;
+                self.hold_audio_for_focus(self.focus_paused);
+            }
+        }
+    }
+
+    fn set_away(&mut self, away: bool) {
+        if std::mem::replace(&mut self.mobile.away, away) == away {
+            return;
+        }
+        log::info!(
+            "app {} the screen",
+            if away { "left" } else { "is back on" }
+        );
+        self.hold_audio_for_focus(self.focus_paused);
+        if let Some(out) = self.session.audio.as_ref() {
+            out.set_device_open(!away);
+        }
+        if away {
+            self.mobile.snapshot_at = None;
+            self.keep_snapshot();
+            self.write_snapshot();
+        }
+        run_away(away);
+    }
+
+    /// Whether the running game could be written down right now.
+    fn can_snapshot(&self) -> bool {
+        use legaia_engine_session::quick_save::HostScreen;
+        let s = self.quick_save_situation();
+        matches!(s.screen, HostScreen::Playing | HostScreen::PauseMenu)
+            && matches!(s.mode, SceneMode::Field | SceneMode::WorldMap)
+            && s.save_allowed
+            && !s.mid_script
+            && !s.movie
+            && !s.multiplayer
+    }
+
+    /// Keep a recent copy of the game in memory while it can be taken. At the
+    /// title there is no game, so there is no copy.
+    fn keep_snapshot(&mut self) {
+        if matches!(
+            self.boot_ui,
+            BootUiState::FrontEnd(_) | BootUiState::Continue(_)
+        ) {
+            if self.mobile.snapshot.take().is_some() {
+                self.forget_interrupted_save();
+            }
+            return;
+        }
+        let due = self
+            .mobile
+            .snapshot_at
+            .is_none_or(|t| t.elapsed() >= SNAPSHOT_EVERY);
+        if due && self.can_snapshot() {
+            use legaia_engine_save_state::WorldSaveState as _;
+            let resume = self.session.current_resume();
+            self.mobile.snapshot = Some(
+                self.session
+                    .host
+                    .world
+                    .save_full()
+                    .write_with_resume(&resume),
+            );
+            self.mobile.snapshot_at = Some(Instant::now());
+        }
+    }
+
+    fn write_snapshot(&self) {
+        let Some(bytes) = &self.mobile.snapshot else {
+            return;
+        };
+        let tmp = format!("{INTERRUPTED_SAVE}.tmp");
+        match std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, INTERRUPTED_SAVE)) {
+            Ok(()) => log::info!("kept the running game in {INTERRUPTED_SAVE}"),
+            Err(e) => log::warn!("could not keep the running game: {e}"),
+        }
+    }
+
+    /// The line the emulator tests read: what is on the screen and what the
+    /// controls hold.
+    fn diag_state(&self) -> String {
+        let screen = match &self.boot_ui {
+            BootUiState::Inactive => "game",
+            BootUiState::FrontEnd(_) => "title",
+            BootUiState::Continue(_) => "continue",
+            BootUiState::FieldMenu { .. } => "menu",
+            BootUiState::RunRules => "rules",
+            BootUiState::GameOver(_) => "game-over",
+            BootUiState::BossRush => "boss-rush",
+        };
+        let controllers = crate::platform::get().map_or(0, |p| p.controllers().len());
+        let row = if self.hotkey_help {
+            super::settings_panel::settings_rows()
+                .get(self.settings_cursor)
+                .map_or("", |r| r.label())
+        } else {
+            ""
+        };
+        format!(
+            "window screen={screen} mode={:?} scene={} frames={} panel={} row={row:?} \
+             touch={} controllers={controllers} pad={:#06x} away={} silenced={} paused={} \
+             snapshot={} touch_controls={:?} touch_return={} touch_hide={}",
+            self.session.host.world.mode,
+            self.session
+                .host
+                .scene
+                .as_ref()
+                .map_or("-", |s| s.name.as_str()),
+            self.session.frames,
+            self.hotkey_help,
+            self.mobile.touch.shown(),
+            self.pad | self.gamepad_held,
+            self.mobile.away,
+            self.mobile.silenced,
+            self.focus_paused,
+            self.mobile.snapshot.is_some(),
+            self.options_state.touch_controls,
+            self.options_state.touch_return,
+            self.options_state.touch_hide_on_pad,
+        )
+    }
+
+    /// The player left the game by choice: there is nothing to continue.
+    pub(in crate::window) fn forget_interrupted_save(&self) {
+        let _ = std::fs::remove_file(INTERRUPTED_SAVE);
+    }
+}
+
+/// The prompts' words while the screen is what was used last: the on-screen
+/// buttons carry the PlayStation's shapes.
+pub(in crate::window) const TOUCH_STYLE: legaia_engine_system::gamepad::PadStyle =
+    legaia_engine_system::gamepad::PadStyle {
+        glyphs: legaia_engine_system::gamepad::GlyphSet::PlayStation,
+        space: legaia_engine_system::gamepad::ButtonSpace::Standard,
+    };

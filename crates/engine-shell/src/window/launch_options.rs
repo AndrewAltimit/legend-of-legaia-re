@@ -2342,7 +2342,7 @@ mod cheat_list_host_tests {
     /// another name (`--no-live-loop` / `F7`, the page's checkbox).
     #[test]
     fn every_listed_cheat_has_a_control_on_both_hosts() {
-        let cli = include_str!("../bin/legaia-engine/cli.rs");
+        let cli = include_str!("../app/cli.rs");
         let page = include_str!("../../../../site/_content/play.html");
         for (key, _) in legaia_engine_cheats::cheats::PLAYER_CHEAT_LIST {
             if key == "encounters" {

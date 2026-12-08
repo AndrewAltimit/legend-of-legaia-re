@@ -419,7 +419,7 @@ pub(super) fn cmd_play_window_with_record(
     // winit allows one event loop per process, so the movie and the scene
     // share this one: the movie runs on it on demand and hands it back, then
     // the scene window runs on it to the end.
-    let mut event_loop = EventLoop::new().context("create event loop")?;
+    let mut event_loop = crate::platform::LoopLease::take()?;
     // A capture driver reads this line as "past the X11 startup race": a
     // child that dies of SIGSEGV without it died inside `EventLoop::new`
     // (libXi's first-use race) and is retried once
@@ -486,12 +486,7 @@ pub(super) fn cmd_play_window_with_record(
     // On demand, not `run_app`: only `run_app_on_demand` clears the exit
     // request a phase-1 movie left on this loop. Through `run_app` the game
     // would see that stale exit and quit on its first iteration.
-    {
-        use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
-        event_loop
-            .run_app_on_demand(&mut app)
-            .context("event loop")?;
-    }
+    crate::platform::run_app(&mut event_loop, &mut app)?;
     // A window that never opened ends the loop with nothing on screen. Exit
     // as a failure, so a launcher or Explorer that started the game says why
     // rather than taking it for a game the player closed.
@@ -507,6 +502,11 @@ pub(super) fn cmd_play_window_with_record(
         && let Err(e) = log.flush()
     {
         log::error!("record: flush on exit failed: {e:#}");
+    }
+    if crate::platform::get().is_some() {
+        // The launcher is this process's other window; it opens next.
+        app.forget_interrupted_save();
+        return Ok(());
     }
     if app.to_launcher {
         drop(app);

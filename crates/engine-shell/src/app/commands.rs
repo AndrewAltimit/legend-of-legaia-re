@@ -10,17 +10,17 @@
 //! resolving them as `commands::cmd_*`. The shared `open_index_from_args`
 //! helper stays here because it is used across several families.
 
-use crate::cli::ConfigCmd;
-use crate::decode_str_frame_count;
+use crate::app::cli::ConfigCmd;
+use crate::app::decode_str_frame_count;
 #[cfg(feature = "oracles")]
-use crate::{AudioTraceArgs, ModeTraceArgs, PcmTraceArgs, VramOracleArgs};
+use crate::app::{AudioTraceArgs, ModeTraceArgs, PcmTraceArgs, VramOracleArgs};
+use crate::replay::ReplayFile;
 use anyhow::{Context, Result};
 use legaia_engine_scene::scene::{ProtIndex, Scene};
 use legaia_engine_scene::scene_assets::SceneAssets;
 use legaia_engine_scene::scene_resources::SceneResources;
 use legaia_engine_scene_host::scene_host::SceneTickEvent;
 use legaia_engine_session::mode_trace::ModeTraceFrame;
-use legaia_engine_shell::replay::ReplayFile;
 #[cfg(feature = "oracles")]
 use legaia_parity::audio_trace_oracle::{
     AudioTraceFrame, audio_trace_to_jsonl, engine_trace_from_paths, first_audio_trace_divergence,

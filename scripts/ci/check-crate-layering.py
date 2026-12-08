@@ -32,6 +32,7 @@ ENGINE_LAYER_EXTRA = {
     "render-kernels",
     "parity",
     "retail-exec",
+    "android",
     "asset-viewer",
     "explorer",
     "mod-sdk",

@@ -32,6 +32,7 @@
      "label": "",
      "crates": [
       "engine-shell",
+      "android",
       "web-viewer",
       "web-play-bundle",
       "web-party",
@@ -156,7 +157,8 @@
       "engine-mode",
       "engine-modes",
       "engine-motion-vm",
-      "engine-title"
+      "engine-title",
+      "engine-touch"
      ]
     },
     {
@@ -330,6 +332,27 @@
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/actor-formats/README.md"
+  },
+  "android": {
+   "package": "legaia-android",
+   "deps": [
+    "engine-shell",
+    "engine-system",
+    "engine-touch",
+    "release-version"
+   ],
+   "dev_deps": [],
+   "bins": [],
+   "lib": true,
+   "modules": [
+    "input",
+    "wire"
+   ],
+   "band": "hosts",
+   "track": "engine",
+   "scope": "The Android app: the launcher and play window under a <code>NativeActivity</code> with a small Java activity (file picker, share, vibration, audio focus, input devices), Android's controllers folded to the shared layout, built into an APK by <code>scripts/android/build-apk.sh</code>.",
+   "dependents": [],
+   "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/android/README.md"
   },
   "anm": {
    "package": "legaia-anm",
@@ -1971,6 +1994,7 @@
     "engine-dialog",
     "engine-minigames",
     "engine-system",
+    "engine-touch",
     "engine-vm",
     "font",
     "game-tables",
@@ -2801,6 +2825,7 @@
     "engine-session",
     "engine-system",
     "engine-title",
+    "engine-touch",
     "engine-ui",
     "engine-world-views",
     "expansion-format",
@@ -2840,11 +2865,14 @@
    ],
    "lib": true,
    "modules": [
+    "app",
     "cutscene_av",
     "host_setup",
     "launcher",
+    "platform",
     "replay",
     "scenarios",
+    "touch_host",
     "window",
     "window_placement",
     "xa_clip"
@@ -2852,7 +2880,9 @@
    "band": "hosts",
    "track": "engine",
    "scope": "Top-level native driver: <code>play</code> / <code>play-window</code>, <code>launch --disc</code> (what the launcher's Play starts, no screen), <code>save</code> / <code>load</code>, <code>play-str</code>, <code>record</code> / <code>replay</code>, <code>config</code>, and the parity-oracle subcommands behind <code>--features oracles</code>; <code>--help</code> groups every one.",
-   "dependents": [],
+   "dependents": [
+    "android"
+   ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-shell/README.md"
   },
   "engine-system": {
@@ -2900,6 +2930,7 @@
    "role": "pad input, BIOS rand, fades, FMV, sound state, RAM-cell map",
    "scope": "The <code>World</code>-free runtime system at the bottom of the engine stack: pad words + pad input + retail pad pump, menu cursor primitive, options value enums, BIOS <code>rand</code>, stream chunk installer, the FMV modules (<code>movie/</code>), sound state, the SCUS leaf kernels, fades, mode-entry initialisers, RAM-cell map.",
    "dependents": [
+    "android",
     "asset-viewer",
     "engine-battle",
     "engine-battle-hud",
@@ -2931,6 +2962,7 @@
     "engine-session",
     "engine-shell",
     "engine-title",
+    "engine-touch",
     "engine-world-views",
     "explorer",
     "mod-sdk",
@@ -2973,6 +3005,32 @@
     "web-play"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-title/README.md"
+  },
+  "engine-touch": {
+   "package": "legaia-engine-touch",
+   "deps": [
+    "engine-system"
+   ],
+   "dev_deps": [],
+   "bins": [],
+   "lib": true,
+   "modules": [
+    "art",
+    "layout",
+    "pad",
+    "visibility"
+   ],
+   "band": "kernels",
+   "track": "engine",
+   "rank": 1,
+   "role": "the on-screen controls of a touch device: layout, fingers, visibility, picture",
+   "scope": "The on-screen controls of a touch host, with no window or platform: layout for any screen and cut-out, the fingers on them, when they show (auto / always / never), their picture.",
+   "dependents": [
+    "android",
+    "engine-menus",
+    "engine-shell"
+   ],
+   "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-touch/README.md"
   },
   "engine-ui": {
    "package": "legaia-engine-ui",
@@ -4240,6 +4298,7 @@
    "track": "tooling",
    "scope": "The release number every shipped program reports (<code>VERSION</code>): each <code>--version</code>, the launcher's header, Explorer's About box, bug reports and the netplay room's build check. A release build (and the site bundle of a tagged commit) bakes in <code>LEGAIA_RELEASE_VERSION</code>; any other build names the crate version. No dependencies.",
    "dependents": [
+    "android",
     "anm",
     "art",
     "asset",
@@ -5369,6 +5428,11 @@
    "name": "Native play-window",
    "crate": "engine-shell",
    "how": "legaia-engine play-window: winit + wgpu + cpal, ticking engine-session's BootSession."
+  },
+  {
+   "name": "Android app",
+   "crate": "android",
+   "how": "The native play-window and launcher in one process under a NativeActivity, with touch controls and Android's controllers."
   },
   {
    "name": "Browser play page",

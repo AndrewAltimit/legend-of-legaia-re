@@ -1220,6 +1220,8 @@ pub(super) struct PlayWindowApp {
     /// Leave for the launcher: the loop ends at its next turn and the
     /// process with `BACK_TO_LAUNCHER_EXIT`.
     pub(super) to_launcher: bool,
+    /// The on-screen controls and a mobile system's comings and goings.
+    pub(super) mobile: mobile::MobileWindow,
     /// When the window was last asked to close during a game without
     /// closing (`PlayWindowApp::close_press`): a second request within
     /// [`QUIT_CONFIRM_WINDOW`] closes, and the HUD shows the prompt.

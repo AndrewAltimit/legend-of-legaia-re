@@ -9,7 +9,9 @@
 #               signer must be that keystore's certificate and, when
 #               scripts/ci/android-signing-cert.sha256 is committed, that one.
 #   throwaway   a key made for this run and deleted. Such an APK installs, but
-#               never updates one signed with another key.
+#               never updates one signed with another key. With
+#               LEGAIA_ANDROID_DEV_KEY_DIR set, the key is made there once and
+#               reused, so test builds update each other.
 #
 # Needs keytool and $ANDROID_HOME/build-tools (apksigner.jar is plain Java).
 
@@ -44,10 +46,20 @@ case "$MODE" in
         printf '%s' "${!ANDROID_PASSWORD_SECRET}" >"$TMP/pass"
         ;;
     throwaway)
-        head -c 48 /dev/urandom | base64 -w0 | tr '+/' '-_' >"$TMP/pass"
-        LC_ALL=C keytool -genkeypair -keystore "$TMP/key.p12" -storetype PKCS12 \
-            -storepass:file "$TMP/pass" -alias "$ANDROID_KEY_ALIAS" -keyalg RSA -keysize 2048 \
-            -validity 30 -dname "CN=Legaia Engine throwaway test key" >/dev/null 2>&1
+        KEEP="${LEGAIA_ANDROID_DEV_KEY_DIR:-}"
+        if [[ -n "$KEEP" && -f "$KEEP/key.p12" && -f "$KEEP/pass" ]]; then
+            cp "$KEEP/key.p12" "$KEEP/pass" "$TMP/"
+        else
+            head -c 48 /dev/urandom | base64 -w0 | tr '+/' '-_' >"$TMP/pass"
+            LC_ALL=C keytool -genkeypair -keystore "$TMP/key.p12" -storetype PKCS12 \
+                -storepass:file "$TMP/pass" -alias "$ANDROID_KEY_ALIAS" -keyalg RSA -keysize 2048 \
+                -validity 3650 -dname "CN=Legaia Engine test key" >/dev/null 2>&1
+            if [[ -n "$KEEP" ]]; then
+                mkdir -p "$KEEP"
+                chmod 700 "$KEEP"
+                cp "$TMP/key.p12" "$TMP/pass" "$KEEP/"
+            fi
+        fi
         ;;
     *) die "unknown mode: $MODE" ;;
 esac

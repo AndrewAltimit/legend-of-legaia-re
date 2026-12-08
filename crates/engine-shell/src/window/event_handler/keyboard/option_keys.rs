@@ -163,7 +163,7 @@ impl PlayWindowApp {
     pub(in crate::window) fn hold_audio_for_focus(&self, held: bool) {
         use legaia_engine_audio::AudioSink as _;
         if let Some(out) = self.session.audio.as_ref() {
-            out.set_held(held);
+            out.set_held(held || self.mobile.quiet());
         }
     }
 

@@ -31,6 +31,18 @@ holds the glue around it:
   runner (boot a scenario headlessly, assert the SHA-256 of its `SaveFile`).
 - [`xa_clip`](src/xa_clip.rs) - XA voice-clip dispatch arithmetic behind the
   `xa-cue` census.
+- [`app`](src/app.rs) - the `legaia-engine` program itself: the clap
+  command line, the subcommands and the launcher window. The binary is its
+  `main`; the Android app runs the launcher and the game through
+  `app::run_on_platform`, in one process.
+- [`platform`](src/platform.rs) - the seam a host that is not a desktop fills
+  in (`crates/android`): the input it reads, the file picker, the share sheet,
+  the one event loop the windows take turns on. With nothing installed every
+  window keeps its desktop path.
+- [`touch_host`](src/touch_host.rs) - the on-screen controls
+  (`legaia-engine-touch`) and the platform's input for either window: a touch
+  on a button holds it, a touch elsewhere is a tap, a hold or a drag for the
+  screen under it, and the controls' picture goes over the frame.
 - [`window`](src/window.rs) - the `play-window` app and the `play-str`
   player. Its `F12` panel (`window::settings_panel`, also `Select` + `Start`)
   is a settings page over the launcher's live rows, a cheats page over the
@@ -243,8 +255,8 @@ holds the winit + wgpu drivers - the `play-window` / `record` engine viewer
 per-screen modules such as `battle`, `hud`, `minigames`, `screens`) and
 the `play-str` movie player (`str_player`), plus their geometry / asset
 helpers - and [`host_setup`](src/host_setup.rs) the session helpers it shares
-with the headless subcommands. The binary is split into modules under
-`src/bin/legaia-engine/` (the crate root `src/bin/legaia-engine.rs` keeps only
+with the headless subcommands. The program is split into modules under
+`src/app/` (the module root `src/app.rs` keeps only
 `main` + the clap dispatch):
 
 - `cli.rs` - the clap `Cli` / `Cmd` / `ConfigCmd` definitions (the help text
