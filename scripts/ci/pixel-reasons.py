@@ -6,6 +6,7 @@
     scripts/ci/pixel-reasons.py --check-files                # disc-free: the committed files agree
     scripts/ci/pixel-reasons.py --run RUN --claim ID --corrected RUN2
     scripts/ci/pixel-reasons.py --run RUN --claim ID --mask 'label=x,y,w,h;x,y,w,h'
+    scripts/ci/pixel-reasons.py --run RUN --claim ID --mask 'label=@region.npy'
     scripts/ci/pixel-reasons.py --films DIR --claim ID --corrected-films DIR2 [--moment FILM:LO..HI]
     scripts/ci/pixel-reasons.py --run RUN --films DIR --bless
     scripts/ci/pixel-reasons.py --self-test
@@ -334,10 +335,15 @@ def claim_masked(base: dict, cause: str, run: Run, specs: list[str]) -> None:
         label, _, rects = spec.partition("=")
         if label not in run.sets:
             sys.exit(f"{label}: not a scored still of {run.root}")
-        region = np.zeros((H, W), bool)
-        for r in rects.split(";"):
-            x, y, w, h = (int(v) for v in r.split(","))
-            region[y:y + h, x:x + w] = True
+        if rects.startswith("@"):
+            # A region computed elsewhere: a `.npy` of `H x W` booleans.
+            region = np.load(rects[1:]).astype(bool).reshape(H, W)
+            rects = f"@{Path(rects[1:]).name}"
+        else:
+            region = np.zeros((H, W), bool)
+            for r in rects.split(";"):
+                x, y, w, h = (int(v) for v in r.split(","))
+                region[y:y + h, x:x + w] = True
         s = run.still(label)
         print(claim_still(base, cause, label, s, region, 0, int((s.differs & ~region).sum()),
                           {"mask": rects, "area": int(region.sum())}))
@@ -477,7 +483,8 @@ def print_shares(sh: dict[str, dict]) -> None:
 
 def print_ranking(causes: dict, stills: dict, films: dict, held: dict, top: int) -> None:
     by_kind: dict[str, int] = {}
-    left = {t: loss(r) for rows in (stills, films) for t, r in rows.items()}
+    # A film and a still may share a name.
+    left = {(k, t): loss(r) for k, rows in (("stills", stills), ("films", films)) for t, r in rows.items()}
     print("\ncauses, by the pixels they account for:")
     rows = []
     for i, c in held.items():
@@ -486,13 +493,13 @@ def print_ranking(causes: dict, stills: dict, films: dict, held: dict, top: int)
         by_kind[kind] = by_kind.get(kind, 0) + n
         rows.append((n, i, kind, len(c)))
         for t, x in c.items():
-            t = x.get("film", t)
-            left[t] = left.get(t, 0) - credit(x)
+            key = ("films", x["film"]) if is_film(x) else ("stills", t)
+            left[key] = left.get(key, 0) - credit(x)
     for n, i, kind, k in sorted(rows, reverse=True)[:top]:
         print(f"  {n:>9}  {i} ({kind}), {k} still(s) or moment(s)")
     print("  by kind: " + (", ".join(f"{k} {n}" for k, n in sorted(by_kind.items())) or "none"))
     for name, pool in (("stills", stills), ("films", films)):
-        worst = sorted(((left[t], t) for t in pool if left[t] > 0), reverse=True)
+        worst = sorted(((left[(name, t)], t) for t in pool if left[(name, t)] > 0), reverse=True)
         print(f"\n{len(worst)} {name} with unexplained pixels; the most:")
         for n, t in worst[:top]:
             r = pool[t]
@@ -571,7 +578,7 @@ def main() -> int:
     ap.add_argument("--check-files", action="store_true", help="disc-free: check the committed files against each other")
     ap.add_argument("--claim", metavar="ID", help="measure a cause of the register and file its claims")
     ap.add_argument("--corrected", type=Path, help="--claim: the stills with the cause corrected")
-    ap.add_argument("--mask", action="append", default=[], metavar="LABEL=X,Y,W,H;...", help="--claim: the region of the cause")
+    ap.add_argument("--mask", action="append", default=[], metavar="LABEL=X,Y,W,H;...", help="--claim: the region of the cause, rectangles or @ a .npy of 224 x 320 booleans")
     ap.add_argument("--corrected-films", type=Path, action="append", default=[], help="--claim: the films with the cause corrected")
     ap.add_argument("--moment", action="append", default=[], metavar="FILM:LO..HI", help="--claim: these vsyncs, not the film's ranked moments")
     ap.add_argument("--only", default="", help="--claim: only these stills, by comma")

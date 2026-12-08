@@ -91,6 +91,7 @@ scripts/ci/pixel-reasons.py --run RUN --claim my-cause --corrected FIXED
 
 # a mask, when nothing can correct it
 scripts/ci/pixel-reasons.py --run RUN --claim my-cause --mask 'LABEL=x,y,w,h;x,y,w,h'
+scripts/ci/pixel-reasons.py --run RUN --claim my-cause --mask 'LABEL=@region.npy'  # computed
 
 # a film: its ranked moments, or the vsyncs --moment names
 scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --corrected-films FIXED/enemy
@@ -101,7 +102,9 @@ ones that net nothing. The committed figures take in whatever the run measured, 
 filtered run is enough.
 
 Prefer a correction. A mask shows where the pixels are and leaves the why to `evidence`;
-its claim records the region's area, so a wide mask over a few pixels can be seen.
+its claim records the region's area, so a wide mask over a few pixels can be seen. A
+region computed from the state (`@` a `.npy` of `224 x 320` booleans) says in `how` how it
+was computed, so it can be computed again.
 
 An `engine-gap` row is work, not an excuse. It stays until the engine is fixed, and then
 its claims read `[resolved]`.

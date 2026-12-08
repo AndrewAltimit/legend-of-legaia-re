@@ -54,7 +54,7 @@
 <pre><code>scripts/ci/pixel-reasons.py --run RUN --claim my-cause --corrected FIXED
 scripts/ci/pixel-reasons.py --run RUN --claim my-cause --mask 'LABEL=x,y,w,h'
 scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --corrected-films FIXED/enemy</code></pre>
-  <p>Prefer a correction. A mask shows where the pixels are and leaves the why to the evidence; its claim records the region's area, so a wide mask over a few pixels can be seen.</p>
+  <p>Prefer a correction. A mask shows where the pixels are and leaves the why to the evidence; its claim records the region's area, so a wide mask over a few pixels can be seen. A mask can also be computed from the state (a file of 224 x 320 booleans); its row then says how, so anyone can compute it again.</p>
   <p>An <code>engine-gap</code> row is work, not an excuse. It stays until the engine is fixed.</p>
 </section>
 
