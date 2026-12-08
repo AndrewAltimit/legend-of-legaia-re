@@ -44,6 +44,18 @@ impl PlayWindowApp {
             self.slot_dots.clear();
             return;
         };
+        // Harness seat (`LEGAIA_DIAG_SLOT_MARQUEE=tick,anim,counter,legend`,
+        // a retail-compare still's): on tick `tick` the marquee's counters
+        // read the capture's words after this frame's advance - the blink
+        // `DAT_801d3c9c` (the dot palette's column), the legend scroll
+        // `DAT_801d3ca0` and the last legend id `DAT_801d3c88`.
+        if let Some((tick, anim, counter, legend)) = slot_marquee_seat_env()
+            && self.tick_no == tick
+        {
+            self.slot_marquee_clock.blink = anim.wrapping_sub(1);
+            self.slot_marquee_clock.counter = counter.wrapping_sub(1);
+            self.slot_marquee_clock.legend_msg = Some(legend);
+        }
         // The bonus-anticipation latch (`DAT_801d3ca4`, `FUN_801d1af4`)
         // picks the two "reach" legends.
         self.slot_dots = self.slot_marquee_clock.frame(
@@ -151,4 +163,19 @@ impl PlayWindowApp {
         legaia_engine_ui::scale_stage_text_draws(&mut d, stage_origin, stage_scale);
         d
     }
+}
+
+/// `LEGAIA_DIAG_SLOT_MARQUEE=tick,anim,counter,legend`, read once.
+fn slot_marquee_seat_env() -> Option<(u64, u32, i32, usize)> {
+    static SEAT: std::sync::OnceLock<Option<(u64, u32, i32, usize)>> = std::sync::OnceLock::new();
+    *SEAT.get_or_init(|| {
+        let v = std::env::var("LEGAIA_DIAG_SLOT_MARQUEE").ok()?;
+        let mut it = v.split(',').map(str::trim);
+        Some((
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+        ))
+    })
 }
