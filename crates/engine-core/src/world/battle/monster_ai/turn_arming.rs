@@ -191,6 +191,16 @@ impl World {
                     if std::mem::take(&mut self.battle.forced_monster_cast_at_prompt) {
                         self.stand_on_forced_ground();
                     }
+                    // Rogue's picker casts `0xB0..=0xB2` off the roll its
+                    // last Element Change kept, and that roll also stored the
+                    // record's element `+0x1D` (`0x801F8A90..0x801F8AA0`), so
+                    // a seeded strike stands on the element it implies.
+                    if let Some(&element) = spell_id.checked_sub(0xB0).and_then(|roll| {
+                        legaia_engine_cast::cast_module_ticks::ELEMENT_CHANGE_ELEMENTS
+                            .get(usize::from(roll))
+                    }) {
+                        self.apply_cast_element_change(element);
+                    }
                 }
                 let def = self.monster_cast_def(spell_id);
                 let mp = self

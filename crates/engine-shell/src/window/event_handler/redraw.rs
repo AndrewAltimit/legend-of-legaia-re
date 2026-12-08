@@ -248,7 +248,8 @@ impl PlayWindowApp {
     /// the track coin retail drew through the recording
     /// (`LEGAIA_FILM_COIN`), the action yaw counter and framing depth the
     /// state held (`LEGAIA_FILM_YAW`) and the block roll's approach terms
-    /// (`LEGAIA_DIAG_FILM_APPROACH`).
+    /// (`LEGAIA_DIAG_FILM_APPROACH`) and the monster picker's recent-target
+    /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`).
     fn seat_film_guard(&mut self) {
         if self.screenshot.as_ref().is_none_or(|sc| {
             sc.film_guard.is_none()
@@ -256,6 +257,7 @@ impl PlayWindowApp {
                 && sc.film_coins.is_empty()
                 && sc.film_yaw.is_none()
                 && sc.film_approach.is_none()
+                && sc.film_target_ring.is_none()
         }) || !self.capture_gate_met()
         {
             return;
@@ -267,7 +269,13 @@ impl PlayWindowApp {
         let coins = std::mem::take(&mut sc.film_coins);
         let yaw = sc.film_yaw.take();
         let approach = sc.film_approach.take();
+        let ring = sc.film_target_ring.take();
         let world = &mut self.session.host.world;
+        if let Some(ring) = ring {
+            let held = &mut world.battle.monster_ai_state.recent_targets;
+            eprintln!("film target ring: {ring:?} (was {held:?})");
+            *held = ring;
+        }
         if let Some((attack, guard)) = approach {
             eprintln!(
                 "film approach: {attack} / {guard} (was {} / {})",

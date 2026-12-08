@@ -922,6 +922,21 @@ def state_approach_terms(out: Path) -> str | None:
     return f"{attack},{guard}"
 
 
+def state_target_ring(out: Path) -> str | None:
+    """The monster picker's recent-target ring `0x8007BDBC[0..4]` in the state's
+    own RAM, for a `--physical` film's `LEGAIA_DIAG_FILM_TARGET_RING`. Each
+    pick pushes its target there and a later pick that finds its own target in
+    the ring draws to move off it (`FUN_801E9FD4`, `0x801EBE84..0x801EC054`), so
+    the Done band's pick draws `1` to `4` words the replay's empty ring does not.
+    Only party seats enter the test, and those number alike on both sides. A
+    harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    at = 0x8007BDBC - RAM_BASE
+    return ",".join(str(b if b < 3 else 255) for b in ram[at:at + 4])
+
+
 def state_strike_queue(out: Path) -> str | None:
     """The acting monster's committed queue `+0x1DF..+0x1EE` in the state's
     own RAM, as the drive's `q` field, for a `--physical` film of a monster
@@ -2119,6 +2134,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_FILM_YAW"] = str(y)
     if a.physical and not a.no_state_approach and (t := state_approach_terms(out)) is not None:
         env["LEGAIA_DIAG_FILM_APPROACH"] = t
+    if a.physical and (r := state_target_ring(out)) is not None:
+        env["LEGAIA_DIAG_FILM_TARGET_RING"] = r
     # A spell film enters the cast on the replay's own stream, whose draws
     # before the cast are not retail's: seat retail's word on the cast's
     # begin key unless another rand seat or `--no-cast-rand` says otherwise.

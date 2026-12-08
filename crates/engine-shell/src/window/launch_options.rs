@@ -454,6 +454,13 @@ pub struct ScreenshotConfig {
     /// (`FUN_801EC3E4`, `0x801EC5E4..0x801EC64C`) reads both. Set by the
     /// cast-sequence oracle; `None` in play.
     pub film_approach: Option<(i16, i16)>,
+    /// `LEGAIA_DIAG_FILM_TARGET_RING=<s>,<s>,<s>,<s>` (HARNESS): the monster
+    /// picker's recent-target ring `0x8007BDBC[0..4]` a `--physical` film's
+    /// state held (`255` = empty), stood on the battle when the capture's
+    /// gate opens. The rounds behind the state filled it, and the Done band's
+    /// next pick draws against it (`0x801EBE84..0x801EC054`). Set by the
+    /// cast-sequence oracle; `None` in play.
+    pub film_target_ring: Option<[u8; 4]>,
     /// `LEGAIA_LEADIN_TABLE_COST=1`: the replay's lead-in to the capture's
     /// gate prices its battle frames on the action-state table, and the
     /// polygon census takes over when the gate opens
@@ -1627,6 +1634,13 @@ impl ScreenshotConfig {
                 .and_then(|v| {
                     let (a, g) = v.trim().split_once(',')?;
                     Some((a.trim().parse().ok()?, g.trim().parse().ok()?))
+                }),
+            film_target_ring: std::env::var("LEGAIA_DIAG_FILM_TARGET_RING")
+                .ok()
+                .and_then(|v| {
+                    let seats: Vec<u8> =
+                        v.split(',').map_while(|s| s.trim().parse().ok()).collect();
+                    seats.try_into().ok()
                 }),
             film_rand: std::env::var("LEGAIA_FILM_RAND")
                 .ok()

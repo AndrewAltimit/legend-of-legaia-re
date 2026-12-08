@@ -190,6 +190,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "cast-sequence oracle: stands a --physical film's block-roll approach terms ctx[+0x6D2]/[+0x6D4] on the battle at the capture's gate; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_FILM_TARGET_RING",
+        "additive": False,
+        "note": "cast-sequence oracle: stands the monster picker's recent-target ring 0x8007BDBC a --physical film's state held on the battle at the capture's gate; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_S12_NO_WALKER_TASKS",
         "additive": False,
         "note": "retail-compare A/B: the camera read skips the walker-task displayed-pose chain and falls back to the ease law; draws nothing",
