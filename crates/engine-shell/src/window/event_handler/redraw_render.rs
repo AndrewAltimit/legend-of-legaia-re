@@ -288,8 +288,11 @@ impl PlayWindowApp {
             );
             // On the census's linked packets the bodies are priced as
             // retail's leaves link them, so their host draws are left out.
+            // The census collects them only where a pass waits on the GPU.
+            let t = &self.session.host.world.toggles;
             let census = self.session.host.world.mode == SceneMode::Battle
-                && self.session.host.world.toggles.battle_gpu_census_bodies;
+                && t.battle_gpu_census_bodies
+                && (t.battle_mednafen_gpu_wait() || t.battle_gpu_cost_step);
             let skip: (&[usize], &[usize]) = if census {
                 (&body_marks, &color_body_marks)
             } else {
