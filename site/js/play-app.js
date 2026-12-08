@@ -545,19 +545,36 @@ void main() {
       bindI('a_flags', 1, SCREEN_VERTEX_OFF_FLAGS);
       bindF('a_depth', 1, SCREEN_VERTEX_OFF_DEPTH);
       this.packetVbo = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
-      this.packetLocs = [
+      /* One packet of zeros, for the frames that carry none. */
+      this.noPacketVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.noPacketVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(QUAD_PACKET_STRIDE), gl.STATIC_DRAW);
+      this.packetAttribs = [
         ['a_pkt_x', 4, gl.SHORT, 0], ['a_pkt_y', 4, gl.SHORT, 8],
         ['a_pkt_u', 4, gl.UNSIGNED_BYTE, 16], ['a_pkt_v', 4, gl.UNSIGNED_BYTE, 20],
         ['a_pkt_r', 4, gl.UNSIGNED_BYTE, 24], ['a_pkt_g', 4, gl.UNSIGNED_BYTE, 28],
         ['a_pkt_b', 4, gl.UNSIGNED_BYTE, 32], ['a_pkt_n', 1, gl.UNSIGNED_INT, 36],
-      ].map(([name, size, type, off]) => {
-        const l = gl.getAttribLocation(this.program, name);
-        if (l >= 0) gl.vertexAttribIPointer(l, size, type, QUAD_PACKET_STRIDE, off);
-        return [l, type];
-      }).filter(([l]) => l >= 0);
+      ].map(([name, size, type, off]) => [gl.getAttribLocation(this.program, name), size, type, off])
+        .filter(([l]) => l >= 0);
+      for (const [l] of this.packetAttribs) gl.enableVertexAttribArray(l);
+      this._bindPackets(false);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
       gl.bindVertexArray(null);
+    }
+
+    /* Point the packet attributes (this pass's VAO bound) at the frame's
+     * packets, or at the one of zeros for every vertex: stepped per instance,
+     * a plain draw reads its first element throughout. Never a disabled array:
+     * its constant is the context's, not the VAO's, and the mesh programs read
+     * theirs at the same locations. */
+    _bindPackets(on) {
+      const gl = this.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER, on ? this.packetVbo : this.noPacketVbo);
+      for (const [l, size, type, off] of this.packetAttribs) {
+        gl.vertexAttribIPointer(l, size, type, QUAD_PACKET_STRIDE, off);
+        gl.vertexAttribDivisor(l, on ? 0 : 1);
+      }
+      this.packetsBound = on;
     }
 
     /* Upload one frame's screen primitives. `vertexBytes` is a Uint8Array in
@@ -574,10 +591,7 @@ void main() {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
         gl.bufferData(gl.ARRAY_BUFFER, quadPackets(vertexBytes), gl.STREAM_DRAW);
       }
-      for (const [l] of this.packetLocs) {
-        if (this.psxNative) gl.enableVertexAttribArray(l);
-        else gl.disableVertexAttribArray(l);
-      }
+      if (this.packetsBound !== !!this.psxNative) this._bindPackets(!!this.psxNative);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
       /* As much again past the indices, for the merged runs `_mergeRuns`
        * gathers out of order. */
@@ -614,14 +628,6 @@ void main() {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.texture || this.renderer.tex);
       gl.uniform1i(this.locVram, 0);
-      if (!this.psxNative) {
-        /* A disabled array reads the context's constant, whose type has to be
-         * the attribute's: no packet. */
-        for (const [l, type] of this.packetLocs) {
-          if (type === gl.SHORT) gl.vertexAttribI4i(l, 0, 0, 0, 0);
-          else gl.vertexAttribI4ui(l, 0, 0, 0, 0);
-        }
-      }
       if (this.locFbH) gl.uniform1f(this.locFbH, gl.drawingBufferHeight);
       /* A corner on the GPU's sample point puts an edge exactly through
        * pixel centres, and the rasteriser's fill rule decides who gets them.
@@ -840,6 +846,7 @@ void main() {
       gl.deleteVertexArray(this.vao);
       gl.deleteBuffer(this.vbo);
       gl.deleteBuffer(this.packetVbo);
+      gl.deleteBuffer(this.noPacketVbo);
       gl.deleteBuffer(this.ibo);
     }
   }
