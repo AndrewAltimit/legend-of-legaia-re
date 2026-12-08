@@ -576,3 +576,39 @@ fn the_battle_message_banner_stays_one_frame() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// The message bar rises over the plates on its row and covers them from
+/// below: the rows above its frame stay drawn, and nothing of a plate, its
+/// name included, shows over the frame.
+#[test]
+fn a_rising_message_bar_covers_the_plate_row_by_row() {
+    use legaia_engine_ui::{BattleHudFrame, battle_hud_draws_for};
+    let font = legaia_font::synthetic_for_tests();
+    let rows = |message_bar_dy: i32| {
+        let d = battle_hud_draws_for(
+            &font,
+            &BattleHudFrame {
+                surface: (320, 240),
+                message_bar: Some("x"),
+                message_bar_dy,
+                target_plaque: Some(("Gimard", None)),
+                ..Default::default()
+            },
+            (0, 0),
+        );
+        // The name's glyphs: those that start above the message's own pen.
+        d.text
+            .iter()
+            .filter(|q| q.dst.1 < 192 + message_bar_dy && q.dst.3 > 0)
+            .map(|q| (q.dst.1, q.dst.1 + q.dst.3 as i32))
+            .collect::<Vec<_>>()
+    };
+    // At dy 42 the frame (top 226) is clear of the plate; at 14 its top
+    // stands at row 198, half way up it; at 0 it covers it whole.
+    let clear = rows(42);
+    assert!(clear.iter().any(|r| r.1 > 198), "{clear:?}");
+    let half = rows(14);
+    assert!(!half.is_empty());
+    assert!(half.iter().all(|r| r.1 <= 198), "{half:?}");
+    assert!(rows(0).iter().all(|r| r.0 < 188), "{:?}", rows(0));
+}
