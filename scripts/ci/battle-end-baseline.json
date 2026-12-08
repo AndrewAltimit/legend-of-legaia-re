@@ -2,42 +2,42 @@
   "films": {
     "garmel_levelup_vahn": {
       "recording": "f354480310d9",
-      "image": 0.9829,
+      "image": 0.9798,
       "states": {
         "end_gate": {
           "retail": 2,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9679
+          "image": 0.9598
         },
         "stream_hold": {
           "retail": 28,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9797
+          "image": 0.9739
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9775
+          "image": 0.9716
         },
         "results_hold": {
           "retail": 257,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9529
+          "image": 0.9487
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9829
+          "image": 0.9802
         },
         "return_load": {
           "retail": 307,
@@ -59,42 +59,42 @@
     },
     "garmel_vahn_tornado_flame_kill": {
       "recording": "4448a0c4d086",
-      "image": 0.9827,
+      "image": 0.9795,
       "states": {
         "end_gate": {
           "retail": 2,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9679
+          "image": 0.9598
         },
         "stream_hold": {
           "retail": 28,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9797
+          "image": 0.9739
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9775
+          "image": 0.9716
         },
         "results_hold": {
           "retail": 257,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.952
+          "image": 0.9477
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.983
+          "image": 0.98
         },
         "return_load": {
           "retail": 307,
@@ -107,7 +107,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9976
+          "image": 0.9977
         }
       },
       "cue": 1.0,
@@ -116,42 +116,42 @@
     },
     "gaza2_s81_kill": {
       "recording": "8a1b45bc9b8b",
-      "image": 0.8419,
+      "image": 0.8695,
       "states": {
         "end_gate": {
           "retail": 3,
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.8482
+          "image": 0.9607
         },
         "stream_hold": {
           "retail": 30,
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.8394
+          "image": 0.9665
         },
         "load_hold": {
           "retail": 54,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.8483
+          "image": 0.9629
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9167
+          "image": 0.9738
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9313
+          "image": 0.9825
         },
         "return_load": {
           "retail": 281,
@@ -164,7 +164,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.5632
+          "image": 0.5843
         }
       },
       "cue": 1.0,
@@ -173,42 +173,42 @@
     },
     "gimard_solo": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9767,
+      "image": 0.9776,
       "states": {
         "end_gate": {
           "retail": 2,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9893
+          "image": 0.992
         },
         "stream_hold": {
           "retail": 28,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9974
+          "image": 0.9994
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9993
+          "image": 0.9999
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9994
+          "image": 0.9999
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9988
+          "image": 0.9999
         },
         "return_load": {
           "retail": 424,
@@ -221,7 +221,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9168
+          "image": 0.9175
         }
       },
       "cue": 1.0,
@@ -230,42 +230,42 @@
     },
     "gimard_solo_held": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9767,
+      "image": 0.9776,
       "states": {
         "end_gate": {
           "retail": 2,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9893
+          "image": 0.992
         },
         "stream_hold": {
           "retail": 28,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9974
+          "image": 0.9994
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9993
+          "image": 0.9999
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9994
+          "image": 0.9999
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9988
+          "image": 0.9999
         },
         "return_load": {
           "retail": 424,
@@ -278,7 +278,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9168
+          "image": 0.9175
         }
       },
       "cue": 1.0,
@@ -287,42 +287,42 @@
     },
     "gimard_solo_mash": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9767,
+      "image": 0.9776,
       "states": {
         "end_gate": {
           "retail": 2,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9893
+          "image": 0.992
         },
         "stream_hold": {
           "retail": 28,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9974
+          "image": 0.9994
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9993
+          "image": 0.9999
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9994
+          "image": 0.9999
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9988
+          "image": 0.9999
         },
         "return_load": {
           "retail": 424,
@@ -335,7 +335,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9168
+          "image": 0.9175
         }
       },
       "cue": 1.0,
@@ -344,7 +344,7 @@
     },
     "gobu_s81_kill": {
       "recording": "3c15001eab61",
-      "image": 0.9975,
+      "image": 0.9988,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -379,7 +379,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "return_load": {
           "retail": 346,
@@ -392,7 +392,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.993
+          "image": 0.9932
         }
       },
       "cue": 1.0,
@@ -401,7 +401,7 @@
     },
     "jou_gala_ironhead_kill": {
       "recording": "abaa1e8151d4",
-      "image": 0.9871,
+      "image": 0.9885,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -429,14 +429,14 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9993
+          "image": 0.9999
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "return_load": {
           "retail": 324,
@@ -449,7 +449,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.905
+          "image": 0.9054
         }
       },
       "cue": 1.0,
@@ -458,50 +458,50 @@
     },
     "map01_gobu_wipe": {
       "recording": "1af149a8e44f",
-      "image": 0.9818,
+      "image": 0.9994,
       "states": {
         "end_gate": {
           "retail": 5,
           "reached": 1,
           "gap": 0,
-          "rand": 0,
-          "image": 0.9991
+          "rand": 1,
+          "image": 1.0
         },
         "results_hold": {
           "retail": 267,
           "reached": 1,
-          "gap": 8,
-          "rand": 0,
-          "image": 0.9691
+          "gap": 1,
+          "rand": 1,
+          "image": 0.9986
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
-          "rand": 0,
-          "image": 0.9561
+          "rand": 1,
+          "image": 0.9986
         },
         "return_load": {
           "retail": 442,
           "reached": 1,
           "gap": 0,
-          "rand": 0
+          "rand": 1
         },
         "title": {
           "retail": 181,
           "reached": 1,
           "gap": 0,
-          "rand": 0,
+          "rand": 1,
           "image": 1.0
         }
       },
-      "cue": 0.8333,
-      "matched": 10,
+      "cue": 1.0,
+      "matched": 12,
       "retail_cues": 12
     },
     "rikuroa_absorb": {
       "recording": "1c5e5f4c48a1",
-      "image": 0.9995,
+      "image": 0.9997,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -515,28 +515,28 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9987
+          "image": 1.0
         },
         "load_hold": {
           "retail": 54,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "results_hold": {
           "retail": 257,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9997
+          "image": 1.0
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9997
+          "image": 1.0
         },
         "return_load": {
           "retail": 424,
@@ -549,7 +549,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9988
+          "image": 0.9992
         }
       },
       "cue": 1.0,
@@ -558,7 +558,7 @@
     },
     "ropeway_noa_javelin_kill": {
       "recording": "d6b9c5866ce5",
-      "image": 0.9866,
+      "image": 0.9899,
       "states": {
         "end_gate": {
           "retail": 3,
@@ -572,14 +572,14 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9852
+          "image": 0.9857
         },
         "load_hold": {
           "retail": 57,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9858
+          "image": 0.9859
         },
         "results_hold": {
           "retail": 255,
@@ -615,14 +615,14 @@
     },
     "rugi_flee": {
       "recording": "f1b888374e78",
-      "image": 0.6949,
+      "image": 0.7127,
       "states": {
         "escape_exit": {
           "retail": 195,
           "reached": 1,
-          "gap": 0,
+          "gap": 1,
           "rand": 0,
-          "image": 0.9192
+          "image": 0.9783
         },
         "return_load": {
           "retail": 354,
@@ -635,7 +635,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.6447
+          "image": 0.6499
         }
       }
     }

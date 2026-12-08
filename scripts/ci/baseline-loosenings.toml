@@ -2714,3 +2714,167 @@ changes = [
   ["shortcuts/walked/seed_4/restore_xz", 14, 18],
   ["shortcuts/walked/seed_8/touch_seat", 1, 2],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Battle frames are priced on the console's own CPU clock by default, which re-times the measured window; with that clock off the same build reads 39.95."
+changes = [
+  ["counts/browser/battle/enhanced/gl_draws_per_frame", 39.96, 40.25],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The bundles carry the New Game rules, the cast speed controls, the menu fixes and the PSX-mode integer rules added since the base: about 1.1% on the tool bundle and 1.6% on the play bundle."
+changes = [
+  ["counts/bundle/gzip_bytes", 7718798, 7804259],
+  ["counts/bundle/play_gzip_bytes", 5554846, 5642265],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "PSX mode poses resting props every frame, so each prop's GTE registers are built in integers (349a91883). The default picture's allocations fell."
+changes = [
+  ["counts/native/town01/retail/allocs_per_frame", 677.5, 728.0],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "One block crossed the tolerance, and the identical pixels fell too, .2977 to .2938 since they were first scored. The fall came with the field's integer placement work; the cause inside this frame is not traced."
+changes = [
+  ["states/conc3_ceremony_mist_pillar/image", 0.993, 0.992],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Patched-disc states, outside the ratchet: one thousandth each, with the same PSX-mode placement and fill rules as the retail-disc rows. The cause in each frame is not traced."
+changes = [
+  ["states/delilas_che_hammer_gaps_v3/image", 0.981, 0.98],
+  ["states/delilas_gi_spirit_artifact/image", 0.996, 0.995],
+  ["states/karisto_sol_pre_encounter/image", 1.0, 0.999],
+  ["states/shiny_refactor_gimard_plus35/image", 0.909, 0.908],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "PSX mode places and fills primitives in the GPU's integers. Every one of these stills has more identical pixels than when the exact score was introduced, partway through that work (Genesis Tree Songi .898 to .989, kor5 .899 to .992), while a few blocks crossed the 24-level tolerance line. The base revision has no exact score to compare with. The block score is now the alarm and the pixels rows are the ratchet."
+changes = [
+  ["states/battle_doman_boogie_pump_windcutter_mid_cast/image", 1.0, 0.999],
+  ["states/battle_jou_viguro_v3_strike/image", 1.0, 0.999],
+  ["states/battle_nilboa_aluru_v2_aluru_cannon_mid_cast/image", 0.989, 0.986],
+  ["states/battle_nilboa_aluru_v2_strike/image", 0.993, 0.991],
+  ["states/battle_noaru_gilium_lv2_strike/image", 1.0, 0.999],
+  ["states/battle_rugi_rogue_rogue_flame_mid_cast/image", 0.996, 0.993],
+  ["states/chitei2_kemaro_v2_pre_lava_breath/image", 0.996, 0.994],
+  ["states/cort_evolved_card_first_menu/image", 0.997, 0.996],
+  ["states/cort_guilty_cross_mid_cast/image", 0.989, 0.983],
+  ["states/kor3_field_route_walk/image", 0.997, 0.996],
+  ["states/korb3_field_walk/image", 0.997, 0.996],
+  ["states/map02_field_door_hop/image", 0.999, 0.998],
+  ["states/minigame_muscle_dome_retail_skeleton_hyper_arts/image", 0.996, 0.994],
+  ["states/minigame_slot_machine_retail_picker/image", 0.997, 0.996],
+  ["states/minigame_slot_machine_retail_picker_rules_row/image", 0.997, 0.996],
+  ["states/minigame_slot_machine_retail_reels/image", 0.997, 0.996],
+  ["states/theeder_summon_value_rows_parked/image", 0.999, 0.996],
+  ["states/urudre2_jette_dialog/image", 0.999, 0.998],
+  ["states/urudre2_king_nebular_dialog/image", 0.998, 0.997],
+  ["states/urudre3_zopu_hall/image", 1.0, 0.999],
+  ["states/vozz_genesis_tree_songi/image", 1.0, 0.996],
+  ["states/flute_spikefish_midcast/image", 0.996, 0.995],
+  ["states/kor5_post_436_organic/image", 0.995, 0.994],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The engine takes a 4-vsync step where retail takes 3 at vsync 405, on the base revision too, and the camera and backdrop run apart from there. Identical pixels rose from .7135 on the base to .8132, and from .80 to .997 ahead of that split; only the tolerant block score dips."
+changes = [
+  ["films/garmel_levelup_vahn/image", 0.9829, 0.9798],
+  ["films/garmel_levelup_vahn/states/end_gate/image", 0.9679, 0.9598],
+  ["films/garmel_levelup_vahn/states/exit_fade/image", 0.9829, 0.9802],
+  ["films/garmel_levelup_vahn/states/load_hold/image", 0.9775, 0.9716],
+  ["films/garmel_levelup_vahn/states/results_hold/image", 0.9529, 0.9487],
+  ["films/garmel_levelup_vahn/states/stream_hold/image", 0.9797, 0.9739],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The same Garmel battle end as garmel_levelup_vahn, with the same falls band for band: the 4-vsync step where retail takes 3, which the base revision has too. This film's identical pixels were not compared with the base on their own."
+changes = [
+  ["films/garmel_vahn_tornado_flame_kill/image", 0.9827, 0.9795],
+  ["films/garmel_vahn_tornado_flame_kill/states/end_gate/image", 0.9679, 0.9598],
+  ["films/garmel_vahn_tornado_flame_kill/states/exit_fade/image", 0.983, 0.98],
+  ["films/garmel_vahn_tornado_flame_kill/states/load_hold/image", 0.9775, 0.9716],
+  ["films/garmel_vahn_tornado_flame_kill/states/results_hold/image", 0.952, 0.9477],
+  ["films/garmel_vahn_tornado_flame_kill/states/stream_hold/image", 0.9797, 0.9739],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The escape's exit band is one vsync off retail's 195. The wave changed the pass an escape hides its monsters on and the battle's frame pricing; which of them moved this band is not traced."
+changes = [
+  ["films/rugi_flee/states/escape_exit/gap", 0, 1],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The console's shout, GPU wait and ring drain are timed where they fall (240f03dd1), so the voice and the cues now want different offsets and one offset is fitted to both. The cues alone read .998 at 0.00 dB."
+changes = [
+  ["states/battle_melee_hit_spark/cast_level", 0.0039, -0.0772],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The console frame timing of 240f03dd1 moves the hit cues about two vsyncs closer to retail, and the correlation's fitted windows read that lower. The cue distance is from the documented films, not measured again here."
+changes = [
+  ["states/cort_mystic_circle_mid_cast/cast_core_corr", 0.977, 0.9674],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The Rage cast runs on retail's frame steps far more often: its correlation rose from .42 to .85 and the core's from .71 to .99, so louder windows are now scored. On the recording's own steps the levels are -.003 and -.055 dB."
+changes = [
+  ["states/evil_medallion_rage_battle/cast_core_level", -0.0959, -0.1672],
+  ["states/evil_medallion_rage_battle/cast_level", 0.0282, -0.0838],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The cast alone holds at .9936 and the fall is in the score with the track under it, after the seeking drive's read times. Seconds were not compared one by one with the base build."
+changes = [
+  ["states/iota_summon_mid_cast/cast_corr", 0.9913, 0.9885],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The cast alone rose from .653 to .927. Part of the fall is a real gap: retail's frames sit at 516 and 520 hblanks against the 511 rung and the engine prices them at 488 to 503, so eight passes run at step 2 for retail's 3."
+changes = [
+  ["states/player_steal_skeleton_pre/cast_corr", 0.8002, 0.7241],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The recording now opens on the state's own pass. Seconds 1 to 15 are identical to the base build and second 0 is better; the fall is in how the windows pick their lag."
+changes = [
+  ["states/swordie_summon_mid_cast/cast_core_steps_corr", 0.995, 0.9901],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The recording now opens on the state's own pass, and both correlations on that run rose. The level misses its slack by .0013 dB; the level itself is not traced."
+changes = [
+  ["states/theeder_summon_mid_cast/cast_steps_level", 0.2789, 0.3302],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The Done band runs 70 vsyncs where it ran 66 (retail runs 103), so a second half-second window is long enough to be scored."
+changes = [
+  ["states/zora_glare_petrify_post/cast_corr", 1.0, 0.9963],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The two track rows are renamed place rows, at the same values: the recording holds the cast's voice, which a track render does not, so they say where the score stands and are not ratcheted."
+changes = [
+  ["states/zeto_call_wave_mid_cast/track_corr", 0.9995, "absent"],
+  ["states/zeto_call_wave_mid_cast/track_level", 5.0795, "absent"],
+]

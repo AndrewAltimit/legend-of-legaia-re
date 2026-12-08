@@ -11,22 +11,22 @@
   "browser": {
    "battle": {
     "enhanced": {
-     "gl_draws_per_frame": 39.96,
-     "wasm_bytes_per_frame": 50403
+     "gl_draws_per_frame": 40.25,
+     "wasm_bytes_per_frame": 46940
     },
     "retail": {
-     "gl_draws_per_frame": 26.99,
-     "wasm_bytes_per_frame": 74732
+     "gl_draws_per_frame": 22.53,
+     "wasm_bytes_per_frame": 69842
     }
    },
    "cast": {
     "enhanced": {
-     "gl_draws_per_frame": 33.25,
-     "wasm_bytes_per_frame": 56131
+     "gl_draws_per_frame": 33.11,
+     "wasm_bytes_per_frame": 48702
     },
     "retail": {
-     "gl_draws_per_frame": 21.03,
-     "wasm_bytes_per_frame": 61275
+     "gl_draws_per_frame": 19.8,
+     "wasm_bytes_per_frame": 56394
     }
    },
    "town01": {
@@ -51,55 +51,55 @@
    }
   },
   "bundle": {
-   "gzip_bytes": 7718798,
-   "play_gzip_bytes": 5554846
+   "gzip_bytes": 7804259,
+   "play_gzip_bytes": 5642265
   },
   "native": {
    "battle": {
     "enhanced": {
-     "alloc_kb_per_frame": 3157.3,
-     "allocs_per_frame": 1098.5,
+     "alloc_kb_per_frame": 1562.5,
+     "allocs_per_frame": 1069.7,
      "draws_per_frame": 68
     },
     "retail": {
-     "alloc_kb_per_frame": 3233.1,
-     "allocs_per_frame": 1078.9,
+     "alloc_kb_per_frame": 1607.6,
+     "allocs_per_frame": 1036.0,
      "draws_per_frame": 61
     }
    },
    "summon_cast": {
     "enhanced": {
-     "alloc_kb_per_frame": 3258.4,
-     "allocs_per_frame": 1113.5,
+     "alloc_kb_per_frame": 1702.0,
+     "allocs_per_frame": 1088.0,
      "draws_per_frame": 68
     },
     "retail": {
-     "alloc_kb_per_frame": 3338.7,
-     "allocs_per_frame": 1097.2,
+     "alloc_kb_per_frame": 1607.8,
+     "allocs_per_frame": 1036.0,
      "draws_per_frame": 61
     }
    },
    "town01": {
     "enhanced": {
-     "alloc_kb_per_frame": 1332.5,
-     "allocs_per_frame": 983.2,
+     "alloc_kb_per_frame": 1088.0,
+     "allocs_per_frame": 956.3,
      "draws_per_frame": 68
     },
     "retail": {
-     "alloc_kb_per_frame": 943.5,
-     "allocs_per_frame": 677.5,
+     "alloc_kb_per_frame": 863.1,
+     "allocs_per_frame": 728.0,
      "draws_per_frame": 46
     }
    },
    "world_map": {
     "enhanced": {
-     "alloc_kb_per_frame": 988.7,
-     "allocs_per_frame": 1807.1,
+     "alloc_kb_per_frame": 861.7,
+     "allocs_per_frame": 1562.5,
      "draws_per_frame": 151
     },
     "retail": {
-     "alloc_kb_per_frame": 888.8,
-     "allocs_per_frame": 1673.2,
+     "alloc_kb_per_frame": 778.4,
+     "allocs_per_frame": 1448.9,
      "draws_per_frame": 145
     }
    }
