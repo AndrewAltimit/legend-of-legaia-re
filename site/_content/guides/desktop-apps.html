@@ -346,7 +346,7 @@
     <li><strong>The groups</strong> run Window, Graphics, Lighting, Camera and motion, Play, Gameplay tweaks, Battle tuning, Sound and Original game.</li>
     <li><strong>A faint row</strong> has no effect with the rows as they are, and its help says why: <em>Upscale quality</em> while temporal AA is off, <em>Time of day</em> and <em>Lamp shadows</em> under plain lighting, the clean-picture filters under the PlayStation pixel look. Its value still steps.</li>
     <li><strong><em>PlayStation pixel look</em></strong> draws the console's own 320x240 picture, magnified, with its wobbling vertices and colour dithering.</li>
-    <li><strong><em>No enhancements</em></strong> starts the game exactly as the original looks and moves: every enhancement off for that session, your settings kept for next time.</li>
+    <li><strong><em>No enhancements</em></strong> plays the game as the original does: every enhancement off, your settings kept for next time. The picture stays sharp; the pixel look is its own row, and <em>Look and feel: Original</em> turns both on.</li>
     <li><strong>A small gold dot</strong> marks an option you changed.</li>
     <li><strong>A green value</strong> is one the original game does not have, an enhancement or a fix in effect; <strong>a dim one</strong> is the original&rsquo;s. A row the original game has no setting for (window size, menu colours, time of day) draws a worded value in gold.</li>
     <li>The help box names the original&rsquo;s value under a row that departs from it.</li>
@@ -392,6 +392,8 @@
   </div>
   <ul class="bullets">
     <li><strong>The pause menu:</strong> Triangle (<kbd>A</kbd>) opens it, as it does in the original game, and so does Start (<kbd>Enter</kbd>).</li>
+    <li><strong>Setting up a run:</strong> New Game first opens a rules screen (difficulty, Seru catching and magic growth, zero to five accessory slots, a starting level, a randomizer). It stands on the original's rules; confirm to play those (<a href="playing-and-viewing.html#new-game-rules">the New Game rules</a>).</li>
+    <li><strong>Long casts:</strong> while a Seru spell or a summon plays, Cross (<kbd>Z</kbd>) doubles its speed and Triangle (<kbd>A</kbd>) skips to just before the hit (<a href="playing-and-viewing.html#casts">long casts</a>).</li>
     <li><strong>Skipping the opening:</strong> holding Select (right <kbd>Shift</kbd>) skips the New Game opening; the window says so at its bottom left while the opening runs.</li>
     <li><strong>The camera:</strong> the mouse turns it. Drag to orbit around your character, scroll to zoom, double-click to put the game's own framing back.</li>
     <li><strong>Quitting:</strong> <kbd>Esc</kbd> <strong>twice</strong>. The first press only shows <em>Press Esc again to quit</em> at the bottom left, so a stray key does not lose an unsaved game; save in the game first. <kbd>Backspace</kbd> after the first <kbd>Esc</kbd> goes back to the launcher instead, as does <em>Back to launcher</em> on the <kbd>F12</kbd> Tools page. The window's close button asks the same way during a game.</li>
@@ -437,7 +439,7 @@
     <dt>Skip loading pauses</dt><dd>No black holds around menus, shops, doors and battles.</dd>
   </dl>
   <h4 id="port-original">Playing exactly as the original</h4>
-  <p>To play exactly as the original looks and moves, turn on <em>No enhancements</em> in the launcher, or start with <code>--retail</code>: every enhancement off and every engine option at its original value for that session, without changing your saved options.</p>
+  <p>To play as on a PlayStation, set <em>Look and feel</em> to <em>Original</em>. It turns on <em>No enhancements</em> (<code>--retail</code>: every enhancement off and every engine option at its original value, your saved options kept) and the <em>PlayStation pixel look</em> (<code>--psx-render</code>: the 320x240 picture). Each also works alone (<a href="playing-and-viewing-options.html#original-game-only">what each one changes</a>).</p>
   <p>It keeps the original's short loading pauses too. The screen holds about a second while the pause menu or a shop loads and again on the way back to the map, and stays black for three to four seconds behind each door and five to seven on the way back from a battle. The default mode skips all of them.</p>
   <div class="cli"><code>./legaia-engine play-window --disc "/path/to/Legend of Legaia (USA).bin" --boot-ui --retail</code></div>
 

@@ -787,7 +787,7 @@ div.play-vis-head { cursor: default; }
           <kbd>Wheel</kbd><span>Zoom in / out</span>
           <kbd>Dbl-click</kbd><span>Reset the camera to retail framing</span>
           <kbd>F11</kbd><span>Fullscreen on / off, as the Fullscreen button</span>
-          <kbd>Touch</kbd><span>On-screen pad over the picture: the Touch pad button shows or hides it</span>
+          <kbd>Touch</kbd><span>On-screen pad: touch the picture to bring it up; the Touch pad button shows or hides it</span>
           <kbd>Pad</kbd><span>A controller plays by position (bottom Cross, right Circle, left Square, top Triangle); the left stick walks. Every connected pad drives the player</span>
           <kbd>Pad rebind</kbd><span>Rebind keys and buttons above, any time; in game, Pause menu, Options, Select: Key Config does the same</span>
           <!-- The host hotkeys, listed from the engine's own table
@@ -1500,6 +1500,13 @@ div.play-vis-head { cursor: default; }
     The whole game runs on the port, New Game to the credits. This is what plays, and where the
     known gaps are.
   </p>
+  <h4>On a phone</h4>
+  <ul>
+    <li><strong>The touch pad</strong> sits under the picture on a phone held upright and beside it on
+      one turned sideways. If it is not there, touch the picture once; the <em>Touch pad</em> button
+      under the picture shows or hides it
+      (<a href="guides/playing-and-viewing.html#touch">a touch screen</a>).</li>
+  </ul>
   <h4>Walking around</h4>
   <ul>
     <li><strong>Towns, fields and dungeons.</strong> The map assembles from the same pieces the
@@ -1527,7 +1534,8 @@ div.play-vis-head { cursor: default; }
       3D view widens to the browser window's shape (or a fixed 16:9, 16:10 or 21:9), showing more of the
       world at the sides; <em>UI layout</em> places the HUD, dialogue boxes and menus in the wider picture
       (<em>Original</em> keeps them in the 4:3 middle). Fades and
-      tints cover the whole picture; the title and movies sit in the middle with black beside them.
+      tints cover the whole picture. The frame has the chosen shape from the first logo on, but the
+      logos, the title, the New Game rules and the movies are 4:3 pictures and sit in the middle with black beside them.
       <em>Resolution</em> picks how many pixels it is drawn with, and <em>Pillarbox cutscenes</em>
       plays scripted scenes at 4:3. No enhancements draws 4:3.</li>
     <li><strong>Where it shows its 4:3 roots.</strong> The battle-entry shatter breaks up the whole
@@ -1538,6 +1546,10 @@ div.play-vis-head { cursor: default; }
   </ul>
   <h4>Starting, menus and saving</h4>
   <ul>
+    <li><strong>The New Game rules.</strong> NEW GAME first opens a screen of rules for the run:
+      difficulty, Seru catching and magic growth, zero to five accessory slots, a starting level,
+      New Game+, a randomizer. It stands on the original game's rules, so one confirm plays those.
+      <a href="guides/playing-and-viewing.html#new-game-rules">Every rule and its range</a>.</li>
     <li><strong>The New Game flow.</strong> Title card, prologue, Rim Elm's opening sweep and the
       <em>"Select your name."</em> grid - the real screen, opened by the scene's own script. The
       name you commit is written into the party record, so the status panel and your saves carry
@@ -1563,6 +1575,11 @@ div.play-vis-head { cursor: default; }
       <a href="subsystems/battle-formulas.html">damage formulas</a>, player-driven turns: pick a
       command, a target, an art, a spell or an item from the same menus the native window draws,
       over the battle HUD with damage numerals.</li>
+    <li><strong>Long casts.</strong> While a Seru spell, a summon or a long enemy special plays,
+      <kbd>Z</kbd> (Cross) doubles its speed and <kbd>C</kbd> (Triangle) skips to just before the
+      hit; the damage is shown and comes out the same. The touch pad's two buttons read <em>2x</em>
+      and <em>SKIP</em>. <em>Cast speed controls</em>, under the picture, turns it off
+      (<a href="guides/playing-and-viewing.html#casts">long casts</a>).</li>
     <li><strong>Winning.</strong> Win and you are back on the field with XP, gold and drops.</li>
   </ul>
   <h4>Sound and movies</h4>

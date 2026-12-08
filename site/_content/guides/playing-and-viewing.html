@@ -45,7 +45,7 @@
   <p>Without <code>--disc</code>, a tool reads an <code>extracted/</code> tree instead: the folder <code>legaia-extract</code> produces (<a href="getting-started.html">getting started</a>). Its place is set by <code>--extracted-root</code>, which defaults to <code>extracted</code> and is resolved against the current directory.</p>
   <h3 id="on-this-page">On this page</h3>
   <ul class="bullets">
-    <li><strong>Play:</strong> <a href="#launcher">the launcher</a>, <a href="#browser-play">the browser</a>, <a href="#play-window">a terminal</a>, <a href="#controls">controls</a>, <a href="#config-saves">saving and loading</a>, <a href="playing-and-viewing-options.html#launcher-options">options and enhancements</a>, <a href="playing-and-viewing-options.html#f12-panel">the in-game panel</a>.</li>
+    <li><strong>Play:</strong> <a href="#launcher">the launcher</a>, <a href="#browser-play">the browser</a>, <a href="#play-window">a terminal</a>, <a href="#controls">controls</a>, <a href="#casts">skipping long casts</a>, <a href="#new-game-rules">the New Game rules</a>, <a href="#config-saves">saving and loading</a>, <a href="playing-and-viewing-options.html#launcher-options">options and enhancements</a>, <a href="playing-and-viewing-options.html#f12-panel">the in-game panel</a>.</li>
     <li><strong>Go somewhere:</strong> <a href="#scenes">a scene</a>, <a href="#battle-on-purpose">a fight</a>, <a href="#cheats">cheats</a>, <a href="#minigames">minigames</a>, <a href="#online">playing online</a>, <a href="#expansion-packs">expansion packs</a>.</li>
     <li><strong>Tools:</strong> <a href="#fmv">the movies</a>, <a href="#record-replay">record and replay</a>, <a href="#asset-viewer">the asset viewer</a>, <a href="#scripts">script disassembly</a>, <a href="#browser-build">the browser build</a>.</li>
     <li><strong>When something is wrong:</strong> <a href="#troubleshooting">troubleshooting</a>.</li>
@@ -265,9 +265,12 @@
   <p>Three things about the buttons are the original game's own:</p>
   <ul class="bullets">
     <li>Start opens the pause menu, and so does Triangle, the original game's menu button.</li>
-    <li>Holding Select skips the New Game opening, as on the PlayStation; a press of Cross or Start does not. While the skip would work, the window names the key at its bottom left and the play page's status line does the same.</li>
+    <li>Holding Select skips the New Game opening, as on the PlayStation; a press of Cross or Start does not. While the skip would work, a line at the foot of the picture names the key.</li>
     <li>Select + Start with L1 and R1 also held is the original game's soft reset. Select + Start alone opens the port's <a href="playing-and-viewing-options.html#f12-panel">in-game panel</a>.</li>
   </ul>
+  <h3 id="key-hints">The game names your keys</h3>
+  <p>A small line at the foot of the picture names the keys that matter at that moment: on the title, while the opening can be skipped, as you start to play and as a long cast starts. The New Game rules, the minigames and the Multiplayer screen carry hints of their own. All of them name the keys you have bound, and need no setting. On the play page the on-screen pad, while it is up, takes the place of the line at the foot.</p>
+  <h3 id="quitting">Quitting, and back to the launcher</h3>
   <p><kbd>Esc</kbd> twice quits the window. The first press only shows <em>Press Esc again to quit</em> at the bottom left, and a second press within three seconds closes it, so a stray press does not lose an unsaved game. In a game the launcher started, <kbd>Backspace</kbd> after the first <kbd>Esc</kbd> goes back to the launcher instead; <em>Back to launcher</em> on the <kbd>F12</kbd> Tools page does the same from a controller. The window's close button (or <kbd>Alt</kbd>+<kbd>F4</kbd>) asks the same way during a game.</p>
 
   <h3 id="controller">A controller</h3>
@@ -288,19 +291,35 @@
   <ul class="bullets">
     <li><strong>Plug it in at any time.</strong> The window and the page say <em>Controller connected</em> (and <em>disconnected</em> when it goes) on the notice line, and it works at once. A browser reports a controller only after its first button press.</li>
     <li><strong>Every connected controller drives the one player.</strong> The game has one player, so a second pad is a second pair of hands on the same character, not a second character. In a multiplayer session each player plays on their own machine's controllers.</li>
-    <li><strong>Hints follow the device used last.</strong> Once a controller was pressed last, the hints that name a key name its button instead, until a key is pressed again: the window's start-up line (<em>A: confirm  B: back  Back+Menu: settings</em>), the fishing captions and the minigames page's hints.</li>
+    <li><strong>Hints follow the device used last.</strong> Once a controller was pressed last, the <a href="#key-hints">hints that name a key</a> name its button instead, until a key is pressed again.</li>
   </ul>
   <p>A controller reaches everything inside the game: the title, every menu and screen, the launcher, and the window's <kbd>F12</kbd> panel (Select + Start). It does not reach what sits outside the game on the play page: its own boxes and sliders beside the picture, and its disc and save file pickers, because a browser opens a file dialog only for a click or a key. Legaia Explorer takes a controller as it takes the keyboard, its file pickers included.</p>
   <p>The play page's <em>Controls</em> card names what is connected. A controller the browser reports oddly still plays (<a href="#ts-guessed-pad">troubleshooting</a>).</p>
 
   <h3 id="touch">A touch screen</h3>
-  <p>On a touch screen the browser play page draws an on-screen pad over the picture: a D-pad you can roll a thumb around (diagonals included), the four face buttons, L1 / L2 / R1 / R2 and Select / Start. Its presses reach the game as a controller's do, so every screen that takes a pad takes it. A drag on the picture outside the buttons still turns the camera. If the pad is not there, touch the picture once. Upright it sits under the picture, on its side beside it.</p>
-  <p>It shows by default on a phone or tablet. The <strong>Touch pad</strong> button under the picture shows or hides it on any device, and the choice is remembered.</p>
-  <p>Where the pad sits depends on how the device is held:</p>
+  <p>On a phone or tablet the browser play page draws an on-screen pad: a D-pad you can roll a thumb around (diagonals included), the four face buttons, L1 / L2 / R1 / R2 and Select / Start. Its presses reach the game as a controller's do, so every screen that takes a pad takes it. A drag on the picture outside the buttons still turns the camera.</p>
+  <p>If the pad is not there, touch the picture once. The <strong>Touch pad</strong> button under the picture shows or hides it on any device, and the choice is remembered. Where it sits depends on the screen:</p>
   <ul class="bullets">
-    <li>On a phone held upright it sits under the picture rather than over it, so the HUD and the scene stay clear.</li>
-    <li>Turned sideways, or in fullscreen, it is back over the picture.</li>
-    <li>The title and the screens it opens (the New Game rules, Continue, Options) keep it under the picture, or in fullscreen beside it on a wide screen, so their tabs, help line and key hint stay readable.</li>
+    <li><strong>A phone held upright:</strong> under the picture, so the party's HP and the scene stay clear.</li>
+    <li><strong>A phone on its side:</strong> in the room beside the picture.</li>
+    <li><strong>A tablet, or fullscreen:</strong> over the picture.</li>
+    <li><strong>The title, and the New Game rules, Continue and Options screens it opens:</strong> clear of the picture wherever the screen has room, so their tabs and help line stay readable.</li>
+  </ul>
+
+  <h3 id="casts">Long casts: speed up or skip</h3>
+  <p>While a Seru spell, a summon or a long enemy special plays, two buttons shorten the wait. A small line at the foot of the picture names them on your keyboard or controller as the cast starts.</p>
+  <dl class="kv">
+    <dt>Cross</dt>
+    <dd>Doubles the speed. Press it again for normal speed; every cast starts at normal speed.</dd>
+    <dt>Triangle</dt>
+    <dd>Skips to just before the hit. You still see the blow, the numbers and a fall; about a second after the total is up, the rest goes by too, stopping only for a message such as a magic level gained. Press it again once the numbers are up to move on at once.</dd>
+  </dl>
+  <ul class="bullets">
+    <li><strong>Nothing but the waiting changes.</strong> Damage, drops, MP and spell experience come out exactly as if you had watched.</li>
+    <li><strong>On a touch screen</strong> the on-screen pad's own two buttons read <em>2x</em> and <em>SKIP</em> while a cast plays.</li>
+    <li><strong>They are the game's Cross and Triangle</strong>: <kbd>Z</kbd> and <kbd>A</kbd> in the desktop window, <kbd>Z</kbd> and <kbd>C</kbd> on the play page. A rebind moves them.</li>
+    <li><strong>Fatal Decision and Death Game</strong>, which you answer with the pad, always run at their own speed.</li>
+    <li><strong>It is on by default.</strong> <em>Cast speed controls</em> turns it off: a row under <em>Play</em> on the launcher and the <kbd>F12</kbd> panel, a box under the picture on the play page. <em>No enhancements</em> and a multiplayer room turn it off too.</li>
   </ul>
 
   <h3 id="camera">The camera: mouse and wheel</h3>
@@ -441,22 +460,6 @@
     <li><strong>From a controller,</strong> the <kbd>F12</kbd> panel's Tools page has a <em>Memory card 2</em> row. It steps through the cards the launcher remembers and the card files in the saves folder; Cross inserts the picked one, and <em>No card</em> takes the card out. A <em>Memory card 1</em> row does the same for port 1, <em>Own card</em> putting the window's own card back.</li>
   </ul>
 
-  <h3 id="casts">Long casts: speed up or skip</h3>
-  <p>While a Seru spell, a summon or a long enemy special plays, two buttons shorten the wait. A small line at the foot of the picture names them on your keyboard or controller as the cast starts.</p>
-  <dl class="kv">
-    <dt>Cross</dt>
-    <dd>Doubles the speed. Press it again for normal speed; every cast starts at normal speed.</dd>
-    <dt>Triangle</dt>
-    <dd>Skips to just before the hit. You still see the blow, the numbers and a fall; about a second after the total is up, the rest goes by too, stopping only for a message such as a magic level gained. Press it again once the numbers are up to move on at once.</dd>
-  </dl>
-  <ul class="bullets">
-    <li><strong>Nothing but the waiting changes.</strong> Damage, drops, MP and spell experience come out exactly as if you had watched.</li>
-    <li><strong>On a touch screen</strong> the on-screen pad's own two buttons read <em>2x</em> and <em>SKIP</em> while a cast plays.</li>
-    <li><strong>They are the game's Cross and Triangle</strong>, so a rebind moves them.</li>
-    <li><strong>Fatal Decision and Death Game</strong>, which you answer with the pad, always run at their own speed.</li>
-    <li><strong>To turn it off</strong>, use <em>Cast speed controls</em> in the settings. <em>No enhancements</em> / <code>--retail</code> and a multiplayer room turn it off too.</li>
-  </ul>
-
   <h3 id="quick-save">Quick save and quick load</h3>
   <p><kbd>Page&nbsp;Up</kbd> writes the game to one quick-save slot and says where (<em>Quick save: Rim Elm</em>). <kbd>Page&nbsp;Down</kbd> puts you back there, from the field, the overworld or the title screen (<em>Quick load: Rim Elm (saved 3 min ago)</em>).</p>
   <ul class="bullets">
@@ -511,19 +514,64 @@
 
 <section class="doc-section" id="new-game-rules">
   <h2>Setting up a run: the New Game rules</h2>
-  <p>NEW GAME opens a rules screen before the opening. It stands on the original game's rules with the cursor on <em>Begin</em>, so one press of the confirm button is the original New Game. L1 and R1 switch tabs, Up and Down pick a row, Left and Right change it, and Square puts the tab back to the original game. The line under the rows says what the row does and what the original game has.</p>
-  <table>
-    <thead><tr><th>Tab</th><th>What you can set</th></tr></thead>
+  <p>NEW GAME opens a rules screen before the opening, on the desktop and on the play page. It is where you make a run easier, harder or stranger, with no patched disc. Everything on it starts at the original game's value and the cursor starts on <em>Begin</em>, so one press of the confirm button is the original New Game.</p>
+  <dl class="kv">
+    <dt>L1 / R1</dt><dd>Switch tabs.</dd>
+    <dt>Up / Down, Left / Right</dt><dd>Pick a row, change it. Hold to go faster.</dd>
+    <dt>Square</dt><dd>Put the tab back to the original game.</dd>
+    <dt>Start</dt><dd>Begin with the rules as they stand. If any differs from the original, the game lists them and asks first.</dd>
+    <dt>Circle</dt><dd>Back to the title.</dd>
+  </dl>
+  <p>The screen names these on your own keys or controller, and a line under the rows says what the picked row does. On the play page you can also tap or click.</p>
+  <div class="callout callout-warn"><p class="callout-title">Rules are picked once</p><p>They hold for the whole run and are stored in its saves, so loading a save brings its rules back. To change them, start a New Game. A few have a setting you can move at any time instead, under <a href="playing-and-viewing-options.html#option-tables"><em>Battle tuning</em></a>: EXP, gold, enemy strength and attacks, Spirit AP, AP from damage and the Seru catch rate. With <em>No enhancements</em> set on the launcher or the play page, NEW GAME skips this screen and starts the original game.</p></div>
+
+  <h3 id="rules-run">Run and Difficulty</h3>
+  <dl class="kv">
+    <dt>Mode</dt><dd><em>Story</em>, or <em>Boss Rush</em>: the story bosses back to back.</dd>
+    <dt>Ironman</dt><dd>Off. <em>On</em> keeps one save per run, saves at each new area and erases the save if the party falls. <em>Hardcore</em> also bans items in battle.</dd>
+    <dt>Preset</dt><dd><em>Normal</em>, the original balance. <em>Easy</em>, <em>Hard</em> and <em>Nightmare</em> change enemy strength, EXP, gold, random fights, shop prices, healing items and AP; <em>Custom</em> lets you set each one.</dd>
+  </dl>
+
+  <h3 id="rules-party">Party: Seru, accessories, AP and Arts</h3>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Row</th><th>What it changes</th><th>Range</th><th>Original</th></tr></thead>
     <tbody>
-      <tr><td>Run</td><td>the story or a Boss Rush, ironman saves</td></tr>
-      <tr><td>Difficulty</td><td>a preset, or your own scales under Custom</td></tr>
-      <tr><td>Party</td><td>Seru catching and magic growth, accessory slots from none to five, AP from Spirit and from damage, the power of the Arts</td></tr>
-      <tr><td>Start</td><td>the starting level, items in the bag, every Door of Wind town open</td></tr>
-      <tr><td>NG+</td><td>a save to carry over, and what to keep from it</td></tr>
-      <tr><td>Random</td><td>a seed, and what it shuffles</td></tr>
+      <tr><td>Seru catch</td><td>One flat chance that a killing blow absorbs a Seru</td><td>0 to 100%</td><td>each Seru's own, 1 to 80%</td></tr>
+      <tr><td>Catch scale</td><td>Multiplies each Seru's own chance; unused with a flat one</td><td>x0 to x5</td><td>x1</td></tr>
+      <tr><td>Magic growth</td><td>How fast Seru magic levels up from casting it</td><td>x0.1 to x10</td><td>x1</td></tr>
+      <tr><td>Accessories</td><td>How many accessories each character can wear</td><td>0 to 5</td><td>3</td></tr>
+      <tr><td>Spirit AP</td><td>AP a Spirit turn gives; below 0 it drains</td><td>-100 to 100</td><td>32</td></tr>
+      <tr><td>AP when hit</td><td>AP gained for losing a full HP bar; below 0 it drains</td><td>-200 to 200</td><td>100</td></tr>
+      <tr><td>Arts power</td><td>The damage of the party's Tactical Arts</td><td>x0.1 to x5</td><td>x1</td></tr>
     </tbody>
   </table>
-  <p>The rules hold for the whole run and ride its saves; <a href="../subsystems/run-rules.html">run rules</a> has each one in detail. With more than three accessory slots, a save opened in the original game shows the extra accessories in the bag.</p>
+  </div>
+  <ul class="bullets">
+    <li><strong>Magic growth</strong> still raises a spell by one level a cast at most.</li>
+    <li><strong>Two of the same accessory</strong> add nothing over one, as in the original.</li>
+    <li><strong>A fourth and fifth accessory live only in the port.</strong> The save keeps them in the bag, so the original game and the save editor show them there. The port puts them back on when it loads the save.</li>
+  </ul>
+
+  <h3 id="rules-start">Start: a head start</h3>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Row</th><th>What it changes</th><th>Range</th><th>Original</th></tr></thead>
+    <tbody>
+      <tr><td>Starting level</td><td>The level Vahn starts at, and Noa and Gala join at</td><td>1 to 14</td><td>1</td></tr>
+      <tr><td>Door of Wind, Incense</td><td>How many are in the bag</td><td>0 to 95</td><td>none</td></tr>
+      <tr><td>All warps open</td><td>Door of Wind reaches every town from the start</td><td>yes or no</td><td>no</td></tr>
+      <tr><td>Speed Chain, Chicken Heart, Good Luck Bell</td><td>How many of each accessory are in the bag</td><td>0 to 15</td><td>none</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="rules-ng-plus">NG+ and Random</h3>
+  <dl class="kv">
+    <dt>NG+</dt><dd>Off. Pick a save on either memory card to start over with its levels, gear, items, Seru magic, Arts, gold and cards, each of which you can leave behind. Enemies grow to match.</dd>
+    <dt>Random</dt><dd><p>Off. On, a seed deals new random fights, drops, steals, shops, chests and gifts, monster stats and starting gear. The starting bag, casino prizes, special attacks and elements can be shuffled too; those four stay off until you turn them on.</p><p>Key items never move, so the game can always be finished. The same seed with the same parts deals the same game in the port.</p></dd>
+  </dl>
+  <p>The <a href="../tooling/rom-patcher.html">ROM patcher</a> offers many of these for the original game on an emulator, and more besides. How each rule works inside is in <a href="../subsystems/run-rules.html">run rules</a>.</p>
 </section>
 
 <section class="doc-section" id="scenes">

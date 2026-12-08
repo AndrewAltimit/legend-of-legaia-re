@@ -188,7 +188,12 @@
   <p>The help box names the original's value under a row that departs from it (<em>Not as in the original game (Off).</em>), and a changed row's default note carries it too (<em>Default: On (Delete). Original: Off.</em>). The window, time-of-day and volume rows have no original counterpart and keep their plain colours. The original values are the ones <em>No enhancements</em> plays with.</p>
 
   <h3 id="original-game-only">What <em>No enhancements</em> changes</h3>
-  <p><em>No enhancements</em> starts the game retail-faithful (<code>play-window --retail</code>): every enhancement off for that session, the saved options untouched. The rows it overrides read <em>Original</em> while it is on. It is the one switch for a run that looks and moves as the PlayStation game does, and the browser play page's <strong>No enhancements</strong> switch applies the same pin.</p>
+  <p>Two switches bring the original back, one for how the game plays and one for how it is drawn. Both are off by default, and <em>Look and feel: Original</em> turns both on:</p>
+  <dl class="kv">
+    <dt><em>No enhancements</em></dt><dd>The game plays as the original does: the port's lighting, camera, widescreen, smooth motion, shortcuts and tweaks are all off. The picture stays sharp at your window's size.</dd>
+    <dt><em>PlayStation pixel look</em></dt><dd>The picture is drawn as a PlayStation draws it: 320x240, magnified, with its wobbling corners and dithered colours. How the game plays does not change.</dd>
+  </dl>
+  <p><em>No enhancements</em> is <code>--retail</code> from a terminal and a box in the play page's <em>Visual enhancements</em> panel. Your saved options are kept for when you turn it off, and the rows it overrides read <em>Original</em> while it is on. The New Game rules screen and quick saves are the port's own, so they are off too.</p>
   <p>Beyond the enhancement rows, it restores the original's pacing. Each row below is something the default mode changes without changing the game's speed:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -196,7 +201,8 @@
     <tbody>
       <tr><td>Opening the pause menu or a shop, and going back to the map</td><td>The screen holds on the last field frame and then black for about a second while it loads</td><td>Opens and closes at once</td></tr>
       <tr><td>A door</td><td>Holds black for three to four seconds while the next scene loads, longer when the music changes</td><td>Enters the next scene at once</td></tr>
-      <tr><td>The way back from a battle</td><td>Holds black for five to seven seconds</td><td>At once</td></tr>
+      <tr><td>The way into a battle</td><td>Holds black for two to three seconds after the screen breaks up, with the battle music playing</td><td>At once</td></tr>
+      <tr><td>The way back from a battle</td><td>Holds black for five to eight seconds</td><td>At once</td></tr>
       <tr><td>The L1 overworld map</td><td>Runs at twelve frames a second, panning a tile at a time</td><td>Moves every frame at the same speed and reads every button tap</td></tr>
       <tr><td>Reading the controller on the field and the world map</td><td>Once a game frame, acting on a press two screen refreshes late, so a very short tap can go unread</td><td>Reads a press the refresh it lands</td></tr>
       <tr><td>Walking</td><td>A whole step once a game frame: every two refreshes in a town, every three on the world map</td><td>Each step spread over the refreshes, at the same walking speed</td></tr>
@@ -251,7 +257,8 @@
   </figure>
   <script src="../js/wipe-compare.js"></script>
   <ul class="bullets">
-    <li>Fades, flashes and tints cover the whole picture; the title, movies and menu backdrops sit in the middle with black at the sides.</li>
+    <li><strong>It applies from the first logo on.</strong> The frame has your chosen shape before a game starts, and a change to <em>Aspect</em> or <em>UI layout</em> shows at once. The logos, the title, the New Game rules and the movies only exist as 4:3 pictures, so they sit whole in the middle with black at the sides; that is not a setting gone wrong. The Continue screen follows <em>UI layout</em>.</li>
+    <li>Fades, flashes and tints cover the whole picture.</li>
     <li><em>UI layout</em> places the HUD and the dialogue boxes in the wider picture. <strong>Wide Large</strong>, the default, moves the outer battle party panels to the screen's sides, the command trail to the top left and the target name to the top right, spreads the field party readout across the top, takes dialogue boxes to the top or bottom edge, parts the pause menu's and the shops' two columns, and draws all of it an eighth larger (the menus and shops only on a screen tall enough for them), always a little in from the screen's edges. The save screen is one picture whose parts point at each other, so it stays whole in the middle (Wide Large scales it, again only where the screen is tall enough), and the pause menu's windows slide in and out at their parted places. <strong>Wide</strong> does the same at the original size; <strong>Original</strong> keeps everything in the middle 4:3 picture. The launcher's help box, the <code>F12</code> panel and the play page show a picture of each choice; on a 4:3 picture all three look the same. <code>--ui-layout original|wide|wide-large</code> picks one for a session without storing it. A modder can rewrite the presets with a <code>ui_layout.toml</code> file (<a href="making-expansion-packs.html#ui-layout">expansion packs</a>), and <code>--ui-layout-file &lt;FILE&gt;</code> tries one for a session without a pack.</li>
     <li><em>Resolution</em> is separate: <em>Window</em>, <em>Native 240p</em> (426x240 at 16:9), 2x, 3x or 4x, magnified to the window (<code>--render-scale</code>). The PlayStation pixel look always draws its native 240 lines, widened too.</li>
     <li><em>Pillarbox cutscenes</em> (off by default, <code>--pillarbox-cutscenes</code>) plays scripted field scenes at 4:3, the bars easing in and out.</li>

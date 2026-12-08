@@ -379,14 +379,19 @@ switches with no option behind them; the browser play page has a box for each
 takes the two rates for one visit, never stored, in the flags' grammar:
 `?exp-rate=2`, `?gold-rate=1.5x`; the selector shows the linked rate, and
 picking another drops it.
-*No enhancements* starts the game retail-faithful (`play-window --retail`):
-every enhancement off for that session, the saved options untouched; the rows
-it overrides read *Original* while it is on. It also plays the original's
+
+Two switches bring the original back, both off by default. *No enhancements*
+is how the game plays (`play-window --retail`): every enhancement off, the saved
+options untouched, the picture still sharp at the window's size; the rows it
+overrides read *Original* while it is on. *PlayStation pixel look*
+(`--psx-render`) is how it is drawn: the console's 320x240 picture, magnified,
+with its vertex wobble and dither. *Look and feel: Original* turns both on.
+*No enhancements* also plays the original's
 loading pauses: the screen holds on the last field frame and then black for
 about a second while the pause menu or a shop loads, and again on the way
 back to the map, where the default mode opens and closes them at once. Each
 door holds black for three to four seconds while the next scene loads (longer
-when the music changes), and the way back from a battle for five to seven;
+when the music changes), the way into a battle for two to three and the way back for five to eight;
 the default mode enters the next scene at once. The L1 overworld map runs at
 the original's twelve frames a second, panning a tile at a time; the default
 moves it every frame at the same speed and reads every button tap. On the
@@ -555,7 +560,7 @@ Keyboard defaults are arrows = D-pad, then:
 Start opens the pause menu, and so does Triangle, the original game's menu
 button. Holding Select skips the New Game opening, as on the PlayStation (a
 press of Cross or Start does not); while it would work, the window names the
-key at its bottom left and the play page's status line does the same.
+key at the foot of the picture, as does the play page.
 
 `Esc` twice quits: the first press only shows *Press Esc again to quit* at
 the bottom left of the window, and a second press within three seconds closes it,
@@ -612,8 +617,7 @@ sliders beside the picture, and its disc and save file pickers (a browser
 opens a file dialog only for a click or a key). Legaia Explorer takes a
 controller as it takes the keyboard, its file pickers included.
 
-On a touch screen the browser play page draws an on-screen pad over the
-picture: a D-pad you can roll a thumb around (diagonals included), the four
+On a touch screen the browser play page draws an on-screen pad: a D-pad you can roll a thumb around (diagonals included), the four
 face buttons, L1 / L2 / R1 / R2 and Select / Start. It shows by default on a
 phone or tablet, and anywhere else once you touch the picture; the **Touch pad**
 button under the picture shows or hides it on any device, and the choice is
@@ -621,8 +625,8 @@ remembered. Its presses reach the game as a
 controller's do, so every screen that takes a pad takes it; a drag on the
 picture outside the buttons still turns the camera. On a phone held upright
 the pad sits under the picture rather than over it, so the HUD and the scene
-stay clear; turned sideways it sits beside the picture, and in fullscreen over
-it. The title and the screens it opens (the New Game rules, Continue, Options)
+stay clear; a phone turned sideways has it beside the picture, and a tablet or
+fullscreen over it. The title and the screens it opens (the New Game rules, Continue, Options)
 keep it clear of the picture where the screen has room, so their tabs, help line
 and key hint stay readable.
 
@@ -667,8 +671,8 @@ key on; the game's shot then needs that shortcut freed.
 <a id="casts"></a>
 
 **Long casts.** While a Seru spell, a summon or a long enemy special plays,
-`Cross` doubles its speed (press it again for normal speed) and `Triangle`
-skips to just before the hit. You still see the blow, the numbers and a fall;
+`Cross` (`Z`) doubles its speed (press it again for normal speed) and `Triangle`
+(`A`, or `C` on the play page) skips to just before the hit. You still see the blow, the numbers and a fall;
 about a second after the total is up, the rest goes by too, stopping only for
 a message such as a magic level gained. Press `Triangle` again once the
 numbers are up to move on at once. A small line at the foot of the picture names your two keys or
@@ -834,25 +838,39 @@ black.
 
 ### The New Game rules
 
-NEW GAME opens a rules screen before the opening. It stands on the original
-game's rules with the cursor on *Begin*, so one press of the confirm button is
-the original New Game. L1 / R1 (Q / W) switch its tabs, Up / Down pick a row,
-Left / Right change it, and Square (X) puts the tab back to the original game.
-The line under the rows says what the row does and what the original game has.
+NEW GAME opens a rules screen before the opening. Everything on it starts at
+the original game's value and the cursor starts on *Begin*, so one press of
+the confirm button is the original New Game. L1 / R1 (`Q` / `W`) switch its
+tabs, Up / Down pick a row, Left / Right change it (hold to go faster), Square
+(`X`) puts the tab back to the original game and Start begins. The line under
+the rows says what the row does.
 
-| Tab | What you can set |
-|---|---|
-| Run | the story or a Boss Rush, ironman saves |
-| Difficulty | a preset, or your own scales under *Custom* |
-| Party | how Seru are caught, how fast their magic grows, how many accessories a character wears (none to five), AP from Spirit and from damage, the power of the Arts |
-| Start | the starting level, items in the bag, every Door of Wind town open |
-| NG+ | a save to carry over, and what to keep from it |
-| Random | a seed, and what it shuffles |
+| Tab | Row | Range | Original |
+|---|---|---|---|
+| Run | Mode | Story, Boss Rush | Story |
+| Run | Ironman: one save per run, erased if the party falls | Off, On, Hardcore (no items in battle) | Off |
+| Difficulty | Preset | Easy, Normal, Hard, Nightmare, Custom (your own scales) | Normal |
+| Party | Seru catch: one flat chance | 0 to 100% | each Seru's own, 1 to 80% |
+| Party | Catch scale: multiplies each Seru's own chance | x0 to x5 | x1 |
+| Party | Magic growth: how fast Seru magic levels from casting it | x0.1 to x10 | x1 |
+| Party | Accessories: slots for each character | 0 to 5 | 3 |
+| Party | Spirit AP: what a Spirit turn gives | -100 to 100 | 32 |
+| Party | AP when hit: for losing a full HP bar | -200 to 200 | 100 |
+| Party | Arts power | x0.1 to x5 | x1 |
+| Start | Starting level | 1 to 14 | 1 |
+| Start | Door of Wind, Incense in the bag | 0 to 95 | none |
+| Start | All warps open | yes or no | no |
+| Start | Speed Chain, Chicken Heart, Good Luck Bell in the bag | 0 to 15 | none |
+| NG+ | A save to carry over, and what to keep from it | any save on a card | off |
+| Random | A seed, and what it shuffles | eleven parts; the starting bag, casino, special attacks and elements start off | off |
 
 The rules hold for the whole run and ride its saves
-([run rules](../subsystems/run-rules.md)). With more than three accessory
-slots, a save opened in the original game shows the extra accessories in the
-bag.
+([run rules](../subsystems/run-rules.md)). Seven have a setting that can move
+during a run as well, under *Battle tuning*: EXP, gold, enemy strength and
+attacks, Spirit AP, AP from damage and the Seru catch rate. With more than
+three accessory slots, a save opened in the original game shows the extra
+accessories in the bag. *No enhancements* set on the launcher or the play page
+skips this screen.
 
 ### Widescreen
 
@@ -863,8 +881,10 @@ window shows the original 4:3 picture. `4:3` is the original picture; `16:9`,
 one session). The widening is horizontal-plus - the same
 height of the world, more of it at the sides - in the field, in battle, on
 the world map and in the 3D minigames, cutscenes included. Fades, flashes
-and tints cover the whole picture; the title, movies and the menu backdrops
-sit in the middle with black at the sides.
+and tints cover the whole picture. The frame has the chosen shape from the
+first logo on; the logos, the title, the New Game rules and the movies exist
+only as 4:3 pictures and sit in the middle with black at the sides, while the
+Continue screen follows *UI layout*.
 
 *UI layout* decides where the HUD, the dialogue boxes, the menus and the
 shops go in the wider picture. **Wide Large**, the default, moves the outer
