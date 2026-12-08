@@ -1040,6 +1040,34 @@ mod tests {
         assert_eq!(FrameRender::Psx.child_args(), &["--retail", "--psx-render"]);
     }
 
+    /// The slot machine's 640-wide display, captured at its own size, reads
+    /// as retail's VRAM display does: two identical displays make identical
+    /// frames, the engine's 8-bit bytes taken at their 5-bit value.
+    #[test]
+    fn a_640_wide_capture_reads_as_the_hires_display() {
+        let (w, h) = (FRAME_W * 2, 240usize);
+        let mut vram = vec![0u8; 1024 * 512 * 2];
+        let mut rgba = vec![0u8; w * h * 4];
+        for y in 0..h {
+            for x in 0..w {
+                let word = ((x * 7 + y) % 32) as u16 | ((((x / 3) % 32) as u16) << 5) | (31 << 10);
+                let o = (y * 1024 + x) * 2;
+                vram[o..o + 2].copy_from_slice(&word.to_le_bytes());
+                // The engine's bytes: the 5-bit value in the high bits, any low bits.
+                let c = |s: u16| ((((word >> s) & 31) << 3) | 5) as u8;
+                rgba[(y * w + x) * 4..(y * w + x) * 4 + 4].copy_from_slice(&[
+                    c(0),
+                    c(5),
+                    c(10),
+                    255,
+                ]);
+            }
+        }
+        let retail = Frame::from_vram_display_hires(&vram, (0, 0, w as u32, h as u32)).unwrap();
+        let engine = Frame::from_engine_capture(&rgba, w, h).unwrap();
+        assert!(retail.rgb == engine.rgb);
+    }
+
     /// A surface taller than the 3x stage centres it; the band above it is
     /// the window's clear, not the frame.
     #[test]
