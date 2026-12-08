@@ -1136,8 +1136,8 @@ pub fn capture_arm_moves_to_victim(prot_entry: u32, phase: u8) -> Option<u32> {
 
 /// The capture-class arms that flush the part pool (`jal 0x80050E74`) on
 /// their pass, ahead of their own spawns: every part the module seated
-/// through `FUN_80050ED4` gets its halt bit. PROT 0938's arms 2 and 3
-/// (`0x801F6DE4`, `0x801F6FA4`), PROT 0940's arm 7 (`0x801F7870`),
+/// through `FUN_80050ED4` gets its halt bit. PROT 0938's arms 2 to 4
+/// (`0x801F6DE4`, `0x801F6FA4`, `0x801F7220`), PROT 0940's arm 7 (`0x801F7870`),
 /// PROT 0944's arms 2 and 4 (`0x801F6E50`, `0x801F7268`), PROT 0958's arms 4,
 /// 6 and 22 (`0x801F722C`, `0x801F7464`, `0x801F8958`) and PROT 0959's
 /// arms 4, `0x0B`, `0x0E` and `0x0F` (`0x801F6ECC`, `0x801F77CC`,
@@ -1150,7 +1150,7 @@ pub fn capture_arm_moves_to_victim(prot_entry: u32, phase: u8) -> Option<u32> {
 pub fn capture_arm_flushes_pool(prot_entry: u32, phase: u8) -> bool {
     matches!(
         (prot_entry, phase),
-        (938, 2 | 3)
+        (938, 2..=4)
             | (940, 7)
             | (944, 2 | 4)
             | (946, 6)
@@ -1198,7 +1198,7 @@ pub fn capture_arm_flush_spares(prot_entry: u32, phase: u8) -> &'static [u32] {
 /// - PROT 0940's table is Mystic Shield's arm 7 (body `0x801F7240`); Glare
 ///   (`0x3C`) flushes on its arm 1 instead (`0x801F6DE4`, behind the
 ///   countdown gate), and the `0x50` / `0xAE` body `0x801F78B8` never.
-/// - PROT 0938's arms 2 and 3 are Mystic Circle's (`0xB7`, body
+/// - PROT 0938's arms 2 to 4 are Mystic Circle's (`0xB7`, body
 ///   `0x801F69EC`); Chaos Breath's body `0x801F726C` makes no flush.
 /// - PROT 0943's arm 2 is the `0xB5` body's (`0x801F6C5C`); Curse's body
 ///   `0x801F6EF4` makes none.
