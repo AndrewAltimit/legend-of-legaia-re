@@ -191,15 +191,62 @@ fn at_display_width<R>(display_w: u32, f: impl FnOnce() -> R) -> R {
     r
 }
 
-/// The 640-wide framebuffer point `(x, y)` in display space.
+/// The 640-wide framebuffer point `(x, y)` in display space. On the
+/// machine's own display (PSX mode) a corner is the whole pixel `RTPS`
+/// writes ([`rtps_view`] drops the screen word's fraction), so a projection
+/// lands on the pixel it falls in, never the nearer one. The halved clean
+/// stage rounds.
 fn disp(p: (f32, f32)) -> (i16, i16) {
     let k = DISPLAY_X.with(std::cell::Cell::get);
+    if k >= 1.0 {
+        return (p.0.floor() as i16, p.1.floor() as i16);
+    }
     ((p.0 * k).round() as i16, p.1.round() as i16)
+}
+
+/// Whether the machine is drawn on its own 640-wide display (PSX mode).
+fn hi_res() -> bool {
+    DISPLAY_X.with(std::cell::Cell::get) >= 1.0
+}
+
+/// `RTPS` of a view-space point the way the GTE computes it: `H / SZ` through
+/// the hardware reciprocal (`gte_divide`), then `SX = OFX + (IR1 * q) >> 16`,
+/// the low bits dropped. The float projection lands a hair either side of a
+/// whole pixel where this one does not: a medallion's right edge projects to
+/// `104.997` and retail draws it at `105`.
+fn rtps_view(vx: i32, vy: i32, vz: i32) -> (f32, f32) {
+    use legaia_render_kernels::gte::divide::gte_divide;
+    let ir = |v: i32| i64::from(v.clamp(-0x8000, 0x7FFF));
+    let (q, _) = gte_divide(sc::GTE_H as u16, vz.clamp(0, 0xFFFF) as u16);
+    let sx = sc::GTE_OFX as i64 + ((ir(vx) * q) >> 16);
+    let sy = sc::GTE_OFY as i64 + ((ir(vy) * q) >> 16);
+    (
+        sx.clamp(-0x400, 0x3FF) as f32,
+        sy.clamp(-0x400, 0x3FF) as f32,
+    )
+}
+
+/// A model-space point on the screen: on the 640-wide display retail's
+/// integer `RTPS` under the machine's camera ([`rtps_view`]), on the clean
+/// stage the float projection.
+fn project(x: i32, y: i32, z: i32) -> (f32, f32) {
+    if hi_res() {
+        let (vx, vy, vz) = sc::view_point(x, y, z);
+        return rtps_view(vx as i32, vy as i32, vz as i32);
+    }
+    sc::project(x, y, z)
 }
 
 /// Depth-derived OT bucket for model-space depth `z` (`-z` is toward the
 /// viewer): proportional to the view-space depth the GTE's `OTZ` reads.
 fn depth_ot(z: f32) -> u32 {
+    scene_depth_ot(z)
+}
+
+/// The OT bucket a primitive at model-space depth `z` links in, among the
+/// machine's depth-sorted scene (`-z` is toward the viewer): the cabinet,
+/// the reels, the furniture and, on the 640-wide display, the paylines.
+pub fn scene_depth_ot(z: f32) -> u32 {
     let vz = sc::GTE_SCALE[2] as f32 * z + sc::GTE_TR[2] as f32;
     SCENE_OT_BASE + (vz.max(0.0) as u32 >> 2)
 }
@@ -237,9 +284,7 @@ fn textured(
 /// its mean depth.
 fn cabinet_prims(mesh: &sc::SlotCabinetMesh, out: &mut Vec<ScreenPrim>) {
     for t in &mesh.tris {
-        let p = t
-            .pos
-            .map(|v| sc::project(v.x as i32, v.y as i32, v.z as i32));
+        let p = t.pos.map(|v| project(v.x as i32, v.y as i32, v.z as i32));
         // NCLIP: the TMD renderer culls a single-sided prim that faces away.
         let area = (p[1].0 - p[0].0) * (p[2].1 - p[0].1) - (p[2].0 - p[0].0) * (p[1].1 - p[0].1);
         if area <= 0.0 {
@@ -299,10 +344,10 @@ fn reel_prims(input: &SlotCabinetInput<'_>, out: &mut Vec<ScreenPrim>) {
             let sb = shade_word(sc::reel_shade(z_b));
             out.push(textured(
                 [
-                    sc::project(x0, y_t, z_t),
-                    sc::project(x1, y_t, z_t),
-                    sc::project(x0, y_b, z_b),
-                    sc::project(x1, y_b, z_b),
+                    project(x0, y_t, z_t),
+                    project(x1, y_t, z_t),
+                    project(x0, y_b, z_b),
+                    project(x1, y_b, z_b),
                 ],
                 [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
                 clut,
@@ -326,17 +371,32 @@ fn billboard(
     tpage: u16,
     color: u32,
 ) -> ScreenPrim {
-    let (cx, cy) = sc::project(pos.x as i32, pos.y as i32, pos.z as i32);
-    let (hw, hh) = sc::billboard_half(half.0, half.1, pos.z as i32);
     let (u0, v0, w, h) = cell;
     let (u1, v1) = (u0.wrapping_add(w), v0.wrapping_add(h));
-    textured(
+    let corners = if hi_res() {
+        // Each corner is its own `RTPS` of the view-space centre plus the
+        // half-extent (identity matrix, zero translation).
+        let (vx, vy, vz) = sc::view_point(pos.x as i32, pos.y as i32, pos.z as i32);
+        let (vx, vy, vz) = (vx as i32, vy as i32, vz as i32);
+        let (hw, hh) = half;
+        [
+            rtps_view(vx - hw, vy - hh, vz),
+            rtps_view(vx + hw, vy - hh, vz),
+            rtps_view(vx - hw, vy + hh, vz),
+            rtps_view(vx + hw, vy + hh, vz),
+        ]
+    } else {
+        let (cx, cy) = sc::project(pos.x as i32, pos.y as i32, pos.z as i32);
+        let (hw, hh) = sc::billboard_half(half.0, half.1, pos.z as i32);
         [
             (cx - hw, cy - hh),
             (cx + hw, cy - hh),
             (cx - hw, cy + hh),
             (cx + hw, cy + hh),
-        ],
+        ]
+    };
+    textured(
+        corners,
         [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
         clut,
         tpage,
@@ -439,7 +499,7 @@ fn dot_prims(input: &SlotCabinetInput<'_>, out: &mut Vec<ScreenPrim>) {
                 .copied()
                 .unwrap_or(0);
             let u = (nib as u32 * sc::DOT_U_PER_NIBBLE) as u8;
-            let (x, y) = sc::project(
+            let (x, y) = project(
                 sc::DOT_X0 + col as i32 * sc::DOT_X_STEP,
                 sc::DOT_Y0 + row as i32 * sc::DOT_Y_STEP,
                 sc::DOT_Z,

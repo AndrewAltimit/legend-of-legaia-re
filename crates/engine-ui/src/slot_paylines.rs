@@ -38,6 +38,9 @@ pub struct PaylineSegment {
     pub rgb: [u8; 3],
     /// GP0 `0x43` carries the semi-transparency bit, so every payline blends.
     pub semi: bool,
+    /// Model-space depth of the second endpoint, whose projected depth
+    /// retail links the packet by (`payline_ot_depth`).
+    pub z: i16,
 }
 
 /// Turn projected payline segments into flat one-pixel quads in display
@@ -49,7 +52,10 @@ pub fn payline_screen_prims(segments: &[PaylineSegment]) -> Vec<ScreenPrim> {
 /// [`payline_screen_prims`] in a display `display_w` wide. At `640`, the
 /// machine's own framebuffer, each segment is the GPU's line between the
 /// endpoints' whole pixels (`RTPS` truncates the screen word), stepped by
-/// [`payline_line_rule`].
+/// [`payline_line_rule`], and links by its depth among the machine's scene
+/// as retail's does: the glass furniture at `z = -800` stands nearer and
+/// draws over the lines' ends (the medallions and the lamps), the reels
+/// behind them under. The clean stage keeps [`PAYLINE_OT`], over the scene.
 pub fn payline_screen_prims_at(segments: &[PaylineSegment], display_w: u32) -> Vec<ScreenPrim> {
     if display_w >= SLOT_FRAMEBUFFER_W as u32 {
         let rule = payline_line_rule();
@@ -64,7 +70,7 @@ pub fn payline_screen_prims_at(segments: &[PaylineSegment], display_w: u32) -> V
                     [s.rgb[0], s.rgb[1], s.rgb[2], 0xFF],
                     s.semi,
                     0,
-                    PAYLINE_OT,
+                    crate::slot_cabinet::scene_depth_ot(f32::from(s.z)),
                 )
             })
             .collect();
@@ -113,6 +119,7 @@ mod tests {
             b: [300.0, 50.0],
             rgb: [0x80, 0x80, 0x80],
             semi: true,
+            z: -768,
         }]);
         assert_eq!(prims.len(), 1);
         let ScreenPrim::Flat(q) = prims[0] else {
@@ -138,6 +145,7 @@ mod tests {
                 b: [430.82, 159.25],
                 rgb: [0x80, 0x80, 0x80],
                 semi: true,
+                z: -768,
             }],
             640,
         );
@@ -155,6 +163,9 @@ mod tests {
             unreachable!()
         };
         assert_eq!(first.xy[0], (76, 70));
+        // Linked behind the glass furniture (z = -800), which draws over it.
+        let glass = crate::slot_cabinet::scene_depth_ot(-800.0);
+        assert!(prims.iter().all(|p| p.ot_index() > glass));
     }
 
     #[test]
@@ -165,12 +176,14 @@ mod tests {
                 b: [200.0, 100.0],
                 rgb: [0xFF, 0xFF, 0x80],
                 semi: true,
+                z: -768,
             },
             PaylineSegment {
                 a: [7.0, 7.0],
                 b: [7.0, 7.0],
                 rgb: [0; 3],
                 semi: true,
+                z: -768,
             },
         ]);
         assert_eq!(prims.len(), 1);
