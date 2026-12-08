@@ -150,6 +150,13 @@ pub const NOVA_LANDING_SPAWNS: [ModuleSpawn; 2] = [
 ///
 /// PORT: FUN_801F69F0 (PROT 0913; every camera arm, the drifts of arms 1..4, 11 and 16, the yaw stores of arms 3/4/13 and the arm 6/7 captions)
 pub fn nova_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) -> ArmDirection {
+    // The terminal arm zeroes the yaw ladder (`sh zero,0x2(a0)` at
+    // `0x801F8614`, `a0 = ctx + 0x6D8`) on its own pass. The call behind the
+    // body that has just left arm 20 is still arm 20's: its framing reads the
+    // ladder there and leaves it.
+    if phase == 0xFF && !st.body_pass_now {
+        st.yaw_base = 0;
+    }
     let caster = seats.caster;
     let v = seats.victim;
     let d = seats.depth_raw as i16;
@@ -332,6 +339,21 @@ mod tests {
         let end = legaia_engine_battle_vm::battle_cam_script::prescale_tr_z(0x200);
         assert_eq!(end, 819.0);
         assert!((NOVA_SNAP_STORE.tr_z as f32) < end);
+    }
+
+    /// The `0xFF` arm's zero waits for that arm's own pass.
+    #[test]
+    fn nova_zeroes_the_ladder_on_the_terminal_pass() {
+        let mut st = ModuleCamState {
+            yaw_base: 2,
+            ..Default::default()
+        };
+        nova_direct(&mut st, 0x14, ModuleCamSeats::default());
+        st.body_pass_now = true;
+        nova_direct(&mut st, 0xFF, ModuleCamSeats::default());
+        assert_eq!(st.yaw_base, 2);
+        nova_direct(&mut st, 0xFF, ModuleCamSeats::default());
+        assert_eq!(st.yaw_base, 0);
     }
 
     /// Arm 3's spin is one whole turn at the engine's arm length.

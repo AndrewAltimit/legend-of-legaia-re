@@ -885,3 +885,43 @@ fn a_done_arms_case_8_walks_once_as_the_band_ends() {
     );
     assert!(cam.end_frame_owns_pass, "the pass is the module's");
 }
+
+/// The end frame takes the pass's drift once, whichever side of the drift
+/// the step behind the call runs on, and a death framing's zero survives it.
+#[test]
+fn an_end_frame_takes_one_drift() {
+    let end_frame = |dead: bool, leaves: bool| {
+        let mut cam = BattleCamera::new(BattleCamPhase::Action, 0);
+        cam.set_actor(BattleCamActor::default());
+        cam.pass_granular = true;
+        cam.observe_action_state(0x36);
+        if dead {
+            cam.target = Some(PostActionTarget {
+                world: [200.0, 0.0, 600.0],
+                live: false,
+                ..Default::default()
+            });
+        }
+        cam.set_action_yaw_base(0x300);
+        let inc = cam.action_yaw_in_pass() - 0x300;
+        assert!(inc > 0);
+        cam.arm_module_end_frame();
+        assert_eq!(cam.action_yaw_base(), 0x300, "the call stores nothing");
+        let preview = cam.module_glide.unwrap().target.yaw;
+        if leaves {
+            cam.observe_action_state(0x37);
+            assert_eq!(cam.action_yaw_in_pass(), if dead { 0 } else { 0x300 + inc });
+        } else {
+            // The drift, then the step.
+            cam.action_yaw = cam.action_yaw_in_pass();
+            cam.step_module_shot();
+            assert_eq!(cam.module_glide.unwrap().target.yaw, preview);
+            assert_eq!(cam.action_yaw_base(), if dead { 0 } else { 0x300 + inc });
+        }
+    };
+    for dead in [false, true] {
+        for leaves in [false, true] {
+            end_frame(dead, leaves);
+        }
+    }
+}

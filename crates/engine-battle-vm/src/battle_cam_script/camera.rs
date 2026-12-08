@@ -67,6 +67,11 @@ pub(super) struct Glide {
     /// the walker adds it whatever side of the endpoint the live value reads
     /// and lands the lane once it is at or past it (`0x80021574..0x8002165C`).
     pub(super) lane_dir: [f32; 6],
+    /// The frame step a chase glide's `rate` was scaled by as it was armed;
+    /// `0` for a glide whose rate is no per-vsync increment's. The walker
+    /// multiplies the increment by the step of the pass it runs on, so a
+    /// tween left standing over a step change walks on the new one.
+    pub(super) chase_step: f32,
 }
 
 impl Glide {
@@ -172,6 +177,7 @@ impl Glide {
             angle_left,
             angle_dir,
             lane_dir,
+            chase_step: 0.0,
         }
     }
 
@@ -204,6 +210,7 @@ impl Glide {
             *r *= frame_step;
         }
         g.steps_left = None;
+        g.chase_step = frame_step;
         g
     }
 }

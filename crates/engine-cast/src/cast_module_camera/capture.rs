@@ -493,12 +493,12 @@ pub fn capture_shot_rearms_every_pass(entry: u32, body: u32, phase: u8) -> bool 
 /// | 0965 | `0x801F69D8` | `0x801F7AA4` |
 /// | 0966 | single body `0x801F6A74` | `0x801F8A90` |
 ///
-/// Four bodies zero the counter instead (`sh zero,0x2(base)`): PROT 0958
-/// Blazing Slash (`0x801F8C58`, on its arm 25), PROT 0959 Megaton Press
-/// (`0x801F8214`), PROT 0960 Plasma Strike (`0x801F85FC`) and Neo Star Slash
-/// (`0x801F74A8`), the last three beside their `sb zero,0xd`. Retail films of
-/// all four read the counter `0` on `0x71`, and the first Done pass adds its
-/// drift.
+/// Three bodies zero the counter instead (`sh zero,0x2(base)`): PROT 0959
+/// Megaton Press (`0x801F8214`), PROT 0960 Plasma Strike (`0x801F85FC`) and
+/// Neo Star Slash (`0x801F74A8`), beside their `sb zero,0xd`. Retail films of
+/// the three read the counter `0` on `0x71`, and the first Done pass adds its
+/// drift. PROT 0958's Blazing Slash zeroes it a pass earlier, on its arm 25
+/// (`0x801F8C58`, the director's).
 ///
 /// The bodies of 0946..0948 and 0953 clear `ctx[+0x0D]` without the store
 /// ([`capture_exit_clears_style`]).
@@ -518,8 +518,7 @@ pub fn capture_exit_yaw_base(entry: u32, body: u32) -> Option<i32> {
         | (963, 0x801F_6A20)
         | (964, 0x801F_69D8 | 0x801F_88EC)
         | (966, SINGLE_BODY) => Some(YAW),
-        (958, super::BLAZING_SLASH_BODY)
-        | (959, super::MEGATON_PRESS_BODY)
+        (959, super::MEGATON_PRESS_BODY)
         | (960, super::PLASMA_STRIKE_BODY | super::NEO_STAR_SLASH_BODY) => Some(0),
         _ => None,
     }

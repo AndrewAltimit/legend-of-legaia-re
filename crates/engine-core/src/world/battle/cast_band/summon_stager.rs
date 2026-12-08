@@ -157,6 +157,14 @@ impl World {
         let Some(mut st) = self.casting.summon_stager.take() else {
             return false;
         };
+        // The pass that opens on `0xFF` runs the done arm alone, which returns
+        // `0`, and `0x36` leaves on it. A pass of two ticks or more leaves on
+        // the tick behind the done arm's; at step `1` the one tick is both.
+        let opened_done = self.toggles.battle_sm_frame_cadence
+            && self.casting.module_phase
+                == legaia_engine_cast::cast_module_ticks::CHOREOGRAPHY_DONE_PHASE
+            && self.module_tick_opens_pass()
+            && self.module_tick_closes_pass();
         let run = self.summon_module_pass(st.caster, st.spell_id, st.walked);
         // A module whose arms are paced by their own countdown
         // (`legaia_engine_cast::cast_module_camera`) owns the band's length the way retail's
@@ -445,12 +453,15 @@ impl World {
                     st.phase = SummonPhase::Done;
                 }
                 // A module whose last arm returns `0` itself lets the band go
-                // on that pass; one that stores `0xFF` has a pass more.
+                // on that pass; one that stores `0xFF` has the done arm's
+                // pass more. At step `1` a pass is one tick, so a band that
+                // left on the tick after the done arm's ran two.
                 st.phase != SummonPhase::Done
                     || stalled
-                    || !run
-                        .as_ref()
-                        .is_some_and(|r| TERMINAL_ARM_SUMMONS.contains(&r.prot_entry))
+                    || !(opened_done
+                        || run
+                            .as_ref()
+                            .is_some_and(|r| TERMINAL_ARM_SUMMONS.contains(&r.prot_entry)))
             }
             SummonPhase::Done => false,
         };

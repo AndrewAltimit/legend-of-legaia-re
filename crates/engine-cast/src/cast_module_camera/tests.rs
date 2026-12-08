@@ -902,7 +902,7 @@ fn capture_bodies_that_finish_on_the_0x780_yaw_counter() {
     assert_eq!(capture_exit_yaw_base(966, SINGLE_BODY), Some(0x780));
     assert_eq!(capture_exit_yaw_base(962, ULTRA_CHARGE_BODY), None);
     assert_eq!(capture_exit_yaw_base(959, 0x801F_69F0), Some(0));
-    assert_eq!(capture_exit_yaw_base(958, BLAZING_SLASH_BODY), Some(0));
+    assert_eq!(capture_exit_yaw_base(958, BLAZING_SLASH_BODY), None);
     assert_eq!(capture_exit_yaw_base(960, 0x801F_69D8), Some(0));
     assert_eq!(capture_exit_yaw_base(960, 0x801F_74E4), Some(0));
 }
@@ -1793,6 +1793,8 @@ fn each_body_of_a_cell_flushes_on_its_own_arms() {
         assert!(!capture_arm_flushes_pool_for(940, arm, 0x50));
     }
     assert!(capture_arm_flushes_pool_for(938, 2, 0xB7));
+    // The leaving pass of arm 4 (`0x801F7220`): the circle goes with the cast.
+    assert!(capture_arm_flushes_pool_for(938, 4, 0xB7));
     // PROT 0962 per body: Gigaton Press's arms 3 and 4, Ultra Charge's 1.
     assert!(capture_arm_flushes_pool_for(962, 4, 0xA4));
     assert!(!capture_arm_flushes_pool_for(962, 4, 0xA2));

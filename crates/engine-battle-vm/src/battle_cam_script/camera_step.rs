@@ -1535,6 +1535,7 @@ impl BattleCamera {
                         angle_left: [0.0; 2],
                         angle_dir: [1.0; 2],
                         lane_dir: [1.0; 6],
+                        chase_step: 0.0,
                     });
                 } else {
                     // Submenu exit: swing up over the shoulder, then ease
@@ -2153,9 +2154,18 @@ impl BattleCamera {
 
     /// Step the front glide segment once, popping it when it lands.
     pub(super) fn step_front_glide(&mut self) {
-        let Some(g) = self.glides.front().copied() else {
+        let Some(mut g) = self.glides.front().copied() else {
             return;
         };
+        // A chase glide's increment on this pass's step (`0x8002149C`): `0x86`
+        // arms `0x37`'s tween on a step-`1` pass and walks it twice as far on
+        // `0x38`'s step-`2` one.
+        let step = f32::from(self.frame_step.max(1));
+        if self.pass_granular && g.chase_step > 0.0 && g.chase_step != step {
+            for r in &mut g.rate {
+                *r *= step / g.chase_step;
+            }
+        }
         let done = match g.steps_left {
             // Arrive-together glide: the final step lands ON the target
             // (no float residue from the per-step rate division).

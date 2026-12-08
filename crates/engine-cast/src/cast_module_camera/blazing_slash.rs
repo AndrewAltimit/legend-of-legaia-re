@@ -459,6 +459,9 @@ pub fn blazing_slash_camera(
                 arm.victim_write.colour = Some(0x2008_0200);
                 arm.caster_write.stage = Some(0);
                 arm.caster_write.restage = true;
+                // The yaw counter restarts on this pass (`sh zero,0x2(a3)` at
+                // `0x801F8C58`), one ahead of the `0xFF` arm's.
+                st.yaw_base = 0;
                 // The depth is the `0x800` the arm has just stored into
                 // `ctx[+0x6D0]` (`0x801F8C5C`).
                 arm.shot = Some(shot(
