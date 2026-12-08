@@ -643,6 +643,17 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "pixel-reasons",
+            "retail",
+            f"python3 scripts/ci/pixel-reasons.py --check --run \"{drop('retail-compare')}\" "
+            f"--films \"{drop('film-strict')}/seru\" --films \"{drop('film-strict')}/enemy\"",
+            # Reads the two runs' reports and pictures: nothing is drawn again.
+            needs=("retail-compare", "film-strict"),
+            read_log=tail_detail(r"^(?:\[reasons\]|\[skip\]|  \[(?:fall|resolved)\]).*$"),
+        )
+    )
+    p.add(
+        Gate(
             "walk-film-rand",
             "retail",
             f"python3 scripts/ci/walk-film-rand.py --check --no-build --jobs {a.jobs} --out \"{drop('walk-film-rand')}\"",

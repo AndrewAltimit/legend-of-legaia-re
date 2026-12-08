@@ -1,0 +1,109 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; pixel reasons</div>
+  <h1>The register of pixel reasons</h1>
+  <p class="lede">A frame of the port matches retail when every pixel is the same 15-bit colour. Below that, the question is why each differing pixel differs. This register answers it pixel by pixel, and reports the share that has an answer.</p>
+</header>
+
+<section class="doc-section" id="at-a-glance" data-doc="contents">
+  <h2>The three pieces</h2>
+  <dl class="kv terms">
+    <dt><code>pixel-reasons.toml</code></dt><dd>One hand-written row per cause.</dd>
+    <dt><code>pixel-reasons-baseline.json</code></dt><dd>What was measured: how many pixels each still and film loses, the claims, and each set's share.</dd>
+    <dt><code>pixel-reasons.py</code></dt><dd>Measures, reports and checks.</dd>
+  </dl>
+  <p>All three are in <code>scripts/ci/</code>. The tool reads the stills of a <a href="retail-compare.html#the-pixel-scores">retail comparison</a> run and the films of a <a href="cast-sequence-oracle.html#strict-score">strict film run</a>. It draws nothing itself and changes no score.</p>
+</section>
+
+<section class="doc-section" id="claims" data-doc="a-cause-and-its-claims">
+  <h2>A cause and its claims</h2>
+  <p>A row names one cause: what is different and why, how it was corrected or masked so that anyone can run it again, and the evidence that ties the pixels to it. Its <strong>kind</strong> says whose difference it is:</p>
+  <dl class="kv terms">
+    <dt><code>engine-gap</code></dt><dd>The engine draws it wrong.</dd>
+    <dt><code>test-setup</code></dt><dd>The harness stands the engine somewhere the capture does not.</dd>
+    <dt><code>other-emulator</code></dt><dd>The capture's emulator draws what the rule in use does not.</dd>
+    <dt><code>unrecoverable</code></dt><dd>The capture does not hold what decides the pixels.</dd>
+  </dl>
+  <p>A row is not a reason by itself. The tool measures which pixels the cause accounts for and files a <strong>claim</strong> for each still or stretch of film. A row with no claim fails the check. On a still, a claim records:</p>
+  <ul class="bullets">
+    <li>how many pixels differed, and how many of them become retail's once the cause is corrected, or lie in the mask;</li>
+    <li>how many pixels the correction broke. They come off the credit, so a change that trades pixels earns only what it nets;</li>
+    <li>how many still differ in the corrected frame. At zero the cause is the whole reason;</li>
+    <li>which pixels, with a hash of their places and both sides' colours.</li>
+  </ul>
+  <p>A pixel has one reason. A claim takes only the pixels no other cause holds, so two causes on one still add up and never overlap.</p>
+  <p>Films keep counts per frame pair and no pictures. A film claim covers a range of vsyncs: what it lost, what it loses corrected, and a hash of the per-pair counts.</p>
+</section>
+
+<section class="doc-section" id="split" data-doc="the-split-of-a-loss">
+  <h2>The split of a loss</h2>
+  <p>Stills and films split their loss the same three ways, and each differing pixel is in one part:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Part</th><th>Test</th><th>Usually</th></tr></thead>
+    <tbody>
+      <tr><td><code>colour</code></td><td>Every channel within one 5-bit step</td><td>Colour arithmetic, a light level</td></tr>
+      <tr><td><code>moved</code></td><td>Further off, but retail's colour is on a neighbouring engine pixel</td><td>An edge or a texel out of place</td></tr>
+      <tr><td><code>rest</code></td><td>Further off, and not next door</td><td>Something the engine does not draw there</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>moved</code> is an upper bound, since a flat area has matching neighbours by chance. The split sorts a loss and is not a reason for it.</p>
+</section>
+
+<section class="doc-section" id="adding" data-doc="adding-a-reason">
+  <h2>Adding a reason</h2>
+  <p>Write the row, then measure it against a run of the stills (<code>RUN</code>) and the same stills with the cause corrected (<code>FIXED</code>):</p>
+<pre><code>scripts/ci/pixel-reasons.py --run RUN --claim my-cause --corrected FIXED
+scripts/ci/pixel-reasons.py --run RUN --claim my-cause --mask 'LABEL=x,y,w,h'
+scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --corrected-films FIXED/enemy</code></pre>
+  <p>Prefer a correction. A mask shows where the pixels are and leaves the why to the evidence; its claim records the region's area, so a wide mask over a few pixels can be seen.</p>
+  <p>An <code>engine-gap</code> row is work, not an excuse. It stays until the engine is fixed.</p>
+</section>
+
+<section class="doc-section" id="stale" data-doc="when-a-claim-goes-stale">
+  <h2>When a claim goes stale</h2>
+  <p>Each check compares a claim's hash with the fresh frame:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Verdict</th><th>Meaning</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>held</td><td>The same pixels differ by the same colours</td><td>Counts</td></tr>
+      <tr><td><code>[resolved]</code></td><td>All its pixels are retail's now</td><td>Passes; a bless drops the claim</td></tr>
+      <tr><td><code>[stale]</code></td><td>Some differ, and not as measured</td><td>Fails</td></tr>
+    </tbody>
+  </table></div>
+  <p>A change elsewhere in the same still leaves a claim alone, unless the claim is on every differing pixel. A stale claim is measured again, or dropped, which puts its pixels back among the unexplained.</p>
+</section>
+
+<section class="doc-section" id="checks" data-doc="what-is-checked">
+  <h2>What is checked</h2>
+  <p><strong>The full gate</strong> reads the output of the stills and the strict films. It fails on a stale claim, and on a set whose share fell while its unexplained pixels rose. The second condition matters: fixing a cause that was in the register lowers the share and is no loss.</p>
+  <p><strong>Automated runs</strong> have no disc, so they hold the committed files to each other:</p>
+  <ul class="bullets">
+    <li>every row is complete and has a claim, and every claim has a row;</li>
+    <li>no pixel is claimed twice, and no still or film claims more than it loses;</li>
+    <li>every still and film of the two pixel ratchets is here, and loses no more than its ratchet allows;</li>
+    <li>no set's floor fails against what its rows add up to.</li>
+  </ul>
+  <p>The <a href="ratchet-integrity.html#loosening">loosening gate</a> holds each set's count of unexplained pixels. A bless keeps a floor the check passed, so only a rise the check failed moves the count, and that needs a ledger entry.</p>
+</section>
+
+<section class="doc-section" id="limits" data-doc="what-it-cannot-see">
+  <h2>What it cannot see</h2>
+  <aside class="callout callout-limit">
+    <p class="callout-title">Whether the reason is right</p>
+    <p>The tool proves that a correction makes pixels retail's, not that the sentence beside it is true. That is what the evidence is for.</p>
+  </aside>
+  <ul class="bullets">
+    <li><strong>A coincidence.</strong> A correction that moves a whole picture lands on some pixels by chance. The broken pixels take back as many as it spoils, so the net is near zero for noise.</li>
+    <li><strong>Frames nobody captured.</strong> The share is of the stills and films in the corpus.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also" data-doc="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Tooling</span>
+    <a href="verification-ladder.html">The verification ladder</a>
+    <a href="retail-compare.html">Retail comparison corpus</a>
+    <a href="cast-sequence-oracle.html">Cast-sequence oracle</a>
+    <a href="ratchet-integrity.html">Ratchet integrity</a>
+  </div>
+</section>

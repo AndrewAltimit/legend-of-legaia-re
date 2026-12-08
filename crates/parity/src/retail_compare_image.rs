@@ -40,6 +40,10 @@
 //! - `exact_step` - the fraction whose channels are each within one 5-bit
 //!   step of retail's.
 //!
+//! What is missing splits three ways ([`ImageScore::loss_split`]): within one
+//! step is colour arithmetic, past it but found on a neighbouring pixel
+//! ([`moved_share`]) is placement, the rest is a colour the engine lacks there.
+//!
 //! A perfect packet list drawn by the capture's own rule scores `1.0` on
 //! both (`docs/tooling/retail-compare.md`, "The pixel scores"), so what is
 //! missing from them is the engine's to find, not rasteriser noise.
@@ -293,6 +297,10 @@ pub struct ImageScore {
     /// retail's.
     #[serde(default)]
     pub exact_step: f64,
+    /// Fraction of pixels past one step whose retail colour stands on a
+    /// neighbouring engine pixel ([`moved_share`]).
+    #[serde(default)]
+    pub moved: f64,
     /// Retail frame's mean luma, for spotting a black / faded retail frame.
     pub retail_luma: f64,
     pub engine_luma: f64,
@@ -432,6 +440,7 @@ pub fn score(retail: &Frame, engine: &Frame) -> ImageScore {
         within: ok as f64 / (bw * bh) as f64,
         exact,
         exact_step,
+        moved: moved_share(retail, engine),
         retail_luma: rl,
         engine_luma: el,
         note,
@@ -443,9 +452,23 @@ impl ImageScore {
     /// note, in the order the report's readers parse them.
     pub fn detail(&self) -> String {
         format!(
-            "mae={:.1} within={:.3} exact={:.4} step={:.4} ({})",
-            self.mae, self.within, self.exact, self.exact_step, self.note
+            "mae={:.1} within={:.3} exact={:.4} step={:.4} moved={:.4} ({})",
+            self.mae, self.within, self.exact, self.exact_step, self.moved, self.note
         )
+    }
+
+    /// The loss split the films carry, in pixels of the frame: colour
+    /// arithmetic (`step - exact`), placement (`moved`) and the rest, a colour
+    /// the engine does not draw there. The three add up to the pixels that differ.
+    pub fn loss_split(&self) -> [u32; 3] {
+        let px = |share: f64| (share * (FRAME_W * FRAME_H) as f64).round() as u32;
+        let (colour, moved) = (px(self.exact_step - self.exact), px(self.moved));
+        let differing = px(1.0 - self.exact);
+        [
+            colour,
+            moved,
+            differing.saturating_sub(colour).saturating_sub(moved),
+        ]
     }
 }
 
@@ -924,6 +947,26 @@ mod tests {
         let n = (FRAME_W * FRAME_H) as f64;
         let s = score(&solid(96), &e);
         assert_eq!((s.within, s.exact), (1.0, (n - 1.0) / n));
+    }
+
+    /// The split adds up to the pixels that differ, one bucket a pixel.
+    #[test]
+    fn the_loss_split_files_each_differing_pixel_once() {
+        let r = solid(96);
+        let mut e = solid(96);
+        let mut put = |x: usize, y: usize, v: u8| {
+            let o = (y * FRAME_W + x) * 3;
+            e.rgb[o..o + 3].fill(v);
+        };
+        // A step off; far off beside retail's colour.
+        put(10, 10, 104);
+        put(20, 20, 200);
+        // A 3 x 3 patch far off: its middle has no neighbour like retail's.
+        for (x, y) in (0..9).map(|i| (40 + i % 3, 40 + i / 3)) {
+            put(x, y, 200);
+        }
+        assert_eq!(score(&r, &e).loss_split(), [1, 9, 1]);
+        assert_eq!(score(&r, &r).loss_split(), [0, 0, 0]);
     }
 
     #[test]

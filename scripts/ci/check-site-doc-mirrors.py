@@ -126,6 +126,8 @@ MIRRORS = [
      "site/_content/tooling/minigame-film.html"),
     ("docs/tooling/gate-replay.md",
      "site/_content/tooling/gate-replay.html"),
+    ("docs/tooling/pixel-reasons.md",
+     "site/_content/tooling/pixel-reasons.html"),
     ("docs/tooling/ratchet-integrity.md",
      "site/_content/tooling/ratchet-integrity.html"),
     ("docs/tooling/capture-coverage.md",

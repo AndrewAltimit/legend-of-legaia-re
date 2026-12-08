@@ -567,6 +567,12 @@ start_gate 'retail-compare baseline lists' \
     '[pre-commit] a retail-compare baseline row sits in the wrong list for its scenario -- move it (values unchanged) or fix the scenario'"'"'s resident_patch (or LEGAIA_SKIP_PRECOMMIT=1 to bypass)' \
     scripts/ci/retail-compare.py --check-split
 
+# The register of reasons (which differing pixels have a known cause) against
+# itself and the two pixel ratchets. Committed files only, milliseconds.
+start_gate 'pixel reasons register' \
+    '[pre-commit] the register of pixel reasons does not add up -- see docs/tooling/pixel-reasons.md (or LEGAIA_SKIP_PRECOMMIT=1 to bypass)' \
+    scripts/ci/pixel-reasons.py --check-files
+
 # Shipped-bundle freshness (warn-only, and only when the commit could have
 # invalidated the bundle). site/wasm/ is untracked build output that CI rebuilds
 # at deploy, so a stale local bundle is not a repository defect and must not

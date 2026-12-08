@@ -1132,6 +1132,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/walk-film.html", "Field walk film", "tooling/walk-film", "tooling/walk-film.html"),
     ("tooling/minigame-film.html", "Minigame film", "tooling/minigame-film", "tooling/minigame-film.html"),
     ("tooling/gate-replay.html", "Gate replay", "tooling/gate-replay", "tooling/gate-replay.html"),
+    ("tooling/pixel-reasons.html", "Pixel reasons", "tooling/pixel-reasons", "tooling/pixel-reasons.html"),
     ("tooling/ratchet-integrity.html", "Ratchet integrity", "tooling/ratchet-integrity", "tooling/ratchet-integrity.html"),
     ("tooling/capture-coverage.html", "Capture coverage", "tooling/capture-coverage", "tooling/capture-coverage.html"),
     ("tooling/host-drift.html", "Host drift", "tooling/host-drift", "tooling/host-drift.html"),

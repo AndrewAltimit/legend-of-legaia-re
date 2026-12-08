@@ -338,6 +338,7 @@ mod tests {
                 within: 0.1,
                 exact: 2.0 / 7.0,
                 exact_step: 3.0 / 7.0,
+                moved: 1.0 / 7.0,
                 retail_luma: 81.632_577_357_687_45,
                 engine_luma: 83.973_537_890_611_55,
                 note: String::new(),

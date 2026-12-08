@@ -1,0 +1,12 @@
+# The register of pixel reasons: one row per cause that makes a still or a film frame
+# differ from retail's. What each row accounts for is measured by
+# `scripts/ci/pixel-reasons.py --claim ID` and kept in `pixel-reasons-baseline.json`;
+# a row nobody measured fails the check. See docs/tooling/pixel-reasons.md.
+#
+# [[cause]]
+# id = "a-short-name"
+# kind = "engine-gap"        # or test-setup, other-emulator, unrecoverable
+# method = "correct"         # or mask
+# what = "what differs, and why"
+# how = "the setting, seat or change that corrected it, or what the mask covers"
+# evidence = "what ties the pixels to the cause: an address, a packet, a docs section"

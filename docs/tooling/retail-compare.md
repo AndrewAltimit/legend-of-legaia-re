@@ -5196,6 +5196,13 @@ The report's table gives both scores per class and emulator. Read the two
 together: a high `step` under a low `exact` is colour arithmetic or a light
 level one unit off; a low `step` is texels or geometry out of place.
 
+`moved` divides the second: the pixels past one step whose retail colour stands
+on a neighbouring engine pixel. So a still's loss splits as a film's does, into
+colour arithmetic (`step - exact`), placement (`moved`) and the rest
+(`ImageScore::loss_split`), and the report's table sums the three in pixels. Which
+of those pixels has a known cause is kept in
+[the register of pixel reasons](pixel-reasons.md).
+
 A reading order for a low `exact`: the third panel of the side-by-side PNG. A
 difference along outlines is a vertex a pixel off, speckle inside one polygon is
 a texel or colour rule, a flat region is a level or a blend, a doubled figure is

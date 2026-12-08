@@ -297,6 +297,12 @@ jobs:
       - name: Retail-compare baseline lists
         run: python3 scripts/ci/retail-compare.py --check-split
 
+      # The register of reasons against itself and the two pixel ratchets: every
+      # cause measured, no pixel claimed twice, no loss the ratchets have moved
+      # past, the sets' shares what their rows add up to. Committed files only.
+      - name: Pixel reasons register
+        run: python3 scripts/ci/pixel-reasons.py --check-files
+
       # Unwaived provenance findings may not grow, and a waiver that matches no
       # finding may not linger. It reads the gitignored dump corpus and the
       # extracted images, so it reports SKIPPED here and has teeth in the hook
