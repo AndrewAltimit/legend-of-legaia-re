@@ -2928,3 +2928,12 @@ reason = "The battle span law's frame-end term is read off retail's own step-2 s
 changes = [
   ["films/gaza2_s81_kill/states/results_hold/gap", 0, 1],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The battle span law's frame-end term is read off retail's own step-2 spans (126c1bced, FRAME_END_HBLANKS 20 -> 6), so frames of 504..516 hblanks span two vsyncs and the battle run's fixed 900 page frames cover more game frames: the retail picture averages a draw-heavier stretch of the round (20274 -> 20400 draws), the enhanced one a lighter one (36229 -> 36140). No drawing code changes; the cast, town and world-map rows hold. The bundles carry the Gouraud line walk under both rules (0b1269daf, Deadly Rain and the fishing lines), the play page's 640x480 PSX logo stage and its PCSX-Redux quad walk (a35e9985b, b3aa9788d) and the field ripple's retail frame order (3287b3525), about 9 KB on the play bundle; the other 20 KB is earlier growth the baseline never took up (c9e3b81b2 builds 5662440)."
+changes = [
+  ["counts/browser/battle/retail/gl_draws_per_frame", 22.53, 22.67],
+  ["counts/bundle/gzip_bytes", 7804259, 7831619],
+  ["counts/bundle/play_gzip_bytes", 5642265, 5671590],
+]
