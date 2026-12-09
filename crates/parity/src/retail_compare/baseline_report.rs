@@ -94,6 +94,45 @@ impl SmokeFrame {
         })
     }
 
+    /// [`Self::measure`] for two frames of any sizes. Where the accuracy frame
+    /// is on another display than the frame (the boot logos draw on their own
+    /// 640x480 display in PSX mode only, on the 320-wide stage otherwise), it
+    /// is box-averaged down or sampled up to the frame's size first: the smoke
+    /// tier reads a black, flooded or missing picture, which survives the
+    /// resample, and never the layout.
+    pub fn measure_sized(
+        accuracy: &[u8],
+        (aw, ah): (usize, usize),
+        frame: &[u8],
+        (fw, fh): (usize, usize),
+    ) -> Option<Self> {
+        if (aw, ah) == (fw, fh) || (aw == 2 * fw && ah == fh) {
+            return Self::measure(accuracy, frame);
+        }
+        if aw == 0 || ah == 0 || fw == 0 || fh == 0 || accuracy.len() != aw * ah * 4 {
+            return None;
+        }
+        let mut scaled = Vec::with_capacity(fw * fh * 4);
+        for y in 0..fh {
+            let (y0, y1) = (y * ah / fh, ((y + 1) * ah / fh).max(y * ah / fh + 1));
+            for x in 0..fw {
+                let (x0, x1) = (x * aw / fw, ((x + 1) * aw / fw).max(x * aw / fw + 1));
+                let mut sum = [0u32; 4];
+                for yy in y0..y1 {
+                    for xx in x0..x1 {
+                        let p = &accuracy[(yy * aw + xx) * 4..][..4];
+                        for (s, v) in sum.iter_mut().zip(p) {
+                            *s += u32::from(*v);
+                        }
+                    }
+                }
+                let n = ((y1 - y0) * (x1 - x0)) as u32;
+                scaled.extend(sum.map(|s| (s / n) as u8));
+            }
+        }
+        Self::measure(&scaled, frame)
+    }
+
     /// What is broken about the frame, if anything.
     pub fn broken(&self) -> Option<String> {
         if self.big_change >= SMOKE_MAX_BIG_CHANGE {

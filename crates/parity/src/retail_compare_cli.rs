@@ -242,9 +242,11 @@ pub fn run(args: RetailCompareArgs) -> Result<()> {
             .context("--smoke-check needs --smoke-reference")?;
         let frame_of = |label: &str| -> Option<SmokeFrame> {
             let name = format!("{label}.png");
-            let accuracy = crate::retail_compare_image::engine_panel_rgba(&reference.join(&name))?;
-            let frame = crate::retail_compare_image::engine_panel_rgba(&out.join(&name))?;
-            SmokeFrame::measure(&accuracy, &frame)
+            let (accuracy, a_size) =
+                crate::retail_compare_image::engine_panel_rgba_sized(&reference.join(&name))?;
+            let (frame, f_size) =
+                crate::retail_compare_image::engine_panel_rgba_sized(&out.join(&name))?;
+            SmokeFrame::measure_sized(&accuracy, a_size, &frame, f_size)
         };
         let breaks = b.smoke_breaks(&reports, &frame_of);
         for r in &breaks {

@@ -1340,3 +1340,24 @@ fn a_retired_scroller_seeds_its_rect_from_the_state() {
     assert_eq!(rects[0].0, (504, 112, 8, 8));
     assert_eq!(rects[0].1[0], 0x1234);
 }
+
+/// The boot logos' PSX accuracy frame is on its own 640x480 display and the
+/// other modes' on the 320x224 stage: the smoke tier resamples rather than
+/// reading the pair as missing, and still reads a black frame as broken.
+#[test]
+fn smoke_frames_on_other_displays_are_resampled() {
+    let (aw, ah, fw, fh) = (16usize, 12usize, 8usize, 5usize);
+    let grey = |v: u8, n: usize| [v, v, v, 255].repeat(n);
+    let same =
+        SmokeFrame::measure_sized(&grey(90, aw * ah), (aw, ah), &grey(90, fw * fh), (fw, fh))
+            .unwrap();
+    assert_eq!(same.luma_shift, 0.0);
+    assert!(same.broken().is_none());
+    let black =
+        SmokeFrame::measure_sized(&grey(120, aw * ah), (aw, ah), &grey(0, fw * fh), (fw, fh))
+            .unwrap();
+    assert!(black.broken().is_some(), "{black:?}");
+    assert!(
+        SmokeFrame::measure_sized(&grey(0, 3), (aw, ah), &grey(0, fw * fh), (fw, fh)).is_none()
+    );
+}
