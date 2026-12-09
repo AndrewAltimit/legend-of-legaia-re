@@ -1744,12 +1744,14 @@ impl RetailObs {
 }
 
 /// The displayed frame. A minigame state may be in the slot machine's
-/// 640-wide mode ([`Frame::from_vram_display_hires`]); every other class
-/// keeps the 320-wide reader, so no state outside the minigames gains a
-/// frame it was not scored on.
+/// 640-wide mode ([`Frame::from_vram_display_hires`]), and the boot logo
+/// pass runs a 640x480 one; every other class keeps the 320-wide reader, so
+/// no other state gains a frame it was not scored on.
 fn display_frame(ram: &[u8], vram: &[u8], rect: (u32, u32, u32, u32)) -> Option<Frame> {
     let mode = game_anchors::game_mode(ram);
-    if mode == 0x19 {
+    // The minigames (the slot machine's 640-wide mode) and the boot logo
+    // pass (`0x11`, its 640x480 interlaced display).
+    if mode == 0x19 || mode == super::LOGOS_MODE {
         Frame::from_vram_display_hires(vram, rect)
     } else if matches!(mode, 0x1A | 0x1B)
         && super::movie_run::RetailMovie::from_ram(ram).is_24bit(ram)
