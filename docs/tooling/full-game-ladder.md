@@ -586,7 +586,12 @@ to Nivora set four rules the continuous hand plays by:
   footprint; the centre test walks into the seat beside it). `balden`'s prop
   at (12912, 11336) stands in a nook walled west and north and closed by a
   ledge to the south, its box fills (101, 88), and the pad hand examines it
-  leaning west from (102, 88). A stone whose walls are all clear already is left alone: it would only arm
+  leaning west from (102, 88). A gate stone that every seat the walk reaches
+  was leaned on from without reaching it waits as well: under the players'
+  footprint those seats face it through a wall (`korb3`'s ring stones stand
+  in the ring corridor, and the hall's seats face them through the inner
+  wall's diagonal runs), and a placement there pressed the stone through the
+  wall. A stone whose walls are all clear already is left alone: it would only arm
   the band on the near side, which walls the gate up in front of a party
   walking through. A walk that a prop's box holds a few units off the
   corridor's centre line, where the tile's centre is clear, steps back onto
@@ -1083,7 +1088,7 @@ cargo test -p legaia-engine-shell --profile release-test \
 | `LEGAIA_FGL_RNG_SEED=<u32>` | Re-seeds the world rand stream once a pad segment is seeded, dealing it another hand. Part C takes it at its New Game (or the checkpoint it resumes) and mixes it into each wipe reload, and asserts the baseline's `[continuous_seeds]` row `seed_<n>` when it has one (see [the seed set](#the-seed-set)). |
 | `LEGAIA_FGL_SEATED_RNG_SEED=<u32>` | The same for the seated pass - how a seated boss fight is checked across streams. |
 | `LEGAIA_FGL_PIN_RETAIL=1` | Pins every fidelity toggle to retail's value (`WorldToggles::pin_retail`) in each session the ladder opens, so both parts measure the retail-faithful mode. The gameplay difference from the defaults is the ledge-hop landing guard, off; the rest is presentation. |
-| `LEGAIA_FGL_EDGE_PROBES=1` | Arms the three-probe wall footprint both play hosts walk with. Off, the hand's step tests its centre alone ([the hand's wall test](#the-hands-wall-test)); on, part B clears every segment and part C's default deal stalls in `chitei2` on the way to `jette_fortress_late`, so it is a probe and not the measured configuration. |
+| `LEGAIA_FGL_EDGE_PROBES=0` | Tests the hand's step at the player's centre alone instead of the three-probe wall footprint both play hosts walk with, which is the default ([the hand's wall test](#the-hands-wall-test)). The centre test can walk a line no player can, so a run with it is a probe and not the measured configuration. |
 | `LEGAIA_FGL_SOLID_NPCS=0` | Disarms `npcs.solid` in each session the ladder opens, so the pad tier walks through NPC bodies. The default arms it, as both play hosts do ([solid NPCs](#solid-npcs)); a run with it off is a probe and no longer the measured configuration. |
 | `LEGAIA_FGL_CONTINUOUS_FROM=<id>` | Starts part C at that milestone, seeded once from its retail anchor and never again, and does not assert the baseline. A probe for a later stretch's carried state; the party it sets out with is retail's, so it is not the continuous score. |
 | `LEGAIA_FGL_CHECKPOINT_DIR=<dir>` | Part C keeps the engine's own save at each milestone it reaches in that directory (`<id>.lgsf`, naming its scene in the resume trailer, so `legaia-engine`'s `--resume-save` lands there without `--scene`; the rand stream and learned exchange rate beside it). The saves hold disc-derived state: keep the directory under `target/`. |
@@ -2613,22 +2618,22 @@ The other three were the hand's own, and the bodies only showed them:
   on the walk on retail.
 <a id="the-hands-wall-test"></a>
 
-- The hand's step tests walls at the player's centre, where a player's step
-  tests three points 47 or 48 units ahead
-  ([wall probes](../subsystems/field-locomotion.md#wall-probes)), so the hand
-  can walk a line no player can: one let it ride `station`'s lift while the
+- The hand's step tests walls with the players' footprint, three points 47
+  or 48 units ahead ([wall probes](../subsystems/field-locomotion.md#wall-probes)).
+  `LEGAIA_FGL_EDGE_PROBES=0` tests the player's centre alone, and that walk
+  can take a line no player can: one let it ride `station`'s lift while the
   story holds it shut
-  ([the case](../subsystems/field-locomotion.md#a-wall-that-is-the-only-gate)).
-  `LEGAIA_FGL_EDGE_PROBES=1` arms the players' footprint. Under it part B
-  clears every segment, and part C's default deal reaches `jette_fortress`
-  and stalls in `chitei2`: the transporter car and the switch room's band
-  leave `P2[11]` waiting on reach beats the car keeps undoing, and `0x470`
-  is never set. Its shortcut tally also rises against the centre test's
-  row, mostly at `korb3`'s ring stones, which the centre test examined
-  through the inner wall's corners. The footprint stops the player short of
-  where a centre test would, and under it the hand reads the walk that way
-  (under the centre test the walk crosses the wall rows these readings rest
-  on, and the hand reads it as before):
+  ([the case](../subsystems/field-locomotion.md#a-wall-that-is-the-only-gate)),
+  and it examined `korb3`'s ring stones through the corners of the inner
+  wall. The footprint stops the player short of where a centre test would,
+  and under it the hand reads the walk that way (under the centre test the
+  walk crosses the wall rows these readings rest on, and the hand reads it
+  as before):
+  - A beat whose record clears a reach flag the world holds, and raises none
+    still missing, is not played: `chitei2`'s junction bands are a pair,
+    P2[3] raising `0x3C8` and P2[2] clearing it, and a beats pass that walked
+    P2[2] again for its other flags took `0x3C8` back, so P2[11] (`0x470`)
+    waited on P2[3] round after round.
   - The planner tests a lattice step's footprint at every point of the step,
     not at the cell centre. A step the footprint stops short of the next
     centre costs more, and one that leaves the player on another tile than
