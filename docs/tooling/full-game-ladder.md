@@ -579,8 +579,13 @@ to Nivora set four rules the continuous hand plays by:
   for a round in which an opened gate leads to it. Other props are examined
   from any side, as the segmented passes do. A seat beside the tile the
   prop's centre lies on counts too, walked up to until the facing probe
-  reaches it (`korb3` P0[3] is examined from the corridor at (47, 31)). A
-  stone whose walls are all clear already is left alone: it would only arm
+  reaches it (`korb3` P0[3] is examined from the corridor at (47, 31)), and
+  after every other seat so does a tile two out on each axis: an object's
+  box (`0x50` either side of its footprint centre) can fill the seat beside
+  it, and the probe still reaches it from the tile beyond. `balden`'s prop
+  at (12912, 11336) stands in a nook walled west and north and closed by a
+  ledge to the south, its box fills (101, 88), and the pad hand examines it
+  leaning west from (102, 88). A stone whose walls are all clear already is left alone: it would only arm
   the band on the near side, which walls the gate up in front of a party
   walking through. A walk that a prop's box holds a few units off the
   corridor's centre line, where the tile's centre is clear, steps back onto
