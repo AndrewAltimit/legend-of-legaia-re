@@ -1157,6 +1157,16 @@ impl RetailObs {
                 .and_then(|v| v.trim().parse::<i32>().ok())
                 .unwrap_or(DISPLAY_LAG_FRAMES);
             self.scroll_rects = retail_scroll_rects_lagged(ram, v, lag);
+            // `LEGAIA_RC_RETIRED_SCROLLS=1` (the cast-sequence driver): the
+            // rects the state's fight scrolled with parts it has since
+            // retired, as its VRAM holds them ([`retail_retired_scroll_rects`]).
+            if std::env::var_os("LEGAIA_RC_RETIRED_SCROLLS").is_some() {
+                for r in retail_retired_scroll_rects(ram, v) {
+                    if !self.scroll_rects.iter().any(|(q, _)| *q == r.0) {
+                        self.scroll_rects.push(r);
+                    }
+                }
+            }
             self.cue_clut_source = retail_cue_clut_source(v);
             return;
         }

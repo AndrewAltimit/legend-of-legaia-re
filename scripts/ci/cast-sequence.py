@@ -367,7 +367,10 @@ def child_cmd(a, out: Path) -> Path | None:
     # The scroller rects the child lands on its first pass, which rolls them:
     # taken back to the table the GPU drew from the state, one frame, not to
     # its displayed frame, two (`retail_scroll_rects_lagged`).
-    env = dict(os.environ, LEGAIA_RC_CHILD_LOG="1", RUST_LOG="error", LEGAIA_RC_SCROLL_LAG="1")
+    # The rects the state's fight scrolled with parts since retired, which the
+    # replay's fresh fight never runs (`retail_retired_scroll_rects`).
+    env = dict(os.environ, LEGAIA_RC_CHILD_LOG="1", RUST_LOG="error", LEGAIA_RC_SCROLL_LAG="1",
+               LEGAIA_RC_RETIRED_SCROLLS="1")
     if pin:
         # The film's own stream, tried ahead of the search list
         # (`LEGAIA_RC_PIN_SEED`, retail-compare's pin): the first stream that

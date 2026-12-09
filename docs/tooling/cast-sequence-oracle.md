@@ -132,6 +132,19 @@ frame Cort inside it: `chitei2_cort_pre_mystic_circle__B7` reads `.893` to `.996
 Doomsday's flame-streak backdrop (`cort_evolved_card_pre_doomsday__B6`) `.941` to `.952`;
 no other film moves. A harness seat.
 
+A scroller the state's fight has retired leaves its rows rolled, and no live part carries
+them. Rogue's element change (PROT 0964) seats one over the 4-bit page `(504, 112, 8, 128)`
+(op `0x1E`, period `0`, `dy 4`), and the Rogue Wind and Rogue Thunder states hold that page four
+rows on from what the disc loads, under the full-screen layer both casts draw from it: drawn
+by `ot-soft`, retail's own packets give retail's frame with the state's VRAM and the engine's
+with the engine's. The part's node is back on the pool's free stack (`0x8007C348`, top index
+`+0x00`, slots from `+0x28`) and still holds its rect at `+0xD0`, so the seed takes every free
+slot's part-tick rect off the display buffers (`x >= 320`, at least `8 x 8`, no live part's)
+with the texels the state holds there (`retail_retired_scroll_rects`,
+`LEGAIA_RC_RETIRED_SCROLLS=1`): Rogue Wind reads `.896` to `.993`, Rogue Thunder `.888` to
+`.951`, Genocidal Cannon `.9736` to `.9734` with no frame changed from identical, and the forty
+other films whose states carry a seeded rect do not move. A harness seat.
+
 The driver builds `legaia-engine` with `engine-shell`'s `oracles` feature:
 `cast-sequence-score` and the recorder's frame shots exist only in that build,
 and a binary built without it writes `meta.csv` but no `e_<tick>.png`.

@@ -1302,3 +1302,41 @@ fn the_pixel_ratchet_sees_what_the_block_score_cannot() {
     patched.resident_patch = Some("party swap".into());
     assert!(Baseline::from_reports(&[patched]).pixels.is_empty());
 }
+
+/// A scroller part back on the pool's free stack seeds its rect with the
+/// state's texels; one off the texture pages, or a live part's, does not.
+#[test]
+fn a_retired_scroller_seeds_its_rect_from_the_state() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let put32 = |ram: &mut Vec<u8>, a: u32, v: u32| {
+        let o = (a - 0x8000_0000) as usize;
+        ram[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    };
+    let put16 = |ram: &mut Vec<u8>, a: u32, v: u16| {
+        let o = (a - 0x8000_0000) as usize;
+        ram[o..o + 2].copy_from_slice(&v.to_le_bytes());
+    };
+    // Two free slots: a retired scroller over (504, 112, 8, 8) and one whose
+    // stale words name the display buffer.
+    put32(&mut ram, 0x8007_C348, 1);
+    for (i, (n, rect)) in [
+        (0x8008_1000u32, [504u16, 112, 8, 8]),
+        (0x8008_2000, [0, 2, 65, 8]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        put32(&mut ram, 0x8007_C348 + 0x28 + 4 * i as u32, n);
+        put32(&mut ram, n + 0x0C, 0x8002_1DF4);
+        for (k, v) in rect.into_iter().enumerate() {
+            put16(&mut ram, n + 0xD0 + 2 * k as u32, v);
+        }
+    }
+    let mut vram = vec![0u8; 1024 * 512 * 2];
+    let o = (112 * 1024 + 504) * 2;
+    vram[o..o + 2].copy_from_slice(&0x1234u16.to_le_bytes());
+    let rects = retail_retired_scroll_rects(&ram, &vram);
+    assert_eq!(rects.len(), 1);
+    assert_eq!(rects[0].0, (504, 112, 8, 8));
+    assert_eq!(rects[0].1[0], 0x1234);
+}

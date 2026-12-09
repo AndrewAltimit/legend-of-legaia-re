@@ -44,14 +44,6 @@ how = "A computed region on the 640-wide display: the pixels the state's own ord
 evidence = "ot-soft reproduces the reels still to the pixel. Each of the 15 differing pixels of the three slot stills (the same 15 on each) is owned by packet 25 or 30 and lies on the pixel column left of the v1-v2 diagonal; each differs by one 5-bit step, retail's from the half the emulator's walk paints last. The console's split is not captured in the corpus."
 
 [[cause]]
-id = "rogue-element-texture-history"
-kind = "test-setup"
-method = "correct"
-what = "Rogue's element-change casts (PROT 0964: Rogue Wind, Rogue Thunder) draw a full-screen additive POLY_GT4 layer (tpage 0x27, CLUT 0x770B) from the 4-bit texture at (504, 112, 8, 128). The two pre-cast states hold that texture rolled four rows up from what the disc loads: a mode-4 scroller of an earlier element change in the same fight (op 0x1E, period 0, dy 4, at 0x801F94FC in PROT 0964's image) rolled it and has since retired, so no live part carries it and the replay's fresh fight never rolls it. Every pixel the layer covers takes another texel row than retail's."
-how = "Seed the state's own texels of rect (504, 112, 8, 128) at the cast film's landing: the film-strict gate run with --engine-env LEGAIA_SEAT_VRAM_RECTS=FILE (that rect read off the library state's VRAM, sstate_vram.py), LEGAIA_SEAT_VRAM_RECTS_UNTIL_STATE=10 and LEGAIA_SEAT_VRAM_RECTS_UNTIL_ACTION=1."
-evidence = "ot-soft over rugi_rogue_pre_rogue_wind's recording state at vsync 668 (record 1) reproduces retail's frame 674 to the pixel with the state's VRAM, and the engine's frame (tick 1040) to all but 3075 pixels with the engine's VRAM in its place, so the loss is texels, not the blend or dither arithmetic. Of the VRAM's texture blocks only (448, 64..255) moves the draw toward retail; the rect there equals the engine's rolled four rows on, in both states' library images and unchanged through the cast (states 664, 668, 672). The retired node 0x80081BBC still holds the rect at +0xD0 with +0x5A = 2."
-
-[[cause]]
 id = "zora-typhoon-swirl-corners"
 kind = "engine-gap"
 method = "mask"

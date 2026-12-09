@@ -325,6 +325,69 @@ pub fn retail_scroll_rects_lagged(ram: &[u8], vram: &[u8], lag: i32) -> Vec<Seed
     out
 }
 
+/// The actor pool's control block: the free stack's top index at `+0x00`,
+/// the stack of free slot pointers from `+0x28`
+/// (`docs/subsystems/field-ambient-fx.md`, the pool's control block).
+const POOL_BLOCK: u32 = 0x8007_C348;
+/// Slots on the pool's free stack.
+const POOL_SLOTS: i32 = 143;
+
+/// The rects of the mode-4 scrollers a state's fight has retired, with the
+/// texels its VRAM holds there: a `FUN_80021DF4` part back on the pool's free
+/// stack still holds its rect at `+0xD0..+0xD6`, and the rows it rolled
+/// stay rolled. A replay's fresh fight never ran the cast that seated it:
+/// Rogue's element change (PROT 0964, op `0x1E` with `dy 4` over
+/// `(504, 112, 8, 128)`) leaves the layer its later casts draw four rows on.
+///
+/// Only a rect off the display buffers (`x >= 320`) at least `8 x 8`, and no
+/// rect a live part holds, counts: a free slot's `+0xD0` words are whatever
+/// its last owner left, a rect for a scroller only.
+pub fn retail_retired_scroll_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
+    if vram.len() != 1024 * 512 * 2 {
+        return Vec::new();
+    }
+    let live: Vec<u32> = crate::retail_compare_script::actor_nodes(ram);
+    let top = game_anchors::u32_at(ram, POOL_BLOCK) as i32;
+    if !(0..POOL_SLOTS).contains(&top) {
+        return Vec::new();
+    }
+    let mut out: Vec<SeededVramRect> = Vec::new();
+    for i in 0..=top as u32 {
+        let n = game_anchors::u32_at(ram, POOL_BLOCK + 0x28 + 4 * i);
+        if !(0x8000_0000..0x8020_0000).contains(&n)
+            || live.contains(&n)
+            || game_anchors::u32_at(ram, n + 0x0C) != PART_TICK
+        {
+            continue;
+        }
+        let rect = (
+            game_anchors::u16_at(ram, n + 0xD0),
+            game_anchors::u16_at(ram, n + 0xD2),
+            game_anchors::u16_at(ram, n + 0xD4),
+            game_anchors::u16_at(ram, n + 0xD6),
+        );
+        let (x, y, w, h) = rect;
+        if x < 320
+            || w < 8
+            || h < 8
+            || u32::from(x) + u32::from(w) > 1024
+            || u32::from(y) + u32::from(h) > 512
+            || out.iter().any(|(r, _)| *r == rect)
+        {
+            continue;
+        }
+        let texels = (0..h)
+            .flat_map(|row| (0..w).map(move |col| (row, col)))
+            .map(|(row, col)| {
+                let o = ((usize::from(y + row) * 1024) + usize::from(x + col)) * 2;
+                u16::from_le_bytes([vram[o], vram[o + 1]])
+            })
+            .collect();
+        out.push((rect, texels));
+    }
+    out
+}
+
 /// Every live flipbook's target rects as the displayed frame sampled them: a
 /// `FUN_80021DF4` part idling in a never-retiring loop of `MoveImage` copies
 /// (op `0x40 sx sy w h dx dy`) and waits (`0x09 v`) alone.
