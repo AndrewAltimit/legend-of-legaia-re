@@ -434,7 +434,9 @@ url = "tooling/translation-workbench.html"
 viewport = [1280, 900]
 disc = "#wb-file"
 steps = [{ waitForSel = "#wb-main" }, { wait = 2000 }, { select = ["#wb-shipped", "fr"] }, { wait = 5000 }, { scrollTo = "#editor" }, { wait = 1000 }]
-clip = [340, 56, 930, 844]
+# Only the top of the line list: two or three item names beside the
+# editor, enough to show the layout without carrying the game's text.
+clip = [340, 56, 930, 360]
 width = 930
 
 [[guide]]
