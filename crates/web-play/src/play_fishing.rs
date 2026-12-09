@@ -111,6 +111,7 @@ impl LegaiaRuntime {
         &mut self,
     ) -> Vec<legaia_render_kernels::screen_prim::ScreenPrim> {
         let centre = self.field_camera_centre();
+        let psx = self.page_toggles.psx_render;
         let catch_line = self
             .minigame_ui
             .fishing_surface
@@ -124,6 +125,7 @@ impl LegaiaRuntime {
             camera,
             centre,
             catch_line,
+            legaia_engine_screens::screen_layers::line_walk(psx),
         )
     }
 

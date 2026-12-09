@@ -93,6 +93,7 @@ impl PlayWindowApp {
             &self.session.camera,
             center,
             catch_line,
+            legaia_engine_screens::screen_layers::line_walk(self.psx_render),
         )
     }
 }

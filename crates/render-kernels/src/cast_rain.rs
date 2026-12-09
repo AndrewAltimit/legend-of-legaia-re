@@ -56,6 +56,9 @@
 //!   `SX` or `SY` passes.
 //! - The streaks draw after the scene, depth-tested at the entry retail links
 //!   them at. Additive blending is order-free among the streaks themselves.
+//! - PSX mode draws each streak as the pixels the GPU's line walk lights
+//!   ([`crate::gpu_line::shaded_line_run_quads`]); the clean stage draws a
+//!   one-pixel Gouraud quad along it.
 
 use crate::gte::{GteMat3, GteVec3, ScreenXY, gte_divide, gte_persp_term, psx_cos, psx_sin};
 use crate::screen_prim::{CornerDepth, ScreenPrim, line_quad};
@@ -317,7 +320,37 @@ impl DeadlyRain {
 /// entry retail links it at: `depth / 2`, the line's mean `SZ`, which
 /// `link_depth` maps to the hosts' shared projection's depth. A streak behind
 /// the creature stays behind it.
-pub fn rain_line_prims(lines: &[RainLine], link_depth: impl Fn(f32) -> f32) -> Vec<ScreenPrim> {
+///
+/// `walk` is the GPU line walk PSX mode draws each streak with
+/// ([`crate::gpu_line`]): the pixels the `LINE_G2` packet lights, each run
+/// of a row and colour one quad. `None` (the clean stage) draws each as the
+/// prim set's line kind, a one-pixel Gouraud quad along the line.
+pub fn rain_line_prims(
+    lines: &[RainLine],
+    link_depth: impl Fn(f32) -> f32,
+    walk: Option<crate::gpu_line::LineRule>,
+) -> Vec<ScreenPrim> {
+    if let Some(rule) = walk {
+        return lines
+            .iter()
+            .flat_map(|l| {
+                let depth = Some(CornerDepth::new([link_depth((l.depth / 2) as f32); 4]));
+                crate::gpu_line::shaded_line_run_quads(
+                    ((i32::from(l.head.0), i32::from(l.head.1)), l.rgb),
+                    ((i32::from(l.tail.0), i32::from(l.tail.1)), [0; 3]),
+                    rule,
+                    true,
+                    RAIN_ABR_MODE,
+                    RAIN_OT,
+                )
+                .into_iter()
+                .map(move |mut q| {
+                    q.depth = depth;
+                    ScreenPrim::Flat(q)
+                })
+            })
+            .collect();
+    }
     lines
         .iter()
         .filter_map(|l| {
@@ -451,7 +484,7 @@ mod tests {
             rgb: [0x40, 0x40, 0x40],
             depth: 0x1000,
         };
-        let p = rain_line_prims(&[line], |sz| sz / 65536.0);
+        let p = rain_line_prims(&[line], |sz| sz / 65536.0, None);
         let ScreenPrim::Flat(q) = p[0] else {
             panic!("flat")
         };
@@ -463,5 +496,32 @@ mod tests {
         // Linked at the two ends' mean `SZ`.
         let d = q.depth.expect("tested against the scene").get();
         assert_eq!(d, [2048.0 / 65536.0; 4]);
+    }
+
+    /// In PSX mode a streak is the pixels the GPU's walk lights, head to
+    /// tail, one quad a run of a row and colour, each at the streak's link.
+    #[test]
+    fn psx_streaks_are_the_gpus_line() {
+        use crate::gpu_line::{LineRule, shaded_line_pixels};
+        let line = RainLine {
+            head: (100, 100),
+            tail: (90, 60),
+            rgb: [0x40, 0x40, 0x40],
+            depth: 0x1000,
+        };
+        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+            let p = rain_line_prims(&[line], |sz| sz / 65536.0, Some(rule));
+            let px = shaded_line_pixels((100, 100), (90, 60), [0x40; 3], [0; 3], rule);
+            let mut lit = 0;
+            for prim in &p {
+                let ScreenPrim::Flat(q) = prim else {
+                    panic!("flat")
+                };
+                assert!(q.semi_transparent && q.abr_mode == RAIN_ABR_MODE);
+                assert_eq!(q.depth.unwrap().get(), [2048.0 / 65536.0; 4]);
+                lit += i32::from(q.xy[1].0 - q.xy[0].0);
+            }
+            assert_eq!(lit as usize, px.len(), "{rule:?}");
+        }
     }
 }

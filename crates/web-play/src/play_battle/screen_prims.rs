@@ -106,6 +106,9 @@ impl LegaiaRuntime {
             // moves after the tick that builds these.
             cast_curtain: 0.0,
             display_w: self.screen_display_w(),
+            line_walk: legaia_engine_screens::screen_layers::line_walk(
+                self.page_toggles.psx_render,
+            ),
         };
         // A battle frame's depth-tested screen primitives (the linked trail
         // and streak, the cast ribbons) carry the battle view-projection's
