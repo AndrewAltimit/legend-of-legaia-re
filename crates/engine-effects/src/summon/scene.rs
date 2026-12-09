@@ -236,7 +236,11 @@ impl SummonScene {
         let mut seated = Vec::new();
         for i in 0..self.parts.len() {
             if self.seat_part(i, host) {
-                self.tick_part(i, host, self.last_frame_delta);
+                // A part seated behind the walk keeps its mark for the walk's
+                // own tick ([`Self::tick`]) to clear.
+                if !self.parts[i].after_walk {
+                    self.tick_part(i, host, self.last_frame_delta);
+                }
                 seated.push(i);
             }
         }
@@ -340,6 +344,9 @@ impl SummonScene {
             let seated_behind = seated && self.parts[i].state.hook_called;
             self.parts[i].state.walk_successor = behind || seated_behind;
             self.parts[i].walk_reached = false;
+            if std::mem::take(&mut self.parts[i].after_walk) {
+                continue;
+            }
             self.tick_part(i, host, frame_delta);
         }
     }
@@ -799,6 +806,7 @@ fn seed_part(p: &SummonPart, record_bytes: &[u8], origin: [i16; 3]) -> Option<Su
         seat_halve_speed: false,
         halted_walks: 0,
         walk_reached: false,
+        after_walk: false,
     })
 }
 
