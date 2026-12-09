@@ -23,10 +23,7 @@ pub(super) fn build_quad(
     pipes: &mut Pipes,
     view_format: wgpu::TextureFormat,
 ) -> QuadParts {
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia textured quad shader"),
-        source: wgpu::ShaderSource::Wgsl(SHADER_SRC.into()),
-    });
+    let shader = pipes.module("legaia textured quad shader", SHADER_SRC);
 
     let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("texture bgl"),

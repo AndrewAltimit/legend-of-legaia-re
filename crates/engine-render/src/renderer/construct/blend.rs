@@ -18,7 +18,7 @@ fn blend_pipeline(
     view_format: wgpu::TextureFormat,
     label: &'static str,
     layout: &wgpu::PipelineLayout,
-    module: &wgpu::ShaderModule,
+    module: &Module,
     vertex_layout: &wgpu::VertexBufferLayout<'static>,
     mode: u8,
 ) -> Pipe {
@@ -70,7 +70,7 @@ pub(super) fn blend_pipelines(
     view_format: wgpu::TextureFormat,
     label: &'static str,
     layout: &wgpu::PipelineLayout,
-    module: &wgpu::ShaderModule,
+    module: &Module,
     vertex_layout: &wgpu::VertexBufferLayout<'static>,
 ) -> [Pipe; 4] {
     std::array::from_fn(|m| {

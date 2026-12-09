@@ -20,10 +20,7 @@ pub(super) fn build_flat_mesh(
     width: u32,
     height: u32,
 ) -> FlatMeshParts {
-    let mesh_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia mesh shader"),
-        source: wgpu::ShaderSource::Wgsl(compose_psx_shader(MESH_SHADER_SRC).into()),
-    });
+    let mesh_shader = pipes.module("legaia mesh shader", compose_psx_shader(MESH_SHADER_SRC));
     let (mesh_uniforms_bgl, mesh_uniforms_buf, mesh_uniforms_bg) = make_uniform_bind_group(
         device,
         "mesh uniforms",
@@ -118,10 +115,10 @@ pub(super) fn build_textured_mesh(
     bind_group_layout: &wgpu::BindGroupLayout,
     pipes: &mut Pipes,
 ) -> Pipe {
-    let textured_mesh_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia textured mesh shader"),
-        source: wgpu::ShaderSource::Wgsl(compose_psx_shader(TEXTURED_MESH_SHADER_SRC).into()),
-    });
+    let textured_mesh_shader = pipes.module(
+        "legaia textured mesh shader",
+        compose_psx_shader(TEXTURED_MESH_SHADER_SRC),
+    );
     let textured_mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia textured mesh pipeline layout"),
         bind_group_layouts: &[Some(mesh_uniforms_bgl), Some(bind_group_layout)],
@@ -263,7 +260,7 @@ pub(in crate::renderer) fn vram_vertex_layout(
 pub(super) struct VramMeshParts {
     /// The whole-VRAM texture layout.
     pub(super) bgl: wgpu::BindGroupLayout,
-    pub(super) shader: wgpu::ShaderModule,
+    pub(super) shader: Module,
     pub(super) layout: wgpu::PipelineLayout,
     pub(super) pipeline: Pipe,
 }
@@ -292,10 +289,10 @@ pub(super) fn build_vram_mesh(
             count: None,
         }],
     });
-    let vram_mesh_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia vram mesh shader"),
-        source: wgpu::ShaderSource::Wgsl(compose_psx_shader(VRAM_MESH_SHADER_SRC).into()),
-    });
+    let vram_mesh_shader = pipes.module(
+        "legaia vram mesh shader",
+        compose_psx_shader(VRAM_MESH_SHADER_SRC),
+    );
     let vram_mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia vram mesh pipeline layout"),
         bind_group_layouts: &[Some(mesh_uniforms_bgl), Some(&vram_bgl)],
@@ -356,7 +353,7 @@ pub(super) fn build_vram_mesh(
 /// The wireframe pipeline and its shader, which the scene wireframe pipeline
 /// shares.
 pub(super) struct LinesParts {
-    pub(super) shader: wgpu::ShaderModule,
+    pub(super) shader: Module,
     pub(super) pipeline: Pipe,
 }
 
@@ -369,10 +366,7 @@ pub(super) fn build_wireframe(
     mesh_uniforms_bgl: &wgpu::BindGroupLayout,
     pipes: &mut Pipes,
 ) -> LinesParts {
-    let lines_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia lines shader"),
-        source: wgpu::ShaderSource::Wgsl(LINES_SHADER_SRC.into()),
-    });
+    let lines_shader = pipes.module("legaia lines shader", LINES_SHADER_SRC);
     let lines_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia lines pipeline layout"),
         bind_group_layouts: &[Some(mesh_uniforms_bgl)],

@@ -68,7 +68,7 @@ pub(super) fn build_scene_uniforms(device: &wgpu::Device) -> SceneUniformParts {
 /// The scene VRAM-mesh pipeline, with the pieces its blend pipelines build
 /// on.
 pub(super) struct SceneVramParts {
-    pub(super) shader: wgpu::ShaderModule,
+    pub(super) shader: Module,
     pub(super) layout: wgpu::PipelineLayout,
     pub(super) pipeline: Pipe,
 }
@@ -85,10 +85,10 @@ pub(super) fn build_scene_vram_mesh(
     vertex_layout: &wgpu::VertexBufferLayout<'static>,
     pipes: &mut Pipes,
 ) -> SceneVramParts {
-    let scene_vram_mesh_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia scene vram mesh shader"),
-        source: wgpu::ShaderSource::Wgsl(compose_scene_lit_shader(VRAM_MESH_SHADER_SRC).into()),
-    });
+    let scene_vram_mesh_shader = pipes.module(
+        "legaia scene vram mesh shader",
+        compose_scene_lit_shader(VRAM_MESH_SHADER_SRC),
+    );
 
     let scene_vram_mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia scene vram mesh pipeline layout"),
@@ -160,7 +160,7 @@ pub(super) fn build_scene_wireframe(
     device: &wgpu::Device,
     view_format: wgpu::TextureFormat,
     scene_uniforms_bgl: &wgpu::BindGroupLayout,
-    lines_shader: &wgpu::ShaderModule,
+    lines_shader: &Module,
     pipes: &mut Pipes,
 ) -> Pipe {
     let scene_lines_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -245,10 +245,10 @@ pub(super) fn build_scene_color_mesh(
     scene_lights_bgl: &wgpu::BindGroupLayout,
     pipes: &mut Pipes,
 ) -> ColorMeshParts {
-    let color_mesh_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia color mesh shader"),
-        source: wgpu::ShaderSource::Wgsl(compose_scene_lit_shader(COLOR_MESH_SHADER_SRC).into()),
-    });
+    let color_mesh_shader = pipes.module(
+        "legaia color mesh shader",
+        compose_scene_lit_shader(COLOR_MESH_SHADER_SRC),
+    );
     let scene_color_mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia scene color mesh pipeline layout"),
         bind_group_layouts: &[

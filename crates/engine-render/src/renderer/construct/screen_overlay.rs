@@ -30,10 +30,8 @@ pub(super) fn build_screen_overlay(
     vram_bgl: &wgpu::BindGroupLayout,
     pipes: &mut Pipes,
 ) -> ScreenOverlayParts {
-    let screen_overlay_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia screen overlay shader"),
-        source: wgpu::ShaderSource::Wgsl(screen_overlay_shader_src().into()),
-    });
+    let screen_overlay_shader =
+        pipes.module("legaia screen overlay shader", screen_overlay_shader_src());
     let screen_overlay_pipeline_layout =
         device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("legaia screen overlay pipeline layout"),

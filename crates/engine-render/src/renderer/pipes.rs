@@ -48,6 +48,22 @@ impl Pipe {
     }
 }
 
+type BuildModule = Box<dyn FnOnce() -> wgpu::ShaderModule + Send>;
+
+/// A shader module parsed and validated on first use: by the first pipeline
+/// built from it, on whichever thread builds that. Creating every module up
+/// front cost the launcher half a second under an emulator's translated CPU,
+/// for the one text shader it draws with.
+#[derive(Clone)]
+pub(crate) struct Module(Arc<LazyLock<wgpu::ShaderModule, BuildModule>>);
+
+impl Deref for Module {
+    type Target = wgpu::ShaderModule;
+    fn deref(&self) -> &wgpu::ShaderModule {
+        LazyLock::force(&self.0)
+    }
+}
+
 /// Which frames need a pipeline: the warm-up builds the tiers in order, and
 /// a host can wait for one tier ([`crate::Renderer::pipelines_built_for`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -155,6 +171,24 @@ impl Pipes {
             declared: Vec::new(),
             tier: PipelineTier::Scene,
         }
+    }
+
+    /// Declare a WGSL shader module, created when a pipeline first needs it.
+    pub(crate) fn module(&self, label: &'static str, source: impl Into<String>) -> Module {
+        let device = self.device.clone();
+        let source: String = source.into();
+        Module(Arc::new(LazyLock::new(Box::new(move || {
+            let t = Instant::now();
+            let m = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(label),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            log::debug!(
+                "shader module {label}: {:.1} ms",
+                t.elapsed().as_secs_f64() * 1e3
+            );
+            m
+        }))))
     }
 
     /// The tier the pipelines declared from here on belong to.

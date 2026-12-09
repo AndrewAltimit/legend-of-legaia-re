@@ -177,10 +177,7 @@ pub(super) fn build_shadow_pass(
             }),
         }],
     });
-    let shadow_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia shadow shader"),
-        source: wgpu::ShaderSource::Wgsl(SHADOW_MESH_SHADER_SRC.into()),
-    });
+    let shadow_shader = pipes.module("legaia shadow shader", SHADOW_MESH_SHADER_SRC);
     let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia shadow pipeline layout"),
         bind_group_layouts: &[Some(&shadow_uniforms_bgl)],
@@ -267,10 +264,7 @@ pub(super) fn build_glow_sprites(
     pipes: &mut Pipes,
     view_format: wgpu::TextureFormat,
 ) -> GlowParts {
-    let glow_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia glow shader"),
-        source: wgpu::ShaderSource::Wgsl(GLOW_SHADER_SRC.into()),
-    });
+    let glow_shader = pipes.module("legaia glow shader", GLOW_SHADER_SRC);
     let (glow_uniforms_bgl, glow_uniforms_buf, glow_uniforms_bg) = make_uniform_bind_group(
         device,
         "glow uniforms",

@@ -25,10 +25,7 @@ pub(super) fn build_text_overlay(
     pipes: &mut Pipes,
     view_format: wgpu::TextureFormat,
 ) -> TextParts {
-    let text_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia text shader"),
-        source: wgpu::ShaderSource::Wgsl(text_shader_src().into()),
-    });
+    let text_shader = pipes.module("legaia text shader", text_shader_src());
     let text_atlas_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("text atlas bgl"),
         entries: &[
