@@ -476,6 +476,94 @@ jobs:
       - name: Run disc-gated test suite
         run: scripts/ci/run-disc-tests.sh
 
+  # -- Android end-to-end ----------------------------------------------------
+  # The test APK (`build-apk.sh --test`) driven on an arm64 Cuttlefish device
+  # by scripts/android/e2e.py, the way a player works it: touch, controllers,
+  # suspend, settings. The device runs in a container on this runner
+  # (scripts/android/cuttlefish/cuttlefish.sh: pinned build, checksummed,
+  # cached in the tool cache) and is always torn down. With warm caches it
+  # takes the runner for about three minutes (boot under one, the tests two
+  # and a half), plus the APK's native build when engine code changed, so it
+  # runs after a merge, on a dispatch, and on a pull request labelled
+  # `android-e2e`, not on every PR push.
+  # The disc tier runs only where the disc tests do (a dispatch or a label,
+  # with the LEGAIA_DISC_BIN variable); its screenshots show game content,
+  # so they stay in the runner's temp directory and are deleted.
+  android-e2e:
+    name: Android End-to-End
+    runs-on: self-hosted
+    timeout-minutes: 90
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && !inputs.pages_only) ||
+      (github.event_name == 'pull_request' &&
+       contains(github.event.pull_request.labels.*.name, 'android-e2e'))
+    env:
+      # Accepting Google's Android SDK License: the build tools, the platform
+      # and the NDK are used to build, never shipped.
+      LEGAIA_ACCEPT_ANDROID_SDK_LICENSE: "1"
+      LEGAIA_DISC_BIN: ${{ github.event_name != 'push' && vars.LEGAIA_DISC_BIN || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          clean: true
+
+      - name: Select per-toolchain target dir
+        run: scripts/ci/select-ci-target-dir.sh
+
+      # The SDK and the device build live in the runner's tool cache, which
+      # survives the checkout's clean (the same SDK the release job uses).
+      - name: Tool cache paths
+        run: |
+          echo "ANDROID_HOME=$RUNNER_TOOL_CACHE/legaia-android-sdk" >>"$GITHUB_ENV"
+          echo "LEGAIA_CF_CACHE=$RUNNER_TOOL_CACHE/legaia-cuttlefish" >>"$GITHUB_ENV"
+
+      - name: Provision the Android SDK
+        run: scripts/android/setup-android-sdk.sh
+
+      - name: Build the test APK
+        run: |
+          rm -rf target/android-e2e
+          scripts/android/build-apk.sh --test --profile release-test 0.0.0-ci throwaway \
+            target/android-e2e/legaia-test.apk
+
+      - name: Boot the Cuttlefish device
+        run: |
+          scripts/android/cuttlefish/cuttlefish.sh up \
+            "legaia-ci-cf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$RUNNER_TEMP/legaia-cf"
+
+      - name: End-to-end (no disc)
+        run: |
+          source "$RUNNER_TEMP/legaia-cf/env"
+          python3 scripts/android/e2e.py --serial "$LEGAIA_CF_SERIAL" \
+            --apk target/android-e2e/legaia-test.apk --out target/android-e2e/nodisc
+
+      - name: End-to-end (disc)
+        if: env.LEGAIA_DISC_BIN != ''
+        run: |
+          source "$RUNNER_TEMP/legaia-cf/env"
+          python3 scripts/android/e2e.py --serial "$LEGAIA_CF_SERIAL" --tier disc --skip-nodisc \
+            --apk target/android-e2e/legaia-test.apk --out "$RUNNER_TEMP/legaia-e2e-disc"
+
+      - name: Upload the no-disc report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-e2e-nodisc
+          overwrite: true
+          path: target/android-e2e/nodisc
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Tear down the device
+        if: always()
+        run: |
+          scripts/android/cuttlefish/cuttlefish.sh down \
+            "legaia-ci-cf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$RUNNER_TEMP/legaia-cf"
+          rm -rf "$RUNNER_TEMP/legaia-e2e-disc"
+
   # -- Deploy GitHub Pages ----------------------------------------------------
   deploy-pages:
     name: Deploy GitHub Pages
@@ -618,7 +706,7 @@ jobs:
   # -- CI Summary -------------------------------------------------------------
   notify:
     name: CI Summary
-    needs: [gates, pr-lint, ci, deploy-pages, disc-test]
+    needs: [gates, pr-lint, ci, deploy-pages, disc-test, android-e2e]
     if: always()
     runs-on: self-hosted
     steps:
@@ -636,8 +724,9 @@ jobs:
           echo "| CI | ${{ needs.ci.result == 'success' && 'pass' || needs.ci.result == 'skipped' && 'skipped' || 'FAIL' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| GitHub Pages | ${{ needs.deploy-pages.result == 'success' && 'pass' || needs.deploy-pages.result == 'skipped' && 'skipped' || 'FAIL' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Disc Tests | ${{ needs.disc-test.result == 'success' && 'pass' || needs.disc-test.result == 'skipped' && 'skipped' || 'FAIL' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Android E2E | ${{ needs.android-e2e.result == 'success' && 'pass' || needs.android-e2e.result == 'skipped' && 'skipped' || 'FAIL' }} |" >> $GITHUB_STEP_SUMMARY
 
-          if [[ "${{ needs.gates.result }}" == "failure" || "${{ needs.pr-lint.result }}" == "failure" || "${{ needs.ci.result }}" == "failure" || "${{ needs.disc-test.result }}" == "failure" ]]; then
+          if [[ "${{ needs.gates.result }}" == "failure" || "${{ needs.pr-lint.result }}" == "failure" || "${{ needs.ci.result }}" == "failure" || "${{ needs.disc-test.result }}" == "failure" || "${{ needs.android-e2e.result }}" == "failure" ]]; then
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "CI failed - please review the logs" >> $GITHUB_STEP_SUMMARY
             exit 1

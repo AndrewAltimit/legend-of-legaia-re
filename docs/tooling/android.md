@@ -147,15 +147,50 @@ screenshots show game content, so neither is ever uploaded.
 `scripts/android/frame_compare.py` compares a phone screenshot with a
 desktop capture by area-averaged difference, searching a few picture sizes.
 
-The `nodisc` tier needs no game data, so CI can run it, but no workflow does
-yet: it needs an emulator on the runner, which the self-hosted runner does
-not provision. The release job builds and signs the APK without running it.
+### In CI
 
-The emulator used is Cuttlefish (`aosp_cf_arm64_only_phone`, run under
-Docker on an aarch64 KVM host), because Google's emulator has no aarch64
-Linux build. Its GPU is SwiftShader, a CPU renderer: the launcher and the
-title hold 60 fps, the 3D field runs at a fraction of that, so frame-rate
-numbers from it bound nothing about a phone.
+The `android-e2e` job in `main-ci.yml` runs the `nodisc` tier on the
+self-hosted runner: after a merge to `main`, on a dispatch, and on a pull
+request labelled `android-e2e`. With warm caches it takes the runner for
+about three minutes (the device boots in under one, the tests take two and a
+half), plus the APK's native build when engine code changed (four minutes
+from cold) and, once per device build, a 2 GB fetch; that is why it does not
+run on every pull-request push. It builds the test APK
+(`build-apk.sh --test --profile release-test`), boots the device, runs
+`e2e.py`, uploads the `nodisc` report and screenshots (the launcher only, no
+game data), and tears the device down whatever happened. The `disc` tier runs
+only where the disc tests run, on a dispatch or a label with the
+`LEGAIA_DISC_BIN` variable set; its output goes to the runner's temporary
+directory and is deleted, never uploaded.
+
+The device is Cuttlefish (`aosp_cf_arm64_only_phone`, Android 17), because
+Google's emulator has no aarch64 Linux build, run in a container by
+[`scripts/android/cuttlefish/cuttlefish.sh`](../../scripts/android/cuttlefish/cuttlefish.sh):
+
+```bash
+scripts/android/cuttlefish/cuttlefish.sh up <name> <workdir>   # boot; writes <workdir>/env
+source <workdir>/env                                           # LEGAIA_CF_SERIAL, a private adb
+python3 scripts/android/e2e.py --serial "$LEGAIA_CF_SERIAL" --apk app.apk
+scripts/android/cuttlefish/cuttlefish.sh down <name> <workdir>
+```
+
+| Piece | What is pinned |
+|---|---|
+| Device build | `ci.android.com` build id, target and the SHA-256 of both archives (`cuttlefish.sh`); fetched once into `$LEGAIA_CF_CACHE` (CI: the runner's tool cache) |
+| Container | `scripts/android/cuttlefish/Dockerfile`: the Ubuntu base by digest and `cuttlefish-base` by version; tagged by the hash of its files, so a change builds a new image |
+| Network | `container-init.sh` makes the launcher's taps inside the container's own network namespace; the host needs only `/dev/kvm` and `/dev/net/tun`, no root |
+
+Each run works on a hard-linked copy of the unpacked build, because the
+launcher writes beside the images and into the host package. ADB reaches the
+device through one port published on `127.0.0.1` and talks to it with the
+container's own `adb` on a private server port, so no other ADB server on the
+machine is touched. A build that `ci.android.com` no longer serves fails the
+fetch with that message; bumping it means the build id and both checksums
+together.
+
+The device's GPU is SwiftShader, a CPU renderer: the launcher and the title
+hold 60 fps, the 3D field runs at a fraction of that, so frame-rate numbers
+from it bound nothing about a phone.
 
 ### Android versions
 
