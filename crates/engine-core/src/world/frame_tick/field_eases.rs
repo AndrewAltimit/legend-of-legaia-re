@@ -302,6 +302,11 @@ impl World {
         // Move-VM sub-op `0x29` ramps on the same ladder, through the SCUS
         // property-ramp pool (`FUN_80036D80`). A rung past the LUT is
         // retail writing off the end of the array, which the port declines.
+        // These two families keep the timer actors' per-vsync delta rather
+        // than the pool's game-frame step (`World::ramp_pool_step`): on the
+        // cutscene films the frame-grid step lands a ramp's first value a
+        // game frame before retail's (the install frame is not modelled for
+        // them), and the player's Y and the offset ease read further off.
         if self.terrain.floor_ladder_ramps.active() != 0 {
             for w in self.terrain.floor_ladder_ramps.tick(frame_delta) {
                 if let Some(rung) = self.terrain.floor_height_lut.get_mut(w.dest as usize) {

@@ -974,7 +974,7 @@ impl World {
                 // the look rotations.
                 self.tick_player_scale_ramp();
                 self.tick_npc_heading_ramps();
-                self.npcs.looks.tick(self.move_vm.ramp_ratio.max(1));
+                self.npcs.looks.tick(self.ramp_pool_step());
                 // Placed-prop layer: advance the prop clips, step an
                 // in-flight prop record run (a door swing / cupboard search
                 // through the field VM), and start a run for a movement

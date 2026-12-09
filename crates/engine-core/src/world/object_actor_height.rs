@@ -58,10 +58,16 @@ impl World {
     /// `-(+0x8E)` (the height arm's first branch).
     pub(crate) fn tick_object_actor_heights(&mut self) {
         self.tick_object_glide_legs();
+        let pool_step = i32::from(self.ramp_pool_step());
         let mut ramps = std::mem::take(&mut self.field_vm.object_slot_ramps);
+        if pool_step == 0 {
+            // Between two game frames the pool takes no step.
+            self.field_vm.object_slot_ramps = ramps;
+            ramps = Vec::new();
+        }
         let mut landed = Vec::new();
         for (i, r) in ramps.iter_mut().enumerate() {
-            let (v, done) = r.visit(1);
+            let (v, done) = r.visit(pool_step);
             if done {
                 landed.push(i);
             }
@@ -91,7 +97,9 @@ impl World {
             i += 1;
             !landed.contains(&(i - 1))
         });
-        self.field_vm.object_slot_ramps = ramps;
+        if pool_step > 0 {
+            self.field_vm.object_slot_ramps = ramps;
+        }
         for c in self.field_vm.channels.iter_mut().filter(|c| c.object_bind) {
             if c.ctx.flags & ACTOR_Y_FROM_8E != 0 {
                 c.ctx.world_y = c.ctx.field_8e.wrapping_neg() as u16;
@@ -398,8 +406,12 @@ impl World {
 
     /// One actor tick of the character tints' tweens.
     pub(crate) fn tick_actor_tints(&mut self) {
+        let step = i32::from(self.ramp_pool_step());
+        if step == 0 {
+            return;
+        }
         for t in self.field_vm.actor_tints.values_mut() {
-            t.tick();
+            t.tick_by(step);
         }
     }
 

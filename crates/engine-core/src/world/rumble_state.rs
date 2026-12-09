@@ -78,9 +78,15 @@ impl WorldRumble {
         w.apply(&mut self.motors, &mut self.battle_decay);
     }
 
-    /// One frame: the ramps, then the actuator kernel.
+    /// One tick: the ramps at the pool's step (`World::ramp_pool_step`, none
+    /// between two game frames), then the actuator kernel.
     pub fn step(&mut self, speed: u8) {
-        for w in self.ramps.tick(speed) {
+        let writes = if speed > 0 {
+            self.ramps.tick(speed)
+        } else {
+            Vec::new()
+        };
+        for w in writes {
             match w.dest {
                 DEST_PULSE => self.motors.pulse = w.value,
                 DEST_LEVEL => self.motors.level = w.value,
@@ -167,7 +173,8 @@ impl World {
     /// Advance the rumble state one tick (`FUN_80018DB0` runs once a frame
     /// in every mode).
     pub fn tick_rumble(&mut self) {
-        self.rumble.step(1);
+        let speed = self.ramp_pool_step();
+        self.rumble.step(speed);
     }
 
     /// The controller output this tick produced, for the host's gamepad.

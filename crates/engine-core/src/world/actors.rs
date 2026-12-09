@@ -404,7 +404,10 @@ impl World {
     /// actor tick. The `4C 40` scale tweens land in the context's `+0x72`,
     /// the render scale both hosts draw the NPC at.
     pub(crate) fn tick_npc_heading_ramps(&mut self) {
-        let speed = self.move_vm.ramp_ratio.max(1);
+        let speed = self.ramp_pool_step();
+        if speed == 0 {
+            return;
+        }
         if self.npcs.face_ramps.active() != 0 {
             for w in self.npcs.face_ramps.tick(speed) {
                 if let Ok(slot) = u8::try_from(w.owner)
@@ -449,7 +452,30 @@ impl World {
         }
     }
 
+    /// The step retail's ramp scheduler `FUN_80036D80` takes this world
+    /// tick. It is a list-0 actor (its only reference is the tick word at
+    /// `0x800742F4`), so the actor walk `FUN_8002519C` runs it once a game
+    /// frame, and each visit subtracts `DAT_1F800393` from every slot's
+    /// countdown (`0x80036DE8`): the frame step on the vsync that opens a
+    /// game frame, nothing on the vsyncs between, one a tick while the
+    /// game-tick clock is down ([`legaia_engine_vm::frame_clock::FrameClock::script_frame_delta`]).
+    /// The ports of that one pool step by it (the rumble words, the NPC
+    /// angle / scale / height tweens, the look angles, the object tweens and
+    /// tints, the field ripple); the player's tweens, the floor-ladder rungs
+    /// and the camera offsets keep one a vsync for now
+    /// ([`Self::tick_player_scale_ramp`], `World::tick_field_timer_actors`).
+    ///
+    /// REF: FUN_80036D80, FUN_8002519C
+    pub(crate) fn ramp_pool_step(&self) -> u8 {
+        self.clock.script_frame_delta().min(u16::from(u8::MAX)) as u8
+    }
+
     pub(crate) fn tick_player_scale_ramp(&mut self) {
+        // One a vsync, not the pool's game-frame step: on the cutscene films
+        // (`doman`, `jouinb`, `taiku`) the frame-grid step lands a player
+        // height tween's first value a game frame ahead of retail's, whose
+        // scheduler takes no step on the frame the op installs it; the
+        // install frame is not modelled here yet.
         let speed = self.move_vm.ramp_ratio.max(1);
         if self.locomotion.player_slot_ramps.active() != 0 {
             use legaia_engine_motion_vm::ambient_motion::{RAMP_DEST_PITCH, RAMP_DEST_ROLL};

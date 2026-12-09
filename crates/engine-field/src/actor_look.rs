@@ -179,7 +179,7 @@ impl ActorLooks {
     /// One frame of the ramp pool at frame step `speed`
     /// (`FUN_80036D80`'s halfword store).
     pub fn tick(&mut self, speed: u8) {
-        let Some(pool) = self.ramps.as_mut() else {
+        let Some(pool) = self.ramps.as_mut().filter(|_| speed > 0) else {
             return;
         };
         for w in pool.tick(speed) {

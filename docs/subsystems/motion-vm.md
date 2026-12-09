@@ -1002,6 +1002,28 @@ and stops will allocate the header. It closes with an actor sweep
 actor, which the port has no counterpart for because the host ticks the
 scheduler directly.
 
+#### One clock for every slot
+
+The scheduler is a list-0 actor (its one reference is the tick word at
+`0x800742F4`), so the actor walk `FUN_8002519C` visits it once a game frame,
+and the visit subtracts `DAT_1F800393` from every slot (`0x80036DE8`). The
+port holds the pool as several schedulers, one per family of destination,
+and every one steps by the same clock, `World::ramp_pool_step`: the frame
+step on the world tick that opens a game frame, nothing on the vsyncs
+between, one a tick while the game-tick clock is down
+(`FrameClock::script_frame_delta`). The families are the rumble words, the
+field ripple's words, the NPC heading / face / slot tweens, the look angles,
+the object height / angle / scale / tint tweens and the character tints; the
+ambient channels' own ramps step on their actor pass by the frame step. The
+player's slot and scale tweens, the floor-ladder rungs and the camera offsets
+still step one a vsync: on the frame grid a player height tween's first value
+lands a game frame ahead of retail's on the cutscene films (`doman`,
+`jouinb`, `taiku`), because the frame a ramp is installed on is not modelled
+for them yet - the ripple's trace shows retail's scheduler taking no step
+there. A tween's length in vsyncs is the same either way; what the one
+clock fixes is where its values land: on game frames, as retail's do, and
+not on the vsyncs between them.
+
 #### `FUN_80037018` is not a slot of this pool
 
 The routine at `0x80037018` lerps two `i32` endpoints into a destination

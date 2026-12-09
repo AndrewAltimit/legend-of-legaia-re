@@ -208,15 +208,21 @@ impl ActorTint {
 
     /// Step the running tweens one frame (one ticker visit at frame step 1).
     pub fn tick(&mut self) {
+        self.tick_by(1);
+    }
+
+    /// One ticker visit at frame step `step` (`FUN_80036D80` subtracts
+    /// `DAT_1F800393`).
+    pub fn tick_by(&mut self, step: i32) {
         if let Some(r) = self.colour_ramp.as_mut() {
-            let (v, done) = ramp_visit(r.start, r.end, r.total, &mut r.remaining, 1, true);
+            let (v, done) = ramp_visit(r.start, r.end, r.total, &mut r.remaining, step, true);
             self.colour = v as u32 & 0x00FF_FFFF;
             if done {
                 self.colour_ramp = None;
             }
         }
         if let Some(r) = self.blend_ramp.as_mut() {
-            let (v, done) = ramp_visit(r.start, r.end, r.total, &mut r.remaining, 1, false);
+            let (v, done) = ramp_visit(r.start, r.end, r.total, &mut r.remaining, step, false);
             // Kind 2: the `sh` keeps the low halfword.
             self.blend = v as u16;
             if done {
