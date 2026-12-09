@@ -790,7 +790,7 @@ fn a_part_seated_behind_the_walk_waits_a_frame_for_its_first_tick() {
         bytecode: 4..bytes.len(),
     };
     for after_walk in [false, true] {
-        let mut s = SummonScene::spawn_parts(&[part.clone()], &bytes, 0, [0, 0, 0]);
+        let mut s = SummonScene::spawn_parts(std::slice::from_ref(&part), &bytes, 0, [0, 0, 0]);
         s.parts[0].after_walk = after_walk;
         let mut host = CallHost::default();
         assert!(s.seat_run(&mut host).len() == 1);
