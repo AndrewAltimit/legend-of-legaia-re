@@ -46,7 +46,7 @@
 use legaia_engine_system::input::PadButton;
 use legaia_engine_title::publisher_logos::{
     LOGO_CONTRAIL, LOGO_COUNT, LOGO_PROKION, LOGO_QUADS, LOGO_SCEA, RETAIL_SEQUENCE, STAGE,
-    TAIL_FRAMES,
+    TAIL_FRAMES, on_display,
 };
 use legaia_web_play::runtime::LegaiaRuntime;
 
@@ -109,7 +109,10 @@ fn logo_of(rects: &[(i32, i32, u32, u32)]) -> Option<usize> {
     (0..LOGO_COUNT).find(|&idx| {
         let want: Vec<(i32, i32, u32, u32)> = LOGO_QUADS[idx]
             .iter()
-            .map(|q| (ox + q.dst.0, oy + q.dst.1, q.dst.2, q.dst.3))
+            .map(|q| {
+                let (x, y, w, h) = on_display(q.dst);
+                (ox + x, oy + y, w, h)
+            })
             .collect();
         !want.is_empty() && want == rects
     })

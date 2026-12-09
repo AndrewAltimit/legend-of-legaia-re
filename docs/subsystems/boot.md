@@ -1735,6 +1735,32 @@ least the stage's size takes it at an integer scale; a smaller one - the
 320x240 native target of the PSX render mode - takes it at the exact ratio, so
 the whole 640x480 frame lands on the surface as it lands on a 320x240 display.
 
+The 640x480 environment displays VRAM from row `0` and draws from row `4`
+(`FUN_8001DAF8(0x400)`: `SetDefDispEnv(env, 0, 0, 640, 480)` at `0x8001DC3C`,
+`SetDefDrawEnv(env, 0, 4, 640, 476)` at `0x8001DC70`), so the picture sits four
+rows below its packet coordinates: the `publisher_logos` capture holds the SCEA
+pair in rows `202..=255` where its packets name `192..256`. The quads and the
+wash stay in packet coordinates, and both hosts draw them through
+`publisher_logos::on_display` (`DRAW_OFFSET_Y`).
+
+Compared pixel for pixel against that capture on the whole 640x480 display in
+15-bit colour, a 640x480 clean frame of the SCEA hold misses two things, both
+on the logo's own pixels:
+
+- the level. A full logo's vertex colour is `(0xFF * 0x80) >> 8 = 0x7F`, not
+  `0x80` (`0x801CFC4C..0x801CFDF8`, the descriptor's colour bytes are `0xFF`), so
+  the GPU's `texel * 0x7F >> 7` falls just under each texel and its dither (the
+  quads are `POLY_GT4`, code `0x3C`) lifts part of the cells back: the capture's
+  logo is a 4x4 pattern of one-step-darker pixels. The port draws the texel
+  undithered;
+- the left SCEA quad maps 253 texels onto 252 columns, and the GPU walks it as
+  two triangles whose texel steps part along the split, which bends the glyphs
+  around the middle of the line. The port draws the quad as one sprite.
+
+Neither is reachable on the PSX-mode target, which shows the 640x480 frame at
+320x240; measuring them on the console's own grid needs a 640x480 PSX target,
+as the slot machine has a 640x240 one.
+
 ### The code region, and where it ends
 
 The entry is mapped in

@@ -41,6 +41,24 @@ pub const LOGO_WARNING: usize = 3;
 /// this space.
 pub const STAGE: (u32, u32) = (640, 480);
 
+/// How far below its packet coordinates the boot pass's picture lands on
+/// the display. `FUN_8001DAF8(0x400)` shows VRAM from row `0`
+/// (`SetDefDispEnv(env, 0, 0, 640, 480)`, `jal 0x8005731C` at `0x8001DC3C`
+/// and `0x8001DC54`) but draws from row `4` (`SetDefDrawEnv(env, 0, 4, 640,
+/// 476)`, `jal 0x8005724C` at `0x8001DC70` and `0x8001DC88`), so every
+/// packet of the 640x480 pass lands four rows lower on the screen than its
+/// coordinates, and the top four rows stay as the clear left them. The
+/// `publisher_logos` capture holds the SCEA pair in VRAM rows `202..=255`
+/// where its packets name `192..256`.
+pub const DRAW_OFFSET_Y: i32 = 4;
+
+/// A rect in the [`STAGE`]'s packet coordinates where the display shows it
+/// ([`DRAW_OFFSET_Y`]). The quads and the wash are authored in packet
+/// coordinates; a host draws them through this.
+pub const fn on_display(rect: (i32, i32, u32, u32)) -> (i32, i32, u32, u32) {
+    (rect.0, rect.1 + DRAW_OFFSET_Y, rect.2, rect.3)
+}
+
 /// One on-screen quad of one logo.
 ///
 /// `src` is a rect in the logo's own decoded-TIM pixel space (the `u/v`
@@ -700,6 +718,13 @@ impl PublisherLogosSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The 640x480 environment draws four rows under the display's top.
+    #[test]
+    fn the_display_shows_a_packet_four_rows_down() {
+        assert_eq!(on_display((68, 192, 252, 64)), (68, 196, 252, 64));
+        assert_eq!(on_display(WASH_RECT).1, 0x18 + 4);
+    }
 
     #[test]
     fn plays_the_retail_order_scea_contrail_prokion() {

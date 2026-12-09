@@ -40,7 +40,7 @@ impl PlayWindowApp {
             .iter()
             .map(|q| LogoQuadView {
                 src: q.src,
-                dst: q.dst,
+                dst: legaia_engine_title::publisher_logos::on_display(q.dst),
             })
             .collect();
         let mut draws =
@@ -61,7 +61,7 @@ impl PlayWindowApp {
                 abr: WASH_ABR,
             });
             draws.push(publisher_logo_wash_draw(
-                wash.rect,
+                legaia_engine_title::publisher_logos::on_display(wash.rect),
                 STAGE,
                 assets.white,
                 wash.level,
