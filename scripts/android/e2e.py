@@ -43,6 +43,32 @@ PACKAGE = "org.legaiaengine.app.test"
 ACTIVITY = f"{PACKAGE}/legaia.android.MainActivity"
 
 
+# Hard ceilings on the startup path, generous enough for SwiftShader (a CPU
+# Vulkan, ~1.5 s to the launcher and ~5 s from Play to the logos there). A
+# real GPU is far under them; the measured times go to `startup.json` as a
+# soft report either way.
+LAUNCHER_FIRST_FRAME_CEILING_S = 10.0
+PLAY_TO_FIRST_FRAME_CEILING_S = 60.0
+
+STARTUP_RX = re.compile(r"startup: (.+?) ([0-9.]+) ms \(at ([0-9.]+)\)")
+
+
+def startup_steps(lines):
+    """The `startup:` debug lines (`legaia_engine_render::profile::startup`)
+    as `(step, ms since the previous step, ms since the process's first)`."""
+    out = []
+    for line in lines:
+        m = STARTUP_RX.search(line)
+        if m:
+            out.append((m.group(1), float(m.group(2)), float(m.group(3))))
+    return out
+
+
+def step_at(steps, name):
+    """The `at` time of the first step named `name`, in ms, or None."""
+    return next((at for step, _, at in steps if step == name), None)
+
+
 # --- adb ------------------------------------------------------------------
 
 
@@ -379,6 +405,18 @@ class Run:
         self.dev, self.apk = dev, apk
         self.log = Log(dev)
         self.results = []
+        self.timings = {}
+
+    def time_startup(self, key, steps, start, end, ceiling):
+        """Record the time from step `start` to step `end` under `key` in the
+        soft report, and check it against `ceiling` seconds."""
+        a, b = step_at(steps, start), step_at(steps, end)
+        if a is None or b is None:
+            self.check(f"{key} is timed in the log", False, f"no `{start}` / `{end}` startup line")
+            return
+        secs = (b - a) / 1000.0
+        self.timings[key] = {"seconds": round(secs, 2), "steps": steps}
+        self.check(f"{key} within {ceiling:.0f}s", secs < ceiling, f"{secs:.2f}s")
 
     def check(self, name, ok, detail=""):
         self.results.append({"check": name, "ok": bool(ok), "detail": str(detail)})
@@ -420,6 +458,9 @@ class Run:
         self.start(fresh=True)
         log.wait("launcher: first frame drawn", timeout=300)
         self.check("first launch draws the launcher", True, f"{time.time() - t0:.1f}s to the first frame")
+        self.time_startup("launcher first frame", startup_steps(log.lines()),
+                          "launcher: settings read", "launcher: first frame",
+                          LAUNCHER_FIRST_FRAME_CEILING_S)
         st = log.state("launcher", disc="-")
         self.check("a phone with no controller shows the touch controls", st["touch"] == "true", st)
         _, img = d.screenshot("launcher-first")
@@ -576,6 +617,9 @@ class Run:
 
     def report(self, out):
         (out / "report.json").write_text(json.dumps(self.results, indent=1))
+        (out / "startup.json").write_text(json.dumps(self.timings, indent=1))
+        for key, t in self.timings.items():
+            print(f"startup: {key} {t['seconds']:.2f}s")
         bad = [r for r in self.results if not r["ok"]]
         print(f"{len(self.results) - len(bad)}/{len(self.results)} checks passed")
         return not bad

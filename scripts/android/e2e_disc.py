@@ -20,7 +20,14 @@ import re
 import subprocess
 import time
 
-from e2e import ACTIVITY, PACKAGE, Pad, lit_fraction
+from e2e import (
+    ACTIVITY,
+    PACKAGE,
+    PLAY_TO_FIRST_FRAME_CEILING_S,
+    Pad,
+    lit_fraction,
+    startup_steps,
+)
 from frame_compare import best
 
 DOWNLOAD = "/sdcard/Download"
@@ -137,6 +144,8 @@ def disc_tier(run, disc):
             break
         time.sleep(1)
     check("Play reaches the title", st["screen"] == "title", f"{time.time() - t0:.0f}s, {st['fps']} fps")
+    run.time_startup("Play to the game's first frame", startup_steps(log.lines()),
+                     "launcher: play pressed", "game: first frame", PLAY_TO_FIRST_FRAME_CEILING_S)
     time.sleep(3)
     shot, img = d.screenshot("title")
     check("the title is drawn", lit_fraction(img) > 0.05, f"lit {lit_fraction(img):.2f}")
