@@ -1,7 +1,7 @@
 {
  "floors": {
-  "films": {"share": 0.10746, "unexplained": 92024451},
-  "films/enemy": {"share": 0.14606, "unexplained": 64775552},
+  "films": {"share": 0.10753, "unexplained": 92017434},
+  "films/enemy": {"share": 0.14615, "unexplained": 64768535},
   "films/seru": {"share": 0.0, "unexplained": 27248899},
   "stills": {"share": 6e-05, "unexplained": 2367360},
   "stills/battle": {"share": 0.0, "unexplained": 1842311},
@@ -1074,6 +1074,9 @@
   "vozz_viguro_thunder_break": {"colour": 14399, "moved": 20069, "pairs": 217, "rest": 9989, "set": "enemy"}
  },
  "claims": {
+  "doomsday-flame-clut-phase": {
+   "cort_evolved_card_pre_doomsday__B6:1511..1511": {"area": 8701, "differing": 11891, "digest": "48a66cbfb4133d41", "explained": 7017, "film": "cort_evolved_card_pre_doomsday__B6", "left": 4874, "mask": "@b6_streaks_1511.npy", "vsyncs": [1511, 1511]}
+  },
   "field-quad-top-edge-row": {
    "rimelm_wall_press_down": {"area": 25, "broken": 0, "differing": 64, "digest": "9a3e6123d81e16f4", "explained": 25, "left": 39, "mask": "106,64,25,1", "px": "eNrt0AERAAAEBDDN9G+hycvhbBFWBQDAW52MBQAAAAAA4LgFzm0DHg=="}
   },
