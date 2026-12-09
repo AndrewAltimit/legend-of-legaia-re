@@ -581,6 +581,27 @@ The slot machine's paylines take it on the 640-wide display
 their diagonals cross a row boundary half way at step 177 of 354, the one
 pixel each where the two rules part.
 
+A Gouraud line (`0x50..=0x5F`) steps its colour one step a pixel along the
+same walk (`gpu_line::shaded_line_pixels`), and the two rules part again:
+
+- the console carries each channel in 20.12 fixed point from the first
+  point's value plus one half, the step the colour delta over the longer
+  extent truncated toward zero, and dithers the pixel when the draw mode's
+  dither is up;
+- PCSX-Redux (`drawSoftwareLineShade` and its four octant loops) carries
+  8.16 from the first value, truncated, and writes the pixel undithered. A
+  sloped line it walks right to left is turned round with both colours set
+  to the second point's (`rgb0 = rgb1; ...; rgb1 = rgb0;`), so it draws flat
+  in that colour; an axis line keeps its gradient.
+
+PSX mode stands each run of a row and colour in as one quad
+(`gpu_line::shaded_line_run_quads`), a Gouraud one under the console's
+rule so the renderer dithers it. Deadly Rain's streaks
+(`cast_rain::rain_line_prims`) and both fishing lines
+(`engine-ui::fishing::line::fishing_line_prims`) draw through it; the hosts
+hand the walk to the composer (`screen_layers::line_walk`), and the clean
+stage keeps a one-pixel quad along each line.
+
 The other line packets retail builds, by the code byte stored at a packet's
 `+7` or the word at `+4` (a sweep over `SCUS_942.54` and every overlay; a
 packet whose code is copied from a table would not show):
@@ -596,8 +617,12 @@ packet whose code is copied from a table would not show):
 | `FUN_8001CE34` / `FUN_8001CCFC` | `SCUS_942.54` | `0x40` | dev 3D and 2D lines; no live caller |
 
 The PsyQ `SetLineF2` .. `SetLineG4` helpers in `SCUS_942.54` have no caller,
-and no builder makes a polyline. Only the paylines draw through the walk; the
-others keep their own quads.
+and no builder makes a polyline. The paylines, the rain and the fishing lines
+draw through the walk. The world map's scanline is a full-width horizontal
+line, where the two rules agree, and no host draws its emitter's batch: the
+gate it runs behind is never armed in the port
+([`world-map.md`](world-map.md#fun_801d7ea0---world-map-poly_ft4-batch-emitter-832-bytes)).
+The debug cross and the dev helpers have no live caller.
 
 ### The GPU's own interpolation
 
