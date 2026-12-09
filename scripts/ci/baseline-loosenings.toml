@@ -2913,3 +2913,11 @@ reason = "A split Gouraud-textured quad now paints a pixel from the half PCSX-Re
 changes = [
   ["map02_lip_kid_kiss_of_death/identical", 120, 117],
 ]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The battle span law's frame-end term is read off retail's own step-2 spans (126c1bced, FRAME_END_HBLANKS 20 -> 6): over 924 PCSX-Redux battle frames near the step edge it reads 903 spans right where 20 read 693. The steal's core window now runs on the same frame steps as its frames-step render (cast_core_steps_corr, already .8967), and its correlation and level fall by .0073 and .09 dB; the whole cast's correlation rises from .7241 to .7778."
+changes = [
+  ["states/player_steal_skeleton_pre/cast_core_corr", 0.904, 0.8967],
+  ["states/player_steal_skeleton_pre/cast_core_level", -0.0069, -0.0962],
+]
