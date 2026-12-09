@@ -262,6 +262,8 @@ raw cards (`.mcr`, `.mcd`, `.mc`, `.srm`, `.ps`, `.ddf`, `.mem`), DexDrive
 `.psx`, `.mcb`, `.mcx`, `.pda`, PS3 `.psv`, raw blocks) - recognised by
 content, not extension. It runs in the browser; nothing is uploaded.
 
+![The save editor with a raw memory card open: one Legend of Legaia save, item names read from the disc, the save's block selected, then the money, Vahn's level, EXP, HP, MP and base stats as fields, and the first item slot](../../site/img/guides/save-editor.jpg)
+
 For each Legend of Legaia save it shows the money, each party member's level,
 EXP, HP, MP and base stats, and the item counts, held to the game's own
 limits. A value already out of range is flagged with a *Fix* button. An edit
