@@ -161,7 +161,10 @@ run on every pull-request push. It builds the test APK
 game data), and tears the device down whatever happened. The `disc` tier runs
 only where the disc tests run, on a dispatch or a label with the
 `LEGAIA_DISC_BIN` variable set; its output goes to the runner's temporary
-directory and is deleted, never uploaded.
+directory and is deleted, never uploaded. It takes about a quarter of an hour
+on this device, whose field draws at one or two frames a second, and its walk
+check needs a quiet machine: under a heavily loaded host the lead does not
+move within the check's window.
 
 The device is Cuttlefish (`aosp_cf_arm64_only_phone`, Android 17), because
 Google's emulator has no aarch64 Linux build, run in a container by
