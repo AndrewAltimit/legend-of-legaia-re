@@ -1051,6 +1051,8 @@ pub(crate) enum Cmd {
         /// retail behaviour and the default on both hosts - the player rests
         /// ~47 units off a wall plane; pass this to walk up to the plane (the
         /// off-flag test the locomotion oracles and BFS nav drivers use).
+        /// Warning: it lets the player through gates retail holds shut with
+        /// walls alone (Octam station's lift before its attendant opens it).
         #[arg(long, default_value_t = false)]
         no_edge_collision: bool,
         /// Make field NPCs walk-through. By default NPCs are solid with
