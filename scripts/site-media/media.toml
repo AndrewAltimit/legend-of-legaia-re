@@ -268,3 +268,182 @@ args = ["--battle", "first", "--party", "vahn", "--learn-spell", "0x81", "--chea
 pad = "370:Cross,400:Right,440:Cross,480:Cross,520:Cross,560:Cross"
 from = 1040
 to = 1300
+
+# The user guides' pictures (`guide-shots.py`): one row per file under
+# site/img/guides/. `kind` is how it is shot: `launcher` (the desktop
+# launcher's first frame on a scratch home; `settings = "disc"` has the disc
+# chosen before, `env` adds LEGAIA_LAUNCHER_* switches and
+# LEGAIA_UPDATE_AS_VERSION, which pictures the Update button against the real
+# latest release), `engine` (a play-window run, the clip fields above, `tick`
+# its frame), `page` (headless Chromium: `url` a site path or an https
+# address, `viewport`, `disc` the file input that takes LEGAIA_DISC_BIN,
+# `steps` as in guide-browser.mjs, `clip` a selector), `android` (a PNG from
+# android-shots.py, `shot` its name, or `panels`). Then `crop` [x, y, w, h],
+# `width`, `max_bytes` (default 120 KB) for a JPEG; a `.png` file is a palette
+# PNG (`colors`, default 256), for flat UI screens.
+
+[[guide]]
+name = "release-assets"
+file = "release-assets.jpg"
+caption = "the latest release's downloads on GitHub, one archive per platform and the Android APK"
+kind = "page"
+url = "https://github.com/AndrewAltimit/legend-of-legaia-re/releases/latest"
+viewport = [1100, 1600]
+scheme = "light"
+steps = [
+  { eval = "const s = [...document.querySelectorAll('summary')].find((e) => e.textContent.trim().startsWith('Assets')); s.closest('details').id = 'guide-clip';" },
+]
+clip = "#guide-clip"
+pad = 8
+
+[[guide]]
+name = "launcher-first-run"
+file = "launcher-first-run.png"
+caption = "the launcher's first start, with the disc image found in Downloads"
+kind = "launcher"
+settings = "none"
+
+[[guide]]
+name = "launcher-update"
+file = "launcher-update.png"
+caption = "the launcher with the disc ready and an Update button for the newest release"
+kind = "launcher"
+settings = "disc"
+env = { LEGAIA_UPDATE_AS_VERSION = "1.51.0" }
+
+[[guide]]
+name = "launcher-controls"
+file = "launcher-controls.png"
+caption = "the launcher's Controls page: every pad button and the key or button it is on"
+kind = "launcher"
+settings = "disc"
+env = { LEGAIA_LAUNCHER_PANEL = "controls" }
+
+[[guide]]
+name = "newgame-rules"
+file = "newgame-rules.jpg"
+caption = "the New Game rules on their Party tab, every row at the original game's value"
+kind = "engine"
+args = ["--boot-ui"]
+pad = "420:Start,760:Start,860:Start,960:Down"
+keys = "900:W,930:W"
+every = 20
+to = 1000
+tick = 1000
+width = 640
+
+[[guide]]
+name = "android-install"
+file = "android-install.png"
+caption = "installing the APK from Files: allowing Files to install apps, the install question, installed"
+kind = "android"
+panels = [
+  { shot = "unknown-source", crop = [0, 760, 1080, 900] },
+  { shot = "install", crop = [0, 760, 1080, 900] },
+  { shot = "installed", crop = [0, 760, 1080, 900] },
+]
+width = 1200
+colors = 128
+
+[[guide]]
+name = "android-choose-disc"
+file = "android-choose-disc.png"
+caption = "the first start's Choose disc, and the system file picker on Downloads with the disc image in it"
+kind = "android"
+panels = [
+  { shot = "first-launch" },
+  { shot = "picker", crop = [0, 0, 1080, 1300] },
+]
+width = 1200
+colors = 128
+
+[[guide]]
+name = "android-update"
+file = "android-update.png"
+caption = "the Update button on a phone, and the install-unknown-apps page the app opens the first time"
+kind = "android"
+# The update rows' shots come from scripts/android/e2e_update.py's --out
+# (02-update-offered, 03-allow-unknown-apps, 05-installer-confirm and
+# 08-new-running, saved here as update-offered, update-allow, update-confirm
+# and update-done): two builds of the same code as 1.90.0 and 1.91.0.
+panels = [
+  { shot = "update-offered" },
+  { shot = "update-allow", crop = [0, 120, 1080, 1100] },
+]
+width = 1200
+colors = 128
+
+[[guide]]
+name = "android-update-done"
+file = "android-update-done.png"
+caption = "Android's own question, Do you want to update this app?, and the launcher afterwards in the new version"
+kind = "android"
+panels = [
+  { shot = "update-confirm", crop = [240, 0, 1920, 1080] },
+  { shot = "update-done", crop = [240, 0, 1920, 1080] },
+]
+width = 1200
+colors = 128
+
+[[guide]]
+name = "android-touch"
+file = "android-touch.jpg"
+caption = "Rim Elm under the touch controls"
+kind = "android"
+shot = "field"
+width = 960
+
+[[guide]]
+name = "android-settings"
+file = "android-settings.jpg"
+caption = "the in-game settings opened with the menu button, on the touch controls row"
+kind = "android"
+shot = "settings"
+width = 960
+
+[[guide]]
+name = "play-page"
+file = "play-page.jpg"
+caption = "the play page with a disc loaded: the game under the page's tabs and its switches"
+kind = "page"
+url = "play.html"
+viewport = [1280, 860]
+disc = "#play-file"
+steps = [{ wait = 40000 }, { scrollTo = "#play-modes" }, { wait = 1000 }]
+clip = [340, 56, 930, 804]
+width = 930
+
+[[guide]]
+name = "rom-patcher"
+file = "rom-patcher.jpg"
+caption = "the ROM patcher's options with a disc loaded: Off, Shuffle or Randomize per part of the game"
+kind = "page"
+url = "tooling/rom-patcher.html"
+viewport = [1280, 900]
+disc = "#rom-file"
+steps = [{ wait = 8000 }, { scrollTo = ".rom-groups" }, { wait = 1000 }]
+clip = [340, 56, 930, 844]
+width = 930
+
+[[guide]]
+name = "translation-workbench"
+file = "translation-workbench.jpg"
+caption = "the translation workbench with the French pack: the line list, one line's English and its translation, and the room it has"
+kind = "page"
+url = "tooling/translation-workbench.html"
+viewport = [1280, 900]
+disc = "#wb-file"
+steps = [{ waitForSel = "#wb-main" }, { wait = 2000 }, { select = ["#wb-shipped", "fr"] }, { wait = 5000 }, { scrollTo = "#editor" }, { wait = 1000 }]
+clip = [340, 56, 930, 844]
+width = 930
+
+[[guide]]
+name = "save-editor"
+file = "save-editor.jpg"
+caption = "the save editor with a memory card open: its saves, then the party's values to check and change"
+kind = "page"
+url = "tooling/save-editor.html"
+viewport = [1280, 900]
+steps = [{ upload = ["#se-file", "saves/memcard1.mcr"] }, { wait = 5000 }, { scrollTo = "#se-file" }, { wait = 500 }]
+clip = [340, 56, 930, 844]
+width = 930
