@@ -721,9 +721,10 @@ pub fn dance_sprite_part_views(
 /// replaces the machine, paylines included.
 ///
 /// Its own list, not part of [`slot_cabinet_prims`]: the composer appends it
-/// after the cabinet (`screen_layers::compose_screen_prims`), and the
-/// paylines and the cash-out box share OT bucket `2`, where the later append
-/// draws first - so the box covers the lines on every host.
+/// after the cabinet (`screen_layers::compose_screen_prims`). The lines link
+/// by their depth among the machine's scene buckets on every display, so the
+/// medallions and lamps nearer the eye cover their ends and the cash-out
+/// box, in a chrome bucket, covers them whole.
 pub fn slot_payline_prims(
     m: &legaia_engine_minigames::slot_machine::SlotMachine,
     display_w: u32,
