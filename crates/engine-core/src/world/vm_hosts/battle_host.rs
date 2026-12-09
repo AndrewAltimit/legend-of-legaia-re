@@ -623,16 +623,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         };
         // The SM writes the whole template into `0x801C9070` first.
         self.world.casting.fade_block = Some(t);
-        legaia_engine_system::fade::spawn_fade(&mut self.world.presentation.fade, &t, id);
-        let pass = self.world.battle.anim_pass_vsyncs;
-        self.world.presentation.fade_spawn_step = pass;
-        if pass > 0
-            && let Some(fade) = &mut self.world.presentation.fade
-            && !fade.step_vsyncs(pass)
-            && !fade.holds_at_end()
-        {
-            self.world.presentation.fade = None;
-        }
+        self.world.spawn_battle_pass_fade(&t, id);
     }
     fn summon_stager_tick(&mut self) -> bool {
         self.world.module_pass(World::summon_stager_tick)

@@ -5446,7 +5446,9 @@ fold.
   window.
 - **The landing.** Arm 7 decelerates over `scalar << 9` drained `2 * scalar`
   a frame, snaps the angle back to the slot boundary it crosses, flashes white
-  (`FUN_80024E80`, a `0x20`-frame ramp), retires the backdrop, spawns the
+  (`FUN_80024E80`, a `0x20`-frame ramp, which the actor walk steps on its
+  spawn pass as it does the action SM's fades; see
+  [the fade spawn](battle-action.md)), retires the backdrop, spawns the
   three landing records and raises cue `0x14A` (`0x14B` on the full heal). The
   slot at angle `0x800` is the outcome. Arm 9 opens the ring out, grows that
   icon (`+0x72` and `+0x16` up a delta a frame) and puts its name

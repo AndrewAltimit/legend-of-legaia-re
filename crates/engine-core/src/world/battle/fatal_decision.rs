@@ -280,11 +280,9 @@ impl World {
         }
         self.casting.drive_fatal_parts(p);
         if p.flash {
-            legaia_engine_system::fade::spawn_fade(
-                &mut self.presentation.fade,
-                &landing_flash(),
-                1,
-            );
+            // The module tick runs inside the battle SM's pass, ahead of the
+            // actor walk that steps the new fade.
+            self.spawn_battle_pass_fade(&landing_flash(), 1);
         }
         if let Some(id) = p.cue {
             // The open cue is the module's head cue, which the arming seam
