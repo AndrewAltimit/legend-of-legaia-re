@@ -99,31 +99,31 @@
   "worst": 0.116
  },
  "chitei2_cort_pre_guilty_cross__37": {
-  "exact": 0.9137,
+  "exact": 0.9955,
   "identical": 0,
   "pairs": 596,
   "rand": "forced",
-  "step": 0.9305,
+  "step": 0.9987,
   "steps": "retail",
-  "worst": 3.931
+  "worst": 0.046
  },
  "chitei2_cort_pre_mystic_circle__AD": {
-  "exact": 0.9356,
-  "identical": 23,
+  "exact": 0.9768,
+  "identical": 24,
   "pairs": 2388,
   "rand": "forced",
-  "step": 0.9649,
+  "step": 0.9872,
   "steps": "retail",
-  "worst": 4.455
+  "worst": 1.129
  },
  "chitei2_cort_pre_mystic_circle__B7": {
-  "exact": 0.893,
+  "exact": 0.9956,
   "identical": 18,
   "pairs": 648,
   "rand": "forced",
-  "step": 0.9106,
+  "step": 0.9979,
   "steps": "retail",
-  "worst": 4.496
+  "worst": 0.342
  },
  "chitei2_cort_pre_mystic_shield__AC": {
   "exact": 0.9959,
@@ -153,22 +153,22 @@
   "worst": 0.23
  },
  "cort_evolved_card_pre_doomsday__B4": {
-  "exact": 0.9831,
+  "exact": 0.9834,
   "identical": 12,
   "pairs": 947,
   "rand": "forced",
-  "step": 0.9883,
+  "step": 0.9886,
   "steps": "retail",
   "worst": 1.488
  },
  "cort_evolved_card_pre_doomsday__B6": {
-  "exact": 0.9407,
-  "identical": 83,
+  "exact": 0.9845,
+  "identical": 113,
   "pairs": 1265,
   "rand": "forced",
-  "step": 0.9642,
+  "step": 0.9884,
   "steps": "retail",
-  "worst": 1.931
+  "worst": 0.631
  },
  "deene_garnet_pre_heal__2E": {
   "exact": 0.9968,
@@ -486,8 +486,8 @@
   "worst": 0.04
  },
  "jou_nightmare_forced_fatal_decision": {
-  "exact": 0.9898,
-  "identical": 61,
+  "exact": 0.9985,
+  "identical": 62,
   "pairs": 1167,
   "rand": "forced",
   "step": 0.999,
@@ -666,7 +666,7 @@
   "worst": 0.28
  },
  "kor_shade_pre_fatal_decision__5F": {
-  "exact": 0.9889,
+  "exact": 0.9982,
   "identical": 26,
   "pairs": 1109,
   "rand": "forced",
@@ -1030,9 +1030,9 @@
   "identical": 35,
   "pairs": 1203,
   "rand": "forced",
-  "step": 0.9798,
+  "step": 0.9799,
   "steps": "retail",
-  "worst": 1.726
+  "worst": 1.719
  },
  "noaru_songi_pre_genocidal_cannon__B3": {
   "exact": 0.9843,
@@ -1044,7 +1044,7 @@
   "worst": 0.563
  },
  "retockin_evil_shadow_fatal_decision": {
-  "exact": 0.9905,
+  "exact": 0.9998,
   "identical": 23,
   "pairs": 1096,
   "rand": "forced",
@@ -1224,31 +1224,31 @@
   "worst": 0.057
  },
  "rugi_rogue_pre_rogue_flame__B2": {
-  "exact": 0.9685,
-  "identical": 26,
+  "exact": 0.9734,
+  "identical": 32,
   "pairs": 800,
   "rand": "forced",
-  "step": 0.9784,
+  "step": 0.9818,
   "steps": "retail",
   "worst": 1.397
  },
  "rugi_rogue_pre_rogue_thunder__B1": {
-  "exact": 0.8878,
-  "identical": 12,
-  "pairs": 831,
+  "exact": 0.9551,
+  "identical": 15,
+  "pairs": 827,
   "rand": "forced",
-  "step": 0.9519,
+  "step": 0.9789,
   "steps": "retail",
-  "worst": 4.296
+  "worst": 1.025
  },
  "rugi_rogue_pre_rogue_wind__B0": {
-  "exact": 0.8959,
+  "exact": 0.9932,
   "identical": 10,
   "pairs": 840,
   "rand": "forced",
-  "step": 0.942,
+  "step": 0.996,
   "steps": "retail",
-  "worst": 5.333
+  "worst": 0.131
  },
  "rugi_slippery_poisonous_breath": {
   "exact": 0.9978,
@@ -1413,13 +1413,13 @@
   "worst": 0.225
  },
  "s92": {
-  "exact": 0.971,
+  "exact": 0.9984,
   "identical": 0,
   "pairs": 805,
   "rand": "forced",
-  "step": 0.9788,
+  "step": 0.9993,
   "steps": "retail",
-  "worst": 1.111
+  "worst": 0.066
  },
  "s93": {
   "exact": 0.99,
@@ -1584,13 +1584,13 @@
   "worst": 0.206
  },
  "taiku_zora_dark_typhoon": {
-  "exact": 0.9445,
+  "exact": 0.9887,
   "identical": 0,
   "pairs": 975,
   "rand": "forced",
-  "step": 0.9664,
+  "step": 0.9903,
   "steps": "retail",
-  "worst": 3.682
+  "worst": 0.717
  },
  "teien_berserker_pre_spore_gas__4F": {
   "exact": 0.996,
