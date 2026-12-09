@@ -3304,8 +3304,19 @@ same pair to `0`), so the "horizon" is a scene effect of those three places: 224
 one-row bands whose extents follow the sine table, a full-screen ripple. The
 port writes the words only while the world-map controller exists
 (`FieldScreenHost::write_or_ramp_global_slot`), so in these field scenes the
-emitter is never armed and no host draws its batch. Whether `_DAT_8007BC3C` reads
-`2` while they run, the SCUS draw gate on the emitter, is not captured.
+emitter is never armed and no host draws its batch.
+
+Retail draws it. The cutscene recordings `ropeway_p2_31` and `uru_p2_29`
+(`captures/film-retail/cutscene/`, PCSX-Redux) show every edge of the frame
+broken into one-row horizontal steps while the record runs - the door, the
+stairs and the pillars - and a row-to-row shift search over their shots finds a
+row moved off its neighbour on 40 to 60 percent of the rows, against 10 to 20
+percent in other cutscene films (`bubu1_p2_1`, `bylon_p2_17`). So the SCUS draw
+gate (`_DAT_8007BC3C == 2`) is up in those scenes. Each band is the display row
+itself: the `MoveImage` copies row `i` of the frame just drawn to the scratch
+row `(0, 1)`, the line clears the row near-black, and the two quads draw the
+copy back stretched across `x_a .. x_c` (`u 0 .. 255`, then `255 .. 319`), so
+the ripple warps whatever was drawn deeper than its layer.
 
 Two phantom VAs print these routines `0xE818` low (a PROT 0897 dump imported
 at `0x801C0000` rather than `0x801CE818`): `0x801C2B2C` is `FUN_801D1344`
