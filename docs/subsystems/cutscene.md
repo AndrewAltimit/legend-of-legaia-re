@@ -3312,6 +3312,19 @@ every `2` from clock `51` and every `4` through the late phase, whose frames sta
 ring's clamp, and the port steps it there (`tick.rs`'s `draw_step`): stepped once a unit, the discs
 and bands pile up on the uncleared display until the screen is white.
 
+Against the clock the two run close until the discs peak. Read on the style's own clock (the
+retail film of `karisto_sol_pre_encounter` with slot-0 `0xB5`, its clock counted from the store
+of mode `9`; the port's `play-window --scene map03 --battle cell:B5 --retail` with the arm held
+until the field is drawn), the late phase's dark opens on both at clock `95` to `98` and the white
+tail rises on both at `230`. Between them the port's centre disc grows from clock `125` where
+retail's grows from `131`, peaks smaller (a white radius of `74` pixels at `149` against `91` at
+`158`) and shrinks back to `22` by `176` where retail's holds `29` from `188`, so the second dark
+phase opens nine to fifteen clocks early: retail's frames from `161` to `227` match the port's
+from `12` to `33` clocks earlier. Both washes take the frame's mean down at the same rate once it
+starts, so the difference is where the discs stop redrawing the centre, not the drain. The discs'
+waits are retail's (`0x28` to `0xA0` on the second to fifth, stored in the delay slots of the
+following spawns, `0x801CF048..0x801CF0A8`). Grade `capture`.
+
 <a id="one-fight-under-every-style"></a>
 **One fight under every style.** `scripts/pcsx-redux/autorun_battle_entry_timeline.lua` walks a state
 into a fight, hands the intro's init another first monster for its own run and puts the
