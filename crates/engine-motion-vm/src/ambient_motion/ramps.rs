@@ -205,6 +205,13 @@ impl RampScheduler {
         self.overflow = 0;
     }
 
+    /// A world tick between two game frames, which the scheduler does not
+    /// visit: a slot [`Self::install_held`] installed on it was installed
+    /// after its frame's visit, so the next frame's visit steps it.
+    pub fn release_held(&mut self) {
+        self.held.clear();
+    }
+
     pub fn active(&self) -> usize {
         self.slots.iter().filter(|s| s.is_some()).count()
     }

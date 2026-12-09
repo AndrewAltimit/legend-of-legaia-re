@@ -1019,7 +1019,7 @@ offsets; the ambient channels' own ramps step on their actor pass by the
 frame step.
 
 **The install frame.** The installer `FUN_8003C5F0` fills the slot alone
-(`0x8003C638..0x8003C660`: destination pointer, owner, end, start, kind,
+(`0x8003C638..0x8003C660`: owner, destination pointer, start, end, kind,
 `total` and `remaining` both the tick count) and links it at the list tail
 (`0x8003C664..0x8003C688`); it never stores the destination. The ticker is a
 list-0 actor and runs ahead of the script runners, so a script's ramp takes
@@ -1028,7 +1028,11 @@ frame's visit, which subtracts the frame step and stores the first lerped
 value. `ropeway`'s ripple trace shows it word for word, and so do the
 cutscene films' player heights. A port whose scheduler ticks after the
 scripts in one world tick installs through `RampScheduler::install_held`,
-which passes the slot over on the next tick (the player's tweens, the look angles); one that
+which passes the slot over on the next tick (the player's tweens, the look
+angles). A tick between two game frames releases it instead
+(`RampScheduler::release_held`), so an install from a runner whose passes
+fall a vsync off the pool's, such as the touched record's inline runner,
+steps on the next frame's visit too. A port that
 ticks ahead of them (the floor-ladder rungs, the camera offsets) installs
 plainly and gets the same frame for free. A tween's length in vsyncs is the same either way; what the one
 clock fixes is where its values land: on game frames, as retail's do, and
