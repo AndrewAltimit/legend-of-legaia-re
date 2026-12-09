@@ -2878,3 +2878,31 @@ changes = [
   ["states/zeto_call_wave_mid_cast/track_corr", 0.9995, "absent"],
   ["states/zeto_call_wave_mid_cast/track_level", 5.0795, "absent"],
 ]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The battle GPU census now prices the bodies' GPU wait on the linked packets retail draws, zero-area faces included (battle_gpu_census_bodies, default on). The steal's whole-cast correlation rose from .7241 to .8367; its core window starts later in the cue and falls. The toggle restores the old pricing."
+changes = [
+  ["states/player_steal_skeleton_pre/cast_core_corr", 0.9267, 0.904],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The play page's PSX mode places posed props and NPCs on the GTE's corners, as the desktop does (5ec5b4977), so it reads their exact positions out of wasm each frame. The default picture's counts are unchanged."
+changes = [
+  ["counts/browser/town01/retail/wasm_bytes_per_frame", 43172, 61109],
+  ["counts/browser/world_map/retail/wasm_bytes_per_frame", 28337, 28797],
+]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "These two streams meet different battle deals on this build. seed_4 loses one fight on taiku's boss 169 (13836 HP left) and seed_11 loses two nilboa fights on boss 163 (386 and 1009 HP left); each reload replays its stretch's examine and restore shortcuts. Both still reach 35/35 with no reload at a boss door."
+changes = [
+  ["shortcuts/walked/seed_4/examine_face", 13, 17],
+  ["shortcuts/walked/seed_4/examine_far", 13, 19],
+  ["shortcuts/walked/seed_4/examine_seat", 3, 4],
+  ["shortcuts/walked/seed_4/restore_xz", 13, 17],
+  ["shortcuts/walked/seed_11/examine_face", 13, 15],
+  ["shortcuts/walked/seed_11/examine_far", 13, 15],
+  ["shortcuts/walked/seed_11/restore_xz", 13, 15],
+]

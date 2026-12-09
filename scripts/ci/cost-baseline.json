@@ -36,7 +36,7 @@
     },
     "retail": {
      "gl_draws_per_frame": 42.06,
-     "wasm_bytes_per_frame": 43172
+     "wasm_bytes_per_frame": 61109
     }
    },
    "world_map": {
@@ -46,7 +46,7 @@
     },
     "retail": {
      "gl_draws_per_frame": 31.58,
-     "wasm_bytes_per_frame": 28337
+     "wasm_bytes_per_frame": 28797
     }
    }
   },
