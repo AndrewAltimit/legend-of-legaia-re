@@ -24,6 +24,9 @@ mod field_ripple;
 mod fog_volume;
 mod letterbox;
 mod native_target;
+pub(crate) mod pipes;
+pub use pipes::set_pipeline_cache_dir;
+use pipes::{Pipe, PipeKeeper, Pipes};
 pub mod post_fx;
 mod render;
 #[cfg(test)]

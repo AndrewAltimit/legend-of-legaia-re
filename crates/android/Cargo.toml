@@ -19,6 +19,7 @@ winit.workspace = true
 [target.'cfg(target_os = "android")'.dependencies]
 anyhow.workspace = true
 jni.workspace = true
+legaia-engine-render.workspace = true
 legaia-engine-shell.workspace = true
 legaia-engine-touch.workspace = true
 legaia-release-version.workspace = true

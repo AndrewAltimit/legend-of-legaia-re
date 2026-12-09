@@ -269,6 +269,11 @@ impl LauncherApp {
             args.push("--multiplayer".into());
         }
         self.mobile.launch = Some(args);
+        // The surface keeps this frame until the game draws its loading
+        // screen: the press answers at once.
+        self.starting = true;
+        self.redraw(evl);
+        legaia_engine_render::profile::startup("launcher: play pressed");
         self.close_window();
         evl.exit();
     }

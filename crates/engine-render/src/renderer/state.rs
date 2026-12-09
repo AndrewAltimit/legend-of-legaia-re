@@ -37,6 +37,9 @@ pub(super) struct LinkBases {
 }
 
 pub struct Renderer {
+    /// Stops the pipeline warm-up and writes the pipeline cache back when
+    /// the renderer goes ([`super::pipes`]).
+    pub(super) pipe_keeper: PipeKeeper,
     /// The volumetric ground-fog enhancement pass, built on the first frame
     /// a host stages a bank ([`Renderer::set_fog_volume`]); `None` until
     /// then, so a renderer that never sees one builds nothing.
@@ -106,50 +109,50 @@ pub struct Renderer {
     /// them to sRGB.
     pub(super) view_format: wgpu::TextureFormat,
     /// Quad pipeline (Phase 1 TIM viewer).
-    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) pipeline: Pipe,
     /// The blit's 15-bit scanout twin (`fs_scanout15`).
-    pub(super) scanout_pipeline: wgpu::RenderPipeline,
+    pub(super) scanout_pipeline: Pipe,
     pub(super) sampler: wgpu::Sampler,
     pub(super) bind_group_layout: wgpu::BindGroupLayout,
     pub(super) uniforms_buf: wgpu::Buffer,
     pub(super) uniforms_bg: wgpu::BindGroup,
     /// Mesh pipeline (Phase 1 TMD viewer).
-    pub(super) mesh_pipeline: wgpu::RenderPipeline,
+    pub(super) mesh_pipeline: Pipe,
     pub(super) mesh_uniforms_buf: wgpu::Buffer,
     pub(super) mesh_uniforms_bg: wgpu::BindGroup,
     /// Textured-mesh pipeline (Phase 1 TMD viewer with paired TIM).
     /// Reuses [`Self::bind_group_layout`] for the per-mesh texture binding.
-    pub(super) textured_mesh_pipeline: wgpu::RenderPipeline,
+    pub(super) textured_mesh_pipeline: Pipe,
     /// VRAM-mesh pipeline: per-vertex CBA/TSB + R16Uint VRAM texture lookup.
-    pub(super) vram_mesh_pipeline: wgpu::RenderPipeline,
+    pub(super) vram_mesh_pipeline: Pipe,
     /// PSX semi-transparency blend pipelines for [`Self::vram_mesh_pipeline`],
     /// one per ABR mode 0..=3 (see [`psx_blend`]). Drawn as a second pass
     /// over each mesh's semi-transparent index tail when PSX-faithful mode
     /// is on ([`Self::set_psx_mode`]).
-    pub(super) vram_mesh_blend_pipelines: [wgpu::RenderPipeline; 4],
+    pub(super) vram_mesh_blend_pipelines: [Pipe; 4],
     pub(super) vram_bgl: wgpu::BindGroupLayout,
     /// Multi-actor "scene" VRAM-mesh pipeline. Identical to
     /// [`Self::vram_mesh_pipeline`] but binds [`Self::scene_uniforms_bgl`]
     /// at group 0 (with `has_dynamic_offset = true`) so a single render
     /// pass can draw N actors with one bind group + N dynamic offsets.
-    pub(super) scene_vram_mesh_pipeline: wgpu::RenderPipeline,
+    pub(super) scene_vram_mesh_pipeline: Pipe,
     /// Scene-layout twins of [`Self::vram_mesh_blend_pipelines`].
-    pub(super) scene_vram_mesh_blend_pipelines: [wgpu::RenderPipeline; 4],
+    pub(super) scene_vram_mesh_blend_pipelines: [Pipe; 4],
     /// Lines pipeline shadowing the scene path (uses the scene-uniforms
     /// dynamic-offset layout). Used by [`Self::render`] when a `Scene`
     /// carries `overlay_lines`.
-    pub(super) scene_lines_pipeline: wgpu::RenderPipeline,
+    pub(super) scene_lines_pipeline: Pipe,
     /// Untextured vertex-colour mesh pipeline shadowing the scene path (same
     /// scene-uniforms dynamic-offset layout, no VRAM group). Draws a `Scene`'s
     /// `color_draws` (`F*`/`G*` props).
-    pub(super) scene_color_mesh_pipeline: wgpu::RenderPipeline,
+    pub(super) scene_color_mesh_pipeline: Pipe,
     /// PSX semi-transparency blend pipelines for
     /// [`Self::scene_color_mesh_pipeline`], one per ABR mode 0..=3 (see
     /// [`psx_blend`]). Unlike the textured blend pass there is no per-texel
     /// STP gate: an untextured ABE prim blends *all* its pixels, so the
     /// fragment entries just emit the interpolated vertex colour (mode 3
     /// pre-scaled by 0.25) and the fixed-function blend state does the rest.
-    pub(super) scene_color_mesh_blend_pipelines: [wgpu::RenderPipeline; 4],
+    pub(super) scene_color_mesh_blend_pipelines: [Pipe; 4],
     pub(super) scene_uniforms_bgl: wgpu::BindGroupLayout,
     pub(super) scene_uniforms_bg: std::cell::RefCell<wgpu::BindGroup>,
     pub(super) scene_uniforms_buf: std::cell::RefCell<wgpu::Buffer>,
@@ -160,14 +163,14 @@ pub struct Renderer {
     pub(super) uniform_offset_alignment: u32,
     /// Lines pipeline: LineList topology, per-vertex color, depth-tested.
     /// Used for wireframe rendering of stage geometry.
-    pub(super) lines_pipeline: wgpu::RenderPipeline,
+    pub(super) lines_pipeline: Pipe,
     /// Text pipeline: 2D textured quads, alpha-blended, no depth. Group 0
     /// binds a sampled font atlas. Used for HUD / debug / dialog overlays.
     /// Indexed by [`Self::ui_psx_tint`] (`[smooth, retail]`).
-    pub(super) text_pipeline: [[wgpu::RenderPipeline; 3]; 2],
+    pub(super) text_pipeline: [[Pipe; 3]; 2],
     /// The text pipeline's quads through each PSX ABR equation, indexed by
     /// [`Self::ui_psx_tint`] then mode (`OverlayBlendSpan`).
-    pub(super) text_blend_pipelines: [[[wgpu::RenderPipeline; 4]; 3]; 2],
+    pub(super) text_blend_pipelines: [[[Pipe; 4]; 3]; 2],
     /// Bind-group layout for the font-atlas texture binding (group 0 of
     /// [`Self::text_pipeline`]). Reused when uploading new atlases.
     pub(super) text_atlas_bgl: wgpu::BindGroupLayout,
@@ -401,12 +404,12 @@ pub struct Renderer {
     pub(super) shadow_layer_views: Vec<wgpu::TextureView>,
     /// Depth-only shadow pipelines: VRAM-mesh vertex layout and colour-mesh
     /// vertex layout (position attribute only).
-    pub(super) shadow_vram_pipeline: wgpu::RenderPipeline,
-    pub(super) shadow_color_pipeline: wgpu::RenderPipeline,
+    pub(super) shadow_vram_pipeline: Pipe,
+    pub(super) shadow_color_pipeline: Pipe,
     /// Enhanced lighting's glow-sprite pipeline (additive camera-facing
     /// halos + shafts, [`legaia_render_kernels::scene_lighting::glow_vertices`]) and its
     /// view-projection uniform.
-    pub(super) glow_pipeline: wgpu::RenderPipeline,
+    pub(super) glow_pipeline: Pipe,
     pub(super) glow_uniforms_buf: wgpu::Buffer,
     pub(super) glow_uniforms_bg: wgpu::BindGroup,
     /// Dynamic-offset uniform buffer for the shadow passes: one
@@ -425,12 +428,12 @@ pub struct Renderer {
     /// Screen-space 2D overlay pass (see [`crate::screen_overlay`]): PSX
     /// `POLY_FT4` textured quads + flat quads in NDC, ordering-table order,
     /// per-ABR semi-transparency. Opaque pipeline (replace).
-    pub(super) screen_overlay_pipeline: wgpu::RenderPipeline,
+    pub(super) screen_overlay_pipeline: Pipe,
     /// The opaque half of a semi-transparent screen-overlay run: its textured
     /// prims' STP-clear texels (`fs_semi_opaque`).
-    pub(super) screen_overlay_semi_opaque_pipeline: wgpu::RenderPipeline,
+    pub(super) screen_overlay_semi_opaque_pipeline: Pipe,
     /// Per-ABR-mode blend pipelines for the screen-overlay pass (mode 0..=3).
-    pub(super) screen_overlay_blend_pipelines: [wgpu::RenderPipeline; 4],
+    pub(super) screen_overlay_blend_pipelines: [Pipe; 4],
     /// Per-frame screen-overlay vertex/index buffers, grown geometrically on
     /// demand (RefCell-borrowed from the non-mut `render` API, like the text
     /// path).
@@ -1331,6 +1334,19 @@ impl Renderer {
         );
         self.resize(width, height);
         Ok(())
+    }
+
+    /// How many of the render pipelines are built, of how many: a host whose
+    /// renderer builds them ahead ([`Renderer::new`]) can show a loading
+    /// screen until the two are equal instead of waiting in a draw.
+    pub fn pipelines_built(&self) -> (usize, usize) {
+        self.pipe_keeper.built()
+    }
+
+    /// The pixel size a [`TextOverlay`]'s draw rectangles are laid out in:
+    /// the native target's when one is set, the surface's otherwise.
+    pub fn overlay_size(&self) -> (u32, u32) {
+        self.target_size()
     }
 
     /// The graphics adapter, its backend and its driver.

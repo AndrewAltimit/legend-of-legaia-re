@@ -41,6 +41,12 @@ fn run(app: AndroidApp) -> Result<()> {
         legaia_release_version::VERSION,
         data.display()
     );
+    // A phone's driver compiles each pipeline when it is created and keeps
+    // nothing across launches on its own: the pipeline cache does.
+    let cache = data.join("pipeline-cache");
+    if std::fs::create_dir_all(&cache).is_ok() {
+        legaia_engine_render::set_pipeline_cache_dir(cache);
+    }
     platform::install(Box::new(AndroidPlatform::new(app.clone())));
     let event_loop = EventLoop::builder().with_android_app(app).build()?;
     platform::provide_event_loop(event_loop);

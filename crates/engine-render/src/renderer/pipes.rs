@@ -1,0 +1,233 @@
+//! Render pipelines made when first drawn with, or ahead of that on a
+//! background thread, through an optional on-disk pipeline cache.
+//!
+//! A pipeline is the expensive object a renderer owns: creating one compiles
+//! its shaders for the GPU, which a mobile driver does at creation and a CPU
+//! Vulkan (SwiftShader) does through LLVM, at up to seconds a pipeline for
+//! the VRAM-mesh shaders. Built in a row before the first frame they held the
+//! Android launcher on a black screen for tens of seconds, though it draws
+//! one text pipeline. So every pipeline the constructor declares is a
+//! [`Pipe`]: its build is stored, run by the first draw that needs it, or
+//! sooner by the warm-up thread ([`Pipes::warm`]) the game's renderer starts,
+//! which builds them all in declaration order while the game loads. A draw
+//! that reaches a pipeline the thread is still building waits for it.
+//!
+//! The build is the same descriptor either way, so what a pipeline draws does
+//! not depend on when or on which thread it was made.
+//!
+//! A host that names a directory ([`set_pipeline_cache_dir`]) gets a
+//! `VkPipelineCache` there: every pipeline is created through it, and its
+//! data is written back after the warm-up and when the renderer is dropped,
+//! so a later launch finds the driver's compiled pipelines. Only Vulkan
+//! offers one; the desktop hosts name no directory (their drivers keep their
+//! own shader caches).
+
+use std::ops::Deref;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, OnceLock};
+use std::time::Instant;
+
+type Build = Box<dyn FnOnce() -> wgpu::RenderPipeline + Send>;
+
+/// A render pipeline built on first use ([`Deref`]) or by the warm-up thread.
+#[derive(Clone)]
+pub(crate) struct Pipe(Arc<LazyLock<wgpu::RenderPipeline, Build>>);
+
+impl Deref for Pipe {
+    type Target = wgpu::RenderPipeline;
+    fn deref(&self) -> &wgpu::RenderPipeline {
+        LazyLock::force(&self.0)
+    }
+}
+
+impl Pipe {
+    /// Whether the pipeline has been built.
+    pub(crate) fn is_built(&self) -> bool {
+        LazyLock::get(&self.0).is_some()
+    }
+}
+
+static CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Keep a pipeline cache in `dir` for every renderer made after this call.
+/// The first call wins.
+pub fn set_pipeline_cache_dir(dir: impl Into<PathBuf>) {
+    let _ = CACHE_DIR.set(dir.into());
+}
+
+/// Whether a renderer should ask its device for
+/// [`wgpu::Features::PIPELINE_CACHE`]: a directory is set and the adapter
+/// offers the feature.
+pub(crate) fn cache_features(adapter: &wgpu::Adapter) -> wgpu::Features {
+    if CACHE_DIR.get().is_some() {
+        adapter.features() & wgpu::Features::PIPELINE_CACHE
+    } else {
+        wgpu::Features::empty()
+    }
+}
+
+/// The pipeline cache and where its data goes.
+struct Cache {
+    cache: wgpu::PipelineCache,
+    file: PathBuf,
+}
+
+impl Cache {
+    fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Option<Cache> {
+        let dir = CACHE_DIR.get()?;
+        if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
+            return None;
+        }
+        let key = wgpu::util::pipeline_cache_key(info)?;
+        let file = dir.join(format!("{key}.bin"));
+        let data = std::fs::read(&file).ok();
+        // SAFETY: the data is what `PipelineCache::get_data` wrote for this
+        // adapter key; wgpu checks its header against the adapter and driver,
+        // and `fallback` starts an empty cache when it does not match.
+        let cache = unsafe {
+            device.create_pipeline_cache(&wgpu::PipelineCacheDescriptor {
+                label: Some("legaia pipeline cache"),
+                data: data.as_deref(),
+                fallback: true,
+            })
+        };
+        log::info!(
+            "pipeline cache: {} ({} bytes read)",
+            file.display(),
+            data.map_or(0, |d| d.len())
+        );
+        Some(Cache { cache, file })
+    }
+
+    fn save(&self) {
+        let Some(data) = self.cache.get_data() else {
+            return;
+        };
+        if let Err(e) = write_atomically(&self.file, &data) {
+            log::warn!(
+                "pipeline cache: could not write {}: {e}",
+                self.file.display()
+            );
+        } else {
+            log::debug!("pipeline cache: {} bytes written", data.len());
+        }
+    }
+}
+
+/// Write through a temporary file in the same directory and rename it over
+/// `path`, so a killed process leaves the old file or the new one.
+fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_extension(format!("tmp{}-{n}", std::process::id()));
+    std::fs::write(&tmp, data)?;
+    std::fs::rename(&tmp, path)
+}
+
+/// The pipelines a renderer declares, the device they are made on and the
+/// cache they go through.
+pub(crate) struct Pipes {
+    device: wgpu::Device,
+    cache: Option<Arc<Cache>>,
+    declared: Vec<(&'static str, Pipe)>,
+}
+
+impl Pipes {
+    pub(crate) fn new(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Pipes {
+        Pipes {
+            device: device.clone(),
+            cache: Cache::open(device, info).map(Arc::new),
+            declared: Vec::new(),
+        }
+    }
+
+    /// Declare a pipeline: `build` makes it from the device and the cache
+    /// every pipeline descriptor names.
+    pub(crate) fn defer(
+        &mut self,
+        label: &'static str,
+        build: impl FnOnce(&wgpu::Device, Option<&wgpu::PipelineCache>) -> wgpu::RenderPipeline
+        + Send
+        + 'static,
+    ) -> Pipe {
+        let device = self.device.clone();
+        let cache = self.cache.clone();
+        let pipe = Pipe(Arc::new(LazyLock::new(Box::new(move || {
+            let t = Instant::now();
+            let p = build(&device, cache.as_ref().map(|c| &c.cache));
+            log::debug!(
+                "pipeline {label}: {:.1} ms",
+                t.elapsed().as_secs_f64() * 1e3
+            );
+            p
+        }))));
+        self.declared.push((label, pipe.clone()));
+        pipe
+    }
+
+    /// What is left after construction: the cache to write back on drop and,
+    /// when `warm`, the thread that builds every declared pipeline now.
+    pub(crate) fn finish(self, warm: bool) -> PipeKeeper {
+        let stop = Arc::new(AtomicBool::new(false));
+        let pipes: Vec<Pipe> = self.declared.iter().map(|(_, p)| p.clone()).collect();
+        if warm {
+            let stop = stop.clone();
+            let cache = self.cache.clone();
+            let declared = self.declared;
+            let spawned = std::thread::Builder::new()
+                .name("legaia-pipelines".into())
+                .spawn(move || {
+                    let t = Instant::now();
+                    for (_, p) in &declared {
+                        if stop.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        let _ = &**p;
+                    }
+                    log::info!(
+                        "pipelines: {} built ahead in {:.1} ms",
+                        declared.len(),
+                        t.elapsed().as_secs_f64() * 1e3
+                    );
+                    if let Some(c) = cache {
+                        c.save();
+                    }
+                });
+            if let Err(e) = spawned {
+                // No thread: each pipeline is built at its first draw.
+                log::warn!("pipelines: no warm-up thread ({e})");
+            }
+        }
+        PipeKeeper {
+            stop,
+            cache: self.cache,
+            pipes,
+        }
+    }
+}
+
+/// Stops the warm-up thread and writes the cache back when the renderer
+/// goes.
+pub(crate) struct PipeKeeper {
+    stop: Arc<AtomicBool>,
+    cache: Option<Arc<Cache>>,
+    pipes: Vec<Pipe>,
+}
+
+impl PipeKeeper {
+    /// How many of the declared pipelines are built, of how many.
+    pub(crate) fn built(&self) -> (usize, usize) {
+        let built = self.pipes.iter().filter(|p| p.is_built()).count();
+        (built, self.pipes.len())
+    }
+}
+
+impl Drop for PipeKeeper {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(c) = &self.cache {
+            c.save();
+        }
+    }
+}

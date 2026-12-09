@@ -256,7 +256,9 @@ pub(crate) fn run_after(
         None => Ok(LauncherSettings::default()),
     };
     let settings = loaded.as_ref().cloned().unwrap_or_default();
+    legaia_engine_render::profile::startup("launcher: settings read");
     let decision = launcher::decide(loaded, launcher::validate_disc);
+    legaia_engine_render::profile::startup("launcher: disc checked");
     enter_data_dir();
     if let LaunchDecision::Play(info) = &decision
         && opened.is_none()
@@ -275,6 +277,7 @@ pub(crate) fn run_after(
         }
     };
     let mut app = LauncherApp::new(disc, problem, settings, settings_file);
+    legaia_engine_render::profile::startup("launcher: state built");
     app.opened = opened;
     if crate::platform::get().is_some() {
         app.adopt_last_run(failure);
@@ -472,6 +475,8 @@ const KEY: Role = legaia_app_theme::chrome::KEY;
 /// Virtual stage the screen is laid out on; scaled up by an integer factor
 /// (2x in the 960x720 window, 4x on a 2x HiDPI display) and centred.
 const STAGE_W: i32 = 480;
+/// The launcher's last frame once Play is pressed on a mobile screen.
+const STARTING: &str = "Starting the game...";
 const STAGE_H: i32 = 360;
 /// How many stage rows the header band may give up so a window a little
 /// short of a whole step keeps it ([`header_squeeze`]). A 960x720 window
@@ -888,6 +893,10 @@ struct LauncherApp {
     mobile: mobile::MobileState,
     /// A frame reached the window since it opened (logged once).
     drawn: bool,
+    /// Play was pressed: the window's last frame says the game is starting,
+    /// and stays up until the game draws its own (a mobile screen keeps the
+    /// launcher's surface for the game).
+    starting: bool,
 }
 
 impl LauncherApp {
@@ -986,6 +995,7 @@ impl LauncherApp {
             touch: Default::default(),
             mobile: Default::default(),
             drawn: false,
+            starting: false,
             pad: None,
             nav_repeat: NavRepeat::default(),
         };
@@ -2151,7 +2161,12 @@ impl LauncherApp {
     }
 
     fn open_window(&mut self, evl: &ActiveEventLoop) {
-        let mut setup = legaia_engine_render::window::WindowSetup::default();
+        // The launcher draws text: its few pipelines are built by their
+        // first draw, not the game's whole set ahead.
+        let mut setup = legaia_engine_render::window::WindowSetup {
+            warm_pipelines: false,
+            ..Default::default()
+        };
         // Where the window last closed, when that is still on a monitor; a
         // screenshot run opens where the desktop puts it.
         if self.screenshot.is_none() {
@@ -2164,9 +2179,11 @@ impl LauncherApp {
         {
             setup.logical_size = (w, h);
         }
+        legaia_engine_render::profile::startup("launcher: window opening");
         if !self.win.open_with(evl, TITLE, setup) {
             return;
         }
+        legaia_engine_render::profile::startup("launcher: window + renderer");
         if let Some(w) = self.win.window.as_deref() {
             w.set_min_inner_size(Some(winit::dpi::LogicalSize::new(
                 STAGE_W as f64,
@@ -2176,11 +2193,14 @@ impl LauncherApp {
         self.resolve_theme();
         self.atlas = None;
         self.upload_font();
+        legaia_engine_render::profile::startup("launcher: font atlas");
         self.opened_at = Instant::now();
         self.refresh_saves();
+        legaia_engine_render::profile::startup("launcher: saves listed");
         if self.pad.is_none() && self.screenshot.is_none() {
             self.pad = crate::window::GamepadHost::open();
         }
+        legaia_engine_render::profile::startup("launcher: controllers");
         if let Some(pad) = &mut self.pad {
             // A button still held from the game (the Start that quit it)
             // re-enters as a fresh press only after it is let go.
@@ -4610,7 +4630,14 @@ impl LauncherApp {
         let stage = self.stage();
         let mut canvas = self.canvas(stage);
         let mut hits = Vec::new();
-        self.layout(&mut canvas, &mut hits);
+        if self.starting {
+            canvas.fill_surface(BODY);
+            let k = 2;
+            let x = (STAGE_W - canvas.width(STARTING) * k) / 2;
+            canvas.text_scaled(x, STAGE_H / 2 - 12, STARTING, GOLD, k);
+        } else {
+            self.layout(&mut canvas, &mut hits);
+        }
         let draws = canvas.draws;
         let Some(r) = self.win.renderer() else {
             return;
@@ -4638,6 +4665,7 @@ impl LauncherApp {
             log::error!("launcher render: {e:#}");
         } else if !self.drawn {
             self.drawn = true;
+            legaia_engine_render::profile::startup("launcher: first frame");
             log::info!("launcher: first frame drawn");
         }
     }

@@ -101,20 +101,45 @@ pub(crate) fn choose_surface_format(
 impl Renderer {
     /// Constructs a renderer attached to a winit-style window. Caller passes
     /// an `Arc<Window>` so the Surface can outlive the borrow.
+    ///
+    /// The pipelines are built ahead on a background thread, in the order
+    /// declared below, while the caller goes on; a draw waits only for the
+    /// pipelines it uses ([`super::pipes`]).
     pub fn new<W>(window: Arc<W>, width: u32, height: u32) -> Result<Self>
     where
         W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
     {
-        pollster::block_on(Self::new_async(window, width, height))
+        Self::new_with(window, width, height, true)
     }
 
-    async fn new_async<W>(window: Arc<W>, width: u32, height: u32) -> Result<Self>
+    /// [`Self::new`] for a window that draws few of the pipelines (the
+    /// launcher's text): with `warm_pipelines` off none is built ahead, each
+    /// is built by its first draw.
+    pub fn new_with<W>(
+        window: Arc<W>,
+        width: u32,
+        height: u32,
+        warm_pipelines: bool,
+    ) -> Result<Self>
+    where
+        W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
+    {
+        pollster::block_on(Self::new_async(window, width, height, warm_pipelines))
+    }
+
+    async fn new_async<W>(
+        window: Arc<W>,
+        width: u32,
+        height: u32,
+        warm_pipelines: bool,
+    ) -> Result<Self>
     where
         W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
     {
         let surface::SurfaceParts {
             instance,
             adapter_line,
+            adapter_info,
             surface,
             device,
             queue,
@@ -125,9 +150,11 @@ impl Renderer {
         } = surface::open_surface(window, width, height).await?;
         temporal_aa::set_dlss_status(upscaler_reason.clone());
         crate::profile::startup("surface + device");
-
-        let quad = quad::build_quad(&device, view_format);
-        crate::profile::startup("quad pipeline");
+        let mut pipes = pipes::Pipes::new(&device, &adapter_info);
+        // The text pipelines first: the launcher and the game's first frames
+        // draw text before any mesh, so the warm-up builds them first.
+        let text = text::build_text_overlay(&device, &mut pipes, view_format);
+        let quad = quad::build_quad(&device, &mut pipes, view_format);
 
         // Depth convention: **reversed-Z** across every 3D pipeline. The MVP
         // upload sites post-multiply [`reverse_z`] (clip z' = w - z), the pass
@@ -138,29 +165,30 @@ impl Renderer {
         // what lets sub-unit coplanar-separation nudges (see
         // `legaia_tmd::mesh::coplanar`) hold at every camera distance.
 
-        let flat_mesh = mesh::build_flat_mesh(&device, view_format, width, height);
+        let flat_mesh = mesh::build_flat_mesh(&device, &mut pipes, view_format, width, height);
         let textured_mesh_pipeline = mesh::build_textured_mesh(
             &device,
             view_format,
             &flat_mesh.uniforms_bgl,
             &quad.bind_group_layout,
+            &mut pipes,
         );
-        let vram_vertex_attributes = mesh::vram_vertex_attributes();
-        let vram_vertex_layout = mesh::vram_vertex_layout(&vram_vertex_attributes);
+        let vram_vertex_layout = mesh::vram_vertex_layout(&mesh::VRAM_VERTEX_ATTRIBUTES);
         let vram_mesh = mesh::build_vram_mesh(
             &device,
             view_format,
             &flat_mesh.uniforms_bgl,
             &vram_vertex_layout,
+            &mut pipes,
         );
-        let lines = mesh::build_wireframe(&device, view_format, &flat_mesh.uniforms_bgl);
-        crate::profile::startup("flat, textured, vram, line pipelines");
+        let lines =
+            mesh::build_wireframe(&device, view_format, &flat_mesh.uniforms_bgl, &mut pipes);
 
         let scene_uniforms = scene::build_scene_uniforms(&device);
         let light_layer = lighting::build_light_layer(&device);
-        let shadow_pass = lighting::build_shadow_pass(&device, scene_uniforms.offset_alignment);
-        let glow = lighting::build_glow_sprites(&device, view_format);
-        crate::profile::startup("shadow + glow pipelines");
+        let shadow_pass =
+            lighting::build_shadow_pass(&device, scene_uniforms.offset_alignment, &mut pipes);
+        let glow = lighting::build_glow_sprites(&device, &mut pipes, view_format);
 
         let scene_vram = scene::build_scene_vram_mesh(
             &device,
@@ -169,10 +197,10 @@ impl Renderer {
             &vram_mesh.bgl,
             &light_layer.bgl,
             &vram_vertex_layout,
+            &mut pipes,
         );
-        crate::profile::startup("scene vram pipeline");
         let vram_mesh_blend_pipelines = blend::blend_pipelines(
-            &device,
+            &mut pipes,
             view_format,
             "legaia vram mesh blend pipeline",
             &vram_mesh.layout,
@@ -180,33 +208,37 @@ impl Renderer {
             &vram_vertex_layout,
         );
         let scene_vram_mesh_blend_pipelines = blend::blend_pipelines(
-            &device,
+            &mut pipes,
             view_format,
             "legaia scene vram mesh blend pipeline",
             &scene_vram.layout,
             &scene_vram.shader,
             &vram_vertex_layout,
         );
-        crate::profile::startup("vram blend pipelines");
-        let scene_lines_pipeline =
-            scene::build_scene_wireframe(&device, view_format, &scene_uniforms.bgl, &lines.shader);
+        let scene_lines_pipeline = scene::build_scene_wireframe(
+            &device,
+            view_format,
+            &scene_uniforms.bgl,
+            &lines.shader,
+            &mut pipes,
+        );
         let color_mesh = scene::build_scene_color_mesh(
             &device,
             view_format,
             &scene_uniforms.bgl,
             &vram_mesh.bgl,
             &light_layer.bgl,
+            &mut pipes,
         );
-
-        crate::profile::startup("scene lines + colour pipelines");
-        let text = text::build_text_overlay(&device, view_format);
-        let overlay = screen_overlay::build_screen_overlay(&device, view_format, &vram_mesh.bgl);
+        let overlay =
+            screen_overlay::build_screen_overlay(&device, view_format, &vram_mesh.bgl, &mut pipes);
         let (viewport_fill_vbuf, viewport_fill_ibuf) = screen_overlay::build_viewport_fill(&device);
 
         let depth_view = create_depth_view(&device, config.width, config.height);
-
-        crate::profile::startup("text + overlay pipelines");
+        let pipe_keeper = pipes.finish(warm_pipelines);
+        crate::profile::startup("shaders + layouts (pipelines deferred)");
         Ok(Self {
+            pipe_keeper,
             fog_volume_pass: std::cell::RefCell::new(None),
             fog_volume_active: std::cell::Cell::new(false),
             bloom_pass: std::cell::RefCell::new(None),

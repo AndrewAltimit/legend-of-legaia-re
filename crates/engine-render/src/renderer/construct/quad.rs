@@ -10,15 +10,19 @@ pub(super) struct QuadParts {
     pub(super) bind_group_layout: wgpu::BindGroupLayout,
     pub(super) uniforms_buf: wgpu::Buffer,
     pub(super) uniforms_bg: wgpu::BindGroup,
-    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) pipeline: Pipe,
     /// The same blit reading the frame as a 15-bit framebuffer
     /// (`fs_scanout15`), for the native target's PSX-mode present.
-    pub(super) scanout_pipeline: wgpu::RenderPipeline,
+    pub(super) scanout_pipeline: Pipe,
     pub(super) sampler: wgpu::Sampler,
 }
 
 /// Build the textured-quad shader, layouts, pipeline and sampler.
-pub(super) fn build_quad(device: &wgpu::Device, view_format: wgpu::TextureFormat) -> QuadParts {
+pub(super) fn build_quad(
+    device: &wgpu::Device,
+    pipes: &mut Pipes,
+    view_format: wgpu::TextureFormat,
+) -> QuadParts {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("legaia textured quad shader"),
         source: wgpu::ShaderSource::Wgsl(SHADER_SRC.into()),
@@ -61,34 +65,37 @@ pub(super) fn build_quad(device: &wgpu::Device, view_format: wgpu::TextureFormat
         immediate_size: 0,
     });
 
-    let blit = |label: &str, entry: &str| {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some(entry),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: view_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleStrip,
-                ..Default::default()
-            },
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+    let mut blit = |label: &'static str, entry: &'static str| {
+        let (pipeline_layout, shader) = (pipeline_layout.clone(), shader.clone());
+        pipes.defer(label, move |device, cache| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(entry),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: view_format,
+                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleStrip,
+                    ..Default::default()
+                },
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache,
+            })
         })
     };
     let pipeline = blit("legaia textured quad pipeline", "fs_main");
