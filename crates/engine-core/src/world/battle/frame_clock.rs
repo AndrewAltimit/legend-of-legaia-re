@@ -3308,6 +3308,7 @@ mod tests {
             phase: 9,
             seats: [Some((0, -64, 0)), None],
             focus_z: 0,
+            parts: None,
         });
         w.module_pass(hand_over);
         assert_eq!(w.actors[0].move_state.world_z, -256);
@@ -3318,9 +3319,58 @@ mod tests {
             phase: 3,
             seats: [Some((0, -64, 0)), None],
             focus_z: 0,
+            parts: None,
         });
         w.module_pass(hand_over);
         assert_eq!(w.actors[0].move_state.world_z, -64);
+    }
+
+    /// The part walk of an arm that hands over mid-pass walks on for the
+    /// rest of the pass, as the seats do (Dark Typhoon's vortex, arm 3).
+    #[test]
+    fn a_handover_pass_walks_the_parts_for_its_whole_delta() {
+        use legaia_engine_battle_loop::cast_fx_state::ModulePassMoves;
+        const VORTEX: [u32; 1] = [7];
+        fn hand_over(w: &mut World) -> bool {
+            w.walk_module_parts(&VORTEX, 0, -12);
+            w.casting.module_phase = w.casting.module_phase.wrapping_add(1);
+            true
+        }
+        let mut w = World::new();
+        w.toggles.battle_sm_frame_cadence = true;
+        w.set_battle_frame_step(4);
+        let mut scene =
+            legaia_engine_effects::summon::SummonScene::spawn_parts(&[], &[], 0, [0; 3]);
+        for tag in [7, 8] {
+            scene
+                .parts
+                .push(legaia_engine_effects::summon::SummonPartRuntime {
+                    model_sel: -1,
+                    reserved: 0,
+                    buf: vec![0x08],
+                    state: Default::default(),
+                    finished: false,
+                    origin: Some([0; 3]),
+                    tag: Some(tag),
+                    seat_pokes: Vec::new(),
+                    seat_halve_speed: false,
+                    halted_walks: 0,
+                    walk_reached: false,
+                    after_walk: false,
+                });
+        }
+        w.casting.active_summon = Some(scene);
+        w.casting.module_phase = 3;
+        w.casting.module_held_moves = Some(ModulePassMoves {
+            phase: 3,
+            seats: [None, None],
+            focus_z: 0,
+            parts: Some((&VORTEX, 0, -12)),
+        });
+        w.module_pass(hand_over);
+        let parts = &w.casting.active_summon.as_ref().unwrap().parts;
+        assert_eq!(parts[0].state.world_y, -48, "the whole pass's walk");
+        assert_eq!(parts[1].state.world_y, 0, "another record stands");
     }
 
     /// On the per-vsync cadence an arm that hands over leaves the next arm

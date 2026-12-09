@@ -415,6 +415,40 @@ impl World {
         (dz != 0 || dy != 0).then_some((slot, dz, dy))
     }
 
+    /// The every-pass walk in a held arm's part write - `(records, dx, dy)` -
+    /// that the rest of a handing-over pass repeats (`World::module_pass`):
+    /// only the axes the write stores no position of.
+    pub(in crate::world::battle::cast_band) fn part_move_of(
+        w: &legaia_engine_cast::cast_module_camera::CapturePartWrite,
+    ) -> Option<(&'static [u32], i16, i16)> {
+        let dx = if w.x.is_none() { w.dx } else { 0 };
+        let dy = if w.y.is_none() { w.dy } else { 0 };
+        (dx != 0 || dy != 0).then_some((w.records, dx, dy))
+    }
+
+    /// Walk the summon parts `records` names by `(dx, dy)` once, as a capture
+    /// arm's part write does.
+    pub(in crate::world::battle) fn walk_module_parts(
+        &mut self,
+        records: &[u32],
+        dx: i16,
+        dy: i16,
+    ) {
+        let Some(scene) = self.casting.active_summon.as_mut() else {
+            return;
+        };
+        for part in scene
+            .parts
+            .iter_mut()
+            .filter(|p| !p.finished && p.tag.is_some_and(|t| records.contains(&t)))
+        {
+            let x = part.state.world_x.wrapping_add(dx);
+            let y = part.state.world_y.wrapping_add(dy);
+            part.poke(0x14, x as u16);
+            part.poke(0x16, y as u16);
+        }
+    }
+
     /// Repeat arm `phase`'s every-pass seat moves and focus drift, as its
     /// last held tick made them, for the `ticks` of the pass it handed over
     /// on that the port does not run (`World::module_pass`, beside the camera
@@ -442,6 +476,14 @@ impl World {
                 && let Some(cam) = self.battle.camera.as_mut()
             {
                 cam.drift_module_focus_z(moves.focus_z);
+            }
+            // The part walk too: Dark Typhoon's arm 3 sinks the vortex
+            // `-12 * step` a pass ahead of its gate (`0x801F71C0..
+            // 0x801F721C`); stopped on the handing tick it parked a tick's
+            // `12` short of retail's `-0x300`, and the swirl stood `0.4` px
+            // low for the rest of the cast.
+            if let Some((records, dx, dy)) = moves.parts {
+                self.walk_module_parts(records, dx, dy);
             }
         }
     }

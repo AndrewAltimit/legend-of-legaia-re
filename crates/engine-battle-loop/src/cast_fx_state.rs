@@ -22,6 +22,9 @@ pub struct ModulePassMoves {
     pub seats: [Option<(u8, i16, i16)>; 2],
     /// The arm's focus z drift.
     pub focus_z: i16,
+    /// `(records, dx, dy)` of the arm's every-pass part walk
+    /// (`CapturePartWrite`'s deltas on the axes it stores no position of).
+    pub parts: Option<(&'static [u32], i16, i16)>,
 }
 
 /// Summon / cast-module / move-FX scene-graph state: the active summon scene, the cast stager and phase bytes, and the move-effect spawns and trails.

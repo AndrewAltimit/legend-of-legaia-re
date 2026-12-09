@@ -206,17 +206,12 @@ pub fn dark_typhoon_camera(
                     // The vortex recoloured and its spin quadrupled
                     // (`0x801F7300..0x801F7338`), on the pass that seats the
                     // arm's five records. The height walk ahead of the gate
-                    // is the pass's whole `-12 * step` in retail's one run:
-                    // a gate the port opens mid-pass walks the rest of the
-                    // pass here, as the drain does (`drain_rest`). Leaving
-                    // on the tick the gate opened, the vortex stopped a
-                    // tick's `12` short of retail's `-0x300` for the rest of
-                    // the cast, and every swirl corner stood `0.4` px low.
-                    let rest = i16::from(st.countdown.1);
+                    // is the pass's whole `-12 * step`: the rest of a pass
+                    // the gate opens mid-way walks on in the host
+                    // (`World::repeat_module_seat_moves`).
                     arm.part_write = Some(CapturePartWrite {
                         colours: Some(VORTEX_ARM3_COLOUR),
                         spin_84_shl: 2,
-                        dy: -12 * (1 + rest),
                         ..arm.part_write.unwrap_or_default()
                     });
                 }
