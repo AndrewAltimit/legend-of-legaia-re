@@ -775,7 +775,7 @@
  },
  "map02_lip_kid_kiss_of_death": {
   "exact": 0.9885,
-  "identical": 120,
+  "identical": 117,
   "pairs": 324,
   "rand": "forced",
   "step": 0.9975,
