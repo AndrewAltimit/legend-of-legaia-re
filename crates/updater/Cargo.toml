@@ -3,7 +3,7 @@ name = "legaia-updater"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "One-click updates for the desktop programs: find a newer GitHub release, then download, verify and install it in place"
+description = "One-click updates for the launcher (desktop and Android) and Explorer: find a newer GitHub release, then download, verify and install it"
 
 [lib]
 name = "legaia_updater"

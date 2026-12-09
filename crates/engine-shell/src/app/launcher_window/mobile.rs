@@ -68,7 +68,7 @@ impl LauncherApp {
         crate::platform::diag_line(&mut at, || {
             format!(
                 "launcher focus={:?} panel={:?} disc={:?} touch={} pad_last={:?} status={:?} \
-                 touch_controls={:?}",
+                 touch_controls={:?} update={:?}",
                 self.focus,
                 self.panel,
                 self.disc
@@ -81,6 +81,7 @@ impl LauncherApp {
                     .and_then(|m| m.first())
                     .map_or("", |(t, _)| t.as_str()),
                 self.options.touch_controls,
+                update_word(&self.updater.state()),
             )
         });
         self.mobile.diag_at = at;
@@ -488,6 +489,21 @@ fn stage_between((w, h): (u32, u32), (left, right): (i32, i32)) -> Stage {
         squeeze: 0,
         extra: 0,
         extra_w: 0,
+    }
+}
+
+/// The update's state as the `state:` line names it: `-` (none),
+/// `checking`, `available:x.y.z`, `installing:0.42`, `installed:x.y.z` or
+/// `failed:<why>`.
+fn update_word(state: &legaia_updater::State) -> String {
+    use legaia_updater::State;
+    match state {
+        State::UpToDate => "-".into(),
+        State::Checking => "checking".into(),
+        State::Available(u) => format!("available:{}", u.version),
+        State::Installing(f) => format!("installing:{f:.2}"),
+        State::Installed(v) => format!("installed:{v}"),
+        State::Failed(_, why) => format!("failed:{why}"),
     }
 }
 

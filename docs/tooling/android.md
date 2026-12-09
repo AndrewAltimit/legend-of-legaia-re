@@ -22,6 +22,7 @@ through the small `legaia_engine_shell::platform` seam:
 | Clipboard, share | `arboard` | `ClipboardManager`, `ACTION_SEND` |
 | Event loop | one per window | one loop the launcher and the game take turns on (`LoopLease`) |
 | Surface | lives as long as the window | released on `Suspended`, taken again on `Resumed` |
+| Updates | `curl` + `tar`, the release folder's files replaced | `HttpURLConnection`, the APK handed to `PackageInstaller` ([below](#updates)) |
 
 With no platform installed every window keeps its desktop path, so the
 desktop and browser builds behave as before.
@@ -31,7 +32,8 @@ device changes reach `dispatchKeyEvent` / `dispatchGenericMotionEvent` /
 `InputManager.InputDeviceListener` and are handed to Rust as short text lines
 (`crates/android/src/wire.rs`). Rust calls back into the activity through
 one `engine(cmd, arg)` method for everything the system owns: picking,
-sharing, rumble, the device report, finishing.
+sharing, rumble, the device report, finishing, and the update's network and
+install.
 
 ## Controller detection
 
@@ -146,6 +148,63 @@ relation to the tick (`legaia_engine_field::frame_step::SimStepper`), so
 the redraw's measuring jitter cannot move a tick to a neighbouring frame;
 the play window logs a `frame pacing:` line (frames between ticks) every
 600 frames.
+
+## Updates
+
+The launcher's *Update* button works on Android as on the desktop
+([`crates/updater`](../../crates/updater/README.md)): the same check of the
+latest GitHub release, the same version comparison and `SHA256SUMS` check,
+the same button and states. What differs is the transport and the install,
+which go through `legaia_updater::Host`, implemented by the activity:
+
+| Step | Where | What |
+|---|---|---|
+| Enabled | `legaia_updater::host_enabled` | the release package `org.legaiaengine.app` of a build for a release version; never the `.test` build (another key), a development version, or with `debug.legaia.no_update_check` set |
+| Check | `fetch` (`HttpURLConnection`) | the latest release's JSON; the APK asset `legend-of-legaia-<version>-android-arm64.apk` is the one offered (`asset_name` for the `android-arm64` target) |
+| Download | `download`, into `cache/update/` | progress read from the growing file, as the desktop reads curl's |
+| Verify | Rust (`install_on`) | the SHA-256 against `SHA256SUMS`; a mismatch is refused and the file deleted before the installer sees it |
+| Refuse early | `refusal` in the activity | a package that is another app, not newer, or signed with another key (the installer would refuse it, and the only way past that is an uninstall, which deletes the saves) |
+| Permission | `ACTION_MANAGE_UNKNOWN_APP_SOURCES` | when `canRequestPackageInstalls()` is false the activity opens that page for its own package with a toast, waits for the player to come back, then goes on either way (the installer explains a refusal itself) |
+| Install | `PackageInstaller` session | the APK written into a `MODE_FULL_INSTALL` session and committed; `STATUS_PENDING_USER_ACTION` starts the system's confirm screen, `STATUS_FAILURE_ABORTED` is a cancel (the offer stays), any other failure shows its message |
+
+No `FileProvider` is needed: the session reads the file the app writes into
+it. The result comes back as a broadcast to a receiver the activity
+registers for the install (not exported, through a mutable `PendingIntent`
+naming the package). A successful install of the running app ends its
+process, so the success answer is rarely seen: on the Android 17 emulator the
+system brings the activity straight back in the new version. The next start
+empties `cache/update/` of anything an interrupted install left. Same-key updates keep `files/` (the disc copy, the saves, the
+settings) as any in-place update does.
+
+The manifest asks for `INTERNET` and `REQUEST_INSTALL_PACKAGES` for this,
+and its network security config allows plain HTTP only to the device's own
+loopback (`127.0.0.1`, `localhost`).
+
+### Testing the update
+
+`scripts/android/e2e_update.py` runs the whole path on an emulator against a
+fake release: a local HTTP server with GitHub's URL shapes, reached through
+`adb reverse` and the `debug.legaia.update_server` property (which the app
+turns into `LEGAIA_DIAG_UPDATE_SERVER`). It needs two release-package builds
+of two versions signed with the same key, and `adb root`:
+
+```bash
+scripts/android/build-apk.sh 1.90.0 throwaway legend-of-legaia-1.90.0-android-arm64.apk
+scripts/android/build-apk.sh 1.91.0 throwaway legend-of-legaia-1.91.0-android-arm64.apk
+python3 scripts/android/e2e_update.py --serial "$LEGAIA_CF_SERIAL" \
+    --old legend-of-legaia-1.90.0-android-arm64.apk --new legend-of-legaia-1.91.0-android-arm64.apk
+```
+
+(`LEGAIA_ANDROID_DEV_KEY_DIR` keeps the throwaway key the same for both.) It
+installs the older build, changes a setting and plants a file in the app's
+storage, offers the newer release, presses *Update*, allows the
+install-unknown-apps setting, cancels the installer's screen once (the offer
+stays), accepts it the second time, and checks that the app is back in front,
+that a cold start runs the newer version,
+every file is unchanged, the cached APK is gone and nothing newer is offered.
+It then offers a release whose `SHA256SUMS` does not match its APK and
+checks the install is refused and the app keeps its version. It is local
+only: it uninstalls the release package from the device first.
 
 ## End-to-end tests
 

@@ -4565,7 +4565,7 @@ impl LauncherApp {
                 _ => match self.updater.available() {
                     Some(u) if crate::platform::get().is_some() => format!(
                         "Version {} is out (this is {}). Tap to install it: Android asks first, \
-                         then the app closes. Saves and the disc are kept.",
+                         then replaces the app. Saves and the disc are kept.",
                         u.version,
                         legaia_release_version::VERSION
                     ),
@@ -7167,7 +7167,7 @@ mod tests {
             "The update to 10.100.10 failed: could not run curl: The request is not \
              supported. (os error 50) Nothing was changed. Enter or click tries again.",
             "Version 10.100.10 is out (this is 10.100.9). Tap to install it: Android asks \
-             first, then the app closes. Saves and the disc are kept.",
+             first, then replaces the app. Saves and the disc are kept.",
         ];
         let stages = [
             BASE_STAGE,

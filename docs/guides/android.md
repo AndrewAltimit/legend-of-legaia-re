@@ -153,10 +153,26 @@ Android's cloud backup.
 
 ## Updating
 
-Install the newer release APK over the old one: the app updates in place
-and keeps the disc copy, the saves and the settings. A release never needs an
-uninstall. The launcher's update check is off on Android; the release page,
-or a store that tracks GitHub releases, says when there is a new version.
+When a newer release is out, the launcher shows an **Update** button beside
+*Play online*, as on the desktop. Tap it (or reach it with the d-pad and
+press the confirm button): the app downloads the new APK, checks it against
+the release's `SHA256SUMS`, and hands it to Android, which shows its own
+screen asking to install the update.
+
+- The first time, Android asks whether Legend of Legaia may install apps:
+  the app opens that setting for you. Allow it (*Allow from this source*, or
+  *Always allow* on Android 17), go back, and Android then asks to install.
+- Once you confirm, Android replaces the app. On Android 17 the app comes
+  back at once in the new version; if it closes instead, open it again from
+  the app list. The disc copy, the saves and the settings are kept.
+- Cancelling Android's screen changes nothing, and the button stays for
+  later. A download that fails or does not match `SHA256SUMS` is never
+  installed; the button says *Retry update*.
+
+The button only appears on the release app (not a `(test)` build) and only
+needs the network while it checks and downloads. You can still update by
+hand: install the newer release APK over the old one, which updates in place
+the same way. A release never needs an uninstall.
 
 ## If something goes wrong
 

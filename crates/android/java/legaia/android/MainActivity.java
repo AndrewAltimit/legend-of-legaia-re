@@ -776,10 +776,11 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
                 }
             });
             waitAnswer(15);
-            if (!getPackageManager().canRequestPackageInstalls()) {
-                return "err\nthis app may not install the update: allow \"Install unknown apps\" "
-                        + "for Legend of Legaia, then try again.";
-            }
+            // Still not allowed, the session goes ahead anyway: the system's
+            // installer then explains it itself, with its own way to the
+            // setting (and Android 17's "Ask every time" asks there).
+            Log.i("legaia", "install unknown apps allowed: "
+                    + getPackageManager().canRequestPackageInstalls());
         }
         installAnswer.clear();
         PackageInstaller pi = getPackageManager().getPackageInstaller();

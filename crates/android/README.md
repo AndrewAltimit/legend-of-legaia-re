@@ -21,5 +21,6 @@ JNI call into the activity (`engine(cmd, arg)`) and the
 `java/` holds `MainActivity`, a `NativeActivity` that takes input through
 Java's ordinary dispatch (so the device, the axes and the Back key arrive as
 Android reports them), the file picker and copy-in, the share sheet, the
-clipboard, vibration, audio focus and the device report.
+clipboard, vibration, audio focus, the device report, and the launcher
+update's download and install (`PackageInstaller`).
 `AndroidManifest.xml` and `res/` are the rest of the package.
