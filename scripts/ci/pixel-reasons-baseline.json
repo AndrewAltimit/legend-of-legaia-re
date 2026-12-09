@@ -1,7 +1,7 @@
 {
  "floors": {
-  "films": {"share": 0.09177, "unexplained": 105450969},
-  "films/enemy": {"share": 0.11992, "unexplained": 78202070},
+  "films": {"share": 0.08784, "unexplained": 94047062},
+  "films/enemy": {"share": 0.1194, "unexplained": 66798163},
   "films/seru": {"share": 0.0, "unexplained": 27248899},
   "stills": {"share": 6e-05, "unexplained": 2367360},
   "stills/battle": {"share": 0.0, "unexplained": 1842311},
@@ -891,14 +891,14 @@
   "bylon_gimard_v2_tail_fire": {"colour": 19631, "moved": 23726, "pairs": 110, "rest": 22777, "set": "enemy"},
   "bylon_theeder_v2_thunderbolt": {"colour": 54965, "moved": 20938, "pairs": 133, "rest": 8231, "set": "enemy"},
   "cave01_theeder_thunderbolt": {"colour": 5443, "moved": 9229, "pairs": 107, "rest": 8941, "set": "enemy"},
-  "chitei2_cort_pre_guilty_cross__37": {"colour": 719403, "moved": 1955853, "pairs": 596, "rest": 1011471, "set": "enemy"},
-  "chitei2_cort_pre_mystic_circle__AD": {"colour": 5007729, "moved": 3294974, "pairs": 2388, "rest": 2713768, "set": "enemy"},
-  "chitei2_cort_pre_mystic_circle__B7": {"colour": 816759, "moved": 2386471, "pairs": 648, "rest": 1766228, "set": "enemy"},
+  "chitei2_cort_pre_guilty_cross__37": {"colour": 137192, "moved": 36347, "pairs": 596, "rest": 20815, "set": "enemy"},
+  "chitei2_cort_pre_mystic_circle__AD": {"colour": 4698953, "moved": 1697646, "pairs": 2388, "rest": 958826, "set": "enemy"},
+  "chitei2_cort_pre_mystic_circle__B7": {"colour": 106294, "moved": 41573, "pairs": 648, "rest": 57635, "set": "enemy"},
   "chitei2_cort_pre_mystic_shield__AC": {"colour": 93472, "moved": 52679, "pairs": 613, "rest": 33545, "set": "enemy"},
   "chitei2_gilium_thunder_storm": {"colour": 309748, "moved": 211475, "pairs": 673, "rest": 120515, "set": "enemy"},
   "chitei2_kemaro_v2_pre_lava_breath__46": {"colour": 161988, "moved": 36448, "pairs": 146, "rest": 16374, "set": "enemy"},
-  "cort_evolved_card_pre_doomsday__B4": {"colour": 354983, "moved": 662118, "pairs": 947, "rest": 130836, "set": "enemy"},
-  "cort_evolved_card_pre_doomsday__B6": {"colour": 2128919, "moved": 1606756, "pairs": 1265, "rest": 1643612, "set": "enemy"},
+  "cort_evolved_card_pre_doomsday__B4": {"colour": 355243, "moved": 648647, "pairs": 947, "rest": 123376, "set": "enemy"},
+  "cort_evolved_card_pre_doomsday__B6": {"colour": 1721752, "moved": 1119296, "pairs": 1265, "rest": 1492981, "set": "enemy"},
   "deene_garnet_pre_heal__2E": {"colour": 16898, "moved": 21571, "pairs": 213, "rest": 10356, "set": "enemy"},
   "deene_ironman_pre_jagged_earth__35": {"colour": 5646, "moved": 8920, "pairs": 129, "rest": 9743, "set": "enemy"},
   "deene_lapis_lapis_wave": {"colour": 221086, "moved": 258617, "pairs": 645, "rest": 67229, "set": "enemy"},
@@ -994,7 +994,7 @@
   "noaru_slippery_v2_pre_big_wave__56": {"colour": 672868, "moved": 125738, "pairs": 512, "rest": 311759, "set": "enemy"},
   "noaru_slippery_v2_pre_poisonous_breath__67": {"colour": 9778, "moved": 15022, "pairs": 187, "rest": 7033, "set": "enemy"},
   "noaru_songi_chaos_flare": {"colour": 56593, "moved": 44491, "pairs": 1030, "rest": 18859, "set": "enemy"},
-  "noaru_songi_genocidal_cannon": {"colour": 557700, "moved": 622685, "pairs": 1203, "rest": 1115079, "set": "enemy"},
+  "noaru_songi_genocidal_cannon": {"colour": 554628, "moved": 606894, "pairs": 1203, "rest": 1114724, "set": "enemy"},
   "noaru_songi_pre_genocidal_cannon__B3": {"colour": 328742, "moved": 258114, "pairs": 1234, "rest": 806157, "set": "enemy"},
   "retockin_evil_shadow_fatal_decision": {"colour": 734090, "moved": 10339, "pairs": 1096, "rest": 1973, "set": "enemy"},
   "retona_hells_rat_steal": {"colour": 282368, "moved": 140206, "pairs": 89, "rest": 5938, "set": "enemy"},
@@ -1074,18 +1074,32 @@
   "vozz_viguro_thunder_break": {"colour": 14399, "moved": 20069, "pairs": 217, "rest": 9989, "set": "enemy"}
  },
  "claims": {
-  "chitei2-dome-shade": {
-   "chitei2_cort_pre_guilty_cross__37:1006..1188": {"area": 61186, "differing": 865789, "digest": "bcaaa4ea3dc5562e", "explained": 864054, "film": "chitei2_cort_pre_guilty_cross__37", "left": 1735, "mask": "@prims:chitei2_cort_pre_guilty_cross__37:tpage=54,clut=31040", "vsyncs": [1006, 1188]},
-   "chitei2_cort_pre_guilty_cross__37:44..454": {"area": 63732, "differing": 2342148, "digest": "2ab66c3539893718", "explained": 2337252, "film": "chitei2_cort_pre_guilty_cross__37", "left": 4896, "mask": "@prims:chitei2_cort_pre_guilty_cross__37:tpage=54,clut=31040", "vsyncs": [44, 454]},
-   "chitei2_cort_pre_mystic_circle__AD:46..392": {"area": 71680, "differing": 2540511, "digest": "62ad2956f46e2ed8", "explained": 2539905, "film": "chitei2_cort_pre_mystic_circle__AD", "left": 606, "mask": "@prims:chitei2_cort_pre_mystic_circle__AD:tpage=54,clut=31040", "vsyncs": [46, 392]},
-   "chitei2_cort_pre_mystic_circle__AD:4616..4728": {"area": 71680, "differing": 506223, "digest": "47e1c2a008581f03", "explained": 502337, "film": "chitei2_cort_pre_mystic_circle__AD", "left": 3886, "mask": "@prims:chitei2_cort_pre_mystic_circle__AD:tpage=54,clut=31040", "vsyncs": [4616, 4728]},
-   "chitei2_cort_pre_mystic_circle__B7:44..860": {"area": 71680, "differing": 4428338, "digest": "c8cfc540a101d899", "explained": 4412037, "film": "chitei2_cort_pre_mystic_circle__B7", "left": 16301, "mask": "@prims:chitei2_cort_pre_mystic_circle__B7:tpage=54,clut=31040", "vsyncs": [44, 860]}
-  },
   "field-quad-top-edge-row": {
    "rimelm_wall_press_down": {"area": 25, "broken": 0, "differing": 64, "digest": "9a3e6123d81e16f4", "explained": 25, "left": 39, "mask": "106,64,25,1", "px": "eNrt0AERAAAEBDDN9G+hycvhbBFWBQDAW52MBQAAAAAA4LgFzm0DHg=="}
   },
   "gouraud-quad-tie-row": {
    "minigame_muscle_dome": {"area": 73, "broken": 0, "differing": 53, "digest": "39f02ae39ef85161", "explained": 52, "left": 1, "mask": "89,140,73,1", "px": "eNrt0EERABAQAMALJYEiOkqghSb3MyeHsRthIwAAAAAAeNzIXrPV2csFAADwoQtc/wcQ"}
+  },
+  "rogue-element-texture-history": {
+   "rugi_rogue_pre_rogue_thunder__B1:1052..1062": {"differing": 27492, "digest": "eb4cd7aca69c75f2", "explained": 1680, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 25812, "vsyncs": [1052, 1062]},
+   "rugi_rogue_pre_rogue_thunder__B1:1076..1086": {"differing": 19314, "digest": "028f267ed1b66ebc", "explained": 1776, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 17538, "vsyncs": [1076, 1086]},
+   "rugi_rogue_pre_rogue_thunder__B1:1100..1146": {"differing": 94932, "digest": "ccc9665cac32489f", "explained": 18462, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 76470, "vsyncs": [1100, 1146]},
+   "rugi_rogue_pre_rogue_thunder__B1:1172..1182": {"differing": 20100, "digest": "f9cb281a04b3a910", "explained": 4368, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 15732, "vsyncs": [1172, 1182]},
+   "rugi_rogue_pre_rogue_thunder__B1:1232..1242": {"differing": 21168, "digest": "a6e3e14a9133e17a", "explained": 4650, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 16518, "vsyncs": [1232, 1242]},
+   "rugi_rogue_pre_rogue_thunder__B1:1256..1278": {"differing": 58794, "digest": "df4b1a72a0a939e0", "explained": 8544, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 50250, "vsyncs": [1256, 1278]},
+   "rugi_rogue_pre_rogue_thunder__B1:1304..1314": {"differing": 16572, "digest": "52948dfb69414b02", "explained": 4038, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 12534, "vsyncs": [1304, 1314]},
+   "rugi_rogue_pre_rogue_thunder__B1:1328..1342": {"differing": 21614, "digest": "130b8cc3d22a4b19", "explained": 5600, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 16014, "vsyncs": [1328, 1342]},
+   "rugi_rogue_pre_rogue_thunder__B1:1352..1354": {"differing": 13350, "digest": "f67fdbe0e6cc82f5", "explained": 1478, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 11872, "vsyncs": [1352, 1354]},
+   "rugi_rogue_pre_rogue_thunder__B1:520..774": {"differing": 4079868, "digest": "74598e7d03e15b5c", "explained": 2746371, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 1333497, "vsyncs": [520, 774]},
+   "rugi_rogue_pre_rogue_thunder__B1:776..806": {"differing": 534103, "digest": "38d80d13f95bd1d0", "explained": 406450, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 127653, "vsyncs": [776, 806]},
+   "rugi_rogue_pre_rogue_thunder__B1:808..922": {"differing": 483797, "digest": "d9b26aa94c71e643", "explained": 398670, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 85127, "vsyncs": [808, 922]},
+   "rugi_rogue_pre_rogue_thunder__B1:934..940": {"differing": 14540, "digest": "c3fd4402576a0836", "explained": 8112, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 6428, "vsyncs": [934, 940]},
+   "rugi_rogue_pre_rogue_thunder__B1:996..1026": {"differing": 56232, "digest": "96e3f862de2a2b8a", "explained": 26107, "film": "rugi_rogue_pre_rogue_thunder__B1", "left": 30125, "vsyncs": [996, 1026]},
+   "rugi_rogue_pre_rogue_wind__B0:1138..1184": {"differing": 75996, "digest": "2c81dc244f6ca568", "explained": 45558, "film": "rugi_rogue_pre_rogue_wind__B0", "left": 30438, "vsyncs": [1138, 1184]},
+   "rugi_rogue_pre_rogue_wind__B0:520..522": {"differing": 16842, "digest": "a75b8c760fd7c30a", "explained": 11324, "film": "rugi_rogue_pre_rogue_wind__B0", "left": 5518, "vsyncs": [520, 522]},
+   "rugi_rogue_pre_rogue_wind__B0:544..772": {"differing": 3923494, "digest": "a5e9f74bab577503", "explained": 3733967, "film": "rugi_rogue_pre_rogue_wind__B0", "left": 189527, "vsyncs": [544, 772]},
+   "rugi_rogue_pre_rogue_wind__B0:774..806": {"differing": 617931, "digest": "c203dd195691d9b0", "explained": 596064, "film": "rugi_rogue_pre_rogue_wind__B0", "left": 21867, "vsyncs": [774, 806]},
+   "rugi_rogue_pre_rogue_wind__B0:808..1030": {"differing": 1040547, "digest": "d556e6af96260ee0", "explained": 1033751, "film": "rugi_rogue_pre_rogue_wind__B0", "left": 6796, "vsyncs": [808, 1030]}
   },
   "slot-cabinet-g4-diagonal": {
    "minigame_slot_machine_retail_picker": {"area": 5395, "broken": 0, "differing": 15, "digest": "e404f2f5490ab079", "explained": 15, "left": 0, "mask": "@g4_diag.npy", "px": "all"},
