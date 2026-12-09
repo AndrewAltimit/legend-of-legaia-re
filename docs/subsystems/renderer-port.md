@@ -620,7 +620,8 @@ The PsyQ `SetLineF2` .. `SetLineG4` helpers in `SCUS_942.54` have no caller,
 and no builder makes a polyline. The paylines, the rain and the fishing lines
 draw through the walk. The world map's scanline is a full-width horizontal
 line, where the two rules agree, and no host draws its emitter's batch: the
-gate it runs behind is never armed in the port
+scripts that arm it run in field scenes, where the port does not keep their
+words
 ([`world-map.md`](world-map.md#fun_801d7ea0---world-map-poly_ft4-batch-emitter-832-bytes)).
 The debug cross and the dev helpers have no live caller.
 

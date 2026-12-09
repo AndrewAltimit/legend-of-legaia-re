@@ -3293,6 +3293,20 @@ The gate flag is field-overlay data (PROT 0897's image runs to `0x801F3817`),
 so it is reloaded with the overlay rather than surviving a swap.
 `FUN_801D7EA0` is the one routine that reads and clears it.
 
+**Who arms it.** The three words are field-VM op `0x4C` nibble-4 subs `A` / `B`
+/ `C` ([`script-vm-menuctrl.md`](script-vm-menuctrl.md)), and a disc-wide walk
+of every scene MAN's records finds them in three scenes only, none of them the
+overworld: `ropeway` `P2[31]`, `rugi` `P2[63]` / `P2[64]` / `P2[67]` and `uru`
+`P2[29..36]` (`engine-scene` test `horizon_gate_op_census_disc`). Each site sets
+the layer word to `2` (`4C 4C 02 00 00 00`) and ramps the scale and step words
+up and back down (`rugi`: `4C 4A 96 00 3C 00`, `4C 4B 64 00 3C 00`, later the
+same pair to `0`), so the "horizon" is a scene effect of those three places: 224
+one-row bands whose extents follow the sine table, a full-screen ripple. The
+port writes the words only while the world-map controller exists
+(`FieldScreenHost::write_or_ramp_global_slot`), so in these field scenes the
+emitter is never armed and no host draws its batch. Whether `_DAT_8007BC3C` reads
+`2` while they run, the SCUS draw gate on the emitter, is not captured.
+
 Two phantom VAs print these routines `0xE818` low (a PROT 0897 dump imported
 at `0x801C0000` rather than `0x801CE818`): `0x801C2B2C` is `FUN_801D1344`
 (its `jal 0x801D8258` at `0x801C2C58` is the call at `0x801D1470`), and
