@@ -98,6 +98,9 @@ struct Corner {
     uv: Option<[u8; 2]>,
 }
 
+/// `psx_snap_clip`'s tie bias, in stage pixels.
+const PSX_SNAP_TIE_BIAS: f32 = 1.0 / 1024.0;
+
 #[allow(clippy::too_many_arguments)]
 fn push_row(
     out: &mut String,
@@ -133,6 +136,22 @@ fn push_row(
     for (i, c) in corners.iter().enumerate() {
         let sep = if i == 0 { "" } else { "," };
         let _ = write!(out, "{sep}[{:.1},{:.1}]", c.xy[0], c.xy[1]);
+    }
+    out.push(']');
+    // The corners as the PSX vertex snap draws them: each truncated onto the
+    // stage's whole pixels a 1024th of a pixel past the exact position
+    // (`psx_snap_clip`'s `PSX_SNAP_TIE_BIAS`), the integer `SX` / `SY` a
+    // state's table carries.
+    out.push_str(",\"sxy\":[");
+    for (i, c) in corners.iter().enumerate() {
+        let snap = |v: f32| (v + PSX_SNAP_TIE_BIAS).floor() as i32;
+        let _ = write!(
+            out,
+            "{}[{},{}]",
+            if i == 0 { "" } else { "," },
+            snap(c.xy[0]),
+            snap(c.xy[1])
+        );
     }
     out.push(']');
     // The corners' texture coordinates, beside the packet's own in a state's
@@ -356,7 +375,7 @@ mod tests {
         d.streams.uvs = &uvs;
         let out = prims_jsonl([d], &[], 320.0, 240.0);
         assert!(
-            out.contains("\"uv\":[[0,0],[31,0],[0,63],[31,63]]}"),
+            out.contains("\"sxy\":[[80,60],[240,60],[80,180],[240,180]],\"uv\":[[0,0],[31,0],[0,63],[31,63]]}"),
             "{out}"
         );
     }

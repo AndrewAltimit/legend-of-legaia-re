@@ -2017,7 +2017,8 @@ impl PlayWindowApp {
         // `fxparts.csv` beside it (no header): every live part of the
         // battle's other scene graphs - `tick,scene,index,finished,flags,
         // u0 (+0xA8),x,y,z,tag,colour (+0x74),level (+0x78),kind (+0x56),
-        // +0xA0,+0xA4` with scene `m` (move FX), `a<n>` (effect-script
+        // +0xA0,+0xA4, render mode +0x5A, HSV adds +0x90..+0x94, their rates
+        // +0x96..+0x9A, gate +0x9C, VM PC` with scene `m` (move FX), `a<n>` (effect-script
         // action FX) or `s` (stage) - so a melee burst's lifetime reads
         // part by part against the probe's `parts.csv`.
         if std::env::var_os("LEGAIA_DIAG_CAST_PARTS").is_some()
@@ -2044,7 +2045,7 @@ impl PlayWindowApp {
                     let st = &part.state;
                     let _ = writeln!(
                         f,
-                        "{tick},{name},{i},{},{:#06x},{:#06x},{},{},{},{:#010x},{:#010x},{},{},{:#010x},{:#010x}",
+                        "{tick},{name},{i},{},{:#06x},{:#06x},{},{},{},{:#010x},{:#010x},{},{},{:#010x},{:#010x},{},{},{},{},{},{},{},{},{}",
                         u8::from(part.finished),
                         st.flags,
                         st.actor_u16(0xA8),
@@ -2057,6 +2058,15 @@ impl PlayWindowApp {
                         st.actor_u16(0x56),
                         u32::from(st.actor_u16(0xA0)) | u32::from(st.actor_u16(0xA2)) << 16,
                         u32::from(st.actor_u16(0xA4)) | u32::from(st.actor_u16(0xA6)) << 16,
+                        st.move_submode,
+                        st.tween_src_x,
+                        st.tween_src_y,
+                        st.tween_src_z,
+                        st.tween_scale_x,
+                        st.tween_scale_y,
+                        st.tween_scale_z,
+                        st.field_9c,
+                        st.pc,
                     );
                 }
             }
