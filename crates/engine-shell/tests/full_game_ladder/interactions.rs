@@ -692,6 +692,18 @@ pub(super) fn interact_seats(
                 seats.push(s);
             }
         }
+        // Last, the tiles two out: an object's box (`0x50` either side of
+        // its footprint centre) can fill the seat beside it, and the probe
+        // still reaches it from the tile beyond (64 ahead, into a box 80
+        // wide). `balden`'s prop at (12912, 11336) stands in a nook whose
+        // west and north are walls and whose south a ledge closes; its box
+        // fills (101, 88), and the way in is a lean west from (102, 88).
+        for (dx, dz) in sides {
+            let s = (tx + 2 * dx, tz + 2 * dz, true);
+            if !seats.iter().any(|t| (t.0, t.1) == (s.0, s.1)) {
+                seats.push(s);
+            }
+        }
     }
     seats.retain(|&(sx, sz, _)| {
         (0..128).contains(&sx) && (0..128).contains(&sz) && !claimed.contains(&(sx as u8, sz as u8))
