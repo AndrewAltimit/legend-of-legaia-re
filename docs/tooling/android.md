@@ -90,6 +90,34 @@ targetSdk 35 (the tested floor is Android 14, see
 by the launcher's *Back up* instead), and the predictive back gesture off, so
 Back reaches the game.
 
+## Startup
+
+A phone's GPU driver compiles each render pipeline when it is created, and
+keeps nothing across launches on its own. The renderer therefore never
+builds its pipelines in a row before the first frame
+(`legaia_engine_render::renderer::pipes`):
+
+- every pipeline is declared with its descriptor and built by its first
+  draw, or earlier by a warm-up thread that builds them all in declaration
+  order, the text pipelines first;
+- the launcher's window opts out of the warm-up (it draws a few text
+  pipelines); the game's renderer warms, and its window shows a loading
+  screen with the count built until all are, running no tick meanwhile, so
+  every game frame is the one it would otherwise be;
+- the app names `files/pipeline-cache/` as the place for a
+  `VkPipelineCache` (`set_pipeline_cache_dir`), which every pipeline goes
+  through and which is written back after the warm-up and when a renderer
+  is dropped, so the second launch finds the compiled pipelines.
+
+Pressing Play answers at once with a *Starting the game...* frame, which
+the surface keeps until the game's loading screen replaces it.
+
+The `startup:` debug lines in the log time each step from the launcher's
+settings read to the game's first frame, and a `pipeline <label>: <ms>`
+line times each pipeline build. SwiftShader writes no pipeline-cache data
+(the file holds only its header), so the emulator times every launch as a
+first one.
+
 ## End-to-end tests
 
 `scripts/android/e2e.py` drives the app on an emulator the way a player
