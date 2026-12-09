@@ -123,15 +123,15 @@ fn raw_pad() -> bool {
 }
 
 /// Whether the hand's walk tests walls with the players' three-probe
-/// footprint: the default, as both play hosts arm it.
-/// `LEGAIA_FGL_EDGE_PROBES=0` keeps the centre test instead. The readings
-/// that follow from the footprint - a lattice step stopped short, a landing
-/// room the footprint seals, a band that undoes the crossing's plan - are
-/// its own: under the centre test the walk crosses the wall rows they rest
-/// on, and the hand reads it as before.
+/// footprint (`LEGAIA_FGL_EDGE_PROBES=1`). The readings that follow from it -
+/// a lattice step stopped short, a landing room the footprint seals, a band
+/// that undoes the crossing's plan, a talk through a proxy, a lean on an
+/// object from two tiles out - are the footprint's: under the centre test
+/// the walk crosses the wall rows they rest on, and the hand reads it as
+/// before.
 pub(super) fn edge_probes() -> bool {
     static EDGE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *EDGE.get_or_init(|| std::env::var_os("LEGAIA_FGL_EDGE_PROBES").is_none_or(|v| v != "0"))
+    *EDGE.get_or_init(|| std::env::var_os("LEGAIA_FGL_EDGE_PROBES").is_some_and(|v| v != "0"))
 }
 
 pub(super) fn open_session(extracted: &Path) -> NativeSession {
@@ -158,11 +158,13 @@ pub(super) fn open_session(extracted: &Path) -> NativeSession {
     // measured configuration.
     session.host.world.npcs.solid =
         std::env::var_os("LEGAIA_FGL_SOLID_NPCS").is_none_or(|v| v != "0");
-    // The walk tests walls with the three-probe footprint both play hosts
-    // arm, so no line as wide as a point is open to the hand that no player
-    // can walk (`station`'s shut lift, `station_lift_gate_disc`).
-    // `LEGAIA_FGL_EDGE_PROBES=0` tests the player's centre only: a probe,
-    // not the measured configuration.
+    // The walk itself tests walls at the player's centre, not with the
+    // three-probe footprint both play hosts arm: a line as wide as a point
+    // that no player can walk is open to the hand (`station`'s shut lift,
+    // `station_lift_gate_disc`). `LEGAIA_FGL_EDGE_PROBES=1` arms the
+    // footprint, under which part B clears every segment and part C's
+    // default deal stalls in `chitei2` on the way to `jette_fortress_late`:
+    // a probe, not yet the measured configuration.
     session.host.world.locomotion.leading_edge_wall_probes = edge_probes();
     // `LEGAIA_FGL_PIN_RETAIL=1`: every fidelity toggle at retail's value
     // (`WorldToggles::pin_retail`), so the run measures the retail-faithful

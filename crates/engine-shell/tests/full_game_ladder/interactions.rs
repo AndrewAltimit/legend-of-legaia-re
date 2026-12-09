@@ -698,7 +698,9 @@ pub(super) fn interact_seats(
         // wide). `balden`'s prop at (12912, 11336) stands in a nook whose
         // west and north are walls and whose south a ledge closes; its box
         // fills (101, 88), and the way in is a lean west from (102, 88).
-        for (dx, dz) in sides {
+        // Under the players' footprint only: the centre test walks into the
+        // seat beside it.
+        for (dx, dz) in sides.into_iter().filter(|_| edge_probes()) {
             let s = (tx + 2 * dx, tz + 2 * dz, true);
             if !seats.iter().any(|t| (t.0, t.1) == (s.0, s.1)) {
                 seats.push(s);
@@ -816,8 +818,11 @@ pub(super) fn pad_talk_to(session: &mut NativeSession, slot: u8) -> Run {
     // The talk proxies that answer for the NPC (`World::field_interact_probe_hit`),
     // nearest the player first, each with the tiles beside it: the undrawn
     // placements a counter puts in reach of the probe when the speaker
-    // stands beyond it.
-    let proxies: Vec<((i16, i16), (i16, i16))> = {
+    // stands beyond it. Under the players' footprint only: the centre test
+    // walks close enough to face the speaker himself.
+    let proxies: Vec<((i16, i16), (i16, i16))> = if !edge_probes() {
+        Vec::new()
+    } else {
         let (px, pz) = player_xz(session);
         let mut v: Vec<(i16, i16)> = session
             .host
