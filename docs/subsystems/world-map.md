@@ -3325,7 +3325,16 @@ the emitter's `_DAT_801F3518` / `_DAT_801F3520` / `_DAT_801F3524` across
 - all of it runs once a game frame, not once a vsync.
 
 With the three in place the port's arms match the trace frame for frame: five
-frames at `80` (angle `160 .. 800`), then the ramp down. The rows'
+frames at `80` (angle `160 .. 800`), then the ramp down.
+
+Each band redraws its own row. Band `i` copies VRAM row `band_off + i` (the
+`sh` of `0x20(sp) + s5` at `0x801D817C`) and draws its quads at `y = i - 4`
+(`addiu s2, s5, -0x4` at `0x801D7F98`) under the field's draw offset
+`(0, 4)` ([retail-compare](../tooling/retail-compare.md#the-image-channel)),
+which is VRAM row `band_off + i` again, so draw row `r` is band `r + 4`'s
+and the port's row `r` takes `rows[r]`. Against the `ropeway` shots the
+port's warp of its own unwarped frame, phased by the trace's angle, fits
+best with no row offset (the source row moved by `4` or `8` fits worse). The rows'
 extents (`World::field_ripple_rows`) go to a row-warp pass on both hosts
 (`Renderer::set_field_ripple`, the page's `webgl-field-ripple.js`): the
 finished 3D frame lands in an offscreen input and each of the first 224
