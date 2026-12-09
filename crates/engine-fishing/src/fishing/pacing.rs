@@ -35,8 +35,11 @@ use super::PondPhase;
 pub const HBLANKS_PER_VSYNC: u32 = 263;
 
 /// Hblanks a frame spends past its ring entry before its `VSync(n)` can see
-/// the next blank (the battle frame clock's and the cabinet's figure).
-pub const FRAME_END_HBLANKS: u32 = 20;
+/// the next blank (the battle frame clock's and the cabinet's figure). The
+/// pond's own ring films read it: over their `3947` frames, `6` puts `.9894`
+/// of the spans right against `.9797` at `20`, its step-`2` frames of
+/// `506..512` running in two vsyncs.
+pub const FRAME_END_HBLANKS: u32 = 6;
 
 /// The venue's step floor: the fishing init stores `2` to `_DAT_8007B9D8`
 /// (`li v0,2` / `sw v0,-0x4628(v1)` at `0x801CF33C..0x801CF344`).

@@ -38,8 +38,10 @@ pub const HBLANKS_PER_VSYNC: u32 = 263;
 /// the next blank: the vblank handler and the `VSync` return that open the
 /// frame and the ring update between the cost store and the call
 /// (`0x80017044..0x800171C0`). The battle frame clock's figure, read off
-/// PCSX-Redux's strike recordings.
-pub const FRAME_END_HBLANKS: u32 = 20;
+/// the battle films' step-`2` spans; the cabinet's own ring film
+/// (`minigame_film.csv` with the ring) holds no frame near an edge that
+/// parts `0` from `24`, so it reads it too.
+pub const FRAME_END_HBLANKS: u32 = 6;
 
 /// Which machine's CD response the announcer's polls run against.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
