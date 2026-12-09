@@ -1,8 +1,7 @@
 # Playing on Android
 
-The port runs on Android phones, tablets and handhelds (the Retroid Pocket,
-AYN Odin and Anbernic families among them) as one app: the launcher and the
-game, with on-screen touch controls and support for built-in buttons and
+The port runs on Android 16 or later, on phones, tablets and handhelds, as
+one app: the launcher and the game, with on-screen touch controls and support for built-in buttons and
 Bluetooth controllers. Like every other build it contains no game data: you
 choose your own Legend of Legaia (USA) disc image once and the app keeps a
 copy of it.
@@ -12,7 +11,9 @@ The site page `guides/android.html` mirrors this guide.
 ## What you need
 
 - An **arm64** device (every phone and handheld from the last several years)
-  running **Android 10 or later**, with a Vulkan driver.
+  running **Android 16 or later**, with a Vulkan driver. Earlier versions are
+  not supported: on Android 15 the system installer has refused the app with
+  "There was a problem parsing the package".
 - Your disc image: the single-track `.bin` of the US release. Put it anywhere the
   system's file picker can reach: the Download folder, an SD card, a USB
   stick, or a cloud folder that offers files to other apps.

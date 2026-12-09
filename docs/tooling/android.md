@@ -85,7 +85,9 @@ committed fingerprint pin. Setting up the key is in
 [`releases.md`](releases.md#the-android-signing-key).
 
 The app's choices: package `org.legaiaengine.app`, minSdk 29 (Android 10),
-targetSdk 35, landscape only, `allowBackup="false"` (the saves are exported
+targetSdk 35 (the supported floor is Android 16: on Android 15 the system
+installer refuses the release APK as unparseable, for a cause not yet found,
+while the same file installs on 16 and 17), landscape only, `allowBackup="false"` (the saves are exported
 by the launcher's *Back up* instead), and the predictive back gesture off, so
 Back reaches the game.
 
