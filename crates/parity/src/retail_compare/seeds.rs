@@ -250,8 +250,19 @@ pub fn retail_cue_clut_source(vram: &[u8]) -> Option<u8> {
 /// Every live mode-4 VRAM scroller on a retail state's actor lists - a
 /// `FUN_80021DF4` part with `+0x5A = 4`, rect `+0xD0..+0xD6`
 /// (`legaia_engine_field::vram_scroll`) - with the
-/// texels the state's VRAM (`1024 x 512` BGR555 LE) holds there.
+/// texels the state's VRAM (`1024 x 512` BGR555 LE) holds there, taken back
+/// to the displayed frame ([`DISPLAY_LAG_FRAMES`]).
 pub fn retail_scroll_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
+    retail_scroll_rects_lagged(ram, vram, DISPLAY_LAG_FRAMES)
+}
+
+/// [`retail_scroll_rects`] taken back `lag` game frames. A state's VRAM
+/// already holds the rolls of the pass its CPU is building: the table the GPU
+/// has just drawn sampled the rects one fire back, and the displayed frame,
+/// the older buffer, two. A cast film lands the rects on the engine's first
+/// pass and rolls them on that pass, so its seed is the drawn table's, one
+/// frame back (`LEGAIA_RC_SCROLL_LAG=1`, the cast-sequence driver's seed).
+pub fn retail_scroll_rects_lagged(ram: &[u8], vram: &[u8], lag: i32) -> Vec<SeededVramRect> {
     if vram.len() != 1024 * 512 * 2 {
         return Vec::new();
     }
@@ -281,15 +292,10 @@ pub fn retail_scroll_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
                 u16::from_le_bytes([vram[o], vram[o + 1]])
             })
             .collect::<Vec<u16>>();
-        // The displayed frame is two game frames older than the VRAM: take
-        // back the rotations the scroller fired in between.
+        // The frame the seed stands for is `lag` game frames older than the
+        // VRAM: take back the rotations the scroller fired in between.
         let period = game_anchors::i16_at(ram, n + 0xC4);
-        let fires = scroll_fires_within(
-            period,
-            game_anchors::i16_at(ram, n + 0xC6),
-            step,
-            DISPLAY_LAG_FRAMES,
-        );
+        let fires = scroll_fires_within(period, game_anchors::i16_at(ram, n + 0xC6), step, lag);
         let rates = [
             game_anchors::i16_at(ram, n + 0xCC),
             game_anchors::i16_at(ram, n + 0xCE),
@@ -297,7 +303,7 @@ pub fn retail_scroll_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
         // Ticks inside the lag before the program last set its rates rolled
         // at the rates it set before them.
         let earlier = if period == 0 {
-            scroll_ticks_before_set(ram, n, u8::try_from(step).unwrap_or(1), DISPLAY_LAG_FRAMES)
+            scroll_ticks_before_set(ram, n, u8::try_from(step).unwrap_or(1), lag)
                 .and_then(|t| scroll_previous_rates(ram, n, rect, rates).map(|r| (t, r)))
         } else {
             None

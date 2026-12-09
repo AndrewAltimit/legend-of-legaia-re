@@ -1148,7 +1148,15 @@ impl RetailObs {
         if let Some(v) = vram
             && self.class == StateClass::Battle
         {
-            self.scroll_rects = retail_scroll_rects(ram, v);
+            // `LEGAIA_RC_SCROLL_LAG=<frames>` (the cast-sequence driver): a
+            // cast film lands the rects on its first pass, which rolls them,
+            // so they go back to the table the GPU drew, not the displayed
+            // frame ([`retail_scroll_rects_lagged`]).
+            let lag = std::env::var("LEGAIA_RC_SCROLL_LAG")
+                .ok()
+                .and_then(|v| v.trim().parse::<i32>().ok())
+                .unwrap_or(DISPLAY_LAG_FRAMES);
+            self.scroll_rects = retail_scroll_rects_lagged(ram, v, lag);
             self.cue_clut_source = retail_cue_clut_source(v);
             return;
         }

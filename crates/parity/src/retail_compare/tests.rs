@@ -584,6 +584,9 @@ fn cell_fx_and_fog_seeds_round_trip_through_their_env_forms() {
     assert_eq!(scroll_fires_within(2, 2, 3, 2), 2);
     assert_eq!(scroll_fires_within(8, 4, 2, 2), 0);
     assert_eq!(scroll_fires_within(8, 6, 2, 2), 1);
+    // A cast film's seed goes back to the drawn table, one frame: Cort's
+    // dome scroller (period 2, step 3) takes back one fire, not two.
+    assert_eq!(scroll_fires_within(2, 2, 3, 1), 1);
     // Rotating right/down undoes the scroller's left/up rotation.
     let t: Vec<u16> = (0..6).collect(); // 3 wide, 2 high
     assert_eq!(unrotate_rect(&t, 3, 2, 1, 1), vec![5, 3, 4, 2, 0, 1]);

@@ -113,9 +113,24 @@ now names the recording's first row's action state
 (`LEGAIA_SEAT_VRAM_RECTS_UNTIL_STATE`), and the seed lands once on the engine's first pass
 in that state, ahead of its rolls (`AmbientFxState::vram_rect_seed_until_state`):
 `chitei2_cort_pre_mystic_circle__B7` `.908` to `.981`, `chitei2_cort_pre_guilty_cross__37`
-`.904` to `.945`, Evil Seru Magic `.955` to `.974` (arms 1 and 2 `.79` to `.99`). A rotation
-sweep of the released seed peaks two rows further on (arms 1 and 2 at `1.000`), which the
-scroller's period countdown (`+0xC6`, not in the seed) may carry. A harness seat.
+`.904` to `.945`, Evil Seru Magic `.955` to `.974` (arms 1 and 2 `.79` to `.99`). A harness
+seat.
+
+The seed's texels go back one frame from the state's VRAM, not two. A state's VRAM already
+holds the roll of the pass its CPU is building: drawn by
+[`ot-soft`](pixel-reasons.md#drawing-a-states-own-table), the table the GPU has just filled
+reproduces the frame it is displayed as only over the dome page taken back one fire (`4` rows
+at step `4` on a Mystic Circle state at vsync `488`), and the displayed frame, the older
+buffer, is two back. A still compares that displayed frame, so its seed takes back two
+(`retail_scroll_rects`); a film's child lands the seed on its first pass and rolls it there,
+so its seed is the drawn table's (`LEGAIA_RC_SCROLL_LAG=1`, which the driver hands the
+retail-compare run it seeds from, `retail_scroll_rects_lagged`). Taken back two, Cort's dome
+page stood one step-`3` roll (`3` rows) behind retail's through all three chitei2 films, and
+the dome drew another band's colour wherever Mystic Circle, Evil Seru Magic and Guilty Cross
+frame Cort inside it: `chitei2_cort_pre_mystic_circle__B7` reads `.893` to `.996`,
+`chitei2_cort_pre_guilty_cross__37` `.914` to `.996`, Evil Seru Magic `.936` to `.957`, and
+Doomsday's flame-streak backdrop (`cort_evolved_card_pre_doomsday__B6`) `.941` to `.952`;
+no other film moves. A harness seat.
 
 The driver builds `legaia-engine` with `engine-shell`'s `oracles` feature:
 `cast-sequence-score` and the recorder's frame shots exist only in that build,
