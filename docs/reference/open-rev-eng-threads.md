@@ -205,6 +205,9 @@ The engine prices those passes `492..495` on its own table of `2255..2266`, unde
 
 Priced on whole screen pixels with a zero area kept, the same passes read `521..523` and the cast's sound moves from `.724` to `.837`, its score on retail's own steps (`cast_core` `.927` to `.904`); with the leaves' off-screen reject added as well they read `498`, the host's table still about `100` polygons short of the census's. Grade `capture`.
 
+What the steal's `cast_core` window still misses is when its cues key, not what they sound like. Held half a second at a time against the recording (`pcm-retail --per-second`, then each half second's best lag), the engine's cast reads `.90` to `.99` wherever it keys on retail's vsync, and every half second that scores near `0` scores `.81` to `1.000` one or two vsyncs off:
+the swing cue `25` of each strike keys a vsync late, and from the second strike's hit (`76`, `775`, then `22`, `22` and `13`, `3.4` seconds on) every cue keys two vsyncs early. Both channels show the same split, the engine's own steps and retail's (`cast_core_steps`, where the drain holds each batch on retail's frame time), and both strikes enter their states on retail's vsyncs, so it is the second strike's hit pass, a frame (three vsyncs) early against its swing, not the frame cost. Keyed on retail's vsyncs, the four half seconds from `3.5` read `.998` to `1.000`. Grade `capture`.
+
 **Next step.** A real console's ring (`0x80084098`) with `gp+0x3A8` / `gp+0x3AC`, logged through a full party's strike and a cast's voice, decides both halves. The bodies' share is now priced on the census's linked packets ([the GPU wait on the census's packets](../subsystems/battle-stage-camera.md#the-gpu-wait-on-the-censuss-packets)); the stage, grid and effects are still the host's draws.
 
 ### The dance hall's `.988`
