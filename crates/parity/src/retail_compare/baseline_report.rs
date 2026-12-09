@@ -51,8 +51,24 @@ pub struct SmokeFrame {
 }
 
 impl SmokeFrame {
-    /// Measure two same-sized RGBA frames.
+    /// Measure two RGBA frames of one height. The accuracy frame may be twice
+    /// the other's width: the slot machine draws at its own 640-wide display in
+    /// PSX mode only, so its accuracy frame is read in averaged column pairs.
+    /// The smoke tier looks for broken frames, not raster differences, so the
+    /// average loses nothing it measures.
     pub fn measure(accuracy: &[u8], frame: &[u8]) -> Option<Self> {
+        let halved: Vec<u8>;
+        let accuracy = if accuracy.len() == 2 * frame.len() && accuracy.len() % 8 == 0 {
+            halved = accuracy
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .flat_map(|p| std::array::from_fn::<u8, 4, _>(|i| p[i].midpoint(p[i + 4])))
+                .collect();
+            &halved[..]
+        } else {
+            accuracy
+        };
         if accuracy.len() != frame.len() || accuracy.is_empty() {
             return None;
         }

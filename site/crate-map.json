@@ -4267,12 +4267,16 @@
     "bands",
     "drops",
     "encounters",
+    "equip_bonus",
+    "equip_mask",
+    "equipment",
     "items",
     "monsters",
     "rng",
     "sites",
     "starting",
-    "tables"
+    "tables",
+    "weapon_specialty"
    ],
    "band": "libraries",
    "track": "patcher",
@@ -4371,6 +4375,7 @@
     "field_light",
     "fog_volume",
     "frame_persist",
+    "gpu_line",
     "gte",
     "move_strip",
     "overworld_curvature",
@@ -5156,11 +5161,14 @@
     "xa"
    ],
    "dev_deps": [
+    "disc-patch",
     "engine-cast",
     "engine-effects",
     "engine-run-rules",
     "overlay-images",
-    "prot"
+    "patcher",
+    "prot",
+    "randomizer"
    ],
    "bins": [],
    "lib": true,
