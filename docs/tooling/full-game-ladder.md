@@ -1077,7 +1077,7 @@ cargo test -p legaia-engine-shell --profile release-test \
 | `LEGAIA_FGL_RNG_SEED=<u32>` | Re-seeds the world rand stream once a pad segment is seeded, dealing it another hand. Part C takes it at its New Game (or the checkpoint it resumes) and mixes it into each wipe reload, and asserts the baseline's `[continuous_seeds]` row `seed_<n>` when it has one (see [the seed set](#the-seed-set)). |
 | `LEGAIA_FGL_SEATED_RNG_SEED=<u32>` | The same for the seated pass - how a seated boss fight is checked across streams. |
 | `LEGAIA_FGL_PIN_RETAIL=1` | Pins every fidelity toggle to retail's value (`WorldToggles::pin_retail`) in each session the ladder opens, so both parts measure the retail-faithful mode. The gameplay difference from the defaults is the ledge-hop landing guard, off; the rest is presentation. |
-| `LEGAIA_FGL_EDGE_PROBES=1` | Arms the three-probe wall footprint both play hosts walk with. Off, the hand's step tests its centre alone ([the hand's wall test](#the-hands-wall-test)); on, part B clears every segment and part C's default deal stalls at Sol's baker, so it is a probe and not the measured configuration. |
+| `LEGAIA_FGL_EDGE_PROBES=0` | Tests the hand's step at the player's centre alone instead of the three-probe wall footprint both play hosts walk with, which is the default ([the hand's wall test](#the-hands-wall-test)). The centre test can walk a line no player can, so a run with it is a probe and not the measured configuration. |
 | `LEGAIA_FGL_SOLID_NPCS=0` | Disarms `npcs.solid` in each session the ladder opens, so the pad tier walks through NPC bodies. The default arms it, as both play hosts do ([solid NPCs](#solid-npcs)); a run with it off is a probe and no longer the measured configuration. |
 | `LEGAIA_FGL_CONTINUOUS_FROM=<id>` | Starts part C at that milestone, seeded once from its retail anchor and never again, and does not assert the baseline. A probe for a later stretch's carried state; the party it sets out with is retail's, so it is not the continuous score. |
 | `LEGAIA_FGL_CHECKPOINT_DIR=<dir>` | Part C keeps the engine's own save at each milestone it reaches in that directory (`<id>.lgsf`, naming its scene in the resume trailer, so `legaia-engine`'s `--resume-save` lands there without `--scene`; the rand stream and learned exchange rate beside it). The saves hold disc-derived state: keep the directory under `target/`. |
@@ -2572,6 +2572,7 @@ The ladder arms `npcs.solid` in every session it opens, as both play hosts do (`
 - **A failed plan is remembered only while the bodies stand where they stood.** One walking past un-seals what it sealed.
 - **A talk side inside a wall is skipped.** Walking at one can slide into a pocket a body closes: south of `cave01`'s Terra the probes ahead of a step south clear her box from a row where the probes ahead of a step north do not, so the way in is one-way.
 - **A lean a third body stops short steps along the counter and leans again** (`koin4`'s baker P1[3], a customer a tile to the south).
+- **An NPC no side faces is talked to through its talk proxies.** A proxy is an undrawn placement whose touch runs another actor's conversation (`World::field_interact_probe_hit`); the hand walks beside each and leans on it only once the NPC's own tile and sides have failed, so a talk that worked before is unchanged. `koin4`'s baker P1[3] stands in a pocket whose mouth the customer P1[2] fills, and the footprint holds the player too far west of the pocket's wall for the probe to reach him; his proxies are P1[10] on that wall and P1[9] in the counter north of him, and the hand talks to him through P1[9] from the shop floor (48, 98).
 - **A probe that lands on another NPC walks round it.** The steps along the counter are taken about the NPC, and a body square between the player and it is still between after each: `koin1b` P1[9]'s probe lands on P1[18] from every one of them. The hand then leans to a point a tile to either side of the body in the way, across the line to the NPC, and leans in from there. The same holds with `npcs.solid` off, where bodies overlap and the probe still finds the nearer one.
 - **A wall corner the planner reads open is stepped off sideways.** The locomotion's leading probes reach past the player's own column, so a walk standing a few units off a one-tile corridor's line presses into the wall beside it while the lattice route runs straight ahead. After eight frames pressed without moving, the walk takes a frame's step to the side whose probe and the forward probe from there are both clear. `rugi` P2[67]'s warp leaves the party at (5176, 8198), against the wall east of the corridor north of (40, 64), and every later beat of the scene stalled there until the stretch's frame budget ran out. The rule is armed with the bodies only, so the walk with them off is unchanged.
 - **A walk held off its line by a person steps back onto it.** A body can stop a walk standing a few units off the lattice line that the line itself passes clear: the actor probes reach 32 units to each side, and the body's box is 40. The hand steps back onto the line for a prop's box on either arm; with the bodies solid it does so for a person too, since one who stands still holds the walk for good. `bubu1` P1[6] at (8500, 3904) stopped the walk north at (8568, 4006), eight units west of the line at x 8576, until the stretch's budget ran out.
@@ -2606,21 +2607,16 @@ The other three were the hand's own, and the bodies only showed them:
   on the walk on retail.
 <a id="the-hands-wall-test"></a>
 
-- The hand's step tests walls at the player's centre, where a player's step
-  tests three points 47 or 48 units ahead
-  ([wall probes](../subsystems/field-locomotion.md#wall-probes)), so the hand
-  can walk a line no player can: one let it ride `station`'s lift while the
+- The hand's step tests walls with the players' footprint, three points 47
+  or 48 units ahead ([wall probes](../subsystems/field-locomotion.md#wall-probes)).
+  `LEGAIA_FGL_EDGE_PROBES=0` tests the player's centre alone, and that walk
+  can take a line no player can: one let it ride `station`'s lift while the
   story holds it shut
   ([the case](../subsystems/field-locomotion.md#a-wall-that-is-the-only-gate)).
-  `LEGAIA_FGL_EDGE_PROBES=1` arms the players' footprint. Under it part B
-  clears every segment, and part C's default deal stalls on the way to
-  `sol_tower_b2`: at `koin4`'s counter the baker P1[3] stands between two
-  customers (P1[2] south of him, P1[10] west), the footprint stops the
-  hand's lean short of his probe, and the bread errand it could not buy
-  leaves `korb2`'s way shut. The footprint stops the player short of where a
-  centre test would, and under it the hand reads the walk that way (under the
-  centre test the walk crosses the wall rows these readings rest on, and the
-  hand reads it as before):
+  The footprint stops the player short of where a centre test would, and
+  under it the hand reads the walk that way (under the centre test the walk
+  crosses the wall rows these readings rest on, and the hand reads it as
+  before):
   - The planner tests a lattice step's footprint at every point of the step,
     not at the cell centre. A step the footprint stops short of the next
     centre costs more, and one that leaves the player on another tile than
