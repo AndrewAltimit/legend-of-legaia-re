@@ -48,6 +48,18 @@ impl Pipe {
     }
 }
 
+/// Which frames need a pipeline: the warm-up builds the tiers in order, and
+/// a host can wait for one tier ([`crate::Renderer::pipelines_built_for`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PipelineTier {
+    /// The 2D screens: text, the textured quad and the screen overlay -
+    /// everything the logos, the title, the save list and a loading
+    /// screen draw.
+    Ui,
+    /// The 3D scene and its effects, and anything not declared as [`Self::Ui`].
+    Scene,
+}
+
 static CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 /// Keep a pipeline cache in `dir` for every renderer made after this call.
@@ -130,7 +142,9 @@ fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
 pub(crate) struct Pipes {
     device: wgpu::Device,
     cache: Option<Arc<Cache>>,
-    declared: Vec<(&'static str, Pipe)>,
+    declared: Vec<(PipelineTier, Pipe)>,
+    /// The tier [`Self::defer`] gives the pipelines it declares.
+    tier: PipelineTier,
 }
 
 impl Pipes {
@@ -139,7 +153,13 @@ impl Pipes {
             device: device.clone(),
             cache: Cache::open(device, info).map(Arc::new),
             declared: Vec::new(),
+            tier: PipelineTier::Scene,
         }
+    }
+
+    /// The tier the pipelines declared from here on belong to.
+    pub(crate) fn set_tier(&mut self, tier: PipelineTier) {
+        self.tier = tier;
     }
 
     /// Declare a pipeline: `build` makes it from the device and the cache
@@ -157,31 +177,43 @@ impl Pipes {
             let t = Instant::now();
             let p = build(&device, cache.as_ref().map(|c| &c.cache));
             log::debug!(
-                "pipeline {label}: {:.1} ms",
-                t.elapsed().as_secs_f64() * 1e3
+                "pipeline {label}: {:.1} ms on {}",
+                t.elapsed().as_secs_f64() * 1e3,
+                std::thread::current().name().unwrap_or("?")
             );
             p
         }))));
-        self.declared.push((label, pipe.clone()));
+        self.declared.push((self.tier, pipe.clone()));
         pipe
     }
 
     /// What is left after construction: the cache to write back on drop and,
-    /// when `warm`, the thread that builds every declared pipeline now.
+    /// when `warm`, the thread that builds every declared pipeline now, tier
+    /// by tier and in declaration order within a tier.
     pub(crate) fn finish(self, warm: bool) -> PipeKeeper {
         let stop = Arc::new(AtomicBool::new(false));
-        let pipes: Vec<Pipe> = self.declared.iter().map(|(_, p)| p.clone()).collect();
+        let mut pipes = self.declared;
+        pipes.sort_by_key(|(tier, _)| *tier);
         if warm {
             let stop = stop.clone();
             let cache = self.cache.clone();
-            let declared = self.declared;
+            let declared = pipes.clone();
             let spawned = std::thread::Builder::new()
                 .name("legaia-pipelines".into())
                 .spawn(move || {
-                    let t = Instant::now();
-                    for (_, p) in &declared {
+                    let t0 = Instant::now();
+                    let t = t0;
+                    let mut tier = PipelineTier::Ui;
+                    for (t, p) in &declared {
                         if stop.load(Ordering::Relaxed) {
                             return;
+                        }
+                        if *t != tier {
+                            log::info!(
+                                "pipelines: {tier:?} tier built ahead in {:.1} ms",
+                                t0.elapsed().as_secs_f64() * 1e3
+                            );
+                            tier = *t;
                         }
                         let _ = &**p;
                     }
@@ -212,14 +244,16 @@ impl Pipes {
 pub(crate) struct PipeKeeper {
     stop: Arc<AtomicBool>,
     cache: Option<Arc<Cache>>,
-    pipes: Vec<Pipe>,
+    pipes: Vec<(PipelineTier, Pipe)>,
 }
 
 impl PipeKeeper {
-    /// How many of the declared pipelines are built, of how many.
-    pub(crate) fn built(&self) -> (usize, usize) {
-        let built = self.pipes.iter().filter(|p| p.is_built()).count();
-        (built, self.pipes.len())
+    /// How many of the declared pipelines up to `tier` are built, of how
+    /// many.
+    pub(crate) fn built(&self, tier: PipelineTier) -> (usize, usize) {
+        let of_tier = || self.pipes.iter().filter(|(t, _)| *t <= tier);
+        let built = of_tier().filter(|(_, p)| p.is_built()).count();
+        (built, of_tier().count())
     }
 }
 

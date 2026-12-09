@@ -347,6 +347,8 @@ impl PlayWindowApp {
         if self.win.renderer.is_some() && self.uploaded_vram.is_some() && self.font_atlas.is_some()
         {
             self.render_scene_frame(prep, &mut battle_intro, view_cells, cutscene_cam);
+            static FIRST: std::sync::Once = std::sync::Once::new();
+            FIRST.call_once(|| legaia_engine_render::profile::startup("game: first frame"));
         }
         // The transition emitter was taken out of `self` for the render
         // borrow; put it back so its working set survives to the next frame.
@@ -356,27 +358,53 @@ impl PlayWindowApp {
     }
 
     /// While the renderer builds its pipelines ahead ([`Renderer::new`]), a
-    /// loading screen in their place: "Loading", a turning bar and the count
-    /// built, drawn with the text pipeline the warm-up builds first. No tick
-    /// runs and the tick clock is held, so the game's first frame and every
-    /// one after it are the frames it would have drawn after a renderer
-    /// that built everything up front. A first launch on a phone, whose
-    /// driver compiles each pipeline at creation, spends seconds here.
+    /// loading screen in place of any frame whose pipelines are not all
+    /// built yet: "Loading", stepping dots and the count built, drawn with
+    /// the text pipeline the warm-up builds first. The front end's 2D
+    /// screens (logos, title, save list) wait only for the 2D tier
+    /// ([`PipelineTier::Ui`], which the warm-up builds first); any other
+    /// screen draws the 3D scene and waits for every pipeline, which go on
+    /// building behind the logos.
+    ///
+    /// A frame waits rather than building what it lacks inside its draw: no
+    /// tick runs and the tick clock is held, so every game frame is drawn,
+    /// the same frame it would be after a renderer that built everything up
+    /// front. A stall inside the draw would leave the frame the same but
+    /// drop the ticks' display after it (the frame step drops a backlog
+    /// past four ticks). A pipeline outside its tier that a frame does use
+    /// is still built by that draw, so a frame never changes either way.
     ///
     /// A scripted run (`--screenshot`, a capture) skips the screen and
-    /// waits in its first draw as before. Returns whether it drew.
+    /// waits in its draws as before. Returns whether it drew.
     ///
     /// [`Renderer::new`]: legaia_engine_render::Renderer::new
+    /// [`PipelineTier::Ui`]: legaia_engine_render::PipelineTier::Ui
     fn draw_pipeline_loading(&mut self) -> bool {
+        use legaia_engine_render::PipelineTier;
         if self.pipelines_ready || self.scripted_run() {
             return false;
         }
-        let Some((built, total)) = self.win.renderer.as_ref().map(|r| r.pipelines_built()) else {
+        let tier = match self.boot_ui {
+            BootUiState::FrontEnd(_) | BootUiState::Continue(_) => PipelineTier::Ui,
+            _ => PipelineTier::Scene,
+        };
+        let Some(((built, total), (all, all_total))) = self
+            .win
+            .renderer
+            .as_ref()
+            .map(|r| (r.pipelines_built_for(tier), r.pipelines_built()))
+        else {
             return false;
         };
-        if built >= total || self.font_atlas.is_none() {
+        if all >= all_total || self.font_atlas.is_none() {
             self.pipelines_ready = true;
-            legaia_engine_render::profile::startup("game: pipelines ready");
+            legaia_engine_render::profile::startup("game: all pipelines ready");
+            return false;
+        }
+        if built >= total {
+            static UI_READY: std::sync::Once = std::sync::Once::new();
+            UI_READY
+                .call_once(|| legaia_engine_render::profile::startup("game: 2D pipelines ready"));
             return false;
         }
         // The time spent here is not play time.
@@ -384,37 +412,7 @@ impl PlayWindowApp {
         let (Some(r), Some(atlas)) = (self.win.renderer.as_ref(), self.font_atlas.as_ref()) else {
             return false;
         };
-        let turn = ['|', '/', '-', '\\'];
-        static SHOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        let shown = SHOWN.get_or_init(std::time::Instant::now);
-        let spin = turn[(shown.elapsed().as_millis() / 150) as usize % 4];
-        let text = format!("Loading {spin}  {built}/{total}");
-        let layout = self.font.layout_ascii(&text);
-        let (w, h) = r.overlay_size();
-        let k = (h / 240).max(1) as i32;
-        let x = (w as i32 - layout.advance_x as i32 * k) / 2;
-        let y = (h as i32 - layout.advance_y as i32 * k) / 2;
-        let draws: Vec<_> =
-            legaia_engine_ui::text_draws_for(&layout, (0, 0), legaia_engine_ui::MENU_TEXT_WHITE)
-                .into_iter()
-                .map(|d| legaia_engine_ui::TextDraw {
-                    dst: (
-                        x + d.dst.0 * k,
-                        y + d.dst.1 * k,
-                        d.dst.2 * k as u32,
-                        d.dst.3 * k as u32,
-                    ),
-                    ..d
-                })
-                .collect();
-        let overlay = legaia_engine_render::TextOverlay {
-            atlas,
-            draws: &draws,
-            blend: &[],
-        };
-        if let Err(e) = r.render(legaia_engine_render::RenderTarget::TextOnly(&overlay)) {
-            log::warn!("loading screen: {e:#}");
-        }
+        draw_loading_frame(r, atlas, &self.font, built, total);
         true
     }
 
@@ -1006,4 +1004,46 @@ pub(super) fn tick_menu_runtime_session(
     // cursor / commit a screen every tick it stayed down - then the unpark of
     // a closed shop / prize counter's suspended op-0x49.
     menu.step_field_session(world, pressed_edge)
+}
+
+/// One loading-screen frame: "Loading", stepping dots and `built`/`total`
+/// centred on the frame in white, drawn through the text pipeline alone.
+pub(in crate::window) fn draw_loading_frame(
+    r: &legaia_engine_render::Renderer,
+    atlas: &legaia_engine_render::UploadedFontAtlas,
+    font: &legaia_font::Font,
+    built: usize,
+    total: usize,
+) {
+    // Dots rather than a turning bar: `|` is the dialog font's line break.
+    static SHOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let shown = SHOWN.get_or_init(std::time::Instant::now);
+    let dots = ".".repeat((shown.elapsed().as_millis() / 300) as usize % 4);
+    let text = format!("Loading{dots:<3}  {built}/{total}");
+    let layout = font.layout_ascii(&text);
+    let (w, h) = r.overlay_size();
+    let k = (h / 240).max(1) as i32;
+    let x = (w as i32 - layout.advance_x as i32 * k) / 2;
+    let y = (h as i32 - layout.advance_y as i32 * k) / 2;
+    let draws: Vec<_> =
+        legaia_engine_ui::text_draws_for(&layout, (0, 0), legaia_engine_ui::MENU_TEXT_WHITE)
+            .into_iter()
+            .map(|d| legaia_engine_ui::TextDraw {
+                dst: (
+                    x + d.dst.0 * k,
+                    y + d.dst.1 * k,
+                    d.dst.2 * k as u32,
+                    d.dst.3 * k as u32,
+                ),
+                ..d
+            })
+            .collect();
+    let overlay = legaia_engine_render::TextOverlay {
+        atlas,
+        draws: &draws,
+        blend: &[],
+    };
+    if let Err(e) = r.render(legaia_engine_render::RenderTarget::TextOnly(&overlay)) {
+        log::warn!("loading screen: {e:#}");
+    }
 }

@@ -151,10 +151,14 @@ impl Renderer {
         temporal_aa::set_dlss_status(upscaler_reason.clone());
         crate::profile::startup("surface + device");
         let mut pipes = pipes::Pipes::new(&device, &adapter_info);
+        // The 2D screens' pipelines are the warm-up's first tier: a host
+        // can end its loading screen on them while the 3D ones go on.
+        pipes.set_tier(pipes::PipelineTier::Ui);
         // The text pipelines first: the launcher and the game's first frames
         // draw text before any mesh, so the warm-up builds them first.
         let text = text::build_text_overlay(&device, &mut pipes, view_format);
         let quad = quad::build_quad(&device, &mut pipes, view_format);
+        pipes.set_tier(pipes::PipelineTier::Scene);
 
         // Depth convention: **reversed-Z** across every 3D pipeline. The MVP
         // upload sites post-multiply [`reverse_z`] (clip z' = w - z), the pass
@@ -230,8 +234,10 @@ impl Renderer {
             &light_layer.bgl,
             &mut pipes,
         );
+        pipes.set_tier(pipes::PipelineTier::Ui);
         let overlay =
             screen_overlay::build_screen_overlay(&device, view_format, &vram_mesh.bgl, &mut pipes);
+        pipes.set_tier(pipes::PipelineTier::Scene);
         let (viewport_fill_vbuf, viewport_fill_ibuf) = screen_overlay::build_viewport_fill(&device);
 
         let depth_view = create_depth_view(&device, config.width, config.height);

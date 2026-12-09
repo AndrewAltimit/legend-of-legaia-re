@@ -506,7 +506,12 @@ impl Renderer {
                     }
                     let bg_borrow = self.scene_uniforms_bg.borrow();
                     let bg: &wgpu::BindGroup = &bg_borrow;
-                    rp.set_pipeline(&self.scene_vram_mesh_pipeline);
+                    // Set only for a draw: a scene with no mesh (the front
+                    // end's 2D screens) then never needs the pipeline, which
+                    // may still be building ([`super::pipes`]).
+                    if !scene.draws.is_empty() {
+                        rp.set_pipeline(&self.scene_vram_mesh_pipeline);
+                    }
                     rp.set_bind_group(1, &scene.vram.bind_group, &[]);
                     // Point-light layer (lights uniform + shadow array +
                     // comparison sampler). Always bound - the uniform's

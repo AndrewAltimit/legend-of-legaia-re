@@ -1340,7 +1340,14 @@ impl Renderer {
     /// renderer builds them ahead ([`Renderer::new`]) can show a loading
     /// screen until the two are equal instead of waiting in a draw.
     pub fn pipelines_built(&self) -> (usize, usize) {
-        self.pipe_keeper.built()
+        self.pipe_keeper.built(PipelineTier::Scene)
+    }
+
+    /// [`Self::pipelines_built`] counting only the pipelines of `tier` and
+    /// the tiers before it ([`PipelineTier`]), which the warm-up builds
+    /// first.
+    pub fn pipelines_built_for(&self, tier: PipelineTier) -> (usize, usize) {
+        self.pipe_keeper.built(tier)
     }
 
     /// The pixel size a [`TextOverlay`]'s draw rectangles are laid out in:
