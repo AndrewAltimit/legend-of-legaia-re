@@ -1769,12 +1769,17 @@ The browser play page does the same under its PSX rasterisation: the engine
 reports the display (`play_screen_display_width` / `_height`, `640 x 480`
 while the logos run), the page shapes its canvases to it, and the frame is the
 same packets out of the same VRAM, drawn on the CPU by the shared screen-prim
-raster at the display's own size (`rasterize_rgba_native`, which writes an
-opaque Gouraud texel through the PCSX-Redux modulate and dither and reads each
-5-bit channel back as a display does) and handed to the page as RGBA
-(`boot_logos_psx_frame`). The SCEA hold matches the native window's frame on
-all but a fraction of a percent of its pixels, along the SCEA line's triangle
-split. Off PSX rasterisation the page keeps its sprites.
+raster at the display's own size (`rasterize_rgba_native`) and handed to the
+page as RGBA (`boot_logos_psx_frame`). The raster draws an opaque Gouraud
+textured quad as the native shader does under the PCSX-Redux capture rule
+(`pcsx_gouraud_textured_quad`): a row covers that emulator's span (the test at
+`(x + 1 - 1/256, y)`, top-left rule), the half the point falls in carries the
+texel and the colour, stepped down its left edge in 16.16 and across the row
+by the half's one gradient (`pcsx_interp`), and the texel is modulated
+`(t5 * c8) >> 4`, dithered to 5 bits and read back as a display reads it. A
+centre-sampled walk with exact gradients read the left SCEA quad's 253 texels
+onto 252 columns differently along its split; with the emulator's walk the
+page's SCEA hold is the native window's frame pixel for pixel. Off PSX rasterisation the page keeps its sprites.
 
 ### The code region, and where it ends
 
