@@ -1103,6 +1103,13 @@ impl World {
     /// Returns the seated slot.
     pub fn spawn_actor_clone(&mut self, src_id: u8, modulation: u32, rate: i16) -> Option<usize> {
         let src = self.clone_source(src_id)?;
+        let clone_of = if src_id == 0xF8 {
+            crate::world::EasedMoveTarget::Player
+        } else {
+            let view = self.channel_view();
+            let ci = legaia_engine_field::field_channels::resolve_target(view, src_id)?;
+            crate::world::EasedMoveTarget::Placement(view[ci].placement_index as u8)
+        };
         let plan = legaia_engine_field::field_actor_clone::clone_plan(src, modulation, rate);
         let start = FIELD_SPAWN_START_SLOT as usize;
         let slot_idx = self
@@ -1138,6 +1145,7 @@ impl World {
         actor.modulation_rgb = Some(legaia_engine_field::field_actor_clone::modulation_rgb(
             plan.modulation,
         ));
+        actor.clone_of = Some(clone_of);
         self.actors[slot_idx] = actor;
         Some(slot_idx)
     }

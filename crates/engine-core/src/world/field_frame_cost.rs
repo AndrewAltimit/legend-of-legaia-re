@@ -647,11 +647,6 @@ pub struct FieldFrameFeatures {
     /// The typing row's glyphs the typewriter has not shown yet: the row
     /// printer walks them without linking them.
     pub box_hidden_glyphs: u32,
-    /// Whether the pager's draw is priced by its box
-    /// ([`WorldToggles::field_cost_box`](super::WorldToggles::field_cost_box)):
-    /// its idle call then stands in the tick passes, not its mean over the
-    /// cost states.
-    pub box_priced: bool,
     /// The morph-weight actors (`4C D8`, tick handler `FUN_8002174C`): each
     /// restores its group's rest pose and blends its deltas every frame,
     /// whatever its weight. Their count, the rest-pose vertices they copy
@@ -1338,7 +1333,6 @@ impl World {
             box_typing: dialog_box.is_some_and(|b| b.2),
             box_mark: dialog_box.is_some_and(|b| b.3),
             box_hidden_glyphs: dialog_box.map_or(0, |b| b.4),
-            box_priced: self.toggles.field_cost_box,
             morph_weight_actors: morph_weights[0],
             morph_weight_rest_vertices: morph_weights[1],
             morph_weight_deltas: morph_weights[2],
@@ -1611,6 +1605,39 @@ impl World {
             };
             for (k, n) in bank.iter_mut().zip(m.kinds) {
                 *k += u32::from(n);
+            }
+        }
+        // Each live clone draws its source's body again (`FUN_801D835C`
+        // copies `src[+0x4C]`), through the same model arm.
+        if self.toggles.field_cost_clones {
+            for a in self.actors.iter().filter(|a| a.active) {
+                let mesh = match a.clone_of {
+                    Some(crate::world::EasedMoveTarget::Placement(slot)) => {
+                        table.npc_meshes.get(usize::from(slot))
+                    }
+                    Some(crate::world::EasedMoveTarget::Player) => table.player.as_ref(),
+                    _ => None,
+                };
+                let Some(m) = mesh.filter(|m| m.objects > 0) else {
+                    continue;
+                };
+                let at = [
+                    a.move_state.world_x,
+                    a.move_state.world_y,
+                    a.move_state.world_z,
+                ];
+                if gte
+                    .as_ref()
+                    .is_some_and(|g| walker_near_rejected(g.rtps(at).mac[2], true, false))
+                {
+                    continue;
+                }
+                f.npc_models += 1;
+                f.npc_objects += u32::from(m.objects);
+                f.npc_groups += u32::from(m.groups);
+                for (k, n) in f.npc_kinds.iter_mut().zip(m.kinds) {
+                    *k += u32::from(n);
+                }
             }
         }
         f.list_actors = self.actors.iter().filter(|a| a.active).count() as u32;

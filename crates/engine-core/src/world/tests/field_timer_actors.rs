@@ -413,3 +413,21 @@ fn a_battle_return_re_seats_the_shipped_ladder_not_the_install() {
         "the MAN-header copy the camera composer reads"
     );
 }
+
+/// A field clone (`4C 14`) remembers the actor it copied: the draw walk
+/// draws the source's body for it (`FUN_801D835C` copies `src[+0x4C]`), and
+/// the frame-cost model prices that draw off it.
+#[test]
+fn a_field_clone_names_the_body_it_copied() {
+    let mut world = field_world();
+    world.player_actor_slot = Some(1);
+    world.spawn_actor(1);
+    let slot = world
+        .spawn_actor_clone(0xF8, 0x001E_2832, 0x0199)
+        .expect("the pool seats the clone");
+    assert_eq!(world.actors[slot].clone_of, Some(EasedMoveTarget::Player));
+    assert_eq!(
+        world.actors[slot].handler,
+        legaia_engine_field::actor_handler::ActorHandler::ClipFade
+    );
+}

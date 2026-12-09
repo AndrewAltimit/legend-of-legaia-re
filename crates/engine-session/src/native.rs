@@ -497,6 +497,9 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // The dialogue reading box in its frames' price
         // (`WorldToggles::field_cost_box`).
         ("LEGAIA_FIELD_COST_BOX", &mut toggles.field_cost_box),
+        // Field clones priced as draws of their source's body
+        // (`WorldToggles::field_cost_clones`).
+        ("LEGAIA_FIELD_COST_CLONES", &mut toggles.field_cost_clones),
         // The pager's rested calls keep a box's call cadence
         // (`WorldToggles::pager_rest_cadence`).
         ("LEGAIA_PAGER_REST_CADENCE", &mut toggles.pager_rest_cadence),

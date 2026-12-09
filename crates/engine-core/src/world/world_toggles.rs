@@ -577,6 +577,16 @@ pub struct WorldToggles {
     /// field-sound films' drift is not the box's (docs/subsystems/engine.md,
     /// "The dialogue box").
     pub field_cost_box: bool,
+    /// Under [`Self::derived_frame_cost`], price each live field clone
+    /// (`4C 14`, the after-image a record bursts behind an actor) as a draw
+    /// of the body it copied: the clone keeps the source's record pointer
+    /// (`FUN_801D835C`), and the draw walk draws it as a model.
+    /// `retail-exec actor-draws` inside `kor5` `P2[3]`'s burst (a film state
+    /// at vsync `1436`, eleven frames on) walks five clones of `275`
+    /// primitives at `57255..63744` cycles each, `+155` hblanks over the
+    /// burst. On by default; the native session takes
+    /// `LEGAIA_FIELD_COST_CLONES=0` / `=1` over the default.
+    pub field_cost_clones: bool,
     /// The dialog pager's rested calls keep a box's call cadence: a box the
     /// record opens inside the rest behind a closed box takes its first live
     /// call on the game frame the rest runs out on
@@ -1157,6 +1167,7 @@ impl WorldToggles {
             field_cost_exact_paths: true,
             field_cost_hud: true,
             field_cost_box: false,
+            field_cost_clones: true,
             pager_rest_cadence: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,

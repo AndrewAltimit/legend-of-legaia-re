@@ -304,8 +304,8 @@ const TICK_PLAYER_MOVING_CYCLES: i64 = 31_115;
 const TICK_SYSTEM_CYCLES: i64 =
     TICK_SYSTEM_SCRIPT_CYCLES + 4245 + TICK_PAGER_MEAN_CYCLES + 109 + 109 + 39;
 /// The pager's tick `FUN_801D84D0` in the system actors' sum: its mean over
-/// the cost states, some of which hold a box up. Priced by its box
-/// ([`FieldFrameFeatures::box_priced`]), the sum carries its idle call
+/// the cost states, some of which hold a box up. On a frame its box is
+/// priced ([`FieldFrameFeatures::box_drawn`]), the sum carries its idle call
 /// instead, `971` cycles (`retail-exec actor-ticks` on
 /// `jouind_field_card_boot` and `bylon_field_door_hop`: the head's tests and
 /// the return, `936` inside the call), and the box adds what it draws.
@@ -733,7 +733,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     } + n(f.tick_actors).saturating_sub(n(f.tick_model_actors)) * TICK_ACTOR_CYCLES
         + n(f.tick_model_actors) * TICK_MODEL_ACTOR_CYCLES
         + TICK_SYSTEM_CYCLES
-        - if f.box_priced {
+        - if f.box_drawn > 0 {
             TICK_PAGER_MEAN_CYCLES - TICK_PAGER_IDLE_CYCLES
         } else {
             0
@@ -851,20 +851,18 @@ mod tests {
         assert!((cycles - 19_687).abs() < 1_000, "{cycles}");
     }
 
-    /// The dialogue box prices into the tick share over the pager's idle
-    /// call: a two-row page at rest with its mark
-    /// (`town01_npc16_dialogue_first_page`'s `45` glyphs, `20639` cycles on
-    /// the pager's tick against `971` idle) is
+    /// The dialogue box prices into the tick share: on its frames the
+    /// pager's idle call stands in for the system sum's pager mean, and the
+    /// box adds what it draws over the idle call. A two-row page at rest with
+    /// its mark (`town01_npc16_dialogue_first_page`'s `45` glyphs, `20639`
+    /// cycles on the pager's tick against `971` idle) is
     /// `6304 + 708 + 2 * 1077 + 45 * 232 + 290 = 19896` cycles over the idle
-    /// call, about `9.3` hblanks; a row still typing adds `1957` and `52` a
-    /// glyph it has not shown.
+    /// call, `17758` over the mean, about `8.3` hblanks; a row still typing
+    /// adds `1957` and `52` a glyph it has not shown.
     #[test]
     fn the_dialogue_box_prices_its_rows_and_glyphs() {
         let tick = |f: &FieldFrameFeatures| derived_field_frame_parts(f)[4];
-        let none = FieldFrameFeatures {
-            box_priced: true,
-            ..FieldFrameFeatures::default()
-        };
+        let none = FieldFrameFeatures::default();
         let page = FieldFrameFeatures {
             box_drawn: 1,
             box_rows: 2,
@@ -879,12 +877,8 @@ mod tests {
             ..page
         };
         let d = tick(&page) - tick(&none);
-        assert!((9..=10).contains(&d), "{d}");
+        assert!((8..=9).contains(&d), "{d}");
         assert!(tick(&typing) > tick(&page), "typing costs more");
-        // Priced by its box, a frame with none carries the pager's idle
-        // call, not its mean over the cost states.
-        let mean = tick(&FieldFrameFeatures::default()) - tick(&none);
-        assert_eq!(mean, 1, "{mean}");
     }
 
     /// Under the sprite-VM split a sprite part's tick costs its waiting
