@@ -130,6 +130,12 @@ pub struct MenuRuntime {
     /// Feeds the retail buy-list kind dispatch: without it an equipment row
     /// cannot open the recipient picker.
     pub equip_info: Option<DiscEquipInfo>,
+    /// The world's `tables.equip_stats_gen` [`Self::equip_info`] was last
+    /// reseated against: a run that redeals the gear moves the table, and
+    /// the restrictions follow it on the next tick.
+    equip_info_gen: Option<u32>,
+    /// [`Self::equip_info`] holds a redeal's rows, owed the disc's back.
+    equip_info_reseated: bool,
     /// Opt into the retail-shaped **equipment buy** flow: a confirmed
     /// buy-list row whose item kind is `1` (equipment) opens the
     /// buy-recipient picker (retail sub-screen `0x1C`, `FUN_801DB380`)
@@ -336,6 +342,8 @@ impl MenuRuntime {
             trade_session: None,
             trade_pending_offer: 0,
             equip_info: None,
+            equip_info_gen: None,
+            equip_info_reseated: false,
             retail_equipment_buy: false,
             recipient_session: None,
             quantity_session: None,

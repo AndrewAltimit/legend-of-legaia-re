@@ -1,0 +1,175 @@
+# Playing on Android
+
+The port runs on Android phones, tablets and handhelds (the Retroid Pocket,
+AYN Odin and Anbernic families among them) as one app: the launcher and the
+game, with on-screen touch controls and support for built-in buttons and
+Bluetooth controllers. Like every other build it contains no game data: you
+choose your own Legend of Legaia (USA) disc image once and the app keeps a
+copy of it.
+
+The site page `guides/android.html` mirrors this guide.
+
+## What you need
+
+- An **arm64** device (every phone and handheld from the last several years)
+  running **Android 10 or later**, with a Vulkan driver.
+- Your disc image: the single-track `.bin` of the US release. Put it anywhere the
+  system's file picker can reach: the Download folder, an SD card, a USB
+  stick, or a cloud folder that offers files to other apps.
+- About twice the disc's size free (450 MB for the app's copy, plus room
+  while it copies).
+
+## Installing
+
+1. Download `legend-of-legaia-<version>-android-arm64.apk` from the
+   project's GitHub release page. `SHA256SUMS` beside it lists its checksum.
+2. Open the file. Android asks once whether the app you downloaded it with
+   (the browser or a file manager) may install apps; allow it.
+3. Start **Legend of Legaia** from the app list. It always runs in landscape,
+   full screen.
+
+The release APK is signed with the project's own key. Android installs an
+update only over an app signed with the same key, so an update installs in
+place and keeps your saves.
+
+A **test build** (an APK from a pull request or a dry run, named
+`(test)` on the home screen) uses a separate app id,
+`org.legaiaengine.app.test`, so it installs beside the release app and never
+replaces it. Test builds are signed with a throwaway key: to install a newer
+test build signed with a different throwaway key, uninstall the old test
+build first, which deletes the test build's saves.
+
+## Choosing the disc
+
+On the first start the launcher's top button is **Choose disc**. Tap it (or
+press the confirm button) and the system file picker opens; pick your disc
+image. The app copies it into its own storage, checks that it is the US disc,
+and shows *Disc ready*. From then on it starts with that disc; **Change
+disc** picks another, and forgetting a disc in **Recent** deletes the app's
+copy. The original file is never changed and can be deleted after the copy.
+
+Nothing on the way to playing asks you to type: every screen from the first
+start to the game is buttons and lists.
+
+## Controls
+
+### Controllers and handheld buttons
+
+Built-in buttons and controllers connected by USB or Bluetooth work without
+setup, including connecting or disconnecting one in the middle of a game.
+Buttons are read by their **position**: the bottom face button is Cross, the
+right one Circle, and so on, whatever is printed on them, and the prompts
+show the labels of the controller you last pressed (A/B on an Xbox pad,
+Cross/Circle on a PlayStation pad, B/A on a Nintendo-style layout).
+
+- The d-pad works whether the device reports it as keys or as a hat.
+- L2 and R2 work as buttons or as analogue triggers.
+- The left stick moves, as the d-pad does.
+- **Back** (or Select) together with **Start** opens the settings, as on the
+  desktop.
+
+**Retroid Pocket 5 and Mini, AYN Odin:** in their default *Android* mode the
+built-in buttons identify as `Retroid Pocket Controller` and send the
+Nintendo arrangement (A on the right). The port turns them back into
+positions, so the bottom button confirms. In *Xbox* mode they identify as an
+Xbox controller and work the same way.
+
+A device that no list knows (a cheap Bluetooth pad, a keyboard-like
+controller) still works: its buttons count as soon as one is pressed, and
+**Controls** in the launcher reassigns any button. A fingerprint reader,
+the TV remote keys and the system's volume keys are never taken for a
+controller.
+
+### Touch controls
+
+With no controller the screen shows a d-pad, the four face buttons, L1/L2,
+R1/R2, Select, Start and a menu button (three lines) for the settings. They
+follow the screen's rounded corners and cut-outs, work with several fingers
+at once (a thumb can roll from one face button to the next), and vibrate
+lightly on a press.
+
+The **Touch controls** section of the launcher's options, and of the in-game
+settings, holds their switches. Each row shows only on a touch screen.
+
+| Setting | What it does | Default |
+|---|---|---|
+| On-screen controls | Auto (shown until a controller is used), Always, Never | Auto |
+| Show them on touch | A touch on the screen brings them back | On |
+| Hide them for a controller | A controller press hides them | On |
+| Controls opacity | How solid they are drawn | 50% |
+| Controls size | Larger or smaller buttons | 100% |
+| Vibrate on touch | A short buzz per press | On |
+| Pause when not focused | Stop the game and its sound in the background | On |
+
+So a phone shows the controls from the first start, and a handheld hides them
+at the first button press.
+
+**The way back.** With the controls set to *Never* and no controller,
+**hold three fingers on the screen for about a second**: the settings open,
+where *On-screen controls* can be set back. Android's Back button (or gesture)
+also opens and closes the settings in the game. When the last controller
+disconnects, the touch controls come back on their own unless they are set
+to *Never*.
+
+### Back and leaving
+
+Back never ends a game: in the game it opens or closes the settings, in the
+launcher it closes the page you are on, and on the launcher's main page it
+sends the app to the background, like Home. **Quit** in the launcher closes
+the app.
+
+## Saves and settings
+
+The game's memory-card saves, the options and the launcher's choices live in
+the app's private storage. They survive restarts and updates; uninstalling
+the app deletes them (Android's rule for app storage). They are left out of
+Android's cloud backup.
+
+- **Back up** in the launcher writes a copy of the saves to a folder you pick
+  with the system picker (a cloud folder works too).
+- **Leaving in the middle of a game** (Home, a call, the screen turning off)
+  pauses the game and its sound and keeps a copy of where you were. If
+  Android then closes the app to free memory, the next start says *Your game
+  was interrupted* and **Play** carries on from that point. This copy is
+  only taken where the game itself could save (the field and the world map),
+  and it never replaces your memory-card saves.
+
+## Updating
+
+Install the newer release APK over the old one: the app updates in place
+and keeps the disc copy, the saves and the settings. A release never needs an
+uninstall. The launcher's update check is off on Android; the release page,
+or a store that tracks GitHub releases, says when there is a new version.
+
+## If something goes wrong
+
+- **The game closed unexpectedly**: the next start explains what happened;
+  tap the message box to share a report (it holds the app and Android
+  version, the GPU and the game's log, and nothing personal; nothing is
+  sent unless you send it).
+- **Controls > Test controllers, device report** lists every input device the app sees, what it took
+  each one for, and live button and axis values, with *Share* and *Copy*. It
+  is the page to send when a controller does not work.
+- **The disc is not accepted**: it must be the US release. A European or
+  Japanese disc, or a modified image, is refused with the reason.
+
+## Confirmed on an emulator, not yet on a device
+
+Everything above is tested on an Android emulator (an arm64 Cuttlefish
+phone, Android 17, with a software GPU) with virtual controllers made the way
+the kernel makes real ones. Some things only a real device can confirm:
+
+- the frame rate and battery use on a real GPU, and 120 Hz screens;
+- sound latency and Bluetooth audio;
+- Retroid, AYN and Anbernic built-in buttons (their names and layout come
+  from the community controller databases, not from a device);
+- rumble on a real controller and on the phone's motor;
+- Bluetooth controllers connecting and dropping out;
+- the shape of real screen cut-outs.
+
+## See also
+
+- [playing-and-viewing.md](playing-and-viewing.md) - the game's controls and
+  options in detail.
+- [../tooling/android.md](../tooling/android.md) - building the APK and its
+  tests.

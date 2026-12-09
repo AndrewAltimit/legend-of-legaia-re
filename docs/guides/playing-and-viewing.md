@@ -863,14 +863,16 @@ has its own (`Q` / `E` and `V`), and the foot of the screen names yours.
 | Start | All warps open | yes or no | no |
 | Start | Speed Chain, Chicken Heart, Good Luck Bell in the bag | 0 to 15 | none |
 | NG+ | A save to carry over, and what to keep from it | any save on a card | off |
-| Random | A seed, and what it shuffles | eleven parts; the starting bag, casino, special attacks and elements start off | off |
+| Random | A seed, and what it shuffles | fifteen parts; the starting bag, casino, special attacks, elements, spell costs, gear stats, gear owners and weapon skill start off | off |
 
 The rules hold for the whole run and ride its saves
 ([run rules](../subsystems/run-rules.md)). Seven have a setting that can move
 during a run as well, under *Battle tuning*: EXP, gold, enemy strength and
 attacks, Spirit AP, AP from damage and the Seru catch rate. With more than
 three accessory slots, a save opened in the original game shows the extra
-accessories in the bag. *No enhancements* set on the launcher or the play page
+accessories in the bag. The Random parts that start off deal what the
+[ROM patcher](modding-and-translation.md) deals with the same seed in its
+shuffle mode, so a seed is one game on a patched disc and in the port. *No enhancements* set on the launcher or the play page
 skips this screen.
 
 ### Widescreen

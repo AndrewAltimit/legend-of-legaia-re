@@ -40,6 +40,9 @@ const SEMI_ADD = 1, SEMI_SUB = 2, SEMI_AVG = 4;
  * be passed over (boxOffScreenGte): the snap moves a corner by under a
  * pixel and the native centre by half of one, 2 / 320 of w at most. */
 const PSX_CULL_MARGIN = 1 / 32;
+/* The model of a mesh whose corners stand in raw (Y-down) world space: the
+ * frame flip, `diag(1, -1, 1)`. */
+const PSX_PLACED_MODEL = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 /* The cue `renderAssembled`'s opaque pass records as staged after an
  * instanced run: no placement's, so the next single draw stages its own. */
 const INSTANCED_CUE = Object.freeze({ instanced: true });
@@ -1886,7 +1889,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * drawn where it stands, the lift taken out of its translation, in PSX
    * mode as on a clean frame. Every other draw keeps the model as given. */
   _liftedModel(p, model) {
-    if (!p.lift) return model;
+    if (!p.lift || p.psxPlaced) return model;
     const out = this._liftScratch || (this._liftScratch = new Float32Array(16));
     out.set(model);
     out[12] -= p.lift[0];
@@ -1901,12 +1904,17 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * unlifted draw and for `p = null` (the pass's reset). Returns what is
    * staged now. */
   _stageDepthLift(p, cur) {
-    const want = (p && p.lift) ? (p.liftDepth || 0) : 0;
+    const want = (p && p.lift && !p.psxPlaced) ? (p.liftDepth || 0) : 0;
     if (want !== cur && this.locDepthLift) this.gl.uniform1f(this.locDepthLift, want);
     return want;
   }
 
   _placementModel(p, m) {
+    /* A PSX-mode posed prop whose corners the engine placed where the GTE
+     * puts them, in raw world space (`field_prop_exact_positions`): the frame
+     * flip alone, and no coplanar lift, as the native window draws its placed
+     * props through the camera alone. */
+    if (p.psxPlaced) return PSX_PLACED_MODEL;
     /* Engine-composed override: the battle FX layer hands whole model
      * matrices through (billboards ride an identity, FX parts ride the
      * native T*Ry*Rx*Rz*flip composition with the retail 4x world scale

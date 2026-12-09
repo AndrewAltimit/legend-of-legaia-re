@@ -286,6 +286,21 @@ fn a_smoke_frame_measures_what_moved_against_the_accuracy_frame() {
     assert!(SmokeFrame::measure(&flat(0, 2), &flat(0, 3)).is_none());
 }
 
+/// The slot machine's PSX accuracy frame is twice the width of the other
+/// modes' frames; its column pairs average down to the frame it is set against.
+#[test]
+fn a_double_width_accuracy_frame_is_read_in_column_pairs() {
+    let pairs: Vec<u8> = [[90u8, 90, 90, 255], [110, 110, 110, 255]]
+        .concat()
+        .repeat(50);
+    let flat = [100u8, 100, 100, 255].repeat(50);
+    let same = SmokeFrame::measure(&pairs, &flat).unwrap();
+    assert_eq!(same.luma_shift, 0.0);
+    assert!(same.broken().is_none());
+    let black = SmokeFrame::measure(&pairs, &[0u8, 0, 0, 255].repeat(50)).unwrap();
+    assert!(black.broken().is_some(), "{black:?}");
+}
+
 /// The sub-screen word names the screen: a root row's route, one of the
 /// Equip row's three steps, the title family (clear) or a script-entered
 /// screen no root row routes to.
@@ -1239,6 +1254,8 @@ fn pixel_still(label: &str, exact: f64) -> StateReport {
             within: 1.0,
             exact,
             exact_step: 1.0,
+            moved: 0.0,
+            pixels: 0,
             retail_luma: 80.0,
             engine_luma: 80.0,
             note: String::new(),

@@ -1709,6 +1709,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "legaia-android"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "jni",
+ "legaia-engine-shell",
+ "legaia-engine-system",
+ "legaia-engine-touch",
+ "legaia-release-version",
+ "log",
+ "winit",
+]
+
+[[package]]
 name = "legaia-anm"
 version = "0.1.0"
 dependencies = [
@@ -2301,6 +2315,7 @@ dependencies = [
  "legaia-engine-dialog",
  "legaia-engine-minigames",
  "legaia-engine-system",
+ "legaia-engine-touch",
  "legaia-engine-vm",
  "legaia-font",
  "legaia-game-tables",
@@ -2711,6 +2726,7 @@ dependencies = [
  "legaia-engine-session",
  "legaia-engine-system",
  "legaia-engine-title",
+ "legaia-engine-touch",
  "legaia-engine-ui",
  "legaia-engine-world-views",
  "legaia-expansion-format",
@@ -2773,6 +2789,14 @@ dependencies = [
  "legaia-prot",
  "legaia-ui-formats",
  "psx-tim",
+]
+
+[[package]]
+name = "legaia-engine-touch"
+version = "0.1.0"
+dependencies = [
+ "legaia-engine-system",
+ "serde",
 ]
 
 [[package]]
@@ -3451,6 +3475,7 @@ dependencies = [
  "legaia-actor-formats",
  "legaia-app-theme",
  "legaia-art",
+ "legaia-disc-patch",
  "legaia-engine-audio",
  "legaia-engine-battle",
  "legaia-engine-battle-hud",
@@ -3489,7 +3514,9 @@ dependencies = [
  "legaia-minigame-formats",
  "legaia-netplay",
  "legaia-overlay-images",
+ "legaia-patcher",
  "legaia-prot",
+ "legaia-randomizer",
  "legaia-render-kernels",
  "legaia-save",
  "legaia-scene-formats",

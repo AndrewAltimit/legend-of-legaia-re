@@ -726,6 +726,7 @@ pub fn dance_sprite_part_views(
 /// draws first - so the box covers the lines on every host.
 pub fn slot_payline_prims(
     m: &legaia_engine_minigames::slot_machine::SlotMachine,
+    display_w: u32,
 ) -> Vec<ScreenPrim> {
     use legaia_engine_ui::slot_paylines as usp;
     if matches!(
@@ -742,9 +743,10 @@ pub fn slot_payline_prims(
             b: [l.b.0, l.b.1],
             rgb: [l.prim.color.0, l.prim.color.1, l.prim.color.2],
             semi: l.prim.code & 0x02 != 0,
+            z: l.prim.b.z,
         })
         .collect();
-    usp::payline_screen_prims(&segments)
+    usp::payline_screen_prims_at(&segments, display_w)
 }
 
 /// The whole machine as screen primitives - cabinet, reels, furniture, dot
@@ -757,9 +759,10 @@ pub fn slot_cabinet_prims(
     assets: &legaia_engine_ui::slot_cabinet::SlotCabinetAssets,
     dots: &[u8],
     blink: u32,
+    display_w: u32,
 ) -> Vec<ScreenPrim> {
     use legaia_engine_ui::slot_cabinet as usc;
-    let menu = usc::slot_menu_prims(assets, m.screen(), m.fade_level());
+    let menu = usc::slot_menu_prims_at(assets, m.screen(), m.fade_level(), display_w);
     if matches!(
         m.screen(),
         legaia_minigame_formats::minigame_slot_scene::SlotScreen::Instructions { .. }
@@ -774,20 +777,46 @@ pub fn slot_cabinet_prims(
     } else {
         dots
     };
-    let mut prims = usc::slot_cabinet_prims(&usc::SlotCabinetInput {
-        scene: &assets.scene,
-        cabinet: assets.cabinet.as_ref(),
-        hud: &assets.hud,
-        reel_pos: core::array::from_fn(|r| m.reel_pos(r)),
-        strips: [&strips[0], &strips[1], &strips[2]],
-        stop_open: core::array::from_fn(|r| m.reel_stop_open(r)),
-        winning_line: m.winning_line_word(),
-        dots,
-        blink,
-        balance: m.balance(),
-    });
+    let mut prims = usc::slot_cabinet_prims_at(
+        &usc::SlotCabinetInput {
+            scene: &assets.scene,
+            cabinet: assets.cabinet.as_ref(),
+            hud: &assets.hud,
+            reel_pos: core::array::from_fn(|r| m.reel_pos(r)),
+            strips: [&strips[0], &strips[1], &strips[2]],
+            stop_open: core::array::from_fn(|r| m.reel_stop_open(r)),
+            winning_line: m.winning_line_word(),
+            dots,
+            blink,
+            balance: m.balance(),
+        },
+        display_w,
+    );
     prims.extend(menu);
     prims
+}
+
+/// The width of the display retail runs this frame in (`FUN_8001DAF8`'s
+/// argument, stored at `0x8007B810`): `640` while the slot machine is on in
+/// its hi-res mode (`SlotMachine::display_width`), `320` everywhere else a
+/// screen primitive draws. Retail's other non-320 displays are the boot
+/// logos' and the game-over screen's 640x480 interlaced mode (`0x400`,
+/// `FUN_801CE9C0` in PROT 0895 and `FUN_801CE844` in PROT 0902) and the
+/// boot's first 256-wide environment (`FUN_8001D424`), which nothing draws
+/// into.
+///
+/// A host drawing the faithful raster on the display's own target draws a
+/// frame this wide; every primitive the frame composes is then in its pixels
+/// (`screen_layers::compose_screen_prims`).
+pub fn display_width(world: &legaia_engine_core::world::World) -> u32 {
+    if world.mode != legaia_engine_mode::mode::SceneMode::SlotMachine {
+        return 320;
+    }
+    world
+        .minigames
+        .slot_machine
+        .as_ref()
+        .map_or(320, |m| m.display_width())
 }
 
 #[cfg(test)]

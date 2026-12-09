@@ -13,7 +13,7 @@ pub fn cmd_play_str(
     win_width: u32,
     win_height: u32,
 ) -> Result<()> {
-    let mut event_loop = EventLoop::new().context("create event loop")?;
+    let mut event_loop = crate::platform::LoopLease::take()?;
     play_str_in(&mut event_loop, str_file, disc, win_width, win_height, true)
 }
 

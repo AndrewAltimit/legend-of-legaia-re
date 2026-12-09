@@ -49,15 +49,22 @@ pub(super) fn price_scene_draws(
     color_nclip: &[(usize, u32)],
     frame_word: u32,
     ot_len: u32,
+    skip: (&[usize], &[usize]),
 ) -> TableCost {
     let mut cost = TableCost::new(ot_len);
     for (i, d) in draws.iter().enumerate() {
+        if skip.0.contains(&i) {
+            continue;
+        }
         if let Some(cpu) = d.mesh.cpu_copy() {
             let m = d.mvp.to_cols_array();
             gc::add_mesh_draw(&mut cost, streams(cpu), &m, faces_of(nclip, i, frame_word));
         }
     }
     for (i, d) in color_draws.iter().enumerate() {
+        if skip.1.contains(&i) {
+            continue;
+        }
         if let Some(cpu) = d.mesh.cpu_copy() {
             let m = d.mvp.to_cols_array();
             gc::add_mesh_draw(

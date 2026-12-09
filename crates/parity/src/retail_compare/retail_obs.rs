@@ -473,6 +473,10 @@ pub struct RetailObs {
     /// handed to a menu or battle state's image child as
     /// `LEGAIA_SEAT_CURSOR_TIMERS`.
     pub cursor_timers: Option<[i32; 4]>,
+    /// The play counter on the displayed frame ([`retail_play_counter`]),
+    /// handed to a menu or battle state's image child as
+    /// `LEGAIA_SEAT_PLAY_CLOCK`.
+    pub play_counter: Option<u32>,
     /// The player's heading `+0x26` (retail space, `0` = -Z), when it still
     /// equals the arrival facing `_DAT_80073EFC` the entry script's `4C 3A`
     /// gave it; `None` once the pad has turned the player.
@@ -882,8 +886,14 @@ impl RetailObs {
                 .then(|| retail_page_mark(ram))
                 .flatten(),
             // The battle item / magic window's hand rides the same timers.
-            cursor_timers: matches!(class, StateClass::Menu | StateClass::Battle)
-                .then(|| retail_cursor_timers(ram)),
+            // So does the name entry's hand, on a field state.
+            cursor_timers: matches!(
+                class,
+                StateClass::Menu | StateClass::Battle | StateClass::Field
+            )
+            .then(|| retail_cursor_timers(ram)),
+            play_counter: matches!(class, StateClass::Menu | StateClass::Battle)
+                .then(|| retail_play_counter(ram)),
             // Only while the player still faces the way the entry stood it:
             // after a pad turn the heading is walk history the seat does
             // not replay.
@@ -1349,6 +1359,13 @@ impl RetailObs {
         env.push(("LEGAIA_FIELD_FRAME_COST", "0".to_string()));
         if let Some(f) = self.page_mark {
             env.push(("LEGAIA_SEAT_PAGE_MARK", f.to_string()));
+        }
+        // The cursor primitive's bob phase (the name entry's hand).
+        if let Some(t) = self.cursor_timers {
+            env.push((
+                "LEGAIA_SEAT_CURSOR_TIMERS",
+                t.map(|v| v.to_string()).join(","),
+            ));
         }
         if let Some(mut t) = self.grade {
             let back =

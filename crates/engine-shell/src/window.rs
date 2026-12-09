@@ -62,6 +62,8 @@ mod hud;
 mod menu_draws;
 #[path = "window/minigames.rs"]
 mod minigames;
+#[path = "window/mobile.rs"]
+mod mobile;
 #[path = "window/netplay.rs"]
 mod netplay;
 #[path = "window/pack_reload.rs"]

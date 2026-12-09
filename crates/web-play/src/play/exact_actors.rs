@@ -113,7 +113,7 @@ impl LegaiaRuntime {
     /// `play_camera_vp` resolves), and the overworld's walk camera with
     /// `world_map` (the player); `None` in a minigame or under the page's
     /// own vantage.
-    fn exact_actor_place(
+    pub(crate) fn exact_actor_place(
         &mut self,
         world_map: bool,
     ) -> Option<(

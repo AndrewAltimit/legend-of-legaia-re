@@ -4185,6 +4185,32 @@ draw's NCLIP word culls and corners on or behind the eye, and adds the screen pr
 quad packets and the black tile a battle table opens on. The text and sprite overlays are not priced. `LEGAIA_DIAG_GPU_COST=<csv>` logs
 the priced frame a tick, whether or not the step reads it.
 
+<a id="the-gpu-wait-on-the-censuss-packets"></a>
+
+**The GPU wait on the census's packets.** The bodies' share of the table is priced on what
+retail's leaves link, not on the host's drawn meshes (`WorldToggles::battle_gpu_census_bodies`,
+on by default, `LEGAIA_BATTLE_GPU_CENSUS_BODIES=0` lowers it). The leaves branch on the sign of
+`NCLIP` and cull a negative area only (`bltz` at `0x80045634`,
+[the dispatch table](renderer.md#per-prim-dispatch-table-fun_80043390)), so a face whose corners
+land on one pixel or one line is linked and the GPU sets it up and walks it. The host's meshes
+leave those faces out: on a Mednafen frame of `player_steal_skeleton_pre` retail links `172`
+zero-area packets of `1042` on the bodies, and the host's table held `881` body polygons where
+the census counts `1028`. The census (`battle_link_census`) already decides every body
+primitive by the leaf's own rules at the GTE's integer corners; each one it links is handed to
+the table as its packet (the group's shape, its ABE or the body's draw word's, its page, palette
+and UVs, `SceneHost::battle_body_packets`), and the host leaves its own body draws out of the
+price. The stage, the grid, the effects and the screen primitives stay the host's.
+
+On that recording the frames after Vahn's first shout are the GPU's (the CPU ends at `495`,
+`495` and `416` hblanks; the entries read `546`, `520` and `516` over a table Mednafen's rules
+put at `511..512`). The host's meshes priced them `492..495`, under the step-`3` rung `0x1FF`;
+the census's packets price them `511..516`, and the cast's sound on the engine's own steps
+reads `.837` where it read `.724`, its score on the recording's own steps. Its `cast_core`
+reads `.904` where it read `.927`, which is still over the same channel on the recording's
+steps (`.897`). No other `audio-pcm` row moves, and none of the `57` Mednafen battle stills
+changes a pixel. The PCSX-Redux timing waits on no GPU, so its films and the play hosts read none
+of it.
+
 Against the table each Mednafen state holds, priced on Mednafen's rules, the engine's frame reads `-3%` to `+12%` in
 the module band `0x35` (Zenoir `264` hblanks against `252`, on `793` packets against `764`; Horn `534` against `551`).
 In the close-up (`0x33`, `0x34`) it reads `12%` to `66%` over. The excess is geometry retail never links: the stage

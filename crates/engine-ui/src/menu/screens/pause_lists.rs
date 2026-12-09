@@ -1261,13 +1261,26 @@ pub fn list_page_arrow_seats((wx, wy, w, h): (i32, i32, i32, i32)) -> ((i32, i32
     ((wx + w + 4, y), (wx - 0xC, y))
 }
 
-/// The pause lists' node rect off their window pen: the live list rect stands
-/// `(2, 5)` off the pen and measures `0x80 x 0xAC`, so the triangles land at
-/// `(X + 0x86, Y + 0x58)` and `(X - 0xA, Y + 0x58)`, measured on
-/// `menu_equip_candidates_conc_retail`.
+/// The pause lists' node rect off their window pen: the kernel's `a0` is the
+/// list's live window (`+0xA..+0x10`), whose rect is its descriptor's,
+/// pen and all, `0x84 x 0xB6` (the Items, Magic and Equip lists' records
+/// 15, 18 and 23 in the table at `0x801E4738`, and the live window at
+/// `0x800DC910` on `menu_use_list_conc_retail`, `menu_spell_list_conc_retail`
+/// and `menu_equip_candidates_conc_retail`: `(174, 22, 132, 182)`). The
+/// triangles land at `(X + 0x88, Y + 0x58)` and `(X - 0xC, Y + 0x58)`.
 pub(crate) fn pause_list_node((lx, ly): (i32, i32), cols: u8) -> (i32, i32, i32, i32) {
-    (lx + 2, ly + 5, 0x80 + list_columns_extra_w(cols), 0xAC)
+    (
+        lx,
+        ly,
+        PAUSE_LIST_NODE_W + list_columns_extra_w(cols),
+        PAUSE_LIST_NODE_H,
+    )
 }
+
+/// The pause lists' live window width (descriptor records 15 / 18 / 23).
+const PAUSE_LIST_NODE_W: i32 = 0x84;
+/// The pause lists' live window height.
+const PAUSE_LIST_NODE_H: i32 = 0xB6;
 
 /// The pause lists' triangle spots, [`list_page_arrow_seats`] on
 /// [`pause_list_node`].
@@ -1984,9 +1997,9 @@ mod pause_list_tests {
         assert!(
             items_list
                 .iter()
-                .any(|d| d.dst.0 == 174 + 0x86 - 4 && d.dst.1 == arrow_y)
+                .any(|d| d.dst.0 == 174 + 0x88 - 4 && d.dst.1 == arrow_y)
         );
-        assert!(!items_list.iter().any(|d| d.dst.0 == 174 - 0x0a - 4));
+        assert!(!items_list.iter().any(|d| d.dst.0 == 174 - 0x0c - 4));
         // Single page -> no arrows at the arrow row besides the hand.
         assert!(!items_cmd.iter().any(|d| d.dst.1 == arrow_y));
     }

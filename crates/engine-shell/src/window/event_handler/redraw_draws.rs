@@ -93,6 +93,11 @@ pub(super) struct DrawLists<'m> {
     pub occl_fade_marks: Vec<usize>,
     /// [`Self::occl_fade_marks`] by colour draw index.
     pub color_occl_fade_marks: Vec<usize>,
+    /// The battle bodies' draws by textured and colour draw index: the
+    /// frame's GPU price takes the census's linked packets for them
+    /// (`WorldToggles::battle_gpu_census_bodies`).
+    pub body_marks: Vec<usize>,
+    pub color_body_marks: Vec<usize>,
 }
 
 /// The per-draw cues every mode's pass shares: the player's op-`4C 81` tint
@@ -172,6 +177,8 @@ impl<'m> DrawCtx<'_, 'm> {
             color_order_marks: Vec::new(),
             occl_fade_marks: Vec::new(),
             color_occl_fade_marks: Vec::new(),
+            body_marks: Vec::new(),
+            color_body_marks: Vec::new(),
         };
         // Object-effect clips (a raised `+0x42`, field-VM `4C C2`): the
         // draw indices that carry one, staged on the renderer below.

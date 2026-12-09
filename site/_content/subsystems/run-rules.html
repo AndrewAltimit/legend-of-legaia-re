@@ -188,10 +188,15 @@
       <tr><td>Casino prizes</td><td>Every counter's prizes shuffled together, each keeping its price and its unlock.</td></tr>
       <tr><td>Special attacks</td><td>Enemy specials and Seru magic trade their power.</td></tr>
       <tr><td>Elements</td><td>The table of which element beats which, shuffled.</td></tr>
+      <tr><td>Spell costs</td><td>Spells trade their MP costs; every cost still exists once.</td></tr>
+      <tr><td>Gear stats</td><td>Gear trades its stat bonuses with gear of the same slot.</td></tr>
+      <tr><td>Gear owners</td><td>Who can wear each piece is traded within its slot.</td></tr>
+      <tr><td>Weapon skill</td><td>Each hero favours a different weapon family; the others cost more AP on the arm.</td></tr>
     </tbody>
   </table>
   <h3 id="randomizer-same-seed">Where a seed deals the same as the patcher</h3>
-  <p>The last four parts live in one table each, so the engine runs the disc patcher's own plan over it: the same seed string deals the same result on a patched disc and in the port. They start off when the randomizer is turned on. The other parts meet their sites one at a time, so a seed names a different deal there.</p>
+  <p>The starting bag and every part after it live in one table each, so the engine runs the disc patcher's own plan over it: the same seed string deals the same result on a patched disc and in the port, down to the damage of a fight under shuffled elements. They start off when the randomizer is turned on. The other parts meet their sites one at a time, so a seed names a different deal there.</p>
+  <p>Spell costs and gear are read in the field as well as in battle, so their deal holds for the whole run: a New Game or a loaded save puts it in, and each scene's fresh copy of the disc's tables keeps it.</p>
   <h3 id="randomizer-safety">The safety rules keep a run completable</h3>
   <p>The safety rules are the patcher's own, from the shared crate:</p>
   <ul class="bullets">
@@ -278,13 +283,12 @@
   <table>
     <thead><tr><th>Patcher option</th><th>In the port</th></tr></thead>
     <tbody>
-      <tr><td>Encounters, drops, steals, shops, chests, monster stats, starting items, casino, move power, affinity</td><td>the randomizer's parts</td></tr>
+      <tr><td>Encounters, drops, steals, shops, chests, monster stats, starting items, casino, move power, affinity, spell costs, equipment bonuses and owners, weapon specialty</td><td>the randomizer's parts</td></tr>
       <tr><td>Enemy strength, EXP, gold, attack count</td><td>the difficulty's scales, and <a href="gameplay-tweaks.html">gameplay tweaks</a></td></tr>
       <tr><td>Seru catch rate, Spirit AP, AP from damage</td><td>party rules, and gameplay tweaks</td></tr>
       <tr><td>Starting level, bag items, all warps</td><td>the Start tab</td></tr>
       <tr><td>Shiny Seru, run-away EXP, equipment drops, jewel and Fortress fixes</td><td>gameplay tweaks</td></tr>
       <tr><td>Approach and Conkram freeze fixes</td><td>not needed: the port cannot reach the defect</td></tr>
-      <tr><td>Spell costs, equipment bonuses and owners, weapon specialty</td><td>not carried over yet</td></tr>
       <tr><td>Arts combos, power and AP; doors; wider encounter pools; enemy HP bars, ally, Seru trading, oscillating AP</td><td>not carried over: each needs a mechanic or a whole-disc check of its own</td></tr>
       <tr><td>Cut content, custom items, the Delilas and Super Arts packs, single-record edits</td><td>disc content: an <a href="expansion-modes.html">expansion pack</a> is the port's form</td></tr>
     </tbody>

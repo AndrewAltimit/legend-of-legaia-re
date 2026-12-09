@@ -108,7 +108,23 @@ impl LegaiaRuntime {
             c,
             &self.minigame_ui.slot.dots,
             self.minigame_ui.slot.clock.blink,
+            self.screen_display_w(),
         )
+    }
+
+    /// The width of the display this frame's screen primitives are authored
+    /// in: retail's own (`minigame_hud::display_width`, the slot machine's
+    /// 640-wide mode) under PSX rasterisation, where the page's canvas is
+    /// that display, and the 320-wide stage otherwise, so the default
+    /// picture is the one it always was. The native window's twin is
+    /// `PlayWindowApp::screen_display_w`.
+    pub(crate) fn screen_display_w(&self) -> u32 {
+        match self.scene_host.host() {
+            Some(h) if self.page_toggles.psx_render => {
+                legaia_engine_screens::minigame_hud::display_width(&h.world)
+            }
+            _ => 320,
+        }
     }
 
     /// The paylines as their own screen-prim layer (the shared
@@ -120,8 +136,9 @@ impl LegaiaRuntime {
         if self.minigame_art().and_then(|a| a.slot_cabinet()).is_none() {
             return Vec::new();
         }
+        let display_w = self.screen_display_w();
         self.slot_session()
-            .map(legaia_engine_screens::minigame_hud::slot_payline_prims)
+            .map(|m| legaia_engine_screens::minigame_hud::slot_payline_prims(m, display_w))
             .unwrap_or_default()
     }
 

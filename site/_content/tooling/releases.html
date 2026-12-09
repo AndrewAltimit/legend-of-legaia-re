@@ -20,6 +20,7 @@
       <tr><td>macOS 11 or newer, Intel or Apple silicon (one archive serves both)</td><td><code>universal-apple-darwin.tar.gz</code></td></tr>
       <tr><td>Linux on a 64-bit Intel or AMD processor (glibc 2.28 or newer)</td><td><code>x86_64-unknown-linux-gnu.tar.gz</code></td></tr>
       <tr><td>Linux on a 64-bit ARM processor</td><td><code>aarch64-unknown-linux-gnu.tar.gz</code></td></tr>
+      <tr><td>An Android phone, tablet or handheld (arm64, Android 10 or newer)</td><td><code>android-arm64.apk</code>: install it, no extraction (<a href="../guides/android.html">Android guide</a>)</td></tr>
     </tbody>
   </table></div>
   <aside class="callout">
@@ -30,11 +31,12 @@
 
 <section class="doc-section" id="artifacts" data-doc="artifacts">
   <h2>The files a release carries</h2>
-  <p>Every release has the same five files: four archives and a checksum list.</p>
+  <p>Every release has the same six files: four archives, the Android app and a checksum list.</p>
 <pre><code>legaia-tools-&lt;version&gt;-aarch64-unknown-linux-gnu.tar.gz
 legaia-tools-&lt;version&gt;-x86_64-pc-windows-gnu.zip
 legaia-tools-&lt;version&gt;-x86_64-unknown-linux-gnu.tar.gz
 legaia-tools-&lt;version&gt;-universal-apple-darwin.tar.gz
+legend-of-legaia-&lt;version&gt;-android-arm64.apk
 SHA256SUMS</code></pre>
   <p><code>&lt;version&gt;</code> is the tag without its leading <code>v</code>. Each archive extracts to one top-level folder. Besides the programs and the license files (the project is <code>MIT OR Unlicense</code>) it carries three generated text files:</p>
   <ul class="bullets">
@@ -42,6 +44,7 @@ SHA256SUMS</code></pre>
     <li><code>command-line-tools/README.txt</code> - one line per tool;</li>
     <li><code>THIRD-PARTY-LICENSES.txt</code>.</li>
   </ul>
+  <p>The APK is not an archive: it carries the program, the license files and <code>THIRD-PARTY-LICENSES.txt</code> (under <code>assets/</code>) itself, and is signed with the project's key (<a href="#android-key">below</a>).</p>
   <p>Where the build host can run the result (the native Linux row and macOS), the build starts the staged engine, game entry and Explorer with <code>--version</code>, so a program that cannot start fails the release rather than a player.</p>
   <h3 id="third-party">Third-party notices</h3>
   <p>The notices are written at staging time by <code>scripts/ci/third-party-licenses.py</code> from the crates the programs actually link (<code>cargo tree</code> per target, so features resolve as in the build), with each distinct license text once. The release fails when a linked crate declares no license or a license has no text anywhere.</p>
@@ -151,6 +154,7 @@ git push origin v0.2.0</code></pre>
       <tr><td><code>aarch64-unknown-linux-gnu</code></td><td>Native</td><td><code>Legend of Legaia</code>, <code>Legaia Explorer</code></td></tr>
       <tr><td><code>x86_64-pc-windows-gnu</code></td><td>mingw-w64 cross</td><td><code>Legend of Legaia.exe</code>, <code>Legaia Explorer.exe</code> (both GUI-subsystem)</td></tr>
       <tr><td><code>x86_64-unknown-linux-gnu</code></td><td><code>cargo-zigbuild</code> + an amd64 ALSA / libudev sysroot, glibc pinned to 2.28</td><td>As on arm64 Linux</td></tr>
+      <tr><td><code>aarch64-linux-android</code></td><td>NDK r29 sysroot with the system clang; the x86_64 build tools under <code>qemu-x86_64</code></td><td>The APK: launcher and game in one app</td></tr>
       <tr><td><code>universal-apple-darwin</code></td><td>Native on a macOS runner; the two slices fused by <code>lipo</code></td><td><code>Legend of Legaia.app</code>, <code>Legaia Explorer.app</code></td></tr>
     </tbody>
   </table></div>
@@ -174,6 +178,16 @@ git push origin v0.2.0</code></pre>
     <dt>Why <code>-gnu</code> on Windows</dt><dd>mingw-w64 is an apt package that emits x86_64 PE objects on an arm64 host, and the whole workspace crosses with it, GUI included. The MSVC ABI would need a downloaded Microsoft SDK.</dd>
     <dt>Why an ALSA sysroot</dt><dd>The engine's audio and controller crates bind <code>libasound</code> and <code>libudev</code> through <code>pkg-config</code>, which needs x86_64 copies to cross-link. Arm64 Ubuntu's package mirror publishes no amd64 packages, so the setup script fetches the four <code>.deb</code>s from the main archive and unpacks them into a cache - no root, no apt sources touched. The glibc 2.28 pin survives, and the build checks it in the symbol table.</dd>
   </dl>
+</section>
+
+<section class="doc-section" id="android-key" data-doc="the-android-signing-key">
+  <h2>The Android signing key</h2>
+  <p>Android installs an update only over an app signed with the same key, so the APK is signed with one project key for its whole life. It lives in two repository secrets, <code>LEGAIA_ANDROID_KEYSTORE_BASE64</code> (the PKCS#12 keystore) and <code>LEGAIA_ANDROID_KEYSTORE_PASSWORD</code>, named once in <code>scripts/ci/android-signing-names.sh</code>. The release job reads them when it publishes and fails, naming the missing secret, without them; a dry run signs with a throwaway key and publishes nothing. Every signed APK is checked with <code>apksigner</code> against the committed certificate pin.</p>
+  <h3 id="android-key-setup">Creating the key (once, by the repository owner)</h3>
+  <p>With a JDK's <code>keytool</code> and a <code>gh</code> login that administers the repository, from a clone:</p>
+  <div class="cli"><code>scripts/ci/setup-android-signing.sh --dry-run</code></div>
+  <div class="cli"><code>scripts/ci/setup-android-signing.sh</code></div>
+  <p>It shows the repository, the backup folder and the two secret names, and asks you to type <code>yes</code>. It then generates a random password and an RSA 4096 key valid for 50 years (<code>CN=Legaia Engine</code>, nothing personal), keeps both in the backup folder (<code>~/.config/legaia-android-signing</code>, private to you), sets the secrets through <code>gh</code> from standard input so the password never appears on a command line or in the output, and prints the certificate's SHA-256 into <code>scripts/ci/android-signing-cert.sha256</code>. Then copy the backup folder somewhere safe and commit the pin file. Running it again overwrites nothing; <code>--reupload</code> sets the secrets again from the backup, and <code>--replace-key</code> (confirmed by typing <code>replace</code>) makes a new key, which forces every player to uninstall and lose the saves stored in the app.</p>
 </section>
 
 <section class="doc-section" id="provisioning" data-doc="runner-provisioning">

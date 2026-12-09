@@ -76,8 +76,11 @@ pub fn context_locked_screen_draws(
 /// party overview panel, plus the save-refusal notice when a refused commit
 /// landed the player back here (`refusal` = the notice's message).
 ///
-/// Money, play time, cursor and per-row ink all come off the shared session's
-/// view.
+/// Money, cursor and per-row ink come off the shared session's view. The play
+/// time is the world's live counter: the box's draw reads `0x80084570` on
+/// every frame (`FUN_801D0148`, `lw v1,0x430(s4)` at `0x801D0204` with `s4 =
+/// 0x80084140`), and the counter runs while the menu is open, so the clock
+/// ticks on the open menu.
 pub fn field_menu_root_draws(
     ctx: &PauseMenuCtx<'_>,
     root: &FieldMenuSession,
@@ -126,7 +129,7 @@ pub fn field_menu_root_draws(
             // The bob is added over the marked hands (`bob_pause_hands`).
             hand_bob: Default::default(),
             money: view.money,
-            play_time_seconds: view.play_time_seconds,
+            play_time_seconds: world.clock.play_time_seconds,
             coins: world
                 .system_flag_test(legaia_engine_menus::field_menu::SYSTEM_FLAG_CASINO_COIN_ROW)
                 .then_some(world.minigames.casino_coins),

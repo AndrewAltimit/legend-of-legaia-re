@@ -1,0 +1,52 @@
+# The register of pixel reasons: one row per cause that makes a still or a film frame
+# differ from retail's. What each row accounts for is measured by
+# `scripts/ci/pixel-reasons.py --claim ID` and kept in `pixel-reasons-baseline.json`;
+# a row nobody measured fails the check. See docs/tooling/pixel-reasons.md.
+#
+# [[cause]]
+# id = "a-short-name"
+# kind = "engine-gap"        # or test-setup, other-emulator, unrecoverable
+# method = "correct"         # or mask
+# what = "what differs, and why"
+# how = "the setting, seat or change that corrected it, or what the mask covers"
+# evidence = "what ties the pixels to the cause: an address, a packet, a docs section"
+
+[[cause]]
+id = "gouraud-quad-tie-row"
+kind = "engine-gap"
+method = "mask"
+what = "The Muscle Dome hub's banner, a semi-transparent Gouraud textured POLY_GT4 (V 64..103 and colour 0x32..0x7F over rows 120..160), draws its middle row from another texel row and colour than retail in the quad's second triangle."
+how = "Mask row 140, x 89..161."
+evidence = "Row 140 is where the V and colour planes land on a half (V 84.0, colour 88.5); the console's 12-bit truncated gradients put the second triangle (stepped from its corner (8, 160)) on V 84 and the first on 83. The state's own ordering table drawn under the console rule (Mednafen state, record 0) reproduces retail's frame to the pixel when each gradient is the q12 quotient truncated toward zero, as gpu_interp takes it (exact planes leave 617 pixels): the law gpu_interp states matches the capture on retail's own packet; 52 of the engine frame's 53 differing pixels lie on this row, 49 of them drawn last by that packet and the rest by the two packets over and under it."
+
+[[cause]]
+id = "field-quad-top-edge-row"
+kind = "engine-gap"
+method = "mask"
+what = "A field POLY_FT4 whose top edge runs one pixel off level, (155, 63) to (106, 64) on rimelm's wall, draws its top row from another texel row than retail."
+how = "Mask row 64, x 106..130."
+evidence = "rimelm_wall_press_down's record-0 ordering table drawn under the console rule matches retail on that row; the engine's 25 differing pixels there all belong to that one packet (CLUT 0x7D00, tpage 0x0C, bucket 394)."
+
+[[cause]]
+id = "untextured-gouraud-rounding"
+kind = "engine-gap"
+method = "mask"
+what = "The name entry's 3D figure, untextured Gouraud POLY_G3 / POLY_G4 packets (buckets 100..106), takes another 5-bit colour than retail at a few pixels each, most along the triangles' edges."
+how = "Mask the figure's box, (54, 18) 42 x 68."
+evidence = "name_input_ui's record-0 ordering table drawn under the console rule with gpu_interp's truncated q12 gradients reproduces retail's frame to the pixel (exact planes leave 11 pixels): the law gpu_interp states matches the capture on retail's own packets; each of the engine's differing pixels in the box is drawn last by one of those packets (G3 0x30 and G4 0x38, corner colours such as 0x385068 / 0x507090), and none is a texture."
+
+[[cause]]
+id = "slot-cabinet-g4-diagonal"
+kind = "other-emulator"
+method = "mask"
+what = "The slot machine's cabinet side strips, POLY_G4 0x38 packets (the reels state's table, packets 25 and 30: (470,166)-(487,115) and (38,63)-(22,115)), take a colour one 5-bit step off retail's at the pixels beside their split diagonal v1-v2. The port draws the cabinet as the TMD's two triangles each, every edge pixel lit once by the fill rule; PCSX-Redux draws a G4 as its two halves, the second first and the first over it, each by its own truncated walk (drawPolyShade4 in soft.cc), so the first half takes a pixel the exact edge gives the second."
+how = "A computed region on the 640-wide display: the pixels the state's own ordering table (ot-soft over minigame_slot_machine_retail_reels, record 0) last drew with a 0x38 packet, within one pixel of that packet's v1-v2 segment."
+evidence = "ot-soft reproduces the reels still to the pixel. Each of the 15 differing pixels of the three slot stills (the same 15 on each) is owned by packet 25 or 30 and lies on the pixel column left of the v1-v2 diagonal; each differs by one 5-bit step, retail's from the half the emulator's walk paints last. The console's split is not captured in the corpus."
+
+[[cause]]
+id = "chitei2-dome-shade"
+kind = "engine-gap"
+method = "mask"
+what = "Cort's chitei2 arena dome, a stage part drawn as 64 semi-transparent GT4s on tpage 54 / CLUT 0x7940 whose texture (384, 256, 32 x 255) a mode-4 stage scroller rolls up a row per frame step, takes other colours than retail's band by band while Mystic Circle, Evil Seru Magic and Guilty Cross frame Cort inside it. Why is open: the camera, the cast parts and the scroll agree with retail."
+how = "Each pair's region is the dome's packets (tpage 54, CLUT 31040) in the engine's own census of that frame (LEGAIA_DIAG_BATTLE_PRIMS={tick}), filled; the kept-frame run is the gate film run with the census written."
+evidence = "camera.csv reads no delta on any pair of the three films. A --retail-parts recording of Mystic Circle (captures/film-retail/_w74-s6/b7_parts) lists the ray parts with the engine's levels, radii and rotations word for word, and the dome part (render mode 2, draw kind 4, constant through the film) beside the scroller (state RAM part 0x80082AEC: mode 4, period 2, dy 1, rect 384, 256, 32, 255). Over the claimed stretches 99.1% to 100% of the differing pixels lie on the dome's packets. The deltas are zero-mean per channel and change sign band by band, a colour and not a placement, and the dome region reads identical at Mystic Circle's vsync 168."

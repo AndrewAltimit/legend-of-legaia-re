@@ -20,7 +20,7 @@ pub(crate) fn cmd_play(
     // heuristic default) and, when neither `--str-file` nor `--disc` was
     // given, auto-resolve a `--scene op*` / `--scene edteien` request to its
     // paired FMV on disk. Shared with the windowed `play` path.
-    let (_cutscene_map, auto_str) = legaia_engine_shell::host_setup::resolve_cutscene_map_and_str(
+    let (_cutscene_map, auto_str) = crate::host_setup::resolve_cutscene_map_and_str(
         cutscene_map_path,
         scene,
         extracted_root,
@@ -44,17 +44,13 @@ pub(crate) fn cmd_play(
         );
     }
 
-    let mut session = legaia_engine_shell::host_setup::open_boot_session(
-        scene,
-        enable_audio,
-        extracted_root,
-        disc,
-    )?;
+    let mut session =
+        crate::host_setup::open_boot_session(scene, enable_audio, extracted_root, disc)?;
     if let Some(audio) = session.audio.as_ref() {
         // The options file's master volume, as the play window applies it.
         use legaia_engine_audio::AudioSink;
         let opts = legaia_engine_menus::options::OptionsState::load_or_default(
-            std::path::Path::new(legaia_engine_shell::launcher::OPTIONS_FILE),
+            std::path::Path::new(crate::launcher::OPTIONS_FILE),
         );
         audio.set_master_volume(opts.master_volume);
     }

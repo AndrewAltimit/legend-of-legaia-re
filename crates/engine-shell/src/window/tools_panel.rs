@@ -416,30 +416,20 @@ pub(super) fn write_session_file(dir: &Path, scene: &str, bytes: &[u8]) -> Resul
     Err("The saves folder is full of session files; move some out.".to_string())
 }
 
-/// The system clipboard, opened on the report row's first press and kept for
-/// the session: on X11 the text lives only as long as its owner does.
+/// The system clipboard, opened on the report row's first press.
 #[derive(Default)]
-struct HeldClipboard(Option<arboard::Clipboard>);
+struct HeldClipboard(crate::desktop::Clipboard);
 
 impl std::fmt::Debug for HeldClipboard {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(if self.0.is_some() { "open" } else { "closed" })
+        f.write_str("clipboard")
     }
 }
 
 impl Clone for HeldClipboard {
     /// A copy of the page holds no clipboard; it opens its own.
     fn clone(&self) -> Self {
-        Self(None)
-    }
-}
-
-impl HeldClipboard {
-    fn set_text(&mut self, text: &str) -> Result<(), arboard::Error> {
-        if self.0.is_none() {
-            self.0 = Some(arboard::Clipboard::new()?);
-        }
-        self.0.as_mut().expect("just set").set_text(text)
+        Self::default()
     }
 }
 
@@ -1015,7 +1005,7 @@ impl PlayWindowApp {
     /// Put `report` on the clipboard, or in a file beside the saves when no
     /// clipboard takes it (a scripted capture never touches the player's).
     fn hand_over_report(&mut self, report: &str) -> String {
-        if !self.scripted_run() && self.tools_page.clipboard.set_text(report).is_ok() {
+        if !self.scripted_run() && self.tools_page.clipboard.0.set_text(report).is_ok() {
             return "Report copied. Paste it into your bug report.".to_string();
         }
         let path = self.menu_runtime.save_dir.join(REPORT_FILE);

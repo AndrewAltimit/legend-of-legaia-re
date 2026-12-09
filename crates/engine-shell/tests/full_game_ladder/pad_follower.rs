@@ -1015,14 +1015,23 @@ pub(super) fn pad_walk(
                 && w.field_actor_dir_blocked(wx, wz, dir)
                 && !w.field_actor_dir_blocked(tx, tz, dir)
         };
-        let lean = |d: i16, other: i16| {
-            if d.abs() <= WALK_DEADBAND && other.abs() > WALK_DEADBAND && !squeezed {
+        // Nor when the overshoot stands the player on another tile than the
+        // line's: the bands the plan kept clear are the line's neighbours, not
+        // the player's. `deroa`'s walk back past the transporter hub held a
+        // line down `x = 7552`, tile 59, from `x = 7546`, and the step down
+        // from there was onto the hub's band at (58, 103).
+        let off_tile = |p: i16, t: i16| edge_probes() && (i32::from(p) >> 7) != (i32::from(t) >> 7);
+        let lean = |d: i16, other: i16, astray: bool| {
+            if d.abs() <= WALK_DEADBAND && other.abs() > WALK_DEADBAND && !squeezed && !astray {
                 0
             } else {
                 d.signum()
             }
         };
-        let step_dir = (lean(dx, dz), lean(dz, dx));
+        let step_dir = (
+            lean(dx, dz, off_tile(wx, tx)),
+            lean(dz, dx, off_tile(wz, tz)),
+        );
         let mut pad = pad_for_step(session, step_dir.0, step_dir.1);
         if walking_mode == SceneMode::WorldMap && !corner_failed {
             let t = dispatch_tile(wx, wz);
@@ -1402,6 +1411,22 @@ pub(super) fn pad_walk(
                 return Err(format!(
                     "no walkable path: band P2[{rec}] turned the walk to {goal:?} back at {:?}",
                     here(session)
+                ));
+            }
+            // On a crossing's way out, a script that cleared a flag the
+            // story has up and the next anchor holds has undone what the
+            // crossing was planned on: the walk stops, so the crossing is
+            // planned again on this side. `chitei2`'s P2[11], the fight at
+            // the switch room's mouth, clears the switch's `0x4F0`, by which
+            // `deroa`'s transporter hub sends its platform: walked on to
+            // `deroa`, the hub took the party to a shaft room with no way on.
+            let undone = before.0.difference(&flags_now).any(|&f| {
+                NEXT_ANCHOR_FLAGS.with(|a| a.borrow().as_ref().is_some_and(|a| a.contains(&f)))
+            });
+            if undone && edge_probes() && crossings::OUTBOUND.with(std::cell::Cell::get) {
+                session.host_pad(0);
+                return Err(format!(
+                    "story undone on the walk: a script at {fired_at:?} cleared a flag the next anchor holds"
                 ));
             }
             if n.0 > WALK_SCRIPT_REFIRES {

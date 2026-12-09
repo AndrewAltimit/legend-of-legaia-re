@@ -400,12 +400,13 @@ fn vs_main(
 }
 
 // Whether the fragment stage holds each primitive to the PCSX-Redux walk's own
-// pixels (`winding_dropped`): that instrument, on a battle frame, whose draws
-// all link at their primitives' entries (`flags.w < 0`). The overworld's map
-// display shares the battle's `SZ` scale and does not.
+// pixels (`winding_dropped`): that instrument, on a battle or field frame whose
+// draws link at their primitives (`flags.w < 0`; the battle's `SZ` scale `1`,
+// the field's `6`). The overworld's map display shares the battle's `SZ` scale
+// and does not.
 fn pcsx_exact_spans() -> bool {
     let p = gte_sat_params();
-    return u.psx_params.z > 2.5 && p.x > 0.0 && p.x < 1.5 && u.flags.w < 0.0;
+    return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
 }
 
 // A battle primitive's corner a hair past its outline (`pcsx_edge_margin`).
@@ -985,8 +986,9 @@ fn fragment_sample_uv(
     if u.psx_params.z >= 1.5 && in.prim_n >= 3u {
         let z = u.psx_params.z;
         let host = prim_host_point(in.clip_pos.xy, z);
-        let t = prim_tri_at(in.quad_x, in.quad_y, in.prim_n, host);
-        let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, pcsx_exact_spans());
+        let walked = pcsx_exact_spans();
+        let t = prim_tri_walked(in.quad_x, in.quad_y, in.prim_n, host, vec2<i32>(floor(in.clip_pos.xy)), walked);
+        let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, walked);
         let cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
         let cv = prim_corner_bytes(at, in.uv_affine.y, uv_dx.y, uv_dy.y, host);
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {

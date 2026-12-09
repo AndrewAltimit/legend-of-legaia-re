@@ -1,7 +1,7 @@
 //! The in-game settings page: the window's `F12` panel, also `Select` +
 //! `Start` for a controller, which no toggle key reaches.
 //!
-//! It lists the launcher's rows the game itself reads ([`SETTINGS_ROWS`]),
+//! It lists the launcher's rows the game itself reads ([`settings_rows()`]),
 //! with the launcher's words and the same green for a value the original
 //! game does not have, and writes the same `legaia-options.toml`, so a change
 //! made in either place is the one the other shows. Up / Down pick a row,
@@ -32,7 +32,7 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *No enhancements*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS: [OptionRow; 64] = [
+pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 64] = [
     OptionRow::Preset,
     OptionRow::Picture,
     OptionRow::Fullscreen,
@@ -99,6 +99,29 @@ pub(super) const SETTINGS_ROWS: [OptionRow; 64] = [
     OptionRow::Retail,
 ];
 
+/// The rows of this host: [`SETTINGS_ROWS_DESKTOP`], or that list as a phone
+/// or handheld lists it (`launcher::mobile_rows`: the touch rows in, the
+/// window rows out).
+pub(super) fn settings_rows() -> &'static [OptionRow] {
+    static MOBILE: std::sync::OnceLock<Vec<OptionRow>> = std::sync::OnceLock::new();
+    if crate::platform::get().is_none() {
+        return &SETTINGS_ROWS_DESKTOP;
+    }
+    MOBILE.get_or_init(|| {
+        let mut rows: Vec<OptionRow> = SETTINGS_ROWS_DESKTOP
+            .iter()
+            .copied()
+            .filter(|r| *r != OptionRow::Fullscreen)
+            .collect();
+        let at = rows
+            .iter()
+            .position(|r| group_of(*r) == "Window")
+            .unwrap_or(rows.len());
+        rows.splice(at..at, crate::launcher::TOUCH_ROWS);
+        rows
+    })
+}
+
 /// The launch switches the page changes live. Each is remembered in the
 /// launcher's settings file, where its row there reads it back.
 #[cfg(test)]
@@ -153,7 +176,7 @@ const PLATE_FOOT_MARGIN: i32 = 8;
 
 /// The first shown row that keeps `cursor` in view from `scroll`.
 pub(super) fn scroll_to_cursor(scroll: usize, cursor: usize) -> usize {
-    let max = SETTINGS_ROWS.len().saturating_sub(SETTINGS_SHOWN);
+    let max = settings_rows().len().saturating_sub(SETTINGS_SHOWN);
     if cursor < scroll {
         cursor
     } else if cursor >= scroll + SETTINGS_SHOWN {
@@ -607,7 +630,7 @@ impl PlayWindowApp {
     pub(super) fn panel_move(&mut self, d: i32) {
         match self.panel_page() {
             PanelPage::Settings => {
-                let n = SETTINGS_ROWS.len() as i32;
+                let n = settings_rows().len() as i32;
                 self.settings_cursor = (self.settings_cursor as i32 + d).rem_euclid(n) as usize;
                 self.settings_scroll = scroll_to_cursor(self.settings_scroll, self.settings_cursor);
             }
@@ -647,7 +670,7 @@ impl PlayWindowApp {
         match self.panel_page() {
             PanelPage::Settings => {
                 let to =
-                    crate::launcher::section_step(&SETTINGS_ROWS, Some(self.settings_cursor), dir);
+                    crate::launcher::section_step(settings_rows(), Some(self.settings_cursor), dir);
                 // The section's first row at the top of the plate, so the
                 // rows that follow it are the ones shown.
                 self.settings_cursor = to;
@@ -662,7 +685,7 @@ impl PlayWindowApp {
     /// `Home` / `End`: the first or the last row of the shown page's list.
     pub(super) fn panel_to_end(&mut self, last: bool) {
         let (at, rows) = match self.panel_page() {
-            PanelPage::Settings => (self.settings_cursor, SETTINGS_ROWS.len()),
+            PanelPage::Settings => (self.settings_cursor, settings_rows().len()),
             PanelPage::Cheats => (self.cheats_page.cursor, super::cheats_panel::CHEAT_ROWS),
             PanelPage::Scenes => (self.scenes_page.cursor, self.scenes_rows().len()),
             PanelPage::Tools => (self.tools_page.cursor, super::tools_panel::TOOL_COUNT),
@@ -699,6 +722,18 @@ impl PlayWindowApp {
 
     /// `Tab`, `R1` (`dir` 1): the page after; `Shift+Tab`, `L1` (-1): the
     /// page before.
+    /// Put the cursor on the touch rows, where the way back from hidden
+    /// controls leads.
+    pub(in crate::window) fn panel_to_touch_rows(&mut self) {
+        if let Some(i) = settings_rows()
+            .iter()
+            .position(|r| *r == OptionRow::TouchControls)
+        {
+            self.settings_cursor = i;
+            self.settings_scroll = scroll_to_cursor(self.settings_scroll, i);
+        }
+    }
+
     pub(super) fn flip_panel(&mut self, dir: i8) {
         self.keys_reset = Default::default();
         self.panel_page = self.panel_page.turned(dir);
@@ -711,7 +746,7 @@ impl PlayWindowApp {
     /// Step the row under the cursor and push it to everything that reads it,
     /// the same way the row's toggle key does.
     pub(super) fn change_setting(&mut self, dir: i8) {
-        if SETTINGS_ROWS[self.settings_cursor] == OptionRow::Preset {
+        if settings_rows()[self.settings_cursor] == OptionRow::Preset {
             self.edit_preset(false);
             return;
         }
@@ -721,7 +756,7 @@ impl PlayWindowApp {
     /// `Delete` / `Backspace`: the row under the cursor back on its default,
     /// as the launcher's `Delete` puts it.
     pub(super) fn reset_setting(&mut self) {
-        if SETTINGS_ROWS[self.settings_cursor] == OptionRow::Preset {
+        if settings_rows()[self.settings_cursor] == OptionRow::Preset {
             self.edit_preset(true);
             return;
         }
@@ -732,8 +767,8 @@ impl PlayWindowApp {
     /// default, as the launcher's does.
     pub(super) fn reset_setting_section(&mut self) {
         let at = self.settings_cursor;
-        let group = group_of(SETTINGS_ROWS[at]);
-        for (i, row) in SETTINGS_ROWS.iter().enumerate() {
+        let group = group_of(settings_rows()[at]);
+        for (i, row) in settings_rows().iter().enumerate() {
             if group_of(*row) == group {
                 self.settings_cursor = i;
                 self.reset_setting();
@@ -780,7 +815,7 @@ impl PlayWindowApp {
             &mut LauncherSettings,
         ),
     ) {
-        let row = SETTINGS_ROWS[self.settings_cursor];
+        let row = settings_rows()[self.settings_cursor];
         if self.retail_session() && row.overridden_by_retail() {
             return;
         }
@@ -991,7 +1026,7 @@ impl PlayWindowApp {
     /// The settings page's heading: the page's name and the launcher group
     /// the focused row sits in, so a row deep in the list says where it is.
     pub(super) fn settings_heading(&self) -> String {
-        match group_of(SETTINGS_ROWS[self.settings_cursor]) {
+        match group_of(settings_rows()[self.settings_cursor]) {
             "" => "Settings".to_string(),
             g => format!("Settings: {g}"),
         }
@@ -1002,7 +1037,7 @@ impl PlayWindowApp {
         let heading = self.chrome().heading;
         let text = self.chrome().text;
         let faint = self.chrome().faint;
-        let height = plate_height(SETTINGS_SHOWN.min(SETTINGS_ROWS.len()), HELP_LINES);
+        let height = plate_height(SETTINGS_SHOWN.min(settings_rows().len()), HELP_LINES);
         let mut out = Vec::new();
         self.push_scrim(
             &mut out,
@@ -1027,12 +1062,12 @@ impl PlayWindowApp {
         let retail = switches.switches.retail;
         let mut y = Y0 + HEAD_H;
         let scroll = scroll_to_cursor(self.settings_scroll, self.settings_cursor);
-        if SETTINGS_ROWS.len() > SETTINGS_SHOWN
+        if settings_rows().len() > SETTINGS_SHOWN
             && let Some(src) = self.battle_hud_solid_src()
         {
             // The scroll bar: the whole list is the track, the view the thumb.
             let track_h = SETTINGS_SHOWN as i32 * ROW_H;
-            let n = SETTINGS_ROWS.len() as i32;
+            let n = settings_rows().len() as i32;
             let thumb_h = track_h * SETTINGS_SHOWN as i32 / n;
             let max = n - SETTINGS_SHOWN as i32;
             let thumb_y = y + (track_h - thumb_h) * scroll as i32 / max.max(1);
@@ -1048,7 +1083,7 @@ impl PlayWindowApp {
                 color: text,
             });
         }
-        for (i, row) in SETTINGS_ROWS
+        for (i, row) in settings_rows()
             .iter()
             .enumerate()
             .skip(scroll)
@@ -1113,7 +1148,7 @@ impl PlayWindowApp {
         y += ROWS_GAP;
         // The row's help in the controls' words of the device used last,
         // then the controls - or, in their place, what went wrong saving.
-        let row = SETTINGS_ROWS[self.settings_cursor];
+        let row = settings_rows()[self.settings_cursor];
         // A faint row says why, in the launcher's words after its help.
         let reason = row.faint_reason(&self.options_state, &switches);
         // The UI layout row shows its presets as pictures beside a shorter
@@ -1288,6 +1323,7 @@ pub(super) fn copy_changed(
 #[cfg(test)]
 mod tests {
     use super::*;
+    const SETTINGS_ROWS: [OptionRow; 64] = SETTINGS_ROWS_DESKTOP;
 
     /// A controller line names the buttons the game's Cross and Circle are on.
     #[test]

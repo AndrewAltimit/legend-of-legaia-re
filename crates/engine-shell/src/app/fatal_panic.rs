@@ -75,7 +75,7 @@ mod tests {
         let out = std::process::Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "fatal_panic::tests::child_panics_on_a_background_thread",
+                "app::fatal_panic::tests::child_panics_on_a_background_thread",
                 "--nocapture",
                 "--test-threads=1",
             ])

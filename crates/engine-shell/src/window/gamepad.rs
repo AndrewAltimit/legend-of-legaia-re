@@ -32,7 +32,7 @@ use legaia_engine_system::gamepad::{
 
 /// The W3C standard-mapping index of a gilrs button, or `None` for one the
 /// standard layout has no slot for (`Mode`, `C`, `Z`, `Unknown`).
-#[cfg(feature = "gamepad")]
+#[cfg(gilrs)]
 pub(crate) fn standard_index(button: gilrs::Button) -> Option<usize> {
     use gilrs::Button::*;
     Some(match button {
@@ -57,7 +57,7 @@ pub(crate) fn standard_index(button: gilrs::Button) -> Option<usize> {
 }
 
 /// Every gilrs button with a standard-mapping slot, for the per-poll fold.
-#[cfg(feature = "gamepad")]
+#[cfg(gilrs)]
 const MAPPED_BUTTONS: [gilrs::Button; 16] = {
     use gilrs::Button::*;
     [
@@ -93,6 +93,8 @@ pub struct GamepadPoll {
     /// Controllers that appeared / left since the last poll, by name.
     pub connected: Vec<String>,
     pub disconnected: Vec<String>,
+    /// An on-screen button was pressed since the last poll.
+    pub touched: bool,
 }
 
 /// What one backend poll read, before the edge tracker.
@@ -105,12 +107,27 @@ struct RawPoll {
     capture: Option<(&'static str, GlyphSet)>,
     connected: Vec<String>,
     disconnected: Vec<String>,
+    touched: bool,
+}
+
+/// What [`crate::touch_host::TouchHost`] read since the last poll, for a
+/// host with a [`crate::platform::Platform`].
+#[derive(Debug, Default)]
+pub(crate) struct PlatformInput {
+    /// The PSX buttons the on-screen controls hold, and those pressed since
+    /// the last poll: PSX buttons by name, so no table maps them.
+    pub(crate) touch_held: u16,
+    pub(crate) touch_taps: u16,
+    /// Controller presses since the last poll.
+    pub(crate) presses: Vec<(ButtonSpace, usize, GlyphSet)>,
+    pub(crate) connected: Vec<String>,
+    pub(crate) disconnected: Vec<String>,
 }
 
 /// Where a [`GamepadHost`] reads its controllers from.
 enum Source {
     /// The platform backend.
-    #[cfg(feature = "gamepad")]
+    #[cfg(gilrs)]
     Gilrs(Box<gilrs::Gilrs>),
     /// A folded word the caller sets (the headless window's controller,
     /// `HeadlessPlayWindow::set_controller`): the poll, the edges and the
@@ -124,6 +141,8 @@ enum Source {
         stick: (f32, f32),
         prev: u32,
     },
+    /// The installed platform's controllers, and the on-screen controls.
+    Platform(Box<PlatformInput>),
 }
 
 /// The window's controller reader.
@@ -140,7 +159,7 @@ pub struct GamepadHost {
     /// The two force-feedback effects (`[strong, weak]`) playing at full
     /// magnitude on every rumble-capable controller, their gains the motors'
     /// levels (`Self::set_rumble`). Built on the first rumble.
-    #[cfg(feature = "gamepad")]
+    #[cfg(gilrs)]
     rumble: Option<[gilrs::ff::Effect; 2]>,
     /// The levels last handed to the effects.
     rumble_last: legaia_engine_system::rumble::RumbleFrame,
@@ -151,7 +170,13 @@ impl GamepadHost {
     /// build has no gamepad support or the backend cannot start; the window
     /// then runs keyboard-only, as it always could.
     pub fn open() -> Option<Self> {
-        #[cfg(feature = "gamepad")]
+        if crate::platform::get().is_some() {
+            return Some(Self {
+                source: Source::Platform(Box::default()),
+                ..Self::scripted()
+            });
+        }
+        #[cfg(gilrs)]
         {
             match gilrs::Gilrs::new() {
                 Ok(gilrs) => {
@@ -175,7 +200,7 @@ impl GamepadHost {
                 }
             }
         }
-        #[cfg(not(feature = "gamepad"))]
+        #[cfg(not(gilrs))]
         {
             log::debug!("gamepad: built without the `gamepad` feature; keyboard only");
             None
@@ -191,7 +216,7 @@ impl GamepadHost {
             dead_zone: STICK_DEAD_ZONE,
             phys_held: 0,
             swallow: 0,
-            #[cfg(feature = "gamepad")]
+            #[cfg(gilrs)]
             rumble: None,
             rumble_last: Default::default(),
         }
@@ -227,6 +252,15 @@ impl GamepadHost {
         }
     }
 
+    /// Where the touch host leaves what it read; `None` for a controller
+    /// that is not the platform's.
+    pub(crate) fn platform_input(&mut self) -> Option<&mut PlatformInput> {
+        match &mut self.source {
+            Source::Platform(p) => Some(p),
+            _ => None,
+        }
+    }
+
     /// Fold through `mapping` from the next poll (the window's live table,
     /// re-sent after a Key Config bind).
     pub fn set_mapping(&mut self, mapping: &GamepadMapping) {
@@ -255,7 +289,7 @@ impl GamepadHost {
     pub fn poll(&mut self) -> GamepadPoll {
         let swallow = self.swallow;
         let raw = match &mut self.source {
-            #[cfg(feature = "gamepad")]
+            #[cfg(gilrs)]
             Source::Gilrs(gilrs) => poll_gilrs(gilrs, &self.mapping, self.dead_zone, swallow),
             Source::Scripted(word) => RawPoll {
                 word: *word,
@@ -280,6 +314,17 @@ impl GamepadHost {
                     ..Default::default()
                 }
             }
+            Source::Platform(input) => {
+                let controllers = crate::platform::get().map_or_else(Vec::new, |p| p.controllers());
+                poll_platform(
+                    std::mem::take(input.as_mut()),
+                    input,
+                    &controllers,
+                    &self.mapping,
+                    self.dead_zone,
+                    swallow,
+                )
+            }
         };
         self.phys_held = raw.phys;
         self.swallow &= raw.phys;
@@ -289,6 +334,7 @@ impl GamepadHost {
             capture: raw.capture,
             connected: raw.connected,
             disconnected: raw.disconnected,
+            touched: raw.touched,
         }
     }
 
@@ -302,7 +348,12 @@ impl GamepadHost {
             return;
         }
         self.rumble_last = frame;
-        #[cfg(feature = "gamepad")]
+        if matches!(self.source, Source::Platform(_))
+            && let Some(p) = crate::platform::get()
+        {
+            p.rumble(frame.strong, frame.weak);
+        }
+        #[cfg(gilrs)]
         if let Source::Gilrs(gilrs) = &mut self.source {
             if self.rumble.is_none() && frame.is_active() {
                 self.rumble = rumble_effects(gilrs);
@@ -327,11 +378,71 @@ impl GamepadHost {
     }
 }
 
+/// The standard-space bits of [`GamepadHost::swallow_held`]'s word a raw
+/// button shares: raw indices start above them.
+const RAW_PHYS_SHIFT: usize = legaia_engine_system::gamepad::STANDARD_BUTTON_COUNT;
+
+/// One poll of the platform's controllers and the on-screen controls. `next`
+/// keeps what outlives the poll: the on-screen buttons still held.
+fn poll_platform(
+    input: PlatformInput,
+    next: &mut PlatformInput,
+    controllers: &[crate::platform::Controller],
+    mapping: &GamepadMapping,
+    dead_zone: f32,
+    swallow: u32,
+) -> RawPoll {
+    next.touch_held = input.touch_held;
+    let slot = |space, i: usize| match space {
+        ButtonSpace::Standard => i,
+        // The last raw buttons share a bit; a swallow only outlasts a bind.
+        ButtonSpace::Raw => (RAW_PHYS_SHIFT + i).min(31),
+    };
+    let mut out = RawPoll {
+        word: input.touch_held,
+        taps: input.touch_taps,
+        touched: input.touch_taps != 0,
+        connected: input.connected,
+        disconnected: input.disconnected,
+        ..Default::default()
+    };
+    for (space, index, glyphs) in input.presses {
+        if swallow & (1 << slot(space, index)) == 0
+            && let Some(b) = mapping.button_for(space, index)
+        {
+            out.taps |= b.mask();
+        }
+        if out.capture.is_none() {
+            out.capture = capture_name(space, index).map(|n| (n, glyphs));
+        }
+    }
+    let mut standard = Vec::new();
+    for c in controllers {
+        for (space, held) in [(ButtonSpace::Standard, c.held), (ButtonSpace::Raw, c.raw)] {
+            for i in (0..32).filter(|i| held & (1 << i) != 0) {
+                let bit = 1 << slot(space, i);
+                out.phys |= bit;
+                if swallow & bit != 0 {
+                    continue;
+                }
+                match space {
+                    ButtonSpace::Standard => standard.push((i, 1.0)),
+                    ButtonSpace::Raw => {
+                        out.word |= mapping.button_for(space, i).map_or(0, |b| b.mask());
+                    }
+                }
+            }
+        }
+    }
+    out.word |= mapping.fold(standard, controllers.iter().map(|c| c.stick), dead_zone);
+    out
+}
+
 /// The `[strong, weak]` pair of endless full-magnitude effects on every
 /// connected controller that supports force feedback, playing at gain `0`
 /// until [`GamepadHost::set_rumble`] raises them. `None` when no controller
 /// can rumble (logged once by gilrs' own refusal).
-#[cfg(feature = "gamepad")]
+#[cfg(gilrs)]
 fn rumble_effects(gilrs: &mut gilrs::Gilrs) -> Option<[gilrs::ff::Effect; 2]> {
     use gilrs::ff::{BaseEffect, BaseEffectType, EffectBuilder, Replay, Ticks};
     let ids: Vec<gilrs::GamepadId> = gilrs
@@ -373,7 +484,7 @@ fn rumble_effects(gilrs: &mut gilrs::Gilrs) -> Option<[gilrs::ff::Effect; 2]> {
 /// `mapping`, every button pressed since the last poll (a tap shorter than a
 /// frame), the first such press as a capture name, and the controllers that
 /// came and went.
-#[cfg(feature = "gamepad")]
+#[cfg(gilrs)]
 fn poll_gilrs(
     gilrs: &mut gilrs::Gilrs,
     mapping: &GamepadMapping,
@@ -441,7 +552,7 @@ fn poll_gilrs(
     out
 }
 
-#[cfg(all(test, feature = "gamepad"))]
+#[cfg(all(test, gilrs))]
 mod tests {
     use super::*;
     use legaia_engine_system::gamepad::{STANDARD_BUTTONS, standard_button};
@@ -501,6 +612,57 @@ mod table_tests {
         assert_eq!(gp.poll().edges.held, 0);
         gp.set_dead_zone(0.3);
         assert_eq!(gp.poll().edges.held, PadButton::Right.mask());
+    }
+}
+
+#[cfg(test)]
+mod platform_tests {
+    use super::*;
+    use crate::platform::Controller;
+    use legaia_engine_system::input::PadButton;
+
+    /// A controller, a button the standard layout has no place for and the
+    /// on-screen controls fold into one word; a tap shorter than a poll is
+    /// kept, and an on-screen press is never a rebind capture.
+    #[test]
+    fn platform_controllers_and_touch_fold_together() {
+        let mut m = GamepadMapping::default();
+        m.bind(ButtonSpace::Raw, 17, PadButton::L2);
+        let pad = Controller {
+            held: 1,
+            raw: 1 << 17,
+            stick: (0.0, -1.0),
+            ..Default::default()
+        };
+        let input = PlatformInput {
+            touch_held: PadButton::R1.mask(),
+            touch_taps: PadButton::R1.mask(),
+            presses: vec![(ButtonSpace::Standard, 9, GlyphSet::Xbox)],
+            ..Default::default()
+        };
+        let mut next = PlatformInput::default();
+        let out = poll_platform(input, &mut next, std::slice::from_ref(&pad), &m, 0.5, 0);
+        assert_eq!(
+            out.word,
+            PadButton::Cross.mask()
+                | PadButton::L2.mask()
+                | PadButton::Up.mask()
+                | PadButton::R1.mask()
+        );
+        assert_eq!(out.taps, PadButton::Start.mask() | PadButton::R1.mask());
+        assert_eq!(out.capture.map(|c| c.0), Some("Pad9"));
+        assert!(out.touched);
+        assert_eq!(next.touch_held, PadButton::R1.mask(), "still held");
+        let touch = PlatformInput {
+            touch_taps: PadButton::Cross.mask(),
+            ..Default::default()
+        };
+        let out = poll_platform(touch, &mut next, &[], &m, 0.5, 0);
+        assert_eq!((out.capture, out.word), (None, 0));
+        // The button a bind was made with stays quiet until it is let go.
+        let out = poll_platform(Default::default(), &mut next, &[pad], &m, 0.5, 1);
+        assert_eq!(out.word & PadButton::Cross.mask(), 0);
+        assert_eq!(out.phys & 1, 1);
     }
 }
 

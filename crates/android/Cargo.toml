@@ -1,0 +1,27 @@
+[package]
+name = "legaia-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The Android app: the desktop launcher and play window under a small Java activity"
+
+[lib]
+name = "legaia_android"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+legaia-engine-system.workspace = true
+winit.workspace = true
+
+# Everything but the input tables is Android's, so a desktop build of the
+# workspace compiles those and their tests and nothing else.
+[target.'cfg(target_os = "android")'.dependencies]
+anyhow.workspace = true
+jni.workspace = true
+legaia-engine-shell.workspace = true
+legaia-engine-touch.workspace = true
+legaia-release-version.workspace = true
+log.workspace = true
+# The same winit, with the glue for a `NativeActivity`.
+winit = { workspace = true, features = ["android-native-activity"] }

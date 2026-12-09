@@ -8,6 +8,10 @@
 //! that does not clear the target's is rebuilt without it, and a weak caster's
 //! hit ignores the matrix, in retail too: the casters here are strong.
 //!
+//! A third run plays the same fight on a disc the patcher shuffled with the
+//! same seed, the part off: one seed is one game, so it deals what the run
+//! rule deals, cell for cell and point for point.
+//!
 //! Skips + passes when `LEGAIA_DISC_BIN` is unset.
 
 #![cfg(not(target_arch = "wasm32"))]
@@ -81,12 +85,31 @@ fn the_elements_part_moves_a_casts_damage_with_its_cell() {
         return;
     };
     let disc = std::fs::read(path).expect("read disc");
+    // The patcher's shuffle under the same seed string.
+    let patched = {
+        let mut p = legaia_disc_patch::disc::DiscPatcher::open(disc.clone()).expect("open disc");
+        let seed = Randomizer::all("ELEMENTS-1").seed_value();
+        let n = legaia_patcher::apply::randomize_element_affinity(
+            &mut p,
+            seed,
+            legaia_randomizer::drops::DropMode::Shuffle,
+        )
+        .expect("patch the matrix");
+        assert!(n > 0, "the seed moved no cell");
+        p.into_image()
+    };
     let mut moved = 0;
     // Gimard, Theeder, Gizam, Viguro, Swordie.
     for spell in [0x81, 0x82, 0x84, 0x87, 0x88] {
         let (off, a) = cast_damage(&disc, spell, false);
         let (on, b) = cast_damage(&disc, spell, true);
-        eprintln!("{spell:#04x}: {off} at {a}%, {on} at {b}%");
+        let (disc_on, c) = cast_damage(&patched, spell, false);
+        eprintln!("{spell:#04x}: {off} at {a}%, {on} at {b}%, patched disc {disc_on} at {c}%");
+        assert_eq!(
+            (disc_on, c),
+            (on, b),
+            "{spell:#04x}: the patched disc's fight"
+        );
         assert!(off > 0 && on > 0);
         moved += usize::from(a != b);
         assert_eq!(on.cmp(&off), b.cmp(&a), "{spell:#04x}");

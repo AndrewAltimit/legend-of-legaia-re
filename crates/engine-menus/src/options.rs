@@ -84,7 +84,7 @@ pub const VOLUME_MAX: u8 = 10;
 /// mixer output. The same value as `legaia_engine_audio::
 /// DESKTOP_MASTER_VOLUME_DEFAULT` (this crate does not depend on the audio
 /// crate; `engine-shell` asserts the two agree).
-pub const MASTER_VOLUME_DEFAULT: u8 = 25;
+pub const MASTER_VOLUME_DEFAULT: u8 = if MOBILE { 100 } else { 25 };
 
 /// The top of [`OptionsState::master_volume`]'s `0..=100` percent range.
 pub const MASTER_VOLUME_MAX: u8 = 100;
@@ -164,7 +164,7 @@ pub struct OptionsState {
     /// the finished mix, XA voice and FMV audio included
     /// (`AudioSink::set_master_volume`), after the BGM / SFX buses. 100 is
     /// the unscaled mixer output; the default is [`MASTER_VOLUME_DEFAULT`],
-    /// a quarter of it - the full mix is far too loud through a desktop
+    /// a quarter of it on a desktop - the full mix is far too loud through a desktop
     /// output. A config file written before the key existed loads the
     /// default. The native window applies it; the browser play page has its
     /// own output-gain slider, on its own scale and in its own store, and
@@ -404,6 +404,40 @@ pub struct OptionsState {
     /// through it; the original-game switch leaves it alone, as it does the
     /// volumes.
     pub stick_dead_zone: u8,
+    /// The on-screen controls of a touch device (`legaia-engine-touch`):
+    /// shown while no controller is in use, always, or never. Read by the
+    /// native hosts where a touch platform is installed; the play page's
+    /// on-screen pad has its own switch. These six are how the player holds
+    /// the device, so `pin_retail` leaves them alone.
+    pub touch_controls: legaia_engine_touch::visibility::Show,
+    /// Under *Auto*, a touch brings hidden controls back.
+    pub touch_return: bool,
+    /// Under *Auto*, a controller hides them.
+    pub touch_hide_on_pad: bool,
+    /// Their opacity and size in percent ([`TOUCH_OPACITY_STEPS`],
+    /// [`TOUCH_SIZE_STEPS`]).
+    pub touch_opacity: u8,
+    pub touch_size: u8,
+    /// A short tick of the device's motor under each press.
+    pub touch_vibration: bool,
+}
+
+/// The on-screen controls' opacities and sizes a settings row steps through.
+pub const TOUCH_OPACITY_STEPS: [u8; 8] = [20, 30, 40, 50, 60, 70, 85, 100];
+pub const TOUCH_SIZE_STEPS: [u8; 9] = [60, 70, 80, 90, 100, 110, 120, 135, 150];
+
+/// Whether this build runs on a phone or handheld, whose defaults differ in
+/// four places: the system's own volume keys scale the mix, leaving the app
+/// is an interruption, and the GPU is small.
+const MOBILE: bool = cfg!(target_os = "android");
+
+/// The next of `steps` from `at`, clamped at the ends.
+fn step_in(steps: &[u8], at: u8, dir: i8) -> u8 {
+    let i = steps
+        .iter()
+        .position(|&v| v >= at)
+        .unwrap_or(steps.len() - 1) as i32;
+    steps[(i + i32::from(dir.signum())).clamp(0, steps.len() as i32 - 1) as usize]
 }
 
 /// The stick dead zone's default, in percent.
@@ -425,13 +459,24 @@ impl OptionsState {
     /// Step [`Self::stick_dead_zone`] one notch (`dir` `< 0` smaller),
     /// clamped at the ends.
     pub fn step_stick_dead_zone(&mut self, dir: i8) {
-        let steps = STICK_DEAD_ZONE_STEPS;
-        let at = steps
-            .iter()
-            .position(|&v| v >= self.stick_dead_zone)
-            .unwrap_or(steps.len() - 1);
-        let next = (at as i32 + i32::from(dir.signum())).clamp(0, steps.len() as i32 - 1);
-        self.stick_dead_zone = steps[next as usize];
+        self.stick_dead_zone = step_in(&STICK_DEAD_ZONE_STEPS, self.stick_dead_zone, dir);
+    }
+
+    /// When the on-screen controls are up.
+    pub fn touch_rules(&self) -> legaia_engine_touch::visibility::Rules {
+        legaia_engine_touch::visibility::Rules {
+            show: self.touch_controls,
+            return_on_touch: self.touch_return,
+            hide_on_pad: self.touch_hide_on_pad,
+        }
+    }
+
+    /// Step [`Self::touch_opacity`] or [`Self::touch_size`] one notch.
+    pub fn step_touch_opacity(&mut self, dir: i8) {
+        self.touch_opacity = step_in(&TOUCH_OPACITY_STEPS, self.touch_opacity, dir);
+    }
+    pub fn step_touch_size(&mut self, dir: i8) {
+        self.touch_size = step_in(&TOUCH_SIZE_STEPS, self.touch_size, dir);
     }
 }
 
@@ -451,7 +496,7 @@ impl Default for OptionsState {
             sfx_volume: 8,
             master_volume: MASTER_VOLUME_DEFAULT,
             downmix_mono: false,
-            pause_on_focus_loss: false,
+            pause_on_focus_loss: MOBILE,
             cast_speed_controls: true,
             message_speed: 5,
             muted: false,
@@ -465,9 +510,15 @@ impl Default for OptionsState {
             lighting_time_of_day: "auto".to_string(),
             light_shadows: true,
             stick_dead_zone: STICK_DEAD_ZONE_DEFAULT,
+            touch_controls: legaia_engine_touch::visibility::Show::Auto,
+            touch_return: true,
+            touch_hide_on_pad: true,
+            touch_opacity: 50,
+            touch_size: 100,
+            touch_vibration: true,
             occlusion_fade: true,
             bloom: false,
-            ssao: true,
+            ssao: !MOBILE,
             temporal_aa: legaia_engine_camera::temporal_aa::TemporalAa::Off,
             temporal_aa_quality: legaia_engine_camera::temporal_aa::UpscaleQuality::Native,
             spatial_aa: legaia_engine_camera::post_fx::SpatialAa::Off,

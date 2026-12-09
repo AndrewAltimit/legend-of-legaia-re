@@ -310,6 +310,15 @@ the screen in fullscreen, stays letterbox (`fitPixelExact` in
 [`play.html`](../../site/_content/play.html)). Stretched to the layout's width,
 a stage pixel would come out two or three device pixels wide by turns.
 
+The target follows the display retail runs. The slot machine runs a 640-wide
+display ([`minigame-slot-machine.md`](minigame-slot-machine.md#the-display-is-640-wide)),
+so while it is up the window's PSX frame is `640 x 240`
+(`minigame_hud::display_width`, `Renderer::set_screen_display_width`): the screen
+primitives are authored in its pixels, the stage and scene rects stand down, and
+the blit lays the frame out as the 4:3 picture the display shows, each pixel half
+as wide as it is tall. The play page sizes its canvas the same way
+(`play_screen_display_width`). Off PSX mode the stage stays 320 wide.
+
 A display filter replaces the nearest-neighbour blit and fills the window at
 the frame's aspect ([display filter](#display-filter-enhancement-not-retail));
 the capture still reads the native frame itself.
@@ -425,16 +434,32 @@ pages, the outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and
 fills are whole rectangles.
 
 No sample point draws that row, nor the pixel a truncated edge quotient adds where
-the exact edge meets a whole pixel. A battle frame under the instrument therefore
-draws each primitive a hair wide (`pcsx_edge_margin`, an opaque `FT3` over its
+the exact edge meets a whole pixel. A battle or field frame under the instrument
+therefore draws each primitive a hair wide (`pcsx_edge_margin`, an opaque `FT3` over its
 whole box) and the fragment keeps the pixels the integer walk fills
-(`pcsx_tri_span`, `quad_walk_span`).
+(`pcsx_tri_span`, `quad_walk_span`). A field frame links each primitive at its own
+entry as a battle frame does, and the host's sample point drew a slanted wall
+seam a pixel off its walk every few rows: `rayman2_field_door_hop` reads `.9945`
+without the walk's spans and `.9998` with them.
+
+The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
+a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half
+`(v0, v1, v2)` over it (`drawPoly4TGEx4`, `drawPolyShade4`), and each half's
+truncated walk puts the shared edge a hair off the exact one. A pixel the first
+half's walk fills takes that half's texel and colour, whichever side of the exact
+edge its sample point lies (`prim_tri_walked`): on a battle ground cell or a body's
+quad the other half's plane read a texel or a colour step apart, an isolated pixel
+on the diagonal.
 
 The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
 pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
 in the 15-bit word, so mode 3's shift and mode 2's subtraction keep fractions the pair
 routine drops, and its mode 0 halves the texel ahead of the modulate
-(`pcsx_odd_pixel_foreground`).
+(`pcsx_odd_pixel_foreground`). The composited screen quads a field frame links
+into the same table take the rule too (`blend_out` in the screen overlay): an
+actor's drop shadow is four mode-0 `POLY_FT4` cells, and the last pixel of each
+odd row read a step brighter than the capture where the pair's average stood in
+for `(B >> 1) + ((t5 >> 1) * c8 >> 7)`.
 
 The same emulator draws a `POLY_FT4` whole. The console splits every quad into
 two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but
@@ -530,6 +555,49 @@ case: each is two `GT4`s bright on their shared edge and black on the outer
 ones, under an additive blend, and at the host's centre every ray drew one
 to two pixels off along both sides
 (`battle_rugi_rogue_rogue_flame_mid_cast` `.988` against `.996`).
+
+### The GPU's line walk
+
+The GPU draws a line packet (GP0 `0x40..=0x5F`) between two whole-pixel
+endpoints, one pixel a step along the longer axis, both ends lit. The screen
+primitives are quads, so PSX mode stands a line in as the runs of a row it
+lights, each a one-row flat quad (`render-kernels::gpu_line`): a
+semi-transparent line blends each of its pixels once. Two rules step the
+minor axis, and they part only where the ideal line crosses a pixel boundary
+exactly half way:
+
+- the console's fixed-point walk orders the ends left to right, steps the
+  delta over the longer extent in 32.32 with the division rounded away from
+  zero, and starts half a pixel in, so a tie rounds toward the far end and a
+  zero-length line lights its pixel. This is the rule the accuracy emulators
+  document from hardware tests; no console capture in the corpus pins it;
+- PCSX-Redux's software GPU (`drawSoftwareLineFlat` in its `soft.cc`) runs a
+  midpoint Bresenham per octant that keeps the row on a tie and draws nothing
+  for a zero-length line. It is that emulator's capture rule, read where its
+  span rules are (`ui_tint::truncated_rows`).
+
+The slot machine's paylines take it on the 640-wide display
+([paylines](minigame-slot-machine.md#the-paylines-are-3d-lines---fun_801d3380));
+their diagonals cross a row boundary half way at step 177 of 354, the one
+pixel each where the two rules part.
+
+The other line packets retail builds, by the code byte stored at a packet's
+`+7` or the word at `+4` (a sweep over `SCUS_942.54` and every overlay; a
+packet whose code is copied from a table would not show):
+
+| Builder | Where | Code | Draws |
+|---|---|---|---|
+| `FUN_801D3380` | slot machine (PROT 0975) | `0x43` | the five paylines |
+| `FUN_801F7B88` | Slippery summon (PROT 0920) | `0x53` | Deadly Rain's streaks (`render-kernels::cast_rain`) |
+| `FUN_801D7EA0` | field (PROT 0897) | `0x40` | the world map's horizon scanline |
+| `FUN_801E7448` | field (PROT 0897) | `0x40` | a grey cross under the debug top view |
+| `FUN_801D26CC` | fishing (PROT 0972) | `0x50` | the fishing line, fish to rod tip |
+| `FUN_801D5298` | fishing (PROT 0972) | `0x50` | the line a landed fish hangs from |
+| `FUN_8001CE34` / `FUN_8001CCFC` | `SCUS_942.54` | `0x40` | dev 3D and 2D lines; no live caller |
+
+The PsyQ `SetLineF2` .. `SetLineG4` helpers in `SCUS_942.54` have no caller,
+and no builder makes a polyline. Only the paylines draw through the walk; the
+others keep their own quads.
 
 ### The GPU's own interpolation
 
@@ -675,6 +743,18 @@ own vertex buffers (`Renderer::rewrite_vram_mesh_positions`), so a redraw walks
 no packet and allocates nothing.
 `LEGAIA_DIAG_FLOAT_ACTORS=1` keeps the window on the `f32` skin as a probe,
 `window.__psxFloatActors = true` the page.
+
+A posed prop (a placed object whose bind names a clip: `town01`'s windmill, a
+house door) is an actor to retail's draw walk too, so in PSX mode both hosts
+pose every one, resting or not, on the GTE's corners: the placement's model
+without its coplanar lift, turned and moved by its actor, through
+`ActorGtePlace::bones_of_model_into`. The window builds the posed mesh through
+`tmd_to_vram_mesh_posed_placed`; the page asks `field_prop_exact_positions`
+(`engine-scene`'s `hybrid_env_positions_posed_placed`, the same two builders
+under one hook), keyed by `field_prop_exact_stamp`, and draws the answer under
+the frame flip alone with no depth lift (`psxPlaced` on the draw). On the host
+pair under `--mode retail` this took `town_walk` from `0.88%` to `0.20%` of
+pixels apart and `menu` from `1.52%` to `0.13%`.
 
 Measured on `town0e_epilogue_mei_closeup` against the packets on the state's
 own ordering tables (`LEGAIA_DIAG_DRAW_TRIS` beside `mednafen-state

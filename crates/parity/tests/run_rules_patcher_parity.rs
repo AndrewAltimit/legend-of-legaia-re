@@ -138,3 +138,183 @@ fn the_start_rules_match_a_patched_disc() {
         assert_eq!(w.party.level_up_tracker.level[slot], 9);
     }
 }
+
+/// A world on the retail disc's executable with the run-wide tables a host
+/// installs at boot and at each scene entry, under `rules` from a New Game.
+fn run_world(retail: &[u8], rules: RunRules) -> World {
+    use legaia_game_tables::equip_stats::EquipStatTable;
+    let mut w = World::new();
+    w.tables.scus = Some(retail.to_vec().into());
+    install_disc_tables(&mut w, retail);
+    w.stage_run(Some(StagedRun { rules, carry: None }));
+    let party = StartingParty::from_scus(retail).unwrap();
+    w.begin_new_game_seeded(Some(&party), StartingInventory::from_scus(retail).as_ref());
+    assert!(EquipStatTable::from_scus(retail).is_some());
+    w
+}
+
+/// The tables a host installs off the executable (`BootSession`'s live
+/// catalogs, the page's disc load).
+fn install_disc_tables(w: &mut World, scus: &[u8]) {
+    use legaia_game_tables::equip_stats::EquipStatTable;
+    w.set_spell_catalog(
+        legaia_engine_battle::retail_magic::seru_magic_catalog_from_scus(scus).unwrap(),
+    );
+    w.install_menu_text(scus);
+    let table = EquipStatTable::from_scus(scus).unwrap();
+    w.set_equipment_table(legaia_engine_menus::equipment::equip_modifier_table_from_disc(&table));
+    w.set_equip_stats(table);
+}
+
+/// Every spell's cost on the world (catalog, else the menu text's table).
+fn world_spell_costs(w: &World) -> Vec<(u8, Option<u8>, Option<u8>)> {
+    let names = w.menu.text.as_ref().and_then(|t| t.spell_names.as_ref());
+    (0..=u8::MAX)
+        .map(|id| {
+            (
+                id,
+                w.tables.spell_catalog.get(id).map(|d| d.mp_cost),
+                names.and_then(|n| n.mp(id)),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_spell_costs_match_a_patched_disc() {
+    let Some(disc) = disc() else { return };
+    let seed = Randomizer::all(SEED).seed_value();
+    let retail = scus(&DiscPatcher::open(disc.clone()).expect("open disc"));
+    let mut p = DiscPatcher::open(disc).expect("open disc");
+    assert!(apply::randomize_spell_costs(&mut p, seed, Shuffle).unwrap() > 0);
+    let patched = scus(&p);
+
+    // The patched disc, retail rules: what the patcher's game plays.
+    let want = world_spell_costs(&run_world(&patched, RunRules::default()));
+    let mut w = run_world(&retail, randomizer(|r| r.spell_costs = true));
+    assert_eq!(world_spell_costs(&w), want);
+    let disc_costs = world_spell_costs(&run_world(&retail, RunRules::default()));
+    assert_ne!(want, disc_costs, "the seed moved no cost");
+
+    // A scene entry installs the disc's tables again: the run keeps its costs.
+    install_disc_tables(&mut w, &retail);
+    assert_eq!(world_spell_costs(&w), want);
+    // A New Game under the retail rules puts the disc's back.
+    w.stage_run(None);
+    w.begin_new_game();
+    assert_eq!(world_spell_costs(&w), disc_costs);
+}
+
+/// The equipment the world plays: each item's bonus row, its derived battle
+/// modifiers and the restriction a shop reads.
+fn world_gear(w: &World) -> Vec<String> {
+    let t = w.tables.equip_stats.as_ref().expect("equip table");
+    let info = legaia_engine_menus::equipment::DiscEquipInfo::from_disc(t);
+    (0..=u8::MAX)
+        .map(|id| {
+            format!(
+                "{id}: {:?} {:?} {:?}",
+                t.bonus(id).map(|b| b.raw),
+                w.tables.equipment_table.get(id),
+                info.entry(id)
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_gear_bonuses_and_owners_match_a_patched_disc() {
+    let Some(disc) = disc() else { return };
+    let seed = Randomizer::all(SEED).seed_value();
+    let retail = scus(&DiscPatcher::open(disc.clone()).expect("open disc"));
+    let mut p = DiscPatcher::open(disc).expect("open disc");
+    assert!(apply::randomize_equip_bonuses(&mut p, seed, Shuffle).unwrap() > 0);
+    assert!(apply::randomize_equip_masks(&mut p, seed, Shuffle).unwrap() > 0);
+    let patched = scus(&p);
+
+    let want = world_gear(&run_world(&patched, RunRules::default()));
+    let rules = randomizer(|r| {
+        r.equip_bonuses = true;
+        r.equip_owners = true;
+    });
+    let mut w = run_world(&retail, rules);
+    assert_eq!(world_gear(&w), want);
+    let disc_gear = world_gear(&run_world(&retail, RunRules::default()));
+    assert_ne!(want, disc_gear);
+
+    // The menu runtime's restrictions follow the world's table on its tick.
+    let retail_table = legaia_game_tables::equip_stats::EquipStatTable::from_scus(&retail).unwrap();
+    let mut menu = legaia_engine_menu_runtime::menu_runtime::MenuRuntime::new(
+        std::env::temp_dir().join("legaia-parity-gear"),
+    );
+    menu.install_equip_info(legaia_engine_menus::equipment::DiscEquipInfo::from_disc(
+        &retail_table,
+    ));
+    let _ = menu.tick(&mut w, Default::default());
+    let dealt = legaia_engine_menus::equipment::DiscEquipInfo::from_disc(
+        w.tables.equip_stats.as_ref().unwrap(),
+    );
+    let info = menu.equip_info.as_ref().unwrap();
+    assert!((0..=u8::MAX).all(|id| info.entry(id) == dealt.entry(id)));
+
+    // A scene entry's install keeps the redeal; a retail New Game ends it.
+    install_disc_tables(&mut w, &retail);
+    assert_eq!(world_gear(&w), want);
+    w.stage_run(None);
+    w.begin_new_game();
+    assert_eq!(world_gear(&w), disc_gear);
+    let _ = menu.tick(&mut w, Default::default());
+    let info = menu.equip_info.as_ref().unwrap();
+    let disc_info = legaia_engine_menus::equipment::DiscEquipInfo::from_disc(&retail_table);
+    assert!((0..=u8::MAX).all(|id| info.entry(id) == disc_info.entry(id)));
+}
+
+#[test]
+fn the_weapon_specialty_matches_a_patched_disc() {
+    use legaia_actor_formats::battle_char_assembly::swing_command_costs;
+    use legaia_actor_formats::battle_data_pack;
+    let Some(disc) = disc() else { return };
+    let seed = Randomizer::all(SEED).seed_value();
+    let p0 = DiscPatcher::open(disc.clone()).expect("open disc");
+    let mut p = DiscPatcher::open(disc).expect("open disc");
+    let report = apply::randomize_weapon_specialty(&mut p, seed).unwrap();
+    assert!(report.weapons_changed > 0);
+    let w = run_world(&scus(&p0), randomizer(|r| r.weapon_specialty = true));
+    let mut compared = 0;
+    let mut moved = 0;
+    for (slot, player) in legaia_patcher::weapon_specialty::PLAYERS.iter().enumerate() {
+        let retail = p0.read_entry(player.entry).unwrap();
+        let patched = p.read_entry(player.entry).unwrap();
+        let rpack = battle_data_pack::detect(&retail).unwrap();
+        let ppack = battle_data_pack::detect(&patched).unwrap();
+        // Each weapon the file carries, equipped in the section that holds it.
+        let mut section = 0usize;
+        for rec in &rpack.records {
+            if rec.id == 0 {
+                section += 1;
+                continue;
+            }
+            if !(2..=4).contains(&section) {
+                continue;
+            }
+            let id = rec.id as u8;
+            let mut equipped = [0u8; 5];
+            equipped[section] = id;
+            let disc_costs = swing_command_costs(&retail, &rpack, &equipped).unwrap();
+            let want = swing_command_costs(&patched, &ppack, &equipped).unwrap();
+            let i = section - 2;
+            let got = disc_costs[i].map(|c| w.run_arm_cost(slot, id).unwrap_or(c));
+            assert_eq!(got, want[i], "{} weapon {id:#04x}", player.name);
+            compared += 1;
+            moved += usize::from(want[i] != disc_costs[i]);
+        }
+    }
+    assert!(
+        compared > 0 && moved > 0,
+        "{compared} weapons, {moved} moved"
+    );
+    assert_eq!(
+        report.weapons_skipped_fit, 0,
+        "a weapon the patcher could not rewrite"
+    );
+}

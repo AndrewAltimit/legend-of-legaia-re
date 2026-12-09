@@ -26,20 +26,20 @@ use legaia_web_play::runtime::LegaiaRuntime;
 
 const SURFACE: (u32, u32) = (1708, 960);
 
-/// The two triangles' primitive quads this frame, left then right:
-/// `(x, width)` of each 15-texel quad (`cursor_prim_texels`); the left one
+/// The two triangles' primitive quads this frame, left then right: `(x,
+/// width)` of each, its two draws (`cursor_prim_texels`) joined; the left one
 /// may be trimmed.
 fn triangles(rt: &LegaiaRuntime) -> Option<[(i64, i64); 2]> {
     let json: serde_json::Value =
         serde_json::from_str(&rt.play_menu_draws_json(SURFACE.0, SURFACE.1)).expect("json");
-    let mut quads: Vec<(i64, i64, i64)> = json["sprites"]
+    let mut parts: Vec<(i64, i64, i64)> = json["sprites"]
         .as_array()?
         .iter()
-        // Not the one-texel column beside each; a quad the stage clip
-        // trimmed keeps fewer than fifteen.
+        // A quad's draws are at most nine texels wide and sixteen tall; one
+        // the stage clip trimmed keeps fewer.
         .filter(|q| {
             let w = q["src"][2].as_i64().unwrap_or(0);
-            (8..=15).contains(&w)
+            (1..=9).contains(&w)
                 && q["src"][3].as_i64() == Some(16)
                 && q["dst"][2].as_i64().unwrap_or(0) > 0
         })
@@ -52,7 +52,15 @@ fn triangles(rt: &LegaiaRuntime) -> Option<[(i64, i64); 2]> {
             )
         })
         .collect();
-    quads.sort();
+    parts.sort();
+    // A quad's second draw starts where its first ends.
+    let mut quads: Vec<(i64, i64, i64)> = Vec::new();
+    for (y, x, w) in parts {
+        match quads.last_mut() {
+            Some(q) if q.0 == y && q.1 + q.2 == x => q.2 += w,
+            _ => quads.push((y, x, w)),
+        }
+    }
     // The pair on one row, far apart: the hand stands on its own row.
     quads.windows(2).find_map(|w| {
         let ((ya, xa, wa), (yb, xb, wb)) = (w[0], w[1]);
@@ -117,7 +125,7 @@ fn status_pager_triangles_bob_on_the_table_or_skip() {
             // it at the stage's left edge as it bobs out.
             left.push(lx + lw);
             right.push(rx);
-            k = rw as f64 / 15.0;
+            k = rw as f64 / 16.0;
         }
         let span = |xs: &[i64]| xs.iter().max().unwrap() - xs.iter().min().unwrap();
         assert!(

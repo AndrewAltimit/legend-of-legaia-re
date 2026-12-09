@@ -13,7 +13,7 @@
 #             "takes nothing but X" carries it.
 #
 # "Engine-layer" means every crates/engine-*, plus render-kernels, parity, retail-exec,
-# asset-viewer, explorer, mod-sdk, web-expansion, web-minigames, web-party, web-play and web-viewer. Format, tool and patcher crates are outside
+# android, asset-viewer, explorer, mod-sdk, web-expansion, web-minigames, web-party, web-play and web-viewer. Format, tool and patcher crates are outside
 # the layer: any kernel crate may depend on them, and none of them may depend
 # on an engine-layer crate.
 #
@@ -30,6 +30,10 @@
 role = "pad input, BIOS rand, fades, FMV, sound state, RAM-cell map"
 deps = []
 foreign = ["cheats", "gamedata"]
+
+[crates.engine-touch]
+role = "the on-screen controls of a touch device: layout, fingers, visibility, picture"
+deps = ["engine-system"]
 
 [crates.engine-dialog]
 role = "dialog pager and text balloon"
@@ -128,6 +132,7 @@ deps = [
     "engine-dialog",
     "engine-minigames",
     "engine-system",
+    "engine-touch",
     "engine-vm",
 ]
 

@@ -259,6 +259,7 @@ mod retail_progression;
 pub mod route_census;
 pub mod run_rules;
 pub mod run_rules_boss_rush;
+mod run_rules_tables;
 pub use retail_progression::RetailProgressionTables;
 pub use save::{FIELD_MENU_DENY_CUE, FIELD_MENU_LOCK_BIT, FIELD_SYSTEM_LOCK_BIT};
 mod save;

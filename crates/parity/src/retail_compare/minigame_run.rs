@@ -172,6 +172,9 @@ pub struct RetailMinigame {
     /// The slot machine's animation counter (`DAT_801D3C9C`), one a frame;
     /// its low bit paces the payout tally.
     pub slot_anim: u32,
+    /// The marquee legend's scroll counter (`DAT_801D3CA0`) and the id its
+    /// last scroll drew (`DAT_801D3C88`).
+    pub slot_legend: (i32, u32),
     /// The Baka Fighter's player-select cursor, when its overlay is resident.
     pub baka_cursor: u32,
     /// The player select's three lineup fighters as `(idle frame, actor
@@ -443,6 +446,10 @@ impl RetailMinigame {
             },
             slot_lcg: game_anchors::u32_at(ram, SLOT_LCG),
             slot_anim: game_anchors::u32_at(ram, SLOT_LCG + 0x1C),
+            slot_legend: (
+                game_anchors::u32_at(ram, SLOT_LCG + 0x20) as i32,
+                game_anchors::u32_at(ram, SLOT_LCG + 0x8),
+            ),
             fishing_swell: (minigame == Some(MinigameSubId::Fishing))
                 .then(|| displayed_fishing_swell(ram)),
             fishing_exchange: (minigame == Some(MinigameSubId::Fishing)).then(|| {
@@ -1243,6 +1250,20 @@ pub(super) fn run_minigame(
             })
             .into_iter()
             .collect();
+        // The slot machine's marquee is a clock of the overlay's frames: the
+        // dot palette's column is its animation counter's low bit.
+        if mg.minigame() == Some(MinigameSubId::SlotMachine) {
+            seats.push((
+                "LEGAIA_DIAG_SLOT_MARQUEE",
+                format!(
+                    "{},{},{},{}",
+                    warp + past_warp,
+                    mg.slot_anim,
+                    mg.slot_legend.0,
+                    mg.slot_legend.1
+                ),
+            ));
+        }
         // The pond's water is a clock of the frames since the venue opened.
         if let Some(angle) = mg.fishing_swell {
             seats.push(("LEGAIA_DIAG_FISHING_SWELL", angle.to_string()));
@@ -1329,6 +1350,7 @@ mod tests {
             slot_cursor: 0,
             slot_lcg: 0,
             slot_anim: 0,
+            slot_legend: (0, 0),
             baka_cursor: 0,
             baka_lineup: None,
         }
@@ -1362,6 +1384,7 @@ mod tests {
             slot_cursor: 0,
             slot_lcg: 0,
             slot_anim: 0,
+            slot_legend: (0, 0),
             baka_cursor: 0,
             baka_lineup: None,
         };
@@ -1386,6 +1409,7 @@ mod tests {
             slot_cursor: 0,
             slot_lcg: 0,
             slot_anim: 0,
+            slot_legend: (0, 0),
             baka_cursor: 0,
             baka_lineup: None,
         };
@@ -1416,6 +1440,7 @@ mod tests {
             slot_cursor: cursor,
             slot_lcg: 0,
             slot_anim: 0,
+            slot_legend: (0, 0),
             ..slot(state, balance, 9_999_999, true)
         };
         for state in [0x32, 0x35, 0x36] {
@@ -1470,6 +1495,7 @@ mod tests {
             slot_cursor: 0,
             slot_lcg: 0,
             slot_anim: 0,
+            slot_legend: (0, 0),
             baka_cursor: 0,
             baka_lineup: None,
         };

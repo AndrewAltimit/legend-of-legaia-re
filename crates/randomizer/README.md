@@ -29,3 +29,11 @@ disc edits, the engine applies its picks at the readers
   (spell costs, special-attack powers, affinity cells, casino prizes).
 - `bands` - `band_stats`: a record's stats each moved inside a permille band,
   seeded per record, protected monsters untouched.
+- `equip_bonus` - `plan_bonus_shuffle`: the equipment bonus table's stat
+  tuples moved within a slot category, owner mask and passive left in place.
+- `equip_mask` - `plan_mask_shuffle`: only the equip-character mask moved, so
+  the pass composes with the stat pass.
+- `equipment` - `redeal_rows` / `EquipRedeal`: the whole table redealt over the
+  rows an equippable item reaches, the plan the patcher and the engine share.
+- `weapon_specialty` - `plan_favored` and `cost_for`: the three weapon families
+  permuted among Vahn, Noa and Gala, and the arm cost each weapon carries.

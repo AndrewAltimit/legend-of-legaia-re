@@ -456,6 +456,30 @@ pub fn build_hybrid_env_mesh_posed_lit(
     (mesh, flat, lit)
 }
 
+/// [`build_hybrid_env_mesh_posed`]'s positions, flat `[x, y, z]` in its vertex
+/// order, with every corner where `place(object, vertex)` puts it: the hook
+/// that stands a posed prop's corners where the GTE's integer pipeline does
+/// (`legaia_render_kernels::gte::ActorGtePlace`), as the native window's
+/// PSX-mode prop re-pose places them (`tmd_to_vram_mesh_posed_placed`). The
+/// corners stand where they are placed, with no coplanar nudge: a PSX-mode
+/// frame orders the primitives by their links, as the native window does.
+pub fn hybrid_env_positions_posed_placed(
+    rtmd: &ResolvedTmd,
+    offsets: &[([i16; 3], [i16; 3])],
+    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+) -> Vec<f32> {
+    let (mesh, _) =
+        legaia_tmd::mesh::tmd_to_vram_mesh_posed_placed(&rtmd.tmd, &rtmd.raw, offsets, Some(place));
+    let cmesh =
+        legaia_tmd::mesh::tmd_to_color_mesh_posed_with(&rtmd.tmd, &rtmd.raw, offsets, place);
+    mesh.positions
+        .iter()
+        .chain(cmesh.positions.iter())
+        .flatten()
+        .copied()
+        .collect()
+}
+
 /// The **kingdom slot-1 landmark pack** hybrid build - the world-map sibling
 /// of [`build_hybrid_env_mesh`] for the surfaces that stamp one pack mesh per
 /// walk `.MAP` cell (the world-overview page's `pack_mesh_*` accessors and its

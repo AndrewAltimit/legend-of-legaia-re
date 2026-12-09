@@ -32,6 +32,7 @@ mod state;
 pub mod temporal_aa;
 mod upload;
 mod uploaded;
+mod window_overlay;
 
 /// Re-exported for `tests::color_space`; `new_async` calls it via `construct`.
 #[cfg(test)]
@@ -63,6 +64,7 @@ pub use state::*;
 pub(crate) use temporal_aa::TAA_SHADER_SRC;
 pub use temporal_aa::{TemporalUpscaler, UpscaleInputs, dlss_unavailable_reason};
 pub use uploaded::*;
+pub use window_overlay::WindowOverlayQuad;
 
 /// Bytes per vertex of a VRAM mesh: position, UV, CBA/TSB, normal, prim
 /// colour, the two-vec4 flat bucket-depth reference

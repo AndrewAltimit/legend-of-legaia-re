@@ -168,6 +168,9 @@ pub enum GlyphSet {
     PlayStation,
     /// B, A, Y, X (south, east, west, north), L, R, ZL, ZR, -, +.
     Nintendo,
+    /// The on-screen controls of a touch host: the PlayStation's shapes and
+    /// the original pad's SELECT and START, as the buttons are drawn.
+    Touch,
 }
 
 impl GlyphSet {
@@ -213,8 +216,13 @@ impl GlyphSet {
             "B", "A", "Y", "X", "L", "R", "ZL", "ZR", "-", "+", "LS", "RS", "D-Up", "D-Down",
             "D-Left", "D-Right", "Home",
         ];
+        const TOUCH: [&str; STANDARD_BUTTON_COUNT] = [
+            "Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Select", "Start",
+            "L3", "R3", "Up", "Down", "Left", "Right", "Menu",
+        ];
         let table = match self {
             Self::Xbox => &XBOX,
+            Self::Touch => &TOUCH,
             Self::PlayStation => &PS,
             Self::Nintendo => &NIN,
         };

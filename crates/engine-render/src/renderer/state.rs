@@ -86,7 +86,13 @@ pub struct Renderer {
     /// The scene pipelines' group-2 layout (lights + shadow maps), kept for
     /// the pipelines built after construction (the SSAO pre-pass).
     pub(super) scene_lights_bgl: wgpu::BindGroupLayout,
-    pub(super) surface: wgpu::Surface<'static>,
+    pub(super) instance: wgpu::Instance,
+    pub(super) adapter_line: String,
+    /// `None` while the platform holds the window back
+    /// ([`Renderer::release_surface`]).
+    pub(super) surface: Option<wgpu::Surface<'static>>,
+    /// What [`Renderer::set_window_overlay`] draws over the finished frame.
+    pub(super) window_overlay: std::cell::RefCell<Option<window_overlay::WindowOverlayPass>>,
     pub(super) device: wgpu::Device,
     pub(super) queue: wgpu::Queue,
     pub(super) config: wgpu::SurfaceConfiguration,
@@ -309,6 +315,10 @@ pub struct Renderer {
     /// in this column. `None` = the stage is the scene viewport. Set with
     /// [`Renderer::set_stage_viewport`].
     pub(super) stage_viewport: std::cell::Cell<Option<(u32, u32, u32, u32)>>,
+    /// The width of the display the screen primitives are authored in
+    /// (`320`, or the slot machine's `640`). Set with
+    /// [`Renderer::set_screen_display_width`].
+    pub(super) screen_display_w: std::cell::Cell<u32>,
     /// Opt-in dynamic-lighting enhancement, staged into
     /// `MeshUniforms.light_dir[3]`. `false` (the default) keeps every mesh
     /// path pixel-identical to the faithful baked-shading render - retail's
@@ -644,6 +654,21 @@ impl Renderer {
     /// before.
     pub fn set_stage_viewport(&self, rect: Option<(u32, u32, u32, u32)>) {
         self.stage_viewport.set(rect);
+    }
+
+    /// The width of the display this frame's screen primitives are authored
+    /// in: `320`, the stage (the default), or `640`, the slot machine's
+    /// hi-res mode (`legaia_engine_screens::minigame_hud::display_width`),
+    /// which a PSX-mode host draws on a `640 x 240` native target. The
+    /// primitive pass maps that width across the target, and the target is
+    /// presented at the display's own 4:3, its pixels half as wide.
+    pub fn set_screen_display_width(&self, w: u32) {
+        self.screen_display_w.set(w.max(1));
+    }
+
+    /// [`Self::set_screen_display_width`]'s width.
+    pub fn screen_display_width(&self) -> u32 {
+        self.screen_display_w.get()
     }
 
     /// How many times wider than the stage the scene viewport is (`1.0`
@@ -1258,10 +1283,51 @@ impl Renderer {
         self.color_grade.get()
     }
 
+    /// Give the window's surface back: Android destroys the native window
+    /// whenever the app leaves the screen, and everything made from it has to
+    /// be gone first. The device and every upload stay; [`Self::render`]
+    /// presents nothing until [`Self::attach_surface`].
+    pub fn release_surface(&mut self) {
+        self.surface = None;
+    }
+
+    /// Present to `window` again after [`Self::release_surface`], at its size
+    /// now. No upload is repeated.
+    pub fn attach_surface<W>(
+        &mut self,
+        window: std::sync::Arc<W>,
+        width: u32,
+        height: u32,
+    ) -> anyhow::Result<()>
+    where
+        W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
+    {
+        use anyhow::Context as _;
+        self.surface = Some(
+            self.instance
+                .create_surface(window)
+                .context("create wgpu surface again")?,
+        );
+        self.resize(width, height);
+        Ok(())
+    }
+
+    /// The graphics adapter, its backend and its driver.
+    pub fn adapter_line(&self) -> &str {
+        &self.adapter_line
+    }
+
+    /// Whether there is a surface to present to.
+    pub fn has_surface(&self) -> bool {
+        self.surface.is_some()
+    }
+
     pub fn resize(&mut self, width: u32, height: u32) {
         self.config.width = width.max(1);
         self.config.height = height.max(1);
-        self.surface.configure(&self.device, &self.config);
+        if let Some(surface) = &self.surface {
+            surface.configure(&self.device, &self.config);
+        }
         let (w, h) = self.target_size();
         self.depth_view = create_depth_view(&self.device, w, h);
     }

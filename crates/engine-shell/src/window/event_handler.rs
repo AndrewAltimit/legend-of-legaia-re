@@ -55,8 +55,10 @@ impl ApplicationHandler for PlayWindowApp {
         legaia_engine_render::profile::startup("event loop up");
         let setup_fullscreen = setup.fullscreen;
         if !self.win.open_with(evl, minigames::WINDOW_TITLE, setup) {
+            self.fit_frame_target();
             return;
         }
+        self.mobile.touch.renderer_replaced();
         legaia_engine_render::profile::startup("window + renderer + pipelines");
         if self.scripted_run() {
             // A scripted run is deterministic: it draws light chrome only
@@ -151,6 +153,13 @@ impl ApplicationHandler for PlayWindowApp {
         self.win.request_redraw();
     }
 
+    /// A mobile system takes the window away: what was drawn on it goes, the
+    /// uploads stay, and the same window comes back in `resumed`.
+    fn suspended(&mut self, _evl: &ActiveEventLoop) {
+        self.win.suspend();
+        self.platform_frame();
+    }
+
     /// Keep the frame loop alive from the event loop itself. The loop is
     /// otherwise self-perpetuating (each `RedrawRequested` asks for the
     /// next), so one redraw the platform drops - reported on Windows after
@@ -163,6 +172,21 @@ impl ApplicationHandler for PlayWindowApp {
         if self.to_launcher {
             evl.exit();
             return;
+        }
+        // Off a mobile screen no frame is drawn, and the frame is where the
+        // platform is read: read it here, so leaving and coming back, a
+        // disconnected controller and lost audio focus still land.
+        if crate::platform::get().is_some()
+            && !self.win.renderer.as_ref().is_some_and(|r| r.has_surface())
+        {
+            self.platform_frame();
+            evl.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                std::time::Instant::now() + std::time::Duration::from_millis(100),
+            ));
+            return;
+        }
+        if crate::platform::get().is_some() {
+            evl.set_control_flow(winit::event_loop::ControlFlow::Wait);
         }
         self.win.request_redraw();
     }
@@ -321,40 +345,12 @@ impl ApplicationHandler for PlayWindowApp {
             // camera where the script put it, and the browser play page
             // drives the same three fields from the same gestures.
             WindowEvent::CursorMoved { position, .. } => {
-                let world = &self.session.host.world;
                 if let Some(last) = self.orbit_drag_last_x {
-                    let dx = (position.x - last) as f32;
-                    if dx != 0.0 && !self.boot_ui.is_active() {
-                        let rad = dx * camera::debug_orbit::YAW_RAD_PER_PX;
-                        if self.field_debug_camera {
-                            // The debug orbit is not a second yaw: this
-                            // window's vantage is `fixed diagonal +
-                            // manual_orbit`, so the drag lands on the very
-                            // field the follow camera reads and leaving `F3`
-                            // needs no hand-off. Shared with the browser play
-                            // page as `Camera::debug_orbit_by`, which is
-                            // un-gated by the cutscene (a dev vantage) but
-                            // still field-only.
-                            self.session.camera.debug_orbit_by(world, rad);
-                        } else {
-                            self.session.camera.orbit_by(world, rad);
-                        }
-                    }
+                    self.orbit_drag((position.x - last) as f32, 0.0);
                     self.orbit_drag_last_x = Some(position.x);
                 }
                 if let Some(last) = self.orbit_drag_last_y {
-                    let dy = (position.y - last) as f32;
-                    if dy != 0.0 && !self.boot_ui.is_active() {
-                        let rad = dy * camera::debug_orbit::PITCH_RAD_PER_PX;
-                        if self.field_debug_camera {
-                            self.debug_orbit_pitch = (self.debug_orbit_pitch + rad).clamp(
-                                camera::debug_orbit::PITCH_MIN,
-                                camera::debug_orbit::PITCH_MAX,
-                            );
-                        } else {
-                            self.session.camera.tilt_by(world, rad);
-                        }
-                    }
+                    self.orbit_drag(0.0, (position.y - last) as f32);
                     self.orbit_drag_last_y = Some(position.y);
                 }
                 self.cursor_x = position.x;
@@ -416,6 +412,41 @@ impl ApplicationHandler for PlayWindowApp {
                 self.handle_redraw();
             }
             _ => {}
+        }
+    }
+}
+
+impl PlayWindowApp {
+    /// Turn (`dx`) and tilt (`dy`) the field camera by a drag, in pixels.
+    pub(in crate::window) fn orbit_drag(&mut self, dx: f32, dy: f32) {
+        if self.boot_ui.is_active() {
+            return;
+        }
+        let world = &self.session.host.world;
+        if dx != 0.0 {
+            let rad = dx * camera::debug_orbit::YAW_RAD_PER_PX;
+            if self.field_debug_camera {
+                // The debug orbit is not a second yaw: this window's vantage
+                // is `fixed diagonal + manual_orbit`, so the drag lands on
+                // the very field the follow camera reads and leaving `F3`
+                // needs no hand-off. Shared with the browser play page as
+                // `Camera::debug_orbit_by`, which is un-gated by the cutscene
+                // (a dev vantage) but still field-only.
+                self.session.camera.debug_orbit_by(world, rad);
+            } else {
+                self.session.camera.orbit_by(world, rad);
+            }
+        }
+        if dy != 0.0 {
+            let rad = dy * camera::debug_orbit::PITCH_RAD_PER_PX;
+            if self.field_debug_camera {
+                self.debug_orbit_pitch = (self.debug_orbit_pitch + rad).clamp(
+                    camera::debug_orbit::PITCH_MIN,
+                    camera::debug_orbit::PITCH_MAX,
+                );
+            } else {
+                self.session.camera.tilt_by(world, rad);
+            }
         }
     }
 }

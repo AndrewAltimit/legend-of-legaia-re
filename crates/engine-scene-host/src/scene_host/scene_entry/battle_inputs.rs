@@ -398,7 +398,12 @@ impl SceneHost {
             };
             for (i, c) in costs.iter().enumerate() {
                 if let Some(c) = c {
-                    self.world.battle.swing_costs[slot][i] = *c as u16;
+                    // Sections 2 / 3 / 4 carry the Left / Right / Down swing
+                    // (their `+0x04` record); a run's weapon specialty prices
+                    // a family weapon's as the patcher rewrites that record.
+                    let section = equipped.get(i + 2).copied().unwrap_or(0);
+                    let c = self.world.run_arm_cost(slot, section).unwrap_or(*c);
+                    self.world.battle.swing_costs[slot][i] = c as u16;
                 }
             }
         }

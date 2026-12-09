@@ -5,12 +5,12 @@
 use super::*;
 
 /// `replay-compact`: rewrite each file with more than
-/// [`legaia_engine_shell::replay::PAD_RUNS_FROM`] pad events in the
+/// [`crate::replay::PAD_RUNS_FROM`] pad events in the
 /// `[pad_runs]` form, keeping its leading comment header. The rewrite must
 /// parse back to the same [`ReplayFile`] (the same per-frame pad stream,
 /// expected rows and switches) or the file is not touched.
 pub(crate) fn cmd_replay_compact(files: &[std::path::PathBuf], check: bool) -> Result<()> {
-    use legaia_engine_shell::replay::PAD_RUNS_FROM;
+    use crate::replay::PAD_RUNS_FROM;
     let (mut rewritten, mut saved) = (0usize, 0usize);
     for path in files {
         let text = std::fs::read_to_string(path)
@@ -70,7 +70,7 @@ pub(crate) fn cmd_replay(
     packs: &[std::path::PathBuf],
 ) -> Result<()> {
     let replay = ReplayFile::from_path(input)?;
-    let shelf = legaia_engine_shell::replay::PackShelf::from_paths(packs)?;
+    let shelf = crate::replay::PackShelf::from_paths(packs)?;
     let trace = synthetic_replay_trace(&replay, &shelf)?;
     // One JSON object per frame, the `mode-trace` JSONL shape.
     let mut jsonl = String::new();
@@ -125,7 +125,7 @@ pub(crate) fn cmd_replay(
 /// scene host and fails here.
 fn synthetic_replay_trace(
     replay: &ReplayFile,
-    shelf: &legaia_engine_shell::replay::PackShelf,
+    shelf: &crate::replay::PackShelf,
 ) -> Result<Vec<ModeTraceFrame>> {
     let pad_stream = replay.expand_pad_stream();
     let mut world = legaia_engine_core::world::World::new();
@@ -139,7 +139,7 @@ fn synthetic_replay_trace(
     out.push(synthetic_replay_sample(&world));
     // Tick `i` runs frame `i`: its switches, then its pad.
     for (frame, &pad) in pad_stream.iter().enumerate().take(pad_stream.len() - 1) {
-        legaia_engine_shell::replay::apply_switches_at(&mut world, replay, frame as u64, shelf)?;
+        crate::replay::apply_switches_at(&mut world, replay, frame as u64, shelf)?;
         world.set_pad(pad);
         let _ = world.tick();
         out.push(synthetic_replay_sample(&world));

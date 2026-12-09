@@ -440,6 +440,8 @@ Some walk-on records carry no story gate, and the collision grid is what keeps t
 
 The platform the lift serves has no other way out on foot, so a ride before `0x1D7` would strand the party behind the upper doorway's wall. A player cannot take it: the footprint stops them short of the band from every side. A test of the centre alone does not hold the line `x = 15232`, where the wall read takes column `118` (open) and the walk-on compare (`x >> 7`) already takes tile `119`. Disc-gated: `engine-shell/tests/station_lift_gate_disc.rs`.
 
+`legaia-engine --no-edge-collision` walks that centre test, and it does let a player ride early: held up and right from the lift room's west edge (`x = 15104`, `z = 14720`), the walk slides onto `P2[17]` in either direction decode, and the ride sets the party down on the upper platform at `(15168, 11072)` with `0x1D7` still clear. The platform's door leads to a room at tiles `(40..=54, 100..=104)`. Flooded on the footprint, that room and the platform join nothing else; flooded on the centre test, the room's walls leak into the rest of the map, so such a player walks out through a seam the footprint closes rather than staying stranded.
+
 ### Actor probes (`FUN_801cfc40`)
 
 Before the wall probes, `FUN_801cfe4c` makes three calls to `FUN_801cfc40` with the pairs of the **sibling table `DAT_801f21b4`** (same stride and application; the fourth pair is unread here too). The actor sweep is wider than the wall edge - **64 ahead in the positive directions / 63 in the negative, spread +-32 laterally** - because actors block with a body box:
@@ -1253,6 +1255,8 @@ An actor is born with the placed-object template `DAT_80073E70`'s `+0x62 = 0x001
 
   A fight does not undo a stone. The back-from-battle arm of `FUN_8003AEB0` jumps from `0x8003B650` to `0x8003B9A8`, past both spawn loops (`0x8003B8D4`, `0x8003B908`), so the flag-clearing pass does not run again. The system script does (`FUN_8003AB2C` at `0x8003BAD8`): `korb3`'s `P1[0]` walls all seven gates up and reopens each one whose flag stands.
   The maze has no dead end either: from every order of stones, bands and fights the party can still get out and on (`engine-session/tests/korb3_gate_maze_disc.rs`).
+
+  Each gate draws an electric arc (P0[10..16]). A stone's touch body puts its arc out (`CC <arc> 81`, full black) and ends `21` · `4C 8C C6 FF` · `26 FA FF`, so pressed again it does nothing until its clip stands on frame 0 again; the band behind the gate winds the stone back (`AB <id> 07`, `AC <id> 01`, `AB <id> 03`) and fades the arc in over eight frames. The arc's tint is one pair on the arc's actor, whichever record writes it ([`4C 81`](script-vm-menuctrl.md#4c-81-the-actor-tint)).
 
   The port (`field_env::run_spawn_prologue`) takes the parked cursor, the flag writes and the clip words from that run, so a two-state prop poses from the arm its flag picks: Conkram's shell on `map03` (P0[0]) tests `0x4C8` over a `4C 35` arm (frame 0, the lid standing open behind the town) and a `4C 36` arm (its last frame), and a retail capture with the flag clear holds the actor at cursor `0`. The class bits come from the same run, so a door whose "already opened" arm sets `31 00` spawns solid while its flag says shut, and its touch body opens it; only a bank built without a world walks the prologue linearly.
 

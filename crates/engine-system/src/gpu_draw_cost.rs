@@ -161,6 +161,21 @@ pub struct TableCost {
     pub med: mednafen::MedTable,
 }
 
+/// One packet a leaf linked, at the corners the GTE gave it: what the
+/// census hands the table in place of a host mesh's triangles
+/// ([`TableCost::add_linked`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LinkedPacket {
+    /// The screen corners in the packet's order (`v3` unused on a
+    /// triangle).
+    pub xy: [[i32; 2]; 4],
+    /// The corners' UVs.
+    pub uv: [[u8; 2]; 4],
+    pub kind: PolyKind,
+    /// The page and palette words of a textured packet.
+    pub tex: Option<TexWords>,
+}
+
 /// A textured packet's page and palette words: its TSB (texture page and
 /// colour mode as the GPU's `E1` word lays them out) and CBA (CLUT).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -322,6 +337,18 @@ impl TableCost {
         }
         self.add_node(kind);
         self.draw += kind.setup_cycles() + tri_cycles(v, kind);
+    }
+
+    /// One packet a leaf linked: a quad drawn as `(v0, v1, v2)` and
+    /// `(v1, v2, v3)` under one setup, as the GPU does, or a triangle.
+    pub fn add_linked(&mut self, p: &LinkedPacket) {
+        let c = |i: usize| (p.xy[i], p.uv[i]);
+        if p.kind.quad {
+            self.add_quad_first_tex([c(0), c(1), c(2)], p.kind, p.tex);
+            self.add_quad_second_tex([c(1), c(2), c(3)], p.kind, p.tex);
+        } else {
+            self.add_tri_tex([c(0), c(1), c(2)], p.kind, p.tex);
+        }
     }
 
     /// `(draw, dma)` in hblanks.
@@ -563,6 +590,31 @@ mod tests {
         split.add_quad_second([v[1], v[3], v[2]], GT);
         assert_eq!(whole, split);
         assert_eq!(whole.polys, 1);
+    }
+
+    /// A linked packet costs what the same packet added by hand does, and a
+    /// face whose corners collapse onto one line still costs its node and
+    /// setup, as retail's leaves link it.
+    #[test]
+    fn a_linked_packet_costs_its_packet() {
+        let v = [[0, 0], [40, 0], [0, 30], [40, 30]];
+        let mut hand = TableCost::new(0);
+        hand.add_quad(v, GT);
+        let mut linked = TableCost::new(0);
+        linked.add_linked(&LinkedPacket {
+            xy: v,
+            kind: PolyKind { quad: true, ..GT },
+            ..Default::default()
+        });
+        assert_eq!(hand, linked);
+        let mut line = TableCost::new(0);
+        line.add_linked(&LinkedPacket {
+            xy: [[5, 5], [10, 5], [20, 5], [0, 0]],
+            kind: GT,
+            ..Default::default()
+        });
+        assert_eq!(line.polys, 1);
+        assert!(line.draw >= GT.setup_cycles());
     }
 
     /// A mesh quad, split as the TMD mesh builder splits it, links as one

@@ -1073,6 +1073,11 @@ pub(super) fn battle_image(
             t.map(|v| v.to_string()).join(","),
         ));
     }
+    // The play counter the displayed frame read: the play time and the list
+    // triangles' blink.
+    if let Some(v) = retail.play_counter {
+        env.push(("LEGAIA_SEAT_PLAY_CLOCK", v.to_string()));
+    }
     // The effect palette an earlier action's cue group left swapped in.
     if let Some(x) = retail.cue_clut_source {
         env.push(("LEGAIA_SEAT_CUE_CLUT", x.to_string()));

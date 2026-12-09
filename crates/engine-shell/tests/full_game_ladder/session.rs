@@ -122,6 +122,17 @@ fn raw_pad() -> bool {
     *RAW.get_or_init(|| std::env::var_os("LEGAIA_FGL_RAW_PAD").is_some())
 }
 
+/// Whether the hand's walk tests walls with the players' three-probe
+/// footprint (`LEGAIA_FGL_EDGE_PROBES=1`). The readings that follow from it -
+/// a lattice step stopped short, a landing room the footprint seals, a band
+/// that undoes the crossing's plan - are the footprint's: under the centre
+/// test the walk crosses the wall rows they rest on, and the hand reads it
+/// as before.
+pub(super) fn edge_probes() -> bool {
+    static EDGE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *EDGE.get_or_init(|| std::env::var_os("LEGAIA_FGL_EDGE_PROBES").is_some_and(|v| v != "0"))
+}
+
 pub(super) fn open_session(extracted: &Path) -> NativeSession {
     let cfg = BootConfig {
         scene: "town01".into(),
@@ -150,9 +161,10 @@ pub(super) fn open_session(extracted: &Path) -> NativeSession {
     // three-probe footprint both play hosts arm: a line as wide as a point
     // that no player can walk is open to the hand (`station`'s shut lift,
     // `station_lift_gate_disc`). `LEGAIA_FGL_EDGE_PROBES=1` arms the
-    // footprint: a probe, since the hand's approaches are not fitted to it.
-    session.host.world.locomotion.leading_edge_wall_probes =
-        std::env::var_os("LEGAIA_FGL_EDGE_PROBES").is_some_and(|v| v != "0");
+    // footprint, under which part B clears every segment and part C's
+    // default deal stalls at Sol's baker (`koin4` P1[3]): a probe, not yet
+    // the measured configuration.
+    session.host.world.locomotion.leading_edge_wall_probes = edge_probes();
     // `LEGAIA_FGL_PIN_RETAIL=1`: every fidelity toggle at retail's value
     // (`WorldToggles::pin_retail`), so the run measures the retail-faithful
     // mode - the ledge-hop landing guard off among them.

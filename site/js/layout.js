@@ -55,6 +55,7 @@ const NAV = [
     title: 'Play and explore',
     items: [
       { href: 'guides/desktop-apps.html', text: 'Desktop apps', key: 'guides/desktop-apps' },
+      { href: 'guides/android.html', text: 'Android', key: 'guides/android' },
       { href: 'guides/playing-and-viewing.html', text: 'Playing and viewing', key: 'guides/playing-and-viewing' },
       { href: 'guides/playing-and-viewing-options.html', text: 'Options and the in-game panel', key: 'guides/playing-and-viewing-options', indent: true },
       { href: 'guides/extracting-assets.html', text: 'Extracting assets', key: 'guides/extracting-assets' },
@@ -365,6 +366,7 @@ const NAV = [
       { href: 'tooling/measuring-parity.html', text: 'Measuring against retail', key: 'tooling/measuring-parity' },
       { href: 'tooling/verification-ladder.html', text: 'The verification ladder', key: 'tooling/verification-ladder' },
       { href: 'tooling/ratchet-integrity.html', text: 'Ratchet integrity', key: 'tooling/ratchet-integrity', indent: true },
+      { href: 'tooling/pixel-reasons.html', text: 'Pixel reasons', key: 'tooling/pixel-reasons', indent: true },
       { href: 'tooling/port-catalog.html', text: 'Port catalog', key: 'tooling/port-catalog' },
       { href: 'tooling/port-provenance.html', text: 'Port provenance', key: 'tooling/port-provenance', indent: true },
       { href: 'tooling/field-op-census.html', text: 'Field-op census', key: 'tooling/field-op-census', indent: true },

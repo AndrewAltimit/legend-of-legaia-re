@@ -165,6 +165,8 @@ impl PlayWindowApp {
             mut color_nclip_marks,
             mut order_marks,
             mut color_order_marks,
+            body_marks,
+            color_body_marks,
             ..
         } = draw_cx.build_scene_draws();
         let OverlayDraws {
@@ -284,14 +286,33 @@ impl PlayWindowApp {
                 cutscene_cam.is_some(),
                 self.session.frame_draw_mode(),
             );
-            super::redraw_gpu_cost::price_scene_draws(
+            // On the census's linked packets the bodies are priced as
+            // retail's leaves link them, so their host draws are left out.
+            // The census collects them only where a pass waits on the GPU.
+            let t = &self.session.host.world.toggles;
+            let census = self.session.host.world.mode == SceneMode::Battle
+                && t.battle_gpu_census_bodies
+                && (t.battle_mednafen_gpu_wait() || t.battle_gpu_cost_step);
+            let skip: (&[usize], &[usize]) = if census {
+                (&body_marks, &color_body_marks)
+            } else {
+                (&[], &[])
+            };
+            let mut c = super::redraw_gpu_cost::price_scene_draws(
                 &draws,
                 &color_draws,
                 &nclip_marks,
                 &color_nclip_marks,
                 frame_word,
                 self.gpu_cost_ot_len(),
-            )
+                skip,
+            );
+            if census {
+                for p in self.session.host.battle_body_packets() {
+                    c.add_linked(p);
+                }
+            }
+            c
         });
         // `LEGAIA_DIAG_BATTLE_PRIMS=<path>`: this battle frame's primitives,
         // one packet a line; the screen primitives join below.

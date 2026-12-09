@@ -864,6 +864,26 @@ pub fn screen_fade_prim(rgb: [u8; 3], kind: u8, layer: u8) -> ScreenPrim {
     fade_prim(packed, kind & 3, u32::from(layer))
 }
 
+/// Carry a primitive authored in the 320-wide display space onto a display
+/// `display_w` wide: its x corners scale by `display_w / 320`, so a
+/// full-screen quad still covers the screen. The one wider display retail
+/// runs a frame of screen primitives in is the slot machine's 640-wide mode
+/// (`FUN_8001DAF8(0x280)`); a width of `320` or less leaves the primitive as
+/// it is.
+pub fn scale_display_x(p: &mut ScreenPrim, display_w: u32) {
+    let k = (display_w / PSX_DISPLAY_W as u32).max(1) as i16;
+    if k == 1 {
+        return;
+    }
+    let xy = match p {
+        ScreenPrim::Textured(q) => &mut q.xy,
+        ScreenPrim::Flat(q) => &mut q.xy,
+    };
+    for c in xy.iter_mut() {
+        c.0 = c.0.saturating_mul(k);
+    }
+}
+
 /// Return the draw order (indices into `prims`) that reproduces the retail
 /// ordering-table walk: farthest OT bucket first, LIFO within a bucket.
 ///

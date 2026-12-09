@@ -116,6 +116,14 @@ pub const NO_PROJECTION_STAND_IN: i16 = 0x30;
 /// `a = 0.5` is the same operation.
 pub const PLATE_COLOR: [f32; 4] = [0.0, 0.0, 0.0, 0.5];
 
+/// Whether `s` is one of the readout's plate rects ([`PLATE_COLOR`]): the
+/// mode-0 half-black polygon a PSX-mode host blends by the GPU's 5-bit rule
+/// (the native text shader's half-black arm), which a host compositing a 2D
+/// canvas over its frame cannot do on the canvas.
+pub fn is_plate(s: &crate::SpriteDraw) -> bool {
+    s.color == PLATE_COLOR
+}
+
 /// One member's readout, as the host projects it out of the character record.
 ///
 /// The record fields retail reads are `+0x2A7` (name), `+0x6F8` (the number
@@ -335,8 +343,31 @@ pub fn field_party_hud_draws_for(
             }
         };
     let battle_cells = chrome.and_then(|r| r.battle);
+    // The `/` is `FUN_8003C1F8` glyph 6: the 8x12 cell off the glyph page
+    // (`uv = (0x80, 0xD0)`, a `SPRT` at the seat itself), drawn in the text
+    // half as every separator glyph is. The 8x16 sheet `/` the battle strip
+    // draws is another drawing, whose outline carries a texel right of each
+    // step of the stroke; it stands in only for a font without the cell.
     let separator =
         |sprites: &mut Vec<SpriteDraw>, text: &mut Vec<TextDraw>, x: i32, y: i32, c: [f32; 4]| {
+            if let Some((cell, tint)) = crate::menu_numeral_cell(
+                font,
+                true,
+                u16::from(crate::menu::window_painters::SEPARATOR_GLYPH_SLASH),
+                c,
+            ) {
+                text.push(TextDraw {
+                    dst: (
+                        origin.0 + x * scale,
+                        origin.1 + y * scale,
+                        cell.w * scale as u32,
+                        cell.h * scale as u32,
+                    ),
+                    src: (cell.atlas_x, cell.atlas_y, cell.w, cell.h),
+                    color: tint,
+                });
+                return;
+            }
             match battle_cells {
                 Some(b) => sprites.push(SpriteDraw {
                     dst: (

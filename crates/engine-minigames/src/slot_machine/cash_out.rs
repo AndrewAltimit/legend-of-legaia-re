@@ -78,6 +78,22 @@ impl SlotMachine {
         }
     }
 
+    /// The display width the machine runs this frame (`FUN_8001DAF8`'s
+    /// argument): `640` from the init (`0x801CED10`) on, `320` from the frame
+    /// the rules row's fade to black ends (`0x801CFAD8`, state `0x34` into
+    /// `0x35`) until the pages' own fade to black ends (`0x801CFC08`, state
+    /// `0x38` into `0x39`). Both switches run in the frame's state arm, ahead
+    /// of the draws the tail makes, so the frame that switches draws in the
+    /// new mode: the 320-wide frames are exactly [`SlotScreen::Instructions`].
+    // PORT: FUN_801cf0d8 0x801CFAF0 / 0x801CFC20, FUN_801cec94 0x801CED1C
+    pub fn display_width(&self) -> u32 {
+        if matches!(self.screen(), SlotScreen::Instructions { .. }) {
+            320
+        } else {
+            640
+        }
+    }
+
     /// The screen-fade level (`DAT_801d3c98`, `0..=0xFF`): how far the frame
     /// is faded to black (`FUN_80024EE4(0, 2, level * 0x10101)`). Non-zero only
     /// across the entry fade (`DAT_801d3794`), the instruction pages'

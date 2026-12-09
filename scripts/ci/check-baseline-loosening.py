@@ -84,6 +84,13 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("*/worst", "down"),
         ("*", "up"),
     ],
+    # The register of reasons. A set's unexplained pixels fall; its share may fall
+    # with them when a cause that had a reason is fixed. The losses are held by the
+    # two ratchets above, and a claim is held to its pixels by its digest.
+    "scripts/ci/pixel-reasons-baseline.json": [
+        ("floors/*/unexplained", "down"),
+        ("*", "skip"),
+    ],
     "scripts/ci/film-cue-baseline.json": [
         ("films/*/retail_cues", "skip"),
         ("films/*", "up"),

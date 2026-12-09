@@ -100,7 +100,8 @@ impl EngineWindow {
     /// renderer. Returns `true` on success; on failure logs the error, calls
     /// `evl.exit()`, and returns `false`.
     ///
-    /// Returns `false` immediately (no-op) if the window is already open.
+    /// Returns `false` immediately if the window is already open, after giving
+    /// it a new surface when [`Self::suspend`] took the old one.
     pub fn open(&mut self, evl: &ActiveEventLoop, title: &str) -> bool {
         self.open_with(evl, title, WindowSetup::default())
     }
@@ -110,6 +111,7 @@ impl EngineWindow {
     /// surface the window gets, exactly as after a manual resize.
     pub fn open_with(&mut self, evl: &ActiveEventLoop, title: &str, setup: WindowSetup) -> bool {
         if self.window.is_some() {
+            self.reattach(evl);
             return false;
         }
         let (w, h) = setup.logical_size;
@@ -153,6 +155,34 @@ impl EngineWindow {
         self.window = Some(window);
         self.renderer = Some(renderer);
         true
+    }
+
+    /// Call in `ApplicationHandler::suspended`, which only a mobile system
+    /// sends: the native window is about to be destroyed. The next `resumed`
+    /// puts a new surface under the same renderer ([`Self::open_with`]).
+    pub fn suspend(&mut self) {
+        if let Some(r) = self.renderer.as_mut() {
+            r.release_surface();
+        }
+    }
+
+    fn reattach(&mut self, evl: &ActiveEventLoop) {
+        let (Some(w), Some(r)) = (self.window.clone(), self.renderer.as_mut()) else {
+            return;
+        };
+        if r.has_surface() {
+            return;
+        }
+        let size = w.inner_size();
+        if let Err(e) = r.attach_surface(w, size.width, size.height) {
+            log::error!("window: {e:#}");
+            self.open_error = Some(format!("{e:#}"));
+            evl.exit();
+        }
+        // The time away is not play time.
+        self.last_tick = Instant::now();
+        self.accumulator = 0.0;
+        self.request_redraw();
     }
 
     /// Call in `WindowEvent::Resized`.

@@ -176,6 +176,14 @@ jobs:
       - name: Crate layering
         run: python3 scripts/ci/check-crate-layering.py
 
+      # The Android signing secrets are named once (android-signing-names.sh);
+      # release.yml has to spell them out, so the two are compared. The setup
+      # script runs against a stub `gh` and a temporary folder, never GitHub.
+      - name: Android signing names and setup script
+        run: |
+          python3 scripts/ci/check-android-signing.py
+          python3 scripts/ci/test_android_signing.py
+
       # Cargo.lock against the RustSec advisory database, configured by
       # deny.toml (docs/tooling/dependency-policy.md). cargo-deny is built
       # from crates.io at an exact version with its own lockfile; the install
@@ -296,6 +304,12 @@ jobs:
       # retail ratchet and the site's frame-match tile. Two committed files.
       - name: Retail-compare baseline lists
         run: python3 scripts/ci/retail-compare.py --check-split
+
+      # The register of reasons against itself and the two pixel ratchets: every
+      # cause measured, no pixel claimed twice, no loss the ratchets have moved
+      # past, the sets' shares what their rows add up to. Committed files only.
+      - name: Pixel reasons register
+        run: python3 scripts/ci/pixel-reasons.py --check-files
 
       # Unwaived provenance findings may not grow, and a waiver that matches no
       # finding may not linger. It reads the gitignored dump corpus and the

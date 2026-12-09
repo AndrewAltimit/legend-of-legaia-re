@@ -743,6 +743,14 @@ pub(super) fn traverse(
                                 if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
                                     eprintln!("    [cross] {cur} to the reach band: {why}");
                                 }
+                                // A script on the way out undid what the
+                                // crossing rested on: the scene's beats
+                                // again (the switch it cleared), then the
+                                // crossing.
+                                if why.contains("story undone") {
+                                    beaten.remove(&cur);
+                                    continue;
+                                }
                             }
                         }
                     }

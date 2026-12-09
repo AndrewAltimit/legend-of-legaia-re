@@ -75,6 +75,7 @@ legaia-engine-fishing.workspace = true
 legaia-engine-minigame-scenes.workspace = true
 legaia-engine-minigames.workspace = true
 legaia-engine-mode.workspace = true
+legaia-engine-touch.workspace = true
 legaia-engine-system.workspace = true
 legaia-engine-ui.workspace = true
 legaia-game-tables.workspace = true
@@ -95,16 +96,6 @@ sha2.workspace = true
 # backend here is the xdg-desktop-portal (D-Bus, no GTK link), which keeps the
 # zig-cross x86_64 Linux release build free of a GTK sysroot.
 dirs.workspace = true
-rfd.workspace = true
-arboard.workspace = true
-
-# Controller input for the play window (`window::gamepad`): gilrs reads every
-# connected gamepad, and the shared `legaia_engine_system::gamepad` layout folds
-# it into the PSX pad word - the layout the browser pages fold the Gamepad API
-# through. Linux links libudev (the release sysroot carries an amd64 copy, see
-# setup-cross-toolchain.sh); `--no-default-features` builds a keyboard-only
-# window.
-gilrs = { workspace = true, optional = true }
 
 # The parity-oracle subcommands (`vram-oracle`, `mode-trace`, `sim-trace`,
 # `audio-trace`, `pcm-trace`, `retail-compare`, `cast-sequence-score`,
@@ -115,6 +106,19 @@ gilrs = { workspace = true, optional = true }
 # drivers (`scripts/ci/retail-compare.py`, `scripts/ci/cast-sequence.py`)
 # build with `--features oracles`.
 legaia-parity = { workspace = true, optional = true }
+
+# The desktop's own services. Android has its file picker, clipboard and
+# controllers behind `platform` instead (`crates/android`).
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rfd.workspace = true
+arboard.workspace = true
+# Controller input for the play window (`window::gamepad`): gilrs reads every
+# connected gamepad, and the shared `legaia_engine_system::gamepad` layout folds
+# it into the PSX pad word - the layout the browser pages fold the Gamepad API
+# through. Linux links libudev (the release sysroot carries an amd64 copy, see
+# setup-cross-toolchain.sh); `--no-default-features` builds a keyboard-only
+# window.
+gilrs = { workspace = true, optional = true }
 
 [features]
 default = ["gamepad"]

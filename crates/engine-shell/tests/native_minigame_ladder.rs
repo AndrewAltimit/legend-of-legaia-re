@@ -3,7 +3,7 @@
 //!
 //! ## Why a spawn, and why that is not a workaround
 //!
-//! `crates/engine-shell/src/bin/legaia-engine/` holds the native window's
+//! `crates/engine-shell/src/app/` holds the native window's
 //! whole composition layer, and no integration test links against a `bin/`
 //! target - so nothing there can be invoked directly. That exclusion is real
 //! and it is about **calls**. It is not about **coverage**: `LLVM_PROFILE_FILE`

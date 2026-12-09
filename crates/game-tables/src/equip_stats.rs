@@ -354,6 +354,17 @@ impl EquipStatTable {
         &self.bonuses
     }
 
+    /// This table with its bonus rows replaced by `rows` (row order, the
+    /// item-to-row map kept): a randomizer's redealt rows read in place of
+    /// the disc's. Rows past `rows` keep theirs.
+    pub fn with_rows(&self, rows: &[[u8; 8]]) -> Self {
+        let mut out = self.clone();
+        for (b, raw) in out.bonuses.iter_mut().zip(rows) {
+            b.raw = *raw;
+        }
+        out
+    }
+
     /// The 1-based item ids that resolve to each bonus row, in row order. Useful
     /// for an editor / listing that wants to show which equipment a row feeds.
     pub fn items_for_rows(&self) -> Vec<Vec<u8>> {

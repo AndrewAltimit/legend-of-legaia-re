@@ -1077,7 +1077,7 @@ cargo test -p legaia-engine-shell --profile release-test \
 | `LEGAIA_FGL_RNG_SEED=<u32>` | Re-seeds the world rand stream once a pad segment is seeded, dealing it another hand. Part C takes it at its New Game (or the checkpoint it resumes) and mixes it into each wipe reload, and asserts the baseline's `[continuous_seeds]` row `seed_<n>` when it has one (see [the seed set](#the-seed-set)). |
 | `LEGAIA_FGL_SEATED_RNG_SEED=<u32>` | The same for the seated pass - how a seated boss fight is checked across streams. |
 | `LEGAIA_FGL_PIN_RETAIL=1` | Pins every fidelity toggle to retail's value (`WorldToggles::pin_retail`) in each session the ladder opens, so both parts measure the retail-faithful mode. The gameplay difference from the defaults is the ledge-hop landing guard, off; the rest is presentation. |
-| `LEGAIA_FGL_EDGE_PROBES=1` | Arms the three-probe wall footprint both play hosts walk with. Off, the hand's step tests its centre alone ([below](#the-hands-wall-test)); on, a few of its approaches stall, so it is a probe and not the measured configuration. |
+| `LEGAIA_FGL_EDGE_PROBES=1` | Arms the three-probe wall footprint both play hosts walk with. Off, the hand's step tests its centre alone ([the hand's wall test](#the-hands-wall-test)); on, part B clears every segment and part C's default deal stalls at Sol's baker, so it is a probe and not the measured configuration. |
 | `LEGAIA_FGL_SOLID_NPCS=0` | Disarms `npcs.solid` in each session the ladder opens, so the pad tier walks through NPC bodies. The default arms it, as both play hosts do ([solid NPCs](#solid-npcs)); a run with it off is a probe and no longer the measured configuration. |
 | `LEGAIA_FGL_CONTINUOUS_FROM=<id>` | Starts part C at that milestone, seeded once from its retail anchor and never again, and does not assert the baseline. A probe for a later stretch's carried state; the party it sets out with is retail's, so it is not the continuous score. |
 | `LEGAIA_FGL_CHECKPOINT_DIR=<dir>` | Part C keeps the engine's own save at each milestone it reaches in that directory (`<id>.lgsf`, naming its scene in the resume trailer, so `legaia-engine`'s `--resume-save` lands there without `--scene`; the rand stream and learned exchange rate beside it). The saves hold disc-derived state: keep the directory under `target/`. |
@@ -2606,15 +2606,47 @@ The other three were the hand's own, and the bodies only showed them:
   on the walk on retail.
 <a id="the-hands-wall-test"></a>
 
-- The pad tier's step tests walls at the player's centre, where a player's step
+- The hand's step tests walls at the player's centre, where a player's step
   tests three points 47 or 48 units ahead
-  ([wall probes](../subsystems/field-locomotion.md#wall-probes)), so the hand can
-  walk a line no player can. One let it ride `station`'s lift while the story
-  holds it shut, up to a platform with no open way down
+  ([wall probes](../subsystems/field-locomotion.md#wall-probes)), so the hand
+  can walk a line no player can: one let it ride `station`'s lift while the
+  story holds it shut
   ([the case](../subsystems/field-locomotion.md#a-wall-that-is-the-only-gate)).
-  `LEGAIA_FGL_EDGE_PROBES=1` arms the players' footprint; under it the segmented
-  pad tier stalls on `fire_path`, `sol_tower` and `jette_fortress_late`, and the
-  Rim Elm quiz is not finished.
+  `LEGAIA_FGL_EDGE_PROBES=1` arms the players' footprint. Under it part B
+  clears every segment, and part C's default deal stalls on the way to
+  `sol_tower_b2`: at `koin4`'s counter the baker P1[3] stands between two
+  customers (P1[2] south of him, P1[10] west), the footprint stops the
+  hand's lean short of his probe, and the bread errand it could not buy
+  leaves `korb2`'s way shut. The footprint stops the player short of where a
+  centre test would, and under it the hand reads the walk that way (under the
+  centre test the walk crosses the wall rows these readings rest on, and the
+  hand reads it as before):
+  - The planner tests a lattice step's footprint at every point of the step,
+    not at the cell centre. A step the footprint stops short of the next
+    centre costs more, and one that leaves the player on another tile than
+    the lattice names is refused: the bands on the player's tile are not the
+    ones the search kept clear.
+  - The follower's dead-band (a few units off the route's line, left
+    uncorrected) is corrected when it stands the player on another tile than
+    the line's: `deroa`'s walk back past the transporter hub held
+    `x = 7546` against a line at `x = 7552` and stepped onto the hub's band
+    at (58, 103).
+  - A walk-on record's landing follows a compass leg on the player
+    (`B7` / `C1 F8 b0 b1`, `rate * (b1 & 0x3F)` along `b0`'s compass
+    direction) after its walk leg: `deroa`'s hub P2[11] walks the player onto
+    a shaft room's platform and then a tile north off it, past a wall row the
+    footprint does not cross.
+  - Under either test, the seated hand steps off a touched door's tile and
+    back on when the touch set nothing: Vahn's front door (`town01` P0[29]) arms the measuring
+    band P2[5] on the tile it is touched from, and a band fires on the step
+    onto it.
+  - A crossing's walk out stops when a script on it clears a flag the next
+    anchor holds, and the scene's beats play again first: `chitei2`'s P2[11],
+    the fight at the switch room's mouth, clears the switch's `0x4F0`, by
+    which `deroa`'s hub sends its platform, and walked on, the hub took the
+    party to a shaft room with no way on. Under the footprint the switch
+    room's only way out crosses that band, so retail's order is the same:
+    switch, fight, switch again.
 - The seated tier talks only to NPCs whose record reaches a flag the next
   anchor carries or a destination the route needs, and picks conversation
   options by rotation, not by reading them. Neither segmented tier buys,

@@ -113,6 +113,8 @@ impl Renderer {
         W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
     {
         let surface::SurfaceParts {
+            instance,
+            adapter_line,
             surface,
             device,
             queue,
@@ -227,7 +229,10 @@ impl Renderer {
             ssao_params: std::cell::Cell::new(ssao::SsaoParams::default()),
             ssao_debug: std::cell::Cell::new(false),
             scene_lights_bgl: light_layer.bgl,
-            surface,
+            instance,
+            adapter_line,
+            surface: Some(surface),
+            window_overlay: std::cell::RefCell::new(None),
             device,
             queue,
             config,
@@ -300,6 +305,9 @@ impl Renderer {
             semi_blend: std::cell::Cell::new(true),
             scene_viewport: std::cell::Cell::new(None),
             stage_viewport: std::cell::Cell::new(None),
+            screen_display_w: std::cell::Cell::new(
+                legaia_render_kernels::vram_capture::PSX_SCREEN_WIDTH as u32,
+            ),
             dyn_lighting: std::cell::Cell::new(false),
             // Shadow sub-toggle defaults ON - it only bites while dynamic
             // lighting is enabled and lights are staged.

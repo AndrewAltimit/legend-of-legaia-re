@@ -266,6 +266,7 @@ impl PlayWindowApp {
             quit_prompt: None,
             from_launcher: std::env::var_os(crate::launcher::FROM_LAUNCHER_ENV).is_some(),
             to_launcher: false,
+            mobile: Default::default(),
             close_prompt: None,
             notice: None,
             player_shot_pending: false,

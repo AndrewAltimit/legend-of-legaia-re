@@ -509,7 +509,9 @@ impl Renderer {
                 filtered_present_rect(
                     sw,
                     sh,
-                    n.width,
+                    // The picture the display shows: a 640-wide display's
+                    // pixels are half as wide (`native_columns_per_pixel`).
+                    (n.width / self.native_columns_per_pixel()).max(1),
                     n.height,
                     self.display_filter_whole_steps.get(),
                 ),

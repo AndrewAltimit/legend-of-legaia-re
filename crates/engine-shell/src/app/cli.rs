@@ -623,7 +623,7 @@ pub(crate) enum Cmd {
     /// `[[expected]]` fixture.
     ///
     /// No disc required - the replay file (`j-replay-v1` TOML, see
-    /// `legaia_engine_shell::replay`) binds an RNG seed and a scenario
+    /// `crate::replay`) binds an RNG seed and a scenario
     /// label, not a CDNAME scene. The same input file run twice produces
     /// bit-identical traces.
     #[command(display_order = 9)]
@@ -646,7 +646,7 @@ pub(crate) enum Cmd {
         packs: Vec<PathBuf>,
     },
     /// Rewrite `j-replay-v1` files with many pad events into the compact
-    /// `[pad_runs]` form (`legaia_engine_shell::replay::PadRuns`). A file's
+    /// `[pad_runs]` form (`crate::replay::PadRuns`). A file's
     /// leading `#` comment lines are kept; each rewrite is checked to
     /// expand to the same per-frame pad stream before it is written. Files
     /// at or under the threshold, or already compact, are left alone.
@@ -2157,7 +2157,7 @@ mod launch_switch_table_tests {
     /// The `--flag` tokens of the host-drift page's "Launch switches against
     /// page settings" table: exact names, and `--prefix*` families.
     fn table_flags() -> (Vec<String>, Vec<String>) {
-        let page = include_str!("../../../../../docs/tooling/host-drift.md");
+        let page = include_str!("../../../../docs/tooling/host-drift.md");
         let start = page
             .find("### Launch switches against page settings")
             .expect("the launch-switch section");

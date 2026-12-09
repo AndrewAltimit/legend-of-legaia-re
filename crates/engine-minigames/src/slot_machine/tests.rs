@@ -1066,6 +1066,36 @@ fn the_rules_row_walks_both_pages_and_returns() {
     assert_eq!(m.fade_level(), 0);
 }
 
+/// The display is 640 wide but for the rules pages: 320 from the frame the
+/// fade to black ends (state `0x34` into `0x35`) to the frame the pages' own
+/// fade out ends (`0x38` into `0x39`).
+#[test]
+fn the_display_is_320_wide_on_the_rules_pages_only() {
+    let mut m = SlotMachine::new(payouts(), 1, 50);
+    assert_eq!(m.display_width(), 640);
+    m.skip_entry_fade();
+    m.cash_out_input(0x10);
+    m.cash_out_input(menu_pad::DOWN);
+    m.cash_out_input(menu_pad::DOWN);
+    m.cash_out_input(0x04);
+    let mut widths = Vec::new();
+    while m.phase() != SlotPhase::Idle {
+        let pressed = if m.retail_state() == 0x35 && m.fade_level() == 0 || m.retail_state() == 0x36
+        {
+            0x40
+        } else {
+            0
+        };
+        m.cash_out_input(pressed);
+        widths.push((m.retail_state(), m.display_width()));
+    }
+    for (state, w) in widths {
+        let rules = (0x35..=0x38).contains(&state);
+        assert_eq!(w, if rules { 320 } else { 640 }, "state {state:#x}");
+    }
+    assert_eq!(m.display_width(), 640);
+}
+
 /// Under three coins the idle state raises the prompt; any face button
 /// leaves through the fade.
 #[test]

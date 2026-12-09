@@ -140,6 +140,7 @@ impl LegaiaMinigames {
                 b: [l.b.0, l.b.1],
                 rgb: [l.prim.color.0, l.prim.color.1, l.prim.color.2],
                 semi: l.prim.code & 0x02 != 0,
+                z: l.prim.b.z,
             })
             .collect();
         prims.extend(usp::payline_screen_prims(&segments));

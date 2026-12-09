@@ -97,6 +97,11 @@ pub struct HostScreenPrims {
     /// How black a skipped cast's dip is, `0.0..=1.0`
     /// (`CastPace::curtain`).
     pub cast_curtain: f32,
+    /// The width of the display the host draws this frame in
+    /// (`minigame_hud::display_width`, `0` or `320` for the stage): the slot
+    /// layers come in its pixels, and every other layer, authored on the
+    /// 320-wide stage, is carried onto it (`screen_prim::scale_display_x`).
+    pub display_w: u32,
 }
 
 /// One frame of the PROT-0900 screen-effect widget family as screen
@@ -206,6 +211,7 @@ pub fn compose_screen_prims(
         world_map_sky,
         pack_mode_world,
         cast_curtain,
+        display_w,
     } = host;
 
     // A run-rules screen (the New Game rules, the Boss Rush intermission or
@@ -387,15 +393,29 @@ pub fn compose_screen_prims(
         over.push(screen_prim::screen_effect_push_prim(0, 2, acc * 0x01_0101));
     }
     over.extend(baka_hud);
+    // A wider display (the slot machine's hi-res mode): what is composed so
+    // far was authored on the 320-wide stage, the slot layers already in the
+    // display's pixels.
+    let to_display = |list: &mut Vec<ScreenPrim>| {
+        if display_w > screen_prim::PSX_DISPLAY_W as u32 {
+            for p in list.iter_mut() {
+                screen_prim::scale_display_x(p, display_w);
+            }
+        }
+    };
+    to_display(&mut under);
+    to_display(&mut over);
     if slot_rules_page(world) {
         under.extend(slot_cabinet);
     } else {
         over.extend(slot_cabinet);
     }
     over.extend(slot_paylines);
-    over.extend(fishing_line);
-    over.extend(fishing_hud);
-    over.extend(world_map_markers);
+    let mut tail = fishing_line;
+    tail.extend(fishing_hud);
+    tail.extend(world_map_markers);
+    to_display(&mut tail);
+    over.extend(tail);
     // A frame a field-VM `43 12` copy is waiting to read back (the ending
     // vignettes' photo grab) carries nothing textured from the copy's own
     // destination. On the console the copy runs in the frame it is queued,
@@ -481,6 +501,7 @@ mod tests {
             world_map_sky: tag(111),
             pack_mode_world: tag(112),
             cast_curtain: 0.0,
+            display_w: 320,
         };
         let (under, over) = compose_screen_prims(&w, &menu, None, host);
         // A readout prim deeper than bucket 0 (the popups' bucket 1) stays

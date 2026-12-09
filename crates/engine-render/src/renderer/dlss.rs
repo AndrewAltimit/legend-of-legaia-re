@@ -104,7 +104,15 @@ where
     let (device, queue) =
         dlss_wgpu::request_device(pid, &adapter, &desc, &mut support, Some(limits))
             .map_err(|e| anyhow::anyhow!("no DLSS device: {e}"))?;
-    let mut parts = configure_surface(surface, &adapter, device.clone(), queue, width, height);
+    let mut parts = configure_surface(
+        instance.clone(),
+        surface,
+        &adapter,
+        device.clone(),
+        queue,
+        width,
+        height,
+    );
     if !support.super_resolution_supported {
         // The device stands; it just cannot run DLSS.
         parts.upscaler_reason = Some(format!("{} has no DLSS (needs an RTX card)", info.name));

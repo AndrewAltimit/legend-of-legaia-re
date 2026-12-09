@@ -13,6 +13,8 @@ pipeline may change that - the same rule that governs the rest of the repo.
 | Release workflow | [`.github/workflows/release.yml`](../../.github/workflows/release.yml) | Tag trigger, test gate, the two build jobs, publish |
 | Toolchain provisioning | [`scripts/ci/setup-cross-toolchain.sh`](../../scripts/ci/setup-cross-toolchain.sh) | Per-target cross toolchain, idempotent |
 | Build + package | [`scripts/ci/release-build.sh`](../../scripts/ci/release-build.sh) | Per-target build, staging, archive, checksum |
+| Android APK | [`scripts/android/build-apk.sh`](../../scripts/android/build-apk.sh), [`setup-android-sdk.sh`](../../scripts/android/setup-android-sdk.sh) | The signed arm64 APK ([android.md](android.md)) |
+| Android signing | [`scripts/ci/setup-android-signing.sh`](../../scripts/ci/setup-android-signing.sh), [`android-sign-apk.sh`](../../scripts/ci/android-sign-apk.sh) | The key, its secrets, and the signer check ([below](#the-android-signing-key)) |
 
 ## Cutting a release
 
@@ -65,6 +67,7 @@ cross-compiles - including the x86_64 Linux one.
 | `aarch64-unknown-linux-gnu` | Native | `Legend of Legaia`, `Legaia Explorer`, every command-line binary |
 | `x86_64-pc-windows-gnu` | mingw-w64 cross | `Legend of Legaia.exe`, `Legaia Explorer.exe` (both GUI-subsystem), every command-line binary |
 | `x86_64-unknown-linux-gnu` | `cargo-zigbuild` cross + amd64 ALSA / libudev sysroot, glibc pinned to 2.28 | As `aarch64-unknown-linux-gnu` |
+| `aarch64-linux-android` | NDK r29 sysroot with the system clang; x86_64 build tools under `qemu-x86_64` | `legend-of-legaia-<version>-android-arm64.apk`: the launcher and the game in one app |
 | `universal-apple-darwin` | Native on a macOS runner: `aarch64-apple-darwin` + `x86_64-apple-darwin`, fused by `lipo` | `Legend of Legaia.app`, `Legaia Explorer.app`, every command-line binary |
 
 The per-target binary list is declared explicitly in `release-build.sh`, and
@@ -376,8 +379,13 @@ legaia-tools-<version>-aarch64-unknown-linux-gnu.tar.gz
 legaia-tools-<version>-x86_64-pc-windows-gnu.zip
 legaia-tools-<version>-x86_64-unknown-linux-gnu.tar.gz
 legaia-tools-<version>-universal-apple-darwin.tar.gz
+legend-of-legaia-<version>-android-arm64.apk
 SHA256SUMS
 ```
+
+The APK is the one artifact that is not an archive: it carries the program,
+`LICENSE`, `LICENSE-MIT` and `THIRD-PARTY-LICENSES.txt` (under `assets/`)
+itself, and is signed ([below](#the-android-signing-key)).
 
 `<version>` is the tag with its leading `v` stripped, so `v0.2.0` yields
 `legaia-tools-0.2.0-x86_64-pc-windows-gnu.zip`. Linux and macOS ship
@@ -464,6 +472,63 @@ Verify a download against the published manifest:
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
 ```
+
+## The Android signing key
+
+Android installs an update only over an app signed with the same key, so the
+APK is signed with one project key for its whole life. The key lives in two
+repository secrets, named once in
+[`scripts/ci/android-signing-names.sh`](../../scripts/ci/android-signing-names.sh):
+
+| Secret | Holds |
+|---|---|
+| `LEGAIA_ANDROID_KEYSTORE_BASE64` | the PKCS#12 keystore, base64 |
+| `LEGAIA_ANDROID_KEYSTORE_PASSWORD` | its password |
+
+`release.yml`'s `build-android` job reads them when it publishes (a tag push,
+or a dispatch with `publish`), and fails at the signing step, naming the
+missing secret, when they are absent. A dry run signs with a throwaway key
+and publishes nothing. After signing, `android-sign-apk.sh` checks the APK
+with `apksigner verify --print-certs` and compares the signer's SHA-256 with
+the committed pin, `scripts/ci/android-signing-cert.sha256`, so a release
+signed with any other key fails. `main-ci.yml` runs
+`check-android-signing.py` (the workflow names the same secrets as the names
+file) and `test_android_signing.py` (the setup script against a stub `gh`).
+
+### Creating the key (once, by the repository owner)
+
+Needs `keytool` (any JDK), `gh` logged in with admin rights on the
+repository. From a clone of the repository:
+
+```bash
+scripts/ci/setup-android-signing.sh --dry-run    # optional: shows the plan, writes nothing
+scripts/ci/setup-android-signing.sh
+```
+
+The script shows the repository, the backup folder and the two secret names,
+then asks you to type `yes`. It then:
+
+1. generates a random 64-character password and an RSA 4096 key valid for
+   50 years, with `CN=Legaia Engine` as its only name field;
+2. keeps the keystore and password in the backup folder
+   (`~/.config/legaia-android-signing`, or `--backup-dir` /
+   `LEGAIA_ANDROID_SIGNING_DIR`; folder mode 0700, files 0600);
+3. sets the two secrets through `gh secret set`, reading the values from
+   standard input, so the password never appears in a command line, the
+   output or the shell history;
+4. prints the certificate's SHA-256 and writes it to
+   `scripts/ci/android-signing-cert.sha256`.
+
+Then two steps are yours: copy the backup folder somewhere safe (a password
+manager or an offline drive; GitHub never gives a secret back, and a lost key
+means nobody can update the app in place), and commit the pin file.
+
+Running it again never overwrites anything. `--reupload` sets the secrets
+again from the backup (a new repository, a deleted secret). `--replace-key`
+makes a new key after you type `replace`, and warns first: everyone who
+installed an earlier APK has to uninstall it, losing the saves stored in the
+app, before the next one installs. A run that stopped between the backup and
+the last secret is finished by running it again.
 
 ## Runner provisioning
 

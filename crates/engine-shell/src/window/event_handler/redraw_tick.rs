@@ -39,6 +39,7 @@ impl PlayWindowApp {
             self.session.host.world.seed_carried_player_seat(x, y, z);
         }
         self.poll_pack_watch();
+        self.platform_frame();
         self.poll_gamepad();
         self.run_sim_ticks(ticks);
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
@@ -93,8 +94,11 @@ impl PlayWindowApp {
             self.pending_key_name = Some(name);
             self.last_pad = Some(legaia_engine_system::gamepad::PadStyle {
                 glyphs,
-                space: legaia_engine_system::gamepad::ButtonSpace::Standard,
+                space: legaia_engine_system::gamepad::parse_capture_name(name)
+                    .map_or_else(Default::default, |(s, _)| s),
             });
+        } else if poll.touched {
+            self.last_pad = Some(crate::window::mobile::TOUCH_STYLE);
         }
         for name in &poll.connected {
             self.show_notice(format!("Controller connected: {name}"));
@@ -177,7 +181,14 @@ impl PlayWindowApp {
         // *Pause when not focused* holds the world as the panel does, and
         // keeps saying so on the notice line (a stream shows the window).
         if self.focus_paused {
-            self.show_notice("Paused: click the window to play".to_string());
+            self.show_notice(
+                if crate::platform::get().is_some() {
+                    "Paused"
+                } else {
+                    "Paused: click the window to play"
+                }
+                .to_string(),
+            );
         }
         let run_ticks = if self.cutscene.is_some() || panel_holds || self.focus_paused {
             0

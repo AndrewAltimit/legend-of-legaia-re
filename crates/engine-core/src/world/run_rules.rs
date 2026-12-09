@@ -102,6 +102,9 @@ pub struct RunRulesState {
     steals: BTreeMap<u16, legaia_game_tables::steal_table::StealEntry>,
     /// Randomized formations registered this scene.
     random_formations: Vec<u16>,
+    /// The run-wide tables the randomizer redealt, and what they replaced
+    /// (`world::run_rules_tables`).
+    pub(in crate::world) tables: super::run_rules_tables::RunTablesShadow,
 }
 
 /// The parts of a character record each carried part spans: levels (EXP,
@@ -405,8 +408,10 @@ impl World {
     /// [`World::begin_new_game`]; the New Game+ carry waits for
     /// [`Self::finish_run_new_game`].
     pub(crate) fn begin_run_new_game(&mut self) {
-        // A New Game out of a fight leaves the disc's tables behind.
+        // A New Game out of a fight leaves the disc's tables behind, and so
+        // does one out of a redealt run.
         self.run_rules_end_battle();
+        self.run_tables_restore();
         let staged = self.run_rules.staged.take().unwrap_or_default();
         let record = std::mem::take(&mut self.run_rules.record);
         let pools = self.run_rules.pools.take();
@@ -422,6 +427,7 @@ impl World {
             self.run_rules.run_id = r | 1;
         }
         self.run_rules.pending_carry = staged.carry;
+        self.run_tables_apply();
     }
 
     /// The New Game's second half, after the starting party and bag are
@@ -1168,6 +1174,7 @@ impl World {
     /// run is retail).
     pub fn run_rules_load_block(&mut self, block: Option<&[u8]>) {
         self.run_rules_end_battle();
+        self.run_tables_restore();
         let s = block.and_then(RunSave::decode).unwrap_or_default();
         let pools = self.run_rules.pools.take();
         self.run_rules = RunRulesState {
@@ -1178,6 +1185,7 @@ impl World {
             pools,
             ..Default::default()
         };
+        self.run_tables_apply();
     }
 
     /// Put a loaded save's extra accessories back on ([`WornExtra`]): each

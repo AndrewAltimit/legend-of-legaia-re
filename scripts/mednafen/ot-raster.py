@@ -19,6 +19,12 @@ records are the SCUS frame driver's, so a battle, a field or a minigame frame
 - quads split `(v0, v1, v2)` + `(v1, v2, v3)`, UVs affine, prims wider than
   1023 or taller than 511 rejected as the GPU rejects them.
 
+`--gradients q12` interpolates as the GPU does instead of on the exact plane: each
+gradient the q12 quotient truncated toward zero, stepped from the triangle's
+leftmost corner off its value plus one half (engine-render's `gpu_interp`); with it
+the console rule reproduces a Mednafen state's table to the pixel where exact
+planes leave a row of halves (`minigame_muscle_dome`, `name_input_ui`).
+
 No mask bit, and no dither unless `--rule` names one (`console`: the GPU's
 `-4..3` matrix on shaded and texture-blended draws; `pcsx`: PCSX-Redux's
 `0..7` table on Gouraud draws only), and then only while the texpage
@@ -64,9 +70,34 @@ CONSOLE_DITHER = np.array([[-4, 0, -3, 1], [2, -2, 3, -1], [-3, 1, -4, 0], [3, -
 PCSX_DITHER = 7 - np.array([[7, 0, 6, 1], [2, 5, 3, 4], [1, 6, 0, 7], [4, 3, 5, 2]])
 
 
+def tdiv(a: int, b: int) -> int:
+    q = abs(a) // abs(b)
+    return q if (a >= 0) == (b >= 0) else -q
+
+
+def gpu_interp(t, a, xs, ys):
+    """The GPU's value at each pixel: q12 gradients truncated toward zero, stepped
+    from the leftmost corner (ties as the GPU breaks them) off its value plus one half."""
+    (x0, y0), (x1, y1), (x2, y2) = t
+    den = (x1 - x0) * (y2 - y1) - (x2 - x1) * (y1 - y0)
+    k = 0
+    if x1 <= x0:
+        k = 2 if x2 <= x1 else 1
+    elif x2 < x0:
+        k = 2
+    if den == 0:
+        return np.full(len(xs), a[k], np.int64)
+    gx = tdiv(((a[1] - a[0]) * (y2 - y1) - (a[2] - a[1]) * (y1 - y0)) * 4096, den)
+    gy = tdiv(((x1 - x0) * (a[2] - a[1]) - (x2 - x1) * (a[1] - a[0])) * 4096, den)
+    xk, yk = t[k]
+    return (a[k] * 4096 + 2048 + gx * (xs.astype(np.int64) - xk) + gy * (ys.astype(np.int64) - yk)) >> 12
+
+
 class Raster:
-    def __init__(self, ram: bytes, vram: np.ndarray, rule: str = "floor"):
+    def __init__(self, ram: bytes, vram: np.ndarray, rule: str = "floor", q12: bool = False):
         self.rule = rule
+        self.q12 = q12
+        self.tri = None
         self.ram = ram
         self.vram = vram
         self.fb = np.zeros((H, W, 3), dtype=np.int32)
@@ -119,7 +150,9 @@ class Raster:
     def shade(self, ys, xs, cols, uvs, bary, tex, tpage, clut, semi, raw, gour):
         l0, l1, l2 = bary
         half = 0.5 if self.rule == "console" else 1e-6
-        if gour:
+        if gour and self.q12:
+            c = [gpu_interp(self.tri, [cols[i][k] for i in range(3)], xs, ys).astype(float) for k in range(3)]
+        elif gour:
             c = [l0 * cols[0][k] + l1 * cols[1][k] + l2 * cols[2][k] + half for k in range(3)]
         else:
             c = [np.full(l0.shape, cols[0][k], dtype=float) for k in range(3)]
@@ -135,8 +168,12 @@ class Raster:
             sm = np.ones(len(ys), bool) if semi else None
             self.blend(ys, xs, src, sm, (self.tpage >> 5) & 3)
             return
-        u = np.floor(l0 * uvs[0][0] + l1 * uvs[1][0] + l2 * uvs[2][0] + half).astype(np.int32)
-        v = np.floor(l0 * uvs[0][1] + l1 * uvs[1][1] + l2 * uvs[2][1] + half).astype(np.int32)
+        if self.q12:
+            u = gpu_interp(self.tri, [uvs[i][0] for i in range(3)], xs, ys).astype(np.int32)
+            v = gpu_interp(self.tri, [uvs[i][1] for i in range(3)], xs, ys).astype(np.int32)
+        else:
+            u = np.floor(l0 * uvs[0][0] + l1 * uvs[1][0] + l2 * uvs[2][0] + half).astype(np.int32)
+            v = np.floor(l0 * uvs[0][1] + l1 * uvs[1][1] + l2 * uvs[2][1] + half).astype(np.int32)
         r, g, b, stp, transparent = self.texel(tpage, clut, u, v)
         t = [r, g, b]
         if not raw:
@@ -186,6 +223,7 @@ class Raster:
         if not inside.any():
             return 0
         bary = (w0[inside] / area, w1[inside] / area, w2[inside] / area)
+        self.tri = vs
         self.shade(gy[inside], gx[inside], cols, uvs, bary, **kw)
         return int(inside.sum())
 
@@ -333,6 +371,10 @@ def main() -> int:
         "--rule", choices=("floor", "console", "pcsx"), default="floor",
         help="5-bit cut: truncate (default), the console's dither, PCSX-Redux's",
     )
+    ap.add_argument(
+        "--gradients", choices=("exact", "q12"), default="exact",
+        help="interpolate on the exact plane (default) or by the GPU's truncated q12 gradients",
+    )
     args = ap.parse_args()
 
     ram = open(args.ram, "rb").read()
@@ -348,7 +390,7 @@ def main() -> int:
             return not only
         return clut not in skip and (not only or clut in only)
 
-    r = Raster(ram, vram, args.rule)
+    r = Raster(ram, vram, args.rule, args.gradients == "q12")
     log = []
     walk(r, args.record, wanted, log)
     # The console's 5-to-8-bit expansion, as the VRAM dumps present it.

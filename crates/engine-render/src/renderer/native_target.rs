@@ -116,10 +116,27 @@ pub(crate) fn native_present_rect(sw: u32, sh: u32, nw: u32, nh: u32) -> (f32, f
     (x, y, w, h)
 }
 
-/// The inverse of [`native_present_rect`]: window pixel `(x, y)` in the
+/// [`native_present_rect`] for a frame whose pixels are `k` times narrower
+/// than tall-for-tall stage pixels (the slot machine's 640-wide display on a
+/// `640 x 240` target, `k = 2`): laid out as the `nw / k`-wide picture the
+/// display shows, then stretched over its pixels.
+pub(crate) fn native_present_rect_wide(
+    (sw, sh): (u32, u32),
+    (nw, nh): (u32, u32),
+    k: u32,
+) -> (f32, f32, f32, f32) {
+    native_present_rect(sw, sh, (nw / k.max(1)).max(1), nh)
+}
+
+/// The inverse of [`native_present_rect_wide`]: window pixel `(x, y)` in the
 /// pixels of the `(nw, nh)` frame shown on an `(sw, sh)` surface.
-fn window_to_native((x, y): (f64, f64), (sw, sh): (u32, u32), (nw, nh): (u32, u32)) -> (f64, f64) {
-    let (rx, ry, rw, rh) = native_present_rect(sw, sh, nw, nh);
+fn window_to_native(
+    (x, y): (f64, f64),
+    (sw, sh): (u32, u32),
+    (nw, nh): (u32, u32),
+    k: u32,
+) -> (f64, f64) {
+    let (rx, ry, rw, rh) = native_present_rect_wide((sw, sh), (nw, nh), k);
     (
         (x - f64::from(rx)) * f64::from(nw) / f64::from(rw.max(1.0)),
         (y - f64::from(ry)) * f64::from(nh) / f64::from(rh.max(1.0)),
@@ -162,7 +179,19 @@ impl Renderer {
             return (x, y);
         };
         let (sw, sh) = self.presented_size();
-        window_to_native((x, y), (sw, sh), (nw, nh))
+        window_to_native((x, y), (sw, sh), (nw, nh), self.native_columns_per_pixel())
+    }
+
+    /// How many target columns one presented stage column holds: `2` while
+    /// the native target carries the slot machine's 640-wide display
+    /// ([`Self::set_screen_display_width`]), `1` otherwise.
+    pub(crate) fn native_columns_per_pixel(&self) -> u32 {
+        let wide = self.screen_display_w.get()
+            / legaia_render_kernels::vram_capture::PSX_SCREEN_WIDTH as u32;
+        match self.native.as_ref() {
+            Some(n) if wide > 1 && n.width >= wide * 320 => wide,
+            _ => 1,
+        }
     }
 
     /// The size every pass of a frame draws at: the native target's when
@@ -363,11 +392,10 @@ impl Renderer {
                 scale: [1.0, 1.0, 0.0, 0.0],
             }]),
         );
-        let (x, y, w, h) = native_present_rect(
-            self.config.width,
-            self.config.height,
-            native.width,
-            native.height,
+        let (x, y, w, h) = native_present_rect_wide(
+            (self.config.width, self.config.height),
+            (native.width, native.height),
+            self.native_columns_per_pixel(),
         );
         let mut enc = self
             .device
@@ -412,7 +440,7 @@ mod tests {
     #[test]
     fn a_window_point_lands_on_the_frame_pixel_shown_there() {
         // 1440x1080 shows the frame at 4x with an 80 / 60 px border.
-        let at = |x, y| window_to_native((x, y), (1440, 1080), (320, 240));
+        let at = |x, y| window_to_native((x, y), (1440, 1080), (320, 240), 1);
         assert_eq!(at(80.0, 60.0), (0.0, 0.0));
         assert_eq!(at(84.0, 68.0), (1.0, 2.0));
         assert_eq!(at(1360.0, 1020.0), (320.0, 240.0));

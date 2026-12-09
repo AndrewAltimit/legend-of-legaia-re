@@ -36,7 +36,7 @@ use std::sync::Arc;
 use glam::{Mat3, Mat4, Vec3};
 use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
 use legaia_engine_core::world::World;
-use legaia_engine_system::gpu_draw_cost::Faces;
+use legaia_engine_system::gpu_draw_cost::{Faces, LinkedPacket, PolyKind, TexWords};
 
 /// The `SZ` a primitive's corner mean must reach to be linked in battle: the
 /// near floor `0x10` (`0x1F80037E`) on `OTZ = mean SZ >> 2`.
@@ -50,6 +50,38 @@ struct LinkPrim {
     /// The dispatcher's primitive kind (the group flags `>> 1`), which picks
     /// the leaf and so its cull rules ([`RetailLeaf`]).
     kind: u8,
+    /// What the GPU draws of it once linked ([`LinkedPacket`]).
+    gpu: PrimGpu,
+}
+
+/// A census primitive's packet as the GPU prices it: the group's packet
+/// shape and ABE, the prim's page, palette and UVs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct PrimGpu {
+    textured: bool,
+    gouraud: bool,
+    abe: bool,
+    tsb: u16,
+    cba: u16,
+    uv: [[u8; 2]; 4],
+}
+
+impl PrimGpu {
+    fn of(p: &legaia_tmd::legaia_prims::Prim, g: &legaia_tmd::legaia_prims::GroupHeader) -> Self {
+        let shape = legaia_tmd::descriptor::Descriptor::for_flags(g.flags).map(|d| d.packet_shape);
+        let mut uv = [[0u8; 2]; 4];
+        for (o, &(u, v)) in uv.iter_mut().zip(p.uvs.iter()) {
+            *o = [u, v];
+        }
+        Self {
+            textured: shape.is_some_and(|s| s.is_textured()),
+            gouraud: shape.is_some_and(|s| s.is_gouraud()),
+            abe: g.abe(),
+            tsb: p.tsb,
+            cba: p.cba,
+            uv,
+        }
+    }
 }
 
 /// One TMD object's vertices and primitives.
@@ -106,16 +138,19 @@ impl LinkMesh {
                     if idx.iter().any(|&i| u32::from(i) >= n_vert) {
                         continue;
                     }
+                    let gpu = PrimGpu::of(p, &g.header);
                     match idx.len() {
                         3 => prims.push(LinkPrim {
                             v: [idx[0], idx[1], idx[2], 0],
                             quad: false,
                             kind,
+                            gpu,
                         }),
                         4 => prims.push(LinkPrim {
                             v: [idx[0], idx[1], idx[2], idx[3]],
                             quad: true,
                             kind,
+                            gpu,
                         }),
                         _ => {}
                     }
@@ -293,6 +328,22 @@ pub struct LinkScratch {
     /// Each drawn body's seat and tally this count, for
     /// `LEGAIA_DIAG_CENSUS_FATES`.
     bodies: Vec<(usize, PrimTally)>,
+    /// Collect the packets the objects being counted link
+    /// ([`Self::packets`]), and whether their draw word blends them.
+    collect: Option<bool>,
+    /// The bodies' linked packets this count, in link order, at their GTE
+    /// corners ([`battle_body_packets`]).
+    packets: Vec<LinkedPacket>,
+}
+
+impl LinkScratch {
+    /// The packets the drawn bodies linked on the last count, in link
+    /// order, at their GTE corners: the bodies' share of the frame's table
+    /// as retail's leaves build it, every face whose `NCLIP` is zero among
+    /// them. Empty unless the count ran on the leaves' own rules.
+    pub fn body_packets(&self) -> &[LinkedPacket] {
+        &self.packets
+    }
 }
 
 /// The body key the summon creature's seat is counted under.
@@ -351,6 +402,7 @@ fn tally_object(
         scratch.clip.push([x, y, w]);
     }
     if scratch.retail_rules {
+        let collect = scratch.collect.map(|semi| (&mut scratch.packets, semi));
         return tally_retail(
             obj,
             &scratch.clip,
@@ -358,6 +410,7 @@ fn tally_object(
             offscreen_reject,
             scratch.bank2,
             scratch.split,
+            collect,
         );
     }
     let clip = &scratch.clip;
@@ -503,6 +556,7 @@ fn tally_retail(
     quad_off_screen: bool,
     bank2: bool,
     split: bool,
+    mut collect: Option<(&mut Vec<LinkedPacket>, bool)>,
 ) -> PrimTally {
     use legaia_engine_battle_loop::grounded_cost::{LeafPath, leaf_pass_cycles, off_screen_test};
     let mut t = PrimTally {
@@ -614,6 +668,9 @@ fn tally_retail(
                 second_half && !matches!(path, LeafPath::Winding | LeafPath::Near),
             );
         }
+        if let (Fate::Linked, Some((out, semi))) = (fate, collect.as_mut()) {
+            out.push(linked_packet(p, &c, bank2, *semi));
+        }
         if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
             t.leaves[row][match fate {
                 Fate::Linked => 0,
@@ -631,6 +688,27 @@ fn tally_retail(
         }
     }
     t
+}
+
+/// The packet a linked census primitive puts in the table: its GTE corners,
+/// the group's shape (bank 2's leaves write flat packets) and the group's
+/// ABE or the body's draw word's.
+fn linked_packet(p: &LinkPrim, c: &[(i32, i32, i32); 4], bank2: bool, semi: bool) -> LinkedPacket {
+    let g = &p.gpu;
+    LinkedPacket {
+        xy: c.map(|v| [v.0, v.1]),
+        uv: g.uv,
+        kind: PolyKind {
+            quad: p.quad,
+            shaded: g.gouraud && !bank2,
+            textured: g.textured,
+            semi: g.abe || semi,
+        },
+        tex: g.textured.then_some(TexWords {
+            tsb: g.tsb,
+            cba: g.cba & 0x7FFF,
+        }),
+    }
 }
 
 /// Whether a body drawn under colour word `word` runs handler bank 2: the
@@ -850,6 +928,7 @@ pub fn battle_link_count(
         || world.toggles.battle_grounded_frame_cost
         || world.toggles.battle_census_retail_culls;
     scratch.bodies.clear();
+    scratch.packets.clear();
     let pose = world.battle_cam_pose();
     // The camera the window composes, `cam` (the focus on the scaled stage);
     // the aspect does not move a cull.
@@ -943,6 +1022,10 @@ pub fn battle_link_count(
         let rotate = a.battle_animation.is_some() || world.player_actor_slot == Some(i as u8);
         let bones = a.pose_frame.as_ref().map(|p| p.bone_outputs.as_slice());
         scratch.bank2 = word_bank2(plan.draw_colour);
+        let t = &world.toggles;
+        scratch.collect = (t.battle_gpu_census_bodies
+            && (t.battle_mednafen_gpu_wait() || t.battle_gpu_cost_step))
+            .then(|| plan.semi_mode().is_some());
         let (nb, objects, tally) = count_body(
             mesh,
             bones,
@@ -953,6 +1036,7 @@ pub fn battle_link_count(
             scratch,
         );
         scratch.bank2 = false;
+        scratch.collect = None;
         out.bodies += nb;
         units.bodies += 1;
         units.body_objects += objects;
@@ -1244,6 +1328,12 @@ fn tally_kind4_build(
 }
 
 impl crate::scene_host::SceneHost {
+    /// The drawn bodies' linked packets on the last census
+    /// ([`LinkScratch::body_packets`]).
+    pub fn battle_body_packets(&self) -> &[LinkedPacket] {
+        self.battle_link_scratch.body_packets()
+    }
+
     /// Record the second backdrop copy the battle edge resolved for this
     /// fight's stage (`DAT_80078B50`), which the census's stage draws.
     pub fn set_battle_link_second(
@@ -1517,6 +1607,7 @@ mod tests {
                 v: [0, 1, 2, 3],
                 quad: true,
                 kind: 19,
+                gpu: PrimGpu::default(),
             }],
             groups: 1,
         }
@@ -1549,6 +1640,7 @@ mod tests {
                 v: [0, 1, 2, 0],
                 quad: false,
                 kind: 18,
+                gpu: PrimGpu::default(),
             };
             o
         };
@@ -1579,6 +1671,15 @@ mod tests {
             );
             assert_eq!(t.linked(), u32::from(faces == Faces::Ccw), "the float rule");
         }
+        // The dot's packet is collected for the GPU's price at its GTE
+        // corners, whatever its winding.
+        let mut s = LinkScratch {
+            collect: Some(false),
+            ..retail()
+        };
+        tally_object(&dot, None, false, &EYE, Faces::Cw, false, &mut s);
+        assert_eq!(s.body_packets().len(), 1);
+        assert!(!s.body_packets()[0].kind.quad);
         // Under the near floor (mean `SZ` under `64`), culled either way.
         let near = tri(40.0, 0.2, [0.0, 0.0]);
         let t = tally_object(&near, None, false, &EYE, Faces::Both, false, &mut retail());

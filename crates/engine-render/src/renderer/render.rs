@@ -29,7 +29,11 @@ impl Renderer {
     /// * `Mesh { mesh, mvp }` - depth-tested 3D mesh draw (Phase 1 TMD viewer).
     pub fn render(&self, target: RenderTarget<'_>) -> Result<()> {
         self.mesh_buffers.next_frame();
-        let frame = match self.surface.get_current_texture() {
+        let Some(surface) = &self.surface else {
+            self.flush_mesh_rewrites();
+            return Ok(());
+        };
+        let frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
             // A hidden or minimised window: nothing to present this frame,
@@ -82,6 +86,7 @@ impl Renderer {
             }
             None => self.encode_frame(target, &view)?,
         }
+        self.draw_window_overlay(&view);
         self.queue.present(frame);
         crate::profile::mark("present");
         Ok(())

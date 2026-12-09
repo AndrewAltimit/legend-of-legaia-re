@@ -294,6 +294,13 @@ pub(super) fn cross_over(
     r
 }
 
+thread_local! {
+    /// Set while a crossing walks out to the crossing scene it was planned
+    /// through: a script on that walk that undoes a flag the plan rests on
+    /// stops it ([`pad_walk`]'s `undone`).
+    pub(super) static OUTBOUND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// [`cross_over`]'s body; `refused_here` collects the doors it refused.
 pub(super) fn cross_over_inner(
     session: &mut NativeSession,
@@ -359,7 +366,9 @@ pub(super) fn cross_over_inner(
         let (fx, fz) = player_xz(session);
         let left_from = tile_of(fx, fz);
         LAST_HOP_DOOR.with(|l| *l.borrow_mut() = None);
+        OUTBOUND.with(|o| o.set(true));
         let r = pad_hop(session, graph, &x);
+        OUTBOUND.with(|o| o.set(false));
         let out_door = LAST_HOP_DOOR.with(|l| l.borrow().clone());
         if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
             let (px, pz) = player_xz(session);

@@ -51,8 +51,24 @@ pub struct SmokeFrame {
 }
 
 impl SmokeFrame {
-    /// Measure two same-sized RGBA frames.
+    /// Measure two RGBA frames of one height. The accuracy frame may be twice
+    /// the other's width: the slot machine draws at its own 640-wide display in
+    /// PSX mode only, so its accuracy frame is read in averaged column pairs.
+    /// The smoke tier looks for broken frames, not raster differences, so the
+    /// average loses nothing it measures.
     pub fn measure(accuracy: &[u8], frame: &[u8]) -> Option<Self> {
+        let halved: Vec<u8>;
+        let accuracy = if accuracy.len() == 2 * frame.len() && accuracy.len().is_multiple_of(8) {
+            halved = accuracy
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .flat_map(|p| std::array::from_fn::<u8, 4, _>(|i| p[i].midpoint(p[i + 4])))
+                .collect();
+            &halved[..]
+        } else {
+            accuracy
+        };
         if accuracy.len() != frame.len() || accuracy.is_empty() {
             return None;
         }
@@ -397,18 +413,23 @@ impl Baseline {
     }
 }
 
+/// One still's `exact`, `step` and loss split ([`ImageScore::loss_split`]).
+///
+/// [`ImageScore::loss_split`]: crate::retail_compare_image::ImageScore::loss_split
+type PixelRow = (f64, f64, [u32; 3]);
+
 /// The strict pixel scores per class and capturing emulator, over the
 /// retail-disc stills. The two emulators rasterise by different rules, so
 /// they are never averaged together.
 fn pixel_table(reports: &[StateReport]) -> String {
     use std::fmt::Write as _;
-    let mut groups: BTreeMap<(String, &str), Vec<(f64, f64)>> = BTreeMap::new();
+    let mut groups: BTreeMap<(String, &str), Vec<PixelRow>> = BTreeMap::new();
     for r in reports.iter().filter(|r| r.resident_patch.is_none()) {
         if let (Some(img), Some(_)) = (&r.image, ratcheted_pixels(r)) {
             groups
                 .entry((format!("{:?}", r.class), r.emulator.as_str()))
                 .or_default()
-                .push((img.exact, img.exact_step));
+                .push((img.exact, img.exact_step, img.loss_split()));
         }
     }
     let mut s = String::new();
@@ -419,25 +440,31 @@ fn pixel_table(reports: &[StateReport]) -> String {
     let _ = writeln!(
         s,
         "`image` 1.000 means the same scene in the same place, not the same picture. \
-         This is the share of pixels whose 15-bit colour is retail's.\n"
+         This is the share of pixels whose 15-bit colour is retail's. The last column splits the \
+         pixels that differ: within one step (colour arithmetic), past it but on a neighbouring \
+         pixel (placement), and the rest.\n"
     );
     let _ = writeln!(
         s,
-        "| class | capture | stills | mean | median | lowest | within one step, mean | whole frame identical |\n\
-         |---|---|---|---|---|---|---|---|"
+        "| class | capture | stills | mean | median | lowest | within one step, mean | whole frame identical | colour / placement / rest |\n\
+         |---|---|---|---|---|---|---|---|---|"
     );
     for ((class, emulator), mut v) in groups {
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         let n = v.len();
-        let mean = |f: fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>() / n as f64;
+        let mean = |f: fn(&PixelRow) -> f64| v.iter().map(f).sum::<f64>() / n as f64;
+        let lost = |i: usize| v.iter().map(|p| u64::from(p.2[i])).sum::<u64>();
         let _ = writeln!(
             s,
-            "| {class} | {emulator} | {n} | {:.4} | {:.4} | {:.4} | {:.4} | {} |",
+            "| {class} | {emulator} | {n} | {:.4} | {:.4} | {:.4} | {:.4} | {} | {} / {} / {} |",
             mean(|p| p.0),
             v[n / 2].0,
             v[0].0,
             mean(|p| p.1),
-            v.iter().filter(|p| p.0 >= 1.0).count()
+            v.iter().filter(|p| p.0 >= 1.0).count(),
+            lost(0),
+            lost(1),
+            lost(2)
         );
     }
     s

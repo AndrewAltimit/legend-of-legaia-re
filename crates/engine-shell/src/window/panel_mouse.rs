@@ -87,7 +87,7 @@ impl PlayWindowApp {
                 super::settings_panel::scroll_to_cursor(self.settings_scroll, self.settings_cursor),
                 SETTINGS_SHOWN,
                 self.settings_cursor,
-                super::settings_panel::SETTINGS_ROWS.len(),
+                super::settings_panel::settings_rows().len(),
             ),
             PanelPage::Cheats => (
                 0,
@@ -149,13 +149,41 @@ impl PlayWindowApp {
         }
     }
 
+    /// A finger on the panel. A row is a few millimetres tall, so the first
+    /// tap picks one and only a tap on the picked row presses it; a tap
+    /// beside the panel closes it.
+    pub(super) fn panel_tap(&mut self, button: MouseButton) {
+        let Some(at) = self.cursor_on_stage() else {
+            return;
+        };
+        let (first, shown, cursor) = self.panel_list().unwrap_or((0, 0, 0));
+        match spot(at, shown) {
+            Spot::Row(i, _) if first + i != cursor => {
+                self.panel_move((first + i) as i32 - cursor as i32);
+            }
+            Spot::Outside => self.hotkey_help = false,
+            _ => self.panel_click(button),
+        }
+    }
+
+    /// A list row's height in window pixels.
+    pub(super) fn panel_row_pixels(&self) -> f32 {
+        let (_, h) = self.win.surface_size();
+        let presented = self
+            .win
+            .renderer
+            .as_ref()
+            .map_or(h, |r| r.presented_size().1);
+        ROW_H as f32 * presented as f32 / 240.0
+    }
+
     /// The wheel on the panel: one row a notch, stopping at the list's ends.
     pub(super) fn panel_wheel(&mut self, notches: f32) {
         let Some((_, _, cursor)) = self.panel_list() else {
             return;
         };
         let n = match self.panel_page() {
-            PanelPage::Settings => super::settings_panel::SETTINGS_ROWS.len(),
+            PanelPage::Settings => super::settings_panel::settings_rows().len(),
             PanelPage::Cheats => super::cheats_panel::CHEAT_ROWS,
             PanelPage::Scenes => self.scenes_rows().len(),
             PanelPage::Tools => super::tools_panel::TOOL_COUNT,

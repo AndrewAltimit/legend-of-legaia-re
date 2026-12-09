@@ -42,10 +42,19 @@ pub const DIGITS_OT: u32 = 1;
 /// OT bucket of the "COIN" label. `FUN_801d2cc0` links at
 /// `DAT_801d379c` (3 after the first call), and the label is linked before
 /// the panel in the same bucket, so it draws over it.
-pub const LABEL_OT: u32 = 3;
-/// OT bucket of the info panel (same bucket as the label, linked after it, so
-/// drawn first - one deeper here).
-pub const PANEL_OT: u32 = 4;
+///
+/// Here the bucket is one of the chrome's (`screen_prim::CHROME_OT_BUCKETS`),
+/// which is how a screen primitive says it draws with the dither down: the
+/// dot matrix's draw-mode packet, `FUN_80059010(p, 0, 0, 0x1D, 0)` linked at
+/// bucket 10 after the dots (`0x801D0F44..0x801D0F70`), lowers the draw
+/// mode's dither bit ahead of every bucket under it, and the `POLY_GT4`
+/// label and panel are drawn undithered. The order is kept: both stay in
+/// one bucket, the label linked first, over the digits' bucket.
+pub const LABEL_OT: u32 = 2;
+/// OT bucket of the info panel (the label's, linked after it, so drawn
+/// first).
+pub const PANEL_OT: u32 = LABEL_OT;
+const _: () = assert!(LABEL_OT < legaia_render_kernels::screen_prim::CHROME_OT_BUCKETS);
 /// First OT bucket of the depth-sorted 3D scene. Everything projected sits
 /// behind the dot matrix and the HUD.
 const SCENE_OT_BASE: u32 = 16;
@@ -164,14 +173,80 @@ pub struct SlotCabinetInput<'a> {
     pub balance: i32,
 }
 
-/// The 640-wide framebuffer point `(x, y)` in display space.
+std::thread_local! {
+    /// Display pixels per framebuffer pixel across: `0.5` while the machine
+    /// is drawn into the 320-wide display space every screen primitive is
+    /// authored in, `1.0` while it is drawn at its own 640-wide display
+    /// ([`slot_cabinet_prims_at`], [`slot_menu_prims_at`]).
+    static DISPLAY_X: std::cell::Cell<f32> = const { std::cell::Cell::new(0.5) };
+}
+
+/// Run `f` with the machine drawn at `display_w` (`640`, the hi-res mode's
+/// own pixels, or `320`, the stage every other screen primitive uses).
+fn at_display_width<R>(display_w: u32, f: impl FnOnce() -> R) -> R {
+    let k = if display_w >= 640 { 1.0 } else { 0.5 };
+    let was = DISPLAY_X.with(|c| c.replace(k));
+    let r = f();
+    DISPLAY_X.with(|c| c.set(was));
+    r
+}
+
+/// The 640-wide framebuffer point `(x, y)` in display space. On the
+/// machine's own display (PSX mode) a corner is the whole pixel `RTPS`
+/// writes ([`rtps_view`] drops the screen word's fraction), so a projection
+/// lands on the pixel it falls in, never the nearer one. The halved clean
+/// stage rounds.
 fn disp(p: (f32, f32)) -> (i16, i16) {
-    ((p.0 * 0.5).round() as i16, p.1.round() as i16)
+    let k = DISPLAY_X.with(std::cell::Cell::get);
+    if k >= 1.0 {
+        return (p.0.floor() as i16, p.1.floor() as i16);
+    }
+    ((p.0 * k).round() as i16, p.1.round() as i16)
+}
+
+/// Whether the machine is drawn on its own 640-wide display (PSX mode).
+fn hi_res() -> bool {
+    DISPLAY_X.with(std::cell::Cell::get) >= 1.0
+}
+
+/// `RTPS` of a view-space point the way the GTE computes it: `H / SZ` through
+/// the hardware reciprocal (`gte_divide`), then `SX = OFX + (IR1 * q) >> 16`,
+/// the low bits dropped. The float projection lands a hair either side of a
+/// whole pixel where this one does not: a medallion's right edge projects to
+/// `104.997` and retail draws it at `105`.
+fn rtps_view(vx: i32, vy: i32, vz: i32) -> (f32, f32) {
+    use legaia_render_kernels::gte::divide::gte_divide;
+    let ir = |v: i32| i64::from(v.clamp(-0x8000, 0x7FFF));
+    let (q, _) = gte_divide(sc::GTE_H as u16, vz.clamp(0, 0xFFFF) as u16);
+    let sx = sc::GTE_OFX as i64 + ((ir(vx) * q) >> 16);
+    let sy = sc::GTE_OFY as i64 + ((ir(vy) * q) >> 16);
+    (
+        sx.clamp(-0x400, 0x3FF) as f32,
+        sy.clamp(-0x400, 0x3FF) as f32,
+    )
+}
+
+/// A model-space point on the screen: on the 640-wide display retail's
+/// integer `RTPS` under the machine's camera ([`rtps_view`]), on the clean
+/// stage the float projection.
+fn project(x: i32, y: i32, z: i32) -> (f32, f32) {
+    if hi_res() {
+        let (vx, vy, vz) = sc::view_point(x, y, z);
+        return rtps_view(vx as i32, vy as i32, vz as i32);
+    }
+    sc::project(x, y, z)
 }
 
 /// Depth-derived OT bucket for model-space depth `z` (`-z` is toward the
 /// viewer): proportional to the view-space depth the GTE's `OTZ` reads.
 fn depth_ot(z: f32) -> u32 {
+    scene_depth_ot(z)
+}
+
+/// The OT bucket a primitive at model-space depth `z` links in, among the
+/// machine's depth-sorted scene (`-z` is toward the viewer): the cabinet,
+/// the reels, the furniture and, on the 640-wide display, the paylines.
+pub fn scene_depth_ot(z: f32) -> u32 {
     let vz = sc::GTE_SCALE[2] as f32 * z + sc::GTE_TR[2] as f32;
     SCENE_OT_BASE + (vz.max(0.0) as u32 >> 2)
 }
@@ -209,9 +284,7 @@ fn textured(
 /// its mean depth.
 fn cabinet_prims(mesh: &sc::SlotCabinetMesh, out: &mut Vec<ScreenPrim>) {
     for t in &mesh.tris {
-        let p = t
-            .pos
-            .map(|v| sc::project(v.x as i32, v.y as i32, v.z as i32));
+        let p = t.pos.map(|v| project(v.x as i32, v.y as i32, v.z as i32));
         // NCLIP: the TMD renderer culls a single-sided prim that faces away.
         let area = (p[1].0 - p[0].0) * (p[2].1 - p[0].1) - (p[2].0 - p[0].0) * (p[1].1 - p[0].1);
         if area <= 0.0 {
@@ -271,10 +344,10 @@ fn reel_prims(input: &SlotCabinetInput<'_>, out: &mut Vec<ScreenPrim>) {
             let sb = shade_word(sc::reel_shade(z_b));
             out.push(textured(
                 [
-                    sc::project(x0, y_t, z_t),
-                    sc::project(x1, y_t, z_t),
-                    sc::project(x0, y_b, z_b),
-                    sc::project(x1, y_b, z_b),
+                    project(x0, y_t, z_t),
+                    project(x1, y_t, z_t),
+                    project(x0, y_b, z_b),
+                    project(x1, y_b, z_b),
                 ],
                 [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
                 clut,
@@ -298,17 +371,32 @@ fn billboard(
     tpage: u16,
     color: u32,
 ) -> ScreenPrim {
-    let (cx, cy) = sc::project(pos.x as i32, pos.y as i32, pos.z as i32);
-    let (hw, hh) = sc::billboard_half(half.0, half.1, pos.z as i32);
     let (u0, v0, w, h) = cell;
     let (u1, v1) = (u0.wrapping_add(w), v0.wrapping_add(h));
-    textured(
+    let corners = if hi_res() {
+        // Each corner is its own `RTPS` of the view-space centre plus the
+        // half-extent (identity matrix, zero translation).
+        let (vx, vy, vz) = sc::view_point(pos.x as i32, pos.y as i32, pos.z as i32);
+        let (vx, vy, vz) = (vx as i32, vy as i32, vz as i32);
+        let (hw, hh) = half;
+        [
+            rtps_view(vx - hw, vy - hh, vz),
+            rtps_view(vx + hw, vy - hh, vz),
+            rtps_view(vx - hw, vy + hh, vz),
+            rtps_view(vx + hw, vy + hh, vz),
+        ]
+    } else {
+        let (cx, cy) = sc::project(pos.x as i32, pos.y as i32, pos.z as i32);
+        let (hw, hh) = sc::billboard_half(half.0, half.1, pos.z as i32);
         [
             (cx - hw, cy - hh),
             (cx + hw, cy - hh),
             (cx - hw, cy + hh),
             (cx + hw, cy + hh),
-        ],
+        ]
+    };
+    textured(
+        corners,
         [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
         clut,
         tpage,
@@ -411,7 +499,7 @@ fn dot_prims(input: &SlotCabinetInput<'_>, out: &mut Vec<ScreenPrim>) {
                 .copied()
                 .unwrap_or(0);
             let u = (nib as u32 * sc::DOT_U_PER_NIBBLE) as u8;
-            let (x, y) = sc::project(
+            let (x, y) = project(
                 sc::DOT_X0 + col as i32 * sc::DOT_X_STEP,
                 sc::DOT_Y0 + row as i32 * sc::DOT_Y_STEP,
                 sc::DOT_Z,
@@ -499,8 +587,20 @@ fn coin_digit_prims(balance: i32, out: &mut Vec<ScreenPrim>) {
     }
 }
 
-/// The whole machine, as screen primitives, for one frame.
+/// The whole machine, as screen primitives, for one frame, in the 320-wide
+/// display space ([`slot_cabinet_prims_at`]).
 pub fn slot_cabinet_prims(input: &SlotCabinetInput<'_>) -> Vec<ScreenPrim> {
+    slot_cabinet_prims_at(input, 320)
+}
+
+/// [`slot_cabinet_prims`] in a display `display_w` wide: `640` keeps the
+/// machine on its own framebuffer's pixels (the hi-res mode its init sets,
+/// `SlotMachine::display_width`), for a host whose frame is that display.
+pub fn slot_cabinet_prims_at(input: &SlotCabinetInput<'_>, display_w: u32) -> Vec<ScreenPrim> {
+    at_display_width(display_w, || cabinet_frame_prims(input))
+}
+
+fn cabinet_frame_prims(input: &SlotCabinetInput<'_>) -> Vec<ScreenPrim> {
     let mut out = Vec::new();
     if let Some(mesh) = input.cabinet {
         cabinet_prims(mesh, &mut out);
@@ -535,9 +635,10 @@ const MENU_BOX_OT: u32 = 2;
 /// x for the 640-wide mode.
 fn box_fill(rect: (i32, i32, i32, i32), half_x: bool, ot: u32, out: &mut Vec<ScreenPrim>) {
     let (x, y, w, h) = (rect.0 - 4, rect.1 - 4, rect.2 + 8, rect.3 + 8);
+    let k = DISPLAY_X.with(std::cell::Cell::get);
     let sx = |v: i32| {
         if half_x {
-            (v as f32 * 0.5).round() as i16
+            (v as f32 * k).round() as i16
         } else {
             v as i16
         }
@@ -724,6 +825,33 @@ pub fn slot_menu_prims(
     screen: sc::SlotScreen,
     fade: i32,
 ) -> Vec<ScreenPrim> {
+    slot_menu_prims_at(assets, screen, fade, 320)
+}
+
+/// [`slot_menu_prims`] in a display `display_w` wide ([`slot_cabinet_prims_at`]).
+/// The rules pages are always the 320-wide mode's.
+pub fn slot_menu_prims_at(
+    assets: &SlotCabinetAssets,
+    screen: sc::SlotScreen,
+    fade: i32,
+    display_w: u32,
+) -> Vec<ScreenPrim> {
+    let display_w = if matches!(screen, sc::SlotScreen::Instructions { .. }) {
+        320
+    } else {
+        display_w
+    };
+    at_display_width(display_w, || {
+        menu_frame_prims(assets, screen, fade, display_w)
+    })
+}
+
+fn menu_frame_prims(
+    assets: &SlotCabinetAssets,
+    screen: sc::SlotScreen,
+    fade: i32,
+    display_w: u32,
+) -> Vec<ScreenPrim> {
     let mut out = Vec::new();
     match screen {
         sc::SlotScreen::Machine => {}
@@ -794,11 +922,9 @@ pub fn slot_menu_prims(
     }
     if fade > 0 {
         let f = fade.clamp(0, 0xFF) as u8;
-        out.push(legaia_render_kernels::screen_prim::screen_fade_prim(
-            [f, f, f],
-            2,
-            0,
-        ));
+        let mut q = legaia_render_kernels::screen_prim::screen_fade_prim([f, f, f], 2, 0);
+        legaia_render_kernels::screen_prim::scale_display_x(&mut q, display_w);
+        out.push(q);
     }
     out
 }

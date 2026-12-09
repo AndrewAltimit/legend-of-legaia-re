@@ -1236,7 +1236,15 @@ engine verdict:
   A menu or battle state hands the child the four timers, taken back by the
   display lag, as `LEGAIA_SEAT_CURSOR_TIMERS` (`retail_cursor_timers`), and
   they are seated on the capture frame (`World::seat_pause_cursor_timers`):
-  the pause screens' hands and the battle item and magic windows' hand.
+  the pause screens' hands and the battle item and magic windows' hand. A
+  field state takes them too, for the name entry's hands.
+
+  The play counter `0x80084570` is a clock the drive does not replay either:
+  the root window's play time is that word over `60`, and the list kernel's
+  page triangles draw while `word & 0x18` is non-zero (`0x80032FC0`). A menu
+  or battle state hands the child the word taken back by the display lag as
+  `LEGAIA_SEAT_PLAY_CLOCK` (`retail_play_counter`), seated on the capture
+  frame (`World::seat_play_clock`).
 
   The `cort_evolved_pre_battle` walls that still read differently are not
   a scroller's: they sample texture page `(512, 0)` through CLUT
@@ -4822,10 +4830,16 @@ Only a phase the warp itself reaches is seeded:
   `DAT_801D4114` still equals the coin bank, which the init `FUN_801CEC94`
   assigns it from. A flag-clear launch carries the init's 70-coin dev
   balance; a balance off the bank is a played machine.
-- The slot machine runs in the 640-wide video mode (its init sets `0x280`):
-  the retail frame is box-filtered to 320 columns, a pair of pixels each,
-  before it is scored (`Frame::from_vram_display_hires`, minigame class
-  only).
+- The slot machine runs in the 640-wide video mode (its init sets `0x280`).
+  The PSX-mode child draws the same display, `640 x 240`
+  ([`renderer-port.md`](../subsystems/renderer-port.md#the-native-target)),
+  and `exact`, `step` and `moved` compare the two displays pixel for pixel in
+  their 15-bit words (`Frame::from_vram_display_hires`,
+  `Frame::from_engine_capture`, `retail_compare_image::pixel_view`): a
+  still's pixel count is `640 x 224` (`ImageScore::pixels`) and its
+  side-by-side PNG is three 640-wide panels. The block `within` and `mae`
+  read the pairs' means on the 320-wide frame, a separate number that never
+  feeds the pixel channels or the register.
 
 The strips are not history: the LCG starts on a literal, so the machine the warp
 builds stands on retail's symbols, and the frame needs no seat. It reads `1.000`
@@ -5195,6 +5209,13 @@ more than a pixel of noise:
 The report's table gives both scores per class and emulator. Read the two
 together: a high `step` under a low `exact` is colour arithmetic or a light
 level one unit off; a low `step` is texels or geometry out of place.
+
+`moved` divides the second: the pixels past one step whose retail colour stands
+on a neighbouring engine pixel. So a still's loss splits as a film's does, into
+colour arithmetic (`step - exact`), placement (`moved`) and the rest
+(`ImageScore::loss_split`), and the report's table sums the three in pixels. Which
+of those pixels has a known cause is kept in
+[the register of pixel reasons](pixel-reasons.md).
 
 A reading order for a low `exact`: the third panel of the side-by-side PNG. A
 difference along outlines is a vertex a pixel off, speckle inside one polygon is

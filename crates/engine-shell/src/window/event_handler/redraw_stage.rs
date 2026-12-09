@@ -83,6 +83,11 @@ impl PlayWindowApp {
         &mut self,
         cutscene_cam: Option<CutsceneCam>,
     ) -> FrameView {
+        // The display this frame draws (the slot machine's hi-res mode on
+        // the faithful raster): the target follows it before anything is
+        // laid out against the target's size.
+        let display_w = self.screen_display_w();
+        self.fit_frame_target();
         let (w, h) = self
             .win
             .renderer
@@ -100,8 +105,15 @@ impl PlayWindowApp {
             .renderer
             .as_ref()
             .expect("render gate: renderer present");
-        r.set_scene_viewport(scene_viewport);
-        r.set_stage_viewport(super::super::geometry::stage_viewport_for(w, h));
+        r.set_screen_display_width(display_w);
+        if display_w > 320 {
+            // The target is the display: no stage column inside it.
+            r.set_scene_viewport(None);
+            r.set_stage_viewport(None);
+        } else {
+            r.set_scene_viewport(scene_viewport);
+            r.set_stage_viewport(super::super::geometry::stage_viewport_for(w, h));
+        }
         // Upload (or drop) the opdeene "It was the Seru." caption sprite
         // atlas to track World state. The caption image is present only
         // while opdeene is loaded and never changes, so upload it once on

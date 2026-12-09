@@ -685,7 +685,7 @@ pub fn retail_raw_frame(data: &[u8], w: usize, h: usize, bpp: u8) -> Result<Fram
             }
         }
     }
-    Ok(Frame { rgb })
+    Ok(Frame { rgb, hires: None })
 }
 
 /// An engine recorder frame: a `320 x 224` RGB / RGBA PNG.
@@ -718,7 +718,7 @@ pub fn read_png_frame(path: &Path) -> Result<Frame> {
         .chunks_exact(n)
         .flat_map(|p| [p[0], p[1], p[2]])
         .collect();
-    Ok(Frame { rgb })
+    Ok(Frame { rgb, hires: None })
 }
 
 /// Align two segment lists on their keys (longest common subsequence):

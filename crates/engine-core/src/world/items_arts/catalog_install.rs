@@ -75,6 +75,9 @@ impl World {
     /// [`legaia_engine_battle::spells::SpellCatalog::vanilla`]).
     pub fn set_spell_catalog(&mut self, catalog: legaia_engine_battle::spells::SpellCatalog) {
         self.tables.spell_catalog = catalog;
+        // A run that redeals the spell costs keeps them on the new catalog.
+        self.run_tables_reinstalled_spells(true);
+        self.run_tables_apply_spells();
         // An active expansion pack's spells keep their menu entries.
         self.expansion_install_spell_entries();
     }

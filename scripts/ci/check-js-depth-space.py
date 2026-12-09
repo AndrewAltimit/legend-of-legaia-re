@@ -56,6 +56,9 @@ WAIVED = {
     ("play-app.js", "FS_LAYER"): "the text-layer composite "
     "(`ScreenPrimPass.drawLayer`) draws with the depth test disabled and the "
     "depth mask off, so its fragment depth is neither compared nor written",
+    ("play-app.js", "FS_HALF_BLACK"): "the field readout's plates "
+    "(`ScreenPrimPass.drawHalfBlack`) draw with the depth test disabled and "
+    "the depth mask off, so their fragment depth is neither compared nor written",
     ("play-app.js", "FS_DIALOG_FILL"): "the dialogue window's fill "
     "(`ScreenPrimPass.drawDialogFill`) draws with the depth test disabled and "
     "the depth mask off, so its fragment depth is neither compared nor written",

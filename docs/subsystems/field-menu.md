@@ -573,6 +573,10 @@ play-time row draws ICO `0x63` at `(WX, y+0x10)` and the clock from the 60 Hz
 counter `0x80084570`: hours 3-wide at `+0x20` (clamped 99, then minutes /
 seconds pin 59), colon glyphs (`FUN_8003c1f8` code 9) at `+0x38` / `+0x50`,
 zero-padded 2-wide minutes / seconds (`FUN_80034e4c`) at `+0x40` / `+0x58`.
+The counter is read on every draw (`lw v1,0x430(s4)` at `0x801D0204`, `s4 =
+0x80084140`) and runs while the menu is open, so the clock ticks on the open
+menu; the port reads the world's live counter there, not the session's copy
+from the open.
 With the coin row the live window grows past its descriptor rect
 (`(24,166,104,38)` against `(24,178,104,24)`).
 
@@ -740,16 +744,21 @@ kind-`0` timer.
 
 The primitive's quad is 16 pixels wide but spans only 15 texels: `u0` to
 `u0 + 0xF` (`addiu v1,t0,0xf` at `0x8002BBF4`) over `x` to `x + 0x10`, while
-`v` spans the full 16. Stepping `u` by 15/16 a pixel, pixel `0` samples texel
-`0` and pixel `i` texel `i - 1`, so every hand and pager triangle stands one
-pixel right of a one-to-one draw, its texel column `0` shows twice and its
-last column never shows. The hand's column `0` carries outline texels.
-Port: `engine-ui::cursor_prim_texel_span` splits each marked draw into the
-body (texels `0..15` from `x + 1`) and the doubled edge column;
+`v` spans the full 16. Stepping `u` by 15/16 a pixel, one texel column shows
+twice and the last never shows; which column doubles is the rasteriser's.
+The console starts the interpolator half a texel up and takes the integer
+part, so pixel `i` samples texel `(15i + 8) / 16`: columns `0..=8` one to
+one, column `8` again, then `9..=14`. The Mednafen captures show it
+(`menu_options_town`'s and `menu_status_town`'s hands). PCSX-Redux's software
+GPU walks the quad from the left edge's `u` and truncates, so pixel `0` and
+pixel `1` both sample column `0` and the hand stands one pixel right of a
+one-to-one draw from there (`menu_items_conc_retail`).
+Port: `engine-ui::cursor_prim_texel_span` splits each marked draw into two,
+columns `0..=8` on the call and `8..=14` nine pixels on; under the PCSX-Redux
+capture rule (`ui_tint::truncated_rows`, the image child of a PCSX-Redux
+state) the body from `x + 1` and the doubled column `0`.
 `bob_pause_hands` applies it after the bob, and the battle item and magic
-windows draw their hand the same way. Measured on `menu_items_conc_retail`:
-the Items hand matches retail pixel for pixel, against a one-pixel offset on
-every row before. The other `FUN_8002B994` calls take it too: the shop's
+windows draw their hand the same way. The other `FUN_8002B994` calls take it too: the shop's
 hands, the dialogue picker hand and page mark, the tile-board prompt
 (`jal` at `0x801EFF48`), the name entry's grid and confirm hands
 (`0x801E6C48`, `0x801F0A5C`) and the sparring box's page mark. Two hands go
@@ -1292,9 +1301,12 @@ through the CLUT `ink + 0x7F86`, the same place walk as `FUN_80034B78`.
 `FUN_8002B994(0, browsing, WX - 6, row_y)`, suppressed when parked and, in
 mode 0, for window 11. Blink-gated page triangles (`0x80084570 & 0x18`): ICO
 `0x27` at `(WX - 0xC, WY + h/2 - 3)` while scrolled, ICO `0x28` at
-`(WX + w + 4, WY + h/2 - 3)` while rows remain. The live list rect is
-`128 x 172` (trimmed from the descriptor's `132 x 182`), which puts the right
-arrow at `(WX + 0x84, WY + 0x53)`.
+`(WX + w + 4, WY + h/2 - 3)` while rows remain. The kernel's node is the
+list's live window, whose rect is its descriptor's `(174, 22, 132, 182)` (the
+window at `0x800DC910` on the `menu_use_list_conc_retail`,
+`menu_spell_list_conc_retail` and `menu_equip_candidates_conc_retail`
+captures), which puts the right arrow at `(310, 110)` and the left at
+`(162, 110)` (`pause_lists::pause_list_node`).
 
 Port: `engine-menus::pause_screens::list_kernel_navigate` (navigation, page
 wrap, page flip) and `engine-menus::menu_list_rows` - the allocator

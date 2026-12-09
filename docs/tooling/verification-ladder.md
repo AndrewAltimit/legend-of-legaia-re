@@ -12,7 +12,7 @@ bottom, every rung assumes the ones below it.
 | 1. Format docs | Is the data read right? | The disc's bytes, traced to the routine that reads them | `disc-coverage.py`, `byte-account-coverage.py` |
 | 2. Port provenance | Does a `// PORT:` address name the routine the Rust implements? | The executable's and overlays' bytes at the tagged address | `check-port-provenance.py --check` |
 | 3. Retail kernel differential | Does the Rust compute what the bytes compute? | The routine itself, run off the disc in an R3000 interpreter | `differential-coverage.py --check` |
-| 4. Retail-compare stills | Does the engine stand where retail stood, at one instant? | A save state's RAM and VRAM | `retail-compare-baseline.json` ratchet |
+| 4. Retail-compare stills | Does the engine stand where retail stood, at one instant? | A save state's RAM and VRAM | `retail-compare-baseline.json` ratchet; `pixel-reasons.py` on what still differs |
 | 5. Films | Does it unfold the same over time? | An emulator recording, one row a vsync | `film-cues.py`, `film-strict.py`, `walk-film-rand.py`, `battle-end-films.py` and `field-sound-films.py` ratchet the discrete channels; block scores are reported against `film-image-table.tsv` |
 | 6. Full-game ladder | Does the whole game play, New Game to credits, on pad input? | Retail saves at each story milestone | `full_game_baseline.toml` ratchet |
 
@@ -112,6 +112,13 @@ mean colour is close to retail's: `1.000` means nothing on the picture is visibl
 wrong, not that the picture is identical. `exact` is the share of
 [identical pixels](retail-compare.md#the-pixel-scores), and it is the one to quote
 for "the same frame".
+
+A frame below that owes an explanation for each pixel it misses.
+[The register of pixel reasons](pixel-reasons.md) holds the measured ones, for the stills
+and for the strict films of the next rung: a cause counts for the pixels that become
+retail's when it is corrected, or that its mask covers. `pixel-reasons.py --check` fails
+when a claim no longer fits its pixels, or when a set's share with a reason falls while its
+unexplained pixels rise.
 
 **Blind to:** time. A state is one instant; a cast's order, length and timing
 and a walk's path between two states are invisible to it.
