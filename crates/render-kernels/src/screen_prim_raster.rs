@@ -137,6 +137,31 @@ pub fn rasterize_onto_15bpp(
     }
 }
 
+/// [`rasterize_rgba`] for primitives authored in a display of their own
+/// size, `w x h` (the boot logo pass's 640x480): one display pixel a
+/// surface pixel. An opaque Gouraud textured pixel is written as the
+/// PCSX-Redux capture rule writes it, the 8-bit modulate `(t5 * c8) >> 4`
+/// through that emulator's ordered dither down to 5 bits - the native
+/// screen-prim shader's `psx_blend_term_pcsx_dithered` mode-1 term - so the
+/// page's logo stage reads as the window's.
+pub fn rasterize_rgba_native(prims: &[ScreenPrim], vram: &[u16], w: u32, h: u32) -> Vec<u8> {
+    let (wu, hu) = (w as usize, h as usize);
+    let mut px = vec![[0.0f32; 3]; wu * hu];
+    let mut covered = vec![false; wu * hu];
+    raster_into_scaled(prims, vram, wu, hu, (1.0, 1.0, true), &mut px, &mut covered);
+    // Each channel is a 5-bit framebuffer value, read back as a display
+    // reads it: `(c5 << 3) | (c5 >> 2)`.
+    let mut out = Vec::with_capacity(wu * hu * 4);
+    for p in &px {
+        out.extend(p.map(|v| {
+            let c5 = (v * 31.0).round().clamp(0.0, 31.0) as u8;
+            (c5 << 3) | (c5 >> 2)
+        }));
+        out.push(0xFF);
+    }
+    out
+}
+
 fn rasterize(prims: &[ScreenPrim], vram: &[u16], w: u32, h: u32, overlay: bool) -> Vec<u8> {
     let (w, h) = (w as usize, h as usize);
     let mut px = vec![[0.0f32; 3]; w * h];
@@ -150,6 +175,10 @@ fn rasterize(prims: &[ScreenPrim], vram: &[u16], w: u32, h: u32, overlay: bool) 
     out
 }
 
+/// PCSX-Redux's ordered-dither offsets by `(y & 3) * 4 + (x & 3)`
+/// (`psx_pcsx_dither_offset` in the native shaders).
+const PCSX_DITHER: [u32; 16] = [0, 7, 1, 6, 5, 2, 4, 3, 6, 1, 7, 0, 3, 4, 2, 5];
+
 fn raster_into(
     prims: &[ScreenPrim],
     vram: &[u16],
@@ -158,9 +187,25 @@ fn raster_into(
     px: &mut [[f32; 3]],
     covered: &mut [bool],
 ) {
-    let sx = w as f32 / PSX_DISPLAY_W as f32;
-    let sy = h as f32 / PSX_DISPLAY_H as f32;
+    let scale = (
+        w as f32 / PSX_DISPLAY_W as f32,
+        h as f32 / PSX_DISPLAY_H as f32,
+        false,
+    );
+    raster_into_scaled(prims, vram, w, h, scale, px, covered);
+}
+
+fn raster_into_scaled(
+    prims: &[ScreenPrim],
+    vram: &[u16],
+    w: usize,
+    h: usize,
+    (sx, sy, pcsx_dither): (f32, f32, bool),
+    px: &mut [[f32; 3]],
+    covered: &mut [bool],
+) {
     for i in order_primitives(prims) {
+        let shaded = matches!(&prims[i], ScreenPrim::Textured(q) if q.gouraud.is_some());
         let (corners, textured, cba, tsb, semi, abr) = match &prims[i] {
             ScreenPrim::Textured(q) => {
                 let col = |c: u32| {
@@ -244,9 +289,15 @@ fn raster_into(
                         }
                         blends = semi && word & 0x8000 != 0;
                         let t5 = [word & 31, (word >> 5) & 31, (word >> 10) & 31];
+                        let d = PCSX_DITHER[(y & 3) * 4 + (x & 3)];
                         core::array::from_fn(|k| {
                             let c8 = col[k].round().clamp(0.0, 255.0) as u8;
-                            psx_texture_blend(t5[k] as u8, c8) as f32 / 31.0
+                            if pcsx_dither && shaded && !blends {
+                                let m8 = ((u32::from(t5[k]) * u32::from(c8)) >> 4).min(494);
+                                ((m8 + d) >> 3).min(31) as f32 / 31.0
+                            } else {
+                                psx_texture_blend(t5[k] as u8, c8) as f32 / 31.0
+                            }
                         })
                     } else {
                         col.map(|v| (v / 255.0).clamp(0.0, 1.0))
@@ -429,5 +480,30 @@ mod tests {
         assert_eq!(&img[0..3], &[red, 0, 0], "STP-clear texel draws opaque");
         assert_eq!(img[4], red, "STP-set texel adds its red");
         assert!(img[6] > 200, "and keeps the blue under it");
+    }
+
+    /// The native-size raster writes an opaque Gouraud texel through the
+    /// PCSX-Redux dither: `t5 = 31` under `0x7E` lands on 30 or 31 by the
+    /// pixel's offset, and reads back as the display's 5-bit expansion.
+    #[test]
+    fn a_native_stage_gouraud_texel_takes_the_pcsx_dither() {
+        let mut vram = vec![0u16; VRAM_W * VRAM_H];
+        vram[..4].fill(0x7FFF);
+        let c = 0x007E_7E7E;
+        let q = ScreenPrim::Textured(ScreenQuad {
+            xy: [(0, 0), (4, 0), (0, 1), (4, 1)],
+            uv: [(0, 0), (4, 0), (0, 1), (4, 1)],
+            clut: 0,
+            tpage: 2 << 7,
+            color: c,
+            gouraud: Some([c; 4]),
+            semi_transparent: false,
+            ot_index: 0,
+            depth: None,
+        });
+        let img = rasterize_rgba_native(&[q], &vram, 8, 4);
+        // m8 = (31 * 0x7E) >> 4 = 244; offsets 0, 7, 1, 6 on row 0.
+        let row: Vec<u8> = (0..4).map(|x| img[x * 4]).collect();
+        assert_eq!(row, [247, 255, 247, 255]);
     }
 }

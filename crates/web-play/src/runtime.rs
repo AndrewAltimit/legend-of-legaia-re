@@ -315,6 +315,9 @@ pub struct LegaiaRuntime {
     /// Disc-sourced publisher-logo atlas (PROT 0895 `init.pak`), built on the
     /// first logo run and kept for the page load.
     pub(crate) boot_logos_atlas: Option<legaia_engine_title::publisher_logos::LogosAtlas>,
+    /// The boot logo pass's VRAM (`publisher_logos::build_vram_from_init_pak`),
+    /// built on the PSX-mode stage's first frame.
+    pub(crate) boot_logos_vram: Option<Vec<u16>>,
     /// The atlas build was attempted and failed (no disc, or `init.pak` did
     /// not parse), so it is not retried every frame.
     pub(crate) boot_logos_failed: bool,
@@ -590,6 +593,7 @@ impl LegaiaRuntime {
             boot_title_attract_skips: 0,
             title_atlas: None,
             boot_logos_atlas: None,
+            boot_logos_vram: None,
             boot_logos_failed: false,
             menu_glyph_atlas: None,
             cards: [const { None }; crate::cards::CARD_SLOTS],

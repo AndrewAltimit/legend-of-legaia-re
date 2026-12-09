@@ -1244,7 +1244,7 @@
      * 640-wide display (`play_screen_display_width`). */
     _psxNativePrims() {
       return !!(this.psxRender && this.canvas && this.canvas.width === (this.displayW || 320)
-        && this.canvas.height === 240);
+        && this.canvas.height === (this.displayH || 240));
     }
 
     /* The backdrops, from inside the 3D pass (`preSceneHook`). */

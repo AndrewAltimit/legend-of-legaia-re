@@ -488,6 +488,13 @@ impl LegaiaRuntime {
         self.screen_display_w()
     }
 
+    /// The height of the display this frame draws: `480` on the boot logo
+    /// pass's own display under PSX rasterisation (the canvas is then that
+    /// 640x480 display), `240` otherwise.
+    pub fn play_screen_display_height(&self) -> u32 {
+        self.screen_display_h()
+    }
+
     /// How many screen-space PSX primitives this frame carries. `0` is the
     /// page's early-out (every frame outside a transition).
     pub fn play_screen_prim_count(&self) -> u32 {

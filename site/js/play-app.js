@@ -990,12 +990,17 @@ void main() {
      * window's frame target (`wanted_frame_target`). */
     const displayW = host.psxRender && host.rt && typeof host.rt.play_screen_display_width === 'function'
       ? (host.rt.play_screen_display_width() >>> 0) || 320 : 320;
+    /* ... and its height: the boot logo pass's own 640 x 480 display, which
+     * is then the overlay the logos draw on as well. */
+    const displayH = host.psxRender && host.rt && typeof host.rt.play_screen_display_height === 'function'
+      ? (host.rt.play_screen_display_height() >>> 0) || 240 : 240;
     host.displayW = displayW;
-    const hires = displayW > 320;
+    host.displayH = displayH;
+    const hires = displayW > 320 || displayH > 240;
     canvases.forEach((c) => {
       const wh = windowSizes.get(c);
       const lines = host.psxRender ? 240 : (fixedLines && c === host.canvas ? fixedLines : wh);
-      const [w, h] = hires && c === host.canvas ? [displayW, 240]
+      const [w, h] = hires && (c === host.canvas || displayH > 240) ? [displayW, displayH]
         : host.psxRender || (fixedLines && c === host.canvas) ? [widthAt(lines), lines]
         : c === host.canvas ? [Math.round(widthAt(wh) * scale), Math.round(wh * scale)]
         : [widthAt(wh), wh];
@@ -1075,7 +1080,9 @@ void main() {
         /* The display width follows the game (the slot machine's 640-wide
          * mode), so the canvas is re-shaped on the frame it changes. */
         if (this.psxRender && typeof this.rt.play_screen_display_width === 'function'
-            && (this.rt.play_screen_display_width() >>> 0) !== (this.displayW || 320)) {
+            && ((this.rt.play_screen_display_width() >>> 0) !== (this.displayW || 320)
+              || (typeof this.rt.play_screen_display_height === 'function'
+                && (this.rt.play_screen_display_height() >>> 0) !== (this.displayH || 240)))) {
           this._applyNativeResolution();
         }
         if (psx) {

@@ -1763,8 +1763,18 @@ retail's packet (`LogoPacket`: the descriptor's whole `w` / `h` in the texels,
 (`boot_logos::publisher_logo_screen_prims`), which runs the GPU's two-triangle
 walk, modulation and dither. Under the PCSX-Redux capture rule the SCEA hold is
 the `publisher_logos` capture pixel for pixel. The clean stage keeps the atlas
-sprites at the texel's own colour, and the browser play page keeps its sprites
-in both modes.
+sprites at the texel's own colour.
+
+The browser play page does the same under its PSX rasterisation: the engine
+reports the display (`play_screen_display_width` / `_height`, `640 x 480`
+while the logos run), the page shapes its canvases to it, and the frame is the
+same packets out of the same VRAM, drawn on the CPU by the shared screen-prim
+raster at the display's own size (`rasterize_rgba_native`, which writes an
+opaque Gouraud texel through the PCSX-Redux modulate and dither and reads each
+5-bit channel back as a display does) and handed to the page as RGBA
+(`boot_logos_psx_frame`). The SCEA hold matches the native window's frame on
+all but a fraction of a percent of its pixels, along the SCEA line's triangle
+split. Off PSX rasterisation the page keeps its sprites.
 
 ### The code region, and where it ends
 

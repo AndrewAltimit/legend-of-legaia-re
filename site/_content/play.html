@@ -2813,6 +2813,8 @@ div.play-vis-head { cursor: default; }
       catch (e) { console.warn('boot logos', e); logos = false; }
     }
     let logoBlit = null;
+    /* The PSX-mode logo stage's 640x480 frame (`boot_logos_psx_frame`). */
+    let logoStage = null;
     if (logos) {
       try {
         const ld = runtime.boot_logos_atlas_dims();
@@ -3136,7 +3138,32 @@ div.play-vis-head { cursor: default; }
         ctx.clearRect(0, 0, menuCanvas.width, menuCanvas.height);
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, menuCanvas.width, menuCanvas.height);
-        if (ld && ld.sprites && logoBlit) logoBlit.blit(ctx, ld.sprites);
+        /* PSX rasterisation: the pass's own 640x480 display, its packets
+         * drawn out of the pass's VRAM (`boot_logos_psx_frame`, the native
+         * window's 640x480 target), fitted as the sprites are; the sprites
+         * otherwise. */
+        /* The canvas follows the display (`play_screen_display_height`):
+         * re-shaped on the frame the logo stage opens or closes. */
+        if (frontShape && frontShape.psxRender && typeof runtime.play_screen_display_height === 'function'
+            && (runtime.play_screen_display_height() >>> 0) !== (frontShape.displayH || 240)) {
+          frontShape._applyNativeResolution();
+          fitPixelExact();
+        }
+        let psxFrame = null;
+        try {
+          psxFrame = typeof runtime.boot_logos_psx_frame === 'function' ? runtime.boot_logos_psx_frame() : null;
+        } catch (e) { psxFrame = null; }
+        if (psxFrame && psxFrame.length === 640 * 480 * 4) {
+          if (!logoStage) {
+            logoStage = document.createElement('canvas');
+            logoStage.width = 640;
+            logoStage.height = 480;
+          }
+          logoStage.getContext('2d').putImageData(
+            new ImageData(new Uint8ClampedArray(psxFrame.buffer, psxFrame.byteOffset, psxFrame.length), 640, 480), 0, 0);
+          const r = runtime.boot_logos_psx_stage_rect(menuCanvas.width, menuCanvas.height);
+          ctx.drawImage(logoStage, r[0], r[1], r[2], r[3]);
+        } else if (ld && ld.sprites && logoBlit) logoBlit.blit(ctx, ld.sprites);
         /* PROKION's exit: retail adds a flat grey quad over the logo (B + F). */
         if (ld && ld.wash) {
           const [wx, wy, ww, wh] = ld.wash.dst;
@@ -3149,6 +3176,7 @@ div.play-vis-head { cursor: default; }
         }
         if (done) {
           logos = false;
+          if (frontShape && frontShape.displayH > 240) { frontShape._applyNativeResolution(); fitPixelExact(); }
           startTitleBgm();
           statusEl.textContent = TITLE_PROMPT;
         }

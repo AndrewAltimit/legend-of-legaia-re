@@ -467,6 +467,71 @@ impl LegaiaRuntime {
         false
     }
 
+    /// The PSX-mode logo stage's frame: the current logo's packets
+    /// (`PublisherLogosSession::current_packets`) drawn on the pass's own
+    /// 640x480 display out of its VRAM, RGBA8, as the native window draws
+    /// them on its 640x480 target. Empty off PSX mode, outside the logos, or
+    /// on a black frame. The page draws it into
+    /// [`Self::boot_logos_psx_stage_rect`] and adds the wash over it.
+    pub fn boot_logos_psx_frame(&mut self) -> Vec<u8> {
+        use legaia_engine_title::publisher_logos::STAGE;
+        if !self.page_toggles.psx_render {
+            return Vec::new();
+        }
+        let Some(packets) = self
+            .boot_front_end
+            .as_ref()
+            .and_then(|fe| fe.logos_session())
+            .map(|s| s.current_packets())
+        else {
+            return Vec::new();
+        };
+        if self.boot_logos_vram.is_none() {
+            let vram = self.scene_host.host().and_then(|h| {
+                let bytes = h
+                    .index
+                    .entry_bytes(legaia_ui_formats::init_pak::PROT_INDEX as u32)
+                    .ok()?;
+                legaia_engine_title::publisher_logos::build_vram_from_init_pak(&bytes)
+                    .ok()
+                    .map(|v| v.as_u16().to_vec())
+            });
+            let Some(v) = vram else {
+                return Vec::new();
+            };
+            self.boot_logos_vram = Some(v);
+        }
+        let views: Vec<legaia_engine_ui::boot_logos::LogoPacketView> = packets
+            .into_iter()
+            .map(|p| legaia_engine_ui::boot_logos::LogoPacketView {
+                xy: p.xy,
+                uv: p.uv,
+                tpage: p.tpage,
+                clut: p.clut,
+                rgb: p.rgb,
+            })
+            .collect();
+        let prims = legaia_engine_ui::boot_logos::publisher_logo_screen_prims(&views);
+        let vram = self.boot_logos_vram.as_deref().unwrap_or(&[]);
+        legaia_render_kernels::screen_prim_raster::rasterize_rgba_native(
+            &prims, vram, STAGE.0, STAGE.1,
+        )
+    }
+
+    /// Where the 640x480 logo stage lands on a `surface_w x surface_h`
+    /// canvas, `[x, y, w, h]`: the fit the logo sprites and the wash take.
+    pub fn boot_logos_psx_stage_rect(&self, surface_w: u32, surface_h: u32) -> Vec<i32> {
+        use legaia_engine_title::publisher_logos::STAGE;
+        let (x, y, w, h) = legaia_engine_ui::boot_logos::publisher_logo_wash_rect(
+            (0, 0, STAGE.0, STAGE.1),
+            STAGE,
+            None,
+            surface_w.max(1),
+            surface_h.max(1),
+        );
+        vec![x, y, w as i32, h as i32]
+    }
+
     /// The publisher-logo atlas (RGBA8) the logo quads sample. Empty when it
     /// did not resolve.
     pub fn boot_logos_atlas_rgba(&self) -> Vec<u8> {
