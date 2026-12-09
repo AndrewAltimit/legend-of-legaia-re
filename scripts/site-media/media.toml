@@ -292,6 +292,7 @@ viewport = [1100, 1600]
 scheme = "light"
 steps = [
   { eval = "const s = [...document.querySelectorAll('summary')].find((e) => e.textContent.trim().startsWith('Assets')); s.closest('details').id = 'guide-clip';" },
+  { scrollTo = "#guide-clip" },
 ]
 clip = "#guide-clip"
 pad = 8
@@ -445,7 +446,7 @@ disc = "#wb-file"
 steps = [{ waitForSel = "#wb-main" }, { wait = 2000 }, { select = ["#wb-shipped", "fr"] }, { wait = 5000 }, { scrollTo = "#editor" }, { wait = 1000 }]
 # Only the top of the line list: two or three item names beside the
 # editor, enough to show the layout without carrying the game's text.
-clip = [340, 56, 930, 360]
+clip = [340, 76, 930, 296]
 width = 930
 
 [[guide]]
