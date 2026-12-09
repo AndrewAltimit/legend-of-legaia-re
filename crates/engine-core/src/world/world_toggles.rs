@@ -374,6 +374,18 @@ pub struct WorldToggles {
     /// arts' and enemy casts' step agreement, no film falling past `.01`.
     /// The session sets it either way from `LEGAIA_BATTLE_LEAF_BUILDS`.
     pub battle_leaf_builds: bool,
+    /// Under [`Self::battle_census_retail_culls`], the census priced on the
+    /// retail interpreter's own frames (`frame_clock::regrounded_leaf_frame_work`):
+    /// the grid at its walk's cycles, a shadow packet at its builder's and each
+    /// drawn body's draw, decode and tick as their own term, in place of the
+    /// recordings' fitted line (`frame_clock::leaf_frame_work`), which priced a
+    /// full party's battle-end and Done-band frames `10` to `20` hblanks over
+    /// retail's. Off by default: Garmel's battle end takes retail's steps
+    /// under it (`.980` to `.992`), but the ropeway's Done band and results
+    /// hold then sit on the step-`2` edge where retail's ring holds `3`
+    /// (`.990` to `.942`). The session sets it either way from
+    /// `LEGAIA_BATTLE_LEAF_REGROUNDED`.
+    pub battle_leaf_regrounded: bool,
     /// The battle census walks an effect part whose `+0x42` is raised
     /// through the table renderer's price (the actor render's far arm,
     /// `FUN_8002735C`) instead of the prim dispatcher's. The session sets it
@@ -1112,6 +1124,7 @@ impl WorldToggles {
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,
+            battle_leaf_regrounded: false,
             battle_far_arm_parts: false,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,

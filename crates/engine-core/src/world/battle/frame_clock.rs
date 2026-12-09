@@ -371,12 +371,25 @@ impl World {
                         } else {
                             backdrop
                         };
-                        let w = legaia_engine_battle_loop::frame_clock::leaf_frame_work(
-                            &u,
-                            c.shadows,
-                            leaf_backdrop,
-                            tick,
-                        )
+                        let price = if self.toggles.battle_leaf_regrounded {
+                            legaia_engine_battle_loop::frame_clock::regrounded_leaf_frame_work
+                        } else {
+                            legaia_engine_battle_loop::frame_clock::leaf_frame_work
+                        };
+                        // Fitted on frames off the side-band read, the
+                        // regrounded price takes its CD interrupts as their
+                        // own term (`grounded_cost::SIDE_BAND_READ_IRQ_CYCLES`).
+                        let read = if self.toggles.battle_leaf_regrounded
+                            && self.battle_ctx.menu_open != 0
+                            && self.audio.battle_xa_busy_frames == 0
+                        {
+                            legaia_engine_battle_loop::derived_cost::hblanks(
+                                legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_IRQ_CYCLES,
+                            ) as u16
+                        } else {
+                            0
+                        };
+                        let w = price(&u, c.shadows, leaf_backdrop, tick).saturating_add(read)
                         .saturating_add(walk)
                         .saturating_add(walker)
                         .saturating_add(builds)

@@ -1071,6 +1071,66 @@ pub const fn leaf_frame_work(
     }
 }
 
+/// The intercept of [`regrounded_leaf_frame_work`], in hblanks: the frame's
+/// work no counted unit carries, interrupts in.
+pub const REGROUNDED_LEAF_BASE_MILLI: u32 = 64_789;
+/// Thousandths of an hblank per unit of [`regrounded_leaf_frame_work`], in
+/// [`leaf_units`]' order. The primitives, objects and ghosts are fitted on the
+/// retail interpreter's own frames; the grid's cells are the walk's own cycles
+/// ([`crate::derived_cost::GRID_CELL_CYCLES`]); the swept bands keep
+/// [`LEAF_UNIT_MILLI`]'s price; a ground shadow's packet is the ring builder's
+/// own (`FUN_80028158`, `10.8` hblanks for three bodies' `72` packets).
+pub const REGROUNDED_LEAF_UNIT_MILLI: [u32; 11] =
+    [115, 118, 50, 105, 93, 36, 280, 9958, 181, 1259, 150];
+/// Thousandths of an hblank each drawn body adds outside the dispatcher: its
+/// draw `FUN_80048A08`, its pose decode `FUN_8004998C` and its pass through
+/// the tick walk. The interpreter reads the first two at about `9` hblanks a
+/// body on the ropeway exit fade; fitted beside the other units, `12.1`.
+pub const REGROUNDED_LEAF_BODY_MILLI: u32 = 12_139;
+
+/// A census-priced battle frame's work on the retail interpreter's own frames
+/// (`WorldToggles::battle_leaf_regrounded`): [`leaf_frame_work`]'s units with
+/// the ground grid at its walk's own cycles
+/// ([`crate::derived_cost::GRID_FIXED_CYCLES`] while it draws, and a cell's),
+/// a shadow packet at its builder's, and each drawn body's draw, decode and
+/// tick as their own term, which the fitted line's shadow price stood in for.
+///
+/// Fitted by least squares on the interpreter's frames (`retail-exec
+/// battle-cost --mode parts`) of the library's battle states and the states
+/// recorded inside films, frames with no live effect child and outside the
+/// summon and capture bands, against the ring entry with the interrupts the
+/// frame's window crosses (`derived_cost::with_vblank_irqs`) and the party
+/// shortfall ([`leaf_party_shortfall`]) added back. Half the fights fit, the
+/// other half held out: the fitted line reads the held half `+4.2` over at rms
+/// `15.8` hblanks, this `-0.8` at `14.3`; on the effect frames (walker and
+/// effect builds taken out) `+3.9` at `19.7` against `-4.6` at `19.1`, before
+/// the effects' tick price both add.
+pub const fn regrounded_leaf_frame_work(
+    u: &crate::derived_cost::DerivedUnits,
+    shadows: u32,
+    backdrop: bool,
+    tick_cost: u16,
+) -> u16 {
+    let n = leaf_units(u, shadows);
+    let mut milli = tick_cost as u64 * LEAF_TICK_MILLI as u64
+        + REGROUNDED_LEAF_BASE_MILLI as u64
+        + u.bodies as u64 * REGROUNDED_LEAF_BODY_MILLI as u64;
+    let mut i = 0;
+    while i < n.len() {
+        milli += n[i] as u64 * REGROUNDED_LEAF_UNIT_MILLI[i] as u64;
+        i += 1;
+    }
+    if backdrop {
+        milli += crate::derived_cost::GRID_FIXED_CYCLES as u64 * 1000 / CYCLES_PER_HBLANK as u64;
+    }
+    let w = (milli + 500) / 1000;
+    if w > u16::MAX as u64 {
+        u16::MAX
+    } else {
+        w as u16
+    }
+}
+
 /// The work a battle frame whose census counts `linked` primitives costs
 /// ([`LINKED_FRAME_BASE`], [`LINKED_WORK_MILLI`]), in hblanks, with
 /// [`LINKED_BACKDROP_WORK`] while the backdrop pair or the grid draws.
@@ -2148,6 +2208,17 @@ mod tests {
             let fit = span + xa_read_tail_vsyncs(span);
             assert!(fit.abs_diff(read) <= 1, "{span}: {fit} for {read}");
         }
+    }
+
+    /// The regrounded price's intercept and the grid's walk at its own cycles.
+    #[test]
+    fn the_regrounded_price_holds_the_grid_at_its_walk() {
+        use crate::derived_cost::DerivedUnits;
+        let none = DerivedUnits::default();
+        assert_eq!(regrounded_leaf_frame_work(&none, 0, false, 0), 65);
+        assert_eq!(regrounded_leaf_frame_work(&none, 0, true, 0), 132);
+        let body = DerivedUnits { bodies: 1, ..none };
+        assert_eq!(regrounded_leaf_frame_work(&body, 24, false, 0), 81);
     }
 
     #[test]

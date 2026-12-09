@@ -454,6 +454,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         ),
         ("LEGAIA_BATTLE_LEAF_BUILDS", &mut toggles.battle_leaf_builds),
         (
+            "LEGAIA_BATTLE_LEAF_REGROUNDED",
+            &mut toggles.battle_leaf_regrounded,
+        ),
+        (
             "LEGAIA_BATTLE_FAR_ARM_PARTS",
             &mut toggles.battle_far_arm_parts,
         ),
