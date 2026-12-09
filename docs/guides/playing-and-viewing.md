@@ -117,6 +117,11 @@ terminal.
 
 ### Choosing the disc
 
+![The launcher on its first start: the disc card reads Found your disc image, Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA), and the focused button reads Use this disc](../../site/img/guides/launcher-first-run.png)
+
+*The first start with a disc image in Downloads: the launcher found it and
+offers it; `Enter` (or Play) takes it.*
+
 *Choose disc...* opens the system file dialog (`Ctrl+O` does too); dragging
 the `.bin` (or `.cue`) onto the window, or typing or pasting (`Ctrl+V`) its
 path and pressing `Enter`, works as well. On Linux the dialog goes through the desktop's
@@ -421,6 +426,8 @@ themselves, and a character with no saved chain. *No enhancements* holds it
 off.
 
 ### Changing the keys
+
+![The launcher's Controls page: one row per pad button with its keys and its controller button, Cross Z / A, D-pad up Up arrow / D-Up, Start Enter, Space / Menu, then All keys and buttons back to default](../../site/img/guides/launcher-controls.png)
 
 *Controls* swaps the option list for the key table, so a key can be changed
 before the game has started. `Right` or `Tab` moves into it; `Enter` or a click
@@ -845,6 +852,10 @@ tabs, Up / Down pick a row, Left / Right change it (hold to go faster), Square
 (`X`) puts the tab back to the original game and Start begins. The line under
 the rows says what the row does. The keys here are the desktop's; the play page
 has its own (`Q` / `E` and `V`), and the foot of the screen names yours.
+
+![The New Game rules on the Party tab: Seru catch Each Seru's, Catch scale x1, Magic growth x1, Accessories 3, Spirit AP 32, AP when hit 100, Arts power x1, the help line under them and Original rules over the key line](../../site/img/guides/newgame-rules.jpg)
+
+*The rules screen on its Party tab, every row at the original game's value.*
 
 | Tab | Row | Range | Original |
 |---|---|---|---|
