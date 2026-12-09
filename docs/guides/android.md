@@ -28,6 +28,12 @@ The site page `guides/android.html` mirrors this guide.
 3. Start **Legend of Legaia** from the app list. It always runs in landscape,
    full screen.
 
+![Three Android dialogs over the Files app: Files saying the phone is not allowed to install unknown apps from this source; Legend of Legaia asking Do you want to install this app?; and App installed., with Done and Open](../../site/img/guides/android-install.png)
+
+*Opening the APK from Files on Android 16: Settings on the first dialog
+leads to Allow from this source, then the installer asks, and Open starts
+the app.*
+
 If the installer answers "There was a problem parsing the package", the
 phone's own installer app refused the file. Stock Android 15 installs it; one
 RedMagic phone on Android 15 did not, and installed the same file once it was
@@ -55,6 +61,11 @@ image. The app copies it into its own storage, checks that it is the US disc,
 and shows *Disc ready*. From then on it starts with that disc; **Change
 disc** picks another, and forgetting a disc in **Recent** deletes the app's
 copy. The original file is never changed and can be deleted after the copy.
+
+![Left: the launcher on its first start with Choose disc focused under the touch controls. Right: the system file picker on Downloads, listing Legend of Legaia (USA).bin, 467 MB](../../site/img/guides/android-choose-disc.png)
+
+*The first start (left) and the file picker that Choose disc opens (right):
+tap the `.bin`.*
 
 Nothing on the way to playing asks you to type: every screen from the first
 start to the game is buttons and lists.
@@ -98,6 +109,13 @@ lightly on a press.
 
 The **Touch controls** section of the launcher's options, and of the in-game
 settings, holds their switches. Each row shows only on a touch screen.
+
+![Rim Elm on a phone: Vahn by the village tree, the party HUD at the top left, and the touch controls over the picture: L2 and L1, the menu button, R1 and R2 along the top, the d-pad bottom left, Select and Start bottom centre, the face buttons bottom right](../../site/img/guides/android-touch.jpg)
+
+![The in-game settings on the Touch controls section: On-screen controls Auto focused, Show them on touch, Hide them for a controller, Controls opacity 50%, Controls size 100%, Vibrate on touch](../../site/img/guides/android-settings.jpg)
+
+*The touch controls in the game, and the settings their menu button (three
+lines) opens, Touch controls rows first.*
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -168,6 +186,14 @@ screen asking to install the update.
 - Cancelling Android's screen changes nothing, and the button stays for
   later. A download that fails or does not match `SHA256SUMS` is never
   installed; the button says *Retry update*.
+
+![Left: the launcher on a phone with a gold Update button beside Play online. Right: Android's Install unknown apps page for Legend of Legaia, its Allow from this source switch still off](../../site/img/guides/android-update.png)
+
+![Left: Android's dialog over the launcher, Do you want to update this app?, with Cancel and Update. Right: the launcher afterwards, its header reading engine port 1.91.0](../../site/img/guides/android-update-done.png)
+
+*The Update button and, the first time, the Install unknown apps page the
+app opens; then Android's question and the launcher in the new version
+(test builds stamped 1.90.0 and 1.91.0).*
 
 The button only appears on the release app (not a `(test)` build) and only
 needs the network while it checks and downloads. You can still update by

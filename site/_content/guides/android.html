@@ -20,6 +20,10 @@
     <li>Open the file. Android asks once whether the app you downloaded it with (the browser or a file manager) may install apps; allow it.</li>
     <li>Start <strong>Legend of Legaia</strong> from the app list. It always runs in landscape, full screen.</li>
   </ol>
+  <figure class="screenshot">
+    <img src="../img/guides/android-install.png" width="1200" height="328" alt="Three Android dialogs over the Files app: Files saying the phone is not allowed to install unknown apps from this source, with Cancel and Settings; Legend of Legaia asking Do you want to install this app?, with Cancel and Install; and Legend of Legaia saying App installed., with Done and Open" loading="lazy">
+    <figcaption>Opening the APK from Files on Android 16: <em>Settings</em> on the first dialog leads to <em>Allow from this source</em>, then the installer asks, and <em>Open</em> starts the app.</figcaption>
+  </figure>
   <p>If the installer answers &ldquo;There was a problem parsing the package&rdquo;, the phone's own installer app refused the file. Stock Android 15 installs it; one RedMagic phone on Android 15 did not, and installed the same file once it was updated to Android 16. Check the file against <code>SHA256SUMS</code> first (a cut-off download can give the same message), then try opening it from another file manager, or install it from a computer with <code>adb install</code>, which goes around the phone's installer app.</p>
   <p>The release APK is signed with the project's own key. Android installs an update only over an app signed with the same key, so an update installs in place and keeps your saves.</p>
   <p>A <strong>test build</strong> (an APK from a pull request or a dry run, named <em>(test)</em> on the home screen) uses a separate app id, <code>org.legaiaengine.app.test</code>, so it installs beside the release app and never replaces it. Test builds are signed with a throwaway key: to install a newer test build signed with a different throwaway key, uninstall the old test build first, which deletes the test build's saves.</p>
@@ -28,6 +32,10 @@
 <section class="doc-section" id="disc" data-doc="choosing-the-disc">
   <h2>Choosing the disc</h2>
   <p>On the first start the launcher's top button is <strong>Choose disc</strong>. Tap it (or press the confirm button) and the system file picker opens; pick your disc image. The app copies it into its own storage, checks that it is the US disc, and shows <em>Disc ready</em>. From then on it starts with that disc; <strong>Change disc</strong> picks another, and forgetting a disc in <strong>Recent</strong> deletes the app's copy. The original file is never changed and can be deleted after the copy.</p>
+  <figure class="screenshot">
+    <img src="../img/guides/android-choose-disc.png" width="1200" height="390" alt="Left: the launcher on its first start, under the touch controls, with Choose your Legend of Legaia (USA) disc image at the top, the Choose disc button focused, a help box saying the .bin of about 470 MB is copied into the app once, and the option list. Right: the system file picker on Downloads, listing Legend of Legaia (USA).bin, 467 MB, above the APK" loading="lazy">
+    <figcaption>The first start (left) and the file picker that <strong>Choose disc</strong> opens (right): tap the <code>.bin</code>.</figcaption>
+  </figure>
   <p>Nothing on the way to playing asks you to type: every screen from the first start to the game is buttons and lists.</p>
 </section>
 
@@ -46,6 +54,16 @@
 
   <h3 id="touch">Touch controls</h3>
   <p>With no controller the screen shows a d-pad, the four face buttons, L1/L2, R1/R2, Select, Start and a menu button for the settings. They follow the screen's rounded corners and cut-outs, work with several fingers at once, and vibrate lightly on a press. The <strong>Touch controls</strong> section of the launcher's options and of the in-game settings holds their switches; each row shows only on a touch screen.</p>
+  <div class="shot-pair">
+    <figure class="screenshot">
+      <img src="../img/guides/android-touch.jpg" width="960" height="432" alt="Rim Elm on a phone: Vahn by the village tree with two children, the party HUD at the top left, and the touch controls over the picture: L2 and L1 top left, the menu button top centre, R1 and R2 top right, the d-pad bottom left, Select and Start bottom centre and the four face buttons bottom right" loading="lazy">
+      <figcaption>The touch controls in the game, at the default 50% opacity.</figcaption>
+    </figure>
+    <figure class="screenshot">
+      <img src="../img/guides/android-settings.jpg" width="960" height="432" alt="The in-game settings over the title screen, on the Touch controls section: On-screen controls Auto focused, then Show them on touch, Hide them for a controller, Controls opacity 50%, Controls size 100% and Vibrate on touch, then the Window rows, with the focused row's help under them" loading="lazy">
+      <figcaption>The menu button (three lines) opens the settings; the <em>Touch controls</em> rows come first.</figcaption>
+    </figure>
+  </div>
   <table>
     <thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead>
     <tbody>
@@ -83,6 +101,14 @@
     <li>Once you confirm, Android replaces the app. On Android 17 the app comes back at once in the new version; if it closes instead, open it again from the app list. The disc copy, the saves and the settings are kept.</li>
     <li>Cancelling Android's screen changes nothing, and the button stays for later. A download that fails or does not match <code>SHA256SUMS</code> is never installed; the button says <em>Retry update</em>.</li>
   </ul>
+  <figure class="screenshot">
+    <img src="../img/guides/android-update.png" width="1200" height="372" alt="Left: the launcher on a phone with a gold Update button beside Play online. Right: Android's Install unknown apps page for Legend of Legaia 1.90.0, its Allow from this source switch still off" loading="lazy">
+    <figcaption>The <strong>Update</strong> button beside <em>Play online</em> (left). The first time, the app opens Android's <em>Install unknown apps</em> page for itself (right): switch on <em>Allow from this source</em> and go back.</figcaption>
+  </figure>
+  <figure class="screenshot">
+    <img src="../img/guides/android-update-done.png" width="1200" height="335" alt="Left: Android's dialog over the dimmed launcher, Legend of Legaia, Do you want to update this app?, with Cancel and Update. Right: the launcher afterwards, its header reading engine port 1.91.0 and no Update button" loading="lazy">
+    <figcaption>Android's own question (left), and the launcher in the new version once it is installed (right). These two builds are test builds stamped 1.90.0 and 1.91.0.</figcaption>
+  </figure>
   <p>The button only appears on the release app (not a <code>(test)</code> build) and only needs the network while it checks and downloads. You can still update by hand: install the newer release APK over the old one, which updates in place the same way. A release never needs an uninstall.</p>
 </section>
 

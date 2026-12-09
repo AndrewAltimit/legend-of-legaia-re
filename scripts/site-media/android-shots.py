@@ -186,7 +186,7 @@ def main():
     d.tap(*CROSS)  # Begin
     time.sleep(10)
     d.hold(*SELECT, 3500)  # hold Select: skip the opening
-    time.sleep(25)
+    time.sleep(60)  # to the name screen
     d.tap(*START)  # the name: Vahn ("Is this name okay?" opens on No)
     time.sleep(4)
     d.tap(*UP)
