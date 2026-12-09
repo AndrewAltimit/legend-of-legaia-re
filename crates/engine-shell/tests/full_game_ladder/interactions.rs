@@ -265,6 +265,23 @@ pub(super) fn interact_at(
             ));
             break;
         }
+        // A gate stone that every seat the walk reaches was leaned on from,
+        // and that no lean reached, waits for a round whose gates lead to a
+        // seat that does: under the players' footprint those seats stand on
+        // the far side of a wall from it. `korb3`'s ring stones stand in the
+        // ring corridor outside the inner room, and the seats the hall's walk
+        // reaches face them through the inner wall's diagonal runs; placed
+        // there, the hand pressed them through the wall, which no player
+        // can. The maze planner (`gates.rs`) walks the ring to them.
+        if !try_pad && pad_hand() && walked && edge_probes() && !far && !carried {
+            refuse_placement(format_args!(
+                "examine in {} for {:?}: no seat the walk reaches leans onto it: {}",
+                scene_name(session),
+                (nx, nz),
+                whys.join("; ")
+            ));
+            break;
+        }
         session.host_pad(0);
         if try_pad {
             match prop_seat_reach(session, (sx, sz)) {
