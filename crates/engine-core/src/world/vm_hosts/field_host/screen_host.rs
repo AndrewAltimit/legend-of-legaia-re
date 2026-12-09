@@ -23,6 +23,9 @@ impl<'a> FieldScreenHost for FieldHostImpl<'a> {
             self.world.audio.field_duck_pct = Some(pct);
             return;
         }
+        // Subs A..C: the field ripple's words, in every field scene
+        // (`World::field_ripple`).
+        self.world.field_ripple.write_or_ramp(sub, target, ticks);
         let Some(ctrl) = self.world.world_map.ctrl.as_mut() else {
             return;
         };

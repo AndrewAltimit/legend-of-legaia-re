@@ -66,6 +66,9 @@ WAIVED = {
     "canvas draws with the depth test disabled, so its fragment depth is neither "
     "compared nor written",
     # --- lane L ---
+    ("webgl-field-ripple.js", "FS"): "the field ripple writes a colour "
+    "pass over a blit of the finished frame with depth testing and depth "
+    "writes off; nothing compares its depth",
     ("webgl-bloom.js", "FS_EXTRACT"): "the bloom extract draws into its own "
     "quarter-size target with no depth attachment",
     ("webgl-bloom.js", "FS_BLUR"): "the bloom blur draws into its own "

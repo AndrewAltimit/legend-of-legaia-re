@@ -217,6 +217,8 @@ impl Renderer {
             )),
             temporal_frame: std::cell::Cell::new(None),
             post_fx_pass: std::cell::RefCell::new(None),
+            field_ripple_rows: std::cell::RefCell::new(None),
+            field_ripple_pass: std::cell::RefCell::new(None),
             post_fx: std::cell::Cell::new(post_fx::PostFx::default()),
             display_filter_pass: std::cell::RefCell::new(None),
             display_filter: std::cell::Cell::new(display_filter::DisplayFilter::Off),

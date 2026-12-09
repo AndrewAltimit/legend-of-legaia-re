@@ -25,6 +25,21 @@ from ui_host_drift.roots import REPO
 # the env name on both sides.
 DIAG_GATES: list[dict[str, object]] = [
     {
+        "env": "LEGAIA_DIAG_FIELD_RIPPLE",
+        "additive": False,
+        "note": "field ripple: logs each scene write of its three words; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_NO_FIELD_RIPPLE",
+        "additive": False,
+        "note": "field ripple A/B: the window draws the frame unwarped (subtractive)",
+    },
+    {
+        "env": "LEGAIA_DIAG_WALK_POKE",
+        "additive": False,
+        "note": "cutscene films in the window: stands the player on a tile on one tick (the film probe's poke); draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_INFLIGHT_CATEGORY",
         "additive": False,
         "note": "cast-sequence oracle: the seeded action is an item or the Spirit turn instead of a spell; draws nothing",

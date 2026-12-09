@@ -154,6 +154,7 @@ impl World {
         // settled, after every actor moved (`legaia_render_kernels::fog_volume`).
         self.tick_fog_volume();
         self.tick_rumble();
+        self.tick_field_ripple();
         // The smooth battle camera's draw-side record of what this tick left
         // (`World::observe_battle_present`); presentation-only.
         self.observe_battle_present();

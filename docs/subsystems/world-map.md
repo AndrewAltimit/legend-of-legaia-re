@@ -3301,18 +3301,29 @@ overworld: `ropeway` `P2[31]`, `rugi` `P2[63]` / `P2[64]` / `P2[67]` and `uru`
 the layer word to `2` (`4C 4C 02 00 00 00`) and ramps the scale and step words
 up and back down (`rugi`: `4C 4A 96 00 3C 00`, `4C 4B 64 00 3C 00`, later the
 same pair to `0`), so the "horizon" is a scene effect of those three places: 224
-one-row bands whose extents follow the sine table, a full-screen ripple. The
-port writes the words only while the world-map controller exists
-(`FieldScreenHost::write_or_ramp_global_slot`), so in these field scenes the
-emitter is never armed and no host draws its batch.
+one-row bands whose extents follow the sine table, a full-screen ripple.
 
-Retail draws it. The cutscene recordings `ropeway_p2_31` and `uru_p2_29`
-(`captures/film-retail/cutscene/`, PCSX-Redux) show every edge of the frame
-broken into one-row horizontal steps while the record runs - the door, the
-stairs and the pillars - and a row-to-row shift search over their shots finds a
-row moved off its neighbour on 40 to 60 percent of the rows, against 10 to 20
-percent in other cutscene films (`bubu1_p2_1`, `bylon_p2_17`). So the SCUS draw
-gate (`_DAT_8007BC3C == 2`) is up in those scenes. Each band is the display row
+The port keeps the three words in every field scene (`World::field_ripple`,
+`engine-core` `world/field_ripple.rs`): the op writes a word, or ramps it from
+its live value over the op's tick count through the ramp scheduler, and each
+Field or WorldMap frame arms the emitter as `FUN_801D1344` does when the scale
+or the step is non-zero, runs `emit_horizon` and keeps the angle. The rows'
+extents (`World::field_ripple_rows`) go to a row-warp pass on both hosts
+(`Renderer::set_field_ripple`, the page's `webgl-field-ripple.js`): the
+finished 3D frame lands in an offscreen input and each of the first 224
+display rows is redrawn from its own copy across `x_a .. x_c`, the rest of the
+row black, under the screen layers and the text, in clean and PSX mode alike
+([`renderer-port.md`](renderer-port.md#the-field-ripple)). A frame with no
+rows draws as it always did.
+
+Retail draws it. The cutscene recording `ropeway_p2_31`
+(`captures/film-retail/cutscene/`, PCSX-Redux) shows the door, the stairs and
+the pillars bent row by row while the record's ramp is up, and straight again
+once the script has ramped the words back to `0`, so the SCUS draw gate
+(`_DAT_8007BC3C == 2`) is up in that scene. A row-to-row shift count over the
+shots does not separate the ripple from the scene: the port's frames of the
+same record score alike with the pass on and off. In `uru_p2_29` the words
+come up only once the frame has gone dark, so neither side shows it. Each band is the display row
 itself: the `MoveImage` copies row `i` of the frame just drawn to the scratch
 row `(0, 1)`, the line clears the row near-black, and the two quads draw the
 copy back stretched across `x_a .. x_c` (`u 0 .. 255`, then `255 .. 319`), so

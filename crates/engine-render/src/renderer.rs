@@ -20,6 +20,7 @@ mod depth;
 pub mod display_filter;
 #[cfg(feature = "dlss")]
 mod dlss;
+mod field_ripple;
 mod fog_volume;
 mod letterbox;
 mod native_target;

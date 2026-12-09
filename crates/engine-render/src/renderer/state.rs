@@ -57,6 +57,10 @@ pub struct Renderer {
     /// The spatial post-processing chain's passes and targets, built on the
     /// first frame it runs ([`Renderer::set_post_fx`]).
     pub(super) post_fx_pass: std::cell::RefCell<Option<post_fx::PostFxPass>>,
+    /// The field ripple's rows this frame ([`Renderer::set_field_ripple`]).
+    pub(super) field_ripple_rows: std::cell::RefCell<Option<Vec<[i16; 3]>>>,
+    /// The field ripple's pass, built on its first frame.
+    pub(super) field_ripple_pass: std::cell::RefCell<Option<field_ripple::FieldRipplePass>>,
     /// The spatial post-processing settings (default: every knob off).
     pub(super) post_fx: std::cell::Cell<post_fx::PostFx>,
     /// The display filter's pass and its full-resolution frame target,

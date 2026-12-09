@@ -610,7 +610,7 @@ packet whose code is copied from a table would not show):
 |---|---|---|---|
 | `FUN_801D3380` | slot machine (PROT 0975) | `0x43` | the five paylines |
 | `FUN_801F7B88` | Slippery summon (PROT 0920) | `0x53` | Deadly Rain's streaks (`render-kernels::cast_rain`) |
-| `FUN_801D7EA0` | field (PROT 0897) | `0x40` | the world map's horizon scanline |
+| `FUN_801D7EA0` | field (PROT 0897) | `0x40` | the field ripple's row clear ([the field ripple](#the-field-ripple)) |
 | `FUN_801E7448` | field (PROT 0897) | `0x40` | a grey cross under the debug top view |
 | `FUN_801D26CC` | fishing (PROT 0972) | `0x50` | the fishing line, fish to rod tip |
 | `FUN_801D5298` | fishing (PROT 0972) | `0x50` | the line a landed fish hangs from |
@@ -2520,6 +2520,31 @@ Inside the columns page the frame lands four rows down
 it are cleared to transparent (`FIELD_CAPTURE_CLEARS`), as the transition
 init does
 ([where the capture lands](battle-stage-camera.md#where-the-capture-lands-in-the-page)).
+
+## The field ripple
+
+`FUN_801D7EA0` (PROT 0897) is a frame-buffer effect, not geometry: for each
+display row `i` in `4 .. 0xE4` it copies row `i` of the frame just drawn to the
+scratch row `(0, 1)` with a `MoveImage`, clears the row near-black with a
+`LINE_F2`, and draws the copy back as two one-row `POLY_FT4`s, `u 0 .. 255`
+over `x_a .. x_b` and `u 255 .. 319` over `x_b .. x_c`, all in the OT layer the
+script names (`2` at every site), so it warps whatever sorts deeper and leaves
+the text over it alone. The extents follow the sine table
+([world-map.md](world-map.md#gate-arm-chain---fun_801d1344---fun_801d8258),
+`world_map_horizon::emit_horizon`); the scene scripts that raise it are three
+(`ropeway`, `rugi`, `uru`).
+
+The port draws it as a pass of its own, `renderer/field_ripple.rs`:
+`Renderer::set_field_ripple` takes the frame's rows (`World::field_ripple_rows`),
+the 3D half then lands in an offscreen input, and one fullscreen draw writes
+each pixel of the first 224 display rows from its own row of that input at the
+column the band maps it to, black outside `x_a .. x_c`, onto the spatial post
+chain's input or the presented frame. The screen layers and the text draw after
+it. On the PSX native target a display pixel is a target pixel and the column
+is the GPU's truncated `u`; a larger clean frame carries the same map through
+the stage's scale. The page's `webgl-field-ripple.js` is the same pass over a
+blit of its frame (`play_field_ripple_rows`). A frame with no rows takes no
+extra pass, so every other scene's picture is unchanged.
 
 ## Field-to-battle transition emitter
 

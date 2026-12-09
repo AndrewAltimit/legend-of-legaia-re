@@ -813,6 +813,10 @@
        * - an enhancement, off by default, the native renderer's post chain
        * twin): over the bloomed, temporally resolved 3D frame, under the
        * screen prims and HUD. */
+      /* The field ripple (`FUN_801D7EA0`, the native renderer's row warp
+       * twin): over the 3D frame, under the post chain, the screen prims
+       * and the HUD. Drawn only while a scene script holds it up. */
+      if (!skipDraw && this._fogFrameOk) this._drawFieldRipple(rt);
       if (!skipDraw && (this._fogFrameOk || this._venueFrame)) this._drawPostFx(rt);
       /* The expansion workbench preview's editor volumes, over the finished
        * field picture and under the screen prims (a no-op elsewhere). */
@@ -1525,6 +1529,23 @@
       if (this._postFxBroken || typeof rt.play_post_fx_params !== 'function') return null;
       const w = rt.play_post_fx_params();
       return w && w.length >= 12 ? w : null;
+    }
+
+    /* The field ripple's row warp (`webgl-field-ripple.js`) while the
+     * engine has rows up (`play_field_ripple_rows`); a driver that cannot
+     * run it disables it for the session. */
+    _drawFieldRipple(rt) {
+      if (this._rippleBroken || typeof rt.play_field_ripple_rows !== 'function'
+          || typeof window.LegaiaFieldRipplePass !== 'function') return;
+      const rows = rt.play_field_ripple_rows();
+      if (!rows || rows.length < 224 * 3) return;
+      try {
+        if (!this._ripplePass) this._ripplePass = new window.LegaiaFieldRipplePass(this.renderer.gl);
+        this._ripplePass.draw(rows, !!(this.psxRender && this._psxNativePrims()));
+      } catch (e) {
+        this._rippleBroken = true;
+        try { console.warn('field ripple pass disabled:', e); } catch (_) { /* no console */ }
+      }
     }
 
     /* Anti-aliasing, sharpening and the colour grade over the finished 3D
