@@ -951,19 +951,33 @@ impl World {
     /// Vsyncs into its frame the pass just priced drains its sound ring: the
     /// frame driver `FUN_80016B6C` drains at its head, behind the frame's work
     /// and ahead of the GPU's wait (`0x80016BD4`, `jal 0x800173BC` at
-    /// `0x8001703C`), so a cue keys where the work ends. On Mednafen's timing
-    /// alone, whose clock the comparison hears; a play host keys a cue with
-    /// the picture it shows on the same tick.
+    /// `0x8001703C`). The drain only stages the cue: the cue key-on
+    /// `FUN_80065034` sets the voice's attributes and its bit in the key-on
+    /// accumulator `0x801CDB48`, and the sound tick's flush `FUN_80065BAC`
+    /// (the head of `FUN_80062F98`, once a vertical blank) writes the
+    /// accumulator to the SPU (`SpuSetKey(1, ..)` at `0x80065F74`). So a cue
+    /// keys on the first blank after the work ends, the pass's CPU price over
+    /// `263` rounded up (`round_up`). The port's default rounds down: priced
+    /// on the engine's own frames, the rounded-up key loses more of the cast
+    /// channels than it gains (the battle pacing threads in
+    /// `docs/reference/open-rev-eng-threads.md`). On Mednafen's timing alone,
+    /// whose clock the comparison hears; a play host keys a cue with the
+    /// picture it shows on the same tick.
     ///
-    /// REF: FUN_80016B6C
-    pub fn battle_ring_drain_vsyncs(&self) -> Option<u8> {
+    /// REF: FUN_80016B6C, FUN_80065034, FUN_80065BAC
+    pub fn battle_ring_drain_vsyncs(&self, round_up: bool) -> Option<u8> {
         use legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC;
         if self.mode != legaia_engine_mode::mode::SceneMode::Battle
             || !self.toggles.battle_mednafen_gpu_wait()
         {
             return None;
         }
-        let into = u32::from(self.battle.frame_cpu_cost) / HBLANKS_PER_VSYNC;
+        let cpu = u32::from(self.battle.frame_cpu_cost);
+        let into = if round_up {
+            cpu.div_ceil(HBLANKS_PER_VSYNC)
+        } else {
+            cpu / HBLANKS_PER_VSYNC
+        };
         Some(into.clamp(1, u32::from(self.battle_frame_step().max(1))) as u8)
     }
 

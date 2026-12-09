@@ -5038,12 +5038,16 @@ Harness-only.
 **A ring cue keys on the vsync its drain ran in.** `FUN_80016B6C` drains the ring at its head
 (`0x80016BF8`) and only after the frame's remaining work reads the frame's time (`jal 0x800173BC` at
 `0x8001703C`), which it stores to the ring `DAT_80084098` (`sh s0,0x0(v1)` at `0x800170B8`) before it
-waits out the step. So a cue sounds inside the frame's work, not at the step's end: on the steal's
+waits out the step. The drain stages the cue and does not key it: the cue key-on `FUN_80065034` sets the voice's
+bit in the key-on accumulator `0x801CDB48`, and the next vertical blank's sound tick writes it to the SPU at its
+head (`FUN_80062F98` → `FUN_80065BAC`, `SpuSetKey(1, ..)` at `0x80065F74`). So a cue sounds on the first blank
+after the frame's work, not at the step's end ([the steal's key-ons](../reference/open-rev-eng-threads.md#a-real-consoles-frame-cost)): on the steal's
 step-`2` frames that work runs `1.3..1.6` vsyncs and on its step-`3` frames `1.5..2.7`
 (`drive-timeline.py`'s `frame_cost` column, the pacer's newest sample). The cast channels' step
 tracks now carry each frame's time as a fourth column (`RetailStepTrack`, `BattleState::retail_frame_cost`),
-and a held ring batch keys on the vsync that time ends in, `cost / 263` whole vsyncs into the frame
-and at least one (`LEGAIA_DIAG_CAST_RING_AT_FRAME_COST`); a track line without a time keeps the step.
+and a held ring batch keys `cost / 263` whole vsyncs into the frame and at least one
+(`LEGAIA_DIAG_CAST_RING_AT_FRAME_COST`), rounded up as retail's flush does under
+`LEGAIA_DIAG_RING_DRAIN_ROUND_UP`; a track line without a time keeps the step.
 On the tracks recorded with times the `cast_steps` / `cast_core_steps` rows read:
 
 | State | Held a step | Held to the drain's vsync |

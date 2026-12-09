@@ -538,7 +538,7 @@ impl<S: AudioSink> AudioDirector<S> {
         self.sfx_in_battle = Some(in_battle);
         self.sfx_forced_slot = world.sfx_forced_slot();
         let mut ops = world.take_sfx_ring_ops();
-        let drain = world.battle_ring_drain_vsyncs();
+        let drain = world.battle_ring_drain_vsyncs(ring_drain_round_up());
         if in_battle && (ring_at_frame_end() || drain.is_some()) {
             // On Mednafen's battle timing the engine prices where each pass
             // drains (`World::battle_ring_drain_vsyncs`).
@@ -562,7 +562,12 @@ impl<S: AudioSink> AudioDirector<S> {
                 // so the key falls inside the frame's work, not at its step.
                 let hold = match world.battle.retail_frame_cost {
                     Some(cost) if ring_at_frame_cost() => {
-                        (u64::from(cost) / HBLANKS_PER_VSYNC).clamp(1, step)
+                        let into = if ring_drain_round_up() {
+                            u64::from(cost).div_ceil(HBLANKS_PER_VSYNC)
+                        } else {
+                            u64::from(cost) / HBLANKS_PER_VSYNC
+                        };
+                        into.clamp(1, step)
                     }
                     _ if ring_at_frame_end() => step,
                     _ => drain.map_or(step, u64::from),
@@ -796,6 +801,16 @@ const HBLANKS_PER_VSYNC: u64 = 263;
 fn ring_at_frame_cost() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var("LEGAIA_DIAG_CAST_RING_AT_FRAME_COST").is_ok())
+}
+
+/// Whether a battle ring cue keys on the first vertical blank after its
+/// drain, retail's sound-tick flush (`LEGAIA_DIAG_RING_DRAIN_ROUND_UP`, read
+/// once; [`World::battle_ring_drain_vsyncs`]).
+///
+/// [`World::battle_ring_drain_vsyncs`]: legaia_engine_core::world::World::battle_ring_drain_vsyncs
+fn ring_drain_round_up() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LEGAIA_DIAG_RING_DRAIN_ROUND_UP").is_ok())
 }
 
 /// Whether the harness holds battle ring cues to their frame's end
