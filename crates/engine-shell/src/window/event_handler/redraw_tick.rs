@@ -29,6 +29,9 @@ impl PlayWindowApp {
         // world `rand()` stream, used to run here per redraw as well; it is a
         // per-tick session step now - `BootSession::step_field_fog`.)
         let ticks = if self.screenshot.is_some() { 1 } else { ticks };
+        if let Some(line) = self.pacing.frame(ticks, self.sim_stepper.locked_quantum()) {
+            log::debug!("{line}");
+        }
         // A carried player seated on the displayed frame for the last draw
         // goes back where the engine's run had it before the run goes on.
         if let Some((x, y, z)) = self

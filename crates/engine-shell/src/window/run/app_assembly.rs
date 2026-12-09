@@ -240,6 +240,7 @@ impl PlayWindowApp {
             cutscene: None,
             movie_score: legaia_engine_system::movie::movie_audio::MovieScore::new(),
             sim_stepper: legaia_engine_field::frame_step::SimStepper::new(),
+            pacing: Default::default(),
             active_dialog: None,
             seru_names: None,
             // Resolved against the persisted option right below, once the

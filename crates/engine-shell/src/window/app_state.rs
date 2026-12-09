@@ -1329,6 +1329,9 @@ pub(super) struct PlayWindowApp {
     /// Wall-clock to sim-tick accumulator: the shared frame-step rule
     /// (`frame_step::SimStepper`) the browser page drains through too.
     pub(super) sim_stepper: legaia_engine_field::frame_step::SimStepper,
+    /// How evenly the ticks land on display frames, logged at debug level
+    /// every few seconds of play.
+    pub(super) pacing: legaia_engine_field::frame_step::PacingStats,
     /// Active dialog box, mirroring `World::dialog.current`. Opened from the
     /// scene's MES container the frame a dialog request appears (field-VM
     /// op `0x3F` or the overworld talk-to), ticked for its typewriter reveal,

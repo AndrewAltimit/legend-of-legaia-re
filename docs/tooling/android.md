@@ -112,6 +112,10 @@ builds its pipelines in a row before the first frame
   through and which is written back after the warm-up and when a renderer
   is dropped, so the second launch finds the compiled pipelines.
 
+Shader modules are deferred the same way: each is parsed and validated
+when the first pipeline built from it needs it, so the launcher pays for
+the text shader alone.
+
 Pressing Play answers at once with a *Starting the game...* frame, which
 the surface keeps until the game's loading screen replaces it.
 
@@ -123,6 +127,25 @@ tier Play to the game's first frame under 60 s, ceilings sized for
 SwiftShader, and writes the measured steps to `startup.json`. SwiftShader writes no pipeline-cache data
 (the file holds only its header), so the emulator times every launch as a
 first one.
+
+## Frame rate
+
+The game runs one tick a retail vsync, 60 a second. A display at a whole
+multiple of that (60, 120 Hz) shows each tick for the same number of
+refreshes; a 144 Hz panel shows one for 2.4, a 2-3 cadence that reads as
+judder whatever the pacing. The activity therefore asks for 60 Hz three
+ways: the window's `preferredRefreshRate`, its `preferredDisplayModeId` (the
+mode at the current resolution with the lowest refresh that is a multiple
+of 60), and `Surface.setFrameRate(60, FIXED_SOURCE)` on the surface
+(Android 11+; with `CHANGE_FRAME_RATE_ALWAYS` on 12+, so the system may
+switch modes even when the switch is not seamless). The surface presents
+through FIFO (`PresentMode::AutoVsync`), one frame a vsync, never mailbox.
+
+The frame step locks to the display once its period settles on a whole
+relation to the tick (`legaia_engine_field::frame_step::SimStepper`), so
+the redraw's measuring jitter cannot move a tick to a neighbouring frame;
+the play window logs a `frame pacing:` line (frames between ticks) every
+600 frames.
 
 ## End-to-end tests
 

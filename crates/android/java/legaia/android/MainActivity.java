@@ -22,7 +22,10 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.OpenableColumns;
+import android.util.Log;
 import android.view.Display;
+import android.view.Surface;
+import android.view.SurfaceHolder;
 import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -63,9 +66,15 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
         // overrides below, rather than the native queue.
         getWindow().takeInputQueue(null);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        // The game runs at 60 frames a second: a display that can, runs at 60.
+        // The game runs at 60 frames a second: a display that can, runs at 60
+        // (or a multiple). A 144 Hz panel shows a 60 Hz game 2.4 refreshes a
+        // frame, an uneven 2-3 cadence no frame pacing can hide.
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         lp.preferredRefreshRate = 60f;
+        Display.Mode mode = sixtyMode();
+        if (mode != null) {
+            lp.preferredDisplayModeId = mode.getModeId();
+        }
         getWindow().setAttributes(lp);
         immersive();
         InputManager im = getSystemService(InputManager.class);
@@ -73,6 +82,64 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
         for (int id : InputDevice.getDeviceIds()) {
             device(id);
         }
+    }
+
+    // The display mode at the current resolution whose refresh is 60 Hz, or
+    // failing that the lowest multiple of 60 (120, 180, 240); null when the
+    // display has neither (the system keeps its own choice).
+    private Display.Mode sixtyMode() {
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode cur = d.getMode();
+        Display.Mode best = null;
+        for (Display.Mode m : d.getSupportedModes()) {
+            if (m.getPhysicalWidth() != cur.getPhysicalWidth()
+                    || m.getPhysicalHeight() != cur.getPhysicalHeight()) {
+                continue;
+            }
+            float k = m.getRefreshRate() / 60f;
+            if (Math.abs(k - Math.round(k)) > 0.02f || Math.round(k) < 1) {
+                continue;
+            }
+            if (best == null || m.getRefreshRate() < best.getRefreshRate()) {
+                best = m;
+            }
+        }
+        Log.i("legaia", "display: " + Math.round(cur.getRefreshRate()) + " Hz, asking for "
+                + (best == null ? "no mode change" : Math.round(best.getRefreshRate()) + " Hz"));
+        return best;
+    }
+
+    // The surface's frame rate hint: 60, a fixed-rate source, so the system
+    // runs the display at 60 or a multiple even where the mode list or the
+    // window's preference is not honoured (Android 11+; 12+ allows a
+    // non-seamless switch, a brief blank, rather than keeping 144 Hz).
+    private static void frameRateHint(SurfaceHolder holder) {
+        Surface s = holder.getSurface();
+        if (s == null || !s.isValid()) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                s.setFrameRate(60f, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                        Surface.CHANGE_FRAME_RATE_ALWAYS);
+            } else if (Build.VERSION.SDK_INT >= 30) {
+                s.setFrameRate(60f, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+            }
+        } catch (RuntimeException e) {
+            Log.w("legaia", "frame rate hint: " + e);
+        }
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {
+        super.surfaceCreated(holder);
+        frameRateHint(holder);
+    }
+
+    @Override
+    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        super.surfaceChanged(holder, format, width, height);
+        frameRateHint(holder);
     }
 
     private void immersive() {
