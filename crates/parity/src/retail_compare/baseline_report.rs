@@ -58,7 +58,7 @@ impl SmokeFrame {
     /// average loses nothing it measures.
     pub fn measure(accuracy: &[u8], frame: &[u8]) -> Option<Self> {
         let halved: Vec<u8>;
-        let accuracy = if accuracy.len() == 2 * frame.len() && accuracy.len() % 8 == 0 {
+        let accuracy = if accuracy.len() == 2 * frame.len() && accuracy.len().is_multiple_of(8) {
             halved = accuracy
                 .as_chunks::<8>()
                 .0
