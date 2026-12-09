@@ -133,20 +133,25 @@ class Run:
             out[name] = parts[0]
         return out
 
-    def size(self):
-        m = re.search(r"(\d+)x(\d+)", self.dev.sh("wm size"))
-        return int(m.group(1)), int(m.group(2))
-
-    def tap_at(self, fx, fy):
-        """A tap at a share of the screen, as a player's finger."""
-        w, h = self.size()
-        self.dev.sh(f"input tap {int(w * fx)} {int(h * fy)}")
-        time.sleep(0.8)
+    def tap_item(self, field):
+        """Tap a launcher button or row where the launcher says it is: its
+        state line's `<field>` (surface pixels). The place moves with the
+        screen's shape: a tall phone with the touch controls shown centres
+        a 4:3 stage, so no fixed share of the screen hits it on every
+        device."""
+        end = time.time() + 30
+        st = {}
+        while time.time() < end:
+            st = self.log.state("launcher", timeout=10)
+            m = re.fullmatch(r"(\d+),(\d+)", st.get(field, ""))
+            if m:
+                self.dev.sh(f"input tap {m.group(1)} {m.group(2)}")
+                time.sleep(0.8)
+                return
+        raise RuntimeError(f"the launcher shows no {field}; last state {st}")
 
     def press_update(self):
-        # The Update button: the right half of Play online's row (on the
-        # 16:9 launcher, centred at 37% across and 40% down).
-        self.tap_at(0.373, 0.401)
+        self.tap_item("update_at")
 
     def wait_text(self, texts, timeout=60):
         """The first of `texts` shown on screen (uiautomator), with its centre."""
@@ -180,6 +185,12 @@ class Run:
         d.sh("svc power stayon true", check=False)
         d.sh("input keyevent KEYCODE_WAKEUP", check=False)
         d.sh("wm dismiss-keyguard", check=False)
+        # Nothing of an earlier run in the back stack: a Settings page left
+        # under the app is what Android shows when the update replaces it.
+        for pkg in ("com.android.settings", "com.google.android.documentsui",
+                    "com.google.android.packageinstaller"):
+            d.sh(f"am force-stop {pkg}", check=False)
+        d.sh("input keyevent KEYCODE_HOME", check=False)
         d.sh("setprop debug.legaia.state 1")
         d.sh(f"setprop debug.legaia.update_server {release.base}")
         d.sh(f"pm uninstall {PACKAGE}", check=False)
@@ -197,8 +208,8 @@ class Run:
         # A setting changed, so the launcher writes its settings file:
         # "Vibrate on touch" (On by default) turned off: the first tap takes
         # the row, the second steps its value.
-        self.tap_at(0.62, 0.633)
-        self.tap_at(0.62, 0.633)
+        self.tap_item("vibrate_at")
+        self.tap_item("vibrate_at")
         time.sleep(2)
         d.screenshot("old-no-offer")
         self.stop()
@@ -248,7 +259,22 @@ class Run:
         time.sleep(5)
         d.screenshot("after-install")
         top = d.sh("dumpsys activity activities | grep -m1 topResumedActivity", check=False).strip()
-        self.check("after the install the app is back in front", PACKAGE in top, top)
+        # Replacing the package ends the running app. Android 17 starts it
+        # again by itself; Android 16 and older leave the home screen, and
+        # the app cannot come back on its own there: a start from its
+        # MY_PACKAGE_REPLACED receiver is a background activity launch,
+        # which the system blocks. The guide tells the player to open it
+        # again; what must never be in front is a page of the update's own
+        # (the installer, the unknown-apps setting).
+        sdk = int(d.sh("getprop ro.build.version.sdk").strip() or 0)
+        if sdk >= 37:
+            self.check("after the install the app is back in front", PACKAGE in top, top)
+        else:
+            home = d.sh("cmd package resolve-activity --brief -a android.intent.action.MAIN "
+                        "-c android.intent.category.HOME", check=False).strip().splitlines()[-1:]
+            home_pkg = home[0].split("/")[0] if home else "?"
+            self.check(f"after the install the app or the home screen is in front (API {sdk})",
+                       PACKAGE in top or home_pkg in top, top)
 
         # 3. The new version runs, with every file kept: a cold start.
         self.stop()

@@ -4723,6 +4723,18 @@ impl LauncherApp {
             .find(|(_, r)| r.contains(x, y))
             .map(|(i, _)| i)
     }
+
+    /// The surface point at the centre of `item`'s button, `None` while it
+    /// is not on the screen: what a test taps to press it, whatever the
+    /// screen's shape puts it ([`mobile`]'s state line).
+    fn item_centre(&self, item: Item) -> Option<(i32, i32)> {
+        let st = self.stage();
+        let mut canvas = self.canvas(st);
+        let mut hits = Vec::new();
+        self.layout(&mut canvas, &mut hits);
+        let (_, r) = hits.into_iter().find(|(i, _)| *i == item)?;
+        Some(st.surface_point((r.x + r.w / 2, r.y + r.h / 2)))
+    }
 }
 
 impl ApplicationHandler for LauncherApp {
@@ -5132,6 +5144,15 @@ impl Stage {
         (
             ((x - self.origin.0) * self.den).div_euclid(self.scale),
             ((y - self.origin.1) * self.den).div_euclid(self.scale),
+        )
+    }
+
+    /// The surface point over stage point `(x, y)`: [`Self::stage_point`]
+    /// the other way.
+    fn surface_point(&self, (x, y): (i32, i32)) -> (i32, i32) {
+        (
+            self.origin.0 + (x * self.scale).div_euclid(self.den),
+            self.origin.1 + (y * self.scale).div_euclid(self.den),
         )
     }
 

@@ -64,11 +64,18 @@ impl LauncherApp {
             ));
             return false;
         }
-        let mut at = self.mobile.diag_at.take();
-        crate::platform::diag_line(&mut at, || {
+        let mut diag_at = self.mobile.diag_at.take();
+        // Where a tap presses a button or row: the places move with the
+        // screen's shape (a tall phone centres a 4:3 stage), so a test reads
+        // them here instead of guessing a share of the screen.
+        let at = |item: Item| {
+            self.item_centre(item)
+                .map_or("-".to_string(), |(x, y)| format!("{x},{y}"))
+        };
+        crate::platform::diag_line(&mut diag_at, || {
             format!(
                 "launcher focus={:?} panel={:?} disc={:?} touch={} pad_last={:?} status={:?} \
-                 touch_controls={:?} update={:?}",
+                 touch_controls={:?} update={:?} update_at={} vibrate_at={}",
                 self.focus,
                 self.panel,
                 self.disc
@@ -82,9 +89,11 @@ impl LauncherApp {
                     .map_or("", |(t, _)| t.as_str()),
                 self.options.touch_controls,
                 update_word(&self.updater.state()),
+                at(Item::Update),
+                at(Item::Opt(OptionRow::TouchVibration)),
             )
         });
-        self.mobile.diag_at = at;
+        self.mobile.diag_at = diag_at;
         if self.panel == Panel::Device
             && self
                 .mobile

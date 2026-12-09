@@ -172,7 +172,11 @@ it. The result comes back as a broadcast to a receiver the activity
 registers for the install (not exported, through a mutable `PendingIntent`
 naming the package). A successful install of the running app ends its
 process, so the success answer is rarely seen: on the Android 17 emulator the
-system brings the activity straight back in the new version. The next start
+system brings the activity straight back in the new version. Android 16 and
+older leave the home screen, and the app cannot reopen itself there: a start
+from a `MY_PACKAGE_REPLACED` receiver is a background activity launch, which
+the system blocks ("Background activity launch blocked" in the log, measured
+on the Android 16 emulator), so the player opens it again from the app list. The next start
 empties `cache/update/` of anything an interrupted install left. Same-key updates keep `files/` (the disc copy, the saves, the
 settings) as any in-place update does.
 
@@ -199,12 +203,18 @@ python3 scripts/android/e2e_update.py --serial "$LEGAIA_CF_SERIAL" \
 installs the older build, changes a setting and plants a file in the app's
 storage, offers the newer release, presses *Update*, allows the
 install-unknown-apps setting, cancels the installer's screen once (the offer
-stays), accepts it the second time, and checks that the app is back in front,
-that a cold start runs the newer version,
+stays), accepts it the second time, and checks that the app is back in front
+(Android 17; on older versions the app or the home screen, never a page the
+update left), that a cold start runs the newer version,
 every file is unchanged, the cached APK is gone and nothing newer is offered.
 It then offers a release whose `SHA256SUMS` does not match its APK and
 checks the install is refused and the app keeps its version. It is local
-only: it uninstalls the release package from the device first.
+only: it uninstalls the release package from the device first, and closes
+Settings, Files and the installer before it starts, so no page of an earlier
+run sits under the app. It presses the launcher's buttons where the
+launcher's `state:` line says they are (`update_at`, `vibrate_at`, in
+surface pixels), so it works on any screen shape: a tall phone with the touch
+controls shown centres a 4:3 stage.
 
 ## End-to-end tests
 
