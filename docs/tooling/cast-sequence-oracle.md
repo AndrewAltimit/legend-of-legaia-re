@@ -3073,10 +3073,13 @@ begin (`LEGAIA_RAM_AT=0`, `ram_<cast>.bin`) carries the cycler as retail's own p
 it, and the driver seats from that image with no lead (`state_stage_cyclers`); the pass that
 puts a lead-free seed back does not integrate it again, since retail's cast-begin rows hold
 `176` at vsyncs `93` and `95` and `164` from the next state's first pass. On such a
-recording the engine's row stands on retail's from the cast begin (`176`, `164`, `152`),
-and Doomsday reads `.9522` to `.9484` with `82` to `100` frames identical, none lost: the
-opening arms gain, and from about vsync `1400` the walk still falls a pass or two behind
-retail's, which the lead seat's error happened to cancel in arm 8. A recording without the
+recording the engine's row stands on retail's from the cast begin (`176`, `164`, `152`).
+The seed is kept as seated and goes back after the cast begin's part tick: kept a pass
+later, the seat pass's own tick had already drained the program's wait by `56`, and every
+rate flip after it fell two passes early, so from about vsync `1400` the walk stood a pass
+or two off retail's. Kept so, the row's adds, gate, PC and wait match retail's states at
+vsyncs `200` to `1552` pass for pass, and Doomsday reads `.9522` (the lead seat) to `.9845`
+on that recording, with `82` to `113` frames identical, none lost. A recording without the
 image keeps the lead seat, frame for frame.
 
 The streaks' shape is the arena's scroller's. A mode-4 stage part rolls the streak texture

@@ -329,6 +329,7 @@ impl World {
             scene.channel_delta = channel_delta;
             scene.tick(&mut host, channel_delta);
         }
+        self.restore_stage_cyclers(&mut scene.parts);
         self.queue_battle_part_scrolls_over(&mut scene.parts, pass);
         if !scene.finished() {
             self.casting.stage_fx = Some(scene);

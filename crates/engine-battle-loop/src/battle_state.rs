@@ -675,6 +675,10 @@ pub struct BattleState {
     /// The seated cyclers still running toward their cast-begin state
     /// ([`StageCyclerTrack`]). Empty on every ordinary fight.
     pub stage_cycler_tracks: Vec<StageCyclerTrack>,
+    /// A cast-begin seed due back after this pass's part tick: the rect it
+    /// matches and the state ([`StageCyclerTrack::kept`]). Empty on every
+    /// ordinary fight.
+    pub stage_cycler_restores: Vec<([u16; 4], Box<legaia_engine_vm::move_vm::ActorState>)>,
     /// Capture alignment: the roll a state past Element Change's arm 0
     /// accepted (`0x801C8FE4`), which the replay's arm 0 takes in place of its
     /// own. `None` on every ordinary fight.
@@ -2224,6 +2228,7 @@ impl BattleState {
             cue_clut_seed: None,
             stage_cycler_seeds: Vec::new(),
             stage_cycler_tracks: Vec::new(),
+            stage_cycler_restores: Vec::new(),
             element_roll_seed: None,
             forced_monster_cast_at_prompt: false,
             forced_monster_ground: [None; INFLIGHT_GROUND_SLOTS],
