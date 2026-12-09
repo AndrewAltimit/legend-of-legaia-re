@@ -376,16 +376,13 @@ impl World {
                         } else {
                             legaia_engine_battle_loop::frame_clock::leaf_frame_work
                         };
-                        // Fitted on frames off the side-band read, the
-                        // regrounded price takes its CD interrupts as their
-                        // own term (`grounded_cost::SIDE_BAND_READ_IRQ_CYCLES`).
+                        // The battle end's data reads, which the
+                        // interpreter's frames the price was fitted on do not
+                        // carry (`frame_clock::END_READ_START_WORK`).
                         let read = if self.toggles.battle_leaf_regrounded
-                            && self.battle_ctx.menu_open != 0
-                            && self.audio.battle_xa_busy_frames == 0
+                            && self.battle_end_read_starts_now(state, passes)
                         {
-                            legaia_engine_battle_loop::derived_cost::hblanks(
-                                legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_IRQ_CYCLES,
-                            ) as u16
+                            legaia_engine_battle_loop::frame_clock::END_READ_START_WORK
                         } else {
                             0
                         };
@@ -774,6 +771,29 @@ impl World {
     /// packets (`hud_packets`, negative where the census holds no surface
     /// count: a strike's HUD), the pass's `"ME"` decodes and the scanline
     /// wash.
+    /// Whether this pass starts one of the battle end's data reads
+    /// (`frame_clock::battle_end_read_starts`), advancing the track.
+    fn battle_end_read_starts_now(&mut self, state: u8, passes: u8) -> bool {
+        use legaia_engine_battle::victory::VictoryPhase as P;
+        let stage = match self.battle.victory.as_ref() {
+            Some(v) => match v.phase {
+                P::Loading { .. } if !v.stream_cleared => 2,
+                P::Loading { .. } => 3,
+                P::Results { .. } => 4,
+                P::Exit { .. } => 5,
+            },
+            None if state == 0x51 && passes == 0 => 1,
+            None if state == 0x51 => self.battle.end_read_track.stage.min(1),
+            None => 0,
+        };
+        let step = self.battle_frame_step();
+        legaia_engine_battle_loop::frame_clock::battle_end_read_starts(
+            &mut self.battle.end_read_track,
+            stage,
+            step,
+        )
+    }
+
     fn grounded_battle_terms(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,

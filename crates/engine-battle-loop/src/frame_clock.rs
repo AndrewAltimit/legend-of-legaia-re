@@ -1133,6 +1133,74 @@ pub const fn regrounded_leaf_frame_work(
     }
 }
 
+/// Hblanks a battle-end pass that starts a data read costs over its work:
+/// `CdlSetloc`, `CdlSetmode` (`0xA0`) and `CdlReadN`, each `CdControl` waiting in
+/// `CdSync` on its acknowledge interrupt, through the queue `FUN_8003E800`. The
+/// ropeway battle end's `--cd-trace` recording reads such passes `7` to `44`
+/// over their neighbours, `22` on the mean of ten.
+pub const END_READ_START_WORK: u16 = 22;
+
+/// Vsyncs from the results frame's read (the teardown staging, PROT 0978) to
+/// each read of its streamer `FUN_801F6B24` (the field's texture pages back,
+/// `0x801F7060` .. `0x801F72A0`): the `--cd-trace` recordings of the garmel,
+/// gimard and ropeway battle ends read them `29..30`, `51..54`, `73..78`,
+/// `95..102` and `121..132` vsyncs past it.
+pub const END_STREAMER_READS: [u16; 5] = [30, 54, 76, 98, 124];
+
+/// Vsyncs from the stream request's drop to the sequencer's second read
+/// (queued from `0x8001FD18`): `17` on garmel's and gimard's
+/// recordings, `23` on the ropeway's.
+pub const END_REWARD_READ: u16 = 17;
+
+/// Where a battle end's reads stand ([`battle_end_read_starts`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EndReadTrack {
+    /// `1` the Done band's first pass seen, `2` the stream request up, `3`
+    /// down, `4` the results frame, `5` the exit.
+    pub stage: u8,
+    /// Vsyncs since the stage opened.
+    pub vsyncs: u16,
+    /// The stage's timed reads already started.
+    pub done: u8,
+}
+
+/// Whether this pass starts one of the battle end's data reads, advancing
+/// `t`: the Done band's side-band read on its first pass, the win-pose stream
+/// on the request's raise, the voice clip on its drop and the second read
+/// [`END_REWARD_READ`] past it, the staging on the results frame and its
+/// streamer's reads [`END_STREAMER_READS`] past that. `stage` is the pass's
+/// stage as [`EndReadTrack::stage`] numbers it (`0` off the battle end),
+/// `step` the vsyncs the pass advances. The `--cd-trace` recordings of three
+/// battle ends start every read on these passes, within a pass.
+pub fn battle_end_read_starts(t: &mut EndReadTrack, stage: u8, step: u8) -> bool {
+    if stage == 0 {
+        *t = EndReadTrack::default();
+        return false;
+    }
+    if stage != t.stage {
+        let opens = stage > t.stage;
+        *t = EndReadTrack {
+            stage,
+            vsyncs: 0,
+            done: 0,
+        };
+        return opens && stage <= 4;
+    }
+    t.vsyncs = t.vsyncs.saturating_add(u16::from(step.max(1)));
+    let due: &[u16] = match stage {
+        3 => &[END_REWARD_READ],
+        4 => &END_STREAMER_READS,
+        _ => &[],
+    };
+    if let Some(&at) = due.get(usize::from(t.done))
+        && t.vsyncs >= at
+    {
+        t.done += 1;
+        return true;
+    }
+    false
+}
+
 /// The work a battle frame whose census counts `linked` primitives costs
 /// ([`LINKED_FRAME_BASE`], [`LINKED_WORK_MILLI`]), in hblanks, with
 /// [`LINKED_BACKDROP_WORK`] while the backdrop pair or the grid draws.
@@ -2210,6 +2278,28 @@ mod tests {
             let fit = span + xa_read_tail_vsyncs(span);
             assert!(fit.abs_diff(read) <= 1, "{span}: {fit} for {read}");
         }
+    }
+
+    /// A battle end's reads start where the three recordings start them.
+    #[test]
+    fn the_battle_end_reads_start_on_their_passes() {
+        let mut t = EndReadTrack::default();
+        let mut starts = Vec::new();
+        let mut v = 0u16;
+        for (stage, n) in [(1u8, 20u16), (0, 2), (2, 9), (3, 17), (4, 60), (5, 5)] {
+            for _ in 0..n {
+                if battle_end_read_starts(&mut t, stage, 3) {
+                    starts.push((stage, v));
+                }
+                v += 3;
+            }
+        }
+        let at = |s: u8| starts.iter().filter(|x| x.0 == s).count();
+        assert_eq!(
+            (at(1), at(2), at(3), at(4), at(5)),
+            (1, 1, 2, 6, 0),
+            "{starts:?}"
+        );
     }
 
     /// The regrounded price's intercept and the grid's walk at its own cycles.

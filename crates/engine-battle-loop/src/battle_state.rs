@@ -1191,6 +1191,10 @@ pub struct BattleState {
     /// The action state the last ring push was made in and the passes made
     /// in it before that one (`measured_frame_cost_at`).
     pub frame_cost_state: Option<(u8, u8)>,
+    /// The battle end's drive reads under the regrounded price
+    /// (`frame_clock::battle_end_read_starts`): the last stage seen, the
+    /// vsyncs since it opened and the stage's reads already started.
+    pub end_read_track: crate::frame_clock::EndReadTrack,
     /// The work the last ring push priced the frame at, before a clip's polls
     /// or an arm table's step (the state's measured base plus its draw load):
     /// what the cast recorder logs beside the ring's entry.
@@ -2299,6 +2303,7 @@ impl BattleState {
             waited_table_words: 0,
             frame_cpu_cost: 0,
             frame_cost_state: None,
+            end_read_track: Default::default(),
             frame_work: 0,
             drawn_polys: None,
             linked_polys: None,
