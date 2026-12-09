@@ -27,6 +27,9 @@ common cases with buttons:
    against the CDNAME name, the place name, the category and the index
    (`town tmd` finds the town meshes, `rim elm` every Rim Elm scene); the
    arrow keys, Page Up / Down, Home and End walk the list.
+
+   ![The Browse view filtered by the search rim elm: the archive tree lists the Rim Elm scene blocks with their entries, categories and sizes, and the selected entry's Overview on the right](../../site/img/desktop/explorer-browse.jpg)
+
 3. **Preview** the selected entry: *Textures* (with a palette slider - try a
    few rows before deciding a texture is broken; *Fit* shows the whole
    texture, Ctrl + scroll zooms, dragging moves it), *3D model* (drag to
@@ -64,6 +67,9 @@ common cases with buttons:
    *Every texture as PNG*, ticked unless you clear it, is what puts the disc's
    textures in the folder, under `tim_scan/` (the same files as the two-command
    chain in the next section); left out, a run writes only a few images.
+
+   ![The Extract tab after a finished run: output folder, the folded Options row, a full progress bar, the step-by-step log and an Open output folder button](../../site/img/desktop/explorer-extract.jpg)
+
 6. **Characters & monsters**: the party in their battle form with any
    equipment, and every monster by name (`Gimard Lv2`, with its element
    badge), each with its battle animations - for Vahn, Noa and Gala also
