@@ -94,6 +94,8 @@ pub fn battle_bucket(ws: &[f32]) -> u32 {
 struct Corner {
     xy: [f32; 2],
     w: f32,
+    /// The corner's texture coordinate, where the host kept them.
+    uv: Option<[u8; 2]>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -132,7 +134,18 @@ fn push_row(
         let sep = if i == 0 { "" } else { "," };
         let _ = write!(out, "{sep}[{:.1},{:.1}]", c.xy[0], c.xy[1]);
     }
-    out.push_str("]}\n");
+    out.push(']');
+    // The corners' texture coordinates, beside the packet's own in a state's
+    // table (`ot-soft`'s `.pk`), where the host kept them.
+    if textured && corners.iter().all(|c| c.uv.is_some()) {
+        out.push_str(",\"uv\":[");
+        for (i, c) in corners.iter().enumerate() {
+            let [u, v] = c.uv.unwrap_or_default();
+            let _ = write!(out, "{}[{u},{v}]", if i == 0 { "" } else { "," });
+        }
+        out.push(']');
+    }
+    out.push_str("}\n");
 }
 
 /// Every primitive of `draws` on a `width x height` stage, then every screen
@@ -158,6 +171,7 @@ pub fn prims_jsonl<'a>(
             Some(Corner {
                 xy: [(x / w * 0.5 + 0.5) * width, (0.5 - y / w * 0.5) * height],
                 w,
+                uv: s.uvs.get(i as usize).copied(),
             })
         };
         let kept = |c: &[Corner], word: [u16; 2]| {
@@ -332,6 +346,19 @@ mod tests {
         let kept_ccw = prims_jsonl([draw(Faces::Ccw)], &[], 320.0, 240.0);
         let kept_cw = prims_jsonl([draw(Faces::Cw)], &[], 320.0, 240.0);
         assert_eq!((kept_ccw.lines().count(), kept_cw.lines().count()), (0, 1));
+        assert!(
+            !line.contains("\"uv\""),
+            "no UVs kept, none written: {line}"
+        );
+        // With the host's UVs the row carries each corner's, in corner order.
+        let uvs = [[0, 0], [31, 0], [0, 63], [31, 63]];
+        let mut d = draw(Faces::Both);
+        d.streams.uvs = &uvs;
+        let out = prims_jsonl([d], &[], 320.0, 240.0);
+        assert!(
+            out.contains("\"uv\":[[0,0],[31,0],[0,63],[31,63]]}"),
+            "{out}"
+        );
     }
 
     #[test]

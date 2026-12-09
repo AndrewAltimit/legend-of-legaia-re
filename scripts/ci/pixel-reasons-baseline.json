@@ -1,7 +1,7 @@
 {
  "floors": {
-  "films": {"share": 0.08784, "unexplained": 94047062},
-  "films/enemy": {"share": 0.1194, "unexplained": 66798163},
+  "films": {"share": 0.10746, "unexplained": 92024451},
+  "films/enemy": {"share": 0.14606, "unexplained": 64775552},
   "films/seru": {"share": 0.0, "unexplained": 27248899},
   "stills": {"share": 6e-05, "unexplained": 2367360},
   "stills/battle": {"share": 0.0, "unexplained": 1842311},
@@ -1108,6 +1108,9 @@
   },
   "untextured-gouraud-rounding": {
    "name_input_ui": {"area": 2856, "broken": 0, "differing": 24, "digest": "ee18ccf320b68e07", "explained": 24, "left": 0, "mask": "54,18,42,68", "px": "all"}
+  },
+  "zora-typhoon-swirl-corners": {
+   "taiku_zora_dark_typhoon:1189..1669": {"area": 48317, "differing": 2996994, "digest": "314984a335c3c82a", "explained": 2022611, "film": "taiku_zora_dark_typhoon", "left": 974383, "mask": "@prims:prims:tpage=168,clut=31232", "vsyncs": [1189, 1669]}
   }
  }
 }
