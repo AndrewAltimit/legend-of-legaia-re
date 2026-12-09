@@ -97,13 +97,16 @@ keeps nothing across launches on its own. The renderer therefore never
 builds its pipelines in a row before the first frame
 (`legaia_engine_render::renderer::pipes`):
 
-- every pipeline is declared with its descriptor and built by its first
-  draw, or earlier by a warm-up thread that builds them all in declaration
-  order, the text pipelines first;
+- every pipeline is declared with its descriptor and a tier, and built by
+  its first draw, or earlier by a warm-up thread that builds them tier by
+  tier: the 2D screens' (text, textured quad, screen overlay) first, then
+  the 3D scene's;
 - the launcher's window opts out of the warm-up (it draws a few text
   pipelines); the game's renderer warms, and its window shows a loading
-  screen with the count built until all are, running no tick meanwhile, so
-  every game frame is the one it would otherwise be;
+  screen with the count built until the frame's tier is: the front end's
+  screens (logos, title, save list) wait for the 2D tier, any other screen
+  for every pipeline. No tick runs behind the loading screen, so every
+  game frame is the one it would otherwise be, and none is skipped;
 - the app names `files/pipeline-cache/` as the place for a
   `VkPipelineCache` (`set_pipeline_cache_dir`), which every pipeline goes
   through and which is written back after the warm-up and when a renderer
@@ -113,8 +116,11 @@ Pressing Play answers at once with a *Starting the game...* frame, which
 the surface keeps until the game's loading screen replaces it.
 
 The `startup:` debug lines in the log time each step from the launcher's
-settings read to the game's first frame, and a `pipeline <label>: <ms>`
-line times each pipeline build. SwiftShader writes no pipeline-cache data
+settings read to the game's first frame, and a `pipeline <label>: <ms> on
+<thread>` line times each pipeline build. The `nodisc` tier of the
+end-to-end tests holds the launcher's first frame under 10 s and the `disc`
+tier Play to the game's first frame under 60 s, ceilings sized for
+SwiftShader, and writes the measured steps to `startup.json`. SwiftShader writes no pipeline-cache data
 (the file holds only its header), so the emulator times every launch as a
 first one.
 
