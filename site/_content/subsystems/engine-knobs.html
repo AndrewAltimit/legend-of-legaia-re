@@ -158,7 +158,7 @@
     <li>A modder's <code>ui_layout.toml</code> (<code>--ui-layout-file</code>, or a pack's <code>assets/ui_layout.toml</code>) replaces any group's rules (<a href="../guides/making-expansion-packs.html#ui-layout">how</a>).</li>
     <li>On a 4:3 picture every preset is the original; <code>pin_retail</code> and every scripted run pin Original unless <code>--ui-layout</code> names one.</li>
   </ul>
-  <p class="provenance"><code>OptionsState::ui_layout</code> (<code>legaia_engine_ui::ui_layout</code>). <strong>Wide Large</strong> on both hosts. <code>--ui-layout original|wide|wide-large</code>; the UI layout row of the launcher, the <code>F12</code> panel and the play page.</p>
+  <p class="provenance"><code>OptionsState::ui_layout</code> (<code>legaia_engine_ui::ui_layout</code>). <strong>Wide Large</strong> on both hosts; <strong>Auto</strong> on Android (<code>ui_layout_auto</code>: Original while the touch controls show). <code>--ui-layout original|wide|wide-large</code>; the UI layout row of the launcher, the <code>F12</code> panel and the play page.</p>
 
   <h4 id="knob-psx-rasterisation">PlayStation pixel look (PSX rasterisation)</h4>
   <p>Strict PlayStation rasterisation at the display's own 320&times;240, magnified nearest-neighbour: the retail vertex snap, the GTE's whole units and register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). This is the one knob whose <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>

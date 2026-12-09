@@ -382,6 +382,10 @@ pub(super) struct PlayWindowApp {
     /// The renderer's pipelines are all built: until then a redraw shows the
     /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
     pub(super) pipelines_ready: bool,
+    /// The touch-aware UI layout's reading of the on-screen controls, and
+    /// the screen it was taken on ([`Self::ui_layout`]): the layout follows
+    /// the controls at the next change of screen, not mid-screen.
+    pub(super) touch_layout: std::cell::Cell<Option<(bool, u64)>>,
     /// Publisher-logos atlas (built once from PROT 0895). `None` if the
     /// disc isn't loaded or init.pak doesn't parse.
     pub(super) publisher_logos: Option<PublisherLogosAssets>,

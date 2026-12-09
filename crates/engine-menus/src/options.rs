@@ -397,6 +397,13 @@ pub struct OptionsState {
     /// anchors them to the frame's edges. Default *Wide Large*; `pin_retail`
     /// pins *Original*.
     pub ui_layout: legaia_engine_camera::widescreen::UiLayoutPreset,
+    /// The *UI layout* row's *Auto*: while the on-screen touch controls are
+    /// up the HUD keeps retail's centred 4:3 layout, clear of the thumbs on
+    /// the wide sides; with them hidden (a controller in use) it is
+    /// [`Self::ui_layout`]. Holds only while that is still the default
+    /// preset ([`Self::ui_layout_follows_touch`]); picking a preset on the
+    /// row clears it. Default on a touch build, off elsewhere.
+    pub ui_layout_auto: bool,
     /// How far, in percent of full deflection, a controller's left stick
     /// travels before it holds a d-pad direction (engine-only input choice,
     /// [`STICK_DEAD_ZONE_STEPS`]; default [`STICK_DEAD_ZONE_DEFAULT`], the
@@ -460,6 +467,58 @@ impl OptionsState {
     /// clamped at the ends.
     pub fn step_stick_dead_zone(&mut self, dir: i8) {
         self.stick_dead_zone = step_in(&STICK_DEAD_ZONE_STEPS, self.stick_dead_zone, dir);
+    }
+
+    /// Whether the UI layout follows the on-screen controls: the row is on
+    /// *Auto* ([`Self::ui_layout_auto`]) and the preset under it is still
+    /// the default one, so a preset picked before *Auto* existed holds.
+    pub fn ui_layout_follows_touch(&self) -> bool {
+        self.ui_layout_auto
+            && self.ui_layout == legaia_engine_camera::widescreen::UiLayoutPreset::default()
+    }
+
+    /// The UI layout in effect while the on-screen controls are
+    /// (`touch_shown`) or are not up: *Original* under *Auto* with the
+    /// controls showing, [`Self::ui_layout`] otherwise.
+    pub fn effective_ui_layout(
+        &self,
+        touch_shown: bool,
+    ) -> legaia_engine_camera::widescreen::UiLayoutPreset {
+        if touch_shown && self.ui_layout_follows_touch() {
+            legaia_engine_camera::widescreen::UiLayoutPreset::Original
+        } else {
+            self.ui_layout
+        }
+    }
+
+    /// Step the *UI layout* row one place. `offer_auto` (a touch build)
+    /// puts *Auto* first in the cycle; without it the row steps the presets
+    /// alone and a step leaves *Auto*.
+    pub fn step_ui_layout(&mut self, dir: i8, offer_auto: bool) {
+        use legaia_engine_camera::widescreen::UiLayoutPreset;
+        if !offer_auto {
+            self.ui_layout_auto = false;
+            self.ui_layout = self.ui_layout.stepped(dir);
+            return;
+        }
+        // Auto, then each preset.
+        let n = UiLayoutPreset::ALL.len() + 1;
+        let at = if self.ui_layout_follows_touch() {
+            0
+        } else {
+            1 + UiLayoutPreset::ALL
+                .iter()
+                .position(|&p| p == self.ui_layout)
+                .unwrap_or(0)
+        };
+        let next = (at as i32 + i32::from(dir.signum())).rem_euclid(n as i32) as usize;
+        if next == 0 {
+            self.ui_layout_auto = true;
+            self.ui_layout = UiLayoutPreset::default();
+        } else {
+            self.ui_layout_auto = false;
+            self.ui_layout = UiLayoutPreset::ALL[next - 1];
+        }
     }
 
     /// When the on-screen controls are up.
@@ -534,6 +593,7 @@ impl Default for OptionsState {
             render_scale: legaia_engine_camera::widescreen::RenderScale::Window,
             pillarbox_cutscenes: false,
             ui_layout: legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge,
+            ui_layout_auto: MOBILE,
         }
     }
 }
@@ -601,6 +661,7 @@ impl OptionsState {
         self.render_scale = d.render_scale;
         self.pillarbox_cutscenes = d.pillarbox_cutscenes;
         self.ui_layout = d.ui_layout;
+        self.ui_layout_auto = d.ui_layout_auto;
     }
 
     /// The options screen's rows as the config words a save block carries.
@@ -677,6 +738,7 @@ impl OptionsState {
         if knobs & WIDESCREEN != 0 {
             self.view_aspect = from.view_aspect;
             self.ui_layout = from.ui_layout;
+            self.ui_layout_auto = from.ui_layout_auto;
         }
     }
 
@@ -1878,6 +1940,62 @@ mod tests {
             seen |= k;
         }
         assert_eq!(seen & !rows, RETAIL);
+    }
+
+    #[test]
+    fn the_auto_ui_layout_keeps_the_hud_4_3_under_the_touch_controls() {
+        use legaia_engine_camera::widescreen::UiLayoutPreset as P;
+        let mut o = OptionsState {
+            ui_layout_auto: true,
+            ..OptionsState::default()
+        };
+        // Auto: 4:3 with the controls up, the default preset without.
+        assert!(o.ui_layout_follows_touch());
+        assert_eq!(o.effective_ui_layout(true), P::Original);
+        assert_eq!(o.effective_ui_layout(false), P::WideLarge);
+        // A preset picked on the row holds whatever the controls do.
+        o.step_ui_layout(1, true);
+        assert!(!o.ui_layout_auto);
+        assert_eq!(o.ui_layout, P::WideLarge);
+        assert_eq!(o.effective_ui_layout(true), P::WideLarge);
+        o.step_ui_layout(1, true);
+        assert_eq!(
+            (o.ui_layout, o.effective_ui_layout(true)),
+            (P::Wide, P::Wide)
+        );
+        o.step_ui_layout(1, true);
+        assert_eq!(o.ui_layout, P::Original);
+        // The cycle comes round to Auto, and back from it.
+        o.step_ui_layout(1, true);
+        assert!(o.ui_layout_follows_touch());
+        o.step_ui_layout(-1, true);
+        assert_eq!((o.ui_layout, o.ui_layout_auto), (P::Original, false));
+        // A file from before Auto existed that names another preset keeps it.
+        let old = OptionsState {
+            ui_layout_auto: true,
+            ui_layout: P::Wide,
+            ..OptionsState::default()
+        };
+        assert!(!old.ui_layout_follows_touch());
+        assert_eq!(old.effective_ui_layout(true), P::Wide);
+        // A host that offers no Auto steps the presets alone.
+        let mut d = OptionsState {
+            ui_layout_auto: true,
+            ..OptionsState::default()
+        };
+        d.step_ui_layout(1, false);
+        assert_eq!((d.ui_layout, d.ui_layout_auto), (P::Wide, false));
+    }
+
+    #[test]
+    fn the_auto_ui_layout_is_a_touch_build_default_only() {
+        let o = OptionsState::default();
+        assert_eq!(o.ui_layout_auto, cfg!(target_os = "android"));
+        // Off the controls the default is Wide Large either way.
+        assert_eq!(
+            o.effective_ui_layout(false),
+            legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge
+        );
     }
 
     #[test]

@@ -112,6 +112,15 @@ settings, holds their switches. Each row shows only on a touch screen.
 So a phone shows the controls from the first start, and a handheld hides them
 at the first button press.
 
+**The HUD and the controls.** The controls sit on the wide sides of the
+screen, where the *Wide Large* UI layout puts the battle HUD and the menus.
+So on Android the **UI layout** row starts on **Auto**: while the touch
+controls show, the HUD, boxes and menus keep the original 4:3 layout in the
+middle; with them hidden for a controller, they use *Wide Large*. A change
+takes effect at the next screen (a menu, a battle, a new area), not
+mid-screen. Picking a layout on the row keeps it whatever the controls do,
+and *Auto* is one step along the row.
+
 **The way back.** With the controls set to *Never* and no controller,
 **hold three fingers on the screen for about a second**: the settings open,
 where *On-screen controls* can be set back. Android's Back button (or gesture)
