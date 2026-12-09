@@ -1,8 +1,8 @@
 {
  "floors": {
-  "films": {"share": 0.02206, "unexplained": 89991577},
-  "films/enemy": {"share": 0.03065, "unexplained": 64198087},
-  "films/seru": {"share": 0.0, "unexplained": 25793490},
+  "films": {"share": 8e-05, "unexplained": 88799952},
+  "films/enemy": {"share": 0.00011, "unexplained": 63132921},
+  "films/seru": {"share": 0.0, "unexplained": 25667031},
   "stills": {"share": 6e-05, "unexplained": 2367360},
   "stills/battle": {"share": 0.0, "unexplained": 1842311},
   "stills/cutscene": {"share": 1.0, "unexplained": 0},
@@ -1037,7 +1037,7 @@
   "s8F": {"colour": 226475, "moved": 44044, "pairs": 807, "rest": 8146, "set": "seru"},
   "s90": {"colour": 2056805, "moved": 778098, "pairs": 1119, "rest": 80766, "set": "seru"},
   "s91": {"colour": 182156, "moved": 101089, "pairs": 629, "rest": 60749, "set": "seru"},
-  "s92": {"colour": 110488, "moved": 57241, "pairs": 805, "rest": 49674, "set": "seru"},
+  "s92": {"colour": 48259, "moved": 37063, "pairs": 805, "rest": 5622, "set": "seru"},
   "s93": {"colour": 391654, "moved": 74328, "pairs": 707, "rest": 41588, "set": "seru"},
   "s94": {"colour": 28408, "moved": 24651, "pairs": 971, "rest": 23030, "set": "seru"},
   "s95": {"colour": 1665114, "moved": 302292, "pairs": 1184, "rest": 252309, "set": "seru"},
@@ -1056,7 +1056,7 @@
   "taiku_terror_face_pre_terror_scream__70": {"colour": 13758, "moved": 9058, "pairs": 240, "rest": 5379, "set": "enemy"},
   "taiku_thermo_pre_void_accessories__73": {"colour": 24259, "moved": 13505, "pairs": 271, "rest": 4187, "set": "enemy"},
   "taiku_topaz_pre_hyper_heal__2F": {"colour": 197426, "moved": 49623, "pairs": 215, "rest": 54703, "set": "enemy"},
-  "taiku_zora_dark_typhoon": {"colour": 1528806, "moved": 1700961, "pairs": 975, "rest": 645663, "set": "enemy"},
+  "taiku_zora_dark_typhoon": {"colour": 110993, "moved": 385363, "pairs": 975, "rest": 291297, "set": "enemy"},
   "teien_berserker_pre_spore_gas__4F": {"colour": 40288, "moved": 43681, "pairs": 364, "rest": 20352, "set": "enemy"},
   "teien_berserker_pre_stone_circle__B9": {"colour": 571076, "moved": 636229, "pairs": 690, "rest": 349895, "set": "enemy"},
   "tower_guardian_v_windhash": {"colour": 41855, "moved": 26153, "pairs": 214, "rest": 10062, "set": "enemy"},
@@ -1090,9 +1090,6 @@
   },
   "untextured-gouraud-rounding": {
    "name_input_ui": {"area": 2856, "broken": 0, "differing": 24, "digest": "ee18ccf320b68e07", "explained": 24, "left": 0, "mask": "54,18,42,68", "px": "all"}
-  },
-  "zora-typhoon-swirl-corners": {
-   "taiku_zora_dark_typhoon:1189..1669": {"area": 48317, "differing": 2996994, "digest": "314984a335c3c82a", "explained": 2022611, "film": "taiku_zora_dark_typhoon", "left": 974383, "mask": "@prims:prims:tpage=168,clut=31232", "vsyncs": [1189, 1669]}
   }
  }
 }
