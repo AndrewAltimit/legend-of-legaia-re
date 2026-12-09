@@ -1663,4 +1663,10 @@ thread_local! {
     /// route through a mouth loops on its refusal.
     pub(super) static TURNBACK: std::cell::RefCell<HashSet<(String, u8)>> =
         std::cell::RefCell::new(HashSet::new());
+    /// The sites where a script on a crossing's way out cleared flags the
+    /// next anchor holds and stopped the walk, by scene, tile and the flags
+    /// it cleared: each stops a crossing once a run
+    /// ([`super::pad_follower::pad_walk`]).
+    pub(super) static UNDONE_SITES: std::cell::RefCell<HashSet<(String, (i32, i32), BTreeSet<u16>)>> =
+        std::cell::RefCell::new(HashSet::new());
 }

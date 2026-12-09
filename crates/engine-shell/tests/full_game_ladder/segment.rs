@@ -174,6 +174,7 @@ pub(super) fn traverse(
     RESTED.with(|r| r.borrow_mut().clear());
     REFUSED_DOORS.with(|r| r.borrow_mut().clear());
     TURNBACK.with(|t| t.borrow_mut().clear());
+    UNDONE_SITES.with(|u| u.borrow_mut().clear());
     RAN_ON_WALK.with(|t| t.borrow_mut().clear());
     reset_failed_walks();
     reset_left_bands();
