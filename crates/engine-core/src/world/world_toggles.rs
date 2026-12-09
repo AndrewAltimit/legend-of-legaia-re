@@ -577,6 +577,19 @@ pub struct WorldToggles {
     /// field-sound films' drift is not the box's (docs/subsystems/engine.md,
     /// "The dialogue box").
     pub field_cost_box: bool,
+    /// The dialog pager's rested calls keep a box's call cadence: a box the
+    /// record opens inside the rest behind a closed box takes its first live
+    /// call on the game frame the rest runs out on
+    /// ([`legaia_engine_dialog::dialog::OwnedDialogPanel::pass_rested_vsync`];
+    /// the rest is a return at the head of `FUN_801D84D0`, `0x801D8630`).
+    /// Off, the box's cadence stands still through the rest and can come
+    /// out of it on the vsync between two frames. The native session takes
+    /// `LEGAIA_PAGER_REST_CADENCE=0` / `=1` over the default. Off by default:
+    /// the cutscene films' box timing moves to retail's with it (`jouind`
+    /// `P2[4]` to retail's vsyncs), but nine films whose engine side already
+    /// runs early from the field frame cost lose the frame the frozen
+    /// cadence gave back.
+    pub pager_rest_cadence: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the
     /// interrupts of the vblanks its time spans, a whole vblank's or none
     /// ([`field_frame_units::frame_interrupt_x100`](super::field_frame_units::frame_interrupt_x100)),
@@ -1144,6 +1157,7 @@ impl WorldToggles {
             field_cost_exact_paths: true,
             field_cost_hud: true,
             field_cost_box: false,
+            pager_rest_cadence: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,
             field_cost_sprite_near: true,

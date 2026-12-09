@@ -184,6 +184,26 @@ impl OwnedDialogPanel {
         self.state
     }
 
+    /// A vsync whose pager call returns on the rest behind a closed box
+    /// (`PagerRest`): the call runs nothing, but it is still the frame's
+    /// call, so the box's call cadence moves on with it. The pager is a
+    /// list-0 actor ticked once a game frame, and the rest is a return at
+    /// its head (`0x801D8630..0x801D864C`), not a gap in its calls: a box
+    /// the record opened inside the rest takes its first live call on the
+    /// game frame the rest runs out on. Held still through the rest, the
+    /// box's phase came out of it on the vsync between two game frames,
+    /// and every call after it, the page wait included, fell a vsync late
+    /// (`jouind` `P2[4]`'s second box: `0x19` on vsync 1757 against
+    /// retail's 1756, the page press a frame behind).
+    ///
+    /// PORT: FUN_801D84D0 (`0x801D8630..0x801D864C`, the rest's early return)
+    pub fn pass_rested_vsync(&mut self, frame_step: u8) {
+        if self.window.is_some() {
+            self.frame_step = frame_step;
+            self.vsync_phase = (self.vsync_phase + 1) % frame_step.max(1);
+        }
+    }
+
     /// The box path's vsync: the pager's game-tick cadence runs on whether
     /// or not the page waits, as retail's does.
     fn tick_window(&mut self) -> PanelState {

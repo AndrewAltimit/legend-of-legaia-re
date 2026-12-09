@@ -338,6 +338,9 @@ A box opened with the rest run out types on its second call (state `2` on vsync 
 
 Engine side: `legaia_engine_dialog::dialog_window::PagerRest`, held at `World::dialog.pager_rest`, takes one call a game frame from the world's tick; a press that closes a box (`HeldBox::collapses`) starts it, and while its call is the frame's no panel loads, types or reads a press. The `0x48` turn's own collapse stays inside `RowWindow`.
 
+A rested call is a return at the pager's head (`0x801D8630..0x801D864C`, to the epilogue `0x801D9C0C`), not a missing call, so a box the record opens inside the rest keeps the game frame's call grid through it and takes its first live call on the frame the rest runs out on. The port runs that under `WorldToggles::pager_rest_cadence` (`OwnedDialogPanel::pass_rested_vsync`, `LEGAIA_PAGER_REST_CADENCE=1`): `jouind` `P2[4]`'s second box then opens in state `2` on vsync 1704, types from 1722 and waits from 1756 on retail and in the port.
+Off, the default, the box's call cadence stands still through the rest and can come out of it on the vsync between two frames: the same box waits from 1757 and the page press behind it lands a frame late. The toggle stays off while the field frame cost runs other cutscene films early, since the frame the frozen cadence costs is what holds them near retail's last stop.
+
 ### Where the press is read
 
 The pager reads the frame's newly pressed bits once, at its head (`lw s1,-0x478c(a0)` at `0x801D85B4`, the edge word `_DAT_8007B874` the pad builder latched as the frame before ended), and dispatches on the state it entered with. Two things follow.
