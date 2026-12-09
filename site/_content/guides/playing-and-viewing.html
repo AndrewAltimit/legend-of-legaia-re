@@ -59,7 +59,7 @@
   <p>When a newer release is out, a gold-ringed <em>Update to x.y.z</em> button shares <em>Play online</em>'s row (Down from <em>Play online</em> reaches it with the keyboard or a controller), shortened to <em>Update x.y.z</em> where the half row is too narrow; with no update the button is not there and <em>Play online</em> takes the whole row. The help box keeps its full height either way. One click downloads it, checks it against the release's checksums, installs it over the release folder and opens the launcher again, keeping settings and saves (<a href="../tooling/releases.html#updating">releases</a>).</p>
   <p>On Linux and Windows a disc image, expansion pack or memory card opened with <code>Legend of Legaia</code> ("Open with", or a file dropped on the program's icon) arrives in the launcher as if it were dropped on its window.</p>
   <figure class="screenshot">
-    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, the Play button, then Play online beside a gold-ringed Update 1.47.0 button, then the Change disc, Mods, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on Start here (Look and feel, Picture), then the Window and Graphics rows" loading="lazy">
+    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, the Play button, then Play online beside a gold-ringed Update 1.52.0 button, then the Change disc, Mods, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on Start here (Look and feel, Picture), then the Window and Graphics rows" loading="lazy">
     <figcaption>The launcher. The gold-filled button is the one under the cursor; <em>Play</em> letters itself in gold when it is not. The keys that work the screen sit at the header's right, under the version, on a line no help text can push out.</figcaption>
   </figure>
   <p>It is one screen with three parts:</p>
@@ -211,6 +211,10 @@
 <section class="doc-section" id="browser-play">
   <h2>Starting in the browser: the play page</h2>
   <p>The site's <a href="../play.html">play page</a> is the same engine compiled to WebAssembly, so there is nothing to install. You pick your disc's <code>.bin</code> on the page; nothing is uploaded, and the image stays in the tab. It reads a keyboard, a gamepad or a touch screen (<a href="#controls">controls</a>), keeps its saves in the browser (<a href="#config-saves">saving and loading</a>), and carries the launcher's switches as boxes and panels of its own (<a href="playing-and-viewing-options.html#launcher-options">options</a>).</p>
+  <figure class="screenshot">
+    <img src="../img/guides/play-page.jpg" width="930" height="804" alt="The play page with a disc loaded: the Scene picker, Saves, Mods and Controls buttons over the game's picture of Rim Elm at night with its windmill, and under it the page's buttons: Reset camera, Back to title, Fullscreen, Touch pad, the master volume, Sound on and Dev menu" loading="lazy">
+    <figcaption>The play page running: the game, and the page's own switches under it.</figcaption>
+  </figure>
   <h3 id="what-a-browser-cannot-do">What a browser cannot do</h3>
   <p>The page runs the window's engine, and the two are compared frame by frame. These are the differences a browser imposes, not ones that are waiting on work:</p>
   <ul class="bullets">
