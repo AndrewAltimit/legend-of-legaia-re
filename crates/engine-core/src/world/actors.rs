@@ -472,9 +472,13 @@ impl World {
 
     pub(crate) fn tick_player_scale_ramp(&mut self) {
         // The pool's step; the op installs held
-        // (`RampScheduler::install_held`), as this runs after the scripts.
+        // (`RampScheduler::install_held`), as this runs after the scripts. A
+        // tick between two game frames releases the held installs: they
+        // step on the next frame's visit.
         let speed = self.ramp_pool_step();
         if speed == 0 {
+            self.locomotion.player_slot_ramps.release_held();
+            self.locomotion.player_scale_ramps.release_held();
             return;
         }
         if self.locomotion.player_slot_ramps.active() != 0 {
