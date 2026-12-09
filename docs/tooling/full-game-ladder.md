@@ -2647,7 +2647,11 @@ The other three were the hand's own, and the bodies only showed them:
     which `deroa`'s hub sends its platform, and walked on, the hub took the
     party to a shaft room with no way on. Under the footprint the switch
     room's only way out crosses that band, so retail's order is the same:
-    switch, fight, switch again.
+    switch, fight, switch again. The stop is taken once per site and set of
+    flags cleared in a stretch: on some deals the beats raise the same flags
+    again and the only way out crosses the same script (`chitei2`'s car
+    between (98, 102) and (94, 22) clears one on its ride), and a crossing
+    stopped there every round ran the stretch out of budget.
 - The seated tier talks only to NPCs whose record reaches a flag the next
   anchor carries or a destination the route needs, and picks conversation
   options by rotation, not by reading them. Neither segmented tier buys,
