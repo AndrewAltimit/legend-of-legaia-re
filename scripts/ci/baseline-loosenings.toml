@@ -2921,3 +2921,10 @@ changes = [
   ["states/player_steal_skeleton_pre/cast_core_corr", 0.904, 0.8967],
   ["states/player_steal_skeleton_pre/cast_core_level", -0.0069, -0.0962],
 ]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The battle span law's frame-end term is read off retail's own step-2 spans (126c1bced, FRAME_END_HBLANKS 20 -> 6): over 924 PCSX-Redux battle frames near the step edge it reads 903 spans right where 20 read 693. Gaza's results hold now runs 255 vsyncs against the cached recording's 256. The two retail recordings of this battle end disagree by the same vsync: a fresh PCSX-Redux recording (captures/film-retail/_w75-s2b/gaza2-cd) holds the results for 255, which the port matches."
+changes = [
+  ["films/gaza2_s81_kill/states/results_hold/gap", 0, 1],
+]
