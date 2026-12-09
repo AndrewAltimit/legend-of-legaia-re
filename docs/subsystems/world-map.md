@@ -3306,8 +3306,26 @@ one-row bands whose extents follow the sine table, a full-screen ripple.
 The port keeps the three words in every field scene (`World::field_ripple`,
 `engine-core` `world/field_ripple.rs`): the op writes a word, or ramps it from
 its live value over the op's tick count through the ramp scheduler, and each
-Field or WorldMap frame arms the emitter as `FUN_801D1344` does when the scale
-or the step is non-zero, runs `emit_horizon` and keeps the angle. The rows'
+Field or WorldMap game frame arms the emitter as `FUN_801D1344` does when the
+scale or the step is non-zero, runs `emit_horizon` and keeps the angle.
+
+The frame's order is retail's, and a PCSX-Redux trace of the three words and
+the emitter's `_DAT_801F3518` / `_DAT_801F3520` / `_DAT_801F3524` across
+`ropeway` P2[31] pins it (`4C 4A 50 00 00 00`, a wait `4A 0A 00`, then
+`4C 4A 00 00 F0 00`):
+
+- the arm reads the words the previous frame left: a word written on one frame
+  reaches `_DAT_801F3520` on the next, and the angle steps `DAT_1F800393 *
+  step` (`160` a frame at `80`);
+- the ramp scheduler (`FUN_80036D80`) runs after the arm and before the
+  scripts, so a ramp holds its start through the op's own frame and steps from
+  the next;
+- the scheduler counts `DAT_1F800393` vsyncs a frame, so the `240`-tick ramp
+  runs `80, 79, 78, 78, 77, ...` and is gone in about 120 frames, not 240;
+- all of it runs once a game frame, not once a vsync.
+
+With the three in place the port's arms match the trace frame for frame: five
+frames at `80` (angle `160 .. 800`), then the ramp down. The rows'
 extents (`World::field_ripple_rows`) go to a row-warp pass on both hosts
 (`Renderer::set_field_ripple`, the page's `webgl-field-ripple.js`): the
 finished 3D frame lands in an offscreen input and each of the first 224
