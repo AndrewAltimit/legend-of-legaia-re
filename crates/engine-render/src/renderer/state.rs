@@ -319,6 +319,9 @@ pub struct Renderer {
     /// (`320`, or the slot machine's `640`). Set with
     /// [`Renderer::set_screen_display_width`].
     pub(super) screen_display_w: std::cell::Cell<u32>,
+    /// The display's height (`240`, or the boot logo pass's `480`). Set
+    /// with [`Renderer::set_screen_display_height`].
+    pub(super) screen_display_h: std::cell::Cell<u32>,
     /// Opt-in dynamic-lighting enhancement, staged into
     /// `MeshUniforms.light_dir[3]`. `false` (the default) keeps every mesh
     /// path pixel-identical to the faithful baked-shading render - retail's
@@ -669,6 +672,20 @@ impl Renderer {
     /// [`Self::set_screen_display_width`]'s width.
     pub fn screen_display_width(&self) -> u32 {
         self.screen_display_w.get()
+    }
+
+    /// The height of the display this frame's screen primitives are
+    /// authored in: `240`, or `480`, the boot logo pass's 640x480 display
+    /// (`FUN_8001DAF8(0x400)`), which a PSX-mode host draws on a `640 x 480`
+    /// native target with the width at `640`. The primitive pass maps that
+    /// height down the target.
+    pub fn set_screen_display_height(&self, h: u32) {
+        self.screen_display_h.set(h.max(1));
+    }
+
+    /// [`Self::set_screen_display_height`]'s height.
+    pub fn screen_display_height(&self) -> u32 {
+        self.screen_display_h.get()
     }
 
     /// How many times wider than the stage the scene viewport is (`1.0`

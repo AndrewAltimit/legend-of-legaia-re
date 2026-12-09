@@ -150,6 +150,7 @@ impl PlayWindowApp {
             fishing_gpu: None,
             slot_cabinet_assets: None,
             slot_gpu: None,
+            boot_logo_gpu: None,
             netplay: None,
             pack_reload: None,
             boot_party: None,

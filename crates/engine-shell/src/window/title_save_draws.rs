@@ -3,6 +3,66 @@
 use super::*;
 
 impl PlayWindowApp {
+    /// Whether PSX mode draws the boot logo pass on its own 640x480 display:
+    /// the logos are up and their VRAM is resident
+    /// ([`Self::refresh_boot_logo_gpu`]).
+    pub(in crate::window) fn boot_logo_psx_stage(&self) -> bool {
+        self.psx_render && self.boot_logo_gpu.is_some() && self.boot_ui.logos_session().is_some()
+    }
+
+    /// Put the boot logo pass's VRAM on the GPU while PSX mode shows the
+    /// logos (`publisher_logos::build_vram_from_init_pak`), and drop it once
+    /// they are gone.
+    pub(in crate::window) fn refresh_boot_logo_gpu(&mut self) {
+        let up = self.psx_render && self.boot_ui.logos_session().is_some_and(|s| !s.is_done());
+        if !up {
+            self.boot_logo_gpu = None;
+            return;
+        }
+        if self.boot_logo_gpu.is_some() {
+            return;
+        }
+        let Some(r) = self.win.renderer.as_ref() else {
+            return;
+        };
+        let vram = self
+            .session
+            .host
+            .index
+            .entry_bytes(legaia_ui_formats::init_pak::PROT_INDEX as u32)
+            .and_then(|b| legaia_engine_title::publisher_logos::build_vram_from_init_pak(&b));
+        match vram.and_then(|v| r.upload_vram(&v)) {
+            Ok(v) => self.boot_logo_gpu = Some(v),
+            Err(e) => log::warn!("boot logos: vram upload failed: {e:#}"),
+        }
+    }
+
+    /// The current logo as screen primitives on the PSX-mode stage: retail's
+    /// `POLY_GT4` packets (`PublisherLogosSession::current_packets`) through
+    /// the shared `boot_logos::publisher_logo_screen_prims`. Empty off it.
+    pub(in crate::window) fn boot_logo_screen_prims(
+        &self,
+    ) -> Vec<legaia_render_kernels::screen_prim::ScreenPrim> {
+        if !self.boot_logo_psx_stage() {
+            return Vec::new();
+        }
+        let Some(session) = self.boot_ui.logos_session() else {
+            return Vec::new();
+        };
+        let packets: Vec<legaia_engine_ui::boot_logos::LogoPacketView> = session
+            .current_packets()
+            .into_iter()
+            .map(|p| legaia_engine_ui::boot_logos::LogoPacketView {
+                xy: p.xy,
+                uv: p.uv,
+                tpage: p.tpage,
+                clut: p.clut,
+                rgb: p.rgb,
+            })
+            .collect();
+        legaia_engine_ui::boot_logos::publisher_logo_screen_prims(&packets)
+    }
+
     /// Build the per-quad [`legaia_engine_ui::SpriteDraw`] list for
     /// the active publisher logo.
     ///
@@ -35,9 +95,14 @@ impl PlayWindowApp {
         };
         let idx = session.current_logo();
         let rect = assets.rects.get(idx).copied().unwrap_or((0, 0, 0, 0));
+        // On the PSX-mode stage the logo is the screen primitives' (its
+        // packets on the 640x480 display, `boot_logo_screen_prims`); the
+        // wash stays here, over it.
+        let on_stage = self.boot_logo_psx_stage();
         let quads: Vec<LogoQuadView> = session
             .current_quads()
             .iter()
+            .filter(|_| !on_stage)
             .map(|q| LogoQuadView {
                 src: q.src,
                 dst: legaia_engine_title::publisher_logos::on_display(q.dst),

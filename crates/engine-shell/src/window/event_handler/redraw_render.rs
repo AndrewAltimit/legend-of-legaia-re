@@ -90,10 +90,11 @@ impl PlayWindowApp {
             .or(self.muscle_gpu.as_ref())
             .or(self.fishing_gpu.as_ref());
         // And the slot machine: every quad it draws samples its art pack.
+        // And the boot logo pass on the PSX-mode stage.
         let vram = match (
             duel_gpu,
             self.dance_venue_gpu.as_ref(),
-            self.slot_gpu.as_ref(),
+            self.slot_gpu.as_ref().or(self.boot_logo_gpu.as_ref()),
         ) {
             (Some(g), _, _) => &g.vram,
             (None, Some(d), _) => &d.vram,

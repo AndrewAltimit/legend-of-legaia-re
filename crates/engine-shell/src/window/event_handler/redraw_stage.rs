@@ -106,6 +106,7 @@ impl PlayWindowApp {
             .as_ref()
             .expect("render gate: renderer present");
         r.set_screen_display_width(display_w);
+        r.set_screen_display_height(self.screen_display_h());
         if display_w > 320 {
             // The target is the display: no stage column inside it.
             r.set_scene_viewport(None);

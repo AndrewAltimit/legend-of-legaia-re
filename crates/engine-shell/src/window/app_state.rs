@@ -886,6 +886,9 @@ pub(super) struct PlayWindowApp {
         Option<Option<std::sync::Arc<legaia_engine_ui::slot_cabinet::SlotCabinetAssets>>>,
     /// The machine's VRAM on the GPU while it is on screen.
     pub(super) slot_gpu: Option<UploadedVram>,
+    /// The boot logo pass's VRAM on the GPU while PSX mode draws its
+    /// 640x480 display (`publisher_logos::build_vram_from_init_pak`).
+    pub(super) boot_logo_gpu: Option<UploadedVram>,
     /// The multiplayer room this window is in (`--host` / `--join`).
     pub(super) netplay: Option<super::netplay::NetHost>,
     /// The `--expansion` pack's hot reload (`End`, `--expansion-watch`).

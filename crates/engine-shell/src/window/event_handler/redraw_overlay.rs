@@ -817,6 +817,9 @@ impl PlayWindowApp {
         ) {
             under.clear();
             over.clear();
+            // The boot logo pass on the PSX-mode stage: its packets, under
+            // the sprite overlay that carries PROKION's wash.
+            under.extend(self.boot_logo_screen_prims());
             if let BootUiState::FrontEnd(fe) = &self.boot_ui {
                 over.extend(
                     fe.title_session()

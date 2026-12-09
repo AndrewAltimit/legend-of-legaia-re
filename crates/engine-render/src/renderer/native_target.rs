@@ -184,10 +184,16 @@ impl Renderer {
 
     /// How many target columns one presented stage column holds: `2` while
     /// the native target carries the slot machine's 640-wide display
-    /// ([`Self::set_screen_display_width`]), `1` otherwise.
+    /// ([`Self::set_screen_display_width`]), `1` otherwise - and `1` for the
+    /// boot pass's 640x480 display, whose rows double with its columns
+    /// ([`Self::set_screen_display_height`]).
     pub(crate) fn native_columns_per_pixel(&self) -> u32 {
+        let tall = (self.screen_display_h.get()
+            / legaia_render_kernels::vram_capture::PSX_SCREEN_HEIGHT as u32)
+            .max(1);
         let wide = self.screen_display_w.get()
-            / legaia_render_kernels::vram_capture::PSX_SCREEN_WIDTH as u32;
+            / legaia_render_kernels::vram_capture::PSX_SCREEN_WIDTH as u32
+            / tall;
         match self.native.as_ref() {
             Some(n) if wide > 1 && n.width >= wide * 320 => wide,
             _ => 1,

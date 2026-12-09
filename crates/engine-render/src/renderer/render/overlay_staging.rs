@@ -149,10 +149,7 @@ impl Renderer {
         under: &[legaia_render_kernels::screen_prim::ScreenPrim],
         over: &[legaia_render_kernels::screen_prim::ScreenPrim],
     ) {
-        let (w, h) = (
-            self.screen_display_w.get(),
-            legaia_render_kernels::vram_capture::PSX_SCREEN_HEIGHT as u32,
-        );
+        let (w, h) = (self.screen_display_w.get(), self.screen_display_h.get());
         use legaia_render_kernels::screen_prim::{
             OverlayGeometry, append_geometry_each, build_geometry_widened, run_tris, split_backdrop,
         };

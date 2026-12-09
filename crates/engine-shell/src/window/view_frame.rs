@@ -284,7 +284,7 @@ impl PlayWindowApp {
             // display, so there is nothing for a wider view to show.
             let display_w = self.screen_display_w();
             if display_w > 320 {
-                return Some((display_w, 240));
+                return Some((display_w, self.screen_display_h()));
             }
             return Some(widescreen::psx_target(aspect, window));
         }
@@ -304,10 +304,23 @@ impl PlayWindowApp {
     /// is the one it always was. The play page's twin is
     /// `LegaiaRuntime::screen_display_w`.
     pub(in crate::window) fn screen_display_w(&self) -> u32 {
+        if self.boot_logo_psx_stage() {
+            return legaia_engine_title::publisher_logos::STAGE.0;
+        }
         if self.psx_render {
             legaia_engine_screens::minigame_hud::display_width(&self.session.host.world)
         } else {
             320
+        }
+    }
+
+    /// The height of that display: the boot logo pass's 480 rows while PSX
+    /// mode draws it ([`Self::boot_logo_psx_stage`]), 240 otherwise.
+    pub(in crate::window) fn screen_display_h(&self) -> u32 {
+        if self.boot_logo_psx_stage() {
+            legaia_engine_title::publisher_logos::STAGE.1
+        } else {
+            240
         }
     }
 

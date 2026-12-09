@@ -308,6 +308,9 @@ impl Renderer {
             screen_display_w: std::cell::Cell::new(
                 legaia_render_kernels::vram_capture::PSX_SCREEN_WIDTH as u32,
             ),
+            screen_display_h: std::cell::Cell::new(
+                legaia_render_kernels::vram_capture::PSX_SCREEN_HEIGHT as u32,
+            ),
             dyn_lighting: std::cell::Cell::new(false),
             // Shadow sub-toggle defaults ON - it only bites while dynamic
             // lighting is enabled and lights are staged.
