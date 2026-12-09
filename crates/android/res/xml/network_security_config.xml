@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The update check reaches GitHub over HTTPS only. Plain HTTP is allowed to
+     the device's own loopback alone, where the end-to-end test serves a fake
+     release through `adb reverse` (docs/tooling/android.md#updates). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

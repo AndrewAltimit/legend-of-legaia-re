@@ -981,15 +981,20 @@ impl LauncherApp {
             // A scripted capture does not look (its screenshot must not
             // depend on GitHub) unless it is told which release to look as
             // ([`legaia_updater::AS_VERSION_ENV`]), to picture the button.
-            // An APK is updated by installing the next one: the device page
-            // links the download page instead.
-            updater: if crate::platform::get().is_some()
-                || std::env::var_os(SCREENSHOT_ENV).is_some()
-                    && std::env::var_os(legaia_updater::AS_VERSION_ENV).is_none()
-            {
-                legaia_updater::Checker::off()
-            } else {
-                legaia_updater::Checker::start()
+            // A platform host (the Android app) updates through its own
+            // installer, when it offers one.
+            updater: match crate::platform::get() {
+                Some(p) => p
+                    .update_host()
+                    .map_or_else(legaia_updater::Checker::off, |h| {
+                        legaia_updater::Checker::start_on(h)
+                    }),
+                None if std::env::var_os(SCREENSHOT_ENV).is_some()
+                    && std::env::var_os(legaia_updater::AS_VERSION_ENV).is_none() =>
+                {
+                    legaia_updater::Checker::off()
+                }
+                None => legaia_updater::Checker::start(),
             },
             update_busy: false,
             touch: Default::default(),
@@ -2581,16 +2586,25 @@ impl LauncherApp {
         self.update_busy = busy;
         if let legaia_updater::State::Installed(v) = self.updater.state() {
             self.updater = legaia_updater::Checker::off();
-            match legaia_updater::relaunch() {
-                Ok(()) => {
-                    self.remember_placement();
-                    evl.exit();
-                }
-                Err(e) => {
-                    self.status = Some(vec![(
-                        format!("Updated to {v}. Close the launcher and open it again ({e})."),
-                        GOOD,
-                    )])
+            // The system's installer replaced the app; it restarts by being
+            // opened again (Android usually ends the process first).
+            if crate::platform::get().is_some() {
+                self.status = Some(vec![(
+                    format!("Updated to {v}. Close the app and open it again."),
+                    GOOD,
+                )]);
+            } else {
+                match legaia_updater::relaunch() {
+                    Ok(()) => {
+                        self.remember_placement();
+                        evl.exit();
+                    }
+                    Err(e) => {
+                        self.status = Some(vec![(
+                            format!("Updated to {v}. Close the launcher and open it again ({e})."),
+                            GOOD,
+                        )])
+                    }
                 }
             }
         }
@@ -4549,6 +4563,12 @@ impl LauncherApp {
                     u.version
                 ),
                 _ => match self.updater.available() {
+                    Some(u) if crate::platform::get().is_some() => format!(
+                        "Version {} is out (this is {}). Tap to install it: Android asks first, \
+                         then the app closes. Saves and the disc are kept.",
+                        u.version,
+                        legaia_release_version::VERSION
+                    ),
                     Some(u) => format!(
                         "Version {} is out (this is {}). Enter or click installs it and reopens \
                          the launcher. Settings, keys and saves are kept.",
@@ -7146,6 +7166,8 @@ mod tests {
              reopens the launcher. Settings, keys and saves are kept.",
             "The update to 10.100.10 failed: could not run curl: The request is not \
              supported. (os error 50) Nothing was changed. Enter or click tries again.",
+            "Version 10.100.10 is out (this is 10.100.9). Tap to install it: Android asks \
+             first, then the app closes. Saves and the disc are kept.",
         ];
         let stages = [
             BASE_STAGE,

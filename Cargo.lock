@@ -1719,6 +1719,7 @@ dependencies = [
  "legaia-engine-system",
  "legaia-engine-touch",
  "legaia-release-version",
+ "legaia-updater",
  "log",
  "winit",
 ]

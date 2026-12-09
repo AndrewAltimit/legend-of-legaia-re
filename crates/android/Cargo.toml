@@ -23,6 +23,7 @@ legaia-engine-render.workspace = true
 legaia-engine-shell.workspace = true
 legaia-engine-touch.workspace = true
 legaia-release-version.workspace = true
+legaia-updater.workspace = true
 log.workspace = true
 # The same winit, with the glue for a `NativeActivity`.
 winit = { workspace = true, features = ["android-native-activity"] }
