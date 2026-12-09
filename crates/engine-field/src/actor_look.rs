@@ -149,6 +149,11 @@ impl ActorLooks {
 
     /// `4C 45` with `ticks != 0`: store the object now and ramp each angle
     /// that differs from its live value over `ticks` frames.
+    ///
+    /// The slots install held (`RampScheduler::install_held`): both hosts
+    /// tick the looks after the frame's scripts, and retail's scheduler
+    /// `FUN_80036D80` runs ahead of them, so the angle holds its live value
+    /// until the next game frame's visit.
     pub fn ramp(&mut self, key: LookKey, object: u8, angles: [i16; 3], ticks: u16) {
         let live = self.get(key);
         self.looks.insert(
@@ -164,7 +169,7 @@ impl ActorLooks {
                 continue;
             }
             let total = i32::from(ticks);
-            pool.install(Ramp {
+            pool.install_held(Ramp {
                 dest: DEST[i],
                 owner: key.owner(),
                 start: i32::from(from),
@@ -323,12 +328,15 @@ mod tests {
     }
 
     /// The ramp path stores the object at once, ramps only the angles that
-    /// change, and lands on the target.
+    /// change, takes no step on its install frame, and lands on the target.
     #[test]
     fn ramps_land_on_their_targets() {
         let mut l = ActorLooks::default();
         l.write(LookKey::Npc(3), 0, [0, 200, 0]);
         l.ramp(LookKey::Npc(3), 0, [-120, 200, 0], 10);
+        assert_eq!(l.get(LookKey::Npc(3)).angles, [0, 200, 0]);
+        // The install frame's visit passes the slot over.
+        l.tick(5);
         assert_eq!(l.get(LookKey::Npc(3)).angles, [0, 200, 0]);
         l.tick(5);
         let mid = l.get(LookKey::Npc(3)).angles;

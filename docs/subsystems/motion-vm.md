@@ -1028,7 +1028,7 @@ frame's visit, which subtracts the frame step and stores the first lerped
 value. `ropeway`'s ripple trace shows it word for word, and so do the
 cutscene films' player heights. A port whose scheduler ticks after the
 scripts in one world tick installs through `RampScheduler::install_held`,
-which passes the slot over on the next tick (the player's tweens); one that
+which passes the slot over on the next tick (the player's tweens, the look angles); one that
 ticks ahead of them (the floor-ladder rungs, the camera offsets) installs
 plainly and gets the same frame for free. A tween's length in vsyncs is the same either way; what the one
 clock fixes is where its values land: on game frames, as retail's do, and
