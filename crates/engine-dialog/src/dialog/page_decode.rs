@@ -218,6 +218,29 @@ impl OwnedDialogPanel {
         self.page = page;
     }
 
+    /// The glyphs of the row being typed that the typewriter has not shown
+    /// yet, `0` when no row types. The row printer `FUN_80036888` walks the
+    /// whole row each call and links only the shown glyphs, so the hidden
+    /// tail still costs it a walk.
+    pub fn typing_row_hidden_glyphs(&self) -> u32 {
+        let Some(w) = self.window.as_ref() else {
+            return 0;
+        };
+        let Some((r, units)) = w.typing_row() else {
+            return 0;
+        };
+        self.page_rows
+            .iter()
+            .find(|(s, _)| *s == r.page)
+            .and_then(|(_, rows)| rows.get(r.line))
+            .map_or(0, |row| {
+                row.glyphs
+                    .iter()
+                    .filter(|(_, before)| *before >= units)
+                    .count() as u32
+            })
+    }
+
     /// PCs of the current box's `0x1F` row leads. Runners that keep a
     /// visited/wrap map mark these so a conversation tail that jumps back onto
     /// row 2/3 of an already-shown box still reads as a wrap.

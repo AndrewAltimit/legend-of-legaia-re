@@ -301,7 +301,16 @@ const TICK_EMITTER_PART_CYCLES: i64 = 1_023;
 const TICK_STATIC_PART_CYCLES: i64 = 1_437;
 const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
 const TICK_PLAYER_MOVING_CYCLES: i64 = 31_115;
-const TICK_SYSTEM_CYCLES: i64 = TICK_SYSTEM_SCRIPT_CYCLES + 4245 + 3109 + 109 + 109 + 39;
+const TICK_SYSTEM_CYCLES: i64 =
+    TICK_SYSTEM_SCRIPT_CYCLES + 4245 + TICK_PAGER_MEAN_CYCLES + 109 + 109 + 39;
+/// The pager's tick `FUN_801D84D0` in the system actors' sum: its mean over
+/// the cost states, some of which hold a box up. Priced by its box
+/// ([`FieldFrameFeatures::box_priced`]), the sum carries its idle call
+/// instead, `971` cycles (`retail-exec actor-ticks` on
+/// `jouind_field_card_boot` and `bylon_field_door_hop`: the head's tests and
+/// the return, `936` inside the call), and the box adds what it draws.
+const TICK_PAGER_MEAN_CYCLES: i64 = 3_109;
+const TICK_PAGER_IDLE_CYCLES: i64 = 971;
 const TICK_SYSTEM_SCRIPT_CYCLES: i64 = 4_452;
 /// The system script's tick `FUN_801DA51C` by the ops its frame runs: the
 /// tick around the runner, a field-VM op, and what an op addressed to another
@@ -361,16 +370,21 @@ const HUD_PANEL_CYCLES: i64 = 2_501;
 ///
 /// - the skin emitter `FUN_8002C69C` is `6304` cycles on every framed box
 ///   (`36` packets);
-/// - the pager's own path is `1240..1666` cycles on a page at rest
-///   ([`BOX_PAGER_CYCLES`], their mean);
+/// - the pager's own path is `1625..1715` cycles on a page at rest, `708`
+///   over the idle call the tick passes already carry (`936` inside the
+///   call; [`BOX_PAGER_CYCLES`], the mean over `town01_npc16`, `retock`'s
+///   stay offer and `town01_tetsu`'s prompt);
 /// - the row printer `FUN_80036888` runs once a row and links one packet a
 ///   row ahead of its glyphs (`town01_npc16_dialogue_first_page`: two rows,
 ///   `45` glyphs, `47` packets). Over the fourteen pages at rest its cycles
 ///   fit `845` a row and `232` a packet within `1000` (rms `420`), so
 ///   `1077` a row and `232` a glyph; that two-row page is `12367`;
-/// - a page still typing costs more on both: the pager's own path reads
-///   `3603..3962` and the printer `1258..1830` over the fit on the three
-///   typing states ([`BOX_TYPING_CYCLES`], the two means summed);
+/// - a row still typing: the pager's own path reads `3603` on every typing
+///   call, `1957` over a page at rest ([`BOX_TYPING_CYCLES`]), and the
+///   printer walks the glyphs the typewriter has not shown without linking
+///   them, `52` cycles each ([`BOX_HIDDEN_GLYPH_CYCLES`]): `town01_npc16`'s
+///   second page, typed under the automatic press (`--poke 80073F00=2`),
+///   runs `1281` over the fit with `23` glyphs hidden and `184` with `3`;
 /// - the page mark `FUN_8002B994` is `287..309`.
 ///
 /// A whole three-row page is `26000..31000` cycles, twelve to fourteen
@@ -379,10 +393,11 @@ const HUD_PANEL_CYCLES: i64 = 2_501;
 /// skin and is priced as a framed box all the same; the port carries no
 /// frame word on its panel.
 const BOX_SKIN_CYCLES: i64 = 6_304;
-const BOX_PAGER_CYCLES: i64 = 1_480;
+const BOX_PAGER_CYCLES: i64 = 708;
 const BOX_ROW_CYCLES: i64 = 1_077;
 const BOX_GLYPH_CYCLES: i64 = 232;
-const BOX_TYPING_CYCLES: i64 = 3_830;
+const BOX_TYPING_CYCLES: i64 = 1_957;
+const BOX_HIDDEN_GLYPH_CYCLES: i64 = 52;
 const BOX_MARK_CYCLES: i64 = 290;
 const HUD_MEMBER_CYCLES: i64 = 6_565;
 const HUD_DIGIT_CYCLES: i64 = 330;
@@ -718,6 +733,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     } + n(f.tick_actors).saturating_sub(n(f.tick_model_actors)) * TICK_ACTOR_CYCLES
         + n(f.tick_model_actors) * TICK_MODEL_ACTOR_CYCLES
         + TICK_SYSTEM_CYCLES
+        - if f.box_priced {
+            TICK_PAGER_MEAN_CYCLES - TICK_PAGER_IDLE_CYCLES
+        } else {
+            0
+        }
         + f.system_ops.map_or(0, |(ops, addressed)| {
             SYSTEM_TICK_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
                 + n(ops) * SYSTEM_OP_CYCLES
@@ -766,7 +786,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                 + BOX_PAGER_CYCLES
                 + n(f.box_rows) * BOX_ROW_CYCLES
                 + n(f.box_glyphs) * BOX_GLYPH_CYCLES
-                + if f.box_typing { BOX_TYPING_CYCLES } else { 0 }
+                + if f.box_typing {
+                    BOX_TYPING_CYCLES + n(f.box_hidden_glyphs) * BOX_HIDDEN_GLYPH_CYCLES
+                } else {
+                    0
+                }
                 + if f.box_mark { BOX_MARK_CYCLES } else { 0 }
         } else {
             0
@@ -827,29 +851,40 @@ mod tests {
         assert!((cycles - 19_687).abs() < 1_000, "{cycles}");
     }
 
-    /// The dialogue box prices into the tick share: a two-row page at rest
-    /// with its mark (`town01_npc16_dialogue_first_page`'s `45` glyphs) is
-    /// `6304 + 1480 + 2 * 1077 + 45 * 232 + 290 = 20668` cycles, about
-    /// `9.6` hblanks; a page still typing adds `3830`.
+    /// The dialogue box prices into the tick share over the pager's idle
+    /// call: a two-row page at rest with its mark
+    /// (`town01_npc16_dialogue_first_page`'s `45` glyphs, `20639` cycles on
+    /// the pager's tick against `971` idle) is
+    /// `6304 + 708 + 2 * 1077 + 45 * 232 + 290 = 19896` cycles over the idle
+    /// call, about `9.3` hblanks; a row still typing adds `1957` and `52` a
+    /// glyph it has not shown.
     #[test]
     fn the_dialogue_box_prices_its_rows_and_glyphs() {
         let tick = |f: &FieldFrameFeatures| derived_field_frame_parts(f)[4];
-        let none = FieldFrameFeatures::default();
+        let none = FieldFrameFeatures {
+            box_priced: true,
+            ..FieldFrameFeatures::default()
+        };
         let page = FieldFrameFeatures {
             box_drawn: 1,
             box_rows: 2,
             box_glyphs: 45,
             box_mark: true,
-            ..FieldFrameFeatures::default()
+            ..none
         };
         let typing = FieldFrameFeatures {
             box_typing: true,
             box_mark: false,
+            box_hidden_glyphs: 20,
             ..page
         };
         let d = tick(&page) - tick(&none);
         assert!((9..=10).contains(&d), "{d}");
         assert!(tick(&typing) > tick(&page), "typing costs more");
+        // Priced by its box, a frame with none carries the pager's idle
+        // call, not its mean over the cost states.
+        let mean = tick(&FieldFrameFeatures::default()) - tick(&none);
+        assert_eq!(mean, 1, "{mean}");
     }
 
     /// Under the sprite-VM split a sprite part's tick costs its waiting

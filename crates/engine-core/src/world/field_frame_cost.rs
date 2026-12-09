@@ -644,6 +644,14 @@ pub struct FieldFrameFeatures {
     pub box_glyphs: u32,
     pub box_typing: bool,
     pub box_mark: bool,
+    /// The typing row's glyphs the typewriter has not shown yet: the row
+    /// printer walks them without linking them.
+    pub box_hidden_glyphs: u32,
+    /// Whether the pager's draw is priced by its box
+    /// ([`WorldToggles::field_cost_box`](super::WorldToggles::field_cost_box)):
+    /// its idle call then stands in the tick passes, not its mean over the
+    /// cost states.
+    pub box_priced: bool,
     /// The morph-weight actors (`4C D8`, tick handler `FUN_8002174C`): each
     /// restores its group's rest pose and blends its deltas every frame,
     /// whatever its weight. Their count, the rest-pose vertices they copy
@@ -865,7 +873,7 @@ impl World {
     /// down.
     ///
     /// REF: FUN_801D84D0, FUN_80036888
-    fn field_cost_dialog_box(&self) -> Option<(u32, u32, bool, bool)> {
+    fn field_cost_dialog_box(&self) -> Option<(u32, u32, bool, bool, u32)> {
         if !self.toggles.field_cost_box {
             return None;
         }
@@ -884,7 +892,13 @@ impl World {
             page.iter().filter(|&&b| b == b'|').count() as u32 + 1
         };
         let typing = panel.window().is_some_and(|w| w.typing_row().is_some());
-        Some((rows, glyphs, typing, panel.advance_icon().is_some()))
+        Some((
+            rows,
+            glyphs,
+            typing,
+            panel.advance_icon().is_some(),
+            panel.typing_row_hidden_glyphs(),
+        ))
     }
 
     /// The model's price of what the field draws now, CD-XA load included,
@@ -1323,6 +1337,8 @@ impl World {
             box_glyphs: dialog_box.map_or(0, |b| b.1),
             box_typing: dialog_box.is_some_and(|b| b.2),
             box_mark: dialog_box.is_some_and(|b| b.3),
+            box_hidden_glyphs: dialog_box.map_or(0, |b| b.4),
+            box_priced: self.toggles.field_cost_box,
             morph_weight_actors: morph_weights[0],
             morph_weight_rest_vertices: morph_weights[1],
             morph_weight_deltas: morph_weights[2],
