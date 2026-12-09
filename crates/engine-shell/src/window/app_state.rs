@@ -379,6 +379,9 @@ pub(super) struct PlayWindowApp {
     /// The font without its shadow, for the chrome's light plate; uploaded
     /// only while the chrome draws light.
     pub(super) chrome_atlas: Option<UploadedFontAtlas>,
+    /// The renderer's pipelines are all built: until then a redraw shows the
+    /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
+    pub(super) pipelines_ready: bool,
     /// Publisher-logos atlas (built once from PROT 0895). `None` if the
     /// disc isn't loaded or init.pak doesn't parse.
     pub(super) publisher_logos: Option<PublisherLogosAssets>,

@@ -323,6 +323,10 @@ impl PlayWindowApp {
         // cached-bool branch. The stage marks below carve the frame into
         // tick / pose / drawlist / acquire / uniforms / encode / submit /
         // present.
+        if self.draw_pipeline_loading() {
+            self.win.request_redraw();
+            return;
+        }
         legaia_engine_render::profile::begin_frame();
         self.run_frame_ticks();
         self.seat_capture_frame();
@@ -349,6 +353,69 @@ impl PlayWindowApp {
         self.battle_intro = battle_intro;
         legaia_engine_render::profile::end_frame();
         self.win.request_redraw();
+    }
+
+    /// While the renderer builds its pipelines ahead ([`Renderer::new`]), a
+    /// loading screen in their place: "Loading", a turning bar and the count
+    /// built, drawn with the text pipeline the warm-up builds first. No tick
+    /// runs and the tick clock is held, so the game's first frame and every
+    /// one after it are the frames it would have drawn after a renderer
+    /// that built everything up front. A first launch on a phone, whose
+    /// driver compiles each pipeline at creation, spends seconds here.
+    ///
+    /// A scripted run (`--screenshot`, a capture) skips the screen and
+    /// waits in its first draw as before. Returns whether it drew.
+    ///
+    /// [`Renderer::new`]: legaia_engine_render::Renderer::new
+    fn draw_pipeline_loading(&mut self) -> bool {
+        if self.pipelines_ready || self.scripted_run() {
+            return false;
+        }
+        let Some((built, total)) = self.win.renderer.as_ref().map(|r| r.pipelines_built()) else {
+            return false;
+        };
+        if built >= total || self.font_atlas.is_none() {
+            self.pipelines_ready = true;
+            legaia_engine_render::profile::startup("game: pipelines ready");
+            return false;
+        }
+        // The time spent here is not play time.
+        let _ = self.win.advance_tick(100);
+        let (Some(r), Some(atlas)) = (self.win.renderer.as_ref(), self.font_atlas.as_ref()) else {
+            return false;
+        };
+        let turn = ['|', '/', '-', '\\'];
+        static SHOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        let shown = SHOWN.get_or_init(std::time::Instant::now);
+        let spin = turn[(shown.elapsed().as_millis() / 150) as usize % 4];
+        let text = format!("Loading {spin}  {built}/{total}");
+        let layout = self.font.layout_ascii(&text);
+        let (w, h) = r.overlay_size();
+        let k = (h / 240).max(1) as i32;
+        let x = (w as i32 - layout.advance_x as i32 * k) / 2;
+        let y = (h as i32 - layout.advance_y as i32 * k) / 2;
+        let draws: Vec<_> =
+            legaia_engine_ui::text_draws_for(&layout, (0, 0), legaia_engine_ui::MENU_TEXT_WHITE)
+                .into_iter()
+                .map(|d| legaia_engine_ui::TextDraw {
+                    dst: (
+                        x + d.dst.0 * k,
+                        y + d.dst.1 * k,
+                        d.dst.2 * k as u32,
+                        d.dst.3 * k as u32,
+                    ),
+                    ..d
+                })
+                .collect();
+        let overlay = legaia_engine_render::TextOverlay {
+            atlas,
+            draws: &draws,
+            blend: &[],
+        };
+        if let Err(e) = r.render(legaia_engine_render::RenderTarget::TextOnly(&overlay)) {
+            log::warn!("loading screen: {e:#}");
+        }
+        true
     }
 
     /// The redraw's steps after its ticks that move world state, for the

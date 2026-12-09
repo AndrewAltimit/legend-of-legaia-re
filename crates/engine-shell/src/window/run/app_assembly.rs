@@ -57,6 +57,7 @@ impl PlayWindowApp {
             font_atlas: None,
             text_without_atlas: false,
             chrome_atlas: None,
+            pipelines_ready: false,
             publisher_logos: None,
             pending_publisher_logos_atlas: publisher_logos_atlas_data,
             title_screen: None,
