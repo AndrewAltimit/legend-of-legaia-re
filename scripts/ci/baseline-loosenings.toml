@@ -2909,7 +2909,7 @@ changes = [
 
 [[loosening]]
 file = "scripts/ci/film-strict-baseline.json"
-reason = "A split Gouraud-textured quad now paints a pixel from the half PCSX-Redux's walk gives it (f7e7d92a0). On this film the engine frame shown for retail vsyncs 385 to 391 gains one pixel off at (138, 79): the texel lookup steps a position off from retail's second half. The film's exact score holds and nearly every other frame rises. Taking the texel lookup back to the exact edge restores the frame but gives back 5,852 identical pixels across 624 stills, and carrying each half's own corner UVs loses whole triangles on folded battle quads."
+reason = "A split Gouraud-textured quad now paints a pixel from the half PCSX-Redux's walk gives it (f7e7d92a0). On this film the engine frame shown for retail vsyncs 385 to 391 gains one pixel off at (138, 79): the texel lookup steps a position off from retail's second half. The film's exact score holds and nearly every other frame rises. Taking the texel lookup back to the exact edge restores the frame but gives back 5,852 identical pixels across 624 stills. The pixel is coverage, not a texel rule: under PCSX-Redux's walk (quad-probe) no Lip Kid primitive of the port's census fills (138, 79), and the port paints it only through the folded quad whose corners 1 and 3 coincide. Carrying each split half's own corner UVs, which quad-probe confirms texel for texel on unfolded opaque quads, gets it back only on that folded quad, and the same rule on folded quads elsewhere costs a retockin_evil_shadow_fatal_decision frame."
 changes = [
   ["map02_lip_kid_kiss_of_death/identical", 120, 117],
 ]

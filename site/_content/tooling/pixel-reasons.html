@@ -73,6 +73,8 @@ target/ot-soft ram.bin vram.bin 0 out/r0      # out/r0.fb, .own, .prev, .cnt, .p
     <li>On a field state the record often is the displayed frame: <code>dolk2_field_door_hop</code> and <code>town0d_house_interior</code> read to the pixel.</li>
   </ul>
   <p>Where the record matches the capture at a differing pixel, its packet is the one retail drew there. Running the port's rule on that packet tells a rule gap from an input gap: if the rule gives retail's texel and colour, the port fed the rasteriser something else.</p>
+  <p>Where no state holds the packet, the port's own census does: <code>LEGAIA_DIAG_BATTLE_PRIMS</code> writes each primitive's screen corners and UVs. <code>build.sh</code> also builds <code>quad-probe</code>, which draws one such quad with the same GPU on a synthetic page whose texels encode their own U/V, and prints the texel it samples at each pixel it fills, or nothing at a pixel its walk leaves alone. That separates a texel rule from coverage: a differing pixel no packet of the census fills under the emulator's walk is a corner the port placed elsewhere, whatever texel rule paints it.</p>
+<pre><code>target/quad-probe 0 35 130 224 224  20 130 224 255  36 129 255 224  22 129 255 255</code></pre>
 </section>
 
 <section class="doc-section" id="stale" data-doc="when-a-claim-goes-stale">

@@ -166,6 +166,19 @@ colour, the port fed the rasteriser something else.
 `SOFT_REVERSE=1` draws each bucket's packets in the opposite order and
 `SOFT_STOP=N` stops before packet `N`, for the background a blend read.
 
+Where no state holds the packet, the port's own census does: `LEGAIA_DIAG_BATTLE_PRIMS`
+writes each primitive's screen corners and UVs. `build.sh` also builds
+[`quad-probe`](../../scripts/pcsx-redux/ot-soft/quad-probe.cpp), which draws one such
+quad with the same GPU on a synthetic page whose texels encode their own `U`/`V`, and
+prints the texel it samples at each pixel it fills, or nothing at a pixel its walk
+leaves alone. That separates a texel rule from coverage: a differing pixel no packet
+of the census fills under the emulator's walk is a corner the port placed elsewhere,
+whatever texel rule paints it.
+
+```bash
+target/quad-probe 0 35 130 224 224  20 130 224 255  36 129 255 224  22 129 255 255
+```
+
 ## When a claim goes stale
 
 Each check compares a claim's digest with the fresh frame:
