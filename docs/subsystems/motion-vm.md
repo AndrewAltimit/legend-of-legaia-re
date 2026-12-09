@@ -1012,15 +1012,25 @@ and every one steps by the same clock, `World::ramp_pool_step`: the frame
 step on the world tick that opens a game frame, nothing on the vsyncs
 between, one a tick while the game-tick clock is down
 (`FrameClock::script_frame_delta`). The families are the rumble words, the
-field ripple's words, the NPC heading / face / slot tweens, the look angles,
-the object height / angle / scale / tint tweens and the character tints; the
-ambient channels' own ramps step on their actor pass by the frame step. The
-player's slot and scale tweens, the floor-ladder rungs and the camera offsets
-still step one a vsync: on the frame grid a player height tween's first value
-lands a game frame ahead of retail's on the cutscene films (`doman`,
-`jouinb`, `taiku`), because the frame a ramp is installed on is not modelled
-for them yet - the ripple's trace shows retail's scheduler taking no step
-there. A tween's length in vsyncs is the same either way; what the one
+field ripple's words, the NPC heading / face / slot tweens, the player's
+slot and scale tweens, the look angles, the object height / angle / scale /
+tint tweens, the character tints, the floor-ladder rungs and the camera
+offsets; the ambient channels' own ramps step on their actor pass by the
+frame step.
+
+**The install frame.** The installer `FUN_8003C5F0` fills the slot alone
+(`0x8003C638..0x8003C660`: destination pointer, owner, end, start, kind,
+`total` and `remaining` both the tick count) and links it at the list tail
+(`0x8003C664..0x8003C688`); it never stores the destination. The ticker is a
+list-0 actor and runs ahead of the script runners, so a script's ramp takes
+no step on its own frame: the word holds its live value until the next
+frame's visit, which subtracts the frame step and stores the first lerped
+value. `ropeway`'s ripple trace shows it word for word, and so do the
+cutscene films' player heights. A port whose scheduler ticks after the
+scripts in one world tick installs through `RampScheduler::install_held`,
+which passes the slot over on the next tick (the player's tweens); one that
+ticks ahead of them (the floor-ladder rungs, the camera offsets) installs
+plainly and gets the same frame for free. A tween's length in vsyncs is the same either way; what the one
 clock fixes is where its values land: on game frames, as retail's do, and
 not on the vsyncs between them.
 

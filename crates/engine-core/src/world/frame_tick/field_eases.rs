@@ -302,13 +302,12 @@ impl World {
         // Move-VM sub-op `0x29` ramps on the same ladder, through the SCUS
         // property-ramp pool (`FUN_80036D80`). A rung past the LUT is
         // retail writing off the end of the array, which the port declines.
-        // These two families keep the timer actors' per-vsync delta rather
-        // than the pool's game-frame step (`World::ramp_pool_step`): on the
-        // cutscene films the frame-grid step lands a ramp's first value a
-        // game frame before retail's (the install frame is not modelled for
-        // them), and the player's Y and the offset ease read further off.
-        if self.terrain.floor_ladder_ramps.active() != 0 {
-            for w in self.terrain.floor_ladder_ramps.tick(frame_delta) {
+        // The pool's step (`World::ramp_pool_step`), not the timer actors'
+        // delta. This runs ahead of the frame's scripts, so a script's
+        // install takes its first step on the next game frame unheld.
+        let pool_step = self.ramp_pool_step();
+        if pool_step > 0 && self.terrain.floor_ladder_ramps.active() != 0 {
+            for w in self.terrain.floor_ladder_ramps.tick(pool_step) {
                 if let Some(rung) = self.terrain.floor_height_lut.get_mut(w.dest as usize) {
                     *rung = w.value as i16;
                 }
@@ -316,8 +315,8 @@ impl World {
         }
 
         // Op `4C 49`'s timed camera-offset stores, on the same pool.
-        if self.camera.offset_ramps.active() != 0 {
-            for w in self.camera.offset_ramps.tick(frame_delta) {
+        if pool_step > 0 && self.camera.offset_ramps.active() != 0 {
+            for w in self.camera.offset_ramps.tick(pool_step) {
                 match w.dest {
                     legaia_engine_field::camera_rig::CAMERA_OFFSET_RAMP_EASE => {
                         self.camera.offset_ease = w.value;

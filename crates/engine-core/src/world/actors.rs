@@ -459,11 +459,11 @@ impl World {
     /// countdown (`0x80036DE8`): the frame step on the vsync that opens a
     /// game frame, nothing on the vsyncs between, one a tick while the
     /// game-tick clock is down ([`legaia_engine_vm::frame_clock::FrameClock::script_frame_delta`]).
-    /// The ports of that one pool step by it (the rumble words, the NPC
-    /// angle / scale / height tweens, the look angles, the object tweens and
-    /// tints, the field ripple); the player's tweens, the floor-ladder rungs
-    /// and the camera offsets keep one a vsync for now
-    /// ([`Self::tick_player_scale_ramp`], `World::tick_field_timer_actors`).
+    /// Every port of that one pool steps by it (the rumble words, the NPC and
+    /// player angle / scale / height tweens, the look angles, the object
+    /// tweens and tints, the floor-ladder rungs, the camera offsets, the
+    /// field ripple); a script's install takes no step on its own frame
+    /// (`RampScheduler::install_held`).
     ///
     /// REF: FUN_80036D80, FUN_8002519C
     pub(crate) fn ramp_pool_step(&self) -> u8 {
@@ -471,12 +471,12 @@ impl World {
     }
 
     pub(crate) fn tick_player_scale_ramp(&mut self) {
-        // One a vsync, not the pool's game-frame step: on the cutscene films
-        // (`doman`, `jouinb`, `taiku`) the frame-grid step lands a player
-        // height tween's first value a game frame ahead of retail's, whose
-        // scheduler takes no step on the frame the op installs it; the
-        // install frame is not modelled here yet.
-        let speed = self.move_vm.ramp_ratio.max(1);
+        // The pool's step; the op installs held
+        // (`RampScheduler::install_held`), as this runs after the scripts.
+        let speed = self.ramp_pool_step();
+        if speed == 0 {
+            return;
+        }
         if self.locomotion.player_slot_ramps.active() != 0 {
             use legaia_engine_motion_vm::ambient_motion::{RAMP_DEST_PITCH, RAMP_DEST_ROLL};
             let writes = self.locomotion.player_slot_ramps.tick(speed);
