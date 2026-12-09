@@ -433,12 +433,14 @@ pub const HBLANKS_PER_VSYNC: u32 = 263;
 /// next vertical blank: the vblank handler and the `VSync` return that open
 /// the frame (the counter's base `0x800797D0` is stored after both,
 /// `0x8005FCA4..0x8005FCB0`), and the ring update between `FUN_800173BC`'s
-/// return and the call (`0x80017044..0x800171C0`). Fit to two kinds of frame:
-/// PCSX-Redux's strike recordings' spans read it best at `20` (`.968` of
-/// `4145` frames), and the Flying Knee `--cd-trace` recording bounds it to
-/// `-4..38` from its ten loaded frames of `1952`..`2584` hblanks, `8` to `10`
-/// vsyncs long.
-pub const FRAME_END_HBLANKS: u32 = 20;
+/// return and the call (`0x80017044..0x800171C0`). Read off the recordings'
+/// own spans: over every PCSX-Redux battle film's step-`2` frames whose entry
+/// sits within `30` of the edge (`924` frames), `2` to `9` read `903` spans
+/// right, `20` only `693`: retail's frames of `504..516` run in two vsyncs
+/// (the ropeway's exit fade among them) and those of `524` and up in three.
+/// The Flying Knee `--cd-trace` recording bounds it to `-4..38` from its ten
+/// loaded frames of `1952`..`2584` hblanks, `8` to `10` vsyncs long.
+pub const FRAME_END_HBLANKS: u32 = 6;
 
 /// The vsyncs a frame spans when it costs `raw` hblanks and waits on `step`.
 /// `VSync(n)` (`FUN_8005FB84`) waits for the vsync count to reach the last
@@ -2682,7 +2684,12 @@ mod frame_cost_tests {
         assert_eq!(frame_span(2113, 4), 9);
         assert_eq!(frame_span(2584, 4), 10);
         assert_eq!(frame_span(200, 0), 1);
-        assert_eq!(frame_span(250, 1), 2);
+        // Retail's step-1 frames of `246` and `249` run in one vsync, its
+        // step-2 frames of `516` in two and of `524` in three.
+        assert_eq!(frame_span(249, 1), 1);
+        assert_eq!(frame_span(258, 1), 2);
+        assert_eq!(frame_span(516, 2), 2);
+        assert_eq!(frame_span(524, 2), 3);
         assert_eq!(XA_STREAM_SPAN_EXTRA, 1);
     }
 
