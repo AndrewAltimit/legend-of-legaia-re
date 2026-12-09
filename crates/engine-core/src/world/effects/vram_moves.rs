@@ -322,7 +322,15 @@ impl World {
             // pass does not integrate them again.
             return;
         }
-        self.track_stage_cycler(part, delta);
+        // A seed read at the cast begin itself (a recording's RAM there, no
+        // lead) is what the cast begin's pass stands on: retail's row 479
+        // reads `176` at vsyncs `93` and `95` and `164` from the next state's
+        // first pass, so the restoring pass does not integrate it again.
+        // A lead run keeps the state a pass short of the cast begin, which
+        // that pass integrates.
+        if self.track_stage_cycler(part, delta) {
+            return;
+        }
         if part.state.field_9c == 1 {
             let d = &part.state.keyframe_desc;
             self.battle.cell_captures.remove(&(d[0], d[1], d[2], d[3]));
@@ -339,14 +347,15 @@ impl World {
     /// to the cast begin, and put back on the cast begin's first pass, so the
     /// replay's longer opening leaves the cycler where retail's stands. A
     /// harness seat; the part's own program runs it there from the state's
-    /// adds, rates and VM position.
+    /// adds, rates and VM position. `true` when this pass put back a seed
+    /// read at the cast begin itself (no lead), which it does not integrate.
     fn track_stage_cycler(
         &mut self,
         part: &mut legaia_engine_effects::summon::SummonPartRuntime,
         delta: u8,
-    ) {
+    ) -> bool {
         if self.battle.stage_cycler_tracks.is_empty() {
-            return;
+            return false;
         }
         let rect = part.state.keyframe_desc;
         let Some(i) = self
@@ -355,18 +364,17 @@ impl World {
             .iter()
             .position(|t| t.rect == rect)
         else {
-            return;
+            return false;
         };
         // Cast begin (`0x28`) or a heal's (`0x3C`), as the film's recorder
         // keys it.
         let begun = matches!(self.battle_ctx.action_state, 0x28 | 0x3C);
         let t = &mut self.battle.stage_cycler_tracks[i];
         if begun {
-            if let Some(kept) = t.kept.take() {
-                part.state = *kept;
-            }
+            let restored = t.kept.take().map(|kept| part.state = *kept).is_some();
+            let at_cast = t.lead == 0;
             self.battle.stage_cycler_tracks.remove(i);
-            return;
+            return restored && at_cast;
         }
         // The pass spans `[elapsed, elapsed + vsyncs)`: keep the state at
         // whichever of its ends lies nearer the retail lead.
@@ -375,6 +383,7 @@ impl World {
             t.kept = Some(Box::new(part.state.clone()));
         }
         t.elapsed += vsyncs;
+        false
     }
 
     /// Drop this frame's queued battle VRAM edits unapplied - the hosts'

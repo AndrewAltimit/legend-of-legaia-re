@@ -685,6 +685,14 @@ def state_stage_cyclers(out: Path) -> str:
         lead = int(read_kv(out / "retail" / "done.txt").get("cast", "-1"))
     except ValueError:
         lead = -1
+    # A recording that kept its RAM at the cast begin (`LEGAIA_RAM_AT=0`)
+    # names the cyclers as retail's own passes left them there: the seat
+    # lands them with no lead to run. Run on the replay's opening instead,
+    # the lead goes on its passes, whose step is not retail's (Doomsday's
+    # row 479 stood two step-3 passes on at the cast begin).
+    at_cast = out / "retail" / f"ram_{lead:05d}.bin"
+    if lead > 0 and at_cast.is_file() and at_cast.stat().st_size == RAM_TOP - RAM_BASE:
+        ram, lead = at_cast.read_bytes(), 0
 
     def s16(va: int) -> int:
         v = int.from_bytes(ram[va - RAM_BASE:va - RAM_BASE + 2], "little")

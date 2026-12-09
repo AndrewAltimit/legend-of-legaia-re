@@ -3065,6 +3065,20 @@ still through phase `5` and from phase `8`. The state's row recoloured at its ow
 reproduces the state's VRAM halfword for halfword, so the capture and the kernel are
 retail's.
 
+The lead does not land on retail's cast begin, though. The seated cycler runs its `93`
+vsyncs on the fresh fight's opening passes, `4` vsyncs each where retail's were `3`, and the
+program's rate flips land on pass boundaries: at the cast begin retail's part reads H `176`
+(gate `793`) and the engine's `152` (gate `786`). A recording that keeps its RAM at the cast
+begin (`LEGAIA_RAM_AT=0`, `ram_<cast>.bin`) carries the cycler as retail's own passes left
+it, and the driver seats from that image with no lead (`state_stage_cyclers`); the pass that
+puts a lead-free seed back does not integrate it again, since retail's cast-begin rows hold
+`176` at vsyncs `93` and `95` and `164` from the next state's first pass. On such a
+recording the engine's row stands on retail's from the cast begin (`176`, `164`, `152`),
+and Doomsday reads `.9522` to `.9484` with `82` to `100` frames identical, none lost: the
+opening arms gain, and from about vsync `1400` the walk still falls a pass or two behind
+retail's, which the lead seat's error happened to cancel in arm 8. A recording without the
+image keeps the lead seat, frame for frame.
+
 The streaks' shape is the arena's scroller's. A mode-4 stage part rolls the streak texture
 `(832, 0, 63, 191)` up a row a vsync (`+0xCE = 1` on a period `+0xC4` of `1`, which the
 countdown underflows on every pass), and the seeded VRAM rects are the state's instant
