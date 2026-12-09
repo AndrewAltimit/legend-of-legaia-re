@@ -312,6 +312,15 @@ settings = "disc"
 env = { LEGAIA_UPDATE_AS_VERSION = "1.51.0" }
 
 [[guide]]
+name = "port-launcher"
+# The desktop-apps guide's launcher picture, kept at its own path.
+file = "../desktop/port-launcher.jpg"
+caption = "the launcher with the disc ready and an Update button, for the desktop apps guide"
+kind = "launcher"
+settings = "disc"
+env = { LEGAIA_UPDATE_AS_VERSION = "1.51.0" }
+
+[[guide]]
 name = "launcher-controls"
 file = "launcher-controls.png"
 caption = "the launcher's Controls page: every pad button and the key or button it is on"
