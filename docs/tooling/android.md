@@ -85,9 +85,8 @@ committed fingerprint pin. Setting up the key is in
 [`releases.md`](releases.md#the-android-signing-key).
 
 The app's choices: package `org.legaiaengine.app`, minSdk 29 (Android 10),
-targetSdk 35 (the supported floor is Android 16: on Android 15 the system
-installer refuses the release APK as unparseable, for a cause not yet found,
-while the same file installs on 16 and 17), landscape only, `allowBackup="false"` (the saves are exported
+targetSdk 35 (the tested floor is Android 14, see
+[Android versions](#android-versions)), landscape only, `allowBackup="false"` (the saves are exported
 by the launcher's *Back up* instead), and the predictive back gesture off, so
 Back reaches the game.
 
@@ -129,6 +128,49 @@ Docker on an aarch64 KVM host), because Google's emulator has no aarch64
 Linux build. Its GPU is SwiftShader, a CPU renderer: the launcher and the
 title hold 60 fps, the 3D field runs at a fraction of that, so frame-rate
 numbers from it bound nothing about a phone.
+
+### Android versions
+
+The release APK installs through the system installer, from the Files app as
+a player opens it, and launches on stock Android 14, 15, 16 and 17. On
+Android 10 and 13 the installer parses it and asks to install; the emulator
+images there have no arm64 support, so the install stops at
+`INSTALL_FAILED_NO_MATCHING_ABIS`, which says nothing about an arm64 phone.
+The guide therefore states Android 14 as the floor while the manifest keeps
+minSdk 29.
+
+| Android | System | Result |
+|---|---|---|
+| 10, 13 | Google emulator, x86_64 `google_apis` | parsed, install prompt shown; no arm64 ABI |
+| 14, 15, 16 | Google emulator, x86_64 `google_apis` with ARM translation | installed from the Files app, launched |
+| 14 | Cuttlefish `aosp_cf_arm64_phone`, arm64, edited to run 64-bit only | `pm install`, launched |
+| 17 | Cuttlefish `aosp_cf_arm64_only_phone`, arm64 | `pm install` and the installer UI, launched |
+
+A RedMagic phone on Android 15 refused the same file with "There was a
+problem parsing the package" and installed it after its update to Android 16.
+Stock Android 15 accepts it through both `pm install` and the installer UI,
+so the refusal belongs to that phone's installer app, and nothing in the APK
+has been found to explain it: the v1, v2 and v3 signatures verify for every
+platform from 29, `resources.arsc` is classic encoding, stored and aligned,
+the manifest is ordinary binary XML, and the zip headers agree.
+
+Testing the installer path on an emulator has one trap: the installer
+refuses an install it attributes to the shell ("Requesting uid 2000 needs to
+declare permission android.permission.REQUEST_INSTALL_PACKAGES"). A `VIEW`
+intent sent with `adb shell am start` is attributed to the shell on Android
+14, and on Android 13 so is a file that `adb push` wrote into `Download`
+even when the Files app opens it, because the media database records the
+shell as its owner. Copying the file into `/data/media/0/Download` as root
+(`adb root`), owned by `media_rw`, and scanning it leaves it without an
+owner, and the Files app then opens the installer as a player would see it.
+
+Google's emulator has no aarch64 Linux build, and the only public
+pre-Android-17 Cuttlefish image (`aosp_cf_arm64_phone`, Android 14) runs
+32-bit services that an arm64 host without AArch32 cannot execute. The
+Android 14 row above comes from an edited copy of that image (the 64-bit
+zygote only, the Android 14 emulator's arm64 audio HAL in place of the 32-bit
+one, SELinux permissive); the other older versions are checked on an x86_64
+host.
 
 ### Only a device can confirm
 

@@ -102,7 +102,7 @@ The game starts with the port's enhancements on: widescreen (horizontal-plus, th
 | Linux arm64 | `legaia-tools-<version>-aarch64-unknown-linux-gnu.tar.gz` |
 | Windows x86_64 | `legaia-tools-<version>-x86_64-pc-windows-gnu.zip` |
 | macOS 11+ (Apple silicon + Intel) | `legaia-tools-<version>-universal-apple-darwin.tar.gz` |
-| Android 16+ (arm64 phones, tablets and handhelds) | `legend-of-legaia-<version>-android-arm64.apk`: install it, then pick your disc in the app ([Android guide](docs/guides/android.md)) |
+| Android 14+ (arm64 phones, tablets and handhelds) | `legend-of-legaia-<version>-android-arm64.apk`: install it, then pick your disc in the app ([Android guide](docs/guides/android.md)) |
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing       # optional: verify the download

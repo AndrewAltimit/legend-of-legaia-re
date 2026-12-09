@@ -1,13 +1,13 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; Android</div>
   <h1>Playing on Android</h1>
-  <p class="lede">The port runs on Android 16 or later, on phones, tablets and handhelds, as one app: the launcher and the game, with on-screen touch controls and support for built-in buttons and Bluetooth controllers. Like every other build it contains no game data: you choose your own Legend of Legaia (USA) disc image once and the app keeps a copy of it.</p>
+  <p class="lede">The port runs on Android 14 or later, on phones, tablets and handhelds, as one app: the launcher and the game, with on-screen touch controls and support for built-in buttons and Bluetooth controllers. Like every other build it contains no game data: you choose your own Legend of Legaia (USA) disc image once and the app keeps a copy of it.</p>
 </header>
 
 <section class="doc-section" id="need" data-doc="what-you-need">
   <h2>What you need</h2>
   <ul>
-    <li>An <strong>arm64</strong> device (every phone and handheld from the last several years) running <strong>Android 16 or later</strong>, with a Vulkan driver. Earlier versions are not supported: on Android 15 the system installer has refused the app with &ldquo;There was a problem parsing the package&rdquo;.</li>
+    <li>An <strong>arm64</strong> device (every phone and handheld from the last several years) running <strong>Android 14 or later</strong>, with a Vulkan driver. The app asks for Android 10 or later, but it has been tested on 14 to 17 only.</li>
     <li>Your disc image: the single-track <code>.bin</code> of the US release. Put it anywhere the system's file picker can reach: the Download folder, an SD card, a USB stick, or a cloud folder that offers files to other apps.</li>
     <li>About twice the disc's size free (450&nbsp;MB for the app's copy, plus room while it copies).</li>
   </ul>
@@ -20,6 +20,7 @@
     <li>Open the file. Android asks once whether the app you downloaded it with (the browser or a file manager) may install apps; allow it.</li>
     <li>Start <strong>Legend of Legaia</strong> from the app list. It always runs in landscape, full screen.</li>
   </ol>
+  <p>If the installer answers &ldquo;There was a problem parsing the package&rdquo;, the phone's own installer app refused the file. Stock Android 15 installs it; one RedMagic phone on Android 15 did not, and installed the same file once it was updated to Android 16. Check the file against <code>SHA256SUMS</code> first (a cut-off download can give the same message), then try opening it from another file manager, or install it from a computer with <code>adb install</code>, which goes around the phone's installer app.</p>
   <p>The release APK is signed with the project's own key. Android installs an update only over an app signed with the same key, so an update installs in place and keeps your saves.</p>
   <p>A <strong>test build</strong> (an APK from a pull request or a dry run, named <em>(test)</em> on the home screen) uses a separate app id, <code>org.legaiaengine.app.test</code>, so it installs beside the release app and never replaces it. Test builds are signed with a throwaway key: to install a newer test build signed with a different throwaway key, uninstall the old test build first, which deletes the test build's saves.</p>
 </section>

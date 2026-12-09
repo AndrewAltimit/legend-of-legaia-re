@@ -1,6 +1,6 @@
 # Playing on Android
 
-The port runs on Android 16 or later, on phones, tablets and handhelds, as
+The port runs on Android 14 or later, on phones, tablets and handhelds, as
 one app: the launcher and the game, with on-screen touch controls and support for built-in buttons and
 Bluetooth controllers. Like every other build it contains no game data: you
 choose your own Legend of Legaia (USA) disc image once and the app keeps a
@@ -11,9 +11,8 @@ The site page `guides/android.html` mirrors this guide.
 ## What you need
 
 - An **arm64** device (every phone and handheld from the last several years)
-  running **Android 16 or later**, with a Vulkan driver. Earlier versions are
-  not supported: on Android 15 the system installer has refused the app with
-  "There was a problem parsing the package".
+  running **Android 14 or later**, with a Vulkan driver. The app asks for
+  Android 10 or later, but it has been tested on 14 to 17 only.
 - Your disc image: the single-track `.bin` of the US release. Put it anywhere the
   system's file picker can reach: the Download folder, an SD card, a USB
   stick, or a cloud folder that offers files to other apps.
@@ -28,6 +27,14 @@ The site page `guides/android.html` mirrors this guide.
    (the browser or a file manager) may install apps; allow it.
 3. Start **Legend of Legaia** from the app list. It always runs in landscape,
    full screen.
+
+If the installer answers "There was a problem parsing the package", the
+phone's own installer app refused the file. Stock Android 15 installs it; one
+RedMagic phone on Android 15 did not, and installed the same file once it was
+updated to Android 16. Check the file against `SHA256SUMS` first (a cut-off
+download can give the same message), then try opening it from another file
+manager, or install it from a computer with `adb install`, which goes around
+the phone's installer app.
 
 The release APK is signed with the project's own key. Android installs an
 update only over an app signed with the same key, so an update installs in
