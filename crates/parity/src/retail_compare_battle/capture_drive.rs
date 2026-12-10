@@ -2173,6 +2173,22 @@ impl RetailBattle {
         if let Some(n) = self.displayed_dim_vsyncs() {
             return Some(dimmed_base(n) as u8);
         }
+        // A base on the floor under a weight that has climbed for longer than
+        // the dim takes to reach it plus the display lag drew the floor too:
+        // the latch-up pass raises the weight `64` and lowers the base `8` a
+        // vsync (`0x80050610..0x80050648`, `0x80050670..0x800506A4`), so a
+        // weight of `64 * n` has dimmed for `n` vsyncs and the base sat on
+        // `0x20` from the twelfth. `battle_uru2_nurga_heal_mid_cast` holds
+        // weight `0x800` over base `0x20`; the replay's own dim, two vsyncs
+        // short of the floor, drew the ground at `0x30` (`image` `.5241` to
+        // `.6491`).
+        if base == 0x20
+            && self
+                .backdrop_cue
+                .is_some_and(|w| u32::from(w) >= 64 * (12 + u32::from(self.display_lag)))
+        {
+            return Some(0x20);
+        }
         (self.monster_magic_band_age() || self.monster_spirit_band_age())
             .then_some(base)
             .filter(|&b| b > 0x20)

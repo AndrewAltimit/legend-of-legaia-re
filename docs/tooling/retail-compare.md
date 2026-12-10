@@ -4172,6 +4172,13 @@ shows `0x38`. With the latch down the base climbs `2` a vsync
 in RAM, `0x38` on screen). Most of these are one 5-bit step over the ground, which
 only the `exact` share sees.
 
+A weight on a ceiling dates nothing, but it still bounds the base: a base on the
+floor `0x20` under a weight of at least `64 * (12 + lag)` has sat there since
+before the displayed frame, and is seated as read.
+`battle_uru2_nurga_heal_mid_cast` holds weight `0x800` over base `0x20`, where the
+replay's own dim, two vsyncs short of the floor, drew the ground at `0x30`
+(`image` `.5241` to `.6491`).
+
 A capture past the band's start read its counter that many ticks into `0x70`
 too, so for a `0x70` gate the hold stands short of retail's counter by the
 module ticks the band takes to reach the gate's arm and countdown
