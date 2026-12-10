@@ -404,8 +404,13 @@ impl World {
     /// actor tick. The `4C 40` scale tweens land in the context's `+0x72`,
     /// the render scale both hosts draw the NPC at.
     pub(crate) fn tick_npc_heading_ramps(&mut self) {
+        // The ops install held (`RampScheduler::install_held`), as this runs
+        // after the scripts; a tick between two game frames releases them.
         let speed = self.ramp_pool_step();
         if speed == 0 {
+            self.npcs.face_ramps.release_held();
+            self.npcs.slot_ramps.release_held();
+            self.npcs.heading_ramps.release_held();
             return;
         }
         if self.npcs.face_ramps.active() != 0 {

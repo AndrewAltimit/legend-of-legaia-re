@@ -140,7 +140,7 @@ impl FieldHostImpl<'_> {
                 let start = i32::from(self.world.npcs.heading(slot).wrapping_sub(0x800));
                 let total = legaia_engine_motion_vm::ambient_motion::script_ramp_ticks(ticks);
                 self.world.npcs.heading_ramps.free_owner(u32::from(slot));
-                self.world.npcs.heading_ramps.install(Ramp {
+                self.world.npcs.heading_ramps.install_held(Ramp {
                     dest: RAMP_DEST_HEADING,
                     owner: u32::from(slot),
                     start,
@@ -194,7 +194,10 @@ impl FieldHostImpl<'_> {
             };
             match self.world.heading_owner(ctx) {
                 Some(HeadingOwner::Placement(slot)) => {
-                    self.world.npcs.slot_ramps.install(ramp(u32::from(slot)));
+                    self.world
+                        .npcs
+                        .slot_ramps
+                        .install_held(ramp(u32::from(slot)));
                 }
                 Some(HeadingOwner::Player) => {
                     let owner = u32::from(legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET);
@@ -227,7 +230,7 @@ impl FieldHostImpl<'_> {
                 );
             } else if let Some(HeadingOwner::Placement(slot)) = self.world.heading_owner(ctx) {
                 let total = legaia_engine_motion_vm::ambient_motion::script_ramp_ticks(ticks);
-                self.world.npcs.slot_ramps.install(Ramp {
+                self.world.npcs.slot_ramps.install_held(Ramp {
                     dest: RAMP_DEST_RATE,
                     owner: u32::from(slot),
                     start: i32::from(ctx.field_6a),
@@ -262,7 +265,7 @@ impl FieldHostImpl<'_> {
                     ticks,
                 );
             } else if let Some(HeadingOwner::Placement(slot)) = self.world.heading_owner(ctx) {
-                self.world.npcs.slot_ramps.install(Ramp {
+                self.world.npcs.slot_ramps.install_held(Ramp {
                     dest: RAMP_DEST_SCALE,
                     owner: u32::from(slot),
                     start: i32::from(ctx.field_72),
