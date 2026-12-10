@@ -69,6 +69,9 @@ struct VsOut {
     @location(4) @interpolate(flat) corner_x: vec4<f32>,
     @location(5) @interpolate(flat) corner_y: vec4<f32>,
     @location(6) @interpolate(flat) prim_n: u32,
+    // The overworld's winding verdict on the unbent corners
+    // (`overworld_unbent_winding`).
+    @location(7) @interpolate(flat) wound: u32,
 };
 
 // One corner on the snapped stage; `z < 0` for one with no screen position.
@@ -112,6 +115,10 @@ fn vs_main(
         out.clip_pos = psx_native_centre_rule(out.clip_pos, PSX_STAGE_W, PSX_STAGE_H, u.psx_params.z);
     }
     if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
+        out.clip_pos = PRIM_REJECTED_CLIP;
+    }
+    out.wound = overworld_unbent_winding(prim_c0, prim_c1, prim_c2, prim_c3, false);
+    if out.wound == WOUND_DROPPED {
         out.clip_pos = PRIM_REJECTED_CLIP;
     }
     out.prim_n = 0u;
@@ -184,7 +191,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
         discard;
     }
     // Retail GTE NCLIP winding rejection (see MeshUniforms.flags).
-    if !quad_folded(in.corner_x, in.corner_y, in.prim_n)
+    if in.wound != WOUND_KEPT && !quad_folded(in.corner_x, in.corner_y, in.prim_n)
         && ((u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
             || (u.flags.x >= 1.5 && front_facing)) {
         discard;
@@ -281,7 +288,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // retail's prim leaves cull a semi prim's back face exactly as they cull
     // an opaque one, so without it an open translucent strand blends twice
     // wherever its far side faces the camera.
-    if !quad_folded(in.corner_x, in.corner_y, in.prim_n)
+    if in.wound != WOUND_KEPT && !quad_folded(in.corner_x, in.corner_y, in.prim_n)
         && ((u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
             || (u.flags.x >= 1.5 && front_facing)) {
         discard;

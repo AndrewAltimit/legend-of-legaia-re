@@ -929,6 +929,54 @@ flat out vec4 v_corner_y;
 flat out int v_prim_n;
 /* 1 when the vertex stage already ran the depth cue on the corner colour. */
 flat out int v_cued;
+/* The overworld's winding verdict on the unbent corners
+ * (overworldUnbentWinding): 1 skips the fragment stage's own test. */
+flat out int v_wound;
+/* The fragment stage's NCLIP word (see there), read here for the overworld's
+ * unbent winding. */
+uniform int u_nclip_cull;
+
+/* One corner where the GTE put it, before the overworld bend, as clip xy / w
+ * (snapped in PSX mode); z < 0 for one with no screen position. engine-render's
+ * unbent_corner_ndc. */
+vec3 unbentCornerNdc(mat4 m, vec3 c) {
+  vec4 clip = m * vec4(c, 1.0);
+  if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) clip = gteSaturateClip(clip, gteEyePoint(m, c, false));
+  if (clip.w <= 0.0) return vec3(0.0, 0.0, -1.0);
+  if (u_psx.z >= 0.5) clip = psxSnapClip(clip, 320.0, 240.0);
+  return vec3(clip.xy / clip.w, 1.0);
+}
+
+/* frontFacing() of the triangle a b c as a signed area (> 0 front). */
+float ndcTurn(vec2 a, vec2 b, vec2 c) {
+  return (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+}
+
+/* engine-render's overworld_unbent_winding: the kingdom overworld's leaves
+ * (PROT 0901) test NCLIP on the unbent corners and bend SY after it, so under
+ * the NCLIP pass and an overworld bend the record's corners are judged here -
+ * 0 leaves it to the fragment's frontFacing(), 1 keeps the primitive (both of
+ * a quad's halves), 2 rejects it. An edge-on half stays the fragment's. */
+int overworldUnbentWinding(mat4 m, bool ground) {
+  if (u_nclip_cull < 2 || ground || a_prim_c0.w < 2.5 || u_curve <= 0.0
+      || u_curve == 1.0 + 1.0 / 4096.0) return 0;
+  vec3 a = unbentCornerNdc(m, a_prim_c0.xyz);
+  vec3 b = unbentCornerNdc(m, a_prim_c1);
+  vec3 c = unbentCornerNdc(m, a_prim_c2);
+  vec3 d = a_prim_c0.w > 3.5 ? unbentCornerNdc(m, a_prim_c3) : c;
+  if (min(min(a.z, b.z), min(c.z, d.z)) < 0.0) return 0;
+  /* The pass drops the front-facing copy (retail's back face). */
+  float t0 = ndcTurn(a.xy, b.xy, c.xy);
+  bool keep = t0 < 0.0;
+  bool edge = t0 == 0.0;
+  if (a_prim_c0.w > 3.5) {
+    float t1 = ndcTurn(b.xy, d.xy, c.xy);
+    keep = keep || t1 < 0.0;
+    edge = edge || t1 == 0.0;
+  }
+  if (keep) return 1;
+  return edge ? 0 : 2;
+}
 
 /* One corner on the snapped stage; z < 0 for one with no screen position. */
 vec3 cornerStage(mat4 m, vec3 c, bool ground) {
@@ -1070,6 +1118,8 @@ void main() {
   /* A rejected primitive parks every corner on one point outside the clip
    * volume: no area, nothing rasterised. */
   if (primNearRejected(u_mvp * model, u_psx.z < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  v_wound = overworldUnbentWinding(u_mvp * model, groundCell);
+  if (v_wound == 2) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   /* Upside down for a flipped scene pass (u_flip_y), after every rule that
    * places the corner on the screen. */
   if (u_flip_y != 0) gl_Position.y = -gl_Position.y;
@@ -1284,6 +1334,7 @@ centroid in vec4 v_prim_bary_pw;
 flat in uvec2 v_cba_tsb;
 flat in vec4 v_cue;
 flat in vec4 v_corner_x;
+flat in int v_wound;
 flat in vec4 v_corner_y;
 flat in int v_prim_n;
 flat in int v_cued;
@@ -2042,7 +2093,7 @@ void main() {
   /* Retail NCLIP: on this page's assembled chain the camera-facing (retail
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */
-  if (u_nclip_cull >= 2 && frontFacing() && !quadFolded()) discard;
+  if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so
    * both prim families fade; identity while u_occl_focus.w is zero; actor

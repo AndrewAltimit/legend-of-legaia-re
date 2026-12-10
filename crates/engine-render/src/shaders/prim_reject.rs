@@ -642,6 +642,80 @@ fn gte_place_prim(
 // volume, so the triangle has no area and is clipped.
 const PRIM_REJECTED_CLIP: vec4<f32> = vec4<f32>(2.0, 2.0, 2.0, 1.0);
 
+// One corner where the GTE put it, before the overworld bend: the screen point
+// the kingdom overworld's leaves (PROT 0901, `0x801F7644..0x801F8690`) run
+// `NCLIP` on. On the snapped stage in PSX mode, as clip `xy / w`; `z < 0` for
+// a corner with no screen position.
+fn unbent_corner_ndc(v: vec3<f32>) -> vec3<f32> {
+    var clip = u.mvp * vec4<f32>(v, 1.0);
+    let p = gte_sat_params();
+    if (p.x > 0.0 && p.y > 0.0) {
+        clip = gte_saturate_clip(clip, gte_eye_point(v, false));
+    }
+    if (clip.w <= 0.0) {
+        return vec3<f32>(0.0, 0.0, -1.0);
+    }
+    if (u.psx_params.z >= 0.5) {
+        clip = psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
+    }
+    return vec3<f32>(clip.xy / clip.w, 1.0);
+}
+
+// `front_facing` of the triangle `a b c` under the pipelines' counter-clockwise
+// front face, as a signed area: `> 0` front, `0` edge-on.
+fn ndc_turn(a: vec2<f32>, b: vec2<f32>, c: vec2<f32>) -> f32 {
+    return (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+}
+
+// The winding verdict of `vs_main` for a primitive the fragment stage would
+// judge on bent corners: `WOUND_HOST` leaves it to `front_facing`,
+// `WOUND_KEPT` draws both of a quad's halves whatever their bent winding,
+// `WOUND_DROPPED` rejects the primitive.
+const WOUND_HOST: u32 = 0u;
+const WOUND_KEPT: u32 = 1u;
+const WOUND_DROPPED: u32 = 2u;
+
+// The overworld leaves test the winding on the **unbent** corners: `NCLIP`
+// runs on the `RTPT` screen points, and the bend is added to each corner's
+// `SY` after it, for the packet only (`world_map_prim_leaves` holds the rule
+// against the overlay). The bend moves each corner by its own depth's rows,
+// so a primitive seen near edge-on can turn over between the two; the
+// rasteriser's `front_facing` reads the bent one. Under an armed `NCLIP` and
+// an overworld bend this judges the record's corners as the leaves do - a
+// triangle drops when it faces away, a quad only when both halves
+// (`[0,1,2]`, `[1,3,2]`, the mesh's own split) do - and the fragment stage
+// keeps a primitive it passes. An edge-on half stays the fragment stage's.
+fn overworld_unbent_winding(c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>, ground: bool) -> u32 {
+    if (u.flags.x < 0.5 || ground || c0.w < 2.5 || u.flags.w <= 0.0
+        || u.flags.w == 1.0 + 1.0 / 4096.0) {
+        return WOUND_HOST;
+    }
+    let a = unbent_corner_ndc(c0.xyz);
+    let b = unbent_corner_ndc(c1);
+    let c = unbent_corner_ndc(c2);
+    var d = c;
+    if (c0.w > 3.5) {
+        d = unbent_corner_ndc(c3);
+    }
+    if (min(min(a.z, b.z), min(c.z, d.z)) < 0.0) {
+        return WOUND_HOST;
+    }
+    // Mode 1 drops a back face, mode 2 a front one (`winding_dropped`).
+    let front_dropped = u.flags.x >= 1.5;
+    let t0 = ndc_turn(a.xy, b.xy, c.xy);
+    var keep = t0 != 0.0 && (t0 > 0.0) != front_dropped;
+    var edge = t0 == 0.0;
+    if (c0.w > 3.5) {
+        let t1 = ndc_turn(b.xy, d.xy, c.xy);
+        keep = keep || (t1 != 0.0 && (t1 > 0.0) != front_dropped);
+        edge = edge || t1 == 0.0;
+    }
+    if (keep) {
+        return WOUND_KEPT;
+    }
+    return select(WOUND_DROPPED, WOUND_HOST, edge);
+}
+
 // Whether the depth cue runs on the packet's corner colours, as retail's
 // `DPCS` does before the GPU interpolates them: every cued PSX-mode draw
 // but the palette-law ones, which cue the pixel.
