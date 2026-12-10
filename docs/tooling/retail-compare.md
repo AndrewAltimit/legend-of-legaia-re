@@ -2460,6 +2460,7 @@ The arrival's idle stage rides the `+0x1DC` bit-0 cut, a walk entry carrying the
 The image child stands such a walker on the displayed frame's ring pair and seats its walk cursor at the displayed frame, as it does a struck body: the walk carries it `speed * scale / 8` a vsync, two game frames of which separate the screen from the RAM (`battle_korb2_warhalf_strike` `image` `.812` to `.824`, `battle_tunnelb_warman_strike` `.759` to `.801`).
 Its camera is walked back against the endpoint each earlier pass chased: case 7 focuses the midpoint of the two body pairs, and the pass before the RAM's framed the walker's pair one ring slot further back (`walker_end_shift`, the position ring's slot `2` with the pose at the cursor ring's slot `2`, against slot `1`), so its focus endpoint stood half the walk's step from the RAM's.
 The return state `0x20` re-arms the same way on each held pass, and when it arms case 8 (a knocked-down or dying target) the focus is the target's pair alone, so the pass before stood the target's whole step back (`return_target_end_shift`; a film of Gala's Flying Knee holds the endpoint on the target's pair at every return pass).
+Case 8 copies the target's held pair into the endpoint, so the endpoint is the pair the RAM's arm read; ring slot `1` stands in for it where it decodes, and where that slot ran into its own loop (its decode blends toward the clip's first frame) a target at rest since names it by the endpoint itself. Both cases build the table on the action shots' divisor (`li a3,0xc` at `0x801D67CC` / `0x801D6EF0`), so the return state walks back on `0xC`, not the largest increment's own estimate. `minigame_muscle_dome_retail_tornado_flame` holds both: Red Piura's slot `1` decodes `781` against an endpoint of `957`, and the estimate read `7`; its displayed focus z stands on `940`, not `931` (exact `.513` to `.992`).
 The child, standing the walker on that slot, tests its framing against that endpoint rather than the RAM's (`RetailBattle::displayed_cam_end`), and every focus component takes the walked-back pose (`battle_retona_king_frog_strike` `.928` to `.984`, `battle_tunnelb_warman_strike` `.813` to `.848`, `battle_korb2_warhalf_strike` `.824` to `.846`).
 The strike loop's first arm chased another yaw. Case 7 subtracts the heading the pass before wrote, the loop re-faces onto the target's **body** pair and the walk states onto its **live** pair (`0x801E3568..0x801E3588` against `0x801E36F0..0x801E371C`), so where the frame on screen stood one arm into the loop (`walk_heading`), the walk back runs against that endpoint rather than the RAM's, and the body draws on the walk's heading.
 A monster whose nearest ring slot is `2` is that case: Warhalf's yaw `795`, where the RAM's endpoint gives `759`, on heading `1836` for the RAM's `1730` (`battle_korb2_warhalf_strike` `image` `.845` to `.971`, `battle_tunnelb_warman_strike` `.848` to `.982`, `battle_map02_mad_ogre_strike` `.984` to `.994`; a yaw sweep of the Warhalf child reads `.729`, `.845`, `.938`, `.785` at `700`, `759`, `800`, `850`). Nearest on slot `3` is a pass later and takes no shift: `12` units of it read `battle_noaru_gilium_lv2_strike` `.904` to `.585`.
@@ -5798,12 +5799,14 @@ floor says (`frame_step::with_step_bytes`, read around the battle observables
 in `read_retail`). The floor is the weaker witness on such histories: on the
 library's clamped battle states under bytes `4` / `4` it fits `1`, `2` or `3`
 about as often as `4`. Bytes that disagree name a state saved inside that
-`VSync` wait, whose newest entry is the pass to come, and confirm nothing:
-`battle_map01_lippian_kiss_of_death_mid_cast` (bytes `2` / `4`, one clamp)
-and `battle_ropeway_party_gala_flying_knee_late` (`3` / `4`) read the same
-CPU state, PCSX-Redux's saved `pc` or interrupted `epc` inside libetc `VSync`
-(`0x8005FB84..0x8005FD64`), and shifting their passes one entry older moved
-them opposite ways (`.999` to `.988`, `.877` to `.887`).
+`VSync` wait, whose newest entry is the pass to come, and the pass the RAM
+holds ran the step the wait byte `0x1F800392` still reads: where the history
+less the newest entry reads that byte, the two passes on screen take its two
+newest steps. `battle_map01_lippian_kiss_of_death_mid_cast` (bytes `2` / `4`,
+one clamp) shows it: its record-0 ground grid stands one step-`2` pass of
+the module shot behind the RAM's pose, and on step-`2` passes the displayed
+camera reads exact `.564` to `.9998` (on the rung's `3` it stood yaw `2` and
+TR z `55` off).
 `battle_jou_party_vahn_chain_late` walks back two step-`4` passes this way,
 yaw `3203` where the history's rung put `3198` (`image` `.944` to `.957`);
 `battle_tunnelb_nova_scythe_wind_mid_cast` `.985` to `.992`,
