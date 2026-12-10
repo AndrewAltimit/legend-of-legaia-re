@@ -191,10 +191,18 @@ fn the_walk_on_dispatch_runs_what_retail_runs() {
                 cpu.mem.wr32(WARP_TIMER, 0);
                 cpu.mem.wr8(CLIP_GATE, 0);
                 cpu.mem.wr32(SCRATCH_FLAGS, if repoll { REPOLL } else { 0 });
+                // A crossing from anywhere, or a step along one axis: the
+                // tile test compares x (`0x801D2088`) and z (`0x801D209C`)
+                // apart, and play mostly steps one cell over.
+                let other = |v: u8, d: u32| u32::from(v).wrapping_add(d) & 0x7F;
                 let last = if same_tile {
                     (u32::from(tx), u32::from(tz))
                 } else {
-                    (0xFFFF, 0xFFFF)
+                    match rng.below(3) {
+                        0 => (0xFFFF, 0xFFFF),
+                        1 => (u32::from(tx), other(tz, 1 + rng.below(0x7F))),
+                        _ => (other(tx, 1 + rng.below(0x7F)), u32::from(tz)),
+                    }
                 };
                 cpu.mem.wr32(LAST_X, last.0);
                 cpu.mem.wr32(LAST_Z, last.1);
