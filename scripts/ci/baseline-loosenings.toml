@@ -2937,3 +2937,11 @@ changes = [
   ["counts/bundle/gzip_bytes", 7804259, 7831619],
   ["counts/bundle/play_gzip_bytes", 5642265, 5671590],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The field camera now takes the player tick's screen-shake step once a game frame under a scripted shot (FUN_801D9D30, retail's rand stream draws its pair every frame: jouind P2[4] four values a frame under a glide, two after). urudre2_dark_floor is captured with a glide in flight at amplitude 2; the displayed pass's shake pair is two rand() draws the RAM no longer holds, so the seat stands the shot on the newest pair, and the new step's draws re-deal it. The pose plus (5, -9) reads .9509 (claim field-shake-displayed-pair, unrecoverable); the image channel's drop is the same pair."
+changes = [
+  ["pixels/urudre2_dark_floor", 0.4236, 0.4002],
+  ["states/urudre2_dark_floor/image", 0.999, 0.949],
+]
