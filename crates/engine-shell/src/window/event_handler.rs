@@ -38,6 +38,7 @@ impl ApplicationHandler for PlayWindowApp {
         // (`window_placement`); a scripted run opens where the desktop puts
         // it, so its frame never depends on a player's desktop.
         if !self.scripted_run() {
+            setup.fit_to_monitor = true;
             setup.position =
                 crate::window_placement::restore(crate::window_placement::Which::Game, evl);
             // The last dragged size, unless a launch flag or fullscreen says

@@ -114,7 +114,29 @@ impl EngineWindow {
             self.reattach(evl);
             return false;
         }
-        let (w, h) = setup.logical_size;
+        let (mut w, mut h) = setup.logical_size;
+        if setup.fit_to_monitor && !setup.fullscreen {
+            // The monitor the window will open on: the one its remembered
+            // corner sits on, else the primary.
+            let monitor = setup
+                .position
+                .and_then(|[x, y]| {
+                    evl.available_monitors().find(|m| {
+                        let (p, s) = (m.position(), m.size());
+                        x >= p.x
+                            && y >= p.y
+                            && i64::from(x) < i64::from(p.x) + i64::from(s.width)
+                            && i64::from(y) < i64::from(p.y) + i64::from(s.height)
+                    })
+                })
+                .or_else(|| evl.primary_monitor())
+                .or_else(|| evl.available_monitors().next());
+            if let Some(m) = monitor {
+                let k = m.scale_factor().max(0.1);
+                let s = m.size();
+                (w, h) = fit_to_monitor((w, h), (f64::from(s.width) / k, f64::from(s.height) / k));
+            }
+        }
         let mut attrs = WindowAttributes::default()
             .with_title(title)
             .with_window_icon(app_icon())
@@ -283,7 +305,32 @@ pub struct WindowSetup {
     /// ([`Renderer::new_with`]); off for a window that draws a few (the
     /// launcher), whose pipelines are then built by their first draw.
     pub warm_pipelines: bool,
+    /// Shrink [`Self::logical_size`], keeping its shape, so the window fits
+    /// the monitor it opens on ([`fit_to_monitor`]): a 960x720 window on a
+    /// laptop at 200% is 1920x1440 physical pixels, taller than its screen.
+    /// Off for a scripted capture, whose surface must not depend on the
+    /// desktop it runs on.
+    pub fit_to_monitor: bool,
 }
+
+/// `size` shrunk, keeping its shape, to fit within [`MONITOR_SHARE`] of a
+/// monitor of logical size `monitor` (room for the title bar and a task
+/// bar). A size that fits, or a monitor that reports nothing, is kept.
+pub fn fit_to_monitor(size: (f64, f64), monitor: (f64, f64)) -> (f64, f64) {
+    let (mw, mh) = (monitor.0 * MONITOR_SHARE, monitor.1 * MONITOR_SHARE);
+    if mw <= 0.0 || mh <= 0.0 || (size.0 <= mw && size.1 <= mh) {
+        return size;
+    }
+    let k = (mw / size.0).min(mh / size.1);
+    let (w, h) = ((size.0 * k).floor(), (size.1 * k).floor());
+    (
+        w.max(WindowSetup::MIN_LOGICAL.0),
+        h.max(WindowSetup::MIN_LOGICAL.1),
+    )
+}
+
+/// The share of a monitor's width and height a window is fitted into.
+pub const MONITOR_SHARE: f64 = 0.9;
 
 impl Default for WindowSetup {
     /// The 960x720 window every engine binary has always opened.
@@ -313,6 +360,7 @@ impl WindowSetup {
             fullscreen,
             position: None,
             warm_pipelines: true,
+            fit_to_monitor: false,
         }
     }
 }
@@ -723,6 +771,24 @@ mod camera_tests {
 
     /// The default window is the 960x720 one every binary always opened;
     /// scales clamp into the offered range.
+    #[test]
+    fn fit_to_monitor_keeps_the_shape_and_a_size_that_fits() {
+        // 960x720 on a 1920x1080 screen at 200% (960x540 logical).
+        assert_eq!(
+            fit_to_monitor((960.0, 720.0), (960.0, 540.0)),
+            (648.0, 486.0)
+        );
+        assert_eq!(
+            fit_to_monitor((960.0, 720.0), (1920.0, 1080.0)),
+            (960.0, 720.0)
+        );
+        assert_eq!(fit_to_monitor((960.0, 720.0), (0.0, 0.0)), (960.0, 720.0));
+        assert_eq!(
+            fit_to_monitor((960.0, 720.0), (100.0, 100.0)),
+            (320.0, 240.0)
+        );
+    }
+
     #[test]
     fn window_setup_default_and_clamp() {
         assert_eq!(WindowSetup::default().logical_size, (960.0, 720.0));

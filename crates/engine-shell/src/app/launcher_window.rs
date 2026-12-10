@@ -2207,6 +2207,7 @@ impl LauncherApp {
         // first draw, not the game's whole set ahead.
         let mut setup = legaia_engine_render::window::WindowSetup {
             warm_pipelines: false,
+            fit_to_monitor: self.screenshot.is_none(),
             ..Default::default()
         };
         // Where the window last closed, when that is still on a monitor; a
