@@ -2423,6 +2423,7 @@ impl LauncherApp {
                     self.focus = Item::ChooseDisc;
                 }
                 self.status = Some(msg);
+                self.offer_crash_copy();
                 evl.set_control_flow(ControlFlow::Wait);
                 self.open_window(evl);
             }
@@ -2431,6 +2432,35 @@ impl LauncherApp {
                 evl.exit();
             }
         }
+    }
+
+    /// After a crash: the copy of the game the game kept
+    /// ([`launcher::write_crash_copy`]), if it left one, becomes what *Play*
+    /// continues, with a line above the crash's account saying so.
+    fn offer_crash_copy(&mut self) {
+        let saved = Path::new(launcher::INTERRUPTED_SAVE);
+        if self.disc.is_none() || !saved.is_file() {
+            return;
+        }
+        if let Err(why) = launcher::inspect_session(saved) {
+            log::warn!("launcher: the crashed game's copy cannot be continued: {why}");
+            let _ = std::fs::remove_file(saved);
+            return;
+        }
+        self.pending_session =
+            Some(std::path::absolute(saved).unwrap_or_else(|_| saved.to_path_buf()));
+        self.focus = Item::Play;
+        let line = "Play continues from just before the game stopped.";
+        match &mut self.status {
+            Some(s) => s.insert(0, (line.into(), GOOD)),
+            None => self.status = Some(vec![(line.into(), GOOD)]),
+        }
+    }
+
+    /// Whether `pending` is the crashed game's own copy, not a file the
+    /// player dropped.
+    fn is_crash_copy(pending: &Path) -> bool {
+        pending.file_name() == Some(std::ffi::OsStr::new(launcher::INTERRUPTED_SAVE))
     }
 
     fn open_data_folder(&mut self) {
@@ -3575,7 +3605,14 @@ impl LauncherApp {
             self.clear_card();
             return;
         }
-        if self.focus == Item::Play && self.pending_session.take().is_some() {
+        if self.focus == Item::Play
+            && let Some(pending) = self.pending_session.take()
+        {
+            // The crashed game's copy goes with the offer; a dropped file is
+            // the player's own and stays.
+            if Self::is_crash_copy(&pending) && crate::platform::get().is_none() {
+                let _ = std::fs::remove_file(&pending);
+            }
             self.status = Some(vec![(
                 "Session forgotten: Play starts at the title screen.".into(),
                 DIM,
@@ -4481,7 +4518,13 @@ impl LauncherApp {
         }
         match self.focus {
             Item::Play => {
-                if let (Some(_), Some(session)) = (&self.disc, &self.pending_session) {
+                if let (Some(_), Some(session)) = (&self.disc, &self.pending_session)
+                    && Self::is_crash_copy(session)
+                {
+                    "Continue the game that stopped, from a copy taken shortly before. A fight \
+                     or a scene in progress starts again from before it. Delete forgets it."
+                        .into()
+                } else if let (Some(_), Some(session)) = (&self.disc, &self.pending_session) {
                     format!(
                         "Continue the session saved in {}, past the title screen. \
                          Delete forgets it.",

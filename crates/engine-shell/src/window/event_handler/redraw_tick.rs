@@ -43,6 +43,7 @@ impl PlayWindowApp {
         }
         self.poll_pack_watch();
         self.platform_frame();
+        self.desktop_frame();
         self.poll_gamepad();
         self.run_sim_ticks(ticks);
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
