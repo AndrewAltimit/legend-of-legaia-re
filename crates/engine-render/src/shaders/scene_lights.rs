@@ -111,6 +111,11 @@ fn taa_texel_jitter() -> vec2<f32> {
     return sl.taa_jitter.xy;
 }
 
+// The battle ground diagnostic (`Renderer::set_ground_diag`): 0 none.
+fn ground_diag_mode() -> u32 {
+    return u32(sl.taa_jitter.z);
+}
+
 // The mood's (ambient rgb, emissive gain) for `dyn_light`.
 fn mood_ambient() -> vec4<f32> {
     return sl.ambient;
@@ -298,5 +303,10 @@ fn dither_cut_depth() -> f32 {
 // Temporal jitter stub: the single-mesh pipelines are never jittered.
 fn taa_texel_jitter() -> vec2<f32> {
     return vec2<f32>(0.0);
+}
+
+// Ground diagnostic stub: the single-mesh pipelines draw no battle ground.
+fn ground_diag_mode() -> u32 {
+    return 0u;
 }
 "#;

@@ -72,7 +72,7 @@ pub(crate) fn ground_guard_mode() -> u32 {
 /// [`ground_guard_mode`] where the source declares it, every other source
 /// untouched.
 pub(crate) fn platform_source(source: String) -> String {
-    with_ground_guard(source, ground_guard_mode())
+    platform_positions(with_ground_guard(source, ground_guard_mode()))
 }
 
 /// `source` with its ground guard (if it declares one) built in `mode`.
@@ -85,6 +85,54 @@ pub(crate) fn with_ground_guard(source: String, mode: u32) -> String {
         &format!("const GROUND_GUARD: u32 = {mode}u;"),
         1,
     )
+}
+
+/// Whether the depth-tested vertex stages compile their clip position
+/// `@invariant` ([`invariant_positions`]): on an Android build made with
+/// `LEGAIA_DIAG_INVARIANT` set (a diagnostic APK) only.
+///
+/// Several pipelines draw one vertex through one `vs_main` - the opaque
+/// pass, the four blend modes (`GreaterEqual` against the opaque pass's
+/// depth), the SSAO pre-pass - and only an invariant position promises the
+/// same bits from each. A mobile compiler builds every pipeline on its own
+/// and may contract or reassociate the projection differently in each. On
+/// the desktop drivers the decoration is not free: it moves a handful of
+/// pixels a frame by one step (a vertex's snap or an interpolated colour
+/// rounding the other way), so the desktop and browser pictures keep the
+/// undecorated build.
+pub(crate) const INVARIANT_POSITIONS: bool =
+    cfg!(target_os = "android") && option_env!("LEGAIA_DIAG_INVARIANT").is_some();
+
+/// The clip-position outputs the depth-tested vertex stages declare: the
+/// `VsOut` field of the mesh, line, glow, overlay and text shaders and the
+/// shadow map's bare return.
+const POSITION_OUTPUTS: [(&str, &str); 2] = [
+    (
+        "@builtin(position) clip_pos: vec4<f32>,",
+        "@builtin(position) @invariant clip_pos: vec4<f32>,",
+    ),
+    (
+        "-> @builtin(position) vec4<f32> {",
+        "-> @builtin(position) @invariant vec4<f32> {",
+    ),
+];
+
+/// `src` with every clip-position output of [`POSITION_OUTPUTS`] marked
+/// `@invariant`. The `VsOut` struct is also the fragment entry's input, so
+/// both stages carry the attribute, as WGSL asks.
+pub(crate) fn invariant_positions(src: &str) -> String {
+    POSITION_OUTPUTS
+        .iter()
+        .fold(src.to_string(), |s, (from, to)| s.replace(from, to))
+}
+
+/// [`invariant_positions`] where [`INVARIANT_POSITIONS`] holds, else `src`.
+pub(crate) fn platform_positions(src: String) -> String {
+    if INVARIANT_POSITIONS {
+        invariant_positions(&src)
+    } else {
+        src
+    }
 }
 
 /// Prepend [`PSX_DITHER_WGSL`] (and the stub `scene_point_gain`) to a
@@ -107,4 +155,64 @@ pub(crate) fn compose_scene_lit_shader(base: &str) -> String {
     format!(
         "{PSX_DITHER_WGSL}\n{PSX_BLEND_WGSL}\n{OVERWORLD_CURVE_WGSL}\n{PRIM_NEAR_WGSL}\n{PSX_INTERP_WGSL}\n{EFFECT_CLIP_WGSL}\n{SCENE_LIGHTS_REAL_WGSL}\n{base}"
     )
+}
+
+#[cfg(test)]
+mod invariant_position_tests {
+    use super::*;
+
+    /// Every depth-tested vertex stage, as its pipeline composes it, with
+    /// the number of clip-position outputs it declares.
+    fn depth_tested_sources() -> Vec<(&'static str, String, usize)> {
+        vec![
+            (
+                "scene vram mesh",
+                compose_scene_lit_shader(VRAM_MESH_SHADER_SRC),
+                1,
+            ),
+            (
+                "scene colour mesh",
+                compose_scene_lit_shader(COLOR_MESH_SHADER_SRC),
+                1,
+            ),
+            ("vram mesh", compose_psx_shader(VRAM_MESH_SHADER_SRC), 1),
+            ("mesh", compose_psx_shader(MESH_SHADER_SRC), 1),
+            (
+                "textured mesh",
+                compose_psx_shader(TEXTURED_MESH_SHADER_SRC),
+                1,
+            ),
+            ("lines", LINES_SHADER_SRC.to_string(), 1),
+            ("glow", GLOW_SHADER_SRC.to_string(), 1),
+            ("shadow map", SHADOW_MESH_SHADER_SRC.to_string(), 1),
+            ("text", text_shader_src(), 1),
+            ("screen overlay", screen_overlay_shader_src(), 1),
+        ]
+    }
+
+    #[test]
+    fn every_depth_tested_position_is_marked_and_validates() {
+        use wgpu::naga;
+        for (label, src, outputs) in depth_tested_sources() {
+            let marked = invariant_positions(&src);
+            assert_eq!(marked.matches("@invariant").count(), outputs, "{label}");
+            let module = naga::front::wgsl::parse_str(&marked).unwrap_or_else(|e| {
+                panic!("{label} failed to parse: {}", e.emit_to_string(&marked))
+            });
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .unwrap_or_else(|e| panic!("{label} failed to validate: {e:?}"));
+        }
+    }
+
+    /// The desktop and browser builds compile the sources as written.
+    #[test]
+    fn only_the_android_build_marks_positions() {
+        assert_eq!(INVARIANT_POSITIONS, cfg!(target_os = "android"));
+        let src = compose_scene_lit_shader(VRAM_MESH_SHADER_SRC);
+        assert_eq!(platform_positions(src.clone()) == src, !INVARIANT_POSITIONS);
+    }
 }

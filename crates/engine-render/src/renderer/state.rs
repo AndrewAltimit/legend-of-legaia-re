@@ -229,6 +229,8 @@ pub struct Renderer {
     pub(super) draw_dither: std::cell::Cell<bool>,
     /// The frame's dither cut ([`Self::set_dither_cut`]).
     pub(super) dither_cut: std::cell::Cell<Option<(u32, f32)>>,
+    /// The battle ground diagnostic (`Renderer::set_ground_diag`).
+    pub(super) ground_diag: std::cell::Cell<u32>,
     /// Retail's 5-bit texture modulation on the 2D overlay
     /// ([`Self::set_ui_psx_tint`]). Default `true`.
     pub(super) ui_psx_tint: std::cell::Cell<bool>,
@@ -515,6 +517,14 @@ impl Renderer {
     /// [`Self::set_draw_dither`] alone.
     pub fn set_dither_cut(&self, cut: Option<(u32, f32)>) {
         self.dither_cut.set(cut);
+    }
+
+    /// A diagnostic on the battle ground grid's fragments (the CLUT `0x77C0`
+    /// page `0x0D` tile): `0` none (the default), `1` no view-depth cue, `2`
+    /// one texel of the tile for every fragment, `3` both (a flat floor). A
+    /// host's diagnostic build cycles it; nothing else sets it.
+    pub fn set_ground_diag(&self, mode: u32) {
+        self.ground_diag.set(mode);
     }
 
     /// Read current PSX-mode flag.

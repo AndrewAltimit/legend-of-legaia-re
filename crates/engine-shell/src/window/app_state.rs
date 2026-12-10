@@ -975,6 +975,9 @@ pub(super) struct PlayWindowApp {
     /// The cells the uploaded ground grid draws (`battle_ground_grid::cell_mask`
     /// under PSX mode; empty = every cell), re-derived each frame.
     pub(super) battle_ground_mask: Vec<bool>,
+    /// The battle ground diagnostic cycle's current mode (`0` = none; see
+    /// `cycle_battle_ground_diag`).
+    pub(super) battle_ground_diag: u32,
     /// The ground grid last uploaded (`build_battle_ground_grid` at
     /// `battle_ground_rgbc`), whose full index list a cell-mask change
     /// re-indexes (`Renderer::reindex_vram_mesh`) instead of rebuilding.

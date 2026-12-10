@@ -1142,6 +1142,13 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     } else {
         sample_uv = fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy);
     }
+    // The battle ground diagnostic (`Renderer::set_ground_diag`): bit 1 takes
+    // one texel of the tile for every ground fragment, bit 0 drops its cue.
+    let ground_diag = select(0u, ground_diag_mode(), is_battle_ground(cba, tsb));
+    if (ground_diag & 2u) != 0u {
+        sample_uv = vec2<f32>(208.5);
+        tin.uv_affine = sample_uv;
+    }
     let texel = sample_prim_texel(
         sample_uv,
         tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
@@ -1210,6 +1217,9 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     var ir0 = u.depth_cue.a;
     if !palette_on {
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, cue_frag_w);
+        if (ground_diag & 1u) != 0u {
+            ir0 = 0.0;
+        }
     }
     let cue_first = !palette_on && ir0 > 0.0;
     if cue_first && !cue_at_vertex() {

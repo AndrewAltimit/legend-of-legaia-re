@@ -116,6 +116,8 @@ impl Renderer {
         if let Some(f) = self.temporal_frame.get() {
             u.taa_jitter = [f.jitter_px[0], f.jitter_px[1], 0.0, 0.0];
         }
+        // The battle ground diagnostic (`set_ground_diag`, zero = none).
+        u.taa_jitter[2] = self.ground_diag.get() as f32;
         // Camera-occlusion fade focus: project the host-staged player clip
         // position to framebuffer pixels + view depth, carrying the host's
         // eased fade strength in `.w`. The zeroed default (strength 0) is

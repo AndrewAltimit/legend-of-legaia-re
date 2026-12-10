@@ -177,6 +177,7 @@ impl PlayWindowApp {
         if self.session.host.world.mode != SceneMode::Battle {
             return;
         }
+        self.cycle_battle_ground_diag();
         let base = self.session.host.world.battle_ambient_base();
         self.battle_ground_cue_far = Some(
             grid::grid_far_colour(base, self.battle_stage_outdoor).map(|c| f32::from(c) / 255.0),
@@ -243,6 +244,44 @@ impl PlayWindowApp {
         }
     }
 
+    /// The battle ground diagnostic cycle, for a diagnostic build only (an
+    /// Android APK made with `LEGAIA_DIAG_GROUND_CYCLE` set, or any host run
+    /// with it in the environment, where a test's number holds that test):
+    /// every [`GROUND_DIAG_SECS`] seconds of a
+    /// battle the ground grid steps to the next test, named on the notice
+    /// line, so one recording of a battle shows each test in turn. Off, it
+    /// does nothing and the renderer's diagnostic stays `0`.
+    pub(in crate::window) fn cycle_battle_ground_diag(&mut self) {
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        if option_env!("LEGAIA_DIAG_GROUND_CYCLE").is_none()
+            && std::env::var_os("LEGAIA_DIAG_GROUND_CYCLE").is_none()
+        {
+            return;
+        }
+        let secs = START
+            .get_or_init(std::time::Instant::now)
+            .elapsed()
+            .as_secs();
+        // A number in the environment holds that one test.
+        let held = std::env::var("LEGAIA_DIAG_GROUND_CYCLE")
+            .ok()
+            .and_then(|v| v.parse::<u32>().ok())
+            .filter(|&m| (m as usize) < GROUND_DIAG_TESTS.len());
+        let mode =
+            held.unwrap_or(((secs / GROUND_DIAG_SECS) % GROUND_DIAG_TESTS.len() as u64) as u32);
+        self.battle_ground_diag = mode;
+        if let Some(r) = self.win.renderer.as_ref() {
+            // Modes 1-3 are the shader's (cue off, one texel, both); mode 4
+            // is the draw's own depth (`push_actors`), shaded as normal.
+            r.set_ground_diag(if mode == 4 { 0 } else { mode });
+        }
+        let left = GROUND_DIAG_SECS - secs % GROUND_DIAG_SECS;
+        self.show_notice(format!(
+            "Ground test {mode}: {} ({left})",
+            GROUND_DIAG_TESTS[mode as usize]
+        ));
+    }
+
     /// Residency guard: while a battle texture is expected to be GPU-resident,
     /// verify no other path re-uploaded VRAM over it this frame. The
     /// white-speckle party bug (a background CLUT animator re-uploading the
@@ -281,3 +320,18 @@ impl PlayWindowApp {
         }
     }
 }
+
+/// How long each battle ground diagnostic runs (`cycle_battle_ground_diag`).
+const GROUND_DIAG_SECS: u64 = 6;
+
+/// The battle ground diagnostic's tests in cycle order: the normal floor,
+/// then the floor without its distance fade, with one texel of its tile
+/// everywhere (fade kept), as one flat colour (no texture, no fade: any
+/// pattern left is coverage), and at its own depth instead of the far bucket.
+const GROUND_DIAG_TESTS: [&str; 5] = [
+    "normal",
+    "no distance fade",
+    "one texel, fade kept",
+    "flat floor (no texture, no fade)",
+    "floor at real depth",
+];
