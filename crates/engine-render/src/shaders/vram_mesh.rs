@@ -105,6 +105,9 @@ struct VsOut {
     // How many of `quad_x` / `quad_y` are the primitive's own corners: 3 or 4
     // on the native target, 0 when the vertex names no single primitive.
     @location(11) @interpolate(flat) prim_n: u32,
+    // The packet colour once more, from the provoking vertex: the battle
+    // ground's under the ground colour workaround (`GROUND_FLAT_COLOUR`).
+    @location(12) @interpolate(flat) prim_color_flat: vec3<f32>,
 };
 
 // `z = a * w + b` of `m`'s depth row over its `w` row, read the way
@@ -381,6 +384,7 @@ fn vs_main(
             apply_grade(out.prim_color, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(position),
         );
     }
+    out.prim_color_flat = out.prim_color;
     out.prim_bary = prim_corner_weight(position, prim_c0, prim_c1, prim_c2, prim_c3);
     out.quad_u = vec4<f32>(-1.0);
     if u.psx_params.z >= 1.5 {
@@ -1036,6 +1040,15 @@ fn is_battle_ground(cba: u32, tsb: u32) -> bool {
 // linearly in screen space.
 const AFFINE_EMULATION: u32 = 0u;
 
+// The ground colour workaround, switched with the affine emulation
+// (`shaders::with_affine_emulation`): the battle ground's packet colour is
+// one word over the whole grid, and on the Adreno 830 every interpolation of
+// it - screen-linear or perspective - shades the grid's large triangles in
+// dark wedges fanning to the vanishing point, so the clean frame takes it
+// flat. A PSX frame cues the corners (`cue_at_vertex`) and keeps it
+// interpolated.
+const GROUND_FLAT_COLOUR: bool = false;
+
 fn affine_inputs(in: VsOut) -> VsOut {
     if AFFINE_EMULATION == 0u {
         return in;
@@ -1138,10 +1151,17 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // In palette mode the packet colour is the gold collapse of the authored
     // word (retail grades the loaded TMD colour words alongside the CLUTs;
     // runtime-emitted neutral words stay neutral).
-    var prim = in.prim_color;
+    // The ground colour workaround (`GROUND_FLAT_COLOUR`): the battle
+    // ground's one packet colour from the provoking vertex, where the clean
+    // frame does not cue its corners.
+    var prim_in = in.prim_color;
+    if GROUND_FLAT_COLOUR && is_battle_ground(cba, tsb) && !cue_at_vertex() {
+        prim_in = in.prim_color_flat;
+    }
+    var prim = prim_in;
     if in.prim_n >= 3u {
         prim = prim_colour(
-            in.prim_color, prim_dx, prim_dy, in.quad_x, in.quad_y, in.prim_n,
+            prim_in, prim_dx, prim_dy, in.quad_x, in.quad_y, in.prim_n,
             in.clip_pos.xy,
             prim_colour_rule(
                 u.psx_params.z,
@@ -1150,7 +1170,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
         );
     } else {
         prim = psx_packet_colour(
-            pcsx_span_colour(in.prim_color, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x),
+            pcsx_span_colour(prim_in, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x),
             u.psx_params.z,
         );
     }

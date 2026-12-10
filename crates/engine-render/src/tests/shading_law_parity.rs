@@ -77,6 +77,7 @@ fn affine_emulation_builds_validate() {
         assert!(src.contains("const AFFINE_EMULATION: u32 = 1u;"));
         assert!(!src.contains("@interpolate(linear) uv_affine"));
         assert_eq!(src.matches("let in = affine_inputs(in_raw);").count(), 2);
+        assert!(src.contains("const GROUND_FLAT_COLOUR: bool = true;"));
         let module = parse_wgsl(&src);
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),

@@ -93,7 +93,8 @@ const AFFINE_ENTRIES: [(&str, &str); 3] = [
 ];
 
 /// `source` with its affine emulation (if it declares one) built in `mode`:
-/// the switch set and the three varyings left to perspective interpolation.
+/// the switch set, the three varyings left to perspective interpolation,
+/// and the battle ground's flat packet colour (`GROUND_FLAT_COLOUR`) on.
 pub(crate) fn with_affine_emulation(source: String, mode: u32) -> String {
     if mode == 0 || !source.contains(AFFINE_EMULATION_DECL) {
         return source;
@@ -106,6 +107,11 @@ pub(crate) fn with_affine_emulation(source: String, mode: u32) -> String {
     for v in AFFINE_VARYINGS {
         out = out.replace(v, &v.replace(" @interpolate(linear)", ""));
     }
+    out = out.replacen(
+        "const GROUND_FLAT_COLOUR: bool = false;",
+        "const GROUND_FLAT_COLOUR: bool = true;",
+        1,
+    );
     for (from, to) in AFFINE_ENTRIES {
         out = out.replace(from, to);
     }

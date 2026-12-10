@@ -3405,6 +3405,14 @@ rasteriser does not divide by `1/w`.
   made). On the desktop the emulated build draws the same picture to within
   a handful of pixels a frame; the desktop and browser builds compile the
   source as written.
+- **Android, the battle ground's colour:** on the same GPU every
+  interpolation of the ground grid's packet colour, screen-linear or
+  perspective, shades the grid's large triangles in dark wedges that fan to
+  the vanishing point and slide with the camera, though every corner carries
+  the one word. The clean frame there takes the ground's colour from the
+  provoking vertex (`GROUND_FLAT_COLOUR`, a flat `prim_color_flat`
+  varying); a PSX frame cues the corners one by one and keeps it
+  interpolated.
 - Texture page (`tsb`) and CLUT base address (`cba`) stay
   `@interpolate(flat)`: they are per-primitive in retail.
 
