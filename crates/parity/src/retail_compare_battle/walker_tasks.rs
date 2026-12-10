@@ -213,6 +213,9 @@ pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[
             gap.signum() == task.inc[k].signum() && gap.abs() <= t * task.inc[k].abs()
         })
     };
+    // The tasks the chain walked back across, newest first, each with the
+    // vsyncs it walked and the divisors it was armed on.
+    let mut chain: Vec<(Task, i32, (i32, i32))> = Vec::new();
     let mut consumed = 0;
     while consumed < steps.len() {
         // The vsyncs the display lag still walks back.
@@ -220,7 +223,7 @@ pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[
         // Every predecessor and the vsyncs `task` walked since it set out
         // from where that predecessor left the angles: one pass, or a stale
         // pass after it that re-armed nothing (the `0x2A` terminator).
-        let mut found: Vec<(i32, &Task, [Option<i32>; 9])> = Vec::new();
+        let mut found: Vec<Found> = Vec::new();
         for t in 1..=MAX_WALK {
             let b0 = before(&task, &pose, t);
             for &prior in &dead {
@@ -242,7 +245,7 @@ pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[
                         *w = w.or(Some(task.end[k] - task.inc[k]));
                     }
                 }
-                found.push((t, prior, b));
+                found.push((t, prior, b, d));
             }
         }
         // A task that landed its angles meets its predecessor at any walk
@@ -267,7 +270,7 @@ pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[
         // Several tasks: the one the same arm armed (a shared divisor).
         if found.iter().any(|f| f.1 != found[0].1) {
             let older = steps.get(consumed + 1).copied().unwrap_or(steps[consumed]);
-            found.retain(|(_, prior, b)| {
+            found.retain(|(_, prior, b, _)| {
                 let (Some(own), Some(theirs)) =
                     (task.divisors(b), prior.divisors(&before(prior, b, older)))
                 else {
@@ -276,7 +279,7 @@ pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[
                 theirs.0.max(own.0) <= theirs.1.min(own.1)
             });
         }
-        let Some(&(t, prior, b)) = found.first() else {
+        let Some(&(t, prior, b, d)) = found.first() else {
             // The oldest pass back with its predecessor gone: its own arcs.
             return (consumed + 1 == steps.len()).then(|| before(&task, &pose, rest));
         };
@@ -316,10 +319,101 @@ pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[
             return None;
         }
         consumed += passes;
+        chain.push((task, t, d));
         pose = b;
         task = *prior;
     }
+    for k in 3..9 {
+        if pose[k].is_none() {
+            pose[k] = pinned_word(k, word(EYE_WORDS[k - 3]), &chain, &task);
+        }
+    }
     Some(pose)
+}
+
+/// A predecessor the chain may step back to: the vsyncs the task walked,
+/// the predecessor, the pose it set out from, the divisors it was armed on.
+type Found<'a> = (i32, &'a Task, [Option<i32>; 9], (i32, i32));
+
+/// The eye and focus words' addresses, in the table's order.
+const EYE_WORDS: [u32; 6] = [
+    0x8008_40B8,
+    0x8008_40BC,
+    0x8008_40C0,
+    0x8008_9118,
+    0x8008_911C,
+    0x8008_9120,
+];
+
+/// Whether the builder arms increment `inc` toward `end` from `from` on a
+/// divisor in `d`: `ceil(|gap| / d)` signed by the gap, over the halfwords
+/// (`lh` / `subu` / `divu`, `0x801D8438..0x801D8474`).
+fn arms(inc: i32, end: i32, from: i32, d: (i32, i32)) -> bool {
+    let gap = i32::from(end as i16) - i32::from(from as i16);
+    if inc == 0 || gap == 0 {
+        return inc == gap;
+    }
+    if inc.signum() != gap.signum() {
+        return false;
+    }
+    let (g, i) = (gap.abs(), inc.abs());
+    (d.0..=d.1.min(0x100)).any(|d| (g + d - 1) / d == i)
+}
+
+/// The walker's step of an eye or focus word: `increment * vsyncs` on, and
+/// onto the endpoint once it passes it (`0x8002156C..0x80021664`).
+fn walks(inc: i32, end: i32, from: i32, t: i32) -> i32 {
+    let to = from + inc * t;
+    if inc != 0 && (end - to).signum() == -inc.signum() {
+        end
+    } else {
+        to
+    }
+}
+
+/// An eye or focus word the chain could not name (a pass landed it on its
+/// endpoint), where the tasks' own arms pin it: the one displayed value from
+/// which every chained task, armed on the builder's rule ([`arms`]) and
+/// walked its vsyncs ([`walks`]), leaves the RAM's `ram`, and from which the
+/// oldest task (`oldest`, whose walk ended on the displayed pass) could have
+/// set out on some walk of at most [`MAX_WALK`]. `None` where several values
+/// (or none) fit: the word then stays on the ease laws' walk back.
+///
+/// `battle_jou_nova_v3_scythe_wind_mid_cast`'s TR z: the tasks carry `-1`,
+/// `-8`, `-17` toward `2816`, `2764`, `2713` (arm 3's `0x700 - cd`
+/// prescaled), and `2849` is the one value the three allow; its focus words
+/// (`-1`, `-1`, `0`) stay open, `1..=4` off their endpoints.
+fn pinned_word(
+    k: usize,
+    ram: i32,
+    chain: &[(Task, i32, (i32, i32))],
+    oldest: &Task,
+) -> Option<i32> {
+    if chain.is_empty() {
+        return None;
+    }
+    let d = chain
+        .iter()
+        .fold((1, i32::MAX), |r, c| (r.0.max(c.2.0), r.1.min(c.2.1)));
+    let fits = |x: i32| {
+        let mut v = x;
+        for (task, t, d) in chain.iter().rev() {
+            if !arms(task.inc[k], task.end[k], v, *d) {
+                return false;
+            }
+            v = walks(task.inc[k], task.end[k], v, *t);
+        }
+        if v != ram {
+            return false;
+        }
+        let (inc, end) = (oldest.inc[k], oldest.end[k]);
+        x as i16 == end as i16
+            || d.0 > d.1
+            || (inc != 0 && (1..=MAX_WALK).any(|t| arms(inc, end, x - inc * t, d)))
+    };
+    let mut hits = (ram - 0x800..=ram + 0x800).filter(|&x| fits(x));
+    let x = hits.next()?;
+    hits.next().is_none().then_some(x)
 }
 
 /// [`displayed_raw_pose`] laid over `shown`, the pose the ease laws walked
@@ -345,4 +439,42 @@ pub(super) fn displayed_pose_over(
         set(&mut p.focus[k], raw[6 + k].map(|v| -v));
     }
     Some(p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn task(inc: i32, end: i32) -> Task {
+        let mut t = Task {
+            inc: [0; 9],
+            end: [0; 9],
+            arc: [0; 3],
+            marked: true,
+        };
+        t.inc[5] = inc;
+        t.end[5] = end;
+        t
+    }
+
+    /// `battle_jou_nova_v3_scythe_wind_mid_cast`'s TR z: three re-armed
+    /// tasks at step 4 leave one displayed value.
+    #[test]
+    fn the_tasks_arms_pin_a_landed_eye_word() {
+        let chain = [
+            (task(-1, 2816), 4, (0xC, 0xC)),
+            (task(-8, 2764), 4, (0xC, 0xC)),
+        ];
+        assert_eq!(pinned_word(5, 2816, &chain, &task(-17, 2713)), Some(2849));
+    }
+
+    /// A word the tasks walk at `-1` and `0` stays open.
+    #[test]
+    fn a_word_the_arms_leave_open_stays_unpinned() {
+        let chain = [
+            (task(0, -350), 4, (0xC, 0xC)),
+            (task(-1, -350), 4, (0xC, 0xC)),
+        ];
+        assert_eq!(pinned_word(5, -350, &chain, &task(-1, -350)), None);
+    }
 }
