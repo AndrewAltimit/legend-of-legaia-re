@@ -2945,3 +2945,11 @@ changes = [
   ["pixels/urudre2_dark_floor", 0.4236, 0.4002],
   ["states/urudre2_dark_floor/image", 0.999, 0.949],
 ]
+
+[[loosening]]
+file = "scripts/ci/film-strict-baseline.json"
+reason = "The film set is re-blessed on the wave's tree (identical frames 1500 -> 1636, mean exact .9876 -> .9921). s90 reads .9636 against the committed .9643 on the wave's base as well: three lanes built it with their own changes compiled out and read the same .9636, so the drift predates the wave's changes; no lane could tie it to a commit. gaza2_card_pre_neo_star_slash's worst moment moves by one thousandth with its exact score unchanged."
+changes = [
+  ["gaza2_card_pre_neo_star_slash__A6/worst", 0.161, 0.162],
+  ["s90/exact", 0.9643, 0.9636],
+]
