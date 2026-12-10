@@ -82,3 +82,11 @@ method = "correct"
 what = "The three super_queue_replace stills hold one frame of the same glide (the walker pass right after the 0x0C seed's arm, yaw 3205 walking to 4062, TR z 2867 to 4915), and the image child stands the displayed camera one pass back along the RAM's step table: TR z 2457 (2867 less two vsyncs of the table's 205). The frame on screen stands at about 2449, eight units nearer, and the stage, the floor grid and the bodies all sit a fraction of a pixel off with it."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=128,3031,0,960,2449,-15,0,-393,0,128,4062,0,1024,4915,-7,-0,-331,0': the seated pose with TR z 2449."
 evidence = "A sweep of the seated TR z on super_queue_replace_gala_back_punch reads exact .5991 / .7234 / .7839 / .8591 / .9357 / .9510 / .9547 / .9253 / .8845 / .8296 / .7196 at 2409 / 2425 / 2433 / 2441 / 2445 / 2447 / 2449 / 2451 / 2453 / 2457 / 2473, one basin; the seated yaw is on its optimum (3019 / 3027 / 3035 / 3043 read .3226 / .5092 / .4794 / .3359) and TR y 952 / 968 read lower. All three stills move together (.8296 -> .9547). No one-table walk from 2449 reaches the RAM's 2867 (ceil(2466 / 12) = 206 a vsync makes 2861 at step 2), so the frame on screen is not one walk of the RAM's table back; which pass it was is open."
+
+[[cause]]
+id = "backdrop-weight-zeroed-in-lag"
+kind = "unrecoverable"
+method = "correct"
+what = "zora_glare_petrify_post holds the backdrop pair's depth-cue weight (+0x78) at 0 with the latch ctx[+0x243] down, so the still draws the backdrop unpulled; the displayed frame, a display lag older, still drew it pulled toward black, about a third of a 5-bit step over the sky and the hills."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=192', three vsyncs of the latch-down ramp (retail-compare.py --images --filter =zora_glare_petrify_post)."
+evidence = "With the latch down FUN_80050120 takes step << 6 off the weight a pass and floors it at 0 (0x800506C8..0x800506F8), and raises the ambient base 2 a vsync (0x80050724..0x80050758); a weight on the floor leaves no count of the passes since it got there, and the ambient base (103) dates the latch's fall only given the weight it fell from, which the RAM no longer holds. A sweep of the seat reads 0 .5675, 64 .6299, 128 .7600, 192 .9612, 256 .7462, 384 .5314: one basin at three vsyncs."
