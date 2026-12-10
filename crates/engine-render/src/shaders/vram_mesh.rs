@@ -379,6 +379,7 @@ fn vs_main(
         flat_b,
         u.flags.w,
     );
+    let diag_after_overworld = out.prim_color;
     if cue_at_vertex() && !raised_cue_skipped(cba_tsb_in.y) {
         out.prim_color = psx_cue_colour_gte(
             apply_grade(out.prim_color, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(position),
@@ -396,6 +397,20 @@ fn vs_main(
     if (vs_diag & 128u) != 0u {
         out.prim_color_flat = vec3<f32>(192.0);
     }
+    // 512: the colour straight after the overworld cue, ahead of the vertex
+    // cue; 4096: the vertex stage's switches (red the vertex cue, green
+    // `flags.w > 0`, blue the raised-cue skip).
+    if (vs_diag & 512u) != 0u {
+        out.prim_color_flat = diag_after_overworld;
+    }
+    if (vs_diag & 4096u) != 0u {
+        out.prim_color_flat = vec3<f32>(
+            select(0.0, 255.0, cue_at_vertex()),
+            select(0.0, 255.0, u.flags.w > 0.0),
+            select(0.0, 255.0, raised_cue_skipped(cba_tsb_in.y)),
+        );
+    }
+    let diag_after_cue = out.prim_color;
     out.prim_bary = prim_corner_weight(position, prim_c0, prim_c1, prim_c2, prim_c3);
     out.quad_u = vec4<f32>(-1.0);
     if u.psx_params.z >= 1.5 {
@@ -416,6 +431,14 @@ fn vs_main(
         out.uv_affine = out.uv_affine * w;
         out.prim_color = out.prim_color * w;
         out.prim_bary = out.prim_bary * w;
+    }
+    // 1024: the colour after the vertex cue, written last; 2048: `192` times
+    // the clip `w`, the value the affine scaling makes of the colour.
+    if (vs_diag & 1024u) != 0u {
+        out.prim_color_flat = diag_after_cue;
+    }
+    if (vs_diag & 2048u) != 0u {
+        out.prim_color_flat = vec3<f32>(192.0 * out.clip_pos.w);
     }
     let p4 = vec4<f32>(position, 1.0);
     out.world_w = vec3<f32>(dot(u.model_r0, p4), dot(u.model_r1, p4), dot(u.model_r2, p4));
