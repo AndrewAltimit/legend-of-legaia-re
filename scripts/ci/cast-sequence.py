@@ -1764,6 +1764,13 @@ def opening_pass_wind(out: Path, cast: int) -> int:
     the angle at `95`. Taken off there too, the step-`3` and step-`4` capture
     films stood their horizon mist a pass round (`korb2_aluru_cannon` `.9523`
     against `.9958`).
+
+    A state saved before the pass can also show the turned counter on the recording's
+    first row and hold it `step + 1` rows: the row is the vsync the state was taken in,
+    ahead of the pass's own `step`. Its RAM holds the frame before (`gp+0x480` one
+    short), so the angle is wound on for the pass and the pass taken back off as above:
+    `kor_gaza_166_astral_wave` (step `4`, frame `268` in the RAM, `269` on five rows)
+    read `.9482` with the pass left on and `.9841` with it off.
     """
     try:
         with open(out / "retail" / "meta.csv", newline="") as f:
@@ -1775,9 +1782,13 @@ def opening_pass_wind(out: Path, cast: int) -> int:
         return 0
     step = rows[0][2]
     held = sum(1 for _, frame, _, _ in rows[: step + 1] if frame == rows[0][1])
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    # A state saved before the pass: the first row reads the turned counter a vsync ahead
+    # of the pass's own `step`, and `wound_state_backdrop_yaw` has wound the pass on.
+    if held == step + 1 and ram is not None and ram_u32(ram, 0x8007B798) + 1 == rows[0][1]:
+        return step >> 1
     if held != step:
         return 0
-    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is not None and ram_u32(ram, 0x8007B798) == rows[0][1] \
             and ram_u32(ram, 0x80009010) != rows[0][3]:
         return 0

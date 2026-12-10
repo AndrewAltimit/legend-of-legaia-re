@@ -1926,6 +1926,14 @@ stood their horizon mist a pass round: `korb2_aluru_cannon` read `.9523` where i
 `.9958`, `map02_high_gomboo_power_up` `.9727` where it reads `.9968`
 (`opening_pass_wind`). A harness seat.
 
+A state saved before the pass can also show the turned counter on the recording's first
+row and hold it `step + 1` rows: that row is the vsync the state was taken in, ahead of
+the pass's own `step`. Its RAM still holds the frame before (`gp+0x480` one short of the
+row's), so the angle is wound on for the pass and the pass taken back off, as above. Five
+enemy films open this way, and each stood its mist a pass round: `kor_gaza_166_astral_wave`
+`.9482` to `.9841`, `kor_ghost_knight_v_windhash` `.9625` to `.9943`,
+`nilboa_aluru_v2_aluru_cannon` `.9539` to `.985`.
+
 A recording with no RAM image at the cast begin has the angle wound on from the
 state's own RAM (`wound_state_backdrop_yaw`): `step >> 1` for every battle pass the
 main loop's frame counter `gp+0x480` (`0x8007B798`, the recording's `frame` column)
