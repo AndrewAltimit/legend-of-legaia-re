@@ -163,9 +163,10 @@ impl PlayWindowApp {
     }
 
     /// The desktop's share of the above, for a game the launcher started:
-    /// the same recent copy, held where the panic hook writes it
-    /// (`launcher::write_crash_copy`), so a crash loses at most the last
-    /// [`SNAPSHOT_EVERY`] of play. A game started any other way keeps none.
+    /// the same recent copy, written to disk as it changes and held where
+    /// the panic hook writes it (`launcher::publish_crash_copy`), so a crash
+    /// loses at most the last [`SNAPSHOT_EVERY`] of play. A game started any
+    /// other way keeps none.
     pub(in crate::window) fn desktop_frame(&mut self) {
         if crate::platform::get().is_some() || !self.from_launcher {
             return;

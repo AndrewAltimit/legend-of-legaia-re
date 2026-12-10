@@ -1782,22 +1782,42 @@ pub const GAME_LOG: &str = "legaia-engine-game.log";
 /// (`window::mobile`). Gone once the player leaves the game by choice.
 pub const INTERRUPTED_SAVE: &str = "interrupted.lgsf";
 /// A desktop game the launcher started keeps the same recent copy of itself
-/// a phone keeps (`window::mobile`), here: a panic on any of its threads
-/// writes it to [`INTERRUPTED_SAVE`] ([`write_crash_copy`]) before the
-/// process ends, and the launcher offers to continue from it.
+/// a phone keeps (`window::mobile`), here: each new copy is written to
+/// [`INTERRUPTED_SAVE`] as it is taken ([`publish_crash_copy`]), so a crash
+/// that ends the process outright (a driver fault, a segfault) still leaves
+/// it, and a panic on any thread writes the copy held once more before the
+/// process ends ([`write_crash_copy`]). The launcher offers to continue it.
 static CRASH_COPY: std::sync::Mutex<Option<Vec<u8>>> = std::sync::Mutex::new(None);
 
-/// Hold `copy` as the game to write if this process panics (`None`: there is
-/// no game to keep, as at the title screen).
+/// Hold `copy` as the game to keep (`None`: there is no game to keep, as at
+/// the title screen) and, when it differs from the copy held, write it to
+/// [`INTERRUPTED_SAVE`] in the working directory (the launcher's data
+/// directory) whole or not at all.
 pub fn publish_crash_copy(copy: Option<Vec<u8>>) {
-    if let Ok(mut held) = CRASH_COPY.lock() {
-        *held = copy;
+    let Ok(mut held) = CRASH_COPY.lock() else {
+        return;
+    };
+    if *held == copy {
+        return;
     }
+    if let Some(bytes) = copy.as_deref()
+        && let Err(e) = store_interrupted(bytes)
+    {
+        log::warn!("could not keep the running game: {e}");
+    }
+    *held = copy;
 }
 
-/// From the panic hook: write the held copy to [`INTERRUPTED_SAVE`] in the
-/// working directory (the launcher's data directory). Never blocks: a copy
-/// being replaced on the panicking thread is skipped.
+/// Write `bytes` to [`INTERRUPTED_SAVE`] through a temporary file and a
+/// rename, so a crash mid-write leaves the previous copy.
+fn store_interrupted(bytes: &[u8]) -> std::io::Result<()> {
+    let tmp = format!("{INTERRUPTED_SAVE}.tmp");
+    std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, INTERRUPTED_SAVE))
+}
+
+/// From the panic hook: write the held copy to [`INTERRUPTED_SAVE`] again,
+/// in case the file was removed under it. Never blocks: a copy being
+/// replaced on the panicking thread is skipped.
 pub fn write_crash_copy() {
     let Ok(held) = CRASH_COPY.try_lock() else {
         return;
@@ -1805,8 +1825,7 @@ pub fn write_crash_copy() {
     let Some(bytes) = held.as_deref() else {
         return;
     };
-    let tmp = format!("{INTERRUPTED_SAVE}.tmp");
-    match std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, INTERRUPTED_SAVE)) {
+    match store_interrupted(bytes) {
         Ok(()) => eprintln!("kept the running game in {INTERRUPTED_SAVE}"),
         Err(e) => eprintln!("could not keep the running game: {e}"),
     }
