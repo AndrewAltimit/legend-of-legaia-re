@@ -217,17 +217,24 @@ impl World {
             ActionState::from_byte(state),
             Some(ActionState::SummonVerifyAlive | ActionState::SummonDone)
         );
+        let console_clock = self.toggles.battle_console_frame_cost
+            && self.toggles.battle_cd_timing != CdTiming::PcsxRedux;
+        // On the console clock the opening's census holds Mednafen's frames:
+        // the interpreter's run of the flash reads Mednafen's CPU word to a
+        // few hblanks, and the census's counts under it are retail's dispatcher
+        // counts once the state's place in `0x34` is read off the caster's
+        // clip (`WorldToggles::battle_summon_opening_census`).
+        let opening = state == ActionState::SummonFadeIn.as_byte()
+            || state == ActionState::SummonActorFreeze.as_byte();
+        let opening_priced = opening && console_clock && self.toggles.battle_summon_opening_census;
         let table_kept = (arm_step.is_some()
             && (!window_source
                 || state == ActionState::SummonSustain.as_byte()
                 || state == ActionState::SummonReturn.as_byte()))
-            || (!window_source && (summon_band || summon_tail))
-            || state == ActionState::SummonFadeIn.as_byte()
-            || state == ActionState::SummonActorFreeze.as_byte();
+            || (!window_source && (summon_band || summon_tail) && !opening_priced)
+            || (opening && !opening_priced);
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
-        let console_clock = self.toggles.battle_console_frame_cost
-            && self.toggles.battle_cd_timing != CdTiming::PcsxRedux;
         let mut diag = None;
         let mut grounded_diag = None;
         let mut leaf_terms = (-1i16, 0u16, 0i16);
@@ -4412,6 +4419,41 @@ mod tests {
                 "{state:#x}"
             );
         }
+    }
+
+    /// The summon opening's census opt-in prices `0x33` / `0x34` on the
+    /// census on the console clock alone: PCSX-Redux's timing keeps the
+    /// band's row, and the rest of the band keeps it on either.
+    #[test]
+    fn the_summon_opening_census_prices_the_opening_on_the_console_clock() {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        let work = |state: u8, timing: CdTiming, on: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.party.party_count = 3;
+            w.battle_ctx.action_state = state;
+            w.toggles.battle_cd_timing = timing;
+            w.toggles.battle_summon_opening_census = on;
+            w.note_linked_polys(3000);
+            w.push_frame_cost(None);
+            w.battle.frame_work
+        };
+        for state in [0x33u8, 0x34] {
+            assert_ne!(
+                work(state, CdTiming::Mednafen, true),
+                work(state, CdTiming::Mednafen, false),
+                "{state:#x}"
+            );
+            assert_eq!(
+                work(state, CdTiming::PcsxRedux, true),
+                work(state, CdTiming::PcsxRedux, false),
+                "{state:#x}"
+            );
+        }
+        assert_eq!(
+            work(0x35, CdTiming::Mednafen, true),
+            work(0x35, CdTiming::Mednafen, false)
+        );
     }
 
     /// A capture-band module's line loads a priced frame at its work over the

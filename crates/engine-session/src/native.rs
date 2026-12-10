@@ -475,6 +475,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_CONSOLE_TWIN",
             &mut toggles.battle_console_twin_cost,
         ),
+        // The summon opening's states priced on the census on the console
+        // clock (`WorldToggles::battle_summon_opening_census`).
+        (
+            "LEGAIA_BATTLE_SUMMON_OPENING_CENSUS",
+            &mut toggles.battle_summon_opening_census,
+        ),
         (
             "LEGAIA_FIELD_COST_PLACED_WALK",
             &mut toggles.field_cost_placed_walk,
