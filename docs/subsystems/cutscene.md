@@ -1189,7 +1189,7 @@ rows in `card_held_box`): the record waits as retail's does. Pinned by
 `dream`, `jouine`, `noaru`, `uru`, `urudre2`) set a press of `120` to `300` frames and hold
 their records for it.
 
-Four rules follow from the card being the pager's box:
+Five rules follow from the card being the pager's box:
 
 - **Any context parks on it.** The runner parks every engaged context on its text, so a helper
   record's card holds that record exactly as the modal timeline's does. `uru` `P2[36]`, Tieg's
@@ -1200,6 +1200,12 @@ Four rules follow from the card being the pager's box:
 - **A card's lines load into the box the record left up.** A `0x24` box just before a card
   (`dream` P2[2] and P2[4]) hands the card its rows, as it would any next line, and is not drawn
   on under it.
+- **A card's box takes the format the record writes ahead of its lines.** The VM runs the ops
+  between the press and the first line before the runner parks on it, so a `4C E0` there formats
+  the card's box. `noaru` `P2[31]`'s "Songi" card sets `4C E0 00`, the instant-page latch:
+  retail's pager enters the line whole and waits its `120` press from the next frame (states `2`,
+  then `0x19` for `120` vsyncs). The card install applies each such `4C E0`
+  (`World::write_dialog_window_format`).
 - **The press closes the card** unless the page ends on a `0x24` continuation (`map01`'s card,
   whose rows the blank card scrolls out), and an ordinary line that loads into the box replaces
   it. The engine draws a card as an overlay and the play hosts give the field a neutral pad while

@@ -111,24 +111,31 @@ stays short: an older correction leaves it and keeps its row in the
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| What parts the long cutscenes from retail's clock? | open (measured) | Of `63` filmed beats `53` end within `4` vsyncs of retail. Where the rest part, most of the lag comes at a few ops: `noaru` `P2[31]` gains `95` vsyncs at one op, and `uru`'s three spawns run a frame early because retail's spawner stands last on the actor list. Grade `capture`, `disassembly` for the list. | The op at each jump, read in the disassembly and against the film's frame cost ([write-up](#the-cutscene-films-that-end-off-retail)). |
+| What parts the long cutscenes from retail's clock? | open (measured) | Of `63` filmed beats `54` end within `4` vsyncs of retail. The jumps the list read as ops were frame cost: `noaru` `P2[31]`'s shattering tree and `bubu2` `P2[2]`'s tinted bodies, both priced now, and one title card's box format. What is left is `uru`'s spawns and side-band load and a frame a box on `noaru`. Grade `disassembly` + `capture`. | `uru` `P2[32]`'s side-band request, and the box frame ([write-up](#the-cutscene-films-that-end-off-retail)). |
 
 ### The cutscene films that end off retail
 
 **Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead.
 
-| Film | Last op | Where the lag jumps |
+| Film | Last op | Where the lag moves |
 |---|---|---|
-| `noaru` `P2[31]` | `-84` | `+0x70B` (`+4` to `+20`), `+0xB5D` (`+20` to `-10`), `+0xC00` (`-10` to `-105`) |
-| `bubu2` `P2[2]` | `-45` | steps of `14` to `33` at `+0x8CB`, `+0xBC5`, `+0xE25`, `+0x110F` (back by `32`) and `+0x126D` |
-| `uru` `P2[32]`, `[30]`, `[34]` | `-31`, `-17`, `-5` | `[32]`: `+0xE9` (`-8`), `+0x2E0` (`-18`) |
+| `noaru` `P2[31]` | `+20` | `+2` at most text boxes from `+0xC1F` on |
+| `uru` `P2[32]`, `[30]`, `[34]` | `-30`, `-18`, `-8` | `[32]`: `+0xE9` (`-8`), `+0x2E0` (`-18`) |
 | `nilboa` `P2[11]`, `bylon` `P2[17]` | `-12`, `+12` | not read op by op |
 
-`uru`'s three records open a frame early for a known reason: their spawner is the last node of the actor list, so retail's walk passes the new record over until the next frame ([op `0x44`](../subsystems/script-vm.md#0x44-spawn_record)), and the port keeps no list order. That is one frame, not `31` vsyncs. Grade `capture`.
+Three of the old jumps were not ops. `noaru` `P2[31]`'s `95` vsyncs at `+0xC00` are the `WaitFrames 380` at `+0xB5D`: `94` frames on both sides, of `6` vsyncs on retail and `5` in the port. The frame draws Songi's tree through the shatter renderer and runs under a voiced line's CD polls; the model priced the shatter as a plain draw ([a shattering model](../subsystems/engine.md#the-derived-field-frame-cost-model)).
 
-The camera is a second measure: any of its eight words differs on `17.7%` of the films' vsyncs. On half of those the engine holds retail's whole pose within `12` vsyncs either side, which is the clock again (`ropeway` `P2[31]`, `2131` of its `2547`). Two films are not the clock's: `jouind` `P2[4]` is off on `1418` vsyncs and finds retail's pose on `6` of them, and `nilboa` `P2[20]` is off from the vsync the player is stood on its tile to the end, on every word, with its ops on time. Grade `capture`.
+`noaru` `P2[31]`'s `16` at `+0x70B` was a title card: the `4C E0 00` between the card's press and its line never ran, so the port typed a box retail loads whole. `bubu2` `P2[2]`'s steps were its frames at step `2` where retail's run `3`: its tinted models draw through the depth-cued leaves ([a tinted model's leaves](../subsystems/engine.md#the-derived-field-frame-cost-model)). Grade `disassembly` + `capture`.
 
-**Next step.** `noaru` `P2[31]` at `+0xC00`: what retail waits on there for `95` vsyncs that the port does not. Then `jouind` `P2[4]`'s shots from vsync `806` and `2052`, and for `nilboa` `P2[20]` whether the film's own placement of the player leaves retail on another camera region.
+`uru` `P2[32]`'s `18` at `+0x2E0` is a side-band load. The record stores request `0x806` at `+0x1D8` (op `36` sub `1`) and parks on its sub `2` gate at `+0x1E0`. Retail's slot walk stands at stage `0` for `20` vsyncs before its read and acknowledges `84` vsyncs after the store; the port's walk, which waits only behind the BGM slot, acknowledges in `66` ([the side-band slot's walk](../subsystems/audio.md#the-side-band-slots-walk)). Stage `0` waits on `FUN_8003DE7C(1)`, whose read-wait countdown `gp+0x91C` the port does not keep. Grade `capture`.
+
+`uru`'s three records also open a frame early: their spawner is the last node of the actor list, so retail's walk passes the new record over until the next frame ([op `0x44`](../subsystems/script-vm.md#0x44-spawn_record)), and the port keeps no list order. Grade `capture`.
+
+`noaru` `P2[31]`'s text boxes from `+0xC1F` on each close a frame later than retail's. The pager's rested calls holding a box's cadence (`WorldToggles::pager_rest_cadence`) take its last op from `+20` to `+14`. Grade `capture`.
+
+The camera is a second measure: any of its eight words differs on `16.3%` of the films' vsyncs. On half of those the engine holds retail's whole pose within `12` vsyncs either side, which is the clock again (`ropeway` `P2[31]`, `2131` of its `2547`). Two films are not the clock's: `jouind` `P2[4]` is off on `1418` vsyncs and finds retail's pose on `6` of them, and `nilboa` `P2[20]` is off from the vsync the player is stood on its tile to the end, on every word, with its ops on time. Grade `capture`.
+
+**Next step.** What holds `uru` `P2[32]`'s side-band walk at stage `0` for ten frames: the read-wait countdown `FUN_8003DE7C` keeps at `gp+0x91C`, read off a retail film around vsync `364`. Then `jouind` `P2[4]`'s shots from vsync `806` and `2052`, and for `nilboa` `P2[20]` whether the film's own placement of the player leaves retail on another camera region.
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
