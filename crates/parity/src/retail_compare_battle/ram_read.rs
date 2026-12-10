@@ -1399,6 +1399,14 @@ impl RetailBattle {
                 && PRE_SEED_STATES.contains(&action_state);
             // The re-armed framing's own walk back, and the pose on the oldest
             // pass's upper root where it has one (`displayed_cam_live_alt`).
+            // The return state re-arms case 7 or 8 on every held pass
+            // (`jal 0x801D5854` at `0x801E56C0`), and both build their table
+            // with the action shots' divisor (`li a3,0xc` at `0x801D67CC` /
+            // `0x801D6EF0`, `inc = ceil(gap / a3)` at `0x801D8464`), which
+            // the largest increment's own estimate can miss
+            // (`minigame_muscle_dome_retail_tornado_flame`: focus z gap `8` on
+            // `2` at step `3` reads `7`).
+            let shot_divisor = confirmed || action_state == camera_align::RETURN_STATE;
             let plain_walk = |steps: &[u8], alt: bool| {
                 let walk_arm = walk_arm_prior_end(ram, ctx);
                 let prior = walk_arm.unwrap_or_else(|| {
@@ -1420,7 +1428,7 @@ impl RetailBattle {
                     ram,
                     ctx,
                     steps,
-                    confirmed,
+                    shot_divisor,
                     prior,
                     shift,
                     walk_arm.is_some(),
@@ -1431,7 +1439,7 @@ impl RetailBattle {
                             ram,
                             ctx,
                             steps,
-                            confirmed,
+                            shot_divisor,
                             prior,
                             shift,
                             walk_arm.is_some(),
