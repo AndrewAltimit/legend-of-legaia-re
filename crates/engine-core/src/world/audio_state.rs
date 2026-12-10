@@ -890,7 +890,17 @@ impl World {
         // The poller is called once a game frame.
         let game_frame = self.clock.game_tick_fired || !self.clock.game_tick_live;
         let bgm = self.audio.bgm_swap.in_flight();
-        if self.audio.side_band_load.tick(vsyncs, bgm, game_frame) {
+        // Stages `0` and `1` wait on `FUN_8003DE7C(1)`: the battle
+        // pre-stage's read in flight holds them (`uru` `P2[32]`'s request
+        // at vsync `364` meets `PLAYER`'s `16`-sector head read, the stream
+        // queue word `gp+0x988` up for `18` vsyncs, and stands at stage `0`
+        // until it lands).
+        let busy = self.battle_prestage_reading();
+        if self
+            .audio
+            .side_band_load
+            .tick(vsyncs, bgm, busy, game_frame)
+        {
             // The walk's stage 10 re-arms the battle pre-stage
             // (`0x80024AB0..0x80024ACC`); a pair levelled with no walk does
             // not.

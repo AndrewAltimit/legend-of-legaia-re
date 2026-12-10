@@ -351,8 +351,17 @@ impl SideBandLoad {
     /// Advance `vsyncs`; `game_frame` says the tick carries a game frame's
     /// poller call. `bgm_in_flight` holds the walk where it stands, and the
     /// pass that finds the BGM slot settled is that slot's own stage 6.
-    /// Returns `true` on the tick the acknowledge lands.
-    pub fn tick(&mut self, vsyncs: u16, bgm_in_flight: bool, game_frame: bool) -> bool {
+    /// `drive_busy` is `FUN_8003DE7C(1)`'s answer: stages `0` and `1` wait
+    /// on it (the stage table at `0x800108E8`), so a data read already in
+    /// flight, such as the battle pre-stage's, holds the walk short of its
+    /// kick. Returns `true` on the tick the acknowledge lands.
+    pub fn tick(
+        &mut self,
+        vsyncs: u16,
+        bgm_in_flight: bool,
+        drive_busy: bool,
+        game_frame: bool,
+    ) -> bool {
         let Some(stage) = self.stage else {
             return false;
         };
@@ -373,6 +382,7 @@ impl SideBandLoad {
             };
         } else if let SideBandStage::Opening { passes } = stage
             && game_frame
+            && !(drive_busy && passes >= 2)
         {
             stage = if passes <= 1 {
                 SideBandStage::Reading {
@@ -682,7 +692,7 @@ mod tests {
                     next += frames[i.min(frames.len() - 1)];
                     i += 1;
                 }
-                if l.tick(1, false, frame) {
+                if l.tick(1, false, false, frame) {
                     return v;
                 }
             }
@@ -702,13 +712,40 @@ mod tests {
         let mut l = SideBandLoad::default();
         l.start();
         for _ in 0..40 {
-            assert!(!l.tick(1, true, true));
+            assert!(!l.tick(1, true, false, true));
         }
         // Every tick a frame: the settling pass, three to the kick, the
         // read, three to the acknowledge.
-        let n = (1..=100u16).find(|_| l.tick(1, false, true)).unwrap();
+        let n = (1..=100u16)
+            .find(|_| l.tick(1, false, false, true))
+            .unwrap();
         assert_eq!(n, 1 + 3 + SIDE_BAND_READ_VSYNCS + 2);
         assert!(!l.in_flight());
+    }
+
+    /// Stages `0` and `1` wait for the drive (`FUN_8003DE7C(1)`): a data
+    /// read in flight holds the walk short of its kick, and the kick's own
+    /// pass does not wait.
+    #[test]
+    fn the_side_band_walk_waits_out_a_read_in_flight() {
+        let mut l = SideBandLoad::default();
+        l.start();
+        for _ in 0..18 {
+            assert!(!l.tick(1, false, true, true));
+        }
+        let n = (1..=100u16)
+            .find(|_| l.tick(1, false, false, true))
+            .unwrap();
+        assert_eq!(n, 3 + SIDE_BAND_READ_VSYNCS + 2);
+        let mut l = SideBandLoad::default();
+        l.start();
+        assert!(!l.tick(1, false, false, true));
+        assert!(!l.tick(1, false, false, true));
+        assert!(
+            !l.tick(1, false, true, true),
+            "stage 2 kicks over a busy drive"
+        );
+        assert!(matches!(l.stage, Some(SideBandStage::Reading { .. })));
     }
 
     #[test]

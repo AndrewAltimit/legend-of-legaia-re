@@ -25,6 +25,8 @@
 --      LEGAIA_SHOT_EVERY  vsyncs between screenshots (`shot_<v>.raw` + `.meta`,
 --                         scripts/pcsx-redux/raw2png.py); 0 (the default) takes none.
 --      LEGAIA_SHOT_FROM / LEGAIA_SHOT_TO  the vsync window the shots cover.
+--      LEGAIA_WATCH       comma list of RAM words (hex addresses) to log
+--                         once a vsync as u32, into walk_film_watch.csv.
 --
 -- Outputs: walk_film.csv (one row a vsync), walk_film_actors.csv (one row per
 -- placement per vsync; its last four columns are the draw walk's inputs: the
@@ -172,6 +174,17 @@ local function music_cols()
         probe.read_u32(0x801F2734) or 0)
 end
 
+local WATCH = {}
+for tok in string.gmatch(probe.getenv("LEGAIA_WATCH", ""), "[^,]+") do
+    WATCH[#WATCH + 1] = tonumber(tok, 16)
+end
+local wfh = nil
+if #WATCH > 0 then
+    wfh = assert(io.open(probe.out_path("walk_film_watch.csv"), "w"))
+    local names = {}
+    for i, a in ipairs(WATCH) do names[i] = string.format("%08X", a) end
+    wfh:write("vsync," .. table.concat(names, ",") .. "\n")
+end
 local afh = assert(io.open(probe.out_path("walk_film_actors.csv"), "w"))
 afh:write("vsync,flat,x,y,z,heading,flags,model,saved,record,clip,clip_cursor,rate,depth,k52,kind,radius," ..
     "morph_env,morph_done,morph_w0,morph_w1,morph_w2,morph_w3,morph_w4\n")
@@ -278,6 +291,11 @@ probe.run({
         if SHOT_EVERY > 0 and el >= SHOT_FROM and el <= SHOT_TO and (el - SHOT_FROM) % SHOT_EVERY == 0 then
             screenshot(string.format("shot_%05d", el))
         end
+        if wfh then
+            local vals = {}
+            for i, a in ipairs(WATCH) do vals[i] = string.format("%d", probe.read_u32(a) or 0) end
+            wfh:write(el .. "," .. table.concat(vals, ",") .. "\n")
+        end
         local p = probe.read_u32(PLAYER_PTR)
         if p == nil or not probe.in_ram(p) then return end
         fh:write(string.format(
@@ -299,6 +317,7 @@ probe.run({
             s16(CUE_RING), s16(CUE_RING + 2), s16(CUE_RING + 4), s16(CUE_RING + 6),
             music_cols()))
         fh:flush()
+        if wfh then wfh:flush() end
         log_actors(el, p)
     end,
 })
