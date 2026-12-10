@@ -4802,6 +4802,26 @@ tail as it does on retail. Over every cast row the fresh recording moves nothing
 `0.005`, so a row at or above `0.99` keeps the plain one and its second child is saved. The `cast`
 channel keeps the plain recording, since its score render holds no cue voices of the state's.
 
+<a id="a-cast-key-on-takes-over-a-held-voice"></a>
+**A cast key-on takes over a held voice.** The drainer keys a one-shot on voice `23 - cursor` whether
+or not it still sounds ([the drainer's voices](../formats/sfx-table.md#voice-allocation-one-shots-descend-from-23-sustained-cues-ascend-from-7)), and the KON restarts that
+voice on the new note, so the held cue it carried stops there. The resumed SPU knows nothing of the
+cast's key-ons and rang the held cue on under the cast's copy. `battle_gimard_tail_fire_b` stands with
+all four one-shot voices sounding and its cursor on `1`; the cast's first cue `0x16` takes voice `22`
+three vsyncs on, and its first half second read `0.870` at `-0.95` dB that way. Cutting the resumed
+voice `22` on that frame reads `0.999` at `0.00` dB. The child therefore writes each cue key-on's frame
+and voice beside the recording (`<label>.cast.keys`), and the channel's resumed SPU stops each voice
+it names on the key's frame at the cast's fitted offset (`pcm_retail::render_resumed_with_takeovers`);
+the reverb it had already sent rings on. Harness-only.
+
+Which voice the cast takes is the cursor's, and the cursor carries every one-shot keyed since boot:
+`FUN_80016B6C` is its only reader and writer in `SCUS_942.54` and the overlays (`gp+0x4BC`,
+`0x80016D10..0x80016DA8`). The seed replays the fight from its entry on its own history, and on most
+cast states its first cue opens on another voice than the state's cursor names. The child seats the
+state's cursor at its gate (`LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR`, `SfxBank::seat_one_shot_cursor`), beside
+the stream and the HP. On the recorded set it moves no row: wherever the seat names another voice,
+the voices either side of it hold nothing the cast's first cues cut. Harness-only.
+
 <a id="the-stream-at-the-gate-is-the-states"></a>
 **The stream at the gate is the state's.** The seed replays the fight from its entry on a fixed stream,
 so every `rand()` the cast draws past the gate is the replay's draw, not retail's
