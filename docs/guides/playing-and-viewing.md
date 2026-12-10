@@ -117,7 +117,7 @@ terminal.
 
 ### Choosing the disc
 
-![The launcher on its first start: the disc card reads Found your disc image, Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA), and the focused button reads Use this disc](../../site/img/guides/launcher-first-run.png)
+![The launcher on its first start: the disc card reads Found your disc image, Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA), Play focused and the third button reading Use this disc](../../site/img/guides/launcher-first-run.png)
 
 *The first start with a disc image in Downloads: the launcher found it and
 offers it; `Enter` (or Play) takes it.*
@@ -184,9 +184,9 @@ folder, Downloads, the Desktop, Documents and the home folder, and each of
 those folders' direct subfolders, for a `.bin` or `.cue` named for the game (or
 sitting in a folder named for it) that passes the check below. One that does is
 offered on the disc card (*Found your disc image*), with *Choose disc...*
-reading *Use this disc*: `Enter` adopts it, `Ctrl+O` or `Shift+Enter` picks
-another file. *Play* (or Start) adopts the found disc and starts the game in
-one press. Nothing else on the machine is read and nothing is written unless
+reading *Use this disc*. The focus starts on *Play*, which (or Start) adopts
+the found disc and starts the game in one press; on *Use this disc*, `Enter`
+adopts it without starting, and `Ctrl+O` or `Shift+Enter` picks another file. Nothing else on the machine is read and nothing is written unless
 it is adopted.
 
 A disc that passes is remembered in `launcher.toml` in the platform config
@@ -241,7 +241,7 @@ options, in three groups:
 | Group | Row | `Enter` | `Delete`, `Shift+Enter`, right-click |
 |---|---|---|---|
 | Discs | every remembered disc: *In use*, *Ready* or *Not found* | switch to it | forget it |
-| Continue your game / Continue from card 2 | every save on that card, longest played first, by leader, level, place and play time | start the game on it, without the title screen (`play-window --resume-save`) | - |
+| Continue your game / Continue from card 2 | the quick-save slot first (*Quick save*, its place and age), then every save on that card, longest played first, by leader, level, place and play time | start the game on it, without the title screen (`play-window --resume-save`) | - |
 | Memory cards | every remembered card, and *Mount a memory card...* | mount it as card 2, or take it out | forget it |
 
 The Discs group ends with *Find a disc on this computer...*, the disc finder
@@ -465,10 +465,13 @@ process. The launcher window says *Starting the game...* until the game's own
 window shows its first frame (the game prints `legaia-engine: game window up`
 on its output, which the launcher watches; past 20 seconds without it the
 launcher hides anyway), so the screen never stands empty between the two. The
-game's window opens on a loading bar in the launcher's gold while it prepares
-its graphics. When the game exits normally the launcher ends with it. When it stops with an error, the launcher comes back
-and says how it ended (an exit code, or a crash by signal or Windows
-exception), then checks the disc again: a disc that has gone (unplugged,
+game's window opens on a loading bar in the launcher's colours (*Menu
+colours*) while it prepares its graphics. Both windows open no larger than 90%
+of the monitor they open on, keeping their shape, so a 960x720 window on a
+laptop at 200% scaling fits its screen. When the game exits normally the
+launcher ends with it. When it stops with an error, the launcher comes back
+and says how it ended (an exit code, *The game crashed.* for a panic, or a
+crash by signal or Windows exception), then checks the disc again: a disc that has gone (unplugged,
 moved) turns the disc card back into the picker with that reason. Otherwise
 the help box names the log, `legaia-engine-game.log` in the saves folder, and
 the reason the log gives - a panic's message, or the root of the error chain
@@ -483,14 +486,17 @@ the pad. Run from a terminal, the game's output still prints there too.
 
 A crash keeps your place. While a game the launcher started could be saved (in
 the field or on the world map, outside a fight, a scripted scene, a movie or
-an online room), it keeps a copy of itself, renewed every 20 seconds; a panic
-on any of its threads writes that copy to `interrupted.lgsf` in the saves
-folder before the process ends. The launcher's account of the crash then
-opens on *Play continues from just before the game stopped.*, and *Play*
+an online room), it keeps a copy of itself, renewed every 20 seconds and
+written to `interrupted.lgsf` in the saves folder whenever it changes (through
+a temporary file, so a crash mid-write keeps the last one); a panic on any of
+its threads writes it once more before the process ends. The launcher's
+account of the crash (*The game crashed.*) then goes on *Play continues from
+just before it stopped.*, and *Play*
 starts the game there, past the title screen, as a dropped session file does.
 A fight or a scene that was running starts again from before it. `Delete` on
 *Play* forgets the copy; leaving the game by choice removes it. A crash that
-kills the process outright (a graphics driver taking it down) leaves no copy.
+kills the process outright (a graphics driver taking it down) keeps the copy
+on disk too.
 
 `legaia-engine launch --disc <bin>` starts what *Play* starts on that disc,
 with the launcher's remembered switches and expansion pack and no screen. Legaia
@@ -718,6 +724,9 @@ so it would load back at the scene's start. The keys are off in an ironman
 run (its one save is the card's autosave) and under *No enhancements* /
 `--retail`.
 A quick save is not a memory-card save: the in-game Save still writes the card.
+The launcher lists the slot at the head of *Continue your game* on its Recent
+page (*Quick save  Rim Elm 5 min ago*), and `Enter` there starts the game on
+it, past the title screen.
 
 In the native window each press shows the toggle's new state at the bottom
 left for a moment (*Ground fog: off*); holding a key toggles once, not

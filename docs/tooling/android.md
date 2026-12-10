@@ -105,7 +105,8 @@ builds its pipelines in a row before the first frame
   the 3D scene's;
 - the launcher's window opts out of the warm-up (it draws a few text
   pipelines); the game's renderer warms, and its window shows a loading
-  screen (the launcher's ground and gold, a bar filling with the pipelines
+  screen (the launcher's ground and accent in the *Menu colours* palette, a
+  bar filling with the pipelines
   of the frame's tier built) until the frame's tier is: the front end's
   screens (logos, title, save list) wait for the 2D tier, any other screen
   for every pipeline. No tick runs behind the loading screen, so every

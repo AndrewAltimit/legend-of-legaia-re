@@ -59,7 +59,7 @@
   <p>When a newer release is out, a gold-ringed <em>Update to x.y.z</em> button shares <em>Play online</em>'s row (Down from <em>Play online</em> reaches it with the keyboard or a controller), shortened to <em>Update x.y.z</em> where the half row is too narrow; with no update the button is not there and <em>Play online</em> takes the whole row. The help box keeps its full height either way. One click downloads it, checks it against the release's checksums, installs it over the release folder and opens the launcher again, keeping settings and saves (<a href="../tooling/releases.html#updating">releases</a>).</p>
   <p>On Linux and Windows a disc image, expansion pack or memory card opened with <code>Legend of Legaia</code> ("Open with", or a file dropped on the program's icon) arrives in the launcher as if it were dropped on its window.</p>
   <figure class="screenshot">
-    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, the Play button, then Play online beside a gold-ringed Update 1.52.0 button, then the Change disc, Mods, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on Start here (Look and feel, Picture), then the Window and Graphics rows" loading="lazy">
+    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, the Play button, then Play online beside a gold-ringed Update 1.53.0 button, then the Change disc, Mods, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on Start here (Look and feel, Picture), then the Window and Graphics rows" loading="lazy">
     <figcaption>The launcher. The gold-filled button is the one under the cursor; <em>Play</em> letters itself in gold when it is not. The keys that work the screen sit at the header's right, under the version, on a line no help text can push out.</figcaption>
   </figure>
   <p>It is one screen with three parts:</p>
@@ -72,12 +72,12 @@
 
   <h3 id="choosing-the-disc">The first run: choosing the disc</h3>
   <figure class="screenshot">
-    <img src="../img/guides/launcher-first-run.png" width="960" height="720" alt="The launcher on its first start: the disc card reads Found your disc image, Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); the third button reads Use this disc and is focused; the help box says Enter uses it and Ctrl+O or Shift+Enter picks another; the option list on the right" loading="lazy">
-    <figcaption>The first start with a disc image in Downloads: the launcher found it and offers it. <kbd>Enter</kbd> (or <em>Play</em>) takes it.</figcaption>
+    <img src="../img/guides/launcher-first-run.png" width="960" height="720" alt="The launcher on its first start: the disc card reads Found your disc image, Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); Play is focused and the third button reads Use this disc; the help box says Play starts the game on the found disc; the option list on the right" loading="lazy">
+    <figcaption>The first start with a disc image in Downloads: the launcher found it and offers it. <kbd>Enter</kbd> on the focused <em>Play</em> takes it and starts.</figcaption>
   </figure>
   <ol class="seq">
     <li><strong>The launcher looks for a dump before asking for one.</strong> It checks the discs Legaia Explorer opened (its <code>settings.json</code>, whatever the files are called), then its own folder, Downloads, the Desktop, Documents and the home folder, and each of those folders' direct subfolders. It is looking for a <code>.bin</code> or <code>.cue</code> named for the game, or sitting in a folder named for it, that passes <a href="#disc-check">the disc check</a>. Nothing else on the machine is read, and nothing is written unless the disc is adopted.</li>
-    <li><strong>A found disc is offered, not taken.</strong> The disc card reads <em>Found your disc image</em> and <em>Choose disc...</em> reads <em>Use this disc</em>. <kbd>Enter</kbd> adopts it; <kbd>Ctrl</kbd>+<kbd>O</kbd> or <kbd>Shift</kbd>+<kbd>Enter</kbd> picks another file. <em>Play</em> (or Start on a controller) adopts the found disc and starts the game in one press.</li>
+    <li><strong>A found disc is offered, not taken.</strong> The disc card reads <em>Found your disc image</em> and <em>Choose disc...</em> reads <em>Use this disc</em>. The focus starts on <em>Play</em>, which (or Start on a controller) adopts the found disc and starts the game in one press. On <em>Use this disc</em>, <kbd>Enter</kbd> adopts it without starting; <kbd>Ctrl</kbd>+<kbd>O</kbd> or <kbd>Shift</kbd>+<kbd>Enter</kbd> picks another file.</li>
     <li><strong>Otherwise you pick one.</strong> <em>Choose disc...</em> opens the system file dialog, and so does <kbd>Ctrl</kbd>+<kbd>O</kbd>. Dragging the <code>.bin</code> (or <code>.cue</code>) onto the window works as well, and so does typing or pasting (<kbd>Ctrl</kbd>+<kbd>V</kbd>) its path and pressing <kbd>Enter</kbd>.</li>
     <li><strong>A disc that passes is remembered.</strong> It is written to <code>launcher.toml</code> in the platform's config directory (<a href="#config-saves">where your files live</a>). The next start shows it ready with <em>Play</em> focused, so <kbd>Enter</kbd> starts the game. <em>Change disc...</em> picks another one.</li>
   </ol>
@@ -185,7 +185,7 @@
     <thead><tr><th>Group</th><th>Rows</th><th><kbd>Enter</kbd></th><th><kbd>Delete</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd>, right-click</th></tr></thead>
     <tbody>
       <tr><td>Discs</td><td>Every remembered disc: <em>In use</em>, <em>Ready</em> or <em>Not found</em>. The group ends with <em>Find a disc on this computer...</em></td><td>Switch to it</td><td>Forget it</td></tr>
-      <tr><td>Continue your game / Continue from card 2</td><td>Every save on that card, longest played first, by leader, level, place and play time</td><td>Start the game on it, without the title screen (<code>play-window --resume-save</code>)</td><td>-</td></tr>
+      <tr><td>Continue your game / Continue from card 2</td><td>The quick-save slot first (<em>Quick save</em>, its place and age), then every save on that card, longest played first, by leader, level, place and play time</td><td>Start the game on it, without the title screen (<code>play-window --resume-save</code>)</td><td>-</td></tr>
       <tr><td>Memory cards</td><td>Every remembered card, and <em>Mount a memory card...</em></td><td>Mount it as card 2, or take it out</td><td>Forget it</td></tr>
     </tbody>
   </table>
@@ -482,6 +482,7 @@
     <li><strong>They are off in an ironman run</strong>, whose one save is the card's autosave, and under <em>No enhancements</em> / <code>--retail</code>.</li>
   </ul>
   <div class="callout callout-warn"><p class="callout-title">A quick save is not a memory-card save</p><p>The in-game Save still writes the card. The quick-save slot holds one game and the next <kbd>Page&nbsp;Up</kbd> replaces it.</p></div>
+  <p>The launcher lists the slot at the head of <em>Continue your game</em> on its Recent page (<em>Quick save &nbsp;Rim Elm 5 min ago</em>); <kbd>Enter</kbd> there starts the game on it, past the title screen.</p>
 
   <h3 id="session-files">Session files: carrying a running game around</h3>
   <p>A session file (<code>.lgsf</code>) is the game as it stands, written to one file that either host loads.</p>
@@ -990,11 +991,11 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
   <p>When the engine ends with an error it did not already report, the box gives how it ended in the launcher's own words and the reason from the engine's output, and <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the text.</p>
 
   <h3 id="ts-game-stopped">The game stopped with an error, or crashed</h3>
-  <p>When the game stops with an error, the launcher comes back and says how it ended: an exit code, or a crash by signal or Windows exception. It then checks the disc again.</p>
+  <p>When the game stops with an error, the launcher comes back and says how it ended: an exit code, <em>The game crashed.</em> for a panic, or a crash by signal or Windows exception. It then checks the disc again.</p>
   <ul class="bullets">
     <li><strong>If the disc has gone</strong> (unplugged, moved), the disc card turns back into the picker with that reason.</li>
     <li><strong>Otherwise</strong> the help box names the log, <code>legaia-engine-game.log</code> in the folder the <em>Saves folder</em> button opens, and the reason the log gives: a panic's message, or the root of the error chain the engine exits with.</li>
-    <li><strong>A crash keeps your place.</strong> While the game could be saved (in the field or on the world map, outside a fight, a scripted scene, a movie or an online room) it keeps a copy of itself, renewed every 20 seconds, and a panic writes it to <code>interrupted.lgsf</code> in the saves folder. The launcher then opens on <em>Play continues from just before the game stopped.</em>, and <em>Play</em> starts there, past the title screen. <kbd>Delete</kbd> on <em>Play</em> forgets the copy; leaving the game by choice removes it. A crash that kills the process outright (a graphics driver taking it down) leaves none.</li>
+    <li><strong>A crash keeps your place.</strong> While the game could be saved (in the field or on the world map, outside a fight, a scripted scene, a movie or an online room) it keeps a copy of itself, renewed every 20 seconds and written to <code>interrupted.lgsf</code> in the saves folder whenever it changes, so even a crash that kills the process outright (a graphics driver taking it down) keeps it. The launcher then reads <em>The game crashed.</em> and <em>Play continues from just before it stopped.</em>, and <em>Play</em> starts there, past the title screen. <kbd>Delete</kbd> on <em>Play</em> forgets the copy; leaving the game by choice removes it.</li>
     <li><strong>A crash leaves no reason in the log</strong>, and none is invented from the lines before it.</li>
   </ul>
   <p><kbd>Ctrl</kbd>+<kbd>C</kbd>, or a click on the help box (its last line says so), then copies a report for a bug report: how the game ended, the reason and the end of the log, with your home folder cut out of it. In a running game, the <kbd>F12</kbd> Tools page's <em>Copy report</em> makes a report too.</p>
