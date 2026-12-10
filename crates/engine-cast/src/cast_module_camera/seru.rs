@@ -107,6 +107,7 @@ pub const GIMARD_BREATH_CLUT_MOVE: ModuleVramMove = ModuleVramMove {
 /// | 9 | hold above `scalar * 96` | - |
 /// | 10 | hold above `0` | - |
 /// | 12 | drain while positive, hold above `0` | case 8 on the caster every pass (`jal 0x801D5854` with `(ctx[+0x13], 8)` at `0x801F761C`); the settle poll is the body's |
+/// | `0xFF` | - | case 8 on the caster (`0x801F76E0`); the body returns `0` |
 ///
 /// Arm 10 also stores the walk-in's framing context: depth `ctx[+0x6D0] =
 /// 0x800`, yaw base `ctx[+0x6DA] = 0x200`. Arm 11 is the walk-in: every pass
@@ -326,6 +327,15 @@ pub fn gimard_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) 
         12 => ArmDirection {
             end_frame: true,
             ..gate(st.countdown.0 > 0 && st.countdown.drain_above(0))
+        },
+        // The `0xFF` arm frames the caster through case 8 once more
+        // (`beq v1,0xFF` / `li a1,0x8` at `0x801F6B10..0x801F6B14`, the
+        // `jal 0x801D5854` at `0x801F76E0`) on the pass that returns `0`,
+        // so the band's last pass rebuilds the end frame on its drifted
+        // counter rather than walking arm 12's.
+        0xFF => ArmDirection {
+            end_frame: true,
+            ..ArmDirection::PASS
         },
         _ => ArmDirection::PASS,
     }
