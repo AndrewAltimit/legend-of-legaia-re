@@ -145,7 +145,7 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 | What does a real console's frame cost read? | partial (measured) | The GPU half is modelled with no free constant and the CD half is PCSX-Redux's response time; on Mednafen's CPU model with the GTE's latency in, a battle pass costs `.93` of PCSX-Redux's cycles. Grade `capture`. | A real console's frame ring in a full party's strike and a cast's voice ([write-up](#a-real-consoles-frame-cost)). |
 | What is left of `minigame_dance_retail_go_out`'s `.988`? | open (narrowed to the state's back buffer) | The still reads `.991`. A table rasterised under PCSX-Redux's rule reproduces the buffer its pass drew to a mean error of `4`, and every pass hands the GPU a table that already links its beams. Only the state's own back buffer lacks the `51` beam packets its complete table links. Grade `capture`. | What drew the state's back buffer: a second capture of the same instant, or the pass before it traced ([write-up](#the-dance-halls-988)). |
 | What is left of Koru's Gigaton Press film? | open (narrowed to the frame span) | Every cue is in place and `0x6E` reads `1.000`; arm 4 under the module's line runs `297` engine ticks against `349` retail vsyncs. The `koru_pre_*` stills read `1.000` on the backdrop weight their screen drew and the held pass's walker task. Grade `capture`. | The per-fight offset of the first row, which the line's frames carry ([write-up](#koru-gigaton-presss-arm-4)). |
-| What is left of the battle camera against retail? | open (measured) | The residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit. The strike films hold a sustained `0.24` px and the arts films `0.74`. Grade `capture`. | The frame-cost rows above; no director is open ([write-up](#the-battle-camera-against-retail)). |
+| What is left of the battle camera against retail? | open (narrowed) | On retail's steps and words the strike and arts films hold `0.00` and `0.01` px, the enemy casts `0.011` and the Seru `0.027`; Fatal Decision's arm 11 is the one film over `1` px. Plain runs part on pacing. Grade `disassembly` + `capture`. | Fatal Decision's first case 8 over a victim staging its reaction ([write-up](#the-battle-camera-against-retail)). |
 | What holds Seru arms low on every film seat? | open (narrowed) | Ozma's arms 8 and 9, Theeder's first sweep frame, Viguro's arm 12 and Zenoir's arm 7 hold retail's objects in retail's places, and what is left is ribbon and ray edges or the frame pairing. Slippery's arm 10 is the recording emulator's line rasteriser. Kemaro's spear leaves its jaws a pass before retail's. Grade `disassembly` + `capture`. | A primitive read of Zenoir's arm 7 against a RAM image, and a part recording of Kemaro's arm 13 ([write-up](#seru-arms-low-on-retails-steps)). |
 | In what order does a fight's opening draw `rand()`? | open (narrowed to the spin-up's last frame) | Three parts are laws the engine runs (the loader's words behind the opening passes' discards, the initiative seeder at the round start, a back attack's round on the intro timer's expiry). The discards ahead of the loader count the first pass's step, which the intro's completion frame leaves: its track attach and the tile shatter's records are priced from the disassembly, and the filmed entries open on retail's step. The Queen Bee's frame runs over its price by one vblank, whose sequencer tick plays the new score's first events. Grade `disassembly` + `capture`. | A price of the spin-up's emitter ([write-up](#the-battle-openings-rand-order)). |
 | What step do a summon's opening states run on Mednafen? | open (measured) | Under the flash, state `0x34`, the port prices step `2` on Theeder and `3` on Nighto where the Mednafen recordings run `3` and `2`. The side-band read ahead of it is the drive's law, so the stage drops where retail's does to within a few vsyncs. Grade `capture`. | The two frames' parts on the console clock, against Mednafen's CPU word ([write-up](#a-summons-opening-on-mednafen)). |
@@ -268,7 +268,28 @@ The probe-poked stills `koru_pre_*` are Lightning Storm's Done band, a frame the
 
 Ranked again over the strike set (`65` films) the mean sustained error is `0.24` px, every film but `retona_king_frog_strike` (`2.9`) and `jou_nova_v3_strike` (`2.4`) under `1.5`; over the arts set (`22` films) it is `0.74`, Dragon Fangs' super open (`7.3`) and Heaven's Drop at `h6` (`4.9`) the two over `1`, both parting late in a string the step paces. Grade `capture`.
 
-**Next step.** The frame-cost model, through the rows above; no camera director is open.
+Filmed on retail's own steps and `rand()` words (the strict films), the step is out of the camera and what is left is law. The strike set (`108` films) holds a mean sustained `0.000` px and the arts set (`53`) `0.007`. The enemy casts (`163`) read `0.011` and the Seru (`29`) `0.027`; before the fixes below they read `0.019` and `0.129`. Grade `capture`.
+
+Each fix was a framing order inside a cast module, read from its disassembly:
+
+- PROT 0941's Steal calls case 6 before each arm turns the thief, so a pass frames the heading the pass before left; its `0xFF` arm frames nothing ([its notes](../subsystems/cast-module.md#fourteen-trampoline-arm-bodies)).
+- A pass whose last gate returns `0` spends its drift for the whole pass, in the capture band's `0x70` and the summon band's `0x36` (Glare, Dark Typhoon, Big Wave, Lapis Wave, Iota).
+- PROT 0917's climb gates on the TR y global, which the walker that lands arm 0's cut has already reset.
+- PROT 0903's `0xFF` arm frames case 8 once more.
+- Spoon's arm 6 and Nighto's arm 5 build their passing tween over the whole pass's drift.
+
+On those films the strict score gains up to `.052` (`retona_hells_rat_steal` `.933` to `.985`), and none falls. Grade `disassembly` + `capture`.
+
+What is left over `0.1` px:
+
+- `jou_nightmare_forced_fatal_decision` at `1.73` px. Arm 11 frames case 8 (`0x801F8438`) on the pass it stages the victim's reaction (`+0x1DA`, `0x801F83E8`). Retail's TR y heads for about `637` on that pass, the port's for `745`; from the next pass on the two agree within the tween's rounding. Which pose and clip byte case 8 reads before the anim tick commits the reaction is the open part.
+- `s9F`'s arm `0xC` row height (TR y `4` units, the mean `+0x3E` over the living monsters, `0x801F7CC4`).
+- `s86`'s focus (`4` units).
+- `s84`'s yaw ladder, one unit over from arm 7, where the recording's step track and the port's pass part by a vsync.
+
+Grade `capture`.
+
+**Next step.** For Fatal Decision, a RAM read of the victim's `+0x3E` and `+0x1D9` at arm 11's `jal 0x801D5854`, held against the port's view on its tick. The rest is sub-unit.
 
 ### Seru arms low on retail's steps
 

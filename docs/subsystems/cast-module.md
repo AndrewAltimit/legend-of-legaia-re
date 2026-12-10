@@ -6194,8 +6194,18 @@ The pass whose last gate returns `0` drifts the same way: the drift sits ahead o
 retail's one call spends `k * delta` there before the band leaves. Glare's arm 3 (PROT 0940,
 `0x801F71B4`) pulls TR z `-8` a vsync, and the recordings read `2032` on the pass that leaves
 `0x70` where the port's one finishing tick stopped at `2048`, a gap the Done band's tween then
-carried. `World::module_pass` re-applies the finishing tick's drift and nudge for the ticks of
-the pass it does not run, as it does for a hand-over. Grade `disassembly` + `capture`.
+carried; Iota's last arm reads `1620` on the pass that leaves `0x36` against the port's `1612`.
+`World::module_pass` re-applies the finishing tick's drift and nudge for the ticks of the pass
+it does not run, as it does for a hand-over, in the capture band's `0x70` and the summon band's
+`0x36`. The summon stager also lets go in the sustain `0x35`, where the module runs on in `0x36`:
+owed there too, a pass of drift landed on `s9C`'s arm 4 and the film fell `.994` to `.862`.
+Grade `disassembly` + `capture`.
+
+Spoon's arm 6 (PROT 0919, TR z `+= p >> 3`, then `jal 0x801D829C` at `0x801F7874`) and Nighto's
+arm 5 (PROT 0907, the `0x10`-frame shot at `0x801F764C`) build their passing shot over the whole
+pass's drift the same way, and raise `ArmDirection::drift_first`; armed off the handing tick's
+one vsync, their TR z lanes opened `3` and `8` units short and stood there until they landed.
+Grade `disassembly` + `capture`.
 
 That drift goes in **ahead of** the pass's stores and shot, the order
 [every capture body runs](#capture-drift-ahead-of-the-gate): each arm drifts the globals first, tests its
