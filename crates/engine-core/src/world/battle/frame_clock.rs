@@ -1402,6 +1402,19 @@ impl World {
             || (state == 0x2B && self.battle_ctx.action_state == 0x2A)
     }
 
+    /// Whether a replay's seeded step holds the frame: the SM sits in its
+    /// state and, for a seed scoped to a module arm
+    /// (`BattleState::frame_step_seed_phase`), the module has reached it.
+    fn battle_frame_step_seed_active(&self) -> bool {
+        self.clock
+            .battle_frame_step_seed
+            .is_some_and(|(_, state)| self.battle_frame_step_seed_holds(state))
+            && self
+                .battle
+                .frame_step_seed_phase
+                .is_none_or(|p| self.casting.module_phase >= p)
+    }
+
     /// Install a seeded step while the action SM sits in its state, and hand
     /// the frame back to the ordinary step on the pass that leaves it. Called
     /// after every action-SM step.
@@ -1431,6 +1444,17 @@ impl World {
                     .is_some_and(|c| c.close_up_accum() >= hold)
             });
         let in_state = self.battle_frame_step_seed_holds(state);
+        // A seed scoped to a module arm leaves the arms ahead of it to the
+        // band's own step: the seed's ring is the arm's passes alone.
+        if in_state
+            && self
+                .battle
+                .frame_step_seed_phase
+                .is_some_and(|p| self.casting.module_phase < p)
+        {
+            self.battle.frame_step_seed_in_state = true;
+            return;
+        }
         // Outside its state the seed hands the frame back once, on the pass
         // that leaves it; from there the arm tables and the ring own the
         // step (`Self::apply_cast_arm_frame_step`). Taking the ordinary step
@@ -1512,11 +1536,7 @@ impl World {
             self.battle.shadow_price_due = true;
             return;
         }
-        if self
-            .clock
-            .battle_frame_step_seed
-            .is_some_and(|(_, state)| self.battle_frame_step_seed_holds(state))
-        {
+        if self.battle_frame_step_seed_active() {
             self.battle.pending_frame_step = None;
             // A held step prices no pass: its rung stands in.
             self.battle.frame_cpu_cost =
@@ -2400,10 +2420,7 @@ impl World {
             .retail_step_track
             .as_ref()
             .is_some_and(|t| t.armed())
-            || self
-                .clock
-                .battle_frame_step_seed
-                .is_some_and(|(_, state)| self.battle_frame_step_seed_holds(state))
+            || self.battle_frame_step_seed_active()
         {
             return;
         }
@@ -3777,6 +3794,26 @@ mod tests {
         w.battle.frame_step_seed_after_accum = Some(0);
         w.apply_battle_frame_step_seed();
         assert_eq!(w.battle_frame_step(), 3);
+    }
+
+    /// A seed scoped to a module arm leaves the arms ahead of it on the
+    /// band's own step (here a ring step of `3`) and holds from the arm on.
+    #[test]
+    fn a_seeded_step_scoped_to_an_arm_waits_for_the_arm() {
+        let mut w = World::new();
+        w.toggles.battle_party_cost_step = false;
+        w.seed_battle_frame_step(2, 0x70);
+        w.battle.frame_step_seed_phase = Some(2);
+        w.battle_ctx.action_state = 0x70;
+        w.set_battle_frame_step(3);
+        w.casting.module_phase = 1;
+        w.apply_battle_frame_step_seed();
+        assert_eq!(w.battle_frame_step(), 3);
+        assert!(!w.battle_frame_step_seed_active());
+        w.casting.module_phase = 2;
+        w.apply_battle_frame_step_seed();
+        assert_eq!(w.battle_frame_step(), 2);
+        assert!(w.battle_frame_step_seed_active());
     }
 
     #[test]

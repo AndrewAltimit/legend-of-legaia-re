@@ -1508,8 +1508,12 @@ pub fn capture_arm_line_clamped(spell: u8, phase: u8, timing: CdTiming) -> bool 
 /// step-`3` edge (`525`, `511`) and run just under it (`473`..`508`), so each
 /// reads `3` for about the ring's sixteen frames and `2` after, where the
 /// table's `3` held the step through arm 1 and into arm 2. The recording's
-/// step reads `3` through arm 1's nineteenth frame, three past the one dear
-/// cost's sixteen, and the row's edge is fitted to the step. The arms' pass
+/// arm 1 opens on two dear frames among cheap ones (`525` on its first pass,
+/// `518` on its fourth; `502` and `505` between), and its step reads `3`
+/// through the nineteenth pass, sixteen past the fourth's: the row prices
+/// the arm's first four passes dear. On three the ring let go a pass early,
+/// the arm drained its word `512` to `0` where retail's ran it to `-8`, and
+/// arm 2 opened on `1024` against retail's `1016`. The arms' pass
 /// counts are the wheel's slot fill: run on the table, arm 1 took two more
 /// passes than retail's, and the fill (`rand()` in arm 4) dealt another wheel.
 ///
@@ -1526,13 +1530,13 @@ pub fn capture_arm_line_clamped(spell: u8, phase: u8, timing: CdTiming) -> bool 
 /// `3` sixteen passes into arm 6, where retail's drops to `2` on its fifth
 /// frame, and the stream entered arm 9's rock deal eight words behind. The
 /// rule reproduces Fatal Decision's arm 4 and 6 rows and Evil Seru Magic's
-/// arm 24 rows to within a pass; Fatal Decision's arm 1 keeps its fitted edge.
+/// arm 24 rows to within a pass, and Fatal Decision's arm 1 row to the pass.
 /// A cast filmed in more than one fight takes rows only where every film
 /// carries a cost column and reads the same rows: an arm that shows the stage
 /// costs what the fight draws, and Spore Gas's rows read off one Berserker
 /// fight moved the other's film down (`.920` to `.910`).
 pub const CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
-    (0x5F, 1, 3, 2),
+    (0x5F, 1, 4, 2),
     (0x5F, 4, 1, 2),
     (0x5F, 6, 0, 3),
     (0x5F, 6, 57, 1),

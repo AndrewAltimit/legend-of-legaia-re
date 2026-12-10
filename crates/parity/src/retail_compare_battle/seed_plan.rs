@@ -107,6 +107,40 @@ impl RetailBattle {
         None
     }
 
+    /// The module arm a capture-band step seed waits for
+    /// (`LEGAIA_BATTLE_FRAME_STEP_PHASE`): the capture's own arm, for a `0x70`
+    /// capture past arm 0 that a module countdown places. The ring a capture
+    /// holds speaks for its newest sixteen passes, which are the capture
+    /// arm's; the arms ahead of it ran the band's own step, and pinned from
+    /// the band's first pass they ran short. `battle_kor_shade_fatal_decision_mid_cast`
+    /// holds its arm-2 word `424` thirty-seven step-`2` passes in, where its
+    /// recording (`kor_shade_pre_fatal_decision`, whose frame at that word is
+    /// the state's display to the pixel) ran the CD holds, the `0x70` entry,
+    /// arm 0 and nineteen of arm 1's passes at step `3`: pinned to `2` from
+    /// `0x70`'s first pass the replay's bodies and backdrop stood a pass
+    /// behind the countdown, and on the recording's steps they meet it.
+    pub fn frame_step_seed_phase(&self) -> Option<u8> {
+        let default = self.child_ordinary_step();
+        (self.arm_counted_capture()
+            && self.replay_prices_party_step()
+            && self
+                .frame_step_seed()
+                .is_some_and(|s| s.0 == default && s.1 == self.action_state))
+        .then_some(self.module_phase)
+    }
+
+    /// A `0x70` capture past arm 0 whose module countdown places it
+    /// ([`SpanGate::CaptureFade`] with an arm word).
+    pub fn arm_counted_capture(&self) -> bool {
+        self.action_state == 0x70
+            && self.module_phase > 0
+            && matches!(
+                self.span_gate,
+                SpanGate::CaptureFade { arm: Some((_, c)), .. }
+                    if c != legaia_engine_capture::battle_drive::PHASE_ONLY
+            )
+    }
+
     /// The battle frame step a replay of this capture runs its capture state
     /// on, and that state: the step the capture's own frame ran at, applied
     /// while the engine sits in the capture's action state
@@ -287,6 +321,29 @@ impl RetailBattle {
                 SpanGate::CaptureFade { .. } | SpanGate::DoneHold { .. }
             )
             || matches!(self.seed_plan(), SeedPlan::Cast)
+    }
+
+    /// Whether a replay that keeps the default step
+    /// ([`Self::replay_keeps_default_step`]) still prices its frames on the
+    /// party's census (`LEGAIA_BATTLE_PARTY_STEP` left on). A capture its
+    /// module countdown places ([`Self::arm_counted_capture`]) stands on the
+    /// countdown, not on how long a walk has had, and the band's opening
+    /// passes ran retail's priced step: the CD holds `0x6E` / `0x6F` and the
+    /// arms ahead of the capture's draw the whole party while the disc reads
+    /// (`kor_shade_pre_fatal_decision`'s recording runs them at step `3` on
+    /// costs of `503..627` hblanks). Held to the default step the replay ran
+    /// them short and its bodies and effects stood a pass behind the
+    /// countdown (`zeto_call_wave_mid_cast` `.4953` exact, `.9916` priced).
+    /// A capture whose ring names another step all along keeps its seed's
+    /// band (`cort_evolved_ultra_charge_mid_cast`, sixteen step-`4` passes,
+    /// read camera `.998` priced).
+    pub fn replay_prices_party_step(&self) -> bool {
+        !self.replay_keeps_default_step()
+            || self.arm_counted_capture()
+                && !matches!(self.seed_plan(), SeedPlan::Cast)
+                && self.image_frame_step_seed().is_none_or(|s| {
+                    s.0 == legaia_engine_battle_loop::frame_clock::DEFAULT_BATTLE_FRAME_STEP
+                })
     }
 
     /// The slot-1 backdrop angle the **displayed** frame was drawn at. The

@@ -3583,6 +3583,25 @@ A capture-band capture whose whole frame history ran the default step stands on 
 (`RetailBattle::frame_step_seed`): the [arm step table](../subsystems/battle-stage-camera.md#what-the-arm-step-table-is)
 is one fight's reading, and `zeto_big_wave_mid_cast` ran arm 5 at `2` where the table reads `4`.
 
+That history is the capture arm's own: sixteen entries are the newest sixteen passes,
+and a `0x70` capture its module countdown places (`RetailBattle::arm_counted_capture`)
+can sit dozens of passes into its arm. The step it names holds from that arm on
+(`LEGAIA_BATTLE_FRAME_STEP_PHASE`, `BattleState::frame_step_seed_phase`), and the
+band's opening passes run on the engine's priced step, the party's census left on
+(`RetailBattle::replay_prices_party_step`). Retail runs them dear: the CD holds `0x6E` /
+`0x6F` read the disc under the whole party's draw, and the arms ahead of the capture's
+open on those frames' ring. `kor_shade_pre_fatal_decision`'s recording, whose frame at
+the word `424` is `battle_kor_shade_fatal_decision_mid_cast`'s display to the pixel,
+costs `503..627` hblanks a frame from `0x6E` to arm 1's fourth pass and runs step `3`
+through arm 1's nineteenth; its arm 1 drains the word `512` to `-8` and arm 2 opens on
+`1016`. Held to step `2` from `0x70`'s first pass, the replay's camera met the countdown
+(a module shot is tweened on it) while its bodies and the backdrop record, ticked on
+the frame step from arm 0, stood a pass behind: the still's display matched the replay
+one pass nearer the gate (`exact` `.4869`, `.9838` with the gate moved a pass on). On the
+recording's own steps the gate is retail's and the still reads `.9838`; on the engine's
+priced band it reads the same, and `zeto_call_wave_mid_cast` `.4953` to `.9916`, while
+`zeto_big_wave_mid_cast`, whose frame is the camera alone, holds `1.0`.
+
 ### Battle channels
 
 | Channel | Score |

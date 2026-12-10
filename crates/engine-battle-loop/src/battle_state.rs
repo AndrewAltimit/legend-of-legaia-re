@@ -1413,6 +1413,11 @@ pub struct BattleState {
     /// accumulator's per-pass gains (`8 * step`) count them. Not a retail
     /// field.
     pub frame_step_seed_after_accum: Option<u32>,
+    /// A replay's seeded battle frame step held back until the capture
+    /// module's phase `ctx[+0x279]` reaches this arm: a capture's ring holds
+    /// its own arm's passes, not the arms ahead of it, which keep the band's
+    /// own step (the ring and the arm tables). Not a retail field.
+    pub frame_step_seed_phase: Option<u8>,
     /// Whether the last pass ran inside the seeded step's state, so the pass
     /// that leaves it hands the frame back to the ordinary step once and the
     /// passes after it to the arm tables and the ring. Not a retail field.
@@ -2374,6 +2379,7 @@ impl BattleState {
             readout_trios: Vec::new(),
             frame_step_seed_from: None,
             frame_step_seed_after_accum: None,
+            frame_step_seed_phase: None,
             frame_step_seed_in_state: false,
             sm_ran_state: None,
             sm_ran_target_clip: None,
