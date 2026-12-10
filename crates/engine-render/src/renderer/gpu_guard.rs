@@ -114,6 +114,7 @@ impl GuardState {
     /// The state on `driver`: a different driver than the guard was raised
     /// on starts over.
     pub(crate) fn on_driver(self, driver: &str) -> GuardState {
+        let driver = driver.trim();
         if self.driver == driver {
             return self;
         }
@@ -188,6 +189,9 @@ fn take_markers(dir: &Path) -> Vec<String> {
 /// Tell the guard which driver this process renders on (the adapter's
 /// pipeline-cache key); a new one starts the guard over.
 pub(crate) fn set_driver(driver: &str) {
+    // The record keeps one trimmed line: a key with an empty field at its
+    // end must compare equal to itself read back.
+    let driver = driver.trim();
     let mut g = state().lock().unwrap_or_else(|e| e.into_inner());
     if let Some((file, s)) = g.as_mut()
         && s.driver != driver
@@ -397,6 +401,12 @@ mod tests {
         // A new driver starts over.
         let fresh = back.on_driver("d2");
         assert_eq!((fresh.level, fresh.exhausted), (GuardLevel::Off, false));
+        // A key ending in an empty field reads back as itself.
+        let spaced = GuardState::parse("")
+            .on_driver("SwiftShader 0x1:0x2 drv ")
+            .after_crash(vec!["x".into()]);
+        let read = GuardState::parse(&spaced.text()).on_driver("SwiftShader 0x1:0x2 drv ");
+        assert_eq!(read.level, GuardLevel::Unchecked);
         // The first driver seen keeps a level raised before it was known.
         let early = GuardState::parse("level 1\n").on_driver("d1");
         assert_eq!(early.level, GuardLevel::Unchecked);
