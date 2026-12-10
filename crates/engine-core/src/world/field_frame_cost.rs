@@ -629,6 +629,10 @@ pub struct FieldFrameFeatures {
     /// `None` prices the actor at its mean.
     pub system_ops: Option<(u32, u32)>,
     /// The player's model, when the scene's table holds it.
+    /// The player's model draws through the depth-cued leaves: its draw
+    /// tint's blend `+0x78` is non-zero (op `4C 81`), under
+    /// [`WorldToggles::field_cost_tint_bank`](super::WorldToggles::field_cost_tint_bank).
+    pub player_cued: bool,
     pub player: Option<MeshCost>,
     /// The player's `+0x42` is raised: its model takes the clip arm.
     pub player_clipped: bool,
@@ -1617,12 +1621,20 @@ impl World {
             f.npc_groups += u32::from(m.groups);
             // The actor's colour word `+0x74` (the channel's `field_74`): a
             // non-zero mode byte sends its primitives through the depth-cued
-            // leaves (`koin1b`'s `0x10808080` models).
-            let cued = self.field_vm.channels.iter().any(|c| {
-                !c.object_bind
-                    && c.placement_index == usize::from(slot)
-                    && c.ctx.field_74 & 0xFF00_0000 != 0
-            });
+            // leaves (`koin1b`'s `0x10808080` models). So does a non-zero
+            // `+0x78`, the draw tint's blend (op `4C 81`): the dispatcher
+            // takes the depth-cued handler set whenever its `a2` is
+            // non-zero (`beq zero,a2` at `0x80043494`, the table offset
+            // `0x50` at `0x800434E4`; `FUN_8001B964` passes `+0x78` at
+            // `0x8001BC80`). `bubu2` `P2[2]`'s tinted bodies (`+0x78` of
+            // `0x200`, `0xBB8`, `0x12C`) draw every primitive there.
+            let cued = (self.toggles.field_cost_tint_bank
+                && self.field_npc_draw_tint(usize::from(slot)).is_some())
+                || self.field_vm.channels.iter().any(|c| {
+                    !c.object_bind
+                        && c.placement_index == usize::from(slot)
+                        && c.ctx.field_74 & 0xFF00_0000 != 0
+                });
             let bank = if cued {
                 &mut f.npc_cued_kinds
             } else {
@@ -1697,6 +1709,7 @@ impl World {
             .player_actor_slot
             .is_some_and(|s| self.locomotion.actor_moving.contains(&s));
         f.player = table.player;
+        f.player_cued = self.toggles.field_cost_tint_bank && self.player_draw_tint().is_some();
         // The player's model takes the kind-1 arm's near reject as every
         // walker's does (`slti v0,v0,0xa1` at `0x8001AE9C`, unless
         // `+0x52 & 0x20`): a cutscene camera turned past it draws none of
@@ -2030,6 +2043,42 @@ mod tests {
         );
         w.toggles.field_cost_shatter = false;
         assert_eq!(w.field_frame_features().unwrap().npc_objects, 2);
+    }
+
+    /// A model with a draw tint's blend up (`+0x78`, op `4C 81`) draws
+    /// through the depth-cued leaves, as a colour word with a mode byte does.
+    #[test]
+    fn a_tinted_model_is_priced_on_the_depth_cued_leaves() {
+        use legaia_engine_field::object_tint::{ActorTint, ActorTintKey};
+        let mut w = World::new();
+        let mut kinds = [0u16; 12];
+        kinds[10] = 8;
+        w.install_field_cost_table(Some(FieldCostTable {
+            npc_meshes: vec![MeshCost {
+                objects: 1,
+                verts: 10,
+                groups: 1,
+                kinds,
+            }],
+            npc_spawns: vec![(4160, 11840)],
+            ..FieldCostTable::default()
+        }));
+        w.npcs.positions.insert(0, (4160, 11840));
+        w.npcs.cull_view = Some(town01_view());
+        let plain = w.field_frame_features().unwrap();
+        assert_eq!((plain.npc_kinds[10], plain.npc_cued_kinds[10]), (8, 0));
+        w.field_vm.actor_tints.insert(
+            ActorTintKey::Npc(0),
+            ActorTint {
+                colour: 0x98_5252,
+                blend: 0xBB8,
+                ..ActorTint::default()
+            },
+        );
+        let f = w.field_frame_features().unwrap();
+        assert_eq!((f.npc_kinds[10], f.npc_cued_kinds[10]), (0, 8));
+        w.toggles.field_cost_tint_bank = false;
+        assert_eq!(w.field_frame_features().unwrap().npc_kinds[10], 8);
     }
 
     fn town01_view() -> FieldCullView {

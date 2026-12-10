@@ -689,7 +689,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                 NPC_CYCLES
                     + i64::from(m.objects) * NPC_OBJECT_CYCLES
                     + i64::from(m.groups) * GROUP_CYCLES
-                    + kinds(&k, &ACTOR_PRIM_CYCLES)
+                    + if f.player_cued {
+                        kinds(&k, &ACTOR_OFFTEST_PRIM_CYCLES)
+                    } else {
+                        kinds(&k, &ACTOR_PRIM_CYCLES)
+                    }
             }
             (Some(m), true) => {
                 let prims: i64 = m.kinds.iter().map(|&k| i64::from(k)).sum();

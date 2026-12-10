@@ -509,6 +509,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // Shattering placement models priced through the shatter renderer
         // (`WorldToggles::field_cost_shatter`).
         ("LEGAIA_FIELD_COST_SHATTER", &mut toggles.field_cost_shatter),
+        // Tinted models priced on the depth-cued leaves
+        // (`WorldToggles::field_cost_tint_bank`).
+        (
+            "LEGAIA_FIELD_COST_TINT_BANK",
+            &mut toggles.field_cost_tint_bank,
+        ),
         // The pager's rested calls keep a box's call cadence
         // (`WorldToggles::pager_rest_cadence`).
         ("LEGAIA_PAGER_REST_CADENCE", &mut toggles.pager_rest_cadence),

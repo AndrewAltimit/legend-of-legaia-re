@@ -608,6 +608,15 @@ pub struct WorldToggles {
     /// fifth vsync. On by default; the native session takes
     /// `LEGAIA_FIELD_COST_SHATTER=0` / `=1` over the default.
     pub field_cost_shatter: bool,
+    /// Under [`Self::derived_frame_cost`], price a model whose draw tint's
+    /// blend `+0x78` is non-zero (op `4C 81`) on the depth-cued leaves: the
+    /// dispatcher `FUN_80043390` takes that handler set whenever its `a2`
+    /// (the actor's `+0x78`) is non-zero, not only for a colour word with a
+    /// mode byte. `bubu2` `P2[2]`'s tinted party and bodies cost `198..244`
+    /// cycles a gouraud primitive there against the opaque leaves'
+    /// `104..125`. On by default; the native session takes
+    /// `LEGAIA_FIELD_COST_TINT_BANK=0` / `=1` over the default.
+    pub field_cost_tint_bank: bool,
     /// The dialog pager's rested calls keep a box's call cadence: a box the
     /// record opens inside the rest behind a closed box takes its first live
     /// call on the game frame the rest runs out on
@@ -1191,6 +1200,7 @@ impl WorldToggles {
             field_cost_box: false,
             field_cost_clones: true,
             field_cost_shatter: true,
+            field_cost_tint_bank: true,
             pager_rest_cadence: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,
