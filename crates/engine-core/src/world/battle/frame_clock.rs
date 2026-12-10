@@ -16,6 +16,9 @@ const CAPTURE_FINALIZE_STATE: u8 = 0x71;
 const DONE_CLEANUP_STATE: u8 = 0x50;
 /// Action state `0x51`, the HP-bar settle.
 const DONE_SETTLE_STATE: u8 = 0x51;
+/// Action state `0x36`, the summon band's return: the stager's pass that lets
+/// go there is the module's last.
+const SUMMON_RETURN_STATE: u8 = 0x36;
 
 impl World {
     /// The battle frame the current tick falls in
@@ -2858,17 +2861,22 @@ impl World {
                     self.nudge_rest_of_pass(delta - 1 - i);
                     self.repeat_module_seat_moves(phase, delta - 1 - i);
                 } else if !live
-                    && self.battle_ctx.action_state
-                        == legaia_engine_battle_vm::battle_cam_script::CAPTURE_MODULE_STATE
+                    && matches!(
+                        self.battle_ctx.action_state,
+                        legaia_engine_battle_vm::battle_cam_script::CAPTURE_MODULE_STATE
+                            | SUMMON_RETURN_STATE
+                    )
                 {
-                    // The same for the capture body whose last gate returns
-                    // `0`: its drift sits ahead of the gate, so retail's one
-                    // call spends the whole `k * delta` there too. Glare's
-                    // arm 3 pulls TR z `-8` a vsync (`0x801F71B4`) and the
+                    // The same for the pass whose last gate returns `0`: its
+                    // drift sits ahead of the gate, so retail's one call
+                    // spends the whole `k * delta` there too. Glare's arm 3
+                    // pulls TR z `-8` a vsync (`0x801F71B4`) and the
                     // recording reads `2032` on the pass that leaves `0x70`,
-                    // where the port's one finishing tick stopped at `2048`.
-                    // The summon stager's ticks also stop on a wait, which is
-                    // no finish.
+                    // where the port's one finishing tick stopped at `2048`;
+                    // Iota's last arm reads `1620` on the pass that leaves
+                    // `0x36` against the port's `1612`. The stager also lets
+                    // go in the sustain `0x35`, where the module runs on in
+                    // `0x36` and the pass is no finish.
                     self.drift_rest_of_pass(delta - 1 - i);
                     self.nudge_rest_of_pass(delta - 1 - i);
                 }
