@@ -644,7 +644,11 @@ quad its outline walk, in integers too.
 Three more rules travel with it:
 
 - the depth cue runs on the corner colours, as `DPCS` does, and the GPU
-  interpolates the result;
+  interpolates the result; a corner on or behind the eye reads the cue at depth
+  zero, so a draw whose object carries one `IR0` word (the battle backdrop's
+  `+0x78`, an actor's tint) keeps it over a packet the GTE's `SX` / `SY` clamp
+  folded, as retail's leaf loads that word for every packet ahead of `DPCS`
+  (`lwc2` into `IR0` at `0x80044F5C` in `FUN_80044DC8`);
 - a quad whose two halves face opposite ways is drawn whole, since retail links
   the packet when either half faces the eye;
 - a ground cell's corners come from its flat reference with the mesh's
