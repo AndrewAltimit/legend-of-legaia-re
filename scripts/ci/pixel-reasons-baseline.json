@@ -1,7 +1,7 @@
 {
  "floors": {
-  "films": {"share": 0.00306, "unexplained": 79529383},
-  "films/enemy": {"share": 0.00451, "unexplained": 53862352},
+  "films": {"share": 0.00934, "unexplained": 79028480},
+  "films/enemy": {"share": 0.01376, "unexplained": 53361449},
   "films/seru": {"share": 0.0, "unexplained": 25667031},
   "stills": {"share": 0.02481, "unexplained": 2233517},
   "stills/battle": {"share": 0.0, "unexplained": 1842311},
@@ -1102,6 +1102,9 @@
   },
   "gouraud-quad-tie-row": {
    "minigame_muscle_dome": {"area": 73, "broken": 0, "differing": 53, "digest": "39f02ae39ef85161", "explained": 52, "left": 1, "mask": "89,140,73,1", "px": "eNrt0EERABAQAMALJYEiOkqghSb3MyeHsRthIwAAAAAAeNzIXrPV2csFAADwoQtc/wcQ"}
+  },
+  "multi-cutter-folded-panel-band": {
+   "balden_devil_pump_pre_multi_cutter__65:148..224": {"area": 27200, "differing": 501806, "digest": "9f415e146e30afaa", "explained": 500903, "film": "balden_devil_pump_pre_multi_cutter__65", "left": 903, "mask": "0,0,320,85", "vsyncs": [148, 224]}
   },
   "slot-cabinet-g4-diagonal": {
    "minigame_slot_machine_retail_picker": {"area": 5395, "broken": 0, "differing": 15, "digest": "e404f2f5490ab079", "explained": 15, "left": 0, "mask": "@g4_diag.npy", "px": "all"},
