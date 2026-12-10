@@ -1171,7 +1171,7 @@ impl OverlayGeometry {
             );
             for v in out.chunks_exact_mut(stride) {
                 let f = &mut v[off..off + 4];
-                let word = u32::from_ne_bytes([f[0], f[1], f[2], f[3]]) | bits;
+                let word = stamp_rule_flags(u32::from_ne_bytes([f[0], f[1], f[2], f[3]]), bits);
                 f.copy_from_slice(&word.to_ne_bytes());
             }
         }
@@ -2441,6 +2441,17 @@ mod tests {
             );
             assert!(!dithers_opaque_write(near));
         }
+        // The page's byte stream stamps the rule the same way.
+        let bytes = geo.vertex_bytes_with_flags(psx_rule_flags(PsxScreenRule::Gpu, true));
+        let off = SCREEN_VERTEX_OFF_FLAGS as usize;
+        let dithered: Vec<bool> = bytes
+            .chunks_exact(SCREEN_VERTEX_STRIDE as usize * 4)
+            .map(|q| {
+                let f = u32::from_ne_bytes([q[off], q[off + 1], q[off + 2], q[off + 3]]);
+                f & FLAG_CONSOLE_DITHER != 0
+            })
+            .collect();
+        assert_eq!(dithered, [true, false, false]);
         let mut each = OverlayGeometry::default();
         append_geometry_each_cut(&mut each, &prims, 320, 240, 1.0, cut, |_, _| {});
         assert_eq!(

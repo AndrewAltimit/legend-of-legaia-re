@@ -378,9 +378,23 @@ stacked additive fans are where it shows, half a 5-bit step a layer.
 `World::frame_dither` carries the law and both hosts gate PSX mode's dither on
 it.
 
-The law is one flag a frame, so a packet that moves the bit part of the way
-down the table is not modelled. Every other caller of `SetDrawMode`
-(`FUN_80059010`) a battle can reach, by its `dtd` argument:
+A packet that lowers the bit part of the way down the table is a cut.
+`SetDrawMode` links its packet at the head of its entry, so the entry's own
+primitives draw after it, and nothing nearer in a battle frame raises the bit
+again: every entry from `0` through the packet's is undithered, the farther ones
+keep the frame's word. `World::battle_dither_cut` names the farthest such entry
+on a frame: PROT 0948's beam builder (Cross Beam's arm 3, entries `2` and
+`0x400`) and a fade quad at a scene layer (Cross Beam's subtractive wash at
+`0x80`). A fade at a chrome layer (the summon band's flashes at `1`) cuts nothing
+the port draws on the frame's word. The desktop renderer drops the dither of a
+mesh primitive whose link depth is nearer than the cut and of a screen quad at
+or nearer than its entry (`Renderer::set_dither_cut`, the kernel's `DitherCut`);
+the browser host marks its screen quads the same way and does not yet cut its
+meshes. The three Cross Beam films read `.993` where they read `.945` to `.969`
+with the bit up through the table.
+
+Every other caller of `SetDrawMode` (`FUN_80059010`) a battle can reach, by its
+`dtd` argument:
 
 | Call | Routine | `dtd` | Page word |
 |---|---|---|---|

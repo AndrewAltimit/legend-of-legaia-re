@@ -144,12 +144,19 @@ impl LegaiaRuntime {
     /// both hosts.
     pub(crate) fn rebuild_screen_geom(&mut self) {
         use legaia_render_kernels::screen_prim::{
-            DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, append_geometry_each, build_geometry_widened,
-            split_backdrop, split_scene_sorted,
+            DitherCut, DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, append_geometry_each_cut,
+            build_geometry_widened_cut, split_backdrop, split_scene_sorted,
         };
         let widen = self.page_toggles.view_widen;
+        // A draw-mode packet part of the way down a battle frame's table
+        // (`World::battle_dither_cut`), as the native overlay staging marks it.
+        let cut = self
+            .scene_host
+            .host()
+            .and_then(|h| h.world.battle_dither_cut())
+            .map(|through| DitherCut { through });
         let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
-            build_geometry_widened(list, w, h, widen)
+            build_geometry_widened_cut(list, w, h, widen, cut)
         };
         let pause_wipe = self
             .scene_host
@@ -224,7 +231,7 @@ impl LegaiaRuntime {
         let (sorted, under) = split_scene_sorted(&under);
         self.screen_sorted.clear();
         let mut spans = Vec::with_capacity(sorted.len());
-        append_geometry_each(&mut geom, &sorted, w, h, widen, |k, runs| {
+        append_geometry_each_cut(&mut geom, &sorted, w, h, widen, cut, |k, runs| {
             spans.push((k, runs))
         });
         for (k, runs) in spans {

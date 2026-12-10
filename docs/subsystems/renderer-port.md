@@ -986,8 +986,9 @@ A fade's layer is an entry as well: `FUN_80024EE4` links its quad at `ot + 4 * l
 Cross Beam's subtractive wash links at `128` and its rings and beams at `64` and `63`,
 so the beams draw over it untouched (`screen_layers::link_battle_fade`). The fade also
 links a draw mode with the dither bit down (`0xE100004E` on that frame), so retail draws
-everything nearer undithered; the port dithers by the frame (`World::frame_dither`) and
-does not model that half.
+everything nearer undithered, and the beam builder's own packets at `0x400` and `2` do the
+same through arm 3: the port cuts the frame's dither there
+([shading](shading.md#a-battle-frame-can-lose-its-dither), `World::battle_dither_cut`).
 
 A streak ribbon links where its call projected it, not where the drawn camera
 puts its anchor. `FUN_801E1D98` links every segment at the entry its anchor's

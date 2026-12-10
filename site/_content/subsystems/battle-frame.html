@@ -252,9 +252,10 @@
   </ul>
   <p>So a frame that arms the wash over a stage whose grid does not draw has no packet to set the bit again. Ozma's arms 16 to 21 (an <em>arm</em> is one numbered branch of a <a href="../reference/glossary.html#t-cast-module">cast module</a>'s tick) show no 4x4 pattern at all in a retail recording, where the arms before them show the full one; the stacked additive fans are where it is visible, half a 5-bit step a layer.</p>
   <p>The port carries this as one flag a frame, <code>World::frame_dither</code>, and both hosts gate PSX mode's dither on it.</p>
+  <p>A packet that lowers the bit part of the way down the table cuts the frame instead. <code>SetDrawMode</code> links its packet at the head of its ordering-table entry, so that entry and every nearer one draw undithered, and the farther ones keep the frame's setting. Cross Beam is the case: its beam builder links two such packets, at entries <code>2</code> and <code>0x400</code>, on every tick of its beam arm, and its red subtractive wash is a fade at entry <code>0x80</code>. <code>World::battle_dither_cut</code> names the farthest cut on a frame; the desktop renderer drops the dither of every mesh and screen quad nearer than it, and the browser host does the same for its screen quads. A fade at a chrome layer, such as a summon's flash at entry <code>1</code>, cuts nothing: the chrome brings draw modes of its own. The three Cross Beam films read <code>.993</code> where they read <code>.945</code> to <code>.969</code> before.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">Not modelled</p>
-    <p>A packet that moves the bit part of the way down the table is not modelled.</p>
+    <p>The browser host's 3D meshes do not take the cut yet: on a Cross Beam frame they keep the dither the desktop host drops.</p>
   </aside>
   <p>A cast module can link a draw-mode packet too, and every one a battle reaches passes the dither argument clear except the ground grid, the letterbox handler and one resident routine. The full list of call sites is in the <a href="../reference/functions.html">function reference</a>.</p>
 </section>
