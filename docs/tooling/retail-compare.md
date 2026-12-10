@@ -6639,6 +6639,18 @@ left. With every pose component aligned it reads the ghost pose (one pass
 older than the displayed frame, `RetailBattle::displayed_ghost_pose`); in the
 capture band it reads that pose whatever the alignment took.
 
+Where the walker tasks name the displayed pose
+([the walker tasks](#the-walker-tasks-name-the-root)), the ghost pose is their
+chain walked one pass further, not the RAM's tween table walked one pass past
+the displayed pose: under a follow re-armed every pass that table names a pose
+the camera never stood on. `battle_tunnelc_xain_bloody_horns_mid_cast`'s table
+walk reads yaw `2578`, where Noa clears the radius and draws solid; the chain
+reads `3090`, ten units off the displayed `3100`, where she ghosts as retail
+draws her (`image` exact `.916` to `.946`, the `_2` twin `.914` to `.947`).
+`battle_jou_party_noa_super_tempest_open` reads `.957` to `.997`: the chain's
+pass ghosts Vahn, standing beside the camera, where the table walk drew him
+solid across the right of the frame.
+
 The strike band `0x1E..=0x20` runs no row arm either, so a partly aligned
 strike frame re-derives its bits on the displayed pose
 (`LEGAIA_BATTLE_CAM_ALIGN`'s live half) instead of keeping the replay's:

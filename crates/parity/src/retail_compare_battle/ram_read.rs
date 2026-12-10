@@ -1567,14 +1567,30 @@ impl RetailBattle {
             let mut further_steps = steps.clone();
             further_steps.push(steps.last().copied().unwrap_or(frame_step(ram)));
             let further_vsyncs = further_steps.iter().map(|&s| u32::from(s.max(1))).sum();
-            let ghost = displayed_ghost_pose(
-                ram,
-                ctx,
-                action_state,
-                shown,
-                walk(&further_steps),
-                further_vsyncs,
-            );
+            // Where the walker tasks named the displayed pose, they name the
+            // pass before it too, which is the one the ghost pass read: the
+            // RAM's table walked a pass further back is a pose a follow
+            // re-armed every pass never stood on
+            // (`battle_tunnelc_xain_bloody_horns_mid_cast`: the table walk
+            // puts the yaw at `2578`, where Noa clears the radius; the
+            // chain's pass stands at `3090`, ten units off the shown `3100`,
+            // and ghosts her as retail draws her).
+            let further = chained
+                .then(|| {
+                    let mut lag = lag_steps.clone();
+                    lag.push(lag_steps.last().copied().unwrap_or(frame_step(ram)));
+                    walker_tasks::displayed_pose_over(
+                        ram,
+                        ctx,
+                        &lag,
+                        shown,
+                        module_rearms.then_some(0xC),
+                    )
+                })
+                .flatten()
+                .unwrap_or_else(|| walk(&further_steps));
+            let ghost =
+                displayed_ghost_pose(ram, ctx, action_state, shown, further, further_vsyncs);
             // The second root only where the shown pose is the plain walk's
             // own (no later rule moved it).
             let alt = displayed_alt.filter(|_| !chained && shown == plain_walk(&steps, false).0);
