@@ -7292,7 +7292,8 @@ step `3`: `nighto_summon_mid_cast` and `theeder_summon_mid_cast` read both, fram
 `25.6`, the stage dropped `9` to `15` vsyncs past the module's arm 1 where retail drops it `-1` to `9` past it
 (Orb, Theeder, Nighto, Swordie); on the seeking drive it drops `-1` to `5` past. What is left is the frame step under
 the flash `0x34` ([open thread](../reference/open-rev-eng-threads.md#a-summons-opening-on-mednafen)): the port prices it off a
-flat full-party row where Mednafen's flash frames fall from `371` to `149` (Theeder) and `202` to `86` (Nighto).
+flat full-party row where Mednafen's flash frames fall from `371` to `149` (Theeder) and `202` to `86` (Nighto);
+priced on the census instead (`LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=1`, opt-in), Nighto's and Swordie's run Mednafen's steps.
 A state saved past the stage keeps the drop in its pacer ring, as the `700` of the pass blocked in `CdlSetloc`, and
 the ring with the band's word names every pass since the band opened: the opening pass drains nothing, each later one
 its step, and the pass behind the hold runs at `4` ([the hold's frame](battle-stage-camera.md)).
