@@ -677,7 +677,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES) * LIST_ENTRY_CYCLES
         + match (f.player, f.player_clipped) {
             // Its list entry is among the fixed ones.
-            _ if f.player_near_rejected => 0,
+            _ if f.player_near_rejected || f.player_scale0 => 0,
             (None, false) => PLAYER_CYCLES,
             (None, true) => {
                 NPC_CYCLES

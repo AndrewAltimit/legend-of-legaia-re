@@ -381,7 +381,7 @@ impl World {
     }
 
     /// The player's live `+0x72`, `0x1000` with no player actor.
-    fn player_scale_word(&self) -> u16 {
+    pub(crate) fn player_scale_word(&self) -> u16 {
         self.player_actor_slot
             .and_then(|s| self.actors.get(s as usize))
             .map_or(0x1000, |a| a.move_state.field_72)

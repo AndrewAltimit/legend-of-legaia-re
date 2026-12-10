@@ -639,6 +639,10 @@ pub struct FieldFrameFeatures {
     /// The draw walk's near reject drops the player's model (view depth
     /// under `0xA1`, `0x8001AE9C`): only its list entry runs.
     pub player_near_rejected: bool,
+    /// The player's render scale `+0x72` is `0`: the animated renderer
+    /// `FUN_8001B964` returns at its head (`beq v0,zero` at `0x8001B9A0`),
+    /// ahead of every object, so the model costs nothing past its entry.
+    pub player_scale0: bool,
     /// The raised player's anchor stands inside its row's slab.
     pub player_clip_kept: bool,
     /// The field party HUD's panel the player's tick builds this frame
@@ -1727,6 +1731,11 @@ impl World {
                     m.field_52 & 0x20 != 0,
                 )
             });
+        // A hidden player (`CC F8 40 00 00 ..`, render scale `0`) passes the
+        // walk's gates and is refused by the renderer at its head:
+        // `taiku2_field_door_hop` holds Vahn at `+0x72 = 0` and retail's
+        // walk spends `220` cycles on him.
+        f.player_scale0 = self.player_actor_slot.is_some() && self.player_scale_word() == 0;
         // The player's model takes the clip arm on its own `+0x42` too
         // (`CC F8 C2`, `World::field_vm.player_field_42`): the animated
         // renderer reads the word off whichever actor it draws.
@@ -2043,6 +2052,36 @@ mod tests {
         );
         w.toggles.field_cost_shatter = false;
         assert_eq!(w.field_frame_features().unwrap().npc_objects, 2);
+    }
+
+    /// A player at render scale `0` costs its list entry only: the renderer
+    /// returns at its head (`0x8001B9A0`), as a near-rejected one does.
+    #[test]
+    fn a_hidden_player_prices_no_model() {
+        use super::super::field_frame_units::derived_field_frame_cost;
+        let mesh = MeshCost {
+            objects: 10,
+            verts: 200,
+            groups: 40,
+            kinds: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 380, 0],
+        };
+        let drawn = FieldFrameFeatures {
+            player: Some(mesh),
+            ..FieldFrameFeatures::default()
+        };
+        let hidden = FieldFrameFeatures {
+            player_scale0: true,
+            ..drawn
+        };
+        let rejected = FieldFrameFeatures {
+            player_near_rejected: true,
+            ..drawn
+        };
+        assert!(derived_field_frame_cost(&hidden) < derived_field_frame_cost(&drawn));
+        assert_eq!(
+            derived_field_frame_cost(&hidden),
+            derived_field_frame_cost(&rejected)
+        );
     }
 
     /// A model with a draw tint's blend up (`+0x78`, op `4C 81`) draws
