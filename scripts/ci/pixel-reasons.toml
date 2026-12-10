@@ -98,3 +98,11 @@ method = "correct"
 what = "battle_kor_shade_fatal_decision_mid_cast's retake runs the two-pass display law (two step-2 passes, LEGAIA_CAPTURE_DISPLAY_LAG 4), but the capture's screen is one pass behind the RAM: the replay's frame stands a pass ahead, and Fatal Decision's backdrop record and the bodies on it draw a pass on, about a fifth of a 5-bit step of colour over the whole frame (the HUD box blends it)."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_CAPTURE_DISPLAY_LAG=2' (retail-compare.py --images --filter =battle_kor_shade_fatal_decision_mid_cast)."
 evidence = "The capture's step bytes (0x1F800392 / 0x1F800393) read 2 / 2 and the history 2, 2, so the two-pass law reads 4 vsyncs; the retake at 2 reads .9838 against .4869 at 4, .2841 at 6 and .2062 at 8. Neither phase evidence answers (display_lag.rs): no effect-pool child is live and the backdrop pair is retired (weight 0x1000), so the double buffer's phase stays on the default; both tables hold a whole frame (361 / 356 packets)."
+
+[[cause]]
+id = "call-wave-retake-pass-early"
+kind = "test-setup"
+method = "correct"
+what = "zeto_call_wave_mid_cast (a Mednafen capture in Call Wave's capture band, state 0x70, retaken across the band's entry) runs the two-pass display law (step bytes 4 / 4, history and bodies' rings 4, 4: 8 vsyncs), but its screen stands a pass nearer the RAM, as battle_kor_shade_fatal_decision_mid_cast's does (fatal-decision-one-pass-display): the replay draws the wave's rays and the floor a pass on."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_CAPTURE_DISPLAY_LAG=6' (retail-compare.py --images --filter =zeto_call_wave_mid_cast)."
+evidence = "The retake reads .4953 at 7 and 8 vsyncs, .9802 at 5 and 6, .9642 at 4 and .0524 at 10: one basin a pass short of the law. The PCSX-Redux capture of the same cast (battle_garmel_zeto_call_wave_mid_cast) reads .9998 on the law, so what tells the two phases apart is not in the band's words; no effect-pool child or floor answers the double buffer's phase (display_lag.rs)."
