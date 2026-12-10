@@ -694,6 +694,20 @@ def score(exe: Path, args: list[str], wav: Path, samples: int, out: Path) -> dic
     return s
 
 
+def piece_rows(channel: str, s: dict) -> dict:
+    """A cast channel's piecewise fit (`pcm-retail`'s `cast_piece`): each half second's
+    cue correlation at its own shift and how far that shift sits from the one
+    whole-cast offset `<channel>_corr` is scored at. Report-only (`piece_`): a
+    cast whose keys drift partway through scores its `cast_corr` on the stretch
+    the one offset fits, and these name what the rest does."""
+    p = s.get("cast_piece")
+    if not p or not p.get("windows"):
+        return {}
+    return {f"piece_{channel}_corr": p["corr_median"],
+            f"piece_{channel}_at_offset": p["corr_at_offset"],
+            f"piece_{channel}_shift": p["lag_mean_vsyncs"]}
+
+
 def held_cue_voices(log: Path) -> int | None:
     """The cue voices the child's gate held (`held cue voices N` in its log)."""
     try:
@@ -1055,12 +1069,14 @@ def main() -> int:
                 f"{(d['voice_offset'] - d['offset']) / vs:+.1f} vsyncs past the cast's offset, "
                 f"window {d['window'][0] / vs:+.1f}..{d['window'][1] / vs:+.1f} vsyncs")
         rows = {"cast_corr": c["corr_median"], "cast_level": c["level_db"]}
+        rows |= piece_rows("cast", c)
         core_wav = out / f"{label}.castcore.wav"
         if core_wav.exists():
             silent = silenced(label, "castcore", state, stop_score=True)
             k = cast_core_score(exe, label, work, library, disc, silent, core_wav, cast, None, reach)
             if k and k["corr_median"] >= 0:
                 rows |= {"cast_core_corr": k["corr_median"], "cast_core_level": k["level_db"]}
+                rows |= piece_rows("cast_core", k)
         steps = out / f"{label}.steps"
         if steps.exists() and (sc := engine_cast_wav(exe, label, work, library, disc, steps)):
             samples = (sc.stat().st_size - 44) // 4
@@ -1072,12 +1088,14 @@ def main() -> int:
             )
             rows |= {"cast_steps_corr": c["corr_median"],
                      "cast_steps_level": c["level_db"]}
+            rows |= piece_rows("cast_steps", c)
             if core_wav.exists():
                 silent = silenced(label, "castcore", state, stop_score=True)
                 k = cast_core_score(exe, label, work, library, disc, silent, core_wav, sc, steps, reach)
                 if k and k["corr_median"] >= 0:
                     rows |= {"cast_core_steps_corr": k["corr_median"],
                              "cast_core_steps_level": k["level_db"]}
+                    rows |= piece_rows("cast_core_steps", k)
         return rows
 
     def mix_rows(label: str) -> dict:
@@ -1148,6 +1166,8 @@ def main() -> int:
                 was = base.get(label, {}).get(c)
                 if c.startswith("place_"):
                     print(f"[place] {label}.{c}={v}" + ("" if was is None else f" (was {was})"))
+                elif c.startswith("piece_"):
+                    print(f"[piece] {label}.{c}={v}" + ("" if was is None else f" (was {was})"))
                 elif was is None:
                     print(f"[new] {label}.{c}={v}")
                 elif c.endswith("corr") and v < was - CORR_SLACK:

@@ -1027,6 +1027,129 @@ fn mix_at_lag(pcm: &mut [i16], add: &[i16], lag: i64) {
     }
 }
 
+/// The cast's fit half a second at a time: report-only, beside the one
+/// whole-cast offset [`fit_cast_offset`] fits and `cast_corr` scores on.
+///
+/// A cast whose engine keys drift against retail's partway through (the Rage
+/// string's cues sit on retail's vsync for its first strikes and one to three
+/// vsyncs off after) fits one offset to its louder stretch, and every window
+/// of the other reads near zero: the waveform of a cue a vsync off does not
+/// correlate. That median says how much of the cast keys at one shift, not
+/// how far off the rest is. Each window whose cast is not silent at `offset`
+/// is fitted again within [`PIECE_REACH_VSYNCS`] of it on what the track
+/// leaves of the recording, and the score keeps both readings: the windows'
+/// correlation at the cast's own offset and at their own, and how far their
+/// own sits from it in vsyncs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize)]
+pub struct PieceScore {
+    /// Median window correlation at the window's own best shift.
+    pub corr_median: f64,
+    /// Median window correlation at the whole cast's offset.
+    pub corr_at_offset: f64,
+    /// Mean of each window's own shift less the cast's, absolute, in vsyncs.
+    pub lag_mean_vsyncs: f64,
+    /// The largest of them, signed (positive: the engine's cue is late).
+    pub lag_max_vsyncs: f64,
+    /// Windows scored.
+    pub windows: usize,
+}
+
+/// Vsyncs either side of the cast's offset a window's own shift may reach.
+pub const PIECE_REACH_VSYNCS: f64 = 4.0;
+
+/// See [`PieceScore`].
+pub fn piece_cast_score(
+    retail: &[i16],
+    track: &[i16],
+    cast: &[i16],
+    lag: i64,
+    offset: i64,
+    vsync_samples: f64,
+) -> PieceScore {
+    let mono = |pcm: &[i16], t: i64, gain: f64| -> f64 {
+        usize::try_from(t)
+            .ok()
+            .and_then(|t| pcm.get(t * 2..t * 2 + 2))
+            .map_or(0.0, |s| (f64::from(s[0]) + f64::from(s[1])) * 0.5 / gain)
+    };
+    let n = retail.len() / 2;
+    let left: Vec<f64> = (0..n as i64)
+        .map(|t| mono(retail, t, MEDNAFEN_RECORD_GAIN) - mono(track, t + lag, 1.0))
+        .collect();
+    let c: Vec<f64> = (0..cast.len() as i64 / 2)
+        .map(|t| mono(cast, t, 1.0))
+        .collect();
+    let reach = (PIECE_REACH_VSYNCS * vsync_samples) as i64;
+    // Window `[t0, t0 + WINDOW)` of the recording against the cast at shift
+    // `d` (cast sample `t - d` under recording sample `t`).
+    let corr = |t0: usize, d: i64| -> Option<f64> {
+        let (mut dot, mut ll, mut cc) = (0.0, 0.0, 0.0);
+        for (t, &l) in left.iter().enumerate().skip(t0).take(WINDOW) {
+            let v = usize::try_from(t as i64 - d)
+                .ok()
+                .and_then(|k| c.get(k))
+                .copied()?;
+            dot += l * v;
+            ll += l * l;
+            cc += v * v;
+        }
+        Some(dot / (ll * cc + 1e-9).sqrt())
+    };
+    let (mut best, mut at, mut lags) = (Vec::new(), Vec::new(), Vec::new());
+    for t0 in (WINDOW..n.saturating_sub(WINDOW)).step_by(WINDOW) {
+        let cast_rms = {
+            let e: f64 = (t0..t0 + WINDOW)
+                .filter_map(|t| {
+                    usize::try_from(t as i64 - offset)
+                        .ok()
+                        .and_then(|k| c.get(k))
+                })
+                .map(|v| v * v)
+                .sum();
+            (e / WINDOW as f64).sqrt()
+        };
+        if cast_rms < SILENT_RMS {
+            continue;
+        }
+        let Some(here) = corr(t0, offset) else {
+            continue;
+        };
+        // Every other sample, then every sample around the winner.
+        let coarse = (offset - reach..=offset + reach)
+            .step_by(2)
+            .filter_map(|d| corr(t0, d).map(|k| (k, d)))
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, d0)) = coarse else { continue };
+        let Some((k, d)) = (d0 - 2..=d0 + 2)
+            .filter_map(|d| corr(t0, d).map(|k| (k, d)))
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+        else {
+            continue;
+        };
+        best.push(k);
+        at.push(here);
+        lags.push((d - offset) as f64 / vsync_samples);
+    }
+    if best.is_empty() {
+        return PieceScore::default();
+    }
+    let median = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[(v.len() - 1) / 2]
+    };
+    PieceScore {
+        windows: best.len(),
+        lag_mean_vsyncs: lags.iter().map(|l| l.abs()).sum::<f64>() / lags.len() as f64,
+        lag_max_vsyncs: lags
+            .iter()
+            .copied()
+            .max_by(|a, b| a.abs().total_cmp(&b.abs()))
+            .unwrap_or(0.0),
+        corr_median: median(&mut best),
+        corr_at_offset: median(&mut at),
+    }
+}
+
 /// Mix the engine's cast recording into `pcm` (a render of the state's score
 /// or of its SPU alone) where it fits `retail` best: the cast's own offset
 /// fitted on the frame step's reach and the one-vsync reach, and the voice past
@@ -1045,7 +1168,7 @@ fn mix_cast_best(
     vsync_samples: f64,
     reach_extra: u8,
     retrack: Option<&dyn Fn(i64) -> Result<Vec<i16>>>,
-) -> Result<(Vec<i16>, Option<serde_json::Value>)> {
+) -> Result<(Vec<i16>, Option<serde_json::Value>, PieceScore)> {
     let lag = lag.unwrap_or_else(|| score_window(retail, &pcm).lag);
     let cast = read_wav(cast_path)?;
     // A CD-seek wait in the cast: the voice past it may start anywhere
@@ -1069,7 +1192,7 @@ fn mix_cast_best(
         crate::retail_compare_battle::frame_step(st.main_ram()?)
     };
     let track = pcm;
-    let mut best: Option<(f64, Vec<i16>, Option<serde_json::Value>)> = None;
+    let mut best: Option<(f64, Vec<i16>, Option<serde_json::Value>, i64)> = None;
     let mut reaches = vec![(0i64, 1u8)];
     if step > 1 {
         reaches.push((0, step));
@@ -1135,16 +1258,27 @@ fn mix_cast_best(
         for n in &notes {
             println!("{n} -> corr {corr:.4}");
         }
-        if best.as_ref().is_none_or(|(c, _, _)| corr > *c) {
-            best = Some((corr, mixed, drive));
+        if best.as_ref().is_none_or(|(c, _, _, _)| corr > *c) {
+            best = Some((corr, mixed, drive, offset));
         }
     }
-    let (_, mixed, drive) = best.expect("one reach is always tried");
-    Ok((mixed, drive))
+    let (_, mixed, drive, offset) = best.expect("one reach is always tried");
+    let piece = piece_cast_score(retail, &track, &cast, lag, offset, vsync_samples);
+    println!(
+        "{label}: piecewise cast corr {:.4} (at the cast's offset {:.4}) mean shift {:.2} vsyncs, \
+         widest {:+.2}, over {} windows",
+        piece.corr_median,
+        piece.corr_at_offset,
+        piece.lag_mean_vsyncs,
+        piece.lag_max_vsyncs,
+        piece.windows
+    );
+    Ok((mixed, drive, piece))
 }
 
 pub fn run(args: PcmRetailArgs) -> Result<()> {
     let mut cast_drive: Option<serde_json::Value> = None;
+    let mut cast_piece: Option<PieceScore> = None;
     let (pcm, label) = if let Some(state) = &args.resume_state {
         let st = psx_mednafen::SaveState::from_path(state)?;
         let mut spu = spu_resumed_from_retail(&st)?;
@@ -1193,7 +1327,7 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                     &mut spu, samples, &keys, offset,
                 ))
             };
-            let (mixed, drive) = mix_cast_best(
+            let (mixed, drive, piece) = mix_cast_best(
                 &retail,
                 pcm,
                 Some(0),
@@ -1206,6 +1340,7 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
             )?;
             pcm = mixed;
             cast_drive = drive;
+            cast_piece = Some(piece);
         }
         (pcm, state.display().to_string())
     } else {
@@ -1308,7 +1443,7 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                     ahead.map(|n| (&st, n)),
                 )?;
             }
-            let (mixed, drive) = mix_cast_best(
+            let (mixed, drive, piece) = mix_cast_best(
                 &retail,
                 pcm,
                 None,
@@ -1321,6 +1456,7 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
             )?;
             pcm = mixed;
             cast_drive = drive;
+            cast_piece = Some(piece);
         }
         (pcm, args.label.clone())
     };
@@ -1354,6 +1490,9 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
             let mut v = serde_json::to_value(&score)?;
             if let (Some(d), Some(m)) = (cast_drive.take(), v.as_object_mut()) {
                 m.insert("cast_drive".into(), d);
+            }
+            if let (Some(p), Some(m)) = (cast_piece.take(), v.as_object_mut()) {
+                m.insert("cast_piece".into(), serde_json::to_value(p)?);
             }
             std::fs::write(out, serde_json::to_string_pretty(&v)?)?;
         }
@@ -1597,6 +1736,49 @@ fn read_position(state: &Path, extracted: &Path) -> Result<(RetailSeqPosition, V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A cast whose second half keys a vsync late against retail's fits one
+    /// offset to one half; the piecewise score finds each half's own shift.
+    #[test]
+    fn the_piecewise_fit_finds_a_shift_that_changes_partway() {
+        let v = RETAIL_VSYNC_SAMPLES;
+        let n = 8 * WINDOW;
+        let mut seed = 1u32;
+        let mut noise = || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            ((seed >> 16) as i32 - 0x8000) as i16 / 4
+        };
+        // Noise run through an eight-tap average: a waveform with some width
+        // to its correlation peak, as a cue's has.
+        let raw: Vec<i32> = (0..n + 8).map(|_| i32::from(noise())).collect();
+        let src: Vec<i16> = (0..n)
+            .map(|t| (raw[t..t + 8].iter().sum::<i32>() / 4) as i16)
+            .collect();
+        let (late, cut) = (v as usize, n / 2);
+        let mut retail = vec![0i16; n * 2];
+        let mut cast = vec![0i16; n * 2];
+        for t in 0..n {
+            let r = (f64::from(src[t]) * MEDNAFEN_RECORD_GAIN) as i16;
+            retail[2 * t] = r;
+            retail[2 * t + 1] = r;
+            // The engine's cue at `t` holds retail's at `t` before the cut and
+            // retail's at `t - late` past it: its sound a vsync late.
+            let e = if t < cut {
+                src[t]
+            } else {
+                src[t.saturating_sub(late)]
+            };
+            cast[2 * t] = e;
+            cast[2 * t + 1] = e;
+        }
+        let track = vec![0i16; n * 2];
+        let p = piece_cast_score(&retail, &track, &cast, 0, 0, v);
+        assert!(p.windows >= 6, "{p:?}");
+        assert!(p.corr_median > 0.99, "{p:?}");
+        assert!(p.corr_at_offset < 0.5, "{p:?}");
+        assert!(p.lag_mean_vsyncs > 0.3 && p.lag_mean_vsyncs < 0.7, "{p:?}");
+        assert!((p.lag_max_vsyncs.abs() - 1.0).abs() < 0.01, "{p:?}");
+    }
 
     /// The `.drive` sidecar's last run of waiting ticks is the wait the voice
     /// follows; a recording that never waited has none.
