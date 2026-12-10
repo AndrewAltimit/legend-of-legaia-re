@@ -307,8 +307,9 @@ impl Camera {
         //     - X centred on zero, Y upward only. Retail runs it on every
         //     call, moved or not, snapped or not, so it sits outside the
         //     ease branch; the arithmetic is `FUN_801D9D30`'s, which the
-        //     ease tail duplicates verbatim.
-        {
+        //     ease tail duplicates verbatim. It is the player tick's, once a
+        //     game frame: a vsync that runs no pass draws nothing.
+        if passes > 0 {
             let mut eye = [g[3], g[4]];
             legaia_engine_camera::battle_camera::apply_shake(
                 &mut eye,

@@ -141,7 +141,14 @@ impl Camera {
         // (the mover links at the tail when its beat stages it), so its
         // held-camera shake step lands first and the mover's tail rolls the
         // pair the frame shows ([`Self::held_shake_under_script`]).
-        if self.mover.is_some()
+        // Both shake steps are a game frame's, so they run on the vsync that
+        // opens one (the credited step lands there) and draw nothing on the
+        // vsyncs the frame spans: `jouind` `P2[4]`'s retail film draws four
+        // values a frame under its glide (the player's pair, then the
+        // mover's) and two once it lands.
+        let frame_open = dt > 0;
+        if frame_open
+            && self.mover.is_some()
             && world.scene_mode() != legaia_engine_mode::mode::SceneMode::Menu
             && zone_camera_scene(world)
         {
@@ -157,12 +164,15 @@ impl Camera {
                 dt
             };
             let arrived = mv.tick(dt);
-            mv.store_frame(
-                &mut self.globals.0,
-                &mut self.zone.shake_offset,
-                u32::from(world.camera_shake_amplitude()),
-                &mut self.zone.shake_seed,
-            );
+            // A mover the walk did not reach this vsync stores nothing.
+            if dt > 0 {
+                mv.store_frame(
+                    &mut self.globals.0,
+                    &mut self.zone.shake_offset,
+                    u32::from(world.camera_shake_amplitude()),
+                    &mut self.zone.shake_seed,
+                );
+            }
             if arrived {
                 self.mover = None;
             }
@@ -264,7 +274,7 @@ impl Camera {
                 }
                 self.drain_zone_requests_under_script(world);
                 self.tick_arrival_under_script(world, ease_dt);
-                self.held_shake_under_script(world, gliding);
+                self.held_shake_under_script(world, gliding || !frame_open);
             }
             if scripted && gliding && self.mode == CameraMode::Follow {
                 // A scripted glide in a free-roam scene drives these same
@@ -376,11 +386,12 @@ impl Camera {
     /// previous jitter pair comes back out of eye X / Y every frame, so a
     /// shot snapped while the screen shook keeps the pair the last shaken
     /// frame drew taken out of it once the amplitude drops to zero. A glide
-    /// frame took its step ahead of the mover (see [`Self::tick_globals`]).
+    /// frame took its step ahead of the mover (see [`Self::tick_globals`]),
+    /// and a vsync that opens no game frame takes none (`skip`).
     ///
     /// REF: FUN_801D1344, FUN_801D9D30
-    fn held_shake_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W, gliding: bool) {
-        if !gliding {
+    fn held_shake_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W, skip: bool) {
+        if !skip {
             self.held_shake(world);
         }
     }
