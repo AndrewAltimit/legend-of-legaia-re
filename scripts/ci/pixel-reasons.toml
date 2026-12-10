@@ -66,3 +66,11 @@ method = "mask"
 what = "balden_devil_pump_pre_multi_cutter's far shot (states 0x2B late through 0x50) draws the stage's grass panel, a POLY_FT4 the GTE's SX / SY clamp folded (corners (-1024, -146), (1023, 147), (291, 66), (636, 46)), over the top band of the screen. The outline-walk stand-in covers the band as the capture's walk does, but the capture draws one dark texel a row there (green 1 of 31, no dither) where the port draws the panel's textured grass two to three steps brighter and dithered."
 how = "Mask rows 0..84 of the film's vsyncs 148..224."
 evidence = "Every differing pixel of those pairs but a few dozen lies above row 85 (state 0x2E: 12431 of about 12450); the band's block score reads .999 (renderer-port.md, the outline walk), so the coverage is the capture's and the texel is not. Retail's band reads one value across each row (G 1 at rows 2..30, 2 at row 40), the port's 3..4 under the dither: the walk's UV across the folded corners or the packet's cue, not read yet."
+
+[[cause]]
+id = "wipe-results-entry-yaw-one-chase-pass"
+kind = "test-setup"
+method = "correct"
+what = "battle_jou_party_wipe_results_retail (hold 3, step 3, display lag 6) shows the frame two passes before the RAM's, and the seat walks the camera back one: the results table's arming pass (yaw 897, from the RAM's 792 on the table to 484). The pass before it is the wipe's in-fight framing, which case 6 re-arms on every action pass on a drifting yaw counter, so the live yaw still moved that pass; the seat stands it at the arming pass's origin, three units round from the frame on screen, and the whole stage turns with it."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=0,894,0,1280,4920,-870,0,850,0,0,484,0,1280,4915,-870,-0,850,0': the seated pose with its live yaw 894, three less."
+evidence = "A sweep of the seated live yaw under --fresh reads exact .3875 / .6763 / .7626 / .9217 / .9819 / .6191 / .8144 / .4341 at 885 / 891 / 892 / 893 / 894 / 897 / 895 / 901: a single peak at 894. Three is one step-3 pass of an in-fight re-arm whose gap is under its twelve-frame table (ceil(gap / 12) a vsync), the chase that follows the counter's drift (0x801E29E4..0x801E2A24); the counter the pass read is not in the RAM (the results frame stores 0x7C0 over it, 0x8004F920), so the gap, and with it the step, is not recoverable from the state."
