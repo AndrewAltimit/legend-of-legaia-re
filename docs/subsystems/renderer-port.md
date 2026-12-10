@@ -972,6 +972,7 @@ battle units the port draws `SZ` is `w` itself.
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
 | Theeder prongs, charge beam's far half | over the 3D frame in their own order | depth-tested at their two ends' average entry |
 | Battle fades past the text's bucket | over the 3D frame | sorted and depth-tested at their layer's entry |
+| Cross Beam's beam bodies | over the 3D frame | sorted and depth-tested at entry `0x400` |
 | Other screen primitives (value readout, HUD) | over the 3D frame in their own order | unchanged |
 
 A fixed entry is a depth too: entry `n` holds the leaves whose mean `SZ` is
