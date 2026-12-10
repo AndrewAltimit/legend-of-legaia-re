@@ -1025,6 +1025,9 @@ void main() {
     mat4 m = u_mvp * model;
     float z = (m * vec4(a_position, 1.0)).w;
     if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) z = gteEyePoint(m, a_position, false).z / u_gte_sat.x;
+    /* A corner behind the eye reads depth zero: a draw's one IR0, staged as a
+     * ramp topped at the eye, holds over a packet the GTE clamp folded. */
+    z = max(z, 0.0);
     float ir = clamp((z - v_cue.x) / max(v_cue.y - v_cue.x, 1.0), 0.0, 1.0) * v_cue.z;
     float w12 = floor(ir * 4096.0 + 0.02);
     if (w12 > 0.0) {
