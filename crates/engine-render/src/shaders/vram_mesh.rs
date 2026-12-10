@@ -385,6 +385,17 @@ fn vs_main(
         );
     }
     out.prim_color_flat = out.prim_color;
+    // The battle ground diagnostic's vertex-stage tests (`ground_diag_mode`):
+    // 64 hands the colour attribute's bytes through the flat varying as
+    // fetched, 128 a constant, so the fragment's raw view (256) tells the
+    // fetch, the vertex arithmetic and the varying apart.
+    let vs_diag = select(0u, ground_diag_mode(), is_battle_ground(cba_tsb_in.x, cba_tsb_in.y));
+    if (vs_diag & 64u) != 0u {
+        out.prim_color_flat = vec3<f32>(f32(color_in.x), f32(color_in.y), f32(color_in.z));
+    }
+    if (vs_diag & 128u) != 0u {
+        out.prim_color_flat = vec3<f32>(192.0);
+    }
     out.prim_bary = prim_corner_weight(position, prim_c0, prim_c1, prim_c2, prim_c3);
     out.quad_u = vec4<f32>(-1.0);
     if u.psx_params.z >= 1.5 {
@@ -1099,7 +1110,8 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // The battle ground diagnostic (`Renderer::set_ground_diag`), a bit set
     // on the ground tile's fragments only: 1 drops the cue, 2 takes one
     // texel of the tile, 4 a fixed packet colour, 8 skips enhanced
-    // lighting, 16 the occlusion fade, 32 shows the packet colour raw.
+    // lighting, 16 the occlusion fade, 32 shows the packet colour raw, 256
+    // the flat packet colour raw (64 / 128 set it in the vertex stage).
     let ground_diag = select(0u, ground_diag_mode(), is_battle_ground(cba, tsb));
     if ((u.flags.z % 2.0) > 0.75 && (ground_diag & 16u) == 0u
         && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
@@ -1182,6 +1194,9 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     }
     if (ground_diag & 32u) != 0u {
         return vec4<f32>(clamp(in.prim_color / 255.0, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    }
+    if (ground_diag & 256u) != 0u {
+        return vec4<f32>(clamp(in.prim_color_flat / 255.0, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
     }
     // Retail order: DPCS blends the PACKET COLOUR toward the far colour, then
     // the GPU multiplies the texel by the result and saturates. A cued draw

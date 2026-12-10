@@ -322,23 +322,23 @@ impl PlayWindowApp {
 /// How long each battle ground diagnostic runs (`cycle_battle_ground_diag`).
 const GROUND_DIAG_SECS: u64 = 6;
 
-/// The battle ground diagnostic's tests in cycle order. Every test past the
-/// first takes the flat floor (one texel of the tile, no distance fade) so
-/// what is left is a darkening on top of the floor's own colour, and then
-/// removes one candidate: the interpolated packet colour, enhanced
-/// lighting, the occlusion fade, all three; one shows the interpolated
-/// packet colour itself, and the last draws the flat floor at its own depth
-/// instead of the far bucket (`push_actors`).
+/// The battle ground diagnostic's tests in cycle order. The raw tests draw
+/// the ground's packet colour itself, nothing else: the flat (provoking
+/// vertex) colour as the vertex stage leaves it, the colour attribute's bytes
+/// as fetched, a constant handed through the same flat varying, and the
+/// interpolated colour. Then the normal frame with the depth fade off, the
+/// flat floor (one texel, no fade), and the raw bytes again at the floor's
+/// own depth instead of the far bucket (`push_actors`).
 const GROUND_DIAG_TESTS: [&str; 8] = [
     "normal",
+    "flat colour shown raw",
+    "colour bytes shown raw",
+    "constant through the flat varying",
+    "interpolated colour shown raw",
+    "normal, no depth fade",
     "flat floor",
-    "flat floor, fixed packet colour",
-    "flat floor, no enhanced lighting",
-    "flat floor, no see-through fade",
-    "packet colour shown raw",
-    "flat floor, all three off",
-    "flat floor at real depth",
+    "colour bytes raw at real depth",
 ];
 
 /// [`GROUND_DIAG_TESTS`]' `Renderer::set_ground_diag` bit sets.
-const GROUND_DIAG_BITS: [u32; 8] = [0, 3, 7, 11, 19, 32, 31, 3];
+const GROUND_DIAG_BITS: [u32; 8] = [0, 256, 320, 384, 32, 1, 3, 320];
