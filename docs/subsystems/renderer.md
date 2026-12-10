@@ -3441,8 +3441,22 @@ rasteriser does not divide by `1/w`.
   applies to the VRAM-mesh modules the game then creates. An Android build
   runs it only when made with `LEGAIA_DIAG_PIPELINE_PROBE` set or with the
   system property `debug.legaia.pipeline_probe` at `1` (`reset` starts over).
-  Every Android build also marks each pipeline it creates beside the
-  pipeline cache, and logs the one a crashed launch left.
+- **Android, the GPU-driver guard:** every Android build names each
+  pipeline in a marker file under the pipeline-cache directory while it
+  creates it (`renderer/gpu_guard.rs`). A marker left at start-up is a
+  launch that died in the driver creating that pipeline, and raises the
+  guard one level for every module created after it: level 1 turns wgpu's
+  runtime checks off (no index clamps, no loop bounding); level 2 also
+  rewrites every helper that took the projection matrix by value to read
+  `u.mvp` itself, as Dawn does for every Qualcomm driver. The level never
+  falls on the same driver, a death at the top level is logged rather than
+  escalated, and a new driver starts over, so the guard cannot loop. Each
+  level draws the picture of the one below (a desktop PSX town and battle
+  frame are identical at all three), so a launch the user killed mid-build
+  costs nothing visible. The launcher shows one line while a level is in
+  force; `LEGAIA_DIAG_GPU_GUARD` forces a level on any host. A phone whose
+  driver never crashed, such as the Adreno 830, builds the modules as
+  written.
 - Texture page (`tsb`) and CLUT base address (`cba`) stay
   `@interpolate(flat)`: they are per-primitive in retail.
 
