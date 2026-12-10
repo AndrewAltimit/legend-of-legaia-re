@@ -1,0 +1,72 @@
+# The overworld curvature builder's heap and gate arms, the CD read's stream
+# and libcd-result arms, and the field decoration pass's overflow fix-ups.
+
+[[arm]]
+entry = "0x800271A8"
+image = "7564dc7605f5f8f0"
+range = "0x800271D4..0x800271D8"
+verdict = "unported"
+reason = "the builder's early return while _DAT_8007B6A8 is clear: it leaves the previous buffers untouched. The port's table is one static built once (overworld_curvature::curvature_table), not a buffer a call refills, and whether a frame bends is the hosts' curve scale (camera_frame), so there is no call to skip"
+
+[[arm]]
+entry = "0x800271A8"
+image = "7564dc7605f5f8f0"
+range = "0x80027200..0x80027204"
+verdict = "unported"
+reason = "the first call's heap allocation of the 0x8000-byte ramp buffer (FUN_80017888(0, 0x8000) into _DAT_8007BB08): the port holds the ramp in a local and the table in a static (overworld_curvature::curvature_table), and has no retail heap"
+
+[[arm]]
+entry = "0x800271A8"
+image = "7564dc7605f5f8f0"
+range = "0x80027228..0x8002722C"
+verdict = "unported"
+reason = "the first call's heap allocation of the 0x8000-byte table buffer (FUN_80017888(0, 0x8000) into _DAT_8007BB04): the port's table is a static (overworld_curvature::curvature_table), with no retail heap behind it"
+
+[[arm]]
+entry = "0x8003E800"
+image = "bc6d4ce4df7f30f1"
+range = "0x8003E848..0x8003E84C"
+verdict = "unported"
+reason = "a stream queued at gp+0x928 is stopped (FUN_8003ED04(0)) before the read is issued; the port keeps no CD stream queue, its reads completing when issued (ProtCdDmaHost::async_lba_load)"
+
+[[arm]]
+entry = "0x8003F128"
+image = "4d9fa169175a6efd"
+range = "0x8003F188..0x8003F18C"
+verdict = "cannot-drive"
+reason = "gp+0x904 is zeroed at 0x8003F15C, one call (FUN_8005C42C) before the test, and only the CD callbacks (stores at 0x8003DB04..0x8003DCEC) raise it, so the CdSync / CdControl(9) arm runs only when a CD interrupt lands inside that call; the interpreter delivers no CD interrupt"
+
+[[arm]]
+entry = "0x8003F128"
+image = "4d9fa169175a6efd"
+range = "0x8003F1C0..0x8003F1C4"
+verdict = "unported"
+reason = "CdControl(CdlSetloc) answering other than 2 arms the retry countdown gp+0x958 = 0xB4 and leaves the read callback unset; the port issues no libcd command, its read completing or failing as it is issued (ProtCdDmaHost::kick_libcd_read)"
+
+[[arm]]
+entry = "0x801F7088"
+image = "79e9f396e3452c27"
+range = "0x801F7278..0x801F727C"
+verdict = "unreachable"
+reason = "the first-column rounding's fix-up on the positive side: under s > 0 (blez at 0x801F726C) negu leaves -s < 0, so bgez never branches (FUN_801F7088 in PROT 0900)"
+
+[[arm]]
+entry = "0x801F7088"
+image = "79e9f396e3452c27"
+range = "0x801F7290..0x801F7294"
+verdict = "unreachable"
+reason = "the first-column rounding's overflow fix-up: -s + 0x7F turns negative only for s within 0x7F of i32::MIN; s is the focus X word less the window's left edge, which stay inside the map's +-0x8000 span (FUN_801F7088 in PROT 0900)"
+
+[[arm]]
+entry = "0x801F7088"
+image = "79e9f396e3452c27"
+range = "0x801F72B0..0x801F72B4"
+verdict = "unreachable"
+reason = "the first-row rounding's fix-up on the positive side: under s > 0 (blez at 0x801F72A8) negu leaves -s < 0, so bgez never branches (FUN_801F7088 in PROT 0900)"
+
+[[arm]]
+entry = "0x801F7088"
+image = "79e9f396e3452c27"
+range = "0x801F72C8..0x801F72CC"
+verdict = "unreachable"
+reason = "the first-row rounding's overflow fix-up: -s + 0x7F turns negative only for s within 0x7F of i32::MIN; s is the focus Z word less the window's top edge, which stay inside the map's +-0x8000 span (FUN_801F7088 in PROT 0900)"

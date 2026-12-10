@@ -116,14 +116,29 @@ fn the_visible_tile_crop_matches_the_pass() {
             if rng.below(4) == 0 {
                 r[3] = 0x7E + rng.below(2) as u8;
             }
+            // A region whose first row sits at the map's far edge: the row
+            // floor `R1 + 2` clamps to `0x7E` (`0x801F7374..0x801F7384`), and
+            // the walk's first rows fall under `R1 - 1` (`0x801F7528`).
+            if rng.below(8) == 0 {
+                r[1] = 0x7D + rng.below(3) as u8;
+                r[3] = r[1] + 1 + rng.below(2) as u8;
+            }
             r
         };
-        let window: [i8; 4] = [
+        let mut window: [i8; 4] = [
             -(rng.below(10) as i8),
             -(rng.below(10) as i8),
             rng.below(10) as i8,
             rng.below(12) as i8,
         ];
+        // Now and then a window wound inside out by ten tiles or more, which
+        // walks no column or no row at all (`blez` at `0x801F74C0` /
+        // `0x801F74D4`).
+        match rng.below(16) {
+            0 => window[3] = window[1] - 10 - rng.below(3) as i8,
+            1 => window[2] = window[0] - 10 - rng.below(3) as i8,
+            _ => {}
+        }
         // The focus, stored negated, around the region (and now and then
         // well outside it, where the clamp moves the window).
         let spread = if round % 4 == 0 { 0x2000 } else { 0x800 };
