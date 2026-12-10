@@ -1932,7 +1932,8 @@ the pass's own `step`. Its RAM still holds the frame before (`gp+0x480` one shor
 row's), so the angle is wound on for the pass and the pass taken back off, as above. Five
 enemy films open this way, and each stood its mist a pass round: `kor_gaza_166_astral_wave`
 `.9482` to `.9841`, `kor_ghost_knight_v_windhash` `.9625` to `.9943`,
-`nilboa_aluru_v2_aluru_cannon` `.9539` to `.985`.
+`nilboa_aluru_v2_aluru_cannon` `.9539` to `.985`, `balden_orb_v2_hyper_heal` `.97` to
+`.9985`, `bubu2_spoon_heal` `.9881` to `.9983`.
 
 A recording with no RAM image at the cast begin has the angle wound on from the
 state's own RAM (`wound_state_backdrop_yaw`): `step >> 1` for every battle pass the

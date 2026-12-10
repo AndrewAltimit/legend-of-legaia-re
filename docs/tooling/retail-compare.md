@@ -6220,6 +6220,19 @@ and effects. The camera itself is measured by the recordings above. A turning
 shot's yaw stays law (`retake_turning_yaw`). Without a pin the law takes the last
 spent party seat, the plain style and a caster at home.
 
+**The walker tasks settle the walk.** Where the tasks the pool still holds chain back
+across the display lag ([the walker tasks](#the-walker-tasks-name-the-root)), they name
+the displayed pose outright, and the case-6 walk, its start and its pins stand aside, as
+they do under a turning shot (`retake_stale_walk_pose` returns the chained pose). The
+inferred walk stood a few units off it: `battle_retona_viguro_lv2_thunder_break_mid_cast`
+at pitch `2`, TR y `1270`, TR z `5226` against the chain's `5`, `1257`, `5187` (`image`
+`.3217` to `.9966`), and `battle_kor_gaza_166_astral_wave_mid_cast` at pitch `9`, TR z
+`5153`, focus `(48, 686)` against `6`, `5171`, `(43, 696)` (`.5714` to `.9997`). Over the
+two hundred cast stills nine rise and none falls, the others among them Moldy Breath
+(`battle_jou_slippery_v3_moldy_breath_mid_cast` `.4781` to `.9996`), Windcutter on Barra and
+Boogie Pump (`.557` and `.5085` to `.999`) and `battle_vozz_viguro_thunder_break_mid_cast`
+(`.7595` to `.9838`).
+
 A turning case `0xE` shot leaves the framing it replaced in its own yaw: the
 case aims the live yaw `step * 4` on every pass (`0x801DCB18`), and the
 accumulator counts its passes, so the RAM's yaw walks back onto the case-6 yaw

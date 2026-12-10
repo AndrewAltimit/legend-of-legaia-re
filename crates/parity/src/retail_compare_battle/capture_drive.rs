@@ -670,6 +670,15 @@ impl RetailBattle {
         let SpanGate::Age { accum } = self.span_gate else {
             return None;
         };
+        // The walker tasks name the displayed pose outright where they chain
+        // back across the display lag ([`Self::retake_turning_pose`]'s rule):
+        // the case-6 walk below infers its start and its yaw, and both
+        // `battle_retona_viguro_lv2_thunder_break_mid_cast` (`.32`) and
+        // `battle_kor_gaza_166_astral_wave_mid_cast` (`.57`) stood a few
+        // units of pitch, depth and focus off the chained pose.
+        if self.displayed_cam_chained {
+            return Some(self.displayed_cam_live);
+        }
         let (step, _) = self.step_run;
         let shot_passes = if accum == 16 * u16::from(step) {
             2
