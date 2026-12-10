@@ -441,6 +441,44 @@ pub fn price_decoration(
 impl DecoGeom {
     /// Every object of `tmd`, its vertices flattened in object order and
     /// each primitive re-based into them.
+    /// [`Self::from_tmd`] with each object's vertices posed at its bone's
+    /// rigid transform `(pos, rot)` (`R = Rz . Ry . Rx`, then `+ pos`), the
+    /// frame-0 pose a bound prop's clip gives it (`FUN_8001B964`'s per-part
+    /// matrices under the actor's); an object past the list stays at rest.
+    pub fn from_tmd_posed(
+        tmd: &legaia_tmd::Tmd,
+        raw: &[u8],
+        bones: &[([i16; 3], [i16; 3])],
+    ) -> Self {
+        const A2R: f32 = std::f32::consts::TAU / 4096.0;
+        let mut out = Self::from_tmd(tmd, raw);
+        let mut at = 0usize;
+        for (i, o) in tmd.objects.iter().enumerate() {
+            let n = o.vertices.len();
+            if let Some((p, r)) = bones.get(i) {
+                let (sx, cx) = (f32::from(r[0]) * A2R).sin_cos();
+                let (sy, cy) = (f32::from(r[1]) * A2R).sin_cos();
+                let (sz, cz) = (f32::from(r[2]) * A2R).sin_cos();
+                for v in &mut out.verts[at..at + n] {
+                    let q = legaia_tmd::mesh::rot_zyx(
+                        [f32::from(v[0]), f32::from(v[1]), f32::from(v[2])],
+                        cx,
+                        sx,
+                        cy,
+                        sy,
+                        cz,
+                        sz,
+                    );
+                    *v = std::array::from_fn(|k| {
+                        (q[k] + f32::from(p[k])).round().clamp(-32768.0, 32767.0) as i16
+                    });
+                }
+            }
+            at += n;
+        }
+        out
+    }
+
     pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> Self {
         let mut out = Self::default();
         for o in &tmd.objects {

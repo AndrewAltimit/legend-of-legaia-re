@@ -1585,11 +1585,10 @@ impl World {
                 f.placed_near_prims += u32::from(p.prims);
             } else {
                 f.add_placed(p);
-                if let Some((g, geom)) = placed_outcomes.as_ref().zip(
-                    p.geom
-                        .filter(|_| !p.posed)
-                        .and_then(|i| table.decoration_geoms.get(i as usize)),
-                ) {
+                if let Some((g, geom)) = placed_outcomes
+                    .as_ref()
+                    .zip(p.geom.and_then(|i| table.decoration_geoms.get(i as usize)))
+                {
                     self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch);
                 }
                 if let Some(r) = p.bind {
