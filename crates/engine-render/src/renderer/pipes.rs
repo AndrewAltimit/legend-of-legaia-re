@@ -176,7 +176,7 @@ impl Pipes {
     /// Declare a WGSL shader module, created when a pipeline first needs it.
     pub(crate) fn module(&self, label: &'static str, source: impl Into<String>) -> Module {
         let device = self.device.clone();
-        let source: String = source.into();
+        let source = crate::shaders::platform_source(source.into());
         Module(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
             let m = device.create_shader_module(wgpu::ShaderModuleDescriptor {

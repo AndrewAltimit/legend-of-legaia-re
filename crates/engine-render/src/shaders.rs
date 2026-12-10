@@ -37,6 +37,56 @@ pub(crate) fn scene_lights_wgsl_for_tests() -> &'static str {
     SCENE_LIGHTS_REAL_WGSL
 }
 
+/// The ground guard's declaration in the VRAM-mesh source
+/// (`vram_mesh.rs`'s `ground_guard`), off as written.
+const GROUND_GUARD_DECL: &str = "const GROUND_GUARD: u32 = 0u;";
+
+/// The ground guard this process builds its VRAM-mesh modules with: `0`
+/// off, `1` correct, `2` paint the fragments it would correct magenta.
+///
+/// On by default on the Android build only. The guard reroutes a battle
+/// ground fragment whose interpolated position has left its primitive, which
+/// a desktop GPU never produces, so the desktop and browser builds keep the
+/// source as written. `LEGAIA_DIAG_GROUND_GUARD` (`0` / `off`, `1`, `probe`)
+/// overrides it at run time on any host; an Android build made with
+/// `LEGAIA_DIAG_GROUND_PROBE` set probes instead of correcting.
+pub(crate) fn ground_guard_mode() -> u32 {
+    if let Ok(v) = std::env::var("LEGAIA_DIAG_GROUND_GUARD") {
+        return match v.as_str() {
+            "0" | "off" => 0,
+            "probe" => 2,
+            _ => 1,
+        };
+    }
+    if cfg!(target_os = "android") {
+        return if option_env!("LEGAIA_DIAG_GROUND_PROBE").is_some() {
+            2
+        } else {
+            1
+        };
+    }
+    0
+}
+
+/// A shader source as this platform builds it: the ground guard switched to
+/// [`ground_guard_mode`] where the source declares it, every other source
+/// untouched.
+pub(crate) fn platform_source(source: String) -> String {
+    with_ground_guard(source, ground_guard_mode())
+}
+
+/// `source` with its ground guard (if it declares one) built in `mode`.
+pub(crate) fn with_ground_guard(source: String, mode: u32) -> String {
+    if mode == 0 || !source.contains(GROUND_GUARD_DECL) {
+        return source;
+    }
+    source.replacen(
+        GROUND_GUARD_DECL,
+        &format!("const GROUND_GUARD: u32 = {mode}u;"),
+        1,
+    )
+}
+
 /// Prepend [`PSX_DITHER_WGSL`] (and the stub `scene_point_gain`) to a
 /// shaded 3D shader source so its fragment stage can call `psx_dither` /
 /// `dyn_light`. WGSL module-scope declarations are order-independent, so

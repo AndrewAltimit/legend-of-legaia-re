@@ -65,6 +65,30 @@ fn both_shader_texts_parse() {
     let _ = parse_glsl(&page_fragment_glsl());
 }
 
+/// The ground guard's builds (`shaders::with_ground_guard`: `1` corrects,
+/// `2` probes) parse and validate under both compositions, and each one is a
+/// different module from the source as written.
+#[test]
+fn ground_guard_builds_validate() {
+    use crate::shaders::with_ground_guard;
+    for compose in [compose_psx_shader, compose_scene_lit_shader] {
+        let off = compose(VRAM_MESH_SHADER_SRC);
+        assert!(off.contains("const GROUND_GUARD: u32 = 0u;"));
+        for mode in [1u32, 2] {
+            let src = with_ground_guard(off.clone(), mode);
+            assert!(src.contains(&format!("const GROUND_GUARD: u32 = {mode}u;")));
+            let module = parse_wgsl(&src);
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .unwrap_or_else(|e| panic!("ground guard {mode}: {e:?}"));
+        }
+        assert_eq!(with_ground_guard(off.clone(), 0), off);
+    }
+}
+
 /// The blend pass's foreground is the GPU's truncated 5-bit channel on both
 /// hosts: `floor(texel5 * colour / 128)`. A dim texel under a dim colour
 /// adds nothing, and an exact step keeps its value.
