@@ -5161,6 +5161,16 @@ later one at half. Port: `BattleState::creature_seat_restage`, raised by the cha
 `0xFF` stage on the bare seat and spent by `World`'s creature spawn. Grade `disassembly`
 + `capture`.
 
+The install pass's own node tick is what spends the bit, so the golem's first advance is
+the pass after its seat. `rugi_rogue_pre_rogue_thunder`'s recording seats the golem at
+vsync `286` and reads cursor `16` at `290`, then `28`, `40`, `52` a pass. Ticked only from
+the next pass on, the port's golem held the installer's rate `2` for a pass, committed a
+pass late and stood one keyframe behind retail's for the rest of the cast: its limbs read
+up to `1.4%` wider on screen and a share of its semi-transparent packets linked a bucket
+deeper. Seated with its seat-pass tick (`World::run_seat_pass_node_tick`), the replay
+reads `16`, `28`, `40` from the same seat, and the strict films read Thunder `.955` to
+`.974`, Flame `.973` to `.999` and Wind `.993` to `.997`. Grade `capture`.
+
 **Element Change's flame cones turn with the passes.** Arm 0 seats the emitter `0x801F8EB8` on
 the caster's `+0x34` trio and `+0x44` angles (`jal 0x80050ED4` at `0x801F8AB0`). Its program sets
 the yaw rate `+0x82 = 0x10 << 3` (op `0x04`) ahead of its loop, so the part tick's motion block
@@ -7672,7 +7682,9 @@ row, Horn's hidden one included (cursor `3`, held there until arm 6 shows it: a 
 node's `+0x74` holds no tint word yet, so the zero-colour skip cannot stop that advance).
 The engine's hosts seat after the world tick, past the pass's anim walk, so
 `World::seat_summon_actor` lands the held seat writes and then runs the creature's own
-slice of the walk for the pass (`World::run_seat_pass_node_tick`).
+slice of the walk for the pass (`World::run_seat_pass_node_tick`). A capture module that
+seats a creature with no stager (PROT 0964's golem) takes the same slice, keyed on the
+capture band's spell.
 
 The seat pass also eases the new node's colour word before its first draw.
 The frame driver `FUN_80046A20` calls the presentation tint SM `FUN_80050120`

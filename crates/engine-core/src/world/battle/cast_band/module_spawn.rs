@@ -203,7 +203,15 @@ impl World {
                 st.goal = at;
             }
         }
-        if let Some(e) = entry {
+        // A capture module seats its creature with no stager (PROT 0964's
+        // golem), on its own band's pass all the same: the node's first tick
+        // runs there and takes the seat's stale bump at once.
+        let pass_entry = entry.or_else(|| {
+            self.casting
+                .capture_spell
+                .and_then(|spell| self.cast_module_for(spell))
+        });
+        if let Some(e) = pass_entry {
             self.run_seat_pass_node_tick(e, slot);
         }
     }
