@@ -35,11 +35,14 @@ impl World {
     /// way the pass that poses the bodies derives it: every body pair
     /// `+0x3C..+0x40` (the live pair plus the new pose's centroid) and the
     /// Mystic Shield, which sits on the first monster seat's pair.
+    ///
+    /// The shield stands on its seat's pair of the pass before the seated
+    /// one ([`Self::settle_mystic_shield_a_pass_back`]).
     pub fn settle_seated_clips(&mut self) {
         self.refresh_battle_body_pairs();
         if self.mode == SceneMode::Battle {
             self.tick_dohati_growth();
-            self.tick_mystic_shield();
+            self.settle_mystic_shield_a_pass_back();
         }
     }
 

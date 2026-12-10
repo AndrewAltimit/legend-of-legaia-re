@@ -106,6 +106,49 @@ impl World {
         self.casting.mystic_shield_fx = scene;
     }
 
+    /// [`Self::tick_mystic_shield`] over a seated clip cursor: the sphere on
+    /// its seat's pair as the pass before the seated one left it.
+    ///
+    /// The shield arm copies the seat's trio `+0x3C..+0x43` in the actor pass
+    /// (`FUN_8004CE2C`, `0x8004D578..0x8004D5A8`, from the template tick
+    /// `FUN_8004DA00`), and the pose decode `FUN_8004998C` stores that trio
+    /// only inside the battle draw `FUN_80048A08` (`jal 0x8004998C` at
+    /// `0x80048A84`), later in the frame: each pass draws the sphere on the
+    /// trio the previous pass's draw decoded. `cort_guilty_cross_mid_cast`'s
+    /// RAM shows it, the sphere node's `+0x14` at `(6, -424, 827)` beside
+    /// Cort's trio `(4, -423, 829)`. A seat that stands a body on a clip
+    /// cursor (the displayed frame's) moves its pair, and the sphere stands
+    /// on the pair one pass's cursor advance back; on the seated pair itself
+    /// the still drew it a pass ahead of retail's (image `.614`, `.958` a
+    /// pass back). A harness seat's settle.
+    ///
+    /// REF: FUN_8004CE2C (the Mystic Shield arm), FUN_80048A08
+    pub(in crate::world) fn settle_mystic_shield_a_pass_back(&mut self) {
+        let seat = usize::from(self.party.party_count);
+        let vsyncs = self.battle.anim_pass_vsyncs.max(1);
+        let back = self
+            .casting
+            .mystic_shield_fx
+            .as_ref()
+            .and_then(|_| self.actors.get(seat))
+            .and_then(|a| {
+                let p = a.battle_animation.as_ref()?;
+                let total = (p.frame_count() * 16).max(1) as i32;
+                let advance = i32::from(p.pass_advance_sixteenths(a.battle.anim_rate, vsyncs));
+                let cursor = (i32::from(p.cursor_sixteenths()) - advance).rem_euclid(total);
+                Some(p.pose_at_sixteenths(cursor as u16))
+            });
+        let Some(back) = back else {
+            self.tick_mystic_shield();
+            return;
+        };
+        let shown = self.actors[seat].pose_frame.replace(back);
+        self.refresh_battle_body_pairs_where(|i| i == seat);
+        self.tick_mystic_shield();
+        self.actors[seat].pose_frame = shown;
+        self.refresh_battle_body_pairs();
+    }
+
     /// The display trio `+0x3C..+0x40` and the rotation `+0x44..+0x48` of
     /// battle seat `slot`, as the shield's spawn and pose copies read them.
     fn shield_anchor(&self, slot: usize) -> Option<([i16; 3], [i16; 3])> {

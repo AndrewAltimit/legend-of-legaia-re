@@ -647,7 +647,10 @@ impl World {
         self.refresh_battle_body_pairs_where(|i| !undrawn[i]);
     }
 
-    fn refresh_battle_body_pairs_where(&mut self, keep: impl Fn(usize) -> bool) {
+    pub(in crate::world) fn refresh_battle_body_pairs_where(
+        &mut self,
+        keep: impl Fn(usize) -> bool,
+    ) {
         for (i, a) in self.actors.iter_mut().enumerate() {
             if a.battle.seat.is_none() {
                 continue;
