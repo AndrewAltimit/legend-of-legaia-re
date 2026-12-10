@@ -1833,6 +1833,27 @@ when the gate opens (`LEGAIA_FILM_YAW`), beside the state's `rand()` word. Scyth
 reads `.953` to `.982` and V-Windhash `.933` to `.961`; of the set's other `--physical`
 films none falls by more than `.001` and none rises by more than `.004`. A harness seat.
 
+### The victim's heading through a monster's band
+
+A capture module seats its effects on the victim's rotation, not only its position:
+Scythe Wind's arm 3 seats the wind's record with `FUN_80021B04(victim + 0x34, victim +
+0x44, 0x801F8348, 0x1000)` (`0x801F7CEC..0x801F7D00`), and every ring the record's
+emitter seats after turns off the victim's heading `+0x46`. The replay reaches the band
+on the headless seed's ground, where an earlier round can leave a party seat a few units
+of heading off the capture's, and the gate's ground snap stands it right only after the
+rings are seated. `dohaty_nova_v2_scythe_wind`'s replay held Vahn at `110` where the RAM
+holds `115`, and every ring ran `5` units of yaw off retail's (`parts.csv` on both sides),
+a sub-pixel turn that moved a third of the wind's corners a pixel.
+
+So while a monster's cast drive runs its cast begin (`0x28` / `0x29`) or its capture band
+(`0x70`), the party stands on the capture's headings (`ground_snap::hold_cast_victims`):
+the headings only, positions stay the replay's and the band pins its victim itself.
+Nothing in the band ahead of the captured pass turns a party seat (Scythe Wind turns its
+victim on arm 4's exit). The film reads `.9301` to `.9979` strict `exact`; no other film
+of the Seru and enemy gate sets moves, and of the battle stills only
+`battle_tunnelb_nova_scythe_wind_mid_cast` does (`.7395` to `.7379`, sub-pixel ring noise
+in a still whose wind already differs). A harness seat.
+
 ### The approach terms on a physical film
 
 The first hit's block roll (`FUN_801EC3E4`, `0x801EC5E4..0x801EC64C`) reads the two
