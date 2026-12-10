@@ -195,6 +195,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAMERA", "additive": False, "note": "camera-solve log"},
     {"env": "LEGAIA_DIAG_CUTCAM", "additive": False, "note": "cutscene-camera log"},
     {"env": "LEGAIA_DIAG_CUTCAM_EYE", "additive": False, "note": "cutscene shot drawn from a given eye X / Y (a pixel-reason correction run)"},
+    {"env": "LEGAIA_DIAG_PANIC_AFTER_SECS", "additive": False, "note": "a launcher-started desktop game panics after N seconds (walks the crash copy and the launcher's offer)"},
     {"env": "LEGAIA_DIAG_BATCAM", "additive": False, "note": "battle-camera log"},
     {"env": "LEGAIA_DIAG_BATDRAW", "additive": False, "note": "battle draw-list log"},
     {"env": "LEGAIA_DIAG_TIMELINE", "additive": False, "note": "narration-timeline log"},
