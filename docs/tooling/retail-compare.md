@@ -4093,6 +4093,20 @@ reads `.860` and `.982`. A scan of the displayed pose along the table puts
 the best frame there (`.997` at ten units back, `.860` at eight). Grade
 `disassembly` + `capture`.
 
+A word the walk back finds on its endpoint is the one it cannot walk: the newer
+pass may have landed it. `battle_tunnelb_nova_scythe_wind_mid_cast` holds arm 4's
+focus x on the victim's pin (`-788`) with increment `0` on the RAM's pass, while the
+task the pass before armed carries increment `1` toward it, so the word stood off its
+endpoint when that pass armed, somewhere in `-784..-787`. Arm 4 itself names it: arm 3
+framed the caster's pin (`0x801F89DC`, `-709`) and left with its countdown on zero,
+adding `scalar << 7`; arm 4 drains `scalar * step` ahead of each re-arm, so the
+countdown's `768` counts eight step-`4` passes, and the focus x walked
+`ceil(gap / 0xC) * step` a pass from `-709` stands at `-785` two passes back
+(`scythe_wind_arm4_focus_x`). The rest of the pose is the walker tasks' (yaw `350`,
+TR z `3085`, focus z `-506`); `image` `.7379` to `.9998`. A sweep of the other
+components had read `.8092` at TR z `3095`, focus z `-502`, each of them leaning
+against the focus x the endpoint had moved.
+
 `battle_map01_lippian_kiss_of_death_mid_cast` is the open case of the other
 kind. Arm 0's twelve-frame shot (TR z `301` a unit, `3005` to go) was built
 two units before the RAM, so the display, two passes back, predates the shot
@@ -6210,19 +6224,16 @@ overlay or PROT entry).
 Three inputs are not in the RAM. `FUN_801DABA4` picks the highest key among ties
 by `rand()` and zeroes spent keys, so it leaves no battle order behind; the
 earlier action's style byte `ctx[+0xD]` has been overwritten; and the seed arms
-yaw on the caster's old heading, which `0x28` has since replaced. So
-`DISPLAYED_WALK_PINS` carries, per capture, the earlier seat and style chosen by
-scoring the law's discrete candidates against that retail frame, and on a shot
-that does not turn, a yaw read off the frame by a sweep. **These pins are fits to
-one frame each.** They move no game state, and they take the camera out of what
-the `image` score of those captures tests: the score then measures bodies, stage
-and effects. The camera itself is measured by the recordings above. A turning
-shot's yaw stays law (`retake_turning_yaw`). Without a pin the law takes the last
-spent party seat, the plain style and a caster at home.
+yaw on the caster's old heading, which `0x28` has since replaced. The law takes
+the last party member to act on a Spirit (`gauge_actor`), the plain style and a
+caster at home; a turning shot's yaw stays law (`retake_turning_yaw`). Where the
+style or the heading matters, the walker tasks carry it: every capture that once
+needed a style or yaw read off its own frame chains them, and stands on the pose
+they name (below), so no capture carries a fitted pin.
 
 **The walker tasks settle the walk.** Where the tasks the pool still holds chain back
 across the display lag ([the walker tasks](#the-walker-tasks-name-the-root)), they name
-the displayed pose outright, and the case-6 walk, its start and its pins stand aside, as
+the displayed pose outright, and the case-6 walk and its start stand aside, as
 they do under a turning shot (`retake_stale_walk_pose` returns the chained pose). The
 inferred walk stood a few units off it: `battle_retona_viguro_lv2_thunder_break_mid_cast`
 at pitch `2`, TR y `1270`, TR z `5226` against the chain's `5`, `1257`, `5187` (`image`

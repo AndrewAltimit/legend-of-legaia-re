@@ -1535,6 +1535,18 @@ impl RetailBattle {
                 shown = p;
             }
             let chained = chained.is_some();
+            // A focus word the walk back left on its endpoint, under a shot
+            // re-armed every pass, is one the chain could not name: the
+            // newer task landed it. Scythe Wind's arm 4 walks it from arm 3's
+            // framing, so the arm's own re-arm walk names it
+            // (`scythe_wind_arm4_focus_x`).
+            if module_rearms
+                && let Some(x) = scythe_wind_arm4_focus_x(ram, ctx, active, &lag_steps)
+                && shown.focus[0] as i32
+                    == i32::from(game_anchors::i16_at(ram, SCYTHE_WIND_PIN_VICTIM_X))
+            {
+                shown.focus[0] = x;
+            }
             let mut further_steps = steps.clone();
             further_steps.push(steps.last().copied().unwrap_or(frame_step(ram)));
             let further_vsyncs = further_steps.iter().map(|&s| u32::from(s.max(1))).sum();
@@ -2463,4 +2475,65 @@ pub(super) fn wait_arm_yaw_back(ram: &[u8], ctx: u32) -> i32 {
         }
     }
     back
+}
+
+/// Scythe Wind's victim pin, x (`0x801F89D4`, saved by arm 0 at
+/// `0x801F78E8..0x801F790C`); its z follows at `+4`.
+const SCYTHE_WIND_PIN_VICTIM_X: u32 = 0x801F_89D4;
+/// Scythe Wind's caster pin, x (`0x801F89DC`, saved by arm 2 at
+/// `0x801F7AEC..0x801F7B10`).
+const SCYTHE_WIND_PIN_CASTER_X: u32 = 0x801F_89DC;
+
+/// The focus x (engine sign) Scythe Wind's arm 4 stood on `lag` passes before
+/// the RAM's, walked forward from the arm's first pass.
+///
+/// Arm 3 frames the caster's pin every pass and leaves on the pass its
+/// countdown (`0x801F89CC`, seeded `scalar << 5` by arm 2) drains to zero,
+/// adding `scalar << 7` on the way out (`0x801F7C04`). Arm 4 drains
+/// `scalar * step` ahead of each pass's shot and re-arms the shot on the
+/// victim's pin (`0x801F7D30`, builder `0x801F7E08`, divisor `0xC`), so the
+/// countdown counts its passes and the focus x walks
+/// `ceil(gap / 0xC) * step` a pass from the caster's pin onto the victim's,
+/// landing there. A word the walk back found on its endpoint may have
+/// landed only on the pass after the display's: this names where it stood.
+/// `battle_tunnelb_nova_scythe_wind_mid_cast`: eight step-`4` passes from
+/// `709` (stored) read `785` two passes back, where the endpoint `788` stood
+/// the image at `.7379`.
+fn scythe_wind_arm4_focus_x(ram: &[u8], ctx: u32, active: Option<u32>, lag: &[u8]) -> Option<f32> {
+    use legaia_engine_cast::cast_module_camera as cmc;
+    let actor = active?;
+    let body = legaia_engine_cast::cast_module_ticks::capture_body_for_action(
+        game_anchors::u8_at(ram, actor + 0x1DF),
+    )?;
+    if body != (951, cmc::SCYTHE_WIND_BODY) || game_anchors::u8_at(ram, ctx + 0x279) != 4 {
+        return None;
+    }
+    let scalar = cmc::SPEED_SCALAR;
+    let cd = game_anchors::u32_at(ram, cmc::SCYTHE_WIND_COUNTDOWN) as i32;
+    let steps = recent_pass_steps(ram);
+    // The arm's passes, newest first, until their drains add up to the entry.
+    let mut drained = 0;
+    let mut passes = 0;
+    while drained < (scalar << 7) - cd {
+        drained += scalar * i32::from(*steps.get(passes)?.max(&1));
+        passes += 1;
+    }
+    if drained != (scalar << 7) - cd || passes <= lag.len() {
+        return None;
+    }
+    let from = -i32::from(game_anchors::i16_at(ram, SCYTHE_WIND_PIN_CASTER_X));
+    let to = -i32::from(game_anchors::i16_at(ram, SCYTHE_WIND_PIN_VICTIM_X));
+    let mut x = from;
+    for back in (lag.len()..passes).rev() {
+        let gap = to - x;
+        if gap == 0 {
+            break;
+        }
+        let inc = (gap.abs() + 0xB) / 0xC * gap.signum();
+        x += inc * i32::from(steps[back].max(1));
+        if (to - x).signum() != gap.signum() {
+            x = to;
+        }
+    }
+    Some(-x as f32)
 }
