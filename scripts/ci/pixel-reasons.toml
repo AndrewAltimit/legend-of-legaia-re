@@ -90,3 +90,11 @@ method = "correct"
 what = "zora_glare_petrify_post holds the backdrop pair's depth-cue weight (+0x78) at 0 with the latch ctx[+0x243] down, so the still draws the backdrop unpulled; the displayed frame, a display lag older, still drew it pulled toward black, about a third of a 5-bit step over the sky and the hills."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=192', three vsyncs of the latch-down ramp (retail-compare.py --images --filter =zora_glare_petrify_post)."
 evidence = "With the latch down FUN_80050120 takes step << 6 off the weight a pass and floors it at 0 (0x800506C8..0x800506F8), and raises the ambient base 2 a vsync (0x80050724..0x80050758); a weight on the floor leaves no count of the passes since it got there, and the ambient base (103) dates the latch's fall only given the weight it fell from, which the RAM no longer holds. A sweep of the seat reads 0 .5675, 64 .6299, 128 .7600, 192 .9612, 256 .7462, 384 .5314: one basin at three vsyncs."
+
+[[cause]]
+id = "fatal-decision-one-pass-display"
+kind = "test-setup"
+method = "correct"
+what = "battle_kor_shade_fatal_decision_mid_cast's retake runs the two-pass display law (two step-2 passes, LEGAIA_CAPTURE_DISPLAY_LAG 4), but the capture's screen is one pass behind the RAM: the replay's frame stands a pass ahead, and Fatal Decision's backdrop record and the bodies on it draw a pass on, about a fifth of a 5-bit step of colour over the whole frame (the HUD box blends it)."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_CAPTURE_DISPLAY_LAG=2' (retail-compare.py --images --filter =battle_kor_shade_fatal_decision_mid_cast)."
+evidence = "The capture's step bytes (0x1F800392 / 0x1F800393) read 2 / 2 and the history 2, 2, so the two-pass law reads 4 vsyncs; the retake at 2 reads .9838 against .4869 at 4, .2841 at 6 and .2062 at 8. Neither phase evidence answers (display_lag.rs): no effect-pool child is live and the backdrop pair is retired (weight 0x1000), so the double buffer's phase stays on the default; both tables hold a whole frame (361 / 356 packets)."
