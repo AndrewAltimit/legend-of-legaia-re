@@ -155,7 +155,21 @@ fn tasks(ram: &[u8], ctx: u32) -> Vec<Task> {
 /// predecessor left (its slot handed out again): its angles come off its own
 /// arc on the history's step, whether or not that pass re-armed it (the Done
 /// arm's pass before walks the strike band's stale increments).
+#[cfg(test)]
 pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[Option<i32>; 9]> {
+    displayed_raw_pose_on(ram, ctx, steps, None)
+}
+
+/// The displayed pose `displayed_raw_pose` names, with the builder's
+/// divisor where the caller knows the arm that armed the table (`divisor`: a capture module's shot re-armed
+/// every pass, `0xC`), which the landed words' pins read
+/// ([`pin_landed_words`]); the angles' arcs alone leave a range of divisors.
+pub(super) fn displayed_raw_pose_on(
+    ram: &[u8],
+    ctx: u32,
+    steps: &[u8],
+    divisor: Option<i32>,
+) -> Option<[Option<i32>; 9]> {
     let all = tasks(ram, ctx);
     let rec = |k: u32| {
         let at = ctx + camera_align::TWEEN_TABLE + k * 4;
@@ -299,9 +313,15 @@ pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[
                 }
                 out
             };
-            let out = shown(&b);
+            let mut out = shown(&b);
             if !found.iter().all(|f| shown(&f.2) == out) {
                 return None;
+            }
+            // On the boundary the displayed pass is `prior`'s last: the
+            // chain reaches it through `task`'s own walk.
+            if t == rest && found.iter().all(|f| f.1 == prior) {
+                chain.push((task, t, d));
+                pin_landed_words(&mut out, &word, &chain, prior, divisor);
             }
             return Some(out);
         }
@@ -323,17 +343,45 @@ pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[
         pose = b;
         task = *prior;
     }
-    for k in 3..9 {
-        if pose[k].is_none() {
-            pose[k] = pinned_word(k, word(EYE_WORDS[k - 3]), &chain, &task);
-        }
-    }
+    pin_landed_words(&mut pose, &word, &chain, &task, divisor);
     Some(pose)
 }
 
 /// A predecessor the chain may step back to: the vsyncs the task walked,
 /// the predecessor, the pose it set out from, the divisors it was armed on.
 type Found<'a> = (i32, &'a Task, [Option<i32>; 9], (i32, i32));
+
+/// Every eye or focus word `pose` leaves open, pinned by the chained tasks'
+/// arms ([`pinned_word`]); all of them or none: the walk back stands the open
+/// ones on their endpoints, and a pose with some words on the displayed pass
+/// and the rest on the RAM's is neither pass's
+/// (`battle_jou_nova_v3_scythe_wind_mid_cast`: TR z pinned at `2849` with
+/// the focus left on its endpoint reads `.650` against the endpoints'
+/// `.732`).
+fn pin_landed_words(
+    pose: &mut [Option<i32>; 9],
+    word: &impl Fn(u32) -> i32,
+    chain: &[(Task, i32, (i32, i32))],
+    oldest: &Task,
+    divisor: Option<i32>,
+) {
+    // Without the arm's divisor the arcs' range would leave the pins open.
+    let Some(dv) = divisor else { return };
+    if chain.iter().any(|c| !(c.2.0..=c.2.1).contains(&dv)) {
+        return;
+    }
+    let chain: Vec<(Task, i32, (i32, i32))> = chain.iter().map(|c| (c.0, c.1, (dv, dv))).collect();
+    let chain = &chain[..];
+    let pinned: Vec<(usize, Option<i32>)> = (3..9)
+        .filter(|&k| pose[k].is_none())
+        .map(|k| (k, pinned_word(k, word(EYE_WORDS[k - 3]), chain, oldest)))
+        .collect();
+    if pinned.iter().all(|p| p.1.is_some()) {
+        for (k, w) in pinned {
+            pose[k] = w;
+        }
+    }
+}
 
 /// The eye and focus words' addresses, in the table's order.
 const EYE_WORDS: [u32; 6] = [
@@ -416,15 +464,16 @@ fn pinned_word(
     hits.next().is_none().then_some(x)
 }
 
-/// [`displayed_raw_pose`] laid over `shown`, the pose the ease laws walked
+/// [`displayed_raw_pose_on`] laid over `shown`, the pose the ease laws walked
 /// back to: every component the chain names replaces the walk back's.
 pub(super) fn displayed_pose_over(
     ram: &[u8],
     ctx: u32,
     steps: &[u8],
     shown: legaia_engine_camera::projection::BattleCamPose,
+    divisor: Option<i32>,
 ) -> Option<legaia_engine_camera::projection::BattleCamPose> {
-    let raw = displayed_raw_pose(ram, ctx, steps)?;
+    let raw = displayed_raw_pose_on(ram, ctx, steps, divisor)?;
     let mut p = shown;
     let set = |dst: &mut f32, v: Option<i32>| {
         if let Some(v) = v {

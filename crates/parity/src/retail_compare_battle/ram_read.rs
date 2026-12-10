@@ -1529,7 +1529,16 @@ impl RetailBattle {
             // ease law's roots and endpoint shifts stand aside.
             let chained = std::env::var_os("LEGAIA_DIAG_S12_NO_WALKER_TASKS")
                 .is_none()
-                .then(|| walker_tasks::displayed_pose_over(ram, ctx, &lag_steps, shown))
+                .then(|| {
+                    // A shot re-armed every pass is the builder's `0xC`.
+                    walker_tasks::displayed_pose_over(
+                        ram,
+                        ctx,
+                        &lag_steps,
+                        shown,
+                        module_rearms.then_some(0xC),
+                    )
+                })
                 .flatten();
             if let Some(p) = chained {
                 shown = p;
