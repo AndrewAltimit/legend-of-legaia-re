@@ -1164,6 +1164,36 @@ pub fn own_card_path() -> PathBuf {
     Path::new(SAVES_DIR).join(PORT_ONE_CARD_FILE)
 }
 
+/// The game's quick-save slot (`Page Up` in the game), where a launcher-run
+/// game writes it: the saves folder of the data directory.
+pub fn quick_save_path() -> PathBuf {
+    Path::new(SAVES_DIR).join(legaia_engine_session::quick_save::QUICK_SAVE_FILE)
+}
+
+/// The quick-save slot, when it holds a game that can be continued: the
+/// place it was written in (the banner name, else the scene) and how long
+/// ago (`"5 min ago"`), for the Recent page.
+pub fn quick_save_summary(path: &Path) -> Option<(String, String)> {
+    let bytes = std::fs::read(path).ok()?;
+    let (_, resume) = legaia_save::SaveFile::parse_with_resume(&bytes).ok()?;
+    if resume.scene.is_empty() {
+        return None;
+    }
+    let place = if resume.location.is_empty() {
+        resume.scene
+    } else {
+        resume.location
+    };
+    let age = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .map_or_else(String::new, |d| {
+            legaia_engine_session::quick_save::age_words(d.as_secs())
+        });
+    Some((place, age))
+}
+
 /// One save on a card, as the launcher's Recent page lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveRow {

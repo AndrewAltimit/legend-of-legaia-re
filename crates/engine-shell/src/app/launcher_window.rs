@@ -695,6 +695,8 @@ enum RecentKind {
     NewCard,
     /// A save on a card: Enter starts the game on it.
     Save(launcher::SaveRow),
+    /// The game's quick-save slot: Enter starts the game on it.
+    QuickSave(PathBuf),
     /// A line that does nothing (the empty note under a heading).
     Note,
     /// The Recent page's way into the disc finder.
@@ -727,6 +729,7 @@ enum RecentKind {
 }
 
 /// One row of the Recent page.
+#[derive(Clone)]
 struct RecentEntry {
     label: String,
     value: String,
@@ -3160,9 +3163,10 @@ impl LauncherApp {
     /// Look for a save to continue on the game's own card and card 2.
     fn refresh_saves(&mut self) {
         let own = launcher::own_card_path();
-        self.has_saves = std::iter::once(own.as_path())
-            .chain(self.settings.card.as_deref())
-            .any(|card| !launcher::list_saves(card).is_empty());
+        self.has_saves = launcher::quick_save_path().is_file()
+            || std::iter::once(own.as_path())
+                .chain(self.settings.card.as_deref())
+                .any(|card| !launcher::list_saves(card).is_empty());
     }
 
     /// Rebuild the Recent page's rows from the settings, the cards and the
@@ -3202,9 +3206,29 @@ impl LauncherApp {
                 launcher::list_saves(card),
             ));
         }
+        // The quick-save slot heads the saves: `Page Up` in the game wrote
+        // it, and the launcher was the one place it could not be reached.
+        let quick = launcher::quick_save_path();
+        let quick_row = launcher::quick_save_summary(&quick).map(|(place, age)| RecentEntry {
+            label: "Quick save".into(),
+            value: if age.is_empty() {
+                place
+            } else {
+                format!("{place} {age}")
+            },
+            value_ink: DIM,
+            help: "Enter starts the game where Page Up last saved it, without the title \
+                   screen. Page Down in the game loads it too."
+                .into(),
+            kind: RecentKind::QuickSave(std::path::absolute(&quick).unwrap_or(quick.clone())),
+        });
         for (heading, card_name, mut saves) in groups {
             lines.push(RecentLine::Heading(heading));
-            if saves.is_empty() {
+            let own_card = heading == "Continue your game";
+            if own_card && let Some(q) = quick_row.clone() {
+                row(q, &mut lines);
+            }
+            if saves.is_empty() && !(own_card && quick_row.is_some()) {
                 row(
                     RecentEntry::note(if heading == "Continue your game" {
                         "No saves yet."
@@ -3403,6 +3427,7 @@ impl LauncherApp {
         };
         match entry.kind.clone() {
             RecentKind::Note => {}
+            RecentKind::QuickSave(path) => self.play(evl, false, Some(&path)),
             RecentKind::FindDisc => self.open_finder(),
             RecentKind::ShareReport => self.hand_over_device_report(true),
             RecentKind::CopyReport => self.hand_over_device_report(false),
@@ -3548,6 +3573,7 @@ impl LauncherApp {
                 self.remove_patched(&copy);
             }
             RecentKind::Save(_)
+            | RecentKind::QuickSave(_)
             | RecentKind::NewCard
             | RecentKind::Note
             | RecentKind::FindDisc
