@@ -70,15 +70,18 @@ const AFFINE_VARYINGS: [&str; 3] = [
     "@location(6) @interpolate(linear) prim_bary",
 ];
 
-/// The fragment entries the affine emulation opens on `affine_inputs`.
-const AFFINE_ENTRIES: [(&str, &str); 2] = [
+/// The fragment entries the affine emulation opens on `affine_inputs`:
+/// each takes its input as `in_raw`, and its `// affine entry` line (the
+/// first of its body) rebinds `in`.
+const AFFINE_ENTRIES: [(&str, &str); 3] = [
+    ("fn fs_main(in: VsOut,", "fn fs_main(in_raw: VsOut,"),
     (
-        "fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {\n",
-        "fn fs_main(in_raw: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {\n    let in = affine_inputs(in_raw);\n",
+        "fn blend_pass_color(in: VsOut,",
+        "fn blend_pass_color(in_raw: VsOut,",
     ),
     (
-        "fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {\n",
-        "fn blend_pass_color(in_raw: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {\n    let in = affine_inputs(in_raw);\n",
+        "    // affine entry\n",
+        "    let in = affine_inputs(in_raw);\n",
     ),
 ];
 
@@ -97,7 +100,7 @@ pub(crate) fn with_affine_emulation(source: String, mode: u32) -> String {
         out = out.replace(v, &v.replace(" @interpolate(linear)", ""));
     }
     for (from, to) in AFFINE_ENTRIES {
-        out = out.replacen(from, to, 1);
+        out = out.replace(from, to);
     }
     out
 }

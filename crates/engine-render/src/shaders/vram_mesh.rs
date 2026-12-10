@@ -1050,6 +1050,7 @@ fn affine_inputs(in: VsOut) -> VsOut {
 
 @fragment
 fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+    // affine entry
     // Taken ahead of any discard, in uniform control flow.
     let uv_dy = dpdy(in.uv_affine);
     let bary_dy = dpdy(in.prim_bary);
@@ -1240,6 +1241,7 @@ fn draw_dither(frag_z: f32) -> f32 {
 }
 
 fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
+    // affine entry
     let uv_dy = dpdy(in.uv_affine);
     let bary_dy = dpdy(in.prim_bary);
     let uv_dx = dpdx(in.uv_affine);
