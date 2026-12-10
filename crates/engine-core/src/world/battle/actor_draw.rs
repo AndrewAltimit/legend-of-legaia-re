@@ -874,6 +874,17 @@ mod tests {
         world.casting.module_beam_live = true;
         assert_eq!(world.battle_dither_cut(), Some(0x400));
         world.casting.module_beam_live = false;
+        let template = legaia_engine_battle_vm::battle_action::summon_fade_template(
+            &legaia_engine_cast::cast_module_ticks::CROSS_BEAM_STAGER_FADE,
+        );
+        let mut flash = None;
+        legaia_engine_system::fade::spawn_fade(&mut flash, &template, 1);
+        world.presentation.module_fades.extend(flash);
+        assert_eq!(
+            world.battle_dither_cut(),
+            None,
+            "a chrome-layer fade cuts nothing"
+        );
         let mut fade = None;
         legaia_engine_system::fade::spawn_fade(
             &mut fade,

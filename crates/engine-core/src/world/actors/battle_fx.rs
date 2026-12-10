@@ -938,7 +938,11 @@ impl World {
     ///   scene fade (Cross Beam's subtractive wash at `0x80`) undithers
     ///   everything nearer than it.
     ///
-    /// A frame [`Self::frame_dither`] already draws undithered has no cut.
+    /// A fade at a chrome layer (below `screen_prim::CHROME_OT_BUCKETS`:
+    /// the summon band's flashes at `1`) cuts nothing the port draws by the
+    /// frame's word: every packet the chrome links there brings a draw mode
+    /// of its own. A frame [`Self::frame_dither`] already draws undithered
+    /// has no cut.
     ///
     /// REF: FUN_801F726C, FUN_80024EE4, FUN_80059010
     pub fn battle_dither_cut(&self) -> Option<u32> {
@@ -952,7 +956,7 @@ impl World {
             .screen_fade_draws()
             .into_iter()
             .map(|(_, _, ot)| ot)
-            .filter(|&ot| ot > 0);
+            .filter(|&ot| ot >= legaia_render_kernels::screen_prim::CHROME_OT_BUCKETS);
         beam.into_iter().chain(fades).max()
     }
 
