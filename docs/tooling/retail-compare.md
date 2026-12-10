@@ -5708,10 +5708,29 @@ steps the frame history's is taken, and of several tasks the one armed on the
 same divisor. The oldest pass's task may have lost its predecessor to a reused
 slot; its angles then come off its own arc on the history's step, whether or
 not that pass re-armed it, which covers the Done arm's held pass (case 7's
-stale increments). A word a pass may have landed on its endpoint is not named,
-and keeps the walk back's value. Where the chain holds it names the displayed
+stale increments). Where the chain holds it names the displayed
 pose outright: the roots, the endpoint shifts and drifts, and the image child's
 root pick stand aside. `LEGAIA_DIAG_S12_NO_WALKER_TASKS` turns it off.
+
+An eye or focus word a pass landed on its endpoint leaves the chain nothing to
+walk it back by, but the tasks' own arms still bound it. Each task was armed on
+the builder's `ceil(|gap| / d)` over the halfwords (`lh` / `subu` / `divu`,
+`0x801D8438..0x801D8474`) and walked `increment * vsyncs` on, onto its endpoint
+once it passed it (`FUN_8002149C`, `0x8002156C..0x80021664`). The pin
+(`walker_tasks::pinned_word`) takes the one displayed value from which every
+chained task, so armed and so walked, leaves the RAM's word, and from which the
+oldest task could have set out on some walk the chain allows; where several
+values fit, the word stays open. The arcs alone leave the divisor a range
+(Scythe Wind's arm 3 chain: `10..=15`), over which nothing pins, so the pins
+read only the arm's own divisor, the builder's `0xC` where the shot is a
+capture module's re-armed every pass. The words pin all together or not at all:
+a pose with some words on the displayed pass and the rest on the RAM's
+endpoints is neither pass's. `battle_jou_nova_v3_scythe_wind_mid_cast`'s TR z
+(tasks `-1`, `-8`, `-17` toward `2816`, `2764`, `2713`) pins at `2849`, but its
+focus words (`-1`, `-1`, `0`) stay open, `1..=4` off their endpoints, and TR z
+pinned beside the focus left on its endpoint reads `.650` against the endpoints'
+`.732`; so that still keeps every word on its endpoint. Open words keep the
+walk back's value.
 
 The chain lands on every value a sweep or a film pinned:
 `battle_kor_shade_strike` yaw `2548` (the walk back read `2539`, a sweep
@@ -5882,6 +5901,8 @@ arm. The `super_queue_replace_*` captures are that pass: yaw `3205` walking to
 table the eye stood at depth `1965`, closer than any pose the seed's ease
 passed through; one pass back it stands at `2457`, and the frames read `.656`
 to `.744`.
+
+<a id="a-walk-in-body-across-arm-0"></a>
 
 A walk-in body's walk that began inside the display lag crosses two such
 arms. The walk-in bodies store the yaw counter's `0x200` rung on arm 0 and
@@ -6105,6 +6126,25 @@ its own clock, so it agrees on nothing and the child would keep the replay's pos
 The strike loop (a monster's or a party seat's) and Scythe Wind's arms `3..=5` stand on the walked-back pose
 outright instead (`RetailBattle::stand_on_displayed_pose`,
 `LEGAIA_BATTLE_CAM_STAND_DISPLAYED`).
+
+Terror Scream's arms `1..=4` stand there too. Each drifts the live camera every
+pass, straight into the eye words and past the table's endpoint, so no endpoint
+the replay's framing agrees on names them: arm 1 drifts pitch, TR y and TR z
+for Terror Face (`0x7F`) and pitch, yaw and TR y for the other casters, and arms
+2 to 4 drift TR z (`+= 2 * step * scalar` into `0x800840C0`,
+`0x801F7C0C..0x801F7C4C`, PROT 0955;
+[cast-module](../subsystems/cast-module.md#prot-0955-terror-scream)).
+`battle_taiku_terror_face_terror_scream_mid_cast` reads `.609` on the agreeing
+components and `.9999` on the displayed pose.
+
+So does a walk-in body's capture whose displayed pass the walker tasks still
+name (`RetailBattle::walk_entry_chained`). Its walk began inside the display
+lag ([a walk-in body](#a-walk-in-body-across-arm-0)), and the chain walks back across
+the table the band entry left, which the RAM's own table no longer holds, so
+the frame stands on the chained pose rather than on the replay's own
+(`LEGAIA_BATTLE_CAM_OWN_DISPLAYED` stays off). `battle_tunnelc_xain_bloody_horns_mid_cast`
+reads `.764` on the replay's pose and `.916` on the chain's (yaw `3100`, TR z
+`5030`), its twin `_2` `.792` and `.914`.
 
 #### A capture-band retake counts from the RAM's pass
 
