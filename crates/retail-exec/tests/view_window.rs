@@ -847,6 +847,7 @@ fn decoration_prep(overworld: bool) {
             .iter()
             .map(|d| ((i32::from(d.cell.0), i32::from(d.cell.1)), d))
             .collect();
+        let mut prev_llm: Option<GteMat3> = None;
         for got in draws.borrow().iter() {
             let ctx = format!("round {round} cell {:?}", got.cell);
             let d = by_cell.get(&got.cell).unwrap_or_else(|| {
@@ -921,7 +922,12 @@ fn decoration_prep(overworld: bool) {
                     reached[6] += 1;
                 }
                 reached[2] += 1;
+            } else if let Some(prev) = &prev_llm {
+                // A model without normals leaves the light matrix as the
+                // last lit draw set it.
+                assert_eq!(&got.llm, prev, "{ctx}: light matrix untouched");
             }
+            prev_llm = Some(got.llm);
             let cued = d.cull_radius != 0;
             let (base_word, level) = if overworld {
                 (0x00D0_D0D0, decoration_cue_ir0(i64::from(got.tr[2])) as u32)
