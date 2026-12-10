@@ -66,6 +66,49 @@ fn env_dir(var: &str) -> Option<PathBuf> {
 /// started any other way has no launcher waiting for it.
 pub const FROM_LAUNCHER_ENV: &str = "LEGAIA_FROM_LAUNCHER";
 
+/// The line a game the launcher started prints on its standard output once
+/// its window shows a frame (the loading screen or the game). The launcher
+/// keeps its *Starting the game...* frame up until it reads it, so the
+/// screen never stands empty between the two windows.
+pub const WINDOW_UP_LINE: &str = "legaia-engine: game window up";
+
+/// Print [`WINDOW_UP_LINE`], once per process, for a game the launcher
+/// started (`from_launcher`).
+pub fn announce_window_up(from_launcher: bool) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    if from_launcher {
+        ONCE.call_once(|| {
+            use std::io::Write as _;
+            let mut out = std::io::stdout().lock();
+            let _ = writeln!(out, "{WINDOW_UP_LINE}");
+            let _ = out.flush();
+        });
+    }
+}
+
+/// Finds [`WINDOW_UP_LINE`] in a stream read in chunks of any size: the
+/// line may straddle two reads.
+#[derive(Debug, Default)]
+pub struct WindowUpWatch {
+    tail: Vec<u8>,
+}
+
+impl WindowUpWatch {
+    /// Take the next chunk; true once the line has been seen.
+    pub fn feed(&mut self, chunk: &[u8]) -> bool {
+        let needle = WINDOW_UP_LINE.as_bytes();
+        self.tail.extend_from_slice(chunk);
+        if self.tail.windows(needle.len()).any(|w| w == needle) {
+            return true;
+        }
+        let keep = needle.len() - 1;
+        if self.tail.len() > keep {
+            self.tail.drain(..self.tail.len() - keep);
+        }
+        false
+    }
+}
+
 /// Whether the *UI layout* row offers *Auto* (the touch-aware layout,
 /// `OptionsState::ui_layout_auto`): a touch build, or any host with a touch
 /// platform installed.
@@ -3186,6 +3229,27 @@ pub fn disc_font(bin: &Path) -> Option<legaia_font::Font> {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf as Pb;
+
+    /// The launcher sees the game's window-up line however the pipe cuts
+    /// the stream, and not before the whole line has come.
+    #[test]
+    fn window_up_watch_finds_the_line_across_reads() {
+        let text = format!("[INFO] log line\n{}\nmore\n", super::WINDOW_UP_LINE);
+        let bytes = text.as_bytes();
+        let at = text.find(super::WINDOW_UP_LINE).unwrap();
+        for cut in [1, 3, 7, at + 5, bytes.len()] {
+            let mut w = super::WindowUpWatch::default();
+            let seen = bytes.chunks(cut).map(|c| w.feed(c)).collect::<Vec<_>>();
+            let first = seen.iter().position(|&b| b).expect("seen");
+            assert!(
+                (first + 1) * cut >= at + super::WINDOW_UP_LINE.len(),
+                "cut {cut}"
+            );
+        }
+        let mut w = super::WindowUpWatch::default();
+        assert!(!w.feed(b"legaia-engine: game window"));
+        assert!(!w.feed(b" down\n"));
+    }
 
     #[test]
     fn find_disc_prefers_named_files_and_a_cue_over_its_bin() {

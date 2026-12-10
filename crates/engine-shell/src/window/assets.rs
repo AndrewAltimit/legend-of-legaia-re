@@ -148,8 +148,10 @@ impl PlayWindowApp {
             && !self.scripted_run()
             && !self.pipelines_ready
         {
-            let (built, total) = r.pipelines_built();
+            let (built, total) =
+                r.pipelines_built_for(super::event_handler::loading_tier(&self.boot_ui));
             super::event_handler::draw_loading_frame(r, atlas, &self.font, built, total);
+            crate::launcher::announce_window_up(self.from_launcher);
         }
         let mut geo = SceneGeometry::new(res.tmds.len(), self.draw_census.is_some());
         self.upload_env_meshes(r, &res, &mut geo);

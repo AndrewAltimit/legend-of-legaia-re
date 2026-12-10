@@ -763,7 +763,18 @@ struct Running {
     child: std::process::Child,
     log: Option<PathBuf>,
     pumps: Vec<std::thread::JoinHandle<()>>,
+    /// The game printed [`launcher::WINDOW_UP_LINE`]: its window shows a
+    /// frame, so the launcher's *Starting the game...* frame can go.
+    window_up: Arc<std::sync::atomic::AtomicBool>,
+    /// When the game was started, for [`STARTING_HOLD`].
+    started: Instant,
 }
+
+/// The longest the launcher's *Starting the game...* frame stays up when the
+/// game never says its window is up (an older engine beside a newer
+/// launcher, a window that fails to open): past it the launcher hides as it
+/// always did.
+const STARTING_HOLD: Duration = Duration::from_secs(20);
 
 struct LauncherApp {
     win: EngineWindow,
@@ -895,7 +906,8 @@ struct LauncherApp {
     drawn: bool,
     /// Play was pressed: the window's last frame says the game is starting,
     /// and stays up until the game draws its own (a mobile screen keeps the
-    /// launcher's surface for the game).
+    /// launcher's surface for the game; a desktop launcher hides its window
+    /// once the game says its window is up, [`Running::window_up`]).
     starting: bool,
 }
 
@@ -1608,7 +1620,11 @@ impl LauncherApp {
                 self.game = Some(g);
                 self.status = None;
                 self.failure_report = None;
-                self.close_window();
+                // The window stays, saying the game is starting, until the
+                // game's own window shows a frame (`poll_game`): a slow
+                // first start no longer leaves the screen empty.
+                self.starting = true;
+                self.win.request_redraw();
                 evl.set_control_flow(ControlFlow::WaitUntil(
                     Instant::now() + Duration::from_millis(250),
                 ));
@@ -2166,6 +2182,12 @@ impl LauncherApp {
     }
 
     fn open_window(&mut self, evl: &ActiveEventLoop) {
+        // A game that ends while the *Starting the game...* frame is still
+        // up comes back to the window it never left.
+        if self.win.window.is_some() {
+            self.win.request_redraw();
+            return;
+        }
         // The launcher draws text: its few pipelines are built by their
         // first draw, not the game's whole set ahead.
         let mut setup = legaia_engine_render::window::WindowSetup {
@@ -2221,7 +2243,7 @@ impl LauncherApp {
     /// plays, L1 / R1 page the option list.
     fn pad_input(&mut self, evl: &ActiveEventLoop) {
         let Some(pad) = &mut self.pad else { return };
-        if self.win.window.is_none() {
+        if self.win.window.is_none() || self.starting {
             return;
         }
         // The table the Controls page edits, and the stick's dead zone.
@@ -2345,6 +2367,13 @@ impl LauncherApp {
         let Some(game) = &mut self.game else { return };
         match game.child.try_wait() {
             Ok(None) => {
+                if self.starting
+                    && (game.window_up.load(std::sync::atomic::Ordering::Relaxed)
+                        || game.started.elapsed() >= STARTING_HOLD)
+                {
+                    self.starting = false;
+                    self.close_window();
+                }
                 evl.set_control_flow(ControlFlow::WaitUntil(
                     Instant::now() + Duration::from_millis(250),
                 ));
@@ -2354,6 +2383,7 @@ impl LauncherApp {
                 for p in game.pumps {
                     let _ = p.join();
                 }
+                self.starting = false;
                 if status.success() {
                     log::info!("launcher: the game closed");
                     evl.exit();
@@ -4770,6 +4800,25 @@ impl ApplicationHandler for LauncherApp {
     }
 
     fn window_event(&mut self, evl: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        // While the game starts, the window only says so: no input reaches
+        // the screen behind the frame, and closing it hides it (the game
+        // keeps starting, the launcher keeps waiting for it).
+        if self.starting && self.game.is_some() {
+            match event {
+                WindowEvent::CloseRequested => {
+                    self.starting = false;
+                    self.close_window();
+                }
+                WindowEvent::Resized(s) => {
+                    self.win.handle_resize(s.width, s.height);
+                    self.win.request_redraw();
+                }
+                WindowEvent::ScaleFactorChanged { .. } => self.win.request_redraw(),
+                WindowEvent::RedrawRequested => self.redraw(evl),
+                _ => {}
+            }
+            return;
+        }
         match event {
             WindowEvent::CloseRequested => evl.exit(),
             WindowEvent::Resized(s) => {
@@ -5476,31 +5525,44 @@ fn spawn_game(
         .spawn()
         .with_context(|| format!("start {}", exe.display()))?;
     let mut pumps = Vec::new();
+    let window_up = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Some(out) = child.stdout.take() {
-        pumps.push(pump(out, log.clone(), false));
+        pumps.push(pump(out, log.clone(), false, Some(window_up.clone())));
     }
     if let Some(err) = child.stderr.take() {
-        pumps.push(pump(err, log.clone(), true));
+        pumps.push(pump(err, log.clone(), true, None));
     }
     Ok(Running {
         child,
         log: log.and(log_path),
         pumps,
+        window_up,
+        started: Instant::now(),
     })
 }
 
+/// Copy one of the game's output streams to the log and to the launcher's
+/// own; with `window_up`, also watch it for [`launcher::WINDOW_UP_LINE`].
 fn pump<R: Read + Send + 'static>(
     mut src: R,
     log: Option<Arc<Mutex<std::fs::File>>>,
     to_stderr: bool,
+    window_up: Option<Arc<std::sync::atomic::AtomicBool>>,
 ) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
+        let mut watch = window_up.map(|flag| (flag, launcher::WindowUpWatch::default()));
         loop {
             let n = match src.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => n,
             };
+            if let Some((flag, w)) = &mut watch
+                && w.feed(&buf[..n])
+            {
+                flag.store(true, std::sync::atomic::Ordering::Relaxed);
+                watch = None;
+            }
             if let Some(l) = &log
                 && let Ok(mut f) = l.lock()
             {
