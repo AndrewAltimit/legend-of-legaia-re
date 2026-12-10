@@ -469,6 +469,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_GROUNDED_FRAME_COST",
             &mut toggles.battle_grounded_frame_cost,
         ),
+        // The console clock's twin as a census frame's whole price
+        // (`WorldToggles::battle_console_twin_cost`).
+        (
+            "LEGAIA_BATTLE_CONSOLE_TWIN",
+            &mut toggles.battle_console_twin_cost,
+        ),
         (
             "LEGAIA_FIELD_COST_PLACED_WALK",
             &mut toggles.field_cost_placed_walk,

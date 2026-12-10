@@ -194,6 +194,18 @@ pub struct WorldToggles {
     /// PCSX-Redux's two cycles an instruction make. PCSX-Redux's timing never
     /// reads it. `LEGAIA_BATTLE_CONSOLE_FRAME_COST=0` on a native session.
     pub battle_console_frame_cost: bool,
+    /// Opt-in: on the console clock ([`Self::battle_console_frame_cost`]), a
+    /// census-priced frame takes the grounded table's console twin
+    /// (`console_cost::frame_hblanks`) as its whole price, where the default
+    /// keeps the pricing in force's level and takes the twin's ratio of the
+    /// two clocks (`console_cost::rescale`). The fitted price's error on a
+    /// fight is a PCSX-Redux fit's, and the rescale carries it onto the
+    /// console: on the Rage string the fitted price sits `6` to `22` hblanks
+    /// over the twin, which reads Mednafen's own CPU word to about two.
+    /// Untouched by [`Self::battle_grounded_frame_cost`], which prices
+    /// PCSX-Redux's timing as well. `LEGAIA_BATTLE_CONSOLE_TWIN=1` on a
+    /// native session.
+    pub battle_console_twin_cost: bool,
     /// The GPU's wait over the battle bodies priced on the packets retail's
     /// leaves link, at their GTE corners (the census's linked set,
     /// `SceneHost::battle_body_packets`), in place of the host's drawn body
@@ -1124,6 +1136,7 @@ impl WorldToggles {
             battle_walker_census_frame: false,
             battle_burst_spawn_order: true,
             battle_console_frame_cost: true,
+            battle_console_twin_cost: false,
             battle_gpu_census_bodies: true,
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
