@@ -508,8 +508,14 @@ fn battle_end_cam_inputs(
     let roster = party.then(|| world.party_roster_slot(seat) as u8);
     let mut actor = actor_at(seat as u8, roster);
     let display = world.battle_display_trio(seat);
-    // Both arms frame the display trio `+0x3C / +0x3E / +0x40`.
-    if let (Some(a), Some(d)) = (actor.as_mut(), display) {
+    // The battle-over arm frames the display trio `+0x3C / +0x3E / +0x40`
+    // (`lhu v0,0x3c(s2)` / `0x40(s2)` at `0x801D5D30` / `0x801D5D40`); the
+    // in-fight arm, which a wipe's monster pose seat takes (the fork at
+    // `0x801D5CFC` wants a party seat), frames the live pair
+    // `+0x34 / +0x38` (`0x801D64F0` / `0x801D6500`), so it holds still
+    // while the taunt's centroid sways. `actor_at` already stands the actor
+    // on its live pair.
+    if party && let (Some(a), Some(d)) = (actor.as_mut(), display) {
         a.world = d;
     }
     inputs.attack = None;

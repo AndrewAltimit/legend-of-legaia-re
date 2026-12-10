@@ -493,7 +493,10 @@ The escape arm returns before either call (`0x8004E720`).
 
 `noa_levelup_banner` reads the results framing directly: Vahn posing `0x14` with `ctx[+0x87C] = 616`, pitch `-0x20` and yaw `0x800 - actor[+0x46]` exactly, TR one tween step short of the script's `(0, 928, prescale(1126))` and walking down toward it from the stand-off pose.
 
-The focus both arms take is the pose actor's body pair `+0x3C` / `+0x40`. The store that keeps it current is the battle draw callback's (`FUN_80048A08` -> `FUN_8004998C`, [battle-action.md](battle-action.md#where-an-action-leaves-its-combatants)), which runs for every drawn actor whether or not the action SM does. So the pair follows the win pose through the hold: in the same capture Vahn stands at a live `(2, -3)` with his pair at `(78, -15)`, 38 frames into pose `0x14`.
+The battle-over arm's focus is the pose actor's body pair `+0x3C` / `+0x40` (`0x801D5D30` / `0x801D5D40`).
+A wipe's monster pose seat takes case 6's in-fight arm instead (the fork at `0x801D5CFC` wants a party seat), which frames the live pair `+0x34` / `+0x38` (`0x801D64F0` / `0x801D6500`): `battle_jou_party_wipe_hold_retail`'s focus is Jou's live `(-870, 850)` while the taunt sways his body pair.
+The port hands the script the display trio for a party seat only (`battle_cam_inputs::battle_end_cam_inputs`).
+The store that keeps the body pair current is the battle draw callback's (`FUN_80048A08` -> `FUN_8004998C`, [battle-action.md](battle-action.md#where-an-action-leaves-its-combatants)), which runs for every drawn actor whether or not the action SM does. So the pair follows the win pose through the hold: in `noa_levelup_banner` Vahn stands at a live `(2, -3)` with his pair at `(78, -15)`, 38 frames into pose `0x14`.
 
 Port: `battle_cam_inputs::battle_end_cam_inputs` folds both framings over the camera inputs while `World::battle.victory` is armed, and `World::refresh_battle_body_pairs` refreshes the pairs on every sequence tick (the root-motion half of the locomotion pass stays with the SM). Disc-free regression: `engine-core/tests/battle_end_camera.rs`.
 

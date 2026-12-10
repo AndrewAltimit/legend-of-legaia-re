@@ -434,7 +434,8 @@ pub fn battle_over_slots(actor: BattleCamActor, f: ActionFraming) -> BattleOverS
 /// height `sp+0x22`, which the prologue zeroes, so both focus on the stage
 /// floor; the battle-over arm's only use of the display Y is its TR.y. The
 /// caller hands the trio the arm wants (the engine core passes the display
-/// trio while the battle-end sequence runs).
+/// trio while the battle-end sequence runs a party pose seat, and the live
+/// pair for a wipe's monster seat).
 ///
 /// REF: FUN_801D5854 (case 6)
 pub fn action_framing(actor: BattleCamActor, f: ActionFraming) -> BattleCamPose {
