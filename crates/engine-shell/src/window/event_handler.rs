@@ -10,7 +10,7 @@ const DOUBLE_CLICK_WINDOW: std::time::Duration = std::time::Duration::from_milli
 mod keyboard;
 #[path = "event_handler/redraw.rs"]
 mod redraw;
-pub(super) use redraw::{draw_loading_frame, loading_tier};
+pub(super) use redraw::{draw_loading_frame, loading_atlas, loading_tier};
 #[path = "event_handler/redraw_draws.rs"]
 mod redraw_draws;
 #[path = "event_handler/redraw_gpu_cost.rs"]

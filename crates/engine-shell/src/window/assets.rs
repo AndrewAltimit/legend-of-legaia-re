@@ -150,7 +150,13 @@ impl PlayWindowApp {
         {
             let (built, total) =
                 r.pipelines_built_for(super::event_handler::loading_tier(&self.boot_ui));
-            super::event_handler::draw_loading_frame(r, atlas, &self.font, built, total);
+            let (atlas, dark) = super::event_handler::loading_atlas(
+                self.chrome_dark,
+                Some(atlas),
+                self.chrome_atlas.as_ref(),
+            )
+            .unwrap_or((atlas, true));
+            super::event_handler::draw_loading_frame(r, atlas, dark, &self.font, built, total);
             crate::launcher::announce_window_up(self.from_launcher);
         }
         let mut geo = SceneGeometry::new(res.tmds.len(), self.draw_census.is_some());

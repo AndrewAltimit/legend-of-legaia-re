@@ -407,10 +407,17 @@ impl PlayWindowApp {
         }
         // The time spent here is not play time.
         let _ = self.win.advance_tick(100);
-        let (Some(r), Some(atlas)) = (self.win.renderer.as_ref(), self.font_atlas.as_ref()) else {
+        let Some(r) = self.win.renderer.as_ref() else {
             return false;
         };
-        draw_loading_frame(r, atlas, &self.font, built, total);
+        let Some((atlas, dark)) = loading_atlas(
+            self.chrome_dark,
+            self.font_atlas.as_ref(),
+            self.chrome_atlas.as_ref(),
+        ) else {
+            return false;
+        };
+        draw_loading_frame(r, atlas, dark, &self.font, built, total);
         true
     }
 
@@ -1016,20 +1023,36 @@ pub(in crate::window) fn loading_tier(boot_ui: &BootUiState) -> legaia_engine_re
     }
 }
 
-/// One loading-screen frame, in the launcher's dark palette so the press of
-/// *Play* hands from one window to the next without a change of look: the
-/// palette's ground, "Loading" with stepping dots in its gold, and under it a
+/// The atlas and palette the loading screen draws in: the chrome's (*Menu
+/// colours*, resolved as the window opened), so it matches the launcher that
+/// started it. The light palette letters from the shadow-free chrome atlas;
+/// until that is up, the dark palette and the game's own atlas.
+pub(in crate::window) fn loading_atlas<'a>(
+    chrome_dark: bool,
+    font_atlas: Option<&'a legaia_engine_render::UploadedFontAtlas>,
+    chrome_atlas: Option<&'a legaia_engine_render::UploadedFontAtlas>,
+) -> Option<(&'a legaia_engine_render::UploadedFontAtlas, bool)> {
+    match (chrome_dark, chrome_atlas) {
+        (false, Some(a)) => Some((a, false)),
+        _ => font_atlas.map(|a| (a, true)),
+    }
+}
+
+/// One loading-screen frame, in the launcher's palette (`dark` or light) so
+/// the press of *Play* hands from one window to the next without a change of
+/// look: the palette's ground, "Loading" with stepping dots in its gold, and under it a
 /// bar filling as `built` of `total` pipelines are ready. Drawn through the
 /// text pipeline alone (the font atlas's solid texel paints the ground and
 /// the bar).
 pub(in crate::window) fn draw_loading_frame(
     r: &legaia_engine_render::Renderer,
     atlas: &legaia_engine_render::UploadedFontAtlas,
+    dark: bool,
     font: &legaia_font::Font,
     built: usize,
     total: usize,
 ) {
-    let palette = &legaia_app_theme::DARK;
+    let palette = legaia_app_theme::palette(dark);
     // Dots rather than a turning bar: `|` is the dialog font's line break.
     static SHOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     let shown = SHOWN.get_or_init(std::time::Instant::now);

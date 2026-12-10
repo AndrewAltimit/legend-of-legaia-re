@@ -1037,6 +1037,10 @@ impl LauncherApp {
                 });
             if let Some(found) = &app.found_disc {
                 log::info!("launcher: found a disc image at {}", found.path.display());
+                // Play takes the found disc and starts: the first run is one
+                // press from a fresh install to the game.
+                app.focus = Item::Play;
+                app.left_at = (Item::Play, None);
             }
         }
         // A disc on offer (found, or used before) is a disc the player has:
@@ -2447,7 +2451,7 @@ impl LauncherApp {
 
     /// After a crash: the copy of the game the game kept
     /// ([`launcher::write_crash_copy`]), if it left one, becomes what *Play*
-    /// continues, with a line above the crash's account saying so.
+    /// continues, with a line under the crash's headline saying so.
     fn offer_crash_copy(&mut self) {
         let saved = Path::new(launcher::INTERRUPTED_SAVE);
         if self.disc.is_none() || !saved.is_file() {
@@ -2461,9 +2465,11 @@ impl LauncherApp {
         self.pending_session =
             Some(std::path::absolute(saved).unwrap_or_else(|_| saved.to_path_buf()));
         self.focus = Item::Play;
-        let line = "Play continues from just before the game stopped.";
+        let line = "Play continues from just before it stopped.";
         match &mut self.status {
-            Some(s) => s.insert(0, (line.into(), GOOD)),
+            // After the headline (*The game crashed.*), ahead of the log
+            // and the reason, which a 960x720 window still shows.
+            Some(s) => s.insert(1.min(s.len()), (line.into(), GOOD)),
             None => self.status = Some(vec![(line.into(), GOOD)]),
         }
     }
@@ -6790,7 +6796,17 @@ mod tests {
     #[test]
     fn focus_walks_every_control_and_wraps() {
         let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
-        assert_eq!(app.focus, Item::ChooseDisc, "no disc: focus the picker");
+        // The constructor looks in the real folders: a dump found there
+        // takes the focus to Play, which starts on it.
+        let want = if app.found_disc.is_some() {
+            Item::Play
+        } else {
+            Item::ChooseDisc
+        };
+        assert_eq!(
+            app.focus, want,
+            "no disc: focus the picker, or Play on a found one"
+        );
         let n = app.order().len() as i32;
         let start = app.focus;
         for _ in 0..n {
