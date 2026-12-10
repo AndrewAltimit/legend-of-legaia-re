@@ -208,7 +208,12 @@ pub fn nighto_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) 
             // point)` (`0x801F7350..0x801F7394`); the pitch / roll slots are
             // not written on this path and are seated level.
             let yaw = heading(v, point) as i16;
+            // The pass drifts TR z by the whole pass ahead of its drain
+            // (`iRam800840c0 += scalar * delta` at the arm's head) and only
+            // then builds the shot from the drifted globals (`0x801F764C`),
+            // so the `0x10`-frame tween opens on the whole pass's drift.
             ArmDirection {
+                drift_first: true,
                 spawns: &NIGHTO_CRYSTAL_SPAWNS,
                 arm_point: Some(([point.x, 0x200, point.z], [0, yaw, 0])),
                 ..ArmDirection::shot(ModuleShot {

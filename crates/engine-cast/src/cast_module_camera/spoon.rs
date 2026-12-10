@@ -176,15 +176,23 @@ pub fn spoon_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) -
             )
         },
         5 => with_drift(ArmDirection::PASS, z(MODULE_DRAIN_PER_TICK / 8)),
-        6 if !hold => with_drift(
-            shot(
-                [0x80, yaw_from(0x800, c.facing)],
-                [0, 0x5C0, 0x480],
-                focus_on(c),
-                0x10,
-            ),
-            z(MODULE_DRAIN_PER_TICK / 8),
-        ),
+        // The passing pass drifts TR z by the whole pass (`p >> 3`) ahead of
+        // its gate and only then builds the shot from the drifted globals
+        // (`jal 0x801D829C` at `0x801F7874`), so the tween opens on the
+        // pass's whole drift: built off one tick's, its TR z lane stood
+        // three units short at step `4` until it landed.
+        6 if !hold => ArmDirection {
+            drift_first: true,
+            ..with_drift(
+                shot(
+                    [0x80, yaw_from(0x800, c.facing)],
+                    [0, 0x5C0, 0x480],
+                    focus_on(c),
+                    0x10,
+                ),
+                z(MODULE_DRAIN_PER_TICK / 8),
+            )
+        },
         6 => with_drift(ArmDirection::PASS, z(MODULE_DRAIN_PER_TICK / 8)),
         7 if !hold => {
             let (focus, extent) = group_aim(st);
