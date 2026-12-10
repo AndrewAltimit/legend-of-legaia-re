@@ -2565,7 +2565,7 @@ whose key the capture holds spent has its engine key zeroed on the first
 battle tick (`RetailBattle::engine_init_keys` over
 `RetailBattle::engine_spent_keys`; the `:k` tail of a `LEGAIA_BATTLE_BARS`
 entry carries it to the image child, and `apply_bar_seeds` sets `init_key`). The seeder runs at the round start, behind the
-opening's passes ([the opening's rand order](../reference/open-rev-eng-threads.md#the-battle-openings-rand-order)), so the
+opening's passes ([the opening's rand order](../subsystems/battle-stage-camera.md#the-openings-rand-order)), so the
 first battle tick lands ahead of it with no key rolled: `apply_bar_seeds` rolls them there
 (`World::seed_battle_initiative`) before zeroing the spent ones, and the round start then finds a key live and rolls
 none. Zeroed onto unrolled keys instead, every key read spent, the round start rolled them all, and a member that had

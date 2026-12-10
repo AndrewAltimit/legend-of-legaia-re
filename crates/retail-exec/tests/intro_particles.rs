@@ -233,3 +233,78 @@ fn the_spin_up_field_matches_its_emitter() {
     differential!(prot(979, SPIN_UP));
     run(SPIN_UP, &PARTICLE_TICK_B, 0x5350_494E);
 }
+
+/// The spin-up's walk, run off the seeder's own grid on the pace its frames
+/// keep (step `4` on the first, `3` after: the emitter alone costs a frame
+/// `390` to `490` hblanks), costs `1160` records a frame whether a record
+/// draws or not, and on the completion frame (the first whose clock passes
+/// `132`) about a third of them have expired. Its cost there is what the
+/// engine's spin-up price stands for (`frame_clock::intro_completion_work`).
+/// Returns the completion frame's hblanks and its expired records.
+fn spin_up_completion(seed: u32) -> Option<(f64, usize)> {
+    use legaia_render_kernels::battle_intro_particles::{
+        IntroEnv, STYLE_D0164, SeedOutcome, seed_particle_grid,
+    };
+    let mut cpu = intro_cpu()?;
+    cpu.unhook(RING);
+    let mut env = IntroEnv::new(seed);
+    let SeedOutcome::Seeded(grid) = seed_particle_grid(&STYLE_D0164, true, &mut env) else {
+        panic!("the spin-up seeds its grid")
+    };
+    for (i, p) in grid.iter().take(COUNT).enumerate() {
+        write_particle(&mut cpu.mem, GRID + STRIDE * i as u32, p);
+    }
+    cpu.mem.load(ENTITY, &[0u8; 0x60]);
+    cpu.mem.wr32(ENTITY + 0x48, GRID);
+    // The view: identity rotation, the sheet `0x800` ahead.
+    for k in 0..8 {
+        cpu.mem.wr32(VIEW + 4 * k, 0);
+    }
+    cpu.mem.wr16(VIEW, 0x1000);
+    cpu.mem.wr16(VIEW + 8, 0x1000);
+    cpu.mem.wr16(VIEW + 0x10, 0x1000);
+    cpu.mem.wr32(VIEW + 0x1C, 0x800);
+    cpu.gte.write_ctrl(24, (INTRO_OFX << 16) as u32);
+    cpu.gte.write_ctrl(25, (INTRO_OFY << 16) as u32);
+    for f in 0.. {
+        cpu.mem.wr32(PRIM_PTR, PRIMS);
+        cpu.mem.wr32(OT_PTR, OT);
+        cpu.mem.wr8(FRAME_STEP, if f == 0 { 4 } else { 3 });
+        let clock = cpu.mem.rd16(ENTITY + 0x1A);
+        let t = cpu.mem.clock;
+        assert_eq!(cpu.call(SPIN_UP, &[ENTITY]), Stop::Returned);
+        let hb = (cpu.mem.clock - t) as f64 / psx_retail_exec::PCSX_CYCLES_PER_HBLANK;
+        assert!(
+            (380.0..500.0).contains(&hb),
+            "frame {f} clock {clock}: {hb:.1}"
+        );
+        if clock > 132 {
+            let masked = (0..COUNT as u32)
+                .filter(|i| cpu.mem.rd32(GRID + STRIDE * i + 4) >> 24 != 0)
+                .count();
+            return Some((hb, masked));
+        }
+    }
+    None
+}
+
+#[test]
+fn the_spin_up_walk_prices_its_completion_frame() {
+    not_a_differential!("prices retail's emitter in the interpreter; compares no port");
+    let mut seen = Vec::new();
+    for seed in [0xF811_322Cu32, 0x0001_2345, 0x7FFF_0001, 0x2468_ACE0] {
+        let Some((hb, masked)) = spin_up_completion(seed) else {
+            return;
+        };
+        assert!((400.0..440.0).contains(&hb), "seed {seed:#x}: {hb:.1}");
+        assert!(
+            (300..500).contains(&masked),
+            "seed {seed:#x}: {masked} expired"
+        );
+        seen.push(hb);
+    }
+    let (lo, hi) = seen
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+    eprintln!("spin-up completion walk {lo:.1}..{hi:.1} hblanks");
+}
