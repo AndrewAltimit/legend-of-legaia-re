@@ -1097,7 +1097,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
             in.clip_pos.xy,
             prim_colour_rule(
                 u.psx_params.z,
-                u.psx_params.w < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
+                draw_dither(in.clip_pos.z) < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
             ), pcsx_exact_spans(),
         );
     } else {
@@ -1165,7 +1165,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // happen to agree, which that emulator still dithers: a draw-time
     // Gouraud packet carries `TSB_GOURAUD_BIT` for that case.
     let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4000u) == 0u;
-    var dither = u.psx_params.w;
+    var dither = draw_dither(in.clip_pos.z);
     if dither >= 1.5 && flat {
         dither = 0.0;
     }
@@ -1180,6 +1180,17 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
 // equation is fixed-function blend state (`psx_blend`). The foreground is a
 // texture-blended value like the opaque pass's, so in PSX mode it is dithered
 // to 5 bits before the blend reads it; the 5-bit blend itself is not dithered.
+// The draw mode's dither word as it reaches a primitive whose fragment
+// depth is `frag_z` (its link's): `psx_params.w`, except nearer than the
+// frame's dither cut (`dither_cut_depth`), behind a draw-mode packet that
+// lowered the bit part of the way down the table.
+fn draw_dither(frag_z: f32) -> f32 {
+    if frag_z > 1.0 - dither_cut_depth() {
+        return 0.0;
+    }
+    return u.psx_params.w;
+}
+
 fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     let uv_dy = dpdy(in.uv_affine);
     let bary_dy = dpdy(in.prim_bary);
@@ -1292,7 +1303,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // equation with the mode's factor (`psx_blend::src_shader_scale`), as it
     // does on the browser play page.
     let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4000u) == 0u;
-    let pcsx_dithered = u.psx_params.w >= 1.5 && !flat;
+    let pcsx_dithered = draw_dither(in.clip_pos.z) >= 1.5 && !flat;
     if u.psx_params.z < 0.5 {
         var fg = psx_blend_foreground(cued);
         if pcsx_dithered {
@@ -1303,7 +1314,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // The console writes the modulated texel down to 5 bits, dithered or not,
     // and blends that, whatever the mode, as it writes an opaque texel.
     if console {
-        let f = psx_write5(cued, in.clip_pos.xy, u.psx_params.z, u.psx_params.w);
+        let f = psx_write5(cued, in.clip_pos.xy, u.psx_params.z, draw_dither(in.clip_pos.z));
         return vec4<f32>(psx_blend_term_gpu(psx_bin5(f), mode), 1.0);
     }
     // PSX mode: the foreground term of the GPU's 5-bit result

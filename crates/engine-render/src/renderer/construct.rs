@@ -322,6 +322,7 @@ impl Renderer {
             keep_cpu_meshes: std::cell::Cell::new(false),
             psx_mode: std::cell::Cell::new(false),
             draw_dither: std::cell::Cell::new(true),
+            dither_cut: std::cell::Cell::new(None),
             ui_psx_tint: std::cell::Cell::new(true),
             vram_upload_counter: std::cell::Cell::new(0),
             tex_window: std::cell::Cell::new([0; 4]),

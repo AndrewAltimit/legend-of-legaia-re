@@ -914,6 +914,48 @@ impl World {
                 || self.cast_armed_wash().is_none())
     }
 
+    /// The farthest ordering-table entry this battle frame draws undithered
+    /// behind a draw-mode packet linked part of the way down the table, or
+    /// `None`: everything from entry `0` through it is written with no
+    /// dither, the farther entries on [`Self::frame_dither`].
+    ///
+    /// `SetDrawMode` (`FUN_80059010`) links its packet with `AddPrim`, at the
+    /// head of its entry, so the entry's own primitives draw after it, and
+    /// nothing nearer in a battle frame raises the bit again (the ground
+    /// grid's pair brackets the far bucket only). Two callers link one with
+    /// `dtd 0` there:
+    ///
+    /// - **PROT 0948's beam builder** (`FUN_801F726C`, arm 3 of Cross Beam,
+    ///   every tick it runs) ends with `SetDrawMode(0, 0, 0x20)` at entries
+    ///   `2` and `0x400` (`clear a1` / `move a2,a1` / `li a3,0x20` /
+    ///   `jal 0x80059010` at `0x801F846C..0x801F8488` and
+    ///   `0x801F84A0..0x801F84BC`, linked through `jal 0x8003D2C4` with
+    ///   `ot + 0x8` and `ot + 0x1000`): the beams and the whole scene nearer
+    ///   than entry `0x400` draw undithered, the far backdrop and the grid
+    ///   dithered.
+    /// - **A fade quad** (`FUN_80024EE4`) links `SetDrawMode(0, 0, abr << 5 | 0xE)`
+    ///   at its quad's entry, its layer (`0x80024FAC..0x80024FDC`), so a
+    ///   scene fade (Cross Beam's subtractive wash at `0x80`) undithers
+    ///   everything nearer than it.
+    ///
+    /// A frame [`Self::frame_dither`] already draws undithered has no cut.
+    ///
+    /// REF: FUN_801F726C, FUN_80024EE4, FUN_80059010
+    pub fn battle_dither_cut(&self) -> Option<u32> {
+        if self.mode != SceneMode::Battle || !self.frame_dither() {
+            return None;
+        }
+        let beam = self
+            .cross_beam_draw()
+            .map(|_| legaia_render_kernels::cast_beam::CROSS_BEAM_BODY_OT);
+        let fades = self
+            .screen_fade_draws()
+            .into_iter()
+            .map(|(_, _, ot)| ot)
+            .filter(|&ot| ot > 0);
+        beam.into_iter().chain(fades).max()
+    }
+
     /// The backdrop pair's depth-cue weight this frame, `1.0 = 0x1000`, or
     /// `None` when `FUN_80050120` has taken the pair off the draw (a weight
     /// of exactly `0x1000` switches `+0x56` to `0`, `0x80050850..0x80050880`).

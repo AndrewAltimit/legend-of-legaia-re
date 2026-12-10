@@ -153,9 +153,12 @@ fn vs_main(
 // The packet kind rides the blend word (bit 12,
 // `legaia_tmd::mesh::BLEND_GOURAUD_BIT`); a mesh whose builder does not tag it
 // is Gouraud where its colour changes across the fragment's quad.
-fn fill_dither(width: vec3<f32>, blend: u32) -> f32 {
+// A fill linked nearer than the frame's dither cut (`dither_cut_depth`, its
+// fragment depth `frag_z` the link's) draws after a draw-mode packet that
+// lowered the bit, so it is written undithered too.
+fn fill_dither(width: vec3<f32>, blend: u32, frag_z: f32) -> f32 {
     let flat = pcsx_flat_shaded(width * 255.0);
-    if flat && (blend & 0x1000u) == 0u {
+    if (flat && (blend & 0x1000u) == 0u) || frag_z > 1.0 - dither_cut_depth() {
         return 0.0;
     }
     return u.psx_params.w;
@@ -254,7 +257,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     }
     let cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
     let rgb = psx_write5(
-        fill_bytes(cued), in.clip_pos.xy, u.psx_params.z, fill_dither(color_w.rgb, in.blend),
+        fill_bytes(cued), in.clip_pos.xy, u.psx_params.z, fill_dither(color_w.rgb, in.blend, in.clip_pos.z),
     );
     return vec4<f32>(rgb, 1.0);
 }
@@ -341,7 +344,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // instrument blends a Gouraud fill in 8 bits before its dither
     // (`getShadeTransColDither`) and a flat one at `colour >> 3`, halving or
     // quartering it for mode 0 / 3 (`getShadeTransCol`).
-    let dither = fill_dither(color_w.rgb, in.blend);
+    let dither = fill_dither(color_w.rgb, in.blend, in.clip_pos.z);
     if u.psx_params.z > 2.5 {
         if dither >= 1.5 {
             let m8 = floor(fill_bytes(cued) * 255.0 + 0.001);

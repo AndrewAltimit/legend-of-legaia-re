@@ -227,6 +227,8 @@ pub struct Renderer {
     pub(super) psx_mode: std::cell::Cell<bool>,
     /// The game's dither word ([`Self::set_draw_dither`]).
     pub(super) draw_dither: std::cell::Cell<bool>,
+    /// The frame's dither cut ([`Self::set_dither_cut`]).
+    pub(super) dither_cut: std::cell::Cell<Option<(u32, f32)>>,
     /// Retail's 5-bit texture modulation on the 2D overlay
     /// ([`Self::set_ui_psx_tint`]). Default `true`.
     pub(super) ui_psx_tint: std::cell::Cell<bool>,
@@ -501,6 +503,18 @@ impl Renderer {
     /// gates PSX mode's dither and nothing else. Default on, retail's boot value.
     pub fn set_draw_dither(&self, on: bool) {
         self.draw_dither.set(on);
+    }
+
+    /// The frame's dither cut: a draw-mode packet with the dither bit down
+    /// linked part of the way down the ordering table, so every primitive
+    /// linked at entry `cut.0` or nearer draws undithered. `cut.1` is that
+    /// stretch's far edge as a scene depth (the convention
+    /// [`legaia_render_kernels::screen_prim::CornerDepth`] holds), which the
+    /// mesh passes compare a primitive's link depth with; the screen overlay
+    /// compares the entry. `None` (the default) leaves the frame on
+    /// [`Self::set_draw_dither`] alone.
+    pub fn set_dither_cut(&self, cut: Option<(u32, f32)>) {
+        self.dither_cut.set(cut);
     }
 
     /// Read current PSX-mode flag.

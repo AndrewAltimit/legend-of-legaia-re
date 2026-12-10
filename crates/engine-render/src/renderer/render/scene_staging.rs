@@ -109,6 +109,7 @@ impl Renderer {
             u.gte_eye = [ex, ey, ez, 0.0];
         }
         u.ground_drop = self.ground_drop.get();
+        u.ground_drop[1] = self.dither_cut.get().map_or(0.0, |(_, depth)| depth);
         // A temporal frame's jitter: the textured entries undo it on the
         // texel lookup so a magnified texel keeps its footprint frame to
         // frame (zero, and so inert, whenever the temporal pass is off).
