@@ -34,16 +34,17 @@ use psx_retail_exec::gte::Gte;
 
 const DISPATCH: u32 = 0x8004_3390;
 const SLOT_B_BASE: u32 = 0x801F_69D8;
+const LEAF_F3: u32 = 0x801F_7644;
+const LEAF_F4: u32 = 0x801F_7838;
+const LEAF_G3: u32 = 0x801F_7F78;
+const LEAF_G4: u32 = 0x801F_8198;
+const LEAF_FT3: u32 = 0x801F_7AA4;
+const LEAF_FT4: u32 = 0x801F_7CCC;
+const LEAF_GT3: u32 = 0x801F_8454;
+const LEAF_GT4: u32 = 0x801F_8690;
 /// Slot `k`'s leaf, `k` in `12..=19` (the overlay table's words).
 const LEAVES: [u32; 8] = [
-    0x801F_7644,
-    0x801F_7838,
-    0x801F_7F78,
-    0x801F_8198,
-    0x801F_7AA4,
-    0x801F_7CCC,
-    0x801F_8454,
-    0x801F_8690,
+    LEAF_F3, LEAF_F4, LEAF_G3, LEAF_G4, LEAF_FT3, LEAF_FT4, LEAF_GT3, LEAF_GT4,
 ];
 const PRIM_PTR: u32 = 0x1F80_03A0;
 const OT_SHIFT: u32 = 0x1F80_03A4;
@@ -427,14 +428,14 @@ fn seat_gte(g: &mut Gte, a: u32, b: u32, tr: [i32; 3], h: u32) {
 fn the_world_map_prim_leaves_match_the_cue_and_bend_kernels() {
     differential!(
         scus(DISPATCH),
-        prot(901, LEAVES[0]),
-        prot(901, LEAVES[1]),
-        prot(901, LEAVES[2]),
-        prot(901, LEAVES[3]),
-        prot(901, LEAVES[4]),
-        prot(901, LEAVES[5]),
-        prot(901, LEAVES[6]),
-        prot(901, LEAVES[7]),
+        prot(901, LEAF_F3),
+        prot(901, LEAF_F4),
+        prot(901, LEAF_G3),
+        prot(901, LEAF_G4),
+        prot(901, LEAF_FT3),
+        prot(901, LEAF_FT4),
+        prot(901, LEAF_GT3),
+        prot(901, LEAF_GT4),
     );
     let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
         return;
