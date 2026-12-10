@@ -30,6 +30,11 @@
 //! to `+0x1C/+0x20`, with `-X +Z` held: its two framebuffers stand `(5, 3)` px
 //! apart and a frame seated on the RAM's player is `(9, 6)` px off the
 //! displayed one, two walk steps.
+//! Its camera is not rewound: the player's tick, which runs the ease at its
+//! head and builds the view at its tail, has not run on that pass, and the
+//! RAM's eye draws the displayed frame (`tower_field_walk`: `.9656` of its
+//! pixels exact on the RAM's eye Y `609`, `.7800` one ease step back, `.6057`
+//! two).
 //!
 //! The player is rewound whether or not the camera is still easing. A
 //! follow camera already on its staging pose (`dohaty_field_card_walk`,
@@ -126,6 +131,12 @@ pub struct WalkHistory {
     /// wall-slide resolver settles it ([`Self::older_step`]); without it the
     /// newest step stands in.
     pub older: Option<[i16; 2]>,
+    /// The capture was saved inside the actor pass ([`mid_pass_walk_step`]):
+    /// the player's tick, whose head runs the follow ease and whose tail
+    /// builds the view (`FUN_800172C0`), has not run on it, so the RAM's
+    /// camera is the one the newest view was built under and the rewind
+    /// keeps it.
+    pub mid_pass: bool,
 }
 
 /// The walk step of a capture saved inside the actor pass: the iterator
@@ -199,7 +210,8 @@ pub(super) fn walk_history(ram: &[u8], camera: &CameraObs) -> Option<WalkHistory
     let at = |o: u32| [rd16(ram, p + o), rd16(ram, p + o + 2), rd16(ram, p + o + 4)];
     let (cur, mut prev) = (at(0x14), at(0x1C));
     let block = camera_block_bytes(ram).and_then(|b| CameraZoneConfig::from_retail_block(&b));
-    if [cur[0], cur[2]] == [prev[0], prev[2]] {
+    let mid_pass = [cur[0], cur[2]] == [prev[0], prev[2]];
+    if mid_pass {
         let [dx, dz] = mid_pass_walk_step(ram, p, block.as_ref())?;
         prev[0] = cur[0].wrapping_sub(dx);
         prev[2] = cur[2].wrapping_sub(dz);
@@ -235,6 +247,7 @@ pub(super) fn walk_history(ram: &[u8], camera: &CameraObs) -> Option<WalkHistory
         held: (game_anchors::u32_at(ram, HELD_PAD) & 0xF000) as u16,
         cardinal: cardinal_walk_speed(ram, p),
         older: None,
+        mid_pass,
     })
 }
 
@@ -346,7 +359,9 @@ impl WalkHistory {
         let back = |live: [i32; 3], t: CameraTarget, eye: bool| -> [i32; 3] {
             // A snap (code `0`) leaves no ease step to undo: the live pose is
             // the newest target, the nearest the RAM holds to the older one.
-            if code == 0 {
+            // A capture inside the actor pass holds the camera the newest
+            // view was built under ([`Self::mid_pass`]).
+            if code == 0 || self.mid_pass {
                 live
             } else if eye {
                 [0, 1, 2].map(|i| ease_step_back(live[i], i32::from(t.eye[i]), code))
@@ -435,7 +450,20 @@ mod tests {
             held: 0x8000,
             cardinal: None,
             older: None,
+            mid_pass: false,
         }
+    }
+
+    #[test]
+    fn a_capture_inside_the_actor_pass_keeps_the_camera() {
+        // `tower_field_walk`: the player's tick has not run on the pass the
+        // capture was saved in, so its camera is the newest view's.
+        let mut h = history(3, false);
+        h.mid_pass = true;
+        let r = h.rewind(None);
+        assert_eq!(r.angles, [744, 40, 512]);
+        assert_eq!(r.eye, [-87, 555, 11200]);
+        assert_eq!(r.seat, [9154, 6958], "the player still steps back");
     }
 
     #[test]
