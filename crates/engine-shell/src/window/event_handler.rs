@@ -307,9 +307,11 @@ impl ApplicationHandler for PlayWindowApp {
                 }
             }
             // Alt is read for the Alt+Enter fullscreen toggle, Shift for the
-            // `F12` panel's `Shift+Tab` and `Shift+Delete`.
+            // `F12` panel's `Shift+Tab` and `Shift+Delete`, Ctrl for the dev
+            // and minigame chords.
             WindowEvent::ModifiersChanged(m) => {
                 self.alt_held = m.state().alt_key();
+                self.ctrl_held = m.state().control_key();
                 self.shift_held = m.state().shift_key();
             }
             // The panel holds the game: the mouse is its own.

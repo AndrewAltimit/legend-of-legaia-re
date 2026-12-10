@@ -269,13 +269,15 @@ pub struct ScreenshotConfig {
     /// of it, and the split is structural rather than stylistic. `pad_script`
     /// writes the pad word directly and the keyboard handler never sees it;
     /// several of the window's surfaces are reachable *only* from the
-    /// keyboard handler - every minigame entry (`K`/`U`/`L`/`O`/`M`/`B`), the
-    /// fishing prize exchange (`P` + arrows + Enter) and the inline-dialogue
+    /// keyboard handler - every minigame entry (`Ctrl+K`/`U`/`L`/`O`/`M`/`B`),
+    /// the fishing prize exchange (`Ctrl+P` + arrows + Enter) and the inline-dialogue
     /// option picker - so a pad-only script cannot open any of them. A
     /// key-script entry is delivered as a press followed immediately by a
     /// release, so a key that also maps to a pad button leaves no bit latched
     /// and the engine tick never sees an edge from it: drive pad input with
-    /// `--pad-script`, dev/entry keys with this.
+    /// `--pad-script`, dev/entry keys with this. A `Ctrl+` chord is stored as
+    /// `KeyCode::ControlLeft` ahead of its key, and the delivery holds `Ctrl`
+    /// for that one key.
     pub key_script: std::collections::HashMap<u64, Vec<KeyCode>>,
     /// `LEGAIA_HUD_COUNTDOWN=<n>`: the field party HUD's idle countdown
     /// (retail's `_DAT_801F348C`) the capture must land on, so a stationary
@@ -1513,13 +1515,25 @@ impl ScreenshotConfig {
                 let (tick, key) = entry
                     .split_once(':')
                     .with_context(|| format!("key-script entry '{entry}' is not TICK:KEY"))?;
-                let code = key_from_name(key.trim())
+                // `Ctrl+K`: the chord travels as `ControlLeft` then the key,
+                // which the delivery holds `Ctrl` across
+                // (`inject_scripted_tick_input`).
+                let key = key.trim();
+                let (ctrl, key) = match key.split_once('+') {
+                    Some((m, k)) if m.trim().eq_ignore_ascii_case("ctrl") => (true, k.trim()),
+                    _ => (false, key),
+                };
+                let code = key_from_name(key)
                     .with_context(|| format!("key-script key '{key}' is not a window key name"))?;
                 let t: u64 = tick
                     .trim()
                     .parse()
                     .with_context(|| format!("key-script tick '{tick}' is not a number"))?;
-                keys.entry(t).or_default().push(code);
+                let slot = keys.entry(t).or_default();
+                if ctrl {
+                    slot.push(KeyCode::ControlLeft);
+                }
+                slot.push(code);
             }
         }
         Ok(Some(Self {
@@ -2168,7 +2182,8 @@ impl ScreenshotConfig {
 /// pad-bindable subset that function covers).
 ///
 /// Names are case-insensitive. Every dev / entry key the window's keyboard
-/// handler tests for is a plain letter, so the letter rows are what make
+/// handler tests for is a `Ctrl` chord on a letter (`Ctrl+K`, which the
+/// key-script parser splits), so the letter rows are what make
 /// `--key-script` able to open a minigame at all.
 pub(super) fn key_from_name(name: &str) -> Option<KeyCode> {
     Some(match name.trim().to_ascii_uppercase().as_str() {
@@ -2179,6 +2194,7 @@ pub(super) fn key_from_name(name: &str) -> Option<KeyCode> {
         "ENTER" | "RETURN" => KeyCode::Enter,
         "SPACE" => KeyCode::Space,
         "RSHIFT" => KeyCode::ShiftRight,
+        "LSHIFT" => KeyCode::ShiftLeft,
         // The hotkey panel's close and the quit prompt (`escape_press`); a
         // scripted run never quits on it.
         "ESC" | "ESCAPE" => KeyCode::Escape,
@@ -2297,50 +2313,23 @@ fn write_capture_png_at(
     Ok(())
 }
 
-/// Map a winit `KeyCode` to the user-friendly key name used in
-/// [`legaia_engine_system::input::Mapping`]. Returns `""` for keys outside
-/// the default set.
 /// Physical key -> the key **name** the engine's binding table is keyed by
-/// ([`legaia_engine_system::input::Mapping`]).
+/// ([`legaia_engine_system::input::Mapping`]), `""` for a key no pad button
+/// can sit on.
 ///
-/// This function is a filter, and it was silently narrower than the table it
-/// feeds: `C`, `V`, `D` and `E` are bound (Triangle, Square, Right, R1) and
-/// none of them was listed, so `pad_button_for_key` got `""` and the native
-/// window could not press **Triangle or Square at all**. Nothing surfaced
-/// that - a key that resolves to no button is indistinguishable from a key
-/// the player did not press - and it takes two of the four face buttons off
-/// the keyboard, which is most of the dance minigame's input and the
-/// three-actor talk's leader switch.
+/// The one vocabulary both hosts share is
+/// [`legaia_engine_system::input::KEY_NAME_DOM_CODES`], keyed by W3C
+/// `KeyboardEvent.code`, and winit names its `KeyCode` variants after that
+/// spec, so the variant's `Debug` name is the code. A hand-kept match here
+/// once ran narrower than the table it feeds (`C`, `V`, `D` and `E` were
+/// bound and absent, so the window could not press Triangle or Square);
+/// reading the shared list keeps the two the same set by construction.
 ///
-/// Every name here must appear in `Mapping::web_default`, and every key that
-/// table binds must appear here. Two of the four repaired rows are still
-/// shadowed *upstream*, by a window key arm in `event_handler/keyboard.rs`
-/// that returns before the pad lookup: `C` (camera vantage) and `D`
-/// (occlusion fade, named in the user guide). Moving those two arms onto
-/// non-pad keys is what finishes the set.
+/// A window key arm returns before the pad lookup, so a key this answers
+/// for must carry no window arm (`event_handler/keyboard.rs`): the window's
+/// dev and minigame keys are `Ctrl` chords for that reason.
 pub fn keycode_to_name(code: KeyCode) -> &'static str {
-    match code {
-        KeyCode::ArrowUp => "Up",
-        KeyCode::ArrowDown => "Down",
-        KeyCode::ArrowLeft => "Left",
-        KeyCode::ArrowRight => "Right",
-        KeyCode::KeyZ => "Z",
-        KeyCode::KeyX => "X",
-        KeyCode::KeyC => "C",
-        KeyCode::KeyV => "V",
-        KeyCode::KeyA => "A",
-        KeyCode::KeyS => "S",
-        KeyCode::KeyD => "D",
-        KeyCode::KeyQ => "Q",
-        KeyCode::KeyW => "W",
-        KeyCode::KeyE => "E",
-        KeyCode::Enter => "Enter",
-        KeyCode::Space => "Space",
-        KeyCode::ShiftRight => "RShift",
-        KeyCode::Digit1 => "1",
-        KeyCode::Digit2 => "2",
-        _ => "",
-    }
+    legaia_engine_system::input::key_name_for_dom_code(&format!("{code:?}")).unwrap_or("")
 }
 
 #[cfg(test)]
@@ -2521,13 +2510,30 @@ mod key_script_tests {
     /// dropped its script looks exactly like one that had nothing to do.
     #[test]
     fn a_key_script_alone_is_enough_to_build_a_config() {
-        let cfg = ScreenshotConfig::from_args(None, 0, None, None, None, None, Some("40:L,40:P"))
-            .expect("parses")
-            .expect("a key script alone builds a config");
+        let cfg = ScreenshotConfig::from_args(
+            None,
+            0,
+            None,
+            None,
+            None,
+            None,
+            Some("40:Ctrl+L,40:ctrl + P,40:Z"),
+        )
+        .expect("parses")
+        .expect("a key script alone builds a config");
         assert_eq!(
             cfg.key_script.get(&40).map(Vec::as_slice),
-            Some([KeyCode::KeyL, KeyCode::KeyP].as_slice()),
-            "same-tick keys keep their listed order"
+            Some(
+                [
+                    KeyCode::ControlLeft,
+                    KeyCode::KeyL,
+                    KeyCode::ControlLeft,
+                    KeyCode::KeyP,
+                    KeyCode::KeyZ
+                ]
+                .as_slice()
+            ),
+            "same-tick keys keep their listed order, a chord its Ctrl"
         );
         assert!(
             ScreenshotConfig::from_args(None, 0, None, None, None, None, None)
@@ -2559,7 +2565,7 @@ mod key_script_tests {
     /// An unparseable entry is an error, not a silently empty script.
     #[test]
     fn a_bad_key_script_entry_errors() {
-        for bad in ["40", "40:NotAKey", "x:L"] {
+        for bad in ["40", "40:NotAKey", "x:L", "40:Ctrl+", "40:Shift+K"] {
             assert!(
                 ScreenshotConfig::from_args(None, 0, None, None, None, None, Some(bad)).is_err(),
                 "'{bad}' must not parse"

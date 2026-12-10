@@ -18,9 +18,9 @@
 //!
 //! The blocker was never `bin/`. `--pad-script` writes a **pad word** straight
 //! into the frame loop and the window's keyboard handler never runs - but every
-//! native minigame is opened from that handler (`K` dance, `U` dance how-to,
-//! `L` fishing, `O` casino slots, `M` Muscle Dome, `B` Baka Fighter), as is the
-//! fishing prize exchange (`P`). No pad word names a minigame, so a pad-only
+//! native minigame is opened from that handler (`Ctrl+K` dance, `Ctrl+U` dance how-to,
+//! `Ctrl+L` fishing, `Ctrl+O` casino slots, `Ctrl+M` Muscle Dome, `Ctrl+B` Baka Fighter), as is the
+//! fishing prize exchange (`Ctrl+P`). No pad word names a minigame, so a pad-only
 //! scripted run could not enter one however long it ran.
 //!
 //! `--key-script` is the missing channel: `TICK:KEY` pairs delivered through
@@ -312,14 +312,14 @@ fn rung(
 /// Fishing: the venue actors (wander / floor solve / camera publish / line),
 /// the persistent + catch HUD rows and the venue chrome.
 ///
-/// `L` opens it, Cross starts the cast and locks the power meter (retail's
+/// `Ctrl+L` opens it, Cross starts the cast and locks the power meter (retail's
 /// `& 0xC0` edge), and Cross reels. The cast is pad input, which is exactly why both scripts are
 /// needed: neither channel alone reaches this frame.
 #[test]
 fn rung1_fishing_opens_and_paints_its_hud() {
     rung(
         "fishing",
-        "40:L",
+        "40:Ctrl+L",
         Some("80:Cross,120:Cross,160-200:Cross"),
         "fishing: started",
         0.001,
@@ -360,7 +360,7 @@ fn rung2_fishing_prize_exchange_buys_a_row() {
         // moves to Yes, and the window's `Enter` buys. (A scripted key also
         // presses the pad button it binds, and `Enter` binds Start, so the
         // steps before the buy take the pad.)
-        "40:L,100:P,120:Up,270:Enter",
+        "40:Ctrl+L,100:Ctrl+P,120:Up,270:Enter",
         Some("240:Cross,250:Cross,260:Up"),
         300,
         &[std::ffi::OsStr::new("--cheat-file"), cheat.as_os_str()],
@@ -400,7 +400,7 @@ fn rung2_fishing_prize_exchange_buys_a_row() {
 fn rung3_dance_opens_and_paints_its_hud() {
     rung(
         "dance",
-        "40:K",
+        "40:Ctrl+K",
         Some("120:Square,160:Circle,200:Triangle,240:Square"),
         "minigame warp: entered dance",
         0.001,
@@ -414,7 +414,7 @@ fn rung3_dance_opens_and_paints_its_hud() {
 fn rung4_dance_how_to_runs_its_tutorial() {
     rung(
         "dance_how_to",
-        "40:U",
+        "40:Ctrl+U",
         Some("120:Cross,180:Cross,240:Cross"),
         "dance: how-to started",
         0.001,
@@ -471,7 +471,7 @@ const BAKA_THROW_EVERY: usize = 20;
 /// (`baka: match decided - WON`), so the rung reads it whatever pace the duel
 /// ran at: players run a console's CD timing, where the announcer's lines
 /// leave the cabinet on step `1` and the match is decided hundreds of ticks
-/// sooner than on PCSX-Redux's, and a `B` timed to the result screen would
+/// sooner than on PCSX-Redux's, and a `Ctrl+B` timed to the result screen would
 /// land past it (the schedule's next Cross takes NEXT GAME and starts the
 /// next match). The schedule and the stream make the duel deterministic at
 /// either pace; it wins at both.
@@ -486,7 +486,7 @@ fn rung5_baka_fighter_duel_is_won_and_shows_its_tally() {
     let (stdout, stderr) = run_window(
         &disc,
         &shot,
-        "40:B",
+        "40:Ctrl+B",
         Some(&baka_attacks()),
         BAKA_TICKS as u64,
     );
@@ -517,7 +517,7 @@ fn rung5_baka_fighter_duel_is_won_and_shows_its_tally() {
 }
 
 /// The casino slot machine, entered through the mode-24 door warp the
-/// cabinet takes (`O` arms it, as `B` / `M` arm theirs). The balance is the
+/// cabinet takes (`Ctrl+O` arms it, as `Ctrl+B` / `Ctrl+M` arm theirs). The balance is the
 /// coin bank's; on a fresh game that is empty, so the Cross presses meet the
 /// machine's own state-1 gate and the rung pins the entry and the drawn
 /// cabinet rather than a spin.
@@ -525,7 +525,7 @@ fn rung5_baka_fighter_duel_is_won_and_shows_its_tally() {
 fn rung6_slot_machine_opens() {
     rung(
         "slots",
-        "40:O",
+        "40:Ctrl+O",
         Some("100:Cross,160:Cross,220:Cross"),
         "minigame warp: entered slot_machine",
         0.001,
@@ -538,7 +538,7 @@ fn rung6_slot_machine_opens() {
 fn rung7_muscle_dome_leg_opens() {
     rung(
         "muscle",
-        "40:M",
+        "40:Ctrl+M",
         Some("100:Left,140:Right,180:Cross"),
         "minigame warp: entered muscle_dome",
         0.001,
@@ -576,8 +576,16 @@ fn rung8_fishing_developer_readout_needs_menu_and_modifier() {
         let shot = out.join(format!("{label}.png"));
         for attempt in 1..=ATTEMPTS {
             let _ = std::fs::remove_file(&shot);
-            let (stdout, stderr) =
-                run_window_env(&disc, &shot, "40:L", Some(pad), SHOT_TICK, &[], &dev, false);
+            let (stdout, stderr) = run_window_env(
+                &disc,
+                &shot,
+                "40:Ctrl+L",
+                Some(pad),
+                SHOT_TICK,
+                &[],
+                &dev,
+                false,
+            );
             assert!(
                 stdout.contains("[ok] screenshot"),
                 "{label}: no capture written\nstdout:\n{stdout}\nstderr:\n{stderr}"
@@ -673,7 +681,7 @@ fn rung9_slot_reel_motor_keys_a_voice() {
     let (stdout, stderr) = run_window_env(
         &disc,
         &shot,
-        "40:O",
+        "40:Ctrl+O",
         Some("100:Cross,160:Cross,220:Cross,280:Cross"),
         400,
         &[std::ffi::OsStr::new("--cheat-file"), cheat.as_os_str()],

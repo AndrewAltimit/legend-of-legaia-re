@@ -1229,7 +1229,7 @@ pub(super) fn run_minigame(
             ),
             _ => ("O", FRAME_TICKS_PAST_WARP),
         };
-        let mut extra = vec!["--key-script".to_string(), format!("{warp}:{key}")];
+        let mut extra = vec!["--key-script".to_string(), format!("{warp}:Ctrl+{key}")];
         if let Some((_, presses, _)) = &drive {
             let script = presses
                 .iter()

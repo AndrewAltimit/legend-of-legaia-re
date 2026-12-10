@@ -293,8 +293,9 @@ pub fn pad_rebind(row: u8, press: &str) -> String {
         match legaia_engine_system::input::key_name_for_dom_code(press) {
             Some(n) => n.to_string(),
             None => {
-                return "That key cannot be bound. The page binds the arrows, Z X A S C D E \
-                        V Q W, 1, 2, Enter, Space and Right Shift."
+                return "That key is one of the page's shortcuts (I, R, T, Y, the function \
+                        keys, Tab, Ctrl, Alt, the Home / End block, / \\ `). Any other letter, \
+                        digit, arrow, punctuation or keypad key can be bound."
                     .to_string();
             }
         }
@@ -556,7 +557,7 @@ mod page_rebind_tests {
             live_mapping().pad_button_for_key(&was),
             Some(PadButton::Square)
         );
-        assert!(pad_rebind(0, "NotAKey").starts_with("That key cannot be bound"));
+        assert!(pad_rebind(0, "NotAKey").starts_with("That key is one of the page's shortcuts"));
         assert_eq!(pad_rebind(40, "KeyJ"), "No such row.");
         pad_bindings_reset();
     }

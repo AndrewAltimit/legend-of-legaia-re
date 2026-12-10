@@ -356,7 +356,7 @@ function nativeRun(engine, name, sc, mode, dir, opts) {
   if (sc.coins) a.push('--cheat-coins', String(sc.coins));
   if (sc.record) a.push('--play-record', sc.record.join(':'));
   for (const f of sc.flags || []) a.push('--set-flag', '0x' + f.toString(16));
-  if (sc.warp) a.push('--key-script', `${sc.warp.tick}:${sc.warp.key}`);
+  if (sc.warp) a.push('--key-script', `${sc.warp.tick}:Ctrl+${sc.warp.key}`);
   if (sc.lgsfPath) a.push('--resume-save', sc.lgsfPath);
   if (sc.boot) a.push('--boot-ui');
   if (sc.tweaks) a.push(...sc.tweaks.native);

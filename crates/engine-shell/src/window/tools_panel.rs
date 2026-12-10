@@ -193,32 +193,32 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 30] = [
     (
         ToolRow::Enter(KeyCode::KeyL),
         "Fishing",
-        "Start fishing from this scene. Key: L.",
+        "Start fishing from this scene. Key: Ctrl+L.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyO),
         "Slot machine",
-        "Start the casino slots from this scene. Key: O.",
+        "Start the casino slots from this scene. Key: Ctrl+O.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyB),
         "Baka Fighter",
-        "Start a Baka Fighter duel from this scene. Key: B.",
+        "Start a Baka Fighter duel from this scene. Key: Ctrl+B.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyM),
         "Muscle Dome",
-        "Start the Muscle Dome ladder from this scene. Key: M.",
+        "Start the Muscle Dome ladder from this scene. Key: Ctrl+M.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyK),
         "Dance",
-        "Start the dance minigame from this scene. Key: K.",
+        "Start the dance minigame from this scene. Key: Ctrl+K.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyU),
         "Dance how-to",
-        "The dance tutorial, with the Disco King showing each step. Key: U.",
+        "The dance tutorial, with the Disco King showing each step. Key: Ctrl+U.",
     ),
     (
         ToolRow::Enter(KeyCode::Backquote),
@@ -895,7 +895,11 @@ impl PlayWindowApp {
                 }
             }
             ToolRow::Enter(key) => {
-                if self.minigame_key(key, ElementState::Pressed) {
+                // The row presses its key's chord (`PlayWindowApp::chord`).
+                let held = std::mem::replace(&mut self.ctrl_held, true);
+                let entered = self.minigame_key(key, ElementState::Pressed);
+                self.ctrl_held = held;
+                if entered {
                     self.hotkey_help = false;
                 } else {
                     self.tools_page.note = Some(REFUSED.into());

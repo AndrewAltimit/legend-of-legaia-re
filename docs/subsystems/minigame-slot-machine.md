@@ -543,8 +543,8 @@ Each has a dump `overlay_slot_machine_<addr>.txt` unless marked SCUS.
 
 **Reaching it.** A walked cabinet door runs the record's script through the field VM on both hosts, including the coin-bank compare that refuses an empty bank. For testing:
 
-- `play-window`'s `O` key arms the mode-24 door warp with sub-id 3 (`World::request_minigame_warp`, the call the browser page's `play_mg_debug_warp` makes), so the session is the one a cabinet installs, with its balance assigned from the coin bank. This launcher is the `0x3E` arm alone, without the door gate; a bank below three coins meets the machine's own state-1 gate.
-- Coins: `play-window --cheat-coins N` (with `--key-script 60:O` to warp in and `--pad-script` for the presses), or the play page's Cheats panel (`cheat_set_coins`). The standalone minigames page racks its own 60.
+- `play-window`'s `Ctrl+O` chord arms the mode-24 door warp with sub-id 3 (`World::request_minigame_warp`, the call the browser page's `play_mg_debug_warp` makes), so the session is the one a cabinet installs, with its balance assigned from the coin bank. This launcher is the `0x3E` arm alone, without the door gate; a bank below three coins meets the machine's own state-1 gate.
+- Coins: `play-window --cheat-coins N` (with `--key-script 60:Ctrl+O` to warp in and `--pad-script` for the presses), or the play page's Cheats panel (`cheat_set_coins`). The standalone minigames page racks its own 60.
 - Controls: Square, Cross or Circle bets and spins (retail's `& 0xe0`), Cross collects a counting win (quick collect on); the three stops are Square / Cross / Circle for reels 0 / 1 / 2, the pad bits `0x80` / `0x40` / `0x20` retail's state-3 arms test, which is also the glyph each reel's pedestal carries.
 
 Disc-gated `slot_minigame_real` drives real-table spins through the World pad path.

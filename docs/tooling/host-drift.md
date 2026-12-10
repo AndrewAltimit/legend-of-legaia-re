@@ -1257,8 +1257,8 @@ opened, each of the five minigames was entered from its launcher and left on
 Start, the game-mode seat was opened and left, the pause menu closed on Start
 and stayed closed, the readout's panel built, fog sheets drew, an overworld
 frame was priced), so agreement on a world that never moved fails. A
-minigame launch is the window's own key natively (`O`, `B`, `K`, `L`, `M`,
-backquote for the mode picker) and the picker's export on the page
+minigame launch is the window's own key natively (`Ctrl+O`, `Ctrl+B`, `Ctrl+K`, `Ctrl+L`,
+`Ctrl+M`, backquote for the mode picker) and the picker's export on the page
 (`play_mg_debug_warp`, `play_fishing_start`, `play_pack_mode_picker`). A pad that steers off
 the world comes from the native run and is replayed to the page; the fight is
 driven off the native world's own command phase and pulsed, because a held
@@ -1982,7 +1982,7 @@ reverse-engineering questions, so they are not on
 | look-and-feel preset | Closed: the page's *Look and feel* selector is the launcher's row over the same kernel ([above](#the-look-and-feel-preset)). The page keeps No enhancements and PlayStation pixel look as boxes too, which the window's `F12` panel also carries live (*No enhancements*, *PlayStation pixel look*). |
 | picture preset | Closed: the page's *Picture* selector is the launcher's second row over the same kernel ([above](#the-picture-preset)). |
 | settings panel | Native only by choice: `F12` or `Select` + `Start` is a settings page inside the frame because a window has nowhere else; the page's panel sits beside the canvas. |
-| debug spawn and entry keys | Native only: `F5`, `F`, `G`, `H`, `J` hand-spawn effects, `N` opens the naming prompt, and `K`, `U`, `L`, `O`, `M`, `B` enter a minigame. The page's minigame picker (`play_mg_debug_warp`, and `play_mg_dance_how_to` for `U`'s tutorial floor) and its debug exports are its entries; no retail flow needs a key. |
+| debug spawn and entry keys | Native only: `F5`, `Ctrl+F`, `Ctrl+G`, `Ctrl+H`, `Ctrl+J` hand-spawn effects, `Ctrl+N` opens the naming prompt, and `Ctrl+K`, `Ctrl+U`, `Ctrl+L`, `Ctrl+O`, `Ctrl+M`, `Ctrl+B` enter a minigame. The page's minigame picker (`play_mg_debug_warp`, and `play_mg_dance_how_to` for `Ctrl+U`'s tutorial floor) and its debug exports are its entries; no retail flow needs a key. |
 | offline Multiplayer screen | Native only: `Tab` out of a room opens a host-or-join screen in the frame, where `play-window` has no other form. The page's Online panel is the same step, and out of a room `Tab` stays the browser's focus key. |
 | automatic quality step-down | Page only: on a machine that cannot hold the frame rate, `play-quality-ladder.js` turns ambient occlusion and lamp shadows off and lowers the 3D scale for the session, and says so; the saved options keep their values. A desktop player picks a window size and the options; neither retail nor PSX rasterisation steps down. |
 | menu screens on a light chrome | Native only, by platform: the window's chrome follows the desktop's theme, and on a light one its Multiplayer screen and game-mode picker draw in the light palette (`expansion_modes::light`, applied by the window to the shared composition's draws). The page has no window chrome and keeps the dark palette; a mode in play is dark on both. |
@@ -2005,7 +2005,7 @@ reverse-engineering questions, so they are not on
 | bug report while playing | Closed: the window's `F12` Tools row *Copy report* is the page's button, over the launcher's failure report (`game_exit::report_text`) with the running session in place of how the game ended: scene, mode, frame, window, adapter, controller, the switches off their retail value, the options, and the end of the launcher's game log when it is this run's. With no clipboard it writes `legaia-report.txt` in the saves folder. |
 | save import while playing | Closed: a save the page imports (a `.lgsf`, a stored session, a card block) and a save file dropped on the window follow one rule, `quick_save::dropped_save_refusal`: a fight, a movie, an open menu or a room refuse it with the rule's words, the title and the field take it. The page landed an import anywhere. |
 | back to title | Closed: the window's `F12` Tools row *Back to title* is the page's button, under the dropped-save rule and asking twice, as `Esc` does to quit; it puts the title card up over the running game (`reopen_title`), as the page's restarts its title. |
-| how-to dance | Closed: one entry, `SceneHost::start_dance_mode`, opens the tutorial floor for the window's `U` key, its `F12` Tools row and the page's picker. The window read the overlay in its own code. |
+| how-to dance | Closed: one entry, `SceneHost::start_dance_mode`, opens the tutorial floor for the window's `Ctrl+U` chord, its `F12` Tools row and the page's picker. The window read the overlay in its own code. |
 | diagnostic rows | Closed: `F1` draws one builder's rows on both hosts (`diag_rows::diag_rows`): scene, mode, frame, position, sound, music, lighting, camera, the enhancements off their default, the overworld camera. The one host field is the window's mesh count against the page's frame rate, NPCs and SFX channel. |
 | focus pause and music | Closed: *Pause when not focused* holds the audio output too (`AudioSink::set_held`), on both hosts: silence with the sequencer, the SPU voices, an XA cursor and the fades stopped, so the music picks up on the sample it stopped at. The world's hold alone left the score playing. |
 | leaving mid-game | Closed: both ask before a game in progress is lost. The window quits on a second `Esc`, and its close button or `Alt+F4` arms the same prompt during a game (`close_needs_confirm`, `close_press`; never under a capture); the page asks before a tab close or reload while a game runs (`beforeunload`), never under automation. |
@@ -2980,13 +2980,13 @@ dropped at the `BattleActionHost` trait default. Oracles:
 
 ### Minigames
 
-The native minigame hotkeys (`K`, `O`, `M`, `B`) arm the mode-24 door warp
+The native minigame chords (`Ctrl+K`, `Ctrl+O`, `Ctrl+M`, `Ctrl+B`) arm the mode-24 door warp
 (`World::request_minigame_warp`; page `play_mg_debug_warp`), so a launcher and
-a walked door reach one session through `SceneHost::drain_minigame_warp`. `K`
+a walked door reach one session through `SceneHost::drain_minigame_warp`. `Ctrl+K`
 built a Qualifier floor of its own until it took the warp, so the dance it
 opened ignored the story flags the hall's floor is read from. Two launchers
-stay direct on purpose: `U` (the how-to floor, which no flag state in a
-launcher reaches) and fishing (`L`, and the page picker's Fishing row through
+stay direct on purpose: `Ctrl+U` (the how-to floor, which no flag state in a
+launcher reaches) and fishing (`Ctrl+L`, and the page picker's Fishing row through
 `play_fishing_start`, alike: both open the pond through
 `SceneHost::enter_fishing_from_disc`, the overlay read the door warp makes). The picker offers every playable slot
 (`play_minigames::tests::the_page_picker_offers_every_playable_minigame`); it

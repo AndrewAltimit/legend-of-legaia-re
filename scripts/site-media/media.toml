@@ -13,7 +13,7 @@
 #   scene     `--scene` (the scene picker's entry: full party, story flags staged)
 #   args      further play-window flags (`--battle`, `--party`, cheats, ...)
 #   pad       `--pad-script` (TICK:BUTTON, FIRST-LAST:BUTTON holds)
-#   keys      `--key-script` (minigame hotkeys: K dance, O slots, L fishing, B Baka Fighter)
+#   keys      `--key-script` (minigame chords: Ctrl+K dance, Ctrl+O slots, Ctrl+L fishing, Ctrl+B Baka Fighter)
 #   from, to  the tick window kept for the montage (the run stops at `to`)
 #   cut       true = hard cut into this clip instead of the cross-fade
 #   str, start_frame, end_frame, fps   a movie clip (the window is in montage ticks)
@@ -128,7 +128,7 @@ to = 1180
 name = "dance"
 caption = "Noa's dance"
 scene = "town01"
-keys = "30:K"
+keys = "30:Ctrl+K"
 pad = "400:Cross,500:Cross,600:Cross,700:Cross"
 from = 1240
 to = 1480
@@ -137,7 +137,7 @@ to = 1480
 name = "slots"
 caption = "the slot machine"
 scene = "town01"
-keys = "30:O"
+keys = "30:Ctrl+O"
 pad = "150:Cross,250:Square,290:Cross,330:Circle"
 from = 140
 to = 340
@@ -147,7 +147,7 @@ args = ["--cheat-coins", "500"]
 name = "fishing"
 caption = "fishing"
 scene = "town01"
-keys = "30:L"
+keys = "30:Ctrl+L"
 pad = "200:Cross,300:Cross,400-460:Cross,600:Cross"
 from = 140
 to = 380
@@ -156,7 +156,7 @@ to = 380
 name = "baka"
 caption = "Baka Fighter"
 scene = "town01"
-keys = "30:B"
+keys = "30:Ctrl+B"
 pad = "300:Start,400:Cross,500:Cross,600:Square,614:Cross,628:Circle,642:Square,656:Cross,670:Circle,684:Square,698:Cross,712:Circle,726:Square,740:Cross,754:Circle,768:Square,782:Cross,796:Circle,810:Square,824:Cross,838:Circle,852:Square,866:Cross,880:Circle,894:Square,908:Cross,922:Circle,936:Square,950:Cross,964:Circle,978:Square,992:Cross"
 from = 470
 to = 670

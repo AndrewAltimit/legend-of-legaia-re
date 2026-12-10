@@ -1346,7 +1346,7 @@ holds it and the renderer to retail call by call), driven on the world by
   builders (`name_entry_draws_for` + `name_entry_chrome_sprite_draws_for`)
   through [`legaia_web_play::play_name_entry`](../../crates/web-play/README.md).
   Neither host owns name logic - only the pad bridge and the draw target
-  (`scripts/ci/check-ui-host-drift.py`). The native window also has a dev `N` key
+  (`scripts/ci/check-ui-host-drift.py`). The native window also has a dev `Ctrl+N` chord
   that opens the prompt outside the new-game flow.
 
 ### Sprite-emit helpers

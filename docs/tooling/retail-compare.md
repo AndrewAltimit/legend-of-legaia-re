@@ -4859,7 +4859,7 @@ A minigame-class capture (mode `0x19`) names its minigame by the door warp's
 sub-id `_DAT_8007BA34` (field-VM op `0x3E`, stored at `0x801E07B8`); the
 scene label stays the departure scene's. The seed lands the save there and
 takes the same warp (`World::request_minigame_warp`), and the image child
-does it through `play-window --key-script` (the slot machine's `O`). Scored:
+does it through `play-window --key-script` (the slot machine's `Ctrl+O`). Scored:
 `mode`, `scene`, `minigame` and `image` (`retail_compare::minigame_run`).
 
 Only a phase the warp itself reaches is seeded:

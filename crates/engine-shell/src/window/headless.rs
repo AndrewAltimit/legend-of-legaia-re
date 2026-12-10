@@ -338,16 +338,25 @@ impl HeadlessPlayWindow {
     /// One physical key press and release, delivered as the window's
     /// keyboard handler receives it (`handle_key`: the hotkeys, the minigame
     /// and debug keys, then the pad mapping). `code` is the
-    /// `KeyboardEvent.code` spelling (`F8`, `KeyI`); `false` when no key of
-    /// that name exists. Nothing it toggles is persisted.
+    /// `KeyboardEvent.code` spelling (`F8`, `KeyI`, `Ctrl+KeyO` for a chord);
+    /// `false` when no key of that name exists. Nothing it toggles is
+    /// persisted.
     pub fn press_key(&mut self, code: &str) -> bool {
+        // `Ctrl+KeyO`: the window's dev and minigame chords, Ctrl held
+        // across the one key (`PlayWindowApp::chord`).
+        let (ctrl, code) = match code.strip_prefix("Ctrl+") {
+            Some(rest) => (true, rest),
+            None => (false, code),
+        };
         let Some(key) =
             super::launch_options::key_from_name(code.strip_prefix("Key").unwrap_or(code))
         else {
             return false;
         };
+        let held = std::mem::replace(&mut self.app.ctrl_held, ctrl);
         self.app.handle_key(key, ElementState::Pressed);
         self.app.handle_key(key, ElementState::Released);
+        self.app.ctrl_held = held;
         true
     }
 

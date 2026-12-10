@@ -185,7 +185,7 @@ impl MinigameFilm {
                 tsv.push_str(&format!("{vsync}\t{row}\t-\t-\n"));
                 continue;
             };
-            let mut extra = vec!["--key-script".to_string(), format!("{warp_tick}:O")];
+            let mut extra = vec!["--key-script".to_string(), format!("{warp_tick}:Ctrl+O")];
             if !pad.is_empty() {
                 extra.extend(["--pad-script".to_string(), pad.clone()]);
             }

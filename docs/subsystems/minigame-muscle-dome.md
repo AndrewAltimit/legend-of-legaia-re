@@ -1136,7 +1136,7 @@ Everything else - the command ring, the arts input, the monster AI, the hit spar
 
 A Run round then meets the `0xFE` arm (`0x801D3228..0x801D328C`): with the word non-zero, the leader's category `5` and a monster outside `0xAF` / `0x3D..=0x3F`, it hands the leader the first turn (`ctx[+0x274] = 0`) and stores `_DAT_80084448 = 4`, which the re-entered arena settles as a give-up.
 
-Port: `battle_formulas::special_battle_run_forfeit` raises `MinigameState::muscle_leg_ran`, which `World::finish_muscle_battle_leg` reports as `LEG_OUTCOME_RAN`; a host's own launch (the native `M` key, the play page's picker) goes through `World::request_host_minigame_warp`, which makes the menu's Beginner pick (`World::choose_muscle_course`) when none stands.
+Port: `battle_formulas::special_battle_run_forfeit` raises `MinigameState::muscle_leg_ran`, which `World::finish_muscle_battle_leg` reports as `LEG_OUTCOME_RAN`; a host's own launch (the native `Ctrl+M` chord, the play page's picker) goes through `World::request_host_minigame_warp`, which makes the menu's Beginner pick (`World::choose_muscle_course`) when none stands.
 
 Pinned by `engine-scene-host/tests/muscle_dome_battle_leg_disc.rs` (door to battle against the rung on stage 1225, KO back to the hub one rung on; Run settles the contest as given up) and the dome rung of `engine-shell/tests/minigame_replay.rs` (a battle round closes under Cross taps).
 
@@ -1146,7 +1146,7 @@ The leg session below still carries the contest's bookkeeping across the battle 
 
 The dome panel stays as the other host and as the only one for a hand-picked foe (free play against any archive monster). The page's level defaults to `1`: the one retail dome capture in the library (`minigame_muscle_dome`) enters with Vahn alone (`DAT_8007BD10 = [1, 0, 0, 0]`) at level 1, and at the old default of 30 a fighter took round 1's 75-HP Red Piura out in one string, before it ever acted. Locked by `web-minigames/tests/muscle_page_battle_host.rs`.
 
-**Entry.** Both play hosts enter through the mode-24 door warp (the `koin1` arena door, or the native window's `M` key, which requests the same warp). The warp opens the contest off the party's unlock flags (`DomeContest::from_overlay`), resolves `(course, round)` through `parse_course_ladder` to a monster id, reads that monster's PROT 867 record for the stat block, and installs the lead's art catalog, magic loadout and the battle-theme swap. The minigames page fills a foe picker from the ladder (`muscle_course_ladder_json`, `muscle_start_vs`) or runs a contest (`muscle_contest_*`). Stand-in fighter / opponent constants survive only as the fallback for a disc whose ladder or archive does not decode.
+**Entry.** Both play hosts enter through the mode-24 door warp (the `koin1` arena door, or the native window's `Ctrl+M` chord, which requests the same warp). The warp opens the contest off the party's unlock flags (`DomeContest::from_overlay`), resolves `(course, round)` through `parse_course_ladder` to a monster id, reads that monster's PROT 867 record for the stat block, and installs the lead's art catalog, magic loadout and the battle-theme swap. The minigames page fills a foe picker from the ladder (`muscle_course_ladder_json`, `muscle_start_vs`) or runs a contest (`muscle_contest_*`). Stand-in fighter / opponent constants survive only as the fallback for a disc whose ladder or archive does not decode.
 
 <a id="the-selection-is-the-battles-command-flow"></a>
 

@@ -5,7 +5,7 @@
 use super::super::super::*;
 
 impl PlayWindowApp {
-    /// `F5` / `F` / `G` / `H` / `J`: the debug effect spawns. `true` when one took the key.
+    /// `F5` / `Ctrl+F` / `Ctrl+G` / `Ctrl+H` / `Ctrl+J`: the debug effect spawns. `true` when one took the key.
     pub(super) fn debug_spawn_key(&mut self, code: KeyCode, state: ElementState) -> bool {
         self.key_debug_effect(code, state)
             || self.key_debug_effect_model(code, state)
@@ -18,11 +18,11 @@ impl PlayWindowApp {
     /// the effect-pool render bridge can be exercised by hand
     /// before the runtime effect catalog is wired into battle-enter.
     ///
-    /// On `F5`, not on `E`, and the rest of this family (`F`/`G`/`H`/`J`)
-    /// stays on letters: `E` is bound to R1 in the engine's default pad
-    /// table, and an arm here returns before the pad lookup, so a window
-    /// arm sitting on a bound key silently deletes that button from the
-    /// keyboard. See `keycode_to_name`.
+    /// On `F5`, not on `E`, and the rest of this family is `Ctrl` chords
+    /// (`Ctrl+F`/`G`/`H`/`J`): `E` is bound to R1 in the engine's default
+    /// pad table, and an arm here returns before the pad lookup, so a window
+    /// arm sitting on a bindable key silently deletes that button from the
+    /// keyboard. See `keycode_to_name` and `PlayWindowApp::chord`.
     fn key_debug_effect(&mut self, code: KeyCode, state: ElementState) -> bool {
         if matches!(code, KeyCode::F5)
             && state == ElementState::Pressed
@@ -49,9 +49,9 @@ impl PlayWindowApp {
         false
     }
 
-    /// `F`: seat a synthetic *Tail Fire* effect carrying its `etmd` 3D model.
+    /// `Ctrl+F`: seat a synthetic *Tail Fire* effect carrying its `etmd` 3D model.
     fn key_debug_effect_model(&mut self, code: KeyCode, state: ElementState) -> bool {
-        // `F`: seat a synthetic *Tail Fire* effect carrying its `etmd`
+        // `Ctrl+F`: seat a synthetic *Tail Fire* effect carrying its `etmd`
         // 3D model (global TMD pool index 4, textured by the resident
         // `etim` texels) at the first active actor, exercising the
         // model render path with a fixed model index. The data-driven
@@ -59,9 +59,9 @@ impl PlayWindowApp {
         // record `+0x12`/`+0x16` effect-id lists -> the `0x801F6324`
         // prototype table -> record `model_sel` -> `global_tmd_pool
         // [model_sel + 3]`; `legaia_game_tables::move_power::EffectListEntry`
-        // + `World::spawn_move_fx`, exercised by the `H` key); `F` is
+        // + `World::spawn_move_fx`, exercised by `Ctrl+H`); `Ctrl+F` is
         // just the simpler fixed-model dev hand-spawn.
-        if matches!(code, KeyCode::KeyF)
+        if self.chord(code, KeyCode::KeyF)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
         {
@@ -105,7 +105,7 @@ impl PlayWindowApp {
         false
     }
 
-    /// `G`: debug-spawn the Gimard *Burning Attack* summon scene-
+    /// `Ctrl+G`: debug-spawn the Gimard *Burning Attack* summon scene-
     /// graph (extraction PROT 0903). Loads the stager overlay, parses
     /// records, and seats a `SummonScene` at the first active actor;
     /// it then animates each frame via `tick_summon` (the move VM)
@@ -113,7 +113,7 @@ impl PlayWindowApp {
     /// production cast-band trigger (state 0x29) -- a hand-spawn to
     /// exercise the driver, like the `F`-key static effect spawn.
     fn key_debug_summon(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyG)
+        if self.chord(code, KeyCode::KeyG)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
         {
@@ -173,7 +173,7 @@ impl PlayWindowApp {
         false
     }
 
-    /// `H`: debug-spawn a battle move's effect-FX scene-graph (the
+    /// `Ctrl+H`: debug-spawn a battle move's effect-FX scene-graph (the
     /// move-power `0x801f6324` prototype records, summon-format
     /// move-VM parts spawned through `FUN_80021B04`). Battle only -
     /// the move-power table + overlay are battle-context. Move id
@@ -182,7 +182,7 @@ impl PlayWindowApp {
     /// `global_tmd_pool[model_sel + 3]` and animate via `tick_move_fx`,
     /// rendered by the move-FX draw block below.
     fn key_debug_move_fx(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyH)
+        if self.chord(code, KeyCode::KeyH)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
         {
@@ -267,14 +267,14 @@ impl PlayWindowApp {
         false
     }
 
-    /// `J`: debug-spawn one field move-VM scene-graph effect from the
+    /// `Ctrl+J`: debug-spawn one field move-VM scene-graph effect from the
     /// current scene's prescript stager table (the op-0x34-sub-3 /
     /// `FUN_800252EC` path), cycling through the table across presses.
     /// Exercises the field-FX tick/draw wiring without waiting for the
     /// field VM to execute an op-0x34-sub-3; the production trigger is
     /// `FieldHostImpl::effect_anim_trigger`.
     fn key_debug_field_fx(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyJ)
+        if self.chord(code, KeyCode::KeyJ)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
         {

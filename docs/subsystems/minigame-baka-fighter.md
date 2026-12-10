@@ -1342,7 +1342,7 @@ The cabinet takes the live accumulator from the host (`BakaCabinet::set_pot`) an
 
 | Host | Entry | Notes |
 |---|---|---|
-| native play window | the casino door warp, or the `B` key (same mode-24 warp; `B` again aborts with no coins) | `SceneMode::BakaFighter`; `engine-shell` `window/minigames.rs` |
+| native play window | the casino door warp, or the `Ctrl+B` chord (same mode-24 warp; `Ctrl+B` again aborts with no coins) | `SceneMode::BakaFighter`; `engine-shell` `window/minigames.rs` |
 | browser play page | the casino door warp | `crates/web-play/src/play_minigame_arena.rs`, `site/js/play-minigames.js` |
 | minigames page | `baka_start_cabinet`, stepped with `baka_frame` | `crates/web-minigames/src/baka_session.rs` + `baka_presentation.rs`, `site/js/minigame-baka.js`; keeps the winnings accumulator the play hosts keep on the world, and no ladder of its own |
 
