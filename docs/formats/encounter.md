@@ -347,7 +347,11 @@ The only static writer is the world-map debug menu's `ENCOUNT` row (`FUN_801EA9B
 
 #### Steps that do not roll
 
-The reader leaves at its very top when the formation table's count byte is zero (`beq` at `0x801D9E68`) or when bit `0x8000` of the transient flag word `0x1F800394` is set (`andi v0,v0,0x8000` / `bne` at `0x801D9E7C..0x801D9E80`). That bit is up only while a menu or op-`0x49` submode is open: the installer `FUN_801F1278` clears it on entry (`0x801F12D0`) and sets it at `0x801F1360`, and `FUN_801F159C` clears it at `0x801F167C..0x801F1684` when the subsystem's `ctrl[+0x3E]` returns to zero. Before the rate scale, it also returns without touching the counter on any of these, and on a zero second argument (`0x801DA130..0x801DA180`):
+The reader leaves at its very top when the formation table's count byte is zero (`beq` at `0x801D9E68`) or when bit `0x8000` of the transient flag word `0x1F800394` is set (`andi v0,v0,0x8000` / `bne` at `0x801D9E7C..0x801D9E80`). That bit is up only while a menu or op-`0x49` submode is open: the installer `FUN_801F1278` clears it on entry (`0x801F12D0`) and sets it at `0x801F1360`, and `FUN_801F159C` clears it at `0x801F167C..0x801F1684` when the subsystem's `ctrl[+0x3E]` returns to zero.
+
+The same installer raises the player's engaged bit, so the pad cannot walk the player while the bit is up, and the return comes ahead of the tile resync: a tile a script seat moves the player to under the screen is the step the first call after it closes samples. The engine reads the bit as `World::region_reader_suspended` (a field-script screen is up; the pause menu leaves the field for `SceneMode::Menu`, which samples nothing) and leaves the sampled tile standing under it.
+
+Before the rate scale, it also returns without touching the counter on any of these, and on a zero second argument (`0x801DA130..0x801DA180`):
 
 | Test | What it is |
 |---|---|

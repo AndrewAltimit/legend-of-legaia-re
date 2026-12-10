@@ -94,7 +94,12 @@ impl World {
                 // The roll hold a touch or a record spawn armed spends this
                 // tick in place of the reader (`0x801DA58C..0x801DA598`).
                 self.encounters.roll_hold -= 1;
-            } else if self.clock.game_tick_fired {
+            } else if self.clock.game_tick_fired
+                // A screen up returns the region reader before its tile
+                // resync; a forced formation is the carrier's, not the
+                // reader's, and still fires.
+                && (!self.region_reader_suspended() || self.encounters.scripted_formation_pending)
+            {
                 match self.terrain.step_tile {
                     Some(prev) if prev != tile => {
                         self.terrain.step_tile = Some(tile);
