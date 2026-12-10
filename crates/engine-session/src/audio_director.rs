@@ -31,7 +31,6 @@ use legaia_engine_core::world::SideBandBank;
 use legaia_engine_mode::sfx_residency::SharedRegionBank;
 use legaia_engine_scene_host::scene_host::BgmDirector;
 use legaia_engine_system::sound_state::SfxRingOp;
-use legaia_game_tables::sfx_table::FALLBACK_VAB_SLOT;
 use psx_seq::Seq;
 
 mod bgm_playback;
@@ -44,9 +43,8 @@ mod undrawn;
 mod xa_clips;
 
 pub use command_log::{AudioCommand, AudioCommandLog};
-pub use scene_switch::{SCENE_SWITCH_FADE_SAMPLES, SCENE_SWITCH_HOLD_MAX_FRAMES};
 #[cfg(test)]
-use sfx_banks::resolve_sfx_slot;
+pub use scene_switch::{SCENE_SWITCH_FADE_SAMPLES, SCENE_SWITCH_HOLD_MAX_FRAMES};
 pub use xa_clips::{XA_CUE_GAIN, XA_GAIN_UNITY, XaChannelSource, XaLaneStats, XaStageRequest};
 
 /// The pause menu's cursor-step cue, re-exported from the one engine-side
@@ -89,7 +87,8 @@ pub struct AudioDirector<S: AudioSink> {
     /// ([`legaia_game_tables::sfx_table::SfxTable::cue_slots`]): a cue's `+4`
     /// category selects the mixer record whose `+8` is the slot its voices key.
     /// Empty until [`Self::set_sfx_cue_slots`]; an absent id routes to
-    /// [`FALLBACK_VAB_SLOT`], while a routed id whose slot is closed is silent.
+    /// [`FALLBACK_VAB_SLOT`](legaia_game_tables::sfx_table::FALLBACK_VAB_SLOT),
+    /// while a routed id whose slot is closed is silent.
     sfx_cue_slots: BTreeMap<u8, u8>,
     /// Resident SFX program banks keyed by that slot. Slot `0` is the system
     /// bank (extraction PROT 0868) the 16 shared UI cues key, uploaded once at
@@ -383,6 +382,7 @@ impl<S: AudioSink> AudioDirector<S> {
 mod tests {
     use super::*;
     use legaia_engine_audio::VabBank;
+    use legaia_game_tables::sfx_table::{FALLBACK_VAB_SLOT, RingCueKey, resolve_sfx_slot};
 
     /// A cue keys the bank its `+4` category names when that slot is staged,
     /// and nothing otherwise - a closed slot is silent in retail.
@@ -393,24 +393,63 @@ mod tests {
         let routing = BTreeMap::from([(0x21u8, 0u8), (0x09, 2), (0x2E, 6), (0x50, 11)]);
         // The field: slot 0 + the field bank in slot 6.
         let field: BTreeMap<u8, ()> = BTreeMap::from([(0, ()), (6, ())]);
-        assert_eq!(resolve_sfx_slot(&routing, &field, 0x21), Some(0));
-        assert_eq!(resolve_sfx_slot(&routing, &field, 0x2E), Some(6));
-        assert_eq!(resolve_sfx_slot(&routing, &field, 0x09), None);
-        assert_eq!(resolve_sfx_slot(&routing, &field, 0x50), None);
+        assert_eq!(
+            resolve_sfx_slot(&routing, &field, None, RingCueKey::Static(0x21)),
+            Some(0)
+        );
+        assert_eq!(
+            resolve_sfx_slot(&routing, &field, None, RingCueKey::Static(0x2E)),
+            Some(6)
+        );
+        assert_eq!(
+            resolve_sfx_slot(&routing, &field, None, RingCueKey::Static(0x09)),
+            None
+        );
+        assert_eq!(
+            resolve_sfx_slot(&routing, &field, None, RingCueKey::Static(0x50)),
+            None
+        );
         // Battle: slot 0 + the class-2 bank in slot 2.
         let battle: BTreeMap<u8, ()> = BTreeMap::from([(0, ()), (2, ())]);
-        assert_eq!(resolve_sfx_slot(&routing, &battle, 0x09), Some(2));
-        assert_eq!(resolve_sfx_slot(&routing, &battle, 0x2E), None);
+        assert_eq!(
+            resolve_sfx_slot(&routing, &battle, None, RingCueKey::Static(0x09)),
+            Some(2)
+        );
+        assert_eq!(
+            resolve_sfx_slot(&routing, &battle, None, RingCueKey::Static(0x2E)),
+            None
+        );
         // An id the routing does not carry falls back to the class-2 bank.
         assert_eq!(
-            resolve_sfx_slot(&routing, &battle, 0xFE),
+            resolve_sfx_slot(&routing, &battle, None, RingCueKey::Static(0xFE)),
             Some(FALLBACK_VAB_SLOT)
         );
-        assert_eq!(resolve_sfx_slot(&routing, &field, 0xFE), None);
+        assert_eq!(
+            resolve_sfx_slot(&routing, &field, None, RingCueKey::Static(0xFE)),
+            None
+        );
         let none = BTreeMap::new();
         assert_eq!(
-            resolve_sfx_slot(&none, &battle, 0x21),
+            resolve_sfx_slot(&none, &battle, None, RingCueKey::Static(0x21)),
             Some(FALLBACK_VAB_SLOT)
+        );
+        // A runtime row keys its own category; the forced latch overrides
+        // either kind.
+        assert_eq!(
+            resolve_sfx_slot(&routing, &field, None, RingCueKey::Category(6)),
+            Some(6)
+        );
+        assert_eq!(
+            resolve_sfx_slot(&routing, &field, None, RingCueKey::Category(2)),
+            None
+        );
+        assert_eq!(
+            resolve_sfx_slot(&routing, &field, Some(6), RingCueKey::Static(0x21)),
+            Some(6)
+        );
+        assert_eq!(
+            resolve_sfx_slot(&routing, &battle, Some(6), RingCueKey::Static(0x09)),
+            None
         );
     }
 

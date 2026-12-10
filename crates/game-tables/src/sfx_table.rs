@@ -217,6 +217,43 @@ pub const PINNED_SLOT_BANKS: &[(u8, u32)] = &[
 /// category keeps sounding exactly as it did rather than going silent.
 pub const FALLBACK_VAB_SLOT: u8 = 2;
 
+/// What a drained ring cue keys its bank by: a static-table id, routed through
+/// the cue -> slot map, or a runtime-bank row, which names its own `+4`
+/// category.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RingCueKey {
+    /// A static-table id (`< 0x200`, the low byte the routing is keyed by).
+    Static(u8),
+    /// A runtime-bank row's `+4` category.
+    Category(u8),
+}
+
+/// The VAB slot a drained ring cue keys, or `None` when the drainer skips it.
+///
+/// The drainer `FUN_80016B6C` reads the descriptor's `+4` category
+/// (`lbu s3,4(s2)` at `0x80016CB0`), forces it to `6` while the latch
+/// `_DAT_8007BA88` is up (`0x80016CB4..0x80016CC8`, `forced`), and skips the
+/// cue when that channel's mixer record (`0x80091508 + 12 * channel`) has its
+/// `+0xB` enable byte zero (`lb v0,0xb(v1)` / `beqz` at `0x80016CE4..0x80016CEC`).
+/// A slot is open exactly while its bank is staged, so `staged` stands for the
+/// mixer's enable bytes. A static id the routing does not carry (no table
+/// installed, an id past it) falls back to [`FALLBACK_VAB_SLOT`] when that is
+/// staged; a routed id whose slot is closed is silent, not rerouted.
+///
+/// PORT: FUN_80016B6C (category, forced channel and mixer skip, `0x80016CB0..0x80016CEC`)
+pub fn resolve_sfx_slot<T>(
+    cue_slots: &std::collections::BTreeMap<u8, u8>,
+    staged: &std::collections::BTreeMap<u8, T>,
+    forced: Option<u8>,
+    cue: RingCueKey,
+) -> Option<u8> {
+    let slot = forced.unwrap_or(match cue {
+        RingCueKey::Static(id) => cue_slots.get(&id).copied().unwrap_or(FALLBACK_VAB_SLOT),
+        RingCueKey::Category(category) => category,
+    });
+    staged.contains_key(&slot).then_some(slot)
+}
+
 /// One decoded 8-byte sound-effect descriptor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
 pub struct SfxDescriptor {
