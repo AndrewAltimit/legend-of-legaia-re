@@ -385,10 +385,15 @@ fn the_drop_shadows_draw_in_the_duel_and_never_in_the_front_end() {
     world.enter_baka_fighter(fight);
     let mut surface = BakaDuelSurface::default();
 
-    // A shadow prim: untextured, semi-transparent, ABR 2.
+    // A shadow prim: semi-transparent, ABR 2 (textured: the disc samples the
+    // builder's patch texel).
     let shadow_extent = |scene: &ds::BakaDuelScene| -> f32 {
         let mut extent = 0.0f32;
-        for t in scene.untextured_indices.chunks(3) {
+        for t in scene
+            .textured_indices
+            .chunks(3)
+            .chain(scene.untextured_indices.chunks(3))
+        {
             let tsb = scene.cba_tsb[t[0] as usize][1];
             if tsb & 0x8000 == 0 || (tsb >> 5) & 3 != 2 {
                 continue;

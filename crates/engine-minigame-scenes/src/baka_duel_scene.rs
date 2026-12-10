@@ -201,6 +201,7 @@ impl BakaDuelAssets {
         if let Some(Some(tim)) = self.fighter_tims.get(opponent) {
             vram.upload_tim(tim);
         }
+        write_disc_patch(&mut vram);
         vram
     }
 
@@ -243,9 +244,23 @@ const GLOW_RADIUS: i16 = 0x400;
 const SHADOW_RADIUS: i16 = 0x100;
 /// The glow's flag word: additive (`0x801D6BB8`, ABR `1`).
 const GLOW_FLAG_WORD: u32 = 0x9900_0000;
-/// The 5-bit level of the disc's patch texel (`0xB9CE`, read off the state's
-/// VRAM at `(960, 256)` `(0..2, 0xF0..0xF2)` through CLUT `0x7F84`).
-const DISC_PATCH_TEXEL: u16 = 14;
+/// The disc's patch texel: CLUT `0x7F84` entry `2` (`(66, 510)`), the
+/// semi-transparent colour `0xB9CE` (5-bit level `14`), sampled by 4bpp
+/// index `2` at `(0..2, 0xF0..0xF2)` of page `(960, 256)` - read off the
+/// player-select state's VRAM.
+const DISC_PATCH_CLUT: (u16, u16, u16) = (66, 510, 0xB9CE);
+const DISC_PATCH_TEXELS: (u16, u16, u16, u16) = (960, 256 + 0xF0, 3, 0x2222);
+
+/// Stand the disc's patch texel ([`DISC_PATCH_CLUT`], [`DISC_PATCH_TEXELS`])
+/// in `vram`: the page belongs to the resident system textures, which the
+/// duel's VRAM does not load.
+fn write_disc_patch(vram: &mut psx_tim::Vram) {
+    let (cx, cy, c) = DISC_PATCH_CLUT;
+    vram.write_clut_row(cx, cy, &c.to_le_bytes());
+    let (tx, ty, rows, t) = DISC_PATCH_TEXELS;
+    let bytes: Vec<u8> = (0..rows).flat_map(|_| t.to_le_bytes()).collect();
+    vram.write_block(tx, ty, 1, rows, &bytes);
+}
 /// The lift keeping a coplanar disc above the floor in a depth-tested host.
 const DISC_DEPTH_LIFT: f32 = 2.5;
 /// The share of its distance to the eye each glow vertex is pulled in by
@@ -889,18 +904,20 @@ impl BakaDuelScene {
             .extend(std::iter::repeat_n(u32::MAX, mesh.positions.len()));
         self.uvs.extend_from_slice(&mesh.uvs);
         self.cba_tsb.extend_from_slice(&mesh.cba_tsb);
-        // The packets sample the builder's fixed patch: page `(960, 256)` CLUT
-        // row 510 index `2`, `0xB9CE`, level `14` of `31`. The duel VRAM does
-        // not hold that page, so the fill carries `texel * colour / 128`.
+        // The packets are textured Gouraud quads sampling the builder's fixed
+        // patch: page `(960, 256)` CLUT row 510 index `2`, `0xB9CE`, level `14`
+        // of `31` ([`write_disc_patch`] stands it in the duel VRAM). Drawn
+        // textured, each pixel modulates the patch texel by the colour the
+        // walk reached there, as the GPU does; a fill precomputed at the
+        // corners (`texel * colour / 128` per vertex) rounds a step off on
+        // about one glow pixel in eight.
         for c in &mesh.colors {
-            let fill = c.map(|v| (u16::from(v) * DISC_PATCH_TEXEL / 16) as u8);
-            self.colors.push(fill);
-            self.flat_rgba
-                .extend_from_slice(&[fill[0], fill[1], fill[2], 0]);
+            self.colors.push(*c);
+            self.flat_rgba.extend_from_slice(&[c[0], c[1], c[2], 255]);
         }
         for &i in &mesh.indices {
             self.indices.push(start as u32 + i);
-            self.untextured_indices.push(start as u32 + i);
+            self.textured_indices.push(start as u32 + i);
         }
         start..self.base.len()
     }
@@ -1639,7 +1656,7 @@ impl BakaDuelSurface {
 
 #[cfg(test)]
 mod floor_cue_tests {
-    use super::floor_cue_colour;
+    use super::{floor_cue_colour, write_disc_patch};
 
     /// `IR0 = SZ >> 2` from the near word `0xE0` toward black, unclamped
     /// past the far colour by the `mtc2` and bounded by the output clamp.
@@ -1655,6 +1672,21 @@ mod floor_cue_tests {
         let rows: Vec<u8> = (0..6).map(|k| floor_cue_colour(7456 + 1536 * k)).collect();
         assert_eq!(rows, [122, 101, 80, 59, 38, 17]);
         assert_eq!(floor_cue_colour(16672), 0);
+    }
+
+    /// The disc patch the ground discs sample: CLUT `0x7F84` entry `2` and
+    /// 4bpp index `2` over `(0..2, 0xF0..0xF2)` of page `(960, 256)`.
+    #[test]
+    fn the_disc_patch_stands_its_texel() {
+        let mut vram = psx_tim::Vram::new();
+        write_disc_patch(&mut vram);
+        let clut_x = (0x7F84 & 0x3F) * 16;
+        let clut_y = 0x7F84 >> 6;
+        assert_eq!((clut_x + 2, clut_y), (66, 510));
+        assert_eq!(vram.pixel(66, 510), 0xB9CE);
+        for v in 0xF0..=0xF2 {
+            assert_eq!(vram.pixel(960, 256 + v) & 0x0FFF, 0x0222, "row {v}");
+        }
     }
 }
 
