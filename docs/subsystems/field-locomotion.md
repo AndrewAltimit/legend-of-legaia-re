@@ -90,6 +90,8 @@ The whole field frame lives inside that pass. `FUN_80016444` runs the actor-pool
 | Camera, held | `FUN_801D9D30` | otherwise |
 | Frame end | `FUN_800172C0` | always |
 
+Whichever camera leg runs, the frame takes one shake step (`FUN_801D9D30`, or its copy at the ease's tail): the last jitter pair comes back out of eye X / Y and, with the amplitude `_DAT_8007B630` up, two `rand()` draws put the next one in. It runs under a scripted shot too, so a shot snapped while the screen shook loses the pair live at the snap on its next frame and stands that far off the script's eye until the next shot (`conc3_ceremony_noa_box`: `(2, -4)`). The port's follow ease takes the step in its own pass, and `Camera::held_shake` takes it under a scripted shot, ahead of a glide's mover, which the actor walk reaches after the player.
+
 Between the HUD and the gate the tick drains the pad hold `_DAT_8007B6B4` by the frame step, clamped at zero, and counts the control byte `+0x62` of the scene block down the same way. With both locks clear it also drops bit `8` of the player's own `+0x62`, whatever the warp pair says.
 
 The walk-regen tick sits **inside** the gate and **ahead of** the controller, so a bump pays for the steps earlier frames banked and waits out every frame the player is held: a step that fills the accumulator and starts a fight is paid after the fight, and the Incense window still reads non-zero to the encounter roll on the frame its last step is walked. `World::step_field_locomotion` and the overworld's step take the gate as `field_warp_tile::player_tick_walks` and run the regen from that seat; the [retail kernel differential](../tooling/retail-kernel-differential.md) holds the gate, the drain and the leg order to the routine.
