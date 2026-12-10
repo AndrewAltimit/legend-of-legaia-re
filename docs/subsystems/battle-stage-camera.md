@@ -3725,6 +3725,28 @@ Of the other cast states Mystic Circle's `cast_core_corr` falls `.977` to `.967`
 `cast_corr` `.9996` to `.9970` and Theeder's `.9644` to `.9623`; Final Crisis, Freed, Zenoir and
 Slippery rise by up to `.003`. Grade `capture`.
 
+<a id="the-console-twin"></a>
+
+**The console twin.** The rescale keeps the fitted price's level, and on the Rage string that
+level is the fitted price's own error, not the frame's. Seated in the interpreter
+(`retail-exec battle-cost --frame-image --mode console`), twenty frames of a Mednafen RAM film of
+the string read Mednafen's CPU word to about two hblanks at their console cycles plus eighteen a
+blank (`740`, `721`, `722`, `714`, ... against the interpreter's `739`, `723`, `724`, `717`). On
+PCSX-Redux's clock the grounded table's work matches the interpreter's on the same kinds of
+frame (one ghost `732` against `736`, a burst's tail `724` against `721..729`, no ghost `641`
+against `638`), and the fitted price stands `6` to `22` hblanks over it, most of it in the frame's
+base. Rescaled, the step-edge frames price `720..731` where Mednafen runs `709..719`: the port's
+`0x1F` strike ran `16` passes over `62` vsyncs to retail's `17` over `65`, and every cue after it
+keys early.
+
+`WorldToggles::battle_console_twin_cost` (`LEGAIA_BATTLE_CONSOLE_TWIN=1`, off by default) prices
+a census frame on the console twin `console_cost::frame_hblanks` alone. On the string `0x1F` runs
+`17` passes over `64` vsyncs, and held half a second at a time against the cast's core recording
+the cues' mean lag falls from `1.29` vsyncs to `.82`. The `cast_corr` row, scored at one offset
+for the whole cast, falls `.8493` to `.4558` (`cast_core_corr` `.9922` to `.9904`); no other
+`audio-pcm.py` row moves, and PCSX-Redux's timing does not read the toggle, so it stays opt-in.
+Grade `capture`.
+
 <a id="the-cd-stop-watch"></a>
 
 **The CD stop watch.** The clip player `FUN_8003D53C` hands the drive to the sequencer
