@@ -195,6 +195,8 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAMERA", "additive": False, "note": "camera-solve log"},
     {"env": "LEGAIA_DIAG_CUTCAM", "additive": False, "note": "cutscene-camera log"},
     {"env": "LEGAIA_DIAG_CUTCAM_EYE", "additive": False, "note": "cutscene shot drawn from a given eye X / Y (a pixel-reason correction run)"},
+    {"env": "LEGAIA_DIAG_GROUND_GUARD", "additive": False, "note": "battle ground guard forced off / on / probe on any host (on by default on Android only; corrects, draws nothing new)"},
+    {"env": "LEGAIA_DIAG_GROUND_PROBE", "additive": False, "note": "build-time: an Android build whose ground guard paints the fragments it would correct magenta (a diagnostic APK)"},
     {"env": "LEGAIA_DIAG_PANIC_AFTER_SECS", "additive": False, "note": "a launcher-started desktop game panics after N seconds (walks the crash copy and the launcher's offer)"},
     {"env": "LEGAIA_DIAG_BATCAM", "additive": False, "note": "battle-camera log"},
     {"env": "LEGAIA_DIAG_BATDRAW", "additive": False, "note": "battle draw-list log"},
