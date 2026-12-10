@@ -1122,8 +1122,17 @@ impl World {
                 } else {
                     seats.depth_raw
                 };
+                // An arm that frames ahead of its turn frames the seat the
+                // pass opened on, on every tick of that pass.
+                let seat = if !arm.follow_ahead_of_writes {
+                    seats.caster
+                } else if self.module_tick_opens_pass() {
+                    *self.casting.module_follow_seat.insert(seats.caster)
+                } else {
+                    self.casting.module_follow_seat.unwrap_or(seats.caster)
+                };
                 run.camera_follow = Some(legaia_engine_cast::cast_module_camera::ModuleFollow {
-                    seat: seats.caster,
+                    seat,
                     yaw_base: st.yaw_base,
                     depth_raw,
                     style: arm.follow_style,
