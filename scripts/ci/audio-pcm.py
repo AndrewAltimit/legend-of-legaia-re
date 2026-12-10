@@ -490,6 +490,22 @@ def state_rand_seed(state: Path) -> int:
     return struct.unpack_from("<I", b, main_ram_offset(b) + RAND_SEED_WORD)[0]
 
 
+SFX_CURSOR_WORD = 0x7_B7D4  # gp+0x4BC, the cue drainer's one-shot cursor
+
+
+def state_sfx_cursor(state: Path) -> int:
+    """The cue drainer's one-shot cursor (`gp+0x4BC`) at the state.
+
+    A harness seat (`LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR`) at the cast recording's
+    gate: the cursor counts every one-shot voice keyed since boot, and the
+    seed's replay of the fight keyed another history, so its first cue would
+    take another voice than retail's and cut another held cue.
+    """
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    return struct.unpack_from("<i", b, main_ram_offset(b) + SFX_CURSOR_WORD)[0] & 0xFF
+
+
 BATTLE_ACTOR_TABLE = 0x1C_9370  # 0x801C9370, the battle actor pointers by seat
 
 
@@ -788,6 +804,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env["LEGAIA_DIAG_GATE_SEEK_LEFT"] = str(left)
     if st := state_file(label, library, manifest):
         env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
+        env["LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR"] = str(state_sfx_cursor(st))
         env["LEGAIA_SEAT_GATE_HP"] = state_seat_hp(st)
     if (st := state_file(label, library, manifest)) and (at := gate_xa_seconds(st)) is not None:
         env["LEGAIA_SEAT_GATE_XA_SECONDS"] = f"{at:.6f}"

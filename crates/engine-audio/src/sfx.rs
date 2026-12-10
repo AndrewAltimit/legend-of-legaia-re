@@ -273,6 +273,22 @@ impl SfxBank {
         self.voices.get().limit
     }
 
+    /// The drainer's one-shot cursor `gp+0x4BC`: the next one-shot keys voice
+    /// `23 - cursor`, or `23` once the cursor has passed the limit.
+    pub fn one_shot_cursor(&self) -> u8 {
+        self.voices.get().one_shot
+    }
+
+    /// Stand the one-shot cursor on a value read off a retail state. Nothing
+    /// in retail resets it (`FUN_80016B6C` is its only reader and writer), so
+    /// it carries every cue keyed since boot, which a replay from a battle's
+    /// entry does not.
+    pub fn seat_one_shot_cursor(&self, cursor: u8) {
+        let mut v = self.voices.get();
+        v.one_shot = cursor;
+        self.voices.set(v);
+    }
+
     /// Insert (or overwrite) the entry for `entry.id`.
     pub fn insert(&mut self, entry: SfxEntry) {
         if let Some(slot) = self.entries.iter_mut().find(|e| e.id == entry.id) {
@@ -1567,6 +1583,22 @@ mod tests {
             .map(|_| bank.play_one_shot(0x1A, &mut spu, &vab).unwrap())
             .collect();
         assert_eq!(seq, [23, 22, 23, 22]);
+    }
+
+    /// A cursor seated off a retail state names the next one-shot's voice,
+    /// and one stored past the limit (`4`, as `gp+0x4BC` reads after a pass
+    /// keyed voice `20`) wraps to voice `23` on the next key.
+    #[test]
+    fn a_seated_cursor_names_the_next_one_shot_voice() {
+        let vab = one_tone_bank();
+        let mut spu = crate::spu::Spu::new();
+        let bank = SfxBank::from_descriptors([(0x1A, 0, 0, 60, 1)]);
+        bank.seat_one_shot_cursor(2);
+        assert_eq!(bank.one_shot_cursor(), 2);
+        assert_eq!(bank.play_one_shot(0x1A, &mut spu, &vab), Some(21));
+        bank.seat_one_shot_cursor(4);
+        assert_eq!(bank.play_one_shot(0x1A, &mut spu, &vab), Some(23));
+        assert_eq!(bank.one_shot_cursor(), 1);
     }
 
     /// A one-shot pass stops its voice before it programs the tone, and the

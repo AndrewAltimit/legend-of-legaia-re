@@ -955,6 +955,22 @@ impl PlayWindowApp {
             // ahead of the next tick (`PlayWindowApp::seat_gate_rand`), so a
             // draw the cast makes past its gate (an arts shout's clip pick)
             // draws from retail's stream instead of the seed's replay.
+            // `LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR`: the state's one-shot cursor
+            // (`gp+0x4BC`, `audio-pcm.py`). It carries every cue retail keyed
+            // since boot, the field's before the fight among them, so the
+            // replay's own count names another voice for the cast's first cue,
+            // and that cue cuts another held voice than retail's does.
+            if let Some(cursor) = std::env::var("LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR")
+                .ok()
+                .and_then(|v| v.trim().parse::<u8>().ok())
+            {
+                let bank = director.sfx_bank();
+                eprintln!(
+                    "audio wav: gate sfx cursor seat {} -> {cursor}",
+                    bank.one_shot_cursor()
+                );
+                bank.seat_one_shot_cursor(cursor);
+            }
             if let Some(seed) = std::env::var("LEGAIA_SEAT_GATE_RAND")
                 .ok()
                 .and_then(|v| v.parse::<u32>().ok())

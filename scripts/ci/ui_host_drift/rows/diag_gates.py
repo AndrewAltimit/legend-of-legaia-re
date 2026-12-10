@@ -162,6 +162,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_AUDIO_WAV_PHASE", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the vsync of its game frame the state stands on; draws nothing"},
     {"env": "LEGAIA_DIAG_GATE_COST_RING", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the state's frame-cost history, seated at the gate; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_BUS", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: `all` keeps the music bus (default silent); draws nothing"},
+    {"env": "LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the state's cue drainer one-shot cursor gp+0x4BC, seated at the gate; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_FRESH", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: `1` moves the cue voices sounding at the gate to the silent music bus, for the cast_core channel; draws nothing"},
     {"env": "LEGAIA_DIAG_GATE_SEEK_LEFT", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: vsyncs the state's CD controller has left of the summon seek in flight, seated at the gate; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_DONE_TAIL", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV ticks past the Done band before it stops; draws nothing"},
