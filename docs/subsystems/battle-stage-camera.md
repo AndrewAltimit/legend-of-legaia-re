@@ -2888,7 +2888,8 @@ member has one seat's moves to queue.
 With the transfer timed and its interrupt taken in the runner
 (`retail-exec battle-cost --mode dma`), the recordings' entries stand `15.6` hblanks over it on
 two-blank passes whichever the fight (`72` of `74` films inside `13.4..16.9`) and `9.3` on one-blank passes. That rest is the pad
-exchange. The table counts the DMA interrupts from the words the last frame linked
+exchange, `5.9` hblanks a blank on PCSX-Redux, flat, and a pass level of about `3.5` that is the pass's own work
+([the pad exchange](../tooling/retail-frame-cost.md#the-pad-exchange)). The table counts the DMA interrupts from the words the last frame linked
 (`grounded_cost::table_words`, `dma_irq_cycles`), and no constant belongs to a fight. On retail's
 steps King Frog's passes then part from retail's rung once where they parted five times. Grade
 `disassembly` for the queue, `capture` (runner and recordings) for the levels.

@@ -71,6 +71,13 @@ once is the cheapest place to look for a claim that is still wrong. The list
 stays short: an older correction leaves it and keeps its row in the
 [settled](re-settled-threads.md) or [falsified](re-do-not-re-walk.md) register.
 
+- **The pad exchange is half a blank's interrupt, not a small part of it.**
+  The interpreter's notes read the SIO exchange it skips as small beside the
+  rest of the vertical blank's interrupt. A PCSX-Redux profile of the handler
+  `FUN_8006D030` (which the kernel runs when the verifier `FUN_8006CFC8`
+  returns `1`) reads `12658` cycles a blank, flat, against the handler's own
+  `12700`: `5.9` hblanks a blank that no interpreter run had carried
+  ([a pass's window](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)).
 - **A semi-transparent quad links at its four corners' mean, not at each
   triangle's centroid.** The blend pass read the centroid as "the GTE avg-Z the
   table bins on"; the quad leaf `FUN_80043C6C` runs `AVSZ4` over all four
@@ -149,7 +156,6 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 |---|---|---|---|
 | Why do a few strikes and casts fall under the measured frame step? | open (measured) | On the step's edge the residue is a per-fight offset in the frame's price that no census count reads: the fitted prices stand over retail's on triangles and under on quads. Grade `capture`. | A per-unit price that holds on a fight off the average mix ([write-up](#the-frame-steps-per-fight-offset)). |
 | What holds the party arts' films under retail's? | open (narrowed to knife edges on the `0x2D1` rung) | The step agrees with retail's on `.983` of the arts films' frames and every cue lands; `45` passes of `2698` are off, most within `25` hblanks of the edge, and `33` with the HUD and list-walk opt-ins. Grade `capture`. | The strikes' per-fight offset, which keeps the two opt-in terms off ([write-up](#the-party-arts-frame-cost)). |
-| What sets the interrupt time a battle frame takes? | open (narrowed) | A blank's handler costs `5.9` hblanks on a quiet sound tick and up to `24` when the sequencer runs events; priced flat, six of `2600` strike passes change step. The level's spread between fights is the GPU DMA's interrupts, counted from the last table's words; a flat level is left. Grade `disassembly` + `capture`. | The pad exchange run in the interpreter ([write-up](#a-battle-frames-interrupt-time)). |
 | What does a full party cost a summon arm? | open (narrowed to pricing: the unit is named) | The hidden members still tick: one battle anim tick a body and a facial animator a party member, `8` to `9` hblanks of work a frame, which a voiced arm's CD stop watch stretches about threefold. Grade `capture`. | Per-frame costs in the summon arm tables, so the engine has a base to add the bodies' work to at the arm's stretch ([write-up](#a-full-partys-cost-on-a-summon-arm)). |
 | What does a real console's frame cost read? | partial (measured) | The GPU half is modelled with no free constant and the CD half is PCSX-Redux's response time; on Mednafen's CPU model with the GTE's latency in, a battle pass costs `.93` of PCSX-Redux's cycles. Grade `capture`. | A real console's frame ring in a full party's strike and a cast's voice ([write-up](#a-real-consoles-frame-cost)). |
 | What is left of `minigame_dance_retail_go_out`'s `.988`? | open (narrowed to the state's back buffer) | The still reads `.991`. A table rasterised under PCSX-Redux's rule reproduces the buffer its pass drew to a mean error of `4`, and every pass hands the GPU a table that already links its beams. Only the state's own back buffer lacks the `51` beam packets its complete table links. Grade `capture`. | What drew the state's back buffer: a second capture of the same instant, or the pass before it traced ([write-up](#the-dance-halls-988)). |
@@ -166,7 +172,7 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 
 On the step's edge (Neo Grude, King Frog, Mush Mush) the residue is a per-fight offset that no count reads: on the census's pricing it is the price ([a fight's offset](../subsystems/battle-stage-camera.md#a-fights-offset-is-the-price)), the fit's triangles priced over their leaves and its quads under ([what the fitted prices trade](../subsystems/battle-stage-camera.md#what-the-fitted-prices-trade)). Grade `capture`.
 
-On retail's trajectory, with retail's raw `701..0x2CF` entries scored (`film-step-model.py`, which had kept retail's entry for every frame at or over `0x2BC` and read `1.0` on Neo Grude's and the Mage's strikes), the strike and arts sets read retail's step on `.988` of their census-priced passes on the line, `.989` on the derived pricing and `.992` on the grounded table: `67`, `66` and `42` passes off. The Mage's plain miss is that rung: its `0x1F` and `0x20` frames cost retail `706..715`, and the line prices two of them `721` and `727`. The interrupts are not the offset ([a battle frame's interrupt time](#a-battle-frames-interrupt-time)). Grade `capture`.
+On retail's trajectory, with retail's raw `701..0x2CF` entries scored (`film-step-model.py`, which had kept retail's entry for every frame at or over `0x2BC` and read `1.0` on Neo Grude's and the Mage's strikes), the strike and arts sets read retail's step on `.988` of their census-priced passes on the line, `.989` on the derived pricing and `.992` on the grounded table: `67`, `66` and `42` passes off. The Mage's plain miss is that rung: its `0x1F` and `0x20` frames cost retail `706..715`, and the line prices two of them `721` and `727`. The interrupts are not the offset: with the pad exchange charged the interpreter's run of a pass stands `1` to `6` hblanks under its recording, interrupts and all ([settled battle](re-settled-threads/battle.md#threads)). Grade `capture`.
 
 Filmed plain, the grounded table gains `.152` over the arts and `.233` over the enemy casts, does not move the Seru casts and loses `.024` over the strikes; seven films fall past `.01`, Frog's and Neo Grude's strikes among them. Pass by pass on the recordings' steps its decodes, walker and grid are the retail runner's to a fraction of a hblank, and the interrupts' level that moved between fights is the GPU DMA's, which the table counts ([the three strikes against the runner](../subsystems/battle-stage-camera.md#the-three-strikes-against-the-runner)). Grade `capture`.
 
@@ -195,16 +201,6 @@ The ropeway: the Done band prices `506..510` flat where retail's entries scatter
 That row is the recording's, not the span law's. The hold's second pass, the results frame, costs the port `1034` hblanks and runs four vsyncs at the span law's end of `6` (five at `20`). On the cached recording retail's runs five (its ring stores the clamp `0x2BC`), the hold `256`; on a fresh `--cd-trace` recording of the same film (`captures/film-retail/_w75-s2b/gaza2-cd`) the same frame ends its work at `844.6` hblanks, runs four, and the hold reads `255`, the port's. Grade `capture`.
 
 **Next step.** A price that holds on a fight off the average mix. Neither grounded primitive price is that on its own: priced at the interpreter's class means or leaf by leaf, the films' per-fight offsets read wider than on the fitted prices, because the fit's terms stand in for each other. The terms would have to be re-grounded together, each against the interpreter's own part of the same frame (`retail-exec battle-cost --mode parts`), and the offsets of Neo Grude, King Frog and Mush Mush read on the result.
-
-### A battle frame's interrupt time
-
-**Known.** A ring entry runs over the retail interpreter's interrupt-free work by a level and a step at each vertical blank, `252` and `514` hblanks in, eleven and thirteen wide. The level moves: `18` on Frog's fight, `20` to `24` on the arts and casts, `28` through a Done band's side-band read, and inside a strike one frame in four or five takes `13` to `18` more ([the grounded table](../subsystems/battle-stage-camera.md#the-grounded-table)). The frames that sit on a rung (Frog's on the second blank, Neo Grude's and King Frog's on `0x2D0`) are decided inside that spread, which is what keeps the grounded table opt-in. Grade `capture`.
-
-Traced exception by exception in the retail interpreter (`retail-exec battle-cost --mode irq`), the blank's handler costs `5.9` hblanks on a sound tick that dispatches nothing and `7` to `24` on one where libsnd's sequencer runs events (`FUN_80066308` and the voice routines under it); a fight's mean is `6.2` to `7.5` over the `65` strike states, and priced at a flat `6.0` six of their `2600` passes change step. The level by fight is the count of blanks a pass spans, not the handler.
-
-The part that moves between fights is the GPU DMA's interrupt, two to eight a frame by whether the party's VRAM moves find the last table's transfer still running ([the three strikes against the runner](../subsystems/battle-stage-camera.md#the-three-strikes-against-the-runner)). With that taken in the interpreter (`--mode dma`), the recordings run over it by `15.6` hblanks on two-blank passes and `9.3` on one-blank passes, sd about one over `74` films ([a pass's window and its interrupts](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)). Grade `disassembly` + `capture`.
-
-**Next step.** Run the pad exchange `FUN_8006CFC8` against an answering port, which should name what is left.
 
 ### A full party's cost on a summon arm
 

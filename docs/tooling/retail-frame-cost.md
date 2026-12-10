@@ -83,10 +83,13 @@ so a `VSync` wait spins until its vblank as it does on the emulator.
 `--interrupts` (`FrameRunner::take_interrupts`) takes the vblank interrupt
 instead, through the kernel the state holds, as PCSX-Redux does (after a delay
 slot, with `SR` bits 0 and 10 set): the kernel's dispatch and libetc's
-callbacks run and their time lands in the routine they interrupt. The pad and
-card exchange over SIO (`FUN_8006CFC8`, chained on the vblank) would wait on a
-port nothing answers, so it returns at once; the rest of the interrupt costs
-about `24100` cycles against PCSX-Redux's `24400..26200`.
+callbacks run and their time lands in the routine they interrupt. The pad
+driver's verifier (`FUN_8006CFC8`, chained on the vblank) returns `0` at once,
+so the kernel never runs its handler `FUN_8006D030`, whose SIO exchange would
+wait on a port nothing answers. That exchange is half of PCSX-Redux's blank:
+`12658` cycles of its `24400..26200`. `--pad-exchange`
+(`FrameRunner::answer_pad_exchange`) charges it once a blank
+([the pad exchange](#the-pad-exchange)).
 
 Each row the command prints is one routine over one frame: calls, instructions,
 accesses by region, cycles, hblanks, and the primitives it linked into the
@@ -370,11 +373,43 @@ hblanks on the fights whose passes span two blanks, `10` to `12` on the lone mem
 fights whose passes span one (sd about one hblank a fight, `64` fights). The level moves with the fight by the DMA interrupts `--mode irq` does not raise.
 `--mode dma` times the GPU's channel as PCSX-Redux does, a cycle a word, and takes its
 interrupt (`Memory::gpu_dma`); against it the level is `15.6` hblanks on two-blank passes
-and `9.3` on one-blank passes, sd about one over the `74` strike and arts films, the pad
-exchange the interpreter returns from at once (`FUN_8006CFC8`). Why the count of them differs
+and `9.3` on one-blank passes, sd about one over the `74` strike and arts films: a step of
+`5.9` a blank, the pad exchange, over a pass level of about `3.5`
+([the pad exchange](#the-pad-exchange)). Why the count of DMA interrupts differs
 between fights is in
 [the three strikes against the runner](../subsystems/battle-stage-camera.md#the-three-strikes-against-the-runner).
 Each pass's transfers are listed as `cycle:words`. Grade `capture` (runner and recordings).
+
+#### The pad exchange
+
+On a pending, unmasked vertical blank the pad driver's verifier `FUN_8006CFC8` reads
+`I_MASK` and `I_STAT` bit 0 (`0x8006CFD8..0x8006CFF8`) and returns `1`, and the kernel runs
+the handler installed beside it (`FUN_8006CF9C` stores both). The handler `FUN_8006D030`
+starts each port's transfer (`FUN_8006D358`: reset, mode `0xD`, baud `0x88`) and walks its
+bytes (`FUN_8006D470` through `FUN_8006D4F4`), each one a busy wait: on the ack interrupt,
+`I_STAT` bit 7 (`FUN_8006D684`), on `SIO_STAT` bit 7 (`FUN_8006D6D8`), and on root counter 2
+against a deadline (`FUN_8006ED34` / `FUN_8006ED50`). Grade `disassembly`.
+
+On PCSX-Redux (a digital pad in port 1, port 2 empty; its SIO raises the ack `baud * 8` cycles
+after a byte) the handler costs the same every blank: `12658` cycles on `36` of `40` blanks of
+`battle_kor_spoon_strike` (`12656..12692`), `37` of `45` of `battle_retona_king_frog_strike`,
+and `12669` on `37` of `45` of `party_basic_attack_vs_gobu_gobu`
+(`autorun_field_frame_profile.lua` with `LEGAIA_PROFILE_FUNCS=8006D030`, recordings in
+`captures/film-retail/_w76-s4c/`). The rest of PCSX-Redux's blank is the handler the
+interpreter already runs: `24932..25088` in all on a quiet tick against its `12700`.
+
+Charged once a blank (`--pad-exchange`), `battle-cost --mode dma` reads each state's
+recording pass for pass:
+
+| State | Passes | Blanks a pass | Recording less runner |
+|---|---:|---:|---|
+| `party_basic_attack_vs_gobu_gobu` | `18` | one | `+1` to `+2` |
+| `battle_kor_spoon_strike` | `12` | two | `+1` to `+6`, mean `3.4` |
+| `battle_retona_king_frog_strike` | `14` | two | `+2` to `+4` |
+
+The runner's interrupts in those windows stand within a hblank of the recording's (Spoon's
+DMA interrupts `1.2` and `1.9` hblanks against `0.97` and `2.3`, its blank `11.8` against
+`11.7`), so the hblanks left are the pass's own work, not interrupt time. Grade `capture`.
 
 On the console clock, with the GTE's latency in, a battle pass costs `.93` of its
 PCSX-Redux cycles (sd `.02`, `1740` passes of the strike and arts states, `.77` to `.97`);

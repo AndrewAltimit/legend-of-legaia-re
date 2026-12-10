@@ -205,11 +205,11 @@ impl FrameRunner {
     /// advance (the sound sequencer, the game's own vsync counters) moves as
     /// it does on the emulator, and their time lands in whatever routine was
     /// running, as the emulator's profile reads it before its interrupt time
-    /// is taken out. The pad and card exchange over SIO
-    /// (`FUN_8006CFC8`, reached from the kernel's interrupt chain) would wait
-    /// on a serial port nothing answers; it returns at once instead. The rest
-    /// of the vblank interrupt costs about `24100` cycles here against
-    /// PCSX-Redux's `24400..26200`, so the exchange is a small part of it.
+    /// is taken out. The pad driver's verifier (`FUN_8006CFC8`, reached from
+    /// the kernel's interrupt chain) returns `0` at once, so its handler's SIO
+    /// exchange, which would wait on a serial port nothing answers, never
+    /// runs: about half of PCSX-Redux's blank ([`PAD_EXCHANGE_CYCLES`], which
+    /// [`FrameRunner::answer_pad_exchange`] charges).
     pub fn take_interrupts(&mut self) {
         self.cpu.vblank_counter = None;
         self.cpu.vblank_irq = true;
