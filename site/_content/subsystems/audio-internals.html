@@ -121,6 +121,7 @@
   </div>
   <h3 id="script-commit">The script decides when the old track dies</h3>
   <p>After setting bit 3 the poller stalls while bit 0 is set and bit 4 is not. So a swap started by sub-op 9 keeps the old track until the script commits with sub-op <code>0xA</code>. The commit detaches and closes the old occupant, sets bit 4 and clears bit 1.</p>
+  <p>The commit is a frame later than the stage word suggests. The stage-3 pass that finds the read done writes the word <code>4</code>; bit 3 rises on the stage-4 pass a game frame on (<code>0x800246D0</code>), and a waiting sub-op <code>0xA</code> commits in that frame, after the poller&rsquo;s call, so the pass that reads bit 4 is the next frame&rsquo;s and the attach comes three passes after the commit. <code>ropeway</code> <code>P2[31]</code>&rsquo;s walk film reads the word at <code>4</code> on vsync <code>93</code>, bit 3 on <code>95</code> and the commit&rsquo;s bit 4 on <code>96</code>. The port times bit 3 to that pass; timed to the word, its commit ran a frame early and the beat&rsquo;s ops after it three vsyncs early.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap for a port</p>
     <p>A port that honours the sub-op 2 stop (which raises the paused / detached bit 1) but drops the <code>0xA</code> commit leaves the music detached after the cutscene.</p>

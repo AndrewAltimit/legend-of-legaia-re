@@ -526,6 +526,17 @@ Stage 4's commit also closes battle source 5 (`0x80024750..0x80024760`) and rest
 source's volume at `0` until stage 6: the only thing that stops a battle theme is the next
 walk.
 
+A script-owned swap holds its commit one frame past the stage word's `4`. The stage-3
+pass that finds the read done writes the word; bit 3 rises on the stage-4 pass, a game
+frame on (`0x800246D0`), and a sub-op `0xA` waiting on it commits in that frame, after
+the poller's call. The pass that reads the commit's bit 4 is then the next frame's, so
+the attach is three passes behind the commit where a plain start's is two behind bit 3.
+`ropeway` `P2[31]`'s walk film reads its select at vsync `31` (bit 0), the word at `4` on
+`93`, bit 3 on `95` and the commit's bit 4 on `96`, its `VSync(0)` close holding that
+frame a vblank (the `sflags` and `stage` columns, PCSX-Redux). The port's walk runs the
+read plus a frame step to bit 3 (`BgmSwapPoller`, `World::tick_bgm_swap`); timed to the
+word, its commit ran a frame early and the beat's ops after it `3` vsyncs early.
+
 A scene's entry start does not take this time on screen. The field init
 calls the poller in a loop with no `VSync` until requested and loaded agree
 (`0x801D72D4..0x801D7320`), so the settle runs down in microseconds and the
