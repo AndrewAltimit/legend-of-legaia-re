@@ -1913,6 +1913,19 @@ difference, `2` units on a step-`3` film and `4` on a step-`4` one. The Fire Cla
 `0x28` `.946` (`.832`), and `.973` on `--retail-steps` (`.855`), cues unchanged. A
 harness seat.
 
+A film that opens on the first row of a pass replays that pass, and the engine winds
+the angle for it: the seat is the angle ahead of the pass. Whether the state's RAM
+already holds the pass's wind is the state's own timing. Saved before the pass began
+(its frame counter `gp+0x480` one short of the row's), the RAM is wound on to the row
+and the pass taken back off. Saved inside the pass, it holds the wind only past the
+frame driver's head-of-pass `rand()` draw, which the wind follows: a heavy pass's work
+runs past its first vsync (`_w75-s3/nova_scythe`'s RAM images read the counter turned at vsync
+`93` and the angle at `95`), and a state saved there, its seed word `0x80009010` not yet
+the row's, has not wound. Taken off there too, seventeen step-`3` and step-`4` enemy films
+stood their horizon mist a pass round: `korb2_aluru_cannon` read `.9523` where it reads
+`.9958`, `map02_high_gomboo_power_up` `.9727` where it reads `.9968`
+(`opening_pass_wind`). A harness seat.
+
 A recording with no RAM image at the cast begin has the angle wound on from the
 state's own RAM (`wound_state_backdrop_yaw`): `step >> 1` for every battle pass the
 main loop's frame counter `gp+0x480` (`0x8007B798`, the recording's `frame` column)

@@ -1750,20 +1750,38 @@ def opening_pass_wind(out: Path, cast: int) -> int:
 
     A film that begins on its recording's first row replays the pass the row
     stands in. Where the row opens that pass - its frame count lasts the whole
-    step - the RAM has wound the backdrop for it already, and so does the engine:
+    step - and the RAM has wound the backdrop for it already, so does the engine:
     `map01_frog_strike`'s ribbon packets fit one unit short of the RAM's angle
     from its first frame on, where a film that opens inside a pass fits it.
+
+    The RAM holds that wind when the state was saved before the pass began (its
+    frame counter `gp+0x480` one short of the row's, which
+    [`wound_state_backdrop_yaw`] winds on), or inside it past the frame driver's
+    head-of-pass `rand()` draw, which the wind follows (the state's seed word
+    `0x80009010` already the row's). A state saved inside the pass ahead of that
+    draw has not wound it: a heavy pass's work runs past its first vsync, and
+    `_w75-s3/nova_scythe`'s RAM images read the counter turned at vsync `93` and
+    the angle at `95`. Taken off there too, the step-`3` and step-`4` capture
+    films stood their horizon mist a pass round (`korb2_aluru_cannon` `.9523`
+    against `.9958`).
     """
     try:
         with open(out / "retail" / "meta.csv", newline="") as f:
-            rows = [(int(r["vsync"]), int(r["frame"]), int(r["step"])) for r in csv.DictReader(f)]
+            rows = [(int(r["vsync"]), int(r["frame"]), int(r["step"]), int(r["rand"]))
+                    for r in csv.DictReader(f)]
     except (OSError, KeyError, ValueError):
         return 0
     if not rows or rows[0][0] != cast:
         return 0
     step = rows[0][2]
-    held = sum(1 for _, frame, _ in rows[: step + 1] if frame == rows[0][1])
-    return step >> 1 if held == step else 0
+    held = sum(1 for _, frame, _, _ in rows[: step + 1] if frame == rows[0][1])
+    if held != step:
+        return 0
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is not None and ram_u32(ram, 0x8007B798) == rows[0][1] \
+            and ram_u32(ram, 0x80009010) != rows[0][3]:
+        return 0
+    return step >> 1
 
 
 def wound_state_backdrop_yaw(out: Path, cast: int) -> int | None:
