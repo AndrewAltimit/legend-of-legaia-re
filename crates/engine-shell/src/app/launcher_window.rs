@@ -1077,6 +1077,11 @@ impl LauncherApp {
         if app.status.is_none() {
             app.status = app.clash_status();
         }
+        // An earlier start that crashed in the GPU driver's shader compiler
+        // left a workaround in force (`legaia_engine_render::gpu_guard`).
+        if app.status.is_none() {
+            app.status = legaia_engine_render::gpu_workaround_notice().map(|n| vec![(n, DIM)]);
+        }
         match panel_env.as_deref() {
             Some("finder") => app.open_finder(),
             Some("card-finder") => app.open_finder_for(FinderTarget::Card),

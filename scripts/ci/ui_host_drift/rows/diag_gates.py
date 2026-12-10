@@ -199,6 +199,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_AFFINE", "additive": False, "note": "affine emulation (screen-linear interpolants rebuilt from perspective ones) forced off / on; on by default on Android"},
     {"env": "LEGAIA_DIAG_INVARIANT", "additive": False, "note": "build-time: an Android build whose depth-tested vertex stages write an @invariant position (a diagnostic APK)"},
     {"env": "LEGAIA_DIAG_PIPELINE_PROBE", "additive": False, "note": "build-time: an Android build that runs the VRAM-mesh pipeline probe at start (a diagnostic APK; renderer/pipeline_probe.rs)"},
+    {"env": "LEGAIA_DIAG_GPU_GUARD", "additive": False, "note": "the GPU-driver guard level (0..2) forced on any host: the desktop picture check of each level (renderer/gpu_guard.rs)"},
     {"env": "LEGAIA_DIAG_PANIC_AFTER_SECS", "additive": False, "note": "a launcher-started desktop game panics after N seconds (walks the crash copy and the launcher's offer)"},
     {"env": "LEGAIA_DIAG_BATCAM", "additive": False, "note": "battle-camera log"},
     {"env": "LEGAIA_DIAG_BATDRAW", "additive": False, "note": "battle draw-list log"},
