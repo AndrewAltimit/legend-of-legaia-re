@@ -1650,6 +1650,10 @@ impl RetailBattle {
             arrival_cue: arrival_columns(ram),
             dohati_gauge: dohati_gauge(ram),
             display_pass_lag: display_pass_steps(ram).iter().map(|&s| u16::from(s)).sum(),
+            display_pass_backdrop_wind: display_pass_steps(ram)
+                .iter()
+                .map(|&s| u16::from(s >> 1))
+                .sum(),
             display_pass_yaw_drift: display_pass_steps(ram)
                 .iter()
                 .map(|&s| legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(s))

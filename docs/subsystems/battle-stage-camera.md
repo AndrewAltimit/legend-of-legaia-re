@@ -644,6 +644,15 @@ lands on retail's packets. A stage that drops object 1 never winds the angle
 but still draws whatever sits in slot 1 - object 2 of a four-object dome -
 at the angle the last keeping fight left.
 
+A capture's RAM holds the angle after its newest pass, while the display scans out the
+frame built two passes earlier, so a still is drawn at the RAM's angle less those two
+passes' winding, each pass at half **its own** step (`RetailBattle::displayed_backdrop_slot_1_yaw`,
+off `display_pass_steps`). A cast's passes often run longer than the history's rung:
+`battle_korb2_aluru_cannon_mid_cast` holds `393` after two step-`4` passes where the rung
+reads `3`; wound back by the rung its mist band stood at `391` and the still read `.9629`,
+at `389` it reads `.9995`. Across the battle stills the per-pass winding lifts seventeen,
+Cross Beam's three among them (`.96` to `.9994`), and lowers one by `.0001`.
+
 The ribbon needs no special place in the ordering table. Its quads are
 linked at their own mean depth like every other backdrop packet, and a
 depth-tested mesh draws the same band once the arc stands where retail's

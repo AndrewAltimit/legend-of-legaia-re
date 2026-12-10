@@ -538,6 +538,10 @@ pub struct RetailBattle {
     /// Vsyncs the two passes the displayed frame lags by spanned, each on
     /// its own step ([`display_pass_steps`]).
     pub display_pass_lag: u16,
+    /// What the frame driver wound the slot-1 backdrop angle by over the
+    /// same two passes: half each pass's step (`0x80046D34..0x80046D5C`)
+    /// ([`Self::displayed_backdrop_slot_1_yaw`]).
+    pub display_pass_backdrop_wind: u16,
     /// What the action SM's prologue drifted the yaw counter `ctx[+0x6DA]`
     /// by over the same two passes: `max(1, 4 * step / 3)` a pass
     /// (`0x801E29E4..0x801E2A24`).
