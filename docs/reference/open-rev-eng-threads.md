@@ -395,7 +395,7 @@ Priced on the census on the console clock (`WorldToggles::battle_summon_opening_
 
 Theeder's does not. Retail's close-up tail climbs `488`, `499`, `505`, `506` and `531` on its ring, which holds step `3` sixteen passes past the `531` to `16` vsyncs before `0x35`; the census prices the same passes `476..489` on the console clock (`501..509` on PCSX-Redux's), and its last dear pass is the close-up's first, so the flash falls to `2` `44` vsyncs before. The linked counts agree there (`1574` and `1351` against retail's `1591` and `1350`), so the tail's excess is work the census does not count. Grade `capture`.
 
-**Next step.** What Theeder's close-up tail costs retail over its linked work (the `summon.dat` seek holds the drive through `0x33`; the interpreter's `--mode dma` on an image of the tail, beside a `--cd-trace` recording), then the opt-in by default on the console clock, measured on the four recordings and the summon rows of `audio-pcm.py`.
+**Next step.** What Theeder's close-up tail costs retail over its linked work (the `summon.dat` seek holds the drive through `0x33`; the interpreter's `--mode dma` on an image of the tail, beside a `--cd-trace` recording), then the opt-in by default on the console clock, measured on the four recordings and on a play session's summons (the summon rows of `audio-pcm.py` and the retail-compare stills seat the capture's step, so neither reads the price).
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 
