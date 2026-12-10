@@ -106,3 +106,14 @@ method = "correct"
 what = "zeto_call_wave_mid_cast (a Mednafen capture in Call Wave's capture band, state 0x70, retaken across the band's entry) runs the two-pass display law (step bytes 4 / 4, history and bodies' rings 4, 4: 8 vsyncs), but its screen stands a pass nearer the RAM, as battle_kor_shade_fatal_decision_mid_cast's does (fatal-decision-one-pass-display): the replay draws the wave's rays and the floor a pass on."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_CAPTURE_DISPLAY_LAG=6' (retail-compare.py --images --filter =zeto_call_wave_mid_cast)."
 evidence = "The retake reads .4953 at 7 and 8 vsyncs, .9802 at 5 and 6, .9642 at 4 and .0524 at 10: one basin a pass short of the law. The PCSX-Redux capture of the same cast (battle_garmel_zeto_call_wave_mid_cast) reads .9998 on the law, so what tells the two phases apart is not in the band's words; no effect-pool child or floor answers the double buffer's phase (display_lag.rs)."
+
+[[cause]]
+evidence = "Every differing pixel of those pairs but a few dozen lies above row 85 (state 0x2E: 12431 of about 12450); the band's block score reads .999 (renderer-port.md, the outline walk), so the coverage is the capture's and the texel is not. Retail's band reads one value across each row (G 1 at rows 2..30, 2 at row 40), the port's 3..4 under the dither: the walk's UV across the folded corners or the packet's cue, not read yet."
+
+[[cause]]
+id = "scythe-wind-arm3-landed-eye-words"
+kind = "test-setup"
+method = "correct"
+what = "battle_jou_nova_v3_scythe_wind_mid_cast sits in Scythe Wind's arm 3 (re-armed every pass, step 4, display lag two passes) with TR z and the focus pair on their endpoints in the RAM (2816; focus -350, 425 stored). The child stands those endpoints on the displayed frame, where retail's eye stood 33 units further out and the focus 4 units short on each axis, so the ground's texels and every body's edges land off retail's."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=62,885,0,1280,2849,346,0,-421,0,64,861,0,1280,2816,350,-0,-425,0': the walker tasks' yaw 885 and pitch 62, TR z 2849 and focus (346, -421) engine sign."
+evidence = "The pool's three tasks on the table (actor pool slots 121, 125, 123, oldest first) carry TR z increments -17, -8, -1 toward 2713, 2764, 2816 (arm 3's 0x700 - cd through FUN_801D829C's (z << 8) / 0xA0, cd 96, 64, 32). The builder's increment is ceil(|gap| / 0xC) (0x801D845C..0x801D8474) and the walker adds increment * step and lands past the endpoint (FUN_8002149C), so the word stood in 2713 + 193..204 - 68 and in 2764 + 85..96 on the displayed pass: 2849 only. The focus words carry -1, -1, 0: the pass after the display landed them, so they stood 1..4 off their endpoints (the RAM names no closer); 4 on both axes reads .9994, 2 reads .752, 0 (the child's) .650 at TR z 2849. The image is .7323 as the child stands it."
