@@ -44,14 +44,6 @@ how = "A computed region on the 640-wide display: the pixels the state's own ord
 evidence = "ot-soft reproduces the reels still to the pixel. Each of the 15 differing pixels of the three slot stills (the same 15 on each) is owned by packet 25 or 30 and lies on the pixel column left of the v1-v2 diagonal; each differs by one 5-bit step, retail's from the half the emulator's walk paints last. The console's split is not captured in the corpus."
 
 [[cause]]
-id = "field-shake-displayed-pair"
-kind = "unrecoverable"
-method = "correct"
-what = "A scripted field shot drawn while the screen shakes (_DAT_8007B630 != 0) shows eye X / Y with the jitter pair the player tick's FUN_801D9D30 drew on the pass before the capture's. The RAM holds only the newest pair (scene control block *(0x801C6EA4) +0x18 / +0x1C); the seat stands the shot on the RAM's eye and pair, so the frame carries the newest pair where retail's carries the older one."
-how = "urudre2_dark_floor (amplitude 2, a glide in flight drawn at its displayed frame's pose (-1263, 3531)): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_CUTCAM_EYE=-1258,3522', the pose plus (5, -9). conc3_ceremony_mist_pillar (amplitude 1, RAM pair (1, -7), RAM eye (1407, 3065)): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_CUTCAM_EYE=1410,3066', the shot's own eye (1406, 3072) plus (4, -6), the best of a search over the amplitude-1 window (X -8..7, Y -7..0); the pair itself is not in RAM, and the search is the stand-in for it."
-evidence = "The pair is two rand() draws (FUN_801D9D30, mask 0xFFFFFF >> (0x15 - amplitude)); stepping the BIOS seed (0x80009010) back finds the RAM pair 72 draws before the seed, with the draws between two passes unknown, so the older pair cannot be read back. Over the window the still's exact share peaks at (4, -6) (.5015 seated, .7416 there; (1, -4) .5290, (4, -4) .7196, (7, -4) .6282, (4, -2) .6258, (4, -7) .6285), a single basin a pair can make. urudre2_dark_floor peaks at (5, -9) (.4002 seated on the pose, .9509 there; (6, -9) .9247, (5, -8) .9614, (5, -10) .9017); its RAM pair (0, -5) sits 5 draws before the seed. A pass under a glide draws four values (the player tick's pair, then the mover's: jouind P2[4]'s retail film), so the displayed pass's player pair is a pass and more of other draws back."
-
-[[cause]]
 id = "backdrop-yaw-seat-one-wind-ahead"
 kind = "test-setup"
 method = "correct"
@@ -60,12 +52,20 @@ how = "The film run with LEGAIA_BATTLE_BACKDROP_YAW=4436 (film-strict.py --gate 
 evidence = "A sweep of the seat over 4436..4440 reads .9943 / .9788 / .9625 / .9483 / .9349, monotone in the wind; the seat is a harness value (the angle accumulates from boot, 0x800891D2, wound at 0x80046D34..0x80046D5C), and the other films seated the same way read best on the unshifted seat (korb2_ghost_knight_windhash .9972 against .9816, map01_lippian_kiss_of_death .9955 against .9769), so the state's own pass phase, not the winding law, sets the one wind."
 
 [[cause]]
-id = "multi-cutter-folded-panel-band"
-kind = "engine-gap"
-method = "mask"
-what = "balden_devil_pump_pre_multi_cutter's far shot (states 0x2B late through 0x50) draws the stage's grass panel, a POLY_FT4 the GTE's SX / SY clamp folded (corners (-1024, -146), (1023, 147), (291, 66), (636, 46)), over the top band of the screen. The outline-walk stand-in covers the band as the capture's walk does, but the capture draws one dark texel a row there (green 1 of 31, no dither) where the port draws the panel's textured grass two to three steps brighter and dithered."
-how = "Mask rows 0..84 of the film's vsyncs 148..224."
-evidence = "Every differing pixel of those pairs but a few dozen lies above row 85 (state 0x2E: 12431 of about 12450). A recording of the cast with its RAM kept at vsync 186 (cast-sequence.py --retail-only, LEGAIA_RAM_AT) holds the packet: ot-soft draws the state's record 1 and reproduces the band to the pixel, every band pixel last written by one POLY_FT4 (0x2C, bucket 68, colour 0x3F3F3F, CLUT 0x764B, page 0x0C, corners (-1024, -146) (1023, 147) (291, 66) (636, 46), UVs (226, 169) (226, 251) (166, 168) (165, 190)). In the port it is the stage's mirrored second copy (positions x-negated), two corners behind the eye (w -1218, -2287), seated by the GTE limits at about (-1024, -145) and (1023, 148); moving the packet's far corners by those pixels leaves ot-soft's band unchanged, so the corners are not the gap. Nor is the walk's UV: the port's quad_walk_uv, run on that packet in either corner order (0 1 2 3 or the mirrored copy's 0 2 1 3), gives the texel PCSX-Redux's flat walk samples at every one of the 14093 band pixels it fills in x 0..319 (quad-probe FLAT=1). The colour is the lead: every stage packet in that record, the band's and copy A's alike (the census's prim 595 at (21, 68) is the record's packet 615), carries 0x3F3F3F, and the band's retail G 1 against the port's dithered 3..4 is the texel at about half the light against at full; the port's prim census lists copy A only, so the copy B packet's colour and the band pixels' owner in the port are not read yet."
+id = "field-shake-displayed-pair"
+kind = "unrecoverable"
+method = "correct"
+what = "A scripted field shot drawn while the screen shakes (_DAT_8007B630 != 0) shows eye X / Y with the jitter pair the player tick's FUN_801D9D30 drew on the pass before the capture's. The RAM holds only the newest pair (scene control block *(0x801C6EA4) +0x18 / +0x1C); the seat stands the shot on the RAM's eye and pair, so the frame carries the newest pair where retail's carries the older one."
+how = "urudre2_dark_floor (amplitude 2, a glide in flight drawn at its displayed frame's pose (-1263, 3531)): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_CUTCAM_EYE=-1258,3522', the pose plus (5, -9). conc3_ceremony_mist_pillar (amplitude 1, RAM pair (1, -7), RAM eye (1407, 3065)): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_CUTCAM_EYE=1410,3066', the shot's own eye (1406, 3072) plus (4, -6), the best of a search over the amplitude-1 window (X -8..7, Y -7..0); the pair itself is not in RAM, and the search is the stand-in for it."
+evidence = "The pair is two rand() draws (FUN_801D9D30, mask 0xFFFFFF >> (0x15 - amplitude)); stepping the BIOS seed (0x80009010) back finds the RAM pair 72 draws before the seed, with the draws between two passes unknown, so the older pair cannot be read back. Over the window the still's exact share peaks at (4, -6) (.5015 seated, .7416 there; (1, -4) .5290, (4, -4) .7196, (7, -4) .6282, (4, -2) .6258, (4, -7) .6285), a single basin a pair can make. urudre2_dark_floor peaks at (5, -9) (.4002 seated on the pose, .9509 there; (6, -9) .9247, (5, -8) .9614, (5, -10) .9017); its RAM pair (0, -5) sits 5 draws before the seed. A pass under a glide draws four values (the player tick's pair, then the mover's: jouind P2[4]'s retail film), so the displayed pass's player pair is a pass and more of other draws back."
+
+[[cause]]
+id = "backdrop-weight-zeroed-in-lag"
+kind = "unrecoverable"
+method = "correct"
+what = "zora_glare_petrify_post holds the backdrop pair's depth-cue weight (+0x78) at 0 with the latch ctx[+0x243] down, so the still draws the backdrop unpulled; the displayed frame, a display lag older, still drew it pulled toward black, about a third of a 5-bit step over the sky and the hills."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=192', three vsyncs of the latch-down ramp (retail-compare.py --images --filter =zora_glare_petrify_post)."
+evidence = "With the latch down FUN_80050120 takes step << 6 off the weight a pass and floors it at 0 (0x800506C8..0x800506F8), and raises the ambient base 2 a vsync (0x80050724..0x80050758); a weight on the floor leaves no count of the passes since it got there, and the ambient base (103) dates the latch's fall only given the weight it fell from, which the RAM no longer holds. A sweep of the seat reads 0 .5675, 64 .6299, 128 .7600, 192 .9612, 256 .7462, 384 .5314: one basin at three vsyncs."
 
 [[cause]]
 id = "wipe-results-entry-yaw-one-chase-pass"
@@ -84,33 +84,6 @@ how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=128,3031,0,960,2449,-15,0
 evidence = "A sweep of the seated TR z on super_queue_replace_gala_back_punch reads exact .5991 / .7234 / .7839 / .8591 / .9357 / .9510 / .9547 / .9253 / .8845 / .8296 / .7196 at 2409 / 2425 / 2433 / 2441 / 2445 / 2447 / 2449 / 2451 / 2453 / 2457 / 2473, one basin; the seated yaw is on its optimum (3019 / 3027 / 3035 / 3043 read .3226 / .5092 / .4794 / .3359) and TR y 952 / 968 read lower. All three stills move together (.8296 -> .9547). No one-table walk from 2449 reaches the RAM's 2867 (ceil(2466 / 12) = 206 a vsync makes 2861 at step 2), so the frame on screen is not one walk of the RAM's table back; which pass it was is open."
 
 [[cause]]
-id = "backdrop-weight-zeroed-in-lag"
-kind = "unrecoverable"
-method = "correct"
-what = "zora_glare_petrify_post holds the backdrop pair's depth-cue weight (+0x78) at 0 with the latch ctx[+0x243] down, so the still draws the backdrop unpulled; the displayed frame, a display lag older, still drew it pulled toward black, about a third of a 5-bit step over the sky and the hills."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=192', three vsyncs of the latch-down ramp (retail-compare.py --images --filter =zora_glare_petrify_post)."
-evidence = "With the latch down FUN_80050120 takes step << 6 off the weight a pass and floors it at 0 (0x800506C8..0x800506F8), and raises the ambient base 2 a vsync (0x80050724..0x80050758); a weight on the floor leaves no count of the passes since it got there, and the ambient base (103) dates the latch's fall only given the weight it fell from, which the RAM no longer holds. A sweep of the seat reads 0 .5675, 64 .6299, 128 .7600, 192 .9612, 256 .7462, 384 .5314: one basin at three vsyncs."
-
-[[cause]]
-id = "capture-arm-gate-pass-early"
-kind = "test-setup"
-method = "correct"
-what = "battle_kor_shade_fatal_decision_mid_cast's retake runs the two-pass display law (two step-2 passes, LEGAIA_CAPTURE_DISPLAY_LAG 4), but the capture's screen is one pass behind the RAM: the replay's frame stands a pass ahead, and Fatal Decision's backdrop record and the bodies on it draw a pass on, about a fifth of a 5-bit step of colour over the whole frame (the HUD box blends it)."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_CAPTURE_DISPLAY_LAG=2' (retail-compare.py --images --filter =battle_kor_shade_fatal_decision_mid_cast)."
-evidence = "The capture's step bytes (0x1F800392 / 0x1F800393) read 2 / 2 and the history 2, 2, so the two-pass law reads 4 vsyncs; the retake at 2 reads .9838 against .4869 at 4, .2841 at 6 and .2062 at 8. Neither phase evidence answers (display_lag.rs): no effect-pool child is live and the backdrop pair is retired (weight 0x1000), so the double buffer's phase stays on the default; both tables hold a whole frame (361 / 356 packets)."
-
-[[cause]]
-id = "call-wave-retake-pass-early"
-kind = "test-setup"
-method = "correct"
-what = "zeto_call_wave_mid_cast (a Mednafen capture in Call Wave's capture band, state 0x70, retaken across the band's entry) runs the two-pass display law (step bytes 4 / 4, history and bodies' rings 4, 4: 8 vsyncs), but its screen stands a pass nearer the RAM, as battle_kor_shade_fatal_decision_mid_cast's does (fatal-decision-one-pass-display): the replay draws the wave's rays and the floor a pass on."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_CAPTURE_DISPLAY_LAG=6' (retail-compare.py --images --filter =zeto_call_wave_mid_cast)."
-evidence = "The retake reads .4953 at 7 and 8 vsyncs, .9802 at 5 and 6, .9642 at 4 and .0524 at 10: one basin a pass short of the law. The PCSX-Redux capture of the same cast (battle_garmel_zeto_call_wave_mid_cast) reads .9998 on the law, so what tells the two phases apart is not in the band's words; no effect-pool child or floor answers the double buffer's phase (display_lag.rs)."
-
-[[cause]]
-evidence = "Every differing pixel of those pairs but a few dozen lies above row 85 (state 0x2E: 12431 of about 12450); the band's block score reads .999 (renderer-port.md, the outline walk), so the coverage is the capture's and the texel is not. Retail's band reads one value across each row (G 1 at rows 2..30, 2 at row 40), the port's 3..4 under the dither: the walk's UV across the folded corners or the packet's cue, not read yet."
-
-[[cause]]
 id = "scythe-wind-arm3-landed-eye-words"
 kind = "test-setup"
 method = "correct"
@@ -127,6 +100,17 @@ how = "A computed region: the pixels the state's own ordering table (ot-soft, re
 evidence = "ot-soft draws those packets' pixels as retail shows them at 31629 of 31793 (select) and 31706 of 31865 (right); the engine differs from retail at 7724 of them on each still, 64% and 61% of each still's differing pixels, the rest on the three fighters' poses. The differences carry no 4 x 4 dither phase (per-phase mean -0.04 .. -0.14), so the dither bit is not the cause; whether the engine's floor and fan packets differ from retail's or only their raster is open."
 
 [[cause]]
+id = "capture-arm-gate-pass-early"
+kind = "test-setup"
+method = "correct"
 what = "battle_kor_shade_fatal_decision_mid_cast and zeto_call_wave_mid_cast (both in their module's arm 2, gated on its countdown word) are retaken two passes back from a drive gate that opens one pass early: the gate frame is retail's previous pass, not the RAM's, so the displayed frame the retake lands on stands a pass ahead of the capture's. Fatal Decision's backdrop colour (packet colour 0x395173 against 0x385471 a pass later) and Call Wave's rays and floor draw a pass on."
 how = "The drive's countdown gate two vsyncs of drain on (scalar 8 x 2 = 16): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_DRIVE=action,3,112,2,95,0,0,5,2976/0/2/408/y2240,1,t1,y2240,o0,r2,q5f0b07ff000000000b00000000000000' for Fatal Decision (424 in the RAM) and '...3712/0/2/1968/y2140,1,t3,y2140,o0,q55060000000000000000000000000000' for Call Wave (1984), each with retail-compare.py --images --filter =<label>."
 evidence = "The display phase is the two-pass law in both states, read off the frame driver: the PCSX-Redux state's interrupted context (BIOS TCB, epc 0x8005FD40, ra 0x8005FC40) waits in VSync's last vblank, called from 0x800171C0 ahead of the flip at 0x800171E4; the Mednafen state's (epc 0x8004583C, sp on the scratchpad, t0 the current record's table 0x800F4B08) is mid-build. Both put the display on the record the flip moved off two passes back (GP1 display start y 244 / 4). The PCSX-Redux state's back buffer (VRAM y 4) is ot-soft's record 0 to the pixel, retail's pass N-1, and the replay's gate frame (LEGAIA_CAPTURE_DISPLAY_LAG=0) reads .8876 against it and .4264 against record 1, the RAM's pass. Sweeping the gate countdown: Fatal Decision 456 .2062, 440 .2841, 424 .4869, 408 .9838, 392 .4635; Call Wave 1984 .4953, 1968 .9802, 1952 .9641. Not a general law: zeto_big_wave_mid_cast (arm 5, same module) falls 1.0 to .2401 on the same shift, and cort_mystic_shield / cort_evolved_final_crisis hold .9999. In Shade's retail film (kor_shade_pre_fatal_decision__5F) arm 1 runs nineteen step-3 passes then four step-2 ones, so arm 2 opens on 1016 against the replay's 1024 on its step-2 grid; what places the bodies and the backdrop a pass on from the countdown is not read yet."
+
+[[cause]]
+id = "multi-cutter-folded-panel-band"
+kind = "engine-gap"
+method = "mask"
+what = "balden_devil_pump_pre_multi_cutter's far shot (states 0x2B late through 0x50) draws the stage's grass panel, a POLY_FT4 the GTE's SX / SY clamp folded (corners (-1024, -146), (1023, 147), (291, 66), (636, 46)), over the top band of the screen. The outline-walk stand-in covers the band as the capture's walk does, but the capture draws one dark texel a row there (green 1 of 31, no dither) where the port draws the panel's textured grass two to three steps brighter and dithered."
+how = "Mask rows 0..84 of the film's vsyncs 148..224."
+evidence = "Every differing pixel of those pairs but a few dozen lies above row 85 (state 0x2E: 12431 of about 12450). A recording of the cast with its RAM kept at vsync 186 (cast-sequence.py --retail-only, LEGAIA_RAM_AT) holds the packet: ot-soft draws the state's record 1 and reproduces the band to the pixel, every band pixel last written by one POLY_FT4 (0x2C, bucket 68, colour 0x3F3F3F, CLUT 0x764B, page 0x0C, corners (-1024, -146) (1023, 147) (291, 66) (636, 46), UVs (226, 169) (226, 251) (166, 168) (165, 190)). In the port it is the stage's mirrored second copy (positions x-negated), two corners behind the eye (w -1218, -2287), seated by the GTE limits at about (-1024, -145) and (1023, 148); moving the packet's far corners by those pixels leaves ot-soft's band unchanged, so the corners are not the gap. Nor is the walk's UV: the port's quad_walk_uv, run on that packet in either corner order (0 1 2 3 or the mirrored copy's 0 2 1 3), gives the texel PCSX-Redux's flat walk samples at every one of the 14093 band pixels it fills in x 0..319 (quad-probe FLAT=1). The colour is the lead: every stage packet in that record, the band's and copy A's alike (the census's prim 595 at (21, 68) is the record's packet 615), carries 0x3F3F3F, and the band's retail G 1 against the port's dithered 3..4 is the texel at about half the light against at full; the port's prim census lists copy A only, so the copy B packet's colour and the band pixels' owner in the port are not read yet."
