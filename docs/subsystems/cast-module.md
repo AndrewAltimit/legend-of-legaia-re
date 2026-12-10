@@ -7682,9 +7682,11 @@ row, Horn's hidden one included (cursor `3`, held there until arm 6 shows it: a 
 node's `+0x74` holds no tint word yet, so the zero-colour skip cannot stop that advance).
 The engine's hosts seat after the world tick, past the pass's anim walk, so
 `World::seat_summon_actor` lands the held seat writes and then runs the creature's own
-slice of the walk for the pass (`World::run_seat_pass_node_tick`). A capture module that
-seats a creature with no stager (PROT 0964's golem) takes the same slice, keyed on the
-capture band's spell.
+slice of the walk for the pass (`World::run_seat_pass_node_tick`). PROT 0964's golem,
+seated with no stager, takes the same slice, keyed on the capture band's spell. Not every
+stagerless creature does: Cort's Mystic Circle recording (`chitei2_cort_pre_mystic_circle`)
+holds its creature at cursor `0` for 256 vsyncs from the seat, where a seat-pass tick
+advances it to `8` (strict film `.977` to `.976`); what holds it there is not traced.
 
 The seat pass also eases the new node's colour word before its first draw.
 The frame driver `FUN_80046A20` calls the presentation tint SM `FUN_80050120`
