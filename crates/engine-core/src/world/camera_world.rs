@@ -70,6 +70,8 @@ impl World {
         }
         let frames = self.armed_glide_frames(apply);
         self.field_vm.glide_count_trails_mover = frames > 0 && frames == apply;
+        self.field_vm.glide_arm_credited = self.clock.credited_frames;
+        self.field_vm.glide_apply = apply.max(0) as u32;
         self.field_vm.glide_lands_next_walk = false;
         self.camera.state.glide_frames = frames;
     }

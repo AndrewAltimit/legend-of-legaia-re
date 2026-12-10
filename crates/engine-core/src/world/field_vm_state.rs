@@ -206,6 +206,11 @@ pub struct FieldVmState {
     /// vsync: the mover's last step is the next frame's walk, which the
     /// records ahead of it still find live.
     pub glide_lands_next_walk: bool,
+    /// The credited frames (`FrameClock::credited_frames`) when the live
+    /// glide was armed, and its `apply`: the mover's own progress, which
+    /// the count can trail ([`crate::world::World::step_spawned_record_contexts`]).
+    pub glide_arm_credited: u64,
+    pub glide_apply: u32,
     /// The held pad a record's first slice reads
     /// ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::touch_pad`]),
     /// in place of the tick's.
@@ -368,6 +373,8 @@ impl FieldVmState {
             glide_landed_on_frame: false,
             dead_mover_slices: 0,
             glide_count_trails_mover: false,
+            glide_arm_credited: 0,
+            glide_apply: 0,
             glide_lands_next_walk: false,
             slice_pad: None,
             halted_elsewhere: Vec::new(),
