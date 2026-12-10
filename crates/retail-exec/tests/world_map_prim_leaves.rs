@@ -371,10 +371,8 @@ fn port_packet(
     let far = cw.far.map(|f| (i32::from(f) << 4) & 0xFFFE);
     // `IR0` is the level with the mode byte's low-bit raise, unclamped:
     // `0x1000` under a non-zero mode byte loads `0x1001`, which takes a
-    // channel above the far colour one unit past it (`ColourWord` clamps its
-    // own `ir0` to `0x1000`; the decoration cue,
-    // `decoration_draw_cue_exact`, does not).
-    let ir0 = i32::from(level) | i32::from(word >> 24 != 0);
+    // channel above the far colour one unit past it.
+    let ir0 = i32::from(cw.ir0 as i16);
     let cue = |c: [u8; 3]| std::array::from_fn(|k| dpcs_channel(c[k], far[k], ir0));
     let ncol = if s.gouraud { n } else { 1 };
     Some(Packet {
