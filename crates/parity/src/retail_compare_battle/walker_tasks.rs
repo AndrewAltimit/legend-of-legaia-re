@@ -464,16 +464,117 @@ fn pinned_word(
     hits.next().is_none().then_some(x)
 }
 
-/// [`displayed_raw_pose_on`] laid over `shown`, the pose the ease laws walked
-/// back to: every component the chain names replaces the walk back's.
-pub(super) fn displayed_pose_over(
+/// The pose on screen when the RAM's live task has not walked yet: the
+/// results frame arms its table (`0x8004FC80..0x8004FC90`) on a pass the
+/// state was saved inside, before the walker ran, so the live words are
+/// where the pass before left them and the display shows the pass before
+/// that, one walk further back. A win's results arm comes off the load
+/// window's case-8 stand-off, which re-arms every load pass on a yaw the
+/// counter's drift moves (`battle_jou_gala_finisher_results_retail`: the
+/// stand-off tasks land the yaw on `3100`, then `3101`; the results table's
+/// arc is its whole `369`).
+///
+/// `step` is that pass's frame step. The task `P` that left the live words
+/// is the dead one whose angles stand on the RAM's and whose moving words
+/// sit on its endpoints (it landed them; the live task stepped nothing).
+/// Its predecessor `Q` stood within `P`'s walk of `P`'s endpoints: on an
+/// angle `P` landed, inside `step * |inc|` on `P`'s side; on one still open,
+/// exactly `P`'s arc plus that walk back. A word `Q` holds at increment `0`
+/// stood on `Q`'s endpoint (the builder's `ceil(gap / d)` is `0` only on a
+/// gap of `0`, `0x801D8438..0x801D8474`), and `P` armed toward its own from
+/// there. `None` unless exactly one `P` and one `Q` fit.
+pub(super) fn displayed_raw_pose_unwalked(
     ram: &[u8],
     ctx: u32,
-    steps: &[u8],
+    step: u8,
+) -> Option<[Option<i32>; 9]> {
+    let all = tasks(ram, ctx);
+    let step = i32::from(step.max(1));
+    let word = |va: u32| game_anchors::u32_at(ram, va) as i32;
+    let angles = [
+        i32::from(game_anchors::u16_at(ram, 0x8007_B790) & 0xFFF),
+        i32::from(game_anchors::u16_at(ram, 0x8007_B792) & 0xFFF),
+    ];
+    let words: [i32; 6] = EYE_WORDS.map(word);
+    let rec = |k: u32| {
+        let at = ctx + camera_align::TWEEN_TABLE + k * 4;
+        (
+            i32::from(game_anchors::i16_at(ram, at)).abs(),
+            i32::from(game_anchors::i16_at(ram, at + 2)),
+        )
+    };
+    let mut live = all.iter().filter(|t| {
+        !t.marked && (0..9u32).all(|k| (t.inc[k as usize].abs(), t.end[k as usize]) == rec(k))
+    });
+    let live = *live.next().filter(|_| live.next().is_none())?;
+    if (0..2).any(|k| live.angle_after(k) != angles[k]) {
+        return None;
+    }
+    let on_end = |t: &Task, k: usize| (words[k - 3] as i16) == (t.end[k] as i16);
+    let left_live = |t: &Task| {
+        *t != live
+            && (0..2).all(|k| t.angle_after(k) == angles[k])
+            && (3..9).all(|k| t.inc[k] == 0 || on_end(t, k))
+    };
+    let mut ps = all.iter().filter(|t| left_live(t));
+    let p = *ps.next().filter(|_| ps.next().is_none())?;
+    let angle_from = |q: &Task, k: usize| {
+        let from = q.angle_after(k);
+        if p.inc[k] == 0 {
+            return from == p.end[k].rem_euclid(4096);
+        }
+        if p.arc[k] != 0 {
+            return p.angle_before(k, step) == Some(from);
+        }
+        let gap = (p.end[k] - from + 2048).rem_euclid(4096) - 2048;
+        gap.signum() == p.inc[k].signum() && gap.abs() <= step * p.inc[k].abs()
+    };
+    let mut qs = all
+        .iter()
+        .filter(|q| **q != live && **q != p && (0..2).all(|k| angle_from(q, k)));
+    let q = *qs.next().filter(|_| qs.next().is_none())?;
+    let angle = |k: usize| {
+        if p.inc[k] != 0 && p.arc[k] != 0 {
+            p.angle_before(k, step)
+        } else {
+            Some(q.angle_after(k))
+        }
+    };
+    let eye = |k: usize| {
+        if p.inc[k] == 0 {
+            Some(words[k - 3])
+        } else if q.inc[k] == 0 && arms(p.inc[k], p.end[k], q.end[k], (1, 0x100)) {
+            Some(q.end[k])
+        } else {
+            None
+        }
+    };
+    Some(std::array::from_fn(|k| match k {
+        0 | 1 => angle(k),
+        2 => None,
+        _ => eye(k),
+    }))
+    .filter(|pose: &[Option<i32>; 9]| pose[0].is_some() && pose[1].is_some())
+}
+
+/// [`displayed_raw_pose_unwalked`] laid over `shown`, as
+/// [`displayed_pose_over`] lays the chain.
+pub(super) fn displayed_pose_unwalked_over(
+    ram: &[u8],
+    ctx: u32,
+    step: u8,
     shown: legaia_engine_camera::projection::BattleCamPose,
-    divisor: Option<i32>,
 ) -> Option<legaia_engine_camera::projection::BattleCamPose> {
-    let raw = displayed_raw_pose_on(ram, ctx, steps, divisor)?;
+    Some(lay_raw_pose(
+        displayed_raw_pose_unwalked(ram, ctx, step)?,
+        shown,
+    ))
+}
+
+fn lay_raw_pose(
+    raw: [Option<i32>; 9],
+    shown: legaia_engine_camera::projection::BattleCamPose,
+) -> legaia_engine_camera::projection::BattleCamPose {
     let mut p = shown;
     let set = |dst: &mut f32, v: Option<i32>| {
         if let Some(v) = v {
@@ -487,7 +588,22 @@ pub(super) fn displayed_pose_over(
         // Engine focus is the stored word negated.
         set(&mut p.focus[k], raw[6 + k].map(|v| -v));
     }
-    Some(p)
+    p
+}
+
+/// [`displayed_raw_pose_on`] laid over `shown`, the pose the ease laws walked
+/// back to: every component the chain names replaces the walk back's.
+pub(super) fn displayed_pose_over(
+    ram: &[u8],
+    ctx: u32,
+    steps: &[u8],
+    shown: legaia_engine_camera::projection::BattleCamPose,
+    divisor: Option<i32>,
+) -> Option<legaia_engine_camera::projection::BattleCamPose> {
+    Some(lay_raw_pose(
+        displayed_raw_pose_on(ram, ctx, steps, divisor)?,
+        shown,
+    ))
 }
 
 #[cfg(test)]

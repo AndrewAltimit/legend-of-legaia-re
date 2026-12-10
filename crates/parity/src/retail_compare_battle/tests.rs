@@ -4512,6 +4512,75 @@ fn put_walker_task(
     }
 }
 
+/// `battle_jou_gala_finisher_results_retail`: the results table (yaw to
+/// `2732` by `31`, arc `369`) was armed on a pass the state was saved inside,
+/// before the walker ran, so the live words are where the load window's last
+/// stand-off task landed them (yaw `3101`, focus `679, -119`). That task
+/// armed from where the one before it landed (`3100`, focus `681, -117`,
+/// which it held at increment `0`), and that is the frame on screen. The
+/// sweep of the seated yaw peaks there (`.8828` with the focus, against the
+/// RAM pose's `.5703`).
+#[test]
+fn an_unwalked_results_table_shows_the_stand_off_before_it() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let recs = |pitch: (i16, i16), yaw: (i16, i16), tr: [(i16, i16); 3], f: [(i16, i16); 3]| {
+        [pitch, yaw, (0, 0), tr[0], tr[1], tr[2], f[0], f[1], f[2]]
+    };
+    let live = recs(
+        (0, 0),
+        (-31, 2732),
+        [(0, 0), (24, 1305), (-43, 2048)],
+        [(-1, 678), (0, 0), (-1, -120)],
+    );
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B792, 3101);
+    put32(&mut ram, 0x8008_40BC, 1024);
+    put32(&mut ram, 0x8008_40C0, 2560);
+    put32(&mut ram, 0x8008_9118, 679);
+    put32(&mut ram, 0x8008_9120, (-119i32) as u32);
+    put_walker_task(&mut ram, ctx, 98, false, live, [0, 369, 0]);
+    let stand_off =
+        |yaw: i16, f: [(i16, i16); 3]| recs((0, 0), (1, yaw), [(0, 0), (0, 1024), (0, 2560)], f);
+    // Killed by the results arm, not yet marked by the list walk.
+    let p = stand_off(3101, [(-1, 679), (0, 0), (-1, -119)]);
+    put_walker_task(&mut ram, ctx, 103, false, p, [0, 0, 0]);
+    let at = 0x8007_C5AC + 103 * 0xD8;
+    put32(&mut ram, at + 0x10, 0x8);
+    let q = stand_off(3100, [(0, 681), (0, 0), (0, -117)]);
+    put_walker_task(&mut ram, ctx, 123, true, q, [0, 0, 0]);
+    // An older stand-off whose yaw stands outside the last one's walk.
+    let old = stand_off(3082, [(1, 680), (0, 0), (1, -117)]);
+    put_walker_task(&mut ram, ctx, 97, true, old, [0, 8, 0]);
+    let pose = walker_tasks::displayed_raw_pose_unwalked(&ram, ctx, 3).expect("a pose");
+    assert_eq!(
+        pose,
+        [
+            Some(0),
+            Some(3100),
+            None,
+            Some(0),
+            Some(1024),
+            Some(2560),
+            Some(681),
+            Some(0),
+            Some(-117)
+        ]
+    );
+    // A second task that could have left the yaw names no pose.
+    let twin = stand_off(3099, [(0, 681), (0, 0), (0, -117)]);
+    put_walker_task(&mut ram, ctx, 124, true, twin, [0, 0, 0]);
+    assert_eq!(
+        walker_tasks::displayed_raw_pose_unwalked(&ram, ctx, 3),
+        None
+    );
+}
+
 /// `battle_kor_shade_strike`: the live task closes yaw `1768` on `783` by
 /// `110` (arc `985`), so it set out from `2098`; the freed task that left the
 /// yaw there chased `759` by `150` (arc `1339`) and set out from `2548`,

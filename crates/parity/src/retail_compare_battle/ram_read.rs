@@ -1548,6 +1548,23 @@ impl RetailBattle {
                     )
                 })
                 .flatten();
+            // A results frame saved inside its arming pass, before the walker
+            // ran, holds the pass before's pose: the walk back along the
+            // results table stops at none, and the display stands one walk
+            // further back on the tasks before it
+            // (`walker_tasks::displayed_raw_pose_unwalked`). The chain over
+            // an empty lag names the RAM's pose, which this replaces.
+            let unwalked = (results_passes_back(ram, ctx, DISPLAY_LAG_PASSES) == Some(0))
+                .then(|| {
+                    walker_tasks::displayed_pose_unwalked_over(
+                        ram,
+                        ctx,
+                        recent_pass_steps(ram)[1],
+                        shown,
+                    )
+                })
+                .flatten();
+            let chained = unwalked.or(chained);
             if let Some(p) = chained {
                 shown = p;
             }

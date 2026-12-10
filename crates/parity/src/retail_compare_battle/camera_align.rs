@@ -182,7 +182,9 @@ pub(super) fn tween_passes_back(action_state: u8, yaw_counter: u16, passes: u16)
 ///   (hold `3`, step `3`) holds that stand-off itself, `TR (0, 0x400,
 ///   0xA00)` under the results table's endpoint, so its live pose had not
 ///   yet walked the table: `image` `.653` walked back two passes, `.976` on
-///   the live pose.
+///   the live pose. The pass before it walked the stand-off on, and the
+///   walker tasks name that walk
+///   ([`super::walker_tasks::displayed_raw_pose_unwalked`]).
 /// - **A wipe** comes off the wiping action's own landed framing. On
 ///   `battle_jou_party_wipe_results_retail` (hold `3`, yaw `792`, results
 ///   table to `484`) the live pose had walked one pass: a yaw sweep of the

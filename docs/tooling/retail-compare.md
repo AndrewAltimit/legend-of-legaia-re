@@ -5789,6 +5789,23 @@ on both the backdrop lands and the residue left is on the bodies, which the
 walk back's camera had been covering. Grade `disassembly` for the tasks and
 the walker, `capture` for the sweeps and the film it meets.
 
+**A results table the walker has not stepped.** A win's results frame arms its
+table at the tail of its own pass (`0x8004FC80..0x8004FC90`), and a state saved
+inside that pass, before the walker ran, holds the live task's whole gap as its
+arc: the live words are where the pass before left them, so the walk back along
+the results table stops at none (`results_passes_back`) and the display stands
+one walk further back, on the task the results arm halted. That task is the
+dead one whose angles sit on the RAM's and whose moving words sit on its
+endpoints; its predecessor is the one task whose angles stand inside its walk,
+and a word the predecessor held at increment `0` stood on its endpoint
+(`walker_tasks::displayed_raw_pose_unwalked`). On
+`battle_jou_gala_finisher_results_retail` the load window's case-8 stand-off
+tasks land the yaw on `3100` and then `3101` (the counter's drift moves the
+stand-off's endpoint), the focus on `(681, -117)` and then `(679, -119)`, and
+the results table's arc is its whole `369`: the frame stands on yaw `3100` with
+that focus, `image` `.570` to `.883`. Grade `disassembly` for the tasks,
+`capture` for the still.
+
 **Each pass on its own step.** The two passes the walk-back undoes need not
 share a step. The frame driver stores a duration of `0x2D0` hsyncs or more in
 the history as the `0x2BC` clamp but takes the step off the raw duration
