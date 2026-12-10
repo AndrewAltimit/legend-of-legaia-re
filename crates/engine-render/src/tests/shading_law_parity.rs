@@ -77,7 +77,11 @@ fn affine_emulation_builds_validate() {
         assert!(src.contains("const AFFINE_EMULATION: u32 = 1u;"));
         assert!(!src.contains("@interpolate(linear) uv_affine"));
         assert_eq!(src.matches("let in = affine_inputs(in_raw);").count(), 2);
-        assert!(src.contains("const GROUND_FLAT_COLOUR: bool = true;"));
+        // The vertex stage's Adreno structure (`vs_main`): each colour stage
+        // read back into a local, the flat channel written from gated branches.
+        assert!(src.contains("let diag_after_overworld = out.prim_color;"));
+        assert!(src.contains("let diag_after_cue = out.prim_color;"));
+        assert!(src.contains("out.prim_color_flat = diag_after_cue;"));
         let module = parse_wgsl(&src);
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),

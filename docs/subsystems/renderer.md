@@ -3405,14 +3405,22 @@ rasteriser does not divide by `1/w`.
   made). On the desktop the emulated build draws the same picture to within
   a handful of pixels a frame; the desktop and browser builds compile the
   source as written.
-- **Android, the battle ground's colour:** on the same GPU every
-  interpolation of the ground grid's packet colour, screen-linear or
-  perspective, shades the grid's large triangles in dark wedges that fan to
-  the vanishing point and slide with the camera, though every corner carries
-  the one word. The clean frame there takes the ground's colour from the
-  provoking vertex (`GROUND_FLAT_COLOUR`, a flat `prim_color_flat`
-  varying); a PSX frame cues the corners one by one and keeps it
-  interpolated.
+- **Android, the Adreno vertex-stage miscompile:** on the same GPU the
+  battle ground's packet colour came out of the VRAM-mesh vertex stage
+  wrong per vertex, though every corner of the grid carries one word: dark
+  wedges fanning to the vanishing point and sliding with the camera once
+  interpolated, a black and white checkerboard of triangles when taken
+  from the provoking vertex. A diagnostic cycle drawing single values
+  through a flat varying on the ground alone (`ground_diag_mode`) placed
+  it: the colour attribute's bytes and a constant both arrived even, the
+  colour after the vertex stage's arithmetic arrived checkered, and that
+  arithmetic is the identity in the clean frame (the overworld cue and the
+  per-corner cue are both gated off the battle). Adding branches that read
+  each stage's colour back into a local and write the flat varying from
+  uniform-gated branches made every stage, and the normal frame, draw
+  correctly, so the fault is the driver's compilation of the stage, not the
+  data. `vs_main` keeps that structure on every build as the workaround;
+  the desktop compiles the same values either way.
 - Texture page (`tsb`) and CLUT base address (`cba`) stay
   `@interpolate(flat)`: they are per-primitive in retail.
 
