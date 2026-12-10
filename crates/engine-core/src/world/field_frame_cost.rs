@@ -520,6 +520,10 @@ pub struct FieldFrameFeatures {
     /// The elevation-table scans of the frame's floor samples
     /// (`World::field_floor_scan_cycles`).
     pub floor_scan_cycles: u32,
+    /// The field ripple's band emitter ran this frame (`FUN_801D7EA0`,
+    /// armed by `FUN_801D1344` while the op-`4C 4A` / `4C 4B` words are up):
+    /// [`World::field_ripple_rows`].
+    pub ripple_bands: bool,
     pub decoration_groups: u32,
     pub decoration_kinds: [u32; 12],
     /// Of [`Self::decoration_kinds`]: the primitives priced by their leaf
@@ -1422,6 +1426,7 @@ impl World {
             morph_weight_rest_vertices: morph_weights[1],
             morph_weight_deltas: morph_weights[2],
             irq_by_vblank: self.toggles.field_cost_irq_count,
+            ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             floor_scan_cycles: if self.toggles.field_cost_exact_paths {
                 self.field_floor_scan_cycles()
             } else {

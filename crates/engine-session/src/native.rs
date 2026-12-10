@@ -527,6 +527,9 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_PLACED_OUTCOMES",
             &mut toggles.field_cost_placed_outcomes,
         ),
+        // The field ripple's band emitter priced
+        // (`WorldToggles::field_cost_ripple`).
+        ("LEGAIA_FIELD_COST_RIPPLE", &mut toggles.field_cost_ripple),
         // The pager's rested calls keep a box's call cadence
         // (`WorldToggles::pager_rest_cadence`).
         ("LEGAIA_PAGER_REST_CADENCE", &mut toggles.pager_rest_cadence),

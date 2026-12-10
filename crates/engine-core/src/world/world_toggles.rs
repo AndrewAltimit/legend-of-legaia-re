@@ -640,6 +640,15 @@ pub struct WorldToggles {
     /// native session takes `LEGAIA_FIELD_COST_PLACED_OUTCOMES=1` / `=0`
     /// over the default.
     pub field_cost_placed_outcomes: bool,
+    /// Under [`Self::derived_frame_cost`], price the field ripple's band
+    /// emitter `FUN_801D7EA0` on a frame it draws (`World::field_ripple`):
+    /// `56` hblanks, which `ropeway` `P2[31]`'s frames carry from vsync `38`
+    /// on retail; priced, its frames land within `2..8` of retail's ring
+    /// where they read `50` under. Off by default: `uru` `P2[34]`'s last op
+    /// goes from `7` to `12` vsyncs early and `ropeway` `P2[31]`'s camera
+    /// rows off from `2615` to `2683`. The native session takes
+    /// `LEGAIA_FIELD_COST_RIPPLE=1` / `=0` over the default.
+    pub field_cost_ripple: bool,
     /// The dialog pager's rested calls keep a box's call cadence: a box the
     /// record opens inside the rest behind a closed box takes its first live
     /// call on the game frame the rest runs out on
@@ -1226,6 +1235,7 @@ impl WorldToggles {
             field_cost_shatter: true,
             field_cost_tint_bank: true,
             field_cost_placed_outcomes: false,
+            field_cost_ripple: false,
             pager_rest_cadence: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,

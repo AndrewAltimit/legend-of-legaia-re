@@ -228,6 +228,11 @@ const SHATTER_QUAD_CYCLES: i64 = 1625;
 /// draw, `200`).
 const PLACED_CYCLES: i64 = 1202;
 const PLACED_MESH_CYCLES: i64 = 75 + 200;
+/// The field ripple's band emitter `FUN_801D7EA0`: a fixed `224` bands of
+/// two `POLY_FT4` each, `896` linked primitives, `119574` cycles on every
+/// frame of a `ropeway` `P2[31]` retail state (`retail-exec frame-cost
+/// --funcs 801D7EA0`, vsync `60` of the cutscene film).
+const RIPPLE_BANDS_CYCLES: i64 = 119_574;
 /// The draw's morph substitution: per object, the `FUN_8001C604` call
 /// (`396` besides its copy, `rim_elm_zoom_intro_pcsx`'s four tide meshes)
 /// and the object path's own share (`son_field_door_hop`'s `56` objects on
@@ -800,6 +805,14 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // inside the tick pass.
     let tick = tick + n(f.event_cycles);
     let tick = tick + n(f.floor_scan_cycles);
+    // The field ripple's `224` bands, drawn from the overlay's player
+    // handler outside the actor and render passes.
+    let tick = tick
+        + if f.ripple_bands {
+            RIPPLE_BANDS_CYCLES
+        } else {
+            0
+        };
     // The morph-weight actors' apply pass.
     let tick = tick
         + n(f.morph_weight_actors) * MORPH_WEIGHT_ACTOR_CYCLES
