@@ -1041,6 +1041,39 @@ pub const FLAG_PCSX_DITHER: u32 = 0x400;
 /// `flags` bit for the console's dither table (offsets `-4..3`): a
 /// [`FLAG_GOURAUD`] quad's opaque write takes it.
 pub const FLAG_CONSOLE_DITHER: u32 = 0x800;
+/// `flags` bit on a quad linked at or nearer than a draw-mode packet that
+/// lowered the dither bit part of the way down the table
+/// ([`DitherCut`]): neither dither table reaches it, whatever PSX mode's rule
+/// stamps ([`stamp_rule_flags`]).
+pub const FLAG_UNDITHERED: u32 = 0x1000;
+
+/// The nearest-drawn stretch of a frame's ordering table that a draw-mode
+/// packet with the dither bit down leaves undithered: every entry from `0`
+/// through `through`. Such a packet links at the head of its entry, so the
+/// entry's own primitives draw after it, and nothing nearer sets the bit
+/// again. A frame with none passes `None` to the builders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DitherCut {
+    /// The farthest entry drawn undithered.
+    pub through: u32,
+}
+
+impl DitherCut {
+    /// Whether a primitive linked at entry `ot` draws undithered.
+    pub fn covers(cut: Option<Self>, ot: u32) -> bool {
+        cut.is_some_and(|c| ot <= c.through)
+    }
+}
+
+/// `rule` (a [`psx_rule_flags`] word) as it stands on one vertex: without
+/// either dither bit on a [`FLAG_UNDITHERED`] quad.
+pub fn stamp_rule_flags(flags: u32, rule: u32) -> u32 {
+    if flags & FLAG_UNDITHERED != 0 {
+        flags | (rule & !(FLAG_CONSOLE_DITHER | FLAG_PCSX_DITHER))
+    } else {
+        flags | rule
+    }
+}
 
 /// The semi-transparency rule PSX mode runs, as a host knows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1138,7 +1171,7 @@ impl OverlayGeometry {
             );
             for v in out.chunks_exact_mut(stride) {
                 let f = &mut v[off..off + 4];
-                let word = u32::from_ne_bytes([f[0], f[1], f[2], f[3]]) | bits;
+                let word = stamp_rule_flags(u32::from_ne_bytes([f[0], f[1], f[2], f[3]]), bits);
                 f.copy_from_slice(&word.to_ne_bytes());
             }
         }
@@ -1177,8 +1210,23 @@ pub fn build_geometry_widened(
     surf_h: u32,
     widen: f32,
 ) -> OverlayGeometry {
+    build_geometry_widened_cut(prims, surf_w, surf_h, widen, None)
+}
+
+/// [`build_geometry_widened`] for a frame whose table lowers the dither bit
+/// part of the way down ([`DitherCut`]): the quads it covers carry
+/// [`FLAG_UNDITHERED`].
+pub fn build_geometry_widened_cut(
+    prims: &[ScreenPrim],
+    surf_w: u32,
+    surf_h: u32,
+    widen: f32,
+    cut: Option<DitherCut>,
+) -> OverlayGeometry {
     if widen <= 1.0 {
-        return build_geometry(prims, surf_w, surf_h);
+        let mut geo = build_geometry_in_order(prims, &order_primitives(prims), surf_w, surf_h, cut);
+        batch_runs(&mut geo);
+        return geo;
     }
     // A backdrop that repeats across the display (the cast wash's scanline
     // strips) continues its pattern into the margins.
@@ -1191,7 +1239,7 @@ pub fn build_geometry_widened(
     };
     // One ordering-table walk serves the build and the widening.
     let order = order_primitives(prims);
-    let mut geo = build_geometry_in_order(prims, &order, surf_w, surf_h);
+    let mut geo = build_geometry_in_order(prims, &order, surf_w, surf_h, cut);
     let span = surf_w as i32;
     for (k, &pi) in order.iter().enumerate() {
         widen_quad(&mut geo.vertices[k * 4..], &prims[pi], span, widen);
@@ -1228,6 +1276,19 @@ pub fn append_geometry_each(
     surf_w: u32,
     surf_h: u32,
     widen: f32,
+    each: impl FnMut(usize, std::ops::Range<usize>),
+) {
+    append_geometry_each_cut(geo, prims, surf_w, surf_h, widen, None, each);
+}
+
+/// [`append_geometry_each`] under a [`DitherCut`] ([`build_geometry_widened_cut`]).
+pub fn append_geometry_each_cut(
+    geo: &mut OverlayGeometry,
+    prims: &[ScreenPrim],
+    surf_w: u32,
+    surf_h: u32,
+    widen: f32,
+    cut: Option<DitherCut>,
     mut each: impl FnMut(usize, std::ops::Range<usize>),
 ) {
     let (sw, sh) = (surf_w.max(1) as f32, surf_h.max(1) as f32);
@@ -1243,7 +1304,7 @@ pub fn append_geometry_each(
                 .is_empty()
         {
             // A wash strip grows margin strips of its own: the full build.
-            let tail = build_geometry_widened(one, surf_w, surf_h, widen);
+            let tail = build_geometry_widened_cut(one, surf_w, surf_h, widen, cut);
             let (vbase, ibase) = (geo.vertices.len() as u32, geo.indices.len() as u32);
             geo.vertices.extend(tail.vertices);
             geo.indices.extend(tail.indices.iter().map(|i| i + vbase));
@@ -1253,7 +1314,7 @@ pub fn append_geometry_each(
             }));
         } else {
             let (vstart, run_start) = (geo.vertices.len(), geo.indices.len() as u32);
-            push_prim(&mut geo.vertices, &mut geo.indices, p, sw, sh);
+            push_prim(&mut geo.vertices, &mut geo.indices, p, sw, sh, cut);
             if widen > 1.0 {
                 widen_quad(&mut geo.vertices[vstart..], p, surf_w as i32, widen);
             }
@@ -1414,7 +1475,7 @@ pub(crate) fn build_geometry_ordered(
     surf_w: u32,
     surf_h: u32,
 ) -> OverlayGeometry {
-    build_geometry_in_order(prims, &order_primitives(prims), surf_w, surf_h)
+    build_geometry_in_order(prims, &order_primitives(prims), surf_w, surf_h, None)
 }
 
 /// Push one primitive's quad onto `verts` / `idx` (the build's per-primitive
@@ -1425,7 +1486,9 @@ fn push_prim(
     prim: &ScreenPrim,
     sw: f32,
     sh: f32,
+    cut: Option<DitherCut>,
 ) {
+    let from = verts.len();
     match prim {
         ScreenPrim::Textured(q) => push_quad(
             verts,
@@ -1483,6 +1546,11 @@ fn push_prim(
             )
         }
     }
+    if DitherCut::covers(cut, prim.ot_index()) {
+        for v in &mut verts[from..] {
+            v.flags |= FLAG_UNDITHERED;
+        }
+    }
 }
 
 /// [`build_geometry_ordered`] over an [`order_primitives`] order the caller
@@ -1492,6 +1560,7 @@ fn build_geometry_in_order(
     order: &[usize],
     surf_w: u32,
     surf_h: u32,
+    cut: Option<DitherCut>,
 ) -> OverlayGeometry {
     let sw = surf_w.max(1) as f32;
     let sh = surf_h.max(1) as f32;
@@ -1503,7 +1572,7 @@ fn build_geometry_in_order(
     for &pi in order {
         let class = prims[pi].blend_class();
         let run_start = idx.len() as u32;
-        push_prim(&mut verts, &mut idx, &prims[pi], sw, sh);
+        push_prim(&mut verts, &mut idx, &prims[pi], sw, sh, cut);
         let added = idx.len() as u32 - run_start;
         match runs.last_mut() {
             Some(last) if last.class == class => last.index_count += added,
@@ -2323,6 +2392,77 @@ mod tests {
         q.semi_transparent = true;
         let geo = build_geometry(&[ScreenPrim::Flat(q)], 320, 240);
         assert!(geo.vertices.iter().all(|v| v.flags == FLAG_GOURAUD));
+    }
+
+    /// A dither cut marks the quads linked at or nearer than its entry, and
+    /// the stamped rule leaves either dither table off them: PROT 0948's beam
+    /// bodies at `0x400` and its heads at `2` both fall under the cut its
+    /// draw-mode packet at `0x400` makes, a quad farther in the table does not.
+    #[test]
+    fn a_dither_cut_undithers_the_entries_nearer_than_its_packet() {
+        let g = [[200, 40, 0, 255]; 4];
+        let at = |ot| {
+            ScreenPrim::Flat(FlatQuad {
+                xy: [(0, 0), (8, 0), (0, 8), (8, 8)],
+                color: [0; 4],
+                gouraud: Some(g),
+                semi_transparent: true,
+                abr_mode: 1,
+                ot_index: ot,
+                depth: None,
+            })
+        };
+        let cut = Some(DitherCut { through: 0x400 });
+        let prims = [at(0x401), at(0x400), at(2)];
+        let geo = build_geometry_widened_cut(&prims, 320, 240, 1.0, cut);
+        let marked: Vec<bool> = geo
+            .vertices
+            .chunks(4)
+            .map(|q| q.iter().all(|v| v.flags & FLAG_UNDITHERED != 0))
+            .collect();
+        assert_eq!(marked, [false, true, true], "farthest first");
+        let plain = build_geometry_widened(&prims, 320, 240, 1.0);
+        assert!(
+            plain
+                .vertices
+                .iter()
+                .all(|v| v.flags & FLAG_UNDITHERED == 0)
+        );
+        for rule in [PsxScreenRule::Gpu, PsxScreenRule::PcsxRedux] {
+            let bits = psx_rule_flags(rule, true);
+            let far = stamp_rule_flags(FLAG_GOURAUD, bits);
+            let near = stamp_rule_flags(FLAG_GOURAUD | FLAG_UNDITHERED, bits);
+            assert_ne!(far & (FLAG_CONSOLE_DITHER | FLAG_PCSX_DITHER), 0);
+            assert_eq!(near & (FLAG_CONSOLE_DITHER | FLAG_PCSX_DITHER), 0);
+            assert_eq!(
+                near & FLAG_PSX_BLEND,
+                FLAG_PSX_BLEND,
+                "the blend rule stays"
+            );
+            assert!(!dithers_opaque_write(near));
+        }
+        // The page's byte stream stamps the rule the same way.
+        let bytes = geo.vertex_bytes_with_flags(psx_rule_flags(PsxScreenRule::Gpu, true));
+        let off = SCREEN_VERTEX_OFF_FLAGS as usize;
+        let dithered: Vec<bool> = bytes
+            .as_chunks::<{ SCREEN_VERTEX_STRIDE as usize * 4 }>()
+            .0
+            .iter()
+            .map(|q| {
+                let f = u32::from_ne_bytes([q[off], q[off + 1], q[off + 2], q[off + 3]]);
+                f & FLAG_CONSOLE_DITHER != 0
+            })
+            .collect();
+        assert_eq!(dithered, [true, false, false]);
+        let mut each = OverlayGeometry::default();
+        append_geometry_each_cut(&mut each, &prims, 320, 240, 1.0, cut, |_, _| {});
+        assert_eq!(
+            each.vertices
+                .iter()
+                .filter(|v| v.flags & FLAG_UNDITHERED != 0)
+                .count(),
+            8
+        );
     }
 
     /// The rule bits each host stamps: the dither table only with the draw

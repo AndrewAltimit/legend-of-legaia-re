@@ -490,6 +490,18 @@ impl World {
                                         line,
                                     );
                                 panel.substitutions = host.world.dialog_substitutions(&tl.bytecode);
+                                // The VM runs the ops between the press and
+                                // the lines before the runner parks on them:
+                                // a `4C E0` there formats the card's box.
+                                // `noaru` `P2[31]`'s "Songi: Arrgghh!" card
+                                // (`4C E0 00`, the instant-page latch) loads
+                                // whole and waits its `120` from the next
+                                // frame, pager states `2` then `0x19`.
+                                let mut at = pc + 5;
+                                while at + 3 <= line && tl.bytecode[at..at + 2] == [0x4C, 0xE0] {
+                                    host.world.write_dialog_window_format(tl.bytecode[at + 2]);
+                                    at += 3;
+                                }
                                 host.world.apply_dialog_window_format(&mut panel);
                                 tl.card_pager = Some((panel, auto, site_end));
                                 tl.pc = line;

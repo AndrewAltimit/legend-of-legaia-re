@@ -16,6 +16,9 @@ const CAPTURE_FINALIZE_STATE: u8 = 0x71;
 const DONE_CLEANUP_STATE: u8 = 0x50;
 /// Action state `0x51`, the HP-bar settle.
 const DONE_SETTLE_STATE: u8 = 0x51;
+/// Action state `0x36`, the summon band's return: the stager's pass that lets
+/// go there is the module's last.
+const SUMMON_RETURN_STATE: u8 = 0x36;
 
 impl World {
     /// The battle frame the current tick falls in
@@ -214,17 +217,24 @@ impl World {
             ActionState::from_byte(state),
             Some(ActionState::SummonVerifyAlive | ActionState::SummonDone)
         );
+        let console_clock = self.toggles.battle_console_frame_cost
+            && self.toggles.battle_cd_timing != CdTiming::PcsxRedux;
+        // On the console clock the opening's census holds Mednafen's frames:
+        // the interpreter's run of the flash reads Mednafen's CPU word to a
+        // few hblanks, and the census's counts under it are retail's dispatcher
+        // counts once the state's place in `0x34` is read off the caster's
+        // clip (`WorldToggles::battle_summon_opening_census`).
+        let opening = state == ActionState::SummonFadeIn.as_byte()
+            || state == ActionState::SummonActorFreeze.as_byte();
+        let opening_priced = opening && console_clock && self.toggles.battle_summon_opening_census;
         let table_kept = (arm_step.is_some()
             && (!window_source
                 || state == ActionState::SummonSustain.as_byte()
                 || state == ActionState::SummonReturn.as_byte()))
-            || (!window_source && (summon_band || summon_tail))
-            || state == ActionState::SummonFadeIn.as_byte()
-            || state == ActionState::SummonActorFreeze.as_byte();
+            || (!window_source && (summon_band || summon_tail) && !opening_priced)
+            || (opening && !opening_priced);
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
-        let console_clock = self.toggles.battle_console_frame_cost
-            && self.toggles.battle_cd_timing != CdTiming::PcsxRedux;
         let mut diag = None;
         let mut grounded_diag = None;
         let mut leaf_terms = (-1i16, 0u16, 0i16);
@@ -447,6 +457,16 @@ impl World {
                         let line = cc::rescale(priced.1, &units, &gw);
                         match grounded {
                             Some(_) => (cc::frame_hblanks(&units, &gw), line),
+                            // The twin itself, its extra cycles left to the
+                            // caller as the rescale leaves them
+                            // (`WorldToggles::battle_console_twin_cost`).
+                            None if self.toggles.battle_console_twin_cost => {
+                                let gw = legaia_engine_battle_loop::grounded_cost::GroundedWorld {
+                                    extra_cycles: 0,
+                                    ..gw
+                                };
+                                (cc::frame_hblanks(&units, &gw), line)
+                            }
                             None => (cc::rescale(priced.0, &units, &gw), line),
                         }
                     }
@@ -2857,6 +2877,25 @@ impl World {
                     self.drift_rest_of_pass(delta - 1 - i);
                     self.nudge_rest_of_pass(delta - 1 - i);
                     self.repeat_module_seat_moves(phase, delta - 1 - i);
+                } else if !live
+                    && matches!(
+                        self.battle_ctx.action_state,
+                        legaia_engine_battle_vm::battle_cam_script::CAPTURE_MODULE_STATE
+                            | SUMMON_RETURN_STATE
+                    )
+                {
+                    // The same for the pass whose last gate returns `0`: its
+                    // drift sits ahead of the gate, so retail's one call
+                    // spends the whole `k * delta` there too. Glare's arm 3
+                    // pulls TR z `-8` a vsync (`0x801F71B4`) and the
+                    // recording reads `2032` on the pass that leaves `0x70`,
+                    // where the port's one finishing tick stopped at `2048`;
+                    // Iota's last arm reads `1620` on the pass that leaves
+                    // `0x36` against the port's `1612`. The stager also lets
+                    // go in the sustain `0x35`, where the module runs on in
+                    // `0x36` and the pass is no finish.
+                    self.drift_rest_of_pass(delta - 1 - i);
+                    self.nudge_rest_of_pass(delta - 1 - i);
                 }
                 break;
             }
@@ -4382,6 +4421,41 @@ mod tests {
         }
     }
 
+    /// The summon opening's census opt-in prices `0x33` / `0x34` on the
+    /// census on the console clock alone: PCSX-Redux's timing keeps the
+    /// band's row, and the rest of the band keeps it on either.
+    #[test]
+    fn the_summon_opening_census_prices_the_opening_on_the_console_clock() {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        let work = |state: u8, timing: CdTiming, on: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.party.party_count = 3;
+            w.battle_ctx.action_state = state;
+            w.toggles.battle_cd_timing = timing;
+            w.toggles.battle_summon_opening_census = on;
+            w.note_linked_polys(3000);
+            w.push_frame_cost(None);
+            w.battle.frame_work
+        };
+        for state in [0x33u8, 0x34] {
+            assert_ne!(
+                work(state, CdTiming::Mednafen, true),
+                work(state, CdTiming::Mednafen, false),
+                "{state:#x}"
+            );
+            assert_eq!(
+                work(state, CdTiming::PcsxRedux, true),
+                work(state, CdTiming::PcsxRedux, false),
+                "{state:#x}"
+            );
+        }
+        assert_eq!(
+            work(0x35, CdTiming::Mednafen, true),
+            work(0x35, CdTiming::Mednafen, false)
+        );
+    }
+
     /// A capture-band module's line loads a priced frame at its work over the
     /// polls' share, and an arm's table step stands in for nothing: Kiss of
     /// Death's arm 4 links some `3600` polygons (work `665` on retail's trace,
@@ -4516,6 +4590,58 @@ mod tests {
         assert_eq!(
             price(CdTiming::Mednafen, true, None, true),
             mednafen_poll_cost(own)
+        );
+    }
+
+    /// The console twin prices a census frame on the grounded table's console
+    /// clock alone, and only on a console's or Mednafen's timing: the fitted
+    /// price's level is left behind, PCSX-Redux's timing does not read it.
+    #[test]
+    fn the_console_twin_prices_the_console_table_itself() {
+        use legaia_engine_battle_loop::console_cost as cc;
+        use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
+        use legaia_engine_battle_loop::grounded_cost::GroundedWorld;
+        use legaia_engine_cast::cast_module_frame_step::CdTiming;
+        let price = |timing: CdTiming, twin: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.toggles.battle_cd_timing = timing;
+            w.toggles.battle_console_twin_cost = twin;
+            w.party.party_count = 3;
+            w.battle_ctx.action_state = 0x1E;
+            let mut leaves = [[0; 3]; 10];
+            leaves[6] = [900, 0, 700];
+            leaves[8] = [600, 0, 0];
+            w.note_linked_polys(2600);
+            w.note_derived_units(DerivedUnits {
+                prims: PrimTally {
+                    tris_linked: 900,
+                    tris_culled: 700,
+                    quads_linked: 600,
+                    leaves,
+                    path_cycles: 480_000,
+                    groups: 130,
+                    ..Default::default()
+                },
+                objects: 70,
+                bodies: 4,
+                grid_cells: Some(117),
+                ..Default::default()
+            });
+            w.push_frame_cost(None);
+            let gw = w.battle.grounded_diag.map(|(_, _, gw)| GroundedWorld {
+                extra_cycles: 0,
+                ..gw
+            });
+            (w.battle.push_diag.0, gw, w.battle.derived_units)
+        };
+        let (rescaled, _, _) = price(CdTiming::Mednafen, false);
+        let (twin, gw, units) = price(CdTiming::Mednafen, true);
+        assert_eq!(twin, cc::frame_hblanks(&units.unwrap(), &gw.unwrap()));
+        assert_ne!(twin, rescaled);
+        assert_eq!(
+            price(CdTiming::PcsxRedux, true).0,
+            price(CdTiming::PcsxRedux, false).0
         );
     }
 

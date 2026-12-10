@@ -194,6 +194,28 @@ pub struct WorldToggles {
     /// PCSX-Redux's two cycles an instruction make. PCSX-Redux's timing never
     /// reads it. `LEGAIA_BATTLE_CONSOLE_FRAME_COST=0` on a native session.
     pub battle_console_frame_cost: bool,
+    /// Opt-in: on the console clock ([`Self::battle_console_frame_cost`]), a
+    /// census-priced frame takes the grounded table's console twin
+    /// (`console_cost::frame_hblanks`) as its whole price, where the default
+    /// keeps the pricing in force's level and takes the twin's ratio of the
+    /// two clocks (`console_cost::rescale`). The fitted price's error on a
+    /// fight is a PCSX-Redux fit's, and the rescale carries it onto the
+    /// console: on the Rage string the fitted price sits `6` to `22` hblanks
+    /// over the twin, which reads Mednafen's own CPU word to about two.
+    /// Untouched by [`Self::battle_grounded_frame_cost`], which prices
+    /// PCSX-Redux's timing as well. `LEGAIA_BATTLE_CONSOLE_TWIN=1` on a
+    /// native session.
+    pub battle_console_twin_cost: bool,
+    /// On by default: on the console clock ([`Self::battle_console_frame_cost`]),
+    /// the summon's opening states `0x33` / `0x34` are priced on the census
+    /// like an ordinary frame, in place of the band's measured full-party row
+    /// (`460` / `462` on every pass). Against the four Mednafen summon
+    /// recordings it lifts the step agreement through `0x33..0x35` on Nighto,
+    /// Swordie and Theeder and leaves Orb's, and the default ladder seed keeps
+    /// every milestone. On PCSX-Redux's timing the census read those states a
+    /// step over retail's ring, so that timing keeps the row either way.
+    /// `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` lowers it on a native session.
+    pub battle_summon_opening_census: bool,
     /// The GPU's wait over the battle bodies priced on the packets retail's
     /// leaves link, at their GTE corners (the census's linked set,
     /// `SceneHost::battle_body_packets`), in place of the host's drawn body
@@ -587,6 +609,48 @@ pub struct WorldToggles {
     /// burst. On by default; the native session takes
     /// `LEGAIA_FIELD_COST_CLONES=0` / `=1` over the default.
     pub field_cost_clones: bool,
+    /// Under [`Self::derived_frame_cost`], price a placement model whose
+    /// `+0x7A` is raised (field-VM `43 07`) through the shatter renderer
+    /// `FUN_80029888` / `FUN_80029DD8` (`FUN_8001B964` at `0x8001BD70`)
+    /// rather than the dispatcher: about five times a plain draw's work.
+    /// `noaru` `P2[31]`'s tree body costs `325200` cycles a frame while it
+    /// breaks up, and a voiced line's CD polls stretch that frame past its
+    /// fifth vsync. On by default; the native session takes
+    /// `LEGAIA_FIELD_COST_SHATTER=0` / `=1` over the default.
+    pub field_cost_shatter: bool,
+    /// Under [`Self::derived_frame_cost`], price a model whose draw tint's
+    /// blend `+0x78` is non-zero (op `4C 81`) on the depth-cued leaves: the
+    /// dispatcher `FUN_80043390` takes that handler set whenever its `a2`
+    /// (the actor's `+0x78`) is non-zero, not only for a colour word with a
+    /// mode byte. `bubu2` `P2[2]`'s tinted party and bodies cost `198..244`
+    /// cycles a gouraud primitive there against the opaque leaves'
+    /// `104..125`. On by default; the native session takes
+    /// `LEGAIA_FIELD_COST_TINT_BANK=0` / `=1` over the default.
+    pub field_cost_tint_bank: bool,
+    /// Under [`Self::derived_frame_cost`] and [`Self::field_cost_prim_outcomes`],
+    /// price a placed object's primitives by what their leaf does with them
+    /// under the frame's camera, as the decoration's are, instead of at the
+    /// kind's pooled mix: the case-5 draw composes the record's angles
+    /// through `FUN_80026988` as the decoration pass does, and a cull radius
+    /// takes the same off-screen-tested depth-cued leaves. The opening's
+    /// `town01` links `275` of its `513` kind-`17` placed quads on its first
+    /// frame (`316` cycles each) where the pool prices `188`, and its actor
+    /// pass reads `274` hblanks against retail's `289` (`257` pooled). Off
+    /// by default: it moves `bubu2` `P2[2]` onto retail's step `3` where the
+    /// pool ran `2`, and the lag that step had been hiding sends the record
+    /// past an actor-flag window (`AD 17 08` at `+0x080D`) a loop late. The
+    /// native session takes `LEGAIA_FIELD_COST_PLACED_OUTCOMES=1` / `=0`
+    /// over the default.
+    pub field_cost_placed_outcomes: bool,
+    /// Under [`Self::derived_frame_cost`], price the field ripple's band
+    /// emitter `FUN_801D7EA0` on a frame it draws (`World::field_ripple`):
+    /// `56` hblanks, which `ropeway` `P2[31]`'s frames carry from vsync `38`
+    /// on retail; priced, its frames land within `2..8` of retail's ring
+    /// where they read `50` under. Off by default: `uru` `P2[34]`'s last op
+    /// goes from `7` to `12` vsyncs early and `ropeway` `P2[31]`'s camera
+    /// rows off from `2615` to `2683`. The native session takes
+    /// `LEGAIA_FIELD_COST_RIPPLE=1` / `=0` over the default.
+    pub field_cost_ripple: bool,
     /// The dialog pager's rested calls keep a box's call cadence: a box the
     /// record opens inside the rest behind a closed box takes its first live
     /// call on the game frame the rest runs out on
@@ -1124,6 +1188,8 @@ impl WorldToggles {
             battle_walker_census_frame: false,
             battle_burst_spawn_order: true,
             battle_console_frame_cost: true,
+            battle_console_twin_cost: false,
+            battle_summon_opening_census: true,
             battle_gpu_census_bodies: true,
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
@@ -1168,6 +1234,10 @@ impl WorldToggles {
             field_cost_hud: true,
             field_cost_box: false,
             field_cost_clones: true,
+            field_cost_shatter: true,
+            field_cost_tint_bank: true,
+            field_cost_placed_outcomes: false,
+            field_cost_ripple: false,
             pager_rest_cadence: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,

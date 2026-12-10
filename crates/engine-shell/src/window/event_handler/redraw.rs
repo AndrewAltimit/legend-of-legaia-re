@@ -324,8 +324,16 @@ impl PlayWindowApp {
         // tick / pose / drawlist / acquire / uniforms / encode / submit /
         // present.
         if self.draw_pipeline_loading() {
+            // A press made on the loading screen belongs to no screen: drop
+            // it, so mashing Start there cannot skip the first menus.
+            self.drop_loading_input();
+            self.loading_shown = true;
+            crate::launcher::announce_window_up(self.from_launcher);
             self.win.request_redraw();
             return;
+        }
+        if std::mem::take(&mut self.loading_shown) {
+            self.quiet_input();
         }
         legaia_engine_render::profile::begin_frame();
         self.run_frame_ticks();
@@ -349,6 +357,7 @@ impl PlayWindowApp {
             self.render_scene_frame(prep, &mut battle_intro, view_cells, cutscene_cam);
             static FIRST: std::sync::Once = std::sync::Once::new();
             FIRST.call_once(|| legaia_engine_render::profile::startup("game: first frame"));
+            crate::launcher::announce_window_up(self.from_launcher);
         }
         // The transition emitter was taken out of `self` for the render
         // borrow; put it back so its working set survives to the next frame.
@@ -379,15 +388,32 @@ impl PlayWindowApp {
     ///
     /// [`Renderer::new`]: legaia_engine_render::Renderer::new
     /// [`PipelineTier::Ui`]: legaia_engine_render::PipelineTier::Ui
+    /// Drop presses for [`QUIET_INPUT`] from now (not on a scripted run,
+    /// whose presses are the script).
+    pub(in crate::window) fn quiet_input(&mut self) {
+        if !self.scripted_run() {
+            self.input_quiet_until = Some(std::time::Instant::now() + QUIET_INPUT);
+        }
+    }
+
+    /// Forget every press taken while the loading screen is up (keys,
+    /// controllers, touch). A controller button still held when it ends
+    /// stays swallowed until released, so it cannot land as a fresh press.
+    pub(in crate::window) fn drop_loading_input(&mut self) {
+        self.pad = 0;
+        self.gamepad_held = 0;
+        if let Some(gp) = self.gamepad.as_mut() {
+            let _ = gp.poll();
+            gp.swallow_held();
+        }
+        self.pad_taps.clear();
+    }
+
     fn draw_pipeline_loading(&mut self) -> bool {
-        use legaia_engine_render::PipelineTier;
         if self.pipelines_ready || self.scripted_run() {
             return false;
         }
-        let tier = match self.boot_ui {
-            BootUiState::FrontEnd(_) | BootUiState::Continue(_) => PipelineTier::Ui,
-            _ => PipelineTier::Scene,
-        };
+        let tier = loading_tier(&self.boot_ui);
         let Some(((built, total), (all, all_total))) = self
             .win
             .renderer
@@ -409,10 +435,17 @@ impl PlayWindowApp {
         }
         // The time spent here is not play time.
         let _ = self.win.advance_tick(100);
-        let (Some(r), Some(atlas)) = (self.win.renderer.as_ref(), self.font_atlas.as_ref()) else {
+        let Some(r) = self.win.renderer.as_ref() else {
             return false;
         };
-        draw_loading_frame(r, atlas, &self.font, built, total);
+        let Some((atlas, dark)) = loading_atlas(
+            self.chrome_dark,
+            self.font_atlas.as_ref(),
+            self.chrome_atlas.as_ref(),
+        ) else {
+            return false;
+        };
+        draw_loading_frame(r, atlas, dark, &self.font, built, total);
         true
     }
 
@@ -1006,27 +1039,84 @@ pub(super) fn tick_menu_runtime_session(
     menu.step_field_session(world, pressed_edge)
 }
 
-/// One loading-screen frame: "Loading", stepping dots and `built`/`total`
-/// centred on the frame in white, drawn through the text pipeline alone.
+/// The pipelines a frame on `boot_ui` waits for: the 2D tier on the front
+/// end's screens, every pipeline elsewhere. The scene upload's loading frame
+/// (`upload_assets`) counts the same tier, so the bar never
+/// jumps between two totals.
+/// How long presses are dropped after the loading screen ends and after
+/// the New Game rules screen opens.
+pub(in crate::window) const QUIET_INPUT: std::time::Duration = std::time::Duration::from_secs(1);
+
+pub(in crate::window) fn loading_tier(boot_ui: &BootUiState) -> legaia_engine_render::PipelineTier {
+    use legaia_engine_render::PipelineTier;
+    match boot_ui {
+        BootUiState::FrontEnd(_) | BootUiState::Continue(_) => PipelineTier::Ui,
+        _ => PipelineTier::Scene,
+    }
+}
+
+/// The atlas and palette the loading screen draws in: the chrome's (*Menu
+/// colours*, resolved as the window opened), so it matches the launcher that
+/// started it. The light palette letters from the shadow-free chrome atlas;
+/// until that is up, the dark palette and the game's own atlas.
+pub(in crate::window) fn loading_atlas<'a>(
+    chrome_dark: bool,
+    font_atlas: Option<&'a legaia_engine_render::UploadedFontAtlas>,
+    chrome_atlas: Option<&'a legaia_engine_render::UploadedFontAtlas>,
+) -> Option<(&'a legaia_engine_render::UploadedFontAtlas, bool)> {
+    match (chrome_dark, chrome_atlas) {
+        (false, Some(a)) => Some((a, false)),
+        _ => font_atlas.map(|a| (a, true)),
+    }
+}
+
+/// One loading-screen frame, in the launcher's palette (`dark` or light) so
+/// the press of *Play* hands from one window to the next without a change of
+/// look: the palette's ground, "Loading" with stepping dots in its gold, and under it a
+/// bar filling as `built` of `total` pipelines are ready. Drawn through the
+/// text pipeline alone (the font atlas's solid texel paints the ground and
+/// the bar).
 pub(in crate::window) fn draw_loading_frame(
     r: &legaia_engine_render::Renderer,
     atlas: &legaia_engine_render::UploadedFontAtlas,
+    dark: bool,
     font: &legaia_font::Font,
     built: usize,
     total: usize,
 ) {
+    let palette = legaia_app_theme::palette(dark);
     // Dots rather than a turning bar: `|` is the dialog font's line break.
     static SHOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     let shown = SHOWN.get_or_init(std::time::Instant::now);
     let dots = ".".repeat((shown.elapsed().as_millis() / 300) as usize % 4);
-    let text = format!("Loading{dots:<3}  {built}/{total}");
+    // The dots pad to a fixed width, so the word holds still as they step.
+    let text = format!("Loading{dots:<3}");
     let layout = font.layout_ascii(&text);
+    let width = font.layout_ascii("Loading...").advance_x as i32;
     let (w, h) = r.overlay_size();
-    let k = (h / 240).max(1) as i32;
-    let x = (w as i32 - layout.advance_x as i32 * k) / 2;
-    let y = (h as i32 - layout.advance_y as i32 * k) / 2;
-    let draws: Vec<_> =
-        legaia_engine_ui::text_draws_for(&layout, (0, 0), legaia_engine_ui::MENU_TEXT_WHITE)
+    // The launcher letters its 360-row stage at twice its step: the same
+    // size here, so "Loading" reads as the next line of "Starting the game".
+    let k = (h / 180).max(1) as i32;
+    let x = (w as i32 - width * k) / 2;
+    let y = (h as i32 - layout.advance_y as i32 * k) / 2 - 6 * k;
+    let mut draws = Vec::new();
+    if let Some(solid) = legaia_engine_ui::font_solid_src(font) {
+        let rect = |x: i32, y: i32, rw: i32, rh: i32, c: legaia_app_theme::Rgb| {
+            legaia_engine_ui::TextDraw {
+                dst: (x, y, rw.max(0) as u32, rh.max(0) as u32),
+                src: solid,
+                color: c.to_f32(),
+            }
+        };
+        draws.push(rect(0, 0, w as i32, h as i32, palette.ground));
+        let (bw, bh) = (100 * k, 2 * k);
+        let (bx, by) = ((w as i32 - bw) / 2, y + (layout.advance_y as i32 + 8) * k);
+        draws.push(rect(bx, by, bw, bh, palette.card));
+        let done = (bw as usize * built.min(total)) / total.max(1);
+        draws.push(rect(bx, by, done as i32, bh, palette.accent));
+    }
+    draws.extend(
+        legaia_engine_ui::text_draws_for(&layout, (0, 0), palette.accent.to_f32())
             .into_iter()
             .map(|d| legaia_engine_ui::TextDraw {
                 dst: (
@@ -1036,8 +1126,8 @@ pub(in crate::window) fn draw_loading_frame(
                     d.dst.3 * k as u32,
                 ),
                 ..d
-            })
-            .collect();
+            }),
+    );
     let overlay = legaia_engine_render::TextOverlay {
         atlas,
         draws: &draws,

@@ -633,6 +633,15 @@ impl PlayWindowApp {
         // node DPCS far-colour pull staged as a view-depth IR0 ramp; every
         // other frame stages the identity on all three.
         r.set_draw_dither(self.session.host.world.frame_dither());
+        // A draw-mode packet part of the way down a battle frame's table
+        // (`World::battle_dither_cut`): the overlay compares entries, the
+        // mesh passes the stretch's far edge as a link depth.
+        r.set_dither_cut(self.session.host.world.battle_dither_cut().map(|through| {
+            (
+                through,
+                legaia_engine_screens::battle_fx::battle_link_depth(through + 1),
+            )
+        }));
         let grade = self.session.host.world.frame_grade();
         r.set_color_grade(grade.gold, grade.strength);
         r.set_palette_grade([1.0; 3], grade.palette_collapse);

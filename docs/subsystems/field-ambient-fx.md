@@ -754,7 +754,10 @@ vision spot and pages four lines, each behind a morph of placement `42`
 (channel `0x40`): `CB 40 05 01 ..` arms five lanes, `B1 40 0C` raises the gate,
 `AC 40 0C` / `AB 40 0A` / `AC 40 0D` drop recycle and raise HOLD, and
 `AC 40 0B` / `AD 40 0B` waits for ADVANCE, which `FUN_80020740` raises when the
-last lane peaks under HOLD (`0x80020948..0x80020960`). Then it seats the player
+last lane peaks under HOLD (`0x80020948..0x80020960`). The same raise runs
+ahead of the lane loop on every tick, with no lane-count test: a finishing
+envelope whose lane 0 reads `0` raises ADVANCE, so one armed with no lanes
+raises it on its first tick (`0x8002081C..0x80020874`). Then it seats the player
 back at the bookcase (`A3 F8 A2 DD`) and hands the shot back. `jagaroom` `P1[8]`
 (placed object `0x12`) and `station` `P1[8]` (object `0x06`) are the same shape
 on a placed object. The talk runner steps these ops on the target's own channel

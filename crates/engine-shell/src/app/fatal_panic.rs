@@ -31,6 +31,9 @@ pub(crate) fn install() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         default(info);
+        // A launcher-started desktop game leaves the place it was at, which
+        // the launcher offers to continue (`launcher::write_crash_copy`).
+        crate::launcher::write_crash_copy();
         if is_fatal(std::thread::current().name()) {
             eprintln!("Error: a game thread panicked; the game stops so the crash is reported");
             std::process::abort();
@@ -57,6 +60,9 @@ mod tests {
             return;
         }
         install();
+        if std::env::var_os("LEGAIA_FATAL_PANIC_COPY").is_some() {
+            crate::launcher::publish_crash_copy(Some(b"the game as it stood".to_vec()));
+        }
         std::thread::Builder::new()
             .name("audio".into())
             .spawn(|| panic!("mixer index out of range"))
@@ -85,5 +91,31 @@ mod tests {
         assert_eq!(out.status.signal(), Some(6), "{out:?}");
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(err.contains("mixer index out of range"), "{err}");
+    }
+
+    /// A crash of a launcher-started game leaves the copy it held, in the
+    /// directory it runs in, for the launcher to offer.
+    #[cfg(unix)]
+    #[test]
+    fn a_panic_writes_the_held_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "app::fatal_panic::tests::child_panics_on_a_background_thread",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("LEGAIA_FATAL_PANIC_CHILD", "1")
+            .env("LEGAIA_FATAL_PANIC_COPY", "1")
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        let kept = std::fs::read(dir.path().join(crate::launcher::INTERRUPTED_SAVE));
+        assert_eq!(
+            kept.ok().as_deref(),
+            Some(&b"the game as it stood"[..]),
+            "{out:?}"
+        );
     }
 }

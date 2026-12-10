@@ -36,6 +36,22 @@ fn frozen_envelope_does_nothing() {
     assert_eq!(s, before);
 }
 
+/// An envelope with no lanes still runs the advance test: `INIT` arms
+/// finishing over zero lanes, and lane 0 (`+0xA0`) reads `0`, so the advance
+/// raises on the first tick (`0x800207B8..0x80020874`).
+#[test]
+fn zero_lane_init_raises_the_advance() {
+    let mut s = MoveBufferState {
+        env_flags: INIT,
+        bone_count: 0,
+        ..Default::default()
+    };
+    envelope_tick(&mut s, 1);
+    assert_eq!(s.done_mask, DONE_MASK_FINISHING);
+    assert_ne!(s.env_flags & ENVELOPE_ADVANCE, 0);
+    assert_eq!(s.env_flags & INIT, 0);
+}
+
 #[test]
 fn init_primes_lanes_to_peak() {
     let mut s = MoveBufferState {

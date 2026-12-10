@@ -602,6 +602,11 @@ pub struct ScreenshotConfig {
     /// ([`legaia_engine_field::camera::Camera::seat_glide_pairs`]). Set by the
     /// retail-compare image channel.
     pub seat_glide_pairs: Option<[(i32, i32); 10]>,
+    /// `LEGAIA_SEAT_SHAKE=X,Y,PX,PY`: a retail state's eye X / Y and screen
+    /// shake jitter pair under a scripted shot
+    /// ([`legaia_engine_field::camera::Camera::seat_shake`]). Set by the
+    /// retail-compare image channel.
+    pub seat_shake: Option<[i32; 4]>,
     /// `LEGAIA_SEAT_MENU_GLIDE_POSE=pitch,tx,ty,tz,fx,fy,fz`: the pose retail's
     /// own table puts that displayed frame on, which the seat stands on in
     /// place of the engine's arm
@@ -1753,6 +1758,10 @@ impl ScreenshotConfig {
             seat_glide_pairs: std::env::var("LEGAIA_SEAT_GLIDE_PAIRS")
                 .ok()
                 .and_then(|v| legaia_engine_capture::script_gate::glide_pairs_from_env(&v)),
+            seat_shake: std::env::var("LEGAIA_SEAT_SHAKE").ok().and_then(|v| {
+                let v: Vec<i32> = v.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+                <[i32; 4]>::try_from(v).ok()
+            }),
             seat_menu_glide_left: std::env::var("LEGAIA_SEAT_MENU_GLIDE_LEFT")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),

@@ -438,7 +438,11 @@ player's tick still to run, so it reads still over a walking pad.
 `_DAT_8007BDE0` / `E4` up, and its two framebuffers stand `(5, 3)` px apart; a
 wall press (`noaru_field_card_walk`) holds the same pad with the deltas down and
 both framebuffers on one pose. That state's step comes from the controller's
-speed law (`mid_pass_walk_step`). It reads `1.000` (from `.895`).
+speed law (`mid_pass_walk_step`). Its camera is not rewound: the player's
+tick runs the follow ease at its head and builds the view at its tail, and
+neither has run on that pass, so the RAM's eye draws the displayed frame
+(`.9656` of the pixels exact on eye Y `609`, `.7800` one ease step back,
+`.6057` two).
 
 The snap composes from the state's own camera parameter block
 (`0x8007B607..0x8007B627`, `ZoneFollow::arm_arrival_over`; `play-window`
@@ -2456,6 +2460,7 @@ The arrival's idle stage rides the `+0x1DC` bit-0 cut, a walk entry carrying the
 The image child stands such a walker on the displayed frame's ring pair and seats its walk cursor at the displayed frame, as it does a struck body: the walk carries it `speed * scale / 8` a vsync, two game frames of which separate the screen from the RAM (`battle_korb2_warhalf_strike` `image` `.812` to `.824`, `battle_tunnelb_warman_strike` `.759` to `.801`).
 Its camera is walked back against the endpoint each earlier pass chased: case 7 focuses the midpoint of the two body pairs, and the pass before the RAM's framed the walker's pair one ring slot further back (`walker_end_shift`, the position ring's slot `2` with the pose at the cursor ring's slot `2`, against slot `1`), so its focus endpoint stood half the walk's step from the RAM's.
 The return state `0x20` re-arms the same way on each held pass, and when it arms case 8 (a knocked-down or dying target) the focus is the target's pair alone, so the pass before stood the target's whole step back (`return_target_end_shift`; a film of Gala's Flying Knee holds the endpoint on the target's pair at every return pass).
+Case 8 copies the target's held pair into the endpoint, so the endpoint is the pair the RAM's arm read; ring slot `1` stands in for it where it decodes, and where that slot ran into its own loop (its decode blends toward the clip's first frame) a target at rest since names it by the endpoint itself. Both cases build the table on the action shots' divisor (`li a3,0xc` at `0x801D67CC` / `0x801D6EF0`), so the return state walks back on `0xC`, not the largest increment's own estimate. `minigame_muscle_dome_retail_tornado_flame` holds both: Red Piura's slot `1` decodes `781` against an endpoint of `957`, and the estimate read `7`; its displayed focus z stands on `940`, not `931` (exact `.513` to `.992`).
 The child, standing the walker on that slot, tests its framing against that endpoint rather than the RAM's (`RetailBattle::displayed_cam_end`), and every focus component takes the walked-back pose (`battle_retona_king_frog_strike` `.928` to `.984`, `battle_tunnelb_warman_strike` `.813` to `.848`, `battle_korb2_warhalf_strike` `.824` to `.846`).
 The strike loop's first arm chased another yaw. Case 7 subtracts the heading the pass before wrote, the loop re-faces onto the target's **body** pair and the walk states onto its **live** pair (`0x801E3568..0x801E3588` against `0x801E36F0..0x801E371C`), so where the frame on screen stood one arm into the loop (`walk_heading`), the walk back runs against that endpoint rather than the RAM's, and the body draws on the walk's heading.
 A monster whose nearest ring slot is `2` is that case: Warhalf's yaw `795`, where the RAM's endpoint gives `759`, on heading `1836` for the RAM's `1730` (`battle_korb2_warhalf_strike` `image` `.845` to `.971`, `battle_tunnelb_warman_strike` `.848` to `.982`, `battle_map02_mad_ogre_strike` `.984` to `.994`; a yaw sweep of the Warhalf child reads `.729`, `.845`, `.938`, `.785` at `700`, `759`, `800`, `850`). Nearest on slot `3` is a pass later and takes no shift: `12` units of it read `battle_noaru_gilium_lv2_strike` `.904` to `.585`.
@@ -2561,7 +2566,7 @@ whose key the capture holds spent has its engine key zeroed on the first
 battle tick (`RetailBattle::engine_init_keys` over
 `RetailBattle::engine_spent_keys`; the `:k` tail of a `LEGAIA_BATTLE_BARS`
 entry carries it to the image child, and `apply_bar_seeds` sets `init_key`). The seeder runs at the round start, behind the
-opening's passes ([the opening's rand order](../reference/open-rev-eng-threads.md#the-battle-openings-rand-order)), so the
+opening's passes ([the opening's rand order](../subsystems/battle-stage-camera.md#the-openings-rand-order)), so the
 first battle tick lands ahead of it with no key rolled: `apply_bar_seeds` rolls them there
 (`World::seed_battle_initiative`) before zeroing the spent ones, and the round start then finds a key live and rolls
 none. Zeroed onto unrolled keys instead, every key read spent, the round start rolled them all, and a member that had
@@ -3193,6 +3198,19 @@ get-up commit - and then lands the get-up's cursor (`.971` to `.981`, with the f
 [restored](../subsystems/battle-actor-rendering.md#how-the-tint-words-reach-the-pixel)). A monster's other reactions stay on the
 replay's clock: seated on its knockdown, `rim_elm_gimard_victory` read
 `.888` to `.883`.
+
+A seat that moves a body's pair moves what rides on it, and the Mystic Shield's
+sphere rides Cort's a pass late. The shield arm copies its seat's trio
+`+0x3C..+0x43` in the actor pass (`FUN_8004CE2C`, `0x8004D578..0x8004D5A8`), and
+the pose decode `FUN_8004998C` stores that trio only inside the battle draw
+`FUN_80048A08`, later in the frame, so every pass draws the sphere on the trio
+the pass before decoded. `cort_guilty_cross_mid_cast`'s RAM holds the sphere node's
+`+0x14` at `(6, -424, 827)` beside Cort's trio `(4, -423, 829)`. After the seat the
+sphere therefore stands on the pair Cort's seated clip held one pass's cursor
+advance back (`World::settle_mystic_shield_a_pass_back`); on the seated pair itself
+the still drew it a pass ahead of retail's, its scrolled texture smeared across the
+frame in rows (`image` `.614` to `.958`; `battle_chitei2_cort_guilty_cross_mid_cast`
+`.951` to `.999`, `cort_mystic_circle_mid_cast` `.844` to `.866`).
 
 A downed party member holds entry `8`, the kneel that re-commits itself at
 every natural end ([battle-actor-rendering](../subsystems/battle-actor-rendering.md#the-commits-clip-tag-ladder)),
@@ -4089,6 +4107,20 @@ reads `.860` and `.982`. A scan of the displayed pose along the table puts
 the best frame there (`.997` at ten units back, `.860` at eight). Grade
 `disassembly` + `capture`.
 
+A word the walk back finds on its endpoint is the one it cannot walk: the newer
+pass may have landed it. `battle_tunnelb_nova_scythe_wind_mid_cast` holds arm 4's
+focus x on the victim's pin (`-788`) with increment `0` on the RAM's pass, while the
+task the pass before armed carries increment `1` toward it, so the word stood off its
+endpoint when that pass armed, somewhere in `-784..-787`. Arm 4 itself names it: arm 3
+framed the caster's pin (`0x801F89DC`, `-709`) and left with its countdown on zero,
+adding `scalar << 7`; arm 4 drains `scalar * step` ahead of each re-arm, so the
+countdown's `768` counts eight step-`4` passes, and the focus x walked
+`ceil(gap / 0xC) * step` a pass from `-709` stands at `-785` two passes back
+(`scythe_wind_arm4_focus_x`). The rest of the pose is the walker tasks' (yaw `350`,
+TR z `3085`, focus z `-506`); `image` `.7379` to `.9998`. A sweep of the other
+components had read `.8092` at TR z `3095`, focus z `-502`, each of them leaning
+against the focus x the endpoint had moved.
+
 `battle_map01_lippian_kiss_of_death_mid_cast` is the open case of the other
 kind. Arm 0's twelve-frame shot (TR z `301` a unit, `3005` to go) was built
 two units before the RAM, so the display, two passes back, predates the shot
@@ -4153,6 +4185,13 @@ shows `0x38`. With the latch down the base climbs `2` a vsync
 (`0x80050714..0x8005075C`), so the frame on screen was darker (`koru_pre_*`: `0x44`
 in RAM, `0x38` on screen). Most of these are one 5-bit step over the ground, which
 only the `exact` share sees.
+
+A weight on a ceiling dates nothing, but it still bounds the base: a base on the
+floor `0x20` under a weight of at least `64 * (12 + lag)` has sat there since
+before the displayed frame, and is seated as read.
+`battle_uru2_nurga_heal_mid_cast` holds weight `0x800` over base `0x20`, where the
+replay's own dim, two vsyncs short of the floor, drew the ground at `0x30`
+(`image` `.5241` to `.6491`).
 
 A capture past the band's start read its counter that many ticks into `0x70`
 too, so for a `0x70` gate the hold stands short of retail's counter by the
@@ -5683,10 +5722,29 @@ steps the frame history's is taken, and of several tasks the one armed on the
 same divisor. The oldest pass's task may have lost its predecessor to a reused
 slot; its angles then come off its own arc on the history's step, whether or
 not that pass re-armed it, which covers the Done arm's held pass (case 7's
-stale increments). A word a pass may have landed on its endpoint is not named,
-and keeps the walk back's value. Where the chain holds it names the displayed
+stale increments). Where the chain holds it names the displayed
 pose outright: the roots, the endpoint shifts and drifts, and the image child's
 root pick stand aside. `LEGAIA_DIAG_S12_NO_WALKER_TASKS` turns it off.
+
+An eye or focus word a pass landed on its endpoint leaves the chain nothing to
+walk it back by, but the tasks' own arms still bound it. Each task was armed on
+the builder's `ceil(|gap| / d)` over the halfwords (`lh` / `subu` / `divu`,
+`0x801D8438..0x801D8474`) and walked `increment * vsyncs` on, onto its endpoint
+once it passed it (`FUN_8002149C`, `0x8002156C..0x80021664`). The pin
+(`walker_tasks::pinned_word`) takes the one displayed value from which every
+chained task, so armed and so walked, leaves the RAM's word, and from which the
+oldest task could have set out on some walk the chain allows; where several
+values fit, the word stays open. The arcs alone leave the divisor a range
+(Scythe Wind's arm 3 chain: `10..=15`), over which nothing pins, so the pins
+read only the arm's own divisor, the builder's `0xC` where the shot is a
+capture module's re-armed every pass. The words pin all together or not at all:
+a pose with some words on the displayed pass and the rest on the RAM's
+endpoints is neither pass's. `battle_jou_nova_v3_scythe_wind_mid_cast`'s TR z
+(tasks `-1`, `-8`, `-17` toward `2816`, `2764`, `2713`) pins at `2849`, but its
+focus words (`-1`, `-1`, `0`) stay open, `1..=4` off their endpoints, and TR z
+pinned beside the focus left on its endpoint reads `.650` against the endpoints'
+`.732`; so that still keeps every word on its endpoint. Open words keep the
+walk back's value.
 
 The chain lands on every value a sweep or a film pinned:
 `battle_kor_shade_strike` yaw `2548` (the walk back read `2539`, a sweep
@@ -5741,12 +5799,14 @@ floor says (`frame_step::with_step_bytes`, read around the battle observables
 in `read_retail`). The floor is the weaker witness on such histories: on the
 library's clamped battle states under bytes `4` / `4` it fits `1`, `2` or `3`
 about as often as `4`. Bytes that disagree name a state saved inside that
-`VSync` wait, whose newest entry is the pass to come, and confirm nothing:
-`battle_map01_lippian_kiss_of_death_mid_cast` (bytes `2` / `4`, one clamp)
-and `battle_ropeway_party_gala_flying_knee_late` (`3` / `4`) read the same
-CPU state, PCSX-Redux's saved `pc` or interrupted `epc` inside libetc `VSync`
-(`0x8005FB84..0x8005FD64`), and shifting their passes one entry older moved
-them opposite ways (`.999` to `.988`, `.877` to `.887`).
+`VSync` wait, whose newest entry is the pass to come, and the pass the RAM
+holds ran the step the wait byte `0x1F800392` still reads: where the history
+less the newest entry reads that byte, the two passes on screen take its two
+newest steps. `battle_map01_lippian_kiss_of_death_mid_cast` (bytes `2` / `4`,
+one clamp) shows it: its record-0 ground grid stands one step-`2` pass of
+the module shot behind the RAM's pose, and on step-`2` passes the displayed
+camera reads exact `.564` to `.9998` (on the rung's `3` it stood yaw `2` and
+TR z `55` off).
 `battle_jou_party_vahn_chain_late` walks back two step-`4` passes this way,
 yaw `3203` where the history's rung put `3198` (`image` `.944` to `.957`);
 `battle_tunnelb_nova_scythe_wind_mid_cast` `.985` to `.992`,
@@ -5857,6 +5917,8 @@ arm. The `super_queue_replace_*` captures are that pass: yaw `3205` walking to
 table the eye stood at depth `1965`, closer than any pose the seed's ease
 passed through; one pass back it stands at `2457`, and the frames read `.656`
 to `.744`.
+
+<a id="a-walk-in-body-across-arm-0"></a>
 
 A walk-in body's walk that began inside the display lag crosses two such
 arms. The walk-in bodies store the yaw counter's `0x200` rung on arm 0 and
@@ -6081,6 +6143,25 @@ The strike loop (a monster's or a party seat's) and Scythe Wind's arms `3..=5` s
 outright instead (`RetailBattle::stand_on_displayed_pose`,
 `LEGAIA_BATTLE_CAM_STAND_DISPLAYED`).
 
+Terror Scream's arms `1..=4` stand there too. Each drifts the live camera every
+pass, straight into the eye words and past the table's endpoint, so no endpoint
+the replay's framing agrees on names them: arm 1 drifts pitch, TR y and TR z
+for Terror Face (`0x7F`) and pitch, yaw and TR y for the other casters, and arms
+2 to 4 drift TR z (`+= 2 * step * scalar` into `0x800840C0`,
+`0x801F7C0C..0x801F7C4C`, PROT 0955;
+[cast-module](../subsystems/cast-module.md#prot-0955-terror-scream)).
+`battle_taiku_terror_face_terror_scream_mid_cast` reads `.609` on the agreeing
+components and `.9999` on the displayed pose.
+
+So does a walk-in body's capture whose displayed pass the walker tasks still
+name (`RetailBattle::walk_entry_chained`). Its walk began inside the display
+lag ([a walk-in body](#a-walk-in-body-across-arm-0)), and the chain walks back across
+the table the band entry left, which the RAM's own table no longer holds, so
+the frame stands on the chained pose rather than on the replay's own
+(`LEGAIA_BATTLE_CAM_OWN_DISPLAYED` stays off). `battle_tunnelc_xain_bloody_horns_mid_cast`
+reads `.764` on the replay's pose and `.916` on the chain's (yaw `3100`, TR z
+`5030`), its twin `_2` `.792` and `.914`.
+
 #### A capture-band retake counts from the RAM's pass
 
 A monster's capture on the capture band's module tick (`0x70`) gates on the
@@ -6206,15 +6287,25 @@ overlay or PROT entry).
 Three inputs are not in the RAM. `FUN_801DABA4` picks the highest key among ties
 by `rand()` and zeroes spent keys, so it leaves no battle order behind; the
 earlier action's style byte `ctx[+0xD]` has been overwritten; and the seed arms
-yaw on the caster's old heading, which `0x28` has since replaced. So
-`DISPLAYED_WALK_PINS` carries, per capture, the earlier seat and style chosen by
-scoring the law's discrete candidates against that retail frame, and on a shot
-that does not turn, a yaw read off the frame by a sweep. **These pins are fits to
-one frame each.** They move no game state, and they take the camera out of what
-the `image` score of those captures tests: the score then measures bodies, stage
-and effects. The camera itself is measured by the recordings above. A turning
-shot's yaw stays law (`retake_turning_yaw`). Without a pin the law takes the last
-spent party seat, the plain style and a caster at home.
+yaw on the caster's old heading, which `0x28` has since replaced. The law takes
+the last party member to act on a Spirit (`gauge_actor`), the plain style and a
+caster at home; a turning shot's yaw stays law (`retake_turning_yaw`). Where the
+style or the heading matters, the walker tasks carry it: every capture that once
+needed a style or yaw read off its own frame chains them, and stands on the pose
+they name (below), so no capture carries a fitted pin.
+
+**The walker tasks settle the walk.** Where the tasks the pool still holds chain back
+across the display lag ([the walker tasks](#the-walker-tasks-name-the-root)), they name
+the displayed pose outright, and the case-6 walk and its start stand aside, as
+they do under a turning shot (`retake_stale_walk_pose` returns the chained pose). The
+inferred walk stood a few units off it: `battle_retona_viguro_lv2_thunder_break_mid_cast`
+at pitch `2`, TR y `1270`, TR z `5226` against the chain's `5`, `1257`, `5187` (`image`
+`.3217` to `.9966`), and `battle_kor_gaza_166_astral_wave_mid_cast` at pitch `9`, TR z
+`5153`, focus `(48, 686)` against `6`, `5171`, `(43, 696)` (`.5714` to `.9997`). Over the
+two hundred cast stills nine rise and none falls, the others among them Moldy Breath
+(`battle_jou_slippery_v3_moldy_breath_mid_cast` `.4781` to `.9996`), Windcutter on Barra and
+Boogie Pump (`.557` and `.5085` to `.999`) and `battle_vozz_viguro_thunder_break_mid_cast`
+(`.7595` to `.9838`).
 
 A turning case `0xE` shot leaves the framing it replaced in its own yaw: the
 case aims the live yaw `step * 4` on every pass (`0x801DCB18`), and the
@@ -6304,6 +6395,7 @@ Shapes the corpus separates, each with what it indicates:
 | retail word held by a flag the entry script already consumed (`garmel`'s `0x196`) | script progress: the track was started by a beat that has since cleared its trigger flag, so a card load would not restart it |
 | camera depth and position off on an ending vignette (`ending_vignette_rimelm_walkaway`) | the credits walk against the camera glide: a frame of residue left ([below](#ending-vignettes-are-mid-script)) |
 | camera eye X / Y a few units off retail's on a scripted glide whose law lands every other axis exactly (`urudre2_dark_floor` `(0, -5)`, `conc3_ceremony_mist_monsters` `(12, -13)`) | the screen shake (`_DAT_8007B630 != 0`): the RAM eye carries that frame's jitter pair (scene control block `*(0x801C6EA4)` `+0x18` / `+0x1C`, two `rand()` draws), and the displayed frame is the pass before, whose pair the RAM no longer holds |
+| camera eye X / Y a few units off retail's on a settled scripted shot, the shake at rest (`conc3_ceremony_noa_box` `(2, -4)`) | the pair live when the shot snapped: the player tick's `FUN_801D9D30` takes it back out of eye X / Y on its next frame, so the shot stands that far off the script's eye for as long as it holds. It is `rand()` history; the image child stands a scripted shot with no glide in flight on the RAM's eye X / Y and pair (`LEGAIA_SEAT_SHAKE`), `.4919` to `.9978` |
 | a translucent near-camera body brighter or wider in the engine frame (`theeder_summon_mid_cast`, `nivora_duel_pre_megaton_press`) | the near-camera ghost (`0x8300_0000`, bank 2, `B + F/4`) a frame or two off the displayed one, not a blend defect ([below](#a-near-camera-ghost-is-checked-against-retails-own-packets)) |
 
 ### The other framebuffer
@@ -6546,6 +6638,18 @@ re-derives them on retail's pose rather than keeping the ones its own glide
 left. With every pose component aligned it reads the ghost pose (one pass
 older than the displayed frame, `RetailBattle::displayed_ghost_pose`); in the
 capture band it reads that pose whatever the alignment took.
+
+Where the walker tasks name the displayed pose
+([the walker tasks](#the-walker-tasks-name-the-root)), the ghost pose is their
+chain walked one pass further, not the RAM's tween table walked one pass past
+the displayed pose: under a follow re-armed every pass that table names a pose
+the camera never stood on. `battle_tunnelc_xain_bloody_horns_mid_cast`'s table
+walk reads yaw `2578`, where Noa clears the radius and draws solid; the chain
+reads `3090`, ten units off the displayed `3100`, where she ghosts as retail
+draws her (`image` exact `.916` to `.946`, the `_2` twin `.914` to `.947`).
+`battle_jou_party_noa_super_tempest_open` reads `.957` to `.997`: the chain's
+pass ghosts Vahn, standing beside the camera, where the table walk drew him
+solid across the right of the frame.
 
 The strike band `0x1E..=0x20` runs no row arm either, so a partly aligned
 strike frame re-derives its bits on the displayed pose

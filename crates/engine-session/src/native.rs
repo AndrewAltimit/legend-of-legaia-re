@@ -469,6 +469,18 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_GROUNDED_FRAME_COST",
             &mut toggles.battle_grounded_frame_cost,
         ),
+        // The console clock's twin as a census frame's whole price
+        // (`WorldToggles::battle_console_twin_cost`).
+        (
+            "LEGAIA_BATTLE_CONSOLE_TWIN",
+            &mut toggles.battle_console_twin_cost,
+        ),
+        // The summon opening's states priced on the census on the console
+        // clock (`WorldToggles::battle_summon_opening_census`).
+        (
+            "LEGAIA_BATTLE_SUMMON_OPENING_CENSUS",
+            &mut toggles.battle_summon_opening_census,
+        ),
         (
             "LEGAIA_FIELD_COST_PLACED_WALK",
             &mut toggles.field_cost_placed_walk,
@@ -500,6 +512,24 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // Field clones priced as draws of their source's body
         // (`WorldToggles::field_cost_clones`).
         ("LEGAIA_FIELD_COST_CLONES", &mut toggles.field_cost_clones),
+        // Shattering placement models priced through the shatter renderer
+        // (`WorldToggles::field_cost_shatter`).
+        ("LEGAIA_FIELD_COST_SHATTER", &mut toggles.field_cost_shatter),
+        // Tinted models priced on the depth-cued leaves
+        // (`WorldToggles::field_cost_tint_bank`).
+        (
+            "LEGAIA_FIELD_COST_TINT_BANK",
+            &mut toggles.field_cost_tint_bank,
+        ),
+        // Placed primitives priced by their leaf outcome
+        // (`WorldToggles::field_cost_placed_outcomes`).
+        (
+            "LEGAIA_FIELD_COST_PLACED_OUTCOMES",
+            &mut toggles.field_cost_placed_outcomes,
+        ),
+        // The field ripple's band emitter priced
+        // (`WorldToggles::field_cost_ripple`).
+        ("LEGAIA_FIELD_COST_RIPPLE", &mut toggles.field_cost_ripple),
         // The pager's rested calls keep a box's call cadence
         // (`WorldToggles::pager_rest_cadence`).
         ("LEGAIA_PAGER_REST_CADENCE", &mut toggles.pager_rest_cadence),

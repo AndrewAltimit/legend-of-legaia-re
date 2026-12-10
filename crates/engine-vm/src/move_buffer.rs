@@ -303,16 +303,21 @@ pub fn envelope_tick(state: &mut MoveBufferState, frame_delta: u8) {
     //   }
     // Either way, the per-lane loop below still runs - the flag is
     // just the move-VM-facing signal.
+    //
+    // A part with no lanes takes the same test (`0x8002081C..0x80020874`
+    // reads no lane count): finishing, its `+0xA0` lane 0 still reads `0`, so
+    // the advance raises every frame - an `INIT` on zero lanes arms finishing
+    // at once (`0x800207B8..0x800207D0`), which is how play reaches it.
+    // Up-ramping, retail reads `lanes[-1]`, the actor's `+0x9E` halfword,
+    // which the port does not carry; it is taken as short of the peak.
     let bc = state.bone_count as usize;
-    if bc > 0 {
-        let advance = if state.done_mask & DONE_MASK_FINISHING != 0 {
-            state.lanes[0] == 0
-        } else {
-            state.lanes[bc - 1] == MoveBufferState::PEAK
-        };
-        if advance {
-            state.env_flags |= ENVELOPE_ADVANCE;
-        }
+    let advance = if state.done_mask & DONE_MASK_FINISHING != 0 {
+        state.lanes[0] == 0
+    } else {
+        bc > 0 && state.lanes[bc - 1] == MoveBufferState::PEAK
+    };
+    if advance {
+        state.env_flags |= ENVELOPE_ADVANCE;
     }
 
     // Up-ramp + down-ramp pass.

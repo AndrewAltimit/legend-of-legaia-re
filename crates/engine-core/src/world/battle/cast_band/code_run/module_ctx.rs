@@ -15,6 +15,10 @@ impl World {
         let mut st = self.casting.module_cam;
         if let Some(cam) = self.battle.camera.as_ref() {
             st.yaw_base = cam.action_yaw_in_pass();
+            // The TR y global as the arm reads it (`lw a1,0x4(0x800840B8)`
+            // at `0x801F6CF0` in PROT 0917's climb): a climb the walker
+            // spent landing the arm-0 cut is not in it.
+            st.tr_y = cam.framing_pose().tr[1].round() as i32;
         }
         st
     }

@@ -847,3 +847,92 @@ fn the_group_framing_is_retails() {
     }
     assert!(compared.iter().all(|&n| n > 10_000), "{compared:?}");
 }
+
+/// The target-select plaque's seats, which cases `1` and `3` lay after their
+/// shot (`0x801D5B08..0x801D5BAC`, its copy `0x801D5C58..0x801D5CE4`), against
+/// `battle_chrome`'s seat law: the outgoing name's rest seat and width copied
+/// into record `0x2A`, the new name's measure `FUN_80035F04` (hooked to a
+/// drawn width) into record `0x29`'s width, its rest seat centred on `0xE8`
+/// and pulled in to end by `0x130` (`target_select_plaque_x`), and its live
+/// seat `0x80` right of that, never left of `0x148`
+/// (`target_select_slide_start`). A wide name rests left of `0xC8` and takes
+/// the floor; the census has play reach it on 216 battle states.
+#[test]
+fn the_target_plaque_seats_are_retails() {
+    differential!(prot(898, FRAMING));
+    use legaia_engine_ui::battle_chrome::{target_select_plaque_x, target_select_slide_start};
+    const RECORDS: u32 = 0x8007_6C10;
+    const PLAQUE: u32 = RECORDS + 0x29 * 0x18;
+    const OUTGOING: u32 = RECORDS + 0x2A * 0x18;
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &disc.read_entry(898).expect("PROT 0898"));
+    cpu.mem.wr32(CTX_PTR, CTX);
+    cpu.stub(ART_TAIL, 0);
+    cpu.stub(TWEEN, 0);
+    let width = Rc::new(std::cell::Cell::new(0u16));
+    {
+        let width = width.clone();
+        cpu.hook(0x8003_5F04, move |r, _| r.r[2] = u32::from(width.get()));
+    }
+    let laid = Rc::new(std::cell::Cell::new(false));
+    for va in [0x801D_5B4C, 0x801D_5C84] {
+        let laid = laid.clone();
+        cpu.probe(va, move |_, _, _| laid.set(true));
+    }
+    for seat in 0..8 {
+        cpu.mem.wr32(ACTORS + seat * 4, actor(seat));
+        cpu.mem.wr32(actor(seat) + 0x22C, node(seat));
+    }
+    let mut rng = Rng(0x504C_4151);
+    let (mut runs, mut floored, mut pulled) = (0u32, 0u32, 0u32);
+    for round in 0..4000 {
+        let case = [1u32, 3][rng.below(2) as usize];
+        let party = 1 + rng.below(3);
+        cpu.mem.wr8(CTX, party as u8);
+        cpu.mem.wr8(CTX + 0x13, rng.below(party) as u8);
+        for s in 0..8u32 {
+            let a = actor(s);
+            cpu.mem.wr16(a + 0x34, s16(&mut rng, 0x900) as u16);
+            cpu.mem.wr16(a + 0x36, (-(rng.below(0x400) as i16)) as u16);
+            cpu.mem.wr16(a + 0x38, s16(&mut rng, 0x900) as u16);
+            cpu.mem.wr16(a + 0x46, rng.below(0x1000) as u16);
+            cpu.mem.wr16(a + 0x14C, 1);
+            cpu.mem.wr8(CHAR_IDS + s, 1 + rng.below(3) as u8);
+            cpu.mem.wr8(a + 0x1DD, (3 + rng.below(4)) as u8);
+        }
+        // The name on the plaque before this cursor move.
+        let (old_rest, old_w) = (rng.below(0x140) as u16, rng.below(0xC0) as u16);
+        cpu.mem.wr16(PLAQUE + 0xA, old_rest);
+        cpu.mem.wr16(PLAQUE + 6, old_w);
+        let w = match rng.below(4) {
+            0 => 0x50 + rng.below(0x70),
+            _ => rng.below(0xC0),
+        } as u16;
+        width.set(w);
+        laid.set(false);
+        let slot = rng.below(party);
+        assert_eq!(cpu.call(FRAMING, &[slot, case]), Stop::Returned, "{round}");
+        if !laid.get() {
+            continue;
+        }
+        runs += 1;
+        let rest = target_select_plaque_x(w);
+        let start = target_select_slide_start(rest);
+        let ctx = format!("round {round} case {case} width {w}");
+        assert_eq!(cpu.mem.rd16(PLAQUE + 6), w, "width, {ctx}");
+        assert_eq!(cpu.mem.rd16(PLAQUE + 0xA) as i16, rest, "rest seat, {ctx}");
+        assert_eq!(cpu.mem.rd16(PLAQUE + 2) as i16, start, "live seat, {ctx}");
+        assert_eq!(cpu.mem.rd16(OUTGOING + 2), old_rest, "outgoing seat, {ctx}");
+        assert_eq!(cpu.mem.rd16(OUTGOING + 6), old_w, "outgoing width, {ctx}");
+        floored += u32::from(start == 0x148 && rest + 0x80 < 0x148);
+        pulled += u32::from(rest != 0xE8 - (w as i16 >> 1));
+    }
+    assert!(
+        runs > 1500 && floored > 100 && pulled > 100,
+        "{runs} {floored} {pulled}"
+    );
+}

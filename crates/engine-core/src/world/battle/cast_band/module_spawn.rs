@@ -203,7 +203,22 @@ impl World {
                 st.goal = at;
             }
         }
-        if let Some(e) = entry {
+        // PROT 0964 seats its golem with no stager, from arm 1's module call
+        // on its own band's pass all the same: the node's first tick runs
+        // there and takes the seat's stale bump at once
+        // (`rugi_rogue_pre_rogue_thunder`'s recording: cursor `16` on the
+        // pass after the seat). Not every stagerless creature: Cort's
+        // Mystic Circle recording holds its creature at cursor `0` for 256
+        // vsyncs from the seat, where a seat-pass tick advances it.
+        let pass_entry = entry.or_else(|| {
+            self.casting
+                .capture_spell
+                .and_then(|spell| self.cast_module_for(spell))
+                .filter(|&e| {
+                    e == legaia_engine_cast::cast_module_ticks::ELEMENT_STRIKE_CHAIN.prot_entry
+                })
+        });
+        if let Some(e) = pass_entry {
             self.run_seat_pass_node_tick(e, slot);
         }
     }

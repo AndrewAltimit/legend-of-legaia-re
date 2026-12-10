@@ -36,9 +36,11 @@
 //! # Engine mapping, disclosed
 //!
 //! Retail interleaves the `0x400` entry with the battle scene through the
-//! software OT; the screen-prim overlay draws over the finished frame, the
-//! same simplification the weapon trail and move-FX streaks take. The two
-//! entries keep their relative order.
+//! software OT. Under PSX rasterisation the composer sorts the bodies into
+//! the scene at that entry (`engine-screens::screen_layers`), so a body or
+//! drop shadow linked nearer lands over them; the clean frame draws them over
+//! the finished frame, the simplification the weapon trail and move-FX
+//! streaks take. The two entries keep their relative order.
 
 use crate::gte::psx_sin;
 use crate::screen_prim::{FlatQuad, ScreenPrim};

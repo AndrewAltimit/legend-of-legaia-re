@@ -801,6 +801,28 @@ impl World {
                 .is_some_and(|a| a.move_state.flags & 0x0008_0000 != 0)
     }
 
+    /// `true` while the region reader `FUN_801D9E1C` returns at its top: bit
+    /// `0x8000` of the scratch flag word `0x1F800394` (`andi` / `bne` at
+    /// `0x801D9E7C..0x801D9E80`), which only the subsystem actor raises - its
+    /// installer `FUN_801F1278` sets it at `0x801F1360` and `FUN_801F159C`
+    /// clears it at `0x801F167C..0x801F1684` once the screen hands back. The
+    /// return comes ahead of the reader's tile resync (`entity[+0x8E/+0x8F]`,
+    /// `0x801D9E98..0x801D9EC8`), so a screen up skips the step's setup half
+    /// and leaves the last sampled tile standing: a player moved a tile while
+    /// it was open takes that step's roll on the first tick after it closes.
+    /// The same installer raises the player's engaged bit, so the pad cannot
+    /// walk the player meanwhile; only a script seat can move the tile.
+    ///
+    /// The pause menu is the same actor, and the port leaves the field for
+    /// [`SceneMode::Menu`] there, which skips the sampling outright; the
+    /// screens a field script parks on (op `0x49`) stay in the field and are
+    /// [`crate::field_submode_screen::SubmodeScreen::is_open`].
+    ///
+    /// REF: FUN_801D9E1C (`0x801D9E70..0x801D9E80`), FUN_801F1278
+    pub fn region_reader_suspended(&self) -> bool {
+        self.field_vm.submode_screen.is_open()
+    }
+
     /// `true` from the step a random or scripted fight is committed until it
     /// opens. Retail's region reader raises the player's engaged bit on the
     /// trigger itself (`player+0x10 |= 0x80000`, `0x801DA2C0..0x801DA2D8`),

@@ -166,6 +166,13 @@ pub struct CaptureCamArm {
     /// The framing style `ctx[+0xD]` this pass's case 6 reads, where the arm
     /// stores its own ahead of the call ([`super::ModuleFollow::style`]).
     pub follow_style: Option<u8>,
+    /// The arm's case 6 sits ahead of its seat writes, so it frames the
+    /// caster as the pass found it, before the arm's own turn: PROT 0941's
+    /// Steal arms call `FUN_801D5854` before they store the caster's facing
+    /// (arm 0 `0x801F7450` / `0x801F7478`, arm 1 `0x801F75A8` / `0x801F75D0`,
+    /// arm 2 `0x801F7B54` / `0x801F7B78`). PROT 0962's walk-in turns first
+    /// (`0x801F7CE4`, then case 6 at `0x801F7CEC`) and leaves this `false`.
+    pub follow_ahead_of_writes: bool,
     /// The arm framed the caster through the action SM's **case 8**
     /// (`FUN_801D5854(ctx[+0x13], 8)`) on this pass: the post-action
     /// framing on the caster and its target.

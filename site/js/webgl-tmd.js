@@ -331,6 +331,7 @@ class TmdRenderer {
     this.locEclipB     = gl.getUniformLocation(this.program, 'u_eclip_b');
     this.locOcclLift   = gl.getUniformLocation(this.program, 'u_occl_lift');
     this.locPsx      = gl.getUniformLocation(this.program, 'u_psx');
+    this.locDitherCut = gl.getUniformLocation(this.program, 'u_dither_cut_w');
     this.locTexFilter = gl.getUniformLocation(this.program, 'u_tex_filter');
     /* The scene pass drawn upside down (renderAssembled's `sceneFlip`). */
     this.locFlipY    = gl.getUniformLocation(this.program, 'u_flip_y');

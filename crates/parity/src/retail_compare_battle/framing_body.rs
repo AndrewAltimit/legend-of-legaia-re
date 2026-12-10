@@ -97,7 +97,7 @@ pub(super) fn body_pair_on_ring_slot_facing(
 /// loop. The decode on the stream's last frame blends toward the first frame
 /// of the clip the staged byte `+0x1DA` names (`0x80049A98..0x80049B9C`),
 /// and that clip is the one the next pass committed.
-fn slot_loops(ram: &[u8], actor: u32, k: u32) -> bool {
+pub(super) fn slot_loops(ram: &[u8], actor: u32, k: u32) -> bool {
     let Some(newer) = k.checked_sub(1) else {
         return false;
     };

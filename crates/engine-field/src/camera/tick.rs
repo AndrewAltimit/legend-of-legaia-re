@@ -137,6 +137,23 @@ impl Camera {
         let ease_dt = vsyncs.saturating_sub(self.last_display_frame) as i32;
         self.last_display_frame = vsyncs;
 
+        // The player tick runs ahead of a glide's mover in the actor walk
+        // (the mover links at the tail when its beat stages it), so its
+        // held-camera shake step lands first and the mover's tail rolls the
+        // pair the frame shows ([`Self::held_shake_under_script`]).
+        // Both shake steps are a game frame's, so they run on the vsync that
+        // opens one (the credited step lands there) and draw nothing on the
+        // vsyncs the frame spans: `jouind` `P2[4]`'s retail film draws four
+        // values a frame under its glide (the player's pair, then the
+        // mover's) and two once it lands.
+        let frame_open = dt > 0;
+        if frame_open
+            && self.mover.is_some()
+            && world.scene_mode() != legaia_engine_mode::mode::SceneMode::Menu
+            && zone_camera_scene(world)
+        {
+            self.held_shake(world);
+        }
         let gliding = if let Some(mv) = self.mover.as_mut() {
             // A mover the walk had already passed when it was linked steps
             // from the next frame (`FUN_8002519C` reads the next pointer
@@ -147,12 +164,15 @@ impl Camera {
                 dt
             };
             let arrived = mv.tick(dt);
-            mv.store_frame(
-                &mut self.globals.0,
-                &mut self.zone.shake_offset,
-                u32::from(world.camera_shake_amplitude()),
-                &mut self.zone.shake_seed,
-            );
+            // A mover the walk did not reach this vsync stores nothing.
+            if dt > 0 {
+                mv.store_frame(
+                    &mut self.globals.0,
+                    &mut self.zone.shake_offset,
+                    u32::from(world.camera_shake_amplitude()),
+                    &mut self.zone.shake_seed,
+                );
+            }
             if arrived {
                 self.mover = None;
             }
@@ -254,6 +274,7 @@ impl Camera {
                 }
                 self.drain_zone_requests_under_script(world);
                 self.tick_arrival_under_script(world, ease_dt);
+                self.held_shake_under_script(world, gliding || !frame_open);
             }
             if scripted && gliding && self.mode == CameraMode::Follow {
                 // A scripted glide in a free-roam scene drives these same
@@ -354,5 +375,61 @@ impl Camera {
     /// motion-VM bytecode and call this each frame.
     pub fn tick_script(&mut self, bytecode: &[u8]) -> StepResult {
         step(&mut self.motion_state, self.motion_target, bytecode)
+    }
+}
+
+impl Camera {
+    /// The player tick's shake step under a scripted shot: whichever camera
+    /// leg it takes, `FUN_801D1344` ends on one `FUN_801D9D30` (the held leg
+    /// at `0x801D184C`, or the same arithmetic as the follow ease's tail)
+    /// before it builds the view (`FUN_800172C0` at `0x801D1854`). The
+    /// previous jitter pair comes back out of eye X / Y every frame, so a
+    /// shot snapped while the screen shook keeps the pair the last shaken
+    /// frame drew taken out of it once the amplitude drops to zero. A glide
+    /// frame took its step ahead of the mover (see [`Self::tick_globals`]),
+    /// and a vsync that opens no game frame takes none (`skip`).
+    ///
+    /// REF: FUN_801D1344, FUN_801D9D30
+    fn held_shake_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W, skip: bool) {
+        if !skip {
+            self.held_shake(world);
+        }
+    }
+
+    /// Stand a scripted shot on a capture's eye X / Y and screen-shake
+    /// jitter pair. A shot snapped while the screen shook keeps the pair
+    /// live at the snap taken out of it ([`Self::held_shake`]), which is
+    /// `rand()` history a replay does not draw again. Only a shot with no
+    /// glide in flight, and only a difference shake history can leave (two
+    /// pairs of a shake up to amplitude `3`, 64 units a side on X and 32 on
+    /// Y); anything wider is the shot's own and stays the engine's.
+    /// Returns whether it seated.
+    pub fn seat_shake(&mut self, eye: [i32; 2], pair: [i32; 2]) -> bool {
+        let scripted = self.script_owns_focus || self.zone.script_view;
+        let dx = (eye[0] - self.globals.0[3]).abs();
+        let dy = (eye[1] - self.globals.0[4]).abs();
+        if self.mover.is_some() || !scripted || dx > 64 || dy > 32 {
+            return false;
+        }
+        self.globals.0[3] = eye[0];
+        self.globals.0[4] = eye[1];
+        self.zone.shake_offset = pair;
+        true
+    }
+
+    /// One `FUN_801D9D30` on eye X / Y, on a frame the player tick runs.
+    fn held_shake<W: CameraWorld + ?Sized>(&mut self, world: &W) {
+        if world.player_world_pos().is_none() {
+            return;
+        }
+        let mut eye = [self.globals.0[3], self.globals.0[4]];
+        legaia_engine_camera::battle_camera::apply_shake(
+            &mut eye,
+            &mut self.zone.shake_offset,
+            u32::from(world.camera_shake_amplitude()),
+            &mut self.zone.shake_seed,
+        );
+        self.globals.0[3] = eye[0];
+        self.globals.0[4] = eye[1];
     }
 }

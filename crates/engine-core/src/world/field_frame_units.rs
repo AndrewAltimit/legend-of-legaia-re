@@ -209,10 +209,30 @@ const NPC_CYCLES: i64 = 148 + 1297;
 const CLIP_OBJECT_CYCLES: i64 = 919 + 1610 + 600;
 const CLIP_PRIM_CYCLES: i64 = 462;
 const CLIP_KEPT_PRIM_CYCLES: i64 = 236;
+/// A model object a non-zero `+0x7A` sends through the shatter renderer
+/// (`0x8001BC94..0x8001BD78`): the object path's own share (`919`), the
+/// deformation row's copy and the call (`132`), and `FUN_80029888`'s own
+/// work outside its vertex loop and `FUN_80029DD8` (`4774`: the spin
+/// matrix, the translation and the group walk); each vertex its offset loop
+/// moves (`0x80029B3C..0x80029B88`, `50`); and `FUN_80029DD8` a triangle
+/// (`855`) and a quad (`1625`, two shards), every primitive whether its
+/// shards link or not. Read off `retail-exec frame-cost --calls` on a
+/// `noaru` `P2[31]` film state (vsync `3900`): Songi's tree body, `10`
+/// objects of `686` vertices and `197` primitives, `325200` cycles in the
+/// renderer, `243157` of them in `FUN_80029DD8`.
+const SHATTER_OBJECT_CYCLES: i64 = 919 + 132 + 4774;
+const SHATTER_VERTEX_CYCLES: i64 = 50;
+const SHATTER_TRI_CYCLES: i64 = 855;
+const SHATTER_QUAD_CYCLES: i64 = 1625;
 /// A placed actor (`1202`), and each of its meshes (`75` and a dispatcher
 /// draw, `200`).
 const PLACED_CYCLES: i64 = 1202;
 const PLACED_MESH_CYCLES: i64 = 75 + 200;
+/// The field ripple's band emitter `FUN_801D7EA0`: a fixed `224` bands of
+/// two `POLY_FT4` each, `896` linked primitives, `119574` cycles on every
+/// frame of a `ropeway` `P2[31]` retail state (`retail-exec frame-cost
+/// --funcs 801D7EA0`, vsync `60` of the cutscene film).
+const RIPPLE_BANDS_CYCLES: i64 = 119_574;
 /// The draw's morph substitution: per object, the `FUN_8001C604` call
 /// (`396` besides its copy, `rim_elm_zoom_intro_pcsx`'s four tide meshes)
 /// and the object path's own share (`son_field_door_hop`'s `56` objects on
@@ -662,7 +682,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES) * LIST_ENTRY_CYCLES
         + match (f.player, f.player_clipped) {
             // Its list entry is among the fixed ones.
-            _ if f.player_near_rejected => 0,
+            _ if f.player_near_rejected || f.player_scale0 => 0,
             (None, false) => PLAYER_CYCLES,
             (None, true) => {
                 NPC_CYCLES
@@ -674,7 +694,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                 NPC_CYCLES
                     + i64::from(m.objects) * NPC_OBJECT_CYCLES
                     + i64::from(m.groups) * GROUP_CYCLES
-                    + kinds(&k, &ACTOR_PRIM_CYCLES)
+                    + if f.player_cued {
+                        kinds(&k, &ACTOR_OFFTEST_PRIM_CYCLES)
+                    } else {
+                        kinds(&k, &ACTOR_PRIM_CYCLES)
+                    }
             }
             (Some(m), true) => {
                 let prims: i64 = m.kinds.iter().map(|&k| i64::from(k)).sum();
@@ -689,8 +713,20 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.placed_draws) * PLACED_CYCLES
         + n(f.placed_objects) * PLACED_MESH_CYCLES
         + n(f.placed_groups) * GROUP_CYCLES
-        + kinds(&f.placed_kinds, &ACTOR_PRIM_CYCLES)
-        + kinds(&f.placed_offtest_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
+        // The primitives priced by their leaf outcome
+        // (`World::price_placed_outcomes`) at what their path costs, the
+        // rest at the kind's pooled mix.
+        + kinds(
+            &std::array::from_fn(|i| f.placed_kinds[i].saturating_sub(f.placed_outcome_kinds[i])),
+            &ACTOR_PRIM_CYCLES,
+        )
+        + kinds(
+            &std::array::from_fn(|i| {
+                f.placed_offtest_kinds[i].saturating_sub(f.placed_offtest_outcome_kinds[i])
+            }),
+            &ACTOR_OFFTEST_PRIM_CYCLES,
+        )
+        + (f.placed_outcome_cycles_x10 / 10) as i64
         + n(f.npc_models) * NPC_CYCLES
         + n(f.npc_objects) * NPC_OBJECT_CYCLES
         + n(f.npc_groups) * GROUP_CYCLES
@@ -699,6 +735,10 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
         + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
         + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
+        + n(f.npc_shatter_objects) * SHATTER_OBJECT_CYCLES
+        + n(f.npc_shatter_verts) * SHATTER_VERTEX_CYCLES
+        + n(f.npc_shatter_tris) * SHATTER_TRI_CYCLES
+        + n(f.npc_shatter_quads) * SHATTER_QUAD_CYCLES
         + if !f.sprite_split {
             n(f.sprite_parts)
                 .saturating_sub(n(f.default_arm_parts))
@@ -765,6 +805,14 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // inside the tick pass.
     let tick = tick + n(f.event_cycles);
     let tick = tick + n(f.floor_scan_cycles);
+    // The field ripple's `224` bands, drawn from the overlay's player
+    // handler outside the actor and render passes.
+    let tick = tick
+        + if f.ripple_bands {
+            RIPPLE_BANDS_CYCLES
+        } else {
+            0
+        };
     // The morph-weight actors' apply pass.
     let tick = tick
         + n(f.morph_weight_actors) * MORPH_WEIGHT_ACTOR_CYCLES

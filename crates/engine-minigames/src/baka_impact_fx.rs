@@ -485,8 +485,9 @@ mod tests {
             }
             _ => panic!("mesh draw"),
         };
-        assert_eq!(cue(&p), 0x1000, "spawns invisible");
-        let mut lowest = 0x1000;
+        // A non-zero mode byte lifts a full level to 0x1001, as FUN_80043390 stores it.
+        assert_eq!(cue(&p), 0x1001, "spawns invisible");
+        let mut lowest = 0x1001;
         let mut rose_after = false;
         for _ in 0..200 {
             p.tick(8);

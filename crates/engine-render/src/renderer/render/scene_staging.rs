@@ -109,12 +109,15 @@ impl Renderer {
             u.gte_eye = [ex, ey, ez, 0.0];
         }
         u.ground_drop = self.ground_drop.get();
+        u.ground_drop[1] = self.dither_cut.get().map_or(0.0, |(_, depth)| depth);
         // A temporal frame's jitter: the textured entries undo it on the
         // texel lookup so a magnified texel keeps its footprint frame to
         // frame (zero, and so inert, whenever the temporal pass is off).
         if let Some(f) = self.temporal_frame.get() {
             u.taa_jitter = [f.jitter_px[0], f.jitter_px[1], 0.0, 0.0];
         }
+        // The battle ground diagnostic (`set_ground_diag`, zero = none).
+        u.taa_jitter[2] = self.ground_diag.get() as f32;
         // Camera-occlusion fade focus: project the host-staged player clip
         // position to framebuffer pixels + view depth, carrying the host's
         // eased fade strength in `.w`. The zeroed default (strength 0) is

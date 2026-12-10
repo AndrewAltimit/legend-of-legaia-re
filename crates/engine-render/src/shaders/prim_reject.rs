@@ -653,6 +653,16 @@ fn cue_at_vertex() -> bool {
 // The corner's `IR0`: the draw's one value, or its view-depth ramp at the
 // corner's own floored `SZ` (the battle ground grid's `SZ >> 2`,
 // `battle_ground_grid::grid_ir0_raw`), in whole 4096ths as `mtc2` loads it.
+//
+// A corner on or behind the eye reads the ramp at depth zero. A draw whose
+// object carries one `IR0` (`DrawCue` with `near_z = -1`, `far_z = 0`: the
+// battle backdrop's `+0x78`, an actor's tint) stages it as a ramp that has
+// reached its top at the eye, and retail's leaf loads that one word for every
+// packet whatever its corners' depths (`lwc2` into `IR0` at `0x80044F5C`
+// ahead of `DPCS` in the flat-textured quad leaf `FUN_80044DC8`): a packet
+// the GTE's `SX` / `SY` clamp folded, two corners behind the eye, keeps the
+// draw's colour. A real depth ramp starts past the eye, so zero is its floor
+// either way.
 fn vertex_ir0(v: vec3<f32>) -> f32 {
     if (u.cue_ramp.w <= 0.0) {
         return u.depth_cue.a;
@@ -662,6 +672,7 @@ fn vertex_ir0(v: vec3<f32>) -> f32 {
     if (p.x > 0.0 && p.y > 0.0) {
         z = gte_eye_point(v, false).z / p.x;
     }
+    z = max(z, 0.0);
     let ir0 = clamp((z - u.cue_ramp.x) * u.cue_ramp.y, 0.0, 1.0) * u.cue_ramp.z;
     return floor(ir0 * 4096.0 + 0.02) / 4096.0;
 }

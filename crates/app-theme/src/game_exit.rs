@@ -48,6 +48,9 @@ pub fn exit_headline(status: &std::process::ExitStatus) -> String {
         Some(c) if (c as u32) >= 0xC000_0000 => {
             format!("The game crashed (exception 0x{:08X}).", c as u32)
         }
+        // A panic on the main thread unwinds out of `main` with the Rust
+        // runtime's 101: a crash, not an error the game chose to report.
+        Some(PANIC_EXIT) => "The game crashed.".into(),
         Some(c) => format!("The game quit with error code {c}."),
         None => "The game stopped unexpectedly.".into(),
     }
@@ -58,6 +61,10 @@ pub fn exit_headline(status: &std::process::ExitStatus) -> String {
 /// console) shows its own box for any other failure, and two boxes for one
 /// failure read as two failures.
 pub const ALREADY_REPORTED_EXIT: i32 = 3;
+
+/// The exit status the Rust runtime gives a process whose main thread
+/// panicked.
+pub const PANIC_EXIT: i32 = 101;
 
 /// The exit status of a game the player left for the launcher rather than
 /// the desktop (the quit prompt's `Backspace`, the `F12` Tools row): the
@@ -347,5 +354,6 @@ mod tests {
             exit_headline(&st(1 << 8)),
             "The game quit with error code 1."
         );
+        assert_eq!(exit_headline(&st(101 << 8)), "The game crashed.");
     }
 }

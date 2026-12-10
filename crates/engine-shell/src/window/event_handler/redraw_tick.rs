@@ -43,7 +43,14 @@ impl PlayWindowApp {
         }
         self.poll_pack_watch();
         self.platform_frame();
+        self.desktop_frame();
         self.poll_gamepad();
+        if self
+            .input_quiet_until
+            .is_some_and(|t| std::time::Instant::now() < t)
+        {
+            self.drop_loading_input();
+        }
         self.run_sim_ticks(ticks);
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
         if let Some(gp) = self.gamepad.as_mut() {

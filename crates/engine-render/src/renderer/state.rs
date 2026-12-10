@@ -227,6 +227,10 @@ pub struct Renderer {
     pub(super) psx_mode: std::cell::Cell<bool>,
     /// The game's dither word ([`Self::set_draw_dither`]).
     pub(super) draw_dither: std::cell::Cell<bool>,
+    /// The frame's dither cut ([`Self::set_dither_cut`]).
+    pub(super) dither_cut: std::cell::Cell<Option<(u32, f32)>>,
+    /// The battle ground diagnostic (`Renderer::set_ground_diag`).
+    pub(super) ground_diag: std::cell::Cell<u32>,
     /// Retail's 5-bit texture modulation on the 2D overlay
     /// ([`Self::set_ui_psx_tint`]). Default `true`.
     pub(super) ui_psx_tint: std::cell::Cell<bool>,
@@ -501,6 +505,28 @@ impl Renderer {
     /// gates PSX mode's dither and nothing else. Default on, retail's boot value.
     pub fn set_draw_dither(&self, on: bool) {
         self.draw_dither.set(on);
+    }
+
+    /// The frame's dither cut: a draw-mode packet with the dither bit down
+    /// linked part of the way down the ordering table, so every primitive
+    /// linked at entry `cut.0` or nearer draws undithered. `cut.1` is that
+    /// stretch's far edge as a scene depth (the convention
+    /// [`legaia_render_kernels::screen_prim::CornerDepth`] holds), which the
+    /// mesh passes compare a primitive's link depth with; the screen overlay
+    /// compares the entry. `None` (the default) leaves the frame on
+    /// [`Self::set_draw_dither`] alone.
+    pub fn set_dither_cut(&self, cut: Option<(u32, f32)>) {
+        self.dither_cut.set(cut);
+    }
+
+    /// A diagnostic on the battle ground grid's fragments (the CLUT `0x77C0`
+    /// page `0x0D` tile), a bit set: `0` none (the default), `1` no
+    /// view-depth cue, `2` one texel of the tile for every fragment, `4` a
+    /// fixed packet colour, `8` no enhanced lighting, `16` no occlusion fade,
+    /// `32` the interpolated packet colour shown raw. A host's diagnostic
+    /// build cycles it; nothing else sets it.
+    pub fn set_ground_diag(&self, mode: u32) {
+        self.ground_diag.set(mode);
     }
 
     /// Read current PSX-mode flag.

@@ -51,6 +51,14 @@ enum Cmd {
         /// the SIO pad exchange returns at once).
         #[arg(long)]
         interrupts: bool,
+        /// With `--interrupts`: charge each vertical blank the pad exchange
+        /// PCSX-Redux answers (`FrameRunner::answer_pad_exchange`).
+        #[arg(long)]
+        pad_exchange: bool,
+        /// With `--interrupts`: time the GPU's DMA as PCSX-Redux does and take
+        /// its interrupt (`Memory::gpu_dma`, as `battle-cost --mode dma`).
+        #[arg(long)]
+        gpu_dma: bool,
         /// One CSV row per routine per frame instead of the table.
         #[arg(long)]
         csv: bool,
@@ -160,6 +168,10 @@ enum Cmd {
         /// first whole frame on).
         #[arg(long, value_delimiter = ',')]
         steps: Vec<u8>,
+        /// `irq`, `dma`: charge each vertical blank the pad exchange
+        /// PCSX-Redux answers (`FrameRunner::answer_pad_exchange`).
+        #[arg(long)]
+        pad_exchange: bool,
     },
 }
 
@@ -353,12 +365,15 @@ fn main() -> Result<()> {
             frames,
             mode,
             steps,
-        } => battle_cost(&state.load()?, frames, &mode, &steps)?,
+            pad_exchange,
+        } => battle_cost(&state.load()?, frames, &mode, &steps, pad_exchange)?,
         Cmd::FrameCost {
             state,
             frames,
             csv,
             interrupts,
+            pad_exchange,
+            gpu_dma,
             calls,
             funcs,
             hist,
@@ -395,6 +410,10 @@ fn main() -> Result<()> {
             let mut run = FrameRunner::with_routines(&s, &routines);
             if interrupts {
                 run.take_interrupts();
+                if pad_exchange {
+                    run.answer_pad_exchange();
+                }
+                run.cpu.mem.gpu_dma = gpu_dma;
             }
             run.settle()?;
             for spec in &poke {
@@ -500,7 +519,13 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result<()> {
+fn battle_cost(
+    s: &PcsxState,
+    frames: usize,
+    mode: &str,
+    steps: &[u8],
+    pad_exchange: bool,
+) -> Result<()> {
     use psx_retail_exec::battle_cost as bc;
     match mode {
         "console" | "irq" | "dma" => {
@@ -514,6 +539,9 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result
             let mut run = FrameRunner::with_routines(s, &[]);
             if irq {
                 run.take_interrupts();
+                if pad_exchange {
+                    run.answer_pad_exchange();
+                }
             }
             run.cpu.mem.gpu_dma = mode == "dma";
             let mut pc = s.pc;

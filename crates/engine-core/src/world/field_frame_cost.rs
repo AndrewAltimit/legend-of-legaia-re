@@ -127,6 +127,11 @@ pub struct CostPlaced {
     pub quads: u16,
     pub lit: u16,
     pub mesh: MeshCost,
+    /// The record's angles (`+0x08 / +0x0A / +0x0C`), which the case-5 draw
+    /// composes as the decoration's are (`FUN_80026988`), and its mesh in
+    /// [`FieldCostTable::decoration_geoms`] (`None` for none).
+    pub angles: [u16; 3],
+    pub geom: Option<u32>,
 }
 
 /// A field scene's static cost inputs, built once at scene entry.
@@ -162,8 +167,8 @@ pub struct FieldCostTable {
     /// The scene pack's meshes by pack slot (retail `DAT_8007C018[5..]`), the
     /// library a move-VM part's record names (`record[+0] - 5`).
     pub part_meshes: Vec<MeshCost>,
-    /// The decoration draws' pack meshes as their leaves walk them, one per
-    /// distinct mesh ([`CostCell::geom`]).
+    /// The decoration and placed draws' pack meshes as their leaves walk
+    /// them, one per distinct mesh ([`CostCell::geom`], [`CostPlaced::geom`]).
     pub decoration_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
     /// A kingdom overworld's table (`map01..map03`): its decoration cells
     /// are the field sweep's, run by PROT 0901's clone of it
@@ -447,6 +452,15 @@ impl FieldFrameFeatures {
     }
 }
 
+/// The frame's camera and the bound objects' live draw state, for
+/// [`World::price_placed_outcomes`].
+struct PlacedOutcomeView<'a> {
+    gte: &'a legaia_render_kernels::gte::FieldGteView,
+    turns: std::collections::HashMap<usize, [u16; 3]>,
+    moves: std::collections::HashMap<usize, [i32; 3]>,
+    scales: std::collections::HashMap<usize, u16>,
+}
+
 /// What one field frame draws ([`World::field_frame_features`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FieldFrameFeatures {
@@ -506,6 +520,10 @@ pub struct FieldFrameFeatures {
     /// The elevation-table scans of the frame's floor samples
     /// (`World::field_floor_scan_cycles`).
     pub floor_scan_cycles: u32,
+    /// The field ripple's band emitter ran this frame (`FUN_801D7EA0`,
+    /// armed by `FUN_801D1344` while the op-`4C 4A` / `4C 4B` words are up):
+    /// [`World::field_ripple_rows`].
+    pub ripple_bands: bool,
     pub decoration_groups: u32,
     pub decoration_kinds: [u32; 12],
     /// Of [`Self::decoration_kinds`]: the primitives priced by their leaf
@@ -526,6 +544,12 @@ pub struct FieldFrameFeatures {
     /// The placed meshes' primitives that take the off-screen-tested
     /// depth-cued leaves (a non-zero cull radius).
     pub placed_offtest_kinds: [u32; 12],
+    /// Of [`Self::placed_kinds`] and [`Self::placed_offtest_kinds`]: the
+    /// primitives priced by their leaf outcome under the frame's camera
+    /// ([`super::field_deco_outcomes`]), and what they cost, in cycles x 10.
+    pub placed_outcome_kinds: [u32; 12],
+    pub placed_offtest_outcome_kinds: [u32; 12],
+    pub placed_outcome_cycles_x10: u64,
     /// The placements whose meshes the hosts draw this frame (the derived
     /// model's count; [`Self::npcs`] is the fitted model's).
     pub npc_models: u32,
@@ -541,6 +565,15 @@ pub struct FieldFrameFeatures {
     /// dispatcher (`0x8001BC34..0x8001BC64`, `0x8001BD80..0x8001BD88`).
     pub npc_clip_objects: u32,
     pub npc_clip_prims: u32,
+    /// Of the models: the objects, their vertices, and their triangles and
+    /// quads, that a non-zero `+0x7A` (field-VM `43 07`) sends through the
+    /// shatter renderer `FUN_80029888` / `FUN_80029DD8` in place of the
+    /// dispatcher (`0x8001BC6C..0x8001BD78`), under
+    /// [`WorldToggles::field_cost_shatter`](super::WorldToggles::field_cost_shatter).
+    pub npc_shatter_objects: u32,
+    pub npc_shatter_verts: u32,
+    pub npc_shatter_tris: u32,
+    pub npc_shatter_quads: u32,
     /// Of [`Self::npc_clip_prims`]: those of models whose anchor stands
     /// inside the row's slab, which the renderer keeps and links
     /// ([`World::effect_clip_keeps_anchor`]).
@@ -620,12 +653,20 @@ pub struct FieldFrameFeatures {
     /// `None` prices the actor at its mean.
     pub system_ops: Option<(u32, u32)>,
     /// The player's model, when the scene's table holds it.
+    /// The player's model draws through the depth-cued leaves: its draw
+    /// tint's blend `+0x78` is non-zero (op `4C 81`), under
+    /// [`WorldToggles::field_cost_tint_bank`](super::WorldToggles::field_cost_tint_bank).
+    pub player_cued: bool,
     pub player: Option<MeshCost>,
     /// The player's `+0x42` is raised: its model takes the clip arm.
     pub player_clipped: bool,
     /// The draw walk's near reject drops the player's model (view depth
     /// under `0xA1`, `0x8001AE9C`): only its list entry runs.
     pub player_near_rejected: bool,
+    /// The player's render scale `+0x72` is `0`: the animated renderer
+    /// `FUN_8001B964` returns at its head (`beq v0,zero` at `0x8001B9A0`),
+    /// ahead of every object, so the model costs nothing past its entry.
+    pub player_scale0: bool,
     /// The raised player's anchor stands inside its row's slab.
     pub player_clip_kept: bool,
     /// The field party HUD's panel the player's tick builds this frame
@@ -1260,6 +1301,54 @@ impl World {
     /// entry, `FUN_8005B038` over its deltas. `[calls, copied vertices,
     /// morphed vertices]`.
     // REF: FUN_8001C604, FUN_8005B038
+    /// Price placed object `p`'s primitives by their leaf outcome: the
+    /// case-5 draw transforms the mesh at the actor's position and angles
+    /// (`FUN_8001ADA4`, the matrix `FUN_80026988` composes as the decoration
+    /// pass does) and hands it to the dispatcher `FUN_80043390` with the
+    /// colour word `+0x74`, whose off-screen-test bit a cull radius raises.
+    /// The bound actor's live turn and move are its own; a scaled one keeps
+    /// the pooled figure.
+    ///
+    /// REF: FUN_8001ADA4, FUN_80026988, FUN_80043390
+    fn price_placed_outcomes(
+        &self,
+        f: &mut FieldFrameFeatures,
+        p: &CostPlaced,
+        view: &PlacedOutcomeView<'_>,
+        geom: &super::field_deco_outcomes::DecoGeom,
+        scratch: &mut Vec<(i32, i32, i64)>,
+    ) {
+        if p.object.is_some_and(|k| view.scales.contains_key(&k)) {
+            return;
+        }
+        let angles = p
+            .object
+            .and_then(|k| view.turns.get(&k).copied())
+            .unwrap_or(p.angles);
+        let d = p
+            .object
+            .and_then(|k| view.moves.get(&k).copied())
+            .unwrap_or([0; 3]);
+        let pos = [
+            i32::from(p.x) + d[0],
+            i32::from(p.y) + d[1],
+            i32::from(p.z) + d[2],
+        ];
+        let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles);
+        let offtest = p.radius != 0;
+        let (c, k) =
+            super::field_deco_outcomes::price_decoration(geom, &t, offtest, offtest, None, scratch);
+        f.placed_outcome_cycles_x10 += c as u64;
+        let bank = if offtest {
+            &mut f.placed_offtest_outcome_kinds
+        } else {
+            &mut f.placed_outcome_kinds
+        };
+        for (a, b) in bank.iter_mut().zip(k) {
+            *a += b;
+        }
+    }
+
     fn field_morph_work(&self, owner: MorphOwner, mesh: &MeshCost) -> [u32; 3] {
         let Some(st) = self.npcs.morphs.get(&owner) else {
             return [0; 3];
@@ -1337,6 +1426,7 @@ impl World {
             morph_weight_rest_vertices: morph_weights[1],
             morph_weight_deltas: morph_weights[2],
             irq_by_vblank: self.toggles.field_cost_irq_count,
+            ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             floor_scan_cycles: if self.toggles.field_cost_exact_paths {
                 self.field_floor_scan_cycles()
             } else {
@@ -1461,6 +1551,15 @@ impl World {
             }
         }
         let gte = self.npcs.cull_camera.as_ref().map(placed_cull_gte);
+        let placed_outcomes = outcome_gte
+            .as_ref()
+            .filter(|_| self.toggles.field_cost_placed_outcomes && !table.overworld)
+            .map(|g| PlacedOutcomeView {
+                gte: g,
+                turns: self.object_draw_turns(),
+                moves: self.object_draw_displacements(),
+                scales: self.object_render_scales(),
+            });
         let sw = &self.terrain.static_window;
         for p in &table.placed {
             if self.field_actor_culled_at(p.x, p.z, i16::from(p.radius)) {
@@ -1486,6 +1585,12 @@ impl World {
                 f.placed_near_prims += u32::from(p.prims);
             } else {
                 f.add_placed(p);
+                if let Some((g, geom)) = placed_outcomes
+                    .as_ref()
+                    .zip(p.geom.and_then(|i| table.decoration_geoms.get(i as usize)))
+                {
+                    self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch);
+                }
                 if let Some(r) = p.bind {
                     f.add_morph(self.field_morph_work(MorphOwner::Object(r), &p.mesh));
                 }
@@ -1588,16 +1693,40 @@ impl World {
                 }
                 continue;
             }
+            // A non-zero `+0x7A` takes every object through the shatter
+            // renderer (`bne v0,zero,0x8001BC94` at `0x8001BC74`, the call
+            // at `0x8001BD70`), which splits each primitive itself: no
+            // dispatcher draw, group decode or leaf.
+            if self.toggles.field_cost_shatter && self.field_npc_shatter(slot).is_some() {
+                f.npc_shatter_objects += u32::from(m.objects);
+                f.npc_shatter_verts += u32::from(m.verts);
+                for (i, &k) in m.kinds.iter().enumerate() {
+                    if i % 2 == 0 {
+                        f.npc_shatter_tris += u32::from(k);
+                    } else {
+                        f.npc_shatter_quads += u32::from(k);
+                    }
+                }
+                continue;
+            }
             f.npc_objects += u32::from(m.objects);
             f.npc_groups += u32::from(m.groups);
             // The actor's colour word `+0x74` (the channel's `field_74`): a
             // non-zero mode byte sends its primitives through the depth-cued
-            // leaves (`koin1b`'s `0x10808080` models).
-            let cued = self.field_vm.channels.iter().any(|c| {
-                !c.object_bind
-                    && c.placement_index == usize::from(slot)
-                    && c.ctx.field_74 & 0xFF00_0000 != 0
-            });
+            // leaves (`koin1b`'s `0x10808080` models). So does a non-zero
+            // `+0x78`, the draw tint's blend (op `4C 81`): the dispatcher
+            // takes the depth-cued handler set whenever its `a2` is
+            // non-zero (`beq zero,a2` at `0x80043494`, the table offset
+            // `0x50` at `0x800434E4`; `FUN_8001B964` passes `+0x78` at
+            // `0x8001BC80`). `bubu2` `P2[2]`'s tinted bodies (`+0x78` of
+            // `0x200`, `0xBB8`, `0x12C`) draw every primitive there.
+            let cued = (self.toggles.field_cost_tint_bank
+                && self.field_npc_draw_tint(usize::from(slot)).is_some())
+                || self.field_vm.channels.iter().any(|c| {
+                    !c.object_bind
+                        && c.placement_index == usize::from(slot)
+                        && c.ctx.field_74 & 0xFF00_0000 != 0
+                });
             let bank = if cued {
                 &mut f.npc_cued_kinds
             } else {
@@ -1672,6 +1801,7 @@ impl World {
             .player_actor_slot
             .is_some_and(|s| self.locomotion.actor_moving.contains(&s));
         f.player = table.player;
+        f.player_cued = self.toggles.field_cost_tint_bank && self.player_draw_tint().is_some();
         // The player's model takes the kind-1 arm's near reject as every
         // walker's does (`slti v0,v0,0xa1` at `0x8001AE9C`, unless
         // `+0x52 & 0x20`): a cutscene camera turned past it draws none of
@@ -1689,6 +1819,11 @@ impl World {
                     m.field_52 & 0x20 != 0,
                 )
             });
+        // A hidden player (`CC F8 40 00 00 ..`, render scale `0`) passes the
+        // walk's gates and is refused by the renderer at its head:
+        // `taiku2_field_door_hop` holds Vahn at `+0x72 = 0` and retail's
+        // walk spends `220` cycles on him.
+        f.player_scale0 = self.player_actor_slot.is_some() && self.player_scale_word() == 0;
         // The player's model takes the clip arm on its own `+0x42` too
         // (`CC F8 C2`, `World::field_vm.player_field_42`): the animated
         // renderer reads the word off whichever actor it draws.
@@ -1709,9 +1844,21 @@ impl World {
             .toggles
             .field_cost_exact_paths
             .then_some(self.field_vm.system_slice_ops);
-        f.fog = u32::from(self.fog.live);
-        // The quads the last walk left; a closed gate runs no walk.
-        f.fog_quads = if self.fog.gate {
+        // The render pass calls the walk `FUN_8003F348` only in game mode `3`
+        // with the particle gate `_DAT_8007B854` up (`0x80026EB0`,
+        // `0x80026EC4`), the same test `fog_render_step` takes. A closed
+        // gate walks no record: `fog.live` is then the survivors' count a
+        // walk of an earlier scene left (`gp+0x990`, which no init clears),
+        // and the opening's `town01`, gate down, carried `map01`'s `72`.
+        let fog_walks =
+            Self::fog_mode(self.mode) && self.fog.gate && self.world_map.map_display.is_none();
+        f.fog = if fog_walks {
+            u32::from(self.fog.live)
+        } else {
+            0
+        };
+        // The quads the last walk left.
+        f.fog_quads = if fog_walks {
             self.fog.quads.len() as u32
         } else {
             0
@@ -1938,6 +2085,7 @@ mod tests {
                 quads: 0,
                 lit: 0,
                 mesh: MeshCost::default(),
+                ..CostPlaced::default()
             }],
             ground,
             ground_tiers: Vec::new(),
@@ -1961,6 +2109,148 @@ mod tests {
         assert_eq!((f.decoration_draws, f.decoration_prims), (1, 10));
         assert_eq!((f.placed_draws, f.placed_prims), (1, 7));
         assert_eq!(f.ground_cells, 1);
+        // The survivors' count an earlier scene's walk left walks nothing
+        // while the particle gate is down; raised, the walk takes them.
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.fog.live = 72;
+        w.fog.gate = false;
+        assert_eq!(w.field_frame_features().unwrap().fog, 0);
+        w.fog.gate = true;
+        assert_eq!(w.field_frame_features().unwrap().fog, 72);
+    }
+
+    /// A placement model whose `+0x7A` is raised leaves the dispatcher's
+    /// counts for the shatter renderer's: its objects, vertices, and
+    /// triangles and quads by leaf kind parity.
+    #[test]
+    fn a_shattering_model_is_priced_through_the_shatter_renderer() {
+        let mut w = World::new();
+        let mut kinds = [0u16; 12];
+        kinds[4] = 6;
+        kinds[5] = 4;
+        w.install_field_cost_table(Some(FieldCostTable {
+            npc_meshes: vec![MeshCost {
+                objects: 2,
+                verts: 30,
+                groups: 4,
+                kinds,
+            }],
+            npc_spawns: vec![(4160, 11840)],
+            ..FieldCostTable::default()
+        }));
+        w.npcs.positions.insert(0, (4160, 11840));
+        w.npcs.cull_view = Some(town01_view());
+        let plain = w.field_frame_features().unwrap();
+        assert_eq!((plain.npc_models, plain.npc_objects), (1, 2));
+        assert_eq!(plain.npc_shatter_objects, 0);
+        w.npcs.faces.insert(0, (1, 0x100));
+        let f = w.field_frame_features().unwrap();
+        assert_eq!((f.npc_models, f.npc_objects, f.npc_groups), (1, 0, 0));
+        assert_eq!(
+            (
+                f.npc_shatter_objects,
+                f.npc_shatter_verts,
+                f.npc_shatter_tris,
+                f.npc_shatter_quads
+            ),
+            (2, 30, 6, 4)
+        );
+        assert!(
+            super::super::field_frame_units::derived_field_frame_cost(&f)
+                > super::super::field_frame_units::derived_field_frame_cost(&plain)
+        );
+        w.toggles.field_cost_shatter = false;
+        assert_eq!(w.field_frame_features().unwrap().npc_objects, 2);
+    }
+
+    /// A player at render scale `0` costs its list entry only: the renderer
+    /// returns at its head (`0x8001B9A0`), as a near-rejected one does.
+    #[test]
+    fn a_hidden_player_prices_no_model() {
+        use super::super::field_frame_units::derived_field_frame_cost;
+        let mesh = MeshCost {
+            objects: 10,
+            verts: 200,
+            groups: 40,
+            kinds: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 380, 0],
+        };
+        let drawn = FieldFrameFeatures {
+            player: Some(mesh),
+            ..FieldFrameFeatures::default()
+        };
+        let hidden = FieldFrameFeatures {
+            player_scale0: true,
+            ..drawn
+        };
+        let rejected = FieldFrameFeatures {
+            player_near_rejected: true,
+            ..drawn
+        };
+        assert!(derived_field_frame_cost(&hidden) < derived_field_frame_cost(&drawn));
+        assert_eq!(
+            derived_field_frame_cost(&hidden),
+            derived_field_frame_cost(&rejected)
+        );
+    }
+
+    /// A placed primitive priced by its leaf outcome leaves the pooled mix
+    /// for what its path costs: `275` linked kind-`17` quads at `316`
+    /// cycles each cost more than the pool's `188`.
+    #[test]
+    fn a_placed_outcome_replaces_the_pooled_figure() {
+        use super::super::field_frame_units::derived_field_frame_cost;
+        let mut kinds = [0u32; 12];
+        kinds[9] = 275;
+        let pooled = FieldFrameFeatures {
+            placed_offtest_kinds: kinds,
+            ..FieldFrameFeatures::default()
+        };
+        let priced = FieldFrameFeatures {
+            placed_offtest_outcome_kinds: kinds,
+            placed_outcome_cycles_x10: 275 * 3160,
+            ..pooled
+        };
+        let none = FieldFrameFeatures::default();
+        let d =
+            |f: &FieldFrameFeatures| derived_field_frame_cost(f) - derived_field_frame_cost(&none);
+        // The pool prices kind 17 at `188`: the outcome adds `128` a quad.
+        assert!((d(&priced) - d(&pooled) - 275 * 128 / 2146).abs() <= 2);
+    }
+
+    /// A model with a draw tint's blend up (`+0x78`, op `4C 81`) draws
+    /// through the depth-cued leaves, as a colour word with a mode byte does.
+    #[test]
+    fn a_tinted_model_is_priced_on_the_depth_cued_leaves() {
+        use legaia_engine_field::object_tint::{ActorTint, ActorTintKey};
+        let mut w = World::new();
+        let mut kinds = [0u16; 12];
+        kinds[10] = 8;
+        w.install_field_cost_table(Some(FieldCostTable {
+            npc_meshes: vec![MeshCost {
+                objects: 1,
+                verts: 10,
+                groups: 1,
+                kinds,
+            }],
+            npc_spawns: vec![(4160, 11840)],
+            ..FieldCostTable::default()
+        }));
+        w.npcs.positions.insert(0, (4160, 11840));
+        w.npcs.cull_view = Some(town01_view());
+        let plain = w.field_frame_features().unwrap();
+        assert_eq!((plain.npc_kinds[10], plain.npc_cued_kinds[10]), (8, 0));
+        w.field_vm.actor_tints.insert(
+            ActorTintKey::Npc(0),
+            ActorTint {
+                colour: 0x98_5252,
+                blend: 0xBB8,
+                ..ActorTint::default()
+            },
+        );
+        let f = w.field_frame_features().unwrap();
+        assert_eq!((f.npc_kinds[10], f.npc_cued_kinds[10]), (0, 8));
+        w.toggles.field_cost_tint_bank = false;
+        assert_eq!(w.field_frame_features().unwrap().npc_kinds[10], 8);
     }
 
     fn town01_view() -> FieldCullView {
@@ -2022,6 +2312,7 @@ mod tests {
             quads: 0,
             lit: 0,
             mesh: MeshCost::default(),
+            ..CostPlaced::default()
         }
     }
 

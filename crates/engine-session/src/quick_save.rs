@@ -179,7 +179,7 @@ pub fn empty_slot_notice() -> String {
 }
 
 /// `"just now"`, `"5 min ago"`, `"2 h ago"`, `"3 days ago"`.
-fn age_words(secs: u64) -> String {
+pub fn age_words(secs: u64) -> String {
     match secs {
         0..60 => "just now".to_string(),
         60..3600 => format!("{} min ago", secs / 60),

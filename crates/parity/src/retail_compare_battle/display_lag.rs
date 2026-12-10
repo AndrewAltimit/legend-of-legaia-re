@@ -66,7 +66,9 @@ pub struct DisplayPhase {
     pub back: u8,
     /// The newest ordering table's bucket-array start, when known.
     pub newest: Option<u32>,
-    /// The steps of the RAM's pass and the one before ([`pass_steps`]).
+    /// The steps of the RAM's pass and the one before: the bodies' cursor
+    /// rings' ([`body_ring_steps`]) where they answer, else the duration
+    /// history's ([`pass_steps`]).
     pub steps: [u16; 2],
     /// What told the phase.
     pub evidence: PhaseEvidence,
@@ -81,8 +83,24 @@ impl DisplayPhase {
 }
 
 /// The double buffer's phase at the capture instant ([`DisplayPhase`]).
+///
+/// The displayed passes' steps are the ones the bodies moved by, as the
+/// two-pass law reads them ([`display_lag_vsyncs`]). The history's newest
+/// entry is the duration the frame driver stored at the end of the last
+/// pass, and the step it takes off it (`0x80017098..0x8001715C`, into
+/// `0x1F800393` ahead of the vsync wait) is the
+/// one the *next* pass runs, so a state saved before that pass's tick holds
+/// a history one pass ahead of what it drew.
+/// `battle_map01_lippian_kiss_of_death_mid_cast` reads history `4, 2` and
+/// rings `2, 2`; its backdrop weight `1536` (`+0x78`, `64` a vsync,
+/// `FUN_80050120`) stood at `1280` on screen, four vsyncs back (a seat
+/// sweep over `1152..1792` peaks there, `image` `.28` to `.56`), and
+/// `battle_garmel_songi_hyper_wave_mid_cast` (`3, 2` against `2, 2`) reads
+/// `.81` to `.95`.
 pub fn display_phase(ram: &[u8]) -> DisplayPhase {
-    let steps = pass_steps(ram).map(|s| u16::from(s.max(1)));
+    let steps = body_ring_steps(ram)
+        .unwrap_or_else(|| pass_steps(ram))
+        .map(|s| u16::from(s.max(1)));
     let ctx = game_anchors::u32_at(ram, BATTLE_CTX);
     let (newest, evidence) = if let Some(t) = newest_table_by_children(ram) {
         (Some(t), PhaseEvidence::EffectChildren)

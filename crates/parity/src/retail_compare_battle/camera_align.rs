@@ -1788,7 +1788,7 @@ const STRIKE_LOOP_STATE: u8 = 0x1E;
 /// The return state: each held pass re-arms case 7 on the attacker's and the
 /// target's body pairs as the strike loop does (`li a1,0x7` at `0x801E56BC`),
 /// while the attacker walks back.
-const RETURN_STATE: u8 = 0x20;
+pub(super) const RETURN_STATE: u8 = 0x20;
 /// A monster's walk clip `+0x1D9` (the tag-`1` entry, `ActionSteer::walk_clock`).
 const WALK_CLIP: u8 = 1;
 /// The anim-cursor ring (`+0x17A`, one halfword a pass, slot `0` live).
@@ -1974,13 +1974,35 @@ fn return_target_end_shift(ram: &[u8], ctx: u32, actor: u32) -> Option<[i32; 9]>
     let body = |k: u32| {
         super::framing_body::body_pair_on_ring_slot(ram, target, k).map(|b| b.map(i32::from))
     };
-    let (t1, t2) = (body(1)?, body(2)?);
+    let t2 = body(2)?;
     // The focus records hold the endpoint negated.
     let end = |k: u32| i32::from(game_anchors::u16_at(ram, ctx + TWEEN_TABLE + k * 4 + 2) as i16);
-    let fits = [(6u32, 0usize), (8, 1)]
-        .iter()
-        .all(|&(k, i)| (-end(k) - t1[i]).abs() <= STRIKE_FOCUS_FIT);
-    if !fits || t1 == t2 {
+    let fits = |t: [i32; 2]| {
+        [(6u32, 0usize), (8, 1)]
+            .iter()
+            .all(|&(k, i)| (-end(k) - t[i]).abs() <= STRIKE_FOCUS_FIT)
+    };
+    // Case 8 copies the target's held pair into the endpoint (`0x801D67D0`
+    // on), so the endpoint is what the RAM's arm read. Slot `1` stands in for
+    // it where it decodes; a slot that ran into its own loop decodes on the
+    // blend toward the clip's first frame, not the pose the pass held, and
+    // then a target at rest since (its held pair still the endpoint) names
+    // the arm's pair by the endpoint itself
+    // (`minigame_muscle_dome_retail_tornado_flame`: Red Piura's slot `1`
+    // decodes `781` past its loop, the endpoint and its held pair `957`).
+    let t1 = match body(1) {
+        Some(t1) if fits(t1) => t1,
+        _ if super::framing_body::slot_loops(ram, target, 1)
+            && fits([
+                i32::from(game_anchors::i16_at(ram, target + 0x3C)),
+                i32::from(game_anchors::i16_at(ram, target + 0x40)),
+            ]) =>
+        {
+            [-end(6), -end(8)]
+        }
+        _ => return None,
+    };
+    if t1 == t2 {
         return None;
     }
     let mut shift = [0i32; 9];

@@ -26,7 +26,11 @@ pub struct ColourWord {
     pub far: [u8; 3],
     /// The depth-cue level, `IR0` for every fog-bank prim (`lwc2 t0,
     /// -0x2DC(t2)` in the bank handlers) - `+0x78`, with bit 0 forced when
-    /// the mode byte is non-zero (`ori a2,a2,1` at `0x800433CC`).
+    /// the mode byte is non-zero (`ori a2,a2,1` at `0x800433CC`). The
+    /// dispatcher stores it unclamped (`sw a2,-0x2DC(t2)` at `0x800433F0`),
+    /// so a level of `0x1000` under a non-zero mode byte loads `0x1001`: one
+    /// step past the far colour, which takes every channel baked brighter
+    /// than it one unit below it ([`Self::cue`]).
     pub ir0: u16,
     /// Mode bit `0x20` (`lui s1,0x2000` / `and` at `0x800434EC..0x800434F0`):
     /// the dispatcher selects handler bank 3 (`ori s2,s2,0xF0`), whose
@@ -70,7 +74,7 @@ impl ColourWord {
             semi: w >> 31 != 0,
             abr: mode & 3,
             far: [w as u8, (w >> 8) as u8, (w >> 16) as u8],
-            ir0: ir0.min(0x1000),
+            ir0,
             split_quads: mode & 0x20 != 0,
             double_sided: mode & 0x08 != 0,
             far_corner: mode & 0x10 != 0,
@@ -86,9 +90,12 @@ impl ColourWord {
     }
 
     /// A packet colour after the depth cue: `c + (far - c) * IR0 >> 12`
-    /// per channel (the GTE `DPCS` the fog banks run).
+    /// per channel (the GTE `DPCS` the fog banks run, exact: with the far
+    /// colour at `byte << 4` the GTE's `c << 16 + (far - (c << 4)) * IR0`
+    /// shifted down by `16` is this floor). `IR0` is the register's signed
+    /// halfword (`lwc2` sign-extends it).
     pub fn cue(&self, c: [u8; 3]) -> [u8; 3] {
-        let ir0 = i32::from(self.ir0);
+        let ir0 = i32::from(self.ir0 as i16);
         std::array::from_fn(|k| {
             let (c, f) = (i32::from(c[k]), i32::from(self.far[k]));
             (c + (((f - c) * ir0) >> 12)).clamp(0, 255) as u8
@@ -295,6 +302,19 @@ mod tests {
             far_corner: false,
         };
         assert_eq!(c.cue([0x80, 0x40, 0xFF]), [0x40, 0x20, 0x7F]);
+    }
+
+    /// A full level under a non-zero mode byte loads `0x1001`: a channel
+    /// baked brighter than the far colour lands one unit below it, one baked
+    /// darker on it; a zero mode byte keeps `0x1000` and lands on it.
+    #[test]
+    fn a_mode_byte_lifts_a_full_level_one_step_past_the_far_colour() {
+        let raised = ColourWord::from_words(0x8020_2020, 0x1000);
+        assert_eq!(raised.ir0, 0x1001);
+        assert_eq!(raised.cue([0x80, 0x10, 0x20]), [0x1F, 0x20, 0x20]);
+        let plain = ColourWord::from_words(0x0020_2020, 0x1000);
+        assert_eq!(plain.ir0, 0x1000);
+        assert_eq!(plain.cue([0x80, 0x10, 0x20]), [0x20, 0x20, 0x20]);
     }
 
     /// Inferno's wall `0x58000000` links at its farthest corner; its floor's

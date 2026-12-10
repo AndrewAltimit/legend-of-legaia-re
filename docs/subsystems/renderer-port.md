@@ -489,7 +489,11 @@ which is the port's frame to the pixel; the capture's walk fills `0 -> 3 -> 1 ->
 of a flat quad stands in for the one whose slot it takes in the walk's outline,
 wound as the packet's first triangle is (`quad_walk_outline_corner`), so the
 two triangles cover the walk's polygon and the fragment reads the walk's UV.
-The film's state `0x2E` reads `.895` by triangles and `1.000` by the walk. The
+The film's state `0x2E` reads `.895` by triangles and `1.000` by the walk on the
+film's block score (`within`). Pixel for pixel it reads `.826`: the panel's top
+band, where the capture draws one dark texel a row (green `1` of `31`) and the
+port the panel's textured grass two to three steps brighter, the walk's UV or
+cue across the folded corners not carried yet. The
 console draws neither: its first triangle spans `2047` columns and the
 polygon-size limit skips it. The stand-in runs in battle frames only. On the
 field it lifts `map03_field_door_hop` (`.997` to `1.000`) but opens black holes
@@ -640,7 +644,11 @@ quad its outline walk, in integers too.
 Three more rules travel with it:
 
 - the depth cue runs on the corner colours, as `DPCS` does, and the GPU
-  interpolates the result;
+  interpolates the result; a corner on or behind the eye reads the cue at depth
+  zero, so a draw whose object carries one `IR0` word (the battle backdrop's
+  `+0x78`, an actor's tint) keeps it over a packet the GTE's `SX` / `SY` clamp
+  folded, as retail's leaf loads that word for every packet ahead of `DPCS`
+  (`lwc2` into `IR0` at `0x80044F5C` in `FUN_80044DC8`);
 - a quad whose two halves face opposite ways is drawn whole, since retail links
   the packet when either half faces the eye;
 - a ground cell's corners come from its flat reference with the mesh's
@@ -972,6 +980,7 @@ battle units the port draws `SZ` is `w` itself.
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
 | Theeder prongs, charge beam's far half | over the 3D frame in their own order | depth-tested at their two ends' average entry |
 | Battle fades past the text's bucket | over the 3D frame | sorted and depth-tested at their layer's entry |
+| Cross Beam's beam bodies | over the 3D frame | sorted and depth-tested at entry `0x400` |
 | Other screen primitives (value readout, HUD) | over the 3D frame in their own order | unchanged |
 
 A fixed entry is a depth too: entry `n` holds the leaves whose mean `SZ` is
@@ -986,8 +995,9 @@ A fade's layer is an entry as well: `FUN_80024EE4` links its quad at `ot + 4 * l
 Cross Beam's subtractive wash links at `128` and its rings and beams at `64` and `63`,
 so the beams draw over it untouched (`screen_layers::link_battle_fade`). The fade also
 links a draw mode with the dither bit down (`0xE100004E` on that frame), so retail draws
-everything nearer undithered; the port dithers by the frame (`World::frame_dither`) and
-does not model that half.
+everything nearer undithered, and the beam builder's own packets at `0x400` and `2` do the
+same through arm 3: the port cuts the frame's dither there
+([shading](shading.md#a-battle-frame-can-lose-its-dither), `World::battle_dither_cut`).
 
 A streak ribbon links where its call projected it, not where the drawn camera
 puts its anchor. `FUN_801E1D98` links every segment at the entry its anchor's

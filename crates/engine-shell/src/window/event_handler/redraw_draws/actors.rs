@@ -312,7 +312,13 @@ impl<'m> DrawCtx<'_, 'm> {
                 // Retail links every grid quad into one far ordering-table
                 // entry (`0x3FEC >> otshift`, `0x801D02D4..0x801D02E0`): the
                 // floor never hides what is drawn after it.
-                mvp: legaia_engine_render::pin_to_far_bucket(cam * flip),
+                // The ground diagnostic's "floor at real depth" test
+                // (`cycle_battle_ground_diag`) leaves the pin off.
+                mvp: if app.battle_ground_diag == 7 {
+                    cam * flip
+                } else {
+                    legaia_engine_render::pin_to_far_bucket(cam * flip)
+                },
                 cue: app
                     .battle_ground_cue_far
                     .map(|far| legaia_engine_render::DrawCue {

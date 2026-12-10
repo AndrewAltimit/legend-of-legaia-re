@@ -88,7 +88,7 @@ beside its *Play*. One click fetches this platform's archive, checks it against
 `SHA256SUMS` and installs it over the unpacked folder, keeping settings and
 saves ([updating in place](../tooling/releases.md#updating-in-place)).
 
-![The launcher with the disc ready: Play, then Play online beside a gold Update 1.52.0 button, Change disc, Mods, Controls, Recent, Saves folder and Quit, and the option list on the right](../../site/img/guides/launcher-update.png)
+![The launcher with the disc ready: Play, then Play online beside a gold Update 1.53.0 button, Change disc, Mods, Controls, Recent, Saves folder and Quit, and the option list on the right](../../site/img/guides/launcher-update.png)
 
 *A newer release is out: the gold Update button beside Play online.*
 

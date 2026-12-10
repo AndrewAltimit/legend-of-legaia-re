@@ -563,7 +563,7 @@ impl SsaoPass {
         let prepass = |label, src: String, layout: wgpu::VertexBufferLayout<'_>| {
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(label),
-                source: wgpu::ShaderSource::Wgsl(src.into()),
+                source: wgpu::ShaderSource::Wgsl(crate::shaders::platform_positions(src).into()),
             });
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),

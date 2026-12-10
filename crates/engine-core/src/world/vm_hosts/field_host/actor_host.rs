@@ -34,7 +34,7 @@ impl<'a> FieldActorHost for FieldHostImpl<'a> {
         let face = self.world.npcs.faces.entry(slot).or_insert((face_id, 0));
         face.0 = face_id;
         use legaia_engine_motion_vm::ambient_motion::{Ramp, RampKind};
-        self.world.npcs.face_ramps.install(Ramp {
+        self.world.npcs.face_ramps.install_held(Ramp {
             dest: 0x7A,
             owner: u32::from(slot),
             start,

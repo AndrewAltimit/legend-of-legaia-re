@@ -1189,7 +1189,7 @@ rows in `card_held_box`): the record waits as retail's does. Pinned by
 `dream`, `jouine`, `noaru`, `uru`, `urudre2`) set a press of `120` to `300` frames and hold
 their records for it.
 
-Four rules follow from the card being the pager's box:
+Five rules follow from the card being the pager's box:
 
 - **Any context parks on it.** The runner parks every engaged context on its text, so a helper
   record's card holds that record exactly as the modal timeline's does. `uru` `P2[36]`, Tieg's
@@ -1200,6 +1200,12 @@ Four rules follow from the card being the pager's box:
 - **A card's lines load into the box the record left up.** A `0x24` box just before a card
   (`dream` P2[2] and P2[4]) hands the card its rows, as it would any next line, and is not drawn
   on under it.
+- **A card's box takes the format the record writes ahead of its lines.** The VM runs the ops
+  between the press and the first line before the runner parks on it, so a `4C E0` there formats
+  the card's box. `noaru` `P2[31]`'s "Songi" card sets `4C E0 00`, the instant-page latch:
+  retail's pager enters the line whole and waits its `120` press from the next frame (states `2`,
+  then `0x19` for `120` vsyncs). The card install applies each such `4C E0`
+  (`World::write_dialog_window_format`).
 - **The press closes the card** unless the page ends on a `0x24` continuation (`map01`'s card,
   whose rows the blank card scrolls out), and an ordinary line that loads into the box replaces
   it. The engine draws a card as an overlay and the play hosts give the field a neutral pad while
@@ -2192,6 +2198,17 @@ armed at vsync `773`: its count runs out on `828`, the camera takes its last ste
 runs a vsync behind the mover, and a count that runs out inside a frame stands for a step that
 frame's walk already took. With both readings the port's `P2[85]` reaches each of its ops on
 retail's vsync through the box at `1612`.
+
+The two agree on an opening vsync only while each frame's step is the arming frame's: the mover
+banks a frame's whole step on its opening vsync, and the count spends it over the frame's vsyncs, so
+after a step change the count trails the mover by the difference. The opening's `town01` `P2[3]`
+arms its `460`-frame glide on a step-`2` frame and runs on at step `4`: the mover takes its last
+step in the walk at vsync `753` with two of the count left, and the count runs out two vsyncs later,
+inside that frame. That is a last step already taken, not one the next walk owes: retail's record
+moves on at `757`, and its next glide's mover, armed there behind the dead one, steps in the same
+walk. The port reads a trailing count as owing the step only while the mover's credited frames since
+the arm are under the glide (`FieldVmState::glide_arm_credited`); the opening's sound film rings its
+cue at `1418`, on retail's vsync.
 
 **A dead mover is still linked for a frame.** A mover marked dead (by its last step, or a snap's
 kill) stays in list `0` until the walk frees it a frame later, and `FUN_801DD310`'s lookup

@@ -627,6 +627,12 @@ counted in game frames around its read (three passes to the kick, 56 vsyncs,
 the pass that finds the read done and two more; standing while
 `BgmSwapPoller` is in flight and opening a frame after it), seated at
 `AudioState::side_band_load`.
+Stages `0` and `1` wait on `FUN_8003DE7C(1)`, which on the retail path is the
+stream queue's read in flight (`gp+0x988`): a battle pre-stage read issued on
+the frame of the store holds the walk short of its kick (`uru` `P2[32]`: a
+`16`-sector `PLAYER` head from vsync `364` to `382`, the pair levelled `84`
+vsyncs after the store). The engine passes `World::battle_prestage_reading` to
+the walk for it.
 `World::request_side_band` stores the request. `World::tick_side_band_load` runs
 once a game frame ahead of the frame's scripts, as the poller does, so a record
 waiting on the pair runs on in the frame that levels it; it lands the acknowledge, the bank the hosts stage for it
@@ -4589,6 +4595,35 @@ grid happens to sample: `battle_melee_hit_spark`'s `cast_core` read `0.984`, `0.
 engine's recording started a sample earlier or later, where the full search reads `0.997` on each and
 its offset follows the shift sample for sample. Harness-only.
 
+<a id="the-piecewise-cast-fit"></a>
+**The piecewise cast fit.** One offset holds a cast whose keys keep one shift against retail's. A cast
+whose keys drift partway through fits that offset to its louder stretch, and a cue a vsync off its
+retail copy does not correlate, so the row reads how much of the cast sits at one shift, not how far
+the rest is off. It also reads the mix: where the score or the resumed SPU's held voices carry most of
+a window's energy, the cue can sit anywhere. On the Rage string `cast_core_corr` reads `.9922` while
+its cue windows, taken alone at that offset, read `.067`.
+
+`pcm_retail::piece_cast_score` refits each half second whose cast is not silent within four vsyncs of
+the chosen offset (a CD-seek wait's voice on its own offset, the track as the mix re-rendered it), on
+what the track leaves of the recording, and reports three readings beside each cast channel:
+`piece_<channel>_at_offset` (the windows' median correlation at the cast's offset),
+`piece_<channel>_corr` (at each window's own shift) and `piece_<channel>_shift` (the mean distance
+of that shift from the offset, in vsyncs). `audio-pcm.py` prints them under `--check` and never
+counts one a drop, as it does `place_` rows. The `cast` channel's windows keep the score's residue
+and read noisier than `cast_core`'s, and a sustained tone's correlation repeats every period, so its
+shift can land on another lobe (Megaton Press's `cast_core` reads `3.14` vsyncs at `.026` and `.9995`
+on its own row).
+
+| State, `cast_core` | `at_offset` | `corr` | `shift` |
+|---|---:|---:|---:|
+| `evil_medallion_rage_battle` | `.0671` | `.9922` | `1.45` |
+| the same, [console twin](battle-stage-camera.md#the-console-twin) | `.0357` | `.9931` | `.80` |
+| `player_steal_skeleton_pre` | `.0219` | `.9036` | `1.61` |
+| `cort_mystic_circle_mid_cast` | `.9674` | `.9770` | `.47` |
+
+The summons whose voice follows a CD-seek wait read `.98` to `.9998` at their offset, a shift of
+`.3` or under. Harness-only. Grade `capture`.
+
 <a id="a-landings-reaction-cue-keys-a-frame-early"></a>
 **A landing's cue and its reaction's cue ring a frame apart.** Under a homing cast the landing pass rings the
 record's cue (`0x49..0x4B`) and lands the hit, and the victim's reaction clip sounds its own cue track
@@ -4801,6 +4836,26 @@ a key-on that takes one puts it back on the cue bus, so a cue that steals a held
 tail as it does on retail. Over every cast row the fresh recording moves nothing else by more than
 `0.005`, so a row at or above `0.99` keeps the plain one and its second child is saved. The `cast`
 channel keeps the plain recording, since its score render holds no cue voices of the state's.
+
+<a id="a-cast-key-on-takes-over-a-held-voice"></a>
+**A cast key-on takes over a held voice.** The drainer keys a one-shot on voice `23 - cursor` whether
+or not it still sounds ([the drainer's voices](../formats/sfx-table.md#voice-allocation-one-shots-descend-from-23-sustained-cues-ascend-from-7)), and the KON restarts that
+voice on the new note, so the held cue it carried stops there. The resumed SPU knows nothing of the
+cast's key-ons and rang the held cue on under the cast's copy. `battle_gimard_tail_fire_b` stands with
+all four one-shot voices sounding and its cursor on `1`; the cast's first cue `0x16` takes voice `22`
+three vsyncs on, and its first half second read `0.870` at `-0.95` dB that way. Cutting the resumed
+voice `22` on that frame reads `0.999` at `0.00` dB. The child therefore writes each cue key-on's frame
+and voice beside the recording (`<label>.cast.keys`), and the channel's resumed SPU stops each voice
+it names on the key's frame at the cast's fitted offset (`pcm_retail::render_resumed_with_takeovers`);
+the reverb it had already sent rings on. Harness-only.
+
+Which voice the cast takes is the cursor's, and the cursor carries every one-shot keyed since boot:
+`FUN_80016B6C` is its only reader and writer in `SCUS_942.54` and the overlays (`gp+0x4BC`,
+`0x80016D10..0x80016DA8`). The seed replays the fight from its entry on its own history, and on most
+cast states its first cue opens on another voice than the state's cursor names. The child seats the
+state's cursor at its gate (`LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR`, `SfxBank::seat_one_shot_cursor`), beside
+the stream and the HP. On the recorded set it moves no row: wherever the seat names another voice,
+the voices either side of it hold nothing the cast's first cues cut. Harness-only.
 
 <a id="the-stream-at-the-gate-is-the-states"></a>
 **The stream at the gate is the state's.** The seed replays the fight from its entry on a fixed stream,

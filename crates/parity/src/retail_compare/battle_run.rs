@@ -1196,6 +1196,7 @@ pub(super) fn battle_image(
         if battle.displayed_camera()
             && battle.cast_start_cam.is_some()
             && battle.walk_entry_displayed()
+            && !battle.walk_entry_chained()
         {
             env.push(("LEGAIA_BATTLE_CAM_OWN_DISPLAYED", "1".to_string()));
             // The walk back across arm 0, once per style it may have rolled:
@@ -1563,11 +1564,10 @@ pub(super) fn battle_image(
                     battle.drive_display_lag().to_string(),
                 ));
                 env.push(("LEGAIA_CAPTURE_RETAKE_SHOT", "1".to_string()));
-                if let Some(p) = battle.retake_turning_pose().or_else(|| {
-                    battle.retake_stale_walk_pose(crate::retail_compare_battle::displayed_walk_pin(
-                        &entry.label,
-                    ))
-                }) {
+                if let Some(p) = battle
+                    .retake_turning_pose()
+                    .or_else(|| battle.retake_stale_walk_pose())
+                {
                     env.push((
                         "LEGAIA_CAPTURE_RETAKE_POSE",
                         format!(

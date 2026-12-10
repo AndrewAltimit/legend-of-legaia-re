@@ -264,6 +264,7 @@ pub fn hold_cast_caster(world: &mut World, drive: &BattleDrive, snaps: &[GroundS
     if world.battle_ctx.active_actor != crate::battle_drive::engine_seat(seat, pc) {
         return;
     }
+    hold_cast_victims(world, snaps);
     if world.mode != legaia_engine_mode::mode::SceneMode::Battle
         || !CAST_HOLD_STATES.contains(&world.battle_ctx.action_state)
         || world.battle_ctx.queued_action
@@ -284,6 +285,43 @@ pub fn hold_cast_caster(world: &mut World, drive: &BattleDrive, snaps: &[GroundS
         return;
     }
     let _ = snap_battle_ground(world, &mine);
+}
+
+/// The action-SM state a monster's capture module runs its arms in.
+const CAPTURE_BAND_STATE: u8 = 0x70;
+
+/// Stand the party on its captured headings while a monster's cast or
+/// capture module runs ahead of the captured pass.
+///
+/// A capture module seats its effects on the victim's rotation: Scythe
+/// Wind's arm 3 seats the wind's record with `FUN_80021B04(victim + 0x34,
+/// victim + 0x44, 0x801F8348, 0x1000)` (`0x801F7CEC..0x801F7D00`), so every
+/// ring the record's emitter seats after turns off the victim's heading
+/// `+0x46`. The replay reaches the band on the headless seed's ground, where
+/// an earlier round can leave a party seat a few units of heading off the
+/// capture's; snapped only at the gate, the heading is right and the rings
+/// seated before it are not (`dohaty_nova_v2_scythe_wind`: the victim at
+/// `110` against the RAM's `115`, every ring `5` units of yaw off retail's).
+/// Nothing in the band before the captured pass turns a party seat (Scythe
+/// Wind turns its victim on arm 4's exit), so the RAM's heading is the one
+/// the band's seats read.
+///
+/// Only the headings, and only the party's: positions are the replay's (the
+/// band pins its victim itself), and the caster is
+/// [`hold_cast_caster`]'s.
+fn hold_cast_victims(world: &mut World, snaps: &[GroundSnap]) {
+    let state = world.battle_ctx.action_state;
+    if world.mode != legaia_engine_mode::mode::SceneMode::Battle
+        || world.battle_ctx.active_actor < world.party.party_count
+        || !(CAST_HOLD_STATES.contains(&state) || state == CAPTURE_BAND_STATE)
+    {
+        return;
+    }
+    for s in snaps.iter().filter(|s| s.slot < world.party.party_count) {
+        if let (Some(f), Some(a)) = (s.facing, world.actors.get_mut(usize::from(s.slot))) {
+            a.battle.facing_angle = f & 0xFFF;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -356,5 +394,56 @@ mod tests {
         let party = [GroundSnap { slot: 0, ..snap[0] }];
         hold_cast_caster(&mut w, &drive, &party);
         assert_eq!(w.actors[0].move_state.world_x, 0);
+    }
+
+    /// A monster's capture band stands the party on its captured headings
+    /// (only the headings), so the band's seats on a victim's rotation take
+    /// the RAM's; outside the band, or for a party caster, nothing moves.
+    #[test]
+    fn a_monster_capture_band_holds_the_party_headings() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        while w.actors.len() < 5 {
+            w.actors.push(Default::default());
+        }
+        w.actors[0].battle.facing_angle = 110;
+        let snaps = [
+            GroundSnap {
+                slot: 0,
+                x: 0,
+                z: -812,
+                facing: Some(115),
+                body: None,
+            },
+            GroundSnap {
+                slot: 4,
+                x: 61,
+                z: -497,
+                facing: Some(2175),
+                body: None,
+            },
+        ];
+        let drive = BattleDrive::from_env("action,4,112,2,91").expect("drive");
+        w.battle_ctx.active_actor = 4;
+        w.battle_ctx.action_state = 0x50;
+        hold_cast_caster(&mut w, &drive, &snaps);
+        assert_eq!(w.actors[0].battle.facing_angle, 110);
+        w.battle_ctx.action_state = CAPTURE_BAND_STATE;
+        hold_cast_caster(&mut w, &drive, &snaps);
+        assert_eq!(w.actors[0].battle.facing_angle, 115);
+        assert_eq!(w.actors[0].move_state.world_z, 0, "headings only");
+        assert_eq!(
+            w.actors[4].battle.facing_angle, 0,
+            "the caster is not the band's"
+        );
+        w.actors[0].battle.facing_angle = 110;
+        w.battle_ctx.active_actor = 0;
+        hold_cast_caster(
+            &mut w,
+            &BattleDrive::from_env("action,0,112,2,91").expect("drive"),
+            &snaps,
+        );
+        assert_eq!(w.actors[0].battle.facing_angle, 110);
     }
 }

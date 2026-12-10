@@ -144,6 +144,18 @@ pub struct RetailObs {
     /// short of the target (`rimelm_wall_press_left`: yaw `220`, the snap's
     /// `233`). The headless `camera` channel keeps the snap's angles.
     pub seat_angles: Option<[i32; 3]>,
+    /// The screen shake's jitter pair as the state holds it (the scene
+    /// control block `*(0x801C6EA4)` `+0x18` / `+0x1C`), on a field state:
+    /// `[0, 0]` once the amplitude `_DAT_8007B630` is zero. Each frame the
+    /// player tick's `FUN_801D9D30` takes the last pair back out of eye
+    /// X / Y and draws the next, so a shot snapped while the screen shook
+    /// keeps the pair that was live at the snap taken out of it for as long
+    /// as it stands. That offset is `rand()` history no replay draws again,
+    /// so the image child stands a scripted shot on the RAM's eye X / Y and
+    /// pair (`LEGAIA_SEAT_SHAKE`). With the amplitude live the displayed
+    /// frame carries the pass before's pair, which the RAM no longer holds:
+    /// the seat lands the shot's own pose and leaves that pair a residual.
+    pub shake_pair: Option<[i32; 2]>,
     /// The player `(X, Z)` the image child stands on, when it is not the
     /// RAM's: a capture taken while the pad walked the player shows a frame
     /// two passes old, so the child stands one walk step behind the
@@ -631,6 +643,9 @@ impl RetailObs {
                 i32::from(camera.yaw),
                 i32::from(camera.h),
             ]),
+            shake_pair: (matches!(class, StateClass::Field) && player.is_some())
+                .then(|| shake_pair(ram))
+                .flatten(),
             image_seat: None,
             walk: None,
             walk_attr_box: None,
@@ -1356,6 +1371,13 @@ impl RetailObs {
         if let Some([x, y, z]) = self.seat_eye {
             env.push(("LEGAIA_SEAT_EYE", format!("{x},{y},{z}")));
         }
+        // A scripted shot with no glide in flight stands on the RAM's eye
+        // X / Y and jitter pair ([`Self::shake_pair`]).
+        if self.scripts.glide_left.is_none_or(|left| left <= 0)
+            && let (Some([x, y, _]), Some([px, py])) = (self.seat_eye, self.shake_pair)
+        {
+            env.push(("LEGAIA_SEAT_SHAKE", format!("{x},{y},{px},{py}")));
+        }
         if let Some([p, y, h]) = self.seat_angles {
             env.push(("LEGAIA_SEAT_ANGLES", format!("{p},{y},{h}")));
         }
@@ -2018,4 +2040,20 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             Ok(obs)
         }
     }
+}
+
+/// The screen shake's jitter pair (`*(0x801C6EA4)` `+0x18` / `+0x1C`),
+/// `[0, 0]` while the amplitude `_DAT_8007B630` is zero (the player tick's
+/// `FUN_801D9D30` has cleared it). `None` when the block pointer is not a
+/// RAM address.
+fn shake_pair(ram: &[u8]) -> Option<[i32; 2]> {
+    if game_anchors::u32_at(ram, 0x8007_B630) == 0 {
+        return Some([0, 0]);
+    }
+    let block = game_anchors::u32_at(ram, 0x801C_6EA4);
+    if !(0x8000_0000..0x8020_0000).contains(&block) {
+        return None;
+    }
+    let at = |a: u32| game_anchors::u32_at(ram, a) as i32;
+    Some([at(block + 0x18), at(block + 0x1C)])
 }

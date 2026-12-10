@@ -2191,6 +2191,42 @@ fn agreeing_step_bytes_confirm_a_clamped_pass() {
     );
 }
 
+/// Bytes that disagree put the capture inside the `VSync` wait: the newest
+/// entry is the pass to come, and where the history less it reads the wait
+/// byte, the passes on screen take the history's two newest steps without
+/// it (`battle_map01_lippian_kiss_of_death_mid_cast`'s history: one clamped
+/// entry over a step-`2` run, bytes `2` / `4`).
+#[test]
+fn disagreeing_step_bytes_drop_the_pass_to_come() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put16(&mut ram, STEP_MODE, 0x10);
+    let hist = [
+        700u16, 335, 338, 343, 344, 449, 423, 415, 416, 420, 418, 438, 431, 411, 411, 423,
+    ];
+    let cursor = 12u32;
+    for (k, d) in hist.into_iter().enumerate() {
+        put16(
+            &mut ram,
+            FRAME_HISTORY + ((cursor + 15 - k as u32) & 0xF) * 2,
+            d,
+        );
+    }
+    put32(&mut ram, 0x8007_B758, cursor);
+    put32(&mut ram, BATTLE_CTX, 0x800E_B654);
+    put8(&mut ram, game_anchors::GAME_MODE_VA, 0x15);
+    assert_eq!(frame_step(&ram), 3);
+    assert_eq!(display_pass_steps(&ram), [3, 3]);
+    assert_eq!(
+        with_step_bytes(Some((2, 4)), || display_pass_steps(&ram)),
+        [2, 2]
+    );
+    // A wait byte the shorter history does not read confirms nothing.
+    assert_eq!(
+        with_step_bytes(Some((1, 4)), || display_pass_steps(&ram)),
+        [3, 3]
+    );
+}
+
 /// A monster's retake lag takes the step the bytes confirm on a clamped
 /// history; a party action, a disagreeing pair and a capture read without
 /// the bytes keep two of the history's rung.

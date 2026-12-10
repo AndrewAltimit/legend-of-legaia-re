@@ -229,6 +229,7 @@
     <li>bit <code>0x8000</code> of the transient flag word <code>0x1F800394</code> is set (<code>andi v0,v0,0x8000</code> / <code>bne</code> at <code>0x801D9E7C..0x801D9E80</code>).</li>
   </ul>
   <p>That bit is up only while a menu or op-<code>0x49</code> submode is open. The installer <code>FUN_801F1278</code> clears it on entry (<code>0x801F12D0</code>) and sets it at <code>0x801F1360</code>, and <code>FUN_801F159C</code> clears it at <code>0x801F167C..0x801F1684</code> when the subsystem's <code>ctrl[+0x3E]</code> returns to zero.</p>
+  <p>The same installer raises the player's engaged bit, so the pad cannot walk the player while the bit is up, and the return comes ahead of the tile resync: a tile a script seat moves the player to under the screen is the step the first call after it closes samples. The engine reads the bit as <code>World::region_reader_suspended</code> (a field-script screen is up; the pause menu leaves the field for <code>SceneMode::Menu</code>, which samples nothing) and leaves the sampled tile standing under it.</p>
   <p>Before the rate scale, the roller also returns without touching the counter on any of four holds (<code>0x801DA130..0x801DA180</code>):</p>
   <table id="random-steps-that-do-not-roll">
     <thead><tr><th>Test</th><th>What it is</th></tr></thead>

@@ -1744,10 +1744,10 @@ pub fn field_cost_table(
         (v, m, at, through)
     };
     let (ground_tiers, ground_sorted) = FieldCostTable::ground_tiers_from_map(&map);
-    // One leaf-walk geometry per distinct decoration mesh.
+    // One leaf-walk geometry per distinct decoration or placed mesh.
     let mut geom_of = std::collections::HashMap::new();
     let mut decoration_geoms = Vec::new();
-    for d in &terrain {
+    for d in terrain.iter().chain(&placed) {
         if let Some(t) = res.tmds.get(d.res_tmd) {
             geom_of.entry(d.res_tmd).or_insert_with(|| {
                 decoration_geoms.push(
@@ -1758,6 +1758,39 @@ pub fn field_cost_table(
                 (decoration_geoms.len() - 1) as u32
             });
         }
+    }
+    // A posed placement's mesh at its clip's frame 0, as the animated
+    // renderer draws it; a clip whose bone count disagrees with the mesh
+    // poses nothing (`posed_prop_offsets`), and the raw mesh draws.
+    let bundle = legaia_engine_scene::npc_catalog::scene_anm_bundle(scene);
+    let mut posed_geom_of = std::collections::HashMap::new();
+    for d in placed.iter().filter(|d| d.anim_id != 0) {
+        let Some(t) = res.tmds.get(d.res_tmd) else {
+            continue;
+        };
+        posed_geom_of
+            .entry((d.res_tmd, d.anim_id))
+            .or_insert_with(|| {
+                let bones = bundle.as_ref().and_then(|b| {
+                    field_env::posed_prop_offsets(
+                        b,
+                        d.anim_id,
+                        field_env::PropPoseKey::REST,
+                        t.tmd.objects.len(),
+                    )
+                });
+                Some(match bones {
+                    Some(bones) => {
+                        decoration_geoms.push(
+                        legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd_posed(
+                            &t.tmd, &t.raw, &bones,
+                        ),
+                    );
+                        (decoration_geoms.len() - 1) as u32
+                    }
+                    None => *geom_of.get(&d.res_tmd)?,
+                })
+            });
     }
     Some(FieldCostTable {
         decoration_geoms,
@@ -1806,6 +1839,15 @@ pub fn field_cost_table(
                     quads: clamp16(q),
                     lit: clamp16(l),
                     mesh: mesh(d.res_tmd),
+                    angles: [d.rot_x, d.rot_y, d.rot_z],
+                    geom: if d.anim_id != 0 {
+                        posed_geom_of
+                            .get(&(d.res_tmd, d.anim_id))
+                            .copied()
+                            .flatten()
+                    } else {
+                        geom_of.get(&d.res_tmd).copied()
+                    },
                 }
             })
             .collect(),

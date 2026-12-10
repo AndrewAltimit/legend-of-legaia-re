@@ -19,6 +19,9 @@ fn seat(cpu: &mut Cpu, s: &MoveBufferState) {
     cpu.mem.wr16(ACTOR + 0x62, s.env_flags);
     cpu.mem.wr8(ACTOR + 0x6C, s.bone_count);
     cpu.mem.wr32(ACTOR + 0x7C, s.done_mask);
+    // `lanes[-1]`, which a zero-lane envelope's up-ramp test reads
+    // (`0x80020844..0x80020860`): short of the peak, as the port takes it.
+    cpu.mem.wr16(ACTOR + 0x9E, 0);
     for l in 0..LANES as u32 {
         cpu.mem.wr16(ACTOR + 0xA0 + l * 2, s.lanes[l as usize]);
         cpu.mem
@@ -44,7 +47,13 @@ fn the_morph_envelope_ramps_as_retail_ramps() {
             env_flags: (rng.next() as u16 & 0x7C00)
                 | if rng.below(3) == 0 { 0x2000 } else { 0 }
                 | if rng.below(20) == 0 { 0x8000 } else { 0 },
-            bone_count: 1 + rng.below(LANES as u32) as u8,
+            // No lanes at all now and then: play runs the envelope on parts
+            // whose `+0x6C` is zero (`0x80020778`, `0x80020880`).
+            bone_count: if rng.below(6) == 0 {
+                0
+            } else {
+                1 + rng.below(LANES as u32) as u8
+            },
             done_mask: 0,
             ..Default::default()
         };

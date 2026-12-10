@@ -644,6 +644,15 @@ lands on retail's packets. A stage that drops object 1 never winds the angle
 but still draws whatever sits in slot 1 - object 2 of a four-object dome -
 at the angle the last keeping fight left.
 
+A capture's RAM holds the angle after its newest pass, while the display scans out the
+frame built two passes earlier, so a still is drawn at the RAM's angle less those two
+passes' winding, each pass at half **its own** step (`RetailBattle::displayed_backdrop_slot_1_yaw`,
+off `display_pass_steps`). A cast's passes often run longer than the history's rung:
+`battle_korb2_aluru_cannon_mid_cast` holds `393` after two step-`4` passes where the rung
+reads `3`; wound back by the rung its mist band stood at `391` and the still read `.9629`,
+at `389` it reads `.9995`. Across the battle stills the per-pass winding lifts seventeen,
+Cross Beam's three among them (`.96` to `.9994`), and lowers one by `.0001`.
+
 The ribbon needs no special place in the ordering table. Its quads are
 linked at their own mean depth like every other backdrop packet, and a
 depth-tested mesh draws the same band once the arc stands where retail's
@@ -1008,7 +1017,7 @@ frame from the intro's style and the bundle its phase 2 read
 opens the sweep on its step (`BattleCamera::set_entry_first_step`): `2` on the Queen
 Bee, `4` on `vozz_genesis_tree_songi` and `1` on the walked random fights, as retail
 does. A fight no priced intro led into opens on `ENTRY_FIRST_PASS_STEP` (`2`)
-([open thread](../reference/open-rev-eng-threads.md#the-battle-openings-rand-order)).
+([the opening's `rand()` order](#the-openings-rand-order)).
 The pacer prices the sweep's passes and the name hold's as it does every frame: the
 ones ahead of the loader read `95..98` hblanks on every filmed opening, and a full
 party's first fifteen after it `549..617`, so its ring holds step `3` for about thirty
@@ -1045,6 +1054,46 @@ loop with it - until both are done (`BattleState::battle_open_held`,
 fight's side-band arms Tetsu's caption on that `0x14`: `s5_tetsu_battle`, caught
 under the sweep at flow `0x00`, shows the bare arena, and
 `v0_1_battle_start_tetsu`, at `0x14`, the caption over the close-up.
+
+### The opening's `rand()` order
+
+Three parts of the order come from the disassembly, and the engine runs them (`WorldToggles::battle_opening_rand_order`, on):
+
+- the stage loader `FUN_800513F0` runs on the frame driver's first pass at entry counter `0x84` or more (`sltiu v0,a0,0x84` at `0x80046F04`, `jal 0x800513f0` at `0x80046F74`), behind that pass's discarded draw (`0x80046D2C`), so the idle phases and the formation roll take the words after every opening pass's discard;
+- the initiative seeder `FUN_801DA780` runs from the flow's round start (state `0x14`, `jal 0x801da780` at `0x801D0ED8`), behind the sweep and the name hold, not at battle entry;
+- a back attack's round starts on the pass its intro timer expires (state `0x0B`'s `ctx[+0x290] == 1` arm, `0x801D0E78..0x801D0E8C`), where a plain open stores `0x14` and seeds a pass later.
+
+How many discards precede the loader is the step of the sweep's first pass: `5` on a step of `1`, `4` on `2`, `2` on `4` (`entry_stage_load_pass`). That step is the one the intro's completion frame leaves in `0x1F800393`. The intro tick stores mode `0x14` on that frame and, for a sound set of `0` or more, attaches the bundle its phase 2 read (`FUN_8001E54C(5, ..)` and `FUN_80026478`, `0x801CF8FC..0x801CF930`); the game-mode transition `FUN_80016230` then zeroes the cost ring and leaves the step byte alone. The attach walks the bundle's chunk chain and copies its header and score chunks a byte at a time (`FUN_8001A8B0`, six instructions and two accesses a byte, `14` PCSX-Redux cycles), and the bodies go to the SPU by DMA.
+On the retail interpreter (`crates/retail-exec`, resumed from `noaru_field_card_walk` on its walked pad), the completion frame of the `noaru` random fight reads `224` hblanks: `126.9` in the completion arm, `117.2` of them the copies of bundle `0x36F`'s `17964` header and score bytes, and the rest the intro's own work, as its last whole frame reads `108`. PCSX-Redux reads `233` and `110`. Grade `disassembly` + `capture`.
+
+The tile shatter's own work on that frame is its records. Every frame the tile tick `FUN_801D0D24` walks all `256` records through `FUN_801D0E54`, which returns at once for a record whose progress `+0x00` has reached `0x1000` (`slti v0,v0,0x1000` at `0x801D0E84`) and otherwise builds a ten-primitive object and hands it to the dispatcher `FUN_80043390`.
+On the retail interpreter (the walked `noaru` fight) a drawn record costs `2343..2350` PCSX-Redux cycles on every step-`1` frame (`1013` the build, `1336` the dispatch) and a retired one `48`; every step-`1` intro frame less its records reads `53.7..54.9` hblanks.
+Which records still draw is the seeder's delays: a record starts on the first clock past `delay / 60` and retires `64` clock units later, and the completion arm runs on the first frame whose clock is past `DAT_801D2458` (`slt` at `0x801CF8C8`), clock `133` on the shatter's step-`1` tail.
+Replayed off the seeder's stream word (`0xF811322C`), the kernel's walk draws `35` records at clock `133`, the interpreter's count, and on retail's own clock sequence its last dozen frames' counts match as well. Grade `disassembly` + `capture`.
+
+The engine prices the frame as the attach (`frame_clock::battle_bundle_attach_cost`, the copied bytes of each battle bundle pinned against the disc) plus the intro's own work: for the shatter its base, its records at the emitter's cost and the vblank interrupt the frame spans (`frame_clock::shatter_completion_work`, the drawn count from `battle_intro_tiles::shatter_live_at_completion` off `BattleState::intro_rand_state`), for the spin-up a capture constant (`frame_clock::intro_completion_work`). It opens the sweep on the step the frame reads (`World::seat_opening_first_step`):
+
+| Entry | Intro style | Bundle | Retail frame | Engine price | First step |
+|---|---|---|---|---|---|
+| `rim_elm_queen_bee_battle` | tile shatter, sub-style `2` (`96` records) | `0x36F + 4` | `437` | `394` | `2` |
+| `vozz_genesis_tree_songi` | spin-up | `0x370` | the clamp | `753` | `4` |
+| `noaru_field_card_walk` (random fight) | tile shatter, sub-style `0` (`35` records) | `0x36F` | `233` | `236` | `1` |
+| `karisto_fight` (random fight) | tile shatter | `0x36F` | `237`, `238` | by its records | `1` |
+| a `map01` random fight | tile shatter | `0x36F` | `239` | by its records | `1` |
+
+With the step and the three parts in, the Queen Bee's `--rand-callers` recording draws site for site from the species order (vsync `233`) through the round start (`545`) and its first round's picks to vsync `615` (`167` draws, `9` with the parts lowered), where a later, unrelated draw parts; the walk film's rand ratchet reads `8` of `10` (`4`). The `noaru` fight deals its five discards, the loader's five words and the round start's three initiative rolls to retail's sites, in retail's order. The opening's passes are priced by `World::stage_pass_frame_cost`, and the passes from the loader to the round start match retail's count on all three. Grade `disassembly` + `capture`.
+
+What is left moves no step:
+
+- The Queen Bee's completion frame reads `43` hblanks over its price (`437` against `394`), and most of it is one interrupt. A PCSX-Redux profile (`autorun_field_frame_profile.lua` on `FUN_801CF5BC`, `FUN_801D0D24`, `FUN_8001E54C` and `FUN_80026478`) puts `39.8` hblanks of that frame in the exception handler, `37.3` of them in one vblank: the first after the attach, whose sequencer tick plays the new score's opening events, where an ordinary vblank takes `12` and a shatter frame under `263` takes none. The attach itself is `223.7` of its own work against `220` priced, and the shatter `163` beside `9` for the frame around it. The step holds either way: `394` and `437` both read `2`. Grade `capture`.
+- The spin-up's work is measured, not priced: `575` (Songi alone, whose frame clamps). So are the scatter's (`464`, `512` and `589` by sub-style), the curtain's (`202`) and the swirl's (the ring's clamp), on one walked `map03` fight whose init was handed another first monster: they open the fight on steps `3`, `2` and `4`. Grade `capture` (poked input).
+- A shatter fight whose records keep the frame past the `0xF0` rung opens on step `2`, as retail's would: sub-style `0`'s delays run to `rand() % 5000`, so a fight with many late-starting records draws more than the walked fights' `35`. Sub-style `1` (`rand() % 4000`) retires every record by clock `131` and prices `71` with the attach beside it.
+- The Queen Bee's sound set is `4`: its ambush record, `town0c` `P1[21]`, runs `35 04 00 07` (op `0x35` sub-op `7`, the set's only script writer, `0x801E01DC..0x801E0208`) and then `50 00` and `3E FF 03`, and the intro's phase 2 reads the set after it. The library's in-battle `battle_town01_queen_bee_strike` holds `0` because it is another path to the same monsters: a `town01` region row the battle harvest forced (`autorun_battle_harvest.lua` `LEGAIA_WANT`), on which no record ran after the scene entry zeroed the set (`0x8003B4F8`). Grade `disassembly`.
+- `vozz_genesis_tree_songi` draws site for site from the trigger through its round start: an op-`3E` entry stores mode `8` on the frame after its arm, as a walked roll does, since the arm only points the SYSTEM entity at the row and the entity SM's state-`1` arm stores the mode (`0x801DA724`), and the field walks its lists on that frame (the Genesis tree's ambient emitter draws its `84` words at vsync `1852..1854`). The engine takes that lead for an op-`3E` entry and runs the field's lists through it (`EncounterState::scripted_store_lead`, `World::battle_intro_owns_frame`). Grade `disassembly` + `capture`.
+- With the load pauses kept the fight stands on the battle load as retail's does, `37` vsyncs ahead of the first pass and `95` to `125` inside the stage loader's ([the battle load](#the-battle-load)), within `5` vsyncs of six filmed entries. The party's assembly is a count of its members, not a decode of their own files. Grade `capture`.
+
+The spin-up's completion frame is its emitter's walk. `FUN_801D0370` builds a packet and its rotation for every one of its `0x488` records each frame (`slti v0,s8,0x488` at `0x801D077C`) and tests the colour word's top byte only after (`0x801D052C..0x801D0534`); an expired record skips the projection, a live one runs `FUN_8005BAC8` and links. A moving record's colour falls `0x50505` a frame (`0x801D0564..0x801D0570`) and expires on its twenty-sixth, so at the step-`3` pace its own frames keep most of the grid still draws when the clock passes `DAT_801D2458`.
+On PCSX-Redux (`autorun_field_frame_profile.lua` through `vozz_genesis_tree_songi`'s trigger, recordings in `captures/film-retail/_w76-s4c/`) the walk costs `394..482` hblanks a frame and `413.5` on the completion frame, beside the attach's `179.7` and about `157` for the rest of the frame driver's work, which is the `575` the engine prices the spin-up's work at. The retail interpreter run on the seeder's own grid at that pace (`intro_particles::the_spin_up_walk_prices_its_completion_frame`) reads the same rise and fall and `431..433` on the completion frame over four seeds, about a third of the records expired: the walk does not move with the fight's draws, so one constant prices it. Grade `disassembly` + `capture`.
 
 ### The battle-entry fade
 
@@ -2879,7 +2928,8 @@ member has one seat's moves to queue.
 With the transfer timed and its interrupt taken in the runner
 (`retail-exec battle-cost --mode dma`), the recordings' entries stand `15.6` hblanks over it on
 two-blank passes whichever the fight (`72` of `74` films inside `13.4..16.9`) and `9.3` on one-blank passes. That rest is the pad
-exchange. The table counts the DMA interrupts from the words the last frame linked
+exchange, `5.9` hblanks a blank on PCSX-Redux, flat, and a pass level of about `3.5` that, on Gobu Gobu's state, no routine's work holds
+([the pad exchange](../tooling/retail-frame-cost.md#the-pad-exchange)). The table counts the DMA interrupts from the words the last frame linked
 (`grounded_cost::table_words`, `dma_irq_cycles`), and no constant belongs to a fight. On retail's
 steps King Frog's passes then part from retail's rung once where they parted five times. Grade
 `disassembly` for the queue, `capture` (runner and recordings) for the levels.
@@ -3715,6 +3765,39 @@ entries ride the `0x2D1` rung, so its whole-mix row still moves with a hblank of
 Of the other cast states Mystic Circle's `cast_core_corr` falls `.977` to `.967`, the melee spark's
 `cast_corr` `.9996` to `.9970` and Theeder's `.9644` to `.9623`; Final Crisis, Freed, Zenoir and
 Slippery rise by up to `.003`. Grade `capture`.
+
+<a id="the-console-twin"></a>
+
+**The console twin.** The rescale keeps the fitted price's level, and on the Rage string that
+level is the fitted price's own error, not the frame's. Seated in the interpreter
+(`retail-exec battle-cost --frame-image --mode console`), twenty frames of a Mednafen RAM film of
+the string read Mednafen's CPU word to about two hblanks at their console cycles plus eighteen a
+blank (`740`, `721`, `722`, `714`, ... against the interpreter's `739`, `723`, `724`, `717`). On
+PCSX-Redux's clock the grounded table's work matches the interpreter's on the same kinds of
+frame (one ghost `732` against `736`, a burst's tail `724` against `721..729`, no ghost `641`
+against `638`), and the fitted price stands `6` to `22` hblanks over it, most of it in the frame's
+base. Rescaled, the step-edge frames price `720..731` where Mednafen runs `709..719`: the port's
+`0x1F` strike ran `16` passes over `62` vsyncs to retail's `17` over `65`, and every cue after it
+keys early.
+
+`WorldToggles::battle_console_twin_cost` (`LEGAIA_BATTLE_CONSOLE_TWIN=1`, off by default) prices
+a census frame on the console twin `console_cost::frame_hblanks` alone. On the string `0x1F` runs
+`17` passes over `64` vsyncs, and held half a second at a time against the cast's core recording
+the cues' mean lag falls from `1.29` vsyncs to `.82`. The `cast_corr` row, scored at one offset
+for the whole cast, falls `.8493` to `.4558` (`cast_core_corr` `.9922` to `.9904`); no other
+`audio-pcm.py` row moves, and PCSX-Redux's timing does not read the toggle, so it stays opt-in.
+Grade `capture`.
+
+Where the fitted price's excess sits, on a no-ghost frame of the string's `0x1F` (the port's census,
+both pricings; the grid against `FUN_801D02C0`'s own `189812` cycles in the interpreter): the ground
+grid's `74 + .29` a cell reads `108.8` hblanks over `120` cells where the walk costs `88`, the primitive
+units `432.6` against the leaves' paths `414.5`, and the object units `52.6` against `69.8` of dispatch
+calls, body draws and decodes, `+17` in all. These are the fit's allocation, not a missing routine: on
+PCSX-Redux's clock the fitted total reads the ring, whose interrupt level on this fight the grounded
+table leaves out, so the PCSX-Redux films keep the fitted line ([priced unit by unit](#priced-unit-by-unit)).
+The cues' one-vsync-early stretch from the `0x1F` strike on is the frame step's: on Mednafen's own steps
+(`cast_steps`) it keys on retail's vsync, while the `0x1E` strike's cues stay two vsyncs late on either
+clock. Grade `capture`.
 
 <a id="the-cd-stop-watch"></a>
 
@@ -5580,8 +5663,10 @@ the live field hidden once the last particle expires.
 
 The dry stretch is retail's own. `FUN_801D0370` decays a moving particle's
 colour by `-0x50505` per frame, and the tick's top-byte test masks it for good
-once that underflows, so the spin-up field expires around a third of the way in
-and the fade ramp does not start until `total - 0x18`. Retail spends the gap on
+once that underflows. Run a clock unit a frame the field would expire around a
+third of the way in, before the fade ramp starts at `total - 0x18`; at the
+step-`3` pace retail's spin-up frames keep, about two thirds of the grid still
+draws on the completion frame ([the opening's `rand()` order](#the-openings-rand-order)). Retail spends the gap on
 the CD: phase 5 issues the battle-data read and phases 3 and 6 sit in
 `FUN_8003DE7C`'s "READ WAIT" poll. Because the completion arm needs
 `clock > total` **and** `ready == 3`, the 132 frames are a floor rather than a

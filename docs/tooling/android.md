@@ -105,7 +105,9 @@ builds its pipelines in a row before the first frame
   the 3D scene's;
 - the launcher's window opts out of the warm-up (it draws a few text
   pipelines); the game's renderer warms, and its window shows a loading
-  screen with the count built until the frame's tier is: the front end's
+  screen (the launcher's ground and accent in the *Menu colours* palette, a
+  bar filling with the pipelines
+  of the frame's tier built) until the frame's tier is: the front end's
   screens (logos, title, save list) wait for the 2D tier, any other screen
   for every pipeline. No tick runs behind the loading screen, so every
   game frame is the one it would otherwise be, and none is skipped;
@@ -119,7 +121,9 @@ when the first pipeline built from it needs it, so the launcher pays for
 the text shader alone.
 
 Pressing Play answers at once with a *Starting the game...* frame, which
-the surface keeps until the game's loading screen replaces it.
+the surface keeps until the game's loading screen replaces it. The desktop
+launcher, whose game runs in a second process, keeps its window on the same
+frame until the game prints `legaia-engine: game window up` on its output.
 
 The `startup:` debug lines in the log time each step from the launcher's
 settings read to the game's first frame, and a `pipeline <label>: <ms> on

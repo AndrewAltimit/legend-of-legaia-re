@@ -1359,9 +1359,13 @@ pub fn shatter_completion_work(drawn: u16) -> u16 {
 /// `2`) is priced from the records its walk still draws on that frame
 /// (`drawn`, [`shatter_completion_work`]); with no count it takes the films'
 /// measurements, `109` for sub-styles `0` / `1` (three walked random fights,
-/// `106..112`) and `217` for sub-style `2` (`rim_elm_queen_bee_battle`). The spin-up's is a
-/// measurement of one film: at least `543` over `vozz_genesis_tree_songi`
-/// (its frame clamps; its last whole intro frame reads `575`).
+/// `106..112`) and `217` for sub-style `2` (`rim_elm_queen_bee_battle`). The spin-up's is
+/// one constant for every fight: `FUN_801D0370` builds a packet for all `0x488`
+/// records each frame whether a record still draws, so its walk costs `413.5`
+/// hblanks on `vozz_genesis_tree_songi`'s completion frame (the interpreter on
+/// the seeder's grid, `431..433` over four seeds) beside about `157` of the
+/// frame driver's other work; the film's frame clamps and its last whole
+/// intro frame reads `575`.
 ///
 /// The scatter, the curtain and the swirl are measured on one walked `map03`
 /// fight whose init was handed another first monster

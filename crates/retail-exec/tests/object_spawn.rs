@@ -220,3 +220,133 @@ fn the_object_sweep_binds_what_retail_binds() {
     assert!(scenes > 100 && binds > 500, "{scenes} {binds}");
     assert!(undrawn > 0, "no bound object spawned on draw kind 0");
 }
+
+/// The sweep's spawn-prologue loop (`0x8003A8B8..0x8003A95C`) over every
+/// field scene's real `.MAP` and `.MAN`, against `run_spawn_prologue`: which
+/// objects enter it (first opcode `0x24` / `0x25`), the cursor each starts at
+/// (`2 + 2 * record[0]`, past the clip pairs), every instruction it hands the
+/// field VM, and where it parks `+0x9E` - after a `0x21`, on a cursor the VM
+/// hands back unmoved, or ahead of an opcode below `0x20`.
+///
+/// The VM `FUN_801DE840` is a stand-in on the retail side, built on the
+/// port's decoder: it follows a `0x26` jump, takes a system-flag test's
+/// branch as `answer` says, and steps every other op over. The port's pass
+/// gets the same answers through its flag callback, so the loop's own
+/// control is what is held; the VM's ops are the field-VM differentials'.
+#[test]
+fn the_spawn_prologue_loop_runs_what_retail_runs() {
+    differential!(scus(SWEEP));
+    use legaia_engine_scene::field_env::run_spawn_prologue;
+    use legaia_scene_formats::field_disasm::{FlagKind, InsnInfo, decode};
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &d.read_entry(897).expect("PROT 0897"));
+    let index = index();
+    // A flag's answer, the same on both sides.
+    fn answer(idx: u16) -> bool {
+        (u32::from(idx).wrapping_mul(0x9E37_79B9) >> 13) & 1 != 0
+    }
+    let spawned: Rc<RefCell<Vec<u32>>> = Rc::default();
+    let log = spawned.clone();
+    cpu.hook(SPAWN, move |r, m| {
+        let n = log.borrow().len() as u32;
+        let actor = ACTORS + n * ACTOR_STRIDE;
+        m.load(actor, &[0u8; ACTOR_STRIDE as usize]);
+        log.borrow_mut().push(actor);
+        r.r[V0] = actor;
+    });
+    let handed: Rc<RefCell<Vec<(u32, usize)>>> = Rc::default();
+    let man_end = Rc::new(std::cell::Cell::new(MAN));
+    {
+        let handed = handed.clone();
+        let man_end = man_end.clone();
+        cpu.hook(FIELD_VM, move |r, m| {
+            let (rec, pc, actor) = (
+                r.r[A0],
+                r.r[psx_retail_exec::A1] as i16,
+                r.r[psx_retail_exec::A2],
+            );
+            handed.borrow_mut().push((actor, pc as usize));
+            let bytes = m.read(rec, (man_end.get() - rec) as usize);
+            let next = match decode(&bytes, pc as usize) {
+                Ok(insn) if insn.extended.is_none() => match insn.info {
+                    InsnInfo::JmpRel { target, .. } => target,
+                    InsnInfo::SystemFlag {
+                        kind: FlagKind::Test,
+                        idx,
+                        target: Some(target),
+                        ..
+                    } if answer(idx) => target,
+                    _ => pc as usize + insn.size.max(1),
+                },
+                Ok(insn) => pc as usize + insn.size.max(1),
+                Err(_) => pc as usize,
+            };
+            r.r[V0] = next as u32;
+        });
+    }
+    let (mut scenes, mut entered, mut ops, mut parked_21, mut failures) = (0, 0, 0, 0, Vec::new());
+    for name in index.cdname_scene_names() {
+        let Ok(scene) = Scene::load(&index, &name) else {
+            continue;
+        };
+        if scene.field_map_index(&index).is_none() {
+            continue;
+        }
+        let (Some(image), Ok(Some(man))) =
+            (map_image(&index, &scene), scene.field_man_payload(&index))
+        else {
+            continue;
+        };
+        scenes += 1;
+        cpu.mem.load(MAP, &image);
+        cpu.mem.wr32(MAP_PTR, MAP);
+        cpu.mem.load(MAN, &man);
+        cpu.mem.wr32(MAN_PTR, MAN);
+        man_end.set(MAN + man.len() as u32);
+        spawned.borrow_mut().clear();
+        handed.borrow_mut().clear();
+        cpu.step_budget = 50_000_000;
+        assert_eq!(cpu.call(SWEEP, &[]), Stop::Returned, "{name}");
+        for &a in spawned.borrow().iter() {
+            let rec = cpu.mem.rd32(a + 0x90);
+            if !(MAN..man_end.get()).contains(&rec) {
+                continue;
+            }
+            let bytes = cpu.mem.read(rec, (man_end.get() - rec) as usize);
+            let pc0 = 2 + 2 * usize::from(bytes[0]);
+            let retail_pcs: Vec<usize> = handed
+                .borrow()
+                .iter()
+                .filter(|h| h.0 == a)
+                .map(|h| h.1)
+                .collect();
+            let retail_park = cpu.mem.rd16(a + 0x9E) as i16 as usize;
+            let mut flags = |idx: u16, kind: FlagKind| kind == FlagKind::Test && answer(idx);
+            let (ran, park) = run_spawn_prologue(&bytes, pc0, Some(&mut flags));
+            let port_pcs: Vec<usize> = ran.iter().map(|i| i.pc).collect();
+            entered += usize::from(!retail_pcs.is_empty());
+            ops += retail_pcs.len();
+            parked_21 += usize::from(
+                ran.last()
+                    .is_some_and(|i| i.opcode == 0x21 && i.extended.is_none()),
+            );
+            if (retail_pcs != port_pcs || retail_park != park) && failures.len() < 12 {
+                failures.push(format!(
+                    "{name} record {:#x}: retail ran {retail_pcs:x?} parked {retail_park:#x}, \
+                     port ran {port_pcs:x?} parked {park:#x}",
+                    rec - MAN
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    eprintln!("{scenes} scenes, {entered} prologues, {ops} ops handed, {parked_21} parked on 0x21");
+    assert!(
+        scenes > 100 && entered > 100 && parked_21 > 50,
+        "{scenes} {entered} {parked_21}"
+    );
+}

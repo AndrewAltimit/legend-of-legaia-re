@@ -1538,3 +1538,40 @@ fn the_store_lead_waits_for_the_next_game_frame() {
     // The store's frame opens on tick 3; the entity first ticks seven on.
     assert_eq!(first, Some(3 + 7));
 }
+
+/// A screen up returns the region reader before its tile resync
+/// (`FUN_801D9E1C`, `0x801D9E7C..0x801D9E80`): a tile the player reaches
+/// while it is open is the step the first tick after it closes samples, not
+/// a step spent under the screen.
+#[test]
+fn a_submode_screen_leaves_the_sampled_tile_standing() {
+    let mut world = World {
+        mode: legaia_engine_mode::mode::SceneMode::Field,
+        ..World::default()
+    };
+    world.spawn_actor(0);
+    world.player_actor_slot = Some(0);
+    world.actors[0].move_state.world_x = 10 << 7;
+    world.actors[0].move_state.world_z = 20 << 7;
+    world.clock.game_tick_fired = true;
+    world.live_field_tick();
+    assert_eq!(world.terrain.step_tile, Some((10, 20)));
+
+    world.field_vm.submode_screen.open = true;
+    assert!(world.region_reader_suspended());
+    world.actors[0].move_state.world_x = 11 << 7;
+    world.live_field_tick();
+    assert_eq!(
+        world.terrain.step_tile,
+        Some((10, 20)),
+        "held under the screen"
+    );
+
+    world.field_vm.submode_screen.open = false;
+    world.live_field_tick();
+    assert_eq!(
+        world.terrain.step_tile,
+        Some((11, 20)),
+        "sampled once it closes"
+    );
+}

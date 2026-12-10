@@ -291,13 +291,18 @@ impl RetailBattle {
 
     /// The slot-1 backdrop angle the **displayed** frame was drawn at. The
     /// display scans out the frame built two game frames before the one the
-    /// RAM holds, and each pass winds the angle by half the frame step while
-    /// the keep byte is up (`FUN_80046A20`, `0x80046D34`), so the frame on
-    /// screen is two such steps behind [`Self::backdrop_slot_1_yaw`]. A stage
-    /// that drops object 1 does not wind, and shows the RAM's angle.
+    /// RAM holds, and each pass winds the angle by half **its own** frame step
+    /// while the keep byte is up (`lbu v1,0x393(v1)` / `srl v1,v1,0x1` at
+    /// `0x80046D4C..0x80046D54` in `FUN_80046A20`), so the frame on screen is
+    /// those two passes' winding behind [`Self::backdrop_slot_1_yaw`]
+    /// ([`display_pass_steps`]). Read off the history's rung for both passes
+    /// instead, a cast's long passes wound short: `battle_korb2_aluru_cannon_mid_cast`
+    /// holds `393` after two step-`4` passes, and drawn at `391` (rung `3`)
+    /// its mist band read `.9629` against `.9995` at `389`. A stage that drops
+    /// object 1 does not wind, and shows the RAM's angle.
     pub fn displayed_backdrop_slot_1_yaw(&self) -> u16 {
         let wound = if self.keep_backdrop_object_1 {
-            2 * u16::from(self.frame_step >> 1)
+            self.display_pass_backdrop_wind
         } else {
             0
         };

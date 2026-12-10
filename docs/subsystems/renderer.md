@@ -2669,7 +2669,7 @@ The port arms the rejection through one kernel both hosts read,
 |---|---|
 | Field (`SceneMode::Field`), and a cutscene camera on any other non-overworld mode | back faces culled (mode `2`). Drawn both-sided, a sky dome seen from outside paints its outer shell over the scene (`korout`, `retona`) |
 | Dance hall | culled. It is a field-shaped pass: game mode `0x19` is one of the three `FUN_80026CE4` runs the decoration pass `FUN_801F7088` for, and a live dance capture has its placed actors' colour words at `0x40808080` ([`minigame-dance.md`](minigame-dance.md#the-camera-keyframe-track)) |
-| World map | both sides (its continent terrain's winding parity is the world-map pass's) |
+| World map | the ground both sides (its continent terrain's winding parity is the world-map pass's); every object draw past it (decorations, landmarks, actors) culled under the field's parity (`camera_frame::world_map_object_nclip`, [world map](world-map.md#per-slot-delta-vs-scus-sibling)) |
 | Battle stage, other minigame venues | both sides |
 | Battle **bodies** | culled per draw under the field's parity, word `2` (`BattleActorDrawPlan::nclip_mode`; `Renderer::set_draw_nclip` natively, the placement `nclip` on the play page) |
 | **Draw-kind-4 nodes** (default-arm and sprite-arm meshes) in battle and the field-shaped passes, and the ground shadows | front faces only when the colour word lacks the double-sided bit (`FxMeshModel::single_sided`; both hosts drop the rest through `effect_draws::retail_front_faces` before upload / bake and draw what is left both-sided) |
@@ -3395,6 +3395,32 @@ rasteriser does not divide by `1/w`.
   premultiplied by clip `w`, alongside `w`, and the fragment shader divides.
   Perspective-correct interpolation of `a * w` over `w` is the screen-linear
   interpolation of `a`.
+- **Android:** the same identity in WGSL. The Adreno 830's `NoPerspective`
+  interpolation scrambles the PSX look's textures - skin as green speckle,
+  floor texels smeared in rows - while the geometry holds, so the Android
+  build leaves `uv_affine`, `prim_color` and `prim_bary` to perspective
+  interpolation, writes each times clip `w`, and multiplies the
+  interpolated `1 / w` (`@builtin(position).w`) back in at the fragment
+  entries (`shaders::with_affine_emulation`, applied where the module is
+  made). On the desktop the emulated build draws the same picture to within
+  a handful of pixels a frame; the desktop and browser builds compile the
+  source as written.
+- **Android, the Adreno vertex-stage miscompile:** on the same GPU the
+  battle ground's packet colour came out of the VRAM-mesh vertex stage
+  wrong per vertex, though every corner of the grid carries one word: dark
+  wedges fanning to the vanishing point and sliding with the camera once
+  interpolated, a black and white checkerboard of triangles when taken
+  from the provoking vertex. A diagnostic cycle drawing single values
+  through a flat varying on the ground alone (`ground_diag_mode`) placed
+  it: the colour attribute's bytes and a constant both arrived even, the
+  colour after the vertex stage's arithmetic arrived checkered, and that
+  arithmetic is the identity in the clean frame (the overworld cue and the
+  per-corner cue are both gated off the battle). Adding branches that read
+  each stage's colour back into a local and write the flat varying from
+  uniform-gated branches made every stage, and the normal frame, draw
+  correctly, so the fault is the driver's compilation of the stage, not the
+  data. `vs_main` keeps that structure on every build as the workaround;
+  the desktop compiles the same values either way.
 - Texture page (`tsb`) and CLUT base address (`cba`) stay
   `@interpolate(flat)`: they are per-primitive in retail.
 

@@ -370,8 +370,9 @@ fn the_additive_styles_white_out_and_the_rest_fade_to_black() {
 /// of a transition. For [`IntroStyle::SpinUpParticles`] that was most of the
 /// window: `FUN_801D0370` decays every moving particle's colour by
 /// `-0x50505` per frame and the tick's own top-byte test masks a particle for
-/// good once it underflows, so the last patch expires around a third of the
-/// way in and the ramp does not start until `total - 0x18`.
+/// good once it underflows, so run a clock unit a frame (as here) the last
+/// patch expires around a third of the way in and the ramp does not start
+/// until `total - 0x18`.
 ///
 /// Retail has no hole to fill, because it has no field to show: the intro's
 /// init writes game mode `9` into `_DAT_8007B83C` and the field renderer never

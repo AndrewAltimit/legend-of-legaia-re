@@ -10,7 +10,7 @@ const DOUBLE_CLICK_WINDOW: std::time::Duration = std::time::Duration::from_milli
 mod keyboard;
 #[path = "event_handler/redraw.rs"]
 mod redraw;
-pub(super) use redraw::draw_loading_frame;
+pub(super) use redraw::{draw_loading_frame, loading_atlas, loading_tier};
 #[path = "event_handler/redraw_draws.rs"]
 mod redraw_draws;
 #[path = "event_handler/redraw_gpu_cost.rs"]
@@ -38,6 +38,7 @@ impl ApplicationHandler for PlayWindowApp {
         // (`window_placement`); a scripted run opens where the desktop puts
         // it, so its frame never depends on a player's desktop.
         if !self.scripted_run() {
+            setup.fit_to_monitor = true;
             setup.position =
                 crate::window_placement::restore(crate::window_placement::Which::Game, evl);
             // The last dragged size, unless a launch flag or fullscreen says

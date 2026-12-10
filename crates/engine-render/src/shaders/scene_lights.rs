@@ -65,8 +65,9 @@ struct SceneLightsU {
     // matrices hold whole registers, and the eye translation.
     gte_focus: vec4<f32>,
     gte_eye: vec4<f32>,
-    // The field ground's depth rule (`Renderer::set_field_ground_drop`):
-    // (drop, 0, 0, 0). All-zero (the default) keeps retail's buckets.
+    // The field ground's depth rule (`Renderer::set_field_ground_drop`) and
+    // the frame's dither cut (`Renderer::set_dither_cut`): (drop, cut depth,
+    // 0, 0). All-zero (the default) keeps retail's buckets and dither.
     ground_drop: vec4<f32>,
     // The temporal frame's jitter in internal pixels (xy, +y down; zw = 0).
     // All-zero while the temporal pass is off.
@@ -96,10 +97,23 @@ fn ground_drop_param() -> f32 {
     return sl.ground_drop.x;
 }
 
+// The frame's dither cut (`Renderer::set_dither_cut`): the scene depth a
+// primitive linked nearer than draws undithered, in `CornerDepth`'s forward
+// convention (a fragment's reversed-Z depth `z` is nearer when
+// `1 - z < cut`), `0` (the default) none.
+fn dither_cut_depth() -> f32 {
+    return sl.ground_drop.y;
+}
+
 // The temporal frame's jitter in pixels (`+y` down): the projection moved
 // the geometry by this much. Zero whenever the temporal pass is off.
 fn taa_texel_jitter() -> vec2<f32> {
     return sl.taa_jitter.xy;
+}
+
+// The battle ground diagnostic (`Renderer::set_ground_diag`): 0 none.
+fn ground_diag_mode() -> u32 {
+    return u32(sl.taa_jitter.z);
 }
 
 // The mood's (ambient rgb, emissive gain) for `dyn_light`.
@@ -281,8 +295,18 @@ fn ground_drop_param() -> f32 {
     return 0.0;
 }
 
+// Dither cut stub: the single-mesh pipelines dither on the draw's word alone.
+fn dither_cut_depth() -> f32 {
+    return 0.0;
+}
+
 // Temporal jitter stub: the single-mesh pipelines are never jittered.
 fn taa_texel_jitter() -> vec2<f32> {
     return vec2<f32>(0.0);
+}
+
+// Ground diagnostic stub: the single-mesh pipelines draw no battle ground.
+fn ground_diag_mode() -> u32 {
+    return 0u;
 }
 "#;

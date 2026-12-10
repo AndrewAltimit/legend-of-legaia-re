@@ -547,6 +547,12 @@ pub struct CastFxState {
     /// mid-pass owes the rest of the pass's moves as it owes its drift
     /// (`World::module_pass`).
     pub module_held_moves: Option<ModulePassMoves>,
+    /// The caster's seat as the pass's opening module tick found it, for an
+    /// arm whose case 6 frames ahead of its own seat writes
+    /// (`CaptureCamArm::follow_ahead_of_writes`): the pass's later ticks run
+    /// on the seat the first one turned, where retail's one call per pass
+    /// never sees it.
+    pub module_follow_seat: Option<legaia_engine_cast::cast_module_camera::ModuleSeat>,
     /// The caster's clip stages the resident capture-class body owes and its
     /// port does not write ([`legaia_engine_cast::cast_module_ticks::CAPTURE_CASTER_STAGES`]),
     /// replayed at the head of the band by
@@ -825,6 +831,7 @@ impl CastFxState {
             module_tick_nudge: None,
             module_tick_rest: None,
             module_tick_after_drift: None,
+            module_follow_seat: None,
             module_bump_commits: 0,
             module_pass_party: None,
             module_solo_commit: false,

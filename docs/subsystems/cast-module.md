@@ -664,7 +664,7 @@ frame step of `4` (see [measured arm timing](#measured-arm-timing)).
 | 10 | gate; stores depth `ctx[+0x6D0] = 0x800` and yaw base `ctx[+0x6DA] = 0x200`; its exit queues the walk clip | 24 |
 | 11 | walk-in: `FUN_801D5854(7, 6)` every pass, holds on the range poll `FUN_8004E2F0(7, victim)`; lands the hit, turns the victim onto the creature (`0x801F756C`), re-runs the target-size framing `FUN_801F0348` and scales `ctx[+0x6D0]` by `3/2` while the victim stands (`0x801F75A0..0x801F75DC`); adds `scalar * 192` to the countdown | 16 |
 | 12 | drains that countdown, then waits for the victim to settle; case 8 on the caster every pass, at that depth | 87 |
-| `0xFF` | Done | - |
+| `0xFF` | Done: case 8 on the caster once more (`0x801F76E0`) | - |
 
 Arm 11's `3/2` reads the victim's HP after the hit, and the port folds that hit on the
 pass behind it: arm 12's first tick finds the victim still standing, and without a rule its first
@@ -1821,6 +1821,20 @@ Notes on individual arms:
   (`capture_module_walks`): a leg held the module on phase `0` for the whole
   walk and left arm 1 a two-tick pass, which paired every walk frame against
   one engine tick and missed both voice cues by up to 51 ticks.
+- **The Steal frames ahead of its turns.** Each of arms 0 to 3 calls case 6
+  before it stores the caster's facing (arm 1: `jal 0x801D5854` at `0x801F75A8`,
+  the turn's `sh` at `0x801F75D0`; arm 0 `0x801F7450` / `0x801F7478`, arm 2
+  `0x801F7B54` / `0x801F7B78`), so retail's one call a pass frames the heading
+  the pass before left. The port's module runs each display tick of a pass and
+  its later ticks found the heading the first had turned; the walk-in's yaw
+  endpoint read a unit over, its `ceil(gap / 12)` step `144` where retail steps
+  `147`, and the whole frame sat three yaw units off for twenty vsyncs. The
+  follow frames the seat the pass's opening tick saw
+  (`CaptureCamArm::follow_ahead_of_writes`). The `0xFF` arm returns `0` and
+  frames nothing (`0x801F7D00`), so the pass that leaves the module walks the
+  tween arm 3 built. On retail's steps and words `retona_hells_rat_steal` reads
+  `.985` (`.933` before) and `jou_kemaro_v3_steal` `.986` (`.959`), each camera
+  on retail's pose to the unit.
 - **The Steal's framing style.** Arm 2 stores `ctx[+0xD] = 0` ahead of its
   case 6 on every pass (`0x801F7B44`) and the `1` back after it on its pass
   (`0x801F7BF8`), so the hold frames tight behind the thief on style `0`. No
@@ -4322,6 +4336,14 @@ short of retail's from arm 2 on, on every seat. Issued on the pass that leaves a
 `0x8F` film holds retail's words to the end of the cast on retail's steps (`.9868` for
 `.9828`, arm 8 `1.000` for `.974`). Grade `disassembly` + `capture`.
 
+The climb's gate reads the TR y global itself (`lw a1,0x4(0x800840B8)` at `0x801F6CF0`).
+Arm 1's first climb lands on the pass whose walker stores arm 0's one-frame cut back on its
+endpoint, so that climb is spent and the arm climbs `128` more times, leaving at TR y `2048`
+and pitch `3584`. The port's module-side mirror (`ModuleCamState::tr_y`) kept the spent climb
+and let the arm go a vsync early at `2040` / `3588`, an offset the rest of the cast held; the
+mirror now reads the battle camera's TR y on every tick, and the `0x8F` film's camera holds
+retail's pose on every paired row. Grade `disassembly` + `capture`.
+
 Barra's dive parts ride on the seats, not the poses. Arm `0xB` seats five records at
 `z = -2 * word` (`0x801F7998..0x801F79B8`), and the word is the creature seat's own `z`,
 which arm 6 walked back by it: a `--retail-parts` recording holds the five, and the
@@ -5138,6 +5160,16 @@ the installer's `2`. So the first strike of a battle opens at a quarter rate and
 later one at half. Port: `BattleState::creature_seat_restage`, raised by the chain's
 `0xFF` stage on the bare seat and spent by `World`'s creature spawn. Grade `disassembly`
 + `capture`.
+
+The install pass's own node tick is what spends the bit, so the golem's first advance is
+the pass after its seat. `rugi_rogue_pre_rogue_thunder`'s recording seats the golem at
+vsync `286` and reads cursor `16` at `290`, then `28`, `40`, `52` a pass. Ticked only from
+the next pass on, the port's golem held the installer's rate `2` for a pass, committed a
+pass late and stood one keyframe behind retail's for the rest of the cast: its limbs read
+up to `1.4%` wider on screen and a share of its semi-transparent packets linked a bucket
+deeper. Seated with its seat-pass tick (`World::run_seat_pass_node_tick`), the replay
+reads `16`, `28`, `40` from the same seat, and the strict films read Thunder `.955` to
+`.974`, Flame `.973` to `.999` and Wind `.993` to `.997`. Grade `capture`.
 
 **Element Change's flame cones turn with the passes.** Arm 0 seats the emitter `0x801F8EB8` on
 the caster's `+0x34` trio and `+0x44` angles (`jal 0x80050ED4` at `0x801F8AB0`). Its program sets
@@ -6167,6 +6199,23 @@ director raises `ArmDirection::drift_first` there, and the band drifts the rest 
 the pass and arms the shot again over it (`World::module_pass`, the capture band's
 drift-first order); the film's arm `0xE` reads `.996` (`.956` without it) and its camera holds
 retail's yaw to the unit. Grade `disassembly` + `capture`.
+
+The pass whose last gate returns `0` drifts the same way: the drift sits ahead of the gate, so
+retail's one call spends `k * delta` there before the band leaves. Glare's arm 3 (PROT 0940,
+`0x801F71B4`) pulls TR z `-8` a vsync, and the recordings read `2032` on the pass that leaves
+`0x70` where the port's one finishing tick stopped at `2048`, a gap the Done band's tween then
+carried; Iota's last arm reads `1620` on the pass that leaves `0x36` against the port's `1612`.
+`World::module_pass` re-applies the finishing tick's drift and nudge for the ticks of the pass
+it does not run, as it does for a hand-over, in the capture band's `0x70` and the summon band's
+`0x36`. The summon stager also lets go in the sustain `0x35`, where the module runs on in `0x36`:
+owed there too, a pass of drift landed on `s9C`'s arm 4 and the film fell `.994` to `.862`.
+Grade `disassembly` + `capture`.
+
+Spoon's arm 6 (PROT 0919, TR z `+= p >> 3`, then `jal 0x801D829C` at `0x801F7874`) and Nighto's
+arm 5 (PROT 0907, the `0x10`-frame shot at `0x801F764C`) build their passing shot over the whole
+pass's drift the same way, and raise `ArmDirection::drift_first`; armed off the handing tick's
+one vsync, their TR z lanes opened `3` and `8` units short and stood there until they landed.
+Grade `disassembly` + `capture`.
 
 That drift goes in **ahead of** the pass's stores and shot, the order
 [every capture body runs](#capture-drift-ahead-of-the-gate): each arm drifts the globals first, tests its
@@ -7252,7 +7301,9 @@ another takes `19.0` vsyncs and the first seeks in from the cast's module
 step `3`: `nighto_summon_mid_cast` and `theeder_summon_mid_cast` read both, frame-stepped. Priced on PCSX-Redux's
 `25.6`, the stage dropped `9` to `15` vsyncs past the module's arm 1 where retail drops it `-1` to `9` past it
 (Orb, Theeder, Nighto, Swordie); on the seeking drive it drops `-1` to `5` past. What is left is the frame step under
-the flash `0x34`, which the port prices at `2` on Theeder and `3` on Nighto where the recordings run `3` and `2`.
+the flash `0x34` ([open thread](../reference/open-rev-eng-threads.md#a-summons-opening-on-mednafen)): the port prices it off a
+flat full-party row where Mednafen's flash frames fall from `371` to `149` (Theeder) and `202` to `86` (Nighto);
+priced on the census instead on a console's timing (the default; `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` restores the row), Nighto's and Swordie's run Mednafen's steps.
 A state saved past the stage keeps the drop in its pacer ring, as the `700` of the pass blocked in `CdlSetloc`, and
 the ring with the band's word names every pass since the band opened: the opening pass drains nothing, each later one
 its step, and the pass behind the hold runs at `4` ([the hold's frame](battle-stage-camera.md)).
@@ -7631,7 +7682,11 @@ row, Horn's hidden one included (cursor `3`, held there until arm 6 shows it: a 
 node's `+0x74` holds no tint word yet, so the zero-colour skip cannot stop that advance).
 The engine's hosts seat after the world tick, past the pass's anim walk, so
 `World::seat_summon_actor` lands the held seat writes and then runs the creature's own
-slice of the walk for the pass (`World::run_seat_pass_node_tick`).
+slice of the walk for the pass (`World::run_seat_pass_node_tick`). PROT 0964's golem,
+seated with no stager, takes the same slice, keyed on the capture band's spell. Not every
+stagerless creature does: Cort's Mystic Circle recording (`chitei2_cort_pre_mystic_circle`)
+holds its creature at cursor `0` for 256 vsyncs from the seat, where a seat-pass tick
+advances it to `8` (strict film `.977` to `.976`); what holds it there is not traced.
 
 The seat pass also eases the new node's colour word before its first draw.
 The frame driver `FUN_80046A20` calls the presentation tint SM `FUN_80050120`

@@ -10,9 +10,11 @@ use super::{ModuleCamSeats, ModuleCamState, SPEED_SCALAR, bearing_12bit_approx};
 pub const STEAL_BODY: u32 = crate::cast_arm_ticks::STEAL_TICK;
 
 /// **Steal** (a `beq` / `slti` chain over `0..=3` and `0xFF`; caster
-/// `actor_table[ctx + 0x13]`, victim `actor_table[caster + 0x1DD]`). Every arm
-/// frames through the action SM's case 6 on the caster; the body seats no
-/// record and calls no `FUN_801D829C`:
+/// `actor_table[ctx + 0x13]`, victim `actor_table[caster + 0x1DD]`). Arms `0`
+/// to `3` frame through the action SM's case 6 on the caster, each ahead of
+/// its own seat writes; the `0xFF` arm returns `0` and frames nothing
+/// (`0x801F7D00`), so the pass that leaves the module walks the tween arm 3
+/// built. The body seats no record and calls no `FUN_801D829C`:
 ///
 /// | arm | seats | word |
 /// |---|---|---|
@@ -39,7 +41,8 @@ pub fn steal_camera(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) -
         ..Default::default()
     };
     let mut arm = CaptureCamArm {
-        follow_caster: true,
+        follow_caster: phase <= 3,
+        follow_ahead_of_writes: true,
         ..Default::default()
     };
     match phase {
@@ -162,10 +165,21 @@ mod tests {
         }
     }
 
-    /// Every arm frames through case 6, and the headings turn.
+    /// Arms `0..=3` frame through case 6 ahead of their turns, the `0xFF`
+    /// arm frames nothing, and the headings turn.
     #[test]
     fn every_arm_follows_and_the_back_turns() {
         let mut st = ModuleCamState::default();
+        for phase in 0..=3 {
+            let mut s = st;
+            let arm = steal_camera(&mut s, phase, seats());
+            assert!(
+                arm.follow_caster && arm.follow_ahead_of_writes,
+                "arm {phase}"
+            );
+        }
+        let mut s = st;
+        assert!(!steal_camera(&mut s, 0xFF, seats()).follow_caster);
         let a = steal_camera(&mut st, 0, seats());
         assert!(a.follow_caster);
         st.caster_in_reach = true;

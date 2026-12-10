@@ -172,6 +172,12 @@ impl PlayWindowApp {
                 }
                 self.session.camera.align_glide_frames_left(left);
             }
+            // A scripted shot stands on the capture's eye X / Y and jitter
+            // pair: the pair live when the shot snapped stays taken out of
+            // it, and that is `rand()` history (`LEGAIA_SEAT_SHAKE`).
+            if due && let Some([x, y, px, py]) = sc.seat_shake {
+                self.session.camera.seat_shake([x, y], [px, py]);
+            }
             // A capture no pose reaches stands the camera on this frame's
             // seats, and the tick's ghost bits read the pose before them: the
             // pass walks a table, and a seat's jump is none of retail's.
@@ -1321,15 +1327,36 @@ impl PlayWindowApp {
                 target,
                 lead,
             );
-            let out = (v.focus, v.pitch, v.yaw, v.roll, v.h, v.tr_eye);
+            let mut out = (v.focus, v.pitch, v.yaw, v.roll, v.h, v.tr_eye);
+            // Diagnostic: `LEGAIA_DIAG_CUTCAM_EYE=X,Y` draws the shot from
+            // this eye X / Y (raw globals) instead of the live pair.
+            if let Some([x, y]) = std::env::var("LEGAIA_DIAG_CUTCAM_EYE").ok().and_then(|s| {
+                let v: Vec<f32> = s.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+                <[f32; 2]>::try_from(v).ok()
+            }) {
+                use legaia_engine_field::camera::CUTSCENE_WORLD_SCALE as S;
+                out.5[0] = x / S;
+                out.5[1] = y / S;
+            }
             let apply = self.session.host.world.camera.state.apply_trigger;
             if std::env::var_os("LEGAIA_DIAG_CUTCAM").is_some() {
                 let w = &self.session.host.world;
                 eprintln!(
                     "DIAG cutcam: frame {} apply {} target focus={focus:?} pitch={pitch:.3} \
                  yaw={yaw:.3} roll={roll:.3} h={h} tr_eye={tr_eye:?} | eased focus={:?} \
-                 pitch={:.3} yaw={:.3} roll={:.3} h={} tr_eye={:?} | params={:?}",
-                    w.frame, apply, out.0, out.1, out.2, out.3, out.4, out.5, w.camera.state.params
+                 pitch={:.3} yaw={:.3} roll={:.3} h={} tr_eye={:?} | params={:?} | shake amp {} pair {:?} globals {:?}",
+                    w.frame,
+                    apply,
+                    out.0,
+                    out.1,
+                    out.2,
+                    out.3,
+                    out.4,
+                    out.5,
+                    w.camera.state.params,
+                    w.camera.shake_amplitude,
+                    self.session.camera.zone.shake_offset,
+                    self.session.camera.globals.0
                 );
             }
             Some(out)

@@ -863,6 +863,44 @@ mod tests {
         assert!(!world.frame_dither());
     }
 
+    /// Cross Beam's beam builder and a scene fade each link a draw-mode
+    /// packet with the dither bit down part of the way down the table: the
+    /// cut is the farthest of them, and a frame the wash already undithers
+    /// has none.
+    #[test]
+    fn a_draw_mode_packet_down_the_table_cuts_the_dither() {
+        let mut world = battle_world();
+        assert_eq!(world.battle_dither_cut(), None);
+        world.casting.module_beam_live = true;
+        assert_eq!(world.battle_dither_cut(), Some(0x400));
+        world.casting.module_beam_live = false;
+        let template = legaia_engine_battle_vm::battle_action::summon_fade_template(
+            &legaia_engine_cast::cast_module_ticks::CROSS_BEAM_STAGER_FADE,
+        );
+        let mut flash = None;
+        legaia_engine_system::fade::spawn_fade(&mut flash, &template, 1);
+        world.presentation.module_fades.extend(flash);
+        assert_eq!(
+            world.battle_dither_cut(),
+            None,
+            "a chrome-layer fade cuts nothing"
+        );
+        let mut fade = None;
+        legaia_engine_system::fade::spawn_fade(
+            &mut fade,
+            &legaia_engine_battle_vm::battle_action::summon_fade_template(
+                &legaia_engine_cast::cast_module_ticks::CROSS_BEAM_STAGER_FADE,
+            ),
+            legaia_engine_cast::cast_module_ticks::CROSS_BEAM_STAGER_FADE_ID,
+        );
+        world.presentation.module_fades.extend(fade);
+        assert_eq!(world.battle_dither_cut(), Some(0x80));
+        world.casting.module_beam_live = true;
+        assert_eq!(world.battle_dither_cut(), Some(0x400), "the farther packet");
+        world.toggles.draw_dither = false;
+        assert_eq!(world.battle_dither_cut(), None, "nothing left to cut");
+    }
+
     /// The sky band's draw-mode packet clears the bit in the overworld's
     /// farthest bucket, whatever the game's word holds.
     #[test]

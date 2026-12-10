@@ -66,6 +66,49 @@ fn env_dir(var: &str) -> Option<PathBuf> {
 /// started any other way has no launcher waiting for it.
 pub const FROM_LAUNCHER_ENV: &str = "LEGAIA_FROM_LAUNCHER";
 
+/// The line a game the launcher started prints on its standard output once
+/// its window shows a frame (the loading screen or the game). The launcher
+/// keeps its *Starting the game...* frame up until it reads it, so the
+/// screen never stands empty between the two windows.
+pub const WINDOW_UP_LINE: &str = "legaia-engine: game window up";
+
+/// Print [`WINDOW_UP_LINE`], once per process, for a game the launcher
+/// started (`from_launcher`).
+pub fn announce_window_up(from_launcher: bool) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    if from_launcher {
+        ONCE.call_once(|| {
+            use std::io::Write as _;
+            let mut out = std::io::stdout().lock();
+            let _ = writeln!(out, "{WINDOW_UP_LINE}");
+            let _ = out.flush();
+        });
+    }
+}
+
+/// Finds [`WINDOW_UP_LINE`] in a stream read in chunks of any size: the
+/// line may straddle two reads.
+#[derive(Debug, Default)]
+pub struct WindowUpWatch {
+    tail: Vec<u8>,
+}
+
+impl WindowUpWatch {
+    /// Take the next chunk; true once the line has been seen.
+    pub fn feed(&mut self, chunk: &[u8]) -> bool {
+        let needle = WINDOW_UP_LINE.as_bytes();
+        self.tail.extend_from_slice(chunk);
+        if self.tail.windows(needle.len()).any(|w| w == needle) {
+            return true;
+        }
+        let keep = needle.len() - 1;
+        if self.tail.len() > keep {
+            self.tail.drain(..self.tail.len() - keep);
+        }
+        false
+    }
+}
+
 /// Whether the *UI layout* row offers *Auto* (the touch-aware layout,
 /// `OptionsState::ui_layout_auto`): a touch build, or any host with a touch
 /// platform installed.
@@ -1121,6 +1164,36 @@ pub fn own_card_path() -> PathBuf {
     Path::new(SAVES_DIR).join(PORT_ONE_CARD_FILE)
 }
 
+/// The game's quick-save slot (`Page Up` in the game), where a launcher-run
+/// game writes it: the saves folder of the data directory.
+pub fn quick_save_path() -> PathBuf {
+    Path::new(SAVES_DIR).join(legaia_engine_session::quick_save::QUICK_SAVE_FILE)
+}
+
+/// The quick-save slot, when it holds a game that can be continued: the
+/// place it was written in (the banner name, else the scene) and how long
+/// ago (`"5 min ago"`), for the Recent page.
+pub fn quick_save_summary(path: &Path) -> Option<(String, String)> {
+    let bytes = std::fs::read(path).ok()?;
+    let (_, resume) = legaia_save::SaveFile::parse_with_resume(&bytes).ok()?;
+    if resume.scene.is_empty() {
+        return None;
+    }
+    let place = if resume.location.is_empty() {
+        resume.scene
+    } else {
+        resume.location
+    };
+    let age = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .map_or_else(String::new, |d| {
+            legaia_engine_session::quick_save::age_words(d.as_secs())
+        });
+    Some((place, age))
+}
+
 /// One save on a card, as the launcher's Recent page lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveRow {
@@ -1738,6 +1811,56 @@ pub const GAME_LOG: &str = "legaia-engine-game.log";
 /// may end an app that left the screen, and this is what Play then continues
 /// (`window::mobile`). Gone once the player leaves the game by choice.
 pub const INTERRUPTED_SAVE: &str = "interrupted.lgsf";
+/// A desktop game the launcher started keeps the same recent copy of itself
+/// a phone keeps (`window::mobile`), here: each new copy is written to
+/// [`INTERRUPTED_SAVE`] as it is taken ([`publish_crash_copy`]), so a crash
+/// that ends the process outright (a driver fault, a segfault) still leaves
+/// it, and a panic on any thread writes the copy held once more before the
+/// process ends ([`write_crash_copy`]). The launcher offers to continue it.
+static CRASH_COPY: std::sync::Mutex<Option<Vec<u8>>> = std::sync::Mutex::new(None);
+
+/// Hold `copy` as the game to keep (`None`: there is no game to keep, as at
+/// the title screen) and, when it differs from the copy held, write it to
+/// [`INTERRUPTED_SAVE`] in the working directory (the launcher's data
+/// directory) whole or not at all.
+pub fn publish_crash_copy(copy: Option<Vec<u8>>) {
+    let Ok(mut held) = CRASH_COPY.lock() else {
+        return;
+    };
+    if *held == copy {
+        return;
+    }
+    if let Some(bytes) = copy.as_deref()
+        && let Err(e) = store_interrupted(bytes)
+    {
+        log::warn!("could not keep the running game: {e}");
+    }
+    *held = copy;
+}
+
+/// Write `bytes` to [`INTERRUPTED_SAVE`] through a temporary file and a
+/// rename, so a crash mid-write leaves the previous copy.
+fn store_interrupted(bytes: &[u8]) -> std::io::Result<()> {
+    let tmp = format!("{INTERRUPTED_SAVE}.tmp");
+    std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, INTERRUPTED_SAVE))
+}
+
+/// From the panic hook: write the held copy to [`INTERRUPTED_SAVE`] again,
+/// in case the file was removed under it. Never blocks: a copy being
+/// replaced on the panicking thread is skipped.
+pub fn write_crash_copy() {
+    let Ok(held) = CRASH_COPY.try_lock() else {
+        return;
+    };
+    let Some(bytes) = held.as_deref() else {
+        return;
+    };
+    match store_interrupted(bytes) {
+        Ok(()) => eprintln!("kept the running game in {INTERRUPTED_SAVE}"),
+        Err(e) => eprintln!("could not keep the running game: {e}"),
+    }
+}
+
 /// Stands while a game runs in the launcher's own process.
 const RUN_MARKER: &str = "game-running";
 /// Stands beside it while that game is off the screen, where the system ending
@@ -3186,6 +3309,27 @@ pub fn disc_font(bin: &Path) -> Option<legaia_font::Font> {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf as Pb;
+
+    /// The launcher sees the game's window-up line however the pipe cuts
+    /// the stream, and not before the whole line has come.
+    #[test]
+    fn window_up_watch_finds_the_line_across_reads() {
+        let text = format!("[INFO] log line\n{}\nmore\n", super::WINDOW_UP_LINE);
+        let bytes = text.as_bytes();
+        let at = text.find(super::WINDOW_UP_LINE).unwrap();
+        for cut in [1, 3, 7, at + 5, bytes.len()] {
+            let mut w = super::WindowUpWatch::default();
+            let seen = bytes.chunks(cut).map(|c| w.feed(c)).collect::<Vec<_>>();
+            let first = seen.iter().position(|&b| b).expect("seen");
+            assert!(
+                (first + 1) * cut >= at + super::WINDOW_UP_LINE.len(),
+                "cut {cut}"
+            );
+        }
+        let mut w = super::WindowUpWatch::default();
+        assert!(!w.feed(b"legaia-engine: game window"));
+        assert!(!w.feed(b" down\n"));
+    }
 
     #[test]
     fn find_disc_prefers_named_files_and_a_cue_over_its_bin() {

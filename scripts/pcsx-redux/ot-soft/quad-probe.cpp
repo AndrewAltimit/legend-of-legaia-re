@@ -9,6 +9,11 @@
 // times over: the low and high nibble of `u`, then of `v`. SEMI 1 draws it
 // semi-transparent (mode 1). Prints `x y u v` per pixel the quad fills. Built
 // beside ot-soft by build.sh; the page and CLUT are synthetic, no disc bytes.
+//
+// FLAT=1 draws it as a POLY_FT4 instead: `drawPoly4TEx4`, the walk of the
+// quad's outline (`setupSectionsFlatTextured4`) and not two triangles, under
+// the neutral colour 128. A flat quad's texels can differ from a Gouraud one's
+// with the same corners wherever its corners do not lie on one UV plane.
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -68,7 +73,11 @@ int main(int argc, char **argv) {
         }
         r.applyOffset4();
         // gpu.cc's argument order for a quad: corners 0 1 3 2.
-        r.drawPoly4TGEx4(r.m_x0, r.m_y0, r.m_x1, r.m_y1, r.m_x3, r.m_y3, r.m_x2, r.m_y2, u[0], v[0], u[1], v[1],
+        r.m_m1 = r.m_m2 = r.m_m3 = 128;
+        if (getenv("FLAT"))
+            r.drawPoly4TEx4(r.m_x0, r.m_y0, r.m_x1, r.m_y1, r.m_x3, r.m_y3, r.m_x2, r.m_y2, u[0], v[0], u[1], v[1],
+                            u[3], v[3], u[2], v[2], 0, 500);
+        else r.drawPoly4TGEx4(r.m_x0, r.m_y0, r.m_x1, r.m_y1, r.m_x3, r.m_y3, r.m_x2, r.m_y2, u[0], v[0], u[1], v[1],
                          u[3], v[3], u[2], v[2], 0, 500, 0x808080, 0x808080, 0x808080, 0x808080);
         for (int yy = 0; yy < 256; yy++)
             for (int xx = 0; xx < 512; xx++) {

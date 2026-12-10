@@ -1068,8 +1068,23 @@ impl World {
             // `55`-frame third glide: the count runs out on vsync `828`, the
             // camera's last step and the record's release are the passes at
             // `829` and `831`).
+            // The mover banks each frame's whole step on its opening vsync
+            // and the count spends it a vsync at a time, so the two agree on
+            // an opening vsync only while the frame's step is the arming
+            // frame's. Armed on a step-`2` frame and run on at `4`, the
+            // count trails the mover by the difference and runs out after
+            // the mover's last step: `town01` `P2[3]`'s `460`-frame glide
+            // takes its last step on vsync `753` with two of its count left,
+            // and retail's record moves on at `757`, its next mover stepping
+            // there behind the dead one. The mover has its last step behind
+            // it once its credited frames since the arm reach the glide.
+            let mover_arrived = self
+                .clock
+                .credited_frames
+                .saturating_sub(self.field_vm.glide_arm_credited)
+                >= u64::from(self.field_vm.glide_apply);
             if was > 0 && *glide == 0 {
-                if !due && self.field_vm.glide_count_trails_mover {
+                if !due && self.field_vm.glide_count_trails_mover && !mover_arrived {
                     self.field_vm.glide_lands_next_walk = true;
                 } else {
                     self.field_vm.glide_landed_on_frame = due;

@@ -519,7 +519,7 @@
   <p>The field init that ran that scene setup reads the card-init mode back: it skips its music poll, keeps the mode instead of starting the field, and closes both music sources, so no field track plays before the title. The port reaches the same silence from its own wipe hold, which queues no field track and stops the battle score.</p>
 
   <h4 id="the-wipe-frames-the-killing-monster">The wipe frames the killing monster</h4>
-  <p>The wipe arm stores no seat, so the acting slot still holds whoever acted last - usually the monster that landed the wiping blow - and the sequencer&rsquo;s shared tail frames it with the in-fight camera arm for a monster seat. The results frame then does three things to it:</p>
+  <p>The wipe arm stores no seat, so the acting slot still holds whoever acted last - usually the monster that landed the wiping blow - and the sequencer&rsquo;s shared tail frames it with the in-fight camera arm for a monster seat. That arm centres on the monster&rsquo;s live position, not the pose-swayed body pair the win&rsquo;s close-up follows, so the loss window&rsquo;s camera holds still while the taunt plays. The results frame then does three things to it:</p>
   <ul class="bullets">
     <li>turns it with a fixed yaw;</li>
     <li>stages its knockout taunt (the first clip tagged <code>0x22</code>, the taunt the action SM withheld from the wiping blow);</li>

@@ -299,10 +299,24 @@ pub fn display_pass_steps(ram: &[u8]) -> [u8; 2] {
         return steps;
     }
     if step_bytes_confirm(steps[0]) {
-        steps
-    } else {
-        [fs; 2]
+        return steps;
     }
+    // Bytes that disagree name a capture saved inside the `VSync` wait: the
+    // newest entry is the pass to come (`0x1F800393`), and the pass the RAM
+    // holds ran the step the wait byte `0x1F800392` still reads. Where the
+    // history less that entry agrees, the two passes on screen are its two
+    // newest (`battle_map01_lippian_kiss_of_death_mid_cast`: bytes `2` / `4`
+    // over a clamped newest entry, and the state's record 0 ground grid
+    // stands one step-`2` pass of the module shot behind the RAM's pose).
+    if let Some((wait, next)) = CAPTURE_STEP_BYTES.with(|c| c.get())
+        && wait != next
+    {
+        let recent = recent_pass_steps(ram);
+        if recent[1] == wait {
+            return [recent[1], recent[2]];
+        }
+    }
+    [fs; 2]
 }
 
 thread_local! {

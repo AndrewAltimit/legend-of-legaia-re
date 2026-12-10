@@ -45,7 +45,7 @@
   </ul>
   <p><strong>A capture whose player stood still on its last pass is not rewound,</strong> even with the pad held (<code>+0x14/+0x18</code> equal to <code>+0x1C/+0x20</code>), since nothing in the RAM says how far the pass before it walked. There is one exception. A state saved inside the actor pass has the pair re-latched and the player&rsquo;s tick still to run, so it reads still over a walking pad.</p>
   <ul class="bullets">
-    <li><code>tower_field_walk</code> holds <code>-X +Z</code> on the walk clip with the step deltas <code>_DAT_8007BDE0</code> / <code>E4</code> up, and its two framebuffers stand <code>(5, 3)</code> px apart. That state&rsquo;s step comes from the controller&rsquo;s speed law (<code>mid_pass_walk_step</code>), and it reads <code>1.000</code> (from <code>.895</code>).</li>
+    <li><code>tower_field_walk</code> holds <code>-X +Z</code> on the walk clip with the step deltas <code>_DAT_8007BDE0</code> / <code>E4</code> up, and its two framebuffers stand <code>(5, 3)</code> px apart. That state&rsquo;s step comes from the controller&rsquo;s speed law (<code>mid_pass_walk_step</code>). Its camera is not rewound: the player&rsquo;s tick runs the follow ease at its head and builds the view at its tail, and neither has run on that pass, so the RAM&rsquo;s eye draws the displayed frame (<code>.9656</code> of the pixels exact on eye Y <code>609</code>, <code>.7800</code> one ease step back, <code>.6057</code> two).</li>
     <li>A wall press (<code>noaru_field_card_walk</code>) holds the same pad with the deltas down and both framebuffers on one pose, so it is left alone.</li>
   </ul>
 

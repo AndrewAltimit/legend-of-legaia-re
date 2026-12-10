@@ -1399,6 +1399,14 @@ impl RetailBattle {
                 && PRE_SEED_STATES.contains(&action_state);
             // The re-armed framing's own walk back, and the pose on the oldest
             // pass's upper root where it has one (`displayed_cam_live_alt`).
+            // The return state re-arms case 7 or 8 on every held pass
+            // (`jal 0x801D5854` at `0x801E56C0`), and both build their table
+            // with the action shots' divisor (`li a3,0xc` at `0x801D67CC` /
+            // `0x801D6EF0`, `inc = ceil(gap / a3)` at `0x801D8464`), which
+            // the largest increment's own estimate can miss
+            // (`minigame_muscle_dome_retail_tornado_flame`: focus z gap `8` on
+            // `2` at step `3` reads `7`).
+            let shot_divisor = confirmed || action_state == camera_align::RETURN_STATE;
             let plain_walk = |steps: &[u8], alt: bool| {
                 let walk_arm = walk_arm_prior_end(ram, ctx);
                 let prior = walk_arm.unwrap_or_else(|| {
@@ -1420,7 +1428,7 @@ impl RetailBattle {
                     ram,
                     ctx,
                     steps,
-                    confirmed,
+                    shot_divisor,
                     prior,
                     shift,
                     walk_arm.is_some(),
@@ -1431,7 +1439,7 @@ impl RetailBattle {
                             ram,
                             ctx,
                             steps,
-                            confirmed,
+                            shot_divisor,
                             prior,
                             shift,
                             walk_arm.is_some(),
@@ -1529,23 +1537,60 @@ impl RetailBattle {
             // ease law's roots and endpoint shifts stand aside.
             let chained = std::env::var_os("LEGAIA_DIAG_S12_NO_WALKER_TASKS")
                 .is_none()
-                .then(|| walker_tasks::displayed_pose_over(ram, ctx, &lag_steps, shown))
+                .then(|| {
+                    // A shot re-armed every pass is the builder's `0xC`.
+                    walker_tasks::displayed_pose_over(
+                        ram,
+                        ctx,
+                        &lag_steps,
+                        shown,
+                        module_rearms.then_some(0xC),
+                    )
+                })
                 .flatten();
             if let Some(p) = chained {
                 shown = p;
             }
             let chained = chained.is_some();
+            // A focus word the walk back left on its endpoint, under a shot
+            // re-armed every pass, is one the chain could not name: the
+            // newer task landed it. Scythe Wind's arm 4 walks it from arm 3's
+            // framing, so the arm's own re-arm walk names it
+            // (`scythe_wind_arm4_focus_x`).
+            if module_rearms
+                && let Some(x) = scythe_wind_arm4_focus_x(ram, ctx, active, &lag_steps)
+                && shown.focus[0] as i32
+                    == i32::from(game_anchors::i16_at(ram, SCYTHE_WIND_PIN_VICTIM_X))
+            {
+                shown.focus[0] = x;
+            }
             let mut further_steps = steps.clone();
             further_steps.push(steps.last().copied().unwrap_or(frame_step(ram)));
             let further_vsyncs = further_steps.iter().map(|&s| u32::from(s.max(1))).sum();
-            let ghost = displayed_ghost_pose(
-                ram,
-                ctx,
-                action_state,
-                shown,
-                walk(&further_steps),
-                further_vsyncs,
-            );
+            // Where the walker tasks named the displayed pose, they name the
+            // pass before it too, which is the one the ghost pass read: the
+            // RAM's table walked a pass further back is a pose a follow
+            // re-armed every pass never stood on
+            // (`battle_tunnelc_xain_bloody_horns_mid_cast`: the table walk
+            // puts the yaw at `2578`, where Noa clears the radius; the
+            // chain's pass stands at `3090`, ten units off the shown `3100`,
+            // and ghosts her as retail draws her).
+            let further = chained
+                .then(|| {
+                    let mut lag = lag_steps.clone();
+                    lag.push(lag_steps.last().copied().unwrap_or(frame_step(ram)));
+                    walker_tasks::displayed_pose_over(
+                        ram,
+                        ctx,
+                        &lag,
+                        shown,
+                        module_rearms.then_some(0xC),
+                    )
+                })
+                .flatten()
+                .unwrap_or_else(|| walk(&further_steps));
+            let ghost =
+                displayed_ghost_pose(ram, ctx, action_state, shown, further, further_vsyncs);
             // The second root only where the shown pose is the plain walk's
             // own (no later rule moved it).
             let alt = displayed_alt.filter(|_| !chained && shown == plain_walk(&steps, false).0);
@@ -1650,6 +1695,10 @@ impl RetailBattle {
             arrival_cue: arrival_columns(ram),
             dohati_gauge: dohati_gauge(ram),
             display_pass_lag: display_pass_steps(ram).iter().map(|&s| u16::from(s)).sum(),
+            display_pass_backdrop_wind: display_pass_steps(ram)
+                .iter()
+                .map(|&s| u16::from(s >> 1))
+                .sum(),
             display_pass_yaw_drift: display_pass_steps(ram)
                 .iter()
                 .map(|&s| legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(s))
@@ -2459,4 +2508,65 @@ pub(super) fn wait_arm_yaw_back(ram: &[u8], ctx: u32) -> i32 {
         }
     }
     back
+}
+
+/// Scythe Wind's victim pin, x (`0x801F89D4`, saved by arm 0 at
+/// `0x801F78E8..0x801F790C`); its z follows at `+4`.
+const SCYTHE_WIND_PIN_VICTIM_X: u32 = 0x801F_89D4;
+/// Scythe Wind's caster pin, x (`0x801F89DC`, saved by arm 2 at
+/// `0x801F7AEC..0x801F7B10`).
+const SCYTHE_WIND_PIN_CASTER_X: u32 = 0x801F_89DC;
+
+/// The focus x (engine sign) Scythe Wind's arm 4 stood on `lag` passes before
+/// the RAM's, walked forward from the arm's first pass.
+///
+/// Arm 3 frames the caster's pin every pass and leaves on the pass its
+/// countdown (`0x801F89CC`, seeded `scalar << 5` by arm 2) drains to zero,
+/// adding `scalar << 7` on the way out (`0x801F7C04`). Arm 4 drains
+/// `scalar * step` ahead of each pass's shot and re-arms the shot on the
+/// victim's pin (`0x801F7D30`, builder `0x801F7E08`, divisor `0xC`), so the
+/// countdown counts its passes and the focus x walks
+/// `ceil(gap / 0xC) * step` a pass from the caster's pin onto the victim's,
+/// landing there. A word the walk back found on its endpoint may have
+/// landed only on the pass after the display's: this names where it stood.
+/// `battle_tunnelb_nova_scythe_wind_mid_cast`: eight step-`4` passes from
+/// `709` (stored) read `785` two passes back, where the endpoint `788` stood
+/// the image at `.7379`.
+fn scythe_wind_arm4_focus_x(ram: &[u8], ctx: u32, active: Option<u32>, lag: &[u8]) -> Option<f32> {
+    use legaia_engine_cast::cast_module_camera as cmc;
+    let actor = active?;
+    let body = legaia_engine_cast::cast_module_ticks::capture_body_for_action(
+        game_anchors::u8_at(ram, actor + 0x1DF),
+    )?;
+    if body != (951, cmc::SCYTHE_WIND_BODY) || game_anchors::u8_at(ram, ctx + 0x279) != 4 {
+        return None;
+    }
+    let scalar = cmc::SPEED_SCALAR;
+    let cd = game_anchors::u32_at(ram, cmc::SCYTHE_WIND_COUNTDOWN) as i32;
+    let steps = recent_pass_steps(ram);
+    // The arm's passes, newest first, until their drains add up to the entry.
+    let mut drained = 0;
+    let mut passes = 0;
+    while drained < (scalar << 7) - cd {
+        drained += scalar * i32::from(*steps.get(passes)?.max(&1));
+        passes += 1;
+    }
+    if drained != (scalar << 7) - cd || passes <= lag.len() {
+        return None;
+    }
+    let from = -i32::from(game_anchors::i16_at(ram, SCYTHE_WIND_PIN_CASTER_X));
+    let to = -i32::from(game_anchors::i16_at(ram, SCYTHE_WIND_PIN_VICTIM_X));
+    let mut x = from;
+    for back in (lag.len()..passes).rev() {
+        let gap = to - x;
+        if gap == 0 {
+            break;
+        }
+        let inc = (gap.abs() + 0xB) / 0xC * gap.signum();
+        x += inc * i32::from(steps[back].max(1));
+        if (to - x).signum() != gap.signum() {
+            x = to;
+        }
+    }
+    Some(-x as f32)
 }

@@ -695,6 +695,8 @@ enum RecentKind {
     NewCard,
     /// A save on a card: Enter starts the game on it.
     Save(launcher::SaveRow),
+    /// The game's quick-save slot: Enter starts the game on it.
+    QuickSave(PathBuf),
     /// A line that does nothing (the empty note under a heading).
     Note,
     /// The Recent page's way into the disc finder.
@@ -727,6 +729,7 @@ enum RecentKind {
 }
 
 /// One row of the Recent page.
+#[derive(Clone)]
 struct RecentEntry {
     label: String,
     value: String,
@@ -763,7 +766,18 @@ struct Running {
     child: std::process::Child,
     log: Option<PathBuf>,
     pumps: Vec<std::thread::JoinHandle<()>>,
+    /// The game printed [`launcher::WINDOW_UP_LINE`]: its window shows a
+    /// frame, so the launcher's *Starting the game...* frame can go.
+    window_up: Arc<std::sync::atomic::AtomicBool>,
+    /// When the game was started, for [`STARTING_HOLD`].
+    started: Instant,
 }
+
+/// The longest the launcher's *Starting the game...* frame stays up when the
+/// game never says its window is up (an older engine beside a newer
+/// launcher, a window that fails to open): past it the launcher hides as it
+/// always did.
+const STARTING_HOLD: Duration = Duration::from_secs(20);
 
 struct LauncherApp {
     win: EngineWindow,
@@ -895,7 +909,8 @@ struct LauncherApp {
     drawn: bool,
     /// Play was pressed: the window's last frame says the game is starting,
     /// and stays up until the game draws its own (a mobile screen keeps the
-    /// launcher's surface for the game).
+    /// launcher's surface for the game; a desktop launcher hides its window
+    /// once the game says its window is up, [`Running::window_up`]).
     starting: bool,
 }
 
@@ -1025,7 +1040,22 @@ impl LauncherApp {
                 });
             if let Some(found) = &app.found_disc {
                 log::info!("launcher: found a disc image at {}", found.path.display());
+                // Play takes the found disc and starts: the first run is one
+                // press from a fresh install to the game.
+                app.focus = Item::Play;
+                app.left_at = (Item::Play, None);
             }
+        }
+        // A disc on offer (found, or used before) is a disc the player has:
+        // the screen letters itself in its font already, so the first run
+        // looks as every later one does.
+        if app.disc.is_none()
+            && let Some(offer) = app.found_disc.as_ref().or(app.recent_offer.as_ref())
+            && let Some(font) = launcher::disc_font(&offer.bin)
+        {
+            app.font = font;
+            app.disc_font = true;
+            app.solid = legaia_engine_ui::font_solid_src(&app.font).unwrap_or((0, 0, 1, 1));
         }
         // After the search: a list page that opens first lists the disc it
         // found.
@@ -1608,7 +1638,11 @@ impl LauncherApp {
                 self.game = Some(g);
                 self.status = None;
                 self.failure_report = None;
-                self.close_window();
+                // The window stays, saying the game is starting, until the
+                // game's own window shows a frame (`poll_game`): a slow
+                // first start no longer leaves the screen empty.
+                self.starting = true;
+                self.win.request_redraw();
                 evl.set_control_flow(ControlFlow::WaitUntil(
                     Instant::now() + Duration::from_millis(250),
                 ));
@@ -2166,10 +2200,17 @@ impl LauncherApp {
     }
 
     fn open_window(&mut self, evl: &ActiveEventLoop) {
+        // A game that ends while the *Starting the game...* frame is still
+        // up comes back to the window it never left.
+        if self.win.window.is_some() {
+            self.win.request_redraw();
+            return;
+        }
         // The launcher draws text: its few pipelines are built by their
         // first draw, not the game's whole set ahead.
         let mut setup = legaia_engine_render::window::WindowSetup {
             warm_pipelines: false,
+            fit_to_monitor: self.screenshot.is_none(),
             ..Default::default()
         };
         // Where the window last closed, when that is still on a monitor; a
@@ -2221,7 +2262,7 @@ impl LauncherApp {
     /// plays, L1 / R1 page the option list.
     fn pad_input(&mut self, evl: &ActiveEventLoop) {
         let Some(pad) = &mut self.pad else { return };
-        if self.win.window.is_none() {
+        if self.win.window.is_none() || self.starting {
             return;
         }
         // The table the Controls page edits, and the stick's dead zone.
@@ -2345,6 +2386,13 @@ impl LauncherApp {
         let Some(game) = &mut self.game else { return };
         match game.child.try_wait() {
             Ok(None) => {
+                if self.starting
+                    && (game.window_up.load(std::sync::atomic::Ordering::Relaxed)
+                        || game.started.elapsed() >= STARTING_HOLD)
+                {
+                    self.starting = false;
+                    self.close_window();
+                }
                 evl.set_control_flow(ControlFlow::WaitUntil(
                     Instant::now() + Duration::from_millis(250),
                 ));
@@ -2354,6 +2402,7 @@ impl LauncherApp {
                 for p in game.pumps {
                     let _ = p.join();
                 }
+                self.starting = false;
                 if status.success() {
                     log::info!("launcher: the game closed");
                     evl.exit();
@@ -2393,6 +2442,7 @@ impl LauncherApp {
                     self.focus = Item::ChooseDisc;
                 }
                 self.status = Some(msg);
+                self.offer_crash_copy();
                 evl.set_control_flow(ControlFlow::Wait);
                 self.open_window(evl);
             }
@@ -2401,6 +2451,37 @@ impl LauncherApp {
                 evl.exit();
             }
         }
+    }
+
+    /// After a crash: the copy of the game the game kept
+    /// ([`launcher::write_crash_copy`]), if it left one, becomes what *Play*
+    /// continues, with a line under the crash's headline saying so.
+    fn offer_crash_copy(&mut self) {
+        let saved = Path::new(launcher::INTERRUPTED_SAVE);
+        if self.disc.is_none() || !saved.is_file() {
+            return;
+        }
+        if let Err(why) = launcher::inspect_session(saved) {
+            log::warn!("launcher: the crashed game's copy cannot be continued: {why}");
+            let _ = std::fs::remove_file(saved);
+            return;
+        }
+        self.pending_session =
+            Some(std::path::absolute(saved).unwrap_or_else(|_| saved.to_path_buf()));
+        self.focus = Item::Play;
+        let line = "Play continues from just before it stopped.";
+        match &mut self.status {
+            // After the headline (*The game crashed.*), ahead of the log
+            // and the reason, which a 960x720 window still shows.
+            Some(s) => s.insert(1.min(s.len()), (line.into(), GOOD)),
+            None => self.status = Some(vec![(line.into(), GOOD)]),
+        }
+    }
+
+    /// Whether `pending` is the crashed game's own copy, not a file the
+    /// player dropped.
+    fn is_crash_copy(pending: &Path) -> bool {
+        pending.file_name() == Some(std::ffi::OsStr::new(launcher::INTERRUPTED_SAVE))
     }
 
     fn open_data_folder(&mut self) {
@@ -3082,9 +3163,10 @@ impl LauncherApp {
     /// Look for a save to continue on the game's own card and card 2.
     fn refresh_saves(&mut self) {
         let own = launcher::own_card_path();
-        self.has_saves = std::iter::once(own.as_path())
-            .chain(self.settings.card.as_deref())
-            .any(|card| !launcher::list_saves(card).is_empty());
+        self.has_saves = launcher::quick_save_path().is_file()
+            || std::iter::once(own.as_path())
+                .chain(self.settings.card.as_deref())
+                .any(|card| !launcher::list_saves(card).is_empty());
     }
 
     /// Rebuild the Recent page's rows from the settings, the cards and the
@@ -3124,9 +3206,29 @@ impl LauncherApp {
                 launcher::list_saves(card),
             ));
         }
+        // The quick-save slot heads the saves: `Page Up` in the game wrote
+        // it, and the launcher was the one place it could not be reached.
+        let quick = launcher::quick_save_path();
+        let quick_row = launcher::quick_save_summary(&quick).map(|(place, age)| RecentEntry {
+            label: "Quick save".into(),
+            value: if age.is_empty() {
+                place
+            } else {
+                format!("{place} {age}")
+            },
+            value_ink: DIM,
+            help: "Enter starts the game where Page Up last saved it, without the title \
+                   screen. Page Down in the game loads it too."
+                .into(),
+            kind: RecentKind::QuickSave(std::path::absolute(&quick).unwrap_or(quick.clone())),
+        });
         for (heading, card_name, mut saves) in groups {
             lines.push(RecentLine::Heading(heading));
-            if saves.is_empty() {
+            let own_card = heading == "Continue your game";
+            if own_card && let Some(q) = quick_row.clone() {
+                row(q, &mut lines);
+            }
+            if saves.is_empty() && !(own_card && quick_row.is_some()) {
                 row(
                     RecentEntry::note(if heading == "Continue your game" {
                         "No saves yet."
@@ -3325,6 +3427,7 @@ impl LauncherApp {
         };
         match entry.kind.clone() {
             RecentKind::Note => {}
+            RecentKind::QuickSave(path) => self.play(evl, false, Some(&path)),
             RecentKind::FindDisc => self.open_finder(),
             RecentKind::ShareReport => self.hand_over_device_report(true),
             RecentKind::CopyReport => self.hand_over_device_report(false),
@@ -3470,6 +3573,7 @@ impl LauncherApp {
                 self.remove_patched(&copy);
             }
             RecentKind::Save(_)
+            | RecentKind::QuickSave(_)
             | RecentKind::NewCard
             | RecentKind::Note
             | RecentKind::FindDisc
@@ -3545,7 +3649,14 @@ impl LauncherApp {
             self.clear_card();
             return;
         }
-        if self.focus == Item::Play && self.pending_session.take().is_some() {
+        if self.focus == Item::Play
+            && let Some(pending) = self.pending_session.take()
+        {
+            // The crashed game's copy goes with the offer; a dropped file is
+            // the player's own and stays.
+            if Self::is_crash_copy(&pending) && crate::platform::get().is_none() {
+                let _ = std::fs::remove_file(&pending);
+            }
             self.status = Some(vec![(
                 "Session forgotten: Play starts at the title screen.".into(),
                 DIM,
@@ -4451,7 +4562,13 @@ impl LauncherApp {
         }
         match self.focus {
             Item::Play => {
-                if let (Some(_), Some(session)) = (&self.disc, &self.pending_session) {
+                if let (Some(_), Some(session)) = (&self.disc, &self.pending_session)
+                    && Self::is_crash_copy(session)
+                {
+                    "Continue the game that stopped, from a copy taken shortly before. A fight \
+                     or a scene in progress starts again from before it. Delete forgets it."
+                        .into()
+                } else if let (Some(_), Some(session)) = (&self.disc, &self.pending_session) {
                     format!(
                         "Continue the session saved in {}, past the title screen. \
                          Delete forgets it.",
@@ -4770,6 +4887,25 @@ impl ApplicationHandler for LauncherApp {
     }
 
     fn window_event(&mut self, evl: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        // While the game starts, the window only says so: no input reaches
+        // the screen behind the frame, and closing it hides it (the game
+        // keeps starting, the launcher keeps waiting for it).
+        if self.starting && self.game.is_some() {
+            match event {
+                WindowEvent::CloseRequested => {
+                    self.starting = false;
+                    self.close_window();
+                }
+                WindowEvent::Resized(s) => {
+                    self.win.handle_resize(s.width, s.height);
+                    self.win.request_redraw();
+                }
+                WindowEvent::ScaleFactorChanged { .. } => self.win.request_redraw(),
+                WindowEvent::RedrawRequested => self.redraw(evl),
+                _ => {}
+            }
+            return;
+        }
         match event {
             WindowEvent::CloseRequested => evl.exit(),
             WindowEvent::Resized(s) => {
@@ -5476,31 +5612,44 @@ fn spawn_game(
         .spawn()
         .with_context(|| format!("start {}", exe.display()))?;
     let mut pumps = Vec::new();
+    let window_up = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Some(out) = child.stdout.take() {
-        pumps.push(pump(out, log.clone(), false));
+        pumps.push(pump(out, log.clone(), false, Some(window_up.clone())));
     }
     if let Some(err) = child.stderr.take() {
-        pumps.push(pump(err, log.clone(), true));
+        pumps.push(pump(err, log.clone(), true, None));
     }
     Ok(Running {
         child,
         log: log.and(log_path),
         pumps,
+        window_up,
+        started: Instant::now(),
     })
 }
 
+/// Copy one of the game's output streams to the log and to the launcher's
+/// own; with `window_up`, also watch it for [`launcher::WINDOW_UP_LINE`].
 fn pump<R: Read + Send + 'static>(
     mut src: R,
     log: Option<Arc<Mutex<std::fs::File>>>,
     to_stderr: bool,
+    window_up: Option<Arc<std::sync::atomic::AtomicBool>>,
 ) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
+        let mut watch = window_up.map(|flag| (flag, launcher::WindowUpWatch::default()));
         loop {
             let n = match src.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => n,
             };
+            if let Some((flag, w)) = &mut watch
+                && w.feed(&buf[..n])
+            {
+                flag.store(true, std::sync::atomic::Ordering::Relaxed);
+                watch = None;
+            }
             if let Some(l) = &log
                 && let Ok(mut f) = l.lock()
             {
@@ -6674,7 +6823,17 @@ mod tests {
     #[test]
     fn focus_walks_every_control_and_wraps() {
         let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
-        assert_eq!(app.focus, Item::ChooseDisc, "no disc: focus the picker");
+        // The constructor looks in the real folders: a dump found there
+        // takes the focus to Play, which starts on it.
+        let want = if app.found_disc.is_some() {
+            Item::Play
+        } else {
+            Item::ChooseDisc
+        };
+        assert_eq!(
+            app.focus, want,
+            "no disc: focus the picker, or Play on a found one"
+        );
         let n = app.order().len() as i32;
         let start = app.focus;
         for _ in 0..n {

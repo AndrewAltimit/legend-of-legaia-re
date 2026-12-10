@@ -103,6 +103,7 @@ impl World {
         else {
             return false;
         };
+        light.fold_offset.1 = seed.offset_y;
         let s = &mut light.sprite;
         s.offset.1 = seed.offset_y;
         s.half_extent = seed.half_extent;
@@ -119,6 +120,18 @@ impl World {
         let step = step.max(1);
         let t = seed.frame - i16::from(step) - seed.rewind;
         if seed.frame > 0 && t >= 1 {
+            // The draw folds the offset the tick before left: the keyframe's
+            // value a frame of `step` earlier, or its captured start when
+            // that frame was the capture.
+            let before = t - i16::from(step);
+            light.fold_offset.1 = if before >= 1 {
+                let mut prev = s.clone();
+                prev.frame = before;
+                billboard::attached_sprite_script_tick(&mut prev, step);
+                prev.offset.1
+            } else {
+                s.from_y
+            };
             s.frame = t;
             billboard::attached_sprite_script_tick(s, step);
         }
@@ -524,9 +537,11 @@ impl World {
         let script = script
             .map(|s| s[..billboard::attached_script_extent(s)].to_vec())
             .unwrap_or_default();
+        let sprite = billboard::spawn_attached_sprite(spawn, script);
         self.script_actors.lights.push(FieldAttachedLight {
             parent,
-            sprite: billboard::spawn_attached_sprite(spawn, script),
+            fold_offset: sprite.offset,
+            sprite,
         });
         true
     }
@@ -610,6 +625,7 @@ impl World {
                 return false;
             }
             if flags & billboard::parent_flag::HIDDEN == 0 {
+                l.fold_offset = l.sprite.offset;
                 billboard::attached_sprite_script_tick(&mut l.sprite, 1);
             }
             !l.sprite.torn_down
@@ -654,7 +670,7 @@ impl World {
             let mut rect = None;
             billboard::attached_sprite_tick(
                 parent,
-                l.sprite.offset,
+                l.fold_offset,
                 l.sprite.half_extent,
                 false,
                 |world, (hw, hh)| {
@@ -759,6 +775,77 @@ mod npc_draw_pose_tests {
         let light = &w.script_actors.lights[0];
         assert_eq!(light.sprite.script.len(), 16, "the record and the retire");
         assert_eq!((light.sprite.cursor, light.sprite.frame), (0, 0));
+    }
+
+    /// A keyframe walking the light's Y offset from `-240` to `-140` over
+    /// 25 frames, then a retire: a synthetic script, not a disc one.
+    fn rising_light_script() -> Vec<u8> {
+        let mut rec = vec![0x02, 25, 0, 0x40, 0, 0x40, 0, 0x80, 0x80, 0x80, 0, 0, 0];
+        rec.extend_from_slice(&140i16.to_le_bytes());
+        rec.push(0x00);
+        rec
+    }
+
+    fn world_with_player_light() -> World {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.install_field_player(0);
+        let spawn = billboard::AttachedSpriteSpawn {
+            op0: 0x10,
+            packed_rgb: 0x808080,
+            half_extent: (0x40, 0x40),
+            height: 240,
+        };
+        let script = rising_light_script();
+        assert!(w.spawn_field_attached_light(Some(0xF8), &spawn, Some(&script)));
+        w
+    }
+
+    /// `FUN_801E4470` folds the offset onto the parent (`0x801E44C0..F8`)
+    /// before its keyframe tick (`0x801E450C`): the light draws where the
+    /// previous tick left it.
+    #[test]
+    fn the_light_draws_at_the_offset_before_its_tick() {
+        let mut w = world_with_player_light();
+        // Frame 0 captures, frames 1 and 2 step -240 -> -236 -> -232.
+        for _ in 0..3 {
+            w.tick_field_attached_lights();
+        }
+        let l = &w.script_actors.lights[0];
+        assert_eq!(l.sprite.offset.1, -232);
+        assert_eq!(l.fold_offset.1, -236, "the draw trails the tick by one");
+    }
+
+    /// The capture seat re-interpolates the keyframe at the displayed frame
+    /// and folds the value the frame of `step` before it left.
+    #[test]
+    fn the_light_seat_folds_the_tick_before() {
+        let mut w = world_with_player_light();
+        let seed = AttachedLightSeed {
+            flat: AttachedLightSeed::PLAYER,
+            offset_y: -176,
+            half_extent: (0x40, 0x40),
+            color_a: 0x808080,
+            color_b: 0,
+            abr: 1,
+            script: rising_light_script(),
+            cursor: 0,
+            frame: 16,
+            from_extent: (0x40, 0x40),
+            from_y: -240,
+            from_a: [0x80; 3],
+            from_b: [0; 3],
+            rewind: 4,
+        };
+        assert!(w.seat_attached_light(&seed, 2));
+        let l = &w.script_actors.lights[0];
+        // Displayed frame 16 - 2 - 4 = 10 (-200); the tick before it, 8.
+        assert_eq!(l.sprite.offset.1, -200);
+        assert_eq!(l.fold_offset.1, -208);
+        // A displayed frame one step into the keyframe folds its start.
+        let mut w = world_with_player_light();
+        assert!(w.seat_attached_light(&AttachedLightSeed { frame: 8, ..seed }, 2));
+        assert_eq!(w.script_actors.lights[0].fold_offset.1, -240);
     }
 
     /// Op `43 07`'s row and ramp reach the draw as a shatter input: the pose

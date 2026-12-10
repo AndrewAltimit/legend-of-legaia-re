@@ -226,19 +226,31 @@ fn the_pitch_bend_matches_retail() {
         cpu.mem.wr16(rec + 6, a3);
         cpu.mem.wr16(rec + 8, u16::from(idx));
         cpu.mem.wr16(rec + 0xA, a2);
-        // One call in eight asks after a voice that is not this one.
+        // One call in eight asks after a voice that is not this one, by any
+        // of the three keys the routine matches in turn: the owner
+        // (`0x80067A64`), the `+0xA` word (`0x80067A80`) and the `+6` word
+        // (`0x80067A9C`).
         let miss = rng.below(8) == 0;
-        let ask_owner = if miss {
-            owner ^ (1 << rng.below(3))
-        } else {
-            owner
-        };
+        let (mut ask_owner, mut ask_a2, mut ask_a3) = (owner, a2, a3);
+        if miss {
+            let bit = 1 << rng.below(3);
+            match rng.below(3) {
+                0 => ask_owner ^= bit,
+                1 => ask_a2 ^= bit,
+                _ => ask_a3 ^= bit,
+            }
+        }
         let wheel = [0x40, 0, 0x7F, rng.below(128)][rng.below(4) as usize];
         cpu.mem.wr32(STACK_TOP + 0x10, wheel);
         cpu.mem.wr16(STAGED_PITCH + voice * 0x10, 0xBEEF);
         let dirty = rng.next() as u8 & !4;
         cpu.mem.wr8(DIRTY + voice, dirty);
-        let args = [voice, u32::from(ask_owner), u32::from(a2), u32::from(a3)];
+        let args = [
+            voice,
+            u32::from(ask_owner),
+            u32::from(ask_a2),
+            u32::from(ask_a3),
+        ];
         assert_eq!(cpu.call(BEND, &args), Stop::Returned);
         let ok = cpu.regs.r[V0];
         let staged = cpu.mem.rd16(STAGED_PITCH + voice * 0x10);

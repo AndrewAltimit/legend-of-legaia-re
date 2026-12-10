@@ -210,3 +210,47 @@ fn a_dear_results_pass_raises_the_step_through_the_ring() {
     assert!(after[1..16].iter().all(|&s| s == 3), "{steps:?}");
     assert_eq!(after[16], 2, "{steps:?}");
 }
+
+/// A wipe's pose seat is the monster that landed the blow, and case 6 with
+/// a monster seat takes the in-fight arm even under the battle-end signal
+/// (the fork at `0x801D5CFC` wants a party seat): that arm frames the live
+/// pair `+0x34 / +0x38` (`0x801D64F0` / `0x801D6500`), not the display pair
+/// the battle-over arm reads (`0x801D5D30` / `0x801D5D40`). Framed on the
+/// display pair, the loss window's camera swayed with the taunt's centroid
+/// (`battle_jou_party_wipe_hold_retail`: retail's focus is Jou's live
+/// `(-870, 850)`).
+#[test]
+fn a_wipe_frames_the_monster_on_its_live_pair() {
+    let mut w = world_in_a_battle();
+    assert!(w.trigger_scripted_battle(0) || w.trigger_scripted_battle(1));
+    for _ in 0..20_000 {
+        w.tick();
+        if matches!(
+            w.battle.victory.map(|s| s.phase),
+            Some(VictoryPhase::Results { .. })
+        ) {
+            break;
+        }
+    }
+    let mut seq = w.battle.victory.expect("the fight reached its results");
+    let party = usize::from(w.party.party_count);
+    // The party pose seat frames its display pair.
+    let pose = seq.pose_actor;
+    w.actors[pose].battle.seat = Some((
+        w.actors[pose].move_state.world_x + 40,
+        w.actors[pose].move_state.world_z - 30,
+    ));
+    let acting = battle_cam_inputs(&w).acting.unwrap();
+    let d = w.battle_display_trio(pose).unwrap();
+    assert_eq!([acting.world[0], acting.world[2]], [d[0], d[2]]);
+    // A monster pose seat on a wipe frames its live pair.
+    let m = party;
+    w.actors[m].move_state.world_x = -870;
+    w.actors[m].move_state.world_z = 850;
+    w.actors[m].battle.seat = Some((-883, 861));
+    seq.cause = legaia_engine_battle_vm::battle_action::BattleEndCause::PartyWipe;
+    seq.pose_actor = m;
+    w.battle.victory = Some(seq);
+    let acting = battle_cam_inputs(&w).acting.unwrap();
+    assert_eq!([acting.world[0], acting.world[2]], [-870.0, 850.0]);
+}

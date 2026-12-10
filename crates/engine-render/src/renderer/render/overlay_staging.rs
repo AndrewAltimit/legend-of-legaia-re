@@ -151,11 +151,16 @@ impl Renderer {
     ) {
         let (w, h) = (self.screen_display_w.get(), self.screen_display_h.get());
         use legaia_render_kernels::screen_prim::{
-            OverlayGeometry, append_geometry_each, build_geometry_widened, run_tris, split_backdrop,
+            DitherCut, OverlayGeometry, append_geometry_each_cut, build_geometry_widened_cut,
+            run_tris, split_backdrop,
         };
         let widen = self.screen_widen();
+        let cut = self
+            .dither_cut
+            .get()
+            .map(|(through, _)| DitherCut { through });
         let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
-            build_geometry_widened(list, w, h, widen)
+            build_geometry_widened_cut(list, w, h, widen, cut)
         };
         let append =
             |geo: &mut OverlayGeometry, list: &[legaia_render_kernels::screen_prim::ScreenPrim]| {
@@ -198,7 +203,7 @@ impl Renderer {
             sorted.extend(order.iter().map(|&(_, p)| p));
             let mut spans = self.screen_overlay_sorted.borrow_mut();
             spans.clear();
-            append_geometry_each(&mut geo, sorted, w, h, widen, |k, runs| {
+            append_geometry_each_cut(&mut geo, sorted, w, h, widen, cut, |k, runs| {
                 spans.push(crate::renderer::state::SortedOverlay {
                     key: key(&sorted[k]),
                     runs,
@@ -242,7 +247,7 @@ impl Renderer {
         // (a Gouraud quad's opaque write, `opaque_out`).
         // The bits are the shared kernel's decision (`screen_prim::psx_rule_flags`),
         // which the play page's stream stamps too.
-        use legaia_render_kernels::screen_prim::{PsxScreenRule, psx_rule_flags};
+        use legaia_render_kernels::screen_prim::{PsxScreenRule, psx_rule_flags, stamp_rule_flags};
         let rule_bits = psx_rule_flags(
             match self.psx_blend_rule() {
                 0 => PsxScreenRule::Off,
@@ -253,7 +258,7 @@ impl Renderer {
         );
         if rule_bits != 0 {
             for v in geo.vertices.iter_mut() {
-                v.flags |= rule_bits;
+                v.flags = stamp_rule_flags(v.flags, rule_bits);
             }
         }
         use legaia_render_kernels::screen_prim::{QuadPacket, quad_packet};

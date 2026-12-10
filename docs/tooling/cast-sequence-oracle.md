@@ -1833,6 +1833,27 @@ when the gate opens (`LEGAIA_FILM_YAW`), beside the state's `rand()` word. Scyth
 reads `.953` to `.982` and V-Windhash `.933` to `.961`; of the set's other `--physical`
 films none falls by more than `.001` and none rises by more than `.004`. A harness seat.
 
+### The victim's heading through a monster's band
+
+A capture module seats its effects on the victim's rotation, not only its position:
+Scythe Wind's arm 3 seats the wind's record with `FUN_80021B04(victim + 0x34, victim +
+0x44, 0x801F8348, 0x1000)` (`0x801F7CEC..0x801F7D00`), and every ring the record's
+emitter seats after turns off the victim's heading `+0x46`. The replay reaches the band
+on the headless seed's ground, where an earlier round can leave a party seat a few units
+of heading off the capture's, and the gate's ground snap stands it right only after the
+rings are seated. `dohaty_nova_v2_scythe_wind`'s replay held Vahn at `110` where the RAM
+holds `115`, and every ring ran `5` units of yaw off retail's (`parts.csv` on both sides),
+a sub-pixel turn that moved a third of the wind's corners a pixel.
+
+So while a monster's cast drive runs its cast begin (`0x28` / `0x29`) or its capture band
+(`0x70`), the party stands on the capture's headings (`ground_snap::hold_cast_victims`):
+the headings only, positions stay the replay's and the band pins its victim itself.
+Nothing in the band ahead of the captured pass turns a party seat (Scythe Wind turns its
+victim on arm 4's exit). The film reads `.9301` to `.9979` strict `exact`; no other film
+of the Seru and enemy gate sets moves, and of the battle stills only
+`battle_tunnelb_nova_scythe_wind_mid_cast` does (`.7395` to `.7379`, sub-pixel ring noise
+in a still whose wind already differs). A harness seat.
+
 ### The approach terms on a physical film
 
 The first hit's block roll (`FUN_801EC3E4`, `0x801EC5E4..0x801EC64C`) reads the two
@@ -1891,6 +1912,28 @@ sides on their game clocks, which holds them already. Retail's ribbon packets re
 difference, `2` units on a step-`3` film and `4` on a step-`4` one. The Fire Claw film reads `.909` (`.802` before),
 `0x28` `.946` (`.832`), and `.973` on `--retail-steps` (`.855`), cues unchanged. A
 harness seat.
+
+A film that opens on the first row of a pass replays that pass, and the engine winds
+the angle for it: the seat is the angle ahead of the pass. Whether the state's RAM
+already holds the pass's wind is the state's own timing. Saved before the pass began
+(its frame counter `gp+0x480` one short of the row's), the RAM is wound on to the row
+and the pass taken back off. Saved inside the pass, it holds the wind only past the
+frame driver's head-of-pass `rand()` draw, which the wind follows: a heavy pass's work
+runs past its first vsync (`_w75-s3/nova_scythe`'s RAM images read the counter turned at vsync
+`93` and the angle at `95`), and a state saved there, its seed word `0x80009010` not yet
+the row's, has not wound. Taken off there too, seventeen step-`3` and step-`4` enemy films
+stood their horizon mist a pass round: `korb2_aluru_cannon` read `.9523` where it reads
+`.9958`, `map02_high_gomboo_power_up` `.9727` where it reads `.9968`
+(`opening_pass_wind`). A harness seat.
+
+A state saved before the pass can also show the turned counter on the recording's first
+row and hold it `step + 1` rows: that row is the vsync the state was taken in, ahead of
+the pass's own `step`. Its RAM still holds the frame before (`gp+0x480` one short of the
+row's), so the angle is wound on for the pass and the pass taken back off, as above. Five
+enemy films open this way, and each stood its mist a pass round: `kor_gaza_166_astral_wave`
+`.9482` to `.9841`, `kor_ghost_knight_v_windhash` `.9625` to `.9943`,
+`nilboa_aluru_v2_aluru_cannon` `.9539` to `.985`, `balden_orb_v2_hyper_heal` `.97` to
+`.9985`, `bubu2_spoon_heal` `.9881` to `.9983`.
 
 A recording with no RAM image at the cast begin has the angle wound on from the
 state's own RAM (`wound_state_backdrop_yaw`): `step >> 1` for every battle pass the

@@ -439,6 +439,9 @@ impl PlayWindowApp {
                             entropy,
                         );
                         self.boot_ui = BootUiState::RunRules;
+                        // A Start mashed through the title would confirm
+                        // the rules unseen: hold presses off for a second.
+                        self.quiet_input();
                     }
                     FrontEndStep::Picked(TitleOutcome::NewGame) => {
                         // Mirror the retail NEW GAME -> field-launch (master

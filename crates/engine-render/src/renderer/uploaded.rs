@@ -266,9 +266,11 @@ pub(super) struct SceneLightsUniform {
     /// registers. All-zero (the `Zeroable` default) keeps the host's floats.
     pub(super) gte_focus: [f32; 4],
     pub(super) gte_eye: [f32; 4],
-    /// The field ground's depth rule (`[drop, 0, 0, 0]`, see
-    /// [`crate::Renderer::set_field_ground_drop`]). All-zero (the
-    /// `Zeroable` default) keeps retail's buckets.
+    /// The field ground's depth rule and the frame's dither cut
+    /// (`[drop, cut depth, 0, 0]`, see
+    /// [`crate::Renderer::set_field_ground_drop`] and
+    /// [`crate::Renderer::set_dither_cut`]). All-zero (the `Zeroable`
+    /// default) keeps retail's buckets and dither.
     pub(super) ground_drop: [f32; 4],
     /// The temporal frame's jitter in internal pixels (`[x, y, 0, 0]`,
     /// `+y` down), which the textured scene entries take their texel at the

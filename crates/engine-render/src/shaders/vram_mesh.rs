@@ -105,6 +105,10 @@ struct VsOut {
     // How many of `quad_x` / `quad_y` are the primitive's own corners: 3 or 4
     // on the native target, 0 when the vertex names no single primitive.
     @location(11) @interpolate(flat) prim_n: u32,
+    // The battle ground diagnostic's channel (`ground_diag_mode`): a vertex
+    // stage value from the provoking vertex, which the fragment's raw view
+    // (bit 256) draws. Part of the Adreno vertex-stage structure (`vs_main`).
+    @location(12) @interpolate(flat) prim_color_flat: vec3<f32>,
 };
 
 // `z = a * w + b` of `m`'s depth row over its `w` row, read the way
@@ -376,11 +380,46 @@ fn vs_main(
         flat_b,
         u.flags.w,
     );
+    // The Adreno 830 workaround: the colour is read back into a local after
+    // each stage and the flat channel is written from uniform-gated branches,
+    // here and after the affine scaling. Without this structure that GPU's
+    // compiler handed the battle ground a per-vertex colour unrelated to the
+    // attribute (a black and white checkerboard through the flat channel,
+    // dark wedges interpolated) though the attribute arrived intact; with it,
+    // every stage reads back as the attribute. The desktop compiles the same
+    // value either way. Docs: renderer.md, the Adreno vertex-stage miscompile.
+    let diag_after_overworld = out.prim_color;
     if cue_at_vertex() && !raised_cue_skipped(cba_tsb_in.y) {
         out.prim_color = psx_cue_colour_gte(
             apply_grade(out.prim_color, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(position),
         );
     }
+    out.prim_color_flat = out.prim_color;
+    // The battle ground diagnostic's vertex-stage tests (`ground_diag_mode`,
+    // zero outside a diagnostic build): 64 hands the colour attribute's bytes through the flat varying as
+    // fetched, 128 a constant, so the fragment's raw view (256) tells the
+    // fetch, the vertex arithmetic and the varying apart.
+    let vs_diag = select(0u, ground_diag_mode(), is_battle_ground(cba_tsb_in.x, cba_tsb_in.y));
+    if (vs_diag & 64u) != 0u {
+        out.prim_color_flat = vec3<f32>(f32(color_in.x), f32(color_in.y), f32(color_in.z));
+    }
+    if (vs_diag & 128u) != 0u {
+        out.prim_color_flat = vec3<f32>(192.0);
+    }
+    // 512: the colour straight after the overworld cue, ahead of the vertex
+    // cue; 4096: the vertex stage's switches (red the vertex cue, green
+    // `flags.w > 0`, blue the raised-cue skip).
+    if (vs_diag & 512u) != 0u {
+        out.prim_color_flat = diag_after_overworld;
+    }
+    if (vs_diag & 4096u) != 0u {
+        out.prim_color_flat = vec3<f32>(
+            select(0.0, 255.0, cue_at_vertex()),
+            select(0.0, 255.0, u.flags.w > 0.0),
+            select(0.0, 255.0, raised_cue_skipped(cba_tsb_in.y)),
+        );
+    }
+    let diag_after_cue = out.prim_color;
     out.prim_bary = prim_corner_weight(position, prim_c0, prim_c1, prim_c2, prim_c3);
     out.quad_u = vec4<f32>(-1.0);
     if u.psx_params.z >= 1.5 {
@@ -393,6 +432,22 @@ fn vs_main(
         if normal_in.x >= 0.0 && (prim_c0.w > 3.5 || (pcsx_exact_spans() && !ground)) {
             quad_walk_stage(&out, normal_in);
         }
+    }
+    // The affine emulation (`affine_inputs`): the three screen-linear
+    // interpolants leave times the clip `w`.
+    if AFFINE_EMULATION != 0u {
+        let w = out.clip_pos.w;
+        out.uv_affine = out.uv_affine * w;
+        out.prim_color = out.prim_color * w;
+        out.prim_bary = out.prim_bary * w;
+    }
+    // 1024: the colour after the vertex cue, written last; 2048: `192` times
+    // the clip `w`, the value the affine scaling makes of the colour.
+    if (vs_diag & 1024u) != 0u {
+        out.prim_color_flat = diag_after_cue;
+    }
+    if (vs_diag & 2048u) != 0u {
+        out.prim_color_flat = vec3<f32>(192.0 * out.clip_pos.w);
     }
     let p4 = vec4<f32>(position, 1.0);
     out.world_w = vec3<f32>(dot(u.model_r0, p4), dot(u.model_r1, p4), dot(u.model_r2, p4));
@@ -1011,8 +1066,38 @@ fn fragment_sample_uv(
     return psx_texel_uv(in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy, in.clip_pos.x);
 }
 
+// The battle ground grid's tile (`legaia_scene_formats::battle_backdrop`:
+// CLUT `0x77C0`, 4bpp page `0x0D`).
+fn is_battle_ground(cba: u32, tsb: u32) -> bool {
+    return (cba & 0x7FFFu) == 0x77C0u && (tsb & 0x1FFu) == 0x00Du;
+}
+
+// The affine emulation, for a driver whose `linear` (`NoPerspective`)
+// interpolation is not to be trusted (the Android build's default): off in
+// the source, switched on where the shader module is made (`shaders::with_affine_emulation`, which also
+// drops the three `@interpolate(linear)` attributes, so `uv_affine`,
+// `prim_color` and `prim_bary` interpolate with perspective, and opens
+// `fs_main` and `blend_pass_color` on `affine_inputs`). The vertex
+// stage sends each times the clip `w`; `@builtin(position).w` is the
+// interpolated `1 / w`, so `persp(a * w) * (1 / w)` is `a` interpolated
+// linearly in screen space.
+const AFFINE_EMULATION: u32 = 0u;
+
+fn affine_inputs(in: VsOut) -> VsOut {
+    if AFFINE_EMULATION == 0u {
+        return in;
+    }
+    var o = in;
+    let k = in.clip_pos.w;
+    o.uv_affine = in.uv_affine * k;
+    o.prim_color = in.prim_color * k;
+    o.prim_bary = in.prim_bary * k;
+    return o;
+}
+
 @fragment
 fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+    // affine entry
     // Taken ahead of any discard, in uniform control flow.
     let uv_dy = dpdy(in.uv_affine);
     let bary_dy = dpdy(in.prim_bary);
@@ -1043,12 +1128,18 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // screen-door discard of fragments between the camera and the player.
     // Identity while disabled - `occl_keep` returns 1.0 and no threshold
     // reaches it (see the prelude's `occl_bayer`).
-    if ((u.flags.z % 2.0) > 0.75
+    let tsb = in.cba_tsb.y;
+    let cba = in.cba_tsb.x;
+    // The battle ground diagnostic (`Renderer::set_ground_diag`), a bit set
+    // on the ground tile's fragments only: 1 drops the cue, 2 takes one
+    // texel of the tile, 4 a fixed packet colour, 8 skips enhanced
+    // lighting, 16 the occlusion fade, 32 shows the packet colour raw, 256
+    // the flat packet colour raw (64 / 128 set it in the vertex stage).
+    let ground_diag = select(0u, ground_diag_mode(), is_battle_ground(cba, tsb));
+    if ((u.flags.z % 2.0) > 0.75 && (ground_diag & 16u) == 0u
         && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
         discard;
     }
-    let tsb = in.cba_tsb.y;
-    let cba = in.cba_tsb.x;
     // Prologue palette-collapse grade: retail rewrites the scene's uploaded
     // CLUTs (and TMD colour words) to the gold law at load; the engine's
     // VRAM carries the disc palettes, so the law applies per decoded texel
@@ -1056,9 +1147,14 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // on the word below, which the law preserves (0 -> 0, STP kept). The
     // texel is the nearest one, or the opt-in filter's (`sample_prim_texel`).
     let palette_on = u.palette.w > 0.5;
-    let tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
+    var tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
+    var sample_uv = fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy);
+    if (ground_diag & 2u) != 0u {
+        sample_uv = vec2<f32>(208.5);
+        tin.uv_affine = sample_uv;
+    }
     let texel = sample_prim_texel(
-        fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy),
+        sample_uv,
         tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
     );
     let word = texel.word;
@@ -1097,7 +1193,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
             in.clip_pos.xy,
             prim_colour_rule(
                 u.psx_params.z,
-                u.psx_params.w < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
+                draw_dither(in.clip_pos.z) < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
             ), pcsx_exact_spans(),
         );
     } else {
@@ -1108,6 +1204,15 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     }
     if palette_on && (tsb & 0x0800u) == 0u {
         prim = palette_collapse_prim(prim);
+    }
+    if (ground_diag & 4u) != 0u {
+        prim = vec3<f32>(160.0);
+    }
+    if (ground_diag & 32u) != 0u {
+        return vec4<f32>(clamp(in.prim_color / 255.0, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    }
+    if (ground_diag & 256u) != 0u {
+        return vec4<f32>(clamp(in.prim_color_flat / 255.0, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
     }
     // Retail order: DPCS blends the PACKET COLOUR toward the far colour, then
     // the GPU multiplies the texel by the result and saturates. A cued draw
@@ -1125,6 +1230,9 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     var ir0 = u.depth_cue.a;
     if !palette_on {
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
+        if (ground_diag & 1u) != 0u {
+            ir0 = 0.0;
+        }
     }
     let cue_first = !palette_on && ir0 > 0.0;
     if cue_first && !cue_at_vertex() {
@@ -1138,13 +1246,16 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     }
     let geo_n = cross(dpdx(in.world_pos), dpdy(in.world_pos));
     let pg = scene_point_gain(in.world_w, in.normal, geo_n);
-    let enhanced = dyn_window(
+    var enhanced = dyn_window(
         dyn_light(
             lit, in.normal, geo_n, in.clip_pos.xy, u.psx_params.xy, u.light_dir, u.light_color, pg,
             (tsb & 0x2000u) != 0u,
         ),
         color.rgb, u.light_dir, (tsb & 0x1000u) != 0u,
     );
+    if (ground_diag & 8u) != 0u {
+        enhanced = lit;
+    }
     var cued: vec3<f32>;
     if palette_on {
         cued = psx_depth_cue(
@@ -1165,7 +1276,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // happen to agree, which that emulator still dithers: a draw-time
     // Gouraud packet carries `TSB_GOURAUD_BIT` for that case.
     let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4000u) == 0u;
-    var dither = u.psx_params.w;
+    var dither = draw_dither(in.clip_pos.z);
     if dither >= 1.5 && flat {
         dither = 0.0;
     }
@@ -1180,7 +1291,19 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
 // equation is fixed-function blend state (`psx_blend`). The foreground is a
 // texture-blended value like the opaque pass's, so in PSX mode it is dithered
 // to 5 bits before the blend reads it; the 5-bit blend itself is not dithered.
+// The draw mode's dither word as it reaches a primitive whose fragment
+// depth is `frag_z` (its link's): `psx_params.w`, except nearer than the
+// frame's dither cut (`dither_cut_depth`), behind a draw-mode packet that
+// lowered the bit part of the way down the table.
+fn draw_dither(frag_z: f32) -> f32 {
+    if frag_z > 1.0 - dither_cut_depth() {
+        return 0.0;
+    }
+    return u.psx_params.w;
+}
+
 fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
+    // affine entry
     let uv_dy = dpdy(in.uv_affine);
     let bary_dy = dpdy(in.prim_bary);
     let uv_dx = dpdx(in.uv_affine);
@@ -1292,7 +1415,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // equation with the mode's factor (`psx_blend::src_shader_scale`), as it
     // does on the browser play page.
     let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4000u) == 0u;
-    let pcsx_dithered = u.psx_params.w >= 1.5 && !flat;
+    let pcsx_dithered = draw_dither(in.clip_pos.z) >= 1.5 && !flat;
     if u.psx_params.z < 0.5 {
         var fg = psx_blend_foreground(cued);
         if pcsx_dithered {
@@ -1303,7 +1426,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // The console writes the modulated texel down to 5 bits, dithered or not,
     // and blends that, whatever the mode, as it writes an opaque texel.
     if console {
-        let f = psx_write5(cued, in.clip_pos.xy, u.psx_params.z, u.psx_params.w);
+        let f = psx_write5(cued, in.clip_pos.xy, u.psx_params.z, draw_dither(in.clip_pos.z));
         return vec4<f32>(psx_blend_term_gpu(psx_bin5(f), mode), 1.0);
     }
     // PSX mode: the foreground term of the GPU's 5-bit result

@@ -21,6 +21,9 @@ use std::time::{Duration, Instant};
 /// How often a game that could be saved is copied to memory.
 const SNAPSHOT_EVERY: Duration = Duration::from_secs(20);
 
+/// Diagnostic: a launcher-started desktop game panics this many seconds in,
+/// so the crash copy and the launcher's offer can be seen end to end.
+const PANIC_AFTER_ENV: &str = "LEGAIA_DIAG_PANIC_AFTER_SECS";
 /// The camera's drag rates are per pixel of the desktop's default window.
 const DRAG_REFERENCE_WIDTH: f32 = 960.0;
 
@@ -159,6 +162,31 @@ impl PlayWindowApp {
         run_away(away);
     }
 
+    /// The desktop's share of the above, for a game the launcher started:
+    /// the same recent copy, written to disk as it changes and held where
+    /// the panic hook writes it (`launcher::publish_crash_copy`), so a crash
+    /// loses at most the last [`SNAPSHOT_EVERY`] of play. A game started any
+    /// other way keeps none.
+    pub(in crate::window) fn desktop_frame(&mut self) {
+        if crate::platform::get().is_some() || !self.from_launcher {
+            return;
+        }
+        let (had, at) = (self.mobile.snapshot.is_some(), self.mobile.snapshot_at);
+        self.keep_snapshot();
+        if self.mobile.snapshot_at != at || had != self.mobile.snapshot.is_some() {
+            crate::launcher::publish_crash_copy(self.mobile.snapshot.clone());
+        }
+        // A test of the crash path: panic this many seconds in.
+        static PANIC_AT: std::sync::OnceLock<Option<Instant>> = std::sync::OnceLock::new();
+        let at = PANIC_AT.get_or_init(|| {
+            let secs: u64 = std::env::var(PANIC_AFTER_ENV).ok()?.parse().ok()?;
+            Some(Instant::now() + Duration::from_secs(secs))
+        });
+        if at.is_some_and(|t| Instant::now() >= t) {
+            panic!("{PANIC_AFTER_ENV}: the crash path's test panic");
+        }
+    }
+
     /// Whether the running game could be written down right now.
     fn can_snapshot(&self) -> bool {
         use legaia_engine_session::quick_save::HostScreen;
@@ -189,6 +217,7 @@ impl PlayWindowApp {
             .is_none_or(|t| t.elapsed() >= SNAPSHOT_EVERY);
         if due && self.can_snapshot() {
             use legaia_engine_save_state::WorldSaveState as _;
+            let took = Instant::now();
             let resume = self.session.current_resume();
             self.mobile.snapshot = Some(
                 self.session
@@ -198,6 +227,11 @@ impl PlayWindowApp {
                     .write_with_resume(&resume),
             );
             self.mobile.snapshot_at = Some(Instant::now());
+            log::debug!(
+                "kept a copy of the game ({} bytes, {:.1} ms)",
+                self.mobile.snapshot.as_ref().map_or(0, Vec::len),
+                took.elapsed().as_secs_f64() * 1e3
+            );
         }
     }
 

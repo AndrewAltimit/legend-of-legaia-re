@@ -399,7 +399,30 @@ impl RetailBattle {
             && self.action_state == 0x70
             && self.queued_action == 0x5B
             && (3..=5).contains(&self.module_phase);
-        strike || scythe_sweep
+        // Terror Scream's arms 1 to 4 drift the live camera every pass
+        // (`terror_scream_camera`'s drifts; arm 2's at `0x801F7C0C..
+        // 0x801F7C4C`: TR z `+= 2 * step * scalar` straight into
+        // `0x800840C0`, PROT 0955), past the
+        // table's endpoint, so no endpoint the replay's framing agrees on
+        // names them. `battle_taiku_terror_face_terror_scream_mid_cast`
+        // reads `.609` on the agreeing components and `.9999` here.
+        let terror_drift = self.active_actor >= 3
+            && self.action_state == 0x70
+            && self.queued_action == 0x70
+            && (1..=4).contains(&self.module_phase);
+        strike || scythe_sweep || terror_drift || self.walk_entry_chained()
+    }
+
+    /// A walk-in body's capture ([`Self::walk_entry_displayed`]) whose
+    /// displayed pass the walker tasks still name (`walker_tasks`): the chain
+    /// walks back across the table the band entry left, which the RAM's own
+    /// table no longer holds, so the frame stands on the chained pose
+    /// outright, as [`Self::retake_turning_pose`] does, not on the replay's
+    /// own. `battle_tunnelc_xain_bloody_horns_mid_cast` reads `.764` on the
+    /// replay's pose and `.916` on the chain's (yaw `3100`, TR z `5030`), its
+    /// twin `_2` `.792` and `.914`.
+    pub fn walk_entry_chained(&self) -> bool {
+        self.walk_entry_displayed() && self.displayed_cam_chained
     }
 
     /// The strike's turn on the RAM's pass: the heading `+0x46` the pass
@@ -659,10 +682,12 @@ impl RetailBattle {
     /// elsewhere it walks from that actor's case-6 yaw with the caster's
     /// heading taken at home for the seed's arm, an inference.
     ///
-    /// `pin` is what the RAM cannot say ([`displayed_walk_pin`]).
+    /// The earlier action's style and the caster's old heading are not in the
+    /// RAM, so the walk takes the plain style and a caster at home. Every
+    /// capture that once carried a pin read off its frame for them now chains
+    /// its walker tasks and stands on that pose.
     pub fn retake_stale_walk_pose(
         &self,
-        pin: Option<DisplayedWalkPin>,
     ) -> Option<legaia_engine_camera::projection::BattleCamPose> {
         if !self.retake_on_shot_only() || self.action_state != 0x2B || self.cam_style != 0 {
             return None;
@@ -670,6 +695,15 @@ impl RetailBattle {
         let SpanGate::Age { accum } = self.span_gate else {
             return None;
         };
+        // The walker tasks name the displayed pose outright where they chain
+        // back across the display lag ([`Self::retake_turning_pose`]'s rule):
+        // the case-6 walk below infers its start and its yaw, and both
+        // `battle_retona_viguro_lv2_thunder_break_mid_cast` (`.32`) and
+        // `battle_kor_gaza_166_astral_wave_mid_cast` (`.57`) stood a few
+        // units of pitch, depth and focus off the chained pose.
+        if self.displayed_cam_chained {
+            return Some(self.displayed_cam_live);
+        }
         let (step, _) = self.step_run;
         let shot_passes = if accum == 16 * u16::from(step) {
             2
@@ -686,15 +720,14 @@ impl RetailBattle {
             return None;
         }
         let passes = case6_walk_passes(&self.ring_steps, shot_passes);
-        let start = self.walk_start(pin)?;
+        let start = self.walk_start()?;
         let caster = usize::from(self.active_actor);
         let [gx, gz] = (*self.ground.get(caster)?)?;
         let tr_z_end = i32::from(self.cam_depth) * 8 / 5;
         let walk = |from: i32, to: i32| case6_walk(from, to, &passes);
-        let yaw = match (turning, pin.and_then(|p| p.yaw)) {
-            (Some(y), _) => i32::from(y),
-            (None, Some(y)) => i32::from(y),
-            (None, None) => {
+        let yaw = match turning {
+            Some(y) => i32::from(y),
+            None => {
                 let facing = i32::from((*self.facing.get(caster)?)?);
                 case6_yaw_walk(start.yaw, facing, &passes)
             }
@@ -724,12 +757,12 @@ impl RetailBattle {
     /// first actor. The selector `FUN_801DABA4` leaves no battle order behind,
     /// only spent keys, but the gauge panel's raise names the last party
     /// member to act on a Spirit ([`RetailBattle::gauge_actor`]); the style
-    /// byte `ctx[+0xD]` of that action is gone, so the style comes from a pin,
-    /// or else the plain one. A capture whose byte names no member falls back
+    /// byte `ctx[+0xD]` of that action is gone, so the walk takes the plain
+    /// one. A capture whose byte names no member falls back
     /// on the last spent party seat. A party seat's Spirit frames it at the party's
     /// depth `0x800`. `None` where the earlier action is one whose framing the
     /// RAM does not name.
-    fn walk_start(&self, pin: Option<DisplayedWalkPin>) -> Option<WalkStart> {
+    fn walk_start(&self) -> Option<WalkStart> {
         let party = 0..usize::from(self.party_count.clamp(1, 3));
         let monsters = 3..3 + usize::from(self.monster_count);
         let spent = |s: &usize| {
@@ -752,10 +785,8 @@ impl RetailBattle {
             let b = bbox?;
             let raw = legaia_engine_battle_vm::battle_cam_script::menu_raw_z(Some(b));
             // The prompt's orbit is a clock the RAM does not date: only a turning
-            // shot, or a capture whose yaw is pinned, takes this start.
-            if pin.and_then(|p| p.yaw).is_none() {
-                self.retake_turning_yaw()?;
-            }
+            // shot takes this start.
+            self.retake_turning_yaw()?;
             return Some(WalkStart {
                 pitch: 32,
                 yaw: 0,
@@ -771,11 +802,9 @@ impl RetailBattle {
             Some(s) if s != self.active_actor => usize::from(s),
             _ => party.clone().rfind(spent)?,
         };
-        // Style `2` raises the pitch `0x80` and drops TR y `0x100`.
-        let (pitch, tr_y) = match pin.map(|p| p.style) {
-            Some(2) => (128, 1024),
-            _ => (0, 1280),
-        };
+        // The plain style; style `2` would raise the pitch `0x80` and drop
+        // TR y `0x100`, but the byte that names it is gone.
+        let (pitch, tr_y) = (0, 1280);
         if self.seat_category.get(seat).copied().flatten() != Some(4) {
             return None;
         }
@@ -2167,6 +2196,22 @@ impl RetailBattle {
         if let Some(n) = self.displayed_dim_vsyncs() {
             return Some(dimmed_base(n) as u8);
         }
+        // A base on the floor under a weight that has climbed for longer than
+        // the dim takes to reach it plus the display lag drew the floor too:
+        // the latch-up pass raises the weight `64` and lowers the base `8` a
+        // vsync (`0x80050610..0x80050648`, `0x80050670..0x800506A4`), so a
+        // weight of `64 * n` has dimmed for `n` vsyncs and the base sat on
+        // `0x20` from the twelfth. `battle_uru2_nurga_heal_mid_cast` holds
+        // weight `0x800` over base `0x20`; the replay's own dim, two vsyncs
+        // short of the floor, drew the ground at `0x30` (`image` `.5241` to
+        // `.6491`).
+        if base == 0x20
+            && self
+                .backdrop_cue
+                .is_some_and(|w| u32::from(w) >= 64 * (12 + u32::from(self.display_lag)))
+        {
+            return Some(0x20);
+        }
         (self.monster_magic_band_age() || self.monster_spirit_band_age())
             .then_some(base)
             .filter(|&b| b > 0x20)
@@ -2835,92 +2880,6 @@ pub fn strike_passes_off_table(inc: u16, step: u8) -> u16 {
         }
         passes += 1;
     }
-}
-
-/// What a capture's RAM cannot say about the walk its displayed frame stands on,
-/// read off that retail frame by scoring the law's discrete candidates: the
-/// earlier actor's style. The earlier actor itself is the RAM's
-/// ([`RetailBattle::gauge_actor`]). `yaw` is a measured angle, for a shot that does
-/// not turn and whose caster held a heading the seed's arm read and nothing
-/// kept. It reads the capture and moves no game state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DisplayedWalkPin {
-    pub style: u8,
-    pub yaw: Option<u16>,
-}
-
-const DISPLAYED_WALK_PINS: &[(&str, DisplayedWalkPin)] = &[
-    (
-        // One `0x2B` pass in on a step that has just gone to `4`. The seed's
-        // arm read the caster's old heading, which took the yaw down from the
-        // Spirit's framing rather than up across the wrap. That Spirit framed
-        // on style `2`: off the plain start the walk ends at pitch `0` and the
-        // whole 3D layer reads a pixel right and two down of retail's.
-        "battle_kor_gaza_166_astral_wave_mid_cast",
-        DisplayedWalkPin {
-            style: 2,
-            yaw: Some(438),
-        },
-    ),
-    (
-        // The round's first actor, walking off the prompt's far framing; the
-        // seat does not enter on that start.
-        "battle_rugi_barra_windcutter_mid_cast",
-        DisplayedWalkPin {
-            style: 0,
-            yaw: Some(3260),
-        },
-    ),
-    (
-        "battle_stone_zenoir_v2_fire_claw_mid_cast",
-        DisplayedWalkPin {
-            style: 0,
-            yaw: Some(3923),
-        },
-    ),
-    (
-        "battle_vozz_viguro_thunder_break_mid_cast",
-        DisplayedWalkPin {
-            style: 2,
-            yaw: None,
-        },
-    ),
-    (
-        "battle_retona_viguro_lv2_thunder_break_mid_cast",
-        DisplayedWalkPin {
-            style: 2,
-            yaw: None,
-        },
-    ),
-    (
-        "battle_korb2_ghost_knight_windhash_mid_cast",
-        DisplayedWalkPin {
-            style: 2,
-            yaw: None,
-        },
-    ),
-    (
-        "battle_bylon_theeder_v2_thunderbolt_mid_cast",
-        DisplayedWalkPin {
-            style: 0,
-            yaw: Some(1215),
-        },
-    ),
-    (
-        "battle_jou_slippery_v3_moldy_breath_mid_cast",
-        DisplayedWalkPin {
-            style: 0,
-            yaw: Some(102),
-        },
-    ),
-];
-
-/// A capture's [`DisplayedWalkPin`].
-pub fn displayed_walk_pin(label: &str) -> Option<DisplayedWalkPin> {
-    DISPLAYED_WALK_PINS
-        .iter()
-        .find(|(l, _)| *l == label)
-        .map(|(_, p)| *p)
 }
 
 /// The start of a case-6 walk ([`RetailBattle::retake_stale_walk_pose`]).

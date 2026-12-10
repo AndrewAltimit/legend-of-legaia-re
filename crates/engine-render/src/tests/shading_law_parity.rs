@@ -65,6 +65,34 @@ fn both_shader_texts_parse() {
     let _ = parse_glsl(&page_fragment_glsl());
 }
 
+/// The affine emulation's build (`shaders::with_affine_emulation`) parses
+/// and validates under both compositions, with no `linear` varying left.
+#[test]
+fn affine_emulation_builds_validate() {
+    use crate::shaders::with_affine_emulation;
+    for compose in [compose_psx_shader, compose_scene_lit_shader] {
+        let off = compose(VRAM_MESH_SHADER_SRC);
+        assert!(off.contains("const AFFINE_EMULATION: u32 = 0u;"));
+        let src = with_affine_emulation(off.clone(), 1);
+        assert!(src.contains("const AFFINE_EMULATION: u32 = 1u;"));
+        assert!(!src.contains("@interpolate(linear) uv_affine"));
+        assert_eq!(src.matches("let in = affine_inputs(in_raw);").count(), 2);
+        // The vertex stage's Adreno structure (`vs_main`): each colour stage
+        // read back into a local, the flat channel written from gated branches.
+        assert!(src.contains("let diag_after_overworld = out.prim_color;"));
+        assert!(src.contains("let diag_after_cue = out.prim_color;"));
+        assert!(src.contains("out.prim_color_flat = diag_after_cue;"));
+        let module = parse_wgsl(&src);
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .unwrap_or_else(|e| panic!("affine emulation: {e:?}"));
+        assert_eq!(with_affine_emulation(off.clone(), 0), off);
+    }
+}
+
 /// The blend pass's foreground is the GPU's truncated 5-bit channel on both
 /// hosts: `floor(texel5 * colour / 128)`. A dim texel under a dim colour
 /// adds nothing, and an exact step keeps its value.
