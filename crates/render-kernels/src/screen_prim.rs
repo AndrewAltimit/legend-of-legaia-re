@@ -2445,7 +2445,9 @@ mod tests {
         let bytes = geo.vertex_bytes_with_flags(psx_rule_flags(PsxScreenRule::Gpu, true));
         let off = SCREEN_VERTEX_OFF_FLAGS as usize;
         let dithered: Vec<bool> = bytes
-            .chunks_exact(SCREEN_VERTEX_STRIDE as usize * 4)
+            .as_chunks::<{ SCREEN_VERTEX_STRIDE as usize * 4 }>()
+            .0
+            .iter()
             .map(|q| {
                 let f = u32::from_ne_bytes([q[off], q[off + 1], q[off + 2], q[off + 3]]);
                 f & FLAG_CONSOLE_DITHER != 0
