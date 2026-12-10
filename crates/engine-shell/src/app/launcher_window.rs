@@ -6312,7 +6312,7 @@ fn key_label(key: &str) -> &str {
         "Down" => "Down arrow",
         "Left" => "Left arrow",
         "Right" => "Right arrow",
-        k => k,
+        k => legaia_engine_system::input::key_label(k),
     }
 }
 

@@ -615,6 +615,44 @@ pub const KEY_NAME_DOM_CODES: [(&str, &str); 64] = [
     ("NumEnter", "NumpadEnter"),
 ];
 
+/// What a screen shows for [`Mapping`] key name `name`: the key's own
+/// character for the punctuation keys (`"LBracket"` reads `[`), `Num` and
+/// the key's character for the keypad (`"NumAdd"` reads `Num +`,
+/// `"NumEnter"` `Num Enter`), and the name itself for every other key
+/// (`"Z"`, `"Up"`, `"RShift"`). The config file, the CLI and the binding
+/// table keep the name; only what a player reads goes through this, so the
+/// in-game Key Config screen, the launcher's Controls page, the key hints
+/// and the play page's rebind list name a key the same way.
+pub fn key_label(name: &str) -> &str {
+    match name {
+        "Minus" => "-",
+        "Equal" => "=",
+        "LBracket" => "[",
+        "RBracket" => "]",
+        "Semicolon" => ";",
+        "Quote" => "'",
+        "Comma" => ",",
+        "Period" => ".",
+        "Num0" => "Num 0",
+        "Num1" => "Num 1",
+        "Num2" => "Num 2",
+        "Num3" => "Num 3",
+        "Num4" => "Num 4",
+        "Num5" => "Num 5",
+        "Num6" => "Num 6",
+        "Num7" => "Num 7",
+        "Num8" => "Num 8",
+        "Num9" => "Num 9",
+        "NumAdd" => "Num +",
+        "NumSub" => "Num -",
+        "NumMul" => "Num *",
+        "NumDiv" => "Num /",
+        "NumDot" => "Num .",
+        "NumEnter" => "Num Enter",
+        other => other,
+    }
+}
+
 /// Browser `KeyboardEvent.code` for a [`Mapping`] key name, if one exists.
 pub fn dom_code_for_key_name(key_name: &str) -> Option<&'static str> {
     KEY_NAME_DOM_CODES
@@ -713,6 +751,7 @@ impl Mapping {
             .filter(|(_, btn)| btn.as_str() == button_name)
             .map(|(key, _)| key.as_str())
             .min()
+            .map(key_label)
     }
 
     /// What a prompt names for pad button `button` (`"Cross"`): the key
@@ -833,6 +872,32 @@ mod tests {
         let mut empty = native.clone();
         empty.bindings.clear();
         assert_eq!(empty.key_label_for_button("Start"), None);
+        let mut punct = native.clone();
+        punct.bindings.clear();
+        punct.bindings.insert("Semicolon".into(), "Start".into());
+        assert_eq!(punct.key_label_for_button("Start"), Some(";"));
+    }
+
+    /// Every bindable key reads as something other than its raw name where
+    /// the raw name is a word for a symbol, and no two keys read the same.
+    #[test]
+    fn every_bindable_key_has_a_distinct_label() {
+        let labels: std::collections::HashSet<&str> = KEY_NAME_DOM_CODES
+            .iter()
+            .map(|(n, _)| super::key_label(n))
+            .collect();
+        assert_eq!(
+            labels.len(),
+            KEY_NAME_DOM_CODES.len(),
+            "two keys read alike"
+        );
+        assert_eq!(super::key_label("LBracket"), "[");
+        assert_eq!(super::key_label("NumEnter"), "Num Enter");
+        assert_eq!(super::key_label("Z"), "Z");
+        for (name, _) in KEY_NAME_DOM_CODES {
+            let l = super::key_label(name);
+            assert!(l.is_ascii() && !l.is_empty(), "{name} -> {l:?}");
+        }
     }
 
     /// A key pressed and released between two frames still reaches the

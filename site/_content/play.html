@@ -5442,7 +5442,7 @@ div.play-vis-head { cursor: default; }
     rebindRowsEl.textContent = '';
     rows.forEach((r, i) => {
       const k = document.createElement('kbd');
-      k.textContent = [r.key, r.pad].filter(Boolean).join(' · ') || 'unbound';
+      k.textContent = [r.label || r.key, r.pad].filter(Boolean).join(' · ') || 'unbound';
       const label = document.createElement('span');
       label.textContent = r.button;
       const btn = document.createElement('button');

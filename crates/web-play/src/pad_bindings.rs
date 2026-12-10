@@ -258,7 +258,9 @@ pub fn pad_bindings_reset() {
 /// launcher's Controls page on the web: `[{"button","key","pad"}]` in the
 /// Key Config's order (`KeyRebindSession`), the fourteen rows a pad has
 /// (L3 / R3 left out, as the launcher leaves them). `key` is the key name
-/// (`"Z"`), `pad` the controller button's label; either is empty unbound.
+/// (`"Z"`), `label` what the page shows for it
+/// (`legaia_engine_system::input::key_label`: `"LBracket"` reads `[`),
+/// `pad` the controller button's label; each is empty unbound.
 #[wasm_bindgen]
 pub fn pad_rebind_rows_json() -> String {
     let session = legaia_engine_menus::key_rebind::KeyRebindSession::new(live_mapping());
@@ -266,7 +268,10 @@ pub fn pad_rebind_rows_json() -> String {
         .rows()
         .iter()
         .take(PAGE_REBIND_ROWS)
-        .map(|r| serde_json::json!({ "button": r.button.name(), "key": r.key, "pad": r.pad }))
+        .map(|r| {
+            let label = legaia_engine_system::input::key_label(&r.key);
+            serde_json::json!({ "button": r.button.name(), "key": r.key, "label": label, "pad": r.pad })
+        })
         .collect();
     serde_json::Value::Array(rows).to_string()
 }
@@ -314,6 +319,11 @@ pub fn pad_rebind(row: u8, press: &str) -> String {
         } = e
         {
             store_mapping(session.mapping());
+            let label = legaia_engine_system::input::key_label;
+            let (key, evicted) = (
+                label(&key).to_string(),
+                evicted.map(|o| label(&o).to_string()),
+            );
             return match evicted {
                 Some(old) if old != key => format!("{}: {key} (was {old}).", button.name()),
                 _ => format!("{}: {key}.", button.name()),
