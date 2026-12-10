@@ -3395,6 +3395,16 @@ rasteriser does not divide by `1/w`.
   premultiplied by clip `w`, alongside `w`, and the fragment shader divides.
   Perspective-correct interpolation of `a * w` over `w` is the screen-linear
   interpolation of `a`.
+- **Android:** the same identity in WGSL. The Adreno 830's `NoPerspective`
+  interpolation scrambles the PSX look's textures - skin as green speckle,
+  floor texels smeared in rows - while the geometry holds, so the Android
+  build leaves `uv_affine`, `prim_color` and `prim_bary` to perspective
+  interpolation, writes each times clip `w`, and multiplies the
+  interpolated `1 / w` (`@builtin(position).w`) back in at the fragment
+  entries (`shaders::with_affine_emulation`, applied where the module is
+  made). On the desktop the emulated build draws the same picture to within
+  a handful of pixels a frame; the desktop and browser builds compile the
+  source as written.
 - Texture page (`tsb`) and CLUT base address (`cba`) stay
   `@interpolate(flat)`: they are per-primitive in retail.
 

@@ -51,16 +51,23 @@ pub(crate) fn platform_source(source: String) -> String {
 const AFFINE_EMULATION_DECL: &str = "const AFFINE_EMULATION: u32 = 0u;";
 
 /// The affine emulation this process builds its VRAM-mesh modules with:
-/// `0` off (every build by default), `1` on: the screen-linear
-/// (`@interpolate(linear)`) interpolants rebuilt from perspective-interpolated
-/// ones, for a driver whose `NoPerspective` interpolation is in doubt.
-/// `LEGAIA_DIAG_AFFINE` (`0` / `1`) sets it at run time on any host; an
-/// Android build made with `LEGAIA_DIAG_AFFINE` set turns it on.
+/// `0` off, `1` on - the screen-linear (`@interpolate(linear)`)
+/// interpolants rebuilt from perspective-interpolated ones.
+///
+/// On by default on the Android build: the Adreno 830's `NoPerspective`
+/// interpolation scrambles the PSX look's textures (skin as green speckle,
+/// floor texels smeared in rows), and the emulation draws them as the
+/// desktop does. The desktop and browser builds keep the source as written
+/// (the browser's WebGL path already does the same thing in GLSL).
+/// `LEGAIA_DIAG_AFFINE` (`0` / `1`) overrides it at run time on any host;
+/// an Android build made with `LEGAIA_DIAG_AFFINE=0` leaves it off.
 pub(crate) fn affine_emulation_mode() -> u32 {
     if let Ok(v) = std::env::var("LEGAIA_DIAG_AFFINE") {
         return u32::from(!matches!(v.as_str(), "0" | "off"));
     }
-    u32::from(cfg!(target_os = "android") && option_env!("LEGAIA_DIAG_AFFINE").is_some())
+    u32::from(
+        cfg!(target_os = "android") && !matches!(option_env!("LEGAIA_DIAG_AFFINE"), Some("0")),
+    )
 }
 
 /// The three screen-linear varyings the affine emulation re-declares.

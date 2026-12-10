@@ -520,9 +520,11 @@ impl Renderer {
     }
 
     /// A diagnostic on the battle ground grid's fragments (the CLUT `0x77C0`
-    /// page `0x0D` tile): `0` none (the default), `1` no view-depth cue, `2`
-    /// one texel of the tile for every fragment, `3` both (a flat floor). A
-    /// host's diagnostic build cycles it; nothing else sets it.
+    /// page `0x0D` tile), a bit set: `0` none (the default), `1` no
+    /// view-depth cue, `2` one texel of the tile for every fragment, `4` a
+    /// fixed packet colour, `8` no enhanced lighting, `16` no occlusion fade,
+    /// `32` the interpolated packet colour shown raw. A host's diagnostic
+    /// build cycles it; nothing else sets it.
     pub fn set_ground_diag(&self, mode: u32) {
         self.ground_diag.set(mode);
     }

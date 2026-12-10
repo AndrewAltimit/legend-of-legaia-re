@@ -1026,8 +1026,8 @@ fn is_battle_ground(cba: u32, tsb: u32) -> bool {
 }
 
 // The affine emulation, for a driver whose `linear` (`NoPerspective`)
-// interpolation is not to be trusted: off in the source, switched on where
-// the shader module is made (`shaders::with_affine_emulation`, which also
+// interpolation is not to be trusted (the Android build's default): off in
+// the source, switched on where the shader module is made (`shaders::with_affine_emulation`, which also
 // drops the three `@interpolate(linear)` attributes, so `uv_affine`,
 // `prim_color` and `prim_bary` interpolate with perspective, and opens
 // `fs_main` and `blend_pass_color` on `affine_inputs`). The vertex
@@ -1081,12 +1081,17 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // screen-door discard of fragments between the camera and the player.
     // Identity while disabled - `occl_keep` returns 1.0 and no threshold
     // reaches it (see the prelude's `occl_bayer`).
-    if ((u.flags.z % 2.0) > 0.75
+    let tsb = in.cba_tsb.y;
+    let cba = in.cba_tsb.x;
+    // The battle ground diagnostic (`Renderer::set_ground_diag`), a bit set
+    // on the ground tile's fragments only: 1 drops the cue, 2 takes one
+    // texel of the tile, 4 a fixed packet colour, 8 skips enhanced
+    // lighting, 16 the occlusion fade, 32 shows the packet colour raw.
+    let ground_diag = select(0u, ground_diag_mode(), is_battle_ground(cba, tsb));
+    if ((u.flags.z % 2.0) > 0.75 && (ground_diag & 16u) == 0u
         && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
         discard;
     }
-    let tsb = in.cba_tsb.y;
-    let cba = in.cba_tsb.x;
     // Prologue palette-collapse grade: retail rewrites the scene's uploaded
     // CLUTs (and TMD colour words) to the gold law at load; the engine's
     // VRAM carries the disc palettes, so the law applies per decoded texel
@@ -1096,9 +1101,6 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     let palette_on = u.palette.w > 0.5;
     var tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
     var sample_uv = fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy);
-    // The battle ground diagnostic (`Renderer::set_ground_diag`): bit 1 takes
-    // one texel of the tile for every ground fragment, bit 0 drops its cue.
-    let ground_diag = select(0u, ground_diag_mode(), is_battle_ground(cba, tsb));
     if (ground_diag & 2u) != 0u {
         sample_uv = vec2<f32>(208.5);
         tin.uv_affine = sample_uv;
@@ -1155,6 +1157,12 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     if palette_on && (tsb & 0x0800u) == 0u {
         prim = palette_collapse_prim(prim);
     }
+    if (ground_diag & 4u) != 0u {
+        prim = vec3<f32>(160.0);
+    }
+    if (ground_diag & 32u) != 0u {
+        return vec4<f32>(clamp(in.prim_color / 255.0, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    }
     // Retail order: DPCS blends the PACKET COLOUR toward the far colour, then
     // the GPU multiplies the texel by the result and saturates. A cued draw
     // therefore cues `prim` here, ahead of the modulate - see `psx_cue_colour`
@@ -1187,13 +1195,16 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     }
     let geo_n = cross(dpdx(in.world_pos), dpdy(in.world_pos));
     let pg = scene_point_gain(in.world_w, in.normal, geo_n);
-    let enhanced = dyn_window(
+    var enhanced = dyn_window(
         dyn_light(
             lit, in.normal, geo_n, in.clip_pos.xy, u.psx_params.xy, u.light_dir, u.light_color, pg,
             (tsb & 0x2000u) != 0u,
         ),
         color.rgb, u.light_dir, (tsb & 0x1000u) != 0u,
     );
+    if (ground_diag & 8u) != 0u {
+        enhanced = lit;
+    }
     var cued: vec3<f32>;
     if palette_on {
         cued = psx_depth_cue(

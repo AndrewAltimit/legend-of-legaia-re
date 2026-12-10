@@ -314,7 +314,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 // floor never hides what is drawn after it.
                 // The ground diagnostic's "floor at real depth" test
                 // (`cycle_battle_ground_diag`) leaves the pin off.
-                mvp: if app.battle_ground_diag == 4 {
+                mvp: if app.battle_ground_diag == 7 {
                     cam * flip
                 } else {
                     legaia_engine_render::pin_to_far_bucket(cam * flip)
