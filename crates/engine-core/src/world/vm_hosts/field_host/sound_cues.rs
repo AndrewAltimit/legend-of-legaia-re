@@ -75,10 +75,14 @@ impl FieldHostImpl<'_> {
                 && hold != Some(BgmRequestHold::Park)
                 && !self.world.audio.bgm_field_init_open
             {
+                // The read runs to the stage-3 pass that finds it done; the
+                // stage-4 pass, a game frame on, is the one that raises bit 3.
+                let step = u16::from(self.world.clock.frame_step.max(1));
                 self.world
                     .audio
                     .bgm_swap
-                    .start(crate::world::World::BGM_SWAP_READ_VSYNCS);
+                    .start(crate::world::World::BGM_SWAP_READ_VSYNCS + step);
+                self.world.audio.bgm_install_price_owed = Some(text_id);
                 // Stage 2 tears the slot down (`FUN_800266E0` at
                 // `0x80024648`) unless a sub-op 9 holds it for the commit.
                 if sub_op == 1 {

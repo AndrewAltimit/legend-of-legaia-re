@@ -133,7 +133,9 @@ mod tests {
                 "nothing installs before the commit"
             );
         }
-        assert_eq!(passes, World::BGM_SWAP_READ_VSYNCS);
+        // The read to the stage word's `4`, then the stage-4 pass a frame on
+        // that raises bit 3.
+        assert_eq!(passes, World::BGM_SWAP_READ_VSYNCS + 2);
         let due = (1..=10u16)
             .find(|_| {
                 w.tick_bgm_swap(1);

@@ -569,6 +569,7 @@ impl SceneHost {
     /// boot/transition path seeds the overworld the same way the explicit
     /// `--world-map` entry does.
     pub fn tick(&mut self) -> Result<SceneTickEvent> {
+        self.price_owed_bgm_install()?;
         // A New Game's title `LaunchFade` / `LaunchGame` frames, then its
         // field MAIN INIT: black, with nothing of the opening running.
         // REF: FUN_801DD35C (LaunchFade arm 0x801DF8D0)
