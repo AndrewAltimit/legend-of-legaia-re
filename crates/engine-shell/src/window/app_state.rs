@@ -382,6 +382,13 @@ pub(super) struct PlayWindowApp {
     /// The renderer's pipelines are all built: until then a redraw shows the
     /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
     pub(super) pipelines_ready: bool,
+    /// Presses are dropped until this instant: the second after the loading
+    /// screen ends and after the New Game rules screen opens, so a player
+    /// mashing Start through the front end cannot confirm a screen they have
+    /// not seen ([`Self::quiet_input`]). Never set on a scripted run.
+    pub(super) input_quiet_until: Option<std::time::Instant>,
+    /// The loading screen drew on the last redraw.
+    pub(super) loading_shown: bool,
     /// The touch-aware UI layout's reading of the on-screen controls, and
     /// the screen it was taken on ([`Self::ui_layout`]): the layout follows
     /// the controls at the next change of screen, not mid-screen.

@@ -58,6 +58,8 @@ impl PlayWindowApp {
             text_without_atlas: false,
             chrome_atlas: None,
             pipelines_ready: false,
+            input_quiet_until: None,
+            loading_shown: false,
             touch_layout: std::cell::Cell::new(None),
             publisher_logos: None,
             pending_publisher_logos_atlas: publisher_logos_atlas_data,

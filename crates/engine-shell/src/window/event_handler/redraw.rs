@@ -324,9 +324,16 @@ impl PlayWindowApp {
         // tick / pose / drawlist / acquire / uniforms / encode / submit /
         // present.
         if self.draw_pipeline_loading() {
+            // A press made on the loading screen belongs to no screen: drop
+            // it, so mashing Start there cannot skip the first menus.
+            self.drop_loading_input();
+            self.loading_shown = true;
             crate::launcher::announce_window_up(self.from_launcher);
             self.win.request_redraw();
             return;
+        }
+        if std::mem::take(&mut self.loading_shown) {
+            self.quiet_input();
         }
         legaia_engine_render::profile::begin_frame();
         self.run_frame_ticks();
@@ -381,6 +388,27 @@ impl PlayWindowApp {
     ///
     /// [`Renderer::new`]: legaia_engine_render::Renderer::new
     /// [`PipelineTier::Ui`]: legaia_engine_render::PipelineTier::Ui
+    /// Drop presses for [`QUIET_INPUT`] from now (not on a scripted run,
+    /// whose presses are the script).
+    pub(in crate::window) fn quiet_input(&mut self) {
+        if !self.scripted_run() {
+            self.input_quiet_until = Some(std::time::Instant::now() + QUIET_INPUT);
+        }
+    }
+
+    /// Forget every press taken while the loading screen is up (keys,
+    /// controllers, touch). A controller button still held when it ends
+    /// stays swallowed until released, so it cannot land as a fresh press.
+    pub(in crate::window) fn drop_loading_input(&mut self) {
+        self.pad = 0;
+        self.gamepad_held = 0;
+        if let Some(gp) = self.gamepad.as_mut() {
+            let _ = gp.poll();
+            gp.swallow_held();
+        }
+        self.pad_taps.clear();
+    }
+
     fn draw_pipeline_loading(&mut self) -> bool {
         if self.pipelines_ready || self.scripted_run() {
             return false;
@@ -1015,6 +1043,10 @@ pub(super) fn tick_menu_runtime_session(
 /// end's screens, every pipeline elsewhere. The scene upload's loading frame
 /// (`upload_assets`) counts the same tier, so the bar never
 /// jumps between two totals.
+/// How long presses are dropped after the loading screen ends and after
+/// the New Game rules screen opens.
+pub(in crate::window) const QUIET_INPUT: std::time::Duration = std::time::Duration::from_secs(1);
+
 pub(in crate::window) fn loading_tier(boot_ui: &BootUiState) -> legaia_engine_render::PipelineTier {
     use legaia_engine_render::PipelineTier;
     match boot_ui {
