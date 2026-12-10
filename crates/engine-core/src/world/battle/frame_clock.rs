@@ -2857,13 +2857,18 @@ impl World {
                     self.drift_rest_of_pass(delta - 1 - i);
                     self.nudge_rest_of_pass(delta - 1 - i);
                     self.repeat_module_seat_moves(phase, delta - 1 - i);
-                } else if !live {
-                    // The same for the pass whose last gate returns `0`: its
-                    // drift sits ahead of the gate, so retail's one call
-                    // spends the whole `k * delta` there too. Glare's arm 3
-                    // pulls TR z `-8` a vsync (`0x801F71B4`) and the
+                } else if !live
+                    && self.battle_ctx.action_state
+                        == legaia_engine_battle_vm::battle_cam_script::CAPTURE_MODULE_STATE
+                {
+                    // The same for the capture body whose last gate returns
+                    // `0`: its drift sits ahead of the gate, so retail's one
+                    // call spends the whole `k * delta` there too. Glare's
+                    // arm 3 pulls TR z `-8` a vsync (`0x801F71B4`) and the
                     // recording reads `2032` on the pass that leaves `0x70`,
                     // where the port's one finishing tick stopped at `2048`.
+                    // The summon stager's ticks also stop on a wait, which is
+                    // no finish.
                     self.drift_rest_of_pass(delta - 1 - i);
                     self.nudge_rest_of_pass(delta - 1 - i);
                 }
