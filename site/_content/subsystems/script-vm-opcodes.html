@@ -298,6 +298,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
     </tbody>
   </table>
   </div>
+  <p>The tick folds the parent&rsquo;s position and <code>+0x14..+0x18</code> onto the stack (<code>0x801E44C0..0x801E44F8</code>) <strong>before</strong> it calls the keyframe script (<code>0x801E450C</code>), and reads the extents and colours after it. A light whose keyframe moves its lift draws at the lift the previous frame&rsquo;s step left, with this frame&rsquo;s size and colours. <code>dream</code>&rsquo;s two lights rise from <code>-240</code> to <code>-230</code> while they fade: one unit of lift is about one screen row on their rims, and the frame on screen carries it.</p>
 
   <h4 id="light-parent">What the light reads of its parent</h4>
   <p>The tick reads two bits of the parent&rsquo;s <code>+0x10</code> and nothing else of its state (<code>0x801E4490..0x801E44B8</code>). Mask <code>8</code> retires the light. Mask <code>2</code>, the bit of the visibility cull <code>FUN_801D79E8</code>, skips the light&rsquo;s frame.</p>

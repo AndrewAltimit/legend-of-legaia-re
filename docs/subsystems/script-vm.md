@@ -918,6 +918,14 @@ steps once per drawn frame: `0x02` records `[dur][ext_w][ext_h][A rgb][B rgb]
 [lift]` interpolated by `t / dur`, `0x40` block headers stepped over, `0x01`
 restart, `0x00` retire - the lamp pools breathe.
 
+The tick folds the parent's position and `+0x14..+0x18` onto the stack
+(`0x801E44C0..0x801E44F8`) **before** it calls the keyframe script
+(`0x801E450C`), and reads the extents and colours after it, so a light whose
+keyframe moves its lift draws at the lift the previous frame's step left, with
+this frame's size and colours. `dream`'s two lights rise from `-240` to `-230`
+while they fade: one unit of lift is about one screen row on their rims, and
+the frame on screen carries it.
+
 The tick reads two bits of the parent's `+0x10` and nothing else of its state
 (`0x801E4490..0x801E44B8`): `8` retires the light, `2` - the visibility cull
 `FUN_801D79E8` - skips its frame. A parent's zero render scale is not a test, so a

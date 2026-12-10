@@ -51,6 +51,12 @@ pub struct FieldAttachedLight {
     pub parent: ScriptActorRef,
     /// The light's own record.
     pub sprite: AttachedSprite,
+    /// The offset the frame's draw folds onto the parent: `FUN_801E4470`
+    /// adds `+0x14..+0x18` to the parent's position (`0x801E44C0..0x801E44F8`)
+    /// before it runs the keyframe script (`jal 0x801E3E00` at `0x801E450C`),
+    /// so the light draws at the offset the previous tick left, with this
+    /// tick's extents and colours.
+    pub fold_offset: (i16, i16, i16),
 }
 
 /// Field script actors: scripted arcs, the height channel they leave NPCs
