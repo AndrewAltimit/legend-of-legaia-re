@@ -206,13 +206,15 @@ pub struct WorldToggles {
     /// PCSX-Redux's timing as well. `LEGAIA_BATTLE_CONSOLE_TWIN=1` on a
     /// native session.
     pub battle_console_twin_cost: bool,
-    /// Opt-in: on the console clock ([`Self::battle_console_frame_cost`]), the
-    /// summon's opening states `0x33` / `0x34` are priced on the census like
-    /// an ordinary frame, where the default keeps the band's measured
-    /// full-party row (`460` / `462` on every pass). On PCSX-Redux's timing
-    /// the census read those states a step over retail's ring, so that timing
-    /// keeps the row either way. `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=1` on a
-    /// native session.
+    /// On by default: on the console clock ([`Self::battle_console_frame_cost`]),
+    /// the summon's opening states `0x33` / `0x34` are priced on the census
+    /// like an ordinary frame, in place of the band's measured full-party row
+    /// (`460` / `462` on every pass). Against the four Mednafen summon
+    /// recordings it lifts the step agreement through `0x33..0x35` on Nighto,
+    /// Swordie and Theeder and leaves Orb's, and the default ladder seed keeps
+    /// every milestone. On PCSX-Redux's timing the census read those states a
+    /// step over retail's ring, so that timing keeps the row either way.
+    /// `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` lowers it on a native session.
     pub battle_summon_opening_census: bool,
     /// The GPU's wait over the battle bodies priced on the packets retail's
     /// leaves link, at their GTE corners (the census's linked set,
@@ -1187,7 +1189,7 @@ impl WorldToggles {
             battle_burst_spawn_order: true,
             battle_console_frame_cost: true,
             battle_console_twin_cost: false,
-            battle_summon_opening_census: false,
+            battle_summon_opening_census: true,
             battle_gpu_census_bodies: true,
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
