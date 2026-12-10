@@ -65,8 +65,15 @@ fn the_mesh_builder_matches_build() {
         let put = |src: &mut [u8; 0x24], off: usize, v: i16| {
             src[off..off + 2].copy_from_slice(&v.to_le_bytes());
         };
-        put(&mut src, 0x18, rng.below(0x800) as i16);
-        put(&mut src, 0x1A, rng.below(0x1000) as i16);
+        // A negative radius reads as zero (`0x80028204` / `0x8002821C`): play
+        // reaches the builder with both halfwords negative.
+        let radius = |rng: &mut Rng, max: u32| match rng.below(6) {
+            0 => -(1 + rng.below(0x800) as i16),
+            _ => rng.below(max) as i16,
+        };
+        let (r0, r1) = (radius(&mut rng, 0x800), radius(&mut rng, 0x1000));
+        put(&mut src, 0x18, r0);
+        put(&mut src, 0x1A, r1);
         put(&mut src, 0x1C, rng.below(0x400) as i16 - 0x200);
         put(&mut src, 0x1E, rng.below(0x400) as i16 - 0x200);
         let page = if rng.below(2) == 0 { 0 } else { 1 };

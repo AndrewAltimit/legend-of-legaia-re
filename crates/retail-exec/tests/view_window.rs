@@ -103,12 +103,19 @@ fn the_visible_tile_crop_matches_the_pass() {
         let region = {
             let x0 = rng.below(0x60) as u8;
             let z0 = rng.below(0x60) as u8;
-            [
+            let mut r = [
                 x0,
                 z0,
                 x0 + 4 + rng.below(0x1C) as u8,
                 z0 + 4 + rng.below(0x1C) as u8,
-            ]
+            ];
+            // A walk region running to the map's far edge, as most scenes'
+            // do: the row ceiling `R3 + 1` clamps to `0x7E`
+            // (`0x801F73C4..0x801F73D0`).
+            if rng.below(4) == 0 {
+                r[3] = 0x7E + rng.below(2) as u8;
+            }
+            r
         };
         let window: [i8; 4] = [
             -(rng.below(10) as i8),
@@ -467,12 +474,19 @@ fn the_overworld_decoration_sweep_matches_the_gate() {
         let region = {
             let x0 = rng.below(0x60) as u8;
             let z0 = rng.below(0x60) as u8;
-            [
+            let mut r = [
                 x0,
                 z0,
                 x0 + 4 + rng.below(0x1C) as u8,
                 z0 + 4 + rng.below(0x1C) as u8,
-            ]
+            ];
+            // A walk region running to the map's far edge, as most scenes'
+            // do: the row ceiling `R3 + 1` clamps to `0x7E`
+            // (`0x801F73C4..0x801F73D0`).
+            if rng.below(4) == 0 {
+                r[3] = 0x7E + rng.below(2) as u8;
+            }
+            r
         };
         let window: [i8; 4] = [
             -(rng.below(10) as i8),
