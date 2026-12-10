@@ -9,20 +9,18 @@ pub(super) struct FlatMeshParts {
     pub(super) uniforms_bgl: wgpu::BindGroupLayout,
     pub(super) uniforms_buf: wgpu::Buffer,
     pub(super) uniforms_bg: wgpu::BindGroup,
-    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) pipeline: Pipe,
 }
 
 /// Mesh pipeline: 3D triangle list, depth-tested, single directional light.
 pub(super) fn build_flat_mesh(
     device: &wgpu::Device,
+    pipes: &mut Pipes,
     view_format: wgpu::TextureFormat,
     width: u32,
     height: u32,
 ) -> FlatMeshParts {
-    let mesh_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia mesh shader"),
-        source: wgpu::ShaderSource::Wgsl(compose_psx_shader(MESH_SHADER_SRC).into()),
-    });
+    let mesh_shader = pipes.module("legaia mesh shader", compose_psx_shader(MESH_SHADER_SRC));
     let (mesh_uniforms_bgl, mesh_uniforms_buf, mesh_uniforms_bg) = make_uniform_bind_group(
         device,
         "mesh uniforms",
@@ -61,40 +59,42 @@ pub(super) fn build_flat_mesh(
             format: wgpu::VertexFormat::Float32x3,
         }],
     };
-    let mesh_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("legaia mesh pipeline"),
-        layout: Some(&mesh_pipeline_layout),
-        vertex: wgpu::VertexState {
-            module: &mesh_shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(vertex_layout)],
-            compilation_options: Default::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &mesh_shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: view_format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: Default::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::Greater),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+    let mesh_pipeline = pipes.defer("legaia mesh pipeline", move |device, cache| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("legaia mesh pipeline"),
+            layout: Some(&mesh_pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &mesh_shader,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(vertex_layout)],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &mesh_shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: view_format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Greater),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache,
+        })
     });
     FlatMeshParts {
         uniforms_bgl: mesh_uniforms_bgl,
@@ -113,11 +113,12 @@ pub(super) fn build_textured_mesh(
     view_format: wgpu::TextureFormat,
     mesh_uniforms_bgl: &wgpu::BindGroupLayout,
     bind_group_layout: &wgpu::BindGroupLayout,
-) -> wgpu::RenderPipeline {
-    let textured_mesh_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia textured mesh shader"),
-        source: wgpu::ShaderSource::Wgsl(compose_psx_shader(TEXTURED_MESH_SHADER_SRC).into()),
-    });
+    pipes: &mut Pipes,
+) -> Pipe {
+    let textured_mesh_shader = pipes.module(
+        "legaia textured mesh shader",
+        compose_psx_shader(TEXTURED_MESH_SHADER_SRC),
+    );
     let textured_mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia textured mesh pipeline layout"),
         bind_group_layouts: &[Some(mesh_uniforms_bgl), Some(bind_group_layout)],
@@ -140,40 +141,42 @@ pub(super) fn build_textured_mesh(
             },
         ],
     };
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("legaia textured mesh pipeline"),
-        layout: Some(&textured_mesh_layout),
-        vertex: wgpu::VertexState {
-            module: &textured_mesh_shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(textured_vertex_layout)],
-            compilation_options: Default::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &textured_mesh_shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: view_format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: Default::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::Greater),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+    pipes.defer("legaia textured mesh pipeline", move |device, cache| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("legaia textured mesh pipeline"),
+            layout: Some(&textured_mesh_layout),
+            vertex: wgpu::VertexState {
+                module: &textured_mesh_shader,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(textured_vertex_layout)],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &textured_mesh_shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: view_format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Greater),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache,
+        })
     })
 }
 
@@ -189,7 +192,7 @@ pub(super) fn build_textured_mesh(
 /// whose vertices carry their cell's four corners so the overworld
 /// draws each cell at its ordering-table bucket's depth
 /// (`legaia_engine_field::overworld_draw_order`).
-pub(in crate::renderer) fn vram_vertex_attributes() -> [wgpu::VertexAttribute; 11] {
+pub(in crate::renderer) const fn vram_vertex_attributes() -> [wgpu::VertexAttribute; 11] {
     [
         wgpu::VertexAttribute {
             offset: 0,
@@ -234,6 +237,10 @@ pub(in crate::renderer) fn vram_vertex_attributes() -> [wgpu::VertexAttribute; 1
     ]
 }
 
+/// [`vram_vertex_attributes`], for a layout that outlives the constructor.
+pub(in crate::renderer) static VRAM_VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 11] =
+    vram_vertex_attributes();
+
 /// The VRAM-mesh vertex buffer layout over [`vram_vertex_attributes`]. Every
 /// pipeline that draws a VRAM mesh takes this one layout rather than
 /// restating it, so they cannot drift (a hand-rolled copy once omitted the
@@ -253,9 +260,9 @@ pub(in crate::renderer) fn vram_vertex_layout(
 pub(super) struct VramMeshParts {
     /// The whole-VRAM texture layout.
     pub(super) bgl: wgpu::BindGroupLayout,
-    pub(super) shader: wgpu::ShaderModule,
+    pub(super) shader: Module,
     pub(super) layout: wgpu::PipelineLayout,
-    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) pipeline: Pipe,
 }
 
 /// VRAM-mesh pipeline: per-vertex (UV, CBA, TSB) + a 1024×512 R16Uint
@@ -266,7 +273,8 @@ pub(super) fn build_vram_mesh(
     device: &wgpu::Device,
     view_format: wgpu::TextureFormat,
     mesh_uniforms_bgl: &wgpu::BindGroupLayout,
-    vertex_layout: &wgpu::VertexBufferLayout<'_>,
+    vertex_layout: &wgpu::VertexBufferLayout<'static>,
+    pipes: &mut Pipes,
 ) -> VramMeshParts {
     let vram_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("psx vram bgl"),
@@ -281,49 +289,58 @@ pub(super) fn build_vram_mesh(
             count: None,
         }],
     });
-    let vram_mesh_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia vram mesh shader"),
-        source: wgpu::ShaderSource::Wgsl(compose_psx_shader(VRAM_MESH_SHADER_SRC).into()),
-    });
+    let vram_mesh_shader = pipes.module(
+        "legaia vram mesh shader",
+        compose_psx_shader(VRAM_MESH_SHADER_SRC),
+    );
     let vram_mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia vram mesh pipeline layout"),
         bind_group_layouts: &[Some(mesh_uniforms_bgl), Some(&vram_bgl)],
         immediate_size: 0,
     });
-    let vram_mesh_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("legaia vram mesh pipeline"),
-        layout: Some(&vram_mesh_layout),
-        vertex: wgpu::VertexState {
-            module: &vram_mesh_shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(vertex_layout.clone())],
-            compilation_options: Default::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &vram_mesh_shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: view_format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: Default::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::Greater),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+    let vram_mesh_pipeline = pipes.defer("legaia vram mesh pipeline", {
+        let (layout, shader, vertex_layout) = (
+            vram_mesh_layout.clone(),
+            vram_mesh_shader.clone(),
+            vertex_layout.clone(),
+        );
+        move |device, cache| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("legaia vram mesh pipeline"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[Some(vertex_layout.clone())],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: view_format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Greater),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache,
+            })
+        }
     });
     VramMeshParts {
         bgl: vram_bgl,
@@ -336,8 +353,8 @@ pub(super) fn build_vram_mesh(
 /// The wireframe pipeline and its shader, which the scene wireframe pipeline
 /// shares.
 pub(super) struct LinesParts {
-    pub(super) shader: wgpu::ShaderModule,
-    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) shader: Module,
+    pub(super) pipeline: Pipe,
 }
 
 /// Wireframe lines pipeline: LineList topology, per-vertex color,
@@ -347,11 +364,9 @@ pub(super) fn build_wireframe(
     device: &wgpu::Device,
     view_format: wgpu::TextureFormat,
     mesh_uniforms_bgl: &wgpu::BindGroupLayout,
+    pipes: &mut Pipes,
 ) -> LinesParts {
-    let lines_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia lines shader"),
-        source: wgpu::ShaderSource::Wgsl(LINES_SHADER_SRC.into()),
-    });
+    let lines_shader = pipes.module("legaia lines shader", LINES_SHADER_SRC);
     let lines_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia lines pipeline layout"),
         bind_group_layouts: &[Some(mesh_uniforms_bgl)],
@@ -373,39 +388,44 @@ pub(super) fn build_wireframe(
             },
         ],
     };
-    let lines_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("legaia lines pipeline"),
-        layout: Some(&lines_layout),
-        vertex: wgpu::VertexState {
-            module: &lines_shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(lines_vertex_layout)],
-            compilation_options: Default::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &lines_shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: view_format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: Default::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::LineList,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::Greater),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+    let lines_pipeline = pipes.defer("legaia lines pipeline", {
+        let shader = lines_shader.clone();
+        move |device, cache| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("legaia lines pipeline"),
+                layout: Some(&lines_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[Some(lines_vertex_layout)],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: view_format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::LineList,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Greater),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache,
+            })
+        }
     });
     LinesParts {
         shader: lines_shader,

@@ -98,6 +98,9 @@ pub struct RampScheduler {
     /// Retail's `DAT_80073ED0` pool-exhausted counter, incremented instead
     /// of installing when every slot is busy.
     pub overflow: u32,
+    /// Slots [`Self::install_held`] installed that the next [`Self::tick`]
+    /// passes over.
+    held: Vec<usize>,
 }
 
 impl RampScheduler {
@@ -106,7 +109,27 @@ impl RampScheduler {
             slots: vec![None; RAMP_SLOTS],
             order: Vec::new(),
             overflow: 0,
+            held: Vec::new(),
         }
+    }
+
+    /// [`Self::install`] from a caller that runs in the frame *ahead of* the
+    /// scheduler's visit for it: the next [`Self::tick`] passes the slot over
+    /// and the one after takes its first step.
+    ///
+    /// The installer `FUN_8003C5F0` writes the slot alone - `+0x0`..`+0x1E`
+    /// (`0x8003C638..0x8003C660`), never the destination - and links it at
+    /// the list tail, and the ticker `FUN_80036D80` is a list-0 actor the
+    /// actor walk visits once a game frame, ahead of every script runner. A
+    /// script's install therefore takes no step on its own frame: the
+    /// destination holds its live value until the next frame's visit
+    /// subtracts `DAT_1F800393` (capture: `ropeway`'s ripple word, the
+    /// cutscene films' player height). A port that ticks its scheduler after
+    /// the scripts in one world tick installs through here.
+    pub fn install_held(&mut self, ramp: Ramp) -> Option<usize> {
+        let slot = self.install(ramp)?;
+        self.held.push(slot);
+        Some(slot)
     }
 
     /// `FUN_8003C5F0`: first-free scan, or bump [`RampScheduler::overflow`]
@@ -138,6 +161,7 @@ impl RampScheduler {
         }
         let slots = &self.slots;
         self.order.retain(|&i| slots[i].is_some());
+        self.held.retain(|&i| slots[i].is_some());
     }
 
     // Live: `World::install_field_player` calls this on the world-owned
@@ -177,7 +201,15 @@ impl RampScheduler {
         self.slots.clear();
         self.slots.resize(RAMP_SLOTS, None);
         self.order.clear();
+        self.held.clear();
         self.overflow = 0;
+    }
+
+    /// A world tick between two game frames, which the scheduler does not
+    /// visit: a slot [`Self::install_held`] installed on it was installed
+    /// after its frame's visit, so the next frame's visit steps it.
+    pub fn release_held(&mut self) {
+        self.held.clear();
     }
 
     pub fn active(&self) -> usize {
@@ -198,7 +230,11 @@ impl RampScheduler {
     /// are walked in install order (the list from slot 0's `+0x1A`).
     pub fn tick(&mut self, speed: u8) -> Vec<RampWrite> {
         let mut out = Vec::new();
+        let held = std::mem::take(&mut self.held);
         for &i in &self.order {
+            if held.contains(&i) {
+                continue;
+            }
             let slot = &mut self.slots[i];
             let Some(mut r) = *slot else { continue };
             r.remaining -= i32::from(speed);

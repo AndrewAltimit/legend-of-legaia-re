@@ -102,6 +102,25 @@ pub struct HostScreenPrims {
     /// layers come in its pixels, and every other layer, authored on the
     /// 320-wide stage, is carried onto it (`screen_prim::scale_display_x`).
     pub display_w: u32,
+    /// The GPU line walk PSX mode draws the composer's own line packets with
+    /// (Deadly Rain's streaks; [`line_walk`]), `None` on the clean stage.
+    pub line_walk: Option<legaia_render_kernels::gpu_line::LineRule>,
+}
+
+/// The line walk a host in PSX mode (`psx`) hands [`HostScreenPrims`] and the
+/// fishing line: the console's, or the PCSX-Redux software GPU's while the
+/// frame is drawn for that emulator's capture
+/// (`ui_tint::truncated_rows`, the switch its span rules take). `None` off
+/// PSX mode, where a line is the prim set's one-pixel quad.
+pub fn line_walk(psx: bool) -> Option<legaia_render_kernels::gpu_line::LineRule> {
+    use legaia_render_kernels::gpu_line::LineRule;
+    psx.then(|| {
+        if legaia_render_kernels::ui_tint::truncated_rows() {
+            LineRule::PcsxRedux
+        } else {
+            LineRule::Console
+        }
+    })
 }
 
 /// One frame of the PROT-0900 screen-effect widget family as screen
@@ -212,6 +231,7 @@ pub fn compose_screen_prims(
         pack_mode_world,
         cast_curtain,
         display_w,
+        line_walk,
     } = host;
 
     // A run-rules screen (the New Game rules, the Boss Rush intermission or
@@ -292,6 +312,7 @@ pub fn compose_screen_prims(
     under.extend(legaia_render_kernels::cast_rain::rain_line_prims(
         world.module_rain_lines(),
         legaia_engine_world_views::screen_passes::ribbon_link_depth,
+        line_walk,
     ));
     // PROT 0910's Swordie packets: the opaque split panels (entry `3`) and
     // the slash streak over them (entry `2`), both under the HUD text.
@@ -502,6 +523,7 @@ mod tests {
             pack_mode_world: tag(112),
             cast_curtain: 0.0,
             display_w: 320,
+            line_walk: None,
         };
         let (under, over) = compose_screen_prims(&w, &menu, None, host);
         // A readout prim deeper than bucket 0 (the popups' bucket 1) stays

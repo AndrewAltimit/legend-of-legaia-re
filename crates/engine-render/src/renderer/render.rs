@@ -235,10 +235,19 @@ impl Renderer {
             RenderTarget::Scene(_) => self.post_fx_scene_target(),
             _ => None,
         };
-        // The spatial chain's input, or `view` without one: where the
+        // The field ripple (`FUN_801D7EA0`, the world's rows): the finished
+        // 3D half lands in its input and its row warp writes the spatial
+        // chain's input, or `view`. `None` (no ripple up, a non-scene
+        // target) leaves the frame as it was.
+        let ripple_target = match &target {
+            RenderTarget::Scene(_) => self.field_ripple_scene_target(),
+            _ => None,
+        };
+        let ripple_out: &wgpu::TextureView = post_target.as_ref().unwrap_or(view);
+        // The ripple's input, the spatial chain's, or `view`: where the
         // temporal resolve (or, without it, bloom's composite or the 3D
         // half) lands.
-        let resolved_view: &wgpu::TextureView = post_target.as_ref().unwrap_or(view);
+        let resolved_view: &wgpu::TextureView = ripple_target.as_ref().unwrap_or(ripple_out);
         // The temporal enhancement: the 3D half (and the bloom composite)
         // lands on its offscreen target, and its resolve writes
         // `resolved_view`.
@@ -295,6 +304,7 @@ impl Renderer {
             let scene_split = fog_split
                 || bloom_target.is_some()
                 || temporal_target.is_some()
+                || ripple_target.is_some()
                 || post_target.is_some();
             let depth_attachment = matches!(
                 target,
@@ -362,6 +372,7 @@ impl Renderer {
                 && bloom_target.is_none()
                 && temporal_target.is_none()
                 && post_target.is_none()
+                && ripple_target.is_none()
                 && matches!(target, RenderTarget::Scene(_));
             let viewport_fill = viewport_fill.is_some() && !persist;
             let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -495,7 +506,12 @@ impl Renderer {
                     }
                     let bg_borrow = self.scene_uniforms_bg.borrow();
                     let bg: &wgpu::BindGroup = &bg_borrow;
-                    rp.set_pipeline(&self.scene_vram_mesh_pipeline);
+                    // Set only for a draw: a scene with no mesh (the front
+                    // end's 2D screens) then never needs the pipeline, which
+                    // may still be building ([`super::pipes`]).
+                    if !scene.draws.is_empty() {
+                        rp.set_pipeline(&self.scene_vram_mesh_pipeline);
+                    }
                     rp.set_bind_group(1, &scene.vram.bind_group, &[]);
                     // Point-light layer (lights uniform + shadow array +
                     // comparison sampler). Always bound - the uniform's
@@ -855,6 +871,11 @@ impl Renderer {
                         if temporal_target.is_some() {
                             self.encode_temporal(&mut enc, resolved_view, clear_rgba);
                             crate::profile::mark("taa");
+                        }
+                        // The field ripple's row warp onto the spatial
+                        // chain's input (or `view`).
+                        if ripple_target.is_some() {
+                            self.encode_field_ripple(&mut enc, ripple_out);
                         }
                         // The spatial chain (AA, sharpen, grade) onto `view`.
                         if post_target.is_some() {

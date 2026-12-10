@@ -265,6 +265,23 @@ pub(super) fn interact_at(
             ));
             break;
         }
+        // A gate stone that every seat the walk reaches was leaned on from,
+        // and that no lean reached, waits for a round whose gates lead to a
+        // seat that does: under the players' footprint those seats stand on
+        // the far side of a wall from it. `korb3`'s ring stones stand in the
+        // ring corridor outside the inner room, and the seats the hall's walk
+        // reaches face them through the inner wall's diagonal runs; placed
+        // there, the hand pressed them through the wall, which no player
+        // can. The maze planner (`gates.rs`) walks the ring to them.
+        if !try_pad && pad_hand() && walked && edge_probes() && !far && !carried {
+            refuse_placement(format_args!(
+                "examine in {} for {:?}: no seat the walk reaches leans onto it: {}",
+                scene_name(session),
+                (nx, nz),
+                whys.join("; ")
+            ));
+            break;
+        }
         session.host_pad(0);
         if try_pad {
             match prop_seat_reach(session, (sx, sz)) {
@@ -692,6 +709,20 @@ pub(super) fn interact_seats(
                 seats.push(s);
             }
         }
+        // Last, the tiles two out: an object's box (`0x50` either side of
+        // its footprint centre) can fill the seat beside it, and the probe
+        // still reaches it from the tile beyond (64 ahead, into a box 80
+        // wide). `balden`'s prop at (12912, 11336) stands in a nook whose
+        // west and north are walls and whose south a ledge closes; its box
+        // fills (101, 88), and the way in is a lean west from (102, 88).
+        // Under the players' footprint only: the centre test walks into the
+        // seat beside it.
+        for (dx, dz) in sides.into_iter().filter(|_| edge_probes()) {
+            let s = (tx + 2 * dx, tz + 2 * dz, true);
+            if !seats.iter().any(|t| (t.0, t.1) == (s.0, s.1)) {
+                seats.push(s);
+            }
+        }
     }
     seats.retain(|&(sx, sz, _)| {
         (0..128).contains(&sx) && (0..128).contains(&sz) && !claimed.contains(&(sx as u8, sz as u8))
@@ -801,19 +832,67 @@ pub(super) fn pad_talk_to(session: &mut NativeSession, slot: u8) -> Run {
     let avoid = pad_avoid(session, None);
     let mut last = Run::Released;
     let mut talked = false;
+    // The talk proxies that answer for the NPC (`World::field_interact_probe_hit`),
+    // nearest the player first, each with the tiles beside it: the undrawn
+    // placements a counter puts in reach of the probe when the speaker
+    // stands beyond it. Under the players' footprint only: the centre test
+    // walks close enough to face the speaker himself.
+    let proxies: Vec<((i16, i16), (i16, i16))> = if !edge_probes() {
+        Vec::new()
+    } else {
+        let (px, pz) = player_xz(session);
+        let mut v: Vec<(i16, i16)> = session
+            .host
+            .world
+            .npcs
+            .talk_proxies
+            .iter()
+            .filter(|&(_, &(target, _))| target == slot)
+            .map(|(_, &(_, at))| at)
+            .collect();
+        v.sort_by_key(|&(x, z)| {
+            (
+                (i32::from(x) - i32::from(px)).abs() + (i32::from(z) - i32::from(pz)).abs(),
+                x,
+                z,
+            )
+        });
+        v.into_iter()
+            .flat_map(|at| {
+                let t = dispatch_tile(at.0, at.1);
+                beside(session, (t.0 as i16, t.1 as i16))
+                    .into_iter()
+                    .map(move |side| (at, side))
+            })
+            .collect()
+    };
     // Up to the NPC first (a counter or a table often fills the tile
-    // beside it, and the probe reaches over one), then from each side. The
-    // NPC's tile is re-read per attempt: a routed NPC walks while the
-    // player does.
-    for attempt in 0..5usize {
+    // beside it, and the probe reaches over one), then from each side, then
+    // up to each of its talk proxies. The NPC's tile is re-read per attempt:
+    // a routed NPC walks while the player does.
+    for attempt in 0..5 + proxies.len() {
+        // A proxy is leaned on only when the NPC itself could not be faced:
+        // `koin4`'s baker P1[3] stands in a counter whose mouth a customer
+        // (P1[2]) fills, and the players' footprint stops short of the
+        // probe reaching him past the counter's west wall. Retail's way to
+        // him is the proxy there (P1[10]) or the one behind the counter
+        // (P1[9]).
+        let stand = attempt.checked_sub(5).map(|k| proxies[k]);
+        let proxy = stand.map(|(at, _)| at);
+        if proxy.is_some() && talked {
+            break;
+        }
         let Some(&(nx, nz)) = session.host.world.npcs.positions.get(&slot) else {
             break;
         };
+        let (nx, nz) = proxy.unwrap_or((nx, nz));
         let npc_tile = {
             let t = dispatch_tile(nx, nz);
             (t.0 as i16, t.1 as i16)
         };
-        let (side, within) = if attempt == 0 {
+        let (side, within) = if let Some((_, side)) = stand {
+            (side, 0)
+        } else if attempt == 0 {
             (npc_tile, 1)
         } else {
             match beside(session, npc_tile).get(attempt - 1) {
@@ -904,7 +983,9 @@ pub(super) fn pad_talk_to(session: &mut NativeSession, slot: u8) -> Run {
                 }
             }
         }
-        let npc = move |s: &NativeSession| s.host.world.npcs.positions.get(&slot).copied();
+        let npc = move |s: &NativeSession| {
+            proxy.or_else(|| s.host.world.npcs.positions.get(&slot).copied())
+        };
         let facing = |s: &NativeSession| s.host.world.field_interact_probe_slot() == Some(slot);
         if let Some(scene) = pad_lean(session, npc, 48, facing) {
             return Run::Entered(scene);

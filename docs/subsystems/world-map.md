@@ -3293,6 +3293,69 @@ The gate flag is field-overlay data (PROT 0897's image runs to `0x801F3817`),
 so it is reloaded with the overlay rather than surviving a swap.
 `FUN_801D7EA0` is the one routine that reads and clears it.
 
+**Who arms it.** The three words are field-VM op `0x4C` nibble-4 subs `A` / `B`
+/ `C` ([`script-vm-menuctrl.md`](script-vm-menuctrl.md)), and a disc-wide walk
+of every scene MAN's records finds them in three scenes only, none of them the
+overworld: `ropeway` `P2[31]`, `rugi` `P2[63]` / `P2[64]` / `P2[67]` and `uru`
+`P2[29..36]` (`engine-scene` test `horizon_gate_op_census_disc`). Each site sets
+the layer word to `2` (`4C 4C 02 00 00 00`) and ramps the scale and step words
+up and back down (`rugi`: `4C 4A 96 00 3C 00`, `4C 4B 64 00 3C 00`, later the
+same pair to `0`), so the "horizon" is a scene effect of those three places: 224
+one-row bands whose extents follow the sine table, a full-screen ripple.
+
+The port keeps the three words in every field scene (`World::field_ripple`,
+`engine-core` `world/field_ripple.rs`): the op writes a word, or ramps it from
+its live value over the op's tick count through the ramp scheduler, and each
+Field or WorldMap game frame arms the emitter as `FUN_801D1344` does when the
+scale or the step is non-zero, runs `emit_horizon` and keeps the angle.
+
+The frame's order is retail's, and a PCSX-Redux trace of the three words and
+the emitter's `_DAT_801F3518` / `_DAT_801F3520` / `_DAT_801F3524` across
+`ropeway` P2[31] pins it (`4C 4A 50 00 00 00`, a wait `4A 0A 00`, then
+`4C 4A 00 00 F0 00`):
+
+- the arm reads the words the previous frame left: a word written on one frame
+  reaches `_DAT_801F3520` on the next, and the angle steps `DAT_1F800393 *
+  step` (`160` a frame at `80`);
+- the ramp scheduler (`FUN_80036D80`) runs after the arm and before the
+  scripts, so a ramp holds its start through the op's own frame and steps from
+  the next;
+- the scheduler counts `DAT_1F800393` vsyncs a frame, so the `240`-tick ramp
+  runs `80, 79, 78, 78, 77, ...` and is gone in about 120 frames, not 240;
+- all of it runs once a game frame, not once a vsync.
+
+With the three in place the port's arms match the trace frame for frame: five
+frames at `80` (angle `160 .. 800`), then the ramp down.
+
+Each band redraws its own row. Band `i` copies VRAM row `band_off + i` (the
+`sh` of `0x20(sp) + s5` at `0x801D817C`) and draws its quads at `y = i - 4`
+(`addiu s2, s5, -0x4` at `0x801D7F98`) under the field's draw offset
+`(0, 4)` ([retail-compare](../tooling/retail-compare.md#the-image-channel)),
+which is VRAM row `band_off + i` again, so draw row `r` is band `r + 4`'s
+and the port's row `r` takes `rows[r]`. Against the `ropeway` shots the
+port's warp of its own unwarped frame, phased by the trace's angle, fits
+best with no row offset (the source row moved by `4` or `8` fits worse). The rows'
+extents (`World::field_ripple_rows`) go to a row-warp pass on both hosts
+(`Renderer::set_field_ripple`, the page's `webgl-field-ripple.js`): the
+finished 3D frame lands in an offscreen input and each of the first 224
+display rows is redrawn from its own copy across `x_a .. x_c`, the rest of the
+row black, under the screen layers and the text, in clean and PSX mode alike
+([`renderer-port.md`](renderer-port.md#the-field-ripple)). A frame with no
+rows draws as it always did.
+
+Retail draws it. The cutscene recording `ropeway_p2_31`
+(`captures/film-retail/cutscene/`, PCSX-Redux) shows the door, the stairs and
+the pillars bent row by row while the record's ramp is up, and straight again
+once the script has ramped the words back to `0`, so the SCUS draw gate
+(`_DAT_8007BC3C == 2`) is up in that scene. A row-to-row shift count over the
+shots does not separate the ripple from the scene: the port's frames of the
+same record score alike with the pass on and off. In `uru_p2_29` the words
+come up only once the frame has gone dark, so neither side shows it. Each band is the display row
+itself: the `MoveImage` copies row `i` of the frame just drawn to the scratch
+row `(0, 1)`, the line clears the row near-black, and the two quads draw the
+copy back stretched across `x_a .. x_c` (`u 0 .. 255`, then `255 .. 319`), so
+the ripple warps whatever was drawn deeper than its layer.
+
 Two phantom VAs print these routines `0xE818` low (a PROT 0897 dump imported
 at `0x801C0000` rather than `0x801CE818`): `0x801C2B2C` is `FUN_801D1344`
 (its `jal 0x801D8258` at `0x801C2C58` is the call at `0x801D1470`), and

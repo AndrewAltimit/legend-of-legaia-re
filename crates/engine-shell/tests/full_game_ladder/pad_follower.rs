@@ -1420,10 +1420,30 @@ pub(super) fn pad_walk(
             // the switch room's mouth, clears the switch's `0x4F0`, by which
             // `deroa`'s transporter hub sends its platform: walked on to
             // `deroa`, the hub took the party to a shaft room with no way on.
-            let undone = before.0.difference(&flags_now).any(|&f| {
-                NEXT_ANCHOR_FLAGS.with(|a| a.borrow().as_ref().is_some_and(|a| a.contains(&f)))
-            });
-            if undone && edge_probes() && crossings::OUTBOUND.with(std::cell::Cell::get) {
+            //
+            // The stop is taken once per site and outcome. Played again, the
+            // scene's beats can raise the same flags and the only way out can
+            // cross the same script: `chitei2`'s car between (98, 102) and
+            // (94, 22) clears a flag the next anchor holds on its ride, the
+            // beats raised it again, and the crossing stopped at (94, 23) on
+            // every round until the stretch's budget ran out. A second stop
+            // there with the same flags cleared walks on.
+            let cleared: BTreeSet<u16> = before
+                .0
+                .difference(&flags_now)
+                .copied()
+                .filter(|f| {
+                    NEXT_ANCHOR_FLAGS.with(|a| a.borrow().as_ref().is_some_and(|a| a.contains(f)))
+                })
+                .collect();
+            let undone = !cleared.is_empty()
+                && edge_probes()
+                && crossings::OUTBOUND.with(std::cell::Cell::get)
+                && UNDONE_SITES.with(|u| {
+                    u.borrow_mut()
+                        .insert((scene_name(session), fired_at, cleared.clone()))
+                });
+            if undone {
                 session.host_pad(0);
                 return Err(format!(
                     "story undone on the walk: a script at {fired_at:?} cleared a flag the next anchor holds"

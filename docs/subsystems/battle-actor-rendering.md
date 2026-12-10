@@ -476,7 +476,7 @@ Both hosts stage the clip per draw from `engine-world-views::battle_draws::battl
 
 With no blend running the pass still writes both words.
 
-- **Inputs.** View depth `a3 = node[+0x34] / 16` (the `MVMVA` of the node position, `FUN_8003D344`) against `a2 = radius / 2`. The radius is `*(actor[+0x22C]) + 0x58`: `640` on the party seats, the record size class `<< 5` on a monster.
+- **Inputs.** View depth `a3 = node[+0x34] / 16` (the `MVMVA` of the node position, `FUN_8003D344`) against `a2 = radius / 2`. The radius is `*(actor[+0x22C]) + 0x58`: `640` on the party seats, the record size class `<< 5` on a monster, and on the seated creature (seat 7) the cast record's byte `+0x1F << 5`, which the seat installer stores (`0x801F1DE4..0x801F1DF0`). Cort's Juggernaut reads `+0x58 = 0x380`, so under the raised `ctx+0x243` its plain arm weighs `a2 << 2 = 0x700`; read at the party seat's `640` it capped at `0x500` and drew the body two levels darker per channel (`chitei2_cort_pre_mystic_circle__AD` `.957` to `.977`).
 - **Near body** (`a3 < a2`): its lanes at weight `a3 * 4`.
 - **Far body:** each lane scaled by `a2 / a3` (floored at `4`) at weight `3 * (2*a3 - a2)`, saturated at `0x1000` - pushed toward a darker copy of itself.
 - **Outdoor stages.** On the thirteen outdoor stages (`DAT_8007BDA8`, the `DAT_80078C1C` table) a grey result is complemented and its weight divided by eight, so the far body brightens a little instead.

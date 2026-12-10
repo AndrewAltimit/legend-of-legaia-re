@@ -1646,6 +1646,10 @@ pub(super) fn hazards(session: &NativeSession, dest: &str) -> HashSet<(i32, i32)
     out
 }
 
+/// A crossing stop's site: the scene, the tile the script fired on, and
+/// the flags it cleared ([`UNDONE_SITES`]).
+pub(super) type UndoneSite = (String, (i32, i32), BTreeSet<u16>);
+
 thread_local! {
     /// `(scene, partition-2 record)` bands whose record ran to its release
     /// on a walk to somewhere else and left a three-actor split armed. The
@@ -1662,5 +1666,11 @@ thread_local! {
     /// treats them as walls: the members' tunnels join only outside, and a
     /// route through a mouth loops on its refusal.
     pub(super) static TURNBACK: std::cell::RefCell<HashSet<(String, u8)>> =
+        std::cell::RefCell::new(HashSet::new());
+    /// The sites where a script on a crossing's way out cleared flags the
+    /// next anchor holds and stopped the walk, by scene, tile and the flags
+    /// it cleared: each stops a crossing once a run
+    /// ([`super::pad_follower::pad_walk`]).
+    pub(super) static UNDONE_SITES: std::cell::RefCell<HashSet<UndoneSite>> =
         std::cell::RefCell::new(HashSet::new());
 }

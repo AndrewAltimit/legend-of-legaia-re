@@ -22,6 +22,7 @@ through the small `legaia_engine_shell::platform` seam:
 | Clipboard, share | `arboard` | `ClipboardManager`, `ACTION_SEND` |
 | Event loop | one per window | one loop the launcher and the game take turns on (`LoopLease`) |
 | Surface | lives as long as the window | released on `Suspended`, taken again on `Resumed` |
+| Updates | `curl` + `tar`, the release folder's files replaced | `HttpURLConnection`, the APK handed to `PackageInstaller` ([below](#updates)) |
 
 With no platform installed every window keeps its desktop path, so the
 desktop and browser builds behave as before.
@@ -31,7 +32,8 @@ device changes reach `dispatchKeyEvent` / `dispatchGenericMotionEvent` /
 `InputManager.InputDeviceListener` and are handed to Rust as short text lines
 (`crates/android/src/wire.rs`). Rust calls back into the activity through
 one `engine(cmd, arg)` method for everything the system owns: picking,
-sharing, rumble, the device report, finishing.
+sharing, rumble, the device report, finishing, and the update's network and
+install.
 
 ## Controller detection
 
@@ -85,9 +87,134 @@ committed fingerprint pin. Setting up the key is in
 [`releases.md`](releases.md#the-android-signing-key).
 
 The app's choices: package `org.legaiaengine.app`, minSdk 29 (Android 10),
-targetSdk 35, landscape only, `allowBackup="false"` (the saves are exported
+targetSdk 35 (the tested floor is Android 14, see
+[Android versions](#android-versions)), landscape only, `allowBackup="false"` (the saves are exported
 by the launcher's *Back up* instead), and the predictive back gesture off, so
 Back reaches the game.
+
+## Startup
+
+A phone's GPU driver compiles each render pipeline when it is created, and
+keeps nothing across launches on its own. The renderer therefore never
+builds its pipelines in a row before the first frame
+(`legaia_engine_render::renderer::pipes`):
+
+- every pipeline is declared with its descriptor and a tier, and built by
+  its first draw, or earlier by a warm-up thread that builds them tier by
+  tier: the 2D screens' (text, textured quad, screen overlay) first, then
+  the 3D scene's;
+- the launcher's window opts out of the warm-up (it draws a few text
+  pipelines); the game's renderer warms, and its window shows a loading
+  screen with the count built until the frame's tier is: the front end's
+  screens (logos, title, save list) wait for the 2D tier, any other screen
+  for every pipeline. No tick runs behind the loading screen, so every
+  game frame is the one it would otherwise be, and none is skipped;
+- the app names `files/pipeline-cache/` as the place for a
+  `VkPipelineCache` (`set_pipeline_cache_dir`), which every pipeline goes
+  through and which is written back after the warm-up and when a renderer
+  is dropped, so the second launch finds the compiled pipelines.
+
+Shader modules are deferred the same way: each is parsed and validated
+when the first pipeline built from it needs it, so the launcher pays for
+the text shader alone.
+
+Pressing Play answers at once with a *Starting the game...* frame, which
+the surface keeps until the game's loading screen replaces it.
+
+The `startup:` debug lines in the log time each step from the launcher's
+settings read to the game's first frame, and a `pipeline <label>: <ms> on
+<thread>` line times each pipeline build. The `nodisc` tier of the
+end-to-end tests holds the launcher's first frame under 10 s and the `disc`
+tier Play to the game's first frame under 60 s, ceilings sized for
+SwiftShader, and writes the measured steps to `startup.json`. SwiftShader writes no pipeline-cache data
+(the file holds only its header), so the emulator times every launch as a
+first one.
+
+## Frame rate
+
+The game runs one tick a retail vsync, 60 a second. A display at a whole
+multiple of that (60, 120 Hz) shows each tick for the same number of
+refreshes; a 144 Hz panel shows one for 2.4, a 2-3 cadence that reads as
+judder whatever the pacing. The activity therefore asks for 60 Hz three
+ways: the window's `preferredRefreshRate`, its `preferredDisplayModeId` (the
+mode at the current resolution with the lowest refresh that is a multiple
+of 60), and `Surface.setFrameRate(60, FIXED_SOURCE)` on the surface
+(Android 11+; with `CHANGE_FRAME_RATE_ALWAYS` on 12+, so the system may
+switch modes even when the switch is not seamless). The surface presents
+through FIFO (`PresentMode::AutoVsync`), one frame a vsync, never mailbox.
+
+The frame step locks to the display once its period settles on a whole
+relation to the tick (`legaia_engine_field::frame_step::SimStepper`), so
+the redraw's measuring jitter cannot move a tick to a neighbouring frame;
+the play window logs a `frame pacing:` line (frames between ticks) every
+600 frames.
+
+## Updates
+
+The launcher's *Update* button works on Android as on the desktop
+([`crates/updater`](../../crates/updater/README.md)): the same check of the
+latest GitHub release, the same version comparison and `SHA256SUMS` check,
+the same button and states. What differs is the transport and the install,
+which go through `legaia_updater::Host`, implemented by the activity:
+
+| Step | Where | What |
+|---|---|---|
+| Enabled | `legaia_updater::host_enabled` | the release package `org.legaiaengine.app` of a build for a release version; never the `.test` build (another key), a development version, or with `debug.legaia.no_update_check` set |
+| Check | `fetch` (`HttpURLConnection`) | the latest release's JSON; the APK asset `legend-of-legaia-<version>-android-arm64.apk` is the one offered (`asset_name` for the `android-arm64` target) |
+| Download | `download`, into `cache/update/` | progress read from the growing file, as the desktop reads curl's |
+| Verify | Rust (`install_on`) | the SHA-256 against `SHA256SUMS`; a mismatch is refused and the file deleted before the installer sees it |
+| Refuse early | `refusal` in the activity | a package that is another app, not newer, or signed with another key (the installer would refuse it, and the only way past that is an uninstall, which deletes the saves) |
+| Permission | `ACTION_MANAGE_UNKNOWN_APP_SOURCES` | when `canRequestPackageInstalls()` is false the activity opens that page for its own package with a toast, waits for the player to come back, then goes on either way (the installer explains a refusal itself) |
+| Install | `PackageInstaller` session | the APK written into a `MODE_FULL_INSTALL` session and committed; `STATUS_PENDING_USER_ACTION` starts the system's confirm screen, `STATUS_FAILURE_ABORTED` is a cancel (the offer stays), any other failure shows its message |
+
+No `FileProvider` is needed: the session reads the file the app writes into
+it. The result comes back as a broadcast to a receiver the activity
+registers for the install (not exported, through a mutable `PendingIntent`
+naming the package). A successful install of the running app ends its
+process, so the success answer is rarely seen: on the Android 17 emulator the
+system brings the activity straight back in the new version. Android 16 and
+older leave the home screen, and the app cannot reopen itself there: a start
+from a `MY_PACKAGE_REPLACED` receiver is a background activity launch, which
+the system blocks ("Background activity launch blocked" in the log, measured
+on the Android 16 emulator), so the player opens it again from the app list. The next start
+empties `cache/update/` of anything an interrupted install left. Same-key updates keep `files/` (the disc copy, the saves, the
+settings) as any in-place update does.
+
+The manifest asks for `INTERNET` and `REQUEST_INSTALL_PACKAGES` for this,
+and its network security config allows plain HTTP only to the device's own
+loopback (`127.0.0.1`, `localhost`).
+
+### Testing the update
+
+`scripts/android/e2e_update.py` runs the whole path on an emulator against a
+fake release: a local HTTP server with GitHub's URL shapes, reached through
+`adb reverse` and the `debug.legaia.update_server` property (which the app
+turns into `LEGAIA_DIAG_UPDATE_SERVER`). It needs two release-package builds
+of two versions signed with the same key, and `adb root`:
+
+```bash
+scripts/android/build-apk.sh 1.90.0 throwaway legend-of-legaia-1.90.0-android-arm64.apk
+scripts/android/build-apk.sh 1.91.0 throwaway legend-of-legaia-1.91.0-android-arm64.apk
+python3 scripts/android/e2e_update.py --serial "$LEGAIA_CF_SERIAL" \
+    --old legend-of-legaia-1.90.0-android-arm64.apk --new legend-of-legaia-1.91.0-android-arm64.apk
+```
+
+(`LEGAIA_ANDROID_DEV_KEY_DIR` keeps the throwaway key the same for both.) It
+installs the older build, changes a setting and plants a file in the app's
+storage, offers the newer release, presses *Update*, allows the
+install-unknown-apps setting, cancels the installer's screen once (the offer
+stays), accepts it the second time, and checks that the app is back in front
+(Android 17; on older versions the app or the home screen, never a page the
+update left), that a cold start runs the newer version,
+every file is unchanged, the cached APK is gone and nothing newer is offered.
+It then offers a release whose `SHA256SUMS` does not match its APK and
+checks the install is refused and the app keeps its version. It is local
+only: it uninstalls the release package from the device first, and closes
+Settings, Files and the installer before it starts, so no page of an earlier
+run sits under the app. It presses the launcher's buttons where the
+launcher's `state:` line says they are (`update_at`, `vibrate_at`, in
+surface pixels), so it works on any screen shape: a tall phone with the touch
+controls shown centres a 4:3 stage.
 
 ## End-to-end tests
 
@@ -118,15 +245,97 @@ screenshots show game content, so neither is ever uploaded.
 `scripts/android/frame_compare.py` compares a phone screenshot with a
 desktop capture by area-averaged difference, searching a few picture sizes.
 
-The `nodisc` tier needs no game data, so CI can run it, but no workflow does
-yet: it needs an emulator on the runner, which the self-hosted runner does
-not provision. The release job builds and signs the APK without running it.
+### In CI
 
-The emulator used is Cuttlefish (`aosp_cf_arm64_only_phone`, run under
-Docker on an aarch64 KVM host), because Google's emulator has no aarch64
-Linux build. Its GPU is SwiftShader, a CPU renderer: the launcher and the
-title hold 60 fps, the 3D field runs at a fraction of that, so frame-rate
-numbers from it bound nothing about a phone.
+The `android-e2e` job in `main-ci.yml` runs the `nodisc` tier on the
+self-hosted runner: after a merge to `main`, on a dispatch, and on a pull
+request labelled `android-e2e`. With warm caches it takes the runner for
+about three minutes (the device boots in under one, the tests take two and a
+half), plus the APK's native build when engine code changed (four minutes
+from cold) and, once per device build, a 2 GB fetch; that is why it does not
+run on every pull-request push. It builds the test APK
+(`build-apk.sh --test --profile release-test`), boots the device, runs
+`e2e.py`, uploads the `nodisc` report and screenshots (the launcher only, no
+game data), and tears the device down whatever happened. The `disc` tier runs
+only where the disc tests run, on a dispatch or a label with the
+`LEGAIA_DISC_BIN` variable set; its output goes to the runner's temporary
+directory and is deleted, never uploaded. It takes about a quarter of an hour
+on this device, whose field draws at one or two frames a second. Its waits
+are counted in the game's own frames (the state line's `frames`), so a loaded
+host slows the tier without failing it; the wall clock only bounds each
+search.
+
+The device is Cuttlefish (`aosp_cf_arm64_only_phone`, Android 17), because
+Google's emulator has no aarch64 Linux build, run in a container by
+[`scripts/android/cuttlefish/cuttlefish.sh`](../../scripts/android/cuttlefish/cuttlefish.sh):
+
+```bash
+scripts/android/cuttlefish/cuttlefish.sh up <name> <workdir>   # boot; writes <workdir>/env
+source <workdir>/env                                           # LEGAIA_CF_SERIAL, a private adb
+python3 scripts/android/e2e.py --serial "$LEGAIA_CF_SERIAL" --apk app.apk
+scripts/android/cuttlefish/cuttlefish.sh down <name> <workdir>
+```
+
+| Piece | What is pinned |
+|---|---|
+| Device build | `ci.android.com` build id, target and the SHA-256 of both archives (`cuttlefish.sh`); fetched once into `$LEGAIA_CF_CACHE` (CI: the runner's tool cache) |
+| Container | `scripts/android/cuttlefish/Dockerfile`: the Ubuntu base by digest and `cuttlefish-base` by version; tagged by the hash of its files, so a change builds a new image |
+| Network | `container-init.sh` makes the launcher's taps inside the container's own network namespace; the host needs only `/dev/kvm` and `/dev/net/tun`, no root |
+
+Each run works on a hard-linked copy of the unpacked build, because the
+launcher writes beside the images and into the host package. ADB reaches the
+device through one port published on `127.0.0.1` and talks to it with the
+container's own `adb` on a private server port, so no other ADB server on the
+machine is touched. A build that `ci.android.com` no longer serves fails the
+fetch with that message; bumping it means the build id and both checksums
+together.
+
+The device's GPU is SwiftShader, a CPU renderer: the launcher and the title
+hold 60 fps, the 3D field runs at a fraction of that, so frame-rate numbers
+from it bound nothing about a phone.
+
+### Android versions
+
+The release APK installs through the system installer, from the Files app as
+a player opens it, and launches on stock Android 14, 15, 16 and 17. On
+Android 10 and 13 the installer parses it and asks to install; the emulator
+images there have no arm64 support, so the install stops at
+`INSTALL_FAILED_NO_MATCHING_ABIS`, which says nothing about an arm64 phone.
+The guide therefore states Android 14 as the floor while the manifest keeps
+minSdk 29.
+
+| Android | System | Result |
+|---|---|---|
+| 10, 13 | Google emulator, x86_64 `google_apis` | parsed, install prompt shown; no arm64 ABI |
+| 14, 15, 16 | Google emulator, x86_64 `google_apis` with ARM translation | installed from the Files app, launched |
+| 14 | Cuttlefish `aosp_cf_arm64_phone`, arm64, edited to run 64-bit only | `pm install`, launched |
+| 17 | Cuttlefish `aosp_cf_arm64_only_phone`, arm64 | `pm install` and the installer UI, launched |
+
+A RedMagic phone on Android 15 refused the same file with "There was a
+problem parsing the package" and installed it after its update to Android 16.
+Stock Android 15 accepts it through both `pm install` and the installer UI,
+so the refusal belongs to that phone's installer app, and nothing in the APK
+has been found to explain it: the v1, v2 and v3 signatures verify for every
+platform from 29, `resources.arsc` is classic encoding, stored and aligned,
+the manifest is ordinary binary XML, and the zip headers agree.
+
+Testing the installer path on an emulator has one trap: the installer
+refuses an install it attributes to the shell ("Requesting uid 2000 needs to
+declare permission android.permission.REQUEST_INSTALL_PACKAGES"). A `VIEW`
+intent sent with `adb shell am start` is attributed to the shell on Android
+14, and on Android 13 so is a file that `adb push` wrote into `Download`
+even when the Files app opens it, because the media database records the
+shell as its owner. Copying the file into `/data/media/0/Download` as root
+(`adb root`), owned by `media_rw`, and scanning it leaves it without an
+owner, and the Files app then opens the installer as a player would see it.
+
+Google's emulator has no aarch64 Linux build, and the only public
+pre-Android-17 Cuttlefish image (`aosp_cf_arm64_phone`, Android 14) runs
+32-bit services that an arm64 host without AArch32 cannot execute. The
+Android 14 row above comes from an edited copy of that image (the 64-bit
+zygote only, the Android 14 emulator's arm64 audio HAL in place of the 32-bit
+one, SELinux permissive); the other older versions are checked on an x86_64
+host.
 
 ### Only a device can confirm
 

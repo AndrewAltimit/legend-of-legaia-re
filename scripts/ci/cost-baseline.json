@@ -11,11 +11,11 @@
   "browser": {
    "battle": {
     "enhanced": {
-     "gl_draws_per_frame": 40.25,
+     "gl_draws_per_frame": 40.16,
      "wasm_bytes_per_frame": 46940
     },
     "retail": {
-     "gl_draws_per_frame": 22.53,
+     "gl_draws_per_frame": 22.67,
      "wasm_bytes_per_frame": 69842
     }
    },
@@ -51,8 +51,8 @@
    }
   },
   "bundle": {
-   "gzip_bytes": 7804259,
-   "play_gzip_bytes": 5642265
+   "gzip_bytes": 7831619,
+   "play_gzip_bytes": 5671590
   },
   "native": {
    "battle": {

@@ -634,6 +634,7 @@ mod tests {
                 seat_halve_speed: false,
                 halted_walks: 0,
                 walk_reached: false,
+                after_walk: false,
             };
             p.state.world_x = x;
             p

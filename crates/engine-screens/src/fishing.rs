@@ -170,11 +170,15 @@ pub fn venue_panel_footprints(world: &World) -> Vec<(i32, i32, i32, i32)> {
 /// (`FishingScene::catch_line`: from the top of the frame to the landed
 /// fish's tie vertex, retail's `0x50` packet in `FUN_801D5298`), drawn
 /// through the same builder with its packet's two colours.
+///
+/// `line_walk` is the GPU line walk PSX mode draws both lines with
+/// ([`crate::screen_layers::line_walk`]), `None` on the clean stage.
 pub fn fishing_line_screen_prims(
     world: &mut World,
     camera: &legaia_engine_field::camera::Camera,
     scene_center_xz: [f32; 2],
     catch_line: Option<((i16, i16), (i16, i16))>,
+    line_walk: Option<legaia_render_kernels::gpu_line::LineRule>,
 ) -> Vec<legaia_render_kernels::screen_prim::ScreenPrim> {
     if world.mode != legaia_engine_mode::mode::SceneMode::Fishing {
         return Vec::new();
@@ -207,20 +211,22 @@ pub fn fishing_line_screen_prims(
             view.as_ref(),
             venue_camera,
         )
-        .and_then(|l| {
-            legaia_engine_ui::fishing::line::fishing_line_prim(
-                l.fish, l.rod, l.fish_rgb, l.rod_rgb, l.ot,
+        .into_iter()
+        .flat_map(|l| {
+            legaia_engine_ui::fishing::line::fishing_line_prims(
+                l.fish, l.rod, l.fish_rgb, l.rod_rgb, l.ot, line_walk,
             )
         }),
     );
     use legaia_engine_fishing::fishing_actors::{PLATE_LINE_TIE_RGB, PLATE_LINE_TOP_RGB};
-    prims.extend(catch_line.and_then(|(top, tie)| {
-        legaia_engine_ui::fishing::line::fishing_line_prim(
+    prims.extend(catch_line.into_iter().flat_map(|(top, tie)| {
+        legaia_engine_ui::fishing::line::fishing_line_prims(
             tie,
             top,
             PLATE_LINE_TIE_RGB,
             PLATE_LINE_TOP_RGB,
             0,
+            line_walk,
         )
     }));
     prims

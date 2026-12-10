@@ -309,12 +309,18 @@ impl World {
                     .insert((d[0], d[1], d[2], d[3]), seed.capture);
             }
             if let Some(lead) = seed.lead_vsyncs {
+                // A seed read at the cast begin itself is kept as seated: the
+                // seat pass's own part tick runs the program on (its wait
+                // drained `56` on Doomsday's), and the state it leaves is not
+                // retail's at the cast begin. Kept from the next pass, the
+                // row's flips fell two passes early from the first one on.
+                let kept = (lead == 0).then(|| Box::new(part.state.clone()));
                 self.battle.stage_cycler_tracks.push(
                     legaia_engine_battle_loop::battle_state::StageCyclerTrack {
                         rect: d,
                         elapsed: 0,
                         lead,
-                        kept: None,
+                        kept,
                     },
                 );
             }
@@ -322,7 +328,16 @@ impl World {
             // pass does not integrate them again.
             return;
         }
-        self.track_stage_cycler(part, delta);
+        // A seed read at the cast begin itself (a recording's RAM there, no
+        // lead) is what the cast begin's pass stands on: retail's row 479
+        // reads `176` at vsyncs `93` and `95` and `164` from the next state's
+        // first pass, so the restoring pass leaves it alone and it goes back
+        // after the pass's part tick ([`Self::restore_stage_cyclers`]). A
+        // lead run keeps the state a pass short of the cast begin, which
+        // that pass integrates.
+        if self.track_stage_cycler(part, delta) {
+            return;
+        }
         if part.state.field_9c == 1 {
             let d = &part.state.keyframe_desc;
             self.battle.cell_captures.remove(&(d[0], d[1], d[2], d[3]));
@@ -339,14 +354,15 @@ impl World {
     /// to the cast begin, and put back on the cast begin's first pass, so the
     /// replay's longer opening leaves the cycler where retail's stands. A
     /// harness seat; the part's own program runs it there from the state's
-    /// adds, rates and VM position.
+    /// adds, rates and VM position. `true` when this pass put back a seed
+    /// read at the cast begin itself (no lead), which it does not integrate.
     fn track_stage_cycler(
         &mut self,
         part: &mut legaia_engine_effects::summon::SummonPartRuntime,
         delta: u8,
-    ) {
+    ) -> bool {
         if self.battle.stage_cycler_tracks.is_empty() {
-            return;
+            return false;
         }
         let rect = part.state.keyframe_desc;
         let Some(i) = self
@@ -355,18 +371,31 @@ impl World {
             .iter()
             .position(|t| t.rect == rect)
         else {
-            return;
+            return false;
         };
         // Cast begin (`0x28`) or a heal's (`0x3C`), as the film's recorder
         // keys it.
         let begun = matches!(self.battle_ctx.action_state, 0x28 | 0x3C);
         let t = &mut self.battle.stage_cycler_tracks[i];
         if begun {
-            if let Some(kept) = t.kept.take() {
-                part.state = *kept;
-            }
+            let kept = t.kept.take();
+            let at_cast = t.lead == 0;
             self.battle.stage_cycler_tracks.remove(i);
-            return;
+            return match kept {
+                // A seed read at the cast begin stands for the cast begin's
+                // pass as retail's rows show it (`176`, wait `336` at
+                // vsyncs `93` and `95`): it goes back after this pass's part
+                // tick, which neither integrates it nor drains its wait.
+                Some(kept) if at_cast => {
+                    self.battle.stage_cycler_restores.push((rect, kept));
+                    true
+                }
+                Some(kept) => {
+                    part.state = *kept;
+                    false
+                }
+                None => false,
+            };
         }
         // The pass spans `[elapsed, elapsed + vsyncs)`: keep the state at
         // whichever of its ends lies nearer the retail lead.
@@ -375,6 +404,23 @@ impl World {
             t.kept = Some(Box::new(part.state.clone()));
         }
         t.elapsed += vsyncs;
+        false
+    }
+
+    /// Put back the cast-begin seeds [`Self::track_stage_cycler`] held over
+    /// this pass's part tick, onto `parts` by rect.
+    pub(crate) fn restore_stage_cyclers(
+        &mut self,
+        parts: &mut [legaia_engine_effects::summon::SummonPartRuntime],
+    ) {
+        for (rect, kept) in std::mem::take(&mut self.battle.stage_cycler_restores) {
+            if let Some(p) = parts
+                .iter_mut()
+                .find(|p| !p.finished && p.state.keyframe_desc == rect)
+            {
+                p.state = *kept;
+            }
+        }
     }
 
     /// Drop this frame's queued battle VRAM edits unapplied - the hosts'

@@ -1148,7 +1148,25 @@ impl RetailObs {
         if let Some(v) = vram
             && self.class == StateClass::Battle
         {
-            self.scroll_rects = retail_scroll_rects(ram, v);
+            // `LEGAIA_RC_SCROLL_LAG=<frames>` (the cast-sequence driver): a
+            // cast film lands the rects on its first pass, which rolls them,
+            // so they go back to the table the GPU drew, not the displayed
+            // frame ([`retail_scroll_rects_lagged`]).
+            let lag = std::env::var("LEGAIA_RC_SCROLL_LAG")
+                .ok()
+                .and_then(|v| v.trim().parse::<i32>().ok())
+                .unwrap_or(DISPLAY_LAG_FRAMES);
+            self.scroll_rects = retail_scroll_rects_lagged(ram, v, lag);
+            // `LEGAIA_RC_RETIRED_SCROLLS=1` (the cast-sequence driver): the
+            // rects the state's fight scrolled with parts it has since
+            // retired, as its VRAM holds them ([`retail_retired_scroll_rects`]).
+            if std::env::var_os("LEGAIA_RC_RETIRED_SCROLLS").is_some() {
+                for r in retail_retired_scroll_rects(ram, v) {
+                    if !self.scroll_rects.iter().any(|(q, _)| *q == r.0) {
+                        self.scroll_rects.push(r);
+                    }
+                }
+            }
             self.cue_clut_source = retail_cue_clut_source(v);
             return;
         }
@@ -1726,12 +1744,14 @@ impl RetailObs {
 }
 
 /// The displayed frame. A minigame state may be in the slot machine's
-/// 640-wide mode ([`Frame::from_vram_display_hires`]); every other class
-/// keeps the 320-wide reader, so no state outside the minigames gains a
-/// frame it was not scored on.
+/// 640-wide mode ([`Frame::from_vram_display_hires`]), and the boot logo
+/// pass runs a 640x480 one; every other class keeps the 320-wide reader, so
+/// no other state gains a frame it was not scored on.
 fn display_frame(ram: &[u8], vram: &[u8], rect: (u32, u32, u32, u32)) -> Option<Frame> {
     let mode = game_anchors::game_mode(ram);
-    if mode == 0x19 {
+    // The minigames (the slot machine's 640-wide mode) and the boot logo
+    // pass (`0x11`, its 640x480 interlaced display).
+    if mode == 0x19 || mode == super::LOGOS_MODE {
         Frame::from_vram_display_hires(vram, rect)
     } else if matches!(mode, 0x1A | 0x1B)
         && super::movie_run::RetailMovie::from_ram(ram).is_24bit(ram)

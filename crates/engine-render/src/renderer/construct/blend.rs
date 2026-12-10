@@ -14,65 +14,68 @@ use super::*;
 /// draws); GreaterEqual (reversed-Z LessEqual) so decal prims coplanar
 /// with already-drawn geometry aren't z-rejected.
 fn blend_pipeline(
-    device: &wgpu::Device,
+    pipes: &mut Pipes,
     view_format: wgpu::TextureFormat,
     label: &'static str,
     layout: &wgpu::PipelineLayout,
-    module: &wgpu::ShaderModule,
-    vertex_layout: &wgpu::VertexBufferLayout,
+    module: &Module,
+    vertex_layout: &wgpu::VertexBufferLayout<'static>,
     mode: u8,
-) -> wgpu::RenderPipeline {
+) -> Pipe {
     let entry = psx_blend::blend_entry(mode);
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(vertex_layout.clone())],
-            compilation_options: Default::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module,
-            entry_point: Some(entry),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: view_format,
-                blend: Some(psx_blend::blend_state(mode)),
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: Default::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(false),
-            depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+    let (layout, module, vertex_layout) = (layout.clone(), module.clone(), vertex_layout.clone());
+    pipes.defer(label, move |device, cache| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(vertex_layout.clone())],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some(entry),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: view_format,
+                    blend: Some(psx_blend::blend_state(mode)),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache,
+        })
     })
 }
 
 /// The four blend pipelines of one opaque pipeline, indexed by ABR mode and
 /// created in mode order.
 pub(super) fn blend_pipelines(
-    device: &wgpu::Device,
+    pipes: &mut Pipes,
     view_format: wgpu::TextureFormat,
     label: &'static str,
     layout: &wgpu::PipelineLayout,
-    module: &wgpu::ShaderModule,
-    vertex_layout: &wgpu::VertexBufferLayout,
-) -> [wgpu::RenderPipeline; 4] {
+    module: &Module,
+    vertex_layout: &wgpu::VertexBufferLayout<'static>,
+) -> [Pipe; 4] {
     std::array::from_fn(|m| {
         blend_pipeline(
-            device,
+            pipes,
             view_format,
             label,
             layout,

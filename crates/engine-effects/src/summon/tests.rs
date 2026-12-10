@@ -769,3 +769,35 @@ fn a_posed_part_flies_on_its_own_speed() {
     let s = &scene.parts[0].state;
     assert_eq!([s.world_x, s.world_y, s.world_z], [100 - 2 * 48, -256, 40]);
 }
+
+/// A part seated behind the frame's walk (Deadly Rain's splashes, seated from
+/// the draw tick) takes only the seater's run on its spawn frame: the walk's
+/// tick first reaches it a frame later, where a part seated ahead of the walk
+/// steps on the same frame.
+#[test]
+fn a_part_seated_behind_the_walk_waits_a_frame_for_its_first_tick() {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(&(-1i16).to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    // WAIT 1 ; SLOT_B_HOOK 2,0 ; WAIT 0x7F ; HALT
+    for w in [0x09u16, 1, 0x20, 2, 0, 0x09, 0x7F, 0x08] {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    let part = SummonPart {
+        record_off: 0,
+        model_sel: -1,
+        reserved: 0,
+        bytecode: 4..bytes.len(),
+    };
+    for after_walk in [false, true] {
+        let mut s = SummonScene::spawn_parts(std::slice::from_ref(&part), &bytes, 0, [0, 0, 0]);
+        s.parts[0].after_walk = after_walk;
+        let mut host = CallHost::default();
+        assert!(s.seat_run(&mut host).len() == 1);
+        s.tick(&mut host, 0x0400);
+        assert_eq!(host.calls.len(), usize::from(!after_walk), "{after_walk}");
+        assert!(!s.parts[0].after_walk, "the walk's tick clears the mark");
+        s.tick(&mut host, 0x0400);
+        assert_eq!(host.calls.len(), 1, "{after_walk}");
+    }
+}

@@ -41,6 +41,24 @@ pub const LOGO_WARNING: usize = 3;
 /// this space.
 pub const STAGE: (u32, u32) = (640, 480);
 
+/// How far below its packet coordinates the boot pass's picture lands on
+/// the display. `FUN_8001DAF8(0x400)` shows VRAM from row `0`
+/// (`SetDefDispEnv(env, 0, 0, 640, 480)`, `jal 0x8005731C` at `0x8001DC3C`
+/// and `0x8001DC54`) but draws from row `4` (`SetDefDrawEnv(env, 0, 4, 640,
+/// 476)`, `jal 0x8005724C` at `0x8001DC70` and `0x8001DC88`), so every
+/// packet of the 640x480 pass lands four rows lower on the screen than its
+/// coordinates, and the top four rows stay as the clear left them. The
+/// `publisher_logos` capture holds the SCEA pair in VRAM rows `202..=255`
+/// where its packets name `192..256`.
+pub const DRAW_OFFSET_Y: i32 = 4;
+
+/// A rect in the [`STAGE`]'s packet coordinates where the display shows it
+/// ([`DRAW_OFFSET_Y`]). The quads and the wash are authored in packet
+/// coordinates; a host draws them through this.
+pub const fn on_display(rect: (i32, i32, u32, u32)) -> (i32, i32, u32, u32) {
+    (rect.0, rect.1 + DRAW_OFFSET_Y, rect.2, rect.3)
+}
+
 /// One on-screen quad of one logo.
 ///
 /// `src` is a rect in the logo's own decoded-TIM pixel space (the `u/v`
@@ -341,6 +359,73 @@ pub fn build_atlas_from_init_pak(prot_0895_bytes: &[u8]) -> anyhow::Result<Logos
     })
 }
 
+/// The VRAM the boot pass draws its logos from: the four `init.pak` TIMs'
+/// CLUT and pixel blocks at the rects the mode-16 body writes ([`LOGO_VRAM`]),
+/// over the black [`READ_INIT_CLEAR`]. The
+/// PSX-mode boot stage samples it ([`LogoPacket`]); the clean stage keeps
+/// the decoded atlas ([`build_atlas_from_init_pak`]).
+pub fn build_vram_from_init_pak(prot_0895_bytes: &[u8]) -> anyhow::Result<psx_tim::Vram> {
+    let pak = legaia_ui_formats::init_pak::parse(prot_0895_bytes)?;
+    let mut vram = psx_tim::Vram::new();
+    for (i, logo) in pak.logos.iter().enumerate().take(LOGO_COUNT) {
+        let mut tim = psx_tim::parse(logo.bytes)?;
+        let at = LOGO_VRAM[i];
+        if let Some(c) = tim.clut.as_mut() {
+            (c.fb_x, c.fb_y) = at.clut;
+        }
+        (tim.image.fb_x, tim.image.fb_y) = at.pixels;
+        vram.upload_tim(&tim);
+    }
+    Ok(vram)
+}
+
+/// The `tpage` adder every drawn descriptor carries (`+0x13` = `1`, shifted
+/// `<< 5` at `0x801CFF1C`): blend-mode bits on an opaque packet.
+pub const LOGO_TPAGE_ADDER: u16 = 1 << 5;
+
+/// The vertex colour byte `FUN_801CFBB8` stores for a fade level: the
+/// descriptor's colour byte (`0xFF` in every record) times the level, over
+/// `0x100` (`0x801CFC4C..0x801CFDF8`). A full logo is `0x7F`, so the GPU's
+/// `texel * 0x7F >> 7` falls just under each texel.
+pub const fn vertex_level(level: u16) -> u8 {
+    ((0xFF * level as u32) >> 8) as u8
+}
+
+/// One logo quad as the `POLY_GT4` packet `FUN_801CFBB8` builds (GP0
+/// `0x3C`, opaque): corners in display coordinates ([`on_display`]), texel
+/// corners `(u, v)`, `(u + w, v)`, `(u, v + h)`, `(u + w, v + h)` off the
+/// descriptor's whole `w` / `h` (so the left SCEA quad maps 253 texels onto
+/// its 252 columns), the logo's `tpage` / `clut`, and one vertex colour on
+/// all four corners.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogoPacket {
+    pub xy: [(i16, i16); 4],
+    pub uv: [(u8, u8); 4],
+    pub tpage: u16,
+    pub clut: u16,
+    pub rgb: u8,
+}
+
+impl LogoPacket {
+    /// The packet for one [`LogoQuad`] of logo `logo` at fade level `level`.
+    pub fn of(logo: usize, q: &LogoQuad, level: u16) -> Self {
+        let (x, y, w, h) = on_display(q.dst);
+        let (x0, y0) = (x as i16, y as i16);
+        let (x1, y1) = ((x + w as i32) as i16, (y + h as i32) as i16);
+        let (u, v, sw, sh) = q.src;
+        let (u0, v0) = (u as u8, v as u8);
+        let (u1, v1) = ((u + sw) as u8, (v + sh) as u8);
+        let at = LOGO_VRAM[logo];
+        Self {
+            xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
+            uv: [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
+            tpage: at.tpage() + LOGO_TPAGE_ADDER,
+            clut: at.clut_word(),
+            rgb: vertex_level(level),
+        }
+    }
+}
+
 /// Where the mode-16 `READ INIT` body places one logo TIM in VRAM: it
 /// rewrites the TIM's CLUT block and pixel block destinations (the `+4` /
 /// `+6` halfwords of each) before the upload.
@@ -604,6 +689,17 @@ impl PublisherLogosSession {
         self.current_step().map_or(LOGO_COUNT, |s| s.logo)
     }
 
+    /// The current logo's quads as retail's packets ([`LogoPacket`]) at
+    /// this frame's level, for the PSX-mode boot stage.
+    pub fn current_packets(&self) -> Vec<LogoPacket> {
+        let logo = self.current_logo();
+        let level = self.retail_level();
+        self.current_quads()
+            .iter()
+            .map(|q| LogoPacket::of(logo, q, level))
+            .collect()
+    }
+
     /// The quads to draw for the current logo, in the [`STAGE`] space.
     pub fn current_quads(&self) -> &'static [LogoQuad] {
         match self.current_step() {
@@ -700,6 +796,25 @@ impl PublisherLogosSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The left SCEA quad maps the descriptor's 253 texels onto 252
+    /// columns, at the full level's `0x7F`, four rows down.
+    #[test]
+    fn the_scea_packets_are_retails() {
+        let p = LogoPacket::of(LOGO_SCEA, &LOGO_QUADS[LOGO_SCEA][0], LEVEL_FULL);
+        assert_eq!(p.xy, [(68, 196), (320, 196), (68, 260), (320, 260)]);
+        assert_eq!(p.uv, [(0, 0), (253, 0), (0, 64), (253, 64)]);
+        assert_eq!((p.tpage, p.clut, p.rgb), (0x2A, 0x7F14, 0x7F));
+        assert_eq!(vertex_level(0), 0);
+        assert_eq!(vertex_level(0x40), 0x3F);
+    }
+
+    /// The 640x480 environment draws four rows under the display's top.
+    #[test]
+    fn the_display_shows_a_packet_four_rows_down() {
+        assert_eq!(on_display((68, 192, 252, 64)), (68, 196, 252, 64));
+        assert_eq!(on_display(WASH_RECT).1, 0x18 + 4);
+    }
 
     #[test]
     fn plays_the_retail_order_scea_contrail_prokion() {

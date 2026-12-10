@@ -77,6 +77,21 @@ impl LegaiaRuntime {
         self.options_state.color_grade.label().to_string()
     }
 
+    /// The field ripple's band extents this frame (`World::field_ripple_rows`,
+    /// the native renderer's `set_field_ripple` twin): `x_a, x_b, x_c` for
+    /// each of the first 224 display rows, flat. Empty while it is not drawn,
+    /// and under the page's front end.
+    pub fn play_field_ripple_rows(&self) -> Vec<i16> {
+        if self.boot_front_end.is_some() {
+            return Vec::new();
+        }
+        self.scene_host
+            .host()
+            .and_then(|h| h.world.field_ripple_rows())
+            .map(|rows| rows.iter().flatten().copied().collect())
+            .unwrap_or_default()
+    }
+
     /// This frame's post-processing packet for the page's passes
     /// ([`PostFx::page_words`]): `[aa mode, RCAS sharpness, grade on, 0,
     /// tint.rgb, gamma, vibrance, saturation, s-curve, 0]`. Empty while every

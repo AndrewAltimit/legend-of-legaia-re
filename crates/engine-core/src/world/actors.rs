@@ -404,7 +404,10 @@ impl World {
     /// actor tick. The `4C 40` scale tweens land in the context's `+0x72`,
     /// the render scale both hosts draw the NPC at.
     pub(crate) fn tick_npc_heading_ramps(&mut self) {
-        let speed = self.move_vm.ramp_ratio.max(1);
+        let speed = self.ramp_pool_step();
+        if speed == 0 {
+            return;
+        }
         if self.npcs.face_ramps.active() != 0 {
             for w in self.npcs.face_ramps.tick(speed) {
                 if let Ok(slot) = u8::try_from(w.owner)
@@ -449,8 +452,35 @@ impl World {
         }
     }
 
+    /// The step retail's ramp scheduler `FUN_80036D80` takes this world
+    /// tick. It is a list-0 actor (its only reference is the tick word at
+    /// `0x800742F4`), so the actor walk `FUN_8002519C` runs it once a game
+    /// frame, and each visit subtracts `DAT_1F800393` from every slot's
+    /// countdown (`0x80036DE8`): the frame step on the vsync that opens a
+    /// game frame, nothing on the vsyncs between, one a tick while the
+    /// game-tick clock is down ([`legaia_engine_vm::frame_clock::FrameClock::script_frame_delta`]).
+    /// Every port of that one pool steps by it (the rumble words, the NPC and
+    /// player angle / scale / height tweens, the look angles, the object
+    /// tweens and tints, the floor-ladder rungs, the camera offsets, the
+    /// field ripple); a script's install takes no step on its own frame
+    /// (`RampScheduler::install_held`).
+    ///
+    /// REF: FUN_80036D80, FUN_8002519C
+    pub(crate) fn ramp_pool_step(&self) -> u8 {
+        self.clock.script_frame_delta().min(u16::from(u8::MAX)) as u8
+    }
+
     pub(crate) fn tick_player_scale_ramp(&mut self) {
-        let speed = self.move_vm.ramp_ratio.max(1);
+        // The pool's step; the op installs held
+        // (`RampScheduler::install_held`), as this runs after the scripts. A
+        // tick between two game frames releases the held installs: they
+        // step on the next frame's visit.
+        let speed = self.ramp_pool_step();
+        if speed == 0 {
+            self.locomotion.player_slot_ramps.release_held();
+            self.locomotion.player_scale_ramps.release_held();
+            return;
+        }
         if self.locomotion.player_slot_ramps.active() != 0 {
             use legaia_engine_motion_vm::ambient_motion::{RAMP_DEST_PITCH, RAMP_DEST_ROLL};
             let writes = self.locomotion.player_slot_ramps.tick(speed);
@@ -1077,6 +1107,13 @@ impl World {
     /// Returns the seated slot.
     pub fn spawn_actor_clone(&mut self, src_id: u8, modulation: u32, rate: i16) -> Option<usize> {
         let src = self.clone_source(src_id)?;
+        let clone_of = if src_id == 0xF8 {
+            crate::world::EasedMoveTarget::Player
+        } else {
+            let view = self.channel_view();
+            let ci = legaia_engine_field::field_channels::resolve_target(view, src_id)?;
+            crate::world::EasedMoveTarget::Placement(view[ci].placement_index as u8)
+        };
         let plan = legaia_engine_field::field_actor_clone::clone_plan(src, modulation, rate);
         let start = FIELD_SPAWN_START_SLOT as usize;
         let slot_idx = self
@@ -1112,6 +1149,7 @@ impl World {
         actor.modulation_rgb = Some(legaia_engine_field::field_actor_clone::modulation_rgb(
             plan.modulation,
         ));
+        actor.clone_of = Some(clone_of);
         self.actors[slot_idx] = actor;
         Some(slot_idx)
     }

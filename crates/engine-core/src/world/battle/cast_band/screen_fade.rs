@@ -60,6 +60,33 @@ impl World {
         self.casting.step_cast_hook_fades(n);
     }
 
+    /// Seat a fade a battle-pass caller spawned into [`ScreenFxState::fade`]
+    /// and step it on its spawn pass. The battle frame driver `FUN_80046A20`
+    /// heads actor list `0x8007C34C`, the spawner `FUN_80024E80` links its
+    /// actor at that list's tail, and the walk `FUN_8002519C` reaches it later
+    /// in the same pass, so a fade spawned from the battle SM or a cast
+    /// module's tick has run its first `DAT_1F800393` of ramp by the pass's
+    /// draw. The world tick steps its fades ahead of the battle tick, so the
+    /// step is taken here.
+    ///
+    /// [`ScreenFxState::fade`]: crate::world::ScreenFxState::fade
+    pub(crate) fn spawn_battle_pass_fade(
+        &mut self,
+        template: &legaia_engine_system::fade::FadeTemplate,
+        id: i16,
+    ) {
+        legaia_engine_system::fade::spawn_fade(&mut self.presentation.fade, template, id);
+        let pass = self.battle.anim_pass_vsyncs;
+        self.presentation.fade_spawn_step = pass;
+        if pass > 0
+            && let Some(fade) = &mut self.presentation.fade
+            && !fade.step_vsyncs(pass)
+            && !fade.holds_at_end()
+        {
+            self.presentation.fade = None;
+        }
+    }
+
     /// Step the stage loader's entry fade-in `vsyncs` on, dropping it when
     /// its ramp and one-frame hold have run (hold `1`).
     pub(crate) fn step_battle_entry_fade(&mut self, vsyncs: u8) {
@@ -109,6 +136,29 @@ fn fade_draw(f: &legaia_engine_system::fade::FadeState) -> Option<(u32, u8, u32)
 #[cfg(test)]
 mod tests {
     use crate::world::World;
+
+    /// A fade the battle pass spawns has run that pass's step by its first
+    /// draw: Fatal Decision's landing flash (`0x20` vsyncs, white to black),
+    /// spawned on a one-vsync pass, draws `0xFF - 0x3FC0 / 0x20 >> 6` and
+    /// then three steps a pass, as retail's table words read (`0x4F` seven
+    /// passes on).
+    #[test]
+    fn a_battle_pass_fade_steps_on_its_spawn_pass() {
+        let mut w = World::new();
+        let t = legaia_engine_system::fade::FadeTemplate {
+            kind: 1,
+            duration: 0x20,
+            start_rgb: [0xFF; 3],
+            end_rgb: [0; 3],
+            mode: [0, 0, 1],
+        };
+        w.battle.anim_pass_vsyncs = 1;
+        w.spawn_battle_pass_fade(&t, 1);
+        assert_eq!(w.presentation.fade_spawn_step, 1);
+        assert_eq!(w.screen_fade_draw().map(|d| d.0), Some(0x00F7_F7F7));
+        w.lead_screen_fades(3 * 7);
+        assert_eq!(w.screen_fade_draw().map(|d| d.0), Some(0x004F_4F4F));
+    }
 
     /// A fade a part's stager call spawned joins the fades on the next pass
     /// and first draws one step down its ramp (PROT 0963's stager arm 2).

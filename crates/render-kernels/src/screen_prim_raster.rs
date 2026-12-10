@@ -137,6 +137,32 @@ pub fn rasterize_onto_15bpp(
     }
 }
 
+/// [`rasterize_rgba`] for primitives authored in a display of their own
+/// size, `w x h` (the boot logo pass's 640x480): one display pixel a
+/// surface pixel. An opaque Gouraud textured quad is walked as the
+/// PCSX-Redux capture rule walks it ([`pcsx_gouraud_textured_quad`]): its
+/// spans, its fixed-point gradients and the 8-bit modulate `(t5 * c8) >> 4`
+/// through that emulator's ordered dither down to 5 bits - the native
+/// screen-prim shader's `z = 3` path - so the page's logo stage reads as the
+/// window's.
+pub fn rasterize_rgba_native(prims: &[ScreenPrim], vram: &[u16], w: u32, h: u32) -> Vec<u8> {
+    let (wu, hu) = (w as usize, h as usize);
+    let mut px = vec![[0.0f32; 3]; wu * hu];
+    let mut covered = vec![false; wu * hu];
+    raster_into_scaled(prims, vram, wu, hu, (1.0, 1.0, true), &mut px, &mut covered);
+    // Each channel is a 5-bit framebuffer value, read back as a display
+    // reads it: `(c5 << 3) | (c5 >> 2)`.
+    let mut out = Vec::with_capacity(wu * hu * 4);
+    for p in &px {
+        out.extend(p.map(|v| {
+            let c5 = (v * 31.0).round().clamp(0.0, 31.0) as u8;
+            (c5 << 3) | (c5 >> 2)
+        }));
+        out.push(0xFF);
+    }
+    out
+}
+
 fn rasterize(prims: &[ScreenPrim], vram: &[u16], w: u32, h: u32, overlay: bool) -> Vec<u8> {
     let (w, h) = (w as usize, h as usize);
     let mut px = vec![[0.0f32; 3]; w * h];
@@ -150,6 +176,184 @@ fn rasterize(prims: &[ScreenPrim], vram: &[u16], w: u32, h: u32, overlay: bool) 
     out
 }
 
+/// An opaque Gouraud textured quad as PCSX-Redux's software GPU draws it at
+/// one display pixel a surface pixel - the CPU twin of the native
+/// screen-primitive shader under the capture rule (`gpu_fragment` with
+/// `z = 3`, `PSX_INTERP_WGSL`). A row covers what that emulator's span covers,
+/// the console's test at the point `(x + 1 - 1/256, y)` with the top-left
+/// rule (`psx_native_centre_rule`); the half the point falls in
+/// (`prim_tri_at`) carries the texel and the colour, each stepped down its
+/// left edge in 16.16 and across the row by the half's one gradient
+/// (`pcsx_interp`); the texel is modulated `(t5 * c8) >> 4` and dithered to
+/// 5 bits.
+fn pcsx_gouraud_textured_quad(
+    q: &crate::screen_prim::ScreenQuad,
+    vram: &[u16],
+    w: usize,
+    h: usize,
+    px: &mut [[f32; 3]],
+    covered: &mut [bool],
+) {
+    let xs: [i32; 4] = core::array::from_fn(|k| i32::from(q.xy[k].0));
+    let ys: [i32; 4] = core::array::from_fn(|k| i32::from(q.xy[k].1));
+    let cs = q.gouraud.unwrap_or([q.color; 4]);
+    let chan = |sh: u32| -> [i32; 4] { core::array::from_fn(|k| ((cs[k] >> sh) & 0xFF) as i32) };
+    let (rs, gs, bs) = (chan(16), chan(8), chan(0));
+    let us: [i32; 4] = core::array::from_fn(|k| i32::from(q.uv[k].0));
+    let vs: [i32; 4] = core::array::from_fn(|k| i32::from(q.uv[k].1));
+    let tris = [[0usize, 1, 2], [1, 2, 3]];
+    let pick = |v: &[i32; 4], t: [usize; 3]| [v[t[0]], v[t[1]], v[t[2]]];
+    let (x0, x1) = (
+        *xs.iter().min().unwrap_or(&0),
+        *xs.iter().max().unwrap_or(&0),
+    );
+    let (y0, y1) = (
+        *ys.iter().min().unwrap_or(&0),
+        *ys.iter().max().unwrap_or(&0),
+    );
+    const EPS: f64 = 1.0 / 256.0;
+    for y in y0.max(0)..y1.min(h as i32) {
+        for x in x0.max(0)..x1.min(w as i32) {
+            let host = (f64::from(x) + 1.0 - EPS, f64::from(y));
+            if !tris
+                .iter()
+                .any(|&t| tri_covers_top_left(pick(&xs, t), pick(&ys, t), host))
+            {
+                continue;
+            }
+            let t = tris[usize::from(second_half_at(&xs, &ys, host))];
+            let (tx, ty) = (pick(&xs, t), pick(&ys, t));
+            let at = |v: &[i32; 4]| pcsx_interp(tx, ty, pick(v, t), (x, y));
+            let word = fetch(
+                vram,
+                (at(&us) & 255) as f32,
+                (at(&vs) & 255) as f32,
+                q.clut,
+                q.tpage,
+            );
+            if word == 0 {
+                continue;
+            }
+            let d = PCSX_DITHER[((y & 3) * 4 + (x & 3)) as usize];
+            let c8 = [at(&rs), at(&gs), at(&bs)].map(|c| c.clamp(0, 255) as u32);
+            let t5 = [word & 31, (word >> 5) & 31, (word >> 10) & 31];
+            let i = y as usize * w + x as usize;
+            px[i] = core::array::from_fn(|k| {
+                let m8 = ((u32::from(t5[k]) * c8[k]) >> 4).min(494);
+                ((m8 + d) >> 3).min(31) as f32 / 31.0
+            });
+            covered[i] = true;
+        }
+    }
+}
+
+/// Whether `p` lies in the triangle under the top-left rule.
+fn tri_covers_top_left(tx: [i32; 3], ty: [i32; 3], p: (f64, f64)) -> bool {
+    let v: [(f64, f64); 3] = core::array::from_fn(|k| (f64::from(tx[k]), f64::from(ty[k])));
+    let area = (v[1].0 - v[0].0) * (v[2].1 - v[0].1) - (v[2].0 - v[0].0) * (v[1].1 - v[0].1);
+    if area == 0.0 {
+        return false;
+    }
+    (0..3).all(|k| {
+        let (a, b, c) = (v[k], v[(k + 1) % 3], v[(k + 2) % 3]);
+        let e = |q: (f64, f64)| (b.0 - a.0) * (q.1 - a.1) - (b.1 - a.1) * (q.0 - a.0);
+        let (here, inner) = (e(p), e(c));
+        if here * inner > 0.0 {
+            return true;
+        }
+        if here != 0.0 {
+            return false;
+        }
+        // On the edge: a top edge (the interior below it) or a left one
+        // (the interior right of it) draws it.
+        if a.1 == b.1 {
+            c.1 > a.1
+        } else {
+            let edge_x = a.0 + (b.0 - a.0) * (c.1 - a.1) / (b.1 - a.1);
+            c.0 > edge_x
+        }
+    })
+}
+
+/// `prim_tri_at`: whether `host` falls in a quad's second half `(v1, v2,
+/// v3)` - on the other side of the shared edge from `v0`, or the first half
+/// has no area.
+fn second_half_at(xs: &[i32; 4], ys: &[i32; 4], host: (f64, f64)) -> bool {
+    let f = |k: usize| (f64::from(xs[k]), f64::from(ys[k]));
+    let (v0, v1, v2, v3) = (f(0), f(1), f(2), f(3));
+    let e = (v2.0 - v1.0, v2.1 - v1.1);
+    let cross = |q: (f64, f64)| e.0 * (q.1 - v1.1) - e.1 * (q.0 - v1.0);
+    let (here, apex, far) = (cross(host), cross(v0), cross(v3));
+    here * apex < 0.0 || (apex == 0.0 && far != 0.0)
+}
+
+/// `(n << 10) / d` truncated toward zero, the numerator past 32 bits
+/// (`shl10_div`).
+fn shl10_div(n: i32, d: i32) -> i32 {
+    let q = n.wrapping_div(d);
+    let r = n.wrapping_rem(d).wrapping_mul(32);
+    let s = r.wrapping_rem(d).wrapping_mul(32);
+    q.wrapping_mul(1024)
+        .wrapping_add(r.wrapping_div(d).wrapping_mul(32))
+        .wrapping_add(s.wrapping_div(d))
+}
+
+/// PCSX-Redux's software GPU's value of a varying at pixel `p` of a
+/// triangle (`pcsx_interp` in the native shaders, `src/gpu/soft/soft.cc`'s
+/// `setupSections*3` and row loops): the left edge carries it down the rows
+/// in 16.16, and each row steps it by the triangle's one `x` gradient from
+/// the pixel `left >> 16`.
+fn pcsx_interp(tx: [i32; 3], ty: [i32; 3], a: [i32; 3], p: (i32, i32)) -> i32 {
+    let mut v = [
+        (tx[0], ty[0], a[0]),
+        (tx[1], ty[1], a[1]),
+        (tx[2], ty[2], a[2]),
+    ];
+    if v[0].1 > v[1].1 {
+        v.swap(0, 1);
+    }
+    if v[0].1 > v[2].1 {
+        v.swap(0, 2);
+    }
+    if v[1].1 > v[2].1 {
+        v.swap(1, 2);
+    }
+    let height = v[2].1 - v[0].1;
+    if height == 0 {
+        return a[0];
+    }
+    let temp = ((v[1].1 - v[0].1) << 16).wrapping_div(height);
+    let mut longest = temp
+        .wrapping_mul(v[2].0 - v[0].0)
+        .wrapping_add((v[0].0 - v[1].0) << 16);
+    let (mut top, mut bottom) = (v[0], v[2]);
+    if longest < 0 {
+        longest = longest.min(-0x1000);
+    } else {
+        longest = longest.max(0x1000);
+        if p.1 < v[1].1 {
+            bottom = v[1];
+        } else {
+            top = v[1];
+        }
+    }
+    let hh = (bottom.1 - top.1).max(1);
+    let row = p.1 - top.1;
+    let left = (top.0 << 16).wrapping_add((((bottom.0 - top.0) << 16) / hh).wrapping_mul(row));
+    let start = (top.2 << 16).wrapping_add((((bottom.2 - top.2) << 16) / hh).wrapping_mul(row));
+    let step = shl10_div(
+        temp.wrapping_mul((v[2].2 - v[0].2) << 6)
+            .wrapping_add((v[0].2 - v[1].2) << 22),
+        longest,
+    );
+    let column = p.0 - (left >> 16);
+    start.wrapping_add(step.wrapping_mul(column)) >> 16
+}
+
+/// PCSX-Redux's ordered-dither offsets by `(y & 3) * 4 + (x & 3)`
+/// (`psx_pcsx_dither_offset` in the native shaders).
+const PCSX_DITHER: [u32; 16] = [0, 7, 1, 6, 5, 2, 4, 3, 6, 1, 7, 0, 3, 4, 2, 5];
+
 fn raster_into(
     prims: &[ScreenPrim],
     vram: &[u16],
@@ -158,9 +362,34 @@ fn raster_into(
     px: &mut [[f32; 3]],
     covered: &mut [bool],
 ) {
-    let sx = w as f32 / PSX_DISPLAY_W as f32;
-    let sy = h as f32 / PSX_DISPLAY_H as f32;
+    let scale = (
+        w as f32 / PSX_DISPLAY_W as f32,
+        h as f32 / PSX_DISPLAY_H as f32,
+        false,
+    );
+    raster_into_scaled(prims, vram, w, h, scale, px, covered);
+}
+
+fn raster_into_scaled(
+    prims: &[ScreenPrim],
+    vram: &[u16],
+    w: usize,
+    h: usize,
+    (sx, sy, pcsx_dither): (f32, f32, bool),
+    px: &mut [[f32; 3]],
+    covered: &mut [bool],
+) {
     for i in order_primitives(prims) {
+        if pcsx_dither
+            && (sx, sy) == (1.0, 1.0)
+            && let ScreenPrim::Textured(q) = &prims[i]
+            && q.gouraud.is_some()
+            && !q.semi_transparent
+        {
+            pcsx_gouraud_textured_quad(q, vram, w, h, px, covered);
+            continue;
+        }
+        let shaded = matches!(&prims[i], ScreenPrim::Textured(q) if q.gouraud.is_some());
         let (corners, textured, cba, tsb, semi, abr) = match &prims[i] {
             ScreenPrim::Textured(q) => {
                 let col = |c: u32| {
@@ -244,9 +473,15 @@ fn raster_into(
                         }
                         blends = semi && word & 0x8000 != 0;
                         let t5 = [word & 31, (word >> 5) & 31, (word >> 10) & 31];
+                        let d = PCSX_DITHER[(y & 3) * 4 + (x & 3)];
                         core::array::from_fn(|k| {
                             let c8 = col[k].round().clamp(0.0, 255.0) as u8;
-                            psx_texture_blend(t5[k] as u8, c8) as f32 / 31.0
+                            if pcsx_dither && shaded && !blends {
+                                let m8 = ((u32::from(t5[k]) * u32::from(c8)) >> 4).min(494);
+                                ((m8 + d) >> 3).min(31) as f32 / 31.0
+                            } else {
+                                psx_texture_blend(t5[k] as u8, c8) as f32 / 31.0
+                            }
                         })
                     } else {
                         col.map(|v| (v / 255.0).clamp(0.0, 1.0))
@@ -429,5 +664,30 @@ mod tests {
         assert_eq!(&img[0..3], &[red, 0, 0], "STP-clear texel draws opaque");
         assert_eq!(img[4], red, "STP-set texel adds its red");
         assert!(img[6] > 200, "and keeps the blue under it");
+    }
+
+    /// The native-size raster writes an opaque Gouraud texel through the
+    /// PCSX-Redux dither: `t5 = 31` under `0x7E` lands on 30 or 31 by the
+    /// pixel's offset, and reads back as the display's 5-bit expansion.
+    #[test]
+    fn a_native_stage_gouraud_texel_takes_the_pcsx_dither() {
+        let mut vram = vec![0u16; VRAM_W * VRAM_H];
+        vram[..4].fill(0x7FFF);
+        let c = 0x007E_7E7E;
+        let q = ScreenPrim::Textured(ScreenQuad {
+            xy: [(0, 0), (4, 0), (0, 1), (4, 1)],
+            uv: [(0, 0), (4, 0), (0, 1), (4, 1)],
+            clut: 0,
+            tpage: 2 << 7,
+            color: c,
+            gouraud: Some([c; 4]),
+            semi_transparent: false,
+            ot_index: 0,
+            depth: None,
+        });
+        let img = rasterize_rgba_native(&[q], &vram, 8, 4);
+        // m8 = (31 * 0x7E) >> 4 = 244; offsets 0, 7, 1, 6 on row 0.
+        let row: Vec<u8> = (0..4).map(|x| img[x * 4]).collect();
+        assert_eq!(row, [247, 255, 247, 255]);
     }
 }

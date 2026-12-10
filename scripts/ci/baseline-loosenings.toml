@@ -2909,7 +2909,31 @@ changes = [
 
 [[loosening]]
 file = "scripts/ci/film-strict-baseline.json"
-reason = "A split Gouraud-textured quad now paints a pixel from the half PCSX-Redux's walk gives it (f7e7d92a0). On this film the engine frame shown for retail vsyncs 385 to 391 gains one pixel off at (138, 79): the texel lookup steps a position off from retail's second half. The film's exact score holds and nearly every other frame rises. Taking the texel lookup back to the exact edge restores the frame but gives back 5,852 identical pixels across 624 stills, and carrying each half's own corner UVs loses whole triangles on folded battle quads."
+reason = "A split Gouraud-textured quad now paints a pixel from the half PCSX-Redux's walk gives it (f7e7d92a0). On this film the engine frame shown for retail vsyncs 385 to 391 gains one pixel off at (138, 79): the texel lookup steps a position off from retail's second half. The film's exact score holds and nearly every other frame rises. Taking the texel lookup back to the exact edge restores the frame but gives back 5,852 identical pixels across 624 stills. The pixel is coverage, not a texel rule: under PCSX-Redux's walk (quad-probe) no Lip Kid primitive of the port's census fills (138, 79), and the port paints it only through the folded quad whose corners 1 and 3 coincide. Carrying each split half's own corner UVs, which quad-probe confirms texel for texel on unfolded opaque quads, gets it back only on that folded quad, and the same rule on folded quads elsewhere costs a retockin_evil_shadow_fatal_decision frame."
 changes = [
   ["map02_lip_kid_kiss_of_death/identical", 120, 117],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The battle span law's frame-end term is read off retail's own step-2 spans (126c1bced, FRAME_END_HBLANKS 20 -> 6): over 924 PCSX-Redux battle frames near the step edge it reads 903 spans right where 20 read 693. The steal's core window now runs on the same frame steps as its frames-step render (cast_core_steps_corr, already .8967), and its correlation and level fall by .0073 and .09 dB; the whole cast's correlation rises from .7241 to .7778."
+changes = [
+  ["states/player_steal_skeleton_pre/cast_core_corr", 0.904, 0.8967],
+  ["states/player_steal_skeleton_pre/cast_core_level", -0.0069, -0.0962],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The battle span law's frame-end term is read off retail's own step-2 spans (126c1bced, FRAME_END_HBLANKS 20 -> 6): over 924 PCSX-Redux battle frames near the step edge it reads 903 spans right where 20 read 693. Gaza's results hold now runs 255 vsyncs against the cached recording's 256. The two retail recordings of this battle end disagree by the same vsync: a fresh PCSX-Redux recording (captures/film-retail/_w75-s2b/gaza2-cd) holds the results for 255, which the port matches."
+changes = [
+  ["films/gaza2_s81_kill/states/results_hold/gap", 0, 1],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The battle span law's frame-end term is read off retail's own step-2 spans (126c1bced, FRAME_END_HBLANKS 20 -> 6), so frames of 504..516 hblanks span two vsyncs and the battle run's fixed 900 page frames cover more game frames: the retail picture averages a draw-heavier stretch of the round (20274 -> 20400 draws), the enhanced one a lighter one (36229 -> 36140). No drawing code changes; the cast, town and world-map rows hold. The bundles carry the Gouraud line walk under both rules (0b1269daf, Deadly Rain and the fishing lines), the play page's 640x480 PSX logo stage and its PCSX-Redux quad walk (a35e9985b, b3aa9788d) and the field ripple's retail frame order (3287b3525), about 9 KB on the play bundle; the other 20 KB is earlier growth the baseline never took up (c9e3b81b2 builds 5662440)."
+changes = [
+  ["counts/browser/battle/retail/gl_draws_per_frame", 22.53, 22.67],
+  ["counts/bundle/gzip_bytes", 7804259, 7831619],
+  ["counts/bundle/play_gzip_bytes", 5642265, 5671590],
 ]

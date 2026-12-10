@@ -584,6 +584,9 @@ fn cell_fx_and_fog_seeds_round_trip_through_their_env_forms() {
     assert_eq!(scroll_fires_within(2, 2, 3, 2), 2);
     assert_eq!(scroll_fires_within(8, 4, 2, 2), 0);
     assert_eq!(scroll_fires_within(8, 6, 2, 2), 1);
+    // A cast film's seed goes back to the drawn table, one frame: Cort's
+    // dome scroller (period 2, step 3) takes back one fire, not two.
+    assert_eq!(scroll_fires_within(2, 2, 3, 1), 1);
     // Rotating right/down undoes the scroller's left/up rotation.
     let t: Vec<u16> = (0..6).collect(); // 3 wide, 2 high
     assert_eq!(unrotate_rect(&t, 3, 2, 1, 1), vec![5, 3, 4, 2, 0, 1]);
@@ -1298,4 +1301,63 @@ fn the_pixel_ratchet_sees_what_the_block_score_cannot() {
     let mut patched = pixel_still("p", 0.5);
     patched.resident_patch = Some("party swap".into());
     assert!(Baseline::from_reports(&[patched]).pixels.is_empty());
+}
+
+/// A scroller part back on the pool's free stack seeds its rect with the
+/// state's texels; one off the texture pages, or a live part's, does not.
+#[test]
+fn a_retired_scroller_seeds_its_rect_from_the_state() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let put32 = |ram: &mut Vec<u8>, a: u32, v: u32| {
+        let o = (a - 0x8000_0000) as usize;
+        ram[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    };
+    let put16 = |ram: &mut Vec<u8>, a: u32, v: u16| {
+        let o = (a - 0x8000_0000) as usize;
+        ram[o..o + 2].copy_from_slice(&v.to_le_bytes());
+    };
+    // Two free slots: a retired scroller over (504, 112, 8, 8) and one whose
+    // stale words name the display buffer.
+    put32(&mut ram, 0x8007_C348, 1);
+    for (i, (n, rect)) in [
+        (0x8008_1000u32, [504u16, 112, 8, 8]),
+        (0x8008_2000, [0, 2, 65, 8]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        put32(&mut ram, 0x8007_C348 + 0x28 + 4 * i as u32, n);
+        put32(&mut ram, n + 0x0C, 0x8002_1DF4);
+        for (k, v) in rect.into_iter().enumerate() {
+            put16(&mut ram, n + 0xD0 + 2 * k as u32, v);
+        }
+    }
+    let mut vram = vec![0u8; 1024 * 512 * 2];
+    let o = (112 * 1024 + 504) * 2;
+    vram[o..o + 2].copy_from_slice(&0x1234u16.to_le_bytes());
+    let rects = retail_retired_scroll_rects(&ram, &vram);
+    assert_eq!(rects.len(), 1);
+    assert_eq!(rects[0].0, (504, 112, 8, 8));
+    assert_eq!(rects[0].1[0], 0x1234);
+}
+
+/// The boot logos' PSX accuracy frame is on its own 640x480 display and the
+/// other modes' on the 320x224 stage: the smoke tier resamples rather than
+/// reading the pair as missing, and still reads a black frame as broken.
+#[test]
+fn smoke_frames_on_other_displays_are_resampled() {
+    let (aw, ah, fw, fh) = (16usize, 12usize, 8usize, 5usize);
+    let grey = |v: u8, n: usize| [v, v, v, 255].repeat(n);
+    let same =
+        SmokeFrame::measure_sized(&grey(90, aw * ah), (aw, ah), &grey(90, fw * fh), (fw, fh))
+            .unwrap();
+    assert_eq!(same.luma_shift, 0.0);
+    assert!(same.broken().is_none());
+    let black =
+        SmokeFrame::measure_sized(&grey(120, aw * ah), (aw, ah), &grey(0, fw * fh), (fw, fh))
+            .unwrap();
+    assert!(black.broken().is_some(), "{black:?}");
+    assert!(
+        SmokeFrame::measure_sized(&grey(0, 3), (aw, ah), &grey(0, fw * fh), (fw, fh)).is_none()
+    );
 }

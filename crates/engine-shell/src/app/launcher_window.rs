@@ -256,7 +256,9 @@ pub(crate) fn run_after(
         None => Ok(LauncherSettings::default()),
     };
     let settings = loaded.as_ref().cloned().unwrap_or_default();
+    legaia_engine_render::profile::startup("launcher: settings read");
     let decision = launcher::decide(loaded, launcher::validate_disc);
+    legaia_engine_render::profile::startup("launcher: disc checked");
     enter_data_dir();
     if let LaunchDecision::Play(info) = &decision
         && opened.is_none()
@@ -275,6 +277,7 @@ pub(crate) fn run_after(
         }
     };
     let mut app = LauncherApp::new(disc, problem, settings, settings_file);
+    legaia_engine_render::profile::startup("launcher: state built");
     app.opened = opened;
     if crate::platform::get().is_some() {
         app.adopt_last_run(failure);
@@ -472,6 +475,8 @@ const KEY: Role = legaia_app_theme::chrome::KEY;
 /// Virtual stage the screen is laid out on; scaled up by an integer factor
 /// (2x in the 960x720 window, 4x on a 2x HiDPI display) and centred.
 const STAGE_W: i32 = 480;
+/// The launcher's last frame once Play is pressed on a mobile screen.
+const STARTING: &str = "Starting the game...";
 const STAGE_H: i32 = 360;
 /// How many stage rows the header band may give up so a window a little
 /// short of a whole step keeps it ([`header_squeeze`]). A 960x720 window
@@ -888,6 +893,10 @@ struct LauncherApp {
     mobile: mobile::MobileState,
     /// A frame reached the window since it opened (logged once).
     drawn: bool,
+    /// Play was pressed: the window's last frame says the game is starting,
+    /// and stays up until the game draws its own (a mobile screen keeps the
+    /// launcher's surface for the game).
+    starting: bool,
 }
 
 impl LauncherApp {
@@ -972,20 +981,26 @@ impl LauncherApp {
             // A scripted capture does not look (its screenshot must not
             // depend on GitHub) unless it is told which release to look as
             // ([`legaia_updater::AS_VERSION_ENV`]), to picture the button.
-            // An APK is updated by installing the next one: the device page
-            // links the download page instead.
-            updater: if crate::platform::get().is_some()
-                || std::env::var_os(SCREENSHOT_ENV).is_some()
-                    && std::env::var_os(legaia_updater::AS_VERSION_ENV).is_none()
-            {
-                legaia_updater::Checker::off()
-            } else {
-                legaia_updater::Checker::start()
+            // A platform host (the Android app) updates through its own
+            // installer, when it offers one.
+            updater: match crate::platform::get() {
+                Some(p) => p
+                    .update_host()
+                    .map_or_else(legaia_updater::Checker::off, |h| {
+                        legaia_updater::Checker::start_on(h)
+                    }),
+                None if std::env::var_os(SCREENSHOT_ENV).is_some()
+                    && std::env::var_os(legaia_updater::AS_VERSION_ENV).is_none() =>
+                {
+                    legaia_updater::Checker::off()
+                }
+                None => legaia_updater::Checker::start(),
             },
             update_busy: false,
             touch: Default::default(),
             mobile: Default::default(),
             drawn: false,
+            starting: false,
             pad: None,
             nav_repeat: NavRepeat::default(),
         };
@@ -2151,7 +2166,12 @@ impl LauncherApp {
     }
 
     fn open_window(&mut self, evl: &ActiveEventLoop) {
-        let mut setup = legaia_engine_render::window::WindowSetup::default();
+        // The launcher draws text: its few pipelines are built by their
+        // first draw, not the game's whole set ahead.
+        let mut setup = legaia_engine_render::window::WindowSetup {
+            warm_pipelines: false,
+            ..Default::default()
+        };
         // Where the window last closed, when that is still on a monitor; a
         // screenshot run opens where the desktop puts it.
         if self.screenshot.is_none() {
@@ -2164,9 +2184,11 @@ impl LauncherApp {
         {
             setup.logical_size = (w, h);
         }
+        legaia_engine_render::profile::startup("launcher: window opening");
         if !self.win.open_with(evl, TITLE, setup) {
             return;
         }
+        legaia_engine_render::profile::startup("launcher: window + renderer");
         if let Some(w) = self.win.window.as_deref() {
             w.set_min_inner_size(Some(winit::dpi::LogicalSize::new(
                 STAGE_W as f64,
@@ -2176,11 +2198,14 @@ impl LauncherApp {
         self.resolve_theme();
         self.atlas = None;
         self.upload_font();
+        legaia_engine_render::profile::startup("launcher: font atlas");
         self.opened_at = Instant::now();
         self.refresh_saves();
+        legaia_engine_render::profile::startup("launcher: saves listed");
         if self.pad.is_none() && self.screenshot.is_none() {
             self.pad = crate::window::GamepadHost::open();
         }
+        legaia_engine_render::profile::startup("launcher: controllers");
         if let Some(pad) = &mut self.pad {
             // A button still held from the game (the Start that quit it)
             // re-enters as a fresh press only after it is let go.
@@ -2561,16 +2586,25 @@ impl LauncherApp {
         self.update_busy = busy;
         if let legaia_updater::State::Installed(v) = self.updater.state() {
             self.updater = legaia_updater::Checker::off();
-            match legaia_updater::relaunch() {
-                Ok(()) => {
-                    self.remember_placement();
-                    evl.exit();
-                }
-                Err(e) => {
-                    self.status = Some(vec![(
-                        format!("Updated to {v}. Close the launcher and open it again ({e})."),
-                        GOOD,
-                    )])
+            // The system's installer replaced the app; it restarts by being
+            // opened again (Android usually ends the process first).
+            if crate::platform::get().is_some() {
+                self.status = Some(vec![(
+                    format!("Updated to {v}. Close the app and open it again."),
+                    GOOD,
+                )]);
+            } else {
+                match legaia_updater::relaunch() {
+                    Ok(()) => {
+                        self.remember_placement();
+                        evl.exit();
+                    }
+                    Err(e) => {
+                        self.status = Some(vec![(
+                            format!("Updated to {v}. Close the launcher and open it again ({e})."),
+                            GOOD,
+                        )])
+                    }
                 }
             }
         }
@@ -4529,6 +4563,12 @@ impl LauncherApp {
                     u.version
                 ),
                 _ => match self.updater.available() {
+                    Some(u) if crate::platform::get().is_some() => format!(
+                        "Version {} is out (this is {}). Tap to install it: Android asks first, \
+                         then replaces the app. Saves and the disc are kept.",
+                        u.version,
+                        legaia_release_version::VERSION
+                    ),
                     Some(u) => format!(
                         "Version {} is out (this is {}). Enter or click installs it and reopens \
                          the launcher. Settings, keys and saves are kept.",
@@ -4610,7 +4650,14 @@ impl LauncherApp {
         let stage = self.stage();
         let mut canvas = self.canvas(stage);
         let mut hits = Vec::new();
-        self.layout(&mut canvas, &mut hits);
+        if self.starting {
+            canvas.fill_surface(BODY);
+            let k = 2;
+            let x = (STAGE_W - canvas.width(STARTING) * k) / 2;
+            canvas.text_scaled(x, STAGE_H / 2 - 12, STARTING, GOLD, k);
+        } else {
+            self.layout(&mut canvas, &mut hits);
+        }
         let draws = canvas.draws;
         let Some(r) = self.win.renderer() else {
             return;
@@ -4638,6 +4685,7 @@ impl LauncherApp {
             log::error!("launcher render: {e:#}");
         } else if !self.drawn {
             self.drawn = true;
+            legaia_engine_render::profile::startup("launcher: first frame");
             log::info!("launcher: first frame drawn");
         }
     }
@@ -4674,6 +4722,18 @@ impl LauncherApp {
         hits.into_iter()
             .find(|(_, r)| r.contains(x, y))
             .map(|(i, _)| i)
+    }
+
+    /// The surface point at the centre of `item`'s button, `None` while it
+    /// is not on the screen: what a test taps to press it, whatever the
+    /// screen's shape puts it ([`mobile`]'s state line).
+    fn item_centre(&self, item: Item) -> Option<(i32, i32)> {
+        let st = self.stage();
+        let mut canvas = self.canvas(st);
+        let mut hits = Vec::new();
+        self.layout(&mut canvas, &mut hits);
+        let (_, r) = hits.into_iter().find(|(i, _)| *i == item)?;
+        Some(st.surface_point((r.x + r.w / 2, r.y + r.h / 2)))
     }
 }
 
@@ -5084,6 +5144,15 @@ impl Stage {
         (
             ((x - self.origin.0) * self.den).div_euclid(self.scale),
             ((y - self.origin.1) * self.den).div_euclid(self.scale),
+        )
+    }
+
+    /// The surface point over stage point `(x, y)`: [`Self::stage_point`]
+    /// the other way.
+    fn surface_point(&self, (x, y): (i32, i32)) -> (i32, i32) {
+        (
+            self.origin.0 + (x * self.scale).div_euclid(self.den),
+            self.origin.1 + (y * self.scale).div_euclid(self.den),
         )
     }
 
@@ -7118,6 +7187,8 @@ mod tests {
              reopens the launcher. Settings, keys and saves are kept.",
             "The update to 10.100.10 failed: could not run curl: The request is not \
              supported. (os error 50) Nothing was changed. Enter or click tries again.",
+            "Version 10.100.10 is out (this is 10.100.9). Tap to install it: Android asks \
+             first, then replaces the app. Saves and the disc are kept.",
         ];
         let stages = [
             BASE_STAGE,

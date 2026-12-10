@@ -113,9 +113,37 @@ now names the recording's first row's action state
 (`LEGAIA_SEAT_VRAM_RECTS_UNTIL_STATE`), and the seed lands once on the engine's first pass
 in that state, ahead of its rolls (`AmbientFxState::vram_rect_seed_until_state`):
 `chitei2_cort_pre_mystic_circle__B7` `.908` to `.981`, `chitei2_cort_pre_guilty_cross__37`
-`.904` to `.945`, Evil Seru Magic `.955` to `.974` (arms 1 and 2 `.79` to `.99`). A rotation
-sweep of the released seed peaks two rows further on (arms 1 and 2 at `1.000`), which the
-scroller's period countdown (`+0xC6`, not in the seed) may carry. A harness seat.
+`.904` to `.945`, Evil Seru Magic `.955` to `.974` (arms 1 and 2 `.79` to `.99`). A harness
+seat.
+
+The seed's texels go back one frame from the state's VRAM, not two. A state's VRAM already
+holds the roll of the pass its CPU is building: drawn by
+[`ot-soft`](pixel-reasons.md#drawing-a-states-own-table), the table the GPU has just filled
+reproduces the frame it is displayed as only over the dome page taken back one fire (`4` rows
+at step `4` on a Mystic Circle state at vsync `488`), and the displayed frame, the older
+buffer, is two back. A still compares that displayed frame, so its seed takes back two
+(`retail_scroll_rects`); a film's child lands the seed on its first pass and rolls it there,
+so its seed is the drawn table's (`LEGAIA_RC_SCROLL_LAG=1`, which the driver hands the
+retail-compare run it seeds from, `retail_scroll_rects_lagged`). Taken back two, Cort's dome
+page stood one step-`3` roll (`3` rows) behind retail's through all three chitei2 films, and
+the dome drew another band's colour wherever Mystic Circle, Evil Seru Magic and Guilty Cross
+frame Cort inside it: `chitei2_cort_pre_mystic_circle__B7` reads `.893` to `.996`,
+`chitei2_cort_pre_guilty_cross__37` `.914` to `.996`, Evil Seru Magic `.936` to `.957`, and
+Doomsday's flame-streak backdrop (`cort_evolved_card_pre_doomsday__B6`) `.941` to `.952`;
+no other film moves. A harness seat.
+
+A scroller the state's fight has retired leaves its rows rolled, and no live part carries
+them. Rogue's element change (PROT 0964) seats one over the 4-bit page `(504, 112, 8, 128)`
+(op `0x1E`, period `0`, `dy 4`), and the Rogue Wind and Rogue Thunder states hold that page four
+rows on from what the disc loads, under the full-screen layer both casts draw from it: drawn
+by `ot-soft`, retail's own packets give retail's frame with the state's VRAM and the engine's
+with the engine's. The part's node is back on the pool's free stack (`0x8007C348`, top index
+`+0x00`, slots from `+0x28`) and still holds its rect at `+0xD0`, so the seed takes every free
+slot's part-tick rect off the display buffers (`x >= 320`, at least `8 x 8`, no live part's)
+with the texels the state holds there (`retail_retired_scroll_rects`,
+`LEGAIA_RC_RETIRED_SCROLLS=1`): Rogue Wind reads `.896` to `.993`, Rogue Thunder `.888` to
+`.951`, Genocidal Cannon `.9736` to `.9734` with no frame changed from identical, and the forty
+other films whose states carry a seeded rect do not move. A harness seat.
 
 The driver builds `legaia-engine` with `engine-shell`'s `oracles` feature:
 `cast-sequence-score` and the recorder's frame shots exist only in that build,
@@ -3036,6 +3064,23 @@ retail's part on entering each capture phase (`68`, `68`, `196`, `64`, `224`, `2
 still through phase `5` and from phase `8`. The state's row recoloured at its own adds
 reproduces the state's VRAM halfword for halfword, so the capture and the kernel are
 retail's.
+
+The lead does not land on retail's cast begin, though. The seated cycler runs its `93`
+vsyncs on the fresh fight's opening passes, `4` vsyncs each where retail's were `3`, and the
+program's rate flips land on pass boundaries: at the cast begin retail's part reads H `176`
+(gate `793`) and the engine's `152` (gate `786`). A recording that keeps its RAM at the cast
+begin (`LEGAIA_RAM_AT=0`, `ram_<cast>.bin`) carries the cycler as retail's own passes left
+it, and the driver seats from that image with no lead (`state_stage_cyclers`); the pass that
+puts a lead-free seed back does not integrate it again, since retail's cast-begin rows hold
+`176` at vsyncs `93` and `95` and `164` from the next state's first pass. On such a
+recording the engine's row stands on retail's from the cast begin (`176`, `164`, `152`).
+The seed is kept as seated and goes back after the cast begin's part tick: kept a pass
+later, the seat pass's own tick had already drained the program's wait by `56`, and every
+rate flip after it fell two passes early, so from about vsync `1400` the walk stood a pass
+or two off retail's. Kept so, the row's adds, gate, PC and wait match retail's states at
+vsyncs `200` to `1552` pass for pass, and Doomsday reads `.9522` (the lead seat) to `.9845`
+on that recording, with `82` to `113` frames identical, none lost. A recording without the
+image keeps the lead seat, frame for frame.
 
 The streaks' shape is the arena's scroller's. A mode-4 stage part rolls the streak texture
 `(832, 0, 63, 191)` up a row a vsync (`+0xCE = 1` on a period `+0xC4` of `1`, which the

@@ -35,12 +35,30 @@ fn run(app: AndroidApp) -> Result<()> {
     unsafe {
         std::env::set_var(legaia_engine_shell::launcher::DATA_DIR_ENV, &data);
         std::env::set_var(legaia_engine_shell::launcher::CONFIG_DIR_ENV, &data);
+        // An app has no environment of its own to set from outside: the
+        // update check's two switches come from system properties.
+        for (prop, env) in [
+            ("debug.legaia.update_server", legaia_updater::SERVER_ENV),
+            ("debug.legaia.no_update_check", legaia_updater::NO_CHECK_ENV),
+        ] {
+            let v = property(prop);
+            if !v.is_empty() {
+                log::info!("{prop} = {v}");
+                std::env::set_var(env, v);
+            }
+        }
     }
     log::info!(
         "Legend of Legaia {} starting in {}",
         legaia_release_version::VERSION,
         data.display()
     );
+    // A phone's driver compiles each pipeline when it is created and keeps
+    // nothing across launches on its own: the pipeline cache does.
+    let cache = data.join("pipeline-cache");
+    if std::fs::create_dir_all(&cache).is_ok() {
+        legaia_engine_render::set_pipeline_cache_dir(cache);
+    }
     platform::install(Box::new(AndroidPlatform::new(app.clone())));
     let event_loop = EventLoop::builder().with_android_app(app).build()?;
     platform::provide_event_loop(event_loop);
@@ -542,6 +560,57 @@ impl Platform for AndroidPlatform {
 
     fn diag(&self) -> bool {
         property("debug.legaia.state") == "1"
+    }
+
+    fn update_host(&self) -> Option<std::sync::Arc<dyn legaia_updater::Host>> {
+        Some(std::sync::Arc::new(UpdateHost))
+    }
+}
+
+/// The updater's network and installs, through the activity: Android has
+/// no `curl`, and an APK installs through the system's package installer
+/// (`MainActivity.java`'s `fetch`, `download` and `install`).
+struct UpdateHost;
+
+/// An answer of the activity's: `ok` or `err` on the first line, the body or
+/// the reason after it.
+fn answered(text: String) -> Result<String, String> {
+    match text.split_once('\n') {
+        Some(("ok", body)) => Ok(body.to_string()),
+        Some(("err", why)) => Err(why.to_string()),
+        _ if text == "ok" => Ok(String::new()),
+        _ if text.is_empty() => Err("the app's activity did not answer".into()),
+        _ => Err(text),
+    }
+}
+
+impl legaia_updater::Host for UpdateHost {
+    fn package(&self) -> String {
+        call("package", "")
+    }
+
+    fn cache_dir(&self) -> std::path::PathBuf {
+        std::path::PathBuf::from(call("cache", "")).join("update")
+    }
+
+    fn fetch_text(&self, url: &str) -> Result<String, String> {
+        answered(call("fetch", url))
+    }
+
+    fn download(&self, url: &str, dest: &std::path::Path) -> Result<(), String> {
+        answered(call("download", &format!("{url}\n{}", dest.display()))).map(drop)
+    }
+
+    fn install_package(
+        &self,
+        path: &std::path::Path,
+    ) -> Result<(), legaia_updater::HostInstallError> {
+        use legaia_updater::HostInstallError;
+        let text = call("install", &path.to_string_lossy());
+        match text.as_str() {
+            "cancelled" => Err(HostInstallError::Cancelled),
+            _ => answered(text).map(drop).map_err(HostInstallError::Failed),
+        }
     }
 }
 

@@ -2782,10 +2782,22 @@ impl World {
                             Self::seat_move_of(victim_slot, &arm.victim_write),
                         ],
                         focus_z: arm.focus_z,
+                        parts: arm.part_write.and_then(|w| Self::part_move_of(&w)),
                     });
             } else if let Some(moves) = self.casting.module_held_moves.as_mut()
                 && moves.phase == phase_in
             {
+                // The same for the part walk: an axis the passing tick
+                // stores (Dark Typhoon's arm 2 parks the vortex at
+                // `(0, 0x300)`) takes no walk after the store.
+                if let (Some((_, dx, dy)), Some(w)) = (moves.parts.as_mut(), arm.part_write) {
+                    if w.x.is_some() {
+                        *dx = 0;
+                    }
+                    if w.y.is_some() {
+                        *dy = 0;
+                    }
+                }
                 // The passing pass moves the whole step ahead of the arm's
                 // gate and stores after it, so the rest of the pass
                 // (`World::repeat_module_seat_moves`) moves no axis this

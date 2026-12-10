@@ -433,12 +433,14 @@ pub const HBLANKS_PER_VSYNC: u32 = 263;
 /// next vertical blank: the vblank handler and the `VSync` return that open
 /// the frame (the counter's base `0x800797D0` is stored after both,
 /// `0x8005FCA4..0x8005FCB0`), and the ring update between `FUN_800173BC`'s
-/// return and the call (`0x80017044..0x800171C0`). Fit to two kinds of frame:
-/// PCSX-Redux's strike recordings' spans read it best at `20` (`.968` of
-/// `4145` frames), and the Flying Knee `--cd-trace` recording bounds it to
-/// `-4..38` from its ten loaded frames of `1952`..`2584` hblanks, `8` to `10`
-/// vsyncs long.
-pub const FRAME_END_HBLANKS: u32 = 20;
+/// return and the call (`0x80017044..0x800171C0`). Read off the recordings'
+/// own spans: over every PCSX-Redux battle film's step-`2` frames whose entry
+/// sits within `30` of the edge (`924` frames), `2` to `9` read `903` spans
+/// right, `20` only `693`: retail's frames of `504..516` run in two vsyncs
+/// (the ropeway's exit fade among them) and those of `524` and up in three.
+/// The Flying Knee `--cd-trace` recording bounds it to `-4..38` from its ten
+/// loaded frames of `1952`..`2584` hblanks, `8` to `10` vsyncs long.
+pub const FRAME_END_HBLANKS: u32 = 6;
 
 /// The vsyncs a frame spans when it costs `raw` hblanks and waits on `step`.
 /// `VSync(n)` (`FUN_8005FB84`) waits for the vsync count to reach the last
@@ -1069,6 +1071,134 @@ pub const fn leaf_frame_work(
     } else {
         w as u16
     }
+}
+
+/// The intercept of [`regrounded_leaf_frame_work`], in hblanks: the frame's
+/// work no counted unit carries, interrupts in.
+pub const REGROUNDED_LEAF_BASE_MILLI: u32 = 64_789;
+/// Thousandths of an hblank per unit of [`regrounded_leaf_frame_work`], in
+/// [`leaf_units`]' order. The primitives, objects and ghosts are fitted on the
+/// retail interpreter's own frames; the grid's cells are the walk's own cycles
+/// ([`crate::derived_cost::GRID_CELL_CYCLES`]); the swept bands keep
+/// [`LEAF_UNIT_MILLI`]'s price; a ground shadow's packet is the ring builder's
+/// own (`FUN_80028158`, `10.8` hblanks for three bodies' `72` packets).
+pub const REGROUNDED_LEAF_UNIT_MILLI: [u32; 11] =
+    [115, 118, 50, 105, 93, 36, 280, 9958, 181, 1259, 150];
+/// Thousandths of an hblank each drawn body adds outside the dispatcher: its
+/// draw `FUN_80048A08`, its pose decode `FUN_8004998C` and its pass through
+/// the tick walk. The interpreter reads the first two at about `9` hblanks a
+/// body on the ropeway exit fade; fitted beside the other units, `12.1`.
+pub const REGROUNDED_LEAF_BODY_MILLI: u32 = 12_139;
+
+/// A census-priced battle frame's work on the retail interpreter's own frames
+/// (`WorldToggles::battle_leaf_regrounded`): [`leaf_frame_work`]'s units with
+/// the ground grid at its walk's own cycles
+/// ([`crate::derived_cost::GRID_FIXED_CYCLES`] while it draws, and a cell's),
+/// a shadow packet at its builder's, and each drawn body's draw, decode and
+/// tick as their own term, which the fitted line's shadow price stood in for.
+///
+/// Fitted by least squares on the interpreter's frames (`retail-exec
+/// battle-cost --mode parts`) of the library's battle states and the states
+/// recorded inside films, frames with no live effect child and outside the
+/// summon and capture bands, against the ring entry with the interrupts the
+/// frame's window crosses (`derived_cost::with_vblank_irqs`) and the party
+/// shortfall ([`leaf_party_shortfall`]) added back. Half the fights fit, the
+/// other half held out: the fitted line reads the held half `+4.2` over at rms
+/// `15.8` hblanks, this `-0.8` at `14.3`; on the effect frames (walker and
+/// effect builds taken out) `+3.9` at `19.7` against `-4.6` at `19.1`, before
+/// the effects' tick price both add.
+pub const fn regrounded_leaf_frame_work(
+    u: &crate::derived_cost::DerivedUnits,
+    shadows: u32,
+    backdrop: bool,
+    tick_cost: u16,
+) -> u16 {
+    let n = leaf_units(u, shadows);
+    let mut milli = tick_cost as u64 * LEAF_TICK_MILLI as u64
+        + REGROUNDED_LEAF_BASE_MILLI as u64
+        + u.bodies as u64 * REGROUNDED_LEAF_BODY_MILLI as u64;
+    let mut i = 0;
+    while i < n.len() {
+        milli += n[i] as u64 * REGROUNDED_LEAF_UNIT_MILLI[i] as u64;
+        i += 1;
+    }
+    if backdrop {
+        milli += crate::derived_cost::GRID_FIXED_CYCLES as u64 * 1000 / CYCLES_PER_HBLANK as u64;
+    }
+    let w = (milli + 500) / 1000;
+    if w > u16::MAX as u64 {
+        u16::MAX
+    } else {
+        w as u16
+    }
+}
+
+/// Hblanks a battle-end pass that starts a data read costs over its work:
+/// `CdlSetloc`, `CdlSetmode` (`0xA0`) and `CdlReadN`, each `CdControl` waiting in
+/// `CdSync` on its acknowledge interrupt, through the queue `FUN_8003E800`. The
+/// ropeway battle end's `--cd-trace` recording reads such passes `7` to `44`
+/// over their neighbours, `22` on the mean of ten.
+pub const END_READ_START_WORK: u16 = 22;
+
+/// Vsyncs from the results frame's read (the teardown staging, PROT 0978) to
+/// each read of its streamer `FUN_801F6B24` (the field's texture pages back,
+/// `0x801F7060` .. `0x801F72A0`): the `--cd-trace` recordings of the garmel,
+/// gimard and ropeway battle ends read them `29..30`, `51..54`, `73..78`,
+/// `95..102` and `121..132` vsyncs past it.
+pub const END_STREAMER_READS: [u16; 5] = [30, 54, 76, 98, 124];
+
+/// Vsyncs from the stream request's drop to the sequencer's second read
+/// (queued from `0x8001FD18`): `17` on garmel's and gimard's
+/// recordings, `23` on the ropeway's.
+pub const END_REWARD_READ: u16 = 17;
+
+/// Where a battle end's reads stand ([`battle_end_read_starts`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EndReadTrack {
+    /// `1` the Done band's first pass seen, `2` the stream request up, `3`
+    /// down, `4` the results frame, `5` the exit.
+    pub stage: u8,
+    /// Vsyncs since the stage opened.
+    pub vsyncs: u16,
+    /// The stage's timed reads already started.
+    pub done: u8,
+}
+
+/// Whether this pass starts one of the battle end's data reads, advancing
+/// `t`: the Done band's side-band read on its first pass, the win-pose stream
+/// on the request's raise, the voice clip on its drop and the second read
+/// [`END_REWARD_READ`] past it, the staging on the results frame and its
+/// streamer's reads [`END_STREAMER_READS`] past that. `stage` is the pass's
+/// stage as [`EndReadTrack::stage`] numbers it (`0` off the battle end),
+/// `step` the vsyncs the pass advances. The `--cd-trace` recordings of three
+/// battle ends start every read on these passes, within a pass.
+pub fn battle_end_read_starts(t: &mut EndReadTrack, stage: u8, step: u8) -> bool {
+    if stage == 0 {
+        *t = EndReadTrack::default();
+        return false;
+    }
+    if stage != t.stage {
+        let opens = stage > t.stage;
+        *t = EndReadTrack {
+            stage,
+            vsyncs: 0,
+            done: 0,
+        };
+        return opens && stage <= 4;
+    }
+    t.vsyncs = t.vsyncs.saturating_add(u16::from(step.max(1)));
+    let due: &[u16] = match stage {
+        3 => &[END_REWARD_READ],
+        4 => &END_STREAMER_READS,
+        _ => &[],
+    };
+    if let Some(&at) = due.get(usize::from(t.done))
+        && t.vsyncs >= at
+    {
+        t.done += 1;
+        return true;
+    }
+    false
 }
 
 /// The work a battle frame whose census counts `linked` primitives costs
@@ -2150,6 +2280,39 @@ mod tests {
         }
     }
 
+    /// A battle end's reads start where the three recordings start them.
+    #[test]
+    fn the_battle_end_reads_start_on_their_passes() {
+        let mut t = EndReadTrack::default();
+        let mut starts = Vec::new();
+        let mut v = 0u16;
+        for (stage, n) in [(1u8, 20u16), (0, 2), (2, 9), (3, 17), (4, 60), (5, 5)] {
+            for _ in 0..n {
+                if battle_end_read_starts(&mut t, stage, 3) {
+                    starts.push((stage, v));
+                }
+                v += 3;
+            }
+        }
+        let at = |s: u8| starts.iter().filter(|x| x.0 == s).count();
+        assert_eq!(
+            (at(1), at(2), at(3), at(4), at(5)),
+            (1, 1, 2, 6, 0),
+            "{starts:?}"
+        );
+    }
+
+    /// The regrounded price's intercept and the grid's walk at its own cycles.
+    #[test]
+    fn the_regrounded_price_holds_the_grid_at_its_walk() {
+        use crate::derived_cost::DerivedUnits;
+        let none = DerivedUnits::default();
+        assert_eq!(regrounded_leaf_frame_work(&none, 0, false, 0), 65);
+        assert_eq!(regrounded_leaf_frame_work(&none, 0, true, 0), 132);
+        let body = DerivedUnits { bodies: 1, ..none };
+        assert_eq!(regrounded_leaf_frame_work(&body, 24, false, 0), 81);
+    }
+
     #[test]
     fn leaf_pricing_reads_each_unit_at_its_own_price() {
         use crate::derived_cost::{DerivedUnits, PrimTally};
@@ -2611,7 +2774,12 @@ mod frame_cost_tests {
         assert_eq!(frame_span(2113, 4), 9);
         assert_eq!(frame_span(2584, 4), 10);
         assert_eq!(frame_span(200, 0), 1);
-        assert_eq!(frame_span(250, 1), 2);
+        // Retail's step-1 frames of `246` and `249` run in one vsync, its
+        // step-2 frames of `516` in two and of `524` in three.
+        assert_eq!(frame_span(249, 1), 1);
+        assert_eq!(frame_span(258, 1), 2);
+        assert_eq!(frame_span(516, 2), 2);
+        assert_eq!(frame_span(524, 2), 3);
         assert_eq!(XA_STREAM_SPAN_EXTRA, 1);
     }
 

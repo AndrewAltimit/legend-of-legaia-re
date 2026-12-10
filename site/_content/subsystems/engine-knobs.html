@@ -158,7 +158,7 @@
     <li>A modder's <code>ui_layout.toml</code> (<code>--ui-layout-file</code>, or a pack's <code>assets/ui_layout.toml</code>) replaces any group's rules (<a href="../guides/making-expansion-packs.html#ui-layout">how</a>).</li>
     <li>On a 4:3 picture every preset is the original; <code>pin_retail</code> and every scripted run pin Original unless <code>--ui-layout</code> names one.</li>
   </ul>
-  <p class="provenance"><code>OptionsState::ui_layout</code> (<code>legaia_engine_ui::ui_layout</code>). <strong>Wide Large</strong> on both hosts. <code>--ui-layout original|wide|wide-large</code>; the UI layout row of the launcher, the <code>F12</code> panel and the play page.</p>
+  <p class="provenance"><code>OptionsState::ui_layout</code> (<code>legaia_engine_ui::ui_layout</code>). <strong>Wide Large</strong> on both hosts; <strong>Auto</strong> on Android (<code>ui_layout_auto</code>: Original while the touch controls show). <code>--ui-layout original|wide|wide-large</code>; the UI layout row of the launcher, the <code>F12</code> panel and the play page.</p>
 
   <h4 id="knob-psx-rasterisation">PlayStation pixel look (PSX rasterisation)</h4>
   <p>Strict PlayStation rasterisation at the display's own 320&times;240, magnified nearest-neighbour: the retail vertex snap, the GTE's whole units and register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). This is the one knob whose <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>
@@ -234,7 +234,7 @@
 
   <h4 id="knob-edge-collision">Leading-edge wall probes</h4>
   <p>Retail's three-probe leading-edge wall footprint (<code>FUN_801cfe4c</code>'s <code>DAT_801f2214</code> table): the player rests about 47 units off a wall plane (<a href="field-locomotion.html#collision-tile">field locomotion: collision, <code>FUN_801CFE4C</code></a>). Off is the single candidate-centre test the locomotion oracles and the breadth-first-search navigation drivers run on, which is why the <code>World</code> field itself still defaults off.</p>
-  <p class="provenance"><code>World::locomotion.leading_edge_wall_probes</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. <code>--no-edge-collision</code> disables.</p>
+  <p class="provenance"><code>World::locomotion.leading_edge_wall_probes</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. <code>--no-edge-collision</code> disables, and with it a player walks through gates retail holds with walls alone, such as Octam station's lift before its attendant opens it.</p>
 
   <h4 id="knob-solid-npcs">Solid NPCs</h4>
   <p>Retail's actor-collision probes (<code>FUN_801cfc40</code>'s <code>DAT_801f21b4</code> table) make field NPCs solid. Placed props are solid either way; this gates the NPC arm only.</p>
@@ -479,6 +479,8 @@
       <tr><td><code>field_cost_own_draw</code></td><td>A field frame priced off its own draw, re-priced once its scripts have run</td><td>on</td><td><code>LEGAIA_FIELD_COST_OWN_DRAW</code></td></tr>
       <tr><td><code>field_cost_hud</code></td><td>The field party HUD's panel in its frame's price</td><td>on</td><td><code>LEGAIA_FIELD_COST_HUD</code></td></tr>
       <tr><td><code>field_cost_box</code></td><td>The dialogue reading box in its frames' price</td><td>off</td><td><code>LEGAIA_FIELD_COST_BOX</code></td></tr>
+      <tr><td><code>field_cost_clones</code></td><td>Each live field clone (<code>4C 14</code>) priced as a draw of its source's body</td><td>on</td><td><code>LEGAIA_FIELD_COST_CLONES</code></td></tr>
+      <tr><td><code>pager_rest_cadence</code></td><td>A box opened inside the pager's rest keeps the game frame's call grid</td><td>off</td><td><code>LEGAIA_PAGER_REST_CADENCE</code></td></tr>
       <tr><td><code>field_cost_irq_count</code></td><td>A frame's interrupts by the vblanks it spans</td><td>on</td><td><code>LEGAIA_FIELD_COST_IRQ_COUNT</code></td></tr>
       <tr><td><code>field_cost_score_notes</code></td><td>The music score's note-ons in the vblanks a frame spans</td><td>on</td><td><code>LEGAIA_FIELD_COST_SCORE_NOTES</code></td></tr>
       <tr><td><code>field_cost_sprite_near</code></td><td>Sprite parts priced by the draw walk's near reject and sheets</td><td>on</td><td><code>LEGAIA_FIELD_COST_SPRITE_NEAR</code></td></tr>

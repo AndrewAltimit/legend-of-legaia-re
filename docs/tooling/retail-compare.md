@@ -4840,6 +4840,15 @@ Only a phase the warp itself reaches is seeded:
   side-by-side PNG is three 640-wide panels. The block `within` and `mae`
   read the pairs' means on the 320-wide frame, a separate number that never
   feeds the pixel channels or the register.
+- The boot logo pass (`READ`, mode `0x11`: `publisher_logos`) runs the
+  640x480 interlaced display (`FUN_8001DAF8(0x400)`). There is no world to
+  seed: the child boots its own front end (`--boot-ui`,
+  `corpus_run::logos_run`) and is taken at `LOGOS_CAPTURE_TICK`, inside the
+  SCEA logo's hold, every frame of which is one picture. In PSX mode the child
+  draws the pass on its own `640 x 480` target
+  ([`boot.md`](../subsystems/boot.md#the-logo-sequencer)), and the pixel channels
+  compare the whole display, `640 x 480` pixels; the block channels read its
+  top 448 rows halved to the 320x224 frame.
 
 The strips are not history: the LCG starts on a literal, so the machine the warp
 builds stands on retail's symbols, and the frame needs no seat. It reads `1.000`

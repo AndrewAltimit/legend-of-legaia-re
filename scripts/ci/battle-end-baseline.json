@@ -142,7 +142,7 @@
         "results_hold": {
           "retail": 256,
           "reached": 1,
-          "gap": 0,
+          "gap": 1,
           "rand": 1,
           "image": 0.9738
         },

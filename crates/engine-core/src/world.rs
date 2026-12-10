@@ -177,6 +177,7 @@ pub use field_script_actors::{AttachedLightSeed, FieldLightDraw, NpcDrawPose};
 mod drop_shadow_render;
 mod field_present;
 pub use field_present::FieldPresent;
+mod field_ripple;
 mod fog_render;
 mod fog_volume_host;
 mod rumble_state;
@@ -184,6 +185,7 @@ pub use cutscene_elements::{
     AMBIENT_EMITTER_SCENE_ARM, AMBIENT_EMITTER_TEMPLATE_VA, CutsceneElement, ElementFrame,
     ElementKind, WorldRng,
 };
+pub use field_ripple::FieldRipple;
 pub use rumble_state::WorldRumble;
 mod assets_events;
 mod battle;

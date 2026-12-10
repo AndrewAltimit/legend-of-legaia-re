@@ -150,6 +150,9 @@ const CARD_SUBMODE_GRID: u32 = 0x0B;
 /// the three kingdom overworlds, and the pause menu offers Save only while it
 /// is set.
 const SAVE_ALLOW: u32 = 0x8007_B6A8;
+/// `READ` (`0x11`): the boot logo pass the mode-16 body stores
+/// (`0x801CEC94`), scored by `corpus_run::logos_run`.
+pub(crate) const LOGOS_MODE: u8 = 0x11;
 const MENU_EQUIP_SLOTS: u8 = 0x13;
 const MENU_EQUIP_CANDIDATES: u8 = 0x14;
 

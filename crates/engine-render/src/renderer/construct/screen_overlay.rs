@@ -6,10 +6,10 @@ use crate::renderer::render::OVERLAY_VERTEX_STRIDE;
 
 /// The overlay pipelines and their quad buffers.
 pub(super) struct ScreenOverlayParts {
-    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) pipeline: Pipe,
     /// The opaque half of a semi-transparent run (`fs_semi_opaque`).
-    pub(super) semi_opaque_pipeline: wgpu::RenderPipeline,
-    pub(super) blend_pipelines: [wgpu::RenderPipeline; 4],
+    pub(super) semi_opaque_pipeline: Pipe,
+    pub(super) blend_pipelines: [Pipe; 4],
     pub(super) vbuf: wgpu::Buffer,
     pub(super) ibuf: wgpu::Buffer,
     /// Quads the buffers start sized for; grown on demand.
@@ -28,58 +28,65 @@ pub(super) fn build_screen_overlay(
     device: &wgpu::Device,
     view_format: wgpu::TextureFormat,
     vram_bgl: &wgpu::BindGroupLayout,
+    pipes: &mut Pipes,
 ) -> ScreenOverlayParts {
-    let screen_overlay_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia screen overlay shader"),
-        source: wgpu::ShaderSource::Wgsl(screen_overlay_shader_src().into()),
-    });
+    let screen_overlay_shader =
+        pipes.module("legaia screen overlay shader", screen_overlay_shader_src());
     let screen_overlay_pipeline_layout =
         device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("legaia screen overlay pipeline layout"),
             bind_group_layouts: &[Some(vram_bgl)],
             immediate_size: 0,
         });
-    let screen_overlay_attributes = overlay_attributes();
+    static ATTRIBUTES: std::sync::LazyLock<[wgpu::VertexAttribute; 14]> =
+        std::sync::LazyLock::new(overlay_attributes);
     let screen_overlay_vertex_layout = wgpu::VertexBufferLayout {
         array_stride: OVERLAY_VERTEX_STRIDE,
         step_mode: wgpu::VertexStepMode::Vertex,
-        attributes: &screen_overlay_attributes,
+        attributes: &*ATTRIBUTES,
     };
-    let opaque_pipeline = |label: &str, entry: &str| {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(&screen_overlay_pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &screen_overlay_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(screen_overlay_vertex_layout.clone())],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &screen_overlay_shader,
-                entry_point: Some(entry),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: view_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+    let mut opaque_pipeline = |label: &'static str, entry: &'static str| {
+        let (layout, shader, vertex_layout) = (
+            screen_overlay_pipeline_layout.clone(),
+            screen_overlay_shader.clone(),
+            screen_overlay_vertex_layout.clone(),
+        );
+        pipes.defer(label, move |device, cache| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[Some(vertex_layout)],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(entry),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: view_format,
+                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache,
+            })
         })
     };
     let screen_overlay_pipeline = opaque_pipeline("legaia screen overlay pipeline", "fs_opaque");
@@ -88,7 +95,7 @@ pub(super) fn build_screen_overlay(
         "fs_semi_opaque",
     );
     let screen_overlay_blend_pipelines = blend::blend_pipelines(
-        device,
+        pipes,
         view_format,
         "legaia screen overlay blend pipeline",
         &screen_overlay_pipeline_layout,

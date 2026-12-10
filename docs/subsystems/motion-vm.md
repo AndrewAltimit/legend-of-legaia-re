@@ -1002,6 +1002,42 @@ and stops will allocate the header. It closes with an actor sweep
 actor, which the port has no counterpart for because the host ticks the
 scheduler directly.
 
+#### One clock for every slot
+
+The scheduler is a list-0 actor (its one reference is the tick word at
+`0x800742F4`), so the actor walk `FUN_8002519C` visits it once a game frame,
+and the visit subtracts `DAT_1F800393` from every slot (`0x80036DE8`). The
+port holds the pool as several schedulers, one per family of destination,
+and every one steps by the same clock, `World::ramp_pool_step`: the frame
+step on the world tick that opens a game frame, nothing on the vsyncs
+between, one a tick while the game-tick clock is down
+(`FrameClock::script_frame_delta`). The families are the rumble words, the
+field ripple's words, the NPC heading / face / slot tweens, the player's
+slot and scale tweens, the look angles, the object height / angle / scale /
+tint tweens, the character tints, the floor-ladder rungs and the camera
+offsets; the ambient channels' own ramps step on their actor pass by the
+frame step.
+
+**The install frame.** The installer `FUN_8003C5F0` fills the slot alone
+(`0x8003C638..0x8003C660`: owner, destination pointer, start, end, kind,
+`total` and `remaining` both the tick count) and links it at the list tail
+(`0x8003C664..0x8003C688`); it never stores the destination. The ticker is a
+list-0 actor and runs ahead of the script runners, so a script's ramp takes
+no step on its own frame: the word holds its live value until the next
+frame's visit, which subtracts the frame step and stores the first lerped
+value. `ropeway`'s ripple trace shows it word for word, and so do the
+cutscene films' player heights. A port whose scheduler ticks after the
+scripts in one world tick installs through `RampScheduler::install_held`,
+which passes the slot over on the next tick (the player's tweens, the look
+angles). A tick between two game frames releases it instead
+(`RampScheduler::release_held`), so an install from a runner whose passes
+fall a vsync off the pool's, such as the touched record's inline runner,
+steps on the next frame's visit too. A port that
+ticks ahead of them (the floor-ladder rungs, the camera offsets) installs
+plainly and gets the same frame for free. A tween's length in vsyncs is the same either way; what the one
+clock fixes is where its values land: on game frames, as retail's do, and
+not on the vsyncs between them.
+
 #### `FUN_80037018` is not a slot of this pool
 
 The routine at `0x80037018` lerps two `i32` endpoints into a destination

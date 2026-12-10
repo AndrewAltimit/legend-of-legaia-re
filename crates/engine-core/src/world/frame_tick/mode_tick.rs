@@ -154,6 +154,7 @@ impl World {
         // settled, after every actor moved (`legaia_render_kernels::fog_volume`).
         self.tick_fog_volume();
         self.tick_rumble();
+        self.tick_field_ripple();
         // The smooth battle camera's draw-side record of what this tick left
         // (`World::observe_battle_present`); presentation-only.
         self.observe_battle_present();
@@ -973,7 +974,7 @@ impl World {
                 // the look rotations.
                 self.tick_player_scale_ramp();
                 self.tick_npc_heading_ramps();
-                self.npcs.looks.tick(self.move_vm.ramp_ratio.max(1));
+                self.npcs.looks.tick(self.ramp_pool_step());
                 // Placed-prop layer: advance the prop clips, step an
                 // in-flight prop record run (a door swing / cupboard search
                 // through the field VM), and start a run for a movement

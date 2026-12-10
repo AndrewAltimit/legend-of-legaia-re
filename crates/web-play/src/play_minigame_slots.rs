@@ -119,11 +119,32 @@ impl LegaiaRuntime {
     /// picture is the one it always was. The native window's twin is
     /// `PlayWindowApp::screen_display_w`.
     pub(crate) fn screen_display_w(&self) -> u32 {
+        if self.boot_logos_psx_stage() {
+            return legaia_engine_title::publisher_logos::STAGE.0;
+        }
         match self.scene_host.host() {
             Some(h) if self.page_toggles.psx_render => {
                 legaia_engine_screens::minigame_hud::display_width(&h.world)
             }
             _ => 320,
+        }
+    }
+
+    /// Whether the boot logo pass's own 640x480 display is the frame: the
+    /// publisher logos under PSX rasterisation (the native window's
+    /// `boot_logo_psx_stage`).
+    pub(crate) fn boot_logos_psx_stage(&self) -> bool {
+        self.page_toggles.psx_render && self.boot_logos_is_active()
+    }
+
+    /// The height of the display this frame draws (`screen_display_h`):
+    /// `480` on the boot logo pass's display under PSX rasterisation,
+    /// `240` otherwise.
+    pub(crate) fn screen_display_h(&self) -> u32 {
+        if self.boot_logos_psx_stage() {
+            legaia_engine_title::publisher_logos::STAGE.1
+        } else {
+            240
         }
     }
 

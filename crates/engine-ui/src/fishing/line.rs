@@ -9,11 +9,44 @@
 //! [`legaia_render_kernels::screen_prim::line_quad`], with the two end colours carried as
 //! per-corner Gouraud colours.
 //!
+//! In PSX mode the packet is instead the pixels the GPU's line walk lights
+//! between the endpoints, each run of a row and colour one quad
+//! ([`legaia_render_kernels::gpu_line::shaded_line_run_quads`]).
+//!
 //! The native window and the browser play page both draw the line through
-//! [`fishing_line_prim`]; the minigames page strokes the same clipped
+//! [`fishing_line_prims`]; the minigames page strokes the same clipped
 //! endpoints and colours on its canvas.
 
+use legaia_render_kernels::gpu_line::{LineRule, shaded_line_run_quads};
 use legaia_render_kernels::screen_prim::{ScreenPrim, line_quad};
+
+/// The line's primitives: on the clean stage (`walk` `None`) the one quad
+/// [`fishing_line_prim`] builds, in PSX mode the GPU's walk under `walk`.
+pub fn fishing_line_prims(
+    fish: (i16, i16),
+    rod: (i16, i16),
+    fish_rgb: [u8; 3],
+    rod_rgb: [u8; 3],
+    ot: u32,
+    walk: Option<LineRule>,
+) -> Vec<ScreenPrim> {
+    let Some(rule) = walk else {
+        return fishing_line_prim(fish, rod, fish_rgb, rod_rgb, ot)
+            .into_iter()
+            .collect();
+    };
+    shaded_line_run_quads(
+        ((i32::from(fish.0), i32::from(fish.1)), fish_rgb),
+        ((i32::from(rod.0), i32::from(rod.1)), rod_rgb),
+        rule,
+        false,
+        0,
+        ot,
+    )
+    .into_iter()
+    .map(ScreenPrim::Flat)
+    .collect()
+}
 
 /// The line's quad in display space: `fish` / `rod` are the clipped
 /// endpoints in retail 320x240 screen space, each end carrying its packet
@@ -65,5 +98,33 @@ mod tests {
     #[test]
     fn a_zero_length_line_draws_nothing() {
         assert!(fishing_line_prim((5, 5), (5, 5), [0; 3], [0; 3], 0).is_none());
+        assert!(
+            fishing_line_prims((5, 5), (5, 5), [0; 3], [0; 3], 0, Some(LineRule::PcsxRedux))
+                .is_empty()
+        );
+    }
+
+    /// In PSX mode the line is the walk's pixels, opaque, at the packet's
+    /// bucket: one quad a run, covering each pixel once.
+    #[test]
+    fn psx_mode_draws_the_gpus_line() {
+        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+            let p = fishing_line_prims((10, 100), (160, 20), [0x30; 3], [0x80; 3], 7, Some(rule));
+            let mut lit = 0;
+            for prim in &p {
+                let ScreenPrim::Flat(q) = prim else {
+                    panic!("flat")
+                };
+                assert!(!q.semi_transparent);
+                assert_eq!(q.ot_index, 7);
+                assert_eq!(q.xy[2].1 - q.xy[0].1, 1);
+                lit += i32::from(q.xy[1].0 - q.xy[0].0);
+            }
+            assert_eq!(lit, 151, "{rule:?}");
+        }
+        assert_eq!(
+            fishing_line_prims((10, 100), (160, 20), [0x30; 3], [0x80; 3], 7, None).len(),
+            1
+        );
     }
 }

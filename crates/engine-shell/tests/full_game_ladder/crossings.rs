@@ -117,6 +117,45 @@ pub(super) fn reach_beat_waits(
     })
 }
 
+/// Whether the beat in partition-2 record `rec` would take back a reach
+/// flag of the milestone the world already holds, and raises no reach flag
+/// still missing: replayed for the flags it raises, it undoes the stretch.
+/// `chitei2`'s junction bands are the pair: P2[3] raises `0x3C8` and P2[2]
+/// clears it, and once the walk to P2[11] (`0x470`) had to cross the scene,
+/// the next beats pass walked P2[2] again for its `0x1A1` / `0x6E0` and
+/// took `0x3C8` back, so P2[11] waited on P2[3] round after round.
+/// The pad hand under the players' footprint only, where the walk to
+/// P2[11] leaves the junction's side of the map.
+pub(super) fn reach_beat_undoes(
+    session: &NativeSession,
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+    rec: usize,
+) -> bool {
+    use legaia_engine_field::man_field_scripts::partition_record_span;
+    use legaia_scene_formats::field_disasm::{InsnInfo, LinearWalker};
+    let Some(target) = BEAT_TARGET.with(|t| t.borrow().clone()) else {
+        return false;
+    };
+    let Some((start, pc0, len)) = partition_record_span(mf, man, 2, rec) else {
+        return false;
+    };
+    let w = &session.host.world;
+    let mut takes = false;
+    for i in LinearWalker::new(&man[start..start + len], pc0).map_while(Result::ok) {
+        if let InsnInfo::SystemFlag { kind, idx, .. } = i.info
+            && target.reach_flags.contains(&idx)
+        {
+            match kind {
+                FlagKind::Set if !w.system_flag_test(idx) => return false,
+                FlagKind::Clear if w.system_flag_test(idx) => takes = true,
+                _ => {}
+            }
+        }
+    }
+    takes
+}
+
 /// The walk-on bands of the loaded scene that are **lifts**: a gate-passing
 /// partition-2 record that asks first (a two-way picker), arcs the player
 /// (op `0x43` on the `0xF8` channel), and is laid on bands more than sixteen

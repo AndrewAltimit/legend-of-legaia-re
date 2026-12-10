@@ -205,7 +205,10 @@ pub fn dark_typhoon_camera(
                 3 => {
                     // The vortex recoloured and its spin quadrupled
                     // (`0x801F7300..0x801F7338`), on the pass that seats the
-                    // arm's five records.
+                    // arm's five records. The height walk ahead of the gate
+                    // is the pass's whole `-12 * step`: the rest of a pass
+                    // the gate opens mid-way walks on in the host
+                    // (`World::repeat_module_seat_moves`).
                     arm.part_write = Some(CapturePartWrite {
                         colours: Some(VORTEX_ARM3_COLOUR),
                         spin_84_shl: 2,

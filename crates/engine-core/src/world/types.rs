@@ -826,6 +826,12 @@ pub struct Actor {
     /// Written today by the field VM's actor clone
     /// ([`World::spawn_actor_clone`], retail `FUN_801D835C`).
     pub modulation_rgb: Option<[u8; 3]>,
+    /// The actor a field clone (`4C 14`, [`ActorHandler::ClipFade`]) copied:
+    /// the clone keeps the source's bound record pointer `src[+0x4C]`
+    /// (`FUN_801D835C`), so the draw walk draws the source's body for it.
+    ///
+    /// [`ActorHandler::ClipFade`]: legaia_engine_field::actor_handler::ActorHandler::ClipFade
+    pub clone_of: Option<EasedMoveTarget>,
 
     /// Index into `SceneResources::tmds` for this actor's bound mesh.
     /// `None` means no TMD is bound - the actor has no visible 3D model.

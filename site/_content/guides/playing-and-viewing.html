@@ -59,7 +59,7 @@
   <p>When a newer release is out, a gold-ringed <em>Update to x.y.z</em> button shares <em>Play online</em>'s row (Down from <em>Play online</em> reaches it with the keyboard or a controller), shortened to <em>Update x.y.z</em> where the half row is too narrow; with no update the button is not there and <em>Play online</em> takes the whole row. The help box keeps its full height either way. One click downloads it, checks it against the release's checksums, installs it over the release folder and opens the launcher again, keeping settings and saves (<a href="../tooling/releases.html#updating">releases</a>).</p>
   <p>On Linux and Windows a disc image, expansion pack or memory card opened with <code>Legend of Legaia</code> ("Open with", or a file dropped on the program's icon) arrives in the launcher as if it were dropped on its window.</p>
   <figure class="screenshot">
-    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, the Play button, then Play online beside a gold-ringed Update 1.47.0 button, then the Change disc, Mods, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on Start here (Look and feel, Picture), then the Window and Graphics rows" loading="lazy">
+    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, the Play button, then Play online beside a gold-ringed Update 1.52.0 button, then the Change disc, Mods, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on Start here (Look and feel, Picture), then the Window and Graphics rows" loading="lazy">
     <figcaption>The launcher. The gold-filled button is the one under the cursor; <em>Play</em> letters itself in gold when it is not. The keys that work the screen sit at the header's right, under the version, on a line no help text can push out.</figcaption>
   </figure>
   <p>It is one screen with three parts:</p>
@@ -71,6 +71,10 @@
   <p>The header's right side carries the version and, under it, the keys that work the screen (<em>Arrows, Enter, Tab, Esc</em>). Once a disc validates, the screen is lettered in the game's own dialog font, read from that disc.</p>
 
   <h3 id="choosing-the-disc">The first run: choosing the disc</h3>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-first-run.png" width="960" height="720" alt="The launcher on its first start: the disc card reads Found your disc image, Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); the third button reads Use this disc and is focused; the help box says Enter uses it and Ctrl+O or Shift+Enter picks another; the option list on the right" loading="lazy">
+    <figcaption>The first start with a disc image in Downloads: the launcher found it and offers it. <kbd>Enter</kbd> (or <em>Play</em>) takes it.</figcaption>
+  </figure>
   <ol class="seq">
     <li><strong>The launcher looks for a dump before asking for one.</strong> It checks the discs Legaia Explorer opened (its <code>settings.json</code>, whatever the files are called), then its own folder, Downloads, the Desktop, Documents and the home folder, and each of those folders' direct subfolders. It is looking for a <code>.bin</code> or <code>.cue</code> named for the game, or sitting in a folder named for it, that passes <a href="#disc-check">the disc check</a>. Nothing else on the machine is read, and nothing is written unless the disc is adopted.</li>
     <li><strong>A found disc is offered, not taken.</strong> The disc card reads <em>Found your disc image</em> and <em>Choose disc...</em> reads <em>Use this disc</em>. <kbd>Enter</kbd> adopts it; <kbd>Ctrl</kbd>+<kbd>O</kbd> or <kbd>Shift</kbd>+<kbd>Enter</kbd> picks another file. <em>Play</em> (or Start on a controller) adopts the found disc and starts the game in one press.</li>
@@ -207,6 +211,10 @@
 <section class="doc-section" id="browser-play">
   <h2>Starting in the browser: the play page</h2>
   <p>The site's <a href="../play.html">play page</a> is the same engine compiled to WebAssembly, so there is nothing to install. You pick your disc's <code>.bin</code> on the page; nothing is uploaded, and the image stays in the tab. It reads a keyboard, a gamepad or a touch screen (<a href="#controls">controls</a>), keeps its saves in the browser (<a href="#config-saves">saving and loading</a>), and carries the launcher's switches as boxes and panels of its own (<a href="playing-and-viewing-options.html#launcher-options">options</a>).</p>
+  <figure class="screenshot">
+    <img src="../img/guides/play-page.jpg" width="930" height="804" alt="The play page with a disc loaded: the Scene picker, Saves, Mods and Controls buttons over the game's picture of Rim Elm at night with its windmill, and under it the page's buttons: Reset camera, Back to title, Fullscreen, Touch pad, the master volume, Sound on and Dev menu" loading="lazy">
+    <figcaption>The play page running: the game, and the page's own switches under it.</figcaption>
+  </figure>
   <h3 id="what-a-browser-cannot-do">What a browser cannot do</h3>
   <p>The page runs the window's engine, and the two are compared frame by frame. These are the differences a browser imposes, not ones that are waiting on work:</p>
   <ul class="bullets">
@@ -382,6 +390,10 @@
   </ul>
 
   <h3 id="launcher-keys">Changing the keys</h3>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-controls.png" width="960" height="720" alt="The launcher with its Controls page in the right column: one row per pad button, Cross, Circle, Triangle, Square, the four d-pad directions, L1, R1, L2, R2, Start and Select, each with its keys and its controller button (Cross: Z / A, D-pad up: Up arrow / D-Up, Start: Enter, Space / Menu), then All keys and buttons back to default" loading="lazy">
+    <figcaption>The launcher's <em>Controls</em> page: each pad button, its keys, then its controller button.</figcaption>
+  </figure>
   <p>Every key and every controller button can be moved, from three places that edit the same table:</p>
   <ul class="bullets">
     <li><strong>The launcher's <em>Controls</em> page</strong>, before the game has started; on the play page, the Controls card's <em>Rebind keys and buttons</em> list, with or without a game running.</li>
@@ -525,6 +537,10 @@
   <p>The screen names these on your own keys or controller, and a line under the rows says what the picked row does. On the play page you can also tap or click.</p>
   <div class="callout callout-warn"><p class="callout-title">Rules are picked once</p><p>They hold for the whole run and are stored in its saves, so loading a save brings its rules back. To change them, start a New Game. A few have a setting you can move at any time instead, under <a href="playing-and-viewing-options.html#option-tables"><em>Battle tuning</em></a>: EXP, gold, enemy strength and attacks, Spirit AP, AP from damage and the Seru catch rate. With <em>No enhancements</em> set on the launcher or the play page, NEW GAME skips this screen and starts the original game.</p></div>
 
+  <figure class="screenshot">
+    <img src="../img/guides/newgame-rules.jpg" width="640" height="480" alt="The New Game rules screen on its Party tab, between the Run, Difficulty, Start, NG+ and Random tabs: Seru catch Each Seru's, Catch scale x1 with arrows either side, Magic growth x1, Accessories 3, Spirit AP 32, AP when hit 100, Arts power x1; under them the help line Multiplies each Seru's own catch chance. Original: x1, and Original rules over the key line" loading="lazy">
+    <figcaption>The rules screen on its <em>Party</em> tab. Every row starts at the original game's value, and the gold line under the rows reads <em>Original rules</em> until one is changed.</figcaption>
+  </figure>
   <h3 id="rules-run">Run and Difficulty</h3>
   <dl class="kv">
     <dt>Mode</dt><dd><em>Story</em>, or <em>Boss Rush</em>: the story bosses back to back.</dd>

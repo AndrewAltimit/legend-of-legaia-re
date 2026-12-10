@@ -78,6 +78,8 @@ fn a_player_aimed_scale_ramp_lerps_the_player_each_frame() {
         w.actors[0].move_state.field_72, 0,
         "a ramp writes nothing at install"
     );
+    // The op's own frame takes no step (`RampScheduler::install_held`).
+    w.tick_player_scale_ramp();
     let mut seen = Vec::new();
     for _ in 0..5 {
         w.tick_player_scale_ramp();

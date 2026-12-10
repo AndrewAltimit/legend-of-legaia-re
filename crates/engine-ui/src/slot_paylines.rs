@@ -21,10 +21,6 @@
 use legaia_render_kernels::gpu_line::{LineRule, line_run_prims};
 use legaia_render_kernels::screen_prim::{PSX_DISPLAY_W, ScreenPrim, line_quad};
 
-/// Ordering-table bucket the payline quads link at: over the reels, under
-/// every UI overlay the host composites later.
-pub const PAYLINE_OT: u32 = 2;
-
 /// Width of the framebuffer the segment endpoints are expressed on.
 pub const SLOT_FRAMEBUFFER_W: f32 = 640.0;
 
@@ -55,7 +51,8 @@ pub fn payline_screen_prims(segments: &[PaylineSegment]) -> Vec<ScreenPrim> {
 /// [`payline_line_rule`], and links by its depth among the machine's scene
 /// as retail's does: the glass furniture at `z = -800` stands nearer and
 /// draws over the lines' ends (the medallions and the lamps), the reels
-/// behind them under. The clean stage keeps [`PAYLINE_OT`], over the scene.
+/// behind them under. The clean stage links its one-pixel quads in the same
+/// bucket, so the medallions cover the lines there too.
 pub fn payline_screen_prims_at(segments: &[PaylineSegment], display_w: u32) -> Vec<ScreenPrim> {
     if display_w >= SLOT_FRAMEBUFFER_W as u32 {
         let rule = payline_line_rule();
@@ -89,7 +86,7 @@ pub fn payline_screen_prims_at(segments: &[PaylineSegment], display_w: u32) -> V
                 [s.rgb[0], s.rgb[1], s.rgb[2], 0xFF],
                 s.semi,
                 0,
-                PAYLINE_OT,
+                crate::slot_cabinet::scene_depth_ot(f32::from(s.z)),
             )
             .map(ScreenPrim::Flat)
         })
@@ -132,7 +129,9 @@ mod tests {
         assert_eq!(ys.iter().max().unwrap() - ys.iter().min().unwrap(), 1);
         assert!(q.semi_transparent);
         assert_eq!(q.abr_mode, 0);
-        assert_eq!(q.ot_index, PAYLINE_OT);
+        // Linked by its depth, behind the glass furniture (z = -800).
+        assert_eq!(q.ot_index, crate::slot_cabinet::scene_depth_ot(-768.0));
+        assert!(q.ot_index > crate::slot_cabinet::scene_depth_ot(-800.0));
     }
 
     /// On the 640-wide display a segment is its pixel runs: the endpoints

@@ -1380,6 +1380,8 @@ impl PlayWindowApp {
         // The slot machine's own VRAM (its art pack), resident while the
         // machine is on screen.
         self.refresh_slot_cabinet_gpu();
+        // The boot logo pass's VRAM, resident while PSX mode draws it.
+        self.refresh_boot_logo_gpu();
         let slot_prims = self.slot_cabinet_screen_prims();
         // The hall, cut to what the GPU draws under this frame's camera.
         self.refresh_dance_venue_view();

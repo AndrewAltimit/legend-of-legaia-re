@@ -336,10 +336,12 @@
   "android": {
    "package": "legaia-android",
    "deps": [
+    "engine-render",
     "engine-shell",
     "engine-system",
     "engine-touch",
-    "release-version"
+    "release-version",
+    "updater"
    ],
    "dev_deps": [],
    "bins": [],
@@ -2382,6 +2384,7 @@
    "track": "engine",
    "scope": "winit 0.30 + wgpu 30; software PSX VRAM (1024×512 R16Uint, per-prim CBA/TSB + CLUT decode in fragment shader); text overlay via the <code>legaia-font</code> atlas.",
    "dependents": [
+    "android",
     "asset-viewer",
     "engine-shell"
    ],
@@ -4918,8 +4921,9 @@
    "modules": [],
    "band": "leaves",
    "track": "tooling",
-   "scope": "One-click updates for the launcher and Explorer: find a newer GitHub release, then download it, check it against <code>SHA256SUMS</code> and install it over the release folder, through the system's <code>curl</code> and <code>tar</code>.",
+   "scope": "One-click updates for the launcher and Explorer: find a newer GitHub release, then download it, check it against <code>SHA256SUMS</code> and install it over the release folder through the system's <code>curl</code> and <code>tar</code>, or on Android hand the APK to the system's installer.",
    "dependents": [
+    "android",
     "engine-shell",
     "explorer"
    ],

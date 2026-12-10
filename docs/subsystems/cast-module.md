@@ -3546,7 +3546,10 @@ bank-3 quads ([effect VM](effect-vm.md#the-sprite-arms-draw)). The splashes are 
 (`+0x9E = 1`, ten columns, radius `16` and height `32` growing at `+0xC0` / `+0xC2`) in the
 rain colour, which the routine writes into the record before each spawn; it then stores
 the landing point's `min(IR3, 0x2000) >> 1` into the part's `+0x78`, so a splash starts on
-its depth cue and its `LEVEL_RATE` fades it from there. A storm holds up to `64` live at
+its depth cue and its `LEVEL_RATE` fades it from there. The routine runs in the draw tick,
+behind the frame's part walk, so a splash takes only the seater's run on the frame it lands
+and its first part tick a frame later (`SummonPartRuntime::after_walk`); stepped on its
+spawn frame it stood one stage larger and fainter than retail's. A storm holds up to `64` live at
 once on both sides. Each streak
 is depth-tested at the entry it links at (`rain_line_prims`), so the creature covers the ones
 behind it. The call follows everything the module's pass does, the hit's roll included
@@ -5443,7 +5446,9 @@ fold.
   window.
 - **The landing.** Arm 7 decelerates over `scalar << 9` drained `2 * scalar`
   a frame, snaps the angle back to the slot boundary it crosses, flashes white
-  (`FUN_80024E80`, a `0x20`-frame ramp), retires the backdrop, spawns the
+  (`FUN_80024E80`, a `0x20`-frame ramp, which the actor walk steps on its
+  spawn pass as it does the action SM's fades; see
+  [the fade spawn](battle-action.md)), retires the backdrop, spawns the
   three landing records and raises cue `0x14A` (`0x14B` on the full heal). The
   slot at angle `0x800` is the outcome. Arm 9 opens the ring out, grows that
   icon (`+0x72` and `+0x16` up a delta a frame) and puts its name

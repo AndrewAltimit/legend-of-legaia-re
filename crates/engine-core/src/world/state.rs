@@ -83,6 +83,9 @@ pub struct World {
     /// DualShock rumble: the two motor words, their script ramps and the
     /// actuator payload this tick produced.
     pub rumble: WorldRumble,
+    /// The field ripple's three scene words, their ramps and this frame's
+    /// row warp ([`super::FieldRipple`]).
+    pub field_ripple: super::FieldRipple,
     /// Story / system flag words: the retail flag arrays and the story-flag bit image the scripts test and set.
     pub flags: StoryFlagState,
     /// The field fog-particle pool (`_DAT_8007B7E0`) the ambient emitter
@@ -553,6 +556,7 @@ impl World {
             party: PartyState::new(),
             presentation: ScreenFxState::new(),
             rumble: WorldRumble::default(),
+            field_ripple: Default::default(),
             flags: StoryFlagState::new(),
             fog: legaia_engine_field::fog_particles::FogPool::new(),
             field_cost_table: None,

@@ -9,6 +9,8 @@ pub(crate) struct SurfaceParts {
     pub(crate) instance: wgpu::Instance,
     /// The adapter in one line, as the log names it.
     pub(crate) adapter_line: String,
+    /// The adapter's identity, which keys its pipeline cache.
+    pub(crate) adapter_info: wgpu::AdapterInfo,
     pub(crate) surface: wgpu::Surface<'static>,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
@@ -59,6 +61,7 @@ where
     let surface = instance
         .create_surface(window)
         .context("create wgpu surface")?;
+    crate::profile::startup("instance + surface");
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower,
@@ -68,21 +71,24 @@ where
         })
         .await
         .context("request adapter")?;
+    crate::profile::startup("adapter");
     let (device, queue) = adapter
         .request_device(&device_descriptor(&adapter))
         .await
         .context("request device")?;
+    crate::profile::startup("device");
     let mut parts = configure_surface(instance, surface, &adapter, device, queue, width, height);
     parts.upscaler_reason = upscaler_reason;
     Ok(parts)
 }
 
-/// The device every host renders through: no optional features, the
+/// The device every host renders through: no optional features but the
+/// pipeline cache where a host keeps one ([`super::super::pipes`]), the
 /// downlevel limits raised to the adapter's texture sizes.
 pub(crate) fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     wgpu::DeviceDescriptor {
         label: Some("legaia engine device"),
-        required_features: wgpu::Features::empty(),
+        required_features: super::super::pipes::cache_features(adapter),
         required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
         memory_hints: wgpu::MemoryHints::default(),
         trace: wgpu::Trace::Off,
@@ -140,6 +146,7 @@ pub(crate) fn configure_surface(
     SurfaceParts {
         instance,
         adapter_line,
+        adapter_info: info,
         surface,
         device,
         queue,

@@ -141,7 +141,12 @@ impl EngineWindow {
             }
         };
         let size = window.inner_size();
-        let renderer = match Renderer::new(window.clone(), size.width, size.height) {
+        let renderer = match Renderer::new_with(
+            window.clone(),
+            size.width,
+            size.height,
+            setup.warm_pipelines,
+        ) {
             Ok(r) => r,
             Err(e) => {
                 log::error!("Renderer::new: {e:#}");
@@ -274,6 +279,10 @@ pub struct WindowSetup {
     /// where it last closed (the host checks it is still on a monitor);
     /// `None` lets the desktop place it. Ignored when fullscreen.
     pub position: Option<[i32; 2]>,
+    /// Build every render pipeline ahead on a background thread
+    /// ([`Renderer::new_with`]); off for a window that draws a few (the
+    /// launcher), whose pipelines are then built by their first draw.
+    pub warm_pipelines: bool,
 }
 
 impl Default for WindowSetup {
@@ -303,6 +312,7 @@ impl WindowSetup {
             logical_size: (320.0 * k, 240.0 * k),
             fullscreen,
             position: None,
+            warm_pipelines: true,
         }
     }
 }

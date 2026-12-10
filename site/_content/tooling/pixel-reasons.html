@@ -58,7 +58,7 @@ scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --corrected-fil
 scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --frames KEPT --mask-film 'FILM:LO..HI=x,y,w,h'</code></pre>
   <p>A film's correction is the gate's film run again with the cause's setting: <code>film-strict.py --gate --only</code> films the named films the gate's way and <code>--engine-env</code> hands the setting to the engine. Such a film is strict but for that setting, which the claim reads and the gate never does. A film mask needs the pictures the gate deletes, so it reads a run of the same film that kept them (<code>--frames</code>); that run must lose what the gate's run loses on every pair of the stretch, or the claim is refused. A region of <code>@parts:DIR</code> is each pair's footprint of the cast parts a run in <code>DIR</code> left out of the draw: the pixels where the engine's frame changes without them. A region of <code>@prims:DIR:tpage=T,clut=C</code> is what the engine's own census of each frame covers with the packets of those fields.</p>
   <p>Prefer a correction. A mask shows where the pixels are and leaves the why to the evidence; its claim records the region's area, so a wide mask over a few pixels can be seen. A mask can also be computed from the state (a file of 224 rows of booleans, the still's width); its row then says how, so anyone can compute it again.</p>
-  <p>A still is as wide as the display it compares: 320, or 640 for the slot machine&rsquo;s hi-res mode, whose two displays are compared pixel for pixel. Its baseline row then carries its pixel count, and its masks and claims are in its own pixels.</p>
+  <p>A still is as wide as the display it compares: 320, or 640 for the slot machine&rsquo;s hi-res mode, whose two displays are compared pixel for pixel; and as tall: 224 rows, or 480 for the boot logo pass&rsquo;s 640&times;480 display. Its baseline row then carries its pixel count, and its masks and claims are in its own pixels.</p>
   <p>An <code>engine-gap</code> row is work, not an excuse. It stays until the engine is fixed.</p>
 </section>
 
@@ -73,6 +73,8 @@ target/ot-soft ram.bin vram.bin 0 out/r0      # out/r0.fb, .own, .prev, .cnt, .p
     <li>On a field state the record often is the displayed frame: <code>dolk2_field_door_hop</code> and <code>town0d_house_interior</code> read to the pixel.</li>
   </ul>
   <p>Where the record matches the capture at a differing pixel, its packet is the one retail drew there. Running the port's rule on that packet tells a rule gap from an input gap: if the rule gives retail's texel and colour, the port fed the rasteriser something else.</p>
+  <p>Where no state holds the packet, the port's own census does: <code>LEGAIA_DIAG_BATTLE_PRIMS</code> writes each primitive's screen corners and UVs. <code>build.sh</code> also builds <code>quad-probe</code>, which draws one such quad with the same GPU on a synthetic page whose texels encode their own U/V, and prints the texel it samples at each pixel it fills, or nothing at a pixel its walk leaves alone. That separates a texel rule from coverage: a differing pixel no packet of the census fills under the emulator's walk is a corner the port placed elsewhere, whatever texel rule paints it.</p>
+<pre><code>target/quad-probe 0 35 130 224 224  20 130 224 255  36 129 255 224  22 129 255 255</code></pre>
 </section>
 
 <section class="doc-section" id="stale" data-doc="when-a-claim-goes-stale">

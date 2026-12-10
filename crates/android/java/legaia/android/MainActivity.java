@@ -6,9 +6,17 @@
 package legaia.android;
 
 import android.app.NativeActivity;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.database.Cursor;
 import android.hardware.input.InputManager;
 import android.media.AudioAttributes;
@@ -22,7 +30,11 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.Display;
+import android.view.Surface;
+import android.view.SurfaceHolder;
 import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -38,10 +50,17 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Arrays;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends NativeActivity implements InputManager.InputDeviceListener {
     private static final int PICK = 1;
     private static final int EXPORT = 2;
+    private static final int ALLOW_INSTALL = 3;
+    private static final String INSTALL_RESULT = "legaia.android.INSTALL_RESULT";
 
     private final StringBuilder out = new StringBuilder();
     private String pickKind = "disc";
@@ -49,6 +68,9 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
     private File exportFrom;
     private String insets = "";
     private AudioFocusRequest focus;
+    // The answer an update's install is waiting for: the settings page
+    // closing, then the package installer's result.
+    private final ArrayBlockingQueue<String> installAnswer = new ArrayBlockingQueue<>(4);
 
     private void put(String line) {
         synchronized (out) {
@@ -63,9 +85,15 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
         // overrides below, rather than the native queue.
         getWindow().takeInputQueue(null);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        // The game runs at 60 frames a second: a display that can, runs at 60.
+        // The game runs at 60 frames a second: a display that can, runs at 60
+        // (or a multiple). A 144 Hz panel shows a 60 Hz game 2.4 refreshes a
+        // frame, an uneven 2-3 cadence no frame pacing can hide.
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         lp.preferredRefreshRate = 60f;
+        Display.Mode mode = sixtyMode();
+        if (mode != null) {
+            lp.preferredDisplayModeId = mode.getModeId();
+        }
         getWindow().setAttributes(lp);
         immersive();
         InputManager im = getSystemService(InputManager.class);
@@ -73,6 +101,64 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
         for (int id : InputDevice.getDeviceIds()) {
             device(id);
         }
+    }
+
+    // The display mode at the current resolution whose refresh is 60 Hz, or
+    // failing that the lowest multiple of 60 (120, 180, 240); null when the
+    // display has neither (the system keeps its own choice).
+    private Display.Mode sixtyMode() {
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode cur = d.getMode();
+        Display.Mode best = null;
+        for (Display.Mode m : d.getSupportedModes()) {
+            if (m.getPhysicalWidth() != cur.getPhysicalWidth()
+                    || m.getPhysicalHeight() != cur.getPhysicalHeight()) {
+                continue;
+            }
+            float k = m.getRefreshRate() / 60f;
+            if (Math.abs(k - Math.round(k)) > 0.02f || Math.round(k) < 1) {
+                continue;
+            }
+            if (best == null || m.getRefreshRate() < best.getRefreshRate()) {
+                best = m;
+            }
+        }
+        Log.i("legaia", "display: " + Math.round(cur.getRefreshRate()) + " Hz, asking for "
+                + (best == null ? "no mode change" : Math.round(best.getRefreshRate()) + " Hz"));
+        return best;
+    }
+
+    // The surface's frame rate hint: 60, a fixed-rate source, so the system
+    // runs the display at 60 or a multiple even where the mode list or the
+    // window's preference is not honoured (Android 11+; 12+ allows a
+    // non-seamless switch, a brief blank, rather than keeping 144 Hz).
+    private static void frameRateHint(SurfaceHolder holder) {
+        Surface s = holder.getSurface();
+        if (s == null || !s.isValid()) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                s.setFrameRate(60f, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                        Surface.CHANGE_FRAME_RATE_ALWAYS);
+            } else if (Build.VERSION.SDK_INT >= 30) {
+                s.setFrameRate(60f, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+            }
+        } catch (RuntimeException e) {
+            Log.w("legaia", "frame rate hint: " + e);
+        }
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {
+        super.surfaceCreated(holder);
+        frameRateHint(holder);
+    }
+
+    @Override
+    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        super.surfaceChanged(holder, format, width, height);
+        frameRateHint(holder);
     }
 
     private void immersive() {
@@ -311,6 +397,16 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
             case "finish":
                 runOnUiThread(this::finish);
                 return "";
+            case "package":
+                return getPackageName();
+            case "cache":
+                return getCacheDir().getAbsolutePath();
+            case "fetch":
+                return fetch(arg);
+            case "download":
+                return download(arg);
+            case "install":
+                return install(arg);
             default:
                 return "";
         }
@@ -409,6 +505,8 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
             }
             String kind = pickKind;
             new Thread(() -> copyIn(uri, kind), "legaia-pick").start();
+        } else if (request == ALLOW_INSTALL) {
+            installAnswer.offer("back");
         } else if (request == EXPORT && result == RESULT_OK && uri != null) {
             File from = exportFrom;
             new Thread(() -> copyOut(from, uri), "legaia-export").start();
@@ -495,5 +593,243 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
         }
         String m = msg;
         runOnUiThread(() -> Toast.makeText(this, m, Toast.LENGTH_LONG).show());
+    }
+
+    // --- Updates (crates/updater, through crates/android/src/app.rs) --------
+    //
+    // Each call comes from the updater's own thread and blocks until it is
+    // done; the answer is "ok" or "err" on the first line, then the body or
+    // the reason.
+
+    private static HttpURLConnection open(String url, int readMs) throws java.io.IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(readMs);
+        c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", "legaia-updater");
+        if (url.endsWith("/releases/latest")) {
+            c.setRequestProperty("Accept", "application/vnd.github+json");
+        }
+        int code = c.getResponseCode();
+        if (code / 100 != 2) {
+            c.disconnect();
+            throw new java.io.IOException("HTTP " + code + " from " + c.getURL().getHost());
+        }
+        return c;
+    }
+
+    /** The body of a URL as text, at most 4 MB. */
+    private String fetch(String url) {
+        HttpURLConnection c = null;
+        try {
+            c = open(url, 15000);
+            java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+            try (InputStream in = c.getInputStream()) {
+                byte[] buf = new byte[1 << 14];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    body.write(buf, 0, n);
+                    if (body.size() > (4 << 20)) {
+                        throw new java.io.IOException("the answer is too long");
+                    }
+                }
+            }
+            return "ok\n" + body.toString("UTF-8");
+        } catch (Exception e) {
+            return "err\ncould not reach the release server: " + e.getMessage();
+        } finally {
+            if (c != null) {
+                c.disconnect();
+            }
+        }
+    }
+
+    /** Download "url\ndest" into dest. */
+    private String download(String arg) {
+        int nl = arg.indexOf('\n');
+        if (nl < 0) {
+            return "err\nno destination";
+        }
+        File dest = new File(arg.substring(nl + 1));
+        HttpURLConnection c = null;
+        try {
+            c = open(arg.substring(0, nl), 30000);
+            try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(dest)) {
+                byte[] buf = new byte[1 << 16];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    o.write(buf, 0, n);
+                }
+            }
+            return "ok";
+        } catch (Exception e) {
+            dest.delete();
+            return "err\n" + e.getMessage();
+        } finally {
+            if (c != null) {
+                c.disconnect();
+            }
+        }
+    }
+
+    private static Signature[] signers(PackageInfo p) {
+        if (p.signingInfo == null) {
+            return null;
+        }
+        return p.signingInfo.hasMultipleSigners() ? p.signingInfo.getApkContentsSigners()
+                : p.signingInfo.getSigningCertificateHistory();
+    }
+
+    /** Why the package at apk is not this app's next version, or null. */
+    private String refusal(File apk) {
+        PackageManager pm = getPackageManager();
+        PackageInfo next = pm.getPackageArchiveInfo(apk.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
+        if (next == null) {
+            return "the download is not an Android package.";
+        }
+        if (!getPackageName().equals(next.packageName)) {
+            return "the download is another app (" + next.packageName + ").";
+        }
+        PackageInfo now;
+        try {
+            now = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+        } catch (PackageManager.NameNotFoundException e) {
+            return "this app is not installed as a package.";
+        }
+        if (next.getLongVersionCode() <= now.getLongVersionCode()) {
+            return "the download is not newer than this app.";
+        }
+        // The installer refuses another key too, and an uninstall would delete
+        // the saves: say so before it is asked.
+        Signature[] a = signers(next);
+        Signature[] b = signers(now);
+        if (a != null && b != null && a.length > 0 && b.length > 0
+                && !Arrays.asList(b).contains(a[a.length - 1])
+                && !Arrays.asList(a).contains(b[b.length - 1])) {
+            return "the download is signed with another key than this app, so Android would not "
+                    + "install it over this one.";
+        }
+        return null;
+    }
+
+    private String waitAnswer(long minutes) {
+        try {
+            String a = installAnswer.poll(minutes, TimeUnit.MINUTES);
+            return a == null ? "err\nthe installer did not answer." : a;
+        } catch (InterruptedException e) {
+            return "err\nstopped waiting for the installer.";
+        }
+    }
+
+    private final BroadcastReceiver installResult = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context ctx, Intent intent) {
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            Log.i("legaia", "update install status " + status + (msg == null ? "" : ": " + msg));
+            switch (status) {
+                case PackageInstaller.STATUS_PENDING_USER_ACTION: {
+                    Intent confirm = Build.VERSION.SDK_INT >= 33
+                            ? intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
+                            : intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                    if (confirm == null) {
+                        installAnswer.offer("err\nthe installer asked nothing.");
+                        return;
+                    }
+                    try {
+                        startActivity(confirm);
+                    } catch (RuntimeException e) {
+                        installAnswer.offer("err\nthe installer could not open: " + e.getMessage());
+                    }
+                    return;
+                }
+                case PackageInstaller.STATUS_SUCCESS:
+                    installAnswer.offer("ok");
+                    return;
+                case PackageInstaller.STATUS_FAILURE_ABORTED:
+                    installAnswer.offer("cancelled");
+                    return;
+                default:
+                    installAnswer.offer("err\nAndroid did not install it"
+                            + (msg == null ? "." : " (" + msg + ")."));
+            }
+        }
+    };
+
+    /** Hand the verified APK at path to the package installer; wait for its answer. */
+    private String install(String path) {
+        File apk = new File(path);
+        String why = refusal(apk);
+        if (why != null) {
+            return "err\n" + why;
+        }
+        installAnswer.clear();
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            runOnUiThread(() -> {
+                Toast.makeText(this, "Allow \"Install unknown apps\" for Legend of Legaia, then go back "
+                        + "to finish the update.", Toast.LENGTH_LONG).show();
+                try {
+                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName())), ALLOW_INSTALL);
+                } catch (RuntimeException e) {
+                    installAnswer.offer("back");
+                }
+            });
+            waitAnswer(15);
+            // Still not allowed, the session goes ahead anyway: the system's
+            // installer then explains it itself, with its own way to the
+            // setting (and Android 17's "Ask every time" asks there).
+            Log.i("legaia", "install unknown apps allowed: "
+                    + getPackageManager().canRequestPackageInstalls());
+        }
+        installAnswer.clear();
+        PackageInstaller pi = getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params =
+                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(getPackageName());
+        params.setSize(apk.length());
+        int id = -1;
+        try {
+            IntentFilter filter = new IntentFilter(INSTALL_RESULT);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(installResult, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(installResult, filter);
+            }
+            id = pi.createSession(params);
+            try (PackageInstaller.Session s = pi.openSession(id)) {
+                try (InputStream in = new FileInputStream(apk);
+                     OutputStream o = s.openWrite("base.apk", 0, apk.length())) {
+                    byte[] buf = new byte[1 << 16];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        o.write(buf, 0, n);
+                    }
+                    s.fsync(o);
+                }
+                Intent done = new Intent(INSTALL_RESULT).setPackage(getPackageName());
+                PendingIntent sender = PendingIntent.getBroadcast(this, id, done,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                s.commit(sender.getIntentSender());
+            }
+            id = -1;
+        } catch (Exception e) {
+            if (id >= 0) {
+                pi.abandonSession(id);
+            }
+            unregister();
+            return "err\ncould not start the install: " + e.getMessage();
+        }
+        String answer = waitAnswer(30);
+        unregister();
+        return answer;
+    }
+
+    private void unregister() {
+        try {
+            unregisterReceiver(installResult);
+        } catch (IllegalArgumentException e) {
+            // not registered
+        }
     }
 }

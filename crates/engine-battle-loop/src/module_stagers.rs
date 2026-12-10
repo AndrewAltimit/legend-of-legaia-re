@@ -442,7 +442,10 @@ impl CastFxState {
             // after the seater's own run zeroed it through the record's
             // `CTRL_74`: the splash starts on the depth cue its landing point
             // projected to, and its `LEVEL_RATE` fades it on from there.
+            // Seated from the draw tick, behind the frame's part walk: the
+            // seater's run is the splash's only step on its spawn frame.
             for p in &mut scene.parts[first..] {
+                p.after_walk = true;
                 p.tag = Some(legaia_render_kernels::cast_rain::RAIN_SPLASH_RECORD);
                 p.seat_pokes.push((0x78, s.depth_half as u16));
             }

@@ -1707,12 +1707,13 @@ last return's plus `n - 1` (`0x8005FBE8..0x8005FC18`), then for the next vertica
 (`0x8005FC2C..0x8005FC38`), and only then stores the root counter as the next frame's
 base (`0x8005FCA4..0x8005FCB0`); a step under `2` waits `VSync(0)`, the next blank. A
 frame still running at its step's last blank therefore runs on to the first blank
-after its work, and its span is `max(step, (cost + 20) / 263 + 1)` vsyncs. The `20`
+after its work, and its span is `max(step, (cost + 6) / 263 + 1)` vsyncs. The `6`
 hblanks are what a frame spends past its cost word: the vblank handler and `VSync`'s
 return ahead of the base, and the ring update between `FUN_800173BC` and the call
-(`0x80017044..0x800171C0`). PCSX-Redux's strike recordings' spans read it best at `20`
-(`.968` of `4145` frames), and the ten loaded frames of the Flying Knee `--cd-trace`
-recording bound it to `-4..38`. Grade `disassembly` for the law, `capture` for the
+(`0x80017044..0x800171C0`). The recordings' step-`2` frames near the edge bound it: over
+every PCSX-Redux battle film's `924` such frames, `2` to `9` read `903` spans right and `20`
+only `693`, since retail runs frames of `504..516` in two vsyncs and those of `524` and up
+in three; the ten loaded frames of the Flying Knee `--cd-trace` recording bound it to `-4..38`. Grade `disassembly` for the law, `capture` for the
 constant.
 
 Under a clip's polls the cost is the frame's work at what the polls leave of the CPU.
@@ -4109,10 +4110,11 @@ Grade `capture`.
 
 A polled frame's end also runs under the polls: over the `80` fully polled frames of five
 recordings (the four above and Vahn's Chain late) the recorded cost reads the frame's vsync
-count right on `79` for any frame end from `28` to `40` hblanks, and on `76` at the unloaded
-frame's `20` (`FRAME_END_HBLANKS`). Priced at `34` on the arts shouts' polled frames, the arts
+count right on `79` for any frame end from `28` to `40` hblanks, and on `76` at an unloaded
+frame's `20`. Priced at `34` on the arts shouts' polled frames, the arts
 films move by `.0004` on the mean and none gains (Tornado Flame `.917` against `.924`): the port's
-voiced frames already land on retail's lengths through the census ratio, so the end stays `20`.
+voiced frames already land on retail's lengths through the census ratio, so a polled frame keeps the unloaded end
+(`FRAME_END_HBLANKS`).
 Grade `capture`.
 
 **Port.** `WorldToggles::battle_cd_timing` (`CdTiming`) picks the machine. `PcsxRedux`, the

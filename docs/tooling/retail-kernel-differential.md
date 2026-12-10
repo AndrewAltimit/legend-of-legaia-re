@@ -1478,6 +1478,14 @@ leaves owes the rest of the pass's sink, and arm `0x13` places it off the word i
 wait letting go on the port's cap (`SETTLE_TICK_LIMIT`) before a slow fade ended: the cap counts battle frames, not
 vsyncs, so a slower frame step cuts no wait short.
 
+A capture arm's part walk is owed the same way. Dark Typhoon's arm 3 sinks the vortex records
+`-12 * step` a pass ahead of its gate (`0x801F71C0..0x801F721C`); a handing tick that walked once
+parked the vortex `12` short of retail's `-0x300` and the swirl a row low through the rest of the cast.
+The held ticks' part walk (`ModulePassMoves::parts`, the deltas of `CapturePartWrite` on the axes it
+stores no position of) repeats for the rest of a handing pass beside the seat moves
+(`World::repeat_module_seat_moves`), and an axis the handing tick stores takes none (arm 2 parks the
+vortex at `(0, 0x300)` on its pass).
+
 `STEP_GAPS` is empty. Aluru's arm `0x14` and Barra's arm `0xF` wait on a dead victim's colour word alone
 (`lw v0,4(s3)` / `bnez` at `0x801F8870` in PROT 0916 and `0x801F81A4` in PROT 0917; a live victim on its clip
 `+0x1D9` reading idle), a word that eases out only under the defeat fade the commit's monster-death arm arms at the

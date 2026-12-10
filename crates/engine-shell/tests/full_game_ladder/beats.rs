@@ -679,6 +679,17 @@ pub(super) fn play_beats(
                 }
                 continue;
             }
+            if pad_hand()
+                && edge_probes()
+                && reach_beat_undoes(session, &mf, &man, usize::from(rec))
+            {
+                if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
+                    eprintln!(
+                        "    [beat-skip] {name} P2[{rec}] clears a reach flag the story holds"
+                    );
+                }
+                continue;
+            }
             walked.insert(rec);
             let f0 = flags_of_world(session);
             ran += 1;

@@ -374,6 +374,18 @@ pub struct WorldToggles {
     /// arts' and enemy casts' step agreement, no film falling past `.01`.
     /// The session sets it either way from `LEGAIA_BATTLE_LEAF_BUILDS`.
     pub battle_leaf_builds: bool,
+    /// Under [`Self::battle_census_retail_culls`], the census priced on the
+    /// retail interpreter's own frames (`frame_clock::regrounded_leaf_frame_work`):
+    /// the grid at its walk's cycles, a shadow packet at its builder's and each
+    /// drawn body's draw, decode and tick as their own term, in place of the
+    /// recordings' fitted line (`frame_clock::leaf_frame_work`), which priced a
+    /// full party's battle-end and Done-band frames `10` to `20` hblanks over
+    /// retail's. Off by default: Garmel's battle end takes retail's steps
+    /// under it (`.980` to `.992`), but the ropeway's Done band and results
+    /// hold then sit on the step-`2` edge where retail's ring holds `3`
+    /// (`.990` to `.942`). The session sets it either way from
+    /// `LEGAIA_BATTLE_LEAF_REGROUNDED`.
+    pub battle_leaf_regrounded: bool,
     /// The battle census walks an effect part whose `+0x42` is raised
     /// through the table renderer's price (the actor render's far arm,
     /// `FUN_8002735C`) instead of the prim dispatcher's. The session sets it
@@ -565,6 +577,29 @@ pub struct WorldToggles {
     /// field-sound films' drift is not the box's (docs/subsystems/engine.md,
     /// "The dialogue box").
     pub field_cost_box: bool,
+    /// Under [`Self::derived_frame_cost`], price each live field clone
+    /// (`4C 14`, the after-image a record bursts behind an actor) as a draw
+    /// of the body it copied: the clone keeps the source's record pointer
+    /// (`FUN_801D835C`), and the draw walk draws it as a model.
+    /// `retail-exec actor-draws` inside `kor5` `P2[3]`'s burst (a film state
+    /// at vsync `1436`, eleven frames on) walks five clones of `275`
+    /// primitives at `57255..63744` cycles each, `+155` hblanks over the
+    /// burst. On by default; the native session takes
+    /// `LEGAIA_FIELD_COST_CLONES=0` / `=1` over the default.
+    pub field_cost_clones: bool,
+    /// The dialog pager's rested calls keep a box's call cadence: a box the
+    /// record opens inside the rest behind a closed box takes its first live
+    /// call on the game frame the rest runs out on
+    /// ([`legaia_engine_dialog::dialog::OwnedDialogPanel::pass_rested_vsync`];
+    /// the rest is a return at the head of `FUN_801D84D0`, `0x801D8630`).
+    /// Off, the box's cadence stands still through the rest and can come
+    /// out of it on the vsync between two frames. The native session takes
+    /// `LEGAIA_PAGER_REST_CADENCE=0` / `=1` over the default. Off by default:
+    /// the cutscene films' box timing moves to retail's with it (`jouind`
+    /// `P2[4]` to retail's vsyncs), but nine films whose engine side already
+    /// runs early from the field frame cost lose the frame the frozen
+    /// cadence gave back.
+    pub pager_rest_cadence: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the
     /// interrupts of the vblanks its time spans, a whole vblank's or none
     /// ([`field_frame_units::frame_interrupt_x100`](super::field_frame_units::frame_interrupt_x100)),
@@ -1112,6 +1147,7 @@ impl WorldToggles {
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,
+            battle_leaf_regrounded: false,
             battle_far_arm_parts: false,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
@@ -1131,6 +1167,8 @@ impl WorldToggles {
             field_cost_exact_paths: true,
             field_cost_hud: true,
             field_cost_box: false,
+            field_cost_clones: true,
+            pager_rest_cadence: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,
             field_cost_sprite_near: true,

@@ -149,8 +149,7 @@ impl PlayWindowApp {
         {
             return WindowSetup {
                 logical_size: (w, h),
-                fullscreen,
-                position: None,
+                ..WindowSetup::scaled(scale, fullscreen)
             };
         }
         WindowSetup::scaled(scale, fullscreen)

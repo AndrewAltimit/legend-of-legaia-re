@@ -78,6 +78,50 @@ pub fn publisher_logo_sprite_draws(
     out
 }
 
+/// One logo quad as retail's `POLY_GT4` packet, in the 640x480 display's
+/// pixels. The mirror of `legaia_engine_title::publisher_logos::LogoPacket`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogoPacketView {
+    pub xy: [(i16, i16); 4],
+    pub uv: [(u8, u8); 4],
+    pub tpage: u16,
+    pub clut: u16,
+    /// The vertex colour byte, on all four corners.
+    pub rgb: u8,
+}
+
+/// The ordering-table slot the logo packets link at (`FUN_801CFBB8`'s first
+/// argument, `0xA` from the sequencer and the pair drawers).
+pub const LOGO_OT: u32 = 0xA;
+
+/// The PSX-mode boot stage's logos: each packet as the textured Gouraud
+/// screen quad the GPU draws, sampling the boot pass's VRAM
+/// (`publisher_logos::build_vram_from_init_pak`) on a 640x480 display. The
+/// screen-primitive pass then walks it as the GPU does: two triangles, its
+/// own texel steps on each, the vertex colour's modulation and the dither.
+pub fn publisher_logo_screen_prims(
+    packets: &[LogoPacketView],
+) -> Vec<legaia_render_kernels::screen_prim::ScreenPrim> {
+    use legaia_render_kernels::screen_prim::{ScreenPrim, ScreenQuad};
+    packets
+        .iter()
+        .map(|p| {
+            let c = u32::from(p.rgb) * 0x0001_0101;
+            ScreenPrim::Textured(ScreenQuad {
+                xy: p.xy,
+                uv: p.uv,
+                clut: p.clut,
+                tpage: p.tpage,
+                color: c,
+                gouraud: Some([c; 4]),
+                semi_transparent: false,
+                ot_index: LOGO_OT,
+                depth: None,
+            })
+        })
+        .collect()
+}
+
 /// How the stage lands on the surface: `v * num / den` from a centred origin.
 ///
 /// A surface at least the stage's size takes the largest **integer** scale,

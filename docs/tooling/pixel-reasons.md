@@ -127,7 +127,8 @@ region computed from the state (`@` a `.npy` of `224` rows by the still's width 
 booleans) says in `how` how it was computed, so it can be computed again.
 
 A still is as wide as the display it compares: `320`, or `640` for the slot machine's
-hi-res mode, whose two displays are compared pixel for pixel. Its row in the baseline
+hi-res mode, whose two displays are compared pixel for pixel; and as tall: `224` rows, or
+`480` for the boot logo pass's 640x480 display. Its row in the baseline
 then carries its pixel count (`pixels`), and its masks and claims are in its own pixels.
 
 An `engine-gap` row is work, not an excuse. It stays until the engine is fixed, and then
@@ -164,6 +165,19 @@ that packet tells a rule gap from an input gap: if the rule gives retail's texel
 colour, the port fed the rasteriser something else.
 `SOFT_REVERSE=1` draws each bucket's packets in the opposite order and
 `SOFT_STOP=N` stops before packet `N`, for the background a blend read.
+
+Where no state holds the packet, the port's own census does: `LEGAIA_DIAG_BATTLE_PRIMS`
+writes each primitive's screen corners and UVs. `build.sh` also builds
+[`quad-probe`](../../scripts/pcsx-redux/ot-soft/quad-probe.cpp), which draws one such
+quad with the same GPU on a synthetic page whose texels encode their own `U`/`V`, and
+prints the texel it samples at each pixel it fills, or nothing at a pixel its walk
+leaves alone. That separates a texel rule from coverage: a differing pixel no packet
+of the census fills under the emulator's walk is a corner the port placed elsewhere,
+whatever texel rule paints it.
+
+```bash
+target/quad-probe 0 35 130 224 224  20 130 224 255  36 129 255 224  22 129 255 255
+```
 
 ## When a claim goes stale
 

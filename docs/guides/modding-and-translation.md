@@ -8,6 +8,11 @@ stay valid discs. Commands use the bare `./tool` form (source builds live at
 browser, on the project site's ROM patcher page - same code, compiled to
 WebAssembly, and nothing is uploaded.
 
+![The browser ROM patcher with a disc loaded: option groups such as Items and rewards (monster drops, treasure chests, town shops, each Off, Shuffle or Randomize), Exploration, New game start and Gameplay](../../site/img/guides/rom-patcher.jpg)
+
+*The ROM patcher page with a disc loaded: each part of the game is Off,
+Shuffle or Randomize, and every option has a ? that explains it.*
+
 > **For emulators and original PlayStation hardware, not the port.** A patched
 > disc is for an emulator or a real PS1. The port boots a patched USA disc and
 > reads its data tables (encounters, drops, shops, text), but options that

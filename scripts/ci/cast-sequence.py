@@ -364,7 +364,13 @@ def child_cmd(a, out: Path) -> Path | None:
     extracted = REPO / "extracted"
     if not (extracted / "PROT.DAT").exists():
         extracted = main_checkout() / "extracted"
-    env = dict(os.environ, LEGAIA_RC_CHILD_LOG="1", RUST_LOG="error")
+    # The scroller rects the child lands on its first pass, which rolls them:
+    # taken back to the table the GPU drew from the state, one frame, not to
+    # its displayed frame, two (`retail_scroll_rects_lagged`).
+    # The rects the state's fight scrolled with parts since retired, which the
+    # replay's fresh fight never runs (`retail_retired_scroll_rects`).
+    env = dict(os.environ, LEGAIA_RC_CHILD_LOG="1", RUST_LOG="error", LEGAIA_RC_SCROLL_LAG="1",
+               LEGAIA_RC_RETIRED_SCROLLS="1")
     if pin:
         # The film's own stream, tried ahead of the search list
         # (`LEGAIA_RC_PIN_SEED`, retail-compare's pin): the first stream that
@@ -679,6 +685,14 @@ def state_stage_cyclers(out: Path) -> str:
         lead = int(read_kv(out / "retail" / "done.txt").get("cast", "-1"))
     except ValueError:
         lead = -1
+    # A recording that kept its RAM at the cast begin (`LEGAIA_RAM_AT=0`)
+    # names the cyclers as retail's own passes left them there: the seat
+    # lands them with no lead to run. Run on the replay's opening instead,
+    # the lead goes on its passes, whose step is not retail's (Doomsday's
+    # row 479 stood two step-3 passes on at the cast begin).
+    at_cast = out / "retail" / f"ram_{lead:05d}.bin"
+    if lead > 0 and at_cast.is_file() and at_cast.stat().st_size == RAM_TOP - RAM_BASE:
+        ram, lead = at_cast.read_bytes(), 0
 
     def s16(va: int) -> int:
         v = int.from_bytes(ram[va - RAM_BASE:va - RAM_BASE + 2], "little")

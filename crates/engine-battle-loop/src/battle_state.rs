@@ -675,6 +675,10 @@ pub struct BattleState {
     /// The seated cyclers still running toward their cast-begin state
     /// ([`StageCyclerTrack`]). Empty on every ordinary fight.
     pub stage_cycler_tracks: Vec<StageCyclerTrack>,
+    /// A cast-begin seed due back after this pass's part tick: the rect it
+    /// matches and the state ([`StageCyclerTrack::kept`]). Empty on every
+    /// ordinary fight.
+    pub stage_cycler_restores: Vec<([u16; 4], Box<legaia_engine_vm::move_vm::ActorState>)>,
     /// Capture alignment: the roll a state past Element Change's arm 0
     /// accepted (`0x801C8FE4`), which the replay's arm 0 takes in place of its
     /// own. `None` on every ordinary fight.
@@ -1191,6 +1195,10 @@ pub struct BattleState {
     /// The action state the last ring push was made in and the passes made
     /// in it before that one (`measured_frame_cost_at`).
     pub frame_cost_state: Option<(u8, u8)>,
+    /// The battle end's drive reads under the regrounded price
+    /// (`frame_clock::battle_end_read_starts`): the last stage seen, the
+    /// vsyncs since it opened and the stage's reads already started.
+    pub end_read_track: crate::frame_clock::EndReadTrack,
     /// The work the last ring push priced the frame at, before a clip's polls
     /// or an arm table's step (the state's measured base plus its draw load):
     /// what the cast recorder logs beside the ring's entry.
@@ -2220,6 +2228,7 @@ impl BattleState {
             cue_clut_seed: None,
             stage_cycler_seeds: Vec::new(),
             stage_cycler_tracks: Vec::new(),
+            stage_cycler_restores: Vec::new(),
             element_roll_seed: None,
             forced_monster_cast_at_prompt: false,
             forced_monster_ground: [None; INFLIGHT_GROUND_SLOTS],
@@ -2299,6 +2308,7 @@ impl BattleState {
             waited_table_words: 0,
             frame_cpu_cost: 0,
             frame_cost_state: None,
+            end_read_track: Default::default(),
             frame_work: 0,
             drawn_polys: None,
             linked_polys: None,

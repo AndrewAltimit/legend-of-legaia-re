@@ -436,9 +436,22 @@ impl World {
                     .summon_stager
                     .as_ref()
                     .and_then(|st| self.summon_creature_def(st.spell_id));
+                // The node's `+0x58`, which the seat installer takes from the
+                // cast's own actor record (`battle_node_radius`); a creature
+                // with no catalog row (an enemy Seru's) fell to the party
+                // seat's `640`, which capped its distance fade at `0x500`
+                // where retail's Juggernaut reads `+0x58 = 0x380` and
+                // `+0x78 = 0x700`.
+                let radius = self
+                    .casting
+                    .summon_body_radius
+                    .or(actor.battle.render_radius)
+                    .unwrap_or_else(|| {
+                        creature.map_or(PARTY_BODY_RADIUS, |d| i16::from(d.size_class) << 5)
+                    });
                 (
                     SUMMON_CREATURE_SEAT,
-                    creature.map_or(PARTY_BODY_RADIUS, |d| i16::from(d.size_class) << 5),
+                    radius,
                     creature.map_or(0, |d| d.id as u8),
                 )
             }
@@ -803,6 +816,31 @@ mod tests {
             (plan.draw_colour >> 16) as u8,
         ];
         assert!(r > 0xF0 && g == 0 && b == 0, "{r:#x} {g:#x} {b:#x}");
+    }
+
+    /// The seated creature's distance fade reads the node size the seat
+    /// installer stored (`+0x58`, the cast record's size class `<< 5`), not
+    /// the party seat's `640`: an enemy Seru with no catalog row (Cort's
+    /// Juggernaut, `+0x58 = 0x380` in a retail RAM image of
+    /// `chitei2_cort_pre_mystic_circle`) takes the plain arm's `a2 << 2`,
+    /// weight `0x700`, where `640` capped it at `0x500`.
+    #[test]
+    fn the_summon_creature_fades_on_its_own_node_size() {
+        let mut world = battle_world();
+        let slot = 9;
+        world.actors[slot].active = true;
+        world.seat_summon_actor(slot);
+        world.battle_ctx.gauge_rearm_latch = 1;
+        world.actors[slot].move_state.world_z = 0;
+        let weight = |w: &World| {
+            w.battle_actor_draw_plan(slot, Some(&pose(9000.0)), 4.0, false)
+                .expect("the creature is a battle body")
+                .tint
+                .weight
+        };
+        assert_eq!(weight(&world), 0x500, "no record: the party seat's size");
+        world.casting.summon_body_radius = Some(0x380);
+        assert_eq!(weight(&world), 0x700);
     }
 
     /// The frame is dithered on the game's word, except a battle frame that

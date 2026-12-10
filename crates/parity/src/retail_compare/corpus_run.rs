@@ -341,6 +341,10 @@ pub(super) fn run_one(
         super::movie_run::run_movie(opts, entry, &retail, &mut report);
         return report;
     }
+    if retail.game_mode == super::LOGOS_MODE {
+        logos_run(opts, entry, &retail, &mut report);
+        return report;
+    }
     if !retail.class.seedable() {
         report.unseeded = retail.class.unseeded_reason().to_string();
         return report;
@@ -677,6 +681,39 @@ pub fn title_screen_drive(screen: TitleScreen) -> (String, u64) {
             )
         }
     }
+}
+
+/// The engine tick the boot logo state is taken at: inside the SCEA logo's
+/// hold at full level (`publisher_logos::RETAIL_SEQUENCE`: its 35 black
+/// settle frames and 16-frame fade-in come first, then 131 held frames), the
+/// stretch the `publisher_logos` capture stands in (cold-boot vsync 450, 72
+/// vsyncs past mode `0x11`). Every frame of the hold is the same picture.
+pub const LOGOS_CAPTURE_TICK: u64 = 120;
+
+/// The boot logo pass (`READ` mode `0x11`): no world to seed, so the engine
+/// boots its own front end (`--boot-ui`) and the state scores the frame at
+/// [`LOGOS_CAPTURE_TICK`]. In the accuracy mode that frame is the pass's own
+/// 640x480 display, compared pixel for pixel with retail's
+/// ([`crate::retail_compare_image::HIRES_TALL_H`]).
+fn logos_run(
+    opts: &RunOptions<'_>,
+    entry: &CorpusEntry,
+    retail: &RetailObs,
+    report: &mut StateReport,
+) {
+    // No press: the pad script names one past the capture tick.
+    let presses = format!("{}:Circle", LOGOS_CAPTURE_TICK + 1000);
+    title_front_run(
+        opts,
+        entry,
+        retail,
+        None,
+        false,
+        &presses,
+        LOGOS_CAPTURE_TICK,
+        false,
+        report,
+    );
 }
 
 /// A title-family screen: the menu, its pill row, or the Continue grid over

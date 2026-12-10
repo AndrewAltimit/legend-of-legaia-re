@@ -123,6 +123,12 @@ pub struct SummonPartRuntime {
     /// it the part tick on the frame it was seated
     /// ([`SummonScene::seat_walk`]).
     pub walk_reached: bool,
+    /// Seated after this frame's walk, from a draw-time call (Deadly Rain's
+    /// splashes, `FUN_80021B04` from `FUN_801F7B88` inside the battle draw
+    /// tick, which runs behind the part walk): the seater's run is its only
+    /// step on that frame, and the walk first reaches it on the next
+    /// ([`SummonScene::tick`] skips its part tick once and clears this).
+    pub after_walk: bool,
 }
 
 impl SummonPartRuntime {

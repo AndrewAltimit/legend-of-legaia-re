@@ -397,6 +397,8 @@ The read is the cast's own module, which loader B pages a few states earlier, an
 
 The new actor ticks on its spawn pass. The action SM runs inside the battle frame driver `FUN_80046A20` (`jal 0x801E295C` at `0x80047048`), which is the head node of actor list `0x8007C34C` (spawned from the template at `0x800767DC` by `0x80055FC0`); the spawner links the fade at that list's tail (`FUN_80020454`), and the walk `FUN_8002519C` reaches it later in the same pass. The first `0x34` row of a step-`3` cast already holds delay `17`, so the port steps a fade it spawns here by the pass (`spawn_screen_fade`), and records the step for the capture gate (`ScreenFxState::fade_spawn_step`).
 
+A cast module's tick runs inside the same SM pass, so its fades take the same step: Fatal Decision's landing flash, spawned on a one-vsync pass, reads `0x4F` in retail's table seven step-`3` passes on (ramp step `22`, not `21`), and the port seats both through `World::spawn_battle_pass_fade`.
+
 **Next:** `0x34`.
 
 #### State `0x34` - Summon - actor freeze

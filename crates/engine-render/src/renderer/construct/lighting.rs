@@ -132,8 +132,8 @@ pub(super) struct ShadowPassParts {
     pub(super) uniforms_bg: wgpu::BindGroup,
     /// Slots the uniform buffer starts with; grown on demand.
     pub(super) initial_capacity: usize,
-    pub(super) vram_pipeline: wgpu::RenderPipeline,
-    pub(super) color_pipeline: wgpu::RenderPipeline,
+    pub(super) vram_pipeline: Pipe,
+    pub(super) color_pipeline: Pipe,
 }
 
 /// Shadow-pass uniforms: one light-space MVP per (light, draw),
@@ -141,6 +141,7 @@ pub(super) struct ShadowPassParts {
 pub(super) fn build_shadow_pass(
     device: &wgpu::Device,
     uniform_offset_alignment: u32,
+    pipes: &mut Pipes,
 ) -> ShadowPassParts {
     let shadow_uniforms_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("shadow uniforms bgl"),
@@ -176,10 +177,7 @@ pub(super) fn build_shadow_pass(
             }),
         }],
     });
-    let shadow_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia shadow shader"),
-        source: wgpu::ShaderSource::Wgsl(SHADOW_MESH_SHADER_SRC.into()),
-    });
+    let shadow_shader = pipes.module("legaia shadow shader", SHADOW_MESH_SHADER_SRC);
     let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia shadow pipeline layout"),
         bind_group_layouts: &[Some(&shadow_uniforms_bgl)],
@@ -189,44 +187,47 @@ pub(super) fn build_shadow_pass(
     // path's native vertex stride. Rasterizer depth bias keeps the
     // casters' own surfaces from self-shadow acne (the shader adds a
     // small compare bias on top - SHADOW_COMPARE_BIAS).
-    let make_shadow_pipeline = |label: &'static str, stride: u64| -> wgpu::RenderPipeline {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(&shadow_layout),
-            vertex: wgpu::VertexState {
-                module: &shadow_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: stride,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &[wgpu::VertexAttribute {
-                        offset: 0,
-                        shader_location: 0,
-                        format: wgpu::VertexFormat::Float32x3,
-                    }],
-                })],
-                compilation_options: Default::default(),
-            },
-            fragment: None,
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState {
-                    constant: 2,
-                    slope_scale: 2.0,
-                    clamp: 0.0,
+    let mut make_shadow_pipeline = |label: &'static str, stride: u64| -> Pipe {
+        let (shadow_layout, shadow_shader) = (shadow_layout.clone(), shadow_shader.clone());
+        pipes.defer(label, move |device, cache| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&shadow_layout),
+                vertex: wgpu::VertexState {
+                    module: &shadow_shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: stride,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &[wgpu::VertexAttribute {
+                            offset: 0,
+                            shader_location: 0,
+                            format: wgpu::VertexFormat::Float32x3,
+                        }],
+                    })],
+                    compilation_options: Default::default(),
                 },
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+                fragment: None,
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState {
+                        constant: 2,
+                        slope_scale: 2.0,
+                        clamp: 0.0,
+                    },
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache,
+            })
         })
     };
     let shadow_vram_pipeline = make_shadow_pipeline(
@@ -251,7 +252,7 @@ pub(super) fn build_shadow_pass(
 pub(super) struct GlowParts {
     pub(super) uniforms_buf: wgpu::Buffer,
     pub(super) uniforms_bg: wgpu::BindGroup,
-    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) pipeline: Pipe,
 }
 
 /// Glow sprites (enhanced lighting's halos + light shafts): position
@@ -260,12 +261,10 @@ pub(super) struct GlowParts {
 /// but never writing depth.
 pub(super) fn build_glow_sprites(
     device: &wgpu::Device,
+    pipes: &mut Pipes,
     view_format: wgpu::TextureFormat,
 ) -> GlowParts {
-    let glow_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia glow shader"),
-        source: wgpu::ShaderSource::Wgsl(GLOW_SHADER_SRC.into()),
-    });
+    let glow_shader = pipes.module("legaia glow shader", GLOW_SHADER_SRC);
     let (glow_uniforms_bgl, glow_uniforms_buf, glow_uniforms_bg) = make_uniform_bind_group(
         device,
         "glow uniforms",
@@ -282,63 +281,65 @@ pub(super) fn build_glow_sprites(
         dst_factor: wgpu::BlendFactor::One,
         operation: wgpu::BlendOperation::Add,
     };
-    let glow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("legaia glow pipeline"),
-        layout: Some(&glow_layout),
-        vertex: wgpu::VertexState {
-            module: &glow_shader,
-            entry_point: Some("vs_main"),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: GLOW_VERTEX_STRIDE,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &[
-                    wgpu::VertexAttribute {
-                        offset: 0,
-                        shader_location: 0,
-                        format: wgpu::VertexFormat::Float32x3,
-                    },
-                    wgpu::VertexAttribute {
-                        offset: 12,
-                        shader_location: 1,
-                        format: wgpu::VertexFormat::Float32x2,
-                    },
-                    wgpu::VertexAttribute {
-                        offset: 20,
-                        shader_location: 2,
-                        format: wgpu::VertexFormat::Float32x4,
-                    },
-                ],
-            })],
-            compilation_options: Default::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &glow_shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: view_format,
-                blend: Some(wgpu::BlendState {
-                    color: additive,
-                    alpha: additive,
-                }),
-                write_mask: wgpu::ColorWrites::COLOR,
-            })],
-            compilation_options: Default::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(false),
-            depth_compare: Some(wgpu::CompareFunction::Greater),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+    let glow_pipeline = pipes.defer("legaia glow pipeline", move |device, cache| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("legaia glow pipeline"),
+            layout: Some(&glow_layout),
+            vertex: wgpu::VertexState {
+                module: &glow_shader,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: GLOW_VERTEX_STRIDE,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &[
+                        wgpu::VertexAttribute {
+                            offset: 0,
+                            shader_location: 0,
+                            format: wgpu::VertexFormat::Float32x3,
+                        },
+                        wgpu::VertexAttribute {
+                            offset: 12,
+                            shader_location: 1,
+                            format: wgpu::VertexFormat::Float32x2,
+                        },
+                        wgpu::VertexAttribute {
+                            offset: 20,
+                            shader_location: 2,
+                            format: wgpu::VertexFormat::Float32x4,
+                        },
+                    ],
+                })],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &glow_shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: view_format,
+                    blend: Some(wgpu::BlendState {
+                        color: additive,
+                        alpha: additive,
+                    }),
+                    write_mask: wgpu::ColorWrites::COLOR,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::Greater),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache,
+        })
     });
     GlowParts {
         uniforms_buf: glow_uniforms_buf,

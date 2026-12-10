@@ -1,7 +1,8 @@
 # legaia-updater
 
-One-click updates for the two desktop programs a player opens: the game's
-launcher (`legaia-engine` with no subcommand) and Legaia Explorer. Each looks
+One-click updates for the programs a player opens: the game's launcher
+(`legaia-engine` with no subcommand, and the Android app's) and Legaia
+Explorer. Each looks
 for a newer release on GitHub when it starts and, when there is one, shows an
 *Update* button; one click installs it and starts the program again.
 
@@ -25,6 +26,16 @@ The network and the unpacking go through the system's `curl` and `tar`
 `.zip`), so the programs link no TLS stack. Only assets served from this
 repository's own release downloads are accepted, and an archive that does
 not match `SHA256SUMS` is not installed.
+
+The Android app updates through the same `Checker`, started with
+`Checker::start_on` and a `Host` the activity implements: the host fetches
+and downloads (Android has no `curl`), the release's APK
+(`legend-of-legaia-<version>-android-arm64.apk`, the `android-arm64` target)
+is checked against `SHA256SUMS` here, and the host hands it to the system's
+package installer, which asks the player. Only the release package of a
+release build looks (`host_enabled`). `LEGAIA_DIAG_UPDATE_SERVER=<base>`
+points the check at a server with GitHub's URL shapes instead of GitHub (the
+Android update test's fake release).
 
 ## What decides that a module sits here
 

@@ -20,7 +20,14 @@ import re
 import subprocess
 import time
 
-from e2e import ACTIVITY, PACKAGE, Pad, lit_fraction
+from e2e import (
+    ACTIVITY,
+    PACKAGE,
+    PLAY_TO_FIRST_FRAME_CEILING_S,
+    Pad,
+    lit_fraction,
+    startup_steps,
+)
 from frame_compare import best
 
 DOWNLOAD = "/sdcard/Download"
@@ -51,6 +58,24 @@ def tap_text(d, text, timeout=30):
 
 def focused(d):
     return d.sh("dumpsys window | grep mCurrentFocus", check=False)
+
+
+# The d-pad walk: how long a press is held, and the pause after a Cross that
+# advances the opening's talk, in the game's own frames; and the wall-clock
+# bound on the whole search, for a host that runs the field at a frame a
+# second.
+WALK_HOLD_FRAMES = 150
+WALK_TALK_FRAMES = 60
+WALK_CEILING_S = 15 * 60
+
+
+def wait_frames(log, target, deadline, done=None):
+    """The window's state once its frame count reaches `target` (or `done`
+    holds for it), or the last state seen at `deadline`."""
+    while True:
+        st = log.state("window", timeout=60)
+        if int(st["frames"]) >= target or (done and done(st)) or time.time() >= deadline:
+            return st
 
 
 def distance(a, b):
@@ -137,6 +162,8 @@ def disc_tier(run, disc):
             break
         time.sleep(1)
     check("Play reaches the title", st["screen"] == "title", f"{time.time() - t0:.0f}s, {st['fps']} fps")
+    run.time_startup("Play to the game's first frame", startup_steps(log.lines()),
+                     "launcher: play pressed", "game: first frame", PLAY_TO_FIRST_FRAME_CEILING_S)
     time.sleep(3)
     shot, img = d.screenshot("title")
     check("the title is drawn", lit_fraction(img) > 0.05, f"lit {lit_fraction(img):.2f}")
@@ -168,19 +195,24 @@ def disc_tier(run, disc):
     check("New Game reaches the first field", st["scene"] == "town01" and st["screen"] == "game", st["scene"])
 
     # The opening's talk runs on Cross; a walk is the first press that moves
-    # the lead.
+    # the lead. Every wait is counted in the game's own frames (the state
+    # line's `frames`), not in seconds: on a loaded host the field draws a
+    # frame or two a second, and a press held for a fixed time ended before
+    # the lead took a step. The wall clock only bounds the whole search.
     moved = None
-    for _ in range(40):
-        before = log.state("window")["player"]
+    deadline = time.time() + WALK_CEILING_S
+    while moved is None and time.time() < deadline:
+        st = log.state("window")
+        before = st["player"]
         pad.events(["EV_ABS", "ABS_HAT0Y", 1])
-        time.sleep(2.5)
+        st = wait_frames(log, int(st["frames"]) + WALK_HOLD_FRAMES, deadline,
+                         lambda f: distance(before, f["player"]) > 64)
         pad.events(["EV_ABS", "ABS_HAT0Y", 0])
-        after = log.state("window")["player"]
-        if distance(before, after) > 64:
-            moved = (before, after)
+        if distance(before, st["player"]) > 64:
+            moved = (before, st["player"])
             break
         pad.tap("south")
-        time.sleep(1)
+        wait_frames(log, int(st["frames"]) + WALK_TALK_FRAMES, deadline)
     check("the d-pad walks the lead", moved, moved)
     d.screenshot("field")
 

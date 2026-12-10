@@ -213,22 +213,22 @@ struct Bench {
 }
 
 /// One step of process startup or scene entry: its time since the previous
-/// call and since the first, as a `[startup]` line. No-op when the profiler is
-/// off.
+/// call and since the first, as a `[startup]` line on stderr while the
+/// profiler is on, and always as a debug log line (the Android host has no
+/// stderr; its log keeps debug lines from the engine's crates).
 pub fn startup(step: &'static str) {
-    if !enabled() {
-        return;
-    }
     static CLOCK: Mutex<Option<(Instant, Instant)>> = Mutex::new(None);
     let now = Instant::now();
     let Ok(mut c) = CLOCK.lock() else { return };
     let (first, last) = c.get_or_insert((now, now));
-    eprintln!(
-        "[startup] {step} {:.1} ms (at {:.1})",
-        now.saturating_duration_since(*last).as_secs_f64() * 1e3,
-        now.saturating_duration_since(*first).as_secs_f64() * 1e3,
-    );
+    let step_ms = now.saturating_duration_since(*last).as_secs_f64() * 1e3;
+    let at_ms = now.saturating_duration_since(*first).as_secs_f64() * 1e3;
     *last = now;
+    drop(c);
+    log::debug!("startup: {step} {step_ms:.1} ms (at {at_ms:.1})");
+    if enabled() {
+        eprintln!("[startup] {step} {step_ms:.1} ms (at {at_ms:.1})");
+    }
 }
 
 /// Record this frame's scene draw-call counts (textured, untextured) so the

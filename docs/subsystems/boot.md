@@ -1621,8 +1621,8 @@ The quads come from a **six-record sprite-descriptor table** at `0x801F369C`
 `(w * 0x1000) >> 13` and `(h * 0x1000) >> 13` - `w >> 1` and `h >> 1`, so an odd
 dimension loses its last row or column. The prim is **opaque**: the fade is the
 PSX texture blend `texel * colour / 128` over a vertex colour of
-`record.rgb * level >> 8`, with `level` running `0` (black) to `0x80`
-(neutral). There is no alpha in the path.
+`record.rgb * level >> 8`, with `level` running `0` (black) to `0x80`, where the
+colour is `0x7F`, one unit under neutral. There is no alpha in the path.
 
 Matching each record's `tpage` / `clut` against the upload table assigns it to a
 logo:
@@ -1734,6 +1734,52 @@ through the shared quad builder
 least the stage's size takes it at an integer scale; a smaller one - the
 320x240 native target of the PSX render mode - takes it at the exact ratio, so
 the whole 640x480 frame lands on the surface as it lands on a 320x240 display.
+
+The 640x480 environment displays VRAM from row `0` and draws from row `4`
+(`FUN_8001DAF8(0x400)`: `SetDefDispEnv(env, 0, 0, 640, 480)` at `0x8001DC3C`,
+`SetDefDrawEnv(env, 0, 4, 640, 476)` at `0x8001DC70`), so the picture sits four
+rows below its packet coordinates: the `publisher_logos` capture holds the SCEA
+pair in rows `202..=255` where its packets name `192..256`. The quads and the
+wash stay in packet coordinates, and both hosts draw them through
+`publisher_logos::on_display` (`DRAW_OFFSET_Y`).
+
+Two more rules live on the logo's own pixels:
+
+- the level. A full logo's vertex colour is `(0xFF * 0x80) >> 8 = 0x7F`, not
+  `0x80` (`0x801CFC4C..0x801CFDF8`, the descriptor's colour bytes are `0xFF`), so
+  the GPU's `texel * 0x7F >> 7` falls just under each texel and its dither (the
+  quads are `POLY_GT4`, code `0x3C`) lifts part of the cells back: the capture's
+  logo is a 4x4 pattern of one-step-darker pixels;
+- the left SCEA quad maps 253 texels onto 252 columns, and the GPU walks it as
+  two triangles whose texel steps part along the split, which bends the glyphs
+  around the middle of the line.
+
+PSX mode on the native window draws the pass on its own 640x480 display, as the
+slot machine has its 640x240 one: the target is `640 x 480`
+(`Renderer::set_screen_display_height`), the TIMs sit in a VRAM of their own at
+the body's rects (`publisher_logos::build_vram_from_init_pak`), and each quad is
+retail's packet (`LogoPacket`: the descriptor's whole `w` / `h` in the texels,
+`vertex_level` on the corners) drawn by the screen-primitive pass
+(`boot_logos::publisher_logo_screen_prims`), which runs the GPU's two-triangle
+walk, modulation and dither. Under the PCSX-Redux capture rule the SCEA hold is
+the `publisher_logos` capture pixel for pixel. The clean stage keeps the atlas
+sprites at the texel's own colour.
+
+The browser play page does the same under its PSX rasterisation: the engine
+reports the display (`play_screen_display_width` / `_height`, `640 x 480`
+while the logos run), the page shapes its canvases to it, and the frame is the
+same packets out of the same VRAM, drawn on the CPU by the shared screen-prim
+raster at the display's own size (`rasterize_rgba_native`) and handed to the
+page as RGBA (`boot_logos_psx_frame`). The raster draws an opaque Gouraud
+textured quad as the native shader does under the PCSX-Redux capture rule
+(`pcsx_gouraud_textured_quad`): a row covers that emulator's span (the test at
+`(x + 1 - 1/256, y)`, top-left rule), the half the point falls in carries the
+texel and the colour, stepped down its left edge in 16.16 and across the row
+by the half's one gradient (`pcsx_interp`), and the texel is modulated
+`(t5 * c8) >> 4`, dithered to 5 bits and read back as a display reads it. A
+centre-sampled walk with exact gradients read the left SCEA quad's 253 texels
+onto 252 columns differently along its split; with the emulator's walk the
+page's SCEA hold is the native window's frame pixel for pixel. Off PSX rasterisation the page keeps its sprites.
 
 ### The code region, and where it ends
 

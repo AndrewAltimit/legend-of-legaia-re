@@ -64,11 +64,18 @@ impl LauncherApp {
             ));
             return false;
         }
-        let mut at = self.mobile.diag_at.take();
-        crate::platform::diag_line(&mut at, || {
+        let mut diag_at = self.mobile.diag_at.take();
+        // Where a tap presses a button or row: the places move with the
+        // screen's shape (a tall phone centres a 4:3 stage), so a test reads
+        // them here instead of guessing a share of the screen.
+        let at = |item: Item| {
+            self.item_centre(item)
+                .map_or("-".to_string(), |(x, y)| format!("{x},{y}"))
+        };
+        crate::platform::diag_line(&mut diag_at, || {
             format!(
                 "launcher focus={:?} panel={:?} disc={:?} touch={} pad_last={:?} status={:?} \
-                 touch_controls={:?}",
+                 touch_controls={:?} update={:?} update_at={} vibrate_at={}",
                 self.focus,
                 self.panel,
                 self.disc
@@ -81,9 +88,12 @@ impl LauncherApp {
                     .and_then(|m| m.first())
                     .map_or("", |(t, _)| t.as_str()),
                 self.options.touch_controls,
+                update_word(&self.updater.state()),
+                at(Item::Update),
+                at(Item::Opt(OptionRow::TouchVibration)),
             )
         });
-        self.mobile.diag_at = at;
+        self.mobile.diag_at = diag_at;
         if self.panel == Panel::Device
             && self
                 .mobile
@@ -269,6 +279,11 @@ impl LauncherApp {
             args.push("--multiplayer".into());
         }
         self.mobile.launch = Some(args);
+        // The surface keeps this frame until the game draws its loading
+        // screen: the press answers at once.
+        self.starting = true;
+        self.redraw(evl);
+        legaia_engine_render::profile::startup("launcher: play pressed");
         self.close_window();
         evl.exit();
     }
@@ -483,6 +498,21 @@ fn stage_between((w, h): (u32, u32), (left, right): (i32, i32)) -> Stage {
         squeeze: 0,
         extra: 0,
         extra_w: 0,
+    }
+}
+
+/// The update's state as the `state:` line names it: `-` (none),
+/// `checking`, `available:x.y.z`, `installing:0.42`, `installed:x.y.z` or
+/// `failed:<why>`.
+fn update_word(state: &legaia_updater::State) -> String {
+    use legaia_updater::State;
+    match state {
+        State::UpToDate => "-".into(),
+        State::Checking => "checking".into(),
+        State::Available(u) => format!("available:{}", u.version),
+        State::Installing(f) => format!("installing:{f:.2}"),
+        State::Installed(v) => format!("installed:{v}"),
+        State::Failed(_, why) => format!("failed:{why}"),
     }
 }
 

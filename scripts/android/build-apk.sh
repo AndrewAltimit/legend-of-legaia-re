@@ -54,7 +54,7 @@ log "native library ($PROFILE)"
     --target aarch64-linux-android --profile "$PROFILE")
 DIR="$PROFILE"
 [[ "$PROFILE" == dev ]] && DIR=debug
-cp "$ROOT/target/aarch64-linux-android/$DIR/liblegaia_android.so" "$WORK/lib/arm64-v8a/"
+cp "${CARGO_TARGET_DIR:-$ROOT/target}/aarch64-linux-android/$DIR/liblegaia_android.so" "$WORK/lib/arm64-v8a/"
 "$LLVM_STRIP" --strip-debug "$WORK/lib/arm64-v8a/liblegaia_android.so"
 
 log "activity"

@@ -198,7 +198,12 @@ impl FieldHostImpl<'_> {
                 }
                 Some(HeadingOwner::Player) => {
                     let owner = u32::from(legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET);
-                    self.world.locomotion.player_slot_ramps.install(ramp(owner));
+                    // Ticked after the scripts (`World::tick_player_scale_ramp`):
+                    // no step on the op's own frame.
+                    self.world
+                        .locomotion
+                        .player_slot_ramps
+                        .install_held(ramp(owner));
                 }
                 None => {}
             }
@@ -269,7 +274,7 @@ impl FieldHostImpl<'_> {
             }
             return;
         }
-        self.world.locomotion.player_scale_ramps.install(Ramp {
+        self.world.locomotion.player_scale_ramps.install_held(Ramp {
             dest: RAMP_DEST_SCALE,
             owner: u32::from(legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET),
             start: i32::from(ctx.field_72),

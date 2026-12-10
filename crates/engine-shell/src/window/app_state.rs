@@ -379,6 +379,13 @@ pub(super) struct PlayWindowApp {
     /// The font without its shadow, for the chrome's light plate; uploaded
     /// only while the chrome draws light.
     pub(super) chrome_atlas: Option<UploadedFontAtlas>,
+    /// The renderer's pipelines are all built: until then a redraw shows the
+    /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
+    pub(super) pipelines_ready: bool,
+    /// The touch-aware UI layout's reading of the on-screen controls, and
+    /// the screen it was taken on ([`Self::ui_layout`]): the layout follows
+    /// the controls at the next change of screen, not mid-screen.
+    pub(super) touch_layout: std::cell::Cell<Option<(bool, u64)>>,
     /// Publisher-logos atlas (built once from PROT 0895). `None` if the
     /// disc isn't loaded or init.pak doesn't parse.
     pub(super) publisher_logos: Option<PublisherLogosAssets>,
@@ -886,6 +893,9 @@ pub(super) struct PlayWindowApp {
         Option<Option<std::sync::Arc<legaia_engine_ui::slot_cabinet::SlotCabinetAssets>>>,
     /// The machine's VRAM on the GPU while it is on screen.
     pub(super) slot_gpu: Option<UploadedVram>,
+    /// The boot logo pass's VRAM on the GPU while PSX mode draws its
+    /// 640x480 display (`publisher_logos::build_vram_from_init_pak`).
+    pub(super) boot_logo_gpu: Option<UploadedVram>,
     /// The multiplayer room this window is in (`--host` / `--join`).
     pub(super) netplay: Option<super::netplay::NetHost>,
     /// The `--expansion` pack's hot reload (`End`, `--expansion-watch`).
@@ -1319,6 +1329,9 @@ pub(super) struct PlayWindowApp {
     /// Wall-clock to sim-tick accumulator: the shared frame-step rule
     /// (`frame_step::SimStepper`) the browser page drains through too.
     pub(super) sim_stepper: legaia_engine_field::frame_step::SimStepper,
+    /// How evenly the ticks land on display frames, logged at debug level
+    /// every few seconds of play.
+    pub(super) pacing: legaia_engine_field::frame_step::PacingStats,
     /// Active dialog box, mirroring `World::dialog.current`. Opened from the
     /// scene's MES container the frame a dialog request appears (field-VM
     /// op `0x3F` or the overworld talk-to), ticked for its typewriter reveal,

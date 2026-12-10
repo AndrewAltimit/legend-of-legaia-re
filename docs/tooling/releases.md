@@ -160,7 +160,9 @@ ships and leaves anything added there. The folder keeps its name, with the
 old version in it. Only a release build in an unpacked archive offers
 updates; `LEGAIA_NO_UPDATE_CHECK=1` turns the check off, and
 `LEGAIA_UPDATE_AS_VERSION=<x.y.z>` checks as that release, which is how a
-local build pictures the button. The programs fetch and unpack through the
+local build pictures the button. The Android app runs the same check and button and
+installs the release's APK through the system's package installer instead
+([android.md](android.md#updates)). The programs fetch and unpack through the
 system's `curl` and `tar` (Windows' own, in `System32`), so they link no TLS
 stack, and they accept only assets served from this repository's release
 downloads.

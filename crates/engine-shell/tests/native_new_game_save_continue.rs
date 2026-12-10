@@ -77,7 +77,7 @@ impl PadLog {
     }
 }
 
-fn scratch_dir(tag: &str) -> PathBuf {
+pub(crate) fn scratch_dir(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("legaia-ngsc-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("scratch save dir");
@@ -86,7 +86,7 @@ fn scratch_dir(tag: &str) -> PathBuf {
 
 /// Title: Start through the logos and the prompt, the cursor onto `row`,
 /// Cross. One edge every eight frames.
-fn title_pad(w: &HeadlessPlayWindow, frame: u32, row: u8) -> u16 {
+pub(crate) fn title_pad(w: &HeadlessPlayWindow, frame: u32, row: u8) -> u16 {
     if frame % 8 >= 2 {
         return 0;
     }
@@ -104,7 +104,7 @@ fn title_pad(w: &HeadlessPlayWindow, frame: u32, row: u8) -> u16 {
 
 /// The save screen's pad onto block 1: Cross onto the port and the grid's
 /// first cell (where the cursor opens), Up onto a Yes / No's Yes.
-fn select_pad(phase: &SelectPhase, frame: u32) -> u16 {
+pub(crate) fn select_pad(phase: &SelectPhase, frame: u32) -> u16 {
     if frame % 8 >= 2 {
         return 0;
     }
@@ -236,7 +236,7 @@ pub(crate) fn new_game_to_free_roam(w: &mut HeadlessPlayWindow, log: &mut PadLog
 
 /// Drive an open save screen onto port 1 block 1 and through the Yes, until
 /// the menu has closed again (Circle backs out of a root left standing).
-fn save_into_block_one(w: &mut HeadlessPlayWindow, log: &mut PadLog, card: &Path) {
+pub(crate) fn save_into_block_one(w: &mut HeadlessPlayWindow, log: &mut PadLog, card: &Path) {
     for f in 0..6000u32 {
         let phase = w.save_select_phase();
         if std::env::var_os("LEGAIA_NGSC_TRACE").is_some() && f % 30 == 0 {
@@ -282,7 +282,7 @@ fn snapshot(w: &HeadlessPlayWindow) -> Saved {
 }
 
 /// Relaunch over `save_dir` and Continue onto port 1 block 1.
-fn relaunch_and_continue(disc: &Path, save_dir: &Path) -> HeadlessPlayWindow {
+pub(crate) fn relaunch_and_continue(disc: &Path, save_dir: &Path) -> HeadlessPlayWindow {
     let mut w = HeadlessPlayWindow::open_boot_ui_in(disc, "town01", None, save_dir)
         .expect("reopen the boot-UI window");
     let mut frame = 0u32;

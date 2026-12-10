@@ -794,3 +794,32 @@ fn a_press_read_in_the_call_turns_the_page_in_it() {
     panel.advance_page();
     assert_eq!(panel.window().unwrap().phase, WindowPhase::PressTurn);
 }
+
+/// A box the record opens inside the pager's rest keeps the game frame's
+/// call grid through it: the rest's calls return at the pager's head, but
+/// they are still the frame's calls, so the first live call lands on a
+/// game frame. A box opened on a frame (`seat_pager_phase(1)` at step `2`)
+/// and rested to a later frame types its first count on the vsync that
+/// frame opens, not the one after (`jouind` `P2[4]`'s second box).
+#[test]
+fn a_box_opened_inside_the_rest_takes_its_first_call_on_a_game_frame() {
+    let inline = vec![
+        0x1F, b'a', b'b', b'c', b'd', b'e', b'f', b'g', b'h', 0x00, 0x21,
+    ];
+    let mut panel = OwnedDialogPanel::from_inline_dialog(&inline).unwrap();
+    panel.seat_pager_phase(1);
+    let mut auto = 0i16;
+    // The SM's frame's second vsync and eight frames more of rest: no call
+    // runs.
+    for _ in 0..17 {
+        panel.pass_rested_vsync(2);
+    }
+    assert_eq!(panel.pacer().counter, 0, "the rest types nothing");
+    // The vsync the rest runs out on opens a frame: the first live call.
+    panel.tick_at_auto(2, &mut auto);
+    assert_eq!(
+        panel.pacer().counter,
+        1,
+        "the first live call is the frame's"
+    );
+}

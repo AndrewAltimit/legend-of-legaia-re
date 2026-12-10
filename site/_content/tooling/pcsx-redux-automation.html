@@ -172,6 +172,7 @@
   <dl class="kv terms stack">
     <dt><code>autorun_audio_trace.lua</code></dt><dd>Per-vsync SPU state stream for the audio parity oracle.</dd>
     <dt><code>autorun_kon_cycle_watch.lua</code></dt><dd>The CPU cycle of each per-frame flush (<code>FUN_80065BAC</code>) and each KON write (<code>FUN_8006B854</code>): where inside a vsync a sequence's key-ons reach the SPU.</dd>
+    <dt><code>autorun_ring_drain_kon.lua</code></dt><dd>A battle ring cue's drain (the cue key-on calls in <code>FUN_80016B6C</code>), the next sound-tick flush (<code>FUN_80065BAC</code>) and its KON write: which vertical blank a drained cue keys on.</dd>
   </dl>
   <h3 id="cat-patched-disc-verification-memory-card-tier">Patched-disc verification</h3>
   <dl class="kv terms stack">

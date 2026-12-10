@@ -752,3 +752,31 @@ fn a_script_ramp_reads_its_ticks_signed() {
     assert_eq!(w.len(), 1);
     assert_eq!(w[0].value, 0x400);
 }
+
+/// A held install takes no step on the visit that follows it and steps from
+/// the one after; a plain install beside it steps at once.
+#[test]
+fn a_held_install_skips_one_visit() {
+    let mut s = RampScheduler::new();
+    let r = |dest| Ramp {
+        dest,
+        owner: 0,
+        start: 80,
+        end: 0,
+        total: 240,
+        remaining: 240,
+        kind: RampKind::U32,
+    };
+    s.install_held(r(1));
+    s.install(r(2));
+    let first = s.tick(2);
+    assert_eq!(
+        first.iter().map(|w| (w.dest, w.value)).collect::<Vec<_>>(),
+        [(2, 79)]
+    );
+    let second = s.tick(2);
+    assert_eq!(
+        second.iter().map(|w| (w.dest, w.value)).collect::<Vec<_>>(),
+        [(1, 79), (2, 78)]
+    );
+}

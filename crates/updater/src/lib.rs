@@ -23,6 +23,15 @@
 //! stack of their own. The archive's integrity is the release's
 //! `SHA256SUMS`, fetched from the same release over HTTPS; every URL the
 //! updater fetches must be this repository's release download.
+//!
+//! The Android app has neither `curl` nor `tar` nor a folder to replace: it
+//! is one APK, updated by installing the next release's APK over it. It
+//! hands the network and the install to its activity through a [`Host`]
+//! ([`Checker::start_on`]): the same check offers the release's APK, which
+//! is downloaded into the app's cache, checked against `SHA256SUMS` here,
+//! and given to Android's package installer, which asks the player to
+//! confirm. Only the release package ([`ANDROID_PACKAGE`]) of a release build
+//! looks ([`host_enabled`]).
 
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -40,6 +49,21 @@ pub const NO_CHECK_ENV: &str = "LEGAIA_NO_UPDATE_CHECK";
 /// how a local build tries the button out. A release build takes it too.
 pub const AS_VERSION_ENV: &str = "LEGAIA_UPDATE_AS_VERSION";
 
+/// Set to a server's base URL to look for releases there instead of GitHub:
+/// `<base>/releases/latest` for the latest release and
+/// `<base>/releases/download/v<version>/<name>` for its files (the GitHub
+/// shapes). How the Android end-to-end test serves a fake release; the
+/// Android app takes it from the `debug.legaia.update_server` property.
+pub const SERVER_ENV: &str = "LEGAIA_DIAG_UPDATE_SERVER";
+
+/// The Android release app's package. The `.test` build beside it
+/// (`build-apk.sh --test`) never updates: a test build is signed with a
+/// throwaway key no release APK installs over.
+pub const ANDROID_PACKAGE: &str = "org.legaiaengine.app";
+
+/// The release target of the Android APK ([`ARCHIVE_TARGET`] on Android).
+pub const ANDROID_TARGET: &str = "android-arm64";
+
 /// The suffix an old file is renamed to while its replacement moves in (a
 /// running program cannot be overwritten on Windows, but it can be renamed),
 /// removed by [`cleanup`] on the next start.
@@ -53,24 +77,48 @@ pub const STAGING_DIR: &str = ".legaia-update";
 /// (`scripts/ci/release-build.sh`'s matrix), from `build.rs`.
 pub const ARCHIVE_TARGET: &str = env!("LEGAIA_UPDATER_TARGET");
 
+/// The server [`SERVER_ENV`] names, without a trailing `/`.
+fn server_override() -> Option<String> {
+    std::env::var(SERVER_ENV)
+        .ok()
+        .map(|s| s.trim_end_matches('/').to_string())
+        .filter(|s| !s.is_empty())
+}
+
 /// The `latest release` endpoint of [`REPOSITORY`].
 pub fn latest_release_url() -> String {
-    format!("https://api.github.com/repos/{REPOSITORY}/releases/latest")
+    match server_override() {
+        Some(base) => format!("{base}/releases/latest"),
+        None => format!("https://api.github.com/repos/{REPOSITORY}/releases/latest"),
+    }
 }
 
 /// Where every file of release `version` downloads from.
 fn download_prefix(version: &str) -> String {
-    format!("https://github.com/{REPOSITORY}/releases/download/v{version}/")
+    match server_override() {
+        Some(base) => format!("{base}/releases/download/v{version}/"),
+        None => format!("https://github.com/{REPOSITORY}/releases/download/v{version}/"),
+    }
 }
 
-/// The archive this platform downloads for release `version`.
-pub fn archive_name(version: &str) -> String {
-    let ext = if ARCHIVE_TARGET.contains("-windows-") {
+/// The file a build for release target `target` downloads for release
+/// `version`: the APK on Android, else the tools archive
+/// (`docs/tooling/releases.md`).
+pub fn asset_name(target: &str, version: &str) -> String {
+    if target == ANDROID_TARGET {
+        return format!("legend-of-legaia-{version}-{ANDROID_TARGET}.apk");
+    }
+    let ext = if target.contains("-windows-") {
         "zip"
     } else {
         "tar.gz"
     };
-    format!("legaia-tools-{version}-{ARCHIVE_TARGET}.{ext}")
+    format!("legaia-tools-{version}-{target}.{ext}")
+}
+
+/// The archive this platform downloads for release `version`.
+pub fn archive_name(version: &str) -> String {
+    asset_name(ARCHIVE_TARGET, version)
 }
 
 /// The archive's one top-level folder.
@@ -122,6 +170,16 @@ pub struct Update {
 /// assets served from [`REPOSITORY`]'s own release downloads count, so a
 /// response cannot point the updater anywhere else.
 pub fn offered_update(release: &serde_json::Value, current: Version) -> Option<Update> {
+    offered_update_for(release, current, ARCHIVE_TARGET)
+}
+
+/// [`offered_update`] for a build of release target `target`
+/// ([`asset_name`]).
+pub fn offered_update_for(
+    release: &serde_json::Value,
+    current: Version,
+    target: &str,
+) -> Option<Update> {
     if release["draft"].as_bool() != Some(false) || release["prerelease"].as_bool() != Some(false) {
         return None;
     }
@@ -138,7 +196,7 @@ pub fn offered_update(release: &serde_json::Value, current: Version) -> Option<U
                 .then(|| (url.to_string(), a["size"].as_u64().unwrap_or(0)))
         })
     };
-    let (archive_url, archive_size) = asset(&archive_name(&tag))?;
+    let (archive_url, archive_size) = asset(&asset_name(target, &tag))?;
     let (sums_url, _) = asset("SHA256SUMS")?;
     Some(Update {
         version,
@@ -183,12 +241,17 @@ pub fn install_root(exe: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
+/// Whether [`NO_CHECK_ENV`] turns the check off.
+fn check_turned_off() -> bool {
+    std::env::var(NO_CHECK_ENV).is_ok_and(|v| !v.is_empty() && v != "0")
+}
+
 /// Whether this program can update itself: a build for a release (or told
 /// to act as one), running from an unpacked release archive, with the check
 /// not turned off.
 pub fn enabled() -> bool {
-    let off = std::env::var(NO_CHECK_ENV).is_ok_and(|v| !v.is_empty() && v != "0");
-    !off && current_version().is_some()
+    !check_turned_off()
+        && current_version().is_some()
         && std::env::current_exe()
             .ok()
             .and_then(|exe| install_root(&exe))
@@ -251,21 +314,67 @@ fn fetch_text(url: &str, extra: &[&str]) -> Result<String, String> {
 /// Ask GitHub whether there is a release newer than this build:
 /// `Ok(None)` when there is not (or this build does not update).
 pub fn check() -> Result<Option<Update>, String> {
+    check_with(|url| {
+        fetch_text(
+            url,
+            &[
+                "--max-time",
+                "15",
+                "--header",
+                "Accept: application/vnd.github+json",
+            ],
+        )
+    })
+}
+
+/// [`check`], fetching the latest release's JSON with `fetch`.
+fn check_with(fetch: impl Fn(&str) -> Result<String, String>) -> Result<Option<Update>, String> {
     let Some(current) = current_version() else {
         return Ok(None);
     };
-    let text = fetch_text(
-        &latest_release_url(),
-        &[
-            "--max-time",
-            "15",
-            "--header",
-            "Accept: application/vnd.github+json",
-        ],
-    )?;
+    let text = fetch(&latest_release_url())?;
     let release: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("GitHub's answer did not read: {e}"))?;
     Ok(offered_update(&release, current))
+}
+
+/// Whether a program the system installs as one package (the Android app,
+/// [`Checker::start_on`]) looks for updates: the release package
+/// ([`ANDROID_PACKAGE`], not the `.test` build) of a build for a release
+/// (`version`, [`current_version`]), with the check not turned off (`off`,
+/// [`NO_CHECK_ENV`]).
+pub fn host_enabled(off: bool, version: Option<Version>, package: &str) -> bool {
+    !off && version.is_some() && package == ANDROID_PACKAGE
+}
+
+/// How an install through a [`Host`] can end short of installing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostInstallError {
+    /// The player said no (the installer's confirm screen, or the setting
+    /// that lets the app install): the update stays on offer.
+    Cancelled,
+    /// The system refused it, and why.
+    Failed(String),
+}
+
+/// What a program without `curl`, `tar` or a release folder (the Android
+/// app) does for the updater: fetch, download and hand a package to the
+/// system's installer. Called from the updater's own threads, never the
+/// event loop's, so each call may block.
+pub trait Host: Send + Sync {
+    /// The app's package name ([`host_enabled`]).
+    fn package(&self) -> String;
+    /// A folder of the app's own to download into, emptied of what an
+    /// earlier update left there when the checker starts.
+    fn cache_dir(&self) -> PathBuf;
+    /// The body of `url`, as text.
+    fn fetch_text(&self, url: &str) -> Result<String, String>;
+    /// Download `url` to `dest`, returning once it is all in.
+    fn download(&self, url: &str, dest: &Path) -> Result<(), String>;
+    /// Install the package at `path` (already checked against
+    /// `SHA256SUMS`), returning once the system answers. A successful
+    /// install of the running app itself may end this process first.
+    fn install_package(&self, path: &Path) -> Result<(), HostInstallError>;
 }
 
 /// Where an update stands, as a program shows it.
@@ -288,9 +397,21 @@ pub enum State {
 
 /// The update state a program polls each frame, filled in from a thread:
 /// [`Checker::start`] looks for a release, [`Checker::install`] installs it.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Checker {
     state: Arc<Mutex<State>>,
+    /// What fetches and installs, on a program that is one package
+    /// ([`Checker::start_on`]); `None` on the desktop (`curl`, `tar`).
+    host: Option<Arc<dyn Host>>,
+}
+
+impl std::fmt::Debug for Checker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Checker")
+            .field("state", &self.state())
+            .field("host", &self.host.is_some())
+            .finish()
+    }
 }
 
 impl Checker {
@@ -319,13 +440,49 @@ impl Checker {
                 }
             });
         }
-        Self { state }
+        Self { state, host: None }
+    }
+
+    /// Look for a newer release in the background through `host` (the
+    /// Android app), installing through it too; [`State::UpToDate`] at once
+    /// when it does not update ([`host_enabled`]). First removes what an
+    /// earlier update left in the host's cache.
+    pub fn start_on(host: std::sync::Arc<dyn Host>) -> Self {
+        let on = host_enabled(check_turned_off(), current_version(), &host.package());
+        let checker = Self {
+            state: Arc::new(Mutex::new(if on {
+                State::Checking
+            } else {
+                State::UpToDate
+            })),
+            host: Some(Arc::clone(&host)),
+        };
+        if !on {
+            return checker;
+        }
+        let s = Arc::clone(&checker.state);
+        std::thread::spawn(move || {
+            clean_host_cache(&host.cache_dir());
+            let found = match check_with(|url| host.fetch_text(url)) {
+                Ok(Some(u)) => State::Available(u),
+                Ok(None) => State::UpToDate,
+                Err(e) => {
+                    log::info!("update check: {e}");
+                    State::UpToDate
+                }
+            };
+            if let Ok(mut st) = s.lock() {
+                *st = found;
+            }
+        });
+        checker
     }
 
     /// A checker that never looks (a scripted capture, a test).
     pub fn off() -> Self {
         Self {
             state: Arc::new(Mutex::new(State::UpToDate)),
+            host: None,
         }
     }
 
@@ -362,6 +519,7 @@ impl Checker {
             *st = State::Installing(0.0);
         }
         let s = Arc::clone(&self.state);
+        let host = self.host.clone();
         std::thread::spawn(move || {
             let progress = {
                 let s = Arc::clone(&s);
@@ -371,12 +529,20 @@ impl Checker {
                     }
                 }
             };
-            let done = match std::env::current_exe()
-                .map_err(|e| e.to_string())
-                .and_then(|exe| install(&update, &exe, progress))
-            {
+            let result = match &host {
+                Some(host) => install_on(&update, host.as_ref(), progress),
+                None => std::env::current_exe()
+                    .map_err(|e| e.to_string())
+                    .and_then(|exe| install(&update, &exe, progress))
+                    .map_err(HostInstallError::Failed),
+            };
+            let done = match result {
                 Ok(()) => State::Installed(update.version),
-                Err(e) => {
+                Err(HostInstallError::Cancelled) => {
+                    log::info!("update to {} cancelled", update.version);
+                    State::Available(update)
+                }
+                Err(HostInstallError::Failed(e)) => {
                     log::warn!("update to {} failed: {e}", update.version);
                     State::Failed(update, e)
                 }
@@ -445,6 +611,100 @@ pub fn install(update: &Update, exe: &Path, progress: impl Fn(f32)) -> Result<()
     })();
     let _ = std::fs::remove_dir_all(&staging);
     progress(1.0);
+    result
+}
+
+/// The suffix of a download into a [`Host`]'s cache while it comes in.
+const PART_SUFFIX: &str = ".part";
+
+/// Remove the packages an earlier update left in a [`Host`]'s cache (an
+/// install that ended the process before it could clean up).
+fn clean_host_cache(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let path = e.path();
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if name.starts_with("legend-of-legaia-")
+            && (name.ends_with(".apk") || name.ends_with(PART_SUFFIX))
+        {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+/// The lowercase hex SHA-256 of the file at `path`.
+fn file_sha256(path: &Path) -> Result<String, String> {
+    use std::io::Read;
+    let mut f =
+        std::fs::File::open(path).map_err(|e| format!("could not read the download: {e}"))?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 1 << 16];
+    loop {
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| format!("could not read the download: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
+/// Install `update` through `host`: download its package into the host's
+/// cache, refuse it unless it matches the release's `SHA256SUMS`, then hand
+/// it to the system's installer. The package is removed afterwards whatever
+/// happened (and by [`Checker::start_on`] if the install ended the process).
+pub fn install_on(
+    update: &Update,
+    host: &dyn Host,
+    progress: impl Fn(f32),
+) -> Result<(), HostInstallError> {
+    let failed = HostInstallError::Failed;
+    let name = archive_name(&update.version.to_string());
+    let dir = host.cache_dir();
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| failed(format!("could not make {}: {e}", dir.display())))?;
+    let package = dir.join(&name);
+    let part = dir.join(format!("{name}{PART_SUFFIX}"));
+    let result = (|| {
+        let sums = parse_sha256_sums(&host.fetch_text(&update.sums_url).map_err(failed)?);
+        let expected = sums
+            .get(&name)
+            .ok_or_else(|| failed(format!("{name} is missing from the release's SHA256SUMS")))?
+            .clone();
+        let _ = std::fs::remove_file(&part);
+        std::thread::scope(|scope| {
+            let job = scope.spawn(|| host.download(&update.archive_url, &part));
+            while !job.is_finished() {
+                if update.archive_size > 0 {
+                    let got = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                    progress(got as f32 / update.archive_size as f32 * 0.95);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            job.join()
+                .unwrap_or_else(|_| Err("the download stopped".into()))
+        })
+        .map_err(|e| failed(format!("the download failed: {e}")))?;
+        if file_sha256(&part).map_err(failed)? != expected {
+            return Err(failed(format!(
+                "{name} does not match the release's SHA256SUMS"
+            )));
+        }
+        std::fs::rename(&part, &package)
+            .map_err(|e| failed(format!("could not keep the download: {e}")))?;
+        progress(1.0);
+        host.install_package(&package)
+    })();
+    let _ = std::fs::remove_file(&part);
+    let _ = std::fs::remove_file(&package);
     result
 }
 
@@ -667,6 +927,165 @@ mod tests {
             name.trim_end_matches(".tar.gz").trim_end_matches(".zip"),
             archive_folder("1.2.3")
         );
+    }
+
+    #[test]
+    fn android_offers_the_apk_and_the_desktop_its_archive() {
+        assert_eq!(
+            asset_name(ANDROID_TARGET, "1.53.0"),
+            "legend-of-legaia-1.53.0-android-arm64.apk"
+        );
+        assert_eq!(
+            asset_name("x86_64-pc-windows-gnu", "1.53.0"),
+            "legaia-tools-1.53.0-x86_64-pc-windows-gnu.zip"
+        );
+        assert_eq!(
+            asset_name("aarch64-unknown-linux-gnu", "1.53.0"),
+            "legaia-tools-1.53.0-aarch64-unknown-linux-gnu.tar.gz"
+        );
+        // A release carrying both: each build takes its own.
+        let prefix = download_prefix("1.53.0");
+        let apk = asset_name(ANDROID_TARGET, "1.53.0");
+        let tgz = asset_name("aarch64-unknown-linux-gnu", "1.53.0");
+        let mut rel = release("v1.53.0", "1.53.0");
+        for (name, size) in [(&apk, 77), (&tgz, 88)] {
+            rel["assets"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({
+                    "name": name, "size": size,
+                    "browser_download_url": format!("{prefix}{name}"),
+                }));
+        }
+        let current = Version(1, 52, 0);
+        let u = offered_update_for(&rel, current, ANDROID_TARGET).unwrap();
+        assert!(u.archive_url.ends_with(&apk));
+        assert_eq!(u.archive_size, 77);
+        let u = offered_update_for(&rel, current, "aarch64-unknown-linux-gnu").unwrap();
+        assert!(u.archive_url.ends_with(&tgz));
+        // No APK in the release: nothing for Android.
+        assert_eq!(
+            offered_update_for(&release("v1.53.0", "1.53.0"), current, ANDROID_TARGET),
+            None
+        );
+    }
+
+    #[test]
+    fn only_the_release_package_of_a_release_build_looks() {
+        let v = Some(Version(1, 52, 0));
+        assert!(host_enabled(false, v, ANDROID_PACKAGE));
+        assert!(!host_enabled(true, v, ANDROID_PACKAGE), "turned off");
+        assert!(!host_enabled(false, None, ANDROID_PACKAGE), "a dev build");
+        assert!(!host_enabled(false, v, "org.legaiaengine.app.test"));
+        assert!(!host_enabled(false, v, ""));
+    }
+
+    /// A [`Host`] serving one package and its sums, recording installs.
+    struct FakeHost {
+        dir: PathBuf,
+        sums: String,
+        body: Vec<u8>,
+        answer: Result<(), HostInstallError>,
+        installed: Mutex<Vec<Vec<u8>>>,
+    }
+
+    impl Host for FakeHost {
+        fn package(&self) -> String {
+            ANDROID_PACKAGE.into()
+        }
+        fn cache_dir(&self) -> PathBuf {
+            self.dir.clone()
+        }
+        fn fetch_text(&self, _url: &str) -> Result<String, String> {
+            Ok(self.sums.clone())
+        }
+        fn download(&self, _url: &str, dest: &Path) -> Result<(), String> {
+            std::fs::write(dest, &self.body).map_err(|e| e.to_string())
+        }
+        fn install_package(&self, path: &Path) -> Result<(), HostInstallError> {
+            self.installed
+                .lock()
+                .unwrap()
+                .push(std::fs::read(path).unwrap());
+            self.answer.clone()
+        }
+    }
+
+    fn host_update(version: Version) -> Update {
+        Update {
+            version,
+            archive_url: "u".into(),
+            archive_size: 4,
+            sums_url: "s".into(),
+        }
+    }
+
+    #[test]
+    fn a_host_installs_only_a_package_matching_the_sums() {
+        let dir = tempfile::tempdir().unwrap();
+        let v = Version(1, 53, 0);
+        let name = archive_name(&v.to_string());
+        let body = b"apk!".to_vec();
+        let good: String = Sha256::digest(&body)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let host = |sum: &str, answer| FakeHost {
+            dir: dir.path().join("update"),
+            sums: format!("{sum}  {name}\n"),
+            body: body.clone(),
+            answer,
+            installed: Mutex::new(Vec::new()),
+        };
+        let ok = host(&good, Ok(()));
+        assert_eq!(install_on(&host_update(v), &ok, |_| {}), Ok(()));
+        assert_eq!(*ok.installed.lock().unwrap(), vec![body.clone()]);
+        // Nothing left in the cache.
+        assert_eq!(std::fs::read_dir(&ok.dir).unwrap().count(), 0);
+
+        let bad = host(&"0".repeat(64), Ok(()));
+        let r = install_on(&host_update(v), &bad, |_| {});
+        assert!(
+            matches!(&r, Err(HostInstallError::Failed(e)) if e.contains("does not match")),
+            "{r:?}"
+        );
+        assert!(bad.installed.lock().unwrap().is_empty(), "refused");
+        assert_eq!(std::fs::read_dir(&bad.dir).unwrap().count(), 0);
+
+        let unlisted = FakeHost {
+            sums: String::new(),
+            ..host(&good, Ok(()))
+        };
+        assert!(matches!(
+            install_on(&host_update(v), &unlisted, |_| {}),
+            Err(HostInstallError::Failed(_))
+        ));
+        assert!(unlisted.installed.lock().unwrap().is_empty());
+
+        let no = host(&good, Err(HostInstallError::Cancelled));
+        assert_eq!(
+            install_on(&host_update(v), &no, |_| {}),
+            Err(HostInstallError::Cancelled)
+        );
+        assert_eq!(std::fs::read_dir(&no.dir).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn the_host_cache_loses_only_old_packages() {
+        let dir = tempfile::tempdir().unwrap();
+        for f in [
+            "legend-of-legaia-1.52.0-android-arm64.apk",
+            "legend-of-legaia-1.53.0-android-arm64.apk.part",
+            "keep.txt",
+        ] {
+            std::fs::write(dir.path().join(f), "x").unwrap();
+        }
+        clean_host_cache(dir.path());
+        let left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(left, vec!["keep.txt".to_string()]);
     }
 
     #[test]

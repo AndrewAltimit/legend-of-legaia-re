@@ -581,6 +581,27 @@ The slot machine's paylines take it on the 640-wide display
 their diagonals cross a row boundary half way at step 177 of 354, the one
 pixel each where the two rules part.
 
+A Gouraud line (`0x50..=0x5F`) steps its colour one step a pixel along the
+same walk (`gpu_line::shaded_line_pixels`), and the two rules part again:
+
+- the console carries each channel in 20.12 fixed point from the first
+  point's value plus one half, the step the colour delta over the longer
+  extent truncated toward zero, and dithers the pixel when the draw mode's
+  dither is up;
+- PCSX-Redux (`drawSoftwareLineShade` and its four octant loops) carries
+  8.16 from the first value, truncated, and writes the pixel undithered. A
+  sloped line it walks right to left is turned round with both colours set
+  to the second point's (`rgb0 = rgb1; ...; rgb1 = rgb0;`), so it draws flat
+  in that colour; an axis line keeps its gradient.
+
+PSX mode stands each run of a row and colour in as one quad
+(`gpu_line::shaded_line_run_quads`), a Gouraud one under the console's
+rule so the renderer dithers it. Deadly Rain's streaks
+(`cast_rain::rain_line_prims`) and both fishing lines
+(`engine-ui::fishing::line::fishing_line_prims`) draw through it; the hosts
+hand the walk to the composer (`screen_layers::line_walk`), and the clean
+stage keeps a one-pixel quad along each line.
+
 The other line packets retail builds, by the code byte stored at a packet's
 `+7` or the word at `+4` (a sweep over `SCUS_942.54` and every overlay; a
 packet whose code is copied from a table would not show):
@@ -589,15 +610,20 @@ packet whose code is copied from a table would not show):
 |---|---|---|---|
 | `FUN_801D3380` | slot machine (PROT 0975) | `0x43` | the five paylines |
 | `FUN_801F7B88` | Slippery summon (PROT 0920) | `0x53` | Deadly Rain's streaks (`render-kernels::cast_rain`) |
-| `FUN_801D7EA0` | field (PROT 0897) | `0x40` | the world map's horizon scanline |
+| `FUN_801D7EA0` | field (PROT 0897) | `0x40` | the field ripple's row clear ([the field ripple](#the-field-ripple)) |
 | `FUN_801E7448` | field (PROT 0897) | `0x40` | a grey cross under the debug top view |
 | `FUN_801D26CC` | fishing (PROT 0972) | `0x50` | the fishing line, fish to rod tip |
 | `FUN_801D5298` | fishing (PROT 0972) | `0x50` | the line a landed fish hangs from |
 | `FUN_8001CE34` / `FUN_8001CCFC` | `SCUS_942.54` | `0x40` | dev 3D and 2D lines; no live caller |
 
 The PsyQ `SetLineF2` .. `SetLineG4` helpers in `SCUS_942.54` have no caller,
-and no builder makes a polyline. Only the paylines draw through the walk; the
-others keep their own quads.
+and no builder makes a polyline. The paylines, the rain and the fishing lines
+draw through the walk. The world map's scanline is a full-width horizontal
+line, where the two rules agree, and no host draws its emitter's batch: the
+scripts that arm it run in field scenes, where the port does not keep their
+words
+([`world-map.md`](world-map.md#fun_801d7ea0---world-map-poly_ft4-batch-emitter-832-bytes)).
+The debug cross and the dev helpers have no live caller.
 
 ### The GPU's own interpolation
 
@@ -2494,6 +2520,31 @@ Inside the columns page the frame lands four rows down
 it are cleared to transparent (`FIELD_CAPTURE_CLEARS`), as the transition
 init does
 ([where the capture lands](battle-stage-camera.md#where-the-capture-lands-in-the-page)).
+
+## The field ripple
+
+`FUN_801D7EA0` (PROT 0897) is a frame-buffer effect, not geometry: for each
+display row `i` in `4 .. 0xE4` it copies row `i` of the frame just drawn to the
+scratch row `(0, 1)` with a `MoveImage`, clears the row near-black with a
+`LINE_F2`, and draws the copy back as two one-row `POLY_FT4`s, `u 0 .. 255`
+over `x_a .. x_b` and `u 255 .. 319` over `x_b .. x_c`, all in the OT layer the
+script names (`2` at every site), so it warps whatever sorts deeper and leaves
+the text over it alone. The extents follow the sine table
+([world-map.md](world-map.md#gate-arm-chain---fun_801d1344---fun_801d8258),
+`world_map_horizon::emit_horizon`); the scene scripts that raise it are three
+(`ropeway`, `rugi`, `uru`).
+
+The port draws it as a pass of its own, `renderer/field_ripple.rs`:
+`Renderer::set_field_ripple` takes the frame's rows (`World::field_ripple_rows`),
+the 3D half then lands in an offscreen input, and one fullscreen draw writes
+each pixel of the first 224 display rows from its own row of that input at the
+column the band maps it to, black outside `x_a .. x_c`, onto the spatial post
+chain's input or the presented frame. The screen layers and the text draw after
+it. On the PSX native target a display pixel is a target pixel and the column
+is the GPU's truncated `u`; a larger clean frame carries the same map through
+the stage's scale. The page's `webgl-field-ripple.js` is the same pass over a
+blit of its frame (`play_field_ripple_rows`). A frame with no rows takes no
+extra pass, so every other scene's picture is unchanged.
 
 ## Field-to-battle transition emitter
 

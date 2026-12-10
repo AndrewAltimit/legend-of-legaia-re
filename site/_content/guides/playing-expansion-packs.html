@@ -6,6 +6,10 @@
 
 <section class="doc-section" id="desktop" data-doc="-">
   <h2>On the desktop</h2>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf" loading="lazy">
+    <figcaption>The launcher's Mods page with two packs on, in their load order.</figcaption>
+  </figure>
   <ol class="steps steps-vertical">
     <li><b>Open the Mods page</b><span>The launcher's <em>Mods...</em> button opens it. It lists the packs the launcher finds - the sample pack, which the release archive carries in its <code>packs/</code> folder, and any you drop in the <code>packs/</code> folder of your saves folder - and <em>Add a pack...</em> opens a file dialog for an <code>.lxpack</code> file or the <code>pack.toml</code> inside a pack folder. Dropping either on the window works too, and an <code>.lxpack</code> from elsewhere (a download) is copied into the <code>packs/</code> folder, so it keeps working once the download is gone.</span></li>
     <li><b>Turn it on</b><span><kbd>Enter</kbd> on a pack turns it on, after any already on. The launcher runs the same validator the game does: a pack with errors is refused and the help box lists the first few; a good one shows on the button by its short name (<em>Pack: Sample</em>), with its full name, version and authors in the help box.</span></li>
@@ -25,6 +29,10 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
   <h2>In the browser</h2>
   <p>On the <a href="../play.html">play page</a>, load your disc first: a pack activates against it. Every visit starts with no pack - New Game and the Scene picker are the game as it shipped.</p>
   <p>Packs are experimental and incomplete, so one is turned on only from the <strong>Mods</strong> panel, opened by its button in the row above the picture. The panel lists the sample pack the site serves first and takes any other <code>.lxpack</code> - picked, or dropped anywhere on the page - and a row's <em>Enable</em> loads it. The same panel plays a <code>.ppf</code> disc patch under the pack (<a href="installing-mods.html">installing mods</a>).</p>
+  <figure class="screenshot">
+    <img src="../img/guides/play-mods-panel.png" width="898" height="618" alt="The play page's Mods panel: the Active line naming two packs and a disc patch, a load-order line, the pack library with each pack's Up, Down and Disable buttons and one pack off with Enable, and the Disc patch section" loading="lazy">
+    <figcaption>The play page's <strong>Mods</strong> panel: the packs on, their order, and the library.</figcaption>
+  </figure>
   <p>While a pack is on:</p>
   <ul class="bullets">
     <li>the Scenes list opens with a section under the pack's name, marked experimental, listing its maps and custom game modes, and a click walks you straight onto one;</li>

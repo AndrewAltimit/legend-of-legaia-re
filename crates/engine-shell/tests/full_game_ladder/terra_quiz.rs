@@ -128,7 +128,10 @@ fn terra_walks_ahead_to_each_quiz_stop() {
     assert_eq!(terra_tile(&session), (104, 56));
     walk_on(&mut session, (105, 55), (0, -1), 2);
     assert_eq!(terra_tile(&session), (79, 66), "after the first question");
-    walk_on(&mut session, (81, 66), (0, -1), 1);
+    // From (80, 66), not (81, 66): that tile's centre stands against the
+    // diagonal wall to its north-east, and the players' footprint stops a
+    // step north from it before it leaves the tile.
+    walk_on(&mut session, (80, 66), (0, -1), 1);
     assert_eq!(terra_tile(&session), (59, 44), "after the second question");
     walk_on(&mut session, (60, 46), (0, -1), 3);
     assert_eq!(terra_tile(&session), (68, 103), "after the third question");

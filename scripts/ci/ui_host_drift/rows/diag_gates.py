@@ -25,6 +25,21 @@ from ui_host_drift.roots import REPO
 # the env name on both sides.
 DIAG_GATES: list[dict[str, object]] = [
     {
+        "env": "LEGAIA_DIAG_FIELD_RIPPLE",
+        "additive": False,
+        "note": "field ripple: logs each scene write of its three words; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_NO_FIELD_RIPPLE",
+        "additive": False,
+        "note": "field ripple A/B: the window draws the frame unwarped (subtractive)",
+    },
+    {
+        "env": "LEGAIA_DIAG_WALK_POKE",
+        "additive": False,
+        "note": "cutscene films in the window: stands the player on a tile on one tick (the film probe's poke); draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_INFLIGHT_CATEGORY",
         "additive": False,
         "note": "cast-sequence oracle: the seeded action is an item or the Spirit turn instead of a spell; draws nothing",
@@ -113,6 +128,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_STEP_ARM", "additive": False, "note": "audio-pcm cast_steps: open the retail step track on the state's own instant (state,phase,band word) instead of cast begin; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_RING_AT_FRAME_END", "additive": False, "note": "audio-pcm cast_steps: key battle ring cues at the end of their frame step, as retail's frame driver does; sound timing of a harness channel, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_RING_AT_FRAME_COST", "additive": False, "note": "audio-pcm cast_steps: key a held ring cue floor(cost / 263) vsyncs into its frame off the step track's frame time; sound timing of a harness channel, draws nothing"},
+    {"env": "LEGAIA_DIAG_RING_DRAIN_ROUND_UP", "additive": False, "note": "audio-pcm cast channels: key a drained battle ring cue on the first vblank after the drain (the CPU price over 263 rounded up, retail's sound-tick flush) instead of rounded down; sound timing, draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_FROM_TICK", "additive": False, "note": "start the engine's audio recording on a chosen tick for a field state with no capture gate; records sound, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_BEGIN", "additive": False, "note": "start the LEGAIA_DIAG_CAST_SEQ recording on the capture's own gate instead of on cast begin; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT_POSE", "additive": False, "note": "the LEGAIA_DIAG_CAST_SEQ child stands on retail's pose at cast begin; capture seating, draws nothing of its own"},
@@ -206,6 +222,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "additive": False,
         "note": "retail-compare A/B: the camera read skips the walker-task displayed-pose chain and falls back to the ease law; draws nothing",
     },
+    {
+        "env": "LEGAIA_DIAG_UPDATE_SERVER",
+        "additive": False,
+        "note": "the launcher's update check reads releases from this server instead of GitHub (the Android update test's fake release; the app takes it from debug.legaia.update_server); draws nothing",
+    },
 ]
 
 
@@ -241,4 +262,6 @@ DIAG_ROOTS = [
     REPO / "crates" / "web-viewer",
     REPO / "crates" / "web-patcher",
     REPO / "crates" / "parity",
+    REPO / "crates" / "updater",
+    REPO / "crates" / "android",
 ]

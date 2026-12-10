@@ -20,9 +20,13 @@ mod depth;
 pub mod display_filter;
 #[cfg(feature = "dlss")]
 mod dlss;
+mod field_ripple;
 mod fog_volume;
 mod letterbox;
 mod native_target;
+pub(crate) mod pipes;
+use pipes::{Module, Pipe, PipeKeeper, Pipes};
+pub use pipes::{PipelineTier, set_pipeline_cache_dir};
 pub mod post_fx;
 mod render;
 #[cfg(test)]

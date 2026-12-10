@@ -66,6 +66,13 @@ fn env_dir(var: &str) -> Option<PathBuf> {
 /// started any other way has no launcher waiting for it.
 pub const FROM_LAUNCHER_ENV: &str = "LEGAIA_FROM_LAUNCHER";
 
+/// Whether the *UI layout* row offers *Auto* (the touch-aware layout,
+/// `OptionsState::ui_layout_auto`): a touch build, or any host with a touch
+/// platform installed.
+pub fn offers_touch_layout() -> bool {
+    cfg!(target_os = "android") || crate::platform::get().is_some()
+}
+
 /// Full path of the settings file, if a config directory is known.
 pub fn settings_path() -> Option<PathBuf> {
     config_dir().map(|d| d.join(SETTINGS_FILE))
@@ -2312,6 +2319,10 @@ impl OptionRow {
                 "The picture's last pass: crisp pixels at any size, TV scanlines, \
                  a CRT or an LCD grid."
             }
+            Self::UiLayout if offers_touch_layout() => {
+                "The HUD, menus and boxes in widescreen. Auto: kept 4:3 while the \
+                 touch controls show, clear of your thumbs; Wide Large with a controller."
+            }
             Self::UiLayout => {
                 "The HUD, menus and boxes in widescreen: kept 4:3, moved out to \
                  the edges, or moved and drawn larger."
@@ -2622,6 +2633,7 @@ impl OptionRow {
             Self::Aspect => aspect_label(opts.view_aspect).to_string(),
             Self::RenderScale => render_scale_label(opts.render_scale).to_string(),
             Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
+            Self::UiLayout if opts.ui_layout_follows_touch() => "Auto".to_string(),
             Self::UiLayout => opts.ui_layout.title().to_string(),
             Self::DisplayFilter => opts.display_filter.title().to_string(),
             Self::EnhancedLighting => on_off(opts.enhanced_lighting),
@@ -2900,7 +2912,10 @@ impl OptionRow {
             Self::Aspect => opts.view_aspect = o.view_aspect,
             Self::RenderScale => opts.render_scale = o.render_scale,
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes = o.pillarbox_cutscenes,
-            Self::UiLayout => opts.ui_layout = o.ui_layout,
+            Self::UiLayout => {
+                opts.ui_layout = o.ui_layout;
+                opts.ui_layout_auto = o.ui_layout_auto;
+            }
             Self::DisplayFilter => opts.display_filter = o.display_filter,
             Self::EnhancedLighting => opts.enhanced_lighting = o.enhanced_lighting,
             Self::TimeOfDay => opts.lighting_time_of_day = o.lighting_time_of_day,
@@ -2995,7 +3010,7 @@ impl OptionRow {
             Self::Aspect => opts.view_aspect = opts.view_aspect.stepped(dir),
             Self::RenderScale => opts.render_scale = opts.render_scale.stepped(dir),
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes ^= true,
-            Self::UiLayout => opts.ui_layout = opts.ui_layout.stepped(dir),
+            Self::UiLayout => opts.step_ui_layout(dir, offers_touch_layout()),
             Self::DisplayFilter => opts.display_filter = opts.display_filter.stepped(dir),
             Self::TextureFilter => opts.texture_filter = opts.texture_filter.stepped(dir),
             Self::Theme => opts.ui_theme = opts.ui_theme.stepped(dir),

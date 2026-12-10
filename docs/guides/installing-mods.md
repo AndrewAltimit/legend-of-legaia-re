@@ -38,6 +38,8 @@ the help box says what dropping it will do.
 *Mods...* on the launcher opens the **Mods page** in the right column. It
 lists, top to bottom:
 
+![The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf](../../site/img/guides/launcher-mods-page.png)
+
 - **Expansion packs on**, in your order, each with its place (*On 1*, *On 2*).
   `Enter` turns one off; `Shift+Up` / `Shift+Down` (L2 / R2 on a
   controller) moves it in the order.
@@ -54,6 +56,8 @@ second press: the first one says what would go and how much space it frees.
 The disc in use, and a pack that came with the game or lives outside the
 packs folder, are never removed here. When the packs on cannot play together,
 the page and the help box name each clash.
+
+![The launcher's Mods page with a third pack, Clashing Lines, turned on: a line under the packs reads Clash: sample and clash both define dialog.toml: lines.guide_intro, and the help box says these packs cannot play together](../../site/img/guides/launcher-mods-clash.png)
 
 ### Expansion packs
 
@@ -107,6 +111,8 @@ place (not during a fight, a movie or an open menu), and the `F12` Tools page's
   much they hold. Nothing is deleted until you press `Delete` twice on a copy,
   or `Enter` twice on *Remove N unused copies*.
 
+![The launcher's Mods page with two patched copies: under Disc patches, a Your own disc row marked Unpatched, the copy in use marked In use, another copy marked 445 MB, and a Remove 1 unused copy row](../../site/img/guides/launcher-mods-patched.png)
+
 A patch that was made for another disc is refused before anything is written:
 one that writes past the end of your image, carries a validation block that
 does not match, or turns out not to start as a Legend of Legaia (USA) disc.
@@ -123,6 +129,8 @@ kinds of mod, with a line at the top naming every mod that is on. **Dropping a
 file anywhere on the page** routes it the way the launcher does: an `.lxpack`
 to the expansion packs, a `.ppf` to the disc patch, a save or memory card to
 the saves, a disc image to the disc.
+
+![The play page's Mods panel: the Active line naming two packs and a disc patch, the load order, the pack library with each pack's Up, Down and Disable, and the Disc patch section](../../site/img/guides/play-mods-panel.png)
 
 ### Expansion packs
 
@@ -253,6 +261,8 @@ raw cards (`.mcr`, `.mcd`, `.mc`, `.srm`, `.ps`, `.ddf`, `.mem`), DexDrive
 `.gme`, VGS `.vgs`, PSP / Vita `.vmp`, and single saves (`.mcs`, `.ps1`,
 `.psx`, `.mcb`, `.mcx`, `.pda`, PS3 `.psv`, raw blocks) - recognised by
 content, not extension. It runs in the browser; nothing is uploaded.
+
+![The save editor with a raw memory card open: one Legend of Legaia save, item names read from the disc, the save's block selected, then the money, Vahn's level, EXP, HP, MP and base stats as fields, and the first item slot](../../site/img/guides/save-editor.jpg)
 
 For each Legend of Legaia save it shows the money, each party member's level,
 EXP, HP, MP and base stats, and the item counts, held to the game's own

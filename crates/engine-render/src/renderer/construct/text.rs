@@ -6,9 +6,9 @@ use super::*;
 /// The text pipelines, the atlas layout + sampler, and the quad buffers.
 pub(super) struct TextParts {
     /// The alpha pipeline, indexed by `UI_QUANTIZE` (`[smooth, retail]`).
-    pub(super) pipeline: [[wgpu::RenderPipeline; 3]; 2],
+    pub(super) pipeline: [[Pipe; 3]; 2],
     /// The per-ABR pipelines, indexed the same way.
-    pub(super) blend_pipelines: [[[wgpu::RenderPipeline; 4]; 3]; 2],
+    pub(super) blend_pipelines: [[[Pipe; 4]; 3]; 2],
     pub(super) atlas_bgl: wgpu::BindGroupLayout,
     pub(super) sampler: wgpu::Sampler,
     pub(super) vbuf: wgpu::Buffer,
@@ -22,12 +22,10 @@ pub(super) struct TextParts {
 /// 16 (color: Float32x4) = 32 bytes.
 pub(super) fn build_text_overlay(
     device: &wgpu::Device,
+    pipes: &mut Pipes,
     view_format: wgpu::TextureFormat,
 ) -> TextParts {
-    let text_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("legaia text shader"),
-        source: wgpu::ShaderSource::Wgsl(text_shader_src().into()),
-    });
+    let text_shader = pipes.module("legaia text shader", text_shader_src());
     let text_atlas_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("text atlas bgl"),
         entries: &[
@@ -87,15 +85,23 @@ pub(super) fn build_text_overlay(
     let consts = |q: usize, rule: usize| -> [(&'static str, f64); 2] {
         [("UI_QUANTIZE", q as f64), ("PSX_BLEND", rule as f64)]
     };
-    let pipeline_for =
-        |constants: &[(&str, f64)], entry: &str, blend: wgpu::BlendState, label: &str| {
+    let mut pipeline_for = |constants: [(&'static str, f64); 2],
+                            entry: &'static str,
+                            blend: wgpu::BlendState,
+                            label: &'static str| {
+        let (text_pipeline_layout, text_shader, text_vertex_layout) = (
+            text_pipeline_layout.clone(),
+            text_shader.clone(),
+            text_vertex_layout.clone(),
+        );
+        pipes.defer(label, move |device, cache| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&text_pipeline_layout),
                 vertex: wgpu::VertexState {
                     module: &text_shader,
                     entry_point: Some("vs_main"),
-                    buffers: &[Some(text_vertex_layout.clone())],
+                    buffers: &[Some(text_vertex_layout)],
                     compilation_options: Default::default(),
                 },
                 fragment: Some(wgpu::FragmentState {
@@ -107,7 +113,7 @@ pub(super) fn build_text_overlay(
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
                     compilation_options: wgpu::PipelineCompilationOptions {
-                        constants,
+                        constants: &constants,
                         ..Default::default()
                     },
                 }),
@@ -128,13 +134,14 @@ pub(super) fn build_text_overlay(
                 }),
                 multisample: wgpu::MultisampleState::default(),
                 multiview_mask: None,
-                cache: None,
+                cache,
             })
-        };
-    let text_pipeline: [[wgpu::RenderPipeline; 3]; 2] = std::array::from_fn(|q| {
+        })
+    };
+    let text_pipeline: [[Pipe; 3]; 2] = std::array::from_fn(|q| {
         std::array::from_fn(|rule| {
             pipeline_for(
-                &consts(q, rule),
+                consts(q, rule),
                 "fs_main",
                 wgpu::BlendState::ALPHA_BLENDING,
                 "legaia text pipeline",
@@ -146,12 +153,12 @@ pub(super) fn build_text_overlay(
     // mode, the console's 5-bit arithmetic, the PCSX-Redux instrument's):
     // the entry writes the mode's foreground term (`psx_blend::blend_entry`),
     // mode 0's background half comes from the blend constant the draw binds.
-    let text_blend_pipelines: [[[wgpu::RenderPipeline; 4]; 3]; 2] = std::array::from_fn(|q| {
+    let text_blend_pipelines: [[[Pipe; 4]; 3]; 2] = std::array::from_fn(|q| {
         std::array::from_fn(|rule| {
             std::array::from_fn(|m| {
                 let mode = m as u8;
                 pipeline_for(
-                    &consts(q, rule),
+                    consts(q, rule),
                     psx_blend::blend_entry(mode),
                     psx_blend::blend_state(mode),
                     "legaia text blend pipeline",

@@ -106,6 +106,19 @@ impl PlayWindowApp {
             .as_ref()
             .expect("render gate: renderer present");
         r.set_screen_display_width(display_w);
+        // The field ripple's row warp (`World::field_ripple_rows`), under
+        // the frame's screen layers; off the boot UI's own frames.
+        // `LEGAIA_DIAG_NO_FIELD_RIPPLE=1` draws the frame unwarped (an A/B
+        // switch for the ripple's measurements).
+        r.set_field_ripple(
+            if self.boot_ui.is_active() || std::env::var_os("LEGAIA_DIAG_NO_FIELD_RIPPLE").is_some()
+            {
+                None
+            } else {
+                self.session.host.world.field_ripple_rows()
+            },
+        );
+        r.set_screen_display_height(self.screen_display_h());
         if display_w > 320 {
             // The target is the display: no stage column inside it.
             r.set_scene_viewport(None);

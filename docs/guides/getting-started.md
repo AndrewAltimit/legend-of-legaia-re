@@ -63,6 +63,11 @@ manifest (see [releases.md](../tooling/releases.md) for how they are built):
   silicon and Intel in one binary; on a Mac verify with
   `shasum -a 256 -c SHA256SUMS --ignore-missing`)
 
+![The Assets list of the latest release on GitHub: the Linux ARM, macOS, Windows and Linux archives, the Android APK, SHA256SUMS and the source code, each with its size](../../site/img/guides/release-assets.jpg)
+
+*The release page's Assets list. Take the one archive for your system (and
+`SHA256SUMS`); the `.apk` is the [Android](android.md) app.*
+
 Verify and unpack:
 
 ```bash
@@ -82,6 +87,10 @@ shows an *Update to x.y.z* button beside *Play online*, and Legaia Explorer one
 beside its *Play*. One click fetches this platform's archive, checks it against
 `SHA256SUMS` and installs it over the unpacked folder, keeping settings and
 saves ([updating in place](../tooling/releases.md#updating-in-place)).
+
+![The launcher with the disc ready: Play, then Play online beside a gold Update 1.52.0 button, Change disc, Mods, Controls, Recent, Saves folder and Quit, and the option list on the right](../../site/img/guides/launcher-update.png)
+
+*A newer release is out: the gold Update button beside Play online.*
 
 ## 2. Check your disc image
 

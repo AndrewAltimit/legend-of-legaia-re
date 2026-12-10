@@ -1714,10 +1714,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "jni",
+ "legaia-engine-render",
  "legaia-engine-shell",
  "legaia-engine-system",
  "legaia-engine-touch",
  "legaia-release-version",
+ "legaia-updater",
  "log",
  "winit",
 ]

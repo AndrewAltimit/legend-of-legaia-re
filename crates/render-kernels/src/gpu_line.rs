@@ -22,6 +22,23 @@
 //!   its `src/gpu/soft/soft.cc`): a midpoint Bresenham per octant that keeps
 //!   the minor coordinate on a tie, and draws nothing for a zero-length
 //!   line. An instrument for that emulator's captures, as its span rules are.
+//!
+//! A Gouraud line (GP0 `0x50..=0x5F`) steps its colour along the walk, one
+//! step a pixel ([`shaded_line_pixels`]):
+//!
+//! - the console's walk carries each channel in 20.12 fixed point from the
+//!   first point's value plus one half, the step the colour delta over the
+//!   longer extent truncated toward zero, the ends ordered as the walk orders
+//!   them; the pixel takes the integer part, dithered when the draw mode's
+//!   dither is up (the rule the accuracy emulators document from hardware
+//!   tests);
+//! - PCSX-Redux's software GPU (`drawSoftwareLineShade` and its four octant
+//!   loops in `soft.cc`) carries each channel in 8.16 from the first point's
+//!   value, the step the delta over the longer extent truncated toward zero,
+//!   and writes the pixel undithered. A sloped line it walks right to left
+//!   is turned round with both colours set to the second point's
+//!   (`rgb0 = rgb1; ...; rgb1 = rgb0;`), so it draws flat in that colour; a
+//!   vertical or horizontal one keeps its gradient.
 
 use crate::screen_prim::{FlatQuad, ScreenPrim};
 
@@ -135,6 +152,72 @@ fn pcsx_pixels(a: (i32, i32), b: (i32, i32)) -> Vec<(i32, i32)> {
     out
 }
 
+/// The pixels a Gouraud line from `a` (colour `ca`) to `b` (colour `cb`)
+/// lights, in stepping order, each with the 8-bit colour the walk gives it
+/// before the write (the console's dither, or the 5-bit truncation, comes
+/// after). See the module docs for the two rules.
+pub fn shaded_line_pixels(
+    a: (i32, i32),
+    b: (i32, i32),
+    ca: [u8; 3],
+    cb: [u8; 3],
+    rule: LineRule,
+) -> Vec<((i32, i32), [u8; 3])> {
+    let px = line_pixels(a, b, rule);
+    let n = px.len() as i32;
+    if n == 0 {
+        return Vec::new();
+    }
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    // The walk's first point and its colour, and the far colour.
+    let (c0, c1) = match rule {
+        LineRule::Console => {
+            if n > 1 && a.0 > b.0 {
+                (cb, ca)
+            } else {
+                (ca, cb)
+            }
+        }
+        LineRule::PcsxRedux => {
+            if dx == 0 {
+                if dy > 0 { (ca, cb) } else { (cb, ca) }
+            } else if dy == 0 {
+                if dx > 0 { (ca, cb) } else { (cb, ca) }
+            } else if dx < 0 {
+                (cb, cb)
+            } else {
+                (ca, cb)
+            }
+        }
+    };
+    // Steps between the first and the last pixel: the longer extent.
+    let k = n - 1;
+    let colour = |i: i32| -> [u8; 3] {
+        std::array::from_fn(|c| {
+            let (v0, v1) = (i32::from(c0[c]), i32::from(c1[c]));
+            match rule {
+                LineRule::Console => {
+                    let step = if k == 0 { 0 } else { ((v1 - v0) << 12) / k };
+                    (((v0 << 12) | 0x800) + step * i) >> 12
+                }
+                LineRule::PcsxRedux => {
+                    let step = if k == 0 {
+                        v1 - v0
+                    } else {
+                        ((v1 - v0) << 16) / k
+                    };
+                    ((v0 << 16) + step * i) >> 16
+                }
+            }
+            .clamp(0, 0xFF) as u8
+        })
+    };
+    px.into_iter()
+        .zip(0..)
+        .map(|(p, i)| (p, colour(i)))
+        .collect()
+}
+
 /// A line's pixels as runs of one row: `(x, y, len)`, each the columns
 /// `x..x + len` of row `y`, in stepping order.
 pub fn line_runs(a: (i32, i32), b: (i32, i32), rule: LineRule) -> Vec<(i32, i32, i32)> {
@@ -184,6 +267,56 @@ pub fn line_run_prims(
                 ot_index,
                 depth: None,
             })
+        })
+        .collect()
+}
+
+/// A Gouraud line packet as one-row flat quads, one per run of pixels that
+/// share a row and a colour ([`shaded_line_pixels`]). Under the console's
+/// rule each quad carries its colour on all four corners as a Gouraud quad,
+/// so PSX mode dithers it as the GPU dithers the line's shading; under the
+/// PCSX-Redux rule it is flat, as that emulator writes a line.
+///
+/// Each end is its point and its colour.
+pub fn shaded_line_run_quads(
+    (a, ca): ((i32, i32), [u8; 3]),
+    (b, cb): ((i32, i32), [u8; 3]),
+    rule: LineRule,
+    semi_transparent: bool,
+    abr_mode: u8,
+    ot_index: u32,
+) -> Vec<FlatQuad> {
+    let mut runs: Vec<(i32, i32, i32, [u8; 3])> = Vec::new();
+    for ((x, y), c) in shaded_line_pixels(a, b, ca, cb, rule) {
+        if let Some(r) = runs.last_mut()
+            && r.1 == y
+            && r.3 == c
+        {
+            if x == r.0 + r.2 {
+                r.2 += 1;
+                continue;
+            }
+            if x == r.0 - 1 {
+                r.0 = x;
+                r.2 += 1;
+                continue;
+            }
+        }
+        runs.push((x, y, 1, c));
+    }
+    runs.into_iter()
+        .map(|(x, y, n, c)| {
+            let (x0, x1, y0, y1) = (x as i16, (x + n) as i16, y as i16, (y + 1) as i16);
+            let color = [c[0], c[1], c[2], 0xFF];
+            FlatQuad {
+                xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
+                color,
+                gouraud: (rule == LineRule::Console).then_some([color; 4]),
+                semi_transparent,
+                abr_mode,
+                ot_index,
+                depth: None,
+            }
         })
         .collect()
 }
@@ -263,6 +396,82 @@ mod tests {
             panic!("one run");
         };
         assert_eq!(q.xy, [(0, 0), (4, 0), (0, 1), (4, 1)]);
+    }
+
+    /// Both rules reach the far colour on the last pixel of a line whose
+    /// delta divides the steps, and pass through the middle on the way.
+    #[test]
+    fn a_shaded_line_ramps_from_end_to_end() {
+        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+            let px = shaded_line_pixels((0, 0), (16, 4), [0; 3], [0x80; 3], rule);
+            assert_eq!(px.len(), 17);
+            assert_eq!(px[0].1, [0; 3]);
+            assert_eq!(px[16].1, [0x80; 3], "{rule:?}");
+            assert_eq!(px[8].1, [0x40; 3], "{rule:?}");
+            assert!(px.windows(2).all(|w| w[0].1[0] <= w[1].1[0]));
+        }
+    }
+
+    /// The console starts half a step in and orders the ends left to right;
+    /// the emulator truncates from the first value.
+    #[test]
+    fn the_rules_round_the_ramp_their_own_way() {
+        // 3 steps from 0 to 10: console (0x800 + 10*4096/3 * i) >> 12.
+        let c = shaded_line_pixels((0, 0), (3, 0), [0; 3], [10; 3], LineRule::Console);
+        let v: Vec<u8> = c.iter().map(|p| p.1[0]).collect();
+        assert_eq!(v, vec![0, 3, 7, 10]);
+        let p = shaded_line_pixels((0, 0), (3, 0), [0; 3], [10; 3], LineRule::PcsxRedux);
+        let v: Vec<u8> = p.iter().map(|p| p.1[0]).collect();
+        assert_eq!(v, vec![0, 3, 6, 9]);
+        // Right to left, the console walks from `b` with `b`'s colour.
+        let r = shaded_line_pixels((3, 0), (0, 0), [10; 3], [0; 3], LineRule::Console);
+        assert_eq!(r[0], ((0, 0), [0; 3]));
+        assert_eq!(r[3], ((3, 0), [10; 3]));
+    }
+
+    /// PCSX-Redux turns a sloped right-to-left line round with both colours
+    /// set to the second point's; an axis line keeps its ramp.
+    #[test]
+    fn the_emulator_flattens_a_sloped_line_walked_right_to_left() {
+        let p = shaded_line_pixels((20, 5), (0, 0), [0x80; 3], [0x10; 3], LineRule::PcsxRedux);
+        assert!(p.iter().all(|q| q.1 == [0x10; 3]));
+        let h = shaded_line_pixels((20, 5), (0, 5), [0x80; 3], [0x10; 3], LineRule::PcsxRedux);
+        assert_eq!(h[0], ((0, 5), [0x10; 3]));
+        // The truncated 8.16 step falls just short of the far value.
+        assert_eq!(h[20].1, [0x7F; 3]);
+        let c = shaded_line_pixels((20, 5), (0, 0), [0x80; 3], [0x10; 3], LineRule::Console);
+        assert_eq!(c[0].1, [0x10; 3]);
+        assert_eq!(c[20].1, [0x80; 3]);
+    }
+
+    /// Runs split where the colour changes and cover every pixel once; the
+    /// console's carry their colour as Gouraud corners, the emulator's none.
+    #[test]
+    fn shaded_runs_cover_the_pixels_once() {
+        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+            let (a, b) = ((2, 3), (40, 9));
+            let px = shaded_line_pixels(a, b, [0xFF, 0, 0x20], [0, 0x40, 0x20], rule);
+            let q =
+                shaded_line_run_quads((a, [0xFF, 0, 0x20]), (b, [0, 0x40, 0x20]), rule, true, 1, 9);
+            let lit: i32 = q.iter().map(|q| i32::from(q.xy[1].0 - q.xy[0].0)).sum();
+            assert_eq!(lit as usize, px.len());
+            for quad in &q {
+                assert_eq!(quad.xy[2].1 - quad.xy[0].1, 1);
+                assert!(quad.semi_transparent && quad.abr_mode == 1 && quad.ot_index == 9);
+                assert_eq!(quad.gouraud.is_some(), rule == LineRule::Console);
+            }
+        }
+        assert!(
+            shaded_line_run_quads(
+                ((4, 4), [1; 3]),
+                ((4, 4), [2; 3]),
+                LineRule::PcsxRedux,
+                false,
+                0,
+                0
+            )
+            .is_empty()
+        );
     }
 
     #[test]

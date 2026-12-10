@@ -267,6 +267,9 @@ fn a_player_height_tween_lifts_the_player() {
     assert_eq!(caller.flags, 0, "the caller's own word stays untouched");
     assert_ne!(w.actors[slot].move_state.flags & 0x2000_0000, 0);
     w.move_vm.ramp_ratio = 1;
+    // The op's own frame takes no step (`RampScheduler::install_held`).
+    w.tick_player_scale_ramp();
+    assert_eq!(w.locomotion.player_8e, 0);
     for _ in 0..25 {
         w.tick_player_scale_ramp();
     }
@@ -342,6 +345,8 @@ fn a_player_pitch_tween_and_roll_write_tilt_the_player_draw() {
     );
     assert_eq!(w.player_draw_tilt(), (0, 0xF00));
     w.move_vm.ramp_ratio = 1;
+    // The op's own frame takes no step (`RampScheduler::install_held`).
+    w.tick_player_scale_ramp();
     for _ in 0..16 {
         w.tick_player_scale_ramp();
     }

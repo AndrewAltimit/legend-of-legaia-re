@@ -63,7 +63,7 @@ ropeway_orb_pre_heal__2E --spell 0x2E --state ropeway_orb_pre_heal --caster 3 --
 ropeway_orb_pre_jewel_beam__2D --spell 0x2D --state ropeway_orb_pre_jewel_beam --caster 3 --target 1 --pin-seed 0x12345678
 rugi_rogue_pre_element_change__AF --spell 0xAF --state rugi_rogue_pre_element_change --caster 3 --target 3 --pin-seed 0x12345678
 rugi_rogue_pre_rogue_flame__B2 --spell 0xB2 --state rugi_rogue_pre_rogue_flame --caster 3 --target 8 --guard 0,1,2 --pin-seed 0x12345678
-rugi_rogue_pre_rogue_thunder__B1 --spell 0xB1 --state rugi_rogue_pre_rogue_thunder --caster 3 --target 8 --guard 0,1,2 --pin-seed 0x12345678 --retail-from captures/film-retail/rugi_rogue_thunder_wrapper_traced/retail
+rugi_rogue_pre_rogue_thunder__B1 --spell 0xB1 --state rugi_rogue_pre_rogue_thunder --caster 3 --target 8 --guard 0,1,2 --pin-seed 0x12345678 --retail-from captures/film-retail/_w75-s3/b1_clean/retail
 rugi_rogue_pre_rogue_wind__B0 --spell 0xB0 --state rugi_rogue_pre_rogue_wind --caster 3 --target 8 --guard 0,1,2 --pin-seed 0x12345678
 taiku_terror_face_pre_fissure__32 --spell 0x32 --state taiku_terror_face_pre_fissure --caster 4 --target 2 --pin-seed 0x12345678
 taiku_terror_face_pre_terror_scream__70 --spell 0x70 --state taiku_terror_face_pre_terror_scream --caster 4 --target 2 --pin-seed 0x12345678
@@ -94,7 +94,7 @@ kor_gaza_165_astral_slash --physical --state battle_kor_gaza_165_astral_slash_mi
 taiku_zora_dark_typhoon --physical --state battle_taiku_zora_dark_typhoon_mid_cast --caster 3 --target 3 --pin-seed 0x12345678
 tunnelc_xain_bloody_horns --physical --state battle_tunnelc_xain_bloody_horns_mid_cast --caster 3 --target 2 --pin-seed 0x12345678
 gaza2_card_pre_neo_star_slash__A6 --spell 0xA6 --state gaza2_card_pre_neo_star_slash --caster 3 --target 8 --pin-seed 0x12345678
-cort_evolved_card_pre_doomsday__B6 --spell 0xB6 --state cort_evolved_card_pre_doomsday --caster 3 --target 8 --pin-seed 0x12345678
+cort_evolved_card_pre_doomsday__B6 --spell 0xB6 --state cort_evolved_card_pre_doomsday --caster 3 --target 8 --pin-seed 0x12345678 --retail-from captures/film-retail/_w75-s3/b6_castbegin/retail
 jagaroom_van_saryu_earthquake --physical --state battle_jagaroom_van_saryu_earthquake_mid_cast --caster 3 --target 3 --pin-seed 0x12345678
 retona_songi_hyper_crush --physical --state battle_retona_songi_hyper_crush_mid_cast --caster 3 --target 3 --pin-seed 0x12345678
 garmel_zeto_pre_call_wave__55 --spell 0x55 --state garmel_zeto_pre_call_wave --caster 3 --target 3 --pin-seed 0x12345678

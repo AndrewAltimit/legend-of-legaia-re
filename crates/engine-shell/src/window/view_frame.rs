@@ -23,6 +23,13 @@ impl PlayWindowApp {
     /// The session's UI layout preset: `--ui-layout`, else the persisted
     /// option (*Original* while `--retail` pins it). A scripted run draws
     /// *Original* unless the flag names one, like the 4:3 view above.
+    ///
+    /// Under the row's *Auto* (`OptionsState::ui_layout_follows_touch`)
+    /// the layout is *Original* while the on-screen touch controls are up
+    /// and the preset otherwise. The controls' state is read once per
+    /// screen ([`Self::screen_key`]): a controller connecting mid-battle
+    /// moves the HUD when the screen next changes, not under the player's
+    /// eyes.
     pub(super) fn ui_layout(&self) -> legaia_engine_camera::widescreen::UiLayoutPreset {
         if let Some(p) = self.window_launch.ui_layout {
             return p;
@@ -30,7 +37,35 @@ impl PlayWindowApp {
         if self.scripted_run() {
             return legaia_engine_camera::widescreen::UiLayoutPreset::Original;
         }
-        self.options_state.ui_layout
+        if !self.options_state.ui_layout_follows_touch() {
+            return self.options_state.ui_layout;
+        }
+        let key = self.screen_key();
+        let shown = match self.touch_layout.get() {
+            Some((shown, k)) if k == key => shown,
+            _ => {
+                let shown = self.mobile.touch.shown();
+                self.touch_layout.set(Some((shown, key)));
+                shown
+            }
+        };
+        self.options_state.effective_ui_layout(shown)
+    }
+
+    /// Which screen is up, as a number that changes when it does: the
+    /// front end's or menu's state, the world's mode, the scene.
+    fn screen_key(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        std::mem::discriminant(&self.boot_ui).hash(&mut h);
+        if let BootUiState::FrontEnd(f) = &self.boot_ui {
+            std::mem::discriminant(f.screen()).hash(&mut h);
+        }
+        std::mem::discriminant(&self.session.host.world.mode).hash(&mut h);
+        if let Some(s) = self.session.host.scene.as_ref() {
+            s.name.hash(&mut h);
+        }
+        h.finish()
     }
 
     /// The session's texture filter: `--texture-filter`, else the persisted
@@ -284,7 +319,7 @@ impl PlayWindowApp {
             // display, so there is nothing for a wider view to show.
             let display_w = self.screen_display_w();
             if display_w > 320 {
-                return Some((display_w, 240));
+                return Some((display_w, self.screen_display_h()));
             }
             return Some(widescreen::psx_target(aspect, window));
         }
@@ -304,10 +339,23 @@ impl PlayWindowApp {
     /// is the one it always was. The play page's twin is
     /// `LegaiaRuntime::screen_display_w`.
     pub(in crate::window) fn screen_display_w(&self) -> u32 {
+        if self.boot_logo_psx_stage() {
+            return legaia_engine_title::publisher_logos::STAGE.0;
+        }
         if self.psx_render {
             legaia_engine_screens::minigame_hud::display_width(&self.session.host.world)
         } else {
             320
+        }
+    }
+
+    /// The height of that display: the boot logo pass's 480 rows while PSX
+    /// mode draws it ([`Self::boot_logo_psx_stage`]), 240 otherwise.
+    pub(in crate::window) fn screen_display_h(&self) -> u32 {
+        if self.boot_logo_psx_stage() {
+            legaia_engine_title::publisher_logos::STAGE.1
+        } else {
+            240
         }
     }
 

@@ -292,7 +292,7 @@
     <li><b>Five passes</b><span>The actor-list iterator walks five linked lists, one pass each, calling each actor's tick (<code>FUN_8002519C</code>).</span></li>
     <li><b>Render dispatch</b><span>Per actor, a switch on its render mode; mode 5 walks the mesh chain (<code>FUN_8001ADA4</code>).</span></li>
     <li><b>Mesh leaf</b><span>Each primitive goes through the per-primitive dispatcher, its screen Y bent by the curvature table.</span></li>
-    <li><b>Horizon</b><span>When the submode reads 2, one direct call emits the rotating sky plane (<code>FUN_801D7EA0</code>).</span></li>
+    <li><b>Horizon</b><span>When the submode reads 2, one direct call emits the rotating sky plane (<code>FUN_801D7EA0</code>). Its gate words are armed by field-VM op <code>4C</code> subs A&ndash;C, which only three scenes carry (<code>ropeway</code>, <code>rugi</code>, <code>uru</code>, ramping a full-screen ripple up and back down); retail&rsquo;s recordings of those scenes show every edge broken into one-row steps. The port keeps those words only on the world map, so it never draws it.</span></li>
   </ol>
   <div class="table-wrap">
   <table class="data-table">

@@ -187,15 +187,17 @@ class Still:
     """One state's two frames at the framebuffer's five bits, off the side-by-side PNG.
 
     A panel is as wide as the display compared: 320, or 640 for the slot machine's hi-res
-    mode, whose pixels are compared one for one (`retail_compare_image::pixel_view`)."""
+    mode, whose pixels are compared one for one (`retail_compare_image::pixel_view`), and
+    as tall: 224 rows, or 480 for the boot logo pass's 640x480 display."""
 
     def __init__(self, png: Path):
         import numpy as np
         from PIL import Image
         a = np.asarray(Image.open(png).convert("RGB")) >> 3
         self.w = a.shape[1] // 3
-        self.pixels = H * self.w
-        self.retail, self.engine = a[:H, :self.w].copy(), a[:H, self.w:2 * self.w].copy()
+        self.h = a.shape[0]
+        self.pixels = self.h * self.w
+        self.retail, self.engine = a[:, :self.w].copy(), a[:, self.w:2 * self.w].copy()
         self.off = np.abs(self.retail.astype(int) - self.engine.astype(int)).max(-1)
         self.differs = self.off > 0
 
@@ -207,7 +209,7 @@ class Still:
         r, e = self.retail.astype(int), np.pad(self.engine.astype(int), ((1, 1), (1, 1), (0, 0)), constant_values=99)
         for dy in range(3):
             for dx in range(3):
-                near |= np.abs(r - e[dy:dy + H, dx:dx + self.w]).max(-1) <= 1
+                near |= np.abs(r - e[dy:dy + self.h, dx:dx + self.w]).max(-1) <= 1
         moved = int((far & near).sum())
         out = {"colour": int((self.off == 1).sum()), "moved": moved, "rest": int(far.sum()) - moved}
         return out if self.pixels == PIXELS else {**out, "pixels": self.pixels}
@@ -216,7 +218,7 @@ class Still:
         import numpy as np
         if claim["px"] == "all":
             return self.differs
-        return np.unpackbits(np.frombuffer(unpack_bits(claim["px"]), np.uint8)).astype(bool).reshape(H, self.w)
+        return np.unpackbits(np.frombuffer(unpack_bits(claim["px"]), np.uint8)).astype(bool).reshape(self.h, self.w)
 
 
 def verdict(still: Still, claim: dict) -> str:
@@ -471,10 +473,10 @@ def claim_masked(base: dict, cause: str, run: Run, specs: list[str]) -> None:
         s = run.still(label)
         if rects.startswith("@"):
             # A region computed elsewhere: a `.npy` of `H x width` booleans, the still's width.
-            region = np.load(rects[1:]).astype(bool).reshape(H, s.w)
+            region = np.load(rects[1:]).astype(bool).reshape(s.h, s.w)
             rects = f"@{Path(rects[1:]).name}"
         else:
-            region = np.zeros((H, s.w), bool)
+            region = np.zeros((s.h, s.w), bool)
             for r in rects.split(";"):
                 x, y, w, h = (int(v) for v in r.split(","))
                 region[y:y + h, x:x + w] = True
@@ -648,7 +650,7 @@ def self_test() -> int:
 
     def frame(edits=()):
         s = Still.__new__(Still)
-        s.w, s.pixels = W, PIXELS
+        s.w, s.h, s.pixels = W, H, PIXELS
         s.retail = np.full((H, W, 3), 10, np.uint8)
         s.engine = s.retail.copy()
         for (x, y), v in edits:

@@ -125,6 +125,12 @@ pub trait Platform: Send + Sync {
     fn diag(&self) -> bool {
         false
     }
+    /// What fetches and installs the launcher's updates on a platform that
+    /// installs the app as one package ([`legaia_updater::Checker::start_on`]);
+    /// `None` keeps the update check off.
+    fn update_host(&self) -> Option<std::sync::Arc<dyn legaia_updater::Host>> {
+        None
+    }
 }
 
 /// Log `line` as a `state:` line for the emulator tests, at most every

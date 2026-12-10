@@ -142,6 +142,15 @@ impl PlayWindowApp {
             .map_err(|e| log::error!("font upload: {e:#}"))
             .ok();
         legaia_engine_render::profile::startup("vram + font upload");
+        // The scene's uploads below take seconds on a slow device: a loading
+        // frame first, so the wait shows (a scripted run draws nothing extra).
+        if let Some(atlas) = font_opt.as_ref()
+            && !self.scripted_run()
+            && !self.pipelines_ready
+        {
+            let (built, total) = r.pipelines_built();
+            super::event_handler::draw_loading_frame(r, atlas, &self.font, built, total);
+        }
         let mut geo = SceneGeometry::new(res.tmds.len(), self.draw_census.is_some());
         self.upload_env_meshes(r, &res, &mut geo);
         legaia_engine_render::profile::startup("env meshes");

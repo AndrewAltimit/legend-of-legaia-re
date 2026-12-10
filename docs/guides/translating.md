@@ -107,6 +107,11 @@ The patched disc image is for your own play only; do not share it.
 
 ### Editing in the workbench
 
+![The translation workbench with the published French pack: the top of the line list on the left, English item names over their French ones with byte counts, and the editor on the right for Platinum Card, Carte Platine, 13 of 15 bytes, fits in place, 74 of 104 pixels](../../site/img/guides/translation-workbench.jpg)
+
+*The workbench with the published French pack: the room each line has, in
+bytes and in pixels, as you type.*
+
 Steps 3 to 7 can also happen on the site's **Translation workbench** page
 instead of in a text editor. Pick your disc there, then load a published
 pack, your own `.yaml`, or start fresh. The page is one working screen: a

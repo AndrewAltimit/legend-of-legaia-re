@@ -29,6 +29,9 @@ impl PlayWindowApp {
         // world `rand()` stream, used to run here per redraw as well; it is a
         // per-tick session step now - `BootSession::step_field_fog`.)
         let ticks = if self.screenshot.is_some() { 1 } else { ticks };
+        if let Some(line) = self.pacing.frame(ticks, self.sim_stepper.locked_quantum()) {
+            log::debug!("{line}");
+        }
         // A carried player seated on the displayed frame for the last draw
         // goes back where the engine's run had it before the run goes on.
         if let Some((x, y, z)) = self
@@ -1170,6 +1173,32 @@ impl PlayWindowApp {
         self.tick_event_drains();
     }
 
+    /// Harness seat `LEGAIA_DIAG_WALK_POKE=tick:x:z` (the cutscene films'
+    /// probe poke, `LEGAIA_RC_WALK_POKE`): stand the player on `(x, z)` on
+    /// that tick, so a walk-on beat a film runs headless runs in the window.
+    fn diag_walk_poke(&mut self) {
+        let poke = std::env::var("LEGAIA_DIAG_WALK_POKE").ok().and_then(|v| {
+            let mut f = v.splitn(3, ':');
+            Some((
+                f.next()?.parse::<u64>().ok()?,
+                f.next()?.parse::<i16>().ok()?,
+                f.next()?.parse::<i16>().ok()?,
+            ))
+        });
+        let world = &mut self.session.host.world;
+        if let Some((_, x, z)) = poke.filter(|p| p.0 == self.tick_no)
+            && let Some(a) = world
+                .player_actor_slot
+                .and_then(|s| world.actors.get_mut(usize::from(s)))
+        {
+            (a.move_state.world_x, a.move_state.world_z) = (x, z);
+            let y = i32::from(a.move_state.world_y);
+            self.session
+                .camera
+                .seat_settled_player([i32::from(x), y, i32::from(z)]);
+        }
+    }
+
     /// The session tick, a scene transition's render rebuild, the battle
     /// drive's hold counter, and the per-tick battle-render / NPC-model edges.
     fn tick_session_step(&mut self) {
@@ -1184,6 +1213,7 @@ impl PlayWindowApp {
         #[cfg(feature = "oracles")]
         self.seat_gate_rand();
         self.seat_strike_deal();
+        self.diag_walk_poke();
         match self.session.tick() {
             // Door transition: the host loaded a new scene under
             // the window (field-VM op 0x3E/0x3F or a walk-touch
