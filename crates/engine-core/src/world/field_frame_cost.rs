@@ -541,6 +541,15 @@ pub struct FieldFrameFeatures {
     /// dispatcher (`0x8001BC34..0x8001BC64`, `0x8001BD80..0x8001BD88`).
     pub npc_clip_objects: u32,
     pub npc_clip_prims: u32,
+    /// Of the models: the objects, their vertices, and their triangles and
+    /// quads, that a non-zero `+0x7A` (field-VM `43 07`) sends through the
+    /// shatter renderer `FUN_80029888` / `FUN_80029DD8` in place of the
+    /// dispatcher (`0x8001BC6C..0x8001BD78`), under
+    /// [`WorldToggles::field_cost_shatter`](super::WorldToggles::field_cost_shatter).
+    pub npc_shatter_objects: u32,
+    pub npc_shatter_verts: u32,
+    pub npc_shatter_tris: u32,
+    pub npc_shatter_quads: u32,
     /// Of [`Self::npc_clip_prims`]: those of models whose anchor stands
     /// inside the row's slab, which the renderer keeps and links
     /// ([`World::effect_clip_keeps_anchor`]).
@@ -1588,6 +1597,22 @@ impl World {
                 }
                 continue;
             }
+            // A non-zero `+0x7A` takes every object through the shatter
+            // renderer (`bne v0,zero,0x8001BC94` at `0x8001BC74`, the call
+            // at `0x8001BD70`), which splits each primitive itself: no
+            // dispatcher draw, group decode or leaf.
+            if self.toggles.field_cost_shatter && self.field_npc_shatter(slot).is_some() {
+                f.npc_shatter_objects += u32::from(m.objects);
+                f.npc_shatter_verts += u32::from(m.verts);
+                for (i, &k) in m.kinds.iter().enumerate() {
+                    if i % 2 == 0 {
+                        f.npc_shatter_tris += u32::from(k);
+                    } else {
+                        f.npc_shatter_quads += u32::from(k);
+                    }
+                }
+                continue;
+            }
             f.npc_objects += u32::from(m.objects);
             f.npc_groups += u32::from(m.groups);
             // The actor's colour word `+0x74` (the channel's `field_74`): a
@@ -1961,6 +1986,50 @@ mod tests {
         assert_eq!((f.decoration_draws, f.decoration_prims), (1, 10));
         assert_eq!((f.placed_draws, f.placed_prims), (1, 7));
         assert_eq!(f.ground_cells, 1);
+    }
+
+    /// A placement model whose `+0x7A` is raised leaves the dispatcher's
+    /// counts for the shatter renderer's: its objects, vertices, and
+    /// triangles and quads by leaf kind parity.
+    #[test]
+    fn a_shattering_model_is_priced_through_the_shatter_renderer() {
+        let mut w = World::new();
+        let mut kinds = [0u16; 12];
+        kinds[4] = 6;
+        kinds[5] = 4;
+        w.install_field_cost_table(Some(FieldCostTable {
+            npc_meshes: vec![MeshCost {
+                objects: 2,
+                verts: 30,
+                groups: 4,
+                kinds,
+            }],
+            npc_spawns: vec![(4160, 11840)],
+            ..FieldCostTable::default()
+        }));
+        w.npcs.positions.insert(0, (4160, 11840));
+        w.npcs.cull_view = Some(town01_view());
+        let plain = w.field_frame_features().unwrap();
+        assert_eq!((plain.npc_models, plain.npc_objects), (1, 2));
+        assert_eq!(plain.npc_shatter_objects, 0);
+        w.npcs.faces.insert(0, (1, 0x100));
+        let f = w.field_frame_features().unwrap();
+        assert_eq!((f.npc_models, f.npc_objects, f.npc_groups), (1, 0, 0));
+        assert_eq!(
+            (
+                f.npc_shatter_objects,
+                f.npc_shatter_verts,
+                f.npc_shatter_tris,
+                f.npc_shatter_quads
+            ),
+            (2, 30, 6, 4)
+        );
+        assert!(
+            super::super::field_frame_units::derived_field_frame_cost(&f)
+                > super::super::field_frame_units::derived_field_frame_cost(&plain)
+        );
+        w.toggles.field_cost_shatter = false;
+        assert_eq!(w.field_frame_features().unwrap().npc_objects, 2);
     }
 
     fn town01_view() -> FieldCullView {

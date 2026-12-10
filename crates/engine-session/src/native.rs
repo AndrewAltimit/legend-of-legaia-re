@@ -506,6 +506,9 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // Field clones priced as draws of their source's body
         // (`WorldToggles::field_cost_clones`).
         ("LEGAIA_FIELD_COST_CLONES", &mut toggles.field_cost_clones),
+        // Shattering placement models priced through the shatter renderer
+        // (`WorldToggles::field_cost_shatter`).
+        ("LEGAIA_FIELD_COST_SHATTER", &mut toggles.field_cost_shatter),
         // The pager's rested calls keep a box's call cadence
         // (`WorldToggles::pager_rest_cadence`).
         ("LEGAIA_PAGER_REST_CADENCE", &mut toggles.pager_rest_cadence),

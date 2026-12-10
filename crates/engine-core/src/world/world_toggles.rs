@@ -599,6 +599,15 @@ pub struct WorldToggles {
     /// burst. On by default; the native session takes
     /// `LEGAIA_FIELD_COST_CLONES=0` / `=1` over the default.
     pub field_cost_clones: bool,
+    /// Under [`Self::derived_frame_cost`], price a placement model whose
+    /// `+0x7A` is raised (field-VM `43 07`) through the shatter renderer
+    /// `FUN_80029888` / `FUN_80029DD8` (`FUN_8001B964` at `0x8001BD70`)
+    /// rather than the dispatcher: about five times a plain draw's work.
+    /// `noaru` `P2[31]`'s tree body costs `325200` cycles a frame while it
+    /// breaks up, and a voiced line's CD polls stretch that frame past its
+    /// fifth vsync. On by default; the native session takes
+    /// `LEGAIA_FIELD_COST_SHATTER=0` / `=1` over the default.
+    pub field_cost_shatter: bool,
     /// The dialog pager's rested calls keep a box's call cadence: a box the
     /// record opens inside the rest behind a closed box takes its first live
     /// call on the game frame the rest runs out on
@@ -1181,6 +1190,7 @@ impl WorldToggles {
             field_cost_hud: true,
             field_cost_box: false,
             field_cost_clones: true,
+            field_cost_shatter: true,
             pager_rest_cadence: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,
