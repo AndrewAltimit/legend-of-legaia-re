@@ -74,7 +74,6 @@ mod summon_fade;
 
 use camera_align::*;
 use camera_pool::*;
-pub use capture_drive::displayed_walk_pin;
 use capture_drive::*;
 pub use display_lag::*;
 use effect_children::*;

@@ -456,7 +456,7 @@ A `--watch 0x800ED684` recording of the Orb's Heal on its Killer Bee (`ropeway_o
 
 Grade: `disassembly` + `capture`. `FUN_801D8DE8`'s case `0x52` (the spirit-gauge panel, entry `0x48` of the jump table at `0x801CEB68`) stores `DAT_8007BD10[ctx[+0x13]] - 1` to `DAT_8007BD00` (`sb v0,-0x4300(v1)` at `0x801D9094`), the acting member's character index. The action seed's Spirit arm raises the panel (`li a0,0x52; jal 0x801D8DE8` at `0x801E2FDC`), so the byte names the last party member to act on a Spirit, the framing a monster's case-6 walk sets out from.
 
-Over the ten captures whose walk start was read off the frame (`DISPLAYED_WALK_PINS`), the byte names the fitted seat on all nine that walk from an earlier actor; the tenth, `battle_rugi_barra_windcutter_mid_cast`, walks off the prompt and reads no seat. No other RAM byte, as a seat, seat plus one, bit or actor pointer, agrees with the fits on more than eight. The harness reads it (`RetailBattle::gauge_actor`); the pins keep the style and a measured yaw, and the ten stills score as before.
+Over the ten captures whose walk start was once read off the frame, the byte names the fitted seat on all nine that walk from an earlier actor; the tenth, `battle_rugi_barra_windcutter_mid_cast`, walks off the prompt and reads no seat. No other RAM byte, as a seat, seat plus one, bit or actor pointer, agrees with the fits on more than eight. The harness reads it (`RetailBattle::gauge_actor`).
 
 ### A Spirit's framing style is a coin no word keeps
 
@@ -464,7 +464,7 @@ Grade: `capture` + `disassembly`. A write watch on `ctx[+0xD]` (`autorun_battle_
 
 One Spirit of the recording drew `0` and framed at pitch `0`, TR y `1280`; the next drew `2` and framed at pitch `128`, TR y `1024`, the style-`2` body of [the style fork](../../subsystems/battle-action.md#ctx0xd---the-per-action-camera-angle-variant). Each held its byte through `0x48`, `0x50`, `0x51`, `0x5A`, `0x0A` and `0x0C`, and the next actor's seed rolled over it on the `0x0C` pass. So once a later action has seeded, the style of the Spirit before it stands in no word of RAM: what carries it is the camera's live pose, which the later action's walk eases away from.
 
-A capture taken inside that walk shows a frame two passes older than its RAM, and the style its walk set out from is read off that frame (`DISPLAYED_WALK_PINS`); the pins are the measurement, not a stand-in for an unread byte.
+A capture taken inside that walk shows a frame two passes older than its RAM. The walker tasks the actor pool still holds name that frame's pose, the style's pitch and TR y included ([the walker tasks](../../tooling/retail-compare.md#the-walker-tasks-name-the-root)), so the style needs no word of its own.
 
 ### The battle hit tint - what a landing hit writes and how it reaches the pixel
 
