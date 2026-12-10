@@ -2669,7 +2669,7 @@ The port arms the rejection through one kernel both hosts read,
 |---|---|
 | Field (`SceneMode::Field`), and a cutscene camera on any other non-overworld mode | back faces culled (mode `2`). Drawn both-sided, a sky dome seen from outside paints its outer shell over the scene (`korout`, `retona`) |
 | Dance hall | culled. It is a field-shaped pass: game mode `0x19` is one of the three `FUN_80026CE4` runs the decoration pass `FUN_801F7088` for, and a live dance capture has its placed actors' colour words at `0x40808080` ([`minigame-dance.md`](minigame-dance.md#the-camera-keyframe-track)) |
-| World map | both sides (its continent terrain's winding parity is the world-map pass's) |
+| World map | the ground both sides (its continent terrain's winding parity is the world-map pass's); every object draw past it (decorations, landmarks, actors) culled under the field's parity (`camera_frame::world_map_object_nclip`, [world map](world-map.md#per-slot-delta-vs-scus-sibling)) |
 | Battle stage, other minigame venues | both sides |
 | Battle **bodies** | culled per draw under the field's parity, word `2` (`BattleActorDrawPlan::nclip_mode`; `Renderer::set_draw_nclip` natively, the placement `nclip` on the play page) |
 | **Draw-kind-4 nodes** (default-arm and sprite-arm meshes) in battle and the field-shaped passes, and the ground shadows | front faces only when the colour word lacks the double-sided bit (`FxMeshModel::single_sided`; both hosts drop the rest through `effect_draws::retail_front_faces` before upload / bake and draw what is left both-sided) |

@@ -1028,8 +1028,8 @@ frame's visit, which subtracts the frame step and stores the first lerped
 value. `ropeway`'s ripple trace shows it word for word, and so do the
 cutscene films' player heights. A port whose scheduler ticks after the
 scripts in one world tick installs through `RampScheduler::install_held`,
-which passes the slot over on the next tick (the player's tweens, the look
-angles). A tick between two game frames releases it instead
+which passes the slot over on the next tick (the player's tweens, the NPCs'
+`4C 48` heading, `43 07` face and slot tweens, the look angles). A tick between two game frames releases it instead
 (`RampScheduler::release_held`), so an install from a runner whose passes
 fall a vsync off the pool's, such as the touched record's inline runner,
 steps on the next frame's visit too. A port that
