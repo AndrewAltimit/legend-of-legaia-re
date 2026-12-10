@@ -414,3 +414,42 @@ fn a_frame_image_runs_the_pass_it_stands_before() {
     let parted = own.abs_diff(got);
     assert!(parted * 1000 < own, "own {own}, seated {got}");
 }
+
+/// The pad exchange's charge lands in each vertical blank's interrupt once,
+/// and in no other interrupt (`FrameRunner::answer_pad_exchange`).
+#[test]
+fn the_pad_exchange_charges_each_blank_once() {
+    not_a_differential!("prices the retail interpreter's own interrupts; compares no port");
+    use psx_retail_exec::frame_runner::{FrameRunner, PAD_EXCHANGE_CYCLES};
+    let Some(state) = library_state(STATES[3].1) else {
+        return;
+    };
+    let blanks = |pad: bool| {
+        let mut run = FrameRunner::with_routines(&state, &[]);
+        run.take_interrupts();
+        if pad {
+            run.answer_pad_exchange();
+        }
+        let budget = run.budget;
+        assert_eq!(
+            run.cpu.resume(state.pc, 0x8001_74CC, 3, budget),
+            psx_retail_exec::Stop::Returned
+        );
+        let log = run.cpu.irq_log.clone();
+        log.iter()
+            .map(|i| (i.bits & 1 != 0, i.cycles))
+            .collect::<Vec<_>>()
+    };
+    let (plain, padded) = (blanks(false), blanks(true));
+    assert_eq!(plain.len(), padded.len());
+    assert!(plain.iter().filter(|b| b.0).count() >= 3);
+    for (p, q) in plain.iter().zip(&padded) {
+        assert_eq!(p.0, q.0);
+        // The charge moves where later interrupts land by a few cycles.
+        let want = if p.0 { PAD_EXCHANGE_CYCLES } else { 0 };
+        assert!(
+            (q.1 as i64 - p.1 as i64 - want as i64).abs() < 64,
+            "plain {p:?}, padded {q:?}"
+        );
+    }
+}

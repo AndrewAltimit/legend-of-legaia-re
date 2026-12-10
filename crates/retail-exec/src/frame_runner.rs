@@ -52,8 +52,21 @@ const RING: u32 = 0x8008_4098;
 const RING_CURSOR: u32 = 0x8007_B758;
 /// libetc's vblank counter (`VSync(-1)`, the word `FUN_8005FCCC` waits on).
 const VSYNC_COUNTER: u32 = 0x8007_A894;
-/// The pad / card interrupt handler the kernel chains on the vblank.
+/// The pad driver's vblank verifier the kernel chains on the interrupt
+/// (`FUN_8006CFC8`, installed with its handler `FUN_8006D030` by
+/// `FUN_8006CF9C`): on a pending, unmasked vertical blank it returns `1` and
+/// the kernel runs the handler, which exchanges both ports' bytes over SIO
+/// with busy waits on the ack interrupt and root counter 2.
 const SIO_INTERRUPT: u32 = 0x8006_CFC8;
+
+/// What PCSX-Redux's pad exchange costs a vertical blank: `FUN_8006D030`
+/// entry to return, a digital pad in port 1 and port 2 empty, on a battle
+/// state (`autorun_field_frame_profile.lua` on `battle_kor_spoon_strike`,
+/// `12656..12692` cycles over `40` blanks, `12658` on `36`). The exchange
+/// is the emulator's serial timing and the driver's counter-2 waits, not the
+/// frame's work, so it stands as one capture constant a blank
+/// ([`FrameRunner::answer_pad_exchange`]).
+pub const PAD_EXCHANGE_CYCLES: u64 = 12_658;
 /// The frame step byte.
 pub(crate) const STEP: u32 = 0x1F80_0393;
 /// The frame's ordering table: its base (`*(0x1F8003F4)`) and its length in
@@ -201,6 +214,28 @@ impl FrameRunner {
         self.cpu.vblank_counter = None;
         self.cpu.vblank_irq = true;
         self.cpu.stub(SIO_INTERRUPT, 0);
+    }
+
+    /// Charge the pad exchange each vertical blank (call after
+    /// [`FrameRunner::take_interrupts`]): the verifier still returns `0`, so
+    /// the handler's waits on a port nothing answers never run and the pad
+    /// report stays the state's, but the blank's interrupt takes the
+    /// [`PAD_EXCHANGE_CYCLES`] PCSX-Redux spends answering it, once a blank,
+    /// on both clocks (the waits are the serial line's and counter 2's time,
+    /// which a console spends as well).
+    pub fn answer_pad_exchange(&mut self) {
+        self.cpu.unhook(SIO_INTERRUPT);
+        let mut charged = u64::MAX;
+        self.cpu.hook_cpu(SIO_INTERRUPT, move |c| {
+            if c.mem.i_stat & c.mem.i_mask & 1 != 0 && charged != c.vblanks {
+                charged = c.vblanks;
+                c.mem.clock += PAD_EXCHANGE_CYCLES;
+                if let Some(cc) = c.console_clock.as_mut() {
+                    cc.cycles += PAD_EXCHANGE_CYCLES;
+                }
+            }
+            c.regs.r[crate::V0] = 0;
+        });
     }
 
     /// The run's last distinct calls, newest first, for a stop's message.
