@@ -53,6 +53,23 @@ fn scene_fade_prim(rgb: u32, abr: u8, ot: u32, battle: bool) -> ScreenPrim {
     p
 }
 
+/// A Cross Beam body packet sorted into the scene at its entry
+/// (`CROSS_BEAM_BODY_OT`, `ot + 0x1000`): depth-tested there and drawn among
+/// the scene's blended primitives at that key, as `scene_fade_prim` places a
+/// scene fade. The heads, at entry `2`, stay over the frame.
+fn cross_beam_linked(mut p: ScreenPrim) -> ScreenPrim {
+    let ot = p.ot_index();
+    if ot == legaia_render_kernels::cast_beam::CROSS_BEAM_BODY_OT
+        && let ScreenPrim::Flat(q) = &mut p
+    {
+        q.depth = Some(
+            screen_prim::CornerDepth::new([crate::battle_fx::battle_link_depth(ot); 4])
+                .with_scene_key((ot * 16) as f32),
+        );
+    }
+    p
+}
+
 /// The primitives a host projects itself (its camera, its VRAM residency),
 /// one field per layer. A layer a host does not draw stays empty.
 #[derive(Clone, Debug, Default)]
@@ -298,9 +315,16 @@ pub fn compose_screen_prims(
         }
     }
     // PROT 0948's Cross Beam (OT `2` / `0x400`, both behind the text) and
-    // PROT 0904's beam.
+    // PROT 0904's beam. Under PSX rasterisation (the host's line walk) the
+    // bodies sort into the scene at their entry, as retail's table draws
+    // them: what links nearer, a body or its drop shadow, lands over them.
     if let Some(c) = world.cross_beam_draw() {
-        under.extend(legaia_render_kernels::cast_beam::cross_beam_prims(c));
+        let by_link = line_walk.is_some();
+        under.extend(
+            legaia_render_kernels::cast_beam::cross_beam_prims(c)
+                .into_iter()
+                .map(|p| if by_link { cross_beam_linked(p) } else { p }),
+        );
     }
     under.extend(theeder);
     // The cast modules' full-screen washes: PROT 0898's colour wash behind
@@ -485,6 +509,23 @@ pub fn expansion_cutscene_prims(world: &World) -> Vec<ScreenPrim> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Under PSX rasterisation a Cross Beam body sorts into the scene at
+    /// entry `0x400`; a head keeps its place over the frame.
+    #[test]
+    fn a_cross_beam_body_sorts_into_the_scene_at_its_entry() {
+        let prims = legaia_render_kernels::cast_beam::cross_beam_prims(0x60);
+        let linked: Vec<_> = prims.iter().copied().map(cross_beam_linked).collect();
+        assert!(linked.iter().any(|p| p.ot_index() == 0x400));
+        for p in &linked {
+            let key = p.scene_key();
+            if p.ot_index() == legaia_render_kernels::cast_beam::CROSS_BEAM_BODY_OT {
+                assert_eq!(key, Some((0x400 * 16) as f32));
+            } else {
+                assert_eq!(key, None);
+            }
+        }
+    }
 
     /// A one-prim layer tagged by its ordering-table index, so the composed
     /// lists can be read back as tags.
