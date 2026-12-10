@@ -179,6 +179,11 @@ whatever texel rule paints it.
 target/quad-probe 0 35 130 224 224  20 130 224 255  36 129 255 224  22 129 255 255
 ```
 
+It draws the quad as a `POLY_GT4`, two triangles. A `POLY_FT4` takes another routine,
+which walks the quad's outline whole, so `FLAT=1` probes that one: on a quad whose
+corners do not lie on one UV plane the two give different texels, and a flat packet's
+texels are only read on the flat walk.
+
 ## When a claim goes stale
 
 Each check compares a claim's digest with the fresh frame:
