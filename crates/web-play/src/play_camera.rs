@@ -235,6 +235,18 @@ impl LegaiaRuntime {
         camera_frame::nclip_cull_mode(self.cutscene_owns_frame(), mode)
     }
 
+    /// The NCLIP word for the overworld's object draws - landmarks,
+    /// decoration cells, posed props and the leader, not the ground - from
+    /// the shared [`camera_frame::world_map_object_nclip`] the native window's
+    /// world-map draw marks read. `0` off the overworld.
+    pub fn play_world_map_object_nclip(&self) -> u32 {
+        let mode = self
+            .scene_host
+            .session()
+            .map_or(SceneMode::Title, |s| s.frame_draw_mode());
+        camera_frame::world_map_object_nclip(mode)
+    }
+
     /// This frame's retail per-primitive near reject for the scene pass -
     /// the `[enable, sz_per_w, ot_shift, near_otz]` word the page hands
     /// `TmdRenderer.setPrimNear` (the GLSL `u_prim_near`), from the shared

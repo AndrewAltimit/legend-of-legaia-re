@@ -27,6 +27,8 @@ impl<'m> DrawCtx<'_, 'm> {
             color_clip_marks,
             order_marks,
             color_order_marks,
+            nclip_marks,
+            color_nclip_marks,
             ..
         } = out;
         // World-map continent = two layers, both in the shared
@@ -69,6 +71,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 cue: None,
             });
         }
+        let (wm_first, wm_color_first) = (draws.len(), color_draws.len());
         // Retail's decoration sweep (`FUN_801F69D8`) hazes each
         // decoration toward `0xD0` by one `IR0` taken from its
         // origin's camera depth; the landmarks ahead of
@@ -447,6 +450,15 @@ impl<'m> DrawCtx<'_, 'm> {
                     });
                 }
             }
+        }
+        // Every draw past the ground goes through the PROT 0901 leaves, which
+        // cull by winding (`camera_frame::world_map_object_nclip`).
+        let mode = legaia_engine_field::camera_frame::world_map_object_nclip(
+            app.session.frame_draw_mode(),
+        );
+        if mode != 0 {
+            nclip_marks.extend((wm_first..draws.len()).map(|i| (i, mode)));
+            color_nclip_marks.extend((wm_color_first..color_draws.len()).map(|i| (i, mode)));
         }
     }
 }

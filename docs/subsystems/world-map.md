@@ -3462,6 +3462,33 @@ fog ramp. How the walk view feeds `IR0` is under
 [ground texturing](#ground-texturing); the world-overview page's stand-in for
 that cue is in [`world-overview-viewer.md`](world-overview-viewer.md#distance-haze).
 
+**The leaves against the port.** `retail-exec`'s `world_map_prim_leaves`
+runs all eight through `FUN_80043390` with the overworld bit up and the GTE
+seeded and holds every linked packet to the kernels the hosts' PSX-mode mesh
+stages are twins of: each corner's `SY` bent by the entry its own `SZ` indexes
+(`curvature_closed_form`), every packet colour cued at the GTE's precision
+(`dpcs_channel`; `DPCT` on the gouraud corners, `DPCS` on the first), the
+near reject on the unbent `AVSZ` or, under the word's `0x10`, the farthest
+corner, and the off-screen test `FUN_80044798` on the bent corners for kinds
+`14..19` only. The winding test reads the **unbent** corners, masked by the
+dispatcher's double-sided word. A triangle is kept on `NCLIP >= 0`; quads 13,
+15 and 17 on a first half `> 0` or a second half `< 0` (`blez` / `bgez`,
+kind 17 at `0x801F7D7C` / `0x801F7DB0`); quad 19 on `>= 0` or `<= 0`
+(`bltz` / `bgtz` at `0x801F8740` / `0x801F8774`), so an edge-on first half
+keeps a kind-19 quad and drops the others. The level is loaded into `IR0`
+unclamped: `0x1000` under a non-zero mode byte is `0x1001`, one unit past
+the far colour on a channel above it.
+
+The hosts' law matches the leaves in each of these but one: on the bent
+corners about one random primitive in twenty reads its winding the other way,
+so a host that culled the triangle it rasterises would drop or keep a
+different few. The port's world-map object draws cull by the field's parity
+(`camera_frame::world_map_object_nclip`, the native window's world-map draw
+marks and the play page's `play_world_map_object_nclip`). Drawn both-sided,
+back faces show through trees and landmarks wherever the link order puts
+them over a front face. The ground is `FUN_801F89B8`'s and
+keeps both-sided drawing.
+
 ### Per-frame render-pass iterator - `FUN_8002519c`
 
 Five times per frame `FUN_80016444` invokes the actor-list iterator

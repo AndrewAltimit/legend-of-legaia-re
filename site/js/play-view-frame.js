@@ -467,6 +467,24 @@
         if (placed) playerDraw.model = placementModelEuler(0, 0, 0, 0, 0, 0, 1);
         draws.push(playerDraw);
       }
+      /* The overworld's object draws - landmarks, decoration cells, posed
+       * props and the leader, everything above but the ground - go through
+       * retail's PROT 0901 leaves, which cull by winding
+       * (`play_world_map_object_nclip`, the native world-map draw marks'
+       * `camera_frame::world_map_object_nclip`). The static draws persist
+       * across frames, so a word this sets is taken back off them. */
+      {
+        const wmNclip = typeof rt.play_world_map_object_nclip === 'function'
+          ? rt.play_world_map_object_nclip() : 0;
+        for (const d of draws) {
+          if (wmNclip) {
+            if (d.nclip === undefined || d.wmNclip) { d.nclip = wmNclip; d.wmNclip = true; }
+          } else if (d.wmNclip) {
+            delete d.nclip;
+            delete d.wmNclip;
+          }
+        }
+      }
 
       /* Netplay: the other players walking this scene, each a copy of the
        * lead's rig posed at the avatar's reported clip frame

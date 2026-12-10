@@ -314,6 +314,29 @@ pub fn nclip_cull_mode(cutscene_camera_active: bool, mode: SceneMode) -> u32 {
     u32::from(armed) * 2
 }
 
+/// The NCLIP word for the overworld's **object** draws - the landmarks, the
+/// decoration cells, the posed props and the party leader - which the
+/// frame-wide [`nclip_cull_mode`] leaves both-sided because its ground pass is
+/// not theirs.
+///
+/// Every one of those reaches the dispatcher `FUN_80043390` with the
+/// overworld bit up, so the PROT 0901 leaves (`0x801F7644..0x801F8690`) draw
+/// them, and each leaf rejects by `NCLIP` on the unbent corners with the
+/// dispatcher's mask (`-0x2D8(t2)`: `0xFFFFFFFF` unless the colour word carries
+/// `0x08000000`). The decoration sweep's words are `0x00D0D0D0` raised by
+/// `0x40000000` / `0x10000000` only (`0x801F7218..0x801F7250`), and the
+/// landmark and actor words are the field's (born `0x00808080`, raised by the
+/// same two bits), so all of them are single-sided. The world-map cameras
+/// compose the field frame's flip, so the field's parity (`2`) keeps retail's
+/// front faces. The ground cells are `FUN_801F89B8`'s and keep their own rule.
+/// `retail-exec`'s `world_map_prim_leaves` holds the leaves' winding rules.
+///
+/// REF: FUN_80043390, FUN_801F7644, FUN_801F7838, FUN_801F7F78, FUN_801F8198,
+/// FUN_801F7AA4, FUN_801F7CCC, FUN_801F8454, FUN_801F8690
+pub fn world_map_object_nclip(mode: SceneMode) -> u32 {
+    u32::from(mode == SceneMode::WorldMap) * 2
+}
+
 /// Whether this frame's mesh primitives draw at their ordering-table link
 /// (`Renderer::set_field_prim_order`, the play page's `meanDepth` word) in
 /// PSX mode rather than per pixel. Retail's GPU has no depth buffer: every
