@@ -1,7 +1,7 @@
 {
  "floors": {
-  "films": {"share": 0.0, "unexplained": 79773202},
-  "films/enemy": {"share": 0.0, "unexplained": 54106171},
+  "films": {"share": 0.00306, "unexplained": 79529383},
+  "films/enemy": {"share": 0.00451, "unexplained": 53862352},
   "films/seru": {"share": 0.0, "unexplained": 25667031},
   "stills": {"share": 0.02481, "unexplained": 2233517},
   "stills/battle": {"share": 0.0, "unexplained": 1842311},
@@ -1076,6 +1076,23 @@
   "vozz_viguro_thunder_break": {"colour": 14399, "moved": 20069, "pairs": 217, "rest": 9989, "set": "enemy"}
  },
  "claims": {
+  "backdrop-yaw-seat-one-wind-ahead": {
+   "kor_ghost_knight_v_windhash:119..121": {"differing": 5742, "digest": "7d4d9a9678ee3159", "explained": 5646, "film": "kor_ghost_knight_v_windhash", "left": 96, "vsyncs": [119, 121]},
+   "kor_ghost_knight_v_windhash:133..141": {"differing": 13711, "digest": "d052d75bcb3bb7ba", "explained": 13308, "film": "kor_ghost_knight_v_windhash", "left": 403, "vsyncs": [133, 141]},
+   "kor_ghost_knight_v_windhash:143..147": {"differing": 11607, "digest": "5eb95cecf952961d", "explained": 9294, "film": "kor_ghost_knight_v_windhash", "left": 2313, "vsyncs": [143, 147]},
+   "kor_ghost_knight_v_windhash:153..191": {"differing": 80285, "digest": "b46222603524bc8c", "explained": 60409, "film": "kor_ghost_knight_v_windhash", "left": 19876, "vsyncs": [153, 191]},
+   "kor_ghost_knight_v_windhash:197..215": {"differing": 34223, "digest": "9ad11232a39bd2e7", "explained": 26443, "film": "kor_ghost_knight_v_windhash", "left": 7780, "vsyncs": [197, 215]},
+   "kor_ghost_knight_v_windhash:217..229": {"differing": 24922, "digest": "105a9cf83ae8556d", "explained": 19544, "film": "kor_ghost_knight_v_windhash", "left": 5378, "vsyncs": [217, 229]},
+   "kor_ghost_knight_v_windhash:23..41": {"differing": 33583, "digest": "5374aacf4a9fb281", "explained": 31044, "film": "kor_ghost_knight_v_windhash", "left": 2539, "vsyncs": [23, 41]},
+   "kor_ghost_knight_v_windhash:235..235": {"differing": 3006, "digest": "a4c734333e222fef", "explained": 2240, "film": "kor_ghost_knight_v_windhash", "left": 766, "vsyncs": [235, 235]},
+   "kor_ghost_knight_v_windhash:237..239": {"differing": 5806, "digest": "7ee66b96f84c727e", "explained": 4260, "film": "kor_ghost_knight_v_windhash", "left": 1546, "vsyncs": [237, 239]},
+   "kor_ghost_knight_v_windhash:241..241": {"differing": 3425, "digest": "6ea6125070c98f88", "explained": 3379, "film": "kor_ghost_knight_v_windhash", "left": 46, "vsyncs": [241, 241]},
+   "kor_ghost_knight_v_windhash:261..271": {"differing": 19040, "digest": "749cc0f2fd23825a", "explained": 16920, "film": "kor_ghost_knight_v_windhash", "left": 2120, "vsyncs": [261, 271]},
+   "kor_ghost_knight_v_windhash:277..293": {"differing": 23796, "digest": "979c46671026cc5e", "explained": 23516, "film": "kor_ghost_knight_v_windhash", "left": 280, "vsyncs": [277, 293]},
+   "kor_ghost_knight_v_windhash:49..51": {"differing": 6160, "digest": "ccfeae416e7f3bd0", "explained": 5688, "film": "kor_ghost_knight_v_windhash", "left": 472, "vsyncs": [49, 51]},
+   "kor_ghost_knight_v_windhash:59..61": {"differing": 6502, "digest": "f0dd55c6872364f0", "explained": 6150, "film": "kor_ghost_knight_v_windhash", "left": 352, "vsyncs": [59, 61]},
+   "kor_ghost_knight_v_windhash:9..17": {"differing": 16085, "digest": "cd9584cbcdba694a", "explained": 15978, "film": "kor_ghost_knight_v_windhash", "left": 107, "vsyncs": [9, 17]}
+  },
   "field-quad-top-edge-row": {
    "rimelm_wall_press_down": {"area": 25, "broken": 0, "differing": 64, "digest": "9a3e6123d81e16f4", "explained": 25, "left": 39, "mask": "106,64,25,1", "px": "eNrt0AERAAAEBDDN9G+hycvhbBFWBQDAW52MBQAAAAAA4LgFzm0DHg=="}
   },
