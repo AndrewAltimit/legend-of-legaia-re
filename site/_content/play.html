@@ -2904,8 +2904,11 @@ div.play-vis-head { cursor: default; }
       pulse.add(e.code);
     };
     const titleHeld = new Set();
-    const onKeyUp = (e) => { titleHeld.delete(e.code); };
-    const onBlur = () => { titleHeld.clear(); };
+    /* Keys and buttons held through the quiet window below, out of the pad
+     * until let go. */
+    const quietHeld = new Set();
+    const onKeyUp = (e) => { titleHeld.delete(e.code); quietHeld.delete(e.code); };
+    const onBlur = () => { titleHeld.clear(); quietHeld.clear(); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -3128,11 +3131,25 @@ div.play-vis-head { cursor: default; }
       if (window.legaiaPollGamepad) window.legaiaPollGamepad(titleHeld, pulse);
       if (quietUntil && performance.now() < quietUntil) {
         /* A key or button still held when the window ends stays out until
-         * it is let go and pressed again, as natively. */
+         * it is let go and pressed again, as natively (the window's
+         * `GamepadHost::swallow_held` and its held-key latch): the poll
+         * re-asserts a held button every frame and a key's auto-repeat
+         * re-adds it, so without `quietHeld` a direction held through the
+         * window walked the rules screen's rows the frame it ended. */
+        for (const k of titleHeld) quietHeld.add(k);
         pulse.clear();
         titleHeld.clear();
         rulesTaps.length = 0;
-      } else quietUntil = 0;
+      } else {
+        quietUntil = 0;
+        /* A controller button is let go when the poll stops re-asserting
+         * it; a key when its keyup lands (`onKeyUp`). */
+        for (const k of quietHeld) {
+          if (k.startsWith('Gamepad:') && !titleHeld.has(k)) { quietHeld.delete(k); continue; }
+          titleHeld.delete(k);
+          pulse.delete(k);
+        }
+      }
       titleEdge |= padMaskOf(pulse);
       pulse.clear();
       const ticks = titleTicks();
