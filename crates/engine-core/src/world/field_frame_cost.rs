@@ -1756,9 +1756,21 @@ impl World {
             .toggles
             .field_cost_exact_paths
             .then_some(self.field_vm.system_slice_ops);
-        f.fog = u32::from(self.fog.live);
-        // The quads the last walk left; a closed gate runs no walk.
-        f.fog_quads = if self.fog.gate {
+        // The render pass calls the walk `FUN_8003F348` only in game mode `3`
+        // with the particle gate `_DAT_8007B854` up (`0x80026EB0`,
+        // `0x80026EC4`), the same test `fog_render_step` takes. A closed
+        // gate walks no record: `fog.live` is then the survivors' count a
+        // walk of an earlier scene left (`gp+0x990`, which no init clears),
+        // and the opening's `town01`, gate down, carried `map01`'s `72`.
+        let fog_walks =
+            Self::fog_mode(self.mode) && self.fog.gate && self.world_map.map_display.is_none();
+        f.fog = if fog_walks {
+            u32::from(self.fog.live)
+        } else {
+            0
+        };
+        // The quads the last walk left.
+        f.fog_quads = if fog_walks {
             self.fog.quads.len() as u32
         } else {
             0
@@ -2008,6 +2020,14 @@ mod tests {
         assert_eq!((f.decoration_draws, f.decoration_prims), (1, 10));
         assert_eq!((f.placed_draws, f.placed_prims), (1, 7));
         assert_eq!(f.ground_cells, 1);
+        // The survivors' count an earlier scene's walk left walks nothing
+        // while the particle gate is down; raised, the walk takes them.
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.fog.live = 72;
+        w.fog.gate = false;
+        assert_eq!(w.field_frame_features().unwrap().fog, 0);
+        w.fog.gate = true;
+        assert_eq!(w.field_frame_features().unwrap().fog, 72);
     }
 
     /// A placement model whose `+0x7A` is raised leaves the dispatcher's
