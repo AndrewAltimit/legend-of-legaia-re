@@ -704,7 +704,11 @@ pub fn run_pipeline_probe(dir: &Path) -> Option<String> {
 /// nothing for this source, else the descriptor's source and whether the
 /// module goes without runtime checks.
 pub(crate) fn workaround_source(source: &str) -> Option<(naga::Module, bool)> {
-    let w = shader_workaround()?;
+    apply_workaround(source, shader_workaround()?)
+}
+
+/// [`workaround_source`] under `w`.
+fn apply_workaround(source: &str, w: &ShaderWorkaround) -> Option<(naga::Module, bool)> {
     // Only the VRAM-mesh family declares the affine switch.
     if !source.contains("const AFFINE_EMULATION: u32") {
         return None;
@@ -904,6 +908,43 @@ mod tests {
         for p in probes {
             assert_eq!(bench.run(&p), Outcome::Pass, "{}", p.key());
         }
+    }
+
+    /// The game's VRAM-mesh modules, the single-mesh and the scene-lit one,
+    /// build through a workaround: the culprits stubbed (here every helper
+    /// the vertex stage calls), and unchecked; other sources pass untouched.
+    #[test]
+    fn workaround_modules_build_on_this_gpu() {
+        let Some((bench, _)) = Bench::open() else {
+            return;
+        };
+        let g = CallGraph::of(&bench.module);
+        let w = ShaderWorkaround {
+            unchecked: true,
+            stubs: g.of_fn("vs_main").to_vec(),
+        };
+        for src in [
+            compose_psx_shader(VRAM_MESH_SHADER_SRC),
+            crate::shaders::compose_scene_lit_shader(VRAM_MESH_SHADER_SRC),
+        ] {
+            let (m, unchecked) = apply_workaround(&platform_source(src), &w).expect("applies");
+            assert!(unchecked);
+            validate(&m);
+            let scope = bench.device.push_error_scope(wgpu::ErrorFilter::Validation);
+            // SAFETY: created and dropped, never drawn with.
+            let _ = unsafe {
+                bench.device.create_shader_module_trusted(
+                    wgpu::ShaderModuleDescriptor {
+                        label: None,
+                        source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(m)),
+                    },
+                    wgpu::ShaderRuntimeChecks::unchecked(),
+                )
+            };
+            assert!(pollster::block_on(scope.pop()).is_none());
+        }
+        let textured = compose_psx_shader(crate::shaders::TEXTURED_MESH_SHADER_SRC);
+        assert!(apply_workaround(&textured, &w).is_none());
     }
 
     /// The workaround leaves every module alone until a probe installs one.
