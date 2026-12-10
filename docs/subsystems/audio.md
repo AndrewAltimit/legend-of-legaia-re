@@ -627,6 +627,12 @@ counted in game frames around its read (three passes to the kick, 56 vsyncs,
 the pass that finds the read done and two more; standing while
 `BgmSwapPoller` is in flight and opening a frame after it), seated at
 `AudioState::side_band_load`.
+Stages `0` and `1` wait on `FUN_8003DE7C(1)`, which on the retail path is the
+stream queue's read in flight (`gp+0x988`): a battle pre-stage read issued on
+the frame of the store holds the walk short of its kick (`uru` `P2[32]`: a
+`16`-sector `PLAYER` head from vsync `364` to `382`, the pair levelled `84`
+vsyncs after the store). The engine passes `World::battle_prestage_reading` to
+the walk for it.
 `World::request_side_band` stores the request. `World::tick_side_band_load` runs
 once a game frame ahead of the frame's scripts, as the poller does, so a record
 waiting on the pair runs on in the frame that levels it; it lands the acknowledge, the bank the hosts stage for it
