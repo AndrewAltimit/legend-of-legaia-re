@@ -193,7 +193,7 @@
   <p><kbd>Esc</kbd>, Circle or the page's <em>Options</em> button goes back to the options.</p>
 
   <h3 id="playing">What <em>Play</em> starts</h3>
-  <p><em>Play</em> starts the game on the title screen, in a child process, and the launcher window closes. The command it runs is <code>play-window --disc &lt;bin&gt; --boot-ui</code>, plus <code>--psx-render</code>, <code>--retail</code>, <code>--no-entry-pulse</code>, <code>--no-smooth-motion</code>, <code>--smart-monsters</code> or a gameplay-tweak flag when the option rows ask for them. When the game exits normally the launcher ends with it. When it stops with an error the launcher comes back and says why (<a href="#ts-game-stopped">troubleshooting</a>).</p>
+  <p><em>Play</em> starts the game on the title screen, in a child process. The launcher window says <em>Starting the game...</em> until the game's own window shows its first frame, a loading bar in the launcher's gold while the game prepares its graphics, so the screen never stands empty between the two. The command it runs is <code>play-window --disc &lt;bin&gt; --boot-ui</code>, plus <code>--psx-render</code>, <code>--retail</code>, <code>--no-entry-pulse</code>, <code>--no-smooth-motion</code>, <code>--smart-monsters</code> or a gameplay-tweak flag when the option rows ask for them. When the game exits normally the launcher ends with it. When it stops with an error the launcher comes back and says why (<a href="#ts-game-stopped">troubleshooting</a>).</p>
   <p>A launcher start runs the game from the per-user data directory, so key bindings, options and saves stay in one place however the program was started. The <em>Saves folder</em> button opens that directory.</p>
   <p>Three other routes start the same game:</p>
   <ul class="bullets">
@@ -994,6 +994,7 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
   <ul class="bullets">
     <li><strong>If the disc has gone</strong> (unplugged, moved), the disc card turns back into the picker with that reason.</li>
     <li><strong>Otherwise</strong> the help box names the log, <code>legaia-engine-game.log</code> in the folder the <em>Saves folder</em> button opens, and the reason the log gives: a panic's message, or the root of the error chain the engine exits with.</li>
+    <li><strong>A crash keeps your place.</strong> While the game could be saved (in the field or on the world map, outside a fight, a scripted scene, a movie or an online room) it keeps a copy of itself, renewed every 20 seconds, and a panic writes it to <code>interrupted.lgsf</code> in the saves folder. The launcher then opens on <em>Play continues from just before the game stopped.</em>, and <em>Play</em> starts there, past the title screen. <kbd>Delete</kbd> on <em>Play</em> forgets the copy; leaving the game by choice removes it. A crash that kills the process outright (a graphics driver taking it down) leaves none.</li>
     <li><strong>A crash leaves no reason in the log</strong>, and none is invented from the lines before it.</li>
   </ul>
   <p><kbd>Ctrl</kbd>+<kbd>C</kbd>, or a click on the help box (its last line says so), then copies a report for a bug report: how the game ended, the reason and the end of the log, with your home folder cut out of it. In a running game, the <kbd>F12</kbd> Tools page's <em>Copy report</em> makes a report too.</p>

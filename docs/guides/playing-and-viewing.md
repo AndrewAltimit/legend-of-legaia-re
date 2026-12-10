@@ -461,8 +461,12 @@ what each does and which patcher features stay with the patcher.
 *Play* starts the game on the title screen (`play-window --disc <bin>
 --boot-ui`, plus `--psx-render`, `--retail`, `--no-entry-pulse`, `--no-smooth-motion`,
 `--smart-monsters` or a gameplay-tweak flag when those rows ask for them) in a child
-process, and the launcher window closes. When the game exits normally the
-launcher ends with it. When it stops with an error, the launcher comes back
+process. The launcher window says *Starting the game...* until the game's own
+window shows its first frame (the game prints `legaia-engine: game window up`
+on its output, which the launcher watches; past 20 seconds without it the
+launcher hides anyway), so the screen never stands empty between the two. The
+game's window opens on a loading bar in the launcher's gold while it prepares
+its graphics. When the game exits normally the launcher ends with it. When it stops with an error, the launcher comes back
 and says how it ended (an exit code, or a crash by signal or Windows
 exception), then checks the disc again: a disc that has gone (unplugged,
 moved) turns the disc card back into the picker with that reason. Otherwise
@@ -476,6 +480,17 @@ folder cut out of it. A panic on any of the game's threads (the
 audio mixer inside the sound callback, the controller reader) ends the
 process, so it is reported instead of the game playing on silent or deaf to
 the pad. Run from a terminal, the game's output still prints there too.
+
+A crash keeps your place. While a game the launcher started could be saved (in
+the field or on the world map, outside a fight, a scripted scene, a movie or
+an online room), it keeps a copy of itself, renewed every 20 seconds; a panic
+on any of its threads writes that copy to `interrupted.lgsf` in the saves
+folder before the process ends. The launcher's account of the crash then
+opens on *Play continues from just before the game stopped.*, and *Play*
+starts the game there, past the title screen, as a dropped session file does.
+A fight or a scene that was running starts again from before it. `Delete` on
+*Play* forgets the copy; leaving the game by choice removes it. A crash that
+kills the process outright (a graphics driver taking it down) leaves no copy.
 
 `legaia-engine launch --disc <bin>` starts what *Play* starts on that disc,
 with the launcher's remembered switches and expansion pack and no screen. Legaia
