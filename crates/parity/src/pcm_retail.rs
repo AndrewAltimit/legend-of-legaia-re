@@ -1039,7 +1039,9 @@ fn mix_at_lag(pcm: &mut [i16], add: &[i16], lag: i64) {
 /// is fitted again within [`PIECE_REACH_VSYNCS`] of it on what the track
 /// leaves of the recording, and the score keeps both readings: the windows'
 /// correlation at the cast's own offset and at their own, and how far their
-/// own sits from it in vsyncs.
+/// own sits from it in vsyncs. Past a CD-seek wait the cast's voice is held
+/// against its own offset (`voice`: the cast sample it starts on and its
+/// shift), as [`mix_cast_best`] mixes it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize)]
 pub struct PieceScore {
     /// Median window correlation at the window's own best shift.
@@ -1064,6 +1066,7 @@ pub fn piece_cast_score(
     cast: &[i16],
     lag: i64,
     offset: i64,
+    voice: Option<(usize, i64)>,
     vsync_samples: f64,
 ) -> PieceScore {
     let mono = |pcm: &[i16], t: i64, gain: f64| -> f64 {
@@ -1097,6 +1100,12 @@ pub fn piece_cast_score(
     };
     let (mut best, mut at, mut lags) = (Vec::new(), Vec::new(), Vec::new());
     for t0 in (WINDOW..n.saturating_sub(WINDOW)).step_by(WINDOW) {
+        // Past a CD-seek wait the voice stands on its own offset, as the mix
+        // puts it ([`fit_cast_offset_after_wait`]).
+        let offset = match voice {
+            Some((split, after)) if t0 as i64 - offset >= split as i64 => after,
+            _ => offset,
+        };
         let cast_rms = {
             let e: f64 = (t0..t0 + WINDOW)
                 .filter_map(|t| {
@@ -1192,7 +1201,15 @@ fn mix_cast_best(
         crate::retail_compare_battle::frame_step(st.main_ram()?)
     };
     let track = pcm;
-    let mut best: Option<(f64, Vec<i16>, Option<serde_json::Value>, i64)> = None;
+    type Best = (
+        f64,
+        Vec<i16>,
+        Option<serde_json::Value>,
+        i64,
+        Option<(usize, i64)>,
+        Option<Vec<i16>>,
+    );
+    let mut best: Option<Best> = None;
     let mut reaches = vec![(0i64, 1u8)];
     if step > 1 {
         reaches.push((0, step));
@@ -1221,11 +1238,13 @@ fn mix_cast_best(
     }
     for (center, reach) in reaches {
         let offset = fit_cast_offset(retail, &track, &cast, lag, center, reach);
-        let mut mixed = match retrack {
-            Some(f) => f(lag + offset)?,
-            None => track.clone(),
+        let base = match retrack {
+            Some(f) => Some(f(lag + offset)?),
+            None => None,
         };
+        let mut mixed = base.clone().unwrap_or_else(|| track.clone());
         let mut drive = None;
+        let mut voice = None;
         let mut notes = vec![format!(
             "{}: cast offset {offset:+} samples on the track's lag {lag} (reach {reach} vsyncs of {center:+})",
             label
@@ -1244,6 +1263,7 @@ fn mix_cast_best(
                 ));
                 mix_at_lag(&mut mixed, &cast[..split * 2], lag + offset);
                 mix_at_lag(&mut mixed, &cast[split * 2..], lag + after + split as i64);
+                voice = Some((split, after));
                 drive = Some(serde_json::json!({
                     "wait_start_tick": start,
                     "held_ticks": held,
@@ -1258,12 +1278,15 @@ fn mix_cast_best(
         for n in &notes {
             println!("{n} -> corr {corr:.4}");
         }
-        if best.as_ref().is_none_or(|(c, _, _, _)| corr > *c) {
-            best = Some((corr, mixed, drive, offset));
+        if best.as_ref().is_none_or(|b| corr > b.0) {
+            best = Some((corr, mixed, drive, offset, voice, base));
         }
     }
-    let (_, mixed, drive, offset) = best.expect("one reach is always tried");
-    let piece = piece_cast_score(retail, &track, &cast, lag, offset, vsync_samples);
+    let (_, mixed, drive, offset, voice, base) = best.expect("one reach is always tried");
+    // Against the track the cast was mixed into: a re-render with the
+    // cast's take-overs stops the held voices its key-ons take.
+    let under = base.as_deref().unwrap_or(&track);
+    let piece = piece_cast_score(retail, under, &cast, lag, offset, voice, vsync_samples);
     println!(
         "{label}: piecewise cast corr {:.4} (at the cast's offset {:.4}) mean shift {:.2} vsyncs, \
          widest {:+.2}, over {} windows",
@@ -1772,7 +1795,7 @@ mod tests {
             cast[2 * t + 1] = e;
         }
         let track = vec![0i16; n * 2];
-        let p = piece_cast_score(&retail, &track, &cast, 0, 0, v);
+        let p = piece_cast_score(&retail, &track, &cast, 0, 0, None, v);
         assert!(p.windows >= 6, "{p:?}");
         assert!(p.corr_median > 0.99, "{p:?}");
         assert!(p.corr_at_offset < 0.5, "{p:?}");
