@@ -409,7 +409,20 @@ recording pass for pass:
 
 The runner's interrupts in those windows stand within a hblank of the recording's (Spoon's
 DMA interrupts `1.2` and `1.9` hblanks against `0.97` and `2.3`, its blank `11.8` against
-`11.7`), so the hblanks left are the pass's own work, not interrupt time. Grade `capture`.
+`11.7`), so the hblanks left are not interrupt time. Grade `capture`.
+
+They are not the pass's work either. On Gobu Gobu's state, routine by routine
+(`frame-cost --interrupts --pad-exchange --gpu-dma` against the same profile on
+`FUN_80025EEC`, `FUN_80016444`, `FUN_8002519C`, `FUN_8001D140`, `FUN_8001ADA4`, the body
+draw `FUN_80048A08`, the dispatcher `FUN_80043390`, `FUN_80028158`, `FUN_80047430`,
+`FUN_8004C7B4`, `FUN_80026CE4`, `FUN_800173BC` and `DrawSync` `FUN_80058104`), each
+routine's cycles, interrupts in, are the recording's to within `10` cycles a frame,
+and the frame handler's span is `525.9` hblanks on both sides. The ring entry still
+reads `2` over on every pass (`329`, `331`, `328` against `331`, `333`, `330`), so the
+two hblanks lie in how the entry is counted: root counter 1 read across the window by
+`VSync(1)`, not in anything the frame runs. `--pad-exchange` puts the charge in the
+routine the blank lands in (as accesses), which the per-routine rows read; the clock
+alone carried it before, so only the pacer's wait saw it.
 
 On the console clock, with the GTE's latency in, a battle pass costs `.93` of its
 PCSX-Redux cycles (sd `.02`, `1740` passes of the strike and arts states, `.77` to `.97`);

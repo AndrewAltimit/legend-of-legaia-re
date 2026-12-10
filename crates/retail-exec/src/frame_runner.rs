@@ -230,6 +230,10 @@ impl FrameRunner {
             if c.mem.i_stat & c.mem.i_mask & 1 != 0 && charged != c.vblanks {
                 charged = c.vblanks;
                 c.mem.clock += PAD_EXCHANGE_CYCLES;
+                // The profiled routines' costs count instructions and
+                // accesses, not the clock: the wait stands in them as
+                // accesses, so the routine the blank lands in carries it.
+                c.accesses.other += PAD_EXCHANGE_CYCLES;
                 if let Some(cc) = c.console_clock.as_mut() {
                     cc.cycles += PAD_EXCHANGE_CYCLES;
                 }

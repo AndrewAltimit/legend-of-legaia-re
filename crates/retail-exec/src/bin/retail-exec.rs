@@ -55,6 +55,10 @@ enum Cmd {
         /// PCSX-Redux answers (`FrameRunner::answer_pad_exchange`).
         #[arg(long)]
         pad_exchange: bool,
+        /// With `--interrupts`: time the GPU's DMA as PCSX-Redux does and take
+        /// its interrupt (`Memory::gpu_dma`, as `battle-cost --mode dma`).
+        #[arg(long)]
+        gpu_dma: bool,
         /// One CSV row per routine per frame instead of the table.
         #[arg(long)]
         csv: bool,
@@ -369,6 +373,7 @@ fn main() -> Result<()> {
             csv,
             interrupts,
             pad_exchange,
+            gpu_dma,
             calls,
             funcs,
             hist,
@@ -408,6 +413,7 @@ fn main() -> Result<()> {
                 if pad_exchange {
                     run.answer_pad_exchange();
                 }
+                run.cpu.mem.gpu_dma = gpu_dma;
             }
             run.settle()?;
             for spec in &poke {
