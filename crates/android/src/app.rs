@@ -59,6 +59,18 @@ fn run(app: AndroidApp) -> Result<()> {
     if std::fs::create_dir_all(&cache).is_ok() {
         legaia_engine_render::set_pipeline_cache_dir(cache);
     }
+    // The VRAM-mesh pipeline probe (`legaia_engine_render::run_pipeline_probe`)
+    // for a driver whose compiler dies on that pipeline: on a build made with
+    // `LEGAIA_DIAG_PIPELINE_PROBE` set, or with `debug.legaia.pipeline_probe`
+    // set to `1` (`reset` starts its record over).
+    let probe = property("debug.legaia.pipeline_probe");
+    let probe_dir = data.join("pipeline-probe");
+    if probe == "reset" {
+        let _ = std::fs::remove_dir_all(&probe_dir);
+    }
+    if option_env!("LEGAIA_DIAG_PIPELINE_PROBE").is_some() || probe == "1" || probe == "reset" {
+        legaia_engine_render::run_pipeline_probe(&probe_dir);
+    }
     platform::install(Box::new(AndroidPlatform::new(app.clone())));
     let event_loop = EventLoop::builder().with_android_app(app).build()?;
     platform::provide_event_loop(event_loop);

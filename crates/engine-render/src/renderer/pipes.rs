@@ -143,6 +143,47 @@ impl Cache {
     }
 }
 
+/// A file naming a pipeline while it is created, beside the pipeline cache:
+/// a driver whose compiler crashes takes the process down mid-create, and
+/// the next launch reports the file it left ([`Self::report_left`]).
+struct BuildMarker(PathBuf);
+
+impl BuildMarker {
+    fn dir(cache_file: &Path) -> PathBuf {
+        cache_file.with_extension("building")
+    }
+
+    fn set(cache_file: &Path, label: &str) -> BuildMarker {
+        let dir = Self::dir(cache_file);
+        let _ = std::fs::create_dir_all(&dir);
+        let name: String = label
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let path = dir.join(name);
+        let _ = std::fs::write(&path, label);
+        BuildMarker(path)
+    }
+
+    /// Log and clear the markers a previous launch left.
+    fn report_left(cache_file: &Path) {
+        let Ok(entries) = std::fs::read_dir(Self::dir(cache_file)) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let label = std::fs::read_to_string(e.path()).unwrap_or_default();
+            log::warn!("pipelines: the last launch ended while creating {label}");
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+impl Drop for BuildMarker {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 /// Write through a temporary file in the same directory and rename it over
 /// `path`, so a killed process leaves the old file or the new one.
 fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
@@ -165,9 +206,13 @@ pub(crate) struct Pipes {
 
 impl Pipes {
     pub(crate) fn new(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Pipes {
+        let cache = Cache::open(device, info).map(Arc::new);
+        if let Some(c) = &cache {
+            BuildMarker::report_left(&c.file);
+        }
         Pipes {
             device: device.clone(),
-            cache: Cache::open(device, info).map(Arc::new),
+            cache,
             declared: Vec::new(),
             tier: PipelineTier::Scene,
         }
@@ -179,10 +224,34 @@ impl Pipes {
         let source = crate::shaders::platform_source(source.into());
         Module(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
-            let m = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(label),
-                source: wgpu::ShaderSource::Wgsl(source.into()),
-            });
+            let m = match super::pipeline_probe::workaround_source(&source) {
+                // A driver workaround the pipeline probe found
+                // (`pipeline_probe`): the VRAM-mesh family only.
+                Some((module, unchecked)) => {
+                    log::info!("shader module {label}: with the probe's workaround");
+                    let desc = wgpu::ShaderModuleDescriptor {
+                        label: Some(label),
+                        source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module)),
+                    };
+                    if unchecked {
+                        // SAFETY: the VRAM-mesh shaders index their arrays in
+                        // bounds and bound their loops; the checks are what
+                        // the probe found this driver's compiler dies on.
+                        unsafe {
+                            device.create_shader_module_trusted(
+                                desc,
+                                wgpu::ShaderRuntimeChecks::unchecked(),
+                            )
+                        }
+                    } else {
+                        device.create_shader_module(desc)
+                    }
+                }
+                None => device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some(label),
+                    source: wgpu::ShaderSource::Wgsl(source.into()),
+                }),
+            };
             log::debug!(
                 "shader module {label}: {:.1} ms",
                 t.elapsed().as_secs_f64() * 1e3
@@ -209,7 +278,9 @@ impl Pipes {
         let cache = self.cache.clone();
         let pipe = Pipe(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
+            let marker = cache.as_ref().map(|c| BuildMarker::set(&c.file, label));
             let p = build(&device, cache.as_ref().map(|c| &c.cache));
+            drop(marker);
             log::debug!(
                 "pipeline {label}: {:.1} ms on {}",
                 t.elapsed().as_secs_f64() * 1e3,
