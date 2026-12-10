@@ -771,6 +771,13 @@ struct AudioWavRecorder {
     /// there (`zora_glare_petrify_post`, `0x51`) stops on the band's exit,
     /// not on the gate's own tick.
     opened_in_done: bool,
+    /// Each cue-bus voice's key-on count (`Voice::key_on_count`) as the last
+    /// tick left it.
+    key_counts: [u32; legaia_engine_audio::spu::NUM_VOICES],
+    /// The recording's cue key-ons, `(stereo frame, voice)`, written beside
+    /// the WAV as `<path>.keys`: the voice a cast's key-on takes over, which
+    /// the `cast_core` channel's resumed SPU stops there.
+    keys: Vec<(usize, usize)>,
 }
 
 impl PlayWindowApp {
@@ -847,6 +854,8 @@ impl PlayWindowApp {
                     .unwrap_or(0),
                 gate: None,
                 opened_in_done: false,
+                key_counts: [0; legaia_engine_audio::spu::NUM_VOICES],
+                keys: Vec::new(),
             }))
         }) else {
             return;
@@ -1011,6 +1020,21 @@ impl PlayWindowApp {
                 w.battle_ctx.frame_timer,
             ));
         }
+        // The cue voices keyed since the last tick: the key-ons this tick's
+        // output opens on.
+        let at = rec.pcm.len() / 2;
+        let rec_ref = &mut *rec;
+        let (counts, keys) = (&mut rec_ref.key_counts, &mut rec_ref.keys);
+        director.audio().with_spu(|spu| {
+            use legaia_engine_audio::spu::VoiceBus;
+            for (i, v) in spu.voices.iter().enumerate() {
+                let n = v.key_on_count();
+                if n != counts[i] && keep && v.bus == VoiceBus::Sfx {
+                    keys.push((at, i));
+                }
+                counts[i] = n;
+            }
+        });
         let pcm = &mut rec.pcm;
         director.audio().with_core(|core| {
             for _ in 0..n {
@@ -1043,6 +1067,12 @@ impl PlayWindowApp {
             let _ = std::fs::write(rec.path.with_extension("drive"), drive);
             let band: String = rec.band.iter().map(|b| format!("{b}\n")).collect();
             let _ = std::fs::write(rec.path.with_extension("band"), band);
+            let keys: String = rec
+                .keys
+                .iter()
+                .map(|(at, v)| format!("{at} {v}\n"))
+                .collect();
+            let _ = std::fs::write(rec.path.with_extension("keys"), keys);
             match legaia_parity::pcm_oracle::write_wav(&rec.path, &rec.pcm) {
                 Ok(()) => {
                     println!(

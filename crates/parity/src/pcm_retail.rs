@@ -1044,6 +1044,7 @@ fn mix_cast_best(
     label: &str,
     vsync_samples: f64,
     reach_extra: u8,
+    retrack: Option<&dyn Fn(i64) -> Result<Vec<i16>>>,
 ) -> Result<(Vec<i16>, Option<serde_json::Value>)> {
     let lag = lag.unwrap_or_else(|| score_window(retail, &pcm).lag);
     let cast = read_wav(cast_path)?;
@@ -1097,7 +1098,10 @@ fn mix_cast_best(
     }
     for (center, reach) in reaches {
         let offset = fit_cast_offset(retail, &track, &cast, lag, center, reach);
-        let mut mixed = track.clone();
+        let mut mixed = match retrack {
+            Some(f) => f(lag + offset)?,
+            None => track.clone(),
+        };
         let mut drive = None;
         let mut notes = vec![format!(
             "{}: cast offset {offset:+} samples on the track's lag {lag} (reach {reach} vsyncs of {center:+})",
@@ -1179,6 +1183,16 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                     .context("--cast-wav needs --retail-wav")?,
             )?;
             let label = state.display().to_string();
+            // A cast key-on on a voice the state holds takes it over: the KON
+            // restarts the voice on the new note, so the held one stops there.
+            let keys = read_cast_keys(cast_path);
+            let samples = args.samples;
+            let retrack = |offset: i64| -> Result<Vec<i16>> {
+                let mut spu = spu_resumed_from_retail(&st)?;
+                Ok(render_resumed_with_takeovers(
+                    &mut spu, samples, &keys, offset,
+                ))
+            };
             let (mixed, drive) = mix_cast_best(
                 &retail,
                 pcm,
@@ -1188,6 +1202,7 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                 &label,
                 args.vsync_samples,
                 args.cast_reach_extra,
+                (!keys.is_empty()).then_some(&retrack as &dyn Fn(i64) -> Result<Vec<i16>>),
             )?;
             pcm = mixed;
             cast_drive = drive;
@@ -1302,6 +1317,7 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                 &args.label,
                 args.vsync_samples,
                 args.cast_reach_extra,
+                None,
             )?;
             pcm = mixed;
             cast_drive = drive;
@@ -1343,6 +1359,58 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The cast's cue key-ons, `(stereo frame, voice)` from the gate on: the
+/// child's `<cast>.keys` (`LEGAIA_DIAG_AUDIO_WAV`). None when the file is
+/// missing.
+pub fn read_cast_keys(cast_path: &Path) -> Vec<(usize, usize)> {
+    std::fs::read_to_string(cast_path.with_extension("keys"))
+        .map(|t| {
+            t.lines()
+                .filter_map(|l| {
+                    let mut f = l.split_whitespace();
+                    Some((f.next()?.parse().ok()?, f.next()?.parse().ok()?))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Render a resumed SPU with each voice a cast key-on takes stopped on the
+/// key's frame (`keys` on the cast's clock, `offset` the cast's place on the
+/// render's): a KON restarts the voice on the cast's note, so the note the
+/// state held there stops sounding where the cast's begins. The cast's own
+/// note is the cast recording's to sound. Reverb already sent rings on.
+pub fn render_resumed_with_takeovers(
+    spu: &mut Spu,
+    samples: usize,
+    keys: &[(usize, usize)],
+    offset: i64,
+) -> Vec<i16> {
+    let mut cuts: Vec<(usize, usize)> = keys
+        .iter()
+        .filter_map(|&(at, v)| Some((usize::try_from(at as i64 + offset).ok()?, v)))
+        .filter(|&(_, v)| v < spu.voices.len())
+        .collect();
+    cuts.sort_unstable();
+    let mut pcm = vec![0i16; samples * 2];
+    let mut next = cuts.iter().peekable();
+    for (t, chunk) in pcm.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+        while let Some(&&(at, v)) = next.peek() {
+            if at > t {
+                break;
+            }
+            let voice = &mut spu.voices[v];
+            voice.adsr.phase = legaia_engine_audio::Phase::Off;
+            voice.adsr.level = 0;
+            next.next();
+        }
+        let (l, r) = spu.tick();
+        chunk[0] = l;
+        chunk[1] = r;
+    }
+    pcm
 }
 
 /// Level and correlation one second at a time at the fixed lag `lag` (as
