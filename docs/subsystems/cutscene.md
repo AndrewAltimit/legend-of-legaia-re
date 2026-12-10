@@ -2199,6 +2199,17 @@ runs a vsync behind the mover, and a count that runs out inside a frame stands f
 frame's walk already took. With both readings the port's `P2[85]` reaches each of its ops on
 retail's vsync through the box at `1612`.
 
+The two agree on an opening vsync only while each frame's step is the arming frame's: the mover
+banks a frame's whole step on its opening vsync, and the count spends it over the frame's vsyncs, so
+after a step change the count trails the mover by the difference. The opening's `town01` `P2[3]`
+arms its `460`-frame glide on a step-`2` frame and runs on at step `4`: the mover takes its last
+step in the walk at vsync `753` with two of the count left, and the count runs out two vsyncs later,
+inside that frame. That is a last step already taken, not one the next walk owes: retail's record
+moves on at `757`, and its next glide's mover, armed there behind the dead one, steps in the same
+walk. The port reads a trailing count as owing the step only while the mover's credited frames since
+the arm are under the glide (`FieldVmState::glide_arm_credited`); the opening's sound film rings its
+cue at `1418`, on retail's vsync.
+
 **A dead mover is still linked for a frame.** A mover marked dead (by its last step, or a snap's
 kill) stays in list `0` until the walk frees it a frame later, and `FUN_801DD310`'s lookup
 (`FUN_8003CF04`) skips dead nodes, so a glide armed meanwhile allocates a fresh mover behind a live

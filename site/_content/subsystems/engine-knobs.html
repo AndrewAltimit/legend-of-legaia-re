@@ -443,6 +443,10 @@
   <p>Under the derived field frame cost, each placed-object primitive is priced by the path its leaf routine takes under the frame's camera, as the scenery's are, rather than its kind's pooled mix (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). Off: it brings the opening's Rim Elm frames onto the original's cost, but over the measured cutscenes it is not yet a net gain.</p>
   <p class="provenance"><code>World::toggles.field_cost_placed_outcomes</code>. Off on both hosts. <code>LEGAIA_FIELD_COST_PLACED_OUTCOMES=1</code> turns it on.</p>
 
+  <h4 id="knob-field-ripple-cost">The field ripple's cost</h4>
+  <p>Under the derived field frame cost, prices the full-screen ripple some cutscenes draw (Uru Mais, Rugi, the ropeway) on the frames it runs (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). Off: priced, those frames match the original's cost, but two cutscenes drift further from the original's timing.</p>
+  <p class="provenance"><code>World::toggles.field_cost_ripple</code>. Off on both hosts. <code>LEGAIA_FIELD_COST_RIPPLE=1</code> turns it on.</p>
+
   <h4 id="knob-exact-paths">Field loops priced by path</h4>
   <p>Under the derived field frame cost, the scenery's draw routines, the map cells outside the walk box, the stair-tile floor samples and a script's burst of commands are each priced by the path they take, not at a mean over profiled scenes (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). A timing model, so <code>--retail</code> leaves it on.</p>
   <p class="provenance"><code>World::toggles.field_cost_exact_paths</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_EXACT_PATHS</code>, <code>0</code> lowers it.</p>
