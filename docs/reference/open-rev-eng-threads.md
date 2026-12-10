@@ -402,7 +402,9 @@ A sector term alone would not move the step: it lifts the port's tail to about `
 
 The default ladder seed reads the same with the census pricing the opening and without it: part C reaches `35` of `35` milestones on its first attempt with no reload either way, part B `140` of `140`. The stream re-deals from the Caruban fight on, so the frames differ (the credits at `17598124` against `18041330`). Grade `capture`.
 
-**Next step.** What the first slot's last pass costs retail (`37` hblanks over the interpreter, the second slot's `8`): a recording of the summon band with the drive's command and acknowledge interrupts timed against the CPU's end of frame, to name whether the `CdlPause` acknowledge falls inside the frame's work.
+The `CdlPause`'s completion is not that pass's work. The same recording carries Mednafen's pending command each frame (`frame-cost-film.py`'s `cmd`, `cmd_phase`, `cmd_left`: the drive's `PendingCommand`, its phase and its counter): on the row the pause is issued (`23843`, frame `2910`) the command is already `9` in phase `2` with `1215878` cycles to its second response, and the counter runs out `2.15` vsyncs on (`649756`, `83631`, `0` on the next three rows), inside frame `2911`, whose word the interpreter reads to `-7..+0`. The first response stands ahead of the issue row, so what frame `2910` runs past the interpreter is the issue side: the last sector's interrupt and the poller's `CdControl` up to the first response. Grade `capture`.
+
+**Next step.** What the first slot's last pass costs retail (`37` hblanks over the interpreter, the second slot's `8`): the cycle the poller issues `CdlPause` at and the cycle its first response lands, against the pass's end of frame, for both slots, to name whether a wait on the first response is the difference.
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 
