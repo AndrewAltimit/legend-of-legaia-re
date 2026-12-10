@@ -1039,6 +1039,17 @@ impl LauncherApp {
                 log::info!("launcher: found a disc image at {}", found.path.display());
             }
         }
+        // A disc on offer (found, or used before) is a disc the player has:
+        // the screen letters itself in its font already, so the first run
+        // looks as every later one does.
+        if app.disc.is_none()
+            && let Some(offer) = app.found_disc.as_ref().or(app.recent_offer.as_ref())
+            && let Some(font) = launcher::disc_font(&offer.bin)
+        {
+            app.font = font;
+            app.disc_font = true;
+            app.solid = legaia_engine_ui::font_solid_src(&app.font).unwrap_or((0, 0, 1, 1));
+        }
         // After the search: a list page that opens first lists the disc it
         // found.
         if app.list_page() {
