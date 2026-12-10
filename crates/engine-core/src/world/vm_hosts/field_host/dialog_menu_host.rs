@@ -11,13 +11,7 @@ impl<'a> FieldDialogMenuHost for FieldHostImpl<'a> {
     // statue pages reopen their four-topic picker on a set row (`4C E0 65`
     // .. `67` ahead of the prompt).
     fn op4c_ne_sub0_state_write(&mut self, b1: u8) {
-        if b1 == 0 {
-            self.world.dialog.window_instant = true;
-        } else if b1 < 100 {
-            self.world.dialog.window_rows = b1;
-        } else {
-            self.world.dialog.picker_cursor_preset = u16::from(b1 - 100);
-        }
+        self.world.write_dialog_window_format(b1);
     }
 
     /// Op `4C D0`: a confirm or cancel **new press** - the pad edge

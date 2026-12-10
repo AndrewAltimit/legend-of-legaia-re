@@ -1882,6 +1882,20 @@ impl World {
     /// as the script runner does (`0x80039F88..0x80039F98`).
     ///
     /// REF: FUN_801D84D0 (`0x801D8798`, `0x801D90EC`), FUN_80039B7C
+    /// Op `4C E0 <b1>`'s write (arm `0x801E306C`): `0` raises the
+    /// instant-page latch `_DAT_801F2744`, `1..100` sets the row capacity
+    /// `_DAT_801F2740`, `>= 100` the picker preset `*(_DAT_801C6EA4 + 0xE)`.
+    /// The next box takes them ([`Self::apply_dialog_window_format`]).
+    pub(crate) fn write_dialog_window_format(&mut self, b1: u8) {
+        if b1 == 0 {
+            self.dialog.window_instant = true;
+        } else if b1 < 100 {
+            self.dialog.window_rows = b1;
+        } else {
+            self.dialog.picker_cursor_preset = u16::from(b1 - 100);
+        }
+    }
+
     pub(crate) fn apply_dialog_window_format(
         &mut self,
         panel: &mut legaia_engine_dialog::dialog::OwnedDialogPanel,
