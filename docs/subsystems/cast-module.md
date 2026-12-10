@@ -664,7 +664,7 @@ frame step of `4` (see [measured arm timing](#measured-arm-timing)).
 | 10 | gate; stores depth `ctx[+0x6D0] = 0x800` and yaw base `ctx[+0x6DA] = 0x200`; its exit queues the walk clip | 24 |
 | 11 | walk-in: `FUN_801D5854(7, 6)` every pass, holds on the range poll `FUN_8004E2F0(7, victim)`; lands the hit, turns the victim onto the creature (`0x801F756C`), re-runs the target-size framing `FUN_801F0348` and scales `ctx[+0x6D0]` by `3/2` while the victim stands (`0x801F75A0..0x801F75DC`); adds `scalar * 192` to the countdown | 16 |
 | 12 | drains that countdown, then waits for the victim to settle; case 8 on the caster every pass, at that depth | 87 |
-| `0xFF` | Done | - |
+| `0xFF` | Done: case 8 on the caster once more (`0x801F76E0`) | - |
 
 Arm 11's `3/2` reads the victim's HP after the hit, and the port folds that hit on the
 pass behind it: arm 12's first tick finds the victim still standing, and without a rule its first
@@ -1821,6 +1821,20 @@ Notes on individual arms:
   (`capture_module_walks`): a leg held the module on phase `0` for the whole
   walk and left arm 1 a two-tick pass, which paired every walk frame against
   one engine tick and missed both voice cues by up to 51 ticks.
+- **The Steal frames ahead of its turns.** Each of arms 0 to 3 calls case 6
+  before it stores the caster's facing (arm 1: `jal 0x801D5854` at `0x801F75A8`,
+  the turn's `sh` at `0x801F75D0`; arm 0 `0x801F7450` / `0x801F7478`, arm 2
+  `0x801F7B54` / `0x801F7B78`), so retail's one call a pass frames the heading
+  the pass before left. The port's module runs each display tick of a pass and
+  its later ticks found the heading the first had turned; the walk-in's yaw
+  endpoint read a unit over, its `ceil(gap / 12)` step `144` where retail steps
+  `147`, and the whole frame sat three yaw units off for twenty vsyncs. The
+  follow frames the seat the pass's opening tick saw
+  (`CaptureCamArm::follow_ahead_of_writes`). The `0xFF` arm returns `0` and
+  frames nothing (`0x801F7D00`), so the pass that leaves the module walks the
+  tween arm 3 built. On retail's steps and words `retona_hells_rat_steal` reads
+  `.985` (`.933` before) and `jou_kemaro_v3_steal` `.986` (`.959`), each camera
+  on retail's pose to the unit.
 - **The Steal's framing style.** Arm 2 stores `ctx[+0xD] = 0` ahead of its
   case 6 on every pass (`0x801F7B44`) and the `1` back after it on its pass
   (`0x801F7BF8`), so the hold frames tight behind the thief on style `0`. No
@@ -4322,6 +4336,14 @@ short of retail's from arm 2 on, on every seat. Issued on the pass that leaves a
 `0x8F` film holds retail's words to the end of the cast on retail's steps (`.9868` for
 `.9828`, arm 8 `1.000` for `.974`). Grade `disassembly` + `capture`.
 
+The climb's gate reads the TR y global itself (`lw a1,0x4(0x800840B8)` at `0x801F6CF0`).
+Arm 1's first climb lands on the pass whose walker stores arm 0's one-frame cut back on its
+endpoint, so that climb is spent and the arm climbs `128` more times, leaving at TR y `2048`
+and pitch `3584`. The port's module-side mirror (`ModuleCamState::tr_y`) kept the spent climb
+and let the arm go a vsync early at `2040` / `3588`, an offset the rest of the cast held; the
+mirror now reads the battle camera's TR y on every tick, and the `0x8F` film's camera holds
+retail's pose on every paired row. Grade `disassembly` + `capture`.
+
 Barra's dive parts ride on the seats, not the poses. Arm `0xB` seats five records at
 `z = -2 * word` (`0x801F7998..0x801F79B8`), and the word is the creature seat's own `z`,
 which arm 6 walked back by it: a `--retail-parts` recording holds the five, and the
@@ -6167,6 +6189,13 @@ director raises `ArmDirection::drift_first` there, and the band drifts the rest 
 the pass and arms the shot again over it (`World::module_pass`, the capture band's
 drift-first order); the film's arm `0xE` reads `.996` (`.956` without it) and its camera holds
 retail's yaw to the unit. Grade `disassembly` + `capture`.
+
+The pass whose last gate returns `0` drifts the same way: the drift sits ahead of the gate, so
+retail's one call spends `k * delta` there before the band leaves. Glare's arm 3 (PROT 0940,
+`0x801F71B4`) pulls TR z `-8` a vsync, and the recordings read `2032` on the pass that leaves
+`0x70` where the port's one finishing tick stopped at `2048`, a gap the Done band's tween then
+carried. `World::module_pass` re-applies the finishing tick's drift and nudge for the ticks of
+the pass it does not run, as it does for a hand-over. Grade `disassembly` + `capture`.
 
 That drift goes in **ahead of** the pass's stores and shot, the order
 [every capture body runs](#capture-drift-ahead-of-the-gate): each arm drifts the globals first, tests its
