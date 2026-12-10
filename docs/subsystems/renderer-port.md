@@ -489,7 +489,11 @@ which is the port's frame to the pixel; the capture's walk fills `0 -> 3 -> 1 ->
 of a flat quad stands in for the one whose slot it takes in the walk's outline,
 wound as the packet's first triangle is (`quad_walk_outline_corner`), so the
 two triangles cover the walk's polygon and the fragment reads the walk's UV.
-The film's state `0x2E` reads `.895` by triangles and `1.000` by the walk. The
+The film's state `0x2E` reads `.895` by triangles and `1.000` by the walk on the
+film's block score (`within`). Pixel for pixel it reads `.826`: the panel's top
+band, where the capture draws one dark texel a row (green `1` of `31`) and the
+port the panel's textured grass two to three steps brighter, the walk's UV or
+cue across the folded corners not carried yet. The
 console draws neither: its first triangle spans `2047` columns and the
 polygon-size limit skips it. The stand-in runs in battle frames only. On the
 field it lifts `map03_field_door_hop` (`.997` to `1.000`) but opens black holes
