@@ -708,8 +708,20 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.placed_draws) * PLACED_CYCLES
         + n(f.placed_objects) * PLACED_MESH_CYCLES
         + n(f.placed_groups) * GROUP_CYCLES
-        + kinds(&f.placed_kinds, &ACTOR_PRIM_CYCLES)
-        + kinds(&f.placed_offtest_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
+        // The primitives priced by their leaf outcome
+        // (`World::price_placed_outcomes`) at what their path costs, the
+        // rest at the kind's pooled mix.
+        + kinds(
+            &std::array::from_fn(|i| f.placed_kinds[i].saturating_sub(f.placed_outcome_kinds[i])),
+            &ACTOR_PRIM_CYCLES,
+        )
+        + kinds(
+            &std::array::from_fn(|i| {
+                f.placed_offtest_kinds[i].saturating_sub(f.placed_offtest_outcome_kinds[i])
+            }),
+            &ACTOR_OFFTEST_PRIM_CYCLES,
+        )
+        + (f.placed_outcome_cycles_x10 / 10) as i64
         + n(f.npc_models) * NPC_CYCLES
         + n(f.npc_objects) * NPC_OBJECT_CYCLES
         + n(f.npc_groups) * GROUP_CYCLES

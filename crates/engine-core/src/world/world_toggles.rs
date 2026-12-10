@@ -617,6 +617,21 @@ pub struct WorldToggles {
     /// `104..125`. On by default; the native session takes
     /// `LEGAIA_FIELD_COST_TINT_BANK=0` / `=1` over the default.
     pub field_cost_tint_bank: bool,
+    /// Under [`Self::derived_frame_cost`] and [`Self::field_cost_prim_outcomes`],
+    /// price a placed object's primitives by what their leaf does with them
+    /// under the frame's camera, as the decoration's are, instead of at the
+    /// kind's pooled mix: the case-5 draw composes the record's angles
+    /// through `FUN_80026988` as the decoration pass does, and a cull radius
+    /// takes the same off-screen-tested depth-cued leaves. The opening's
+    /// `town01` links `275` of its `513` kind-`17` placed quads on its first
+    /// frame (`316` cycles each) where the pool prices `188`, and its actor
+    /// pass reads `274` hblanks against retail's `289` (`257` pooled). Off
+    /// by default: it moves `bubu2` `P2[2]` onto retail's step `3` where the
+    /// pool ran `2`, and the lag that step had been hiding sends the record
+    /// past an actor-flag window (`AD 17 08` at `+0x080D`) a loop late. The
+    /// native session takes `LEGAIA_FIELD_COST_PLACED_OUTCOMES=1` / `=0`
+    /// over the default.
+    pub field_cost_placed_outcomes: bool,
     /// The dialog pager's rested calls keep a box's call cadence: a box the
     /// record opens inside the rest behind a closed box takes its first live
     /// call on the game frame the rest runs out on
@@ -1201,6 +1216,7 @@ impl WorldToggles {
             field_cost_clones: true,
             field_cost_shatter: true,
             field_cost_tint_bank: true,
+            field_cost_placed_outcomes: false,
             pager_rest_cadence: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,

@@ -1744,10 +1744,10 @@ pub fn field_cost_table(
         (v, m, at, through)
     };
     let (ground_tiers, ground_sorted) = FieldCostTable::ground_tiers_from_map(&map);
-    // One leaf-walk geometry per distinct decoration mesh.
+    // One leaf-walk geometry per distinct decoration or placed mesh.
     let mut geom_of = std::collections::HashMap::new();
     let mut decoration_geoms = Vec::new();
-    for d in &terrain {
+    for d in terrain.iter().chain(&placed) {
         if let Some(t) = res.tmds.get(d.res_tmd) {
             geom_of.entry(d.res_tmd).or_insert_with(|| {
                 decoration_geoms.push(
@@ -1806,6 +1806,8 @@ pub fn field_cost_table(
                     quads: clamp16(q),
                     lit: clamp16(l),
                     mesh: mesh(d.res_tmd),
+                    angles: [d.rot_x, d.rot_y, d.rot_z],
+                    geom: geom_of.get(&d.res_tmd).copied(),
                 }
             })
             .collect(),

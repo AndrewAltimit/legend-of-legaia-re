@@ -127,6 +127,11 @@ pub struct CostPlaced {
     pub quads: u16,
     pub lit: u16,
     pub mesh: MeshCost,
+    /// The record's angles (`+0x08 / +0x0A / +0x0C`), which the case-5 draw
+    /// composes as the decoration's are (`FUN_80026988`), and its mesh in
+    /// [`FieldCostTable::decoration_geoms`] (`None` for none).
+    pub angles: [u16; 3],
+    pub geom: Option<u32>,
 }
 
 /// A field scene's static cost inputs, built once at scene entry.
@@ -162,8 +167,8 @@ pub struct FieldCostTable {
     /// The scene pack's meshes by pack slot (retail `DAT_8007C018[5..]`), the
     /// library a move-VM part's record names (`record[+0] - 5`).
     pub part_meshes: Vec<MeshCost>,
-    /// The decoration draws' pack meshes as their leaves walk them, one per
-    /// distinct mesh ([`CostCell::geom`]).
+    /// The decoration and placed draws' pack meshes as their leaves walk
+    /// them, one per distinct mesh ([`CostCell::geom`], [`CostPlaced::geom`]).
     pub decoration_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
     /// A kingdom overworld's table (`map01..map03`): its decoration cells
     /// are the field sweep's, run by PROT 0901's clone of it
@@ -447,6 +452,15 @@ impl FieldFrameFeatures {
     }
 }
 
+/// The frame's camera and the bound objects' live draw state, for
+/// [`World::price_placed_outcomes`].
+struct PlacedOutcomeView<'a> {
+    gte: &'a legaia_render_kernels::gte::FieldGteView,
+    turns: std::collections::HashMap<usize, [u16; 3]>,
+    moves: std::collections::HashMap<usize, [i32; 3]>,
+    scales: std::collections::HashMap<usize, u16>,
+}
+
 /// What one field frame draws ([`World::field_frame_features`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FieldFrameFeatures {
@@ -526,6 +540,12 @@ pub struct FieldFrameFeatures {
     /// The placed meshes' primitives that take the off-screen-tested
     /// depth-cued leaves (a non-zero cull radius).
     pub placed_offtest_kinds: [u32; 12],
+    /// Of [`Self::placed_kinds`] and [`Self::placed_offtest_kinds`]: the
+    /// primitives priced by their leaf outcome under the frame's camera
+    /// ([`super::field_deco_outcomes`]), and what they cost, in cycles x 10.
+    pub placed_outcome_kinds: [u32; 12],
+    pub placed_offtest_outcome_kinds: [u32; 12],
+    pub placed_outcome_cycles_x10: u64,
     /// The placements whose meshes the hosts draw this frame (the derived
     /// model's count; [`Self::npcs`] is the fitted model's).
     pub npc_models: u32,
@@ -1277,6 +1297,54 @@ impl World {
     /// entry, `FUN_8005B038` over its deltas. `[calls, copied vertices,
     /// morphed vertices]`.
     // REF: FUN_8001C604, FUN_8005B038
+    /// Price placed object `p`'s primitives by their leaf outcome: the
+    /// case-5 draw transforms the mesh at the actor's position and angles
+    /// (`FUN_8001ADA4`, the matrix `FUN_80026988` composes as the decoration
+    /// pass does) and hands it to the dispatcher `FUN_80043390` with the
+    /// colour word `+0x74`, whose off-screen-test bit a cull radius raises.
+    /// The bound actor's live turn and move are its own; a scaled one keeps
+    /// the pooled figure.
+    ///
+    /// REF: FUN_8001ADA4, FUN_80026988, FUN_80043390
+    fn price_placed_outcomes(
+        &self,
+        f: &mut FieldFrameFeatures,
+        p: &CostPlaced,
+        view: &PlacedOutcomeView<'_>,
+        geom: &super::field_deco_outcomes::DecoGeom,
+        scratch: &mut Vec<(i32, i32, i64)>,
+    ) {
+        if p.object.is_some_and(|k| view.scales.contains_key(&k)) {
+            return;
+        }
+        let angles = p
+            .object
+            .and_then(|k| view.turns.get(&k).copied())
+            .unwrap_or(p.angles);
+        let d = p
+            .object
+            .and_then(|k| view.moves.get(&k).copied())
+            .unwrap_or([0; 3]);
+        let pos = [
+            i32::from(p.x) + d[0],
+            i32::from(p.y) + d[1],
+            i32::from(p.z) + d[2],
+        ];
+        let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles);
+        let offtest = p.radius != 0;
+        let (c, k) =
+            super::field_deco_outcomes::price_decoration(geom, &t, offtest, offtest, None, scratch);
+        f.placed_outcome_cycles_x10 += c as u64;
+        let bank = if offtest {
+            &mut f.placed_offtest_outcome_kinds
+        } else {
+            &mut f.placed_outcome_kinds
+        };
+        for (a, b) in bank.iter_mut().zip(k) {
+            *a += b;
+        }
+    }
+
     fn field_morph_work(&self, owner: MorphOwner, mesh: &MeshCost) -> [u32; 3] {
         let Some(st) = self.npcs.morphs.get(&owner) else {
             return [0; 3];
@@ -1478,6 +1546,15 @@ impl World {
             }
         }
         let gte = self.npcs.cull_camera.as_ref().map(placed_cull_gte);
+        let placed_outcomes = outcome_gte
+            .as_ref()
+            .filter(|_| self.toggles.field_cost_placed_outcomes && !table.overworld)
+            .map(|g| PlacedOutcomeView {
+                gte: g,
+                turns: self.object_draw_turns(),
+                moves: self.object_draw_displacements(),
+                scales: self.object_render_scales(),
+            });
         let sw = &self.terrain.static_window;
         for p in &table.placed {
             if self.field_actor_culled_at(p.x, p.z, i16::from(p.radius)) {
@@ -1503,6 +1580,13 @@ impl World {
                 f.placed_near_prims += u32::from(p.prims);
             } else {
                 f.add_placed(p);
+                if let Some((g, geom)) = placed_outcomes.as_ref().zip(
+                    p.geom
+                        .filter(|_| !p.posed)
+                        .and_then(|i| table.decoration_geoms.get(i as usize)),
+                ) {
+                    self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch);
+                }
                 if let Some(r) = p.bind {
                     f.add_morph(self.field_morph_work(MorphOwner::Object(r), &p.mesh));
                 }
@@ -1997,6 +2081,7 @@ mod tests {
                 quads: 0,
                 lit: 0,
                 mesh: MeshCost::default(),
+                ..CostPlaced::default()
             }],
             ground,
             ground_tiers: Vec::new(),
@@ -2104,6 +2189,30 @@ mod tests {
         );
     }
 
+    /// A placed primitive priced by its leaf outcome leaves the pooled mix
+    /// for what its path costs: `275` linked kind-`17` quads at `316`
+    /// cycles each cost more than the pool's `188`.
+    #[test]
+    fn a_placed_outcome_replaces_the_pooled_figure() {
+        use super::super::field_frame_units::derived_field_frame_cost;
+        let mut kinds = [0u32; 12];
+        kinds[9] = 275;
+        let pooled = FieldFrameFeatures {
+            placed_offtest_kinds: kinds,
+            ..FieldFrameFeatures::default()
+        };
+        let priced = FieldFrameFeatures {
+            placed_offtest_outcome_kinds: kinds,
+            placed_outcome_cycles_x10: 275 * 3160,
+            ..pooled
+        };
+        let none = FieldFrameFeatures::default();
+        let d =
+            |f: &FieldFrameFeatures| derived_field_frame_cost(f) - derived_field_frame_cost(&none);
+        // The pool prices kind 17 at `188`: the outcome adds `128` a quad.
+        assert!((d(&priced) - d(&pooled) - 275 * 128 / 2146).abs() <= 2);
+    }
+
     /// A model with a draw tint's blend up (`+0x78`, op `4C 81`) draws
     /// through the depth-cued leaves, as a colour word with a mode byte does.
     #[test]
@@ -2199,6 +2308,7 @@ mod tests {
             quads: 0,
             lit: 0,
             mesh: MeshCost::default(),
+            ..CostPlaced::default()
         }
     }
 
