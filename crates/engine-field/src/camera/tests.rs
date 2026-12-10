@@ -344,3 +344,26 @@ fn led_delta_stops_at_the_glide_end() {
         assert!(drawn >= lo - 1e-3 && drawn <= hi + 1e-3, "axis {k}");
     }
 }
+
+/// A scripted shot with no glide in flight takes a capture's eye X / Y and
+/// jitter pair; a free camera, a glide, or a difference wider than shake
+/// history can leave keeps the engine's.
+#[test]
+fn seat_shake_lands_only_a_scripted_resting_shot() {
+    let mut c = Camera::new();
+    c.globals.0[3] = 555;
+    c.globals.0[4] = 1730;
+    assert!(
+        !c.seat_shake([553, 1734], [0, 0]),
+        "a free camera keeps its eye"
+    );
+    c.zone.script_view = true;
+    c.zone.shake_offset = [10, -13];
+    assert!(
+        !c.seat_shake([555 + 65, 1730], [0, 0]),
+        "too wide for a shake"
+    );
+    assert!(c.seat_shake([553, 1734], [1, -7]));
+    assert_eq!([c.globals.0[3], c.globals.0[4]], [553, 1734]);
+    assert_eq!(c.zone.shake_offset, [1, -7]);
+}
