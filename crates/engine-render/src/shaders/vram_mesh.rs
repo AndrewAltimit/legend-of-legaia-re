@@ -105,10 +105,6 @@ struct VsOut {
     // How many of `quad_x` / `quad_y` are the primitive's own corners: 3 or 4
     // on the native target, 0 when the vertex names no single primitive.
     @location(11) @interpolate(flat) prim_n: u32,
-    // The primitive's model-space footprint, `(min x, min z, max x, max z)`
-    // of its corners, for the ground guard (`ground_guard`); `max x < min x`
-    // on a vertex with no primitive record.
-    @location(12) @interpolate(flat) prim_box: vec4<f32>,
 };
 
 // `z = a * w + b` of `m`'s depth row over its `w` row, read the way
@@ -398,7 +394,14 @@ fn vs_main(
             quad_walk_stage(&out, normal_in);
         }
     }
-    out.prim_box = prim_footprint(prim_c0, prim_c1, prim_c2, prim_c3);
+    // The affine emulation (`affine_inputs`): the three screen-linear
+    // interpolants leave times the clip `w`.
+    if AFFINE_EMULATION != 0u {
+        let w = out.clip_pos.w;
+        out.uv_affine = out.uv_affine * w;
+        out.prim_color = out.prim_color * w;
+        out.prim_bary = out.prim_bary * w;
+    }
     let p4 = vec4<f32>(position, 1.0);
     out.world_w = vec3<f32>(dot(u.model_r0, p4), dot(u.model_r1, p4), dot(u.model_r2, p4));
     return out;
@@ -1016,65 +1019,33 @@ fn fragment_sample_uv(
     return psx_texel_uv(in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy, in.clip_pos.x);
 }
 
-// The ground guard: off in the source, switched on where the shader module
-// is made (`shaders::platform_sources`, the Android build). `1` corrects a
-// battle ground fragment whose interpolants left its primitive, `2` paints
-// such a fragment magenta instead (a diagnostic build).
-const GROUND_GUARD: u32 = 0u;
-
-// A vertex's primitive footprint in model `x` / `z` (`VsOut::prim_box`).
-fn prim_footprint(c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> vec4<f32> {
-    if c0.w < 2.5 {
-        return vec4<f32>(1.0, 1.0, 0.0, 0.0);
-    }
-    var lo = min(c0.xz, min(c1.xz, c2.xz));
-    var hi = max(c0.xz, max(c1.xz, c2.xz));
-    if c0.w > 3.5 {
-        lo = min(lo, c3.xz);
-        hi = max(hi, c3.xz);
-    }
-    return vec4<f32>(lo, hi);
-}
-
 // The battle ground grid's tile (`legaia_scene_formats::battle_backdrop`:
 // CLUT `0x77C0`, 4bpp page `0x0D`).
 fn is_battle_ground(cba: u32, tsb: u32) -> bool {
     return (cba & 0x7FFFu) == 0x77C0u && (tsb & 0x1FFu) == 0x00Du;
 }
 
-// The ground guard's verdict on a battle ground fragment: `(u, v, clip w,
-// 1)` when the fragment's interpolated model position lies off its
-// primitive's footprint by more than a unit, else `w = 0`.
-//
-// Every ground primitive is a flat `0x100`-unit square of the grid (or half
-// of one), so a fragment the rasteriser covers lies on it. At the grid's far
-// rows the squares are slivers a fraction of a pixel tall, and a GPU whose
-// attribute interpolation lets a covered pixel's barycentrics leave the
-// triangle there extrapolates every interpolant across a large span: the UV
-// leaves the 32-texel sub-tile (the page's other texels) and the view-depth
-// cue jumps between the near and far colours, in rows that crawl with the
-// camera. The position extrapolates with them, so the footprint test finds
-// those fragments, and the point clamped back onto the square gives the
-// sub-tile UV (`ground_sub_tile_uv`: `u` along `+x`, `v` along `+z`, 31
-// texels over `0x100` units, the sub-tile from the square's parity) and the
-// clip `w` the cue reads. A fragment inside its square is untouched.
-fn ground_guard(in: VsOut) -> vec4<f32> {
-    let b = in.prim_box;
-    if b.z < b.x || !is_battle_ground(in.cba_tsb.x, in.cba_tsb.y) {
-        return vec4<f32>(0.0);
+// The affine emulation, for a driver whose `linear` (`NoPerspective`)
+// interpolation is not to be trusted: off in the source, switched on where
+// the shader module is made (`shaders::with_affine_emulation`, which also
+// drops the three `@interpolate(linear)` attributes, so `uv_affine`,
+// `prim_color` and `prim_bary` interpolate with perspective, and opens
+// `fs_main` and `blend_pass_color` on `affine_inputs`). The vertex
+// stage sends each times the clip `w`; `@builtin(position).w` is the
+// interpolated `1 / w`, so `persp(a * w) * (1 / w)` is `a` interpolated
+// linearly in screen space.
+const AFFINE_EMULATION: u32 = 0u;
+
+fn affine_inputs(in: VsOut) -> VsOut {
+    if AFFINE_EMULATION == 0u {
+        return in;
     }
-    let p = in.world_pos.xz;
-    let q = clamp(p, b.xy, b.zw);
-    if all(abs(p - q) <= vec2<f32>(1.0)) {
-        return vec4<f32>(0.0);
-    }
-    let side = vec2<f32>(256.0);
-    let cell = floor(b.xy / side);
-    let parity = vec2<f32>(vec2<i32>(cell) & vec2<i32>(1));
-    let t = clamp((q - cell * side) / side, vec2<f32>(0.0), vec2<f32>(1.0));
-    let uv = vec2<f32>(192.0) + parity * 32.0 + t * 31.0;
-    let clip = u.mvp * vec4<f32>(q.x, in.world_pos.y, q.y, 1.0);
-    return vec4<f32>(uv, max(clip.w, 1.0e-3), 1.0);
+    var o = in;
+    let k = in.clip_pos.w;
+    o.uv_affine = in.uv_affine * k;
+    o.prim_color = in.prim_color * k;
+    o.prim_bary = in.prim_bary * k;
+    return o;
 }
 
 @fragment
@@ -1123,25 +1094,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // texel is the nearest one, or the opt-in filter's (`sample_prim_texel`).
     let palette_on = u.palette.w > 0.5;
     var tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
-    // The clip `w` the view-depth cue reads (`@builtin(position).w` is its
-    // reciprocal), and the sample UV: the ground guard's on a fragment it
-    // corrects.
-    var cue_frag_w = in.clip_pos.w;
-    var sample_uv: vec2<f32>;
-    var guarded = vec4<f32>(0.0);
-    if GROUND_GUARD != 0u {
-        guarded = ground_guard(in);
-    }
-    if guarded.w > 0.5 {
-        if GROUND_GUARD == 2u {
-            return vec4<f32>(1.0, 0.0, 1.0, 1.0);
-        }
-        tin.uv_affine = guarded.xy;
-        sample_uv = guarded.xy + vec2<f32>(PSX_TEXEL_TIE_BIAS);
-        cue_frag_w = 1.0 / guarded.z;
-    } else {
-        sample_uv = fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy);
-    }
+    var sample_uv = fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy);
     // The battle ground diagnostic (`Renderer::set_ground_diag`): bit 1 takes
     // one texel of the tile for every ground fragment, bit 0 drops its cue.
     let ground_diag = select(0u, ground_diag_mode(), is_battle_ground(cba, tsb));
@@ -1216,7 +1169,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // amber packet words, not a depth cue.
     var ir0 = u.depth_cue.a;
     if !palette_on {
-        ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, cue_frag_w);
+        ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
         if (ground_diag & 1u) != 0u {
             ir0 = 0.0;
         }

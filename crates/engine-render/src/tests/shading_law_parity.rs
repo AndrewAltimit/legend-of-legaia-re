@@ -65,27 +65,26 @@ fn both_shader_texts_parse() {
     let _ = parse_glsl(&page_fragment_glsl());
 }
 
-/// The ground guard's builds (`shaders::with_ground_guard`: `1` corrects,
-/// `2` probes) parse and validate under both compositions, and each one is a
-/// different module from the source as written.
+/// The affine emulation's build (`shaders::with_affine_emulation`) parses
+/// and validates under both compositions, with no `linear` varying left.
 #[test]
-fn ground_guard_builds_validate() {
-    use crate::shaders::with_ground_guard;
+fn affine_emulation_builds_validate() {
+    use crate::shaders::with_affine_emulation;
     for compose in [compose_psx_shader, compose_scene_lit_shader] {
         let off = compose(VRAM_MESH_SHADER_SRC);
-        assert!(off.contains("const GROUND_GUARD: u32 = 0u;"));
-        for mode in [1u32, 2] {
-            let src = with_ground_guard(off.clone(), mode);
-            assert!(src.contains(&format!("const GROUND_GUARD: u32 = {mode}u;")));
-            let module = parse_wgsl(&src);
-            naga::valid::Validator::new(
-                naga::valid::ValidationFlags::all(),
-                naga::valid::Capabilities::all(),
-            )
-            .validate(&module)
-            .unwrap_or_else(|e| panic!("ground guard {mode}: {e:?}"));
-        }
-        assert_eq!(with_ground_guard(off.clone(), 0), off);
+        assert!(off.contains("const AFFINE_EMULATION: u32 = 0u;"));
+        let src = with_affine_emulation(off.clone(), 1);
+        assert!(src.contains("const AFFINE_EMULATION: u32 = 1u;"));
+        assert!(!src.contains("@interpolate(linear) uv_affine"));
+        assert_eq!(src.matches("let in = affine_inputs(in_raw);").count(), 2);
+        let module = parse_wgsl(&src);
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .unwrap_or_else(|e| panic!("affine emulation: {e:?}"));
+        assert_eq!(with_affine_emulation(off.clone(), 0), off);
     }
 }
 

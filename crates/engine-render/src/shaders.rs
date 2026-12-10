@@ -37,54 +37,69 @@ pub(crate) fn scene_lights_wgsl_for_tests() -> &'static str {
     SCENE_LIGHTS_REAL_WGSL
 }
 
-/// The ground guard's declaration in the VRAM-mesh source
-/// (`vram_mesh.rs`'s `ground_guard`), off as written.
-const GROUND_GUARD_DECL: &str = "const GROUND_GUARD: u32 = 0u;";
-
-/// The ground guard this process builds its VRAM-mesh modules with: `0`
-/// off, `1` correct, `2` paint the fragments it would correct magenta.
-///
-/// On by default on the Android build only. The guard reroutes a battle
-/// ground fragment whose interpolated position has left its primitive, which
-/// a desktop GPU never produces, so the desktop and browser builds keep the
-/// source as written. `LEGAIA_DIAG_GROUND_GUARD` (`0` / `off`, `1`, `probe`)
-/// overrides it at run time on any host; an Android build made with
-/// `LEGAIA_DIAG_GROUND_PROBE` set probes instead of correcting.
-pub(crate) fn ground_guard_mode() -> u32 {
-    if let Ok(v) = std::env::var("LEGAIA_DIAG_GROUND_GUARD") {
-        return match v.as_str() {
-            "0" | "off" => 0,
-            "probe" => 2,
-            _ => 1,
-        };
-    }
-    if cfg!(target_os = "android") {
-        return if option_env!("LEGAIA_DIAG_GROUND_PROBE").is_some() {
-            2
-        } else {
-            1
-        };
-    }
-    0
-}
-
-/// A shader source as this platform builds it: the ground guard switched to
-/// [`ground_guard_mode`] where the source declares it, every other source
-/// untouched.
+/// A shader source as this platform builds it: the affine emulation
+/// switched to [`affine_emulation_mode`] where the source declares it and
+/// the clip positions marked as [`platform_positions`] says, every other
+/// source untouched.
 pub(crate) fn platform_source(source: String) -> String {
-    platform_positions(with_ground_guard(source, ground_guard_mode()))
+    let source = with_affine_emulation(source, affine_emulation_mode());
+    platform_positions(source)
 }
 
-/// `source` with its ground guard (if it declares one) built in `mode`.
-pub(crate) fn with_ground_guard(source: String, mode: u32) -> String {
-    if mode == 0 || !source.contains(GROUND_GUARD_DECL) {
+/// The affine emulation's declaration in the VRAM-mesh source
+/// (`vram_mesh.rs`'s `affine_inputs`), off as written.
+const AFFINE_EMULATION_DECL: &str = "const AFFINE_EMULATION: u32 = 0u;";
+
+/// The affine emulation this process builds its VRAM-mesh modules with:
+/// `0` off (every build by default), `1` on: the screen-linear
+/// (`@interpolate(linear)`) interpolants rebuilt from perspective-interpolated
+/// ones, for a driver whose `NoPerspective` interpolation is in doubt.
+/// `LEGAIA_DIAG_AFFINE` (`0` / `1`) sets it at run time on any host; an
+/// Android build made with `LEGAIA_DIAG_AFFINE` set turns it on.
+pub(crate) fn affine_emulation_mode() -> u32 {
+    if let Ok(v) = std::env::var("LEGAIA_DIAG_AFFINE") {
+        return u32::from(!matches!(v.as_str(), "0" | "off"));
+    }
+    u32::from(cfg!(target_os = "android") && option_env!("LEGAIA_DIAG_AFFINE").is_some())
+}
+
+/// The three screen-linear varyings the affine emulation re-declares.
+const AFFINE_VARYINGS: [&str; 3] = [
+    "@location(1) @interpolate(linear) uv_affine",
+    "@location(4) @interpolate(linear) prim_color",
+    "@location(6) @interpolate(linear) prim_bary",
+];
+
+/// The fragment entries the affine emulation opens on `affine_inputs`.
+const AFFINE_ENTRIES: [(&str, &str); 2] = [
+    (
+        "fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {\n",
+        "fn fs_main(in_raw: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {\n    let in = affine_inputs(in_raw);\n",
+    ),
+    (
+        "fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {\n",
+        "fn blend_pass_color(in_raw: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {\n    let in = affine_inputs(in_raw);\n",
+    ),
+];
+
+/// `source` with its affine emulation (if it declares one) built in `mode`:
+/// the switch set and the three varyings left to perspective interpolation.
+pub(crate) fn with_affine_emulation(source: String, mode: u32) -> String {
+    if mode == 0 || !source.contains(AFFINE_EMULATION_DECL) {
         return source;
     }
-    source.replacen(
-        GROUND_GUARD_DECL,
-        &format!("const GROUND_GUARD: u32 = {mode}u;"),
+    let mut out = source.replacen(
+        AFFINE_EMULATION_DECL,
+        &format!("const AFFINE_EMULATION: u32 = {mode}u;"),
         1,
-    )
+    );
+    for v in AFFINE_VARYINGS {
+        out = out.replace(v, &v.replace(" @interpolate(linear)", ""));
+    }
+    for (from, to) in AFFINE_ENTRIES {
+        out = out.replacen(from, to, 1);
+    }
+    out
 }
 
 /// Whether the depth-tested vertex stages compile their clip position
