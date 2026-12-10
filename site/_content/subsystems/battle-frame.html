@@ -252,7 +252,66 @@
   </ul>
   <p>So a frame that arms the wash over a stage whose grid does not draw has no packet to set the bit again. Ozma's arms 16 to 21 (an <em>arm</em> is one numbered branch of a <a href="../reference/glossary.html#t-cast-module">cast module</a>'s tick) show no 4x4 pattern at all in a retail recording, where the arms before them show the full one; the stacked additive fans are where it is visible, half a 5-bit step a layer.</p>
   <p>The port carries this as one flag a frame, <code>World::frame_dither</code>, and both hosts gate PSX mode's dither on it.</p>
-  <p>A packet that lowers the bit part of the way down the table cuts the frame instead. <code>SetDrawMode</code> links its packet at the head of its ordering-table entry, so that entry and every nearer one draw undithered, and the farther ones keep the frame's setting. Cross Beam is the case: its beam builder links two such packets, at entries <code>2</code> and <code>0x400</code>, on every tick of its beam arm, and its red subtractive wash is a fade at entry <code>0x80</code>. <code>World::battle_dither_cut</code> names the farthest cut on a frame; the desktop renderer drops the dither of every mesh and screen quad nearer than it, and the browser host does the same for its screen quads. A fade at a chrome layer, such as a summon's flash at entry <code>1</code>, cuts nothing: the chrome brings draw modes of its own. The three Cross Beam films read <code>.993</code> where they read <code>.945</code> to <code>.969</code> before.</p>
+  <p>A packet that lowers the bit part of the way down the table cuts the frame instead. <code>SetDrawMode</code> links its packet at the head of its ordering-table entry, so that entry and every nearer one draw undithered, and the farther ones keep the frame's setting. Cross Beam is the case: its beam builder links two such packets, at entries <code>2</code> and <code>0x400</code>, on every tick of its beam arm, and its red subtractive wash is a fade at entry <code>0x80</code>. <code>World::battle_dither_cut</code> names the farthest cut on a frame; the desktop renderer drops the dither of every mesh and screen quad nearer than it, and the browser host does the same for its screen quads. A fade at a chrome layer, such as a summon's flash at entry <code>1</code>, cuts nothing: the chrome brings draw modes of its own. The three Cross Beam films read <code>.993</code> with the cut, and <code>.945</code> to <code>.969</code> with the bit up through the table.</p>
+  <figure class="diagram" id="dither-cut-figure">
+    <svg viewBox="0 0 900 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Cross Beam frame's ordering table from the far entries on the left to entry 0 on the right. Farther than entry 0x400: bodies and effects at their mean depth, dithered on the frame's word. At entry 0x400 the beam builder links a draw-mode packet with the dither bit clear at the head of the entry, then the beam body segments. Nearer than it: the bodies and drop shadows that draw over the beams. Entry 0x80 holds the red subtractive wash, a fade quad at a scene layer. Entry 2 holds a second draw-mode packet with the bit clear and the two beam heads. Entries 1 and 0 hold the chrome, which brings draw modes of its own. A bar under the table shows the dither bit as the GPU walks it: on until entry 0x400, off from there to entry 0. The port's World::battle_dither_cut names entry 0x400, the farthest cut; the desktop renderer drops the dither of every mesh and screen quad nearer than it, and the browser host of its screen quads.">
+      <defs>
+        <marker id="bf-cut-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <text class="dg-sub dg-start" x="20" y="18">far entries - drawn first</text>
+      <text class="dg-sub" x="880" y="18" style="text-anchor:end">entry 0 - drawn last</text>
+      <path class="dg-edge" d="M20 30 L878 30" marker-end="url(#bf-cut-ah)"/>
+
+      <rect class="dg-node" x="20" y="46" width="250" height="104" rx="4"/>
+      <text class="dg-label" x="145" y="72">bodies and effects</text>
+      <text class="dg-sub" x="145" y="92">farther than entry 0x400,</text>
+      <text class="dg-sub" x="145" y="110">each at its mean Z</text>
+
+      <rect class="dg-node-warn" x="282" y="46" width="160" height="44" rx="4"/>
+      <text class="dg-label" x="362" y="65">draw mode, dither off</text>
+      <text class="dg-sub" x="362" y="81">head of entry 0x400</text>
+      <rect class="dg-node-accent" x="282" y="96" width="160" height="54" rx="4"/>
+      <text class="dg-label" x="362" y="117">beam bodies</text>
+      <text class="dg-sub" x="362" y="135">entry 0x400</text>
+
+      <rect class="dg-node" x="454" y="46" width="150" height="104" rx="4"/>
+      <text class="dg-label" x="529" y="72">nearer bodies</text>
+      <text class="dg-sub" x="529" y="92">and drop shadows,</text>
+      <text class="dg-sub" x="529" y="110">drawn over the beams</text>
+
+      <rect class="dg-node-warn" x="616" y="46" width="112" height="104" rx="4"/>
+      <text class="dg-label" x="672" y="72">red wash</text>
+      <text class="dg-sub" x="672" y="92">subtractive fade</text>
+      <text class="dg-sub" x="672" y="110">entry 0x80</text>
+
+      <rect class="dg-node-warn" x="740" y="46" width="66" height="44" rx="4"/>
+      <text class="dg-label" x="773" y="65">mode</text>
+      <text class="dg-sub" x="773" y="81">off</text>
+      <rect class="dg-node-accent" x="740" y="96" width="66" height="54" rx="4"/>
+      <text class="dg-label" x="773" y="117">heads</text>
+      <text class="dg-sub" x="773" y="135">entry 2</text>
+
+      <rect class="dg-node" x="818" y="46" width="62" height="104" rx="4"/>
+      <text class="dg-label" x="849" y="72">chrome</text>
+      <text class="dg-sub" x="849" y="92">1 and 0,</text>
+      <text class="dg-sub" x="849" y="110">own modes</text>
+
+      <text class="dg-sub dg-start" x="20" y="184">the draw mode's dither bit as the GPU walks the table</text>
+      <rect class="dg-node-ok" x="20" y="192" width="262" height="24" rx="3"/>
+      <text class="dg-sub" x="151" y="208">on: the frame's word</text>
+      <rect class="dg-node-warn" x="282" y="192" width="524" height="24" rx="3"/>
+      <text class="dg-sub" x="544" y="208">off from the head of entry 0x400 to entry 0: nothing nearer raises it again</text>
+      <rect class="dg-node" x="818" y="192" width="62" height="24" rx="3"/>
+      <text class="dg-sub" x="849" y="208">chrome</text>
+
+      <path class="dg-edge-dim" d="M282 162 L282 262"/>
+      <text class="dg-sub dg-start" x="292" y="244">World::battle_dither_cut = 0x400, the farthest cut on the frame</text>
+      <text class="dg-sub dg-start" x="292" y="262">desktop: every mesh and screen quad nearer than it drops its dither</text>
+      <text class="dg-sub dg-start" x="292" y="280">browser: its screen quads do; its 3D meshes keep the dither (not modelled)</text>
+      <text class="dg-sub dg-start" x="20" y="306">The second packet, at entry 2, lands inside the cut already made and moves nothing.</text>
+    </svg>
+    <figcaption>A Cross Beam frame on its beam arm. One draw-mode packet far down the table cuts the frame in two: what sorts farther than entry <code>0x400</code> keeps the 4x4 dither, and everything from the beam bodies to entry 0 draws without it.</figcaption>
+  </figure>
   <aside class="callout callout-warn">
     <p class="callout-title">Not modelled</p>
     <p>The browser host's 3D meshes do not take the cut yet: on a Cross Beam frame they keep the dither the desktop host drops.</p>

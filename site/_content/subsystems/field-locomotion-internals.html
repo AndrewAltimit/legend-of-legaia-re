@@ -41,6 +41,62 @@
     <figcaption>One call of the player's handler. The highlighted leg is the subject of this page; <code>FUN_800172C0</code>, the frame end, is the routine that turns the camera into the GTE's registers (<a href="renderer.html#view-matrix">renderer</a>).</figcaption>
   </figure>
   <p>Between the HUD and the gate the tick drains the pad hold <code>_DAT_8007B6B4</code> by the frame step, clamped at zero. The walk-regen tick sits <strong>inside</strong> the gate and <strong>ahead of</strong> the controller, so it waits out every frame the player is held. The gates ahead of the controller are locks and timers, not a cadence gate.</p>
+  <h3 id="shake-step">The shake step is the game frame's</h3>
+  <p>Whichever camera leg runs, the frame takes one shake step (<code>FUN_801D9D30</code>, or its copy at the ease's tail): the last jitter pair comes back out of eye X and Y and, with the amplitude <code>_DAT_8007B630</code> up, two <code>rand()</code> draws put the next one in. The step runs under a scripted shot too, so a shot snapped while the screen shook loses the pair live at the snap on its next frame, and stands that far off the script's eye until the next shot (<code>conc3_ceremony_noa_box</code>: <code>(2, -4)</code>).</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two field game frames of two vsyncs each, under a screen shake. Frame N opens on its first vsync with a camera glide running: the player tick's camera leg takes the shake step, taking the last pair out of eye X and Y and drawing two rand() values for the next pair; then the actor walk reaches the glide mover, whose tail draws two more. Four draws. The vsync inside the frame runs no pass and draws nothing. Frame N plus one opens after the glide has landed: the camera leg's shake step draws two, the mover has no tail, two draws. Its second vsync again draws nothing. In the port, the follow ease takes the step on a pass it runs, Camera::held_shake takes it under a scripted shot, and the mover stores only on the vsync that opens a frame.">
+      <defs><marker id="fl-sh-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-group" x="8" y="8" width="428" height="236" rx="6"/>
+      <text class="dg-label dg-start" x="20" y="28">game frame N, a glide running</text>
+      <rect class="dg-group" x="444" y="8" width="428" height="236" rx="6"/>
+      <text class="dg-label dg-start" x="456" y="28">game frame N + 1, the glide landed</text>
+
+      <text class="dg-edge-label" x="20" y="50">vsync that opens the frame</text>
+      <text class="dg-edge-label" x="282" y="50">vsync inside it</text>
+      <text class="dg-edge-label" x="456" y="50">vsync that opens the frame</text>
+      <text class="dg-edge-label" x="718" y="50">vsync inside it</text>
+
+      <rect class="dg-node" x="20" y="60" width="240" height="40" rx="4"/>
+      <text class="dg-label" x="140" y="77">player tick, camera leg</text>
+      <text class="dg-sub" x="140" y="92">follow ease, or held FUN_801D9D30</text>
+      <path class="dg-edge" d="M140 100 L140 110" marker-end="url(#fl-sh-arrow)"/>
+      <rect class="dg-node-accent" x="20" y="112" width="240" height="48" rx="4"/>
+      <text class="dg-label" x="140" y="130">shake step</text>
+      <text class="dg-sub" x="140" y="146">last pair out, rand() x 2 in</text>
+      <path class="dg-edge" d="M140 160 L140 170" marker-end="url(#fl-sh-arrow)"/>
+      <rect class="dg-node-accent" x="20" y="172" width="240" height="40" rx="4"/>
+      <text class="dg-label" x="140" y="189">actor walk: the mover</text>
+      <text class="dg-sub" x="140" y="204">the glide's tail, rand() x 2</text>
+      <text class="dg-label" x="140" y="234">4 draws</text>
+
+      <rect class="dg-node" x="282" y="60" width="140" height="152" rx="4" style="stroke-dasharray:4 3"/>
+      <text class="dg-sub" x="352" y="130">no pass</text>
+      <text class="dg-sub" x="352" y="146">no shake step</text>
+      <text class="dg-label" x="352" y="234">0 draws</text>
+
+      <rect class="dg-node" x="456" y="60" width="240" height="40" rx="4"/>
+      <text class="dg-label" x="576" y="77">player tick, camera leg</text>
+      <text class="dg-sub" x="576" y="92">follow ease, or held FUN_801D9D30</text>
+      <path class="dg-edge" d="M576 100 L576 110" marker-end="url(#fl-sh-arrow)"/>
+      <rect class="dg-node-accent" x="456" y="112" width="240" height="48" rx="4"/>
+      <text class="dg-label" x="576" y="130">shake step</text>
+      <text class="dg-sub" x="576" y="146">last pair out, rand() x 2 in</text>
+      <path class="dg-edge" d="M576 160 L576 170" marker-end="url(#fl-sh-arrow)"/>
+      <rect class="dg-node" x="456" y="172" width="240" height="40" rx="4"/>
+      <text class="dg-label" x="576" y="189">actor walk: the mover</text>
+      <text class="dg-sub" x="576" y="204">landed, no tail</text>
+      <text class="dg-label" x="576" y="234">2 draws</text>
+
+      <rect class="dg-node" x="718" y="60" width="140" height="152" rx="4" style="stroke-dasharray:4 3"/>
+      <text class="dg-sub" x="788" y="130">no pass</text>
+      <text class="dg-sub" x="788" y="146">no shake step</text>
+      <text class="dg-label" x="788" y="234">0 draws</text>
+
+      <text class="dg-sub dg-start" x="8" y="268">port: the follow ease takes the step on a pass it runs; Camera::held_shake takes it under a scripted shot;</text>
+      <text class="dg-sub dg-start" x="8" y="286">the mover stores only on the vsync that opens a frame</text>
+    </svg>
+    <figcaption>The <code>rand()</code> draws of a shaken field camera, as <code>jouind</code> <code>P2[4]</code>'s retail film reads them. The step is counted in game frames, not vsyncs, so a draw taken on the vsync inside a frame re-deals every later shake pair.</figcaption>
+  </figure>
 </section>
 
 <section class="doc-section" id="touch-probe-order">

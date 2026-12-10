@@ -193,7 +193,59 @@
   <p><kbd>Esc</kbd>, Circle or the page's <em>Options</em> button goes back to the options.</p>
 
   <h3 id="playing">What <em>Play</em> starts</h3>
-  <p><em>Play</em> starts the game on the title screen, in a child process. The launcher window says <em>Starting the game...</em> until the game's own window shows its first frame, a loading bar in the launcher's gold while the game prepares its graphics, so the screen never stands empty between the two. The command it runs is <code>play-window --disc &lt;bin&gt; --boot-ui</code>, plus <code>--psx-render</code>, <code>--retail</code>, <code>--no-entry-pulse</code>, <code>--no-smooth-motion</code>, <code>--smart-monsters</code> or a gameplay-tweak flag when the option rows ask for them. When the game exits normally the launcher ends with it. When it stops with an error the launcher comes back and says why (<a href="#ts-game-stopped">troubleshooting</a>).</p>
+  <p><em>Play</em> starts the game on the title screen, in a child process. The launcher window says <em>Starting the game...</em> until the game's own window shows its first frame (past 20 seconds without it, the launcher hides anyway), so the screen never stands empty between the two. The game's window opens on a loading bar in the launcher's colours while it prepares its graphics. The command it runs is <code>play-window --disc &lt;bin&gt; --boot-ui</code>, plus <code>--psx-render</code>, <code>--retail</code>, <code>--no-entry-pulse</code>, <code>--no-smooth-motion</code>, <code>--smart-monsters</code> or a gameplay-tweak flag when the option rows ask for them. When the game exits normally the launcher ends with it. When it stops with an error the launcher comes back and says why (<a href="#ts-game-stopped">troubleshooting</a>).</p>
+  <figure class="diagram" id="play-flow">
+    <svg viewBox="0 0 900 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="What Play does, as a flow. Play starts the game in a child process and the launcher window says Starting the game. The game's window opens on a loading bar in the launcher's menu colours. When the game says its window is up, or after 20 seconds without that, the launcher hides. While the game runs it keeps a copy of itself every 20 seconds whenever it could be saved, in interrupted.lgsf. Left by choice, the launcher ends with the game and the copy is removed. Stopped with an error or a crash, the launcher comes back, says how the game ended and checks the disc again: a disc that has gone turns the card back into the picker with the reason; with the disc there and a readable copy, the launcher says Play continues from just before it stopped, and Play starts the copy past the title screen.">
+      <defs><marker id="pv-pl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="10" y="20" width="160" height="62" rx="4"/>
+      <text class="dg-label" x="90" y="44">Play</text>
+      <text class="dg-sub" x="90" y="62">a found or chosen disc</text>
+      <path class="dg-edge" d="M170 51 L188 51" marker-end="url(#pv-pl-arrow)"/>
+      <rect class="dg-node" x="190" y="20" width="160" height="62" rx="4"/>
+      <text class="dg-label" x="270" y="44">Starting the game...</text>
+      <text class="dg-sub" x="270" y="62">the launcher's window</text>
+      <path class="dg-edge" d="M350 51 L368 51" marker-end="url(#pv-pl-arrow)"/>
+      <rect class="dg-node" x="370" y="20" width="160" height="62" rx="4"/>
+      <text class="dg-label" x="450" y="44">loading bar</text>
+      <text class="dg-sub" x="450" y="62">the game's window opens</text>
+      <path class="dg-edge" d="M530 51 L548 51" marker-end="url(#pv-pl-arrow)"/>
+      <rect class="dg-node" x="550" y="20" width="160" height="62" rx="4"/>
+      <text class="dg-label" x="630" y="44">launcher hides</text>
+      <text class="dg-sub" x="630" y="62">window up, or 20 s pass</text>
+      <path class="dg-edge" d="M710 51 L728 51" marker-end="url(#pv-pl-arrow)"/>
+      <rect class="dg-node" x="730" y="20" width="160" height="62" rx="4"/>
+      <text class="dg-label" x="810" y="40">the game runs</text>
+      <text class="dg-sub" x="810" y="58">a copy every 20 s</text>
+      <text class="dg-sub" x="810" y="74">while it could save</text>
+
+      <path class="dg-edge" d="M840 82 L840 128" marker-end="url(#pv-pl-arrow)"/>
+      <text class="dg-edge-label" x="834" y="122" style="text-anchor:end">by choice</text>
+      <rect class="dg-node-ok" x="730" y="130" width="160" height="62" rx="4"/>
+      <text class="dg-label" x="810" y="154">launcher ends</text>
+      <text class="dg-sub" x="810" y="172">the copy is removed</text>
+
+      <path class="dg-edge" d="M780 82 L780 104 L580 104 L580 128" marker-end="url(#pv-pl-arrow)"/>
+      <text class="dg-edge-label" x="590" y="98">an error or a crash</text>
+      <rect class="dg-node-warn" x="436" y="130" width="288" height="62" rx="4"/>
+      <text class="dg-label" x="580" y="150">the launcher comes back</text>
+      <text class="dg-sub" x="580" y="167">says how it ended (The game crashed.),</text>
+      <text class="dg-sub" x="580" y="183">checks the disc again</text>
+
+      <path class="dg-edge" d="M640 192 L640 228" marker-end="url(#pv-pl-arrow)"/>
+      <rect class="dg-node" x="540" y="230" width="200" height="54" rx="4"/>
+      <text class="dg-label" x="640" y="252">disc gone</text>
+      <text class="dg-sub" x="640" y="270">the picker, with the reason</text>
+
+      <path class="dg-edge" d="M500 192 L500 257 L462 257" marker-end="url(#pv-pl-arrow)"/>
+      <rect class="dg-node-ok" x="10" y="230" width="450" height="54" rx="4"/>
+      <text class="dg-label" x="235" y="252">Play continues from just before it stopped.</text>
+      <text class="dg-sub" x="235" y="270">disc there, interrupted.lgsf readable; Delete forgets it</text>
+      <path class="dg-edge" d="M90 230 L90 84" marker-end="url(#pv-pl-arrow)"/>
+      <text class="dg-edge-label" x="98" y="160">Play starts the copy,</text>
+      <text class="dg-edge-label" x="98" y="176">past the title screen</text>
+    </svg>
+    <figcaption>One press of <em>Play</em>, from the launcher's side. The copy is what lets a crash that kills the process outright still keep your place; how the launcher words each ending is under <a href="#ts-game-stopped">troubleshooting</a>.</figcaption>
+  </figure>
   <p>A launcher start runs the game from the per-user data directory, so key bindings, options and saves stay in one place however the program was started. The <em>Saves folder</em> button opens that directory.</p>
   <p>Three other routes start the same game:</p>
   <ul class="bullets">
@@ -205,7 +257,7 @@
 
   <h3 id="window-memory">Windows reopen where they closed</h3>
   <p>The launcher and the game window each reopen where they last closed (<code>window-placement.toml</code> beside <code>launcher.toml</code>), as Explorer does, unless that spot is no longer on a connected monitor; then the desktop places them. A fullscreen game keeps the spot it had before it went fullscreen. A desktop that does not report window positions (Wayland) leaves placement to the desktop.</p>
-  <p>The game window also comes back at the size it was dragged to (<code>game_size</code> in the same file), or maximized when it closed that way. A size that no longer fits the monitor it reopens on is held to that monitor. Moving the launcher's <em>Window size</em> row, or passing <code>--window-scale</code>, asks for that size instead.</p>
+  <p>The game window also comes back at the size it was dragged to (<code>game_size</code> in the same file), or maximized when it closed that way. A size that no longer fits the monitor it reopens on is held to that monitor. Both windows open no larger than 90% of the monitor they open on, keeping their shape, so a 960x720 window on a laptop at 200% scaling fits its screen. Moving the launcher's <em>Window size</em> row, or passing <code>--window-scale</code>, asks for that size instead.</p>
 </section>
 
 <section class="doc-section" id="browser-play">
