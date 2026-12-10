@@ -3198,6 +3198,19 @@ get-up commit - and then lands the get-up's cursor (`.971` to `.981`, with the f
 replay's clock: seated on its knockdown, `rim_elm_gimard_victory` read
 `.888` to `.883`.
 
+A seat that moves a body's pair moves what rides on it, and the Mystic Shield's
+sphere rides Cort's a pass late. The shield arm copies its seat's trio
+`+0x3C..+0x43` in the actor pass (`FUN_8004CE2C`, `0x8004D578..0x8004D5A8`), and
+the pose decode `FUN_8004998C` stores that trio only inside the battle draw
+`FUN_80048A08`, later in the frame, so every pass draws the sphere on the trio
+the pass before decoded. `cort_guilty_cross_mid_cast`'s RAM holds the sphere node's
+`+0x14` at `(6, -424, 827)` beside Cort's trio `(4, -423, 829)`. After the seat the
+sphere therefore stands on the pair Cort's seated clip held one pass's cursor
+advance back (`World::settle_mystic_shield_a_pass_back`); on the seated pair itself
+the still drew it a pass ahead of retail's, its scrolled texture smeared across the
+frame in rows (`image` `.614` to `.958`; `battle_chitei2_cort_guilty_cross_mid_cast`
+`.951` to `.999`, `cort_mystic_circle_mid_cast` `.844` to `.866`).
+
 A downed party member holds entry `8`, the kneel that re-commits itself at
 every natural end ([battle-actor-rendering](../subsystems/battle-actor-rendering.md#the-commits-clip-tag-ladder)),
 with `+0x1D9 = 8`. The bar seed lands its HP at zero without the fall that
