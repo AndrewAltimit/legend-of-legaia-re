@@ -399,7 +399,30 @@ impl RetailBattle {
             && self.action_state == 0x70
             && self.queued_action == 0x5B
             && (3..=5).contains(&self.module_phase);
-        strike || scythe_sweep
+        // Terror Scream's arms 1 to 4 drift the live camera every pass
+        // (`terror_scream_camera`'s drifts; arm 2's at `0x801F7C0C..
+        // 0x801F7C4C`: TR z `+= 2 * step * scalar` straight into
+        // `0x800840C0`, PROT 0955), past the
+        // table's endpoint, so no endpoint the replay's framing agrees on
+        // names them. `battle_taiku_terror_face_terror_scream_mid_cast`
+        // reads `.609` on the agreeing components and `.9999` here.
+        let terror_drift = self.active_actor >= 3
+            && self.action_state == 0x70
+            && self.queued_action == 0x70
+            && (1..=4).contains(&self.module_phase);
+        strike || scythe_sweep || terror_drift || self.walk_entry_chained()
+    }
+
+    /// A walk-in body's capture ([`Self::walk_entry_displayed`]) whose
+    /// displayed pass the walker tasks still name (`walker_tasks`): the chain
+    /// walks back across the table the band entry left, which the RAM's own
+    /// table no longer holds, so the frame stands on the chained pose
+    /// outright, as [`Self::retake_turning_pose`] does, not on the replay's
+    /// own. `battle_tunnelc_xain_bloody_horns_mid_cast` reads `.764` on the
+    /// replay's pose and `.916` on the chain's (yaw `3100`, TR z `5030`), its
+    /// twin `_2` `.792` and `.914`.
+    pub fn walk_entry_chained(&self) -> bool {
+        self.walk_entry_displayed() && self.displayed_cam_chained
     }
 
     /// The strike's turn on the RAM's pass: the heading `+0x46` the pass

@@ -1196,6 +1196,7 @@ pub(super) fn battle_image(
         if battle.displayed_camera()
             && battle.cast_start_cam.is_some()
             && battle.walk_entry_displayed()
+            && !battle.walk_entry_chained()
         {
             env.push(("LEGAIA_BATTLE_CAM_OWN_DISPLAYED", "1".to_string()));
             // The walk back across arm 0, once per style it may have rolled:
