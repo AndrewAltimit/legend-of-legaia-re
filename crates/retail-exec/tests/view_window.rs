@@ -638,15 +638,39 @@ const BASE_WORD: u32 = 0x8007_BB48;
 ///   (`0x801F7898..0x801F78C8`), and level `0`.
 #[test]
 fn the_decoration_cells_draw_as_the_pass_prepares_them() {
+    differential!(prot(900, PASS));
+    decoration_prep(false);
+}
+
+/// The kingdom overworld's decoration sweep `FUN_801F69D8` (PROT 0901) runs
+/// the same per-cell prep (`0x801F6F3C..0x801F7258`) but for its draw
+/// arguments: the colour word is the constant `0x00D0D0D0` with the same two
+/// raised bits, and the level is the decoration cue off the cell's `TR` z,
+/// `max(TRZ - 0x5000, 0) >> 3` clamped to `0x1000` (`0x801F71F8..0x801F7220`)
+/// - `overworld_ground_cue::decoration_cue_ir0`.
+#[test]
+fn the_overworld_decoration_cells_draw_as_the_sweep_prepares_them() {
+    differential!(prot(901, OVERWORLD_SWEEP));
+    decoration_prep(true);
+}
+
+fn decoration_prep(overworld: bool) {
+    use legaia_engine_field::overworld_ground_cue::decoration_cue_ir0;
     use legaia_engine_scene::field_env::resolve_env_draws;
     use legaia_render_kernels::field_light::mul_matrix0;
     use legaia_scene_formats::field_objects::parse_walk_decorations;
-    differential!(prot(900, PASS));
     let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
         return;
     };
-    cpu.mem
-        .load(SLOT_B_BASE, &disc.read_entry(900).expect("PROT 0900"));
+    let (entry, pass) = if overworld {
+        (901, OVERWORLD_SWEEP)
+    } else {
+        (900, PASS)
+    };
+    cpu.mem.load(
+        SLOT_B_BASE,
+        &disc.read_entry(entry).expect("slot-B overlay"),
+    );
     cpu.mem.wr32(0x8007_B81C, 0x8007_0A2C);
     cpu.mem.wr32(0x8007_B7F8, 0x8007_122C);
     cpu.mem.wr32(MAP_PTR, MAP);
@@ -697,14 +721,22 @@ fn the_decoration_cells_draw_as_the_pass_prepares_them() {
             draws.borrow_mut().push(d);
         });
     }
-    for va in [GROUND, GROUND_ALT] {
-        cpu.hook(va, |_, _| {});
+    if overworld {
+        cpu.hook(OVERWORLD_SKY, |_, _| {});
+        cpu.hook(0x8005_FB84, |r, _| r.r[psx_retail_exec::V0] = 0);
+        cpu.hook(OVERWORLD_GROUND, |_, _| {});
+    } else {
+        for va in [GROUND, GROUND_ALT] {
+            cpu.hook(va, |_, _| {});
+        }
     }
-    let mut rng = Rng(0x4345_4C4C);
+    let mut rng = Rng(0x4345_4C4C ^ u64::from(overworld));
     // tilted, camera-facing, lit, cued, far-corner, negative mean, lit and
     // tilted (where the hosts' light order differs)
     let mut reached = [0usize; 7];
     let mut light_order_differs = 0usize;
+    // the overworld cue: none, part way, clamped
+    let mut cue_reached = [0usize; 3];
     for round in 0..600 {
         let mut map = vec![0u8; 0x10000];
         for b in map.iter_mut() {
@@ -751,8 +783,11 @@ fn the_decoration_cells_draw_as_the_pass_prepares_them() {
             cpu.mem.wr16(CAMERA_ANGLES + 2 * k as u32, *a);
         }
         for k in 0..3 {
+            // The overworld's eye sits far enough back for the decoration
+            // cue to run from none to its clamp.
+            let reach = if overworld && k == 2 { 0x14000 } else { 0x4000 };
             cpu.mem
-                .wr32(EYE + 4 * k, (rng.below(0x4000) as i32 - 0x2000) as u32);
+                .wr32(EYE + 4 * k, (rng.below(reach) as i32 - 0x2000) as u32);
         }
         let light = legaia_render_kernels::field_light::euler_rot(std::array::from_fn(|_| {
             rng.below(0x1000) as i16
@@ -803,7 +838,7 @@ fn the_decoration_cells_draw_as_the_pass_prepares_them() {
         }
         cpu.mem.wr32(ALT_EMITTER, 0);
         draws.borrow_mut().clear();
-        assert_eq!(cpu.call(PASS, &[]), Stop::Returned, "round {round}");
+        assert_eq!(cpu.call(pass, &[]), Stop::Returned, "round {round}");
 
         // The port's decoration list over the same map.
         let env: Vec<usize> = (0..0x10000).collect();
@@ -888,9 +923,17 @@ fn the_decoration_cells_draw_as_the_pass_prepares_them() {
                 reached[2] += 1;
             }
             let cued = d.cull_radius != 0;
-            let want = word | u32::from(cued) << 30 | u32::from(d.far_corner_order) << 28;
+            let (base_word, level) = if overworld {
+                (0x00D0_D0D0, decoration_cue_ir0(i64::from(got.tr[2])) as u32)
+            } else {
+                (word, 0)
+            };
+            let want = base_word | u32::from(cued) << 30 | u32::from(d.far_corner_order) << 28;
             assert_eq!(got.args[1], want, "{ctx}: colour word");
-            assert_eq!(got.args[2], 0, "{ctx}: level");
+            assert_eq!(got.args[2], level, "{ctx}: level");
+            if overworld {
+                cue_reached[usize::from(level > 0) + usize::from(level == 0x1000)] += 1;
+            }
             reached[0] += usize::from(rec.iter().any(|&a| a != 0));
             reached[3] += usize::from(cued);
             reached[4] += usize::from(d.far_corner_order);
@@ -901,6 +944,10 @@ fn the_decoration_cells_draw_as_the_pass_prepares_them() {
         "arms {reached:?}; the hosts' light order differs on {light_order_differs} lit tilted cells"
     );
     assert!(reached.iter().all(|&n| n > 50), "arms {reached:?}");
+    assert!(
+        !overworld || cue_reached.iter().all(|&n| n > 50),
+        "cue {cue_reached:?}"
+    );
 }
 
 /// The record `+0x02` Y offset of the cell's record, to tell the corner mean's
