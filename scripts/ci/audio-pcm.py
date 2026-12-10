@@ -51,6 +51,10 @@ Two channels per state:
            and each battle ring cue keys
            a frame step after its push, where retail's drain keys it.
            Harness-only: `cast` stays the engine's own clock
+    piece_<channel>_*  each cast channel refitted half a second at a time within four
+           vsyncs of its one offset: the windows' correlation at that offset and
+           at their own shift, and the mean shift in vsyncs. Report-only, never a
+           drop (`docs/subsystems/audio.md`, "The piecewise cast fit")
 
     mix    what the player hears: the engine's whole mix, both buses, from a state
            that plays on with no input into something that changes the sound (a

@@ -4589,6 +4589,35 @@ grid happens to sample: `battle_melee_hit_spark`'s `cast_core` read `0.984`, `0.
 engine's recording started a sample earlier or later, where the full search reads `0.997` on each and
 its offset follows the shift sample for sample. Harness-only.
 
+<a id="the-piecewise-cast-fit"></a>
+**The piecewise cast fit.** One offset holds a cast whose keys keep one shift against retail's. A cast
+whose keys drift partway through fits that offset to its louder stretch, and a cue a vsync off its
+retail copy does not correlate, so the row reads how much of the cast sits at one shift, not how far
+the rest is off. It also reads the mix: where the score or the resumed SPU's held voices carry most of
+a window's energy, the cue can sit anywhere. On the Rage string `cast_core_corr` reads `.9922` while
+its cue windows, taken alone at that offset, read `.067`.
+
+`pcm_retail::piece_cast_score` refits each half second whose cast is not silent within four vsyncs of
+the chosen offset (a CD-seek wait's voice on its own offset, the track as the mix re-rendered it), on
+what the track leaves of the recording, and reports three readings beside each cast channel:
+`piece_<channel>_at_offset` (the windows' median correlation at the cast's offset),
+`piece_<channel>_corr` (at each window's own shift) and `piece_<channel>_shift` (the mean distance
+of that shift from the offset, in vsyncs). `audio-pcm.py` prints them under `--check` and never
+counts one a drop, as it does `place_` rows. The `cast` channel's windows keep the score's residue
+and read noisier than `cast_core`'s, and a sustained tone's correlation repeats every period, so its
+shift can land on another lobe (Megaton Press's `cast_core` reads `3.14` vsyncs at `.026` and `.9995`
+on its own row).
+
+| State, `cast_core` | `at_offset` | `corr` | `shift` |
+|---|---:|---:|---:|
+| `evil_medallion_rage_battle` | `.0671` | `.9922` | `1.45` |
+| the same, [console twin](battle-stage-camera.md#the-console-twin) | `.0357` | `.9931` | `.80` |
+| `player_steal_skeleton_pre` | `.0219` | `.9036` | `1.61` |
+| `cort_mystic_circle_mid_cast` | `.9674` | `.9770` | `.47` |
+
+The summons whose voice follows a CD-seek wait read `.98` to `.9998` at their offset, a shift of
+`.3` or under. Harness-only. Grade `capture`.
+
 <a id="a-landings-reaction-cue-keys-a-frame-early"></a>
 **A landing's cue and its reaction's cue ring a frame apart.** Under a homing cast the landing pass rings the
 record's cue (`0x49..0x4B`) and lands the hit, and the victim's reaction clip sounds its own cue track

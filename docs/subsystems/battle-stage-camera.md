@@ -3747,6 +3747,17 @@ for the whole cast, falls `.8493` to `.4558` (`cast_core_corr` `.9922` to `.9904
 `audio-pcm.py` row moves, and PCSX-Redux's timing does not read the toggle, so it stays opt-in.
 Grade `capture`.
 
+Where the fitted price's excess sits, on a no-ghost frame of the string's `0x1F` (the port's census,
+both pricings; the grid against `FUN_801D02C0`'s own `189812` cycles in the interpreter): the ground
+grid's `74 + .29` a cell reads `108.8` hblanks over `120` cells where the walk costs `88`, the primitive
+units `432.6` against the leaves' paths `414.5`, and the object units `52.6` against `69.8` of dispatch
+calls, body draws and decodes, `+17` in all. These are the fit's allocation, not a missing routine: on
+PCSX-Redux's clock the fitted total reads the ring, whose interrupt level on this fight the grounded
+table leaves out, so the PCSX-Redux films keep the fitted line ([priced unit by unit](#priced-unit-by-unit)).
+The cues' one-vsync-early stretch from the `0x1F` strike on is the frame step's: on Mednafen's own steps
+(`cast_steps`) it keys on retail's vsync, while the `0x1E` strike's cues stay two vsyncs late on either
+clock. Grade `capture`.
+
 <a id="the-cd-stop-watch"></a>
 
 **The CD stop watch.** The clip player `FUN_8003D53C` hands the drive to the sequencer
