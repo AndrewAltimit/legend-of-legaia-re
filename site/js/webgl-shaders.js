@@ -1227,6 +1227,11 @@ uniform int u_occl_allow;
 /* PSX rasterisation word, shared with the vertex stage (see there):
  * xy = framebuffer size, w = 15-bit dither on. */
 uniform vec4 u_psx;
+/* The frame's dither cut (setDitherCut; engine-render's set_dither_cut): a
+ * draw-mode packet that lowered the dither bit part of the way down a battle
+ * frame's table, as the link w of the entry past it. A primitive linked
+ * nearer (v_depth_w, its link) is written undithered; 0 = none. */
+uniform float u_dither_cut_w;
 /* The scene pass drawn upside down (see the vertex stage). */
 uniform int u_flip_y;
 
@@ -1350,6 +1355,11 @@ uniform int u_log_depth_on;
 ${LOG_DEPTH_GLSL}
 /* Whole-draw far bucket (0 = off, the GL default): see main(). */
 uniform int u_far_slice;
+/* Whether the frame's dither cut (u_dither_cut_w) leaves this fragment
+ * undithered: its draw links at its primitive (v_depth_w) nearer than the
+ * cut. The far-bucket draw (the battle ground grid) links in the farthest
+ * entry and keeps the frame's dither, as on the native window. */
+bool dither_cut() { return u_dither_cut_w > 0.0 && u_far_slice == 0 && v_depth_w < u_dither_cut_w; }
 
 /* The fragment's pixel in the native renderer's frame (origin top-left):
  * gl_FragCoord counts from the bottom, wgpu's position builtin from the
@@ -2096,7 +2106,7 @@ void main() {
                           (tsb & 0x2000u) != 0u);
     vec3 flat_lit = apply_distance_fog(flat_base);
     if (flat_palette) {
-      emit(vec4(semi_out(psx_write5(flat_lit * u_palette.rgb, fill_dithers)), 1.0));
+      emit(vec4(semi_out(psx_write5(flat_lit * u_palette.rgb, fill_dithers && !dither_cut())), 1.0));
       return;
     }
     if (v_cued == 0) flat_lit = grade_near(flat_lit);
@@ -2112,7 +2122,7 @@ void main() {
       vec3 inner = floor((f - c) * 16.0 * w / 4096.0);
       flat_cued = clamp(floor((c * 16.0 + inner) / 16.0) / 255.0, 0.0, 1.0);
     }
-    emit(vec4(semi_out(psx_write5(flat_cued, fill_dithers)), 1.0));
+    emit(vec4(semi_out(psx_write5(flat_cued, fill_dithers && !dither_cut())), 1.0));
     return;
   }
 
@@ -2277,7 +2287,7 @@ void main() {
    * the opaque pass and ahead of the blend equation alike. Off it the blend
    * pass keeps its truncated foreground. */
   if (u_psx.z >= 0.5) {
-    emit(vec4(u_semi_pass == 1 ? semi_out(psx_write5(lit, true)) : psx_write5(lit, true), 1.0));
+    emit(vec4(u_semi_pass == 1 ? semi_out(psx_write5(lit, !dither_cut())) : psx_write5(lit, !dither_cut()), 1.0));
     return;
   }
   emit(vec4(u_semi_pass == 1 ? semi_out(psx_blend_foreground(lit)) : lit, 1.0));

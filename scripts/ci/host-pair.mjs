@@ -105,6 +105,9 @@ export const SCENES = {
   /* Doomsday (PROT 0965): arm 0x0A's planet is an opaque disc and an additive one on one
    * ordering-table entry, which only the link order inside the entry draws as retail does. */
   cast_doomsday: { scene: 'map01', ticks: 2000, every: 40, battle: 30, monsterCast: [3, 0xB6], taps: [[450, 'Cross']] },
+  /* Cross Beam (PROT 0948): the beam builder's draw-mode packet at entry 0x400 leaves the
+   * scene nearer than it undithered (World::battle_dither_cut), the mesh passes' cut. */
+  cast_cross_beam: { scene: 'map01', ticks: 2000, every: 40, battle: 30, monsterCast: [3, 0x58], taps: [[450, 'Cross']] },
   cast_thunder: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x77, 9] },
   /* The player Seru casts whose creature, trail ring and packets each stage their own arms:
    * Theeder (0x82), Viguro (0x87), Nova (0x8B), Mushura (0x8D), Barra (0x8F), Kemaro (0x90),

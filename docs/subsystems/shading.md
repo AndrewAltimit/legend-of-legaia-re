@@ -389,8 +389,11 @@ on a frame: PROT 0948's beam builder (Cross Beam's arm 3, entries `2` and
 the port draws on the frame's word. The desktop renderer drops the dither of a
 mesh primitive whose link depth is nearer than the cut and of a screen quad at
 or nearer than its entry (`Renderer::set_dither_cut`, the kernel's `DitherCut`);
-the browser host marks its screen quads the same way and does not yet cut its
-meshes. The three Cross Beam films read `.993` where they read `.945` to `.969`
+the browser host marks its screen quads the same way and passes its mesh pass the
+cut as a link `w` (`play_dither_cut_w`, `setDitherCut`), which a primitive
+linked nearer than it compares its own link with; the far-bucket ground grid
+keeps the frame's word on both. On a Cross Beam frame the two hosts' pictures
+are then the same pixel for pixel (`host-pair.mjs --scene cast_cross_beam`). The three Cross Beam films read `.993` where they read `.945` to `.969`
 with the bit up through the table.
 
 Every other caller of `SetDrawMode` (`FUN_80059010`) a battle can reach, by its

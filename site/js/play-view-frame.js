@@ -1613,6 +1613,10 @@
       if (this.renderer.setDrawDither && typeof rt.play_draw_dither === 'function') {
         this.renderer.setDrawDither(rt.play_draw_dither());
       }
+      /* A draw-mode packet part of the way down a battle frame's table. */
+      if (this.renderer.setDitherCut && typeof rt.play_dither_cut_w === 'function') {
+        this.renderer.setDitherCut(rt.play_dither_cut_w());
+      }
       if (this.renderer.setDynamicLighting) this.renderer.setDynamicLighting(!!this.dynLighting);
       if (this.renderer.setDynShadows) this.renderer.setDynShadows(this.dynShadows !== false);
       /* Log-of-w depth on every branch's perspective frames (webgl-shaders.js
