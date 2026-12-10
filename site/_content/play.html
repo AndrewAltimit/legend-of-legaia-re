@@ -3100,6 +3100,20 @@ div.play-vis-head { cursor: default; }
      * up to thirty. A press is held until a tick runs to take it. */
     let titleLast = 0;
     let titleEdge = 0;
+    /* The front end's quiet window (`play_input_quiet_ms`, the native
+     * window's `QUIET_INPUT`): for a second after the title starts off a
+     * disc load, and after NEW GAME opens the rules screen, every press is
+     * dropped - keys, controllers, the rules screen's taps - so a player
+     * mashing Start through the boot does not begin a run on a rules screen
+     * they never saw. A party wipe's title has nothing to mash through, and
+     * an automated browser's presses are its script (`?input-quiet` arms it
+     * there for a check). */
+    const quietMs = (() => {
+      if (navigator.webdriver && !new URLSearchParams(location.search).has('input-quiet')) return 0;
+      try { return typeof runtime.play_input_quiet_ms === 'function' ? runtime.play_input_quiet_ms() : 1000; }
+      catch (e) { return 1000; }
+    })();
+    let quietUntil = afterWipe ? 0 : performance.now() + quietMs;
     const titleTicks = () => {
       const now = performance.now();
       const dt = titleLast ? now - titleLast : 0;
@@ -3112,6 +3126,13 @@ div.play-vis-head { cursor: default; }
       bootTitleRAF = requestAnimationFrame(frame);
       /* A gamepad's press edges reach the title card the way a key's do. */
       if (window.legaiaPollGamepad) window.legaiaPollGamepad(titleHeld, pulse);
+      if (quietUntil && performance.now() < quietUntil) {
+        /* A key or button still held when the window ends stays out until
+         * it is let go and pressed again, as natively. */
+        pulse.clear();
+        titleHeld.clear();
+        rulesTaps.length = 0;
+      } else quietUntil = 0;
       titleEdge |= padMaskOf(pulse);
       pulse.clear();
       const ticks = titleTicks();
@@ -3375,6 +3396,7 @@ div.play-vis-head { cursor: default; }
         catch (e) { opened = false; }
         if (opened) {
           handoff = 'rules';
+          quietUntil = performance.now() + quietMs;
           statusEl.textContent = 'New Game rules. Q/E switch tabs, Up/Down picks a row, Left/Right changes it, Z confirms, V resets the tab, Enter begins, X returns to the title. Z on the seed opens its editor, where the keyboard types. On a touch screen, tap a tab or a row, tap left or right of a value to change it, and use Begin and Back.';
           return;
         }
