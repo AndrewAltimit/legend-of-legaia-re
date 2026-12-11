@@ -366,7 +366,12 @@ fn pin_landed_words(
     divisor: Option<i32>,
 ) {
     // Without the arm's divisor the arcs' range would leave the pins open.
-    let Some(dv) = divisor else { return };
+    let Some(dv) = divisor else {
+        if std::env::var_os("LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT").is_none() {
+            stand_open_words_on_endpoint(pose, word, chain, oldest);
+        }
+        return;
+    };
     if chain.iter().any(|c| !(c.2.0..=c.2.1).contains(&dv)) {
         return;
     }
@@ -379,6 +384,44 @@ fn pin_landed_words(
     if pinned.iter().all(|p| p.1.is_some()) {
         for (k, w) in pinned {
             pose[k] = w;
+        }
+    }
+}
+
+/// Every eye or focus word `pose` leaves open stood on the endpoint of the
+/// task that walked the displayed pass, where the chained tasks' arms admit
+/// it: all of them or none. Without the arm's divisor the arms bound such a
+/// word to a range rather than a value (`chitei2_kemaro_v2_pre_lava_breath`'s
+/// focus x: `-296..=-293` under case 8's tasks walking `-1` toward `-296`,
+/// `-297`, `-299`), and the frame on screen stands on the displayed task's
+/// endpoint: a word whose increment is a small gap's share lands inside the
+/// pass the task walks. Over the battle stills this names eleven frames
+/// (`image` `.6814` to `.9997` there, `battle_kor_gaza_166_strike` `.7522` to
+/// `.9979`) and moves no other. `LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT` turns
+/// it off.
+fn stand_open_words_on_endpoint(
+    pose: &mut [Option<i32>; 9],
+    word: &impl Fn(u32) -> i32,
+    chain: &[(Task, i32, (i32, i32))],
+    oldest: &Task,
+) {
+    if chain.is_empty() {
+        return;
+    }
+    let open: Vec<usize> = (3..9).filter(|&k| pose[k].is_none()).collect();
+    let fits = |k: usize, x: i32| {
+        let mut v = x;
+        for (task, t, d) in chain.iter().rev() {
+            if !arms(task.inc[k], task.end[k], v, *d) {
+                return false;
+            }
+            v = walks(task.inc[k], task.end[k], v, *t);
+        }
+        v == word(EYE_WORDS[k - 3])
+    };
+    if open.iter().all(|&k| fits(k, oldest.end[k])) {
+        for k in open {
+            pose[k] = Some(oldest.end[k]);
         }
     }
 }
@@ -631,6 +674,26 @@ mod tests {
             (task(-8, 2764), 4, (0xC, 0xC)),
         ];
         assert_eq!(pinned_word(5, 2816, &chain, &task(-17, 2713)), Some(2849));
+    }
+
+    /// An open word stands on the displayed task's endpoint where the newer
+    /// tasks' arms admit it (`chitei2_kemaro_v2_pre_lava_breath`'s focus x,
+    /// laid on TR z here), and stays open where they do not.
+    #[test]
+    fn an_open_word_stands_on_the_displayed_tasks_endpoint() {
+        let chain = [
+            (task(-1, -299), 3, (11, i32::MAX)),
+            (task(-1, -297), 3, (11, i32::MAX)),
+        ];
+        let word = |_va: u32| -299;
+        let mut pose = [Some(0); 9];
+        pose[5] = None;
+        stand_open_words_on_endpoint(&mut pose, &word, &chain, &task(-1, -296));
+        assert_eq!(pose[5], Some(-296));
+        let mut pose = [Some(0); 9];
+        pose[5] = None;
+        stand_open_words_on_endpoint(&mut pose, &word, &chain, &task(-1, -280));
+        assert_eq!(pose[5], None, "-280 is past the newer arm's reach");
     }
 
     /// A word the tasks walk at `-1` and `0` stays open.

@@ -5762,8 +5762,27 @@ endpoints is neither pass's. `battle_jou_nova_v3_scythe_wind_mid_cast`'s TR z
 (tasks `-1`, `-8`, `-17` toward `2816`, `2764`, `2713`) pins at `2849`, but its
 focus words (`-1`, `-1`, `0`) stay open, `1..=4` off their endpoints, and TR z
 pinned beside the focus left on its endpoint reads `.650` against the endpoints'
-`.732`; so that still keeps every word on its endpoint. Open words keep the
-walk back's value.
+`.732`; so that still keeps every word on its endpoint.
+
+Where no arm's divisor is known, the arms still bound an open word to a range,
+and the frame stands on the endpoint of the task that walked the displayed
+pass wherever that range admits it (all the open words or none;
+`walker_tasks::stand_open_words_on_endpoint`). A word whose increment is a
+small gap's share lands inside the pass that task walks.
+`chitei2_kemaro_v2_pre_lava_breath`'s focus x, walked `-1` toward `-296`,
+`-297` and `-299` by case 8's tasks, is admitted on `-296..=-293` and stands
+on `-296` (`image` `.681` to `1.000`). Over the battle stills it names eleven
+frames and moves no other: `battle_kor_gaza_166_strike` `.752` to `.998`,
+`battle_jou_puera_v3_strike` `.838` to `.997`, `battle_melee_hit_spark` `.767`
+to `.921`, `balden_orb_v2_pre_jewel_beam` `.894` to `1.000`,
+`deene_ironman_pre_jagged_earth` `.899` to `1.000`,
+`rim_elm_gimard_seru_capture_after` `.922` to `1.000`,
+`battle_jou_vera_v3_strike`, `taiku_thermo_pre_void_accessories`,
+`battle_jou_gala_finisher_hold_retail` and
+`battle_garmel_songi_hyper_wave_mid_cast` each by `.05` to `.08`. Grade
+`capture`: the RAM bounds the word, the stills pick the endpoint.
+`LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT` turns it off. Open words the arms do
+not admit there keep the walk back's value.
 
 The chain lands on every value a sweep or a film pinned:
 `battle_kor_shade_strike` yaw `2548` (the walk back read `2539`, a sweep
