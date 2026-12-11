@@ -39,6 +39,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 VCOUNT = 0x7A894  # libetc's VSync(-1) counter, main-RAM offset
+VSYNC_RETURN = 0x797D4  # 0x800797D4, the count the last VSync(n) returned on (0x8005FCA0)
 DRIVE_STATE = 0x7BC20  # _DAT_8007BC20
 CTX_PTR = 0x7BD24  # gp+0xA0C, the battle context pointer
 ACTOR_TABLE = 0x1C9370  # 0x801C9370, the battle actor pointers by seat
@@ -78,6 +79,7 @@ def var(b: bytes, name: str, after: int = 0) -> int | None:
 _last_ram = [None]
 _seat_rows: list[list] = []
 _end_rows: list[list] = []
+_returns: list[int] = []
 
 
 def seat_row(ram: bytes) -> list:
@@ -128,6 +130,7 @@ def row(path: Path) -> list | None:
     actor = struct.unpack_from("<I", ram, ACTOR_TABLE + 4 * seat)[0] & 0x1FFFFF
     anims = [seat] + [ram[actor + o] if actor else -1 for o in (0x1D9, 0x1DA, 0x1DC)] + [ram[ctx + 0x15]]
     _seat_rows.append(seat_row(ram))
+    _returns.append(struct.unpack_from("<I", ram, VSYNC_RETURN)[0])
     # `--end-out`: the results sequencer's words (`FUN_8004E568`) beside the
     # drive: the end signal, its cause / load-phase word, the phase halfword
     # `ctx[+0x6CE]`, the results hold, the side-band request `ctx[+0x26B]`.
@@ -154,7 +157,21 @@ def cost_cols(ram: bytes) -> list:
 ACTION_BANDS = (0x35, 0x36, 0x70)  # the module bands, where a step track keys the phase
 
 
-def step_track(rows: list[list]) -> str:
+def overruns(starts: list[int], returns: list[int], steps: list[int]) -> list[int]:
+    """Vsyncs each frame ran past its step, timed off `VSync(n)`'s return
+    word (`FUN_8005FB84` stores the count it returned on at `0x8005FCA0`):
+    a frame opens on the vsync the word changes to and lasts to the next
+    change. `starts` is each track line's frame's opening count, `None` for
+    a line no row saw."""
+    edges = sorted(set(returns))
+    out = []
+    for start, step in zip(starts, steps):
+        later = [e for e in edges if start is not None and e > start]
+        out.append(max(0, later[0] - start - max(step, 1)) if later else 0)
+    return out
+
+
+def step_track(rows: list[list], returns: list[int] | None = None) -> str:
     """`state phase step` per game frame, in order: the state on the frame's
     first row (the state its pass opens on) and the step on its last, as
     `scripts/ci/cast-sequence.py`'s `retail_step_track` writes it. A row that
@@ -163,25 +180,35 @@ def step_track(rows: list[list]) -> str:
     emulator plays while it is being paused) have no row of their own and take
     the one before them's: left out, the track is that many passes short."""
     seen, frames = set(), []
-    for r in rows:
+    returns = returns if returns is not None else [None] * len(rows)
+    for r, ret in zip(rows, returns):
         vsync, frame = r[0], r[-12]
         if vsync in seen:
             continue
         seen.add(vsync)
         if frames and frames[-1][0] == frame:
             frames[-1][2] = r
+            frames[-1][3] = ret
         else:
             missed = range(frames[-1][0] + 1, frame) if frames else ()
-            frames.extend([m, frames[-1][2], frames[-1][2]] for m in missed)
-            frames.append([frame, r, r])
+            frames.extend([m, frames[-1][2], frames[-1][2], None] for m in missed)
+            frames.append([frame, r, r, ret])
+    # A line's frame is the one its last row stands in: the counter bumps at
+    # the head of `FUN_80016B6C`, after the frame's logic, so its last row is
+    # in the next real frame, ahead of that frame's own bump.
+    over = overruns([f[3] for f in frames], [x for x in returns if x is not None],
+                    [f[2][-13] for f in frames])
     out = []
-    for n, (_, first, last) in enumerate(frames):
+    for n, (_, first, last, _ret) in enumerate(frames):
         state, step = first[4], last[-13]
         phase = first[1] if state in ACTION_BANDS else 0
         # The frame's own time is the pacer's newest sample once the next
         # frame has opened: the drain that keys its cues runs where it ends.
         cost = f" {frames[n + 1][1][-1]}" if n + 1 < len(frames) else ""
-        out.append(f"{state} {phase} {step}{cost}\n")
+        # A line ahead of frames no row saw spans those too: no reading.
+        seen_next = n + 1 < len(frames) and frames[n + 1][3] is not None
+        late = f" over={over[n]}" if over[n] and seen_next else ""
+        out.append(f"{state} {phase} {step}{cost}{late}\n")
     return "".join(out)
 
 
@@ -285,7 +312,7 @@ def main() -> int:
         Path(a.end_out).write_text("\n".join(",".join(str(v) for v in r) for r in [head, *_end_rows]) + "\n")
         print(f"{a.state}: end sequencer -> {a.end_out}")
     if a.steps_out:
-        Path(a.steps_out).write_text(step_track(rows[1:]))
+        Path(a.steps_out).write_text(step_track(rows[1:], _returns))
         print(f"{a.state}: frame steps -> {a.steps_out}")
     return 0
 

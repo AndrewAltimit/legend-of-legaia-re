@@ -338,6 +338,18 @@ Each table is priced twice: on DuckStation's costs (`gpu_*` + `dma_*`) and on me
 rules (`med_*`, the whole wait), which `--model mednafen` scores
 ([emulator timing](emulator-timing.md#the-gpu-model-against-these-rules)).
 
+With `--ram-out DIR` it keeps each vsync's main RAM and scratchpad, and
+[`vsync-step-track.py`](../../scripts/mednafen/vsync-step-track.py) writes a cast step track
+off them, each frame cut on the count `VSync` stores as it returns (`0x800797D4`) rather than
+on the frame counter's rows: the frame's step, its raw time and, where it ran past its step,
+`over=n` ([a frame's length](../subsystems/audio.md#a-frames-length-is-timed-off-vsyncs-return)).
+The images are Sony-derived and stay in a gitignored folder.
+
+```bash
+scripts/mednafen/frame-cost-film.py evil_medallion_rage_battle --frames 700 --out rage.csv --ram-out img
+scripts/mednafen/vsync-step-track.py img --out evil_medallion_rage_battle.steps
+```
+
 ### Byte-match a player battle file (`battle_data` block) against VRAM
 
 ```bash

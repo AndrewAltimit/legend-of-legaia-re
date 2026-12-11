@@ -228,7 +228,9 @@ A `--retail-steps` track counts from the cast's begin: a Seru recording opens on
 before it, whose Done band shares the keys `0x50` / `0x51`. A pass that outlasts its step under a
 side-band read is marked `late=n`, and the read's clock takes the vsyncs
 (`RetailStepTrack::late_vsyncs`). In the Seru set that is one pass of `0x9C` and one of `0x85`'s
-Done band.
+Done band. A frame the track marks `over=n` (the Mednafen tracks timed off `VSync`'s return,
+[`vsync-step-track.py`](../../scripts/mednafen/vsync-step-track.py)) runs its step and those
+vsyncs (`RetailStepTrack::last_over`).
 
 <a id="a-traced-recording-is-not-a-scoring-recording"></a>
 **A traced recording is not a scoring recording.** A breakpoint-core flag stops the

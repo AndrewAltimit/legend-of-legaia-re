@@ -5135,13 +5135,31 @@ own key-ons (`<label>.steps.cast.keys`, the same origin: the three opening `0x11
 vsyncs `29`, `41` and `53` on both sides), the `0x1E` strikes' `0x19` cues key within a vsync of
 retail's (`77` / `77.1`, `107` / `106.2`, `179` / `178.4`, `282` / `281.6`, `352` / `350.7`), and the
 landing pairs `0x4C` / `0x2CC` key `0.5` to `3.3` vsyncs early (`85` / `83.2`, `294` / `291.6`,
-`360` / `356.7`). The two latest follow frames that ran a vsync past their step: against the step
-track the recording's frames gain three vsyncs from the fourth strike to the fifth (`282` to
-`352`), which a track line (the step, its cost) does not carry, so the engine's frames there span
-their step and its later cues land the gained vsyncs sooner. The first strike's pair, `1.8` early
-with no gain ahead of it, is not read yet. Read off the rows, a frame's length is
-uncertain by one either side (the frame counter's bump straddles the row), so only the running
-gain is a measurement. Harness-only, as the track is.
+`360` / `356.7`). Read off the rows, a frame's length is uncertain by one either side (the frame
+counter `gp+0x480` bumps at the head of `FUN_80016B6C`, after the frame's logic, so its rows
+straddle two real frames). Harness-only, as the track is.
+
+<a id="a-frames-length-is-timed-off-vsyncs-return"></a>
+**A frame's length is timed off `VSync`'s return.** `VSync(n)` (`FUN_8005FB84`) stores the vsync
+count it returned on to `0x800797D4` (`0x8005FCA0`), so in a per-vsync RAM image a game frame opens
+on the vsync that word changes to and lasts to the next change, with no row's straddle. The pacer
+passes `VSync` the step the frame before stored (`lbu a0,0x7e(a0)` at `0x800171B0`, `0x1F800392`)
+and only then copies the new step over it (`0x800171D8`), so a frame whose work runs past that
+step's last blank runs on to the first blank after it: the first frame of a costlier run overruns.
+On the Rage string three frames do, each by one vsync and each the first of a step-`4` run whose
+work (`gp+0x3AC` `842`, `824`, `820` hblanks) ran past three vsyncs on step `3`: at vsyncs `78`,
+`283` and `353` from the state. They sit ahead of the first, fourth and fifth strikes' landing
+pairs, the three that key earliest (`1.8`, `2.4`, `3.3`, the running gain `1`, `2`, `3`).
+`scripts/mednafen/vsync-step-track.py` writes a step track off such a recording's images, the frame's
+raw time as its cost and each overrun as `over=n` (`drive-timeline.py --steps-out` writes the same
+word off its own rows), and a frame the track names runs its step and those vsyncs
+(`RetailStepTrack::last_over`). On the Rage track it writes, `cast_steps` reads `0.9918` (`0.7466`
+on the counter-keyed track) and `cast_core_steps` `0.9911` (`0.9769`); the overruns alone, added to
+the counter-keyed track, read `0.9111` and `0.9849`. No other track carries the word. On the engine's
+own clock the frame-span law already prices such a frame (`frame_clock::frame_span` on the step the
+frame before stored); what parts its strings from retail's is the step each art's census reads
+([below](#rages-frame-cost-parts-art-by-art)). Harness-only, as the track is. Grade `disassembly` +
+`capture`.
 
 <a id="what-the-drain-does-to-the-cast-rows"></a>
 **What the engine's own drain does to the cast rows.** With each batch keyed where its pass's priced work ends

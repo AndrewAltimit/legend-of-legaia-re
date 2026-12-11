@@ -1527,11 +1527,19 @@ impl World {
             .as_ref()
             .is_some_and(|t| t.armed())
         {
-            // A harness seat runs the recording's own steps whole: no overrun.
+            // A harness seat runs the recording's own steps whole, and the
+            // vsyncs the recording's frame ran past its step where the track
+            // names them (`over=n`, timed off the `VSync` return word): the
+            // frame this pass opened is the one the track handed out last.
             self.battle.pending_frame_step = None;
+            let over = self
+                .battle
+                .retail_step_track
+                .as_ref()
+                .map_or(0, |t| t.last_over());
             self.battle
                 .frame_clock
-                .retime_span(self.clock.display_frames, 0);
+                .retime_span(self.clock.display_frames, over);
             self.apply_retail_step_track();
             self.battle.shadow_price_due = true;
             return;
