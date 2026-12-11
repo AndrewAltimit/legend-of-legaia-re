@@ -690,11 +690,22 @@ Texture modes:
 | `0` | The ribbon's fixed 2x2 patch (page `0x001F`, CLUT `0x7F84`, UVs `(0..2, 0xF0..0xF2)`) |
 | `1` / `4` | Each column's quad subdivided four ways along the radius, `src`'s rectangle mapped polar |
 | `2` / `3` | Same subdivision, the rectangle as-is or turned |
+| `5..0xFF` | Same subdivision, no UV arm: each column's first packet keeps the UV words the block already held |
 
 Modes `1..4` interpolate both the UVs and the corner colours across the four
 sub-quads. A tpage word carrying `0x4000` selects one of the two 15-bit
 display pages (`0x100` / `0x110`, picked by the halfword at `0x8007B74C`): the
 frame itself as the texture.
+
+A texture mode of `5` or more takes neither UV arm of the switch (`bne` at
+`0x80028E00`) and goes straight to the copy at `0x800290E8`, which spreads
+each column's first-packet UV words over its four packets. Retail never
+clears the scratch block, so those words are whatever the previous build
+there left: the output depends on the block's history. The port carries the
+dispatcher's block across builds and frames (`DefaultArmScratch`,
+`World::commit_default_arm_scratch`) for the default arm's own builds; the
+other writers of that block (the ribbon emitter, the battle intro, the tile
+shatter) are not folded in.
 
 | Shape | Geometry |
 |---|---|
