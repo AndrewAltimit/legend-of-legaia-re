@@ -308,7 +308,7 @@ applies.
 | Graphics | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |
 | Graphics | Texture filter: Nearest, Bilinear, xBR (`--texture-filter`) | `legaia-options.toml` | - | Nearest |
 | Graphics | Temporal AA: off, TAA or DLSS (`--temporal-aa`) | `legaia-options.toml` | `Insert` | off |
-| Graphics | Upscale quality: Native (DLAA), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
+| Graphics | Upscale quality: Native (read Native (DLAA) on a DLSS build), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
 | Graphics | Anti-aliasing (off, FXAA, SMAA; `--spatial-aa`) | `legaia-options.toml` | - | off |
 | Graphics | Sharpening (0-100%; `--sharpen`) | `legaia-options.toml` | - | off |
 | Graphics | Colour grade (off, vivid, warm, cool, CRT gamma; `--color-grade`) | `legaia-options.toml` | - | off |

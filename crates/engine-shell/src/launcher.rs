@@ -2767,7 +2767,16 @@ impl OptionRow {
             Self::Bloom => on_off(opts.bloom),
             Self::AmbientOcclusion => on_off(opts.ssao),
             Self::TemporalAa => temporal_aa_label(opts.temporal_aa),
-            Self::TemporalAaQuality => opts.temporal_aa_quality.display().to_string(),
+            // DLAA is DLSS's name for its native-resolution mode: a build
+            // without DLSS anti-aliases natively with its own temporal AA.
+            Self::TemporalAaQuality => match opts.temporal_aa_quality {
+                legaia_engine_camera::temporal_aa::UpscaleQuality::Native
+                    if !cfg!(feature = "dlss") =>
+                {
+                    "Native".to_string()
+                }
+                q => q.display().to_string(),
+            },
             Self::SpatialAa => opts.spatial_aa.title().to_string(),
             Self::Sharpen => {
                 if opts.sharpen == 0 {
