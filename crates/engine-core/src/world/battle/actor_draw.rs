@@ -663,6 +663,20 @@ impl World {
         }
     }
 
+    /// Stand seat `slot` in the bystander dim arm (`+0x21C == 1`) with the
+    /// blend and colour lanes a capture's displayed frame drew
+    /// (`LEGAIA_SEAT_DIM_LANES`): how far the dim had eased is time since
+    /// the commit that raised it, which a replay does not keep.
+    pub fn seat_battle_dim(&mut self, slot: u8, blend: u32, lanes: u32) {
+        let Some(idx) = self.retail_table_actor(usize::from(slot)) else {
+            return;
+        };
+        let b = &mut self.actors[idx].battle;
+        b.render_flag = legaia_engine_battle_vm::battle_formulas::STATE_DIM;
+        b.render_blend = blend;
+        b.render_color = lanes;
+    }
+
     /// Whether the tint pass leaves actor `actor_idx`'s node colour word `+0x74`
     /// at zero in its low 24 bits: the hide, or a defeat fade (`+0x21C = 2`)
     /// that has drained `+0x04` to nothing, since `FUN_8004A908` packs the

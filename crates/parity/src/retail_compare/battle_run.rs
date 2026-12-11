@@ -1355,6 +1355,16 @@ pub(super) fn battle_image(
     if !blends.is_empty() {
         env.push(("LEGAIA_SEAT_TINT_BLENDS", blends.join(",")));
     }
+    // A bystander dim still easing: the lanes the displayed frame drew
+    // (`displayed_dim_lanes`).
+    if std::env::var_os("LEGAIA_DIAG_S4_NO_DIM_LANES").is_none() && !battle.dim_lanes.is_empty() {
+        let dims: Vec<String> = battle
+            .dim_lanes
+            .iter()
+            .map(|(s, b, l)| format!("{s}:{b}:{l}"))
+            .collect();
+        env.push(("LEGAIA_SEAT_DIM_LANES", dims.join(",")));
+    }
     // Glides still in flight: each seated on the elapsed the displayed
     // frame shows (`HudGlideSeat`).
     if !battle.hud_glides.is_empty() && !displayed_menu {

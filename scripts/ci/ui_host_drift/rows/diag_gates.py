@@ -251,6 +251,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "retail-compare A/B: a walker word the live task landed keeps the walk back's value instead of the middle of its admitted run; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_S4_NO_DIM_LANES",
+        "additive": False,
+        "note": "retail-compare A/B: the image child seats no bystander dim lanes from the capture; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_S4_NO_RING_STALE",
         "additive": False,
         "note": "retail-compare A/B: a body saved inside its own anim tick reads the cursor ring's displayed slot instead of the slot nearer; draws nothing",

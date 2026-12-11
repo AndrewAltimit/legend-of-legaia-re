@@ -546,6 +546,11 @@ pub struct ScreenshotConfig {
     /// (`World::seat_battle_tint_blend`). Time since the flash, which a
     /// replay does not keep. Set by the retail-compare image channel.
     pub seat_tint_blends: Vec<(u8, u32, Option<u32>)>,
+    /// `LEGAIA_SEAT_DIM_LANES=slot:blend:lanes,...`: a seat in the bystander
+    /// dim arm (`+0x21C == 1`) with the blend and colour lanes the capture's
+    /// displayed frame drew (`World::seat_battle_dim`). Set by the
+    /// retail-compare image channel.
+    pub seat_dim_lanes: Vec<(u8, u32, u32)>,
     /// `LEGAIA_SEAT_COMBO_CLOSE=hits:total`: the combo cluster's values
     /// while its anchor glides back out (the glide itself rides
     /// `LEGAIA_SEAT_HUD_GLIDES`, target `(328, 168)`). Set by the
@@ -1731,6 +1736,20 @@ impl ScreenshotConfig {
                                 f.next()?.parse().ok()?,
                                 f.next()?.parse().ok()?,
                                 f.next().and_then(|l| l.parse().ok()),
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            seat_dim_lanes: std::env::var("LEGAIA_SEAT_DIM_LANES")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let mut f = e.split(':').map(str::trim);
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
                             ))
                         })
                         .collect()

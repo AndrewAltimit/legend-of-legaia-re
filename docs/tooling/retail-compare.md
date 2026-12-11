@@ -2182,6 +2182,21 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   retail draws far Vahn with the near-camera ghost's mode bits, which the
   engine's frame does not raise, and undimmed he stands out brighter than the
   dimmed body did. This is a harness seat.
+- **A bystander dim still easing.** A clip commit whose header byte `+0x87` is
+  set raises the dim arm (`+0x21C = 1`) on every live body but the actor and
+  its target (`FUN_8004E13C`), and `FUN_80050120`'s arm 1 eases the lanes
+  toward `0x20` a channel at scale `4` under weight `0x1000`: `32` lane units a
+  vsync. How long ago that commit ran is the replay's own timing, so a seat in
+  the arm takes its lanes walked back the display lag toward the neutral
+  `0x200` (`LEGAIA_SEAT_DIM_LANES=slot:blend:lanes`, `World::seat_battle_dim`,
+  `ram_read::displayed_dim_lanes`). A walk that reaches neutral puts the
+  commit inside the lag, where the frame may predate the dim, and seats
+  nothing. `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party
+  seats and its displayed table ghosts Vahn and Gala in a flat `0x4F`: seated
+  seven vsyncs back (`0x1A0`) it reads `exact` `.8850` to `.9917`,
+  `battle_cave01_theeder_thunderbolt_mid_cast` `.9649` to `.9999`,
+  `battle_dolk_drake_ghost_windhash_mid_cast` `.9909` to `.9993`, and no other
+  battle still moves. `LEGAIA_DIAG_S4_NO_DIM_LANES` turns it off.
 
 ### HUD glides the capture had landed
 

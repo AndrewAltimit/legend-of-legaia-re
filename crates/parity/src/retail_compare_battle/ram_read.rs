@@ -953,6 +953,50 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
     Some((blend as u16, Some(lanes)))
 }
 
+/// A seat's bystander dim as the displayed frame drew it: the blend `+0x0C`
+/// and the colour lanes `+0x04` walked back `lag` vsyncs, for a seat whose
+/// tint state machine sits in the dim arm (`+0x21C == 1`), else `None`.
+///
+/// A clip commit whose header byte `+0x87` is set raises the arm on every
+/// live body but the actor and its target (`FUN_8004E13C`), and
+/// `FUN_80050120`'s arm 1 eases the lanes toward `0x20` a channel (`0x80` in
+/// the ten-bit lanes) at scale `4` under weight `0x1000`: `32` lane units a
+/// vsync (`FUN_80050F30`, `8 * scale`). The RAM's lanes are the newest pass's;
+/// the frame on screen stood `32 * lag` units nearer the neutral `0x200` the
+/// dim set out from. A walk back that reaches neutral puts the commit inside
+/// the lag, where the displayed frame may predate the dim, so it seats
+/// nothing (`battle_jou_spoon_v3_hyper_heal_mid_cast`: `0x140` six vsyncs
+/// back reads `.8634` seated on neutral against `.9291` left alone).
+/// `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party seats
+/// (colour `0x30`); its displayed table ghosts Vahn and Gala in a flat
+/// `0x4F`, and seated seven vsyncs back (`0x1A0`) the still reads `.9917`
+/// against `.8850`.
+pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u16, u32)> {
+    const DIM_HOME: i32 = 0x80;
+    const NEUTRAL_LANE: i32 = 0x200;
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+    if !in_ram(p) || game_anchors::u8_at(ram, p + 0x21C) != 1 {
+        return None;
+    }
+    let blend = game_anchors::u32_at(ram, p + 0x0C);
+    let word = game_anchors::u32_at(ram, p + 0x04);
+    let walk = 32 * i32::from(lag);
+    let mut lanes = 0u32;
+    for i in 0..3 {
+        let lane = (word >> (10 * i) & 0x3FF) as i32;
+        let back = match lane.cmp(&DIM_HOME) {
+            std::cmp::Ordering::Greater if lane < NEUTRAL_LANE => lane + walk,
+            std::cmp::Ordering::Less => (lane - walk).max(0),
+            _ => lane,
+        };
+        if lane < NEUTRAL_LANE && back >= NEUTRAL_LANE {
+            return None;
+        }
+        lanes |= (back as u32) << (10 * i);
+    }
+    Some((blend.min(0xFFFF) as u16, lanes | (word & 0xC000_0000)))
+}
+
 /// Every after-image ghost the **displayed** frame drew, as the history
 /// ring holds it ([`legaia_engine_capture::ghost_ring`]).
 ///
@@ -1825,6 +1869,12 @@ impl RetailBattle {
             action_fx_parts_ram: ram_action_fx_parts(ram),
             party_tint_blends: (0..u32::from(party_count))
                 .map(|s| displayed_tint_blend(ram, s, display_lag_vsyncs(ram)))
+                .collect(),
+            dim_lanes: (0..7u32)
+                .filter_map(|s| {
+                    displayed_dim_lanes(ram, s, display_lag_vsyncs(ram))
+                        .map(|(b, l)| (s as u8, b, l))
+                })
                 .collect(),
             monsters: (0..u32::from(monster_count))
                 .map(|m| combatant(ram, 3 + m))

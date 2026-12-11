@@ -4266,6 +4266,29 @@ fn a_draining_flash_is_read_back_the_display_lag() {
     assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
 }
 
+/// A bystander dim comes out walked back toward neutral at `32` lane units
+/// a vsync (`battle_ropeway_orb_heal_mid_cast`'s `0xC0`, seven vsyncs back
+/// `0x1A0`), and not at all where the walk reaches neutral or the arm is
+/// another.
+#[test]
+fn a_bystander_dim_is_read_back_the_display_lag() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let base = 0x800E_C9E8;
+    put32(&mut ram, ACTOR_TABLE, base);
+    put8(&mut ram, base + 0x21C, 1);
+    put32(&mut ram, base + 0x0C, 0x1000);
+    put32(&mut ram, base + 0x04, 0xC0 | 0xC0 << 10 | 0xC0 << 20);
+    assert_eq!(
+        displayed_dim_lanes(&ram, 0, 7),
+        Some((0x1000, 0x1A0 | 0x1A0 << 10 | 0x1A0 << 20))
+    );
+    // `0x140` six vsyncs back is the neutral the dim set out from.
+    put32(&mut ram, base + 0x04, 0x140 | 0x140 << 10 | 0x140 << 20);
+    assert_eq!(displayed_dim_lanes(&ram, 0, 6), None);
+    put8(&mut ram, base + 0x21C, 0);
+    assert_eq!(displayed_dim_lanes(&ram, 0, 1), None);
+}
+
 /// The combo cluster's values come out only while its anchor glides back
 /// out to seat A with the cluster still drawn (`ctx[+0x271]`).
 #[test]
