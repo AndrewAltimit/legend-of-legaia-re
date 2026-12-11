@@ -1351,7 +1351,9 @@ Rebind keys with `config`:
 ```
 
 `KEY=BUTTON` uses friendly key names (`Z`, `Up`, `Enter`, `RShift`) and PSX
-pad button names (`Cross`, `Circle`, `Start`, `L1`).
+pad button names (`Cross`, `Circle`, `Start`, `L1`). A key name is read in any
+case, or as its browser code (`KeyZ`, `NumpadEnter`); a key the game cannot
+bind (`Tab`, `T`) is refused with the list of names that work.
 
 ## 7. Record and replay a session
 
