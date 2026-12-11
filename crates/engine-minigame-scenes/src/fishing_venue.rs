@@ -774,7 +774,7 @@ impl FishingVenue {
             .as_ref()
             .map(|s| {
                 let mut d = s.sprite_arm_draws();
-                d.extend(s.default_arm_draws_in(&|_| Default::default(), scratch));
+                d.extend(s.default_arm_draws_in(&|_| Default::default(), scratch, false));
                 d
             })
             .unwrap_or_default()
@@ -787,7 +787,7 @@ impl FishingVenue {
         scratch: &mut legaia_engine_effects::effect_default_arm::DefaultArmScratch,
     ) {
         if let Some(s) = &self.ripple_fx {
-            s.default_arm_build_walk(scratch);
+            s.default_arm_build_walk(scratch, false);
         }
     }
 }

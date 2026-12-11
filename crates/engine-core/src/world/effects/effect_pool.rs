@@ -256,6 +256,12 @@ impl World {
         true
     }
 
+    /// Whether the scene keyed `key` draws its `0x2000` nodes as ribbons
+    /// ([`Self::active_effect_ribbons`]; battle only).
+    fn scene_draws_ribbons(key: u32) -> bool {
+        key != crate::world::battle::FX_SCENE_MYSTIC && key != crate::world::battle::FX_SCENE_STAGE
+    }
+
     /// This frame's effect ribbons - every draw-kind-4 ribbon node (move-VM op
     /// `0x42`) in the live summon, move-FX and effect-script scenes, rebuilt
     /// from its state ([`legaia_engine_effects::summon::SummonScene::ribbon_draws`]). Both
@@ -582,7 +588,12 @@ impl World {
         for (key, scene) in self.battle_fx_scenes() {
             let from = out.len();
             out.extend(scene.sprite_arm_draws_with(&|id| self.shatter_row(id)));
-            out.extend(scene.default_arm_draws_in(&|id| self.shatter_row(id), &mut scratch));
+            out.extend(scene.default_arm_draws_in(
+                &|id| self.shatter_row(id),
+                &mut scratch,
+                self.mode == legaia_engine_mode::mode::SceneMode::Battle
+                    && Self::scene_draws_ribbons(key),
+            ));
             for d in &mut out[from..] {
                 d.node = d.node.map(|n| crate::world::battle::fx_node(key, n));
             }
@@ -606,12 +617,16 @@ impl World {
     /// of the block an earlier build left)
     pub fn commit_default_arm_scratch(&mut self) {
         let mut scratch = std::mem::take(&mut self.default_arm_scratch);
-        for (_, scene) in self.battle_fx_scenes() {
-            scene.default_arm_build_walk(&mut scratch);
+        for (key, scene) in self.battle_fx_scenes() {
+            scene.default_arm_build_walk(
+                &mut scratch,
+                self.mode == legaia_engine_mode::mode::SceneMode::Battle
+                    && Self::scene_draws_ribbons(key),
+            );
         }
         if self.field_pool_drawn() {
             for p in self.ambient.fx.iter().filter(|p| !p.finished) {
-                let _ = scratch.build_node(&p.state);
+                let _ = scratch.walk_node(&p.state, false);
             }
         }
         self.minigames.fishing_venue.ripple_build_walk(&mut scratch);

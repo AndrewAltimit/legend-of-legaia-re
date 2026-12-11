@@ -703,9 +703,14 @@ each column's first-packet UV words over its four packets. Retail never
 clears the scratch block, so those words are whatever the previous build
 there left: the output depends on the block's history. The port carries the
 dispatcher's block across builds and frames (`DefaultArmScratch`,
-`World::commit_default_arm_scratch`) for the default arm's own builds; the
-other writers of that block (the ribbon emitter, the battle intro, the tile
-shatter) are not folded in.
+`World::commit_default_arm_scratch`), with every draw-kind-4 builder the
+dispatcher's case 4 runs storing into it in list order: the sprite arm
+`FUN_8002A5A4` on `+0x9E & 0x4000`, the battle overlay's ribbon emitter
+`FUN_801CFA48` on `0x2000` (both when both are set), the default arm when
+neither is (`0x8001B0B8..0x8001B15C`). Not folded in: the field
+battle-intro styles that build into the same block (the spin-up ring, the
+tile shatter, the swirl), the field overlays' own code at `0x801CFA48`, and
+the scene streams that land in the buffer on a load.
 
 | Shape | Geometry |
 |---|---|

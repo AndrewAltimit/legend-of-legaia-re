@@ -2,9 +2,11 @@
 //! the one-quad model it builds out of a draw node's `+0x9C` block, over
 //! random blocks and every mode word, against `sprite_arm_quad`. The output
 //! is compared whole: the object header, the four vertices, the primitive
-//! group and its packet, and the zeroed tail, laid out from the port's quad.
+//! group and its packet, and the zeroed tail, laid out from the port's quad,
+//! and again as `sprite_arm_image` (the scratch block's carry) lays it out.
 
 use crate::common::{Rng, diff_offsets, scus_cpu};
+use legaia_engine_effects::effect_sprite_arm::sprite_arm_image_of;
 use legaia_engine_vm::move_vm::ActorState;
 use legaia_render_kernels::sprite_arm::{SpriteArmQuad, sprite_arm_quad};
 use psx_retail_exec::Stop;
@@ -116,6 +118,17 @@ fn the_sprite_arm_quad_matches_the_builder() {
             "round {round} mode {mode:#x}: {:?}",
             diff_offsets(&got, &want)
         );
+        // The scratch carry's image of the same stores.
+        let src = |o: usize| u32::from(u16::from_le_bytes([block[o], block[o + 1]]));
+        let img = sprite_arm_image_of(u32::from(mode), &src, OUT).expect("planes 0..=2");
+        assert!(img.bytes.len() <= OUT_LEN, "round {round}");
+        let mut laid = before.clone();
+        for (i, (b, w)) in img.bytes.iter().zip(&img.written).enumerate() {
+            if *w {
+                laid[i] = *b;
+            }
+        }
+        assert_eq!(laid, got, "round {round} mode {mode:#x}: sprite_arm_image");
         planes[usize::from(mode & 3)] += 1;
         flat += usize::from(!q.gouraud);
     }

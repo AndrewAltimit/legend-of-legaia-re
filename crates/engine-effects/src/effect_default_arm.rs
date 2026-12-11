@@ -992,14 +992,58 @@ fn bios_rand(seed: u32) -> impl FnMut() -> u32 {
     }
 }
 
-/// The dispatcher's scratch block `*(0x8007B85C) + 0x5DC00` as the default
-/// arm's builds leave it: every node's build runs over the bytes the one
-/// before it left, in the frame's walk order and on across frames, which a
-/// stale-UV texture mode (`mode >> 8 >= 5`, [`build_over`]) reads back.
+/// The bytes one of the scratch block's writers stores, from the block's
+/// start: `bytes[i]` where `written[i]`, the rest untouched.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScratchImage {
+    /// The stored bytes (zero where not written).
+    pub bytes: Vec<u8>,
+    /// `true` where the writer stores a byte.
+    pub written: Vec<bool>,
+}
+
+impl ScratchImage {
+    fn put(&mut self, off: u32, v: u8) {
+        let i = off as usize;
+        if self.bytes.len() <= i {
+            self.bytes.resize(i + 1, 0);
+            self.written.resize(i + 1, false);
+        }
+        self.bytes[i] = v;
+        self.written[i] = true;
+    }
+    /// `sb` at byte offset `off` from the block's start.
+    pub fn sb(&mut self, off: u32, v: u32) {
+        self.put(off, v as u8);
+    }
+    /// `sh` (little-endian).
+    pub fn sh(&mut self, off: u32, v: u32) {
+        self.put(off, v as u8);
+        self.put(off + 1, (v >> 8) as u8);
+    }
+    /// `sw` (little-endian).
+    pub fn sw(&mut self, off: u32, v: u32) {
+        self.sh(off, v);
+        self.sh(off + 2, v >> 16);
+    }
+}
+
+/// The dispatcher's scratch block `*(0x8007B85C) + 0x5DC00` as the frame's
+/// draw-kind-4 builders leave it: every node's builder runs over the bytes
+/// the one before it left, in the list walk's order and on across frames,
+/// and a stale-UV texture mode (`mode >> 8 >= 5`, [`build_over`]) reads them
+/// back. [`Self::walk_node`] runs one node's builders as the dispatcher's
+/// case 4 does (`0x8001B0B8..0x8001B15C`): the sprite arm
+/// ([`crate::effect_sprite_arm::sprite_arm_image`]) on `+0x9E & 0x4000`, the
+/// battle overlay's ribbon emitter
+/// ([`crate::effect_ribbon::ribbon_image`]) on `0x2000`, both when both are
+/// set, and the default arm only when neither is.
 ///
-/// The block starts zeroed. Only default-arm builds write it here: the
-/// ribbon emitter, the battle intro and the cutscene tile shatter build into
-/// the same block on retail and do not.
+/// The block starts zeroed. Not folded in: the battle-intro styles that
+/// build into the same block in the field (the spin-up ring, tile shatter
+/// and swirl), the field overlays' own code at `0x801CFA48` (the ribbon
+/// emitter is battle-overlay code), and the scene streams that land in the
+/// buffer on a load.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DefaultArmScratch {
     bytes: Vec<u8>,
@@ -1042,6 +1086,39 @@ impl DefaultArmScratch {
     /// Run a node's default-arm build over the block, as the dispatcher does
     /// for every node the list walk reaches (a node whose `+0x10` carries
     /// `0xA` is skipped before its case, `0x8001AE4C..0x8001AE58`).
+    /// Store a writer's [`ScratchImage`] into the block.
+    pub fn overlay(&mut self, image: &ScratchImage) {
+        if self.bytes.len() < image.bytes.len() {
+            self.bytes.resize(image.bytes.len(), 0);
+        }
+        for (i, (b, w)) in image.bytes.iter().zip(&image.written).enumerate() {
+            if *w {
+                self.bytes[i] = *b;
+            }
+        }
+    }
+
+    /// Run the case-4 builders the dispatcher runs for node `s`, in its order
+    /// (`0x8001B0B8..0x8001B15C`), and return the default arm's build when it
+    /// is the one that runs. `ribbons` says whether the battle overlay's
+    /// ribbon emitter is what sits at `0x801CFA48`. A node the list walk
+    /// skips (`+0x10 & 0xA`, `0x8001AE4C..0x8001AE58`) or off draw kind 4
+    /// runs none.
+    pub fn walk_node(&mut self, s: &ActorState, ribbons: bool) -> Option<Build> {
+        if s.flags & 0xA != 0 || s.move_substate != DRAW_KIND_MULTI {
+            return None;
+        }
+        if let Some(img) = crate::effect_sprite_arm::sprite_arm_image(s) {
+            self.overlay(&img);
+        }
+        if ribbons && let Some(img) = crate::effect_ribbon::ribbon_image_for_actor(s) {
+            self.overlay(&img);
+        }
+        self.build_node(s)
+    }
+
+    /// The default arm's build alone for node `s` (none for a node off the
+    /// default arm or one the list walk skips).
     pub fn build_node(&mut self, s: &ActorState) -> Option<Build> {
         if s.flags & 0xA != 0 {
             return None;
@@ -1709,6 +1786,47 @@ mod tests {
         s.flags |= 0x2;
         let _ = default_arm_vram_mesh_in(&s, &mut scratch);
         assert_eq!(scratch, before);
+    }
+
+    /// A sprite-arm node walked before a stale-UV ring leaves its quad's
+    /// bytes in the block, which the ring reads; a ribbon node does nothing
+    /// off the battle overlay.
+    #[test]
+    fn the_walk_stores_a_sprite_arm_quad_into_the_block() {
+        let mut sprite = ActorState {
+            move_substate: DRAW_KIND_MULTI,
+            field_9e: 0x4000,
+            ..Default::default()
+        };
+        sprite.set_actor_u16(0xA8, 0x3311);
+        sprite.set_actor_u16(0xB4, 40);
+        sprite.set_actor_u16(0xB6, 40);
+        let img = crate::effect_sprite_arm::sprite_arm_image(&sprite).expect("plane 0");
+        let mut scratch = DefaultArmScratch::default();
+        assert!(
+            scratch.walk_node(&sprite, true).is_none(),
+            "no default build"
+        );
+        for (i, (b, w)) in img.bytes.iter().zip(&img.written).enumerate() {
+            if *w {
+                assert_eq!(scratch.bytes()[i], *b, "byte {i:#x}");
+            }
+        }
+        let mut ribbon = sprite.clone();
+        ribbon.field_9e = 0x2000;
+        let before = scratch.clone();
+        let _ = scratch.walk_node(&ribbon, false);
+        assert_eq!(scratch, before, "no ribbon off the battle overlay");
+        let mut ring = ActorState {
+            move_substate: DRAW_KIND_MULTI,
+            field_9e: 0x500,
+            field_72: 0x1000,
+            ..Default::default()
+        };
+        ring.set_actor_u16(0x9C, 1);
+        ring.set_actor_u16(0xB6, 64);
+        let over = scratch.walk_node(&ring, true).expect("the ring");
+        assert_ne!(over.bytes, build_node_fresh(&ring).bytes);
     }
 
     fn build_node_fresh(s: &ActorState) -> Build {

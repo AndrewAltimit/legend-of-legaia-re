@@ -1283,6 +1283,11 @@ impl World {
             .iter()
             .filter(|p| !p.finished)
             .filter_map(|p| {
+                // The field's other draw-kind-4 nodes store their builds too.
+                if !legaia_engine_effects::effect_default_arm::is_default_arm(&p.state) {
+                    let _ = scratch.walk_node(&p.state, false);
+                    return None;
+                }
                 legaia_engine_effects::effect_default_arm::default_arm_draw_row_in(
                     &p.state,
                     Default::default(),

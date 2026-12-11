@@ -38,6 +38,109 @@ pub fn is_sprite_arm(s: &ActorState) -> bool {
     s.move_substate == DRAW_KIND_MULTI as i16 && s.field_9e & SPRITE_ARM_BIT != 0
 }
 
+/// The bytes the sprite-arm builder `FUN_8002A5A4` stores into the scratch
+/// block for node `s` (out = the block's start, `+0x9E` the mode, `+0x9C`
+/// the parameter block): the object header, four corners on the plane
+/// `mode & 3` picks, one `GT4` (shape `(mode >> 3) & 7 == 0`) or `FT4`
+/// packet with its group header, and twenty zero words after it. `None` off
+/// the sprite arm, and for plane `3`, which leaves the three component
+/// pointers in whatever registers the caller held (`0x8002A630`).
+///
+/// PORT: FUN_8002A5A4
+pub fn sprite_arm_image(s: &ActorState) -> Option<crate::effect_default_arm::ScratchImage> {
+    if !is_sprite_arm(s) {
+        return None;
+    }
+    let mode = u32::from(s.field_9e);
+    let src = |o: usize| u32::from(s.actor_u16(0x9C + o));
+    sprite_arm_image_of(
+        mode,
+        &src,
+        crate::effect_default_arm::SCRATCH_OFFSET + 0x8000_0000,
+    )
+}
+
+/// [`sprite_arm_image`] on raw arguments: `mode` (`a1`), the parameter
+/// block's halfwords (`src(off)` = `lhu off(a3)`) and the block's address
+/// `out_va` (the header's pointers are absolute).
+pub fn sprite_arm_image_of(
+    mode: u32,
+    src: &dyn Fn(usize) -> u32,
+    out_va: u32,
+) -> Option<crate::effect_default_arm::ScratchImage> {
+    let mut m = crate::effect_default_arm::ScratchImage::default();
+    // 0x8002A5C4..0x8002A5F0: the header, one primitive over four vertices.
+    let (vtop, prims) = (0x28u32, 0x48u32);
+    m.sw(0, 0);
+    m.sw(4, 0);
+    m.sw(8, 0);
+    m.sw(0xC + 0x14, 1);
+    m.sw(0xC + 4, 4);
+    m.sw(0xC, out_va.wrapping_add(vtop));
+    m.sw(0xC + 0xC, 0);
+    m.sw(0xC + 0x10, out_va.wrapping_add(prims));
+    // 0x8002A618..0x8002A670: the plane's component pointers (a2, t3, t2).
+    let (pa, pb, pc) = match mode & 3 {
+        0 => (vtop, vtop + 2, vtop + 4),
+        1 => (vtop, vtop + 4, vtop + 2),
+        2 => (vtop + 4, vtop + 2, vtop),
+        _ => return None,
+    };
+    let half = |v: u32| {
+        let v = i32::from(v as u16 as i16);
+        (v + ((v as u32 >> 31) as i32)) >> 1
+    };
+    let (w, h) = (half(src(0x18)), half(src(0x1A)));
+    let (nw, nh) = (w.wrapping_neg() as u32, h.wrapping_neg() as u32);
+    let (w, h) = (w as u32, h as u32);
+    for (k, (a, b)) in [(nw, nh), (w, nh), (nw, h), (w, h)].into_iter().enumerate() {
+        let o = k as u32 * 8;
+        m.sh(pa + o, a);
+        m.sh(pb + o, b);
+        m.sh(pc + o, 0);
+    }
+    // 0x8002A6CC..: the group header and the packet.
+    m.sh(prims, 1);
+    let t0 = prims + 8;
+    let (tpage, clut) = (src(0x14), src(0x16));
+    let (u0, v0, u1, v1) = (src(0xC), src(0xE), src(0x10), src(0x12));
+    let uv0 = (clut << 16).wrapping_add(v0 << 8).wrapping_add(u0);
+    let uv1 = (tpage << 16).wrapping_add(v0 << 8).wrapping_add(u1);
+    let uv23 = ((v1 << 8).wrapping_add(u0)).wrapping_add(((v1 << 8).wrapping_add(u1)) << 16);
+    let colour = |cmd: u32| ((src(4) | (src(6) << 16)) & 0xFF_FFFF).wrapping_add(cmd);
+    let end = if (mode >> 3) & 7 == 0 {
+        m.sh(prims + 2, 0x26);
+        m.sb(prims + 5, 9);
+        m.sb(prims + 7, 0x3C);
+        let c = colour(0x3C00_0000);
+        for o in [0, 4, 8, 0xC] {
+            m.sw(t0 + o, c);
+        }
+        m.sw(t0 + 0x10, uv0);
+        m.sw(t0 + 0x14, uv1);
+        m.sw(t0 + 0x18, uv23);
+        m.sw(t0 + 0x1C, 0x0008_0000);
+        m.sw(t0 + 0x20, 0x0018_0010);
+        t0 + 0x24
+    } else {
+        m.sh(prims + 2, 0x22);
+        m.sb(prims + 5, 6);
+        m.sb(prims + 7, 0x2C);
+        m.sw(t0, colour(0x2C00_0000));
+        m.sw(t0 + 4, uv0);
+        m.sw(t0 + 8, uv1);
+        m.sw(t0 + 0xC, uv23);
+        m.sw(t0 + 0x10, 0x0008_0000);
+        m.sw(t0 + 0x14, 0x0018_0010);
+        t0 + 0x18
+    };
+    // 0x8002A858..0x8002A86C: twenty zero words.
+    for k in 0..20 {
+        m.sw(end + k * 4, 0);
+    }
+    Some(m)
+}
+
 /// Whether the prim dispatcher draws the node's quad through handler bank
 /// 3's split leaf: the colour word's mode bit `0x20` selects bank 3
 /// (`FUN_80043390`), and bank 3 swaps only the gouraud-textured quad leaf

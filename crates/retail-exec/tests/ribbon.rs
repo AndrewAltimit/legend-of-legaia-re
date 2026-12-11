@@ -6,13 +6,15 @@
 //! seeds. Compared: the object header the emitter writes at `out + 0xC`,
 //! every vertex it writes (one step past the drawn count), the generator's
 //! state word `0x801F6950`, and the packet chain's quads against
-//! `ribbon_quads`. The generator also runs on its own against
+//! `ribbon_quads`, and every byte of the block against `ribbon_image` (the
+//! scratch block's carry). The generator also runs on its own against
 //! `OverlayRng::draw`.
 
 use crate::common::{Rng, diff_offsets, disc, scus_cpu};
 use legaia_engine_battle_vm::battle_action::OverlayRng;
 use legaia_engine_effects::effect_ribbon::{
-    RIBBON_VERT_STRIDE, RIBBON_VERTS_PER_STEP, RetailTrig, RibbonParams, build_ribbon, ribbon_quads,
+    RIBBON_VERT_STRIDE, RIBBON_VERTS_PER_STEP, RetailTrig, RibbonParams, build_ribbon,
+    ribbon_image, ribbon_quads,
 };
 use psx_retail_exec::Stop;
 
@@ -133,6 +135,21 @@ fn the_ribbon_emitter_walks_as_retail_walks() {
         assert_eq!(
             ribbon.steps.len() * RIBBON_VERTS_PER_STEP,
             p.emitted_verts + RIBBON_VERTS_PER_STEP
+        );
+        // The whole block as `ribbon_image` (the scratch block's carry)
+        // lays it out over the fill.
+        let img = ribbon_image(OUT, &ribbon, core, flare);
+        let mut want = vec![0xEE; 0x4000];
+        for (i, (b, w)) in img.bytes.iter().zip(&img.written).enumerate() {
+            if *w {
+                want[i] = *b;
+            }
+        }
+        let got = cpu.mem.read(OUT, 0x4000);
+        assert!(
+            got == want,
+            "n {n} mode {mode:#x} packed {packed:#x}: ribbon_image {:?}",
+            diff_offsets(&got, &want)
         );
         if total > count {
             suppressed += 1;
