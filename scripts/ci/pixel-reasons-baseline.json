@@ -3,8 +3,8 @@
   "films": {"share": 0.0, "unexplained": 62318655},
   "films/enemy": {"share": 0.0, "unexplained": 37529544},
   "films/seru": {"share": 0.0, "unexplained": 24789111},
-  "stills": {"share": 0.16589, "unexplained": 1122432},
-  "stills/battle": {"share": 0.11342, "unexplained": 825429},
+  "stills": {"share": 0.16700, "unexplained": 1117921},
+  "stills/battle": {"share": 0.11412, "unexplained": 820918},
   "stills/cutscene": {"share": 1.0, "unexplained": 0},
   "stills/field": {"share": 0.33877, "unexplained": 214807},
   "stills/menu": {"share": 0.0, "unexplained": 1218},
@@ -489,7 +489,7 @@
   "concnow_field_door_hop": {"colour": 9897, "moved": 3428, "rest": 2203, "set": "field"},
   "concnow_field_door_hop_settled": {"colour": 2050, "moved": 1560, "rest": 607, "set": "field"},
   "cort_evil_seru_magic_mid_cast": {"colour": 2825, "moved": 1409, "rest": 85, "set": "battle"},
-  "cort_evolved_card_battle_init": {"colour": 406, "moved": 116, "rest": 158, "set": "battle"},
+  "cort_evolved_card_battle_init": {"colour": 2, "moved": 3, "rest": 0, "set": "battle"},
   "cort_evolved_card_doomsday_mid_cast": {"colour": 3114, "moved": 530, "rest": 61, "set": "battle"},
   "cort_evolved_card_first_menu": {"colour": 15505, "moved": 11528, "rest": 5282, "set": "battle"},
   "cort_evolved_card_pre_doomsday": {"colour": 429, "moved": 3580, "rest": 313, "set": "battle"},
@@ -555,7 +555,7 @@
   "garmel_zeto_pre_big_wave": {"colour": 17, "moved": 15, "rest": 2, "set": "battle"},
   "garmel_zeto_pre_call_wave": {"colour": 11, "moved": 21, "rest": 9, "set": "battle"},
   "garmel_zeto_pre_poisonous_bubbles": {"colour": 10, "moved": 5, "rest": 4, "set": "battle"},
-  "gaza2_card_battle_init": {"colour": 2078, "moved": 667, "rest": 560, "set": "battle"},
+  "gaza2_card_battle_init": {"colour": 464, "moved": 13, "rest": 1, "set": "battle"},
   "gaza2_card_first_menu": {"colour": 793, "moved": 993, "rest": 146, "set": "battle"},
   "gaza2_card_neo_star_slash_mid_cast": {"colour": 6, "moved": 8, "rest": 2, "set": "battle"},
   "gaza2_card_pre_neo_star_slash": {"colour": 4357, "moved": 9349, "rest": 782, "set": "battle"},
@@ -775,7 +775,7 @@
   "rugi_rogue_pre_rogue_thunder": {"colour": 13, "moved": 16, "rest": 4, "set": "battle"},
   "rugi_rogue_pre_rogue_wind": {"colour": 6, "moved": 8, "rest": 1, "set": "battle"},
   "s4_rimelm_door_transition": {"colour": 3, "moved": 174, "rest": 94, "set": "field"},
-  "s5_tetsu_battle": {"colour": 730, "moved": 185, "rest": 104, "set": "battle"},
+  "s5_tetsu_battle": {"colour": 34, "moved": 93, "rest": 32, "set": "battle"},
   "save_grid_endgame_card_conc": {"colour": 0, "moved": 0, "rest": 0, "set": "menu"},
   "save_select_idle": {"colour": 0, "moved": 0, "rest": 0, "set": "menu"},
   "sebucus_overworld_resident": {"colour": 728, "moved": 498, "rest": 79, "set": "world_map"},
@@ -1105,6 +1105,9 @@
   },
   "killer-wolf-tr-z-landed-before-live": {
    "battle_doman_killer_wolf_terror_scream_mid_cast": {"broken": 0, "differing": 503, "digest": "575cb51139363b73", "explained": 437, "left": 66, "px": "eNrtl7FKBDEQhifrymVli10s1EaXcIJc43mC2AgpUtwjWIlY+Q5aBATJgYVXeVfpU9gJFldYWIudvYWtrVm0FPIXkT2X+YqtPmYyM0nYEP1KaoYX/VQThAsrz5YqUQAilVSntUFPjv0nvMBEVeWEUiBxUiG1jqZWdYNpv/MthyOm5qQiUYTzyqsZCWSB0lGZIENzhMxXuhm0C3yfkXH8yMGC61KNluFt4Dv4FO6L8hFLyi1SryMTntvC7g4h/VNdY7JroCXKLzELd8VXYAxyiibYeH29QFOo8l2ejrHh1pUEMaR6W1i8skCs1Bhs9/U+LMVDDJSjuUD0QfEBPKUHL5iYjm6gjoqjz0co4MrlMeTlb3fYbWNesYo3DsEWgvFoAHq34JZcRC9YSwzDMAzDMEyzVJHjbYPeHujtg94mj7KtJMk7KLan5jXsbW01dq4l1prO/SlgacqAh5yrgevtgN4Z6J03NLdV0FsHvTyyJ/k6YRiG+U8IHfkHaCnu+mRkD/83nPPB2ciebmh9RWRv2JLnLsP8CV/Hwzk2"}
+  },
+  "opening-displayed-record-one-pass-back": {
+   "s5_tetsu_battle": {"broken": 0, "differing": 159, "digest": "5650165f771cf719", "explained": 149, "left": 10, "px": "eNrt1TEKwjAUxvGXGEqgKukmgtAj6ObYAzh4A72BHRwcCy4eStCjOHkOr/AfHlbk+80feXnNS2omIiIiIiIiIiIiv6xjsWZguRqWnTq3sXnBPuB6p57llpnlDrDu485y7zmKpXNkOatcjyNadh2Ebtih3Hq7QLnnCt6OGZur6zi3kmud14PPQdhPUDIeWS5dAitcgnPD7B7hsTfv/Y1zvBYz+3hNYXUzrEufK5qj55b+4qePh6/A3A3meu9OKhMREfmyD45bEB0="}
   },
   "slot-cabinet-g4-diagonal": {
    "minigame_slot_machine_retail_picker": {"area": 5395, "broken": 0, "differing": 15, "digest": "e404f2f5490ab079", "explained": 15, "left": 0, "mask": "@g4_diag.npy", "px": "all"},

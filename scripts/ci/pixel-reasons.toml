@@ -116,6 +116,14 @@ how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=1856': the weight 64 a
 evidence = "FUN_80050120 raises the weight 64 a vsync from the pass the latch ctx[+0x243] rose and stops on the ceiling (0x80050600..0x80050714); a weight on its stop does not date the rise, and the replay sets out from the seed rather than from retail's pass history. Every differing pixel is the engine's darker (3626 of 3630), red 1..7 drawn one below retail's at about one pixel in seven, with no 4 x 4 phase (not dither). A sweep of the seated weight reads exact .9282 / .9494 / .9999 / .9738 / .8541 at 1984 / 1920 / 1856 / 1792 / 1536: one peak at 29 vsyncs; 1920 draws the unseated frame to the pixel."
 
 [[cause]]
+id = "opening-displayed-record-one-pass-back"
+kind = "test-setup"
+method = "correct"
+what = "s5_tetsu_battle (the sparring fight's opening, entry counter 0xAD) shows the frame built one pass before the RAM's, not two: Tetsu's idle on screen stands at cursor 304 (the history ring's slot 1), where the seat walks the ring two slots back to 288, so every face of the body sits a pose off retail's."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_BATTLE_CLIPS=0:0:104,1:0:304'."
+evidence = "The state's record 1 drawn by ot-soft reproduces retail's frame to the pixel; Tetsu's history ring +0x17A reads 320 / 304 / 288 with the node cursor on 320. Packets whose corners the engine places exactly render exact (7 of 302 pixels differ once the tint matches), so what is left is the pose. A sweep of the seated cursor reads exact .9948 / .9970 / .9978 / .9999 / .9992 at 272 / 280 / 288 / 304 / 296. gaza2_card_battle_init, also an opening, prefers the two-slot walk (.9933 against .9873 at slot 1), so the one-pass lag is not a rule of the opening."
+
+[[cause]]
 id = "bystander-dim-commit-inside-lag"
 kind = "unrecoverable"
 method = "correct"
