@@ -322,6 +322,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * change to one of its streams clears it. */
     m.meshKey = key || null;
     m.positionsKey = null;
+    /* updateSceneMeshPositions's last upload: none since this one. */
+    m.lastPositions = null;
   }
 
   /* What the cross-mesh blend merge needs of a mesh's semi tail: the tail's
@@ -661,6 +663,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (!m || !positions || positions.length === 0) return;
     m.positionsKey = key || null;
     m.meshKey = null;
+    /* A pose that lands every corner where the last upload put it (a body
+     * resting on a held frame) sends nothing: the buffers, the box, the
+     * corner stream and the normals already hold its answer. The last
+     * upload is a copy, since a caller may pose into the array it handed
+     * over. */
+    const last = m.lastPositions;
+    if (last && last.length === positions.length && m.cpuPositions && sameFloats(last, positions)) {
+      m.cpuPositions = positions;
+      return;
+    }
+    if (!last || last.length !== positions.length) m.lastPositions = new Float32Array(positions.length);
+    m.lastPositions.set(positions);
     gl.bindBuffer(gl.ARRAY_BUFFER, m.posBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
     m.aabb = computeAabb(positions);
@@ -691,11 +705,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   }
 
   /* Stand for an updateSceneMeshPositions of the positions the mesh holds
-   * (the caller's key matched): nothing is sent, and the normals re-derive
-   * from the kept CPU copy as they would after an upload. */
+   * (the caller's key matched): nothing is sent and nothing re-derives. */
   keepSceneMeshPositions(meshId) {
-    const m = this.sceneMeshes.get(meshId);
-    if (m) m.normalsDirty = true;
+    /* The normals are a function of the positions and indices the mesh
+     * already holds: whatever the last upload left (computed, or dirty
+     * since) still stands. */
   }
 
   /* Re-upload just the per-vertex packet colours of an already-registered
