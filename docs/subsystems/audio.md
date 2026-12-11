@@ -5221,8 +5221,10 @@ arm table reaches their `cast` rows. Their one-session Mednafen recordings
 the held child runs `2` throughout, and Mystic Circle's arm `3` at `3`. Released on the recording's first
 tick, the children's bands follow those steps to a few vsyncs, and the rows stay where they were
 (Big Wave `0.9863`, Mystic Shield `0.995`, the rest within `0.0001`) but Mystic Circle's, which falls to
-`0.9594` from `0.962`. Mystic Circle's recording opens on a frame blocked inside a CD command for four
-vsyncs past its step, so its arm `2` opens at `18` where the child's opens at `12`. The steal's
+`0.9594` from `0.962`. Its arm `2` opens by vsync `12` on Mednafen as on the child (a run paused at once,
+`--settle 0`, shows it on its first image): a longer settle leaves the first image at `18`, and the
+gap's frames are filled in at the state's step, so a track's opening frames stand only as far as the
+first image. The steal's
 re-recorded track, cut either way (`--steps-out` or `--vsync-steps-out`), carries `37` step-`2` frames
 ahead of its overrun where the installed one carries `36`. Dropping every `over=` leaves `cast_steps` at
 `0.424`, and dropping that one frame gives back the installed track's `0.837` exactly, so where the track
