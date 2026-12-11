@@ -206,6 +206,22 @@ the same way. A release never needs an uninstall.
   tap the message box to share a report (it holds the app and Android
   version, the GPU and the game's log, and nothing personal; nothing is
   sent unless you send it).
+- **The app closes while the game starts, every time**: some phone GPU
+  drivers crash while preparing one of the game's graphics pipelines. Open
+  the app again: each start that died that way is remembered, and the next
+  one prepares that pipeline with a workaround, one step further each time
+  (up to two steps; one on Adreno 8xx phones). The picture is the same at
+  every step. While a workaround is in force the launcher says so in one
+  line, and it starts over when Android updates the GPU driver. If the
+  launcher says no workaround is left, send the report from the message box.
+- **Naming the failing pipeline** (for a bug report, with a computer and
+  `adb`): `adb shell setprop debug.legaia.pipeline_probe 1`, start the app,
+  and read `adb logcat`. The probe creates the game's pipelines one piece at
+  a time, records each in a file before it tries it, and after each crash
+  picks up where it stopped, so a few starts in a row end on the name of the
+  piece the driver cannot compile. `setprop debug.legaia.pipeline_probe
+  reset` starts the record over, and `setprop debug.legaia.pipeline_probe 0`
+  turns the probe off again.
 - **Controls > Test controllers, device report** lists every input device the app sees, what it took
   each one for, and live button and axis values, with *Share* and *Copy*. It
   is the page to send when a controller does not work.
