@@ -152,8 +152,28 @@ pub fn psx_gpu_visible_indices(
     origin: [f32; 3],
     indices: &[u32],
 ) -> Vec<u32> {
+    let sxy = psx_screen_points(view, positions, origin);
+    let mut out = Vec::with_capacity(indices.len());
+    for t in indices.as_chunks::<3>().0 {
+        let corner = |i: u32| sxy.get(i as usize).copied();
+        if let (Some(a), Some(b), Some(c)) = (corner(t[0]), corner(t[1]), corner(t[2]))
+            && psx_gpu_draws_triangle([a, b, c])
+        {
+            out.extend_from_slice(t);
+        }
+    }
+    out
+}
+
+/// Each world-space point's GTE screen corner under `view` (the projection
+/// [`psx_gpu_visible_indices`] filters on), `origin` added first.
+pub fn psx_screen_points(
+    view: &FieldCameraView,
+    positions: &[[f32; 3]],
+    origin: [f32; 3],
+) -> Vec<[i64; 2]> {
     let r = legaia_engine_camera::psx_camera::camera_rotation(view.pitch, view.yaw, view.roll);
-    let sxy: Vec<[i64; 2]> = positions
+    positions
         .iter()
         .map(|p| {
             let d = std::array::from_fn::<f32, 3, _>(|i| p[i] + origin[i] - view.focus[i]);
@@ -165,17 +185,7 @@ pub fn psx_gpu_visible_indices(
             }
             screen_xy_of(view.h, e)
         })
-        .collect();
-    let mut out = Vec::with_capacity(indices.len());
-    for t in indices.as_chunks::<3>().0 {
-        let corner = |i: u32| sxy.get(i as usize).copied();
-        if let (Some(a), Some(b), Some(c)) = (corner(t[0]), corner(t[1]), corner(t[2]))
-            && psx_gpu_draws_triangle([a, b, c])
-        {
-            out.extend_from_slice(t);
-        }
-    }
-    out
+        .collect()
 }
 
 /// One of the entry's resolved face stamps: which rig the selector picked

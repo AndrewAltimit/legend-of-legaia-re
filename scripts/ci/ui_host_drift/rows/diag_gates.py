@@ -241,6 +241,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "retail-compare A/B: the walker-task chain leaves open eye words on the walk back instead of the displayed task's endpoint; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_DANCE_TRIS",
+        "additive": False,
+        "note": "writes the dance hall's and its props' kept textured triangles (screen corners, texels, colours, CLUT / page words) to a file each frame; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_S4_NO_MID_RANGE",
         "additive": False,
         "note": "retail-compare A/B: a walker word the live task landed keeps the walk back's value instead of the middle of its admitted run; draws nothing",

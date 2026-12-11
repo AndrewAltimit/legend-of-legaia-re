@@ -431,6 +431,47 @@ impl PlayWindowApp {
                 .flatten();
             p.shown = Some((key, kept_t, kept_c));
         }
+        // `LEGAIA_DIAG_DANCE_TRIS=<path>`: every textured triangle of the
+        // hall and its props the GPU keeps this frame, one per line with its
+        // screen corners, texels, colours and CLUT / page words, rewritten
+        // every frame so the file holds the captured one.
+        if let Some(path) = std::env::var_os("LEGAIA_DIAG_DANCE_TRIS") {
+            use legaia_engine_minigame_scenes::dance_venue::psx_screen_points;
+            let mut out = String::new();
+            let mut dump = |tag: String, t: &super::VenueTexturedBake, kept: &[u32]| {
+                let sxy = psx_screen_points(&camera, &t.positions, [0.0; 3]);
+                for tri in kept.as_chunks::<3>().0 {
+                    out.push_str(&tag);
+                    for &i in tri {
+                        let i = i as usize;
+                        let (Some(s), Some(uv), Some(c)) =
+                            (sxy.get(i), t.uvs.get(i), t.colors.get(i))
+                        else {
+                            continue;
+                        };
+                        out.push_str(&format!(
+                            " {},{},{},{},{:02x}{:02x}{:02x}",
+                            s[0], s[1], uv[0], uv[1], c[0], c[1], c[2]
+                        ));
+                    }
+                    if let Some(w) = t.cba_tsb.get(tri[0] as usize) {
+                        out.push_str(&format!(" cba{:04x} tsb{:04x}", w[0], w[1]));
+                    }
+                    out.push('\n');
+                }
+            };
+            if let Some(k) = g.textured_kept.as_ref() {
+                dump("hall".into(), &g.textured, k);
+            }
+            for p in &g.props {
+                if let Some((key, kt, _)) = p.shown.as_ref()
+                    && let Some((t, _)) = p.baked.get(key)
+                {
+                    dump(format!("prop{}", p.venue_draw.draw.anim_id), t, kt);
+                }
+            }
+            let _ = std::fs::write(path, out);
+        }
     }
 
     /// Pose the dance floor's bodies for this frame and put them on the GPU.
