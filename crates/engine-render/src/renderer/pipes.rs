@@ -65,7 +65,7 @@ impl Deref for Module {
 }
 
 /// Create a module, without wgpu's runtime checks when `unchecked`.
-fn create_module(
+pub(crate) fn create_module(
     device: &wgpu::Device,
     desc: wgpu::ShaderModuleDescriptor<'_>,
     unchecked: bool,
@@ -217,13 +217,10 @@ impl Pipes {
     pub(crate) fn new(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Pipes {
         let cache = Cache::open(device, info).map(Arc::new);
         if CACHE_DIR.get().is_some() {
-            super::gpu_guard::set_driver(
-                &format!(
-                    "{} {:#x}:{:#x} {} {}",
-                    info.name, info.vendor, info.device, info.driver, info.driver_info
-                ),
-                super::gpu_guard::cap_for(&info.name, info.vendor, info.device),
-            );
+            super::gpu_guard::set_driver(&format!(
+                "{} {:#x}:{:#x} {} {}",
+                info.name, info.vendor, info.device, info.driver, info.driver_info
+            ));
         }
         Pipes {
             device: device.clone(),

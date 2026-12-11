@@ -6,11 +6,13 @@
 //! cache directory while it creates it and removes the marker when the
 //! create returns, so a marker still there at start-up is a launch that died
 //! creating that pipeline (or was killed doing so). Each such launch raises
-//! the guard one [`GuardLevel`] for every module the process creates after
-//! it; a level never comes back down on the same driver, and the top level
-//! is the last (a launch that dies there is logged, not escalated further),
-//! so the guard cannot loop. A new driver (the adapter's pipeline-cache key)
-//! starts over at [`GuardLevel::Off`].
+//! the guard a [`GuardLevel`] for every module the process creates after it,
+//! by the GPU family's [`Policy`] (one level a launch, straight to the top on
+//! an Adreno 7xx, a repeated crash to reach the top on an Adreno 8xx); a
+//! level never comes back down on the same driver, and the top level is the
+//! last (a launch that dies there is logged, not escalated further), so the
+//! guard cannot loop. A new driver (the adapter's pipeline-cache key, folded
+//! to one line by [`driver_key`]) starts over at [`GuardLevel::Off`].
 //!
 //! Every level draws the picture of the one below: the runtime checks only
 //! guard out-of-bounds indexing the shaders do not do, and the matrix
@@ -36,8 +38,6 @@ pub enum GuardLevel {
 }
 
 impl GuardLevel {
-    const TOP: GuardLevel = GuardLevel::MatrixByUniform;
-
     fn from_u32(n: u32) -> GuardLevel {
         match n {
             0 => GuardLevel::Off,
@@ -59,17 +59,54 @@ impl GuardLevel {
     }
 }
 
+/// How the guard climbs on a GPU family ([`policy_for`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Policy {
+    /// One level per launch that died, up to the top.
+    Stepwise,
+    /// An Adreno 7xx: a launch that died at [`GuardLevel::Off`] goes straight
+    /// to [`GuardLevel::MatrixByUniform`]. The Adreno 730's compiler dies on
+    /// the VRAM-mesh pipeline at level 1 as at level 0 (same pipeline, same
+    /// fault address) and builds it at level 2, so the step through level 1
+    /// is a crash the phone does not need.
+    SkipUnchecked,
+    /// An Adreno 8xx: one level per launch that died, but level 1 is left
+    /// only for a pipeline that died at level 0 as well. That GPU's compiler
+    /// miscompiled the VRAM-mesh vertex stage until `vs_main` took the
+    /// structure it has now (renderer.md, "the Adreno vertex-stage
+    /// miscompile"), and the matrix rewrite changes that stage's code, so it
+    /// takes a crash that repeats on the same pipeline (as a compiler crash
+    /// does), not two unrelated ends, to move that GPU onto it.
+    ConfirmBeforeMatrix,
+}
+
 /// The guard's state: its level, the driver it was raised on, and whether
 /// a launch died even at the top level.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct GuardState {
     pub(crate) level: GuardLevel,
+    /// The driver key, whitespace folded ([`driver_key`]).
     pub(crate) driver: String,
     pub(crate) exhausted: bool,
-    /// The highest level this driver may reach ([`cap_for`]).
-    pub(crate) cap: GuardLevel,
+    /// The pipelines whose launch raised the guard to `level`.
+    pub(crate) raised_by: Vec<String>,
+    /// The record predates folded keys: its `driver` is the first line of
+    /// the key alone.
+    pub(crate) legacy_key: bool,
     /// The pipelines the last launch died creating, if it did.
     pub(crate) died_on: Vec<String>,
+}
+
+/// The format of the record [`GuardState::text`] writes; a record without
+/// the line kept only the first line of a multi-line driver key.
+const FORMAT: u32 = 2;
+
+/// `driver` as the guard keeps and compares it: one line, every run of
+/// whitespace one space. Driver strings span lines (an Adreno's
+/// `driver_info` is four, the last an empty `Driver Branch:` field), and
+/// the record is line-based, so the raw key would never read back as itself.
+pub(crate) fn driver_key(driver: &str) -> String {
+    driver.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 impl GuardState {
@@ -78,15 +115,18 @@ impl GuardState {
             level: GuardLevel::Off,
             driver: String::new(),
             exhausted: false,
-            cap: GuardLevel::TOP,
+            raised_by: Vec::new(),
+            legacy_key: true,
             died_on: Vec::new(),
         };
         for line in text.lines() {
             match line.split_once(' ') {
                 Some(("level", v)) => s.level = GuardLevel::from_u32(v.trim().parse().unwrap_or(0)),
-                Some(("driver", v)) => s.driver = v.trim().to_string(),
+                Some(("driver", v)) => s.driver = driver_key(v),
                 Some(("exhausted", v)) => s.exhausted = v.trim() == "1",
-                Some(("cap", v)) => s.cap = GuardLevel::from_u32(v.trim().parse().unwrap_or(2)),
+                Some(("raised-by", v)) => s.raised_by.push(v.trim().to_string()),
+                Some(("format", v)) => s.legacy_key = v.trim().parse::<u32>().unwrap_or(0) < FORMAT,
+                // `cap` (an older record's family cap) is the policy's now.
                 _ => {}
             }
         }
@@ -94,46 +134,71 @@ impl GuardState {
     }
 
     fn text(&self) -> String {
-        format!(
-            "level {}\ndriver {}\nexhausted {}\ncap {}\n",
+        let mut t = format!(
+            "format {FORMAT}\nlevel {}\ndriver {}\nexhausted {}\n",
             self.level as u32,
             self.driver,
             u8::from(self.exhausted),
-            self.cap as u32
-        )
+        );
+        for label in &self.raised_by {
+            t.push_str(&format!("raised-by {}\n", driver_key(label)));
+        }
+        t
     }
 
-    /// The state after a launch that left markers for `died_on`.
-    pub(crate) fn after_crash(mut self, died_on: Vec<String>) -> GuardState {
+    /// The state after a launch that left markers for `died_on`, on a GPU
+    /// whose guard climbs by `policy`.
+    pub(crate) fn after_crash(mut self, died_on: Vec<String>, policy: Policy) -> GuardState {
+        let died_on: Vec<String> = died_on.iter().map(|l| driver_key(l)).collect();
         if !died_on.is_empty() {
-            if self.level >= self.cap {
-                self.exhausted = true;
-            } else {
-                self.level = self.level.next();
+            let next = match (policy, self.level) {
+                (_, GuardLevel::MatrixByUniform) => None,
+                (Policy::SkipUnchecked, GuardLevel::Off) => Some(GuardLevel::MatrixByUniform),
+                (Policy::ConfirmBeforeMatrix, GuardLevel::Unchecked)
+                    if !died_on.iter().any(|l| self.raised_by.contains(l)) =>
+                {
+                    // Not the crash that raised the guard: held, and the
+                    // next launch confirms against this one.
+                    Some(GuardLevel::Unchecked)
+                }
+                (_, level) => Some(level.next()),
+            };
+            match next {
+                Some(level) => {
+                    self.level = level;
+                    self.raised_by = died_on.clone();
+                }
+                None => self.exhausted = true,
             }
         }
         self.died_on = died_on;
         self
     }
 
-    /// The state on `driver`: a different driver than the guard was raised
-    /// on starts over.
-    pub(crate) fn on_driver(mut self, driver: &str, cap: GuardLevel) -> GuardState {
-        let driver = driver.trim();
-        self.cap = cap;
-        self.level = self.level.min(cap);
-        if self.driver == driver {
-            return self;
+    /// The state on `driver` (folded by [`driver_key`]): a different driver
+    /// than the guard was raised on starts over.
+    pub(crate) fn on_driver(self, driver: &str) -> GuardState {
+        let driver = driver_key(driver);
+        // An older record kept the key's first line only: it names this
+        // driver when it is a whole-word prefix of the folded key.
+        let same = self.driver == driver
+            || (self.legacy_key
+                && !self.driver.is_empty()
+                && driver.starts_with(&format!("{} ", self.driver)));
+        if same {
+            return GuardState {
+                driver,
+                legacy_key: false,
+                ..self
+            };
         }
+        let keep = self.driver.is_empty();
         GuardState {
-            level: if self.driver.is_empty() {
-                self.level
-            } else {
-                GuardLevel::Off
-            },
-            driver: driver.to_string(),
+            level: if keep { self.level } else { GuardLevel::Off },
+            driver,
             exhausted: false,
-            cap,
+            raised_by: if keep { self.raised_by } else { Vec::new() },
+            legacy_key: false,
             died_on: self.died_on,
         }
     }
@@ -154,7 +219,9 @@ fn state() -> &'static Mutex<Option<(PathBuf, GuardState)>> {
         let file = dir.join(STATE_FILE);
         let before = GuardState::parse(&std::fs::read_to_string(&file).unwrap_or_default());
         let died_on = take_markers(&dir.join(MARKER_DIR));
-        let after = before.clone().after_crash(died_on.clone());
+        let after = before
+            .clone()
+            .after_crash(died_on.clone(), policy_for_key(&before.driver));
         for label in &died_on {
             log::warn!("gpu guard: the last launch ended while creating {label}");
         }
@@ -168,6 +235,11 @@ fn state() -> &'static Mutex<Option<(PathBuf, GuardState)>> {
                 "gpu guard: raised to level {} ({})",
                 after.level as u32,
                 after.level.describe()
+            );
+        } else if !died_on.is_empty() && !after.exhausted {
+            log::warn!(
+                "gpu guard: held at level {} until the same pipeline ends a launch again",
+                after.level as u32
             );
         }
         if after != before {
@@ -196,19 +268,14 @@ fn take_markers(dir: &Path) -> Vec<String> {
 
 /// Tell the guard which driver this process renders on (the adapter's
 /// pipeline-cache key); a new one starts the guard over.
-pub(crate) fn set_driver(driver: &str, cap: GuardLevel) {
-    // The record keeps one trimmed line: a key with an empty field at its
-    // end must compare equal to itself read back.
-    let driver = driver.trim();
+pub(crate) fn set_driver(driver: &str) {
+    let driver = driver_key(driver);
     let mut g = state().lock().unwrap_or_else(|e| e.into_inner());
     if let Some((file, s)) = g.as_mut() {
-        let new = s.clone().on_driver(driver, cap);
+        let new = s.clone().on_driver(&driver);
         if new != *s {
-            if s.driver != driver && !s.driver.is_empty() {
-                log::info!("gpu guard: a new driver ({driver}); starting over");
-            }
             if new.level < s.level {
-                log::info!("gpu guard: held at level {} on this GPU", new.level as u32);
+                log::info!("gpu guard: a new driver ({driver}); starting over at level 0");
             }
             *s = new;
             let _ = std::fs::write(file, s.text());
@@ -216,16 +283,10 @@ pub(crate) fn set_driver(driver: &str, cap: GuardLevel) {
     }
 }
 
-/// The highest level the guard may reach on this adapter. On an Adreno 8xx
-/// it stops at [`GuardLevel::Unchecked`]: that GPU's compiler miscompiled the
-/// VRAM-mesh vertex stage until `vs_main` took the structure it has now
-/// (renderer.md, "the Adreno vertex-stage miscompile"), and the matrix
-/// rewrite changes that stage's code. A user who swipes the app away while
-/// its pipelines build leaves a marker as a crash would, so two such exits
-/// must not move that GPU onto a rewritten vertex stage.
-pub(crate) fn cap_for(name: &str, vendor: u32, device: u32) -> GuardLevel {
-    // Dawn's generation byte: 0x44 is the 8xx family.
-    let qualcomm_8xx = vendor == 0x5143 && device >> 24 == 0x44;
+/// How the guard climbs on this adapter ([`Policy`]).
+pub(crate) fn policy_for(name: &str, vendor: u32, device: u32) -> Policy {
+    // Dawn's generation byte: 0x44 is the 8xx family, 0x07 the 7xx.
+    let qualcomm = vendor == 0x5143;
     let model = name
         .split("Adreno")
         .nth(1)
@@ -236,11 +297,37 @@ pub(crate) fn cap_for(name: &str, vendor: u32, device: u32) -> GuardLevel {
                 .collect::<String>()
         })
         .and_then(|d| d.parse::<u32>().ok());
-    if qualcomm_8xx || model.is_some_and(|m| m >= 800) {
-        GuardLevel::Unchecked
+    if (qualcomm && device >> 24 == 0x44) || model.is_some_and(|m| (800..900).contains(&m)) {
+        Policy::ConfirmBeforeMatrix
+    } else if (qualcomm && device >> 24 == 0x07) || model.is_some_and(|m| (700..800).contains(&m)) {
+        Policy::SkipUnchecked
     } else {
-        GuardLevel::TOP
+        Policy::Stepwise
     }
+}
+
+/// [`policy_for`] read off a driver key as [`super::pipes::Pipes`] builds it
+/// (`<name> <vendor>:<device> <driver> <driver_info>`), for the launch-start
+/// read, which runs before this process has an adapter.
+fn policy_for_key(key: &str) -> Policy {
+    let hex = |t: &str| u32::from_str_radix(t.strip_prefix("0x")?, 16).ok();
+    let words: Vec<&str> = key.split_whitespace().collect();
+    let at = words.iter().position(|w| {
+        w.split_once(':')
+            .is_some_and(|(v, d)| hex(v).is_some() && hex(d).is_some())
+    });
+    let (name, vendor, device) = match at {
+        Some(i) => {
+            let (v, d) = words[i].split_once(':').unwrap_or_default();
+            (
+                words[..i].join(" "),
+                hex(v).unwrap_or(0),
+                hex(d).unwrap_or(0),
+            )
+        }
+        None => (key.to_string(), 0, 0),
+    };
+    policy_for(&name, vendor, device)
 }
 
 static SUSPENDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -276,8 +363,7 @@ pub fn gpu_guard_level() -> GuardLevel {
         return GuardLevel::from_u32(n);
     }
     let g = state().lock().unwrap_or_else(|e| e.into_inner());
-    g.as_ref()
-        .map_or(GuardLevel::Off, |(_, s)| s.level.min(s.cap))
+    g.as_ref().map_or(GuardLevel::Off, |(_, s)| s.level)
 }
 
 /// One line for the launcher when a driver workaround is in force.
@@ -441,70 +527,206 @@ mod tests {
         );
     }
 
+    /// The Adreno 730 key from the issue #688 log: `driver_info` spans four
+    /// lines, the last an empty field.
+    const ADRENO_730: &str = "Adreno (TM) 730 0x5143:0x7030001 Qualcomm Technologies Inc. Adreno Vulkan Driver Driver Build: 0c393b63cf, I94e2bd5684, 1746191168\nDate: 05/02/25\nCompiler Version: EV031.36.08.33\nDriver Branch: ";
+
+    fn x() -> Vec<String> {
+        vec!["legaia vram mesh pipeline".into()]
+    }
+
+    /// One launch: read the record, take the markers, meet the driver.
+    fn launch(record: &str, died_on: Vec<String>, driver: &str) -> GuardState {
+        let before = GuardState::parse(record);
+        let policy = policy_for_key(&before.driver);
+        before.after_crash(died_on, policy).on_driver(driver)
+    }
+
     #[test]
     fn guard_rises_once_per_crash_and_stops_at_the_top() {
-        let mut s = GuardState::parse("").on_driver("d1", GuardLevel::TOP);
+        let p = Policy::Stepwise;
+        let mut s = GuardState::parse("").on_driver("d1");
         assert_eq!(s.level, GuardLevel::Off);
-        s = s.after_crash(vec![]);
+        s = s.after_crash(vec![], p);
         assert_eq!(s.level, GuardLevel::Off);
-        s = s.after_crash(vec!["legaia vram mesh pipeline".into()]);
+        s = s.after_crash(x(), p);
         assert_eq!(s.level, GuardLevel::Unchecked);
-        s = s.after_crash(vec!["x".into(), "y".into()]);
+        s = s.after_crash(vec!["x".into(), "y".into()], p);
         assert_eq!(s.level, GuardLevel::MatrixByUniform);
         assert!(!s.exhausted);
-        s = s.after_crash(vec!["x".into()]);
+        s = s.after_crash(vec!["x".into()], p);
         assert_eq!((s.level, s.exhausted), (GuardLevel::MatrixByUniform, true));
         // The record round-trips; a launch without markers keeps it.
-        let back = GuardState::parse(&s.text()).after_crash(vec![]);
+        let back = GuardState::parse(&s.text()).after_crash(vec![], p);
         assert_eq!(
             (back.level, back.exhausted, back.driver.as_str()),
             (s.level, true, "d1")
         );
         // A new driver starts over.
-        let fresh = back.on_driver("d2", GuardLevel::TOP);
+        let fresh = back.on_driver("d2");
         assert_eq!((fresh.level, fresh.exhausted), (GuardLevel::Off, false));
-        // A key ending in an empty field reads back as itself.
-        let spaced = GuardState::parse("")
-            .on_driver("SwiftShader 0x1:0x2 drv ", GuardLevel::TOP)
-            .after_crash(vec!["x".into()]);
-        let read = GuardState::parse(&spaced.text())
-            .on_driver("SwiftShader 0x1:0x2 drv ", GuardLevel::TOP);
-        assert_eq!(read.level, GuardLevel::Unchecked);
         // The first driver seen keeps a level raised before it was known.
-        let early = GuardState::parse("level 1\n").on_driver("d1", GuardLevel::TOP);
+        let early = GuardState::parse("level 1\n").on_driver("d1");
         assert_eq!(early.level, GuardLevel::Unchecked);
     }
 
     #[test]
-    fn adreno_8xx_stops_at_level_one() {
+    fn multi_line_driver_keys_read_back_as_themselves() {
         assert_eq!(
-            cap_for("Adreno (TM) 830", 0x5143, 0x44050001),
+            driver_key(ADRENO_730),
+            "Adreno (TM) 730 0x5143:0x7030001 Qualcomm Technologies Inc. Adreno Vulkan Driver Driver Build: 0c393b63cf, I94e2bd5684, 1746191168 Date: 05/02/25 Compiler Version: EV031.36.08.33 Driver Branch:"
+        );
+        // Launch after launch on the same multi-line key the guard climbs
+        // instead of starting over (issue #688).
+        let first = launch("", vec![], ADRENO_730);
+        let second = launch(&first.text(), x(), ADRENO_730);
+        assert_eq!(second.level, GuardLevel::MatrixByUniform);
+        let third = launch(&second.text(), vec![], ADRENO_730);
+        assert_eq!(third, GuardState::parse(&second.text()));
+        assert_eq!(third.level, GuardLevel::MatrixByUniform);
+        // Empty fields at the end, CRLF and tabs fold alike.
+        for k in [
+            "SwiftShader 0x1:0x2 drv ",
+            "SwiftShader 0x1:0x2 drv\r\nBranch:\t\r\n",
+            "  SwiftShader\t0x1:0x2  drv\n\n",
+        ] {
+            let s = launch("", vec![], k).after_crash(vec!["x".into()], Policy::Stepwise);
+            let read = launch(&s.text(), vec![], k);
+            assert_eq!(read.level, GuardLevel::Unchecked, "{k:?}");
+            assert_eq!(read.text().lines().count(), 5, "{k:?}");
+        }
+        // A marker label is a single line in the record too.
+        let s =
+            launch("", vec!["a\nb".into()], "d").after_crash(vec!["a\nb".into()], Policy::Stepwise);
+        assert_eq!(
+            GuardState::parse(&s.text()).raised_by,
+            vec!["a b".to_string()]
+        );
+    }
+
+    #[test]
+    fn older_records_carry_over_without_wedging() {
+        // The record v1.55.0 wrote on the Adreno 730: the key's first line
+        // only, and a family cap.
+        let old = "level 0\ndriver Adreno (TM) 730 0x5143:0x7030001 Qualcomm Technologies Inc. Adreno Vulkan Driver Driver Build: 0c393b63cf, I94e2bd5684, 1746191168\nexhausted 0\ncap 2\n";
+        // Its crash counts: the first line names the same driver.
+        let s = launch(old, x(), ADRENO_730);
+        assert_eq!(s.level, GuardLevel::MatrixByUniform);
+        assert_eq!(s.driver, driver_key(ADRENO_730));
+        let again = GuardState::parse(&s.text());
+        assert!(!again.legacy_key);
+        assert_eq!(launch(&s.text(), vec![], ADRENO_730), again);
+        // A legacy record raised to level 1 goes on to level 2.
+        let s = launch(&old.replace("level 0", "level 1"), x(), ADRENO_730);
+        assert_eq!(s.level, GuardLevel::MatrixByUniform);
+        // A first line that is not a whole-word prefix is another driver.
+        let other = old.replace("1746191168", "17461911");
+        assert_eq!(launch(&other, vec![], ADRENO_730).level, GuardLevel::Off);
+        let other = old
+            .replace("level 0", "level 1")
+            .replace("0c393b63cf", "0c393b63ce");
+        assert_eq!(launch(&other, vec![], ADRENO_730).level, GuardLevel::Off);
+        // A folded record is matched exactly, never by prefix.
+        let folded = launch("", vec![], "d1 a").after_crash(x(), Policy::Stepwise);
+        assert_eq!(
+            launch(&folded.text(), vec![], "d1 a b").level,
+            GuardLevel::Off
+        );
+        // An 8xx record capped at level 1 keeps its level.
+        let a830 = "level 1\ndriver Adreno (TM) 830 0x5143:0x44050001 drv\nexhausted 0\ncap 1\n";
+        assert_eq!(
+            launch(
+                a830,
+                vec![],
+                "Adreno (TM) 830 0x5143:0x44050001 drv\nDate: x"
+            )
+            .level,
             GuardLevel::Unchecked
         );
-        assert_eq!(cap_for("Adreno (TM) 840", 0, 0), GuardLevel::Unchecked);
+        // Garbage reads as a fresh record.
         assert_eq!(
-            cap_for("Qualcomm GPU", 0x5143, 0x44010000),
-            GuardLevel::Unchecked
+            launch("level x\ncap\n\0", vec![], "d").level,
+            GuardLevel::Off
+        );
+    }
+
+    #[test]
+    fn policies_by_family() {
+        assert_eq!(
+            policy_for("Adreno (TM) 830", 0x5143, 0x44050001),
+            Policy::ConfirmBeforeMatrix
         );
         assert_eq!(
-            cap_for("Adreno (TM) 730", 0x5143, 0x07030001),
-            GuardLevel::MatrixByUniform
+            policy_for("Adreno (TM) 840", 0, 0),
+            Policy::ConfirmBeforeMatrix
         );
         assert_eq!(
-            cap_for("NVIDIA GB10", 0x10de, 0x2e12),
-            GuardLevel::MatrixByUniform
+            policy_for("Qualcomm GPU", 0x5143, 0x44010000),
+            Policy::ConfirmBeforeMatrix
         );
-        let cap = GuardLevel::Unchecked;
-        let mut s = GuardState::parse("").on_driver("a830", cap);
-        s = s.after_crash(vec!["x".into()]);
+        assert_eq!(
+            policy_for("Adreno (TM) 730", 0x5143, 0x07030001),
+            Policy::SkipUnchecked
+        );
+        assert_eq!(policy_for("Adreno (TM) 740", 0, 0), Policy::SkipUnchecked);
+        assert_eq!(
+            policy_for("Adreno (TM) 650", 0x5143, 0x06050001),
+            Policy::Stepwise
+        );
+        assert_eq!(policy_for("NVIDIA GB10", 0x10de, 0x2e12), Policy::Stepwise);
+        assert_eq!(policy_for_key(ADRENO_730), Policy::SkipUnchecked);
+        assert_eq!(
+            policy_for_key(&driver_key(
+                "Adreno (TM) 830 0x5143:0x44050001 512.800\nDate:"
+            )),
+            Policy::ConfirmBeforeMatrix
+        );
+        assert_eq!(
+            policy_for_key("NVIDIA GB10 0x10de:0x2e12 580.0"),
+            Policy::Stepwise
+        );
+        assert_eq!(policy_for_key(""), Policy::Stepwise);
+    }
+
+    #[test]
+    fn adreno_7xx_skips_level_one() {
+        let p = Policy::SkipUnchecked;
+        let mut s = GuardState::parse("").on_driver("a730");
+        s = s.after_crash(x(), p);
+        assert_eq!((s.level, s.exhausted), (GuardLevel::MatrixByUniform, false));
+        s = s.after_crash(x(), p);
+        assert_eq!((s.level, s.exhausted), (GuardLevel::MatrixByUniform, true));
+    }
+
+    #[test]
+    fn adreno_8xx_needs_a_repeated_crash_for_level_two() {
+        let p = Policy::ConfirmBeforeMatrix;
+        let mut s = GuardState::parse("").on_driver("a830");
+        // Any end mid-build raises it to level 1, as on every GPU.
+        s = s.after_crash(vec!["legaia mesh pipeline".into()], p);
+        assert_eq!(s.level, GuardLevel::Unchecked);
+        // An end on another pipeline is no confirmation: held at level 1.
+        s = GuardState::parse(&s.text()).after_crash(x(), p);
         assert_eq!((s.level, s.exhausted), (GuardLevel::Unchecked, false));
-        s = s.after_crash(vec!["x".into()]);
-        assert_eq!((s.level, s.exhausted), (GuardLevel::Unchecked, true));
-        // A record raised before the cap was known is held to it.
-        let held = GuardState::parse("level 2\ndriver a830\n").on_driver("a830", cap);
-        assert_eq!(held.level, GuardLevel::Unchecked);
-        let back = GuardState::parse(&held.text());
-        assert_eq!(back.cap, cap);
+        // The same pipeline dying again at level 1 is.
+        s = GuardState::parse(&s.text()).after_crash(x(), p);
+        assert_eq!(s.level, GuardLevel::MatrixByUniform);
+        s = s.after_crash(x(), p);
+        assert_eq!((s.level, s.exhausted), (GuardLevel::MatrixByUniform, true));
+        // A level-1 record with no raising pipeline (an older record) needs
+        // two launches on one pipeline too.
+        let old = GuardState::parse("level 1\ndriver a830\n").after_crash(x(), p);
+        assert_eq!(old.level, GuardLevel::Unchecked);
+        assert_eq!(
+            GuardState::parse(&old.text()).after_crash(x(), p).level,
+            GuardLevel::MatrixByUniform
+        );
+        // A phone that never dies stays at level 0.
+        let quiet = launch("", vec![], "Adreno (TM) 830 0x5143:0x44050001 d");
+        assert_eq!(
+            launch(&quiet.text(), vec![], "Adreno (TM) 830 0x5143:0x44050001 d").level,
+            GuardLevel::Off
+        );
     }
 
     #[test]

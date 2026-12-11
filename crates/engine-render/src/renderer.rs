@@ -25,6 +25,8 @@ mod fog_volume;
 mod gpu_guard;
 mod letterbox;
 mod native_target;
+#[cfg(test)]
+pub(crate) use gpu_guard::guarded_source;
 pub use gpu_guard::{GuardLevel, gpu_guard_level, gpu_workaround_notice, note_app_suspended};
 mod pipeline_probe;
 pub(crate) mod pipes;
