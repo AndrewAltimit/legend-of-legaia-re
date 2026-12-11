@@ -889,7 +889,8 @@ fn the_system_script_steps_once_per_game_frame() {
 /// once its first frame runs (`FUN_80039B7C`, `0x80039DB8`), behind the
 /// system node in the frame's walk: the system pass of the record's first
 /// frame runs ahead of the record, and from the next frame on the record
-/// holds it.
+/// holds it. Only the tile dispatch's spawn sits there; a fresh record
+/// installed any other way keeps the plain order.
 #[test]
 fn a_walk_on_record_holds_the_system_pass_from_its_second_frame() {
     let mut world = World::new();
@@ -900,6 +901,17 @@ fn a_walk_on_record_holds_the_system_pass_from_its_second_frame() {
     world.field_vm.system_pass_open = false;
     world.cutscene.timeline =
         Some(legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(vec![0x21], 0));
+    assert!(
+        !world.step_install_slice_ahead_of_records(),
+        "a record the tile dispatch did not spawn takes no pass ahead"
+    );
+    assert!(!world.system_flag_test(0x010));
+    world
+        .cutscene
+        .timeline
+        .as_mut()
+        .unwrap()
+        .tile_dispatch_spawn = true;
     assert!(
         world.step_install_slice_ahead_of_records(),
         "the frame's system slice is spent ahead of the fresh record"

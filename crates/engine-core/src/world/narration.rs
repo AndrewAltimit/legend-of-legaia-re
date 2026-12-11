@@ -1169,15 +1169,19 @@ impl World {
             return false;
         }
         // A walk-on record the tile dispatch installed behind the last
-        // frame's player tick takes its first slice on this frame's walk,
-        // behind the system node, whose pass opens under the engaged bit
-        // still down ([`Self::engaged_bit_holds_system_pass`]).
-        if self
-            .cutscene
-            .timeline
-            .as_ref()
-            .is_some_and(|t| !t.is_done() && !t.stepped && !t.held_from_install)
-            && !self.engaged_bit_holds_system_pass()
+        // frame's player tick, on a vsync with no game frame, takes its
+        // first slice on this frame's walk, behind the system node, whose
+        // pass opens under the engaged bit still down
+        // ([`Self::engaged_bit_holds_system_pass`]). Only the tile
+        // dispatch's spawn sits there
+        // ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::tile_dispatch_spawn`]):
+        // a record the retail-compare resume installs is one retail has been
+        // running, and an extra pass ahead of it re-ran `urudre1`'s
+        // region-selector arm at the seat (window `(-8, -6, 8, 9)` and
+        // `0x19F` where retail holds `(-10, -6, 8, 14)`).
+        if self.cutscene.timeline.as_ref().is_some_and(|t| {
+            t.tile_dispatch_spawn && !t.is_done() && !t.stepped && !t.held_from_install
+        }) && !self.engaged_bit_holds_system_pass()
         {
             self.step_field_frame_slice();
             return true;
