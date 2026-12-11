@@ -5804,7 +5804,13 @@ endpoints is neither pass's. `battle_jou_nova_v3_scythe_wind_mid_cast`'s TR z
 (tasks `-1`, `-8`, `-17` toward `2816`, `2764`, `2713`) pins at `2849`, but its
 focus words (`-1`, `-1`, `0`) stay open, `1..=4` off their endpoints, and TR z
 pinned beside the focus left on its endpoint reads `.650` against the endpoints'
-`.732`; so that still keeps every word on its endpoint.
+`.732`; so that still keeps every word on its endpoint. A recording of the
+cast from its pre-cast state, which reaches the state's walker tasks and
+`rand()` seed word on the same pass, holds the displayed focus `4` off on each
+axis (`(-346, 421)` stored), and `battle_jou_orb_v3_grand_beam_mid_cast`'s
+open focus z, which the arms bound to `-818..=-816`, at `-818`: the far end of
+the range both times, and a forward walk from the oldest task left in the pool
+reaches each value of the range alike, so the RAM alone does not pin either.
 
 Where no arm's divisor is known, the arms still bound an open word to a range,
 and the frame stands on the endpoint of the task that walked the displayed
@@ -6655,7 +6661,12 @@ the table's beams rasterised alone on `7420` of their `7807` pixels in the
 stage's middle, with `334` of their own outside them, all on the dither fringe.
 The clip does not blend (its record's byte `+1` bit 0 is clear in RAM), so retail
 floors the cursor to the frame, as `PropAnim::pose_key` does. The displayed frame
-is frame `16`, two passes back, and no table in the state holds it
+is frame `16`, two passes back, and no table in the state holds it; a run
+from `minigame_dance_retail_ready` that keeps every vsync's state holds it on
+the vsync before it is drawn, and its raster reads `4.1` against the displayed
+buffer. The beams light on every other displayed frame: the hall's cyclers
+alternate their palette cells between a lit ramp and `0x8000` black after each
+pass's `DrawOTag`
 ([open](../reference/open-rev-eng-threads.md#the-dance-halls-988)).
 
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
