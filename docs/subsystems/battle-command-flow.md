@@ -922,20 +922,20 @@ at `0x801D1738`, in the delay slot of the arts preseed `jal FUN_801DA34C` -
 and the engine syncs it at the same point
 (`World::tick_battle_command`).
 
-A queued box parks the whole battle tick (`World::live_battle_tick` returns
-early), which is the port of retail returning before it reads the flow state
-while `FUN_801D9BBC` reports a box up (`ctx[+0x6B2]`). The same exit holds the
-pad while a tracked widget glide is in flight - the round prompt unfolding,
-the ring's arms sliding in - and parks one late press for the first dispatched
-pass; see [the stepper's return](battle-hud.md#the-steppers-return-holds-the-pad). The glide stepper
-itself is not parked: `FUN_801D0748` calls `FUN_801D9BBC` at `0x801D0B2C`,
-ahead of the stepper-return exit and the hook's `ctx[+0x6B0]` exit at
-`0x801D0BDC`, so the arts entry's chips, pennants and AP plate keep gliding
-under a box. The Hyper Arts lesson's instruction, which the flow-`80` hook
-queues on the pass the chips spawn, therefore leaves them sliding in;
+No overlay-967 prompt parks the battle; see
+[what a prompt holds](#what-a-prompt-holds). The menu SM's stepper-return
+exit holds the pad while a tracked widget glide is in flight - the round
+prompt unfolding, the ring's arms sliding in - and parks one late press for
+the first dispatched pass; see [the stepper's return](battle-hud.md#the-steppers-return-holds-the-pad).
+The glide stepper itself is never parked: `FUN_801D0748` calls
+`FUN_801D9BBC` at `0x801D0B2C`, ahead of the stepper-return exit and the
+hook's `ctx[+0x6B0]` exit at `0x801D0BDC`, so the arts entry's chips,
+pennants and AP plate keep gliding under any hold;
 `crates/engine-session/tests/spar_hyper_arts_chip_slide_disc.rs` holds them
-landing within `CHIP_SLIDE_FRAMES` with no input. A hook that takes the
-rewind exit discards the action and reopens the command menu.
+landing within `CHIP_SLIDE_FRAMES` with no input while the Hyper Arts
+lesson's instruction comes up over them. A hook that takes the rewind exit
+discards the action, reopens the command menu and holds it for the rewind's
+countdown.
 
 **No host arms it.** `World::enter_battle` consumes the disc's own one-shot
 system-flag arm (above), so the native window and the browser play page both
@@ -1071,10 +1071,12 @@ only its *corner* comes from the style table.
 `0x801F6B48`. `x` is either the fixed left margin `0x10` or centred at
 `0xA0 − width/2`; `y` is either the fixed top `0x0E` or bottom-anchored at
 `base − (lines × 14 − 4)` for `base` in `{0x9A, 0xB0, 0xCC}` - the same height
-expression the rect carries. Styles `0, 1, 8, 9` do not wait for
-acknowledgement; `2..=7` do.
+expression the rect carries. Styles `2..=7` are the emitter's "waiting"
+arms and `0, 1, 8, 9` its self-dismissing ones - names for what the arms
+select, not for anything the prompt does: neither kind waits
+([what a prompt holds](#what-a-prompt-holds)).
 
-The wait is not a flag on one actor. The emitter initialises `s4 = 1` and only
+The distinction is not a flag on one actor. The emitter initialises `s4 = 1` and only
 the `0 / 1 / 8 / 9` arms clear it, because table slots `8` and `9` are the `2`
 and `3` arms entered one instruction later - `0x801F7528` / `0x801F7538`, past
 the `move s4, zero`. `s4` then picks the registered actor's sort key (`1 + s4`)
@@ -1134,24 +1136,35 @@ name row above the explainer's top edge. The hosts composite glyphs over
 sprites, so the HUD builder cuts the panels to what the box leaves visible
 (`cut_draws_under`) instead of layering them.
 
-The key decides how long a box stays. A self-dismissing prompt (key `1`) is
-never timed out: the next key-`1` registration reuses its node, and the only
-explicit removals are the hook's `FUN_800319A8(0)` / `FUN_800319A8(1)` pair on
-the suppressed path at flow state `0x5A` (`0x801F71BC..0x801F71D8`) and the
-drain `FUN_800355F0`, which also runs at each round's hand-off: the `0xFE` arm
-opens on `FUN_801D99BC` (`0x801D31E8`), whose drain (`0x801D9A24`) frees every
-node on the list. So the prompt the round was committed under is gone while
-the round plays out: `battle_town01_tetsu_strike` holds only the name plate
-(key `0x23`) and the bottom strip (`0x27`) on the list over Tetsu's swing. `v0_1_battle_command_submenu` still shows the
-`[Begin]` arm's prompt over the category ring it named. The port's battle
-loop parks on any box in its queue, so a self-dismissing box still holds it
-for a dwell (`TUTORIAL_BOX_AUTO_FRAMES`, or until Cross) that retail's does
-not; but when the box leaves the queue it stays on screen as the standing
-prompt (`BattleState::tutorial_standing`) until the next self-dismissing
-emission replaces it, the flow-`0x5A` unregister frees it under a waiting
-box, the round's hand-off drains it (`World::begin_round_execution`), or the
-teardown does. Both hosts draw it with the queue's front
-group (`BattleState::battle_tutorial_boxes_on_screen`).
+The key decides how long a box stays, and only that. A prompt of either kind
+stands until the next registration under its key reuses its node, or until
+something frees it:
+
+- **a sub-draw step that drains the list.** `FUN_801D388C` reads its step's
+  anim byte (`lbu v1,0x1(s0)` at `0x801D4BB8`); for `1` or `3` it calls
+  `FUN_801D99BC`, whose `FUN_800355F0` (`0x801D9A24`) frees every node on the
+  list, and for `2` `FUN_801D9AE8`, which frees only the widget handles. All
+  but four of the fifty steps carry `1` or `3`, so nearly every flow edge
+  clears the lesson's prompts before the next state's go up. The arts entry's
+  confirm (`0x50 -> 0x5A`, step `0xC`, anim `2`) is one that keeps them.
+- **the hook's unregister pair** `FUN_800319A8(0)` / `FUN_800319A8(1)` on the
+  suppressed path at flow state `0x5A` (`0x801F71BC..0x801F71D8`), which
+  frees key `1` only - the cursor's entry glide after the arts entry's
+  prompt;
+- **the round's hand-off**: the `0xFE` arm opens on `FUN_801D99BC`
+  (`0x801D31E8`). So the prompt the round was committed under is gone while
+  the round plays out: `battle_town01_tetsu_strike` holds only the name plate
+  (key `0x23`) and the bottom strip (`0x27`) on the list over Tetsu's swing;
+- **the countdown's expiry** and the teardown (`FUN_800355F0` at `0x801F7374`).
+
+A breakpoint probe on `s5_tetsu_battle` (`FUN_800355F0` and `FUN_800319A8`)
+sees the drain from `0x801D9A2C` on each of the edges `0x1E -> 0x28` and
+`0x28 -> 0x78`. The port keeps the two keys as `BattleState::tutorial_standing`
+and `tutorial_standing_wait`, drains them on the edge's step
+(`BattleState::set_battle_flow`), frees key `1` on entry to the target cursor,
+and clears them at the round's hand-off (`World::begin_round_execution`).
+Both hosts draw them, key `1` first, through
+`BattleState::battle_tutorial_boxes_on_screen`.
 
 Two further consequences fall out of the registrar read: kind `0x0D` is one of the three kinds `FUN_800319A8` refuses to
 free `+0x18` for (`0x80031A30..0x80031A44`, alongside kinds `< 2` and `0x11`),
@@ -1170,10 +1183,50 @@ spell / dialog parsers follow. Disc-gated oracle
 **One dispatch's boxes share the frame.** Each box the handler emits is its
 own registered text actor, so a two-box hook - the lesson intro at the top
 and the directional explainer at the bottom at `Begin | Run` - puts both on
-screen at once. The engine's queue carries a dispatch **group** per box
-(`ActiveTutorialBox::group`); both hosts draw the whole front group
-(`BattleState::battle_tutorial_boxes_on_screen`), a non-waiting member counts
-itself down inside it, and the waiting member holds the group until Cross.
+screen at once.
+
+### What a prompt holds
+
+Nothing. Both kinds register as widget kind `0x0D` (`li a1,0xd` at
+`0x801F75F0`), and the list walker `FUN_80031D00` sends kind `0x0D` through
+its jump table at `0x80010DC0` to `0x800322E0`, which draws the text and
+returns. The walker's one waiting kind is `0x11`, which only the typewriter
+kind `1` turns into, and which a confirm press turns back into `0x0D`
+(`0x80032314..0x8003234C`); no 967 prompt is ever of either. The hook never
+raises the `ctx[+0x6B0]` hold for a prompt either: it stores `1` there only on
+its suppressed path and in its countdown section.
+
+A retail capture shows it. On `s5_tetsu_battle` with no input, the lesson-0
+intro (key `1`, style byte `0x44`) and its dark explainer (key `2`, `0x43`)
+register at flow `0x1E` and stand for 400 vsyncs with `ctx[+0x6B0] = 0`; a
+single Left press then takes `Begin` (`0x1E -> 0x28`) with both still up,
+and the ring's step drains them. Left on the ring takes `Attack` and Left on
+the attack-mode prompt takes `Auto` the same way, under the prompts of
+`0x28` and `0x78`, and Cross on the target cursor commits. Not one press
+lands on a box.
+
+**When a prompt appears.** The hook is suppressed while the glide stepper's
+return `ctx[+0x6B2]` is non-zero (`bnez` at `0x801F6BB4`), so a state's
+prompts register on the first pass after its sub-draw step's glide has
+landed, not on the flow edge: in the capture the round prompt's glide returns
+`0` at vsync 493 and the pair registers at 495. The port stages each edge's
+emission (`BattleState::tutorial_boxes_due`) and registers it once the menu
+reads its pad again (`BattleState::battle_command_pad_held` clear); a later
+edge replaces an emission still waiting.
+
+**What does hold.** A wrong-lesson rewind calls `FUN_801F7628`
+(`0x801F7184` and its siblings), which seeds the `ctx[+0x6B4]` countdown
+(360 vsyncs); the hook's countdown section then raises `ctx[+0x6B0]` every
+pass until the count runs out or a press lands with no glide up, and the
+expiry re-injects the cancel mask. The port arms the same countdown on every
+rewind and parks the command flow on it (`World::sparring_rewind_holds`),
+with the rewind's prompt standing until the expiry or the press. Two
+differences remain: the engine reopens the command menu at the rewind rather
+than backing out at the expiry, so the hold stands over the reopened menu
+instead of the rejected surface, and the hook's re-dispatch after a later
+glide in the same state (the suppressed path clears the latch) is not
+modelled. The sparring caption is the other hold, and it is the side-band's
+([below](#the-opening-caption---the-scus-side-band-not-overlay-967)).
 
 ### The opening caption - the SCUS side-band, not overlay 967
 

@@ -367,7 +367,7 @@ impl World {
         self.battle.tutorial_boxes.clear();
         self.battle.open_banner_group = None;
         self.battle.sparring_countdown_press = false;
-        self.battle.tutorial_standing = None;
+        self.battle.clear_tutorial_standing();
         self.battle.flow = legaia_engine_battle_menus::battle_flow::BattleFlowState::Idle;
         self.battle.round_flow = legaia_engine_battle_loop::round_flow::RoundFlow::default();
         self.battle.commit_log_launch = None;

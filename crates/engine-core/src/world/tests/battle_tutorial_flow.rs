@@ -49,14 +49,24 @@ fn tutorial_battle_world() -> World {
     world
 }
 
-/// Texts of the boxes currently queued, front first.
+/// Texts of the prompts the hook has put up: the standing key-`1` and
+/// key-`2` prompts, then an emission still waiting on its state's glide,
+/// then the box queue (caption, banner).
 fn queued(world: &World) -> Vec<String> {
-    world
-        .battle
-        .tutorial_boxes
+    let b = &world.battle;
+    b.tutorial_standing
         .iter()
+        .chain(b.tutorial_standing_wait.iter())
+        .chain(b.tutorial_boxes_due.iter())
+        .chain(b.tutorial_boxes.iter())
         .map(|b| b.text.clone())
         .collect()
+}
+
+/// Forget every prompt on screen, as a test's "dismiss" between hooks.
+fn clear_prompts(world: &mut World) {
+    world.battle.clear_tutorial_standing();
+    world.battle.tutorial_boxes.clear();
 }
 
 #[test]
@@ -207,7 +217,8 @@ fn opening_a_turn_raises_the_turn_prompt_and_queues_the_lesson_intro() {
         queued(&world),
         vec![marker(msg::LESSON0_INTRO), marker(msg::HOWTO_DIRECTIONAL)]
     );
-    assert!(world.battle.battle_tutorial_box_up());
+    // Neither holds the battle: a 967 prompt is a standing text actor.
+    assert!(!world.battle.battle_tutorial_box_up());
 }
 
 /// Take `Begin` on the round prompt - retail's `0x1E -> 0x28` (the confirm arm
@@ -225,7 +236,7 @@ fn the_command_menu_raises_the_category_prompt_after_begin_is_taken() {
     let mut world = tutorial_battle_world();
     world.open_battle_command(0);
     // Drain the two intro boxes (the second waits for input).
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     // The turn opens on `Begin | Run`; the ring is behind it.
     assert_eq!(world.battle.flow, BattleFlowState::TurnPrompt);
     take_begin(&mut world);
@@ -238,20 +249,25 @@ fn the_command_menu_raises_the_category_prompt_after_begin_is_taken() {
 fn a_hook_fires_once_per_entry_into_its_flow_state() {
     let mut world = tutorial_battle_world();
     world.open_battle_command(0);
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     take_begin(&mut world);
     assert_eq!(queued(&world).len(), 1);
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     // Still in the category menu: the one-shot latch swallows the re-dispatch.
     world.tick_battle_command();
-    assert!(queued(&world).is_empty(), "latched - no second emission");
+    assert!(
+        queued(&world).is_empty(),
+        "latched - no second emission: {:?} flow {:?}",
+        queued(&world),
+        world.battle.flow
+    );
 }
 
 #[test]
 fn picking_the_item_window_during_the_attack_lesson_rewinds() {
     let mut world = tutorial_battle_world();
     world.open_battle_command(0);
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     world.battle.command = Some(BattleCommandSession {
         actor: 0,
         party_slot: 0,
@@ -271,7 +287,7 @@ fn the_item_window_is_allowed_once_the_item_lesson_is_running() {
     let mut world = tutorial_battle_world();
     world.battle.tutorial.as_mut().unwrap().lesson = TutorialLesson::Items.raw();
     world.open_battle_command(0);
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     world.battle.command = Some(BattleCommandSession {
         actor: 0,
         party_slot: 0,
@@ -297,7 +313,7 @@ fn hardcore_leaves_the_item_lesson_its_window() {
     assert!(!world.run_battle_items_allowed());
     world.battle.tutorial.as_mut().unwrap().lesson = TutorialLesson::Items.raw();
     world.open_battle_command(0);
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     world.battle.command = Some(BattleCommandSession {
         actor: 0,
         party_slot: 0,
@@ -320,7 +336,7 @@ fn run_is_rejected_for_the_whole_sparring_fight() {
         let mut world = std::mem::replace(&mut world, tutorial_battle_world());
         world.battle.tutorial.as_mut().unwrap().lesson = lesson.raw();
         world.open_battle_command(0);
-        world.battle.tutorial_boxes.clear();
+        clear_prompts(&mut world);
         world.battle.command = Some(BattleCommandSession {
             actor: 0,
             party_slot: 0,
@@ -341,7 +357,7 @@ fn run_is_rejected_for_the_whole_sparring_fight() {
 fn committing_the_taught_category_is_accepted_and_advances_the_lesson() {
     let mut world = tutorial_battle_world();
     world.open_battle_command(0);
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     // Attack confirmed on a monster - retail category 3, which lesson 0 teaches.
     world.battle.command = Some(BattleCommandSession {
         actor: 0,
@@ -354,12 +370,10 @@ fn committing_the_taught_category_is_accepted_and_advances_the_lesson() {
         },
     });
     world.tick_battle_command();
-    // The commit's box, then the next seated member's ring (three are
-    // seated here), whose flow edge the commit records on its own pass.
-    assert_eq!(
-        queued(&world),
-        vec![marker(msg::NOW_BEGIN), marker(msg::PICK_ATTACK)]
-    );
+    // The next seated member's ring (three are seated here), whose flow
+    // edge the commit records on its own pass: the ring's step drains the
+    // list and its prompt replaces the commit's before either registers.
+    assert_eq!(queued(&world), vec![marker(msg::PICK_ATTACK)]);
     // The strike commits and the ring walks on to the next member that owes
     // a command, so slot 0's session is gone.
     assert!(
@@ -370,7 +384,7 @@ fn committing_the_taught_category_is_accepted_and_advances_the_lesson() {
 
     // The bump lands at the next turn start, so lesson 1's intro is what the
     // following turn opens with.
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     world.battle.flow = BattleFlowState::Idle;
     world.open_battle_command(0);
     assert_eq!(
@@ -403,7 +417,7 @@ fn drill_world() -> World {
     assert!(world.battle.arts_input.is_some(), "the arts entry opens");
     assert_eq!(world.battle.flow, BattleFlowState::ArtsCommandEntry);
     assert!(queued(&world).contains(&marker(msg::ENTER_HIGH_LOW_HIGH)));
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     world
 }
 
@@ -438,16 +452,13 @@ fn the_somersault_entry_passes_the_drill_and_commits_the_last_lesson() {
         [0x0F, 0x0E, 0x0F],
         "the hook sees the gauge's swing bytes"
     );
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     // The entry ends on the target cursor (retail's `0x5A`): the confirm
     // commits on the lone target.
     arts_press(&mut world, PadButton::Cross);
     assert!(world.battle.arts_input.is_none(), "the art commits");
-    // The commit's box, then the next seated member's ring's.
-    assert_eq!(
-        queued(&world),
-        vec![marker(msg::NOW_BEGIN), marker(msg::PICK_ATTACK)]
-    );
+    // The next seated member's ring's prompt replaces the commit's.
+    assert_eq!(queued(&world), vec![marker(msg::PICK_ATTACK)]);
     assert!(world.battle.tutorial.as_ref().unwrap().pending_advance);
 }
 
@@ -547,7 +558,7 @@ fn an_auto_attack_in_the_drill_lesson_rewinds() {
     let mut world = tutorial_battle_world();
     world.battle.tutorial.as_mut().unwrap().lesson = TutorialLesson::HyperArts.raw();
     world.open_battle_command(0);
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     world.battle.command = Some(BattleCommandSession {
         actor: 0,
         party_slot: 0,
@@ -571,49 +582,70 @@ fn an_auto_attack_in_the_drill_lesson_rewinds() {
     );
 }
 
+/// A 967 prompt holds nothing: retail registers both kinds as widget kind
+/// `0x0D`, which the list walker `FUN_80031D00` draws and never waits on,
+/// and `s5_tetsu_battle` takes `Begin` on a single Left press with the
+/// lesson intro and its dark explainer standing (`0x1E -> 0x28`, no Cross).
 #[test]
-fn a_box_on_screen_parks_the_battle_loop() {
-    let mut world = tutorial_battle_world();
-    world.open_battle_command(0);
-    assert!(world.battle.battle_tutorial_box_up());
-    let before = world.battle_ctx.action_state;
-    // The live tick must not advance the action SM while a box waits.
-    world.live_battle_tick();
-    assert_eq!(world.battle_ctx.action_state, before);
-    assert!(world.battle.battle_tutorial_box_up(), "box still waiting");
-}
-
-#[test]
-fn a_waiting_box_dismisses_on_cross_and_a_plain_one_times_out() {
+fn a_prompt_holds_nothing_and_the_menu_reads_the_pad_under_it() {
     use legaia_engine_system::input::PadButton;
     let mut world = tutorial_battle_world();
     world.open_battle_command(0);
-    // Box 0 is style 0 (no wait); box 1 is style 3 (waits).
-    assert!(!world.battle.tutorial_boxes[0].waits_for_input);
-    assert!(world.battle.tutorial_boxes[1].waits_for_input);
+    world.battle.register_due_tutorial_boxes();
+    assert!(
+        !world.battle.battle_tutorial_box_up(),
+        "no prompt parks the loop"
+    );
+    assert!(world.battle.tutorial_standing.is_some());
+    assert!(world.battle.tutorial_standing_wait.is_some());
+    // Begin, by direction, straight through the standing pair.
+    world.set_pad(0);
+    world.set_pad(PadButton::Left.mask());
+    world.tick_battle_command();
+    world.set_pad(0);
+    assert_eq!(world.battle.flow, BattleFlowState::CategoryMenu);
+    // The ring's step (anim `1`) drained the pair; the ring's own prompt is
+    // what is up now, waiting on the step's glide.
+    assert_eq!(queued(&world), vec![marker(msg::PICK_ATTACK)]);
+}
 
-    // The plain box ages out on its own.
-    let frames = world.battle.tutorial_boxes[0].frames_remaining;
-    for _ in 0..frames {
-        world.tick_battle_tutorial_boxes();
-    }
-    assert_eq!(world.battle.tutorial_boxes.len(), 1, "plain box expired");
-
-    // The waiting box sits there until Cross.
+/// Neither kind times out and neither needs a press: a "waiting" style is
+/// the key-`2` text actor with the dark skin, and it stands as long as the
+/// key-`1` one does - until the next registration under its key, or a
+/// drain.
+#[test]
+fn both_prompt_kinds_stand_until_replaced_or_drained() {
+    let mut world = tutorial_battle_world();
+    world.open_battle_command(0);
+    world.battle.register_due_tutorial_boxes();
+    let key1 = world.battle.tutorial_standing.clone().expect("key 1");
+    let key2 = world.battle.tutorial_standing_wait.clone().expect("key 2");
+    assert!(!key1.waits_for_input && key2.waits_for_input);
     for _ in 0..600 {
         world.tick_battle_tutorial_boxes();
     }
-    assert_eq!(world.battle.tutorial_boxes.len(), 1, "still waiting");
-    world.input.set_pad(PadButton::Cross.mask());
-    world.tick_battle_tutorial_boxes();
-    assert!(world.battle.tutorial_boxes.is_empty(), "acknowledged");
+    assert_eq!(world.battle.tutorial_standing.as_ref(), Some(&key1));
+    assert_eq!(world.battle.tutorial_standing_wait.as_ref(), Some(&key2));
+    // Both draw, key 1 first (the walker's key order).
+    let on_screen: Vec<_> = world
+        .battle
+        .battle_tutorial_boxes_on_screen()
+        .map(|b| b.text.clone())
+        .collect();
+    assert_eq!(on_screen, vec![key1.text.clone(), key2.text.clone()]);
+    // The round's hand-off drains the list.
+    world.battle.clear_tutorial_standing();
+    assert_eq!(world.battle.battle_tutorial_boxes_on_screen().count(), 0);
 }
 
 #[test]
-fn every_queued_box_carries_a_decodable_retail_placement() {
+fn every_emitted_box_carries_a_decodable_retail_placement() {
     let mut world = tutorial_battle_world();
     world.open_battle_command(0);
-    for b in &world.battle.tutorial_boxes {
+    world.battle.register_due_tutorial_boxes();
+    let boxes: Vec<_> = world.battle.battle_tutorial_boxes_on_screen().collect();
+    assert!(!boxes.is_empty());
+    for b in boxes {
         let pos = b.position(96).expect("style inside the retail 0..=9 table");
         assert!(pos.0 >= 0 && pos.1 >= 0, "box {b:?} placed off-screen");
     }
@@ -707,31 +739,27 @@ fn the_completion_countdown_takes_the_sparring_fight_back_to_the_field() {
 }
 
 #[test]
-fn a_press_skips_the_completion_countdown_once_the_sign_off_box_is_gone() {
+fn a_press_with_no_glide_up_skips_the_completion_countdown() {
     let mut world = closed_sparring_world();
-    // A press with the sign-off box up only dismisses the box
-    // (`ctx[+0x6B2] != 0` guards the zeroing at `0x801F7224`) ...
+    // The guard on the zeroing at `0x801F7224` is `ctx[+0x6B2]`, the glide
+    // stepper's return - not the sign-off box, which stands and holds
+    // nothing. With no glide in flight the first press ends the wait.
     world.set_pad(0);
     let _ = world.tick();
-    world.set_pad(legaia_engine_system::input::PadButton::Cross.mask());
-    let _ = world.tick();
-    world.set_pad(0);
-    let _ = world.tick();
+    assert_eq!(world.battle.sideband.phase, 2, "the countdown runs");
     assert!(
-        world.battle.tutorial_boxes.is_empty(),
-        "Cross dismisses the box"
+        world
+            .battle
+            .battle_tutorial_boxes_on_screen()
+            .any(|b| b.text == marker(msg::PRACTICE_OVER)),
+        "the sign-off stands"
     );
-    assert_eq!(
-        world.battle.sideband.phase, 2,
-        "... and leaves the countdown running"
-    );
-    // ... and the next press ends the wait.
-    world.set_pad(legaia_engine_system::input::PadButton::Circle.mask());
+    world.set_pad(legaia_engine_system::input::PadButton::Cross.mask());
     let _ = world.tick();
     world.set_pad(0);
     assert_eq!(
         world.battle.sideband.phase, 3,
-        "a press with no box up skips the wait"
+        "a press with no glide up skips the wait"
     );
     let mut frames = 0u32;
     while world.mode == SceneMode::Battle && frames < 200 {
@@ -748,7 +776,7 @@ fn a_press_skips_the_completion_countdown_once_the_sign_off_box_is_gone() {
 #[test]
 fn a_closed_sparring_fight_runs_no_more_battle() {
     let mut world = closed_sparring_world();
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     let action_state = world.battle_ctx.action_state;
     let flow = world.battle.flow;
     for _ in 0..100 {
@@ -875,64 +903,44 @@ fn any_fight_is_held_by_its_enemy_names() {
 /// loop - but stays on screen until the next one replaces it.
 #[test]
 fn a_self_dismissing_prompt_stands_until_the_next_one_replaces_it() {
-    use legaia_engine_system::input::PadButton;
     let mut world = tutorial_battle_world();
     world.open_battle_command(0);
-    let intro = world.battle.tutorial_boxes[0].text.clone();
-    assert!(world.battle.tutorial_boxes[0].stands);
-    assert!(
-        !world.battle.tutorial_boxes[1].stands,
-        "a waiting box is key 2"
-    );
-    // While the intro is queued it is the registration itself.
+    // The edge's pair waits on the round prompt's glide, then registers.
     assert!(world.battle.tutorial_standing.is_none());
-    assert_eq!(world.battle.battle_tutorial_boxes_on_screen().count(), 2);
-
-    let frames = world.battle.tutorial_boxes[0].frames_remaining;
-    for _ in 0..frames {
-        world.tick_battle_tutorial_boxes();
-    }
-    // Out of the queue, still drawn - beside the explainer that waits.
-    assert_eq!(world.battle.tutorial_boxes.len(), 1);
-    assert_eq!(
-        world.battle.tutorial_standing.as_ref().map(|b| &b.text),
-        Some(&intro)
-    );
-    let on: Vec<_> = world
+    assert_eq!(world.battle.tutorial_boxes_due.len(), 2);
+    world.battle.register_due_tutorial_boxes();
+    let intro = world
         .battle
-        .battle_tutorial_boxes_on_screen()
-        .map(|b| b.text.clone())
-        .collect();
-    assert_eq!(on.len(), 2);
-    assert_eq!(on[0], intro);
-
-    // Acknowledge the explainer: nothing holds the loop, the prompt stands.
-    world.input.set_pad(PadButton::Cross.mask());
-    world.tick_battle_tutorial_boxes();
+        .tutorial_standing
+        .as_ref()
+        .unwrap()
+        .text
+        .clone();
+    assert_eq!(intro, marker(msg::LESSON0_INTRO));
+    assert_eq!(world.battle.battle_tutorial_boxes_on_screen().count(), 2);
     assert!(!world.battle.battle_tutorial_box_up(), "the loop is free");
     assert_eq!(
         world.battle.battle_tutorial_box().map(|b| &b.text),
         Some(&intro),
         "hosts still park the plaque seat under it"
     );
-    assert_eq!(world.battle.battle_tutorial_boxes_on_screen().count(), 1);
 
-    // `[Begin]` registers the category prompt: one key-1 actor, so the
-    // intro is gone the moment the new one is up.
+    // `[Begin]` runs the ring's step (anim `1`), which drains both, and
+    // registers the category prompt once its glide has landed.
     take_begin(&mut world);
-    assert_eq!(queued(&world), vec![marker(msg::PICK_ATTACK)]);
+    assert_eq!(world.battle.battle_tutorial_boxes_on_screen().count(), 0);
+    world.battle.register_due_tutorial_boxes();
     let on: Vec<_> = world
         .battle
         .battle_tutorial_boxes_on_screen()
         .map(|b| b.text.clone())
         .collect();
+    // ...and that one stands over the ring it named, as
+    // `v0_1_battle_command_submenu` shows.
     assert_eq!(on, vec![marker(msg::PICK_ATTACK)]);
-    // ...and that one stands over the ring it named once it leaves the
-    // queue, as `v0_1_battle_command_submenu` shows.
-    world.input.set_pad(0);
-    world.input.set_pad(PadButton::Cross.mask());
-    world.tick_battle_tutorial_boxes();
-    assert!(world.battle.tutorial_boxes.is_empty());
+    for _ in 0..600 {
+        world.tick_battle_tutorial_boxes();
+    }
     assert_eq!(
         world
             .battle
@@ -950,7 +958,7 @@ fn a_self_dismissing_prompt_stands_until_the_next_one_replaces_it() {
 #[test]
 fn the_standing_prompt_leaves_with_the_rounds_hand_off() {
     let mut world = tutorial_battle_world();
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     world.battle.tutorial_standing =
         Some(legaia_engine_battle_menus::battle_flow::ActiveTutorialBox {
             text: "standing".to_string(),
@@ -973,7 +981,7 @@ fn the_standing_prompt_leaves_with_the_rounds_hand_off() {
 #[test]
 fn only_a_967_prompt_stands() {
     let mut world = tutorial_battle_world();
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     world.battle.tutorial_boxes.push_back(
         legaia_engine_battle_menus::battle_flow::ActiveTutorialBox {
             text: "caption".to_string(),
@@ -1025,7 +1033,7 @@ fn the_tutorial_reads_the_two_option_words() {
 #[test]
 fn the_completion_countdown_drains_once_a_pass_by_the_step() {
     let mut world = closed_sparring_world();
-    world.battle.tutorial_boxes.clear();
+    clear_prompts(&mut world);
     let countdown = |w: &World| w.battle.tutorial.as_ref().unwrap().countdown;
     let start = countdown(&world);
     let mut seen = Vec::new();
@@ -1044,4 +1052,50 @@ fn the_completion_countdown_drains_once_a_pass_by_the_step() {
     world.battle.anim_pass_vsyncs = 3;
     world.run_sparring_hook_frame();
     assert_eq!(world.battle.sideband.phase, 3, "the pass skips the wait");
+}
+
+/// A wrong-lesson rewind is the one 967 exit that holds the flow: every
+/// rewind arm calls `FUN_801F7628` (`0x801F7184` and its siblings), whose
+/// `ctx[+0x6B4]` countdown raises `ctx[+0x6B0]` until it runs out or a press
+/// lands with no glide up (`0x801F71FC..0x801F7280`). The rewind's prompt
+/// stands through the hold and leaves with it.
+#[test]
+fn a_rewind_holds_the_flow_through_its_countdown_until_a_press() {
+    use legaia_engine_system::input::PadButton;
+    let mut world = tutorial_battle_world();
+    // Past the sparring caption: the per-pass hook call is live.
+    world.battle.sideband.phase = 2;
+    world.open_battle_command(0);
+    clear_prompts(&mut world);
+    world.battle.command = Some(BattleCommandSession {
+        actor: 0,
+        party_slot: 0,
+        no_escape: false,
+        phase: CommandPhase::RunAway,
+    });
+    world.tick_battle_command();
+    assert!(world.sparring_rewind_holds(), "the rewind arms the hold");
+    let standing = |w: &World| w.battle.tutorial_standing.as_ref().map(|b| b.text.clone());
+    assert_eq!(standing(&world), Some(marker(msg::NO_RUNNING)));
+    // The hold outlasts any glide with no input, and its prompt stands.
+    for _ in 0..120 {
+        world.set_pad(0);
+        let _ = world.tick();
+    }
+    assert!(world.sparring_rewind_holds(), "360 vsyncs, not yet run out");
+    assert_eq!(standing(&world), Some(marker(msg::NO_RUNNING)));
+    // A press ends it, and the rewind's prompt goes with it.
+    let mut ended = false;
+    for _ in 0..8 {
+        world.set_pad(PadButton::Circle.mask());
+        let _ = world.tick();
+        world.set_pad(0);
+        let _ = world.tick();
+        if !world.sparring_rewind_holds() {
+            ended = true;
+            break;
+        }
+    }
+    assert!(ended, "a press ends the rewind's countdown");
+    assert_ne!(standing(&world), Some(marker(msg::NO_RUNNING)));
 }

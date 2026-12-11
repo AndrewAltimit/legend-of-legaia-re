@@ -476,24 +476,33 @@ impl World {
         // window its entry left on screen keeps sliding out.
         self.battle.step_arts_list_window();
 
-        // A message box on screen parks the entire battle - retail's
-        // `FUN_801D0748` returns before it reads the flow state when
-        // `FUN_801D9BBC` reports a box up (`ctx[+0x6B2]`). The guard is the
-        // box queue, not the tutorial: the battle-open formation banner
-        // (`raise_battle_open_banner`) rides the same single surface, and
-        // gating on `battle_tutorial` meant an `Ambushed!` outside the
-        // sparring fight queued a box nothing ever ticked or dismissed.
-        // REF: FUN_801D0748, FUN_801D9BBC
+        // The sparring hook dispatches only on a pass whose stepper return
+        // `ctx[+0x6B2]` reads `0` (`bnez` at `0x801F6BB4`): the prompts the
+        // last flow edge emitted register once its glide has landed.
+        // REF: FUN_801F6B70
+        // Under a rewind's countdown the surface does not move, so the
+        // latch holds and nothing new registers until it runs out.
+        if !self.battle.tutorial_boxes_due.is_empty()
+            && !self.battle.battle_command_pad_held()
+            && !self.sparring_rewind_holds()
+        {
+            self.battle.register_due_tutorial_boxes();
+        }
+
+        // The sparring caption and the battle-open formation banner park the
+        // entire battle while they are up (the caption is the side-band's
+        // `ctx[+0x6B0]` hold, the banner sits under the intro timer). The
+        // overlay-967 prompts never reach this queue - they stand and hold
+        // nothing - but a wrong-lesson rewind's countdown holds the flow as
+        // `ctx[+0x6B0]` does (`World::sparring_rewind_holds`).
+        // REF: FUN_801D0748, FUN_801F6B70
         //
         // The stepper itself runs ahead of every hold `FUN_801D0748` takes
         // (`jal 0x801D9BBC` at `0x801D0B2C`; the stepper-return exit at
         // `0x801D0BA0` and the hook's `ctx[+0x6B0]` exit at `0x801D0BDC`
         // both come after it), so the arts entry's chips, pennants and AP
-        // plate keep gliding under a box. Parked ahead of the entry's own
-        // step, the Hyper Arts lesson's instruction (queued by the flow-`80`
-        // hook on the pass the chips spawn) left them on seat A until a
-        // press dismissed it.
-        if self.tick_battle_tutorial_boxes() {
+        // plate keep gliding under a hold.
+        if self.tick_battle_tutorial_boxes() || self.sparring_rewind_holds() {
             if let Some(session) = self.battle.arts_input.as_mut() {
                 session.step_glides();
             }

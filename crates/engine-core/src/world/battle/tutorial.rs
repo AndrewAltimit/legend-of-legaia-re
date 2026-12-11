@@ -9,16 +9,17 @@
 //!
 //! ## Frame shape
 //!
-//! 1. [`World::tick_battle_tutorial_boxes`] runs first in the battle tick. If a
-//!    box is up it ages / acknowledges it and the caller parks the whole battle
-//!    loop - the port of retail's `ctx[+0x6B2]` guard, which makes
-//!    `FUN_801D0748` return before it looks at the flow state at all.
-//! 2. Otherwise the command flow runs, and each time it *changes* the flow
-//!    state [`BattleState::set_battle_flow`] clears the one-shot latch and dispatches
-//!    the hook, queueing whatever boxes the `(state, lesson)` cross-product
-//!    yields.
-//! 3. A hook that takes the rewind exit reopens the command menu instead of
-//!    letting the action through - the wrong-lesson bounce.
+//! 1. Each time the command flow *changes* the flow state,
+//!    [`BattleState::set_battle_flow`] drains the prompts the edge's sub-draw
+//!    step frees, clears the one-shot latch and dispatches the hook; the
+//!    boxes the `(state, lesson)` cross-product yields register once the
+//!    state's glide has landed ([`BattleState::register_due_tutorial_boxes`])
+//!    and then stand. None of them holds the battle.
+//! 2. A hook that takes the rewind exit reopens the command menu instead of
+//!    letting the action through - the wrong-lesson bounce - and arms the
+//!    countdown that holds the flow ([`World::sparring_rewind_holds`]).
+//! 3. The box queue ([`World::tick_battle_tutorial_boxes`]) carries only the
+//!    sparring caption and the battle-open banner, which do park the tick.
 
 use super::*;
 
@@ -189,16 +190,15 @@ impl World {
     /// Age the box queue one frame. Returns `true` when a box is (still) up and
     /// the battle loop must park.
     ///
-    /// The whole front group ages together (one dispatch's boxes are on
-    /// screen at once - [`BattleState::battle_tutorial_boxes_on_screen`]). Inside
-    /// it, a waiting box (styles `2..=7`) dismisses on Cross; a non-waiting
-    /// box (`0`, `1`, `8`, `9`) counts itself down, and Cross skips it early
-    /// so the player is never made to sit through a burst of them. The
-    /// sparring caption is the one box any pad press dismisses - retail's
-    /// `FUN_80056208` phase-1 test is on the whole packed pad word - and the
-    /// side-band tick, which runs ahead of this every frame, is what retires
-    /// it and opens the round it was holding back
-    /// (`world/battle/sideband.rs`).
+    /// The queue carries the two battle message boxes that do hold the
+    /// flow, neither of them an overlay-967 prompt: the sparring caption,
+    /// which any pad press dismisses - retail's `FUN_80056208` phase-1 test
+    /// is on the whole packed pad word - and whose side-band tick (running
+    /// ahead of this every frame) retires it and opens the round it was
+    /// holding back (`world/battle/sideband.rs`); and the battle-open
+    /// formation banner, which the intro timer's expiry sweeps. The 967
+    /// prompts stand outside the queue
+    /// ([`BattleState::register_tutorial_box`]) and hold nothing.
     pub(in crate::world) fn tick_battle_tutorial_boxes(&mut self) -> bool {
         use legaia_engine_system::input::PadButton;
 
@@ -235,35 +235,31 @@ impl World {
             .iter()
             .position(|b| b.group != group)
             .unwrap_or(self.battle.tutorial_boxes.len());
-        // The hook's unregister pair: under a waiting box at flow `0x5A` it
-        // frees text actors `0` and `1` (`0x801F71BC..0x801F71D8`), so the
-        // standing prompt goes when the target cursor opens over one.
-        if self.battle.flow.raw() == 0x5A
-            && self
-                .battle
-                .tutorial_boxes
-                .iter()
-                .take(keep_from)
-                .any(|b| b.waits_for_input)
-        {
-            self.battle.tutorial_standing = None;
-        }
         let mut i = 0;
         let mut end = keep_from;
         while i < end {
             if done(&self.battle.tutorial_boxes[i]) {
-                // A self-dismissing prompt leaves the queue, not the
-                // screen: it is the key-`1` actor until the next one.
-                if let Some(b) = self.battle.tutorial_boxes.remove(i)
-                    && b.stands
-                {
-                    self.battle.tutorial_standing = Some(b);
-                }
+                self.battle.tutorial_boxes.remove(i);
                 end -= 1;
             } else {
                 i += 1;
             }
         }
         true
+    }
+
+    /// The sparring hook's hold over the command flow: the wrong-lesson
+    /// countdown `ctx[+0x6B4]` that `FUN_801F7628` seeds, during which the
+    /// hook raises `ctx[+0x6B0] = 1` (`0x801F7218`) and `FUN_801D0748`
+    /// returns at `0x801D0BDC` - after its glide stepper, so the HUD keeps
+    /// gliding. The completion's own countdown is the side-band's
+    /// (`BattleState::sparring_closing`).
+    ///
+    /// REF: FUN_801F6B70, FUN_801D0748
+    pub(in crate::world) fn sparring_rewind_holds(&self) -> bool {
+        self.battle
+            .tutorial
+            .as_ref()
+            .is_some_and(|t| t.countdown > 0 && !t.finished)
     }
 }

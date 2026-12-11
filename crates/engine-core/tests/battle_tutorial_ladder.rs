@@ -25,8 +25,9 @@
 //!   the measured `(x, y, w, lines*14 - 4)` the emitter registers - the height
 //!   is a function of the line count alone, and the bottom-anchored styles put
 //!   the box's *bottom* at their anchor;
-//! * a box on screen parks the battle loop (`ctx[+0x6B2]`), so no pad-driven
-//!   frame can advance the action SM past it.
+//! * a prompt on screen holds nothing: it is a standing text actor of kind
+//!   `0x0D`, which retail's list walker never waits on, so the pad-driven
+//!   command flow moves on under it.
 
 use legaia_engine_battle::battle_tutorial::{
     BattleTutorial, BattleTutorialScript, BoxStyle, OVERLAY_967_BASE_VA, TutorialLesson, msg,
@@ -127,9 +128,17 @@ fn walk_into_battle(w: &mut World) {
 ///
 /// Returns the number of boxes inspected, so a caller can prove the read was
 /// not vacuous.
-fn inspect_boxes(w: &World) -> usize {
+fn inspect_boxes(w: &World, seen: &mut std::collections::BTreeSet<String>) -> usize {
     let mut n = 0;
-    for b in &w.battle.tutorial_boxes {
+    // The sparring caption is a placement record's box, not an emission.
+    for b in w
+        .battle
+        .battle_tutorial_boxes_on_screen()
+        .filter(|b| b.placed.is_none())
+    {
+        if !seen.insert(b.text.clone()) {
+            continue;
+        }
         let width: i16 = b
             .text
             .lines()
@@ -173,28 +182,6 @@ fn inspect_boxes(w: &World) -> usize {
     n
 }
 
-/// Dismiss every queued box with Cross, inspecting each before it goes.
-/// Returns the total number of boxes seen.
-fn drain_boxes(w: &mut World) -> usize {
-    let mut seen = 0;
-    for _ in 0..600 {
-        if w.battle.tutorial_boxes.is_empty() {
-            break;
-        }
-        seen += inspect_boxes(w);
-        w.set_pad(InputState::mask_of([PadButton::Cross]));
-        let _ = w.tick();
-        w.set_pad(0);
-        let _ = w.tick();
-    }
-    assert!(
-        w.battle.tutorial_boxes.is_empty(),
-        "box queue never drained: {:?}",
-        w.battle.tutorial_boxes
-    );
-    seen
-}
-
 #[test]
 fn a_primed_sparring_fight_raises_prompts_and_every_box_places_by_the_emitter() {
     let mut w = primed_world();
@@ -209,40 +196,41 @@ fn a_primed_sparring_fight_raises_prompts_and_every_box_places_by_the_emitter() 
         "the sparring fight opens on lesson 0"
     );
 
-    // Let the round prompt open; the turn-start hook (state 30) fires with it.
+    // Let the round prompt open; the turn-start hook (state 30) fires once
+    // its glide has landed. The sparring caption holds the round first; any
+    // press dismisses it.
+    let mut seen = std::collections::BTreeSet::new();
     let mut boxes = 0;
-    for _ in 0..0x200 {
-        if w.battle.battle_tutorial_box_up() {
+    for _ in 0..0x400 {
+        boxes += inspect_boxes(&w, &mut seen);
+        if boxes > 0 {
             break;
         }
-        w.set_pad(0);
-        let _ = w.tick();
+        step_past_caption(&mut w);
     }
-    assert!(
-        w.battle.battle_tutorial_box_up(),
-        "the turn-start hook never raised a prompt"
-    );
+    assert!(boxes > 0, "the turn-start hook never raised a prompt");
     assert_eq!(
         w.battle.flow,
         BattleFlowState::TurnPrompt,
         "the first hook state is the round prompt"
     );
-    boxes += drain_boxes(&mut w);
 
     // Walk the command flow forward by pad. Cross takes Begin off the round
     // prompt and then commits an Attack; each transition is a fresh hook state,
-    // and every box it queues is inspected on the way through.
-    for _ in 0..0x400 {
+    // and every prompt it raises is inspected on the way through.
+    // A prompt registers once its state's glide lands and stands until the
+    // next edge, so each press waits out the glides with the pad idle.
+    'walk: for _ in 0..0x100 {
+        for _ in 0..40 {
+            w.set_pad(0);
+            let _ = w.tick();
+            boxes += inspect_boxes(&w, &mut seen);
+            if w.battle.tutorial.is_none() || w.mode != SceneMode::Battle {
+                break 'walk;
+            }
+        }
         w.set_pad(InputState::mask_of([PadButton::Cross]));
         let _ = w.tick();
-        w.set_pad(0);
-        let _ = w.tick();
-        if w.battle.battle_tutorial_box_up() {
-            boxes += drain_boxes(&mut w);
-        }
-        if w.battle.tutorial.is_none() || w.mode != SceneMode::Battle {
-            break;
-        }
     }
 
     assert!(
@@ -252,36 +240,52 @@ fn a_primed_sparring_fight_raises_prompts_and_every_box_places_by_the_emitter() 
     );
 }
 
+/// One idle tick pair, pressing Circle while the sparring caption (the one
+/// queued box) is up - any press dismisses it.
+fn step_past_caption(w: &mut World) {
+    let pad = if w.battle.battle_tutorial_box_up() {
+        InputState::mask_of([PadButton::Circle])
+    } else {
+        0
+    };
+    w.set_pad(pad);
+    let _ = w.tick();
+    w.set_pad(0);
+    let _ = w.tick();
+}
+
 #[test]
-fn a_box_on_screen_parks_the_pad_driven_battle_loop() {
+fn a_prompt_on_screen_holds_nothing_and_the_flow_moves_under_it() {
     let mut w = primed_world();
     walk_into_battle(&mut w);
-    for _ in 0..0x200 {
-        if w.battle.battle_tutorial_box_up() {
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..0x400 {
+        if inspect_boxes(&w, &mut seen) > 0 {
             break;
         }
+        step_past_caption(&mut w);
+    }
+    assert!(!seen.is_empty(), "no prompt raised");
+    assert_eq!(w.battle.flow, BattleFlowState::TurnPrompt);
+    // Both of the lesson's prompts stand for as long as nothing is pressed
+    // - neither times out ...
+    for _ in 0..600 {
         w.set_pad(0);
         let _ = w.tick();
     }
-    assert!(w.battle.battle_tutorial_box_up(), "no prompt raised");
-
-    // Retail's `ctx[+0x6B2]` guard: `FUN_801D0748` returns before it looks at
-    // the flow state at all while a box is up, so nothing downstream may move.
-    let action_state = w.battle_ctx.action_state;
-    let flow = w.battle.flow;
-    for _ in 0..30 {
-        w.set_pad(0);
-        let _ = w.tick();
-    }
-    assert_eq!(
-        w.battle_ctx.action_state, action_state,
-        "the action SM advanced while a tutorial box was up"
-    );
-    assert_eq!(w.battle.flow, flow, "the command flow advanced under a box");
+    assert_eq!(w.battle.flow, BattleFlowState::TurnPrompt);
+    assert_eq!(w.battle.battle_tutorial_boxes_on_screen().count(), 2);
     assert!(
-        w.battle.battle_tutorial_box_up(),
-        "a waiting box must not time out"
+        !w.battle.battle_tutorial_box_up(),
+        "no 967 prompt parks the loop"
     );
+    // ... and one Left takes `Begin` straight through them
+    // (`s5_tetsu_battle`: `0x1E -> 0x28` on a single Left).
+    w.set_pad(InputState::mask_of([PadButton::Left]));
+    let _ = w.tick();
+    w.set_pad(0);
+    let _ = w.tick();
+    assert_eq!(w.battle.flow, BattleFlowState::CategoryMenu);
 }
 
 #[test]

@@ -837,9 +837,10 @@ impl BattleTutorial {
     /// this side keeps.
     ///
     /// Retail also calls it on every wrong-lesson rewind (`0x801F7184` and
-    /// siblings), where the expiry injects a Cancel press. The engine's
-    /// rewind reopens the command menu directly
-    /// ([`TutorialEmission::rewind`]), so only the completion tail arms it.
+    /// siblings), where the expiry injects a Cancel press. The engine arms it
+    /// there too, so the rewind holds the command flow for the same 360
+    /// vsyncs (or until a press); its rewind reopens the command menu
+    /// directly ([`TutorialEmission::rewind`]) rather than at the expiry.
     ///
     /// PORT: FUN_801F7628
     pub fn arm_countdown(&mut self) {

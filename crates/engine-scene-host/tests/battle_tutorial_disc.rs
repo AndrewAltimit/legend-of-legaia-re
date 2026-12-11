@@ -220,25 +220,32 @@ fn a_live_battle_shows_the_real_prompts_in_order() {
         Some(intro.as_str()),
         "the lesson-0 intro opens the fight"
     );
-    let parked = world.battle_ctx.action_state;
-    world.tick();
-    assert_eq!(
-        world.battle_ctx.action_state, parked,
-        "a box on screen parks the action SM"
+    assert!(
+        !world.battle.battle_tutorial_box_up(),
+        "a 967 prompt holds nothing"
     );
 
-    // Acknowledge every queued box; the loop stays parked until the last one
-    // clears, then the category prompt for this lesson comes up.
-    for _ in 0..600 {
-        if world.battle.flow != BattleFlowState::TurnPrompt {
+    // No press on the prompt: one Left takes `Begin` under it
+    // (`s5_tetsu_battle`, `0x1E -> 0x28`), once the round prompt's own
+    // glide has landed and the menu reads the pad.
+    for _ in 0..64 {
+        if !world.battle.battle_command_pad_held() {
             break;
         }
-        world.input.set_pad(PadButton::Cross.mask());
-        world.tick();
         world.input.set_pad(0);
         world.tick();
     }
+    world.input.set_pad(PadButton::Left.mask());
+    world.tick();
+    world.input.set_pad(0);
     assert_eq!(world.battle.flow, BattleFlowState::CategoryMenu);
+    // The ring's prompt registers once the ring has glided in.
+    for _ in 0..64 {
+        if world.battle.tutorial_boxes_due.is_empty() {
+            break;
+        }
+        world.tick();
+    }
     assert_eq!(
         world.battle.battle_tutorial_box().map(|b| b.text.as_str()),
         Some(pick_attack.as_str()),
@@ -255,7 +262,6 @@ fn a_live_battle_shows_the_real_prompts_in_order() {
         world.input.set_pad(0);
         world.tick();
     }
-    world.battle.tutorial_boxes.clear();
     world.battle.command = Some(
         legaia_engine_battle_menus::battle_input::BattleCommandSession {
             actor: 0,

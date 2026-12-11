@@ -5,9 +5,7 @@
 use crate::battle_state::BattleState;
 use legaia_engine_battle::battle_sideband as sb;
 use legaia_engine_battle::battle_tutorial::{BattleTutorial, BattleTutorialScript, TutorialLesson};
-use legaia_engine_battle_menus::battle_flow::{
-    ActiveTutorialBox, BattleFlowState, TUTORIAL_BOX_AUTO_FRAMES,
-};
+use legaia_engine_battle_menus::battle_flow::{ActiveTutorialBox, BattleFlowState};
 
 impl BattleState {
     /// The sparring fight past its completion tail: the prompt machine's
@@ -95,7 +93,7 @@ impl BattleState {
         self.stage_id = legaia_engine_battle::battle_tutorial::TUTORIAL_STAGE_ID;
         self.tutorial_pending = false;
         self.tutorial_boxes.clear();
-        self.tutorial_standing = None;
+        self.clear_tutorial_standing();
         self.flow = BattleFlowState::Idle;
     }
 
@@ -113,31 +111,60 @@ impl BattleState {
         self.tutorial_boxes
             .front()
             .or(self.tutorial_standing.as_ref())
+            .or(self.tutorial_standing_wait.as_ref())
     }
 
-    /// Every box on screen this frame: the **front group** of the queue.
+    /// Every box on screen this frame: the standing prompts in text-actor
+    /// key order (key `1`, then key `2`, which the list walker draws over
+    /// it), then the **front group** of the queue (the sparring caption, the
+    /// battle-open banner).
     ///
     /// One retail hook dispatch registers all of its boxes at once - the
     /// lesson intro at the top and its explainer at the bottom share the
     /// frame at `Begin | Run` - and each is its own text actor, so a host
-    /// draws the whole group, not the queue's head. A later dispatch's boxes
-    /// wait behind the group until it has been dismissed.
-    ///
-    /// The standing prompt draws under them: it is the key-`1` actor, and a
-    /// queued self-dismissing box is the registration that replaces it, so
-    /// it is yielded only while the front group brings none of its own.
+    /// draws every one of them, not one.
     pub fn battle_tutorial_boxes_on_screen(&self) -> impl Iterator<Item = &ActiveTutorialBox> + '_ {
         let group = self.tutorial_boxes.front().map(|b| b.group);
-        let front = move |b: &&ActiveTutorialBox| Some(b.group) == group;
-        let replaced = self
-            .tutorial_boxes
-            .iter()
-            .take_while(front)
-            .any(|b| b.stands);
         self.tutorial_standing
             .iter()
-            .filter(move |_| !replaced)
-            .chain(self.tutorial_boxes.iter().take_while(front))
+            .chain(self.tutorial_standing_wait.iter())
+            .chain(
+                self.tutorial_boxes
+                    .iter()
+                    .take_while(move |b| Some(b.group) == group),
+            )
+    }
+
+    /// `FUN_800355F0` over the tutorial's text actors: both standing prompts
+    /// and any emission still waiting to register.
+    pub fn clear_tutorial_standing(&mut self) {
+        self.tutorial_standing = None;
+        self.tutorial_standing_wait = None;
+        self.tutorial_boxes_due.clear();
+    }
+
+    /// Register a box under its text-actor key: a self-dismissing style is
+    /// key `1`, a "waiting" style key `2`, and a registration reuses the
+    /// node its key already holds (`FUN_8003541C`'s compare at
+    /// `0x80035520`).
+    ///
+    /// PORT: FUN_8003541C (the key-sorted node reuse, for the 967 prompts)
+    pub fn register_tutorial_box(&mut self, b: ActiveTutorialBox) {
+        if b.waits_for_input {
+            self.tutorial_standing_wait = Some(b);
+        } else {
+            self.tutorial_standing = Some(b);
+        }
+    }
+
+    /// Register the last dispatch's boxes ([`Self::tutorial_boxes_due`]):
+    /// the hook's first unsuppressed pass after the state's glide. The
+    /// caller decides the pass - the menu SM reading its pad again
+    /// (`BattleState::battle_command_pad_held` clear).
+    pub fn register_due_tutorial_boxes(&mut self) {
+        for b in std::mem::take(&mut self.tutorial_boxes_due) {
+            self.register_tutorial_box(b);
+        }
     }
 
     /// The next free dispatch group id for the box queue.
@@ -194,14 +221,47 @@ impl BattleState {
         // Entering a state re-arms the one-shot latch (retail 0x801F71E8), so
         // this state's hook gets exactly one dispatch.
         tut.enter_flow_state();
-        // Note there is deliberately no `box_up` suppression here. Retail needs
-        // one because `FUN_801D0748` keeps being called while a box is on
-        // screen; the engine parks the whole battle tick instead
-        // (`live_battle_tick`), so the only calls that reach this with a box
-        // queued are the synchronous walks through consecutive states a single
-        // resolution passes through - which must queue their boxes in order,
-        // not drop the later ones.
+        // A wrong-lesson rewind's prompt stands through its countdown: the
+        // engine reopens the command menu at the rewind, where retail holds
+        // the rejected surface and its cancel's step drains the prompt at
+        // the countdown's expiry (`World::run_sparring_hook_frame`).
+        let rewind_holds = tut.countdown > 0 && !tut.finished;
+        if next != BattleFlowState::Idle && !rewind_holds {
+            self.drain_tutorial_on_step();
+        }
+        // The edge's emission replaces one still waiting on the last
+        // state's glide: retail's hook only ever dispatches the state the
+        // flow stands on once the stepper returns `0`.
+        self.tutorial_boxes_due.clear();
         self.dispatch_battle_tutorial(next)
+    }
+
+    /// The text-actor drain the edge's sub-draw step runs: `FUN_801D388C`
+    /// reads its step's anim byte (`lbu v1,0x1(s0)` at `0x801D4BB8`) and
+    /// for `1` or `3` calls `FUN_801D99BC`, whose `FUN_800355F0`
+    /// (`0x801D9A24`) frees every node on the list - the tutorial's standing
+    /// prompts with the widgets. Anim `2` (`FUN_801D9AE8`) frees only the
+    /// widget handles, and `0` nothing, so a prompt stands across those
+    /// steps (the arts entry's confirm `0x50 -> 0x5A`, step `0xC`). An edge
+    /// whose step the port does not name takes the common anim `1`.
+    ///
+    /// Entering the target cursor also lets go of key `1`: the hook's
+    /// suppressed path frees keys `0` and `1` at flow `0x5A` while the
+    /// latch is up (`0x801F71BC..0x801F71D8`), which is the cursor's entry
+    /// glide after the arts entry's prompt.
+    ///
+    /// REF: FUN_801D388C, FUN_801D99BC, FUN_801F6B70
+    fn drain_tutorial_on_step(&mut self) {
+        use legaia_engine_battle::battle_hud_state::SUBDRAW_TABLE;
+        let anim = self
+            .surface_step
+            .and_then(|s| SUBDRAW_TABLE.get(usize::from(s)))
+            .map_or(1, |row| row.0);
+        if matches!(anim, 1 | 3) {
+            self.clear_tutorial_standing();
+        } else if self.flow == BattleFlowState::TargetSelect {
+            self.tutorial_standing = None;
+        }
     }
 
     /// The completion tail on a frame with no flow edge (the side-band's
@@ -213,15 +273,19 @@ impl BattleState {
         let mut tick = legaia_engine_battle::battle_tutorial::TutorialTick::default();
         tut.completion_tail(&mut tick);
         self.tutorial = Some(tut);
+        // The tail runs inside the hook call itself, suppressed or not, so
+        // its sign-off registers on the spot.
         self.queue_tutorial_boxes(&tick.emission);
+        self.register_due_tutorial_boxes();
     }
 
-    /// Queue one dispatch's boxes as one on-screen group.
+    /// Stage one dispatch's boxes for registration
+    /// ([`Self::tutorial_boxes_due`]). They join the standing prompts,
+    /// never the box queue: no 967 prompt holds the battle.
     pub fn queue_tutorial_boxes(
         &mut self,
         emission: &legaia_engine_battle::battle_tutorial::TutorialEmission,
     ) {
-        let group = self.next_battle_tutorial_group();
         for b in &emission.boxes {
             let Some(text) = self.tutorial_script.text(b.message) else {
                 // No disc text for this VA - skip it rather than showing a
@@ -229,13 +293,13 @@ impl BattleState {
                 continue;
             };
             let waits_for_input = b.placement().is_some_and(|p| p.waits_for_input);
-            self.tutorial_boxes.push_back(ActiveTutorialBox {
-                stands: !waits_for_input,
+            self.tutorial_boxes_due.push(ActiveTutorialBox {
+                stands: true,
                 text: text.to_string(),
                 style: b.style,
                 waits_for_input,
-                frames_remaining: TUTORIAL_BOX_AUTO_FRAMES,
-                group,
+                frames_remaining: 0,
+                group: 0,
                 any_press_dismisses: false,
                 placed: None,
             });
@@ -249,8 +313,19 @@ impl BattleState {
         };
         let tick = tut.tick(state.raw());
         let rewind = tick.emission.rewind;
-        // One dispatch = one group: its boxes share the frame.
+        // Every wrong-lesson exit calls `FUN_801F7628` (`0x801F7184` and its
+        // siblings): the `ctx[+0x6B4]` countdown holds the command flow
+        // until it runs out or a press lands.
+        if rewind {
+            tut.arm_countdown();
+        }
         self.queue_tutorial_boxes(&tick.emission);
+        // The completion tail closes the command flow (`ctx[+0x06] = 0xC8`)
+        // and a rewind holds it: no menu pass follows to register on, so
+        // their prompts go up now.
+        if tick.battle_over || rewind {
+            self.register_due_tutorial_boxes();
+        }
         // The completion tail (`tick.battle_over`) wrote ctx[0x06] = 0xC8 /
         // ctx[0x07] = 0xFF and armed the `ctx[+0x6B4]` countdown. The machine
         // stays armed: its per-frame countdown (the side-band's phase-2 hook,

@@ -350,7 +350,7 @@ of `FUN_801DC0A0` stores `0xFD`, and nothing increments it.
 | `SceneTransitionInput::start_gate`, `stream_busy` | `_DAT_8007BC20` and `FUN_8003DE7C(1)` are CD-stream busy words (writers `0x8003D65C`, `0x8003EB78`); the port reads whole entries synchronously |
 | `WorldMapController::horizon_alt_band` | `_DAT_8007B74C` is the back-buffer page flag the frame flip toggles (`0x80017284`, `0x800176D8`); the port composes one frame, so the first band is the right one |
 | `HubEnv::progress_a`, `progress_b` | `_DAT_8007B868` is the dual-mode word (`dual_mode_gate` above) and `_DAT_8007B98C` the debug-mode word ([`boot.md`](../subsystems/boot.md)); a retail boot leaves both clear |
-| `BattleTutorial::box_up` | the engine parks the whole battle tick while a box is up, so the dispatcher never runs under one (`tutorial_flow::set_battle_flow`) |
+| `BattleTutorial::box_up` | retail's `ctx[+0x6B2]` is the glide stepper's return; the engine stages each edge's emission until the menu reads its pad (`BattleState::tutorial_boxes_due`) instead of suppressing the dispatch |
 | `RecipientWindowRects::party_compare` | the picker script `0x801E4E84` opens window 36 alone; window 41 is the whole buy flow's and draws through `shop_screen_draws` |
 | `SubScreenInput::sellable_items_available`, `spinner_result` | the shop's mode select runs in the shop session (`shop_cues::shop_root_labels` greys Sell on the same bag scan); the save screen machine opens only the card contexts |
 | `StatusModifiers::immobilised_eva_mult`, `FieldLocomotion::action_params` | tuning defaults written by `Default`, which the tool reads as a zero; the values are the intended ones |

@@ -145,7 +145,7 @@ impl World {
         self.battle.stage_id = 0;
         self.battle.tutorial = None;
         self.battle.tutorial_boxes.clear();
-        self.battle.tutorial_standing = None;
+        self.battle.clear_tutorial_standing();
         self.battle.end = None;
         self.finish_battle();
     }
@@ -181,14 +181,11 @@ impl World {
         {
             return;
         }
-        // `ctx[+0x6B2]` and `_DAT_8007B874` as the hook reads them, before
-        // anything this frame consumes them.
-        let box_up = self.battle.battle_tutorial_box_up();
+        // `ctx[+0x6B2]` - the glide stepper's last return, not a box - and
+        // `_DAT_8007B874` as the hook reads them, before anything this frame
+        // consumes them.
+        let box_up = self.battle.widget_glide_latch != 0;
         let pad_edge = self.input.pad() & !self.input.pad_prev() != 0;
-        // The battle loop is parked behind the side-band from here on, so
-        // the sign-off box is aged here (Cross skips it; it is non-waiting
-        // style 9).
-        self.tick_battle_tutorial_boxes();
         // The side-band calls the hook once a battle pass (`jal 0x801F6B70`
         // at `0x80056418`), and its countdown drains by the pass's frame
         // step times the rate byte (`0x801F7244..0x801F7274`): between passes
@@ -215,10 +212,16 @@ impl World {
         self.input.clear_edges();
         match t {
             CountdownTick::Idle | CountdownTick::Holding => {}
-            // Unreachable in the engine (the rewind does not arm the
-            // countdown - see `BattleTutorial::arm_countdown`); retail's
-            // re-injected Cancel is the engine's immediate menu reopen.
-            CountdownTick::Rewind => {}
+            // A wrong-lesson rewind's countdown ran out: retail re-injects
+            // the cancel mask here, which backs the player out of the
+            // rejected surface, and the cancel's sub-draw step drains the
+            // rewind's prompt. The engine reopened the command menu at the
+            // rewind itself, so the drain is what is left; the reopened
+            // surface's own prompt registers behind it.
+            CountdownTick::Rewind => {
+                self.battle.tutorial_standing = None;
+                self.battle.tutorial_standing_wait = None;
+            }
             CountdownTick::Close => {
                 // `0x801F72B4..0x801F72C0`: phase 3, the teardown staging.
                 self.battle.sideband.phase = self.battle.sideband.phase.wrapping_add(1);
@@ -229,7 +232,7 @@ impl World {
                 // `FUN_800355F0` at `0x801F7374`: the floating-element list
                 // (the sign-off box with it) is drained.
                 self.battle.tutorial_boxes.clear();
-                self.battle.tutorial_standing = None;
+                self.battle.clear_tutorial_standing();
                 // Not staged: the `FUN_801D829C` aim at party seat 0
                 // (`0x801F7368`) - the phase-scripted camera keeps its
                 // framing through the fade.

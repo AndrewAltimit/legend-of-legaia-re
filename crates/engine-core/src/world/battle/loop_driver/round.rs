@@ -372,7 +372,7 @@ impl World {
         // `battle_town01_tetsu_strike` holds only the name plate and the
         // bottom strip on that list mid-strike, with the `[Begin]` prompt the
         // round was committed under gone.
-        self.battle.tutorial_standing = None;
+        self.battle.clear_tutorial_standing();
         self.battle.set_battle_flow(BattleFlowState::Idle);
         // A round entered without its start (a host or test that opened a
         // command surface on a hand-built battle) has no keys yet; retail

@@ -11,9 +11,11 @@
 //! port's box queue parks the battle tick ahead of the entry's own step, and
 //! the chips sat partway until a press dismissed the box.
 //!
-//! The same run holds the other half: the lesson's waiting box on the
-//! attack-mode prompt (`ATTACK_MODE_FORCED_EXPLAIN`, style `3`) still waits
-//! for Cross with no input.
+//! The same run holds the other half: no 967 prompt holds the battle or
+//! needs a press. The lesson's dark key-2 explainer on the attack-mode prompt
+//! (`ATTACK_MODE_FORCED_EXPLAIN`, style `3`) stands with no input, the run
+//! never presses a prompt box, and the drill instruction stands over the
+//! seated chips.
 //!
 //! Every input is a pad press through the session tick both play hosts run.
 //! Skip-passes without `LEGAIA_DISC_BIN` / `extracted/`.
@@ -116,13 +118,17 @@ fn phase(session: &NativeSession) -> Option<CommandPhase> {
 }
 
 fn waiting_box_up(session: &NativeSession) -> bool {
+    session.host.world.battle.tutorial_standing_wait.is_some()
+}
+
+fn prompt_text(session: &NativeSession) -> Option<String> {
     session
         .host
         .world
         .battle
-        .tutorial_boxes
-        .iter()
-        .any(|b| b.waits_for_input)
+        .tutorial_standing
+        .as_ref()
+        .map(|b| b.text.clone())
 }
 
 #[test]
@@ -131,8 +137,11 @@ fn hyper_arts_chips_slide_in_under_the_lessons_prompt_with_no_input() {
         return;
     };
 
-    // Page to the attack-mode prompt: boxes take Cross, the round prompt
-    // and the ring take Left (`Begin`, then `Attack`).
+    // Page to the attack-mode prompt by direction only - Left takes `Begin`,
+    // then `Attack` - never pressing anything at a prompt box: a 967 prompt
+    // holds nothing (`s5_tetsu_battle` takes `Begin` on one Left with the
+    // lesson's pair standing). The sparring caption is the one queued box,
+    // and any press dismisses it.
     let mut held_waiting_box = false;
     let mut on_prompt = false;
     for _ in 0..4000 {
@@ -140,26 +149,29 @@ fn hyper_arts_chips_slide_in_under_the_lessons_prompt_with_no_input() {
             && waiting_box_up(&s)
             && !held_waiting_box
         {
-            // A waiting box needs its press: ten seconds of no input leave
-            // it up and the prompt under it.
+            // The dark "waiting" explainer is the key-2 text actor; it never
+            // times out and needs no press: ten seconds of no input leave it
+            // standing over a prompt that still reads the pad.
             for _ in 0..600 {
                 idle(&mut s);
             }
             assert!(
                 waiting_box_up(&s),
-                "the lesson's waiting box dismissed itself with no input"
+                "the lesson's key-2 prompt left with no input"
             );
+            assert!(!s.host.world.battle.battle_tutorial_box_up());
             held_waiting_box = true;
         }
-        if !s.host.world.battle.tutorial_boxes.is_empty() {
-            tap(&mut s, PadButton::Cross);
+        if s.host.world.battle.battle_tutorial_box_up() {
+            tap(&mut s, PadButton::Circle);
             continue;
         }
         match phase(&s) {
-            Some(CommandPhase::AttackMode { .. }) => {
+            Some(CommandPhase::AttackMode { .. }) if held_waiting_box => {
                 on_prompt = true;
                 break;
             }
+            Some(CommandPhase::AttackMode { .. }) => idle(&mut s),
             Some(CommandPhase::RoundPrompt { .. }) | Some(CommandPhase::Menu { .. }) => {
                 tap(&mut s, PadButton::Left)
             }
@@ -170,7 +182,7 @@ fn hyper_arts_chips_slide_in_under_the_lessons_prompt_with_no_input() {
     assert!(on_prompt, "the attack-mode prompt never came up");
     assert!(
         held_waiting_box,
-        "the Hyper Arts lesson raised no waiting box on the attack-mode prompt"
+        "the Hyper Arts lesson raised no key-2 prompt on the attack-mode prompt"
     );
 
     // `Command` (the prompt's Right arm) opens the directional entry.
@@ -190,14 +202,14 @@ fn hyper_arts_chips_slide_in_under_the_lessons_prompt_with_no_input() {
     assert!(opened, "Command never opened the arts entry");
     assert_eq!(s.host.world.battle.flow, BattleFlowState::ArtsCommandEntry);
 
-    // From here, no input at all. The lesson's instruction is queued over the
-    // entry, and the chips still land within their glide.
+    // From here, no input at all. The lesson's instruction comes up over
+    // the entry, and the chips land within their glide.
     let mut trace = Vec::new();
     let mut landed_at = None;
     for frame in 0..(4 * u32::from(CHIP_SLIDE_FRAMES)) {
         let w = &s.host.world;
         let slide = w.battle.arts_input.as_ref().and_then(|a| a.chip_slide);
-        trace.push((frame, slide, w.battle.tutorial_boxes.len()));
+        trace.push((frame, slide, prompt_text(&s)));
         if slide.is_none() {
             landed_at = Some(frame);
             break;
@@ -211,9 +223,15 @@ fn hyper_arts_chips_slide_in_under_the_lessons_prompt_with_no_input() {
         landed_at <= u32::from(CHIP_SLIDE_FRAMES),
         "the chips took {landed_at} frames to land (glide is {CHIP_SLIDE_FRAMES}): {trace:?}"
     );
-    assert!(
-        !s.host.world.battle.tutorial_boxes.is_empty(),
-        "the instruction box left before the chips landed, so the run held \
-         nothing to slide under: {trace:?}"
+    // The instruction stands over the seated chips, still with no input.
+    for _ in 0..120 {
+        idle(&mut s);
+    }
+    let script = &s.host.world.battle.tutorial_script;
+    assert_eq!(
+        prompt_text(&s).as_deref(),
+        script.text(legaia_engine_battle::battle_tutorial::msg::ENTER_HIGH_LOW_HIGH),
+        "the drill instruction stands over the entry"
     );
+    assert_eq!(s.host.world.battle.flow, BattleFlowState::ArtsCommandEntry);
 }

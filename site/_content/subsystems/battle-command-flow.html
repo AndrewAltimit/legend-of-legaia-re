@@ -261,6 +261,9 @@
     <dt class="rpe-retail">Retail</dt><dd>Retail has no party override for the spar: it is Vahn against Tetsu only because the story's party is Vahn alone at that point.</dd>
     <dt class="rpe-port">Port</dt><dd>The port makes that a rule and seats Vahn alone whenever the fight is the spar, whatever the field party holds.</dd>
   </dl>
+  <h3>A prompt holds nothing</h3>
+  <p>Every prompt the hook raises is a standing text actor of widget kind <code>0x0D</code>, which the per-frame list walker draws and never waits on. The &ldquo;waiting&rdquo; styles differ only in their text-actor key and their dark frame skin, so the menu under a prompt reads the pad as usual: on a retail capture of the spar, a single Left takes <strong>Begin</strong> with the lesson intro and its explainer both standing, and no press in the lesson lands on a box.</p>
+  <p>A prompt appears once its state&rsquo;s sliding widgets have landed, and stays until the next prompt under its key replaces it or the next menu step clears the list. The one hold is a wrong-lesson rewind, which runs a 360-vsync countdown that a press cuts short.</p>
   <h3>The fight ends on a countdown</h3>
   <p>The fight ends on a countdown the hook arms in <code>ctx[+0x6B4]</code>, not on a wipe.</p>
   <h3>The opening caption can be cut by a held button</h3>
