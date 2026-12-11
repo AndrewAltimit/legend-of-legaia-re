@@ -3013,3 +3013,16 @@ changes = [
   ["pixels/koru_thunder_needle_mid_cast", 0.9268, 0.9247],
   ["states/concnow_field_door_hop/image", 1.0, 0.999],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The wave's engine and page code add to the shipped bundle (gzip +26k, play +24k): the page's widened PSX stage, the raised depth cue's wasm exports (field_placement_cue_words, field_terrain_cue_words, play_decoration_cue_ir0), the battle ground shift and table-renderer quad fan exports, the dance hall's shading and the field NPC clip players moved into the world. Town01 on the page carries the cue words for its placements and terrain cells each frame (+208 bytes of 63k). Native town01 moves by under 0.03% (allocs 728.0 -> 728.2, enhanced 956.4 -> 956.6), within the run-to-run spread a lane measured on an unchanged tree (728.1 / 728.2). Against that, the world map's PSX-look draws fall 80.51 -> 31.58 (field-FX part runs drawn as one call), battle and cast draws 27.86 -> 22.67 and 24.99 -> 19.8, and the kind-4 walk's pooled scratch takes battle, cast and world-map allocations down by about 3.5 a frame."
+changes = [
+  ["counts/browser/town01/retail/wasm_bytes_per_frame", 63005, 63213],
+  ["counts/bundle/gzip_bytes", 7856708, 7882834],
+  ["counts/bundle/play_gzip_bytes", 5694914, 5718999],
+  ["counts/native/town01/enhanced/alloc_kb_per_frame", 1088.1, 1088.3],
+  ["counts/native/town01/enhanced/allocs_per_frame", 956.4, 956.6],
+  ["counts/native/town01/retail/alloc_kb_per_frame", 863.1, 863.2],
+  ["counts/native/town01/retail/allocs_per_frame", 728.0, 728.2],
+]
