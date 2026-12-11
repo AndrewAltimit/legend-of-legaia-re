@@ -527,6 +527,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_PLACED_OUTCOMES",
             &mut toggles.field_cost_placed_outcomes,
         ),
+        // A model's depth-cued primitives priced by their leaf outcome
+        // (`WorldToggles::field_cost_actor_outcomes`).
+        (
+            "LEGAIA_FIELD_COST_ACTOR_OUTCOMES",
+            &mut toggles.field_cost_actor_outcomes,
+        ),
         // The field ripple's band emitter priced
         // (`WorldToggles::field_cost_ripple`).
         ("LEGAIA_FIELD_COST_RIPPLE", &mut toggles.field_cost_ripple),

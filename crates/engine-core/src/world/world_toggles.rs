@@ -642,6 +642,21 @@ pub struct WorldToggles {
     /// native session takes `LEGAIA_FIELD_COST_PLACED_OUTCOMES=1` / `=0`
     /// over the default.
     pub field_cost_placed_outcomes: bool,
+    /// Under [`Self::derived_frame_cost`] and [`Self::field_cost_prim_outcomes`],
+    /// price a field model's depth-cued primitives by what their leaf does
+    /// with them under the frame's camera (linked, rejected, off-screen
+    /// tested), as the decoration's are, instead of at the kind's pooled mix:
+    /// the mesh posed at its clip's rest key, drawn at the actor's position
+    /// and heading. Off: on `bubu2`'s state at vsync `2500` it prices each of
+    /// the three tinted bodies (`299` kind-`16..19` primitives, one object)
+    /// at `46..50k` cycles of primitive work where the pool priced `59k` and
+    /// retail's body runs about `52k` past its morph, which lowers the frame
+    /// further under the second vblank and sends `bubu2` `P2[2]` `36` vsyncs
+    /// early; no other cutscene film's ops move. The player's and the party
+    /// heads' depth-cued primitives keep the pooled mix (their pose is the
+    /// live clip's). The native session takes
+    /// `LEGAIA_FIELD_COST_ACTOR_OUTCOMES=1` / `=0` over the default.
+    pub field_cost_actor_outcomes: bool,
     /// Under [`Self::derived_frame_cost`], price the field ripple's band
     /// emitter `FUN_801D7EA0` on a frame it draws (`World::field_ripple`):
     /// `56` hblanks, which `ropeway` `P2[31]`'s frames carry from vsync `38`
@@ -1256,6 +1271,7 @@ impl WorldToggles {
             field_cost_shatter: true,
             field_cost_tint_bank: true,
             field_cost_placed_outcomes: false,
+            field_cost_actor_outcomes: false,
             field_cost_ripple: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,

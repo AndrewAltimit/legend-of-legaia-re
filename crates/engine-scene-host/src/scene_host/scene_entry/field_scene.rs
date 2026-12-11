@@ -1792,7 +1792,45 @@ pub fn field_cost_table(
                 })
             });
     }
+    // Each placement's model as the leaves walk it, posed at its clip's rest
+    // key where the clip's bone count matches the mesh (`FUN_8001B964`'s
+    // count contract); a special model (a party / savepoint head) keeps the
+    // pooled figure.
+    let npc_geoms = {
+        let placements = legaia_engine_scene::npc_catalog::live_scene_placements(index, scene);
+        let n = placements.iter().map(|p| p.index + 1).max().unwrap_or(0);
+        let mut v = vec![u32::MAX; n];
+        let mut posed = std::collections::HashMap::new();
+        for p in placements.iter().filter(|p| !p.special_model) {
+            let Some(t) = res.tmds.get(usize::from(p.model_index)) else {
+                continue;
+            };
+            v[p.index] = *posed.entry((p.model_index, p.anim_id)).or_insert_with(|| {
+                let bones = bundle.as_ref().and_then(|b| {
+                    field_env::posed_prop_offsets(
+                        b,
+                        p.anim_id,
+                        field_env::PropPoseKey::REST,
+                        t.tmd.objects.len(),
+                    )
+                });
+                decoration_geoms.push(match bones {
+                    Some(bones) => {
+                        legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd_posed(
+                            &t.tmd, &t.raw, &bones,
+                        )
+                    }
+                    None => legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd(
+                        &t.tmd, &t.raw,
+                    ),
+                });
+                (decoration_geoms.len() - 1) as u32
+            });
+        }
+        v
+    };
     Some(FieldCostTable {
+        npc_geoms,
         decoration_geoms,
         decorations: terrain
             .iter()

@@ -161,6 +161,10 @@ pub struct FieldCostTable {
     /// Each placement slot's spawn mesh, the primitives of its first
     /// `i + 1` objects at `[i]` ([`MeshCost::cut_to`]).
     pub npc_prims_through: Vec<Vec<u16>>,
+    /// Each placement slot's spawn mesh as the leaves walk it, posed at its
+    /// clip's rest key: an index into [`Self::decoration_geoms`], `u32::MAX`
+    /// where the slot has none.
+    pub npc_geoms: Vec<u32>,
     /// The player's model (PROT 0874 §0 head `0`), which the actor passes
     /// draw every field frame and no placement holds.
     pub player: Option<MeshCost>,
@@ -550,6 +554,11 @@ pub struct FieldFrameFeatures {
     pub placed_outcome_kinds: [u32; 12],
     pub placed_offtest_outcome_kinds: [u32; 12],
     pub placed_outcome_cycles_x10: u64,
+    /// The field models' depth-cued primitives priced by their leaf outcome
+    /// ([`WorldToggles::field_cost_actor_outcomes`](super::WorldToggles::field_cost_actor_outcomes)),
+    /// by kind, and what their paths cost, x 10.
+    pub npc_cued_outcome_kinds: [u32; 12],
+    pub npc_outcome_cycles_x10: u64,
     /// The placements whose meshes the hosts draw this frame (the derived
     /// model's count; [`Self::npcs`] is the fitted model's).
     pub npc_models: u32,
@@ -1792,6 +1801,37 @@ impl World {
             for (k, n) in bank.iter_mut().zip(m.kinds) {
                 *k += u32::from(n);
             }
+            if cued
+                && self.toggles.field_cost_actor_outcomes
+                && let Some((g, geom)) = outcome_gte.as_ref().zip(
+                    table
+                        .npc_geoms
+                        .get(i)
+                        .and_then(|&gi| table.decoration_geoms.get(gi as usize)),
+                )
+            {
+                // The model arm draws the actor at its position and its
+                // `+0x24..+0x28` angles (`FUN_8001B964`); the engine's
+                // heading reads `0x800` where retail's `+0x26` reads `0`.
+                let yaw = (i32::from(self.npcs.heading(slot)) - 0x800) as u16 & 0xFFF;
+                let t = super::field_deco_outcomes::DecoTransform::new(
+                    g,
+                    [x as i32, y as i32, z as i32],
+                    [0, yaw, 0],
+                );
+                let (c, k) = super::field_deco_outcomes::price_decoration(
+                    geom,
+                    &t,
+                    true,
+                    true,
+                    None,
+                    &mut scratch,
+                );
+                f.npc_outcome_cycles_x10 += c as u64;
+                for (a, b) in f.npc_cued_outcome_kinds.iter_mut().zip(k) {
+                    *a += b;
+                }
+            }
         }
         // Each live clone draws its source's body again (`FUN_801D835C`
         // copies `src[+0x4C]`), through the same model arm.
@@ -2165,6 +2205,7 @@ mod tests {
             npc_meshes: Vec::new(),
             npc_spawns: Vec::new(),
             npc_prims_through: Vec::new(),
+            npc_geoms: Vec::new(),
             player: None,
             part_meshes: Vec::new(),
             decoration_geoms: Vec::new(),
