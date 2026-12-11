@@ -269,7 +269,14 @@ The state's own complete table does not. Its back buffer (the frame the screen s
 
 The beams are not linked late. A probe on the frame end's `DrawOTag` (`0x80017288`) walks the chain each pass hands the GPU: on the four passes after the state the handed table links `50`, `54`, `53` and `53` beam packets, the counts the table holds once built. The table a pass builds is the one it hands over, beams included, so the engine's same-pass beam draw is retail's. Grade `capture`.
 
-**Next step.** What drew the state's back buffer: neither the state's complete table (its beams and dancer outlines differ) nor any later one. A second capture of the same instant, or a run that traces the pass before the state, says whether that buffer is an older pass's.
+The back buffer is the state's own complete table, drawn while the beams' palette was black. A run from `minigame_dance_retail_ready` with no pad and the emulator's state kept on every vsync reaches the saved state on its `85`th (the same `VSync` counter, `67` RAM words apart), so the passes before it are in hand.
+The table complete on vsyncs `83` and `84` is drawn into the back buffer between `84` and `85`, and rasterised off the RAM and VRAM of `84` it reads `3.9` against that buffer with or without its `51` beam packets: on `84` the beam cells (row `507`, `x` `32..79`, CLUTs `0x7EC2..0x7EC4`) hold `0x8000`, black with the semi-transparency bit set, which an additive beam adds nothing with.
+The hall's cyclers alternate those cells every pass between the lit ramp (`0xA0C0`, `0xA4E0`, ...) and `0x8000`, and the write lands after the pass's `DrawOTag`, so each table draws on the palette the pass before left.
+The state's VRAM already holds the next pass's lit cells, which is why its table rasterised there shows beams the buffer lacks. So the beams light on every other displayed frame; here the even passes into the `y = 244` buffer. Grade `capture`.
+
+The displayed frame's table is in the run. The buffer the state displays was drawn by vsync `82` from the table complete on vsyncs `80` and `81` (record `1`), which rasterised off them reads `4.1` against it. Of the engine frame's `762` pixels off retail's by more than `32`, `467` sit on or within two pixels of that table's beams, and the table's raster gets `385` of them right. Grade `capture`.
+
+**Next step.** The engine's beams against that table's beam packets, packet by packet: the run's vsync-`81` state (`captures/film-retail/_w77-s4c/dance_go_out_lead`) is the displayed pass's frame-`16` table, and the port's beams on the go_out still stand where it does not. Whether the port's cyclers write the beam cells after its draw, as retail's do, shows on a still whose displayed pass drew the black cells.
 
 ### The battle camera against retail
 
@@ -509,7 +516,8 @@ So no writer known to run off the lock can put the flushed note back. Grade `dis
 **Next step.** A state from the mednafen battle that leads into `theeder_summon_mid_cast`, run with
 that voice's KON and KOFF bits and its envelope watched per vsync: whether its note keyed once a vsync
 late or keyed on time and keyed again (a re-key looks the same at the state). The library holds no
-state of that fight before the cast.
+state of that fight before the cast, and neither do the emulator's own slots and their backups (none
+is on `jouind` with the state's party and Gilium HP); a new mednafen Theeder cast filmed from its fight's start is the way left.
 
 ## Title / boot / overlays
 
