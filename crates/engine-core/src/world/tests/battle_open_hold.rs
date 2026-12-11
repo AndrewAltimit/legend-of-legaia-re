@@ -229,3 +229,17 @@ fn the_sweep_passes_ahead_of_the_load_run_at_step_one() {
     );
     assert!(world.battle.round_open_pending);
 }
+
+/// The stage loader seats every occupied slot's colour word
+/// (`FUN_800513F0`): the party lit (`0x20080200`, `0x800515F4`), each
+/// monster at half (`0x10040100`, `0x80051874`), so the tint pass eases a
+/// monster up from half brightness and never a body up from black.
+#[test]
+fn the_stage_load_seats_the_party_lit_and_the_monsters_at_half() {
+    use legaia_engine_battle_vm::battle_formulas::{MONSTER_SEAT_LANES, TINT_NEUTRAL};
+    let mut world = open_world();
+    world.run_battle_stage_load();
+    let party = usize::from(world.party.party_count);
+    assert_eq!(world.actors[0].battle.render_color, TINT_NEUTRAL);
+    assert_eq!(world.actors[party].battle.render_color, MONSTER_SEAT_LANES);
+}

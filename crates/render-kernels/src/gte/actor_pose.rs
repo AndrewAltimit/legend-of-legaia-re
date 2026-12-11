@@ -321,6 +321,11 @@ impl ActorGtePlace {
         self.world_of_eye([at(e[0]), at(e[1]), z])
     }
 
+    /// The projection distance `H` the placement's GTE view carries.
+    pub fn gte_h(&self) -> u16 {
+        self.gte.h
+    }
+
     /// Where the eye-space point `e` (whole GTE units) stands in host space.
     pub fn world_of_eye(&self, e: [i32; 3]) -> [f32; 3] {
         let e = e.map(|c| c as f32 * self.eye_scale);

@@ -57,6 +57,13 @@ use super::actor_tween::packed3_approach_target;
 /// The neutral packed word every arm converges on (all lanes `0x80`).
 pub const TINT_NEUTRAL: u32 = 0x2008_0200;
 
+/// The colour word the stage loader `FUN_800513F0` stamps on each occupied
+/// monster seat (`ori a0,a0,0x100` / `sw a0,0x4(v1)` at
+/// `0x80051868..0x80051874`): every lane at half of [`TINT_NEUTRAL`], so the
+/// decay arm eases a monster up from half brightness to neutral over its
+/// first passes while the party, stamped neutral (`0x800515F4`), starts lit.
+pub const MONSTER_SEAT_LANES: u32 = 0x1004_0100;
+
 /// `+0x0C` value the colour arms stamp (`s3` in `FUN_80050120`).
 pub const TINT_BLEND_FULL: u32 = 0x1000;
 

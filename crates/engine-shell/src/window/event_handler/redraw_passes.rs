@@ -743,8 +743,28 @@ impl PlayWindowApp {
             if player_place.is_some() || battle_bones.is_some() {
                 mark_exact(&mut posed_exact, ai, self.session.host.world.actors.len());
             }
+            // `LEGAIA_DIAG_BATTLE_EYE=<path>`: each placed battle body's
+            // textured triangles with their GTE eye-space corners, written
+            // after the mesh is built (a trace of corner placement against a
+            // state's packets).
+            let eye_log: std::cell::RefCell<Vec<(usize, [i32; 3])>> = Default::default();
+            let eye_diag =
+                std::env::var_os("LEGAIA_DIAG_BATTLE_EYE").filter(|_| battle_bones.is_some());
+            let at_logged = |o: usize, v: [i16; 3]| {
+                if eye_diag.is_some()
+                    && let Some(b) = battle_bones.and_then(|b| b.get(o))
+                {
+                    eye_log.borrow_mut().push((o, b.eye_point(v)));
+                }
+                at(o, v)
+            };
             let mut vmesh = if player_place.is_some() || battle_bones.is_some() {
-                legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(tmd, raw, &pose.bone_outputs, &at)
+                legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(
+                    tmd,
+                    raw,
+                    &pose.bone_outputs,
+                    &at_logged,
+                )
             } else if actor.battle_animation.is_some() || player_slot == Some(ai as u8) {
                 legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(tmd, raw, &pose.bone_outputs)
             } else {
@@ -784,6 +804,72 @@ impl PlayWindowApp {
                 for ct in &mut vmesh.cba_tsb {
                     ct[0] = legaia_actor_formats::monster_archive::relocate_cba(ct[0], slot);
                     ct[1] = legaia_actor_formats::monster_archive::relocate_tsb(ct[1], slot);
+                }
+            }
+            if let Some(path) = eye_diag.as_ref() {
+                use std::io::Write as _;
+                let eyes = eye_log.borrow();
+                let h = battle_place.as_ref().map_or(0, |p| p.gte_h());
+                if let Ok(mut f) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                {
+                    let plan = self.body_draw_plan(ai);
+                    let _ = writeln!(
+                        f,
+                        "body {ai} h {h} verts {} eyes {} tint {:x?} view_z {:?} draw_colour {:x?}",
+                        vmesh.positions.len(),
+                        eyes.len(),
+                        plan.as_ref().map(|p| (p.tint.colour, p.tint.weight)),
+                        plan.as_ref().map(|p| p.view_z),
+                        plan.as_ref().map(|p| p.draw_colour)
+                    );
+                    let lit = legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot_lit(
+                        tmd,
+                        raw,
+                        &pose.bone_outputs,
+                    )
+                    .1;
+                    if eyes.len() == vmesh.positions.len() {
+                        for t in vmesh.indices.as_chunks::<3>().0 {
+                            let c: Vec<String> = t
+                                .iter()
+                                .map(|&i| {
+                                    let i = i as usize;
+                                    let (o, e) = eyes[i];
+                                    let uv = vmesh.uvs[i];
+                                    let col = vmesh.colors[i];
+                                    format!(
+                                        "{},{},{},{},{},{:02x}{:02x}{:02x},{o},{}",
+                                        e[0],
+                                        e[1],
+                                        e[2],
+                                        uv[0],
+                                        uv[1],
+                                        col[0],
+                                        col[1],
+                                        col[2],
+                                        lit.get(i).copied().flatten().map_or(
+                                            String::from("-"),
+                                            |l| format!(
+                                                "{}/{}/{}/{:02x}{:02x}{:02x}",
+                                                l.normal[0],
+                                                l.normal[1],
+                                                l.normal[2],
+                                                l.object_rgb[0],
+                                                l.object_rgb[1],
+                                                l.object_rgb[2]
+                                            )
+                                        )
+                                    )
+                                })
+                                .collect();
+                            let ct = vmesh.cba_tsb[t[0] as usize];
+                            let _ =
+                                writeln!(f, "{} cba{:04x} tsb{:04x}", c.join(" "), ct[0], ct[1]);
+                        }
+                    }
                 }
             }
             if vmesh.indices.is_empty() {
