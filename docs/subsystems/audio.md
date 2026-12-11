@@ -5190,6 +5190,23 @@ frame before stored); what parts its strings from retail's is the step each art'
 ([below](#rages-frame-cost-parts-art-by-art)). Harness-only, as the track is. Grade `disassembly` +
 `capture`.
 
+<a id="a-track-and-its-wav-from-one-session"></a>
+**A track and its WAV from one session.** Recorded with its WAV in one stepping session
+(`drive-timeline.py --wav-out`), a whole re-recorded track still does not stand in for the installed one
+on most states, and the clock is not why. Guilty Cross's, Zenoir's, the steal's, Swordie's and Blazing
+Slash's WAVs come out sample-equal or within `0.99` second by second of the installed ones; Theeder's
+part after fifteen seconds (Mednafen's CD timing). Scored on the new WAV and track: Zenoir's `cast_steps`
+reads `0.998` from `0.9977` (its level `+0.08` from `-0.03`), Guilty Cross's `0.9798` from `0.9813`,
+Blazing Slash's `0.9931` from `0.9952`, Swordie's `0.9898` from `0.9901` with its two CD-load overruns
+(`19` and `21` vsyncs) dropped, and the steal's `0.509` from `0.837`: its track carries one frame more
+ahead of the overrun at line `38`, where the installed track's carried word stands on line `37`. Theeder's
+reads `0.9656` from `0.9644` with every `over=` dropped and `0.9675` with only the CD-load ones dropped
+(`cast_core_steps` `0.9924` from `0.9937`); spanned whole it falls to `0.436`, as above. On the Rage track
+the `cast_steps` run keys every cue on the vsync Mednafen's key-on accumulator `0x801CDB48` names in
+the frame-stepped recording (`_w76-s4b`'s images, the `28` cue-voice key-ons to vsync `431`), through all three
+overrunning frames. On the engine's own clock the same string keys `+1`
+to `-6` vsyncs off by its end, the census of [each art](#rages-frame-cost-parts-art-by-art). Grade `capture`.
+
 <a id="what-the-drain-does-to-the-cast-rows"></a>
 **What the engine's own drain does to the cast rows.** With each batch keyed where its pass's priced work ends
 (`World::battle_ring_drain_vsyncs`, Mednafen's timing), the tail cues close on the recording: Viguro's `cast_core`
