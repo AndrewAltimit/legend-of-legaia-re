@@ -196,3 +196,24 @@ image = "8a5f5d82e291563c"
 range = "0x80029688..0x8002968C"
 verdict = "unreachable"
 reason = "a zero column count on the last loop: t8 is at least 1 after every shape arm (see 0x800285A4)"
+
+[[arm]]
+entry = "0x801CF0D8"
+image = "725e05e59435d20e"
+range = "0x801CFF5C..0x801CFFB8"
+verdict = "unported"
+reason = "PROT 0975's dev reel forcing: under the dev print flag _DAT_8007B9B0 (stored only by PROT 0971's debug overlay) the held pad bits 4 / 8 / 1 / 2 write a forced result mode 1 / 2 / 3 / 0 into 0x801D3CAC; the engine carries no dev cheat"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "c0662712b7dc1e0c"
+range = "0x801D1B54..0x801D1B58"
+verdict = "unported"
+reason = "PROT 0980's award under the wipe's pause flag: both arms return -1, the dev print flag _DAT_8007B9B0 only adding a print through 0x8001A068 first; the port's judging_closed returns Ignored, and the engine carries no dev print"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "c0662712b7dc1e0c"
+range = "0x801D1BB4..0x801D1BF8"
+verdict = "unported"
+reason = "PROT 0980's dev score cheat: under the dev print flag _DAT_8007B9B0 (stored only by PROT 0971's debug overlay) a held pad bit 4 adds 1000 to the dancer's counter at 0x801D544C, wrapping at 3000; the engine carries no dev cheat"
