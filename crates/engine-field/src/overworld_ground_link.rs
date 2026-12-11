@@ -57,6 +57,11 @@ fn nclip(a: [i32; 2], b: [i32; 2], c: [i32; 2]) -> i64 {
 /// z)` corner projects at `sz_x1z0`.
 ///
 /// PORT: FUN_801F89B8 (off-screen, near and winding tests `0x801F8C38..0x801F8D78`)
+///
+/// REPLACED-BY: the mesh shaders' per-cell twin - `overworld_ground_dropped`
+/// in `engine-render`'s VRAM-mesh vertex stage and `overworldGroundDropped`
+/// on the play page - which the hosts run on every overworld ground cell;
+/// this is the statement of the rule the differential holds them to.
 pub fn ground_cell_verdict(sxy: [[i32; 2]; 4], sz_x1z0: i32) -> GroundCellVerdict {
     if sxy.iter().all(|p| p[1] >= 240)
         || sxy.iter().all(|p| p[0] <= 0)
