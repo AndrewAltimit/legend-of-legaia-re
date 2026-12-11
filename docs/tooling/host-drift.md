@@ -1584,6 +1584,24 @@ screen primitives read level on both:
 | `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` | the intro's shards again, in every fight |
 | `lamp_walk`, `town_walk`, `cast_thunder` | `0.34%`, `0.20%`, `0.24%` | `0.34%`, `0.20%`, `0.23%` | level: sloped 3D edges |
 
+What a field scene's retail pair reads beyond the tie rows is the GTE's whole
+registers. The window draws the field, the overworld, the dance hall, the Baka duel and
+the fishing pond through them ([an object's registers are floored on the
+CPU](../subsystems/renderer-port.md#an-objects-registers-are-floored-on-the-cpu));
+the page still floors the `f32` matrix. With the window's draw camera held off
+(`Renderer::set_gte_camera(None)`), `lamp_walk` reads `0.08%` mean against `0.22%`
+and `ed_korout` `0.01%` against `0.15%` on the real GPU. The dance hall and the Baka
+duel, which the page draws through `TmdRenderer.render` under the engine's
+view-projection, take the frame's register limits (`u_gte_sat`) there as the
+window does: before, that path zeroed the word and the dance floor's near edges
+landed a row off the window's (`dance` `0.74%` mean, now `0.58%`).
+
+The page's picture is copied at its GL canvas's own size. The slot machine's PSX
+frame is `640 x 240` on both hosts, while its scene's first frame is `320 x 240`; a
+copy at the first frame's size dropped every other column the native frame then
+averaged down, and `slots` read `7.80%` mean (`0.07%` with the copy at the canvas's
+size).
+
 The tie rows have one cause: the fill rule, read upside down. A corner snapped to the
 GPU's sample point puts an edge exactly through pixel centres. The window's target
 runs top-down and the page's framebuffer bottom-up, so the rasteriser's tie rule
