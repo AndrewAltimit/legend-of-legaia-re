@@ -136,9 +136,10 @@ pub(super) fn template(consts: &HashMap<String, JsConst>, name: &str) -> String 
 /// reads: the version line and precision statements dropped, loose uniforms
 /// gathered into one block, each combined image-sampler split into a texture
 /// and a sampler (recombined at its call sites, which naga requires),
-/// stage inputs and outputs given explicit locations, and `gl_InstanceID`
-/// spelled `gl_InstanceIndex` (Vulkan's name; the two agree at the base
-/// instance 0 every page draw uses). No other line changes.
+/// stage inputs and outputs given explicit locations, and `gl_InstanceID` /
+/// `gl_VertexID` spelled `gl_InstanceIndex` / `gl_VertexIndex` (Vulkan's
+/// names; the pairs agree at the base instance and base vertex 0 every page
+/// draw uses). No other line changes.
 pub(super) fn es300_to_450(src: &str) -> String {
     let mut block = Vec::new();
     let mut body = Vec::new();
@@ -190,7 +191,9 @@ pub(super) fn es300_to_450(src: &str) -> String {
             loc_out += 1;
             continue;
         }
-        let mut l = line.replace("gl_InstanceID", "gl_InstanceIndex");
+        let mut l = line
+            .replace("gl_InstanceID", "gl_InstanceIndex")
+            .replace("gl_VertexID", "gl_VertexIndex");
         for (name, comb) in &combined {
             l = l.replace(&format!("({name},"), &format!("({comb}({name}, {name}_s),"));
         }

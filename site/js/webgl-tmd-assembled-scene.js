@@ -1354,7 +1354,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           } else {
             if (wantCue !== cueOn) { this._setCue(wantCue); cueOn = wantCue; }
             gl.uniformMatrix4fv(this.locModel, false, model);
-            this._stageGteDraw(vp, model, p.gteCell);
+            this._stagePlacementGte(vp, p, model);
           }
           if (p.hazeDeco || hazeOn) {
             this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
@@ -1466,7 +1466,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         strictOn = wantStrict;
       }
       gl.uniformMatrix4fv(this.locModel, false, model);
-      this._stageGteDraw(vp, model, p.gteCell);
+      this._stagePlacementGte(vp, p, model);
       if (p.hazeDeco || hazeOn) {
         this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
         hazeOn = !!p.hazeDeco;
@@ -1867,6 +1867,71 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       n++;
     }
     return n >= 2 ? { count: n, far, gte: !!gte } : null;
+  }
+
+  /* Whether this renderer draws a merged field-FX part run (u_gte_draw 3):
+   * the vertex stage reads each part's registers and model off u_gte_inst.
+   * Not under the dynamic light, whose normals and shadow casters take one
+   * model a placement. */
+  canMergeFxParts() {
+    return !!(this.locGteInst && this.gteInstTex && this.locPartVerts && this.locGteDraw && !this.dynLighting);
+  }
+
+  /* A merged part run's mesh (uploadSceneMesh, the parts' own streams back to
+   * back) takes `world`, the same corners through each part's model, as its
+   * CPU copy: every CPU reader (the off-screen cull, the blend pass's order
+   * and its cross-mesh merge, the link count) then reads the run through
+   * the placement's identity model. The GPU keeps each part's own corners,
+   * which the vertex stage takes through that part's registers. `true` when
+   * the run's blends commute among themselves (semiCommute), so its parts'
+   * order within the one draw cannot show; `false` leaves the caller to
+   * draw the parts on their own. */
+  setFxPartRunWorld(meshId, world) {
+    const m = this.sceneMeshes.get(meshId);
+    if (!m) return false;
+    m.cpuPositions = world;
+    m.aabb = computeAabb(world);
+    return !m.semiBits || semiCommute(m.semiBits, m.semiBits);
+  }
+
+  /* A placement's GTE draw words: a merged part run's rows (`partModels`,
+   * 16 words a part, `partVerts` vertices a part) up as u_gte_inst, each
+   * part's whole-register matrix (`play_gte_draw_matrix`, the call a lone
+   * part made) and its model; any other placement's lone matrix. */
+  _stagePlacementGte(vp, p, model) {
+    if (!p.partModels) {
+      this._stageGteDraw(vp, model, p.gteCell);
+      return;
+    }
+    const gl = this.gl;
+    const count = (p.partModels.length / 16) | 0;
+    let words = p._partWords;
+    if (!words || p._partVp !== vp) {
+      words = p._partWords = new Float32Array(count * 36);
+      p._partVp = vp;
+      const gte = this.gteDrawMatrix;
+      for (let j = 0; j < count; j++) {
+        const pm = p.partModels.subarray(j * 16, j * 16 + 16);
+        let r = null;
+        if (gte && vp) {
+          try { r = gte(mulMat4(vp, pm), false); } catch (_) { r = null; }
+        }
+        const o = j * 36;
+        if (r && r.length === 16) {
+          words.set(r, o);
+          words[o + 16] = 1;
+        }
+        words.set(pm, o + 20);
+      }
+    }
+    gl.activeTexture(gl.TEXTURE0 + GTE_INST_TEX_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, this.gteInstTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 9, count, 0, gl.RGBA, gl.FLOAT, words);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(this.locPartVerts, p.partVerts | 0);
+    gl.uniform1i(this.locGteDraw, 3);
+    /* Neither on nor off: the next lone draw stages its own word. */
+    this._gteDrawOn = null;
   }
 
   /* Everything the opaque pass stages per placement but its model and cue

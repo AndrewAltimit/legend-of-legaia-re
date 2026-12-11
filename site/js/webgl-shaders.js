@@ -316,6 +316,13 @@ uniform mat4 u_gte_mvp;
  * u_mvp * model, a placement off the grid). The run draws as one call, as it
  * does off the camera. */
 uniform highp sampler2D u_gte_inst;
+/* A merged run of field-FX parts (u_gte_draw 3): one mesh of several parts,
+ * each u_part_verts vertices long, every part with registers and a model of
+ * its own. Vertex v is part v / u_part_verts: its row of u_gte_inst holds the
+ * whole-register matrix (texels 0..3, texel 4's x 1 when it has registers, as
+ * an instanced run's) and its model (texels 5..8), in place of u_gte_mvp and
+ * u_model. The parts draw as one call, in part order. */
+uniform int u_part_verts;
 uniform vec4 u_gte_focus;
 uniform vec4 u_gte_eye;
 /* An instanced run of one mesh's placements (renderAssembled's opaque pass):
@@ -1105,6 +1112,17 @@ void main() {
   mat4 model = inst
     ? mat4(vec4(a_inst_m0.xyz, 0.0), vec4(a_inst_m1.xyz, 0.0), vec4(a_inst_m2.xyz, 0.0), vec4(a_inst_m3.xyz, 1.0))
     : u_model;
+  /* A merged part run's part and model (u_gte_draw 3); nothing is fetched on
+   * any other draw. */
+  bool partRun = u_gte_draw == 3;
+  int partRow = 0;
+  if (partRun) {
+    partRow = gl_VertexID / max(u_part_verts, 1);
+    model = mat4(texelFetch(u_gte_inst, ivec2(5, partRow), 0),
+                 texelFetch(u_gte_inst, ivec2(6, partRow), 0),
+                 texelFetch(u_gte_inst, ivec2(7, partRow), 0),
+                 texelFetch(u_gte_inst, ivec2(8, partRow), 0));
+  }
   /* The draw's clip matrix: its whole registers under a GTE camera
    * (u_gte_draw), the f32 product otherwise - engine-render's staged mvp. */
   mat4 drawMvp = u_gte_draw == 1 ? u_gte_mvp : u_mvp * model;
@@ -1118,6 +1136,15 @@ void main() {
                      texelFetch(u_gte_inst, ivec2(1, gl_InstanceID), 0),
                      texelFetch(u_gte_inst, ivec2(2, gl_InstanceID), 0),
                      texelFetch(u_gte_inst, ivec2(3, gl_InstanceID), 0));
+      gteDraw = true;
+    }
+  }
+  if (partRun) {
+    if (texelFetch(u_gte_inst, ivec2(4, partRow), 0).x > 0.5) {
+      drawMvp = mat4(texelFetch(u_gte_inst, ivec2(0, partRow), 0),
+                     texelFetch(u_gte_inst, ivec2(1, partRow), 0),
+                     texelFetch(u_gte_inst, ivec2(2, partRow), 0),
+                     texelFetch(u_gte_inst, ivec2(3, partRow), 0));
       gteDraw = true;
     }
   }

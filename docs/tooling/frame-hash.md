@@ -31,6 +31,7 @@ state:
 | `world_map` | `map01`, walked up off Rim Elm's door, then left and right across the field |
 | `battle` | `map01`, a forced fight, the confirm held on a rhythm until a round plays out |
 | `cast` | `map01`, a forced fight with a big summon seeded in flight |
+| `world_mist` | `map01`, walked north from Rim Elm's door to the river, whose mist is 32 field-FX parts drawn through their own GTE registers in the PlayStation look; the plain `world_map` walk never has them on screen. By name only |
 | `bio_castle` | `jouina`, the same walk: every env morph live. By name only (`--scene`), for a change to them |
 | `menu` | `town01`, the pause menu opened and each row entered and left. By name only |
 | `dialog` | `town01`, each placement talked to in turn until one answers, then confirm through its pages. By name only |

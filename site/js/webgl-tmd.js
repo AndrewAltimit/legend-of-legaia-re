@@ -560,6 +560,8 @@ class TmdRenderer {
     /* An instanced run's whole-register matrices under the GTE draw camera
      * (`u_gte_inst`, RGBA32F, five texels a row, one row per instance). */
     this.locGteInst = gl.getUniformLocation(this.program, 'u_gte_inst');
+    /* A merged field-FX part run's vertices a part (u_gte_draw 3). */
+    this.locPartVerts = gl.getUniformLocation(this.program, 'u_part_verts');
     if (this.locGteInst) {
       this.gteInstTex = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0 + GTE_INST_TEX_UNIT);

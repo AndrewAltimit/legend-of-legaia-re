@@ -697,6 +697,10 @@ vertex stage reads as `u_gte_mvp` with the integer `MVMVA` (`gteMvmva`) and the
 focus and eye words (`u_gte_focus`, `u_gte_eye`). A draw under the camera takes
 registers of its own: an instanced run carries them per instance (`u_gte_inst`, an
 RGBA32F row an instance, read by `gl_InstanceID`), so it still draws as one call.
+Consecutive field-FX parts of one shape merge the same way into one mesh: each
+part's registers and model ride its row (`u_gte_draw` 3, the row
+`gl_VertexID / u_part_verts`), so the overworld's river mist, 32 parts, draws as
+one opaque and one blend call.
 A field move-VM part or draw-kind-4 node, which the page otherwise bakes into
 its world-space effect stream, keeps its own frame and model under the camera
 (`play_field_fx_part_*`), as the window's field-FX pass draws each part through
