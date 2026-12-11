@@ -1090,7 +1090,11 @@ pub(crate) fn displayed_part_halfword(ram: &[u8], node: u32, off: u16, lag: i32)
         0xB4 | 0xB6 | 0xB8 | 0xBA if mode == 2 || mode == 6 => Some(off + 0x0C),
         _ => None,
     }
-    .and_then(|rate| part_rate_history::rewound_delta(ram, node, rate, lag));
+    .and_then(|rate| part_rate_history::rewound_delta(ram, node, rate, lag))
+    .or_else(|| match off {
+        0x24 | 0x26 | 0x28 if moves => rewound_bank(ram, h(u32::from(off) + 0x5C), lag),
+        _ => None,
+    });
     let then = now - history.unwrap_or(per_vsync * lag);
     // The length channel `+0xC8` grows from zero off op `0x1C`'s rate: one
     // that rewinds past zero was (re)started inside the lag and stood at
@@ -1100,6 +1104,29 @@ pub(crate) fn displayed_part_halfword(ram: &[u8], node: u32, off: u16, lag: i32)
         return 0;
     }
     then as u16
+}
+
+/// What a rotation bank `+0x24/+0x26/+0x28` gained over the lag's passes at
+/// rate `+0x80/+0x82/+0x84`: the motion block adds `(rate * delta) >> 6` a
+/// pass (`0x800228B8..0x800228F8`, `legaia_engine_effects::part_motion::
+/// level_block`), `delta` the pass's step times the game-speed byte `8`, so
+/// each pass floors on its own. The vsync law `(rate >> 3) * lag` floors once
+/// a vsync: Call Wave's rays at lean rates `68`, `-114` and `-21` stood `4`,
+/// `6` and `2` units off their displayed roll two step-`4` passes back, and
+/// their sub-pixel lines broke into other dashes. `None` when the lag is not
+/// a run of the capture's newest whole passes.
+fn rewound_bank(ram: &[u8], rate: i32, lag: i32) -> Option<i32> {
+    let delta = i32::from(legaia_engine_effects::summon::RETAIL_CHANNEL_DELTA);
+    let mut left = lag;
+    let mut sum = 0;
+    for step in recent_pass_steps(ram).map(i32::from) {
+        if left <= 0 {
+            break;
+        }
+        sum += (rate * step * delta) >> 6;
+        left -= step;
+    }
+    (left == 0).then_some(sum)
 }
 
 /// `ctx[+0x273]` - the pushes the damage-number ring took this action.

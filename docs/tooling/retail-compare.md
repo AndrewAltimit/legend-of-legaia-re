@@ -2774,6 +2774,26 @@ eight; seeded, the whole fan lands on retail's rays, the lower half over the
 floor that both retail and the port paint first
 ([battle-stage-camera](../subsystems/battle-stage-camera.md#where-the-grid-sorts)).
 
+A rotation bank `+0x24/+0x26/+0x28` is taken back pass by pass: the motion block
+adds `(rate * delta) >> 6` a pass, `delta` the pass's step times the game-speed
+byte `8` (`0x800228B8..0x800228F8`), so each pass floors on its own, and the
+lag's passes are the history's newest whole ones (`rewound_bank`). Taken back
+at `rate >> 3` a vsync, Call Wave's rays at lean rates `68`, `-114` and `-21`
+stood `4`, `6` and `2` units off the displayed roll two step-`4` passes back,
+and a ray under a pixel wide breaks into other dashes on so small a turn:
+`exact` read `.9916` (`600` pixels on three rays), `.9998` taken back per pass.
+The Rogue strikes' rays (`0x801F9008`) turn the same way: Rogue Flame reads `.9907`
+from `.9310`, Rogue Thunder `.8980` from `.8008`, Rogue Wind `.9438` from `.8661`,
+and no other battle still moves.
+The rolls fit that law: the displayed volley's eight rolls less their seat
+rolls are two step-`3` and two step-`4` passes of each rate, exactly. The
+rays' draws are the stager's own: in the state's RAM the two volleys are forty
+consecutive BIOS `rand()` words each, five a ray in the order
+`call_wave_stager_spawns` draws them (`0x801F774C..0x801F7840`), the younger
+volley ending one draw behind the state's seed word, the older thirty-five
+draws before it; the pool hands out descending addresses, so the first ray
+seated sits highest. Grade `disassembly` + `capture`.
+
 <a id="big-waves-waves"></a>
 So are Big Wave's waves (`0x801F7BF8`, `CALL_WAVE_WAVE_RECORD`), one seated
 every five frames by PROT 0946's arm 1: each closes its radii `+0xB4` /
