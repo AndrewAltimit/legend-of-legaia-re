@@ -695,7 +695,8 @@ play page draws the same way: each frame it asks
 `play_gte_draw_matrix` for the rebuilt matrix (the same kernel call), which its
 vertex stage reads as `u_gte_mvp` with the integer `MVMVA` (`gteMvmva`) and the
 focus and eye words (`u_gte_focus`, `u_gte_eye`). A draw under the camera takes
-registers of its own, so the page's instanced runs stand down while it is up.
+registers of its own: an instanced run carries them per instance (`u_gte_inst`, an
+RGBA32F row an instance, read by `gl_InstanceID`), so it still draws as one call.
 A field move-VM part or draw-kind-4 node, which the page otherwise bakes into
 its world-space effect stream, keeps its own frame and model under the camera
 (`play_field_fx_part_*`), as the window's field-FX pass draws each part through
