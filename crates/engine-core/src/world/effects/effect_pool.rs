@@ -575,22 +575,47 @@ impl World {
     pub fn active_effect_kind4_draws(
         &self,
     ) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
+        // The default arm's builds share one scratch block, each over what
+        // the one before it left (`World::default_arm_scratch`).
+        let mut scratch = self.default_arm_scratch.clone();
         let mut out = self.active_effect_ribbons();
         for (key, scene) in self.battle_fx_scenes() {
             let from = out.len();
             out.extend(scene.sprite_arm_draws_with(&|id| self.shatter_row(id)));
-            out.extend(scene.default_arm_draws_with(&|id| self.shatter_row(id)));
+            out.extend(scene.default_arm_draws_in(&|id| self.shatter_row(id), &mut scratch));
             for d in &mut out[from..] {
                 d.node = d.node.map(|n| crate::world::battle::fx_node(key, n));
             }
         }
         if self.field_pool_drawn() {
             out.extend(self.ambient_sprite_arm_draws());
-            out.extend(self.ambient_default_arm_draws());
+            out.extend(self.ambient_default_arm_draws_in(&mut scratch));
         }
         // The fishing venue's ambient ripples: default-arm rings too.
-        out.extend(self.minigames.fishing_venue.ripple_draws());
+        out.extend(self.minigames.fishing_venue.ripple_draws_in(&mut scratch));
         out
+    }
+
+    /// Carry the dispatcher's scratch block past the frame the host drew:
+    /// run the default-arm builds of [`Self::active_effect_kind4_draws`], in
+    /// its order, over [`Self::default_arm_scratch`] and keep what they leave,
+    /// for the next frame's builds to start over. [`Self::tick`] calls it as a
+    /// frame that runs begins, while the parts still hold the states drawn.
+    ///
+    /// PORT: FUN_80028158 (`0x80028E00..0x80028E04`, the stale-UV modes' read
+    /// of the block an earlier build left)
+    pub fn commit_default_arm_scratch(&mut self) {
+        let mut scratch = std::mem::take(&mut self.default_arm_scratch);
+        for (_, scene) in self.battle_fx_scenes() {
+            scene.default_arm_build_walk(&mut scratch);
+        }
+        if self.field_pool_drawn() {
+            for p in self.ambient.fx.iter().filter(|p| !p.finished) {
+                let _ = scratch.build_node(&p.state);
+            }
+        }
+        self.minigames.fishing_venue.ripple_build_walk(&mut scratch);
+        self.default_arm_scratch = scratch;
     }
 
     /// Dev/visualization helper: seat one synthetic marker effect at

@@ -138,6 +138,11 @@ pub struct World {
     /// What the host's sequencer counted for the vsync about to tick
     /// (`World::note_score_vsync`).
     pub score_vsync_pending: u8,
+    /// The render dispatcher's scratch block `*(0x8007B85C) + 0x5DC00` as the
+    /// last drawn frame's default-arm builds left it
+    /// (`World::commit_default_arm_scratch`): a stale-UV texture mode reads
+    /// it back.
+    pub default_arm_scratch: legaia_engine_effects::effect_default_arm::DefaultArmScratch,
     /// The GPU's wait over the field table the host drew last, in hblanks
     /// (`World::note_drawn_table_cost`), which a field frame's price takes
     /// the larger of while `WorldToggles::field_gpu_cost_step` is up. `None`
@@ -572,6 +577,7 @@ impl World {
             field_cost_hud_drawn: false,
             score_vsync_note_ons: 0,
             score_vsync_pending: 0,
+            default_arm_scratch: Default::default(),
             field_cost_work: 0,
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),
             script_actors: FieldScriptActorState::default(),

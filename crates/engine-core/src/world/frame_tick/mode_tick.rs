@@ -105,6 +105,9 @@ impl World {
             self.observe_battle_present();
             return None;
         }
+        // The frame the host drew leaves the dispatcher's scratch block
+        // (`World::commit_default_arm_scratch`).
+        self.commit_default_arm_scratch();
         // A pinned encounter entry ([`EncounterState::rng_hold`]).
         if let Some(seed) = self.encounters.rng_hold {
             if self.mode == SceneMode::Battle {

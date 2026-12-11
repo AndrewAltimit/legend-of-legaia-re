@@ -692,14 +692,28 @@ impl SummonScene {
         &self,
         row_of: &dyn Fn(u8) -> ShatterRow,
     ) -> Vec<crate::effect_ribbon::RibbonDraw> {
+        self.default_arm_draws_in(
+            row_of,
+            &mut crate::effect_default_arm::DefaultArmScratch::default(),
+        )
+    }
+
+    /// [`Self::default_arm_draws_with`], each build over the scratch block
+    /// the ones before it left ([`crate::effect_default_arm::DefaultArmScratch`]).
+    pub fn default_arm_draws_in(
+        &self,
+        row_of: &dyn Fn(u8) -> ShatterRow,
+        scratch: &mut crate::effect_default_arm::DefaultArmScratch,
+    ) -> Vec<crate::effect_ribbon::RibbonDraw> {
         self.parts
             .iter()
             .enumerate()
             .filter(|(_, p)| self.drawn(p))
             .filter_map(|(i, p)| {
-                crate::effect_default_arm::default_arm_draw_row(
+                crate::effect_default_arm::default_arm_draw_row_in(
                     &p.state,
                     row_of(p.state.face_rotation),
+                    scratch,
                 )
                 .map(|mut d| {
                     d.node = Some(i as u32);
@@ -707,6 +721,17 @@ impl SummonScene {
                 })
             })
             .collect()
+    }
+
+    /// The default-arm builds [`Self::default_arm_draws_in`] runs, over
+    /// `scratch`, without the meshes.
+    pub fn default_arm_build_walk(
+        &self,
+        scratch: &mut crate::effect_default_arm::DefaultArmScratch,
+    ) {
+        for p in self.parts.iter().filter(|p| self.drawn(p)) {
+            let _ = scratch.build_node(&p.state);
+        }
     }
 
     /// Number of mesh-bearing parts (`is_mesh_sel`).
