@@ -9,8 +9,11 @@ impl FieldHostImpl<'_> {
         // the resume the same way name-entry does: Armed while the shop UI is
         // up, Done once the host closes it (`finish_field_shop`), so the VM
         // suspends across the shop and then advances past the merchant op.
+        // The Done edge waits out the field's lift out of black
+        // (`World::menu_return_lift_running`).
+        let lifting = self.world.menu_return_lift_running();
         if self.world.shops.shop_armed {
-            return if self.world.shops.shop_open {
+            return if self.world.shops.shop_open || lifting {
                 Op49State::Armed
             } else {
                 Op49State::Done
@@ -20,7 +23,7 @@ impl FieldHostImpl<'_> {
         // same shape as the gold shop - Armed while the exchange UI is up,
         // Done once the host closes it (`finish_prize_exchange`).
         if self.world.shops.prize_exchange_armed {
-            return if self.world.shops.prize_exchange_open {
+            return if self.world.shops.prize_exchange_open || lifting {
                 Op49State::Armed
             } else {
                 Op49State::Done
