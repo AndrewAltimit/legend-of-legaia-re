@@ -690,7 +690,14 @@ walk:
 
 The field, the overworld (a scripted shot over it is a `1x` frame like the
 field's), the dance hall, the Baka duel and the fishing pond draw this way. The
-play page still floors the `f32` matrix.
+play page draws the same way: each frame it asks
+`play_render_gte_camera` for the frame's words, and each draw
+`play_gte_draw_matrix` for the rebuilt matrix (the same kernel call), which its
+vertex stage reads as `u_gte_mvp` with the integer `MVMVA` (`gteMvmva`) and the
+focus and eye words (`u_gte_focus`, `u_gte_eye`). A draw under the camera takes
+registers of its own, so the page's instanced runs stand down while it is up.
+The dance hall and the Baka duel, which the page draws through its single-mesh
+path, still floor the `f32` matrix there.
 
 ### A flagged colour word raises the cue's low bit
 

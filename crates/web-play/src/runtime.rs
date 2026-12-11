@@ -165,6 +165,10 @@ pub struct LegaiaRuntime {
     /// no retail camera. The move-VM framebuffer grabs project through it
     /// (`World::queue_vram_grabs`), as on the native window.
     pub(crate) last_frame_field_view: Option<legaia_engine_camera::psx_camera::FieldCameraView>,
+    /// This frame's camera in the GTE's words, while PSX mode draws through
+    /// them ([`Self::play_render_gte_camera`]): the camera each draw's
+    /// [`Self::play_gte_draw_matrix`] rebuilds its clip matrix against.
+    pub(crate) frame_gte_camera: Option<legaia_render_kernels::gte::GteDrawCamera>,
     pub(crate) engine_camera: Option<(
         [f32; 16],
         legaia_engine_field::camera_frame::FieldCameraFrame,
@@ -557,6 +561,7 @@ impl LegaiaRuntime {
             // (`window/run.rs`), through the one shared expression.
             engine_camera: None,
             last_frame_field_view: None,
+            frame_gte_camera: None,
             sim_stepper: Default::default(),
             camera_azimuth_override: None,
             scene_aabb: None,

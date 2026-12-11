@@ -1584,13 +1584,19 @@ screen primitives read level on both:
 | `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` | the intro's shards again, in every fight |
 | `lamp_walk`, `town_walk`, `cast_thunder` | `0.34%`, `0.20%`, `0.24%` | `0.34%`, `0.20%`, `0.23%` | level: sloped 3D edges |
 
-What a field scene's retail pair reads beyond the tie rows is the GTE's whole
-registers. The window draws the field, the overworld, the dance hall, the Baka duel and
-the fishing pond through them ([an object's registers are floored on the
-CPU](../subsystems/renderer-port.md#an-objects-registers-are-floored-on-the-cpu));
-the page still floors the `f32` matrix. With the window's draw camera held off
-(`Renderer::set_gte_camera(None)`), `lamp_walk` reads `0.08%` mean against `0.22%`
-and `ed_korout` `0.01%` against `0.15%` on the real GPU. The dance hall and the Baka
+Both hosts draw the field and the overworld through the GTE's whole registers
+([an object's registers are floored on the
+CPU](../subsystems/renderer-port.md#an-objects-registers-are-floored-on-the-cpu)),
+the page through the same kernel call per draw. On the real GPU under `--mode retail`,
+with the page's registers against its `f32` matrix (`--page-init
+"window.__psxGteCamera=false"`): `prizes` `0.00%` mean against `0.80%`,
+`ed_korout` `0.05%` against `0.15%`, `grass629` `0.01%` against `0.13%`,
+`summit582` `0.02%` against `0.12%`, `door_beat` `0.00%` against `0.08%`, the town
+walk, menu and dialog scenes `0.00%` against `0.03%` to `0.04%`. `ed_korout`'s ticks
+`91` to `181` read more (`0.55%` at worst against `0.02%`): the window frame and the
+wall beside it a pixel apart, which no other scene shows. `lamp_walk` stays at
+`0.21%`: the landing tunnel's ring edges, which the window's registers move
+(`0.08%` with its draw camera held off) and the page's do not yet. The dance hall and the Baka
 duel, which the page draws through `TmdRenderer.render` under the engine's
 view-projection, take the frame's register limits (`u_gte_sat`) there as the
 window does: before, that path zeroed the word and the dance floor's near edges

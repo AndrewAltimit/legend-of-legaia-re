@@ -323,6 +323,10 @@ class TmdRenderer {
     this.locPrimNear = gl.getUniformLocation(this.program, 'u_prim_near');
     this.locGroundDrop = gl.getUniformLocation(this.program, 'u_ground_drop');
     this.locGteSat = gl.getUniformLocation(this.program, 'u_gte_sat');
+    this.locGteDraw = gl.getUniformLocation(this.program, 'u_gte_draw');
+    this.locGteMvp = gl.getUniformLocation(this.program, 'u_gte_mvp');
+    this.locGteFocus = gl.getUniformLocation(this.program, 'u_gte_focus');
+    this.locGteEye = gl.getUniformLocation(this.program, 'u_gte_eye');
     this.locTaaJitter = gl.getUniformLocation(this.program, 'u_taa_jitter');
     this.locOcclFocus  = gl.getUniformLocation(this.program, 'u_occl_focus');
     this.locOcclParams = gl.getUniformLocation(this.program, 'u_occl_params');
@@ -463,6 +467,9 @@ class TmdRenderer {
      * every other page. */
     this.primNear = [0, 0, 0, 0];
     this.gteSat = [0, 0, 0, 0];
+    this.gteCamWords = null;
+    this.gteDrawMatrix = null;
+    this._gteDrawOn = false;
     /* Draw by ordering-table entry (setLinkEntries). */
     this.linkEntries = false;
     /* The field ground's depth rule (setGroundDrop); 0 = retail's buckets. */
@@ -945,6 +952,8 @@ class TmdRenderer {
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.locMvp, false, mvp);
     gl.uniformMatrix4fv(this.locModel, false, IDENTITY4);
+    /* No GTE draw camera here: the scene pass stages its own. */
+    this._stageGteFrame(false);
     if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, 0);
     /* The single-mesh viewer never bends (the curve is an overworld
      * scene-pass term, staged by renderAssembled). */

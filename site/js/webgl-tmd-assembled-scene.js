@@ -722,6 +722,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.locMvp, false, mvp);
     gl.uniformMatrix4fv(this.locModel, false, model);
+    this._stageGteFrame(false);
     if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, this.lastLogDepth ? 1 : 0);
     /* The scene-pass words on the shared program: identity for this draw;
      * renderAssembled stages them again on the next frame. */
@@ -1165,6 +1166,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* Its third word: the frame's primitive count when it draws by entry. */
     const linkTotal = this._linkFrame(placements);
     if (this.locGteSat) gl.uniform4f(this.locGteSat, this.gteSat[0], this.gteSat[1], linkTotal, 0);
+    /* The frame's GTE draw camera (`setGteCamera`): its focus and eye words,
+     * and each draw below its whole-register clip matrix (`_stageGteDraw`). */
+    this._stageGteFrame(!!this.gteDrawMatrix);
     /* Temporal AA's de-jittered texel lookup: the frame's jitter in pixels
      * while the pass runs (packet [2..4]), zero - the identity - otherwise. */
     if (this.locTaaJitter) {
@@ -1302,6 +1306,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           0, 0, 0, 1,
         ]);
         gl.uniformMatrix4fv(this.locModel, false, flipY);
+        this._stageGteDraw(vp, flipY, true);
         /* The ground is environment: the occlusion fade may dissolve it,
          * unless this frame's fade names only the draws that hide the
          * player (`occlGroundSolid`, play-view-field-sync.js). */
@@ -1337,13 +1342,16 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             || this.cueParams;
           /* The placements after this one that draw under every uniform it
            * stages but its model and cue word go in one instanced draw. */
-          const run = this._instanceRun(list, i, m, vp, model, wantCue);
+          /* Under a GTE draw camera each placement takes registers of its
+           * own (u_gte_mvp), so none joins a run. */
+          const run = this.gteDrawMatrix ? null : this._instanceRun(list, i, m, vp, model, wantCue);
           if (run) {
             this._stageCueFar(run.far);
             cueOn = INSTANCED_CUE;
           } else {
             if (wantCue !== cueOn) { this._setCue(wantCue); cueOn = wantCue; }
             gl.uniformMatrix4fv(this.locModel, false, model);
+            this._stageGteDraw(vp, model, p.gteCell);
           }
           if (p.hazeDeco || hazeOn) {
             this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
@@ -1455,6 +1463,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         strictOn = wantStrict;
       }
       gl.uniformMatrix4fv(this.locModel, false, model);
+      this._stageGteDraw(vp, model, p.gteCell);
       if (p.hazeDeco || hazeOn) {
         this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
         hazeOn = !!p.hazeDeco;

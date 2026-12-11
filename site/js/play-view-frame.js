@@ -661,6 +661,21 @@
        * params onto it, which is a second camera model beside the engine's. */
       this._stageEngineCamera(pt);
       this._applyTerrainFacing(this.rt);
+      /* The frame's camera in the GTE's words (`play_render_gte_camera`,
+       * after the view above recorded the frame's field view): under PSX
+       * mode each draw's clip matrix is rebuilt with the whole registers
+       * retail loads for it (`play_gte_draw_matrix`), as the native
+       * renderer stages its per-draw mvp (`active_gte_camera`).
+       * `--page-init "window.__psxGteCamera=false"` keeps the f32 matrices,
+       * for a comparison. */
+      if (this.renderer.setGteCamera && window.__psxGteCamera !== false) {
+        let words = null;
+        if (typeof rt.play_render_gte_camera === 'function' && typeof rt.play_gte_draw_matrix === 'function') {
+          try { words = rt.play_render_gte_camera(!this.debugCamera); } catch (_) { words = null; }
+        }
+        const on = !!(words && words.length === 8);
+        this.renderer.setGteCamera(on ? words : null, on ? (mvp, cell) => rt.play_gte_draw_matrix(mvp, cell) : null);
+      }
 
       /* This frame's field view-projection, built exactly as the renderer
        * will build it (`buildWorldOrbitVp`, or the VR/battle override). Two
@@ -1603,6 +1618,10 @@
      * native window draws), and a fight entered from the overworld under
      * the overworld's screen-Y bend. See docs/tooling/host-drift.md. */
     _stageFrameState(rt) {
+      /* No GTE draw camera until the field branch stages this frame's
+       * (after its view): a frame drawn by any other branch keeps its f32
+       * matrices rather than the last field frame's camera. */
+      if (this.renderer.setGteCamera) this.renderer.setGteCamera(null, null);
       /* The two opt-in render toggles (PSX rasterisation, dynamic light):
        * page-wide presentation choices, so every branch draws under the
        * checkbox state. Both off unless the player ticked them. */

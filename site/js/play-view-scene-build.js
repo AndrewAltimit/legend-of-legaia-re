@@ -209,6 +209,10 @@
             /* The bind record's render scale (`actor[+0x72]`, retail's
              * case-5 `ScaleMatrix`) - 1.0 for nearly every placement. */
             scale: (scales && scales.length > i) ? scales[i] : 1.0,
+            /* A terrain or decoration cell: under a GTE draw camera its
+             * translation floors under the eye words (GtePlacement::Cell,
+             * the native draws' DRAW_ORDER_CELL). */
+            gteCell: !placed || (decoStart !== undefined && i >= decoStart),
           };
           /* A placement with an authored X/Z tilt cannot go through the
            * yaw-only path: that builder's negated-yaw convention is a

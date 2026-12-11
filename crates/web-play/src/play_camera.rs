@@ -312,6 +312,78 @@ impl LegaiaRuntime {
         .to_vec()
     }
 
+    /// This frame's camera in the GTE's words for the scene pass:
+    /// `[focus x, y, z, 1, eye x, y, z, 0]` (the GLSL `u_gte_focus` /
+    /// `u_gte_eye`), or empty when the frame keeps the host's matrices. It
+    /// is the native window's `frame_gte_camera` over the same shared
+    /// [`camera_frame::gte_saturation`] and
+    /// [`legaia_render_kernels::gte::GteDrawCamera`], staged under the same
+    /// gate as `Renderer::active_gte_camera`: PSX mode, a register limit for
+    /// the frame, and no overworld curve bias. Each draw then asks
+    /// [`Self::play_gte_draw_matrix`] for its registers.
+    ///
+    /// Call after [`Self::play_camera_vp`], which records the frame's field
+    /// view.
+    pub fn play_render_gte_camera(&mut self, retail_camera: bool) -> Vec<f32> {
+        self.frame_gte_camera = None;
+        if !self.page_toggles.psx_render || self.play_render_curve_bias() != 0.0 {
+            return Vec::new();
+        }
+        let sat = self.play_render_gte_sat(retail_camera);
+        if sat.first().is_none_or(|&k| k <= 0.0) {
+            return Vec::new();
+        }
+        let mode = self
+            .scene_host
+            .host()
+            .map_or(SceneMode::Title, |h| h.world.draw_mode());
+        let view = match mode {
+            SceneMode::Field | SceneMode::WorldMap | SceneMode::Dance => self.last_frame_field_view,
+            SceneMode::BakaFighter => self.scene_host.host().and_then(|h| {
+                Some(
+                    h.world
+                        .minigames
+                        .baka_fighter
+                        .as_ref()?
+                        .duel_camera()
+                        .view(),
+                )
+            }),
+            SceneMode::Fishing => self.minigame_ui.fishing_surface.scene().map(|s| s.camera),
+            _ => None,
+        };
+        let Some(view) = view else {
+            return Vec::new();
+        };
+        let cam = legaia_render_kernels::gte::GteDrawCamera::from_field_view(&view, sat[0]);
+        self.frame_gte_camera = Some(cam);
+        let [fx, fy, fz] = cam.focus.map(|v| v as f32);
+        let [ex, ey, ez] = cam.eye.map(|v| v as f32);
+        vec![fx, fy, fz, 1.0, ex, ey, ez, 0.0]
+    }
+
+    /// One draw's clip matrix rebuilt with the whole registers retail loads
+    /// for it ([`legaia_render_kernels::gte::GteDrawCamera::whole_register_matrix`],
+    /// the call the native renderer makes per draw), 16 floats column-major,
+    /// for `mvp` (the draw's view-projection times its model) under this
+    /// frame's [`Self::play_render_gte_camera`]. `cell`: a terrain or
+    /// decoration cell, whose translation floors under the eye words. Empty
+    /// when the frame has no GTE camera or the draw is off the grid (a scaled
+    /// or between-units placement): the draw keeps its matrix.
+    pub fn play_gte_draw_matrix(&self, mvp: &[f32], cell: bool) -> Vec<f32> {
+        let (Some(cam), Ok(m)) = (self.frame_gte_camera, <&[f32; 16]>::try_from(mvp)) else {
+            return Vec::new();
+        };
+        let placement = if cell {
+            legaia_render_kernels::gte::GtePlacement::Cell
+        } else {
+            legaia_render_kernels::gte::GtePlacement::Actor
+        };
+        cam.whole_register_matrix(&glam::Mat4::from_cols_array(m), placement)
+            .map(|r| r.to_cols_array().to_vec())
+            .unwrap_or_default()
+    }
+
     /// This frame's field ground depth rule - the drop the page hands
     /// `TmdRenderer.setGroundDrop` (the GLSL `u_ground_drop`), from the shared
     /// `field_view_window::field_ground_drop` the native window's
