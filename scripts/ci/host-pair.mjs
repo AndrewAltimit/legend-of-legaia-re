@@ -507,9 +507,14 @@ async function pageRun(cfg) {
     const at = n + ran - 1;
     if (wanted.has(at)) {
       const o = document.getElementById('play-menu-canvas');
-      /* The page's picture: the GL canvas, what stacks on it. */
+      /* The page's picture: the GL canvas, what stacks on it, at the GL canvas's own size.
+       * The run's first native frame does not fix it: the slot machine's PSX frame is
+       * 640 x 240 on both hosts while the scene's is 320 x 240, and a copy drawn
+       * nearest-neighbour at the first frame's size dropped every other column of the
+       * 640-wide display that the native frame then averaged down to the compare size,
+       * so every edge of the machine read as a difference. */
       const page = document.createElement('canvas');
-      page.width = cfg.size[0]; page.height = cfg.size[1];
+      page.width = canvas.width || cfg.size[0]; page.height = canvas.height || cfg.size[1];
       const pc = page.getContext('2d');
       pc.imageSmoothingEnabled = false;
       /* A finish and a read of the drawing buffer ahead of the copy. On a real GPU (ANGLE over
