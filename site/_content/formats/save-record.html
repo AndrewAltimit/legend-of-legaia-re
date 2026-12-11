@@ -74,7 +74,7 @@
     </tbody>
   </table>
   <p>Slot 3 is the <a href="new-game-table.html">New Game template</a>'s 4th roster entry, never a savable battle-party member.</p>
-  <p>Which records form the party is not a property of the records: all four are populated from the New Game template on. The present party is the member count at <code>0x80084594</code> and the roster-id list at <code>0x80084598</code> (save block <code>+0x454</code> / <code>+0x458</code>); see the <a href="../subsystems/save-screen.html">save screen</a> page for what a card load restores.</p>
+  <p>Which records form the party is not a property of the records: all four are populated from the New Game template on. The present party is the member count at <code>0x80084594</code> and the roster-id list at <code>0x80084598</code> (save block <code>+0x454</code> / <code>+0x458</code>); see the <a href="../subsystems/save-screen.html#what-a-card-load-restores">save screen</a> page for what a card load restores.</p>
   <h3 id="slot3-footprint">What sits after the fourth record</h3>
   <p>Slot 3's <code>0x414</code> footprint ends exactly where the fourth flag bank (the story-flag bitfield) begins: <code>0x80085344 + 0x414 = 0x80085758</code>. The item bag starts further up, at <code>0x80085958</code>. Neither overlaps the record.</p>
   <aside class="callout callout-trap">

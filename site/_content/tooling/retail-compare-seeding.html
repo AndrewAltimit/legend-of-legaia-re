@@ -578,7 +578,7 @@
     <li>for <code>0x13</code>: one more <code>Cross</code> past the character picker;</li>
     <li>for <code>0x14</code>: a <code>Down</code> past Best Equipment and a <code>Cross</code> into the first slot&rsquo;s candidates.</li>
   </ul>
-  <p>One edge is pressed every <code>MENU_PRESS_GAP</code> ticks. The gap is fourteen because a screen change holds the pad for thirteen (<a href="../subsystems/field-menu.html">field menu</a>). The headless side presses the edges into <code>BootSession</code>&rsquo;s menu; the image side hands the same edges to <code>play-window</code> as a <code>--pad-script</code> after the card-load resume.</p>
+  <p>One edge is pressed every <code>MENU_PRESS_GAP</code> ticks. The gap is fourteen because a screen change holds the pad for thirteen (<a href="../subsystems/field-menu.html#the-window-slide-input-lock">field menu</a>). The headless side presses the edges into <code>BootSession</code>&rsquo;s menu; the image side hands the same edges to <code>play-window</code> as a <code>--pad-script</code> after the card-load resume.</p>
   <p>The <code>menu</code> channel is 1 when the engine&rsquo;s menu holds the same sub-screen: <code>0x01</code> on the root list, otherwise the open row&rsquo;s id. The engine&rsquo;s Equip screen reads as <code>0x12</code> in its character picker, <code>0x13</code> on its slot list and <code>0x14</code> on its candidates. The <code>mode</code> channel wants the engine in <code>Menu</code>. The field channels keep their meaning, since the menu opens over the seated field.</p>
 
   <h4 id="menu-past-confirm">Past a row&rsquo;s confirm, the press path reads the state</h4>

@@ -313,7 +313,7 @@
   <p class="provenance">See <code>ghidra/scripts/funcs/overlay_0897_801da0f0.txt</code>.</p>
 
   <h3 id="the-overlay_0897_801dbc30-dump-is-a-chimera-of-two-prot-entries">The <code>overlay_0897_801dbc30</code> dump is a chimera of two PROT entries</h3>
-  <p><code>0x801DBC30</code> and <code>0x801DBB8C</code> are real entries, in <strong>PROT 0898</strong>. There they are the command ring's chip cross-out mark and the battle message box's open half (the &ldquo;party-name panel&rdquo; reading is <a href="../reference/re-do-not-re-walk.html">falsified</a>, under battle / arts / level-up), ported as <code>engine-battle-vm::battle_party_panel</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md">battle function reference</a>).</p>
+  <p><code>0x801DBC30</code> and <code>0x801DBB8C</code> are real entries, in <strong>PROT 0898</strong>. There they are the command ring's chip cross-out mark and the battle message box's open half (the &ldquo;party-name panel&rdquo; reading is <a href="../reference/re-do-not-re-walk.html#battle">falsified</a>, under battle / arts / level-up), ported as <code>engine-battle-vm::battle_party_panel</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md">battle function reference</a>).</p>
   <div class="callout callout-trap"><p class="callout-title">The routine the <code>overlay_0897_*</code> dumps print at those addresses is not real</p><p>Resolved from the bytes, that listing is stitched out of two different PROT entries, and neither piece is a field-VM entry.</p></div>
   <div class="table-wrap">
   <table class="stack">

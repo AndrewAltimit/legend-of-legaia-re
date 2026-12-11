@@ -241,7 +241,7 @@
   <p>PROT 0966 keeps the same copy at <code>0x801F8AF0..0x801F8D30</code> (<code>World::evil_seru_ride_lead</code>, records <code>EVIL_SERU_ARM23_LEAD</code> and <code>EVIL_SERU_ARM23_RIDERS</code>), until arm 26 flushes the pool and zeroes the lead's handle.</p>
 
   <h4 id="juggernaut-bare-clip-stores">Juggernaut: bare clip stores</h4>
-  <p>0927's clip stores of arms 19 and 24 are bare (<code>sb v0,0x1da(s3)</code> at <code>0x801F7524</code> and <code>0x801F7AD4</code>, no <code>+0x1DC</code> bump), so they commit at the playing clip's natural end, as on the other <a href="battle-actor-rendering.html">clip-gated creatures</a>. Arm 23 commits clip <code>4</code> at rate <code>2</code> and the head holds it through arm 24, not clip <code>5</code>'s lunge toward the camera.</p>
+  <p>0927's clip stores of arms 19 and 24 are bare (<code>sb v0,0x1da(s3)</code> at <code>0x801F7524</code> and <code>0x801F7AD4</code>, no <code>+0x1DC</code> bump), so they commit at the playing clip's natural end, as on the other <a href="battle-actor-rendering.html#clips">clip-gated creatures</a>. Arm 23 commits clip <code>4</code> at rate <code>2</code> and the head holds it through arm 24, not clip <code>5</code>'s lunge toward the camera.</p>
 
   <h4 id="the-tr-y-shakes-are-a-frames">The TR y shakes are a frame's</h4>
   <p>Three of these casts shake the camera's TR y off a word the tick bumps once a pass. The shake is therefore one step per battle frame, whatever the frame step.</p>

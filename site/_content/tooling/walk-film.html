@@ -345,7 +345,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
     <li><strong>The pass clock</strong> is the cause only in the last row: with the ring seated, every other film whose emitter draws each pass opens its passes on retail&rsquo;s vsyncs up to the pass it parts on.</li>
   </ul>
   <h3 id="parts-fixed">Two causes the probe found and the engine no longer has</h3>
-  <p><strong>The tick order inside the pass.</strong> <code>koin6_field_route_walk</code> and <code>balden_field_route_walk</code> parted on it: the ambient parts are walked before the placements (<a href="../subsystems/field-ambient-fx.html">field ambient effects</a>), and with the parts ticked after them each wanderer drew the value retail hands a part. Both now agree to their ends (<code>13</code> to <code>91</code> of <code>91</code>, <code>58</code> to <code>150</code> of <code>150</code>), and every placement in both holds retail&rsquo;s heading and seat for the whole film.</p>
+  <p><strong>The tick order inside the pass.</strong> <code>koin6_field_route_walk</code> and <code>balden_field_route_walk</code> parted on it: the ambient parts are walked before the placements (<a href="../subsystems/field-ambient-fx.html#the-part-pool-and-the-halted-part-free">field ambient effects</a>), and with the parts ticked after them each wanderer drew the value retail hands a part. Both now agree to their ends (<code>13</code> to <code>91</code> of <code>91</code>, <code>58</code> to <code>150</code> of <code>150</code>), and every placement in both holds retail&rsquo;s heading and seat for the whole film.</p>
   <p><strong>The emitter&rsquo;s centre.</strong> Five more films parted on the fog pool until the emitter took its centre from the camera translation rather than the player (<a href="../subsystems/field-ambient-fx.html#fog">the ambient-particle emitter</a>):</p>
   <div class="table-wrap">
   <table class="compact narrow">
@@ -562,8 +562,8 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
   <h3 id="settled-rng">Random draws on the right clock</h3>
   <p>The <code>rng</code> column, read as draws per vsync (step the LCG from one row&rsquo;s word to the next), names a consumer on the wrong clock. Every retail draw lands on a pass vsync, so an engine draw on a vsync between passes is a defect. Two were:</p>
   <ul class="bullets">
-    <li>the ambient move-VM parts ticking on a counter of their own (<a href="../subsystems/field-ambient-fx.html">field ambient effects</a>);</li>
-    <li>the fog pool walked every vsync with <code>dt = 1</code>, freeing an aged-out record a vsync early so the next pass&rsquo;s spawner drew a burst retail had not (<a href="../subsystems/renderer.html">renderer</a>).</li>
+    <li>the ambient move-VM parts ticking on a counter of their own (<a href="../subsystems/field-ambient-fx.html#the-part-pool-and-the-halted-part-free">field ambient effects</a>);</li>
+    <li>the fog pool walked every vsync with <code>dt = 1</code>, freeing an aged-out record a vsync early so the next pass&rsquo;s spawner drew a burst retail had not (<a href="../subsystems/renderer.html#field-fog-sheets-fun_8003f348">renderer</a>).</li>
   </ul>
   <p>An idle film of <code>deroa_field_door_hop</code> then agrees draw for draw over its whole 300 vsyncs.</p>
 

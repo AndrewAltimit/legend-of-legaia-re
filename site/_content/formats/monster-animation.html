@@ -145,7 +145,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
   <h3 id="short-clips">A clip with fewer parts than the model</h3>
   <p>Such a clip leaves the extra objects where the last clip left them: the decoder <code>FUN_8004998C</code> writes the pose pool <code>ctx+0x6F4</code> only as far as the stream's count. Ozma's clips 2 and 3 are 15 parts over 21 objects, and in retail RAM entries 15..20 hold clip 1's final pose, folded onto the shoulders, through both clips.</p>
   <p>The engine carries the tail the same way, from the pose before a looping clip's wrap (<code>World::tick_battle_animations</code>).</p>
-  <p>Those poses are held but not drawn: the draw pass stops at the stream's part count too (<a href="../subsystems/battle-actor-rendering.html">the model table</a>), and a retail table of Ozma's arm 21 holds a fifth of arm 9's prims on the shell's CLUT <code>0x7980</code>.</p>
+  <p>Those poses are held but not drawn: the draw pass stops at the stream's part count too (<a href="../subsystems/battle-actor-rendering.html#model-table">the model table</a>), and a retail table of Ozma's arm 21 holds a fifth of arm 9's prims on the shell's CLUT <code>0x7980</code>.</p>
 </section>
 
 <section class="doc-section" id="action-tags" data-doc="action-tags-and-the-0x1ef-reaction-map,anim-selection-actor-0x1d90x1da--entry">
@@ -689,7 +689,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
     <li><strong>Nodes.</strong> The rigid-per-object model maps directly onto glTF node animation: each TMD object becomes a node, and the keyframe stream drives its <code>translation</code> / <code>rotation</code> channels (the <code>Rz·Ry·Rx</code> order recomposed as a quaternion).</li>
     <li><strong>Axes.</strong> A root node rotates the rig 180° about X to convert the PSX <code>+Y</code>-down space to glTF's <code>+Y</code>-up.</li>
     <li><strong>Palettes.</strong> The per-prim CLUTs (<code>cba &amp; 0x3F</code>) that one glTF material cannot index are baked into a vertical palette atlas, with each vertex's <code>V</code> remapped into its palette band.</li>
-    <li><strong>Shading.</strong> A <code>COLOR_0</code> attribute carries the prim's packet word as the <code>texel * colour / 128</code> blend factor, over a material marked <code>KHR_materials_unlit</code>. Retail applies no light source, so a lit material would invent one; see <a href="../subsystems/renderer.html">the renderer page</a>.</li>
+    <li><strong>Shading.</strong> A <code>COLOR_0</code> attribute carries the prim's packet word as the <code>texel * colour / 128</code> blend factor, over a material marked <code>KHR_materials_unlit</code>. Retail applies no light source, so a lit material would invent one; see <a href="../subsystems/renderer.html#the-same-shading-in-an-exported-glb">the renderer page</a>.</li>
   </ul>
 </section>
 

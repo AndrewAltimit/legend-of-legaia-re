@@ -147,7 +147,7 @@
     <dt>The static decoder</dt>
     <dd><code>legaia_engine_field::man_field_scripts::npc_motion</code> answers questions about a stream without running it: which placement a record binds to, what pace its walk ops carry, what its first <code>0x17</code> default-move write is. The scene loader uses it to seed the channels that the interpreter then ticks.</dd>
   </dl>
-  <p>Several arms write state that no engine mechanism consumes yet. They are named on <a href="motion-vm.html">motion VM</a>, which is the page to read before assuming an op is missing rather than un-consumed.</p>
+  <p>Several arms write state that no engine mechanism consumes yet. They are named on <a href="motion-vm.html#what-the-host-does-with-each-op">motion VM</a>, which is the page to read before assuming an op is missing rather than un-consumed.</p>
 
   <h3 id="title-tick">One function, two ports: the title-screen tick lives in the menu overlay</h3>
   <p><code>FUN_801DD35C</code> is a single 3026-instruction dispatcher, and its disassembly is <strong>identical</strong> across the <code>overlay_menu</code>, <code>overlay_title</code>, <code>overlay_save_ui_*</code> and <code>overlay_shop_save</code> dumps. That is one resident function under many scenario labels, the same shape that settled where the <a href="move-vm-overlay-ext.html"><code>0x2F</code> extension</a> lives.</p>

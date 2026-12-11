@@ -105,7 +105,7 @@
     <li>a window still sliding in turns round from where it is, its progress mirrored (<code>12 &minus; progress</code>), so it backs out along the way it came.</li>
   </ul>
   <h3 id="menus-wait">Menus wait on the slides</h3>
-  <p>The per-frame motion pass that animates the windows counts the windows it moved, and every menu sub-screen waits for that count to fall to zero before it reads the pad (<a href="field-menu.html">field menu</a>).</p>
+  <p>The per-frame motion pass that animates the windows counts the windows it moved, and every menu sub-screen waits for that count to fall to zero before it reads the pad (<a href="field-menu.html#the-window-slide-input-lock">field menu</a>).</p>
   <p>In the port the pass is <code>MenuWidgetState::step_motion</code>, windows are created at <code>menu_widget::park_position</code>, and the <a href="../tooling/retail-kernel-differential.html">kernel differential</a> (<a href="../reference/glossary.html#t-kernel-differential">glossary</a>) runs the interpreter and all seven helpers against the retail bytes.</p>
   <details class="disclosure">
     <summary>Superseded readings: "lives in the title-screen overlay", and the helper names</summary>
