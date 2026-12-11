@@ -501,6 +501,15 @@ Modes past `4` draw nothing. The two shifting arms round with retail's `bgez / a
 
 The hall - the raised stage, the yellow / black checkered floor, the portrait banners, the spotlight cones, the smoke columns, the speaker and lamp fixtures - is **the `other7` scene module's own field geometry**, not overlay art. The block is a full scene (65-mesh environment pack, `.MAP` placed-object and terrain-tile layers, walk-ground heightfield), and the qualifier spawn coordinates land mid-stage in its placement frame. Its texture pages are the `(512..832, 0/256)` rects of [PROT 1230](#the-art-pack-prot-1230).
 
+### How the hall is shaded
+
+The hall draws its baked TMD colour words, with two retail steps on top:
+
+- **The light.** The light-source rows (group flags `0x10..=0x17`, [`shading.md`](shading.md)) shade through `NCCS` under the field light at `_DAT_8007B780..88`. The hall does not inherit the host scene's `4C 8A` light: the mode initialiser `FUN_8001DCF8` runs on the switch into the dance and stores the angle trio `(0x994, 0x8B4, -0x62C)` (`0x8001E0A4..0x8001E0C4`) and the back colour `0x202020` (`0x8001DE60`), and the `minigame_dance_retail_go_out` capture holds exactly those words *(disassembly + capture)*. The spotlight fixtures (clip `1`) are such rows: retail's packets carry per-corner colours from `0x1E` up, where an unlit bake leaves `0x80`.
+- **The raised cue.** A record with a cull radius or the farthest-corner flag draws with a bit in its colour word's top byte (the decoration sweep's `0x801F7898..0x801F78C8`), so the dispatcher `FUN_80043390` raises the low bit of the cue weight (`ori a2,a2,0x1` at `0x800433CC`). The far colour is the word's `0x808080` (`0x8007BB48` reads `0x808080` in the capture), so at weight `1` every channel above `0x80` draws one unit lower and the rest stay: retail's stage panel carries `0x8F` where the TMD bakes `0x90`, and `0xA0` / `0xF8` corners draw `0x9F` / `0xF7` *(capture: the go-out state's ordering table)*.
+
+**Port.** `dance_venue::venue_draw_colours` (and `venue_draw_flat_rgba` for a page's stream) applies both per draw, folding the light as a placed object's or a cell's (`VenueDraw::placed`) under `FieldLight::MODE_INIT`. The native window applies the raised cue in PSX mode only, as the field pass does; the browser pages bake the light and leave the cue out.
+
 ## Camera and scene staging
 
 ### Entering and leaving the hall

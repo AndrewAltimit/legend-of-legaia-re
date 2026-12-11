@@ -165,6 +165,100 @@ pub fn psx_gpu_visible_indices(
     out
 }
 
+/// The far colour the hall's draws cue toward: a placed floor actor's colour
+/// word is born `0x00808080` (`FUN_80020DE0` at `0x80020F3C`), and the
+/// decoration sweep hands the dispatcher the word at `0x8007BB48`
+/// (`lw a1,-0x44B8(a1)` at `0x801F78A0`), which reads `0x808080` in a retail
+/// dance capture.
+pub const VENUE_CUE_FAR: u8 = 0x80;
+
+/// Whether a hall draw goes through the dispatcher with a bit in its colour
+/// word's top byte: a record with a cull radius `+0x1E` (`0x40000000`) or the
+/// farthest-corner flag (`0x10000000`), ORed in by the decoration sweep
+/// (`0x801F7898..0x801F78C8`) and the floor pass alike. The dispatcher then
+/// raises the low bit of the cue weight (`ori a2,a2,0x1` at `0x800433CC` in
+/// `FUN_80043390`): every baked channel above [`VENUE_CUE_FAR`] draws one
+/// unit lower ([`venue_cue_colour`]).
+pub fn venue_draw_cue_raised(d: &legaia_engine_scene::field_env::EnvDraw) -> bool {
+    d.cull_radius != 0 || d.far_corner_order
+}
+
+/// One colour through the raised cue: `DPCS` at weight `1` toward
+/// [`VENUE_CUE_FAR`] (`c + ((far - c) * 1 >> 12)`, the shift flooring), so
+/// a channel above `0x80` loses one and any other stays: `0x90` draws
+/// `0x8F`, as `minigame_dance_retail_go_out`'s stage panel does.
+pub fn venue_cue_colour(c: [u8; 3]) -> [u8; 3] {
+    c.map(|v| {
+        let v = i32::from(v);
+        (v + ((i32::from(VENUE_CUE_FAR) - v) >> 12)).clamp(0, 255) as u8
+    })
+}
+
+/// The light matrix one hall draw's light-source rows shade under: folded
+/// as a placed object's (`L * Rot`) or a cell's (`L * Rz * Ry * Rx`), per
+/// [`VenueDraw::placed`] (`legaia_engine_field::field_lit_mesh`).
+pub fn venue_light_matrix(
+    vd: &VenueDraw,
+    light: &legaia_render_kernels::field_light::FieldLight,
+) -> [[i32; 3]; 3] {
+    use legaia_engine_field::field_lit_mesh as flm;
+    let d = &vd.draw;
+    if vd.placed {
+        flm::placed_light_matrix(light, &flm::draw_rotation(d.rot_x, d.rot_y, d.rot_z))
+    } else {
+        flm::cell_light_matrix(light, [d.rot_x, d.rot_y, d.rot_z])
+    }
+}
+
+/// The packet colours of one hall draw as retail stages them: each
+/// light-source row vertex (`lit`, index-aligned with the leading `colors`)
+/// through `NCCS` under `light` ([`venue_light_matrix`]), then, where
+/// `raised_cue` and the record raises its colour word
+/// ([`venue_draw_cue_raised`]), every colour through the weight-1 cue
+/// ([`venue_cue_colour`]). An untextured half passes an empty `lit`.
+pub fn venue_draw_colours(
+    colors: &mut [[u8; 3]],
+    lit: &[Option<legaia_tmd::mesh::LitVertex>],
+    vd: &VenueDraw,
+    light: &legaia_render_kernels::field_light::FieldLight,
+    raised_cue: bool,
+) {
+    if lit.iter().any(Option::is_some) {
+        legaia_engine_field::field_lit_mesh::shade_lit_rows_folded(
+            colors,
+            lit,
+            light,
+            &venue_light_matrix(vd, light),
+        );
+    }
+    if raised_cue && venue_draw_cue_raised(&vd.draw) {
+        for c in colors.iter_mut() {
+            *c = venue_cue_colour(*c);
+        }
+    }
+}
+
+/// [`venue_draw_colours`] over a page's `[r, g, b, a]` stream, as the
+/// browser pages bake the hall.
+pub fn venue_draw_flat_rgba(
+    flat: &mut [u8],
+    lit: &[Option<legaia_tmd::mesh::LitVertex>],
+    vd: &VenueDraw,
+    light: &legaia_render_kernels::field_light::FieldLight,
+    raised_cue: bool,
+) {
+    let mut colors: Vec<[u8; 3]> = flat
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| [c[0], c[1], c[2]])
+        .collect();
+    venue_draw_colours(&mut colors, lit, vd, light, raised_cue);
+    for (px, c) in flat.as_chunks_mut::<4>().0.iter_mut().zip(&colors) {
+        px[..3].copy_from_slice(c);
+    }
+}
+
 /// Each world-space point's GTE screen corner under `view` (the projection
 /// [`psx_gpu_visible_indices`] filters on), `origin` added first.
 pub fn psx_screen_points(
@@ -345,6 +439,11 @@ pub fn venue_stager_bytes(index: &ProtIndex) -> Option<Vec<u8>> {
 pub struct VenueDraw {
     pub draw: EnvDraw,
     pub lift: [f32; 3],
+    /// A placed object (the floor walks' actors) rather than a terrain /
+    /// decoration cell: its light-source rows fold the light matrix as a
+    /// placed object's do (`L * Rot`) where a cell's take the per-cell
+    /// prep's `L * Rz * Ry * Rx` ([`venue_draw_colours`]).
+    pub placed: bool,
 }
 
 /// A step-marker tile as the venue places it: the actor retail's floor pass
@@ -763,11 +862,14 @@ fn venue_draws(index: &ProtIndex, scene: &Scene, res: &SceneResources) -> Vec<Ve
         &legaia_engine_scene::coplanar_draws::emission_order(&terrain, &placements),
         &planes,
     );
+    let n_terrain = terrain.len();
     ranked
         .into_iter()
-        .map(|draw| VenueDraw {
+        .enumerate()
+        .map(|(i, draw)| VenueDraw {
             draw,
             lift: lifts.get(&draw).copied().unwrap_or([0.0; 3]),
+            placed: i >= n_terrain,
         })
         .collect()
 }
@@ -803,6 +905,7 @@ pub enum DanceVenueEdge {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use legaia_engine_minigames::dance::DANCE_CAMERA_EASE_LEN;
     use legaia_engine_minigames::dance::DANCE_CAMERA_KEYS_QUALIFIER_VA;
     use legaia_engine_minigames::dance::DANCE_CAMERA_KEYS_VA;
@@ -810,6 +913,15 @@ mod tests {
     use legaia_engine_minigames::dance::DANCE_CAMERA_SEGMENT;
     use legaia_engine_minigames::dance::DanceCameraTrack;
     use legaia_engine_minigames::dance::dance_camera_ease_table;
+
+    /// The weight-1 cue takes a channel above `0x80` down one and leaves the
+    /// rest, the `0x90` -> `0x8F` of retail's stage-panel packets.
+    #[test]
+    fn the_raised_cue_takes_one_unit_off_bright_channels() {
+        assert_eq!(venue_cue_colour([0x90, 0xA0, 0xF8]), [0x8F, 0x9F, 0xF7]);
+        assert_eq!(venue_cue_colour([0x80, 0x7F, 0x00]), [0x80, 0x7F, 0x00]);
+        assert_eq!(venue_cue_colour([0xFF, 0x81, 0x40]), [0xFE, 0x80, 0x40]);
+    }
 
     #[test]
     fn the_ease_table_is_a_half_cosine_rise_then_a_hold() {
