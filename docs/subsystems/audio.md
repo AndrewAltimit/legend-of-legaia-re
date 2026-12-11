@@ -5126,6 +5126,23 @@ Zenoir, Theeder and Guilty Cross read the same either way, to `0.001`. Rounding 
 nearest vsync instead reads the steal `0.823` / `0.740`. Rage's step-`4` frames store the clamp `0x2BC`,
 which names no time past it. Harness-only, as the hold is.
 
+<a id="rages-strike-cues-key-on-time-or-early-on-retail-steps"></a>
+**Rage's strike cues key on retail's vsync or early on its steps, never late.** The frame-stepped
+Mednafen recording of the string (`captures/film-retail/_w76-s4b/rage_medfilm`, a RAM image per
+vsync) shows each SFX key-on in the accumulator `0x801CDB48` (voices `20..23`) on the vsync whose
+blank flushes it, and the cue ring `DAT_8007B6D8` it drained from. Against the `cast_steps` run's
+own key-ons (`<label>.steps.cast.keys`, the same origin: the three opening `0x11` cues key on
+vsyncs `29`, `41` and `53` on both sides), the `0x1E` strikes' `0x19` cues key within a vsync of
+retail's (`77` / `77.1`, `107` / `106.2`, `179` / `178.4`, `282` / `281.6`, `352` / `350.7`), and the
+landing pairs `0x4C` / `0x2CC` key `0.5` to `3.3` vsyncs early (`85` / `83.2`, `294` / `291.6`,
+`360` / `356.7`). The two latest follow frames that ran a vsync past their step: against the step
+track the recording's frames gain three vsyncs from the fourth strike to the fifth (`282` to
+`352`), which a track line (the step, its cost) does not carry, so the engine's frames there span
+their step and its later cues land the gained vsyncs sooner. The first strike's pair, `1.8` early
+with no gain ahead of it, is not read yet. Read off the rows, a frame's length is
+uncertain by one either side (the frame counter's bump straddles the row), so only the running
+gain is a measurement. Harness-only, as the track is.
+
 <a id="what-the-drain-does-to-the-cast-rows"></a>
 **What the engine's own drain does to the cast rows.** With each batch keyed where its pass's priced work ends
 (`World::battle_ring_drain_vsyncs`, Mednafen's timing), the tail cues close on the recording: Viguro's `cast_core`
