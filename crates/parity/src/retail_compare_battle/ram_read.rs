@@ -125,10 +125,25 @@ pub(crate) fn retail_part_ages(ram: &[u8]) -> Vec<(u32, i16)> {
 /// emitter's record `0x801F8EB8` is also PROT 0958's (Blazing Slash), so it is
 /// seated only beside a live cone.
 ///
+/// PROT 0964's Rogue strikes' two glows too
+/// ([`ELEMENT_STRIKE_FLUSH_SPARES`](legaia_engine_cast::cast_module_camera::ELEMENT_STRIKE_FLUSH_SPARES),
+/// the white `0x801F9058` and the element's coloured one): arm 0 seats them
+/// once and each opens its radius `+0xB6` at its own `+0xC2` a vsync, so a
+/// glow's radius is a clock of the vsyncs since, `(set - +0x54) / 8` on its
+/// one long wait. The replay steps them on its own passes, which are not
+/// retail's: `battle_rugi_rogue_rogue_thunder_mid_cast` holds the blue glow
+/// at wait `880` and radius `290`, a wait the replay's step-`4` passes never
+/// stand on (`952`, `920`, `888`), and the frame it drew from `952` stood the
+/// dome one vsync short of the displayed frame's, a step of blue dimmer
+/// across its whole disc. Only while a Rogue strike or Element Change
+/// ([`rogue_cast_in_flight`]) holds the module: the records are slot-B
+/// addresses another module's image may reuse.
+///
 /// The lag is [`cast_part_lag_vsyncs`]'s.
 pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon::CastPartSeed> {
     use legaia_engine_cast::cast_module_camera::{
-        ELEMENT_CHANGE_CONE_RECORDS, ULTRA_CHARGE_SHOT_DISCS, VERA_OPEN_GLOWS, VOID_RECORDS,
+        ELEMENT_CHANGE_CONE_RECORDS, ELEMENT_STRIKE_FLUSH_SPARES, ULTRA_CHARGE_SHOT_DISCS,
+        VERA_OPEN_GLOWS, VOID_RECORDS,
     };
     use legaia_engine_cast::cast_module_ticks::{
         CALL_WAVE_WAVE_RECORD, ROLLED_STAGER_EXTRA_OFFSETS, ROLLED_STAGER_RECORDS,
@@ -144,6 +159,7 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
     let cones = nodes.iter().any(|&n| {
         live(n) && ELEMENT_CHANGE_CONE_RECORDS[1..].contains(&game_anchors::u32_at(ram, n + 0x48))
     });
+    let glows = rogue_cast_in_flight(ram);
     nodes
         .into_iter()
         .filter(|&n| {
@@ -152,6 +168,7 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
                 && SLOT_B.contains(&rec)
                 && (per_pass.contains(&rec)
                     || (cones && ELEMENT_CHANGE_CONE_RECORDS.contains(&rec))
+                    || (glows && ELEMENT_STRIKE_FLUSH_SPARES.contains(&rec))
                     || ROLLED_STAGER_RECORDS.contains(&rec)
                     || ULTRA_CHARGE_SHOT_DISCS.contains(&rec)
                     || VERA_OPEN_GLOWS.contains(&rec)
@@ -179,6 +196,23 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
             }
         })
         .collect()
+}
+
+/// The ids PROT 0964 runs: Element Change `0xAF` and the Rogue strikes
+/// Wind / Thunder / Flame `0xB0..=0xB2` (the `beq` / `slti` tree at
+/// `0x801F6A68`).
+const ROGUE_MODULE_ACTIONS: std::ops::RangeInclusive<u8> = 0xAF..=0xB2;
+
+/// Whether the acting seat `ctx[+0x13]` is casting one of PROT 0964's ids
+/// (its action byte `+0x1DF`, [`ROGUE_MODULE_ACTIONS`]).
+fn rogue_cast_in_flight(ram: &[u8]) -> bool {
+    let ctx = game_anchors::u32_at(ram, BATTLE_CTX);
+    if !in_ram(ctx) {
+        return false;
+    }
+    let seat = game_anchors::u8_at(ram, ctx + 0x13);
+    let actor = game_anchors::u32_at(ram, ACTOR_TABLE + u32::from(seat.min(7)) * 4);
+    in_ram(actor) && ROGUE_MODULE_ACTIONS.contains(&game_anchors::u8_at(ram, actor + 0x1DF))
 }
 
 /// Vsyncs a slot-B cast part on the displayed frame lags the RAM's by: the
