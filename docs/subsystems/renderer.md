@@ -1050,7 +1050,7 @@ The two buckets are faithful only under retail's camera. They let every
 primitive outside the bucket paint over the floor, nearer or not, and the
 scenes keep meshes below the floor plane that retail's steep follow camera
 frames, at most, as slivers at their seams. A camera swung, tilted toward the
-horizon or pulled back sees those faces whole, painted over the ground:
+horizon or wheeled in sees those faces whole, painted over the ground:
 
 - `taiku2`: the sky shell's lower half lies under the throne room floor.
   Swung (drag orbit `4.8` from the entry spot), the sky covers most of the
@@ -1075,12 +1075,12 @@ mode, like retail, draws it flush.
 
 So both hosts stage a per-frame word through one kernel,
 `engine-world-views::field_view_window::field_ground_drop`: `None` at
-retail's vantage (`retail_vantage`: `F3` off, and a battle frame, a scripted
-shot, or the follow camera at `CameraDistance::Retail` with the knobs at
-identity) under PSX rasterisation, and off the field;
-`Some(FREE_VANTAGE_FLOOR_DROP)` (`8` units, `engine-scene::field_ground`) on
-any other field frame - the default `Far` preset and every clean-raster frame
-included. Under a drop:
+retail's angles under PSX rasterisation - `F3` off, and a battle frame, a
+scripted shot, or the follow camera with the drag / tilt / zoom knobs at
+identity, at any distance preset (`crop_framing` other than `Free`) - and off
+the field; `Some(FREE_VANTAGE_FLOOR_DROP)` (`8` units,
+`engine-scene::field_ground`) on any other field frame, every clean-raster
+frame included. Under a drop:
 
 - a **flat** far-bucket or sorted cell is depth-tested as the plane `8` units
   below it, along each pixel's own ray (`field_ground::dropped_floor_w`): an
@@ -1106,6 +1106,18 @@ the beach 192 units below it - its flat cell `(35, 17)` and the rock pile on
 it - as a pale quad with a dark hole beside the player whenever the camera
 looked past it toward the sea (player at `(30, 22)`, orbit `2.7`, tilt
 `-0.5`).
+
+The default `Far` preset keeps the buckets under PSX mode because PSX mode
+links the meshes per primitive there too, and a dropped floor does not mix
+with a linked mesh: the floor is tested per pixel, the primitive at its one
+link depth, so wherever the floor's pixel stands nearer than the primitive's
+mean the floor wins. A flat sheet lying on far-bucket ground then shows the
+ground over its near half. `town01`'s tide is the case: placed objects on the
+beach's far-bucket cells (object words `0x102C` / `0x103C`, no sort bit),
+drawn as stripes of sand across the sea, one per tide strip, as the tide
+rolled; `jou`'s water did the same. Retail paints the sea whole over the
+beach, as the far bucket says (a PCSX-Redux walk from
+`town01_tetsu_topic_prompt` frames the tide edge as one wavy line).
 
 Natively the word rides the scene-lights block (`Renderer::set_field_ground_drop`,
 `ground_drop_param` in the WGSL); the play page stages it as `u_ground_drop`

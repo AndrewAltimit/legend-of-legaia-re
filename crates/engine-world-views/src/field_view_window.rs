@@ -165,9 +165,21 @@ fn scripted_shot(world: &World) -> bool {
 /// the floor as spikes under the grate in the dialogue shot at the east fan
 /// room, a grate that read as raised off the floor.
 ///
-/// Off that vantage - the default `Far` preset, the drag / tilt / zoom
-/// knobs, `F3` - the camera sees under-floor faces retail's camera never
-/// frames, which the buckets would paint over the ground, in either mode.
+/// Under PSX rasterisation the buckets also hold at retail's angles from
+/// further back: the `Far` / `Farther` preset with the drag / tilt / zoom
+/// knobs at identity ([`CropFraming::Widened`]), the interactive default.
+/// There the meshes link per primitive too, and a dropped floor tested per
+/// pixel against a primitive drawn at its one link depth loses the floor
+/// wherever the floor's pixel stands nearer than the primitive's mean: a
+/// flat sheet lying on far-bucket ground shows the ground over its near
+/// half. `town01`'s tide (placed objects on far-bucket beach cells, object
+/// words `0x102C` / `0x103C`) drew as stripes of sand across the sea, one
+/// per tide strip, and `jou`'s water the same; retail paints the sea whole
+/// over the beach, as the far bucket says.
+///
+/// Off retail's angles - the drag / tilt / zoom knobs, `F3` - the camera
+/// sees under-floor faces retail's camera never frames, which the buckets
+/// would paint over the ground, in either mode.
 pub fn field_ground_drop(
     world: &World,
     camera: &Camera,
@@ -188,7 +200,8 @@ pub fn field_ground_drop_under(
     debug_camera: bool,
     psx_raster: bool,
 ) -> Option<f32> {
-    (draw_mode == SceneMode::Field && !(psx_raster && retail_vantage(world, camera, debug_camera)))
+    let retail_angles = crop_framing(world, camera, debug_camera) != CropFraming::Free;
+    (draw_mode == SceneMode::Field && !(psx_raster && retail_angles))
         .then_some(legaia_engine_scene::field_ground::FREE_VANTAGE_FLOOR_DROP)
 }
 
@@ -514,9 +527,10 @@ mod tests {
         }
     }
 
-    /// The ground keeps retail's buckets at retail's vantage under PSX
-    /// rasterisation and off the field, and takes the dropped floor on any
-    /// other field frame - the clean rasteriser's retail vantage included.
+    /// The ground keeps retail's buckets at retail's angles (its vantage, or
+    /// a distance preset alone) under PSX rasterisation and off the field,
+    /// and takes the dropped floor on any other field frame - the clean
+    /// rasteriser's retail vantage included.
     #[test]
     fn the_ground_drops_only_off_retail_vantage_on_the_field() {
         use legaia_engine_camera::camera_distance::CameraDistance;
@@ -533,7 +547,27 @@ mod tests {
         assert_eq!(field_ground_drop(&world, &retail, true, true), drop, "F3");
         let mut far = Camera::default();
         far.distance = CameraDistance::Far;
-        assert_eq!(field_ground_drop(&world, &far, false, true), drop);
+        assert_eq!(
+            field_ground_drop(&world, &far, false, true),
+            None,
+            "retail's angles from further back keep the buckets under PSX mode"
+        );
+        assert_eq!(field_ground_drop(&world, &far, false, false), drop);
+        assert_eq!(field_ground_drop(&world, &far, true, true), drop, "F3");
+        let mut swung = far.clone();
+        swung.manual_orbit = 0.5;
+        assert_eq!(
+            field_ground_drop(&world, &swung, false, true),
+            drop,
+            "orbit"
+        );
+        let mut zoomed = Camera::default();
+        zoomed.manual_zoom = 0.8;
+        assert_eq!(
+            field_ground_drop(&world, &zoomed, false, true),
+            drop,
+            "zoom"
+        );
         world.mode = SceneMode::Battle;
         assert_eq!(field_ground_drop(&world, &far, false, true), None);
         assert_eq!(field_ground_drop(&world, &far, false, false), None);
