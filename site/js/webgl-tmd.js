@@ -952,8 +952,16 @@ class TmdRenderer {
     /* Nor near-reject: another scene-pass word on the shared program. */
     if (this.locPrimNear) gl.uniform4f(this.locPrimNear, 0, 0, 0, 0);
     if (this.locGroundDrop) gl.uniform1f(this.locGroundDrop, 0);
-    /* Nor the GTE's register limits (the same scene-pass staging). */
-    if (this.locGteSat) gl.uniform4f(this.locGteSat, 0, 0, 0, 0);
+    /* The GTE's register limits (the same scene-pass staging): only a draw
+     * under an engine view-projection takes the frame's word - the play
+     * page's dance hall and Baka duel, whose frame stages it from the shared
+     * `camera_frame::gte_saturation` as the native window's
+     * `set_gte_saturation` does for those venues (zero for every other mode,
+     * and on a page that never stages one). The orbit framing has no GTE. */
+    if (this.locGteSat) {
+      const g = this.mvpOverride && this.gteSat ? this.gteSat : null;
+      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, 0, 0);
+    }
     if (this.locTaaJitter) gl.uniform2f(this.locTaaJitter, 0, 0);
     /* Nor does it NCLIP-reject: `u_nclip_cull` is a scene-pass word too
      * (renderAssembled stages `nclipCull`), and the uniform persists on the
