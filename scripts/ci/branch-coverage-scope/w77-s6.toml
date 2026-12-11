@@ -70,3 +70,59 @@ image = "79e9f396e3452c27"
 range = "0x801F72C8..0x801F72CC"
 verdict = "unreachable"
 reason = "the first-row rounding's overflow fix-up: -s + 0x7F turns negative only for s within 0x7F of i32::MIN; s is the focus Z word less the window's top edge, which stay inside the map's +-0x8000 span (FUN_801F7088 in PROT 0900)"
+
+[[arm]]
+entry = "0x80016444"
+image = "72327ebd079f7c03"
+range = "0x8001646C..0x80016518"
+verdict = "unported"
+reason = "the master frame driver's error-counter prints through 0x8001A068 ('cd err count', 'RETRY', 'WORK ERR', 'PRG ERR', 'WARNING BGM NO', 'WARNING VAB NO'), each under its counter being non-zero; the engine carries no dev print"
+
+[[arm]]
+entry = "0x80016444"
+image = "72327ebd079f7c03"
+range = "0x800167D0..0x800167F0"
+verdict = "unported"
+reason = "the field frame's heap prints under gp+0x550 ('Memory Warning' below 0x1000 free, 'Memory allocation ERR' when negative) through 0x8001A068; the engine carries no dev print and no retail heap"
+
+[[arm]]
+entry = "0x80016444"
+image = "72327ebd079f7c03"
+range = "0x80016854..0x80016858"
+verdict = "unported"
+reason = "the debug HUD's 'main free mem' line under gp+0x550, inside the gp+0x3B8 & 8 debug block, through 0x8001A068; the engine carries no dev print and no retail heap"
+
+[[arm]]
+entry = "0x80016444"
+image = "72327ebd079f7c03"
+range = "0x800168DC..0x800168F0"
+verdict = "unported"
+reason = "the 'PACK SIZE %d FREE %d' print under _DAT_8007B98C, pad bit 2 of gp+0x538 and mode 0x15, through 0x8001A068; the engine carries no dev print"
+
+[[arm]]
+entry = "0x8003E104"
+image = "49d0012ec57dbb3b"
+range = "0x8003E1FC..0x8003E200"
+verdict = "unreachable"
+reason = "the bank read's by-name development path, taken when _DAT_8007B8C2 == 0; retail boots with the PROT-index flag set (stored at 0x80015F08, docs/subsystems/asset-loader.md), the same gate FUN_8003DE7C's by-name arm sits behind"
+
+[[arm]]
+entry = "0x8003E104"
+image = "49d0012ec57dbb3b"
+range = "0x8003E25C..0x8003E338"
+verdict = "unreachable"
+reason = "the by-name development path's body (the host file open, its error count _DAT_8007B86E and the sector reads): reached only through the 0x8003E1FC fall-through, which the PROT-index flag set at boot never takes"
+
+[[arm]]
+entry = "0x8003E104"
+image = "49d0012ec57dbb3b"
+range = "0x8003E214..0x8003E218"
+verdict = "unported"
+reason = "a read still open (gp+0x988 > 0) is drained through FUN_8003DE7C(0) before the bank read is issued; the port's reads complete when issued (ProtCdDmaHost::async_lba_load), so none is ever open here"
+
+[[arm]]
+entry = "0x8003E104"
+image = "49d0012ec57dbb3b"
+range = "0x8003E22C..0x8003E230"
+verdict = "unported"
+reason = "a stream queued at gp+0x928 is stopped (FUN_8003ED04(0)) before the bank read is issued; the port keeps no CD stream queue"
