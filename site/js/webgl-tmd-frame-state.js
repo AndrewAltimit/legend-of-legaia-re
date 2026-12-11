@@ -303,7 +303,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
        * rasterisation, `PlayView._applyNativeResolution`): the snapped
        * geometry takes the GPU's pixel centre and texel bias, the native
        * renderer's `psx_snap_params`. */
-      const snap = on && w === 320 && h === 240 ? 2 : on;
+      /* A widened view's 240-line canvas is the native target too
+       * (`PlayView._psxWideStage`, staged as `psxWideStage`). */
+      const snap = on && h === 240 && (w === 320 || (w > 320 && w === this.psxWideStage)) ? 2 : on;
       gl.uniform4f(this.locPsx, w, h, snap, on && this.drawDither !== false ? 1 : 0);
     }
     if (this.locDitherCut) gl.uniform1f(this.locDitherCut, this.psxMode ? (this.ditherCutW || 0) : 0);

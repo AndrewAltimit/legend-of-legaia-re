@@ -1951,22 +1951,41 @@ forcing the other off.
 the stage is as wide as the target: `426` pixels at 16:9, not the PSX
 screen's `320`. The renderer stages the width
 (`prim_near_reject::psx_stage_width`, the fourth word of the scene-lights
-block's `gte_sat`, `0` for a 4:3 view) and every stage-pixel step in the
-mesh vertex stages reads it through `psx_stage_w()`: the vertex snap, the
-native target's pixel centre, and the primitive corners the fragment stage
+block's `gte_sat`, `0` for a 4:3 view) and the scene viewport's origin in
+the target (`ground_drop.zw`, non-zero for a pillarboxed shot), and every
+stage-pixel step in the mesh vertex stages reads them through
+`psx_stage_w()` and `psx_stage_origin()`: the vertex snap, the native
+target's pixel centre, and the primitive corners the fragment stage
 rebuilds its UVs and colours from ([the GPU's own
-interpolation](#the-gpus-own-interpolation)). The GTE's own arithmetic
-stays on the 320-wide screen it projects onto (centre `160`); the widened
-projection already maps that onto the wider stage. With the 320-wide grid
-stretched over the wider target, the corners stood up to a third of the
-frame off the pixels rebuilt from them, and the extrapolated bytes
-clamped: field and town models (NPCs, placed objects) drew a saturated
-colour per primitive, ground texels smeared along rows, and a battle body
-lost its texture detail to flat patches (Tetsu's face without its eyes). A
-phone's screen is always wider than 4:3, so the Android build showed it on
-every frame of PSX mode; the desktop showed it only in a widened window. The play page switches its native rules on
-at exactly `320 x 240` and draws a widened PSX frame on the snap alone, so
-it never rebuilt corners there.
+interpolation](#the-gpus-own-interpolation)), which are written on the
+target's own pixels.
+
+The GTE's arithmetic stays retail's. The widened projection narrows clip
+`x` by `320` over the stage's width, and `gte_stage_half_w()` (half the
+stage) reads it back as the eye-space `x`, so `IR1`, `SX` with its centre
+`160`, the register limits and the GPU's polygon-size limit (`packet_sxy`,
+`prim_sxy`) are the values the console computes for the same point; only
+the step back to clip space spreads the screen over the wider stage. A
+corner lands on the 4:3 stage's pixel plus the widening's half, whole
+pixels throughout (`a_widened_stage_keeps_retails_screen_points_on_both_hosts`).
+Read on the 4:3 screen, a widened frame's spans came out narrowed by the
+same factor, so a primitive the console skips as past `1023` pixels drew.
+
+With the 320-wide grid stretched over the wider target, or the stage left
+at the target's corner under a pillarboxed shot, the corners stood up to a
+third of the frame off the pixels rebuilt from them and the extrapolated
+bytes clamped: field and town models drew a saturated colour per
+primitive, ground texels smeared along rows, and a battle body lost its
+texture detail to flat patches (Tetsu's face without its eyes). A phone's
+screen is always wider than 4:3, so the Android build showed it on every
+frame of PSX mode; the desktop showed it only in a widened window.
+
+The play page draws a widened PSX frame the same way: its 240-line canvas
+at the view's ratio is a native target (`PlayView._psxWideStage`, staged as
+the renderer's `psxWideStage` into `u_gte_sat.w` and `u_psx.z = 2`), with
+the screen primitives' native centre and the flipped scene pass of the
+320 x 240 canvas. Its pillarbox draws bars over a full-width frame, so it
+has no inset stage.
 
 **Culls.** Retail rejects what falls outside the 4:3 screen. A cull that
 only decides what is drawn widens with the view; one that feeds game state,

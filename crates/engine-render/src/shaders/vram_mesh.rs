@@ -627,8 +627,11 @@ fn prim_corner_stage(
     if min(min(a.z, b.z), min(c.z, d.z)) < 0.0 {
         return;
     }
-    (*out).quad_x = vec4<f32>(a.x, b.x, c.x, d.x);
-    (*out).quad_y = vec4<f32>(a.y, b.y, c.y, d.y);
+    // On the target's pixels, where the fragment reads them: a viewport
+    // inset in its target (a pillarboxed shot) moves the stage with it.
+    let o = psx_stage_origin();
+    (*out).quad_x = vec4<f32>(a.x, b.x, c.x, d.x) + o.x;
+    (*out).quad_y = vec4<f32>(a.y, b.y, c.y, d.y) + o.y;
     (*out).prim_n = select(n, PRIM_GROUND_CELL, ground);
 }
 

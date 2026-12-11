@@ -730,7 +730,16 @@ impl Renderer {
     /// colours from corners on it, so on a widened native target it must be
     /// the target's own pixel width.
     pub(crate) fn psx_stage_width(&self) -> f32 {
-        legaia_render_kernels::prim_near_reject::psx_stage_width(self.scene_viewport.get())
+        legaia_render_kernels::prim_near_reject::psx_stage_width(self.drawn_scene_viewport())
+    }
+
+    /// The [scene viewport](Self::set_scene_viewport) the 3D pass draws in:
+    /// the one set, when it lies inside the target.
+    pub(crate) fn drawn_scene_viewport(&self) -> Option<(u32, u32, u32, u32)> {
+        let (full_w, full_h) = self.target_size();
+        self.scene_viewport
+            .get()
+            .filter(|&(x, y, w, h)| w > 0 && h > 0 && x + w <= full_w && y + h <= full_h)
     }
 
     /// How many times wider than the stage the scene viewport is (`1.0`

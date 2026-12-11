@@ -297,7 +297,7 @@ fn prim_corner_garbled(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32, h: f32) -> b
         return true;
     }
     let half = vec2<f32>(160.0, 120.0);
-    let off = cl.xy * half * sz_per_w / sz;
+    let off = cl.xy * vec2<f32>(gte_stage_half_w(), half.y) * sz_per_w / sz;
     let sx = half.x + off.x;
     let sy = half.y - off.y;
     return sx < -1024.0 || sx > 1023.0 || sy < -1024.0 || sy > 1023.0;
@@ -376,7 +376,7 @@ fn prim_sxy(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32, h: f32) -> vec2<f32> {
     let cl = m * vec4<f32>(c, 1.0);
     let half = vec2<f32>(160.0, 120.0);
     let ir = clamp(
-        vec2<f32>(cl.x * half.x, -(cl.y - GTE_OFY_BIAS * cl.w) * half.y) * sz_per_w / h,
+        vec2<f32>(cl.x * gte_stage_half_w(), -(cl.y - GTE_OFY_BIAS * cl.w) * half.y) * sz_per_w / h,
         vec2<f32>(-32768.0),
         vec2<f32>(32767.0),
     );
@@ -476,6 +476,18 @@ fn gte_saturate_prim(clip: vec4<f32>, e: vec3<f32>, c0: vec4<f32>, c1: vec3<f32>
 // 2D in retail (`prim_near_reject::GTE_REACH`).
 const GTE_REACH: f32 = 1048576.0;
 
+// How many stage pixels one unit of clip `x / w` spans from the screen's
+// centre: the PSX screen's `160`, or half a widened stage
+// (`psx_stage_w`). A widened projection narrows clip `x` by `320` over the
+// stage's width, so this reads the eye-space `x` - the GTE's `IR1` - back
+// as retail's, and `SX` stays the register retail writes for the same
+// point, centre `160` included: the GTE's limits and the GPU's polygon
+// size limit then measure what the console measures, and only the step
+// back to clip space spreads the screen over the wider stage.
+fn gte_stage_half_w() -> f32 {
+    return psx_stage_w() * 0.5;
+}
+
 // The `SXY` of an eye-space point under the projection distance `h`, with the
 // GTE's register limits.
 fn gte_screen_point(e: vec3<f32>, h: f32) -> vec2<f32> {
@@ -524,9 +536,9 @@ fn gte_saturate_clip(clip: vec4<f32>, e: vec3<f32>) -> vec4<f32> {
         if (w < 0.0 && clip.z / w >= 0.0 && clip.z / w <= 1.0) {
             z = clip.z / w;
         }
-        return vec4<f32>((s.x - 160.0) / 160.0 * wc, (120.0 - s.y) / 120.0 * wc, z * wc, wc);
+        return vec4<f32>((s.x - 160.0) / gte_stage_half_w() * wc, (120.0 - s.y) / 120.0 * wc, z * wc, wc);
     }
-    return vec4<f32>((s.x - 160.0) / 160.0 * w, (120.0 - s.y) / 120.0 * w, clip.z, w);
+    return vec4<f32>((s.x - 160.0) / gte_stage_half_w() * w, (120.0 - s.y) / 120.0 * w, clip.z, w);
 }
 
 // The eye-space point `MAC1..3` hold for a vertex of this draw, in whole GTE
@@ -573,7 +585,7 @@ fn gte_eye_point(v: vec3<f32>, ground: bool) -> vec3<f32> {
     let m = u.mvp;
     let s = p.x / p.y;
     let rw = vec4<f32>(m[0].w, m[1].w, m[2].w, m[3].w);
-    let rx = vec4<f32>(m[0].x, m[1].x, m[2].x, m[3].x) * (160.0 * s);
+    let rx = vec4<f32>(m[0].x, m[1].x, m[2].x, m[3].x) * (gte_stage_half_w() * s);
     let ry = (rw * GTE_OFY_BIAS - vec4<f32>(m[0].y, m[1].y, m[2].y, m[3].y)) * (120.0 * s);
     let rz = rw * p.x;
     if (gte_whole_registers(rx, v) && gte_whole_registers(ry, v) && gte_whole_registers(rz, v)) {

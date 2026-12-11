@@ -1299,11 +1299,24 @@
     }
 
     /* Whether screen primitives draw as PSX rasterisation's on the native
-     * canvas (a pass's `psxNative`): 320 x 240, or the slot machine's
-     * 640-wide display (`play_screen_display_width`). */
+     * canvas (a pass's `psxNative`): 320 x 240, a widened view's 240-line
+     * canvas (`_psxWideStage`), or the slot machine's 640-wide display
+     * (`play_screen_display_width`). */
     _psxNativePrims() {
       return !!(this.psxRender && this.canvas && this.canvas.width === (this.displayW || 320)
-        && this.canvas.height === (this.displayH || 240));
+        && this.canvas.height === (this.displayH || 240)) || this._psxWideStage() > 0;
+    }
+
+    /* The widened stage's width under PSX rasterisation: the canvas's own,
+     * when a widened view draws the 320 x 240 display's 240 lines wider
+     * (`applyViewShape`), and 0 otherwise. The native window draws such a
+     * frame on its native target with every native rule and a stage as wide
+     * as the target (engine-render's `psx_stage_w`); the renderer stages it
+     * (`_applyRenderToggles`) and the shader reads it off `u_psx`. */
+    _psxWideStage() {
+      const c = this.canvas;
+      return this.psxRender && c && (this.displayW || 320) === 320 && (this.displayH || 240) === 240
+        && c.height === 240 && c.width > 320 ? c.width : 0;
     }
 
     /* The backdrops, from inside the 3D pass (`preSceneHook`). */

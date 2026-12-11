@@ -132,8 +132,10 @@ fn vs_main(
             d = fill_corner_stage(prim_c3);
         }
         if min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
-            out.corner_x = vec4<f32>(a.x, b.x, c.x, d.x);
-            out.corner_y = vec4<f32>(a.y, b.y, c.y, d.y);
+            // On the target's pixels (`psx_stage_origin`).
+            let o = psx_stage_origin();
+            out.corner_x = vec4<f32>(a.x, b.x, c.x, d.x) + o.x;
+            out.corner_y = vec4<f32>(a.y, b.y, c.y, d.y) + o.y;
             out.prim_n = n;
         }
     }

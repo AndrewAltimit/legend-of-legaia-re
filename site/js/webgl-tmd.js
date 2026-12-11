@@ -517,6 +517,8 @@ class TmdRenderer {
      * every other page. */
     this.primNear = [0, 0, 0, 0];
     this.gteSat = [0, 0, 0, 0];
+    /* A widened PSX stage's width (PlayView._psxWideStage), 0 for 4:3. */
+    this.psxWideStage = 0;
     this.gteCamWords = null;
     this.gteDrawMatrix = null;
     this._gteDrawOn = false;
@@ -1041,7 +1043,7 @@ class TmdRenderer {
      * and on a page that never stages one). The orbit framing has no GTE. */
     if (this.locGteSat) {
       const g = this.mvpOverride && this.gteSat ? this.gteSat : null;
-      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, 0, 0);
+      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, 0, this.psxWideStage || 0);
     }
     if (this.locTaaJitter) gl.uniform2f(this.locTaaJitter, 0, 0);
     /* Nor does it NCLIP-reject: `u_nclip_cull` is a scene-pass word too

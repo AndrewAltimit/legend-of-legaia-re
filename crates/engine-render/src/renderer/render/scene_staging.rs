@@ -111,6 +111,11 @@ impl Renderer {
         }
         u.ground_drop = self.ground_drop.get();
         u.ground_drop[1] = self.dither_cut.get().map_or(0.0, |(_, depth)| depth);
+        // The stage's origin in the target (`psx_stage_origin`).
+        if let Some((x, y, _, _)) = self.drawn_scene_viewport() {
+            u.ground_drop[2] = x as f32;
+            u.ground_drop[3] = y as f32;
+        }
         // A temporal frame's jitter: the textured entries undo it on the
         // texel lookup so a magnified texel keeps its footprint frame to
         // frame (zero, and so inert, whenever the temporal pass is off).
