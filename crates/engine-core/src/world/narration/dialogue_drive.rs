@@ -2354,25 +2354,6 @@ impl World {
         if grid == 0 {
             return;
         }
-        // The `0x4C` arm's terminal frame clears the turning actor's halt
-        // bit `0x400` (`0x80038004`), which the acquire raised on its
-        // context, so the placement's record can run and be poked again.
-        // REF: FUN_8003774C (0x80038004)
-        for (slot, mut ramp) in std::mem::take(&mut self.npcs.face_legs) {
-            if !self.step_npc_face_leg_by(slot, &mut ramp, grid) {
-                self.npcs.face_legs.insert(slot, ramp);
-            } else {
-                self.land_npc_leg(slot);
-                if let Some(c) = self
-                    .field_vm
-                    .channels
-                    .iter_mut()
-                    .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
-                {
-                    c.ctx.flags &= !0x400;
-                }
-            }
-        }
         // A turn lands as a face leg does: the kernel's shared epilogue
         // clears the context's halt bit.
         // REF: FUN_8003774C (case 0x38)
@@ -2392,13 +2373,54 @@ impl World {
                 }
             }
         }
+        // Face-at legs and compass walks step in actor-list order: the walk
+        // kernel runs on each actor's own node of the list `FUN_8002519C`
+        // walks, so a turner ahead of a walking bind reads where the bind
+        // stood last frame (`World::actor_list_key`).
+        // REF: FUN_8002519C, FUN_8003BC08, FUN_8003774C
         // A compass walk a placement's load-frame slice armed: the kernel
         // spends the tick's frame step (`DAT_1F800393`) against the leg's
         // budget and, on landing, clears the context's halt bit `0x400` and
         // its `+0x54` cursor (the shared epilogue), so the record can be
         // poked again.
         // REF: FUN_8003BC08 (the 0x400 kernel visit), FUN_8003774C (the 0x37 / 0x41 arm)
-        for (slot, mut leg) in std::mem::take(&mut self.npcs.glide_legs) {
+        let mut order: Vec<(bool, u8)> = self
+            .npcs
+            .face_legs
+            .keys()
+            .map(|&s| (true, s))
+            .chain(self.npcs.glide_legs.keys().map(|&s| (false, s)))
+            .collect();
+        order.sort_by_key(|&(face, slot)| (self.actor_list_key(slot), !face));
+        let mut faces = std::mem::take(&mut self.npcs.face_legs);
+        let mut glides = std::mem::take(&mut self.npcs.glide_legs);
+        for (is_face, slot) in order {
+            if is_face {
+                let Some(mut ramp) = faces.remove(&slot) else {
+                    continue;
+                };
+                // The `0x4C` arm's terminal frame clears the turning actor's
+                // halt bit `0x400` (`0x80038004`), which the acquire raised on
+                // its context, so the placement's record can run again.
+                // REF: FUN_8003774C (0x80038004)
+                if !self.step_npc_face_leg_by(slot, &mut ramp, grid) {
+                    self.npcs.face_legs.insert(slot, ramp);
+                } else {
+                    self.land_npc_leg(slot);
+                    if let Some(c) = self
+                        .field_vm
+                        .channels
+                        .iter_mut()
+                        .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+                    {
+                        c.ctx.flags &= !0x400;
+                    }
+                }
+                continue;
+            }
+            let Some(mut leg) = glides.remove(&slot) else {
+                continue;
+            };
             if handed.contains(&slot) {
                 self.npcs.glide_legs.insert(slot, leg);
                 continue;
