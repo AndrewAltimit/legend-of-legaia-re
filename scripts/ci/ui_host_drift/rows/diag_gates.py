@@ -236,6 +236,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "retail-compare A/B: the walker-task chain leaves open eye words on the walk back instead of the displayed task's endpoint; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_S4_NO_MID_RANGE",
+        "additive": False,
+        "note": "retail-compare A/B: a walker word the live task landed keeps the walk back's value instead of the middle of its admitted run; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S4_NO_RING_STALE",
+        "additive": False,
+        "note": "retail-compare A/B: a body saved inside its own anim tick reads the cursor ring's displayed slot instead of the slot nearer; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_UPDATE_SERVER",
         "additive": False,
         "note": "the launcher's update check reads releases from this server instead of GitHub (the Android update test's fake release; the app takes it from debug.legaia.update_server); draws nothing",

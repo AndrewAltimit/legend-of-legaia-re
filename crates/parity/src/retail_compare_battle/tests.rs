@@ -3988,8 +3988,8 @@ fn seat_targets_map_bystanders_onto_engine_slots() {
 }
 
 /// The displayed cursor comes off the history ring while the record ring
-/// holds the node's own record back to the displayed slot: a state saved in
-/// the draw tick holds a ghost's ring cursor in the node word
+/// holds the node's own record back to the displayed slot, a slot nearer
+/// where the node cursor is off the newest stamp
 /// (`battle_jou_gala_finisher_results_retail`'s Gala: node `0`, ring `36, 24,
 /// 12, 0`). With another record in the window the walk back stands.
 #[test]
@@ -4008,9 +4008,15 @@ fn the_displayed_clip_cursor_reads_the_history_ring() {
         put16(&mut ram, gala + 0x17A + 2 * k as u32, c);
         put32(&mut ram, gala + 0x234 + 4 * k as u32, entry);
     }
+    // The node cursor off the ring's newest stamp: a state saved inside the
+    // pass, whose displayed cursor sits a slot nearer.
+    assert_eq!(ram_read::displayed_clip_cursor(&ram, 2), Some((2, 0, 24)));
+    // A whole pass (node cursor on the newest stamp) reads the displayed slot.
+    put16(&mut ram, node + 0x68, 36);
     assert_eq!(ram_read::displayed_clip_cursor(&ram, 2), Some((2, 0, 12)));
+    put16(&mut ram, node + 0x68, 0);
     // A clip committed inside the window: the ring's cursor is another clip's.
-    put32(&mut ram, gala + 0x234 + 4 * 2, entry + 0x100);
+    put32(&mut ram, gala + 0x234 + 4, entry + 0x100);
     let (_, _, walked) = ram_read::displayed_clip_cursor(&ram, 2).expect("seat");
     assert!(walked < 0, "the node cursor walked back the lag: {walked}");
 }

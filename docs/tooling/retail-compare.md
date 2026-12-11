@@ -3173,9 +3173,17 @@ node word holds a ghost's older ring cursor (`0x8004950C`, restored at
 commit, the set-up's random idle phase (`rand() % frames << 4` at
 `0x80051574`) and the loop window store none - so a walked-back cursor below
 zero is the arithmetic crossing a commit, never a state of the clip player.
-`battle_jou_gala_finisher_results_retail`'s Gala holds node `0` (the ring's
-slot 3) over ring `36, 24, 12`: walked back `-24`, wrapped onto the idle's
-tail, the still read `image` `.977`; on the ring's `12`, `.988`. The image
+A node cursor off the ring's newest stamp marks a state saved inside the pass
+that body's tick or draw is running in: the tick stamps after its commit (`jal
+0x8004AD80` at `0x80047A3C` and `0x80047B54`, the stamp at
+`0x80047EF8..0x80047F0C`), and the draw tick swaps a ghost's ring cursor into
+the node word (above). There the frame on screen shows the cursor a slot nearer.
+`battle_jou_gala_finisher_results_retail`'s Gala holds node `0` over ring `36,
+24, 12` while Vahn and Noa hold node and ring alike: walked back Gala reads
+`-24`, on the ring's displayed slot `12` (`exact` `.8828`), on the slot nearer
+`24` (`.9992`), and Vahn and Noa a slot nearer read `.983`. No other battle
+still holds such a node. Grade `capture`: which of the two left the node word
+is not pinned (`LEGAIA_DIAG_S4_NO_RING_STALE` turns the rule off). The image
 child lands each slot on that cursor on the capture frame
 (`LEGAIA_SEAT_BATTLE_CLIPS`, `World::seat_battle_clip_cursor`) when it plays
 the same clip and the clip loops. Left on the replay's clock: a one-shot,
