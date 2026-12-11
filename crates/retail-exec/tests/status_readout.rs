@@ -8,7 +8,8 @@
 //! The text-actor register `FUN_8003541C`, the glide leaf `FUN_801DB7B0` and
 //! the number-record append `FUN_8003563C` are hooked; every other call is
 //! stubbed. Each record is compared whole: the actor field its pointer
-//! names, its kind, its seat inside the window, its cell count and its ink.
+//! names, its kind, its seat inside the window, its cell count and its ink,
+//! and so is the gauge-cell row a shown readout hands its records to.
 //! Random parties mix Terra (character id `4`, the hidden kind-5 rows) with
 //! members whose displayed HP sits at zero, on a band edge or under a
 //! status word.
@@ -34,6 +35,11 @@ const ACTOR_STRIDE: u32 = 0x400;
 const CHAR_IDS: u32 = 0x8007_BD10;
 /// `gp+0xA49`: the seat the bar's gauges follow.
 const SHOWN: u32 = 0x8007_BD61;
+/// The gauge cells the frame driver re-inks (`FUN_80046A20`): four record
+/// pointers per row, row `0` the bar's and row `seat + 1` a panel's.
+const CELLS: u32 = 0x801C_8FA0;
+/// Where the record hook hands out its record pointers, one `0x40` apart.
+const RECORD_POOL: u32 = 0x8016_0000;
 
 fn field_of(off: u32) -> ReadoutField {
     match off {
@@ -89,8 +95,9 @@ fn the_status_readouts_register_retails_records() {
             cells: m.rd32(r.r[SP] + 0x14) as u8,
             tier: m.rd32(r.r[SP] + 0x18) as u8,
         };
+        let n = rec2.borrow().len() as u32;
         rec2.borrow_mut().push((seat, rec));
-        r.r[V0] = 0x8016_0000;
+        r.r[V0] = RECORD_POOL + n * 0x40;
     });
     cpu.mem.wr32(CTX_PTR, CTX);
     for s in 0..3 {
@@ -108,6 +115,7 @@ fn the_status_readouts_register_retails_records() {
         cpu.mem.wr8(CTX + 0x1C, 8);
         cpu.mem.wr8(CTX + 0x1B, rng.below(2) as u8);
         cpu.mem.wr8(SHOWN, 0xEE);
+        cpu.mem.load(CELLS, &[0u8; 0x40]);
         let mut figures = [((0u16, 0u16), (0u16, 0u16), 0u16, 0u8); 3];
         for (s, f) in figures.iter_mut().enumerate() {
             let s = s as u32;
@@ -176,6 +184,28 @@ fn the_status_readouts_register_retails_records() {
                 *r, port[i],
                 "{label}: record {i} ({hp:?} {mp:?} {status:#x})"
             );
+        }
+        // A shown readout hands its four records to the re-ink: row `0` for
+        // the bar, row `seat + 1` for a panel, in register order. A hidden
+        // one stores no pointer, which is why its spawn ink stands
+        // (`readout_records_inked`).
+        let row = match surface {
+            ReadoutSurface::Bar => 0,
+            ReadoutSurface::Panel => u32::from(seat) + 1,
+        };
+        for r in 0..4u32 {
+            for i in 0..4u32 {
+                let want = if !is_hidden && r == row {
+                    RECORD_POOL + i * 0x40
+                } else {
+                    0
+                };
+                assert_eq!(
+                    cpu.mem.rd32(CELLS + r * 0x10 + i * 4),
+                    want,
+                    "{label}: gauge cell row {r} word {i}"
+                );
+            }
         }
         // The bar names the seat its gauges follow; a hidden one does not.
         let shown = cpu.mem.rd8(SHOWN);
