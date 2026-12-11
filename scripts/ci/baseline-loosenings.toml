@@ -2953,3 +2953,10 @@ changes = [
   ["gaza2_card_pre_neo_star_slash__A6/worst", 0.161, 0.162],
   ["s90/exact", 0.9643, 0.9636],
 ]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The capture band's opening is priced on the party's census (RetailBattle::replay_prices_party_step), so Guilty Cross's lead-in (0x0A..0x6F) and arm 0 run at step 3 on the state table's 595..608 hblanks where they ran step 2: retail's step, as the chitei2 Guilty Cross recording runs 0x0A, 0x0C, 0x28, 0x6E, 0x6F and arm 0 all at step 3 and the state's pacer ring holds sixteen step-3 passes (626..668 hblanks) at the gate. The stills are pixel-identical either way. The gate lands on another vsync of its step-3 pass (tick 486 against 508), so the recording opens one vsync later against the arm clock while the ring's key-ons keep their samples, and the plain run's one whole-cast offset (-1391 samples, was -2128) cannot hold both. On the recording's own steps the cast reads .9813 unchanged. The same change took the Fatal Decision still .4869 -> .9838 and Call Wave .4953 -> .9916."
+changes = [
+  ["states/cort_guilty_cross_mid_cast/cast_corr", 0.9813, 0.9718],
+]

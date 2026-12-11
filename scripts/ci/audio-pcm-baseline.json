@@ -19,8 +19,8 @@
       "cast_level": -0.1044
     },
     "battle_gimard_tail_fire_b": {
-      "cast_core_corr": 0.9763,
-      "cast_core_level": -0.1045,
+      "cast_core_corr": 0.9845,
+      "cast_core_level": -0.0003,
       "cast_corr": 0.9989,
       "cast_level": 0.0006
     },
@@ -61,10 +61,10 @@
       "cast_core_level": 0.0326,
       "cast_core_steps_corr": 0.9921,
       "cast_core_steps_level": 0.0093,
-      "cast_corr": 0.9813,
+      "cast_corr": 0.9718,
       "cast_level": 0.0062,
       "cast_steps_corr": 0.9813,
-      "cast_steps_level": -0.0242
+      "cast_steps_level": -0.0037
     },
     "cort_mystic_circle_mid_cast": {
       "cast_core_corr": 0.9674,
@@ -109,11 +109,11 @@
     "evil_medallion_rage_battle": {
       "cast_core_corr": 0.9922,
       "cast_core_level": -0.1672,
-      "cast_core_steps_corr": 0.9769,
-      "cast_core_steps_level": -0.0545,
+      "cast_core_steps_corr": 0.9911,
+      "cast_core_steps_level": 0.0101,
       "cast_corr": 0.8493,
       "cast_level": -0.0838,
-      "cast_steps_corr": 0.7466,
+      "cast_steps_corr": 0.9918,
       "cast_steps_level": -0.0027
     },
     "freed_summon_mid_cast": {
@@ -124,11 +124,11 @@
     },
     "gi_delilas_blazing_slash_mid_cast": {
       "cast_core_corr": 0.9985,
-      "cast_core_level": -0.0138,
+      "cast_core_level": -0.0136,
       "cast_core_steps_corr": 0.9982,
       "cast_core_steps_level": -0.0092,
       "cast_corr": 0.9952,
-      "cast_level": -0.019,
+      "cast_level": -0.0186,
       "cast_steps_corr": 0.9952,
       "cast_steps_level": -0.0131
     },
@@ -337,12 +337,12 @@
     "player_steal_skeleton_pre": {
       "cast_core_corr": 0.8967,
       "cast_core_level": -0.0962,
-      "cast_core_steps_corr": 0.8967,
-      "cast_core_steps_level": -0.098,
-      "cast_corr": 0.7778,
+      "cast_core_steps_corr": 0.904,
+      "cast_core_steps_level": -0.0463,
+      "cast_corr": 0.8367,
       "cast_level": 0.0263,
       "cast_steps_corr": 0.8367,
-      "cast_steps_level": -0.0745
+      "cast_steps_level": -0.0312
     },
     "puera_summon_mid_cast": {
       "cast_core_corr": 0.9968,
