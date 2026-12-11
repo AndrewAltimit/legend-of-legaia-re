@@ -1109,12 +1109,17 @@ void main() {
    * (u_gte_draw), the f32 product otherwise - engine-render's staged mvp. */
   mat4 drawMvp = u_gte_draw == 1 ? u_gte_mvp : u_mvp * model;
   bool gteDraw = u_gte_draw == 1;
-  if (inst && u_gte_draw == 2 && texelFetch(u_gte_inst, ivec2(4, gl_InstanceID), 0).x > 0.5) {
-    drawMvp = mat4(texelFetch(u_gte_inst, ivec2(0, gl_InstanceID), 0),
-                   texelFetch(u_gte_inst, ivec2(1, gl_InstanceID), 0),
-                   texelFetch(u_gte_inst, ivec2(2, gl_InstanceID), 0),
-                   texelFetch(u_gte_inst, ivec2(3, gl_InstanceID), 0));
-    gteDraw = true;
+  /* Nested, not one && chain: a compiler may evaluate the chain's operands
+   * eagerly, and a draw that is not an instanced run under the GTE camera
+   * fetches nothing from u_gte_inst. */
+  if (inst && u_gte_draw == 2) {
+    if (texelFetch(u_gte_inst, ivec2(4, gl_InstanceID), 0).x > 0.5) {
+      drawMvp = mat4(texelFetch(u_gte_inst, ivec2(0, gl_InstanceID), 0),
+                     texelFetch(u_gte_inst, ivec2(1, gl_InstanceID), 0),
+                     texelFetch(u_gte_inst, ivec2(2, gl_InstanceID), 0),
+                     texelFetch(u_gte_inst, ivec2(3, gl_InstanceID), 0));
+      gteDraw = true;
+    }
   }
   v_cue = inst ? vec4(a_inst_m0.w, a_inst_m1.w, a_inst_m2.w, a_inst_m3.w) : u_cue;
   vec4 world_pos = model * vec4(a_position, 1.0);

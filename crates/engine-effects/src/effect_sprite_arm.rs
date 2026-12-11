@@ -45,15 +45,16 @@ pub fn is_sprite_arm(s: &ActorState) -> bool {
 /// packet with its group header, and twenty zero words after it. `None` off
 /// the sprite arm, and for plane `3`, which leaves the three component
 /// pointers in whatever registers the caller held (`0x8002A630`).
-///
-/// PORT: FUN_8002A5A4
 pub fn sprite_arm_image(s: &ActorState) -> Option<crate::effect_default_arm::ScratchImage> {
     let mut m = crate::effect_default_arm::ScratchImage::default();
     sprite_arm_image_for_actor_into(s, &mut m)?;
     Some(m)
 }
 
-/// [`sprite_arm_image`] into a reused image ([`sprite_arm_image_into`]).
+/// [`sprite_arm_image`] into a reused image ([`sprite_arm_image_into`]):
+/// the scratch block's list walk runs this one.
+///
+/// PORT: FUN_8002A5A4
 pub fn sprite_arm_image_for_actor_into(
     s: &ActorState,
     m: &mut crate::effect_default_arm::ScratchImage,
