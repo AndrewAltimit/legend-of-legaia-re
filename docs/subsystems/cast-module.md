@@ -5267,6 +5267,15 @@ pass halts it again (`0x801F71D0`). The port marks both passes `flushes_pool`
 stones through arm 2 (with them arm 2 reads `0.790` against `0.784`, arm 4 `0.915` against `0.906`); what
 stays apart there is which stones are up, each rising off its `rand() % 8` slot.
 
+Arm 2's pass seats six records, the emitter `0x801F8154` last (`0x801F6ECC..0x801F6F44`),
+then lands the hit and spawns two screen fades (`jal 0x80024E80` at `0x801F70E4` and
+`0x801F7120`), which link behind the emitter. The emitter is therefore not the walk's tail
+when its first step calls the stager for a ground ring (`0x801F8184`) and a ray burst
+(`0x801F81C8`), so the walk reaches both on that frame: a `--retail-parts` recording first
+shows them one level step along, as every later pair is. The port marks the arm
+`capture_arm_fades_behind`; without it the first ring and burst ran a frame behind through
+arm 3 (the film's arm-3 moment `2.07` against `0.68`, `exact` `.9685` against `.9744`).
+
 ### The stagers of the enemy cells
 
 A part's op `0x20` reaches a module's stager. A charge record whose whole program is
