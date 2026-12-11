@@ -126,3 +126,73 @@ image = "49d0012ec57dbb3b"
 range = "0x8003E22C..0x8003E230"
 verdict = "unported"
 reason = "a stream queued at gp+0x928 is stopped (FUN_8003ED04(0)) before the bank read is issued; the port keeps no CD stream queue"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028230..0x80028234"
+verdict = "unreachable"
+reason = "the phase word's sign test: the phase is the third argument shifted right logically by 8 (srl at 0x80028168), under 2^24, so bgez always branches"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028258..0x8002825C"
+verdict = "unported"
+reason = "a shape nibble of 8 or more skips the shape table (sltiu 8 at 0x80028244) and builds from stack words no path initialised; effect_default_arm::build returns None for it rather than inventing those words"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x800283FC..0x80028400"
+verdict = "unreachable"
+reason = "the last case of a switch on mode & 3 (andi at 0x800283E0): values 1, 0 and 2 branch away above, so 3 always takes the beq and the default jump never runs"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x800285A4..0x800285A8"
+verdict = "unreachable"
+reason = "a zero column count: every shape arm the table at 0x80010BC0 names raises t8 to at least 1 (0x80028290 to 3, 0x80028318 / 0x80028344 to 1), and no later instruction lowers it, so the column loop's beqz never branches"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028948..0x8002894C"
+verdict = "unreachable"
+reason = "a zero column count on the jittered loop: t8 is at least 1 after every shape arm (see 0x800285A4) and only spilled and restored around the rand() calls (0x800289E4 / 0x80028AF4)"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028D58..0x80028D5C"
+verdict = "unreachable"
+reason = "the textured columns' count (object +0x14 >> 2) is never zero: the textured path runs only for a non-zero sub-mode, which multiplies +0x14 by four at 0x8002838C..0x800283A4, and +0x14 is at least 1 (t8, three t8, or a phase of at least 1)"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028DE0..0x80028DE4"
+verdict = "unreachable"
+reason = "sub-mode 0 at the texture switch: the switch sits on the textured path, which a zero sub-mode never enters (0x80028D44), so the value is never 0 there"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80029388..0x8002938C"
+verdict = "unreachable"
+reason = "the untextured columns' count (object +0x14) is at least 1 on every shape arm (t8, three t8, or a phase of at least 1), so the beqz never branches"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80029478..0x8002947C"
+verdict = "unreachable"
+reason = "a zero column count on the closing loop: t8 is at least 1 after every shape arm (see 0x800285A4)"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80029688..0x8002968C"
+verdict = "unreachable"
+reason = "a zero column count on the last loop: t8 is at least 1 after every shape arm (see 0x800285A4)"
