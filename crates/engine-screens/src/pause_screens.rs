@@ -701,11 +701,11 @@ pub fn options_draws(
         choices: &popup_choices,
         cursor: p.cursor,
     });
-    let rebind_pairs: Vec<(&str, &str)> = m
+    let rebind_pairs: Vec<(&str, &str, &str)> = m
         .rebind
         .iter()
         .flat_map(|k| k.rows.iter())
-        .map(|(b, k)| (b.as_str(), k.as_str()))
+        .map(|(b, k, p)| (b.as_str(), k.as_str(), p.as_str()))
         .collect();
     let rebind = m.rebind.as_ref().map(|k| KeyRebindView {
         rows: &rebind_pairs,

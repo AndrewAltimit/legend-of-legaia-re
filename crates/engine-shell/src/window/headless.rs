@@ -471,4 +471,23 @@ impl HeadlessPlayWindow {
     pub fn boot_ui_active(&self) -> bool {
         self.app.boot_ui.is_active()
     }
+
+    /// The Options screen's Key Config sub-screen, while it is up:
+    /// `(awaiting a key, cursor row)`. The native twin of the page's
+    /// `play_menu_key_config_json`.
+    pub fn key_config_state(&self) -> Option<(bool, u8)> {
+        use legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession;
+        use legaia_engine_menus::key_rebind::KeyRebindPhase;
+        match &self.app.boot_ui {
+            BootUiState::FieldMenu {
+                sub: Some(FieldMenuSubsession::Config(o)),
+            } => o.key_rebind().map(|r| {
+                (
+                    matches!(r.phase(), KeyRebindPhase::AwaitingKey { .. }),
+                    r.cursor(),
+                )
+            }),
+            _ => None,
+        }
+    }
 }
