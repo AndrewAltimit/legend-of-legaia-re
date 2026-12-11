@@ -441,7 +441,7 @@ to `legaia-input.toml`, the same file the in-game *Key Config* screen and
 keypad key can carry a button, and either `Shift`; the keys the game window
 keeps for its own shortcuts are refused, with a line naming them: `I`, `R`,
 `T`, `Y`, the function keys, `Tab`, `Backspace`, `Ctrl`, `Alt`, the
-`Home` / `End` / `Insert` / `Page Up` / `Page Down` block, `/`, `\` and `` ` ``.
+`Home` / `End` / `Insert` / `Delete` / `Page Up` / `Page Down` block, `/`, `\` and `` ` ``.
 *All keys and buttons back to default* at the bottom of the table restores the
 first-start layout of both.
 
@@ -993,7 +993,7 @@ can be exercised without the script that normally fires them.
 No window key sits on a key the pad table can bind, and that is not
 cosmetic: a window key arm runs **before** the pad lookup, so one parked on a
 bindable key deletes that button from the keyboard entirely. The window's
-keys are the function keys, the `Home` / `End` / `Insert` / `Page Up` /
+keys are the function keys, the `Home` / `End` / `Insert` / `Delete` / `Page Up` /
 `Page Down` block, `Tab`, `Backspace`, `/`, `\`, `` ` `` and four letters for
 the toggles above (`I`, `R`, `T`, `Y`); the development triggers and the
 minigame entries below are `Ctrl` chords, so their letters stay free. Every
