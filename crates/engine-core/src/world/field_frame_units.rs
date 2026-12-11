@@ -499,6 +499,37 @@ pub const SCORE_NOTE_ON_CYCLES: i64 = 4_935;
 /// not see.
 pub const SCORE_NOTE_ON_FILM_EXCESS_CYCLES: i64 = 925;
 
+/// What one vblank of the score's volume fade adds to the frame that spans
+/// it, in hblanks x 100. The interpreter reads the fading calc at `24551`
+/// cycles a vblank against `7625` (`16926` more, `7.9` hblanks); PCSX-Redux's
+/// films read more, as they do for a note-on: over the cutscene films' fades
+/// whose frames stay on one step, the median rise is `13.5` hblanks a vblank
+/// the frame spans (`dolk` `P2[9]` `12` and `20`, `nilboa` `P2[11]` `16`,
+/// `korb3` `P2[2]` `13`, `town0e` `P2[6]` `13.5`, `teien` `P2[1]` `20.5` and
+/// `10`), and frames that span none (`chitei2` `P2[13]`, `deroa` `P2[9]`)
+/// do not rise at all.
+///
+/// REF: FUN_80062F98, FUN_80062004
+pub const SCORE_FADE_X100: i64 = 1350;
+
+/// The vsyncs the score's volume fade runs from its arm: libsnd's
+/// decrescendo over `v_time = deadline | 1` ticks by `vol`, the level the
+/// arm hands `FUN_80062004` (`(level << 15) >> 16`). With `v_time` at or past
+/// `vol` it steps the volume by one every `v_time / vol` ticks to the floor
+/// (`korb3` `P2[2]`'s `121` over `107`: `107` vsyncs, `jouind` `P2[4]`'s
+/// `321`: `321`); otherwise it steps `vol / v_time` a tick for `v_time`
+/// ticks (`91`, `61`, `33` in the films' records).
+pub fn score_fade_vsyncs(deadline: i32, vol: i32) -> u16 {
+    let v_time = (deadline | 1).max(1);
+    let vol = vol.max(1);
+    let n = if v_time >= vol {
+        vol * (v_time / vol)
+    } else {
+        v_time
+    };
+    n.clamp(0, i32::from(u16::MAX)) as u16
+}
+
 /// What `n` note-ons in one vblank add to the frame that spans it, in
 /// hblanks x 100 ([`SCORE_NOTE_ON_CYCLES`] plus
 /// [`SCORE_NOTE_ON_FILM_EXCESS_CYCLES`]).
@@ -880,6 +911,19 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The fade lengths the cutscene films' retail sides read off the
+    /// libsnd play flags (`0x21` from the arm to the floor): `korb3` `P2[2]`'s
+    /// `120`-vsync release fades for `107`, `jouind` `P2[4]`'s `320` for `321`,
+    /// and the shorter deadlines for their own `| 1`.
+    #[test]
+    fn the_fade_runs_the_films_lengths() {
+        assert_eq!(score_fade_vsyncs(120, 107), 107);
+        assert_eq!(score_fade_vsyncs(320, 107), 321);
+        assert_eq!(score_fade_vsyncs(90, 107), 91);
+        assert_eq!(score_fade_vsyncs(60, 107), 61);
+        assert_eq!(score_fade_vsyncs(32, 107), 33);
+    }
 
     #[test]
     fn the_table_holds_each_unit_once() {

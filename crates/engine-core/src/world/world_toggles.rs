@@ -695,6 +695,17 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_SCORE_NOTES=1` /
     /// `=0` over the default.
     pub field_cost_score_notes: bool,
+    /// Under [`Self::field_cost_score_notes`], price the score's volume fade:
+    /// a timed release's arm (op `0x35` sub-op `5`, `FUN_800267A8`) starts a
+    /// decrescendo through `FUN_80062004`, and while it runs every vblank's
+    /// score calc `FUN_80062F98` costs `24551` cycles against `7625`
+    /// (`retail-exec frame-cost --interrupts --calls` on `korb3` `P2[2]`
+    /// walk-film states at vsyncs `640`, `700` and `760`), so a frame that
+    /// spans a vblank of the fade pays it
+    /// ([`field_frame_units::SCORE_FADE_X100`](super::field_frame_units::SCORE_FADE_X100)).
+    /// On by default; the native session takes `LEGAIA_FIELD_COST_SCORE_FADE=0`
+    /// to lower it.
+    pub field_cost_score_fade: bool,
     /// Under [`Self::derived_frame_cost`], price each sprite-arm part by
     /// what the draw walk does with it: built and dropped at the near reject
     /// on its view depth, drawn as one quad, or drawn as a keyframe part's
@@ -1251,6 +1262,7 @@ impl WorldToggles {
             pager_frame_phase: true,
             field_cost_irq_count: true,
             field_cost_score_notes: true,
+            field_cost_score_fade: true,
             field_cost_sprite_near: true,
             field_cost_sprite_vm: true,
             world_map_frame_cost: true,

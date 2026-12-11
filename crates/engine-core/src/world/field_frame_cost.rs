@@ -1107,7 +1107,8 @@ impl World {
     /// REF: FUN_80062F98, FUN_80066308, FUN_80016B6C
     pub(in crate::world) fn charge_score_vblank(&mut self) {
         let n = self.score_vsync_note_ons;
-        if n == 0
+        let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
+        if (n == 0 && !fade)
             || !self.field_cost_priced
             || !self.toggles.field_frame_cost
             || !self.toggles.derived_frame_cost
@@ -1122,7 +1123,13 @@ impl World {
         if k == 0 || i64::from(cost) < 263 * i64::from(k) {
             return;
         }
-        let add = super::field_frame_units::score_note_ons_x100(u32::from(n)) / 100;
+        let add = (super::field_frame_units::score_note_ons_x100(u32::from(n))
+            + if fade {
+                super::field_frame_units::SCORE_FADE_X100
+            } else {
+                0
+            })
+            / 100;
         let cost = (i64::from(cost) + add).clamp(0, 0x7FFF) as i32;
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;

@@ -462,6 +462,10 @@ impl World {
         } else {
             None
         };
+        if self.clock.display_frame_step == 1 {
+            // The score's volume fade runs a step a vblank, held frame or not.
+            self.audio.bgm_fade_vsyncs = self.audio.bgm_fade_vsyncs.saturating_sub(1);
+        }
         if let Some(step) = release_step {
             // The teardown gates (`record[+8]` active, `_DAT_8007B868`) live
             // in the libsnd voice binding the engine replaces, so the engine
@@ -470,6 +474,8 @@ impl World {
                 self.audio.sound_release.tick(step, true, false)
             {
                 self.audio.pending_sound_release = true;
+                self.audio.bgm_slot_stops = self.audio.bgm_slot_stops.wrapping_add(1);
+                self.audio.bgm_fade_vsyncs = 0;
                 // What the expiry does is the field-BGM detach, inline: the
                 // released record is the BGM slot `0x8007052C`, and the arm
                 // at `0x80026828..0x8002686C` is `FUN_800266E0`'s body - pan

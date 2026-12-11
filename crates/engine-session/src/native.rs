@@ -557,6 +557,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_SCORE_NOTES",
             &mut toggles.field_cost_score_notes,
         ),
+        // The score's volume fade in the vblanks a frame spans
+        // (`WorldToggles::field_cost_score_fade`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_FADE",
+            &mut toggles.field_cost_score_fade,
+        ),
         // Sprite parts priced by the walk's near reject and sheets
         // (`WorldToggles::field_cost_sprite_near`).
         (

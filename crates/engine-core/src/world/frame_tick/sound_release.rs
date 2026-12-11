@@ -24,6 +24,10 @@ impl World {
     /// REF: FUN_800267FC, FUN_80062004
     pub fn arm_sound_release(&mut self, deadline_vsyncs: i32) {
         self.audio.sound_release.arm(deadline_vsyncs);
+        // The shim's decrescendo: `(level << 15) >> 16` over `deadline | 1`.
+        let vol = (self.audio.levels.configured_level << 15) >> 16;
+        self.audio.bgm_fade_vsyncs =
+            crate::world::field_frame_units::score_fade_vsyncs(deadline_vsyncs, vol);
         self.audio.pending_sound_release = false;
         self.audio.sound_arm = Some(legaia_engine_system::scus_leaf_kernels::TimedSoundArm::arm(
             0,

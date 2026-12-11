@@ -106,6 +106,13 @@ impl FieldHostImpl<'_> {
             // The commit (`0x801E0264`) sets the release-ack bit 4, on which
             // the poller installs the incoming track and clears bit 0
             // (`0x8002472C`).
+            // A commit with a held start releases the slot's occupant
+            // (`FUN_800266E0`, then the close `FUN_80026520` at `0x801E029C`):
+            // the outgoing score is silent until the install.
+            if self.world.audio.start_pending_commit {
+                self.world.audio.bgm_slot_stops = self.world.audio.bgm_slot_stops.wrapping_add(1);
+                self.world.audio.bgm_fade_vsyncs = 0;
+            }
             self.world.audio.start_pending_commit = false;
             // The release closes the slot's occupant (`FUN_80026520` at
             // `0x801E029C`), whose `VSync(0)` holds the frame a vblank.
