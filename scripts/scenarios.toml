@@ -82,6 +82,12 @@
 #                                     strike; its actor headings turn the ring
 #                                     slots older than a hit's re-face. Named
 #                                     only where a film confirms the pairing.
+#   displayed_source           str    label of a state of the same run on
+#                                     the pass this still displays; where its
+#                                     camera angles and eye agree with the
+#                                     walker chain's displayed pose, the focus
+#                                     words come off it (the chain leaves a
+#                                     landed word a range).
 #   cast_ground_source         str    label of an earlier state of the same
 #                                     cast (summon band, same caster and
 #                                     spell), ahead of its knockback; the
@@ -6231,10 +6237,20 @@ label = "battle_jou_orb_v3_grand_beam_mid_cast"
 backup_fingerprint = "7b618f1fc1119ede12c44e01e223a0244e36355226c50fc8988f31e758b4bd48"
 description = "jou battle: Orb $3 (monster id 85) mid-cast Grand Beam (spell 0x63): category 2, action state 0x2B. RETAIL disc: jou_field_card_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH, LEGAIA_WOUND); the cast is the AI's own. Saved 1601 vsyncs in."
 cast_start_source = "jou_orb_v3_pre_grand_beam"
+displayed_source = "battle_jou_orb_v3_grand_beam_displayed_pass"
 phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "jou"
 topics = ["battle", "enemy cast", "Orb $3", "Grand Beam", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_orb_v3_grand_beam_displayed_pass"
+backup_fingerprint = "420afcaf01d1c510200f4599dce9931bbbab66617ec3e6eb993e62b2741dbc4f"
+description = "jou battle: Orb $3 (monster id 85) mid-cast Grand Beam (spell 0x63), the pass battle_jou_orb_v3_grand_beam_mid_cast displays: category 2, action state 0x2B, camera pitch 60, yaw 47, TR (0, 1052, 5982), focus z word -818. RETAIL disc: jou_orb_v3_pre_grand_beam replayed by cast-sequence.py --retail-only (the cast queued at its own 0x0A, no other write), the emulator state kept 36 vsyncs past the cast begin (LEGAIA_RAM_AT); six vsyncs on, the run holds the mid-cast state's camera, rand() seed word and walker tasks word for word."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+topics = ["battle", "enemy cast", "Orb $3", "Grand Beam", "jou", "harvest", "displayed pass"]
 
 [[scenarios]]
 label = "battle_jou_orb_v3_strike"
@@ -6259,10 +6275,20 @@ label = "battle_jou_nova_v3_scythe_wind_mid_cast"
 backup_fingerprint = "a78dafaf2c222e99f3f52fc61bcb63d06b25082549a624893be93884d153160a"
 description = "jou battle: Nova $3 (monster id 97) mid-cast Scythe Wind (spell 0x5B, module 0951): category 2, action state 0x70. RETAIL disc: jou_field_card_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH, LEGAIA_WOUND); the cast is the AI's own. Saved 16689 vsyncs in."
 cast_start_source = "jou_nova_v3_pre_scythe_wind"
+displayed_source = "battle_jou_nova_v3_scythe_wind_displayed_pass"
 phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "jou"
 topics = ["battle", "enemy cast", "Nova $3", "Scythe Wind", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_nova_v3_scythe_wind_displayed_pass"
+backup_fingerprint = "fbfa68ce2492d3fa45d57ae980b4554042b06d6128c4be1ac9825665b274a293"
+description = "jou battle: Nova $3 (monster id 97) mid-cast Scythe Wind (spell 0x5B, module 0951), the pass battle_jou_nova_v3_scythe_wind_mid_cast displays: category 2, action state 0x70, arm 3, camera pitch 62, yaw 885, TR z 2849, focus words (-346, 421). RETAIL disc: jou_nova_v3_pre_scythe_wind replayed by cast-sequence.py --retail-only (the cast queued at its own 0x0A, no other write), the emulator state kept 144 vsyncs past the cast begin (LEGAIA_RAM_AT); two passes on, the run holds the mid-cast state's camera, rand() seed word, pass counter and walker tasks word for word."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+topics = ["battle", "enemy cast", "Nova $3", "Scythe Wind", "jou", "harvest", "displayed pass"]
 
 [[scenarios]]
 label = "battle_jou_nova_v3_strike"

@@ -347,6 +347,72 @@ pub(super) fn displayed_raw_pose_on(
     Some(pose)
 }
 
+thread_local! {
+    /// The camera words of a state of the same run saved on the displayed
+    /// pass ([`with_displayed_words`]).
+    static DISPLAYED_WORDS: std::cell::Cell<Option<[i32; 9]>> = const { std::cell::Cell::new(None) };
+}
+
+/// The battle camera's words in a RAM image, in the walker's raw space and
+/// the table's order: pitch, yaw, roll (`0`, the walker never rolls), the eye
+/// trio `0x800840B8` and the stored (negated) focus trio `0x80089118`.
+pub fn camera_words(ram: &[u8]) -> [i32; 9] {
+    let word = |va: u32| game_anchors::u32_at(ram, va) as i32;
+    let mut w = [0; 9];
+    w[0] = i32::from(game_anchors::u16_at(ram, 0x8007_B790) & 0xFFF);
+    w[1] = i32::from(game_anchors::u16_at(ram, 0x8007_B792) & 0xFFF);
+    for (k, &va) in EYE_WORDS.iter().enumerate() {
+        w[3 + k] = word(va);
+    }
+    w
+}
+
+/// Read a capture's observables with the camera words of a state of the same
+/// run saved on the pass the capture displays in scope: the scenario's
+/// `displayed_source`. An eye or focus word a pass landed on its endpoint
+/// leaves the walker chain only the range its tasks' arms admit
+/// ([`pinned_word`]); the source holds the word the screen stood on.
+pub fn with_displayed_words<R>(words: Option<[i32; 9]>, read: impl FnOnce() -> R) -> R {
+    let before = DISPLAYED_WORDS.with(|c| c.replace(words));
+    let out = read();
+    DISPLAYED_WORDS.with(|c| c.set(before));
+    out
+}
+
+/// Fill every word `pose` leaves open off a `displayed_source` in scope
+/// ([`with_displayed_words`]), where the source names every word the chain
+/// does: it then stands on the displayed pass, and its words are the
+/// screen's. Returns whether it filled; a source on another pass never moves
+/// a still.
+///
+/// `battle_jou_orb_v3_grand_beam_mid_cast`: the chain names pitch `60`, yaw
+/// `47`, TR `(0, 1052, 5982)` and leaves focus z in `-818..=-816`; the run's
+/// state on that pass holds `-818`. `battle_jou_nova_v3_scythe_wind_mid_cast`:
+/// the chain names pitch `62` and yaw `885` and leaves TR z and the focus
+/// open; the state on that pass holds `2849` and `(-346, 421)`.
+fn fill_from_displayed_source(pose: &mut [Option<i32>; 9]) -> bool {
+    let Some(w) = DISPLAYED_WORDS.with(|c| c.get()) else {
+        return false;
+    };
+    let open = (3..9).any(|k| pose[k].is_none());
+    let agrees = (0..9).filter(|&k| k != 2).all(|k| {
+        pose[k].is_none_or(|v| {
+            if k < 2 {
+                v.rem_euclid(4096) == w[k]
+            } else {
+                v == w[k]
+            }
+        })
+    });
+    if !open || !agrees || pose[0].is_none() || pose[1].is_none() {
+        return false;
+    }
+    for k in 3..9 {
+        pose[k] = pose[k].or(Some(w[k]));
+    }
+    true
+}
+
 /// A predecessor the chain may step back to: the vsyncs the task walked,
 /// the predecessor, the pose it set out from, the divisors it was armed on.
 type Found<'a> = (i32, &'a Task, [Option<i32>; 9], (i32, i32));
@@ -365,6 +431,9 @@ fn pin_landed_words(
     oldest: &Task,
     divisor: Option<i32>,
 ) {
+    if fill_from_displayed_source(pose) {
+        return;
+    }
     // Without the arm's divisor the arcs' range would leave the pins open.
     let Some(dv) = divisor else {
         if std::env::var_os("LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT").is_none() {
@@ -694,6 +763,57 @@ mod tests {
         pose[5] = None;
         stand_open_words_on_endpoint(&mut pose, &word, &chain, &task(-1, -280));
         assert_eq!(pose[5], None, "-280 is past the newer arm's reach");
+    }
+
+    /// A displayed-pass source fills the words the chain leaves open where
+    /// it names every word the chain does
+    /// (`battle_jou_orb_v3_grand_beam_mid_cast`'s focus z), and moves
+    /// nothing from another pass.
+    #[test]
+    fn a_displayed_source_fills_the_open_words() {
+        let words = [60, 47, 0, 0, 1052, 5982, 600, 0, -818];
+        let mut pose = [
+            Some(60),
+            Some(47),
+            None,
+            Some(0),
+            Some(1052),
+            Some(5982),
+            Some(600),
+            Some(0),
+            None,
+        ];
+        assert!(with_displayed_words(Some(words), || {
+            fill_from_displayed_source(&mut pose)
+        }));
+        assert_eq!(pose[8], Some(-818));
+        let mut other = [
+            Some(63),
+            Some(59),
+            None,
+            Some(0),
+            Some(1037),
+            Some(6063),
+            Some(600),
+            Some(0),
+            None,
+        ];
+        assert!(!with_displayed_words(Some(words), || {
+            fill_from_displayed_source(&mut other)
+        }));
+        assert_eq!(other[8], None);
+        let mut none = [
+            Some(60),
+            Some(47),
+            None,
+            Some(0),
+            Some(1052),
+            Some(5982),
+            Some(600),
+            Some(0),
+            None,
+        ];
+        assert!(!fill_from_displayed_source(&mut none));
     }
 
     /// A word the tasks walk at `-1` and `0` stays open.

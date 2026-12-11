@@ -88,6 +88,7 @@ pub use scoring::*;
 pub use seed_plan::*;
 use spirit_gauge::*;
 pub use summon_fade::*;
+pub use walker_tasks::{camera_words, with_displayed_words};
 
 /// Battle context pointer.
 const BATTLE_CTX: u32 = 0x8007_BD24;

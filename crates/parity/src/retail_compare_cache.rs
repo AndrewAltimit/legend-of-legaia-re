@@ -195,6 +195,10 @@ impl ResultCache {
             }
             None => hash_str(&mut h, "no strike source"),
         }
+        if let Some((emulator, source)) = &entry.displayed_source {
+            hash_str(&mut h, emulator);
+            hash_file(&mut h, source).ok()?;
+        }
         match &entry.cast_ground_source {
             Some((emulator, source)) => {
                 hash_str(&mut h, emulator);
