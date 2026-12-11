@@ -231,6 +231,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "retail-compare A/B: the camera read skips the walker-task displayed-pose chain and falls back to the ease law; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT",
+        "additive": False,
+        "note": "retail-compare A/B: the walker-task chain leaves open eye words on the walk back instead of the displayed task's endpoint; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_UPDATE_SERVER",
         "additive": False,
         "note": "the launcher's update check reads releases from this server instead of GitHub (the Android update test's fake release; the app takes it from debug.legaia.update_server); draws nothing",
