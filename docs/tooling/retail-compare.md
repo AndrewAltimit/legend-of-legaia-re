@@ -5811,6 +5811,12 @@ axis (`(-346, 421)` stored), and `battle_jou_orb_v3_grand_beam_mid_cast`'s
 open focus z, which the arms bound to `-818..=-816`, at `-818`: the far end of
 the range both times, and a forward walk from the oldest task left in the pool
 reaches each value of the range alike, so the RAM alone does not pin either.
+A scenario's `displayed_source` names such a state of the same run on the
+displayed pass; where its angles and every word the chain names agree, the
+chain's open words come off it (`walker_tasks::fill_from_displayed_source`):
+`battle_jou_orb_v3_grand_beam_mid_cast` `.7187` to `.9997` and
+`battle_jou_nova_v3_scythe_wind_mid_cast` `.7323` to `.9994` (`exact`), no
+other battle still moved.
 
 Where no arm's divisor is known, the arms still bound an open word to a range,
 and the frame stands on the endpoint of the task that walked the displayed
