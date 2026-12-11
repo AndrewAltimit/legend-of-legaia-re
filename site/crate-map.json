@@ -1846,6 +1846,7 @@
     "object_tint",
     "overworld_draw_order",
     "overworld_ground_cue",
+    "overworld_ground_link",
     "packet_color",
     "pooled_actor_seed",
     "primitive_colour_grade",

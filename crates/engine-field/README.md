@@ -70,8 +70,9 @@ a dependent crate.
   `vdf_pulse` (an enhancement arm of the vertex-morph substitution),
   `field_lit_mesh` (the light-source TMD rows' shading; see
   [`docs/subsystems/shading.md`](../../docs/subsystems/shading.md)),
-  `packet_color` (per-vertex packet colour streams), `overworld_draw_order`
-  and `overworld_ground_cue` (`FUN_801F89B8`'s continent-cell colour), and
+  `packet_color` (per-vertex packet colour streams), `overworld_draw_order`,
+  `overworld_ground_cue` (`FUN_801F89B8`'s continent-cell colour) and
+  `overworld_ground_link` (which continent cells that emitter links or drops), and
   `fog_particles` (the scene fog pool `FogPool`: the per-scene cap, spawn,
   the free stack, and the render step that projects each particle through a
   `FogView` into `FogQuad`s).
