@@ -5252,26 +5252,21 @@ recording's level, all at about `1.9` vsyncs: the offset is the tail's time agai
 rest of the cast sets, not how the voices sum. Grade `capture` + `disassembly`.
 
 <a id="rages-frame-cost-parts-art-by-art"></a>
-**Rage's frame cost parts art by art.** On the engine's own clock Rage's `cast_core` reads `0.829`
-against `0.977` on the recording's steps, so what is left is the step, not the cue. Stepped frame by
-frame (`drive-timeline.py --seats-out`), retail commits the string's arts `0x22`, `0x26` and `0x25` at
-`+66`, `+131` and `+244` vsyncs from the state, and the engine at `+66`, `+130` and `+245`. Both seat
-every art on dynamic slot `0x11`, so both draw the ghosts. The engine's states span retail's to a
-vsync (`0x1E` `287` against `288`, `0x1F` `64` against `65`). Where the vsyncs go inside the string
-parts by art:
-
-| Art | Retail's frames | The engine's frames |
-|---|---|---|
-| `0x22` | step `4` (the ring's clamp) | step `4` |
-| `0x26` | step `3` (`607..700` hblanks), four at `4` | step `4` |
-| `0x25` | step `3`, then `4` for its last fifteen | step `3`; its body census falls from about `1280` to `930` polygons a frame partway in |
-
-The cues therefore drift against the frame they key on, and no single offset holds the string. A
-step-`4` frame is a raw time over `0x2D0` hblanks; the engine prices `0x26`'s frames over it and the
-end of `0x25`'s under it, so the census per art (the camera's framing of the body, the ghosts' pose)
-is where to look, not the sound. The rows this channel ledgered fell with the replay's move to retail's
-target (seat `5`, where the first measure struck seat `3`) and not with any change to the sound. Grade
-`capture`.
+**Rage's frame cost now runs with Mednafen's.** Retail commits the string's arts `0x22`, `0x26` and
+`0x25` at `+66`, `+131` and `+244` vsyncs from the state, and the engine at `+66`, `+130` and `+245`;
+both seat every art on dynamic slot `0x11`, so both draw the ghosts. Each frame's priced cost on the
+engine's own clock against the frame time `gp+0x3AC` of the frame-stepped Mednafen recording
+(`captures/film-retail/_w76-s4b/rage_medfilm`, `frame-cost-film.py`) reads within about ten hblanks
+across the whole of `0x1E`. That includes `0x25`'s last fifteen frames, which both price over `0x2D0`
+(retail `824..861`, the engine `831..860`), so both go to step `4` at vsync `286`. Retail's census
+there, read in the interpreter on the recording's own images (`retail-exec battle-cost --frame-image
+--console-clock --mode fates`), adds a `416`-polygon body draw at the frame of vsync `282`: the party
+member the string had left off its draw list since `+85`, which the engine's census restores at `392`
+polygons on the same frame. What still parts the own clock from retail's is `0x1F`'s two frames with
+one ghost up: the engine prices them `726` where Mednafen's run `708` and `709`, over the step-`4` edge
+by six hblanks, so the engine goes to `4` at `348` where retail's stays on `3` to `356`. From the
+landing pair at `352` on, every cue keys four to six vsyncs early (`364` at `359`, `384` at `379`, `423`
+at `417`), and `cast` reads `0.8493` where the recording's steps read `0.9918`. Grade `capture`.
 
 The port runs the selector on every battle frame (`World::tick_voice_seek_selector`, over
 `legaia_engine_battle_vm::battle_voice`) and its `0x0A` waits on the seek. The seek leaves from where
