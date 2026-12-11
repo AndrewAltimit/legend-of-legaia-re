@@ -2842,6 +2842,28 @@ rates and spins on `2F 13 0B FFFA`: rewound into the growth it drew at radius
 `128` where the RAM and retail's frame stand at `144`
 (`rugi_p2_72_flyin_crossing` `.871` to `.976`).
 
+A rotation bank loses its fraction once a pass. The part tick steps
+`+0x24..+0x28` by `(rate * delta) >> 6` a pass (`level_block`,
+`delta = 8 * step`), so a bank rate `+0x80..+0x84` that is not a multiple of
+eight turns less than `rate / 8` a vsync, and the seat takes the bank back
+pass by pass on the frame step (`ram_read::passes_delta`), not
+`(rate >> 3) * lag`. The Rogue rays turn at `+0x84` between `-15` and `15`:
+a ray at `6` turns `3` a step-`4` pass, where the per-vsync rewind held it
+still, a pixel or two round at the screen's edge (Thunder `.889` to `.947`,
+Flame `.931` to `.971`, Wind `.915` to `.948`).
+
+The Rogue strikes' two glows are a clock too. Arm 0 seats the white glow
+`0x801F9058` and the element's coloured one once (`ELEMENT_STRIKE_FLUSH_SPARES`),
+and each opens its radius `+0xB6` at `+0xC2` a vsync on one long wait, so the
+radius is `(set - +0x54) / 8` times the rate. The replay steps them on its
+own step-`4` passes, which never stand on retail's wait:
+`battle_rugi_rogue_rogue_thunder_mid_cast` holds the blue glow at wait `880`,
+radius `290`, and the replay drew its frame from wait `952`, one vsync short
+of the displayed frame, a step of blue dimmer across the whole disc. While a
+PROT 0964 id (`0xAF..=0xB2`) is acting, the seat takes both glows off the RAM
+a display lag back with the rays (Thunder `.801` to `.889`, Wind `.866` to
+`.915`; Flame and Element Change unchanged).
+
 ### A turning effect part's banks are a clock
 
 The exception is a part seated once that **turns**. The effect-script walk's
@@ -6205,6 +6227,21 @@ Grade `capture`.
 The body's own heading follows the same two laws. A capture on the strike loop's first passes, its stream cursor `ctx[+0x15]` still `0`, shows a frame two passes back whose clip-record slot can still hold the monster's walk entry: that pass ran the approach, which bears off the target's **live** pair, and the RAM's heading is the loop's, off its **body** pair.
 The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off his live pair `(0, 0)` (`image` `.963` to `.997`);
 `battle_garmel_vera_v2_strike` `.985` to `1.000`, `battle_garmel_zeto_strike` and `battle_jou_mad_golem_forced_strike` `.990` to `1.000`, `battle_map02_death_wings_strike` `.994` to `1.000`. A later swing's walk entry is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading. Grade `disassembly` for the laws, `capture` for the slot.
+
+A module cast that walks its caster in has the same two laws a pass earlier.
+The cast-begin store faces the caster on its target's **live** pair
+(`0x801E4334..0x801E43A4`), and the walking arms re-face it every pass on the
+target's **body** pair ahead of their step (PROT 0952's arms 0 and 1,
+`0x801F7240..0x801F7260` and `0x801F735C..0x801F7380`). A capture saved
+two passes into the walk shows the frame before arm 0's first pass, the
+caster still on its starting pair: the position ring's displayed slot and the
+one before it hold one pair and the live slot another. There the image child
+stands the caster on the cast-begin bearing over the displayed slot
+(`ram_read::displayed_cast_begin_heading`). A PCSX-Redux write watch from
+`tunnelc_xain_pre_bloody_horns` reads the order: `0x801E43A4` stores `3010`
+(Xain at `(594, 202)`, Gala live at `(-766, 71)`), arm 0 stores `2996` twenty
+vsyncs later and steps him to `(550, 196)`, and arm 1 holds `2996..3006` along
+the walk. Grade `disassembly` for the laws, `capture` for the order.
 
 The strike loop re-arms case 7 on the walker's re-arm law every pass, as the magic band re-arms case `0xA`, so its oldest pass carries the second root to the image child too (`displayed_cam_live_alt`), and the child takes it only where its own forward replay lands there (`pick_displayed_roots`). A seated strike replay rarely walks retail's sweep: `battle_vozz_mushrin_strike`'s upper root is yaw `700`, where a sweep reads best, but its replay's gate stands `33` units off the RAM's and names neither root, and `battle_stone_zenoir_v2_strike`'s (`705`) lands three hundred units off both.
 `battle_nilboa_aluru_v2_strike` takes the upper pitch (`24` to `26`, `image` `.991` to `.994`), and no other state moves. Where the walker tasks chain, they name the root and no second root goes to the child.

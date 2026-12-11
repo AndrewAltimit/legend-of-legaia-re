@@ -839,6 +839,64 @@ pub(super) fn displayed_walk_heading(ram: &[u8], ctx: u32) -> Option<u16> {
     Some(bearing_12bit_approx(t[1], t[0], a[1], a[0]).wrapping_add(0x800) & 0xFFF)
 }
 
+/// The acting monster's heading on the displayed frame of a capture-band
+/// module cast (`0x70`) whose walk took its first step inside the display
+/// lag: the cast-begin facing store's, not the walk arm's.
+///
+/// The cast-begin arm faces the caster on its target's **live** pair
+/// (`0x801E4334..0x801E43A4`, `actor_position` = `+0x34` / `+0x38`), where a
+/// walking module arm re-faces it every pass on the target's **body** pair
+/// `+0x40` / `+0x3C` ahead of its step (PROT 0952's arms 0 and 1,
+/// `0x801F7240..0x801F7260` / `0x801F735C..0x801F7380`). A frame drawn
+/// before the first arm pass still stands on the cast-begin store. A
+/// PCSX-Redux write watch from `tunnelc_xain_pre_bloody_horns` reads it:
+/// `0x801E43A4` stores `3010` (Xain at `(594, 202)`, Gala live at
+/// `(-766, 71)`), arm 0 stores `2996` twenty vsyncs on and steps him to
+/// `(550, 196)`, and arm 1 then holds `2996..3006` along the walk;
+/// `battle_tunnelc_xain_bloody_horns_2_mid_cast` is saved two step-2 passes
+/// after arm 0, on `(506, 190)`, and the frame on screen is the one before
+/// the arm, on `(594, 202)` and `3010`.
+///
+/// The displayed pass is before the walk while the position ring's displayed
+/// slot and the slot before it hold one pair and the live slot another.
+/// `None` off the band, on a party seat, on a group target, or where the
+/// ring does not show a first step inside the lag.
+pub(super) fn displayed_cast_begin_heading(ram: &[u8], ctx: u32) -> Option<u16> {
+    use legaia_engine_battle_vm::battle_action::bearing_12bit_approx;
+    if game_anchors::u8_at(ram, ctx + 7) != 0x70 {
+        return None;
+    }
+    let slot = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    if !(3..8).contains(&slot) {
+        return None;
+    }
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+    if !in_ram(p) {
+        return None;
+    }
+    let target_slot = u32::from(game_anchors::u8_at(ram, p + 0x1DD));
+    if target_slot > 7 || target_slot == slot {
+        return None;
+    }
+    let target = game_anchors::u32_at(ram, ACTOR_TABLE + target_slot * 4);
+    if !in_ram(target) {
+        return None;
+    }
+    let pos = |a: u32, k: u32| {
+        let at = a + POSITION_RING + k * 8;
+        [
+            game_anchors::u32_at(ram, at) as i32 as i16,
+            game_anchors::u32_at(ram, at + 4) as i32 as i16,
+        ]
+    };
+    let shown = pos(p, DISPLAYED_FRAMES_BACK);
+    if pos(p, DISPLAYED_FRAMES_BACK + 1) != shown || pos(p, 0) == shown {
+        return None;
+    }
+    let t = pos(target, DISPLAYED_FRAMES_BACK);
+    Some(bearing_12bit_approx(t[1], t[0], shown[1], shown[0]).wrapping_add(0x800) & 0xFFF)
+}
+
 /// The lowest ring id the ghost walk draws (`sltiu v0,v0,0x11` at
 /// `0x80049460`).
 const GHOST_RING_ID_MIN: u8 = 0x11;
@@ -2146,7 +2204,8 @@ impl RetailBattle {
             },
             approach_start: approach_start(ram, ctx),
             displayed_strike_heading: walk_heading(ram, ctx).map(|h| h.displayed),
-            displayed_walk_heading: displayed_walk_heading(ram, ctx),
+            displayed_walk_heading: displayed_walk_heading(ram, ctx)
+                .or_else(|| displayed_cast_begin_heading(ram, ctx)),
             displayed_clips: (0..8u32)
                 .map(|slot| displayed_monster_clip(ram, slot))
                 .collect(),
