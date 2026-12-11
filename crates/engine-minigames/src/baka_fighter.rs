@@ -35,7 +35,9 @@
 mod cabinet_flow;
 mod digit_cells;
 mod exchange_rules;
-pub use exchange_rules::{ExchangeSeat, RoundSmHead, round_sm_head};
+pub use exchange_rules::{
+    ExchangeSeat, ROUND_SETUP_FACING, RoundSmHead, facing_flags, round_clock_steps, round_sm_head,
+};
 mod fight;
 mod fighter;
 mod fighter_pack;

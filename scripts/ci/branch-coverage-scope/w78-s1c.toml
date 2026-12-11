@@ -1,0 +1,30 @@
+# Baka Fighter's round SM (PROT 0976) arms its own answers rule out, and the
+# window close-all's zero-duration skip no window on the disc can reach.
+
+[[arm]]
+entry = "0x801D3468"
+image = "613d4f378a07af65"
+range = "0x801D36C4..0x801D36C8"
+verdict = "unreachable"
+reason = "PROT 0976 round SM: s0 is the resolver FUN_801D3A14's answer, which is -1, 0, 1 or 3 (the jr ra delay slots at 0x801D3A78 / 0x801D3AAC / 0x801D3ADC / 0x801D3AEC, and 0x801D3B10 with v0 from 0x801D3AF4 / 0x801D3AF8 / 0x801D3B08 / 0x801D3B0C), never 2; 0x801D36A0 takes 1 and 0x801D36AC takes everything below 2, so s0 here is 3 and the beq always takes"
+
+[[arm]]
+entry = "0x801D3468"
+image = "613d4f378a07af65"
+range = "0x801D38C8..0x801D38CC"
+verdict = "unreachable"
+reason = "PROT 0976 banner tail: reached only past 0x801D3884 falling through (the player's HP, block +0x08, at or below zero), and the calls between, the announcer XA player FUN_8003D53C and the screen-centre spawn FUN_801D6E04 (a FUN_80021B04 actor spawn), write no fighter block, so the reread HP is still not above zero"
+
+[[arm]]
+entry = "0x801D3468"
+image = "613d4f378a07af65"
+range = "0x801D393C..0x801D3940"
+verdict = "unreachable"
+reason = "PROT 0976 banner tail: every path to 0x801D3934 runs through 0x801D38C8 falling through (see that row), with only the XA player and the spawn wrapper called since, so the player's HP is at or below zero and the blez always takes"
+
+[[arm]]
+entry = "0x80035A4C"
+image = "0f9ee4e124547a4d"
+range = "0x80035AE8..0x80035AEC"
+verdict = "unreachable"
+reason = "close-all's skip of a node whose motion sub-object has a zero duration (+0): the sub-object's only two creators write a non-zero one. FUN_800326AC stores 0xC (0x800329FC, every menu window) and FUN_80032434 copies its config's +0x14 (0x80032664), whose six callers (all in PROT 0897) index the 0x1C-stride panel records at 0x801F2B98, every one of the 17 holding 0x0C; nothing else allocates the 0xE-byte sub-object (no other alloc(0, 0xE) site), and the slide, snap, close, close-all, destroy and motion walker (FUN_800357FC / 80035874 / 800358C0 / 80035978 / 80035A4C / 800319A8 / 80031AE4) store no halfword to it at +0"

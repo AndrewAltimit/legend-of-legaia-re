@@ -30,6 +30,7 @@ impl BakaFight {
         self.pad_attack = [None; 2];
         self.push_x = 0;
         self.push_ease = 0;
+        self.facing = super::ROUND_SETUP_FACING;
         self.stand_z = [0; 2];
         self.camera.round_setup();
         self.setup_pending = true;
@@ -85,9 +86,17 @@ impl BakaFight {
                 .map(|fs| fs.chosen.map_or(0, |a| i32::from(a.type_id()))),
             type_hold: [self.f[0].hold, self.f[1].hold],
             // `FUN_801D3468` advances the round timer only once the round is
-            // decided (a finisher flag or both HPs at zero) - in the port,
-            // once the exchange that decided it has left the fight phase.
-            round_clock: !matches!(self.phase, MatchPhase::Fighting),
+            // decided: a finisher flag up or both HPs at zero. A bare-config
+            // fight (no strike tables) keeps no knockdown latch, and its
+            // round is decided when the exchange leaves the fight phase.
+            round_clock: if self.strike.is_some() {
+                super::round_clock_steps(
+                    [self.f[0].committed, self.f[1].committed],
+                    [self.f[0].hp, self.f[1].hp],
+                )
+            } else {
+                !matches!(self.phase, MatchPhase::Fighting)
+            },
             tally_draining: self.tally.as_ref().is_some_and(|t| !t.done()),
             // The pause gate the combat ticks leave: the player on the idle
             // clip, no knockdown latch up.

@@ -436,16 +436,16 @@ The head runs before any of that. Phase `0` raises the SM's own retire bit (acto
 Per frame, while active, the body:
 
 1. Decays the two rumble levels `DAT_801DBEA0` / `DAT_801DBEA4` by `frame step << 4`, clamped at 0. The damage arms store `200` in them (`0` in the first when the opponent took the hit), and the cabinet's frame copies them to the [motor words](audio.md#not-ssapi-the-0x801ce628-cluster-is-libpad) `_DAT_8007B92C` / `_DAT_8007B930` unless the Events vibration row is off (`0x801CF3CC..0x801CF3F4`). Nothing else reads them: they pace no attack.
-2. Records who is on the left (smaller world X at actor `+0x14`) into the facing flags `DAT_801DC08C` and `DAT_801DBFE4`.
-3. Calls `FUN_801D3A14` to resolve the current exchange.
-4. On a decided exchange whose strike has landed: spawns the impact pair (`FUN_801D4DF8`), applies damage (`FUN_801D3B18`), rolls a critical (`FUN_801D6660`), and resets per-fighter exchange state. A draw does both sides. Round wins are counted in the per-fighter records (`&DAT_801DBFF0[...]`), and the round index `DAT_801DBF20` advances. A double KO's hold keeps resolving - neither seat is down, so both commit and strike on - but an exchange won there credits no round: the round stays the draw it was.
+2. Records who is on the left into the facing words, block `+0x28` per seat (`DAT_801DBFE4` / `DAT_801DC08C`, `0x801D353C..0x801D357C`): while the player's actor X `+0x14` is below the opponent's (a signed `slt`) the player's word clears and the opponent's sets, otherwise (equal X included) the other way round. The stand-offs and the paired pushes keep the player on the left, so play only takes the first answer. Port: `baka_fighter::facing_flags`, which `BakaFight::fighter_yaw` and the impact spawn read.
+3. Steps the round clock (below), then calls `FUN_801D3A14` to resolve the current exchange. The resolver answers `-1` (undecided), `0`, `1` or `3` (draw), never `2`.
+4. On a decided exchange whose strike has landed: spawns the impact pair (`FUN_801D4DF8`), applies damage (`FUN_801D3B18`), rolls a critical (`FUN_801D6660`), and resets per-fighter exchange state. A draw does both sides. Round wins are counted in the per-fighter records (`&DAT_801DBFF0[...]`). A double KO's hold keeps resolving - neither seat is down, so both commit and strike on - but an exchange won there credits no round: the round stays the draw it was.
 5. Drives the round-end banners through the sub-state `DAT_801DBF84` ([Round-result banners](#the-round-result-banners)).
 
 `FUN_8003D53C`, called along these paths, is the XA / CD streaming player (`xa_play_warning_1` / `xa_play_err_2`), not a cue queuer: it plays the announcer lines.
 
 ### Round-over hold
 
-The duel state only *reads* the hold timer `DAT_801DBF88` against `0xB5` (`0x801D0620`). The round SM advances it, by the frame step, only on frames its round is decided (`0x801D3614..0x801D3668`): either fighter's finisher flag `+0x2C` - raised by `FUN_801D3B18` when a special lands its full chain (`0x801D3C2C`), which is how a KO ends a round - or both HPs at zero. The hold therefore runs `0xB5` frames from the deciding exchange. Until the duel state sees it out and moves to the round setup (zeroing the timer, `0x801D063C`), the fighters, their HP and the result banners stay as the exchange left them.
+The duel state only *reads* the hold timer `DAT_801DBF88` against `0xB5` (`0x801D0620`). The round SM advances it, by the frame step, only on frames its round is decided (`0x801D3614..0x801D3668`, port `baka_fighter::round_clock_steps`): either fighter's finisher flag `+0x2C` - raised by `FUN_801D3B18` when a special lands its full chain (`0x801D3C2C`), which is how a KO ends a round - or both HPs at zero. The hold therefore runs `0xB5` frames from the deciding exchange. Until the duel state sees it out and moves to the round setup (zeroing the timer, `0x801D063C`), the fighters, their HP and the result banners stay as the exchange left them.
 
 Port: the cabinet advances the word on those frames (`CabinetInput::round_clock`), and `BakaFight` holds `RoundOver` until the cabinet has left the duel state.
 
@@ -847,7 +847,9 @@ Every spawn goes through the screen-centre wrapper `FUN_801D6E04` at `(0xA0, 0x7
 | foe down, player hit | YOU `0x07` (`0x70`) + WIN! `0x08` (`0xD0`) | ch `2`, `0x45` |
 | foe down, player untouched | PERFECT!! `0x11` (`0xA0`) | ch `5`, `0x39` |
 
-The perfect arm also increments `DAT_801DBF20`. **Confirmed** (disassembly).
+The perfect arm also increments `DAT_801DBF20` (`0x801D39D4..0x801D39E4`), a perfect-round count: the cabinet zeroes it (`0x801CFA30`), and no routine dumped from the overlay loads it. **Confirmed** (disassembly).
+
+The tail reads HP signed (`bgtz` / `blez`), and the body has already floored a negative HP to zero (`0x801D3824..0x801D3838`) by then. Port: `baka_fighter_chrome::round_result`.
 
 Port: `BakaChrome::raise_result`, raised by `BakaFight`'s `tick_result_banner`. Retail's banner lifetime belongs to the spawn template, which the port does not run. The port holds the banners for the round-over hold (`0xB5` frames from the deciding exchange), then lets the next round's banner take the screen; on the deciding round they stand until the cabinet reaches its tally. **Inferred** - no library capture holds a result screen.
 
@@ -1097,7 +1099,7 @@ All addresses are overlay-resident globals. The fighter cluster sits around `0x8
 | `DAT_801DBEB8` | latched to `2` when override `2` is consumed |
 | `DAT_801DBF70` / `DAT_801DBF74` | player-select cursor (slot 0's roster id) / second lineup focus id |
 | `DAT_801DBED0` | round-win **target = 2**; also the drawn pip count |
-| `DAT_801DBF20` | round index |
+| `DAT_801DBF20` | perfect-round count (stepped by the PERFECT!! arm; no reader in the overlay) |
 | `DAT_801DBF8C` | round index the round banner announces; zeroed per rung, stepped at each round setup, clamped to `9` |
 | `DAT_801DBF84` | round-end banner sub-state |
 | `DAT_801DBF88` | round-over hold timer in `0x64` (runs to `0xB5`); the choice sheet draws only while it is zero |

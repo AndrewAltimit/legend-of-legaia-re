@@ -250,6 +250,7 @@ impl BakaFight {
         if !self.round_sm_prologue(frame_step) {
             return;
         }
+        self.facing = facing_flags([self.fighter_x(0), self.fighter_x(1)]);
         match self.resolve(frame_step) {
             ExchangeOutcome::FighterWins(w) if self.f[w].clock.state == StrikeState::Landed => {
                 let l = w ^ 1;
@@ -749,4 +750,38 @@ pub fn round_sm_head(
     } else {
         RoundSmHead::Idle
     }
+}
+
+/// The facing words the round setup leaves (`0x801CFFF8` / `0x801CFFFC`):
+/// the player's clear, the opponent's set.
+pub const ROUND_SETUP_FACING: [bool; 2] = [false, true];
+
+/// The round SM's facing order (`0x801D353C..0x801D357C`), the first thing
+/// its body does each duel frame: the seat standing at the smaller world X
+/// (actor `+0x14`, compared as signed halfwords with `slt`) faces right and
+/// clears its facing word, the other sets its own. On equal X the player's
+/// word is set and the opponent's clear. The duel's stand-offs and its
+/// paired pushes keep the player on the left, so play only ever takes the
+/// first answer; the rule is what the combat tick's yaw
+/// (`0x801D4070..0x801D4084`) and the impact spawn's X sign read.
+///
+/// PORT: FUN_801d3468 (`0x801D353C..0x801D357C`, the facing order)
+pub fn facing_flags(x: [i16; 2]) -> [bool; 2] {
+    if x[0] < x[1] {
+        [false, true]
+    } else {
+        [true, false]
+    }
+}
+
+/// Whether the round SM steps the round timer `DAT_801DBF88` by the frame
+/// step this duel frame (`0x801D3614..0x801D3668`): either seat's finisher /
+/// knockdown latch `+0x2C` up, or both HPs at exactly zero. The test runs
+/// ahead of the frame's resolution, on the latches and HP the last frame
+/// left, and the body floors a negative HP to zero at its end
+/// (`0x801D3824..0x801D3838`), so "exactly zero" is "down".
+///
+/// PORT: FUN_801d3468 (`0x801D3614..0x801D3668`, the round clock)
+pub fn round_clock_steps(latched: [bool; 2], hp: [i32; 2]) -> bool {
+    latched[0] || latched[1] || (hp[0] == 0 && hp[1] == 0)
 }

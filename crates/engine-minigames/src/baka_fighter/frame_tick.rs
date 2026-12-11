@@ -28,9 +28,8 @@ impl BakaFight {
         };
         let p = self.fighter_position(slot);
         let pos = (p[0] as i16, p[1] as i16, p[2] as i16);
-        // The block's facing word `+0x28`: clear for the player's seat, set
-        // for the opponent's (the round setup's `0x801CFFF8` / `0x801CFFFC`).
-        let facing = slot & 1 == 1;
+        // The block's facing word `+0x28` (`&DAT_801DBFE4[slot]`).
+        let facing = self.facing[slot & 1];
         let spawns = crate::baka_fighter_chrome::impact_effect_pair(
             slot,
             pos,
@@ -431,7 +430,6 @@ impl BakaFight {
     /// PORT: FUN_801d3468 (`0x801D3864..0x801D39F0`)
     pub(super) fn tick_result_banner(&mut self) {
         use crate::baka_cabinet::{ST_DUEL, ST_GAME_OVER, ST_LOSE, ST_PERFECT};
-        use crate::baka_fighter_chrome::RoundResult;
         // Past the decided match (the tally, the sheet, the next rung) the
         // cabinet's own screens own the frame.
         if matches!(self.phase, MatchPhase::MatchOver(_))
@@ -446,12 +444,11 @@ impl BakaFight {
         if self.result_latch || self.cabinet.front_end() {
             return;
         }
-        let result = match (self.f[0].hp <= 0, self.f[1].hp <= 0) {
-            (true, true) => RoundResult::Draw,
-            (true, false) => RoundResult::Lose,
-            (false, true) if self.player_untouched => RoundResult::Perfect,
-            (false, true) => RoundResult::Win,
-            (false, false) => return,
+        let Some(result) = crate::baka_fighter_chrome::round_result(
+            [self.f[0].hp, self.f[1].hp],
+            self.player_untouched,
+        ) else {
+            return;
         };
         self.chrome.raise_result(result);
         self.result_latch = true;
@@ -569,6 +566,7 @@ impl BakaFight {
                 self.pad_attack = [None; 2];
                 self.push_x = 0;
                 self.push_ease = 0;
+                self.facing = super::ROUND_SETUP_FACING;
                 self.camera.round_setup();
                 self.setup_pending = true;
                 self.phase = MatchPhase::Fighting;

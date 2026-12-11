@@ -57,6 +57,8 @@ fn seat(cpu: &mut Cpu, slot: u32, roster: u32, clips: &ClipHeaders) {
     cpu.mem.wr32(b + 0x14, base);
     let damage_mod = cpu.mem.rd32(rec + 0x24);
     cpu.mem.wr32(b + 0x18, damage_mod);
+    // The facing words the round setup leaves (`0x801CFFF8` / `0x801CFFFC`).
+    cpu.mem.wr32(b + 0x28, slot);
     cpu.mem.wr32(b + 0x90, u32::MAX);
     cpu.mem.wr32(b + 0x94, roster);
     cpu.mem.wr32(b + 0x98, u32::MAX);
@@ -106,6 +108,14 @@ struct Row {
     pause: bool,
     /// The held-type timers, block `+0x8C`.
     hold: [i32; 2],
+    /// Each actor's X `+0x14`: the round setup's stand, stepped by the
+    /// damage kernel's paired pushes (`0x801D3EB4..0x801D3F28`).
+    x: [i16; 2],
+    /// The facing words block `+0x28` the round SM derives from them
+    /// (`0x801D353C..0x801D357C`), and the yaw `+0x26` the combat tick
+    /// writes off them (`0x801D4070..0x801D4084`).
+    facing: [bool; 2],
+    yaw: [i16; 2],
     rand: u32,
 }
 
@@ -131,6 +141,9 @@ fn retail_row(cpu: &mut Cpu, rand: u32) -> Row {
         colour: ACTOR.map(|a| (cpu.mem.rd32(a + 0x74), cpu.mem.rd16(a + 0x78))),
         pause: cpu.mem.rd32(PAUSE_GATE) != 0,
         hold: i32s(pair(cpu, 0x8C)),
+        x: ACTOR.map(|a| cpu.mem.rd16(a + 0x14) as i16),
+        facing: pair(cpu, 0x28).map(|x| x != 0),
+        yaw: ACTOR.map(|a| cpu.mem.rd16(a + 0x26) as i16),
         rand,
     }
 }
@@ -161,6 +174,9 @@ fn port_row(f: &BakaFight, rand: u32) -> Row {
         colour: [f.fighter_colour(0), f.fighter_colour(1)],
         pause: f.pause_ready(),
         hold: [f.type_hold(0), f.type_hold(1)],
+        x: [f.fighter_x(0), f.fighter_x(1)],
+        facing: [f.facing(0), f.facing(1)],
+        yaw: [f.fighter_yaw(0) as i16, f.fighter_yaw(1) as i16],
         rand,
     }
 }
@@ -259,6 +275,11 @@ fn whole_rounds_play_out_as_retail_plays_them() {
             .with_roster_clip_headers(clips.clone())
             // The pause menu's text, which the duel's menu edge waits on.
             .with_overlay_text(&overlay);
+        // The round setup's stand (`0x801D005C..0x801D00F4`): the actors
+        // at the port's X, which the pushes then step on both sides.
+        for (slot, a) in ACTOR.iter().enumerate() {
+            cpu.mem.wr16(a + 0x14, f.fighter_x(slot) as u16);
+        }
 
         let mut last_hits = [0, 0];
         let mut was_raised = false;
@@ -523,4 +544,154 @@ fn the_round_sms_head_gates_as_retail_does() {
         }] += 1;
     }
     assert!(seen.iter().all(|&n| n > 1000), "{seen:?}");
+}
+
+/// The round SM's body on an undecided exchange (the resolver `FUN_801D3A14`
+/// answering `-1`), from random seats: the facing order
+/// (`0x801D353C..0x801D357C`) over actor X pairs either way round and equal,
+/// against `baka_fighter::facing_flags`; the round clock
+/// (`0x801D3614..0x801D3668`) against `baka_fighter::round_clock_steps`; the
+/// HP floor (`0x801D3824..0x801D3838`); and the result-banner tail
+/// (`0x801D3864..0x801D39F0`) against `baka_fighter_chrome::round_result`,
+/// `result_banner_spawns` and `result_xa`, the PERFECT!! arm included,
+/// which no generated round in the whole-rounds walk reaches. The
+/// developer-trace word `DAT_801DBF94` is dealt too: its three traces
+/// (`0x801D35AC..0x801D3614`, `0x801D3680..0x801D3698`) print and change
+/// nothing the port keeps.
+#[test]
+fn the_round_sms_body_faces_clocks_and_bannering_as_retail_does() {
+    use legaia_engine_minigames::baka_fighter::{facing_flags, round_clock_steps};
+    use legaia_engine_minigames::baka_fighter_chrome::{
+        result_banner_spawns, result_xa, round_result,
+    };
+    differential!(prot(976, ROUND_SM));
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &d.read_entry(976).expect("PROT 0976"));
+    // The undecided exchange: nothing books, so the impact, damage and
+    // critical calls stay off; any other call out of the overlay fails.
+    cpu.stub_outside = Some((OVERLAY_BASE, 0x8020_0000));
+    cpu.stub(0x801D_3A14, u32::MAX);
+    let traces = Rc::new(Cell::new(0u32));
+    {
+        let t = traces.clone();
+        cpu.hook(0x8001_A068, move |_, _| t.set(t.get() + 1));
+    }
+    let xa: Rc<std::cell::RefCell<Vec<[u32; 3]>>> = Rc::default();
+    {
+        let log = xa.clone();
+        cpu.hook(0x8003_D53C, move |r, _| {
+            use psx_retail_exec::{A0, A2};
+            log.borrow_mut().push([r.r[A0], r.r[A1], r.r[A2]]);
+        });
+    }
+    let banners: Rc<std::cell::RefCell<Vec<u16>>> = Rc::default();
+    {
+        let log = banners.clone();
+        cpu.hook(0x801D_6E04, move |r, _| {
+            log.borrow_mut().push(r.r[psx_retail_exec::A0] as u16);
+            r.r[V0] = SPARE;
+        });
+    }
+    use psx_retail_exec::A1;
+    const TRACE_WORD: u32 = 0x801D_BF94;
+    const UNTOUCHED: u32 = 0x801D_BF24;
+    let clean = cpu.mem.clone();
+    let mut rng = Rng(0x4641_4345);
+    let (mut crossed, mut level, mut clocked, mut traced) = (0u32, 0u32, 0u32, 0u32);
+    let mut results = [0u32; 4];
+    for case in 0..20_000 {
+        cpu.mem = clean.clone();
+        let hp = [0, 1].map(|_| match rng.below(4) {
+            0 => 0,
+            1 => -(rng.below(300) as i32) - 1,
+            _ => 1 + rng.below(0xC80) as i32,
+        });
+        let latched = [0, 1].map(|_| rng.below(4) == 0);
+        let x = [0, 1].map(|_| match rng.below(8) {
+            0 => 0,
+            _ => rng.next() as i16,
+        });
+        let x = if rng.below(8) == 0 { [x[0], x[0]] } else { x };
+        let untouched = rng.below(2) == 0;
+        let latch = if rng.below(3) == 0 {
+            1 + rng.below(3)
+        } else {
+            0
+        };
+        let trace = [0, 0, 1, 2][rng.below(4) as usize];
+        let step = 1 + rng.below(4);
+        let clock = rng.below(0xB5);
+        for slot in 0..2u32 {
+            let b = BLOCK + slot * STRIDE;
+            let a = ACTOR[slot as usize];
+            cpu.mem.wr32(b + 0x8, hp[slot as usize] as u32);
+            cpu.mem.wr32(b + 0x2C, u32::from(latched[slot as usize]));
+            cpu.mem.wr32(b + 0x28, rng.below(2));
+            cpu.mem.wr16(a + 0x14, x[slot as usize] as u16);
+            // A trace reads each seat's action table (`+0x48`).
+            cpu.mem.wr32(a + 0x48, BANK[slot as usize]);
+            cpu.mem.wr32(0x801D_BFA0 + slot * 4, a);
+        }
+        cpu.mem.wr32(0x801D_BF78, 2);
+        cpu.mem.wr32(CABINET_STATE, 100);
+        cpu.mem.wr8(0x1F80_0393, step as u8);
+        cpu.mem.wr32(RESULT_LATCH, latch);
+        cpu.mem.wr32(UNTOUCHED, u32::from(untouched));
+        cpu.mem.wr32(TRACE_WORD, trace);
+        cpu.mem.wr32(ROUND_TIMER, clock);
+        traces.set(0);
+        xa.borrow_mut().clear();
+        banners.borrow_mut().clear();
+        let at = format!(
+            "case {case} hp {hp:?} latched {latched:?} x {x:?} untouched {untouched} latch {latch} trace {trace} step {step}"
+        );
+        assert_eq!(cpu.call(ROUND_SM, &[SM_ACTOR]), Stop::Returned, "{at}");
+
+        let facing = [0, 1].map(|s| cpu.mem.rd32(BLOCK + s * STRIDE + 0x28) != 0);
+        assert_eq!(facing, facing_flags(x), "{at}: facing");
+        crossed += u32::from(x[0] >= x[1]);
+        let stepped = cpu.mem.rd32(ROUND_TIMER) != clock;
+        assert_eq!(stepped, round_clock_steps(latched, hp), "{at}: round clock");
+        if stepped {
+            assert_eq!(cpu.mem.rd32(ROUND_TIMER), clock + step, "{at}: clock step");
+        }
+        clocked += u32::from(stepped);
+        let floored = [0, 1].map(|s| cpu.mem.rd32(BLOCK + s * STRIDE + 0x8) as i32);
+        assert_eq!(floored, hp.map(|h| h.max(0)), "{at}: HP floor");
+        level += u32::from(hp.iter().any(|&h| h < 0));
+        // The tail, gated by the sub-state.
+        let want = (latch == 0).then(|| round_result(hp, untouched)).flatten();
+        let spawned = banners.borrow().clone();
+        let cued = xa.borrow().clone();
+        match want {
+            Some(r) => {
+                let ids: Vec<u16> = result_banner_spawns(r).iter().map(|s| s.0).collect();
+                assert_eq!(spawned, ids, "{at}: banners ({r:?})");
+                let c = result_xa(r);
+                assert_eq!(
+                    cued,
+                    vec![[u32::from(c.clip), u32::from(c.chan), u32::from(c.dur)]],
+                    "{at}: announcer ({r:?})"
+                );
+                assert_ne!(cpu.mem.rd32(RESULT_LATCH), 0, "{at}: latch raised");
+                results[r as usize] += 1;
+            }
+            None => {
+                assert!(
+                    spawned.is_empty() && cued.is_empty(),
+                    "{at}: {spawned:?} {cued:?}"
+                );
+                assert_eq!(cpu.mem.rd32(RESULT_LATCH), latch, "{at}: latch held");
+            }
+        }
+        assert_eq!(traces.get(), if trace != 0 { 4 } else { 0 }, "{at}: traces");
+        traced += u32::from(trace != 0);
+    }
+    assert!(crossed > 1000, "{crossed}");
+    assert!(level > 1000 && clocked > 1000 && traced > 1000);
+    assert!(results.iter().all(|&n| n > 300), "results {results:?}");
 }
