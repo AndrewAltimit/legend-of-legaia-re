@@ -68,6 +68,9 @@ spec = importlib.util.spec_from_file_location("audio_pcm", REPO / "scripts" / "c
 audio_pcm = importlib.util.module_from_spec(spec)
 sys.modules["audio_pcm"] = audio_pcm
 spec.loader.exec_module(audio_pcm)
+spec = importlib.util.spec_from_file_location("vsync_steps", Path(__file__).with_name("vsync-step-track.py"))
+vsync_steps = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(vsync_steps)
 
 
 def var(b: bytes, name: str, after: int = 0) -> int | None:
@@ -87,6 +90,7 @@ _seat_rows: list[list] = []
 _end_rows: list[list] = []
 _returns: list[int] = []
 _key_rows: list[list] = []
+_vsync_rows: list[dict] = []
 
 
 def seat_row(ram: bytes) -> list:
@@ -138,6 +142,15 @@ def row(path: Path) -> list | None:
     anims = [seat] + [ram[actor + o] if actor else -1 for o in (0x1D9, 0x1DA, 0x1DC)] + [ram[ctx + 0x15]]
     _seat_rows.append(seat_row(ram))
     _returns.append(struct.unpack_from("<I", ram, VSYNC_RETURN)[0])
+    # `--vsync-steps-out`: the row as `vsync-step-track.py` reads an image.
+    if sp >= 0:
+        _vsync_rows.append(dict(
+            vsync=struct.unpack_from("<I", ram, VCOUNT)[0],
+            start=struct.unpack_from("<I", ram, VSYNC_RETURN)[0],
+            state=ram[ctx + 7],
+            phase=ram[ctx + 0x279] if ram[ctx + 7] in ACTION_BANDS else 0,
+            step=b[sp + 16 + 4 + vsync_steps.WAIT_STEP],
+            cost=struct.unpack_from("<I", ram, vsync_steps.FRAME_TIME)[0]))
     # `--keys-out`: the voices staged for the next blank's flush. The cue
     # key-on `FUN_80065034` ORs a voice's bit into the accumulator and the
     # sound tick's head flushes and clears it once a vertical blank, so an
@@ -235,6 +248,9 @@ def main() -> int:
     ap.add_argument("--seats-out", help="also write the sustained-cue latch and every seat's anim bytes here")
     ap.add_argument("--end-out", help="also write the results sequencer's words per frame here: the end "
                                       "signal, its cause word, the phase halfword, the hold, the side-band request")
+    ap.add_argument("--vsync-steps-out", help="also write the step track cut on `VSync`'s return word, as "
+                                              "`vsync-step-track.py` writes it off a RAM film: the track to score "
+                                              "beside --wav-out (the counter-keyed --steps-out splits an overrunning frame)")
     ap.add_argument("--keys-out", help="also write each vsync's key-on accumulator `0x801CDB48` here, "
                                        "one line per voice keyed: `vsync sample voice` from the state")
     ap.add_argument("--wav-out", help="also record the emulator's sound from the state's instant here "
@@ -365,6 +381,9 @@ def main() -> int:
                     lines.append(f"{v - v0} {round((v - v0) * 44100 / audio_pcm.VSYNC_HZ)} {voice}\n")
         Path(a.keys_out).write_text("".join(lines))
         print(f"{a.state}: key-ons -> {a.keys_out}")
+    if a.vsync_steps_out:
+        Path(a.vsync_steps_out).write_text(vsync_steps.track(_vsync_rows))
+        print(f"{a.state}: VSync-return frame steps -> {a.vsync_steps_out}")
     if a.steps_out:
         Path(a.steps_out).write_text(step_track(rows[1:], _returns))
         print(f"{a.state}: frame steps -> {a.steps_out}")
