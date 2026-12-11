@@ -310,6 +310,12 @@ uniform mat4 u_model;   /* per-draw model matrix (identity for single-mesh mode)
  * the frame draws through them; zero, every corner keeps the f32 floors. */
 uniform int u_gte_draw;
 uniform mat4 u_gte_mvp;
+/* An instanced run under the GTE draw camera (u_gte_draw 2): each instance's
+ * whole-register matrix rides u_gte_inst at row gl_InstanceID, texels 0..3
+ * its columns and texel 4's x 1 when the instance has registers (0: it keeps
+ * u_mvp * model, a placement off the grid). The run draws as one call, as it
+ * does off the camera. */
+uniform highp sampler2D u_gte_inst;
 uniform vec4 u_gte_focus;
 uniform vec4 u_gte_eye;
 /* An instanced run of one mesh's placements (renderAssembled's opaque pass):
@@ -1101,7 +1107,15 @@ void main() {
     : u_model;
   /* The draw's clip matrix: its whole registers under a GTE camera
    * (u_gte_draw), the f32 product otherwise - engine-render's staged mvp. */
-  mat4 drawMvp = u_gte_draw != 0 ? u_gte_mvp : u_mvp * model;
+  mat4 drawMvp = u_gte_draw == 1 ? u_gte_mvp : u_mvp * model;
+  bool gteDraw = u_gte_draw == 1;
+  if (inst && u_gte_draw == 2 && texelFetch(u_gte_inst, ivec2(4, gl_InstanceID), 0).x > 0.5) {
+    drawMvp = mat4(texelFetch(u_gte_inst, ivec2(0, gl_InstanceID), 0),
+                   texelFetch(u_gte_inst, ivec2(1, gl_InstanceID), 0),
+                   texelFetch(u_gte_inst, ivec2(2, gl_InstanceID), 0),
+                   texelFetch(u_gte_inst, ivec2(3, gl_InstanceID), 0));
+    gteDraw = true;
+  }
   v_cue = inst ? vec4(a_inst_m0.w, a_inst_m1.w, a_inst_m2.w, a_inst_m3.w) : u_cue;
   vec4 world_pos = model * vec4(a_position, 1.0);
   v_world = world_pos.xyz;
@@ -1122,7 +1136,7 @@ void main() {
   } else {
     v_fog_t = 0.0;
   }
-  gl_Position = overworldFlatDepth(overworldCurve(u_gte_draw != 0 ? u_gte_mvp * vec4(a_position, 1.0) : u_mvp * world_pos), drawMvp,
+  gl_Position = overworldFlatDepth(overworldCurve(gteDraw ? drawMvp * vec4(a_position, 1.0) : u_mvp * world_pos), drawMvp,
                                    a_ground_ref_xz, a_ground_ref_y);
   gl_Position = fieldSortedCellDepth(gl_Position, drawMvp,
                                      a_ground_ref_xz, a_ground_ref_y);

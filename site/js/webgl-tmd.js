@@ -270,6 +270,10 @@ const SHADOW_NEAR_FRAC = 0.04;
 const SHADOW_NEAR_MIN = 24.0;
 /* The texture unit the shadow array lives on for the program's life. */
 const SHADOW_TEX_UNIT = 4;
+/* The GTE draw camera's per-instance matrices (`u_gte_inst`): a unit of
+ * their own, so the vertex stage's sampler never shares unit 0 with the
+ * VRAM's integer texture. */
+const GTE_INST_TEX_UNIT = 5;
 /* Words of mood at the head of the engine's lighting packet
  * (`play_lighting_frame`): the three `LightingMood::uniforms` words, then
  * `window_word` (the window glow). The light and glow counts follow. */
@@ -506,6 +510,20 @@ class TmdRenderer {
       const locs = ['a_inst_m0', 'a_inst_m1', 'a_inst_m2', 'a_inst_m3']
         .map(n => gl.getAttribLocation(this.program, n));
       this.locInstM = this.locInstanced && locs.every(l => l >= 0) ? locs : null;
+    }
+    /* An instanced run's whole-register matrices under the GTE draw camera
+     * (`u_gte_inst`, RGBA32F, five texels a row, one row per instance). */
+    this.locGteInst = gl.getUniformLocation(this.program, 'u_gte_inst');
+    if (this.locGteInst) {
+      this.gteInstTex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + GTE_INST_TEX_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, this.gteInstTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 5, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(20));
+      gl.activeTexture(gl.TEXTURE0);
+      gl.useProgram(this.program);
+      gl.uniform1i(this.locGteInst, GTE_INST_TEX_UNIT);
     }
 
     /* Field-character hybrid mode: when set, draws bind the per-vertex
