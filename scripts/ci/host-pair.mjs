@@ -333,6 +333,10 @@ const MODES = {
   wide219_large: { native: ['--aspect', '21:9', '--render-scale', '3x', '--ui-layout', 'wide-large'], query: 'aspect=21:9&render-scale=3x&ui-layout=wide-large', boxes: [] },
   /* 16:9 with *Pillarbox cutscenes* on, for a scene a script frames (`door_beat`, the endings). */
   wide169_pillar: { native: ['--aspect', '16:9', '--render-scale', '3x', '--pillarbox-cutscenes'], query: 'aspect=16:9&render-scale=3x', boxes: ['play-pillarbox-cutscenes'] },
+  /* PSX rasterisation on a widened view: both hosts draw the 240 lines at the view's ratio as
+   * a native target, the stage as wide as the frame (engine-render's `psx_stage_w`). */
+  psx169: { native: ['--psx-render', '--aspect', '16:9'], query: 'aspect=16:9', boxes: ['play-psx-render'] },
+  psx219: { native: ['--psx-render', '--aspect', '21:9'], query: 'aspect=21:9', boxes: ['play-psx-render'] },
 };
 
 /* The `asset` CLI that bundles a pack's `.lxpack` for the page: beside the engine, else the

@@ -163,6 +163,24 @@ fn psx_snap_clip(clip: vec4<f32>, vp_w: f32, vp_h: f32) -> vec4<f32> {
     return vec4<f32>(nx * clip.w, ny * clip.w, clip.z, clip.w);
 }
 
+// `psx_snap_clip` on the stage (`psx_stage_w`): the literal `320 x 240` on a
+// 4:3 stage, as every caller always passed it, so a driver that folds the
+// constant draws the 4:3 frame bit for bit as before.
+fn psx_snap_stage(clip: vec4<f32>) -> vec4<f32> {
+    if psx_stage_w() > PSX_STAGE_W {
+        return psx_snap_clip(clip, psx_stage_w(), PSX_STAGE_H);
+    }
+    return psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
+}
+
+// `psx_native_centre_rule` on the stage, the same way.
+fn psx_native_centre_stage(clip: vec4<f32>, z: f32) -> vec4<f32> {
+    if psx_stage_w() > PSX_STAGE_W {
+        return psx_native_centre_rule(clip, psx_stage_w(), PSX_STAGE_H, z);
+    }
+    return psx_native_centre_rule(clip, PSX_STAGE_W, PSX_STAGE_H, z);
+}
+
 // The native target's pixel centre (`Renderer::set_native_resolution`, PSX
 // mode's `psx_params.z = 2`): a snapped vertex moves half a stage pixel down
 // and right, so the integer point the GPU tests a pixel at is the host's

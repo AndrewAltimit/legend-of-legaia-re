@@ -488,6 +488,16 @@ fn gte_stage_half_w() -> f32 {
     return psx_stage_w() * 0.5;
 }
 
+// An `SX` back on clip `x / w`. A 4:3 stage divides by the literal `160`,
+// as the shader always did, so a driver that folds the constant draws the
+// 4:3 frame bit for bit as before.
+fn gte_stage_ndc_x(sx: f32) -> f32 {
+    if psx_stage_w() > PSX_STAGE_W {
+        return (sx - 160.0) / gte_stage_half_w();
+    }
+    return (sx - 160.0) / 160.0;
+}
+
 // The `SXY` of an eye-space point under the projection distance `h`, with the
 // GTE's register limits.
 fn gte_screen_point(e: vec3<f32>, h: f32) -> vec2<f32> {
@@ -536,9 +546,9 @@ fn gte_saturate_clip(clip: vec4<f32>, e: vec3<f32>) -> vec4<f32> {
         if (w < 0.0 && clip.z / w >= 0.0 && clip.z / w <= 1.0) {
             z = clip.z / w;
         }
-        return vec4<f32>((s.x - 160.0) / gte_stage_half_w() * wc, (120.0 - s.y) / 120.0 * wc, z * wc, wc);
+        return vec4<f32>(gte_stage_ndc_x(s.x) * wc, (120.0 - s.y) / 120.0 * wc, z * wc, wc);
     }
-    return vec4<f32>((s.x - 160.0) / gte_stage_half_w() * w, (120.0 - s.y) / 120.0 * w, clip.z, w);
+    return vec4<f32>(gte_stage_ndc_x(s.x) * w, (120.0 - s.y) / 120.0 * w, clip.z, w);
 }
 
 // The eye-space point `MAC1..3` hold for a vertex of this draw, in whole GTE
@@ -668,7 +678,7 @@ fn unbent_corner_ndc(v: vec3<f32>) -> vec3<f32> {
         return vec3<f32>(0.0, 0.0, -1.0);
     }
     if (u.psx_params.z >= 0.5) {
-        clip = psx_snap_clip(clip, psx_stage_w(), PSX_STAGE_H);
+        clip = psx_snap_stage(clip);
     }
     return vec3<f32>(clip.xy / clip.w, 1.0);
 }

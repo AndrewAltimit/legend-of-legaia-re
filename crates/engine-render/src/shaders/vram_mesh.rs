@@ -548,10 +548,10 @@ fn mesh_vertex_clip(
             clip, vec3<f32>(position.x, position.y - sink, position.z), ground,
             prim_c0, prim_c1, prim_c2, prim_c3,
         );
-        clip = psx_snap_clip(clip, psx_stage_w(), PSX_STAGE_H);
+        clip = psx_snap_stage(clip);
     }
     if u.psx_params.z >= 1.5 {
-        clip = psx_native_centre_rule(clip, psx_stage_w(), PSX_STAGE_H, u.psx_params.z);
+        clip = psx_native_centre_stage(clip, u.psx_params.z);
     }
     return clip;
 }
@@ -580,7 +580,7 @@ fn quad_corner_stage(c: vec3<f32>, ground: bool) -> vec3<f32> {
     if clip.w <= 0.0 {
         return vec3<f32>(0.0, 0.0, -1.0);
     }
-    let s = psx_snap_clip(clip, psx_stage_w(), PSX_STAGE_H);
+    let s = psx_snap_stage(clip);
     return vec3<f32>(
         round((s.x / s.w * 0.5 + 0.5) * psx_stage_w()),
         round((0.5 - s.y / s.w * 0.5) * PSX_STAGE_H),

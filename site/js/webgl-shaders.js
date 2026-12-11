@@ -405,6 +405,13 @@ float gteStageHalfW() {
   return psxStageW() * 0.5;
 }
 
+/* An SX back on clip x / w: a 4:3 stage divides by the literal 160, as the
+ * shader always did, so a compiler that folds the constant draws the 4:3
+ * frame bit for bit as before. */
+float gteStageNdcX(float sx) {
+  return u_gte_sat.w > 0.0 ? (sx - 160.0) / (u_gte_sat.w * 0.5) : (sx - 160.0) / 160.0;
+}
+
 /* Retail's per-primitive near reject - the GLSL twin of engine-render's
  * PRIM_NEAR_WGSL (legaia_render_kernels::prim_near_reject). Every TMD prim
  * handler behind FUN_80043390 drops a primitive whose OTZ (AVSZ3 / AVSZ4 of
@@ -576,9 +583,9 @@ vec4 gteSaturateClip(vec4 clip, vec3 e) {
     float wc = d / u_gte_sat.x;
     float z = -1.0;
     if (w < 0.0 && abs(clip.z / w) <= 1.0) z = clip.z / w;
-    return vec4((sc.x - 160.0) / gteStageHalfW() * wc, (120.0 - sc.y) / 120.0 * wc, z * wc, wc);
+    return vec4(gteStageNdcX(sc.x) * wc, (120.0 - sc.y) / 120.0 * wc, z * wc, wc);
   }
-  return vec4((sc.x - 160.0) / gteStageHalfW() * w, (120.0 - sc.y) / 120.0 * w, clip.z, w);
+  return vec4(gteStageNdcX(sc.x) * w, (120.0 - sc.y) / 120.0 * w, clip.z, w);
 }
 
 /* Whether the GTE garbles this corner's screen point (engine-render's
@@ -697,6 +704,12 @@ vec4 psxSnapClip(vec4 clip, float vp_w, float vp_h) {
   float nx = (floor(px + ${glslFloat(PSX_SNAP_TIE_BIAS)}) / vp_w) * 2.0 - 1.0;
   float ny = 1.0 - (floor(py + ${glslFloat(PSX_SNAP_TIE_BIAS)}) / vp_h) * 2.0;
   return vec4(nx * clip.w, ny * clip.w, clip.z, clip.w);
+}
+
+/* psxSnapClip on the stage (psxStageW): the literal 320 on a 4:3 stage, as
+ * the shader always passed it. */
+vec4 psxSnapStage(vec4 clip) {
+  return u_gte_sat.w > 0.0 ? psxSnapClip(clip, u_gte_sat.w, 240.0) : psxSnapClip(clip, 320.0, 240.0);
 }
 
 int overworldCurveEntry(int i) {
@@ -1019,7 +1032,7 @@ vec3 unbentCornerNdc(mat4 m, vec3 c) {
   vec4 clip = m * vec4(c, 1.0);
   if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) clip = gteSaturateClip(clip, gteEyePoint(m, c, false));
   if (clip.w <= 0.0) return vec3(0.0, 0.0, -1.0);
-  if (u_psx.z >= 0.5) clip = psxSnapClip(clip, psxStageW(), 240.0);
+  if (u_psx.z >= 0.5) clip = psxSnapStage(clip);
   return vec3(clip.xy / clip.w, 1.0);
 }
 
@@ -1065,7 +1078,7 @@ vec3 cornerStage(mat4 m, vec3 c, bool ground) {
     clip = overworldCurve(clip);
   }
   if (clip.w <= 0.0) return vec3(0.0, 0.0, -1.0);
-  vec4 s = psxSnapClip(clip, psxStageW(), 240.0);
+  vec4 s = psxSnapStage(clip);
   return vec3(floor((s.x / s.w * 0.5 + 0.5) * psxStageW() + 0.5), floor((0.5 - s.y / s.w * 0.5) * 240.0 + 0.5), 1.0);
 }
 
@@ -1245,13 +1258,13 @@ void main() {
           * (2.0 / 240.0) * gl_Position.w;
       }
     }
-    gl_Position = psxSnapClip(gl_Position, psxStageW(), 240.0);
+    gl_Position = psxSnapStage(gl_Position);
   }
   /* The native target's pixel centre (engine-render's psx_native_centre):
    * half a stage pixel down and right, so this rasteriser's pixel centre is
    * the GPU's integer sample point. */
   if (u_psx.z >= 1.5 && gl_Position.w > 0.0) {
-    gl_Position.x += gl_Position.w / psxStageW();
+    gl_Position.x += u_gte_sat.w > 0.0 ? gl_Position.w / u_gte_sat.w : gl_Position.w / 320.0;
     gl_Position.y -= gl_Position.w / 240.0;
     /* The fill rule's tie, a fraction of a row up (PSX_NATIVE_TIE_ROWS):
      * only on a frame drawn the right way up, where the tie needs it. */
