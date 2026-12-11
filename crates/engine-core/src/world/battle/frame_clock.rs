@@ -538,10 +538,7 @@ impl World {
         // The walker's branches up to here are this pass's.
         self.battle.effect_walk_cost =
             legaia_engine_battle_loop::frame_clock::effect_walk_cost(self.effect_walk_counts());
-        self.effect_walk_priced = match self.noted_walk() {
-            Some(n) => n.work,
-            None => self.effect_pool.work,
-        };
+        self.catch_up_effect_walk();
         // A frame the seek arm's `CdlSetloc` held for longer than one of
         // PCSX-Redux's ordinary seeks ran past its step. The full-party
         // Zenoir recording (`battle_tower_swordie_strike`) spends `11` vsyncs
@@ -1209,6 +1206,15 @@ impl World {
         }
     }
 
+    /// Close the walker's count at this pass ([`Self::effect_walk_counts`]
+    /// reads the branches since it).
+    fn catch_up_effect_walk(&mut self) {
+        self.effect_walk_priced = match self.noted_walk() {
+            Some(n) => n.work,
+            None => self.effect_pool.work,
+        };
+    }
+
     /// The walk of the frame the census counted, while the price reads it
     /// there: under `WorldToggles::battle_walker_census_frame`, and always
     /// under the grounded pricing, whose every other term is that frame's.
@@ -1552,6 +1558,9 @@ impl World {
             self.battle
                 .frame_clock
                 .retime_span(self.clock.display_frames, 0);
+            // The held pass ran its own walk: the walker's branches up to here
+            // are this pass's, not the next priced pass's.
+            self.catch_up_effect_walk();
             return;
         }
         let state = self.battle_ctx.action_state;
@@ -3822,6 +3831,27 @@ mod tests {
         w.apply_battle_frame_step_seed();
         assert_eq!(w.battle_frame_step(), 2);
         assert!(w.battle_frame_step_seed_active());
+    }
+
+    /// A pass the seeded step holds prices nothing, but it walks: the first
+    /// priced pass after the hold counts its own walk, not the hold's.
+    #[test]
+    fn a_held_step_pass_closes_its_own_walk() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.seed_battle_frame_step(2, 0x70);
+        w.battle_ctx.action_state = 0x70;
+        w.apply_battle_frame_step_seed();
+        assert!(w.battle_frame_step_seed_active());
+        for _ in 0..200 {
+            w.effect_pool.work.live_sweeps += 3;
+            w.effect_pool.work.advances += 40;
+            w.stage_pass_frame_cost();
+        }
+        w.effect_pool.work.live_sweeps += 3;
+        w.effect_pool.work.advances += 40;
+        let c = w.effect_walk_counts();
+        assert_eq!((c.live_sweeps, c.advances), (3, 40));
     }
 
     #[test]
