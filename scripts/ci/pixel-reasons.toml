@@ -98,3 +98,19 @@ method = "correct"
 what = "battle_doman_killer_wolf_terror_scream_mid_cast (step 3, display lag two passes) stands its camera TR z on 4838, where the walker task before the live one landed it; the live task then walked it -7 a vsync to the RAM's 4817. The frame on screen stands on 4837, one unit short of that landing, and the backdrop and the Killer Wolf sit a fraction of a pixel off with it."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=12,1227,0,1206,4837,-755,0,-305,0,0,1227,0,1280,4761,-1023,-0,-495,0': the seated pose with TR z 4837."
 evidence = "The pool chains 0x80081934 (TR z +9 toward 4915) -> 0x80081A0C (+1 toward 4838, landed) -> the live 0x80082AEC (-7 toward 4761), yaw 1227 -> 1224 -> 1227 on the builder's 0xC. 0x80081A0C's landing pass set out from 4835..4837 (each walks +3 onto 4838), and no older task stands in the pool to pin which; the sweep reads exact .9902 / .9991 / .9930 / .9867 / .9748 at 4836 / 4837 / 4838 / 4839 / 4840. The mid-range rule takes only a word the live task landed (walker_tasks::stand_open_words_mid_range), so it leaves this one on the walk back's 4838."
+
+[[cause]]
+id = "spirit-band-backdrop-weight-on-ceiling"
+kind = "unrecoverable"
+method = "correct"
+what = "battle_taiku_topaz_hyper_heal_mid_cast (a monster's Hyper Heal in the Spirit / Item band, state 0x3E) holds the backdrop weight on its indoor ceiling 0x800 and the ambient base on its floor 0x20, so the image child seats the weight as read; the displayed frame drew it still climbing, 27 vsyncs into the ramp, and the cave wall and the mist sit one 5-bit step darker than retail's across the frame."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=1728': the weight 64 a vsync for 27 vsyncs."
+evidence = "FUN_80050120 raises the weight 64 a vsync from the pass the latch ctx[+0x243] rose (0x80050600..0x80050714) and stops on the ceiling; the band's 0x3D hold waits out the caster's idle, so how long ago the latch rose is not in RAM once both the weight and the base sit on their stops (close-up accumulator 80, ten vsyncs into 0x3E). A sweep of the seated weight reads exact .6779 / .7220 / .8641 / .9409 / .9980 / .9301 / .8418 / .7657 at 0 / 1024 / 1600 / 1664 / 1728 / 1792 / 1920 / 2048: one peak at 27 vsyncs."
+
+[[cause]]
+id = "bystander-dim-commit-inside-lag"
+kind = "unrecoverable"
+method = "correct"
+what = "battle_bubu2_spoon_heal_mid_cast and battle_jou_spoon_v3_hyper_heal_mid_cast hold their bystanders in the dim arm (+0x21C = 1) with lanes that walk back to the neutral 0x200 inside the display lag, so the heal's commit, which raised the dim, fell inside the lag and the image child seats no dim lanes (ram_read::displayed_dim_lanes). The displayed frame drew the dim on its first pass on one (Spoon's Heal: the lanes on neutral under weight 0x1000) and a pass in on the other, and the bystanders and the ghosted members draw at another colour than retail's."
+how = "battle_bubu2_spoon_heal_mid_cast: LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_DIM_LANES=0:4096:537395712,4:4096:537395712' (lanes 0x200). battle_jou_spoon_v3_hyper_heal_mid_cast: LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_DIM_LANES=0:4096:503808480,1:4096:503808480,2:4096:503808480,5:4096:503808480' (lanes 0x1E0)."
+evidence = "FUN_80050120's arm 1 eases the lanes 32 units a vsync toward 0x80 under weight 0x1000; Spoon's Heal holds 0x180 four vsyncs after its displayed frame and Spoon Lv3's Hyper Heal 0x140 six after, each exactly the walk from neutral, where Orb's Heal (0xC0, seven vsyncs back 0x1A0) is seated and reads .8850 -> .9917. Seated on neutral Spoon's Heal reads .9991 (.9671 unseated) and Spoon Lv3's .8634 (.9291 unseated); Spoon Lv3's reads .9494 on any of 0x1A0 / 0x1C0 / 0x1E0, so its displayed frame stood off neutral by a pass the lag does not date."
