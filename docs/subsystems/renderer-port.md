@@ -247,6 +247,16 @@ pair's `cast` scene at a 4-level threshold the share of pixels apart is under 3%
 through the readout against about 17% read raw. The instrument stays the window's alone: the page scores
 no PCSX-Redux capture.
 
+The page's readout samples the frame through a `highp` sampler and takes each
+channel back to its whole byte before the cut. A fragment shader's `sampler2D`
+defaults to `lowp`, and a driver that answers that at half precision hands
+`136 / 255` back as `0.5332`, which a cut by eight took for 5-bit `16`: every
+fade on the page ran one level dark at 5-bit `17`, `21`, `25` and `29`, where the
+window's `f32` read is exact. Made exact, the host pair under `--mode retail` at
+a zero threshold went from `4.34%` of pixels apart to `0.07%` on `cast` (its worst
+frame from `50.49%` to `0.66%`), `0.92%` to `0.01%` on `cave_walk` and `0.82%` to
+`0.05%` on `lamp_walk`.
+
 **The screen-space pass dithers its polygons too.** The GPU dithers a
 `POLY_G4` and a `POLY_GT4` as it writes them, opaque or not. The console dithers a
 `POLY_FT4` as well, so a flat textured quad linked behind the 2D chrome (a fog

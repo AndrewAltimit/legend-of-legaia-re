@@ -55,16 +55,23 @@ void main() {
    * `(c5 << 3) | (c5 >> 2)`, the native renderer's `fs_scanout15` (twin of
    * engine-render's `psx_blend::scanout15`). PSX mode leaves every channel
    * inside its 5-bit bin, so a blended pixel's low bits are the background's,
-   * not the display's; read raw, it stood up to seven levels off the window's. */
+   * not the display's; read raw, it stood up to seven levels off the window's.
+   *
+   * The sampler is highp, and the channel goes back to its whole byte before
+   * the cut: a sampler2D defaults to lowp in a fragment shader, and a driver
+   * that hands that back at half precision returns 136 / 255 as 0.5332, which
+   * the cut took for 5-bit 16, not 17 - the page's fades ran one level dark at
+   * every fourth step from 17 on (5-bit 17, 21, 25, 29), where the window's
+   * f32 read is exact. */
   const FS = `#version 300 es
 precision highp float;
-uniform sampler2D u_frame;
+uniform highp sampler2D u_frame;
 uniform int u_scanout15;
 out vec4 o;
 void main() {
   vec3 c = texelFetch(u_frame, ivec2(gl_FragCoord.xy), 0).rgb;
   if (u_scanout15 != 0) {
-    vec3 c5 = floor(clamp(c, 0.0, 1.0) * 255.0 / 8.0 + 0.001);
+    vec3 c5 = floor(floor(clamp(c, 0.0, 1.0) * 255.0 + 0.5) / 8.0);
     c = (c5 * 8.0 + floor(c5 / 4.0)) / 255.0;
   }
   o = vec4(c, 1.0);
