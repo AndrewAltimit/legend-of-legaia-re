@@ -646,11 +646,23 @@ pub struct WorldToggles {
     /// emitter `FUN_801D7EA0` on a frame it draws (`World::field_ripple`):
     /// `56` hblanks, which `ropeway` `P2[31]`'s frames carry from vsync `38`
     /// on retail; priced, its frames land within `2..8` of retail's ring
-    /// where they read `50` under. Off by default: `uru` `P2[34]`'s last op
-    /// goes from `7` to `12` vsyncs early and `ropeway` `P2[31]`'s camera
-    /// rows off from `2615` to `2683`. The native session takes
+    /// where they read `50` under. On by default, with the pager on the game
+    /// frames ([`Self::pager_frame_phase`]) and the cross-fades priced
+    /// ([`Self::field_cost_clut_fades`]): alone it moved `uru` `P2[34]`'s
+    /// last op from `7` to `12` vsyncs early, because the unpriced frames
+    /// had paged its first boxes a frame late. The native session takes
     /// `LEGAIA_FIELD_COST_RIPPLE=1` / `=0` over the default.
     pub field_cost_ripple: bool,
+    /// Under the field frame-cost model, price the swap poller's stage-6
+    /// pass (the re-attach `FUN_80026478`) on the frame after a track's
+    /// install ([`super::field_frame_cost::BGM_STAGE6_PASS_CYCLES`]). On by
+    /// default; the native session takes `LEGAIA_FIELD_COST_BGM_REATTACH=0`.
+    pub field_cost_bgm_reattach: bool,
+    /// Under the field frame-cost model, price each live `4C 61` CLUT
+    /// cross-fade's job on the frame it runs
+    /// ([`super::field_frame_cost::CLUT_CROSS_FADE_CALL_CYCLES`]). The native
+    /// session takes `LEGAIA_FIELD_COST_CLUT_FADES=0` / `=1` over the default.
+    pub field_cost_clut_fades: bool,
     /// The dialog pager's rested calls keep a box's call cadence: a box the
     /// record opens inside the rest behind a closed box takes its first live
     /// call on the game frame the rest runs out on
@@ -664,6 +676,15 @@ pub struct WorldToggles {
     /// runs early from the field frame cost lose the frame the frozen
     /// cadence gave back.
     pub pager_rest_cadence: bool,
+    /// The dialog pager's calls run on the game frames
+    /// ([`crate::world::narration::pager_call_on_game_frame`]). On by
+    /// default: over the cutscene films the summed last-op lag falls `155`
+    /// to `148` vsyncs (`teien` `P2[1]` `6` to `0`, `noaru` `P2[31]` `20` to
+    /// `14`, `jouind` `P2[4]` `4` to `0`); films that already ran early on
+    /// the frame cost lose the late page that hid it (`korb3` `P2[2]` `-3`
+    /// to `-6`, `conc2` `P2[12]` `2` to `-5`). The native session takes
+    /// `LEGAIA_PAGER_FRAME_PHASE=0` / `=1` over the default.
+    pub pager_frame_phase: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the
     /// interrupts of the vblanks its time spans, a whole vblank's or none
     /// ([`field_frame_units::frame_interrupt_x100`](super::field_frame_units::frame_interrupt_x100)),
@@ -1237,8 +1258,11 @@ impl WorldToggles {
             field_cost_shatter: true,
             field_cost_tint_bank: true,
             field_cost_placed_outcomes: false,
-            field_cost_ripple: false,
+            field_cost_ripple: true,
+            field_cost_bgm_reattach: true,
+            field_cost_clut_fades: true,
             pager_rest_cadence: false,
+            pager_frame_phase: true,
             field_cost_irq_count: true,
             field_cost_score_notes: true,
             field_cost_sprite_near: true,

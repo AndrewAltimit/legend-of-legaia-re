@@ -349,6 +349,9 @@ pub struct AudioState {
     /// A start the swap poller's walk began and whose install no host has
     /// priced yet: the track word (`World::take_bgm_install_price_owed`).
     pub(crate) bgm_install_price_owed: Option<u16>,
+    /// The swap poller's stage 6 runs on the next frame to open: the frame
+    /// after the install's.
+    pub(crate) bgm_reattach_price_due: bool,
     /// Game frames until the one whose tick runs stage 5, counted at each
     /// frame's open (`0` none owed).
     pub(crate) bgm_install_price_frames: u8,
@@ -533,6 +536,7 @@ impl AudioState {
             bgm_swap: legaia_engine_system::sound_state::BgmSwapPoller::default(),
             bgm_install_cycles: 0,
             bgm_install_price_owed: None,
+            bgm_reattach_price_due: false,
             bgm_install_price_frames: 0,
             bgm_install_due: false,
             sound_arm: None,

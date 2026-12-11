@@ -1449,6 +1449,9 @@ impl World {
         // A call the pager's rest returns on reads no press.
         let confirm = confirm && !self.dialog.pager_rest_blocks;
         let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+        // The pager is a list-0 actor: its call is the game frame's
+        // (`pager_call_on_game_frame`).
+        crate::world::narration::pager_call_on_game_frame(&self.toggles, &self.clock, &mut panel);
         if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
             panel.tick_at_auto(self.clock.frame_step, &mut auto);
         } else if self.clock.frame_credited && self.toggles.pager_rest_cadence {
@@ -1542,6 +1545,9 @@ impl World {
         // A call the pager's rest returns on reads no press.
         let confirm = confirm && !self.dialog.pager_rest_blocks;
         let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+        // The pager is a list-0 actor: its call is the game frame's
+        // (`pager_call_on_game_frame`).
+        crate::world::narration::pager_call_on_game_frame(&self.toggles, &self.clock, panel);
         if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
             panel.tick_at_auto_drawn(
                 self.clock.frame_step,
@@ -2224,3 +2230,25 @@ fn loop_waits_on_player(bytecode: &[u8], from: usize, to: usize) -> bool {
 
 #[cfg(test)]
 mod tests;
+
+/// Seat a box's pager call on the game frame, under
+/// [`WorldToggles::pager_frame_phase`](super::WorldToggles::pager_frame_phase):
+/// the call runs on the vsync a game frame opens and on no other.
+///
+/// `FUN_801D84D0` is a list-0 actor tick, so retail's pager calls are its
+/// game frames. The panel otherwise keeps its own count of vsyncs since its
+/// last call, which leaves the frame grid wherever the step changes inside
+/// a box or the pager's rest holds the count: `teien` `P2[1]`'s second box
+/// reads `0x19` on vsync `230`, between the frames that open on `228` and
+/// `231`, against retail's `228`, and its page lands a frame late.
+///
+/// REF: FUN_801D84D0
+pub(crate) fn pager_call_on_game_frame(
+    toggles: &super::WorldToggles,
+    clock: &legaia_engine_vm::frame_clock::FrameClock,
+    panel: &mut legaia_engine_dialog::dialog::OwnedDialogPanel,
+) {
+    if toggles.pager_frame_phase && clock.game_tick_live {
+        panel.seat_pager_phase(u8::from(!clock.game_tick_fired));
+    }
+}
