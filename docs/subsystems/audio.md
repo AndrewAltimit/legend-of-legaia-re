@@ -3897,8 +3897,9 @@ comparison honest:
   The engine writes a key-on at the flush of the vsync its note fires in;
   on `rugi` the census's KON rows trail that by up to three vsyncs, enough on a
   sparse score to put a strict alignment on the wrong bar. The window is the
-  alignment's tolerance, not a mechanism: retail's KON is written inside the
-  calc that staged it ([below](#a-key-on-is-never-deferred)).
+  alignment's tolerance, not a mechanism: retail's KON is written by the head
+  flush of the calc after the one that read the note, never later
+  ([below](#a-key-on-is-never-deferred)).
   Matching key-ons rather than the census's `note` rows keeps a layered
   program, one note keying two voices on both sides, from penalising the
   right offset.
@@ -3943,9 +3944,16 @@ PCSX-Redux run agrees
 on `rugi_field_card_boot` (1200 vsyncs) and across `s4_rimelm_door_transition`'s
 scene load (900 vsyncs) the calc `FUN_80062F98` runs exactly once a vsync, and
 every KON (168 and 102 of them) comes from the flush (`ra = 0x80065F7C`) within
-`17300` cycles of its calc's entry, under a twentieth of a vsync. The port's
-key-on at its own flush is therefore retail's, and no residual of a key-on
-census or of the cast channel is a parked mask.
+`17300` cycles of its calc's entry, under a twentieth of a vsync. That flush
+runs at the head of the calc (`jal 0x80065BAC` at `0x80062FDC`), ahead of the
+calc's own event read, so it keys what the previous calc staged: on
+`kor5_post_436_organic`
+([`autorun_score_first_key.lua`](../../scripts/pcsx-redux/autorun_score_first_key.lua))
+calc `24` reads the score's first note (read offset `118 -> 148`, the voice
+records' `+0x6` up) and calc `25`'s flush writes its KON. The port stages the
+note in the vsync it fires in and writes the KON at that vsync's end, the same
+instant, so its key-on is retail's, and no residual of a key-on census or of
+the cast channel is a parked mask.
 
 The sequencer rules the census pins, each of which moves the count when
 broken: every tone layered over a key keys a voice
