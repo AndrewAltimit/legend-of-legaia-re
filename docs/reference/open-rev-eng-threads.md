@@ -338,7 +338,7 @@ On those films the strict score gains up to `.052` (`retona_hells_rat_steal` `.9
 
 What is left over `0.1` px:
 
-- `jou_nightmare_forced_fatal_decision` at `1.73` px. Arm 11 frames case 8 (`0x801F8438`) on the pass it stages the victim's reaction (`+0x1DA`, `0x801F83E8`). Retail's TR y heads for about `637` on that pass, the port's for `745`; from the next pass on the two agree within the tween's rounding. Which pose and clip byte case 8 reads before the anim tick commits the reaction is the open part.
+- `jou_nightmare_forced_fatal_decision` at `1.73` px. Arm 11 frames case 8 (`0x801F8438`) on the pass it stages the victim's reaction (`+0x1DA`, `0x801F83E8`). Retail's TR y heads for about `637` on that pass, the port's for `745`; from the next pass on the two agree within the tween's rounding. On retail's steps and words the port's TR y stands `27` over retail's on the first row the recording keys arm 12, closing by `3` to `6` a pass to a standing `3` while retail's swings `1120..1636` with the victim's reaction; every other channel is equal. Which pose and clip byte case 8 reads before the anim tick commits the reaction is the open part.
 - `s9F`'s arm `0xC` row height (TR y `4` units, the mean `+0x3E` over the living monsters, `0x801F7CC4`).
 - `s86`'s focus (`4` units).
 - `s84`'s yaw ladder, one unit over from arm 7, where the recording's step track and the port's pass part by a vsync.
@@ -363,6 +363,11 @@ An arm low on the plain seat alone is the recording's pacing, not the director (
 The arms that closed are in the settled register ([battle](re-settled-threads/battle.md#threads)) and on the [cast module](../subsystems/cast-module.md#summon-creature-directors) page.
 
 Kemaro's bite (PROT 0918) parts by one pass. On the `0x90` film (retail vsync `2303`, engine tick `2204`, `.977`) the frame that first shows the bite's ring and cross still holds the spear in retail, on its way out of the right edge, and the port's spear is gone; the frame before it, retail's spear stands at rest and the port's has started (`.988`). The arm's close stands at `.999`. Arm 19 is the film's other low run (`.973`). Grade `capture`.
+
+The `0x90` film's lowest run was not an arm. The Done band's close-up under the magic-level banner (state `0x51`, retail vsyncs `2611..2647`) read `.75` a pair with the camera equal on every channel the film compares, the pixels parting only on the near floor below row `141`. The band eases the focus height back to `0` from where the cast left it, and retail's floor stands at the focus height, which the port's stood under ([the grid follows the focus](../subsystems/battle-stage-camera.md#the-grid-follows-the-focus)).
+With the floor lifted the run reads `1.000` and the film `.9636` to `.9676` on retail's steps and words; Rogue Thunder's capture arm `0x6A` band (`.806` over `53` passes) was the same floor, and its film reads `.9740` to `.9911`. No other film of the Seru and enemy sets moves. Grade `disassembly` + `capture`.
+
+`s84`'s Done band (`.66` a pair over `28` passes) is the [camera's](#the-battle-camera-against-retail) yaw ladder: from state `0x38` the port's yaw stands `2` to `4` units over retail's on every pass of the band, every other channel equal. Grade `capture`.
 
 **Next step.** A primitive read of Zenoir's arm 7 against a RAM image. For Kemaro, a `--retail-parts` recording of arm 13: which pass first adds to the spear's node, against the port's first step of it ([where a film leaves retail's words](../tooling/cast-sequence-oracle.md#where-a-plain-film-leaves-retails-words)).
 
