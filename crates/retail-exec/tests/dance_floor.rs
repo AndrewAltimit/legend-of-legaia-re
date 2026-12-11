@@ -173,6 +173,7 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
     let (mut fed, mut judged, mut awards) = (0u32, [0u32; 3], 0u32);
     // Stamps compared, Noa's sad face, spin-end poses, loop ends.
     let (mut stamps, mut sad, mut spun, mut ends) = (0u32, 0u32, 0u32, 0u32);
+    let mut capped_runs = 0u32;
     for scenario in 0..400 {
         let mode =
             [DanceMode::Qualifier, DanceMode::Finals, DanceMode::FreePlay][rng.below(3) as usize];
@@ -214,6 +215,17 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
             cpu.mem.wr32(POSE_LATCH + k as u32 * 4, w as u32);
         }
         g.seat_face_latch(latch);
+        // A quarter of the runs open with the human a step under the score
+        // cap, so awards run into the routine's closing clamp
+        // (`0x801D22AC..0x801D22BC`).
+        if rng.below(4) == 0 {
+            let score = 950 + rng.below(50);
+            cpu.mem.wr32(0x801D_53CC, score);
+            let mut hall = g.tutorial_hall(Default::default());
+            hall.score = score as _;
+            g.apply_tutorial_hall(&hall);
+            capped_runs += 1;
+        }
         let mut phase = 0u32;
         for frame in 0..4000 {
             if g.song_over() {
@@ -305,6 +317,7 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
     assert!(groovies > 10, "{groovies}");
     assert!(misses > 100, "{misses}");
     assert!(cpu_points > 0, "{cpu_points}");
+    assert!(capped_runs > 50, "{capped_runs}");
     assert!(
         stamps > 1000 && sad > 50 && spun > 10 && ends > 1000,
         "{stamps} {sad} {spun} {ends}"
@@ -453,7 +466,72 @@ fn probe_leaves(cpu: &mut Cpu, g: &DanceGame, n: u32, press: u32) -> (u32, [u32;
         };
         assert_eq!(retail, port, "award {dir:?}");
     }
+    // The routine's head turns a press away, returning -1 and writing
+    // nothing: a dance state outside `10..=12` (`0x801D1B28..0x801D1B30`;
+    // the port's floor hands presses on in those states alone) and the load
+    // gate `DAT_801D5830` (`0x801D1B98`, which the port's press reads off the
+    // lesson's words).
+    if let Some(dir) = dir {
+        let before = row_of(cpu, 0);
+        for (gate, word, value) in [
+            ("state", STATE, [0, 9, 13, 0x14][press as usize]),
+            ("load gate", 0x801D_5830, 1),
+        ] {
+            cpu.mem.wr32(PAD_EDGE, edge);
+            cpu.mem.wr32(word, value);
+            assert_eq!(cpu.call(AWARD, &[0]), Stop::Returned);
+            assert_eq!(cpu.regs.r[V0], u32::MAX, "{gate} {value:#x}: the return");
+            let after = row_of(cpu, 0);
+            restore(cpu);
+            assert_eq!(after, before, "{gate} {value:#x}: nothing written");
+        }
+        let mut c = g.clone();
+        let mut hall = c.tutorial_hall(Default::default());
+        hall.load_gate = 1;
+        c.apply_tutorial_hall(&hall);
+        assert_eq!(c.press(dir), DanceEvent::Ignored, "the port's load gate");
+        assert_eq!(port_row(&c, 0), port_row(g, 0), "the port's load gate");
+    }
     (fed, codes, awarded)
+}
+
+/// The human's award for one press, called on its own from the synced state
+/// and put back: a press the port's [`DanceGame::press`] takes compares the
+/// rows (clip and hold bit left out, as in [`probe_leaves`]); one the routine
+/// turns away (`-1`, its head's state, pause-flag and load-gate tests) must
+/// write nothing and be turned away by the port too. Returns which of the two
+/// it was (`[paid, turned away]`), or neither for a press the port holds back
+/// on the tick's own latch, which the routine does not test.
+fn probe_award(cpu: &mut Cpu, g: &DanceGame, edge: u32, dir: DanceDir) -> [u32; 2] {
+    let saved: Vec<Vec<u8>> = PROBE_WINDOWS
+        .iter()
+        .map(|&(a, len)| cpu.mem.read(a, len))
+        .collect();
+    let before = row_of(cpu, 0);
+    cpu.mem.wr32(PAD_EDGE, edge);
+    assert_eq!(cpu.call(AWARD, &[0]), Stop::Returned);
+    let ret = cpu.regs.r[V0];
+    let retail = row_of(cpu, 0);
+    for (&(a, _), bytes) in PROBE_WINDOWS.iter().zip(&saved) {
+        cpu.mem.load(a, bytes);
+    }
+    let mut c = g.clone();
+    let ev = c.press(dir);
+    if ret == u32::MAX {
+        assert_eq!(retail, before, "a turned-away press writes nothing");
+        assert_eq!(ev, DanceEvent::Ignored, "the port turns it away too");
+        return [0, 1];
+    }
+    if ev == DanceEvent::Ignored {
+        return [0, 0];
+    }
+    let mask = |r: Row| Row {
+        clip: 0,
+        clamp: false,
+        ..r
+    };
+    assert_eq!(mask(retail), mask(port_row(&c, 0)), "award {dir:?}");
+    [1, 0]
 }
 
 const MARKER: u32 = 0x801D_0640;
@@ -549,7 +627,7 @@ fn the_step_marker_flipbook_matches_retail() {
 /// machine's own.
 #[test]
 fn whole_songs_run_as_retail_runs_them() {
-    differential!(prot(980, SM), prot(980, TICK));
+    differential!(prot(980, SM), prot(980, TICK), prot(980, AWARD));
     const SM: u32 = 0x801C_F470;
     const SM_ACTOR: u32 = ACTORS + 0x800;
     const SONG: u32 = 0x801D_5820;
@@ -593,6 +671,10 @@ fn whole_songs_run_as_retail_runs_them() {
     let mut graded = [0usize; 2];
     // Frames a dancer's bound move holds its last frame (`+0x62 & 8`).
     let mut held = 0;
+    // Finale frames after the human landed a triangle there, and the
+    // finale presses the award paid or turned away.
+    let mut finale_landed = 0u32;
+    let mut finale_awards = [0u32; 2];
     for scenario in 0..24 {
         let mode = [
             DanceMode::Qualifier,
@@ -643,13 +725,26 @@ fn whole_songs_run_as_retail_runs_them() {
             cpu.mem.wr32(KIND + s * 4, kind);
             cpu.mem.wr32(STOCK + s * 4, 3);
         }
+        // Every third scenario past the first four keeps its triangles for
+        // the finale (states 0xB / 0xC) and spends them on its combo slots
+        // there: the landed triangle's finale pay (`0x801D1CF8..0x801D1D30`)
+        // and, once the wipe closes judging, the pause flag's turn-away
+        // (`0x801D1B44`).
+        let finale_hunt = scenario >= 4 && scenario % 3 == 2;
         let mut frame = 0;
         loop {
-            let edge: u32 = if density != 0 && rng.below(density as u32) == 0 {
+            let mut edge: u32 = if density != 0 && rng.below(density as u32) == 0 {
                 [0x80, 0x20, 0x10][rng.below(3) as usize]
             } else {
                 0
             };
+            if finale_hunt {
+                if g.in_finale() && g.on_combo_slot() {
+                    edge = 0x10;
+                } else if edge == 0x10 {
+                    edge = 0;
+                }
+            }
             cpu.mem.wr32(PAD_EDGE, edge);
             // The lesson's two holds on the floor, raised for a stretch of
             // the song on the odd scenarios past the first four: the song
@@ -665,6 +760,13 @@ fn whole_songs_run_as_retail_runs_them() {
                 hall.song_hold = u32::from(hold);
                 hall.load_gate = u32::from(gate);
                 g.apply_tutorial_hall(&hall);
+            }
+            // The hunted finale presses, through the award on its own from
+            // the synced state first.
+            if finale_hunt && edge == 0x10 {
+                let [paid, away] = probe_award(&mut cpu, &g, edge, DanceDir::C);
+                finale_awards[0] += paid;
+                finale_awards[1] += away;
             }
             assert_eq!(cpu.call(SM, &[SM_ACTOR]), Stop::Returned, "frame {frame}");
             // The head's best-score raise and camera keyframe track.
@@ -734,6 +836,7 @@ fn whole_songs_run_as_retail_runs_them() {
                 assert_eq!(scores, [0, 295, 280], "the capture's tally");
                 anchored = true;
             }
+            finale_landed += u32::from(g.in_finale() && g.finale_landed(0));
             frame += 1;
             assert!(frame < 20_000, "scenario {scenario}: the song never ends");
             if now == 0x14 {
@@ -766,6 +869,11 @@ fn whole_songs_run_as_retail_runs_them() {
     assert!(anchored, "the hands-off run passed the capture's point");
     assert!(graded.iter().all(|&n| n > 0), "won / lost {graded:?}");
     assert!(held > 100, "held {held}");
+    assert!(finale_landed > 0, "a triangle landed in the finale");
+    assert!(
+        finale_awards.iter().all(|&n| n > 0),
+        "finale awards paid / turned away {finale_awards:?}"
+    );
 }
 
 /// The count-in, states `3..=7` of `FUN_801CF470` from the READY banner to
