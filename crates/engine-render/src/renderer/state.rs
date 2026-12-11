@@ -721,6 +721,18 @@ impl Renderer {
         self.screen_display_h.get()
     }
 
+    /// The scene stage's width in stage pixels as the scene-lights block
+    /// stages it (`psx_stage_w` in the mesh shaders): the 240-line display at
+    /// the [scene viewport](Self::set_scene_viewport)'s ratio when that is
+    /// wider than 4:3 (widescreen, horizontal-plus: the same pixel scale,
+    /// more of them), `0` for the PSX screen's own `320` otherwise. PSX mode
+    /// snaps every corner to this grid and rebuilds a primitive's UVs and
+    /// colours from corners on it, so on a widened native target it must be
+    /// the target's own pixel width.
+    pub(crate) fn psx_stage_width(&self) -> f32 {
+        legaia_render_kernels::prim_near_reject::psx_stage_width(self.scene_viewport.get())
+    }
+
     /// How many times wider than the stage the scene viewport is (`1.0`
     /// without widescreen).
     pub fn screen_widen(&self) -> f32 {

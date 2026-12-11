@@ -80,9 +80,9 @@ fn fill_corner_stage(c: vec3<f32>) -> vec3<f32> {
     if clip.w <= 0.0 {
         return vec3<f32>(0.0, 0.0, -1.0);
     }
-    let s = psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
+    let s = psx_snap_clip(clip, psx_stage_w(), PSX_STAGE_H);
     return vec3<f32>(
-        round((s.x / s.w * 0.5 + 0.5) * PSX_STAGE_W),
+        round((s.x / s.w * 0.5 + 0.5) * psx_stage_w()),
         round((0.5 - s.y / s.w * 0.5) * PSX_STAGE_H),
         1.0,
     );
@@ -109,10 +109,10 @@ fn vs_main(
         out.clip_pos = gte_place_prim(
             out.clip_pos, position, false, prim_c0, prim_c1, prim_c2, prim_c3,
         );
-        out.clip_pos = psx_snap_clip(out.clip_pos, PSX_STAGE_W, PSX_STAGE_H);
+        out.clip_pos = psx_snap_clip(out.clip_pos, psx_stage_w(), PSX_STAGE_H);
     }
     if u.psx_params.z >= 1.5 {
-        out.clip_pos = psx_native_centre_rule(out.clip_pos, PSX_STAGE_W, PSX_STAGE_H, u.psx_params.z);
+        out.clip_pos = psx_native_centre_rule(out.clip_pos, psx_stage_w(), PSX_STAGE_H, u.psx_params.z);
     }
     if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
         out.clip_pos = PRIM_REJECTED_CLIP;

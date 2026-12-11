@@ -102,6 +102,7 @@ impl Renderer {
         u.gte_sat[2] = self
             .link_bases(scene)
             .map_or(0.0, |b| b.total.max(1) as f32);
+        u.gte_sat[3] = self.psx_stage_width();
         if let Some(c) = self.active_gte_camera() {
             let [fx, fy, fz] = c.focus.map(|v| v as f32);
             let [ex, ey, ez] = c.eye.map(|v| v as f32);

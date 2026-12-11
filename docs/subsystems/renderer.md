@@ -3404,7 +3404,12 @@ rasteriser does not divide by `1/w`.
   entries (`shaders::with_affine_emulation`, applied where the module is
   made). On the desktop the emulated build draws the same picture to within
   a handful of pixels a frame; the desktop and browser builds compile the
-  source as written.
+  source as written. The town and field corruption that outlived the
+  emulation on the phone (a saturated colour per primitive, ground texels
+  smeared along rows) was not the driver: it was the widened stage
+  ([renderer-port.md](renderer-port.md#widescreen-enhancement-not-retail)),
+  which any widened desktop window draws the same way. Whether the
+  emulation is still needed on the Adreno 830 has not been re-measured.
 - **Android, the Adreno vertex-stage miscompile:** on the same GPU the
   battle ground's packet colour came out of the VRAM-mesh vertex stage
   wrong per vertex, though every corner of the grid carries one word: dark

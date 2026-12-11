@@ -169,6 +169,21 @@ pub fn gte_saturation_params(gte: Option<(f32, f32)>) -> [f32; 4] {
     }
 }
 
+/// The PSX stage's width in stage pixels for a scene viewport `(x, y, w, h)`:
+/// the display's 240 lines at the viewport's ratio when that is wider than
+/// 4:3 (a widened view draws more pixels at the stage's own scale), `0` -
+/// the PSX screen's own `320`, which the vertex stages substitute - for a
+/// 4:3 view or none. Staged as the fourth word of [`gte_saturation_params`]'s
+/// block; PSX mode snaps every corner on this grid and rebuilds a
+/// primitive's UVs and colours from those corners, so it must be the
+/// target's own pixel grid.
+pub fn psx_stage_width(scene_viewport: Option<(u32, u32, u32, u32)>) -> f32 {
+    match scene_viewport {
+        Some((_, _, w, h)) if h > 0 && w * 3 > h * 4 => 240.0 * w as f32 / h as f32,
+        _ => 0.0,
+    }
+}
+
 /// An eye depth, in GTE units, no vertex reaches: three halfword coordinates
 /// under entries of at most `8` and the translation stay well under it. What
 /// stands past it is a host's own stand-in for a 2D backdrop (the fishing
@@ -613,6 +628,21 @@ pub fn ot_entry(view_depths: &[f32], far_corner: bool, sz_per_w: f32, ot_shift: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A 4:3 view (or none) keeps the PSX screen's 320 (staged as `0`); a
+    /// widened native target is its own width at 240 lines.
+    #[test]
+    fn the_stage_width_is_the_widened_viewport_at_240_lines() {
+        assert_eq!(psx_stage_width(None), 0.0);
+        assert_eq!(psx_stage_width(Some((0, 0, 320, 240))), 0.0);
+        assert_eq!(psx_stage_width(Some((0, 0, 960, 720))), 0.0);
+        assert_eq!(psx_stage_width(Some((0, 0, 426, 240))), 426.0);
+        assert_eq!(psx_stage_width(Some((0, 0, 534, 240))), 534.0);
+        assert_eq!(
+            psx_stage_width(Some((0, 0, 1280, 720))),
+            240.0 * 1280.0 / 720.0
+        );
+    }
 
     /// A mesh's primitives number in index order, a quad's two triangles as
     /// one, and the count lane gives the count and the ordinal back.

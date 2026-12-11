@@ -1947,6 +1947,27 @@ at stage scale 1, and the GTE register limits clamp at `-1024..1023`, wider
 than any widened display, so PSX mode and widescreen compose rather than one
 forcing the other off.
 
+**The widened stage.** On that target a stage pixel is a target pixel, so
+the stage is as wide as the target: `426` pixels at 16:9, not the PSX
+screen's `320`. The renderer stages the width
+(`prim_near_reject::psx_stage_width`, the fourth word of the scene-lights
+block's `gte_sat`, `0` for a 4:3 view) and every stage-pixel step in the
+mesh vertex stages reads it through `psx_stage_w()`: the vertex snap, the
+native target's pixel centre, and the primitive corners the fragment stage
+rebuilds its UVs and colours from ([the GPU's own
+interpolation](#the-gpus-own-interpolation)). The GTE's own arithmetic
+stays on the 320-wide screen it projects onto (centre `160`); the widened
+projection already maps that onto the wider stage. With the 320-wide grid
+stretched over the wider target, the corners stood up to a third of the
+frame off the pixels rebuilt from them, and the extrapolated bytes
+clamped: field and town models (NPCs, placed objects) drew a saturated
+colour per primitive, ground texels smeared along rows, and a battle body
+lost its texture detail to flat patches (Tetsu's face without its eyes). A
+phone's screen is always wider than 4:3, so the Android build showed it on
+every frame of PSX mode; the desktop showed it only in a widened window. The play page switches its native rules on
+at exactly `320 x 240` and draws a widened PSX frame on the snap alone, so
+it never rebuilt corners there.
+
 **Culls.** Retail rejects what falls outside the 4:3 screen. A cull that
 only decides what is drawn widens with the view; one that feeds game state,
 rand order or the frame-cost model keeps its 4:3 answer. The draw culls take

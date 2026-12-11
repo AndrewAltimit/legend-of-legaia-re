@@ -366,7 +366,7 @@ fn vs_main(
                 at.y = 2.0 * hi.y - lo.y;
             }
             clip = vec4<f32>(
-                at.x / PSX_STAGE_W * 2.0 - 1.0, 1.0 - at.y / PSX_STAGE_H * 2.0, clip.z / clip.w, 1.0,
+                at.x / psx_stage_w() * 2.0 - 1.0, 1.0 - at.y / PSX_STAGE_H * 2.0, clip.z / clip.w, 1.0,
             );
         }
     }
@@ -500,7 +500,7 @@ fn pcsx_widened(
         vec4<f32>(a.x, b.x, c.x, d.x), vec4<f32>(a.y, b.y, c.y, d.y), n, k,
     );
     return vec4<f32>(
-        clip.x + o.x / PSX_STAGE_W * 2.0 * clip.w, clip.y - o.y / PSX_STAGE_H * 2.0 * clip.w, clip.zw,
+        clip.x + o.x / psx_stage_w() * 2.0 * clip.w, clip.y - o.y / PSX_STAGE_H * 2.0 * clip.w, clip.zw,
     );
 }
 
@@ -548,10 +548,10 @@ fn mesh_vertex_clip(
             clip, vec3<f32>(position.x, position.y - sink, position.z), ground,
             prim_c0, prim_c1, prim_c2, prim_c3,
         );
-        clip = psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
+        clip = psx_snap_clip(clip, psx_stage_w(), PSX_STAGE_H);
     }
     if u.psx_params.z >= 1.5 {
-        clip = psx_native_centre_rule(clip, PSX_STAGE_W, PSX_STAGE_H, u.psx_params.z);
+        clip = psx_native_centre_rule(clip, psx_stage_w(), PSX_STAGE_H, u.psx_params.z);
     }
     return clip;
 }
@@ -580,9 +580,9 @@ fn quad_corner_stage(c: vec3<f32>, ground: bool) -> vec3<f32> {
     if clip.w <= 0.0 {
         return vec3<f32>(0.0, 0.0, -1.0);
     }
-    let s = psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
+    let s = psx_snap_clip(clip, psx_stage_w(), PSX_STAGE_H);
     return vec3<f32>(
-        round((s.x / s.w * 0.5 + 0.5) * PSX_STAGE_W),
+        round((s.x / s.w * 0.5 + 0.5) * psx_stage_w()),
         round((0.5 - s.y / s.w * 0.5) * PSX_STAGE_H),
         1.0,
     );

@@ -103,7 +103,14 @@ fn psx_dither(rgb: vec3<f32>, frag: vec2<f32>, dither_on: f32) -> vec3<f32> {
 }
 
 // The PSX screen the GTE projects onto, in stage pixels: the vertex snap's
-// grid, whatever scale the host draws the stage at.
+// grid, whatever scale the host draws the stage at. A widened view
+// (widescreen) is wider than the screen at the same pixel scale, and every
+// stage-pixel step reads its width off `psx_stage_w()`: the snap, the native
+// target's pixel centre and the corners the fragment stage rebuilds its UVs
+// and colours from are then all on the target's own pixels. On a 320-wide
+// grid stretched over a wider target those corners stood a third of the way
+// off the pixels they were rebuilt at, and the extrapolated bytes clamped:
+// one saturated colour per primitive, texels smeared along rows.
 const PSX_STAGE_W: f32 = 320.0;
 const PSX_STAGE_H: f32 = 240.0;
 

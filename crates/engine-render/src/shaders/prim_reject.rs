@@ -656,7 +656,7 @@ fn unbent_corner_ndc(v: vec3<f32>) -> vec3<f32> {
         return vec3<f32>(0.0, 0.0, -1.0);
     }
     if (u.psx_params.z >= 0.5) {
-        clip = psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
+        clip = psx_snap_clip(clip, psx_stage_w(), PSX_STAGE_H);
     }
     return vec3<f32>(clip.xy / clip.w, 1.0);
 }
