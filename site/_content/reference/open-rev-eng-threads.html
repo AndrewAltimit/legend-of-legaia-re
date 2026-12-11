@@ -10,6 +10,7 @@
 .ore-bar { display: block; height: 0.55rem; border-radius: 3px; background: var(--border); overflow: hidden; }
 .ore-bar > span { display: block; height: 100%; background: var(--accent); }
 .ore-empty { color: var(--text-dim); font-style: italic; }
+.reg-writeup { scroll-margin-top: 72px; }
 @media (max-width: 620px) {
   .ore-summary th:nth-child(5), .ore-summary td:nth-child(5) { display: none; }
 }
@@ -61,8 +62,11 @@
   <p>Each live hunt sits in one area of the game. The table counts them per area and by status, so you can see at a glance where the open questions cluster before reading any of them. Pick an area, jump to its list, and read a thread's <em>What would close it</em> line: it names the probe, dump or capture that would close the question.</p>
   <!--REGISTER-SUMMARY:open-->
   <p class="hint">The counts, the areas and every row below are rendered from <code>docs/reference/open-rev-eng-threads.md</code> when the site is built, so a thread that opens or closes in the docs changes this table in the same build. A thread is either a row of an area's table or a write-up of its own whose first line states its status; a write-up that a row links to is that row's long form and is not counted twice.</p>
+  <p>Each thread is one card: the question with its status tag (<span class="tag tag-open">open</span>, <span class="tag tag-partial">partial</span> or <span class="tag tag-mostly">mostly resolved</span>), then <em>What is known</em> ending on the grade of the evidence behind it, then <em>What would close it</em>. A card's <em>write-up</em> link opens the long account under its area, with every measurement tried. The tags and grades are explained after the areas, in <a href="#grades">what an evidence grade means</a> and <a href="#status-conventions">status conventions</a>.</p>
   <p>An area with nothing open stays on the page and says so - "this area has nothing open" is worth knowing before you start a hunt in it - and points at the settled and falsified pages for that area.</p>
 </section>
+
+<!--REGISTER:open-->
 
 <section class="doc-section" id="grades" data-doc="what-an-evidence-grade-means">
   <h2>What an evidence grade means</h2>
@@ -99,10 +103,8 @@
     </tbody>
   </table>
   <p>Many rows qualify the status in parentheses - <em>partial (transcode closed)</em>, <em>open (narrowed)</em> - naming <em>how far</em> it got. Read the parenthetical.</p>
-  <p>Each area below opens with a list of threads. A thread states three things: the question, <em>what is known</em> with the grade of the evidence behind it, and <em>what would close it</em> - the concrete next step. The measurements behind a thread - every address, capture and reading that was tried and ruled out - live in a write-up after the list, which the thread links to; a write-up opens on what is <strong>Known</strong> and ends on the <strong>Next step</strong>.</p>
+  <p>Each area above opens with a list of threads. A thread states three things: the question, <em>what is known</em> with the grade of the evidence behind it, and <em>what would close it</em> - the concrete next step. The measurements behind a thread - every address, capture and reading that was tried and ruled out - live in a write-up after the list, which the thread links to; a write-up opens on what is <strong>Known</strong> and ends on the <strong>Next step</strong>.</p>
 </section>
-
-<!--REGISTER:open-->
 
 <section class="doc-section" id="adding-rows" data-doc="adding-a-thread">
   <h2>When to add a row</h2>
@@ -127,3 +129,22 @@
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/vm-inventory.md" target="_blank" rel="noopener">VM inventory</a>
   </div>
 </section>
+
+<script>
+// A card's write-up link names a closed <details>: open it, so the link lands
+// on the account rather than on its one-line summary.
+(function () {
+  function openTarget() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    var el = id && document.getElementById(id);
+    if (el && el.tagName === 'DETAILS' && !el.open) {
+      el.open = true;
+      // After the shared layout has placed its chrome, or the jump lands short.
+      setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 0);
+    }
+  }
+  window.addEventListener('hashchange', openTarget);
+  if (document.readyState === 'complete') openTarget();
+  else window.addEventListener('load', openTarget);
+})();
+</script>
