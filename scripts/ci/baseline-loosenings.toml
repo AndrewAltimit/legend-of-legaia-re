@@ -2967,3 +2967,32 @@ reason = "The walker-task chain's open eye and focus words now stand on the endp
 changes = [
   ["states/battle_vahn_tri_somersault_super/image", 0.997, 0.994],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Under PSX mode the play page draws each field move-VM part and draw-kind-4 node as its own mesh through its own model, so each part takes the whole GTE registers retail loads for it, as the native field-FX pass does (one draw per part through fx_cam * model). The page used to bake them into one world-space stream drawn once, whose corners went through the float matrix and put rugi's tunnel rings off the window's (lamp_walk 0.21% -> 0.00%). The world map carries about 32 such parts, each drawn in the opaque and the blend pass, so browser world_map/retail rises 31.58 -> 80.51 draws a frame; battle and cast (+5) and wasm bytes per frame (world_map +9.7k, others +2%) follow from the same parts plus one returned 64-byte matrix per GTE draw. Instanced runs carry each instance's registers in a float texture and stay batched. Merging the parts' meshes would need a per-vertex part lookup and break the CPU-side blend order. PSX mode is opt-in on the page; the default page is unchanged. The bundle's gzip bytes (+25k tool, +23k play) carry the wave's engine and page code. Native: the scratch block's list walk (the sprite arm and the battle ribbon emitter storing into it in walk order) took the world map's allocations 1449 -> 1581 a frame; the sprite arm now reuses one image and brings it back to 1460. The remaining +11 on the world map and +5 in battle and the summon cast (alloc_kb within 0.2%) are the walk's per-node default-arm and ribbon images, which are not pooled; town01 and the enhanced bundle rows move by under 0.1%."
+changes = [
+  ["counts/browser/battle/retail/gl_draws_per_frame", 22.67, 27.86],
+  ["counts/browser/battle/retail/wasm_bytes_per_frame", 69842, 71445],
+  ["counts/browser/cast/retail/gl_draws_per_frame", 19.8, 24.99],
+  ["counts/browser/cast/retail/wasm_bytes_per_frame", 56394, 57809],
+  ["counts/browser/town01/enhanced/wasm_bytes_per_frame", 54770, 54787],
+  ["counts/browser/town01/retail/wasm_bytes_per_frame", 61109, 63005],
+  ["counts/browser/world_map/enhanced/wasm_bytes_per_frame", 32557, 32574],
+  ["counts/browser/world_map/retail/gl_draws_per_frame", 31.58, 80.51],
+  ["counts/browser/world_map/retail/wasm_bytes_per_frame", 28797, 38539],
+  ["counts/bundle/gzip_bytes", 7831619, 7856708],
+  ["counts/bundle/play_gzip_bytes", 5671590, 5694914],
+  ["counts/native/battle/enhanced/alloc_kb_per_frame", 1562.5, 1564.5],
+  ["counts/native/battle/enhanced/allocs_per_frame", 1069.7, 1075.0],
+  ["counts/native/battle/retail/alloc_kb_per_frame", 1607.6, 1609.4],
+  ["counts/native/battle/retail/allocs_per_frame", 1036.0, 1041.0],
+  ["counts/native/summon_cast/enhanced/alloc_kb_per_frame", 1702.0, 1703.6],
+  ["counts/native/summon_cast/enhanced/allocs_per_frame", 1088.0, 1092.5],
+  ["counts/native/summon_cast/retail/alloc_kb_per_frame", 1607.8, 1609.4],
+  ["counts/native/summon_cast/retail/allocs_per_frame", 1036.0, 1041.0],
+  ["counts/native/town01/enhanced/alloc_kb_per_frame", 1088.0, 1088.1],
+  ["counts/native/town01/enhanced/allocs_per_frame", 956.3, 956.4],
+  ["counts/native/world_map/enhanced/allocs_per_frame", 1562.5, 1573.8],
+  ["counts/native/world_map/retail/allocs_per_frame", 1448.9, 1460.4],
+]
