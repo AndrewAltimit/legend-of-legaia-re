@@ -25,7 +25,7 @@ mod fog_volume;
 mod gpu_guard;
 mod letterbox;
 mod native_target;
-pub use gpu_guard::{GuardLevel, gpu_guard_level, gpu_workaround_notice};
+pub use gpu_guard::{GuardLevel, gpu_guard_level, gpu_workaround_notice, note_app_suspended};
 mod pipeline_probe;
 pub(crate) mod pipes;
 pub use pipeline_probe::{ShaderWorkaround, run_pipeline_probe};

@@ -228,9 +228,13 @@ impl<A: ApplicationHandler> ApplicationHandler for Reannounced<'_, A> {
         }
     }
     fn resumed(&mut self, evl: &ActiveEventLoop) {
+        legaia_engine_render::note_app_suspended(false);
         self.0.resumed(evl);
     }
     fn suspended(&mut self, evl: &ActiveEventLoop) {
+        // An app sent to the background may be ended there: the pipeline
+        // builds under way are not a driver crash (`gpu_guard`).
+        legaia_engine_render::note_app_suspended(true);
         self.0.suspended(evl);
     }
     fn window_event(&mut self, evl: &ActiveEventLoop, id: WindowId, event: WindowEvent) {

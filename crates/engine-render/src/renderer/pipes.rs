@@ -166,10 +166,14 @@ impl Cache {
 /// A file naming a pipeline while it is created, in the GPU-driver guard's
 /// marker directory: a driver whose compiler crashes takes the process down
 /// mid-create, and the next launch's guard finds the file (`gpu_guard`).
-struct BuildMarker(PathBuf);
+struct BuildMarker(Option<PathBuf>);
 
 impl BuildMarker {
     fn set(dir: &Path, label: &str) -> BuildMarker {
+        // None while the app is in the background (`gpu_guard::note_app_suspended`).
+        if !super::gpu_guard::marking() {
+            return BuildMarker(None);
+        }
         let _ = std::fs::create_dir_all(dir);
         let name: String = label
             .chars()
@@ -177,13 +181,15 @@ impl BuildMarker {
             .collect();
         let path = dir.join(name);
         let _ = std::fs::write(&path, label);
-        BuildMarker(path)
+        BuildMarker(Some(path))
     }
 }
 
 impl Drop for BuildMarker {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        if let Some(p) = &self.0 {
+            let _ = std::fs::remove_file(p);
+        }
     }
 }
 
@@ -211,10 +217,13 @@ impl Pipes {
     pub(crate) fn new(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Pipes {
         let cache = Cache::open(device, info).map(Arc::new);
         if CACHE_DIR.get().is_some() {
-            super::gpu_guard::set_driver(&format!(
-                "{} {:#x}:{:#x} {} {}",
-                info.name, info.vendor, info.device, info.driver, info.driver_info
-            ));
+            super::gpu_guard::set_driver(
+                &format!(
+                    "{} {:#x}:{:#x} {} {}",
+                    info.name, info.vendor, info.device, info.driver, info.driver_info
+                ),
+                super::gpu_guard::cap_for(&info.name, info.vendor, info.device),
+            );
         }
         Pipes {
             device: device.clone(),
