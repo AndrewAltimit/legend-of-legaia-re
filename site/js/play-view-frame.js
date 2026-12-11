@@ -1037,18 +1037,30 @@
     _stageFieldPrimOrder(rt, draws) {
       if (typeof rt.play_field_prim_order !== 'function'
           || !rt.play_field_prim_order()) return;
+      /* Under the PSX look the meshes link per primitive only where the
+       * ground keeps retail's buckets (field_prim_link_order_under): a
+       * swung, tilted or wheeled camera or F3 takes the dropped floor, and
+       * its meshes depth-test per pixel as a clean frame's do. Guarded
+       * against a cached WASM. */
+      const linked = this.psxRender
+        && (typeof rt.play_field_prim_order_at !== 'function'
+          || rt.play_field_prim_order_at(!!this.debugCamera));
       /* A clean frame keeps per-pixel depth, but an actor carrying the
        * near-bucket bit (an NPC, or the player on a cell without object-grid
        * bit 0x1000) still tests depth ten buckets nearer per vertex
        * (DRAW_ORDER_NEAR_CLEAN, word 4): it paints over the placed object
-       * it stands on or sits in, as the native window draws it. */
-      if (!this.psxRender) {
+       * it stands on or sits in, as the native window draws it. An unlinked
+       * PSX frame marks the word with bit 16, which no link word carries, so
+       * the shader reads it as that shift and not as a link. */
+      if (!linked) {
         if (typeof rt.play_npc_near_slots !== 'function') return;
+        const nearWord = this.psxRender ? 1 + 6 + 16 : 1 + 6;
         const near = rt.play_npc_near_slots();
-        const playerNear = rt.play_player_near_buckets() ? 1 + 6 : 0;
+        const playerNear = rt.play_player_near_buckets() ? nearWord : 0;
         for (const d of draws) {
-          if (d.npcSlot !== undefined) d.meanDepth = near.includes(d.npcSlot) ? 1 + 6 : 0;
+          if (d.npcSlot !== undefined) d.meanDepth = near.includes(d.npcSlot) ? nearWord : 0;
           else if (d.effectPlayer) d.meanDepth = playerNear;
+          else if (this.psxRender) d.meanDepth = 0;
         }
         return;
       }

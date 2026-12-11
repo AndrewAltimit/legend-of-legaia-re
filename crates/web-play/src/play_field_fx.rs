@@ -146,13 +146,23 @@ impl LegaiaRuntime {
     /// through the boot system-UI underlay.
     pub(crate) fn field_drop_shadow_prims(&self) -> Vec<ScreenPrim> {
         let cutscene = self.drawn_cutscene_view();
-        // Native's gate: the shadow links per primitive on the field frame alone.
-        let field = self
-            .scene_host
-            .host()
-            .is_some_and(|h| h.world.draw_mode() == legaia_engine_mode::mode::SceneMode::Field);
+        // Native's gate: the shadow links per primitive on a PSX field frame
+        // whose meshes link (`field_view_window::field_prim_link_order_under`).
+        let psx = self.psx_render();
+        let link_order = psx
+            && self.scene_host.host().is_some_and(|h| {
+                let mode = h.world.draw_mode();
+                mode == legaia_engine_mode::mode::SceneMode::Field
+                    && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
+                        &h.world,
+                        mode,
+                        self.scene_host.camera(),
+                        self.page_debug_camera.get(),
+                        psx,
+                    )
+            });
         self.host_view_at(self.field_pass_box())
-            .map(|v| v.drop_shadow_prims(cutscene, field && self.psx_render()))
+            .map(|v| v.drop_shadow_prims(cutscene, link_order))
             .unwrap_or_default()
     }
 

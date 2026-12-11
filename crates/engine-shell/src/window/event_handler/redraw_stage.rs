@@ -668,9 +668,17 @@ impl PlayWindowApp {
         // battle (`camera_frame::prim_link_order`): a battle body and the
         // effect parts around it sort by link, as retail's one ordering
         // table does. The minigame venues keep their own rules.
+        // A PSX field frame whose ground takes the dropped floor (a swung,
+        // tilted or wheeled camera, `F3`) depth-tests its meshes per pixel
+        // instead (`field_view_window::field_prim_link_order_under`).
         r.set_field_prim_order(
-            legaia_engine_field::camera_frame::prim_link_order(draw_mode)
-                && std::env::var_os("LEGAIA_DIAG_NO_PRIM_ORDER").is_none(),
+            legaia_engine_world_views::field_view_window::field_prim_link_order_under(
+                &self.session.host.world,
+                draw_mode,
+                &self.session.camera,
+                self.field_debug_camera,
+                self.psx_render,
+            ) && std::env::var_os("LEGAIA_DIAG_NO_PRIM_ORDER").is_none(),
         );
         // ... and a battle draws each entry in link order
         // (`camera_frame::prim_link_entries`).

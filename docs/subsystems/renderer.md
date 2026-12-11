@@ -1119,6 +1119,16 @@ rolled; `jou`'s water did the same. Retail paints the sea whole over the
 beach, as the far bucket says (a PCSX-Redux walk from
 `town01_tetsu_topic_prompt` frames the tide edge as one wavy line).
 
+The pairing holds the other way too: a PSX field frame that takes the drop (a
+swung, tilted or wheeled camera, `F3`) does not link its meshes, and they
+depth-test per pixel as a clean frame's do
+(`field_view_window::field_prim_link_order_under`, which both hosts read for
+`Renderer::set_field_prim_order` and the page's `meanDepth` words). The clean
+near shift then rides through PSX mode: natively the `flags.w = -32` word,
+which no link word equals (a draw's own word is `-1..=-16`, an entry-linked
+one below `-64`); on the page the near word marked with bit `16`
+(`meanDepth` `23`), which no link word carries.
+
 Natively the word rides the scene-lights block (`Renderer::set_field_ground_drop`,
 `ground_drop_param` in the WGSL); the play page stages it as `u_ground_drop`
 (`play_render_ground_drop` -> `setGroundDrop`). The retail-compare corpus

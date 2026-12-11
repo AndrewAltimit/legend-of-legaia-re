@@ -1347,9 +1347,17 @@ impl PlayWindowApp {
         &self,
     ) -> Vec<legaia_render_kernels::screen_prim::ScreenPrim> {
         // `set_field_prim_order`'s gate under the renderer's PSX-mode one.
-        let link_order = self.session.frame_draw_mode()
-            == legaia_engine_mode::mode::SceneMode::Field
-            && self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());
+        let draw_mode = self.session.frame_draw_mode();
+        let psx = self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());
+        let link_order = draw_mode == legaia_engine_mode::mode::SceneMode::Field
+            && psx
+            && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
+                &self.session.host.world,
+                draw_mode,
+                &self.session.camera,
+                self.field_debug_camera,
+                psx,
+            );
         self.host_view()
             .drop_shadow_prims(self.frame_cutscene_view, link_order)
     }

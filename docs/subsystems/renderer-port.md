@@ -898,7 +898,10 @@ The clean picture takes none of this.
 
 In PSX mode the field pass draws each primitive at the depth of its ordering-table
 link rather than per pixel (`Renderer::set_field_prim_order`, `prim_mean_depth` on
-the vertex stage). Retail has no depth buffer, and three rules set the link:
+the vertex stage), wherever the ground keeps retail's buckets: a frame whose ground
+takes the dropped floor depth-tests its meshes per pixel instead
+([renderer](renderer.md#off-retails-vantage-the-floor-is-depth-tested-a-few-units-lower)).
+Retail has no depth buffer, and three rules set the link:
 
 - A primitive links at the mean `SZ` of its corners (`mfc2 s2, OTZ` / `andi s2,
   s2, 0xFFFC` / `addu s2, s2, t0` in `FUN_80043B58`), a corner behind the eye

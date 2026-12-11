@@ -87,9 +87,12 @@ fn prim_link_entry_w(
 
 fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> vec4<f32> {
     // A clean frame's near shift (`DRAW_ORDER_NEAR_CLEAN`, staged as
-    // `flags.w = -16`): each vertex tests depth ten buckets nearer than it
-    // stands, so a seated actor paints over the furniture it sits in.
-    if (u.flags.w < -31.5 && u.psx_params.z < 0.5) {
+    // `flags.w = -32` on any frame that does not link its primitives: a
+    // clean one, or a PSX one under the dropped floor): each vertex tests
+    // depth ten buckets nearer than it stands, so a seated actor paints over
+    // the furniture it sits in. No link word is `-32`: a draw's own word is
+    // `-1..=-16` and an entry-linked one lies below `-64`.
+    if (u.flags.w < -31.5 && u.flags.w > -32.5) {
         if (clip.w <= 0.0) {
             return clip;
         }

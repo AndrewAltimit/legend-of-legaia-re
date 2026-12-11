@@ -205,6 +205,37 @@ pub fn field_ground_drop_under(
         .then_some(legaia_engine_scene::field_ground::FREE_VANTAGE_FLOOR_DROP)
 }
 
+/// Whether this frame's mesh primitives draw at their ordering-table link
+/// (`Renderer::set_field_prim_order`, the play page's `meanDepth` word):
+/// [`legaia_engine_field::camera_frame::prim_link_order`] for the frame's
+/// mode, except a PSX-mode field frame whose ground takes the dropped floor
+/// ([`field_ground_drop_under`]), whose meshes depth-test per pixel as a
+/// clean frame's do.
+///
+/// The link order belongs with retail's ground buckets, the dropped floor
+/// with per-pixel meshes. Mixed, the floor is tested per pixel and a mesh
+/// primitive at its one link depth, so the floor wins wherever its pixel
+/// stands nearer than the primitive's mean: under a swung, tilted or
+/// wheeled camera `town01`'s tide drew as stripes of sand across the sea,
+/// one per tide strip, and `jou`'s water the same. Per pixel, the sea lies
+/// whole over the dropped beach and a face buried under the floor stays
+/// hidden, the two things the drop is for.
+///
+/// A clean frame answers the mode's gate unchanged: the renderer reads the
+/// word only under PSX mode, and the hosts stage the clean near shift from it.
+pub fn field_prim_link_order_under(
+    world: &World,
+    draw_mode: SceneMode,
+    camera: &Camera,
+    debug_camera: bool,
+    psx_raster: bool,
+) -> bool {
+    legaia_engine_field::camera_frame::prim_link_order(draw_mode)
+        && !(psx_raster
+            && field_ground_drop_under(world, draw_mode, camera, debug_camera, psx_raster)
+                .is_some())
+}
+
 /// This frame's cell rectangle, or `None` when the host should draw the whole
 /// map - the one entry point both play hosts ask.
 ///
@@ -573,6 +604,40 @@ mod tests {
         assert_eq!(field_ground_drop(&world, &far, false, false), None);
         world.mode = SceneMode::WorldMap;
         assert_eq!(field_ground_drop(&world, &far, false, false), None);
+    }
+
+    /// PSX mode links the meshes exactly where the ground keeps its buckets;
+    /// a clean frame keeps the mode's gate.
+    #[test]
+    fn psx_meshes_link_only_where_the_ground_keeps_its_buckets() {
+        use legaia_engine_camera::camera_distance::CameraDistance;
+        let mut world = World::new();
+        world.mode = SceneMode::Field;
+        let link = |w: &World, c: &Camera, debug: bool, psx: bool| {
+            field_prim_link_order_under(w, w.mode, c, debug, psx)
+        };
+        let retail = Camera::default();
+        let mut far = Camera::default();
+        far.distance = CameraDistance::Far;
+        let mut swung = far.clone();
+        swung.manual_orbit = 0.5;
+        let mut zoomed = Camera::default();
+        zoomed.manual_zoom = 0.8;
+        assert!(link(&world, &retail, false, true));
+        assert!(link(&world, &far, false, true));
+        assert!(!link(&world, &swung, false, true), "orbit");
+        assert!(!link(&world, &zoomed, false, true), "zoom");
+        assert!(!link(&world, &retail, true, true), "F3");
+        for c in [&retail, &far, &swung, &zoomed] {
+            assert!(link(&world, c, false, false), "clean keeps the gate");
+            assert!(link(&world, c, true, false));
+        }
+        world.mode = SceneMode::Battle;
+        assert!(link(&world, &swung, true, true));
+        world.mode = SceneMode::WorldMap;
+        assert!(link(&world, &swung, true, true));
+        world.mode = SceneMode::Dance;
+        assert!(!link(&world, &retail, false, true));
     }
 
     #[test]

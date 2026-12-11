@@ -786,8 +786,10 @@ float primMeanW(mat4 m, float vw) {
   int word = full % 64 - 1;
   /* A clean frame keeps per-pixel depth but for DRAW_ORDER_NEAR_CLEAN (bit 2,
    * engine-render's clean arm of prim_mean_depth): each vertex tests depth ten
-   * buckets nearer, so a seated NPC paints over the furniture it sits in. */
-  if (u_psx.z < 0.5) {
+   * buckets nearer, so a seated NPC paints over the furniture it sits in. A
+   * PSX frame whose meshes do not link (the dropped floor's frames) marks
+   * the word with bit 16, which no link word carries, and takes this arm. */
+  if (u_psx.z < 0.5 || (word & 16) != 0) {
     if (u_curve > 0.0 || (word & 4) == 0) return -1.0;
     return vw > 0.0 ? max(vw - 320.0 / 6.0, 1.0) : -1.0;
   }
