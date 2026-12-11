@@ -257,7 +257,7 @@ pub(crate) fn matrix_by_uniform(source: &str) -> String {
         let end = find_fn(&rest[3..]).map_or(rest.len(), |e| e + 3);
         let func = &rest[..end];
         rest = &rest[end..];
-        let Some(open) = func.find('{') else {
+        let Some(open) = func.find('\u{7b}') else {
             out.push_str(func);
             continue;
         };
