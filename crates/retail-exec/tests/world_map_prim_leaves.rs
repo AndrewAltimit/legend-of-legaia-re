@@ -292,7 +292,7 @@ fn read_packet(m: &mut psx_retail_exec::Memory, s: &Shape, bucket: u32, p: u32) 
 }
 
 /// The GTE's screen point and depth for one model point (`RTPS`).
-fn project(g: &Gte, p: [i16; 3]) -> ([i32; 2], i32) {
+pub(crate) fn project(g: &Gte, p: [i16; 3]) -> ([i32; 2], i32) {
     let mut g = g.clone();
     g.write_data(0, (p[0] as u16 as u32) | (p[1] as u16 as u32) << 16);
     g.write_data(1, p[2] as u16 as u32);
@@ -396,7 +396,7 @@ fn port_packet(
 
 /// A rotation of yaw `a` and pitch `b` (binary angles over `0x1000`) in the
 /// GTE's 4.12 layout, and the same matrix for the port's own `Gte`.
-fn seat_gte(g: &mut Gte, a: u32, b: u32, tr: [i32; 3], h: u32) {
+pub(crate) fn seat_gte(g: &mut Gte, a: u32, b: u32, tr: [i32; 3], h: u32) {
     let t = |x: u32| f64::from(x) * std::f64::consts::TAU / 4096.0;
     let (sa, ca) = t(a).sin_cos();
     let (sb, cb) = t(b).sin_cos();

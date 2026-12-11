@@ -970,3 +970,181 @@ fn map_y_off(map: &[u8], cell: (i32, i32)) -> i16 {
     let rec = usize::from(u16::from_le_bytes([map[at], map[at + 1]]) & 0x1FF) * 0x20;
     i16::from_le_bytes([map[rec + 2], map[rec + 3]])
 }
+
+/// A ground packet's four screen corners, packet order.
+type GroundQuad = [[i32; 2]; 4];
+
+/// The overworld ground emitter `FUN_801F89B8` (PROT 0901) run whole under a
+/// seated GTE and the real curvature table, every linked `POLY_FT4` held to
+/// the port: which cells link (`overworld_ground_link::ground_cell_verdict`:
+/// the off-screen, near and bent-winding tests), each corner's bent screen
+/// point, the packet colour (`overworld_ground_cue::ground_cue_color` off the
+/// `(x + 1, z)` corner's `SZ`) and the ordering-table entry
+/// (`overworld_draw_order::ground_ot_index` over the four corners' `SZ`).
+#[test]
+fn the_overworld_ground_cells_link_as_the_emitter_decides() {
+    use crate::world_map_prim_leaves::{project, seat_gte};
+    use legaia_engine_field::overworld_draw_order::ground_ot_index;
+    use legaia_engine_field::overworld_ground_cue::ground_cue_color;
+    use legaia_engine_field::overworld_ground_link::{GroundCellVerdict, ground_cell_verdict};
+    use legaia_render_kernels::overworld_curvature::curvature_table;
+    use psx_retail_exec::gte::Gte;
+    differential!(prot(901, OVERWORLD_GROUND));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        return;
+    };
+    cpu.mem
+        .load(SLOT_B_BASE, &disc.read_entry(901).expect("PROT 0901"));
+    cpu.mem.wr32(MAP_PTR, MAP);
+    cpu.mem.wr32(CURVATURE_PTR, CURVATURE);
+    for (i, &e) in curvature_table().iter().enumerate() {
+        cpu.mem.wr16(CURVATURE + 2 * i as u32, e as u16);
+    }
+    const BASE_COLOUR: u32 = 0x1F80_0398;
+    const LINK_MASK: u32 = 0x1F80_03FC;
+    const OT_WORDS: u32 = 0x900;
+    let mut rng = Rng(0x4752_4E44);
+    let mut verdicts = [0usize; 4];
+    for round in 0..1200 {
+        let mut map = vec![0u8; 0x10000];
+        for b in map.iter_mut() {
+            *b = rng.next() as u8;
+        }
+        cpu.mem.load(MAP, &map);
+        let heights: [i16; 16] = std::array::from_fn(|_| rng.below(0x400) as i16 - 0x200);
+        for (k, h) in heights.iter().enumerate() {
+            cpu.mem.wr16(HEIGHTS + 2 * k as u32, *h as u16);
+        }
+        let base = 0x2C00_0000 | (rng.next() & 0x00FF_FFFF);
+        cpu.mem.wr32(BASE_COLOUR, base);
+        cpu.mem.wr32(PACKET_CURSOR, PACKETS);
+        cpu.mem.wr32(OT_PTR, OT);
+        cpu.mem.wr32(LINK_MASK, 0x00FF_FFFF);
+        for w in 0..OT_WORDS {
+            cpu.mem.wr32(OT + 4 * w, 0x00FF_FFFF);
+        }
+        // An overworld camera: pitched down onto the continent, the focus a
+        // few cells off, now and then close enough for the near test.
+        let mut g = Gte::default();
+        let tr = [
+            rng.below(0x400) as i32 - 0x200,
+            rng.below(0x400) as i32 - 0x200,
+            if rng.below(6) == 0 {
+                rng.below(0x200) as i32
+            } else {
+                0x200 + rng.below(0x3000) as i32
+            },
+        ];
+        seat_gte(
+            &mut g,
+            rng.below(0x1000),
+            0x100 + rng.below(0x300),
+            tr,
+            0x100 + rng.below(0x200),
+        );
+        cpu.gte = g.clone();
+        let window: [i8; 4] = {
+            let (c0, r0) = (-(rng.below(6) as i8), -(rng.below(6) as i8));
+            [
+                c0,
+                r0,
+                c0 + 1 + rng.below(8) as i8,
+                r0 + 1 + rng.below(8) as i8,
+            ]
+        };
+        for (k, &w) in window.iter().enumerate() {
+            cpu.mem.wr8(WINDOW + k as u32, w as u8);
+        }
+        let first = [rng.below(0x80) as i32, rng.below(0x80) as i32];
+        let sub = [rng.below(0x80) as i32 - 0x40, rng.below(0x80) as i32 - 0x40];
+        let stop = cpu.call(
+            OVERWORLD_GROUND,
+            &[
+                first[0] as u32,
+                first[1] as u32,
+                sub[0] as u32,
+                sub[1] as u32,
+            ],
+        );
+        assert_eq!(stop, Stop::Returned, "round {round}");
+
+        // Retail's packets, in emission order, with their table entry.
+        let mut got: Vec<(u32, u32, GroundQuad, [u8; 3])> = Vec::new();
+        for k in 0..OT_WORDS {
+            let mut p = cpu.mem.rd32(OT + 4 * k) & 0x00FF_FFFF;
+            while p != 0x00FF_FFFF {
+                let a = 0x8000_0000 | p;
+                let words: Vec<u32> = (0..10).map(|k| cpu.mem.rd32(a + 4 * k)).collect();
+                let xy = |k: usize| {
+                    [
+                        i32::from(words[k] as i16),
+                        i32::from((words[k] >> 16) as i16),
+                    ]
+                };
+                let c = words[1];
+                got.push((
+                    a,
+                    k,
+                    [xy(2), xy(4), xy(6), xy(8)],
+                    [c as u8, (c >> 8) as u8, (c >> 16) as u8],
+                ));
+                p = cpu.mem.rd32(a) & 0x00FF_FFFF;
+            }
+        }
+        got.sort_by_key(|g| g.0);
+
+        // The port: the emitter's walk, each corner projected and bent.
+        let byte = |r: i32, c: i32, d: i32| {
+            let at = 0x4000 + (r * 0x80 + c + d) as usize;
+            heights[usize::from(map[at] & 0xF)]
+        };
+        let corner = |x: i16, y: i16, z: i16| {
+            let (s, sz) = project(&g, [x, y, z]);
+            let rows = i32::from(curvature_table()[((sz as u32 >> 5) + 1) as usize]);
+            (
+                [s[0], i32::from((s[1] as i16).wrapping_add(rows as i16))],
+                sz,
+            )
+        };
+        let cols = (i32::from(window[2]) - i32::from(window[0])).max(1);
+        let rows = (i32::from(window[3]) - i32::from(window[1])).max(1);
+        let x0 = ((i32::from(window[0]) << 7) + sub[0]) as i16;
+        let mut want = Vec::new();
+        for j in 0..rows {
+            let r = (first[1] + j) & 0x7F;
+            let z = ((i32::from(window[1]) << 7) + sub[1] + 0x80 * j) as i16;
+            let c0 = first[0] & 0x7F;
+            let mut prev = [
+                corner(x0, byte(r, c0, 0), z),
+                corner(x0, byte(r, c0, 0x80), z.wrapping_add(0x80)),
+            ];
+            for i in 0..cols {
+                let x = x0.wrapping_add((0x80 * (i + 1)) as i16);
+                let new = [
+                    corner(x, byte(r, c0 + i, 1), z),
+                    corner(x, byte(r, c0 + i, 0x81), z.wrapping_add(0x80)),
+                ];
+                let sxy = [prev[0].0, new[0].0, prev[1].0, new[1].0];
+                let v = ground_cell_verdict(sxy, new[0].1);
+                verdicts[v as usize] += 1;
+                if v == GroundCellVerdict::Linked {
+                    let sz = [prev[0].1, prev[1].1, new[0].1, new[1].1].map(|s| s as u32);
+                    let rgb = [base as u8, (base >> 8) as u8, (base >> 16) as u8];
+                    want.push((
+                        ground_ot_index(sz),
+                        sxy,
+                        ground_cue_color(rgb, new[0].1 as u32),
+                    ));
+                }
+                prev = new;
+            }
+        }
+        let got: Vec<_> = got.into_iter().map(|(_, k, s, c)| (k, s, c)).collect();
+        assert_eq!(
+            got, want,
+            "round {round} first {first:?} window {window:?} sub {sub:?} tr {tr:?}"
+        );
+    }
+    eprintln!("verdicts (linked, off-screen, near, wound) {verdicts:?}");
+    assert!(verdicts.iter().all(|&n| n > 100), "verdicts {verdicts:?}");
+}

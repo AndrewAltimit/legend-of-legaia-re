@@ -993,6 +993,30 @@ vec3 cornerStage(mat4 m, vec3 c, bool ground) {
   return vec3(floor((s.x / s.w * 0.5 + 0.5) * 320.0 + 0.5), floor((0.5 - s.y / s.w * 0.5) * 240.0 + 0.5), 1.0);
 }
 
+/* engine-render's overworld_ground_dropped (legaia_engine_field::
+ * overworld_ground_link): the overworld ground emitter FUN_801F89B8 drops a
+ * cell whose (x + 1, z) corner sits nearer than SZ 0x40, and one whose halves
+ * both face away on the bent corners (NCLIP over (x+1,z), (x+1,z+1), (x,z+1)
+ * above zero and over (x+1,z), (x,z), (x,z+1) below it, y-down stage
+ * pixels). Overworld frames only (u_curve > 0). */
+bool overworldGroundDropped(mat4 m, vec4 fa, vec4 fb) {
+  if (u_curve <= 0.0 || fa == vec4(0.0)) return false;
+  vec2 lo = min(fa.xy, fa.zw), hi = max(fa.xy, fa.zw);
+  vec3 c1 = vec3(hi.x, fb.y - GROUND_SINK, lo.y);
+  float sz = (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0)
+    ? gteEyePoint(m, c1, true).z
+    : (m * vec4(hi.x, fb.y, lo.y, 1.0)).w * u_curve;
+  if (clamp(floor(sz), 0.0, 65535.0) < 64.0) return true;
+  vec3 p0 = cornerStage(m, vec3(lo.x, fb.x - GROUND_SINK, lo.y), true);
+  vec3 p1 = cornerStage(m, c1, true);
+  vec3 p2 = cornerStage(m, vec3(lo.x, fb.z - GROUND_SINK, hi.y), true);
+  vec3 p3 = cornerStage(m, vec3(hi.x, fb.w - GROUND_SINK, hi.y), true);
+  if (min(min(p0.z, p1.z), min(p2.z, p3.z)) < 0.0) return false;
+  float first = (p3.x - p1.x) * (p2.y - p1.y) - (p2.x - p1.x) * (p3.y - p1.y);
+  float second = (p0.x - p1.x) * (p2.y - p1.y) - (p2.x - p1.x) * (p0.y - p1.y);
+  return first > 0.0 && second < 0.0;
+}
+
 /* engine-render's prim_corner_stage: the record's corners, or a ground cell's
  * four off its flat reference (whose far-bucket mark swaps one pair). */
 void primCornerStage(mat4 m, bool ground) {
@@ -1119,7 +1143,8 @@ void main() {
    * volume: no area, nothing rasterised. */
   if (primNearRejected(u_mvp * model, u_psx.z < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   v_wound = overworldUnbentWinding(u_mvp * model, groundCell);
-  if (v_wound == 2) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (v_wound == 2 || (groundCell && overworldGroundDropped(u_mvp * model, a_ground_ref_xz, a_ground_ref_y)))
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   /* Upside down for a flipped scene pass (u_flip_y), after every rule that
    * places the corner on the screen. */
   if (u_flip_y != 0) gl_Position.y = -gl_Position.y;

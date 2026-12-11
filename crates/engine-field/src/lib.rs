@@ -76,6 +76,7 @@ pub mod move_vm_globals;
 pub mod object_tint;
 pub mod overworld_draw_order;
 pub mod overworld_ground_cue;
+pub mod overworld_ground_link;
 pub mod packet_color;
 pub mod pooled_actor_seed;
 pub mod primitive_colour_grade;

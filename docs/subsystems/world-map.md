@@ -3489,8 +3489,19 @@ projects each corner without the bend (`overworld_unbent_winding` in
 `engine-render`'s mesh shaders, `overworldUnbentWinding` on the play page),
 rejects a triangle that faces away and a quad whose halves (`[0,1,2]`,
 `[1,3,2]`) both do, and tells the fragment stage to keep the rest whatever
-their bent winding. An edge-on half is left to the rasteriser's winding. The
-ground is `FUN_801F89B8`'s and keeps both-sided drawing.
+their bent winding. An edge-on half is left to the rasteriser's winding.
+
+The ground is `FUN_801F89B8`'s and has rules of its own
+(`overworld_ground_link`): it bends `SXY` *before* its `NCLIP`, so a cell's
+winding is the bent corners', and it drops a cell whose `(x + 1, z)` corner
+is nearer than `SZ = 0x40` or whose halves both face away (`NCLIP` over
+`(x+1,z)`, `(x+1,z+1)`, `(x,z+1)` above zero and over `(x+1,z)`, `(x,z)`,
+`(x,z+1)` below it, `0x801F8CFC..0x801F8D78`). Its off-screen test (every
+corner below row 240, left of column 0 or right of column 320) is the
+rasteriser's own clip. Both hosts' vertex stages apply the near and winding
+drops per ground cell on the overworld (`overworld_ground_dropped`,
+`overworldGroundDropped`); `retail-exec`'s `view_window` holds the emitter's
+linked cells, corners, colours and table entries to the port.
 
 ### Per-frame render-pass iterator - `FUN_8002519c`
 

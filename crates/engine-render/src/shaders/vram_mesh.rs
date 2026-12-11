@@ -374,7 +374,7 @@ fn vs_main(
         clip = PRIM_REJECTED_CLIP;
     }
     out.wound = overworld_unbent_winding(prim_c0, prim_c1, prim_c2, prim_c3, ground);
-    if out.wound == WOUND_DROPPED {
+    if out.wound == WOUND_DROPPED || (ground && overworld_ground_dropped(flat_a, flat_b)) {
         clip = PRIM_REJECTED_CLIP;
     }
     out.clip_pos = clip;
@@ -630,6 +630,34 @@ fn prim_corner_stage(
     (*out).quad_x = vec4<f32>(a.x, b.x, c.x, d.x);
     (*out).quad_y = vec4<f32>(a.y, b.y, c.y, d.y);
     (*out).prim_n = select(n, PRIM_GROUND_CELL, ground);
+}
+
+// The kingdom overworld ground emitter's own drops (`FUN_801F89B8`,
+// `legaia_engine_field::overworld_ground_link`): a cell whose `(x + 1, z)`
+// corner sits nearer than `SZ = 0x40`, and one whose halves both face away on
+// the bent corners - `NCLIP` over `(x + 1, z)`, `(x + 1, z + 1)`, `(x, z + 1)`
+// above zero and over `(x + 1, z)`, `(x, z)`, `(x, z + 1)` below it, on the
+// stage's `y`-down pixels as the GPU receives them. Its off-screen test is
+// the rasteriser's own clip. Overworld frames only (`u.flags.w > 0`).
+fn overworld_ground_dropped(fa: vec4<f32>, fb: vec4<f32>) -> bool {
+    if (u.flags.w <= 0.0 || all(fa == vec4<f32>(0.0))) {
+        return false;
+    }
+    let lo = min(fa.xy, fa.zw);
+    let hi = max(fa.xy, fa.zw);
+    if (ground_corner_sz(hi.x, fb.y, lo.y, u.flags.w) < 0x40) {
+        return true;
+    }
+    let p0 = quad_corner_stage(vec3<f32>(lo.x, fb.x - GROUND_SINK, lo.y), true);
+    let p1 = quad_corner_stage(vec3<f32>(hi.x, fb.y - GROUND_SINK, lo.y), true);
+    let p2 = quad_corner_stage(vec3<f32>(lo.x, fb.z - GROUND_SINK, hi.y), true);
+    let p3 = quad_corner_stage(vec3<f32>(hi.x, fb.w - GROUND_SINK, hi.y), true);
+    if (min(min(p0.z, p1.z), min(p2.z, p3.z)) < 0.0) {
+        return false;
+    }
+    let first = (p3.x - p1.x) * (p2.y - p1.y) - (p2.x - p1.x) * (p3.y - p1.y);
+    let second = (p0.x - p1.x) * (p2.y - p1.y) - (p2.x - p1.x) * (p0.y - p1.y);
+    return first > 0.0 && second < 0.0;
 }
 
 // `prim_n` of a walk-ground cell: four corners in its emitter's order, which
