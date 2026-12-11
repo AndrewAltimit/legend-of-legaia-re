@@ -630,6 +630,8 @@ pub struct FieldFrameFeatures {
     pub default_arm_packets: u32,
     /// Of [`Self::default_arm_packets`]: those built under a texture mode.
     pub default_arm_textured_packets: u32,
+    /// [`Self::default_arm_packets`] a shape-`3` build wrote (`+0x9E >> 3 & 0xF`).
+    pub default_arm_shape3_packets: u32,
     /// The live move-VM parts on the static-mesh draw kind `5` (a library
     /// mesh record, `SpawnSubmode::draw_kind_and_mode`), with their meshes'
     /// objects, groups and primitives by leaf kind: the walk's case `5`
@@ -2019,6 +2021,9 @@ impl World {
             f.default_arm_packets += n;
             if textured {
                 f.default_arm_textured_packets += n;
+            }
+            if (p.state.field_9e >> 3) & 0xF == 3 {
+                f.default_arm_shape3_packets += n;
             }
         }
         // The CLUT-cell cyclers that upload on this frame's tick: the arm runs

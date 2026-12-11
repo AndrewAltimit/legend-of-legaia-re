@@ -276,6 +276,13 @@ const MESH_PART_CYCLES: i64 = 5143 - GROUP_CYCLES - 12 * ACTOR_PRIM_CYCLES[10];
 const DEFAULT_ARM_PART_CYCLES: i64 = 2450;
 const DEFAULT_ARM_PACKET_CYCLES: i64 = 609;
 const DEFAULT_ARM_TEXTURED_PACKET_CYCLES: i64 = 724;
+/// A shape-`3` build's packet (`+0x9E = 0x18`): `uru` `P2[34]`'s op-`4C 60`
+/// emitter parts, `15` packets each, cost `13177` cycles a part on retail's
+/// draw walk (`retail-exec actor-draws` on the walk-film state at vsync
+/// `446`, `captures/film-retail/_w77-s2/uru_p2_34`, all `27` drawn parts
+/// alike), `715` a packet past [`DEFAULT_ARM_PART_CYCLES`]: the build
+/// `FUN_80028158` runs `6881` of it, `459` a packet.
+const DEFAULT_ARM_SHAPE3_PACKET_CYCLES: i64 = 715;
 /// A fog record, its half-sheets kept (`233`) and culled (`149`); each
 /// record emits two.
 const FOG_RECORD_CYCLES: i64 = 655;
@@ -760,6 +767,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.default_arm_packets).saturating_sub(n(f.default_arm_textured_packets))
             * DEFAULT_ARM_PACKET_CYCLES
         + n(f.default_arm_textured_packets) * DEFAULT_ARM_TEXTURED_PACKET_CYCLES
+        + n(f.default_arm_shape3_packets) * (DEFAULT_ARM_SHAPE3_PACKET_CYCLES - DEFAULT_ARM_PACKET_CYCLES)
         + n(f.morph_calls) * MORPH_CALL_CYCLES
         + n(f.morph_copied) * MORPH_COPY_CYCLES
         + n(f.morph_vertices) * MORPH_VERTEX_CYCLES;
