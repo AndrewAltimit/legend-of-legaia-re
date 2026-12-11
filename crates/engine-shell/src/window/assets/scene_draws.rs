@@ -296,7 +296,6 @@ impl PlayWindowApp {
         // its own clip cursor) and their own live animation state.
         self.field_posed_tmds = posed_tmds;
         self.field_posed_props = posed_props;
-        self.rebuild_field_lit_meshes();
         self.world_map_terrain_draws = world_map_terrain_draws;
         self.world_map_terrain_color_draws = world_map_terrain_color_draws;
         self.world_map_terrain_records = world_map_terrain_records;
@@ -308,6 +307,8 @@ impl PlayWindowApp {
         self.world_map_terrain_cells = world_map_terrain_cells;
         self.world_map_terrain_color_cells = world_map_terrain_color_cells;
         self.world_map_deco_start = (deco_start, color_deco_start);
+        // After the world map's stamps land: their lit rows shade too.
+        self.rebuild_field_lit_meshes();
         self.ground_heightfield = world_map_hf;
         self.ground_src = ground_src;
         self.ground_crop = None;

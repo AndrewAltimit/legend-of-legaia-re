@@ -1489,6 +1489,9 @@ pub(super) struct FieldLitMeshes {
     /// Parallel to `field_posed_props`: the variant each prop's frame-0
     /// rest mesh takes.
     pub(super) posed: Vec<Option<usize>>,
+    /// Parallel to `world_map_terrain_draws`: the variant each overworld
+    /// landmark or decoration stamp takes.
+    pub(super) world_map: Vec<Option<usize>>,
     /// The light the variants were shaded under.
     pub(super) light: Option<legaia_render_kernels::field_light::FieldLight>,
 }

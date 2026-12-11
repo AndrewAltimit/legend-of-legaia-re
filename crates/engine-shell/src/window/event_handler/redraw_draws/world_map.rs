@@ -225,7 +225,14 @@ impl<'m> DrawCtx<'_, 'm> {
                 },
                 None => *mesh_idx,
             };
-            if let Some(mesh) = store.meshes.get(mesh_idx) {
+            // A lit mesh draws its copy shaded for this stamp
+            // (`rebuild_field_lit_meshes`); a swapped landmark keeps its own.
+            let lit = swap
+                .is_none()
+                .then(|| store.field_lit.world_map.get(i).copied().flatten())
+                .flatten()
+                .and_then(|v| store.field_lit.meshes.get(v));
+            if let Some(mesh) = lit.or_else(|| store.meshes.get(mesh_idx)) {
                 let mvp = cam * model;
                 let far = app.world_map_terrain_far.get(i).copied().unwrap_or(false);
                 let raised = app
