@@ -425,6 +425,11 @@ pub struct RetailObs {
     /// saved on it ([`retail_talk_facing_save`]), which the walk film seats
     /// so the talk's end restores it.
     pub talk_facing_save: Option<(u16, u16)>,
+    /// A shop state's engaged merchant: `(flat, record cursor, saved
+    /// heading)` ([`retail_engaged_talk`]), the talk parked on the op `0x49`
+    /// the shop opened from, which the menu drive seats so the record
+    /// resumes past the op when the shop closes.
+    pub engaged_talk: Option<(u16, u16, u16)>,
     /// The touch mailbox `DAT_80073F1C` the state holds posted (the posted
     /// actor's `+0x50`), which the walk film seats on that placement's
     /// stream ([`World::seed_ambient_touch_mailbox`]).
@@ -809,6 +814,11 @@ impl RetailObs {
             },
             talk_facing_save: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_talk_facing_save(ram)
+            } else {
+                None
+            },
+            engaged_talk: if matches!(class, StateClass::Menu) {
+                retail_engaged_talk(ram)
             } else {
                 None
             },
