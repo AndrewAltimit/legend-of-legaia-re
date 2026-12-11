@@ -20,7 +20,9 @@
    * +4 the FX batch's far-corner stream (the baked parts and nodes whose
    * colour word links each primitive at its farthest corner),
    * +16+i actor meshes, +128+i an actor's shatter companion (the body
-   * broken into its triangles, LegaiaFieldActors.shardMesh), +256+tmd the
+   * broken into its triangles, LegaiaFieldActors.shardMesh), +160+2i+g an
+   * actor's ghost shards, +192+i an actor's table-renderer fan (each quad
+   * as two triangles from its first corner), +256+tmd the
    * 3D FX model cache
    * (keyed by the engine's global-TMD-pool index, so one upload per distinct
    * effect mesh per fight). */

@@ -202,6 +202,23 @@ fn ground_shadow_scaled(
     })
 }
 
+/// Whether battle body `actor_idx` draws through the table renderer this
+/// frame: its node's `+0x42` is raised, so `FUN_80048A08` hands every object
+/// to `FUN_8002735C` (`0x80048E94..0x80048FE4`), whose quad arm fans each
+/// primitive from its first corner as two `GT3`s
+/// ([`legaia_tmd::mesh::fan_quads_from_first_corner`]). A RAM image of
+/// Ozma's arm 7 (`0xA0`) holds its creature's quads as those `GT3` pairs, the
+/// packets written at `0x80027CD8` / `0x80027E68` under `0x8002789C`. Both
+/// hosts re-cut such a body's quads.
+// REF: FUN_80048A08, FUN_8002735C, FUN_80027C6C
+pub fn battle_actor_table_rendered(world: &World, actor_idx: usize) -> bool {
+    world.mode == SceneMode::Battle
+        && world
+            .actors
+            .get(actor_idx)
+            .is_some_and(|a| a.battle.floor_clip)
+}
+
 /// The clip a battle body draws under while its node's `+0x42` is raised
 /// ([`legaia_engine_battle_vm::battle_action::BattleActor::floor_clip`]),
 /// in the body's **mesh** space - the posed mesh both hosts upload, in

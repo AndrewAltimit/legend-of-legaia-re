@@ -239,6 +239,25 @@ same pixels as retail's per-edge clip, and since each draw clips in its own
 mesh space - the posed mesh for an animated actor - both brackets agree with
 retail.
 
+**A raised actor's quads are two triangles from the first corner.** The
+renderer's quad arm hands every primitive to the clip as the ring
+`(v0, v1, v3, v2)` (`a0 = 4` at `0x80027864`), and the packet call
+`FUN_80027C6C` fans whatever the clip keeps from its first corner: one `GT3`
+(or `FT3`) per triangle, each linked at its own `AVSZ3`
+(`jal 0x80027C6C` at `0x80027894`; the packet stores at `0x80027CD8` /
+`0x80027E68`). A kept quad is therefore cut along `v0 - v3`, where the
+dispatcher's leaves link a `GT4` that the GPU cuts along `v1 - v2`. A `--watch`
+on a packet of Ozma's (`0xA0`) creature finds both stores under `0x8002789C`,
+and drawn by `ot-soft`, that frame's table reproduces retail's frame to the
+pixel: `169` of the creature's quads stand as `GT3` pairs on `v0 - v3`, in
+buckets of their own, and so do all `46` kept quads of Gola Gola's (`0x8C`)
+flat quads. A raised battle body (`battle_draws::battle_actor_table_rendered`,
+the creature of a cast that raises `+0x42` and a body the defeat fade sinks)
+is re-cut that way on both hosts (`legaia_tmd::mesh::fan_quads_from_first_corner`),
+the second triangle on corners of its own so each is its own primitive to
+the per-primitive plan; cut along `v1 - v2`, every such quad mapped its texels
+over the other pair of triangles. The field's raised actors are not re-cut yet.
+
 **A raised effect part.** Move-VM op `0x10` raises `+0x42` on a part as well,
 and the far arm then replaces more than the clip. `FUN_8002735C` runs `NCLIP`
 on a quad's first three corners and drops it on a negative area

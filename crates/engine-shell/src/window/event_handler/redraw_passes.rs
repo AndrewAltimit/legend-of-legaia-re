@@ -520,6 +520,11 @@ impl PlayWindowApp {
             if let Some(plan) = plan.as_ref() {
                 plan.apply_body_blend_color(&mut mesh);
             }
+            // A raised `+0x42` draws through the table renderer, which fans
+            // each quad from its first corner.
+            if legaia_engine_world_views::battle_draws::battle_actor_table_rendered(world, ai) {
+                mesh.fan_quads_from_first_corner();
+            }
             match r.upload_color_mesh_blended(
                 &mesh.positions,
                 &mesh.colors,
@@ -589,21 +594,27 @@ impl PlayWindowApp {
                 // near-camera ghost): retail's dispatcher ORs it into every
                 // packet whatever the pose. Only a blended body needs the
                 // re-upload; an opaque one draws the resident rest mesh.
+                let fans = legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
+                    &self.session.host.world,
+                    ai,
+                );
                 if let Some(plan) = self.body_draw_plan(ai)
-                    && plan.semi_mode().is_some()
+                    && (plan.semi_mode().is_some() || fans)
                     && let Some(rest) = self.battle_rest_vmesh.get(&tmd_idx)
                 {
-                    let mut cba_tsb = rest.cba_tsb.clone();
-                    plan.apply_body_blend(&mut cba_tsb);
-                    let mut colors = rest.colors.clone();
-                    plan.apply_flat_bank_colours(&mut colors, &rest.indices);
+                    let mut mesh = rest.clone();
+                    plan.apply_body_blend(&mut mesh.cba_tsb);
+                    plan.apply_flat_bank_colours(&mut mesh.colors, &mesh.indices);
+                    if fans {
+                        mesh.fan_quads_from_first_corner();
+                    }
                     match r.upload_vram_mesh(
-                        &rest.positions,
-                        &rest.uvs,
-                        &cba_tsb,
-                        &rest.normals,
-                        &colors,
-                        &rest.indices,
+                        &mesh.positions,
+                        &mesh.uvs,
+                        &mesh.cba_tsb,
+                        &mesh.normals,
+                        &mesh.colors,
+                        &mesh.indices,
                     ) {
                         Ok(m) => posed_overrides[ai] = Some(m),
                         Err(e) => log::warn!("blended rest mesh upload: {e:#}"),
@@ -894,6 +905,15 @@ impl PlayWindowApp {
             if let Some(plan) = self.body_draw_plan(ai) {
                 plan.apply_body_blend(&mut vmesh.cba_tsb);
                 plan.apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
+            }
+            // A raised `+0x42` sends the body through the table renderer,
+            // which fans each quad from its first corner
+            // (`battle_draws::battle_actor_table_rendered`).
+            if legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
+                &self.session.host.world,
+                ai,
+            ) {
+                vmesh.fan_quads_from_first_corner();
             }
             if std::env::var_os("LEGAIA_DIAG_POSE").is_some() {
                 let (lo, hi) = vmesh.aabb();
