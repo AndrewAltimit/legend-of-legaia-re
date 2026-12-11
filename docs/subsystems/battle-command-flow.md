@@ -927,7 +927,14 @@ early), which is the port of retail returning before it reads the flow state
 while `FUN_801D9BBC` reports a box up (`ctx[+0x6B2]`). The same exit holds the
 pad while a tracked widget glide is in flight - the round prompt unfolding,
 the ring's arms sliding in - and parks one late press for the first dispatched
-pass; see [the stepper's return](battle-hud.md#the-steppers-return-holds-the-pad). A hook that takes the
+pass; see [the stepper's return](battle-hud.md#the-steppers-return-holds-the-pad). The glide stepper
+itself is not parked: `FUN_801D0748` calls `FUN_801D9BBC` at `0x801D0B2C`,
+ahead of the stepper-return exit and the hook's `ctx[+0x6B0]` exit at
+`0x801D0BDC`, so the arts entry's chips, pennants and AP plate keep gliding
+under a box. The Hyper Arts lesson's instruction, which the flow-`80` hook
+queues on the pass the chips spawn, therefore leaves them sliding in;
+`crates/engine-session/tests/spar_hyper_arts_chip_slide_disc.rs` holds them
+landing within `CHIP_SLIDE_FRAMES` with no input. A hook that takes the
 rewind exit discards the action and reopens the command menu.
 
 **No host arms it.** `World::enter_battle` consumes the disc's own one-shot

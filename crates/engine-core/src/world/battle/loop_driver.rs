@@ -484,7 +484,19 @@ impl World {
         // gating on `battle_tutorial` meant an `Ambushed!` outside the
         // sparring fight queued a box nothing ever ticked or dismissed.
         // REF: FUN_801D0748, FUN_801D9BBC
+        //
+        // The stepper itself runs ahead of every hold `FUN_801D0748` takes
+        // (`jal 0x801D9BBC` at `0x801D0B2C`; the stepper-return exit at
+        // `0x801D0BA0` and the hook's `ctx[+0x6B0]` exit at `0x801D0BDC`
+        // both come after it), so the arts entry's chips, pennants and AP
+        // plate keep gliding under a box. Parked ahead of the entry's own
+        // step, the Hyper Arts lesson's instruction (queued by the flow-`80`
+        // hook on the pass the chips spawn) left them on seat A until a
+        // press dismissed it.
         if self.tick_battle_tutorial_boxes() {
+            if let Some(session) = self.battle.arts_input.as_mut() {
+                session.step_glides();
+            }
             return None;
         }
         // The fight's open: retail's flow sits in `0x0A` / `0x0B` under the
