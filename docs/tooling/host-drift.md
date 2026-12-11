@@ -1602,6 +1602,15 @@ view-projection, take the frame's register limits (`u_gte_sat`) there as the
 window does: before, that path zeroed the word and the dance floor's near edges
 landed a row off the window's (`dance` `0.74%` mean, now `0.58%`).
 
+PSX mode's row rule (`ui_tint::set_fill_rows`: the font CLUT's inks, the class-0
+window fill a row at a time, the save screen's panel and darkening quad) is on for
+the native window's whole PSX session; the page raises it around each composition
+the window draws under it (`PsxRows`: the pause menu and its save screens, the
+Continue screen, the overlay with the shop family, the prize list and the battle
+chrome; the dialogue, the fishing HUD and the dome hub). Its differences sit under
+the pair's `32` threshold; at `--threshold 4`, `shop` reads `0.00%` against
+`0.20%` and `battle_menus` `0.10%` against `0.17%`.
+
 The page's picture is copied at its GL canvas's own size. The slot machine's PSX
 frame is `640 x 240` on both hosts, while its scene's first frame is `320 x 240`; a
 copy at the first frame's size dropped every other column the native frame then

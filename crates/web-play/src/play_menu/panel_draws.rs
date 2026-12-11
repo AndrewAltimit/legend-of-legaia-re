@@ -16,6 +16,7 @@ impl LegaiaRuntime {
     /// `sprites` sample the chrome atlas, `texts` the font atlas. `open` is
     /// `false` (and the lists empty) when no menu is up.
     pub fn play_menu_draws_json(&self, surface_w: u32, surface_h: u32) -> String {
+        let _rows = crate::play_menu::PsxRows::on(self.page_toggles.psx_render);
         let (Some(menu), Some(assets)) = (self.play_menu.as_ref(), self.menu_assets.as_ref())
         else {
             return r#"{"open":false,"sprites":[],"texts":[]}"#.to_string();
