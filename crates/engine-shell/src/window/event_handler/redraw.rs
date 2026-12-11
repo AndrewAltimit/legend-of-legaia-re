@@ -467,10 +467,9 @@ impl PlayWindowApp {
 
 impl PlayWindowApp {
     /// One sim tick of ANIMATE-cue handling through the shared kernel
-    /// (`World::drain_field_anim_cues`): the player's scripted gestures land
-    /// on the world's own clip player, each NPC re-target swaps this
-    /// window's clip player for the slot, and every player then takes the
-    /// tick's step (`step_npc_clip_players`).
+    /// (`World::run_field_npc_clips`): the player's scripted gestures land
+    /// on the world's own clip player, each NPC re-target swaps the world's
+    /// clip player for the slot, and every player then takes the tick's step.
     ///
     /// The incoming clip restarts at frame 0 and reuses the same low frame
     /// indices; the pose-cache key carries the clip
@@ -482,21 +481,10 @@ impl PlayWindowApp {
         // drains against: which placements this window uploaded a mesh for
         // is a draw fact, not one a cue may branch on.
         let special = &self.npc_bundle_special;
-        let retargets = self.session.host.world.drain_field_anim_cues(
+        let _ = self.session.host.world.run_field_npc_clips(
             self.npc_anim_bundles.0.as_ref(),
             self.npc_anim_bundles.1.as_ref(),
             |slot| special.get(&slot).copied(),
-        );
-        for r in retargets {
-            self.npc_clip_players.insert(r.slot, r.player);
-        }
-        // ...then this tick's step of every player, the session's kernel
-        // and the page's: gated per tick on the field owning the frame.
-        legaia_engine_session::session::step_npc_clip_players(
-            &self.session.host.world,
-            self.npc_clip_players
-                .iter_mut()
-                .map(|(slot, player)| (*slot, player)),
         );
     }
 

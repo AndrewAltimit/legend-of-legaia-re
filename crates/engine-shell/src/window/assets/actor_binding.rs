@@ -32,14 +32,13 @@ impl PlayWindowApp {
 
     /// Bind the entered scene's actors to the world through the step both
     /// hosts run (`scene_actors::bind_scene_actors`) and keep what the draw
-    /// half reads: the two ANM banks, the clip players and the clip targets
+    /// half reads: the two ANM banks and the clip targets
     /// the per-tick cue drain re-targets. The posed-mesh memo is keyed by
     /// slot and clip pose (`field_anim::NpcPoseKey`); the new scene reuses
     /// the slots, so it goes too.
     pub(super) fn adopt_scene_actor_binding(&mut self) {
         let b = legaia_engine_session::scene_actors::bind_scene_actors(&mut self.session.host);
         self.npc_anim_bundles = (b.scene_anm, b.locomotion_anm);
-        self.npc_clip_players = b.clip_players.into_iter().collect();
         self.npc_bundle_special = b.clip_targets.into_iter().collect();
         self.npc_pose_cache.clear();
         self.npc_pose_verify.clear();
@@ -476,7 +475,7 @@ impl PlayWindowApp {
         // A clip-less slot also keeps its rest source: an op-`0x4B`
         // morph change rebuilds its static mesh from it
         // (`take_npc_morph_rebuilds`).
-        if !self.npc_clip_players.contains_key(&(p.index as u8)) {
+        if world.npc_clip_player(p.index as u8).is_none() {
             self.npc_rest_srcs
                 .insert(p.index as u8, (tmd.clone(), raw.clone(), pose.clone()));
         }

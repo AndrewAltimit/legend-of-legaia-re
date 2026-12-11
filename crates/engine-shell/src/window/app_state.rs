@@ -583,16 +583,11 @@ pub(super) struct PlayWindowApp {
     /// falling back to the record's spawn tile. Built at scene load in
     /// `upload_assets`.
     pub(super) field_npc_draws: Vec<FieldNpcDraw>,
-    /// Per-NPC looping ANM clip players (the scene-bundle record named by the
-    /// placement's anim byte), keyed by placement slot - drives live clip
-    /// playback for the placed NPCs (idle sway / walk cycles). Rebuilt with
-    /// `field_npc_draws`; `npc_anim_srcs` holds every drawn NPC's TMD + raw
-    /// bytes (cut to its spawn clip's bone count when it spawned with one)
-    /// for the per-frame posed re-upload (the same rebuild path the player's
-    /// idle/walk pair uses) - a slot with no spawn clip takes its first one
-    /// from an ANIMATE cue.
-    pub(super) npc_clip_players:
-        std::collections::HashMap<u8, legaia_engine_field::field_anim::FieldClipPlayer>,
+    /// Every drawn NPC's TMD + raw bytes (cut to its spawn clip's bone count
+    /// when it spawned with one), keyed by placement slot, for the per-frame
+    /// posed re-upload at the world's clip player
+    /// (`World::npc_clip_players`) - a slot with no spawn clip takes its
+    /// first one from an ANIMATE cue.
     pub(super) npc_anim_srcs: std::collections::HashMap<u8, (legaia_tmd::Tmd, Vec<u8>)>,
     /// The mesh source + rest pose of every NPC **without** a clip player,
     /// kept so an op-`0x4B` VDF morph on it (`World::npc_morphed_tmd`) can
@@ -626,8 +621,8 @@ pub(super) struct PlayWindowApp {
     /// visit to a frame skins + uploads it, every later visit reuses the GPU
     /// buffers. Bounded by `NPCs × clip length` (tens of small meshes).
     ///
-    /// Invalidated wholesale when `upload_assets` rebuilds `npc_clip_players`
-    /// (scene change), and per-slot when a channel clip cue (`A2` ExecMove / `4C 51` run) swaps
+    /// Invalidated wholesale when the scene binding rebinds the world's clip
+    /// players (scene change), and per-slot when a channel clip cue (`A2` ExecMove / `4C 51` run) swaps
     /// that slot's clip - a new clip reuses the same low frame indices, so its
     /// entries must not alias the outgoing clip's.
     pub(super) npc_pose_cache: NpcPoseCache,

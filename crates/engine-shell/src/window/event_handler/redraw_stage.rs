@@ -545,7 +545,7 @@ impl PlayWindowApp {
             let Some((tmd, raw)) = self.npc_anim_srcs.get(&d.slot) else {
                 continue;
             };
-            let bones: Vec<([i16; 3], [i16; 3])> = match self.npc_clip_players.get(&d.slot) {
+            let bones: Vec<([i16; 3], [i16; 3])> = match w.npc_clip_player(d.slot) {
                 Some(player) => player.current_pose().bone_outputs,
                 None => self
                     .npc_rest_srcs
@@ -993,12 +993,12 @@ impl PlayWindowApp {
             .renderer
             .as_ref()
             .expect("render gate: renderer present");
-        // Field-NPC clip playback: advance each placed NPC's looping ANM
-        // clip and draw its posed mesh halves.
+        // Field-NPC clip playback: draw each placed NPC's posed mesh halves
+        // at the world's clip player.
         //
         // The playhead advances in SIM-TICK time, not render-frame time:
-        // the session's `step_npc_clip_players` steps it once per tick of
-        // the field's tail (from `drain_anim_cues`), under the world's
+        // `World::run_field_npc_clips` steps it once per tick of the
+        // field's tail (from `drain_anim_cues`), under the world's
         // per-tick gate, and a redraw shows wherever the last tick left it.
         // A pure-refresh redraw (no tick ran) therefore shows the same
         // frame again, so a 144 Hz display holds each frame for the same
@@ -1024,6 +1024,12 @@ impl PlayWindowApp {
             // (The `A2` / `4C 51` cue drain that re-targets these
             // players runs per sim tick in the loop above -
             // `Self::drain_anim_cues`.)
+            // A slot the world drives poses off its own cursor (the actor's
+            // `+0x62` word holds a chest lid shut / open). The tick's step
+            // already did this; repeated here it is a no-op, and it covers a
+            // cursor seated with no tick behind it (a scene rebuild, a
+            // capture seed).
+            self.session.host.world.sync_npc_clip_players();
             // PSX mode places each posed body's vertices where the GTE's
             // integer pipeline puts them, through this frame's camera.
             let exact = self.exact_actor_place(r, false);
@@ -1041,16 +1047,10 @@ impl PlayWindowApp {
             let exact_place = &mut self.npc_exact_place;
             let scratch = self.exact_scratch.get_mut();
             scratch.placed.clear();
-            for (slot, player) in self.npc_clip_players.iter_mut() {
+            for (slot, player) in world.npc_clip_players() {
                 let Some((tmd, raw)) = srcs.get(slot) else {
                     continue;
                 };
-                // A slot the world drives poses off its own cursor (the
-                // actor's `+0x62` word holds a chest lid shut / open). The
-                // tick's step already did this; repeated here it is a
-                // no-op, and it covers a cursor seated with no tick behind
-                // it (a scene rebuild, a capture seed).
-                world.sync_npc_clip(*slot, player);
                 // `pose_key()` is the pose this redraw shows (`frame * 16`
                 // plus the sub-frame a blend-gated clip poses in between);
                 // take it as the cache key and read its pose without moving
@@ -1224,7 +1224,7 @@ impl PlayWindowApp {
             // script turns through many look angles keys a mesh per angle).
             // A rebuild costs a re-skin of the poses this redraw shows, once.
             if cache.len() > NPC_POSE_CACHE_CAP {
-                let players = &self.npc_clip_players;
+                let players = self.session.host.world.npc_clip_players();
                 let live = |k: &legaia_engine_field::field_anim::NpcPoseKey| {
                     players.get(&k.slot).is_some_and(|p| p.clip_id() == k.clip)
                 };

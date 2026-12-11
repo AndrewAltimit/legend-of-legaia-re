@@ -16,7 +16,7 @@ use legaia_actor_formats::player_anm::PlayerAnmBundle;
 use legaia_engine_scene_host::scene_host::SceneHost;
 use std::collections::HashMap;
 
-use crate::play::{NpcClip, NpcRender};
+use crate::play::NpcRender;
 
 /// One bone's `(translation, rotation)` output.
 type PoseBone = ([i16; 3], [i16; 3]);
@@ -53,8 +53,6 @@ pub struct ActorBanks<'a> {
 pub struct FieldActors {
     /// The placement catalog with its resolved meshes.
     pub(crate) npcs: Option<NpcRender>,
-    /// One live clip player per catalogued slot that has a clip.
-    pub(crate) clips: HashMap<u8, NpcClip>,
     /// Per-slot generation of the op-`0x4B` VDF morph, bumped whenever the
     /// world's staged deltas for the slot move.
     pub(crate) morph_gen: HashMap<u8, u32>,
@@ -89,7 +87,6 @@ impl FieldActors {
     /// Drop the layer (a scene swap).
     pub fn clear(&mut self) {
         self.npcs = None;
-        self.clips.clear();
         self.bound_model = None;
     }
 
@@ -108,14 +105,11 @@ impl FieldActors {
             }
             Err(e) => crate::console_log(&format!("field actors: {e}")),
         }
-        for (slot, player) in b.clip_players {
-            self.clips.insert(slot, NpcClip { player });
-        }
     }
 
     /// Build the scene's catalog against `host`'s resources and bind one clip
-    /// player per placement that names a clip - the native window's
-    /// `npc_clip_players` rebuild. The live clip id (actor `+0x5C` after the
+    /// player per placement that names a clip into the world's set
+    /// (`World::set_npc_clip_players`). The live clip id (actor `+0x5C` after the
     /// spawn prologue) wins over the header byte, as in the native window: a
     /// save crystal ships header anim 0 and its prologue sets the savepoint
     /// clip. The playhead is the world's (`World::bind_npc_clip_cursor`): the
@@ -148,6 +142,7 @@ impl FieldActors {
         let Some(n) = self.npcs.as_ref() else {
             return;
         };
+        let mut players = std::collections::BTreeMap::new();
         for e in &n.pack.entries {
             let slot = e.placement.index as u8;
             let bundle = Self::clip_bank(host, banks, slot, e.special);
@@ -160,18 +155,18 @@ impl FieldActors {
             {
                 host.world
                     .bind_npc_clip_cursor(slot, e.placement.anim_id, &player);
-                self.clips.insert(slot, NpcClip { player });
+                players.insert(slot, player);
             }
         }
+        host.world.set_npc_clip_players(players);
     }
 
     /// One sim tick of clip playback: drain this tick's `A2` / `4C 51` clip
-    /// cues through the shared frame-tail kernel
-    /// (`World::drain_field_anim_cues`), re-target the cued slots' players,
-    /// note op-`0x4B` morph moves, then advance every player by one tick off
-    /// the world's cursor (or free-run one the world does not drive). The
-    /// render side reads clip state without moving the playhead, so clip
-    /// cadence is the 60 Hz sim clock, not the display refresh.
+    /// cues, re-target the cued slots' players and step every player once,
+    /// through the world's kernel (`World::run_field_npc_clips`, the one the
+    /// native window runs), then note op-`0x4B` morph moves. The render side
+    /// reads clip state without moving the playhead, so clip cadence is the
+    /// 60 Hz sim clock, not the display refresh.
     pub fn drive(&mut self, host: &mut SceneHost, banks: ActorBanks<'_>) {
         // Every catalogued placement is a clip target, not only the ones that
         // spawned with a clip: a placement whose live anim id was still `0`
@@ -187,32 +182,15 @@ impl FieldActors {
                     .collect()
             })
             .unwrap_or_default();
-        let retargets =
-            host.world
-                .drain_field_anim_cues(banks.scene_anm, banks.locomotion_anm, |slot| {
-                    spawn_party.get(&slot).copied()
-                });
-        for r in retargets {
-            match self.clips.get_mut(&r.slot) {
-                Some(clip) => clip.player = r.player,
-                None => {
-                    self.clips.insert(r.slot, NpcClip { player: r.player });
-                }
-            }
-        }
+        let _ = host
+            .world
+            .run_field_npc_clips(banks.scene_anm, banks.locomotion_anm, |slot| {
+                spawn_party.get(&slot).copied()
+            });
         for slot in host.world.take_npc_morph_dirty() {
             let g = self.morph_gen.entry(slot).or_insert(0);
             *g = g.wrapping_add(1);
         }
-        // The playheads run only while the field owns the frame - the
-        // session's step, the one the native window runs from its own
-        // clip-cue step.
-        legaia_engine_session::session::step_npc_clip_players(
-            &host.world,
-            self.clips
-                .iter_mut()
-                .map(|(slot, clip)| (*slot, &mut clip.player)),
-        );
     }
 
     /// The bank NPC `slot`'s clip ids name: the locomotion bundle when the
@@ -308,8 +286,8 @@ impl FieldActors {
         e: &legaia_engine_scene::npc_catalog::NpcEntry,
     ) -> Option<usize> {
         let slot = e.placement.index as u8;
-        match self.clips.get(&slot) {
-            Some(c) => Some(c.player.bone_count()).filter(|&b| b > 0),
+        match host.world.npc_clip_player(slot) {
+            Some(p) => Some(p.bone_count()).filter(|&b| b > 0),
             None => Self::clip_bone_count(host, banks, slot, e.placement.anim_id, e.special),
         }
     }
@@ -660,8 +638,8 @@ impl FieldActors {
         let mut out = Vec::with_capacity(n.pack.entries.len() * Self::CLIP_STATE_STRIDE);
         for e in &n.pack.entries {
             let slot = e.placement.index as u8;
-            match self.clips.get(&slot) {
-                Some(c) => {
+            match host.and_then(|h| h.world.npc_clip_player(slot)) {
+                Some(player) => {
                     // The native window's pose-cache key
                     // (`field_anim::npc_pose_key`): the pose at the drawn
                     // clip cursor under the smooth field actors
@@ -670,7 +648,7 @@ impl FieldActors {
                     let drawn = host.and_then(|h| h.world.field_npc_drawn_clip_cursor(slot));
                     let key = legaia_engine_field::field_anim::npc_pose_key(
                         slot,
-                        &c.player,
+                        player,
                         drawn,
                         look_of(host, slot).as_ref(),
                     );
@@ -717,10 +695,10 @@ impl FieldActors {
     ) -> Option<Vec<([i16; 3], [i16; 3])>> {
         let e = self.entry(i)?;
         let slot = e.placement.index as u8;
-        let c = self.clips.get(&slot)?;
+        let player = host?.world.npc_clip_player(slot)?;
         let mut pose = host
             .and_then(|h| h.world.field_npc_drawn_clip_cursor(slot))
-            .map_or_else(|| c.player.current_pose(), |d| c.player.drawn_pose(d));
+            .map_or_else(|| player.current_pose(), |d| player.drawn_pose(d));
         // The script's look rotation on one object (`4C 45`), the kernel the
         // native window folds into the same pose.
         if let Some(l) = look_of(host, slot) {

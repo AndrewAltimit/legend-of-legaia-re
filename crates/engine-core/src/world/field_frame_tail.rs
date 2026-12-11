@@ -23,7 +23,9 @@
 //!   spawned later started that many ticks in.
 //!
 //! The kernels below are what a host calls; what stays host-side is only what
-//! the host owns (GPU uploads, the NPC clip players it draws from).
+//! the host owns (GPU uploads, its posed-mesh memo). The NPC clip players are
+//! the world's ([`World::run_field_npc_clips`]): both hosts draw from them and
+//! the frame-cost model poses by them, headless or not.
 
 use legaia_actor_formats::player_anm::PlayerAnmBundle;
 
@@ -36,9 +38,9 @@ use legaia_engine_scene::field_env::{ANIM_CLAMP, PropAnim};
 /// per-part wait-timer drain `0x0400` both hosts already passed by hand.
 pub const EFFECT_SCENE_GRAPH_STEP: u16 = 0x0400;
 
-/// One NPC whose clip an op-`0x4B` ANIMATE cue re-targeted this tick. The host
-/// owns the clip players (it draws from them), so the kernel hands back the
-/// resolved player and the host swaps it in.
+/// One NPC whose clip an op-`0x4B` ANIMATE cue re-targeted this tick: the
+/// resolved player, which [`World::run_field_npc_clips`] swaps into the
+/// world's set.
 pub struct NpcClipRetarget {
     /// The placement slot the cue names.
     pub slot: u8,
@@ -56,8 +58,9 @@ pub struct WorldFrameTail {
     pub move_fx_cue: Option<u8>,
     /// The battle effect-script spawns routed this tick, for a host's log.
     pub routed_effect_spawns: Vec<super::RoutedEffectSpawn>,
-    /// The NPC clip re-targets this tick's ANIMATE cues resolved.
-    pub npc_retargets: Vec<NpcClipRetarget>,
+    /// The slots whose clip this tick's ANIMATE cues re-targeted (the world
+    /// already swapped and stepped their players).
+    pub npc_retargets: Vec<u8>,
 }
 
 impl World {
@@ -93,7 +96,7 @@ impl World {
         }
         self.tick_effect_scene_graphs();
         let routed_effect_spawns = self.route_battle_effect_spawns();
-        let npc_retargets = self.drain_field_anim_cues(scene_bundle, locomotion_bundle, npc_bundle);
+        let npc_retargets = self.run_field_npc_clips(scene_bundle, locomotion_bundle, npc_bundle);
         WorldFrameTail {
             move_fx_cue,
             routed_effect_spawns,
@@ -150,10 +153,7 @@ impl World {
         moved | copied | ambient | clut | seeded | materials | duel
     }
 
-    /// Whether a host advances its field-NPC clip players this tick.
-    ///
-    /// The clip players are host-side (each host keys its own pose cache or
-    /// JSON on them), but *when* they run is a world decision: only while the
+    /// Whether the field-NPC clip players advance this tick: only while the
     /// field owns the frame. Field actors are not ticked under a battle, a
     /// minigame or a movie - the field overlay that steps them is not the one
     /// running - so an NPC walks back into the field on the clip frame it
@@ -770,9 +770,100 @@ impl World {
         Some(self.npcs.clip_cursors.get(&slot).copied())
     }
 
+    /// The world's NPC clip players, by placement slot
+    /// (`FieldNpcState::clip_players`).
+    pub fn npc_clip_players(&self) -> &std::collections::BTreeMap<u8, FieldClipPlayer> {
+        &self.npcs.clip_players
+    }
+
+    /// NPC `slot`'s clip player, if it has one.
+    pub fn npc_clip_player(&self, slot: u8) -> Option<&FieldClipPlayer> {
+        self.npcs.clip_players.get(&slot)
+    }
+
+    /// Replace the NPC clip players with a freshly bound scene's (one per
+    /// placement whose clip names a record; each slot's cursor is bound by
+    /// [`Self::bind_npc_clip_cursor`] beside it).
+    pub fn set_npc_clip_players(
+        &mut self,
+        players: std::collections::BTreeMap<u8, FieldClipPlayer>,
+    ) {
+        self.npcs.clip_players = players;
+    }
+
+    /// One sim tick of the NPC clips: drain the ANIMATE cues
+    /// ([`Self::drain_field_anim_cues`]), swap each re-targeted slot's player
+    /// into the world's set, then step every player once
+    /// ([`Self::step_npc_clip_players`]). Both play hosts call it from their
+    /// clip-cue step, after the tick's `A2` / `4C 51` re-targets, and the
+    /// headless frame tail runs it, so the players a host draws and the ones
+    /// a headless film prices are one set on one clock. Returns the slots
+    /// re-targeted, in slot order.
+    pub fn run_field_npc_clips(
+        &mut self,
+        scene_bundle: Option<&PlayerAnmBundle>,
+        locomotion_bundle: Option<&PlayerAnmBundle>,
+        npc_bundle: impl Fn(u8) -> Option<bool>,
+    ) -> Vec<u8> {
+        let retargets = self.drain_field_anim_cues(scene_bundle, locomotion_bundle, npc_bundle);
+        let slots = retargets.iter().map(|r| r.slot).collect();
+        for r in retargets {
+            self.npcs.clip_players.insert(r.slot, r.player);
+        }
+        self.step_npc_clip_players();
+        slots
+    }
+
+    /// One sim tick of the world's NPC clip players
+    /// ([`Self::step_clip_players`] over [`Self::npc_clip_players`]).
+    pub fn step_npc_clip_players(&mut self) -> bool {
+        let mut players = std::mem::take(&mut self.npcs.clip_players);
+        let ran = self.step_clip_players(players.iter_mut().map(|(s, p)| (*s, p)));
+        self.npcs.clip_players = players;
+        ran
+    }
+
+    /// One sim tick of a set of field-NPC clip players: while the field owns
+    /// the frame ([`Self::field_npc_clips_advance`]), a slot the world drives
+    /// is posed off the world's cursor ([`Self::sync_npc_clip`], the actor's
+    /// `+0x62` word as [`Self::tick_npc_clips`] left it this tick) and any
+    /// other slot free-runs one frame. Returns whether the players ran.
+    ///
+    /// The gate is asked **per tick**, as retail's per-actor anim tick is
+    /// reached per field frame: a display frame that drains several ticks
+    /// across a mode edge (the tick that enters a battle, the one that
+    /// returns from it) advances the clips for exactly the ticks the field
+    /// owned.
+    // REF: FUN_800204F8 (advance half; the world-driven cursor is `World::tick_npc_clips`)
+    pub fn step_clip_players<'a>(
+        &self,
+        players: impl IntoIterator<Item = (u8, &'a mut FieldClipPlayer)>,
+    ) -> bool {
+        if !self.field_npc_clips_advance() {
+            return false;
+        }
+        for (slot, player) in players {
+            if !self.sync_npc_clip(slot, player) {
+                player.advance(1);
+            }
+        }
+        true
+    }
+
+    /// Pose every NPC clip player whose slot the world drives off the world's
+    /// cursor, without stepping any: a redraw's re-read, which covers a
+    /// cursor seated with no tick behind it (a scene rebuild, a capture
+    /// seed). After a tick's [`Self::run_field_npc_clips`] it is a no-op.
+    pub fn sync_npc_clip_players(&mut self) {
+        let mut players = std::mem::take(&mut self.npcs.clip_players);
+        for (slot, player) in players.iter_mut() {
+            self.sync_npc_clip(*slot, player);
+        }
+        self.npcs.clip_players = players;
+    }
+
     /// Pose `player` from NPC `slot`'s world-owned cursor. `false` when the
-    /// world has no cursor for the slot - the host then free-runs the player
-    /// itself.
+    /// world has no cursor for the slot - the player then free-runs.
     pub fn sync_npc_clip(&self, slot: u8, player: &mut FieldClipPlayer) -> bool {
         let Some(c) = self.npcs.clip_cursors.get(&slot) else {
             return false;

@@ -71,7 +71,7 @@ fn teien_berserker_binds_its_seat_clip() {
         entry.placement.anim_id, 42,
         "the pre-fight seat's 4C 51 names clip 42 (the tree-eating loop)"
     );
-    assert!(binding.clip_players.contains_key(&BERSERKER));
+    assert!(session.host.world.npc_clip_player(BERSERKER).is_some());
     let cursor = session.host.world.npcs.clip_cursors[&BERSERKER];
     assert_eq!(cursor.anim_id, 42);
 }

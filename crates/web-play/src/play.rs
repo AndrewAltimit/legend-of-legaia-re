@@ -145,19 +145,6 @@ pub(crate) struct NpcRender {
     pub pack: crate::field_npc::FieldNpcPack,
 }
 
-/// Live clip playback for one placed NPC - the browser twin of the native
-/// play-window's `npc_clip_players` map: a [`FieldClipPlayer`] per placement
-/// slot, advanced in **sim-tick** time (one [`LegaiaRuntime::tick_frame`] =
-/// one 60 Hz tick) so the clip plays at the retail cadence regardless of the
-/// display refresh rate, and re-targeted by channel clip cues (`A2` ExecMove, `4C 51`)
-/// (drained from `World::npcs.anim_cues`) so scripted actors perform
-/// their beats instead of looping the placement clip.
-///
-/// [`FieldClipPlayer`]: legaia_engine_field::field_anim::FieldClipPlayer
-pub(crate) struct NpcClip {
-    pub player: legaia_engine_field::field_anim::FieldClipPlayer,
-}
-
 /// Compose `Rz . Ry . Rx . v + T` for every vertex, keyed by its bone
 /// (`object_ids`). A vertex whose bone the pose doesn't cover keeps its
 /// object-local position - a single-object model needs no pose at all, since

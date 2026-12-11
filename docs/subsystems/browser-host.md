@@ -101,11 +101,12 @@ pinned by the disc-gated parity test `crates/web-play/tests/play_parity.rs`:
   into the town (story-placed NPCs appear from frame one), and any slot whose
   **live** position is the off-map hide box (`field_offmap_hide_xz`) is
   skipped at draw time (story-parked actors never render);
-- NPC clip playback runs in **sim-tick time**: `LegaiaRuntime` hosts one
-  `FieldClipPlayer` per placed slot (the native `npc_clip_players` twin),
-  advances it once per `tick_frame` (60 Hz ticks, 2 per clip frame - the
-  retail cadence), re-targets it on channel op-`0x4B` ANIMATE cues, and
-  serves the current frame (`play_npc_clip_states` / `play_npc_live_bones`)
+- NPC clip playback runs in **sim-tick time**: the world holds one
+  `FieldClipPlayer` per placed slot (`World::npc_clip_players`, the set the
+  native window draws from too), and `FieldActors::drive` steps it once per
+  `tick_frame` (60 Hz ticks, 2 per clip frame - the retail cadence) through
+  `World::run_field_npc_clips`, which re-targets it on channel op-`0x4B`
+  ANIMATE cues; the page serves the current frame (`play_npc_clip_states` / `play_npc_live_bones`)
   without moving the playhead - so clip cadence is refresh-rate-independent
   and scripted actors perform their cued beats. Each actor's clip state carries
   the native pose-cache key's fields (`field_anim::NpcPoseKey`: pose, clip,
