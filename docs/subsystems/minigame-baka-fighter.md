@@ -431,12 +431,14 @@ stateDiagram-v2
 | RoundOver | same | finisher latch `+0x2C` or both HPs at zero; the hold timer runs to `0xB5`, result banners rise |
 | Paused | cabinet `0xBF`, phase unchanged | pause menu; the round SM's body is off because the state is not `0x64` |
 
+The head runs before any of that. Phase `0` raises the SM's own retire bit (actor `+0x10 |= 8`, `0x801D3490..0x801D34A0`) and phase `1` returns at once; any other phase runs the rumble prologue (step 1 below) and only then tests the cabinet state for `0x64` (`0x801D352C..0x801D3534`). So the levels keep running down under the pause menu, which leaves the phase at `2`. Off the duel state the combat tick `FUN_801D3F44` likewise runs only the clip selector `FUN_800204F8` (`0x801D4088..0x801D40BC`): a clip held on its last frame stays held through the pause, with no idle reset. Port: `baka_fighter::round_sm_head`, `FighterMotion::step_selector`.
+
 Per frame, while active, the body:
 
 1. Decays the two rumble levels `DAT_801DBEA0` / `DAT_801DBEA4` by `frame step << 4`, clamped at 0. The damage arms store `200` in them (`0` in the first when the opponent took the hit), and the cabinet's frame copies them to the [motor words](audio.md#not-ssapi-the-0x801ce628-cluster-is-libpad) `_DAT_8007B92C` / `_DAT_8007B930` unless the Events vibration row is off (`0x801CF3CC..0x801CF3F4`). Nothing else reads them: they pace no attack.
 2. Records who is on the left (smaller world X at actor `+0x14`) into the facing flags `DAT_801DC08C` and `DAT_801DBFE4`.
 3. Calls `FUN_801D3A14` to resolve the current exchange.
-4. On a decided exchange whose strike has landed: spawns the impact pair (`FUN_801D4DF8`), applies damage (`FUN_801D3B18`), rolls a critical (`FUN_801D6660`), and resets per-fighter exchange state. A draw does both sides. Round wins are counted in the per-fighter records (`&DAT_801DBFF0[...]`), and the round index `DAT_801DBF20` advances.
+4. On a decided exchange whose strike has landed: spawns the impact pair (`FUN_801D4DF8`), applies damage (`FUN_801D3B18`), rolls a critical (`FUN_801D6660`), and resets per-fighter exchange state. A draw does both sides. Round wins are counted in the per-fighter records (`&DAT_801DBFF0[...]`), and the round index `DAT_801DBF20` advances. A double KO's hold keeps resolving - neither seat is down, so both commit and strike on - but an exchange won there credits no round: the round stays the draw it was.
 5. Drives the round-end banners through the sub-state `DAT_801DBF84` ([Round-result banners](#the-round-result-banners)).
 
 `FUN_8003D53C`, called along these paths, is the XA / CD streaming player (`xa_play_warning_1` / `xa_play_err_2`), not a cue queuer: it plays the announcer lines.

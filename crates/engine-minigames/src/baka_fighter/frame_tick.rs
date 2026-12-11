@@ -344,11 +344,18 @@ impl BakaFight {
         if !std::mem::take(&mut self.clips_stepped)
             && let Some(st) = self.strike.as_ref()
         {
+            // Off the duel state the combat tick runs only the clip
+            // selector, so no idle reset (`0x801D4098..0x801D40BC`).
+            let duel = self.cabinet.state() == crate::baka_cabinet::ST_DUEL;
             for (m, t) in self.motion.iter_mut().zip(st.iter()) {
                 let r = m
                     .record
                     .min(legaia_minigame_formats::baka_opponents::ACTIONS_PER_FIGHTER - 1);
-                m.step(t.speed[r], self.rate_divisor, t.clips[r], frame_step);
+                if duel {
+                    m.step(t.speed[r], self.rate_divisor, t.clips[r], frame_step);
+                } else {
+                    m.step_selector(t.speed[r], self.rate_divisor, t.clips[r], frame_step);
+                }
             }
         }
         self.ease_push(frame_step);
@@ -485,8 +492,11 @@ impl BakaFight {
         }
         if crate::baka_cabinet::fight_on_hold(self.cabinet.state()) {
             // The pool walk goes on (`FUN_8002519C`), so the impact parts run
-            // out; the round SM and the combat tick's rules do not.
+            // out; the combat tick's rules do not, and the round SM gets no
+            // further than its head - which still runs the rumble levels out,
+            // the pause leaving the match phase at `2`.
             self.tick_pool_actors(frame_step);
+            self.round_sm_prologue(frame_step);
             return;
         }
         if !matches!(self.phase, MatchPhase::Fighting) {
@@ -499,7 +509,7 @@ impl BakaFight {
             MatchPhase::MatchOver(_) => {
                 // The round SM's prologue runs the rumble levels out ahead of
                 // its duel-state gate, until the match phase is torn down.
-                self.decay_rumble(frame_step);
+                self.round_sm_prologue(frame_step);
                 // The match is decided: the tally screen runs (FUN_801d239c).
                 if let Some(t) = self.tally.as_mut() {
                     t.tick(frame_step, face_button);
@@ -533,12 +543,12 @@ impl BakaFight {
                         if self.f[0].hp == 0 && self.f[1].hp == 0 {
                             self.round_sm(frame_step);
                         } else {
-                            self.decay_rumble(frame_step);
+                            self.round_sm_prologue(frame_step);
                         }
                         self.combat_tick(1, frame_step);
                         self.clips_stepped = true;
                     } else {
-                        self.decay_rumble(frame_step);
+                        self.round_sm_prologue(frame_step);
                     }
                     return;
                 }

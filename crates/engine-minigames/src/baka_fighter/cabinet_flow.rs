@@ -40,6 +40,7 @@ impl BakaFight {
         self.afterimage_frames.clear();
         self.settle_timer = 0;
         self.phase = MatchPhase::Fighting;
+        self.round_sm_retired = false;
         self.last_exchange = None;
         self.tally = None;
         self.score_rows = [0; 3];

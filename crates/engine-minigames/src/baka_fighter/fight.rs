@@ -221,6 +221,9 @@ pub struct BakaFight {
     /// store and the round SM decays, which the cabinet hands to the rumble
     /// words every frame (`0x801CF3E8..0x801CF3F4`).
     pub(super) rumble: [i32; 2],
+    /// The round SM retired itself on a teardown phase
+    /// ([`super::RoundSmHead::Retire`]); the next match spawns a new one.
+    pub(super) round_sm_retired: bool,
     /// `DAT_801DBEC0`: what the damage kernel's push has left for the
     /// camera focus to follow (`0x801D1FEC..0x801D2070`).
     pub(super) push_ease: i32,
@@ -340,6 +343,7 @@ impl BakaFight {
             pause_gate: true,
             pad_attack: [None; 2],
             rumble: [0; 2],
+            round_sm_retired: false,
             push_ease: 0,
             push_x: 0,
             clip_rate: [0; 2],

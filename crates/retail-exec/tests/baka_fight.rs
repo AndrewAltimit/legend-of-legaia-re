@@ -231,7 +231,8 @@ fn whole_rounds_play_out_as_retail_plays_them() {
     // down (perfect, win, draw, lose).
     let mut results = [0u32; 4];
     let mut clocked = 0u32;
-    for scenario in 0..1500 {
+    let (mut pauses, mut paused_frames, mut paused_rumble) = (0u32, 0u32, 0u32);
+    for scenario in 0..1700 {
         let player = rng.below(3) as usize;
         let opponent = 3 + rng.below(bo::OPPONENT_COUNT as u32 - 3) as usize;
         let seed = rng.next();
@@ -255,7 +256,9 @@ fn whole_rounds_play_out_as_retail_plays_them() {
 
         let mut f = BakaFight::from_tables(&opponents, &actions, player, opponent, seed)
             .expect("fight")
-            .with_roster_clip_headers(clips.clone());
+            .with_roster_clip_headers(clips.clone())
+            // The pause menu's text, which the duel's menu edge waits on.
+            .with_overlay_text(&overlay);
 
         let mut last_hits = [0, 0];
         let mut was_raised = false;
@@ -267,8 +270,33 @@ fn whole_rounds_play_out_as_retail_plays_them() {
                 .unwrap()
         };
         let mut after = 0;
+        // A third of the scenarios open the pause menu once, on the first
+        // frame from `pause_at` the duel allows it, and close it again
+        // `pause_len` frames later: the round SM's head runs through it.
+        // HARNESS: from frame 1, once a combat tick body has stored the clip
+        // rate `+0x6A` the selector reads (the harness seats it zeroed).
+        let pause_at = (rng.below(3) == 0).then(|| 1 + rng.below(300));
+        let pause_len = 1 + rng.below(40);
+        let mut paused_for: Option<u32> = None;
         for frame in 0..2500 {
-            let edge: u16 = if rng.below(density) == 0 {
+            let menu = legaia_engine_minigames::baka_cabinet::ST_PAUSE_3;
+            let edge: u16 = if f.cabinet().state() == menu {
+                let n = paused_for.get_or_insert(0);
+                *n += 1;
+                if *n > pause_len {
+                    // The cancel mask's non-attack bit (`CABINET_CANCEL` is
+                    // `0x21`, and `0x20` is an attack on the duel's edge).
+                    0x01
+                } else {
+                    0
+                }
+            } else if paused_for.is_none()
+                && pause_at.is_some_and(|p| frame >= p)
+                && f.pause_ready()
+            {
+                pauses += 1;
+                legaia_engine_minigames::baka_cabinet::CABINET_DUEL_MENU
+            } else if rng.below(density) == 0 {
                 [0x80, 0x20, 0x40][rng.below(3) as usize]
             } else {
                 0
@@ -286,6 +314,10 @@ fn whole_rounds_play_out_as_retail_plays_them() {
             // frame.
             cpu.mem.wr32(FRAMES, f.cabinet().frame_counter() as u32);
             cpu.mem.wr32(CABINET_STATE, f.cabinet().state());
+            cpu.mem.wr32(0x801D_BF78, f.cabinet().match_phase() as u32);
+            paused_frames += u32::from(f.cabinet().state() == menu);
+            paused_rumble +=
+                u32::from(f.cabinet().state() == menu && cpu.mem.rd32(RUMBLE[1]) as i32 > 0);
             cpu.mem.wr32(PAD_EDGE, u32::from(edge));
             banners.borrow_mut().clear();
             let clock_before = cpu.mem.rd32(ROUND_TIMER) as i32;
@@ -297,7 +329,9 @@ fn whole_rounds_play_out_as_retail_plays_them() {
             }
             let retail = retail_row(&mut cpu, state.get());
             let at = format!(
-                "scenario {scenario} player {player} opponent {opponent} density {density} frame {frame} edge {edge:#x}"
+                "scenario {scenario} player {player} opponent {opponent} density {density} frame {frame} edge {edge:#x} paused {paused_for:?} cabinet {:#x} phase {:?}",
+                f.cabinet().state(),
+                f.phase()
             );
             assert_eq!(retail, port, "{at}");
             // The result banners: the sub-state `DAT_801DBF84` against the
@@ -366,9 +400,15 @@ fn whole_rounds_play_out_as_retail_plays_them() {
         "results raised {results:?}"
     );
     assert!(clocked > 1000, "round clock frames {clocked}");
+    // The pause menu opened and held, some of it over a hit's rumble.
+    assert!(
+        pauses > 200 && paused_frames > 2000,
+        "{pauses} pauses, {paused_frames} frames"
+    );
+    assert!(paused_rumble > 0, "no pause ran a rumble level down");
     assert!(ko_draws > 2000, "double KO frames {ko_draws}");
     eprintln!(
-        "rounds {rounds} finishers {finishers} chains {chains} crits {crits} double KO frames {ko_draws}"
+        "rounds {rounds} finishers {finishers} chains {chains} crits {crits} double KO frames {ko_draws} pauses {pauses} ({paused_frames} frames, {paused_rumble} with rumble)"
     );
 }
 
@@ -408,4 +448,79 @@ fn a_round_win_scores_as_retail_scores() {
             );
         }
     }
+}
+
+/// The round SM's head (`0x801D3468..0x801D3534`) against
+/// `baka_fighter::round_sm_head`: the match phase `DAT_801DBF78` at `0`
+/// (teardown: the SM raises its own retire bit `+0x10 |= 8`), at `1`
+/// (paused: nothing), and at any other value the rumble prologue, then the
+/// duel-state gate on a cabinet state other than `0x64` - the pause menu
+/// `0xBF`, the round setup and banners, the result screens. Each case starts
+/// from random rumble levels (negative ones included, which the prologue
+/// floors), a random frame step and random actor flags.
+#[test]
+fn the_round_sms_head_gates_as_retail_does() {
+    use legaia_engine_minigames::baka_fighter::{RoundSmHead, round_sm_head};
+    differential!(prot(976, ROUND_SM));
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &d.read_entry(976).expect("PROT 0976"));
+    // Nothing past the gate may run: a call out of the head is a failure.
+    cpu.stub_outside = Some((OVERLAY_BASE, 0x8020_0000));
+    let clean = cpu.mem.clone();
+    let mut rng = Rng(0x4845_4144);
+    let mut seen = [0u32; 3];
+    for case in 0..20_000 {
+        cpu.mem = clean.clone();
+        let phase = match rng.below(5) {
+            0 => 0,
+            1 => 1,
+            2 => 2,
+            3 => rng.next() as i32,
+            _ => -(rng.below(4) as i32) - 1,
+        };
+        let cabinet = match rng.below(4) {
+            0 => 0xBF,
+            1 => 0x32 + rng.below(7),
+            2 => 0x64,
+            _ => rng.below(0x200),
+        };
+        let step = 1 + rng.below(4) as i32;
+        let flags = rng.next() & !8;
+        let start = [0, 1].map(|_| rng.below(600) as i32 - 200);
+        let mut want = start;
+        let port = round_sm_head(phase, cabinet, &mut want, step);
+        if port == RoundSmHead::Body {
+            // The body is the whole-rounds walk's.
+            continue;
+        }
+        for (a, v) in RUMBLE.iter().zip(start) {
+            cpu.mem.wr32(*a, v as u32);
+        }
+        cpu.mem.wr32(0x801D_BF78, phase as u32);
+        cpu.mem.wr32(CABINET_STATE, cabinet);
+        cpu.mem.wr8(0x1F80_0393, step as u8);
+        cpu.mem.wr32(SM_ACTOR + 0x10, flags);
+        let at =
+            format!("case {case} phase {phase} cabinet {cabinet:#x} step {step} rumble {start:?}");
+        assert_eq!(cpu.call(ROUND_SM, &[SM_ACTOR]), Stop::Returned, "{at}");
+        let got = RUMBLE.map(|a| cpu.mem.rd32(a) as i32);
+        assert_eq!(got, want, "{at}: rumble");
+        let retired = cpu.mem.rd32(SM_ACTOR + 0x10);
+        let want_flags = if port == RoundSmHead::Retire {
+            flags | 8
+        } else {
+            flags
+        };
+        assert_eq!(retired, want_flags, "{at}: actor flags ({port:?})");
+        seen[match port {
+            RoundSmHead::Retire => 0,
+            RoundSmHead::Idle if phase == 1 => 1,
+            _ => 2,
+        }] += 1;
+    }
+    assert!(seen.iter().all(|&n| n > 1000), "{seen:?}");
 }

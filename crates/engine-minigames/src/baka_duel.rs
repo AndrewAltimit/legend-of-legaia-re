@@ -431,6 +431,23 @@ impl FighterMotion {
             self.record = 0;
             self.hold = false;
         }
+        self.step_selector(speed, divisor, clip, frame_step);
+    }
+
+    /// The clip selector's advance alone, with no idle reset: the combat
+    /// tick off the duel state (the pause menu, the round banners) and on a
+    /// knocked-down seat skips its body and runs only the selector
+    /// (`0x801D4088..0x801D40BC`), so a clip held on its last frame stays
+    /// held.
+    ///
+    /// REF: FUN_801D3F44 (`0x801D4088..0x801D40BC`), FUN_800204F8
+    pub fn step_selector(
+        &mut self,
+        speed: i32,
+        divisor: i32,
+        clip: Option<ClipHeader>,
+        frame_step: i32,
+    ) {
         if self.bound != Some(self.record) {
             self.cursor = 0;
             self.bound = Some(self.record);
