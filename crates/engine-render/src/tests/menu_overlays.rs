@@ -491,7 +491,7 @@ fn options_popup_hides_the_settings_text_under_it() {
 #[test]
 fn key_rebind_awaiting_renders_dots() {
     let font = legaia_font::synthetic_for_tests();
-    let rows = [("Cross", "Z"), ("Circle", "S")];
+    let rows = [("Cross", "Z", "A"), ("Circle", "S", "B")];
     let draws = key_rebind_draws_for(&font, &rows, 0, true, (16, 32));
     assert!(!draws.is_empty());
 }
