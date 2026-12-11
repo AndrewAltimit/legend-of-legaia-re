@@ -5162,7 +5162,12 @@ raw time as its cost and each overrun as `over=n` (`drive-timeline.py --steps-ou
 word off its own rows), and a frame the track names runs its step and those vsyncs
 (`RetailStepTrack::last_over`). On the Rage track it writes, `cast_steps` reads `0.9918` (`0.7466`
 on the counter-keyed track) and `cast_core_steps` `0.9911` (`0.9769`); the overruns alone, added to
-the counter-keyed track, read `0.9111` and `0.9849`. No other track carries the word. On the engine's
+the counter-keyed track, read `0.9111` and `0.9849`. The steal's track carries one (`cast_core_steps`
+`0.9040` from `0.8967`). Theeder's summon-load frames run `19` and `21` vsyncs past their step, blocked
+inside the module's CD reads, which the engine's drive model already times: spanned as well, its
+`cast_steps` falls to `0.4634`, so its track, and the other summons', carry none. A re-recorded track
+also opens on another frame than the WAV beside it (the emulator runs while it is paused), so the word
+is carried onto the WAV's own track by matching the two sequences, not by re-recording it. On the engine's
 own clock the frame-span law already prices such a frame (`frame_clock::frame_span` on the step the
 frame before stored); what parts its strings from retail's is the step each art's census reads
 ([below](#rages-frame-cost-parts-art-by-art)). Harness-only, as the track is. Grade `disassembly` +
