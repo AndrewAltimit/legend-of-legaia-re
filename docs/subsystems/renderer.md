@@ -3454,9 +3454,12 @@ rasteriser does not divide by `1/w`.
   level draws the picture of the one below (a desktop PSX town and battle
   frame are identical at all three), so a launch the user killed mid-build
   costs nothing visible. The launcher shows one line while a level is in
-  force; `LEGAIA_DIAG_GPU_GUARD` forces a level on any host. A phone whose
-  driver never crashed, such as the Adreno 830, builds the modules as
-  written.
+  force; `LEGAIA_DIAG_GPU_GUARD` forces a level on any host. An Adreno 8xx
+  stops at level 1, because the matrix rewrite changes the vertex stage its
+  compiler once miscompiled. Builds under way when the app leaves the
+  foreground drop their markers, so a process ended in the background is
+  not counted as a crash. A phone whose driver never crashed, such as the
+  Adreno 830, builds the modules as written.
 - Texture page (`tsb`) and CLUT base address (`cba`) stay
   `@interpolate(flat)`: they are per-primitive in retail.
 
