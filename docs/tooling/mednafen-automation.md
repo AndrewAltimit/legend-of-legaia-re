@@ -350,6 +350,20 @@ scripts/mednafen/frame-cost-film.py evil_medallion_rage_battle --frames 700 --ou
 scripts/mednafen/vsync-step-track.py img --out evil_medallion_rage_battle.steps
 ```
 
+A step track and the WAV it is scored against must come from one run of the emulator: mednafen's
+CD timing carries a random term, and two sessions of a summon whose module reads the disc part
+after its first reads (Theeder's two WAVs correlate `1.000` for fifteen seconds, then `0.0..0.7`).
+[`drive-timeline.py`](../../scripts/mednafen/drive-timeline.py) records the sound from the state's
+instant while it steps (`--wav-out`, then runs the emulator on to `--wav-seconds`), and logs the cue
+key-ons off the key-on accumulator `0x801CDB48` each stepped image holds (`--keys-out`,
+`vsync sample voice`), the retail side of the engine's `<label>.keys`. Under load the
+frame-advance key is dropped often (a repeated vsync), so `--frames` must run well past the cast.
+
+```bash
+scripts/mednafen/drive-timeline.py cort_guilty_cross_mid_cast --frames 1350 --settle 0.15 --out gc.csv \
+    --steps-out gc.steps --wav-out gc.wav --keys-out gc.keys
+```
+
 ### Byte-match a player battle file (`battle_data` block) against VRAM
 
 ```bash

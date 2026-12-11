@@ -4816,6 +4816,23 @@ vsyncs late against the track. Which emulator a console agrees with is
 a GPU wait on a CPU that costs less. The GPU wait is the table's drawing, and what moves Guilty Cross's
 arms is PCSX-Redux's CD command wait ([a real console's frame cost](battle-stage-camera.md#what-a-real-consoles-frame-costs)).
 
+<a id="guilty-cross-runs-its-capture-arms-at-mednafens-cost"></a>
+**Guilty Cross runs its capture arms at Mednafen's cost.** The capture band has no Mednafen table, so
+the Mednafen-timed child read Guilty Cross's arms `1` to `4` off the console's, all at `3`. The
+frame-stepped recording of the state, its WAV and its key-ons taken in the same session
+(`scripts/mednafen/drive-timeline.py --wav-out --keys-out`), runs arms `1` and `2` at `3`, but arm `3`'s
+frames cost rung `2` (`332..335` hblanks) from its first, arm `4`'s `2` for `27` passes and `3` after,
+and arm `5`'s `3` for `21` passes and `2` after; the ring's sixteen entries hold the step on `3` until
+vsync `233` and drop it back at `371`. Every cue of the cast keys in arm `4`, and the key-on
+accumulator `0x801CDB48` in the recording's images shows each one keyed a vsync into its pass
+(vsyncs `314`, `362`, `383`, `488`, `500`), where the engine's step-`3` frames keyed it two in (the ring
+drains behind the frame's work, [`World::battle_ring_drain_vsyncs`](#a-ring-cue-keys-at-its-frames-end)).
+`MEDNAFEN_CAPTURE_ARM_COST_TAILS` (`crates/engine-cast/src/cast_module_frame_step.rs`) holds those rows,
+Mednafen only: the child's band drops to `2` at vsync `232`, enters arm `4` at `312` and returns to `3`
+at `368`, and `cast` reads `0.9813` from `0.9718`, what `cast_steps` reads on the recording's own steps.
+`cast_core` reads `0.9904` from `0.9921`: arm `4`'s cues now key a vsync early where they keyed a vsync
+late, the pass arm `3`'s countdown lands on at step `2`. Grade `capture`.
+
 Swordie's loss is the step as well, and it sits in the kill. The finish's three ring cues (`0x18`
 twice, then `0x27A`, at `839`, `875` and `917` vsyncs from the state) fit `4.6` to `7.6` vsyncs behind
 the recording on the engine's steps; mednafen runs arms `9` and `10` at steps `2` and `3`
