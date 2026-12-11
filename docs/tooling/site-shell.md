@@ -242,7 +242,11 @@ site page.
 cross-page links whose doc source names a heading while the site page links
 the bare page; a target heading is found by its `id`, or by a `data-doc-sub`
 attribute naming the doc heading's slug on the element that carries the `id`.
-All three are reports and never fail a build.
+All three are reports and never fail a build. The anchor report pairs a doc
+link with a site link only by count (the site page holds more bare links to
+that page than the doc does), so a breadcrumb, a *See also* row or a *Used by*
+entry reads as a finding as readily as a restated sentence: read each one
+against the site sentence before adding a fragment.
 
 ## Breakpoints
 
