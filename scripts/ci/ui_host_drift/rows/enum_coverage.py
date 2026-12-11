@@ -50,10 +50,6 @@ ENUM_COVERAGE: list[dict[str, object]] = [
                 "every other arm of the page's minigame screen keys on the "
                 "`StatusGame` it returns"
             },
-            ("BakaFighter", "web"): {
-                "reason": "as `SlotMachine`: answered through `StatusGame::"
-                "of_mode` (engine-minigame-scenes), not a page-side spelling"
-            },
             ("Title", "native"): {
                 "reason": "the window's title is its boot-UI screen "
                 "(`BootUiState::Title`), opened by the launch and by the "
