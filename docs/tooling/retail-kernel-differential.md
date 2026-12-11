@@ -667,6 +667,8 @@ With the duel's pause gate `DAT_801DBEC4` held each frame, the combat tick found
 
 The slot machine's payline pass `FUN_801D3380` and the Muscle Dome's contest-start restore `FUN_801D0ED8` and leg staging `FUN_801D1510` match.
 
+The round SM's body on an undecided exchange (`baka_fight`), from random seats - actor X either way round, HPs below zero, both latches, the untouched flag, the trace word - matches the port's facing order, round clock, HP floor and result tail, PERFECT!! included. It also found the whole-rounds walk standing both actors at X `0`, where the facing order takes its equal-X answer and sets the player's facing word, the reverse of every duel; the walk now stands them where the round setup does and compares X, the facing words and the yaw. The port derived the facing from the seat, not from X, and now runs the routine's rule.
+
 Baka Fighter's round score `FUN_801D2A28` matches, and tracing what feeds it found the channel unwired: no host installed the two bonus tables, the match bonus row was never seeded, and the running total never reached the cabinet, so neither secret opponent could ever appear. Retail also scores only the player's round win, off the player's HP.
 
 The same search for setters with no live caller found the bag's window selector `FUN_8004313C` unwired: the live game never left the full window, so a lone character saw the whole array.

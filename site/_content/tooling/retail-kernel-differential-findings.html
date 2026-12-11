@@ -349,6 +349,9 @@
   <h3 id="baka-announcer">Baka Fighter announcer: two opening lines on one frame</h3>
 <p>With the clip starter's hook raising the CD-XA word <code>_DAT_8007BC20</code> as the real starter does, the announcer found the port starting both of its opening lines on one frame, so the second replaced the first and channel <code>0x0A</code> never sounded; the cabinet's own run (<code>baka_cabinet</code>) found the beat <code>0xFB</code> moving on with a line still playing, where retail holds at full black.</p>
 
+  <h3 id="baka-round-body">Baka Fighter round SM body (<code>baka_fight</code>): the facing order the walk never stood</h3>
+<p>The round SM's body on an undecided exchange (<code>baka_fight</code>), from random seats - actor X either way round, HPs below zero, both latches, the untouched flag, the trace word - matches the port's facing order, round clock, HP floor and result tail, PERFECT!! included. It also found the whole-rounds walk standing both actors at X <code>0</code>, where the facing order takes its equal-X answer and sets the player's facing word, the reverse of every duel; the walk now stands them where the round setup does and compares X, the facing words and the yaw. The port derived the facing from the seat, not from X, and now runs the routine's rule.</p>
+
   <h3 id="baka-round-score">Baka Fighter round score <code>FUN_801D2A28</code>: matches, and nothing fed it</h3>
 <p>Baka Fighter's round score <code>FUN_801D2A28</code> matches, and tracing what feeds it found the channel unwired: no host installed the two bonus tables, the match bonus row was never seeded, and the running total never reached the cabinet, so neither secret opponent could ever appear. Retail also scores only the player's round win, off the player's HP.</p>
 

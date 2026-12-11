@@ -6,6 +6,7 @@
 
 use crate::common::{Rng, disc};
 use crate::menu_painters::{Ev, cstr, hands, pictos, rect, rig, same_text};
+use legaia_engine_ui::menu::window_painters::{ChoiceFlags, PainterSprite, list_hand_marks};
 use legaia_engine_ui::{
     SaveMenuAtlasRects, SpriteDraw, StatusSatelliteView, TextDraw, status_satellite_draws_for_with,
     status_satellite_icon_sprites_for,
@@ -268,10 +269,14 @@ fn the_item_screens_command_and_info_windows_match() {
     }
     let mut rng = Rng(0x4954_454D);
     let (mut passives, mut greys, mut cards, mut scopes) = (0, 0, 0, 0);
+    let mut modes = [0u32; 4];
     for run in 0..6_000 {
         let r = rect(&mut rng);
         // The command window over a bag window that holds something, or not.
-        let (lo, hi) = [(0u16, 256u16), (0, 128), (128, 256)][rng.below(3) as usize];
+        // An empty or inverted window too: the held-item scan runs no row
+        // (`0x801D0D4C..0x801D0D50`), so every command greys.
+        let (lo, hi) =
+            [(0u16, 256u16), (0, 128), (128, 256), (128, 128), (200, 100)][rng.below(5) as usize];
         rig.cpu.mem.wr16(WINDOW_LO, lo);
         rig.cpu.mem.wr16(WINDOW_HI, hi);
         let stocked = rng.below(3) != 0;
@@ -290,9 +295,14 @@ fn the_item_screens_command_and_info_windows_match() {
             rig.cpu.mem.rd8(a) != 0 && rig.cpu.mem.rd8(a + 1) != 0
         });
         let cursor = rng.below(3);
-        rig.cpu
-            .mem
-            .wr32(COMMAND_CURSOR, cursor | (rng.below(2) << 12));
+        // The cursor word's mode bits as the choice windows read them: the
+        // still hand `0x1000`, every row's hand `0x2000`, no hand `0x4000`
+        // (`0x801D0DCC..0x801D0F04`).
+        let word = cursor
+            | (rng.below(2) << 12)
+            | if rng.below(4) == 0 { 0x2000 } else { 0 }
+            | if rng.below(4) == 0 { 0x4000 } else { 0 };
+        rig.cpu.mem.wr32(COMMAND_CURSOR, word);
         let log = rig.run(COMMANDS, r);
         let view = legaia_engine_ui::PauseItemsView {
             arrows_blink: false,
@@ -322,12 +332,17 @@ fn the_item_screens_command_and_info_windows_match() {
         let what = format!("run {run} window {lo}..{hi} held {held}");
         same_text(&rig, &log, &port, &format!("{what} commands"));
         greys += u32::from(!held);
-        let got: Vec<(i32, i32)> = hands(&log).iter().map(|h| (h.x, h.y)).collect();
-        assert_eq!(
-            got,
-            vec![(r.x, r.y + cursor as i32 * 0xE)],
-            "{what}: the command hand"
-        );
+        let want: Vec<PainterSprite> = list_hand_marks(ChoiceFlags(word), 3, (r.x, r.y), 0xE)
+            .into_iter()
+            .map(|(x, y, variant)| PainterSprite {
+                sprite: 0,
+                variant,
+                x,
+                y,
+            })
+            .collect();
+        assert_eq!(hands(&log), want, "{what} word {word:#x}: the command hand");
+        modes[usize::from(word & 0x4000 != 0) * 2 + usize::from(word & 0x2000 != 0)] += 1;
 
         // The info window over a staged item.
         let item = [0u32, 0xFE, 1 + rng.below(255), 1 + rng.below(255)][rng.below(4) as usize];
@@ -430,8 +445,12 @@ fn the_item_screens_command_and_info_windows_match() {
         assert_eq!(alone, inner, "{what}: the panel alone");
     }
     assert!(
-        passives > 300 && greys > 500 && cards > 500 && scopes > 300,
-        "{passives} {greys} {cards} {scopes}"
+        passives > 300
+            && greys > 500
+            && cards > 500
+            && scopes > 300
+            && modes.iter().all(|&n| n > 300),
+        "{passives} {greys} {cards} {scopes} {modes:?}"
     );
 }
 
