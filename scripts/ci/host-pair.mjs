@@ -4,13 +4,19 @@
 //
 //   scripts/ci/host-pair.mjs --site site --engine target/release-test/legaia-engine --out DIR
 //       [--scene town_walk,menu,...] [--mode retail,enhanced,night,...] [--every n] [--ticks n]
-//       [--gl swiftshader|egl] [--threshold 32] [--keep-all] [--from n] [--page-init js]
+//       [--gl swiftshader|egl] [--threshold 32] [--keep-all] [--from n] [--page-init js] [--msaa]
 //
 // The native side is `play-window`'s own capture sweep (`--screenshot-every`, `--pad-script`)
 // with `LEGAIA_SWEEP_TRACE` writing `engine-session::host_trace` beside each PNG. The page side
 // steps the page's frame by hand as frame-hash-web.mjs does, keys the same script through the
 // page's own listeners, and at each frame the native run captured composites the GL canvas and
 // the overlay canvas and reads the same trace through `debug_host_trace_text`.
+//
+// The page's GL context is asked for without multisampling unless `--msaa` says otherwise
+// (`--no-msaa` is accepted and is the default): on a real GPU a multisampled canvas copied
+// after its draws comes back black or stale on a few frames in a few hundred even behind a
+// finish and a read, and the copy, not the picture, then scores as a difference. PSX mode
+// draws into a single-sample target of its own either way.
 //
 // Each pair is reduced to 320x240 and scored: the share of pixels off by more than the threshold
 // in any channel. A trace difference names its first differing lines. Pairs over `--report` land
@@ -720,7 +726,7 @@ async function main() {
       HTMLCanvasElement.prototype.getContext = function (kind, attrs) {
         return get.call(this, kind, /^webgl/.test(kind) ? { ...attrs, preserveDrawingBuffer: true, ...(noMsaa ? { antialias: false } : {}) } : (kind === '2d' ? { ...attrs, willReadFrequently: true } : attrs));
       };
-    }, !!arg('no-msaa'));
+    }, !arg('msaa'));
     await page.goto(`http://127.0.0.1:${port}/play.html${MODES[mode].query ? '?' + MODES[mode].query : ''}`);
     await (await page.$('input[type=file]')).setInputFiles(process.env.LEGAIA_DISC_BIN);
     await page.waitForFunction(() => !!window.__playRuntime, null, { timeout: 300000 });

@@ -1455,7 +1455,7 @@ check that sees the page's JavaScript and its GL state against the window.
 
 ```bash
 scripts/ci/host-pair.mjs --site <site> --engine target/release-test/legaia-engine --out <scratch> \
-    [--scene town_walk,menu,...] [--mode retail,enhanced] [--every n] [--ticks n] [--from n] [--gl egl --no-msaa]
+    [--scene town_walk,menu,...] [--mode retail,enhanced] [--every n] [--ticks n] [--from n] [--gl egl] [--msaa]
 ```
 
 `--mode` takes `retail`, `enhanced`, or `enhanced` with one pass off on both
@@ -1659,7 +1659,11 @@ scissor, bound framebuffer or rasteriser discard left behind. The pair
 finishes and reads ahead of its copy, which brings `--gl egl` with
 multisampling back to the SwiftShader figures, short of one black copy in a
 few hundred frames that still gets through (`results`, one frame of 61 on each
-of two runs). `--no-msaa` has none.
+of two runs). Without multisampling there is none, so the pair asks for its
+context without it by default; `--msaa` keeps the page's own. On an enhanced run
+on the GPU the multisampled copies came back black or stale on five frames in
+about a thousand (`cave_walk` tick `301`, `ed_korout` `481`, `level_up` `601`,
+`901`, `1201`), each `0.00%` to `0.23%` with multisampling off.
 
 The player's `Print Screen` on the page copies the canvas the same way, straight
 after the frame's draws, so it reads one pixel ahead of the copy too. Over
