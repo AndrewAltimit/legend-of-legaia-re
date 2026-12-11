@@ -4834,3 +4834,63 @@ fn a_pass_to_come_does_not_break_the_step_run() {
         (4, 1)
     );
 }
+
+/// A rotation bank steps `(rate * 8 * step) >> 6` a pass, so a slow turner
+/// is taken back pass by pass: a Rogue ray at `+0x84 = 6` turned `3` on each
+/// of the two step-`4` passes of the lag, where `(6 >> 3) * 8` is `0`.
+#[test]
+fn a_rotation_bank_rewinds_pass_by_pass() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let n = 0x8008_1AE4;
+    put16(&mut ram, n + 0x5A, 2);
+    put16(&mut ram, n + 0x28, 0x805);
+    put16(&mut ram, n + 0x84, 6);
+    // Frame step forced to `4`.
+    put32(&mut ram, frame_step::FORCED_STEP, 4);
+    assert_eq!(
+        ram_read::displayed_part_halfword(&ram, n, 0x28, 8),
+        0x805 - 6
+    );
+    put16(&mut ram, n + 0x84, (-15i16) as u16);
+    assert_eq!(
+        ram_read::displayed_part_halfword(&ram, n, 0x28, 8),
+        0x805 + 16
+    );
+}
+
+/// The Bloody Horns walk: two passes into the arm, the position ring's
+/// displayed slot and the one before it still on the starting pair, the
+/// displayed heading is the cast-begin bearing off the target's live pair.
+#[test]
+fn a_walked_in_cast_shows_the_cast_begin_heading() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 7, 0x70);
+    put8(&mut ram, ctx + 0x13, 3);
+    let (xain, gala) = (0x800E_D264u32, 0x800E_CF90u32);
+    put32(&mut ram, ACTOR_TABLE + 3 * 4, xain);
+    put32(&mut ram, ACTOR_TABLE + 2 * 4, gala);
+    put8(&mut ram, xain + 0x1DD, 2);
+    let ring = |ram: &mut Vec<u8>, a: u32, pairs: &[(i32, i32)]| {
+        for (k, &(x, z)) in pairs.iter().enumerate() {
+            put32(ram, a + POSITION_RING + k as u32 * 8, x as u32);
+            put32(ram, a + POSITION_RING + k as u32 * 8 + 4, z as u32);
+        }
+    };
+    ring(
+        &mut ram,
+        xain,
+        &[(506, 190), (550, 196), (594, 202), (594, 202)],
+    );
+    ring(&mut ram, gala, &[(-766, 71); 4]);
+    let h = ram_read::displayed_cast_begin_heading(&ram, ctx).expect("before the walk");
+    assert!((3008..=3011).contains(&h), "{h}");
+    // One pass later the displayed slot has stepped: the arm's own heading.
+    ring(
+        &mut ram,
+        xain,
+        &[(462, 184), (506, 190), (550, 196), (594, 202)],
+    );
+    assert_eq!(ram_read::displayed_cast_begin_heading(&ram, ctx), None);
+}
