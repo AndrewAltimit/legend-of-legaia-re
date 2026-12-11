@@ -1157,22 +1157,31 @@ pub(crate) fn displayed_part_halfword(ram: &[u8], node: u32, off: u16, lag: i32)
     let now = h(u32::from(off));
     let mode = h(0x5A);
     let moves = mode != 3 && mode != 5;
-    let per_vsync = match off {
-        0x24 | 0x26 | 0x28 if moves => h(u32::from(off) + 0x5C) >> 3,
+    // Each integrated word's per-pass term is `(x * delta) >> shift`, `delta`
+    // the pass's step times the game-speed byte ([`rewound_passes`]).
+    let term = match off {
+        0x24 | 0x26 | 0x28 if moves => Some((h(u32::from(off) + 0x5C), 6)),
         0x14 | 0x16 | 0x18 if moves => {
             let heading = (h(0x96) & 0xFFF) as u16;
             let (sin, cos) = legaia_engine_system::trig::trig12(heading);
             let speed = h(0x98);
             let along = match off {
-                0x14 => i32::from(sin) * speed,
-                0x18 => i32::from(cos) * speed,
+                0x14 => i32::from(sin).wrapping_mul(speed),
+                0x18 => i32::from(cos).wrapping_mul(speed),
                 _ => 0,
             };
-            (along + (h(u32::from(off) + 0x28) << 12)) >> 15
+            match off {
+                0x16 => Some((h(0x3E), 6)),
+                _ => Some((along.wrapping_add(h(u32::from(off) + 0x28) << 12), 18)),
+            }
         }
-        0xB4 | 0xB6 | 0xB8 | 0xBA if mode == 2 || mode == 6 => h(u32::from(off) + 0x0C) >> 3,
-        0xC8 if mode == 2 || mode == 6 => h(0xCA) >> 3,
-        0x54 => -8,
+        0xB4 | 0xB6 | 0xB8 | 0xBA if mode == 2 || mode == 6 => Some((h(u32::from(off) + 0x0C), 6)),
+        0xC8 if mode == 2 || mode == 6 => Some((h(0xCA), 6)),
+        _ => None,
+    };
+    let per_vsync = match (off, term) {
+        (0x54, _) => -8,
+        (_, Some((x, shift))) => x.wrapping_mul(8) >> shift,
         _ => 0,
     };
     // A rate the program switched inside the lag ran its old value before
@@ -1183,10 +1192,7 @@ pub(crate) fn displayed_part_halfword(ram: &[u8], node: u32, off: u16, lag: i32)
         _ => None,
     }
     .and_then(|rate| part_rate_history::rewound_delta(ram, node, rate, lag))
-    .or_else(|| match off {
-        0x24 | 0x26 | 0x28 if moves => rewound_bank(ram, h(u32::from(off) + 0x5C), lag),
-        _ => None,
-    });
+    .or_else(|| term.and_then(|(x, shift)| rewound_passes(ram, x, shift, lag)));
     let then = now - history.unwrap_or(per_vsync * lag);
     // The length channel `+0xC8` grows from zero off op `0x1C`'s rate: one
     // that rewinds past zero was (re)started inside the lag and stood at
@@ -1198,24 +1204,27 @@ pub(crate) fn displayed_part_halfword(ram: &[u8], node: u32, off: u16, lag: i32)
     then as u16
 }
 
-/// What a rotation bank `+0x24/+0x26/+0x28` gained over the lag's passes at
-/// rate `+0x80/+0x82/+0x84`: the motion block adds `(rate * delta) >> 6` a
-/// pass (`0x800228B8..0x800228F8`, `legaia_engine_effects::part_motion::
-/// level_block`), `delta` the pass's step times the game-speed byte `8`, so
-/// each pass floors on its own. The vsync law `(rate >> 3) * lag` floors once
-/// a vsync: Call Wave's rays at lean rates `68`, `-114` and `-21` stood `4`,
-/// `6` and `2` units off their displayed roll two step-`4` passes back, and
-/// their sub-pixel lines broke into other dashes. `None` when the lag is not
-/// a run of the capture's newest whole passes.
-fn rewound_bank(ram: &[u8], rate: i32, lag: i32) -> Option<i32> {
+/// What an integrated part word gained over the lag's passes, a pass adding
+/// `(x * delta) >> shift`, `delta` the pass's step times the game-speed byte
+/// `8`, each pass floored on its own (`FUN_80021DF4`): the channel block
+/// `+0xB4..+0xBA` / `+0xC8 += (rate * delta) >> 6` (`0x80021E90..0x80021F98`),
+/// the rotation banks `+0x24/+0x26/+0x28` and `+0x16` the same
+/// (`0x800228B8..0x800228F8`), and `+0x14` / `+0x18 += ((trig * speed +
+/// (vel << 12)) * delta) >> 18`, in the 32-bit products retail takes. The
+/// vsync law `(x * 8 >> shift) * lag` floors once a vsync: Call Wave's rays
+/// at lean rates `68`, `-114` and `-21` stood `4`, `6` and `2` roll units off
+/// two step-`4` passes back, and their sub-pixel lines broke into other
+/// dashes. `None` when the lag is not a run of the capture's newest whole
+/// passes.
+fn rewound_passes(ram: &[u8], x: i32, shift: u32, lag: i32) -> Option<i32> {
     let delta = i32::from(legaia_engine_effects::summon::RETAIL_CHANNEL_DELTA);
     let mut left = lag;
-    let mut sum = 0;
+    let mut sum = 0i32;
     for step in recent_pass_steps(ram).map(i32::from) {
         if left <= 0 {
             break;
         }
-        sum += (rate * step * delta) >> 6;
+        sum = sum.wrapping_add(x.wrapping_mul(step * delta) >> shift);
         left -= step;
     }
     (left == 0).then_some(sum)

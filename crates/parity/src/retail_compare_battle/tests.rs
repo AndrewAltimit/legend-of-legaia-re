@@ -1454,7 +1454,7 @@ fn cast_part_seed_walks_back_over_the_display_lag() {
 
 /// A roll is taken back pass by pass, each pass's `(rate * step * 8) >> 6`
 /// floored on its own: `zeto_call_wave_mid_cast`'s rays at lean rates `68`,
-/// `-114` and `-21`, two step-`4` passes back (`rewound_bank`), where
+/// `-114` and `-21`, two step-`4` passes back (`rewound_passes`), where
 /// `rate >> 3` a vsync stood them `4`, `6` and `2` units off.
 #[test]
 fn a_roll_is_taken_back_pass_by_pass() {
@@ -1468,6 +1468,11 @@ fn a_roll_is_taken_back_pass_by_pass() {
         put16(&mut ram, n + 0x84, lean as u16);
         assert_eq!(ram_read::displayed_part_halfword(&ram, n, 0x28, 8), then);
     }
+    // The channel block floors each pass the same way: `+0xB6` at rate
+    // `+0xC2 = 13` gained `(13 * 32) >> 6 = 6` a pass, not `13 >> 3 = 1` a vsync.
+    put16(&mut ram, n + 0xB6, 4300);
+    put16(&mut ram, n + 0xC2, 13);
+    assert_eq!(ram_read::displayed_part_halfword(&ram, n, 0xB6, 8), 4288);
 }
 
 /// A turning effect-script table part is seeded as its rotation trio on the

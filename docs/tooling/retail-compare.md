@@ -2777,7 +2777,12 @@ floor that both retail and the port paint first
 A rotation bank `+0x24/+0x26/+0x28` is taken back pass by pass: the motion block
 adds `(rate * delta) >> 6` a pass, `delta` the pass's step times the game-speed
 byte `8` (`0x800228B8..0x800228F8`), so each pass floors on its own, and the
-lag's passes are the history's newest whole ones (`rewound_bank`). Taken back
+lag's passes are the history's newest whole ones (`rewound_passes`). The channel
+block `+0xB4..+0xBA` / `+0xC8` steps the same way, `(rate * delta) >> 6` a pass
+(`0x80021E90..0x80021F98`), and the position `+0x14` / `+0x18` by
+`((trig * speed + (vel << 12)) * delta) >> 18`, so they are taken back on the
+same passes; over the battle stills that moves five by under `.0004` (Lizard Tail
+`.9615` to `.9618`, `rim_elm_gimard_victory` `.9084` to `.9083`). Taken back
 at `rate >> 3` a vsync, Call Wave's rays at lean rates `68`, `-114` and `-21`
 stood `4`, `6` and `2` units off the displayed roll two step-`4` passes back,
 and a ray under a pixel wide breaks into other dashes on so small a turn:
