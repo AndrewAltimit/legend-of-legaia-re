@@ -59,9 +59,19 @@ pub fn restore_physical(saved_px: Option<[i32; 2]>, monitors: &[Monitor]) -> Opt
 /// The monitor that holds enough of a window whose outer corner is `x, y`
 /// to grab its title bar.
 fn monitor_under(x: i32, y: i32, monitors: &[Monitor]) -> Option<&Monitor> {
+    monitor_index_under([x, y], monitors).map(|i| &monitors[i])
+}
+
+/// Which of `monitors` a window whose outer corner is `at` (physical
+/// pixels) opens on: the one holding enough of it to grab its title bar, the
+/// test [`restore_physical`] keeps a saved position by. The play window's
+/// opener picks its fullscreen monitor with it too, so the two never
+/// disagree about a corner near a monitor's edge.
+pub fn monitor_index_under(at: [i32; 2], monitors: &[Monitor]) -> Option<usize> {
+    let [x, y] = at;
     monitors
         .iter()
-        .find(|m| m.contains(x, y) && m.contains(x + GRAB.0, y + GRAB.1))
+        .position(|m| m.contains(x, y) && m.contains(x + GRAB.0, y + GRAB.1))
 }
 
 /// The room a title bar and a desktop panel take off a monitor's height, in
@@ -115,6 +125,18 @@ pub fn fullscreen_close_position(saved: Option<[i32; 2]>, on: &Monitor) -> [i32;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The opener's fullscreen monitor and the restore test agree: a corner
+    /// too near a monitor's right edge to grab the title bar is on no
+    /// monitor for either, not on the one its single pixel touches.
+    #[test]
+    fn a_corner_is_on_a_monitor_only_with_its_title_bar() {
+        assert_eq!(monitor_index_under([100, 100], &[LEFT, RIGHT]), Some(0));
+        assert_eq!(monitor_index_under([2000, 100], &[LEFT, RIGHT]), Some(1));
+        assert_eq!(monitor_index_under([1900, 100], &[LEFT, RIGHT]), None);
+        assert_eq!(restore_physical(Some([1900, 100]), &[LEFT, RIGHT]), None);
+        assert_eq!(monitor_index_under([100, 100], &[]), None);
+    }
 
     #[test]
     fn a_fullscreen_close_remembers_the_monitor_it_was_on() {

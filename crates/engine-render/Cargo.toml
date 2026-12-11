@@ -16,6 +16,7 @@ path = "src/lib.rs"
 dlss = ["dep:dlss_wgpu", "dep:uuid"]
 
 [dependencies]
+legaia-app-theme.workspace = true
 legaia-engine-camera.workspace = true
 anyhow.workspace = true
 bytemuck.workspace = true

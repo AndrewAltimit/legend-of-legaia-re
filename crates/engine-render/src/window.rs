@@ -119,14 +119,13 @@ impl EngineWindow {
         // window opens there too: `Borderless(None)` is the monitor the new
         // window is created on, which ignores the remembered corner, so a
         // game closed fullscreen on a second monitor came back on the first.
-        let at_monitor = setup.position.and_then(|[x, y]| {
-            evl.available_monitors().find(|m| {
-                let (p, s) = (m.position(), m.size());
-                x >= p.x
-                    && y >= p.y
-                    && i64::from(x) < i64::from(p.x) + i64::from(s.width)
-                    && i64::from(y) < i64::from(p.y) + i64::from(s.height)
-            })
+        // The same test that kept the saved corner
+        // (`legaia_app_theme::placement::monitor_index_under`).
+        let at_monitor = setup.position.and_then(|at| {
+            let handles: Vec<_> = evl.available_monitors().collect();
+            let monitors: Vec<_> = handles.iter().map(placement_monitor).collect();
+            legaia_app_theme::placement::monitor_index_under(at, &monitors)
+                .map(|i| handles[i].clone())
         });
         // Fitted when fullscreen too: the inner size is the window a later
         // `F11` returns to, which must fit the monitor as well.
@@ -293,6 +292,20 @@ impl EngineWindow {
         if let Some(w) = &self.window {
             w.set_fullscreen(on.then_some(winit::window::Fullscreen::Borderless(None)));
         }
+    }
+}
+
+/// A winit monitor as the placement rules read it
+/// ([`legaia_app_theme::placement::Monitor`], physical pixels).
+pub fn placement_monitor(
+    m: &winit::monitor::MonitorHandle,
+) -> legaia_app_theme::placement::Monitor {
+    legaia_app_theme::placement::Monitor {
+        x: m.position().x,
+        y: m.position().y,
+        width: m.size().width,
+        height: m.size().height,
+        scale: m.scale_factor(),
     }
 }
 

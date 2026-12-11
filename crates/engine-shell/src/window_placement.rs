@@ -78,13 +78,7 @@ fn load() -> Saved {
 /// The connected monitors, as the event loop reports them.
 pub fn monitors(evl: &ActiveEventLoop) -> Vec<Monitor> {
     evl.available_monitors()
-        .map(|m| Monitor {
-            x: m.position().x,
-            y: m.position().y,
-            width: m.size().width,
-            height: m.size().height,
-            scale: m.scale_factor(),
-        })
+        .map(|m| legaia_engine_render::window::placement_monitor(&m))
         .collect()
 }
 
@@ -162,13 +156,7 @@ pub fn remember(which: Which, window: &Window) {
         let Some(m) = window.current_monitor() else {
             return;
         };
-        let on = Monitor {
-            x: m.position().x,
-            y: m.position().y,
-            width: m.size().width,
-            height: m.size().height,
-            scale: m.scale_factor(),
-        };
+        let on = legaia_engine_render::window::placement_monitor(&m);
         Some(fullscreen_close_position(*saved.slot(which), &on))
     } else {
         Some([at.x, at.y])
