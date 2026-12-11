@@ -5212,6 +5212,22 @@ the frame-stepped recording (`_w76-s4b`'s images, the `28` cue-voice key-ons to 
 overrunning frames. On the engine's own clock the same string keys `+1`
 to `-6` vsyncs off by its end, the census of [each art](#rages-frame-cost-parts-art-by-art). Grade `capture`.
 
+<a id="the-other-arm-word-casts-hold-the-stills-step"></a>
+**The other arm-word casts hold the still's step.** Mystic Circle, Big Wave, Mystic Shield, Ultra Charge
+and Final Crisis replay with the still's seeded step (`LEGAIA_BATTLE_FRAME_STEP`, `4,112` on Mystic
+Circle, `2,112` from arm `5` on Big Wave), which holds every `0x70` pass after the gate, so no capture
+arm table reaches their `cast` rows. Their one-session Mednafen recordings
+(`captures/film-retail/_w78-s3/rec`) run Big Wave's arm `6` at `3` then `4` (vsyncs `66`, `167`) where
+the held child runs `2` throughout, and Mystic Circle's arm `3` at `3`. Released on the recording's first
+tick, the children's bands follow those steps to a few vsyncs, and the rows stay where they were
+(Big Wave `0.9863`, Mystic Shield `0.995`, the rest within `0.0001`) but Mystic Circle's, which falls to
+`0.9594` from `0.962`. Mystic Circle's recording opens on a frame blocked inside a CD command for four
+vsyncs past its step, so its arm `2` opens at `18` where the child's opens at `12`. The steal's
+re-recorded track, cut either way (`--steps-out` or `--vsync-steps-out`), carries `37` step-`2` frames
+ahead of its overrun where the installed one carries `36`. Dropping every `over=` leaves `cast_steps` at
+`0.424`, and dropping that one frame gives back the installed track's `0.837` exactly, so where the track
+opens is at issue, not the overrun. Grade `capture`.
+
 <a id="what-the-drain-does-to-the-cast-rows"></a>
 **What the engine's own drain does to the cast rows.** With each batch keyed where its pass's priced work ends
 (`World::battle_ring_drain_vsyncs`, Mednafen's timing), the tail cues close on the recording: Viguro's `cast_core`
