@@ -1792,46 +1792,51 @@ pub fn field_cost_table(
                 })
             });
     }
-    // Each placement's model as the leaves walk it, posed at its clip's rest
-    // key where the clip's bone count matches the mesh (`FUN_8001B964`'s
-    // count contract); a special model (a party / savepoint head) keeps the
-    // pooled figure.
-    let npc_geoms = {
+    // Each placement's model and the player's, posed each frame at the live
+    // clip (`PosedGeom`): their clips are the world's, not a rest key's. A
+    // party / savepoint head (model `0xF0 + i`) draws its first live objects;
+    // a scene mesh all of them. Keyed `(head, index)` so each mesh is built
+    // once.
+    let mut posed_geoms = Vec::new();
+    let mut posed_of = std::collections::HashMap::new();
+    let mut posed = |head: bool, i: usize| -> Option<u32> {
+        let (tmd, raw, live) = if head {
+            let g = head_pool.get(i)?.as_ref()?;
+            (&g.tmd, &g.raw[..], live(i))
+        } else {
+            let t = res.tmds.get(i)?;
+            (&t.tmd, &t.raw[..], usize::MAX)
+        };
+        Some(*posed_of.entry((head, i)).or_insert_with(|| {
+            posed_geoms.push(
+                legaia_engine_core::world::field_deco_outcomes::PosedGeom::from_tmd(tmd, raw, live),
+            );
+            (posed_geoms.len() - 1) as u32
+        }))
+    };
+    let npc_posed = {
         let placements = legaia_engine_scene::npc_catalog::live_scene_placements(index, scene);
         let n = placements.iter().map(|p| p.index + 1).max().unwrap_or(0);
         let mut v = vec![u32::MAX; n];
-        let mut posed = std::collections::HashMap::new();
-        for p in placements.iter().filter(|p| !p.special_model) {
-            let Some(t) = res.tmds.get(usize::from(p.model_index)) else {
-                continue;
+        for p in &placements {
+            let model = usize::from(p.model_index);
+            let pi = if p.special_model {
+                model.checked_sub(0xF0).and_then(|i| posed(true, i))
+            } else {
+                posed(false, model)
             };
-            v[p.index] = *posed.entry((p.model_index, p.anim_id)).or_insert_with(|| {
-                let bones = bundle.as_ref().and_then(|b| {
-                    field_env::posed_prop_offsets(
-                        b,
-                        p.anim_id,
-                        field_env::PropPoseKey::REST,
-                        t.tmd.objects.len(),
-                    )
-                });
-                decoration_geoms.push(match bones {
-                    Some(bones) => {
-                        legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd_posed(
-                            &t.tmd, &t.raw, &bones,
-                        )
-                    }
-                    None => legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd(
-                        &t.tmd, &t.raw,
-                    ),
-                });
-                (decoration_geoms.len() - 1) as u32
-            });
+            if let Some(pi) = pi {
+                v[p.index] = pi;
+            }
         }
         v
     };
+    let player_posed = posed(true, 0);
     Some(FieldCostTable {
-        npc_geoms,
         decoration_geoms,
+        posed_geoms,
+        npc_posed,
+        player_posed,
         decorations: terrain
             .iter()
             .map(|d| {

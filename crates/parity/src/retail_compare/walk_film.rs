@@ -1327,7 +1327,8 @@ fn seat_frame_accums(world: &mut legaia_engine_core::world::World, accum: u8) {
 
 /// Bind each MAN placement whose world-owned clip is not the state's
 /// (`ObjectClipSeed::clip`) to the state's clip, from the bank the scene's
-/// actors were bound from (`SceneHost::headless_clip_banks`), and latch it
+/// actors were bound from (`SceneHost::headless_clip_banks`), swap the
+/// world's clip player for it, and latch it
 /// as the playing move (`+0x5E`) the ambient walker's requests compare
 /// against. A harness seat.
 /// The player's clip where the RAM holds it: a scene-bank clip the script
@@ -1409,6 +1410,7 @@ fn seat_npc_clip_ids(session: &mut NativeSession, retail: &RetailObs) {
         };
         world.bind_npc_clip_cursor(slot, c.clip, &player);
         world.npcs.clip_current.insert(slot, c.clip);
+        world.npcs.clip_players.insert(slot, player);
     }
 }
 

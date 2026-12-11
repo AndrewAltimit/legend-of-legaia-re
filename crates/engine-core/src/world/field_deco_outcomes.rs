@@ -284,8 +284,23 @@ pub fn price_decoration(
     far: Option<bool>,
     scratch: &mut Vec<(i32, i32, i64)>,
 ) -> (i64, [u32; 12]) {
+    price_prims(&geom.verts, &geom.prims, t, cued, offtest, far, scratch)
+}
+
+/// [`price_decoration`] over a mesh's vertices and primitives held apart:
+/// a [`PosedGeom`] poses its vertices each frame over primitives fixed at
+/// scene entry.
+pub fn price_prims(
+    verts: &[[i16; 3]],
+    prims: &[DecoPrim],
+    t: &DecoTransform,
+    cued: bool,
+    offtest: bool,
+    far: Option<bool>,
+    scratch: &mut Vec<(i32, i32, i64)>,
+) -> (i64, [u32; 12]) {
     scratch.clear();
-    scratch.extend(geom.verts.iter().map(|&v| t.project(v)));
+    scratch.extend(verts.iter().map(|&v| t.project(v)));
     let c = &scratch[..];
     let nclip = |a: (i32, i32, i64), b: (i32, i32, i64), d: (i32, i32, i64)| -> i32 {
         let (ax, ay, bx, by, cx, cy) = (
@@ -300,7 +315,7 @@ pub fn price_decoration(
     };
     let mut cycles = 0i64;
     let mut kinds = [0u32; 12];
-    for p in &geom.prims {
+    for p in prims {
         let n = if p.quad { 4 } else { 3 };
         let mut k = [(0i32, 0i32, 0i64); 4];
         let mut whole = true;
@@ -450,29 +465,12 @@ impl DecoGeom {
         raw: &[u8],
         bones: &[([i16; 3], [i16; 3])],
     ) -> Self {
-        const A2R: f32 = std::f32::consts::TAU / 4096.0;
         let mut out = Self::from_tmd(tmd, raw);
         let mut at = 0usize;
         for (i, o) in tmd.objects.iter().enumerate() {
             let n = o.vertices.len();
-            if let Some((p, r)) = bones.get(i) {
-                let (sx, cx) = (f32::from(r[0]) * A2R).sin_cos();
-                let (sy, cy) = (f32::from(r[1]) * A2R).sin_cos();
-                let (sz, cz) = (f32::from(r[2]) * A2R).sin_cos();
-                for v in &mut out.verts[at..at + n] {
-                    let q = legaia_tmd::mesh::rot_zyx(
-                        [f32::from(v[0]), f32::from(v[1]), f32::from(v[2])],
-                        cx,
-                        sx,
-                        cy,
-                        sy,
-                        cz,
-                        sz,
-                    );
-                    *v = std::array::from_fn(|k| {
-                        (q[k] + f32::from(p[k])).round().clamp(-32768.0, 32767.0) as i16
-                    });
-                }
+            if let Some(bone) = bones.get(i) {
+                pose_object(&mut out.verts[at..at + n], bone);
             }
             at += n;
         }
@@ -480,8 +478,13 @@ impl DecoGeom {
     }
 
     pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> Self {
+        Self::from_objects(&tmd.objects, raw)
+    }
+
+    /// [`Self::from_tmd`] over the first objects of a mesh only.
+    fn from_objects(objects: &[legaia_tmd::Object], raw: &[u8]) -> Self {
         let mut out = Self::default();
-        for o in &tmd.objects {
+        for o in objects {
             let base = out.verts.len();
             out.verts.extend(o.vertices.iter().map(|v| [v.x, v.y, v.z]));
             let n_vert = o.header.n_vert;
@@ -510,6 +513,118 @@ impl DecoGeom {
             }
         }
         out
+    }
+}
+
+/// One object's vertices posed at its bone's rigid transform `(pos, rot)`
+/// (`R = Rz . Ry . Rx`, then `+ pos`).
+fn pose_object(verts: &mut [[i16; 3]], (p, r): &([i16; 3], [i16; 3])) {
+    const A2R: f32 = std::f32::consts::TAU / 4096.0;
+    let (sx, cx) = (f32::from(r[0]) * A2R).sin_cos();
+    let (sy, cy) = (f32::from(r[1]) * A2R).sin_cos();
+    let (sz, cz) = (f32::from(r[2]) * A2R).sin_cos();
+    for v in verts {
+        let q = legaia_tmd::mesh::rot_zyx(
+            [f32::from(v[0]), f32::from(v[1]), f32::from(v[2])],
+            cx,
+            sx,
+            cy,
+            sy,
+            cz,
+            sz,
+        );
+        *v = std::array::from_fn(|k| {
+            (q[k] + f32::from(p[k])).round().clamp(-32768.0, 32767.0) as i16
+        });
+    }
+}
+
+/// A clip-posed model as the leaves walk it: its mesh at rest and each
+/// object's vertex count, posed at whatever pose the actor's clip holds on
+/// the frame ([`Self::price`]). The party heads and the player draw through
+/// the animated renderer at the live clip's per-object matrices
+/// (`FUN_8001B964`), so their screen footprint is the pose's, not a rest key's.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PosedGeom {
+    pub rest: DecoGeom,
+    /// Each object's vertices and primitives, in the order [`Self::rest`]
+    /// holds them.
+    pub object_verts: Vec<u32>,
+    pub object_prims: Vec<u32>,
+}
+
+impl PosedGeom {
+    /// The first `live` objects of `tmd` (a party head's list draws its first
+    /// ten, `FUN_8001E890`).
+    pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8], live: usize) -> Self {
+        let objects = &tmd.objects[..tmd.objects.len().min(live)];
+        let mut rest = DecoGeom::default();
+        let mut object_prims = Vec::with_capacity(objects.len());
+        for o in objects {
+            let one = DecoGeom::from_objects(std::slice::from_ref(o), raw);
+            let base = rest.verts.len() as u16;
+            object_prims.push(one.prims.len() as u32);
+            rest.prims.extend(one.prims.into_iter().map(|mut p| {
+                p.v = p.v.map(|v| v + base);
+                p
+            }));
+            rest.verts.extend(one.verts);
+        }
+        Self {
+            rest,
+            object_verts: objects.iter().map(|o| o.vertices.len() as u32).collect(),
+            object_prims,
+        }
+    }
+
+    /// The cycles the mesh's first `objects` objects (all of them for
+    /// `None`) cost through the depth-cued leaves posed at `bones` under
+    /// `t`, x 10, and the primitives priced by kind ([`price_prims`]). An
+    /// object past `bones` stays at rest. `morph` hands an object's vertex
+    /// deltas (the op-`0x4B` morph stage, `FUN_8001C604`, which substitutes
+    /// the vertices before the object's matrix applies), `None` for none.
+    pub fn price(
+        &self,
+        objects: Option<usize>,
+        bones: &[([i16; 3], [i16; 3])],
+        morph: impl Fn(usize, usize) -> Option<Vec<[i16; 3]>>,
+        t: &DecoTransform,
+        verts: &mut Vec<[i16; 3]>,
+        scratch: &mut Vec<(i32, i32, i64)>,
+    ) -> (i64, [u32; 12]) {
+        let objects = objects.unwrap_or(usize::MAX).min(self.object_verts.len());
+        let n_verts: usize = self.object_verts[..objects]
+            .iter()
+            .map(|&n| n as usize)
+            .sum();
+        let n_prims: usize = self.object_prims[..objects]
+            .iter()
+            .map(|&n| n as usize)
+            .sum();
+        verts.clear();
+        verts.extend_from_slice(&self.rest.verts[..n_verts]);
+        let mut at = 0usize;
+        for (i, &n) in self.object_verts[..objects].iter().enumerate() {
+            let n = n as usize;
+            if let Some(d) = morph(i, n) {
+                for (v, d) in verts[at..at + n].iter_mut().zip(d) {
+                    *v = std::array::from_fn(|k| v[k].wrapping_add(d[k]));
+                }
+            }
+            if let Some(bone) = bones.get(i) {
+                pose_object(&mut verts[at..at + n], bone);
+            }
+            at += n;
+        }
+        price_prims(
+            verts,
+            &self.rest.prims[..n_prims],
+            t,
+            true,
+            true,
+            None,
+            scratch,
+        )
     }
 }
 
@@ -588,5 +703,44 @@ mod tests {
         // Above the screen: out on the first edge.
         let up = DecoTransform::new(&view(), [0, -600, 400], [0, 0, 0]);
         assert_eq!(price(&tri, &up, false), 172 + 38 + 20);
+    }
+
+    /// Two facing quads as two objects of one model.
+    fn two_quads() -> PosedGeom {
+        let a = quad(true);
+        let mut rest = a.clone();
+        rest.verts
+            .extend(a.verts.iter().map(|v| [v[0] + 100, v[1], v[2]]));
+        rest.prims.push(DecoPrim {
+            v: a.prims[0].v.map(|i| i + 4),
+            ..a.prims[0]
+        });
+        PosedGeom {
+            rest,
+            object_verts: vec![4, 4],
+            object_prims: vec![1, 1],
+        }
+    }
+
+    /// A posed model prices the mesh its pose and morph make: at rest it is
+    /// the decoration price of its rest mesh, a cut drops the objects past
+    /// it, a bone turned half round faces its object away, and a morph that
+    /// pushes an object off screen sends it through the off-screen test.
+    #[test]
+    fn a_posed_model_prices_its_live_shape() {
+        let g = two_quads();
+        let t = DecoTransform::new(&view(), [0, 0, 400], [0, 0, 0]);
+        let (mut verts, mut scratch) = (Vec::new(), Vec::new());
+        let rest = price_decoration(&g.rest, &t, true, true, None, &mut scratch);
+        let none = |_: usize, _: usize| None;
+        assert_eq!(g.price(None, &[], none, &t, &mut verts, &mut scratch), rest);
+        let (c, k) = g.price(Some(1), &[], none, &t, &mut verts, &mut scratch);
+        assert_eq!((c, k[17 - 8]), (3022, 1));
+        let turned = [([0, 0, 0], [0, 0x800, 0])];
+        let (c, _) = g.price(None, &turned, none, &t, &mut verts, &mut scratch);
+        assert_eq!(c, 966 + 3022);
+        let away = |o: usize, n: usize| (o == 1).then(|| vec![[500, 0, 0]; n]);
+        let (c, _) = g.price(None, &[], away, &t, &mut verts, &mut scratch);
+        assert_eq!(c, 3022 + 2165);
     }
 }

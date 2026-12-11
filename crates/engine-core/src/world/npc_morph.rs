@@ -371,7 +371,7 @@ impl World {
 
     /// `owner`'s live lanes, or `None` when it carries no armed lane with a
     /// weight - its mesh then draws the authored pose.
-    fn live_morph_lanes(&self, owner: MorphOwner) -> Option<Vec<(u8, u16)>> {
+    pub(crate) fn live_morph_lanes(&self, owner: MorphOwner) -> Option<Vec<(u8, u16)>> {
         let st = self.npcs.morphs.get(&owner)?;
         if st.flags & STATUS_FLAG_ENVELOPE_ACTIVE == 0 {
             return None;
