@@ -84,17 +84,17 @@ how = "A computed region: the pixels the state's own ordering table (ot-soft, re
 evidence = "ot-soft draws those packets' pixels as retail shows them at 31629 of 31793 (select) and 31706 of 31865 (right); the engine differs from retail at 5919 and 5909 of them, 58% and 55% of each still's differing pixels, the rest on the three fighters' poses. Floor pixels outside the fan match ot-soft at 98.5%; the fan's differences carry no 4 x 4 dither phase (per-phase mean -0.04 .. -0.09) and grow from the apex to mid radius, so the dither bit is not the cause."
 
 [[cause]]
-id = "shadow-break-yaw-one-unit-round"
-kind = "test-setup"
-method = "correct"
-what = "battle_deroa_jette_shadow_break_mid_cast (step 3, display lag two passes) seats the camera on the pose the walker tasks chain two passes back: pitch 17, yaw 16, TR (0, 1206, 4593), focus (665, 714). The frame on screen stands one yaw unit round from it, and the backdrop and Jette's body sit a fraction of a pixel off with the turn."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=17,15,0,1206,4593,665,0,714,0,0,3889,0,1280,4761,665,-0,969,0': the seated pose with yaw 15."
-evidence = "The pool's tasks chain the yaw exactly at step 3 (scratchpad step bytes 3 / 3): the live task (end 3889, increment -14, arc 124) left the RAM's 4013 and set out from 4055, where the halted task (end 3885, -19, arc 170) left it; that one set out from 16, where the task before it (end 3881, -26, arc 231) left it, the endpoints moving 4 a pass with the counter's drift. TR y and TR z chain to the seat on the builder's 0xC (ceil(105 / 12) = 9, ceil(245 / 12) = 21). A sweep of the seated yaw reads exact .5743 / .6665 / .7717 / .8541 / .7261 / .5252 / .4443 at 12 / 13 / 14 / 15 / 16 / 18 / 20; pitch 15 / 19 read .5384 / .5366, TR z 4580 / 4605 (yaw 14) .7334 / .7703, focus z 705 / 723 .6948 / .6990. No step-3 walk reaches 4055 from 15 (it would take an increment of 56 / 3), so the frame is not a pass of the chain; what turns it the unit is open. The frame's order does not split a pass: the actor lists tick (the walker among them) before the view build at 0x80016670 and draw after it, every component stepped by 0x1F800393. The state is in Shadow Break's arm 0 (ctx[+0x279] = 0), which stores no drift; arm 1's TR z store (0x801F6B84, +0x20 a pass) is the only module writer a write watch sees, from the next arm on."
-
-[[cause]]
 id = "fog-sheets-newest-offset-word"
 kind = "test-setup"
 method = "correct"
 what = "A field state's fog sheets are seated rewound to the displayed pass (retail_fog_displayed), but stood against the camera's eased vertical offset _DAT_8007BCAC as the RAM holds it on its newest pass (LEGAIA_SEAT_FOG_OFFSET). The displayed frame's sheets stood on an older value of the ease, which the RAM no longer holds, so every sheet sits a few units high and its blend edges land on other pixels."
 how = "concnow_field_door_hop (RAM word 163, rising toward its gap 226 = target 6 less footing -220): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG_OFFSET=157', the best of a sweep over 130..171."
 evidence = "92% of the still's differing pixels (14583 of 15817) lie where the engine's frame changes when the sheets are dropped (LEGAIA_SEAT_FOG=x), and nearly all differ by one or two 5-bit steps in grey. The sweep reads 163 .7793 (seated), 160 .8170, 158 .8366, 157 .8791, 156 .8676, 155 .8608, 154 .8452, 150 .7955, 145 .7629, 140 .7390: one basin below the RAM's word, on the side the ease rises from. The ease steps by the gap over 16 while the player moves and by one once he stands (FUN_801DA390), so the passes between the displayed table and the save leave the older word unknown; the RAM's player stands settled on the save's pass (+0x16 == +0x1E, +0x18 == +0x20)."
+
+[[cause]]
+id = "killer-wolf-tr-z-landed-before-live"
+kind = "unrecoverable"
+method = "correct"
+what = "battle_doman_killer_wolf_terror_scream_mid_cast (step 3, display lag two passes) stands its camera TR z on 4838, where the walker task before the live one landed it; the live task then walked it -7 a vsync to the RAM's 4817. The frame on screen stands on 4837, one unit short of that landing, and the backdrop and the Killer Wolf sit a fraction of a pixel off with it."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=12,1227,0,1206,4837,-755,0,-305,0,0,1227,0,1280,4761,-1023,-0,-495,0': the seated pose with TR z 4837."
+evidence = "The pool chains 0x80081934 (TR z +9 toward 4915) -> 0x80081A0C (+1 toward 4838, landed) -> the live 0x80082AEC (-7 toward 4761), yaw 1227 -> 1224 -> 1227 on the builder's 0xC. 0x80081A0C's landing pass set out from 4835..4837 (each walks +3 onto 4838), and no older task stands in the pool to pin which; the sweep reads exact .9902 / .9991 / .9930 / .9867 / .9748 at 4836 / 4837 / 4838 / 4839 / 4840. The mid-range rule takes only a word the live task landed (walker_tasks::stand_open_words_mid_range), so it leaves this one on the walk back's 4838."
