@@ -1304,10 +1304,17 @@ init, holds there through `opurud`'s load, and expires in `opurud` at `91`,
 after the fade has left `2063` at volume `16` and before `opurud`'s `2064`
 commit. From `nilboa_delilas_family_pose`, inside `P2[7]`'s `9 (2028) · 5 (60) · 0xA`,
 the count reads `24` and climbs one a vsync to `62`, where the release stops
-`2032` (`39` vsyncs on); the commit follows `165` vsyncs later. The world ticks
-once a vsync and counts one a tick: a count that took
-the frame step on every tick would expire a field release at half its
-deadline and an overworld one at a third, cutting each fade at its midpoint.
+`2032` (`39` vsyncs on); the commit follows `165` vsyncs later. The expiry
+test is made on a frame begin only, so a release fires on a frame boundary:
+at frames of 4 a deadline of `60` fires 68 vsyncs past the arm frame's begin
+(`kor5` `P2[5]`'s closing fade opens on vsync `2307` and its source stops on
+`2375`), and the inn's `90` stops its score on the frame the step-4 hold reaches
+it. In the field and on the world map the world services the release on the
+ticks that open a game frame, crediting that frame's step; elsewhere (the
+in-field menu's CARD mode, outside the master driver) it counts one a tick. A
+count that took the step on every tick would expire a field release at half
+its deadline and an overworld one at a third; one that counted a vsync at a
+time ran every release on a step above 1 up to two frames early.
 Pinned by `engine-scene-host/tests/opening_audio_timeline_disc.rs`.
 
 The arm half also starts the fade the stop finishes: `FUN_800267A8` hands the

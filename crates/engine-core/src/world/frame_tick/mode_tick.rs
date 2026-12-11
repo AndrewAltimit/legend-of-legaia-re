@@ -317,48 +317,6 @@ impl World {
         self.tick_bgm_swap(self.clock.display_frame_step.clamp(1, 255));
         // The poller's battle pre-stage, behind both slots.
         self.tick_battle_prestage(self.clock.display_frame_step.clamp(1, 255));
-        // Retail's frame-begin driver services the timed sound-source
-        // auto-release before anything else in the frame (`FUN_800267FC`,
-        // called at `0x800169FC`). It runs once a game frame and its
-        // accumulator advances by that frame's step (`lbu v0,0x393` at
-        // `0x8002687C`), so the elapsed count is the vsyncs of the frames that
-        // ran: a deadline of `90` expires 91 vsyncs on at any cadence
-        // (`autorun_audio_timeline.lua` off `s1_newgame_field`: `opstati`'s
-        // release counts `2` a frame, `1` a vsync). The world ticks once a
-        // vsync, so it counts one a tick; crediting the frame step on every
-        // tick ran the release two times fast in the field and three on the
-        // world map, cutting each fade at its midpoint.
-        if self.clock.display_frame_step == 1 {
-            let step = 1;
-            // The teardown gates (`record[+8]` active, `_DAT_8007B868`) live
-            // in the libsnd voice binding the engine replaces, so the engine
-            // arm is "release when it fires" unconditionally.
-            if let legaia_engine_system::sound_state::SoundReleaseTick::Fired { .. } =
-                self.audio.sound_release.tick(step, true, false)
-            {
-                self.audio.pending_sound_release = true;
-                // What the expiry does is the field-BGM detach, inline: the
-                // released record is the BGM slot `0x8007052C`, and the arm
-                // at `0x80026828..0x8002686C` is `FUN_800266E0`'s body - pan
-                // reset `FUN_8002657C(0, slot)`, `FUN_80064370(slot[+0xA])`,
-                // `DAT_8007B708 = 0` - behind the same `_DAT_8007B868` gate.
-                // `FUN_800266E0` is BGM sub-op 2's primitive, so the expiry
-                // reaches both hosts' BGM routing as that pause.
-                //
-                // Inside a sub-op 9 -> 0xA swap the slot still holds the
-                // *outgoing* track (the poller `FUN_800243F0` stalls its
-                // install on the commit, and the router holds the incoming
-                // one the same way), so that is what the release stops - a
-                // cutscene's `9 · 5 · 0xA` fades the old score out while the
-                // new one waits for the commit.
-                self.pending_field_events.push(
-                    legaia_engine_field::field_events::FieldEvent::Bgm {
-                        text_id: 0,
-                        sub_op: 2,
-                    },
-                );
-            }
-        }
         // Step the active full-screen fade. A template with a hold countdown
         // is dropped once the ramp lands (hosts stop drawing the overlay); one
         // whose hold word is `-1` - the battle-end / escape template - keeps
@@ -479,6 +437,61 @@ impl World {
             self.clock.open_costed_game_frame();
         }
         self.clock.game_tick_fired = actor_tick_fired;
+        // Retail's frame-begin driver services the timed sound-source
+        // auto-release before anything else in the frame (`FUN_800267FC`,
+        // called at `0x800169FC`), ahead of the field VM's slice. It runs
+        // once a game frame and its accumulator advances by that frame's
+        // step (`lbu v0,0x393` at `0x8002687C`); the expiry test
+        // (`deadline - elapsed < 0` at `0x8002681C`) is only made on a frame
+        // begin. So a release fires on the first game frame whose begin finds
+        // the elapsed count past the deadline: at frames of 4 a deadline of
+        // `60` fires 68 vsyncs past the arm frame's begin, not 62 (`kor5`
+        // `P2[5]`'s closing fade: the decrescendo opens on vsync 2307, the
+        // source stops on 2375). Counting one a vsync fired every release on
+        // a step above 1 up to two frames early. Outside the master driver
+        // (the in-field menu's CARD mode) the game frame is the vsync.
+        // PORT: FUN_800267FC
+        let release_step = if self.clock.display_frame_step != 1 {
+            None
+        } else if !(runs_master_driver
+            && matches!(self.mode, SceneMode::Field | SceneMode::WorldMap))
+        {
+            Some(1)
+        } else if actor_tick_fired {
+            Some(self.clock.frame_step.max(1))
+        } else {
+            None
+        };
+        if let Some(step) = release_step {
+            // The teardown gates (`record[+8]` active, `_DAT_8007B868`) live
+            // in the libsnd voice binding the engine replaces, so the engine
+            // arm is "release when it fires" unconditionally.
+            if let legaia_engine_system::sound_state::SoundReleaseTick::Fired { .. } =
+                self.audio.sound_release.tick(step, true, false)
+            {
+                self.audio.pending_sound_release = true;
+                // What the expiry does is the field-BGM detach, inline: the
+                // released record is the BGM slot `0x8007052C`, and the arm
+                // at `0x80026828..0x8002686C` is `FUN_800266E0`'s body - pan
+                // reset `FUN_8002657C(0, slot)`, `FUN_80064370(slot[+0xA])`,
+                // `DAT_8007B708 = 0` - behind the same `_DAT_8007B868` gate.
+                // `FUN_800266E0` is BGM sub-op 2's primitive, so the expiry
+                // reaches both hosts' BGM routing as that pause.
+                //
+                // Inside a sub-op 9 -> 0xA swap the slot still holds the
+                // *outgoing* track (the poller `FUN_800243F0` stalls its
+                // install on the commit, and the router holds the incoming
+                // one the same way), so that is what the release stops - a
+                // cutscene's `9 · 5 · 0xA` fades the old score out while the
+                // new one waits for the commit.
+                self.pending_field_events.push(
+                    legaia_engine_field::field_events::FieldEvent::Bgm {
+                        text_id: 0,
+                        sub_op: 2,
+                    },
+                );
+            }
+        }
         // The script contexts stepped below time themselves on this clock
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
