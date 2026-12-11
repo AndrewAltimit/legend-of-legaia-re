@@ -799,6 +799,10 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_SEAT_FOG_OFFSET`: the camera's eased vertical offset the seated
     /// sheets stand against (`_DAT_8007BCAC`).
     pub seat_fog_offset: Option<i32>,
+    /// `LEGAIA_SEAT_FOG_TINT=r,g,b`: the fog tint `_DAT_8007BCB8..BA` the
+    /// seated sheets are lit by (op `4C 12`, `0x80` neutral), held on the
+    /// capture frame.
+    pub seat_fog_tint: Option<[u8; 3]>,
     /// Raised on the capture frame by the seating pass and taken by the
     /// frame's fog draw, which installs `seat_fog` and re-runs the frame's
     /// render step over it (`BootSession::seat_field_fog`) where the draw
@@ -1849,6 +1853,10 @@ impl ScreenshotConfig {
             seat_fog_offset: std::env::var("LEGAIA_SEAT_FOG_OFFSET")
                 .ok()
                 .and_then(|v| v.parse().ok()),
+            seat_fog_tint: std::env::var("LEGAIA_SEAT_FOG_TINT").ok().and_then(|v| {
+                let c: Vec<u8> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                <[u8; 3]>::try_from(c).ok()
+            }),
             script_gate: std::env::var("LEGAIA_SCRIPT_GATE")
                 .ok()
                 .and_then(|v| legaia_engine_capture::script_gate::ScriptGate::from_env(&v)),

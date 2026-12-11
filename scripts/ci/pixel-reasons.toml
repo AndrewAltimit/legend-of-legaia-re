@@ -88,7 +88,7 @@ id = "fog-sheets-newest-offset-word"
 kind = "test-setup"
 method = "correct"
 what = "A field state's fog sheets are seated rewound to the displayed pass (retail_fog_displayed), but stood against the camera's eased vertical offset _DAT_8007BCAC as the RAM holds it on its newest pass (LEGAIA_SEAT_FOG_OFFSET). The displayed frame's sheets stood on an older value of the ease, which the RAM no longer holds, so every sheet sits a few units high and its blend edges land on other pixels."
-how = "concnow_field_door_hop (RAM word 163, rising toward its gap 226 = target 6 less footing -220): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG_OFFSET=157', the best of a sweep over 130..171."
+how = "concnow_field_door_hop (RAM word 163, rising toward its gap 226 = target 6 less footing -220), with its fog tint seated (LEGAIA_SEAT_FOG_TINT, 106): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG_OFFSET=157', the best of a sweep over 130..171; .7834 seated, .9425 corrected."
 evidence = "92% of the still's differing pixels (14583 of 15817) lie where the engine's frame changes when the sheets are dropped (LEGAIA_SEAT_FOG=x), and nearly all differ by one or two 5-bit steps in grey. The sweep reads 163 .7793 (seated), 160 .8170, 158 .8366, 157 .8791, 156 .8676, 155 .8608, 154 .8452, 150 .7955, 145 .7629, 140 .7390: one basin below the RAM's word, on the side the ease rises from. The ease steps by the gap over 16 while the player moves and by one once he stands (FUN_801DA390), so the passes between the displayed table and the save leave the older word unknown; the RAM's player stands settled on the save's pass (+0x16 == +0x1E, +0x18 == +0x20)."
 
 [[cause]]

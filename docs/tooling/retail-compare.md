@@ -7345,9 +7345,15 @@ a compose the port gets wrong:
   the fog pool holds 27 particles whose ages are all under half of the
   `0x400` brightness ramp. The particles' colour is
   `grey * tint * brightness >> 15`, so retail's sheets are nearly black; the
-  port, past its settle, draws them at full strength over the cave's holes.
+  port, past its settle, drew them at full strength over the cave's holes.
   The same frame shows the scene geometry at full brightness while the word
   reads `27`, so the word is not a multiply on the whole field frame there.
+  The image child seats the tint the frame on screen lit its sheets with
+  (`retail_fog_tint`, `LEGAIA_SEAT_FOG_TINT`): each byte ramps through its
+  own slot of the ramp pool `0x801C66A0`, so a byte still ramping is taken
+  back the two frame steps between the newest frame and the screen
+  (`retona` `27 -> 38`, `.9386` to `.9906`; `concnow_field_door_hop`, ramping
+  `0x80 -> 90`, `105 -> 106`).
 - `keikoku_chest_open` shows the party HP readout over a chest whose record
   is already running: the chest actor (`P1`, `+0x50 = 19`) is engaged
   (`+0x10 & 0x100`), stepping (`+0x9C = 0`) and parked on its lid's end-latch

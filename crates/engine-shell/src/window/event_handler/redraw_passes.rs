@@ -1205,6 +1205,17 @@ impl PlayWindowApp {
             if let Some(offset) = sc.seat_fog_offset {
                 self.session.host.world.camera.offset_ease = offset;
             }
+            // The tint the state's sheets are lit by: a state caught inside an
+            // arrival holds the `4C 12` ramp part way, which the card load's
+            // replay has run to its end.
+            if let Some(tint) = sc.seat_fog_tint {
+                self.session.host.world.presentation.tint =
+                    Some(legaia_engine_system::fade::SceneTintRamp::to_target(
+                        None,
+                        tint.map(|c| f32::from(c) / 128.0),
+                        0,
+                    ));
+            }
             self.session.seat_field_fog(&fog, centre);
         }
         let view = self.host_view();

@@ -250,6 +250,12 @@ pub struct RetailObs {
     /// stand against (`FUN_8003F3FC` at `0x8003F448`): a clock of the steps the
     /// player walked, handed over as `LEGAIA_SEAT_FOG_OFFSET`.
     pub fog_offset: i32,
+    /// The fog tint `_DAT_8007BCB8..BA` (op `4C 12`, `0x80` neutral) of the
+    /// frame on screen ([`retail_fog_tint`]), whose one reader is the fog
+    /// update `FUN_8003F3FC`: a state caught inside a ramp holds it part way,
+    /// which the card load's replay runs to its end. Handed over as
+    /// `LEGAIA_SEAT_FOG_TINT`.
+    pub fog_tint: [u8; 3],
     /// The region roll's step counter `_DAT_8007B5FC` (`FUN_801D9E1C`): the
     /// steps left before the next random fight, walk history the card load
     /// does not carry. The walk film seats it, so a walk rolls where retail's
@@ -691,6 +697,7 @@ impl RetailObs {
                 None
             },
             fog_offset: game_anchors::u32_at(ram, 0x8007_BCAC) as i32,
+            fog_tint: retail_fog_tint(ram),
             encounter_step_counter: game_anchors::u32_at(ram, 0x8007_B5FC) as i32,
             vsync_phase: game_anchors::u32_at(ram, 0x8007_A894)
                 .wrapping_sub(game_anchors::u32_at(ram, 0x8007_97D4)),
@@ -1263,6 +1270,8 @@ impl RetailObs {
         if !self.fog.is_empty() {
             env.push(("LEGAIA_SEAT_FOG", fog_env(&self.fog)));
             env.push(("LEGAIA_SEAT_FOG_OFFSET", self.fog_offset.to_string()));
+            let [r, g, b] = self.fog_tint;
+            env.push(("LEGAIA_SEAT_FOG_TINT", format!("{r},{g},{b}")));
         }
         // A field or overworld state that holds no sheet says so: the child
         // ran the scene from its entry, and an emitter that spawned on the way
