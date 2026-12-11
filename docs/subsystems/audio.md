@@ -4967,8 +4967,12 @@ of Big Wave (`5.75` to `7` s) and Mystic Circle (`4.5` to `6.75` s) fit best `4.
 the frame's end ([settled](../reference/re-settled-threads/audio.md#when-does-a-ring-cue-sound-against-the-frame-that-pushed-it)).
 And the voices that fit at their best lag still read `0.8` to `0.9` with the band levels equal, which is
 phase: the clip's start or the converter's phase a fraction of a sample apart. Glare's `cast` row is the
-score, not the cast: under the cast its notes key `13` to `31` samples off the render's on the vsync,
-which costs a cymbal's window most of its correlation, while the cast alone reads `0.996`.
+score, not the cast, while the cast alone reads `0.996`. Fitted note by note against the recording
+(`scripts/ci/audio-note-fit.py`), its `537` notes key on the render's sample: the per-flush offset reads
+`-0.04 + 0.063` a staged voice with a scatter of `0.62` samples, and `0.156 / ratio` against pitch. What
+the render loses (`0.975` as rendered, `0.996` with every note at its own offset) is five of its `193`
+flushes, which land a whole vsync off (`-800`, `-382`, `+701`, `+506`, `-622` samples): the tick
+stream's phase on those calcs, not the SPU's.
 
 What it found on Call Wave, both from the disassembly and both confirmed by the recording:
 
