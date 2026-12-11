@@ -626,7 +626,7 @@ impl World {
         }
         if self.field_pool_drawn() {
             for p in self.ambient.fx.iter().filter(|p| !p.finished) {
-                let _ = scratch.walk_node(&p.state, false);
+                scratch.walk(&p.state, false);
             }
         }
         self.minigames.fishing_venue.ripple_build_walk(&mut scratch);

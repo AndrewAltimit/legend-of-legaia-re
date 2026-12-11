@@ -423,8 +423,22 @@ pub fn build_ribbon<T: TrigTable, R: FnMut() -> u32>(
     packed: u32,
     params: RibbonParams,
     trig: &T,
-    mut rand: R,
+    rand: R,
 ) -> Ribbon {
+    build_ribbon_into(mode, packed, params, trig, rand, Vec::new())
+}
+
+/// [`build_ribbon`] with its steps pushed onto `steps` (cleared first), so a
+/// caller can hand back the storage of an earlier ribbon.
+pub fn build_ribbon_into<T: TrigTable, R: FnMut() -> u32>(
+    mode: u32,
+    packed: u32,
+    params: RibbonParams,
+    trig: &T,
+    mut rand: R,
+    mut steps: Vec<RibbonStep>,
+) -> Ribbon {
+    steps.clear();
     let (count, suppressed) = split_packed_count(packed);
     let plane = RibbonPlane::from_mode(mode);
     let half = (count >> 1) + 1;
@@ -436,10 +450,10 @@ pub fn build_ribbon<T: TrigTable, R: FnMut() -> u32>(
     let mut wander = 0i32;
     let mut walk_x = 0i32;
     let mut walk_y = 0i32;
-    let mut steps: Vec<RibbonStep> = Vec::new();
 
     // Retail's loop bound is `i < count + 1`, so a `count` of 0 still writes
     // one step and a negative count writes none.
+    steps.reserve((count + 1).max(0) as usize);
     for i in 0..(count + 1).max(0) {
         // Radius for this step: 1 at the head, tapering over the second half.
         let radius = if half < i {
@@ -788,7 +802,6 @@ pub fn ribbon_mesh_for_actor(
 /// black `0x3C000000` corners, the fixed patch UVs), and twenty zero words
 /// (`0x801D0248..0x801D025C`).
 ///
-/// PORT: FUN_801CFA48 (the stores into its output block)
 pub fn ribbon_image(
     out_va: u32,
     ribbon: &Ribbon,
@@ -796,7 +809,27 @@ pub fn ribbon_image(
     flare: u32,
 ) -> crate::effect_default_arm::ScratchImage {
     let mut m = crate::effect_default_arm::ScratchImage::default();
+    ribbon_image_into(out_va, ribbon, core, flare, &mut m);
+    m
+}
+
+/// [`ribbon_image`] into `m`, which it clears first and whose storage it
+/// reuses: the scratch block's list walk runs it once per ribbon node
+/// ([`crate::effect_default_arm::DefaultArmScratch::walk`]).
+///
+/// PORT: FUN_801CFA48 (the stores into its output block)
+pub fn ribbon_image_into(
+    out_va: u32,
+    ribbon: &Ribbon,
+    core: u32,
+    flare: u32,
+    m: &mut crate::effect_default_arm::ScratchImage,
+) {
+    m.clear();
     let p = &ribbon.packets;
+    // Its extent: the packet chain past the vertices, six `0x24`-byte
+    // packets a drawn step, then the twenty zero words.
+    m.reserve(p.packet_base + 8 + (p.emitted_verts / RIBBON_VERTS_PER_STEP) * 6 * 0x24 + 0x50);
     m.sw(0, 0);
     m.sw(4, 0);
     m.sw(8, 0);
@@ -863,7 +896,6 @@ pub fn ribbon_image(
     for w in 0..20 {
         m.sw(t3 + w * 4, 0);
     }
-    m
 }
 
 /// [`ribbon_image`] for a node on the ribbon arm (`+0x9E & 0x2000`), built as
@@ -871,17 +903,44 @@ pub fn ribbon_image(
 pub fn ribbon_image_for_actor(
     s: &legaia_engine_vm::move_vm::ActorState,
 ) -> Option<crate::effect_default_arm::ScratchImage> {
+    let mut m = crate::effect_default_arm::ScratchImage::default();
+    ribbon_image_for_actor_into(s, &mut Vec::new(), &mut m)?;
+    Some(m)
+}
+
+/// [`ribbon_image_for_actor`] into `m`, with the emitter's steps built in
+/// `steps`: both are cleared first and keep their storage, so the scratch
+/// block's list walk allocates nothing per ribbon node once they have grown.
+/// `None` (off the ribbon arm) leaves `m` and `steps` empty.
+pub fn ribbon_image_for_actor_into(
+    s: &legaia_engine_vm::move_vm::ActorState,
+    steps: &mut Vec<RibbonStep>,
+    m: &mut crate::effect_default_arm::ScratchImage,
+) -> Option<()> {
+    m.clear();
+    steps.clear();
     let (mode, packed) = ribbon_call_args(s)?;
     let params = RibbonParams::from_actor(s);
     let mut rng = OverlayRng::new((i32::from(params.rng_seed) >> 2) as u32);
-    let ribbon = build_ribbon(mode, packed, params, &RetailTrig, || rng.draw());
+    let ribbon = build_ribbon_into(
+        mode,
+        packed,
+        params,
+        &RetailTrig,
+        || rng.draw(),
+        std::mem::take(steps),
+    );
     let (core, flare) = ribbon_colour_words(s);
-    Some(ribbon_image(
+    ribbon_image_into(
         0x8000_0000 + crate::effect_default_arm::SCRATCH_OFFSET,
         &ribbon,
         core,
         flare,
-    ))
+        m,
+    );
+    *steps = ribbon.steps;
+    steps.clear();
+    Some(())
 }
 
 /// The emitter the render dispatcher `FUN_8001ADA4`'s draw-kind-`4` case
