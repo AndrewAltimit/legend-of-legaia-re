@@ -11,13 +11,16 @@
 //! neither reads nor writes the file, so a capture's window never depends on
 //! where a player last left theirs.
 //!
-//! A fullscreen window keeps the position saved before it went fullscreen,
-//! and a desktop that does not report window positions (Wayland) leaves the
-//! file alone.
+//! A fullscreen window keeps the position saved before it went fullscreen
+//! while that is on the monitor it is shown on, and leaves a corner on that
+//! monitor otherwise
+//! ([`legaia_app_theme::placement::fullscreen_close_position`]), so it
+//! reopens where it was last shown. A desktop that does not report window
+//! positions (Wayland) leaves the file alone.
 
 use std::path::PathBuf;
 
-use legaia_app_theme::placement::{Monitor, restore_physical};
+use legaia_app_theme::placement::{Monitor, fullscreen_close_position, restore_physical};
 use serde::{Deserialize, Serialize};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
@@ -143,12 +146,11 @@ pub fn remember_game_size(window: &Window, option_scale: u8) {
     }
 }
 
-/// Remember where `window` is as `which`'s position. A fullscreen window, or
-/// a desktop that does not report positions, leaves the saved one as it is.
+/// Remember where `window` is as `which`'s position. A desktop that does
+/// not report positions leaves the saved one as it is; a fullscreen window
+/// keeps it when it is on the window's monitor and leaves a corner on that
+/// monitor otherwise ([`fullscreen_close_position`]).
 pub fn remember(which: Which, window: &Window) {
-    if window.fullscreen().is_some() {
-        return;
-    }
     let Ok(at) = window.outer_position() else {
         return;
     };
@@ -156,7 +158,21 @@ pub fn remember(which: Which, window: &Window) {
         return;
     };
     let mut saved = load();
-    let pos = Some([at.x, at.y]);
+    let pos = if window.fullscreen().is_some() {
+        let Some(m) = window.current_monitor() else {
+            return;
+        };
+        let on = Monitor {
+            x: m.position().x,
+            y: m.position().y,
+            width: m.size().width,
+            height: m.size().height,
+            scale: m.scale_factor(),
+        };
+        Some(fullscreen_close_position(*saved.slot(which), &on))
+    } else {
+        Some([at.x, at.y])
+    };
     if *saved.slot(which) == pos {
         return;
     }

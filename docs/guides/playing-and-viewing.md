@@ -198,9 +198,12 @@ start shows it ready, with *Play* focused, so `Enter` starts the game.
 The launcher and the game window each reopen where they last closed
 (`window-placement.toml` beside `launcher.toml`), as Explorer does, unless
 that spot is no longer on a connected monitor; then the desktop places them.
-A fullscreen game keeps the spot it had before it went fullscreen and
-reopens fullscreen on that spot's monitor, and a desktop that does not report window positions (Wayland) leaves placement to
-the desktop.
+A fullscreen game reopens fullscreen on the monitor it was last shown on:
+it keeps the spot it had before it went fullscreen while that spot is on
+the same monitor, and takes a spot on its monitor when it went fullscreen
+somewhere else (dragged across first, or moved with the desktop's own
+shortcut). A desktop that does not report window positions (Wayland) leaves
+placement to the desktop.
 
 The game window also comes back at the size it was dragged to (`game_size` in
 the same file), or maximized when it closed that way; a size that no longer
