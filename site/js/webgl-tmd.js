@@ -270,6 +270,10 @@ const SHADOW_NEAR_FRAC = 0.04;
 const SHADOW_NEAR_MIN = 24.0;
 /* The texture unit the shadow array lives on for the program's life. */
 const SHADOW_TEX_UNIT = 4;
+/* The GTE draw camera's per-instance matrices (`u_gte_inst`): a unit of
+ * their own, so the vertex stage's sampler never shares unit 0 with the
+ * VRAM's integer texture. */
+const GTE_INST_TEX_UNIT = 5;
 /* Words of mood at the head of the engine's lighting packet
  * (`play_lighting_frame`): the three `LightingMood::uniforms` words, then
  * `window_word` (the window glow). The light and glow counts follow. */
@@ -323,6 +327,10 @@ class TmdRenderer {
     this.locPrimNear = gl.getUniformLocation(this.program, 'u_prim_near');
     this.locGroundDrop = gl.getUniformLocation(this.program, 'u_ground_drop');
     this.locGteSat = gl.getUniformLocation(this.program, 'u_gte_sat');
+    this.locGteDraw = gl.getUniformLocation(this.program, 'u_gte_draw');
+    this.locGteMvp = gl.getUniformLocation(this.program, 'u_gte_mvp');
+    this.locGteFocus = gl.getUniformLocation(this.program, 'u_gte_focus');
+    this.locGteEye = gl.getUniformLocation(this.program, 'u_gte_eye');
     this.locTaaJitter = gl.getUniformLocation(this.program, 'u_taa_jitter');
     this.locOcclFocus  = gl.getUniformLocation(this.program, 'u_occl_focus');
     this.locOcclParams = gl.getUniformLocation(this.program, 'u_occl_params');
@@ -463,6 +471,9 @@ class TmdRenderer {
      * every other page. */
     this.primNear = [0, 0, 0, 0];
     this.gteSat = [0, 0, 0, 0];
+    this.gteCamWords = null;
+    this.gteDrawMatrix = null;
+    this._gteDrawOn = false;
     /* Draw by ordering-table entry (setLinkEntries). */
     this.linkEntries = false;
     /* The field ground's depth rule (setGroundDrop); 0 = retail's buckets. */
@@ -499,6 +510,20 @@ class TmdRenderer {
       const locs = ['a_inst_m0', 'a_inst_m1', 'a_inst_m2', 'a_inst_m3']
         .map(n => gl.getAttribLocation(this.program, n));
       this.locInstM = this.locInstanced && locs.every(l => l >= 0) ? locs : null;
+    }
+    /* An instanced run's whole-register matrices under the GTE draw camera
+     * (`u_gte_inst`, RGBA32F, five texels a row, one row per instance). */
+    this.locGteInst = gl.getUniformLocation(this.program, 'u_gte_inst');
+    if (this.locGteInst) {
+      this.gteInstTex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + GTE_INST_TEX_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, this.gteInstTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 5, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(20));
+      gl.activeTexture(gl.TEXTURE0);
+      gl.useProgram(this.program);
+      gl.uniform1i(this.locGteInst, GTE_INST_TEX_UNIT);
     }
 
     /* Field-character hybrid mode: when set, draws bind the per-vertex
@@ -945,6 +970,14 @@ class TmdRenderer {
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.locMvp, false, mvp);
     gl.uniformMatrix4fv(this.locModel, false, IDENTITY4);
+    /* The GTE draw camera (`setGteCamera`) reaches only a draw under an
+     * engine view-projection - the play page's dance hall and Baka duel,
+     * whose frame stages it as the native window's `active_gte_camera` does
+     * for those venues: the one mesh, world space under the identity model,
+     * takes the whole registers of that camera. */
+    const gteOn = !!(this.mvpOverride && this.gteDrawMatrix);
+    this._stageGteFrame(gteOn);
+    if (gteOn) this._stageGteDraw(mvp, IDENTITY4, false);
     if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, 0);
     /* The single-mesh viewer never bends (the curve is an overworld
      * scene-pass term, staged by renderAssembled). */
@@ -952,8 +985,16 @@ class TmdRenderer {
     /* Nor near-reject: another scene-pass word on the shared program. */
     if (this.locPrimNear) gl.uniform4f(this.locPrimNear, 0, 0, 0, 0);
     if (this.locGroundDrop) gl.uniform1f(this.locGroundDrop, 0);
-    /* Nor the GTE's register limits (the same scene-pass staging). */
-    if (this.locGteSat) gl.uniform4f(this.locGteSat, 0, 0, 0, 0);
+    /* The GTE's register limits (the same scene-pass staging): only a draw
+     * under an engine view-projection takes the frame's word - the play
+     * page's dance hall and Baka duel, whose frame stages it from the shared
+     * `camera_frame::gte_saturation` as the native window's
+     * `set_gte_saturation` does for those venues (zero for every other mode,
+     * and on a page that never stages one). The orbit framing has no GTE. */
+    if (this.locGteSat) {
+      const g = this.mvpOverride && this.gteSat ? this.gteSat : null;
+      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, 0, 0);
+    }
     if (this.locTaaJitter) gl.uniform2f(this.locTaaJitter, 0, 0);
     /* Nor does it NCLIP-reject: `u_nclip_cull` is a scene-pass word too
      * (renderAssembled stages `nclipCull`), and the uniform persists on the

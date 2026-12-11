@@ -11,6 +11,7 @@
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_field::camera::FieldCullView;
 use legaia_engine_scene::field_view_window::{GroundEmitter, ViewCells, view_cells};
+use legaia_render_kernels::gte::GteMat3;
 use psx_retail_exec::{A0, A1, A2, A3, Stop};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -115,14 +116,29 @@ fn the_visible_tile_crop_matches_the_pass() {
             if rng.below(4) == 0 {
                 r[3] = 0x7E + rng.below(2) as u8;
             }
+            // A region whose first row sits at the map's far edge: the row
+            // floor `R1 + 2` clamps to `0x7E` (`0x801F7374..0x801F7384`), and
+            // the walk's first rows fall under `R1 - 1` (`0x801F7528`).
+            if rng.below(8) == 0 {
+                r[1] = 0x7D + rng.below(3) as u8;
+                r[3] = r[1] + 1 + rng.below(2) as u8;
+            }
             r
         };
-        let window: [i8; 4] = [
+        let mut window: [i8; 4] = [
             -(rng.below(10) as i8),
             -(rng.below(10) as i8),
             rng.below(10) as i8,
             rng.below(12) as i8,
         ];
+        // Now and then a window wound inside out by ten tiles or more, which
+        // walks no column or no row at all (`blez` at `0x801F74C0` /
+        // `0x801F74D4`).
+        match rng.below(16) {
+            0 => window[3] = window[1] - 10 - rng.below(3) as i8,
+            1 => window[2] = window[0] - 10 - rng.below(3) as i8,
+            _ => {}
+        }
         // The focus, stored negated, around the region (and now and then
         // well outside it, where the clamp moves the window).
         let spread = if round % 4 == 0 { 0x2000 } else { 0x800 };
@@ -557,4 +573,578 @@ fn the_overworld_decoration_sweep_matches_the_gate() {
         drawn > 5000 && clamped > 100,
         "drawn {drawn} clamped {clamped}"
     );
+}
+
+/// One per-cell draw of the decoration pass as the dispatcher sees it: the
+/// cell, its three arguments, the eye-relative position the prep stored
+/// (`0x1F8002C4`), the GTE's `RT` / `TR` and light matrix, and the frame
+/// camera words the prep composed them from (`0x1F8002EC`).
+#[derive(Debug, Clone, PartialEq)]
+struct CellDraw {
+    cell: (i32, i32),
+    args: [u32; 3],
+    rel: [i16; 3],
+    rt: GteMat3,
+    tr: [i32; 3],
+    llm: GteMat3,
+    cam: GteMat3,
+    cam_tr: [i32; 3],
+}
+
+/// A GTE matrix out of its five packed control (or memory) words.
+fn unpack(w: [u32; 5]) -> GteMat3 {
+    let h = |k: usize| [w[k] as i16, (w[k] >> 16) as i16];
+    let [a, b] = h(0);
+    let [c, d] = h(1);
+    let [e, f] = h(2);
+    let [g, i] = h(3);
+    GteMat3 {
+        m: [[a, b, c], [d, e, f], [g, i, w[4] as i16]],
+    }
+}
+
+const CAMERA_ANGLES: u32 = 0x8007_B790;
+const BASE_MATRIX: u32 = 0x8007_BF10;
+const EYE: u32 = 0x8008_40B8;
+const FOCUS_Y: u32 = 0x8008_911C;
+const HEIGHTS: u32 = 0x1F80_035C;
+const LIGHT: u32 = 0x1F80_03A8;
+const BASE_WORD: u32 = 0x8007_BB48;
+
+/// The decoration pass's per-cell draw prep (`0x801F75DC..0x801F78D0`) run
+/// whole off the disc, every draw's arguments and GTE state held to the port.
+/// Per drawn cell the pass
+///
+/// - stores the cell's position less the focus (`0x801F7630..0x801F76E0`):
+///   the record's offsets on the loop's cell, its Y the round-toward-zero
+///   mean of the four corner heights (`bgez` at `0x801F76CC`), which is
+///   `Placement::world_y` less the focus (the decoration list
+///   `parse_walk_decorations` through `resolve_env_draws`);
+/// - runs it under the frame's camera words (`cop2 0x480012` at
+///   `0x801F76F8`) into `TR` - `gte::mvmva`;
+/// - rebuilds `RT` from the base matrix and the camera angles less the
+///   flagged axes on a `+0x12 & 0x380` record (`0x801F770C..0x801F7798`),
+///   then post-multiplies the record's own `+0x08 / +0x0A / +0x0C`
+///   rotations where non-zero (`0x801F779C..0x801F77E0`): the port's
+///   `GteMat3::rot_*_psx` factors through `GteMat3::mul`, in that order;
+/// - for a model with normals (`object[+0x0C]`, `0x801F7814`) folds the
+///   record's angles into the light matrix as `L * Rz * Ry * Rx`
+///   (`0x801F781C..0x801F7878`), the reverse of the geometry's order:
+///   `field_lit_mesh::cell_light_matrix`, which the hosts shade a cell's lit
+///   rows under (a placed object's `L * Rot` agrees only for a cell turned
+///   about Y alone);
+/// - draws the record's model (`record[+0x10]` past the pack prefix) with the
+///   colour word `_DAT_8007BB48`, `0x40000000` for a record with a cull
+///   radius and `0x10000000` for its farthest-corner flag
+///   (`0x801F7898..0x801F78C8`), and level `0`.
+#[test]
+fn the_decoration_cells_draw_as_the_pass_prepares_them() {
+    differential!(prot(900, PASS));
+    decoration_prep(false);
+}
+
+/// The kingdom overworld's decoration sweep `FUN_801F69D8` (PROT 0901) runs
+/// the same per-cell prep (`0x801F6F3C..0x801F7258`) but for its draw
+/// arguments: the colour word is the constant `0x00D0D0D0` with the same two
+/// raised bits, and the level is the decoration cue off the cell's `TR` z,
+/// `max(TRZ - 0x5000, 0) >> 3` clamped to `0x1000` (`0x801F71F8..0x801F7220`)
+/// - `overworld_ground_cue::decoration_cue_ir0`.
+#[test]
+fn the_overworld_decoration_cells_draw_as_the_sweep_prepares_them() {
+    differential!(prot(901, OVERWORLD_SWEEP));
+    decoration_prep(true);
+}
+
+fn decoration_prep(overworld: bool) {
+    use legaia_engine_field::overworld_ground_cue::decoration_cue_ir0;
+    use legaia_engine_scene::field_env::resolve_env_draws;
+    use legaia_render_kernels::field_light::mul_matrix0;
+    use legaia_scene_formats::field_objects::parse_walk_decorations;
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        return;
+    };
+    let (entry, pass) = if overworld {
+        (901, OVERWORLD_SWEEP)
+    } else {
+        (900, PASS)
+    };
+    cpu.mem.load(
+        SLOT_B_BASE,
+        &disc.read_entry(entry).expect("slot-B overlay"),
+    );
+    cpu.mem.wr32(0x8007_B81C, 0x8007_0A2C);
+    cpu.mem.wr32(0x8007_B7F8, 0x8007_122C);
+    cpu.mem.wr32(MAP_PTR, MAP);
+    // The base matrix: the field's six-fold world scale, no translation.
+    for (k, w) in [0x6000u32, 0, 0x6000, 0, 0x6000, 0, 0, 0]
+        .iter()
+        .enumerate()
+    {
+        cpu.mem.wr32(BASE_MATRIX + 4 * k as u32, *w);
+    }
+    let base = GteMat3 {
+        m: [[0x6000, 0, 0], [0, 0x6000, 0], [0, 0, 0x6000]],
+    };
+    // Every pack slot its own model; some carry normals (`+0x0C` of the
+    // object at `+0x0C`).
+    for k in 0..0x80u32 {
+        cpu.mem.wr32(MODELS + 4 * k, DUMMY_MODEL + 0x40 * k);
+        cpu.mem.load(DUMMY_MODEL + 0x40 * k, &[0; 0x40]);
+        if k.is_multiple_of(3) {
+            cpu.mem.wr32(DUMMY_MODEL + 0x40 * k + 0x18, 0x8017_0000);
+        }
+    }
+    let draws = Rc::new(RefCell::new(Vec::<CellDraw>::new()));
+    {
+        let draws = draws.clone();
+        cpu.hook_cpu(DISPATCH, move |c| {
+            let m = &mut c.mem;
+            let col = m.rd32(FIRST) as i32 + c.regs.r[18] as i32;
+            let row = m.rd32(FIRST + 4) as i32 + c.regs.r[19] as i32;
+            let ctrl = |k: usize| c.gte.read_ctrl(k);
+            let cam = unpack(std::array::from_fn(|k| {
+                if k < 4 {
+                    m.rd32(0x1F80_02EC + 4 * k as u32)
+                } else {
+                    u32::from(m.rd16(0x1F80_02FC))
+                }
+            }));
+            let d = CellDraw {
+                cell: (col, row),
+                args: [c.regs.r[A0], c.regs.r[A1], c.regs.r[A2]],
+                rel: std::array::from_fn(|k| m.rd16(0x1F80_02C4 + 2 * k as u32) as i16),
+                rt: unpack(std::array::from_fn(ctrl)),
+                tr: std::array::from_fn(|k| ctrl(5 + k) as i32),
+                llm: unpack(std::array::from_fn(|k| ctrl(8 + k))),
+                cam,
+                cam_tr: std::array::from_fn(|k| m.rd32(0x1F80_0300 + 4 * k as u32) as i32),
+            };
+            draws.borrow_mut().push(d);
+        });
+    }
+    if overworld {
+        cpu.hook(OVERWORLD_SKY, |_, _| {});
+        cpu.hook(0x8005_FB84, |r, _| r.r[psx_retail_exec::V0] = 0);
+        cpu.hook(OVERWORLD_GROUND, |_, _| {});
+    } else {
+        for va in [GROUND, GROUND_ALT] {
+            cpu.hook(va, |_, _| {});
+        }
+    }
+    let mut rng = Rng(0x4345_4C4C ^ u64::from(overworld));
+    // tilted, camera-facing, lit, cued, far-corner, negative mean, lit and
+    // tilted (where the hosts' light order differs)
+    let mut reached = [0usize; 7];
+    let mut light_order_differs = 0usize;
+    // the overworld cue: none, part way, clamped
+    let mut cue_reached = [0usize; 3];
+    for round in 0..600 {
+        let mut map = vec![0u8; 0x10000];
+        for b in map.iter_mut() {
+            *b = rng.next() as u8;
+        }
+        for cell in 0..0x4000usize {
+            let at = 0x8000 + 2 * cell;
+            let mut w = u16::from_le_bytes([map[at], map[at + 1]]) & !0x2000;
+            // The pass draws a record-0 cell like any other (no index test
+            // at `0x801F7570..0x801F757C`), and so does the port's list.
+            if rng.below(3) == 0 {
+                w |= 0x2000;
+            }
+            map[at..at + 2].copy_from_slice(&w.to_le_bytes());
+        }
+        for rec in 0..0x200usize {
+            let r = &mut map[rec * 0x20..rec * 0x20 + 0x20];
+            r[0x1E] = rng.below(3) as u8;
+            r[0x11] = 0;
+            r[0x10] &= 0x3F;
+            // Half the records turned about each axis, the rest square.
+            for k in [8usize, 0xA, 0xC] {
+                if rng.below(2) == 0 {
+                    r[k] = 0;
+                    r[k + 1] = 0;
+                }
+            }
+        }
+        cpu.mem.load(MAP, &map);
+        let lut: [i16; 16] = std::array::from_fn(|_| rng.below(0x800) as i16 - 0x400);
+        for (k, h) in lut.iter().enumerate() {
+            // The runtime holds the LUT negated (`Placement::world_y`).
+            cpu.mem
+                .wr16(HEIGHTS + 2 * k as u32, h.wrapping_neg() as u16);
+        }
+        let bias = rng.below(0x40);
+        cpu.mem.wr32(MODEL_BIAS, bias);
+        let word = rng.next() & 0x0FFF_FFFF;
+        cpu.mem.wr32(BASE_WORD, word);
+        let angles: [u16; 3] = std::array::from_fn(|_| rng.below(0x1000) as u16);
+        for (k, a) in angles.iter().enumerate() {
+            cpu.mem.wr16(CAMERA_ANGLES + 2 * k as u32, *a);
+        }
+        for k in 0..3 {
+            // The overworld's eye sits far enough back for the decoration
+            // cue to run from none to its clamp.
+            let reach = if overworld && k == 2 { 0x14000 } else { 0x4000 };
+            cpu.mem
+                .wr32(EYE + 4 * k, (rng.below(reach) as i32 - 0x2000) as u32);
+        }
+        // The world light matrix as the hosts build it from the light angles.
+        let field_light = legaia_render_kernels::field_light::FieldLight {
+            angles: std::array::from_fn(|_| rng.below(0x1000) as i16),
+            back: [0x20; 3],
+        };
+        let light = field_light.light_matrix();
+        for (k, w) in [
+            [light[0][0], light[0][1]],
+            [light[0][2], light[1][0]],
+            [light[1][1], light[1][2]],
+            [light[2][0], light[2][1]],
+            [light[2][2], 0],
+        ]
+        .iter()
+        .enumerate()
+        {
+            cpu.mem.wr32(
+                LIGHT + 4 * k as u32,
+                (w[0] as u16 as u32) | (w[1] as u16 as u32) << 16,
+            );
+        }
+        let light_m = GteMat3 {
+            m: light.map(|r| r.map(|v| v as i16)),
+        };
+        let region = {
+            let x0 = rng.below(0x60) as u8;
+            let z0 = rng.below(0x60) as u8;
+            [
+                x0,
+                z0,
+                x0 + 4 + rng.below(0x1C) as u8,
+                z0 + 4 + rng.below(0x1C) as u8,
+            ]
+        };
+        let window: [i8; 4] = [
+            -(rng.below(10) as i8),
+            -(rng.below(10) as i8),
+            rng.below(10) as i8,
+            rng.below(12) as i8,
+        ];
+        let fx = i32::from(region[0] + region[2]) * 64 + rng.below(0x1000) as i32 - 0x800;
+        let fz = i32::from(region[1] + region[3]) * 64 + rng.below(0x1000) as i32 - 0x800;
+        let fy_stored = rng.below(0x800) as i16 - 0x400;
+        cpu.mem.wr32(FOCUS_X, (-fx) as u32);
+        cpu.mem.wr32(FOCUS_Z, (-fz) as u32);
+        cpu.mem.wr16(FOCUS_Y, fy_stored as u16);
+        for k in 0..4 {
+            cpu.mem.wr8(REGION + k as u32, region[k]);
+            cpu.mem.wr8(WINDOW + k as u32, window[k] as u8);
+        }
+        cpu.mem.wr32(ALT_EMITTER, 0);
+        draws.borrow_mut().clear();
+        assert_eq!(cpu.call(pass, &[]), Stop::Returned, "round {round}");
+
+        // The port's decoration list over the same map.
+        let env: Vec<usize> = (0..0x10000).collect();
+        let (list, _) = resolve_env_draws(&env, &parse_walk_decorations(&map), Some(lut));
+        let by_cell: std::collections::HashMap<(i32, i32), _> = list
+            .iter()
+            .map(|d| ((i32::from(d.cell.0), i32::from(d.cell.1)), d))
+            .collect();
+        let mut prev_llm: Option<GteMat3> = None;
+        for got in draws.borrow().iter() {
+            let ctx = format!("round {round} cell {:?}", got.cell);
+            let d = by_cell.get(&got.cell).unwrap_or_else(|| {
+                let at = (0x8000 + got.cell.1 * 0x100 + got.cell.0 * 2) as usize;
+                panic!(
+                    "{ctx}: no port draw (cell word {:#06x})",
+                    u16::from_le_bytes([map[at], map[at + 1]])
+                )
+            });
+            let rel = [
+                (d.world_x - fx) as i16,
+                (d.world_y + i32::from(fy_stored)) as i16,
+                (d.world_z - fz) as i16,
+            ];
+            assert_eq!(
+                got.rel,
+                rel,
+                "{ctx}: position (floor {:?} y_off {} fy {fy_stored} lut {lut:?})",
+                d.floor,
+                map_y_off(&map, got.cell)
+            );
+            assert_eq!(
+                got.tr,
+                legaia_render_kernels::gte::mvmva(&got.cam, got.cam_tr, rel),
+                "{ctx}: TR"
+            );
+            let mut rt = if d.view_skip != 0 {
+                let mut m = base;
+                if d.view_skip & 0x80 == 0 {
+                    m = m.mul(&GteMat3::rot_x_psx(angles[0]));
+                }
+                if d.view_skip & 0x100 == 0 {
+                    m = m.mul(&GteMat3::rot_y_psx(angles[1]));
+                }
+                if d.view_skip & 0x200 == 0 {
+                    m = m.mul(&GteMat3::rot_z_psx(angles[2]));
+                }
+                reached[1] += 1;
+                m
+            } else {
+                got.cam
+            };
+            let rec = [d.rot_x, d.rot_y, d.rot_z];
+            if rec[0] != 0 {
+                rt = rt.mul(&GteMat3::rot_x_psx(rec[0]));
+            }
+            if rec[1] != 0 {
+                rt = rt.mul(&GteMat3::rot_y_psx(rec[1]));
+            }
+            if rec[2] != 0 {
+                rt = rt.mul(&GteMat3::rot_z_psx(rec[2]));
+            }
+            assert_eq!(got.rt, rt, "{ctx}: RT flags {:#x} rot {rec:?}", d.view_skip);
+            let model = DUMMY_MODEL + 0x40 * (d.env_slot as u32 + bias);
+            assert_eq!(got.args[0], model + 0xC, "{ctx}: model");
+            let lit = (d.env_slot as u32 + bias).is_multiple_of(3);
+            if lit {
+                let llm = light_m
+                    .mul(&GteMat3::rot_z_psx(rec[2]))
+                    .mul(&GteMat3::rot_y_psx(rec[1]))
+                    .mul(&GteMat3::rot_x_psx(rec[0]));
+                assert_eq!(got.llm, llm, "{ctx}: light matrix");
+                // The hosts' cell fold, and the placed fold it differs from
+                // once the cell is tilted.
+                assert_eq!(
+                    legaia_engine_field::field_lit_mesh::cell_light_matrix(&field_light, rec),
+                    got.llm.m.map(|r| r.map(i32::from)),
+                    "{ctx}: the hosts' cell light fold"
+                );
+                let placed = mul_matrix0(
+                    &light,
+                    &legaia_engine_field::field_lit_mesh::draw_rotation(rec[0], rec[1], rec[2]),
+                );
+                if rec[0] != 0 || rec[2] != 0 {
+                    light_order_differs +=
+                        usize::from(placed != got.llm.m.map(|r| r.map(i32::from)));
+                    reached[6] += 1;
+                }
+                reached[2] += 1;
+            } else if let Some(prev) = &prev_llm {
+                // A model without normals leaves the light matrix as the
+                // last lit draw set it.
+                assert_eq!(&got.llm, prev, "{ctx}: light matrix untouched");
+            }
+            prev_llm = Some(got.llm);
+            let cued = d.cull_radius != 0;
+            let (base_word, level) = if overworld {
+                (0x00D0_D0D0, decoration_cue_ir0(i64::from(got.tr[2])) as u32)
+            } else {
+                (word, 0)
+            };
+            let want = base_word | u32::from(cued) << 30 | u32::from(d.far_corner_order) << 28;
+            assert_eq!(got.args[1], want, "{ctx}: colour word");
+            assert_eq!(got.args[2], level, "{ctx}: level");
+            if overworld {
+                cue_reached[usize::from(level > 0) + usize::from(level == 0x1000)] += 1;
+            }
+            reached[0] += usize::from(rec.iter().any(|&a| a != 0));
+            reached[3] += usize::from(cued);
+            reached[4] += usize::from(d.far_corner_order);
+            reached[5] += usize::from(d.world_y - i32::from(map_y_off(&map, got.cell)) < 0);
+        }
+    }
+    eprintln!(
+        "arms {reached:?}; the placed-object fold differs on {light_order_differs} lit tilted cells"
+    );
+    assert!(reached.iter().all(|&n| n > 50), "arms {reached:?}");
+    assert!(
+        !overworld || cue_reached.iter().all(|&n| n > 50),
+        "cue {cue_reached:?}"
+    );
+}
+
+/// The record `+0x02` Y offset of the cell's record, to tell the corner mean's
+/// sign apart from the offset's.
+fn map_y_off(map: &[u8], cell: (i32, i32)) -> i16 {
+    let at = (0x8000 + cell.1 * 0x100 + cell.0 * 2) as usize;
+    let rec = usize::from(u16::from_le_bytes([map[at], map[at + 1]]) & 0x1FF) * 0x20;
+    i16::from_le_bytes([map[rec + 2], map[rec + 3]])
+}
+
+/// A ground packet's four screen corners, packet order.
+type GroundQuad = [[i32; 2]; 4];
+
+/// The overworld ground emitter `FUN_801F89B8` (PROT 0901) run whole under a
+/// seated GTE and the real curvature table, every linked `POLY_FT4` held to
+/// the port: which cells link (`overworld_ground_link::ground_cell_verdict`:
+/// the off-screen, near and bent-winding tests), each corner's bent screen
+/// point, the packet colour (`overworld_ground_cue::ground_cue_color` off the
+/// `(x + 1, z)` corner's `SZ`) and the ordering-table entry
+/// (`overworld_draw_order::ground_ot_index` over the four corners' `SZ`).
+#[test]
+fn the_overworld_ground_cells_link_as_the_emitter_decides() {
+    use crate::world_map_prim_leaves::{project, seat_gte};
+    use legaia_engine_field::overworld_draw_order::ground_ot_index;
+    use legaia_engine_field::overworld_ground_cue::ground_cue_color;
+    use legaia_engine_field::overworld_ground_link::{GroundCellVerdict, ground_cell_verdict};
+    use legaia_render_kernels::overworld_curvature::curvature_table;
+    use psx_retail_exec::gte::Gte;
+    differential!(prot(901, OVERWORLD_GROUND));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        return;
+    };
+    cpu.mem
+        .load(SLOT_B_BASE, &disc.read_entry(901).expect("PROT 0901"));
+    cpu.mem.wr32(MAP_PTR, MAP);
+    cpu.mem.wr32(CURVATURE_PTR, CURVATURE);
+    for (i, &e) in curvature_table().iter().enumerate() {
+        cpu.mem.wr16(CURVATURE + 2 * i as u32, e as u16);
+    }
+    const BASE_COLOUR: u32 = 0x1F80_0398;
+    const LINK_MASK: u32 = 0x1F80_03FC;
+    const OT_WORDS: u32 = 0x900;
+    let mut rng = Rng(0x4752_4E44);
+    let mut verdicts = [0usize; 4];
+    for round in 0..1200 {
+        let mut map = vec![0u8; 0x10000];
+        for b in map.iter_mut() {
+            *b = rng.next() as u8;
+        }
+        cpu.mem.load(MAP, &map);
+        let heights: [i16; 16] = std::array::from_fn(|_| rng.below(0x400) as i16 - 0x200);
+        for (k, h) in heights.iter().enumerate() {
+            cpu.mem.wr16(HEIGHTS + 2 * k as u32, *h as u16);
+        }
+        let base = 0x2C00_0000 | (rng.next() & 0x00FF_FFFF);
+        cpu.mem.wr32(BASE_COLOUR, base);
+        cpu.mem.wr32(PACKET_CURSOR, PACKETS);
+        cpu.mem.wr32(OT_PTR, OT);
+        cpu.mem.wr32(LINK_MASK, 0x00FF_FFFF);
+        for w in 0..OT_WORDS {
+            cpu.mem.wr32(OT + 4 * w, 0x00FF_FFFF);
+        }
+        // An overworld camera: pitched down onto the continent, the focus a
+        // few cells off, now and then close enough for the near test.
+        let mut g = Gte::default();
+        let tr = [
+            rng.below(0x400) as i32 - 0x200,
+            rng.below(0x400) as i32 - 0x200,
+            if rng.below(6) == 0 {
+                rng.below(0x200) as i32
+            } else {
+                0x200 + rng.below(0x3000) as i32
+            },
+        ];
+        seat_gte(
+            &mut g,
+            rng.below(0x1000),
+            0x100 + rng.below(0x300),
+            tr,
+            0x100 + rng.below(0x200),
+        );
+        cpu.gte = g.clone();
+        let window: [i8; 4] = {
+            let (c0, r0) = (-(rng.below(6) as i8), -(rng.below(6) as i8));
+            [
+                c0,
+                r0,
+                c0 + 1 + rng.below(8) as i8,
+                r0 + 1 + rng.below(8) as i8,
+            ]
+        };
+        for (k, &w) in window.iter().enumerate() {
+            cpu.mem.wr8(WINDOW + k as u32, w as u8);
+        }
+        let first = [rng.below(0x80) as i32, rng.below(0x80) as i32];
+        let sub = [rng.below(0x80) as i32 - 0x40, rng.below(0x80) as i32 - 0x40];
+        let stop = cpu.call(
+            OVERWORLD_GROUND,
+            &[
+                first[0] as u32,
+                first[1] as u32,
+                sub[0] as u32,
+                sub[1] as u32,
+            ],
+        );
+        assert_eq!(stop, Stop::Returned, "round {round}");
+
+        // Retail's packets, in emission order, with their table entry.
+        let mut got: Vec<(u32, u32, GroundQuad, [u8; 3])> = Vec::new();
+        for k in 0..OT_WORDS {
+            let mut p = cpu.mem.rd32(OT + 4 * k) & 0x00FF_FFFF;
+            while p != 0x00FF_FFFF {
+                let a = 0x8000_0000 | p;
+                let words: Vec<u32> = (0..10).map(|k| cpu.mem.rd32(a + 4 * k)).collect();
+                let xy = |k: usize| {
+                    [
+                        i32::from(words[k] as i16),
+                        i32::from((words[k] >> 16) as i16),
+                    ]
+                };
+                let c = words[1];
+                got.push((
+                    a,
+                    k,
+                    [xy(2), xy(4), xy(6), xy(8)],
+                    [c as u8, (c >> 8) as u8, (c >> 16) as u8],
+                ));
+                p = cpu.mem.rd32(a) & 0x00FF_FFFF;
+            }
+        }
+        got.sort_by_key(|g| g.0);
+
+        // The port: the emitter's walk, each corner projected and bent.
+        let byte = |r: i32, c: i32, d: i32| {
+            let at = 0x4000 + (r * 0x80 + c + d) as usize;
+            heights[usize::from(map[at] & 0xF)]
+        };
+        let corner = |x: i16, y: i16, z: i16| {
+            let (s, sz) = project(&g, [x, y, z]);
+            let rows = i32::from(curvature_table()[((sz as u32 >> 5) + 1) as usize]);
+            (
+                [s[0], i32::from((s[1] as i16).wrapping_add(rows as i16))],
+                sz,
+            )
+        };
+        let cols = (i32::from(window[2]) - i32::from(window[0])).max(1);
+        let rows = (i32::from(window[3]) - i32::from(window[1])).max(1);
+        let x0 = ((i32::from(window[0]) << 7) + sub[0]) as i16;
+        let mut want = Vec::new();
+        for j in 0..rows {
+            let r = (first[1] + j) & 0x7F;
+            let z = ((i32::from(window[1]) << 7) + sub[1] + 0x80 * j) as i16;
+            let c0 = first[0] & 0x7F;
+            let mut prev = [
+                corner(x0, byte(r, c0, 0), z),
+                corner(x0, byte(r, c0, 0x80), z.wrapping_add(0x80)),
+            ];
+            for i in 0..cols {
+                let x = x0.wrapping_add((0x80 * (i + 1)) as i16);
+                let new = [
+                    corner(x, byte(r, c0 + i, 1), z),
+                    corner(x, byte(r, c0 + i, 0x81), z.wrapping_add(0x80)),
+                ];
+                let sxy = [prev[0].0, new[0].0, prev[1].0, new[1].0];
+                let v = ground_cell_verdict(sxy, new[0].1);
+                verdicts[v as usize] += 1;
+                if v == GroundCellVerdict::Linked {
+                    let sz = [prev[0].1, prev[1].1, new[0].1, new[1].1].map(|s| s as u32);
+                    let rgb = [base as u8, (base >> 8) as u8, (base >> 16) as u8];
+                    want.push((
+                        ground_ot_index(sz),
+                        sxy,
+                        ground_cue_color(rgb, new[0].1 as u32),
+                    ));
+                }
+                prev = new;
+            }
+        }
+        let got: Vec<_> = got.into_iter().map(|(_, k, s, c)| (k, s, c)).collect();
+        assert_eq!(
+            got, want,
+            "round {round} first {first:?} window {window:?} sub {sub:?} tr {tr:?}"
+        );
+    }
+    eprintln!("verdicts (linked, off-screen, near, wound) {verdicts:?}");
+    assert!(verdicts.iter().all(|&n| n > 100), "verdicts {verdicts:?}");
 }

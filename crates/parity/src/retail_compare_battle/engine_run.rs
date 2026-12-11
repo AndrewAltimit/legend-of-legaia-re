@@ -579,7 +579,7 @@ pub fn run_engine_battle(
     // Held through the intro transition, so the field's own draws there do
     // not re-deal the fight (`EncounterState::rng_hold`).
     session.host.world.encounters.rng_hold = Some(rng_seed);
-    if battle.replay_keeps_default_step() {
+    if !battle.replay_prices_party_step() {
         session.host.world.toggles.battle_party_cost_step = false;
     }
     // The seed's replay is the lead-in to the capture: it runs the action
@@ -604,6 +604,7 @@ pub fn run_engine_battle(
         session.host.world.seed_battle_frame_step(step, state);
         session.host.world.battle.frame_step_seed_from = from;
         session.host.world.battle.frame_step_seed_after_accum = hold;
+        session.host.world.battle.frame_step_seed_phase = battle.frame_step_seed_phase();
     }
     // The capture's cells are battle init's output: the entry seats them as
     // read and takes neither the species roll nor the opening-phase draws,

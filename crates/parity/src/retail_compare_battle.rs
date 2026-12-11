@@ -88,6 +88,7 @@ pub use scoring::*;
 pub use seed_plan::*;
 use spirit_gauge::*;
 pub use summon_fade::*;
+pub use walker_tasks::{camera_words, with_displayed_words};
 
 /// Battle context pointer.
 const BATTLE_CTX: u32 = 0x8007_BD24;
@@ -938,7 +939,8 @@ pub struct RetailBattle {
     pub displayed_strike_heading: Option<u16>,
     /// The acting monster's heading on the displayed frame where that
     /// frame's pass still ran the approach walk
-    /// ([`ram_read::displayed_walk_heading`]).
+    /// ([`ram_read::displayed_walk_heading`]), or stood before a module
+    /// cast's first walk pass ([`ram_read::displayed_cast_begin_heading`]).
     pub displayed_walk_heading: Option<u16>,
     /// Each pool slot's playing clip `+0x1D9` and the cursor of its anim
     /// node (`*(+0x22C) + 0x68`, 12.4 sixteenths of a keyframe) taken back

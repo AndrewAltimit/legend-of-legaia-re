@@ -1,10 +1,11 @@
-//! The minigame keys: each toggles one minigame session, and `P` plus the
+//! The minigame keys (`Ctrl` chords, so the letters stay pad-bindable): each
+//! toggles one minigame session, and `Ctrl+P` plus the
 //! arrows drive the fishing prize exchange while a fishing session is up.
 
 use super::super::super::*;
 
 impl PlayWindowApp {
-    /// `K` / `U` / `L` / `P` / `O` / `M` / `B`: the minigame entries and the fishing exchange. `true` when one took the key.
+    /// `Ctrl+K` / `U` / `L` / `P` / `O` / `M` / `B`: the minigame entries and the fishing exchange. `true` when one took the key.
     pub(in crate::window) fn minigame_key(&mut self, code: KeyCode, state: ElementState) -> bool {
         self.key_dance(code, state)
             || self.key_dance_how_to(code, state)
@@ -78,14 +79,14 @@ impl PlayWindowApp {
         }
     }
 
-    /// `K`: toggle the Noa dance (rhythm) minigame. Arms the mode-24 door
+    /// `Ctrl+K`: toggle the Noa dance (rhythm) minigame. Arms the mode-24 door
     /// warp to the hall (PROT 0980 loads on the drain, the floor read off the
     /// story flags), which runs the beat clock + hit judge; the three judged
     /// buttons are the retail ones - Square / Circle / Triangle.
-    /// Pressing K again aborts and logs the final score. The song
+    /// Pressing Ctrl+K again aborts and logs the final score. The song
     /// also ends itself after its length limit (see below).
     fn key_dance(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyK)
+        if self.chord(code, KeyCode::KeyK)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
         {
@@ -101,20 +102,20 @@ impl PlayWindowApp {
                     );
                 }
                 // A door-entered hall closes its mode-24 round trip here as
-                // the Start escape does (a no-op for a `K`-launched one).
+                // the Start escape does (a no-op for a `Ctrl+K`-launched one).
                 self.session.host.world.close_minigame_round_trip();
             } else {
-                // The mode-24 door warp, as `O` / `M` / `B` and the browser
+                // The mode-24 door warp, as `Ctrl+O` / `M` / `B` and the browser
                 // page's dance entry (`play_mg_debug_warp(6)`) take it: the
                 // floor comes from the story flags the hall's script reads
                 // (`dance_mode_from_flags`), with the warp's round trip and
-                // door XA prestage. `K` used to build a Qualifier floor of its
+                // door XA prestage. The key used to build a Qualifier floor of its
                 // own and skip the warp.
                 self.session.host.world.request_minigame_warp(
                     legaia_engine_mode::minigame_entry::MinigameSubId::Dance.sub_id(),
                 );
                 log::info!(
-                    "dance: door warp armed - Square/Circle are the arrows, Triangle spends a groovy move, K to quit"
+                    "dance: door warp armed - Square/Circle are the arrows, Triangle spends a groovy move, Ctrl+K to quit"
                 );
             }
             return true;
@@ -122,12 +123,12 @@ impl PlayWindowApp {
         false
     }
 
-    /// `U`: the how-to dance (retail's setumei mode) with the Disco King
+    /// `Ctrl+U`: the how-to dance (retail's setumei mode) with the Disco King
     /// tutorial actor running beside the session - the opening prompt,
     /// the caption steps and the two practice gates, with placeholder
     /// caption text (the overlay's strings are Sony rodata).
     fn key_dance_how_to(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyU)
+        if self.chord(code, KeyCode::KeyU)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
             && self.session.host.world.mode != SceneMode::Dance
@@ -143,12 +144,12 @@ impl PlayWindowApp {
         false
     }
 
-    /// `L`: toggle the fishing minigame. Loads the fishing overlay
+    /// `Ctrl+L`: toggle the fishing minigame. Loads the fishing overlay
     /// (PROT 0972), suspends the current scene, and runs the cast /
     /// fight / score loop; Cross locks the cast and reels (reel A),
     /// Square is reel B. Pressing L again leaves and logs the points.
     fn key_fishing(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyL)
+        if self.chord(code, KeyCode::KeyL)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
         {
@@ -163,7 +164,7 @@ impl PlayWindowApp {
                 self.session.host.world.close_minigame_round_trip();
             } else if self.start_fishing_minigame() {
                 log::info!(
-                    "fishing: started - Cross/Square casts/locks, Cross reels(A), Square reels(B), Circle/L2 back to shore, L to quit, P = prize exchange (arrows, Enter, Backspace)"
+                    "fishing: started - Cross/Square casts/locks, Cross reels(A), Square reels(B), Circle/L2 back to shore, Ctrl+L to quit, Ctrl+P = prize exchange (arrows, Enter, Backspace)"
                 );
             }
             return true;
@@ -171,7 +172,7 @@ impl PlayWindowApp {
         false
     }
 
-    /// `P` (while fishing): toggle the point-exchange prize list on the
+    /// `Ctrl+P` (while fishing): toggle the point-exchange prize list on the
     /// pond's own page. While open the keys are the pad's on the exchange's
     /// three screens: Up / Down move the list cursor and the confirm's row,
     /// Enter opens the quantity picker on an available row, then the confirm,
@@ -190,7 +191,7 @@ impl PlayWindowApp {
             // the list / picker / confirm the pad runs) is the shared engine
             // kernel the browser play page's exchange panel drives too.
             let input = match code {
-                KeyCode::KeyP => Some(ExchangeInput::Toggle),
+                KeyCode::KeyP if self.ctrl_held => Some(ExchangeInput::Toggle),
                 KeyCode::ArrowUp if open => Some(ExchangeInput::Up),
                 KeyCode::ArrowDown if open => Some(ExchangeInput::Down),
                 KeyCode::ArrowLeft if open => Some(ExchangeInput::Left),
@@ -224,9 +225,9 @@ impl PlayWindowApp {
         false
     }
 
-    /// `O`: toggle the casino slot-machine minigame. The launch is the
+    /// `Ctrl+O`: toggle the casino slot-machine minigame. The launch is the
     /// mode-24 door warp itself (`World::request_minigame_warp` with
-    /// sub-id 3, drained by the scene host next tick), as `B` / `M` and
+    /// sub-id 3, drained by the scene host next tick), as `Ctrl+B` / `M` and
     /// the browser page's `play_mg_debug_warp` are: the session is the
     /// one a cabinet installs, its balance assigned from the casino coin
     /// bank (`FUN_801CEC94`). A thin bank is the machine's own state-1
@@ -234,10 +235,10 @@ impl PlayWindowApp {
     /// coin-bank compare that refuses an empty bank at the door is the
     /// walked door's script, which the field VM runs on both hosts.
     /// Cross spins / collects, Square / Cross / Circle stop reels 0 / 1 / 2;
-    /// pressing O again cashes the
+    /// pressing Ctrl+O again cashes the
     /// balance out into the coin bank and leaves.
     fn key_slot_machine(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyO)
+        if self.chord(code, KeyCode::KeyO)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
         {
@@ -255,7 +256,7 @@ impl PlayWindowApp {
                     legaia_engine_mode::minigame_entry::MinigameSubId::SlotMachine.sub_id(),
                 );
                 log::info!(
-                    "slots: door warp armed (bank {} coins) - Cross spins/collects, Square/Cross/Circle stop reels 0/1/2, O to cash out",
+                    "slots: door warp armed (bank {} coins) - Cross spins/collects, Square/Cross/Circle stop reels 0/1/2, Ctrl+O to cash out",
                     self.session.host.world.minigames.casino_coins
                 );
             }
@@ -264,7 +265,7 @@ impl PlayWindowApp {
         false
     }
 
-    /// `M`: toggle the Muscle Dome contest (an ordinary battle, fought to
+    /// `Ctrl+M`: toggle the Muscle Dome contest (an ordinary battle, fought to
     /// a KO - nothing bounds it by turns). The selection is the battle's
     /// command flow: the ring (Left = Attack, Right = Ra-Seru, Down =
     /// Spirit), Auto | Command, the direction entry (Triangle pages the
@@ -279,7 +280,7 @@ impl PlayWindowApp {
     /// build its own session, start the track through the director
     /// directly and install Vahn's arts whoever led.
     fn key_muscle_dome(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyM)
+        if self.chord(code, KeyCode::KeyM)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
         {
@@ -308,7 +309,7 @@ impl PlayWindowApp {
                     legaia_engine_mode::minigame_entry::MinigameSubId::MuscleDome.sub_id(),
                 );
                 log::info!(
-                    "muscle: door warp armed - fight to a KO, arrows enter directions, Cross confirms, M to leave"
+                    "muscle: door warp armed - fight to a KO, arrows enter directions, Cross confirms, Ctrl+M to leave"
                 );
             }
             return true;
@@ -316,15 +317,15 @@ impl PlayWindowApp {
         false
     }
 
-    /// `B`: toggle the Baka Fighter duel minigame - Square / Circle /
+    /// `Ctrl+B`: toggle the Baka Fighter duel minigame - Square / Circle /
     /// Cross throw the three attacks (`World::tick_baka_fighter`; the
     /// special is retail's auto-finisher, no button); after a decided match the
     /// cabinet takes Left / Right (NEXT GAME / PAY OUT) and Cross.
     /// Pressing B again aborts (no coins on an abort). Launched
-    /// through the mode-24 door warp like `M` above, so the overture swap
+    /// through the mode-24 door warp like `Ctrl+M` above, so the overture swap
     /// and the return warp are the door's own.
     fn key_baka_fighter(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyB)
+        if self.chord(code, KeyCode::KeyB)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
         {
@@ -346,7 +347,7 @@ impl PlayWindowApp {
                 self.session.host.world.request_minigame_warp(
                     legaia_engine_mode::minigame_entry::MinigameSubId::BakaFighter.sub_id(),
                 );
-                log::info!("baka: door warp armed - Square/Circle/Cross attack, B to leave");
+                log::info!("baka: door warp armed - Square/Circle/Cross attack, Ctrl+B to leave");
             }
             return true;
         }

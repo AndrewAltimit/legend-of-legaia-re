@@ -532,32 +532,126 @@ impl Default for Mapping {
 /// from the page - none of which is visible in any diff, because no file
 /// contains both tables.
 ///
-/// The list is exactly the key names [`Mapping::default`] binds. A name with
-/// no entry here (a user rebinding to some key only the desktop build can
-/// see) resolves to `None` and is skipped by [`Mapping::dom_code_bindings`],
-/// which is the honest answer: the browser cannot report a key it has no
-/// code for.
-pub const KEY_NAME_DOM_CODES: [(&str, &str); 19] = [
+/// The list is every key a player can put a pad button on: every key on a
+/// standard keyboard except the play hosts' own - the function keys, the
+/// navigation block, `Esc`, `Tab`, `Backspace`, the modifiers (`Ctrl` and
+/// `Alt` start the window's chords), and the four option-hotkey letters. A
+/// hotkey on a key listed here would take that button off the keyboard
+/// (`legaia_engine_session::hotkeys` holds the other half of that rule). A
+/// name with no entry here resolves to `None` and is skipped by
+/// [`Mapping::dom_code_bindings`], which is the honest answer: the browser
+/// cannot report a key it has no code for.
+pub const KEY_NAME_DOM_CODES: [(&str, &str); 64] = [
+    // The arrows.
     ("Up", "ArrowUp"),
     ("Down", "ArrowDown"),
     ("Left", "ArrowLeft"),
     ("Right", "ArrowRight"),
-    ("Z", "KeyZ"),
-    ("X", "KeyX"),
+    // Every letter but the four the play hosts keep for their option
+    // hotkeys (`I`, `R`, `T`, `Y`: `legaia_engine_session::hotkeys`).
     ("A", "KeyA"),
-    ("S", "KeyS"),
+    ("B", "KeyB"),
     ("C", "KeyC"),
     ("D", "KeyD"),
     ("E", "KeyE"),
-    ("V", "KeyV"),
+    ("F", "KeyF"),
+    ("G", "KeyG"),
+    ("H", "KeyH"),
+    ("J", "KeyJ"),
+    ("K", "KeyK"),
+    ("L", "KeyL"),
+    ("M", "KeyM"),
+    ("N", "KeyN"),
+    ("O", "KeyO"),
+    ("P", "KeyP"),
     ("Q", "KeyQ"),
+    ("S", "KeyS"),
+    ("U", "KeyU"),
+    ("V", "KeyV"),
     ("W", "KeyW"),
+    ("X", "KeyX"),
+    ("Z", "KeyZ"),
+    // The digit row.
+    ("0", "Digit0"),
     ("1", "Digit1"),
     ("2", "Digit2"),
+    ("3", "Digit3"),
+    ("4", "Digit4"),
+    ("5", "Digit5"),
+    ("6", "Digit6"),
+    ("7", "Digit7"),
+    ("8", "Digit8"),
+    ("9", "Digit9"),
     ("Enter", "Enter"),
     ("Space", "Space"),
     ("RShift", "ShiftRight"),
+    ("LShift", "ShiftLeft"),
+    // Punctuation, less the window's own `/` (help), `\` (cards) and
+    // `` ` `` (game modes).
+    ("Minus", "Minus"),
+    ("Equal", "Equal"),
+    ("LBracket", "BracketLeft"),
+    ("RBracket", "BracketRight"),
+    ("Semicolon", "Semicolon"),
+    ("Quote", "Quote"),
+    ("Comma", "Comma"),
+    ("Period", "Period"),
+    // The keypad.
+    ("Num0", "Numpad0"),
+    ("Num1", "Numpad1"),
+    ("Num2", "Numpad2"),
+    ("Num3", "Numpad3"),
+    ("Num4", "Numpad4"),
+    ("Num5", "Numpad5"),
+    ("Num6", "Numpad6"),
+    ("Num7", "Numpad7"),
+    ("Num8", "Numpad8"),
+    ("Num9", "Numpad9"),
+    ("NumAdd", "NumpadAdd"),
+    ("NumSub", "NumpadSubtract"),
+    ("NumMul", "NumpadMultiply"),
+    ("NumDiv", "NumpadDivide"),
+    ("NumDot", "NumpadDecimal"),
+    ("NumEnter", "NumpadEnter"),
 ];
+
+/// What a screen shows for [`Mapping`] key name `name`: the key's own
+/// character for the punctuation keys (`"LBracket"` reads `[`), `Num` and
+/// the key's character for the keypad (`"NumAdd"` reads `Num +`,
+/// `"NumEnter"` `Num Enter`), and the name itself for every other key
+/// (`"Z"`, `"Up"`, `"RShift"`). The config file, the CLI and the binding
+/// table keep the name; only what a player reads goes through this, so the
+/// in-game Key Config screen, the launcher's Controls page, the key hints
+/// and the play page's rebind list name a key the same way.
+pub fn key_label(name: &str) -> &str {
+    match name {
+        "Minus" => "-",
+        "Equal" => "=",
+        "LBracket" => "[",
+        "RBracket" => "]",
+        "Semicolon" => ";",
+        "Quote" => "'",
+        "Comma" => ",",
+        "Period" => ".",
+        "Num0" => "Num 0",
+        "Num1" => "Num 1",
+        "Num2" => "Num 2",
+        "Num3" => "Num 3",
+        "Num4" => "Num 4",
+        "Num5" => "Num 5",
+        "Num6" => "Num 6",
+        "Num7" => "Num 7",
+        "Num8" => "Num 8",
+        "Num9" => "Num 9",
+        "NumAdd" => "Num +",
+        "NumSub" => "Num -",
+        "NumMul" => "Num *",
+        "NumDiv" => "Num /",
+        "NumDot" => "Num .",
+        "NumEnter" => "Num Enter",
+        other => other,
+    }
+}
 
 /// Browser `KeyboardEvent.code` for a [`Mapping`] key name, if one exists.
 pub fn dom_code_for_key_name(key_name: &str) -> Option<&'static str> {
@@ -657,6 +751,7 @@ impl Mapping {
             .filter(|(_, btn)| btn.as_str() == button_name)
             .map(|(key, _)| key.as_str())
             .min()
+            .map(key_label)
     }
 
     /// What a prompt names for pad button `button` (`"Cross"`): the key
@@ -777,6 +872,32 @@ mod tests {
         let mut empty = native.clone();
         empty.bindings.clear();
         assert_eq!(empty.key_label_for_button("Start"), None);
+        let mut punct = native.clone();
+        punct.bindings.clear();
+        punct.bindings.insert("Semicolon".into(), "Start".into());
+        assert_eq!(punct.key_label_for_button("Start"), Some(";"));
+    }
+
+    /// Every bindable key reads as something other than its raw name where
+    /// the raw name is a word for a symbol, and no two keys read the same.
+    #[test]
+    fn every_bindable_key_has_a_distinct_label() {
+        let labels: std::collections::HashSet<&str> = KEY_NAME_DOM_CODES
+            .iter()
+            .map(|(n, _)| super::key_label(n))
+            .collect();
+        assert_eq!(
+            labels.len(),
+            KEY_NAME_DOM_CODES.len(),
+            "two keys read alike"
+        );
+        assert_eq!(super::key_label("LBracket"), "[");
+        assert_eq!(super::key_label("NumEnter"), "Num Enter");
+        assert_eq!(super::key_label("Z"), "Z");
+        for (name, _) in KEY_NAME_DOM_CODES {
+            let l = super::key_label(name);
+            assert!(l.is_ascii() && !l.is_empty(), "{name} -> {l:?}");
+        }
     }
 
     /// A key pressed and released between two frames still reaches the
@@ -839,6 +960,54 @@ mod tests {
         let before = codes.len();
         codes.dedup();
         assert_eq!(before, codes.len(), "two key names share one DOM code");
+    }
+
+    /// The vocabulary is one name per key and one key per name, carries every
+    /// letter but the four option hotkeys and the whole digit row, and leaves
+    /// the window's own keys (function keys, navigation block, `Esc`, `Tab`,
+    /// `Backspace`, the modifiers, `/`, `\`, `` ` ``) out.
+    #[test]
+    fn the_vocabulary_takes_every_key_but_the_hosts_own() {
+        let names: std::collections::HashSet<&str> =
+            KEY_NAME_DOM_CODES.iter().map(|(n, _)| *n).collect();
+        let codes: std::collections::HashSet<&str> =
+            KEY_NAME_DOM_CODES.iter().map(|(_, c)| *c).collect();
+        assert_eq!(names.len(), KEY_NAME_DOM_CODES.len(), "a name repeats");
+        assert_eq!(codes.len(), KEY_NAME_DOM_CODES.len(), "a code repeats");
+        for c in 'A'..='Z' {
+            let bindable = key_name_for_dom_code(&format!("Key{c}")).is_some();
+            assert_eq!(bindable, !"IRTY".contains(c), "letter {c}");
+        }
+        for d in 0..10 {
+            assert!(key_name_for_dom_code(&format!("Digit{d}")).is_some());
+            assert!(key_name_for_dom_code(&format!("Numpad{d}")).is_some());
+        }
+        for own in [
+            "F1",
+            "F5",
+            "F11",
+            "F12",
+            "Escape",
+            "Tab",
+            "Backspace",
+            "Delete",
+            "Home",
+            "End",
+            "Insert",
+            "PageUp",
+            "PageDown",
+            "PrintScreen",
+            "ControlLeft",
+            "ControlRight",
+            "AltLeft",
+            "AltRight",
+            "MetaLeft",
+            "Slash",
+            "Backslash",
+            "Backquote",
+        ] {
+            assert_eq!(key_name_for_dom_code(own), None, "{own}");
+        }
     }
 
     /// The bindings the browser pages used to hardcode, pinned against the

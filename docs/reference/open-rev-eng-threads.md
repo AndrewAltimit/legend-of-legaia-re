@@ -118,7 +118,7 @@ stays short: an older correction leaves it and keeps its row in the
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| What parts the long cutscenes from retail's clock? | open (measured) | Of `63` filmed beats `54` end within `4` vsyncs of retail. The jumps the list read as ops were frame cost: `noaru` `P2[31]`'s shattering tree and `bubu2` `P2[2]`'s tinted bodies, both priced now, and one title card's box format. So was most of `uru` `P2[32]`'s side-band load: its walk waits out the battle pre-stage's read. What is left is `uru`'s spawn order, the rest of that load and a frame a box on `noaru`. Grade `disassembly` + `capture`. | The pre-stage read's start on `uru` and `noaru`'s box frame, then the camera on `jouind` `P2[4]` and `nilboa` `P2[20]` ([write-up](#the-cutscene-films-that-end-off-retail)). |
+| What parts the long cutscenes from retail's clock? | open (measured) | Of `63` filmed beats `53` end within `4` vsyncs of retail. Most jumps the list read as ops were frame cost (`noaru`'s tree, `bubu2`'s tints), a BGM commit a frame early (`ropeway`), a side-band load (`uru` `P2[32]`) or a pager off the frame grid; a box still pages late where the model's frame body falls short of a whole vsync retail's crosses. Grade `disassembly` + `capture`. | `uru` `P2[34]`'s parts, the films that run early once their boxes page on time, then `noaru`'s box frame and the camera on `jouind` `P2[4]` and `nilboa` `P2[20]` ([write-up](#the-cutscene-films-that-end-off-retail)). |
 
 ### The cutscene films that end off retail
 
@@ -126,8 +126,8 @@ stays short: an older correction leaves it and keeps its row in the
 
 | Film | Last op | Where the lag moves |
 |---|---|---|
-| `noaru` `P2[31]` | `+20` | `+2` at most text boxes from `+0xC1F` on |
-| `uru` `P2[32]`, `[30]`, `[34]` | `-21`, `-10`, `-7` | `[32]`: `+0xE9` (`-8`), `+0x2E0` (`-8`) |
+| `noaru` `P2[31]` | `+14` | `+2` at most text boxes from `+0xC1F` on |
+| `uru` `P2[32]`, `[30]`, `[34]` | `-16`, `-9`, `-7` | `[32]`: `+0xE9` (`-8`), `+0x2E0` (`-8`) |
 | `nilboa` `P2[11]`, `bylon` `P2[17]` | `-12`, `+12` | not read op by op |
 
 Three of the old jumps were not ops. `noaru` `P2[31]`'s `95` vsyncs at `+0xC00` are the `WaitFrames 380` at `+0xB5D`: `94` frames on both sides, of `6` vsyncs on retail and `5` in the port. The frame draws Songi's tree through the shatter renderer and runs under a voiced line's CD polls; the model priced the shatter as a plain draw ([a shattering model](../subsystems/engine.md#the-derived-field-frame-cost-model)).
@@ -138,13 +138,31 @@ Three of the old jumps were not ops. `noaru` `P2[31]`'s `95` vsyncs at `+0xC00` 
 
 A film with the stream words watched (`LEGAIA_WATCH`) holds `gp+0x988` up from `364` to `382` under a `16`-sector read, the battle pre-stage's `PLAYER` head, issued on the frame of the store. The port's walk now waits on the pre-stage's read ([the side-band slot's walk](../subsystems/audio.md#the-side-band-slots-walk)) and acknowledges in `76`. The `8` left is where the port's pre-stage read stands against retail's. Grade `disassembly` + `capture`.
 
-`uru`'s three records also open a frame early: their spawner, the scene's system script `P1[0]` (`44 50`, `44 52`, `44 4E`), is the last node of the actor list, so retail's walk passes the new record over until the next frame ([op `0x44`](../subsystems/script-vm.md#0x44-spawn_record)). `edkorout`'s system script spawns on the same frame, so the spawner's kind does not tell the cases apart. The list order does, and the port keeps none. Grade `capture`.
+`uru`'s three records are live a vsync early: their spawner, the scene's system script `P1[0]` (`44 50`, `44 52`, `44 4E`), is the last node of the actor list, so retail's walk passes the new record over until the next frame ([op `0x44`](../subsystems/script-vm.md#0x44-spawn_record)). `edkorout`'s system script spawns on the same frame, so the spawner's kind does not tell the cases apart. The list order does, and the port keeps none. It costs the films no time: the port's row shows each record a vsync before retail's first, and each record's first stop lands on retail's vsync (`32` on `P2[30]`, `[32]` and `[34]`). Grade `capture`.
 
-`noaru` `P2[31]`'s text boxes from `+0xC1F` on each close a frame later than retail's. The pager's rested calls holding a box's cadence (`WorldToggles::pager_rest_cadence`) take its last op from `+20` to `+14`. Grade `capture`.
+`ropeway` `P2[31]`'s `-3` from vsync `96` was its BGM commit. The record selects at `+0x9D`..`+0xA9` and parks on the sub-op `0xA` commit; retail's stage word reads `4` on vsync `93`, bit 3 rises on the stage-4 pass at `95`, and the commit lands on that frame ([a script-owned swap's commit](../subsystems/audio.md#the-swap-takes-a-settle-and-a-read)). The port raised bit 3 with the word, a frame early. Its install also ran unpriced in every film (no director routes the start there): retail's install frame costs `554` hblanks, past the `0x1FF` rung, and the ring holds step `3` for sixteen frames. Both are fixed; the film ends `2` vsyncs early (was `4`) and its camera is off on `1279` vsyncs (was `2615`). Grade `disassembly` + `capture`.
 
-The camera is a second measure: any of its eight words differs on `16.3%` of the films' vsyncs. On half of those the engine holds retail's whole pose within `12` vsyncs either side, which is the clock again (`ropeway` `P2[31]`, `2131` of its `2547`). Two films are not the clock's: `jouind` `P2[4]` is off on `1418` vsyncs and finds retail's pose on `6` of them, and `nilboa` `P2[20]` is off from the vsync the player is stood on its tile to the end, on every word, with its ops on time. Grade `capture`.
+The ripple's cost was the rest of `ropeway`'s gap ([the field ripple](../subsystems/engine.md#the-derived-field-frame-cost-model)): priced, the film holds retail's camera on all but `3` of its first `1500` vsyncs. It is on now, beside two terms read off walk-film states of `uru` `P2[34]` (`captures/film-retail/_w77-s2`). Grade `capture`.
 
-**Next step.** Where `uru`'s pre-stage read starts against retail's `364`, and the frame each of `noaru` `P2[31]`'s boxes from `+0xC1F` closes late by. Then `jouind` `P2[4]`'s shots from vsync `806` and `2052`, and for `nilboa` `P2[20]` whether the film's own placement of the player leaves retail on another camera region.
+Unpriced on `uru`, the ripple's frames read `257` hblanks to retail's `325`, short of the whole vsync of body the pad builder needs to sample the vsync the page lands on ([when the game sees a press](../subsystems/field-locomotion.md#when-the-game-sees-a-press)), so the first two boxes paged a frame late (`+2` each). Those cancelled what the record lost from vsync `414`: its twelve `4C 61` cross-fades, whose jobs (`FUN_801E4794`) cost `40908` cycles a frame on retail and were unpriced, and the actor pass, `340` hblanks on retail at `446` against the model's `319` for the same `36` parts. Both are priced now: the parts build on the default arm's shape `3`, `715` cycles a packet against the plain rings' `609`. Grade `capture`.
+
+The same mechanism moves `kor5_raise` under placed outcomes, the other way: those frames run `4` vsyncs on both sides, and the outcomes' `735..1001` against the pool's `741..786` puts the body past `789` hblanks, so each box pages a frame sooner, `16` vsyncs over the film. Grade `capture`.
+
+`noaru` `P2[31]`'s text boxes from `+0xC1F` on each close a frame later than retail's. Part of it was the pager's call count leaving the frame grid ([the pager on the game frames](../formats/mes.md#the-pager-on-the-game-frames)): with the calls on the game frames its last op goes from `+20` to `+14`, and `teien` `P2[1]`'s from `+6` to `0`. Grade `capture`.
+
+The camera is a second measure: any of its eight words differs on `14.8%` of the films' vsyncs. On half of those the engine holds retail's whole pose within `12` vsyncs either side, which is the clock again. Two films are not the clock's: `jouind` `P2[4]` is off on `1418` vsyncs and finds retail's pose on `6` of them, and `nilboa` `P2[20]` is off from the vsync the player is stood on its tile to the end, on every word, with its ops on time. Grade `capture`.
+
+The films that run early once their boxes page on time lose most of it to one-frame spikes retail's ring holds for sixteen frames and the port's does not: in `conc2` `P2[11]` and `P2[12]` the record's camera cut behind a box's close (`retail-exec frame-cost` on `_w77-s2/conc2_p2_12` states: the decoration pass `87` to `196` hblanks and the ground `26` to `66` from the frame the box collapses), which the port draws a frame later because the box before it settles a frame late; `korb3` `P2[2]`'s opening frames, where retail's follow camera re-centres on the poked player and draws a second model the port's does not (its focus stays on the state's until the record's first shot). Grade `capture`.
+
+Four causes stand under those spikes, each measured and none landed alone. `conc2` `P2[12]`'s frames rise `12..17` hblanks with a box up against `497` before it; the box term prices them ([the dialogue box](../subsystems/engine.md#the-derived-field-frame-cost-model)), and with it on the film ends `1` vsync late (widest `3`), `korb3` `P2[2]` `0` (widest `6`) and `noaru` `P2[31]` `+2`, but `bubu2` `P2[2]` runs `98` late: its frames price `20` hblanks under retail's `537` from vsync `2000`, under the `526` a frame needs for the pad sample to fall a vsync later, so a page lands a frame late and the record meets `AD 17 08` past the clip loop's end and waits a whole loop. Grade `capture`.
+
+That loop end is the second. An `A2` poke runs the clip tick `FUN_800204F8` at the op (`jal` at `0x801DEAB4`) and the actor's own tick `FUN_8003BC08` runs it again (`0x8003BDC4`), so a poked clip takes two steps on its bind frame, which `2740` of `2803` paired binds over the films read. Clips `9` and `16` behind a `B1 <id> 18` (the party-bank bit rising) read one step on `19` of `32` binds (`koin1b` `P2[5]` flat `32` at `2781`: retail's cursor `8`, the port's `16`), so their loop ends a frame early and `koin1b` runs `2` vsyncs early from `0x99A`. Which binds skip the actor's own step is open; skipping it on every bind moves the films' summed last op from `144` to `617`. Grade `disassembly` + `capture`.
+
+The third is `korb3`'s opening. Retail's follow camera runs on the record's first frame: the poked player's footing conform (`y` `-192` to `-168`) counts as a move, and the ease and the focus pin run once before the record's engaged bit holds the camera, so the focus lands on the player at vsync `32` and the frames from there cost `539` against the port's `464`. The port holds the camera from the install, eases on a pass credit one vsync off the game frames, and reads the hold after the record's slice; with all three moved to retail's order its frames price `539` from vsync `50`, `nilboa` `P2[20]`'s camera holds retail's on every vsync (`967` off before), and `conc2` `P2[13]`'s carried pin lags a pass (`6592` off, was `2`). Grade `capture`.
+
+The fourth is the score itself: the walk film's seat played the state's score past the record's own changes, which the score handover and the fade term now price ([walk film](../tooling/walk-film.md#the-game-frames-phase), [the volume fade](../subsystems/engine.md#the-derived-field-frame-cost-model)). Grade `disassembly` + `capture`.
+
+**Next step.** Which `A2` binds skip the actor's own clip step (a list-order or party-bank read of `FUN_8003BC08`'s callers), then the follow camera's first-slice pass with `conc2` `P2[13]`'s carried pin on retail's phase, then the box term once `bubu2`'s tinted frames price over `526`; `uru`'s pre-stage read against retail's `364`, `jouind` `P2[4]`'s shots from vsync `806` and `2052`.
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
@@ -259,7 +277,14 @@ The state's own complete table does not. Its back buffer (the frame the screen s
 
 The beams are not linked late. A probe on the frame end's `DrawOTag` (`0x80017288`) walks the chain each pass hands the GPU: on the four passes after the state the handed table links `50`, `54`, `53` and `53` beam packets, the counts the table holds once built. The table a pass builds is the one it hands over, beams included, so the engine's same-pass beam draw is retail's. Grade `capture`.
 
-**Next step.** What drew the state's back buffer: neither the state's complete table (its beams and dancer outlines differ) nor any later one. A second capture of the same instant, or a run that traces the pass before the state, says whether that buffer is an older pass's.
+The back buffer is the state's own complete table, drawn while the beams' palette was black. A run from `minigame_dance_retail_ready` with no pad and the emulator's state kept on every vsync reaches the saved state on its `85`th (the same `VSync` counter, `67` RAM words apart), so the passes before it are in hand.
+The table complete on vsyncs `83` and `84` is drawn into the back buffer between `84` and `85`, and rasterised off the RAM and VRAM of `84` it reads `3.9` against that buffer with or without its `51` beam packets: on `84` the beam cells (row `507`, `x` `32..79`, CLUTs `0x7EC2..0x7EC4`) hold `0x8000`, black with the semi-transparency bit set, which an additive beam adds nothing with.
+The hall's cyclers alternate those cells every pass between the lit ramp (`0xA0C0`, `0xA4E0`, ...) and `0x8000`, and the write lands between one table's `DrawOTag` and the building of the next table's beams (the next record holds `624` packets and no beam on the vsync it lands), so each table draws on the palette its own pass wrote, as the port's tick-then-draw order does.
+The state's VRAM already holds the next pass's lit cells, which is why its table rasterised there shows beams the buffer lacks. So the beams light on every other displayed frame; here the even passes into the `y = 244` buffer. Grade `capture`.
+
+The displayed frame's table is in the run. The buffer the state displays was drawn by vsync `82` from the table complete on vsyncs `80` and `81` (record `1`), which rasterised off them reads `4.1` against it. Of the engine frame's `762` pixels off retail's by more than `32`, `467` sit on or within two pixels of that table's beams, and the table's raster gets `385` of them right. Grade `capture`.
+
+**Next step.** The engine's beams against that table's beam packets, packet by packet: the run's vsync-`81` state (`captures/film-retail/_w77-s4c/dance_go_out_lead`) is the displayed pass's frame-`16` table, and the port's beams on the go_out still stand where it does not.
 
 ### The battle camera against retail
 
@@ -402,7 +427,11 @@ A sector term alone would not move the step: it lifts the port's tail to about `
 
 The default ladder seed reads the same with the census pricing the opening and without it: part C reaches `35` of `35` milestones on its first attempt with no reload either way, part B `140` of `140`. The stream re-deals from the Caruban fight on, so the frames differ (the credits at `17598124` against `18041330`). Grade `capture`.
 
-**Next step.** What the first slot's last pass costs retail (`37` hblanks over the interpreter, the second slot's `8`): a recording of the summon band with the drive's command and acknowledge interrupts timed against the CPU's end of frame, to name whether the `CdlPause` acknowledge falls inside the frame's work.
+The `CdlPause`'s completion is not that pass's work. The same recording carries Mednafen's pending command each frame (`frame-cost-film.py`'s `cmd`, `cmd_phase`, `cmd_left`: the drive's `PendingCommand`, its phase and its counter): on the row the pause is issued (`23843`, frame `2910`) the command is already `9` in phase `2` with `1215878` cycles to its second response, and the counter runs out `2.15` vsyncs on (`649756`, `83631`, `0` on the next three rows), inside frame `2911`, whose word the interpreter reads to `-7..+0`. The first response stands ahead of the issue row, so what frame `2910` runs past the interpreter is the issue side: the last sector's interrupt and the poller's `CdControl` up to the first response. Grade `capture`.
+
+Mednafen's completion time is its own estimate, not a console's: `Command_Pause` (`src/psx/cdc.cpp`) writes the first response and returns the delay to the second as `1124584` cycles, plus `CurSector * 42596 / 4500` for the head's place on the disc, plus a random `0..100000` (`PSX_GetRandU32`), doubled at single speed and marked in the source as an approximation. A completion read off a Mednafen recording can therefore move by up to `100000` cycles (`0.18` vsyncs) between two runs of one frame, and only the console can price it. Grade `docs`.
+
+**Next step.** What the first slot's last pass costs retail (`37` hblanks over the interpreter, the second slot's `8`): the cycle the poller issues `CdlPause` at and the cycle its first response lands, against the pass's end of frame, for both slots, to name whether a wait on the first response is the difference.
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 
@@ -495,7 +524,8 @@ So no writer known to run off the lock can put the flushed note back. Grade `dis
 **Next step.** A state from the mednafen battle that leads into `theeder_summon_mid_cast`, run with
 that voice's KON and KOFF bits and its envelope watched per vsync: whether its note keyed once a vsync
 late or keyed on time and keyed again (a re-key looks the same at the state). The library holds no
-state of that fight before the cast.
+state of that fight before the cast, and neither do the emulator's own slots and their backups (none
+is on `jouind` with the state's party and Gilium HP); a new mednafen Theeder cast filmed from its fight's start is the way left.
 
 ## Title / boot / overlays
 

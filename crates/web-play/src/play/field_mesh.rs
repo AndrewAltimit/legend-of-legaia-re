@@ -234,6 +234,30 @@ impl LegaiaRuntime {
         rot_y: u32,
         rot_z: u32,
     ) -> Result<bool, JsValue> {
+        self.field_mesh_lit_fold(slot, anim_id, [rot_x, rot_y, rot_z], false)
+    }
+
+    /// [`Self::field_mesh_lit`] for a **terrain / decoration cell**: its
+    /// record angles fold into the light matrix in the per-cell prep's own
+    /// order (`legaia_engine_field::field_lit_mesh::cell_light_matrix`,
+    /// `L * Rz * Ry * Rx`), not the placed object's `L * Rot`.
+    pub fn field_mesh_cell_lit(
+        &mut self,
+        slot: u32,
+        rot_x: u32,
+        rot_y: u32,
+        rot_z: u32,
+    ) -> Result<bool, JsValue> {
+        self.field_mesh_lit_fold(slot, 0, [rot_x, rot_y, rot_z], true)
+    }
+
+    pub(crate) fn field_mesh_lit_fold(
+        &mut self,
+        slot: u32,
+        anim_id: u32,
+        [rot_x, rot_y, rot_z]: [u32; 3],
+        cell: bool,
+    ) -> Result<bool, JsValue> {
         let s = slot as usize;
         let anim = anim_id.min(u8::MAX as u32) as u8;
         let light = self
@@ -270,18 +294,17 @@ impl LegaiaRuntime {
                 }
             };
             if legaia_engine_field::field_lit_mesh::has_lit_rows(&lit) {
-                let rot = legaia_engine_field::field_lit_mesh::draw_rotation(
-                    rot_x as u16,
-                    rot_y as u16,
-                    rot_z as u16,
-                );
-                legaia_engine_field::field_lit_mesh::shade_lit_rows_rgba(
-                    &mut mesh.colors,
-                    &mut flat,
-                    &lit,
-                    &light,
-                    &rot,
-                );
+                use legaia_engine_field::field_lit_mesh as flm;
+                let angles = [rot_x as u16, rot_y as u16, rot_z as u16];
+                let folded = if cell {
+                    flm::cell_light_matrix(&light, angles)
+                } else {
+                    flm::placed_light_matrix(
+                        &light,
+                        &flm::draw_rotation(angles[0], angles[1], angles[2]),
+                    )
+                };
+                flm::shade_lit_rows_rgba_folded(&mut mesh.colors, &mut flat, &lit, &light, &folded);
             }
             legaia_render_kernels::scene_lighting::tag_emissive_hybrid(
                 &rtmd.raw, &mut mesh, &flat, &res.vram,

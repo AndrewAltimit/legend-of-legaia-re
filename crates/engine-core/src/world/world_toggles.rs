@@ -646,24 +646,32 @@ pub struct WorldToggles {
     /// emitter `FUN_801D7EA0` on a frame it draws (`World::field_ripple`):
     /// `56` hblanks, which `ropeway` `P2[31]`'s frames carry from vsync `38`
     /// on retail; priced, its frames land within `2..8` of retail's ring
-    /// where they read `50` under. Off by default: `uru` `P2[34]`'s last op
-    /// goes from `7` to `12` vsyncs early and `ropeway` `P2[31]`'s camera
-    /// rows off from `2615` to `2683`. The native session takes
+    /// where they read `50` under. On by default, with the pager on the game
+    /// frames ([`Self::pager_frame_phase`]) and the cross-fades priced
+    /// ([`Self::field_cost_clut_fades`]): alone it moved `uru` `P2[34]`'s
+    /// last op from `7` to `12` vsyncs early, because the unpriced frames
+    /// had paged its first boxes a frame late. The native session takes
     /// `LEGAIA_FIELD_COST_RIPPLE=1` / `=0` over the default.
     pub field_cost_ripple: bool,
-    /// The dialog pager's rested calls keep a box's call cadence: a box the
-    /// record opens inside the rest behind a closed box takes its first live
-    /// call on the game frame the rest runs out on
-    /// ([`legaia_engine_dialog::dialog::OwnedDialogPanel::pass_rested_vsync`];
-    /// the rest is a return at the head of `FUN_801D84D0`, `0x801D8630`).
-    /// Off, the box's cadence stands still through the rest and can come
-    /// out of it on the vsync between two frames. The native session takes
-    /// `LEGAIA_PAGER_REST_CADENCE=0` / `=1` over the default. Off by default:
-    /// the cutscene films' box timing moves to retail's with it (`jouind`
-    /// `P2[4]` to retail's vsyncs), but nine films whose engine side already
-    /// runs early from the field frame cost lose the frame the frozen
-    /// cadence gave back.
-    pub pager_rest_cadence: bool,
+    /// Under the field frame-cost model, price the swap poller's stage-6
+    /// pass (the re-attach `FUN_80026478`) on the frame after a track's
+    /// install ([`super::field_frame_cost::BGM_STAGE6_PASS_CYCLES`]). On by
+    /// default; the native session takes `LEGAIA_FIELD_COST_BGM_REATTACH=0`.
+    pub field_cost_bgm_reattach: bool,
+    /// Under the field frame-cost model, price each live `4C 61` CLUT
+    /// cross-fade's job on the frame it runs
+    /// ([`super::field_frame_cost::CLUT_CROSS_FADE_CALL_CYCLES`]). The native
+    /// session takes `LEGAIA_FIELD_COST_CLUT_FADES=0` / `=1` over the default.
+    pub field_cost_clut_fades: bool,
+    /// The dialog pager's calls run on the game frames
+    /// ([`crate::world::narration::pager_call_on_game_frame`]). On by
+    /// default: over the cutscene films the summed last-op lag falls `155`
+    /// to `148` vsyncs (`teien` `P2[1]` `6` to `0`, `noaru` `P2[31]` `20` to
+    /// `14`, `jouind` `P2[4]` `4` to `0`); films that already ran early on
+    /// the frame cost lose the late page that hid it (`korb3` `P2[2]` `-3`
+    /// to `-6`, `conc2` `P2[12]` `2` to `-5`). The native session takes
+    /// `LEGAIA_PAGER_FRAME_PHASE=0` / `=1` over the default.
+    pub pager_frame_phase: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the
     /// interrupts of the vblanks its time spans, a whole vblank's or none
     /// ([`field_frame_units::frame_interrupt_x100`](super::field_frame_units::frame_interrupt_x100)),
@@ -687,6 +695,17 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_SCORE_NOTES=1` /
     /// `=0` over the default.
     pub field_cost_score_notes: bool,
+    /// Under [`Self::field_cost_score_notes`], price the score's volume fade:
+    /// a timed release's arm (op `0x35` sub-op `5`, `FUN_800267A8`) starts a
+    /// decrescendo through `FUN_80062004`, and while it runs every vblank's
+    /// score calc `FUN_80062F98` costs `24551` cycles against `7625`
+    /// (`retail-exec frame-cost --interrupts --calls` on `korb3` `P2[2]`
+    /// walk-film states at vsyncs `640`, `700` and `760`), so a frame that
+    /// spans a vblank of the fade pays it
+    /// ([`field_frame_units::SCORE_FADE_X100`](super::field_frame_units::SCORE_FADE_X100)).
+    /// On by default; the native session takes `LEGAIA_FIELD_COST_SCORE_FADE=0`
+    /// to lower it.
+    pub field_cost_score_fade: bool,
     /// Under [`Self::derived_frame_cost`], price each sprite-arm part by
     /// what the draw walk does with it: built and dropped at the near reject
     /// on its view depth, drawn as one quad, or drawn as a keyframe part's
@@ -1237,10 +1256,13 @@ impl WorldToggles {
             field_cost_shatter: true,
             field_cost_tint_bank: true,
             field_cost_placed_outcomes: false,
-            field_cost_ripple: false,
-            pager_rest_cadence: false,
+            field_cost_ripple: true,
+            field_cost_bgm_reattach: true,
+            field_cost_clut_fades: true,
+            pager_frame_phase: true,
             field_cost_irq_count: true,
             field_cost_score_notes: true,
+            field_cost_score_fade: true,
             field_cost_sprite_near: true,
             field_cost_sprite_vm: true,
             world_map_frame_cost: true,

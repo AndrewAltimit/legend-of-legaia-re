@@ -1129,18 +1129,20 @@ pub(crate) enum Cmd {
         #[arg(long)]
         pad_script: Option<String>,
         /// Scripted **keyboard** input: `TICK:KEY` pairs, comma-separated,
-        /// e.g. `--key-script "40:L,120:P,140:Down,160:Enter"`. Each entry
-        /// presses KEY and releases it on that same world tick, in the order
-        /// listed. KEY is a physical key name (letters `A`-`Z`, `Up`/`Down`/
-        /// `Left`/`Right`, `Enter`, `Space`, digits, `F1`-`F10`, `F12`, `/`,
-        /// `Esc`). `Esc` closes the hotkey panel or raises the quit prompt,
-        /// and never quits a scripted run.
+        /// e.g. `--key-script "40:Ctrl+L,120:Ctrl+P,140:Down,160:Enter"`.
+        /// Each entry presses KEY and releases it on that same world tick, in
+        /// the order listed. KEY is a physical key name (letters `A`-`Z`,
+        /// `Up`/`Down`/`Left`/`Right`, `Enter`, `Space`, digits, `F1`-`F10`,
+        /// `F12`, `/`, `Esc`), and `Ctrl+KEY` holds Ctrl across it, as the
+        /// window's dev and minigame chords need. `Esc` closes the hotkey
+        /// panel or raises the quit prompt, and never quits a scripted run.
         ///
         /// This reaches what `--pad-script` cannot: `--pad-script` writes the
         /// pad word and the keyboard handler never runs, but every minigame
-        /// entry (`K` dance, `U` dance how-to, `L` fishing, `O` casino slots,
-        /// `M` Muscle Dome, `B` Baka Fighter), the fishing prize exchange
-        /// (`P`) and the inline-dialogue option picker live in that handler.
+        /// entry (`Ctrl+K` dance, `Ctrl+U` dance how-to, `Ctrl+L` fishing,
+        /// `Ctrl+O` casino slots, `Ctrl+M` Muscle Dome, `Ctrl+B` Baka
+        /// Fighter), the fishing prize exchange (`Ctrl+P`) and the
+        /// inline-dialogue option picker live in that handler.
         /// Use `--pad-script` for pad buttons and this for everything else -
         /// a key that also binds to a pad button leaves no bit held here.
         #[arg(long)]

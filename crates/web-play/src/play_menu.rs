@@ -202,6 +202,27 @@ fn pressed(edge: u16, b: PadButton) -> bool {
 /// Serialize one draw quad to JSON. `TextDraw` and `SpriteDraw` are the same
 /// shape (`dst` / `src` rect + RGBA tint); the page samples the font atlas for
 /// quads in the `texts` list and the chrome atlas for the `sprites` list.
+/// PSX mode's row rule for one composition (`ui_tint::set_fill_rows`) while
+/// the guard lives: the font CLUT inks, the class-0 window fill drawn a row
+/// at a time, the save screen's panel and darkening quad as the GPU cuts
+/// them. The native window holds the switch on for its whole PSX session;
+/// the page raises it around each composition the native draws under it and
+/// drops it after, so a layer that cannot take rows apart never sees it.
+pub(crate) struct PsxRows;
+
+impl PsxRows {
+    pub(crate) fn on(psx: bool) -> Self {
+        legaia_render_kernels::ui_tint::set_fill_rows(psx);
+        PsxRows
+    }
+}
+
+impl Drop for PsxRows {
+    fn drop(&mut self) {
+        legaia_render_kernels::ui_tint::set_fill_rows(false);
+    }
+}
+
 pub(crate) fn quad_json(d: &TextDraw) -> serde_json::Value {
     serde_json::json!({
         "dst": [d.dst.0, d.dst.1, d.dst.2, d.dst.3],

@@ -760,14 +760,35 @@ impl FishingVenue {
     /// world position and rotation banks, in raw retail world units - the
     /// list every host draws through its effect-mesh pass.
     pub fn ripple_draws(&self) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
+        self.ripple_draws_in(&mut Default::default())
+    }
+
+    /// [`Self::ripple_draws`], the rings built over the scratch block the
+    /// builds before them left
+    /// ([`legaia_engine_effects::effect_default_arm::DefaultArmScratch`]).
+    pub fn ripple_draws_in(
+        &self,
+        scratch: &mut legaia_engine_effects::effect_default_arm::DefaultArmScratch,
+    ) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
         self.ripple_fx
             .as_ref()
             .map(|s| {
                 let mut d = s.sprite_arm_draws();
-                d.extend(s.default_arm_draws());
+                d.extend(s.default_arm_draws_in(&|_| Default::default(), scratch, false));
                 d
             })
             .unwrap_or_default()
+    }
+
+    /// The ripple rings' builds [`Self::ripple_draws_in`] runs, over
+    /// `scratch`, without the meshes.
+    pub fn ripple_build_walk(
+        &self,
+        scratch: &mut legaia_engine_effects::effect_default_arm::DefaultArmScratch,
+    ) {
+        if let Some(s) = &self.ripple_fx {
+            s.default_arm_build_walk(scratch, false);
+        }
     }
 }
 

@@ -220,7 +220,7 @@
     <tbody>
       <tr><td><code>mode &amp; 3</code></td><td>The plane the three builder axes land in; mode <code>1</code> lays a ring on the ground</td></tr>
       <tr><td><code>(mode &gt;&gt; 3) &amp; 0xF</code></td><td>The shape: <code>0</code> a ring or open arc of <code>count</code> columns (a disc when the inner radius is zero), <code>1</code>..<code>3</code> multi-quad and fan variants, <code>4</code>..<code>7</code> jittered, shifted and pivoted rings</td></tr>
-      <tr><td><code>mode &gt;&gt; 8</code></td><td>The texture mode, read for shape <code>0</code> only: the ribbon's fixed patch, or the parameter block's rectangle mapped polar, as-is or turned; a page word carrying <code>0x4000</code> samples the display page itself</td></tr>
+      <tr><td><code>mode &gt;&gt; 8</code></td><td>The texture mode, read for shape <code>0</code> only: the ribbon's fixed patch, or the parameter block's rectangle mapped polar, as-is or turned; a page word carrying <code>0x4000</code> samples the display page itself; a value of <code>5</code> or more maps nothing and keeps the UV words the previous build left in the scratch block</td></tr>
     </tbody>
   </table>
   <p>The captured battle states use shapes <code>0</code>..<code>3</code> and none of <code>4</code>..<code>7</code>. The port's <code>effect_default_arm</code> transliterates the builder onto a byte buffer and is held byte-for-byte to the scratch blocks retail captures left behind, including every ground-shadow build.</p>

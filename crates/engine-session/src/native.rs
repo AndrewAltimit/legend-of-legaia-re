@@ -530,9 +530,21 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // The field ripple's band emitter priced
         // (`WorldToggles::field_cost_ripple`).
         ("LEGAIA_FIELD_COST_RIPPLE", &mut toggles.field_cost_ripple),
-        // The pager's rested calls keep a box's call cadence
-        // (`WorldToggles::pager_rest_cadence`).
-        ("LEGAIA_PAGER_REST_CADENCE", &mut toggles.pager_rest_cadence),
+        // The swap poller's stage-6 re-attach priced
+        // (`WorldToggles::field_cost_bgm_reattach`).
+        (
+            "LEGAIA_FIELD_COST_BGM_REATTACH",
+            &mut toggles.field_cost_bgm_reattach,
+        ),
+        // The pager's calls on the game frames
+        // (`WorldToggles::pager_frame_phase`).
+        ("LEGAIA_PAGER_FRAME_PHASE", &mut toggles.pager_frame_phase),
+        // The `4C 61` cross-fades' jobs priced
+        // (`WorldToggles::field_cost_clut_fades`).
+        (
+            "LEGAIA_FIELD_COST_CLUT_FADES",
+            &mut toggles.field_cost_clut_fades,
+        ),
         // A frame's interrupts by the vblanks it spans
         // (`WorldToggles::field_cost_irq_count`).
         (
@@ -544,6 +556,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_FIELD_COST_SCORE_NOTES",
             &mut toggles.field_cost_score_notes,
+        ),
+        // The score's volume fade in the vblanks a frame spans
+        // (`WorldToggles::field_cost_score_fade`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_FADE",
+            &mut toggles.field_cost_score_fade,
         ),
         // Sprite parts priced by the walk's near reject and sheets
         // (`WorldToggles::field_cost_sprite_near`).

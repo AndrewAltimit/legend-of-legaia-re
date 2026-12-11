@@ -123,14 +123,15 @@ impl World {
             // A call the pager's rest returns on reads no press.
             let confirm = confirm && !self.dialog.pager_rest_blocks;
             let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+            // The pager is a list-0 actor: its call is the game frame's
+            // (`pager_call_on_game_frame`).
+            crate::world::narration::pager_call_on_game_frame(&self.toggles, &self.clock, panel);
             if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
                 panel.tick_at_auto_drawn(
                     self.clock.frame_step,
                     &mut self.dialog.auto_press,
                     &mut self.dialog.cursor_sprites,
                 );
-            } else if self.clock.frame_credited && self.toggles.pager_rest_cadence {
-                panel.pass_rested_vsync(self.clock.frame_step);
             }
             // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
             // confirm the player did not make.

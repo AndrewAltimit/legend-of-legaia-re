@@ -3421,6 +3421,45 @@ rasteriser does not divide by `1/w`.
   correctly, so the fault is the driver's compilation of the stage, not the
   data. `vs_main` keeps that structure on every build as the workaround;
   the desktop compiles the same values either way.
+- **Android, the Adreno 730 compiler crash:** on an Adreno 730 (driver
+  `0615.98`) creating the VRAM-mesh pipeline kills the process inside the
+  driver's compiler (`SIGSEGV` under `CreateQGLCShader`, in
+  `vkCreateGraphicsPipelines`), before the first frame; the textured-mesh
+  pipeline from the same prelude compiles. It is not the module's many entry
+  points: wgpu's Vulkan backend writes one SPIR-V module per pipeline stage
+  and compacts it to that entry's call tree, about 100 KB each for
+  `vs_main` and `fs_main` against 2 to 6 KB for the textured mesh. The
+  pipeline probe (`renderer/pipeline_probe.rs`, `run_pipeline_probe`) finds
+  the trigger on the device: it names each pipeline it creates in a marker
+  file first, so a launch that dies leaves the name for the next to record,
+  and it replays one plan over the record - the full pipeline, the same
+  without wgpu's runtime checks, each stage alone against a minimal partner,
+  then a binary search over each crashing stage's helpers in call order for
+  the function whose own body the crash needs (stubbing every helper from
+  some point on removes it exactly when that point is at or before it). The
+  finished plan's workaround (runtime checks off, or the culprits stubbed)
+  applies to the VRAM-mesh modules the game then creates. An Android build
+  runs it only when made with `LEGAIA_DIAG_PIPELINE_PROBE` set or with the
+  system property `debug.legaia.pipeline_probe` at `1` (`reset` starts over).
+- **Android, the GPU-driver guard:** every Android build names each
+  pipeline in a marker file under the pipeline-cache directory while it
+  creates it (`renderer/gpu_guard.rs`). A marker left at start-up is a
+  launch that died in the driver creating that pipeline, and raises the
+  guard one level for every module created after it: level 1 turns wgpu's
+  runtime checks off (no index clamps, no loop bounding); level 2 also
+  rewrites every helper that took the projection matrix by value to read
+  `u.mvp` itself, as Dawn does for every Qualcomm driver. The level never
+  falls on the same driver, a death at the top level is logged rather than
+  escalated, and a new driver starts over, so the guard cannot loop. Each
+  level draws the picture of the one below (a desktop PSX town and battle
+  frame are identical at all three), so a launch the user killed mid-build
+  costs nothing visible. The launcher shows one line while a level is in
+  force; `LEGAIA_DIAG_GPU_GUARD` forces a level on any host. An Adreno 8xx
+  stops at level 1, because the matrix rewrite changes the vertex stage its
+  compiler once miscompiled. Builds under way when the app leaves the
+  foreground drop their markers, so a process ended in the background is
+  not counted as a crash. A phone whose driver never crashed, such as the
+  Adreno 830, builds the modules as written.
 - Texture page (`tsb`) and CLUT base address (`cba`) stay
   `@interpolate(flat)`: they are per-primitive in retail.
 

@@ -1429,10 +1429,11 @@ impl OptionsSession {
                 .rows()
                 .iter()
                 .map(|r| {
+                    let key = legaia_engine_system::input::key_label(&r.key);
                     let value = match (r.key.is_empty(), r.pad.is_empty()) {
-                        (_, true) => r.key.clone(),
+                        (_, true) => key.to_string(),
                         (true, false) => format!("- {}", r.pad),
-                        (false, false) => format!("{} {}", r.key, r.pad),
+                        (false, false) => format!("{key} {}", r.pad),
                     };
                     (r.button.name().to_string(), value)
                 })

@@ -121,8 +121,9 @@ impl FieldDrawLifts {
 
 impl PlayWindowApp {
     /// Shade the env draws' light-source rows under the world's live field
-    /// light: one shaded copy of each lit mesh per draw rotation, retail's
-    /// `L * Rot` fold (`legaia_engine_field::field_lit_mesh`). Runs after an
+    /// light: one shaded copy of each lit mesh per folded light matrix,
+    /// retail's `L * Rot` for a placed object and `L * Rz * Ry * Rx` for a
+    /// cell (`legaia_engine_field::field_lit_mesh`). Runs after an
     /// asset upload and again whenever the live light changes (op `4C 8A`).
     pub(super) fn rebuild_field_lit_meshes(&mut self) {
         let light = self.session.host.world.presentation.field_light;
@@ -132,6 +133,7 @@ impl PlayWindowApp {
         lit.terrain.clear();
         lit.placement.clear();
         lit.posed.clear();
+        lit.world_map.clear();
         let census_on = self.draw_census.is_some();
         let mut lit_census: Vec<legaia_engine_system::draw_census::MeshCensus> = Vec::new();
         // `LEGAIA_DIAG_NO_LIT_ROWS` leaves the lit rows at their neutral
@@ -146,20 +148,39 @@ impl PlayWindowApp {
             std::collections::HashMap::new();
         let sources = &lit.sources;
         let shaded = &mut lit.meshes;
-        let mut variant = |mesh_idx: usize, model: &Mat4| -> Option<usize> {
+        // A terrain / decoration cell folds its record angles into the light
+        // matrix in the per-cell prep's own order (`cell_light_matrix`); a
+        // placed object folds its draw rotation (`placed_light_matrix`), off
+        // its record angles where the draw keeps them, else read back from
+        // its model.
+        enum Fold {
+            Model,
+            Placed([u16; 3]),
+            Cell([u16; 3]),
+        }
+        let mut variant = |mesh_idx: usize, model: &Mat4, fold: Fold| -> Option<usize> {
             let (mesh, lit_vertices) = sources.get(&mesh_idx)?;
-            let m3: [[f32; 3]; 3] =
-                std::array::from_fn(|row| std::array::from_fn(|col| model.col(col)[row]));
-            let rot = legaia_engine_field::field_lit_mesh::rotation_from_matrix(m3);
-            if let Some(&v) = keys.get(&(mesh_idx, rot)) {
+            use legaia_engine_field::field_lit_mesh as flm;
+            let folded = match fold {
+                Fold::Cell(angles) => flm::cell_light_matrix(&light, angles),
+                Fold::Placed([x, y, z]) => {
+                    flm::placed_light_matrix(&light, &flm::draw_rotation(x, y, z))
+                }
+                Fold::Model => {
+                    let m3: [[f32; 3]; 3] =
+                        std::array::from_fn(|row| std::array::from_fn(|col| model.col(col)[row]));
+                    flm::placed_light_matrix(&light, &flm::rotation_from_matrix(m3))
+                }
+            };
+            if let Some(&v) = keys.get(&(mesh_idx, folded)) {
                 return Some(v);
             }
             let mut colors = mesh.colors.clone();
-            legaia_engine_field::field_lit_mesh::shade_lit_rows(
+            legaia_engine_field::field_lit_mesh::shade_lit_rows_folded(
                 &mut colors,
                 lit_vertices,
                 &light,
-                &rot,
+                &folded,
             );
             let mut cba_tsb = mesh.cba_tsb.clone();
             legaia_engine_field::field_lit_mesh::tag_lit_rows(&mut cba_tsb, lit_vertices);
@@ -184,24 +205,54 @@ impl PlayWindowApp {
                 ));
             }
             let v = shaded.len() - 1;
-            keys.insert((mesh_idx, rot), v);
+            keys.insert((mesh_idx, folded), v);
             Some(v)
         };
         let terrain: Vec<Option<usize>> = self
             .field_terrain_draws
             .iter()
-            .map(|(m, model)| variant(*m, model))
+            .enumerate()
+            .map(|(i, (m, model))| {
+                let fold = match self.field_terrain_cell_keys.get(i) {
+                    Some(k) => Fold::Cell(k.angles),
+                    None => Fold::Model,
+                };
+                variant(*m, model, fold)
+            })
             .collect();
         let placement: Vec<Option<usize>> = self
             .field_placement_draws
             .iter()
-            .map(|(m, model)| variant(*m, model))
+            .map(|(m, model)| variant(*m, model, Fold::Model))
             .collect();
         let posed: Vec<Option<usize>> = self
             .field_posed_props
             .iter()
-            .map(|p| p.baked.vram.and_then(|i| variant(i, &p.model)))
+            .map(|p| p.baked.vram.and_then(|i| variant(i, &p.model, Fold::Model)))
             .collect();
+        // The kingdom overworld's stamps: the landmarks (`FUN_8003A55C`'s
+        // actors, drawn by `FUN_8001ADA4`) fold as placed objects, the
+        // decoration cells of `FUN_801F69D8` as cells. PROT 0901's prim table
+        // `0x801F8968` keeps slots `8..=11` on the SCUS light-source handlers
+        // (`NCCS` / `NCCT`), so their lit rows shade on the overworld as on
+        // the field. The model carries the world map's per-model flip, so the
+        // fold reads the record angles, not the matrix.
+        let deco_start = self.world_map_deco_start.0;
+        let world_map: Vec<Option<usize>> = self
+            .world_map_terrain_draws
+            .iter()
+            .enumerate()
+            .map(|(i, (m, model))| {
+                let angles = self.world_map_terrain_cells.get(i)?.angles;
+                let fold = if i >= deco_start {
+                    Fold::Cell(angles)
+                } else {
+                    Fold::Placed(angles)
+                };
+                variant(*m, model, fold)
+            })
+            .collect();
+        lit.world_map = world_map;
         lit.terrain = terrain;
         lit.placement = placement;
         lit.posed = posed;

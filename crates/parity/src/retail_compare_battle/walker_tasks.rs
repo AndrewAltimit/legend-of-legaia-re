@@ -347,6 +347,72 @@ pub(super) fn displayed_raw_pose_on(
     Some(pose)
 }
 
+thread_local! {
+    /// The camera words of a state of the same run saved on the displayed
+    /// pass ([`with_displayed_words`]).
+    static DISPLAYED_WORDS: std::cell::Cell<Option<[i32; 9]>> = const { std::cell::Cell::new(None) };
+}
+
+/// The battle camera's words in a RAM image, in the walker's raw space and
+/// the table's order: pitch, yaw, roll (`0`, the walker never rolls), the eye
+/// trio `0x800840B8` and the stored (negated) focus trio `0x80089118`.
+pub fn camera_words(ram: &[u8]) -> [i32; 9] {
+    let word = |va: u32| game_anchors::u32_at(ram, va) as i32;
+    let mut w = [0; 9];
+    w[0] = i32::from(game_anchors::u16_at(ram, 0x8007_B790) & 0xFFF);
+    w[1] = i32::from(game_anchors::u16_at(ram, 0x8007_B792) & 0xFFF);
+    for (k, &va) in EYE_WORDS.iter().enumerate() {
+        w[3 + k] = word(va);
+    }
+    w
+}
+
+/// Read a capture's observables with the camera words of a state of the same
+/// run saved on the pass the capture displays in scope: the scenario's
+/// `displayed_source`. An eye or focus word a pass landed on its endpoint
+/// leaves the walker chain only the range its tasks' arms admit
+/// ([`pinned_word`]); the source holds the word the screen stood on.
+pub fn with_displayed_words<R>(words: Option<[i32; 9]>, read: impl FnOnce() -> R) -> R {
+    let before = DISPLAYED_WORDS.with(|c| c.replace(words));
+    let out = read();
+    DISPLAYED_WORDS.with(|c| c.set(before));
+    out
+}
+
+/// Fill every word `pose` leaves open off a `displayed_source` in scope
+/// ([`with_displayed_words`]), where the source names every word the chain
+/// does: it then stands on the displayed pass, and its words are the
+/// screen's. Returns whether it filled; a source on another pass never moves
+/// a still.
+///
+/// `battle_jou_orb_v3_grand_beam_mid_cast`: the chain names pitch `60`, yaw
+/// `47`, TR `(0, 1052, 5982)` and leaves focus z in `-818..=-816`; the run's
+/// state on that pass holds `-818`. `battle_jou_nova_v3_scythe_wind_mid_cast`:
+/// the chain names pitch `62` and yaw `885` and leaves TR z and the focus
+/// open; the state on that pass holds `2849` and `(-346, 421)`.
+fn fill_from_displayed_source(pose: &mut [Option<i32>; 9]) -> bool {
+    let Some(w) = DISPLAYED_WORDS.with(|c| c.get()) else {
+        return false;
+    };
+    let open = (3..9).any(|k| pose[k].is_none());
+    let agrees = (0..9).filter(|&k| k != 2).all(|k| {
+        pose[k].is_none_or(|v| {
+            if k < 2 {
+                v.rem_euclid(4096) == w[k]
+            } else {
+                v == w[k]
+            }
+        })
+    });
+    if !open || !agrees || pose[0].is_none() || pose[1].is_none() {
+        return false;
+    }
+    for k in 3..9 {
+        pose[k] = pose[k].or(Some(w[k]));
+    }
+    true
+}
+
 /// A predecessor the chain may step back to: the vsyncs the task walked,
 /// the predecessor, the pose it set out from, the divisors it was armed on.
 type Found<'a> = (i32, &'a Task, [Option<i32>; 9], (i32, i32));
@@ -365,8 +431,16 @@ fn pin_landed_words(
     oldest: &Task,
     divisor: Option<i32>,
 ) {
+    if fill_from_displayed_source(pose) {
+        return;
+    }
     // Without the arm's divisor the arcs' range would leave the pins open.
-    let Some(dv) = divisor else { return };
+    let Some(dv) = divisor else {
+        if std::env::var_os("LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT").is_none() {
+            stand_open_words_on_endpoint(pose, word, chain, oldest);
+        }
+        return;
+    };
     if chain.iter().any(|c| !(c.2.0..=c.2.1).contains(&dv)) {
         return;
     }
@@ -379,6 +453,44 @@ fn pin_landed_words(
     if pinned.iter().all(|p| p.1.is_some()) {
         for (k, w) in pinned {
             pose[k] = w;
+        }
+    }
+}
+
+/// Every eye or focus word `pose` leaves open stood on the endpoint of the
+/// task that walked the displayed pass, where the chained tasks' arms admit
+/// it: all of them or none. Without the arm's divisor the arms bound such a
+/// word to a range rather than a value (`chitei2_kemaro_v2_pre_lava_breath`'s
+/// focus x: `-296..=-293` under case 8's tasks walking `-1` toward `-296`,
+/// `-297`, `-299`), and the frame on screen stands on the displayed task's
+/// endpoint: a word whose increment is a small gap's share lands inside the
+/// pass the task walks. Over the battle stills this names eleven frames
+/// (`image` `.6814` to `.9997` there, `battle_kor_gaza_166_strike` `.7522` to
+/// `.9979`) and moves no other. `LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT` turns
+/// it off.
+fn stand_open_words_on_endpoint(
+    pose: &mut [Option<i32>; 9],
+    word: &impl Fn(u32) -> i32,
+    chain: &[(Task, i32, (i32, i32))],
+    oldest: &Task,
+) {
+    if chain.is_empty() {
+        return;
+    }
+    let open: Vec<usize> = (3..9).filter(|&k| pose[k].is_none()).collect();
+    let fits = |k: usize, x: i32| {
+        let mut v = x;
+        for (task, t, d) in chain.iter().rev() {
+            if !arms(task.inc[k], task.end[k], v, *d) {
+                return false;
+            }
+            v = walks(task.inc[k], task.end[k], v, *t);
+        }
+        v == word(EYE_WORDS[k - 3])
+    };
+    if open.iter().all(|&k| fits(k, oldest.end[k])) {
+        for k in open {
+            pose[k] = Some(oldest.end[k]);
         }
     }
 }
@@ -464,16 +576,117 @@ fn pinned_word(
     hits.next().is_none().then_some(x)
 }
 
-/// [`displayed_raw_pose_on`] laid over `shown`, the pose the ease laws walked
-/// back to: every component the chain names replaces the walk back's.
-pub(super) fn displayed_pose_over(
+/// The pose on screen when the RAM's live task has not walked yet: the
+/// results frame arms its table (`0x8004FC80..0x8004FC90`) on a pass the
+/// state was saved inside, before the walker ran, so the live words are
+/// where the pass before left them and the display shows the pass before
+/// that, one walk further back. A win's results arm comes off the load
+/// window's case-8 stand-off, which re-arms every load pass on a yaw the
+/// counter's drift moves (`battle_jou_gala_finisher_results_retail`: the
+/// stand-off tasks land the yaw on `3100`, then `3101`; the results table's
+/// arc is its whole `369`).
+///
+/// `step` is that pass's frame step. The task `P` that left the live words
+/// is the dead one whose angles stand on the RAM's and whose moving words
+/// sit on its endpoints (it landed them; the live task stepped nothing).
+/// Its predecessor `Q` stood within `P`'s walk of `P`'s endpoints: on an
+/// angle `P` landed, inside `step * |inc|` on `P`'s side; on one still open,
+/// exactly `P`'s arc plus that walk back. A word `Q` holds at increment `0`
+/// stood on `Q`'s endpoint (the builder's `ceil(gap / d)` is `0` only on a
+/// gap of `0`, `0x801D8438..0x801D8474`), and `P` armed toward its own from
+/// there. `None` unless exactly one `P` and one `Q` fit.
+pub(super) fn displayed_raw_pose_unwalked(
     ram: &[u8],
     ctx: u32,
-    steps: &[u8],
+    step: u8,
+) -> Option<[Option<i32>; 9]> {
+    let all = tasks(ram, ctx);
+    let step = i32::from(step.max(1));
+    let word = |va: u32| game_anchors::u32_at(ram, va) as i32;
+    let angles = [
+        i32::from(game_anchors::u16_at(ram, 0x8007_B790) & 0xFFF),
+        i32::from(game_anchors::u16_at(ram, 0x8007_B792) & 0xFFF),
+    ];
+    let words: [i32; 6] = EYE_WORDS.map(word);
+    let rec = |k: u32| {
+        let at = ctx + camera_align::TWEEN_TABLE + k * 4;
+        (
+            i32::from(game_anchors::i16_at(ram, at)).abs(),
+            i32::from(game_anchors::i16_at(ram, at + 2)),
+        )
+    };
+    let mut live = all.iter().filter(|t| {
+        !t.marked && (0..9u32).all(|k| (t.inc[k as usize].abs(), t.end[k as usize]) == rec(k))
+    });
+    let live = *live.next().filter(|_| live.next().is_none())?;
+    if (0..2).any(|k| live.angle_after(k) != angles[k]) {
+        return None;
+    }
+    let on_end = |t: &Task, k: usize| (words[k - 3] as i16) == (t.end[k] as i16);
+    let left_live = |t: &Task| {
+        *t != live
+            && (0..2).all(|k| t.angle_after(k) == angles[k])
+            && (3..9).all(|k| t.inc[k] == 0 || on_end(t, k))
+    };
+    let mut ps = all.iter().filter(|t| left_live(t));
+    let p = *ps.next().filter(|_| ps.next().is_none())?;
+    let angle_from = |q: &Task, k: usize| {
+        let from = q.angle_after(k);
+        if p.inc[k] == 0 {
+            return from == p.end[k].rem_euclid(4096);
+        }
+        if p.arc[k] != 0 {
+            return p.angle_before(k, step) == Some(from);
+        }
+        let gap = (p.end[k] - from + 2048).rem_euclid(4096) - 2048;
+        gap.signum() == p.inc[k].signum() && gap.abs() <= step * p.inc[k].abs()
+    };
+    let mut qs = all
+        .iter()
+        .filter(|q| **q != live && **q != p && (0..2).all(|k| angle_from(q, k)));
+    let q = *qs.next().filter(|_| qs.next().is_none())?;
+    let angle = |k: usize| {
+        if p.inc[k] != 0 && p.arc[k] != 0 {
+            p.angle_before(k, step)
+        } else {
+            Some(q.angle_after(k))
+        }
+    };
+    let eye = |k: usize| {
+        if p.inc[k] == 0 {
+            Some(words[k - 3])
+        } else if q.inc[k] == 0 && arms(p.inc[k], p.end[k], q.end[k], (1, 0x100)) {
+            Some(q.end[k])
+        } else {
+            None
+        }
+    };
+    Some(std::array::from_fn(|k| match k {
+        0 | 1 => angle(k),
+        2 => None,
+        _ => eye(k),
+    }))
+    .filter(|pose: &[Option<i32>; 9]| pose[0].is_some() && pose[1].is_some())
+}
+
+/// [`displayed_raw_pose_unwalked`] laid over `shown`, as
+/// [`displayed_pose_over`] lays the chain.
+pub(super) fn displayed_pose_unwalked_over(
+    ram: &[u8],
+    ctx: u32,
+    step: u8,
     shown: legaia_engine_camera::projection::BattleCamPose,
-    divisor: Option<i32>,
 ) -> Option<legaia_engine_camera::projection::BattleCamPose> {
-    let raw = displayed_raw_pose_on(ram, ctx, steps, divisor)?;
+    Some(lay_raw_pose(
+        displayed_raw_pose_unwalked(ram, ctx, step)?,
+        shown,
+    ))
+}
+
+fn lay_raw_pose(
+    raw: [Option<i32>; 9],
+    shown: legaia_engine_camera::projection::BattleCamPose,
+) -> legaia_engine_camera::projection::BattleCamPose {
     let mut p = shown;
     let set = |dst: &mut f32, v: Option<i32>| {
         if let Some(v) = v {
@@ -487,7 +700,22 @@ pub(super) fn displayed_pose_over(
         // Engine focus is the stored word negated.
         set(&mut p.focus[k], raw[6 + k].map(|v| -v));
     }
-    Some(p)
+    p
+}
+
+/// [`displayed_raw_pose_on`] laid over `shown`, the pose the ease laws walked
+/// back to: every component the chain names replaces the walk back's.
+pub(super) fn displayed_pose_over(
+    ram: &[u8],
+    ctx: u32,
+    steps: &[u8],
+    shown: legaia_engine_camera::projection::BattleCamPose,
+    divisor: Option<i32>,
+) -> Option<legaia_engine_camera::projection::BattleCamPose> {
+    Some(lay_raw_pose(
+        displayed_raw_pose_on(ram, ctx, steps, divisor)?,
+        shown,
+    ))
 }
 
 #[cfg(test)]
@@ -515,6 +743,77 @@ mod tests {
             (task(-8, 2764), 4, (0xC, 0xC)),
         ];
         assert_eq!(pinned_word(5, 2816, &chain, &task(-17, 2713)), Some(2849));
+    }
+
+    /// An open word stands on the displayed task's endpoint where the newer
+    /// tasks' arms admit it (`chitei2_kemaro_v2_pre_lava_breath`'s focus x,
+    /// laid on TR z here), and stays open where they do not.
+    #[test]
+    fn an_open_word_stands_on_the_displayed_tasks_endpoint() {
+        let chain = [
+            (task(-1, -299), 3, (11, i32::MAX)),
+            (task(-1, -297), 3, (11, i32::MAX)),
+        ];
+        let word = |_va: u32| -299;
+        let mut pose = [Some(0); 9];
+        pose[5] = None;
+        stand_open_words_on_endpoint(&mut pose, &word, &chain, &task(-1, -296));
+        assert_eq!(pose[5], Some(-296));
+        let mut pose = [Some(0); 9];
+        pose[5] = None;
+        stand_open_words_on_endpoint(&mut pose, &word, &chain, &task(-1, -280));
+        assert_eq!(pose[5], None, "-280 is past the newer arm's reach");
+    }
+
+    /// A displayed-pass source fills the words the chain leaves open where
+    /// it names every word the chain does
+    /// (`battle_jou_orb_v3_grand_beam_mid_cast`'s focus z), and moves
+    /// nothing from another pass.
+    #[test]
+    fn a_displayed_source_fills_the_open_words() {
+        let words = [60, 47, 0, 0, 1052, 5982, 600, 0, -818];
+        let mut pose = [
+            Some(60),
+            Some(47),
+            None,
+            Some(0),
+            Some(1052),
+            Some(5982),
+            Some(600),
+            Some(0),
+            None,
+        ];
+        assert!(with_displayed_words(Some(words), || {
+            fill_from_displayed_source(&mut pose)
+        }));
+        assert_eq!(pose[8], Some(-818));
+        let mut other = [
+            Some(63),
+            Some(59),
+            None,
+            Some(0),
+            Some(1037),
+            Some(6063),
+            Some(600),
+            Some(0),
+            None,
+        ];
+        assert!(!with_displayed_words(Some(words), || {
+            fill_from_displayed_source(&mut other)
+        }));
+        assert_eq!(other[8], None);
+        let mut none = [
+            Some(60),
+            Some(47),
+            None,
+            Some(0),
+            Some(1052),
+            Some(5982),
+            Some(600),
+            Some(0),
+            None,
+        ];
+        assert!(!fill_from_displayed_source(&mut none));
     }
 
     /// A word the tasks walk at `-1` and `0` stays open.

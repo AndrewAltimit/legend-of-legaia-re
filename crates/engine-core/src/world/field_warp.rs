@@ -315,6 +315,25 @@ impl World {
         self.presentation.module_fades.extend(seat);
     }
 
+    /// Whether the lift [`Self::spawn_menu_return_fade`] started is still
+    /// running. The pause-menu session that carries a shop or the prize
+    /// counter (`FUN_801ED308`, handler `0x30`) runs the lift as its ramp
+    /// and only its last phase lowers the completion gate `+0x3E`
+    /// (`sh zero,0x3e` at `0x801ED52C`), on which `FUN_801F159C` stores the
+    /// op-`0x49` Done sentinel (`0x801F16AC`): the merchant's record moves
+    /// past its shop on the frame the field stands clear. Write-watched from
+    /// `shop_arms_root_retock_retail` with Circle at vsync `40`, `+0x3E`
+    /// drops and the sentinel lands at vsync `150`, and the op's Done arm
+    /// (`0x801E08D8`) takes it the same frame.
+    ///
+    /// REF: FUN_801ED308 (case 5), FUN_801F159C (`0x801F1678..0x801F16AC`)
+    pub fn menu_return_lift_running(&self) -> bool {
+        self.presentation
+            .module_fades
+            .iter()
+            .any(|f| f.duration == MENU_RETURN_FADE_FRAMES && f.mode == [0; 3] && !f.finished())
+    }
+
     /// Take back what [`Self::seat_map_install_tail`] seated: its fade pair
     /// and the post-load pad hold. Retail has no such step - every MAN
     /// install is an arrival. The port's editor re-entries are not: an

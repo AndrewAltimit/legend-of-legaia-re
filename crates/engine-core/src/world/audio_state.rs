@@ -289,6 +289,17 @@ pub struct AudioState {
     /// (`FUN_8002657C` + `FUN_80064370`), which the engine replaces with its
     /// own voice pool - so the port surfaces the *event*, not the teardown.
     pub(crate) pending_sound_release: bool,
+    /// How many times the field-BGM slot's occupant has been stopped by the
+    /// slot's stop `FUN_800266E0`: the timed release's expiry, whose arm is
+    /// that stop's body, and the sub-op `0xA` commit's release of a held
+    /// occupant (`FUN_800266E0` + `FUN_80026520`). A score counted off the
+    /// world ([`Self::bgm_slot_stops`]) falls silent at each until the next
+    /// start installs.
+    pub(crate) bgm_slot_stops: u32,
+    /// Vsyncs left of the score's volume fade a timed release's arm started
+    /// (`FUN_80062004`'s decrescendo; [`super::field_frame_units::score_fade_vsyncs`]).
+    /// A stop of the slot's occupant ends it.
+    pub(crate) bgm_fade_vsyncs: u16,
     /// Retail's sound-flag bit 0 (`_DAT_8007B750`): a script-owned track
     /// start is pending its commit. Op-`0x35` sub-op `9` raises it
     /// (`0x801E0260`); the sub-op `0xA` commit and the scene loader
@@ -346,6 +357,12 @@ pub struct AudioState {
     /// stream), which the host hands over with the start
     /// ([`crate::world::World::set_bgm_install_cycles`]).
     pub(crate) bgm_install_cycles: u32,
+    /// A start the swap poller's walk began and whose install no host has
+    /// priced yet: the track word (`World::take_bgm_install_price_owed`).
+    pub(crate) bgm_install_price_owed: Option<u16>,
+    /// The swap poller's stage 6 runs on the next frame to open: the frame
+    /// after the install's.
+    pub(crate) bgm_reattach_price_due: bool,
     /// Game frames until the one whose tick runs stage 5, counted at each
     /// frame's open (`0` none owed).
     pub(crate) bgm_install_price_frames: u8,
@@ -477,6 +494,15 @@ impl AudioState {
         self.bgm_swap.in_flight()
     }
 
+    /// How many times the field-BGM slot's occupant has been stopped (the
+    /// timed release's expiry and the sub-op `0xA` commit's release): a
+    /// score counted off the world is silent from a stop to the next start.
+    ///
+    /// REF: FUN_800266E0, FUN_800267FC
+    pub fn bgm_slot_stops(&self) -> u32 {
+        self.bgm_slot_stops
+    }
+
     /// Whether the field script holds the BGM slot paused (sound-flags bit
     /// 1; see the field's doc).
     pub fn bgm_script_paused(&self) -> bool {
@@ -521,6 +547,8 @@ impl AudioState {
             minigame_bgm_active: false,
             sound_release: legaia_engine_system::sound_state::SoundReleaseTimer::default(),
             pending_sound_release: false,
+            bgm_slot_stops: 0,
+            bgm_fade_vsyncs: 0,
             start_pending_commit: false,
             bgm_script_paused: false,
             keep_audio_across_field_init: false,
@@ -529,6 +557,8 @@ impl AudioState {
             credits_latch: false,
             bgm_swap: legaia_engine_system::sound_state::BgmSwapPoller::default(),
             bgm_install_cycles: 0,
+            bgm_install_price_owed: None,
+            bgm_reattach_price_due: false,
             bgm_install_price_frames: 0,
             bgm_install_due: false,
             sound_arm: None,

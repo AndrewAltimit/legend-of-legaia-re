@@ -106,7 +106,9 @@
     _uploadLitEnvMesh(rt, rec) {
       try {
         if (rec.anim) rt.field_mesh_posed_lit(rec.slot, rec.anim, rec.rx, rec.ry, rec.rz);
-        else rt.field_mesh_lit(rec.slot, rec.rx, rec.ry, rec.rz);
+        else if (rec.cell && typeof rt.field_mesh_cell_lit === 'function') {
+          rt.field_mesh_cell_lit(rec.slot, rec.rx, rec.ry, rec.rz);
+        } else rt.field_mesh_lit(rec.slot, rec.rx, rec.ry, rec.rz);
       }
       catch (e) { return false; }
       const pos = rt.field_mesh_positions();

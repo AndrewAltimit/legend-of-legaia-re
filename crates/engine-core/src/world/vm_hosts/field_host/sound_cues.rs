@@ -75,10 +75,14 @@ impl FieldHostImpl<'_> {
                 && hold != Some(BgmRequestHold::Park)
                 && !self.world.audio.bgm_field_init_open
             {
+                // The read runs to the stage-3 pass that finds it done; the
+                // stage-4 pass, a game frame on, is the one that raises bit 3.
+                let step = u16::from(self.world.clock.frame_step.max(1));
                 self.world
                     .audio
                     .bgm_swap
-                    .start(crate::world::World::BGM_SWAP_READ_VSYNCS);
+                    .start(crate::world::World::BGM_SWAP_READ_VSYNCS + step);
+                self.world.audio.bgm_install_price_owed = Some(text_id);
                 // Stage 2 tears the slot down (`FUN_800266E0` at
                 // `0x80024648`) unless a sub-op 9 holds it for the commit.
                 if sub_op == 1 {
@@ -102,6 +106,13 @@ impl FieldHostImpl<'_> {
             // The commit (`0x801E0264`) sets the release-ack bit 4, on which
             // the poller installs the incoming track and clears bit 0
             // (`0x8002472C`).
+            // A commit with a held start releases the slot's occupant
+            // (`FUN_800266E0`, then the close `FUN_80026520` at `0x801E029C`):
+            // the outgoing score is silent until the install.
+            if self.world.audio.start_pending_commit {
+                self.world.audio.bgm_slot_stops = self.world.audio.bgm_slot_stops.wrapping_add(1);
+                self.world.audio.bgm_fade_vsyncs = 0;
+            }
             self.world.audio.start_pending_commit = false;
             // The release closes the slot's occupant (`FUN_80026520` at
             // `0x801E029C`), whose `VSync(0)` holds the frame a vblank.

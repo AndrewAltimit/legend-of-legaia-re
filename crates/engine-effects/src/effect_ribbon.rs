@@ -779,6 +779,111 @@ pub fn ribbon_mesh_for_actor(
     Some(mesh)
 }
 
+/// The bytes the battle overlay's ribbon emitter `FUN_801CFA48` stores into
+/// the scratch block for `ribbon` (out = the block's start at `out_va`): the
+/// object header (`0x801CFA98..0x801CFB58`), every step's six vertices on
+/// the ribbon's plane - one step past the drawn count, the fourth halfword
+/// left alone - the group header and six `GT4` packets a drawn step
+/// (`0x801D0000..0x801D0244`: the core colour `core`, the flare `flare` and
+/// black `0x3C000000` corners, the fixed patch UVs), and twenty zero words
+/// (`0x801D0248..0x801D025C`).
+///
+/// PORT: FUN_801CFA48 (the stores into its output block)
+pub fn ribbon_image(
+    out_va: u32,
+    ribbon: &Ribbon,
+    core: u32,
+    flare: u32,
+) -> crate::effect_default_arm::ScratchImage {
+    let mut m = crate::effect_default_arm::ScratchImage::default();
+    let p = &ribbon.packets;
+    m.sw(0, 0);
+    m.sw(4, 0);
+    m.sw(8, 0);
+    m.sw(0xC + 0x14, p.emitted_verts as u32);
+    m.sw(0xC + 4, p.allocated_verts as u32);
+    m.sw(0xC, out_va.wrapping_add(p.vertex_base as u32));
+    m.sw(0xC + 0xC, 0);
+    m.sw(0xC + 0x10, out_va.wrapping_add(p.packet_base as u32));
+    let (ox, oy, oz) = ribbon.plane.component_offsets();
+    let mut v = p.vertex_base as u32;
+    for step in &ribbon.steps {
+        for (x, y) in step.verts {
+            m.sh(v + ox as u32, x as u16 as u32);
+            m.sh(v + oy as u32, y as u16 as u32);
+            m.sh(v + oz as u32, 0);
+            v += RIBBON_VERT_STRIDE as u32;
+        }
+    }
+    let hdr = p.packet_base as u32;
+    m.sh(hdr, p.emitted_verts as u16 as u32);
+    m.sh(hdr + 2, 0x26);
+    m.sb(hdr + 5, 9);
+    m.sb(hdr + 7, 0x3C);
+    let mut t3 = hdr + 8;
+    let core = (core & 0xFF_FFFF).wrapping_add(RIBBON_COMMAND_BASE);
+    let flare = (flare & 0xFF_FFFF).wrapping_add(RIBBON_COMMAND_BASE);
+    let black = RIBBON_COMMAND_BASE;
+    let idx = |lo: u32, hi: u32| (lo << 3).wrapping_add(hi << 19);
+    let steps = p.emitted_verts / RIBBON_VERTS_PER_STEP;
+    for k in 0..steps as u32 {
+        let b = k * 6;
+        let packets: [([u32; 4], u32, u32); 6] = [
+            ([core; 4], idx(b, b + 1), idx(b + 6, b + 7)),
+            ([core; 4], idx(b, b + 1), idx(b + 6, b + 7)),
+            ([flare, core, flare, core], idx(b + 2, b), idx(b + 8, b + 6)),
+            (
+                [core, flare, core, flare],
+                idx(b + 1, b + 3),
+                idx(b + 7, b + 9),
+            ),
+            (
+                [black, flare, black, flare],
+                idx(b + 4, b + 2),
+                idx(b + 10, b + 8),
+            ),
+            (
+                [flare, black, flare, black],
+                idx(b + 3, b + 5),
+                idx(b + 9, b + 11),
+            ),
+        ];
+        for (cols, i01, i23) in packets {
+            for (n, c) in cols.into_iter().enumerate() {
+                m.sw(t3 + n as u32 * 4, c);
+            }
+            m.sw(t3 + 0x10, 0x7F84_F000);
+            m.sw(t3 + 0x14, 0x001F_F002);
+            m.sw(t3 + 0x18, 0xF202_F200);
+            m.sw(t3 + 0x1C, i01);
+            m.sw(t3 + 0x20, i23);
+            t3 += 0x24;
+        }
+    }
+    for w in 0..20 {
+        m.sw(t3 + w * 4, 0);
+    }
+    m
+}
+
+/// [`ribbon_image`] for a node on the ribbon arm (`+0x9E & 0x2000`), built as
+/// [`ribbon_mesh_for_actor`] builds it, at the scratch block's address.
+pub fn ribbon_image_for_actor(
+    s: &legaia_engine_vm::move_vm::ActorState,
+) -> Option<crate::effect_default_arm::ScratchImage> {
+    let (mode, packed) = ribbon_call_args(s)?;
+    let params = RibbonParams::from_actor(s);
+    let mut rng = OverlayRng::new((i32::from(params.rng_seed) >> 2) as u32);
+    let ribbon = build_ribbon(mode, packed, params, &RetailTrig, || rng.draw());
+    let (core, flare) = ribbon_colour_words(s);
+    Some(ribbon_image(
+        0x8000_0000 + crate::effect_default_arm::SCRATCH_OFFSET,
+        &ribbon,
+        core,
+        flare,
+    ))
+}
+
 /// The emitter the render dispatcher `FUN_8001ADA4`'s draw-kind-`4` case
 /// runs for a node, on the node's `+0x9E` word (`0x8001B0B8..0x8001B15C`):
 /// `0x4000` the sprite arm `FUN_8002A5A4`, `0x2000` the battle overlay's

@@ -690,11 +690,27 @@ Texture modes:
 | `0` | The ribbon's fixed 2x2 patch (page `0x001F`, CLUT `0x7F84`, UVs `(0..2, 0xF0..0xF2)`) |
 | `1` / `4` | Each column's quad subdivided four ways along the radius, `src`'s rectangle mapped polar |
 | `2` / `3` | Same subdivision, the rectangle as-is or turned |
+| `5..0xFF` | Same subdivision, no UV arm: each column's first packet keeps the UV words the block already held |
 
 Modes `1..4` interpolate both the UVs and the corner colours across the four
 sub-quads. A tpage word carrying `0x4000` selects one of the two 15-bit
 display pages (`0x100` / `0x110`, picked by the halfword at `0x8007B74C`): the
 frame itself as the texture.
+
+A texture mode of `5` or more takes neither UV arm of the switch (`bne` at
+`0x80028E00`) and goes straight to the copy at `0x800290E8`, which spreads
+each column's first-packet UV words over its four packets. Retail never
+clears the scratch block, so those words are whatever the previous build
+there left: the output depends on the block's history. The port carries the
+dispatcher's block across builds and frames (`DefaultArmScratch`,
+`World::commit_default_arm_scratch`), with every draw-kind-4 builder the
+dispatcher's case 4 runs storing into it in list order: the sprite arm
+`FUN_8002A5A4` on `+0x9E & 0x4000`, the battle overlay's ribbon emitter
+`FUN_801CFA48` on `0x2000` (both when both are set), the default arm when
+neither is (`0x8001B0B8..0x8001B15C`). Not folded in: the field
+battle-intro styles that build into the same block (the spin-up ring, the
+tile shatter, the swirl), the field overlays' own code at `0x801CFA48`, and
+the scene streams that land in the buffer on a load.
 
 | Shape | Geometry |
 |---|---|

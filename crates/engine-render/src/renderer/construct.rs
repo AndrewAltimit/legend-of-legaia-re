@@ -22,8 +22,9 @@ mod text;
 
 pub(in crate::renderer) use mesh::{vram_vertex_attributes, vram_vertex_layout};
 pub(in crate::renderer) use scene::{color_mesh_vertex_attributes, color_mesh_vertex_layout};
+pub(in crate::renderer) use surface::device_descriptor;
 #[cfg(feature = "dlss")]
-pub(in crate::renderer) use surface::{SurfaceParts, configure_surface, device_descriptor};
+pub(in crate::renderer) use surface::{SurfaceParts, configure_surface};
 
 /// Builds a static-offset uniform bind group: a one-entry `BindGroupLayout`,
 /// a `create_buffer_init` buffer, and the matching one-entry bind group.

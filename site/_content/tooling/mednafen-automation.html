@@ -134,6 +134,7 @@
     <li>the PC at the frame boundary.</li>
   </ul>
   <p><code>frame-cost-agreement.py --mednafen</code> then runs the step law three ways (over the CPU word alone, over the larger of CPU word and model, and over the ring entry) and scores each against the step mednafen stored. The result says which cost a real console's frame law reads (<a href="../subsystems/battle-stage-camera.html#a-frames-span">a frame's span</a>).</p>
+  <p>With <code>--ram-out DIR</code> it also keeps each refresh's RAM, and <code>vsync-step-track.py DIR --out f.steps</code> turns those images into a step track for the cast channels. It cuts the recording into game frames on the refresh count the game's <code>VSync</code> call stores as it returns (<code>0x800797D4</code>), not on the frame counter, which ticks partway through a frame. So each frame's length is exact, and a frame that ran past its step is marked <code>over=n</code> (<a href="../subsystems/audio-internals.html">audio internals</a>, Rage's strike cues).</p>
   <p>Each table is priced twice: on DuckStation's measured costs, and on mednafen's own GPU and DMA rules (<code>med_drawn</code>, the whole wait, texture and CLUT caches included). <code>--model mednafen</code> scores the second, which lands on mednafen's GPU-bound entries within a hblank at the median where DuckStation's costs read about twenty over.</p>
   <details class="disclosure">
     <summary>Reading a display list: three properties that decide whether a report means anything</summary>

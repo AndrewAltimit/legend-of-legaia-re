@@ -136,7 +136,9 @@
       this.litEnvMeshes = [];
       this._fieldLightKey = (typeof rt.field_light_key === 'function') ? rt.field_light_key() : '';
       const litSlot = new Map(), litIds = new Map();
-      const ensureLit = (slot, ry, rx, rz) => {
+      /* `cell`: a terrain / decoration cell, whose record angles fold into
+       * the light in the per-cell prep's own order (field_mesh_cell_lit). */
+      const ensureLit = (slot, ry, rx, rz, cell) => {
         if (typeof rt.field_mesh_lit !== 'function') return -1;
         let has = litSlot.get(slot);
         if (has === undefined) {
@@ -144,8 +146,8 @@
           litSlot.set(slot, has);
         }
         if (!has) return -1;
-        const rec = { meshId: 0, slot, rx: rx & 0xFFF, ry: ry & 0xFFF, rz: rz & 0xFFF };
-        const key = `${slot}:${rec.rx}:${rec.ry}:${rec.rz}`;
+        const rec = { meshId: 0, slot, rx: rx & 0xFFF, ry: ry & 0xFFF, rz: rz & 0xFFF, cell: !!cell };
+        const key = `${slot}:${rec.rx}:${rec.ry}:${rec.rz}:${rec.cell ? 1 : 0}`;
         const known = litIds.get(key);
         if (known !== undefined) return known;
         rec.meshId = LIT_MESH_BASE + this.litEnvMeshes.length;
@@ -189,7 +191,8 @@
             animRec = { meshId, i, slot: slots[i], anim, lastFrame: 0, lit: litRec };
           } else {
             meshId = ensureLit(slots[i], rots ? rots[i] : 0,
-              rotsX ? rotsX[i] : 0, rotsZ ? rotsZ[i] : 0);
+              rotsX ? rotsX[i] : 0, rotsZ ? rotsZ[i] : 0,
+              !placed || (decoStart !== undefined && i >= decoStart));
             if (meshId < 0) meshId = ensure(slots[i], 0);
             if (meshId < 0) continue;
           }
@@ -206,6 +209,10 @@
             /* The bind record's render scale (`actor[+0x72]`, retail's
              * case-5 `ScaleMatrix`) - 1.0 for nearly every placement. */
             scale: (scales && scales.length > i) ? scales[i] : 1.0,
+            /* A terrain or decoration cell: under a GTE draw camera its
+             * translation floors under the eye words (GtePlacement::Cell,
+             * the native draws' DRAW_ORDER_CELL). */
+            gteCell: !placed || (decoStart !== undefined && i >= decoStart),
           };
           /* A placement with an authored X/Z tilt cannot go through the
            * yaw-only path: that builder's negated-yaw convention is a

@@ -294,9 +294,9 @@ fn the_timed_release_expiry_reaches_the_hosts_as_a_bgm_pause() {
 /// The release's elapsed count is vsyncs, whatever the frame step: retail's
 /// frame-begin driver services it once a game frame and credits that frame's
 /// step (`FUN_800267FC`, `0x8002687C`), so `opstati`'s `5 (90)` counts `2` a
-/// frame and expires 91 vsyncs on. The world ticks once a vsync and credits
-/// one; crediting the step on every tick expired a field release at half its
-/// deadline and an overworld one at a third.
+/// frame. Outside the field's master driver the game frame is the vsync, so
+/// the count is one a tick; crediting the step on every tick expired a field
+/// release at half its deadline and an overworld one at a third.
 #[test]
 fn the_timed_release_expires_on_its_deadline_in_vsyncs_at_any_frame_step() {
     for step in [1u8, 2, 3] {
@@ -411,4 +411,51 @@ fn the_side_band_walk_waits_behind_a_bgm_swap() {
     // it, the first of them on the read's last vsync (`docs/subsystems/audio.md`:
     // attached at +68, kicked at +74, acknowledged at +134 at step 2).
     assert_eq!(l - b, 3 + 56 + 2, "the walk opens behind the BGM's");
+}
+
+/// In the field the release is serviced on a game frame's begin only, with
+/// that frame's step (`FUN_800267FC` at `0x800169FC`, its expiry test at
+/// `0x8002681C`): a deadline of `60` at frames of 4 fires on the 17th frame
+/// begin after the arm, 68 vsyncs on (`kor5` `P2[5]`'s closing fade opens on
+/// vsync 2307 and its source stops on 2375). Counted one a vsync it fired 62
+/// on, six vsyncs ahead of retail's stop.
+#[test]
+fn a_field_release_fires_on_a_game_frame_begin_with_the_frames_step() {
+    for (step, want) in [(2u8, 64u32), (4, 68)] {
+        let mut w = World {
+            mode: SceneMode::Field,
+            ..Default::default()
+        };
+        w.clock.frame_step = step;
+        w.clock.frame_step_floor = step;
+        // Stand the world on a frame begin, then arm inside that frame.
+        let mut begin = None;
+        for vsync in 1..=40u32 {
+            w.tick();
+            if w.clock.game_tick_fired {
+                begin = Some(vsync);
+                break;
+            }
+        }
+        let begin = begin.expect("a game frame begins");
+        w.arm_sound_release(60);
+        let mut fired_at = None;
+        for vsync in begin + 1..=begin + 200 {
+            w.tick();
+            let paused = w.drain_field_events().iter().any(|e| {
+                matches!(
+                    e,
+                    legaia_engine_field::field_events::FieldEvent::Bgm { sub_op: 2, .. }
+                )
+            });
+            if paused && fired_at.is_none() {
+                fired_at = Some(vsync - begin);
+                assert!(
+                    w.clock.game_tick_fired,
+                    "step {step}: fired off a frame begin"
+                );
+            }
+        }
+        assert_eq!(fired_at, Some(want), "step {step}");
+    }
 }

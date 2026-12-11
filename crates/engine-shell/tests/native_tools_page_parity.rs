@@ -251,7 +251,7 @@ fn back_to_title_asks_twice_and_follows_the_dropped_save_rule() {
     );
 }
 
-/// The dance tutorial opens from the window's Tools row (the `U` key's
+/// The dance tutorial opens from the window's Tools row (the `Ctrl+U` chord's
 /// entry) and from the page's picker, through `SceneHost::start_dance_mode`.
 #[test]
 fn the_how_to_dance_opens_on_both_hosts() {

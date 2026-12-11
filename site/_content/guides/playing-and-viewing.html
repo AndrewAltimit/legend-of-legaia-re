@@ -256,7 +256,7 @@
   <p>Every subcommand described further down behaves exactly as it would without the launcher; the launcher only answers the no-argument case.</p>
 
   <h3 id="window-memory">Windows reopen where they closed</h3>
-  <p>The launcher and the game window each reopen where they last closed (<code>window-placement.toml</code> beside <code>launcher.toml</code>), as Explorer does, unless that spot is no longer on a connected monitor; then the desktop places them. A fullscreen game keeps the spot it had before it went fullscreen. A desktop that does not report window positions (Wayland) leaves placement to the desktop.</p>
+  <p>The launcher and the game window each reopen where they last closed (<code>window-placement.toml</code> beside <code>launcher.toml</code>), as Explorer does, unless that spot is no longer on a connected monitor; then the desktop places them. A fullscreen game keeps the spot it had before it went fullscreen and reopens fullscreen on that spot's monitor. A desktop that does not report window positions (Wayland) leaves placement to the desktop.</p>
   <p>The game window also comes back at the size it was dragged to (<code>game_size</code> in the same file), or maximized when it closed that way. A size that no longer fits the monitor it reopens on is held to that monitor. Both windows open no larger than 90% of the monitor they open on, keeping their shape, so a 960x720 window on a laptop at 200% scaling fits its screen. Moving the launcher's <em>Window size</em> row, or passing <code>--window-scale</code>, asks for that size instead.</p>
 </section>
 
@@ -457,7 +457,8 @@
   <p><em>Controls</em> swaps the option list for the key table. <kbd>Right</kbd> or <kbd>Tab</kbd> moves into it; <kbd>Enter</kbd> or a click on a row waits for the key that button goes on, and <kbd>Esc</kbd> or a click calls the wait off.</p>
   <ul class="bullets">
     <li><strong>A key another button was on swaps with it</strong>, so no button is left without one.</li>
-    <li><strong>The window's own shortcuts are refused</strong> (the function keys, <kbd>R</kbd>, <kbd>T</kbd>, <kbd>I</kbd>, ...), with the list of keys that work: an arrow key, <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd>, <kbd>1</kbd>, <kbd>2</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd> and right <kbd>Shift</kbd>.</li>
+    <li><strong>Every letter, digit, arrow, punctuation and keypad key can carry a button</strong>, and either <kbd>Shift</kbd>.</li>
+    <li><strong>The window's own shortcuts are refused</strong>, with a line naming them: <kbd>I</kbd>, <kbd>R</kbd>, <kbd>T</kbd>, <kbd>Y</kbd>, the function keys, <kbd>Tab</kbd>, <kbd>Backspace</kbd>, <kbd>Ctrl</kbd>, <kbd>Alt</kbd>, the <kbd>Home</kbd> / <kbd>End</kbd> / <kbd>Insert</kbd> / <kbd>Page Up</kbd> / <kbd>Page Down</kbd> block, <kbd>/</kbd>, <kbd>\</kbd> and <kbd>`</kbd>.</li>
     <li><strong><em>All keys and buttons back to default</em></strong>, at the bottom of the table, restores the first-start layout of both keys and buttons. The play page's equivalent is <em>Reset keys and buttons</em>.</li>
   </ul>
   <p>Each row shows its keys and, after the bar, its controller button, in the labels printed on the controller pressed last: <em>A</em> / <em>B</em> on an Xbox-style pad, <em>Cross</em> / <em>Circle</em> on a PlayStation one, <em>B</em> / <em>A</em> on a Nintendo one.</p>
@@ -467,14 +468,14 @@
   <div class="cli"><code>./legaia-engine config set --binding Space=Cross</code></div>
   <div class="cli"><code>./legaia-engine config set --binding Enter=Start</code></div>
   <p><code>KEY=BUTTON</code> uses friendly key names (<code>Z</code>, <code>Up</code>, <code>Enter</code>, <code>RShift</code>) and PSX pad button names (<code>Cross</code>, <code>Circle</code>, <code>Start</code>, <code>L1</code>).</p>
-  <div class="callout callout-provenance"><p class="callout-title">Why a window key can never collide with a pad key</p><p>A window key is handled <strong>before</strong> the pad lookup, so one parked on a bindable key would delete that button from the keyboard entirely. The bindable vocabulary is the keyboard table above plus <kbd>C</kbd>, <kbd>V</kbd>, <kbd>D</kbd> and <kbd>E</kbd>. Every window toggle is an F-key or <kbd>Home</kbd> / <kbd>End</kbd> / <kbd>Insert</kbd>, which the pad lookup never resolves, or a letter outside that vocabulary (<kbd>I</kbd>, <kbd>R</kbd>, <kbd>T</kbd>, <kbd>Y</kbd>, the development triggers and the minigame keys), so no rebinding can collide with one.</p></div>
+  <div class="callout callout-provenance"><p class="callout-title">Why a window key can never collide with a pad key</p><p>A window key is handled <strong>before</strong> the pad lookup, so one parked on a bindable key would delete that button from the keyboard entirely. The window's keys are the function keys, the <kbd>Home</kbd> / <kbd>End</kbd> / <kbd>Insert</kbd> / <kbd>Page Up</kbd> / <kbd>Page Down</kbd> block, <kbd>Tab</kbd>, <kbd>Backspace</kbd>, <kbd>/</kbd>, <kbd>\</kbd>, <kbd>`</kbd> and four letters for the toggles (<kbd>I</kbd>, <kbd>R</kbd>, <kbd>T</kbd>, <kbd>Y</kbd>). The development triggers and the minigame entries are <kbd>Ctrl</kbd> chords, so their letters stay free. Every other key can carry a pad button, and no rebinding can collide with a window key.</p></div>
   <details class="disclosure">
     <summary>Development hand-triggers</summary>
     <div class="disclosure-body">
       <p>A handful of keys are development hand-triggers rather than player controls. They exercise render paths without the script that normally fires them:</p>
       <ul class="bullets">
-        <li><kbd>N</kbd> opens the name-entry screen for the lead character.</li>
-        <li><kbd>F5</kbd>, <kbd>F</kbd>, <kbd>G</kbd>, <kbd>H</kbd> and <kbd>J</kbd> spawn a debug effect, effect model, summon, battle move effect or field effect at an actor.</li>
+        <li><kbd>Ctrl</kbd>+<kbd>N</kbd> opens the name-entry screen for the lead character.</li>
+        <li><kbd>F5</kbd>, <kbd>Ctrl</kbd>+<kbd>F</kbd>, <kbd>Ctrl</kbd>+<kbd>G</kbd>, <kbd>Ctrl</kbd>+<kbd>H</kbd> and <kbd>Ctrl</kbd>+<kbd>J</kbd> spawn a debug effect, effect model, summon, battle move effect or field effect at an actor.</li>
       </ul>
     </div>
   </details>
@@ -741,7 +742,7 @@
 # seeded the word to 0x321 (Item is crossed out on every unlocked course).
 # Cross skips the announcer cards; the last one opens the ring.
 ./legaia-engine play-window --disc "$DISC" --scene town01 --seed-party \
-    --set-flag 0x538 --key-script "60:M" \
+    --set-flag 0x538 --key-script "60:Ctrl+M" \
     --pad-script "300:Cross,400:Cross,500:Cross,600:Cross,1000:Cross" \
     --screenshot /tmp/dome-ban.png --screenshot-tick 1060</code></pre>
   <div class="see-also">
@@ -755,24 +756,24 @@
 <section class="doc-section" id="minigames">
   <h2>Minigames from wherever you stand</h2>
   <p>Every ported minigame is a <strong>mode suspend</strong> on the running world, not a separate program: the field scene stays loaded underneath and comes back when you leave, so you start one from wherever you happen to be standing. Each loads that minigame's overlay off the disc and installs a session, so the rules, tables and scoring all come from the disc rather than from hardcoded numbers.</p>
-  <p>In <code>play-window</code> each is one key, and the same key leaves again:</p>
+  <p>In <code>play-window</code> each is one <kbd>Ctrl</kbd> chord, and the same chord leaves again:</p>
   <div class="table-wrap">
   <table class="compact narrow">
-    <thead><tr><th>Key</th><th>Minigame</th></tr></thead>
+    <thead><tr><th>Keys</th><th>Minigame</th></tr></thead>
     <tbody>
-      <tr><td><kbd>L</kbd></td><td>Fishing</td></tr>
-      <tr><td><kbd>P</kbd>, while fishing</td><td>The point-exchange prize list: Up / Down move, Left / Right switch venue, <kbd>Enter</kbd> buys one</td></tr>
-      <tr><td><kbd>K</kbd></td><td>Dance</td></tr>
-      <tr><td><kbd>U</kbd></td><td>The how-to dance (the Disco King tutorial)</td></tr>
-      <tr><td><kbd>O</kbd></td><td>The casino slot machine</td></tr>
-      <tr><td><kbd>B</kbd></td><td>Baka Fighter</td></tr>
-      <tr><td><kbd>M</kbd></td><td>Muscle Dome</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Fishing</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd>, while fishing</td><td>The point-exchange prize list: Up / Down move, Left / Right switch venue, <kbd>Enter</kbd> buys one</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Dance</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>U</kbd></td><td>The how-to dance (the Disco King tutorial)</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>The casino slot machine</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd></td><td>Baka Fighter</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>M</kbd></td><td>Muscle Dome</td></tr>
     </tbody>
   </table>
   </div>
   <p>The <kbd>F12</kbd> panel's Tools page starts each from a controller. While a minigame is up, the port's own status readout and key hints (which button attacks, how to quit) sit <strong>outside</strong> the game picture, so the game's own chrome never covers them: in the window's title bar in <code>play-window</code>, and in the strip under the canvas on the browser play page, fullscreen included.</p>
   <h3 id="fishing">Fishing</h3>
-  <p>On the browser play page fishing starts where the game starts it: a fishing spot's own script hands over through the field VM's minigame warp, as on the console. The Battle tools panel's Minigame list also warps straight in, as the window's <kbd>L</kbd> key does.</p>
+  <p>On the browser play page fishing starts where the game starts it: a fishing spot's own script hands over through the field VM's minigame warp, as on the console. The Battle tools panel's Minigame list also warps straight in, as the window's <kbd>Ctrl</kbd>+<kbd>L</kbd> does.</p>
   <div class="table-wrap">
   <table class="compact narrow">
     <thead><tr><th>Button</th><th>Does</th></tr></thead>

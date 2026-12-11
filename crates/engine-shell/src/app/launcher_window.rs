@@ -1077,6 +1077,11 @@ impl LauncherApp {
         if app.status.is_none() {
             app.status = app.clash_status();
         }
+        // An earlier start that crashed in the GPU driver's shader compiler
+        // left a workaround in force (`legaia_engine_render::gpu_guard`).
+        if app.status.is_none() {
+            app.status = legaia_engine_render::gpu_workaround_notice().map(|n| vec![(n, DIM)]);
+        }
         match panel_env.as_deref() {
             Some("finder") => app.open_finder(),
             Some("card-finder") => app.open_finder_for(FinderTarget::Card),
@@ -6265,9 +6270,9 @@ const CONTROLS_NOTES: [&str; 1] = ["Each row: keys | controller button."];
 
 /// Why a pressed key was refused, and which ones work: the names
 /// `keycode_to_name` knows. The rest are the game window's own shortcuts.
-const UNBINDABLE_KEY: &str = "That key belongs to the game window's own shortcuts. Use an arrow \
-                              key, Z X C V A S D Q W E, 1, 2, Enter, Space or Right Shift. Esc \
-                              cancels.";
+const UNBINDABLE_KEY: &str = "That key is one of the game window's shortcuts: I R T Y, the \
+                              function keys, Tab, Ctrl, Alt, Home / End. Any other key works. \
+                              Esc cancels.";
 
 /// The help line while a row waits for its key.
 fn waiting_message(button: &str) -> String {
@@ -6302,11 +6307,12 @@ fn button_label(name: &str) -> &'static str {
 fn key_label(key: &str) -> &str {
     match key {
         "RShift" => "Right Shift",
+        "LShift" => "Left Shift",
         "Up" => "Up arrow",
         "Down" => "Down arrow",
         "Left" => "Left arrow",
         "Right" => "Right arrow",
-        k => k,
+        k => legaia_engine_system::input::key_label(k),
     }
 }
 
@@ -7695,8 +7701,40 @@ mod tests {
             K::Enter,
             K::Space,
             K::ShiftRight,
+            // The letters the window's dev and minigame chords spell.
+            K::KeyB,
+            K::KeyF,
+            K::KeyK,
+            K::KeyL,
+            K::KeyM,
+            K::KeyN,
+            K::KeyO,
+            K::KeyP,
+            K::KeyU,
+            K::Digit5,
+            K::Comma,
+            K::Numpad4,
+            K::ShiftLeft,
         ] {
             assert!(!crate::window::keycode_to_name(k).is_empty(), "{k:?}");
+        }
+        // And every key the refusal names as the window's is refused.
+        for k in [
+            K::KeyI,
+            K::KeyR,
+            K::KeyT,
+            K::KeyY,
+            K::F1,
+            K::Tab,
+            K::Backspace,
+            K::ControlLeft,
+            K::AltLeft,
+            K::Home,
+            K::Slash,
+            K::Backslash,
+            K::Backquote,
+        ] {
+            assert!(crate::window::keycode_to_name(k).is_empty(), "{k:?}");
         }
     }
 

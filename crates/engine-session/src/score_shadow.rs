@@ -37,6 +37,14 @@ pub struct ScoreShadow {
     /// replays the score from its top (sub-op `4`'s `FUN_80026478` resets
     /// the read cursor before it sets the play flag).
     paused: bool,
+    /// How many times the shadow has started a score from its top: a track
+    /// change or a replay.
+    starts: u32,
+    /// The world's slot-stop count as last read
+    /// ([`legaia_engine_core::world::AudioState::bgm_slot_stops`]).
+    stops: u32,
+    /// The slot's occupant was stopped and no start has installed since.
+    stopped: bool,
 }
 
 impl ScoreShadow {
@@ -75,12 +83,23 @@ impl ScoreShadow {
         let wanted = Self::wanted(world, self.track);
         let paused = world.audio.bgm_script_paused();
         let replay = self.paused && !paused;
+        // A stop of the slot's occupant (the timed release's expiry, a
+        // commit's release of the held score) silences it until the next
+        // start installs: `korb3` `P2[2]`'s release fades and stops its score
+        // at vsync `792`, and the commit's install plays the next from `1130`.
+        let stops = world.audio.bgm_slot_stops();
+        if stops != self.stops {
+            self.stops = stops;
+            self.stopped = true;
+        }
         if wanted != self.track || replay {
             self.track = wanted;
             self.sequencer = wanted.and_then(|w| Self::load(host, w));
+            self.starts += 1;
+            self.stopped = false;
         }
         self.paused = paused;
-        if paused {
+        if paused || self.stopped {
             return 0;
         }
         let Some(seq) = self.sequencer.as_mut() else {
@@ -94,5 +113,13 @@ impl ScoreShadow {
     /// The track the shadow plays.
     pub fn track(&self) -> Option<u16> {
         self.track
+    }
+
+    /// How many times the shadow has started a score from its top (a track
+    /// change or a replay off the pause bit). A harness that seats the
+    /// score's position off a retail state hands the count back to the
+    /// shadow once it moves past the start it seated.
+    pub fn starts(&self) -> u32 {
+        self.starts
     }
 }

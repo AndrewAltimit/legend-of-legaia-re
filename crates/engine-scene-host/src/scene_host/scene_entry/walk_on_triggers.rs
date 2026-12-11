@@ -350,6 +350,9 @@ impl SceneHost {
             // compare runs behind the world tick, so the record takes its
             // first slice here on a game frame, not on the next vsync.
             // REF: FUN_801D1EC4, FUN_8003BDE0, FUN_8002519C
+            if let Some(tl) = self.world.cutscene.timeline.as_mut() {
+                tl.tile_dispatch_spawn = true;
+            }
             if self.world.clock.game_tick_fired {
                 self.world.step_cutscene_timeline();
             }

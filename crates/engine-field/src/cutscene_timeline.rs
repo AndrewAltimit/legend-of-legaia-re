@@ -460,6 +460,18 @@ pub struct CutsceneTimeline {
     /// straight to the record, and the crossing is spent under the lock.
     /// REF: FUN_8003BDE0, FUN_80039B7C
     pub held_from_install: bool,
+    /// The record was spawned by the per-frame tile dispatch: the walk-on
+    /// compare in the player's node (`FUN_801D1EC4` -> `FUN_8003BDE0`), at
+    /// the head of the frame's actor-list walk. Retail's system node follows
+    /// the player's on that walk and the new context follows the system
+    /// node, so the frame the record first runs still opens a system pass
+    /// ahead of it (the engaged bit is the runner's raise, and nothing has
+    /// raised it yet). Only such a spawn earns that pass
+    /// (`World::step_install_slice_ahead_of_records`): a record installed
+    /// any other way - at scene entry, by a script, or by a harness resume
+    /// of a record retail is already running - keeps the plain order.
+    /// REF: FUN_801D1EC4, FUN_801DA51C (`0x801DA794`), FUN_80039B7C (`0x80039DB8`)
+    pub tile_dispatch_spawn: bool,
     /// `Some(slot)` when this timeline is placement `slot`'s OWN parked
     /// context resumed by a touch (the boss-stager dispatch), not a spawned
     /// record. Retail has one context per placement: the touch raises its
@@ -638,6 +650,7 @@ impl CutsceneTimeline {
             npc_clip_spin_frames: 0,
             stepped: false,
             held_from_install: false,
+            tile_dispatch_spawn: false,
             interaction_slot: None,
         }
     }

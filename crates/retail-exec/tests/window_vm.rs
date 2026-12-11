@@ -113,6 +113,22 @@ impl Rig {
         self.port.screen = s;
     }
 
+    /// Link the motionless node [`BARE`] (id `0xFFFF`, `+0x24 = 0`) in at
+    /// the tail of the list at `head`, both ways (`+0` next, `+4` previous),
+    /// so the creator's ordered insert never stops on it.
+    fn seat_bare(&mut self, head: u32) {
+        let m = &mut self.cpu.mem;
+        for o in (0..0x40).step_by(4) {
+            m.wr32(BARE + o, 0);
+        }
+        m.wr16(BARE + 8, 0xFFFF);
+        let last = m.rd32(head + 4);
+        m.wr32(BARE, head);
+        m.wr32(BARE + 4, last);
+        m.wr32(last, BARE);
+        m.wr32(head + 4, BARE);
+    }
+
     fn clear(&mut self) {
         self.cpu.mem.wr32(HEAD, 0);
         self.port.reset();
@@ -336,6 +352,8 @@ fn the_window_helpers_match_their_ports() {
     };
     let mut rng = Rng(0x4845_4C50);
     let mut hits = [0u32; 7];
+    // Close-alls over a list holding a motionless node, and over an empty one.
+    let (mut bare_closes, mut empty_closes) = (0u32, 0u32);
     // Half the chains run on dealt park classes, so the create's four
     // diagonal arms run beside the disc's edge parks.
     let mut table = r.overlay.clone();
@@ -345,7 +363,16 @@ fn the_window_helpers_match_their_ports() {
         }
         r.seat_screen(screens(&mut rng));
         r.clear();
+        let mut seated = false;
         for step in 0..40 {
+            // On the even chains, a motionless node (`+0x24 = 0`) at the
+            // list's tail once it exists: close-all finds it and steps past
+            // it (`0x80035AD8`); the port holds no such window.
+            let head = r.cpu.mem.rd32(HEAD);
+            if !seated && head != 0 && chain % 2 == 0 {
+                r.seat_bare(head);
+                seated = true;
+            }
             let id = rng.below(52) as u8;
             let (x, y) = (
                 rng.below(0x200) as i16 - 0x80,
@@ -383,6 +410,7 @@ fn the_window_helpers_match_their_ports() {
                     }
                     assert_eq!(r.cpu.call(CLOSE_ALL, &[]), Stop::Returned);
                     r.port.close_all();
+                    bare_closes += u32::from(seated);
                 }
                 _ => {
                     assert_eq!(r.cpu.call(DESTROY, &args[..1]), Stop::Returned);
@@ -395,8 +423,41 @@ fn the_window_helpers_match_their_ports() {
                 r.walk(&mut rng);
             }
         }
+        // On the odd chains, every window destroyed (the destroy frees the
+        // head with the last node, `0x80031AD0`), then the head a creator
+        // leaves when its node allocation fails after the head's
+        // (`0x80035474` / `0x80035478`): an empty ring, over which close-all
+        // walks nothing (`0x80035A64`).
+        if !seated {
+            for id in 0..52u8 {
+                if r.port.actor_exists(id) {
+                    assert_eq!(r.cpu.call(DESTROY, &[u32::from(id)]), Stop::Returned);
+                    r.port.destroy(id);
+                }
+            }
+            assert_eq!(r.cpu.mem.rd32(HEAD), 0, "chain {chain}: the head freed");
+            let ring = BARE + 0x100;
+            r.cpu.mem.wr32(HEAD, ring);
+            r.cpu.mem.wr32(ring, ring);
+            r.cpu.mem.wr32(ring + 4, ring);
+            r.cpu.mem.wr16(ring + 8, 0xFFFF);
+            assert_eq!(r.cpu.call(CLOSE_ALL, &[]), Stop::Returned);
+            r.port.close_all();
+            assert_eq!(
+                (r.cpu.mem.rd32(ring), r.cpu.mem.rd32(ring + 4)),
+                (ring, ring),
+                "chain {chain}: the empty ring"
+            );
+            r.compare(&format!("chain {chain}: close-all on an empty list"));
+            r.cpu.mem.wr32(HEAD, 0);
+            empty_closes += 1;
+        }
     }
     assert!(hits.iter().all(|&h| h > 300), "{hits:?}");
+    assert!(
+        bare_closes > 50 && empty_closes > 50,
+        "{bare_closes} {empty_closes}"
+    );
 }
 
 /// The motion walker `FUN_80031AE4` frame by frame over lists the disc's
@@ -431,18 +492,7 @@ fn the_motion_walker_matches_its_port() {
             // latch are unchanged.
             let head = r.cpu.mem.rd32(HEAD);
             if !seated && head != 0 && chain % 2 == 0 {
-                for o in (0..0x40).step_by(4) {
-                    r.cpu.mem.wr32(BARE + o, 0);
-                }
-                r.cpu.mem.wr16(BARE + 8, 0xFFFF);
-                // Linked both ways (`+0` next, `+4` previous) at the
-                // list's tail, so the creator's ordered insert never stops
-                // on it.
-                let last = r.cpu.mem.rd32(head + 4);
-                r.cpu.mem.wr32(BARE, head);
-                r.cpu.mem.wr32(BARE + 4, last);
-                r.cpu.mem.wr32(last, BARE);
-                r.cpu.mem.wr32(head + 4, BARE);
+                r.seat_bare(head);
                 seated = true;
                 bare += 1;
             }

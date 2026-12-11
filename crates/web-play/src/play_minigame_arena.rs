@@ -1203,6 +1203,39 @@ impl LegaiaRuntime {
         }
     }
 
+    /// The world point the page's dance hall, tiles and cast positions are
+    /// re-based on, `[x, y, z]` (raw retail Y-down, whole units); empty when
+    /// the cast did not decode. The play page adds it back to draw the hall
+    /// in raw world coordinates under [`Self::play_mg_dance_venue_vp_world`],
+    /// as the native window draws it (`mvp: cam`): under PSX mode's GTE draw
+    /// camera the hall's one draw then takes the camera's own registers, and
+    /// a re-based frame would floor the camera translation apart from the
+    /// window's.
+    pub fn play_mg_dance_origin(&self) -> Vec<f32> {
+        self.minigame_art()
+            .and_then(|a| a.dance_origin())
+            .map(|(x, y, z)| vec![x, y, z])
+            .unwrap_or_default()
+    }
+
+    /// [`Self::play_mg_dance_venue_vp`] over raw world coordinates: the
+    /// frame's venue camera (`FieldCameraFrame::Venue`, the
+    /// view the native window draws the hall through), Y-up for the page.
+    /// Empty off a dance.
+    pub fn play_mg_dance_venue_vp_world(&mut self, aspect: f32) -> Vec<f32> {
+        let in_dance = self
+            .scene_host
+            .host()
+            .is_some_and(|h| h.world.mode == legaia_engine_mode::mode::SceneMode::Dance);
+        if !in_dance {
+            return Vec::new();
+        }
+        let Some(view) = self.resolve_camera_frame().field_view() else {
+            return Vec::new();
+        };
+        crate::play_camera::y_down_vp(view.vp(aspect)).to_vec()
+    }
+
     /// One frame of the hall's ambient tree (`World::stage_dance_ambient`,
     /// the palette cyclers and strip scrollers that repaint the hall's VRAM):
     /// the whole image when it wrote, for the page to re-upload, else empty.

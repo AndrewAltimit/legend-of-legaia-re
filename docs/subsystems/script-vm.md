@@ -542,6 +542,20 @@ fight's outcome record `P2[29]` (a flag-1 test at its head); `P1[21]` sets
 `0x5C0` eight frames before its `3E`, and the loop sees it only on the
 post-battle pass, where flag 1 holds that fight's outcome.
 
+The bit is the runner's raise on a frame it steps a context
+(`0x80039DB8..0x80039DD4`), so a walk-on record does not hold the pass of
+its own first frame: the tile dispatch spawns it in the player tick, and its
+first slice runs on the frame's walk behind the system node, whose pass opens
+first. `town0e`'s `P1[0]` turns the Village Elder (flat `30`) onto the player
+on every pass with `CC 1E 85 00 00 F8`, a zero-budget face-at the placement's
+own tick snaps (`FUN_8003BC08` `0x8003BD50` into `FUN_8003774C`, the store at
+`0x80037F04`, write-watched on PCSX-Redux); filmed from
+`town0e_epilogue_vahn_alone` with the player stood on `P2[6]`'s walk-on tile,
+the Elder faces the new tile on the frame `P2[6]` first runs, and holds that
+heading through the beat. The port runs the frame's system slice ahead of a
+record that has not yet stepped (`World::step_install_slice_ahead_of_records`,
+gated on `World::engaged_bit_holds_system_pass`).
+
 The battle intro between the commit and the fight is its own slot-A overlay
 (PROT 0979, own content `0x4000`), loaded over the field overlay's head -
 the field frame pump `FUN_801D1344` included - so no field context runs

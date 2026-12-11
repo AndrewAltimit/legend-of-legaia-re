@@ -1736,7 +1736,7 @@ impl World {
         // must see the flag only on the post-battle pass.
         if self.field_scripts_held_for_battle()
             || (!self.field_vm.system_pass_open
-                && (self.script_context_engages_player() || self.dialogue_owns_input()))
+                && (self.engaged_bit_holds_system_pass() || self.dialogue_owns_input()))
         {
             return None;
         }

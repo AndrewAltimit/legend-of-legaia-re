@@ -149,6 +149,37 @@ impl World {
         self.npcs.facing_save = Some((slot, (heading as i16).wrapping_add(0x800)));
     }
 
+    /// Capture alignment: the talk a state holds engaged on placement
+    /// `flat`, its record parked at `cursor` (retail `+0x9E`) with the
+    /// pre-talk heading `saved` (`+0x5A`). The touch that opened it is
+    /// history a card load does not replay; staged here, the inline runner
+    /// takes the talk up from the cursor on its next field frame, as the
+    /// dialog SM runs an engaged record from `+0x9E` every frame.
+    /// A shop state's merchant is parked on the op `0x49` that opened the
+    /// shop (`retock`'s Arms Shop keeper, cursor `91`): with the shop armed
+    /// the runner holds on the op, and once the shop closes it resumes past
+    /// it into the merchant's closing line, holding the talk engaged and the
+    /// scene's wanderers stood meanwhile. Returns whether the record exists.
+    ///
+    /// REF: FUN_80039B7C (`0x80039DD8..0x80039E68`)
+    pub fn seed_engaged_talk(&mut self, flat: u16, cursor: u16, saved: u16) -> bool {
+        let Some(slot) = self.ambient_seat_slot(flat) else {
+            return false;
+        };
+        let Some(mut rec) = self.npcs.dialog_prologue.get(&slot).cloned() else {
+            return false;
+        };
+        if usize::from(cursor) >= rec.body.len() {
+            return false;
+        }
+        rec.entry_pc = usize::from(cursor);
+        rec.resume = true;
+        self.dialog.active_inline_prologue = Some(rec);
+        self.dialog.active_inline_slot = Some(slot);
+        self.seed_talk_facing_save(flat, saved);
+        true
+    }
+
     /// Capture alignment: the touch mailbox `DAT_80073F1C` a state holds
     /// posted for placement `flat` (its `+0x50`). Retail's one slot keeps a
     /// post until the named actor's stream next reaches a `0x05` wait, whose

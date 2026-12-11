@@ -98,6 +98,7 @@ impl LegaiaRuntime {
     /// atlas, `texts` over the font atlas, `darken`). The title art behind
     /// it is [`Self::boot_title_backdrop_draws_json`].
     pub fn boot_continue_draws_json(&self, surface_w: u32, surface_h: u32) -> String {
+        let _rows = crate::play_menu::PsxRows::on(self.page_toggles.psx_render);
         let (Some(screen), Some(assets)) = (self.boot_continue.as_ref(), self.menu_assets.as_ref())
         else {
             return r#"{"open":false,"sprites":[],"texts":[]}"#.to_string();

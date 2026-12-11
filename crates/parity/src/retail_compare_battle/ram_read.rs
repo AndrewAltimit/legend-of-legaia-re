@@ -125,10 +125,25 @@ pub(crate) fn retail_part_ages(ram: &[u8]) -> Vec<(u32, i16)> {
 /// emitter's record `0x801F8EB8` is also PROT 0958's (Blazing Slash), so it is
 /// seated only beside a live cone.
 ///
+/// PROT 0964's Rogue strikes' two glows too
+/// ([`ELEMENT_STRIKE_FLUSH_SPARES`](legaia_engine_cast::cast_module_camera::ELEMENT_STRIKE_FLUSH_SPARES),
+/// the white `0x801F9058` and the element's coloured one): arm 0 seats them
+/// once and each opens its radius `+0xB6` at its own `+0xC2` a vsync, so a
+/// glow's radius is a clock of the vsyncs since, `(set - +0x54) / 8` on its
+/// one long wait. The replay steps them on its own passes, which are not
+/// retail's: `battle_rugi_rogue_rogue_thunder_mid_cast` holds the blue glow
+/// at wait `880` and radius `290`, a wait the replay's step-`4` passes never
+/// stand on (`952`, `920`, `888`), and the frame it drew from `952` stood the
+/// dome one vsync short of the displayed frame's, a step of blue dimmer
+/// across its whole disc. Only while a Rogue strike or Element Change
+/// ([`rogue_cast_in_flight`]) holds the module: the records are slot-B
+/// addresses another module's image may reuse.
+///
 /// The lag is [`cast_part_lag_vsyncs`]'s.
 pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon::CastPartSeed> {
     use legaia_engine_cast::cast_module_camera::{
-        ELEMENT_CHANGE_CONE_RECORDS, ULTRA_CHARGE_SHOT_DISCS, VERA_OPEN_GLOWS, VOID_RECORDS,
+        ELEMENT_CHANGE_CONE_RECORDS, ELEMENT_STRIKE_FLUSH_SPARES, ULTRA_CHARGE_SHOT_DISCS,
+        VERA_OPEN_GLOWS, VOID_RECORDS,
     };
     use legaia_engine_cast::cast_module_ticks::{
         CALL_WAVE_WAVE_RECORD, ROLLED_STAGER_EXTRA_OFFSETS, ROLLED_STAGER_RECORDS,
@@ -144,6 +159,7 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
     let cones = nodes.iter().any(|&n| {
         live(n) && ELEMENT_CHANGE_CONE_RECORDS[1..].contains(&game_anchors::u32_at(ram, n + 0x48))
     });
+    let glows = rogue_cast_in_flight(ram);
     nodes
         .into_iter()
         .filter(|&n| {
@@ -152,6 +168,7 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
                 && SLOT_B.contains(&rec)
                 && (per_pass.contains(&rec)
                     || (cones && ELEMENT_CHANGE_CONE_RECORDS.contains(&rec))
+                    || (glows && ELEMENT_STRIKE_FLUSH_SPARES.contains(&rec))
                     || ROLLED_STAGER_RECORDS.contains(&rec)
                     || ULTRA_CHARGE_SHOT_DISCS.contains(&rec)
                     || VERA_OPEN_GLOWS.contains(&rec)
@@ -179,6 +196,23 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
             }
         })
         .collect()
+}
+
+/// The ids PROT 0964 runs: Element Change `0xAF` and the Rogue strikes
+/// Wind / Thunder / Flame `0xB0..=0xB2` (the `beq` / `slti` tree at
+/// `0x801F6A68`).
+const ROGUE_MODULE_ACTIONS: std::ops::RangeInclusive<u8> = 0xAF..=0xB2;
+
+/// Whether the acting seat `ctx[+0x13]` is casting one of PROT 0964's ids
+/// (its action byte `+0x1DF`, [`ROGUE_MODULE_ACTIONS`]).
+fn rogue_cast_in_flight(ram: &[u8]) -> bool {
+    let ctx = game_anchors::u32_at(ram, BATTLE_CTX);
+    if !in_ram(ctx) {
+        return false;
+    }
+    let seat = game_anchors::u8_at(ram, ctx + 0x13);
+    let actor = game_anchors::u32_at(ram, ACTOR_TABLE + u32::from(seat.min(7)) * 4);
+    in_ram(actor) && ROGUE_MODULE_ACTIONS.contains(&game_anchors::u8_at(ram, actor + 0x1DF))
 }
 
 /// Vsyncs a slot-B cast part on the displayed frame lags the RAM's by: the
@@ -805,6 +839,64 @@ pub(super) fn displayed_walk_heading(ram: &[u8], ctx: u32) -> Option<u16> {
     Some(bearing_12bit_approx(t[1], t[0], a[1], a[0]).wrapping_add(0x800) & 0xFFF)
 }
 
+/// The acting monster's heading on the displayed frame of a capture-band
+/// module cast (`0x70`) whose walk took its first step inside the display
+/// lag: the cast-begin facing store's, not the walk arm's.
+///
+/// The cast-begin arm faces the caster on its target's **live** pair
+/// (`0x801E4334..0x801E43A4`, `actor_position` = `+0x34` / `+0x38`), where a
+/// walking module arm re-faces it every pass on the target's **body** pair
+/// `+0x40` / `+0x3C` ahead of its step (PROT 0952's arms 0 and 1,
+/// `0x801F7240..0x801F7260` / `0x801F735C..0x801F7380`). A frame drawn
+/// before the first arm pass still stands on the cast-begin store. A
+/// PCSX-Redux write watch from `tunnelc_xain_pre_bloody_horns` reads it:
+/// `0x801E43A4` stores `3010` (Xain at `(594, 202)`, Gala live at
+/// `(-766, 71)`), arm 0 stores `2996` twenty vsyncs on and steps him to
+/// `(550, 196)`, and arm 1 then holds `2996..3006` along the walk;
+/// `battle_tunnelc_xain_bloody_horns_2_mid_cast` is saved two step-2 passes
+/// after arm 0, on `(506, 190)`, and the frame on screen is the one before
+/// the arm, on `(594, 202)` and `3010`.
+///
+/// The displayed pass is before the walk while the position ring's displayed
+/// slot and the slot before it hold one pair and the live slot another.
+/// `None` off the band, on a party seat, on a group target, or where the
+/// ring does not show a first step inside the lag.
+pub(super) fn displayed_cast_begin_heading(ram: &[u8], ctx: u32) -> Option<u16> {
+    use legaia_engine_battle_vm::battle_action::bearing_12bit_approx;
+    if game_anchors::u8_at(ram, ctx + 7) != 0x70 {
+        return None;
+    }
+    let slot = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    if !(3..8).contains(&slot) {
+        return None;
+    }
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+    if !in_ram(p) {
+        return None;
+    }
+    let target_slot = u32::from(game_anchors::u8_at(ram, p + 0x1DD));
+    if target_slot > 7 || target_slot == slot {
+        return None;
+    }
+    let target = game_anchors::u32_at(ram, ACTOR_TABLE + target_slot * 4);
+    if !in_ram(target) {
+        return None;
+    }
+    let pos = |a: u32, k: u32| {
+        let at = a + POSITION_RING + k * 8;
+        [
+            game_anchors::u32_at(ram, at) as i32 as i16,
+            game_anchors::u32_at(ram, at + 4) as i32 as i16,
+        ]
+    };
+    let shown = pos(p, DISPLAYED_FRAMES_BACK);
+    if pos(p, DISPLAYED_FRAMES_BACK + 1) != shown || pos(p, 0) == shown {
+        return None;
+    }
+    let t = pos(target, DISPLAYED_FRAMES_BACK);
+    Some(bearing_12bit_approx(t[1], t[0], shown[1], shown[0]).wrapping_add(0x800) & 0xFFF)
+}
+
 /// The lowest ring id the ghost walk draws (`sltiu v0,v0,0x11` at
 /// `0x80049460`).
 const GHOST_RING_ID_MIN: u8 = 0x11;
@@ -1065,22 +1157,31 @@ pub(crate) fn displayed_part_halfword(ram: &[u8], node: u32, off: u16, lag: i32)
     let now = h(u32::from(off));
     let mode = h(0x5A);
     let moves = mode != 3 && mode != 5;
-    let per_vsync = match off {
-        0x24 | 0x26 | 0x28 if moves => h(u32::from(off) + 0x5C) >> 3,
+    // Each integrated word's per-pass term is `(x * delta) >> shift`, `delta`
+    // the pass's step times the game-speed byte ([`rewound_passes`]).
+    let term = match off {
+        0x24 | 0x26 | 0x28 if moves => Some((h(u32::from(off) + 0x5C), 6)),
         0x14 | 0x16 | 0x18 if moves => {
             let heading = (h(0x96) & 0xFFF) as u16;
             let (sin, cos) = legaia_engine_system::trig::trig12(heading);
             let speed = h(0x98);
             let along = match off {
-                0x14 => i32::from(sin) * speed,
-                0x18 => i32::from(cos) * speed,
+                0x14 => i32::from(sin).wrapping_mul(speed),
+                0x18 => i32::from(cos).wrapping_mul(speed),
                 _ => 0,
             };
-            (along + (h(u32::from(off) + 0x28) << 12)) >> 15
+            match off {
+                0x16 => Some((h(0x3E), 6)),
+                _ => Some((along.wrapping_add(h(u32::from(off) + 0x28) << 12), 18)),
+            }
         }
-        0xB4 | 0xB6 | 0xB8 | 0xBA if mode == 2 || mode == 6 => h(u32::from(off) + 0x0C) >> 3,
-        0xC8 if mode == 2 || mode == 6 => h(0xCA) >> 3,
-        0x54 => -8,
+        0xB4 | 0xB6 | 0xB8 | 0xBA if mode == 2 || mode == 6 => Some((h(u32::from(off) + 0x0C), 6)),
+        0xC8 if mode == 2 || mode == 6 => Some((h(0xCA), 6)),
+        _ => None,
+    };
+    let per_vsync = match (off, term) {
+        (0x54, _) => -8,
+        (_, Some((x, shift))) => x.wrapping_mul(8) >> shift,
         _ => 0,
     };
     // A rate the program switched inside the lag ran its old value before
@@ -1090,7 +1191,8 @@ pub(crate) fn displayed_part_halfword(ram: &[u8], node: u32, off: u16, lag: i32)
         0xB4 | 0xB6 | 0xB8 | 0xBA if mode == 2 || mode == 6 => Some(off + 0x0C),
         _ => None,
     }
-    .and_then(|rate| part_rate_history::rewound_delta(ram, node, rate, lag));
+    .and_then(|rate| part_rate_history::rewound_delta(ram, node, rate, lag))
+    .or_else(|| term.and_then(|(x, shift)| rewound_passes(ram, x, shift, lag)));
     let then = now - history.unwrap_or(per_vsync * lag);
     // The length channel `+0xC8` grows from zero off op `0x1C`'s rate: one
     // that rewinds past zero was (re)started inside the lag and stood at
@@ -1100,6 +1202,32 @@ pub(crate) fn displayed_part_halfword(ram: &[u8], node: u32, off: u16, lag: i32)
         return 0;
     }
     then as u16
+}
+
+/// What an integrated part word gained over the lag's passes, a pass adding
+/// `(x * delta) >> shift`, `delta` the pass's step times the game-speed byte
+/// `8`, each pass floored on its own (`FUN_80021DF4`): the channel block
+/// `+0xB4..+0xBA` / `+0xC8 += (rate * delta) >> 6` (`0x80021E90..0x80021F98`),
+/// the rotation banks `+0x24/+0x26/+0x28` and `+0x16` the same
+/// (`0x800228B8..0x800228F8`), and `+0x14` / `+0x18 += ((trig * speed +
+/// (vel << 12)) * delta) >> 18`, in the 32-bit products retail takes. The
+/// vsync law `(x * 8 >> shift) * lag` floors once a vsync: Call Wave's rays
+/// at lean rates `68`, `-114` and `-21` stood `4`, `6` and `2` roll units off
+/// two step-`4` passes back, and their sub-pixel lines broke into other
+/// dashes. `None` when the lag is not a run of the capture's newest whole
+/// passes.
+fn rewound_passes(ram: &[u8], x: i32, shift: u32, lag: i32) -> Option<i32> {
+    let delta = i32::from(legaia_engine_effects::summon::RETAIL_CHANNEL_DELTA);
+    let mut left = lag;
+    let mut sum = 0i32;
+    for step in recent_pass_steps(ram).map(i32::from) {
+        if left <= 0 {
+            break;
+        }
+        sum = sum.wrapping_add(x.wrapping_mul(step * delta) >> shift);
+        left -= step;
+    }
+    (left == 0).then_some(sum)
 }
 
 /// `ctx[+0x273]` - the pushes the damage-number ring took this action.
@@ -1548,6 +1676,23 @@ impl RetailBattle {
                     )
                 })
                 .flatten();
+            // A results frame saved inside its arming pass, before the walker
+            // ran, holds the pass before's pose: the walk back along the
+            // results table stops at none, and the display stands one walk
+            // further back on the tasks before it
+            // (`walker_tasks::displayed_raw_pose_unwalked`). The chain over
+            // an empty lag names the RAM's pose, which this replaces.
+            let unwalked = (results_passes_back(ram, ctx, DISPLAY_LAG_PASSES) == Some(0))
+                .then(|| {
+                    walker_tasks::displayed_pose_unwalked_over(
+                        ram,
+                        ctx,
+                        recent_pass_steps(ram)[1],
+                        shown,
+                    )
+                })
+                .flatten();
+            let chained = unwalked.or(chained);
             if let Some(p) = chained {
                 shown = p;
             }
@@ -2068,7 +2213,8 @@ impl RetailBattle {
             },
             approach_start: approach_start(ram, ctx),
             displayed_strike_heading: walk_heading(ram, ctx).map(|h| h.displayed),
-            displayed_walk_heading: displayed_walk_heading(ram, ctx),
+            displayed_walk_heading: displayed_walk_heading(ram, ctx)
+                .or_else(|| displayed_cast_begin_heading(ram, ctx)),
             displayed_clips: (0..8u32)
                 .map(|slot| displayed_monster_clip(ram, slot))
                 .collect(),

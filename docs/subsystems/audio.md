@@ -526,6 +526,17 @@ Stage 4's commit also closes battle source 5 (`0x80024750..0x80024760`) and rest
 source's volume at `0` until stage 6: the only thing that stops a battle theme is the next
 walk.
 
+A script-owned swap holds its commit one frame past the stage word's `4`. The stage-3
+pass that finds the read done writes the word; bit 3 rises on the stage-4 pass, a game
+frame on (`0x800246D0`), and a sub-op `0xA` waiting on it commits in that frame, after
+the poller's call. The pass that reads the commit's bit 4 is then the next frame's, so
+the attach is three passes behind the commit where a plain start's is two behind bit 3.
+`ropeway` `P2[31]`'s walk film reads its select at vsync `31` (bit 0), the word at `4` on
+`93`, bit 3 on `95` and the commit's bit 4 on `96`, its `VSync(0)` close holding that
+frame a vblank (the `sflags` and `stage` columns, PCSX-Redux). The port's walk runs the
+read plus a frame step to bit 3 (`BgmSwapPoller`, `World::tick_bgm_swap`); timed to the
+word, its commit ran a frame early and the beat's ops after it `3` vsyncs early.
+
 A scene's entry start does not take this time on screen. The field init
 calls the poller in a loop with no `VSync` until requested and loaded agree
 (`0x801D72D4..0x801D7320`), so the settle runs down in microseconds and the
@@ -1293,10 +1304,17 @@ init, holds there through `opurud`'s load, and expires in `opurud` at `91`,
 after the fade has left `2063` at volume `16` and before `opurud`'s `2064`
 commit. From `nilboa_delilas_family_pose`, inside `P2[7]`'s `9 (2028) · 5 (60) · 0xA`,
 the count reads `24` and climbs one a vsync to `62`, where the release stops
-`2032` (`39` vsyncs on); the commit follows `165` vsyncs later. The world ticks
-once a vsync and counts one a tick: a count that took
-the frame step on every tick would expire a field release at half its
-deadline and an overworld one at a third, cutting each fade at its midpoint.
+`2032` (`39` vsyncs on); the commit follows `165` vsyncs later. The expiry
+test is made on a frame begin only, so a release fires on a frame boundary:
+at frames of 4 a deadline of `60` fires 68 vsyncs past the arm frame's begin
+(`kor5` `P2[5]`'s closing fade opens on vsync `2307` and its source stops on
+`2375`), and the inn's `90` stops its score on the frame the step-4 hold reaches
+it. In the field and on the world map the world services the release on the
+ticks that open a game frame, crediting that frame's step; elsewhere (the
+in-field menu's CARD mode, outside the master driver) it counts one a tick. A
+count that took the step on every tick would expire a field release at half
+its deadline and an overworld one at a third; one that counted a vsync at a
+time ran every release on a step above 1 up to two frames early.
 Pinned by `engine-scene-host/tests/opening_audio_timeline_disc.rs`.
 
 The arm half also starts the fade the stop finishes: `FUN_800267A8` hands the
@@ -5114,6 +5132,46 @@ On the tracks recorded with times the `cast_steps` / `cast_core_steps` rows read
 Zenoir, Theeder and Guilty Cross read the same either way, to `0.001`. Rounding the time to the
 nearest vsync instead reads the steal `0.823` / `0.740`. Rage's step-`4` frames store the clamp `0x2BC`,
 which names no time past it. Harness-only, as the hold is.
+
+<a id="rages-strike-cues-key-on-time-or-early-on-retail-steps"></a>
+**Rage's strike cues key on retail's vsync or early on its steps, never late.** The frame-stepped
+Mednafen recording of the string (`captures/film-retail/_w76-s4b/rage_medfilm`, a RAM image per
+vsync) shows each SFX key-on in the accumulator `0x801CDB48` (voices `20..23`) on the vsync whose
+blank flushes it, and the cue ring `DAT_8007B6D8` it drained from. Against the `cast_steps` run's
+own key-ons (`<label>.steps.cast.keys`, the same origin: the three opening `0x11` cues key on
+vsyncs `29`, `41` and `53` on both sides), the `0x1E` strikes' `0x19` cues key within a vsync of
+retail's (`77` / `77.1`, `107` / `106.2`, `179` / `178.4`, `282` / `281.6`, `352` / `350.7`), and the
+landing pairs `0x4C` / `0x2CC` key `0.5` to `3.3` vsyncs early (`85` / `83.2`, `294` / `291.6`,
+`360` / `356.7`). Read off the rows, a frame's length is uncertain by one either side (the frame
+counter `gp+0x480` bumps at the head of `FUN_80016B6C`, after the frame's logic, so its rows
+straddle two real frames). Harness-only, as the track is.
+
+<a id="a-frames-length-is-timed-off-vsyncs-return"></a>
+**A frame's length is timed off `VSync`'s return.** `VSync(n)` (`FUN_8005FB84`) stores the vsync
+count it returned on to `0x800797D4` (`0x8005FCA0`), so in a per-vsync RAM image a game frame opens
+on the vsync that word changes to and lasts to the next change, with no row's straddle. The pacer
+passes `VSync` the step the frame before stored (`lbu a0,0x7e(a0)` at `0x800171B0`, `0x1F800392`)
+and only then copies the new step over it (`0x800171D8`), so a frame whose work runs past that
+step's last blank runs on to the first blank after it: the first frame of a costlier run overruns.
+On the Rage string three frames do, each by one vsync and each the first of a step-`4` run whose
+work (`gp+0x3AC` `842`, `824`, `820` hblanks) ran past three vsyncs on step `3`: at vsyncs `78`,
+`283` and `353` from the state. They sit ahead of the first, fourth and fifth strikes' landing
+pairs, the three that key earliest (`1.8`, `2.4`, `3.3`, the running gain `1`, `2`, `3`).
+`scripts/mednafen/vsync-step-track.py` writes a step track off such a recording's images, the frame's
+raw time as its cost and each overrun as `over=n` (`drive-timeline.py --steps-out` writes the same
+word off its own rows), and a frame the track names runs its step and those vsyncs
+(`RetailStepTrack::last_over`). On the Rage track it writes, `cast_steps` reads `0.9918` (`0.7466`
+on the counter-keyed track) and `cast_core_steps` `0.9911` (`0.9769`); the overruns alone, added to
+the counter-keyed track, read `0.9111` and `0.9849`. The steal's track carries one (`cast_core_steps`
+`0.9040` from `0.8967`). Theeder's summon-load frames run `19` and `21` vsyncs past their step, blocked
+inside the module's CD reads, which the engine's drive model already times: spanned as well, its
+`cast_steps` falls to `0.4634`, so its track, and the other summons', carry none. A re-recorded track
+also opens on another frame than the WAV beside it (the emulator runs while it is paused), so the word
+is carried onto the WAV's own track by matching the two sequences, not by re-recording it. On the engine's
+own clock the frame-span law already prices such a frame (`frame_clock::frame_span` on the step the
+frame before stored); what parts its strings from retail's is the step each art's census reads
+([below](#rages-frame-cost-parts-art-by-art)). Harness-only, as the track is. Grade `disassembly` +
+`capture`.
 
 <a id="what-the-drain-does-to-the-cast-rows"></a>
 **What the engine's own drain does to the cast rows.** With each batch keyed where its pass's priced work ends

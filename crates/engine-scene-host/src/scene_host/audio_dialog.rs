@@ -39,6 +39,33 @@ impl SceneHost {
         }
     }
 
+    /// Hand the world the install price of the start its swap poller began
+    /// last tick ([`World::take_bgm_install_price_owed`]), resolved as
+    /// [`Self::route_bgm_events`] resolves the stream. A host with no
+    /// director routes no start, and its install frame ran at its
+    /// neighbours' price: `ropeway` `P2[31]`'s install of `2040` runs `554`
+    /// hblanks on PCSX-Redux against `420` around it, and the ring holds step
+    /// `3` for sixteen frames after.
+    ///
+    /// [`World::take_bgm_install_price_owed`]: legaia_engine_core::world::World::take_bgm_install_price_owed
+    ///
+    /// REF: FUN_8001E54C
+    pub(crate) fn price_owed_bgm_install(&mut self) -> Result<()> {
+        let Some(text_id) = self.world.take_bgm_install_price_owed() else {
+            return Ok(());
+        };
+        if legaia_engine_expansion::audio::is_pack_track(text_id) {
+            return Ok(());
+        }
+        if let Some(entry) = self.music_bank_entry_bytes(super::bgm_bank_id(text_id))? {
+            self.world
+                .set_bgm_install_cycles(legaia_engine_system::chunk_install::install_cycles(
+                    &entry,
+                ));
+        }
+        Ok(())
+    }
+
     /// Raw `music_01` bank entry bytes for a **global-pool** BGM id
     /// (`>= 2000`): the whole `[VAB][SEQ]` pair the director uploads + plays
     /// itself (via [`BgmDirector::start_owned_vab`]). Global ids are

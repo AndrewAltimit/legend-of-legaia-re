@@ -872,3 +872,119 @@ fn the_ground_sink_is_the_meshs_own() {
     let src = std::fs::read_to_string(src).expect("engine-scene source");
     assert!(src.contains(&format!("pub const {want}")));
 }
+
+/// PSX mode under a retail camera (`Renderer::set_gte_camera` /
+/// the page's `u_gte_draw`): a draw's clip matrix carries the whole registers
+/// retail loads for it (`GteDrawCamera::whole_register_matrix`), and the
+/// vertex stage runs `MVMVA` in integers (`gte_mvmva` / `gteMvmva`). Both
+/// hosts land every whole corner on the same point, and the integer path is
+/// some land off the point the host's own `f32` matrix puts them.
+#[test]
+fn the_whole_register_path_agrees_on_both_hosts() {
+    use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation_q12, psx_projection};
+    use legaia_render_kernels::gte::{GteDrawCamera, GtePlacement};
+    let a = |v: f32| v * std::f32::consts::TAU / 4096.0;
+    let view = FieldCameraView {
+        pitch: a(450.0),
+        yaw: a(92.0),
+        roll: 0.0,
+        h: 512.0,
+        tr_eye: [-85.0 / 6.0, 554.0 / 6.0, 10953.0 / 6.0],
+        focus: [2854.0, -32.0, 1808.0],
+    };
+    let cam = GteDrawCamera::from_field_view(&view, 6.0);
+    let vp = glam::Mat4::from_cols_array(&psx_projection(view.h, 4.0 / 3.0))
+        * glam::Mat4::from_translation(view.tr_eye.into())
+        * glam::Mat4::from_cols_array(&camera_rotation_q12(view.pitch, view.yaw, view.roll))
+        * glam::Mat4::from_translation(-glam::Vec3::from(view.focus));
+    let model = glam::Mat4::from_translation(glam::Vec3::new(2777.0, -64.0, 2301.0));
+    let whole = cam
+        .whole_register_matrix(&(vp * model), GtePlacement::Actor)
+        .expect("a whole placement");
+    let frame = Frame {
+        mvp: whole.to_cols_array(),
+        curve: 0.0,
+        snap: true,
+        prim_near: [0.0; 4],
+        ground_drop: 0.0,
+        order: None,
+        gte_sat: [6.0, view.h],
+        link: None,
+    };
+    let float_frame = Frame {
+        mvp: (vp * model).to_cols_array(),
+        ..frame
+    };
+    let focus = [
+        cam.focus[0] as f32,
+        cam.focus[1] as f32,
+        cam.focus[2] as f32,
+        1.0,
+    ];
+    let eye = [cam.eye[0] as f32, cam.eye[1] as f32, cam.eye[2] as f32, 0.0];
+    let mut verts = Vec::new();
+    let mut s: u32 = 0x1234_5678;
+    let mut rnd = |lo: i32, hi: i32| {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        lo + ((s >> 8) % (hi - lo) as u32) as i32
+    };
+    for _ in 0..48 {
+        let pos = [
+            rnd(-600, 600) as f32,
+            rnd(-300, 100) as f32,
+            rnd(-600, 600) as f32,
+        ];
+        let corners = [
+            [pos[0], pos[1], pos[2], 3.0],
+            [pos[0] + 64.0, pos[1], pos[2], 1.0],
+            [pos[0], pos[1], pos[2] + 64.0, 1.0],
+            [0.0; 4],
+        ];
+        verts.push(Vertex {
+            pos,
+            colour: [0x80, 0x80, 0x80],
+            fa: [0.0; 4],
+            fb: [0.0; 4],
+            corners,
+        });
+    }
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mn = Machine::new(&native, no_fetch());
+    let mut mp = Machine::new(&page, no_fetch());
+    let (mut moved, mut diffs) = (0, Vec::new());
+    for v in &verts {
+        let words = |m: &mut Machine<'_>, on: bool| {
+            m.set_uniform("gte_focus", Val::f(&if on { focus } else { [0.0; 4] }));
+            m.set_uniform("gte_eye", Val::f(&eye));
+        };
+        // The host's own `f32` matrix, which the frame's words replace.
+        words(&mut mn, false);
+        let floats = run_native(&mut mn, &float_frame, v).0;
+        words(&mut mn, true);
+        let n = run_native(&mut mn, &frame, v).0;
+        mp.set_uniform("u_gte_draw", Val::I(vec![1]));
+        mp.set_uniform("u_gte_mvp", mat(&frame.mvp));
+        mp.set_uniform("u_gte_focus", Val::f(&focus));
+        mp.set_uniform("u_gte_eye", Val::f(&eye));
+        let p = run_page(&mut mp, &frame, v).0;
+        if n != floats {
+            moved += 1;
+        }
+        let close = n
+            .iter()
+            .zip(p.iter())
+            .all(|(a, b)| (a - b).abs() <= 1e-4 * a.abs().max(1.0));
+        if !close {
+            diffs.push(format!("{:?}: native {n:?} page {p:?}", v.pos));
+        }
+    }
+    for d in diffs.iter().take(8) {
+        eprintln!("{d}");
+    }
+    assert!(diffs.is_empty(), "{} whole corners land apart", diffs.len());
+    assert!(
+        moved > 0,
+        "the whole registers moved no corner off the f32 matrix's"
+    );
+}

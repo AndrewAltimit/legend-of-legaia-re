@@ -1452,6 +1452,29 @@ fn cast_part_seed_walks_back_over_the_display_lag() {
     assert_eq!(at(0xB6), 300);
 }
 
+/// A roll is taken back pass by pass, each pass's `(rate * step * 8) >> 6`
+/// floored on its own: `zeto_call_wave_mid_cast`'s rays at lean rates `68`,
+/// `-114` and `-21`, two step-`4` passes back (`rewound_passes`), where
+/// `rate >> 3` a vsync stood them `4`, `6` and `2` units off.
+#[test]
+fn a_roll_is_taken_back_pass_by_pass() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let n = 0x8008_2864;
+    put16(&mut ram, frame_step::STEP_MODE, 0x10);
+    put32(&mut ram, frame_step::STEP_FLOOR, 4);
+    put16(&mut ram, n + 0x5A, 2);
+    put16(&mut ram, n + 0x28, 1508);
+    for (lean, then) in [(68i16, 1440), (-114, 1622), (-21, 1530), (-127, 1636)] {
+        put16(&mut ram, n + 0x84, lean as u16);
+        assert_eq!(ram_read::displayed_part_halfword(&ram, n, 0x28, 8), then);
+    }
+    // The channel block floors each pass the same way: `+0xB6` at rate
+    // `+0xC2 = 13` gained `(13 * 32) >> 6 = 6` a pass, not `13 >> 3 = 1` a vsync.
+    put16(&mut ram, n + 0xB6, 4300);
+    put16(&mut ram, n + 0xC2, 13);
+    assert_eq!(ram_read::displayed_part_halfword(&ram, n, 0xB6, 8), 4288);
+}
+
 /// A turning effect-script table part is seeded as its rotation trio on the
 /// displayed frame - `freed_summon_mid_cast`'s ray fan: record `0x801F5A04`,
 /// `+0x26 = 644` turning `-0x1C0 >> 3 = -56` a vsync, four vsyncs of lag at
@@ -4512,6 +4535,75 @@ fn put_walker_task(
     }
 }
 
+/// `battle_jou_gala_finisher_results_retail`: the results table (yaw to
+/// `2732` by `31`, arc `369`) was armed on a pass the state was saved inside,
+/// before the walker ran, so the live words are where the load window's last
+/// stand-off task landed them (yaw `3101`, focus `679, -119`). That task
+/// armed from where the one before it landed (`3100`, focus `681, -117`,
+/// which it held at increment `0`), and that is the frame on screen. The
+/// sweep of the seated yaw peaks there (`.8828` with the focus, against the
+/// RAM pose's `.5703`).
+#[test]
+fn an_unwalked_results_table_shows_the_stand_off_before_it() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let recs = |pitch: (i16, i16), yaw: (i16, i16), tr: [(i16, i16); 3], f: [(i16, i16); 3]| {
+        [pitch, yaw, (0, 0), tr[0], tr[1], tr[2], f[0], f[1], f[2]]
+    };
+    let live = recs(
+        (0, 0),
+        (-31, 2732),
+        [(0, 0), (24, 1305), (-43, 2048)],
+        [(-1, 678), (0, 0), (-1, -120)],
+    );
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B792, 3101);
+    put32(&mut ram, 0x8008_40BC, 1024);
+    put32(&mut ram, 0x8008_40C0, 2560);
+    put32(&mut ram, 0x8008_9118, 679);
+    put32(&mut ram, 0x8008_9120, (-119i32) as u32);
+    put_walker_task(&mut ram, ctx, 98, false, live, [0, 369, 0]);
+    let stand_off =
+        |yaw: i16, f: [(i16, i16); 3]| recs((0, 0), (1, yaw), [(0, 0), (0, 1024), (0, 2560)], f);
+    // Killed by the results arm, not yet marked by the list walk.
+    let p = stand_off(3101, [(-1, 679), (0, 0), (-1, -119)]);
+    put_walker_task(&mut ram, ctx, 103, false, p, [0, 0, 0]);
+    let at = 0x8007_C5AC + 103 * 0xD8;
+    put32(&mut ram, at + 0x10, 0x8);
+    let q = stand_off(3100, [(0, 681), (0, 0), (0, -117)]);
+    put_walker_task(&mut ram, ctx, 123, true, q, [0, 0, 0]);
+    // An older stand-off whose yaw stands outside the last one's walk.
+    let old = stand_off(3082, [(1, 680), (0, 0), (1, -117)]);
+    put_walker_task(&mut ram, ctx, 97, true, old, [0, 8, 0]);
+    let pose = walker_tasks::displayed_raw_pose_unwalked(&ram, ctx, 3).expect("a pose");
+    assert_eq!(
+        pose,
+        [
+            Some(0),
+            Some(3100),
+            None,
+            Some(0),
+            Some(1024),
+            Some(2560),
+            Some(681),
+            Some(0),
+            Some(-117)
+        ]
+    );
+    // A second task that could have left the yaw names no pose.
+    let twin = stand_off(3099, [(0, 681), (0, 0), (0, -117)]);
+    put_walker_task(&mut ram, ctx, 124, true, twin, [0, 0, 0]);
+    assert_eq!(
+        walker_tasks::displayed_raw_pose_unwalked(&ram, ctx, 3),
+        None
+    );
+}
+
 /// `battle_kor_shade_strike`: the live task closes yaw `1768` on `783` by
 /// `110` (arc `985`), so it set out from `2098`; the freed task that left the
 /// yaw there chased `759` by `150` (arc `1339`) and set out from `2548`,
@@ -4746,4 +4838,64 @@ fn a_pass_to_come_does_not_break_the_step_run() {
         with_step_bytes(Some((3, 4)), || newest_step_run(&ram)),
         (4, 1)
     );
+}
+
+/// A rotation bank steps `(rate * 8 * step) >> 6` a pass, so a slow turner
+/// is taken back pass by pass: a Rogue ray at `+0x84 = 6` turned `3` on each
+/// of the two step-`4` passes of the lag, where `(6 >> 3) * 8` is `0`.
+#[test]
+fn a_rotation_bank_rewinds_pass_by_pass() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let n = 0x8008_1AE4;
+    put16(&mut ram, n + 0x5A, 2);
+    put16(&mut ram, n + 0x28, 0x805);
+    put16(&mut ram, n + 0x84, 6);
+    // Frame step forced to `4`.
+    put32(&mut ram, frame_step::FORCED_STEP, 4);
+    assert_eq!(
+        ram_read::displayed_part_halfword(&ram, n, 0x28, 8),
+        0x805 - 6
+    );
+    put16(&mut ram, n + 0x84, (-15i16) as u16);
+    assert_eq!(
+        ram_read::displayed_part_halfword(&ram, n, 0x28, 8),
+        0x805 + 16
+    );
+}
+
+/// The Bloody Horns walk: two passes into the arm, the position ring's
+/// displayed slot and the one before it still on the starting pair, the
+/// displayed heading is the cast-begin bearing off the target's live pair.
+#[test]
+fn a_walked_in_cast_shows_the_cast_begin_heading() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 7, 0x70);
+    put8(&mut ram, ctx + 0x13, 3);
+    let (xain, gala) = (0x800E_D264u32, 0x800E_CF90u32);
+    put32(&mut ram, ACTOR_TABLE + 3 * 4, xain);
+    put32(&mut ram, ACTOR_TABLE + 2 * 4, gala);
+    put8(&mut ram, xain + 0x1DD, 2);
+    let ring = |ram: &mut Vec<u8>, a: u32, pairs: &[(i32, i32)]| {
+        for (k, &(x, z)) in pairs.iter().enumerate() {
+            put32(ram, a + POSITION_RING + k as u32 * 8, x as u32);
+            put32(ram, a + POSITION_RING + k as u32 * 8 + 4, z as u32);
+        }
+    };
+    ring(
+        &mut ram,
+        xain,
+        &[(506, 190), (550, 196), (594, 202), (594, 202)],
+    );
+    ring(&mut ram, gala, &[(-766, 71); 4]);
+    let h = ram_read::displayed_cast_begin_heading(&ram, ctx).expect("before the walk");
+    assert!((3008..=3011).contains(&h), "{h}");
+    // One pass later the displayed slot has stepped: the arm's own heading.
+    ring(
+        &mut ram,
+        xain,
+        &[(462, 184), (506, 190), (550, 196), (594, 202)],
+    );
+    assert_eq!(ram_read::displayed_cast_begin_heading(&ram, ctx), None);
 }

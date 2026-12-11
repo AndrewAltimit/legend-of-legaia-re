@@ -688,6 +688,10 @@ impl WalkFilm {
             state: 1,
             stood: 0,
         });
+        let score_handover = std::env::var_os("LEGAIA_RC_NO_SCORE_HANDOVER")
+            .is_none()
+            .then_some(());
+        let mut score_seat_starts: Option<(u32, u32)> = None;
         for t in 0..self.ticks {
             let score_fed = score.as_ref().map_or(0, |tl| {
                 usize::try_from(t as i64 + score_shift)
@@ -696,7 +700,25 @@ impl WalkFilm {
                     .copied()
                     .unwrap_or(0)
             });
-            if score.is_some() {
+            // The seat holds the state's score only: once the world's own
+            // score record stops the slot's occupant (a timed release, a
+            // commit) or starts a score from its top (op `0x35` installs
+            // another track, or a replay off the pause bit), the session's
+            // shadow sequencer (`ScoreShadow`) counts the notes the film now
+            // plays. `koin1b` `P2[5]`'s record installs a new score at vsync
+            // `3645`, and its first section's burst at `3746` costs retail's
+            // frame `60` hblanks where the seat still counted the old one.
+            // `LEGAIA_RC_NO_SCORE_HANDOVER=1` keeps the seat to the end.
+            let score_mark = (
+                session.score_shadow.starts(),
+                session.host.world.audio.bgm_slot_stops(),
+            );
+            if score_seat_starts.is_none() && t > 0 {
+                score_seat_starts = Some(score_mark);
+            }
+            let seat_live =
+                score_handover.is_none() || score_seat_starts.is_none_or(|n| score_mark == n);
+            if score.is_some() && seat_live {
                 session.host.world.note_score_vsync(u32::from(score_fed));
             }
             if t < 8
@@ -928,7 +950,9 @@ impl WalkFilm {
                     f.default_arm_textured_packets,
                     f.mesh_parts,
                     f.event_cycles,
-                    score_fed,
+                    // The note-ons this tick's frame models read: the seat's,
+                    // or the shadow's once it took the score over.
+                    session.host.world.score_vsync_note_ons(),
                     f.floor_scan_cycles,
                     f.system_ops.map_or(0, |o| o.0),
                     f.system_ops.map_or(0, |o| o.1),

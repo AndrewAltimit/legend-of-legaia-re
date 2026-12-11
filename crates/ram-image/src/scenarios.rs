@@ -211,6 +211,13 @@ pub struct Scenario {
     /// RAM says so.
     #[serde(default)]
     pub strike_source: Option<String>,
+    /// The label of a state of this capture's own run saved on the pass the
+    /// capture displays (a replay from the pre-cast state that reaches the
+    /// capture's walker tasks and `rand()` seed word on the same pass). An eye
+    /// or focus word a pass landed on its endpoint leaves the walker chain a
+    /// range; the source holds the word the screen stood on.
+    #[serde(default)]
+    pub displayed_source: Option<String>,
     /// The label of an earlier state of this capture's own cast, from the
     /// same run, taken ahead of the cast's own knockback: a summon band
     /// state on the same caster and spell. A capture past the hits holds

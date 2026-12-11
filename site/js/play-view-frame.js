@@ -13,7 +13,7 @@
   const {
     padMaskOf, azimuthUnits, PLAYER_MESH_ID, A2R, TILE_MESH_BASE,
     DYN_ACTOR_MESH_BASE, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
-    FIELD_FX_PACK_MESH_BASE, BATTLE_FX_MODEL_BASE, uploadFxStream,
+    FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, BATTLE_FX_MODEL_BASE, uploadFxStream,
   } = window.LegaiaPlayShared;
   const ScreenPrimPass = window.LegaiaScreenPrimPass;
 
@@ -661,6 +661,21 @@
        * params onto it, which is a second camera model beside the engine's. */
       this._stageEngineCamera(pt);
       this._applyTerrainFacing(this.rt);
+      /* The frame's camera in the GTE's words (`play_render_gte_camera`,
+       * after the view above recorded the frame's field view): under PSX
+       * mode each draw's clip matrix is rebuilt with the whole registers
+       * retail loads for it (`play_gte_draw_matrix`), as the native
+       * renderer stages its per-draw mvp (`active_gte_camera`).
+       * `--page-init "window.__psxGteCamera=false"` keeps the f32 matrices,
+       * for a comparison. */
+      if (this.renderer.setGteCamera && window.__psxGteCamera !== false) {
+        let words = null;
+        if (typeof rt.play_render_gte_camera === 'function' && typeof rt.play_gte_draw_matrix === 'function') {
+          try { words = rt.play_render_gte_camera(!this.debugCamera); } catch (_) { words = null; }
+        }
+        const on = !!(words && words.length === 8);
+        this.renderer.setGteCamera(on ? words : null, on ? (mvp, cell) => rt.play_gte_draw_matrix(mvp, cell) : null);
+      }
 
       /* This frame's field view-projection, built exactly as the renderer
        * will build it (`buildWorldOrbitVp`, or the VR/battle override). Two
@@ -1603,6 +1618,10 @@
      * native window draws), and a fight entered from the overworld under
      * the overworld's screen-Y bend. See docs/tooling/host-drift.md. */
     _stageFrameState(rt) {
+      /* No GTE draw camera until the field branch stages this frame's
+       * (after its view): a frame drawn by any other branch keeps its f32
+       * matrices rather than the last field frame's camera. */
+      if (this.renderer.setGteCamera) this.renderer.setGteCamera(null, null);
       /* The two opt-in render toggles (PSX rasterisation, dynamic light):
        * page-wide presentation choices, so every branch draws under the
        * checkbox state. Both off unless the player ticked them. */
@@ -1759,6 +1778,34 @@
      * goes through the per-scene FX mesh cache, a scene-pack stager part
      * draws the env mesh the scene already uploaded (uploading the slot on
      * demand when no placement used it). */
+    /* The field-FX parts a frame under the GTE draw camera keeps out of the
+     * baked stream (`play_field_fx_part_*`): each a mesh in its own frame,
+     * drawn through its model, so its clip matrix takes the part's whole
+     * registers (`play_gte_draw_matrix`) as the native field-FX pass's
+     * `fx_cam * model` draw does. Both sides, as the baked stream draws: a
+     * single-sided part's back faces are already gone. */
+    _fieldFxPartDraws(rt, draws) {
+      if (typeof rt.play_field_fx_part_count !== 'function') return;
+      const n = rt.play_field_fx_part_count();
+      const r = this.renderer;
+      for (let i = 0; i < n; i++) {
+        const meshId = FIELD_FX_PART_MESH_BASE + i;
+        const stamp = rt.play_field_fx_part_stamp(i);
+        if (!stamp) continue;
+        const key = stamp + (r.dynLighting ? 'n' : '');
+        if (r.sceneMeshKey(meshId) === key) {
+          r.keepSceneMeshPositions(meshId);
+        } else {
+          r.uploadSceneMesh(meshId, rt.play_field_fx_part_positions(i), rt.play_field_fx_part_uvs(i),
+            rt.play_field_fx_part_cba_tsb(i), rt.play_field_fx_part_indices(i),
+            rt.play_field_fx_part_flat_rgba(i), r.dynLighting ? rt.play_field_fx_part_normals(i) : null, key);
+        }
+        const far = rt.play_field_fx_part_far_corner(i);
+        draws.push(Object.assign({ meshId, model: Float32Array.from(rt.play_field_fx_part_model(i)),
+          noOccl: true, nclip: 0 }, far ? { meanDepth: 2, fxFarCorner: true } : {}));
+      }
+    }
+
     _fieldFxDraws(rt, vp, draws) {
       let verts = 0;
       try { verts = rt.play_field_fx_sync(vp); } catch (e) { return; }
@@ -1773,6 +1820,7 @@
         draws.push({ meshId: BATTLE_FX_BILLBOARD_MESH, model: IDENTITY_MODEL, noOccl: true, nclip: 0 });
       }
       this._fxFarDraw(rt, draws, { noOccl: true, nclip: 0 });
+      this._fieldFxPartDraws(rt, draws);
       const n = rt.play_battle_fx_model_count();
       if (!n) return;
       const mats = rt.play_battle_fx_model_matrices();

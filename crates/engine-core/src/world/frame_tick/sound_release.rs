@@ -24,6 +24,10 @@ impl World {
     /// REF: FUN_800267FC, FUN_80062004
     pub fn arm_sound_release(&mut self, deadline_vsyncs: i32) {
         self.audio.sound_release.arm(deadline_vsyncs);
+        // The shim's decrescendo: `(level << 15) >> 16` over `deadline | 1`.
+        let vol = (self.audio.levels.configured_level << 15) >> 16;
+        self.audio.bgm_fade_vsyncs =
+            crate::world::field_frame_units::score_fade_vsyncs(deadline_vsyncs, vol);
         self.audio.pending_sound_release = false;
         self.audio.sound_arm = Some(legaia_engine_system::scus_leaf_kernels::TimedSoundArm::arm(
             0,
@@ -43,6 +47,14 @@ impl World {
     /// and `2044` (101 sectors) from `retock`: the read takes 56 vsyncs
     /// whatever the entry's length, past the 30-vsync settle, so it is what
     /// holds the walk and one constant serves every track.
+    ///
+    /// The stage word reads `4` once the stage-3 pass has found the read
+    /// done; the load-settled bit 3 rises on the stage-4 pass, a game frame
+    /// later (`0x800246D0`), so a start's walk runs this plus one frame step
+    /// to bit 3. `ropeway` `P2[31]`'s select at vsync `31` reads the word at
+    /// `4` on `93`, bit 3 on `95`, and its sub-op `0xA` commits on that frame
+    /// (`walk_film.csv`'s `sflags` and `stage`); timed to the word, the
+    /// port's commit ran a frame early.
     pub const BGM_SWAP_READ_VSYNCS: u16 = 62;
 
     /// One vsync of the swap poller's clock (`FUN_800243F0`, see
@@ -57,12 +69,17 @@ impl World {
     /// `P2[5]`: the close on vsync 41, the source open on 47, playing on 50
     /// at frame step 3).
     pub(crate) fn tick_bgm_swap(&mut self, vsyncs: u16) {
-        let install = 3 * u16::from(self.clock.frame_step.max(1));
         let commit_owed = self.audio.start_pending_commit;
         let (was_installing, was_stalled) = (
             self.audio.bgm_swap.installing(),
             self.audio.bgm_swap.stalled_on_commit(),
         );
+        // The walk's read runs to the stage-4 pass that raises bit 3
+        // (`0x800246D0`), so stages 5 and 6 are two passes on. A commit lands
+        // in the field VM after that frame's poller call, and the pass that
+        // reads its release-ack bit 4 is the next frame's: three passes.
+        let frames = if was_stalled { 3 } else { 2 };
+        let install = frames * u16::from(self.clock.frame_step.max(1));
         let tick = self.audio.bgm_swap.tick(vsyncs, commit_owed, install);
         // The walk leaves stage 4: stage 5's install (`FUN_8001E54C` at
         // `0x80024788`) runs on the next game frame's tick, one stage a
@@ -139,11 +156,21 @@ impl World {
         self.audio.bgm_install_cycles = cycles;
     }
 
+    /// The track word of a start whose install the host has still to price
+    /// ([`Self::set_bgm_install_cycles`]), taken once. The swap poller's walk
+    /// raises it as it starts, so a host prices the install whether or not
+    /// it routes the start into a director: the install is CPU work on the
+    /// frame that runs it, sound or no sound.
+    pub fn take_bgm_install_price_owed(&mut self) -> Option<u16> {
+        self.audio.bgm_install_price_owed.take()
+    }
+
     /// Price no install for the swap in flight: a harness standing the world
     /// on a state whose own swap had finished, behind a seed that replayed
     /// the start. The next start sets the install's cost again.
     pub fn forgo_bgm_install_price(&mut self) {
         self.audio.bgm_install_cycles = 0;
+        self.audio.bgm_install_price_owed = None;
         self.audio.bgm_install_price_frames = 0;
     }
 

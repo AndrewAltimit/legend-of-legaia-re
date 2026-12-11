@@ -115,20 +115,26 @@ impl EngineWindow {
             return false;
         }
         let (mut w, mut h) = setup.logical_size;
-        if setup.fit_to_monitor && !setup.fullscreen {
+        // The monitor the window's remembered corner sits on. A fullscreen
+        // window opens there too: `Borderless(None)` is the monitor the new
+        // window is created on, which ignores the remembered corner, so a
+        // game closed fullscreen on a second monitor came back on the first.
+        let at_monitor = setup.position.and_then(|[x, y]| {
+            evl.available_monitors().find(|m| {
+                let (p, s) = (m.position(), m.size());
+                x >= p.x
+                    && y >= p.y
+                    && i64::from(x) < i64::from(p.x) + i64::from(s.width)
+                    && i64::from(y) < i64::from(p.y) + i64::from(s.height)
+            })
+        });
+        // Fitted when fullscreen too: the inner size is the window a later
+        // `F11` returns to, which must fit the monitor as well.
+        if setup.fit_to_monitor {
             // The monitor the window will open on: the one its remembered
             // corner sits on, else the primary.
-            let monitor = setup
-                .position
-                .and_then(|[x, y]| {
-                    evl.available_monitors().find(|m| {
-                        let (p, s) = (m.position(), m.size());
-                        x >= p.x
-                            && y >= p.y
-                            && i64::from(x) < i64::from(p.x) + i64::from(s.width)
-                            && i64::from(y) < i64::from(p.y) + i64::from(s.height)
-                    })
-                })
+            let monitor = at_monitor
+                .clone()
                 .or_else(|| evl.primary_monitor())
                 .or_else(|| evl.available_monitors().next());
             if let Some(m) = monitor {
@@ -148,7 +154,7 @@ impl EngineWindow {
             .with_fullscreen(
                 setup
                     .fullscreen
-                    .then_some(winit::window::Fullscreen::Borderless(None)),
+                    .then_some(winit::window::Fullscreen::Borderless(at_monitor)),
             );
         if let Some([x, y]) = setup.position.filter(|_| !setup.fullscreen) {
             attrs = attrs.with_position(winit::dpi::PhysicalPosition::new(x, y));
@@ -295,7 +301,8 @@ impl EngineWindow {
 pub struct WindowSetup {
     /// Inner size in logical pixels (the OS scales it for HiDPI).
     pub logical_size: (f64, f64),
-    /// Open as a borderless fullscreen window on the current monitor.
+    /// Open as a borderless fullscreen window: on the monitor
+    /// [`Self::position`] sits on, else the one the desktop opens it on.
     pub fullscreen: bool,
     /// The outer top-left corner in physical pixels, for a window put back
     /// where it last closed (the host checks it is still on a monitor);

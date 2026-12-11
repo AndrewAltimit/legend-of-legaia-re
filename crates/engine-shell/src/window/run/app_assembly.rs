@@ -252,6 +252,7 @@ impl PlayWindowApp {
             psx_render: std::env::var_os("LEGAIA_PSX_RENDER").is_some(),
             window_launch: Default::default(),
             alt_held: false,
+            ctrl_held: false,
             shift_held: false,
             fullscreen_key_held: false,
             field_occluders: Default::default(),

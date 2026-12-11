@@ -15,6 +15,7 @@ use crate::common::{Rng, scus_cpu};
 use legaia_engine_audio::spu::Spu;
 use legaia_engine_audio::vab_bind::{UploadedVag, VabBank, VabProgram};
 use legaia_engine_audio::{SfxBank, SfxScheduler};
+use legaia_game_tables::sfx_table::{RingCueKey, resolve_sfx_slot};
 use psx_retail_exec::{A0, A2, A3, Cpu, Stop};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -243,8 +244,10 @@ fn the_ring_drains_and_keys_as_retail_does() {
     let static_ids = table.entries().len() as u32;
     let vab = tagged_bank();
     // one-shot, sustained, runtime, wrapped cursor, a pass cancelled, a
-    // teardown, a due cue lost behind the stream gate
-    let mut reached = [0u32; 7];
+    // teardown, a due cue lost behind the stream gate, a cue on a closed
+    // channel
+    let mut reached = [0u32; 8];
+    let cue_slots: std::collections::BTreeMap<u8, u8> = table.cue_slots().collect();
     for seed in 0..60u64 {
         let mut rng = Rng(seed);
         log.borrow_mut().clear();
@@ -262,13 +265,23 @@ fn the_ring_drains_and_keys_as_retail_does() {
         cpu.mem.wr32(GP + 0x40C, 0xFFFF_FFFF);
         cpu.mem.wr32(0x8007_BABC, 0);
         cpu.mem.wr32(0x8007_BAA0, 0);
-        cpu.mem.wr32(0x8007_BA88, 0);
         cpu.mem.wr32(0x1F80_0394, 0);
         cpu.mem.wr32(0x8008_4580, 200);
+        // The mixer's enable bytes: now and then a channel a cue names is
+        // closed (`0x80016CE4..0x80016CEC` skips its cues), as a mode's init
+        // closes slot 2 or slot 6; and now and then the forced latch
+        // `_DAT_8007BA88` puts every cue on channel 6 (`0x80016CC0`).
+        let mut open = std::collections::BTreeMap::new();
         for ch in 0..16u32 {
+            let enabled = !(rng.below(3) == 0 && [0, 2, 6, 11].contains(&ch));
             cpu.mem.wr8(MIXER + ch * 12 + 8, ch as u8);
-            cpu.mem.wr8(MIXER + ch * 12 + 0xB, 1);
+            cpu.mem.wr8(MIXER + ch * 12 + 0xB, u8::from(enabled));
+            if enabled {
+                open.insert(ch as u8, ());
+            }
         }
+        let forced = (rng.below(6) == 0).then_some(6u8);
+        cpu.mem.wr32(0x8007_BA88, u32::from(forced.is_some()));
         let mode: i16 = [3, 0x17, 1, 5][rng.below(4) as usize];
         cpu.mem.wr16(GP + 0x524, mode as u16);
         let step = 1 + rng.below(3) as u8;
@@ -369,6 +382,21 @@ fn the_ring_drains_and_keys_as_retail_does() {
                 batch.ring
             );
             for &id in &batch.ring {
+                // The session's bank choice: the cue's slot, or nothing
+                // while that slot is closed.
+                let key = match u8::try_from(id) {
+                    Ok(small) => RingCueKey::Static(small),
+                    Err(_) => {
+                        match legaia_engine_core::world::runtime_sfx_descriptor_in(&runtime, id) {
+                            Some(row) => RingCueKey::Category(row[4]),
+                            None => continue,
+                        }
+                    }
+                };
+                if resolve_sfx_slot(&cue_slots, &open, forced, key).is_none() {
+                    reached[7] += 1;
+                    continue;
+                }
                 port_fire(&bank, &runtime, id, &mut spu, &vab);
                 if id >= 0x200 {
                     reached[2] += 1;

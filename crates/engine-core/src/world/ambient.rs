@@ -1268,11 +1268,32 @@ impl World {
     pub fn ambient_default_arm_draws(
         &self,
     ) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
+        self.ambient_default_arm_draws_in(&mut Default::default())
+    }
+
+    /// [`Self::ambient_default_arm_draws`], each build over the scratch block
+    /// the ones before it left
+    /// ([`legaia_engine_effects::effect_default_arm::DefaultArmScratch`]).
+    pub fn ambient_default_arm_draws_in(
+        &self,
+        scratch: &mut legaia_engine_effects::effect_default_arm::DefaultArmScratch,
+    ) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
         self.ambient
             .fx
             .iter()
             .filter(|p| !p.finished)
-            .filter_map(|p| legaia_engine_effects::effect_default_arm::default_arm_draw(&p.state))
+            .filter_map(|p| {
+                // The field's other draw-kind-4 nodes store their builds too.
+                if !legaia_engine_effects::effect_default_arm::is_default_arm(&p.state) {
+                    let _ = scratch.walk_node(&p.state, false);
+                    return None;
+                }
+                legaia_engine_effects::effect_default_arm::default_arm_draw_row_in(
+                    &p.state,
+                    Default::default(),
+                    scratch,
+                )
+            })
             .collect()
     }
 

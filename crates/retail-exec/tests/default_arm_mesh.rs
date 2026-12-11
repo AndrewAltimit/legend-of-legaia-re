@@ -4,12 +4,14 @@
 //! `effect_default_arm::build`, over every shape `0..7`, every texture mode,
 //! column counts and phases on both sides of the arc rules, random parameter
 //! blocks and the screen page, with `rand()` (`FUN_80056798`) scripted alike
-//! on both sides. Compared: every byte the port reports writing in the
-//! object from `out` to the end of its zero tail, and every byte it reports
-//! not writing must hold the seeded pattern.
+//! on both sides. Both builders run over the same seeded block
+//! (`build_over`): the texture modes `>= 5` read the block's earlier UV words
+//! back. Compared: every byte the port reports writing in the object from
+//! `out` to the end of its zero tail, and every byte it reports not writing
+//! must hold the seeded pattern.
 
 use crate::common::{Rng, diff_offsets, scus_cpu};
-use legaia_engine_effects::effect_default_arm::build;
+use legaia_engine_effects::effect_default_arm::build_over;
 use legaia_engine_effects::effect_ribbon::RetailTrig;
 use psx_retail_exec::{Stop, V0};
 use std::cell::RefCell;
@@ -40,10 +42,14 @@ fn the_mesh_builder_matches_build() {
     });
     let mut rng = Rng(0x4D45_5348);
     let mut shapes = [0usize; 8];
+    let mut stale = 0usize;
     for round in 0..3000 {
         let shape = rng.below(8);
-        let sub = match rng.below(6) {
+        // `mode >> 8` is a byte; `5..=0xFF` share the stale-UV arm
+        // (`0x80028E00`).
+        let sub = match rng.below(7) {
             5 => 0,
+            6 => 5 + rng.below(0xFB),
             n => n,
         };
         let mode = shape << 3 | sub << 8 | rng.below(8);
@@ -80,27 +86,19 @@ fn the_mesh_builder_matches_build() {
         cpu.mem.wr16(SCREEN_PAGE, page as u16);
         let draws: Vec<u32> = (0..0x400).map(|_| rng.below(0x8000)).collect();
         *stream.borrow_mut() = draws.iter().rev().copied().collect();
-        // The vertex pads (`+6` of each 8-byte vertex from `out + 0x28`) are
-        // zero: shapes 1 and 3 extrapolate vertex 6 lane by lane from the
-        // plane's first component pointer, so on the planes that start at
-        // `z` the middle lane reads two pads nothing wrote and stores into
-        // vertex 6's pad. The port's buffer starts zeroed; RAM holds the last
-        // frame's object. No reader takes a vertex pad.
+        // The block's earlier contents, on both sides: the stale-UV modes
+        // read the first packets' UV words back, and shapes 1 and 3 read two
+        // vertex pads nothing wrote on the planes that start at `z`.
         let pattern: Vec<u8> = (0..REGION)
-            .map(|i| {
-                if i >= 0x28 && (i - 0x28) % 8 >= 6 {
-                    0
-                } else {
-                    (i as u8).wrapping_mul(0x5B) ^ 0xA5
-                }
-            })
+            .map(|i| (i as u8).wrapping_mul(0x5B ^ round as u8) ^ 0xA5)
             .collect();
         cpu.mem.load(OUT, &pattern);
         cpu.mem.load(SRC, &src);
         let stop = cpu.call(BUILD, &[OUT, mode, packed, SRC]);
 
         let mut port_draws = draws.iter().copied();
-        let port = build(
+        let port = build_over(
+            &pattern,
             OUT,
             mode,
             packed,
@@ -138,6 +136,8 @@ fn the_mesh_builder_matches_build() {
         let used = 0x400 - stream.borrow().len();
         assert_eq!(used, draws.len() - port_draws.len(), "rand() draws, {ctx}");
         shapes[shape as usize] += 1;
+        stale += usize::from(shape == 0 && sub >= 5);
     }
     assert!(shapes.iter().all(|n| *n > 200), "shapes {shapes:?}");
+    assert!(stale > 20, "stale-UV builds {stale}");
 }

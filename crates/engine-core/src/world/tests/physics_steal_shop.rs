@@ -386,6 +386,35 @@ fn a_merchant_talk_parks_on_its_shop_and_reopens_on_the_next_visit() {
     }
 }
 
+/// A closed shop's Done edge waits out the field's lift out of black: the
+/// pause-menu session lowers its completion gate only in its last phase,
+/// after the ramp (`FUN_801ED308` case 5, `0x801ED52C`), so the merchant's
+/// record moves past its shop on the frame the field stands clear, not on
+/// the close.
+#[test]
+fn a_closed_shop_resumes_its_merchant_once_the_field_has_lifted() {
+    use vm::field::{FieldDialogMenuHost, Op49State};
+    let mut world = World::new();
+    world.shops.shop_armed = true;
+    world.shops.shop_open = false;
+    world.spawn_menu_return_fade();
+    assert!(world.menu_return_lift_running());
+    assert_eq!(
+        FieldHostImpl { world: &mut world }.op49_state(),
+        Op49State::Armed,
+        "the lift holds the park"
+    );
+    for f in &mut world.presentation.module_fades {
+        while f.step_vsyncs(1) {}
+    }
+    assert!(!world.menu_return_lift_running());
+    assert_eq!(
+        FieldHostImpl { world: &mut world }.op49_state(),
+        Op49State::Done,
+        "the field stands clear: the merchant resumes"
+    );
+}
+
 /// The casino prize counter is the same park: a talk that reaches op `0x49`
 /// sub-7 holds on the op while the exchange is up and resumes past it on the
 /// close. Retail's op `0x49` makes no distinction by sub-op here - Armed

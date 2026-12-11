@@ -369,6 +369,15 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
     {
         world.battle.frame_step_seed_after_accum = Some(hold);
     }
+    // `LEGAIA_BATTLE_FRAME_STEP_PHASE=<arm>` (the retail-compare image
+    // channel): hold that seeded step until the capture module reaches the
+    // arm (`BattleState::frame_step_seed_phase`).
+    if let Some(phase) = std::env::var("LEGAIA_BATTLE_FRAME_STEP_PHASE")
+        .ok()
+        .and_then(|v| v.trim().parse::<u8>().ok())
+    {
+        world.battle.frame_step_seed_phase = Some(phase);
+    }
 
     // `LEGAIA_CAST_STEP_TRACK=<file>` (the cast-sequence oracle's
     // `--retail-steps`): run the action on a recording's own frame steps.

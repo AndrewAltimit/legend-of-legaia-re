@@ -538,10 +538,7 @@ impl World {
         // The walker's branches up to here are this pass's.
         self.battle.effect_walk_cost =
             legaia_engine_battle_loop::frame_clock::effect_walk_cost(self.effect_walk_counts());
-        self.effect_walk_priced = match self.noted_walk() {
-            Some(n) => n.work,
-            None => self.effect_pool.work,
-        };
+        self.catch_up_effect_walk();
         // A frame the seek arm's `CdlSetloc` held for longer than one of
         // PCSX-Redux's ordinary seeks ran past its step. The full-party
         // Zenoir recording (`battle_tower_swordie_strike`) spends `11` vsyncs
@@ -1209,6 +1206,15 @@ impl World {
         }
     }
 
+    /// Close the walker's count at this pass ([`Self::effect_walk_counts`]
+    /// reads the branches since it).
+    fn catch_up_effect_walk(&mut self) {
+        self.effect_walk_priced = match self.noted_walk() {
+            Some(n) => n.work,
+            None => self.effect_pool.work,
+        };
+    }
+
     /// The walk of the frame the census counted, while the price reads it
     /// there: under `WorldToggles::battle_walker_census_frame`, and always
     /// under the grounded pricing, whose every other term is that frame's.
@@ -1402,6 +1408,19 @@ impl World {
             || (state == 0x2B && self.battle_ctx.action_state == 0x2A)
     }
 
+    /// Whether a replay's seeded step holds the frame: the SM sits in its
+    /// state and, for a seed scoped to a module arm
+    /// (`BattleState::frame_step_seed_phase`), the module has reached it.
+    fn battle_frame_step_seed_active(&self) -> bool {
+        self.clock
+            .battle_frame_step_seed
+            .is_some_and(|(_, state)| self.battle_frame_step_seed_holds(state))
+            && self
+                .battle
+                .frame_step_seed_phase
+                .is_none_or(|p| self.casting.module_phase >= p)
+    }
+
     /// Install a seeded step while the action SM sits in its state, and hand
     /// the frame back to the ordinary step on the pass that leaves it. Called
     /// after every action-SM step.
@@ -1431,6 +1450,17 @@ impl World {
                     .is_some_and(|c| c.close_up_accum() >= hold)
             });
         let in_state = self.battle_frame_step_seed_holds(state);
+        // A seed scoped to a module arm leaves the arms ahead of it to the
+        // band's own step: the seed's ring is the arm's passes alone.
+        if in_state
+            && self
+                .battle
+                .frame_step_seed_phase
+                .is_some_and(|p| self.casting.module_phase < p)
+        {
+            self.battle.frame_step_seed_in_state = true;
+            return;
+        }
         // Outside its state the seed hands the frame back once, on the pass
         // that leaves it; from there the arm tables and the ring own the
         // step (`Self::apply_cast_arm_frame_step`). Taking the ordinary step
@@ -1503,20 +1533,24 @@ impl World {
             .as_ref()
             .is_some_and(|t| t.armed())
         {
-            // A harness seat runs the recording's own steps whole: no overrun.
+            // A harness seat runs the recording's own steps whole, and the
+            // vsyncs the recording's frame ran past its step where the track
+            // names them (`over=n`, timed off the `VSync` return word): the
+            // frame this pass opened is the one the track handed out last.
             self.battle.pending_frame_step = None;
+            let over = self
+                .battle
+                .retail_step_track
+                .as_ref()
+                .map_or(0, |t| t.last_over());
             self.battle
                 .frame_clock
-                .retime_span(self.clock.display_frames, 0);
+                .retime_span(self.clock.display_frames, over);
             self.apply_retail_step_track();
             self.battle.shadow_price_due = true;
             return;
         }
-        if self
-            .clock
-            .battle_frame_step_seed
-            .is_some_and(|(_, state)| self.battle_frame_step_seed_holds(state))
-        {
+        if self.battle_frame_step_seed_active() {
             self.battle.pending_frame_step = None;
             // A held step prices no pass: its rung stands in.
             self.battle.frame_cpu_cost =
@@ -1524,6 +1558,9 @@ impl World {
             self.battle
                 .frame_clock
                 .retime_span(self.clock.display_frames, 0);
+            // The held pass ran its own walk: the walker's branches up to here
+            // are this pass's, not the next priced pass's.
+            self.catch_up_effect_walk();
             return;
         }
         let state = self.battle_ctx.action_state;
@@ -2400,10 +2437,7 @@ impl World {
             .retail_step_track
             .as_ref()
             .is_some_and(|t| t.armed())
-            || self
-                .clock
-                .battle_frame_step_seed
-                .is_some_and(|(_, state)| self.battle_frame_step_seed_holds(state))
+            || self.battle_frame_step_seed_active()
         {
             return;
         }
@@ -3777,6 +3811,47 @@ mod tests {
         w.battle.frame_step_seed_after_accum = Some(0);
         w.apply_battle_frame_step_seed();
         assert_eq!(w.battle_frame_step(), 3);
+    }
+
+    /// A seed scoped to a module arm leaves the arms ahead of it on the
+    /// band's own step (here a ring step of `3`) and holds from the arm on.
+    #[test]
+    fn a_seeded_step_scoped_to_an_arm_waits_for_the_arm() {
+        let mut w = World::new();
+        w.toggles.battle_party_cost_step = false;
+        w.seed_battle_frame_step(2, 0x70);
+        w.battle.frame_step_seed_phase = Some(2);
+        w.battle_ctx.action_state = 0x70;
+        w.set_battle_frame_step(3);
+        w.casting.module_phase = 1;
+        w.apply_battle_frame_step_seed();
+        assert_eq!(w.battle_frame_step(), 3);
+        assert!(!w.battle_frame_step_seed_active());
+        w.casting.module_phase = 2;
+        w.apply_battle_frame_step_seed();
+        assert_eq!(w.battle_frame_step(), 2);
+        assert!(w.battle_frame_step_seed_active());
+    }
+
+    /// A pass the seeded step holds prices nothing, but it walks: the first
+    /// priced pass after the hold counts its own walk, not the hold's.
+    #[test]
+    fn a_held_step_pass_closes_its_own_walk() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.seed_battle_frame_step(2, 0x70);
+        w.battle_ctx.action_state = 0x70;
+        w.apply_battle_frame_step_seed();
+        assert!(w.battle_frame_step_seed_active());
+        for _ in 0..200 {
+            w.effect_pool.work.live_sweeps += 3;
+            w.effect_pool.work.advances += 40;
+            w.stage_pass_frame_cost();
+        }
+        w.effect_pool.work.live_sweeps += 3;
+        w.effect_pool.work.advances += 40;
+        let c = w.effect_walk_counts();
+        assert_eq!((c.live_sweeps, c.advances), (3, 40));
     }
 
     #[test]

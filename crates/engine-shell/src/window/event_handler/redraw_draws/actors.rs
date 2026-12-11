@@ -120,16 +120,16 @@ impl<'m> DrawCtx<'_, 'm> {
             ) {
                 continue;
             }
-            // A tilted slot takes the full `Rx * Ry * Rz` composer the
-            // placed-object pass uses (`placement_rotation`); an untilted
-            // one keeps the yaw-only matrix.
-            let rot = if pose.tilted() {
-                legaia_render_kernels::battle_intro::placement_rotation(
-                    pose.pitch, pose.yaw, pose.roll,
-                )
-            } else {
-                Mat4::from_rotation_y(f32::from(pose.yaw) / 4096.0 * std::f32::consts::TAU)
-            };
+            // The slot's `Rx * Ry * Rz` in retail's q3.12 table entries
+            // (`placement_rotation`, `FUN_80026988`), tilted or not: an
+            // untilted one is the table's yaw pair, which is what the browser
+            // play page's `retailSinCos` builds. A float yaw sits between
+            // the table's entries, so PSX mode's whole-register path
+            // (`GteDrawCamera::draw_registers`) refused the draw and it kept
+            // the f32 matrix while the page's took the registers.
+            let rot = legaia_render_kernels::battle_intro::placement_rotation(
+                pose.pitch, pose.yaw, pose.roll,
+            );
             // Retail folds the render scale in after the rotation
             // (`ScaleMatrix` on the rotation, never the translation).
             let model = Mat4::from_translation(Vec3::from(pose.pos))

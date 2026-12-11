@@ -121,6 +121,45 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * the [sz_per_w, h, 0, 0] word from the shared
    * `camera_frame::gte_saturation` kernel (the native renderer's
    * `set_gte_saturation`). null / all-zero leaves every corner unclamped. */
+  setGteCamera(words, drawMatrix) {
+    this.gteCamWords = words ? Float32Array.from(words) : null;
+    this.gteDrawMatrix = words ? drawMatrix : null;
+  }
+
+  /* The GTE draw camera's words (`setGteCamera`): the frame's focus and eye
+   * words and one draw's whole-register clip matrix (`u_gte_mvp`), for the
+   * draw whose view-projection times model is `vp * model`; `cell` for a
+   * terrain or decoration cell. Without a camera, or for a draw off the
+   * grid, the draw keeps u_mvp * model. */
+  _stageGteDraw(vp, model, cell) {
+    const gl = this.gl;
+    if (!this.locGteDraw) return;
+    let m = null;
+    if (this.gteDrawMatrix && vp && model) {
+      try {
+        const r = this.gteDrawMatrix(mulMat4(vp, model), !!cell);
+        if (r && r.length === 16) m = r;
+      } catch (_) { m = null; }
+    }
+    if (m) gl.uniformMatrix4fv(this.locGteMvp, false, m);
+    if (!!m !== this._gteDrawOn) {
+      gl.uniform1i(this.locGteDraw, m ? 1 : 0);
+      this._gteDrawOn = !!m;
+    }
+  }
+
+  /* The frame's focus and eye words on, or every GTE draw word off (every
+   * path but renderAssembled, and its end). */
+  _stageGteFrame(on) {
+    const gl = this.gl;
+    if (!this.locGteDraw) return;
+    const w = on ? this.gteCamWords : null;
+    if (this.locGteFocus) gl.uniform4f(this.locGteFocus, w ? w[0] : 0, w ? w[1] : 0, w ? w[2] : 0, w ? 1 : 0);
+    if (this.locGteEye) gl.uniform4f(this.locGteEye, w ? w[4] : 0, w ? w[5] : 0, w ? w[6] : 0, 0);
+    gl.uniform1i(this.locGteDraw, 0);
+    this._gteDrawOn = false;
+  }
+
   setGteSat(params) {
     this.gteSat = (params && params.length === 4)
       ? [+params[0], +params[1], +params[2], +params[3]] : [0, 0, 0, 0];

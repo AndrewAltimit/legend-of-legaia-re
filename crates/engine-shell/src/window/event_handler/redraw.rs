@@ -1039,14 +1039,17 @@ pub(super) fn tick_menu_runtime_session(
     menu.step_field_session(world, pressed_edge)
 }
 
+/// How long presses are dropped after the loading screen ends and after
+/// the New Game rules screen opens: the shared front-end quiet window
+/// (`legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS`).
+pub(in crate::window) const QUIET_INPUT: std::time::Duration = std::time::Duration::from_millis(
+    legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS as u64,
+);
+
 /// The pipelines a frame on `boot_ui` waits for: the 2D tier on the front
 /// end's screens, every pipeline elsewhere. The scene upload's loading frame
 /// (`upload_assets`) counts the same tier, so the bar never
 /// jumps between two totals.
-/// How long presses are dropped after the loading screen ends and after
-/// the New Game rules screen opens.
-pub(in crate::window) const QUIET_INPUT: std::time::Duration = std::time::Duration::from_secs(1);
-
 pub(in crate::window) fn loading_tier(boot_ui: &BootUiState) -> legaia_engine_render::PipelineTier {
     use legaia_engine_render::PipelineTier;
     match boot_ui {

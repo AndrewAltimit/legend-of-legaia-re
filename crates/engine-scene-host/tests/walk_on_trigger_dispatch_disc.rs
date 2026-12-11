@@ -535,8 +535,11 @@ fn a_crossing_under_a_running_helper_is_consumed() {
     seat_at_tile(&mut host.world, 20, 20);
     host.tick().expect("tick");
     assert_eq!(helpers(&host), 0, "nothing runs before the crossing");
+    // The crossing lands on a vsync with no game frame, so P2[15] first runs
+    // on the next game frame behind P1[0]'s pass, which has not seen its
+    // `0x393` yet; the pass of the game frame after spawns P2[16].
     seat_at_tile(&mut host.world, P2_15_TILE.0, P2_15_TILE.1);
-    for _ in 0..3 {
+    for _ in 0..5 {
         host.tick().expect("tick");
     }
     assert!(

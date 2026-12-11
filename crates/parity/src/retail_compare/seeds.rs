@@ -1522,6 +1522,15 @@ pub fn retail_touch_hold(ram: &[u8]) -> u8 {
 /// is engaged. A state saved inside a talk holds the snapped `+0x26`; a run
 /// resumed from it restores nothing unless the save is seated too.
 pub fn retail_talk_facing_save(ram: &[u8]) -> Option<(u16, u16)> {
+    retail_engaged_talk(ram).map(|(flat, _, saved)| (flat, saved))
+}
+
+/// The engaged placement of [`retail_talk_facing_save`] with its record
+/// cursor `+0x9E`: `(flat, cursor, saved heading)`. A merchant's state saved
+/// under its shop holds the talk parked on the op `0x49` that opened it
+/// (`retock`'s Arms Shop keeper, flat `59`, cursor `91`), which resumes past
+/// the op once the shop closes (`FUN_80039B7C` runs from `+0x9E`).
+pub fn retail_engaged_talk(ram: &[u8]) -> Option<(u16, u16, u16)> {
     let player = game_anchors::player_ptr(ram);
     let mut engaged = crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
@@ -1533,6 +1542,7 @@ pub fn retail_talk_facing_save(ram: &[u8]) -> Option<(u16, u16)> {
     }
     Some((
         game_anchors::u16_at(ram, n + 0x50),
+        game_anchors::u16_at(ram, n + 0x9E),
         game_anchors::u16_at(ram, n + 0x5A),
     ))
 }

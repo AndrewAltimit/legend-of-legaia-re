@@ -974,8 +974,8 @@ A merchant's record reaches the op through a **talk**, so the context that
 parks on it is the inline dialogue runner
 (`World::step_inline_dialogue`), not the field script. The runner holds the
 conversation on the op for as long as the shop is armed and takes the Done
-edge on the frame after the screen closes, which is what clears the arm
-(`op49_clear`). A talk that ended at the op instead would leave the arm
+edge once the field has lifted out of black behind the closed screen, which
+is what clears the arm (`op49_clear`). A talk that ended at the op instead would leave the arm
 standing with nothing to resume it, and the next talk to reach a shop op
 would spend that stale Done edge and open no shop.
 
@@ -988,6 +988,19 @@ closes. The session's per-tick step retires it instead
 on every tick but the opening one); without it the merchant's line stayed
 drawn over the whole shop. A `0x24` continuation's box is taken down by the
 op's installer ([script-vm.md](script-vm.md#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c)).
+
+The Done edge is the pause-menu session's last phase, not the close.
+`FUN_801ED308` (handler `0x30`, the session that carries a shop or the prize
+counter) runs the lift as its ramp and only then lowers the completion gate
+`+0x3E` of the scene block `*0x801C6EA4` (`sh zero,0x3e` at `0x801ED52C`);
+`FUN_801F159C` stores the Done sentinel `1` on that gate
+(`0x801F1678..0x801F16AC`), and the op's Done arm (`0x801E08D8`) takes it the
+same frame. Write-watched from `shop_arms_root_retock_retail` with Circle at
+vsync `40`, the gate drops and the sentinel lands at vsync `150`, the frame
+the lift ends, and the keeper turns into his closing line ("Thank you! Come
+again!", record cursor `91` to `120`) on the next drawn frame. The port holds
+the op Armed while the lift runs (`World::menu_return_lift_running`), for the
+gold shop and the prize counter alike.
 
 The casino prize counter (sub-7) parks the same way. Retail's op `0x49`
 does not look at the sub-op while the park word is up: `FUN_801DE840`

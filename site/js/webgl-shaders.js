@@ -302,6 +302,22 @@ precision highp int;
 
 uniform mat4 u_mvp;
 uniform mat4 u_model;   /* per-draw model matrix (identity for single-mesh mode) */
+/* PSX mode under a retail camera (engine-render's active_gte_camera): the
+ * draw's clip matrix rebuilt with the whole registers retail loads for it
+ * (play_gte_draw_matrix, the shared GteDrawCamera::whole_register_matrix),
+ * in place of u_mvp * model when u_gte_draw is 1. u_gte_focus / u_gte_eye
+ * are the frame's focus and eye words (play_render_gte_camera), w = 1 while
+ * the frame draws through them; zero, every corner keeps the f32 floors. */
+uniform int u_gte_draw;
+uniform mat4 u_gte_mvp;
+/* An instanced run under the GTE draw camera (u_gte_draw 2): each instance's
+ * whole-register matrix rides u_gte_inst at row gl_InstanceID, texels 0..3
+ * its columns and texel 4's x 1 when the instance has registers (0: it keeps
+ * u_mvp * model, a placement off the grid). The run draws as one call, as it
+ * does off the camera. */
+uniform highp sampler2D u_gte_inst;
+uniform vec4 u_gte_focus;
+uniform vec4 u_gte_eye;
 /* An instanced run of one mesh's placements (renderAssembled's opaque pass):
  * each instance's affine model rides a_inst_m0..3 (the matrix's columns, xyz)
  * and its depth-cue word their w lanes, in place of u_model and u_cue. 0 (the
@@ -435,12 +451,43 @@ int gteQuotient(int h, int sz) {
  * gte_eye_point: MulMatrix floors each matrix entry to q3.12, MVMVA the
  * translation, RTPS the sum. A ground cell's emitter loads the eye words and
  * hands over corners relative to the focus, so only its sum is floored. */
+/* (r . v) >> 12 over q3.12 entries, the shift flooring the exact sum, whose
+ * terms fit 32 bits and whose sum may not: engine-render's gte_mvmva. */
+int gteMvmva(ivec3 r, ivec3 v) {
+  ivec3 p = r * v;
+  ivec3 hi = p >> 12;
+  ivec3 lo = p & ivec3(4095);
+  return hi.x + hi.y + hi.z + ((lo.x + lo.y + lo.z) >> 12);
+}
+
+/* Whether an eye-space row holds a whole register pair and the corner is a
+ * whole vertex: engine-render's gte_whole_registers. */
+bool gteWholeRegisters(vec4 row, vec3 v) {
+  if (u_gte_focus.w < 0.5) return false;
+  vec4 q = vec4(row.xyz * 4096.0, row.w);
+  return all(lessThan(abs(q - round(q)), vec4(0.03))) && all(lessThan(abs(v - round(v)), vec3(0.002)));
+}
+
 vec3 gteEyePoint(mat4 m, vec3 v, bool ground) {
   float s = u_gte_sat.x / u_gte_sat.y;
   vec4 rw = vec4(m[0].w, m[1].w, m[2].w, m[3].w);
   vec4 rx = vec4(m[0].x, m[1].x, m[2].x, m[3].x) * (160.0 * s);
   vec4 ry = (rw * GTE_OFY_BIAS - vec4(m[0].y, m[1].y, m[2].y, m[3].y)) * (120.0 * s);
   vec4 rz = rw * u_gte_sat.x;
+  /* Whole registers (u_gte_mvp): the product in integers, and a ground cell
+   * under the frame's focus and eye words - engine-render's gte_eye_point. */
+  if (gteWholeRegisters(rx, v) && gteWholeRegisters(ry, v) && gteWholeRegisters(rz, v)) {
+    ivec3 c = ivec3(round(v));
+    ivec3 tr = ivec3(round(vec3(rx.w, ry.w, rz.w)));
+    if (ground) {
+      c -= ivec3(u_gte_focus.xyz);
+      tr = ivec3(u_gte_eye.xyz);
+    }
+    return vec3(tr + ivec3(
+      gteMvmva(ivec3(round(rx.xyz * 4096.0)), c),
+      gteMvmva(ivec3(round(ry.xyz * 4096.0)), c),
+      gteMvmva(ivec3(round(rz.xyz * 4096.0)), c)));
+  }
   if (ground) {
     vec4 g = vec4(v, 1.0);
     return floor(vec3(dot(rx, g), dot(ry, g), dot(rz, g)) + GTE_FLOAT_SLACK);
@@ -929,6 +976,54 @@ flat out vec4 v_corner_y;
 flat out int v_prim_n;
 /* 1 when the vertex stage already ran the depth cue on the corner colour. */
 flat out int v_cued;
+/* The overworld's winding verdict on the unbent corners
+ * (overworldUnbentWinding): 1 skips the fragment stage's own test. */
+flat out int v_wound;
+/* The fragment stage's NCLIP word (see there), read here for the overworld's
+ * unbent winding. */
+uniform int u_nclip_cull;
+
+/* One corner where the GTE put it, before the overworld bend, as clip xy / w
+ * (snapped in PSX mode); z < 0 for one with no screen position. engine-render's
+ * unbent_corner_ndc. */
+vec3 unbentCornerNdc(mat4 m, vec3 c) {
+  vec4 clip = m * vec4(c, 1.0);
+  if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) clip = gteSaturateClip(clip, gteEyePoint(m, c, false));
+  if (clip.w <= 0.0) return vec3(0.0, 0.0, -1.0);
+  if (u_psx.z >= 0.5) clip = psxSnapClip(clip, 320.0, 240.0);
+  return vec3(clip.xy / clip.w, 1.0);
+}
+
+/* frontFacing() of the triangle a b c as a signed area (> 0 front). */
+float ndcTurn(vec2 a, vec2 b, vec2 c) {
+  return (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+}
+
+/* engine-render's overworld_unbent_winding: the kingdom overworld's leaves
+ * (PROT 0901) test NCLIP on the unbent corners and bend SY after it, so under
+ * the NCLIP pass and an overworld bend the record's corners are judged here -
+ * 0 leaves it to the fragment's frontFacing(), 1 keeps the primitive (both of
+ * a quad's halves), 2 rejects it. An edge-on half stays the fragment's. */
+int overworldUnbentWinding(mat4 m, bool ground) {
+  if (u_nclip_cull < 2 || ground || a_prim_c0.w < 2.5 || u_curve <= 0.0
+      || u_curve == 1.0 + 1.0 / 4096.0) return 0;
+  vec3 a = unbentCornerNdc(m, a_prim_c0.xyz);
+  vec3 b = unbentCornerNdc(m, a_prim_c1);
+  vec3 c = unbentCornerNdc(m, a_prim_c2);
+  vec3 d = a_prim_c0.w > 3.5 ? unbentCornerNdc(m, a_prim_c3) : c;
+  if (min(min(a.z, b.z), min(c.z, d.z)) < 0.0) return 0;
+  /* The pass drops the front-facing copy (retail's back face). */
+  float t0 = ndcTurn(a.xy, b.xy, c.xy);
+  bool keep = t0 < 0.0;
+  bool edge = t0 == 0.0;
+  if (a_prim_c0.w > 3.5) {
+    float t1 = ndcTurn(b.xy, d.xy, c.xy);
+    keep = keep || t1 < 0.0;
+    edge = edge || t1 == 0.0;
+  }
+  if (keep) return 1;
+  return edge ? 0 : 2;
+}
 
 /* One corner on the snapped stage; z < 0 for one with no screen position. */
 vec3 cornerStage(mat4 m, vec3 c, bool ground) {
@@ -943,6 +1038,30 @@ vec3 cornerStage(mat4 m, vec3 c, bool ground) {
   if (clip.w <= 0.0) return vec3(0.0, 0.0, -1.0);
   vec4 s = psxSnapClip(clip, 320.0, 240.0);
   return vec3(floor((s.x / s.w * 0.5 + 0.5) * 320.0 + 0.5), floor((0.5 - s.y / s.w * 0.5) * 240.0 + 0.5), 1.0);
+}
+
+/* engine-render's overworld_ground_dropped (legaia_engine_field::
+ * overworld_ground_link): the overworld ground emitter FUN_801F89B8 drops a
+ * cell whose (x + 1, z) corner sits nearer than SZ 0x40, and one whose halves
+ * both face away on the bent corners (NCLIP over (x+1,z), (x+1,z+1), (x,z+1)
+ * above zero and over (x+1,z), (x,z), (x,z+1) below it, y-down stage
+ * pixels). Overworld frames only (u_curve > 0). */
+bool overworldGroundDropped(mat4 m, vec4 fa, vec4 fb) {
+  if (u_curve <= 0.0 || fa == vec4(0.0)) return false;
+  vec2 lo = min(fa.xy, fa.zw), hi = max(fa.xy, fa.zw);
+  vec3 c1 = vec3(hi.x, fb.y - GROUND_SINK, lo.y);
+  float sz = (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0)
+    ? gteEyePoint(m, c1, true).z
+    : (m * vec4(hi.x, fb.y, lo.y, 1.0)).w * u_curve;
+  if (clamp(floor(sz), 0.0, 65535.0) < 64.0) return true;
+  vec3 p0 = cornerStage(m, vec3(lo.x, fb.x - GROUND_SINK, lo.y), true);
+  vec3 p1 = cornerStage(m, c1, true);
+  vec3 p2 = cornerStage(m, vec3(lo.x, fb.z - GROUND_SINK, hi.y), true);
+  vec3 p3 = cornerStage(m, vec3(hi.x, fb.w - GROUND_SINK, hi.y), true);
+  if (min(min(p0.z, p1.z), min(p2.z, p3.z)) < 0.0) return false;
+  float first = (p3.x - p1.x) * (p2.y - p1.y) - (p2.x - p1.x) * (p3.y - p1.y);
+  float second = (p0.x - p1.x) * (p2.y - p1.y) - (p2.x - p1.x) * (p0.y - p1.y);
+  return first > 0.0 && second < 0.0;
 }
 
 /* engine-render's prim_corner_stage: the record's corners, or a ground cell's
@@ -986,11 +1105,27 @@ void main() {
   mat4 model = inst
     ? mat4(vec4(a_inst_m0.xyz, 0.0), vec4(a_inst_m1.xyz, 0.0), vec4(a_inst_m2.xyz, 0.0), vec4(a_inst_m3.xyz, 1.0))
     : u_model;
+  /* The draw's clip matrix: its whole registers under a GTE camera
+   * (u_gte_draw), the f32 product otherwise - engine-render's staged mvp. */
+  mat4 drawMvp = u_gte_draw == 1 ? u_gte_mvp : u_mvp * model;
+  bool gteDraw = u_gte_draw == 1;
+  /* Nested, not one && chain: a compiler may evaluate the chain's operands
+   * eagerly, and a draw that is not an instanced run under the GTE camera
+   * fetches nothing from u_gte_inst. */
+  if (inst && u_gte_draw == 2) {
+    if (texelFetch(u_gte_inst, ivec2(4, gl_InstanceID), 0).x > 0.5) {
+      drawMvp = mat4(texelFetch(u_gte_inst, ivec2(0, gl_InstanceID), 0),
+                     texelFetch(u_gte_inst, ivec2(1, gl_InstanceID), 0),
+                     texelFetch(u_gte_inst, ivec2(2, gl_InstanceID), 0),
+                     texelFetch(u_gte_inst, ivec2(3, gl_InstanceID), 0));
+      gteDraw = true;
+    }
+  }
   v_cue = inst ? vec4(a_inst_m0.w, a_inst_m1.w, a_inst_m2.w, a_inst_m3.w) : u_cue;
   vec4 world_pos = model * vec4(a_position, 1.0);
   v_world = world_pos.xyz;
   v_cba_tsb = a_cba_tsb;
-  vec4 flat_rgba = vec4(overworldGroundCue(a_flat_rgba.rgb, u_mvp * model,
+  vec4 flat_rgba = vec4(overworldGroundCue(a_flat_rgba.rgb, drawMvp,
                                         a_ground_ref_xz, a_ground_ref_y),
                      a_flat_rgba.a);
   /* Distance haze (u_fog_enable): retail's IR0 = (SZ - 0x5000) >> 3,
@@ -1006,9 +1141,9 @@ void main() {
   } else {
     v_fog_t = 0.0;
   }
-  gl_Position = overworldFlatDepth(overworldCurve(u_mvp * world_pos), u_mvp * model,
+  gl_Position = overworldFlatDepth(overworldCurve(gteDraw ? drawMvp * vec4(a_position, 1.0) : u_mvp * world_pos), drawMvp,
                                    a_ground_ref_xz, a_ground_ref_y);
-  gl_Position = fieldSortedCellDepth(gl_Position, u_mvp * model,
+  gl_Position = fieldSortedCellDepth(gl_Position, drawMvp,
                                      a_ground_ref_xz, a_ground_ref_y);
   /* After the overworld bend, as native snaps after its curve: retail bends
    * SY before the packet is written. Identity while u_psx.z is 0. */
@@ -1022,7 +1157,7 @@ void main() {
    * rest. */
   v_cued = 0;
   if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
-    mat4 m = u_mvp * model;
+    mat4 m = drawMvp;
     float z = (m * vec4(a_position, 1.0)).w;
     if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) z = gteEyePoint(m, a_position, false).z / u_gte_sat.x;
     /* A corner behind the eye reads depth zero: a draw's one IR0, staged as a
@@ -1042,14 +1177,14 @@ void main() {
   bool seatedCorner = false;
   bool groundCell = a_ground_ref_xz.xyz != vec3(0.0);
   v_prim_n = 0;
-  if (u_psx.z >= 1.5) primCornerStage(u_mvp * model, groundCell);
+  if (u_psx.z >= 1.5) primCornerStage(drawMvp, groundCell);
   if (u_psx.z >= 0.5) {
-    if (gl_Position.w > 0.0 || primReachesFront(u_mvp * model)) {
+    if (gl_Position.w > 0.0 || primReachesFront(drawMvp)) {
       seatedCorner = gl_Position.w <= 0.0 && u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0;
       if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) {
         /* The GTE's point of the unbent vertex, then the bend's whole rows. */
         vec3 p = vec3(a_position.x, a_position.y - (groundCell ? GROUND_SINK : 0.0), a_position.z);
-        vec3 e = gteEyePoint(u_mvp * model, p, groundCell);
+        vec3 e = gteEyePoint(drawMvp, p, groundCell);
         gl_Position = gteSaturateClip(gl_Position, e);
         gl_Position.y -= overworldCurveRows(e.z * (u_curve > 0.0 ? u_curve : 1.0) / u_gte_sat.x)
           * (2.0 / 240.0) * gl_Position.w;
@@ -1069,7 +1204,10 @@ void main() {
   }
   /* A rejected primitive parks every corner on one point outside the clip
    * volume: no area, nothing rasterised. */
-  if (primNearRejected(u_mvp * model, u_psx.z < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (primNearRejected(drawMvp, u_psx.z < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  v_wound = overworldUnbentWinding(drawMvp, groundCell);
+  if (v_wound == 2 || (groundCell && overworldGroundDropped(drawMvp, a_ground_ref_xz, a_ground_ref_y)))
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   /* Upside down for a flipped scene pass (u_flip_y), after every rule that
    * places the corner on the screen. */
   if (u_flip_y != 0) gl_Position.y = -gl_Position.y;
@@ -1081,25 +1219,25 @@ void main() {
   /* The log-depth write's w (LOG_DEPTH_GLSL): the flat bucket's
    * representative w on a continent cell, the vertex's own clip w elsewhere.
    * Perspective interpolation of w is exact. */
-  float flatW = overworldFlatW(u_mvp * model, a_ground_ref_xz, a_ground_ref_y);
-  if (flatW <= 0.0) flatW = fieldSortedCellW(u_mvp * model, a_ground_ref_xz, a_ground_ref_y);
+  float flatW = overworldFlatW(drawMvp, a_ground_ref_xz, a_ground_ref_y);
+  if (flatW <= 0.0) flatW = fieldSortedCellW(drawMvp, a_ground_ref_xz, a_ground_ref_y);
   /* A ground cell carries its own bucket (above, or the far bucket). */
-  if (flatW <= 0.0 && a_ground_ref_xz == vec4(0.0)) flatW = primMeanW(u_mvp * model, gl_Position.w);
+  if (flatW <= 0.0 && a_ground_ref_xz == vec4(0.0)) flatW = primMeanW(drawMvp, gl_Position.w);
   v_depth_w = flatW > 0.0 ? flatW : gl_Position.w;
   if (seatedCorner && flatW <= 0.0) v_depth_w = 1.0;
   /* Off retail's vantage a bucketed cell is depth-tested as the level floor a
    * few units beyond it (fieldDroppedFloorScale); a plane is affine in 1/w on
    * screen, so the per-corner depth interpolates it exactly. */
-  float dropS = fieldDroppedFloorScale(u_mvp * model, a_ground_ref_xz, a_ground_ref_y, a_position.y);
+  float dropS = fieldDroppedFloorScale(drawMvp, a_ground_ref_xz, a_ground_ref_y, a_position.y);
   if (dropS > 0.0 && gl_Position.w > 0.0) {
-    vec2 dab = depthAffine(u_mvp * model);
+    vec2 dab = depthAffine(drawMvp);
     v_depth_w = gl_Position.w * dropS;
     gl_Position.z = (dab.x + dab.y / v_depth_w) * gl_Position.w;
   }
-  float liftOriginW = (u_mvp * model)[3].w;
+  float liftOriginW = (drawMvp)[3].w;
   float liftE = liftOriginW > 0.0 ? u_depth_lift / liftOriginW : 0.0;
   if (liftE > 0.0 && liftE < 0.5 && gl_Position.w > 0.0) {
-    vec2 lab = depthAffine(u_mvp * model);
+    vec2 lab = depthAffine(drawMvp);
     float nearW = gl_Position.w * (1.0 - liftE);
     gl_Position.z += lab.y * (1.0 / nearW - 1.0 / gl_Position.w) * gl_Position.w;
     v_depth_w *= 1.0 - liftE;
@@ -1284,6 +1422,7 @@ centroid in vec4 v_prim_bary_pw;
 flat in uvec2 v_cba_tsb;
 flat in vec4 v_cue;
 flat in vec4 v_corner_x;
+flat in int v_wound;
 flat in vec4 v_corner_y;
 flat in int v_prim_n;
 flat in int v_cued;
@@ -2042,7 +2181,7 @@ void main() {
   /* Retail NCLIP: on this page's assembled chain the camera-facing (retail
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */
-  if (u_nclip_cull >= 2 && frontFacing() && !quadFolded()) discard;
+  if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so
    * both prim families fade; identity while u_occl_focus.w is zero; actor

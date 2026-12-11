@@ -791,6 +791,36 @@ impl World {
                 .any(|tl| tl.holds_player())
     }
 
+    /// [`Self::script_context_engages_player`] as the system SM reads the
+    /// engaged bit `+0x10 & 0x80000` before it opens a new pass
+    /// (`0x801DA794..0x801DA7AC`): the modal timeline counts only once it
+    /// has taken a slice, as a helper does. The bit is the runner's raise
+    /// (`0x80039DB8..0x80039DD4`), and a walk-on record the tile dispatch
+    /// spawned has raised nothing before its first frame runs, so the
+    /// system node's pass on that frame still opens. `town0e`'s system
+    /// script (`P1[0]`) turns the Village Elder (`CC 1E 85 00 00 F8`,
+    /// `0x80037EF8..0x80037F04`) onto the player every pass; filmed
+    /// (`town0e_p2_6`), its last pass is the frame `P2[6]` first runs, and
+    /// the Elder faces the tile the beat stood the player on.
+    ///
+    /// REF: FUN_801DA51C (`0x801DA794`), FUN_80039B7C (`0x80039DB8`)
+    pub fn engaged_bit_holds_system_pass(&self) -> bool {
+        self.expansion.cutscene.locks_player()
+            || self.scene_transition_hold.is_some()
+            || self.pending_named_scene_transition.is_some()
+            || self.pending_scene_transition.is_some()
+            || self
+                .cutscene
+                .timeline
+                .as_ref()
+                .is_some_and(|t| t.holds_player())
+            || self
+                .field_vm
+                .helper_contexts
+                .iter()
+                .any(|tl| tl.holds_player())
+    }
+
     /// `true` while a script context that has taken a slice holds the player
     /// and so owns the frame's camera: the engaged bit `+0x10 & 0x80000` as
     /// the field tick reads it ahead of the pad controller, plus a talk's
@@ -1138,6 +1168,24 @@ impl World {
         if self.run_entry_script_install_slice() {
             return false;
         }
+        // A walk-on record the tile dispatch installed behind the last
+        // frame's player tick, on a vsync with no game frame, takes its
+        // first slice on this frame's walk, behind the system node, whose
+        // pass opens under the engaged bit still down
+        // ([`Self::engaged_bit_holds_system_pass`]). Only the tile
+        // dispatch's spawn sits there
+        // ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::tile_dispatch_spawn`]):
+        // a record the retail-compare resume installs is one retail has been
+        // running, and an extra pass ahead of it re-ran `urudre1`'s
+        // region-selector arm at the seat (window `(-8, -6, 8, 9)` and
+        // `0x19F` where retail holds `(-10, -6, 8, 14)`).
+        if self.cutscene.timeline.as_ref().is_some_and(|t| {
+            t.tile_dispatch_spawn && !t.is_done() && !t.stepped && !t.held_from_install
+        }) && !self.engaged_bit_holds_system_pass()
+        {
+            self.step_field_frame_slice();
+            return true;
+        }
         if !self.field_vm.system_install_pass
             || !(self.cutscene_timeline_active() || !self.field_vm.helper_contexts.is_empty())
         {
@@ -1449,10 +1497,11 @@ impl World {
         // A call the pager's rest returns on reads no press.
         let confirm = confirm && !self.dialog.pager_rest_blocks;
         let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+        // The pager is a list-0 actor: its call is the game frame's
+        // (`pager_call_on_game_frame`).
+        crate::world::narration::pager_call_on_game_frame(&self.toggles, &self.clock, &mut panel);
         if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
             panel.tick_at_auto(self.clock.frame_step, &mut auto);
-        } else if self.clock.frame_credited && self.toggles.pager_rest_cadence {
-            panel.pass_rested_vsync(self.clock.frame_step);
         }
         // A press on the call that stored the wait was the typing arm's.
         let entered = panel.take_wait_entered() && frame_pad;
@@ -1542,14 +1591,15 @@ impl World {
         // A call the pager's rest returns on reads no press.
         let confirm = confirm && !self.dialog.pager_rest_blocks;
         let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+        // The pager is a list-0 actor: its call is the game frame's
+        // (`pager_call_on_game_frame`).
+        crate::world::narration::pager_call_on_game_frame(&self.toggles, &self.clock, panel);
         if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
             panel.tick_at_auto_drawn(
                 self.clock.frame_step,
                 &mut self.dialog.auto_press,
                 &mut self.dialog.cursor_sprites,
             );
-        } else if self.clock.frame_credited && self.toggles.pager_rest_cadence {
-            panel.pass_rested_vsync(self.clock.frame_step);
         }
         // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
         // confirm the player did not make.
@@ -2224,3 +2274,25 @@ fn loop_waits_on_player(bytecode: &[u8], from: usize, to: usize) -> bool {
 
 #[cfg(test)]
 mod tests;
+
+/// Seat a box's pager call on the game frame, under
+/// [`WorldToggles::pager_frame_phase`](super::WorldToggles::pager_frame_phase):
+/// the call runs on the vsync a game frame opens and on no other.
+///
+/// `FUN_801D84D0` is a list-0 actor tick, so retail's pager calls are its
+/// game frames. The panel otherwise keeps its own count of vsyncs since its
+/// last call, which leaves the frame grid wherever the step changes inside
+/// a box or the pager's rest holds the count: `teien` `P2[1]`'s second box
+/// reads `0x19` on vsync `230`, between the frames that open on `228` and
+/// `231`, against retail's `228`, and its page lands a frame late.
+///
+/// REF: FUN_801D84D0
+pub(crate) fn pager_call_on_game_frame(
+    toggles: &super::WorldToggles,
+    clock: &legaia_engine_vm::frame_clock::FrameClock,
+    panel: &mut legaia_engine_dialog::dialog::OwnedDialogPanel,
+) {
+    if toggles.pager_frame_phase && clock.game_tick_live {
+        panel.seat_pager_phase(u8::from(!clock.game_tick_fired));
+    }
+}

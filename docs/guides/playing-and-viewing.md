@@ -198,8 +198,8 @@ start shows it ready, with *Play* focused, so `Enter` starts the game.
 The launcher and the game window each reopen where they last closed
 (`window-placement.toml` beside `launcher.toml`), as Explorer does, unless
 that spot is no longer on a connected monitor; then the desktop places them.
-A fullscreen game keeps the spot it had before it went fullscreen, and a
-desktop that does not report window positions (Wayland) leaves placement to
+A fullscreen game keeps the spot it had before it went fullscreen and
+reopens fullscreen on that spot's monitor, and a desktop that does not report window positions (Wayland) leaves placement to
 the desktop.
 
 The game window also comes back at the size it was dragged to (`game_size` in
@@ -434,11 +434,13 @@ before the game has started. `Right` or `Tab` moves into it; `Enter` or a click
 on a row waits for the key that button goes on. A key another button was on
 swaps with it, so no button is left without one. The keys are written straight
 to `legaia-input.toml`, the same file the in-game *Key Config* screen and
-`config set --binding` edit. Keys the game window keeps for its own shortcuts
-(the function keys, `R`, `T`, `I`, ...) are refused with the list of those that
-work: an arrow key, `Z` `X` `C` `V` `A` `S` `D` `Q` `W` `E`, `1`, `2`, `Enter`,
-`Space` and right `Shift`. *All keys and buttons back to default* at the bottom
-of the table restores the first-start layout of both.
+`config set --binding` edit. Every letter, digit, arrow, punctuation and
+keypad key can carry a button, and either `Shift`; the keys the game window
+keeps for its own shortcuts are refused, with a line naming them: `I`, `R`,
+`T`, `Y`, the function keys, `Tab`, `Backspace`, `Ctrl`, `Alt`, the
+`Home` / `End` / `Insert` / `Page Up` / `Page Down` block, `/`, `\` and `` ` ``.
+*All keys and buttons back to default* at the bottom of the table restores the
+first-start layout of both.
 
 Each row shows its keys and, after the bar, its controller button, in the
 labels printed on the controller pressed last (*A* / *B* on an Xbox-style pad,
@@ -980,18 +982,20 @@ No enhancements switch and a **Reset to defaults** button for the panel's
 settings.
 
 A handful of keys are development hand-triggers rather than player controls:
-`N` opens the name-entry screen for the lead character, and `F5`, `F`, `G`,
-`H` and `J` spawn a debug effect, effect model, summon, battle move effect or
-field effect at an actor so those render paths can be exercised without the
-script that normally fires them.
+`Ctrl+N` opens the name-entry screen for the lead character, and `F5`,
+`Ctrl+F`, `Ctrl+G`, `Ctrl+H` and `Ctrl+J` spawn a debug effect, effect model,
+summon, battle move effect or field effect at an actor so those render paths
+can be exercised without the script that normally fires them.
 
-No window toggle sits on a key the pad table can bind, and that is not
+No window key sits on a key the pad table can bind, and that is not
 cosmetic: a window key arm runs **before** the pad lookup, so one parked on a
-bindable key deletes that button from the keyboard entirely. The bindable
-vocabulary is the table above plus `C`, `V`, `D` and `E`. Every window toggle
-is an F-key or `Home` / `End` / `Insert`, which the pad lookup never resolves, or a letter outside
-that vocabulary (`I`, `R`, `T`, `Y`, the dev triggers, and the minigame entries below), so no
-rebinding can collide with one. With an expansion pack that has cards, `\` opens its card menu; `` ` `` opens the
+bindable key deletes that button from the keyboard entirely. The window's
+keys are the function keys, the `Home` / `End` / `Insert` / `Page Up` /
+`Page Down` block, `Tab`, `Backspace`, `/`, `\`, `` ` `` and four letters for
+the toggles above (`I`, `R`, `T`, `Y`); the development triggers and the
+minigame entries below are `Ctrl` chords, so their letters stay free. Every
+other key can carry a pad button, and no rebinding can collide with a window
+key. With an expansion pack that has cards, `\` opens its card menu; `` ` `` opens the
 game-mode picker over the field, the pack's modes or the built-in practice set without a pack (a line under its list says what the focused
 mode is played as); `Tab` opens the [multiplayer screen](#playing-online).
 
@@ -1097,12 +1101,12 @@ bit that crosses the Ra-Seru chip out of the command ring
 ([`minigame-muscle-dome.md`](../subsystems/minigame-muscle-dome.md)).
 
 ```bash
-# `M` opens the dome from any field scene; the round is an ordinary battle,
+# `Ctrl+M` opens the dome from any field scene; the round is an ordinary battle,
 # and its command ring has the Ra-Seru chip crossed out because flag 0x538
 # seeded the word to 0x321 (Item is crossed out on every unlocked course).
 # Cross skips the announcer cards; the last one opens the ring.
 ./legaia-engine play-window --disc "$DISC" --scene town01 --seed-party \
-    --set-flag 0x538 --key-script "60:M" \
+    --set-flag 0x538 --key-script "60:Ctrl+M" \
     --pad-script "300:Cross,400:Cross,500:Cross,600:Cross,1000:Cross" \
     --screenshot /tmp/dome-ban.png --screenshot-tick 1060
 ```
@@ -1204,9 +1208,10 @@ Every ported minigame is a **mode suspend** on the running world, not a
 separate program: the field scene stays loaded underneath and comes back when
 you leave, so you start one from wherever you happen to be standing.
 
-In `play-window` each is one key, and the same key leaves again: `L` fishing,
-`K` dance, `U` the how-to dance (the Disco King tutorial), `O` the casino slot
-machine, `B` Baka Fighter, `M` Muscle Dome. While fishing, `P` opens the
+In `play-window` each is one `Ctrl` chord, and the same chord leaves again:
+`Ctrl+L` fishing, `Ctrl+K` dance, `Ctrl+U` the how-to dance (the Disco King
+tutorial), `Ctrl+O` the casino slot machine, `Ctrl+B` Baka Fighter, `Ctrl+M`
+Muscle Dome. While fishing, `Ctrl+P` opens the
 point-exchange prize list (Up / Down move, Left / Right switch venue, Enter
 buys one). Each
 loads that minigame's overlay off the disc and installs a session, so the rules,
@@ -1219,7 +1224,7 @@ in the strip under the canvas on the browser play page, fullscreen included.
 
 On the browser play page fishing starts where the game starts it: a fishing
 spot's own script hands over through the field VM's minigame warp, as on the
-console; the Battle tools panel's Minigame list warps straight in, as the window's `L` key does. Cross or Square casts, holding Cross reels and holding Square reels
+console; the Battle tools panel's Minigame list warps straight in, as the window's `Ctrl+L` does. Cross or Square casts, holding Cross reels and holding Square reels
 harder, and Circle or L2 goes back to the shore - the same pad the field controller reads, because the driver is
 the shared per-frame fishing tick rather than a per-host input handler. Points
 bank into the world's persistent pool, so they survive leaving and re-entering,

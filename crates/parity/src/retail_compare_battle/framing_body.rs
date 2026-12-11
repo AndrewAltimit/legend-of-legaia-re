@@ -88,19 +88,57 @@ pub(super) fn body_pair_on_ring_slot_facing(
         game_anchors::u32_at(ram, at) as i32 as i16,
         game_anchors::u32_at(ram, at + 4) as i32 as i16,
     ];
-    let loops = slot_loops(ram, actor, k);
-    body_trio_on_facing(ram, actor, entry, cursor, live, facing, loops).map(|(pair, _)| pair)
+    let end = slot_end(ram, actor, k);
+    body_trio_on_facing(ram, actor, entry, cursor, live, facing, end).map(|(pair, _)| pair)
+}
+
+/// What the decode of ring slot `k` blends its last frame toward
+/// (`0x80049A98..0x80049BD0`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SlotEnd {
+    /// The decode holds the last frame (`move a1,t0` at `0x80049BCC`): no
+    /// clip is staged (`+0x1DA >= 0x10`) or the actor's live HP `+0x14C` is
+    /// `0`, read off the RAM.
+    Holds,
+    /// The clip ran out into itself ([`slot_loops`]): the blend runs toward
+    /// its own first frame.
+    Loops,
+    /// The staged clip is not known from the rings.
+    Unknown,
+}
+
+/// [`SlotEnd`] for ring slot `k` of actor `actor`.
+pub(super) fn slot_end(ram: &[u8], actor: u32, k: u32) -> SlotEnd {
+    if game_anchors::u8_at(ram, actor + 0x1DA) >= 0x10
+        || game_anchors::u16_at(ram, actor + 0x14C) == 0
+    {
+        SlotEnd::Holds
+    } else if slot_loops(ram, actor, k) {
+        SlotEnd::Loops
+    } else {
+        SlotEnd::Unknown
+    }
 }
 
 /// Whether the clip on ring slot `k` ran out into itself: the pass after it
 /// (slot `k - 1`) plays the same record from an earlier cursor, an idle's
-/// loop. The decode on the stream's last frame blends toward the first frame
-/// of the clip the staged byte `+0x1DA` names (`0x80049A98..0x80049B9C`),
-/// and that clip is the one the next pass committed.
+/// loop, and the decode had a clip to blend toward ([`SlotEnd::Holds`] is
+/// not one). The decode on the stream's last frame blends toward the first
+/// frame of the clip the staged byte `+0x1DA` names (`0x80049A98..0x80049B9C`),
+/// and that clip is the one the next pass committed. A dead actor's clip
+/// that ends parks its cursor on the last whole frame, an earlier cursor
+/// than the blended one before it, and is no loop
+/// (`minigame_muscle_dome_retail_tornado_flame`: Red Piura, HP `0`, ring
+/// `448, 456`).
 pub(super) fn slot_loops(ram: &[u8], actor: u32, k: u32) -> bool {
     let Some(newer) = k.checked_sub(1) else {
         return false;
     };
+    if game_anchors::u8_at(ram, actor + 0x1DA) >= 0x10
+        || game_anchors::u16_at(ram, actor + 0x14C) == 0
+    {
+        return false;
+    }
     let record = |s: u32| game_anchors::u32_at(ram, actor + super::ram_read::RING_RECORD + s * 4);
     let cursor = |s: u32| game_anchors::u16_at(ram, actor + RING_CURSOR + s * 2);
     record(newer) == record(k) && cursor(newer) < cursor(k)
@@ -176,7 +214,8 @@ fn body_pair_on_facing(
     live: [i16; 2],
     facing: Option<i32>,
 ) -> Option<[i16; 2]> {
-    body_trio_on_facing(ram, actor, entry, cursor, live, facing, false).map(|(pair, _)| pair)
+    body_trio_on_facing(ram, actor, entry, cursor, live, facing, SlotEnd::Unknown)
+        .map(|(pair, _)| pair)
 }
 
 /// The display trio `+0x3C / +0x3E / +0x40` the pass `k` passes behind the
@@ -192,8 +231,8 @@ pub(super) fn body_trio_on_ring_slot(ram: &[u8], actor: u32, k: u32) -> Option<[
         game_anchors::u32_at(ram, at) as i32 as i16,
         game_anchors::u32_at(ram, at + 4) as i32 as i16,
     ];
-    let loops = slot_loops(ram, actor, k);
-    let (pair, cy) = body_trio_on_facing(ram, actor, entry, cursor, live, None, loops)?;
+    let end = slot_end(ram, actor, k);
+    let (pair, cy) = body_trio_on_facing(ram, actor, entry, cursor, live, None, end)?;
     let live_y = game_anchors::i16_at(ram, actor + 0x36);
     Some([pair[0], live_y.wrapping_add(cy), pair[1]])
 }
@@ -207,7 +246,7 @@ fn body_trio_on_facing(
     cursor: u16,
     live: [i16; 2],
     facing: Option<i32>,
-    loops: bool,
+    end: SlotEnd,
 ) -> Option<([i16; 2], i16)> {
     let node = game_anchors::u32_at(ram, actor + 0x22C);
     if !in_ram(node) || !in_ram(entry) {
@@ -228,7 +267,12 @@ fn body_trio_on_facing(
     // start on its last frame while the loop counter `+0x21B` runs, else the
     // next frame; the stream's last frame blends toward the queued clip's
     // first frame, which only a ring slot whose clip came round again names
-    // ([`slot_loops`]).
+    // ([`slot_loops`]), or holds it ([`SlotEnd::Holds`]). That target is
+    // frame `0` of the queued clip's stream whatever window the clip loops on
+    // (`addiu a1,a0,0x2` at `0x80049BA4`), and with the actor's `+0x228`
+    // clear the Z delta of every part takes the committed entry's `+0xE`
+    // halfword (`0x80049BA8..0x80049BC8`, added at `0x80049D5C..0x80049D64`).
+    let mut z_bias = 0i32;
     let next = if frac == 0 {
         f
     } else if f + 1 == u32::from(game_anchors::u8_at(ram, entry + 0x86))
@@ -237,7 +281,12 @@ fn body_trio_on_facing(
         u32::from(game_anchors::u8_at(ram, entry + 0x85))
     } else if f + 1 < frames {
         f + 1
-    } else if loops {
+    } else if end == SlotEnd::Holds {
+        f
+    } else if end == SlotEnd::Loops {
+        if game_anchors::u8_at(ram, actor + 0x228) == 0 {
+            z_bias = i32::from(game_anchors::i16_at(ram, entry + 0xE));
+        }
         0
     } else {
         return None;
@@ -250,7 +299,8 @@ fn body_trio_on_facing(
         let c = part_translation(ram, stream, parts, f, k);
         let n = part_translation(ram, stream, parts, next, k);
         for i in 0..3 {
-            let v = c[i] + (((n[i] - c[i]) * frac) >> 4);
+            let bias = if i == 2 { z_bias } else { 0 };
+            let v = c[i] + (((n[i] - c[i] + bias) * frac) >> 4);
             sum[i] = sum[i].wrapping_add(v as i16);
         }
     }
@@ -398,6 +448,45 @@ mod tests {
         );
         // Centroid (24, 34) as above, on slot 1's pair.
         assert_eq!(body_pair_on_ring_slot(&ram, ACTOR, 1), Some([164, 23]));
+    }
+
+    /// A slot on the stream's last frame whose next pass replays the clip
+    /// from an earlier cursor blends toward frame `0` with the entry's `+0xE`
+    /// on the Z delta while the actor lives, and holds the last frame once
+    /// its HP is `0` (`0x80049AAC..0x80049AB4`): a dead body's ended clip
+    /// parks on its last whole frame, which reads as a loop by the cursors
+    /// alone.
+    #[test]
+    fn a_last_frame_slot_blends_on_a_loop_and_holds_on_a_dead_actor() {
+        let mut ram = fight();
+        let entry = 0x800E_2000u32;
+        for s in 0..2u32 {
+            put(
+                &mut ram,
+                ACTOR + super::super::ram_read::RING_RECORD + s * 4,
+                &entry.to_le_bytes(),
+            );
+        }
+        put(&mut ram, ACTOR + RING_CURSOR, &0x10u16.to_le_bytes());
+        put(&mut ram, ACTOR + RING_CURSOR + 2, &0x18u16.to_le_bytes());
+        put(&mut ram, ACTOR + POSITION_RING + 8, &140i32.to_le_bytes());
+        put(
+            &mut ram,
+            ACTOR + POSITION_RING + 12,
+            &(-10i32).to_le_bytes(),
+        );
+        put(&mut ram, entry + 0xE, &16i16.to_le_bytes());
+        put(&mut ram, ACTOR + 0x14C, &5u16.to_le_bytes());
+        assert_eq!(slot_end(&ram, ACTOR, 1), SlotEnd::Loops);
+        // Centroid (24, 42): Z takes (16 * 8) >> 4 = 8 over the plain lerp.
+        assert_eq!(body_pair_on_ring_slot(&ram, ACTOR, 1), Some([164, 31]));
+        put(&mut ram, ACTOR + 0x228, &[1]);
+        assert_eq!(body_pair_on_ring_slot(&ram, ACTOR, 1), Some([164, 23]));
+        put(&mut ram, ACTOR + 0x14C, &0u16.to_le_bytes());
+        assert_eq!(slot_end(&ram, ACTOR, 1), SlotEnd::Holds);
+        assert!(!slot_loops(&ram, ACTOR, 1));
+        // Frame 1 whole: centroid (28, 38).
+        assert_eq!(body_pair_on_ring_slot(&ram, ACTOR, 1), Some([168, 27]));
     }
 
     /// The displayed frame's framing reads ring slot `3`, and only while

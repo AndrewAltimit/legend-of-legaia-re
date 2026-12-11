@@ -565,7 +565,22 @@ impl PlayWindowApp {
         // them as this tick's pad word - one tick held, one tick clear,
         // which is exactly the edge `--pad-script` delivers.
         let mut scripted_key_pad = 0u16;
+        // `Ctrl+K` arrives as `ControlLeft` then `KeyK`: Ctrl is held for
+        // the one key after it, as a player's chord, and that key is the
+        // chord's alone (a dev or minigame arm), never a pad press.
+        let mut chord = false;
         for code in scripted_keys {
+            if code == KeyCode::ControlLeft {
+                chord = true;
+                continue;
+            }
+            if std::mem::take(&mut chord) {
+                let held = std::mem::replace(&mut self.ctrl_held, true);
+                self.handle_key(code, ElementState::Pressed);
+                self.handle_key(code, ElementState::Released);
+                self.ctrl_held = held;
+                continue;
+            }
             // Esc takes the window's own arm (`escape_press`): it closes the
             // hotkey panel or raises the quit prompt, and a scripted run never
             // leaves on it; `--screenshot-last-tick` ends the run.

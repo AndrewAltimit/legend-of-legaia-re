@@ -217,13 +217,25 @@ impl PlayWindowApp {
         }
     }
 
-    /// `N`: open the name-entry overlay for the lead character. The
+    /// Whether `code` is `Ctrl+want`: the window's dev and minigame keys.
+    ///
+    /// Each is a chord on its letter, not the bare letter, because an arm
+    /// here returns before the pad lookup: a bare-letter arm deletes that key
+    /// from the pad bindings, and twelve of them once left the Key Config
+    /// screen about twenty keys to choose from. With the chords every letter
+    /// but the four option hotkeys (`I`, `R`, `T`, `Y`) can carry a button,
+    /// and a bound letter pressed without `Ctrl` stays the pad's.
+    pub(in crate::window) fn chord(&self, code: KeyCode, want: KeyCode) -> bool {
+        self.ctrl_held && code == want
+    }
+
+    /// `Ctrl+N`: open the name-entry overlay for the lead character. The
     /// NEW GAME flow opens it automatically when the `town01` opening
     /// timeline reaches its op-`0x49` STATE_RESUME (P2[3] body
     /// `0x02c6`); this key is a dev hand-trigger to exercise the
     /// ported overlay outside that flow.
     fn key_name_entry(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if matches!(code, KeyCode::KeyN)
+        if self.chord(code, KeyCode::KeyN)
             && state == ElementState::Pressed
             && !self.boot_ui.is_active()
             && !self.session.host.world.name_entry_active()

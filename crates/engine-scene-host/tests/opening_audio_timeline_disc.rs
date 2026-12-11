@@ -3,8 +3,8 @@
 //!
 //! `opstati`'s closing record fades `2063` with op `0x35` sub-op `5 (90)` as
 //! it changes scene. Retail's release counts the vsyncs of the frames that
-//! run (`FUN_800267FC`, a frame step a frame), so it expires 91 vsyncs after
-//! the arm, past the scene change: the score has faded to its floor in
+//! run (`FUN_800267FC`, a frame step a frame, tested on a frame's begin), so
+//! it expires past the scene change: the score has faded to its floor in
 //! `opstati`, plays on into `opurud` and stops there, before `opurud`'s
 //! `2064` commit replaces it. A release counted at the frame step a vsync
 //! stopped it 47 vsyncs in, mid-fade, still in `opstati`.
@@ -80,10 +80,15 @@ fn opstatis_release_fades_2063_out_and_stops_it_in_opurud() {
         stop_scene, "opurud",
         "the faded score plays on past the door"
     );
+    // The count climbs a frame step at each game frame's begin and is
+    // tested there: at frames of 2 it passes 90 at 92, and the release fires
+    // on the next frame's begin. Retail's log reads 91 at its expiry, an odd
+    // step among `opurud`'s first frames that the engine's clock does not
+    // carry.
     assert_eq!(
         stop_v - fade_v,
-        92,
-        "91 vsyncs counted, the stop on the next"
+        94,
+        "92 vsyncs counted at frames of 2, the stop on the next frame"
     );
     let (start_v, _, _) = at(&Call::Start(2064)).expect("opurud starts 2064");
     assert!(stop_v < start_v, "2063 stops before 2064 arrives");

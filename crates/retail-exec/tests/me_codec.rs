@@ -57,6 +57,99 @@ fn the_archive_reader_matches_retail_over_the_disc() {
     assert!(archives >= 6 && entries > 50, "{archives} {entries}");
 }
 
+/// The reader over generated archives: raw entries (copied verbatim, the
+/// size returned - a zero-size one copies nothing), compressed ones, an index
+/// past the count and a broken magic in either byte (nothing written, `0`
+/// returned).
+#[test]
+fn the_archive_reader_matches_retail_over_generated_archives() {
+    differential!(scus(READ));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let mut rng = Rng(0x4D45_4152);
+    let (mut raw, mut empty, mut refused) = (0u32, 0u32, 0u32);
+    for round in 0..600 {
+        let count = 1 + rng.below(6) as usize;
+        let bodies: Vec<(bool, Vec<u8>)> = (0..count)
+            .map(|_| match rng.below(3) {
+                0 => {
+                    let (parts, frames) = (1 + rng.below(3) as usize, 1 + rng.below(4) as usize);
+                    (true, gen_stream(&mut rng, parts, frames))
+                }
+                1 => (false, Vec::new()),
+                _ => (
+                    false,
+                    (0..1 + rng.below(0x80)).map(|_| rng.next() as u8).collect(),
+                ),
+            })
+            .collect();
+        let mut arc = vec![b'M', b'E', count as u8];
+        for (packed, b) in &bodies {
+            arc.extend_from_slice(
+                &(b.len() as u16 | if *packed { 0x8000 } else { 0 }).to_le_bytes(),
+            );
+        }
+        for (_, b) in &bodies {
+            arc.extend_from_slice(b);
+        }
+        arc.extend_from_slice(&[0; 0x40]);
+        match rng.below(8) {
+            0 => arc[0] = b'm',
+            1 => arc[1] = b'e',
+            _ => {}
+        }
+        let n = if rng.below(6) == 0 {
+            count + rng.below(4) as usize
+        } else {
+            rng.below(count as u32) as usize
+        };
+        let ctx = format!(
+            "round {round} entry {n} of {count}, magic {:02x?}",
+            &arc[..2]
+        );
+        let port = me_archive::parse(&arc).ok().and_then(|a| a.entry(n).ok());
+        cpu.mem.load(SRC, &arc);
+        cpu.mem.load(DST, &vec![0xEE; 0x2000]);
+        assert_eq!(
+            cpu.call(READ, &[SRC, DST, n as u32]),
+            Stop::Returned,
+            "{ctx}"
+        );
+        let ret = cpu.regs.r[V0];
+        match port {
+            None => {
+                assert_eq!(ret, 0, "{ctx}: the return");
+                assert!(
+                    cpu.mem.read(DST, 0x2000).iter().all(|b| *b == 0xEE),
+                    "{ctx}: written"
+                );
+                refused += 1;
+            }
+            Some(port) => {
+                assert_eq!(cpu.mem.read(DST, port.len()), port, "{ctx}");
+                assert!(
+                    cpu.mem
+                        .read(DST + port.len() as u32, 0x40)
+                        .iter()
+                        .all(|b| *b == 0xEE),
+                    "{ctx}: past the entry"
+                );
+                if !bodies[n].0 {
+                    assert_eq!(ret, port.len() as u32, "{ctx}: the raw entry's return");
+                    raw += u32::from(!port.is_empty());
+                    empty += u32::from(port.is_empty());
+                }
+            }
+        }
+    }
+    assert!(
+        raw > 50 && empty > 50 && refused > 50,
+        "{raw} {empty} {refused}"
+    );
+}
+
 /// A codec stream of `parts` x `frames` values with every selector drawn at
 /// random, and room behind each stream for whatever the draws consume.
 fn gen_stream(rng: &mut Rng, parts: usize, frames: usize) -> Vec<u8> {

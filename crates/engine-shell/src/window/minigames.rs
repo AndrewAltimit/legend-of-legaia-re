@@ -222,7 +222,7 @@ impl PlayWindowApp {
     /// is uploaded, and the fishing rows name the keys of the live binding
     /// table - or, while a controller was pressed last, that controller's
     /// buttons (`Mapping::prompt_label`, the play page's rule too) - plus
-    /// `P`, the key that opens the point exchange.
+    /// `Ctrl+P`, the chord that opens the point exchange.
     pub(super) fn minigame_caption(
         &self,
     ) -> Option<legaia_engine_minigame_scenes::minigame_status::MinigameCaption> {
@@ -253,7 +253,7 @@ impl PlayWindowApp {
                     reel_b: &square,
                     menu: &triangle,
                     quit: &start,
-                    prizes: "P",
+                    prizes: "Ctrl+P",
                 },
             })
             .map(|c| c.in_words(legaia_engine_ui::prompt_words::prompt_words))

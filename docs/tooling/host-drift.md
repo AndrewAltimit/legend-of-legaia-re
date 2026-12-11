@@ -1257,8 +1257,8 @@ opened, each of the five minigames was entered from its launcher and left on
 Start, the game-mode seat was opened and left, the pause menu closed on Start
 and stayed closed, the readout's panel built, fog sheets drew, an overworld
 frame was priced), so agreement on a world that never moved fails. A
-minigame launch is the window's own key natively (`O`, `B`, `K`, `L`, `M`,
-backquote for the mode picker) and the picker's export on the page
+minigame launch is the window's own key natively (`Ctrl+O`, `Ctrl+B`, `Ctrl+K`, `Ctrl+L`,
+`Ctrl+M`, backquote for the mode picker) and the picker's export on the page
 (`play_mg_debug_warp`, `play_fishing_start`, `play_pack_mode_picker`). A pad that steers off
 the world comes from the native run and is replayed to the page; the fight is
 driven off the native world's own command phase and pulsed, because a held
@@ -1455,7 +1455,7 @@ check that sees the page's JavaScript and its GL state against the window.
 
 ```bash
 scripts/ci/host-pair.mjs --site <site> --engine target/release-test/legaia-engine --out <scratch> \
-    [--scene town_walk,menu,...] [--mode retail,enhanced] [--every n] [--ticks n] [--from n] [--gl egl --no-msaa]
+    [--scene town_walk,menu,...] [--mode retail,enhanced] [--every n] [--ticks n] [--from n] [--gl egl] [--msaa]
 ```
 
 `--mode` takes `retail`, `enhanced`, or `enhanced` with one pass off on both
@@ -1584,6 +1584,42 @@ screen primitives read level on both:
 | `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` | the intro's shards again, in every fight |
 | `lamp_walk`, `town_walk`, `cast_thunder` | `0.34%`, `0.20%`, `0.24%` | `0.34%`, `0.20%`, `0.23%` | level: sloped 3D edges |
 
+Both hosts draw the field and the overworld through the GTE's whole registers
+([an object's registers are floored on the
+CPU](../subsystems/renderer-port.md#an-objects-registers-are-floored-on-the-cpu)),
+the page through the same kernel call per draw. On the real GPU under `--mode retail`,
+with the page's registers against its `f32` matrix (`--page-init
+"window.__psxGteCamera=false"`): `prizes` `0.00%` mean against `0.80%`,
+`ed_korout` `0.00%` against `0.15%`, `grass629` `0.01%` against `0.13%`,
+`summit582` `0.02%` against `0.12%`, `door_beat` `0.00%` against `0.08%`, the town
+walk, menu and dialog scenes `0.00%` against `0.03%` to `0.04%`. `ed_korout`'s
+window frame and the wall beside it read a pixel apart until an NPC's rotation
+became retail's table pair on the window too: its float yaw sat between the
+table's entries, so the window kept that draw's `f32` matrix while the page took
+registers. `lamp_walk` reads `0.00%`: the landing tunnel's rings are field-FX
+parts, which the page now draws in their own frame under the camera instead of
+baked into its world-space effect stream. The dance hall and the Baka duel, which
+the page draws through `TmdRenderer.render` under the engine's view-projection,
+take the frame's register limits (`u_gte_sat`) and its whole registers there as
+the window does, the hall in raw world coordinates: `dance` `0.16%` mean (`0.74%`
+with neither, `0.58%` with the limits alone), `baka` `0.09%`, whose duel camera's
+registers equal the `f32` matrix's floors.
+
+PSX mode's row rule (`ui_tint::set_fill_rows`: the font CLUT's inks, the class-0
+window fill a row at a time, the save screen's panel and darkening quad) is on for
+the native window's whole PSX session; the page raises it around each composition
+the window draws under it (`PsxRows`: the pause menu and its save screens, the
+Continue screen, the overlay with the shop family, the prize list and the battle
+chrome; the dialogue, the fishing HUD and the dome hub). Its differences sit under
+the pair's `32` threshold; at `--threshold 4`, `shop` reads `0.00%` against
+`0.20%` and `battle_menus` `0.10%` against `0.17%`.
+
+The page's picture is copied at its GL canvas's own size. The slot machine's PSX
+frame is `640 x 240` on both hosts, while its scene's first frame is `320 x 240`; a
+copy at the first frame's size dropped every other column the native frame then
+averaged down, and `slots` read `7.80%` mean (`0.07%` with the copy at the canvas's
+size).
+
 The tie rows have one cause: the fill rule, read upside down. A corner snapped to the
 GPU's sample point puts an edge exactly through pixel centres. The window's target
 runs top-down and the page's framebuffer bottom-up, so the rasteriser's tie rule
@@ -1641,7 +1677,11 @@ scissor, bound framebuffer or rasteriser discard left behind. The pair
 finishes and reads ahead of its copy, which brings `--gl egl` with
 multisampling back to the SwiftShader figures, short of one black copy in a
 few hundred frames that still gets through (`results`, one frame of 61 on each
-of two runs). `--no-msaa` has none.
+of two runs). Without multisampling there is none, so the pair asks for its
+context without it by default; `--msaa` keeps the page's own. On an enhanced run
+on the GPU the multisampled copies came back black or stale on five frames in
+about a thousand (`cave_walk` tick `301`, `ed_korout` `481`, `level_up` `601`,
+`901`, `1201`), each `0.00%` to `0.23%` with multisampling off.
 
 The player's `Print Screen` on the page copies the canvas the same way, straight
 after the frame's draws, so it reads one pixel ahead of the copy too. Over
@@ -1982,7 +2022,7 @@ reverse-engineering questions, so they are not on
 | look-and-feel preset | Closed: the page's *Look and feel* selector is the launcher's row over the same kernel ([above](#the-look-and-feel-preset)). The page keeps No enhancements and PlayStation pixel look as boxes too, which the window's `F12` panel also carries live (*No enhancements*, *PlayStation pixel look*). |
 | picture preset | Closed: the page's *Picture* selector is the launcher's second row over the same kernel ([above](#the-picture-preset)). |
 | settings panel | Native only by choice: `F12` or `Select` + `Start` is a settings page inside the frame because a window has nowhere else; the page's panel sits beside the canvas. |
-| debug spawn and entry keys | Native only: `F5`, `F`, `G`, `H`, `J` hand-spawn effects, `N` opens the naming prompt, and `K`, `U`, `L`, `O`, `M`, `B` enter a minigame. The page's minigame picker (`play_mg_debug_warp`, and `play_mg_dance_how_to` for `U`'s tutorial floor) and its debug exports are its entries; no retail flow needs a key. |
+| debug spawn and entry keys | Native only: `F5`, `Ctrl+F`, `Ctrl+G`, `Ctrl+H`, `Ctrl+J` hand-spawn effects, `Ctrl+N` opens the naming prompt, and `Ctrl+K`, `Ctrl+U`, `Ctrl+L`, `Ctrl+O`, `Ctrl+M`, `Ctrl+B` enter a minigame. The page's minigame picker (`play_mg_debug_warp`, and `play_mg_dance_how_to` for `Ctrl+U`'s tutorial floor) and its debug exports are its entries; no retail flow needs a key. |
 | offline Multiplayer screen | Native only: `Tab` out of a room opens a host-or-join screen in the frame, where `play-window` has no other form. The page's Online panel is the same step, and out of a room `Tab` stays the browser's focus key. |
 | automatic quality step-down | Page only: on a machine that cannot hold the frame rate, `play-quality-ladder.js` turns ambient occlusion and lamp shadows off and lowers the 3D scale for the session, and says so; the saved options keep their values. A desktop player picks a window size and the options; neither retail nor PSX rasterisation steps down. |
 | menu screens on a light chrome | Native only, by platform: the window's chrome follows the desktop's theme, and on a light one its Multiplayer screen and game-mode picker draw in the light palette (`expansion_modes::light`, applied by the window to the shared composition's draws). The page has no window chrome and keeps the dark palette; a mode in play is dark on both. |
@@ -2005,7 +2045,7 @@ reverse-engineering questions, so they are not on
 | bug report while playing | Closed: the window's `F12` Tools row *Copy report* is the page's button, over the launcher's failure report (`game_exit::report_text`) with the running session in place of how the game ended: scene, mode, frame, window, adapter, controller, the switches off their retail value, the options, and the end of the launcher's game log when it is this run's. With no clipboard it writes `legaia-report.txt` in the saves folder. |
 | save import while playing | Closed: a save the page imports (a `.lgsf`, a stored session, a card block) and a save file dropped on the window follow one rule, `quick_save::dropped_save_refusal`: a fight, a movie, an open menu or a room refuse it with the rule's words, the title and the field take it. The page landed an import anywhere. |
 | back to title | Closed: the window's `F12` Tools row *Back to title* is the page's button, under the dropped-save rule and asking twice, as `Esc` does to quit; it puts the title card up over the running game (`reopen_title`), as the page's restarts its title. |
-| how-to dance | Closed: one entry, `SceneHost::start_dance_mode`, opens the tutorial floor for the window's `U` key, its `F12` Tools row and the page's picker. The window read the overlay in its own code. |
+| how-to dance | Closed: one entry, `SceneHost::start_dance_mode`, opens the tutorial floor for the window's `Ctrl+U` chord, its `F12` Tools row and the page's picker. The window read the overlay in its own code. |
 | diagnostic rows | Closed: `F1` draws one builder's rows on both hosts (`diag_rows::diag_rows`): scene, mode, frame, position, sound, music, lighting, camera, the enhancements off their default, the overworld camera. The one host field is the window's mesh count against the page's frame rate, NPCs and SFX channel. |
 | focus pause and music | Closed: *Pause when not focused* holds the audio output too (`AudioSink::set_held`), on both hosts: silence with the sequencer, the SPU voices, an XA cursor and the fades stopped, so the music picks up on the sample it stopped at. The world's hold alone left the score playing. |
 | leaving mid-game | Closed: both ask before a game in progress is lost. The window quits on a second `Esc`, and its close button or `Alt+F4` arms the same prompt during a game (`close_needs_confirm`, `close_press`; never under a capture); the page asks before a tab close or reload while a game runs (`beforeunload`), never under automation. |
@@ -2857,7 +2897,7 @@ output, and lay SPU RAM out through `legaia_engine_audio::spu_layout`.
 | Decision | Kernel |
 |---|---|
 | field SFX ring | `AudioDirector::route_world_sfx` replaying `SfxRingOp`s; `World::side_band_bank`, `runtime_sfx_descriptor_in` |
-| slot-2 / slot-6 region | `World::sync_sfx_residency`, `AudioDirector::sync_shared_region`, `bgm::resolve_sfx_slot`, `World::release_field_audio` |
+| slot-2 / slot-6 region | `World::sync_sfx_residency`, `AudioDirector::sync_shared_region`, `sfx_table::resolve_sfx_slot`, `World::release_field_audio` |
 | SPU layout | `upload_owned_bank`, `upload_resident_sfx`, `upload_shared_region`; `SFX_BANK_SPU_BYTES`, `SPU_RESERVED_BYTES` |
 | BGM tail banks | `legaia_engine_audio::bgm_tail::BgmTail` ([`audio.md`](../subsystems/audio.md#the-banks-that-borrow-the-bgm-regions-tail)) |
 | scene-local BGM id | `SceneHost::route_bgm_events` -> `start_owned_vab` on `SCENE_LOCAL_BGM_FALLBACK_ID` |
@@ -2980,13 +3020,13 @@ dropped at the `BattleActionHost` trait default. Oracles:
 
 ### Minigames
 
-The native minigame hotkeys (`K`, `O`, `M`, `B`) arm the mode-24 door warp
+The native minigame chords (`Ctrl+K`, `Ctrl+O`, `Ctrl+M`, `Ctrl+B`) arm the mode-24 door warp
 (`World::request_minigame_warp`; page `play_mg_debug_warp`), so a launcher and
-a walked door reach one session through `SceneHost::drain_minigame_warp`. `K`
+a walked door reach one session through `SceneHost::drain_minigame_warp`. `Ctrl+K`
 built a Qualifier floor of its own until it took the warp, so the dance it
 opened ignored the story flags the hall's floor is read from. Two launchers
-stay direct on purpose: `U` (the how-to floor, which no flag state in a
-launcher reaches) and fishing (`L`, and the page picker's Fishing row through
+stay direct on purpose: `Ctrl+U` (the how-to floor, which no flag state in a
+launcher reaches) and fishing (`Ctrl+L`, and the page picker's Fishing row through
 `play_fishing_start`, alike: both open the pond through
 `SceneHost::enter_fishing_from_disc`, the overlay read the door warp makes). The picker offers every playable slot
 (`play_minigames::tests::the_page_picker_offers_every_playable_minigame`); it

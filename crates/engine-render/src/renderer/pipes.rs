@@ -64,6 +64,21 @@ impl Deref for Module {
     }
 }
 
+/// Create a module, without wgpu's runtime checks when `unchecked`.
+fn create_module(
+    device: &wgpu::Device,
+    desc: wgpu::ShaderModuleDescriptor<'_>,
+    unchecked: bool,
+) -> wgpu::ShaderModule {
+    if unchecked {
+        // SAFETY: the shaders index their arrays in bounds and bound their
+        // loops; the checks are what a driver workaround leaves out.
+        unsafe { device.create_shader_module_trusted(desc, wgpu::ShaderRuntimeChecks::unchecked()) }
+    } else {
+        device.create_shader_module(desc)
+    }
+}
+
 /// Which frames need a pipeline: the warm-up builds the tiers in order, and
 /// a host can wait for one tier ([`crate::Renderer::pipelines_built_for`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -82,6 +97,11 @@ static CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
 /// The first call wins.
 pub fn set_pipeline_cache_dir(dir: impl Into<PathBuf>) {
     let _ = CACHE_DIR.set(dir.into());
+}
+
+/// The pipeline-cache directory a host named, if any.
+pub(crate) fn cache_dir() -> Option<&'static Path> {
+    CACHE_DIR.get().map(PathBuf::as_path)
 }
 
 /// Whether a renderer should ask its device for
@@ -143,6 +163,36 @@ impl Cache {
     }
 }
 
+/// A file naming a pipeline while it is created, in the GPU-driver guard's
+/// marker directory: a driver whose compiler crashes takes the process down
+/// mid-create, and the next launch's guard finds the file (`gpu_guard`).
+struct BuildMarker(Option<PathBuf>);
+
+impl BuildMarker {
+    fn set(dir: &Path, label: &str) -> BuildMarker {
+        // None while the app is in the background (`gpu_guard::note_app_suspended`).
+        if !super::gpu_guard::marking() {
+            return BuildMarker(None);
+        }
+        let _ = std::fs::create_dir_all(dir);
+        let name: String = label
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let path = dir.join(name);
+        let _ = std::fs::write(&path, label);
+        BuildMarker(Some(path))
+    }
+}
+
+impl Drop for BuildMarker {
+    fn drop(&mut self) {
+        if let Some(p) = &self.0 {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
 /// Write through a temporary file in the same directory and rename it over
 /// `path`, so a killed process leaves the old file or the new one.
 fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
@@ -165,9 +215,19 @@ pub(crate) struct Pipes {
 
 impl Pipes {
     pub(crate) fn new(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Pipes {
+        let cache = Cache::open(device, info).map(Arc::new);
+        if CACHE_DIR.get().is_some() {
+            super::gpu_guard::set_driver(
+                &format!(
+                    "{} {:#x}:{:#x} {} {}",
+                    info.name, info.vendor, info.device, info.driver, info.driver_info
+                ),
+                super::gpu_guard::cap_for(&info.name, info.vendor, info.device),
+            );
+        }
         Pipes {
             device: device.clone(),
-            cache: Cache::open(device, info).map(Arc::new),
+            cache,
             declared: Vec::new(),
             tier: PipelineTier::Scene,
         }
@@ -179,10 +239,33 @@ impl Pipes {
         let source = crate::shaders::platform_source(source.into());
         Module(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
-            let m = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(label),
-                source: wgpu::ShaderSource::Wgsl(source.into()),
-            });
+            let m = match super::pipeline_probe::workaround_source(&source) {
+                // A driver workaround the pipeline probe found
+                // (`pipeline_probe`): the VRAM-mesh family only.
+                Some((module, unchecked)) => {
+                    log::info!("shader module {label}: with the probe's workaround");
+                    let desc = wgpu::ShaderModuleDescriptor {
+                        label: Some(label),
+                        source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module)),
+                    };
+                    create_module(&device, desc, unchecked)
+                }
+                None => {
+                    // The GPU-driver guard (`gpu_guard`): off unless an earlier
+                    // launch died in the driver creating a pipeline.
+                    let level = super::gpu_guard::gpu_guard_level();
+                    let source = super::gpu_guard::guarded_source(source, level);
+                    let desc = wgpu::ShaderModuleDescriptor {
+                        label: Some(label),
+                        source: wgpu::ShaderSource::Wgsl(source.into()),
+                    };
+                    create_module(
+                        &device,
+                        desc,
+                        level >= super::gpu_guard::GuardLevel::Unchecked,
+                    )
+                }
+            };
             log::debug!(
                 "shader module {label}: {:.1} ms",
                 t.elapsed().as_secs_f64() * 1e3
@@ -209,7 +292,9 @@ impl Pipes {
         let cache = self.cache.clone();
         let pipe = Pipe(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
+            let marker = super::gpu_guard::marker_dir().map(|d| BuildMarker::set(&d, label));
             let p = build(&device, cache.as_ref().map(|c| &c.cache));
+            drop(marker);
             log::debug!(
                 "pipeline {label}: {:.1} ms on {}",
                 t.elapsed().as_secs_f64() * 1e3,

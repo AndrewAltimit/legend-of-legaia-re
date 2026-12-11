@@ -46,6 +46,9 @@ const PSX_PLACED_MODEL = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 
 /* The cue `renderAssembled`'s opaque pass records as staged after an
  * instanced run: no placement's, so the next single draw stages its own. */
 const INSTANCED_CUE = Object.freeze({ instanced: true });
+/* The most instances one run carries under the GTE draw camera: the rows of
+ * its `u_gte_inst` texture, well under any texture height. */
+const GTE_INST_MAX = 1024;
 /* Whether a column-major model's last row is (0, 0, 0, 1), the shape an
  * instanced run's words carry (`_instanceRun`). */
 function affineModel(m) {
@@ -722,6 +725,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.locMvp, false, mvp);
     gl.uniformMatrix4fv(this.locModel, false, model);
+    this._stageGteFrame(false);
     if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, this.lastLogDepth ? 1 : 0);
     /* The scene-pass words on the shared program: identity for this draw;
      * renderAssembled stages them again on the next frame. */
@@ -1165,6 +1169,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* Its third word: the frame's primitive count when it draws by entry. */
     const linkTotal = this._linkFrame(placements);
     if (this.locGteSat) gl.uniform4f(this.locGteSat, this.gteSat[0], this.gteSat[1], linkTotal, 0);
+    /* The frame's GTE draw camera (`setGteCamera`): its focus and eye words,
+     * and each draw below its whole-register clip matrix (`_stageGteDraw`). */
+    this._stageGteFrame(!!this.gteDrawMatrix);
     /* Temporal AA's de-jittered texel lookup: the frame's jitter in pixels
      * while the pass runs (packet [2..4]), zero - the identity - otherwise. */
     if (this.locTaaJitter) {
@@ -1302,6 +1309,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           0, 0, 0, 1,
         ]);
         gl.uniformMatrix4fv(this.locModel, false, flipY);
+        this._stageGteDraw(vp, flipY, true);
         /* The ground is environment: the occlusion fade may dissolve it,
          * unless this frame's fade names only the draws that hide the
          * player (`occlGroundSolid`, play-view-field-sync.js). */
@@ -1337,6 +1345,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             || this.cueParams;
           /* The placements after this one that draw under every uniform it
            * stages but its model and cue word go in one instanced draw. */
+          /* Under a GTE draw camera each placement still takes registers of
+           * its own: the run carries them per instance (u_gte_inst). */
           const run = this._instanceRun(list, i, m, vp, model, wantCue);
           if (run) {
             this._stageCueFar(run.far);
@@ -1344,6 +1354,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           } else {
             if (wantCue !== cueOn) { this._setCue(wantCue); cueOn = wantCue; }
             gl.uniformMatrix4fv(this.locModel, false, model);
+            this._stageGteDraw(vp, model, p.gteCell);
           }
           if (p.hazeDeco || hazeOn) {
             this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
@@ -1376,7 +1387,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             farOn = wantFar;
           }
           if (run) {
-            this._drawInstanceRun(m, run.count);
+            this._drawInstanceRun(m, run.count, run.gte);
             i += run.count;
           } else {
             gl.drawElements(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0);
@@ -1455,6 +1466,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         strictOn = wantStrict;
       }
       gl.uniformMatrix4fv(this.locModel, false, model);
+      this._stageGteDraw(vp, model, p.gteCell);
       if (p.hazeDeco || hazeOn) {
         this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
         hazeOn = !!p.hazeDeco;
@@ -1801,8 +1813,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const curve = this.overworldCurve;
     let far = null;
     let words = this._instWords || (this._instWords = new Float32Array(16 * 64));
+    /* Under a GTE draw camera, each instance's whole-register matrix
+     * (`play_gte_draw_matrix`, the call a lone draw makes) and whether it has
+     * one: 20 words an instance, the rows of `u_gte_inst`. */
+    const gte = this.gteDrawMatrix && this.locGteInst ? this.gteDrawMatrix : null;
+    let gteWords = this._gteInstWords || (this._gteInstWords = new Float32Array(20 * 64));
     let n = 0;
     for (let j = i; j < list.length; j++) {
+      if (gte && n >= GTE_INST_MAX) break;
       const q = list[j];
       let qModel = model, qCue = cue;
       if (j > i) {
@@ -1830,9 +1848,25 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       words[o + 7] = on ? qCue.farZ : 0;
       words[o + 11] = on ? qCue.maxIr0 : 0;
       words[o + 15] = on ? 1 : 0;
+      if (gte) {
+        if ((n + 1) * 20 > gteWords.length) {
+          const grown = new Float32Array(gteWords.length * 2);
+          grown.set(gteWords);
+          gteWords = this._gteInstWords = grown;
+        }
+        let r = null;
+        try { r = gte(mulMat4(vp, qModel), !!q.gteCell); } catch (_) { r = null; }
+        const g = n * 20;
+        if (r && r.length === 16) {
+          gteWords.set(r, g);
+          gteWords[g + 16] = 1;
+        } else {
+          gteWords.fill(0, g, g + 20);
+        }
+      }
       n++;
     }
-    return n >= 2 ? { count: n, far } : null;
+    return n >= 2 ? { count: n, far, gte: !!gte } : null;
   }
 
   /* Everything the opaque pass stages per placement but its model and cue
@@ -1862,8 +1896,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   /* One instanced draw of `count` placements of mesh `m`, from the words
    * `_instanceRun` filled. The instance arrays are enabled for the draw
    * alone: every other draw reads u_model and u_cue. */
-  _drawInstanceRun(m, count) {
+  _drawInstanceRun(m, count, gte) {
     const gl = this.gl;
+    if (gte) {
+      /* The run's whole-register matrices (`_instanceRun`) up as
+       * `u_gte_inst`, and the stage told to read them (u_gte_draw 2). */
+      gl.activeTexture(gl.TEXTURE0 + GTE_INST_TEX_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, this.gteInstTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 5, count, 0, gl.RGBA, gl.FLOAT, this._gteInstWords.subarray(0, count * 20));
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(this.locGteDraw, 2);
+      this._gteDrawOn = true;
+    }
     if (!this._instBuf) this._instBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this._instBuf);
     gl.bufferData(gl.ARRAY_BUFFER, this._instWords.subarray(0, count * 16), gl.STREAM_DRAW);
@@ -1876,6 +1920,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.uniform1i(this.locInstanced, 1);
     gl.drawElementsInstanced(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0, count);
     gl.uniform1i(this.locInstanced, 0);
+    if (gte) {
+      gl.uniform1i(this.locGteDraw, 0);
+      this._gteDrawOn = false;
+    }
     for (let k = 0; k < 4; k++) {
       gl.vertexAttribDivisor(locs[k], 0);
       gl.disableVertexAttribArray(locs[k]);

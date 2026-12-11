@@ -3,6 +3,7 @@
 //! eviction and reclaim.
 
 use super::*;
+use legaia_game_tables::sfx_table::{RingCueKey, resolve_sfx_slot};
 
 impl<S: AudioSink> AudioDirector<S> {
     /// Cues waiting in the scheduler (queued, not yet matured).
@@ -154,7 +155,12 @@ impl<S: AudioSink> AudioDirector<S> {
     /// The VAB slot cue `id` resolves to on this director, `None` when its
     /// slot is closed. See [`resolve_sfx_slot`].
     pub fn sfx_slot_for_cue(&self, id: u8) -> Option<u8> {
-        resolve_sfx_slot(&self.sfx_cue_slots, &self.sfx_vabs, id)
+        resolve_sfx_slot(
+            &self.sfx_cue_slots,
+            &self.sfx_vabs,
+            None,
+            RingCueKey::Static(id),
+        )
     }
 
     /// The bank cue `id` keys: its slot's resident bank, or - only while no
@@ -165,14 +171,25 @@ impl<S: AudioSink> AudioDirector<S> {
             // ending theme's, and its programs are not the cue's.
             return (!self.sfx_evicted).then_some(self.bank.as_ref()).flatten();
         }
-        self.sfx_vabs
-            .get(&self.sfx_forced_slot.or(self.sfx_slot_for_cue(id))?)
+        let slot = resolve_sfx_slot(
+            &self.sfx_cue_slots,
+            &self.sfx_vabs,
+            self.sfx_forced_slot,
+            RingCueKey::Static(id),
+        )?;
+        self.sfx_vabs.get(&slot)
     }
 
     /// The bank a runtime row keys: the slot its `+4` category names, or the
     /// forced slot while the latch is up.
     pub(super) fn sfx_vab_for_category(&self, category: u8) -> Option<&VabBank> {
-        self.sfx_vabs.get(&self.sfx_forced_slot.unwrap_or(category))
+        let slot = resolve_sfx_slot(
+            &self.sfx_cue_slots,
+            &self.sfx_vabs,
+            self.sfx_forced_slot,
+            RingCueKey::Category(category),
+        )?;
+        self.sfx_vabs.get(&slot)
     }
 
     /// Set where the shared slot-2 / slot-6 region starts - one past the
@@ -382,30 +399,4 @@ impl<S: AudioSink> AudioDirector<S> {
             log::warn!("slot-0 system bank did not re-stage after the SFX region was freed");
         }
     }
-}
-
-/// Which VAB slot a cue resolves to, given the installed cue -> slot routing
-/// and the set of slots that actually staged. `None` means the cue is silent.
-///
-/// A routed cue keys the slot its `+4` category names **or nothing**: retail's
-/// drainer `FUN_80016B6C` skips a cue whose mixer record's `+0xB` enable byte
-/// is zero (`0x80016CE4..0x80016CEC`), and a closed slot has it zero - so a
-/// category-6 cue in battle (slot 6 closed by `FUN_8001DCF8`) or a category-2
-/// cue in the field (slot 2 closed by `FUN_801D6704`) is silent there, not
-/// rerouted to whichever bank is open. The hosts restage the slot-2 / slot-6
-/// region per mode ([`AudioDirector::sync_shared_region`]), so each
-/// category's own bank is resident exactly where retail's is.
-///
-/// Only an id the routing does not carry (no descriptor table installed, or an
-/// id past it) still falls back to [`FALLBACK_VAB_SLOT`] when that is staged.
-///
-/// Free function rather than a method so it is testable without a cpal device
-/// (an [`AudioDirector`] needs a live audio output).
-pub(crate) fn resolve_sfx_slot<T>(
-    cue_slots: &BTreeMap<u8, u8>,
-    staged: &BTreeMap<u8, T>,
-    id: u8,
-) -> Option<u8> {
-    let slot = cue_slots.get(&id).copied().unwrap_or(FALLBACK_VAB_SLOT);
-    staged.contains_key(&slot).then_some(slot)
 }

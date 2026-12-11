@@ -346,6 +346,7 @@ impl LegaiaRuntime {
 
     pub fn play_overlay_draws_json(&mut self, surface_w: u32, surface_h: u32) -> String {
         use crate::play_menu::QuadText;
+        let _rows = crate::play_menu::PsxRows::on(self.page_toggles.psx_render);
         const CLOSED: &str = r#"{"open":false,"sprites":[],"texts":[]}"#;
         // A party wipe holds the frozen battle frame and adds nothing to it:
         // retail's next frame after the wipe store is the title overlay

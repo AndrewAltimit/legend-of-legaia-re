@@ -630,6 +630,8 @@ pub struct FieldFrameFeatures {
     pub default_arm_packets: u32,
     /// Of [`Self::default_arm_packets`]: those built under a texture mode.
     pub default_arm_textured_packets: u32,
+    /// [`Self::default_arm_packets`] a shape-`3` build wrote (`+0x9E >> 3 & 0xF`).
+    pub default_arm_shape3_packets: u32,
     /// The live move-VM parts on the static-mesh draw kind `5` (a library
     /// mesh record, `SpawnSubmode::draw_kind_and_mode`), with their meshes'
     /// objects, groups and primitives by leaf kind: the walk's case `5`
@@ -708,6 +710,31 @@ pub struct FieldFrameFeatures {
     pub irq_by_vblank: bool,
 }
 
+/// The swap poller's stage-6 pass on PCSX-Redux's scale, the re-attach
+/// `FUN_80026478` included (its volume sets and `SsSeqPlay` through
+/// `FUN_80062880`): `retail-exec frame-cost --funcs 800243F0,80026478` on the
+/// frame after `ropeway` `P2[31]`'s install (walk-film states at vsyncs `100`
+/// to `102`, `captures/film-retail/_w77-s2/ropeway_p2_31`) reads `34483` and
+/// `22879` cycles. The stage's other work is its latch and the battle
+/// pre-stage's re-arm (`0x800247B4..0x800247EC`).
+///
+/// REF: FUN_800243F0, FUN_80026478
+pub const BGM_STAGE6_PASS_CYCLES: u32 = 34_483;
+/// One game frame of a `4C 61` CLUT cross-fade's job on PCSX-Redux's scale:
+/// the stepper `FUN_801E4794` blends the cell's row and uploads it through
+/// `LoadImage` (`FUN_800583C8`, `1629` of it). `retail-exec frame-cost
+/// --funcs 801E4794,800583C8` on `uru` `P2[34]` walk-film states at vsyncs
+/// `414`, `430` and `446` (`captures/film-retail/_w77-s2/uru_p2_34`) reads
+/// twelve calls at `40908` cycles on every frame the record's twelve fades
+/// (`+0x1F5..+0x2A5`) run, and none at `470` once they are done.
+///
+/// REF: FUN_801E4794, FUN_800583C8
+pub const CLUT_CROSS_FADE_CALL_CYCLES: u32 = 3_409;
+
+/// [`BGM_STAGE6_PASS_CYCLES`]'s re-attach, which a paused slot (sound-flag
+/// bit 1, `0x8002479C`) skips.
+pub const BGM_REATTACH_CYCLES: u32 = 22_879;
+
 impl World {
     /// Install the scene's static cost inputs (a scene entry's), or drop them.
     /// The pacer's ring starts the scene empty: the mode transition
@@ -758,12 +785,35 @@ impl World {
         self.field_cost_event_cycles = 0;
         // The swap poller's stage 5 installs the incoming track on this
         // frame's tick (`World::tick_bgm_swap`).
+        // Each live `4C 61` cross-fade's job runs once on this frame's tick.
+        if self.toggles.field_cost_clut_fades {
+            let live = self
+                .ambient
+                .clut_fx
+                .iter()
+                .filter(|fx| !matches!(fx.phase, crate::world::ClutCellFxPhase::Immediate))
+                .count() as u32;
+            self.field_cost_event_cycles = self
+                .field_cost_event_cycles
+                .saturating_add(live * CLUT_CROSS_FADE_CALL_CYCLES);
+        }
+        // Stage 6, the frame after, re-attaches the slot (`FUN_80026478`).
+        if std::mem::take(&mut self.audio.bgm_reattach_price_due) {
+            self.field_cost_event_cycles =
+                self.field_cost_event_cycles
+                    .saturating_add(if self.audio.bgm_script_paused {
+                        BGM_STAGE6_PASS_CYCLES - BGM_REATTACH_CYCLES
+                    } else {
+                        BGM_STAGE6_PASS_CYCLES
+                    });
+        }
         if self.audio.bgm_install_price_frames > 0 {
             self.audio.bgm_install_price_frames -= 1;
             if self.audio.bgm_install_price_frames == 0 {
                 self.field_cost_event_cycles = self
                     .field_cost_event_cycles
                     .saturating_add(self.audio.bgm_install_cycles);
+                self.audio.bgm_reattach_price_due = self.toggles.field_cost_bgm_reattach;
             }
         }
         if let Some(cost) = self.field_frame_price_now(false) {
@@ -1057,7 +1107,8 @@ impl World {
     /// REF: FUN_80062F98, FUN_80066308, FUN_80016B6C
     pub(in crate::world) fn charge_score_vblank(&mut self) {
         let n = self.score_vsync_note_ons;
-        if n == 0
+        let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
+        if (n == 0 && !fade)
             || !self.field_cost_priced
             || !self.toggles.field_frame_cost
             || !self.toggles.derived_frame_cost
@@ -1072,7 +1123,13 @@ impl World {
         if k == 0 || i64::from(cost) < 263 * i64::from(k) {
             return;
         }
-        let add = super::field_frame_units::score_note_ons_x100(u32::from(n)) / 100;
+        let add = (super::field_frame_units::score_note_ons_x100(u32::from(n))
+            + if fade {
+                super::field_frame_units::SCORE_FADE_X100
+            } else {
+                0
+            })
+            / 100;
         let cost = (i64::from(cost) + add).clamp(0, 0x7FFF) as i32;
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
@@ -1972,6 +2029,9 @@ impl World {
             if textured {
                 f.default_arm_textured_packets += n;
             }
+            if (p.state.field_9e >> 3) & 0xF == 3 {
+                f.default_arm_shape3_packets += n;
+            }
         }
         // The CLUT-cell cyclers that upload on this frame's tick: the arm runs
         // `FUN_80019D50` on a part whose gate `+0x9C` already reads past `1`
@@ -2518,6 +2578,43 @@ mod tests {
             Some(plain),
             "the next frame pays nothing"
         );
+    }
+
+    /// Each live `4C 61` cross-fade costs its job's frame
+    /// (`CLUT_CROSS_FADE_CALL_CYCLES`); a one-shot costs none.
+    #[test]
+    fn a_live_cross_fade_prices_its_job() {
+        let price = |fades: usize, one_shot: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Field;
+            w.toggles.field_frame_cost = true;
+            w.install_field_cost_table(Some(FieldCostTable::default()));
+            w.npcs.cull_view = Some(town01_view());
+            let op = legaia_engine_field::clut_fx::ClutCellFxOp {
+                a: (0, 495),
+                b: (16912, 0),
+                dest: (0, 478),
+                frames: 64,
+            };
+            for _ in 0..fades {
+                w.ambient.clut_fx.push(crate::world::ClutCellFx {
+                    op,
+                    phase: if one_shot {
+                        crate::world::ClutCellFxPhase::Immediate
+                    } else {
+                        crate::world::ClutCellFxPhase::Pending
+                    },
+                    holder: None,
+                });
+            }
+            w.price_field_frame();
+            w.clock.frame_cost.unwrap()
+        };
+        let base = price(0, false);
+        assert_eq!(price(12, true), base, "a one-shot runs no job");
+        let twelve = price(12, false) - base;
+        // `40908` cycles, about `19` hblanks.
+        assert!((18..=21).contains(&twelve), "{twelve}");
     }
 
     /// A sound-source close in the frame's scripts holds the frame a vblank

@@ -1422,7 +1422,7 @@ pub(super) fn battle_image(
     // (the gate), with the fixed tick as the deadline.
     // The capture's own frame step over its last stretch, as the headless
     // seed ran it (`RetailBattle::frame_step_seed`).
-    if battle.replay_keeps_default_step() {
+    if !battle.replay_prices_party_step() {
         env.push(("LEGAIA_BATTLE_PARTY_STEP", "0".to_string()));
     }
     // The capture's frame-cost ring, for a film that runs on from the gate
@@ -1447,6 +1447,9 @@ pub(super) fn battle_image(
         env.push(("LEGAIA_BATTLE_FRAME_STEP", format!("{step},{state}{from}")));
         if let Some(hold) = hold {
             env.push(("LEGAIA_BATTLE_FRAME_STEP_AFTER_ACCUM", hold.to_string()));
+        }
+        if let Some(phase) = battle.frame_step_seed_phase() {
+            env.push(("LEGAIA_BATTLE_FRAME_STEP_PHASE", phase.to_string()));
         }
     }
     // Diagnostic: the image child's whole seat, as handed over.

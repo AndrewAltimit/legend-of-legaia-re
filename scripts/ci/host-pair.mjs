@@ -4,13 +4,19 @@
 //
 //   scripts/ci/host-pair.mjs --site site --engine target/release-test/legaia-engine --out DIR
 //       [--scene town_walk,menu,...] [--mode retail,enhanced,night,...] [--every n] [--ticks n]
-//       [--gl swiftshader|egl] [--threshold 32] [--keep-all] [--from n] [--page-init js]
+//       [--gl swiftshader|egl] [--threshold 32] [--keep-all] [--from n] [--page-init js] [--msaa]
 //
 // The native side is `play-window`'s own capture sweep (`--screenshot-every`, `--pad-script`)
 // with `LEGAIA_SWEEP_TRACE` writing `engine-session::host_trace` beside each PNG. The page side
 // steps the page's frame by hand as frame-hash-web.mjs does, keys the same script through the
 // page's own listeners, and at each frame the native run captured composites the GL canvas and
 // the overlay canvas and reads the same trace through `debug_host_trace_text`.
+//
+// The page's GL context is asked for without multisampling unless `--msaa` says otherwise
+// (`--no-msaa` is accepted and is the default): on a real GPU a multisampled canvas copied
+// after its draws comes back black or stale on a few frames in a few hundred even behind a
+// finish and a read, and the copy, not the picture, then scores as a difference. PSX mode
+// draws into a single-sample target of its own either way.
 //
 // Each pair is reduced to 320x240 and scored: the share of pixels off by more than the threshold
 // in any channel. A trace difference names its first differing lines. Pairs over `--report` land
@@ -356,7 +362,7 @@ function nativeRun(engine, name, sc, mode, dir, opts) {
   if (sc.coins) a.push('--cheat-coins', String(sc.coins));
   if (sc.record) a.push('--play-record', sc.record.join(':'));
   for (const f of sc.flags || []) a.push('--set-flag', '0x' + f.toString(16));
-  if (sc.warp) a.push('--key-script', `${sc.warp.tick}:${sc.warp.key}`);
+  if (sc.warp) a.push('--key-script', `${sc.warp.tick}:Ctrl+${sc.warp.key}`);
   if (sc.lgsfPath) a.push('--resume-save', sc.lgsfPath);
   if (sc.boot) a.push('--boot-ui');
   if (sc.tweaks) a.push(...sc.tweaks.native);
@@ -507,9 +513,14 @@ async function pageRun(cfg) {
     const at = n + ran - 1;
     if (wanted.has(at)) {
       const o = document.getElementById('play-menu-canvas');
-      /* The page's picture: the GL canvas, what stacks on it. */
+      /* The page's picture: the GL canvas, what stacks on it, at the GL canvas's own size.
+       * The run's first native frame does not fix it: the slot machine's PSX frame is
+       * 640 x 240 on both hosts while the scene's is 320 x 240, and a copy drawn
+       * nearest-neighbour at the first frame's size dropped every other column of the
+       * 640-wide display that the native frame then averaged down to the compare size,
+       * so every edge of the machine read as a difference. */
       const page = document.createElement('canvas');
-      page.width = cfg.size[0]; page.height = cfg.size[1];
+      page.width = canvas.width || cfg.size[0]; page.height = canvas.height || cfg.size[1];
       const pc = page.getContext('2d');
       pc.imageSmoothingEnabled = false;
       /* A finish and a read of the drawing buffer ahead of the copy. On a real GPU (ANGLE over
@@ -715,7 +726,7 @@ async function main() {
       HTMLCanvasElement.prototype.getContext = function (kind, attrs) {
         return get.call(this, kind, /^webgl/.test(kind) ? { ...attrs, preserveDrawingBuffer: true, ...(noMsaa ? { antialias: false } : {}) } : (kind === '2d' ? { ...attrs, willReadFrequently: true } : attrs));
       };
-    }, !!arg('no-msaa'));
+    }, !arg('msaa'));
     await page.goto(`http://127.0.0.1:${port}/play.html${MODES[mode].query ? '?' + MODES[mode].query : ''}`);
     await (await page.$('input[type=file]')).setInputFiles(process.env.LEGAIA_DISC_BIN);
     await page.waitForFunction(() => !!window.__playRuntime, null, { timeout: 300000 });

@@ -1885,6 +1885,12 @@ pub struct RetailStepTrack {
     late_total: u64,
     /// The last one's.
     late_last: u16,
+    /// Vsyncs each frame ran past its step on the recording's own vsync
+    /// count (`over=n`), beside `frames`: the span the frame took, not only
+    /// the drive's share of it.
+    over: std::collections::BTreeMap<(u8, u8), Vec<u8>>,
+    /// The overrun of the frame [`Self::next_step`] last handed out.
+    over_last: u8,
 }
 
 impl RetailStepTrack {
@@ -1926,6 +1932,11 @@ impl RetailStepTrack {
                 .find_map(|w| w.strip_prefix("late=")?.parse().ok())
                 .unwrap_or(0);
             track.late.entry((state, phase)).or_default().push(late);
+            let over = line
+                .split_whitespace()
+                .find_map(|w| w.strip_prefix("over=")?.parse().ok())
+                .unwrap_or(0);
+            track.over.entry((state, phase)).or_default().push(over);
             prev_step = Some(step.max(1));
         }
         track
@@ -1962,6 +1973,12 @@ impl RetailStepTrack {
             .late
             .get(&(state, phase))
             .and_then(|l| l.get(*n))
+            .copied()
+            .unwrap_or(0);
+        self.over_last = self
+            .over
+            .get(&(state, phase))
+            .and_then(|o| o.get(*n))
             .copied()
             .unwrap_or(0);
         *n += 1;
@@ -2007,6 +2024,17 @@ impl RetailStepTrack {
     /// and takes `2`.
     pub fn late_vsyncs(&self) -> u64 {
         self.late_total
+    }
+
+    /// Vsyncs the frame whose step [`Self::next_step`] or [`Self::arm`] last
+    /// returned ran past that step on the recording's vsync count (`over=n`,
+    /// `scripts/mednafen/vsync-step-track.py`). `VSync(n)` (`FUN_8005FB84`)
+    /// waits on the step the frame before stored, so a frame whose work is
+    /// not done by that step's last blank runs on to the first blank after
+    /// it: the first frame of a costlier run. A frame past the key's last
+    /// line reads `0`.
+    pub fn last_over(&self) -> u8 {
+        self.over_last
     }
 
     /// Whether the film has begun.
@@ -2144,6 +2172,18 @@ mod tests {
         let mut t = RetailStepTrack::parse("53 2 1 late=1\n53 3 2\n53 3 2\n");
         t.arm(53, 2);
         assert_eq!((t.rekey_last(53, 3), t.late_vsyncs()), (Some(2), 0));
+    }
+
+    /// An `over=n` word rides with its frame, and a frame past the key's
+    /// recorded ones runs its step whole.
+    #[test]
+    fn a_step_track_hands_each_frame_its_overrun() {
+        let mut t = RetailStepTrack::parse("30 0 3 699\n30 0 3 842 over=1\n30 0 4 841\n");
+        assert_eq!((t.arm(30, 0), t.last_over()), (Some(3), 0));
+        assert_eq!((t.next_step(30, 0), t.last_over()), (Some(3), 1));
+        assert_eq!((t.next_step(30, 0), t.last_over()), (Some(4), 0));
+        assert_eq!((t.next_step(30, 0), t.last_over()), (Some(4), 0));
+        assert_eq!(t.last_cost(), Some(841));
     }
 
     /// The intro's completion frame reads retail's first sweep step on the

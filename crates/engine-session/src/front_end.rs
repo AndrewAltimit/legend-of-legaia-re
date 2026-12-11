@@ -32,6 +32,16 @@ use legaia_engine_system::input::PadButton;
 use legaia_engine_title::publisher_logos::PublisherLogosSession;
 use legaia_engine_title::title::{TitleEvent, TitleInput, TitleOutcome, TitlePhase, TitleSession};
 
+/// How long a play host drops presses (keys, controllers, touch) when the
+/// front end changes hands: after the loading that precedes the publisher
+/// logos, and after the title's NEW GAME opens the rules screen. A player
+/// mashing Start through the boot otherwise confirms a screen they have not
+/// seen: the rules screen's Start begins the run on the press after the one
+/// that opened it. Wall-clock milliseconds, the same on both hosts (the
+/// native window's `QUIET_INPUT`, the page's `play_input_quiet_ms`). A
+/// scripted run never arms it: its presses are the script.
+pub const FRONT_END_INPUT_QUIET_MS: u32 = 1000;
+
 /// The title's pad decode off a just-pressed PSX pad word.
 pub fn title_input(edge: u16) -> TitleInput {
     let hit = |b: PadButton| edge & b.mask() != 0;

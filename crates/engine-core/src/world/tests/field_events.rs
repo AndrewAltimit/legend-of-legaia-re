@@ -883,3 +883,52 @@ fn the_system_script_steps_once_per_game_frame() {
         "the install's pass, then one pass a game frame"
     );
 }
+
+/// The system SM opens a new pass while the player's engaged bit is down
+/// (`FUN_801DA51C`, `0x801DA794`), and a walk-on record raises the bit only
+/// once its first frame runs (`FUN_80039B7C`, `0x80039DB8`), behind the
+/// system node in the frame's walk: the system pass of the record's first
+/// frame runs ahead of the record, and from the next frame on the record
+/// holds it. Only the tile dispatch's spawn sits there; a fresh record
+/// installed any other way keeps the plain order.
+#[test]
+fn a_walk_on_record_holds_the_system_pass_from_its_second_frame() {
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    // `50 10` raises flag `0x010`, `0x21` closes the pass.
+    world.load_field_script(vec![0x50, 0x10, 0x21]);
+    world.field_vm.system_install_pass = false;
+    world.field_vm.system_pass_open = false;
+    world.cutscene.timeline =
+        Some(legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(vec![0x21], 0));
+    assert!(
+        !world.step_install_slice_ahead_of_records(),
+        "a record the tile dispatch did not spawn takes no pass ahead"
+    );
+    assert!(!world.system_flag_test(0x010));
+    world
+        .cutscene
+        .timeline
+        .as_mut()
+        .unwrap()
+        .tile_dispatch_spawn = true;
+    assert!(
+        world.step_install_slice_ahead_of_records(),
+        "the frame's system slice is spent ahead of the fresh record"
+    );
+    assert!(
+        world.system_flag_test(0x010),
+        "the pass opened under the fresh record"
+    );
+    // The record has run its first slice: the next frame reads its raise.
+    world.cutscene.timeline.as_mut().unwrap().stepped = true;
+    world.system_flag_clear(0x010);
+    world.field_pc = 0;
+    world.field_vm.system_pass_open = false;
+    assert!(!world.step_install_slice_ahead_of_records());
+    world.step_field_frame_slice();
+    assert!(
+        !world.system_flag_test(0x010),
+        "the record now holds the pass"
+    );
+}

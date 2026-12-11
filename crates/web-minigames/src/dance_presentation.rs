@@ -407,6 +407,14 @@ impl LegaiaMinigames {
         dance_venue_vp_in_frame(camera, b.origin, aspect).to_vec()
     }
 
+    /// The world point the baked hall, its tiles and the cast positions are
+    /// re-based on (the human dancer's floor spawn, whole units), `None`
+    /// when the cast did not decode. Added back, the bake is in raw world
+    /// coordinates: the frame the native window draws the hall in.
+    pub fn dance_origin(&self) -> Option<(f32, f32, f32)> {
+        self.dance_bodies.as_ref().map(|b| b.origin)
+    }
+
     /// The baked hall's triangles the PSX GPU draws under `camera`
     /// ([`dance_venue::psx_gpu_visible_indices`], the kernel the native
     /// window cuts its hall with): [`Self::dance_env_indices`] less every

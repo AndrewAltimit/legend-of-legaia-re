@@ -865,7 +865,16 @@ fn seed_and_settle_cut(
                     vec![card_port_blocks(ports, 0), card_port_blocks(ports, 1)],
                 );
             }
-            drive_pause_menu(&mut session, menu, &mut overlay)?
+            let sub = drive_pause_menu(&mut session, menu, &mut overlay)?;
+            // A shop state's merchant holds its talk parked on the op the
+            // shop opened from; seated behind the arm, the record resumes
+            // past it when the shop closes (`World::seed_engaged_talk`).
+            if menu.shop_instr.is_some()
+                && let Some((flat, cursor, saved)) = retail.engaged_talk
+            {
+                session.host.world.seed_engaged_talk(flat, cursor, saved);
+            }
+            sub
         }
         _ => None,
     };

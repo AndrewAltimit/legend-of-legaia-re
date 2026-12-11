@@ -54,6 +54,13 @@ use legaia_engine_session::battle_fx::BATTLE_WORLD_SCALE;
 /// `LineList`; the page has no line pipeline, so each edge draws as a thin
 /// untextured quad through the hybrid-flat shader path.
 const OUTLINE_FRAC: f32 = 0.03;
+/// The model a part's own stream bakes through: its own frame, unmoved.
+const IDENTITY_MODEL: [f32; 16] = [
+    1.0, 0.0, 0.0, 0.0, //
+    0.0, 1.0, 0.0, 0.0, //
+    0.0, 0.0, 1.0, 0.0, //
+    0.0, 0.0, 0.0, 1.0,
+];
 const OUTLINE_MIN: f32 = 1.0;
 
 /// Whether the per-billboard debug outline is emitted. **Off by default**,
@@ -170,6 +177,26 @@ pub(crate) struct BattleFxFrame {
     /// effects this frame's other streams link as. Any other frame bakes them
     /// into the main stream. Its own sub-streams and `models` stay empty.
     pub shadow: Option<Box<BattleFxFrame>>,
+    /// The field move-VM parts and draw-kind-4 nodes a frame under a GTE draw
+    /// camera (`play_render_gte_camera`) keeps out of the baked streams: each
+    /// in its own object frame with its model, as the native field-FX pass
+    /// draws each part (`FxFrame::push_draws`, `fx_cam * model`), so its
+    /// clip matrix takes the whole registers retail loads for the part
+    /// (`play_gte_draw_matrix`). Baked into world space, every corner of a
+    /// part read as a float vertex under the page's camera matrix, and its
+    /// edges left the window's.
+    pub parts: Vec<FxPartStream>,
+}
+
+/// One field-FX part's own stream ([`BattleFxFrame::parts`]).
+pub(crate) struct FxPartStream {
+    /// The part's mesh in its own frame, render state applied and back faces
+    /// dropped, laid out as the billboard stream.
+    pub stream: BattleFxFrame,
+    /// The page's model for it (`WORLD_FLIP * model`), column-major.
+    pub model: [f32; 16],
+    /// Its primitives link at their farthest corner.
+    pub far_corner: bool,
 }
 
 static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
@@ -183,6 +210,7 @@ static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
     models: Vec::new(),
     far: None,
     shadow: None,
+    parts: Vec::new(),
 };
 
 impl BattleFxFrame {
@@ -192,6 +220,28 @@ impl BattleFxFrame {
             self.far.get_or_insert_with(Default::default)
         } else {
             self
+        }
+    }
+
+    /// Where one field-FX part bakes, and through which model: a stream of
+    /// its own in its own frame under a GTE draw camera (`own`,
+    /// [`Self::parts`]), else the shared stream through `model`.
+    fn part_target(
+        &mut self,
+        own: bool,
+        far_corner: bool,
+        model: [f32; 16],
+    ) -> (&mut BattleFxFrame, [f32; 16]) {
+        if own {
+            self.parts.push(FxPartStream {
+                stream: BattleFxFrame::default(),
+                model,
+                far_corner,
+            });
+            let last = self.parts.len() - 1;
+            (&mut self.parts[last].stream, IDENTITY_MODEL)
+        } else {
+            (self.bake_target(far_corner), model)
         }
     }
 
@@ -736,6 +786,9 @@ impl LegaiaRuntime {
         // A part with a render state of its own (scale `+0x72`, colour word
         // `+0x74` / `+0x78`: `opdeene`'s additive light cone) bakes its pack
         // mesh with that state applied, as the native field-FX pass uploads.
+        // Under a GTE draw camera each part keeps its own frame and model
+        // ([`BattleFxFrame::parts`]), as the native pass draws it.
+        let own_parts = self.frame_gte_camera.is_some();
         for fp in &lists.field_parts {
             let model = mat4_mul(&outer, &fp.model);
             if !fp.draw.draws_rest_mesh()
@@ -758,13 +811,14 @@ impl LegaiaRuntime {
                         &mat4_mul(&cull, &fp.model),
                     );
                 }
-                bake_mesh(frame.bake_target(fp.far_corner), &model, &m);
+                let (target, bake) = frame.part_target(own_parts, fp.far_corner, model);
+                bake_mesh(target, &bake, &m);
                 // The untextured prims take the same state - the native
                 // field-FX pass's colour half. The map display's pointer is
                 // all `F*` / `G*`, so without this it baked nothing.
                 let mut c = legaia_tmd::mesh::tmd_to_color_mesh(tmd, &rtmd.raw);
                 fp.draw.apply_render_state_color(&mut c);
-                bake_color_mesh(frame.bake_target(fp.far_corner), &model, &c);
+                bake_color_mesh(target, &bake, &c);
                 continue;
             }
             frame.models.push(FxModelDraw {
@@ -775,23 +829,17 @@ impl LegaiaRuntime {
             });
         }
         for n in &lists.kind4 {
+            let (target, bake) =
+                frame.part_target(own_parts, n.far_corner, mat4_mul(&outer, &n.model));
             if n.single_sided {
                 let mut m = n.mesh.clone();
                 legaia_engine_world_views::effect_draws::retail_front_faces(
                     &mut m,
                     &mat4_mul(&cull, &n.model),
                 );
-                bake_mesh(
-                    frame.bake_target(n.far_corner),
-                    &mat4_mul(&outer, &n.model),
-                    &m,
-                );
+                bake_mesh(target, &bake, &m);
             } else {
-                bake_mesh(
-                    frame.bake_target(n.far_corner),
-                    &mat4_mul(&outer, &n.model),
-                    &n.mesh,
-                );
+                bake_mesh(target, &bake, &n.mesh);
             }
         }
         self.battle_fx = frame;
@@ -1080,6 +1128,75 @@ impl LegaiaRuntime {
         self.battle_fx.shadow_stream().normals.clone()
     }
 
+    /// How many field-FX parts drew in streams of their own this frame
+    /// ([`BattleFxFrame::parts`]: a frame under a GTE draw camera). Part `i`
+    /// is a mesh the page uploads (`play_field_fx_part_*(i)`, laid out as
+    /// the billboard stream) and draws through
+    /// [`Self::play_field_fx_part_model`].
+    pub fn play_field_fx_part_count(&self) -> u32 {
+        self.battle_fx.parts.len() as u32
+    }
+
+    /// Part `i`'s model, `16 x f32` column-major (the page's `vp` times it
+    /// is the native `fx_cam * model`); empty past the last part.
+    pub fn play_field_fx_part_model(&self, i: u32) -> Vec<f32> {
+        self.fx_part(i)
+            .map(|p| p.model.to_vec())
+            .unwrap_or_default()
+    }
+
+    /// Whether part `i`'s primitives link at their farthest corner.
+    pub fn play_field_fx_part_far_corner(&self, i: u32) -> bool {
+        self.fx_part(i).is_some_and(|p| p.far_corner)
+    }
+
+    /// [`Self::play_battle_fx_stamp`] for part `i`'s stream.
+    pub fn play_field_fx_part_stamp(&mut self, i: u32) -> u32 {
+        let key = self.fx_part(i).and_then(|p| fx_stream_key(&p.stream));
+        match key {
+            Some(k) => self
+                .exact_stamps
+                .stamp(crate::play::exact_actors::EXACT_SLOT_FX + 3 + i, k),
+            None => 0,
+        }
+    }
+
+    pub fn play_field_fx_part_positions(&self, i: u32) -> Vec<f32> {
+        self.fx_part(i)
+            .map(|p| p.stream.positions.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn play_field_fx_part_uvs(&self, i: u32) -> Vec<u8> {
+        self.fx_part(i)
+            .map(|p| p.stream.uvs.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn play_field_fx_part_cba_tsb(&self, i: u32) -> Vec<u16> {
+        self.fx_part(i)
+            .map(|p| p.stream.cba_tsb.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn play_field_fx_part_indices(&self, i: u32) -> Vec<u32> {
+        self.fx_part(i)
+            .map(|p| p.stream.indices.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn play_field_fx_part_flat_rgba(&self, i: u32) -> Vec<u8> {
+        self.fx_part(i)
+            .map(|p| p.stream.flat.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn play_field_fx_part_normals(&self, i: u32) -> Vec<f32> {
+        self.fx_part(i)
+            .map(|p| p.stream.normals.clone())
+            .unwrap_or_default()
+    }
+
     /// Whether FX model draw `i` links its primitives at their farthest
     /// corner (`FxPartModel::far_corner`): the page's `meanDepth` `2`.
     pub fn play_battle_fx_model_far_corner(&self, i: u32) -> bool {
@@ -1283,6 +1400,12 @@ impl LegaiaRuntime {
 }
 
 /// Every word of one stream the page uploads as a mesh; `None` when empty.
+impl LegaiaRuntime {
+    fn fx_part(&self, i: u32) -> Option<&FxPartStream> {
+        self.battle_fx.parts.get(i as usize)
+    }
+}
+
 fn fx_stream_key(f: &BattleFxFrame) -> Option<crate::play::exact_actors::ExactKey> {
     if f.positions.is_empty() {
         return None;

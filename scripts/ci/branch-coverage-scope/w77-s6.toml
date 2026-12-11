@@ -1,0 +1,289 @@
+# The overworld curvature builder's heap and gate arms, the CD read's stream
+# and libcd-result arms, and the field decoration pass's overflow fix-ups.
+
+[[arm]]
+entry = "0x800271A8"
+image = "7564dc7605f5f8f0"
+range = "0x800271D4..0x800271D8"
+verdict = "unported"
+reason = "the builder's early return while _DAT_8007B6A8 is clear: it leaves the previous buffers untouched. The port's table is one static built once (overworld_curvature::curvature_table), not a buffer a call refills, and whether a frame bends is the hosts' curve scale (camera_frame), so there is no call to skip"
+
+[[arm]]
+entry = "0x800271A8"
+image = "7564dc7605f5f8f0"
+range = "0x80027200..0x80027204"
+verdict = "unported"
+reason = "the first call's heap allocation of the 0x8000-byte ramp buffer (FUN_80017888(0, 0x8000) into _DAT_8007BB08): the port holds the ramp in a local and the table in a static (overworld_curvature::curvature_table), and has no retail heap"
+
+[[arm]]
+entry = "0x800271A8"
+image = "7564dc7605f5f8f0"
+range = "0x80027228..0x8002722C"
+verdict = "unported"
+reason = "the first call's heap allocation of the 0x8000-byte table buffer (FUN_80017888(0, 0x8000) into _DAT_8007BB04): the port's table is a static (overworld_curvature::curvature_table), with no retail heap behind it"
+
+[[arm]]
+entry = "0x8003E800"
+image = "bc6d4ce4df7f30f1"
+range = "0x8003E848..0x8003E84C"
+verdict = "unported"
+reason = "a stream queued at gp+0x928 is stopped (FUN_8003ED04(0)) before the read is issued; the port keeps no CD stream queue, its reads completing when issued (ProtCdDmaHost::async_lba_load)"
+
+[[arm]]
+entry = "0x8003F128"
+image = "4d9fa169175a6efd"
+range = "0x8003F188..0x8003F18C"
+verdict = "cannot-drive"
+reason = "gp+0x904 is zeroed at 0x8003F15C, one call (FUN_8005C42C) before the test, and only the CD callbacks (stores at 0x8003DB04..0x8003DCEC) raise it, so the CdSync / CdControl(9) arm runs only when a CD interrupt lands inside that call; the interpreter delivers no CD interrupt"
+
+[[arm]]
+entry = "0x8003F128"
+image = "4d9fa169175a6efd"
+range = "0x8003F1C0..0x8003F1C4"
+verdict = "unported"
+reason = "CdControl(CdlSetloc) answering other than 2 arms the retry countdown gp+0x958 = 0xB4 and leaves the read callback unset; the port issues no libcd command, its read completing or failing as it is issued (ProtCdDmaHost::kick_libcd_read)"
+
+[[arm]]
+entry = "0x801F7088"
+image = "79e9f396e3452c27"
+range = "0x801F7278..0x801F727C"
+verdict = "unreachable"
+reason = "the first-column rounding's fix-up on the positive side: under s > 0 (blez at 0x801F726C) negu leaves -s < 0, so bgez never branches (FUN_801F7088 in PROT 0900)"
+
+[[arm]]
+entry = "0x801F7088"
+image = "79e9f396e3452c27"
+range = "0x801F7290..0x801F7294"
+verdict = "unreachable"
+reason = "the first-column rounding's overflow fix-up: -s + 0x7F turns negative only for s within 0x7F of i32::MIN; s is the focus X word less the window's left edge, which stay inside the map's +-0x8000 span (FUN_801F7088 in PROT 0900)"
+
+[[arm]]
+entry = "0x801F7088"
+image = "79e9f396e3452c27"
+range = "0x801F72B0..0x801F72B4"
+verdict = "unreachable"
+reason = "the first-row rounding's fix-up on the positive side: under s > 0 (blez at 0x801F72A8) negu leaves -s < 0, so bgez never branches (FUN_801F7088 in PROT 0900)"
+
+[[arm]]
+entry = "0x801F7088"
+image = "79e9f396e3452c27"
+range = "0x801F72C8..0x801F72CC"
+verdict = "unreachable"
+reason = "the first-row rounding's overflow fix-up: -s + 0x7F turns negative only for s within 0x7F of i32::MIN; s is the focus Z word less the window's top edge, which stay inside the map's +-0x8000 span (FUN_801F7088 in PROT 0900)"
+
+[[arm]]
+entry = "0x80016444"
+image = "72327ebd079f7c03"
+range = "0x8001646C..0x80016518"
+verdict = "unported"
+reason = "the master frame driver's error-counter prints through 0x8001A068 ('cd err count', 'RETRY', 'WORK ERR', 'PRG ERR', 'WARNING BGM NO', 'WARNING VAB NO'), each under its counter being non-zero; the engine carries no dev print"
+
+[[arm]]
+entry = "0x80016444"
+image = "72327ebd079f7c03"
+range = "0x800167D0..0x800167F0"
+verdict = "unported"
+reason = "the field frame's heap prints under gp+0x550 ('Memory Warning' below 0x1000 free, 'Memory allocation ERR' when negative) through 0x8001A068; the engine carries no dev print and no retail heap"
+
+[[arm]]
+entry = "0x80016444"
+image = "72327ebd079f7c03"
+range = "0x80016854..0x80016858"
+verdict = "unported"
+reason = "the debug HUD's 'main free mem' line under gp+0x550, inside the gp+0x3B8 & 8 debug block, through 0x8001A068; the engine carries no dev print and no retail heap"
+
+[[arm]]
+entry = "0x80016444"
+image = "72327ebd079f7c03"
+range = "0x800168DC..0x800168F0"
+verdict = "unported"
+reason = "the 'PACK SIZE %d FREE %d' print under _DAT_8007B98C, pad bit 2 of gp+0x538 and mode 0x15, through 0x8001A068; the engine carries no dev print"
+
+[[arm]]
+entry = "0x8003E104"
+image = "49d0012ec57dbb3b"
+range = "0x8003E1FC..0x8003E200"
+verdict = "unreachable"
+reason = "the bank read's by-name development path, taken when _DAT_8007B8C2 == 0; retail boots with the PROT-index flag set (stored at 0x80015F08, docs/subsystems/asset-loader.md), the same gate FUN_8003DE7C's by-name arm sits behind"
+
+[[arm]]
+entry = "0x8003E104"
+image = "49d0012ec57dbb3b"
+range = "0x8003E25C..0x8003E338"
+verdict = "unreachable"
+reason = "the by-name development path's body (the host file open, its error count _DAT_8007B86E and the sector reads): reached only through the 0x8003E1FC fall-through, which the PROT-index flag set at boot never takes"
+
+[[arm]]
+entry = "0x8003E104"
+image = "49d0012ec57dbb3b"
+range = "0x8003E214..0x8003E218"
+verdict = "unported"
+reason = "a read still open (gp+0x988 > 0) is drained through FUN_8003DE7C(0) before the bank read is issued; the port's reads complete when issued (ProtCdDmaHost::async_lba_load), so none is ever open here"
+
+[[arm]]
+entry = "0x8003E104"
+image = "49d0012ec57dbb3b"
+range = "0x8003E22C..0x8003E230"
+verdict = "unported"
+reason = "a stream queued at gp+0x928 is stopped (FUN_8003ED04(0)) before the bank read is issued; the port keeps no CD stream queue"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028230..0x80028234"
+verdict = "unreachable"
+reason = "the phase word's sign test: the phase is the third argument shifted right logically by 8 (srl at 0x80028168), under 2^24, so bgez always branches"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028258..0x8002825C"
+verdict = "unported"
+reason = "a shape nibble of 8 or more skips the shape table (sltiu 8 at 0x80028244) and builds from stack words no path initialised; effect_default_arm::build returns None for it rather than inventing those words"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x800283FC..0x80028400"
+verdict = "unreachable"
+reason = "the last case of a switch on mode & 3 (andi at 0x800283E0): values 1, 0 and 2 branch away above, so 3 always takes the beq and the default jump never runs"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x800285A4..0x800285A8"
+verdict = "unreachable"
+reason = "a zero column count: every shape arm the table at 0x80010BC0 names raises t8 to at least 1 (0x80028290 to 3, 0x80028318 / 0x80028344 to 1), and no later instruction lowers it, so the column loop's beqz never branches"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028948..0x8002894C"
+verdict = "unreachable"
+reason = "a zero column count on the jittered loop: t8 is at least 1 after every shape arm (see 0x800285A4) and only spilled and restored around the rand() calls (0x800289E4 / 0x80028AF4)"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028D58..0x80028D5C"
+verdict = "unreachable"
+reason = "the textured columns' count (object +0x14 >> 2) is never zero: the textured path runs only for a non-zero sub-mode, which multiplies +0x14 by four at 0x8002838C..0x800283A4, and +0x14 is at least 1 (t8, three t8, or a phase of at least 1)"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80028DE0..0x80028DE4"
+verdict = "unreachable"
+reason = "sub-mode 0 at the texture switch: the switch sits on the textured path, which a zero sub-mode never enters (0x80028D44), so the value is never 0 there"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80029388..0x8002938C"
+verdict = "unreachable"
+reason = "the untextured columns' count (object +0x14) is at least 1 on every shape arm (t8, three t8, or a phase of at least 1), so the beqz never branches"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80029478..0x8002947C"
+verdict = "unreachable"
+reason = "a zero column count on the closing loop: t8 is at least 1 after every shape arm (see 0x800285A4)"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x80029688..0x8002968C"
+verdict = "unreachable"
+reason = "a zero column count on the last loop: t8 is at least 1 after every shape arm (see 0x800285A4)"
+
+[[arm]]
+entry = "0x801CF0D8"
+image = "725e05e59435d20e"
+range = "0x801CFF5C..0x801CFFB8"
+verdict = "unported"
+reason = "PROT 0975's dev reel forcing: under the dev print flag _DAT_8007B9B0 (stored only by PROT 0971's debug overlay) the held pad bits 4 / 8 / 1 / 2 write a forced result mode 1 / 2 / 3 / 0 into 0x801D3CAC; the engine carries no dev cheat"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "c0662712b7dc1e0c"
+range = "0x801D1B54..0x801D1B58"
+verdict = "unported"
+reason = "PROT 0980's award under the wipe's pause flag: both arms return -1, the dev print flag _DAT_8007B9B0 only adding a print through 0x8001A068 first; the port's judging_closed returns Ignored, and the engine carries no dev print"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "c0662712b7dc1e0c"
+range = "0x801D1BB4..0x801D1BF8"
+verdict = "unported"
+reason = "PROT 0980's dev score cheat: under the dev print flag _DAT_8007B9B0 (stored only by PROT 0971's debug overlay) a held pad bit 4 adds 1000 to the dancer's counter at 0x801D544C, wrapping at 3000; the engine carries no dev cheat"
+
+[[arm]]
+entry = "0x801CF0D8"
+image = "725e05e59435d20e"
+range = "0x801CF12C..0x801CF130"
+verdict = "unreachable"
+reason = "the state word DAT_801D3C84 past the 101-entry jump table: its stores are 0 (FUN_801CEC94, 0x801CEDCC), the constants 1 / 4 / 0x32 / 0x5A / 100 and s0 = 1 (0x801CF9E4), and +1 / +2 steps out of cases 0, 1, 2, 50..54 and 56 (0x801CF1A4 .. 0x801CFC24), each landing on 1..4, 50..54, 56, 57, 90 or 100; nothing stores 101 or more, so sltiu 0x65 always passes"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "c0662712b7dc1e0c"
+range = "0x801D1DFC..0x801D1E00"
+verdict = "unreachable"
+reason = "a negative groove gauge: DAT_801D544C[i] is only cleared (0x801CFA50, 0x801D0BB8, 0x801D12AC), raised by 1000 (0x801D1D78) or by DAT_801D6088 (0x801D1EFC / 0x801D203C), whose one store is 0xFA (0x801D1A50), clamped down to 0xBB7 (0x801D22E4) and copied from dancer 0 (0x801D13AC), so it is never negative and bgez always branches"
+
+[[arm]]
+entry = "0x80035A4C"
+image = "0f9ee4e124547a4d"
+range = "0x80035A80..0x80035A84"
+verdict = "unreachable"
+reason = "the inner lookup rereads the list head gp+0x148 the outer walk read non-null at 0x80035A54; the walk calls nothing and stores only node +0x1E / +0x20, so the head is still non-null"
+
+[[arm]]
+entry = "0x80035A4C"
+image = "0f9ee4e124547a4d"
+range = "0x80035A90..0x80035A94"
+verdict = "unreachable"
+reason = "the inner lookup's empty-ring exit: the outer walk only reaches the lookup with the ring non-empty (0x80035A64), and the same unmodified ring is walked again"
+
+[[arm]]
+entry = "0x80035A4C"
+image = "0f9ee4e124547a4d"
+range = "0x80035AB4..0x80035AB8"
+verdict = "unreachable"
+reason = "the inner lookup running off the ring's end: it searches for the outer node's own id (+0x8, loaded at 0x80035A7C) from the ring's first node, and the outer node is on that ring, so a match always stops it first"
+
+[[arm]]
+entry = "0x80035A4C"
+image = "0f9ee4e124547a4d"
+range = "0x80035ABC..0x80035AC0"
+verdict = "unreachable"
+reason = "the lookup's not-found result (a0 == head): the lookup always matches before the ring's end (see 0x80035AB4)"
+
+[[arm]]
+entry = "0x80035A4C"
+image = "0f9ee4e124547a4d"
+range = "0x80035AC8..0x80035ACC"
+verdict = "unreachable"
+reason = "a null lookup result: a0 is the non-null head's ring node the lookup stopped on; it is cleared only on the not-found exit (0x80035AC4), which never runs (see 0x80035ABC)"
+
+[[arm]]
+entry = "0x8002B28C"
+image = "fbf380783c15d9da"
+range = "0x8002B2F0..0x8002B2F4"
+verdict = "unreachable"
+reason = "a zero entry count past the index test: the walk is entered only when the index is below the count byte (sltu at 0x8002B2D8), so the count is at least 1"
+
+[[arm]]
+entry = "0x8003A9D4"
+image = "f272386aab5ffd59"
+range = "0x8003AA08..0x8003AA0C"
+verdict = "unreachable"
+reason = "a zero binding count at the record loop's head: the first record is entered past the beq at 0x8003A9F0 and every later one past the bne at 0x8003AB1C, both on the same count byte t0"
+
+[[arm]]
+entry = "0x80028158"
+image = "8a5f5d82e291563c"
+range = "0x800285E0..0x800285E4"
+verdict = "unreachable"
+reason = "a zero pair count: sp90 is stored 1 by the ring arm and 3 by the crown and star arms (the shape table's three targets), and the jittered shapes 4 / 5 leave for 0x800288AC before this loop, so the beqz never branches"

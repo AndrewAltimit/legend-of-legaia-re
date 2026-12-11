@@ -1588,7 +1588,7 @@ SIM_PAIRS: list[dict[str, object]] = [
                 "crates/engine-shell/src/window/field_render.rs",
                 "rebuild_field_lit_meshes",
             ),
-            "web": ("crates/web-play/src/play/field_mesh.rs", "field_mesh_posed_lit"),
+            "web": ("crates/web-play/src/play/field_mesh.rs", "field_mesh_lit_fold"),
         },
         "mode": "symbols_all",
         "symbols": ["field_lit_mesh", "field_light"],

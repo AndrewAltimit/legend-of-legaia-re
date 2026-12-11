@@ -21,6 +21,14 @@ use crate::runtime::LegaiaRuntime;
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
+    /// How long the page's front end drops presses after the title starts
+    /// off a disc load and after NEW GAME opens the rules screen, in
+    /// milliseconds: the native window's quiet window
+    /// (`legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS`).
+    pub fn play_input_quiet_ms(&self) -> u32 {
+        legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS
+    }
+
     /// Open the New Game rules screen over the card rack (the native
     /// window's NEW GAME arm). `false` without a disc session or the menu
     /// font, or in retail-faithful mode, which leaves the page to start the

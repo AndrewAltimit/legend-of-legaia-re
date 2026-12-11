@@ -1161,6 +1161,10 @@ pub(super) struct PlayWindowApp {
     /// Shift held (`ModifiersChanged`), for the `F12` panel's `Shift+Tab`
     /// and `Shift+Delete`.
     pub(super) shift_held: bool,
+    /// Ctrl held (`ModifiersChanged`): the dev and minigame keys are `Ctrl`
+    /// chords, so their letters stay free for the pad bindings
+    /// ([`Self::chord`]).
+    pub(super) ctrl_held: bool,
     /// The fullscreen key's leading edge (a held key repeats).
     pub(super) fullscreen_key_held: bool,
     /// The occlusion fade's **visibility gate**: the static scene's
@@ -1485,6 +1489,9 @@ pub(super) struct FieldLitMeshes {
     /// Parallel to `field_posed_props`: the variant each prop's frame-0
     /// rest mesh takes.
     pub(super) posed: Vec<Option<usize>>,
+    /// Parallel to `world_map_terrain_draws`: the variant each overworld
+    /// landmark or decoration stamp takes.
+    pub(super) world_map: Vec<Option<usize>>,
     /// The light the variants were shaded under.
     pub(super) light: Option<legaia_render_kernels::field_light::FieldLight>,
 }

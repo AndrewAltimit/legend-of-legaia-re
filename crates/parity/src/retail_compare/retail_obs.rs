@@ -425,6 +425,11 @@ pub struct RetailObs {
     /// saved on it ([`retail_talk_facing_save`]), which the walk film seats
     /// so the talk's end restores it.
     pub talk_facing_save: Option<(u16, u16)>,
+    /// A shop state's engaged merchant: `(flat, record cursor, saved
+    /// heading)` ([`retail_engaged_talk`]), the talk parked on the op `0x49`
+    /// the shop opened from, which the menu drive seats so the record
+    /// resumes past the op when the shop closes.
+    pub engaged_talk: Option<(u16, u16, u16)>,
     /// The touch mailbox `DAT_80073F1C` the state holds posted (the posted
     /// actor's `+0x50`), which the walk film seats on that placement's
     /// stream ([`World::seed_ambient_touch_mailbox`]).
@@ -809,6 +814,11 @@ impl RetailObs {
             },
             talk_facing_save: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_talk_facing_save(ram)
+            } else {
+                None
+            },
+            engaged_talk: if matches!(class, StateClass::Menu) {
+                retail_engaged_talk(ram)
             } else {
                 None
             },
@@ -1811,6 +1821,7 @@ impl RetailObs {
             staging_source: None,
             cast_start_source: None,
             strike_source: None,
+            displayed_source: None,
             cast_ground_source: None,
             ..entry.clone()
         };
@@ -1859,6 +1870,7 @@ impl RetailObs {
             staging_source: None,
             cast_start_source: None,
             strike_source: None,
+            displayed_source: None,
             cast_ground_source: None,
             ..entry.clone()
         };
@@ -1912,6 +1924,7 @@ impl RetailObs {
             staging_source: None,
             cast_start_source: None,
             strike_source: None,
+            displayed_source: None,
             cast_ground_source: None,
             ..entry.clone()
         };
@@ -1977,9 +1990,29 @@ fn strike_source_headings(entry: &CorpusEntry, scus: &[u8]) -> Vec<(u32, u32, i3
     }
 }
 
+/// The camera words of the capture's `displayed_source`
+/// ([`crate::retail_compare_battle::with_displayed_words`]); `None` without
+/// one or where it does not read.
+fn displayed_source_words(entry: &CorpusEntry, scus: &[u8]) -> Option<[i32; 9]> {
+    let (emulator, path) = entry.displayed_source.as_ref()?;
+    match *emulator {
+        "mednafen" => MednafenState::from_path(path).ok().and_then(|st| {
+            st.main_ram()
+                .ok()
+                .map(crate::retail_compare_battle::camera_words)
+        }),
+        _ => psx_pcsx_redux::gpu::load_with_scus(path, scus)
+            .ok()
+            .map(|(st, _)| crate::retail_compare_battle::camera_words(st.main_ram())),
+    }
+}
+
 pub fn read_retail(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
     let headings = strike_source_headings(entry, scus);
-    crate::retail_compare_battle::with_earlier_headings(headings, || read_retail_in(entry, scus))
+    let words = displayed_source_words(entry, scus);
+    crate::retail_compare_battle::with_earlier_headings(headings, || {
+        crate::retail_compare_battle::with_displayed_words(words, || read_retail_in(entry, scus))
+    })
 }
 
 fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {

@@ -79,7 +79,7 @@ struct Scenario {
     battle_pad: Option<fn(&legaia_engine_core::world::World) -> u16>,
     /// `(tick, sub_id, key)`: launch minigame `sub_id` ahead of the display
     /// frame that reaches `tick` - natively through the window's own
-    /// minigame key (`key`, which arms the mode-24 door warp, or opens the
+    /// minigame chord (`key`, `Ctrl+KeyO`, which arms the mode-24 door warp, or opens the
     /// pond for fishing), on the page through its picker's
     /// `play_mg_debug_warp` (`play_fishing_start` for sub-id `0`). Two
     /// ids past the warp space stand for the game-mode seat:
@@ -1175,7 +1175,7 @@ fn minigame_scenario(
 #[test]
 fn slot_machine_frames_match_across_hosts() {
     let parted = run(
-        &minigame_scenario(&[(20, 3, "KeyO")], slots_entered_and_left),
+        &minigame_scenario(&[(20, 3, "Ctrl+KeyO")], slots_entered_and_left),
         ALL,
     );
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -1184,7 +1184,7 @@ fn slot_machine_frames_match_across_hosts() {
 #[test]
 fn baka_fighter_frames_match_across_hosts() {
     let parted = run(
-        &minigame_scenario(&[(20, 4, "KeyB")], baka_entered_and_left),
+        &minigame_scenario(&[(20, 4, "Ctrl+KeyB")], baka_entered_and_left),
         ALL,
     );
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -1193,7 +1193,7 @@ fn baka_fighter_frames_match_across_hosts() {
 #[test]
 fn dance_frames_match_across_hosts() {
     let parted = run(
-        &minigame_scenario(&[(20, 6, "KeyK")], dance_entered_and_left),
+        &minigame_scenario(&[(20, 6, "Ctrl+KeyK")], dance_entered_and_left),
         ALL,
     );
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -1202,7 +1202,7 @@ fn dance_frames_match_across_hosts() {
 #[test]
 fn fishing_frames_match_across_hosts() {
     let parted = run(
-        &minigame_scenario(&[(20, 0, "KeyL")], fishing_entered_and_left),
+        &minigame_scenario(&[(20, 0, "Ctrl+KeyL")], fishing_entered_and_left),
         ALL,
     );
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -1211,7 +1211,7 @@ fn fishing_frames_match_across_hosts() {
 #[test]
 fn muscle_dome_frames_match_across_hosts() {
     let parted = run(
-        &minigame_scenario(&[(20, 5, "KeyM")], dome_entered_and_left),
+        &minigame_scenario(&[(20, 5, "Ctrl+KeyM")], dome_entered_and_left),
         ALL,
     );
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");

@@ -70,6 +70,9 @@ BRANCH_OWNED = {
     "`clearOcclusionFocus()`; only the field branch re-stages it",
     "setGroundEnable": "the battle branch turns the field ground pass off and "
     "the non-battle path turns it back on, every frame",
+    "setGteCamera": "cleared every frame ahead of the branches by "
+    "`_stageFrameState` (`setGteCamera(null, null)`); only the field branch "
+    "and the minigame draw re-stage it",
     "setFogOrigin": "not called by the play page",
     "setOceanColor": "not called by the play page",
     "setTextureFilter": "the persisted Texture filter option, staged from "
