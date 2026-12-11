@@ -1102,7 +1102,7 @@ impl ScratchImage {
 /// and swirl), the field overlays' own code at `0x801CFA48` (the ribbon
 /// emitter is battle-overlay code), and the scene streams that land in the
 /// buffer on a load.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct DefaultArmScratch {
     bytes: Vec<u8>,
     /// The sprite arm's image, reused node to node so the list walk does not
@@ -1113,6 +1113,27 @@ pub struct DefaultArmScratch {
     ribbon_steps: Vec<crate::effect_ribbon::RibbonStep>,
     /// The default arm's build buffer, reused the same way.
     mem: Mem,
+}
+
+/// The pools are empty between calls, so a copy is the block's bytes: a
+/// clone starts with empty pools, and [`Clone::clone_from`] keeps the
+/// pools' storage and the bytes' own, so a host that refills one draw-side
+/// copy from the world's block each frame allocates nothing for it.
+impl Clone for DefaultArmScratch {
+    fn clone(&self) -> Self {
+        Self {
+            bytes: self.bytes.clone(),
+            ..Self::default()
+        }
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.bytes.clone_from(&source.bytes);
+        self.sprite.clear();
+        self.ribbon.clear();
+        self.ribbon_steps.clear();
+        self.mem.clear();
+    }
 }
 
 impl DefaultArmScratch {
@@ -1132,8 +1153,42 @@ impl DefaultArmScratch {
         rand: R,
         screen_page: i16,
     ) -> Option<Build> {
-        let (start, end, shape) =
-            self.build_in_place(mode, packed, src, trig, rand, screen_page)?;
+        self.build_with(mode, packed, src, trig, rand, screen_page, true)
+    }
+
+    /// [`Self::build`], storing the result into the block only when
+    /// `store`: a node the list walk skips is built over the block, for its
+    /// mesh, and leaves the block as it was.
+    #[allow(clippy::too_many_arguments)]
+    pub fn build_with<T: TrigTable, R: FnMut() -> u32>(
+        &mut self,
+        mode: u32,
+        packed: u32,
+        src: &[u8; 0x24],
+        trig: &T,
+        rand: R,
+        screen_page: i16,
+        store: bool,
+    ) -> Option<Build> {
+        let built = if store {
+            self.build_in_place(mode, packed, src, trig, rand, screen_page)
+        } else {
+            build_in(
+                &mut self.mem,
+                &self.bytes,
+                0x8000_0000 + SCRATCH_OFFSET,
+                mode,
+                packed,
+                src,
+                trig,
+                rand,
+                screen_page,
+            )
+        };
+        let Some((start, end, shape)) = built else {
+            self.mem.clear();
+            return None;
+        };
         let b = Build {
             out_va: 0x8000_0000 + SCRATCH_OFFSET,
             bytes: self.mem.bytes[start..end].to_vec(),
@@ -1291,20 +1346,14 @@ pub fn default_arm_vram_mesh_in(
 ) -> Option<legaia_tmd::mesh::VramMesh> {
     let (mode, packed, src) = call_args(s)?;
     // A node the list walk skips runs no build, so leaves the block alone.
-    let mut held;
-    let scratch = if s.flags & 0xA != 0 {
-        held = scratch.clone();
-        &mut held
-    } else {
-        scratch
-    };
-    let b = scratch.build(
+    let b = scratch.build_with(
         mode,
         packed,
         &src,
         &crate::effect_ribbon::RetailTrig,
         bios_rand(s.draw_rand_seed),
         0,
+        s.flags & 0xA == 0,
     )?;
     // A node the model draw sends to the shatter renderer (`+0x7A` up,
     // `0x8001B45C`) never reaches the prim dispatcher, so its quads are not

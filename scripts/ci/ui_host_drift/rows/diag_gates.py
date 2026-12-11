@@ -25,6 +25,11 @@ from ui_host_drift.roots import REPO
 # the env name on both sides.
 DIAG_GATES: list[dict[str, object]] = [
     {
+        "env": "LEGAIA_DIAG_ALLOC_SITE_EVERY",
+        "additive": False,
+        "note": "bench-alloc builds: the allocation-site sampler keeps one stack in N (1 = all), eight frames deep; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_FIELD_RIPPLE",
         "additive": False,
         "note": "field ripple: logs each scene write of its three words; draws nothing",

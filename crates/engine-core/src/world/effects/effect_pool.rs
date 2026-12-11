@@ -47,6 +47,14 @@ pub struct EffectMasterSeed {
     pub legs: Vec<(i16, i16)>,
 }
 
+thread_local! {
+    /// The draw pass's copy of the scratch block
+    /// ([`World::active_effect_kind4_draws`]), whose pools outlive the frame.
+    static KIND4_DRAW_SCRATCH: std::cell::RefCell<
+        legaia_engine_effects::effect_default_arm::DefaultArmScratch,
+    > = std::cell::RefCell::new(Default::default());
+}
+
 impl World {
     /// Stand the effect pool's masters where a captured state's stood
     /// (`Pool::install_master_snapshot`): a master the state caught
@@ -582,8 +590,11 @@ impl World {
         &self,
     ) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
         // The default arm's builds share one scratch block, each over what
-        // the one before it left (`World::default_arm_scratch`).
-        let mut scratch = self.default_arm_scratch.clone();
+        // the one before it left (`World::default_arm_scratch`). The draw
+        // builds over a copy, kept per thread and refilled in place, so its
+        // pools keep their storage from frame to frame.
+        let mut scratch = KIND4_DRAW_SCRATCH.with(|c| std::mem::take(&mut *c.borrow_mut()));
+        scratch.clone_from(&self.default_arm_scratch);
         let mut out = self.active_effect_ribbons();
         for (key, scene) in self.battle_fx_scenes() {
             let from = out.len();
@@ -604,6 +615,7 @@ impl World {
         }
         // The fishing venue's ambient ripples: default-arm rings too.
         out.extend(self.minigames.fishing_venue.ripple_draws_in(&mut scratch));
+        KIND4_DRAW_SCRATCH.with(|c| *c.borrow_mut() = scratch);
         out
     }
 
