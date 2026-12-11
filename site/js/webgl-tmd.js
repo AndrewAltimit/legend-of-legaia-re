@@ -952,8 +952,14 @@ class TmdRenderer {
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.locMvp, false, mvp);
     gl.uniformMatrix4fv(this.locModel, false, IDENTITY4);
-    /* No GTE draw camera here: the scene pass stages its own. */
-    this._stageGteFrame(false);
+    /* The GTE draw camera (`setGteCamera`) reaches only a draw under an
+     * engine view-projection - the play page's dance hall and Baka duel,
+     * whose frame stages it as the native window's `active_gte_camera` does
+     * for those venues: the one mesh, world space under the identity model,
+     * takes the whole registers of that camera. */
+    const gteOn = !!(this.mvpOverride && this.gteDrawMatrix);
+    this._stageGteFrame(gteOn);
+    if (gteOn) this._stageGteDraw(mvp, IDENTITY4, false);
     if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, 0);
     /* The single-mesh viewer never bends (the curve is an overworld
      * scene-pass term, staged by renderAssembled). */

@@ -132,6 +132,21 @@
     }
   }
 
+  /* The frame's GTE draw camera under PSX mode (`play_render_gte_camera`,
+   * the venue's camera in the GTE's words): the dance hall's and the Baka
+   * duel's one draw then takes the whole registers the native window's
+   * `active_gte_camera` stages for them. `window.__psxGteCamera = false`
+   * keeps the f32 matrix. The field branch clears it every frame. */
+  function stageGteCamera(rt, view) {
+    const r = view.renderer;
+    if (!r || !r.setGteCamera || window.__psxGteCamera === false) return;
+    if (typeof rt.play_render_gte_camera !== 'function' || typeof rt.play_gte_draw_matrix !== 'function') return;
+    let words = null;
+    try { words = rt.play_render_gte_camera(true); } catch (_) { words = null; }
+    const on = !!(words && words.length === 8);
+    r.setGteCamera(on ? words : null, on ? (mvp, cell) => rt.play_gte_draw_matrix(mvp, cell) : null);
+  }
+
   function renderScene(view, sc) {
     const r = view.renderer;
     if (!r) return;
@@ -408,6 +423,7 @@
     const c = r.canvas;
     const vp = rt.play_mg_baka_scene_vp(c.width / Math.max(c.height, 1));
     r.mvpOverride = vp.length === 16 ? Float32Array.from(vp) : null;
+    stageGteCamera(rt, view);
     r.render(0, 0, 1, 0, 0, [0, 0, 0], 1);
     r.mvpOverride = null;
   }
@@ -446,8 +462,18 @@
     if (env) parts.push(env);
     if (markers) parts.push(markers);
     const buf = concatBuffers(parts);
+    /* Raw world coordinates, as the native window draws the hall (`mvp:
+     * cam`): the bake comes re-based on the human dancer's spawn, and the
+     * page adds it back and frames through the world camera
+     * (`play_mg_dance_venue_vp_world`). Under PSX mode's GTE draw camera the
+     * one draw then takes the camera's own registers; in the re-based frame
+     * the camera translation floored apart from the window's. */
+    const origin = typeof rt.play_mg_dance_origin === 'function'
+      && typeof rt.play_mg_dance_venue_vp_world === 'function' ? rt.play_mg_dance_origin() : null;
+    const world = origin && origin.length === 3 ? origin : null;
+    if (world) addOrigin(buf.pos, 0, buf.pos.length, world);
     const sc = {
-      kind: 'dance', gen,
+      kind: 'dance', gen, world,
       markerBase: markers ? buf.bases[1 + (env ? 1 : 0)] : -1,
       /* Where the hall's triangles sit in the combined index list, so each
        * frame can draw only the ones the PSX GPU would (hallIndices). */
@@ -463,6 +489,13 @@
     const flags = env ? { cullBackfaces: true, cullFrontFace: 'cw', semiTwoPass: true } : {};
     if (!takeRenderer(view, rt.play_mg_dance_body_vram(), buf, flags)) return null;
     return sc;
+  }
+
+  /* `o` added to every vertex of `pos[from..to)` (`[x, y, z]` triples). */
+  function addOrigin(pos, from, to, o) {
+    for (let i = from; i < to; i += 3) {
+      pos[i] += o[0]; pos[i + 1] += o[1]; pos[i + 2] += o[2];
+    }
   }
 
   /* The hall under the engine camera draws only the triangles the PSX GPU
@@ -527,10 +560,15 @@
       S.scene = sc;
     }
     if (sc && gen >= 0) {
-      sc.out.set(rt.play_mg_dance_scene_positions(), 0);
+      const cp = rt.play_mg_dance_scene_positions();
+      sc.out.set(cp, 0);
+      if (sc.world) addOrigin(sc.out, 0, cp.length, sc.world);
       if (sc.markerBase >= 0) {
         const mp = rt.play_mg_dance_marker_step(1);
-        if (mp.length) sc.out.set(mp, sc.markerBase * 3);
+        if (mp.length) {
+          sc.out.set(mp, sc.markerBase * 3);
+          if (sc.world) addOrigin(sc.out, sc.markerBase * 3, sc.markerBase * 3 + mp.length, sc.world);
+        }
       }
     }
     /* The hall's ambient tree repaints its palettes and strips every frame. */
@@ -543,9 +581,11 @@
      * staged pose, from the engine kernel the native window draws with). */
     if (sc && typeof rt.play_mg_dance_venue_vp === 'function' && view.renderer) {
       const c = view.renderer.canvas;
-      sc.vp = rt.play_mg_dance_venue_vp(c.width / Math.max(c.height, 1));
+      const aspect = c.width / Math.max(c.height, 1);
+      sc.vp = sc.world ? rt.play_mg_dance_venue_vp_world(aspect) : rt.play_mg_dance_venue_vp(aspect);
     }
     if (sc) hallIndices(rt, view, sc);
+    if (sc && sc.vp && sc.vp.length === 16) stageGteCamera(rt, view);
     if (sc) renderScene(view, sc); else clearGl(view);
   }
 

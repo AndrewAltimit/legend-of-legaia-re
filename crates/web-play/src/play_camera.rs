@@ -338,7 +338,11 @@ impl LegaiaRuntime {
             .host()
             .map_or(SceneMode::Title, |h| h.world.draw_mode());
         let view = match mode {
-            SceneMode::Field | SceneMode::WorldMap | SceneMode::Dance => self.last_frame_field_view,
+            SceneMode::Field | SceneMode::WorldMap => self.last_frame_field_view,
+            // The hall draws through the frame's venue camera (the native
+            // frame's `FieldCameraFrame::Venue`), in raw world coordinates
+            // (`play_mg_dance_venue_vp_world`).
+            SceneMode::Dance => self.resolve_camera_frame().field_view(),
             SceneMode::BakaFighter => self.scene_host.host().and_then(|h| {
                 Some(
                     h.world
