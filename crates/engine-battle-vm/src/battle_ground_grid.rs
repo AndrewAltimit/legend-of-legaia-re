@@ -634,14 +634,14 @@ impl GroundGrid {
 fn grid_clip_shifted(
     vp: &[f32; 16],
     world_scale: f32,
-    shift: (i32, i32),
+    shift: (i32, i32, i32),
     x: i32,
     z: i32,
 ) -> [f32; 4] {
     let p = [
         (x + shift.0) as f32 * world_scale,
-        f32::from(implied_y(x)) * -world_scale,
-        (z + shift.1) as f32 * world_scale,
+        (i32::from(implied_y(x)) + shift.1) as f32 * -world_scale,
+        (z + shift.2) as f32 * world_scale,
         1.0,
     ];
     std::array::from_fn(|r| (0..4).map(|c| vp[c * 4 + r] * p[c]).sum())
@@ -661,7 +661,8 @@ fn grid_sxy(clip: [f32; 4]) -> (i16, i16) {
     (sx.floor() as i16, sy.floor() as i16)
 }
 
-/// Where the battle camera's focus puts the grid in the world, whole cells.
+/// Where the battle camera's focus puts the grid in the world: whole cells
+/// along X and Z, the focus itself along Y.
 ///
 /// The frame's render pass `FUN_80026F50` draws the grid under its own
 /// translation: it builds the camera matrix (`FUN_80026988`, the `4x` base
@@ -670,24 +671,27 @@ fn grid_sxy(clip: [f32; 4]) -> (i16, i16) {
 /// `0x80089118` / `0x80089120` (the focus negated), keeps their low nine
 /// bits (`(word - 0x8000) & 0x1FF`, `0x800270C8..0x800270E8`) and adds the
 /// camera's rotation of that vector to the translation (`MVMVA` with `TR`,
-/// `FUN_8003D344`, then `FUN_8005B6A8`) before calling `FUN_801D02C0`. Every
-/// other battle draw puts the focus itself in its matrix. So the grid stands
-/// at its cells plus `focus + (-focus & 0x1FF)` in world terms: the focus
-/// rounded up to a whole cell, which is the grid following the camera a
-/// cell at a time. The lattice words stay grid-local, so the plane's
-/// implied `VY` ([`implied_y`]) flips at the grid's own centre line, which
-/// this shift carries along with the cells.
+/// `FUN_8003D344`, then `FUN_8005B6A8`) before calling `FUN_801D02C0`. The
+/// vector's Y is zero (`sh zero,0x66(s1)` at `0x800270CC`): the focus word
+/// `0x8008911C` never reaches the grid. Every other battle draw puts the
+/// focus itself in its matrix. So the grid stands at its cells plus
+/// `focus + (-focus & 0x1FF)` along X and Z, the focus rounded up to a whole
+/// cell (the grid following the camera a cell at a time), and at the focus
+/// height along Y: a camera that lifts its focus lifts the floor with it,
+/// and the floor holds still on the screen while the bodies move. The
+/// lattice words stay grid-local, so the plane's implied `VY`
+/// ([`implied_y`]) flips at the grid's own centre line, which this shift
+/// carries along with the cells.
 ///
 /// `focus` is the un-negated world focus the engine holds
-/// (`BattleCamPose::focus`); the stored word is its negation.
+/// (`BattleCamPose::focus`); the stored word is its negation. The result is
+/// `(x, y, z)` in raw battle units.
 ///
 /// PORT: FUN_80026F50 (`0x80027064..0x80027110`, the grid's translation)
-pub fn grid_focus_shift(focus: [f32; 3]) -> (i32, i32) {
-    let shift = |f: f32| {
-        let stored = i32::from((-f).round() as i16);
-        -(stored & !0x1FF)
-    };
-    (shift(focus[0]), shift(focus[2]))
+pub fn grid_focus_shift(focus: [f32; 3]) -> (i32, i32, i32) {
+    let stored = |f: f32| i32::from((-f).round() as i16);
+    let shift = |f: f32| -(stored(f) & !0x1FF);
+    (shift(focus[0]), -stored(focus[1]), shift(focus[2]))
 }
 
 /// [`cell_mask_spanning`] for a grid standing [`grid_focus_shift`] off the
@@ -698,7 +702,7 @@ pub fn cell_mask_shifted(
     width: i16,
     height: i16,
     extra: i16,
-    shift: (i32, i32),
+    shift: (i32, i32, i32),
 ) -> Vec<bool> {
     mask_cells(pose, world_scale, width, height, extra, shift)
 }
@@ -733,7 +737,7 @@ pub fn cell_mask_spanning(
     height: i16,
     extra: i16,
 ) -> Vec<bool> {
-    mask_cells(pose, world_scale, width, height, extra, (0, 0))
+    mask_cells(pose, world_scale, width, height, extra, (0, 0, 0))
 }
 
 fn mask_cells(
@@ -742,7 +746,7 @@ fn mask_cells(
     width: i16,
     height: i16,
     extra: i16,
-    shift: (i32, i32),
+    shift: (i32, i32, i32),
 ) -> Vec<bool> {
     let vp = legaia_engine_camera::projection::battle_vp(pose, world_scale, 320.0 / 240.0);
     let mut mask = Vec::with_capacity(usize::from(width as u16) * usize::from(height as u16));

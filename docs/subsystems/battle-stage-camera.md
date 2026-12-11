@@ -103,9 +103,13 @@ actors, so it fills the ground at every orbit angle.
 translation, then the stored focus words `0x80089118` / `0x80089120` (the
 focus negated) masked to their low nine bits (`(word - 0x8000) & 0x1FF`)
 rotated into that translation (`MVMVA` with `TR`, `FUN_8003D344`, stored by
-`FUN_8005B6A8`). Every other battle draw carries the focus whole, so the grid
-stands at its cells plus the focus rounded up to a whole cell
-(`battle_ground_grid::grid_focus_shift`): the texture is the same at any
+`FUN_8005B6A8`). The rotated vector's Y is zero (`sh zero,0x66(s1)` at
+`0x800270CC`): the focus height word `0x8008911C` never reaches the grid.
+Every other battle draw carries the focus whole, so the grid stands at its
+cells plus the focus rounded up to a whole cell along X and Z, and at the
+focus height along Y (`battle_ground_grid::grid_focus_shift`, an `(x, y, z)`
+shift): a camera that lifts its focus moves the bodies on the screen and
+leaves the floor where it was. The texture is the same at any
 focus, but the lattice words stay grid-local, so the plane's implied `VY`
 (`0` for a non-negative X word, `-1` for a negative one) splits along the
 grid's own centre line, which moves with the cells. The two load-window
@@ -116,8 +120,15 @@ coplanar ring needs a one-unit push) under the shift
 (`World::battle_ground_grid_shift`), and cull the shifted cells
 (`World::battle_ground_cell_mask`, over `cell_mask_shifted`); on
 `rim_elm_gimard_victory_load_window_late` the right half of the floor stood a
-row low without it. The page places its grid draw at the shift
-(`play_battle_ground_shift_x` / `_z`), so a shift re-sends no vertices.
+row low without it. The Done band's camera eases its focus height to `0`
+from wherever a cast left it, and with the grid on the world plane instead of
+the focus height the near rows sampled other texels for that whole ease:
+`s90`'s level-up close-up read `.75` a pair until the focus reached `0`, and
+`1.000` with the grid at the focus height. The interpreter run of the render
+pass (`psx-retail-exec`'s `ground_grid`) holds the translation on all three
+axes over random focus words. The page places its grid draw at the shift
+(`play_battle_ground_shift_x` / `_y` / `_z`), so a shift re-sends no
+vertices.
 
 The cells the grid's walk prices are the shifted ones too. `FUN_801D02C0`
 loads no matrix of its own (no `ctc2` in its body): pass 1's `MVMVA` on each

@@ -846,11 +846,12 @@ impl World {
     }
 
     /// Where the ground grid stands this frame, raw battle units off the
-    /// world origin along X and Z: the draw pose's focus rounded up to a
-    /// whole cell, the translation retail's render pass gives the grid alone
+    /// world origin as `(x, y, z)`: the draw pose's focus rounded up to a
+    /// whole cell along X and Z and the focus height along Y, the
+    /// translation retail's render pass gives the grid alone
     /// (`battle_ground_grid::grid_focus_shift`). Both battle hosts draw the
     /// grid under it.
-    pub fn battle_ground_grid_shift(&self) -> (i32, i32) {
+    pub fn battle_ground_grid_shift(&self) -> (i32, i32, i32) {
         legaia_engine_battle_vm::battle_ground_grid::grid_focus_shift(self.battle_draw_pose().focus)
     }
 
