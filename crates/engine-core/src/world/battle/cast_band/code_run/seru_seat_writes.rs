@@ -58,9 +58,15 @@ impl World {
             return;
         };
         let st = self.casting.module_cam;
+        let meta_lift = self.casting.module_meta_lift.filter(|_| prot_entry == 932);
         let Some(a) = self.actors.get_mut(usize::from(slot)) else {
             return;
         };
+        // PROT 0932's tail lift, behind the installer that seated the
+        // creature on arm 4's leaving pass (`World::meta_tail`).
+        if let Some(y) = meta_lift {
+            a.move_state.world_y = y;
+        }
         // Every directed module rewrites the clip, so a seat slot a
         // previous cast left clipped is cleared.
         a.battle.floor_clip = st.creature_floor_clip;

@@ -404,6 +404,12 @@ pub struct CastFxState {
     pub module_terra_orbit: (i32, i32),
     /// PROT 0932's pass word `0x801F8F1C`, bumped once a pass.
     pub module_meta_tail: u32,
+    /// PROT 0932's tail lift (`+0x36` off the idle creature's node cursor,
+    /// `0x801F83A4..0x801F83C0`) on the pass it ran, held for the seat-pass
+    /// writes: on arm 4's leaving pass the installer that seats the
+    /// creature runs ahead of the tail in retail, while a host seats it
+    /// after the band's pass.
+    pub module_meta_lift: Option<i16>,
     /// Seats a stager arm run inside its caller's op-`0x20` step decided
     /// (PROT 0925's, which writes into its caller), for the band to seat on
     /// the module's next tick, each with whether the part walk reaches it
@@ -808,6 +814,7 @@ impl CastFxState {
             module_mule_front: 0,
             module_terra_orbit: (0, 0),
             module_meta_tail: 0,
+            module_meta_lift: None,
             module_stager_seats: Vec::new(),
             module_record_clocks: Vec::new(),
             module_split_saved_target: None,

@@ -55,6 +55,11 @@ const CTX: u32 = 0x8012_0000;
 const ACTOR: u32 = 0x8013_0000;
 const STRIDE: u32 = 0x400;
 const NODES: u32 = 0x8014_0000;
+/// The creature node's motion sub-object and the two clip-bank words it
+/// holds (only their values are read, never through).
+const MOTION: u32 = 0x8014_0C00;
+const MOTION_BANK_A: u32 = 0x8014_0D00;
+const MOTION_BANK_B: u32 = 0x8014_0E00;
 const MONSTER_RECORD: u32 = 0x8015_0000;
 const RAND: u32 = 0x8005_6798;
 const BUILDER: u32 = 0x801D_829C;
@@ -348,6 +353,11 @@ const PUERA: u32 = 0x801F_6A3C;
 /// The part spawn `FUN_80021B04`, the pool the walk hands PROT 0922's parts
 /// from, and arm 18's 23 crystal handles (`0x801F9F90 + 0x58`).
 const SPAWN_PART: u32 = 0x8002_1B04;
+/// The battle effect spawner `FUN_801DFDF0(id, pos, angle)`.
+const EFFECT_SPAWN: u32 = 0x801D_FDF0;
+/// The child count the walk's effect catalog gives every id, which marks a
+/// master the shadow spawned.
+const EFFECT_MARK: u8 = 0x77;
 /// The Battles vibration option word: non-zero turns the pad's rumble off.
 const VIBRATION_OFF: u32 = 0x8008_45C8;
 /// The part pool's wrapper round [`SPAWN_PART`], on the same arguments.
@@ -522,6 +532,15 @@ fn seed(cpu: &mut Cpu, module: &[u8], action: u8, code: u8, layout: Layout) {
         cpu.mem.wr32(a + 0x22C, node);
         cpu.mem.wr16(node + 0x58, 0x100);
         cpu.mem.wr16(node + 0x72, 0x1000);
+        // The creature's motion sub-object (node `+0x44`) with its two clip
+        // banks `+0x3C` / `+0x44`, which PROT 0932's arm 4 saves into
+        // `0x801F8F50` / `0x801F8F54` (`0x801F6F5C..0x801F6F94`) and whose
+        // first, once saved, opens the module's per-pass tail.
+        if s == CREATURE {
+            cpu.mem.wr32(node + 0x44, MOTION);
+            cpu.mem.wr32(MOTION + 0x3C, MOTION_BANK_A);
+            cpu.mem.wr32(MOTION + 0x44, MOTION_BANK_B);
+        }
     }
     // The cast's target code, which the creature's installer `FUN_801F19EC`
     // copies onto the creature seat (`0x801F1D98..0x801F1DB8`).
@@ -627,6 +646,7 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
     let mut failures = Vec::new();
     let mut sideband_held = 0usize;
     let (mut spawns_matched, mut spawn_failures) = (0usize, Vec::<String>::new());
+    let mut puffs_compared = 0usize;
     let (mut shadow_passes, mut shadow_left) = (0usize, 0usize);
     let mut creature_passes = 0usize;
     let mut halted_creature_passes = 0usize;
@@ -859,6 +879,15 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
             });
         }
         let spawn_log = Rc::new(RefCell::new(Vec::<(u32, [i16; 3], [i16; 3])>::new()));
+        // PROT 0932's tail puffs, the battle effect spawner
+        // `FUN_801DFDF0(id, pos, angle)`: logged as `(id, pos)`.
+        let effect_log = Rc::new(RefCell::new(Vec::<(u8, [i16; 3])>::new()));
+        if entry == 932 {
+            let log = effect_log.clone();
+            cpu.hook(EFFECT_SPAWN, move |r, m| {
+                log.borrow_mut().push((r.r[A0] as u8, trio(m, r.r[A1])));
+            });
+        }
         let next = Rc::new(std::cell::Cell::new(PARTS));
         for spawn in [SPAWN_PART, SPAWN_POOLED] {
             let next = next.clone();
@@ -1684,6 +1713,29 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
                     ));
                 }
                 if let Some(w) = shadow.as_mut() {
+                    // PROT 0932's puffs land in the shadow's effect pool: a
+                    // catalog that answers every id, the masters cleared
+                    // ahead of each pass, so the ones standing after it are
+                    // the pass's.
+                    if entry == 932 {
+                        if w.effect_catalog.entry(0xB).is_none() {
+                            let script = legaia_engine_vm::effect_vm::EffectScript {
+                                child_count: EFFECT_MARK,
+                                ..Default::default()
+                            };
+                            w.effect_catalog =
+                                legaia_engine_vm::effect_vm::EffectCatalog::new(vec![
+                                    (
+                                        script,
+                                        Vec::new()
+                                    );
+                                    0x40
+                                ]);
+                        }
+                        for m in w.effect_pool.master_slots.iter_mut() {
+                            *m = Default::default();
+                        }
+                    }
                     for s in 0..8u32 {
                         let a = ACTOR + s * STRIDE;
                         let act = &mut w.actors[s as usize];
@@ -1700,6 +1752,16 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
                             act.move_state.world_x = p[0];
                             act.move_state.world_y = p[1];
                             act.move_state.world_z = p[2];
+                            // PROT 0932's tail lifts an idle creature off its
+                            // node cursor `+0x68`: the shadow's seat plays a
+                            // clip long enough to hold the walk's parked
+                            // cursor, seated where retail's pass opens.
+                            if entry == 932 {
+                                let cursor = cpu.mem.rd16(NODES + CREATURE * 0x100 + 0x68);
+                                let player =
+                                    act.battle_animation.get_or_insert_with(long_clip_player);
+                                player.seek_sixteenths(cursor);
+                            }
                             act.battle.facing_angle = cpu.mem.rd16(a + 0x46);
                             if let Some(b) = seeded_bank {
                                 act.battle.render_roll = b;
@@ -1845,6 +1907,7 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
                     }
                 }
                 spawn_log.borrow_mut().clear();
+                effect_log.borrow_mut().clear();
                 prims.borrow_mut().clear();
                 modes.borrow_mut().clear();
                 // The part PROT 0933 keeps the handle of stands in the pool.
@@ -2065,6 +2128,28 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
                 // point its anchor resolves to, against one of retail's
                 // spawn calls with the same record, point and angles.
                 // PROT 0934's spray points are the host's draws.
+                if entry == 932
+                    && let Some(w) = shadow.as_ref()
+                {
+                    let mut retail: Vec<[i16; 3]> =
+                        effect_log.borrow().iter().map(|e| e.1).collect();
+                    let mut port: Vec<[i16; 3]> = w
+                        .effect_pool
+                        .master_slots
+                        .iter()
+                        .filter(|m| m.child_count == EFFECT_MARK)
+                        .map(|m| [m.pos_x >> 8, m.pos_y >> 8, m.pos_z >> 8].map(|v| v as i16))
+                        .collect();
+                    puffs_compared += retail.len();
+                    retail.sort_unstable();
+                    port.sort_unstable();
+                    if retail != port {
+                        shadow_failures.push(format!(
+                            "PROT 0932 target {code} fallen {fallen} pass {pass} arm {phase:#x}: effect spawns retail {:x?} port {port:x?}",
+                            effect_log.borrow()
+                        ));
+                    }
+                }
                 {
                     let mut left = spawn_log.borrow().clone();
                     let pass_spawns = ticks
@@ -2693,6 +2778,11 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
     eprintln!(
         "director spawns: {spawns_matched} matched, {} mismatches",
         spawn_failures.len()
+    );
+    eprintln!("PROT 0932 tail: {puffs_compared} effect spawns compared");
+    assert!(
+        puffs_compared > 100,
+        "{puffs_compared} PROT 0932 effect spawns compared"
     );
     assert!(
         spawns_matched >= 800,
@@ -3733,4 +3823,23 @@ fn terras_orbit_products_keep_their_sign_on_every_seat() {
         }
     }
     assert_eq!(seats, 20);
+}
+
+/// A one-part clip of `0x800` keyframes, so a clip player holds any cursor
+/// the walk parks a node on (`0x7FFF`).
+fn long_clip_player() -> legaia_engine_battle::battle_anim::MonsterAnimPlayer {
+    use legaia_actor_formats::monster_archive::{MonsterAnimation, PartPose};
+    let anim = MonsterAnimation {
+        action_id: 0,
+        rate: 1,
+        attach_key: 0,
+        solo_flag: 0,
+        impact_class: 0,
+        part_count: 1,
+        frame_count: 0x800,
+        frames: vec![vec![PartPose::default()]; 0x800],
+        effect_script: Vec::new(),
+        variant_track: Default::default(),
+    };
+    legaia_engine_battle::battle_anim::MonsterAnimPlayer::new(&anim).expect("a clip")
 }
