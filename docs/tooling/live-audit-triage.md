@@ -2076,6 +2076,7 @@ base was in doubt.
 | `801E380C` `step`, `801E3C90` `read_file`, `801E3D68` `write_file`, `801E435C` `poll_events_a` | full | read from the menu image (PROT 0899, base `0x801CE818`); the phase stores `read_file` / `write_file` fold in are their caller's (`0x801E1618`, `0x801E15B4`) |
 | `801E13B8` `CardWriteMachine` | partial | the dispatch, delays and format retry match; the format arm's closing stores `0x801E164C..0x801E1660` are not modelled |
 | `80024190` field save actor `tick` | full | the jump table at `0x80010898` matches the state arms |
+| `801DBB8C` `LabelState::opened` | partial | read from the battle-action image (the 4-instruction PROT 0897 dump is another overlay's bytes at the same VA): the block stores `+0x00..+0x0A`, the handle at `0x801F4E0C` and the selector at `0x8007BB8C` match (`open_selector`); the clear of `_DAT_8007B458` (`0x801DBBA8`) is held in no port field, and the differential checks it |
 | `801F1278` `MaskedBytes` | `REF` | the `+0x8E` / `+0x8F` save-force-restore (`0x801F12D8..0x801F1314`) writes nothing the engine models; the routine stays ported through its other slices |
 
 **Every permissive edge in the set is a name collision, so every tag stands.**
@@ -2084,8 +2085,10 @@ each anchor ends, in one hop, on a host function that calls a same-named method
 of some other type. And no non-test source outside the anchor's own file names
 its type (`SceneNameEntry`, `ActorNodePool`, `FieldSaveScreenActor`,
 `StreamLoadQueue`, `StreamFileHost`, `StreamSlotSm`, `CardIoState`,
-`CardWriteMachine`) or its free function (`poll_events_a`, `sync_scene_name`),
-so no host could hold a receiver for the call. The colliding edges:
+`CardWriteMachine`, `LabelState`) or its free function (`poll_events_a`,
+`sync_scene_name`), so no host could hold a receiver for the call. Which
+parent the BFS reports moves as the tree grows (any caller of a same-named
+method will do); the collision does not. The colliding edges:
 
 | anchor | permissive parent | the call it actually makes |
 |---|---|---|
@@ -2097,6 +2100,7 @@ so no host could hold a receiver for the call. The colliding edges:
 | `arm`, `801F17F8` `step` | the Muscle Dome first-visit rows, the asset browser's `window_event` | other `arm` / `step` methods |
 | `reset`, `step`, `read_file`, `write_file`, `poll_events_a` | the play window's `window_event`, `RecordLog::flush`, `asset` `disc_map_cmd`, the asset browser | other types' methods of those names; `poll_events_a` hangs off `CardIoState::step` |
 | `CardWriteMachine` `tick` | `asset-viewer` `WorldApp::window_event` | the viewer's own `tick` calls |
+| `801DBB8C` `opened` | `CastPace::ticked` | `Picture::opened`, the cast pacer's own picture latch |
 
 ## The permissive-graph rows
 
@@ -2104,7 +2108,7 @@ The audit's "tagged, live on the permissive graph only" section lists tagged
 `REPLACED-BY` symbols with an edge on the permissive graph alone. Each of those
 rows has been read: its type or module is named by nothing outside its own file,
 and the edge is a method name shared with something else (`new`, `free`, `read`,
-`close`, `tick`, `step`, `arm`, `reset`, `read_file`, `write_file`). The
+`close`, `tick`, `step`, `arm`, `reset`, `read_file`, `write_file`, `opened`). The
 disclosures stand; none of them is a wiring gap. A new row is worth the same
 check: grep the type's name outside its module before believing either graph.
 
