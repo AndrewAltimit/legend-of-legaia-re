@@ -271,12 +271,12 @@ The beams are not linked late. A probe on the frame end's `DrawOTag` (`0x8001728
 
 The back buffer is the state's own complete table, drawn while the beams' palette was black. A run from `minigame_dance_retail_ready` with no pad and the emulator's state kept on every vsync reaches the saved state on its `85`th (the same `VSync` counter, `67` RAM words apart), so the passes before it are in hand.
 The table complete on vsyncs `83` and `84` is drawn into the back buffer between `84` and `85`, and rasterised off the RAM and VRAM of `84` it reads `3.9` against that buffer with or without its `51` beam packets: on `84` the beam cells (row `507`, `x` `32..79`, CLUTs `0x7EC2..0x7EC4`) hold `0x8000`, black with the semi-transparency bit set, which an additive beam adds nothing with.
-The hall's cyclers alternate those cells every pass between the lit ramp (`0xA0C0`, `0xA4E0`, ...) and `0x8000`, and the write lands after the pass's `DrawOTag`, so each table draws on the palette the pass before left.
+The hall's cyclers alternate those cells every pass between the lit ramp (`0xA0C0`, `0xA4E0`, ...) and `0x8000`, and the write lands between one table's `DrawOTag` and the building of the next table's beams (the next record holds `624` packets and no beam on the vsync it lands), so each table draws on the palette its own pass wrote, as the port's tick-then-draw order does.
 The state's VRAM already holds the next pass's lit cells, which is why its table rasterised there shows beams the buffer lacks. So the beams light on every other displayed frame; here the even passes into the `y = 244` buffer. Grade `capture`.
 
 The displayed frame's table is in the run. The buffer the state displays was drawn by vsync `82` from the table complete on vsyncs `80` and `81` (record `1`), which rasterised off them reads `4.1` against it. Of the engine frame's `762` pixels off retail's by more than `32`, `467` sit on or within two pixels of that table's beams, and the table's raster gets `385` of them right. Grade `capture`.
 
-**Next step.** The engine's beams against that table's beam packets, packet by packet: the run's vsync-`81` state (`captures/film-retail/_w77-s4c/dance_go_out_lead`) is the displayed pass's frame-`16` table, and the port's beams on the go_out still stand where it does not. Whether the port's cyclers write the beam cells after its draw, as retail's do, shows on a still whose displayed pass drew the black cells.
+**Next step.** The engine's beams against that table's beam packets, packet by packet: the run's vsync-`81` state (`captures/film-retail/_w77-s4c/dance_go_out_lead`) is the displayed pass's frame-`16` table, and the port's beams on the go_out still stand where it does not.
 
 ### The battle camera against retail
 

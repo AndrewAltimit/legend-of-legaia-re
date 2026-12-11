@@ -6665,8 +6665,9 @@ is frame `16`, two passes back, and no table in the state holds it; a run
 from `minigame_dance_retail_ready` that keeps every vsync's state holds it on
 the vsync before it is drawn, and its raster reads `4.1` against the displayed
 buffer. The beams light on every other displayed frame: the hall's cyclers
-alternate their palette cells between a lit ramp and `0x8000` black after each
-pass's `DrawOTag`
+alternate their palette cells between a lit ramp and `0x8000` black once a
+pass, ahead of that pass's beams, so the state's VRAM holds the next table's
+palette
 ([open](../reference/open-rev-eng-threads.md#the-dance-halls-988)).
 
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
