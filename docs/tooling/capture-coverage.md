@@ -161,6 +161,16 @@ keeps the whole emulator state from that action's `0x0A`, ahead of the pick, whi
 replays the same cast for the [cast-sequence oracle](cast-sequence-oracle.md). A
 cast the AI will not pick in the rounds given still needs `--monster-pick`.
 
+A held still shows a frame a pass or two older than its RAM, and a word the RAM no
+longer holds can leave that frame's camera open. A harvested state with no pre-cast
+state behind it gets one by resuming the harvest from an earlier state of the same
+fight: `LEGAIA_ROUNDS_START` and `LEGAIA_RING_START` give the round count and the
+Attack-arm cursor the run had there, and `LEGAIA_HOLD_EXTRA` saves the passes inside
+the action band ahead of the held capture. Under `--fast` the resumed run takes the
+same rounds, but its vsync phase can drift from the original's, so it is a near twin
+of the fight and not its own run: it can show which word a still's frame stood on,
+and it cannot stand in as that still's `displayed_source`.
+
 A one-swing monster sits in the strike loop `0x1E` for a single pass: the loop stages
 its last byte and leaves for `0x1F` together
 ([battle-action](../subsystems/battle-action.md#attack-chain---strike-loop-0x1e)), so the
