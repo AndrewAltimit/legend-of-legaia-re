@@ -4782,6 +4782,11 @@ thirty-two step-`2` frames drain it to `0` exactly. Armed at the cast's begin, t
 arm 3's entry at `112`: the step-`2` frames carried the odd remainder past `0`, the SM left `0x35` for
 `0x36` during arm 3, and arms 5 to 10 ran in a state the track never recorded. Armed on the word, every
 arm from 4 to the module's `0xFF` lands within `2` vsyncs of mednafen's frame-stepped run.
+A `0x70` capture gated on its module's arm word names its pass the same way: the gate is met on the
+pass that lands the state's word, and the recording opens the state's frame phase behind it
+(`arm_word_gate` in `audio-pcm.py`). `cort_guilty_cross_mid_cast` stands two vsyncs into that frame;
+opened on the pass, its recording ran two vsyncs ahead (arm `2` at `57` against `55`) and the cast
+offset fit took it up at `-1391` samples, where it now fits at `+83`.
 
 <a id="a-ring-cue-keys-at-its-frames-end"></a>
 **A ring cue keys at its frame's end.** On retail's steps the channel also holds each battle ring batch
