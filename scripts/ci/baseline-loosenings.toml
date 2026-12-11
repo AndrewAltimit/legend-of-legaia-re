@@ -2960,3 +2960,10 @@ reason = "The capture band's opening is priced on the party's census (RetailBatt
 changes = [
   ["states/cort_guilty_cross_mid_cast/cast_corr", 0.9813, 0.9718],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The walker-task chain's open eye and focus words now stand on the endpoint of the task that walked the displayed pass (walker_tasks::stand_open_words_on_endpoint, parity commit 'an open eye word stands on the displayed walker task's endpoint'), which raised eleven retail battle stills and lowered none (Kemaro lava breath .6814 -> .9997, Gaza 166 strike .7522 -> .9979, Puera v3 strike .8380 -> .9968, among others). battle_vahn_tri_somersault_super is a patched-disc super-art state, reported apart and outside that run; its open word lands a block off retail's frame under the rule (image .997 -> .994, bisected to that commit). LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT turns the rule off for a comparison."
+changes = [
+  ["states/battle_vahn_tri_somersault_super/image", 0.997, 0.994],
+]
