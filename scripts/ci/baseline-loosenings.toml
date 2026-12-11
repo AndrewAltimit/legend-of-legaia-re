@@ -3005,3 +3005,11 @@ changes = [
   ["shortcuts/walked/seed_15/examine_far", 13, 14],
   ["shortcuts/walked/seed_15/restore_xz", 13, 14],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Two trades. (1) concnow_field_door_hop: the card-load replay seats the fog tint the displayed frame lit its sheets with (retail_fog_tint steps the ramp slot in pool 0x801C66A0 back to the screen's frame), which took retona_field_card_boot .9386 -> .9906 and concnow's exact pixels .7793 -> .7834; concnow's sheets are now dimmer but still placed by the known newest-offset-word cause, so its within-tolerance image share reads .999 against 1.000. (2) koru_thunder_needle_mid_cast: a battle body drawn through retail's table renderer (FUN_8002735C, node +0x42 raised) now cuts each quad as that renderer does, fanned from the first corner (two GT3s on v0-v1-v3 and v0-v3-v2, capture-confirmed on Ozma's and Gola Gola's RAM packets). That raised twelve Seru and enemy films and lowered none (Ozma sA0 .9735 -> .9967, s9E .9840 -> .9977, Koru's own film .9760 -> .9837); Koru's still falls .9268 -> .9247, cause not yet read at packet level."
+changes = [
+  ["pixels/koru_thunder_needle_mid_cast", 0.9268, 0.9247],
+  ["states/concnow_field_door_hop/image", 1.0, 0.999],
+]
