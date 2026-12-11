@@ -2477,7 +2477,14 @@ op20(2)`: the white and blue flash pair, the creature shown (`+0x21C = 0`,
 `+0x0C = 0x1000`), then the release. The engine runs all of the stager's
 arms off the part's own calls ([spawn reports](#a-module-that-reports-its-spawns)):
 the record is seated by arm 4 and its three state calls reach the module's next
-tick (`World::run_gizam_record_calls`), where arm 2 steps the phase. The hole's
+tick (`World::run_gizam_record_calls`), where arm 2 steps the phase. Retail makes
+the release inside the caller's move-VM step, so the frame that makes it already
+runs arm 6: the `0x84` recording's frame behind it opens on phase 6 at step `3`
+where arm 5's frames ran `4`. The port prices the pass again on the phase it
+leaves on (`World::reprice_pass_on_rendezvous`, as for PROT 0909); priced under
+arm 5, the first arm-6 pass ran step `4`, the yaw counter drifted `5`
+(`4 * step / 3`) where retail's drifts `4`, and the Done band's case-6 tween
+(`ceil(|delta| / 12)`) stepped `136` a frame for retail's `135`. The hole's
 length is therefore the record's own: each wait is `v << 3`, drained
 `scalar * step` a pass until it runs out, so a wait that does not divide by the
 pass's step runs a pass over, and the hole lasts as many passes as the step
@@ -5503,6 +5510,15 @@ fold.
   `FUN_8004FE5C(0xFD, ctx[+0x13])` when it rose since the last pass, so the wheel
   clicks once a slot, about every sixteen vsyncs while it spins. The router's ring
   id is `0x299`.
+- **The reaction is staged, then framed.** Arm 11 stores the reaction entry in
+  `+0x1DA` and the commit bit `+0x1DC = 1` (`0x801F83E8..0x801F83F0`), turns the
+  victim, and frames through case 8 (`jal 0x801D5854` at `0x801F8438`); the
+  victim's own anim tick commits the clip after the pass (`0x8004BDE0`). Case 8's
+  live-target arm therefore reads the clip the victim still plays: a `--watch`
+  recording of `jou_nightmare_forced_fatal_decision` holds `+0x1D9 = 0` through
+  arm 11's pass, so the arm takes the idle height (`height[char] - 0x140`, TR y
+  `640`) rather than `-4 * +0x3E` over the flinch. The port stages the entry
+  (`World::stage_battle_reaction_entry`, bits `1`).
 - **The settle.** Arm 12 reads the victim's clip off the reaction channel, and a
   party seat at zero HP settles on its Defeat pose, the engine's clip `8`.
 - **Once a pass.** Retail enters the body once a battle frame and every drain, spin,
