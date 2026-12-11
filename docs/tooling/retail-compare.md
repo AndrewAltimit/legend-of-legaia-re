@@ -5843,6 +5843,36 @@ to `.921`, `balden_orb_v2_pre_jewel_beam` `.894` to `1.000`,
 `LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT` turns it off. Open words the arms do
 not admit there keep the walk back's value.
 
+A word the live task walked on its own pass (a nonzero increment) and landed
+inside the lag is open in another way: it walked `step * |increment|` a pass
+until its last, which the endpoint cut short, and the RAM keeps only the
+endpoint, so the chain admits one value a unit apart for each place the
+landing pass could have set out from. Where the endpoint rule leaves such
+words open, each stands on the middle of its admitted run (all of them or
+none, each run odd; `walker_tasks::stand_open_words_mid_range`).
+`battle_deroa_jette_shadow_break_mid_cast`'s focus x, walked `+1` a vsync at
+step 3 toward `-665` and admitted on `-671..=-669`, stands on `-670`: the
+still reads `exact` `.7261` to `1.0000`. A run of the same fight resumed from
+`battle_deroa_jette_strike` ([capture coverage](capture-coverage.md#filling-the-worklist))
+reaches Shadow Break on the same `rand()` seed word with its yaw one unit off,
+and its own still behaves the same way: `.7619` on the chain, `1.0000` with its
+displayed-pass state as `displayed_source`, which holds `-670` in RAM. The
+yaw-15 fit the still once read (`.8541`) leaned the camera to stand in for
+the focus. `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z
+(`53..=55`) stands on `54` (`.8065` to `.9995`). Over the battle stills it
+moves twenty, nineteen up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
+`.816` to `.990`, `battle_map02_high_gomboo_steal_mid_cast` `.829` to `.977`,
+`cort_evil_seru_magic_mid_cast` `.799` to `.940`, `battle_deene_lapis_strike`
+`.916` to `.999`) and `battle_doman_killer_wolf_terror_scream_mid_cast` down
+`.9930` to `.9902`. A word the live task held at increment `0` stood on its
+endpoint when that task armed, and an older task landed it, inside the lag or
+before it; the middle there loses as often as it wins
+(`battle_stone_zenoir_v2_strike`'s TR z reads `.9904` on the endpoint and
+`.9721` on the middle, `battle_balden_devil_pump_multi_cutter_mid_cast` the
+other way), so those words keep their value. The middle is a best guess and
+not a law: the two `displayed_source` states hold the far end of their
+ranges. Grade `capture`. `LEGAIA_DIAG_S4_NO_MID_RANGE` turns it off.
+
 The chain lands on every value a sweep or a film pinned:
 `battle_kor_shade_strike` yaw `2548` (the walk back read `2539`, a sweep
 `2547..2549`), `battle_vozz_mushrin_strike` `700`, `battle_dohaty_dohati_strike`
