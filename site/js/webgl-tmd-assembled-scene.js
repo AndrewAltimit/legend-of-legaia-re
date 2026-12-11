@@ -1976,11 +1976,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (!this._instBuf) this._instBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this._instBuf);
     gl.bufferData(gl.ARRAY_BUFFER, this._instWords.subarray(0, count * 16), gl.STREAM_DRAW);
-    const locs = this.locInstM;
-    for (let k = 0; k < 4; k++) {
-      gl.enableVertexAttribArray(locs[k]);
-      gl.vertexAttribPointer(locs[k], 4, gl.FLOAT, false, 64, k * 16);
-      gl.vertexAttribDivisor(locs[k], 1);
+    /* The instance arrays are the mesh's VAO state: pointed at the run
+     * buffer once, they stay enabled at divisor 1. A plain draw of the mesh
+     * reads its first instance's words and ignores them (u_instanced 0); the
+     * buffer always holds two instances or more, since a run is two
+     * placements at least. */
+    if (m.instVao !== m.vao) {
+      const locs = this.locInstM;
+      for (let k = 0; k < 4; k++) {
+        gl.enableVertexAttribArray(locs[k]);
+        gl.vertexAttribPointer(locs[k], 4, gl.FLOAT, false, 64, k * 16);
+        gl.vertexAttribDivisor(locs[k], 1);
+      }
+      m.instVao = m.vao;
     }
     gl.uniform1i(this.locInstanced, 1);
     gl.drawElementsInstanced(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0, count);
@@ -1988,10 +1996,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (gte) {
       gl.uniform1i(this.locGteDraw, 0);
       this._gteDrawOn = false;
-    }
-    for (let k = 0; k < 4; k++) {
-      gl.vertexAttribDivisor(locs[k], 0);
-      gl.disableVertexAttribArray(locs[k]);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
