@@ -582,7 +582,7 @@ pub fn parse_placements(field_map: &[u8]) -> Vec<Placement> {
 /// [`parse_placements`]; the only difference is the gate (visible bit instead
 /// of the placed flag) and that the footprint-anchor bounds check is relaxed
 /// to a plain on-grid test (terrain tiles have no interaction footprint).
-/// `obj_idx == 0` cells are skipped (record 0 is the empty/sentinel slot).
+/// A record-0 cell draws like any other, as the decoration passes draw it.
 pub fn parse_terrain_tiles(field_map: &[u8]) -> Vec<Placement> {
     parse_terrain_tiles_gated(field_map, CELL_VISIBLE)
 }
@@ -623,7 +623,12 @@ pub fn parse_terrain_tiles_gated(field_map: &[u8], gate: u16) -> Vec<Placement> 
                 continue;
             }
             let obj_idx = cell & OBJECT_INDEX_MASK;
-            if obj_idx == 0 {
+            // The decoration passes (`FUN_801F7088`, `FUN_801F69D8`) draw a
+            // `0x2000` cell on record 0 like any other: no index test sits
+            // between the cell read and the record's placed-flag test
+            // (`0x801F7570..0x801F758C`). No retail map has such a cell. The
+            // walk gate keeps record 0 as the empty slot.
+            if obj_idx == 0 && gate != CELL_VISIBLE {
                 continue;
             }
             let Some(rec) = ObjectRecord::parse(field_map, obj_idx as usize) else {

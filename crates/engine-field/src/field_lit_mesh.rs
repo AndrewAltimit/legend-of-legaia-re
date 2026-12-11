@@ -41,6 +41,34 @@ pub fn has_lit_rows(lit: &[Option<LitVertex>]) -> bool {
     lit.iter().any(Option::is_some)
 }
 
+/// The light matrix a **placed** object draws its lit rows under: the world
+/// light matrix times the draw's rotation, `L * Rot` (`FUN_8001ADA4` at
+/// `0x8001B2F4..0x8001B368`).
+pub fn placed_light_matrix(light: &FieldLight, rot: &[[i32; 3]; 3]) -> [[i32; 3]; 3] {
+    field_light::mul_matrix0(&light.light_matrix(), rot)
+}
+
+/// The light matrix a **terrain / decoration cell** draws its lit rows under.
+/// The per-cell prep of `FUN_801F7088` (PROT 0900) and of the overworld sweep
+/// `FUN_801F69D8` (PROT 0901) loads the world light matrix into `RT` and runs
+/// `RotMatrixZ`, `RotMatrixY`, `RotMatrixX` over the record's `+0x0C`,
+/// `+0x0A`, `+0x08` angles before `SetLightMatrix`
+/// (`0x801F781C..0x801F7878`): `L * Rz * Ry * Rx`, each step floored - the
+/// reverse of the geometry's `Rx * Ry * Rz`. The two agree for a cell turned
+/// about Y alone. `retail-exec`'s `view_window` decoration-prep differentials
+/// hold it against both sweeps.
+pub fn cell_light_matrix(light: &FieldLight, angles: [u16; 3]) -> [[i32; 3]; 3] {
+    use legaia_render_kernels::gte::GteMat3;
+    let l = light.light_matrix();
+    let m = GteMat3 {
+        m: l.map(|r| r.map(|v| v as i16)),
+    }
+    .mul(&GteMat3::rot_z_psx(angles[2]))
+    .mul(&GteMat3::rot_y_psx(angles[1]))
+    .mul(&GteMat3::rot_x_psx(angles[0]));
+    m.m.map(|r| r.map(i32::from))
+}
+
 /// Overwrite the modulation colour of every lit-row vertex with the colour
 /// retail's light-source handler gives it under `light`, drawn at `rot`.
 /// Baked-colour vertices (`None`) keep theirs. `colors` and `lit` are
@@ -52,12 +80,22 @@ pub fn shade_lit_rows(
     light: &FieldLight,
     rot: &[[i32; 3]; 3],
 ) {
-    let l = field_light::mul_matrix0(&light.light_matrix(), rot);
+    shade_lit_rows_folded(colors, lit, light, &placed_light_matrix(light, rot));
+}
+
+/// [`shade_lit_rows`] under an already folded light matrix
+/// ([`placed_light_matrix`] or [`cell_light_matrix`]).
+pub fn shade_lit_rows_folded(
+    colors: &mut [[u8; 3]],
+    lit: &[Option<LitVertex>],
+    light: &FieldLight,
+    folded: &[[i32; 3]; 3],
+) {
     for (c, v) in colors.iter_mut().zip(lit) {
         if let Some(v) = v {
             let rgbc = field_light::staged_rgbc(field_light::FIELD_DRAW_COLOUR, v.object_rgb);
             *c = field_light::nccs(
-                &l,
+                folded,
                 &field_light::LIGHT_COLOUR_MATRIX,
                 light.back,
                 rgbc,
@@ -88,7 +126,24 @@ pub fn shade_lit_rows_rgba(
     light: &FieldLight,
     rot: &[[i32; 3]; 3],
 ) {
-    shade_lit_rows(colors, lit, light, rot);
+    shade_lit_rows_rgba_folded(
+        colors,
+        flat_rgba,
+        lit,
+        light,
+        &placed_light_matrix(light, rot),
+    );
+}
+
+/// [`shade_lit_rows_rgba`] under an already folded light matrix.
+pub fn shade_lit_rows_rgba_folded(
+    colors: &mut [[u8; 3]],
+    flat_rgba: &mut [u8],
+    lit: &[Option<LitVertex>],
+    light: &FieldLight,
+    folded: &[[i32; 3]; 3],
+) {
+    shade_lit_rows_folded(colors, lit, light, folded);
     for (i, (c, v)) in colors.iter().zip(lit).enumerate() {
         if v.is_some()
             && let Some(px) = flat_rgba.get_mut(i * 4..i * 4 + 3)
@@ -107,6 +162,23 @@ mod tests {
             normal,
             object_rgb: [0x80; 3],
         })
+    }
+
+    /// A cell turned about Y alone folds the light as a placed object does;
+    /// a tilted one folds it in the reverse order.
+    #[test]
+    fn cell_light_folds_in_reverse_order() {
+        let l = FieldLight::SCENE_LOAD;
+        let yaw = [0, 0x3A0, 0];
+        assert_eq!(
+            cell_light_matrix(&l, yaw),
+            placed_light_matrix(&l, &draw_rotation(yaw[0], yaw[1], yaw[2]))
+        );
+        let tilt = [0x180, 0x3A0, 0x40];
+        assert_ne!(
+            cell_light_matrix(&l, tilt),
+            placed_light_matrix(&l, &draw_rotation(tilt[0], tilt[1], tilt[2]))
+        );
     }
 
     #[test]

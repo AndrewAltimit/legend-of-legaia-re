@@ -121,8 +121,9 @@ impl FieldDrawLifts {
 
 impl PlayWindowApp {
     /// Shade the env draws' light-source rows under the world's live field
-    /// light: one shaded copy of each lit mesh per draw rotation, retail's
-    /// `L * Rot` fold (`legaia_engine_field::field_lit_mesh`). Runs after an
+    /// light: one shaded copy of each lit mesh per folded light matrix,
+    /// retail's `L * Rot` for a placed object and `L * Rz * Ry * Rx` for a
+    /// cell (`legaia_engine_field::field_lit_mesh`). Runs after an
     /// asset upload and again whenever the live light changes (op `4C 8A`).
     pub(super) fn rebuild_field_lit_meshes(&mut self) {
         let light = self.session.host.world.presentation.field_light;
@@ -146,61 +147,78 @@ impl PlayWindowApp {
             std::collections::HashMap::new();
         let sources = &lit.sources;
         let shaded = &mut lit.meshes;
-        let mut variant = |mesh_idx: usize, model: &Mat4| -> Option<usize> {
-            let (mesh, lit_vertices) = sources.get(&mesh_idx)?;
-            let m3: [[f32; 3]; 3] =
-                std::array::from_fn(|row| std::array::from_fn(|col| model.col(col)[row]));
-            let rot = legaia_engine_field::field_lit_mesh::rotation_from_matrix(m3);
-            if let Some(&v) = keys.get(&(mesh_idx, rot)) {
-                return Some(v);
-            }
-            let mut colors = mesh.colors.clone();
-            legaia_engine_field::field_lit_mesh::shade_lit_rows(
-                &mut colors,
-                lit_vertices,
-                &light,
-                &rot,
-            );
-            let mut cba_tsb = mesh.cba_tsb.clone();
-            legaia_engine_field::field_lit_mesh::tag_lit_rows(&mut cba_tsb, lit_vertices);
-            let up = r
-                .upload_vram_mesh(
-                    &mesh.positions,
-                    &mesh.uvs,
-                    &cba_tsb,
-                    &mesh.normals,
-                    &colors,
-                    &mesh.indices,
-                )
-                .map_err(|e| log::warn!("lit env mesh upload skipped: {e:#}"))
-                .ok()?;
-            shaded.push(up);
-            if census_on {
-                lit_census.push(legaia_engine_system::draw_census::MeshCensus::from_mesh(
-                    &mesh.positions,
-                    &mesh.cba_tsb,
-                    &colors,
-                    &mesh.indices,
-                ));
-            }
-            let v = shaded.len() - 1;
-            keys.insert((mesh_idx, rot), v);
-            Some(v)
-        };
+        // A terrain / decoration cell folds its record angles into the light
+        // matrix in the per-cell prep's own order (`cell_light_matrix`); a
+        // placed object folds its draw rotation (`placed_light_matrix`).
+        let mut variant =
+            |mesh_idx: usize, model: &Mat4, cell: Option<[u16; 3]>| -> Option<usize> {
+                let (mesh, lit_vertices) = sources.get(&mesh_idx)?;
+                let folded = match cell {
+                    Some(angles) => {
+                        legaia_engine_field::field_lit_mesh::cell_light_matrix(&light, angles)
+                    }
+                    None => {
+                        let m3: [[f32; 3]; 3] = std::array::from_fn(|row| {
+                            std::array::from_fn(|col| model.col(col)[row])
+                        });
+                        let rot = legaia_engine_field::field_lit_mesh::rotation_from_matrix(m3);
+                        legaia_engine_field::field_lit_mesh::placed_light_matrix(&light, &rot)
+                    }
+                };
+                if let Some(&v) = keys.get(&(mesh_idx, folded)) {
+                    return Some(v);
+                }
+                let mut colors = mesh.colors.clone();
+                legaia_engine_field::field_lit_mesh::shade_lit_rows_folded(
+                    &mut colors,
+                    lit_vertices,
+                    &light,
+                    &folded,
+                );
+                let mut cba_tsb = mesh.cba_tsb.clone();
+                legaia_engine_field::field_lit_mesh::tag_lit_rows(&mut cba_tsb, lit_vertices);
+                let up = r
+                    .upload_vram_mesh(
+                        &mesh.positions,
+                        &mesh.uvs,
+                        &cba_tsb,
+                        &mesh.normals,
+                        &colors,
+                        &mesh.indices,
+                    )
+                    .map_err(|e| log::warn!("lit env mesh upload skipped: {e:#}"))
+                    .ok()?;
+                shaded.push(up);
+                if census_on {
+                    lit_census.push(legaia_engine_system::draw_census::MeshCensus::from_mesh(
+                        &mesh.positions,
+                        &mesh.cba_tsb,
+                        &colors,
+                        &mesh.indices,
+                    ));
+                }
+                let v = shaded.len() - 1;
+                keys.insert((mesh_idx, folded), v);
+                Some(v)
+            };
         let terrain: Vec<Option<usize>> = self
             .field_terrain_draws
             .iter()
-            .map(|(m, model)| variant(*m, model))
+            .enumerate()
+            .map(|(i, (m, model))| {
+                let angles = self.field_terrain_cell_keys.get(i).map(|k| k.angles);
+                variant(*m, model, angles)
+            })
             .collect();
         let placement: Vec<Option<usize>> = self
             .field_placement_draws
             .iter()
-            .map(|(m, model)| variant(*m, model))
+            .map(|(m, model)| variant(*m, model, None))
             .collect();
         let posed: Vec<Option<usize>> = self
             .field_posed_props
             .iter()
-            .map(|p| p.baked.vram.and_then(|i| variant(i, &p.model)))
+            .map(|p| p.baked.vram.and_then(|i| variant(i, &p.model, None)))
             .collect();
         lit.terrain = terrain;
         lit.placement = placement;

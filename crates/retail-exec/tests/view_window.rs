@@ -629,9 +629,10 @@ const BASE_WORD: u32 = 0x8007_BB48;
 ///   `GteMat3::rot_*_psx` factors through `GteMat3::mul`, in that order;
 /// - for a model with normals (`object[+0x0C]`, `0x801F7814`) folds the
 ///   record's angles into the light matrix as `L * Rz * Ry * Rx`
-///   (`0x801F781C..0x801F7878`), the reverse of the geometry's order; the
-///   hosts' `field_lit_mesh::draw_rotation` composes `L * (Rx * Ry * Rz)`,
-///   which is the same matrix for a cell turned about Y alone;
+///   (`0x801F781C..0x801F7878`), the reverse of the geometry's order:
+///   `field_lit_mesh::cell_light_matrix`, which the hosts shade a cell's lit
+///   rows under (a placed object's `L * Rot` agrees only for a cell turned
+///   about Y alone);
 /// - draws the record's model (`record[+0x10]` past the pack prefix) with the
 ///   colour word `_DAT_8007BB48`, `0x40000000` for a record with a cull
 ///   radius and `0x10000000` for its farthest-corner flag
@@ -746,10 +747,8 @@ fn decoration_prep(overworld: bool) {
             let at = 0x8000 + 2 * cell;
             let mut w = u16::from_le_bytes([map[at], map[at + 1]]) & !0x2000;
             // The pass draws a record-0 cell like any other (no index test
-            // at `0x801F7570..0x801F757C`); the port's list leaves record 0
-            // out as the sentinel slot, and no retail map's `0x2000` cell
-            // names it, so the maps here do not either.
-            if rng.below(3) == 0 && w & 0x1FF != 0 {
+            // at `0x801F7570..0x801F757C`), and so does the port's list.
+            if rng.below(3) == 0 {
                 w |= 0x2000;
             }
             map[at..at + 2].copy_from_slice(&w.to_le_bytes());
@@ -789,9 +788,12 @@ fn decoration_prep(overworld: bool) {
             cpu.mem
                 .wr32(EYE + 4 * k, (rng.below(reach) as i32 - 0x2000) as u32);
         }
-        let light = legaia_render_kernels::field_light::euler_rot(std::array::from_fn(|_| {
-            rng.below(0x1000) as i16
-        }));
+        // The world light matrix as the hosts build it from the light angles.
+        let field_light = legaia_render_kernels::field_light::FieldLight {
+            angles: std::array::from_fn(|_| rng.below(0x1000) as i16),
+            back: [0x20; 3],
+        };
+        let light = field_light.light_matrix();
         for (k, w) in [
             [light[0][0], light[0][1]],
             [light[0][2], light[1][0]],
@@ -910,15 +912,20 @@ fn decoration_prep(overworld: bool) {
                     .mul(&GteMat3::rot_y_psx(rec[1]))
                     .mul(&GteMat3::rot_x_psx(rec[0]));
                 assert_eq!(got.llm, llm, "{ctx}: light matrix");
-                let host = mul_matrix0(
+                // The hosts' cell fold, and the placed fold it differs from
+                // once the cell is tilted.
+                assert_eq!(
+                    legaia_engine_field::field_lit_mesh::cell_light_matrix(&field_light, rec),
+                    got.llm.m.map(|r| r.map(i32::from)),
+                    "{ctx}: the hosts' cell light fold"
+                );
+                let placed = mul_matrix0(
                     &light,
                     &legaia_engine_field::field_lit_mesh::draw_rotation(rec[0], rec[1], rec[2]),
                 );
-                let same = host == got.llm.m.map(|r| r.map(i32::from));
-                if rec[0] == 0 && rec[2] == 0 {
-                    assert!(same, "{ctx}: the hosts' light matrix");
-                } else {
-                    light_order_differs += usize::from(!same);
+                if rec[0] != 0 || rec[2] != 0 {
+                    light_order_differs +=
+                        usize::from(placed != got.llm.m.map(|r| r.map(i32::from)));
                     reached[6] += 1;
                 }
                 reached[2] += 1;
@@ -947,7 +954,7 @@ fn decoration_prep(overworld: bool) {
         }
     }
     eprintln!(
-        "arms {reached:?}; the hosts' light order differs on {light_order_differs} lit tilted cells"
+        "arms {reached:?}; the placed-object fold differs on {light_order_differs} lit tilted cells"
     );
     assert!(reached.iter().all(|&n| n > 50), "arms {reached:?}");
     assert!(
