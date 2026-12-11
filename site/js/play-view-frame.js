@@ -1761,10 +1761,10 @@
         this.renderer.setLinkEntries(on);
       }
       /* The field ground's depth rule (field_view_window::field_ground_drop):
-       * retail's ordering-table buckets at retail's vantage, and off it a
-       * flat bucketed cell depth-tested as the floor a few units lower, so a
-       * face buried under it stays hidden from a swung or pulled-back
-       * camera. */
+       * retail's ordering-table buckets at retail's angles under the PSX
+       * look (any distance preset), and otherwise a flat bucketed cell
+       * depth-tested as the floor a few units lower, so a face buried under
+       * it stays hidden from a swung, tilted or wheeled camera. */
       if (this.renderer.setGroundDrop && typeof rt.play_render_ground_drop === 'function') {
         let d = 0;
         try { d = rt.play_render_ground_drop(!!this.debugCamera); } catch (_) { d = 0; }

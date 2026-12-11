@@ -722,9 +722,9 @@ impl PlayWindowApp {
         // registers are the ones retail floors for it.
         r.set_gte_camera(self.frame_gte_camera(gte));
         // The field ground's ordering-table buckets hold at retail's
-        // vantage under PSX mode; otherwise a flat bucketed cell is
-        // depth-tested as a floor a few units lower, so faces buried under
-        // it stay hidden.
+        // angles (any distance preset) under PSX mode; otherwise a flat
+        // bucketed cell is depth-tested as a floor a few units lower, so
+        // faces buried under it stay hidden.
         r.set_field_ground_drop(
             legaia_engine_world_views::field_view_window::field_ground_drop_under(
                 &self.session.host.world,
