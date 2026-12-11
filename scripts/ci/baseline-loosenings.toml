@@ -2996,3 +2996,12 @@ changes = [
   ["counts/native/world_map/enhanced/allocs_per_frame", 1562.5, 1573.8],
   ["counts/native/world_map/retail/allocs_per_frame", 1448.9, 1460.4],
 ]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The sparring fight's tutorial boxes no longer freeze the battle (retail draws every spar prompt as a kind-0x0D text actor and holds nothing; the engine's 150-frame stand-in is gone), so the spar ends 10 frames sooner and the rand() stream after it is re-dealt. Seed 15 still reaches 35/35 with one reload of its own saves, and its walked shortcut fallbacks rise by one each (examine_face, examine_far, restore_xz 13 -> 14). The same seed on the integration tree with only that commit reverted reaches 35/35 with no reload and the old counts, so the rise is the re-deal, not a harness or engine regression."
+changes = [
+  ["shortcuts/walked/seed_15/examine_face", 13, 14],
+  ["shortcuts/walked/seed_15/examine_far", 13, 14],
+  ["shortcuts/walked/seed_15/restore_xz", 13, 14],
+]

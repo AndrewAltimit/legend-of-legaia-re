@@ -216,10 +216,10 @@ touch_seat = 0
 
 [shortcuts.walked.seed_15]
 box_face = 0
-examine_face = 13
-examine_far = 13
+examine_face = 14
+examine_far = 14
 examine_seat = 3
-restore_xz = 13
+restore_xz = 14
 touch_far = 0
 touch_seat = 0
 
