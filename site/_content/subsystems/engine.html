@@ -702,11 +702,11 @@
       <tr><td><code>LGXD</code> trailer (optional)</td><td>One expansion pack's progress, an opaque <code>LXP1</code> block (<a href="../formats/expansion-pack-quests.html#saves">expansion pack quests: saves</a>).</td></tr>
       <tr><td><code>LGXF</code> trailer (optional)</td><td>The run's rules, Boss Rush and ironman run id, versioned JSON (<a href="run-rules.html#saves-and-replays">run rules: saves and replays</a>).</td></tr>
       <tr><td><code>LGXG</code> trailer (optional)</td><td>The records screen's battle and escape tallies (<code>u32 battles</code>, <code>u32 escapes</code>; <a href="save-screen.html#the-records-tallies">save screen: the records tallies</a>).</td></tr>
-      <tr><td><code>LGXH</code> trailer (optional)</td><td>An armed field-VM <code>4C D3</code> escape countdown (<code>i32 remaining</code>, <code>i32 duration</code>, <code>i32 threshold</code>, <code>u32 flags</code>; <a href="script-vm-menuctrl.html">field VM menu control: <code>4C D3</code>, the timed flag scheduler</a>); a card block carries the same four words at <code>+0x460..+0x484</code>.</td></tr>
+      <tr><td><code>LGXH</code> trailer (optional)</td><td>An armed field-VM <code>4C D3</code> escape countdown (<code>i32 remaining</code>, <code>i32 duration</code>, <code>i32 threshold</code>, <code>u32 flags</code>; <a href="script-vm-menuctrl.html#4c-d3-the-timed-flag-scheduler">field VM menu control: <code>4C D3</code>, the timed flag scheduler</a>); a card block carries the same four words at <code>+0x460..+0x484</code>.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Each optional trailer is emitted only when it has something to carry, so a save without one is the same bytes as before the trailer existed. The writer emits the highest version any populated field requires; readers accept every earlier one. The retail-card bridge carries the same engine-only state in the unread tail of the memory-card save block (the SC block; <code>LGXE</code>, <a href="save-screen.html">save screen: the engine ext blob in the unread tail</a>).</p>
+  <p>Each optional trailer is emitted only when it has something to carry, so a save without one is the same bytes as before the trailer existed. The writer emits the highest version any populated field requires; readers accept every earlier one. The retail-card bridge carries the same engine-only state in the unread tail of the memory-card save block (the SC block; <code>LGXE</code>, <a href="save-screen.html#the-engine-ext-blob-in-the-unread-tail">save screen: the engine ext blob in the unread tail</a>).</p>
 </section>
 
 <section class="doc-section" id="render-audio">

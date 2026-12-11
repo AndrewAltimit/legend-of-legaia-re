@@ -255,7 +255,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   </dl>
 
   <h3>While nobody acts, the yaw is a clock</h3>
-  <p>Battle init zeroes the yaw; from there it is a clock. Two writers decrement it by twice the frame step - the battle tick while the flow byte sits on a prompt, and the action SM in its setup states. This sweep never consults the state machines, which is why a <a href="battle-action-exit-gates.html">parked battle</a> shows as an endless orbit.</p>
+  <p id="idle-orbit-and-resting-yaw">Battle init zeroes the yaw; from there it is a clock. Two writers decrement it by twice the frame step - the battle tick while the flow byte sits on a prompt, and the action SM in its setup states. This sweep never consults the state machines, which is why a <a href="battle-action-exit-gates.html">parked battle</a> shows as an endless orbit.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">Port difference: where the prompt's orbit starts</p>
     <p>At yaw 0 the camera looks straight down the axis the two rows of seat positions face each other along, and the two rows overlap on screen, so the port's round prompt orbits from the field camera's azimuth instead, moved out of that window.</p>

@@ -197,7 +197,7 @@
   <p>Two timing facts follow from the menu being part of the ordinary battle frame. Both are stated in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs and frame steps</a>: a vsync is one screen refresh, and the frame step is how many vsyncs one pass of the game logic spans.</p>
 
   <h3>A press waits for the battle frame</h3>
-  <p>The flow, the action state machine, the item and magic windows and the tutorial all read the pad word the pad builder latched at the previous frame's end (<code>_DAT_8007B874</code>). A press therefore acts on the next battle frame that opens after the frame before sampled it.</p>
+  <p id="the-flow-reads-the-pad-once-a-battle-frame">The flow, the action state machine, the item and magic windows and the tutorial all read the pad word the pad builder latched at the previous frame's end (<code>_DAT_8007B874</code>). A press therefore acts on the next battle frame that opens after the frame before sampled it.</p>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>At step 3 a cue sounds two, three or four vsyncs after the press, by where the press lands in the frame.</dd>
     <dt class="rpe-port">Port</dt><dd>The engine's retail-faithful mode waits the same way. The engine's default takes a press on its own vsync.</dd>

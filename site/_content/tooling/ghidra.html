@@ -244,7 +244,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
     <summary>Two rules for any negative result</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong>A negative needs a positive control.</strong> Run the same scanner and validator over a corpus where the thing is known present and show it finds exactly the known instances. The <code>"ME"</code> archive sweep on <a href="../formats/battle-data-pack.html">battle-data pack</a> is the worked example: 0 validating hits in the player files is licensed by 8 of 151 raw hits validating in <code>readef.DAT</code>, one per documented slot.</li>
+        <li><strong>A negative needs a positive control.</strong> Run the same scanner and validator over a corpus where the thing is known present and show it finds exactly the known instances. The <code>"ME"</code> archive sweep on <a href="../formats/battle-data-pack-animations.html#the-me-footprint-sweep">battle-data pack</a> is the worked example: 0 validating hits in the player files is licensed by 8 of 151 raw hits validating in <code>readef.DAT</code>, one per documented slot.</li>
         <li><strong>Structural fit is not validation.</strong> Sizes that fit and counts that look plausible survive a shallow check. Byte <code>0x48</code> of the monster record agrees with the steal item for 31 of 185 ids - because it is <code>drop_item</code> and both draw from the same 39-item pool. A rate above chance is a prompt to explain the mechanism, not a hit.</li>
       </ul>
     </div>

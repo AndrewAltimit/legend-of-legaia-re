@@ -349,7 +349,7 @@
     </div>
   </details>
   <h3 id="sweeps-the-me-footprint-sweep">No <code>"ME"</code> archive sits inside a player file</h3>
-  <p><code>+0x5C</code> does not point at an <code>"ME"</code> archive, and no <code>"ME"</code> archive exists anywhere in a player file. Scanning the 2-byte magic at every byte offset of all four footprints (1,863,680 raw bytes) <strong>and</strong> of every LZS stream they contain - each file's decoded <code>record[0]</code> plus all 152 descriptor slots, 3,277,604 decompressed bytes, 5,141,284 bytes in total - yields 5 incidental <code>0x4D45</code> hits, all in compressed slot bytes, and zero that validate as archives.</p>
+  <p id="the-me-footprint-sweep"><code>+0x5C</code> does not point at an <code>"ME"</code> archive, and no <code>"ME"</code> archive exists anywhere in a player file. Scanning the 2-byte magic at every byte offset of all four footprints (1,863,680 raw bytes) <strong>and</strong> of every LZS stream they contain - each file's decoded <code>record[0]</code> plus all 152 descriptor slots, 3,277,604 decompressed bytes, 5,141,284 bytes in total - yields 5 incidental <code>0x4D45</code> hits, all in compressed slot bytes, and zero that validate as archives.</p>
   <details class="disclosure">
     <summary>Sweep evidence: the five incidental hits, and the positive control over <code>readef.DAT</code></summary>
     <div class="disclosure-body">

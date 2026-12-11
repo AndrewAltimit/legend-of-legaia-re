@@ -133,7 +133,7 @@
   </div>
   <h3 id="pace">The venue&rsquo;s pace</h3>
   <p>The game does not run one game frame per display refresh. The <strong>frame step</strong> is how many <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> (display refreshes, a sixtieth of a second each) one game frame lasts, and the game&rsquo;s frame driver sets it from how long recent frames took.</p>
-  <p>The venue never runs faster than one game frame every two vsyncs: its init stores a frame-step floor of <code>2</code>. Above that the step is the frame driver&rsquo;s measure of how long each frame took, the longest of the last sixteen.</p>
+  <p id="the-venues-game-tick">The venue never runs faster than one game frame every two vsyncs: its init stores a frame-step floor of <code>2</code>. Above that the step is the frame driver&rsquo;s measure of how long each frame took, the longest of the last sixteen.</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Phase</th><th>Frame step</th><th>Why</th></tr></thead>
     <tbody>

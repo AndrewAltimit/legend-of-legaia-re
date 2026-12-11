@@ -216,7 +216,7 @@
       <tr><td><code>4C C1</code></td><td>fog-region enable reset</td></tr>
       <tr><td><code>4C C3</code></td><td>script-table teleport and spawn-section re-run</td></tr>
       <tr><td><code>4C C4 x z</code></td><td>camera-zone query at an explicit tile: frames a shot from a region the player is not standing in</td></tr>
-      <tr><td><code>4C C5</code> / <code>C6</code></td><td>wait until a system flag is set / cleared. The flag is flipped by a move-VM part the record itself just spawned (ext sub-op <code>0x1C</code> / <code>0x1D</code> in the scene's stager record), so the wait lasts as long as that part takes to reach it. Those parts tick in the frame tail, not in the scene tick, so a headless driver that skips the tail leaves the wait to the cutscene timeline&rsquo;s anti-hang cap, and the record&rsquo;s tail never runs</td></tr>
+      <tr id="the-system-flag-waits"><td><code>4C C5</code> / <code>C6</code></td><td>wait until a system flag is set / cleared. The flag is flipped by a move-VM part the record itself just spawned (ext sub-op <code>0x1C</code> / <code>0x1D</code> in the scene's stager record), so the wait lasts as long as that part takes to reach it. Those parts tick in the frame tail, not in the scene tick, so a headless driver that skips the tail leaves the wait to the cutscene timeline&rsquo;s anti-hang cap, and the record&rsquo;s tail never runs</td></tr>
       <tr><td><code>4C C7 char art</code></td><td><strong>teach a Hyper Art</strong>: inserts <code>art</code> into roster slot <code>char</code>'s learned list - the masters' lessons</td></tr>
       <tr><td><code>4C CA</code> / <code>CB</code> / <code>CC</code></td><td>script counter set / add / subtract</td></tr>
       <tr><td><code>4C CD</code></td><td>wait for the camera glide</td></tr>
@@ -230,7 +230,7 @@
     </tbody>
   </table>
   </div>
-  <p><strong>The timed-flag scheduler</strong> <code>4C D3 expiry:u16 below:u16 duration:u32 threshold:u32</code> arms a countdown that lives in the save block. A per-tick consumer sets the expiry flag at zero and the below flag while under the threshold. Retail uses it for the two escape sequences: a collapsing dungeon and the Floating Castle. Stopping the clock does not clear the below flag, which is the root of a traced <a href="../writeups/glitches/field-oddities.html">missing-encounters oddity</a>.</p>
+  <p id="4c-d3-the-timed-flag-scheduler"><strong>The timed-flag scheduler</strong> <code>4C D3 expiry:u16 below:u16 duration:u32 threshold:u32</code> arms a countdown that lives in the save block. A per-tick consumer sets the expiry flag at zero and the below flag while under the threshold. Retail uses it for the two escape sequences: a collapsing dungeon and the Floating Castle. Stopping the clock does not clear the below flag, which is the root of a traced <a href="../writeups/glitches/field-oddities.html">missing-encounters oddity</a>.</p>
   <p><code>4C D2</code>, <code>D6</code> and <code>D7</code> all <em>advance</em> in retail. A VM that halts on them holds a cross-context record forever.</p>
   <p><code>4C D2 channel</code> seats a retired placement again, and the actor it seats is a fresh allocation: it draws the placement's own model from its header, untilted and with no face deformation, whatever the retired actor had been swapped to.</p>
 </section>

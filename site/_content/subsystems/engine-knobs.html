@@ -9,7 +9,7 @@
 <h3 id="knob-details-picture">The picture knobs, one by one</h3>
 
   <h4 id="knob-enhanced-lighting">Enhanced lighting</h4>
-  <p>A time-of-day mood over the baked shading, point lights at the scene's glowing props, emissive surfaces (the Genesis Tree), lit town windows at dusk and night, and additive halos. Both hosts compute it from the one kernel <code>legaia_render_kernels::scene_lighting</code> (<a href="renderer.html">renderer: enhanced lighting</a>).</p>
+  <p>A time-of-day mood over the baked shading, point lights at the scene's glowing props, emissive surfaces (the Genesis Tree), lit town windows at dusk and night, and additive halos. Both hosts compute it from the one kernel <code>legaia_render_kernels::scene_lighting</code> (<a href="renderer.html#enhanced-lighting-enhancement-default-on">renderer: enhanced lighting</a>).</p>
   <p>Off is pixel-identical to the faithful render. Replays and <code>retail-compare</code> force it off.</p>
   <p class="provenance"><code>Renderer::set_dynamic_lighting</code>, persisted as <code>OptionsState::enhanced_lighting</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. Key <code>I</code>; <code>--dynamic-lighting</code> / <code>--no-dynamic-lighting</code> force it for a session; the "Enhanced lighting" row of the launcher and the checkbox of the play page.</p>
 
@@ -23,7 +23,7 @@
 
   <h4 id="knob-see-through-walls">See-through walls (the camera-occlusion fade)</h4>
   <p>When a ray-cast visibility gate finds the character <strong>completely</strong> hidden, the meshes standing between the camera and them dissolve to a screen-door dither in a circle around them, above the line of their feet so the ground in front of them never fades. Walls beside or behind the character stay solid, and a surface seen from its back (a sky panel the camera has been pulled out past) hides nothing, since the field never draws it. A partially visible character never fades. Retail relies on authored camera framing instead and can bury the player.</p>
-  <p>The fade stands down while a script record holds the player and its shot (<a href="renderer.html">renderer: camera-occlusion fade</a>). It is presentation only, and replays force it off.</p>
+  <p>The fade stands down while a script record holds the player and its shot (<a href="renderer.html#camera-occlusion-fade-see-through-walls-enhancement">renderer: camera-occlusion fade</a>). It is presentation only, and replays force it off.</p>
   <p class="provenance"><code>Renderer::set_occlusion_fade</code>, persisted as <code>OptionsState::occlusion_fade</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. Key <code>F4</code> on both hosts; <code>--no-occlusion-fade</code> disables for the session; the "See-through walls" row and checkbox.</p>
 
   <h4 id="knob-ambient-occlusion">Ambient occlusion (SSAO) and contact shadows</h4>
@@ -36,7 +36,7 @@
   <p class="provenance"><code>Renderer::set_ssao</code>, persisted as <code>OptionsState::ssao</code>. <strong>On</strong> on both hosts; off on Android; off in the renderer's own default. Key <code>Home</code> on both hosts; <code>--no-ssao</code> disables for the session; the launcher's Ambient occlusion row, the play page's box.</p>
 
   <h4 id="knob-ground-fog">Ground fog (volumetric)</h4>
-  <p>A low drifting mist bank over the outdoor areas of the scenes that read as misty or night (never inside a door-reached room), parted by every character walking through it, with wakes that refill. It lies on the drawn ground and spills off its rims, and a battle inherits its field scene's bank as a thin, ankle-high haze (<a href="renderer.html">renderer: volumetric ground fog</a>).</p>
+  <p>A low drifting mist bank over the outdoor areas of the scenes that read as misty or night (never inside a door-reached room), parted by every character walking through it, with wakes that refill. It lies on the drawn ground and spills off its rims, and a battle inherits its field scene's bank as a thin, ankle-high haze (<a href="renderer.html#volumetric-ground-fog-enhancement">renderer: volumetric ground fog</a>).</p>
   <p>The engine simulates it once per tick; off draws the frame without it. Presentation only: the bank reads the actors and never writes back. Replays and the retail comparison corpus force it off.</p>
   <p class="provenance"><code>OptionsState::volumetric_fog</code> &rarr; <code>World::toggles.volumetric_fog</code>. <strong>Off</strong> on every host while the look matures; the toggle persists. Key <code>F9</code>; <code>--no-volumetric-fog</code> disables for the session whatever the options file says; the "Ground fog" row and checkbox.</p>
 
@@ -180,7 +180,7 @@
   <h3 id="knob-details-movement">The movement and pacing knobs, one by one</h3>
 
   <h4 id="knob-free-angle-movement">Free-angle movement</h4>
-  <p>Free-angle locomotion instead of retail's 4 / 8-way quantisation of the d-pad (<a href="field-locomotion.html">field locomotion: movement compass and precise movement</a>).</p>
+  <p>Free-angle locomotion instead of retail's 4 / 8-way quantisation of the d-pad (<a href="field-locomotion.html#movement-compass-and-precise-movement">field locomotion: movement compass and precise movement</a>).</p>
   <p><code>--retail</code>, the page's No enhancements box and <code>pin_retail</code> force the retail decode. Headless sessions, oracles, walk films, the ladder and <code>retail-compare</code> keep the <code>World</code> default, which is off.</p>
   <p class="provenance"><code>World::locomotion.precise_movement</code>, persisted as <code>OptionsState::precise_movement</code> (file key <code>free_angle_movement</code>). <strong>On</strong> in <code>play-window</code> and on the browser play page; off in the <code>World</code> default. Key <code>R</code>; the "Free-angle movement" row and checkbox.</p>
 
@@ -221,7 +221,7 @@
     <li>while a door's, a battle's or a New Game's field init loads the scene;</li>
     <li>while the Baka Fighter cabinet loads its next opponent.</li>
   </ul>
-  <p>Off runs them as the captures measure them, a door's departure included. See <a href="save-screen.html">save screen: the outer dispatcher <code>FUN_801DC6B4</code></a>, <a href="shop.html">shop</a>, <a href="cutscene.html#the-credits-hold-for-each-scene-load">cutscene: the credits hold for each scene load</a> and <a href="minigame-baka-fighter.html">Baka Fighter</a>.</p>
+  <p>Off runs them as the captures measure them, a door's departure included. See <a href="save-screen.html#outer-dispatcher-fun_801dc6b4">save screen: the outer dispatcher <code>FUN_801DC6B4</code></a>, <a href="shop.html">shop</a>, <a href="cutscene.html#the-credits-hold-for-each-scene-load">cutscene: the credits hold for each scene load</a> and <a href="minigame-baka-fighter.html">Baka Fighter</a>.</p>
   <p class="provenance"><code>World::toggles.skip_load_holds</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. The Skip loading pauses row; off = <code>--load-pauses</code>.</p>
 
   <h4 id="knob-hop-landing-guard">Ledge-hop landing guard</h4>
@@ -269,7 +269,7 @@
   <p class="provenance"><code>Camera::manual_orbit</code> / <code>manual_tilt</code> / <code>manual_zoom</code>. Default identity.</p>
 
   <h4 id="knob-off-axis-battle-entry">Off-axis battle entry</h4>
-  <p>A fight's far framing orbits from the field camera's azimuth, moved out of the window where the two seat rows overlap on screen. The entry sweep and the name hold keep retail's yaw <code>0</code>, the view down the seat axis, which frames the enemy party; the round prompt swings out (<a href="battle-stage-camera.html">battle stage and camera: idle orbit and resting yaw</a>). Framing only.</p>
+  <p>A fight's far framing orbits from the field camera's azimuth, moved out of the window where the two seat rows overlap on screen. The entry sweep and the name hold keep retail's yaw <code>0</code>, the view down the seat axis, which frames the enemy party; the round prompt swings out (<a href="battle-stage-camera.html#idle-orbit-and-resting-yaw">battle stage and camera: idle orbit and resting yaw</a>). Framing only.</p>
   <p class="provenance"><code>World::toggles.battle_entry_off_axis</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
 
   <h4 id="knob-static-window">Original prop culling: the retail static-object window</h4>
@@ -282,7 +282,7 @@
   <p class="provenance"><code>OptionsState::retail_view_window</code> &rarr; <code>World::toggles.view_window_crop</code>. <strong>On</strong>. The launcher's and the page's "Original ground culling" row.</p>
 
   <h4 id="knob-ground-drop">Field ground drop</h4>
-  <p>Off retail's vantage (the default <code>Far</code> preset, the drag / tilt / zoom knobs, <code>F3</code>), and under the clean rasteriser at any vantage, a flat field ground cell is depth-tested as the floor eight units lower instead of in retail's ordering-table bucket, so faces buried under it stay hidden (<a href="renderer.html">renderer: off retail's vantage the floor is depth-tested a few units lower</a>).</p>
+  <p>Off retail's vantage (the default <code>Far</code> preset, the drag / tilt / zoom knobs, <code>F3</code>), and under the clean rasteriser at any vantage, a flat field ground cell is depth-tested as the floor eight units lower instead of in retail's ordering-table bucket, so faces buried under it stay hidden (<a href="renderer.html#off-retails-vantage-the-floor-is-depth-tested-a-few-units-lower">renderer: off retail's vantage the floor is depth-tested a few units lower</a>).</p>
   <p>Not a knob: it follows the framing and <code>set_psx_mode</code>. The result is retail's buckets at retail's vantage under PSX rasterisation, and the dropped floor otherwise.</p>
   <p class="provenance"><code>Renderer::set_field_ground_drop</code> (<code>field_view_window::field_ground_drop</code>; the play page's <code>u_ground_drop</code>).</p>
 
@@ -350,7 +350,7 @@
   <p class="provenance"><code>World::toggles.stone_scale_fix</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-stone-scale-fix</code> disables; the launcher's Stoned foes keep their size row; the same-named box on the browser play page.</p>
 
   <h4 id="knob-bio-castle">Bio Castle from any side</h4>
-  <p>On <code>map01</code> after Rim Elm fuses into the castle, a press into the castle's painted body from any side crosses its door, where retail opens the door tile <code>(95, 23)</code> from the west only. The cue engages the door's own <code>P2[37]</code> portal and leaves the collision grid alone (<a href="world-map.html">world map: the Bio Castle door</a>).</p>
+  <p>On <code>map01</code> after Rim Elm fuses into the castle, a press into the castle's painted body from any side crosses its door, where retail opens the door tile <code>(95, 23)</code> from the west only. The cue engages the door's own <code>P2[37]</code> portal and leaves the collision grid alone (<a href="world-map.html#the-bio-castle-door">world map: the Bio Castle door</a>).</p>
   <p class="provenance"><code>World::toggles.bio_castle_approach</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-bio-castle-approach</code> disables; the launcher's Bio Castle from any side row; the same-named box on the browser play page.</p>
 
   <h4 id="knob-bonus-drop">Bonus equipment drops</h4>
@@ -392,7 +392,7 @@
   <p class="provenance"><code>World::toggles.battle_poly_frame_cost</code> / <code>battle_frame_span_law</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_POLY_COST</code>, <code>LEGAIA_BATTLE_FRAME_SPAN</code>; <code>0</code> lowers either, on a native session.</p>
 
   <h4 id="knob-battle-surface">Command-surface cost</h4>
-  <p>Each battle frame a command surface stands on - the round prompt, the ring, a target cursor, an item or magic window - is priced once, on the census line plus the surface's packets, so a full party's prompt runs retail's step <code>3</code> (<a href="battle-command-flow.html">battle command flow: the flow reads the pad once a battle frame</a>). Off, a prompt keeps the step the last action pass left.</p>
+  <p>Each battle frame a command surface stands on - the round prompt, the ring, a target cursor, an item or magic window - is priced once, on the census line plus the surface's packets, so a full party's prompt runs retail's step <code>3</code> (<a href="battle-command-flow.html#the-flow-reads-the-pad-once-a-battle-frame">battle command flow: the flow reads the pad once a battle frame</a>). Off, a prompt keeps the step the last action pass left.</p>
   <p class="provenance"><code>World::toggles.battle_surface_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_SURFACE_COST</code>, <code>0</code> lowers it, on a native session.</p>
 
   <h4 id="knob-battle-opening">Battle opening cost</h4>

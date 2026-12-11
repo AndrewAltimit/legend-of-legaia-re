@@ -235,7 +235,7 @@
   </div>
 
   <h3 id="the-after-image-ghost-walk-fun_80049348">The after-images are two ghost copies of the mesh</h3>
-  <p>The mesh after-images behind an art are two ghost copies drawn from the actor&rsquo;s pose-history rings (<code>FUN_80049348</code>), additive, only while the ring id marks an art.</p>
+  <p id="arts-presentation-slow-motion-and-after-image-ghosts">The mesh after-images behind an art are two ghost copies drawn from the actor&rsquo;s pose-history rings (<code>FUN_80049348</code>), additive, only while the ring id marks an art.</p>
   <ul class="bullets">
     <li><strong>What a ghost costs.</strong> Each ghost re-runs the body&rsquo;s whole object draw, so it costs the frame about what the body does: about <code>90</code> hblanks (horizontal blanks, the unit a frame's cost is counted in) for a party member. That puts a Super Art&rsquo;s two-ghost passes on retail&rsquo;s step 4 and its one-ghost passes on step 3 (<a href="battle-frame.html#pacing">what paces a battle frame</a>).</li>
     <li><strong>When a ghost appears.</strong> The pass that commits a clip stamps the ring with that clip, since the commit runs ahead of the ring shift inside the animation tick. An art&rsquo;s first ghost therefore draws two passes after its install at half rate, and the trail shuts one pass after the swing that follows it commits.</li>

@@ -200,7 +200,7 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
 
 <section class="doc-section" id="camera">
   <h2>Camera and pose</h2>
-  <p><code>FUN_801D5854</code> is the pose driver: one presentation program per pose id <code>0..9</code>, called with the acting slot.</p>
+  <p id="fun_801d5854---per-actor-pose-driver"><code>FUN_801D5854</code> is the pose driver: one presentation program per pose id <code>0..9</code>, called with the acting slot.</p>
   <p>Three of its arms read the per-action style byte <code>ctx[+0xD]</code> through the same compare ladder:</p>
   <ul class="bullets">
     <li>values <code>1</code> and <code>3</code> add half a turn of yaw;</li>
