@@ -444,8 +444,8 @@
   <p class="provenance"><code>World::toggles.field_cost_placed_outcomes</code>. Off on both hosts. <code>LEGAIA_FIELD_COST_PLACED_OUTCOMES=1</code> turns it on.</p>
 
   <h4 id="knob-field-ripple-cost">The field ripple's cost</h4>
-  <p>Under the derived field frame cost, prices the full-screen ripple some cutscenes draw (Uru Mais, Rugi, the ropeway) on the frames it runs (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). Off: priced, those frames match the original's cost, but one Uru Mais cutscene drifts further from the original's timing until the frames after its ripple are priced too.</p>
-  <p class="provenance"><code>World::toggles.field_cost_ripple</code>. Off on both hosts. <code>LEGAIA_FIELD_COST_RIPPLE=1</code> turns it on.</p>
+  <p>Under the derived field frame cost, prices the full-screen ripple some cutscenes draw (Uru Mais, Rugi, the ropeway) on the frames it runs (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). On: priced, those frames match the original's cost, and with the dialogue pager on the game frames and the colour-table fades priced the ripple cutscenes land closer to the original's timing.</p>
+  <p class="provenance"><code>World::toggles.field_cost_ripple</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_RIPPLE=0</code> lowers it.</p>
 
   <h4 id="knob-exact-paths">Field loops priced by path</h4>
   <p>Under the derived field frame cost, the scenery's draw routines, the map cells outside the walk box, the stair-tile floor samples and a script's burst of commands are each priced by the path they take, not at a mean over profiled scenes (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). A timing model, so <code>--retail</code> leaves it on.</p>
@@ -493,6 +493,9 @@
       <tr><td><code>field_cost_shatter</code></td><td>A model with <code>+0x7A</code> raised (<code>43 07</code>) priced through the shatter renderer</td><td>on</td><td><code>LEGAIA_FIELD_COST_SHATTER</code></td></tr>
       <tr><td><code>field_cost_tint_bank</code></td><td>A model with a drawn tint (<code>+0x78</code>, <code>4C 81</code>) priced on the depth-cued leaves</td><td>on</td><td><code>LEGAIA_FIELD_COST_TINT_BANK</code></td></tr>
       <tr><td><code>pager_rest_cadence</code></td><td>A box opened inside the pager's rest keeps the game frame's call grid</td><td>off</td><td><code>LEGAIA_PAGER_REST_CADENCE</code></td></tr>
+      <tr><td><code>pager_frame_phase</code></td><td>The dialog pager's calls run on the game frames</td><td>on</td><td><code>LEGAIA_PAGER_FRAME_PHASE</code></td></tr>
+      <tr><td><code>field_cost_clut_fades</code></td><td>Each live <code>4C 61</code> CLUT cross-fade's job in its frame's price</td><td>on</td><td><code>LEGAIA_FIELD_COST_CLUT_FADES</code></td></tr>
+      <tr><td><code>field_cost_bgm_reattach</code></td><td>The swap poller's stage-6 re-attach on the frame after a track's install</td><td>on</td><td><code>LEGAIA_FIELD_COST_BGM_REATTACH</code></td></tr>
       <tr><td><code>field_cost_irq_count</code></td><td>A frame's interrupts by the vblanks it spans</td><td>on</td><td><code>LEGAIA_FIELD_COST_IRQ_COUNT</code></td></tr>
       <tr><td><code>field_cost_score_notes</code></td><td>The music score's note-ons in the vblanks a frame spans</td><td>on</td><td><code>LEGAIA_FIELD_COST_SCORE_NOTES</code></td></tr>
       <tr><td><code>field_cost_sprite_near</code></td><td>Sprite parts priced by the draw walk's near reject and sheets</td><td>on</td><td><code>LEGAIA_FIELD_COST_SPRITE_NEAR</code></td></tr>

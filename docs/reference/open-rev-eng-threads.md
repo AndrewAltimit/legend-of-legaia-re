@@ -118,7 +118,7 @@ stays short: an older correction leaves it and keeps its row in the
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| What parts the long cutscenes from retail's clock? | open (measured) | Of `63` filmed beats `54` end within `4` vsyncs of retail. The jumps the list read as ops were frame cost: `noaru` `P2[31]`'s shattering tree and `bubu2` `P2[2]`'s tinted bodies, both priced now, and one title card's box format. So were `ropeway` `P2[31]`'s `-3` (a BGM commit a frame early) and most of `uru` `P2[32]`'s side-band load. A box takes its page a frame late wherever the model's frame body falls short of a whole vsync retail's crosses. Grade `disassembly` + `capture`. | `uru` `P2[34]`'s frames from vsync `415`, then `noaru`'s box frame and the camera on `jouind` `P2[4]` and `nilboa` `P2[20]` ([write-up](#the-cutscene-films-that-end-off-retail)). |
+| What parts the long cutscenes from retail's clock? | open (measured) | Of `63` filmed beats `53` end within `4` vsyncs of retail. Most jumps the list read as ops were frame cost (`noaru`'s tree, `bubu2`'s tints), a BGM commit a frame early (`ropeway`), a side-band load (`uru` `P2[32]`) or a pager off the frame grid; a box still pages late where the model's frame body falls short of a whole vsync retail's crosses. Grade `disassembly` + `capture`. | `uru` `P2[34]`'s parts, the films that run early once their boxes page on time, then `noaru`'s box frame and the camera on `jouind` `P2[4]` and `nilboa` `P2[20]` ([write-up](#the-cutscene-films-that-end-off-retail)). |
 
 ### The cutscene films that end off retail
 
@@ -126,8 +126,8 @@ stays short: an older correction leaves it and keeps its row in the
 
 | Film | Last op | Where the lag moves |
 |---|---|---|
-| `noaru` `P2[31]` | `+20` | `+2` at most text boxes from `+0xC1F` on |
-| `uru` `P2[32]`, `[30]`, `[34]` | `-18`, `-9`, `-7` | `[32]`: `+0xE9` (`-8`), `+0x2E0` (`-8`) |
+| `noaru` `P2[31]` | `+14` | `+2` at most text boxes from `+0xC1F` on |
+| `uru` `P2[32]`, `[30]`, `[34]` | `-16`, `-9`, `-7` | `[32]`: `+0xE9` (`-8`), `+0x2E0` (`-8`) |
 | `nilboa` `P2[11]`, `bylon` `P2[17]` | `-12`, `+12` | not read op by op |
 
 Three of the old jumps were not ops. `noaru` `P2[31]`'s `95` vsyncs at `+0xC00` are the `WaitFrames 380` at `+0xB5D`: `94` frames on both sides, of `6` vsyncs on retail and `5` in the port. The frame draws Songi's tree through the shatter renderer and runs under a voiced line's CD polls; the model priced the shatter as a plain draw ([a shattering model](../subsystems/engine.md#the-derived-field-frame-cost-model)).
@@ -142,17 +142,17 @@ A film with the stream words watched (`LEGAIA_WATCH`) holds `gp+0x988` up from `
 
 `ropeway` `P2[31]`'s `-3` from vsync `96` was its BGM commit. The record selects at `+0x9D`..`+0xA9` and parks on the sub-op `0xA` commit; retail's stage word reads `4` on vsync `93`, bit 3 rises on the stage-4 pass at `95`, and the commit lands on that frame ([a script-owned swap's commit](../subsystems/audio.md#the-swap-takes-a-settle-and-a-read)). The port raised bit 3 with the word, a frame early. Its install also ran unpriced in every film (no director routes the start there): retail's install frame costs `554` hblanks, past the `0x1FF` rung, and the ring holds step `3` for sixteen frames. Both are fixed; the film ends `2` vsyncs early (was `4`) and its camera is off on `1279` vsyncs (was `2615`). Grade `disassembly` + `capture`.
 
-The ripple's cost is the rest of `ropeway`'s gap and stays off ([the field ripple](../subsystems/engine.md#the-derived-field-frame-cost-model)): priced, the film holds retail's camera on all but `3` of its first `1500` vsyncs and its ops to vsync `1453`, where a box pages a vsync late (its pager types `51` vsyncs to retail's `50`). On `uru` `P2[34]` it uncovers the next gap.
+The ripple's cost was the rest of `ropeway`'s gap ([the field ripple](../subsystems/engine.md#the-derived-field-frame-cost-model)): priced, the film holds retail's camera on all but `3` of its first `1500` vsyncs. It is on now, beside two terms read off walk-film states of `uru` `P2[34]` (`captures/film-retail/_w77-s2`). Grade `capture`.
 
-Unpriced on `uru`, the ripple's frames read `257` hblanks to retail's `325`, short of the whole vsync of body the pad builder needs to sample the vsync the page lands on ([when the game sees a press](../subsystems/field-locomotion.md#when-the-game-sees-a-press)), so the first two boxes paged a frame late (`+2` each). Those cancelled what the record loses from vsync `415`, where the op-`4C 60` emitter's sprite parts climb to `36` and retail's frames rise from `266` to `540` against the port's `257` to `462`. Grade `capture`.
+Unpriced on `uru`, the ripple's frames read `257` hblanks to retail's `325`, short of the whole vsync of body the pad builder needs to sample the vsync the page lands on ([when the game sees a press](../subsystems/field-locomotion.md#when-the-game-sees-a-press)), so the first two boxes paged a frame late (`+2` each). Those cancelled what the record lost from vsync `414`: its twelve `4C 61` cross-fades, whose jobs (`FUN_801E4794`) cost `40908` cycles a frame on retail and were unpriced, and the actor pass, `340` hblanks on retail at `446` against the model's `319` for the same `36` parts. The fades are priced now; the parts' `1400` cycles each are not. Grade `capture`.
 
 The same mechanism moves `kor5_raise` under placed outcomes, the other way: those frames run `4` vsyncs on both sides, and the outcomes' `735..1001` against the pool's `741..786` puts the body past `789` hblanks, so each box pages a frame sooner, `16` vsyncs over the film. Grade `capture`.
 
-`noaru` `P2[31]`'s text boxes from `+0xC1F` on each close a frame later than retail's. The pager's rested calls holding a box's cadence (`WorldToggles::pager_rest_cadence`) take its last op from `+20` to `+14`. Grade `capture`.
+`noaru` `P2[31]`'s text boxes from `+0xC1F` on each close a frame later than retail's. Part of it was the pager's call count leaving the frame grid ([the pager on the game frames](../formats/mes.md#the-pager-on-the-game-frames)): with the calls on the game frames its last op goes from `+20` to `+14`, and `teien` `P2[1]`'s from `+6` to `0`. Grade `capture`.
 
-The camera is a second measure: any of its eight words differs on `15.5%` of the films' vsyncs. On half of those the engine holds retail's whole pose within `12` vsyncs either side, which is the clock again. Two films are not the clock's: `jouind` `P2[4]` is off on `1418` vsyncs and finds retail's pose on `6` of them, and `nilboa` `P2[20]` is off from the vsync the player is stood on its tile to the end, on every word, with its ops on time. Grade `capture`.
+The camera is a second measure: any of its eight words differs on `14.8%` of the films' vsyncs. On half of those the engine holds retail's whole pose within `12` vsyncs either side, which is the clock again. Two films are not the clock's: `jouind` `P2[4]` is off on `1418` vsyncs and finds retail's pose on `6` of them, and `nilboa` `P2[20]` is off from the vsync the player is stood on its tile to the end, on every word, with its ops on time. Grade `capture`.
 
-**Next step.** A retail profile of `uru` `P2[34]` from vsync `415` (a walk-film state there, then `retail-exec frame-cost`): whether the emitter's parts or the record's CLUT cyclers (`4C 61` from `+0x1F5`) carry the `80` hblanks the port misses. With them priced the ripple's term can come on. Then where `uru`'s pre-stage read starts against retail's `364`, the frame each of `noaru` `P2[31]`'s boxes from `+0xC1F` closes late by, `jouind` `P2[4]`'s shots from vsync `806` and `2052`, and for `nilboa` `P2[20]` whether the film's own placement of the player leaves retail on another camera region.
+**Next step.** The per-part cost of `uru` `P2[34]`'s emitter parts in the actor pass (`retail-exec actor-draws` on the `_w77-s2` states at `430` and `446`). Then the films that run early once their boxes page on time (`korb3` `P2[2]`, `conc2` `P2[12]`, `koin1b` `P2[5]`), where `uru`'s pre-stage read starts against retail's `364`, `jouind` `P2[4]`'s shots from vsync `806` and `2052`, and for `nilboa` `P2[20]` whether the film's own placement of the player leaves retail on another camera region.
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
