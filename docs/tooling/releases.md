@@ -336,8 +336,21 @@ to the desktop host there. Two traps:
 
 `--key-script` and `--pad-script` drive the game in such a run (a
 `Ctrl+N` opens the name entry, a pad route reaches the Key Config screen,
-a key press binds there). They inject keys past winit, so the scan code to
-key mapping of a real keyboard stays a check by hand.
+a key press binds there), but they inject keys past winit. Windows' own
+key path is reached by posting `WM_KEYDOWN` / `WM_KEYUP` to the game
+window with the key's scan code (and the extended bit for the arrows and
+keypad `Enter`) in `lParam`: winit maps the scan code to its physical key
+exactly as for a keyboard, and nothing reaches whatever window the person
+at the desk is using. That covers the bound keys, the option hotkeys and a
+whole Key Config rebind (keypad `Enter` onto Cross, written to
+`legaia-input.toml`, then pressed as Cross). It does not cover `Ctrl`
+chords: winit reads modifiers with `GetKeyState`, which a posted message
+never changes, so they need `SendInput` and the keyboard focus - a check
+for a desktop nobody else is using.
+
+Taking the picture with `PrintWindow` (flag `PW_RENDERFULLCONTENT`)
+rather than a screen copy captures the game window even while another
+window covers it.
 
 **Fullscreen on a second monitor** is checked by a script, not a test: it
 needs two monitors under a real window manager. With
