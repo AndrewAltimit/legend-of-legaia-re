@@ -1418,6 +1418,12 @@ pub struct BattleState {
     /// its own arm's passes, not the arms ahead of it, which keep the band's
     /// own step (the ring and the arm tables). Not a retail field.
     pub frame_step_seed_phase: Option<u8>,
+    /// The last module arm a capture-band step seed speaks for: the
+    /// capture's own arm. The ring a capture holds is its arm's passes, so
+    /// once the module leaves it the band's arm tables and the ring own the
+    /// step again (Mystic Circle's arm 3 runs step `3` where the capture's
+    /// arm 1 ran `4`). Not a retail field.
+    pub frame_step_seed_until: Option<u8>,
     /// Whether the last pass ran inside the seeded step's state, so the pass
     /// that leaves it hands the frame back to the ordinary step once and the
     /// passes after it to the arm tables and the ring. Not a retail field.
@@ -2394,6 +2400,7 @@ impl BattleState {
             frame_step_seed_after_accum: None,
             frame_step_seed_phase: None,
             frame_step_seed_in_state: false,
+            frame_step_seed_until: None,
             sm_ran_state: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,

@@ -1461,6 +1461,14 @@ pub(super) fn battle_image(
         if let Some(phase) = battle.frame_step_seed_phase() {
             env.push(("LEGAIA_BATTLE_FRAME_STEP_PHASE", phase.to_string()));
         }
+        // A capture-band seed is the capture arm's ring: the arms after it
+        // run the band's own tables (`BattleState::frame_step_seed_until`).
+        if state == 0x70 {
+            env.push((
+                "LEGAIA_DIAG_FRAME_STEP_SEED_ARM",
+                battle.module_phase.to_string(),
+            ));
+        }
     }
     // Diagnostic: the image child's whole seat, as handed over.
     if std::env::var_os("LEGAIA_RC_CHILD_ENV").is_some() {

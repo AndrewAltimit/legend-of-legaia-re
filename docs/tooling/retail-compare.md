@@ -3672,6 +3672,15 @@ recording's own steps the gate is retail's and the still reads `.9838`; on the e
 priced band it reads the same, and `zeto_call_wave_mid_cast` `.4953` to `.9916`, while
 `zeto_big_wave_mid_cast`, whose frame is the camera alone, holds `1.0`.
 
+The seed speaks for the capture arm alone. The child names that arm
+(`LEGAIA_DIAG_FRAME_STEP_SEED_ARM`, `BattleState::frame_step_seed_until`), and once the
+module leaves it the band's arm tables and the ring price the passes again, while the
+state's exit still hands the frame back to the ordinary step. Held over the whole band, a
+cast channel that runs on from the gate ran every later arm on the capture arm's step:
+`cort_mystic_circle_mid_cast`'s seed is arm 1's `4`, its recording runs arm 3 on step `3`,
+and pinned to `4` the replay opened arm 4 two vsyncs early, so every ray cue keyed early
+(`cast_core` `.9674`, `.9770` released).
+
 ### Battle channels
 
 | Channel | Score |

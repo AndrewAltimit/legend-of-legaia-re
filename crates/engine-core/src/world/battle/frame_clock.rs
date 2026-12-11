@@ -1404,8 +1404,12 @@ impl World {
     /// the pass after the clip commit is the `0x2A` pass storing `0x2B`, and it
     /// runs on the step the capture's ring holds for it.
     fn battle_frame_step_seed_holds(&self, state: u8) -> bool {
-        self.battle_ctx.action_state == state
-            || (state == 0x2B && self.battle_ctx.action_state == 0x2A)
+        (self.battle_ctx.action_state == state
+            || (state == 0x2B && self.battle_ctx.action_state == 0x2A))
+            && self
+                .battle
+                .frame_step_seed_until
+                .is_none_or(|arm| self.casting.module_phase <= arm)
     }
 
     /// Whether a replay's seeded step holds the frame: the SM sits in its
@@ -1450,6 +1454,20 @@ impl World {
                     .is_some_and(|c| c.close_up_accum() >= hold)
             });
         let in_state = self.battle_frame_step_seed_holds(state);
+        // A capture-band seed past its capture's arm hands the step to the
+        // arm tables and the ring, which the pass prices
+        // (`Self::stage_pass_frame_cost`), not to the ordinary step: the band
+        // is still running. The pass that leaves the state still hands the
+        // frame back.
+        if !in_state
+            && self.battle_ctx.action_state == state
+            && self
+                .battle
+                .frame_step_seed_until
+                .is_some_and(|arm| self.casting.module_phase > arm)
+        {
+            return;
+        }
         // A seed scoped to a module arm leaves the arms ahead of it to the
         // band's own step: the seed's ring is the arm's passes alone.
         if in_state
