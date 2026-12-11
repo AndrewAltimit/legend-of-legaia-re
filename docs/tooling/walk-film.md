@@ -343,7 +343,28 @@ film:
 
 A lag that grows through a record is the [frame cost](../subsystems/engine.md#the-derived-field-frame-cost-model):
 retail runs the frame at step `3` where the model prices `2`. A lag that jumps
-on one op is that op. The report gates nothing.
+on one op is that op.
+
+The set is held to
+[`cutscene-baseline.json`](../../scripts/ci/cutscene-baseline.json), and the
+[full gate](build-and-test-speed.md#the-full-gate) runs it as `cutscene-films`:
+
+```bash
+scripts/ci/cutscene-films.py --check --out target/cutscene   # engine side against the cache, then the baseline
+scripts/ci/cutscene-films.py --propose /tmp/cs.json          # a candidate baseline
+scripts/ci/cutscene-films.py --self-test
+```
+
+A film's row holds the stops the engine makes (`made`, which may not fall),
+the lag on the last op both made (`last`, whose magnitude may not rise), the
+widest lag and the camera's off vsyncs (which may not rise), and whether both
+sides visit the same scenes. `--check` never records and owes every film: one
+with no cached recording, no engine film or no op made fails, and so does one
+scored against another recording than the baseline's (a digest of the retail
+`walk_film_actors.csv`). A looser value needs a
+[`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry.
+The run prints the set's totals: the summed `|last|`, the summed widest and the
+camera's share of off vsyncs.
 
 The beat's first vsyncs carry the poke: a player stood on another floor height
 glides to it, and retail's follow ease takes one step from the old shot before

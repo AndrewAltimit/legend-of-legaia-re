@@ -451,7 +451,11 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
     </tbody>
   </table>
   </div>
-  <p>A lag that grows through a record is frame cost: retail runs the frame at step <code>3</code> where the model prices <code>2</code>. A lag that jumps on one op is that op. The report gates nothing.</p>
+  <p>A lag that grows through a record is frame cost: retail runs the frame at step <code>3</code> where the model prices <code>2</code>. A lag that jumps on one op is that op.</p>
+  <p>The set is held to <code>scripts/ci/cutscene-baseline.json</code>, and the <a href="build-and-test-speed.html#full-gate">full gate</a> runs it as <code>cutscene-films</code>:</p>
+<pre><code>scripts/ci/cutscene-films.py --check --out target/cutscene   # engine side against the cache, then the baseline
+scripts/ci/cutscene-films.py --propose /tmp/cs.json          # a candidate baseline</code></pre>
+  <p>A film's row holds the stops the engine makes, which may not fall, the lag on the last op both made, whose size may not rise, and the widest lag and the camera's off vsyncs, which may not rise. <code>--check</code> never records and owes every film: one with no cached recording, no engine film or no op made fails, and so does one scored against another recording than the baseline's. A looser value needs a <code>scripts/ci/baseline-loosenings.toml</code> entry (<a href="ratchet-integrity.html">ratchet integrity</a>).</p>
 </section>
 
 <section class="doc-section" id="the-field-sound-ratchet" data-doc="the-field-sound-ratchet">
