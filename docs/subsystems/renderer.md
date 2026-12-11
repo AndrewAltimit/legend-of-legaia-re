@@ -3487,25 +3487,48 @@ rasteriser does not divide by `1/w`.
   applies to the VRAM-mesh modules the game then creates. An Android build
   runs it only when made with `LEGAIA_DIAG_PIPELINE_PROBE` set or with the
   system property `debug.legaia.pipeline_probe` at `1` (`reset` starts over).
+  On that phone the GPU-driver guard's level 2 (no matrix passed by value)
+  clears the crash and the field renders; level 1 (runtime checks off) dies
+  at the same fault address as the modules as written.
 - **Android, the GPU-driver guard:** every Android build names each
   pipeline in a marker file under the pipeline-cache directory while it
   creates it (`renderer/gpu_guard.rs`). A marker left at start-up is a
   launch that died in the driver creating that pipeline, and raises the
-  guard one level for every module created after it: level 1 turns wgpu's
-  runtime checks off (no index clamps, no loop bounding); level 2 also
-  rewrites every helper that took the projection matrix by value to read
-  `u.mvp` itself, as Dawn does for every Qualcomm driver. The level never
-  falls on the same driver, a death at the top level is logged rather than
+  guard for every module created after it: level 1 turns wgpu's runtime
+  checks off (no index clamps, no loop bounding); level 2 also rewrites
+  every helper that took the projection matrix by value to read `u.mvp`
+  itself, as Dawn does for every Qualcomm driver. The level never falls on
+  the same driver, a death at the top level is logged rather than
   escalated, and a new driver starts over, so the guard cannot loop. Each
   level draws the picture of the one below (a desktop PSX town and battle
-  frame are identical at all three), so a launch the user killed mid-build
-  costs nothing visible. The launcher shows one line while a level is in
-  force; `LEGAIA_DIAG_GPU_GUARD` forces a level on any host. An Adreno 8xx
-  stops at level 1, because the matrix rewrite changes the vertex stage its
-  compiler once miscompiled. Builds under way when the app leaves the
-  foreground drop their markers, so a process ended in the background is
-  not counted as a crash. A phone whose driver never crashed, such as the
-  Adreno 830, builds the modules as written.
+  frame are identical at all three, and
+  `every_gpu_guard_level_draws_level_zeros_picture` holds the VRAM-mesh
+  cells' colour and depth bit-identical), so a launch the user killed
+  mid-build costs nothing visible. The launcher shows one line while a
+  level is in force; `LEGAIA_DIAG_GPU_GUARD` forces a level on any host.
+  Builds under way when the app leaves the foreground drop their markers,
+  so a process ended in the background is not counted as a crash. A phone
+  whose driver never crashed, such as the Adreno 830, builds the modules as
+  written.
+- **The guard's driver key:** the guard keeps the adapter's pipeline-cache
+  key (`name vendor:device driver driver_info`) folded to one line, every
+  run of whitespace one space (`driver_key`). An Adreno's `driver_info`
+  spans four lines, the last an empty `Driver Branch:` field, and the
+  record is line-based, so an unfolded key reads back as its first line,
+  never matches the adapter again, and the guard starts over at level 0 on
+  every launch. A record written before the fold (no `format 2` line) names
+  the same driver when its key is a whole-word prefix of the folded one, so
+  its last crash still counts.
+- **How the guard climbs, by GPU family:** most GPUs go up one level per
+  launch that died. An Adreno 7xx goes from level 0 straight to level 2:
+  on the Adreno 730 creating the VRAM-mesh pipeline crashes at level 1 at
+  the same fault address as at level 0, and builds and renders at level 2,
+  so the step through level 1 is a crash the phone does not need. An
+  Adreno 8xx goes to level 1 on any death, but on to level 2 only when a
+  pipeline that raised it to level 1 ends a launch again at level 1
+  (`raised-by` in the record): the matrix rewrite changes the vertex stage
+  that GPU's compiler once miscompiled, and a compiler crash repeats on its
+  pipeline where an unrelated end of the process does not.
 - Texture page (`tsb`) and CLUT base address (`cba`) stay
   `@interpolate(flat)`: they are per-primitive in retail.
 

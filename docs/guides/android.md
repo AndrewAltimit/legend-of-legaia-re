@@ -210,8 +210,10 @@ the same way. A release never needs an uninstall.
   drivers crash while preparing one of the game's graphics pipelines. Open
   the app again: each start that died that way is remembered, and the next
   one prepares that pipeline with a workaround, one step further each time
-  (up to two steps; one on Adreno 8xx phones). The picture is the same at
-  every step. While a workaround is in force the launcher says so in one
+  (up to two steps). An Adreno 7xx phone takes both steps at once, since the
+  first does not help there; an Adreno 8xx phone takes the second only when
+  the same pipeline crashes again after the first. The picture is the same
+  at every step. While a workaround is in force the launcher says so in one
   line, and it starts over when Android updates the GPU driver. If the
   launcher says no workaround is left, send the report from the message box.
 - **Naming the failing pipeline** (for a bug report, with a computer and
