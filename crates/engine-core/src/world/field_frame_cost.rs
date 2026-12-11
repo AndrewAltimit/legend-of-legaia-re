@@ -132,6 +132,10 @@ pub struct CostPlaced {
     /// [`FieldCostTable::decoration_geoms`] (`None` for none).
     pub angles: [u16; 3],
     pub geom: Option<u32>,
+    /// The record's `+0x12 & 0x800`: the colour word's far-corner sort bit
+    /// (`0x10000000`), which also sends its primitives through the
+    /// depth-cued leaves.
+    pub far: bool,
 }
 
 /// A field scene's static cost inputs, built once at scene entry.
@@ -1413,8 +1417,15 @@ impl World {
         ];
         let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles);
         let offtest = p.radius != 0;
-        let (c, k) =
-            super::field_deco_outcomes::price_decoration(geom, &t, offtest, offtest, None, scratch);
+        let cued = offtest || p.far;
+        let (c, k) = super::field_deco_outcomes::price_decoration(
+            geom,
+            &t,
+            cued,
+            offtest,
+            self.toggles.field_cost_exact_paths.then_some(p.far),
+            scratch,
+        );
         f.placed_outcome_cycles_x10 += c as u64;
         let bank = if offtest {
             &mut f.placed_offtest_outcome_kinds
@@ -1640,7 +1651,25 @@ impl World {
             });
         let sw = &self.terrain.static_window;
         for p in &table.placed {
-            if self.field_actor_culled_at(p.x, p.z, i16::from(p.radius)) {
+            // Under the placed outcomes the draw walk's tests read the actor
+            // where it stands: a script that moved it (`43 xx` moves,
+            // `World::object_draw_displacements`) carries its tile cull and
+            // its near reject with it, as `FUN_8001ADA4` reads the actor's
+            // own `+0x14..+0x18` and view depth `+0x34`. `nilboa` `P2[11]`
+            // stands six of its rock pieces behind the camera at vsync
+            // `605` (view depth `-2458` / `-6273`), which retail's walk
+            // drops for `61` cycles each.
+            let moved = placed_outcomes
+                .as_ref()
+                .and_then(|v| p.object.and_then(|k| v.moves.get(&k).copied()));
+            let c = |v: i16, d: i32| (i32::from(v) + d).clamp(-0x8000, 0x7FFF) as i16;
+            let at = moved.map_or(*p, |d| CostPlaced {
+                x: c(p.x, d[0]),
+                y: c(p.y, d[1]),
+                z: c(p.z, d[2]),
+                ..*p
+            });
+            if self.field_actor_culled_at(at.x, at.z, i16::from(p.radius)) {
                 continue;
             }
             // Which of retail's reasons, if any, keeps the draw walk off
@@ -1658,7 +1687,7 @@ impl World {
                 f.placed_unlisted_draws += 1;
                 f.placed_unlisted_prims += u32::from(p.prims);
                 f.placed_parked_draws += u32::from(is_parked);
-            } else if gte.as_ref().is_some_and(|g| placed_near_rejected(p, g)) {
+            } else if gte.as_ref().is_some_and(|g| placed_near_rejected(&at, g)) {
                 f.placed_near_draws += 1;
                 f.placed_near_prims += u32::from(p.prims);
             } else {

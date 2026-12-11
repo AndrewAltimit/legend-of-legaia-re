@@ -1883,6 +1883,7 @@ pub fn field_cost_table(
                     lit: clamp16(l),
                     mesh: mesh(d.res_tmd),
                     angles: [d.rot_x, d.rot_y, d.rot_z],
+                    far: d.far_corner_order,
                     geom: if d.anim_id != 0 {
                         posed_geom_of
                             .get(&(d.res_tmd, d.anim_id))
