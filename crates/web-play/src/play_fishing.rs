@@ -362,7 +362,14 @@ impl LegaiaRuntime {
                 .with_fish_names(&t.species_names),
             None => FishingCaptions::placeholder(),
         };
+        // The captions' ink is the font CLUT's light grey under PSX
+        // rasterisation (`font_ink`, which reads the PSX-mode switch the native
+        // window holds on for its whole session); on for this call alone, as
+        // the dialog composition does, since the page's other layers take
+        // their own.
+        legaia_render_kernels::ui_tint::set_fill_rows(self.page_toggles.psx_render);
         let mut texts = ui::fishing_hud_draws_for(font, &items, &captions, &atlas, (0, 0));
+        legaia_render_kernels::ui_tint::set_fill_rows(false);
         // The phase line, the reel hint and the session affordances are not
         // text in this frame: they are the caption
         // (`play_mg_caption_json`, `minigame_status::fishing_status_rows`).
