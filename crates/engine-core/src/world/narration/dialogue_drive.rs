@@ -132,8 +132,6 @@ impl World {
                     &mut self.dialog.auto_press,
                     &mut self.dialog.cursor_sprites,
                 );
-            } else if self.clock.frame_credited && self.toggles.pager_rest_cadence {
-                panel.pass_rested_vsync(self.clock.frame_step);
             }
             // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
             // confirm the player did not make.

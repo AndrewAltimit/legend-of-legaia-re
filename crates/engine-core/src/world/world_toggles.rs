@@ -663,19 +663,6 @@ pub struct WorldToggles {
     /// ([`super::field_frame_cost::CLUT_CROSS_FADE_CALL_CYCLES`]). The native
     /// session takes `LEGAIA_FIELD_COST_CLUT_FADES=0` / `=1` over the default.
     pub field_cost_clut_fades: bool,
-    /// The dialog pager's rested calls keep a box's call cadence: a box the
-    /// record opens inside the rest behind a closed box takes its first live
-    /// call on the game frame the rest runs out on
-    /// ([`legaia_engine_dialog::dialog::OwnedDialogPanel::pass_rested_vsync`];
-    /// the rest is a return at the head of `FUN_801D84D0`, `0x801D8630`).
-    /// Off, the box's cadence stands still through the rest and can come
-    /// out of it on the vsync between two frames. The native session takes
-    /// `LEGAIA_PAGER_REST_CADENCE=0` / `=1` over the default. Off by default:
-    /// the cutscene films' box timing moves to retail's with it (`jouind`
-    /// `P2[4]` to retail's vsyncs), but nine films whose engine side already
-    /// runs early from the field frame cost lose the frame the frozen
-    /// cadence gave back.
-    pub pager_rest_cadence: bool,
     /// The dialog pager's calls run on the game frames
     /// ([`crate::world::narration::pager_call_on_game_frame`]). On by
     /// default: over the cutscene films the summed last-op lag falls `155`
@@ -1261,7 +1248,6 @@ impl WorldToggles {
             field_cost_ripple: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,
-            pager_rest_cadence: false,
             pager_frame_phase: true,
             field_cost_irq_count: true,
             field_cost_score_notes: true,

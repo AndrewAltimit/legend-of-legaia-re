@@ -1454,8 +1454,6 @@ impl World {
         crate::world::narration::pager_call_on_game_frame(&self.toggles, &self.clock, &mut panel);
         if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
             panel.tick_at_auto(self.clock.frame_step, &mut auto);
-        } else if self.clock.frame_credited && self.toggles.pager_rest_cadence {
-            panel.pass_rested_vsync(self.clock.frame_step);
         }
         // A press on the call that stored the wait was the typing arm's.
         let entered = panel.take_wait_entered() && frame_pad;
@@ -1554,8 +1552,6 @@ impl World {
                 &mut self.dialog.auto_press,
                 &mut self.dialog.cursor_sprites,
             );
-        } else if self.clock.frame_credited && self.toggles.pager_rest_cadence {
-            panel.pass_rested_vsync(self.clock.frame_step);
         }
         // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
         // confirm the player did not make.

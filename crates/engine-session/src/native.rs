@@ -536,9 +536,6 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_BGM_REATTACH",
             &mut toggles.field_cost_bgm_reattach,
         ),
-        // The pager's rested calls keep a box's call cadence
-        // (`WorldToggles::pager_rest_cadence`).
-        ("LEGAIA_PAGER_REST_CADENCE", &mut toggles.pager_rest_cadence),
         // The pager's calls on the game frames
         // (`WorldToggles::pager_frame_phase`).
         ("LEGAIA_PAGER_FRAME_PHASE", &mut toggles.pager_frame_phase),
