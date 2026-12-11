@@ -279,6 +279,51 @@ const GTE_INST_TEX_UNIT = 5;
  * `window_word` (the window glow). The light and glow counts follow. */
 const MOOD_WORDS = 16;
 
+/* The write masks and the viewport, read back from a copy the page keeps
+ * rather than from the context. Chromium answers getParameter for these
+ * three by a synchronous round trip to the GPU process, which waits out
+ * every command queued before it; the PSX target's frame flips read the
+ * masks four times a frame, and that wait was most of a PSX frame's main
+ * thread. The copy follows the context's own setters (installed as own
+ * properties, the way the PSX target hooks bindFramebuffer), so it holds
+ * what the context holds; a restored context starts from the defaults. */
+function shadowGlWriteState(gl) {
+  if (gl.__writeShadow) return;
+  const realColor = gl.colorMask.bind(gl);
+  const realDepth = gl.depthMask.bind(gl);
+  const realViewport = gl.viewport.bind(gl);
+  const realGet = gl.getParameter.bind(gl);
+  const s = {
+    color: realGet(gl.COLOR_WRITEMASK),
+    depth: realGet(gl.DEPTH_WRITEMASK),
+    viewport: realGet(gl.VIEWPORT),
+  };
+  gl.__writeShadow = s;
+  gl.colorMask = (r, g, b, a) => {
+    s.color = [!!r, !!g, !!b, !!a];
+    realColor(r, g, b, a);
+  };
+  gl.depthMask = (on) => {
+    s.depth = !!on;
+    realDepth(on);
+  };
+  gl.viewport = (x, y, w, h) => {
+    s.viewport = Int32Array.of(x, y, w, h);
+    realViewport(x, y, w, h);
+  };
+  gl.getParameter = (p) => {
+    if (p === gl.COLOR_WRITEMASK) return s.color.slice();
+    if (p === gl.DEPTH_WRITEMASK) return s.depth;
+    if (p === gl.VIEWPORT) return Int32Array.from(s.viewport);
+    return realGet(p);
+  };
+  gl.canvas.addEventListener('webglcontextrestored', () => {
+    s.color = realGet(gl.COLOR_WRITEMASK);
+    s.depth = realGet(gl.DEPTH_WRITEMASK);
+    s.viewport = realGet(gl.VIEWPORT);
+  });
+}
+
 class TmdRenderer {
   constructor(canvas) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
@@ -294,6 +339,7 @@ class TmdRenderer {
     }
     this.canvas = canvas;
     this.gl = gl;
+    shadowGlWriteState(gl);
 
     this.program = compileProgram(gl, VS_SRC, FS_SRC);
     this.locMvp     = gl.getUniformLocation(this.program, 'u_mvp');

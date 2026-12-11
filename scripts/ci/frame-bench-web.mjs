@@ -6,7 +6,7 @@
 //       [--reenter] [--entry-profile] [--reload] [--idle ms]
 //       [--vsync] [--paths] [--card file.mcr] [--card-block n] [--cpu-throttle n] [--trace]
 //       [--screens [scene]] [--trees n]
-//       [--uncheck id,id] [--no-msaa] [--canvas-scale s] [--auto-quality]
+//       [--uncheck id,id] [--check id,id] [--no-msaa] [--canvas-scale s] [--auto-quality]
 //
 // Serves `site/` itself, loads the disc named by LEGAIA_DISC_BIN through the page's
 // own file input, enters each scene through the page's own scene list and times the
@@ -34,7 +34,8 @@
 // `--cpu-throttle n` slows the renderer's main thread n times. It is a proxy, and the
 // output says so: it shows which costs scale with the CPU and says nothing of a device.
 //
-// `--uncheck id,id` clears those option boxes once the disc is up, `--no-msaa` asks for a
+// `--uncheck id,id` clears those option boxes once the disc is up (`--check id,id` sets
+// them: `play-retail-mode,play-psx-render` is the PlayStation look), `--no-msaa` asks for a
 // context without MSAA, and `--canvas-scale s` draws the GL canvas at s of its size: what
 // one rung of the quality ladder costs. Each is a page state a player can reach or the
 // page can step to; none is a claim about a device.
@@ -76,6 +77,7 @@ const THROTTLE = +arg('cpu-throttle', 0);
 const DEFAULT_CARD = path.join(REPO, 'saves/library/cards/playthrough-ladder-pro00-14.mcr');
 const CARD = arg('card', DEFAULT_CARD);
 const UNCHECK = arg('uncheck') ? arg('uncheck').split(',') : [];
+const CHECK = arg('check') ? arg('check').split(',') : [];
 const NO_MSAA = !!arg('no-msaa');
 const CANVAS_SCALE = +arg('canvas-scale', 1);
 const PLAY_URL = arg('auto-quality') ? 'play.html' : 'play.html?autoquality=0';
@@ -849,6 +851,16 @@ async function main() {
       }
     }, UNCHECK);
     out.unchecked = UNCHECK;
+  }
+  if (CHECK.length) {
+    await page.evaluate((ids) => {
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el) throw new Error('no option box ' + id);
+        if (!el.checked) el.click();
+      }
+    }, CHECK);
+    out.checked = CHECK;
   }
   if (arg('idle')) await page.waitForTimeout(+arg('idle'));
   const cdp = await page.context().newCDPSession(page);

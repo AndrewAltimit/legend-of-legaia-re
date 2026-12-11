@@ -250,6 +250,12 @@ void main() {
         gl.bindFramebuffer = (target, fb) => real(target, fb === null && this.live ? this.fbo : fb);
         /* And it reads back as `null`: a pass that asks whether it is on the screen
          * (ambient occlusion, which stands down in a VR layer) must get a yes. */
+        /* The context's own properties before these, which dispose puts back
+         * (the page's write-state copy, webgl-tmd.js, is one). */
+        this.ownBefore = {
+          bindFramebuffer: Object.prototype.hasOwnProperty.call(gl, 'bindFramebuffer') ? gl.bindFramebuffer : null,
+          getParameter: Object.prototype.hasOwnProperty.call(gl, 'getParameter') ? gl.getParameter : null,
+        };
         const realGet = gl.getParameter.bind(gl);
         gl.getParameter = (p) => {
           const v = realGet(p);
@@ -299,8 +305,10 @@ void main() {
       this._dropRing();
       if (this.ringFbo) for (const f of this.ringFbo) gl.deleteFramebuffer(f);
       this.ringFbo = null;
-      delete gl.bindFramebuffer;
-      delete gl.getParameter;
+      for (const k of ['bindFramebuffer', 'getParameter']) {
+        if (this.ownBefore && this.ownBefore[k]) gl[k] = this.ownBefore[k];
+        else delete gl[k];
+      }
       gl.deleteFramebuffer(this.fbo);
       gl.deleteTexture(this.tex);
       gl.deleteRenderbuffer(this.depth);
