@@ -241,6 +241,17 @@ That row is the recording's, not the span law's. The hold's second pass, the res
 A module line's frames carry the same offset. `nilboa_koru_pre_gigaton_press` reads `.981` plain and `.988` on retail's steps, every cue in place and `0x6E` at `1.000`; what is left is arm 4 under the module's line, `349` retail vsyncs against `297` engine ticks, the line's frames short by the census's per-fight offset times the poll share ([a line's frames](../subsystems/battle-stage-camera.md#a-lines-frames-carry-the-offset)).
 Every counted term in, the polled-leaf price runs it `318` and Call Wave's arm 2 long ([the ring builds](../subsystems/battle-stage-camera.md#the-ring-builds)). The `koru_pre_*` stills read `1.000` seated on the backdrop weight their screen drew and the held pass's walker task ([the walker tasks](../tooling/retail-compare.md#the-walker-tasks-name-the-root)), so the arm's span is the film's one residual. Grade `capture`.
 
+Measured as the engine's default across the battle rows, the regrounded price helps the cast audio
+rows and costs the films. `evil_medallion_rage_battle`'s `cast` reads `0.9533` from `0.8493`: its two
+one-ghost `0x1F` frames price `712` and `715` where the fitted line's `726` crossed the step-`4` edge
+over Mednafen's `708` and `709`, on a census that matches the interpreter's leaf by leaf on the
+recording's images. The steal's `cast_core` reads `0.9040` from `0.8967`. No other of the 45 cast states'
+rows moves by `0.0005`, and none of the `609` battle stills' channels moves at all: they stand on
+seeded steps. Of the gate film set, `jou_noa_chain_mid`'s image falls `.9996` to `.9648` and
+`noaru_barra_v2_pre_multi_cutter__65`'s `.9994` to `.9877`, cues unchanged. The battle-end set loses
+eighteen rows (the ropeway's load hold `.986` to `.947` and exit fade `.997` to `.966`, Garmel's results
+holds a vsync long, three films' end `rand()` words). It stays off. Grade `capture`.
+
 **Next step.** A price that holds on a fight off the average mix. Neither grounded primitive price is that on its own: priced at the interpreter's class means or leaf by leaf, the films' per-fight offsets read wider than on the fitted prices, because the fit's terms stand in for each other. The terms would have to be re-grounded together, each against the interpreter's own part of the same frame (`retail-exec battle-cost --mode parts`), and the offsets of Neo Grude, King Frog and Mush Mush, and Koru's arm-4 line, read on the result.
 
 ### A full party's cost on a summon arm
