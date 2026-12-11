@@ -1821,7 +1821,18 @@ impl World {
                 f.npc_models += 1;
                 f.npc_objects += u32::from(m.objects);
                 f.npc_groups += u32::from(m.groups);
-                for (k, n) in f.npc_kinds.iter_mut().zip(m.kinds) {
+                // The clone's fade fraction is its `+0x78` (the tick
+                // `FUN_801D820C` adds the rate to it every frame), which the
+                // model arm hands the dispatcher as its blend (`lhu a2,0x78(s0)`
+                // at `0x8001BC80`): a clone past its first tick draws every
+                // primitive through the depth-cued leaves, as a tinted body does.
+                let cued = self.toggles.field_cost_tint_bank && a.physics.focal_envelope != 0;
+                let bank = if cued {
+                    &mut f.npc_cued_kinds
+                } else {
+                    &mut f.npc_kinds
+                };
+                for (k, n) in bank.iter_mut().zip(m.kinds) {
                     *k += u32::from(n);
                 }
             }
