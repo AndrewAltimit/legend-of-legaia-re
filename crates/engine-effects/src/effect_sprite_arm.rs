@@ -48,15 +48,26 @@ pub fn is_sprite_arm(s: &ActorState) -> bool {
 ///
 /// PORT: FUN_8002A5A4
 pub fn sprite_arm_image(s: &ActorState) -> Option<crate::effect_default_arm::ScratchImage> {
+    let mut m = crate::effect_default_arm::ScratchImage::default();
+    sprite_arm_image_for_actor_into(s, &mut m)?;
+    Some(m)
+}
+
+/// [`sprite_arm_image`] into a reused image ([`sprite_arm_image_into`]).
+pub fn sprite_arm_image_for_actor_into(
+    s: &ActorState,
+    m: &mut crate::effect_default_arm::ScratchImage,
+) -> Option<()> {
     if !is_sprite_arm(s) {
         return None;
     }
     let mode = u32::from(s.field_9e);
     let src = |o: usize| u32::from(s.actor_u16(0x9C + o));
-    sprite_arm_image_of(
+    sprite_arm_image_into(
         mode,
         &src,
         crate::effect_default_arm::SCRATCH_OFFSET + 0x8000_0000,
+        m,
     )
 }
 
@@ -69,6 +80,21 @@ pub fn sprite_arm_image_of(
     out_va: u32,
 ) -> Option<crate::effect_default_arm::ScratchImage> {
     let mut m = crate::effect_default_arm::ScratchImage::default();
+    sprite_arm_image_into(mode, src, out_va, &mut m)?;
+    Some(m)
+}
+
+/// [`sprite_arm_image_of`] into `m`, which it clears first and whose storage
+/// it reuses: the frame's list walk runs it once per sprite-arm node
+/// ([`crate::effect_default_arm::DefaultArmScratch::walk_node`]). `None`
+/// leaves `m` holding a partial image the caller must not store.
+pub fn sprite_arm_image_into(
+    mode: u32,
+    src: &dyn Fn(usize) -> u32,
+    out_va: u32,
+    m: &mut crate::effect_default_arm::ScratchImage,
+) -> Option<()> {
+    m.clear();
     // 0x8002A5C4..0x8002A5F0: the header, one primitive over four vertices.
     let (vtop, prims) = (0x28u32, 0x48u32);
     m.sw(0, 0);
@@ -138,7 +164,7 @@ pub fn sprite_arm_image_of(
     for k in 0..20 {
         m.sw(end + k * 4, 0);
     }
-    Some(m)
+    Some(())
 }
 
 /// Whether the prim dispatcher draws the node's quad through handler bank

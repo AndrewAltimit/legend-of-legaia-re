@@ -1003,6 +1003,12 @@ pub struct ScratchImage {
 }
 
 impl ScratchImage {
+    /// Empty the image, keeping its storage for the next writer.
+    pub fn clear(&mut self) {
+        self.bytes.clear();
+        self.written.clear();
+    }
+
     fn put(&mut self, off: u32, v: u8) {
         let i = off as usize;
         if self.bytes.len() <= i {
@@ -1047,6 +1053,9 @@ impl ScratchImage {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DefaultArmScratch {
     bytes: Vec<u8>,
+    /// The sprite arm's image, reused node to node so the list walk does not
+    /// allocate one per node; empty between [`Self::walk_node`] calls.
+    sprite: ScratchImage,
 }
 
 impl DefaultArmScratch {
@@ -1108,9 +1117,12 @@ impl DefaultArmScratch {
         if s.flags & 0xA != 0 || s.move_substate != DRAW_KIND_MULTI {
             return None;
         }
-        if let Some(img) = crate::effect_sprite_arm::sprite_arm_image(s) {
-            self.overlay(&img);
+        let mut sprite = std::mem::take(&mut self.sprite);
+        if crate::effect_sprite_arm::sprite_arm_image_for_actor_into(s, &mut sprite).is_some() {
+            self.overlay(&sprite);
         }
+        sprite.clear();
+        self.sprite = sprite;
         if ribbons && let Some(img) = crate::effect_ribbon::ribbon_image_for_actor(s) {
             self.overlay(&img);
         }
