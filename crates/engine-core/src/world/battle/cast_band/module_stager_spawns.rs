@@ -194,6 +194,12 @@ impl World {
             // the module's tick runs them (`World::run_gizam_record_calls`).
             // Arm 2's release is the caller's frame: the pass ends on phase 6
             // (`0x801F7848`), and the next one runs arm 6 under its own key.
+            // The call runs in the frame tail, after the pass took its step
+            // under arm 5's key, so the pass is priced again on the phase it
+            // now leaves on, as PROT 0909's rendezvous is: the `0x84`
+            // recording's frame behind the call opens on phase 6 at step `3`
+            // where arm 5's frames ran `4`, and its yaw counter drifts `4`
+            // (`4 * step / 3`) where a step-`4` pass drifts `5`.
             if entry == 906 && arm <= 2 {
                 if arm == 2
                     && self.casting.module_phase
@@ -201,6 +207,7 @@ impl World {
                     && self.gizam_record_runs()
                 {
                     self.casting.module_phase += 1;
+                    self.reprice_pass_on_rendezvous();
                 } else {
                     self.casting.module_gizam_calls.push(arm);
                 }
