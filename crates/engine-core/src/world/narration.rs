@@ -791,6 +791,36 @@ impl World {
                 .any(|tl| tl.holds_player())
     }
 
+    /// [`Self::script_context_engages_player`] as the system SM reads the
+    /// engaged bit `+0x10 & 0x80000` before it opens a new pass
+    /// (`0x801DA794..0x801DA7AC`): the modal timeline counts only once it
+    /// has taken a slice, as a helper does. The bit is the runner's raise
+    /// (`0x80039DB8..0x80039DD4`), and a walk-on record the tile dispatch
+    /// spawned has raised nothing before its first frame runs, so the
+    /// system node's pass on that frame still opens. `town0e`'s system
+    /// script (`P1[0]`) turns the Village Elder (`CC 1E 85 00 00 F8`,
+    /// `0x80037EF8..0x80037F04`) onto the player every pass; filmed
+    /// (`town0e_p2_6`), its last pass is the frame `P2[6]` first runs, and
+    /// the Elder faces the tile the beat stood the player on.
+    ///
+    /// REF: FUN_801DA51C (`0x801DA794`), FUN_80039B7C (`0x80039DB8`)
+    pub fn engaged_bit_holds_system_pass(&self) -> bool {
+        self.expansion.cutscene.locks_player()
+            || self.scene_transition_hold.is_some()
+            || self.pending_named_scene_transition.is_some()
+            || self.pending_scene_transition.is_some()
+            || self
+                .cutscene
+                .timeline
+                .as_ref()
+                .is_some_and(|t| t.holds_player())
+            || self
+                .field_vm
+                .helper_contexts
+                .iter()
+                .any(|tl| tl.holds_player())
+    }
+
     /// `true` while a script context that has taken a slice holds the player
     /// and so owns the frame's camera: the engaged bit `+0x10 & 0x80000` as
     /// the field tick reads it ahead of the pad controller, plus a talk's
@@ -1137,6 +1167,20 @@ impl World {
     pub fn step_install_slice_ahead_of_records(&mut self) -> bool {
         if self.run_entry_script_install_slice() {
             return false;
+        }
+        // A walk-on record the tile dispatch installed behind the last
+        // frame's player tick takes its first slice on this frame's walk,
+        // behind the system node, whose pass opens under the engaged bit
+        // still down ([`Self::engaged_bit_holds_system_pass`]).
+        if self
+            .cutscene
+            .timeline
+            .as_ref()
+            .is_some_and(|t| !t.is_done() && !t.stepped && !t.held_from_install)
+            && !self.engaged_bit_holds_system_pass()
+        {
+            self.step_field_frame_slice();
+            return true;
         }
         if !self.field_vm.system_install_pass
             || !(self.cutscene_timeline_active() || !self.field_vm.helper_contexts.is_empty())
