@@ -459,7 +459,7 @@ fn pin_landed_words(
     stand_open_words_mid_range(pose, word, chain, oldest);
 }
 
-/// Every word still open that the live task walked on its own pass, stood
+/// Every word still open that the live task landed on its own pass, stood
 /// on the middle of the values the chain admits ([`admitted_words`]): all of
 /// them or none, and none where an open word's admitted values are not one
 /// odd run.
@@ -474,14 +474,16 @@ fn pin_landed_words(
 /// (`image` `.7261` to `1.0000`), and a run of the same fight resumed from
 /// `battle_deroa_jette_strike` holds `-670` in RAM on its displayed pass;
 /// `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z (`53..=55`)
-/// on `54` (`.8065` to `.9995`). Over the battle stills it moves twenty,
-/// nineteen up and `battle_doman_killer_wolf_terror_scream_mid_cast`
-/// `.9930` to `.9902`. A word the live task held at increment `0` stood on
-/// its endpoint when the task armed, and an older task landed it, inside
-/// the lag or before it: there the middle loses as often as it wins
+/// on `54` (`.8065` to `.9995`). Over the battle stills it moves nineteen,
+/// all up. A word an older task landed is left as it was, whether the live
+/// task then held it (increment `0`) or walked it on: the landing pass is
+/// further back, and the middle loses as often as it wins there
 /// (`battle_stone_zenoir_v2_strike`'s TR z reads `.9904` on the RAM's
-/// endpoint and `.9721` on the middle), so those words are left as they
-/// were. `LEGAIA_DIAG_S4_NO_MID_RANGE` turns it off. Grade capture: the RAM
+/// endpoint and `.9721` on the middle;
+/// `battle_doman_killer_wolf_terror_scream_mid_cast`'s TR z, landed on
+/// `4838` by the task before the live one, which walks it `-7` a vsync,
+/// reads `.9930` on the walk back's `4838`, `.9902` on the middle `4836`,
+/// `.9991` on `4837`). `LEGAIA_DIAG_S4_NO_MID_RANGE` turns it off. Grade capture: the RAM
 /// bounds the word, the stills pick the middle.
 fn stand_open_words_mid_range(
     pose: &mut [Option<i32>; 9],
@@ -496,7 +498,11 @@ fn stand_open_words_mid_range(
     let Some(live) = chain.first() else {
         return;
     };
-    if open.is_empty() || open.iter().any(|&k| live.0.inc[k] == 0) {
+    // The live task landed the word: armed off its endpoint, and the RAM
+    // holds the endpoint.
+    let landed_live =
+        |k: usize| live.0.inc[k] != 0 && word(EYE_WORDS[k - 3]) as i16 == live.0.end[k] as i16;
+    if open.is_empty() || !open.iter().all(|&k| landed_live(k)) {
         return;
     }
     let mids: Vec<(usize, Option<i32>)> = open
@@ -856,6 +862,14 @@ mod tests {
         pose[5] = None;
         stand_open_words_mid_range(&mut pose, &word, &held, &task(1, -665));
         assert_eq!(pose[5], None, "the live task held the word on its endpoint");
+        // The live task walks the word on, off its own endpoint: an older
+        // task landed it (`battle_doman_killer_wolf_terror_scream_mid_cast`).
+        let walked = [(task(-7, 4761), 3, (12, 12)), (task(1, 4838), 3, (12, 12))];
+        let word = |_va: u32| 4817;
+        let mut pose = [Some(0); 9];
+        pose[5] = None;
+        stand_open_words_mid_range(&mut pose, &word, &walked, &task(1, 4838));
+        assert_eq!(pose[5], None, "an older task landed the word");
     }
 
     /// A displayed-pass source fills the words the chain leaves open where

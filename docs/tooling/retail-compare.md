@@ -5851,7 +5851,8 @@ to `.921`, `balden_orb_v2_pre_jewel_beam` `.894` to `1.000`,
 `LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT` turns it off. Open words the arms do
 not admit there keep the walk back's value.
 
-A word the live task walked on its own pass (a nonzero increment) and landed
+A word the live task landed on its own pass (armed off its endpoint, and the
+RAM on the endpoint)
 inside the lag is open in another way: it walked `step * |increment|` a pass
 until its last, which the endpoint cut short, and the RAM keeps only the
 endpoint, so the chain admits one value a unit apart for each place the
@@ -5868,16 +5869,17 @@ displayed-pass state as `displayed_source`, which holds `-670` in RAM. The
 yaw-15 fit the still once read (`.8541`) leaned the camera to stand in for
 the focus. `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z
 (`53..=55`) stands on `54` (`.8065` to `.9995`). Over the battle stills it
-moves twenty, nineteen up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
+moves nineteen, all up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
 `.816` to `.990`, `battle_map02_high_gomboo_steal_mid_cast` `.829` to `.977`,
 `cort_evil_seru_magic_mid_cast` `.799` to `.940`, `battle_deene_lapis_strike`
-`.916` to `.999`) and `battle_doman_killer_wolf_terror_scream_mid_cast` down
-`.9930` to `.9902`. A word the live task held at increment `0` stood on its
-endpoint when that task armed, and an older task landed it, inside the lag or
-before it; the middle there loses as often as it wins
-(`battle_stone_zenoir_v2_strike`'s TR z reads `.9904` on the endpoint and
-`.9721` on the middle, `battle_balden_devil_pump_multi_cutter_mid_cast` the
-other way), so those words keep their value. The middle is a best guess and
+`.916` to `.999`). A word an older task landed keeps its value, whether the
+live task then held it (increment `0`) or walked it on: the middle there loses
+as often as it wins (`battle_stone_zenoir_v2_strike`'s TR z reads `.9904` on
+the endpoint and `.9721` on the middle,
+`battle_balden_devil_pump_multi_cutter_mid_cast` the other way;
+`battle_doman_killer_wolf_terror_scream_mid_cast`'s TR z, landed on `4838` by
+the task before the live one, reads `.9930` on the walk back's `4838`, `.9902`
+on the middle `4836` and `.9991` on `4837`). The middle is a best guess and
 not a law: the two `displayed_source` states hold the far end of their
 ranges. Grade `capture`. `LEGAIA_DIAG_S4_NO_MID_RANGE` turns it off.
 
