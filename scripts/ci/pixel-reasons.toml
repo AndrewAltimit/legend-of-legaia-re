@@ -108,6 +108,14 @@ how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=1728': the weight 64 a
 evidence = "FUN_80050120 raises the weight 64 a vsync from the pass the latch ctx[+0x243] rose (0x80050600..0x80050714) and stops on the ceiling; the band's 0x3D hold waits out the caster's idle, so how long ago the latch rose is not in RAM once both the weight and the base sit on their stops (close-up accumulator 80, ten vsyncs into 0x3E). A sweep of the seated weight reads exact .6779 / .7220 / .8641 / .9409 / .9980 / .9301 / .8418 / .7657 at 0 / 1024 / 1600 / 1664 / 1728 / 1792 / 1920 / 2048: one peak at 27 vsyncs."
 
 [[cause]]
+id = "summon-backdrop-weight-reached-ceiling-inside-lag"
+kind = "test-setup"
+method = "correct"
+what = "gizam_summon_mid_cast (Gizam's close-up, summon state 0x34) holds the backdrop pair's weight on its ceiling 0x800; the displayed frame drew it 29 vsyncs into the ramp (1856), the RAM's pass being the one that climbed onto the ceiling, while the replayed cast drew it a vsync further on (1920), so the backdrop under the close-up sits a 5-bit step darker than retail's at a sixth of its pixels."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=1856': the weight 64 a vsync for 29 vsyncs."
+evidence = "FUN_80050120 raises the weight 64 a vsync from the pass the latch ctx[+0x243] rose and stops on the ceiling (0x80050600..0x80050714); a weight on its stop does not date the rise, and the replay sets out from the seed rather than from retail's pass history. Every differing pixel is the engine's darker (3626 of 3630), red 1..7 drawn one below retail's at about one pixel in seven, with no 4 x 4 phase (not dither). A sweep of the seated weight reads exact .9282 / .9494 / .9999 / .9738 / .8541 at 1984 / 1920 / 1856 / 1792 / 1536: one peak at 29 vsyncs; 1920 draws the unseated frame to the pixel."
+
+[[cause]]
 id = "bystander-dim-commit-inside-lag"
 kind = "unrecoverable"
 method = "correct"
