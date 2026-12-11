@@ -217,3 +217,10 @@ image = "c0662712b7dc1e0c"
 range = "0x801D1BB4..0x801D1BF8"
 verdict = "unported"
 reason = "PROT 0980's dev score cheat: under the dev print flag _DAT_8007B9B0 (stored only by PROT 0971's debug overlay) a held pad bit 4 adds 1000 to the dancer's counter at 0x801D544C, wrapping at 3000; the engine carries no dev cheat"
+
+[[arm]]
+entry = "0x801CF0D8"
+image = "725e05e59435d20e"
+range = "0x801CF12C..0x801CF130"
+verdict = "unreachable"
+reason = "the state word DAT_801D3C84 past the 101-entry jump table: its stores are 0 (FUN_801CEC94, 0x801CEDCC), the constants 1 / 4 / 0x32 / 0x5A / 100 and s0 = 1 (0x801CF9E4), and +1 / +2 steps out of cases 0, 1, 2, 50..54 and 56 (0x801CF1A4 .. 0x801CFC24), each landing on 1..4, 50..54, 56, 57, 90 or 100; nothing stores 101 or more, so sltiu 0x65 always passes"
