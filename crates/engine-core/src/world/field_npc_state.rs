@@ -260,6 +260,15 @@ pub struct FieldNpcState {
     /// (`FUN_801D81E0`) - see `World::relink_placement_for_seat`.
     /// A retired slot keeps its place but skips its tick until `4C D2` moves it.
     pub ambient_order: Vec<u8>,
+    /// The placements a seat op or a `4C D2` re-seat linked back to the
+    /// actor list's tail since the scene's spawn, oldest first, whether or
+    /// not they carry an ambient stream. A placement not named here still
+    /// sits where the spawn loop put it, in partition (slot) order ahead of
+    /// every relinked one. The walk kernel runs on each actor's own node
+    /// (`FUN_8003BC08` under `FUN_8002519C`), so this is the order the legs
+    /// a record armed on different placements step in
+    /// ([`crate::world::World::actor_list_key`]).
+    pub tail_relinks: Vec<u8>,
     /// A separate `rand()` stream for the ambient channels' draws while it
     /// is `Some`, taking them off `World::rng_state`. Only the retail
     /// comparison's warm-up sets it: that loop re-asserts the capture's seed
@@ -444,6 +453,7 @@ impl FieldNpcState {
             models: std::collections::BTreeMap::new(),
             ambient: std::collections::BTreeMap::new(),
             ambient_order: Vec::new(),
+            tail_relinks: Vec::new(),
             ambient_rng_detour: None,
             ambient_engaged: false,
             ambient_engage_owner: None,

@@ -265,17 +265,65 @@ impl World {
         } else {
             0
         };
-        for mut glide in std::mem::take(&mut tl.npc_glides) {
-            npc_glide_hold.push(glide.slot);
-            if grid == 0 {
-                tl.npc_glides.push(glide);
-                continue;
-            }
-            glide.state.speed = grid;
-            if self.step_npc_glide(&mut glide) {
-                tl.npc_glides.push(glide);
-            } else {
-                tl.npc_landed_hold.push(glide.slot);
+        // NPC face-at legs (`CC <id> 85|8E|8F ..`): the target's walk kernel
+        // turns it toward the bind while the record runs on; the actor stays
+        // held for the script until the leg's terminal frame, and on it.
+        //
+        // Each leg is its actor's: the walk kernel runs on the actor's own
+        // node of the list `FUN_8002519C` walks, so a compass walk and a
+        // face-at on two placements step in list order, and a turner ahead
+        // of its walking bind reads where the bind stood last frame.
+        // `tunnelc` `P2[14]` seats flat 15 with `A3 0F ..` (relinked to the
+        // tail), walks it with `B7 0F ..` and turns flat 16 onto it with
+        // `CC 10 85 12 00 0F`: retail's turn lands on `0x2D2`, the bearing
+        // a frame behind the walker, where reading the walked position
+        // overshot to `0x25D`.
+        // REF: FUN_8002519C, FUN_8003BC08, FUN_8003774C (the 0x4C and 0x37 / 0x41 arms)
+        enum Leg {
+            Glide(legaia_engine_field::cutscene_timeline::TimelineNpcGlide),
+            Face(legaia_engine_field::cutscene_timeline::TimelineNpcFace),
+        }
+        let mut legs: Vec<Leg> = std::mem::take(&mut tl.npc_glides)
+            .into_iter()
+            .map(Leg::Glide)
+            .chain(std::mem::take(&mut tl.npc_faces).into_iter().map(Leg::Face))
+            .collect();
+        legs.sort_by_key(|leg| {
+            self.actor_list_key(match leg {
+                Leg::Glide(g) => g.slot,
+                Leg::Face(f) => f.slot,
+            })
+        });
+        for leg in legs {
+            match leg {
+                Leg::Glide(mut glide) => {
+                    npc_glide_hold.push(glide.slot);
+                    if grid == 0 {
+                        tl.npc_glides.push(glide);
+                        continue;
+                    }
+                    glide.state.speed = grid;
+                    if self.step_npc_glide(&mut glide) {
+                        tl.npc_glides.push(glide);
+                    } else {
+                        tl.npc_landed_hold.push(glide.slot);
+                    }
+                }
+                Leg::Face(mut face) => {
+                    npc_glide_hold.push(face.slot);
+                    if grid == 0 {
+                        tl.npc_faces.push(face);
+                        continue;
+                    }
+                    face.frames += 1;
+                    if !self.step_npc_face_leg_by(face.slot, &mut face.ramp, grid)
+                        && face.frames < WALK_PARK_TIMEOUT
+                    {
+                        tl.npc_faces.push(face);
+                    } else {
+                        tl.npc_landed_hold.push(face.slot);
+                    }
+                }
             }
         }
         // NPC walk-to-tile legs (`C7 <id> ..`) run on the motion VM
@@ -317,25 +365,6 @@ impl World {
                     tl.player_landed_hold = true;
                     face_landed = true;
                 }
-            }
-        }
-        // NPC face-at legs (`CC <id> 85|8E|8F ..`): the target's walk kernel
-        // turns it toward the bind while the record runs on; the actor stays
-        // held for the script until the leg's terminal frame, and on it.
-        // REF: FUN_8003774C (the 0x4C arm), FUN_8003BC08
-        for mut face in std::mem::take(&mut tl.npc_faces) {
-            npc_glide_hold.push(face.slot);
-            if grid == 0 {
-                tl.npc_faces.push(face);
-                continue;
-            }
-            face.frames += 1;
-            if !self.step_npc_face_leg_by(face.slot, &mut face.ramp, grid)
-                && face.frames < WALK_PARK_TIMEOUT
-            {
-                tl.npc_faces.push(face);
-            } else {
-                tl.npc_landed_hold.push(face.slot);
             }
         }
         // Player end-latch spin (`AD F8 08`): held while the scene-bank clip

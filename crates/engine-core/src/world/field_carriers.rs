@@ -76,6 +76,7 @@ impl World {
         n.ambient.clear();
         n.tilts.clear();
         n.ambient_order.clear();
+        n.tail_relinks.clear();
         n.ambient_engaged = false;
         n.ambient_engage_owner = None;
         n.object_ambient.clear();
