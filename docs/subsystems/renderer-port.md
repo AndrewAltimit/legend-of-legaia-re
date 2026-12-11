@@ -696,8 +696,17 @@ play page draws the same way: each frame it asks
 vertex stage reads as `u_gte_mvp` with the integer `MVMVA` (`gteMvmva`) and the
 focus and eye words (`u_gte_focus`, `u_gte_eye`). A draw under the camera takes
 registers of its own, so the page's instanced runs stand down while it is up.
-The dance hall and the Baka duel, which the page draws through its single-mesh
-path, still floor the `f32` matrix there.
+A field move-VM part or draw-kind-4 node, which the page otherwise bakes into
+its world-space effect stream, keeps its own frame and model under the camera
+(`play_field_fx_part_*`), as the window's field-FX pass draws each part through
+`fx_cam * model`. The dance hall and the Baka duel, which the page draws through
+its single-mesh path, take the frame's registers there (the venue camera, the
+duel camera); the page draws the hall in raw world coordinates
+(`play_mg_dance_origin`, `play_mg_dance_venue_vp_world`), as the window bakes it,
+since a frame re-based on the dancer's spawn floors the camera translation apart.
+An NPC's rotation is retail's table pair (`placement_rotation`, `FUN_80026988`)
+on both hosts, tilted or not: a float yaw sits between the table's entries, so
+its draw kept the `f32` matrix on the window while the page's took registers.
 
 ### A flagged colour word raises the cue's low bit
 
