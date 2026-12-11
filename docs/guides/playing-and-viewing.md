@@ -317,7 +317,7 @@ applies.
 | Lighting | Time of day (auto, day, dusk, night) | `legaia-options.toml` | `F8` | auto |
 | Lighting | Lamp shadows | `legaia-options.toml` | `Y` | on |
 | Lighting | Bloom | `legaia-options.toml` | `F10` | off |
-| Lighting | Ambient occlusion | `legaia-options.toml` | `Home` | on |
+| Lighting | Ambient occlusion | `legaia-options.toml` | `Home` | on (off on Android) |
 | Lighting | Ground fog | `legaia-options.toml` | `F9` | off |
 | Camera and motion | Camera distance (retail, far, farther) | `legaia-options.toml` | `T` | far |
 | Camera and motion | See-through walls | `legaia-options.toml` | `F4` | on |
