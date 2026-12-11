@@ -1590,17 +1590,20 @@ CPU](../subsystems/renderer-port.md#an-objects-registers-are-floored-on-the-cpu)
 the page through the same kernel call per draw. On the real GPU under `--mode retail`,
 with the page's registers against its `f32` matrix (`--page-init
 "window.__psxGteCamera=false"`): `prizes` `0.00%` mean against `0.80%`,
-`ed_korout` `0.05%` against `0.15%`, `grass629` `0.01%` against `0.13%`,
+`ed_korout` `0.00%` against `0.15%`, `grass629` `0.01%` against `0.13%`,
 `summit582` `0.02%` against `0.12%`, `door_beat` `0.00%` against `0.08%`, the town
-walk, menu and dialog scenes `0.00%` against `0.03%` to `0.04%`. `ed_korout`'s ticks
-`91` to `181` read more (`0.55%` at worst against `0.02%`): the window frame and the
-wall beside it a pixel apart, which no other scene shows. `lamp_walk` stays at
-`0.21%`: the landing tunnel's ring edges, which the window's registers move
-(`0.08%` with its draw camera held off) and the page's do not yet. The dance hall and the Baka
-duel, which the page draws through `TmdRenderer.render` under the engine's
-view-projection, take the frame's register limits (`u_gte_sat`) there as the
-window does: before, that path zeroed the word and the dance floor's near edges
-landed a row off the window's (`dance` `0.74%` mean, now `0.58%`).
+walk, menu and dialog scenes `0.00%` against `0.03%` to `0.04%`. `ed_korout`'s
+window frame and the wall beside it read a pixel apart until an NPC's rotation
+became retail's table pair on the window too: its float yaw sat between the
+table's entries, so the window kept that draw's `f32` matrix while the page took
+registers. `lamp_walk` reads `0.00%`: the landing tunnel's rings are field-FX
+parts, which the page now draws in their own frame under the camera instead of
+baked into its world-space effect stream. The dance hall and the Baka duel, which
+the page draws through `TmdRenderer.render` under the engine's view-projection,
+take the frame's register limits (`u_gte_sat`) and its whole registers there as
+the window does, the hall in raw world coordinates: `dance` `0.16%` mean (`0.74%`
+with neither, `0.58%` with the limits alone), `baka` `0.09%`, whose duel camera's
+registers equal the `f32` matrix's floors.
 
 PSX mode's row rule (`ui_tint::set_fill_rows`: the font CLUT's inks, the class-0
 window fill a row at a time, the save screen's panel and darkening quad) is on for
