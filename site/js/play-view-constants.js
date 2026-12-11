@@ -34,6 +34,9 @@
    * the env pack that no placement drew), and script-spawned actor meshes
    * keyed by actor slot. Both above every other id space. */
   const FIELD_FX_PACK_MESH_BASE = 1200000;
+  /* A field-FX part drawn in its own frame under PSX mode's GTE draw camera
+   * (`play_field_fx_part_*`), by its index in the frame's part list. */
+  const FIELD_FX_PART_MESH_BASE = 1250000;
   const DYN_ACTOR_MESH_BASE = 1300000;
   /* Identity model matrix for draws whose transform the engine already folded
    * into the vertex stream (the FX billboard batch). */
@@ -125,7 +128,7 @@
     A2R, PLAYER_MESH_ID, NPC_MESH_BASE, TILE_MESH_BASE, BATTLE_MESH_BASE,
     BATTLE_FX_BILLBOARD_MESH, BATTLE_BACKDROP_SPUN_MESH, BATTLE_FX_FAR_MESH,
     BATTLE_FX_SHADOW_MESH,
-    BATTLE_FX_MODEL_BASE, FIELD_FX_PACK_MESH_BASE, DYN_ACTOR_MESH_BASE,
+    BATTLE_FX_MODEL_BASE, FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, DYN_ACTOR_MESH_BASE,
     IDENTITY_MODEL, VR_UNITS_PER_METER, VAHN_HEIGHT_M, VR_FP_EYE_HEIGHT_M,
     VR_FP_FALLBACK_MESH_HEIGHT, adoptPadBindings, padMaskOf, padTable,
     azimuthUnits, poseInto, fxNormals, uploadFxStream,
