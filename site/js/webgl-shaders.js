@@ -1183,7 +1183,13 @@ void main() {
    * draw outside the palette law, textured or not; the fragment stage cues the
    * rest. */
   v_cued = 0;
-  if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
+  /* A light-source row (TSB bit 0x200, field_lit_mesh::tag_lit_rows) under
+   * the dispatcher's raised weight alone (no ramp, IR0 1: v_cue.w 2) keeps the
+   * lit colour as its leaf writes it: engine-render's raised_cue_skipped. */
+  bool raisedSkip = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5 && (a_cba_tsb.y & 0x0200u) != 0u;
+  if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5 && raisedSkip) {
+    v_cued = 1;
+  } else if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
     mat4 m = drawMvp;
     float z = (m * vec4(a_position, 1.0)).w;
     if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) z = gteEyePoint(m, a_position, false).z / u_gte_sat.x;

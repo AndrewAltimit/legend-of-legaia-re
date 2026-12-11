@@ -388,6 +388,29 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// An overworld decoration's depth cue as PSX mode takes it, the native
+    /// window's `deco_cue` under its GTE camera: the `IR0` (in 4096ths) of
+    /// [`legaia_engine_field::overworld_ground_cue::decoration_draw_cue_exact`]
+    /// off the `TR` z of the cell's whole registers for `mvp`, with the low
+    /// bit raised for a `flagged` record. `0` = no cue; `-1` when the frame
+    /// has no GTE camera or the cell is off the grid, where the page keeps
+    /// its own `f32` cue, as the window does.
+    pub fn play_decoration_cue_ir0(&self, mvp: &[f32], flagged: bool) -> i32 {
+        let (Some(cam), Ok(m)) = (self.frame_gte_camera, <&[f32; 16]>::try_from(mvp)) else {
+            return -1;
+        };
+        match cam.draw_registers(
+            &glam::Mat4::from_cols_array(m),
+            legaia_render_kernels::gte::GtePlacement::Cell,
+        ) {
+            Some((_, tr)) => {
+                legaia_engine_field::overworld_ground_cue::decoration_draw_cue_exact(tr[2], flagged)
+                    .map_or(0, |c| (c.ir0 * 4096.0).round() as i32)
+            }
+            None => -1,
+        }
+    }
+
     /// This frame's field ground depth rule - the drop the page hands
     /// `TmdRenderer.setGroundDrop` (the GLSL `u_ground_drop`), from the shared
     /// `field_view_window::field_ground_drop` the native window's

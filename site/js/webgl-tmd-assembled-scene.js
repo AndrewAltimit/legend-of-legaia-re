@@ -49,6 +49,12 @@ const INSTANCED_CUE = Object.freeze({ instanced: true });
 /* The most instances one run carries under the GTE draw camera: the rows of
  * its `u_gte_inst` texture, well under any texture height. */
 const GTE_INST_MAX = 1024;
+/* The depth cue of a draw whose weight is the dispatcher's raised bit alone:
+ * IR0 = 1 toward 0x808080, with no ramp (engine-render's RAISED_CUE). The
+ * vertex stage reads `noRamp` (v_cue.w 2) for the lit-row skip. */
+const RAISED_CUE = Object.freeze({
+  far: Object.freeze([128 / 255, 128 / 255, 128 / 255]), nearZ: -1, farZ: 0, maxIr0: 1 / 4096, noRamp: true,
+});
 /* Whether a column-major model's last row is (0, 0, 0, 1), the shape an
  * instanced run's words carry (`_instanceRun`). */
 function affineModel(m) {
@@ -1354,9 +1360,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           const p = list[i];
           const model = this._liftedModel(p, this._placementModel(p, m));
           depthLift = this._stageDepthLift(p, depthLift);
-          const wantCue = p.cue
-            || (p.decoCue && overworldDecorationCue(vp, model, this.overworldCurve))
-            || this.cueParams;
+          const wantCue = this._placementCue(vp, model, p);
           /* The placements after this one that draw under every uniform it
            * stages but its model and cue word go in one instanced draw. */
           /* Under a GTE draw camera each placement still takes registers of
@@ -1464,9 +1468,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const stagePlacement = (p, m) => {
       const model = this._liftedModel(p, this._placementModel(p, m));
       depthLift = this._stageDepthLift(p, depthLift);
-      const wantCue = p.cue
-        || (p.decoCue && overworldDecorationCue(vp, model, this.overworldCurve))
-        || this.cueParams;
+      const wantCue = this._placementCue(vp, model, p);
       if (wantCue !== cueOn) { this._setCue(wantCue); cueOn = wantCue; }
       /* Strictly-nearer depth test for placements that ask for it (the
        * arts after-image ghosts): at LEQUAL a ghost pose coincident with
@@ -1841,7 +1843,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (this._runKey(q) !== key) break;
         qModel = this._placementModel(q, m);
         if (!affineModel(qModel)) break;
-        qCue = q.cue || (q.decoCue && overworldDecorationCue(vp, qModel, curve)) || this.cueParams;
+        qCue = this._placementCue(vp, qModel, q);
       }
       const on = !!(qCue && qCue.far && qCue.maxIr0 > 0);
       if (on) {
@@ -1861,7 +1863,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       words[o + 3] = on ? qCue.nearZ : 0;
       words[o + 7] = on ? qCue.farZ : 0;
       words[o + 11] = on ? qCue.maxIr0 : 0;
-      words[o + 15] = on ? 1 : 0;
+      words[o + 15] = on ? (qCue.noRamp ? 2 : 1) : 0;
       if (gte) {
         if ((n + 1) * 20 > gteWords.length) {
           const grown = new Float32Array(gteWords.length * 2);
@@ -1881,6 +1883,54 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       n++;
     }
     return n >= 2 ? { count: n, far, gte: !!gte } : null;
+  }
+
+  /* A placement's depth-cue record: its own (`p.cue`, an overworld
+   * decoration's sweep cue), else the frame's (`cueParams`), with the raised
+   * low bit of the weight in PSX mode (`p.cueRaised`, `_stageCueWords`). The
+   * twin of engine-render's scene staging: a draw with no cue of its own on a
+   * frame with none, or an own cue of weight 0, takes weight 1 toward
+   * 0x808080 (RAISED_CUE, no ramp); an own constant weight takes its low bit
+   * raised; a ramp keeps its own. */
+  _placementCue(vp, model, p) {
+    let own = p.cue || (p.decoCue && this._decoCue(vp, model, p)) || null;
+    const raised = p.cueRaised && this.psxMode;
+    if (!raised) return own || this.cueParams;
+    const on = (c) => !!(c && c.far && c.maxIr0 > 0);
+    if (!own) return on(this.cueParams) ? this.cueParams : RAISED_CUE;
+    if (!on(own)) return RAISED_CUE;
+    if (own.nearZ < 0 && own.farZ === 0) {
+      const w = (Math.round(own.maxIr0 * 4096) | 1) / 4096;
+      if (w !== own.maxIr0) {
+        if (p._raisedFrom !== own) {
+          p._raisedFrom = own;
+          p._raisedCue = Object.assign({}, own, { maxIr0: w });
+        }
+        own = p._raisedCue;
+      }
+    }
+    return own;
+  }
+
+  /* An overworld decoration's cue: in PSX mode under the GTE camera off its
+   * cell's whole registers (`decoCueExact`, the engine's
+   * decoration_draw_cue_exact, its low bit raised for a flagged record), else
+   * off the f32 origin depth (overworldDecorationCue). */
+  _decoCue(vp, model, p) {
+    if (!(this.overworldCurve > 0)) return null;
+    let c;
+    const exact = this.psxMode && this.gteDrawMatrix && this.decoCueExact ? this.decoCueExact : null;
+    let ir0 = -1;
+    if (exact) {
+      try { ir0 = exact(mulMat4(vp, model), !!p.cueFlagged); } catch (_) { ir0 = -1; }
+    }
+    if (ir0 >= 0) {
+      const far = 0xD0 / 255;
+      c = ir0 > 0 ? { far: [far, far, far], nearZ: -1, farZ: 0, maxIr0: ir0 / 4096 } : null;
+    } else {
+      c = overworldDecorationCue(vp, model, this.overworldCurve);
+    }
+    return c;
   }
 
   /* Whether this renderer draws a merged field-FX part run (u_gte_draw 3):
@@ -1964,7 +2014,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * step with `_setCue`'s record of what the program holds. */
   _stageCueFar(far) {
     if (!this.locCueFar) return;
-    const s = this._cueStaged || (this._cueStaged = [NaN, NaN, NaN, NaN, NaN, NaN]);
+    const s = this._cueStaged || (this._cueStaged = [NaN, NaN, NaN, NaN, NaN, NaN, NaN]);
     const r = far ? far[0] : 0, g = far ? far[1] : 0, b = far ? far[2] : 0;
     if (r !== s[3] || g !== s[4] || b !== s[5]) {
       this.gl.uniform3f(this.locCueFar, r, g, b);

@@ -676,6 +676,10 @@
         }
         const on = !!(words && words.length === 8);
         this.renderer.setGteCamera(on ? words : null, on ? (mvp, cell) => rt.play_gte_draw_matrix(mvp, cell) : null);
+        /* An overworld decoration's cue off its cell's registers
+         * (`play_decoration_cue_ir0`), the native window's PSX-mode `deco_cue`. */
+        this.renderer.decoCueExact = on && typeof rt.play_decoration_cue_ir0 === 'function'
+          ? (mvp, flagged) => rt.play_decoration_cue_ir0(mvp, flagged) : null;
       }
 
       /* This frame's field view-projection, built exactly as the renderer
@@ -805,6 +809,7 @@
        * NPCs drawn by link, and no field effect model took its far-corner
        * word. */
       this._stageFieldPrimOrder(rt, draws);
+      this._stageCueWords(rt, draws);
       this._applyEffectClips(rt, draws);
       this._applySceneClear(rt);
       this._draws = draws;
@@ -1009,6 +1014,26 @@
      * testing depth (renderer-port.md, "The field sorts by each primitive's
      * link"). PSX mode only; the engine's words, as the native window's
      * `set_draw_order` marks. */
+    /* Each placed object's and terrain cell's depth-cue word
+     * (`field_placement_cue_words`, `field_terrain_cue_words`): the raised low
+     * bit of the cue weight that `FUN_80043390` sets for a colour word with a
+     * flag (`ori a2,a2,1` at `0x800433CC`), and the flag itself, which an
+     * overworld decoration's own cue reads. The native window's
+     * `DRAW_ORDER_CUE_RAISED` mark; the renderer reads both in PSX mode only
+     * (`_placementCue`). */
+    _stageCueWords(rt, draws) {
+      if (!this.psxRender || typeof rt.field_placement_cue_words !== 'function') return;
+      const placed = rt.field_placement_cue_words();
+      const terrain = rt.field_terrain_cue_words();
+      for (const d of draws) {
+        let w = 0;
+        if (d.placeIdx !== undefined) w = placed[d.placeIdx] | 0;
+        else if (d.terrainIdx !== undefined) w = terrain[d.terrainIdx] | 0;
+        d.cueRaised = (w & 1) !== 0;
+        d.cueFlagged = (w & 2) !== 0;
+      }
+    }
+
     _stageFieldPrimOrder(rt, draws) {
       if (typeof rt.play_field_prim_order !== 'function'
           || !rt.play_field_prim_order()) return;

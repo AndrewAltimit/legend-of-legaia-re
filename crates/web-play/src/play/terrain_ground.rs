@@ -221,6 +221,28 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// Per-terrain-draw depth-cue word, parallel to
+    /// [`Self::field_terrain_slots`]: `1` the raised low bit of the cue
+    /// weight (the cell's colour word carries a flag,
+    /// [`legaia_engine_scene::field_view_window::CellKey::colour_word_flagged`]),
+    /// `2` the flag itself; the word of [`Self::field_placement_cue_words`].
+    /// The overworld's draws are its placements, so its terrain never raises.
+    pub fn field_terrain_cue_words(&self) -> Vec<u8> {
+        self.field
+            .as_ref()
+            .map(|f| {
+                f.terrain
+                    .iter()
+                    .map(|d| {
+                        let flagged = legaia_engine_scene::field_view_window::CellKey::of_draw(d)
+                            .colour_word_flagged();
+                        u8::from(flagged && !f.is_world_map) + 2 * u8::from(flagged)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     pub fn field_terrain_slots(&self) -> Vec<u32> {
         self.field
             .as_ref()

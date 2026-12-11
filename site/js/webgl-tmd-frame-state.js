@@ -609,12 +609,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* What the program holds, so the overworld's decorations, each with a cue
      * record of its own and most with the same far colour, write only what
      * moved. This is the two uniforms' only writer. */
-    const s = this._cueStaged || (this._cueStaged = [NaN, NaN, NaN, NaN, NaN, NaN]);
+    const s = this._cueStaged || (this._cueStaged = [NaN, NaN, NaN, NaN, NaN, NaN, NaN]);
     const nearZ = on ? c.nearZ : 0, farZ = on ? c.farZ : 0, ir0 = on ? c.maxIr0 : 0;
+    /* w: 1 a cue, 2 one with no ramp (RAISED_CUE), which the lit-row skip
+     * reads. */
+    const w = on ? (c.noRamp ? 2 : 1) : 0;
     const r = on ? c.far[0] : 0, g = on ? c.far[1] : 0, b = on ? c.far[2] : 0;
-    if (nearZ !== s[0] || farZ !== s[1] || ir0 !== s[2]) {
-      gl.uniform4f(this.locCue, nearZ, farZ, ir0, on ? 1 : 0);
-      s[0] = nearZ; s[1] = farZ; s[2] = ir0;
+    if (nearZ !== s[0] || farZ !== s[1] || ir0 !== s[2] || w !== s[6]) {
+      gl.uniform4f(this.locCue, nearZ, farZ, ir0, w);
+      s[0] = nearZ; s[1] = farZ; s[2] = ir0; s[6] = w;
     }
     if (r !== s[3] || g !== s[4] || b !== s[5]) {
       gl.uniform3f(this.locCueFar, r, g, b);

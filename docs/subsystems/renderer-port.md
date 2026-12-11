@@ -723,7 +723,13 @@ radius (`+0x1E`) or its flag `+0x12 & 0x800`. A script's 24-bit colour write cle
 it (`World::object_colour_word_cleared`), and a light-source row takes no part
 (`TSB_LIT_ROW_BIT`). An overworld decoration cues toward `0xD0D0D0` instead, by its
 `TR` z with the same bit raised. `DRAW_ORDER_CUE_RAISED` carries it in PSX mode on
-the window; the page does not draw it.
+the window. The page reads the same words per placed object and terrain cell
+(`field_placement_cue_words`, `field_terrain_cue_words`), stages the cue the same
+way (`_placementCue`: `RAISED_CUE` with no ramp, or a constant weight with its low
+bit set), passes over a lit row in its vertex stage (the lit copy carries
+`TSB_LIT_ROW_BIT`, as the window's does), and takes a decoration's cue off its
+cell's registers (`play_decoration_cue_ir0`). On the host pair's `lamp_walk`
+under `--mode retail` this took the mean pixels apart from `1.21%` to `0.82%`.
 
 ### What the clean rasteriser leaves on a retail frame
 
