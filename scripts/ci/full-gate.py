@@ -19,9 +19,12 @@ What it runs, in groups:
              revert-scan
     tests    the workspace tests with the disc (read from the Disc-Gated Tests job)
     ladder   part B, part C default, and every seed `[continuous_seeds]` names
-    retail   retail-compare --images --check, audio sweep, PCM check, the film cue
-             gate, the walk films' rand ratchet, capture coverage
-    wasm     the bundle build, its freshness, headless page checks, the cost ratchet
+    retail   retail-compare --images --check and its clean / enhanced smoke tiers,
+             audio sweep, PCM check, the film cue gate, the strict films, the
+             pixel reasons check, the walk films' rand ratchet, the battle-end,
+             field sound and cutscene film sets, capture coverage
+    wasm     the bundle build, its freshness, the disc play check, headless page
+             checks, the quality step-down, the cost ratchet
 
 Run lines come out of the workflow file each time, so a step added there is a
 gate here with no edit. A step's name becomes its gate's name: `ci-<slug>`.
