@@ -578,13 +578,17 @@ impl PosedGeom {
     }
 
     /// The cycles the mesh's first `objects` objects (all of them for
-    /// `None`) cost through the depth-cued leaves posed at `bones` under
-    /// `t`, x 10, and the primitives priced by kind ([`price_prims`]). An
+    /// `None`) cost through the depth-cued leaves (`cued`, a model drawn
+    /// with a tint or a colour word's mode byte) or the opaque ones, posed
+    /// at `bones` under `t`, x 10, and the primitives priced by kind
+    /// ([`price_prims`]). An
     /// object past `bones` stays at rest. `morph` hands an object's vertex
     /// deltas (the op-`0x4B` morph stage, `FUN_8001C604`, which substitutes
     /// the vertices before the object's matrix applies), `None` for none.
+    #[allow(clippy::too_many_arguments)]
     pub fn price(
         &self,
+        cued: bool,
         objects: Option<usize>,
         bones: &[([i16; 3], [i16; 3])],
         morph: impl Fn(usize, usize) -> Option<Vec<[i16; 3]>>,
@@ -620,7 +624,7 @@ impl PosedGeom {
             verts,
             &self.rest.prims[..n_prims],
             t,
-            true,
+            cued,
             true,
             None,
             scratch,
@@ -725,7 +729,8 @@ mod tests {
     /// A posed model prices the mesh its pose and morph make: at rest it is
     /// the decoration price of its rest mesh, a cut drops the objects past
     /// it, a bone turned half round faces its object away, and a morph that
-    /// pushes an object off screen sends it through the off-screen test.
+    /// pushes an object off screen sends it through the off-screen test
+    /// (the depth-cued leaves'; the opaque ones run none).
     #[test]
     fn a_posed_model_prices_its_live_shape() {
         let g = two_quads();
@@ -733,14 +738,21 @@ mod tests {
         let (mut verts, mut scratch) = (Vec::new(), Vec::new());
         let rest = price_decoration(&g.rest, &t, true, true, None, &mut scratch);
         let none = |_: usize, _: usize| None;
-        assert_eq!(g.price(None, &[], none, &t, &mut verts, &mut scratch), rest);
-        let (c, k) = g.price(Some(1), &[], none, &t, &mut verts, &mut scratch);
+        assert_eq!(
+            g.price(true, None, &[], none, &t, &mut verts, &mut scratch),
+            rest
+        );
+        let (c, k) = g.price(true, Some(1), &[], none, &t, &mut verts, &mut scratch);
         assert_eq!((c, k[17 - 8]), (3022, 1));
         let turned = [([0, 0, 0], [0, 0x800, 0])];
-        let (c, _) = g.price(None, &turned, none, &t, &mut verts, &mut scratch);
+        let (c, _) = g.price(true, None, &turned, none, &t, &mut verts, &mut scratch);
         assert_eq!(c, 966 + 3022);
         let away = |o: usize, n: usize| (o == 1).then(|| vec![[500, 0, 0]; n]);
-        let (c, _) = g.price(None, &[], away, &t, &mut verts, &mut scratch);
+        let (c, _) = g.price(true, None, &[], away, &t, &mut verts, &mut scratch);
         assert_eq!(c, 3022 + 2165);
+        // Untinted, the opaque leaves run no off-screen test: the pushed
+        // object links as the other does.
+        let (c, k) = g.price(false, None, &[], away, &t, &mut verts, &mut scratch);
+        assert_eq!((c, k[17 - 8]), (2 * 1672, 2));
     }
 }

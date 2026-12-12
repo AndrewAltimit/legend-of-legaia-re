@@ -744,6 +744,31 @@ impl FieldPlayerAnim {
         })
     }
 
+    /// Whether the clip [`Self::active_frame_count`] reads carries the
+    /// blend gate ([`FieldClipPlayer::step_gate`]): the frame blender
+    /// `FUN_8001BE80` then runs its blend arm on every object it poses.
+    pub fn active_blends(&self) -> bool {
+        if let Some((_, clip)) = self
+            .scene_clip
+            .as_ref()
+            .filter(|(r, _)| self.playing_scene == Some(*r))
+        {
+            return clip.step_gate().0;
+        }
+        if let Some(clip) = self
+            .playing_slot
+            .and_then(|s| self.bank.get(s))
+            .and_then(Option::as_ref)
+        {
+            return clip.step_gate().0;
+        }
+        if self.walking {
+            self.walk.step_gate().0
+        } else {
+            self.idle.step_gate().0
+        }
+    }
+
     /// Frame count of whichever locomotion clip is playing now.
     pub fn active_frame_count(&self) -> usize {
         if let Some((_, clip)) = self

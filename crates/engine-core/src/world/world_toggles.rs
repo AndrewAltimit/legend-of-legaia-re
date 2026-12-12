@@ -660,6 +660,19 @@ pub struct WorldToggles {
     /// clip loop late (`+100`). The native session takes
     /// `LEGAIA_FIELD_COST_ACTOR_OUTCOMES=1` / `=0` over the default.
     pub field_cost_actor_outcomes: bool,
+    /// Under [`Self::derived_frame_cost`], price each posed model object by
+    /// the path the model draw `FUN_8001B964` takes on it rather than at the
+    /// ten profiled states' mean (`919` cycles): the frame blender
+    /// `FUN_8001BE80`'s plain read (`429`), its blend arm
+    /// (`0x8001BF84..0x8001C1D0`, `+400`) when the clip's blend gate is up,
+    /// and one turn call for each non-zero posed angle (`0x8001BB8C..
+    /// 0x8001BBE8`: `+135` / `+125` / `+141` for x / y / z), the
+    /// `retail-exec field-units` object classes. `nilboa` `P2[11]`'s player
+    /// and party bodies run `1228` an object at vsync `430`, forty of them.
+    /// Off by default: alone it moves `bubu2` `P2[2]` a clip loop late; the
+    /// native session takes `LEGAIA_FIELD_COST_OBJECT_PATHS=1` / `=0` over
+    /// the default.
+    pub field_cost_object_paths: bool,
     /// Under [`Self::derived_frame_cost`], price the field ripple's band
     /// emitter `FUN_801D7EA0` on a frame it draws (`World::field_ripple`):
     /// `56` hblanks, which `ropeway` `P2[31]`'s frames carry from vsync `38`
@@ -1275,6 +1288,7 @@ impl WorldToggles {
             field_cost_tint_bank: true,
             field_cost_placed_outcomes: false,
             field_cost_actor_outcomes: false,
+            field_cost_object_paths: false,
             field_cost_ripple: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,

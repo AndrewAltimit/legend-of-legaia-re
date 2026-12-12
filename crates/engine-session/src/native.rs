@@ -533,6 +533,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_ACTOR_OUTCOMES",
             &mut toggles.field_cost_actor_outcomes,
         ),
+        // Model objects priced by the draw's path
+        // (`WorldToggles::field_cost_object_paths`).
+        (
+            "LEGAIA_FIELD_COST_OBJECT_PATHS",
+            &mut toggles.field_cost_object_paths,
+        ),
         // The field ripple's band emitter priced
         // (`WorldToggles::field_cost_ripple`).
         ("LEGAIA_FIELD_COST_RIPPLE", &mut toggles.field_cost_ripple),

@@ -567,11 +567,22 @@ pub struct FieldFrameFeatures {
     /// ([`WorldToggles::field_cost_actor_outcomes`](super::WorldToggles::field_cost_actor_outcomes)),
     /// by kind, and what their paths cost, x 10.
     pub npc_cued_outcome_kinds: [u32; 12],
+    /// The untinted models' primitives priced the same way through the
+    /// opaque leaves, by kind.
+    pub npc_plain_outcome_kinds: [u32; 12],
     pub npc_outcome_cycles_x10: u64,
     /// The placements whose meshes the hosts draw this frame (the derived
     /// model's count; [`Self::npcs`] is the fitted model's).
     pub npc_models: u32,
     pub npc_objects: u32,
+    /// Of [`Self::npc_objects`], those priced by their draw's path
+    /// ([`WorldToggles::field_cost_object_paths`](super::WorldToggles::field_cost_object_paths)),
+    /// and what those paths cost, dispatcher draws apart.
+    pub npc_path_objects: u32,
+    pub npc_object_path_cycles: u32,
+    /// The player's objects by their draw's path, the same way; `None`
+    /// prices them at the mean.
+    pub player_object_path_cycles: Option<u32>,
     pub npc_groups: u32,
     pub npc_kinds: [u32; 12],
     /// The models' primitives through the depth-cued leaves (a colour word
@@ -1835,6 +1846,20 @@ impl World {
             }
             f.npc_objects += u32::from(m.objects);
             f.npc_groups += u32::from(m.groups);
+            // Each object's pose comes off the frame blender `FUN_8001BE80`
+            // (`jal 0x8001BE80` at `0x8001BB20`), whose path the clip's
+            // blend gate and the posed angles fix.
+            if self.toggles.field_cost_object_paths
+                && let Some(c) = self.npcs.clip_players.get(&slot)
+            {
+                let pose = c.current_pose();
+                f.npc_path_objects += u32::from(m.objects);
+                f.npc_object_path_cycles += super::field_frame_units::object_path_cycles(
+                    c.step_gate().0,
+                    &pose.bone_outputs,
+                    usize::from(m.objects),
+                );
+            }
             // The actor's colour word `+0x74` (the channel's `field_74`): a
             // non-zero mode byte sends its primitives through the depth-cued
             // leaves (`koin1b`'s `0x10808080` models). So does a non-zero
@@ -1859,8 +1884,11 @@ impl World {
             for (k, n) in bank.iter_mut().zip(m.kinds) {
                 *k += u32::from(n);
             }
-            if cued
-                && self.toggles.field_cost_actor_outcomes
+            // Tinted or not: an untinted model's primitives take the opaque
+            // leaves (`a2 = 0`), whose fates move with the camera as the
+            // depth-cued ones' do. `nilboa` `P2[11]`'s three untinted party
+            // bodies run `50166..60787` cycles at vsync `430`.
+            if self.toggles.field_cost_actor_outcomes
                 && let Some(g) = outcome_gte.as_ref()
                 && let Some(geom) = table
                     .npc_posed
@@ -1889,6 +1917,7 @@ impl World {
                     .unwrap_or_default();
                 let lanes = self.live_morph_lanes(MorphOwner::Placement(slot));
                 let (c, k) = geom.price(
+                    cued,
                     self.npcs.clip_bones.get(&slot).copied(),
                     &bones,
                     |o, n| {
@@ -1901,7 +1930,12 @@ impl World {
                     &mut scratch,
                 );
                 f.npc_outcome_cycles_x10 += c as u64;
-                for (a, b) in f.npc_cued_outcome_kinds.iter_mut().zip(k) {
+                let priced = if cued {
+                    &mut f.npc_cued_outcome_kinds
+                } else {
+                    &mut f.npc_plain_outcome_kinds
+                };
+                for (a, b) in priced.iter_mut().zip(k) {
                     *a += b;
                 }
             }
@@ -1982,6 +2016,27 @@ impl World {
             .player_actor_slot
             .is_some_and(|s| self.locomotion.actor_moving.contains(&s));
         f.player = table.player;
+        // The player's objects by their draw's path: the clip playing (the
+        // party bank's records carry the blend gate) at the pose it emitted.
+        f.player_object_path_cycles = self
+            .toggles
+            .field_cost_object_paths
+            .then(|| {
+                let a = self.actors.get(usize::from(self.player_actor_slot?))?;
+                let pose = a.pose_frame.as_ref()?;
+                let blends = self
+                    .locomotion
+                    .player_anim
+                    .as_ref()
+                    .is_none_or(|p| p.active_blends());
+                let objects = f.player.map_or(0, |m| usize::from(m.objects));
+                Some(super::field_frame_units::object_path_cycles(
+                    blends,
+                    &pose.bone_outputs,
+                    objects,
+                ))
+            })
+            .flatten();
         f.player_cued = self.toggles.field_cost_tint_bank && self.player_draw_tint().is_some();
         // The player's model takes the kind-1 arm's near reject as every
         // walker's does (`slti v0,v0,0xa1` at `0x8001AE9C`, unless
@@ -2050,6 +2105,7 @@ impl World {
                 [0, yaw, 0],
             );
             let (c, k) = geom.price(
+                true,
                 None,
                 &pose.bone_outputs,
                 |_, _| None,

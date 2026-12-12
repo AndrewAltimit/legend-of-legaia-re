@@ -34,8 +34,6 @@ pub const FIELD_UNIT_CYCLES_X10: &[(&str, u32, u32)] = &[
     ("actor.model[-]", 12967, 43),
     ("actor.morph lane[-]", 60, 34),
     ("actor.morph vertex[-]", 610, 2215),
-    ("actor.object[-]", 9188, 287),
-    ("actor.object[morph]", 12519, 56),
     ("actor.placed mesh[drawn]", 748, 87),
     ("actor.morph stage[-]", 2532, 69),
     ("actor.morph copy[-]", 220, 1939),
@@ -125,6 +123,12 @@ pub const FIELD_UNIT_CYCLES_X10: &[(&str, u32, u32)] = &[
 
 /// The cycles one repetition of `unit` costs, if the table has it.
 pub fn unit_cycles(unit: &str) -> Option<f64> {
+    if let Some(classes) = unit
+        .strip_prefix("actor.object[")
+        .and_then(|c| c.strip_suffix(']'))
+    {
+        return object_unit_cycles(classes);
+    }
     FIELD_UNIT_CYCLES_X10
         .iter()
         .find(|(u, _, _)| *u == unit)
@@ -183,7 +187,62 @@ const GROUND_SORTED_CELL_CYCLES: i64 = 314;
 const GROUND_FAR_CELL_CYCLES: i64 = 221;
 /// A model object off the morph stage, the ten states' `287` such objects'
 /// mean (`919`), and its dispatcher draw (`200`).
-const NPC_OBJECT_CYCLES: i64 = 919 + 200;
+const NPC_OBJECT_CYCLES: i64 = 919 + DISPATCH_DRAW_CYCLES;
+const DISPATCH_DRAW_CYCLES: i64 = 200;
+/// A model object by the path the model draw `FUN_8001B964` takes on it
+/// (`retail-exec field-units`' `actor.object[..]` classes, every class within
+/// `3` cycles of the sum on the ten profiled states, at vsync `430` of
+/// `nilboa` `P2[11]` too): the frame blender `FUN_8001BE80`'s plain read
+/// and the object loop's own path, [`OBJECT_PLAIN_CYCLES`]; the blender's
+/// blend arm (`0x8001BF84..0x8001C1D0`: the translation lerp and three
+/// `FUN_8001D088` angle lerps), taken whenever the clip's byte `+1` bit `0`
+/// is up; one turn call (`FUN_800461A4` / `8004629C` / `8004638C`) for each
+/// posed angle that is not zero (`0x8001BB8C..0x8001BBE8`, x / y / z); the
+/// record's turned object (`+0x9A`, three turns at `0x8001BB58`); a morph's
+/// gate test and save (`0x8001BC44..0x8001BC60`, the stage apart).
+pub const OBJECT_PLAIN_CYCLES: i64 = 429;
+pub const OBJECT_BLEND_CYCLES: i64 = 400;
+pub const OBJECT_TURN_CYCLES: [i64; 3] = [135, 125, 141];
+pub const OBJECT_HEAD_CYCLES: i64 = 413;
+pub const OBJECT_MORPH_CYCLES: i64 = 22;
+
+/// What the first `objects` objects of a model posed at `bones` cost by
+/// their path ([`OBJECT_PLAIN_CYCLES`]), dispatcher draws apart. An object
+/// past the pose keeps its rest angles, which no turn reads.
+pub fn object_path_cycles(blend: bool, bones: &[([i16; 3], [i16; 3])], objects: usize) -> u32 {
+    let one = OBJECT_PLAIN_CYCLES + if blend { OBJECT_BLEND_CYCLES } else { 0 };
+    (0..objects)
+        .map(|i| {
+            let turns: i64 = bones.get(i).map_or(0, |(_, r)| {
+                r.iter()
+                    .zip(OBJECT_TURN_CYCLES)
+                    .filter(|(a, _)| **a & 0xFFF != 0)
+                    .map(|(_, c)| c)
+                    .sum()
+            });
+            one + turns
+        })
+        .sum::<i64>() as u32
+}
+
+/// [`object_path_cycles`]'s terms for one `actor.object[..]` class, `None`
+/// for a path no profiled state took (the blender's Euler-flip retry).
+fn object_unit_cycles(classes: &str) -> Option<f64> {
+    let mut c = OBJECT_PLAIN_CYCLES;
+    for k in classes.split('+') {
+        c += match k {
+            "-" => 0,
+            "blend" => OBJECT_BLEND_CYCLES,
+            "rx" => OBJECT_TURN_CYCLES[0],
+            "ry" => OBJECT_TURN_CYCLES[1],
+            "rz" => OBJECT_TURN_CYCLES[2],
+            "head" => OBJECT_HEAD_CYCLES,
+            "morph" => OBJECT_MORPH_CYCLES,
+            _ => return None,
+        };
+    }
+    Some(c as f64)
+}
 /// A drawn model actor: its list entry's path (`148`) and the model set-up
 /// (`1297`).
 const NPC_CYCLES: i64 = 148 + 1297;
@@ -730,7 +789,10 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
             (Some(m), false) => {
                 let k: [u32; 12] = m.kinds.map(u32::from);
                 NPC_CYCLES
-                    + i64::from(m.objects) * NPC_OBJECT_CYCLES
+                    + match f.player_object_path_cycles {
+                        Some(c) => i64::from(m.objects) * DISPATCH_DRAW_CYCLES + i64::from(c),
+                        None => i64::from(m.objects) * NPC_OBJECT_CYCLES,
+                    }
                     + i64::from(m.groups) * GROUP_CYCLES
                     + if f.player_cued {
                         // The primitives priced by their leaf outcome at the
@@ -771,9 +833,14 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         )
         + (f.placed_outcome_cycles_x10 / 10) as i64
         + n(f.npc_models) * NPC_CYCLES
-        + n(f.npc_objects) * NPC_OBJECT_CYCLES
+        + (n(f.npc_objects) - n(f.npc_path_objects)).max(0) * NPC_OBJECT_CYCLES
+        + n(f.npc_path_objects) * DISPATCH_DRAW_CYCLES
+        + n(f.npc_object_path_cycles)
         + n(f.npc_groups) * GROUP_CYCLES
-        + kinds(&f.npc_kinds, &ACTOR_PRIM_CYCLES)
+        + kinds(
+            &std::array::from_fn(|i| f.npc_kinds[i].saturating_sub(f.npc_plain_outcome_kinds[i])),
+            &ACTOR_PRIM_CYCLES,
+        )
         + kinds(
             &std::array::from_fn(|i| f.npc_cued_kinds[i].saturating_sub(f.npc_cued_outcome_kinds[i])),
             &ACTOR_OFFTEST_PRIM_CYCLES,
@@ -942,6 +1009,35 @@ mod tests {
             assert!(*n > 0 && *c > 0, "{u}");
         }
         assert_eq!(unit_cycles("decoration.cell[inbox]"), Some(99.0));
+    }
+
+    /// A model object costs its path's terms: the classes `retail-exec
+    /// field-units` reads on `nilboa` `P2[11]` at vsync `430` (`1228`,
+    /// `1090`, `962`, `1642`) and the profiled states' plain ones (`429`,
+    /// `564`, `828`), each within `3` cycles; a pose turns only its
+    /// non-zero angles.
+    #[test]
+    fn a_model_object_costs_its_path() {
+        for (unit, run) in [
+            ("actor.object[blend+rx+ry+rz]", 1228.0),
+            ("actor.object[blend+rx+ry]", 1090.0),
+            ("actor.object[blend+rx]", 962.0),
+            ("actor.object[blend+head+rx+ry+rz]", 1642.0),
+            ("actor.object[-]", 429.0),
+            ("actor.object[rx]", 564.0),
+            ("actor.object[rx+ry+rz]", 828.0),
+            ("actor.object[blend+morph+rx+ry+rz]", 1251.9),
+        ] {
+            let got = unit_cycles(unit).expect(unit);
+            assert!((got - run).abs() <= 3.0, "{unit}: {got} against {run}");
+        }
+        assert_eq!(unit_cycles("actor.object[blend+flip]"), None);
+        let bones = [([0; 3], [0x100, 0, 0x1000]), ([5; 3], [1, 2, 3])];
+        assert_eq!(
+            object_path_cycles(true, &bones, 3),
+            3 * (429 + 400) + 135 + 135 + 125 + 141
+        );
+        assert_eq!(object_path_cycles(false, &bones, 1), 429 + 135);
     }
 
     /// The system script prices by its ops: `chitei2`'s `79`, `21` of them

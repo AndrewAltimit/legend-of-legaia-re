@@ -209,7 +209,21 @@ pub const PASSES: &[PassSpec] = &[
                 "object",
                 0x8001_BB14,
                 &[0x8001_BDCC],
-                &[(0x8001_BC58, "morph")],
+                &[
+                    (0x8001_BC58, "morph"),
+                    // The frame blender `FUN_8001BE80`'s blend arm (a clip
+                    // whose byte `+1` bit `0` is up) and its Euler-flip retry
+                    // (the three lerps' summed magnitude past `0xC00`).
+                    (0x8001_BF84, "blend"),
+                    (0x8001_C170, "flip"),
+                    // The posed angles' turns, each called only for a
+                    // non-zero angle (`0x8001BB8C..0x8001BBE8`), and the
+                    // record's turned object (`+0x9A`, `0x8001BB58`).
+                    (0x8001_BB58, "head"),
+                    (0x8001_BBA4, "rz"),
+                    (0x8001_BBC4, "ry"),
+                    (0x8001_BBE4, "rx"),
+                ],
                 &[DISP_SPAN, MORPH_STAGE_SPAN],
             ),
             lp(

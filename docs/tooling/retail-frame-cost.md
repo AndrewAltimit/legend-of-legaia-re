@@ -198,7 +198,7 @@ on every state to the cycle; the rest vary by what the path computes:
 | ... dropped by the near test | `221` | `0.103` | those whose `(col, row + 1)` corner transforms nearer than `SZ 0x40` (`0x801F6F6C`) |
 | actor list entry | `50..61` | `0.025` | every entry of the five lists |
 | model actor | `148 + 1297` | `0.67` | each NPC / skinned actor drawn |
-| model object | `919` / `1252` on the morph stage | `0.43` / `0.58` | each object of a drawn model |
+| model object | `919` / `1252` on the morph stage | `0.43` / `0.58` | each object of a drawn model; by its path `429`, `+400` blended, `+125..141` a non-zero posed angle ([engine](../subsystems/engine.md#the-derived-field-frame-cost-model)) |
 | morph stage | `235..404` + `22` a vertex copied | `0.11..0.19` | each object of an actor whose `+0x10 & 0x1000` is up (`FUN_8001C604`), its vertices |
 | morph vertex | `61` | `0.028` | each vertex of an armed lane's VDF records (`FUN_8005B038`), whatever the lane's weight |
 | placed actor | `1202` | `0.56` | each placed object drawn |
