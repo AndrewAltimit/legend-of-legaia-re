@@ -661,6 +661,16 @@ pub struct FieldFrameFeatures {
     pub default_arm_textured_packets: u32,
     /// [`Self::default_arm_packets`] a shape-`3` build wrote (`+0x9E >> 3 & 0xF`).
     pub default_arm_shape3_packets: u32,
+    /// Of [`Self::default_arm_parts`]: those the walk builds and then drops
+    /// at the draw-kind-`4` tail's near reject (`0x8001B1A8..0x8001B1DC`,
+    /// the view depth under `0xA0` with a render scale), whose model draw
+    /// never runs; with the packets their builds wrote, and of those the
+    /// shape-`3` and textured ones. Counted under
+    /// [`WorldToggles::field_cost_sprite_near`](super::WorldToggles::field_cost_sprite_near).
+    pub default_arm_near_parts: u32,
+    pub default_arm_near_packets: u32,
+    pub default_arm_near_shape3_packets: u32,
+    pub default_arm_near_textured_packets: u32,
     /// The live move-VM parts on the static-mesh draw kind `5` (a library
     /// mesh record, `SpawnSubmode::draw_kind_and_mode`), with their meshes'
     /// objects, groups and primitives by leaf kind: the walk's case `5`
@@ -2245,11 +2255,35 @@ impl World {
                 legaia_engine_effects::effect_default_arm::default_arm_packet_count(&p.state);
             f.default_arm_parts += 1;
             f.default_arm_packets += n;
+            let shape3 = (p.state.field_9e >> 3) & 0xF == 3;
             if textured {
                 f.default_arm_textured_packets += n;
             }
-            if (p.state.field_9e >> 3) & 0xF == 3 {
+            if shape3 {
                 f.default_arm_shape3_packets += n;
+            }
+            // The tail's near reject runs after the build (`jal 0x80028158`
+            // at `0x8001B158`, then `0x8001B1A8..0x8001B1DC`), on the same
+            // test the sprite arm takes: `ropeway` `P2[31]`'s two rings behind
+            // the camera at vsync `3226` (view depth `-7505`, `24` and `36`
+            // packets) cost `8005` and `11497` cycles on retail's walk, the
+            // build and the entry, where a drawn ring's `32` cost `22334`.
+            let near = f.sprite_split
+                && legaia_engine_effects::effect_ribbon::node_near_reject_depth(&p.state)
+                    .zip(gte.as_ref())
+                    .is_some_and(|(floor, g)| {
+                        let st = &p.state;
+                        (g.rtps([st.world_x, st.world_y, st.world_z]).mac[2] as f32) < floor
+                    });
+            if near {
+                f.default_arm_near_parts += 1;
+                f.default_arm_near_packets += n;
+                if textured {
+                    f.default_arm_near_textured_packets += n;
+                }
+                if shape3 {
+                    f.default_arm_near_shape3_packets += n;
+                }
             }
         }
         // The CLUT-cell cyclers that upload on this frame's tick: the arm runs

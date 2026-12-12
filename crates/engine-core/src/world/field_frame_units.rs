@@ -342,6 +342,19 @@ const DEFAULT_ARM_TEXTURED_PACKET_CYCLES: i64 = 724;
 /// alike), `715` a packet past [`DEFAULT_ARM_PART_CYCLES`]: the build
 /// `FUN_80028158` runs `6881` of it, `459` a packet.
 const DEFAULT_ARM_SHAPE3_PACKET_CYCLES: i64 = 715;
+/// A default-arm part the draw-kind-`4` tail drops at its near reject
+/// (`0x8001B1A8..0x8001B1DC`) after the build: its walk entry and the build
+/// `FUN_80028158` alone. On `ropeway` `P2[31]`'s state at vsync `3226`
+/// (`captures/film-retail/_w79-s3c/states_ropeway_p2_31`, `retail-exec
+/// frame-cost --funcs 80028158 --calls` and `actor-draws`) the three plain
+/// builds of `24`, `32` and `36` packets run `7772`, `10100` and `11264`
+/// cycles, `788 + 291` a packet to the cycle, and the two dropped rings'
+/// entries `233` past their builds. A shape-`3` build's packet is
+/// `uru` `P2[34]`'s `6881` over `15` past the same set-up; a textured
+/// build's is priced as a plain one's (unmeasured).
+const DEFAULT_ARM_NEAR_PART_CYCLES: i64 = 233 + 788;
+const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
+const DEFAULT_ARM_SHAPE3_BUILD_PACKET_CYCLES: i64 = (6881 - 788) / 15;
 /// A fog record, its half-sheets kept (`233`) and culled (`149`); each
 /// record emits two.
 const FOG_RECORD_CYCLES: i64 = 655;
@@ -870,11 +883,20 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                 + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)) * SHEET_PART_CYCLES
                 + n(f.sprite_sheets) * SHEET_CYCLES
         }
-        + n(f.default_arm_parts) * DEFAULT_ARM_PART_CYCLES
-        + n(f.default_arm_packets).saturating_sub(n(f.default_arm_textured_packets))
+        // The drawn parts at their whole price, the near-rejected ones at
+        // their builds.
+        + (n(f.default_arm_parts) - n(f.default_arm_near_parts)) * DEFAULT_ARM_PART_CYCLES
+        + (n(f.default_arm_packets) - n(f.default_arm_near_packets))
+            .saturating_sub(n(f.default_arm_textured_packets) - n(f.default_arm_near_textured_packets))
             * DEFAULT_ARM_PACKET_CYCLES
-        + n(f.default_arm_textured_packets) * DEFAULT_ARM_TEXTURED_PACKET_CYCLES
-        + n(f.default_arm_shape3_packets) * (DEFAULT_ARM_SHAPE3_PACKET_CYCLES - DEFAULT_ARM_PACKET_CYCLES)
+        + (n(f.default_arm_textured_packets) - n(f.default_arm_near_textured_packets))
+            * DEFAULT_ARM_TEXTURED_PACKET_CYCLES
+        + (n(f.default_arm_shape3_packets) - n(f.default_arm_near_shape3_packets))
+            * (DEFAULT_ARM_SHAPE3_PACKET_CYCLES - DEFAULT_ARM_PACKET_CYCLES)
+        + n(f.default_arm_near_parts) * DEFAULT_ARM_NEAR_PART_CYCLES
+        + n(f.default_arm_near_packets) * DEFAULT_ARM_BUILD_PACKET_CYCLES
+        + n(f.default_arm_near_shape3_packets)
+            * (DEFAULT_ARM_SHAPE3_BUILD_PACKET_CYCLES - DEFAULT_ARM_BUILD_PACKET_CYCLES)
         + n(f.morph_calls) * MORPH_CALL_CYCLES
         + n(f.morph_copied) * MORPH_COPY_CYCLES
         + n(f.morph_vertices) * MORPH_VERTEX_CYCLES;
@@ -1270,6 +1292,34 @@ mod tests {
         let cycles = (derived_field_frame_cost(&rings) - derived_field_frame_cost(&flat)) * 2146
             + 5 * SPRITE_PART_CYCLES as i32;
         assert!((240_000..=275_000).contains(&cycles), "{cycles}");
+    }
+
+    /// `ropeway` `P2[31]`'s rings at vsync `3226`: the drawn one's `32`
+    /// packets at the whole price, the two behind the camera (`24` and `36`)
+    /// at their builds, `8005` and `11497` cycles on retail's walk.
+    #[test]
+    fn a_near_rejected_ring_prices_its_build() {
+        let parts = |near_parts, near_packets| -> i64 {
+            let f = FieldFrameFeatures {
+                sprite_parts: 3,
+                default_arm_parts: 3,
+                default_arm_packets: 92,
+                default_arm_near_parts: near_parts,
+                default_arm_near_packets: near_packets,
+                ..FieldFrameFeatures::default()
+            };
+            i64::from(derived_field_frame_parts(&f)[2])
+        };
+        let rings = (DEFAULT_ARM_PART_CYCLES + 32 * DEFAULT_ARM_PACKET_CYCLES)
+            + 2 * DEFAULT_ARM_NEAR_PART_CYCLES
+            + 60 * DEFAULT_ARM_BUILD_PACKET_CYCLES;
+        assert!((22334 + 8005 + 11497 - rings).abs() < 600, "{rings}");
+        // The two dropped rings take about ten hblanks off the pass.
+        assert!(
+            (9..=11).contains(&(parts(0, 0) - parts(2, 60))),
+            "{}",
+            parts(0, 0) - parts(2, 60)
+        );
     }
 
     /// A sprite part the walk drops at its near reject costs its build
