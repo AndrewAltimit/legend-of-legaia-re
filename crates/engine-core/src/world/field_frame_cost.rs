@@ -2221,23 +2221,24 @@ impl World {
 }
 
 /// The CD interrupt time a field vsync takes on PCSX-Redux while a clip's
-/// one-shot read runs, in hblanks. Three `autorun_field_cd_trace.lua`
-/// recordings (breakpoint core) price each frame from the frame end's
-/// `VSync(n)` return (`0x800171C8`) to the CPU-done `VSync(1)`
-/// (`0x800174CC`) and every CD interrupt from the exception vector to the
-/// response dispatcher's exit (`0x8005DB74`): `garmel` `P2[12]` (Zeto's
-/// appearance, from `chapter2_garmel_pre_zeto`), record 14 (his defeat, from
-/// `garmel_zeto_defeat_pre_line`) and `rugi` `P2[72]` (the flight in, from
-/// `juui1_vortex_exit_flash`) all read `167` a vsync of the frame, whatever
-/// the frame's work.
+/// one-shot read runs, in hblanks. `autorun_field_cd_trace.lua` recordings
+/// (breakpoint core) price each frame from the frame end's `VSync(n)` return
+/// (`0x800171C8`) to the CPU-done `VSync(1)` (`0x800174CC`) and every CD
+/// interrupt inside that window from the exception vector to the response
+/// dispatcher's exit (`0x8005DB74`): `garmel` `P2[12]` (Zeto's appearance,
+/// from `chapter2_garmel_pre_zeto`), record 14 (his defeat, from
+/// `garmel_zeto_defeat_pre_line`), `rugi` `P2[72]` (the flight in, from
+/// `juui1_vortex_exit_flash`) and `retock`'s inn stay all read `168..170` a
+/// vsync of the frame's CPU time, whatever the frame's work.
 pub const FIELD_XA_CD_HBLANKS_PER_VSYNC: u32 = 167;
 
-/// The CPU time past the stretched work a loaded frame spends, in hblanks:
-/// the traces' mean CPU time less `work * 263 / (263 - 167)` is `258`
-/// (Zeto's appearance, `443`-hblank frames), `251` (his defeat, `410`) and
-/// `280` (rugi, `737`), about one vsync's worth. A single ratio cannot hold
-/// both: the appearance's `3.32` overprices rugi's frames by `8` per cent,
-/// enough to tip its `9`-vsync frames to `10`.
+/// What a loaded frame works past its unloaded price, priced through the CD
+/// share, in hblanks. Inside the window the traces' CPU time is the frame's
+/// own work times `263 / (263 - 169)` and nothing more (`2.77..2.82`), but a
+/// loaded frame works more than its unloaded neighbours (each extra vsync's
+/// vblank among it): Zeto's lines `40..80` hblanks, which this prices at about
+/// a vsync; the inn stay's light frames only `22` (`301` against `278`), which
+/// this overprices (`1019` against the trace's `851`).
 pub const FIELD_XA_CD_FRAME_HBLANKS: u32 = 263;
 
 /// What a field frame of `work` hblanks costs while the clip's polls load it

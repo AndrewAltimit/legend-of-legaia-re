@@ -1829,15 +1829,21 @@ The field's polls take a share of every vsync, not of the frame's work.
 [`autorun_field_cd_trace.lua`](../../scripts/pcsx-redux/autorun_field_cd_trace.lua) records
 each frame's CD interrupt time (breakpoint core), and
 [`field-cd-frames.py`](../../scripts/ci/field-cd-frames.py) prices the frame's work apart from it.
-Three reads give the same `167` hblanks of CD time a vsync of the frame: `garmel` `P2[12]`'s line
-(Zeto's appearance, 90 frames, mean work `443` hblanks), record 14's (Zeto's defeat,
-`garmel_zeto_defeat_pre_line`, 171 vsyncs before its first line, Cross every 20 vsyncs; 66
-frames, `410`) and `rugi` `P2[72]`'s flight in (`juui1_vortex_exit_flash`, Cross every 8; 67
-frames, `737`). So the work runs in the `96` hblanks a vsync leaves it, and the traces' CPU time
-stands about one vsync past that stretch (`258`, `251` and `280` hblanks). A single ratio of CPU
-time to work reads `3.32`, `3.35` and `3.12` across them and cannot hold all three. The engine
-prices a voiced field frame at `work * 263 / 96 + 263` (`FIELD_XA_CD_HBLANKS_PER_VSYNC`,
-`FIELD_XA_CD_FRAME_HBLANKS`, `field_xa_loaded_frame_cost`). Filmed on both sides
+Inside the frame's CPU window every trace gives the same share, `168` to `170` hblanks of CD time a
+vsync of CPU time: `garmel` `P2[12]`'s line (Zeto's appearance, 90 frames), record 14's (Zeto's
+defeat, `garmel_zeto_defeat_pre_line`, 171 vsyncs before its first line, Cross every 20 vsyncs; 66
+frames), `rugi` `P2[72]`'s flight in (`juui1_vortex_exit_flash`, Cross every 8; 67 frames) and
+`retock`'s inn stay (34 frames). So the work runs in the `94` hblanks a vsync leaves it, and the
+CPU time is that stretch and nothing more: `2.77`, `2.77`, `2.80` and `2.82` times the frame's own
+work (means `531`, `497`, `820` and `301` hblanks). The script once subtracted every CD interrupt up
+to the next frame's `VSync(n)` return, the vsync of polls a loaded frame waits out after its
+CPU-done included; that read the work short (`443`, `410`, `737`, `181`), left a remainder of about
+a vsync on the Zeto and rugi frames (`258`, `251`, `280`) and read the inn's share as `210`.
+What the remainder stood for is that a loaded frame works more than its unloaded neighbours
+(each extra vsync's vblank among it): the inn's `301` against `278`, Zeto's lines `40` to `80`
+over the unloaded frames after them. The engine prices a voiced field frame at `work * 263 / 96 + 263`
+(`FIELD_XA_CD_HBLANKS_PER_VSYNC`, `FIELD_XA_CD_FRAME_HBLANKS`, `field_xa_loaded_frame_cost`) on
+its unloaded work estimate, the `+ 263` standing for that extra work at Zeto's size. Filmed on both sides
 (`LEGAIA_RC_WALK_COST=1`), counting the frames past `4` vsyncs:
 
 | Beat | Retail | Engine |
@@ -1883,7 +1889,8 @@ the read's end, so on the `inn_stay` film the score came back five and six vsync
 seek in, the attach and the first chord read one and two vsyncs early and the widest music offset
 falls from `7` vsyncs to `3`. What is left is the loaded frames' price: the law reads `1019`
 hblanks for the inn's `276`-hblank work where the trace's frames cost `851` (`888..890` while
-the score's fade runs), so with the fade's vblank charge on top the port's first three loaded
+the score's fade runs), its fixed `+ 263` pricing an extra loaded work the inn's light frames
+do not carry (`22` hblanks, `62` priced), so with the fade's vblank charge on top the port's first three loaded
 frames run five vsyncs where retail's run four, and the music stop lands three vsyncs late.
 Grade `disassembly` + `capture`.
 
