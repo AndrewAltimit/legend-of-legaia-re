@@ -55,8 +55,7 @@ Only those draws may dissolve: the hosts stage every other environment draw
 the walk ground included. The circle and the depth test cannot make this
 cut on their own: a cliff beside the character projects inside the circle
 and stands nearer the lens than the character, exactly as the wall in front
-does, so before the set every mesh around the character dissolved once
-anything hid them. The set rides the strength ramp (`FadeFrame`): it holds
+does. The set rides the strength ramp (`FadeFrame`): it holds
 while the fade eases out and empties at zero.
 `town01_cliff_seat_fades_only_the_draws_that_hide_the_character` (disc) and
 `only_the_walls_between_the_eye_and_the_player_may_fade` pin it.
@@ -83,10 +82,8 @@ frame and its shots reach the screen through the follow arm. Its walk-in
 (`C7 F8 ..` legs under the `45 07 ..` shot at `+0x471`) puts the entrance
 hallway's wall between Vahn and the lens, and without this term the hallway
 dissolves there. Under a script hold the gate does not run and the ramp eases
-out from where it stood, a quarter of the gap per frame - a shot that opens
-with the player behind a wall releases the screen-door the way walking out
-from cover does, one that opens at rest never touches the scene - and when
-the script lets go the ramp eases back in on the gate's verdict.
+out from where it stood, a quarter of the gap per frame, and when the script
+lets go the ramp eases back in on the gate's verdict.
 `town01_measuring_beat_never_dissolves_the_hallway` (disc-gated, the page's
 runtime) walks into the door and pins it.
 
@@ -153,15 +150,13 @@ so there is no neighbour-blink failure mode.
 
 ## Staging
 
-The host stages the focus (`Renderer::set_occlusion_focus`) in
-field free-roam only - the player's floor tier lifted half a character
-height - and clears it for cutscenes (an occluded player there is a
-directorial choice), battle, world map and the boot UI. The arming terms
-combine in `field_occlusion::host_fade_arming`: the host's toggle, a debug or
-VR first-person eye, a boot or menu-runtime screen owning the frame, plus the
-world's field mode and name-entry prompt; a scripted shot or a script holding
-the player answers `ScriptHeld`, which skips the visibility gate and eases
-the ramp out.
+The host stages the focus (`Renderer::set_occlusion_focus`) in field
+free-roam only - the player's floor tier lifted half a character height - and
+clears it for cutscenes (an occluded player there is a directorial choice),
+battle, world map and the boot UI, under the arming
+terms above (`field_occlusion::host_fade_arming`; a VR first-person eye also
+disarms it). A scripted shot or a script holding the player answers
+`ScriptHeld`, which skips the visibility gate and eases the ramp out.
 
 ## The browser play page ships the same fade
 
