@@ -344,6 +344,6 @@ actor turns by its live facing `+0x46` (`f / 4096 * TAU` about Y) over a mesh
 that rests facing `+Z`: a seated monster's `0x800` is the half turn that faces
 the party, and the same rule turns an approaching attacker toward its target
 and a fleeing party away from the fight. Actors and stage draw at the retail
-[4× world scale](../battle-stage-camera.md#the-4-world-scale).
+[4× world scale](camera-shake-smooth.md#the-4-world-scale).
 
 <a id="battle-camera-exact"></a>

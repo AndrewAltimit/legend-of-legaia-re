@@ -36,7 +36,7 @@ pub fn spawn_pending_move_fx(world: &mut World) -> Option<u16> {
 /// The battle world scale (retail's base matrix `DAT_8007BF10`, a 4x uniform
 /// scale under the battle camera) - one value, held beside the battle camera
 /// it scales (`legaia_engine_camera::projection::BATTLE_WORLD_SCALE`)
-/// ([`docs/subsystems/battle-stage-camera.md`](../../../docs/subsystems/battle-stage-camera.md#the-4-world-scale)).
+/// ([`docs/subsystems/battle-stage-camera.md`](../../../docs/subsystems/battle-stage-camera/camera-shake-smooth.md#the-4-world-scale)).
 pub const BATTLE_WORLD_SCALE: f32 = legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
 
 /// The world scale a battle draw - actor, backdrop or effect layer - composes
