@@ -346,13 +346,18 @@ pub fn world_map_object_nclip(mode: SceneMode) -> u32 {
 /// `FUN_80048A08`, the effect parts and draw-kind-4 nodes through
 /// `FUN_8001ADA4`, the backdrop shell as a background actor - so a battle
 /// body and the additive ring around it sort by link, not by pixel. The
+/// dance hall is drawn by the same field path (the decoration pass under
+/// game mode `0x19`, its placed props through `FUN_80043390`), so its
+/// spotlight beams link over the stage sign behind them: a retail table of
+/// the hall links the beam quads nearer than the sign's letters and draws
+/// them over it, where per-pixel depth cut them at the sign. The other
 /// minigame venues keep their own rules.
 ///
 /// REF: FUN_80043390, FUN_80048A08, FUN_8001ADA4
 pub fn prim_link_order(mode: SceneMode) -> bool {
     matches!(
         mode,
-        SceneMode::Field | SceneMode::WorldMap | SceneMode::Battle
+        SceneMode::Field | SceneMode::WorldMap | SceneMode::Battle | SceneMode::Dance
     )
 }
 
@@ -609,14 +614,17 @@ mod tests {
     }
 
     /// Every mode whose meshes go through the per-prim leaves links them in
-    /// the one ordering table, a battle included; the minigame venues and
-    /// the boot screens keep per-pixel depth.
+    /// the one ordering table, a battle and the dance hall included; the
+    /// other minigame venues and the boot screens keep per-pixel depth.
     #[test]
     fn battle_draws_link_per_primitive_as_the_field_does() {
         assert!(prim_link_order(SceneMode::Field));
         assert!(prim_link_order(SceneMode::WorldMap));
         assert!(prim_link_order(SceneMode::Battle));
-        assert!(!prim_link_order(SceneMode::Dance));
+        assert!(prim_link_order(SceneMode::Dance));
+        assert!(!prim_link_order(SceneMode::SlotMachine));
+        assert!(!prim_link_order(SceneMode::BakaFighter));
+        assert!(!prim_link_order(SceneMode::Title));
     }
 
     /// The overworld's clip `w` is its `SZ`, as in battle; the field's is a

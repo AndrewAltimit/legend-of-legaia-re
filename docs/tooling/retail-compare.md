@@ -6749,8 +6749,27 @@ the vsync before it is drawn, and its raster reads `4.1` against the displayed
 buffer. The beams light on every other displayed frame: the hall's cyclers
 alternate their palette cells between a lit ramp and `0x8000` black once a
 pass, ahead of that pass's beams, so the state's VRAM holds the next table's
-palette
-([open](../reference/open-rev-eng-threads.md#the-dance-halls-988)).
+palette.
+
+The top band was draw order, not beam edges. Set packet by packet against the
+displayed pass's table (the `vsync-81` state of the run, record `1`, read with
+`ot-raster.py --list` beside the engine's `LEGAIA_DIAG_DANCE_TRIS` dump), the
+engine's beams stand on the table's corners: `79` of its `96` distinct beam
+corners exactly, five a pixel off (`y` `+1`, the projection's rounding). The
+table links the beams (buckets `456` and `435`) nearer than the stage sign's
+letter quads (CLUT `0x7E82`, buckets `444..499`), so the beams draw over the
+sign; per-pixel depth cut each beam where the sign stands in front of its far
+end, and `462` of the still's `901` pixels off by more than `32` sat in that
+band. The hall is drawn by the field path (the decoration pass under game mode
+`0x19`, its props through `FUN_80043390`), so PSX mode links its primitives as
+the field's (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the
+still reads `.998` (exact `.933` to `.947`), the other four retail dance stills
+within `.004` exact of where they stood, the losses one 5-bit step on the
+dancers' drop shadows. One beam on the table's buckets `423..425` stands in
+another pose than the port's (whose copy lands off screen), unlit on this pass,
+so it costs this still nothing. Not modelled: a hall record's farthest-corner
+flag (the bake carries no per-record order word), and the play page, whose
+dance hall still draws per pixel.
 
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
 texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):

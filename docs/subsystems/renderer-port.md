@@ -975,6 +975,14 @@ NPC carries the bit of the cell it stands on, tick by tick
 (`World::tick_field_npc_heights`): it draws ten buckets nearer while it crosses a
 placed object's floor and drops back on a ground cell.
 
+The dance hall is drawn by the same path (the decoration pass under game mode
+`0x19`, its props through `FUN_80043390`), so PSX mode links it per primitive
+too (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the spotlight
+beams link nearer than the stage sign behind them and draw over it, where
+per-pixel depth cut them at the sign
+([retail-compare](../tooling/retail-compare.md#the-dance-halls-top-band)). The
+play page's dance hall still draws per pixel.
+
 Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket
 (retail's last-linked-first).
 
