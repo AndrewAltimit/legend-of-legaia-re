@@ -3871,7 +3871,7 @@ impl LauncherApp {
         c.full_width(HEADER_H, 1, RULE);
         c.text_scaled(PAD, 7 + sq / 2, TITLE, GOLD, 2);
         let key_hint = self.key_hint();
-        let head = header_right(c, &key_hint);
+        let head = header_right(c, &key_hint, self.updater.is_latest());
         c.text(head.version.0, head.version.1, &head.version_text, FAINT);
         c.text(head.hint.0, head.hint.1, &key_hint, DIM);
 
@@ -6408,13 +6408,23 @@ struct HeaderRight {
     hint: (i32, i32),
 }
 
-fn header_right(c: &Canvas, hint: &str) -> HeaderRight {
+///
+/// `latest`: the update check found this the newest release, which the
+/// version line says when the header has the room beside the title.
+fn header_right(c: &Canvas, hint: &str, latest: bool) -> HeaderRight {
     let sq = c.stage.squeeze;
     // The band shows stage rows `sq .. HEADER_H`: two 12-row lines 3 apart,
     // centred in them.
     let top = sq + (HEADER_H - sq - 27) / 2;
     let right = c.stage.width() - PAD;
-    let version_text = format!("engine port {}", legaia_release_version::VERSION);
+    let plain = format!("engine port {}", legaia_release_version::VERSION);
+    let title_end = PAD + c.width(TITLE) * 2;
+    let version_text = [", up to date", ", latest"]
+        .iter()
+        .map(|tail| format!("{plain}{tail}"))
+        .filter(|_| latest)
+        .find(|t| right - c.width(t) >= title_end + 8)
+        .unwrap_or(plain);
     HeaderRight {
         version: (right - c.width(&version_text), top),
         hint: (right - c.width(hint), top + 15),
@@ -7468,8 +7478,8 @@ mod tests {
             }
             for st in stages {
                 c.stage = st;
-                for hint in &hints {
-                    let h = header_right(&c, hint);
+                for (hint, latest) in hints.iter().flat_map(|h| [(h, false), (h, true)]) {
+                    let h = header_right(&c, hint, latest);
                     let ok = h.hint.0 >= title_end + 8
                         && h.version.0 >= title_end + 8
                         && h.version.1 >= st.squeeze
