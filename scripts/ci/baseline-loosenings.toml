@@ -3053,3 +3053,15 @@ changes = [
   ["films/nilboa_p2_11/camera", 716, 1796],
   ["films/uru_p2_34/camera", 1350, 1377],
 ]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The walk-on tile compare now runs once per game frame, as retail's player tick does. That shifts the walked run's frames from the first stretch on: against the commit before it, both seeds' rng diverges at run 1, and both passed there with no reload. On the new deal seed 6 loses Korb's boss at sol_tower -> sol_tower_b2 once, and seed 13 loses Nivora's Nilboa boss twice. Each reload replays a stretch that spends one more examine_face / examine_far / restore_xz set. Both seeds still reach 35/35; this is the hand's fight luck on a re-dealt run, not a game fault."
+changes = [
+  ["shortcuts/walked/seed_13/examine_face", 13, 14],
+  ["shortcuts/walked/seed_13/examine_far", 13, 14],
+  ["shortcuts/walked/seed_13/restore_xz", 13, 14],
+  ["shortcuts/walked/seed_6/examine_face", 13, 14],
+  ["shortcuts/walked/seed_6/examine_far", 13, 14],
+  ["shortcuts/walked/seed_6/restore_xz", 13, 14],
+]
