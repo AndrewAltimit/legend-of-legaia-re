@@ -638,7 +638,9 @@ not (common for less-known pads in Firefox on Linux) still plays: its buttons
 are read in the driver's own order, guessed to match the standard one, and its
 d-pad is read off its hat; the notice line says the buttons are guessed, and
 *Key Config* with that pad fixes whichever are wrong, in a table of their own.
-The play page's *Controls* card names what is connected.
+The play page's *Controls* card names what is connected, and so does the last
+line of the launcher's *Controls* page (*No controller: plug one in at any
+time.* until one is).
 
 Once a controller was pressed last, the hints that name a key name its button
 instead - the window's start-up line (*A: confirm  B: back  Back+Menu:

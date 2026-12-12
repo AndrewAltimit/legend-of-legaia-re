@@ -887,6 +887,10 @@ struct LauncherApp {
     /// scripted capture): the D-pad moves the focus, Cross activates, as in
     /// the game's own menus ([`Self::pad_input`]).
     pad: Option<crate::window::GamepadHost>,
+    /// The controllers connected now, by name, for the Controls page's
+    /// *Controller:* line: read when the window opens, then followed from
+    /// the connect and disconnect events.
+    controllers: Vec<String>,
     /// A held controller direction's auto-repeat.
     nav_repeat: NavRepeat,
     /// The Controls page's table and the key it may be waiting for. Read from
@@ -1017,6 +1021,7 @@ impl LauncherApp {
             drawn: false,
             starting: false,
             pad: None,
+            controllers: Vec::new(),
             nav_repeat: NavRepeat::default(),
         };
         app.set_disc(disc);
@@ -2257,6 +2262,11 @@ impl LauncherApp {
         legaia_engine_render::profile::startup("launcher: saves listed");
         if self.pad.is_none() && self.screenshot.is_none() {
             self.pad = crate::window::GamepadHost::open();
+            self.controllers = self
+                .pad
+                .as_ref()
+                .map(|p| p.connected_names())
+                .unwrap_or_default();
         }
         legaia_engine_render::profile::startup("launcher: controllers");
         if let Some(pad) = &mut self.pad {
@@ -2288,10 +2298,16 @@ impl LauncherApp {
         evl.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(16)));
         for name in &poll.connected {
             self.status = Some(vec![(format!("Controller connected: {name}"), GOOD)]);
+            if !self.controllers.contains(name) {
+                self.controllers.push(name.clone());
+            }
             self.win.request_redraw();
         }
         for name in &poll.disconnected {
             self.status = Some(vec![(format!("Controller disconnected: {name}"), DIM)]);
+            if let Some(i) = self.controllers.iter().position(|n| n == name) {
+                self.controllers.remove(i);
+            }
             self.win.request_redraw();
         }
         if let Some((_, glyphs)) = poll.capture {
@@ -4493,9 +4509,15 @@ impl LauncherApp {
             c.text(panel.x + 10, y, "Test controllers, device report", INK);
             return;
         }
-        for (i, l) in controls_note_lines(c, panel).into_iter().enumerate() {
-            c.text(panel.x + 10, y + 4 + i as i32 * 12, &l, DIM);
+        let notes = controls_note_lines(c, panel);
+        for (i, l) in notes.iter().enumerate() {
+            c.text(panel.x + 10, y + 4 + i as i32 * 12, l, DIM);
         }
+        // Which controller the right-hand column is for, so a pad that is
+        // not seen says so here rather than by silence in the game.
+        let (line, ink) = controller_line(&self.controllers);
+        let line = c.ellipsize_right(&line, panel.w - 20);
+        c.text(panel.x + 10, y + 4 + notes.len() as i32 * 12, &line, ink);
     }
 
     fn recent_panel(&self, c: &mut Canvas, panel: Rect, hits: &mut Vec<(Item, Rect)>) {
@@ -6347,6 +6369,16 @@ fn bound_message(before: &Mapping, after: &Mapping, button: &str, key: &str) -> 
     }
 }
 
+/// The Controls page's last line: the controller connected (the first of
+/// several, with how many more), or how to get one seen.
+fn controller_line(names: &[String]) -> (String, Role) {
+    match names {
+        [] => ("No controller: plug one in at any time.".into(), DIM),
+        [one] => (format!("Controller: {one}"), GOOD),
+        [first, rest @ ..] => (format!("Controllers: {first} +{}", rest.len()), GOOD),
+    }
+}
+
 fn controls_note_lines(c: &Canvas, panel: Rect) -> Vec<String> {
     CONTROLS_NOTES
         .iter()
@@ -6362,7 +6394,7 @@ fn controls_notes_bottom(c: &Canvas, panel: Rect) -> i32 {
         + LIST_INSET
         + CONTROLS_ROWS * ROW_PITCH
         + 4
-        + controls_note_lines(c, panel).len() as i32 * 12
+        + (controls_note_lines(c, panel).len() as i32 + 1) * 12
 }
 
 /// Where the header's right side puts its two lines: the version, and
