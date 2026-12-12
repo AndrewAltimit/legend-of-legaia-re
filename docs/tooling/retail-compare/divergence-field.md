@@ -87,14 +87,14 @@ The bit therefore records the mask the system loop last read - a latch of
 where the player last landed, not of the tile underfoot
 ([field-locomotion](../../subsystems/field-locomotion.md#the-region-type-mask-is-a-latch)) -
 and the system SM `FUN_801DA51C` runs no pass while a
-record holds the player ([script-vm](../../subsystems/script-vm.md#engagement-and-the-system-script)).
+record holds the player ([script-vm](../../subsystems/script-vm/engagement.md)).
 
 `cort_evolved_approach_cutscene` holds `0x19F` while `jouind P2[4]` has Vahn
 on region type 3, where the body would select `0x19E`: retail chose `0x19F` at
 the arrival tile and has sat out every pass since. The engine's seed enters,
 hydrates and seats before its first tick, and the entry script's install
 slice runs at the head of that tick
-([script-vm](../../subsystems/script-vm.md#engagement-and-the-system-script)) -
+([script-vm](../../subsystems/script-vm/engagement.md)) -
 after the seat - so the band is cleared and re-selected at the seat. Retail
 runs the install slice in the load frame (`FUN_8003AB2C`, to the first
 executed `0x21`), over the arrival seat. Running it inside the engine's scene
@@ -262,7 +262,7 @@ reads `LEGAIA_BATTLE_SETTLE_PARK`). `battle_melee_hit_spark` and both
 The fight's entry writes flags of its own. The field entity SM's entry tail
 (`FUN_801DA51C`, `0x801DA6C4..0x801DA6EC`) raises system flags `0` and `3`
 while flag `0x13` is up and lowers the victory latch `0x35`
-([script-vm](../../subsystems/script-vm.md#the-entity-sms-battle-entry-flags)). Flag `3` is what
+([script-vm](../../subsystems/script-vm/flag-writers.md#the-entity-sms-battle-entry-flags)). Flag `3` is what
 a scene entry reads on the return: `cave01`'s install slice spawns Terra's
 after-battle record on it (`70 03` at `P1[0]` `+0x77`), and that record clears
 it. A capture of the fight holds it for *this* fight, so it is an entry latch

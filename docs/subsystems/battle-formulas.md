@@ -1847,7 +1847,7 @@ A lone enemy is credited `h - (h >> 1)` with `h = gold >> 1`.
 `+0x48` = 119 at 10% is Healing Leaf in `legaia-gamedata`. EXP does **not**
 commit through `FUN_80026018`: that is the mode-24 minigame exit, and its
 `_DAT_800845A4 += _DAT_80084440` is the casino-coin bank
-([script-vm.md](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+([script-vm.md](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
 
 **Provenance.** `8004e568.txt`. **Port.** `victory_gold_per_monster` /
 `victory_gold_finalize` / `victory_exp_per_member`, called by

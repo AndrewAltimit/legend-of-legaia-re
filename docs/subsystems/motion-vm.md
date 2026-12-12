@@ -1065,7 +1065,7 @@ the scene MAN loader's second inlined retire sweep (`FUN_8003AEB0` at
 `legaia_engine_motion_vm::ambient_motion::zone_ramp_tick`.
 
 Its **spawner** is `FUN_8003C6A4`, i.e. field-VM op `0x43` sub-3..6
-([`script-vm.md`](script-vm.md#0x43-sub-36---the-camera-register-zone-ramp)):
+([`script-vm/opcodes-actor-ctrl.md`](script-vm/opcodes-actor-ctrl.md#0x43-sub-36---the-camera-register-zone-ramp)):
 the descriptor at `&DAT_80074304` carries this VA in its `+8` word, and the
 op fills in exactly the `+0x80..+0xCA` fields read above. So the
 "destination pointer" is never arbitrary - it is one of four named field
@@ -1568,7 +1568,7 @@ Disc-wide the op-7/op-8 surface is overworld walking-band choreography
 `0x23F`. The spine gate flags appear in **no** motion stream - their writers
 are field-VM script bytes in the streaming variant MAN carriers
 (`0x142`/`0x482`/`0x1BE`; see
-[`script-vm.md`](script-vm.md#a-second-script-byte-carrier-the-streaming-variant-man))
+[`script-vm/flag-bank.md`](script-vm/flag-bank.md#a-second-script-byte-carrier-the-streaming-variant-man))
 or, for the town01 opening one-shot `549`, a direct code path (see
 [`world-map.md`](world-map.md), "Gate-flag setters beyond a scene's bundle MAN").
 Disc-gated anchor test: `crates/engine-scene/tests/motion_flag_census_disc.rs`.

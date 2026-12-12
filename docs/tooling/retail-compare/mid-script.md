@@ -382,7 +382,7 @@ channels scored; it is handed only when the headless run met the gate.
 The scene system script's context (tick `FUN_801DA51C`) is on the same actor
 lists, and its PC `+0x9E` is where the entry script's last pass parked. The
 system SM runs no pass while a record holds the player
-([script-vm](../../subsystems/script-vm.md#engagement-and-the-system-script)),
+([script-vm](../../subsystems/script-vm/engagement.md)),
 so in a capture inside a cutscene that PC is the pass the record interrupted.
 The opening's records interrupt the first one: `town01`'s system context sits
 on `+0x9F` through `rim_elm_zoom_intro`, `vahn_walks_out` and
@@ -412,7 +412,7 @@ shapes it has shown are worth knowing:
 - **Talk bodies a cutscene never engages.** A placement's own script runs
   only while `+0x10 & 0x100` is up, and only a touch raises it; a poke, a
   walk or a placement from a cutscene record leaves it down
-  ([`script-vm.md`](../../subsystems/script-vm.md#engagement-and-the-system-script)).
+  ([`script-vm/engagement.md`](../../subsystems/script-vm/engagement.md)).
   An engine that stepped every placement a record addressed ran their talk
   bodies: `dolk2_market_noa`'s Noa (`P1[2]`) set `0x2FE`, and the `town01`
   opening states picked up `0x20A` / `0x23D` from `P1[10]` / `P1[11]`.

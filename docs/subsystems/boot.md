@@ -236,7 +236,7 @@ Content anchors confirm it: param 2 → 0897 field, 3 → 0898 battle and 4 → 
 menu (both RAM-byte-verified), `0x4A` → 0969 STR-path table, `0x4B` → 0970
 cutscene/STR, `0x4C` → 0971 debug menu, `0x54` → 0979 (literal `"efect init"`
 strings), and the seven mode-24 minigame slots whose init VAs land on prologues
-([script-vm.md § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+([script-vm.md § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
 
 **The loader census is exhaustive for static SCUS**: a full-image scan for both
 loaders' `jal` sites, with the `a0` setup decoded, finds 16 call sites.
@@ -297,7 +297,7 @@ Per-row detail:
   `0x80084548` → `0x8007BAE8` (and `_DAT_80084540` → `0x8007BAC4`), streams the
   minigame overlay into slot A over the field overlay, then calls its init
   entry; `FUN_80026018` restores both on exit and re-enters mode 2. Sub-id
-  table: [script-vm.md § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp).
+  table: [script-vm.md § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp).
   Capture-confirmed (Baka Fighter, sub-id `0x8007BA34 = 4` → PROT 0976). Mode 24
   does **not** load PROT 0896: its bytes appear nowhere in RAM across the entry
   window nor in any parked library state.

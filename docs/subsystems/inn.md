@@ -201,7 +201,7 @@ the last dream seen (`0x35C` in `retock`, `0x35D` in `doman`). Each arm skips
 the dream when `0x3EF`, `0x57F` or its own next-dream flag is set, walks a
 `0x35B..0x35D` ladder, and ends on an op `0x4E` with sub-op `4`, which
 compares `Rand() & 0xFF` against a threshold
-([INVENTORY_CMP](script-vm.md#0x4e-inventory_cmp)). Below it, the arm sets
+([INVENTORY_CMP](script-vm/opcodes-spawn-state.md#0x4e-inventory_cmp)). Below it, the arm sets
 its marker (`0x588` in `retock`, `0x58C` in `doman`) and changes the scene to
 `DREAM`; otherwise the stay ends on the morning fade.
 

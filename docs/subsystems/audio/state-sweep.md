@@ -184,7 +184,7 @@ programs, and nothing sounds. The seed stands the pair on the one the state hold
 retail's do.
 
 Retail holds a cutscene's new track from the sub-op 9 select to the commit
-([`script-vm.md`](../script-vm.md#sub-op-9-selects-its-commit-starts-the-track)); the two
+([`script-vm/opcodes-effects-music.md`](../script-vm/opcodes-effects-music.md#sub-op-9-selects-its-commit-starts-the-track)); the two
 `chapter2_garmel` states catch retail inside that window. The swap walk ([the swap takes a settle and a
 read](bgm-swap.md#the-swap-takes-a-settle-and-a-read)) settles `kor5_post_436_organic`, captured between
 a commit and the install (flags `0x19`, no field-BGM source open, requested `1009` against loaded

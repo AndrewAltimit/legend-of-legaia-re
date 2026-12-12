@@ -1049,7 +1049,7 @@ An exec-breakpoint on the record dispatcher `FUN_8003BDE0` across the whole open
   call site ra `0x801DF098`) hands it to `FUN_8003BDE0` with the gate forced to 1. The operand
   is a **global** record index, re-based into partition 2 by subtracting the partition-0/1
   record counts (`- N0 - N1`). See
-  [`script-vm.md`](script-vm.md#0x44-0x4f-record-spawn--camera--render--state--move-block).
+  [`script-vm/opcodes-spawn-state.md`](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block).
   Engine: `legaia_engine_vm` decodes it as `SpawnRecord` and the host installs the record
   ([`FieldActorSpawnHost::spawn_scene_record`](../../crates/engine-vm/src/field/host/actor_spawn.rs) →
   [`World::install_spawned_record`](../../crates/engine-core/src/world/narration.rs)).
@@ -2193,7 +2193,7 @@ unit-tested reference; no render path uses it.
   (live probe: zero exec hits). It is a **floor-height-ladder retire sweep**: `LAB_801DA930`
   handles descriptor `0x801F27EC`, whose tick animates one rung of the scene elevation LUT at
   `0x1F80035C`, and `FUN_8003CF40` only sets `node[+0x10] |= 8` on a live actor with that
-  handler ([`script-vm.md`](script-vm.md#the-two-actor-list-leaves-the-vm-keys-on-0x0c)). The PC
+  handler ([`script-vm/flag-actor-lists.md`](script-vm/flag-actor-lists.md#the-two-actor-list-leaves-the-vm-keys-on-0x0c)). The PC
   advances two bytes whatever the sweep finds - see
   [the arm](script-vm-menuctrl.md#4c-86--4c-87-are-the-reflection-controllers-install-and-teardown).
 
@@ -2608,7 +2608,7 @@ spawned alongside a cutscene timeline in
   (`World::pre_run_field_channel_prologues`, one `FUN_80039B7C` slice: ops until a yield, a
   park, or a `0x21` NOP). After that it stays parked, because retail steps a placement context
   only while a touch holds its `+0x10 & 0x100` up and a poke does not raise it (see
-  [`script-vm.md`](script-vm.md#engagement-and-the-system-script)).
+  [`script-vm/engagement.md`](script-vm/engagement.md)).
 - The timeline's cross-context pokes run against the resolved channel context (the acquirer
   clears the target's halt bit - the poke from the owner is the resume signal). Scripted moves
   write through to `World::npcs.positions`, so the field render and interact probes follow.
@@ -2789,7 +2789,7 @@ Two script ops change colour over time in a cutscene, and they are easy to confu
 **Op `0x4C 0x12`** (7 bytes) sets the tint, optionally ramped over `LE_u16(ramp)` frames by the
 slot-job spawner `FUN_8003C5F0`. Every field scene's `P1[0]` entry script carries the arrival
 arm of the `0x52F`/`0x530`/`0x531` handshake (see
-[`script-vm.md`](script-vm.md#the-0x5270x531-scene-transition-scratch-band)) -
+[`script-vm/flag-actor-lists.md`](script-vm/flag-actor-lists.md#the-0x5270x531-scene-transition-scratch-band)) -
 `4C 12 00 00 00 00 00` (instant) then `4C 12 80 80 80 44 00` (ramp to neutral over 68 frames) -
 and the departure arm ramps it to `0` over 46.
 

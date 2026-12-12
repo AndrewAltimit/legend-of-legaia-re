@@ -33,7 +33,7 @@ The field VM (`FUN_801DE840`), actor VM, move VM, world-map controller (`FUN_801
 
 ## Entry from the field
 
-The cabinet is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 104` (`sub_id 4`), which sets game mode `0x18` and loads PROT 0976. The mechanism, its `sub_id` -> overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId`.
+The cabinet is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 104` (`sub_id 4`), which sets game mode `0x18` and loads PROT 0976. The mechanism, its `sub_id` -> overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId`.
 
 A disc-wide walk of every scene MAN finds four sites: the three interchangeable cabinet placements in the Sol casino (`koin1` P1[51], P1[52], P1[53]) and one in `map03` P2[20]. The last is **dev residue** - a bare record with nothing but the warp, in a partition-2 slot no reachable script spawns. Census test: `crates/engine-scene/tests/minigame_entry_census_disc.rs`.
 
@@ -1235,7 +1235,7 @@ The statically extracted Baka Fighter overlay stops at `0x801DC818` and cannot h
   `overlay_0897_801f0adc.txt` carries the whole discontiguous 264-instruction body.
 - `field_subsystem_enter.rs` diagnoses the same artifact at `FUN_801F1278`.
 
-`FUN_801F159C` is the family's dispatcher: the resume / close half of the field VM's op-`0x49` submode, whose enter half is `FUN_801F1278` ([`script-vm.md`](script-vm.md#the-op-0x49-party-cursor-submode-fun_801f1278--fun_801f159c)). The family is ported as `engine-field::submode_hub_actors`, hosted by `engine-core::field_submode_screen`.
+`FUN_801F159C` is the family's dispatcher: the resume / close half of the field VM's op-`0x49` submode, whose enter half is `FUN_801F1278` ([`script-vm/overlay-0897.md`](script-vm/overlay-0897.md#the-op-0x49-party-cursor-submode-fun_801f1278--fun_801f159c)). The family is ported as `engine-field::submode_hub_actors`, hosted by `engine-core::field_submode_screen`.
 
 <a id="the-two-tables"></a>
 **Handler table.** `PTR_FUN_801F33B4` is the 52-slot table the dispatcher indexes by the actor's `+0x50` word:
@@ -1246,7 +1246,7 @@ The statically extracted Baka Fighter overlay stops at `0x801DC818` and cannot h
 | `0x13` | `FUN_801F1D90` | deactivate with a chosen re-arm state |
 | `0x1A` | `FUN_801F20B0` | draw tick - the hand-back re-arm target |
 | `0x25` | `FUN_801F0ADC` | casino coin counter |
-| `0x27` | `FUN_801F1138` | Genesis Tree notice ([`script-vm.md`](script-vm.md#sub-op-8-the-genesis-tree-notice)) |
+| `0x27` | `FUN_801F1138` | Genesis Tree notice ([`script-vm/overlay-0897.md`](script-vm/overlay-0897.md#sub-op-8-the-genesis-tree-notice)) |
 | `0x28` | `FUN_801F1FDC` | prompt |
 | `0x32` | `FUN_801F1E48` | Incense wear-off notice ([`script-vm.md`](script-vm.md)) |
 
@@ -1291,7 +1291,7 @@ Port `engine-field::submode_hub_actors::coin_exchange`, whose `HubAction::BuyCoi
 
 | Address | Role |
 |---|---|
-| `FUN_801F1138` | the [Genesis Tree notice](script-vm.md#sub-op-8-the-genesis-tree-notice)'s tick (2-state): counts its Ra-Seru rows from `_DAT_8007B450`, sizes the panel, waits a face button, then plays confirm cue `0x20` and re-arms |
+| `FUN_801F1138` | the [Genesis Tree notice](script-vm/overlay-0897.md#sub-op-8-the-genesis-tree-notice)'s tick (2-state): counts its Ra-Seru rows from `_DAT_8007B450`, sizes the panel, waits a face button, then plays confirm cue `0x20` and re-arms |
 | `FUN_801F16C0` | stacked per-entry label list over the `DAT_80084594` entries; publishes each code to `DAT_8007B469` first, draws only codes below `3`, restores `y` |
 | `FUN_801F17D8` | header string + a row of per-row sprite cells keyed by the grid actor's `+0x54` bytes (`_DAT_8007BB88` rows) |
 | `FUN_801F1890` | three-line panel draw + a cursor sprite positioned by `_DAT_8007BB98` |

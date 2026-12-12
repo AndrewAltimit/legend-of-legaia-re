@@ -201,4 +201,4 @@ the first shape on the field XA queue both hosts drain in their field SFX
 routing (`World::push_field_xa_cue`, `engine-core::world::field_xa`), which
 the scripted-scene programs' voice state also feeds. The seek reads nothing
 in the engine, but its starter's stepping still holds the script
-([script-vm](../script-vm.md#the-seek-ahead-holds-the-script)).
+([script-vm](../script-vm/opcodes-effects-music.md#the-seek-ahead-holds-the-script)).

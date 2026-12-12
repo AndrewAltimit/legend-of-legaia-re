@@ -2549,7 +2549,7 @@ skips the picker's story baseline, which would otherwise clear system flags
 | scene-hidden lead | `World::actor_hidden_by_scene` |
 | walk ground | `field_ground::render_positions` / `render_indices` / `crop_indices` |
 | visible-tile crop | `field_view_window::field_view_cells`, `framing_is_retail`, `terrain_draw_visible` |
-| script arcs (op `0x43`), attached lights (op `0x34` sub-1) | `World::script_actors`; lights through `light_pool_prims` ([`script-vm.md`](../subsystems/script-vm.md#0x34-sub-1-is-an-attached-light)) |
+| script arcs (op `0x43`), attached lights (op `0x34` sub-1) | `World::script_actors`; lights through `light_pool_prims` ([`script-vm/opcodes-effects-music.md`](../subsystems/script-vm/opcodes-effects-music.md#0x34-sub-1-is-an-attached-light)) |
 | CLUT-walk shimmer | `engine-scene::clut_walk_anim` (`ClutWalkAnim::install`); parser `legaia_scene_formats::clut_walk` |
 | resident texture pool under the scene build | `scene::underlay_field_texture_pool`: the effect textures and the field-character atlas, under the scene's own TIMs |
 | occlusion fade | `field_occlusion::host_fade_arming`, `FadeFrame` (ramp + mesh set), `player_body_centre` |

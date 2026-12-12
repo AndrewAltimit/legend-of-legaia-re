@@ -126,7 +126,7 @@ manufactures a second file asserting the same non-existent entry.
 ## Group 1 - re-keys into the field/event VM `FUN_801DE840`
 
 These printed VAs are Ghidra's promotion of the field VM's intra-function jump
-labels ([`script-vm.md`](../subsystems/script-vm.md#intra-function-label-catalogue))
+labels ([`script-vm/quirks-tooling.md`](../subsystems/script-vm/quirks-tooling.md#intra-function-label-catalogue))
 seen through a mis-based print. Neither the printed VA nor the resolved VA is an
 entry; the enclosing routine is the 43-opcode field/event VM, whose real entry is
 `0x801DE840` in PROT 0897.

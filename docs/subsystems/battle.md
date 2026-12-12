@@ -351,7 +351,7 @@ The six stat names match the game's own labels and are cross-checked against eac
 - EXP: summed `* 3/4`, split evenly among living members.
 - Drop: per dead enemy, `rand() % 100 < chance` grants the item (id added to the win banner at `ctx[+0xA9]` and to the bag through `FUN_800421D4`).
 
-Formula detail is in [`battle-formulas.md`](battle-formulas.md#victory-spoils-rewards). `FUN_80026018` is not part of this path: it is the mode-24 minigame exit handler and its `_DAT_800845A4 += _DAT_80084440` commit is the casino-coin bank ([`script-vm.md`](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+Formula detail is in [`battle-formulas.md`](battle-formulas.md#victory-spoils-rewards). `FUN_80026018` is not part of this path: it is the mode-24 minigame exit handler and its `_DAT_800845A4 += _DAT_80084440` commit is the casino-coin bank ([`script-vm/opcodes-yield-state.md`](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
 
 ### Battle-load stat boost
 

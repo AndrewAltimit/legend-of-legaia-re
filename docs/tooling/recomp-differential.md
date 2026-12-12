@@ -348,7 +348,7 @@ The minigames (fishing, casino slots, Baka Fighter, Muscle Dome, the Noa
 dance) are entered in retail by the field VM's op `0x3E` door-warp, whose
 warp arm performs no call and names no scene - it only writes SCUS globals
 and lets the mode dispatcher pick up mode `0x18`
-([`script-vm.md` § 0x3E WARP](../subsystems/script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+([`script-vm.md` § 0x3E WARP](../subsystems/script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
 `scripts/recomp/minigame_warp.py` replays exactly those writes over the
 debug server's `write_ram` from any live **field-mode** state, so a
 minigame no savestate covers is seconds away from any field slot - no

@@ -728,7 +728,7 @@ shapes match: `FUN_<addr>`, `func_0x<addr>`, `jal 0x<addr>` and
 a jump label contributes nothing from the instruction stream and everything
 from the decompiled C, where Ghidra renders the same label as `func_0x<addr>()`.
 The rows this produces are therefore the [label-call
-artifact](../subsystems/script-vm.md#intra-function-label-catalogue) seen through
+artifact](../subsystems/script-vm/quirks-tooling.md#intra-function-label-catalogue) seen through
 the citation counter, and each resolves the same way: find the enclosing body,
 confirm the in-body branches that reach the VA, and record it as `INTERIOR`.
 
@@ -737,7 +737,7 @@ out of its C:
 
 | Cited VA | Cited from | What it is |
 |---|---|---|
-| `0x801E28C4` | field/event VM `FUN_801DE840` | Its [wait join](../subsystems/script-vm.md#the-wait-join-at-0x801e28c4) - four instructions, one `j` predecessor at `0x801E1B04`, both arms landing in the routine's own epilogue. |
+| `0x801E28C4` | field/event VM `FUN_801DE840` | Its [wait join](../subsystems/script-vm/quirks-tooling.md#the-wait-join-at-0x801e28c4) - four instructions, one `j` predecessor at `0x801E1B04`, both arms landing in the routine's own epilogue. |
 | `0x801EFEA0` | tile-board walk SM `FUN_801EF2B0` | Its [render tail](../subsystems/tile-board.md#the-render-tail-0x801efea0), reached from nineteen in-body sites and running to that routine's epilogue at `0x801F03E8`. |
 | `0x801ED2D4` | world-map picker `FUN_801ECD0C` | A shared epilogue: one store to `ctx[+0x54]`, then the register restores and `addiu sp,sp,0x40` unwinding a frame it never built. Ghidra minted an entry here and cut the parent's body at the jump, so `getFunctionContaining` answers with the fragment. |
 | `0x801DAB7C` | initiative seeder `FUN_801DA780` | Its exit tail, reached from `0x801DAB00` / `0x801DAB34`. The citing dump prints the same routine at `0x801FF930` - a mis-based window - so the citation names a VA in the **battle-action** image, not in the image the dump was printed under. |

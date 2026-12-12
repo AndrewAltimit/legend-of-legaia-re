@@ -29,7 +29,7 @@ Provenance is `ghidra/scripts/funcs/overlay_dance_<addr>.txt` unless a section s
 
 ## Entry from the field
 
-The contest is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 106` (`sub_id 6`), which sets game mode `0x18` and loads PROT 0980. The mechanism, its `sub_id` → overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId` (`crates/engine-field`).
+The contest is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 106` (`sub_id 6`), which sets game mode `0x18` and loads PROT 0980. The mechanism, its `sub_id` → overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId` (`crates/engine-field`).
 
 The `sub_id` → PROT arithmetic is the one place retail's loader steps: `prot_index = sub_id + (2 if sub_id >= 6) + 0x4D + 0x37F`, so `sub_id 6` resolves to 0980 rather than 0978.
 
@@ -435,7 +435,7 @@ Per cell, both passes:
 The init runs both walks back to back, and only the first one spawns anything on the retail path:
 
 1. `FUN_801d2a10(0x28, 0x50, 0x14, 0x1e)` (`0x801CF1AC..0x801CF1BC`) walks the rect `x 40..60`, `z 80..110` and spawns a cell only when its anchor tile resolves a kind-1 record (`beq s2,zero` at `0x801D2BFC`), into `_DAT_8007C354`.
-2. The region box is latched at tile `(0x30, 0x66)` (`jal 0x800180EC` at `0x801CF1C4`) and `FUN_801d3a2c` runs. Its first two tests skip the whole pass when the dev word `_DAT_8007B868` has bit `2` or the field-entry word `_DAT_8007B8B8` is non-zero (`0x801D3A64..0x801D3A7C`). Leaving the field for mode `0x18` (the [door warp](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)) runs the mode-change field snapshot in `FUN_80016230`, which sets that word to `1` (`ghidra/scripts/funcs/80016230.txt`, the `0x18` compare at `0x800163D4`), so the pass spawns nothing.
+2. The region box is latched at tile `(0x30, 0x66)` (`jal 0x800180EC` at `0x801CF1C4`) and `FUN_801d3a2c` runs. Its first two tests skip the whole pass when the dev word `_DAT_8007B868` has bit `2` or the field-entry word `_DAT_8007B8B8` is non-zero (`0x801D3A64..0x801D3A7C`). Leaving the field for mode `0x18` (the [door warp](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)) runs the mode-change field snapshot in `FUN_80016230`, which sets that word to `1` (`ghidra/scripts/funcs/80016230.txt`, the `0x18` compare at `0x800163D4`), so the pass spawns nothing.
 
 The retail dance states (`minigame_dance_retail_ready`, `_dancing`, `_judged`) hold `_DAT_8007B8B8 = 1`, an empty `_DAT_8007C36C` list and 35 nodes on `_DAT_8007C354`, which is exactly the 35 triggered cells of the rect. The other 28 placed records of `other7` - the five whose anchor lacks `0x400`, and the bound ones north of the hall (rows `30..40`) and east of it (columns `85..93`) - stand nowhere in the dance. Port: `legaia_engine_minigame_scenes::venue_floor` (`marker_walk_cells`, `dance_floor_pass_runs`), which the venue's draw list keeps to; the marker pool walks the same rect.
 

@@ -1322,7 +1322,7 @@ op-`0x49` sub-op to a handler slot**, so `slot_for_op49_sub_op` answered
 "close tick" for all eleven non-dedicated sub-ops and every screen a script
 asked for closed itself on its first frame. The mapping is retail's own
 14-byte table at `0x801F33A4`
-([`script-vm.md`](../subsystems/script-vm.md#which-screen-a-sub-op-opens-the-table-at-0x801f33a4)),
+([`script-vm/overlay-0897.md`](../subsystems/script-vm/overlay-0897.md#which-screen-a-sub-op-opens-the-table-at-0x801f33a4)),
 now ported; `crates/engine-core/tests/submode_screen_ladder.rs` drives four of the
 screens from a field-VM instruction, by pad, through `World::tick`.
 

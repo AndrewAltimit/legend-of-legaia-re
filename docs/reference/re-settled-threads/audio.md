@@ -135,7 +135,7 @@ Sub-op `0xA` (arm `0x801E0264`, field overlay 0897) is the **commit** half of th
 
 Port: `SceneHost::route_bgm_events` routes sub-op 10 to `BgmDirector::unhalt_pause` (release the source only while the pause latch is set, then clear the latch unconditionally), overridden by `AudioDirector`, the one director both play hosts run; its starts also clear the pause gate, as retail's sub-op 1 arm does. Test: `crates/engine-scene-host/tests/bgm_midscene_change_disc.rs` (town01's cutscene records carry the op).
 
-Owning pages: [`audio/bgm-swap.md`](../../subsystems/audio/bgm-swap.md#the-track-swap-handshake-fun_800243f0--op-0x35-sub-op-0xa) (protocol + flag-word bit map), [`script-vm.md`](../../subsystems/script-vm.md#sub-op-0xa-is-the-swap-commit) (the arm). See `ghidra/scripts/funcs/800243f0.txt`, `800266e0.txt`, `80026520.txt`, `8001dcf8.txt`.
+Owning pages: [`audio/bgm-swap.md`](../../subsystems/audio/bgm-swap.md#the-track-swap-handshake-fun_800243f0--op-0x35-sub-op-0xa) (protocol + flag-word bit map), [`script-vm/opcodes-effects-music.md`](../../subsystems/script-vm/opcodes-effects-music.md#sub-op-0xa-is-the-swap-commit) (the arm). See `ghidra/scripts/funcs/800243f0.txt`, `800266e0.txt`, `80026520.txt`, `8001dcf8.txt`.
 
 ### Hyper Arts fanfare selector
 

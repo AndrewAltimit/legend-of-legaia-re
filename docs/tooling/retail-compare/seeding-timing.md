@@ -515,7 +515,7 @@ clock: seated over it, four states whose tween had just landed fell
 (`minigame_dance_pcsx` `.830` to `.786`).
 
 So are the attached lights' keyframe records. An op `34 1x` light
-(`FUN_801E4470`, [script-vm](../../subsystems/script-vm.md#0x34-sub-1-is-an-attached-light))
+(`FUN_801E4470`, [script-vm](../../subsystems/script-vm/opcodes-effects-music.md#0x34-sub-1-is-an-attached-light))
 steps its keyframe script by the frame step once a drawn frame, so its
 phase is the wall time since the op `34 1x` / `34 2x` that (re)started it,
 and the replay pages its dialogue quicker than the player retail

@@ -513,7 +513,7 @@ Each sub-step the controller also runs the touch / interact dispatch (`0x801d07c
 
 A bit-`1` hit posts the touch event to the player's `+0x98` partner - the **last** actor in list order whose box the point is in, not the actor that produced the bit: every box hit runs `sw t3,0x98(t6)` (`0x801CFB40`), the walk has no early exit, and the caller tests only bit 1 (`0x801D085C..0x801D0860`) before `lw a0,0x98(s2)` / `jal 0x801d5b5c` (`0x801D0868..0x801D086C`). Scene init appends partition-1 actors before placed props (`0x8003B8D4`, then `0x8003B908`; tail append `FUN_80020454`), so a point inside an NPC's box and a static prop's box counts as a talk and is delivered to the prop ([the Juggernaut Room door](../reference/glitches/field-sequence-breaks.md#juggernauts-room-door)).
 
-The post turns the player toward the partner when it is a plain moving-class actor (`flags & 0x20010 == 0x20000`; `func_0x80019b28` arctan-LUT angle into player `+0x26`), and raises the field-control interact flag `_DAT_801c6ea4+0x60 = 1`. This probe is the whole talk trigger - no field-VM opcode opens a conversation (op `0x3E` with `op0 < 100` is the scripted-battle install; see [`script-vm.md`](script-vm.md#0x3e-scripted-battle-op0--100)).
+The post turns the player toward the partner when it is a plain moving-class actor (`flags & 0x20010 == 0x20000`; `func_0x80019b28` arctan-LUT angle into player `+0x26`), and raises the field-control interact flag `_DAT_801c6ea4+0x60 = 1`. This probe is the whole talk trigger - no field-VM opcode opens a conversation (op `0x3E` with `op0 < 100` is the scripted-battle install; see [`script-vm/opcodes-yield-state.md`](script-vm/opcodes-yield-state.md#0x3e-scripted-battle-op0--100)).
 
 The probe compares the player's position against each actor's `+0x14` / `+0x18` directly, so **the runtime actor frame is the MAN placement frame**. `FUN_8003A1E4` spawns each partition-1 placement at `world = tile*128 + 0x40` (the placement's [`world_x`](../formats/encounter.md)) and `FUN_80024C88` writes it straight into `actor[+0x14/+0x16/+0x18]` with no anchor subtraction. A patrolling NPC reads at a different tile than its placement, but the frame is identical.
 
@@ -581,7 +581,7 @@ A move made **from another context** carries the box too. `FUN_801CFC40` centres
 
 Disc-gated `engine-scene-host/tests/field_prop_anim_disc.rs`: a closed door blocks at the retail standoff, opens on the blocked step's touch and stops blocking via its `31 00`; the cupboard blocks silently, opens only on interact, grants once under its `70 xx` guard, and swings shut when the box is dismissed.
 
-**Walk-touch events.** `man_field_scripts::placement_walk_touch_event` classifies each non-parked placement's script: a genuine `0x3E` door-warp (`Warp`, gated by `is_genuine_warp` to `op0` in `100..=106`, the mode-24 minigame sub-ids - see [`script-vm.md`](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)), or a cross-context `0x23` into the player channel `0xF8` (`PlayerMoveTo` - the cave-guard throw-back / intra-scene teleport).
+**Walk-touch events.** `man_field_scripts::placement_walk_touch_event` classifies each non-parked placement's script: a genuine `0x3E` door-warp (`Warp`, gated by `is_genuine_warp` to `op0` in `100..=106`, the mode-24 minigame sub-ids - see [`script-vm/opcodes-yield-state.md`](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)), or a cross-context `0x23` into the player channel `0xF8` (`PlayerMoveTo` - the cave-guard throw-back / intra-scene teleport).
 
 `World::check_field_walk_touch` tests contact with the **same forward probe points that block movement** (plus a stand-inside fallback) against the placement's +-80 box and posts once per contact through `trigger_field_interact`, so a solid doorway object fires while the player stands pressed against it.
 
@@ -589,7 +589,7 @@ A `.MAP` object bind applies no decoded effect at all: every one is a bank entry
 
 Disc-gated: `engine-core/tests/field_walk_touch_disc.rs` (koin1 cabinets, cave01 guard throw-backs) and `engine-shell/tests/casino_floor_softlock.rs`, which walks the player into every koin1 cabinet and NPC from four sides and asserts the scene mode never leaves the field. (koin1 seats its NPCs inside neighbouring cabinets' +-`0x50` boxes, so the two inputs overlap; leaving a minigame is an engine affordance, [`engine.md`](engine.md#fidelity-and-enhancements).)
 
-**Door placements are probe-able.** Retail runs the touched placement's record through the dialog SM whatever it contains ([`script-vm.md`](script-vm.md#the-interaction-cursor-one-record-two-consecutive-scripts)), so `install_field_carriers_from_man` seeds a `World::npcs.dialog_prologue` entry for every genuine `0x3E` placement as well as every talk NPC, and `field_interact_probe_slot` admits those slots off their walk-touch anchors. Disc-gated: `engine-core/tests/placement_interact_disc.rs`.
+**Door placements are probe-able.** Retail runs the touched placement's record through the dialog SM whatever it contains ([`script-vm/dialogue.md`](script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts)), so `install_field_carriers_from_man` seeds a `World::npcs.dialog_prologue` entry for every genuine `0x3E` placement as well as every talk NPC, and `field_interact_probe_slot` admits those slots off their walk-touch anchors. Disc-gated: `engine-core/tests/placement_interact_disc.rs`.
 
 **A talk proxy answers for the actor it touches.** An undrawn placement can stand in for a speaker the probe cannot reach: its interaction raises the other actor's touched mark (`B1 <id> 08`), and the context runner `FUN_80039B7C` then steps that actor's record. The port reads such placements at scene entry (`placement_talk_proxy_target`). `concnow` P1[26] is the gate guards' proxy. Disc-gated: `engine-scene-host/tests/talk_proxy_disc.rs`.
 
@@ -911,7 +911,7 @@ A sweep that reads the whole byte as a wall mask calls every raised tile a wall.
 
 **Story-conditional wall deltas.** Field-VM op `0x4C` (MENU_CTRL) outer nibble 7 (`[4C, 0x7s, b1, b2, b3, b4 (, mask)]`) paints the high-nibble wall bits over a tile rectangle: `col` in `[b1, b3+1)`, `row` in `[b2+1, b4+2)` - the row range carries a `+1` bias the column range does not.
 
-Sub-op `s` = `0` clear-walkable / `1` block-all (6-byte ops) / `2` clear-mask / `3` set-mask (7-byte ops with a mask byte). The handler is at `0x801e1c64`, entry `[7]` of the `0x4C` outer-nibble jump table at `0x801CEE60` - an intra-function label inside `FUN_801de840`. Scripts gate these behind system-flag tests; see [`script-vm.md`](script-vm.md#0x4c-menu_ctrl---outer-nibble-dispatch).
+Sub-op `s` = `0` clear-walkable / `1` block-all (6-byte ops) / `2` clear-mask / `3` set-mask (7-byte ops with a mask byte). The handler is at `0x801e1c64`, entry `[7]` of the `0x4C` outer-nibble jump table at `0x801CEE60` - an intra-function label inside `FUN_801de840`. Scripts gate these behind system-flag tests; see [`script-vm/opcodes-spawn-state.md`](script-vm/opcodes-spawn-state.md#0x4c-menu_ctrl---outer-nibble-dispatch).
 
 ### Object-grid cell word
 
@@ -1306,7 +1306,7 @@ An unposed entry gets a one-frame stand-in clip that never draws. An unposed tou
 
 **NPC clips use the same cursor.** Each bound NPC clip has a cursor in `World::npcs.clip_cursors` (a `PropAnim`), stepped by `World::tick_npc_clips` once per field frame under the actor's own `+0x62` word (the spawned channel's `ctx.local_flags`), with the end latch written back; the world's `FieldClipPlayer` for the slot (`World::npc_clip_players`, which both hosts draw from) is posed from it (`World::sync_npc_clip`) and rotate the model to the live heading `World::npcs.headings`.
 
-The **treasure chest** is the common case: a partition-1 actor (`宝箱N`, player-bank model `0xF4`) whose spawn script binds the lid clip (`22 17`), then branches on its opened flag to `4C 35` (held shut) or `4C 36` (held open); its touch body unholds and clamps the clip and spins on `2D 08` before the item box opens. The talk ends on the `0x21` behind the grant (`39 <item>`, `50 <flag>`, `21`), and the next touch resumes there, on the jump to the "The treasure chest is empty!" loop ([the interaction cursor](script-vm.md#the-interaction-cursor-one-record-two-consecutive-scripts)). Pinned by `engine-scene-host/tests/field_chest_lid_disc.rs` and `field_pickup_once_disc.rs`.
+The **treasure chest** is the common case: a partition-1 actor (`宝箱N`, player-bank model `0xF4`) whose spawn script binds the lid clip (`22 17`), then branches on its opened flag to `4C 35` (held shut) or `4C 36` (held open); its touch body unholds and clamps the clip and spins on `2D 08` before the item box opens. The talk ends on the `0x21` behind the grant (`39 <item>`, `50 <flag>`, `21`), and the next touch resumes there, on the jump to the "The treasure chest is empty!" loop ([the interaction cursor](script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts)). Pinned by `engine-scene-host/tests/field_chest_lid_disc.rs` and `field_pickup_once_disc.rs`.
 
 ### Field-buffer load chain
 
@@ -1528,7 +1528,7 @@ The field / event VM (`FUN_801DE840`, [`script-vm.md`](script-vm.md)) reaches a 
 
 Addresses in this neighbourhood that are **not** handlers:
 
-- **`0x801CFF3C`** is interior to `FUN_801cfe4c` (`0x801CFE4C..0x801D01AC`). A dump that printed file offsets as VAs gave `FUN_801DE754` - the `43 0C` shutter-blackout spawner from template `0x801f2858` ([`script-vm.md`](script-vm.md#0x43-sub-23-6789cdef---actor--sound--face--position-cluster)), at file offset `0xFF3C` - that heading.
+- **`0x801CFF3C`** is interior to `FUN_801cfe4c` (`0x801CFE4C..0x801D01AC`). A dump that printed file offsets as VAs gave `FUN_801DE754` - the `43 0C` shutter-blackout spawner from template `0x801f2858` ([`script-vm/opcodes-actor-ctrl.md`](script-vm/opcodes-actor-ctrl.md#0x43-sub-23-6789cdef---actor--sound--face--position-cluster)), at file offset `0xFF3C` - that heading.
 - **`0x801dfb10`** and **`0x801E8B10`** are phantom prints of `FUN_801EE328` (the `+0xE818` re-key; file offset `+0x1FB10`). See [`phantom-print-index.md`](../tooling/phantom-print-index.md).
 - **`FUN_801d0094`** (jump table `0x801CECC0` indexed by `op - 0x21`) is the field-VM opcode dispatcher, on [`script-vm.md`](script-vm.md). The `DAT_801f35xx` number-display / wager handlers that share the overlay are a betting-minigame subsystem, not the [tile board](tile-board.md).
 

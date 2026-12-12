@@ -164,7 +164,7 @@ plays a cutscene silent and starts its score over the *next* scene. The opposite
 reading - the select *is* the start - is wrong too: bit 0 holds the track off
 until the record's own `0xA` commit, so starting at the select plays it over the
 outgoing score's fade. Full arm and the port's routing:
-[`script-vm.md`](../../subsystems/script-vm.md#sub-op-9-selects-its-commit-starts-the-track).
+[`script-vm/opcodes-effects-music.md`](../../subsystems/script-vm/opcodes-effects-music.md#sub-op-9-selects-its-commit-starts-the-track).
 
 ### The 256-slot SPU-address run that was really a CLUT
 

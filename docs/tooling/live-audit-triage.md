@@ -943,7 +943,7 @@ dispatch arm.
 
 The painters are the `+0x18` callback of a record in the `0x801F2B98`
 panel-window table
-([`script-vm.md`](../subsystems/script-vm.md#the-panel-window-records-and-the-descriptors-that-install-them));
+([`script-vm/overlay-0897.md`](../subsystems/script-vm/overlay-0897.md#the-panel-window-records-and-the-descriptors-that-install-them));
 basing the table four records later, at `0x801F2C0C`, numbers every record four
 low. Every dump at `0x801F90DC` is class `misbased`: the bytes are the menu
 overlay's shared item-info panel `FUN_801D0F1C` printed `0x281C0` high, which is

@@ -112,7 +112,7 @@ re-capturing. Same launch shape, same emulator constraints, same
   `0157_rikuroa`, the self-latching post-victory record `P2[50]`; the same
   carrier's `P1[10..12]` hold the op as developer flag-menu arms, not as
   the beat - carrier + census in
-  [script-vm.md](../subsystems/script-vm.md#a-second-script-byte-carrier-the-streaming-variant-man)).
+  [script-vm.md](../subsystems/script-vm/flag-bank.md#a-second-script-byte-carrier-the-streaming-variant-man)).
   Save-state bracket catalogued as `rikuroa_pre_caruban` / `rikuroa_post_caruban`.
 - **Story-flag provenance model (capture-proven).** Across every chapter-1
   scene traversed, story flags are written exclusively by the `0x5x`/`0x6x`

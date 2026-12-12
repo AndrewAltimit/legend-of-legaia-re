@@ -987,7 +987,7 @@ closes. The session's per-tick step retires it instead
 (`World::drop_press_frame_held_boxes`, from `MenuRuntime::step_field_session`
 on every tick but the opening one); without it the merchant's line stayed
 drawn over the whole shop. A `0x24` continuation's box is taken down by the
-op's installer ([script-vm.md](script-vm.md#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c)).
+op's installer ([script-vm.md](script-vm/overlay-0897.md#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c)).
 
 The Done edge is the pause-menu session's last phase, not the close.
 `FUN_801ED308` (handler `0x30`, the session that carries a shop or the prize

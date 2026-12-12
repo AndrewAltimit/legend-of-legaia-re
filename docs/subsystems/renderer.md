@@ -591,7 +591,7 @@ the battle world scale (base matrix `16384 * I`), so a triangle's measure is
 four times its body-space height.
 
 The field's `43 07` script op writes the row and ramps `+0x7A` from `0` to
-`0x1000` ([`script-vm.md`](script-vm.md#0x43-sub-7--8---the-spin-and-shrink-deformation)).
+`0x1000` ([`script-vm/opcodes-actor-ctrl.md`](script-vm/opcodes-actor-ctrl.md#0x43-sub-7--8---the-spin-and-shrink-deformation)).
 In battle the writers are the cast modules: six summons raise their own
 creature's `+0x1BA` (seat 7) to break it up or assemble it, and Zenoir and
 Jedo raise it on monsters

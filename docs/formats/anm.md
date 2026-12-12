@@ -94,7 +94,7 @@ The field-form bundles carry 69-72 records. Other scenes either hold a smaller b
 
 ### Which clip an NPC plays
 
-- The MAN placement header's `anim_id` byte = bundle record index + 1 (`0` = no clip), installed into the actor's `+0x5C` halfword at spawn. See [`script-vm.md`](../subsystems/script-vm.md#placement-header-model--animation-resolution).
+- The MAN placement header's `anim_id` byte = bundle record index + 1 (`0` = no clip), installed into the actor's `+0x5C` halfword at spawn. See [`script-vm/man-format.md`](../subsystems/script-vm/man-format.md#placement-header-model--animation-resolution).
 - The header only seeds the word. The record's spawn prologue runs before the first drawn frame and can rewrite it. Every save crystal (`model 0xF3`) ships header anim `0` and its prologue sets `22`, the locomotion bundle's savepoint clip (record 21); a retail `conc_field_card_boot` capture shows that at the crystal actor's `+0x5C` with draw kind `1`.
 - Both play hosts pose a placement from the live word (`World::field_npc_live_anim`) and fall back to the header byte only when no channel owns the slot.
 - A placement whose live word is still `0` when the host binds it takes its first clip from a later ANIMATE cue (`rikuroa`'s party Noa, posed by a cutscene's `A2 10 18`). Both hosts keep every drawn placement as a clip target and cut its mesh to the cue's clip bone count then.

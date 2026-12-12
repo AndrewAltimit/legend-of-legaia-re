@@ -365,7 +365,7 @@ The arm at `0x8002377C..0x800237D4` computes `row = 0x8007BE60 + v1 * 0xC`,
 stores `v1` into the part's `+0x6D`, the four halfwords `v2..v5` at
 `row + 0..+6` and the sign-extended `v6` at `row + 8`. That is the same
 deformation table the field VM's `43 07` writes
-([`script-vm.md`](script-vm.md#0x43-sub-7--8---the-spin-and-shrink-deformation)):
+([`script-vm/opcodes-actor-ctrl.md`](script-vm/opcodes-actor-ctrl.md#0x43-sub-7--8---the-spin-and-shrink-deformation)):
 the burst offset, the sweep front and the flag word the shatter renderer reads
 while the part's `+0x7A` is non-zero
 ([renderer](renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)).
@@ -936,7 +936,7 @@ iteratively from the moving current value, and latches exactly on
 ### Consumers
 
 The spawn / control APIs are called by **field-VM op `0x43` sub-ops**
-([script-vm.md](script-vm.md#0x43-actor_ctrl---sub-dispatcher)), dispatched
+([script-vm.md](script-vm/opcodes-actor-ctrl.md#0x43-actor_ctrl---sub-dispatcher)), dispatched
 through the 0x43 sub-op jump table at `0x801CEDA8`:
 
 | Sub-op | `jal` site in `FUN_801DE840` | Call |

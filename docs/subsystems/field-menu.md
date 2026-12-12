@@ -1607,7 +1607,7 @@ three-state **wear-off notice**: state 0 shows window record 16 (descriptor
 item-name escape plus the "effect is gone" line); state 1 waits for confirm /
 cancel, plays cue `0x20` and hides the window (`0x801F32A4`); state 2 zeroes
 `_DAT_8007B450` and retires. See
-[script-vm.md](script-vm.md#which-screen-a-sub-op-opens-the-table-at-0x801f33a4).
+[script-vm.md](script-vm/overlay-0897.md#which-screen-a-sub-op-opens-the-table-at-0x801f33a4).
 The overworld runs the same walk tick (`FUN_801D1344` calls `FUN_801D0B90` at
 `0x801D16EC`), so the window drains and the notice fires there too.
 

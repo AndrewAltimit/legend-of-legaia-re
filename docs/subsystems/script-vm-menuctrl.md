@@ -485,7 +485,7 @@ On the disc:
 | 3 | `[4C C3]` | Script-table teleport + spawn-section re-run - [below](#4c-c3-script-table-teleport). |
 | 4 | `[4C C4 x z]` | Camera-zone query at an explicit tile: arm `0x801E2878`, `FUN_801DE3E0(x & 0x7F, z & 0x7F)`. Frames a shot from a region record the player is not standing in. |
 | 5 / 6 | `[4C C5\|C6 lo hi]` | Wait on system flag `lo hi` (`FUN_8003CE64`, the `0x7x` test): sub-5 holds until it is set (`0x801E2894` -> `0x801E2A10`), sub-6 until it is clear (`0x801E28B0` / `0x801E28C4`); then PC += 4. The shipped waits are on `0x0A`, `0x0B`, `0x556` and `0x557`, each flipped by a move-VM part the scene's stager table carries (`2F 1C` / `2F 1D`) - see [below](#the-system-flag-waits). |
-| 7 | `[4C C7 char art]` | **Teach a Hyper Art** (arm `0x801E28D4`): `FUN_800402F4(char + 0x0B, art, 0, 0)`, the applier's arts-book arm, inserting `art` into roster slot `char`'s displayed-skill list. PC += 4. Every carrier passes `char` 0..2 - the masters (`town0c`'s Tetsu behind a `4C 8D` test, `geremi`, `son`, `kor5`, ...) and Drake Castle's book (`dolk2`) - and follows it with the [`49 09` notice](script-vm.md#sub-op-9-the-art-learned-notice). Port: `World::teach_hyper_art`. |
+| 7 | `[4C C7 char art]` | **Teach a Hyper Art** (arm `0x801E28D4`): `FUN_800402F4(char + 0x0B, art, 0, 0)`, the applier's arts-book arm, inserting `art` into roster slot `char`'s displayed-skill list. PC += 4. Every carrier passes `char` 0..2 - the masters (`town0c`'s Tetsu behind a `4C 8D` test, `geremi`, `son`, `kor5`, ...) and Drake Castle's book (`dolk2`) - and follows it with the [`49 09` notice](script-vm/overlay-0897.md#sub-op-9-the-art-learned-notice). Port: `World::teach_hyper_art`. |
 | 9 | `[4C C9]` | PC += 2 unless `_DAT_8007BAB8 != _DAT_8007BA9C`, then halts. |
 | A / B / C | `[4C CN slot lo hi]` | Slot-table set / add / subtract - [below](#4c-ca--cb--cc-script-counters). |
 | D | `[4C CD]` | [Camera-glide wait](#4c-cd-waits-for-the-camera-glide). |
@@ -873,7 +873,7 @@ Resolves `actor_id` via `FUN_8003C83C` and copies that actor's
 `+0x14`/`+0x16`/`+0x18` position and `+0x26` facing **into the executing
 context** - in the ext form `CC <target> E3 <src>` the target lands on the
 source's spot, the dolk2 market-swap seat primitive
-([script-vm § mid-visit re-arrangement](script-vm.md#mid-visit-npc-re-arrangement-beats-dolk2-market-swap--garmel-boss-staging)).
+([script-vm § mid-visit re-arrangement](script-vm/flag-actor-lists.md#mid-visit-npc-re-arrangement-beats-dolk2-market-swap--garmel-boss-staging)).
 A ctx with the inverted-Y bit `0x20000000` also gets `+0x8E = -src_y`, and
 only a **player** ctx refreshes the camera scroll (`0x801E3178..0x801E31AC`).
 Arm `0x801E3108..0x801E31B0`; PC += 3 (in the `j 0x801E00BC` delay slot on
@@ -1257,7 +1257,7 @@ an item the player is *wearing* still removes it.
 - **Both arms advance by 3.** The `addiu s8, s8, 0x3` rides the `jal 0x800430AC`
   delay slot, and the `bne` that skips that `jal` targets `0x801E00B8`, the
   shared advancing exit. There is no poll and no halt
-  ([`script-vm.md`](script-vm.md#intra-function-label-catalogue) explains the
+  ([`script-vm/quirks-tooling.md`](script-vm/quirks-tooling.md#intra-function-label-catalogue) explains the
   `switchD_801e00f4::default()` trap).
 
 63 sites (34 with a clean walker run-up) across 13 scenes, among them `balden`,
@@ -1762,7 +1762,7 @@ others. The census is `crates/engine-scene/tests/object_record_placement_ops_dis
 The cutscene timeline and the placement channels step every cross-context
 op on the resolved channel's context, and the system script steps these
 sub-ops there too (`step_on_resolved_channel`; the runner table is in
-[`script-vm.md`](script-vm.md#which-context-an-op-runs-on)). The prop runner
+[`script-vm/scheduling.md`](script-vm/scheduling.md#which-context-an-op-runs-on)). The prop runner
 (`World::step_prop_interaction`) and the talk runner
 (`World::drive_inline_dialogue`) run on a stand-in context of their own, so
 they route the resolved-actor sub-ops above (`is_resolved_actor_4c`) onto the

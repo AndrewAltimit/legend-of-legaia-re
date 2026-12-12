@@ -1238,7 +1238,7 @@ Its only reference on the disc is `jal 0x801E3E00` at `0x801E450C` inside
 field-VM op `0x34` sub-1 spawner `FUN_801E5668` installs (template
 `0x801F28B8`), and `+0x74` / `+0x88` are that light pool's two colours, drawn
 by `FUN_801E3984`
-([script-vm.md](script-vm.md#0x34-sub-1-is-an-attached-light)). The script's
+([script-vm.md](script-vm/opcodes-effects-music.md#0x34-sub-1-is-an-attached-light)). The script's
 operands are sixteen-bit little-endian (`FUN_8003CE9C`); its targets are the
 two extents `+0x3C` / `+0x3E`, the two colours and the lift `+0x16`. No
 world-map MAN carries an op `0x34` sub-1 (`asset field-op-census`), and no
@@ -1498,7 +1498,7 @@ player along its facing, box-tested at ±72 against every placed actor. A hit
 hands the touched placement's own partition-1 record to the dialog SM
 `FUN_80039B7C`, which resumes it past its spawn section's `0x21` - the same
 dispatch a town NPC or a casino cabinet gets
-([`script-vm.md`](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+([`script-vm/opcodes-yield-state.md`](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
 
 The port runs the same path. On a confirm press with no box up,
 `World::world_map_record_talk_slot` asks `World::field_interact_probe_slot`
@@ -1675,7 +1675,7 @@ resumes the actor's parked script, and the per-frame actor-dialog SM
 (the named scene change; a literal `?` = `0x3F` inside a message is where
 that reading comes from), and not `0x3E` with `op0 < 100` (the
 scripted-battle install,
-[`script-vm.md`](script-vm.md#0x3e-scripted-battle-op0--100)).
+[`script-vm/opcodes-yield-state.md`](script-vm/opcodes-yield-state.md#0x3e-scripted-battle-op0--100)).
 
 ## Walking the overworld
 
@@ -2076,7 +2076,7 @@ scene-init routine `FUN_8003AEB0` runs `FUN_8003A1E4` over records `1..N1`
   party slot) and sets the actor's `0x1000000` flag.
 - **anim_id** (installed into actor `+0x5C`) is the clip: scene-bundle ANM
   record index + 1, `0` = none
-  ([placement-header resolution](script-vm.md#placement-header-model--animation-resolution)).
+  ([placement-header resolution](script-vm/man-format.md#placement-header-model--animation-resolution)).
 - **tile_x / tile_z**: bits 0-6 are the 128-unit tile column / row; bit 7
   shifts the spawn a half-tile. World position is
   `(b & 0x7F) * 128 + (bit7 ? 128 : 64)`.
@@ -2225,7 +2225,7 @@ neither census would have to be set by a direct call to the SET helper
   `P2[50]` (C1 = `0x142` itself), re-asserted on entry by dolk2's carrier
   `P1[0]`. Rikuroa `P1[10..12]`, dolk2 `P1[1]` and dolk `P1[26]` also carry
   the op, as arms of a developer flag menu
-  ([script-vm.md](script-vm.md#shipped-scene-scripts-carry-developer-flag-setting-menus)).
+  ([script-vm.md](script-vm/flag-bank.md#shipped-scene-scripts-carry-developer-flag-setting-menus)).
   A capture caught the write live (`ra 0x801E3598`, the dispatcher's `0x5x`
   SET arm). In the engine the chain is organic record execution: approaching
   the rikuroa boss-stager placement `P1[3]` runs the record
@@ -2330,7 +2330,7 @@ The remaining legs, driven by
   drives `jou -> jouina -> jouinb -> jouinc` in one session. `jouinc` /
   `jouind`'s `P2` records are door-choreography families (a `0x00F` busy-mutex
   and a per-visit `0x4BE..0x4C2` band), not story gates
-  ([`script-vm.md`](script-vm.md#door-choreography-record-families-the-0x00f-busy-mutex--the-jouind-per-visit-band)).
+  ([`script-vm/flag-writers.md`](script-vm/flag-writers.md#door-choreography-record-families-the-0x00f-busy-mutex--the-jouind-per-visit-band)).
 
 ### Uru Mais and `jouine`: exits carried by the `.PCH` sidecar
 
@@ -2411,7 +2411,7 @@ they depend on: the destination case fold in `clean_scene_name`; authored
 `0x4A` waits discounted from the timeline's anti-hang cap; and the field VM's
 op `0x45` sub-`0xC0` arm as a four-byte fall-through whose `s16` is the camera
 apply trigger, not a jump target
-([`script-vm.md`](script-vm.md#0x45-camera-arm-widths)) - the King Nebular
+([`script-vm/opcodes-actor-ctrl.md`](script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths)) - the King Nebular
 dream carries `45 C0 00 00` about `0x670` bytes before its `0x3F` tail.
 
 ## Terrain and geometry

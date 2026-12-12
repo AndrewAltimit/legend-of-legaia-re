@@ -234,7 +234,7 @@ and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel
   **DEBUG MODE** overlay (0971), and the
   **minigame** overlays (fishing 0972, slot machine 0975, baka fighter 0976,
   dance 0980 - the mode-24 door-warp sub-id slots, see
-  [`script-vm.md § 0x3E WARP`](../subsystems/script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+  [`script-vm.md § 0x3E WARP`](../subsystems/script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
   These are VA-alias siblings (same base, resident at different
   times). The field/battle/menu/cutscene rows have dense internal call graphs
   (`base_source = jal`); the minigame rows are cross-checked instead by a

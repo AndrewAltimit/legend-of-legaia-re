@@ -1499,7 +1499,7 @@ The arbitrary-write investigation over the unchecked item-add helper `FUN_800421
   reset, the timed kind-0 warp's timings and the idle clip through it
   ([`field-locomotion.md`](../subsystems/field-locomotion.md#retail-capture-of-the-base-writers));
   a `town01` player arc tick for tick
-  ([`script-vm.md`](../subsystems/script-vm.md#0x43-sub-01ab---scripted-arc-jump));
+  ([`script-vm/opcodes-actor-ctrl.md`](../subsystems/script-vm/opcodes-actor-ctrl.md#0x43-sub-01ab---scripted-arc-jump));
   where retail ends the `retock` innkeeper's talk; the slot-2 / slot-6
   residency across a battle and a minigame warp
   ([`audio/sfx.md`](../subsystems/audio/sfx.md#retail-capture-of-the-slot-2--slot-6-residency)).

@@ -38,7 +38,7 @@ Note the table is **flat** across the three partitions (`[P0..P1..P2]`), and it
 is indexed that way by the runtime resolver `FUN_8003C8F0` - but each partition
 prefixes its record with a *different* header, so a record's script start is not
 a function of the index alone. The per-partition header table is in
-[`script-vm.md`](../subsystems/script-vm.md#record-headers-are-per-partition-the-record-index-space-is-flat).
+[`script-vm/man-format.md`](../subsystems/script-vm/man-format.md#record-headers-are-per-partition-the-record-index-space-is-flat).
 
 ## Relocation surface
 
@@ -117,7 +117,7 @@ A dialog segment is a `0x1F <text> 0x00` run in the script stream - most often
 a bare segment the actor-dialog SM parks on, otherwise the inline MES of a
 `0x49 0x00` state-resume or a `0x4C E1` balloon. The decoder treats the bare
 segment and the `0x27..0x2A` picker jump table as strides of the stream
-([`script-vm.md`](../subsystems/script-vm.md#text-segments-and-pickers-are-strides-of-the-stream)),
+([`script-vm/man-format.md`](../subsystems/script-vm/man-format.md#text-segments-and-pickers-are-strides-of-the-stream)),
 so a record's clean walk crosses its dialogue instead of ending at the first
 line, a grown run keeps the fall-through decode in sync, and every reference
 behind it is still found + relocated: the relative-jump family, and a picker's

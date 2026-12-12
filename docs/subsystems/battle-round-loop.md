@@ -96,7 +96,7 @@ The roll's anti-repeat latch `_DAT_8007B605` is one global, `0xFF` on the execut
 
 ### Scripted-battle entry (`3E FF <row>`)
 
-Scripted boss fights enter through field-VM op `0x3E` with `op0 = 0xFF`, or any `op0 < 100`, which runs the same body (`op0 >= 100` is the door warp; see [`script-vm.md`](script-vm.md#0x3e-scripted-battle-op0--100)). The case-`0x3E` arm of `FUN_801DE840`:
+Scripted boss fights enter through field-VM op `0x3E` with `op0 = 0xFF`, or any `op0 < 100`, which runs the same body (`op0 >= 100` is the door warp; see [`script-vm/opcodes-yield-state.md`](script-vm/opcodes-yield-state.md#0x3e-scripted-battle-op0--100)). The case-`0x3E` arm of `FUN_801DE840`:
 
 1. sets the SYSTEM entity's 5-state SM to Activating (`sys_ctx[+0x8A] = 1`);
 2. points its encounter-record slot at MAN formation-table row `op1` (`sys_ctx[+0x94] = *(ctrl+0x20) + op1 * *(ctrl+0x5D) + 1`);

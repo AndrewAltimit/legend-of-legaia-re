@@ -344,7 +344,7 @@ copies the source position `+0x14/+0x16/+0x18`, stores the landing point in
 `+0x24/+0x26/+0x28`, seeds the midpoints `+0x3C/+0x3E/+0x40`, and sets the
 per-frame step `+0x9E = 0x1000 / duration`; a second record from template
 `0x801F22AC` is the arc's release watcher. See
-[`script-vm.md`](script-vm.md#0x43-sub-01ab---scripted-arc-jump).
+[`script-vm/opcodes-actor-ctrl.md`](script-vm/opcodes-actor-ctrl.md#0x43-sub-01ab---scripted-arc-jump).
 `see ghidra/scripts/funcs/overlay_cutscene_dialogue_801d25ec.txt`.
 
 `FUN_801E4470` is the per-frame tick of the other family, the op `0x34`
@@ -354,7 +354,7 @@ screen-projects through `func_0x800195A8` with the actor's `+0x3C/+0x3E`
 extents, and hands the projected midpoint + span to `FUN_801E3984`, which
 draws an untextured semi-transparent light pool in colours `+0x74` / `+0x88`
 at blend mode `+0x5A`. See
-[`script-vm.md`](script-vm.md#0x34-sub-1-is-an-attached-light). Ported in
+[`script-vm/opcodes-effects-music.md`](script-vm/opcodes-effects-music.md#0x34-sub-1-is-an-attached-light). Ported in
 `engine-vm::field_actor_billboard` and drawn on both play hosts.
 (`locate-entry-image.py 801e4470` puts the entry in PROT 0897 with a clean
 frame.) Its direct `overlay_0897` dump is a truncated alias; the real
