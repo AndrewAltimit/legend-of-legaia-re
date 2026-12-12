@@ -1021,8 +1021,9 @@ cell's do: the hall bakes in two halves by the flag and draws the second with
 The play page links its one hall mesh the same way (`singlePrimLink`, with
 the far-corner records as a run of their own).
 
-Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket
-(retail's last-linked-first).
+Not modelled: a posed prop's record flag `0x800`, and on the field and in the dance
+hall the order inside one bucket (retail's last-linked-first, which the battle and the
+overworld draw: [one entry draws its last link first](#one-entry-draws-its-last-link-first)).
 
 A clean frame keeps per-pixel depth with one exception, the near shift. A field
 actor carrying the near-bucket bit - the player on a cell without `0x1000`, an NPC
@@ -1139,6 +1140,23 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - Draws link in retail's class order (`camera_frame::BattleLinkClass`): each body and its
   ground shadow, the backdrop shell, then the effect nodes and billboards. A packet's
   address in the frame's arena is its link order, and the captured tables read so.
+
+The overworld draws that order too (`camera_frame::prim_link_entries` takes
+`SceneMode::WorldMap`). Its PROT 0901 leaves link as the field's do (`AVSZ3` /
+`AVSZ4`, `mfc2 OTZ` / `andi 0xFFFC` onto the table base, `0x801F7704..0x801F77FC`),
+at shift `3` (`0x1F8003A4` in `keikoku_chest_preload`), on the walk camera's `SZ` or a
+scripted shot's sixth (`camera_frame::prim_link_scale`), with no near reject armed.
+`FUN_80016444` hands the actor lists to the draw walk before the decoration sweep: the
+lead's list `0x8007C34C` first, the landmarks' `0x8007C354` after, and only then
+`FUN_8001D058` (`0x80016784`), which runs `FUN_801F69D8`'s cell loop - rows outer,
+columns inner, both ascending - and the ground emitter last
+(`camera_frame::OverworldLinkClass`, `overworld_link_rank`). Two leaf quads of a tree
+whose means differ by less than an entry share one, and the one linked first paints
+over; keyed by their exact means, the order of such a pair was the hosts' float
+rounding, and the window and the page drew it differently toward the horizon. The
+order word and the link base ride above `flags.z`'s occlusion bit on the native host,
+where the curve holds `flags.w`; the page takes them in `u_prim_mean_depth` and each
+placement's `linkClass` (`field_placement_link_ranks`).
 
 Doomsday's arm `0x0A` (PROT 0965) is the clearest case: its blue planet is an opaque disc
 (word `0x48000000`, radius `320`) and an additive disc around it (word `0xC9000000`,
