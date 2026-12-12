@@ -20,8 +20,8 @@ its own module. Three traps:
 - **A healing item needs a wound.** `--party-hp` cuts the party so the readout has
   something to count up.
 - **A flute's sparks are drawn from `rand()`.** The Spikefish's anger marks and rays can land
-  elsewhere on each side: on the jou state arm 8 reads `.589` with camera, creature and
-  cues all matching, and `.987` under `--rand-track`.
+  elsewhere on each side; on the jou state arm 8 reads low with camera, creature and cues
+  all matching, and near `1.0` under `--rand-track`.
 
 The harness seats two words the replay cannot know, both in `LEGAIA_DIAG_INFLIGHT_CATEGORY`:
 the party's live AGL `+0x154` from the state (a Spirit turn the round before leaves `288` over a
@@ -63,10 +63,9 @@ fight gave the caster (the formation row's order, which `--filter`'s report name
 (`,t<slot>` on `LEGAIA_BATTLE_MONSTER_CAST`): the victim's voice cue and every
 victim shot follow it. The slot is the engine's, so a monster target (a self-cast:
 Koru's Ultra Charge, whose pick stores `+0x1DD = 3`) is re-keyed as the caster is,
-`party_count + seat - 3`. Left on the retail number it named no engine actor in
-a one-member party, the cast fell back to the spell's own class, and the near-camera
-ghost pass and the HUD read a party target: Vahn drew solid in front of Koru, with
-his plate up, where retail ghosts him and shows Koru's alone.
+`party_count + seat - 3`. Left on the retail number it would name no engine actor in
+a one-member party, and the cast would fall back to the spell's own class (retail ghosts
+Vahn in front of Koru and shows Koru's plate alone).
 
 A party cast's inject lands at the same `0x0A`, ahead of the turn picker, so a
 `--target` naming a monster that died before the turn is redirected on both sides:
@@ -76,10 +75,7 @@ the same kernel (`World::dispatch_inflight_seed`, gated on `seed_mp_unpaid` so a
 mid-cast still's seed keeps its byte). Barra on `battle_tower_swordie_strike`
 (`--target 3`, seat 3 dead from the strike) shows it: retail's `cast_target` is `4`,
 and the cues are seat 4's death clip (`0x2DB`, three `0x14`, `0x0D` over arms `0xE`
-and `0xF`). Left on the corpse, the engine's creature dropped nobody and the film read
-cue `.286` and image `.789`; redirected, cue `1.000` and image `.860`. The full party in
-frame has nothing to do with it: the same cast on `battle_kor_spoon_strike`, whose
-target lives, always read `1.000`.
+and `0xF`).
 
 A cast with a pad-driven hold needs `LEGAIA_PARK` past it: Fatal Decision's arm 6
 holds about `1200` vsyncs on an undecided party victim, which the default bound
@@ -109,13 +105,12 @@ A `<scene>_<monster>_pre_<spell>` state replays the AI's pick, but the probe's
 - Pass the seat the corpus's `*_mid_cast` state of the same cast holds, and for a
   group spell `--target 8`: the [spell table](../../formats/spell-table.md#target-shape-2)
   reads `0x64` for all opponents, `0x44` for one. A `--target 0` on Multi Cutter
-  records retail hitting Vahn alone against the engine's sweep and reads `.533` for
-  `.813`; a `--target 8` on Astral Wave (`0x44`) records retail sweeping the party
-  against the engine's single hit.
+  records retail hitting Vahn alone against the engine's sweep; a `--target 8` on Astral
+  Wave (`0x44`) records retail sweeping the party against the engine's single hit.
 - The harvester plays Spirit, so a state saved in those rounds holds every party seat
   at `+0x1DE == 4`. Both per-move wrappers double the defender roll on it and the
   finisher halves the hit, so an engine child standing the party out of the stance
-  takes about twice retail's damage: the Rogue casts read `1591` against `751` on Vahn.
+  takes about twice retail's damage (the Rogue casts' `751` on Vahn).
   The driver stands the probe's `guard=` seats (the state's stance for an older
   recording, read with `pcsxr-state`, which the driver's build step builds; it warns when
   the state cannot be read rather than standing no seat); `--guard` overrides it. A `--monster-pick` run several rounds on from a
@@ -140,7 +135,5 @@ at `+0x1DD = 8`. The battle HUD keys on that byte: a party-wide action
 keeps the three party panels up through the cast
 ([battle-hud.md](../../subsystems/battle-hud.md)), a single target shows one
 plate. A capture injected with `--target 0` for a party-wide spell records
-retail's one-plate HUD against the engine's three panels in every frame:
-Neo Star Slash scores `0.566` that way and `0.789` with `--target 8`,
-Doomsday `0.567` and `0.770`, with the same engine. Inject the target the
-monster's own pick would write.
+retail's one-plate HUD against the engine's three panels in every frame (Neo Star
+Slash, Doomsday). Inject the target the monster's own pick would write.

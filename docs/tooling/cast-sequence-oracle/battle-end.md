@@ -16,34 +16,23 @@ carries Seru `2`, so a roll can land; the third fight's does. Retail puffs on th
 idle in state `0x20` and again sixty vsyncs later in the Done band, and sounds
 `0x1B` (ring id `0x01A`) once.
 
-A `--physical` film from that fight's strike state put the port's cue sixty ticks early: the port
-tested the action channel, which a dead monster's reaction leaves on `0`, so
-it puffed when the knockdown ended. Reading the reaction channel's entry first,
-as `+0x1D9` holds it, moves the cue onto retail's tick (cue score `.857` to
-`.952`, image `.829` to `.830`). The one cue left was a `0x007` the engine
-sounded on Vahn's third strike against the dead monster, which retail leaves
-silent: that strike's power byte limb-misses the monster's class, and retail's
-kernel tests the miss on the seat `+0x1DD` names whether it lives or not, so the
-skip strobe steps the cue cursor over the impact cue. The port found no living
-target and returned before the miss ([the limb miss](../../subsystems/battle-formulas.md#the-limb-vs-height-miss));
-with the miss tested on the fallen seat the film reads cue `1.000` and image
-`.997`. The state is `battle_rikuroa_party_vahn_seru_absorb_strike`, its film
+The absorb test reads the reaction channel's entry first, as `+0x1D9` holds it: a dead monster's
+reaction leaves the action channel on `0`, which would puff when the knockdown ends, sixty ticks
+early. Vahn's third strike against the dead monster is silent in retail: that strike's power byte
+limb-misses the monster's class, and retail's kernel tests the miss on the seat `+0x1DD` names
+whether it lives or not, so the skip strobe steps the cue cursor over the impact cue `0x007`
+([the limb miss](../../subsystems/battle-formulas.md#the-limb-vs-height-miss)). The state is `battle_rikuroa_party_vahn_seru_absorb_strike`, its film
 `rikuroa_vahn_seru_absorb` in the arts set, its recording under
 `captures/film-retail/`.
 
-Run on past the end of the action (`--tail 700`), the same film showed the
-fallen monster's body gone and the close-up begun sixty vsyncs early. The
-death arm restages the get-up on a monster whose Seru is staged, and the
-defeat fade's lane gate (`FUN_80050120` arm 2) holds while `+0x1D9` reads it,
-neither idle nor the knockdown: retail's monster rises lit, glows through the
-get-up, and fades once the get-up ends on idle, so the Done band's case-8
-framing holds the wide shot through `0x51` and its close-up runs in `0x52`.
-The port fed the gate the action channel's `0` and faded the body under the
-get-up. With the reaction channel's entry fed in, and the rand stream seated
-on retail's at `0x5A` (`--rand-at 0x5A:0`; the win pose is a `rand()` pick),
-the film reads `.814` to `.916`: state `0x51` `.461` to `.980`, `0x52` `.791`
-to `.994`, `0x5A` `.797` to `.825`. The lit body also ticks a second natural
-end in the Done band, as retail's log has it.
+Run on past the end of the action (`--tail 700`), the same film shows the death arm restaging the
+get-up on a monster whose Seru is staged, and the defeat fade's lane gate (`FUN_80050120` arm 2)
+holding while `+0x1D9` reads it, neither idle nor the knockdown: retail's monster rises lit, glows
+through the get-up, and fades once the get-up ends on idle, so the Done band's case-8 framing holds
+the wide shot through `0x51` and its close-up runs in `0x52`. The gate is fed the reaction channel's
+entry, not the action channel's `0`. The lit body also ticks a second natural end in the Done band,
+as retail's log has it. The win pose is a `rand()` pick, so the film seats the stream on retail's at
+`0x5A` (`--rand-at 0x5A:0`).
 
 ## The battle-end films
 
@@ -89,9 +78,8 @@ recording's counter on the fight at the Done band
 stream, so the child also stands retail's word of the signal's vsync on the
 stream on the tick after its own signal (`LEGAIA_DIAG_CAST_SEQ_END_RAND`;
 `--no-end-rand` leaves the replay's). Without the first,
-`battle_garmel_party_vahn_tornado_flame_open`'s kill (round `3`, tier `1`) posed
-`0x12` on retail and `0x14` on a round-`0` replay, and its results hold read
-`.676` for `.924`.
+`battle_garmel_party_vahn_tornado_flame_open`'s kill (round `3`, tier `1`) poses
+`0x14` on a round-`0` replay where retail poses `0x12`.
 
 [`battle-end-films.py`](../../../scripts/ci/battle-end-films.py) runs the committed
 set, [`film-sets/battle-end.txt`](../../../scripts/ci/film-sets/battle-end.txt),
@@ -153,7 +141,7 @@ the engine child's scene with the state's: the child loads the scene fresh, so
 a scene variant a story flag picks (`rugi`'s floor), the player's facing and a
 cutscene's camera can be the child's own. The wipe film's first strike is
 blocked on retail (`blocks.csv` of a `--hit-trace` recording: `173` against
-`208`), and the replay blocks it too once the gate stands the state's
+`208`), which needs the gate to stand the state's
 [approach terms](enemy-set.md#the-approach-terms-on-a-physical-film). The wipe's results
 hold reads a vsync over retail's: the shout clip's stop watch ends its heavy
 frames a vsync early. A film
@@ -207,8 +195,7 @@ the row.
 
 ## Puera's yellow ease
 
-The `s94` film (Puera's Dream Illusion from `party_basic_attack_vs_gobu_gobu`)
-reads `.972` with cues `1.000`. Its worst arm is `12`, the white flash Puera
-sinks into, at `.721`; with the arm-11 pass's yellow tint taken out the arm
-reads `.712`, so the ease is retail's, and the creature's mean colour tracks
-retail's through arms 11 and 12 within a few levels.
+The `s94` film's (Puera's Dream Illusion from `party_basic_attack_vs_gobu_gobu`) worst arm is `12`,
+the white flash Puera sinks into. With the arm-11 pass's yellow tint taken out the arm reads lower,
+so the ease is retail's, and the creature's mean colour tracks retail's through arms 11 and 12
+within a few levels.

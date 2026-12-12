@@ -5,16 +5,15 @@ Part of [the cast-sequence oracle](../cast-sequence-oracle.md): why a traced rec
 ## A traced recording is not a scoring recording
 
 A breakpoint-core flag stops the
-emulator on every hit of their breakpoints, and that moves retail's own frames. A Mule
+emulator on every hit of their breakpoints, and that moves retail's own frames: a Mule
 (`0x9B`) recording with `--retail-parts --fx-spawns` enters arm 15 five vsyncs later than a
-plain one and draws none of its words, so the same engine film scores `.896` against it
-(arms 15 and 16 `.817` / `.564`) and `.988` against a plain recording (`.983` / `.996`).
+plain one and draws none of its words.
 Read a traced recording's CSVs; score against a recording made without breakpoints.
 
 The engine recorder also writes `rates.csv` (no header), per tick and per retail seat the
 animation rate `+0x21D` and the node cursor `+0x68`, the engine half of the probe's file,
 and a `guard` column in `meta.csv`, the party seats in the Spirit stance. A reaction's pace
-reads off the first: on Water Crystals both sides now walk Vahn's knockdown through the same
+reads off the first: on Water Crystals both sides walk Vahn's knockdown through the same
 cursors (`0, 8, .. 32, 44, 54, 62, 68, 72, 74`), the engine one step-`4` pass ahead, which
 is the pairing rule's offset.
 

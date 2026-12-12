@@ -67,7 +67,7 @@ seeded, and the recorder on:
 | `LEGAIA_DIAG_CAST_SEQ_SEAT` | only a cast by this seat (retail numbering) starts the recording |
 | `LEGAIA_DIAG_CAST_SEQ_EVERY` / `_TAIL` / `_MAX` | frame cadence in ticks (`1`), ticks past the Done band before exit (`60`), frame cap (`2000`; the driver passes `4000`, past the retail side's span) |
 
-Each seat's HP travels from the recording's cast begin (`retail_cast_hp`), over the state's HUD bars. A `--monster-pick` recording plays the party's turns to the pick, so the caster and its victims stand at other HP when the cast begins, and the capture-class wrappers fold the attacker's `hp >> 8` into the roll (`0x801DD728`). Bloody Horns from `battle_tunnelc_xain_strike` lands `595` on Gala in retail; on the state's bars (Xain at `9511` where retail's turns left `7145`) the same draws read `605`, and seated it lands `595` on `--rand-track`.
+Each seat's HP travels from the recording's cast begin (`retail_cast_hp`), over the state's HUD bars. A `--monster-pick` recording plays the party's turns to the pick, so the caster and its victims stand at other HP when the cast begins, and the capture-class wrappers fold the attacker's `hp >> 8` into the roll (`0x801DD728`). Bloody Horns from `battle_tunnelc_xain_strike` lands `595` on Gala in retail; on the state's bars (Xain at `9511` where retail's turns left `7145`) the same draws read `605`.
 
 <a id="the-casters-mp"></a>
 
@@ -89,25 +89,29 @@ already holds the paid figure, so the driver credits it back as a still does
 at `0` of `150` MP; left unpaid, the engine's monster could not afford Earthquake,
 struck instead, and the recorder logged no cast frame.
 
-A monster those turns killed is seated dead and faded out (`0` HP, `d0`) where the state stands it alive: `battle_garmel_zenoir_strike`'s harvest rounds left seat 3 at `0`, the state at `279`. Neither that film's frames nor its roll moved, so the dead seat is not the film's residue: the roll is the frame step's (on `--retail-steps` the burst lands retail's `91` on retail's pass, plain `33` frames run step `3` where retail runs `2`). A harness seat.
+A monster those turns killed is seated dead and faded out (`0` HP, `d0`) where the state stands
+it alive (`battle_garmel_zenoir_strike`'s harvest rounds leave seat 3 at `0`, the state at `279`);
+that film's roll is the frame step's, not the dead seat's. A harness seat.
 
 A `--physical` film keeps the state's drive, which commits Spirit for the whole party while a monster casts (`BattleDrive::Action`), so on its own its victims stand guarded whatever retail's party held.
 The film therefore stands the party in the recording's stance exactly on its gate tick (`LEGAIA_FILM_GUARD`: the recording's `guard=`, else the state's own `+0x1DE`), a member out of the stance included, and sets the world `rand()` stream to the state's own seed word `0x80009010` there (`LEGAIA_FILM_RAND`; `--no-state-rand` leaves it, `--rand-at` replaces it, `--rand-track` keeps it for the key the track leaves out, and a `--strike-deal` film, which seats every hit on its own word, does without it: on top of the deal it moved `battle_map02_mad_ogre_strike`'s landed hit onto the other swing).
-The gate is the state's instant, so both are the state's, and the replay's draws and commits before it stop mattering.
-`battle_chitei2_gilium_thunder_storm_mid_cast` had landed `147` / `157` / `130` on a guarded party against retail's unguarded `583` / `745` / `544`; seated it lands `583` / `745` / `544`, and its film reads `.893` to `.963`. `battle_tunnelc_xain_terio_punch_mid_cast` lands retail's `366` / `362` / `347` and reads `.857` to `.958`.
-`battle_korb2_ghost_knight_neo_windhash_mid_cast` reads `.893` to `.967`. Harness seats. Seated, its two streams agreed draw for draw through module phase 3, and the hit pass drew five `rand()` in retail and four in the engine: the engine lacked Neo Windhash's Curse roll ahead of the damage call ([cast module](../../subsystems/cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash)). With it the hit lands retail's `771` (not `807`) and the film reads `.971`.
+The gate is the state's instant, so both are the state's, and the replay's draws and commits
+before it stop mattering. Seated, `battle_chitei2_gilium_thunder_storm_mid_cast` lands retail's
+unguarded `583` / `745` / `544` and `battle_tunnelc_xain_terio_punch_mid_cast` retail's `366` /
+`362` / `347`; `battle_korb2_ghost_knight_neo_windhash_mid_cast`'s streams agree draw for draw,
+with Neo Windhash's Curse roll ahead of the damage call
+([cast module](../../subsystems/cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash)),
+and its hit lands retail's `771`. Harness seats.
+
 Seated, the stream also names an arm's pass count. `battle_retona_lip_king_kiss_of_death_mid_cast`'s
 two streams agree draw for draw until its hit roll, and the roll is arm 4's coin: arm 3 arms the
 countdown `scalar << 7`, arm 4 drains `scalar * step` a pass (`0x801F8C6C..0x801F8CA4`), and the
 pass that runs it out draws `rand() & 1` (`0x801F8CBC`). Retail's last seven passes run at step `3`
 (`27 x 4 + 7 x 3 = 129`, `34` passes): the line's read stops loading the frame at vsync `448`, `444`
 after its start, and the arm's own frames cost step `3`. The Lippian recording drops at vsync `445`,
-after `28` passes at `4`. Run every pass at `4` the engine's arm took `32` passes, rolled two draws
-early and missed where retail's hit (cues `3 / 3` and `5 / 5` to `0`). Held on a step track, `26`,
-`27` or `28` passes at `4` roll retail's hit on both films and `25` or `29` up the miss, so the arm
-table carries the drop at `27` passes (`CAPTURE_ARM_READ_TAILS`, [the arm's
-cost](../../subsystems/battle-stage-camera/frame-step.md)): both films read cue `1.000`, Lip King's
-image `.945` to `.982`.
+after `28` passes at `4`. Held on a step track, `26`, `27` or `28` passes at `4` roll retail's hit on
+both films and `25` or `29` the miss, so the arm table carries the drop at `27` passes
+(`CAPTURE_ARM_READ_TAILS`, [the arm's cost](../../subsystems/battle-stage-camera/frame-step.md)).
 
 A monster's AI counter `0x801C8FE4` travels with the state
 (`LEGAIA_SEAT_AI_COUNTER`): PROT 0964's strike forks on it, and a replay that starts
@@ -123,14 +127,10 @@ fight's history.
 The backdrop's slot-1 angle (`LEGAIA_BATTLE_BACKDROP_YAW`,
 [battle-stage-camera](../../subsystems/battle-stage-camera.md)) is kept, since
 its phase is the capture's, but a gate film lets go of it on the gate's frame:
-retail's frame driver winds it half a frame step a frame from there on, and
-held through the film it stood the horizon mist or cloud band still behind
-every strike on a stage that keeps object 1. A film from a pre-cast state lets go on
-the cast's begin `0x28`, the recorder's first frame: held to the end,
-`rikuroa_caruban_pre_fire_breath`'s Fire Breath stood `rikuroa`'s horizon mist arc
-still while retail's swept across the HP-bar settle `0x51`, and the film read `.868`
-where it reads `.955` let go (`0x51` `.689` to `.943`). Every pre-cast film on a stage that keeps object 1 gains with it: over the enemy set's pre-cast films the mean reads `.912`
-let go, `.882` held (`rikuroa_pump_bat_pre_windcutter` `.989` against `.918`, `balden_orb_v2_pre_jewel_beam` `.934` against `.860`).
+retail's frame driver winds it half a frame step a frame from there on. A film from a pre-cast
+state lets go on the cast's begin `0x28`, the recorder's first frame (held to the end,
+`rikuroa_caruban_pre_fire_breath`'s horizon mist arc would stand still while retail's sweeps across
+the HP-bar settle `0x51`).
 
 The child is a `--screenshot` run, so it is tick-locked, and the recording is
 deterministic. The recorder starts on cast begin `0x28` and writes the frame
@@ -151,41 +151,29 @@ recording's first row of that state (`LEGAIA_DIAG_CAST_SEQ_SEAT_POSE`, `retail_o
 in the driver): `cam.csv`'s pitch, yaw and eye with `body.csv`'s focus. This is a
 seat of the harness and moves no game state. Without it `0x28` and `0x29` score
 wherever the child's camera happened to stand; with it their framing tracks retail's to
-a couple of units, and the opening's error is the frame's own. A `--physical` film opens
-on the state's own instant, mid-glide wherever the state sat, so it seats on the gate's tick
-the camera the state's own RAM holds, as the retail-compare seed read it (`rc/report.json`'s
-camera detail, `state_camera_pose`): its drive plays the round through the cast's own `0x28`
-first, which would take the seat there. The recording's first row is not that instant: the
-probe writes it once the first vsync has run, and on a capture-band state that vsync can
-hold a module's pass. `battle_map02_lip_kid_kiss_of_death_mid_cast` sits in `0x70` ahead of
-PROT 0955's arm 0 at TR z `4729`; the first row stands at `3943`, one step-`3` pass into arm
-0's twelve-frame shot (increment `262`). Seated on that row, the engine's arm 0 built its
-shot again from `3943`, on an increment of `197`. Seated on the state, it builds retail's
-`262`. The state seat lifts the `battle_map01_lippian_kiss_of_death_mid_cast` film from
-`.885` to `.905` (arm 1's pull-in `.689` to `.762`) and the Lip Kid film's arm 0 from `.677`
-to `.716`; a recording older than the report falls back on the first row.
+a couple of units, and the opening's error is the frame's own. A `--physical` film opens on the
+state's own instant, mid-glide wherever the state sat, so it seats on the gate's tick the camera the
+state's own RAM holds, as the retail-compare seed read it (`rc/report.json`'s camera detail,
+`state_camera_pose`): its drive plays the round through the cast's own `0x28` first, which would take
+the seat there. The recording's first row is not that instant: the probe writes it once the first
+vsync has run, and on a capture-band state that vsync can hold a module's pass
+(`battle_map02_lip_kid_kiss_of_death_mid_cast` sits in `0x70` ahead of PROT 0955's arm 0 at TR z
+`4729`; its first row stands at `3943`, one step-`3` pass into arm 0's shot with increment `262`). A
+recording older than the report falls back on the first row.
 
 A state saved past a module arm's shot carries two more seats on the gate. The replay's arm
 built its shot from wherever its own camera stood, and the pose seat moves the live words but
-not the table: `battle_map01_lippian_kiss_of_death_mid_cast`'s arm-0 shot walked TR z by `265`
-a vsync and never moved the yaw (the replay's caster had faced elsewhere when arm 0 ran),
-where retail's table walks `301` and `14`. The still's child names retail's endpoints and the
-vsyncs its table has left (`LEGAIA_SEAT_MODULE_SHOT`, `RetailBattle::module_shot_seat`), and the
-film re-arms the shot onto them from the seated pose; the film's camera then tracks retail's to
-a unit or two through arm 2. An arm that drifts the camera words itself every pass past a
-one-frame cut has no shot walking (`RetailBattle::cam_drift_owned`): the cut's increment is its
-whole gap, so the drift's gap read one frame left, and re-armed onto the cut's pose
-`noaru_songi_genocidal_cannon` opened five drifts behind retail and stayed there to arm 3's cut
-(camera `150` px). It takes no seat. The caster's clip cursor is the other: a module that gates on its
-countdown leaves the clip free-running, and the replay reached the gate `128` cursor units
-ahead of retail's, so the lips stood shut where retail's frame has them open. A `--physical`
-film seats the state's own RAM cursor on the gate (`state_opening_cursor`), falling back on the
-recording's first row (`retail_opening_cursor`'s `first_row`) when the state cannot be read. The
-first row is a pass late: the probe writes it after the first vsync has run, so seated on it the
-caster stands a pass ahead. Over the films both seats were measured on, the RAM's cursor reads
-higher or equal on every one: Kiss of Death `.915` against `.907` (arm 2 `.901` against `.857`),
-Lip King `.981` / `.959`, White Shield `.967` / `.960`, Bull Charge `.968` / `.950`,
-`battle_geremi_ogre_strike` `.985` / `.973`. Both seats are harness seats.
+not the table (`battle_map01_lippian_kiss_of_death_mid_cast`'s retail table walks TR z by `301` and
+the yaw by `14` a vsync). The still's child names retail's endpoints and the vsyncs its table has left
+(`LEGAIA_SEAT_MODULE_SHOT`, `RetailBattle::module_shot_seat`), and the film re-arms the shot onto them
+from the seated pose. An arm that drifts the camera words itself every pass past a one-frame cut has
+no shot walking (`RetailBattle::cam_drift_owned`) and takes no seat: the cut's increment is its whole
+gap. The caster's clip cursor is the other seat: a module that gates on its countdown leaves the clip
+free-running, so a replay can reach the gate with the lips shut where retail's frame has them open. A
+`--physical` film seats the state's own RAM cursor on the gate (`state_opening_cursor`), falling back
+on the recording's first row (`retail_opening_cursor`'s `first_row`) when the state cannot be read;
+the first row is a pass late, since the probe writes it after the first vsync has run. Both are
+harness seats.
 
 ## The ground carries the facing
 
@@ -195,13 +183,11 @@ that facing. The engine child stands each slot on the recorded facing beside its
 (`BattleState::forced_ground_facing`, read from the `x:z:facing` tokens of
 `LEGAIA_BATTLE_MONSTER_CAST` / `LEGAIA_BATTLE_INFLIGHT`). Recorded from
 `battle_tunnelc_xain_strike`, Gala had struck Xain earlier in the round and faced `839`;
-her body pair stood `425` from Xain against a reach of `416`, so Bloody Horns' arm 0 walks
-one pass in. Unturned she stood `398` off, the engine skipped the walk and Xain cast from
-`67` units further back: the film read `.799` that way and `.873` seated. A recording made
-before the probe wrote the facing carries bare `x:z` pairs and replays the unturned stand,
-so re-record it (`--recapture`) rather than read a skipped walk as a port defect: re-recorded,
-`--range-trace` reads arm 0's poll (`ra = 0x801F7280`) on Gala's body `(85, 374)`, the
-engine's on `(84, 376)`, and both walk Xain one step to `(388, 575)`.
+her body pair stands `425` from Xain against a reach of `416`, so Bloody Horns' arm 0 walks one pass
+in. A recording made before the probe wrote the facing carries bare `x:z` pairs and replays the
+unturned stand, so re-record it (`--recapture`) rather than read a skipped walk as a port defect
+(`--range-trace` reads arm 0's poll, `ra = 0x801F7280`, on Gala's body `(85, 374)`, and both sides
+walk Xain one step to `(388, 575)`).
 
 Both sides also write `creature.csv`, the summon creature's clip, staged byte,
 cursor and stand per row (slot 7's `+0x1D9`, `+0x1DA`, node `+0x68`, `+0x34..+0x38`), so a
@@ -229,12 +215,9 @@ the slot `+0x04` / `+0x08` points at, `-` empty). The engine writes the same row
 slot's, then the ghost's morph lanes as `lane:weight`), the walk's plan off the pose
 history.
 
-On `battle_korb2_kemaro_strike`'s walk back the two files part on one word: at the
-same ghost position retail's morph weight is a pass behind the engine's (cursor `80`,
-weight `0`, where the engine's slot held `1024`), and the engine's front slot stood a
-pass behind its body's drawn position. The node tick shifts the ring after the pass's
-root motion, and the engine had pushed it before, so every ghost stood a pass further
-back than its pose ([battle-actor-rendering](../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)).
+The node tick shifts the ring after the pass's root motion, not before, so a ghost stands at its
+pose's own pass (`battle_korb2_kemaro_strike`'s walk back reads this off the morph weight,
+[battle-actor-rendering](../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)).
 The next-entry rule never reaches the ghosts here: of the three films' ghosts only two
 sit on a clip's last keyframe with a fraction, so the live actor's words it reads are
 not what parts them.
