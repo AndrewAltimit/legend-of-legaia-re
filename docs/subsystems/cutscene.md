@@ -2240,9 +2240,16 @@ pre-stage (`FUN_800243F0`, `0x80024BB0..0x80024C64`, [field-oddities](../referen
 the swap attaches at vsync `838`, an `8`-sector read follows at `840`, and `FUN_80052770` reads
 `PLAYER1`'s head (`16` sectors, `860`) and its first sections (`4`, `4` and `7` sectors at `888`,
 `904`, `920`) through `FUN_800559EC`. The switch starts at `930` with the `7`-sector read in
-flight; the poll reads it busy at `932` and `934` and done at `936`, each read lasting the
-scene-load law's `chunk_stream_vsyncs` (`12.8` vsyncs to the first sector, `0.4` a sector)
+flight; the poll reads it busy at `932` and `934` and done at `936`
 (disc probe of `FUN_8003DE7C`, `FUN_8003E800` and `FUN_801D65D8` under the film's pad).
+Each read runs `7_029_100` cycles plus `225_800` a sector after the first from the queue's issue
+(`gp+0x988 = 1`, `0x8003F158`) to the driver's idle state `6` (`gp+0x980`, `0x8003DC7C`):
+`7_706_5xx` for four sectors, `8_384_5xx` for seven, `10_416_6xx` for sixteen, read off a
+breakpoint film of both words with the CPU cycle on this film and on `uru_field_run`. The
+loader issues and polls from the same early point of its frame, so a four-sector section
+(`13.65` vsyncs) is polled done `14` vsyncs after its issue. The scene-load law
+(`chunk_stream_vsyncs`, fitted on door hops from the frame the departure issues its chunk) reads
+these reads `216_750` cycles longer and put each four-sector section a frame late.
 
 The port models the pre-stage (`World::tick_battle_prestage`, `WorldToggles::field_battle_prestage`,
 on). With no track swap or side-band load in flight, the poller's block
@@ -2257,7 +2264,8 @@ the settle counter and the loader; a swap or side-band walk zeroes the stage and
 and its landing re-arms both (`0x800247E4`, `0x80024ACC`); the mode switch parks it at stage `0`
 and restarts the loader at stage `2` on a return to `0`, as the settled `4C 54` does
 (`0x801E1B24`); a departure's state `0` parks it (`0x800219A0`). The scene host builds the read
-plan at a field entry (`select_sections` over PROT 863..866). In the retail-faithful load holds the
+plan at a field entry (`select_sections` over PROT 863..866) and rebuilds it when a member's
+equipment changes, since case 4 selects from the live roster bytes as it walks each head. In the retail-faithful load holds the
 switch's stage `1` and a departure's state `1` wait out the read in flight, and the engine's Nivora
 switch holds from vsync `930` to `940`, as retail's does. The walk film seats the
 machine and its read off the state (`seat_battle_prestage`).

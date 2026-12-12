@@ -79,6 +79,7 @@ impl SceneHost {
             field_triggers: (Vec::new(), Vec::new()),
             field_intra_teleports: (Vec::new(), Vec::new()),
             field_man_cache: None,
+            prestage_plan_equipment: [[0; 5]; 4],
             last_trigger_tile: None,
             new_game_defaults: None,
             // DAT_8007B6EC boot value - FUN_8001FFA4 stores -1.

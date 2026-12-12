@@ -409,6 +409,43 @@ impl SceneHost {
         }
     }
 
+    /// Each member's first five equipment bytes, the key the pre-stage's
+    /// section select reads.
+    pub(super) fn prestage_equipment_key(&self) -> [[u8; 5]; 4] {
+        std::array::from_fn(|id| {
+            let s = self.world.member_look_equipment(id);
+            [s[0], s[1], s[2], s[3], s[4]]
+        })
+    }
+
+    /// Rebuild the pre-stage's read plan when a member's equipment changed
+    /// since it was built. The loader selects a member's sections from the
+    /// equipment as it stands when it walks that member's head (case `4` of
+    /// `FUN_80052770` compares each record against the live roster bytes at
+    /// `0x8008489E + (id - 1) * 0x414`), not as it stood at
+    /// the field entry: a state seated past the entry, or an equip made in the
+    /// scene, reads the sections the live equipment names. `nivora`'s Delilas
+    /// intro reads Vahn's sections at `8192`, `8192` and `14336` bytes
+    /// (`FUN_800559EC`'s size, a breakpoint film from
+    /// `nivora_cutscene_delilas_intro`), which the plan the seed's entry built
+    /// read as three of `8192`.
+    pub(super) fn refresh_battle_prestage_plan(&mut self) {
+        if !matches!(
+            self.world.mode,
+            legaia_engine_mode::mode::SceneMode::Field
+                | legaia_engine_mode::mode::SceneMode::WorldMap
+        ) {
+            return;
+        }
+        let key = self.prestage_equipment_key();
+        if key == self.prestage_plan_equipment {
+            return;
+        }
+        self.prestage_plan_equipment = key;
+        let plan = self.battle_prestage_plan();
+        self.world.set_battle_prestage_plan(plan);
+    }
+
     /// The battle pre-stage's read plan for this scene
     /// ([`legaia_engine_core::world::BattlePrestagePlan`]): the battle effect
     /// file's sectors (PROT 0979, `FUN_8003E360`) and, per roster id, the

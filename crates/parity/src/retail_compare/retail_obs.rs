@@ -1078,9 +1078,16 @@ pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
             // A read none of whose sectors has arrived still runs its
             // first-sector latency: take it as just issued.
             let v = if s > 0 && s == retail.cd_read_sectors {
-                legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(s)
+                u32::from(legaia_engine_core::world::prestage_read_vsyncs(
+                    s.min(u32::from(u16::MAX)) as u16,
+                ))
             } else {
-                legaia_engine_field::scene_transition_actor::chunk_read_left_vsyncs(s)
+                // Tick `0` spends the state's own vblank: the sectors the
+                // state counts are still to arrive on the vsync after it
+                // (`ropeway_field_route_walk` reads `14` at the save and on
+                // the film's first row, and the poll finds the read done on
+                // the frame from vsync `8`).
+                legaia_engine_field::scene_transition_actor::chunk_read_left_vsyncs(s) + 1
             };
             v.min(0xFFFF) as u16
         })

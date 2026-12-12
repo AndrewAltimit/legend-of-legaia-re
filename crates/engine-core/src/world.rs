@@ -231,7 +231,9 @@ pub use field_xa::{
 };
 mod battle_prestage;
 mod field_loop;
-pub use battle_prestage::{BattlePrestage, BattlePrestagePlan};
+pub use battle_prestage::{
+    BattlePrestage, BattlePrestagePlan, PRESTAGE_READ_FIRST_CYCLES, prestage_read_vsyncs,
+};
 pub use field_loop::rebuild_battle_party_table;
 mod field_movement;
 pub use field_movement::{ACTION_DASH_BUTTON, ACTION_JUMP_BUTTON, AmbientPlayerProbe};

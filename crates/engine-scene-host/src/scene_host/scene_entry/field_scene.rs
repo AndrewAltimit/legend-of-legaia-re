@@ -964,6 +964,7 @@ impl SceneHost {
         // The field init zeroes the battle pre-stage's words, and the music
         // poller streams the party's battle files from its third frame on.
         let plan = self.battle_prestage_plan();
+        self.prestage_plan_equipment = self.prestage_equipment_key();
         self.world.arm_battle_prestage_for_field_entry(plan);
         match self
             .scene
