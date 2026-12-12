@@ -228,8 +228,7 @@ reaction clips on other cursors. Both captures were stepped from
 name it as their `cast_ground_source`: the corpus reads that state's grounds
 (`RetailObs::seat_cast_ground`, the report's `cast_ground_source` detail) and
 the replay stands every combatant on them (`RetailBattle::inflight_ground`).
-`theeder_summon_value_rows_rising` reads `.914` to `.999`, `_parked` `.908` to
-`.999`. A harness seat.
+A harness seat.
 
 **The value rows ride their plates' glide.** A row-aimed cast's value window opens each row's
 name plate (records `0x60..`) and its value record (`0x5C..`) on one frame (`0x801E8128..`). The

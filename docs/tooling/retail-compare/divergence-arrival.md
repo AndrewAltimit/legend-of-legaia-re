@@ -104,8 +104,7 @@ leaves the eye wherever the last moving frame put it. `keikoku_chest_pre` and
 composes. The image child therefore lands retail's eye translation after its
 snap too (`RetailObs::seat_eye`, `LEGAIA_SEAT_EYE`,
 `ZoneFollow::seat_eye_after_snap`), and the engine's ease carries on from it
-the next frame the player moves. The two chest frames read `.958` to `.994`
-and `.966` to `.998`. The headless `camera` channel keeps the snap's eye and
+the next frame the player moves. The headless `camera` channel keeps the snap's eye and
 scores it against the staging descriptor ([below](#the-staging-descriptor)).
 
 Pitch, yaw and `H` sit on the same descriptor list and the same moved-frame
@@ -497,7 +496,7 @@ a compass walk seated carries the target byte and that cursor
 is met once the engine's leg on the same placement
 (`World::npc_compass_walk_accum`) has spent as many - or has landed. A leg
 spends one unit a vsync, so the image child's gate takes the display lag's
-vsyncs off. The `npcs` channel reads `0.973` to `1.000` on that state.
+vsyncs off.
 
 The same capture shape exposed an engine defect on the frame grid's other
 side. A turn (`B8 <id> <dir> <budget>`) raises the same `0x400` on its NPC

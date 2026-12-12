@@ -528,9 +528,7 @@ cursor `+0x9E` and clock `+0x9C`, and the from-values `FUN_801E3E00` takes
 on a keyframe's first frame) goes to the child as `LEGAIA_SEAT_LIGHTS` and
 is stood on the engine's light of the same parent on the capture frame,
 re-interpolated the display lag back (`World::seat_attached_light`; a
-light the engine never spawned stays missing). `dream_noa_lights` `.830`
-to `1.000`, `dream_noa_name_dialog` `.736` to `.999`,
-`dream_noa_desperate_dialog` `.379` to `.999`. A harness seat.
+light the engine never spawned stays missing). A harness seat.
 A take-back that lands on the keyframe's first frame, or on the snap the
 frame before it, stands the light on its from-values: that frame captured
 them and drew the light as it stood. `juui1_vortex_tunnel`'s glow over Noa
@@ -551,8 +549,7 @@ retail holds more and retiring the surplus (`World::install_mesh_part_snapshot`)
 A record the engine already holds in retail's number and colour words is
 its program's own work and stays the engine's: `eddoman`'s rising record
 `0x3A0` stands two passes ahead in the RAM, and seated it cost
-`credits_eddoman_fullscreen_pcsx` `.003`. The six `juui1_vortex_*` rows read
-`.942` to `.979` (`.737` to `.821` before). A harness seat.
+`credits_eddoman_fullscreen_pcsx` `.003`. A harness seat.
 A part seated inside the display lag is left out: the displayed frame
 had not drawn it. A record whose program runs straight into one `WAIT`
 and its `HALT` gives each part its age off the wait `+0x54` (`8` a vsync),

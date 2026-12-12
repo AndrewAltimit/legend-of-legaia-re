@@ -253,9 +253,7 @@ engine verdict:
   `World::seed_placement_tilt`). The party in `juui1` sways on looping
   streams that the gate meets out of phase: the replay drew Vahn rolled
   `-137` and Noa `-251` where retail held them upright, and Gala upright where
-  retail's `16 00 00 3C 00` had just begun his `-20` to `0` ramp. With the
-  angles seated, `juui1_vortex_tunnel` goes from `image` `.958` to `1.000`
-  and `juui1_vortex_entry` from `.970` to `.981`.
+  retail's `16 00 00 3C 00` had just begun his `-20` to `0` ramp.
   The field menu lock is the same kind of history. A record raises it with
   `2E 1B` into the scratchpad story word `_DAT_1F800394` (`0x0800_0000`),
   which the save does not hold, and the field party HUD `FUN_801D0D38` bails

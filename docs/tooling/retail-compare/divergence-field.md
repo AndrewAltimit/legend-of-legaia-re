@@ -20,9 +20,7 @@ moved on the displayed frame's pair (`RetailBattle::engine_image_displayed_bysta
 RAM ground's: the pass that drew the frame on screen derived its bits on poses a pass older
 still, and on the RAM's ground the engine's test agrees with the RAM's own bits (Noa's
 capture: Vahn clear, Gala `0x83000000`), where on the displayed ground it ghosts Vahn,
-whom retail draws solid. `battle_rikuroa_party_vahn_chain_open` `image` `.882` to `.986`,
-`battle_ropeway_party_noa_sonic_javelin_open` `.875` to `.988`,
-`battle_cave01_blue_piura_strike` `.991` to `1.000`; no battle state falls. A film runs on
+whom retail draws solid. A film runs on
 from the RAM's ground, so `cast-sequence.py` drops the seat. A harness seat.
 
 ## A rung's phase is time since the install
@@ -34,8 +32,7 @@ four rungs swing `22` units in antiphase: the party's floor reads anywhere from
 state's own oscillators are written over the engine's
 ([`retail_floor_bobs`](../../../crates/parity/src/retail_compare/seeds.rs),
 `World::seed_floor_ladder`) at the headless sample, and on the capture frame taken
-back by the display lag (`LEGAIA_SEAT_FLOOR_BOBS`). `concnow_field_door_hop_settled`
-`image` `.658` to `.948`, `footing` `.96` to `1`.
+back by the display lag (`LEGAIA_SEAT_FLOOR_BOBS`).
 
 ## A glide's start pose is history
 
@@ -50,8 +47,7 @@ The state records the start: the mover's `+0x90` block holds `(start, end)` per 
 it (`Camera::seat_glide_pairs`, the image child's `LEGAIA_SEAT_GLIDE_PAIRS`) with
 retail's progress, the headless sample on the RAM's and the child on the displayed
 pass's. It takes only when the block's ends are the engine's own: a wrong endpoint is a
-wrong shot and goes on reading as one. `concnow_field_door_hop` `camera` `.752` to `1`,
-`image` `.49` to `.888`; `kor5_post_436_organic` `camera` `.993` to `1`.
+wrong shot and goes on reading as one.
 
 ## A scripted shot draws the globals
 
@@ -67,8 +63,7 @@ globals (`frame_step::scripted_view`).
 The same record walks the sky dome, a placed object, with `C1 14 84 4A`. That arm is
 now live on an object target, and an object's leg spends the frame step once a game
 frame: at step `1` the `64 * s / 128` step truncates to nothing, at step `2` it moves
-one unit, which is `2135` in the state from the `A3 14 10 0F` seat at `1984`. `image`
-`.530` to `.996`.
+one unit, which is `2135` in the state from the `A3 14 10 0F` seat at `1984`.
 
 ## A script-held height is not a footing
 

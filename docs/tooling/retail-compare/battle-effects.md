@@ -445,7 +445,7 @@ past the displayed frame, as on a capture saved mid-pass.
 
 Routing every consumer through the phase measured that way: over 86 retail
 battle states and six field states it moved six images, one up
- and five down -
+and five down -
 `gimard_burning_attack` `.872` to `.712` (its module walk yaw taken back one
 pass instead of two), `battle_vahn_tri_somersault_super` `.948` to `.912`,
 `cort_evolved_final_crisis_mid_cast` `.997` to `.970`,

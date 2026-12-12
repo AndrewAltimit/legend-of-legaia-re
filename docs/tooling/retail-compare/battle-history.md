@@ -177,8 +177,7 @@ ring still holds it (an amount reads `0` once its number has left the
 screen), and the string's total `DAT_8007BD14` - the `TOTAL` the combo
 cluster draws, which the melee kernel's HP write stores - which the hit that
 lands the total completes (`BattleState::forced_melee_total`). The rolls
-still draw, so the stream advances as retail's did. `noa_levelup_fight_pre`
-reads `camera` `.970` to `1.000` and `image` `.790` to `.996`.
+still draw, so the stream advances as retail's did.
 
 A party **row-aimed** cast (Theeder's `0x82`, and `0x86` / `0x8D` / any
 every-enemy cast) pushes each struck seat on the ring with a `0` amount and

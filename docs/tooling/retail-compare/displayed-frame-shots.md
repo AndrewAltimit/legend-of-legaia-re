@@ -20,8 +20,7 @@ Break's two masters from `(-509, 1099)` against retail's caster at
 capture of a monster's magic cast: the snap is that capture's ground, and
 held through every monster cast of the replayed fight it moved a strike
 capture's fight off the headless seed's, so the strike never reached its
-phase (`battle_rugi_barra_strike`). `battle_rugi_slippery_poisonous_breath_mid_cast`
-read `.966` to `.982`.
+phase (`battle_rugi_barra_strike`).
 
 ## A monster's strike stands on the walked-back pose
 
@@ -98,8 +97,7 @@ and the one its arm read, the walk back took the first within the slack, `(0,
 table's own and exact, where the stored one depends on where in the pass the
 state was cut, so a pairing is ranked on the arm's heading first: `(1, 1)`
 rebuilds the arm's `807` exactly (the store `4` off) and reads the film's
-`822`. On it the walk back lands on `2152`, `image` `.877` to `.985`, and
-`battle_garmel_party_noa_lizard_tail_mid` reads `.983` to `.988`. The pairing is named by hand
+`822`. The pairing is named by hand
 where a film confirms it: a target can turn between two states without a clip
 commit, and from `battle_garmel_party_noa_lizard_tail_open` the
 `battle_garmel_party_noa_lizard_tail_mid` walk back turns `73` units and reads

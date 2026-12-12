@@ -90,8 +90,7 @@ close-up. The image child therefore stands on retail's own table
 (`LEGAIA_SEAT_MENU_GLIDE_POSE`, `displayed_menu_glide_pose`): each walking
 component's live word less the lag's increments. A component the table has
 landed keeps the engine's walk: pitch reaches `32` at `3` a frame well ahead of
-the translation, and the table no longer says when. `gaza2_card_first_menu`
-`.944` to `.963`, `cort_evolved_card_first_menu` `.932` to `.944`.
+the translation, and the table no longer says when.
 
 The evolved-Cort prompt's residual does not move with its cycler or scroller
 seats: removing `LEGAIA_SEAT_CLUT_FX` or `LEGAIA_SEAT_VRAM_RECTS`, or moving the
