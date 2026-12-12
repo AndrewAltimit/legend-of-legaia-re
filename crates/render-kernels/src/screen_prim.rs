@@ -609,43 +609,42 @@ pub fn sky_band_prims(sprites: &[crate::world_map_sky::SkySprite]) -> Vec<Screen
     use crate::world_map_sky::{SKY_CLUT, SKY_TPAGE};
     // One axis of a sprite as runs of (screen start, length, texel start,
     // texel end): the whole run when its end fits a `u8`, else the run up to
-    // texel `255` and a one-pixel run on it.
-    fn runs(at: i16, len: i16, tex: u8) -> Vec<(i16, i16, u8, u8)> {
+    // texel `255` and a one-pixel run on it. At most two, so no allocation.
+    type Run = (i16, i16, u8, u8);
+    fn runs(at: i16, len: i16, tex: u8) -> [Option<Run>; 2] {
         let end = i32::from(tex) + i32::from(len);
         if end <= 255 || len <= 1 {
-            return vec![(at, len, tex, end.clamp(0, 255) as u8)];
+            return [Some((at, len, tex, end.clamp(0, 255) as u8)), None];
         }
         let head = (255 - i32::from(tex)) as i16;
-        let mut out = Vec::with_capacity(2);
+        let tail = Some((at.saturating_add(head), len - head, 255, 255));
         if head > 0 {
-            out.push((at, head, tex, 255));
+            [Some((at, head, tex, 255)), tail]
+        } else {
+            [tail, None]
         }
-        out.push((at.saturating_add(head), len - head, 255, 255));
-        out
     }
-    sprites
-        .iter()
-        .flat_map(|s| {
-            let cols = runs(s.x, s.w, s.u);
-            let rows = runs(s.y, s.h, s.v);
-            rows.into_iter().flat_map(move |(y0, h, v0, v1)| {
-                cols.clone().into_iter().map(move |(x0, w, u0, u1)| {
-                    let (x1, y1) = (x0.saturating_add(w), y0.saturating_add(h));
-                    ScreenPrim::Textured(ScreenQuad {
-                        xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
-                        uv: [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
-                        clut: SKY_CLUT,
-                        tpage: SKY_TPAGE,
-                        color: s.color,
-                        gouraud: None,
-                        semi_transparent: false,
-                        ot_index: WORLD_MAP_SKY_OT,
-                        depth: Some(CornerDepth::new([1.0; 4])),
-                    })
-                })
-            })
-        })
-        .collect()
+    let mut out = Vec::with_capacity(sprites.len() + 4);
+    for s in sprites {
+        let cols = runs(s.x, s.w, s.u);
+        for (y0, h, v0, v1) in runs(s.y, s.h, s.v).into_iter().flatten() {
+            for (x0, w, u0, u1) in cols.into_iter().flatten() {
+                let (x1, y1) = (x0.saturating_add(w), y0.saturating_add(h));
+                out.push(ScreenPrim::Textured(ScreenQuad {
+                    xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
+                    uv: [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
+                    clut: SKY_CLUT,
+                    tpage: SKY_TPAGE,
+                    color: s.color,
+                    gouraud: None,
+                    semi_transparent: false,
+                    ot_index: WORLD_MAP_SKY_OT,
+                    depth: Some(CornerDepth::new([1.0; 4])),
+                }));
+            }
+        }
+    }
+    out
 }
 
 /// The **screen-effect push** the field overlay's colour-tween actor emits
