@@ -107,11 +107,17 @@ only rise, and a fall goes through the
 [Capture coverage](capture-coverage.md) takes its denominator from the disc,
 so the corpus is widened where no state yet looks.
 
-The frame carries two kinds of score. `image` is the share of `8 x 8` blocks whose
-mean colour is close to retail's: `1.000` means nothing on the picture is visibly
-wrong, not that the picture is identical. `exact` is the share of
-[identical pixels](retail-compare.md#the-pixel-scores), and it is the one to quote
-for "the same frame".
+The frame is drawn the way the GPU draws it: PSX mode on the native `320 x 240`
+target, compared with the crop of retail's displayed VRAM, under the console's
+raster rules or, for a state made in PCSX-Redux, that emulator's
+([the image channel](retail-compare.md#the-image-channel)). It carries two kinds
+of score. `image` is the share of `8 x 8` blocks whose mean colour is within a
+tolerance of retail's: `1.000` means nothing on the picture is visibly wrong, not
+that the picture is identical, and it serves as an alarm. `exact` is the share of
+[identical pixels](retail-compare.md#the-pixel-scores), and only a frame at `1.000`
+on it is a match. Each frame's `exact` is ratcheted on its own: it may not fall
+by more than a small cross-GPU margin, and a frame that was identical may not lose
+a pixel.
 
 A frame below that owes an explanation for each pixel it misses.
 [The register of pixel reasons](pixel-reasons.md) holds the measured ones, for the stills
@@ -144,7 +150,7 @@ the cue retail plays, on the same clock, or it does not, so `film-cues.py
 --check` holds the sound cues of the committed film sets to
 `scripts/ci/film-cue-baseline.json`
 ([the cue ratchet](cast-sequence-oracle.md#the-cue-ratchet)), and the full gate
-films a fixed dozen of them on every run. A cue that stops playing fails there
+films a fixed set of them on every run. A cue that stops playing fails there
 while the picture's score barely moves. A walk film's `rand()` word agrees with
 retail's draw for draw or parts from it, so `walk-film-rand.py --check` holds
 how far each field state's idle film agrees
