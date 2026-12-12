@@ -736,7 +736,10 @@ play page draws the same way: each frame it asks
 vertex stage reads as `u_gte_mvp` with the integer `MVMVA` (`gteMvmva`) and the
 focus and eye words (`u_gte_focus`, `u_gte_eye`). A draw under the camera takes
 registers of its own: an instanced run carries them per instance (`u_gte_inst`, an
-RGBA32F row an instance, read by `gl_InstanceID`), so it still draws as one call.
+RGBA32F row an instance, read by `gl_InstanceID`), so it still draws as one call. A frame
+drawn by entry gives each placement a link base of its own; an instance carries its link
+word above its cue mode (`a_inst_m3.w`), so the run still forms. The page asks for each
+distinct draw matrix once a frame (a memo over `play_gte_draw_matrix`).
 Consecutive field-FX parts of one shape merge the same way into one mesh: each
 part's registers and model ride its row (`u_gte_draw` 3, the row
 `gl_VertexID / u_part_verts`), so the overworld's river mist, 32 parts, draws as
