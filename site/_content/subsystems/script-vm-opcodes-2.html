@@ -140,10 +140,8 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
     <li><code>deroa_field_route_walk</code>&rsquo;s <code>P2[9]</code> arms a glide with flat <code>23</code>&rsquo;s arc in flight, and the mover runs behind the helper and the watcher on the arming pass.</li>
   </ol>
   <p class="provenance">Port: <code>World::arc_pair_waits_a_frame</code> (<code>FieldScriptArc::fresh</code>), <code>World::glide_armed_after_walk</code> and <code>FieldVmState::dead_arc_slices</code>. Evidence: breakpoint walk films (PCSX-Redux) of each beat.</p>
-  <aside class="callout callout-limit">
-    <p class="callout-title">The landing frame&rsquo;s follow is not reproduced</p>
-    <p>The watcher calls the follow ease ahead of its retire test (<code>0x801D5D70..0x801D5DA0</code>, then <code>0x801D5DB4</code>), so the camera follows on the landing frame too (<code>FieldScriptActorState::follow_landed</code>). The port&rsquo;s camera still holds that frame&rsquo;s focus a step short on <code>tunnelc</code> <code>P2[6]</code> (focus X <code>-3007</code> where retail&rsquo;s is <code>-3008</code>); what holds it is not traced.</p>
-  </aside>
+  <p>The watcher calls the follow ease ahead of its retire test (<code>0x801D5D70..0x801D5DA0</code>, then <code>0x801D5DB4</code>), so the camera also follows on the landing frame (<code>FieldScriptActorState::follow_landed</code>), the focus pinned on the landed player rather than where the locked player tick&rsquo;s pass began (<code>tunnelc</code> <code>P2[6]</code>: focus X <code>-3008</code> on vsync <code>74</code>).</p>
+  <p>A glide armed in the same slice ahead of the arc is linked past the walk&rsquo;s end with the pair and does not carry the walk on to it (<code>FieldVmState::mover_linked_tick</code>): <code>deroa</code> <code>P2[9]</code> arms <code>45 0B .. 45 00</code> and arcs flat <code>23</code> in one slice, and the arc takes its first step a frame later.</p>
 
   <h4 id="arc-capture">Retail capture of a player arc</h4>
   <p><code>town01</code>&rsquo;s walk-on tiles <code>(30..32, 19)</code> spawn <code>P2[12..14]</code>, each a player arc <code>C3 F8 01 &lt;x&gt; 10 60 00 18 00</code> (sub-<code>1</code>, apex <code>0x60</code>, frames <code>0x18</code>) behind a pad-direction test. The capture starts from <code>s3_rimelm_freeroam</code> with a position poke to <code>(3904, 2700)</code> and Down held (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_w5b_field_watch.lua"><code>autorun_w5b_field_watch.lua</code></a>).</p>

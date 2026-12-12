@@ -238,9 +238,14 @@ pass. The engine keeps the rule in `World::arc_pair_waits_a_frame`
 
 The watcher calls the follow ease ahead of its retire test
 (`0x801D5D70..0x801D5DA0`, then `0x801D5DB4`), so the camera also follows on
-the landing frame (`FieldScriptActorState::follow_landed`). The port's camera
-still holds the landing frame's focus a step short on `tunnelc` `P2[6]`
-(focus X `-3007` where retail's is `-3008`); what holds it is not traced.
+the landing frame (`FieldScriptActorState::follow_landed`), the focus pinned
+on the landed player rather than where the locked player tick's pass began
+(`tunnelc` `P2[6]`: focus X `-3008` on vsync `74`).
+
+A glide armed in the same slice ahead of the arc is linked past the walk's
+end with the pair and does not carry the walk on to it
+(`FieldVmState::mover_linked_tick`): `deroa` `P2[9]` arms `45 0B .. 45 00` and
+arcs flat `23` in one slice, and the arc takes its first step a frame later.
 
 #### Retail capture of a player arc
 
