@@ -100,6 +100,22 @@ pub fn shader_params(cut: Option<(f32, u32)>, span_h: Option<f32>) -> [f32; 4] {
     }
 }
 
+/// [`shader_params`] for a frame that links by ordering-table entry
+/// without the near reject: with no `cut`, `link` (`(sz_per_w, ot_shift)`)
+/// fills the scale lanes and leaves `enable` at `0`, so the entry key has
+/// its `SZ` scale and nothing is rejected (the overworld,
+/// `camera_frame::prim_link_scale`). With a `cut`, the cut's own lanes win.
+pub fn shader_params_linked(
+    cut: Option<(f32, u32)>,
+    span_h: Option<f32>,
+    link: Option<(f32, u32)>,
+) -> [f32; 4] {
+    match (cut, link) {
+        (None, Some((sz_per_w, shift))) => [0.0, sz_per_w, shift as f32, NEAR_OTZ as f32],
+        _ => shader_params(cut, span_h),
+    }
+}
+
 /// The view depth (clip `w`) that `buckets` ordering-table slots span under
 /// [`shader_params`]' parameters: a slot is `4 << ot_shift` `SZ` (the leaves'
 /// `OTZ = (ZSF * sum) >> 12` with `ZSF4 = 0x400 >> ot_shift`, then `andi
@@ -884,6 +900,14 @@ mod tests {
         assert_eq!(shader_params(Some((1.0, 2)), None)[0], 1.0);
         assert_eq!(shader_params(Some((1.0, 2)), Some(256.0))[0], 256.0);
         assert_eq!(shader_params(None, Some(256.0)), [0.0; 4]);
+        assert_eq!(
+            shader_params_linked(None, None, Some((1.0, 3))),
+            [0.0, 1.0, 3.0, NEAR_OTZ as f32]
+        );
+        assert_eq!(
+            shader_params_linked(Some((6.0, 3)), None, Some((1.0, 2))),
+            shader_params(Some((6.0, 3)), None)
+        );
     }
 
     #[test]

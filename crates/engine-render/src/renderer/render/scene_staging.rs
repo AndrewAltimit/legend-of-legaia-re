@@ -492,9 +492,15 @@ impl Renderer {
             }
             if let Some(base) = link_base
                 && order.is_some()
-                && flags[3] < 0.0
             {
-                flags[3] -= (crate::LINK_WORD_STRIDE * (1 + base.min(0x3_FFFE))) as f32;
+                if flags[3] < 0.0 {
+                    flags[3] -= (crate::LINK_WORD_STRIDE * (1 + base.min(0x3_FFFE))) as f32;
+                } else if flags[3] > 0.0 {
+                    // The overworld's order word rides in `flags.z / 2`
+                    // above the occlusion bit; its link base rides with it,
+                    // held where the half-step occlusion word stays exact.
+                    flags[2] += (2 * crate::LINK_WORD_STRIDE * (1 + base.min(0xFFFE))) as f32;
+                }
             }
             let model = match inv_vp {
                 Some(inv) => model_rows(&(inv * mvp)),

@@ -681,7 +681,7 @@ impl PlayWindowApp {
                 self.psx_render,
             ) && std::env::var_os("LEGAIA_DIAG_NO_PRIM_ORDER").is_none(),
         );
-        // ... and a battle draws each entry in link order
+        // ... and a battle and the overworld draw each entry in link order
         // (`camera_frame::prim_link_entries`).
         r.set_link_entries(
             legaia_engine_field::camera_frame::prim_link_entries(draw_mode)
@@ -712,7 +712,9 @@ impl PlayWindowApp {
             SceneMode::Battle => true,
             _ => !self.field_debug_camera,
         } && std::env::var_os("LEGAIA_DIAG_NO_PRIM_NEAR").is_none();
-        r.set_prim_near_reject(
+        // The overworld runs no near reject here but links by entry, on its
+        // own `SZ` scale (`camera_frame::prim_link_scale`).
+        r.set_prim_near_reject_linked(
             legaia_engine_field::camera_frame::prim_near_cut(
                 self.session.frame_draw_mode(),
                 retail_camera,
@@ -721,6 +723,11 @@ impl PlayWindowApp {
                 self.session.frame_draw_mode(),
                 retail_camera,
                 self.session.camera.globals.0[9] as f32,
+            ),
+            legaia_engine_field::camera_frame::prim_link_scale(
+                self.session.frame_draw_mode(),
+                retail_camera,
+                self.overworld_curve_scale(cutscene_cam),
             ),
         );
         // The GTE's register limits (`camera_frame::gte_saturation`), read

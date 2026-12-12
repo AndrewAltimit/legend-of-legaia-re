@@ -98,6 +98,12 @@ pub(super) struct DrawLists<'m> {
     /// (`WorldToggles::battle_gpu_census_bodies`).
     pub body_marks: Vec<usize>,
     pub color_body_marks: Vec<usize>,
+    /// Each draw's place in the frame's link order on the overworld
+    /// (`camera_frame::overworld_link_rank`), by textured draw index; a
+    /// draw left out links with the effect nodes.
+    pub link_rank_marks: Vec<(usize, u32)>,
+    /// [`Self::link_rank_marks`] by colour draw index.
+    pub color_link_rank_marks: Vec<(usize, u32)>,
 }
 
 /// The per-draw cues every mode's pass shares: the player's op-`4C 81` tint
@@ -179,6 +185,8 @@ impl<'m> DrawCtx<'_, 'm> {
             color_occl_fade_marks: Vec::new(),
             body_marks: Vec::new(),
             color_body_marks: Vec::new(),
+            link_rank_marks: Vec::new(),
+            color_link_rank_marks: Vec::new(),
         };
         // Object-effect clips (a raised `+0x42`, field-VM `4C C2`): the
         // draw indices that carry one, staged on the renderer below.

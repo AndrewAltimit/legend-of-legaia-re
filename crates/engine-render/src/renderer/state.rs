@@ -1038,7 +1038,9 @@ impl Renderer {
     /// semi-transparent alike. Off, primitives sort by their exact mean and
     /// every semi-transparent one draws after the opaque ones of its depth.
     /// Takes effect with [`Self::set_field_prim_order`] under PSX mode, and
-    /// needs the near reject's parameters ([`Self::set_prim_near_reject`]).
+    /// needs the entry's `SZ` scale: the near reject's parameters
+    /// ([`Self::set_prim_near_reject`]) or a link scale
+    /// ([`Self::set_prim_near_reject_linked`]).
     /// Held until the next call.
     pub fn set_link_entries(&self, on: bool) {
         self.link_entries.set(on);
@@ -1046,10 +1048,7 @@ impl Renderer {
 
     /// Whether the next scene render draws by entry.
     pub fn link_entries_active(&self) -> bool {
-        self.link_entries.get()
-            && self.prim_link_order_active()
-            && self.prim_near.get()[0] >= 0.5
-            && self.prim_near.get()[1] > 0.0
+        self.link_entries.get() && self.prim_link_order_active() && self.prim_near.get()[1] > 0.0
     }
 
     /// Stage each draw's place in the frame's link order for
@@ -1300,10 +1299,22 @@ impl Renderer {
     /// `span_h` arms the GPU's polygon-size limit on top
     /// ([`legaia_render_kernels::prim_near_reject::gpu_span_rejected`]).
     pub fn set_prim_near_reject(&self, cut: Option<(f32, u32)>, span_h: Option<f32>) {
+        self.set_prim_near_reject_linked(cut, span_h, None);
+    }
+
+    /// [`Self::set_prim_near_reject`], with the `(sz_per_w, ot_shift)` a
+    /// frame that links by entry ([`Self::set_link_entries`]) keys on when
+    /// it runs no near reject (`link`, the overworld's
+    /// `camera_frame::prim_link_scale`;
+    /// [`legaia_render_kernels::prim_near_reject::shader_params_linked`]).
+    pub fn set_prim_near_reject_linked(
+        &self,
+        cut: Option<(f32, u32)>,
+        span_h: Option<f32>,
+        link: Option<(f32, u32)>,
+    ) {
         self.prim_near
-            .set(legaia_render_kernels::prim_near_reject::shader_params(
-                cut, span_h,
-            ));
+            .set(legaia_render_kernels::prim_near_reject::shader_params_linked(cut, span_h, link));
     }
 
     /// The GTE's register limits under PSX mode
