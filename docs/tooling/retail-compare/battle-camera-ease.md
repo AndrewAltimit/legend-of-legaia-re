@@ -44,8 +44,7 @@ striker's walk back every pass (`battle_rikuroa_party_vahn_chain_open`: `592`,
 `566`, `537`, `510` on the passes after the state, a PCSX-Redux read of the
 step table), so a replay a pass apart lands `28` off, and the bodies the
 [near-camera ghost](../../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)
-draws beside the eye swing a third of the screen on it (`image` `.840` to
-`.885`; `battle_ropeway_party_vahn_slash_kick_mid` `.722` to `.766`).
+draws beside the eye swing a third of the screen on it.
 
 The focus follows the yaw's phase. A yaw whose endpoint agrees to the unit
 takes retail's live value - retail's point in its ease - and a focus
@@ -94,8 +93,7 @@ when the rescaled counter is within the same `0x3F`; the rung stays the engine's
 hblanks, over `0x1FF`), and `512 + 362 * 4/3` lands `994` beside retail's `997`
 where the engine's own `874` stood `123` off. A Done-band capture (`0x51`) is
 pinned from the Done arm `0x50`, since `0x51`'s first pass arms case 8 off the
-counter and the gate tick is that pass (`camera` `.973` to `1.0`, `image` `.635`
-to `.669`).
+counter and the gate tick is that pass.
 
 The slack guards the rung, so where the rung is known on both sides the pin
 does not need it. An Attack's counter climbs from the Attack arm's `0x200`
@@ -124,9 +122,7 @@ walks 60 vsyncs (counter `512` to `596`) to her first swing. The replay
 stands her near her end-of-combo pair, and she arrives in under ten. That
 is the gap: about 400 vsyncs from `0x14` to `0x50` in the replay against
 465 in retail. Pinned,
-case 8's yaw lands on retail's (`camera` `.903` to `1.0`, `image` `.514` to
-`.600`), and `gaza2_card_pre_neo_star_slash` with it (`.886` to `1.0`, `.668`
-to `.810`).
+case 8's yaw lands on retail's, and `gaza2_card_pre_neo_star_slash` with it.
 
 So a party Attack captured in its Done band also places the walk's start
 (`RetailBattle::party_approach`, through the same `CaptureApproach` a
@@ -345,7 +341,7 @@ while the rings name the keyframe it showed. `cort_evolved_card_doomsday_mid_cas
 holds Cort's clip `7` on a cursor ring of `128, 96, 64`, `32` a pass, which is
 `8` a vsync over four-vsync passes; the retake drew `80`, and the ring's `64`
 reads `image` `.894` to `.997`. Across the corpus's cast states the seat also
-lifts `battle_teien_berserker_stone_circle_mid_cast` (`.945` to `.964`),
+lifts `battle_teien_berserker_stone_circle_mid_cast`,
 `battle_nilboa_neo_grude_power_up_mid_cast` and
 `battle_taiku_thermo_void_accessories_mid_cast`, and moves no state down by
 more than `.002`. Grade `capture`.

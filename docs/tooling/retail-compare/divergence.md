@@ -326,8 +326,7 @@ strike frame re-derives its bits on the displayed pose
 (`LEGAIA_BATTLE_CAM_ALIGN`'s live half) instead of keeping the replay's:
 `battle_garmel_party_noa_lizard_tail_mid`'s replay ghosted Vahn, `1624` units
 from the test point against a radius of `1228` on retail's pose, where
-retail's frame draws him solid (`image` `.902` to `.911`;
-`battle_ropeway_party_gala_flying_knee_mid` `.910` to `.928`).
+retail's frame draws him solid.
 
 A party seat's first swing (`ctx[+0x15] == 1`) dates its strike loop on the
 accumulator `ctx[+0x87C]`, which climbs `8 * step` a pass from the commit
@@ -335,4 +334,4 @@ that opened it. A ghost pose walked back further than that stands on a pass
 before case 7 armed, so it holds the displayed pose:
 `battle_ropeway_party_noa_sonic_javelin_open` (accumulator `48`) ghosted Vahn
 `17` units inside the radius on the further walk, where the displayed pose
-clears him by `43` and retail draws him solid (`.854` to `.861`).
+clears him by `43` and retail draws him solid.

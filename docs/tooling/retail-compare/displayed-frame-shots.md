@@ -79,9 +79,7 @@ The headless camera channel reads the same fact: where the snap stands the
 attacker on the heading its pass stored, the strike's turn as the RAM states it
 (`RetailBattle::strike_arm_turn`) is taken back off the probe's yaw
 (`ground_snap::strike_heading_target`), so the channel reads the counter and the
-law rather than an eight-unit slack (`battle_jou_party_gala_chain_mid` `camera`
-`.979` to `1.000`, `battle_ropeway_party_gala_flying_knee_mid` `.981` to
-`1.000`).
+law rather than an eight-unit slack.
 
 What the RAM cannot recover is the heading on the pass a target's hit
 reaction re-faced it: the rings keep no heading, so the target's ring slot from
@@ -122,7 +120,7 @@ capture and changes no game state.
 The states that arm case 6 before anything else on every pass (`0x14..=0x19`, `0x32`, `0x37`, `0x3C..=0x40`, `0x46`, `0x47`; `0x3E` at `0x801E3E14`) aim the yaw at `ctx[+0x6DA] - facing`, half a turn on for an odd style, and the action SM's prologue drifts that counter `step * 4 / 3` (at least `1`) on every pass ahead of the arm (`0x801E29E4..0x801E2A24`, skipped under camera option `2`).
 So each pass back chased an endpoint its successor's drift short of the RAM's, and the walk back runs against those drifts pass by pass (`case6_counter_yaw_drift`), wherever the RAM's yaw endpoint is that law over the seat or its target.
 
-`battle_taiku_topaz_hyper_heal_mid_cast` is the knife edge it settles: the RAM arms `4042` on counter `2093` at step `4`, so the passes behind it chased `4037` and `4033`, and the ghost pose lands on yaw `3878` (`3869` on the RAM's endpoint). The near-camera test there puts Vahn `1293` from the test point against a radius of `1299`, where the RAM's endpoint left him `1300` out, one unit past it, and retail draws him as the ghost (`image` `.974` to `1.000`). Grade `disassembly`.
+`battle_taiku_topaz_hyper_heal_mid_cast` is the knife edge it settles: the RAM arms `4042` on counter `2093` at step `4`, so the passes behind it chased `4037` and `4033`, and the ghost pose lands on yaw `3878` (`3869` on the RAM's endpoint). The near-camera test there puts Vahn `1293` from the test point against a radius of `1299`, where the RAM's endpoint left him `1300` out, one unit past it, and retail draws him as the ghost. Grade `disassembly`.
 
 The strike loop `0x1E` re-arms case 7 every pass (`li a1,0x7` at `0x801E36EC`) on the same counter, yaw `ctx[+0x6DA] + 0x900 - heading`, so a monster's strike walks back against the drift as well. The arm reads the heading the pass before stored and the pass then re-faces the attacker (`0x801E371C`), so the RAM's heading stands a few units off the one the endpoint subtracted (`0..=5` on the library's first swings; the law is accepted within `8`).
 
@@ -141,7 +139,7 @@ The walker tasks name both frames without the heading: `battle_kor_shade_strike`
 Grade `capture`.
 
 The body's own heading follows the same two laws. A capture on the strike loop's first passes, its stream cursor `ctx[+0x15]` still `0`, shows a frame two passes back whose clip-record slot can still hold the monster's walk entry: that pass ran the approach, which bears off the target's **live** pair, and the RAM's heading is the loop's, off its **body** pair.
-The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off his live pair `(0, 0)` (`image` `.963` to `.997`);
+The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off his live pair `(0, 0)`;
 `battle_garmel_vera_v2_strike` `.985` to `1.000`, `battle_garmel_zeto_strike` and `battle_jou_mad_golem_forced_strike` `.990` to `1.000`, `battle_map02_death_wings_strike` `.994` to `1.000`. A later swing's walk entry is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading. Grade `disassembly` for the laws, `capture` for the slot.
 
 A module cast that walks its caster in has the same two laws a pass earlier.
@@ -202,8 +200,7 @@ the retake lands a pass too new. The parent hands the child the RAM's live
 module parts as `(record, wait)` (`RetailBattle::part_ages`,
 `LEGAIA_CAPTURE_PART_AGES`); the child notes the latest run of ticks its own
 parts held that multiset, and when the gate opens on that run or within a
-pass past it, counts the lag back from the run's first tick (`image` `.904` to
-`.996`). A harness seat. A capture whose parts never hold the RAM's multiset
+pass past it, counts the lag back from the run's first tick. A harness seat. A capture whose parts never hold the RAM's multiset
 keeps the gate tick (`cort_evolved_ultra_charge_mid_cast`, whose rings the
 replay stands on its own clock).
 
@@ -213,8 +210,7 @@ step, runs the image child on that step (`RetailBattle::image_frame_step_seed`).
 With the [mid-walk seat](../../subsystems/move-vm.md#a-part-seated-during-the-walk)
 a part takes its first tick on its seat's own pass, and on the child's default
 step `2` that pass is half of retail's: Ultra Charge's rings stood `16` off
-the RAM's wait phase until the child ran retail's `4` (`image` `.988` to
-`.997`). The headless seed keeps the default, since its camera read `.998`
+the RAM's wait phase until the child ran retail's `4`. The headless seed keeps the default, since its camera read `.998`
 seeded; an arm-0 capture keeps it too, where seeded twenty frames parted on
 the camera.
 
@@ -295,8 +291,8 @@ re-armed walk takes (`chain_terminator_pass`, walked by
 what a re-arm on the RAM's pass stores and is what one a pass earlier stores.
 `battle_garmel_zenoir_fire_claw_mid_cast` holds yaw `3311` on increment `12`
 with `70` to go at step `3` (a re-arm there would store `9`); its frame draws at
-yaw `3239`, TR z `5493`, where the re-arm walk had put `3209` / `5448`
-(`image` `.797` to `.995`). The camera channel reads the RAM's pose and was
+yaw `3239`, TR z `5493`, where the re-arm walk had put `3209` / `5448`.
+  The camera channel reads the RAM's pose and was
 `1.000` throughout.
 
 One pass into `0x2B` the display is older again: it stands on `0x29`'s exit, an
@@ -327,13 +323,11 @@ across the display lag ([the walker tasks](displayed-frame.md#the-walker-tasks-n
 the displayed pose outright, and the case-6 walk and its start stand aside, as
 they do under a turning shot (`retake_stale_walk_pose` returns the chained pose). The
 inferred walk stood a few units off it: `battle_retona_viguro_lv2_thunder_break_mid_cast`
-at pitch `2`, TR y `1270`, TR z `5226` against the chain's `5`, `1257`, `5187` (`image`
-`.3217` to `.9966`), and `battle_kor_gaza_166_astral_wave_mid_cast` at pitch `9`, TR z
-`5153`, focus `(48, 686)` against `6`, `5171`, `(43, 696)` (`.5714` to `.9997`). Over the
-two hundred cast stills nine rise and none falls, the others among them Moldy Breath
-(`battle_jou_slippery_v3_moldy_breath_mid_cast` `.4781` to `.9996`), Windcutter on Barra and
-Boogie Pump (`.557` and `.5085` to `.999`) and `battle_vozz_viguro_thunder_break_mid_cast`
-(`.7595` to `.9838`).
+at pitch `2`, TR y `1270`, TR z `5226` against the chain's `5`, `1257`, `5187`, and `battle_kor_gaza_166_astral_wave_mid_cast` at pitch `9`, TR z
+`5153`, focus `(48, 686)` against `6`, `5171`, `(43, 696)`. Over the
+two hundred cast stills nine rise and none falls, the others among them Moldy Breath,
+  Windcutter on Barra and
+Boogie Pump (`.557` and `.5085` to `.999`) and `battle_vozz_viguro_thunder_break_mid_cast`.
 
 A turning case `0xE` shot leaves the framing it replaced in its own yaw: the
 case aims the live yaw `step * 4` on every pass (`0x801DCB18`), and the
@@ -388,9 +382,8 @@ after it, which arms nothing (`0x801E4774..0x801E479C`). Which of the two ran
 step `4` (both history entries read `0x2BC`, the clamp or a raw `700`) the
 case-6 endpoint says: the task armed on `3909`, and the counter less the
 caster's heading now reads `3919`, two drifts of `5`, so the terminator pass
-was step `4` and the displayed frame stands at yaw `3753`, focus x `496`
-(`.983` to `1.000`). On jou the same walk lands on yaw `15` (`.993` to
-`1.000`). Grade `disassembly` for the walk, `capture` for the drift.
+was step `4` and the displayed frame stands at yaw `3753`, focus x `496`.
+  On jou the same walk lands on yaw `15`. Grade `disassembly` for the walk, `capture` for the drift.
 
 A monster's capture-band gate within the lag of the band's entry retakes the
 same way (`RetailBattle::retake_across_band_entry`,

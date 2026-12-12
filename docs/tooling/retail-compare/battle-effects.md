@@ -78,7 +78,7 @@ displayed frame: seated raw from the RAM, Ultra Charge's camera-locked discs
 (`0x801F87F4` / `0x801F884C` / `0x801F88A4`, `992` against the engine's `972`
 on their growth channel) drew larger than retail's frame and took the score
 down to `.736`. Taken back over the passes' steps they land on the frame on
-screen (`.901` to `.918`), so they are in the seat
+screen, so they are in the seat
 (`ULTRA_CHARGE_SHOT_DISCS`); the module's rings, seated the same way,
 measured no better and stay the replay's.
 
@@ -168,8 +168,7 @@ and its expired `+0x54` read the same however long it has spun, and the
 segment before the wait may have ended any number of passes ago. `rugi`
 `P2[72]`'s fly-in tube grows its radius `2` a vsync for `72` vsyncs, zeroes its
 rates and spins on `2F 13 0B FFFA`: rewound into the growth it drew at radius
-`128` where the RAM and retail's frame stand at `144`
-(`rugi_p2_72_flyin_crossing` `.871` to `.976`).
+`128` where the RAM and retail's frame stand at `144`.
 
 A rotation bank loses its fraction once a pass. The part tick steps
 `+0x24..+0x28` by `(rate * delta) >> 6` a pass (`level_block`,
@@ -411,7 +410,7 @@ at the longest wait that still retires it within the newest pass, then taken
 back to the displayed pass (`retired_children`). `battle_gimard_tail_fire_a`'s
 slot 6, a flame puff the older table draws at `x 148..238` with brightness
 `18` and the newer one not at all, is the faint haze left of the flame on the
-displayed frame (image `.941` to `.962`).
+displayed frame.
 
 Every billboard the image child draws lands where retail's packet does:
 `LEGAIA_DIAG_FX_ALL` prints each quad's screen bounds, and on
@@ -446,7 +445,7 @@ past the displayed frame, as on a capture saved mid-pass.
 
 Routing every consumer through the phase measured that way: over 86 retail
 battle states and six field states it moved six images, one up
-(`cort_evolved_ultra_charge_mid_cast` `.988` to `.990`) and five down -
+ and five down -
 `gimard_burning_attack` `.872` to `.712` (its module walk yaw taken back one
 pass instead of two), `battle_vahn_tri_somersault_super` `.948` to `.912`,
 `cort_evolved_final_crisis_mid_cast` `.997` to `.970`,

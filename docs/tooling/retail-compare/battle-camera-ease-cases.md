@@ -100,8 +100,7 @@ back as the fade (`capture_fade_exit_pass`).
 `3912` and TR z `4485` (`3903` / `4572` on a fixed endpoint), and the
 near-camera test leaves the second monster (seat `3`, `1152` from the test
 point against a radius of `1143`) solid as retail draws it, where it had
-ghosted on the edge (`1143`) and drawn too faint to show (`image` `.993` to
-`1.000`). Grade `disassembly`.
+ghosted on the edge (`1143`) and drawn too faint to show. Grade `disassembly`.
 ## A park lasts as long as retail sat in it
 
 `battle_gaza2_park_0x19_summon_melee` is a live-caught park: Gaza's
@@ -173,7 +172,7 @@ own seat). Every combatant still holding a live key ranks behind that
 turn and had not acted by the capture, so a counter capture sits out
 every living combatant but the counterer (`RetailBattle::counter_capture`).
 Left with its key, the third monster walked some `600` units off retail's
-ground before Vahn's turn came up (`image` `.880` to `.927`).
+ground before Vahn's turn came up.
 ## A ray burst a pass short
 
 The melee ray burst (table codes `0` /
@@ -183,15 +182,14 @@ the replay seats it on its own pass: `rim_elm_gimard_victory`'s lane reads
 `0xFFC` in the RAM (`2728` on screen) where the replay's had grown `2387`.
 The image child seats both words taken back over the two-pass lag (the
 part tick writes them, not the draw); a lane on its `0x1000` clamp names
-no age and is left alone, and other morphing parts are left to the replay
-(`image` `.907` to `.916`). The burst also stands where its program put
+no age and is left alone, and other morphing parts are left to the replay.
+  The burst also stands where its program put
 it, with no velocity, and its level ramp fades it without moving it, so
 its position `+0x14..+0x18` is the RAM's on every frame it drew: the
 replay seats it on its own strike point, and the image child seats the
 RAM's. `battle_melee_hit_spark`'s burst, level `0x900`
 against a six-vsync lag, stands at `(-5, -330, 368)` where the replay's
-stood at `(-4, -330, 378)` (`image` `.847` to `.876`;
-`battle_gimard_tail_fire_b` `.953` to `.963`). A ramp younger than the
+stood at `(-4, -330, 378)`. A ramp younger than the
 lag is seated too: `battle_garmel_party_gala_flying_knee_mid`'s began
 three vsyncs before the RAM's pass on a six-vsync lag, and the state's own
 ordering tables (`ot-raster.py`) put its rays where the RAM's position
@@ -275,8 +273,7 @@ the newest one still rising. The rest-row test reads each cell against its
 own older cell, not the run against the run:
 `battle_jou_party_vahn_chain_late` draws `346` on row `32` beside `464` at
 `y = 60` / `83`, and a run-wide test read the resting `346` as the rising
-numeral's unknown, dropped both and drew `464` alone off the age seat
-(`.938` to `.944`).
+numeral's unknown, dropped both and drew `464` alone off the age seat.
 ## Two passes back, the renderer's own law
 
 A cell at the cap moves with
@@ -335,8 +332,8 @@ newest passes left the default step has the seed install that step on
 `0x6E` (`RetailBattle::frame_step_seed`).
 `battle_map01_gomboo_steal_mid_cast`'s newest seven passes ran step `3`
 (ring entries `575..585` hsyncs against the lone member's `~490`), and at
-the default `2` the replay's eye stood TR z `4806` against retail's `4717`
-(camera `.991` to `.998`). The seed applies to the replay's own frames; the
+the default `2` the replay's eye stood TR z `4806` against retail's `4717`.
+  The seed applies to the replay's own frames; the
 image child stands on the displayed pose either way.
 ## A pass to come is no pass of the run
 
@@ -353,8 +350,7 @@ as no pass the walk ran, and the run is counted from the one before it
 clamp under bytes `3` / `4` over fifteen step-`3` entries; its cursor
 rings advance `24` a pass, and on the default `2` the replay crossed
 Gala's hit keyframe a pass early, so the struck monster drew its reaction
-at cursor `16` where retail's frame is the commit pass (`image` `.987` to
-`1.000`). Only this test reads it: applied to every reader of the run, it
+at cursor `16` where retail's frame is the commit pass. Only this test reads it: applied to every reader of the run, it
 moved `battle_map01_lippian_kiss_of_death_mid_cast` `.999` to `.980`.
 ## A spell's damage is a draw
 
@@ -545,7 +541,7 @@ frame draws, and the image child aligns the glide onto retail's live pose
 after the tick has run the pass on the engine's own, so it re-runs the pass
 on the aligned pose when every component took retail's value
 (`World::refresh_battle_camera_ghost`); run on the unaligned glide the
-skeleton stood solid (`image` `.929` to `.978`).
+skeleton stood solid.
 ## A push a bystander's sway deals
 
 `theeder_summon_mid_cast` (`0x33`,
@@ -566,7 +562,7 @@ that much from the capture's cursor at the dispatch
 (`RetailBattle::with_inflight_idle`, `InflightCastSeed::idle`, the third
 `;` field of `LEGAIA_BATTLE_INFLIGHT`). Nobody is pushed, every live pair
 is the captured one at the phase, and the bodies land within `6` units of
-retail's (`camera` `.999` to `1.000`). The frame reads `.874` to `.867`:
+retail's. The frame reads `.874` to `.867`:
 what is left is a whole-frame shift of about seven pixels - the summon
 close-up's focus on the displayed frame - and aligned for that shift the
 frame's error falls (mean `11.7` to `11.3`).

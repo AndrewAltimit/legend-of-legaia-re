@@ -359,8 +359,7 @@ by the gate is the caster's idle phase at the seed, which the replay's own round
 decide: a harness seat, not a ramp the engine runs wrong.
 `battle_garmel_vera_v2_heal_mid_cast` holds base `0x38` (nine vsyncs of dim, its
 backdrop weight `576` agreeing), where the replay, its wait `36` passes longer,
-had sat on the floor `0x20` and drew the ground at half retail's brightness
-(`image` `.703` to `1.000`).
+had sat on the floor `0x20` and drew the ground at half retail's brightness.
 
 Every other action capture reads both off the same clocks. While the latch is up
 `FUN_80050120` raises the weight `64` and lowers the base `8` a vsync from one
@@ -377,8 +376,7 @@ A weight on a ceiling dates nothing, but it still bounds the base: a base on the
 floor `0x20` under a weight of at least `64 * (12 + lag)` has sat there since
 before the displayed frame, and is seated as read.
 `battle_uru2_nurga_heal_mid_cast` holds weight `0x800` over base `0x20`, where the
-replay's own dim, two vsyncs short of the floor, drew the ground at `0x30`
-(`image` `.5241` to `.6491`).
+replay's own dim, two vsyncs short of the floor, drew the ground at `0x30`.
 
 A capture past the band's start read its counter that many ticks into `0x70`
 too, so for a `0x70` gate the hold stands short of retail's counter by the
@@ -498,7 +496,7 @@ an orbit clock. `evil_medallion_rage_battle` is one.
   The Tower Guardian's Windhash (`k = 0`) therefore plays entry `0x0B`, as
   `battle_tower_guardian_windhash_mid_cast` holds (`34 0B 0E FF`), not the
   first entry `0x0A`, whose hit landed on Noa on the first `0x2B` pass while
-  retail's frame still shows her unhurt (`image` `.608` to `.748`).
+  retail's frame still shows her unhurt.
 
 ## Open cases
 
@@ -542,8 +540,7 @@ an orbit clock. `evil_medallion_rage_battle` is one.
   `displayed_ghost_pose`), and the frame reads `.991`. In the capture band
   `0x6E..=0x71` the child runs the pass on that pose even when its camera took
   only part of retail's: there only the near-camera test sets a bit, and the
-  test reads the pose it is handed (`battle_uru2_nurga_glare_mid_cast` `.906`
-  to `.948`). A magic-band frame keeps the replay's bits, which its row arm set. A strike on its first
+  test reads the pose it is handed. A magic-band frame keeps the replay's bits, which its row arm set. A strike on its first
   case-7 arm holds the shown pose instead: the arm's yaw sits `0x700` past its
   endpoint, and the pass before it belongs to the case-6 framing that had all
   but landed there.

@@ -71,7 +71,7 @@ predates the hit and is left alone. The action's own clips start with the
 approach `0x14` stages, so on the seed's own passes - the seed `0x0C`, and an
 Attack arm `0x14` whose body has not run (the yaw counter still on the seed's
 `0x200` rung) - both bodies still sway on their idle loops and are seated
-too (`super_queue_replace_*` `image` `.926` to `.938`). So does a monster
+too. So does a monster
 melee's target from the approach `0x14` through the strike loop `0x1E` while
 it idles: the hit that stages its reaction has not landed, and nothing else
 in the action touches its loop (`battle_korb2_warhalf_strike`'s Vahn, walked
@@ -119,8 +119,7 @@ the pass before decoded. `cort_guilty_cross_mid_cast`'s RAM holds the sphere nod
 sphere therefore stands on the pair Cort's seated clip held one pass's cursor
 advance back (`World::settle_mystic_shield_a_pass_back`); on the seated pair itself
 the still drew it a pass ahead of retail's, its scrolled texture smeared across the
-frame in rows (`image` `.614` to `.958`; `battle_chitei2_cort_guilty_cross_mid_cast`
-`.951` to `.999`, `cort_mystic_circle_mid_cast` `.844` to `.866`).
+frame in rows.
 
 A downed party member holds entry `8`, the kneel that re-commits itself at
 every natural end ([battle-actor-rendering](../../subsystems/battle-actor-rendering.md#the-commits-clip-tag-ladder)),

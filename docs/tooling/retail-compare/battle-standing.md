@@ -31,8 +31,8 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   tick the driven seat sits in `0x0C` (`ActionSteer::approach_idle`, token
   `i<seat>/<cursor>`). `battle_rikuroa_party_vahn_chain_open` then replays
   retail's ring to the unit: two walk steps `(-206, -384)` to `(-167, -310)`
-  to `(-128, -237)`, and the first commit's step back to `(-128, -258)`
-  (`camera` `.855` to `.994`, `image` `.520` to `.840`). Past the first swing
+  to `(-128, -237)`, and the first commit's step back to `(-128, -258)`.
+  Past the first swing
   the captured pair stays: the whole walk replayed under a later capture puts `battle_ropeway_party_vahn_slash_kick_mid` at `.375`, against `.676` with the pair kept.
 - **Ground on the displayed frame.** The anim tick keeps a per-actor
   position ring (`+0x4C`, slot 0 the live pair, one slot a battle frame),
@@ -48,8 +48,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   carries it and its pose centroid holds across the two frames, so it
   stands on the RAM's body pair moved by the ring's delta. That
   capture's Gimard is pushed `+11` a frame, and his body pair `(-2, 492)`
-  stands at `(-2, 470)` on the frame on screen (`image` `.814` to `.847`;
-  `rim_elm_gimard_victory` `.916` to `.931`).
+  stands at `(-2, 470)` on the frame on screen.
 - **A swing committed between the two frames.** In the strike loop
   (`0x1E..=0x20`) each clip commit polls the range law and steps the acting
   seat's live pair along the bearing to its target in one pass
@@ -62,7 +61,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   `LEGAIA_BATTLE_DISPLAYED_SEAT`), so the framing keeps what the RAM's
   ground arms. `rim_elm_gimard_victory`'s Vahn shows the `0x0F` swing at
   cursor `144` on `(12, -217)`, while the RAM holds the `0x0E` commit on
-  `(3, -154)` (`image` `.922` to `.953`). Stood there before the alignment,
+  `(3, -154)`. Stood there before the alignment,
   the body moved the framing too (`.870`).
 - **A swing that moved the seat inside the lag.** The strike loop and the
   hit move the acting party seat on one swing as well, with no commit in
@@ -72,9 +71,9 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   ring's displayed pair differs from the live one, the image child stands
   the seat there the same way. `battle_ropeway_party_vahn_slash_kick_mid`'s
   Vahn backs off his struck target `(111, -285)` -> `(119, -303)` ->
-  `(122, -310)` on one `0x0F` swing (`image` `.975` to `.999`);
-  `battle_melee_hit_spark`'s follows Gimard `+5` a frame on Somersault
-  (`.959` to `.977`), and `battle_vahn_tri_somersault_super` reads `.987`
+  `(122, -310)` on one `0x0F` swing;
+  `battle_melee_hit_spark`'s follows Gimard `+5` a frame on Somersault,
+  and `battle_vahn_tri_somersault_super` reads `.987`
   to `.997`.
 - **A monster strike that moved inside the lag on the clip it showed.** A
   monster in the strike loop whose displayed clip is the RAM's (no commit
@@ -83,7 +82,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   (`RetailBattle::displayed_monster_strike_seat`).
   `battle_jou_cort_181_strike`'s idle committed on the displayed pass and
   the loop's passes since backed Cort off his target: `(-201, 530)`
-  displayed against `(-206, 546)` live (`image` `.870` to `.957`). The
+  displayed against `(-206, 546)` live. The
   `10`-unit yaw its child peaked on past the walk back was that body.
 - **The struck body.** A hit's push carries its target through its reaction,
   and the ground snap stands it on the body pair, from which the child takes
@@ -105,18 +104,18 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   `World::seat_battle_ghost_ring`), when the ring holds the clip the body
   plays. `battle_melee_hit_spark`'s Vahn ran step-`3` passes, so his
   displayed ghosts stand at cursors `80` / `56` where the step-`2` replay's
-  read `84` / `68` (`image` `.765` to `.783`). A depth whose ring id fails
+  read `84` / `68`. A depth whose ring id fails
   the walk's gate is seeded undrawn and closed on the replay's ring
   (`World::close_battle_ghost_ring`): `battle_vahn_tri_somersault_super`'s
   art begins one slot past the walk's first depth, so retail draws one
   ghost where the replay, its art committed earlier on its own clock, drew
-  two (`.930` to `.946`). A monster's ring id is
+  two. A monster's ring id is
   `record[+0x77] + 0x10`, not a clip, so a monster seat's depths are seated
   where the clip-record ring `+0x234` holds the entry the displayed frame
   shows, resolved through the record's entry array as the displayed clip is.
   `battle_nilboa_gi_delilas_strike`'s walker had cut its live pair back at a
   loop end inside the walk's depths, so retail's two ghosts trail the body by
-  pairs the replay's ring, begun on the seat, never held (`.885` to `.929`);
+  pairs the replay's ring, begun on the seat, never held;
   over the battle states seventeen others rise, Jewel Beam's Orb `.951` to
   `.996` and the Tail Fire Gimards `.984` / `.978` to `.990` / `.987`, and
   none falls.
@@ -240,8 +239,7 @@ engine's plates still mid-rise while retail's had long since landed
   (`LEGAIA_SEAT_HUD_CLOSE`, `World::seat_battle_hud_close`): the finished actor
   `ctx[+0x13]`, still set through the next actor's `0x0A`, and the bar's member
   `ctx[+0x20]`. This is a harness seat. The three `*_pre_*` monster-cast states
-  it moves read their bottom rows off it (`noaru_barra_v2_pre_multi_cutter`
-  `.884` to `1.0`); the two Slippery states, whose replay ends on the same
+  it moves read their bottom rows off it; the two Slippery states, whose replay ends on the same
   Spirit turn retail's did, gain theirs from the game-side close alone.
 - **The combo cluster leaving.** The `0x51` close sends the cluster's anchor
   (record 80) back from `(168, 168)` to `(328, 168)`, and the readout pass
@@ -271,8 +269,8 @@ one frame step (`landed_glide_pool_seats`), on top of the landed seat.
 `delilas_gi_spirit_artifact` reads plaque, AP bar and AP plate retired at `13`;
 the older table draws the plaque eight pixels above its seat, the bar eight
 below and the plate twenty-three right - thirteen of sixteen - and the frame
-on screen shows ten (`0.763` to `0.893`). `battle_noa_miracle_art_combo`'s
-plaque and bar are the same case (`0.892` to `0.964`). A record both tables
+on screen shows ten. `battle_noa_miracle_art_combo`'s
+plaque and bar are the same case. A record both tables
 draw at rest landed before the older table was built and stays landed; the
 one capture the tables cannot place is one saved on the pass right after the
 landing pass, where the displayed frame still shows the last in-flight
@@ -290,7 +288,7 @@ history's steps, and the frame on screen drew both at the elapsed those
 passes less the newest two had built. `battle_nilboa_aluru_v2_strike` reads
 the counter at `0x212` (nine step-`2` passes), bar and plaque retired at
 `14` with both tables at rest, and the screen shows them six and five pixels
-short of their seats (`0.865` to `0.988`).
+short of their seats.
 
 A cast's seed raises the same pair off the seed's own rung. Every seed clears the
 glide table and stores the counter's `0x800` rung in that call's delay slot

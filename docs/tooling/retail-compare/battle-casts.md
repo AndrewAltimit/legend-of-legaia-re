@@ -23,8 +23,7 @@ target byte `+0x1DD`), dispatched the moment the first command prompt opens:
   to the caster itself (its own slot, or a side's code with the caster that side's
   lone survivor) skips the cast begin's facing store (`0x801E4350`), so the replay
   seats the caster's heading from the capture as it does a spent seat's: Holy Eyes'
-  Vahn keeps the `34` his last turn left, which the module's yaw subtracts
-  (`camera` `.991` to `1.000`);
+  Vahn keeps the `34` his last turn left, which the module's yaw subtracts;
 - the capture's MP charge is credited back, so the band's own debit lands on the
   captured figure;
 - the seed carries every combatant's live `+0x34` / `+0x38` pair
@@ -99,7 +98,7 @@ Notes on the rows:
   the screen shows. `gimard_burning_attack`'s RAM reads `1497`, five passes
   past the `0x200` seat; taken back on the swing alone it named `1113`, eight
   units past the engine's pass at `1103`, and the gate waited a whole pass
-  more (`image` `.742` to `.912`).
+  more.
 - **Stream poll.** The arm holds on `FUN_8003F2B8(1)` for as long as the drive
   takes the creature stream's read - four vsyncs in one PCSX-Redux cast, more
   than twenty in `nova_summon_mid_cast`'s Mednafen state - while the engine's
@@ -112,7 +111,7 @@ Notes on the rows:
   battle-frame cadence the swing moves a pass at a time, so the lag is the two
   passes' own steps (`display_pass_steps`), not twice the history's:
   `gimard_burning_attack`'s clamped history ran step `4`, and taken back eight
-  vsyncs the creature stands on its cloud (`.783` to `.846`).
+  vsyncs the creature stands on its cloud.
 - **Side-band wait.** PROT 0930's arm 2 waits on the side-band applier
   stage `ctx[+0x276]`, not on the CD poll. The flash and the sparkle volleys
   its looping record keeps seating run on through that wait
@@ -262,9 +261,9 @@ fan entries; `display_phase_gate` adds `DISPLAY_LAG_PASSES`
 to `trail_count` as it adds the lag to the other clocks. Gated on the RAM's
 count, the rising frame's engine stood two passes on, its value rows landed and
 the `DAMAGE` word up where retail's first row (`x = 92`, gliding in from the
-left) was still `40` short of its rest (`.787` to `.838`). The rows' sides are
+left) was still `40` short of its rest. The rows' sides are
 the records' own: `0x5C` / `0x5D` spawn right of their rest and `0x5E` / `0x5F`
-left of it, which the port's one-sided glide missed (`.838` to `.842`).
+left of it, which the port's one-sided glide missed.
 
 A replayed cast is one frame of a cast that runs for hundreds of vsyncs, and
 on most summons that frame is the white flash. The

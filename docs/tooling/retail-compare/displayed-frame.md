@@ -86,8 +86,8 @@ whose `ceil(before / d)` is the increment the table holds, since a rounded
 quotient can name one the walker could not have used:
 `battle_map03_speed_wolf_terror_scream_mid_cast`'s yaw stood `217` off on
 increment `19` at step `3`, only `0xC` stores `19` there, and the rounded `11`
-walked the oldest pass back `3 * 28` where retail's frame stands `3 * 25` back
-(`image` `.985` to `1.000`). `battle_map02_wolf_terror_scream_mid_cast`, the
+walked the oldest pass back `3 * 28` where retail's frame stands `3 * 25` back.
+  `battle_map02_wolf_terror_scream_mid_cast`, the
 same move, stands past that walk back: its frame reads best `6` yaw units
 further round, as if the pass before chased an endpoint `10` to `22` units
 further than the counter's drift puts it. The walker tasks name it (yaw
@@ -105,11 +105,10 @@ every command-menu drive, whose close-up is usually still easing in
 fell). The idle orbit that owns the yaw on the round prompt is the same
 clock: the battle tick takes `yaw -= step * 2` a pass (`0x801D07B8..0x801D07CC`),
 and the child seats it the two passes back, each on its own step
-(`display_pass_steps`). At the default step that is eight units
-(`v0_1_battle_command_menu` `.976` to `1.000`); the PCSX-Redux boss prompts run
+(`display_pass_steps`). At the default step that is eight units;
+  the PCSX-Redux boss prompts run
 at step `3`, twelve units, where a fixed eight left the close-up on the
-leader's back a few pixels round (`gaza2_card_first_menu` `.969` to `.995`,
-`cort_evolved_card_first_menu` `.958` to `.986`). A landed pre-seed capture
+leader's back a few pixels round. A landed pre-seed capture
 (flow `0xFF`, action `0x0A`) sits in the wait arm, whose yaw store forks on the
 round's turns-begun counter `0x801F69D0` (`0x801E2B9C`,
 [battle-stage-camera](../../subsystems/battle-stage-camera.md#how-a-frames-camera-is-chosen)).
@@ -193,8 +192,8 @@ three units, inside what a replay lands on. Where the gate gap is zero the
 carried pose names the upper root twice, `battle_jou_orb_v3_grand_beam_mid_cast`'s
 TR z and `battle_rikuroa_caruban_fire_breath_mid_cast`'s TR y, and both read
 lower on it (`.998` to `.997`, `.999` to `.998`). The one still that reads higher
-on its upper eye and focus roots, `battle_nilboa_aluru_v2_aluru_cannon_mid_cast`
-(`.982` to `.985`), has its replay land on the lower focus x exactly. Taking
+on its upper eye and focus roots, `battle_nilboa_aluru_v2_aluru_cannon_mid_cast`,
+  has its replay land on the lower focus x exactly. Taking
 every upper root instead costs the two Caruban stills `.02` each.
 
 ## The walker tasks name the root
@@ -267,7 +266,7 @@ pass wherever that range admits it (all the open words or none;
 small gap's share lands inside the pass that task walks.
 `chitei2_kemaro_v2_pre_lava_breath`'s focus x, walked `-1` toward `-296`,
 `-297` and `-299` by case 8's tasks, is admitted on `-296..=-293` and stands
-on `-296` (`image` `.681` to `1.000`). Over the battle stills it names eleven
+on `-296`. Over the battle stills it names eleven
 frames and moves no other: `battle_kor_gaza_166_strike` `.752` to `.998`,
 `battle_jou_puera_v3_strike` `.838` to `.997`, `battle_melee_hit_spark` `.767`
 to `.921`, `balden_orb_v2_pre_jewel_beam` `.894` to `1.000`,
@@ -297,7 +296,7 @@ and its own still behaves the same way: `.7619` on the chain, `1.0000` with its
 displayed-pass state as `displayed_source`, which holds `-670` in RAM. The
 yaw-15 fit the still once read (`.8541`) leaned the camera to stand in for
 the focus. `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z
-(`53..=55`) stands on `54` (`.8065` to `.9995`). Over the battle stills it
+(`53..=55`) stands on `54`. Over the battle stills it
 moves nineteen, all up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
 `.816` to `.990`, `battle_map02_high_gomboo_steal_mid_cast` `.829` to `.977`,
 `cort_evil_seru_magic_mid_cast` `.799` to `.940`, `battle_deene_lapis_strike`
@@ -373,8 +372,7 @@ differ from the largest entry's and the older table confirms the newest, the
 child walks each pass back on its own step, with the re-arm divisor taken as
 the shots' `0xC` wherever every moving component admits it (a small
 increment pins it loosely off its own gap). Otherwise the walk-back keeps the
-single step. The three Delilas Spirit captures rose with it (`0.893` to
-`0.949`, `0.779` to `0.891`, `0.909` to `0.958`), their backdrop four to five
+single step. The three Delilas Spirit captures rose with it, their backdrop four to five
 pixels closer.
 
 ## The step bytes confirm a clamp too
@@ -397,7 +395,7 @@ the module shot behind the RAM's pose, and on step-`2` passes the displayed
 camera reads exact `.564` to `.9998` (on the rung's `3` it stood yaw `2` and
 TR z `55` off).
 `battle_jou_party_vahn_chain_late` walks back two step-`4` passes this way,
-yaw `3203` where the history's rung put `3198` (`image` `.944` to `.957`);
+yaw `3203` where the history's rung put `3198`;
 `battle_tunnelb_nova_scythe_wind_mid_cast` `.985` to `.992`,
 `battle_jou_nova_v3_scythe_wind_mid_cast` `.992` to `.996`.
 
@@ -481,8 +479,7 @@ case: at the retake its framing reads yaw `2914` and TR z `4761` against the
 RAM's `2919` / `4608`, so yaw and depth stayed on the engine's `2913` /
 `4865` where retail's display shows `2897` / `4910`. Vahn stands a few
 hundred units in front of the focus, and those 16 yaw units moved him some
-20 px across the frame while the backdrop held still (`image` `.763` to
-`.971`).
+20 px across the frame while the backdrop held still.
 
 A `DoneHold` takes it only where the engine's glide heads for retail's
 framing on every component (`BattleCamera::glide_endpoint_matches`,

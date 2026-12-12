@@ -225,7 +225,7 @@ colour `4`, and the frame on screen, six vsyncs back at `4095`, draws `0`.
 Seated on the RAM's level, each dithered additive sheet lit the high
 dither cells a step brighter than retail's frame (`garmel_zeto_appears_taunt`
 exact `.866` to `.942`), and the revival's puff sheets over `map01`'s ridge
-stood a pass bright (`map01_tree_revival_cutscene` `.755` to `.914`).
+stood a pass bright.
 
 The other draw-kind-4 parts (no sprite-arm bit) are the default arm's
 rings, walls and crowns. They take the same seat by placement, and also
@@ -235,8 +235,7 @@ the lag along its own rate (`+0xC0..+0xCA`, `+0x90`). Their render scale
 `+0x72` is taken back on its rate `+0x92` the same way
 (`displayed_part_scale`): `juui1_vortex_exit_flash`'s two flash discs grow
 `11` a vsync, `594` in the RAM and `528` on the frame six vsyncs back, and
-seated on the RAM's they drew a tenth wider than retail's (`.981` to
-`1.000`). Their spawns fall on
+seated on the RAM's they drew a tenth wider than retail's. Their spawns fall on
 the frame clock, and retail's step on a busy frame is not the child's
 steady one: `map01`'s Genesis Tree revival grows a ring of `32` columns
 round each of four points every `81` vsyncs at a steady step, and retail's
@@ -258,7 +257,7 @@ fires on a script clock has spawned on the way: `bubu2`'s entry loop adds
 record `2` at the player (`4C CB 01 02 00`, `4E 00 60 1E ..`, `4C CC 01 50 00`,
 `B4 F8 30 01`), two breath-puff sheets (record `8`) that live about `60`
 vsyncs. `bubu2_field_door_hop` holds slot `1` at `20` and no part at all, and
-the child drew a pale disc in front of Vahn (`.998` to `1.000`).
+the child drew a pale disc in front of Vahn.
 
 ## Turning ambient parts, text balloons and notices
 
@@ -387,16 +386,16 @@ frame, which shows `9728`. Any other placement the RAM catches mid-move
 same step back in the image child, through `LEGAIA_SEAT_PLACEMENTS`
 behind the scripted seats (`retail_displayed_movers`):
 `credits_edstati3_fullscreen_pcsx`'s departing train moves `-8` X a
-frame, and on the RAM's seats it drew a pixel left of the capture
-(`.983` to `1.000`; `juui1_vortex_entry` `.984` to `1.000`). A player a
+frame, and on the RAM's seats it drew a pixel left of the capture.
+  A player a
 script is carrying takes the step too (`retail_carried_player_seat`,
 `LEGAIA_SEAT_CARRIED_PLAYER`, `World::seed_carried_player_seat`): its
 node is engaged (`+0x10 & 0x80000`) and off its pre-tick pair, where a pad
 walk's player is free and has the rewind of its own.
 `rugi_p2_72_flyin_crossing` flies Vahn `32` a frame through the slab his
 raised `+0x42` clips him on; the RAM stands him `64` past its edge, whole,
-and the frame on screen has him on the edge with only his head through
-(`.977` to `.999`). The headless seed stands the
+and the frame on screen has him on the edge with only his head through.
+  The headless seed stands the
 same walkers - engaged ones too - at the resume tick, before a talk is
 engaged, because the talk snap turns a placement to the bearing from its
 own seat: `town01_npc16_dialogue_first_page`'s `P1[16]` had wandered off
@@ -467,8 +466,7 @@ the clock, and a clock it takes past `0` stands on the start rect
 (`43 14 A4 00 70 00 00 07 40 00`, step `3`) puts the displayed left edge
 on the RAM clock less `6` at every frame; `credits_edson_fullscreen_pcsx`
 holds clock `6` under a display that still shows the whole grab, and
-seated on the RAM's clock the panel drew `15` px in (`image` `.606` to
-`1.000`). The second
+seated on the RAM's clock the panel drew `15` px in. The second
 page's rect runs to the far edge its quad reaches, not the image's: the
 handler starts that quad at `u + 0x100 + 0xE` and ends it at
 `u + w0 + 0x10` (`0x801F8838..0x801F88B0`), sixteen texels past the
@@ -562,7 +560,7 @@ and one that has run no longer than the lag stays out
 (`spawned_inside_lag`). `rugi` `P2[72]`'s fly-in seats a wind streak a
 frame (`WAIT 26`); the two newest in `rugi_p2_72_flyin_crossing` had run
 `4` and `8` vsyncs against a lag of `8`, and seated they drew two streaks
-across the floor that retail's frame does not show (`.866` to `.870`).
+across the floor that retail's frame does not show.
 
 ## Clear colour, curvature and the screen's timers
 

@@ -27,7 +27,7 @@ retail's frames left let the record run on and meet on the visit, after a
 slice retail had not run. `conc3_mist_night_free` is parked on `P2[10]`
 `+0x18C5` (`A3 24 7F 7F`) with `23` glide frames left; the engine stood
 there at `26..24`, a step-`3` frame ahead of its glide, and met at `23` with
-`+0x18C5..+0x18DE` run (`facing` `.941` to `1`, `npcs` `.929` to `1`). A
+`+0x18C5..+0x18DE` run. A
 `4A` wait retail holds one frame step short of its target is the record's last
 frame on that PC too (`script_gate::last_wait_frame`), and is met without the
 glide: `vozz_tree_revival_return` is parked on `P2[17]` `+0x24B` (`4A 46 00`,
@@ -92,13 +92,12 @@ capture frame stands the glide on retail's frames left
 (`Camera::align_glide_frames_left`): `juui1`'s cutscene record types a line
 at `+0x438` with retail's reveal counter at `4` and `196` glide frames left,
 where the engine had `264`, and gated on both the box stood fully typed over
-a frame that shows none (`juui1_vortex_noa_close` `.666` to `.996`). The
+a frame that shows none. The
 displayed gate adds the `0x48` collapse (pager state `0xA`) to a gate on a
 non-text op just past the box, met the same way and past a walking
 placement's leg too: `juui1_vortex_gala_box` is parked on `+0x23F`, a `33`
 test on flat `8`'s face leg, one collapse call after the press, and gated on
-the leg the engine's box had gone `22` ticks before the frame (`.699` to
-`.986`). The state channels keep the RAM gate and its legs.
+the leg the engine's box had gone `22` ticks before the frame. The state channels keep the RAM gate and its legs.
 
 **A glide within the frame step.** Retail's mover credits the whole frame
 step at once (`t += DAT_1F800393`, `FUN_801DC0BC`), so its frames left fall
@@ -107,8 +106,7 @@ engine's count falls a vsync at a time between them. A gate that also waits
 on the record's wait is met with the glide within `step - 1` of retail's, and
 the capture aligns it exactly. `juui1_vortex_exit_flash` holds `87` left on
 wait `36` at step `3`; gated on the glide alone the engine ran to wait `39`
-and the three flying placements stood `48` units past retail's (npcs `.75`
-to `1`, image `.942` to `.988`). A gate with no wait keeps the exact test:
+and the three flying placements stood `48` units past retail's. A gate with no wait keeps the exact test:
 there the glide is the clock, and met a vsync early `son_field_door_hop`'s
 walkers had not finished the frame.
 
@@ -140,8 +138,7 @@ ahead of it: the mover credits the step on the arming frame. The engine's
 script-side count does the same (`World::armed_glide_frames`), as its camera
 mover already did. `dream_noa_purple`'s record re-arms a glide with `331`
 frames left to `60` and walks the player beside it; counted from the frame
-after, the gate stood the player one step past retail's (position `.984` to
-`1`).
+after, the gate stood the player one step past retail's.
 
 **A fresh box behind a collapse.** After the `0x48` collapse the pager
 counts `_DAT_801F273C` down from `0x18` with no box drawn, then loads the
@@ -312,7 +309,7 @@ started from:
   test and both arms meet at `+0x16C` ahead of the `0x59B` test that spawns
   `P2[8]`, so the `2018` start six instructions before `44 56` is one arm's,
   not the spawn's. Scored by it, `koin3_disco_king_points_box` replaced the
-  `2055` the entry chose with `2018` (`bgm` `0` to `1`).
+  `2055` the entry chose with `2018`.
   A record that runs *after* a spawned record has ended inherits that
   record's music the same way. `vozz`'s entry spawns the Songi aftermath
   `P2[14]` (`44 2A`) behind the fight's marker `0x2B5`; `P2[14]` clears the

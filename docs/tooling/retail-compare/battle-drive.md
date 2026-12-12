@@ -85,7 +85,7 @@ same state byte. Three refinements:
   `minigame_muscle_dome_retail_skeleton_hyper_arts` holds Vahn on the Hyper
   Art `0x1E` at accumulator `0`, the pass it committed, and on clip and cursor
   alone the drive took the first `0x1F` pass, with the SpecialStarter `0x1A`
-  still playing (`image` `.184` to `.642`).
+  still playing.
 - **Depth.** The commit zeroes the accumulator after its pass's framing ran, so
   the RAM's depth is the art arm's one-frame shot (`FUN_801D71B8`, `a3 = 2`),
   which lands that pass and leaves `ceil(gap / 2)` in the table. The frame on
@@ -113,8 +113,7 @@ same state byte. Three refinements:
   moves it, so the RAM's position and banks are every frame's since the
   seat, and the capture seats them (`SPEED_LINE_RECORDS`): the replay had
   seated its fan on its own ground, about eight units and `19` angle units
-  off, and every ray stood a few pixels wide of retail's (`image` `.874` to
-  `.980`). Vahn's pose is what is left, and the display lag cannot move it:
+  off, and every ray stood a few pixels wide of retail's. Vahn's pose is what is left, and the display lag cannot move it:
   the SpecialStarter's event-path cut
   freezes every slot until the art commits
   ([battle-actor-rendering](../../subsystems/battle-actor-rendering.md)), so

@@ -121,7 +121,7 @@ the history's step on both sides. `conc3_ceremony_plaza`, forty-odd actors
 at the Conkram ceremony, is one of the clamped rings: seated at `3`, the
 ceremony record's walks and flat `35`'s `B8 23 84 0A` turn drifted apart,
 and the gate stood the turn nine budget units in where retail's `+0x54`
-reads four (`facing` `.962` to `1`).
+reads four.
 
 **The image channel** comes from `play-window`, the real renderer, run as a
 child process from a scratch directory under the report, and seeded the same
@@ -160,8 +160,7 @@ engine verdict:
   child's `LEGAIA_SEAT_PLACEMENTS`; position only, the heading stays the
   engine's). `kor5_post_43a_checkpoint` was played through `kor5` `P2[3]`,
   whose last `A3 0E 20 5D` stands Old Deez at `(4160, 11968)` where his head
-  bytes `20 DC` spawn him at `(4160, 11904)` (`npcs` `.977` to `1`, `image`
-  `.986` to `1.000`). A cross-context run-to-tile (`CC <flat> 51 xb zb`) is
+  bytes `20 DC` spawn him at `(4160, 11904)`. A cross-context run-to-tile (`CC <flat> 51 xb zb`) is
   the same teleport onto the same tile decode, so its target is a beat
   literal too: `town0d` `P2[32]`, the Rim Elm revisit arrival, closes with
   `CC 36 51 60 0F 07 42`, Mei on `(12352, 1984)` facing index `7`, where her
@@ -195,7 +194,7 @@ engine verdict:
   turned it along the leg. `kor5` `P2[4]` walks flat `9` onto `(0x99, 0xA8)`
   and `P2[5]` re-seats it there with `A3 09 99 A8`, which does not turn it,
   so `kor5_p2_5_pre_raise` holds the walk's `0x400` where a resume of
-  `P2[5]` kept the record's `0xC00` (`facing` `.947` to `1`).
+  `P2[5]` kept the record's `0xC00`.
   A compass leg from a beat's seat lands on a literal as well: a beat that
   seats a flat and walks it on with `B7` / `C1 <flat> b0 b1` (ops `0x37` /
   `0x41`) moves it `rate * (b1 & 0x3F)` units (`0x80` / `0x40`) along the
@@ -211,8 +210,7 @@ engine verdict:
   leg (`CC <flat> 85|8E|8F lo hi <target>`) snaps onto between the two
   standing actors is seated too (`retail_compare::face_at_heading`; the walk
   kernel calls `FUN_80019B28` at `0x80037EB4`): the same beat turns the Disco
-  King toward Noa and her toward him, `0x12E` and `0x92E` (`npcs` `.917` to
-  `1`, `facing` `.938` to `1`, `image` `.696` to `.821`).
+  King toward Noa and her toward him, `0x12E` and `0x92E`.
   A spawn under flags a probe has since lowered is the last of these. A
   capture made by loading a state inside a scene and clearing story flags
   there keeps every placement where its spawn section stood it under the
@@ -225,8 +223,7 @@ engine verdict:
   `bylon_mist_noa_vahn` were made from `bylon_field_door_hop` with `0x2A2` /
   `0x2A6` / `0x2A7` lowered: flat `65` (`P1[30]`) stands on `(15232, 13376)`,
   the `23 76 68` / `41 06 01` arm its record takes with `0x2A7` up, and a
-  load with the flag down leaves it on its MAN seat `(14784, 12864)` (`npcs`
-  `.975` to `1` on both).
+  load with the flag down leaves it on its MAN seat `(14784, 12864)`.
   An entry run under a flag it lowered itself is its sibling. The seed's card
   load replays the scene's entry on the flags the state holds, after the
   entry retail ran had already changed them, so an entry that tests a flag
@@ -236,13 +233,13 @@ engine verdict:
   again and clears `0x58C` while the cook's dream marker `0x58C` is up
   ([inn](../../subsystems/inn.md#the-dream-hand-off)); `doman_inn_wake_hud`,
   saved after the dream returned, holds `0x57F` up and `0x58C` down, and the
-  replay on those flags lowered `0x57F` (`flags` `.998` to `1`).
+  replay on those flags lowered `0x57F`.
   A walk-on beat's draw flags are seated too: an object actor whose `+0x74`
   word carries the semi-transparency bit (field-VM `4C D6`) hands its flag
   byte to the image child (`retail_object_draw_flags`,
   `LEGAIA_SEAT_OBJECT_FLAGS`, `World::seed_object_draw_flags`).
   `chitei2_corridor_pillars_lit` stands inside the corridor `P2[0]` brackets,
-  its pillars blending ABR 3 (`image` `.815` to `1.000`); its twin
+  its pillars blending ABR 3; its twin
   `chitei2_corridor_pillars_before` stands at the corridor's door, the pillars
   opaque.
   A placement's pitch and roll are seated the same way. The X / Z Euler
