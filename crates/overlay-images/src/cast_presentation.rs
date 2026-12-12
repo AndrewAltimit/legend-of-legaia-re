@@ -1935,6 +1935,19 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
             {
                 seed.r[li.rt()] = V::C(u32::from(phase));
             }
+            // A chain narrowed to this phase one test short of its arm names
+            // that test as the entry; its taken side is the arm's first
+            // instruction (`PhaseDispatch::exact_arms`), entered through the
+            // test's delay slot below. PROT 0923's arms `0xD` and `0x10` load
+            // `lui a2,0x1f80` there (`0x801F6B30`, `0x801F6B4C`), the high
+            // half of the frame step `0x1F800393` their wash scrolls take off
+            // `ctx[+0x285]` / `+0x286` each pass; scanned from the test, the
+            // other arms' code between ran first and the scrolls decoded off
+            // its registers.
+            let entry = match (img.ins(entry), d.exact_arms.get(&phase)) {
+                (Some(i), Some(&exact)) if i.is_branch() && i.branch_target() == exact => exact,
+                _ => entry,
+            };
             // An arm the switch's chain branches into runs that branch's
             // delay slot on the way in: PROT 0957's Thunder Storm enters arm
             // 4 through `bne v0,zero,0x801F7048` with `lui a0,0x20` in its

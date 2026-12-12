@@ -349,6 +349,18 @@ its entry. Read from the arm alone, the colour is unknown, the engine armed
 nothing, and arm 4 drew each frame on a cleared target where retail's ribbons
 and scatter build to white ([Thunder Storm](camera-capture-band.md#prot-0957-thunder-storm)).
 
+A switch can also narrow to one phase a test short of its arm, and name that
+test as the entry. The walk then starts at the arm the test branches to, and
+the test's slot is the one chain branch there. PROT 0923's arms `0xD` and
+`0x10` load `lui a2,0x1f80` in the slots of `0x801F6B2C` / `0x801F6B48`. Each
+arm ORs in `0x314` and reads the frame step `0x1F800393`, which it takes off
+the wash's `u` / `v` bases `ctx[+0x285]` / `+0x286` each pass (arm `0xD` takes
+twice the step off `v`). That is Space Cannon's starfield scroll. Walked from
+the test instead, the code of the other arms in between runs first and the
+scroll decodes off the wrong registers, so the stars of arm `0xD` never move;
+walked from the arm, Gilium's film (`s95`) reads `exact` `.9820`, `step`
+`.9994`.
+
 **Not fired.** The 17 fade sites the decoder does not place sit in spawn
 stagers, routines the move VM's op `0x20` calls with an arm of its own rather
 than off `ctx[+0x279]` (PROT 0906, 0909, 0912, 0916, 0923, 0927, 0929, 0948,

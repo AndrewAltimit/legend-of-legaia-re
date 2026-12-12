@@ -333,6 +333,40 @@ fn thunder_storm_arms_its_arm_four_wash_off_the_switch_delay_slot() {
     assert_eq!(wash(6), Some(0x10_2010));
 }
 
+/// PROT 0923's switch narrows to arms `0xD` and `0x10` one test short of
+/// them: each is entered through `beq s?,v0,arm` with `lui a2,0x1f80` in the
+/// delay slot (`0x801F6B30`, `0x801F6B4C`), and the arm ORs in `0x314` to read
+/// the frame step `0x1F800393` its starfield scroll takes off the wash's
+/// `ctx[+0x285]` / `+0x286` each pass (`0x801F7E34..0x801F7E60`).
+#[test]
+fn gilium_scrolls_its_starfield_off_the_switch_delay_slot() {
+    use cast_presentation::WashStore;
+    let Some(dir) = extracted_dir() else {
+        eprintln!("[skip] cast presentation: no LEGAIA_DISC_BIN / extracted/");
+        return;
+    };
+    let mut archive =
+        legaia_prot::archive::Archive::open(&dir.join("PROT.DAT")).expect("open PROT.DAT");
+    let bytes = read_entry(&mut archive, 923);
+    let p = cast_presentation::decode(&bytes, content_end(&bytes, SLOT_B_LINK_BASE));
+    let scroll = |arm: u8, field: u16| {
+        p.arm_sites(None, arm)
+            .find_map(|s| match s.call {
+                PresentationCall::WashField {
+                    field: f, store, ..
+                } if f == field => Some(store),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("arm {arm:#X} stores {field:#X}\n{}", dump(&p)))
+    };
+    assert_eq!(scroll(0xD, 0x286), Some(WashStore::Add(-2)));
+    assert_eq!(scroll(0xD, 0x285), Some(WashStore::Add(-1)));
+    for arm in 0xE..=0x11 {
+        assert_eq!(scroll(arm, 0x286), Some(WashStore::Add(-1)), "arm {arm:#X}");
+        assert_eq!(scroll(arm, 0x285), Some(WashStore::Add(-1)), "arm {arm:#X}");
+    }
+}
+
 #[test]
 fn kemaro_arm_eight_ramps_its_wash_behind_the_countdown() {
     use cast_presentation::{WordGuard, WordTest};
