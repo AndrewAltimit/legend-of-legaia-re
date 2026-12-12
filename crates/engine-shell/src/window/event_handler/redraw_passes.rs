@@ -1167,12 +1167,15 @@ impl PlayWindowApp {
             place.as_ref(),
             |i| self.body_draw_plan(i),
         );
-        let upload = |vmesh: &legaia_tmd::mesh::VramMesh, what: &str| {
+        // `positions` in place of the mesh's own: a GTE-placed node's
+        // corners, placed into a buffer the frame reuses rather than a clone
+        // of the whole mesh.
+        let upload_at = |positions: &[[f32; 3]], vmesh: &legaia_tmd::mesh::VramMesh, what: &str| {
             if vmesh.indices.is_empty() {
                 return None;
             }
             match r.upload_vram_mesh(
-                &vmesh.positions,
+                positions,
                 &vmesh.uvs,
                 &vmesh.cba_tsb,
                 &vmesh.normals,
@@ -1185,6 +1188,9 @@ impl PlayWindowApp {
                     None
                 }
             }
+        };
+        let upload = |vmesh: &legaia_tmd::mesh::VramMesh, what: &str| {
+            upload_at(&vmesh.positions, vmesh, what)
         };
         let effect_model_draws = lists
             .effect_models
@@ -1229,6 +1235,7 @@ impl PlayWindowApp {
         let kind4_path = std::env::var_os("LEGAIA_DIAG_KIND4_TRIS");
         let mut kind4_tris = kind4_path.as_ref().map(|_| String::new());
         let mut shadow_draws = 0;
+        let mut gte_positions: Vec<[f32; 3]> = Vec::new();
         for (n, what, shadow) in lists.kind4.iter().map(|n| (n, "draw-kind-4", false)).chain(
             lists
                 .shadows
@@ -1244,26 +1251,36 @@ impl PlayWindowApp {
             // faces the browser page bakes too
             // (`effect_draws::retail_front_faces`).
             let culled;
-            let mesh = if n.single_sided || n.gte.is_some() {
+            let mut placed = false;
+            let mesh = if n.single_sided {
                 let mut m = n.mesh.clone();
-                if n.single_sided {
-                    legaia_engine_world_views::effect_draws::retail_front_faces(
-                        &mut m,
-                        &(fx_cam * model).to_cols_array(),
-                    );
-                }
-                if let Some(g) = n.gte {
-                    mvp = match eye_cam.and_then(|cam| g.apply_eye(&mut m.positions, &cam)) {
-                        Some(p) => Mat4::from_cols_array(&p),
-                        None => fx_cam * Mat4::from_cols_array(&g.apply(&mut m.positions)),
-                    };
-                }
+                legaia_engine_world_views::effect_draws::retail_front_faces(
+                    &mut m,
+                    &(fx_cam * model).to_cols_array(),
+                );
                 culled = m;
                 &culled
             } else {
                 &n.mesh
             };
-            if let Some(m) = upload(mesh, what) {
+            // A GTE-placed node's corners: only its positions move, so they
+            // go into the frame's one buffer and the rest of the mesh is
+            // uploaded as it stands.
+            if let Some(g) = n.gte {
+                gte_positions.clear();
+                gte_positions.extend_from_slice(&mesh.positions);
+                mvp = match eye_cam.and_then(|cam| g.apply_eye(&mut gte_positions, &cam)) {
+                    Some(p) => Mat4::from_cols_array(&p),
+                    None => fx_cam * Mat4::from_cols_array(&g.apply(&mut gte_positions)),
+                };
+                placed = true;
+            }
+            let positions = if placed {
+                &gte_positions[..]
+            } else {
+                &mesh.positions[..]
+            };
+            if let Some(m) = upload_at(positions, mesh, what) {
                 part_draws.push((m, mvp, n.far_corner));
                 shadow_draws += usize::from(shadow);
             }
