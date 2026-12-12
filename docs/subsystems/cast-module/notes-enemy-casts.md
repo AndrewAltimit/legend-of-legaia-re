@@ -89,6 +89,17 @@ the cast. `water_crystals_camera`, `water_column_camera`, `lapis_wave_camera` an
   origin the disc's far edge falls short of the horizon and the stage floor shows
   through to it: the film reads `.981` against `.782` there on `--retail-steps --rand-track`, its
   long arm `.996` against `.726`. Grade `disassembly` + `capture`.
+- PROT 0949's stager (`FUN_801F75BC`) is the freeze ramp: arm `n` stores `(n + 1) * 0x200`
+  in the victim's tint blend `+0x0C` and `7 - n` in its animation rate `+0x21D`, and nothing
+  else. Its parts call it through op `0x20` inside their own step, and one of the sixteen
+  records arm 2 seats opens its program on arm `0`, which `FUN_80021B04` runs before it
+  returns: the first rung lands in the module's arm-2 pass, ahead of the node ticks that
+  advance the victim's clip, and each later rung on its caller's pass. The `--retail-parts`
+  recording of `battle_doman_freed_water_crystals_mid_cast` advances Gala's cursor `32 -> 46`
+  (rate `7`) on the arm-2 pass and steps the rate `7 -> 6` on the pass its clip commit lands.
+  Queued to the module's next tick, the engine's ramp trailed by a pass and its cursor ran two
+  ahead (`World::run_water_crystals_seat_call`, `World::run_water_crystals_stager_now`).
+  Grade `disassembly` + `capture`.
 - PROT 0943's arm 2 seats two records on each party seat (`0x801F6C9C..0x801F6D30`),
   `capture_arm_party_records`. Its gate drains the bare step, its seeds are literals.
 - PROT 0956's `0x75` (Paralyzing Wave) arm 2 marks a live victim `+0x16E |= 0x400` and
