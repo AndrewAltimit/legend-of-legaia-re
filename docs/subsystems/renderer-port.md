@@ -683,6 +683,25 @@ opaque Gouraud texture two pixels at a time (`drawPoly3TGEx4i`) and hands each
 pair's colours down in one `int16_t`, so the second pixel takes the first's colour
 (`prim_colour_rule`).
 
+### A far-arm fan is two triangles
+
+Every rule above reads the primitive's corner record, and the record comes from
+the primitive plan (`prim_near_reject::prim_corner_plan`), which takes two
+triangles sharing an edge as one `GT4` in packet order: corners `v0 v1 v2 v3`,
+halves `(v0, v1, v2)` and `(v1, v3, v2)`. The far arm (`FUN_8002735C`, a raised
+`+0x42` node, [what a raised node draws](renderer.md#what-a-raised-0x42-draws))
+links a kept quad as two `GT3` packets fanned on `v0`-`v3`, each in its own
+bucket, and `object_effect::far_arm_mesh` emits that fan on shared corners, so
+the plan records it in outline order. Under the PCSX-Redux instrument the quad
+then reads as folded, the widening margins (`pcsx_edge_margin`) point inward,
+and the shared edges of abutting quads open into one-pixel gaps and double rows.
+Re-led into a packet-ordered `GT4`, the seams close but that emulator's quad size
+limit, which retail's two `GT3`s never meet, drops a floor slab. The instrument
+therefore gives each fan triangle corners of its own
+(`object_effect::set_fan_triangles_apart`), so each walks, size-limits and widens
+as the `GT3` it is. The console rule reads the same record, so the setting stays
+off outside the instrument and the play output is unchanged.
+
 ### An object's registers are floored on the CPU
 
 Retail floors three times before a vertex reaches the GTE: `MulMatrix`
