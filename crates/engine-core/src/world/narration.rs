@@ -1134,6 +1134,7 @@ impl World {
         if self.clock.script_slice_due() {
             self.field_vm.glide_landed_on_frame = false;
             self.field_vm.dead_mover_slices = self.field_vm.dead_mover_slices.saturating_sub(1);
+            self.field_vm.dead_arc_slices = self.field_vm.dead_arc_slices.saturating_sub(1);
         }
         self.field_vm.slice_pad = None;
     }

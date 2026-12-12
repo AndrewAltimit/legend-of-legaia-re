@@ -104,6 +104,20 @@ impl World {
         if self.field_vm.dead_mover_slices > 0 {
             return false;
         }
+        // So does an arc pair (`FUN_801D25EC` links its helper and watcher at
+        // the tail of list `0`) the walk has reached, live or dead and still
+        // linked ([`crate::world::FieldVmState::dead_arc_slices`]). Breakpoint
+        // films of the walk show both: `jouinb_field_door_hop`'s `P2[6]` arms
+        // its `45 07 .. 64 00` glide on the pass after its player arc landed
+        // (`FUN_801DD310` at `253`, the pair's last visit at `251`) and
+        // `FUN_801DC0BC` runs on that pass; `deroa_field_route_walk`'s `P2[9]`
+        // arms `45 13 .. DC 00` with flat `23`'s arc still flying and the
+        // mover runs behind the helper and watcher on the arming pass
+        // (`7028`).
+        // REF: FUN_801D25EC, FUN_8002519C
+        if self.field_vm.dead_arc_slices > 0 || self.script_actors.arcs.iter().any(|a| !a.fresh) {
+            return false;
+        }
         // A pool actor a record spawned (an op-`0x34` colour tween, say)
         // links at the tail of list `0` behind the records, so while one
         // lives the walk goes on past the record and reaches the new mover
@@ -112,10 +126,18 @@ impl World {
         // camera moving on `112`. One the scene or the system script spawned
         // sits ahead of the records and does not count
         // (`chapter2_garmel_pre_zeto`).
+        //
+        // Only a node linked on an earlier frame: the walk read the record's
+        // next pointer before the record ran, so a pool actor the same slice
+        // spawned ahead of the glide is past the walk's end with the mover.
+        // `uru` `P2[35]` raises four emitters and a colour tween (`4C 60` x4,
+        // `34 00`) and glides (`45 0B .. 90 01`) in one slice, and retail's
+        // camera first moves a game frame after the op
+        // (`uru_p2_34` vsync `1918` / `1922`).
         !self
             .actors
             .iter()
-            .any(|a| a.active && a.spawned_after_records)
+            .any(|a| a.active && a.spawned_after_records && a.spawn_tick != self.frame)
     }
 }
 

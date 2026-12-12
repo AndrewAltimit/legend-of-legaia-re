@@ -373,14 +373,38 @@ impl World {
         let Some(watcher) = spawn.emitter else {
             return false;
         };
+        let fresh = self.arc_pair_waits_a_frame();
         self.script_actors.arcs.push(FieldScriptArc {
             actor,
             arc: spawn.arc,
             watcher,
             release_channel,
             halt: true,
+            fresh,
         });
         true
+    }
+
+    /// Whether the helper / watcher pair an op-`0x43` arc arm allocates now
+    /// is first visited a game frame later. `FUN_801D25EC` links both on list
+    /// `0` (`FUN_80020DE0` with `_DAT_8007C34C`, `0x801D2634` / `0x801D2760`),
+    /// at its tail (`FUN_80020454`), and the walk `FUN_8002519C` reads a
+    /// node's next pointer before it runs the node (`0x800251D8`). So the pair
+    /// waits exactly when a mover the same context allocated would
+    /// ([`Self::glide_armed_after_walk`]): a record context with no node
+    /// behind it, or a placement's or talk's record on list `2`. A live camera
+    /// mover is a node behind the records too, and the walk goes on to the
+    /// new pair.
+    ///
+    /// `tunnelc_field_route_walk`'s `P2[6]` arcs the player with
+    /// `C3 F8 01 17 2F 19 00 1C 00` on the pass that shows vsync `44`, and
+    /// retail's player and follow camera first move on vsync `46`.
+    ///
+    /// REF: FUN_801D25EC, FUN_80020DE0, FUN_80020454, FUN_8002519C
+    pub(crate) fn arc_pair_waits_a_frame(&self) -> bool {
+        let mover_behind_records =
+            self.field_vm.in_spawned_record_slice && self.camera.state.glide_frames > 0;
+        self.glide_armed_after_walk() && !mover_behind_records
     }
 
     /// `true` while the player is mid scripted arc - the caller context that
@@ -430,11 +454,17 @@ impl World {
     /// step through the cutscene ([`legaia_engine_field::camera::Camera`]).
     ///
     /// REF: FUN_801D5D60 (ported as [`hop_arc::release_watcher_tick`])
+    ///
+    /// A pair the walk has not reached yet ([`FieldScriptArc::fresh`]) runs no
+    /// ease, and the watcher of an arc that landed this frame ran it once
+    /// more before it retired ([`FieldScriptActorState::follow_landed`]).
     pub fn script_arc_follow_camera(&self) -> bool {
-        self.script_actors
-            .arcs
-            .iter()
-            .any(|a| hop_arc::release_watcher_tick(&a.watcher, false).camera_follow)
+        self.script_actors.follow_landed
+            || self
+                .script_actors
+                .arcs
+                .iter()
+                .any(|a| !a.fresh && hop_arc::release_watcher_tick(&a.watcher, false).camera_follow)
     }
 
     /// The op-`0x43` arc arm's acquire refusal: the arced actor already
@@ -468,6 +498,9 @@ impl World {
     /// hop multiply their cursor step by.
     pub fn tick_field_script_arcs(&mut self) {
         if self.script_actors.arcs.is_empty() {
+            if self.ramp_pool_step() != 0 {
+                self.script_actors.follow_landed = false;
+            }
             return;
         }
         // The arc helper and its watcher are pool actors the actor walk
@@ -483,8 +516,13 @@ impl World {
         if scalar == 0 {
             return;
         }
+        self.script_actors.follow_landed = false;
         let mut arcs = std::mem::take(&mut self.script_actors.arcs);
         arcs.retain_mut(|a| {
+            if a.fresh {
+                a.fresh = false;
+                return true;
+            }
             let tick = hop_arc::advance_hop_arc(&mut a.arc, scalar);
             let (x, y, z) = tick.position;
             match a.actor {
@@ -526,6 +564,8 @@ impl World {
                 self.npcs.glide_y.insert(slot, y);
             }
             if let Some(mask) = watch.release_mask {
+                self.script_actors.follow_landed |= watch.camera_follow;
+                self.field_vm.dead_arc_slices = 2;
                 if let Some(slot) = a.release_channel {
                     for ch in self
                         .field_vm
@@ -1062,5 +1102,50 @@ mod npc_draw_pose_tests {
         w.npcs.positions.insert(4, (0x0900, 0x0840));
         w.tick_field_npc_heights();
         assert_eq!(w.field_npc_render_y(4, 0x0900, 0x0840), 0);
+    }
+
+    #[test]
+    fn a_record_s_arc_waits_a_frame_and_its_dead_pair_carries_the_walk() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.npcs.positions.insert(4, (0x0840, 0x0840));
+        let req = hop_arc::ScriptArcRequest {
+            sub_op: 0xA,
+            tile_x: 0x12,
+            tile_z: 0x10,
+            apex: 0,
+            frames: 4,
+            explicit_y: Some(0),
+        };
+        // A record context with nothing behind it on list `0`: the pair is
+        // linked past the walk's end and first visited next frame.
+        w.field_vm.in_spawned_record_slice = true;
+        assert!(w.start_field_script_arc(ScriptActorRef::Npc(4), &req, Some(4)));
+        assert!(w.script_actors.arcs[0].fresh);
+        // While the pair lives, a mover a record arms is reached this frame.
+        assert!(w.glide_armed_after_walk());
+        w.field_vm.in_spawned_record_slice = false;
+        w.tick_field_script_arcs();
+        assert_eq!(
+            w.npcs.positions[&4],
+            (0x0840, 0x0840),
+            "no step on the arming frame"
+        );
+        w.field_vm.in_spawned_record_slice = true;
+        assert!(
+            !w.glide_armed_after_walk(),
+            "the reached pair carries the walk on"
+        );
+        let mut ticks = 0;
+        while w.script_arc_live(ScriptActorRef::Npc(4)) {
+            w.tick_field_script_arcs();
+            ticks += 1;
+            assert!(ticks < 20, "the arc lands");
+        }
+        // Landed and retired, the pair stays linked through two more walks.
+        assert_eq!(w.field_vm.dead_arc_slices, 2);
+        assert!(!w.glide_armed_after_walk());
+        w.field_vm.dead_arc_slices = 0;
+        assert!(w.glide_armed_after_walk());
     }
 }

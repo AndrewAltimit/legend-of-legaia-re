@@ -42,6 +42,13 @@ pub struct FieldScriptArc {
     /// the arc: a halt clear `32 <id> 0A` lowers it while the arc flies on,
     /// and from then on records drive the actor mid-flight.
     pub halt: bool,
+    /// The helper and watcher sit at the tail of list `0` (`FUN_80020454`)
+    /// behind a node the frame's actor-list walk has already passed: the walk
+    /// reads each node's next pointer before it runs the node
+    /// (`FUN_8002519C`, `0x800251D8`), so a pair a record context links on
+    /// the arming frame with nothing after it is first visited a game frame
+    /// later. Cleared by the first frame's tick, which steps nothing.
+    pub fresh: bool,
 }
 
 /// One live attached light.
@@ -73,4 +80,9 @@ pub struct FieldScriptActorState {
     pub npc_heights: std::collections::BTreeMap<u8, (i16, i16, i16)>,
     /// Live attached lights, in spawn order.
     pub lights: Vec<FieldAttachedLight>,
+    /// A player arc with the follow camera landed on this game frame: its
+    /// watcher ran the follow ease (`FUN_801DB510`) on the landing frame
+    /// before it retired (`FUN_801D5D60` calls the ease ahead of its retire
+    /// test), so the camera follows the landed player once more.
+    pub follow_landed: bool,
 }
