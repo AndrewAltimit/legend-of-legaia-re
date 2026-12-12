@@ -82,7 +82,9 @@ impl World {
     /// The record is taken back `seed.rewind` vsyncs (the display lag): the
     /// RAM's extents and colours are the tick before, one frame of `step`
     /// vsyncs, so the light is re-interpolated at `+0x9C - step - rewind`
-    /// when that stays inside the keyframe. Only a light the engine already carries is seated; a missing
+    /// when that stays inside the keyframe. When it lands on the keyframe's
+    /// capture tick, or the snap a frame before it, the light stands on its
+    /// from-values. Only a light the engine already carries is seated; a missing
     /// one stays missing. Returns whether a light was seated.
     pub fn seat_attached_light(&mut self, seed: &AttachedLightSeed, step: u8) -> bool {
         let parent = if seed.flat == AttachedLightSeed::PLAYER {
@@ -134,6 +136,23 @@ impl World {
             };
             s.frame = t;
             billboard::attached_sprite_script_tick(s, step);
+        } else if seed.frame > 0 && t <= 0 && t >= -i16::from(step) {
+            // The displayed frame is the keyframe's capture tick (`t == 0`,
+            // `FUN_801E3E00`'s frame-0 arm stores `+0x40` / `+0x58` / `+0x6A`
+            // and `+0x80..+0x85` and leaves the light as it stood) or the snap
+            // before it, which left the light on the values the capture then
+            // took: either way it drew the from-values, not the RAM's tween.
+            // `juui1_vortex_tunnel`'s Noa glow fades from `0x49` green at
+            // `-73 / 67` a frame: the RAM's `0x43` is two passes past the
+            // frame on screen.
+            let pack =
+                |c: [u8; 3]| (u32::from(c[0]) << 16) | (u32::from(c[1]) << 8) | u32::from(c[2]);
+            s.half_extent = s.from_extent;
+            s.offset.1 = s.from_y;
+            s.color_a = pack(s.from_a);
+            s.color_b = pack(s.from_b);
+            light.fold_offset.1 = s.from_y;
+            s.frame = t + i16::from(step);
         }
         true
     }

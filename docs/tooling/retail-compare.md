@@ -1191,6 +1191,12 @@ engine verdict:
   light the engine never spawned stays missing). `dream_noa_lights` `.830`
   to `1.000`, `dream_noa_name_dialog` `.736` to `.999`,
   `dream_noa_desperate_dialog` `.379` to `.999`. A harness seat.
+  A take-back that lands on the keyframe's first frame, or on the snap the
+  frame before it, stands the light on its from-values: that frame captured
+  them and drew the light as it stood. `juui1_vortex_tunnel`'s glow over Noa
+  fades from green `0x49` to nothing over `67` frames, clock `9` at step `3`,
+  so the RAM's `0x43` is two passes past the frame on screen, which still
+  draws `0x49`.
 
   So are the mesh-bearing ambient parts a `rand()` roll placed. `juui1`'s
   vortex shards (stager record `0x3D0`, mesh `6`, two a spawn) each take a
