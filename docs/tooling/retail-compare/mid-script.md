@@ -424,4 +424,4 @@ shapes it has shown are worth knowing:
   next op on the player. A gate on that next op is met while the leg still
   plays, and an engine that parked on the walk itself met it only after the
   leg, with every beat after the walk late by a leg
-  ([ending vignettes are mid-script](../retail-compare.md#ending-vignettes-are-mid-script)).
+  ([ending vignettes are mid-script](divergence-arrival.md#ending-vignettes-are-mid-script)).

@@ -10,11 +10,11 @@ measured channels.
 | `scene` | 1 when the engine landed in retail's scene |
 | `mode` | 1 when the engine's mode is `Field` (field class) / `WorldMap` (overworld class) / `Battle` (battle class) |
 | `position` | player `(X, Z)` after settling: 1 within 4 units, linear to 0 at 256 |
-| `footing` | engine floor sample at retail's `(X, Z)` vs retail's footing: 1 within 2, 0 at 128 (field and overworld classes; not scored while a script holds retail's player height, [a script-held height is not a footing](../retail-compare.md#a-script-held-height-is-not-a-footing)) |
-| `camera` | mean of eight parts: pitch and yaw (1 within 16, 0 at 256, wrapped), `H` (1 within 4, 0 at 128), each eye word and each focus word (1 within 16, 0 at 1024); against the live pose or, on a field state, the [staging descriptor](../retail-compare.md#the-staging-descriptor), whichever the engine stands nearer |
+| `footing` | engine floor sample at retail's `(X, Z)` vs retail's footing: 1 within 2, 0 at 128 (field and overworld classes; not scored while a script holds retail's player height, [a script-held height is not a footing](divergence-field.md#a-script-held-height-is-not-a-footing)) |
+| `camera` | mean of eight parts: pitch and yaw (1 within 16, 0 at 256, wrapped), `H` (1 within 4, 0 at 128), each eye word and each focus word (1 within 16, 0 at 1024); against the live pose or, on a field state, the [staging descriptor](divergence-arrival.md#the-staging-descriptor), whichever the engine stands nearer |
 | `facing` | field class only: mean over the player and every placement standing on its retail seat, each heading 1 within 32, 0 at 512, wrapped ([below](#the-facing-channel)) |
 | `npcs` | field class only: mean over every placement retail draws or parks that no ambient stream walks: 0 when one side parks it on the off-map seat and the other draws it, exact coordinates when both park it, else its `(X, Z)` distance, 1 within 8, 0 at 128 ([below](#the-npcs-channel)) |
-| `bgm` | 1 when the engine's track-select word (`SceneHost::bgm_track_word`, the park sentinel `0x1000` included) equals retail's; the detail marks a held track on either side ([a held track](../retail-compare.md#a-held-track)) |
+| `bgm` | 1 when the engine's track-select word (`SceneHost::bgm_track_word`, the park sentinel `0x1000` included) equals retail's; the detail marks a held track on either side ([a held track](divergence-arrival.md#a-held-track)) |
 | `fog_gate` | 1 when the engine's fog-pool gate equals retail's |
 | `view_window` | field class only: fraction of the four visible-tile window bytes equal to the zone camera's, or to the form the decoration pass clips them to at the engine's focus - a capture can land inside the pass ([encounter](../../formats/encounter.md#the-window-is-not-cleared-with-the-scene)) |
 | `party` | fraction of equal fields over retail's roster: HP / MP current and max, level, the eight equipment bytes |
@@ -166,7 +166,7 @@ Its misses fall into three shapes:
   `[26, 0 .. 126, 87]`) although the player stands at tile row `114`, in
   `0x52B`'s box `[16, 88 .. 126, 126]`: retail's last region pass ran before
   the cutscene walked the player in, and the seed's settle ran one after
-  ([the band is held](../retail-compare.md#the-band-is-held)).
+  ([the band is held](divergence-field.md#the-band-is-held)).
 - **A cutscene's closing placement.** A placement can stand 64 units (half
   a tile) off the tile its spawn decodes (`(b & 0x7F) * 0x80 + 0x40`,
   `+ 0x80` instead with bit 7, `0x8003A330..0x8003A384`) for two reasons. Most are
@@ -176,7 +176,7 @@ Its misses fall into three shapes:
   flat 6 all stand on retail's position. The rest are a script's doing.
   `town0c` flat 59 in `rim_elm_queen_bee_battle` is caught mid-way along
   `P1[21]`'s `C1 3B 02 46` leg, which the gate now carries
-  ([a capture held behind a walking placement gates on the leg](../retail-compare.md#a-capture-held-behind-a-walking-placement-gates-on-the-leg)), and
+  ([a capture held behind a walking placement gates on the leg](divergence-arrival.md#a-capture-held-behind-a-walking-placement-gates-on-the-leg)), and
   `dolk2` flat 70 in `dolk2_market_noa` stands where `P2[7]`'s audience beat
   left it (its `+0x94` is that record's `CC 46 85 14 00 F8` face-at), a
   cutscene that ran earlier in the visit. `kor5` flat 14 (Old Deez) is the readable case:

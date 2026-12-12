@@ -964,7 +964,7 @@ The per-tile lookup `FUN_801D5630(kind, x, z)` scans the `+0x10000` block first 
 
 #### The region-type mask is a latch
 
-`_DAT_8007B8F4` (bit `n` set when a type-`n` kind-3 box holds a tile) is what field-VM op `0x42` mode 0 tests, and scene system scripts use it as a **room selector**: each pass tests the room bits in turn and installs the first room whose bit is set and whose band flag is clear - its floor ladder (`4C 9E`), view window (`0x46`) and oscillators (`4C 90`). See also [the region selector band](../tooling/retail-compare.md#the-region-selector-band-and-the-entry-order).
+`_DAT_8007B8F4` (bit `n` set when a type-`n` kind-3 box holds a tile) is what field-VM op `0x42` mode 0 tests, and scene system scripts use it as a **room selector**: each pass tests the room bits in turn and installs the first room whose bit is set and whose band flag is clear - its floor ladder (`4C 9E`), view window (`0x46`) and oscillators (`4C 90`). See also [the region selector band](../tooling/retail-compare/divergence-field.md#the-region-selector-band-and-the-entry-order).
 
 A walk does not rewrite the mask. A five-form reference scan of every code image finds its writers inside three routines only - `FUN_800180EC` (`0x80018114` / `0x80018148`), the zone query `FUN_801DBA20` (`0x801DBA68`) and `FUN_801DE234` (`0x801DE24C`) - reached from:
 

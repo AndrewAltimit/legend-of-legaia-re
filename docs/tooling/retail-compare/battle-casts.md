@@ -319,7 +319,7 @@ starts no track itself - it only selects a sound set, `-1` for Lu and `4` for
 Gi. So the word a duel holds is the `4096` its spawning arm parked on the
 return from the duel before it, while the marker the capture holds is the
 fight's own. That marker is one of the fight's
-[entry latches](../retail-compare.md#a-pre-fight-flag-runs-the-entrys-post-battle-branch), so the
+[entry latches](divergence-field.md#a-pre-fight-flag-runs-the-entrys-post-battle-branch), so the
 seed's entry does not see it and takes the no-marker arm (`2054`); landing
 with it up would return from the wrong fight (`0x478` picks `4096` by
 coincidence, `0x479` picks `2028`).

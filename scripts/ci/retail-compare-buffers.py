@@ -15,7 +15,7 @@ instant it was saved at.
 
 Needs the report's side-by-side PNGs (`retail-compare --images`), numpy and
 Pillow. It prints retail-derived scores only and writes no pixels. See
-docs/tooling/retail-compare.md#the-other-framebuffer.
+docs/tooling/retail-compare/divergence.md#the-other-framebuffer.
 """
 
 from __future__ import annotations

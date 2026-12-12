@@ -348,7 +348,7 @@ channel is cut to 5 bits, which is where the fine cross-hatch on gradients
 comes from. The offsets run `-4..3`, so a dithered channel averages half a
 step under its 8-bit value, the same mean a plain floor gives; an emulator
 whose table runs `0..7` (PCSX-Redux) averages half a step brighter
-([`retail-compare.md`](../tooling/retail-compare.md#a-pcsx-redux-frame-keeps-what-the-console-floors)).
+([`retail-compare.md`](../tooling/retail-compare/divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)).
 The port renders clean by default and reproduces the retail
 dither with `set_psx_mode`
 ([`renderer.md`](renderer.md#retails-dither-law-stated-separately-from-the-ports-default)).

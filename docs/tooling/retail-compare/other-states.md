@@ -79,7 +79,7 @@ the menu state's live pose and player position (`RetailObs::seat_source_staging`
 the report's `staging_source` detail says which). The six `menu_*_kor_retail`
 captures open the menu over `kor_field_route_walk`'s frozen ease: retail's live yaw
 `1702` and eye Y `681` on both, the walk state's descriptor yaw `1605` and eye Y
-`768`, which is the engine's compose to the unit ([below](../retail-compare.md#the-staging-descriptor)).
+`768`, which is the engine's compose to the unit ([below](divergence-arrival.md#the-staging-descriptor)).
 They read `camera` `1.000` on it, against `.949` on the live pose alone.
 
 The map display (game mode `0x0D`) classes as a menu: a settled overworld field,

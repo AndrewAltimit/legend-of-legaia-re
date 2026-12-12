@@ -57,7 +57,7 @@ field's [draw order](#the-field-sorts-by-each-primitives-link). The hosts run PS
   `(t5 * colour) >> 4` (`psx_modulate_gpu`; [shading](shading.md#step-4-the-colour-word---why-raw-textures-look-darker-or-brighter)).
   Under the PCSX-Redux texel rule the dither and the Gouraud blend foreground
   take that emulator's table instead, an instrument for its captures
-  ([retail-compare](../tooling/retail-compare.md#a-pcsx-redux-frame-keeps-what-the-console-floors)).
+  ([retail-compare](../tooling/retail-compare/divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)).
 - **TSB / CBA flat shading per primitive.** Texture page and CLUT base
   remain `@interpolate(flat)` so each triangle samples from the same
   page and palette, matching `GP0(0x24)` semantics.
@@ -1046,7 +1046,7 @@ The dance hall is drawn by the same path (the decoration pass under game mode
 too (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the spotlight
 beams link nearer than the stage sign behind them and draw over it, where
 per-pixel depth cut them at the sign
-([retail-compare](../tooling/retail-compare.md#the-dance-halls-top-band)). The
+([retail-compare](../tooling/retail-compare/divergence.md#the-dance-halls-top-band)). The
 hall's records with flag `0x800` link at their farthest corner, as a field
 cell's do: the hall bakes in two halves by the flag and draws the second with
 `DRAW_ORDER_FAR_CORNER`, which keeps the dancers' drop shadows over the floor.
