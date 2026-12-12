@@ -45,7 +45,7 @@
 //! ([`moved_share`]) is placement, the rest is a colour the engine lacks there.
 //!
 //! A perfect packet list drawn by the capture's own rule scores `1.0` on
-//! both (`docs/tooling/retail-compare.md`, "The pixel scores"), so what is
+//! both (`docs/tooling/retail-compare/image.md`, "The pixel scores"), so what is
 //! missing from them is the engine's to find, not rasteriser noise.
 
 use std::path::{Path, PathBuf};

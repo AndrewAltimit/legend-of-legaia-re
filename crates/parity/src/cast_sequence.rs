@@ -25,7 +25,7 @@
 //! 3. A retail frame grabbed on vsync `v` shows the frame built `lag` vsyncs
 //!    earlier (retail double-buffers its packet pools; the displayed frame is
 //!    two game frames, `2 * *(0x1F800393)` vsyncs, older than the RAM - see
-//!    `retail-compare.md`, "Replayed casts"). It is keyed on the row at
+//!    `retail-compare/battle-casts.md`, "Replayed casts"). It is keyed on the row at
 //!    `v - lag`, `k` vsyncs of game time into its segment
 //!    ([`Side::game_clock`]: a retail frame that ran past its step counts
 //!    its step, not the vsyncs it took), and paired with the engine frame
@@ -61,8 +61,8 @@ pub(crate) const MAX_LAG: u64 = 8;
 /// the other ordering table links the fade's quad ([`Row::fade_back`]): one,
 /// where the scene stands two ([`Side::shown_by_frame`]). The fade actor links
 /// its `POLY_F4` into the table of the pass it steps for, so the table holding
-/// it places the fade (`retail-compare.md`, "The screen fades read their own
-/// table").
+/// it places the fade (`retail-compare/battle-effects.md`, "The screen fades read their
+/// own table").
 const FADE_FRAMES_BACK: u32 = 1;
 
 /// What a segment is keyed on.

@@ -15,7 +15,7 @@ scored; a `PART` names the tick and the channel where it stopped doing so.
 The field compass (`az=`) is left out of the comparison: the child settles its
 field before its window assembles the camera's render bias, so the two read
 different compasses through the settle and agree again from the first window
-tick, before any fight is armed. See `docs/tooling/retail-compare.md`
+tick, before any fight is armed. See `docs/tooling/retail-compare/battle-seeding.md`
 ("The image child plays the same fight"). The gate words that follow it (`eng=`,
 `gm=`, `sc=`, `pl=`, `pg=`) are `scripts/ci/gate-replay.py`'s, and are left out with it.
 """

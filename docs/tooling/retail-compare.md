@@ -43,7 +43,7 @@ flowchart LR
 
 A state the engine cannot be seeded into stays in the report with its reason.
 Start with [Running it](#running-it) and [Reading the report](#reading-the-report);
-the sections after them define the model the scores come from.
+the pages listed under [Contents](#contents) define the model the scores come from.
 
 **A still cannot see a cast.** The corpus scores one frame per state, and a cast runs
 for hundreds of vsyncs, so a high image score on a `*_mid_cast` state says that frame
@@ -55,21 +55,38 @@ the [cast-sequence oracle](cast-sequence-oracle.md).
 
 ## Contents
 
-- [Running it](#running-it)
-  - [Parallel states and the result cache](#parallel-states-and-the-result-cache)
-- [Reading the report](#reading-the-report)
-- [The ratchet](#the-ratchet)
-- [The corpus](#the-corpus)
-- [Retail observables](#retail-observables)
-- [The seeding model](#the-seeding-model)
-- [Mid-script states](#mid-script-states)
-- [Battle states](#battle-states)
-- [Menu states](#menu-states)
-- [Movie states](#movie-states)
-- [Channels](#channels)
-- [The image channel](#the-image-channel)
-- [Divergence shapes](#divergence-shapes)
-- [See also](#see-also)
+This page holds the operator's half: [running it](#running-it) (with
+[parallel states and the result cache](#parallel-states-and-the-result-cache)
+and [probing the image child's seat](#probing-the-image-childs-seat)),
+[reading the report](#reading-the-report), [the ratchet](#the-ratchet),
+[the corpus](#the-corpus) and the [retail observables](#retail-observables) it
+reads. The model the scores come from is on its own pages, one topic each; the
+stubs further down route to them by section.
+
+| Page | Covers |
+|---|---|
+| [The seeding model](retail-compare/seeding.md) | How a field, overworld or menu state is put back into the engine before anything is scored |
+| [Seeding: timing and phase alignment](retail-compare/seeding-timing.md) | The clocks and phases the seed holds or takes back so both halves score the same instant |
+| [Mid-script states](retail-compare/mid-script.md) | Field captures taken while a spawned record runs, and the gate that runs the engine to the same phase |
+| [Battle states: entering the fight](retail-compare/battle-seeding.md) | What a battle capture holds, and how the seed enters the same fight on the same stream |
+| [Battle states: where the combatants stand](retail-compare/battle-standing.md) | Ground, heading, tint and the HUD glides a battle capture had already landed |
+| [Battle states: pushes, recentres and walks](retail-compare/battle-walks.md) | The arts list, double pushes, recentres, the walk phase, spent turns and the Mystic Shield |
+| [Battle states: effect parts and billboards](retail-compare/battle-effects.md) | Module parts seated every pass, turning effect banks, effect-pool billboards and the double buffer's phase |
+| [Battle states: clips, hits, shots and rewards](retail-compare/battle-history.md) | The keyframe each body stands on, landed hits, the previous actor's shot, granted rewards and field script state |
+| [Battle states: placing the phase](retail-compare/battle-phase.md) | The seed plans keyed on the command-flow byte, and the battle-only channels |
+| [Battle states: driving to the phase](retail-compare/battle-drive.md) | The pad drive that brings the engine to a capture's action-state phase |
+| [Battle states: placing a capture inside a state](retail-compare/battle-drive-capture.md) | The clocks that place a capture inside one action state, special captures and the open cases |
+| [Battle states: replayed casts and the track word](retail-compare/battle-casts.md) | Summon-band captures replayed rather than parked, and the BGM track word in battle |
+| [Battle states: an ease-out camera carries its history](retail-compare/battle-camera-ease.md) | The battle camera's eased tween, its yaw counter and the pins that align a capture's glide |
+| [Battle states: ease-out camera cases](retail-compare/battle-camera-ease-cases.md) | The worked captures behind the ease-out camera rules, each a start no word records |
+| [Menu, movie and minigame states](retail-compare/other-states.md) | Menu-class, STR movie and minigame captures |
+| [Channels](retail-compare/channels.md) | Every scored channel's rule, including the facing and npcs channels |
+| [The image channel](retail-compare/image.md) | How retail's displayed frame and the engine's frame are made comparable, and the pixel scores |
+| [A drive's frame is the one the display showed](retail-compare/displayed-frame.md) | The display-lag retake of a battle drive: which pose, camera and step the image child draws |
+| [The displayed frame: casters, strikes and shots](retail-compare/displayed-frame-shots.md) | Per-case rules for casters, strikes and camera shots on the displayed frame |
+| [Divergence shapes](retail-compare/divergence.md) | The shapes a low score takes and what each indicates, with the framebuffer and ghost cases |
+| [Divergence shapes: field scripts, flags and geometry](retail-compare/divergence-field.md) | Field divergences from script history, entry flags and wall / floor geometry |
+| [Divergence shapes: arrivals, tracks and cutscene captures](retail-compare/divergence-arrival.md) | Field divergences from glide timing, arrival focus, held tracks and mid-cutscene captures |
 
 ## Running it
 

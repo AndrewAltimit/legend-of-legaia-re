@@ -269,7 +269,7 @@ pub const BATTLE_RNG_SEEDS: [u32; 48] = [
 /// worse than the corpus held. The seed runs the retail-faithful mode the
 /// child runs (`retail_compare::pin_seed_retail`), so a pin is searched under
 /// it. A pin that stops reaching falls through to the list; the search is in
-/// `docs/tooling/retail-compare.md` ("The stream at the entry").
+/// `docs/tooling/retail-compare/battle-seeding.md` ("The stream at the entry").
 pub const BATTLE_RNG_PINS: &[(&str, u32)] = &[
     ("battle_melee_hit_spark", 0x9E37_79B9),
     ("battle_jou_gola_gola_v3_strike", 0x0BAD_F00D),
