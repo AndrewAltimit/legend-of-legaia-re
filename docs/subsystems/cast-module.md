@@ -6332,7 +6332,7 @@ as fast as retail's - blue where retail's sphere stands purple. The boss-stage
 effect trees (`CastFxState::stage_fx`) run on the same pass. The records are read
 off the disc's executable (`DiscTables::scus`). The Guilty Cross and Mystic
 Circle captures hold the sphere from an earlier turn, which their seed raises
-([retail-compare](../tooling/retail-compare.md#the-mystic-shield-a-capture-already-holds)).
+([retail-compare](../tooling/retail-compare/battle-walks.md#the-mystic-shield-a-capture-already-holds)).
 
 ### Capture-band camera
 
@@ -6518,7 +6518,7 @@ and the whole film `.976`, cues `1.000` (one pass an arm, `.331`). Grade
   (once a pass against once a tick: film `.944` against `.924`, arm 4 `.983` against `.938`, the Done band `.974` against `.864`).
 - **0944** frames on the caster's facing, which the cast begin points at its
   target, so a replay is steered onto the capture's target too
-  ([retail-compare](../tooling/retail-compare.md#driving-to-the-phase)).
+  ([retail-compare](../tooling/retail-compare/battle-drive.md)).
   Guilty Cross's arm-2 pass, the cut to the victim, hides the caster by its colour
   word as well as its flag (`sw zero,0x4(s5)`), shows the victim on the neutral
   word and clears the caster's loop counter `+0x21B` and budget `+0x176`

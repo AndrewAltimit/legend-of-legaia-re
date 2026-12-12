@@ -4746,7 +4746,7 @@ apart. Frame-stepped against the engine's band log (`<wav>.band`), four were the
 voice at the wrong time ([a gate after the poll](#a-head-cue-behind-a-gate-the-detector-missed)) and
 one was the replay's hold ([the hold ends at the gate](#the-side-band-hold-ends-at-the-gate)). Rage
 read `0.42` because the replay's delegated fill drew two arts where retail's drew five
-([a delegated seat's stream](../tooling/retail-compare.md#a-delegated-seats-stream)); on retail's
+([a delegated seat's stream](../tooling/retail-compare/battle-camera-ease.md#a-delegated-seats-stream)); on retail's
 stream and target its cues are retail's and what the row keeps is their time
 ([Rage's string](#rages-string-sounds-retails-cues)).
 
@@ -4908,7 +4908,7 @@ the voices either side of it hold nothing the cast's first cues cut. Harness-onl
 <a id="the-stream-at-the-gate-is-the-states"></a>
 **The stream at the gate is the state's.** The seed replays the fight from its entry on a fixed stream,
 so every `rand()` the cast draws past the gate is the replay's draw, not retail's
-([the stream at the entry](../tooling/retail-compare.md#the-stream-at-the-entry)). On
+([the stream at the entry](../tooling/retail-compare/battle-seeding.md#the-stream-at-the-entry)). On
 `player_steal_skeleton_pre` that draw is the arts shout's clip pick (`arts_voice_cue::select_arts_voice`) on
 strikes `3` and `6` of Vahn's string, and a battle-timing change that moves the replay's draw count by
 one re-deals it: the round prompt opening a pass later picked another pair of clips and moved `cast_core`

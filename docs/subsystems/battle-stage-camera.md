@@ -223,7 +223,7 @@ The replay then reached the capture with the Gimard still on its knockdown
 Retail's body is fourteen keyframes into the get-up, and its pool holds no
 live child (master 0 spent, all eight records). The capture harness seats
 an empty pool too
-([retail-compare](../tooling/retail-compare.md#the-effect-pools-billboards-are-stream-history)).
+([retail-compare](../tooling/retail-compare/battle-effects.md#the-effect-pools-billboards-are-stream-history)).
 
 The other battle captures that score lower with the grid seated far are in
 the same position. The geometry that now shows below the floor plane sits
@@ -3592,7 +3592,7 @@ there: a seed on `0x33` once held a summon's whole band on the ordinary step. Th
 retail-compare drive does so for a replayed cast caught in the summon close-up
 `0x33` / `0x34`, where each pass re-arms case `0x12`'s three-frame tween: at
 step `3` the walker lands it every pass, at `2` it trails
-([retail-compare](../tooling/retail-compare.md#an-ease-out-camera-carries-its-history)).
+([retail-compare](../tooling/retail-compare/battle-camera-ease.md)).
 
 <a id="a-pass-runs-on-the-step-the-frames-before-it-left"></a>
 
@@ -5081,7 +5081,7 @@ tick between holds:
   `rim_elm_gimard_victory` four units round (`image` `.821`, against `.887` pinned short). A replay's summon flash is re-run to the
   capture's age once the gate holds (`PhaseGate::align_fade`): retail's own
   frame step varies frame to frame, so its flash can sit between two of the
-  replay's passes ([retail-compare](../tooling/retail-compare.md#driving-to-the-phase)).
+  replay's passes ([retail-compare](../tooling/retail-compare/battle-drive.md)).
   A `0x32` capture's displayed frame is the `0x29` pass before the state was
   entered (its RAM holds one whole pass in `0x32`, the display two passes
   older), so the image child takes the RAM's gate and re-runs to the tick the
@@ -5105,7 +5105,7 @@ Three alignments of the replay hold the rest on retail's frame:
   (Guilty Cross: arm-1 word `456` and Cort's cursor `142` against the
   replay's `464` / `448`). The drive stretches one pass of the arm a step
   longer (`World::stretch_battle_frame`) so both land on retail's
-  ([retail-compare](../tooling/retail-compare.md#placing-a-capture-inside-a-state)):
+  ([retail-compare](../tooling/retail-compare/battle-drive-capture.md#placing-a-capture-inside-a-state)):
   `cort_guilty_cross_mid_cast` `.960` against `.952` unstretched.
 - **The walk taken back over its passes' own steps.** Burning Attack's
   history is the `0x2BC` clamp and its passes run step `4`, so the displayed

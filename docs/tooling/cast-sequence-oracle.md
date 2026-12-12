@@ -875,7 +875,7 @@ Frames pair on the action-SM clock, never on wall time:
    on their keys. A state one side visits and the other skips leaves the rest
    aligned and shows up as a one-sided segment row.
 3. **Display lag.** A retail grab shows the image two passes old
-   ([Replayed casts](retail-compare.md#replayed-casts)), counted in the
+   ([Replayed casts](retail-compare/battle-casts.md#replayed-casts)), counted in the
    flip routine's wait ends rather than in vsyncs or counter bumps
    ([below](#the-flip-on-a-wait-end)): the image up between two wait ends is
    the one built by the pass whose state stood up to the wait end before
@@ -896,7 +896,7 @@ Frames pair on the action-SM clock, never on wall time:
    matches, `auto` scores those segments higher than a fixed lag of `0`, `2`,
    `6` or `10`; a re-score with `--score-only --retail-lag` repeats that check.
    A screen fade reads its own table
-   ([retail-compare](retail-compare.md#the-double-buffers-phase-is-a-draw-tick-phase)): where
+   ([retail-compare](retail-compare/battle-effects.md#the-double-buffers-phase-is-a-draw-tick-phase)): where
    the grab's `fade_back` is `1` and the paired engine frame shows a fade
    (the recorder's `fade_level` above `0`), the pair is keyed one game frame
    back instead of two (`FADE_FRAMES_BACK`, the report's `fade_pairs`). A
@@ -2391,7 +2391,7 @@ scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --eve
 - **Effect pool.** The child stands the pool on the RAM's children
   (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`, which the still's command carries where the two
   part), not on the displayed frame's the still seats
-  ([retail-compare](retail-compare.md#the-effect-pools-billboards-are-stream-history)),
+  ([retail-compare](retail-compare/battle-effects.md#the-effect-pools-billboards-are-stream-history)),
   and on the RAM's live masters (`LEGAIA_SEAT_EFFECT_MASTERS_RAM`). The driver hands
   both on as `LEGAIA_SEAT_EFFECT_CHILDREN` / `LEGAIA_SEAT_EFFECT_MASTERS` (an empty
   masters' list when none is live), and the child seats them where it lets go of the
