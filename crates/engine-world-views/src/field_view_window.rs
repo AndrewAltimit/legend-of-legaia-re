@@ -636,8 +636,10 @@ mod tests {
         assert!(link(&world, &swung, true, true));
         world.mode = SceneMode::WorldMap;
         assert!(link(&world, &swung, true, true));
+        // The dance hall draws through the field's routine, so PSX mode
+        // links its primitives too.
         world.mode = SceneMode::Dance;
-        assert!(!link(&world, &retail, false, true));
+        assert!(link(&world, &retail, false, true));
     }
 
     #[test]

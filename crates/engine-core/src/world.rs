@@ -226,12 +226,14 @@ mod field_frame_tail;
 pub use field_frame_tail::{EFFECT_SCENE_GRAPH_STEP, NpcClipRetarget, WorldFrameTail};
 pub(crate) mod field_xa;
 pub use field_xa::{
-    FIELD_XA_SEEK_SETTLE_VSYNCS, ScriptAudioGates, scene_minigame_door_xa_prestage,
-    scene_xa_prestage,
+    FIELD_XA_ONESHOT_SEEK_HBLANKS, FIELD_XA_SEEK_SETTLE_VSYNCS, ScriptAudioGates,
+    scene_minigame_door_xa_prestage, scene_xa_prestage,
 };
 mod battle_prestage;
 mod field_loop;
-pub use battle_prestage::{BattlePrestage, BattlePrestagePlan};
+pub use battle_prestage::{
+    BattlePrestage, BattlePrestagePlan, PRESTAGE_READ_FIRST_CYCLES, prestage_read_vsyncs,
+};
 pub use field_loop::rebuild_battle_party_table;
 mod field_movement;
 pub use field_movement::{ACTION_DASH_BUTTON, ACTION_JUMP_BUTTON, AmbientPlayerProbe};

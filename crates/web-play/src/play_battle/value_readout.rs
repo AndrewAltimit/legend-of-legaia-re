@@ -29,11 +29,18 @@ impl LegaiaRuntime {
             BATTLE_WORLD_SCALE_LOCAL,
             4.0 / 3.0,
         );
+        // PSX mode projects the numerals as the console does, through the
+        // frame's battle matrix (`popup_square_gte`), as the native window
+        // does.
+        let gte = self.page_toggles.psx_render.then(|| {
+            legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose())
+        });
         legaia_engine_screens::battle_value_readout::battle_value_readout_layout(
             world,
             &self.battle_hud,
             &vp,
             BATTLE_WORLD_SCALE_LOCAL,
+            gte.as_ref(),
         )
     }
 

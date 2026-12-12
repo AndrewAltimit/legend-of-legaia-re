@@ -472,7 +472,7 @@ registers all 30 into `World::global_tmd_pool[3..=32]`, the same
 pack exactly as retail's load order does.
 
 Gimard's *Tail Fire* is `GIMARD_TAIL_FIRE_MODEL_INDEX = 26` (pack entry 23).
-The `F`-key dev spawn in `play-window` draws it from the loaded library,
+The `Ctrl+F` dev spawn in `play-window` draws it from the loaded library,
 falling back to the field-character-pack preview mesh
 (`ETMD_TAIL_FIRE_MODEL_INDEX`, the flame-like auxiliary TMD of extraction 0874
 section 0) only when the library is not resident.

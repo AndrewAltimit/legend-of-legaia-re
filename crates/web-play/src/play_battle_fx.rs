@@ -773,7 +773,21 @@ impl LegaiaRuntime {
             .filter(|(m, _)| *m == vp)
             .and_then(|(_, frame)| frame.field_view())
             .map(|v| legaia_render_kernels::gte::PartCameraPose::from_field_view(&v));
-        let lists = effect_model_draws_drawn(world, part_cam.as_ref(), None, |_| None);
+        // PSX mode places each part and draw-kind-4 node on the GTE's own
+        // corners (`FxPlacement`), as the native field pass does: a node's
+        // `f32` matrix is not one the whole-register camera reads, and a
+        // Genesis Tree burst's hub stood a pixel right of retail's.
+        let place = self
+            .page_toggles
+            .psx_render
+            .then(|| self.exact_actor_place(true).map(|(p, _)| p))
+            .flatten();
+        let Some(host) = self.scene_host.host() else {
+            self.battle_fx = frame;
+            return;
+        };
+        let world = &host.world;
+        let lists = effect_model_draws_drawn(world, part_cam.as_ref(), place.as_ref(), |_| None);
         let outer = WORLD_FLIP;
         // The page draws this frame both-sided (`nclip: 0`), so a
         // single-sided part or node drops its back faces here, as the native
@@ -829,16 +843,23 @@ impl LegaiaRuntime {
             });
         }
         for n in &lists.kind4 {
-            let (target, bake) =
-                frame.part_target(own_parts, n.far_corner, mat4_mul(&outer, &n.model));
-            if n.single_sided {
+            if n.single_sided || n.gte.is_some() {
                 let mut m = n.mesh.clone();
-                legaia_engine_world_views::effect_draws::retail_front_faces(
-                    &mut m,
-                    &mat4_mul(&cull, &n.model),
-                );
+                if n.single_sided {
+                    legaia_engine_world_views::effect_draws::retail_front_faces(
+                        &mut m,
+                        &mat4_mul(&cull, &n.model),
+                    );
+                }
+                let model = match n.gte {
+                    Some(g) => mat4_mul(&outer, &g.apply(&mut m.positions)),
+                    None => mat4_mul(&outer, &n.model),
+                };
+                let (target, bake) = frame.part_target(own_parts, n.far_corner, model);
                 bake_mesh(target, &bake, &m);
             } else {
+                let (target, bake) =
+                    frame.part_target(own_parts, n.far_corner, mat4_mul(&outer, &n.model));
                 bake_mesh(target, &bake, &n.mesh);
             }
         }
@@ -1487,6 +1508,7 @@ mod tests {
             uv: legaia_engine_world_views::effect_draws::sprite_corner_uvs(&sprite),
             cba_tsb: [sprite.clut, sprite.packet_tsb()],
             placed: None,
+            eye: None,
         };
         let [tl, tr, bl, br] = b.corners(right, up);
         for k in 0..3 {

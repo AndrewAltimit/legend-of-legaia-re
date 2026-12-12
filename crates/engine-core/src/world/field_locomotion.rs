@@ -173,6 +173,10 @@ pub struct FieldLocomotion {
     /// `215` with the focus already on the landing). Refreshed with
     /// [`Self::locked_at_walk_gate`].
     pub let_through_at_player_tick: bool,
+    /// The player's `(x, y, z)` as the player's tick left it on the frame's
+    /// camera leg (`0x801D17DC`): after the walk and the settle, before any
+    /// record slice moves him. `None` on a vsync the tick did not run.
+    pub player_pos_at_tick: Option<[i32; 3]>,
     /// Sub-step remainder carried between precise-movement frames, in world
     /// units per axis (|carry| < one collision step). Lets shallow movement
     /// angles accumulate distance across frames instead of rounding to
@@ -424,6 +428,7 @@ impl FieldLocomotion {
             camera_mode_byte: None,
             locked_at_walk_gate: false,
             let_through_at_player_tick: false,
+            player_pos_at_tick: None,
             precise_move_carry: (0.0, 0.0),
             player_scale_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),
             player_8e: 0,

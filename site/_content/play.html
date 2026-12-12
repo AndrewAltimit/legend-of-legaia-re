@@ -212,6 +212,11 @@ body.xw-preview .touch-pad { display: none; }
   border-radius: 6px; font-size: 0.75rem; }
 .touch-pad .tp-l2 { left: 3%; } .touch-pad .tp-l1 { left: calc(4% + clamp(44px, 10%, 72px)); }
 .touch-pad .tp-r2 { right: 3%; } .touch-pad .tp-r1 { right: calc(4% + clamp(44px, 10%, 72px)); }
+/* The Controls card's size row (touch-pad.js setLook): the D-pad and the face
+   buttons grow from the corner each is anchored to, no further than keeps them
+   clear of each other and of the other buttons. */
+.touch-pad .tp-dpad { transform: scale(var(--tp-scale, 1)); transform-origin: left bottom; }
+.touch-pad .tp-face { transform: scale(var(--tp-scale, 1)); transform-origin: right bottom; }
 /* Over the picture the shoulders sit on top of the D-pad and the face buttons,
    not in the picture's top corners: there they covered the party's names on the
    field and the pause menu's and the battle's top row. Where the pad has a band
@@ -219,8 +224,8 @@ body.xw-preview .touch-pad { display: none; }
 @supports (width: 1cqw) {
   .touch-pad { container-type: size; }
   .play-canvas-wrap:not(.pad-band) > .touch-pad .tp-shoulder { top: auto; }
-  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-l1, .tp-l2) { bottom: calc(5% + clamp(96px, 24cqw, 170px) + 8px); }
-  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-r1, .tp-r2) { bottom: calc(5% + clamp(110px, 26cqw, 180px) + 8px); }
+  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-l1, .tp-l2) { bottom: calc(5% + clamp(96px, 24cqw, 170px) * var(--tp-scale, 1) + 8px); transform-origin: left bottom; }
+  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-r1, .tp-r2) { bottom: calc(5% + clamp(110px, 26cqw, 180px) * var(--tp-scale, 1) + 8px); transform-origin: right bottom; }
 }
 /* A phone on its side leaves room beside the picture; the pad reaches out into
    it, off the scene, SELECT and START to its top corners. */
@@ -762,6 +767,22 @@ div.play-vis-head { cursor: default; }
             <span id="play-stick-dead-zone-value">50%</span>
           </label>
         </div>
+        <div class="play-btn-row play-touch-look" id="play-touch-look"
+             title="The on-screen controls of a touch screen (the native launcher's touch rows): how see-through and how big they are, and a short vibration under each press where the browser offers one. Remembered for your next visit.">
+          <label class="play-volume">On-screen opacity <input type="range" id="play-touch-opacity" min="20" max="100" step="10" value="100">
+            <span id="play-touch-opacity-value">100%</span></label>
+          <label class="play-volume">On-screen size <input type="range" id="play-touch-size" min="60" max="150" step="10" value="100">
+            <span id="play-touch-size-value">100%</span></label>
+          <label><input type="checkbox" id="play-touch-vibrate"> Vibrate on touch</label>
+        </div>
+        <div class="play-btn-row play-touch-show" id="play-touch-show-row"
+             title="When the on-screen controls are up (the native launcher's On-screen controls rows). Auto: up while no controller is in use - a controller button or a key hides them, a touch on the picture brings them back. Always and Never fix them; the Touch pad button switches between the two. Remembered for your next visit.">
+          <label class="play-volume">On-screen controls <select id="play-touch-show">
+            <option value="auto">Auto</option><option value="always">Always</option><option value="never">Never</option>
+          </select></label>
+          <label><input type="checkbox" id="play-touch-return" checked> Show them on touch</label>
+          <label><input type="checkbox" id="play-touch-hide-on-pad" checked> Hide them for a controller</label>
+        </div>
         <p class="play-pad-line">Controller: <span id="play-pad-status">No controller (press a button on one)</span></p>
         <details class="play-rebind" id="play-rebind">
           <summary title="Bind each button to a key or a controller button, with or without a game running (the desktop launcher's Controls page; in game, the pause menu's Key Config does the same). Remembered for your next visit.">Rebind keys and buttons</summary>
@@ -1034,8 +1055,8 @@ div.play-vis-head { cursor: default; }
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-psx-render"> <span class="play-vis-name">PlayStation pixel look</span>
                 <span class="play-vis-tag is-retail">Retail look</span></label>
-              <p class="play-vis-desc">The PS1&rsquo;s own 320&times;240 picture: chunky pixels, wobbling vertices and 15-bit colour dither. Off draws a clean image.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>PlayStation pixel look: draw the whole frame at the PS1's own 320x240 and magnify it with square pixels, snap every vertex to that pixel grid (the PS1's integer screen coordinates - the vertex jitter) and dither each shaded pixel down to 15-bit colour with the PSX 4x4 matrix (the native window's --psx-render). Off draws the clean render at the canvas resolution; presentation only.</p></details>
+              <p class="play-vis-desc">The PS1&rsquo;s own 240-line picture (320&times;240, wider in widescreen): chunky pixels, wobbling vertices and 15-bit colour dither. Off draws a clean image.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>PlayStation pixel look: draw the whole frame on the PS1's own 240 lines (320x240 at 4:3, 426x240 at 16:9) and magnify it with square pixels, snap every vertex to that pixel grid (the PS1's integer screen coordinates - the vertex jitter) and dither each shaded pixel down to 15-bit colour with the PSX 4x4 matrix (the native window's --psx-render). Off draws the clean render at the canvas resolution; presentation only.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-integer-scale"> <span class="play-vis-name">Pixel-exact scaling</span>
@@ -4427,34 +4448,115 @@ div.play-vis-head { cursor: default; }
     /* The frame loop hands it the cast speed controls' offer. */
     window.__playTouchPad = touchPad || null;
     if (touchPad && touchBtn) {
-      let stored = null;
-      try { stored = localStorage.getItem(TOUCH_KEY); } catch (_) {}
-      const show = (on, remember) => {
-        touchPad.setShown(on);
+      /* When the pad is up: the native *On-screen controls* rule
+       * (`legaia_engine_touch::visibility`, twinned as
+       * `LegaiaTouchPad.Visibility`). Auto follows the last thing used; the
+       * page's one extra input is the pointer kind, because a desktop has no
+       * touch screen: Auto starts the pad up only where the only pointer is a
+       * finger, and the first touch on the picture brings it up elsewhere. */
+      const SHOW_KEY = 'legaia.touch-show';
+      let rules = { show: 'auto', returnOnTouch: true, hideOnPad: true };
+      try {
+        const saved = JSON.parse(localStorage.getItem(SHOW_KEY) || 'null');
+        if (saved && LegaiaTouchPad.SHOWS.includes(saved.show)) rules = Object.assign(rules, saved);
+        else {
+          /* The older on / off switch: an explicit choice stays one. */
+          const legacy = localStorage.getItem(TOUCH_KEY);
+          if (legacy === '1') rules.show = 'always';
+          else if (legacy === '0') rules.show = 'never';
+        }
+      } catch (_) {}
+      const vis = new LegaiaTouchPad.Visibility(!LegaiaTouchPad.wantedByDefault());
+      const showSel = document.getElementById('play-touch-show');
+      const returnBox = document.getElementById('play-touch-return');
+      const hideBox = document.getElementById('play-touch-hide-on-pad');
+      const apply = () => {
+        const on = vis.shown(rules);
+        if (on !== touchPad.shown()) touchPad.setShown(on);
         touchBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
         touchBtn.classList.toggle('btn-accent', on);
-        if (remember) { try { localStorage.setItem(TOUCH_KEY, on ? '1' : '0'); } catch (_) {} }
+        if (showSel) showSel.value = rules.show;
+        for (const box of [returnBox, hideBox]) if (box) box.disabled = rules.show !== 'auto';
+        if (returnBox) returnBox.checked = !!rules.returnOnTouch;
+        if (hideBox) hideBox.checked = !!rules.hideOnPad;
       };
-      show(stored === null ? LegaiaTouchPad.wantedByDefault() : stored === '1', false);
-      /* A finger taps; the pad's own buttons take the controls too. */
+      const setRules = (next) => {
+        rules = Object.assign({}, rules, next);
+        /* A changed switch starts over from what is connected (native
+         * `rules_changed`). With no controller and a mouse for a pointer,
+         * Auto keeps what is on screen now instead of putting the pad up
+         * over a desktop picture. */
+        vis.rulesChanged(rules);
+        if (!vis.controllers && rules.show === 'auto' && !LegaiaTouchPad.wantedByDefault()) vis.hidden = !touchPad.shown();
+        try { localStorage.setItem(SHOW_KEY, JSON.stringify(rules)); } catch (_) {}
+        apply();
+      };
+      const countPads = () => (typeof window.legaiaPadCount === 'function' ? window.legaiaPadCount() : 0);
+      const padsChanged = () => { vis.setControllers(countPads(), rules); apply(); };
+      window.addEventListener('gamepadconnected', padsChanged);
+      window.addEventListener('gamepaddisconnected', padsChanged);
+      window.addEventListener('legaia-pad-press', () => { vis.padUsed(rules); apply(); });
+      /* A key is a controller's stand-in (native `Event::Key`). */
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        const t = e.target;
+        if (t && t !== canvas && t.closest && t.closest('input, select, textarea')) return;
+        if (!touchPad.shown()) return;
+        vis.padUsed(rules); apply();
+      }, true);
+      padsChanged();
+      /* A finger on the picture brings hidden controls back; on a coarse
+       * primary pointer, a finger anywhere on the page. */
       if (LegaiaTouchPad.wantedByDefault()) veil.textContent = 'Tap to take the controls';
-      /* A phone that also reports a fine pointer (a stylus, a paired mouse)
-       * is not taken for a touch device above, and its player had no pad and
-       * was told keyboard keys. A finger on the picture says what it is; on
-       * a coarse primary pointer, a finger anywhere on the page. */
-      if (stored === null && !touchPad.shown()) {
-        const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-        const target = coarse ? document : canvas.closest('.play-canvas-wrap');
-        const onTouch = (e) => {
-          if (e.pointerType !== 'touch') return;
-          target.removeEventListener('pointerdown', onTouch, true);
-          if (!touchPad.shown()) show(true, false);
-        };
-        target.addEventListener('pointerdown', onTouch, true);
+      const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+      (coarse ? document : canvas.closest('.play-canvas-wrap')).addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'touch') return;
+        if (vis.touched(rules)) apply();
+      }, true);
+      /* The button: under Auto it puts the controls up or away for now, as
+       * a touch or a controller would; under Always / Never it switches
+       * between the two. */
+      touchBtn.addEventListener('click', () => {
+        if (rules.show === 'auto') { vis.hidden = touchPad.shown(); apply(); }
+        else setRules({ show: rules.show === 'always' ? 'never' : 'always' });
+      });
+      if (showSel) showSel.addEventListener('change', () => setRules({ show: showSel.value }));
+      if (returnBox) returnBox.addEventListener('change', () => setRules({ returnOnTouch: returnBox.checked }));
+      if (hideBox) hideBox.addEventListener('change', () => setRules({ hideOnPad: hideBox.checked }));
+      apply();
+      /* Opacity, size and the press vibration (the Controls card), kept
+       * beside the pad's own switch. */
+      const LOOK_KEY = 'legaia.touch-look';
+      let look = { opacity: 100, size: 100, vibrate: false };
+      try { look = Object.assign(look, JSON.parse(localStorage.getItem(LOOK_KEY) || '{}')); } catch (_) {}
+      const rows = [['opacity', 'play-touch-opacity'], ['size', 'play-touch-size']];
+      const vib = document.getElementById('play-touch-vibrate');
+      const applyLook = (remember) => {
+        touchPad.setLook(look);
+        for (const [k, id] of rows) {
+          const out = document.getElementById(id + '-value');
+          if (out) out.textContent = look[k] + '%';
+        }
+        if (remember) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (_) {} }
+      };
+      for (const [k, id] of rows) {
+        const input = document.getElementById(id);
+        if (!input) continue;
+        input.value = String(look[k]);
+        input.addEventListener('input', () => { look[k] = +input.value; applyLook(true); });
       }
-      touchBtn.addEventListener('click', () => show(!touchPad.shown(), true));
+      if (vib) {
+        vib.checked = !!look.vibrate;
+        if (typeof navigator.vibrate !== 'function') vib.disabled = true;
+        vib.addEventListener('change', () => { look.vibrate = vib.checked; applyLook(true); });
+      }
+      applyLook(false);
     } else if (touchBtn) {
       touchBtn.hidden = true;
+      const lookRow = document.getElementById('play-touch-look');
+      if (lookRow) lookRow.hidden = true;
+      const showRow = document.getElementById('play-touch-show-row');
+      if (showRow) showRow.hidden = true;
     }
   }
 
@@ -4713,14 +4815,14 @@ div.play-vis-head { cursor: default; }
     showQualitySteps(view.qualitySteps());
     fitPixelExact();
   }
-  /* PlayStation pixel look draws the frame at the native 320 x 240 and the browser
+  /* PlayStation pixel look draws the frame on the native 240 lines and the browser
    * magnifies it with square pixels. Stretched to whatever width the layout
    * gives the stage, that magnification is a non-whole number of device pixels
    * per stage pixel, so stage pixels come out one or two device pixels apart in
    * size. The window presents its native target at the largest whole scale it
    * holds, black around it (`Renderer::set_native_resolution`); the page does
-   * the same here: the wrap takes the largest whole multiple of 320 device
-   * pixels that fits the width its layout offers (which the layout already
+   * the same here: the wrap takes the largest whole multiple of the stage row's
+   * device pixels that fits the width its layout offers (which the layout already
    * caps by the window's height), and what is left over stays page or, in
    * fullscreen, black letterbox. The canvas border goes while it is on: the
    * picture is the canvas's content box, and the overlay canvas spans the wrap.

@@ -223,8 +223,17 @@
             if (held.has(i)) vals[i] = 0; else st.swallow.delete(i);
           }
         }
+        let pressed = false;
         for (const i of held) {
-          if (!st.held.has(i)) captures.push({ standard: st.standard, index: i, id: gp.id });
+          if (!st.held.has(i)) {
+            captures.push({ standard: st.standard, index: i, id: gp.id });
+            pressed = true;
+          }
+        }
+        /* A controller button went down: the on-screen controls' Auto rule
+         * hides them (the native `Event::PadPress`). */
+        if (pressed) {
+          try { window.dispatchEvent(new CustomEvent('legaia-pad-press')); } catch (e) {}
         }
         st.held = held;
         let mask = 0;
@@ -450,6 +459,13 @@
       : 'No controller (press a button on one)';
   }
   window.legaiaPadStatus = padStatus;
+  /* How many controllers are connected now (the on-screen controls' Auto
+   * rule, native `Platform::controllers`). */
+  window.legaiaPadCount = () => {
+    let pads = [];
+    try { pads = Array.from((navigator.getGamepads && navigator.getGamepads()) || []); } catch (e) {}
+    return pads.filter((gp) => gp && gp.connected).length;
+  };
   window.addEventListener('gamepadconnected', (e) => {
     const gp = e.gamepad;
     padNotice('Controller connected: ' + shortId(gp.id)

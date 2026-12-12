@@ -597,32 +597,54 @@ pub const WORLD_MAP_SKY_OT: u32 = u32::MAX;
 /// (`1.0`) and is depth-tested: it lands only where the scene left the depth
 /// clear, i.e. behind every primitive the frame drew.
 ///
-/// The sprite's `u + w` / `v + h` edge can reach `256`, one past a `u8`
-/// corner: it is held at `255`, the same edge the other full-tile `SPRT`
-/// wrappers use.
+/// A sprite reads texel `v + row` on each row, and the band's second tile
+/// runs to the page's last row: its `v + h` is `256`, one past a `u8`
+/// corner. Held at `255`, the quad squeezed `h` rows of texels into `h - 1`
+/// and every row but the first sampled one texel short of retail's
+/// (`map01_tree_revival_cutscene`'s middle sprite, `v = 167` over `89` rows).
+/// Such a sprite goes out as two quads instead: its rows but the last at one
+/// texel a row, ending on `255`, and the last row on `255` alone. The same
+/// holds across `u + w`.
 pub fn sky_band_prims(sprites: &[crate::world_map_sky::SkySprite]) -> Vec<ScreenPrim> {
     use crate::world_map_sky::{SKY_CLUT, SKY_TPAGE};
-    sprites
-        .iter()
-        .map(|s| {
-            let (x0, y0) = (s.x, s.y);
-            let (x1, y1) = (s.x.saturating_add(s.w), s.y.saturating_add(s.h));
-            let edge = |a: u8, n: i16| (i32::from(a) + i32::from(n)).clamp(0, 255) as u8;
-            let (u0, v0) = (s.u, s.v);
-            let (u1, v1) = (edge(s.u, s.w), edge(s.v, s.h));
-            ScreenPrim::Textured(ScreenQuad {
-                xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
-                uv: [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
-                clut: SKY_CLUT,
-                tpage: SKY_TPAGE,
-                color: s.color,
-                gouraud: None,
-                semi_transparent: false,
-                ot_index: WORLD_MAP_SKY_OT,
-                depth: Some(CornerDepth::new([1.0; 4])),
-            })
-        })
-        .collect()
+    // One axis of a sprite as runs of (screen start, length, texel start,
+    // texel end): the whole run when its end fits a `u8`, else the run up to
+    // texel `255` and a one-pixel run on it. At most two, so no allocation.
+    type Run = (i16, i16, u8, u8);
+    fn runs(at: i16, len: i16, tex: u8) -> [Option<Run>; 2] {
+        let end = i32::from(tex) + i32::from(len);
+        if end <= 255 || len <= 1 {
+            return [Some((at, len, tex, end.clamp(0, 255) as u8)), None];
+        }
+        let head = (255 - i32::from(tex)) as i16;
+        let tail = Some((at.saturating_add(head), len - head, 255, 255));
+        if head > 0 {
+            [Some((at, head, tex, 255)), tail]
+        } else {
+            [tail, None]
+        }
+    }
+    let mut out = Vec::with_capacity(sprites.len() + 4);
+    for s in sprites {
+        let cols = runs(s.x, s.w, s.u);
+        for (y0, h, v0, v1) in runs(s.y, s.h, s.v).into_iter().flatten() {
+            for (x0, w, u0, u1) in cols.into_iter().flatten() {
+                let (x1, y1) = (x0.saturating_add(w), y0.saturating_add(h));
+                out.push(ScreenPrim::Textured(ScreenQuad {
+                    xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
+                    uv: [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
+                    clut: SKY_CLUT,
+                    tpage: SKY_TPAGE,
+                    color: s.color,
+                    gouraud: None,
+                    semi_transparent: false,
+                    ot_index: WORLD_MAP_SKY_OT,
+                    depth: Some(CornerDepth::new([1.0; 4])),
+                }));
+            }
+        }
+    }
+    out
 }
 
 /// The **screen-effect push** the field overlay's colour-tween actor emits
@@ -2802,16 +2824,29 @@ mod tests {
             color: 0x80_8080,
         };
         let prims = sky_band_prims(&[s]);
-        let ScreenPrim::Textured(q) = prims[0] else {
-            panic!("sky sprite is textured");
-        };
-        assert_eq!(q.xy, [(0, 0), (41, 0), (0, 68), (41, 68)]);
-        // `v + h` = 256 holds at the u8 edge.
-        assert_eq!(q.uv, [(87, 188), (128, 188), (87, 255), (128, 255)]);
-        assert_eq!((q.clut, q.tpage), (SKY_CLUT, SKY_TPAGE));
-        assert!(!q.semi_transparent);
-        assert_eq!(q.depth.map(|d| d.get()), Some([1.0; 4]));
-        assert_eq!(q.ot_index, WORLD_MAP_SKY_OT);
+        let quads: Vec<_> = prims
+            .iter()
+            .map(|p| match p {
+                ScreenPrim::Textured(q) => *q,
+                ScreenPrim::Flat(_) => panic!("sky sprite is textured"),
+            })
+            .collect();
+        // `v + h` = 256: the rows but the last read one texel a row up to
+        // `255`, and the last row reads `255`, as the sprite does.
+        assert_eq!(quads.len(), 2);
+        assert_eq!(quads[0].xy, [(0, 0), (41, 0), (0, 67), (41, 67)]);
+        assert_eq!(quads[0].uv, [(87, 188), (128, 188), (87, 255), (128, 255)]);
+        assert_eq!(quads[1].xy, [(0, 67), (41, 67), (0, 68), (41, 68)]);
+        assert_eq!(quads[1].uv, [(87, 255), (128, 255), (87, 255), (128, 255)]);
+        for q in &quads {
+            assert_eq!((q.clut, q.tpage), (SKY_CLUT, SKY_TPAGE));
+            assert!(!q.semi_transparent);
+            assert_eq!(q.depth.map(|d| d.get()), Some([1.0; 4]));
+            assert_eq!(q.ot_index, WORLD_MAP_SKY_OT);
+        }
+        // A sprite whose edge fits a `u8` stays one quad.
+        let first = SkySprite { v: 60, ..s };
+        assert_eq!(sky_band_prims(&[first]).len(), 1);
     }
     /// A fill run out to one display edge (the darkness mask's side fill)
     /// reaches the widened frame's edge on that side; its inner edge, and a

@@ -887,6 +887,10 @@ struct LauncherApp {
     /// scripted capture): the D-pad moves the focus, Cross activates, as in
     /// the game's own menus ([`Self::pad_input`]).
     pad: Option<crate::window::GamepadHost>,
+    /// The controllers connected now, by name, for the Controls page's
+    /// *Controller:* line: read when the window opens, then followed from
+    /// the connect and disconnect events.
+    controllers: Vec<String>,
     /// A held controller direction's auto-repeat.
     nav_repeat: NavRepeat,
     /// The Controls page's table and the key it may be waiting for. Read from
@@ -1017,27 +1021,37 @@ impl LauncherApp {
             drawn: false,
             starting: false,
             pad: None,
+            controllers: Vec::new(),
             nav_repeat: NavRepeat::default(),
         };
         app.set_disc(disc);
         app.refresh_recent_offer();
         app.refresh_saves();
         app.recheck_pack_set();
-        // The first run only: a player who already has the dump need not
-        // hunt for it. A disc used before is offered instead when one is
-        // remembered, and a remembered disc that broke keeps its reason.
+        // The first run, or a remembered disc that is no longer where it
+        // was: a player who already has the dump need not hunt for it. A
+        // disc used before is offered instead when one is remembered, and a
+        // remembered disc that broke (not a disc, another region) keeps its
+        // reason.
+        let moved = match &app.problem {
+            Some(DiscProblem::Missing(p) | DiscProblem::Moved(p)) => Some(p.clone()),
+            _ => None,
+        };
         if app.disc.is_none()
             && app.recent_offer.is_none()
-            && matches!(app.problem, Some(DiscProblem::NotSet) | None)
+            && (moved.is_some() || matches!(app.problem, Some(DiscProblem::NotSet) | None))
         {
-            // A disc opened in Legaia Explorer first, whatever its file is
-            // called; then a dump named for the game in the usual folders.
+            // The moved disc under its own name first; then a disc opened in
+            // Legaia Explorer, whatever its file is called; then a dump named
+            // for the game in the usual folders.
             let explorer =
                 launcher::explorer_settings_path().and_then(|f| std::fs::read_to_string(f).ok());
-            app.found_disc = launcher::explorer_disc(explorer.as_deref(), launcher::validate_disc)
-                .or_else(|| {
-                    launcher::find_disc(&launcher::disc_search_dirs(), launcher::validate_disc)
-                });
+            let dirs = launcher::disc_search_dirs();
+            app.found_disc = moved
+                .as_deref()
+                .and_then(|m| launcher::find_moved_disc(m, &dirs, launcher::validate_disc))
+                .or_else(|| launcher::explorer_disc(explorer.as_deref(), launcher::validate_disc))
+                .or_else(|| launcher::find_disc(&dirs, launcher::validate_disc));
             if let Some(found) = &app.found_disc {
                 log::info!("launcher: found a disc image at {}", found.path.display());
                 // Play takes the found disc and starts: the first run is one
@@ -1068,6 +1082,13 @@ impl LauncherApp {
             .then_some(app.recent_offer.as_ref())
             .flatten();
         app.status = match (&app.problem, offer) {
+            // The moved disc turned up: the help box explains Play on it
+            // (the focused row), not the path that is gone.
+            (Some(DiscProblem::Missing(_) | DiscProblem::Moved(_)), None)
+                if app.found_disc.is_some() =>
+            {
+                None
+            }
             (Some(p), _) => Some(problem_status(p, offer)),
             (None, Some(o)) => Some(vec![(recent_offer_line(o), GOOD)]),
             (None, None) => None,
@@ -2222,6 +2243,13 @@ impl LauncherApp {
         // screenshot run opens where the desktop puts it.
         if self.screenshot.is_none() {
             setup.position = window_placement::restore(window_placement::Which::Launcher, evl);
+            // The screen the game window opens on, for the *Window size*
+            // row's value (its width follows *Aspect*); a screenshot keeps
+            // the 4:3 value whatever desktop it runs on.
+            let game_at = window_placement::restore(window_placement::Which::Game, evl);
+            if let Some(r) = window_placement::screen_ratio(game_at, evl) {
+                launcher::set_screen_ratio((r * 1000.0).round() as u32, 1000);
+            }
         }
         if let Some((w, h)) = std::env::var(SIZE_ENV)
             .ok()
@@ -2250,6 +2278,11 @@ impl LauncherApp {
         legaia_engine_render::profile::startup("launcher: saves listed");
         if self.pad.is_none() && self.screenshot.is_none() {
             self.pad = crate::window::GamepadHost::open();
+            self.controllers = self
+                .pad
+                .as_ref()
+                .map(|p| p.connected_names())
+                .unwrap_or_default();
         }
         legaia_engine_render::profile::startup("launcher: controllers");
         if let Some(pad) = &mut self.pad {
@@ -2281,10 +2314,16 @@ impl LauncherApp {
         evl.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(16)));
         for name in &poll.connected {
             self.status = Some(vec![(format!("Controller connected: {name}"), GOOD)]);
+            if !self.controllers.contains(name) {
+                self.controllers.push(name.clone());
+            }
             self.win.request_redraw();
         }
         for name in &poll.disconnected {
             self.status = Some(vec![(format!("Controller disconnected: {name}"), DIM)]);
+            if let Some(i) = self.controllers.iter().position(|n| n == name) {
+                self.controllers.remove(i);
+            }
             self.win.request_redraw();
         }
         if let Some((_, glyphs)) = poll.capture {
@@ -3848,7 +3887,7 @@ impl LauncherApp {
         c.full_width(HEADER_H, 1, RULE);
         c.text_scaled(PAD, 7 + sq / 2, TITLE, GOLD, 2);
         let key_hint = self.key_hint();
-        let head = header_right(c, &key_hint);
+        let head = header_right(c, &key_hint, self.updater.is_latest());
         c.text(head.version.0, head.version.1, &head.version_text, FAINT);
         c.text(head.hint.0, head.hint.1, &key_hint, DIM);
 
@@ -4255,6 +4294,15 @@ impl LauncherApp {
             (None, Some(p)) => (WARN, problem_headline(p).into()),
         };
         let (accent, head) = match (&self.disc, &self.found_disc) {
+            // The disc used last time moved, and turned up elsewhere.
+            (None, Some(_))
+                if matches!(
+                    self.problem,
+                    Some(DiscProblem::Missing(_) | DiscProblem::Moved(_))
+                ) =>
+            {
+                (GOLD, "Found your disc in another folder".to_string())
+            }
             (None, Some(_)) => (GOLD, "Found your disc image".to_string()),
             _ => (accent, head),
         };
@@ -4486,9 +4534,15 @@ impl LauncherApp {
             c.text(panel.x + 10, y, "Test controllers, device report", INK);
             return;
         }
-        for (i, l) in controls_note_lines(c, panel).into_iter().enumerate() {
-            c.text(panel.x + 10, y + 4 + i as i32 * 12, &l, DIM);
+        let notes = controls_note_lines(c, panel);
+        for (i, l) in notes.iter().enumerate() {
+            c.text(panel.x + 10, y + 4 + i as i32 * 12, l, DIM);
         }
+        // Which controller the right-hand column is for, so a pad that is
+        // not seen says so here rather than by silence in the game.
+        let (line, ink) = controller_line(&self.controllers);
+        let line = c.ellipsize_right(&line, panel.w - 20);
+        c.text(panel.x + 10, y + 4 + notes.len() as i32 * 12, &line, ink);
     }
 
     fn recent_panel(&self, c: &mut Canvas, panel: Rect, hits: &mut Vec<(Item, Rect)>) {
@@ -6340,6 +6394,16 @@ fn bound_message(before: &Mapping, after: &Mapping, button: &str, key: &str) -> 
     }
 }
 
+/// The Controls page's last line: the controller connected (the first of
+/// several, with how many more), or how to get one seen.
+fn controller_line(names: &[String]) -> (String, Role) {
+    match names {
+        [] => ("No controller: plug one in at any time.".into(), DIM),
+        [one] => (format!("Controller: {one}"), GOOD),
+        [first, rest @ ..] => (format!("Controllers: {first} +{}", rest.len()), GOOD),
+    }
+}
+
 fn controls_note_lines(c: &Canvas, panel: Rect) -> Vec<String> {
     CONTROLS_NOTES
         .iter()
@@ -6355,7 +6419,7 @@ fn controls_notes_bottom(c: &Canvas, panel: Rect) -> i32 {
         + LIST_INSET
         + CONTROLS_ROWS * ROW_PITCH
         + 4
-        + controls_note_lines(c, panel).len() as i32 * 12
+        + (controls_note_lines(c, panel).len() as i32 + 1) * 12
 }
 
 /// Where the header's right side puts its two lines: the version, and
@@ -6369,13 +6433,23 @@ struct HeaderRight {
     hint: (i32, i32),
 }
 
-fn header_right(c: &Canvas, hint: &str) -> HeaderRight {
+///
+/// `latest`: the update check found this the newest release, which the
+/// version line says when the header has the room beside the title.
+fn header_right(c: &Canvas, hint: &str, latest: bool) -> HeaderRight {
     let sq = c.stage.squeeze;
     // The band shows stage rows `sq .. HEADER_H`: two 12-row lines 3 apart,
     // centred in them.
     let top = sq + (HEADER_H - sq - 27) / 2;
     let right = c.stage.width() - PAD;
-    let version_text = format!("engine port {}", legaia_release_version::VERSION);
+    let plain = format!("engine port {}", legaia_release_version::VERSION);
+    let title_end = PAD + c.width(TITLE) * 2;
+    let version_text = [", up to date", ", latest"]
+        .iter()
+        .map(|tail| format!("{plain}{tail}"))
+        .filter(|_| latest)
+        .find(|t| right - c.width(t) >= title_end + 8)
+        .unwrap_or(plain);
     HeaderRight {
         version: (right - c.width(&version_text), top),
         hint: (right - c.width(hint), top + 15),
@@ -7429,8 +7503,8 @@ mod tests {
             }
             for st in stages {
                 c.stage = st;
-                for hint in &hints {
-                    let h = header_right(&c, hint);
+                for (hint, latest) in hints.iter().flat_map(|h| [(h, false), (h, true)]) {
+                    let h = header_right(&c, hint, latest);
                     let ok = h.hint.0 >= title_end + 8
                         && h.version.0 >= title_end + 8
                         && h.version.1 >= st.squeeze

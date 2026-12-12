@@ -67,6 +67,18 @@ impl LegaiaMinigames {
             .unwrap_or_default()
     }
 
+    /// The first vertex of the baked hall's farthest-corner records
+    /// (record flag `0x800`, `EnvDraw::far_corner_order`): the hall bakes
+    /// them last, so every triangle whose vertices sit at or past this index
+    /// links at its farthest corner under PSX mode, as the native window's
+    /// second hall draw does. The vertex count when no record carries it.
+    pub fn dance_env_far_vertex_start(&self) -> u32 {
+        self.dance_bodies
+            .as_ref()
+            .map(|b| b.env.far_vertex_start)
+            .unwrap_or_default()
+    }
+
     /// Triangle indices for the baked hall.
     pub fn dance_env_indices(&self) -> Vec<u32> {
         self.dance_bodies

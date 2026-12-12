@@ -77,6 +77,15 @@ pub struct CameraRig {
     /// here instead of writing the globals directly - see
     /// `camera_hooks`.
     pub zone_requests: Vec<crate::camera::CameraZoneRequest>,
+    /// The tile the player's field tick re-queried the camera zone at this
+    /// frame, `None` when it did not. Retail's per-frame re-query
+    /// (`FUN_801DE3E0` at `0x801D182C`, scratchpad bit 22 raised) sits in
+    /// the player's tick `FUN_801D1344`, which leads the frame, so it loads
+    /// the block - and the visible-tile window `0x1F8003E8..EB` - at the
+    /// spot the player stands on before any record of the frame runs. The
+    /// camera ticks after the world, so the world latches the tile here and
+    /// the camera loads it ahead of the frame's script events.
+    pub zone_requery_tile: Option<(i32, i32)>,
     /// The script camera-focus override `_DAT_8007B628` (X) /
     /// `_DAT_8007B62A` (Z), written only by op `4C CF` (arm `0x801E2A34`) and
     /// read only by the focus edge clamp `FUN_801DAA50`, which replaces the
@@ -120,6 +129,7 @@ impl CameraRig {
             register_ramps: Vec::new(),
             registers: Default::default(),
             zone_requests: Vec::new(),
+            zone_requery_tile: None,
             script_focus: [0, 0],
             focus_stored: [0, 0],
             glide_arm_after_walk: false,

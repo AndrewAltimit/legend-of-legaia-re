@@ -81,6 +81,13 @@ pub struct AudioState {
     /// (`FUN_8003EAE4(0, slot)`), `None` outside one. A clip in another file
     /// takes the seek before it sounds.
     pub xa_parked_clip: Option<u32>,
+    /// CPU cycles from the opening of the pass that raised the last clip of
+    /// [`Self::battle_xa_cues`] to its file's first sector at the CD input,
+    /// for a clip whose drive the port times on Mednafen's law (an arts
+    /// shout, `World::time_mednafen_shout`). `None` for every other clip,
+    /// which takes `legaia_engine_audio::xa_start_delay`'s parked or seeking
+    /// figure. Drained with the clip by the host's audio route.
+    pub battle_xa_start_cycles: Option<u64>,
     /// Cast voices this round's committed spells **may** raise, listed at the
     /// round's start so a host whose clip decode is asynchronous can have
     /// them resident before the cast arms
@@ -198,6 +205,11 @@ pub struct AudioState {
     /// ([`crate::world::FIELD_XA_SEEK_SETTLE_VSYNCS`]): stage `3`'s
     /// `FUN_8003F2B8(1)` reads the seek still running until then.
     pub(crate) field_xa_seek_settle: u16,
+    /// Hblanks left of the `CdlSeekL` a field one-shot issued with the head
+    /// not parked on its file ([`crate::world::FIELD_XA_ONESHOT_SEEK_HBLANKS`]):
+    /// the stop watch's polls start once it completes, so the frames before
+    /// run unloaded. `0` once the seek has completed or the head was parked.
+    pub(crate) field_xa_seek_left: u32,
     /// The static `SCUS_942.54` XA cue duration table (`DAT_800788B8`) the
     /// voice legs read (`legaia_game_tables::xa_cue_table`); installed at boot,
     /// `None` on a disc-free build (a voice cue then requests no span and
@@ -515,6 +527,7 @@ impl AudioState {
             battle_sfx_cues: Vec::new(),
             battle_xa_cues: Vec::new(),
             xa_parked_clip: None,
+            battle_xa_start_cycles: None,
             battle_xa_prestage: Vec::new(),
             battle_xa_busy_frames: 0,
             battle_xa_frame_load: false,
@@ -531,6 +544,7 @@ impl AudioState {
             field_xa_seek_stage: 0,
             field_xa_seek_parked: false,
             field_xa_seek_settle: 0,
+            field_xa_seek_left: 0,
             xa_cue_durations: None,
             arts_voice_tables: None,
             arts_voice_last_channel: 0,

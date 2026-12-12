@@ -4978,9 +4978,36 @@ phase: the clip's start or the converter's phase a fraction of a sample apart. G
 score, not the cast, while the cast alone reads `0.996`. Fitted note by note against the recording
 (`scripts/ci/audio-note-fit.py`), its `537` notes key on the render's sample: the per-flush offset reads
 `-0.04 + 0.063` a staged voice with a scatter of `0.62` samples, and `0.156 / ratio` against pitch. What
-the render loses (`0.975` as rendered, `0.996` with every note at its own offset) is five of its `193`
-flushes, which land a whole vsync off (`-800`, `-382`, `+701`, `+506`, `-622` samples): the tick
-stream's phase on those calcs, not the SPU's.
+the render loses (`0.975` as rendered, `0.996` with every note at its own offset) is not a vsync: the
+whole-window lag holds at `0` across every quarter-second, and the fit's few whole-vsync moves are long
+looped tones and notes under the cast, where the fit locks on a period. It is nine flushes between
+`3.3` and `8.3` s (vsyncs `202`, `234`, `244`, `307`, `308`, `317`, `380`, `474`, `495`), each keyed
+`28` to `34` samples *ahead* of the rest, every note of the flush alike; every flush before the cast's
+voice and after it fits at `0`. Moving those nine by `-31` samples lifts the score's half-second median
+from `0.823` to `0.934` against the whole recording. They are the calc running ahead of the vblank's
+usual stage while the CD-XA voice plays
+([the calc's place in the vblank](#the-calcs-place-in-the-vblank)); Theeder's and Nighto's casts show
+the same `-31`-sample flushes inside their voices. The port keys every flush at the usual stage.
+
+<a id="the-calcs-place-in-the-vblank"></a>
+**The calc's place in the vblank.** `SsSeqCalc` is not libetc's `VSyncCallback`: the SEQ start
+`0x80062C80..0x80062D38` reads the tick word at `0x8007A91A` (`0` in every state, the vblank),
+replaces interrupt `0`'s callback through `FUN_8005FDB8` (`InterruptCallback`, `jal` at `0x80062D30`)
+with the chain `FUN_80062D98`, and keeps the old one at `0x8007A914`. The chain calls that old
+callback, libetc's vsync handler `FUN_80060550` (the `VSync` count `0x8007A894`, then the eight
+`VSyncCallback` slots `0x8007A874..`, of which Legaia fills one, the rumble tick `FUN_80018DB0`), and
+then the calc through the word `0x8007A910`. libetc's dispatcher `FUN_8005FFFC` services every pending
+interrupt bit in order and loops while any stays pending. So the flush's place in its vsync is the
+dispatcher's: a PCSX-Redux run over Theeder's cast from `theeder_pre_cast_vs_gobu_gobu`
+([`autorun_vblank_chain.lua`](../../scripts/pcsx-redux/autorun_vblank_chain.lua), `1400` vsyncs) enters
+the chain `16.6`k cycles after the vblank on every vsync outside the voice, behind the BIOS's own
+handlers between the exception vector and the dispatcher, and inside the voice (vsyncs `506..1336`, the
+clip's span) about half the time `0.5` to `1.6`k cycles after it, with no exception taken at the
+vblank: the dispatcher was already looping on the CD interrupt the clip's reading raises, and took the
+vblank bit there. Mednafen's recordings carry the same two places, `~31` samples (`~23.8`k cycles) apart.
+Which vsyncs fall early is where the CD interrupt stands against the vblank, a matter of the drive's
+and the frame's timing: no phase of a sector period orders Glare's nine. Grade `disassembly` for the
+chain, `capture` for the two places; not ported.
 
 What it found on Call Wave, both from the disassembly and both confirmed by the recording:
 
@@ -5625,6 +5652,29 @@ cast's voice. A shout or a melee line takes the parked figure: the battle select
 ([`FUN_8004DA00`](#streamed-cue-census-fun_8003eae4--fun_80019794)) has the head in that file. These are mednafen's
 drive timings, and PCSX-Redux models no seek at all (`54.6` ms flat, `xa_start.csv`); no console has been
 timed. The browser's output queue adds about `55` ms on the page.
+
+<a id="a-shout-sounds-where-the-drive-reads-it"></a>
+**A shout on Mednafen's drive sounds where the drive reads it.** An arts shout's `CdlSetloc` goes out
+at a known point of its pass (the commit and its `"ME"` decode, `83` hblanks on the steal), and the
+port already times the seek from there ([a shout loads its own pass](battle-stage-camera.md)).
+Frame-stepped from `player_steal_skeleton_pre` (`captures/film-retail/_w78-s3/rec`, the drive's
+`SeekTarget` and `DriveStatus` per vsync beside the recording), both shouts read `XA2` from the
+parked `XA1` bank, and their channels (`9`, `14`, the stream at the gate) sound `7.24` and `9.19`
+vsyncs past their passes' opening: `1901` and `1871` SPU samples past the seek's completion once
+each channel's place is off, where the read restart from a paused drive and one sector
+(`1237952` and `225792` cycles, `psx/cdc.cpp`) read `1906`. The parked figure, counted from the
+end of the requesting tick, put both a vsync late (`52.22` and `165.21` against `51.24` and
+`164.19`). On Mednafen's CD timing (`World::time_mednafen_shout`) a shout now starts at the
+seek's completion plus `battle_cd_drive::MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES` (the two shouts' mean),
+handed to the director with the clip (`AudioState::battle_xa_start_cycles`,
+`AudioDirector::set_xa_start_cycles`), and both land within `0.1` vsync of the recording. A
+console's timing and PCSX-Redux's keep the parked figure. Grade `capture`.
+
+The steal's cast-core recording (`<label>.castcore.wav`) parts from its plain recording two
+vsyncs into the second shout: from vsync `210` on its cues and the voice's tail sit two vsyncs
+later than the plain recording's, whose own cue key-ons the cast run matches to the sample. The
+silenced copy runs its own frames there, so the `cast_core` rows of the steal score that
+recording's clock past `210`, not the engine's. Grade `capture`.
 
 **The tempo offset.** Onsets drift against mednafen at `0.29 %`: its vsync is `59.8261` Hz,
 an NTSC frame of 263 lines of 3413 video clocks at 53.693175 MHz, `737.1365` samples, where

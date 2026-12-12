@@ -278,6 +278,36 @@ fn clip_ring<C: Copy + CornerPos>(
     out
 }
 
+static FAN_TRIANGLES_APART: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Whether [`far_arm_mesh`] gives each triangle of its fans corners of its
+/// own, a setting the hosts raise with PSX mode (the native window's
+/// `--psx-render` and its settings row, the page's PSX box). The far arm
+/// links a kept quad as two `GT3` packets fanned on `v0`-`v3`, each in its own
+/// bucket. Sharing corners, the fan `[b, b+1, b+2]` + `[b, b+2, b+3]` reads to
+/// the primitive plan
+/// (`legaia_render_kernels::prim_near_reject::prim_corner_plan`) as one `GT4`
+/// recorded in outline order where it reads packet order (halves `[0, 1, 2]`
+/// and `[1, 3, 2]`), and every PSX raster rule reads that record. The
+/// console's (`prim_tri_at`) tests the point against the outline edge
+/// `v1`-`v2`, so it interpolates the fan's second triangle over the first
+/// one's corners, its third corner's UV and colour extrapolated and clamped to
+/// a byte, and links the pair at one `AVSZ4` depth. The PCSX-Redux instrument
+/// took every such quad as folded: its widening margins pointed inward, and
+/// the shared edges of abutting quads opened into one-pixel gaps and double
+/// rows (Freed's crystals, `0x8A` arm 4). Apart, each triangle records as the
+/// packet it is. Off PSX mode the fan keeps its corners shared, so the clean
+/// output (whose near reject and mean-depth order read the record too) is
+/// unchanged.
+pub fn set_fan_triangles_apart(on: bool) {
+    FAN_TRIANGLES_APART.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn fan_triangles_apart() -> bool {
+    FAN_TRIANGLES_APART.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// A clip corner's mesh-space position.
 trait CornerPos {
     fn pos(&self) -> [f32; 3];
@@ -322,7 +352,17 @@ impl CornerPos for Corner {
 pub fn far_arm_mesh(
     mesh: &legaia_tmd::mesh::VramMesh,
     clip: Option<&MeshClip>,
+    front: impl FnMut([[f32; 3]; 3]) -> bool,
+) -> legaia_tmd::mesh::VramMesh {
+    far_arm_mesh_fanned(mesh, clip, front, fan_triangles_apart())
+}
+
+/// [`far_arm_mesh`] with the fan's triangles apart or not ([`set_fan_triangles_apart`]).
+fn far_arm_mesh_fanned(
+    mesh: &legaia_tmd::mesh::VramMesh,
+    clip: Option<&MeshClip>,
     mut front: impl FnMut([[f32; 3]; 3]) -> bool,
+    apart: bool,
 ) -> legaia_tmd::mesh::VramMesh {
     let corner = |i: u32| {
         let i = i as usize;
@@ -378,14 +418,27 @@ pub fn far_arm_mesh(
         if poly.len() < 3 {
             continue;
         }
-        let base = out.positions.len() as u32;
         let attr = ring[0] as usize;
-        for c in &poly {
+        let push = |out: &mut legaia_tmd::mesh::VramMesh, c: &Corner| {
             out.positions.push(c.pos);
             out.uvs.push(c.uv.map(|v| v.round() as u8));
             out.cba_tsb.push(mesh.cba_tsb[attr]);
             out.normals.push([0.0; 3]);
             out.colors.push(c.rgb.map(|v| v.round() as u8));
+        };
+        if apart {
+            for k in 1..poly.len() - 1 {
+                for c in [&poly[0], &poly[k], &poly[k + 1]] {
+                    push(&mut out, c);
+                }
+                let base = out.positions.len() as u32 - 3;
+                out.indices.extend_from_slice(&[base, base + 1, base + 2]);
+            }
+            continue;
+        }
+        let base = out.positions.len() as u32;
+        for c in &poly {
+            push(&mut out, c);
         }
         for k in 1..poly.len() as u32 - 1 {
             out.indices
@@ -398,6 +451,67 @@ pub fn far_arm_mesh(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Apart, each fan triangle records as a triangle of its own corners;
+    /// sharing them, the fan records one quad whose packet halves are not
+    /// the triangles drawn.
+    #[test]
+    fn fan_triangles_apart_record_as_triangles() {
+        let m = quad_mesh([
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [0.0, 10.0, 0.0],
+            [10.0, 10.0, 0.0],
+        ]);
+        let plan = |out: &legaia_tmd::mesh::VramMesh| {
+            legaia_render_kernels::prim_near_reject::prim_corner_plan(
+                out.positions.len(),
+                &out.indices,
+            )
+        };
+        let tri = |out: &legaia_tmd::mesh::VramMesh, t: &[u32]| {
+            let mut v: Vec<[i32; 3]> = t
+                .iter()
+                .map(|&i| out.positions[i as usize].map(|x| x as i32))
+                .collect();
+            v.sort();
+            v
+        };
+        let shared = far_arm_mesh_fanned(&m, None, |_| true, false);
+        let rec = plan(&shared)[shared.indices[0] as usize];
+        assert_eq!(rec[4], 4);
+        assert_ne!(
+            tri(&shared, &[rec[1], rec[3], rec[2]]),
+            tri(&shared, &shared.indices[3..6])
+        );
+        let apart = far_arm_mesh_fanned(&m, None, |_| true, true);
+        assert_eq!(apart.positions.len(), 6);
+        let p = plan(&apart);
+        for t in apart.indices.chunks(3) {
+            let rec = p[t[0] as usize];
+            assert_eq!(rec[4], 3);
+            assert_eq!(tri(&apart, &rec[..3]), tri(&apart, t));
+        }
+        // The same two triangles, wound the same way.
+        let wound = |out: &legaia_tmd::mesh::VramMesh| {
+            let mut t: Vec<Vec<[i32; 3]>> = out
+                .indices
+                .chunks(3)
+                .map(|c| {
+                    let mut v: Vec<[i32; 3]> = c
+                        .iter()
+                        .map(|&i| out.positions[i as usize].map(|x| x as i32))
+                        .collect();
+                    let k = (0..3).min_by_key(|&k| v[k]).unwrap();
+                    v.rotate_left(k);
+                    v
+                })
+                .collect();
+            t.sort();
+            t
+        };
+        assert_eq!(wound(&shared), wound(&apart));
+    }
 
     fn quad_mesh(corners: [[f32; 3]; 4]) -> legaia_tmd::mesh::VramMesh {
         legaia_tmd::mesh::VramMesh {

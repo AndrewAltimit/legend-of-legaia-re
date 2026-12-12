@@ -174,6 +174,19 @@ The per-frame arm uses the **other** tile convention, `(coord + 0x40) >> 7`,
 where the seat path and every arm above use `(coord - 0x40) >> 7` - one tile
 apart on the same position.
 
+The site sits behind the tick's `s3` gate as the ease does (`beqz s3` at
+`0x801D17DC`): the lock the tick read before its pad step, so a player held by
+a record re-queries nothing. The tick leads the frame, ahead of every record
+slice, so the query reads the tile the walk and the settle left and its block -
+the visible-tile window `0x1F8003E8..EB` with it - lands before the frame's
+script ops. A breakpoint film of `nilboa` `P2[11]` (stores into
+`FUN_801DBC20` logged with `ra`) shows it: on the vsync the probe seats the
+player on the walk-on tile, `FUN_801DE3E0` (`ra` `0x801DE400`) loads that
+tile's record and writes `[-20, -9, 14, 16]`; the record then moves and holds
+the player and no load follows. The port latches the tile in the player's tick
+(`World::requery_region_mask_per_frame`) and the camera loads it ahead of the
+frame's events (`Camera::route_camera_events`).
+
 ### 0x4C nibble 0x70..0x7F - collision-grid rectangular wall paint
 
 `[4C, 0x7s, col0, row0, col1, row1 (, mask)]`, handler `0x801e1c64`. Writes

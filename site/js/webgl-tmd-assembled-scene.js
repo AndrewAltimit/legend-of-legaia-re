@@ -585,13 +585,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   }
 
   /* Number the frame's placements in link order, when it draws by entry
-   * (setLinkEntries, PSX mode, the near reject's parameters staged): each
+   * (setLinkEntries, PSX mode, an entry scale staged in u_prim_near.yz -
+   * the near reject's, or the overworld's with the reject off): each
    * takes `_linkBase`, the primitives linked ahead of it, by its `linkClass`
    * and then its place in the list. `Renderer::link_bases`. Returns the
    * frame's primitive count, 0 when it keeps the exact means. */
   _linkFrame(placements) {
     this._linkTotal = 0;
-    if (!this.linkEntries || !this.psxMode || !(this.primNear[0] >= 0.5) || !(this.primNear[1] > 0)) return 0;
+    if (!this.linkEntries || !this.psxMode || !(this.primNear[1] > 0)) return 0;
     const list = placements.map((p, i) => [Number(p.linkClass) || 0, i, p]);
     list.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
     let total = 0;
@@ -1866,7 +1867,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       words[o + 3] = on ? qCue.nearZ : 0;
       words[o + 7] = on ? qCue.farZ : 0;
       words[o + 11] = on ? qCue.maxIr0 : 0;
-      words[o + 15] = on ? (qCue.noRamp ? 2 : 1) : 0;
+      /* Above the cue's mode (0..2), four times the instance's link word
+       * (`_meanWord` over LINK_WORD_STRIDE: one more than its link base, 0
+       * off a frame drawn by entry); the stage takes it in place of the
+       * high part of u_prim_mean_depth, whose order bits the run shares. */
+      words[o + 15] = (on ? (qCue.noRamp ? 2 : 1) : 0) + 4 * Math.floor(this._meanWord(q) / 64);
       if (gte) {
         if ((n + 1) * 20 > gteWords.length) {
           const grown = new Float32Array(gteWords.length * 2);
@@ -2009,7 +2014,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (p.lift || p.hazeDeco || p.effectClip || p.model) return null;
     const occl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
     const nclip = (p.nclip === undefined || p.nclip === null) ? this.nclipCull : (p.nclip | 0);
-    return occl + ',' + nclip + ',' + this._meanWord(p) + ','
+    /* The order word, not `_meanWord`: a frame drawn by entry gives each
+     * placement a link base of its own, which an instance carries in its
+     * cue word's w lane (`_instanceRun`), so the run still forms. */
+    return occl + ',' + nclip + ',' + (Number(p.meanDepth) || 0) + ','
       + (p.forceSemi !== undefined ? 1 : 0) + ',' + (p.farBucket ? 1 : 0);
   }
 

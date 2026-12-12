@@ -320,6 +320,13 @@ the screen in fullscreen, stays letterbox (`fitPixelExact` in
 [`play.html`](../../site/_content/play.html)). Stretched to the layout's width,
 a stage pixel would come out two or three device pixels wide by turns.
 
+In widescreen the target keeps the display's `240` lines and widens to the
+view's ratio (`widescreen::psx_target`: `320 x 240` at 4:3, `426 x 240` at
+16:9), so the vertex snap, fill rule and dither stay retail's at stage scale 1
+while the horizontal-plus view shows more of the scene. The vertex stages read
+the stage's real width, not the console's `320`. A 4:3 view is the retail frame
+the image channel scores.
+
 The target follows the display retail runs. The slot machine runs a 640-wide
 display ([`minigame-slot-machine.md`](minigame-slot-machine.md#the-display-is-640-wide)),
 so while it is up the window's PSX frame is `640 x 240`
@@ -676,6 +683,29 @@ opaque Gouraud texture two pixels at a time (`drawPoly3TGEx4i`) and hands each
 pair's colours down in one `int16_t`, so the second pixel takes the first's colour
 (`prim_colour_rule`).
 
+### A far-arm fan is two triangles
+
+Every rule above reads the primitive's corner record, and the record comes from
+the primitive plan (`prim_near_reject::prim_corner_plan`), which takes two
+triangles sharing an edge as one `GT4` in packet order: corners `v0 v1 v2 v3`,
+halves `(v0, v1, v2)` and `(v1, v3, v2)`. The far arm (`FUN_8002735C`, a raised
+`+0x42` node, [what a raised node draws](renderer.md#what-a-raised-0x42-draws))
+links a kept quad as two `GT3` packets fanned on `v0`-`v3`, each in its own
+bucket, and `object_effect::far_arm_mesh` emits that fan on shared corners, so
+the plan records it in outline order. The console rule (`prim_tri_at`) tests
+a point against the outline edge `v1`-`v2`, so it interpolates the fan's second
+triangle over the first one's corners, its third corner's UV and colour
+extrapolated and clamped to a byte, and links the pair at one `AVSZ4` depth.
+Under the PCSX-Redux instrument the quad then reads as folded, the widening margins (`pcsx_edge_margin`) point inward,
+and the shared edges of abutting quads open into one-pixel gaps and double rows.
+Re-led into a packet-ordered `GT4`, the seams close but that emulator's quad size
+limit, which retail's two `GT3`s never meet, drops a floor slab. PSX mode
+therefore gives each fan triangle corners of its own
+(`object_effect::set_fan_triangles_apart`, which both hosts raise with the mode),
+so each interpolates, links, walks, size-limits and widens as the `GT3` it is.
+Clean output keeps the shared fan, whose near reject and mean-depth order also
+read the record.
+
 ### An object's registers are floored on the CPU
 
 Retail floors three times before a vertex reaches the GTE: `MulMatrix`
@@ -706,7 +736,10 @@ play page draws the same way: each frame it asks
 vertex stage reads as `u_gte_mvp` with the integer `MVMVA` (`gteMvmva`) and the
 focus and eye words (`u_gte_focus`, `u_gte_eye`). A draw under the camera takes
 registers of its own: an instanced run carries them per instance (`u_gte_inst`, an
-RGBA32F row an instance, read by `gl_InstanceID`), so it still draws as one call.
+RGBA32F row an instance, read by `gl_InstanceID`), so it still draws as one call. A frame
+drawn by entry gives each placement a link base of its own; an instance carries its link
+word above its cue mode (`a_inst_m3.w`), so the run still forms. The page asks for each
+distinct draw matrix once a frame (a memo over `play_gte_draw_matrix`).
 Consecutive field-FX parts of one shape merge the same way into one mesh: each
 part's registers and model ride its row (`u_gte_draw` 3, the row
 `gl_VertexID / u_part_verts`), so the overworld's river mist, 32 parts, draws as
@@ -885,6 +918,46 @@ floored centre (`FUN_800195A8`, `0x800195C8..0x8001961C`). The backdrop's turn i
 three `MVMVA`s over the composed matrix (`FUN_8004629C`), so its floors are not
 those of a camera times a turn. Grade `disassembly` + `capture` (the packets).
 
+The battle has no whole-register camera (`frame_gte_camera` is the field's), so a
+placed corner handed back in world space reaches the divide through the vertex
+stage's float read (`gte_eye_point`): the camera's `f32` rows floored to q3.12,
+which read the placement's eye point one to three units off it (mostly low in `Y`
+and `Z` under a cast camera). The probe `LEGAIA_DIAG_FX_EYE=1` (native window)
+hands the stage the eye points themselves: each corner the whole `MAC1..3`
+`ActorGtePlace::place_node_eye` / `billboard_eye` computes, drawn under the
+camera's projection alone (`ActorGtePlace::eye_projection`,
+`FxPlacement::apply_eye`), whose rows the stage reads back as the identity. The
+placement's camera words are retail's (the matrix and translation the scratchpad
+saves at `0x1F8003C8` in `battle_retona_viguro_lv2_thunder_break_mid_cast`), and
+the projector law reproduces every corner of a recorded ribbon run
+(`FUN_801E1D98`'s `FUN_800195A8` calls). Even so the probe is off by default:
+
+- Death Game's face cards (PROT 0957's stager parts) take it: their outer edges
+  stand on retail's columns and their texel rows on retail's lines
+  (`taiku_puera_death_game` strict `.9643` to `.9943`, its card frames `.84` to
+  `.999`).
+- Nearly everything else loses: every Seru film (29 of 29, net `-.29`), 190 of
+  581 battle stills (net `-.76`; the camera-relative nodes of
+  `battle_kor_shade_fatal_decision_mid_cast` `.984` to `.734`, the summon rays of
+  `freed_summon_mid_cast` `.9999` to `.989`). Parts alone still lose the summon
+  rays.
+
+So for most battle effects the float read lands nearer retail's packets than the
+placement's own eye points: the node chain `ActorGtePlace::node` ports
+(`FUN_8001ADA4`) is not yet the one those draws take, and its floors are open. Grade
+`capture` (the films and stills above).
+
+The field and the overworld place their effect parts and draw-kind-4 nodes the
+same way, through the frame's field camera (`ActorGtePlace::new`, both hosts'
+`exact_actor_place`): the render dispatcher `FUN_8001ADA4` is one routine for
+every mode. A node's `f32` matrix carries its render scale and turn, which no
+whole register reads, so its draw kept the host's projection, and a corner on a
+whole pixel could land on either side of it. The Genesis Tree's burst fans and
+walls (`vozz_tree_burst`, `vozz_tree_grown`) all meet at a hub retail draws on
+column `159` and the `f32` matrix put on `160`; every additive fan's gradient
+then read a step off across part of its span, a sparse speckle over the whole
+frame (`vozz_tree_burst` exact `.864` to `.995`).
+
 A body's tint reads its view depth off the same floored chain
 (`projection::battle_view_depth`). The depth over sixteen sets the cue weight and,
 at `0x180`, whether the body takes the flat prim bank, so one unit redraws a whole
@@ -968,8 +1041,21 @@ NPC carries the bit of the cell it stands on, tick by tick
 (`World::tick_field_npc_heights`): it draws ten buckets nearer while it crosses a
 placed object's floor and drops back on a ground cell.
 
-Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket
-(retail's last-linked-first).
+The dance hall is drawn by the same path (the decoration pass under game mode
+`0x19`, its props through `FUN_80043390`), so PSX mode links it per primitive
+too (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the spotlight
+beams link nearer than the stage sign behind them and draw over it, where
+per-pixel depth cut them at the sign
+([retail-compare](../tooling/retail-compare.md#the-dance-halls-top-band)). The
+hall's records with flag `0x800` link at their farthest corner, as a field
+cell's do: the hall bakes in two halves by the flag and draws the second with
+`DRAW_ORDER_FAR_CORNER`, which keeps the dancers' drop shadows over the floor.
+The play page links its one hall mesh the same way (`singlePrimLink`, with
+the far-corner records as a run of their own).
+
+Not modelled: a posed prop's record flag `0x800`, and on the field and in the dance
+hall the order inside one bucket (retail's last-linked-first, which the battle and the
+overworld draw: [one entry draws its last link first](#one-entry-draws-its-last-link-first)).
 
 A clean frame keeps per-pixel depth with one exception, the near shift. A field
 actor carrying the near-bucket bit - the player on a cell without `0x1000`, an NPC
@@ -1086,6 +1172,23 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - Draws link in retail's class order (`camera_frame::BattleLinkClass`): each body and its
   ground shadow, the backdrop shell, then the effect nodes and billboards. A packet's
   address in the frame's arena is its link order, and the captured tables read so.
+
+The overworld draws that order too (`camera_frame::prim_link_entries` takes
+`SceneMode::WorldMap`). Its PROT 0901 leaves link as the field's do (`AVSZ3` /
+`AVSZ4`, `mfc2 OTZ` / `andi 0xFFFC` onto the table base, `0x801F7704..0x801F77FC`),
+at shift `3` (`0x1F8003A4` in `keikoku_chest_preload`), on the walk camera's `SZ` or a
+scripted shot's sixth (`camera_frame::prim_link_scale`), with no near reject armed.
+`FUN_80016444` hands the actor lists to the draw walk before the decoration sweep: the
+lead's list `0x8007C34C` first, the landmarks' `0x8007C354` after, and only then
+`FUN_8001D058` (`0x80016784`), which runs `FUN_801F69D8`'s cell loop - rows outer,
+columns inner, both ascending - and the ground emitter last
+(`camera_frame::OverworldLinkClass`, `overworld_link_rank`). Two leaf quads of a tree
+whose means differ by less than an entry share one, and the one linked first paints
+over; keyed by their exact means, the order of such a pair was the hosts' float
+rounding, and the window and the page drew it differently toward the horizon. The
+order word and the link base ride above `flags.z`'s occlusion bit on the native host,
+where the curve holds `flags.w`; the page takes them in `u_prim_mean_depth` and each
+placement's `linkClass` (`field_placement_link_ranks`).
 
 Doomsday's arm `0x0A` (PROT 0965) is the clearest case: its blue planet is an opaque disc
 (word `0x48000000`, radius `320`) and an additive disc around it (word `0xC9000000`,

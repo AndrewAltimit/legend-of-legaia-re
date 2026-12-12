@@ -647,6 +647,7 @@ impl SceneHost {
         // A pass the census prices closes behind the census of its frame
         // (`World::close_pass_after_census`).
         self.world.battle.pass_close_after_census = self.world.toggles.battle_poly_frame_cost;
+        self.refresh_battle_prestage_plan();
         let _ = self.world.tick();
         self.measure_fog_volume_light();
         // The arena hub's screens run every tick, including the ones after a

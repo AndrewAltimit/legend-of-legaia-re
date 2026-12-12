@@ -554,10 +554,16 @@ fn a_crossing_under_a_running_helper_is_consumed() {
 
     // Under the running helper, crossings are spent: stepping off and back
     // onto the tile spawns nothing more.
+    // Each seat stands for a game frame (two vsyncs): a crossing is the
+    // player tick's, compared once a frame (`FUN_801D1EC4` is called only
+    // from the settle `FUN_801D1BA0`), so a seat a vsync long can fall
+    // between two compares and never be crossed.
     for _ in 0..3 {
         seat_at_tile(&mut host.world, 20, 20);
         host.tick().expect("tick");
+        host.tick().expect("tick");
         seat_at_tile(&mut host.world, P2_15_TILE.0, P2_15_TILE.1);
+        host.tick().expect("tick");
         host.tick().expect("tick");
         assert!(
             !host.world.system_flag_test(0x393),

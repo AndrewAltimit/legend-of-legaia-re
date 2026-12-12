@@ -1059,7 +1059,20 @@ An exec-breakpoint on the record dispatcher `FUN_8003BDE0` across the whole open
   (and its `+0x12000` fallback window - see
   [`field-locomotion.md`](field-locomotion.md#trigger-block-0x10000---four-kind-sub-tables)).
   The scene-entry seat lands *on* the trigger tile, and the stale last-tile compare fires the
-  same tick, so an arrival spawns the opening record immediately. `gate = 1` spawns the P2
+  same tick, so an arrival spawns the opening record immediately. Past the arrival the compare
+  is the player tick's: retail calls `FUN_801D1EC4` only from the settle `FUN_801D1BA0`
+  (`0x801D1D80`), once a game frame and ahead of the tick's follow ease (`0x801D1834`), so a
+  crossing spawns its record on a frame, and that frame still eases on the lock the tick read
+  before its pad step (the walk-on frame's pin in `korb3` `P2[2]`). The pass reads the player
+  where the tick left him, before any record slice: `garmel` `P2[0]`'s record moves Vahn from its
+  first slice, and retail's focus holds the tick's `z` (`8000`) under the new zone's pitch while
+  he stands at `8016`. A snap arm in the record's first slice composes after that pass and is the
+  frame that shows: in `tunnelc` `P2[5]` the tick's settle leaves Vahn at `y` `-24` and the ease
+  composes there (eye Y `569`), then the record's `[4C 39]` stores the floor `-608` into `+0x16`
+  (`0x801E10B8`) and snaps on it (eye Y `3671`), a store-and-entry breakpoint film of the player
+  words, the eye and the tick's entries (`autorun_field_walk_film.lua`'s `LEGAIA_WRITES`). The port
+  routes a slice's snap before its follow pass, so the pass stands down on a frame a snap already
+  wrote. `gate = 1` spawns the P2
   record; `gate = 0` records are object-binds consumed at scene init (`FUN_8003A55C`) and never
   spawn. Engine:
   [`field_regions::TileTrigger` / `parse_tile_triggers` / `lookup_tile_trigger`](../../crates/engine-field/src/field_regions.rs),
@@ -1825,15 +1838,21 @@ The field's polls take a share of every vsync, not of the frame's work.
 [`autorun_field_cd_trace.lua`](../../scripts/pcsx-redux/autorun_field_cd_trace.lua) records
 each frame's CD interrupt time (breakpoint core), and
 [`field-cd-frames.py`](../../scripts/ci/field-cd-frames.py) prices the frame's work apart from it.
-Three reads give the same `167` hblanks of CD time a vsync of the frame: `garmel` `P2[12]`'s line
-(Zeto's appearance, 90 frames, mean work `443` hblanks), record 14's (Zeto's defeat,
-`garmel_zeto_defeat_pre_line`, 171 vsyncs before its first line, Cross every 20 vsyncs; 66
-frames, `410`) and `rugi` `P2[72]`'s flight in (`juui1_vortex_exit_flash`, Cross every 8; 67
-frames, `737`). So the work runs in the `96` hblanks a vsync leaves it, and the traces' CPU time
-stands about one vsync past that stretch (`258`, `251` and `280` hblanks). A single ratio of CPU
-time to work reads `3.32`, `3.35` and `3.12` across them and cannot hold all three. The engine
-prices a voiced field frame at `work * 263 / 96 + 263` (`FIELD_XA_CD_HBLANKS_PER_VSYNC`,
-`FIELD_XA_CD_FRAME_HBLANKS`, `field_xa_loaded_frame_cost`). Filmed on both sides
+Inside the frame's CPU window every trace gives the same share, `168` to `170` hblanks of CD time a
+vsync of CPU time: `garmel` `P2[12]`'s line (Zeto's appearance, 90 frames), record 14's (Zeto's
+defeat, `garmel_zeto_defeat_pre_line`, 171 vsyncs before its first line, Cross every 20 vsyncs; 66
+frames), `rugi` `P2[72]`'s flight in (`juui1_vortex_exit_flash`, Cross every 8; 67 frames) and
+`retock`'s inn stay (34 frames). So the work runs in the `94` hblanks a vsync leaves it, and the
+CPU time is that stretch and nothing more: `2.77`, `2.77`, `2.80` and `2.82` times the frame's own
+work (means `531`, `497`, `820` and `301` hblanks). The script once subtracted every CD interrupt up
+to the next frame's `VSync(n)` return, the vsync of polls a loaded frame waits out after its
+CPU-done included; that read the work short (`443`, `410`, `737`, `181`), left a remainder of about
+a vsync on the Zeto and rugi frames (`258`, `251`, `280`) and read the inn's share as `210`.
+What the remainder stood for is that a loaded frame works more than its unloaded neighbours
+(each extra vsync's vblank among it): the inn's `301` against `278`, Zeto's lines `40` to `80`
+over the unloaded frames after them. The engine prices a voiced field frame at `work * 263 / 96 + 263`
+(`FIELD_XA_CD_HBLANKS_PER_VSYNC`, `FIELD_XA_CD_FRAME_HBLANKS`, `field_xa_loaded_frame_cost`) on
+its unloaded work estimate, the `+ 263` standing for that extra work at Zeto's size. Filmed on both sides
 (`LEGAIA_RC_WALK_COST=1`), counting the frames past `4` vsyncs:
 
 | Beat | Retail | Engine |
@@ -1860,6 +1879,72 @@ the fact and replaces its ring sample (`World::stretch_frame_for_xa_start`,
 step stays `2`, and every loaded frame of the line runs on another grid than retail's: filmed
 camera rows off retail read `204` with the stretch against `531` without it over Zeto's defeat (`700` vsyncs), `38` against `281`
 over the shorter defeat film and `48` against `112` over the approach.
+
+<a id="a-one-shot-off-a-parked-head-seeks-first"></a>
+That holds for a head a seek-ahead parked on the clip's file (`garmel`'s lines run `36` with
+selector `0` first). Any other one-shot seeks before it reads: the starter hands the sequencer
+`FUN_8003D764` a `CdlSetloc`, whose completion issues `CdlSeekL` (`li a0,0x15` at `0x8003D7DC`),
+and only the seek's completion sends the commands up to `CdlReadS` and the polls. `retock`'s inn
+stay is one. Its breakpoint trace (`autorun_field_cd_trace.lua` from `retock_inn_stay_prompt`,
+`captures/film-retail/_w79-s2/inn_stay_cd`) issues the `CdlSeekL` `22` hblanks into the one-shot's
+frame and the next command `1811532` cycles later, PCSX-Redux's four sector times
+(`FIELD_XA_SEEK_SETTLE_VSYNCS`); the one-shot's frame and the one after it cost
+`285` and `276` hblanks and run two vsyncs each, and the polls load every frame from the third
+(`836..890` hblanks, four vsyncs). The port seeks first the same way (`World::push_field_xa_cue`,
+`FIELD_XA_ONESHOT_SEEK_HBLANKS`, `AudioState::field_xa_seek_left`): a frame prices its work before
+the seek's completion unloaded and the rest loaded, and the drive word holds through the seek.
+It had stretched the inn's one-shot frame to five vsyncs and ended the drive word's hold before
+the read's end, so on the `inn_stay` film the score came back five and six vsyncs early; with the
+seek in, the attach and the first chord read one and two vsyncs early and the widest music offset
+falls from `7` vsyncs to `3`. What is left is the loaded frames' price: the law reads `1019`
+hblanks for the inn's `276`-hblank work where the trace's frames cost `851` (`888..890` while
+the score's fade runs), its fixed `+ 263` pricing an extra loaded work the inn's light frames
+do not carry (`22` hblanks, `62` priced), so with the fade's vblank charge on top the port's first three loaded
+frames run five vsyncs where retail's run four, and the music stop lands three vsyncs late.
+Grade `disassembly` + `capture`.
+
+A vblank for each vsync the polls add does not replace that `+ 263`. Priced as the work plus
+PCSX-Redux's `11.6`-hblank vblank interrupt (`VBLANK_IRQ_CYCLES`) for each vsync past the
+work's own span, at `263 / (263 - 169)`, the inn's loaded frames cost `837` and run four vsyncs
+(`inn_stay`'s widest music offset `3` to `1`, `noaru_p2_31`'s camera rows off `1173` to `587`),
+but Zeto's appearance runs five where retail's run six (`garmel_zeto`'s cue and music offsets
+`0` and `3` to `24` and `30` vsyncs). The engine prices Zeto's frames as retail's unloaded
+neighbours cost (`388..400` against `380..403` before the line), and retail's loaded frames work
+`516` inside their window: four vblanks explain `46` of the `120` between them, and the other
+`70` or so, which the inn's frames do not carry, is not traced.
+
+The `120` is interrupt accounting, not work. Profiled pass by pass
+([`autorun_field_frame_profile.lua`](../../scripts/pcsx-redux/autorun_field_frame_profile.lua):
+the frame driver `FUN_80016444`'s inclusive cycles against every interrupt that lands inside it), a
+loaded frame's own work, interrupts out, is what its passes cost unloaded, and the frame's time is
+that work times one ratio: `3.316` over Zeto's appearance (33 frames, own work `390..490` rising as
+his model draws, the actor render pass `FUN_8001D140` from `209` to `353`), `3.347` over the inn
+(34 frames of `248`) and `3.369` over the flight into `rugi` (24 frames of `576..660`). The CD's
+interrupts and the vblanks taken inside them leave the work `79` hblanks a vsync. The field-CD trace's
+`516` counted the vblanks as work; no dialogue, typewriter or XA-driven pass grows in the loaded
+frames. Priced as the frame's work less the interrupts its unloaded price carries, times
+`263 / 79`, `rugi`'s flight holds clip `7` `712` vsyncs and starts the leg at `398`, retail's own
+figures, and `inn_stay` reads `1` vsync; but Zeto's line still closes `30` vsyncs early, and `11`
+with the priced work taken whole. Retail runs that line's first loaded frames five vsyncs and the
+rest six or seven, and its frames straddle the six-vsync rung by a few hblanks, so the line's length
+rides on a price error of about `5` per cent. Not landed.
+
+<a id="a-loaded-frames-span"></a>
+**A loaded frame's span.** Timed on Zeto's line
+([`autorun_frame_span.lua`](../../scripts/pcsx-redux/autorun_frame_span.lua), Cross every 8
+vsyncs, `1000` vsyncs), a frame spans `floor((offset + cpu) / 263) + 1` vsyncs, the step its floor:
+`cpu` from the frame end's `VSync(n)` return to the CPU-done `VSync(1)`, and `offset` the return's
+place in its vsync. That holds on 90 of the 92 loaded frames, the other two at the step's floor,
+and on every unloaded one. The offset is the vblank's path: `11.6..12.6` hblanks on every unloaded
+frame and on 70 loaded ones, where the vblank enters through the exception vector, and `5` on 22
+loaded ones, where the dispatcher is already looping on a CD interrupt and takes it there
+([the calc's place in the vblank](audio.md#the-calcs-place-in-the-vblank)). No loaded frame
+stands within `7.9` hblanks of a rung. So the span rule is not what Zeto's line misses: priced on
+its own work (above), the engine's first loaded frames start within two vsyncs of retail's, but
+from the line's second half retail's frames run `1407..1484` hblanks (own work about `425..447`)
+where the engine prices `1253..1286` (about `380..390`), six vsyncs against five, and the line
+ends `30` vsyncs early. The engine's unloaded price for the frames Zeto stands in, past his rise,
+is that much short of retail's, which the law's old `+ 263` covered.
 
 The rest of those rows were two defects in the record's timing and the frame's price. The
 record fades flat `29`'s CLUT cells twice in a row, `CC 1D 61 .. 08 00` at `+0x2EC` and again at `+0x2FD`: the
@@ -2155,9 +2240,16 @@ pre-stage (`FUN_800243F0`, `0x80024BB0..0x80024C64`, [field-oddities](../referen
 the swap attaches at vsync `838`, an `8`-sector read follows at `840`, and `FUN_80052770` reads
 `PLAYER1`'s head (`16` sectors, `860`) and its first sections (`4`, `4` and `7` sectors at `888`,
 `904`, `920`) through `FUN_800559EC`. The switch starts at `930` with the `7`-sector read in
-flight; the poll reads it busy at `932` and `934` and done at `936`, each read lasting the
-scene-load law's `chunk_stream_vsyncs` (`12.8` vsyncs to the first sector, `0.4` a sector)
+flight; the poll reads it busy at `932` and `934` and done at `936`
 (disc probe of `FUN_8003DE7C`, `FUN_8003E800` and `FUN_801D65D8` under the film's pad).
+Each read runs `7_029_100` cycles plus `225_800` a sector after the first from the queue's issue
+(`gp+0x988 = 1`, `0x8003F158`) to the driver's idle state `6` (`gp+0x980`, `0x8003DC7C`):
+`7_706_5xx` for four sectors, `8_384_5xx` for seven, `10_416_6xx` for sixteen, read off a
+breakpoint film of both words with the CPU cycle on this film and on `uru_field_run`. The
+loader issues and polls from the same early point of its frame, so a four-sector section
+(`13.65` vsyncs) is polled done `14` vsyncs after its issue. The scene-load law
+(`chunk_stream_vsyncs`, fitted on door hops from the frame the departure issues its chunk) reads
+these reads `216_750` cycles longer and put each four-sector section a frame late.
 
 The port models the pre-stage (`World::tick_battle_prestage`, `WorldToggles::field_battle_prestage`,
 on). With no track swap or side-band load in flight, the poller's block
@@ -2172,7 +2264,8 @@ the settle counter and the loader; a swap or side-band walk zeroes the stage and
 and its landing re-arms both (`0x800247E4`, `0x80024ACC`); the mode switch parks it at stage `0`
 and restarts the loader at stage `2` on a return to `0`, as the settled `4C 54` does
 (`0x801E1B24`); a departure's state `0` parks it (`0x800219A0`). The scene host builds the read
-plan at a field entry (`select_sections` over PROT 863..866). In the retail-faithful load holds the
+plan at a field entry (`select_sections` over PROT 863..866) and rebuilds it when a member's
+equipment changes, since case 4 selects from the live roster bytes as it walks each head. In the retail-faithful load holds the
 switch's stage `1` and a departure's state `1` wait out the read in flight, and the engine's Nivora
 switch holds from vsync `930` to `940`, as retail's does. The walk film seats the
 machine and its read off the state (`seat_battle_prestage`).

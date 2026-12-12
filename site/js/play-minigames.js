@@ -100,12 +100,14 @@
     if (!S.savedFlags) {
       S.savedFlags = {
         cullBackfaces: r.cullBackfaces, cullFrontFace: r.cullFrontFace,
-        semiTwoPass: r.semiTwoPass,
+        semiTwoPass: r.semiTwoPass, singlePrimLink: r.singlePrimLink,
       };
     }
     r.cullBackfaces = !!(flags && flags.cullBackfaces);
     if (flags && flags.cullFrontFace) r.cullFrontFace = flags.cullFrontFace;
     r.semiTwoPass = !!(flags && flags.semiTwoPass);
+    r.singlePrimLink = !!(flags && flags.primLink);
+    r.singleFarRange = null;
     if (vram && vram.length) r.uploadVram(vram);
     r.uploadMesh(buf.pos, buf.uvs, buf.ct, buf.idx, buf.flat);
     return true;
@@ -117,6 +119,8 @@
       r.cullBackfaces = S.savedFlags.cullBackfaces;
       r.cullFrontFace = S.savedFlags.cullFrontFace;
       r.semiTwoPass = S.savedFlags.semiTwoPass;
+      r.singlePrimLink = !!S.savedFlags.singlePrimLink;
+      r.singleFarRange = null;
     }
     S.savedFlags = null;
     /* Drop the single-mesh buffer so a stale minigame mesh can never draw
@@ -480,13 +484,22 @@
       hall: env ? {
         full: buf.idx, castLen: cast.idx.length,
         end: cast.idx.length + env.idx.length, base: buf.bases[1], key: null,
+        /* The hall's farthest-corner records, baked last (the engine's
+         * `play_mg_dance_env_far_vertex_start`, env-local). */
+        farV: typeof rt.play_mg_dance_env_far_vertex_start === 'function'
+          ? rt.play_mg_dance_env_far_vertex_start() : -1,
       } : null,
       out: buf.pos,
       /* Orbit fallback only - the engine camera frames the hall (`vp`). */
       cam: { yaw: Math.PI, pitch: 0.24, distance: 2.7 },
       center: [0, -400, 0], radius: 900, fov: 0.85,
     };
-    const flags = env ? { cullBackfaces: true, cullFrontFace: 'cw', semiTwoPass: true } : {};
+    /* The hall goes through the field's per-prim leaves (`FUN_80043390`), so
+     * under PSX mode it draws by link (`singlePrimLink`), as the native
+     * window's prim_link_order does for SceneMode::Dance;
+     * `window.__psxDanceLink = false` keeps per-pixel depth (a probe). */
+    const flags = env ? { cullBackfaces: true, cullFrontFace: 'cw', semiTwoPass: true,
+      primLink: window.__psxDanceLink !== false } : {};
     if (!takeRenderer(view, rt.play_mg_dance_body_vram(), buf, flags)) return null;
     return sc;
   }
@@ -524,12 +537,26 @@
     const key = vis ? `${vis.length}:${hallIndexKey(vis)}:${mvis ? mvis.length + ':' + hallIndexKey(mvis) : '-'}` : 'full';
     if (key === hall.key) return;
     hall.key = key;
-    if (!vis) { r.updateIndices(hall.full); return; }
+    const envIdx = vis || hall.full.subarray(hall.castLen, hall.end).map(i => i - hall.base);
     const tail = mvis ? mvis.length : hall.full.length - hall.end;
-    const out = new Uint32Array(hall.castLen + vis.length + tail);
+    const out = new Uint32Array(hall.castLen + envIdx.length + tail);
     out.set(hall.full.subarray(0, hall.castLen), 0);
-    for (let i = 0; i < vis.length; i++) out[hall.castLen + i] = vis[i] + hall.base;
-    const at = hall.castLen + vis.length;
+    /* The hall's mean-linked triangles, then its farthest-corner ones (a
+     * triangle belongs to the record its first vertex does), whose run the
+     * renderer draws under link word 2 (`singleFarRange`). */
+    let w = hall.castLen;
+    const farV = hall.farV >= 0 ? hall.farV : Infinity;
+    for (let i = 0; i < envIdx.length; i += 3) {
+      if (envIdx[i] >= farV) continue;
+      out[w++] = envIdx[i] + hall.base; out[w++] = envIdx[i + 1] + hall.base; out[w++] = envIdx[i + 2] + hall.base;
+    }
+    const farStart = w;
+    for (let i = 0; i < envIdx.length; i += 3) {
+      if (envIdx[i] < farV) continue;
+      out[w++] = envIdx[i] + hall.base; out[w++] = envIdx[i + 1] + hall.base; out[w++] = envIdx[i + 2] + hall.base;
+    }
+    r.singleFarRange = w > farStart ? [farStart, w - farStart] : null;
+    const at = hall.castLen + envIdx.length;
     if (mvis) {
       for (let i = 0; i < mvis.length; i++) out[at + i] = mvis[i] + sc.markerBase;
     } else {

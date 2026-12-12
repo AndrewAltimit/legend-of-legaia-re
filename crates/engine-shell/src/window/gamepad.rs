@@ -261,6 +261,22 @@ impl GamepadHost {
         }
     }
 
+    /// The controllers connected now, by name: what the launcher's Controls
+    /// page names, as the play page's *Controller:* line does. Empty for a
+    /// scripted controller; a platform's controllers are followed from their
+    /// connect and disconnect events instead.
+    pub fn connected_names(&self) -> Vec<String> {
+        #[cfg(gilrs)]
+        if let Source::Gilrs(g) = &self.source {
+            return g
+                .gamepads()
+                .filter(|(_, gp)| gp.is_connected())
+                .map(|(_, gp)| gp.name().to_string())
+                .collect();
+        }
+        Vec::new()
+    }
+
     /// Fold through `mapping` from the next poll (the window's live table,
     /// re-sent after a Key Config bind).
     pub fn set_mapping(&mut self, mapping: &GamepadMapping) {

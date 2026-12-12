@@ -58,10 +58,12 @@
 //! `etmd` FX models, the move-VM scene-graph parts, the summon creature and
 //! the target-select cursor tint - lives in [`crate::play_battle_fx`].
 //!
-//! What the native battle render still has that this host lacks: the
-//! battle-intro screen-prim emitter, and the field move-VM stager parts
-//! (`build_field_fx_part_draws`, which resolve against the scene TMD pack the
-//! page does not upload while a battle is on screen).
+//! The field move-VM stager parts are not a battle draw on either host: the
+//! way into a battle re-seeds retail's actor lists (`FUN_8001E1B4`,
+//! `0x8001E324..0x8001E364`), so `World::active_field_fx_part_draws` is
+//! empty there (`World::field_pool_drawn`) and both hosts' `field_parts`
+//! lists come back empty. The battle-intro emitter runs on the page through
+//! `LegaiaRuntime::battle_intro`.
 //!
 //! The mid-battle VRAM re-stamps - the per-tick facial animation
 //! (`legaia_engine_session::battle_vram::stamp_battle_faces`), the status CLUT recolour

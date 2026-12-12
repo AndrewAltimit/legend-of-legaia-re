@@ -22,13 +22,16 @@
 //! the loader from its first file when it switches back to `0`, as the field
 //! VM's settled `4C 54` does (`0x801E1B24`).
 //!
-//! The reads take the scene-load law's time
-//! ([`legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs`]):
-//! on the `nivora_cutscene_delilas_intro` film the effect file reads from
-//! vsync `840` to `856`, `PLAYER1`'s head from `860` to `880` and its
-//! sections `3`, `3` and `7` sectors from `888`, `904` and `920`, each
-//! polled done on the frame its time runs out (disc probe of `FUN_8003DE7C`,
-//! `FUN_8003E800` and the state words under the film's pad).
+//! A read runs [`PRESTAGE_READ_FIRST_CYCLES`] plus a double-speed sector
+//! time for each sector after the first, from the queue's issue
+//! (`FUN_8003F128` storing `gp+0x988 = 1`, `0x8003F158`) to the driver's
+//! idle state `6` (`gp+0x980`, stored from the response dispatcher at
+//! `0x8003DC7C`), and the next poll (`FUN_8003DE7C(1)` from the loader)
+//! finds it done: on the `nivora_cutscene_delilas_intro` film the effect
+//! file reads from vsync `840` to `856`, `PLAYER1`'s head from `860` to
+//! `880` and its sections `3`, `3` and `7` sectors from `888`, `904` and
+//! `920`, each polled done on the frame its time runs out (disc probe of
+//! `FUN_8003DE7C`, `FUN_8003E800` and the state words under the film's pad).
 //!
 //! PORT: FUN_800243F0 (`0x80024B38..0x80024C64`), FUN_80052770
 
@@ -81,9 +84,37 @@ impl BattlePrestage {
     }
 }
 
+/// CPU cycles a pre-stage read runs before its second sector's time, the
+/// first sector's latency and the closing pause together, from the queue's
+/// issue (`gp+0x988 = 1` at `0x8003F158`) to the driver's idle state `6`
+/// (`gp+0x980` at `0x8003DC7C`). A breakpoint film of `uru`'s pre-stage
+/// under `uru_field_run` (`autorun_field_walk_film.lua`, `LEGAIA_STORES` on
+/// both words with the CPU cycle) reads thirteen reads of `4`, `6`, `8` and
+/// `16` sectors at `7_029_100 + (n - 1) * 225_800` cycles within `600`:
+/// `7_706_5xx` for the four-sector sections, `13.65` vsyncs, which the loader
+/// polls done `14` vsyncs after the issue. The scene-load law
+/// ([`legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs`],
+/// fitted on door hops from the frame the departure issues its chunk) reads
+/// the same reads `216_750` cycles longer, `14.04` vsyncs for four sectors,
+/// and held each section a frame past retail's poll: `uru` `P2[34]`'s
+/// thirteenth read had not started when its script stored the side-band
+/// request, so the request ran at once where retail's stood behind that read
+/// for eight vsyncs.
+pub const PRESTAGE_READ_FIRST_CYCLES: u64 = 7_029_100;
+
+/// Vsyncs a pre-stage read of `sectors` runs from the frame that issues it
+/// to the vsync its poll finds it done ([`PRESTAGE_READ_FIRST_CYCLES`]).
+pub fn prestage_read_vsyncs(sectors: u16) -> u16 {
+    use legaia_engine_field::scene_transition_actor::{READ_SECTOR_CYCLES, VSYNC_CYCLES};
+    if sectors == 0 {
+        return 0;
+    }
+    let cycles = PRESTAGE_READ_FIRST_CYCLES + u64::from(sectors - 1) * READ_SECTOR_CYCLES;
+    cycles.div_ceil(VSYNC_CYCLES).min(u64::from(u16::MAX)) as u16
+}
+
 fn read_vsyncs(sectors: u16) -> u16 {
-    legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(u32::from(sectors))
-        .min(u32::from(u16::MAX)) as u16
+    prestage_read_vsyncs(sectors)
 }
 
 impl World {
@@ -108,6 +139,12 @@ impl World {
         } else {
             0
         }
+    }
+
+    /// Replace the read plan and nothing else: the machine's words and the
+    /// read in flight stand.
+    pub fn set_battle_prestage_plan(&mut self, plan: BattlePrestagePlan) {
+        self.audio.battle_prestage.plan = plan;
     }
 
     /// A field entry: `FUN_801D6704` zeroes the stage, the settle counter

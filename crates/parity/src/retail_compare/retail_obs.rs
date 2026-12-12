@@ -1078,9 +1078,16 @@ pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
             // A read none of whose sectors has arrived still runs its
             // first-sector latency: take it as just issued.
             let v = if s > 0 && s == retail.cd_read_sectors {
-                legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(s)
+                u32::from(legaia_engine_core::world::prestage_read_vsyncs(
+                    s.min(u32::from(u16::MAX)) as u16,
+                ))
             } else {
-                legaia_engine_field::scene_transition_actor::chunk_read_left_vsyncs(s)
+                // Tick `0` spends the state's own vblank: the sectors the
+                // state counts are still to arrive on the vsync after it
+                // (`ropeway_field_route_walk` reads `14` at the save and on
+                // the film's first row, and the poll finds the read done on
+                // the frame from vsync `8`).
+                legaia_engine_field::scene_transition_actor::chunk_read_left_vsyncs(s) + 1
             };
             v.min(0xFFFF) as u16
         })
@@ -1193,8 +1200,20 @@ impl RetailObs {
             // rects the state's fight scrolled with parts it has since
             // retired, as its VRAM holds them ([`retail_retired_scroll_rects`]).
             if std::env::var_os("LEGAIA_RC_RETIRED_SCROLLS").is_some() {
+                // A retired rect a live scroller's overlaps is that page's
+                // old rect: the live part rolls it now, and the seed takes
+                // its texels back by the live part's rolls. Written after
+                // it, the retired copy would stand the overlap on the
+                // state's own instant (Genocidal Cannon's `(512, 0, 64,
+                // 255)` over the live `(512, 0, 128, 256)` put the sphere's
+                // left half three rows on from its right).
+                let live = self.scroll_rects.len();
                 for r in retail_retired_scroll_rects(ram, v) {
-                    if !self.scroll_rects.iter().any(|(q, _)| *q == r.0) {
+                    if !self.scroll_rects[..live]
+                        .iter()
+                        .any(|(q, _)| rects_overlap(*q, r.0))
+                        && !self.scroll_rects.iter().any(|(q, _)| *q == r.0)
+                    {
                         self.scroll_rects.push(r);
                     }
                 }
@@ -2098,4 +2117,26 @@ fn shake_pair(ram: &[u8]) -> Option<[i32; 2]> {
     }
     let at = |a: u32| game_anchors::u32_at(ram, a) as i32;
     Some([at(block + 0x18), at(block + 0x1C)])
+}
+
+/// Whether two VRAM rects `(x, y, w, h)` share a texel.
+fn rects_overlap(a: (u16, u16, u16, u16), b: (u16, u16, u16, u16)) -> bool {
+    let span = |p: u16, n: u16| (u32::from(p), u32::from(p) + u32::from(n));
+    let (ax, ay) = (span(a.0, a.2), span(a.1, a.3));
+    let (bx, by) = (span(b.0, b.2), span(b.1, b.3));
+    ax.0 < bx.1 && bx.0 < ax.1 && ay.0 < by.1 && by.0 < ay.1
+}
+
+#[cfg(test)]
+mod overlap_tests {
+    use super::rects_overlap;
+
+    /// Genocidal Cannon's retired `(512, 0, 64, 255)` lies inside its live
+    /// scroller's `(512, 0, 128, 256)`; rects that only touch share no texel.
+    #[test]
+    fn a_retired_rect_inside_a_live_one_overlaps_it() {
+        assert!(rects_overlap((512, 0, 128, 256), (512, 0, 64, 255)));
+        assert!(!rects_overlap((512, 0, 64, 256), (576, 0, 64, 256)));
+        assert!(!rects_overlap((504, 112, 8, 128), (512, 0, 128, 256)));
+    }
 }

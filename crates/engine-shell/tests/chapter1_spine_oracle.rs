@@ -483,13 +483,21 @@ fn part_b_leg3_overworld_story_gating() {
         return;
     };
 
-    // 0x482 clear: crossing onto the band tile spawns the beat timeline.
+    // 0x482 clear: crossing onto the band tile spawns the beat record. Its
+    // script is a bare `21`, so it ends in the slice it spawns on (the
+    // crossing is the player tick's, and the record's first slice runs in
+    // that frame); the spawn's four-frame roll hold (`FUN_8003BDE0`'s `sb`
+    // at `0x8003C0E4`) is what witnesses it.
     let mut open = open_host().expect("open host");
     open.enter_world_map_scene("map01").expect("enter map01");
+    assert_eq!(
+        open.world.encounters.roll_hold, 0,
+        "no roll hold before the crossing"
+    );
     walk_onto_tile(&mut open, bx, bz);
     assert!(
-        open.world.cutscene_timeline_active(),
-        "with 0x482 clear the mist-wall band installs (force-walk) on walk-on"
+        open.world.cutscene_timeline_active() || open.world.encounters.roll_hold != 0,
+        "with 0x482 clear the mist-wall band spawns on walk-on"
     );
 
     // 0x482 set: the C1 one-shot blocks the band - crossing the same tile spawns
@@ -499,7 +507,7 @@ fn part_b_leg3_overworld_story_gating() {
     walled.enter_world_map_scene("map01").expect("enter map01");
     walk_onto_tile(&mut walled, bx, bz);
     assert!(
-        !walled.world.cutscene_timeline_active(),
+        !walled.world.cutscene_timeline_active() && walled.world.encounters.roll_hold == 0,
         "setting 0x482 blocks the mist-wall band (its C1 one-shot latch)"
     );
 
@@ -507,7 +515,9 @@ fn part_b_leg3_overworld_story_gating() {
 }
 
 /// Seat the player one tile away then onto `(tx, tz)`, ticking between so the
-/// walk-on dispatch sees a genuine tile crossing.
+/// walk-on dispatch sees a genuine tile crossing. The crossing is compared on
+/// a vsync that opens a game frame (retail's settle `FUN_801D1BA0` runs the
+/// dispatcher once a frame), so the seat stands until one opens.
 fn walk_onto_tile(host: &mut SceneHost, tx: u8, tz: u8) {
     let seat = |h: &mut SceneHost, x: i16, z: i16| {
         let s = h.world.player_actor_slot.expect("player") as usize;
@@ -519,7 +529,12 @@ fn walk_onto_tile(host: &mut SceneHost, tx: u8, tz: u8) {
     seat(host, off, tz as i16);
     let _ = host.tick();
     seat(host, tx as i16, tz as i16);
-    let _ = host.tick();
+    for _ in 0..8 {
+        let _ = host.tick();
+        if host.world.clock.game_tick_fired {
+            break;
+        }
+    }
 }
 
 // ---------------------------------------------------------------------

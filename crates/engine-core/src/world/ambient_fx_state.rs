@@ -166,6 +166,15 @@ pub struct AmbientFxState {
     /// scrollers. The landing rolls each seeded rect a live every-pass
     /// scroller animates on by them. `0` everywhere but a cast film's child.
     pub vram_rect_seed_lead: u32,
+    /// The seed lands on the recording's opening frame, not on the first
+    /// pass in [`Self::vram_rect_seed_until_state`] (the cast-sequence child,
+    /// `LEGAIA_SEAT_VRAM_RECTS_ON_OPENING`): the frame its film pairs with the
+    /// recording's first row, which a state saved partway into its action
+    /// state stands on many passes after the engine's first pass in it. The
+    /// seed holds over every pass up to the opening (written after the
+    /// engine's own rolls), and the host lands it there
+    /// ([`crate::world::World::land_vram_rect_seed_at_opening`]).
+    pub vram_rect_seed_on_opening: bool,
     /// Capture alignment for a dance hall frame: the palettes retail's hall
     /// cyclers captured (`+0xA8` / `+0xAC`), by rect. They are the walked-in
     /// scene's last paint ([`crate::world::World::carry_walked_in_cells`]), a
@@ -201,6 +210,7 @@ impl AmbientFxState {
             vram_rect_seed_until_action: false,
             vram_rect_seed_until_state: None,
             vram_rect_seed_lead: 0,
+            vram_rect_seed_on_opening: false,
             cell_source_seed: Vec::new(),
         }
     }

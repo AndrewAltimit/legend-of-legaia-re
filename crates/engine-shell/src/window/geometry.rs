@@ -64,6 +64,7 @@ pub(crate) fn effect_billboard_mesh(
     sprites: &[legaia_engine_world_views::effect_draws::FxBillboard],
     right: Vec3,
     up: Vec3,
+    eye: bool,
 ) -> Option<UploadedVramMesh> {
     if sprites.is_empty() {
         return None;
@@ -84,7 +85,12 @@ pub(crate) fn effect_billboard_mesh(
     for b in sprites {
         // The texel corners carry the child's random UV mirror (retail
         // pass 2), and the TSB carries the prim-ABE enable.
-        let corners = effect_sprite_corners(b, right, up);
+        // Under the camera's projection alone (`eye`), each quad's corners
+        // are the eye-space points the projector hands the GTE.
+        let corners = match b.eye.filter(|_| eye) {
+            Some(e) => e.map(Vec3::from),
+            None => effect_sprite_corners(b, right, up),
+        };
         let base = positions.len() as u32;
         for (corner, uv) in corners.iter().zip(b.uv) {
             positions.push(corner.to_array());

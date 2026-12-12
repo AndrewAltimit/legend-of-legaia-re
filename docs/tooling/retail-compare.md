@@ -47,7 +47,7 @@ the sections after them define the model the scores come from.
 
 **A still cannot see a cast.** The corpus scores one frame per state, and a cast runs
 for hundreds of vsyncs, so a high image score on a `*_mid_cast` state says that frame
-matches and nothing about the order, timing or length of the cast around it: an arm
+is close and nothing about the order, timing or length of the cast around it: an arm
 that runs late, a record seated all at once and a missing camera arm can all sit in
 frames no state holds. On most summons the state's one instant is the white flash,
 which the metric cannot see under. Before treating a cast as matched, record it with
@@ -882,11 +882,20 @@ engine verdict:
 
   The seat is the displayed frame's, not the RAM's: the state's RAM stands the
   display lag past the frame on screen (`display_lag_vsyncs`, two passes), so
-  each sheet's position is taken back along its heading and speed, and a
+  each sheet's position is taken back along its heading and speed, its
+  depth-cue level `+0x78` along its rate `+0x90` (the part tick's motion block
+  moves a sheet's level as it moves a ring's, `FUN_80021DF4`
+  `0x80022B4C..0x80022B7C`), and a
   keyframe-pose node's packed entries are re-blended from the block's keyframe
   records at the cursor `+0x22` less `+0xD0` a vsync
   (`displayed_pose_entries`; at no lag the re-blend reproduces the block's own
   entries on every pose node of `map01_tree_revival_cutscene`).
+  `garmel`'s cave mist fades in at `-26` a vsync: the RAM's level `3939` packs
+  colour `4`, and the frame on screen, six vsyncs back at `4095`, draws `0`.
+  Seated on the RAM's level, each dithered additive sheet lit the high
+  dither cells a step brighter than retail's frame (`garmel_zeto_appears_taunt`
+  exact `.866` to `.942`), and the revival's puff sheets over `map01`'s ridge
+  stood a pass bright (`map01_tree_revival_cutscene` `.755` to `.914`).
 
   The other draw-kind-4 parts (no sprite-arm bit) are the default arm's
   rings, walls and crowns. They take the same seat by placement, and also
@@ -1182,6 +1191,12 @@ engine verdict:
   light the engine never spawned stays missing). `dream_noa_lights` `.830`
   to `1.000`, `dream_noa_name_dialog` `.736` to `.999`,
   `dream_noa_desperate_dialog` `.379` to `.999`. A harness seat.
+  A take-back that lands on the keyframe's first frame, or on the snap the
+  frame before it, stands the light on its from-values: that frame captured
+  them and drew the light as it stood. `juui1_vortex_tunnel`'s glow over Noa
+  fades from green `0x49` to nothing over `67` frames, clock `9` at step `3`,
+  so the RAM's `0x43` is two passes past the frame on screen, which still
+  draws `0x49`.
 
   So are the mesh-bearing ambient parts a `rand()` roll placed. `juui1`'s
   vortex shards (stager record `0x3D0`, mesh `6`, two a spawn) each take a
@@ -2171,12 +2186,19 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   `FUN_8004A908` weights the body by it instead of the distance fade
   (`0x8004AA04`), and with neutral lanes that is the body's own colour, so a far
   body draws undimmed. When the flash fired is the replay's own timing, so a
-  party seat in that phase (`+0x21C == 0`, `+0x04` neutral) takes its blend,
-  less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend[:lanes]`,
+  seat in that phase (`+0x21C == 0`, `+0x04` neutral), party or monster, takes
+  its blend, less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend[:lanes]`,
   `World::seat_battle_tint_blend`). Before that the lanes ease home by `8` a
   vsync under the stamped blend, and a seat still easing takes them taken back
-  the same way: `battle_menu_rugi_barra_retail`'s Vahn glows yellow at
-  `743 / 743 / 280` of a stamp `1023 / 1023 / 0`. `taiku_topaz_pre_hyper_heal` holds `0x17C0`
+  the same way, over the replay's own ease where its flash fired at another
+  time: `battle_menu_rugi_barra_retail`'s Vahn glows yellow at
+  `743 / 743 / 280` of a stamp `1023 / 1023 / 0`, and Koru after Gala's
+  Lightning Storm holds `0x1A8 / 0x1A8 / 0x357` where the screen, six vsyncs
+  back, drew `0x178 / 0x178 / 0x387` (the replay stood at `0x190`;
+  `koru_pre_*` `.9196` to `.9988`, a sweep of the lag reading `.9274`, `.9988`
+  and `.9470` at `4`, `6` and `8`). Monster seats draining a hit's blend take
+  it the same way (`battle_jou_zenoir_v3_strike` `.9119` to `.9996`,
+  `koru_*_mid_cast` `.925` to `.975`..`.987`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
   on all three seats and reads `.991` to `1.0`, `rugi_berserker_3_pre_spore_gas`
   `.994` to `1.0`. On `battle_taiku_topaz_hyper_heal_mid_cast` (`.988` to `.977`)
   retail draws far Vahn with the near-camera ghost's mode bits, which the
@@ -2189,9 +2211,18 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   vsync. How long ago that commit ran is the replay's own timing, so a seat in
   the arm takes its lanes walked back the display lag toward the neutral
   `0x200` (`LEGAIA_SEAT_DIM_LANES=slot:blend:lanes`, `World::seat_battle_dim`,
-  `ram_read::displayed_dim_lanes`). A walk that reaches neutral puts the
-  commit inside the lag, where the frame may predate the dim, and seats
-  nothing. `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party
+  `ram_read::displayed_dim_lanes`). A walk that reaches neutral exactly puts the
+  commit on the lag's edge, where the frame may predate the dim, and seats
+  nothing. A walk that runs past it puts the commit after the displayed frame,
+  which drew the body undimmed: the seat stands it in the decay arm with its
+  lanes home and no blend (`DIM_PREDATES_BLEND`).
+  `battle_nilboa_aluru_v2_aluru_cannon_mid_cast` holds its two ghost Alurus at
+  `0x180`, four vsyncs of dim, behind a longer lag; the state's older ordering
+  table (`ot-soft`, record 1) draws their packets in their own colours
+  (`0x808080`, `0x4F794F`, `0x497949`: the green-lit ribbons) where the RAM's
+  record 0 draws the dim's flat `0x606060`, which the replay had drawn too.
+  Seated undimmed it reads `exact` `.8741` to `.9634` and
+  `battle_map01_frog_strike` `.9728` to `.9956`. `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party
   seats and its displayed table ghosts Vahn and Gala in a flat `0x4F`: seated
   seven vsyncs back (`0x1A0`) it reads `exact` `.8850` to `.9917`,
   `battle_cave01_theeder_thunderbolt_mid_cast` `.9649` to `.9999`,
@@ -6742,8 +6773,43 @@ the vsync before it is drawn, and its raster reads `4.1` against the displayed
 buffer. The beams light on every other displayed frame: the hall's cyclers
 alternate their palette cells between a lit ramp and `0x8000` black once a
 pass, ahead of that pass's beams, so the state's VRAM holds the next table's
-palette
-([open](../reference/open-rev-eng-threads.md#the-dance-halls-988)).
+palette.
+
+The top band was draw order, not beam edges. Set packet by packet against the
+displayed pass's table (the `vsync-81` state of the run, record `1`, read with
+`ot-raster.py --list` beside the engine's `LEGAIA_DIAG_DANCE_TRIS` dump), the
+engine's beams stand on the table's corners: `79` of its `96` distinct beam
+corners exactly, five a pixel off (`y` `+1`, the projection's rounding). The
+table links the beams (buckets `456` and `435`) nearer than the stage sign's
+letter quads (CLUT `0x7E82`, buckets `444..499`), so the beams draw over the
+sign; per-pixel depth cut each beam where the sign stands in front of its far
+end, and `462` of the still's `901` pixels off by more than `32` sat in that
+band. The hall is drawn by the field path (the decoration pass under game mode
+`0x19`, its props through `FUN_80043390`), so PSX mode links its primitives as
+the field's (`camera_frame::prim_link_order` takes `SceneMode::Dance`).
+
+Linked by the mean alone, the dancers' drop shadows lost to the floor under
+them. On `minigame_dance_retail_dancing`'s table the blob cells (CLUT `0x7F86`)
+link at buckets `285..302` and the floor quad under the middle dancer (`0x7E80`)
+at `321`, deeper than its corners' mean puts it: the floor's records carry flag
+`0x800` (`EnvDraw::far_corner_order`), which links a cell at its farthest
+corner (`FUN_80045194`), and the blob's slot (`(sum SZ + 0xA0) >> 4 >> 2`)
+reads the engine's own `SZ` to the slot. So the hall bakes in two halves by
+that flag and draws the second at its farthest corner, as the field pass
+does per draw; a prop takes its own record's flag. Every retail dance still
+then reads `1.000` within tolerance but `dancing` (`.989`), and its exact
+share rises over the per-pixel frame: `ready` `.958` to `.960`, `dancing`
+`.958` to `.959`, `judged` `.982` to `.985`, `go_in` `.969` to `.972`,
+`go_out` `.933` to `.949`. One beam on the go-out table's buckets `423..425`
+stands in another pose than the port's (whose copy lands off screen), unlit
+on this pass, so it costs that still nothing.
+
+The play page draws the hall as one mesh: under the PSX look its draw takes
+the link word (`TmdRenderer.singlePrimLink`), and the hall's farthest-corner
+records, which the page's bake puts last
+(`play_mg_dance_env_far_vertex_start`), draw as a run of their own under the
+far-corner word (`singleFarRange`). Its semi-transparent pass keys every
+primitive at its mean.
 
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
 texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):

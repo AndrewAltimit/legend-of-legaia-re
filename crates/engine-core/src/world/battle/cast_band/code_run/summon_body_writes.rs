@@ -823,7 +823,7 @@ impl World {
     ///
     /// PORT: FUN_801F69F4 (PROT 0928; the sky words `0x801FA0D4..0x801FA0DC`, the epilogue's `ctx[+0x285]` / `+0x286` stores and the planet roll, `0x801F8C78..0x801F8E30`)
     pub(in crate::world::battle::cast_band) fn palma_sky(&mut self, phase_in: u8, passed: bool) {
-        use legaia_engine_cast::cast_module_camera::{PALMA_PLANET_RECORD, SPEED_SCALAR};
+        use legaia_engine_cast::cast_module_camera::SPEED_SCALAR;
         if !self.module_tick_opens_pass() {
             return;
         }
@@ -834,7 +834,26 @@ impl World {
         let pose = self.battle_cam_pose();
         let sky = &mut self.casting.module_palma_sky;
         sky.slide(phase_in, late, p);
-        let origin = sky.epilogue(p, pose.pitch as i32, pose.yaw as i32, pose.tr[1] as i32);
+        sky.epilogue(p, pose.pitch as i32, pose.yaw as i32, pose.tr[1] as i32);
+        self.casting.module_palma_pass = true;
+        self.store_palma_sky_origin();
+    }
+
+    /// The epilogue's stores off the camera globals as they stand. Retail's
+    /// pass makes its whole `k * delta` of camera moves before the epilogue
+    /// reads them, where the port's pass opens on its first one-vsync tick:
+    /// `World::module_pass` stores again once its last tick has moved the
+    /// camera. Off the opening tick, the recording's RAM read the wash origin
+    /// a few texels from the port's on every pass of arms 3 to 5 (Meteor
+    /// Cluster's starfield).
+    pub(in crate::world::battle) fn store_palma_sky_origin(&mut self) {
+        use legaia_engine_cast::cast_module_camera::PALMA_PLANET_RECORD;
+        let pose = self.battle_cam_pose();
+        let origin = self.casting.module_palma_sky.origin(
+            pose.pitch as i32,
+            pose.yaw as i32,
+            pose.tr[1] as i32,
+        );
         let wash = &mut self.casting.module_pres.wash;
         wash.u_base = origin.u;
         wash.v_base = origin.v;

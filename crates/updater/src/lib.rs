@@ -400,6 +400,9 @@ pub enum State {
 #[derive(Clone)]
 pub struct Checker {
     state: Arc<Mutex<State>>,
+    /// The check reached the release list and found nothing newer (a
+    /// failed check is [`State::UpToDate`] too, but leaves this unset).
+    latest: Arc<std::sync::atomic::AtomicBool>,
     /// What fetches and installs, on a program that is one package
     /// ([`Checker::start_on`]); `None` on the desktop (`curl`, `tar`).
     host: Option<Arc<dyn Host>>,
@@ -424,12 +427,17 @@ impl Checker {
         } else {
             State::UpToDate
         }));
+        let latest = Arc::new(std::sync::atomic::AtomicBool::new(false));
         if on {
             let s = Arc::clone(&state);
+            let l = Arc::clone(&latest);
             std::thread::spawn(move || {
                 let found = match check() {
                     Ok(Some(u)) => State::Available(u),
-                    Ok(None) => State::UpToDate,
+                    Ok(None) => {
+                        l.store(true, std::sync::atomic::Ordering::Relaxed);
+                        State::UpToDate
+                    }
                     Err(e) => {
                         log::info!("update check: {e}");
                         State::UpToDate
@@ -440,7 +448,11 @@ impl Checker {
                 }
             });
         }
-        Self { state, host: None }
+        Self {
+            state,
+            latest,
+            host: None,
+        }
     }
 
     /// Look for a newer release in the background through `host` (the
@@ -455,17 +467,22 @@ impl Checker {
             } else {
                 State::UpToDate
             })),
+            latest: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             host: Some(Arc::clone(&host)),
         };
         if !on {
             return checker;
         }
         let s = Arc::clone(&checker.state);
+        let l = Arc::clone(&checker.latest);
         std::thread::spawn(move || {
             clean_host_cache(&host.cache_dir());
             let found = match check_with(|url| host.fetch_text(url)) {
                 Ok(Some(u)) => State::Available(u),
-                Ok(None) => State::UpToDate,
+                Ok(None) => {
+                    l.store(true, std::sync::atomic::Ordering::Relaxed);
+                    State::UpToDate
+                }
                 Err(e) => {
                     log::info!("update check: {e}");
                     State::UpToDate
@@ -482,8 +499,17 @@ impl Checker {
     pub fn off() -> Self {
         Self {
             state: Arc::new(Mutex::new(State::UpToDate)),
+            latest: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             host: None,
         }
+    }
+
+    /// The check reached the release list and this is its newest release:
+    /// a program may say so beside its version. `false` while checking,
+    /// when the check is off or failed (offline), and with an update out.
+    pub fn is_latest(&self) -> bool {
+        self.latest.load(std::sync::atomic::Ordering::Relaxed)
+            && matches!(self.state(), State::UpToDate)
     }
 
     /// The state now.

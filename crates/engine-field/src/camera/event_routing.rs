@@ -10,6 +10,16 @@ impl Camera {
         // `World` while these globals live here. Both hosts call this right
         // before `tick`, so this is the one drain point.
         self.zone.pending.extend(world.take_camera_zone_requests());
+        self.zone.script_snapped = false;
+        // The player tick's per-frame zone re-query leads the frame, so its
+        // block (and visible-tile window) lands before the frame's script
+        // events: a record's Configure, op `0x46` or LOAD overwrites it, as
+        // retail's do.
+        if let Some((tx, tz)) = world.camera_zone_requery_tile()
+            && zone_camera_scene(world)
+        {
+            self.requery_zone_block(world, tx, tz);
+        }
         let mut applied = 0usize;
         let mut leftover = Vec::new();
         for ev in world.drain_field_events() {
@@ -96,7 +106,13 @@ impl Camera {
                         }
                     }
                     let target = RetailCamGlobals::commit_staged(staged);
-                    let after_walk = world.take_glide_arm_after_walk();
+                    // The flag is the slice's last glide arm's: a snap
+                    // staged ahead of it in the same slice (`uru` `P2[34]`'s
+                    // `45 07 .. 00 00` then `45 07 .. 30 02` at `+0x1A1`)
+                    // must leave it to the glide, or the fresh mover steps
+                    // on its arming frame and reads a step ahead of retail's
+                    // for the whole glide.
+                    let after_walk = apply_trigger != 0 && world.take_glide_arm_after_walk();
                     if apply_trigger == 0 {
                         self.globals = target;
                         self.mover = None;
@@ -141,7 +157,7 @@ impl Camera {
                     apply_trigger,
                     mode,
                 } => {
-                    let after_walk = world.take_glide_arm_after_walk();
+                    let after_walk = apply_trigger > 0 && world.take_glide_arm_after_walk();
                     let fresh = self.mover.is_none();
                     self.apply_follow_shot(world, apply_trigger, mode);
                     self.mover_first_step_waits = after_walk && fresh && self.mover.is_some();

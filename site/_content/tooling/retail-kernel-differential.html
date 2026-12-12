@@ -97,14 +97,15 @@
 
 <section class="doc-section" id="what-it-can-run" data-doc="what-it-can-run">
   <h2>What it can run</h2>
-  <p>The interpreter runs user-mode code: a routine and whatever it calls, over RAM and the scratchpad. It carries:</p>
+  <p>A differential test runs user-mode code: a routine and whatever it calls, over RAM and the scratchpad. The interpreter carries:</p>
   <ul class="bullets">
     <li>the integer instructions, <code>hi</code> / <code>lo</code>, and unaligned loads and stores;</li>
     <li>RAM and the scratchpad (1 KB of separate on-chip RAM);</li>
     <li>COP0, the system coprocessor, as far as <code>mfc0</code> / <code>mtc0</code> as register moves and <code>rfe</code> as the status-stack pop;</li>
     <li>the GTE, the geometry coprocessor, <a href="#the-gte">in full</a>.</li>
   </ul>
-  <p>Any other COP0 operation, a <code>syscall</code> or an undefined GTE command stops the run with <code>Stop::Unsupported</code>.</p>
+  <p>In a differential test's call, any other COP0 operation, a <code>syscall</code> or an undefined GTE command stops the run with <code>Stop::Unsupported</code>.</p>
+  <p>A run resumed from a save state (the frame runner behind <code>retail-exec frame-cost</code>, the <a href="execution-census.html">execution census</a>) goes further: it can take a <code>syscall</code> (<code>Cpu::syscall_exceptions</code>) and the vblank, CD and modelled DMA interrupts (<code>Cpu::vblank_irq</code>) through the exception vector <code>0x80000080</code> into the kernel the state holds, writing <code>EPC</code>, <code>Cause</code> and <code>SR</code> as the CPU does.</p>
   <p>Four controls on the CPU shape what a test can do with a call:</p>
   <dl class="kv stack terms">
     <dt><code>Cpu::hardware_zero_div</code></dt>
@@ -420,7 +421,7 @@ fn the_port_arctan_table_is_the_retail_one() {
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
     <ul class="bullets">
-      <li><strong>Code the interpreter does not carry.</strong> A <code>syscall</code>, a COP0 operation other than a register move or <code>rfe</code>, or an undefined GTE command stops the run. An arm that needs one is a <code>cannot-drive</code> scope row.</li>
+      <li><strong>Code the interpreter does not carry.</strong> In a differential test, a <code>syscall</code>, a COP0 operation other than a register move or <code>rfe</code>, or an undefined GTE command stops the run. An arm that needs one is a <code>cannot-drive</code> scope row.</li>
       <li><strong>Whether every tag sits on the kernel that was run.</strong> The credit is per address: it does not prove that every <code>PORT:</code> site carrying the address sits on the kernel the test calls.</li>
       <li><strong>Arms the inputs never reach.</strong> A passing test proves nothing about a branch it did not take, which is what branch coverage counts.</li>
       <li><strong>Writes the test does not compare, and calls it stubs alike on both sides.</strong> A reached arm can still be unchecked; checked arms counts those, and neither figure is a gate.</li>

@@ -14,7 +14,9 @@
 
 use crate::common::{Rng, diff_offsets, scus_cpu};
 use legaia_engine_vm::move_vm::{ActorState, ActorTickOutcome, MoveHost, actor_tick};
-use psx_retail_exec::Stop;
+use psx_retail_exec::{A0, A1, RA, Stop, V0};
+use std::cell::RefCell;
+use std::rc::Rc;
 
 const VM: u32 = 0x8002_3070;
 const VM_END: u32 = 0x8002_4190;
@@ -187,6 +189,25 @@ fn seen_3c(prog: &[u16]) -> bool {
     false
 }
 
+/// The first pose op (`0x3C` seat, `0x3D` next keyframe) a program reaches,
+/// this frame, walking it by widths, with its first operand.
+fn first_pose_op(prog: &[u16]) -> Option<(u16, u16)> {
+    let mut i = 0;
+    while i < prog.len() {
+        match prog[i] {
+            0x3C | 0x3D => return Some((prog[i], prog[i + 1])),
+            // The frame ends here.
+            0x08 | 0x09 => return None,
+            _ => {}
+        }
+        i += width(prog[i], &prog[i + 1..]);
+    }
+    None
+}
+
+/// The heap allocator op `0x3C` reaches for a record with no pose block.
+const HEAP_ALLOC: u32 = 0x8001_7888;
+
 #[test]
 fn the_move_vm_writes_what_retail_writes() {
     differential!(scus(VM));
@@ -208,7 +229,22 @@ fn the_move_vm_writes_what_retail_writes() {
     cpu.mem.wr32(MOVE_TABLE_PTR, MOVE_TABLE);
     let ops: Vec<u16> = (0..=0x46u16).filter(|&o| o != 0x0B && o != 0x2F).collect();
     let mut seen = [0u32; 0x47];
-    let (mut spins, mut skips) = (0, 0);
+    let (mut spins, mut skips, mut fresh_blocks) = (0, 0, 0);
+    // A record with no pose block yet (`+0x4C` zero): op `0x3C` allocates
+    // `count << 5 | 8` bytes for it (`0x80023CC8..0x80023CE0`), once.
+    let allocs: Rc<RefCell<Vec<u32>>> = Rc::default();
+    {
+        let allocs = allocs.clone();
+        // Other ops' calls stay stubbed (`0`), as before the hook.
+        cpu.hook(HEAP_ALLOC, move |r, _| {
+            r.r[V0] = 0;
+            if r.r[RA] == 0x8002_3CE0 {
+                assert_eq!(r.r[A0], 0);
+                allocs.borrow_mut().push(r.r[A1]);
+                r.r[V0] = HEAP;
+            }
+        });
+    }
     for run in 0..60_000 {
         // The record, with its PC near the buffer's head and the loop
         // registers pointing into the program.
@@ -311,6 +347,16 @@ fn the_move_vm_writes_what_retail_writes() {
         for (i, v) in buf.iter().enumerate() {
             cpu.mem.wr16(BUF + i as u32 * 2, *v);
         }
+        // Every third run whose program seats the pose before it steps one
+        // starts with no block, so the seat allocates it.
+        let seat = first_pose_op(&buf[usize::from(pc0)..at])
+            .filter(|&(op, _)| op == 0x3C)
+            .map(|(_, count)| count as i16);
+        let fresh = run % 3 == 0 && seat.is_some();
+        if fresh {
+            put32(&mut rec, 0x4C, 0);
+        }
+        allocs.borrow_mut().clear();
         cpu.mem.load(ACTOR, &rec);
         let g1d = rng.next() as u16;
         cpu.mem.wr16(GLOBAL_1D, g1d);
@@ -356,6 +402,23 @@ fn the_move_vm_writes_what_retail_writes() {
         let mut port = rec.clone();
         to_record(&state, &mut port);
         let retail = cpu.mem.read(ACTOR, RECORD);
+        // The port keeps the pose in `ActorState::keyframe_pose`, not in the
+        // game's heap: the block retail allocated stands where the record's
+        // pointer was, once, sized for the first seat's count.
+        if fresh {
+            let label = format!("run {run}: {:04X?}", &buf[usize::from(pc0)..at]);
+            let size = (i32::from(seat.unwrap()) << 5 | 8) as u32;
+            assert_eq!(
+                *allocs.borrow(),
+                vec![size],
+                "{label}: one block, sized by the seat"
+            );
+            assert_eq!(cpu.mem.rd32(ACTOR + 0x4C), HEAP, "{label}: the block");
+            put32(&mut port, 0x4C, HEAP);
+            fresh_blocks += 1;
+        } else {
+            assert!(allocs.borrow().is_empty(), "run {run}: a block was there");
+        }
         assert!(
             retail == port,
             "{label}: {:?}",
@@ -395,7 +458,7 @@ fn the_move_vm_writes_what_retail_writes() {
         .map(|o| format!("{o:#04x}"))
         .collect();
     assert!(
-        thin.is_empty() && spins < 2000 && skips > 10_000,
-        "{thin:?} {spins} {skips}"
+        thin.is_empty() && spins < 2000 && skips > 10_000 && fresh_blocks > 400,
+        "{thin:?} {spins} {skips} {fresh_blocks}"
     );
 }

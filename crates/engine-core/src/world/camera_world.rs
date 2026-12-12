@@ -212,8 +212,8 @@ impl CameraWorld for World {
         World::script_arc_follow_camera(self)
     }
 
-    fn camera_zone_requery_per_frame(&self) -> bool {
-        World::camera_zone_requery_per_frame(self)
+    fn camera_zone_requery_tile(&self) -> Option<(i32, i32)> {
+        self.camera.zone_requery_tile
     }
 
     fn field_player_movement_locked(&self) -> bool {
@@ -222,6 +222,10 @@ impl CameraWorld for World {
 
     fn field_player_locked_at_walk_gate(&self) -> bool {
         self.locomotion.locked_at_walk_gate
+    }
+
+    fn player_pos_at_player_tick(&self) -> Option<[i32; 3]> {
+        self.locomotion.player_pos_at_tick
     }
 
     fn camera_let_through_at_player_tick(&self) -> bool {

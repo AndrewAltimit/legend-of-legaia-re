@@ -1573,9 +1573,12 @@ position or one of the leading actor probes (`FIELD_ACTOR_PROBES`) inside the
 posts the touch from.
 
 **Walk-on beat records.** Not every gate-1 kind-1 tile trigger on a hub is a
-portal. The Drake mist-wall force-walk bands (`map01` `P2[34..36]`,
-`C1=[0x482]`) carry no `0x3F`; they shove the player back off the path while
-their flag is clear. `SceneHost::dispatch_walk_on_trigger` runs in both field
+portal. The Drake mist-wall bands (`map01` `P2[34..36]`, `C1=[0x482]`) carry
+no `0x3F` and move nobody: each record's whole script is `21 26 FE FF`, a
+`Nop` and a `JmpRel` onto itself, which the runner ends in the slice it
+spawns on ([choreography wrap](field-locomotion.md#kind-1-gate-1-walk-on-record-spawn)). A crossing spawns one
+while `0x482` is clear, and the record does nothing else.
+`SceneHost::dispatch_walk_on_trigger` runs in both field
 and world-map mode: on the overworld a gate-1 trigger whose record is a portal
 (`p2_record_is_portal`) is left to the entity SM, and non-portal records spawn
 through the `install_gated_p2_record` cutscene-timeline path a town beat uses,
@@ -1728,8 +1731,8 @@ snap to the high aerial shot (pitch `735`, H `368`, eye trio
 `45 0B .. apply 900` beat - mode 2, quadratic ease-out on every component -
 descending to pitch `355` / eye trio `(412, -2336, 12384)`, confirmed against
 a per-frame RAM capture of the live camera globals. The player / entity marker
-overlay is hidden while it runs. A beat record without camera beats (the
-mist-wall bands) keeps the walk camera. Pin:
+overlay is hidden while it runs. A beat record without camera beats keeps the
+walk camera. Pin:
 `engine-scene-host/tests/map01_flyin_camera.rs`.
 
 ### Overworld walk speed and clip
@@ -2768,7 +2771,13 @@ the coast leaves the top of the frame open.
 Port: `legaia_render_kernels::world_map_sky` (the packets),
 `legaia_engine_world_views::world_map_sky` (the gate both hosts call), and
 `legaia_render_kernels::screen_prim::sky_band_prims`, which depth-tests each quad
-at the far plane so it lands only where the scene drew nothing.
+at the far plane so it lands only where the scene drew nothing. A sprite on the
+second tile reads down to the page's last row, so its `v + h` is `256`, one past
+a `u8` corner. One quad held at `255` squeezed its rows into one texel fewer and
+every row but the first read a texel short of retail's
+(`map01_tree_revival_cutscene`'s middle sprite, `v = 167` over `89` rows), so
+such a sprite goes out as two quads: its rows but the last ending on texel row
+`255`, and the last row on `255` alone.
 `engine_screens::screen_layers::compose_screen_prims` puts the band first in
 the under-text list, so the party HUD draws over it.
 

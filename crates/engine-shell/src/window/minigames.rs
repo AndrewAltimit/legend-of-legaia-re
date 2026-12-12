@@ -57,19 +57,12 @@ pub(super) struct DanceVenueGpu {
     pub(super) cpu_vram: psx_tim::Vram,
     /// Whether the HUD page reached the venue VRAM.
     pub(super) hud_staged: bool,
-    /// The hall's textured draws + the walk-ground heightfield, baked into
-    /// raw world coordinates (placement transform and coplanar lift applied).
-    pub(super) textured: VenueTexturedBake,
-    /// The hall's untextured draws, baked the same way.
-    pub(super) untextured: VenueColorBake,
-    /// This frame's upload of [`Self::textured`], carrying only the
-    /// triangles the PSX GPU draws under the venue camera
-    /// (`dance_venue::psx_gpu_visible_indices`), and the index list it holds.
-    pub(super) textured_gpu: Option<UploadedVramMesh>,
-    pub(super) textured_kept: Option<Vec<u32>>,
-    /// The same for [`Self::untextured`].
-    pub(super) untextured_gpu: Option<UploadedColorMesh>,
-    pub(super) untextured_kept: Option<Vec<u32>>,
+    /// The hall's draws + the walk-ground heightfield, baked into raw world
+    /// coordinates (placement transform and coplanar lift applied), in two
+    /// halves by the record's link rule: `[0]` links at its corners' mean,
+    /// `[1]` at its farthest corner (`EnvDraw::far_corner_order`, record
+    /// flag `0x800`).
+    pub(super) hall: [VenueHallHalf; 2],
     /// The step-marker tiles: the hall's wall panels and stage screens.
     pub(super) markers: Vec<VenueMarkerGpu>,
     /// The hall's animated props (the spotlight beams and their fixtures),
@@ -81,6 +74,24 @@ pub(super) struct DanceVenueGpu {
     /// the cast surface when this copy is installed.
     pub(super) cast_assets:
         Option<std::sync::Arc<legaia_engine_minigame_scenes::dance_cast_scene::DanceCastAssets>>,
+}
+
+/// One link rule's share of the dance hall: the bake and this frame's
+/// upload of it.
+#[derive(Default)]
+pub(super) struct VenueHallHalf {
+    /// The textured draws.
+    pub(super) textured: VenueTexturedBake,
+    /// The untextured draws, baked the same way.
+    pub(super) untextured: VenueColorBake,
+    /// This frame's upload of [`Self::textured`], carrying only the
+    /// triangles the PSX GPU draws under the venue camera
+    /// (`dance_venue::psx_gpu_visible_indices`), and the index list it holds.
+    pub(super) textured_gpu: Option<UploadedVramMesh>,
+    pub(super) textured_kept: Option<Vec<u32>>,
+    /// The same for [`Self::untextured`].
+    pub(super) untextured_gpu: Option<UploadedColorMesh>,
+    pub(super) untextured_kept: Option<Vec<u32>>,
 }
 
 /// One step-marker tile: each mesh its flipbook row can stage, baked at the

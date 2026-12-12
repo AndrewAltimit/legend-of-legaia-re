@@ -327,7 +327,8 @@ uniform vec4 u_gte_focus;
 uniform vec4 u_gte_eye;
 /* An instanced run of one mesh's placements (renderAssembled's opaque pass):
  * each instance's affine model rides a_inst_m0..3 (the matrix's columns, xyz)
- * and its depth-cue word their w lanes, in place of u_model and u_cue. 0 (the
+ * and its depth-cue word their w lanes, in place of u_model and u_cue (the
+ * fourth lane's mode plus four times its link word, see primMeanW). 0 (the
  * GL default, every other draw) reads the uniforms. */
 uniform int u_instanced;
 uniform vec4 u_cue;
@@ -780,6 +781,10 @@ float primLinkEntryW(mat4 m, bool farCorner, int base) {
 float primMeanW(mat4 m, float vw) {
   if (u_prim_mean_depth < 0.5) return -1.0;
   int full = int(u_prim_mean_depth + 0.5);
+  /* An instanced run's instance carries its own link word above its cue
+   * mode in a_inst_m3.w (TmdRenderer._instanceRun); the run shares the
+   * uniform's order bits. */
+  if (u_instanced != 0) full = full % 64 + 64 * (int(a_inst_m3.w + 0.5) / 4);
   /* Above the order bits, one more than the draw's link base
    * (LINK_WORD_STRIDE, TmdRenderer._meanWord). */
   int linked = full / 64;
@@ -1185,7 +1190,8 @@ void main() {
       gteDraw = true;
     }
   }
-  v_cue = inst ? vec4(a_inst_m0.w, a_inst_m1.w, a_inst_m2.w, a_inst_m3.w) : u_cue;
+  /* The fourth lane's mode, below the instance's link word (primMeanW). */
+  v_cue = inst ? vec4(a_inst_m0.w, a_inst_m1.w, a_inst_m2.w, float(int(a_inst_m3.w + 0.5) % 4)) : u_cue;
   vec4 world_pos = model * vec4(a_position, 1.0);
   v_world = world_pos.xyz;
   v_cba_tsb = a_cba_tsb;

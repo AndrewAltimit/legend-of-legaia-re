@@ -3026,3 +3026,42 @@ changes = [
   ["counts/native/town01/retail/alloc_kb_per_frame", 863.1, 863.2],
   ["counts/native/town01/retail/allocs_per_frame", 728.0, 728.2],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The harness now seats a monster's drained tint as the displayed frame carries it. On this still the exact-match share rose, while the image channel gave back one thousandth on the knee's motion edge. The frame is closer to retail by the stricter measure."
+changes = [
+  ["states/battle_garmel_party_gala_flying_knee_mid/image", 0.994, 0.993],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "Under the Mednafen-timed seat, the arts shout now starts at the CD drive's read, not at the command. The steal cast's waveform match rose (.8367 to .8513), while its level reads 0.1 dB lower over the same window, because the shout's onset now falls where retail's does. Play output is unchanged; only the scoring seat moved."
+changes = [
+  ["states/player_steal_skeleton_pre/cast_level", 0.0263, -0.0784],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "The walk-on tile compare now runs once per game frame, as retail's player tick does, and a spawn frame's follow pass reads the world frame. That moved the set from 138/178/27894 to 111/152/22597 (|last| / widest / camera vsyncs off). These rows went the other way. conc2_p2_12 is the anchor seat's pricing error, which the old cadence hid. nilboa_p2_11 exposes a frame priced 20 hblanks short. garmel_p2_0 gains a two-vsync spawn-frame ease. The glide first-step flag, scoped to real glides, costs uru_p2_34 and bylon_p2_17 a few camera vsyncs while their cutscenes gain overall."
+changes = [
+  ["films/bylon_p2_17/camera", 591, 593],
+  ["films/conc2_p2_12/camera", 515, 523],
+  ["films/conc2_p2_12/last", -5, 9],
+  ["films/conc2_p2_12/widest", 5, 9],
+  ["films/garmel_p2_0/widest", 0, 2],
+  ["films/nilboa_p2_11/camera", 716, 1796],
+  ["films/uru_p2_34/camera", 1350, 1377],
+]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The walk-on tile compare now runs once per game frame, as retail's player tick does. That shifts the walked run's frames from the first stretch on: against the commit before it, both seeds' rng diverges at run 1, and both passed there with no reload. On the new deal seed 6 loses Korb's boss at sol_tower -> sol_tower_b2 once, and seed 13 loses Nivora's Nilboa boss twice. Each reload replays a stretch that spends one more examine_face / examine_far / restore_xz set. Both seeds still reach 35/35; this is the hand's fight luck on a re-dealt run, not a game fault."
+changes = [
+  ["shortcuts/walked/seed_13/examine_face", 13, 14],
+  ["shortcuts/walked/seed_13/examine_far", 13, 14],
+  ["shortcuts/walked/seed_13/restore_xz", 13, 14],
+  ["shortcuts/walked/seed_6/examine_face", 13, 14],
+  ["shortcuts/walked/seed_6/examine_far", 13, 14],
+  ["shortcuts/walked/seed_6/restore_xz", 13, 14],
+]

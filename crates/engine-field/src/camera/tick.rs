@@ -199,7 +199,39 @@ impl Camera {
         // distinct focus values across the whole scene, so a writeback gated
         // only on `!gliding` re-pins the focus to the player on every settled
         // frame and turns those two values into ~1000.
-        let scripted = gliding || self.script_owns_focus || world.cutscene_timeline_holds_camera();
+        // A cutscene timeline holds the shot from the frame after the one
+        // that spawned it. Retail spawns a walk-on record inside the player
+        // tick's settle (`FUN_801D1BA0` -> `FUN_801D1EC4`), ahead of the
+        // tick's follow ease (`0x801D1834`), which runs on the lock the tick
+        // read before its pad step (`s3`): on the spawn frame a player free at
+        // that read still eases, so the focus pins onto the player where the
+        // tick left him (`korb3` `P2[2]`, the settle's conform; `garmel`
+        // `P2[0]`, whose record moves him from its first slice, after the
+        // pass: retail's focus holds the tick's `z` `8000`, the player
+        // `8016`). From the next frame the record's engaged bit closes the
+        // ease.
+        let timeline = world.cutscene_timeline_holds_camera();
+        // The settle test reads the player as the tick left him against the
+        // pair copied at the top of the previous pass, so a move since that
+        // pass eases whoever made it.
+        let at_tick = world.player_pos_at_player_tick();
+        let moved_at_tick = at_tick.is_some_and(|p| Some(p) != self.zone.prev_player);
+        // The tick's ease runs ahead of the record's first slice, so a snap
+        // arm that slice runs writes over it: `tunnelc` `P2[5]`'s tick leaves
+        // the player at `y` `-24` and eases there (eye Y `569`), then the
+        // record's `[4C 39]` stores the floor `-608` into `+0x16`
+        // (`0x801E10B8`) and snaps on it (eye Y `3671`, the frame that
+        // shows). The port routes that snap before this pass, so the pass
+        // stands down behind it.
+        let spawn_frame = timeline
+            && !self.zone.prev_timeline
+            && !world.field_player_locked_at_walk_gate()
+            && moved_at_tick
+            && !self.zone.script_snapped;
+        self.zone.prev_timeline = world.cutscene_timeline_active();
+        // The pass reads the player as the tick left him.
+        self.zone.spawn_pass_player = at_tick.filter(|_| spawn_frame);
+        let scripted = gliding || self.script_owns_focus || (timeline && !spawn_frame);
         // A player arc whose release watcher runs the follow camera
         // (`FUN_801D5D60` calling `FUN_801DB510(player)` + `FUN_801DAA50`
         // every frame the arc flies) hands a cutscene's shot back to the

@@ -4770,7 +4770,14 @@ by their own shares of `p`. It stores `(u & 0xFF) + sin(yaw) / 16 +
 sin(turn) / 64` into `ctx[+0x285]`, `(v & 0xFF) + sin(pitch) / 16 +
 cos(turn) / 64 - TR y / 64` into `ctx[+0x286]`, unclamped, and turns arm 2's
 planet record (handle `0x801FA0E0`) by a roll `+0x28` built off the same
-angles (`cast_module_camera::PalmaSky`). Mule's arm 14 seats its last four parts on
+angles (`cast_module_camera::PalmaSky`). The epilogue reads the camera after the
+pass's whole `k * delta` of moves, so the port stores the origin again once
+`World::module_pass` has run the pass's last tick; six RAM reads of a Meteor
+Cluster recording hold the stored bytes exactly, and the two per-line arrays
+`ctx[+0x32E]` / `+0x4EE` read zero in each. Arm 3 stores the amplitude
+`ctx[+0x27B]` from `t0`, the `2` the dispatch tree loads in a branch delay slot
+on the way into the low arms (`li t0,0x2` at `0x801F6A9C`), which the decoder's
+arm seed does not carry; the hook stores it by hand. Mule's arm 14 seats its last four parts on
 the creature's display trio `+0x3C` (`SpawnAnchor::CreatureBody`), and arms
 15 and 16 copy that trio over two of them on every pass
 (`MULE_CREATURE_RIDERS`), so the two camera-facing domes ride with the
@@ -6152,7 +6159,7 @@ cell's other bodies' records off the screen:
 | 0940 Mystic Shield (`0xAC`), `0x801F7240` | arm 1 `0x801F82D4` and arm 3 four records on the caster as each passes; arm 2 every eighth pass `0x801F8370` and every fourth an `efect.dat` effect `3`, arms 4 and 5 every eighth pass `0x801F84EC`, off the body's pass counter `0x801F8650` (`capture_arm_counted`, keyed on the action: Glare runs arms of the same numbers and makes none of them); arm 4 the [sphere](#the-mystic-shield-effect); arm 7 flushes the pool | `FUN_801F82CC` is a bare `jr ra` |
 | 0940 Glare (`0x3C`), `0x801F69F8` | arm 0 the sphere `0x801F858C` on the shot it built (the negated caster focus and the shot angles, scale `0x1000`, `0x801F6C58..0x801F6C6C`); arm 1's pass flushes the pool (`0x801F6DE4`), which ends the sphere and the two held fades arm 0 parked in the pool's tail words `0x801C92E8` / `0x801C92EC` (`capture_arm_spawns_for`, `capture_arm_flushes_pool_for` key both on the action) | shares Mystic Shield's |
 | 0944 Guilty Cross (`0x37`), `0x801F6A04` | arm 1 two camera-locked records on the zeroed stack trios; arm 2, after flushing the pool, three on the victim, the third `0x801F81E8` then stored `+0x16 = -0x1200`, `+0x42 = 1` (`capture_spawn_pokes`); arm 3 three on the victim as the hit lands; arm 4 flushes the pool | `FUN_801F7F2C`: arm 0 `0x801F7FE8`, arm 1 `0x801F8244` and `0x801F8290`, arm 2 `0x801F8290`, each at the caller's scale; the arm-3 record `0x801F8210` calls arms 1 and 2 |
-| 0946 Call Wave (`0x55`) / Big Wave (`0x56`), `0x801F69FC` | Call Wave's arm 0 the ray caller `0x801F78CC` on the caster's `+0x3C`; Big Wave's arm 4 the wave caller `0x801F7C44`, arm 5 nine records, arm 6 four, after halting every handle it keeps (`capture_arm_spawns_for` keys arm 0 on the action) | `FUN_801F76C4`: arm 0 three rings and eight rays `0x801F7970` with per-ray `rand()` waits, leans, lengths and rolls; arm 1 one wave `0x801F7BF8` into a sixteen-slot handle table while the phase is below `7` |
+| 0946 Call Wave (`0x55`) / Big Wave (`0x56`), `0x801F69FC` | Call Wave's arm 0 the ray caller `0x801F78CC` on the caster's `+0x3C`; Big Wave's arm 4 the wave caller `0x801F7C44`, arm 5 nine records, arm 6 four, after halting every handle it keeps (`capture_arm_spawns_for` keys arm 0 on the action) | `FUN_801F76C4`: arm 0 three rings and eight rays `0x801F7970` with per-ray `rand()` waits, leans, lengths and rolls; arm 1 one wave `0x801F7BF8` into a sixteen-slot handle table while the phase is below `7`, whose ended waves the module's epilogue frees every pass (`0x801F7654..0x801F7690`) |
 | 0959 Megaton Press (`0x7A`), `0x801F69F0` | arm 0 `0x801F884C` on the caster; arm 8 ten records on the caster; arm `0xB` five on the caster mid-jump, after a pool flush; arm `0xD` five on the victim's body point turned to the caster; arm `0xE` eleven on the victim's body point at floor height (scales `0xC00` / `0x800` / `0x1000`), after a flush; arms 4 and `0xF` flush | `FUN_801F8250`: arms 1 and 4 two rings of twelve rocks around the origin, rolled off `rand()`; arm 3 four rolled records and a held white parked at `ctx[+0x102C]`; arm 2 a flush, the kill of that white and a `0x40`-frame fade-out ([below](#prot-0959-megaton-press)) |
 | 0960 Plasma Strike (`0x7B`), `0x801F74E4` | arm 0 `0x801F8768` on the caster; arm `0xD` four records on the victim's floor point turned to the caster; arm 4 flushes | `FUN_801F86B0`: arm 0 `0x801F8784` and `0x801F87E0`, arm 1 `0x801F8B40`, arm 2 `0x801F8C74`, each on the caller |
 | 0961 Final Crisis / Dead End Crisis (`0xB4` / `0xA1`), `0x801F69D8` | arm 0 `0x801F7AB4` on the caster; arm 2 three records and arm 3, after flushing the pool, eleven, all on the caster's trio lowered `0x200` on height and depth in the evolved Cort's formation (`CasterShifted`, `capture_arm_spawns_in`); arms 1, 3 and 5 flush the pool on their pass | `FUN_801F78A4`: arm 0 `0x801F7AD0` and `0x801F7B1C`, arm 1 `0x801F7DB0`, arm 2 two records then four shards `0x801F7E80` with five `rand()` pokes each, arm 3 `0x801F8234` and `0x801F8278` |
@@ -8197,7 +8204,18 @@ carries (`summon_holds::countdown_word`, read as the pass opened on it).
 Fired on every held pass, the ramp took the wash off a few frames into the
 arm and the creature's sky drew dark and warm where retail's is lavender:
 the `0x90` cast-sequence oracle's arm-8 segment scores `0.507` without the
-guard and `0.922` with it. The two Kemaro sites are the only guarded ones
+guard and `0.922` with it.
+
+The fold runs back over straight-line code and on past a forward branch that
+lands inside the run (an `if` with no `else`), forgetting the registers and
+memory the skipped code writes. PROT 0928's arm 3 needs it: it arms its
+starfield wash (alpha ramp, mode `1`, band `0xE0`, rate `1`) only once its word
+`0x801FA0D0`, after the pass's own add, reaches `scalar * 160` (`slt` / `bne` at
+`0x801F6F34..0x801F6F38`), off bases it loaded ahead of two such branches. The
+hook reads that word as the whole pass reaches it, and a guarded `Set` store
+runs on every pass the word admits. Armed on the arm's first tick instead, the
+wash showed about 80 vsyncs early and its scroll ran 65 lines off retail's for
+the rest of the cast. These and the two Kemaro sites are the only guarded ones
 the decoder finds in `0903..=0966`.
 
 **The stage byte.** `ctx[+0x278]` is what darkens the stage under a cast:

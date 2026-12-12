@@ -140,6 +140,10 @@ pub struct AudioDirector<S: AudioSink> {
     /// SPU samples the next clip's start waits on the sled
     /// ([`Self::set_xa_start_lead`]).
     xa_start_lead: u32,
+    /// SPU samples from the next clip's request to its file's first sector, in
+    /// place of the drive's parked or seeking start
+    /// ([`Self::set_xa_start_cycles`]).
+    xa_start_base: Option<u32>,
     /// The battle audio duck, in retail's own units: `_DAT_8007B910` is the
     /// live level (seeded `0xD7` = [`DUCK_LEVEL_REF`] by the cold reset
     /// `FUN_8001FFA4`), ramped one unit per vsync toward a target the action
@@ -313,6 +317,7 @@ impl<S: AudioSink> AudioDirector<S> {
             xa_stats: XaLaneStats::default(),
             xa_seeking: false,
             xa_start_lead: 0,
+            xa_start_base: None,
             duck_level: DUCK_LEVEL_REF,
             duck_target: DUCK_LEVEL_REF,
             duck_applied: DUCK_LEVEL_REF,

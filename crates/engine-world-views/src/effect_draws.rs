@@ -68,6 +68,10 @@ pub struct FxBillboard {
     /// `FUN_800195A8` forms them, in PSX mode
     /// ([`ActorGtePlace::billboard`]).
     pub placed: Option<[[f32; 3]; 4]>,
+    /// [`Self::placed`] in eye space ([`ActorGtePlace::billboard_eye`]), for
+    /// a battle draw under the camera's projection alone
+    /// ([`ActorGtePlace::eye_projection`]).
+    pub eye: Option<[[f32; 3]; 4]>,
 }
 
 impl FxBillboard {
@@ -134,7 +138,7 @@ pub fn effect_billboards(
         .active_effect_sprites()
         .into_iter()
         .map(|mut sprite| {
-            let mut placed = None;
+            let (mut placed, mut eye) = (None, None);
             if battle {
                 // The smooth battle camera's frame: the child where it stood
                 // on the drawn phase (`World::battle_sprite_shift`), so a
@@ -146,6 +150,7 @@ pub fn effect_billboards(
                     }
                 }
                 placed = place.map(|g| g.billboard(sprite.world_pos, sprite.size));
+                eye = place.map(|g| g.billboard_eye(sprite.world_pos, sprite.size));
                 sprite.world_pos = legaia_render_kernels::effect_billboard::battle_billboard_centre(
                     sprite.world_pos,
                 );
@@ -158,6 +163,7 @@ pub fn effect_billboards(
                 uv: sprite_corner_uvs(&sprite),
                 cba_tsb: [sprite.clut, sprite.packet_tsb()],
                 placed,
+                eye,
                 sprite,
             }
         })
@@ -197,6 +203,17 @@ impl FxPlacement {
     pub fn apply(&self, positions: &mut [[f32; 3]]) -> [f32; 16] {
         self.place.place_node(&self.node, self.scale, positions);
         self.place.placed_model()
+    }
+
+    /// [`Self::apply`] in eye space: the culled mesh's corners become the
+    /// whole eye-space points the node's `RTPS` holds, and the returned
+    /// matrix is the draw's whole clip matrix, `cam`'s projection alone
+    /// ([`ActorGtePlace::eye_projection`]), not a model under `cam`. `None`,
+    /// with the mesh untouched, where `cam` has no such projection.
+    pub fn apply_eye(&self, positions: &mut [[f32; 3]], cam: &[f32; 16]) -> Option<[f32; 16]> {
+        let p = self.place.eye_projection(cam)?;
+        self.place.place_node_eye(&self.node, self.scale, positions);
+        Some(p)
     }
 }
 
@@ -871,6 +888,7 @@ mod tests {
             uv: [[0, 0]; 4],
             cba_tsb: [0, 0],
             placed: None,
+            eye: None,
         };
         let [tl, tr, bl, br] = b.corners([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
         assert_eq!(tl, [8.0, -19.0, 30.0]);

@@ -27,19 +27,26 @@ HBLANK_CPU = 3413 * 7 / 11
 
 
 def frames(path: str) -> list[tuple[int, float, float]]:
-    """`(vsync, cpu hblanks, CD interrupt hblanks)` per frame."""
-    out, cur, done, cd, exc = [], None, None, 0, None
+    """`(vsync, cpu hblanks, CD interrupt hblanks)` per frame.
+
+    Only the part of each interrupt inside the frame's window counts: a loaded
+    frame's CPU-done comes a vsync or more before the next `VSync(n)` return, and
+    the interrupts in that wait are not the frame's (counted, they read the
+    inn stay's share as `210` hblanks a vsync of CPU time where it is `170`).
+    """
+    out, cur, done, spans, exc = [], None, None, [], None
     with open(path) as f:
         for r in csv.DictReader(f):
             kind, cyc = r["kind"], int(r["cycle"])
             if kind == "vsyncret":
                 if cur is not None and done is not None:
+                    cd = sum(max(0, min(b, done) - max(a, cur[1])) for a, b in spans)
                     out.append((cur[0], (done - cur[1]) / HBLANK_CPU, cd / HBLANK_CPU))
-                cur, done, cd = (int(r["vsync"]), cyc), None, 0
+                cur, done, spans = (int(r["vsync"]), cyc), None, []
             elif kind == "exc":
                 exc = cyc
             elif kind == "irq_end" and exc is not None:
-                cd += cyc - exc
+                spans.append((exc, cyc))
                 exc = None
             elif kind == "cpudone":
                 done = cyc

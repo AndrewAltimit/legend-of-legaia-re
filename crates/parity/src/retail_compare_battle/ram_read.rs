@@ -901,7 +901,7 @@ pub(super) fn displayed_cast_begin_heading(ram: &[u8], ctx: u32) -> Option<u16> 
 /// `0x80049460`).
 const GHOST_RING_ID_MIN: u8 = 0x11;
 
-/// Party pool slot `slot`'s tint blend `+0x0C` on the displayed frame, when
+/// Pool slot `slot`'s tint blend `+0x0C` on the displayed frame, when
 /// its tint state machine sits in the decay arm (`+0x21C == 0`), else `None`,
 /// with the colour lanes `+0x04` beside it while they still ease home.
 ///
@@ -971,6 +971,16 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
 /// (colour `0x30`); its displayed table ghosts Vahn and Gala in a flat
 /// `0x4F`, and seated seven vsyncs back (`0x1A0`) the still reads `.9917`
 /// against `.8850`.
+///
+/// A walk back that runs past neutral puts the commit after the displayed
+/// frame: that frame drew the body undimmed, in the decay arm with its lanes
+/// home, which the seat names by its blend
+/// ([`legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND`]).
+/// `battle_nilboa_aluru_v2_aluru_cannon_mid_cast` holds the two ghost
+/// Alurus at `0x180` (four vsyncs of dim) behind a lag of six or more; the
+/// state's older ordering table draws their packets undimmed (record 1:
+/// `0x808080`, `0x4F794F`, `0x497949`, where the RAM's record 0 draws
+/// `0x606060`), and seated so the still reads `.9634` against `.8741`.
 pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u16, u32)> {
     const DIM_HOME: i32 = 0x80;
     const NEUTRAL_LANE: i32 = 0x200;
@@ -989,7 +999,13 @@ pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u1
             std::cmp::Ordering::Less => (lane - walk).max(0),
             _ => lane,
         };
-        if lane < NEUTRAL_LANE && back >= NEUTRAL_LANE {
+        if lane < NEUTRAL_LANE && back > NEUTRAL_LANE {
+            return Some((
+                legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND as u16,
+                legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL,
+            ));
+        }
+        if lane < NEUTRAL_LANE && back == NEUTRAL_LANE {
             return None;
         }
         lanes |= (back as u32) << (10 * i);
@@ -1867,7 +1883,7 @@ impl RetailBattle {
                 })
                 .collect(),
             action_fx_parts_ram: ram_action_fx_parts(ram),
-            party_tint_blends: (0..u32::from(party_count))
+            tint_blends: (0..7u32)
                 .map(|s| displayed_tint_blend(ram, s, display_lag_vsyncs(ram)))
                 .collect(),
             dim_lanes: (0..7u32)

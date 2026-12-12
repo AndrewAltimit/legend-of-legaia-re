@@ -15,7 +15,9 @@ impl Camera {
     /// `0x801D1FE8..0x801D2014` as exactly the `[4C 39]` sequence, and which
     /// the port arms as [`ZoneFollow::arm_arrival`]. On top of those there
     /// is retail's **per-frame** re-query at `0x801D17FC..0x801D1830`, gated
-    /// on scratchpad flag bit `22` (`legaia_engine_core::world::ZONE_REQUERY_FLAG`);
+    /// on scratchpad flag bit `22` (`legaia_engine_core::world::ZONE_REQUERY_FLAG`),
+    /// which runs in the player's tick and lands through
+    /// [`Self::route_camera_events`] ahead of the frame's script events;
     /// with the bit clear - its state on every mode entry, and in 109 of the
     /// disc's 124 CDNAME scenes - the block simply stays put while the
     /// player walks. The four op-`0x43` ramp registers are folded into the
@@ -39,16 +41,14 @@ impl Camera {
         let Some((x, y, z)) = world.player_world_pos() else {
             return;
         };
-        // The player's tile in the two conventions retail uses: the seat
-        // path and every `0x4C` arm take `(coord - 0x40) >> 7` (the exact
-        // inverse of the tile-centre seat `tile * 0x80 + 0x40`), while the
-        // per-frame re-query at `0x801D1804..0x801D181C` takes
-        // `(coord + 0x40) >> 7` - one tile further on. Both are reproduced
-        // rather than unified, because they select different records along a
-        // region edge.
+        let spawn_pass = self.zone.spawn_pass_player.take();
+        // The player's tile as the seat path and every `0x4C` arm take it:
+        // `(coord - 0x40) >> 7`, the exact inverse of the tile-centre seat
+        // `tile * 0x80 + 0x40`. The per-frame re-query takes `(coord + 0x40)
+        // >> 7`, one tile further on (`0x801D1804..0x801D181C`,
+        // `World::requery_region_mask_per_frame`); they select different
+        // records along a region edge.
         let tile = ((x - 0x40) >> 7, (z - 0x40) >> 7);
-        let frame_tile = ((x + 0x40) >> 7, (z + 0x40) >> 7);
-        let requery_per_frame = world.camera_zone_requery_per_frame();
         let pending = std::mem::take(&mut self.zone.pending);
         let zone = &mut self.zone;
 
@@ -65,18 +65,24 @@ impl Camera {
         zone.tile = Some(tile);
 
         // 2. The zone query + block load (`FUN_801DE3E0`). Never on a bare
-        //    tile crossing: only on the seat / arrival, on a queued script
-        //    arm, or while the per-frame re-query flag is raised.
+        //    tile crossing: only on the seat / arrival or on a queued script
+        //    arm. The per-frame re-query (scratchpad bit 22) is the player
+        //    tick's and has already loaded this frame's block
+        //    ([`Self::requery_zone_block`] from `route_camera_events`).
         let load_at = |zone: &mut ZoneFollow, tx: i32, tz: i32| {
             load_zone_block(zone, world, table.as_ref(), tx, tz);
         };
         if zone.reload_pending {
             load_at(zone, tile.0, tile.1);
             zone.reload_pending = false;
-        } else if requery_per_frame {
-            load_at(zone, frame_tile.0, frame_tile.1);
         }
         apply_zone_requests(zone, world, pending, tile, load_at);
+
+        // On the frame a walk-on record spawned, the ease is the player
+        // tick's and reads the player where the tick left him, ahead of
+        // every record slice (`garmel` `P2[0]`: focus at the tick's `z`
+        // `8000`, the record's first slice moves him to `8016`).
+        let (x, y, z) = spawn_pass.map_or((x, y, z), |[tx, ty, tz]| (tx, ty, tz));
 
         // 3. Ramp registers (`FUN_80037018` stores through `+0x94`) land in
         //    the block's own cells.
@@ -131,10 +137,13 @@ impl Camera {
         // grid, or the camera closes `frame_step` times too fast
         // (`kor_field_route_walk`'s film holds eye Y `681, 703, 720, 733`
         // two vsyncs apart). The arrival actor counts on the same grid.
-        zone.ease_credit += dt.clamp(1, 8);
-        let step = i32::from(world.camera_frame_step().max(1));
-        let passes = zone.ease_credit / step;
-        zone.ease_credit %= step;
+        // The pass is the player tick's: it runs on the vsync a game frame
+        // opens on (the world credits the frame's step there), so the ease
+        // lands on the frame the tick moved the player on.
+        let _ = dt;
+        let credited = world.credited_frames();
+        let passes = i32::from(credited != zone.pass_credited);
+        zone.pass_credited = credited;
         // The arrival actor's retail leg (`FUN_801DBE9C`, `0x801DBFF8..
         // 0x801DC0A4`): an unengaged player is snapped on its first tick; an
         // engaged one (`+0x10 & 0x80000`, `0x801DC014`) only counts `+0x54`
@@ -631,6 +640,7 @@ impl Camera {
         self.run_zone_requests(world, vec![req]);
         if std::mem::replace(&mut self.zone.snap_pending, armed) {
             self.snap_to_follow_shot(world);
+            self.zone.script_snapped = true;
         }
     }
 
@@ -666,6 +676,26 @@ impl Camera {
     /// depth `0` - and its glide shrank the scene to a point.
     ///
     /// REF: FUN_801DE3E0, FUN_801DBA20, FUN_801DBC20
+    /// The player tick's per-frame zone re-query (`FUN_801DE234` +
+    /// `FUN_801DE3E0` at `0x801D1820..0x801D1830`, scratchpad bit 22): load
+    /// the block of the tile `(coord + 0x40) >> 7` - one tile further on than
+    /// the seat and the `0x4C` arms take - whoever holds the shot. A scene
+    /// whose system script raises the bit (`nilboa`, `noaru`, `ropeway`, the
+    /// tunnels) re-loads its block, visible-tile window included, every
+    /// frame the player is free.
+    ///
+    /// REF: FUN_801D1344, FUN_801DE3E0
+    pub(super) fn requery_zone_block<W: CameraWorld + ?Sized>(
+        &mut self,
+        world: &W,
+        tx: i32,
+        tz: i32,
+    ) {
+        let table = crate::field_regions::RegionTable::parse(world.map_region_block());
+        self.zone.attrs = world.region_attributes();
+        load_zone_block(&mut self.zone, world, table.as_ref(), tx, tz);
+    }
+
     pub(super) fn load_scene_zone_block<W: CameraWorld + ?Sized>(&mut self, world: &W) {
         use crate::field_regions::{RegionTable, zone_query};
         let Some((x, _, z)) = world.player_world_pos() else {

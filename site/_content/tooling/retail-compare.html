@@ -40,7 +40,7 @@
     </svg>
     <figcaption>Retail is read offline from the state; the engine is a real session. A state the engine cannot be seeded into stays in the report with its reason, so the summary counts what the instrument cannot reach instead of dropping it.</figcaption>
   </figure>
-  <div class="callout callout-limit" id="cast-sequence"><p class="callout-title">A still cannot see a cast</p><p>The corpus scores one frame per state, and a cast (a spell, a summon or a monster&rsquo;s special) runs for hundreds of vsyncs. A high image score on a <code>*_mid_cast</code> state therefore says that frame matches and nothing about the order, timing or length of the cast around it: an arm that runs late, a record seated all at once and a missing camera arm can all sit in frames no state holds. On most summons the state&rsquo;s one instant is the white flash, which the metric cannot see under.</p><p>Before treating a cast as matched, record it with the <a href="cast-sequence-oracle.html">cast-sequence oracle</a> (<a href="#cast-sequence-oracle">summary below</a>).</p></div>
+  <div class="callout callout-limit" id="cast-sequence"><p class="callout-title">A still cannot see a cast</p><p>The corpus scores one frame per state, and a cast (a spell, a summon or a monster&rsquo;s special) runs for hundreds of vsyncs. A high image score on a <code>*_mid_cast</code> state therefore says that frame is close and nothing about the order, timing or length of the cast around it: an arm that runs late, a record seated all at once and a missing camera arm can all sit in frames no state holds. On most summons the state&rsquo;s one instant is the white flash, which the metric cannot see under.</p><p>Before treating a cast as matched, record it with the <a href="cast-sequence-oracle.html">cast-sequence oracle</a> (<a href="#cast-sequence-oracle">summary below</a>).</p></div>
 
   <h3 id="reading-order">How to read this page and its companions</h3>
   <p>Start with <a href="#running">Running it</a> and <a href="#reading">Reading the report</a>. The sections after them define the model the scores come from: what the corpus holds, what is read out of a state, how the engine is seeded for each kind of state, what each channel scores, and what the recurring kinds of low score mean.</p>
@@ -616,10 +616,11 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
 
   <h4 id="img-accuracy-mode">The child draws the way the GPU does</h4>
   <p>Because the channel is the accuracy metric, the child runs with <code>--retail --psx-render</code>: PSX mode on the <a href="../subsystems/renderer-port.html#the-native-target">native target</a>. Every pass is drawn at the display&rsquo;s own <code>320 &times; 240</code>, with retail&rsquo;s vertex snap, fill rule, texel rounding and dither. Its capture is the native frame, compared pixel for pixel with the crop.</p>
-  <p>A state made in PCSX-Redux is the one exception to the console&rsquo;s rules. That emulator&rsquo;s software GPU differs from the console in three ways (<a href="retail-compare-divergence.html#a-pcsx-redux-frame-keeps-what-the-console-floors">a PCSX-Redux frame keeps what the console floors</a>):</p>
+  <p>A state made in PCSX-Redux is the one exception to the console&rsquo;s rules. That emulator&rsquo;s software GPU differs from the console in four ways (<a href="retail-compare-divergence.html#a-pcsx-redux-frame-keeps-what-the-console-floors">a PCSX-Redux frame keeps what the console floors</a>):</p>
   <ul class="bullets">
     <li>it takes the texel without the console&rsquo;s half-texel bias;</li>
     <li>it <a href="../subsystems/renderer-port.html">walks a flat-shaded quad along its outline</a> instead of splitting it;</li>
+    <li>it starts and ends a row&rsquo;s span on a slanted edge a pixel further left;</li>
     <li>it dithers on its own table.</li>
   </ul>
   <p>So the child for such a state runs with <code>LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux</code> (<code>PsxTexelRule::PcsxRedux</code>), and the score measures the engine, not the capture&rsquo;s rasteriser. A Mednafen capture matches the console&rsquo;s rule.</p>

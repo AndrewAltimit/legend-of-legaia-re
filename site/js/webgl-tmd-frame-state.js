@@ -9,6 +9,25 @@
  * Classic script. Requires webgl-tmd.js first (the class, the SHADOW_* and
  * MOOD_WORDS constants) and site-util.js (LegaiaUtil.installMethods). */
 
+/* A GTE draw camera's per-draw matrix call (`setGteCamera`), answered once
+ * per distinct `(vp * model, cell)`: the engine's answer reads nothing else
+ * (`play_gte_draw_matrix` over the frame's camera, which only a new
+ * `play_render_gte_camera` - and with it a new setGteCamera - moves), and a
+ * placement's opaque and blend draws, or an instanced run and its lone
+ * neighbours, ask with the same matrix. The answer is only read. */
+function memoGteDrawMatrix(drawMatrix) {
+  const memo = new Map();
+  return (mvp, cell) => {
+    const key = (cell ? 'c' : 'a') + Array.prototype.join.call(mvp, ',');
+    let r = memo.get(key);
+    if (r === undefined) {
+      r = drawMatrix(mvp, cell);
+      memo.set(key, r);
+    }
+    return r;
+  };
+}
+
 window.LegaiaUtil.installMethods(TmdRenderer, class {
   /* World-overview distance haze: retail's overworld walk-view depth cue
    * stood in from a virtual walk camera (see the u_haze_* uniforms in
@@ -123,7 +142,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * `set_gte_saturation`). null / all-zero leaves every corner unclamped. */
   setGteCamera(words, drawMatrix) {
     this.gteCamWords = words ? Float32Array.from(words) : null;
-    this.gteDrawMatrix = words ? drawMatrix : null;
+    this.gteDrawMatrix = words && drawMatrix ? memoGteDrawMatrix(drawMatrix) : null;
   }
 
   /* The GTE draw camera's words (`setGteCamera`): the frame's focus and eye

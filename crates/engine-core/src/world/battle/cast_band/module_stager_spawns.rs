@@ -188,7 +188,27 @@ impl World {
                     .map(|l| [l.x, l.y, l.z])
             })
             .unwrap_or([0; 3]);
+        // Whether a call earlier in this batch seated anything. The allocator
+        // appends at the list's tail (`FUN_80020454`) and the walk reads a
+        // node's `next` before its tick (`lw s1,0x0(s1)` at `0x800251D8`), so
+        // once an earlier caller has seated, every later caller has a node
+        // behind it when the walk reaches it, the last original node
+        // included, and what that caller seats is reached on the same walk.
+        // Death Game's four face cards each seat their back (PROT 0957's
+        // stager arm 0): a `--retail-parts` recording turns all four backs a
+        // full step on the seating pass, the fourth too. Held to PROT 0957,
+        // the module it is measured on: taken for every module, it lost
+        // films whose batches are not one walk's calls in walk order
+        // (`cort_evolved_card_pre_doomsday__B4` .9950 -> .9860, `s8E`
+        // .9824 -> .9775).
+        const DEATH_GAME_ENTRY: u32 = 957;
+        let mut seated_in_batch = false;
         for (arm, caller) in calls {
+            let caller = legaia_engine_cast::cast_module_ticks::StagerCaller {
+                walk_successor: caller.walk_successor
+                    || (seated_in_batch && entry == DEATH_GAME_ENTRY),
+                ..caller
+            };
             self.casting.stager_arm_calls_run = self.casting.stager_arm_calls_run.wrapping_add(1);
             // PROT 0906's arms 0..=2 touch the module's state, not the pool:
             // the module's tick runs them (`World::run_gizam_record_calls`).
@@ -265,12 +285,14 @@ impl World {
             {
                 glow.state.world_y = legaia_engine_cast::cast_module_ticks::VERA_SPARK_HEIGHT;
             }
-            // PROT 0946's arm 1 fills a sixteen-slot handle table nothing
-            // empties during the cast: the waves this cast has seated.
+            // PROT 0946's arm 1 fills a sixteen-slot handle table, and the
+            // module's epilogue frees every slot whose part has ended, on
+            // every pass (`+0x10 & 8` -> `sw zero`, `0x801F7654..0x801F7690`):
+            // the waves still live.
             let waves = self.casting.active_summon.as_ref().map_or(0, |sc| {
                 sc.parts
                     .iter()
-                    .filter(|p| p.tag == Some(CALL_WAVE_WAVE_RECORD))
+                    .filter(|p| p.tag == Some(CALL_WAVE_WAVE_RECORD) && !p.finished)
                     .count()
             });
             // PROT 0963's arms 1 and 3 aim off battle slot 3
@@ -379,6 +401,7 @@ impl World {
                     }
                 }
             }
+            seated_in_batch |= !spawns.is_empty();
             if entry == 959 && arm == 3 {
                 self.casting.push_megaton_press_fade(
                     &MEGATON_PRESS_HELD_WHITE,

@@ -212,6 +212,30 @@ impl LegaiaRuntime {
             .collect()
     }
 
+    /// Per-placement place in the overworld's link order (parallel to
+    /// [`Self::field_placement_slots`], the page's `linkClass`): a landmark
+    /// links with the actors, a decoration after `decoration_start` in the
+    /// sweep's order by its cell (`camera_frame::overworld_link_rank`, the
+    /// native world-map branch's `link_rank_marks`). Read only while the
+    /// frame links by entry (`play_render_link_entries`).
+    pub fn field_placement_link_ranks(&self) -> Vec<u32> {
+        use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
+        let Some(f) = self.field.as_ref() else {
+            return Vec::new();
+        };
+        f.placements
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                if i < f.decoration_start {
+                    overworld_link_rank(Link::Actor, (0, 0))
+                } else {
+                    overworld_link_rank(Link::Decoration, d.cell)
+                }
+            })
+            .collect()
+    }
+
     /// Per-placement depth-cue word (parallel to
     /// [`Self::field_placement_slots`]): `1` the raised low bit of the cue
     /// weight, `2` the record's colour word carries a flag
@@ -514,19 +538,40 @@ impl LegaiaRuntime {
         };
         f.placements
             .iter()
-            .map(|d| {
-                if d.anim_id == 0 {
-                    return -1;
-                }
-                h.world
-                    .props
-                    .bank
-                    .pose_key(d.anchor)
-                    .map(PropPoseKey::to_i32)
-                    .unwrap_or(-1)
+            .map(|d| placement_pose_key(h, d))
+            .collect()
+    }
+
+    /// [`Self::field_placement_frames`] for the placements `indices` names
+    /// alone, in that order (`-1` for an index past the list): the page asks
+    /// only for its animated props, the few the key moves on, rather than
+    /// taking every placement's word back each frame.
+    pub fn field_placement_frames_at(&self, indices: &[u32]) -> Vec<i32> {
+        let (Some(f), Some(h)) = (self.field.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        indices
+            .iter()
+            .map(|&i| {
+                f.placements
+                    .get(i as usize)
+                    .map_or(-1, |d| placement_pose_key(h, d))
             })
             .collect()
     }
+}
+
+/// One placement's live pose key ([`LegaiaRuntime::field_placement_frames`]).
+fn placement_pose_key(h: &legaia_engine_scene_host::scene_host::SceneHost, d: &EnvDraw) -> i32 {
+    if d.anim_id == 0 {
+        return -1;
+    }
+    h.world
+        .props
+        .bank
+        .pose_key(d.anchor)
+        .map(PropPoseKey::to_i32)
+        .unwrap_or(-1)
 }
 
 /// A retail-frame (Y-down) column-major model in the page's Y-up world:

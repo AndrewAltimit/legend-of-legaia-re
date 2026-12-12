@@ -1663,6 +1663,7 @@
     "engine-shell",
     "engine-world-views",
     "parity",
+    "web-play",
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-effects/README.md"
@@ -5131,6 +5132,7 @@
     "engine-cheats",
     "engine-core",
     "engine-dialog",
+    "engine-effects",
     "engine-field",
     "engine-fishing",
     "engine-menu-runtime",
@@ -5170,7 +5172,6 @@
    "dev_deps": [
     "disc-patch",
     "engine-cast",
-    "engine-effects",
     "engine-run-rules",
     "overlay-images",
     "patcher",

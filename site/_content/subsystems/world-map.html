@@ -191,7 +191,7 @@
     <li><b>Tile</b><span>The player's tile matches a walk-on trigger: the <code>.MAP</code>'s table first, then the <code>.PCH</code> sidecar's.</span></li>
     <li><b>Record</b><span>The trigger names a partition-2 record in the scene MAN.</span></li>
     <li><b>Gate</b><span>C1 / C2 story-flag lists decide whether the record runs at all.</span></li>
-    <li><b>Beat</b><span>Optional cutscene - the mist-wall force-walks are records with no destination.</span></li>
+    <li><b>Beat</b><span>Optional cutscene - the mist-wall band records are inert, with no destination.</span></li>
     <li><b>Destination</b><span>Op <code>0x3F</code> names the scene and the arrival tile; a two-armed form (two branches) picks between them on a flag.</span></li>
   </ol>
   <p>Drake's hub, <code>map01</code>, as the disc lays it out:</p>
@@ -204,7 +204,7 @@
       <tr><td><code>suimon</code></td><td>P2[18]</td><td>arrival tile on flag <code>0x27B</code></td><td>clear: the dead-end chamber; set: the chamber that crosses to the south side</td></tr>
       <tr><td><code>dolk</code> / <code>dolk2</code></td><td>P2[1] / P2[2]</td><td>selector on flag <code>0x142</code></td><td>same trigger and arrival tile; clear = pre-boss, set = post-boss interior</td></tr>
       <tr><td><code>keikoku</code> (the Ravine)</td><td>P2 portals</td><td>C1 = [<code>0x193</code>]</td><td>drops out of the portal set once the Ravine is cleared</td></tr>
-      <tr><td>mist-wall bands</td><td>P2[34..36]</td><td>C1 = [<code>0x482</code>]</td><td>force-walk beats, no destination; dispatched as a cutscene timeline</td></tr>
+      <tr><td>mist-wall bands</td><td>P2[34..36]</td><td>C1 = [<code>0x482</code>]</td><td>inert records (<code>21 26 FE FF</code>: a <code>Nop</code> and a jump onto itself), no destination; spawned and ended in one slice</td></tr>
     </tbody>
   </table>
   </div>

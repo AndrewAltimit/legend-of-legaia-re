@@ -346,22 +346,106 @@ pub fn world_map_object_nclip(mode: SceneMode) -> u32 {
 /// `FUN_80048A08`, the effect parts and draw-kind-4 nodes through
 /// `FUN_8001ADA4`, the backdrop shell as a background actor - so a battle
 /// body and the additive ring around it sort by link, not by pixel. The
+/// dance hall is drawn by the same field path (the decoration pass under
+/// game mode `0x19`, its placed props through `FUN_80043390`), so its
+/// spotlight beams link over the stage sign behind them: a retail table of
+/// the hall links the beam quads nearer than the sign's letters and draws
+/// them over it, where per-pixel depth cut them at the sign. The other
 /// minigame venues keep their own rules.
 ///
 /// REF: FUN_80043390, FUN_80048A08, FUN_8001ADA4
 pub fn prim_link_order(mode: SceneMode) -> bool {
     matches!(
         mode,
-        SceneMode::Field | SceneMode::WorldMap | SceneMode::Battle
+        SceneMode::Field | SceneMode::WorldMap | SceneMode::Battle | SceneMode::Dance
     )
 }
 
 /// Whether this frame draws each ordering-table entry in link order
 /// (`Renderer::set_link_entries`, the play page's `setLinkEntries`): in
-/// battle. Of two packets on one entry the later-linked draws first
-/// (`AddPrim` prepends), opaque or not.
+/// battle and on the overworld. Of two packets on one entry the
+/// later-linked draws first (`AddPrim` prepends), opaque or not.
+///
+/// The overworld's leaves (PROT 0901, `0x801F7644..0x801F8690`) link as the
+/// field's do: `AVSZ3` / `AVSZ4`, then `mfc2 OTZ` / `andi 0xFFFC` / `addu`
+/// onto the table base (`0x801F7704..0x801F77FC`), so two of a tree's leaf
+/// quads whose means differ by less than an entry share one, and the one
+/// linked first paints over the other. Retail's order across the frame is
+/// [`OverworldLinkClass`]'s.
 pub fn prim_link_entries(mode: SceneMode) -> bool {
-    mode == SceneMode::Battle
+    matches!(mode, SceneMode::Battle | SceneMode::WorldMap)
+}
+
+/// The ordering-table shift byte `0x1F8003A4` on the overworld: `3` in the
+/// catalogued overworld states (`keikoku_chest_preload`), as on the field.
+pub const OVERWORLD_OT_SHIFT: u32 = 3;
+
+/// The `(sz_per_w, ot_shift)` an entry-linked frame keys its primitives on
+/// (`Renderer::set_link_scale`, the page's `u_prim_near.yz`), or `None` when
+/// the frame keeps the near reject's own ([`prim_near_cut`]) or does not link
+/// by entry. The overworld links by entry without that reject's parameters:
+/// its clip `w` is its `SZ` under the walk camera and a sixth of it under a
+/// scripted shot ([`gte_saturation`]'s rule, read off `curve_scale`), and
+/// its table shift is [`OVERWORLD_OT_SHIFT`]. Only under the overworld's own
+/// cameras (`curve_scale > 0`).
+pub fn prim_link_scale(
+    mode: SceneMode,
+    retail_camera: bool,
+    curve_scale: f32,
+) -> Option<(f32, u32)> {
+    if !retail_camera || mode != SceneMode::WorldMap || curve_scale <= 0.0 {
+        return None;
+    }
+    let sz_per_w = if curve_scale == CUTSCENE_WORLD_SCALE {
+        CUTSCENE_WORLD_SCALE
+    } else {
+        1.0
+    };
+    Some((sz_per_w, OVERWORLD_OT_SHIFT))
+}
+
+/// The passes of an overworld frame in the order retail links them.
+/// `FUN_80016444` hands the actor lists to the draw walk `FUN_8001D140`
+/// first - `0x8007C34C` (the player node) at `0x800166A4`, the effect nodes
+/// `0x8007C350` at `0x800166C0`, then `0x8007C358` and `0x8007C354` (the
+/// placed landmarks and the scripted actors) at `0x8001670C` / `0x80016718`,
+/// and the floor list `0x8007C36C` at `0x80016738` - and only then the
+/// decoration sweep (`FUN_8001D058` at `0x80016784`, reaching `FUN_801F69D8`):
+/// the sky band, the decoration cells and, last, the ground emitter
+/// `FUN_801F89B8`. Of two primitives on one entry the earlier-linked paints
+/// over, so the lead stands over a landmark and a landmark over a tree.
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OverworldLinkClass {
+    /// The lead (list `0x8007C34C`).
+    Player = 0,
+    /// Effect nodes and anything else the actor walk draws ahead of the
+    /// placements (list `0x8007C350`).
+    Effect = 1,
+    /// Placed landmarks, their posed parts and the scripted actors (lists
+    /// `0x8007C358` / `0x8007C354`).
+    Actor = 2,
+    /// The decoration cells, in the sweep's order.
+    Decoration = 3,
+    /// The continent's cells, linked at the end of the sweep.
+    Ground = 4,
+}
+
+/// An overworld draw's place in the frame's link order
+/// (`Renderer::set_draw_link_rank`, the page's `linkClass`): its
+/// [`OverworldLinkClass`], and for a decoration its cell `(col, row)` in the
+/// sweep's order. `FUN_801F69D8`'s cell loop runs rows outer and columns
+/// inner, both ascending (`s3` / `s2` at `0x801F6E28..0x801F6E7C`, the cell
+/// word at `grid + row * 0x100 + col * 2`), so a decoration links after every
+/// cell of a lower row and every lower column of its own.
+pub fn overworld_link_rank(class: OverworldLinkClass, cell: (u8, u8)) -> u32 {
+    let (col, row) = cell;
+    match class {
+        OverworldLinkClass::Decoration => {
+            ((class as u32) << 16) | (u32::from(row) << 8) | u32::from(col)
+        }
+        _ => (class as u32) << 16,
+    }
 }
 
 /// The classes of a battle frame's draws in the order retail links them,
@@ -423,9 +507,10 @@ pub const BATTLE_GTE_H: f32 = 256.0;
 /// field camera folds a 6x world scale into its rotation, so a field `SZ` is
 /// six times the port's `w` ([`gte_saturation`]).
 ///
-/// The kingdom overworld composes a world scale onto its camera and
-/// draws through the overlay's own replacement handlers, so it stays off, as
-/// do the minigame venues; `retail_camera = false` (the debug orbit) frames
+/// The kingdom overworld's replacement handlers (PROT 0901) run the same
+/// test (`sub s0,s2,t4` / `bltz` at `0x801F77F0`, `t4` the dispatcher's load
+/// of `0x1F80037E`), but the port leaves it off there and keys only the entry
+/// on [`prim_link_scale`]; the minigame venues keep it off too; `retail_camera = false` (the debug orbit) frames
 /// from a vantage retail never had and draws everything.
 ///
 /// Shared so the two hosts cannot arm it on different frames.
@@ -609,14 +694,44 @@ mod tests {
     }
 
     /// Every mode whose meshes go through the per-prim leaves links them in
-    /// the one ordering table, a battle included; the minigame venues and
-    /// the boot screens keep per-pixel depth.
+    /// the one ordering table, a battle and the dance hall included; the
+    /// other minigame venues and the boot screens keep per-pixel depth.
     #[test]
     fn battle_draws_link_per_primitive_as_the_field_does() {
         assert!(prim_link_order(SceneMode::Field));
         assert!(prim_link_order(SceneMode::WorldMap));
         assert!(prim_link_order(SceneMode::Battle));
-        assert!(!prim_link_order(SceneMode::Dance));
+        assert!(prim_link_order(SceneMode::Dance));
+        assert!(!prim_link_order(SceneMode::SlotMachine));
+        assert!(!prim_link_order(SceneMode::BakaFighter));
+        assert!(!prim_link_order(SceneMode::Title));
+    }
+
+    /// The overworld links by entry on its own cameras, on its walk
+    /// camera's `SZ` or a scripted shot's sixth, at shift 3.
+    #[test]
+    fn the_overworld_links_by_entry_in_the_sweep_order() {
+        assert!(prim_link_entries(SceneMode::WorldMap));
+        assert!(prim_link_entries(SceneMode::Battle));
+        assert!(!prim_link_entries(SceneMode::Field));
+        assert_eq!(
+            prim_link_scale(SceneMode::WorldMap, true, 1.0),
+            Some((1.0, 3))
+        );
+        assert_eq!(
+            prim_link_scale(SceneMode::WorldMap, true, CUTSCENE_WORLD_SCALE),
+            Some((CUTSCENE_WORLD_SCALE, 3))
+        );
+        assert_eq!(prim_link_scale(SceneMode::WorldMap, true, 0.0), None);
+        assert_eq!(prim_link_scale(SceneMode::WorldMap, false, 1.0), None);
+        assert_eq!(prim_link_scale(SceneMode::Field, true, 1.0), None);
+        use OverworldLinkClass as C;
+        let deco = |col, row| overworld_link_rank(C::Decoration, (col, row));
+        assert!(overworld_link_rank(C::Player, (0, 0)) < overworld_link_rank(C::Actor, (0, 0)));
+        assert!(overworld_link_rank(C::Actor, (127, 127)) < deco(0, 0));
+        assert!(deco(127, 4) < deco(0, 5));
+        assert!(deco(3, 5) < deco(4, 5));
+        assert!(deco(127, 127) < overworld_link_rank(C::Ground, (0, 0)));
     }
 
     /// The overworld's clip `w` is its `SZ`, as in battle; the field's is a

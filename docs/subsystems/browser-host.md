@@ -279,6 +279,17 @@ choice is stored under `legaia.touch-pad`. Hiding it releases whatever it held. 
 one of its buttons is pressed, prompts name the pad's buttons instead of keys
 (`pad_note_touch`), until a key or a controller is pressed.
 
+The Controls card carries the native touch rows a page can honour: *On-screen
+opacity* (20 to 100%), *On-screen size* (60 to 150%) and *Vibrate on touch*
+(`navigator.vibrate`, a 12 ms tick under each press; the box is disabled where the
+browser has no motor API), stored under `legaia.touch-look` and handed to the pad's
+`setLook`. Size scales the D-pad from its bottom left and the face buttons from
+their bottom right, and the shoulders stacked above them move up with them. A
+size over 100% grows only as far as every button stays clear of the ones it was
+clear of at 100% and inside the pad, re-fitted on a resize: a phone held upright,
+whose band has no spare width, keeps 100%; a phone on its side reaches about
+125%.
+
 On a phone held
 upright (portrait, at most 620px wide) and out of fullscreen the pad sits in a
 band under the picture instead, START and SELECT between the shoulders: over a
@@ -503,6 +514,7 @@ pins that in both modes.
 | The kernel over a whole atlas for a new ink (`AtlasBlitter._tintThroughPalette`) | Always: the kernel sees the atlas's distinct texels, and the answer goes to the texels with coverage | `tint_texel` reads one texel and the colour, and a transparent texel stays transparent under every tint. The index is built with the blitter, during scene entry. The menu chrome takes dozens of tints over a few rects (its window bands), so a tinted copy fills only the rects asked for, on a canvas of the same size at the same coordinates. |
 | Reading the overlay back for a text wash (`_applyTextWash`, `_washHeld`) | Past the quads this paint made, on every frame of a fade but its first, and on any frame whose over-text primitives the GL pass draws over the composited canvas (`_screenOver`), which is every frame the pass works | Outside the quads the canvas is empty, and the wash leaves alpha 0 alone. A fade is the same quads under another wash, so the unwashed pixels of its first frame stand for the rest; a readback waits on the GPU. A shop's black backdrop reads the whole canvas. A frame with no wash paints. |
 | A write-mask or viewport read off the context (`shadowGlWriteState`) | Always: the renderer answers `COLOR_WRITEMASK`, `DEPTH_WRITEMASK` and `VIEWPORT` from a copy its setters keep | Chromium answers those reads by a synchronous round trip to the GPU process, which waits out every queued command. The PSX target's frame flips read the masks on every blit, and that wait was most of a PSX frame's main thread. |
+| A scalar or 4x4 uniform write (`elideSameUniforms`) | The uniform already holds the value: the renderer keeps a copy per program and uniform name | A uniform is program state and keeps its value across draws and program switches until written or relinked. Writes the copy cannot follow are sent: a location looked up before the copy was installed, a program not in use, a vector or array setter (which also drops the program's copy), a relink, a restored context. |
 | A HUD readout's DOM write (`setText` in `play.html`) | The string is the one shown | Assigning `textContent` replaces the text node even when equal, and that sends the page through style, layout and paint. |
 
 The pose and morph decisions wait for `renderer.settleHook`, a one-shot that
@@ -754,7 +766,7 @@ fishing arm), exactly as natively. `LegaiaRuntime::play_fishing_start` is the
 export-level launcher kept for drivers; it lifts the fishing overlay (PROT 0972)
 through the static-overlay map and hands it to
 `SceneHost::enter_fishing_from_overlay` - the door warp's own entry, which the
-native window's `L` launcher calls too. That decodes the species, spawn and
+native window's `Ctrl+L` launcher calls too. That decodes the species, spawn and
 cadence tables, runs the rod and lure ownership scans, and installs a
 `legaia_engine_fishing::fishing::PondSession` seeded from the persistent fishing
 words on `World::minigames` - the same mode-suspend contract the native window

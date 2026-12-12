@@ -143,8 +143,9 @@ pub trait CameraWorld {
     }
     /// Whether a scripted arc drives the follow camera.
     fn script_arc_follow_camera(&self) -> bool;
-    /// Whether the per-frame camera-zone re-query flag is raised.
-    fn camera_zone_requery_per_frame(&self) -> bool;
+    /// The tile this frame's player tick re-queried the camera zone at
+    /// (`CameraRig::zone_requery_tile`), `None` when it did not.
+    fn camera_zone_requery_tile(&self) -> Option<(i32, i32)>;
     /// Whether the player's movement is locked.
     fn field_player_movement_locked(&self) -> bool;
     /// Whether the player's movement was locked when this frame's walk gate
@@ -152,6 +153,11 @@ pub trait CameraWorld {
     /// `0x801D1694..0x801D16C0`). The default is the live lock.
     fn field_player_locked_at_walk_gate(&self) -> bool {
         self.field_player_movement_locked()
+    }
+    /// The player's position as this frame's player tick left it, ahead of
+    /// the record slices; `None` on a vsync no player tick ran.
+    fn player_pos_at_player_tick(&self) -> Option<[i32; 3]> {
+        None
     }
     /// Whether scratchpad `0x1F800394 & 0x10000` (the let-through of a
     /// locked player's ease) was up when the player's field tick read it

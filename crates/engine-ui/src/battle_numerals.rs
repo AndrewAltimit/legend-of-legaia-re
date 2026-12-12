@@ -308,6 +308,53 @@ fn popup_square_at(
     Some(((cx - hp, cy - hp, cx + hp, cy + hp), sz))
 }
 
+/// [`popup_square`] the way the console computes it, for PSX mode:
+/// `FUN_800195A8` takes the anchor through the camera matrix the frame left
+/// loaded (`FUN_8003D344`, one `MVMVA` with `sf = 1` whose `MAC` words it
+/// reads back as halfwords, `0x800195C8..0x800195D8`), lays the square's four
+/// corners off that view-space point by `half` on `X` and `Y` at its `Z`
+/// (`0x800195DC..0x8001961C`), loads the identity rotation with a zero
+/// translation (`FUN_8003D178`) and projects the corners one by one
+/// (`RotTransPers4`, `jal 0x8005BAC8`): each corner floors through the GTE's
+/// own divide - the projection [`legaia_render_kernels::billboard::project_billboard`]
+/// ports. The float form centres the square on the anchor's exact
+/// projection and rounds its half-extent, so a run stood up to a pixel wider
+/// or across from the console's.
+///
+/// `view` is the frame's battle matrix
+/// ([`legaia_render_kernels::gte::FieldGteView::from_battle_pose`]). Returns
+/// the rect `(left, top, right, bottom)` and the square's view-space `Z`;
+/// `None` at or behind the eye.
+pub fn popup_square_gte(
+    view: &legaia_render_kernels::gte::FieldGteView,
+    anchor: [i32; 3],
+    half: i32,
+) -> Option<((i32, i32, i32, i32), i32)> {
+    use legaia_render_kernels::gte::GteVec3;
+    let half = half.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
+    let c = legaia_render_kernels::billboard::project_billboard(
+        &view.rot,
+        GteVec3::new(view.tr[0], view.tr[1], view.tr[2]),
+        GteVec3::new(anchor[0], anchor[1], anchor[2]),
+        half,
+        half,
+        0,
+        i32::from(view.h),
+        view.ofx,
+        view.ofy,
+        vr::BATTLE_OT_SHIFT,
+    );
+    if c.behind {
+        return None;
+    }
+    let (left, top) = c.xy[0];
+    let (right, bottom) = c.xy[3];
+    Some((
+        (left.into(), top.into(), right.into(), bottom.into()),
+        i32::from(c.view_z),
+    ))
+}
+
 /// One landed hit's numeral, `age` frames after its push, as retail's
 /// renderer `FUN_801DF6B8` lays it out over the struck actor's display trio
 /// (`World::battle_display_trio`) - empty once the ring entry has expired
@@ -319,7 +366,7 @@ pub fn popup_value_cells(
     amount: u16,
     age: u16,
 ) -> Vec<vr::ValueCell> {
-    popup_value_cells_at_step(vp, world_scale, trio, amount, age, 1)
+    popup_value_cells_at_step(vp, world_scale, trio, amount, age, 1, None)
 }
 
 /// [`popup_value_cells`] on a battle frame of `step` vsyncs: the square's
@@ -332,12 +379,17 @@ pub fn popup_value_cells_at_step(
     amount: u16,
     age: u16,
     step: u8,
+    gte: Option<&legaia_render_kernels::gte::FieldGteView>,
 ) -> Vec<vr::ValueCell> {
     if !vr::popup_live(age) {
         return Vec::new();
     }
     let (anchor, half) = vr::popup_anchor_at_step(trio.map(|v| v as i32), age, step);
-    let Some((rect, sz)) = popup_square(vp, world_scale, anchor, half) else {
+    let square = match gte {
+        Some(view) => popup_square_gte(view, anchor, half),
+        None => popup_square(vp, world_scale, anchor, half),
+    };
+    let Some((rect, sz)) = square else {
         return Vec::new();
     };
     let rect = vr::popup_near_square(rect, vr::popup_ot_depth(sz));
@@ -361,7 +413,7 @@ pub fn popup_value_cells_carried(
     carry: f32,
 ) -> Vec<vr::ValueCell> {
     if carry <= 0.0 {
-        return popup_value_cells_at_step(vp, world_scale, trio, amount, age, step);
+        return popup_value_cells_at_step(vp, world_scale, trio, amount, age, step, None);
     }
     if !vr::popup_live(age) {
         return Vec::new();
@@ -394,6 +446,11 @@ pub fn popup_value_cells_carried(
 /// the clamp in the frame's first vsyncs and holds the rest, so the numeral
 /// moves on a straight line from where the frame began to the row, as the
 /// renderer's two layouts at the frame's ends place it.
+///
+/// `gte` is the frame's battle matrix where the host draws the console's
+/// integer projection (PSX mode): a numeral with nothing carried then
+/// projects through [`popup_square_gte`]. A carried numeral is the smooth
+/// camera's enhancement and keeps the float square.
 #[allow(clippy::too_many_arguments)]
 pub fn popup_value_cells_drawn(
     vp: &[f32; 16],
@@ -404,13 +461,17 @@ pub fn popup_value_cells_drawn(
     step: u8,
     rise_step: u8,
     lag: f32,
+    gte: Option<&legaia_render_kernels::gte::FieldGteView>,
 ) -> Vec<vr::ValueCell> {
     let carry = lag * f32::from(rise_step);
+    if carry <= 0.0 {
+        return popup_value_cells_at_step(vp, world_scale, trio, amount, age, step, gte);
+    }
     let carried = popup_value_cells_carried(vp, world_scale, trio, amount, age, step, carry);
-    if carry <= 0.0 || lag >= 1.0 {
+    if lag >= 1.0 {
         return carried;
     }
-    let live = popup_value_cells_at_step(vp, world_scale, trio, amount, age, step);
+    let live = popup_value_cells_at_step(vp, world_scale, trio, amount, age, step, None);
     if live.is_empty() || !live.iter().all(|c| c.y <= vr::RESTING_TOP_Y) {
         return carried;
     }
@@ -441,6 +502,28 @@ pub fn popup_value_cells_drawn(
 
 #[cfg(test)]
 mod tests {
+    /// The console's square floors each corner through the GTE divide off a
+    /// whole view-space centre: an anchor a unit right of the axis at depth
+    /// `1024` under `H = 256` puts its corners at `156.25` / `164.25`, and
+    /// both floor, where the float square centres on `160.25` and rounds.
+    #[test]
+    fn the_gte_square_floors_each_corner() {
+        use legaia_render_kernels::gte::{FieldGteView, GteMat3};
+        let view = FieldGteView {
+            rot: GteMat3 {
+                m: [[0x1000, 0, 0], [0, 0x1000, 0], [0, 0, 0x1000]],
+            },
+            tr: [0, 0, 0],
+            h: 256,
+            ofx: 160,
+            ofy: 114,
+        };
+        let (rect, sz) = super::popup_square_gte(&view, [1, 0, 1024], 16).unwrap();
+        assert_eq!(rect, (156, 110, 164, 118));
+        assert_eq!(sz, 1024);
+        assert!(super::popup_square_gte(&view, [0, 0, -4], 16).is_none());
+    }
+
     use super::*;
 
     /// An identity-like camera: the square's projected half-extent follows
@@ -508,12 +591,13 @@ mod tests {
         const SCALE: f32 = 4.0;
         let vp = battle_vp(&pose, SCALE, 4.0 / 3.0);
         let trio = [144.0, -112.0, -1173.0];
-        let top = |age: u16| popup_value_cells_at_step(&vp, SCALE, trio, 16, age, 3)[0].y;
+        let top = |age: u16| popup_value_cells_at_step(&vp, SCALE, trio, 16, age, 3, None)[0].y;
         // The first age whose run sits on the row, three behind it not.
         let age = (3..40)
             .find(|&a| top(a) == vr::RESTING_TOP_Y && top(a - 3) > vr::RESTING_TOP_Y)
             .expect("the run reaches the row");
-        let drawn = |lag: f32| popup_value_cells_drawn(&vp, SCALE, trio, 16, age, 3, 3, lag)[0].y;
+        let drawn =
+            |lag: f32| popup_value_cells_drawn(&vp, SCALE, trio, 16, age, 3, 3, lag, None)[0].y;
         let from = popup_value_cells_carried(&vp, SCALE, trio, 16, age, 3, 3.0)[0].y;
         assert_eq!(drawn(1.0), from);
         assert_eq!(drawn(0.0), vr::RESTING_TOP_Y);
@@ -522,7 +606,7 @@ mod tests {
         // Under the row the carried layout stands.
         let under = age - 3;
         assert_eq!(
-            popup_value_cells_drawn(&vp, SCALE, trio, 16, under, 3, 3, 0.5),
+            popup_value_cells_drawn(&vp, SCALE, trio, 16, under, 3, 3, 0.5, None),
             popup_value_cells_carried(&vp, SCALE, trio, 16, under, 3, 1.5)
         );
     }

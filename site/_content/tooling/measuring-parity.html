@@ -13,7 +13,7 @@
     <tbody>
       <tr><td>One routine</td><td><a href="retail-kernel-differential.html">Retail kernel differential</a></td><td>The routine's own bytes, run off the disc in an R3000 interpreter</td><td>Every byte the routine wrote, against the Rust kernel</td></tr>
       <tr><td>One instant</td><td><a href="retail-compare.html">Retail comparison corpus</a></td><td>A library save state's RAM and VRAM, read offline</td><td>Channels in <code>0..1</code>: scene, camera, party, flags, battle, the frame</td></tr>
-      <tr><td>A stretch of time</td><td><a href="cast-sequence-oracle.html">Cast-sequence oracle</a>, <a href="walk-film.html">walk film</a>, <a href="gate-replay.html">gate replay</a></td><td>An emulator recording from a state, one row a vsync</td><td>Frame by frame, paired on the game's own clock; a film's sound cues are <a href="cast-sequence-oracle.html#cue-ratchet">ratcheted</a></td></tr>
+      <tr><td>A stretch of time</td><td><a href="cast-sequence-oracle.html">Cast-sequence oracle</a>, <a href="walk-film.html">walk film</a>, <a href="gate-replay.html">gate replay</a></td><td>An emulator recording from a state, one row a vsync</td><td>Frame by frame, paired on the game's own clock; a film's discrete channels are <a href="verification-ladder.html#rung-5-ratcheted">ratcheted</a></td></tr>
       <tr><td>Sound</td><td><a href="../subsystems/audio-internals.html">Audio oracles</a>, real PCM</td><td>libsnd and SPU state from RAM; the emulator's own audio output</td><td>Voice registers, keyed notes, waveform correlation and level</td></tr>
     </tbody>
   </table>
@@ -158,9 +158,9 @@
     <li>in any state: scene, mode, position, camera, facing, placements, BGM track word, visible-tile window, party, story flags, bag;</li>
     <li>in a battle, also: the enemies, HP and the action phase.</li>
   </ul>
-  <p>The <strong>image</strong> channel compares the picture. It renders the frame the way the GPU does - <code>--retail --psx-render</code> on the native <code>320 x 240</code> target - and scores the fraction of <code>8 x 8</code> blocks within tolerance of the displayed VRAM crop.</p>
+  <p>The <strong>image</strong> channel compares the picture. It renders the frame the way the GPU does - <code>--retail --psx-render</code> on the native <code>320 x 240</code> target - and compares it with the displayed VRAM crop under the raster rules of the emulator that made the state (the console's, or PCSX-Redux's software GPU). It carries two scores: <code>exact</code>, the share of pixels identical to retail's, and <code>image</code>, the share of <code>8 x 8</code> blocks whose mean colour is within a tolerance of retail's. Only a frame at <code>exact</code> 1.000 is a match; <code>image</code> is an alarm for a frame that is visibly wrong (<a href="retail-compare.html#image">the image channel</a>).</p>
   <h3 id="instant-ratchet">How the scores are held</h3>
-  <p>Scores are ratcheted: a committed baseline holds each state's channels, and a run fails when any channel falls below it. A rise is folded in by a reviewed bless; a deliberate fall needs a ledger entry (<code>check-baseline-loosening.py</code>).</p>
+  <p>Scores are ratcheted: a committed baseline holds each state's channels and each frame's <code>exact</code>, and a run fails when any channel falls below it, when a frame's <code>exact</code> falls by more than a small cross-GPU margin, or when a frame that was identical loses a pixel. Every pixel a frame still misses owes a cause in <a href="pixel-reasons.html">the register of pixel reasons</a>. A rise is folded in by a reviewed bless; a deliberate fall needs a ledger entry (<code>check-baseline-loosening.py</code>).</p>
   <div class="callout callout-trap">
     <div class="callout-title">A harness seat is not a game fix</div>
     <p>The seed has to stand the engine where retail stood, and some of what retail stood on is history a save state does not record: how far an idle animation had run, which arm of a region selector last fired, how long a monster walked before its strike.</p>
@@ -168,7 +168,7 @@
   </div>
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
-    <p>A cast. A summon runs for hundreds of vsyncs, and the one a state holds is often the white flash, under which the metric sees nothing. A high image score on a mid-cast state says that frame matches and nothing about the order, timing or length of the cast around it.</p>
+    <p>A cast. A summon runs for hundreds of vsyncs, and the one a state holds is often the white flash, under which the metric sees nothing. A high image score on a mid-cast state says that frame is close and nothing about the order, timing or length of the cast around it.</p>
   </aside>
 </section>
 
@@ -184,15 +184,15 @@
   <p>Frames never pair on wall time. A cast's rows fold into runs of one key - the <a href="../subsystems/battle-action.html">action state</a>, or inside a cast module the module's own phase byte - and the two key lists align by longest common subsequence. An arm one side skips therefore shows as a one-sided row instead of shifting everything after it.</p>
   <p>Placing a retail screenshot on that clock takes care. A retail grab shows the frame built two passes earlier, counted in the ends of the game's own vsync waits. Two things make simpler counts wrong: a pass that overran its step holds its image up for as long as it ran, and a pass's state can stand in RAM a vsync ahead of its frame counter. So neither vsyncs nor counter bumps place a grab on their own. <a href="../subsystems/cast-pipeline.html">A cast, end to end</a> follows the same two clocks through the battle code.</p>
   <h3 id="time-reading">How to read a film's scores</h3>
-  <p>Two retail recordings of one cast are not byte-identical, so a residual smaller than two retail runs differ from each other is noise, not a finding. A film's image score is therefore reported before and after a change and never committed.</p>
-  <p>Its sound cues are the exception. A cue plays on the same clock or it does not, so <code>film-cues.py</code> holds the committed film sets' cue channel to a baseline, and a cue that stops playing fails there while the picture barely moves.</p>
+  <p>Two retail recordings of one cast are not byte-identical, so a residual smaller than two retail runs differ from each other is noise, not a finding. A film's block score is therefore reported before and after a change against a committed per-film table (<a href="cast-sequence-oracle.html#image-table">the image table</a>), not gated.</p>
+  <p>A film's discrete channels are the exception, since each is retail's or it is not. Under one pinned configuration a pixel is identical or it is not, so <code>film-strict.py</code> holds the Seru and enemy sets' identical pixels and frames (<a href="cast-sequence-oracle.html#strict-score">the strict film score</a>). A cue plays on the same clock or it does not, so <code>film-cues.py</code> holds the committed film sets' cue channel to a baseline, and a cue that stops playing fails there while the picture barely moves. A walk film's <code>rand()</code> words, and the battle-end, field sound and cutscene sets, are ratcheted the same way (<a href="verification-ladder.html#rung-5-ratcheted">the films rung</a>).</p>
   <p>A low film score is not always a wrong routine. An arm whose look is its random draws plays another pattern when the engine reaches it after another number of <code>rand()</code> calls. The film logs retail's seed word every vsync and can seat the engine's stream on it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>), which tells a wrong routine from a different deal.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">What a film cannot see</p>
     <p>A difference smaller than retail's own spread: two retail recordings of one cast already differ, and a residual under that is noise. And anything outside what it recorded: a cast film is one cast from one state, and a walk film is one walk under one pad schedule.</p>
   </aside>
   <h3 id="time-gate-replay">Gate replay covers the stretch a film does not</h3>
-  <p><a href="gate-replay.html">Gate replay</a> plays one engine run's pad on retail beat by beat, resynchronised at each state gate (a scene change, a dialogue page, a battle command), and reports the gap, the positions and the random draws per beat. It is report-only, like the walk film.</p>
+  <p><a href="gate-replay.html">Gate replay</a> plays one engine run's pad on retail beat by beat, resynchronised at each state gate (a scene change, a dialogue page, a battle command), and reports the gap, the positions and the random draws per beat. It is report-only.</p>
 </section>
 
 <section class="doc-section" id="sound">

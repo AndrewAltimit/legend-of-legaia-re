@@ -65,8 +65,9 @@ save - *Saves folder*, *Quit*) with a help box under them that explains whatever
 focused, and the options on the right. The button with the keyboard or
 controller focus wears a blue ring, the focus ring Legaia Explorer draws, so it
 never reads as the gold of the primary button or of the *Update* button. The header's right side carries the
-version and, under it, the keys that work the screen (*Arrows, Enter, Tab,
-Esc*), on a line no help text can push out. Once a disc validates, the screen is
+version (with *up to date* after it once the update check finds nothing
+newer; an offline check says nothing) and, under it, the keys that work the
+screen (*Arrows, Enter, Tab, Esc*), on a line no help text can push out. Once a disc validates, the screen is
 lettered in the game's own dialog font, read from that disc. It is drawn in
 whole steps (2x in its 960x720 window); a window a little short of a step, as
 a 960x720 window on a 768-pixel-tall screen comes back once the title bar and
@@ -177,6 +178,12 @@ leaves out the streamed movie and voice sectors), a compressed `.chd`, an
 EBOOT `.pbp`, an ECM image, an archive, a patch file, or a `.cue` whose `.bin`
 was renamed - in which case the one `.bin` beside it is named.
 
+A remembered disc that is no longer where it was is looked for before the
+launcher asks: under its own file name in the folders the first run searches
+and their direct subfolders, then as the first run looks. A dump moved from
+Downloads into Documents reads *Found your disc in another folder*, with
+*Play* on it.
+
 On a first run the launcher looks for a dump before asking for one: first the
 discs Legaia Explorer opened (its `settings.json`, whatever the files are
 called), then in its own
@@ -209,6 +216,11 @@ The game window also comes back at the size it was dragged to (`game_size` in
 the same file), or maximized when it closed that way; a size that no longer
 fits the monitor it reopens on is held to that monitor, and moving the
 launcher's *Window size* row (or `--window-scale`) asks for that size instead.
+A saved size that is exactly one of the step's own shapes counts as never
+dragged, so a new *Aspect* reshapes it. The same holds while the game runs:
+changing *Aspect* on the `F12` panel (or *Look and feel*, which pins 4:3)
+reshapes a window still at its step's shape at once; a dragged, maximized or
+fullscreen window keeps its size.
 
 A `launcher.toml` that does not parse (a hand edit gone wrong, a write cut off
 by a crash) is never overwritten with the defaults: the launcher renames it to
@@ -298,14 +310,14 @@ applies.
 | Start here | Look and feel (Enhanced, Original, Custom) | both | - | Enhanced |
 | Start here | Picture (Crisp, Smooth, Scanlines, CRT, LCD, Custom) | `legaia-options.toml` | - | Crisp |
 | Window | Fullscreen (borderless) | `legaia-options.toml` | `F11`, `Alt+Enter` | off |
-| Window | Window size (640x480 .. 1920x1440, steps of 320x240) | `legaia-options.toml` | - | 960x720 |
+| Window | Window size (480 .. 1440 lines in steps of 240, as wide as *Aspect*) | `legaia-options.toml` | - | 720 lines (1280x720 on a 16:9 screen) |
 | Window | Pixel-exact scaling: whole steps of 320x240 only | `legaia-options.toml` | - | off |
 | Window | Aspect: 4:3, 16:9, 16:10, 21:9, Match window (`--aspect`) | `legaia-options.toml` | - | Match window |
 | Window | Resolution: Window, Native 240p, 2x, 3x, 4x (`--render-scale`) | `legaia-options.toml` | - | Window |
 | Window | UI layout: Original, Wide, Wide Large (`--ui-layout`) | `legaia-options.toml` | - | Wide Large |
 | Window | Pillarbox cutscenes (`--pillarbox-cutscenes`) | `legaia-options.toml` | - | off |
 | Window | Menu colours (System, Light, Dark) | `legaia-options.toml` | - | System |
-| Graphics | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |
+| Graphics | PlayStation pixel look: the native 240-line picture (320x240 at 4:3, widened in widescreen), magnified (`--psx-render`) | `launcher.toml` | - | off |
 | Graphics | Texture filter: Nearest, Bilinear, xBR (`--texture-filter`) | `legaia-options.toml` | - | Nearest |
 | Graphics | Temporal AA: off, TAA or DLSS (`--temporal-aa`) | `legaia-options.toml` | `Insert` | off |
 | Graphics | Upscale quality: Native (read Native (DLAA) on a DLSS build), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
@@ -636,7 +648,9 @@ not (common for less-known pads in Firefox on Linux) still plays: its buttons
 are read in the driver's own order, guessed to match the standard one, and its
 d-pad is read off its hat; the notice line says the buttons are guessed, and
 *Key Config* with that pad fixes whichever are wrong, in a table of their own.
-The play page's *Controls* card names what is connected.
+The play page's *Controls* card names what is connected, and so does the last
+line of the launcher's *Controls* page (*No controller: plug one in at any
+time.* until one is).
 
 Once a controller was pressed last, the hints that name a key name its button
 instead - the window's start-up line (*A: confirm  B: back  Back+Menu:
@@ -652,16 +666,21 @@ controller as it takes the keyboard, its file pickers included.
 
 On a touch screen the browser play page draws an on-screen pad: a D-pad you can roll a thumb around (diagonals included), the four
 face buttons, L1 / L2 / R1 / R2 and Select / Start. It shows by default on a
-phone or tablet, and anywhere else once you touch the picture; the **Touch pad**
-button under the picture shows or hides it on any device, and the choice is
-remembered. Its presses reach the game as a
+phone or tablet, and anywhere else once you touch the picture. The **Controls**
+panel's *On-screen controls* row picks when, as the Android app's does: *Auto*
+(the default) puts it away when a controller button or a key is pressed and
+brings it back on the next touch, and *Always* and *Never* fix it. The
+**Touch pad** button under the picture shows or hides it for now under *Auto*,
+and switches between *Always* and *Never* otherwise; the choice is remembered. Its presses reach the game as a
 controller's do, so every screen that takes a pad takes it; a drag on the
 picture outside the buttons still turns the camera. On a phone held upright
 the pad sits under the picture rather than over it, so the HUD and the scene
 stay clear; a phone turned sideways has it beside the picture, and a tablet or
 fullscreen over it. The title and the screens it opens (the New Game rules, Continue, Options)
 keep it clear of the picture where the screen has room, so their tabs, help line
-and key hint stay readable.
+and key hint stay readable. The **Controls** panel sets how see-through and how
+big the pad is, and a short vibration under each press where the browser offers
+one; the choices are remembered.
 
 **Camera.** Left-mouse drag orbits the camera around your character
 (horizontal) and tilts it (vertical), the wheel zooms in and out, and a
@@ -853,10 +872,13 @@ game draws; `--screenshot-chrome` keeps them (for a documentation shot - they
 are timed by the wall clock, so such a capture is not frame-exact). A scripted
 capture's panel does not hold the game, whose frame it is counting ticks to.
 
-**Window size.** The windowed size is a multiple of the PlayStation's
-320x240 picture, `--window-scale 2..6` (3 = 960x720, the default), stored as
-`window_scale` with the fullscreen state in `legaia-options.toml`; the
-launcher's *Window size* row edits it. Both are window chrome: the frame is
+**Window size.** The windowed size is a whole number of the PlayStation's
+240 lines tall, `--window-scale 2..6` (3 = 720 lines, the default), and as
+wide as *Aspect* draws the picture: 960x720 at 4:3, 1280x720 at 16:9, and
+under the default *Match window* the shape of the screen it opens on (held
+between 4:3 and 21:9), so the widescreen default shows in a window too. It is
+stored as `window_scale` with the fullscreen state in `legaia-options.toml`;
+the launcher's *Window size* row edits it and names the size it opens at. Both are window chrome: the frame is
 drawn the same at any surface, and a `--screenshot` run ignores the stored
 pair so a capture never depends on what a player last chose. The picture
 keeps whole steps of 320x240 so text and sprites stay sharp; a window a
@@ -919,7 +941,8 @@ skips this screen.
 
 The view is widescreen by default: *Aspect* starts on *Match window*, so the
 picture fills the window's (or the browser window's) own shape, and a 4:3
-window shows the original 4:3 picture. `4:3` is the original picture; `16:9`,
+window shows the original 4:3 picture. The desktop window opens at the
+screen's shape for that reason (*Window size*). `4:3` is the original picture; `16:9`,
 `16:10` and `21:9` fix the shape (`--aspect`; `--no-widescreen` plays 4:3 for
 one session). The widening is horizontal-plus - the same
 height of the world, more of it at the sides - in the field, in battle, on

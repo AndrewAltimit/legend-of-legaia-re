@@ -126,6 +126,9 @@ pub(super) fn run_native(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
             }
         } else if f.curve > 0.0 {
             flags[2] += 2.0 * (1.0 + f32::from(o));
+            if let Some((base, _)) = f.link {
+                flags[2] += (2 * crate::LINK_WORD_STRIDE * (1 + base)) as f32;
+            }
         } else {
             flags[3] = -1.0 - f32::from(o);
             if let Some((base, _)) = f.link {
@@ -839,6 +842,68 @@ fn a_linked_prim_keys_inside_its_entry_on_both_hosts() {
             }
             assert!(depths[0] > last, "{k}: later-linked stands deeper");
             last = depths[0] + 2e-3;
+        }
+    }
+}
+
+/// The overworld links by entry too (`camera_frame::prim_link_entries`),
+/// its order word and link base above `flags.z`'s occlusion bit on the
+/// native host, on its own `SZ` scale and shift 3 with no near reject
+/// (`prim_near_reject::shader_params_linked`).
+#[test]
+fn an_overworld_prim_keys_inside_its_entry_on_both_hosts() {
+    use legaia_render_kernels::prim_near_reject as pnr;
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mn = Machine::new(&native, no_fetch());
+    let mut mp = Machine::new(&page, no_fetch());
+    let total = 2000;
+    let mvp = camera(0.0, 2400.0);
+    for (k, order) in [0u8, 1].into_iter().cycle().take(16).enumerate() {
+        let n = [3usize, 4][k % 2];
+        let z = 900.0 + 611.0 * k as f32;
+        let base = [
+            [0.0, 0.0, z],
+            [200.0, 0.0, z + 37.0],
+            [0.0, 150.0, z + 90.0],
+            [200.0, 150.0, z + 127.0],
+        ];
+        let w: Vec<f32> = base[..n].iter().map(|c| c[2] + 2400.0).collect();
+        let entry = pnr::ot_entry(&w, order & 1 != 0, 1.0, 3);
+        let mut last = f32::MIN;
+        for (linked, ordinal) in [(10u32, 0u32), (10, 1), (900, 0), (1990, 9)] {
+            let f = Frame {
+                mvp,
+                curve: 1.0,
+                snap: true,
+                prim_near: pnr::shader_params_linked(None, None, Some((1.0, 3))),
+                ground_drop: 0.0,
+                order: Some(order),
+                gte_sat: [0.0; 2],
+                link: Some((linked, total)),
+                stage_w: 0.0,
+            };
+            let mut corners = base.map(|c| [c[0], c[1], c[2], 1.0]);
+            corners[0][3] = pnr::prim_ref_count_lane(n as f32, ordinal);
+            let depths: Vec<f32> = base[..n]
+                .iter()
+                .flat_map(|&pos| {
+                    let v = Vertex {
+                        pos,
+                        colour: [0x80; 3],
+                        fa: [0.0; 4],
+                        fb: [0.0; 4],
+                        corners,
+                    };
+                    [run_native(&mut mn, &f, &v).3, run_page(&mut mp, &f, &v).3]
+                })
+                .collect();
+            for d in &depths {
+                assert!((d - depths[0]).abs() < 4e-3, "{k}: {depths:?}");
+                assert_eq!((d / 32.0).floor() as i32, entry, "{k}: {d}");
+            }
+            assert!(depths[0] > last, "{k}: later-linked stands deeper");
+            last = depths[0] + 4e-3;
         }
     }
 }

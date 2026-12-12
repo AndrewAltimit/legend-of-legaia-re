@@ -310,6 +310,12 @@ play-window run (`systemd-run --user --scope -p MemoryMax=24G`, `XMODIFIERS=@im=
 Without `--lane`, a tree with no built bundle reads as a `[skip]` for both the bundle and the
 browser parts.
 
+The native counts hold only between binaries of one file name. The same bytes copied to another
+name count a hundred or more allocations a frame more on the overworld, well past the room, and
+not the same number twice: the program's name reaches something outside the engine's code that
+allocates through the same counter. The gate always runs a private copy named `legaia-engine`; a hand comparison of
+two builds puts each in its own directory under that name.
+
 The bundle is read only off the shipped build: a `--fast` bundle is a `[skip]`, and a skip
 is not a pass. Browser allocations are not ratcheted, since they would need a second
 `bench-alloc` bundle built per gate, and native allocations cover the same kernels.

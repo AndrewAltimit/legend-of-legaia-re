@@ -438,6 +438,9 @@ pub struct SceneHost {
     /// The current scene's MAN payload, cached at scene load so a walk-on
     /// trigger hit can resolve its partition-2 record without a disc re-read.
     field_man_cache: Option<Arc<Vec<u8>>>,
+    /// The equipment the battle pre-stage's read plan was built on, per
+    /// roster id ([`Self::refresh_battle_prestage_plan`]).
+    prestage_plan_equipment: [[u8; 5]; 4],
     /// Player collision tile at the previous tick - the engine mirror of the
     /// retail last-tile globals `FUN_801D1EC4` compares to fire the walk-on
     /// tile trigger only on a tile **crossing**. `None` = stale (scene entry

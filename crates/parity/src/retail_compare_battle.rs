@@ -485,13 +485,13 @@ pub struct RetailBattle {
     /// The effect-script table parts as the RAM holds them, for a film that
     /// runs on from the state's instant (`LEGAIA_SEAT_ACTION_FX_PARTS_RAM`).
     pub action_fx_parts_ram: Vec<legaia_engine_effects::summon::CastPartSeed>,
-    /// Each party seat's tint blend `+0x0C` as the displayed frame drew it,
-    /// on a seat whose tint state machine sits in its decay arm with the
-    /// lanes home (`+0x21C == 0`, `+0x04` neutral): there the blend is
-    /// all that is left of a flash, draining `0x20` a vsync
-    /// (`ram_read::displayed_tint_blend`). `None`
-    /// for any other seat.
-    pub party_tint_blends: Vec<Option<(u16, Option<u32>)>>,
+    /// Each seat's tint blend `+0x0C` (pool slots `0..7`, party and
+    /// monsters alike) as the displayed frame drew it, on a seat whose tint
+    /// state machine sits in its decay arm (`+0x21C == 0`) with a blend
+    /// left: the lanes `+0x04` beside it while they still ease home, and
+    /// once home the blend alone, draining `0x20` a vsync
+    /// (`ram_read::displayed_tint_blend`). `None` for any other seat.
+    pub tint_blends: Vec<Option<(u16, Option<u32>)>>,
     /// Each seat (pool slots `0..7`) whose tint state machine sits in the
     /// bystander dim arm (`+0x21C == 1`): its blend `+0x0C` and the colour
     /// lanes `+0x04` as the displayed frame drew them

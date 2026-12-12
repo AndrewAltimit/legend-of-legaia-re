@@ -41,6 +41,17 @@ impl ApplicationHandler for PlayWindowApp {
             setup.fit_to_monitor = true;
             setup.position =
                 crate::window_placement::restore(crate::window_placement::Which::Game, evl);
+            // The *Window size* step at the shape the picture is drawn at:
+            // a widescreen window under a widescreen *Aspect* (*Match
+            // window*: the screen's own shape), 4:3 under 4:3.
+            let scale = self
+                .window_launch
+                .scale
+                .unwrap_or(self.options_state.window_scale);
+            let screen = crate::window_placement::screen_ratio(setup.position, evl);
+            let [w, h] =
+                crate::launcher::game_window_size(scale, self.options_state.view_aspect, screen);
+            setup.logical_size = (f64::from(w), f64::from(h));
             // The last dragged size, unless a launch flag or fullscreen says
             // otherwise.
             if self.window_launch.scale.is_none()
@@ -50,6 +61,18 @@ impl ApplicationHandler for PlayWindowApp {
                     setup.position,
                     evl,
                 )
+                // A saved size that is exactly one of the step's own shapes
+                // (any *Aspect*, or the 4:3 step every window opened at
+                // before the width followed *Aspect*) is a window nobody
+                // dragged: the shape *Aspect* asks for now replaces it.
+                && !legaia_engine_camera::widescreen::ViewAspect::ALL.iter().any(|&a| {
+                    [w, h]
+                        == crate::launcher::game_window_size(
+                            self.options_state.window_scale,
+                            a,
+                            screen,
+                        )
+                })
             {
                 setup.logical_size = (f64::from(w), f64::from(h));
             }
@@ -92,6 +115,7 @@ impl ApplicationHandler for PlayWindowApp {
             r.set_psx_mode(true);
             legaia_render_kernels::ui_tint::set_fill_rows(true);
             legaia_engine_camera::psx_camera::set_fixed_point(true);
+            legaia_engine_effects::object_effect::set_fan_triangles_apart(true);
             // Instrument: a retail-compare child scoring a PCSX-Redux capture
             // samples that emulator's texel rule, not the console's.
             if std::env::var("LEGAIA_PSX_CAPTURE_RASTER").as_deref() == Ok("pcsx-redux") {

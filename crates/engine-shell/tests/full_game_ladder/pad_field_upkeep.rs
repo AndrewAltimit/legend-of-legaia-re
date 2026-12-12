@@ -75,6 +75,9 @@ pub(super) fn lead_in_heal(session: &mut NativeSession) -> usize {
 /// changed. A menu that does not open, or a screen that does not commit,
 /// falls back to the direct write ([`shortcut`] `run_switch`).
 pub(super) fn pad_field_move_run(session: &mut NativeSession) -> bool {
+    /// Vsyncs [`pad_field_move_run`] waits for a held pad to come back
+    /// before it opens the menu.
+    const RELEASE_WAIT_TICKS: usize = 600;
     use legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession;
     use legaia_engine_menus::field_menu::{FieldMenuPhase, FieldMenuRow};
     use legaia_engine_menus::options::OptionsPhase;
@@ -82,6 +85,20 @@ pub(super) fn pad_field_move_run(session: &mut NativeSession) -> bool {
     const FIELD_MOVE_ROW: u8 = 3;
     let options_row = FieldMenuRow::Options.index();
     let committed = |s: &NativeSession| s.options_state.field_move == FieldMoveOpt::Run;
+    // A record that holds the pad refuses Start (`field_menu_open_allowed`),
+    // so a player who means to change an option waits for it to let go
+    // first. `jouind`'s door record P2[13] runs for a few dozen vsyncs after
+    // a switch spawns it, and a stall reported inside it used to give up on
+    // the menu at once.
+    for _ in 0..RELEASE_WAIT_TICKS {
+        if !walking(session) || released(session) || session.host.world.game_over {
+            break;
+        }
+        session.host_pad(0);
+        if session.tick().is_err() {
+            break;
+        }
+    }
     if walking(session) && released(session) {
         open_pause_menu(session);
     }

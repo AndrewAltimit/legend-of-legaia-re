@@ -667,7 +667,8 @@ impl PlayWindowApp {
         // (`set_draw_order` per draw) on the field, the world map and in
         // battle (`camera_frame::prim_link_order`): a battle body and the
         // effect parts around it sort by link, as retail's one ordering
-        // table does. The minigame venues keep their own rules.
+        // table does. The dance hall links too (the field path draws it); the other
+        // minigame venues keep their own rules.
         // A PSX field frame whose ground takes the dropped floor (a swung,
         // tilted or wheeled camera, `F3`) depth-tests its meshes per pixel
         // instead (`field_view_window::field_prim_link_order_under`).
@@ -680,7 +681,7 @@ impl PlayWindowApp {
                 self.psx_render,
             ) && std::env::var_os("LEGAIA_DIAG_NO_PRIM_ORDER").is_none(),
         );
-        // ... and a battle draws each entry in link order
+        // ... and a battle and the overworld draw each entry in link order
         // (`camera_frame::prim_link_entries`).
         r.set_link_entries(
             legaia_engine_field::camera_frame::prim_link_entries(draw_mode)
@@ -711,7 +712,9 @@ impl PlayWindowApp {
             SceneMode::Battle => true,
             _ => !self.field_debug_camera,
         } && std::env::var_os("LEGAIA_DIAG_NO_PRIM_NEAR").is_none();
-        r.set_prim_near_reject(
+        // The overworld runs no near reject here but links by entry, on its
+        // own `SZ` scale (`camera_frame::prim_link_scale`).
+        r.set_prim_near_reject_linked(
             legaia_engine_field::camera_frame::prim_near_cut(
                 self.session.frame_draw_mode(),
                 retail_camera,
@@ -720,6 +723,11 @@ impl PlayWindowApp {
                 self.session.frame_draw_mode(),
                 retail_camera,
                 self.session.camera.globals.0[9] as f32,
+            ),
+            legaia_engine_field::camera_frame::prim_link_scale(
+                self.session.frame_draw_mode(),
+                retail_camera,
+                self.overworld_curve_scale(cutscene_cam),
             ),
         );
         // The GTE's register limits (`camera_frame::gte_saturation`), read
@@ -1256,7 +1264,9 @@ const NPC_POSE_CACHE_CAP: usize = 4096;
 /// A posed field actor's vertices placed through the GTE's integer pipeline
 /// (`legaia_render_kernels::gte::ActorGtePlace`, the placement the play page
 /// takes too).
-pub(in crate::window) struct ExactActorPlace(legaia_render_kernels::gte::ActorGtePlace);
+pub(in crate::window) struct ExactActorPlace(
+    pub(in crate::window) legaia_render_kernels::gte::ActorGtePlace,
+);
 
 impl PlayWindowApp {
     /// The GTE placement this redraw's field bodies take: PSX mode, a field
@@ -1334,6 +1344,9 @@ impl ExactActorPlace {
 
 /// The buffers a redraw's GTE body placement reuses between frames: the
 /// pose a body shows, its objects' GTE state, and the NPC slots placed.
+/// One draw's place in the overworld's link order: `(draw index, rank)`.
+pub(crate) type LinkMark = (usize, u32);
+
 #[derive(Default)]
 pub(crate) struct ExactScratch {
     pub(super) pose: Vec<([i16; 3], [i16; 3])>,
@@ -1342,6 +1355,10 @@ pub(crate) struct ExactScratch {
     /// posed-override pass.
     pub(super) battle_gte: Vec<legaia_render_kernels::gte::ActorGteBone>,
     pub(super) placed: Vec<u8>,
+    /// The overworld's link-rank marks (`DrawLists::link_rank_marks`,
+    /// textured then colour), handed back after the frame stages them so
+    /// the next frame's marks reuse the buffers.
+    pub(super) link_marks: (Vec<LinkMark>, Vec<LinkMark>),
 }
 
 /// One GTE-placed NPC's recorded mesh halves (`npc_exact_place`), with the

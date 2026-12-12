@@ -149,7 +149,7 @@ impl HostHotkey {
     pub fn label(self) -> &'static str {
         match self {
             HostHotkey::DiagRows => "Diagnostics",
-            HostHotkey::AudioMute => "Sound",
+            HostHotkey::AudioMute => "Mute",
             HostHotkey::DebugCamera => "Debug camera",
             HostHotkey::OcclusionFade => "See-through walls",
             HostHotkey::CheatMaxAp => "Cheat: fill AP",
@@ -308,7 +308,7 @@ fn on_off(on: bool) -> String {
 /// itself.
 pub fn options_hotkey_state(opts: &OptionsState, hotkey: HostHotkey) -> Option<String> {
     Some(match hotkey {
-        HostHotkey::AudioMute => if opts.muted { "muted" } else { "on" }.to_string(),
+        HostHotkey::AudioMute => on_off(opts.muted),
         HostHotkey::EnhancedLighting => on_off(opts.enhanced_lighting),
         HostHotkey::TimeOfDay => opts.lighting_time_of_day.clone(),
         HostHotkey::VolumetricFog => on_off(opts.volumetric_fog),

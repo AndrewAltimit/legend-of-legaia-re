@@ -70,6 +70,12 @@ pub const TINT_BLEND_FULL: u32 = 0x1000;
 /// `+0x0C` value the party defeat-fade completion stamps.
 pub const TINT_BLEND_FADE_DONE: u32 = 0x800;
 
+/// A harness seat's blend for a bystander whose displayed frame was drawn
+/// before the dim's commit (`LEGAIA_SEAT_DIM_LANES`): no `+0x0C` the game
+/// stores reaches it (the flash stamp is `0x2000`), so it names the decay arm
+/// with the lanes home and no blend rather than a dim.
+pub const DIM_PREDATES_BLEND: u32 = 0xFFFF;
+
 /// Per-frame drain of `+0x0C` in arm 0 once neutral (`dt << 5`).
 pub const TINT_BLEND_DRAIN: u32 = 0x20;
 

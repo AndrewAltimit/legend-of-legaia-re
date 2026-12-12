@@ -239,6 +239,15 @@ pub struct ZoneFollow {
     /// Whether a script owned the camera on the previous tick - the
     /// hand-back edge snaps (see [`Camera::tick_globals`]).
     pub(super) prev_scripted: bool,
+    /// Whether a cutscene timeline held the camera on the previous tick, so
+    /// the follow tick can tell the frame a timeline spawned on.
+    pub(super) prev_timeline: bool,
+    /// The player as the player tick left him, for a pass on the frame a
+    /// timeline spawned on (the records' slices run behind that pass).
+    pub(super) spawn_pass_player: Option<[i32; 3]>,
+    /// Whether a script's snap arm (`[4C 39]` / `[4C 3E]`) wrote the globals
+    /// in this frame's event routing, after the frame's player tick.
+    pub(super) script_snapped: bool,
     /// Camera-zone arms the field VM ran, moved off the world by
     /// [`Camera::route_camera_events`] and applied by the next
     /// [`Camera::zone_follow_tick`]. See
@@ -274,6 +283,9 @@ pub struct ZoneFollow {
     /// Vsyncs banked toward the next ease step: retail eases once a game
     /// pass (`FUN_801DB510`), the world ticks once a vsync.
     pub(super) ease_credit: i32,
+    /// The world's credited-frame count the last follow pass ran on: a pass
+    /// runs once per game frame, on the vsync the frame opens.
+    pub(super) pass_credited: u64,
     /// The player moved on a vsync since the last ease step, so the next pass
     /// eases though the pass's own vsync stood still.
     pub(super) ease_moved: bool,
@@ -335,6 +347,9 @@ impl Default for ZoneFollow {
             reload_pending: true,
             ramp_seen: crate::register_ramp::CameraRegisterFile::DEFAULTS,
             prev_scripted: false,
+            prev_timeline: false,
+            spawn_pass_player: None,
+            script_snapped: false,
             pending: Vec::new(),
             view_window: {
                 let (a, b, c, d) = legaia_engine_system::mode_entry_init::FIELD_DEFAULT_VIEW_WINDOW;
@@ -344,6 +359,7 @@ impl Default for ZoneFollow {
             shake_seed: 1,
             focus_held: None,
             ease_credit: 0,
+            pass_credited: 0,
             ease_moved: false,
             pass_player: None,
             follow_enabled: true,

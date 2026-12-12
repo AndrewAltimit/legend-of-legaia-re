@@ -1934,10 +1934,13 @@ pub(super) const STAGER_BUNDLE_PTR: u32 = 0x8007_B8D0;
 /// Every live draw-kind-4 part on a retail state's actor lists, in list
 /// order: a part ticked by `FUN_80021DF4` with `+0x56 == 4`, not halted
 /// (`+0x10 & 0x8`) ([`legaia_engine_core::world::ambient::SpriteArmSeed`]
-/// names the fields). The sprite-arm sheets (`+0x9E & 0x4000`) are seated
-/// whole; the other kind-4 parts (the default arm's rings and walls) by
-/// placement, their growing channels and their level, the last two taken
-/// back `lag` vsyncs to the displayed frame
+/// names the fields). Every part's level `+0x78` is taken back `lag` vsyncs
+/// to the displayed frame ([`displayed_part_level`]): the part tick's motion
+/// block moves it on the sprite-arm sheets (`+0x9E & 0x4000`) as on the rest,
+/// and `garmel_zeto_appears_rising`'s cave mist fades in at `-26` a vsync,
+/// colour `4` in the RAM over a frame that draws `0`. The sheets keep their
+/// RAM scale; the other kind-4 parts (the default arm's rings and walls) are
+/// seated by placement, their growing channels taken back
 /// (`World::install_sprite_arm_snapshot`), and their render scale `+0x72`
 /// with them, on its rate `+0x92`: `juui1_vortex_exit_flash`'s two flash
 /// discs grow `11` a vsync (`594` in the RAM, `528` on the frame six vsyncs
@@ -1976,11 +1979,7 @@ pub fn retail_sprite_arms(
                     displayed_part_scale(ram, n, lag)
                 },
                 colour: game_anchors::u32_at(ram, n + 0x74),
-                level: if sheet {
-                    game_anchors::u16_at(ram, n + 0x78)
-                } else {
-                    displayed_part_level(ram, n, lag)
-                },
+                level: displayed_part_level(ram, n, lag),
                 pose: displayed_pose_entries(ram, n, lag),
                 shape: (!sheet).then(|| {
                     [0xB4u16, 0xB6, 0xB8, 0xBA, 0xC8].map(|o| {
@@ -2110,11 +2109,14 @@ fn spawned_inside_lag(ram: &[u8], node: u32, record: u32, lag: u16) -> bool {
 /// `0x80022B18..0x80022B7C`, `delta` the frame step times `8`), so `lag`
 /// vsyncs take back `(+0x90 >> 3) * lag`. A level at either clamp
 /// (`0` / `0x1000`, `0x80022BC0..0x80022C1C`) with its rate pushing into it
-/// may have stood there through the lag and stays.
+/// may have stood there through the lag and stays, and so does the level of
+/// a part in render mode `3` / `5`, whose tick skips the motion block
+/// (`0x800228A0..0x800228B0`).
 fn displayed_part_level(ram: &[u8], node: u32, lag: u16) -> u16 {
     let now = i32::from(game_anchors::u16_at(ram, node + 0x78));
     let rate = i32::from(game_anchors::i16_at(ram, node + 0x90));
-    if (now >= 0x1000 && rate > 0) || (now == 0 && rate < 0) {
+    let mode = game_anchors::i16_at(ram, node + 0x5A);
+    if mode == 3 || mode == 5 || (now >= 0x1000 && rate > 0) || (now == 0 && rate < 0) {
         return now as u16;
     }
     (now - (rate >> 3) * i32::from(lag)).clamp(0, 0x1000) as u16

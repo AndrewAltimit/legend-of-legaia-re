@@ -637,3 +637,19 @@ The summon's duck does not move the keying. `seq-differential --duck START:FROM:
 vsync the level moves, as `FUN_8002657C` does, against the port's `Sequencer::set_master_vol`:
 over track `2013` with ramps down to `0`, `60` and `90` every note keys on the same vsync on both
 sides.
+
+### Where in its vsync does the score's calc run?
+
+*Status:* resolved (the place; not which vsyncs) - grade `disassembly` (the chain) + `capture` (PCSX-Redux cycle stamps, mednafen recordings)
+
+At one of two places. `SsSeqCalc` is chained onto interrupt `0` behind libetc's vsync handler
+(`FUN_80062D98`: `FUN_80060550`, then the word `0x8007A910`), and libetc's dispatcher
+`FUN_8005FFFC` services pending bits in a loop. A vblank that enters through the exception vector
+reaches the chain `16.6`k cycles in on PCSX-Redux, behind the BIOS's handlers; a vblank that lands
+while the dispatcher is already looping on a CD interrupt is taken there within `1.6`k cycles. The
+second happens only while a CD-XA clip plays, on about half its vsyncs in a Theeder cast, and on
+mednafen it keys that vsync's notes about `31` samples ahead: the nine early flushes of
+`zora_glare_petrify_pre`'s `cast` row, not a vsync of tick phase
+([the calc's place in the vblank](../../subsystems/audio.md#the-calcs-place-in-the-vblank)). Which
+vsyncs is the CD interrupt's timing against the vblank, which neither the port nor its oracle
+carries.

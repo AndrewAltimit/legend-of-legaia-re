@@ -746,21 +746,66 @@ impl PlayWindowApp {
     /// Step the row under the cursor and push it to everything that reads it,
     /// the same way the row's toggle key does.
     pub(super) fn change_setting(&mut self, dir: i8) {
+        let aspect = self.options_state.view_aspect;
         if settings_rows()[self.settings_cursor] == OptionRow::Preset {
             self.edit_preset(false);
-            return;
+        } else {
+            self.edit_setting(|row, opts, s| row.adjust(opts, s, dir));
         }
-        self.edit_setting(|row, opts, s| row.adjust(opts, s, dir));
+        self.reshape_for_aspect(aspect);
     }
 
     /// `Delete` / `Backspace`: the row under the cursor back on its default,
     /// as the launcher's `Delete` puts it.
     pub(super) fn reset_setting(&mut self) {
+        let aspect = self.options_state.view_aspect;
         if settings_rows()[self.settings_cursor] == OptionRow::Preset {
             self.edit_preset(true);
+        } else {
+            self.edit_setting(|row, opts, s| row.reset(opts, s));
+        }
+        self.reshape_for_aspect(aspect);
+    }
+
+    /// *Aspect* moved off `before` (its row, or *Look and feel* / *No
+    /// enhancements* pinning 4:3): a window still at the shape its *Window
+    /// size* step opened at takes the new shape, as the next start would
+    /// open it (`launcher::game_window_size`). A window the player dragged,
+    /// maximized or made fullscreen keeps its size, and a scripted run never
+    /// resizes.
+    fn reshape_for_aspect(&mut self, before: legaia_engine_camera::widescreen::ViewAspect) {
+        use legaia_engine_camera::widescreen::ViewAspect;
+        let now = self.options_state.view_aspect;
+        if now == before || self.scripted_run() {
             return;
         }
-        self.edit_setting(|row, opts, s| row.reset(opts, s));
+        let Some(w) = self.win.window.as_deref() else {
+            return;
+        };
+        if w.fullscreen().is_some() || w.is_maximized() {
+            return;
+        }
+        let screen = w.current_monitor().and_then(|m| {
+            let m = legaia_engine_render::window::placement_monitor(&m);
+            (m.width > 0 && m.height > 0).then(|| f64::from(m.width) / f64::from(m.height))
+        });
+        let scale = self
+            .window_launch
+            .scale
+            .unwrap_or(self.options_state.window_scale);
+        let size = w.inner_size().to_logical::<f64>(w.scale_factor());
+        let at = [size.width.round() as u32, size.height.round() as u32];
+        let undragged = ViewAspect::ALL
+            .iter()
+            .any(|&a| crate::launcher::game_window_size(scale, a, screen) == at);
+        if !undragged {
+            return;
+        }
+        let [nw, nh] = crate::launcher::game_window_size(scale, now, screen);
+        if [nw, nh] != at {
+            let _ =
+                w.request_inner_size(winit::dpi::LogicalSize::new(f64::from(nw), f64::from(nh)));
+        }
     }
 
     /// `Shift+Delete`: every row of the section under the cursor back on its
@@ -961,6 +1006,7 @@ impl PlayWindowApp {
             r.set_psx_mode(on);
             legaia_render_kernels::ui_tint::set_fill_rows(on);
             legaia_engine_camera::psx_camera::set_fixed_point(on);
+            legaia_engine_effects::object_effect::set_fan_triangles_apart(on);
         }
         self.fit_frame_target();
         self.remember_switch(|s| s.psx_render = on);

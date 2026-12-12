@@ -623,6 +623,34 @@ pub fn find_disc(
         .find_map(|p| validate(p).ok())
 }
 
+/// The remembered disc `missing` under its own file name in `dirs` (each
+/// folder, then each one's direct subfolders), passing `validate`: a dump
+/// moved from Downloads into Documents, or into a folder of its own, is
+/// offered back without a hunt. A renamed file is left to [`find_disc`].
+pub fn find_moved_disc(
+    missing: &Path,
+    dirs: &[PathBuf],
+    validate: impl Fn(&Path) -> std::result::Result<DiscInfo, DiscProblem>,
+) -> Option<DiscInfo> {
+    let name = missing.file_name()?;
+    let try_in = |d: &Path| {
+        let p = d.join(name);
+        (p != missing && p.is_file())
+            .then(|| validate(&p).ok())
+            .flatten()
+    };
+    dirs.iter().find_map(|d| {
+        try_in(d).or_else(|| {
+            std::fs::read_dir(d)
+                .ok()?
+                .flatten()
+                .take(FIND_DISC_ENTRY_LIMIT)
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                .find_map(|e| try_in(&e.path()))
+        })
+    })
+}
+
 /// What one row of the disc finder's folder listing is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FolderEntryKind {
@@ -2263,6 +2291,71 @@ const TIMES_OF_DAY: [&str; 4] = ["auto", "day", "dusk", "night"];
 /// (`legaia_engine_render::window::WindowSetup::SCALES`).
 const WINDOW_SCALES: (u8, u8) = (2, 6);
 
+/// The widest window *Match window* opens: an ultrawide screen's window
+/// stays a 21:9 strip rather than a band across the whole desk.
+const WINDOW_MAX_RATIO: f64 = 21.0 / 9.0;
+
+/// The screen's shape (width over height) a window would open on, as the
+/// launcher last read it, in thousandths; `0` when unknown. The *Window
+/// size* row names the size [`game_window_size`] gives on it.
+static SCREEN_RATIO_MILLI: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Note the screen's shape for the *Window size* row's value.
+pub fn set_screen_ratio(width: u32, height: u32) {
+    if width > 0 && height > 0 {
+        let milli = (f64::from(width) / f64::from(height) * 1000.0).round() as u32;
+        SCREEN_RATIO_MILLI.store(milli, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+fn screen_ratio() -> Option<f64> {
+    match SCREEN_RATIO_MILLI.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => None,
+        m => Some(f64::from(m) / 1000.0),
+    }
+}
+
+/// The game window's inner size (logical points) for the *Window size*
+/// row's `scale`: that many steps of the PlayStation's 240 lines tall, as
+/// wide as the *Aspect* row draws the picture - the fixed shape, or under
+/// *Match window* the shape of the screen (`screen_ratio`, held between 4:3
+/// and 21:9; 4:3 when unknown). So the widescreen default shows in a window
+/// too, and a 4:3 picture still opens a 4:3 window.
+pub fn game_window_size(
+    scale: u8,
+    aspect: legaia_engine_camera::widescreen::ViewAspect,
+    screen_ratio: Option<f64>,
+) -> [u32; 2] {
+    let four_three = f64::from(legaia_engine_camera::widescreen::ORIGINAL_ASPECT);
+    let ratio = aspect
+        .fixed_ratio()
+        .map(f64::from)
+        .or(screen_ratio)
+        .unwrap_or(four_three)
+        .clamp(four_three, WINDOW_MAX_RATIO.max(four_three));
+    let k = u32::from(scale.clamp(WINDOW_SCALES.0, WINDOW_SCALES.1));
+    let h = 240 * k;
+    // Exactly 320 per step at 4:3, whatever the float rounding.
+    let w = if (ratio - four_three).abs() < 1e-3 {
+        320 * k
+    } else {
+        (f64::from(h) * ratio).round() as u32
+    };
+    [w, h]
+}
+
+/// The *Aspect* the game will draw at: `--retail` pins the original 4:3.
+fn effective_aspect(
+    opts: &legaia_engine_menus::options::OptionsState,
+    s: &LauncherSettings,
+) -> legaia_engine_camera::widescreen::ViewAspect {
+    if s.switches.retail {
+        legaia_engine_camera::widescreen::ViewAspect::Original
+    } else {
+        opts.view_aspect
+    }
+}
+
 fn on_off(b: bool) -> String {
     if b { "On" } else { "Off" }.into()
 }
@@ -2419,8 +2512,8 @@ impl OptionRow {
                 "Fill the screen with a borderless window. In game: F11 or Alt+Enter."
             }
             Self::WindowSize => {
-                "The game window's size when not fullscreen, in steps of the \
-                 PlayStation's 320x240 picture. Dragging its edge still resizes it."
+                "The game window when not fullscreen: steps of 240 lines, as \
+                 wide as Aspect's picture. Dragging its edge still resizes it."
             }
             Self::WholeStepScale => {
                 "Keep the picture at a whole multiple of 320x240, so every pixel is one \
@@ -2749,8 +2842,9 @@ impl OptionRow {
             Self::Fullscreen => on_off(opts.fullscreen),
             Self::Theme => opts.ui_theme.name().to_string(),
             Self::WindowSize => {
-                let k = u32::from(opts.window_scale.clamp(WINDOW_SCALES.0, WINDOW_SCALES.1));
-                format!("{}x{}", 320 * k, 240 * k)
+                let [w, h] =
+                    game_window_size(opts.window_scale, effective_aspect(opts, s), screen_ratio());
+                format!("{w}x{h}")
             }
             Self::WholeStepScale => on_off(opts.integer_scale),
             Self::Aspect => aspect_label(opts.view_aspect).to_string(),
@@ -3319,6 +3413,24 @@ pub fn disc_font(bin: &Path) -> Option<legaia_font::Font> {
 mod tests {
     use std::path::PathBuf as Pb;
 
+    /// The *Window size* step opens at the shape *Aspect* draws: 4:3 steps
+    /// for the original picture or an unknown screen, the screen's own shape
+    /// under *Match window* (held to 21:9), a fixed shape otherwise.
+    #[test]
+    fn game_window_follows_the_aspect() {
+        use legaia_engine_camera::widescreen::ViewAspect as A;
+        let size = super::game_window_size;
+        assert_eq!(size(3, A::Original, Some(16.0 / 9.0)), [960, 720]);
+        assert_eq!(size(3, A::MatchWindow, None), [960, 720]);
+        assert_eq!(size(3, A::MatchWindow, Some(16.0 / 9.0)), [1280, 720]);
+        assert_eq!(size(2, A::MatchWindow, Some(16.0 / 10.0)), [768, 480]);
+        assert_eq!(size(3, A::MatchWindow, Some(32.0 / 9.0)), [1680, 720]);
+        // A portrait screen never narrows the window below 4:3.
+        assert_eq!(size(3, A::MatchWindow, Some(0.5)), [960, 720]);
+        assert_eq!(size(4, A::Wide16x9, None), [1707, 960]);
+        assert_eq!(size(9, A::Original, None), [1920, 1440], "the step clamps");
+    }
+
     /// The launcher sees the game's window-up line however the pipe cuts
     /// the stream, and not before the whole line has come.
     #[test]
@@ -3363,6 +3475,36 @@ mod tests {
         });
         assert_eq!(none, None);
         assert_eq!(find_disc(&[Pb::from("/does/not/exist")], accept_all), None);
+    }
+
+    /// A remembered disc that moved turns up under its own name in a
+    /// searched folder or one of its subfolders, whatever it is called.
+    #[test]
+    fn find_moved_disc_looks_for_the_same_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let sub = root.join("games");
+        std::fs::create_dir(&sub).unwrap();
+        std::fs::write(sub.join("my dump.bin"), b"x").unwrap();
+        let accept_all = |p: &Path| {
+            Ok(DiscInfo {
+                path: p.to_path_buf(),
+                bin: p.to_path_buf(),
+                executable: USA_EXECUTABLE.into(),
+            })
+        };
+        let missing = Pb::from("/gone/my dump.bin");
+        let found = find_moved_disc(&missing, &[root.to_path_buf()], accept_all).expect("found");
+        assert_eq!(found.path, sub.join("my dump.bin"));
+        let other = Pb::from("/gone/other.bin");
+        assert_eq!(
+            find_moved_disc(&other, &[root.to_path_buf()], accept_all),
+            None
+        );
+        let refused = find_moved_disc(&missing, &[root.to_path_buf()], |p| {
+            Err(DiscProblem::Missing(p.to_path_buf()))
+        });
+        assert_eq!(refused, None);
     }
 
     #[test]

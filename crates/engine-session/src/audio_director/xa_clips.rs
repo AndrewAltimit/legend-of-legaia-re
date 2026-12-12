@@ -364,8 +364,10 @@ impl<S: AudioSink> AudioDirector<S> {
             clip.sample_rate,
             channels,
             XA_CUE_GAIN,
-            legaia_engine_audio::xa_start_delay(u32::from(ch), self.xa_seeking)
-                + std::mem::take(&mut self.xa_start_lead),
+            self.xa_start_base.take().map_or_else(
+                || legaia_engine_audio::xa_start_delay(u32::from(ch), self.xa_seeking),
+                |base| base + u32::from(ch) * legaia_engine_audio::shout::XA_CHANNEL_SECTOR,
+            ) + std::mem::take(&mut self.xa_start_lead),
         );
         self.xa_stats.clips_fired += 1;
         self.xa_stats.last_clip = Some((slot, ch, frames));
@@ -440,6 +442,17 @@ impl<S: AudioSink> AudioDirector<S> {
         let samples = cycles * u64::from(legaia_engine_audio::SPU_INTERNAL_RATE)
             / legaia_engine_battle_vm::battle_cd_drive::CPU_HZ;
         self.xa_start_lead = u32::try_from(samples).unwrap_or(0);
+    }
+
+    /// The next clip's file reaches the CD input `cycles` of the CPU's after
+    /// its request, on a drive whose law the world times (an arts shout on
+    /// Mednafen's drive, `battle_cd_drive::MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES`):
+    /// it replaces [`legaia_engine_audio::xa_start_delay`]'s parked or seeking
+    /// start, and the clip's channel still sounds its sectors later.
+    pub fn set_xa_start_cycles(&mut self, cycles: u64) {
+        let samples = cycles * u64::from(legaia_engine_audio::SPU_INTERNAL_RATE)
+            / legaia_engine_battle_vm::battle_cd_drive::CPU_HZ;
+        self.xa_start_base = u32::try_from(samples).ok();
     }
 
     /// The XA lane's request counters.

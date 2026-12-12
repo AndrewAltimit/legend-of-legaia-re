@@ -373,6 +373,7 @@ impl Renderer {
             draw_order: std::cell::RefCell::new((Vec::new(), Vec::new())),
             link_entries: std::cell::Cell::new(false),
             draw_link_rank: std::cell::RefCell::new((Vec::new(), Vec::new())),
+            link_bases: std::cell::RefCell::new((Vec::new(), None)),
             scene_lights: std::cell::RefCell::new(Vec::new()),
             scene_view_proj: std::cell::Cell::new(None),
             scene_lights_buf: light_layer.buf,

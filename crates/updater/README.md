@@ -16,7 +16,9 @@ nothing of the player's is touched, and a file the player added to the
 release folder stays.
 
 Nothing installs without the click: `Checker` only finds out whether there is
-something to offer. Only a release build updates (`legaia_release_version::RELEASE`),
+something to offer, and `Checker::is_latest` whether the check reached the
+release list and found nothing newer (the launcher's *up to date*; a failed
+check stays silent). Only a release build updates (`legaia_release_version::RELEASE`),
 and only from an unpacked release folder; `LEGAIA_NO_UPDATE_CHECK=1` turns
 the check off and `LEGAIA_UPDATE_AS_VERSION=<x.y.z>` checks as if the build
 were that release (how a local build tries the button out).

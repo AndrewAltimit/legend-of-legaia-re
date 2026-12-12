@@ -348,7 +348,7 @@
     <dt>Does the Rust compute the same thing?</dt><dd>The <a href="retail-kernel-differential.html">retail kernel differential</a> runs the routine off the user's disc in an R3000 interpreter beside its kernel, on generated inputs and one scripted <code>rand()</code> stream, and compares the whole regions both wrote.</dd>
   </dl>
   <p>Each differential test declares the routines it runs and fails unless the run entered exactly those bytes, and <code>differential-coverage.py --check</code> ratchets how many tagged routines a differential runs. A differential settles provenance for the addresses it runs; the rest stay on the ranked worklist (<a href="verification-ladder.html">the verification ladder</a>).</p>
-  <p>The interpreter is user-mode: a <code>syscall</code>, an undefined GTE command or a COP0 operation beyond register moves stops the run. A test that runs no retail routine says so with <code>not_a_differential!</code> and its reason, so it is never counted as coverage.</p>
+  <p>The interpreter runs every GTE command the hardware defines and COP0's register moves and <code>rfe</code>; in a differential test a <code>syscall</code>, an undefined GTE command or any other COP0 operation stops the run (<a href="retail-kernel-differential.html#what-it-can-run">what it can run</a>). A test that runs no retail routine says so with <code>not_a_differential!</code> and its reason, so it is never counted as coverage.</p>
 
   <h3 id="arms">How much of each routine is driven</h3>
   <p>Once a differential runs nearly every tagged routine, the count of routines entered stops saying anything new, since a test that walks one arm of a routine enters it.</p>
@@ -542,10 +542,11 @@
   <p>No instrument blesses itself: <code>--propose</code> writes a candidate baseline beside the committed one, for review.</p>
 
   <h3 id="films">Films: commit the numbers, never the recording</h3>
-  <p>A film's recordings carry retail pixels and are never committed; a change reports before and after on one command. Two of its channels repeat exactly and can be held to a baseline:</p>
+  <p>A film's recordings carry retail pixels and are never committed, and its block score moves a little with every change, so that score is reported before and after on one command. Its discrete channels repeat exactly and are held to a baseline:</p>
   <ul class="bullets">
     <li><strong>Sound cues.</strong> A cast plays the cue retail plays, on the same clock, or it does not (<a href="cast-sequence-oracle.html#cue-ratchet"><code>film-cues.py</code></a>).</li>
-    <li><strong>Identical pixels.</strong> Under one pinned configuration a pixel is retail's or it is not, so <a href="cast-sequence-oracle.html#strict-score"><code>film-strict.py</code></a> counts them and ranks the worst moments.</li>
+    <li><strong>Identical pixels.</strong> Under one pinned configuration a pixel is retail's or it is not, so <a href="cast-sequence-oracle.html#strict-score"><code>film-strict.py</code></a> holds identical pixels and frames and ranks the worst moments.</li>
+    <li><strong>Random draws, battle ends, field sound and cutscenes.</strong> A walk film's <code>rand()</code> words, the battle-end set, the field sound set and the cutscene set are ratcheted the same way (<a href="verification-ladder.html#rung-5-ratcheted">the films rung</a>).</li>
   </ul>
 
   <h3 id="order-and-timing">Order and timing: a wrong routine or a different deal</h3>
@@ -820,8 +821,12 @@ pub fn bearing12(dz: i32, dx: i32) -> u16 {
       <tr><td>A wrong frame, camera, placement or facing</td><td><a href="retail-compare.html#channels">Retail-compare</a> state and <a href="retail-compare.html#image">image</a> channels</td><td>A save state's RAM and displayed VRAM</td><td>Time; whatever the seed installed</td><td>Ratchet</td></tr>
       <tr><td>A moment no capture shows</td><td><a href="capture-coverage.html">Capture coverage</a></td><td>Every scene, monster, cast and screen the disc defines</td><td>Whether a covered moment matches</td><td>Report</td></tr>
       <tr><td>A cast in the wrong order, length or timing</td><td><a href="cast-sequence-oracle.html">Cast-sequence oracle</a></td><td>An emulator recording, a row a vsync, paired on the game's clock</td><td>The rest of the fight; residuals under retail's own spread</td><td>Report</td></tr>
-      <tr><td>A random draw taken in another order</td><td>The film's <a href="cast-sequence-oracle.html#rand">rand stream</a> seat; the differential's scripted <code>rand()</code></td><td>Retail's seed word, logged every vsync</td><td>Draws outside a recorded stretch</td><td>Report</td></tr>
+      <tr><td>A pixel a film draws differently</td><td><a href="cast-sequence-oracle.html#strict-score">Strict film score</a></td><td>The Seru and enemy films on retail's random words, pixel for pixel</td><td>Films outside the two sets</td><td>Ratchet</td></tr>
+      <tr><td>A missed pixel with no known cause</td><td><a href="pixel-reasons.html">Register of pixel reasons</a></td><td>The pixels each claimed cause corrects or masks, on the stills and the strict films</td><td>A cause nobody has measured</td><td>Ratchet</td></tr>
+      <tr><td>A battle's end that parts from retail</td><td><a href="cast-sequence-oracle.html#battle-end-ratchet">Battle-end ratchet</a></td><td>The battle-end set's recordings: cues, reach, length, <code>rand()</code> at open</td><td>Fights outside the set</td><td>Ratchet</td></tr>
+      <tr><td>A random draw taken in another order</td><td>The film's <a href="cast-sequence-oracle.html#rand">rand stream</a> seat, the walk films' <a href="walk-film.html#the-rand-ratchet">rand ratchet</a>; the differential's scripted <code>rand()</code></td><td>Retail's seed word, logged every vsync</td><td>Draws outside a recorded stretch</td><td>Ratchet</td></tr>
       <tr><td>A walk or camera ease that unfolds differently</td><td><a href="walk-film.html">Walk film</a></td><td>Retail on the same state and pad schedule</td><td>Any other state or schedule</td><td>Report</td></tr>
+      <tr><td>A cutscene or field sound off retail's clock</td><td><a href="walk-film.html#cutscene-films">Cutscene films</a>, <a href="walk-film.html#the-field-sound-ratchet">field sound ratchet</a></td><td>Retail's record program counter, camera and sound edges, vsync by vsync</td><td>Beats and scenes outside the sets</td><td>Ratchet</td></tr>
       <tr><td>A run that parts from retail between two states</td><td><a href="gate-replay.html">Gate replay</a></td><td>The engine's pad replayed on retail, beat by beat</td><td>What retail would have pressed instead</td><td>Report</td></tr>
       <tr><td>A divergence on a continuous run</td><td><a href="recomp-differential.html">Recomp differential</a></td><td>A static recompilation's state trace</td><td>The recomp's own hardware model</td><td>Report</td></tr>
       <tr><td>A cue that stops playing or lands off the clock</td><td><a href="cast-sequence-oracle.html#cue-ratchet">Film cue ratchet</a>, cue differential</td><td>Retail's cue ring, sampled every vsync; its drainer run off a state</td><td>Cues outside the committed film sets</td><td>Ratchet</td></tr>
@@ -855,7 +860,7 @@ pub fn bearing12(dz: i32, dx: i32) -> u16 {
   <h3 id="coverage-patterns">Three patterns in the table</h3>
   <ul class="bullets">
     <li><strong>Only retail's own code can surprise.</strong> An instrument that runs retail's own code (the differential and its shadow walks, a film, real PCM) can disagree with the port in ways its author did not think of, and one that compares the port with itself (the soak harness, determinism, the host pair) cannot speak about retail at all.</li>
-    <li><strong>A report-only instrument is not a weaker one.</strong> Films and walk films stay uncommitted because their recordings are Sony-derived, not because their findings count for less.</li>
+    <li><strong>A report-only instrument is not a weaker one.</strong> A film's recordings stay uncommitted because they are Sony-derived, and its block score is reported because it moves with every change, not because its findings count for less.</li>
     <li><strong>The third group samples.</strong> It measures the game where a capture stands, which is why capture coverage sits in it: a denominator from the disc says how much of the game the samples reach.</li>
   </ul>
 </section>
@@ -920,7 +925,7 @@ pub fn bearing12(dz: i32, dx: i32) -> u16 {
   </div>
   <div class="callout callout-trap">
     <div class="callout-title">A still frame cannot prove a cast</div>
-    <p>The corpus scores one frame per state, and a cast runs for hundreds of vsyncs. A high image score on a mid-cast state says that frame matches, and nothing about the order, timing or length around it. On most summons the state's one instant is the white flash, which the metric cannot see under.</p>
+    <p>The corpus scores one frame per state, and a cast runs for hundreds of vsyncs. A high image score on a mid-cast state says that frame is close, and nothing about the order, timing or length around it. On most summons the state's one instant is the white flash, which the metric cannot see under.</p>
     <p>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> records both sides and pairs frames on the game's own state-machine clock.</p>
   </div>
   <div class="callout callout-trap">

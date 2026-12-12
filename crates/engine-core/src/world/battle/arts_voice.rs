@@ -206,6 +206,11 @@ impl World {
         let wait = fc::COMMIT_VOICE_HBLANKS
             + u32::from(self.battle.me_decode_work)
             + hblanks(cd::mednafen_clip_open_cycles(from, to));
+        // The clip sounds where the drive delivers its first sector, not on
+        // the parked drive's mean start: `wait` hblanks into the pass the
+        // `CdlSeekL` completes, and the read restarts from there.
+        self.audio.battle_xa_start_cycles =
+            Some(u64::from(wait) * 21_526 / 10 + cd::MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES);
         let span = duration.min(u32::from(u16::MAX));
         let end = wait + hblanks(cd::mednafen_clip_load_cycles(span));
         let vsyncs = end.div_ceil(fc::HBLANKS_PER_VSYNC);

@@ -3301,6 +3301,15 @@ impl World {
         self.casting.module_pres.word_in =
             legaia_engine_cast::cast_module_camera::summon_holds::countdown_word(entry)
                 .map(|va| (va, countdown_before));
+        // PROT 0928's arm 3 tests its word after the pass's own add
+        // (`0x801F6ED4`, then `slt` at `0x801F6F34`): the wash it arms there
+        // reads the word the whole pass reaches ([`Self::palma_sky`]'s).
+        if entry == 928 {
+            use legaia_engine_cast::cast_module_camera::SPEED_SCALAR;
+            let cd = self.casting.module_cam.countdown;
+            self.casting.module_pres.word_in =
+                Some((PALMA_WORD, cd.0 + SPEED_SCALAR * i32::from(cd.1)));
+        }
         self.fire_cast_presentation(
             entry,
             if has_trampoline { body } else { None },
@@ -3334,6 +3343,10 @@ impl World {
         Some(run)
     }
 }
+
+/// PROT 0928's word `0x801FA0D0`, which the director carries in
+/// `ModuleCamState::countdown`.
+const PALMA_WORD: u32 = 0x801F_A0D0;
 
 impl World {
     /// PROT 0941 Steal's arm-1 way out (`0x801F75F4..0x801F76E4`): the caster

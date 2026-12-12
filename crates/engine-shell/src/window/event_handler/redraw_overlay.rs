@@ -35,13 +35,18 @@ pub(super) struct FxFrame {
     /// itself off the battle stage.
     pub fx_cam: Mat4,
     pub effect_billboard: Option<UploadedVramMesh>,
+    /// The billboard mesh's clip matrix: `fx_cam`, or under the eye-space
+    /// probe its projection alone over the quads' eye-space corners.
+    pub effect_billboard_mvp: Mat4,
     pub effect_lines: Option<legaia_engine_render::UploadedLines>,
     pub world_map_slot4_lines: Option<legaia_engine_render::UploadedLines>,
     pub effect_model_draws: Vec<(UploadedVramMesh, Mat4)>,
     /// The summon / move-FX parts, then the draw-kind-4 nodes and the
     /// battle ground shadows (a single-sided node's back faces already
     /// dropped, `effect_draws::retail_front_faces`), drawn both-sided.
-    /// Each with its far-corner link (`FxPartModel::far_corner`).
+    /// Each with its clip matrix (`fx_cam` times its model, or under the
+    /// eye-space probe the projection alone over eye-space corners) and its
+    /// far-corner link (`FxPartModel::far_corner`).
     pub summon_part_draws: Vec<(UploadedVramMesh, Mat4, bool)>,
     /// How many of [`Self::summon_part_draws`]' last entries are battle
     /// ground shadows.
@@ -83,7 +88,7 @@ impl FxFrame {
         if let Some(mesh) = effect_billboard.as_ref() {
             draws.push(SceneDraw {
                 mesh,
-                mvp: fx_cam,
+                mvp: self.effect_billboard_mvp,
                 cue: None,
             });
         }
@@ -104,14 +109,14 @@ impl FxFrame {
         // A part whose colour word links its primitives at their farthest
         // corner takes that order word (`FxPartModel::far_corner`); it reads
         // only in PSX mode, where the battle and field draws sort by link.
-        for (mesh, model, far_corner) in summon_part_draws {
+        for (mesh, mvp, far_corner) in summon_part_draws {
             nclip_marks.push((draws.len(), 0));
             if *far_corner {
                 order_marks.push((draws.len(), DRAW_ORDER_FAR_CORNER));
             }
             draws.push(SceneDraw {
                 mesh,
-                mvp: fx_cam * *model,
+                mvp: *mvp,
                 cue: None,
             });
         }
@@ -665,7 +670,8 @@ impl PlayWindowApp {
         // small at the wrong stage position. The camera-facing basis
         // derives from the same matrix, so the quads face the camera
         // that actually draws them.
-        let (effect_billboard, effect_lines) = self.build_effect_billboards(r, fx_cam, fx_scale);
+        let (effect_billboard, effect_lines, effect_billboard_mvp) =
+            self.build_effect_billboards(r, fx_cam, fx_scale);
         self.diag_effect_billboards(fx_cam, fx_scale);
         let effect_billboard = if std::env::var_os("LEGAIA_DIAG_NOFX").is_some() {
             None
@@ -704,6 +710,7 @@ impl PlayWindowApp {
         FxFrame {
             fx_cam,
             effect_billboard,
+            effect_billboard_mvp,
             effect_lines,
             world_map_slot4_lines,
             effect_model_draws,

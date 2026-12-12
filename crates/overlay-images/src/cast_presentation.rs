@@ -2107,26 +2107,17 @@ fn site_guard(img: &Image, fn_lo: u32, va: u32) -> Option<WordGuard> {
         let i = img.ins(b)?;
         let ctrl = i.is_branch() && matches!(i.op(), 0x04 | 0x05) && i.rt() == 0;
         if ctrl && i.branch_target() > va {
-            let start = {
-                let mut s = b;
-                let floor = b.saturating_sub(4 * GUARD_FOLD_WINDOW).max(fn_lo);
-                while s > floor {
-                    let p = img.ins(s - 4)?;
-                    let q = img.ins(s.saturating_sub(8)).filter(|_| s >= floor + 8);
-                    let transfer = |x: &Ins| {
-                        x.is_branch() || x.is_j() || x.is_jal() || x.is_jr() || x.is_jalr()
-                    };
-                    // Stop past a control transfer and its delay slot.
-                    if transfer(&p) || q.is_some_and(|q| transfer(&q)) {
-                        break;
-                    }
-                    s -= 4;
-                }
-                s
-            };
+            let (start, skips) = guard_fold_start(img, fn_lo, b)?;
             let mut t = Tracker::new();
             let mut at = start;
             while at < b {
+                // Where a forward branch of the run lands, what it skipped
+                // holds whichever path ran: unknown.
+                for &(from, to) in &skips {
+                    if to == at {
+                        guard_merge(img, &mut t, from, to);
+                    }
+                }
                 t.exec(&img.ins(at)?);
                 at += 4;
             }
@@ -2146,6 +2137,62 @@ fn site_guard(img: &Image, fn_lo: u32, va: u32) -> Option<WordGuard> {
         b = b.checked_sub(4)?;
     }
     None
+}
+
+/// Where [`site_guard`] folds the compare of the branch at `b` from: back
+/// over straight-line code, at most [`GUARD_FOLD_WINDOW`] instructions, and
+/// on past a forward conditional branch that lands inside the run (an `if`
+/// with no `else`), up to [`GUARD_BRANCH_WINDOW`] instructions. Such a branch
+/// is listed with what it skips, `(first skipped, target)`. A compare whose
+/// operands were loaded ahead of a skip folds only so: PROT 0928's arm 3 arms
+/// its starfield wash once its word `0x801FA0D0` reaches `scalar * 160`
+/// (`0x801F6F20..0x801F6F38`) off bases it loaded before two such skips.
+fn guard_fold_start(img: &Image, fn_lo: u32, b: u32) -> Option<(u32, Vec<(u32, u32)>)> {
+    let transfer = |x: &Ins| x.is_branch() || x.is_j() || x.is_jal() || x.is_jr() || x.is_jalr();
+    let floor = b.saturating_sub(4 * GUARD_BRANCH_WINDOW).max(fn_lo);
+    let mut plain = b.saturating_sub(4 * GUARD_FOLD_WINDOW).max(fn_lo);
+    let mut s = b;
+    let mut skips = Vec::new();
+    while s > plain {
+        let p = img.ins(s - 4)?;
+        let q = img.ins(s.saturating_sub(8)).filter(|_| s >= fn_lo + 8);
+        // A delay slot: the transfer ahead of it decides.
+        if let Some(q) = q.filter(|q| transfer(q)) {
+            let skip = q.is_branch() && q.branch_target() > q.va + 8 && q.branch_target() <= b;
+            if !skip || s - 8 < floor + 4 {
+                break;
+            }
+            skips.push((q.va + 8, q.branch_target()));
+            plain = floor;
+            s -= 8;
+            continue;
+        }
+        if transfer(&p) {
+            break;
+        }
+        s -= 4;
+    }
+    Some((s, skips))
+}
+
+/// Forget what the instructions in `from..to` write, registers and memory:
+/// a fold reaching `to` has come by either path.
+fn guard_merge(img: &Image, t: &mut Tracker, from: u32, to: u32) {
+    let mut at = from;
+    while at < to {
+        if let Some(i) = img.ins(at) {
+            if let Some(r) = i.dest() {
+                t.r[r] = V::Unk;
+            }
+            if i.op() == 0 && matches!(i.funct(), 0x18..=0x1B | 0x11 | 0x13) {
+                t.lo = None;
+            }
+            if matches!(i.op(), 0x28..=0x2E) {
+                t.mem.clear();
+            }
+        }
+        at += 4;
+    }
 }
 
 /// The phase the straight-line run after the call at `va` stores, if it
