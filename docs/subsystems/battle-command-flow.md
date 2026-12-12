@@ -485,7 +485,7 @@ The flow builds its pad word from the edge word the
 pad builder latched at the previous frame's end (`_DAT_8007B874 |
 _DAT_8007B938`, `0x801D07FC..0x801D080C` and `0x801D0B0C..0x801D0B20`), so a
 battle press waits on the same pipeline as a field one
-([field-locomotion.md](field-locomotion.md#when-the-game-sees-a-press)). Every
+([field-locomotion.md](field-locomotion/frame-law.md#when-the-game-sees-a-press)). Every
 other battle reader takes the same latched words from inside the battle
 frame: the flow's third read at `0x801D21B8`, the action SM `FUN_801E295C`
 (`0x801E5988`, `0x801E608C`, `0x801E63A8`), the side-band pass `FUN_80056208`

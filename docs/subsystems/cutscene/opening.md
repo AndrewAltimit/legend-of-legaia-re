@@ -57,7 +57,7 @@ An exec-breakpoint on the record dispatcher `FUN_8003BDE0` across the whole open
   `FUN_801D5630(1, x, z)` → `FUN_8003BDE0(x, z, rec[2], rec[3])` (ra `0x801D218C`): kind-1
   records `[tile_x][tile_z][p2_record][gate]` in the scene `.MAP`'s `+0x10000` trigger block
   (and its `+0x12000` fallback window - see
-  [`field-locomotion.md`](../field-locomotion.md#trigger-block-0x10000---four-kind-sub-tables)).
+  [`field-locomotion/trigger-block.md`](../field-locomotion/trigger-block.md)).
   The scene-entry seat lands *on* the trigger tile, and the stale last-tile compare fires the
   same tick, so an arrival spawns the opening record immediately. Past the arrival the compare
   is the player tick's: retail calls `FUN_801D1EC4` only from the settle `FUN_801D1BA0`

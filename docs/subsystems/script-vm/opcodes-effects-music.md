@@ -49,7 +49,7 @@ The three banks line up with conventional event-script roles:
 `ctx[+0x62]` is also the **clip-control
 word** the actor tick `FUN_800204F8` reads (hold / clamp / reverse / end /
 restart - the bit table is in
-[`field-locomotion.md`](../field-locomotion.md#the-door-swing-how-a-bind-script-drives-the-clip)),
+[`field-locomotion/object-records.md`](../field-locomotion/object-records.md#the-door-swing-how-a-bind-script-drives-the-clip)),
 and bit `8` (`0x0100`) is the "end" flag that tick *latches* when a clip cursor
 reaches an end. So the recurring triple
 

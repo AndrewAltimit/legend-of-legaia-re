@@ -1184,7 +1184,7 @@ on its tick, the better experience.
 
 The open is the field's accept (`0x801D0250`), which pushes `0x20` on the frame that tests the edge
 word, so its delay is the field's pad pipeline and moves with the frame's cost
-([field-locomotion.md](field-locomotion.md#when-the-game-sees-a-press)): a frame that ends before
+([field-locomotion.md](field-locomotion/frame-law.md#when-the-game-sees-a-press)): a frame that ends before
 its vblank samples the buffer as of the vblank it opened on, so a press waits a whole frame more
 than under one that runs past it. The table's films (`town01_field_card_boot`,
 `conc_field_card_boot`) run frames of about `130` and `210` hblanks, under a vblank; on

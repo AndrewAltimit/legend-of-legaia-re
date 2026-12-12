@@ -62,7 +62,7 @@ The suffix pool is in `SCUS_942.54`: `0x8007B3BC` `.MAP`, `0x8007B3C4` `.PCH`, `
 | `0x014` | `4 * param` | kind-1 trigger records | see below | Confirmed |
 | `0x014 + 4*param` | to `0x800` | zero | the empty kind-2 / 3 bodies at `+N`, `+N+2`, `+N+4`, then padding | Confirmed |
 
-The header is the same four-kind directory the per-tile lookup reads for the `.MAP` `+0x10000` trigger block ([`field-locomotion.md` § trigger block](../subsystems/field-locomotion.md#trigger-block-0x10000---four-kind-sub-tables)): for kind `k`, the sub-table body offset is the `s16` at `+4k+2` and its record count the `s16` at `+4k+4` (overlay 0897 `FUN_801D5AE0`, called by the two-window wrapper `FUN_801D5630`). The empty kinds' offsets pack consecutively past the records, which is the whole of the `N` algebra.
+The header is the same four-kind directory the per-tile lookup reads for the `.MAP` `+0x10000` trigger block ([`field-locomotion.md` § trigger block](../subsystems/field-locomotion/trigger-block.md)): for kind `k`, the sub-table body offset is the `s16` at `+4k+2` and its record count the `s16` at `+4k+4` (overlay 0897 `FUN_801D5AE0`, called by the two-window wrapper `FUN_801D5630`). The empty kinds' offsets pack consecutively past the records, which is the whole of the `N` algebra.
 
 ### Kind-1 records
 
@@ -164,7 +164,7 @@ The zero-fill and the per-file opens belong to the dev arm only: `FUN_800608F0` 
 Consumers of the staged window:
 
 - **Scene init** - `FUN_8003AEB0` (the field / town map-init, body `0x8003AFA8..0x8003B018`) walks the kind-1 records (`count` at `+0x12008`, cursor from `+0x12006`) and ORs the footprint bit `0x400` into the u16 event-cell word at `*(0x1F8003EC) + 0x8000 + (tile_z << 8) + (tile_x << 1)`.
-- **Per step** - the tile lookup `FUN_801D5630` (overlay 0897) scans the `.MAP`'s `+0x10000` block first and **falls back to the `+0x12000` `.PCH` window** (helper `FUN_801D5AE0`, same directory shape). A kind-1 hit reaches `FUN_8003BDE0(x, z, rec[2], rec[3])` and spawns the partition-2 record. Full runtime contract: [`field-locomotion.md` § trigger block](../subsystems/field-locomotion.md#trigger-block-0x10000---four-kind-sub-tables).
+- **Per step** - the tile lookup `FUN_801D5630` (overlay 0897) scans the `.MAP`'s `+0x10000` block first and **falls back to the `+0x12000` `.PCH` window** (helper `FUN_801D5AE0`, same directory shape). A kind-1 hit reaches `FUN_8003BDE0(x, z, rec[2], rec[3])` and spawns the partition-2 record. Full runtime contract: [`field-locomotion.md` § trigger block](../subsystems/field-locomotion/trigger-block.md).
 
 ### Who writes the staged window
 
@@ -246,5 +246,5 @@ No question on this format is open. Readings that do not hold, each with the ins
 
 - [Scene bundles overview](scene-bundles.md) - the other scene-prefixed asset layouts.
 - [Field/event script VM](../subsystems/script-vm.md) - `FUN_801DE840`, the runtime that executes the spawned partition-2 records.
-- [Field locomotion](../subsystems/field-locomotion.md#trigger-block-0x10000---four-kind-sub-tables) - the `.MAP` `+0x10000` trigger block this file extends, and the engine's `field_regions` port of the lookup.
+- [Field locomotion](../subsystems/field-locomotion/trigger-block.md) - the `.MAP` `+0x10000` trigger block this file extends, and the engine's `field_regions` port of the lookup.
 - [Cutscene routing](../subsystems/cutscene/opening.md#record-spawn-mechanisms-live-probe-pinned) - the walk-on trigger → `FUN_8003BDE0` record-spawn chain (the `map01` / `town01` opening legs fire from these records).

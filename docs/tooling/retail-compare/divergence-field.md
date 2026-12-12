@@ -85,7 +85,7 @@ region whose bit is not yet the selected one, clears the band, sets that
 region's bit and re-applies its view window (op `0x46`) and camera region.
 The bit therefore records the mask the system loop last read - a latch of
 where the player last landed, not of the tile underfoot
-([field-locomotion](../../subsystems/field-locomotion.md#the-region-type-mask-is-a-latch)) -
+([field-locomotion](../../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)) -
 and the system SM `FUN_801DA51C` runs no pass while a
 record holds the player ([script-vm](../../subsystems/script-vm/engagement.md)).
 
@@ -331,7 +331,7 @@ type-4 arm (`42 00 04` at `+0x15E`, set at `+0x1F6`).
 
 The region is recoverable where the spot is not. The region-type mask
 `_DAT_8007B8F4` is a latch - rebuilt where the player last landed, not on each
-tile crossing ([field-locomotion](../../subsystems/field-locomotion.md#the-region-type-mask-is-a-latch)) -
+tile crossing ([field-locomotion](../../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)) -
 and a fight leaves it as the field left it: on every battle capture that does hold a snapshot,
 the scene's `.MAP` region table rebuilds the captured mask at the snapshot's
 tile. The

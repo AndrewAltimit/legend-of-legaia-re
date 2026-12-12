@@ -124,7 +124,7 @@ per-vsync player `+0x5C` / `+0x62` / `+0x68`) reads clip 48 (15 frames,
 `+0x62 = 0x1D`) from cursor 8 to 232 in 58 vsyncs, then clip 49 (20 frames,
 `0x15`) from 16 to 232 in 58 vsyncs - cursor 319 is its last position - then
 clip 1. How the player's `+0x62` steers these clips is in
-[`field-locomotion.md`](../field-locomotion.md#the-players-clip-control-word).
+[`field-locomotion/clip-base-settle.md`](../field-locomotion/clip-base-settle.md#the-players-clip-control-word).
 Engine port: `engine-menus::name_entry` (SM),
 `engine-ui::menu::screens::name_entry` (draw builders + traced constants), and
 the scripted-clip cue `World::locomotion.player_move_cues`.

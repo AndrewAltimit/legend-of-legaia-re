@@ -122,7 +122,7 @@ the Wind Ravine leader kept the boulders off the map for good. Regression:
 `a_leader_swap_redresses_the_three_tunnels_for_the_incoming_ravine` (`engine-core`, disc-gated).
 
 The port's field **run** mask defaults to retail's `Cross | R1`
-([`field-locomotion.md`](../field-locomotion.md#base-step-selection-walk--run)), which does not
+([`field-locomotion/per-frame-flow.md`](../field-locomotion/per-frame-flow.md#base-step-selection-walk--run)), which does not
 include the swap bit. Square is available as an alternate run binding; with it enabled, one
 press inside an armed talk both runs and swaps.
 

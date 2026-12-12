@@ -1581,7 +1581,7 @@ map as its street:
   probe points reach its contact box, including through the wall the door is
   set in. A second door leaf beside the contact counts as open for the same
   reason. A lift ride lands on the partner's platform under the engine's
-  arrival bracket (see [`field-locomotion.md`](../subsystems/field-locomotion.md#the-arrival-bracket)),
+  arrival bracket (see [`field-locomotion/doorways.md`](../subsystems/field-locomotion/doorways.md#the-arrival-bracket)),
   so its edge ends not on the landing but on each cell just out of the
   platform's reach that the landing's pocket opens onto; a plan that starts
   under a live bracket walks the platform freely.
@@ -1701,7 +1701,7 @@ map as its street:
 ### The follower
 
 - **A walk after a fight is judged afresh.** The stall test counts a frame as progress only on a new cell or a nearer one, and the route re-planned from where a fight left the walker can run back over its own cells. After a fight the walk forgets the cells it crossed and measures from where it stands: `jouinc`'s corridor to `jouind` after two fights in a row walked west round the P1[16] plug at eight units a frame and read as a stall.
-- **Every fight hands the walk back under the post-load hold.** The return runs the map install's tail, and the pad is off for `0x28` vsyncs ([the post-load hold](../subsystems/field-locomotion.md#the-post-load-hold)): a walk pressing through it stands for 39 ticks, fewer when a heal or a repel in the field menu came first. It is retail, not a wedge; the stall test's 300-frame window clears it.
+- **Every fight hands the walk back under the post-load hold.** The return runs the map install's tail, and the pad is off for `0x28` vsyncs ([the post-load hold](../subsystems/field-locomotion/timed-warp.md#the-post-load-hold)): a walk pressing through it stands for 39 ticks, fewer when a heal or a repel in the field menu came first. It is retail, not a wedge; the stall test's 300-frame window clears it.
 - **Cross-axis offset.** The follower leaves a cross-axis offset of a few units alone while the other axis still has ground to cover. Chasing its own overshoot flips the diagonal every frame, and along a terrace edge the side-step toward the drop is a ledge hop (`tunnela`'s corridor at (89, 79) drops the party to (89, 80), a one-way hop it cannot climb back).
 - **A script that fires and changes no flag** more than a couple of dozen times on one walk makes that walk a stall. `retock` P2[26], the Mt. Letona checkpoint, turns the party back every time it is crossed without Lord Saryu's key. The count is per record as well as per park site: `jouinc`'s camera bands P2[3..57], one every three tiles of the way to `jouind`, all park at the same `pc` and op, and are distinct records, not one script firing repeatedly.
 - **A script that carries the walker to a landing it has carried it to before**, leaving the same flags, is a loop after the third time, even when the flags it toggles keep the first count from building. `chitei2`'s transport rides between (98, 102) and (94, 22), each ride flipping the car's flags (met on a walk to P2[9]).
@@ -2577,7 +2577,7 @@ The ladder arms `npcs.solid` in every session it opens, as both play hosts do (`
 - **A person is walked round, not spoken to.** A press held against an NPC re-plans from where the body stands instead of tapping the action button. In the mist `town0b`'s villagers answer a tap with a fight, so a stall tap would fight one per lean. A door still gets its tap, and a committed teleport-maze route is dropped along with the path.
 - **A bystander explains a stall only for a while.** The lean test asks whether a body stops the player on any side, since a held diagonal slides. A body beside the walk but not ahead of its step stops counting after two seconds without progress: what the walk is pressed against is then a corner or a door that wants its tap, and the once-a-second re-plan and the tap come back.
 - **The planner reads the bodies the walk collides with** (the placements `World::field_moving_actor_centres` boxes), not the talk map: a placement tracked only by its script channel stops the player too, and one hidden does not.
-- **A body the camera window hides now is still planned round; one outside the region box is not.** The cull (`+0x10` bit 1, `FUN_801D79E8`) has two halves. The tile window follows the camera, so a body off it is solid again by the time the walker reaches it. The region box is latched at a landing and no walk re-latches it ([the latch](../subsystems/field-locomotion.md#the-region-type-mask-is-a-latch)), so a body outside it stays passable until the next warp. Some window-culled placements are plugs: `jouinc`'s item P1[17] and P1[16] ([below](#what-stopped-the-arm)).
+- **A body the camera window hides now is still planned round; one outside the region box is not.** The cull (`+0x10` bit 1, `FUN_801D79E8`) has two halves. The tile window follows the camera, so a body off it is solid again by the time the walker reaches it. The region box is latched at a landing and no walk re-latches it ([the latch](../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)), so a body outside it stays passable until the next warp. Some window-culled placements are plugs: `jouinc`'s item P1[17] and P1[16] ([below](#what-stopped-the-arm)).
 - **A body on the goal tile is the destination.** A talk's first walk aims at the NPC's own tile, so that box is left out of the search.
 - **Bodies that seal a route are dropped in stages.** A plan the bodies keep from its goal is searched again with only the bodies within eight tiles of the walker, then with none. The last stage is what lets a walk press on toward a body that may yet move.
 - **A failed plan is remembered only while the bodies stand where they stood.** One walking past un-seals what it sealed.
@@ -2619,11 +2619,11 @@ The other three were the hand's own, and the bodies only showed them:
 <a id="the-hands-wall-test"></a>
 
 - The hand's step tests walls with the players' footprint, three points 47
-  or 48 units ahead ([wall probes](../subsystems/field-locomotion.md#wall-probes)).
+  or 48 units ahead ([wall probes](../subsystems/field-locomotion/collision.md#wall-probes)).
   `LEGAIA_FGL_EDGE_PROBES=0` tests the player's centre alone, and that walk
   can take a line no player can: one let it ride `station`'s lift while the
   story holds it shut
-  ([the case](../subsystems/field-locomotion.md#a-wall-that-is-the-only-gate)),
+  ([the case](../subsystems/field-locomotion/collision.md#a-wall-that-is-the-only-gate)),
   and it examined `korb3`'s ring stones through the corners of the inner
   wall. The footprint stops the player short of where a centre test would,
   and under it the hand reads the walk that way (under the centre test the

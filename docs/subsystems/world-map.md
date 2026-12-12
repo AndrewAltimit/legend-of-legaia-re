@@ -1576,7 +1576,7 @@ posts the touch from.
 portal. The Drake mist-wall bands (`map01` `P2[34..36]`, `C1=[0x482]`) carry
 no `0x3F` and move nobody: each record's whole script is `21 26 FE FF`, a
 `Nop` and a `JmpRel` onto itself, which the runner ends in the slice it
-spawns on ([choreography wrap](field-locomotion.md#kind-1-gate-1-walk-on-record-spawn)). A crossing spawns one
+spawns on ([choreography wrap](field-locomotion/trigger-block.md#kind-1-gate-1-walk-on-record-spawn)). A crossing spawns one
 while `0x482` is clear, and the record does nothing else.
 `SceneHost::dispatch_walk_on_trigger` runs in both field
 and world-map mode: on the overworld a gate-1 trigger whose record is a portal
@@ -1781,7 +1781,7 @@ retail does, so the player stops on a trigger tile and rolls an encounter
 with the frame's full step taken (`map01` walk films: the vozz crossing at
 `z 11654`, a fight rolled at `z 3328`, both on retail's vsync). The press
 that starts a walk reaches the controller two vsyncs late in that mode too
-([field-locomotion](field-locomotion.md#when-the-game-sees-a-press)). The walk
+([field-locomotion](field-locomotion/frame-law.md#when-the-game-sees-a-press)). The walk
 clip needs no correction: `FUN_800204F8` multiplies its cursor step by the
 same `DAT_1F800393`.
 
@@ -1823,7 +1823,7 @@ per frame, each re-probing at the same 47-48 unit reach.
 The controller runs the remapped pad mask through the wall-slide resolver
 `FUN_80046494` before anything reads it (`jal 0x80046494` at `0x801D03EC` in
 `overlay_world_map_walk_801d01b0.txt`), on the overworld as on the field
-([wall slide](field-locomotion.md#wall-slide-resolution-fun_80046494)): a
+([wall slide](field-locomotion/per-frame-flow.md#wall-slide-resolution-fun_80046494)): a
 cardinal held into a wall gains the perpendicular bit of the open side and
 skids along it. A retail film of `map03_field_door_hop` with Left held into a
 ridge skids down-left for two frames (`x -20`, `z -20`) and walks on west;
@@ -2617,7 +2617,7 @@ page's overworld placements both draw a landmark's first stamp from the two.
 **A landmark whose bind names a clip is posed by it.** The init sweep copies
 the bind header's anim byte into `+0x5C` on the overworld as in a town, so a
 multi-object landmark draws through `FUN_8001B964` (draw kind `1`) at its
-clip frame ([`field-locomotion.md`](field-locomotion.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose)).
+clip frame ([`field-locomotion/object-records.md`](field-locomotion/object-records.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose)).
 The kingdom maps carry four: `map01` record 409 (clip 5), `map02` records
 476 / 477 (clip 4, three stamps) and `map03` record 458, Conkram's shell lid
 (pack mesh 16 at cell `(66, 104)`, clip 4: ANM record 3, one bone, 15
@@ -2968,7 +2968,7 @@ is an **env mesh** (the pack meshes the `+0x10` records place over it).
 Widening the ground gate to the collision grid emits quads retail never draws,
 which sample empty atlas space and are discarded. A missing mesh over such
 cells shows as the clear colour; see the mesh-id rule in
-[`field-locomotion.md`](field-locomotion.md#environment-geometry).
+[`field-locomotion/engine-port.md`](field-locomotion/engine-port.md#environment-geometry).
 
 **Engine.** `build_walk_heightfield` bakes the per-cell tile UV (`+0x14`) into
 `WalkHeightfield::uvs` and the per-cell `[clut, tpage]` (`+0x15` / `+0x16`)

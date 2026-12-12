@@ -19,7 +19,7 @@ spawns queue (FIFO) rather than dropping while another record executes.
 
 A helper still holds the pad while it runs (`World::script_context_engages_player`): retail's
 script runner `FUN_80039B7C` raises the player's engaged bit for every context it steps, modal
-or not ([`field-locomotion.md`](../field-locomotion.md#where-the-294-vsyncs-go)).
+or not ([`field-locomotion/scripted-actor.md`](../field-locomotion/scripted-actor.md#where-the-294-vsyncs-go)).
 
 [`World::step_cutscene_timeline`](../../../crates/engine-core/src/world/narration.rs) runs the
 context through the same `legaia_engine_vm::field::step` each frame, run-until-yield, bounded by

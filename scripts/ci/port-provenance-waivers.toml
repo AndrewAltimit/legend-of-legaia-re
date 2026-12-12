@@ -100,7 +100,7 @@ key = "dual-label:80046494"
 reason = """
 One SCUS routine, 213 instructions. script-vms.md's row states the interface
 (movement-direction + footprint collision resolver);
-field-locomotion.md#wall-slide-resolution states what the returned mask means
+field-locomotion/per-frame-flow.md#wall-slide-resolution states what the returned mask means
 when the held direction is blocked. Complementary, not competing.
 """
 

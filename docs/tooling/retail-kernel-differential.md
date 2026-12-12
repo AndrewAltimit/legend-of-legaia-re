@@ -896,7 +896,7 @@ the floor rung, the angles and the record. It also holds the port's own bind lis
 (`object_script_bind_objects`: seat, height, angles, record) and the object contexts `World::seed_object_channels`
 spawns from it over the scene's real MAN against the sweep, in order: one context per bound object, script id
 `+0x50`, 855 of them on a record an earlier object binds, and the five `edbalden` objects whose record lies past
-the MAN's count on the default record (see [one context per object](../subsystems/field-locomotion.md#one-context-per-object)).
+the MAN's count on the default record (see [one context per object](../subsystems/field-locomotion/trigger-block.md#one-context-per-object)).
 The region scan `FUN_80017FBC` under the attribute refresh `FUN_800180EC`, and the camera zone query
 `FUN_801DBA20` over the box the refresh latched (`region_scan`), match `refresh_region_attributes` and
 `zone_query` on every field scene's region table, at tiles on and around every record edge, off the grid and in
@@ -2031,7 +2031,7 @@ the screen frame `FUN_801DE7BC` and the countdown HUD's install / remove `FUN_80
 whole-record compare against the allocator's answer.
 
 The player tick `FUN_801D1344`, run whole with its callees logged (`player_tick`), holds the
-pad-hold drain, the walk gate and [the order of the frame's legs](../subsystems/field-locomotion.md#the-player-ticks-legs).
+pad-hold drain, the walk gate and [the order of the frame's legs](../subsystems/field-locomotion/frame-law.md#the-player-ticks-legs).
 The World ran the walk-regen tick after the step on every field frame; the tick runs it ahead of
 the pad controller and only past the walk gate, and tests the system lock `0x1F800394 & 0x400`
 there, which the step did not. The scene-transition actor `FUN_80021934` (`scene_transition`)

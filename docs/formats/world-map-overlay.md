@@ -257,7 +257,7 @@ The kingdom maps set `_DAT_8007B6A8`, so the field pad step stores the
 scene-sentinel clip base `99` while a direction is held, and the settle
 binds clip `leader + 1` from this bank - body `leader` - in place of the
 party walk. Standing binds the party-bank idle as in a town
-([`field-locomotion.md`](../subsystems/field-locomotion.md#the-clip-base-and-the-settle-tail)).
+([`field-locomotion/clip-base-settle.md`](../subsystems/field-locomotion/clip-base-settle.md)).
 In the port, `World::field_settle_clip_tail` makes the pick and
 `FieldPlayerAnim::resolve_scene_clip` binds it against the bundle each play
 host passes to `World::drain_field_anim_cues`.

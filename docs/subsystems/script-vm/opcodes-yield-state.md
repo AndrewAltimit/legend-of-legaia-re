@@ -170,7 +170,7 @@ the doorway before the `A3 F8` jump and out of the far doorway after it,
 which the walls seal on every side; `balden`'s elevator cars walk the
 player out of the upper car with `C1 F8 00 43`) (both hold the pad, as retail's
 engaged bit does); the length accounting and the pad rule are in
-[`field-locomotion.md`](../field-locomotion.md#where-the-294-vsyncs-go).
+[`field-locomotion/scripted-actor.md`](../field-locomotion/scripted-actor.md#where-the-294-vsyncs-go).
 
 An **NPC** target takes the same arm. The run-on exit is not a player
 special case: `0x801DEEDC..0x801DEF00` seats the op on whatever context the
@@ -281,7 +281,7 @@ The `op0 >= 100` arm of op `0x3E` is the **minigame entry warp**. Unlike the nam
 2. **Mode-24 OTHER INIT** `FUN_80025980` (static `SCUS_942.54`): **backs up the active scene name** - `memcpy(0x8007BAE8, 0x80084548, 8)` - and the companion scene-id word `_DAT_80084540` into the gp-pool slot `0x8007BAC4` (`gp+0x7ac`, `gp = 0x8007B318`). Then loads the per-sub-id minigame overlay into slot A via `FUN_8003EBE4(sub_id + 0x4D)` (`sub_id >= 6` adds 2 first), calls the sub-id's init entry in the freshly loaded overlay (switch on `_DAT_8007BA34`, bracketed by the `"other init"` / `"other init end"` debug prints), and hands off to mode 0x19 (OTHER MODE run). `see ghidra/scripts/funcs/80025980.txt`.
 3. **Return warp** `FUN_80026018` (static SCUS; the minigame overlays call it on exit): **restores the scene name** - `memcpy(0x80084548, 0x8007BAE8, 8)` - and `_DAT_80084540` from `0x8007BAC4`, commits the session winnings into the casino-coin bank (`_DAT_800845A4 += _DAT_80084440`, saturating at 9,999,999), and sets `_DAT_8007B83C = 2` (mode 2 MAIN INIT), whose per-scene initializer `FUN_801D6704` reloads the restored scene - completing the round trip. `see ghidra/scripts/funcs/80026018.txt`.
 
-The return also latches the field-entry word `_DAT_8007B8B8 = 2` (`0x80026094`), the warp arm a battle's return takes ([field-locomotion](../field-locomotion.md#what-the-initializer-does-with-it)): the actor lists are re-hydrated rather than respawned, so placements stand where the departing record left them, and the MAN loader re-runs the scene-entry script `P1[0]`. That re-run is how a minigame's outcome reaches the field.
+The return also latches the field-entry word `_DAT_8007B8B8 = 2` (`0x80026094`), the warp arm a battle's return takes ([field-locomotion](../field-locomotion/spawn.md#what-the-initializer-does-with-it)): the actor lists are re-hydrated rather than respawned, so placements stand where the departing record left them, and the MAN loader re-runs the scene-entry script `P1[0]`. That re-run is how a minigame's outcome reaches the field.
 
 `koin3`'s how-to record `P2[5]` stages Noa, raises `0x59B` and warps (`3E 6A`); on the return the entry tests `0x59B` at `+0x16C`, clears it and spawns `44 56` = `P2[8]`, the Disco King's points line, while Noa still stands where `P2[5]` put her (`koin3_disco_king_points_box`). The contest's markers `0x59C` / `0x59D` spawn the judging the same way.
 

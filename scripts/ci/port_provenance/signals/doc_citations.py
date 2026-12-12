@@ -168,8 +168,12 @@ def find_dual_labels(by_addr: dict[str, list[Dump]]) -> list[Finding]:
         toks = {p: _name_tokens(p) for p in pages}
 
         def points_at(src: str, dst: str) -> bool:
-            """Every one of `src`'s sites for this address links to `dst`."""
-            return all(dst in links for _, links in per_page[src])
+            """Every one of `src`'s sites for this address links to `dst`.
+            A link into a hub's topic directory points at the hub too: the
+            hub keeps a stub heading for each section it moved there."""
+            sub = dst[:-3] + "/"
+            return all(dst in links or any(x.startswith(sub) for x in links)
+                       for _, links in per_page[src])
 
         rivals = [
             (a, b)

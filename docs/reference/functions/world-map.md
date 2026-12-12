@@ -46,9 +46,9 @@ hold `-1` template passed to `FUN_80024E80(t, 1)` (Riremito
 `0x801EE160..0x801EE1A0`, Rula `0x801EE470..0x801EE4B0`); Riremito clears
 `_DAT_8007B6B4` at `0x801EE168`. With the EVENT FLAG editor these explain the
 debug menu's "jump to beat" behaviour - no per-FMV event table exists. See
-[field-locomotion.md](../../subsystems/field-locomotion.md#provenance-and-why-the-old-reading-was-wrong)
+[field-locomotion.md](../../subsystems/field-locomotion/scripted-actor.md#provenance-and-why-the-old-reading-was-wrong)
 and the captured timeline in
-[field-locomotion.md](../../subsystems/field-locomotion.md#a-door-use-captured).
+[field-locomotion.md](../../subsystems/field-locomotion/scripted-actor.md#a-door-use-captured).
 `see ghidra/scripts/funcs/801ee094.txt`.
 
 ### World-map render pipeline

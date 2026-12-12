@@ -325,7 +325,7 @@ in the delay slots at `0x801E20CC` / `0x801E2110`, so the lookup is the
 **kind-2 elevation-override** table, primary block then fallback. On a hit it
 writes `rec[+0x3] = 0; rec[+0x2] = value`: the record's whole-tile step becomes
 `value` and every sub-cell step clears
-([floor height](field-locomotion.md#floor-height-two-models)). A tile without a
+([floor height](field-locomotion/collision-grid.md#floor-height-two-models)). A tile without a
 record is left alone. The loop exits on `j 0x801e3624` with `addiu s8,s8,7` in
 its delay slot (`0x801E212C`) and writes nothing else.
 
@@ -489,7 +489,7 @@ On the disc:
 | 9 | `[4C C9]` | PC += 2 unless `_DAT_8007BAB8 != _DAT_8007BA9C`, then halts. |
 | A / B / C | `[4C CN slot lo hi]` | Slot-table set / add / subtract - [below](#4c-ca--cb--cc-script-counters). |
 | D | `[4C CD]` | [Camera-glide wait](#4c-cd-waits-for-the-camera-glide). |
-| E | `[4C CE value]` | **Player clip override** (`0x801E2A20..0x801E2A30`): `_DAT_8007B6AC = value`, pointing a party-flagged player's walk, idle and run at scene-bank records `base + value - 1`. Scene entry zeroes it; used by `jagaroom`, `urudre1` ([`field-locomotion.md`](field-locomotion.md#the-clip-base-and-the-settle-tail)). |
+| E | `[4C CE value]` | **Player clip override** (`0x801E2A20..0x801E2A30`): `_DAT_8007B6AC = value`, pointing a party-flagged player's walk, idle and run at scene-bank records `base + value - 1`. Scene entry zeroes it; used by `jagaroom`, `urudre1` ([`field-locomotion/clip-base-settle.md`](field-locomotion/clip-base-settle.md)). |
 | F | `[4C CF x z]` | [Script camera-focus override](#4c-cf-is-the-script-camera-focus-override). |
 
 #### `4C C1`: fog-region enable reset
@@ -1198,7 +1198,7 @@ executing context, or the `CC <t> 51` target):
    re-centres on that tile.
 4. **Clip.** On the player (`0x801E1954..0x801E1A3C`) the `move_id` is the
    clip base `_DAT_8007BDD8`, picked and bound at once
-   ([`field-locomotion.md`](field-locomotion.md#the-clip-base-and-the-settle-tail)).
+   ([`field-locomotion/clip-base-settle.md`](field-locomotion/clip-base-settle.md)).
    On anyone else (`0x801E1A68..0x801E1AB4`) it records the tile in
    `+0x8C` / `+0x8D`, stores the byte into `+0x5C` with `+0x5E = -2` and
    calls `FUN_800204F8`, which re-binds and restarts the clip whatever was
