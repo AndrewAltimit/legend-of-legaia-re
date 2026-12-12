@@ -93,7 +93,7 @@
       lines.push(`Engine: ${ask(() => rt.state_json())}`);
       lines.push(`Mode: ${ask(() => rt.mode_state_json())}`);
     }
-    for (const key of ['legaia.options', 'legaia.switches', 'legaia.touch-pad']) {
+    for (const key of ['legaia.options', 'legaia.switches', 'legaia.touch-pad', 'legaia.touch-show']) {
       lines.push(`${key}: ${ask(() => localStorage.getItem(key))}`);
     }
     lines.push(`Recent warnings and errors (${recent.length}):`);

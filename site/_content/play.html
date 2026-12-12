@@ -775,6 +775,14 @@ div.play-vis-head { cursor: default; }
             <span id="play-touch-size-value">100%</span></label>
           <label><input type="checkbox" id="play-touch-vibrate"> Vibrate on touch</label>
         </div>
+        <div class="play-btn-row play-touch-show" id="play-touch-show-row"
+             title="When the on-screen controls are up (the native launcher's On-screen controls rows). Auto: up while no controller is in use - a controller button or a key hides them, a touch on the picture brings them back. Always and Never fix them; the Touch pad button switches between the two. Remembered for your next visit.">
+          <label class="play-volume">On-screen controls <select id="play-touch-show">
+            <option value="auto">Auto</option><option value="always">Always</option><option value="never">Never</option>
+          </select></label>
+          <label><input type="checkbox" id="play-touch-return" checked> Show them on touch</label>
+          <label><input type="checkbox" id="play-touch-hide-on-pad" checked> Hide them for a controller</label>
+        </div>
         <p class="play-pad-line">Controller: <span id="play-pad-status">No controller (press a button on one)</span></p>
         <details class="play-rebind" id="play-rebind">
           <summary title="Bind each button to a key or a controller button, with or without a game running (the desktop launcher's Controls page; in game, the pause menu's Key Config does the same). Remembered for your next visit.">Rebind keys and buttons</summary>
@@ -4440,32 +4448,82 @@ div.play-vis-head { cursor: default; }
     /* The frame loop hands it the cast speed controls' offer. */
     window.__playTouchPad = touchPad || null;
     if (touchPad && touchBtn) {
-      let stored = null;
-      try { stored = localStorage.getItem(TOUCH_KEY); } catch (_) {}
-      const show = (on, remember) => {
-        touchPad.setShown(on);
+      /* When the pad is up: the native *On-screen controls* rule
+       * (`legaia_engine_touch::visibility`, twinned as
+       * `LegaiaTouchPad.Visibility`). Auto follows the last thing used; the
+       * page's one extra input is the pointer kind, because a desktop has no
+       * touch screen: Auto starts the pad up only where the only pointer is a
+       * finger, and the first touch on the picture brings it up elsewhere. */
+      const SHOW_KEY = 'legaia.touch-show';
+      let rules = { show: 'auto', returnOnTouch: true, hideOnPad: true };
+      try {
+        const saved = JSON.parse(localStorage.getItem(SHOW_KEY) || 'null');
+        if (saved && LegaiaTouchPad.SHOWS.includes(saved.show)) rules = Object.assign(rules, saved);
+        else {
+          /* The older on / off switch: an explicit choice stays one. */
+          const legacy = localStorage.getItem(TOUCH_KEY);
+          if (legacy === '1') rules.show = 'always';
+          else if (legacy === '0') rules.show = 'never';
+        }
+      } catch (_) {}
+      const vis = new LegaiaTouchPad.Visibility(!LegaiaTouchPad.wantedByDefault());
+      const showSel = document.getElementById('play-touch-show');
+      const returnBox = document.getElementById('play-touch-return');
+      const hideBox = document.getElementById('play-touch-hide-on-pad');
+      const apply = () => {
+        const on = vis.shown(rules);
+        if (on !== touchPad.shown()) touchPad.setShown(on);
         touchBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
         touchBtn.classList.toggle('btn-accent', on);
-        if (remember) { try { localStorage.setItem(TOUCH_KEY, on ? '1' : '0'); } catch (_) {} }
+        if (showSel) showSel.value = rules.show;
+        for (const box of [returnBox, hideBox]) if (box) box.disabled = rules.show !== 'auto';
+        if (returnBox) returnBox.checked = !!rules.returnOnTouch;
+        if (hideBox) hideBox.checked = !!rules.hideOnPad;
       };
-      show(stored === null ? LegaiaTouchPad.wantedByDefault() : stored === '1', false);
-      /* A finger taps; the pad's own buttons take the controls too. */
+      const setRules = (next) => {
+        rules = Object.assign({}, rules, next);
+        /* A changed switch starts over from what is connected (native
+         * `rules_changed`). With no controller and a mouse for a pointer,
+         * Auto keeps what is on screen now instead of putting the pad up
+         * over a desktop picture. */
+        vis.rulesChanged(rules);
+        if (!vis.controllers && rules.show === 'auto' && !LegaiaTouchPad.wantedByDefault()) vis.hidden = !touchPad.shown();
+        try { localStorage.setItem(SHOW_KEY, JSON.stringify(rules)); } catch (_) {}
+        apply();
+      };
+      const countPads = () => (typeof window.legaiaPadCount === 'function' ? window.legaiaPadCount() : 0);
+      const padsChanged = () => { vis.setControllers(countPads(), rules); apply(); };
+      window.addEventListener('gamepadconnected', padsChanged);
+      window.addEventListener('gamepaddisconnected', padsChanged);
+      window.addEventListener('legaia-pad-press', () => { vis.padUsed(rules); apply(); });
+      /* A key is a controller's stand-in (native `Event::Key`). */
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        const t = e.target;
+        if (t && t !== canvas && t.closest && t.closest('input, select, textarea')) return;
+        if (!touchPad.shown()) return;
+        vis.padUsed(rules); apply();
+      }, true);
+      padsChanged();
+      /* A finger on the picture brings hidden controls back; on a coarse
+       * primary pointer, a finger anywhere on the page. */
       if (LegaiaTouchPad.wantedByDefault()) veil.textContent = 'Tap to take the controls';
-      /* A phone that also reports a fine pointer (a stylus, a paired mouse)
-       * is not taken for a touch device above, and its player had no pad and
-       * was told keyboard keys. A finger on the picture says what it is; on
-       * a coarse primary pointer, a finger anywhere on the page. */
-      if (stored === null && !touchPad.shown()) {
-        const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-        const target = coarse ? document : canvas.closest('.play-canvas-wrap');
-        const onTouch = (e) => {
-          if (e.pointerType !== 'touch') return;
-          target.removeEventListener('pointerdown', onTouch, true);
-          if (!touchPad.shown()) show(true, false);
-        };
-        target.addEventListener('pointerdown', onTouch, true);
-      }
-      touchBtn.addEventListener('click', () => show(!touchPad.shown(), true));
+      const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+      (coarse ? document : canvas.closest('.play-canvas-wrap')).addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'touch') return;
+        if (vis.touched(rules)) apply();
+      }, true);
+      /* The button: under Auto it puts the controls up or away for now, as
+       * a touch or a controller would; under Always / Never it switches
+       * between the two. */
+      touchBtn.addEventListener('click', () => {
+        if (rules.show === 'auto') { vis.hidden = touchPad.shown(); apply(); }
+        else setRules({ show: rules.show === 'always' ? 'never' : 'always' });
+      });
+      if (showSel) showSel.addEventListener('change', () => setRules({ show: showSel.value }));
+      if (returnBox) returnBox.addEventListener('change', () => setRules({ returnOnTouch: returnBox.checked }));
+      if (hideBox) hideBox.addEventListener('change', () => setRules({ hideOnPad: hideBox.checked }));
+      apply();
       /* Opacity, size and the press vibration (the Controls card), kept
        * beside the pad's own switch. */
       const LOOK_KEY = 'legaia.touch-look';
@@ -4497,6 +4555,8 @@ div.play-vis-head { cursor: default; }
       touchBtn.hidden = true;
       const lookRow = document.getElementById('play-touch-look');
       if (lookRow) lookRow.hidden = true;
+      const showRow = document.getElementById('play-touch-show-row');
+      if (showRow) showRow.hidden = true;
     }
   }
 

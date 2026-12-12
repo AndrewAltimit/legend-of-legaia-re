@@ -666,9 +666,12 @@ controller as it takes the keyboard, its file pickers included.
 
 On a touch screen the browser play page draws an on-screen pad: a D-pad you can roll a thumb around (diagonals included), the four
 face buttons, L1 / L2 / R1 / R2 and Select / Start. It shows by default on a
-phone or tablet, and anywhere else once you touch the picture; the **Touch pad**
-button under the picture shows or hides it on any device, and the choice is
-remembered. Its presses reach the game as a
+phone or tablet, and anywhere else once you touch the picture. The **Controls**
+panel's *On-screen controls* row picks when, as the Android app's does: *Auto*
+(the default) puts it away when a controller button or a key is pressed and
+brings it back on the next touch, and *Always* and *Never* fix it. The
+**Touch pad** button under the picture shows or hides it for now under *Auto*,
+and switches between *Always* and *Never* otherwise; the choice is remembered. Its presses reach the game as a
 controller's do, so every screen that takes a pad takes it; a drag on the
 picture outside the buttons still turns the camera. On a phone held upright
 the pad sits under the picture rather than over it, so the HUD and the scene

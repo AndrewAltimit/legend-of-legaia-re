@@ -21,6 +21,9 @@
  *                        on every first touch (the page takes focus and
  *                        unlocks audio there, as a canvas click does).
  *   wantedByDefault()    true on a device whose only pointer is coarse.
+ *   Visibility           the *On-screen controls* rule (Auto / Always /
+ *                        Never), the native touch host's
+ *                        `legaia_engine_touch::visibility` state machine.
  *
  * Classic script. Requires pad-bindings.js first. */
 (function () {
@@ -244,5 +247,36 @@
     return { setShown, shown: () => shown, setCastOffer, setLook };
   }
 
-  window.LegaiaTouchPad = { install, wantedByDefault };
+  /* When the controls are on the screen: the native touch host's kernel
+   * (`legaia_engine_touch::visibility`), the same three switches and the
+   * same transitions. Only `auto` has state: it starts from whether a
+   * controller is connected (a browser reports one only after its first
+   * press), then follows the last thing used - a controller press or a key
+   * hides the controls, a touch brings them back. */
+  const SHOWS = ['auto', 'always', 'never'];
+  class Visibility {
+    constructor(hidden) { this.hidden = !!hidden; this.controllers = 0; }
+    /* rules: { show, returnOnTouch, hideOnPad } */
+    setControllers(n, rules) {
+      if (n > this.controllers && rules.hideOnPad) this.hidden = true;
+      /* The last one went: nothing else works the game, so they come back. */
+      else if (n === 0 && this.controllers > 0) this.hidden = false;
+      this.controllers = n;
+    }
+    padUsed(rules) { if (rules.hideOnPad) this.hidden = true; }
+    /* True when the touch brought the controls back. */
+    touched(rules) {
+      const back = rules.show === 'auto' && this.hidden && rules.returnOnTouch;
+      if (back) this.hidden = false;
+      return back;
+    }
+    rulesChanged(rules) { this.hidden = this.controllers > 0 && rules.hideOnPad; }
+    shown(rules) {
+      if (rules.show === 'always') return true;
+      if (rules.show === 'never') return false;
+      return !this.hidden;
+    }
+  }
+
+  window.LegaiaTouchPad = { install, wantedByDefault, Visibility, SHOWS };
 })();
