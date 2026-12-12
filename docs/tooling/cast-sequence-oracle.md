@@ -145,19 +145,27 @@ with the texels the state holds there (`retail_retired_scroll_rects`,
 `.951`, Genocidal Cannon `.9736` to `.9734` with no frame changed from identical, and the forty
 other films whose states carry a seeded rect do not move. A harness seat.
 
-Both seats mis-stand Genocidal Cannon's starfield (`battle_noaru_songi_genocidal_cannon_mid_cast`,
-saved `40` vsyncs into state `0x70`), whose sphere (node `0x80081F1C`, word `0xE9000000`,
-mode `0x300`) samples the scroller `(512, 0, 128, 256)` (`dy 1`). The sphere's own packets are
-retail's: against the state's record-0 table (`ot-soft`, `848` `GT3`s on page `0xA8`, CLUT
-`0x7A00`) the census of the engine's first frame gives every corner, `UV` and depth-cued colour
-(the record's colours are one level step older). Its page is not. The engine's first pass in
-`0x70` comes `23` rows of rolls before the frame paired with the state's instant, so the page
-stands `20` rows on from retail's through arm 3 (each frame's texel phase read off its stars:
-`180` against `200` at vsync `305`, the gap the same from `201` to `541`). And a retired
-scroller's rect `(512, 0, 64, 255)` lands over the live one's left half with the state's texels
-not taken back, three rows on from the right half. Landing the live rect alone, `20` rows back,
-reads `.9735` to `.9839` (frame `305` `.9397` to `.9792`; `20` back with both rects `.9786`,
-`17` / `23` back `.9734` / `.9733`). Neither correction is a seat yet.
+A gate film (`--physical`) opens on the capture's gate, not on the first pass in the state, and
+a state saved partway into its action state reaches that gate many passes later. Genocidal
+Cannon's (`battle_noaru_songi_genocidal_cannon_mid_cast`) is saved `40` vsyncs into `0x70`,
+and its sphere (node `0x80081F1C`, word `0xE9000000`, mode `0x300`) samples the scroller
+`(512, 0, 128, 256)` (`dy 1`). The sphere's own packets are retail's: against the state's
+record-0 table (`ot-soft`, `848` `GT3`s on page `0xA8`, CLUT `0x7A00`) the census of the
+engine's first frame gives every corner, `UV` and depth-cued colour (the record's colours are
+one level step older). Landed on the engine's first pass in `0x70`, the page rolled `23` rows
+before the gate and stood `20` rows on from retail's through arm 3 (each frame's texel phase
+read off its stars: `180` against `200` at vsync `305`, the gap the same from `201` to `541`).
+So a gate film's child holds the seed to the gate and lands it there
+(`LEGAIA_SEAT_VRAM_RECTS_ON_OPENING`, `World::land_vram_rect_seed_at_opening`), taken back by
+nothing (`LEGAIA_RC_SCROLL_LAG=0`): the gate frame shows the state's own instant, and a phase
+sweep of the landed page peaks there (`17`, `20`, `23` rows of take-back read `.9734`,
+`.9839`, `.9733`). A retired rect that overlaps a live scroller's is that page's older rect,
+and the seed leaves it out: written after the live rect, Genocidal Cannon's
+`(512, 0, 64, 255)` stood the sphere's left half on the state's untaken-back texels, three
+rows on from its right. The film reads `.9735` to `.9839` (frame `305` `.9397` to `.9792`);
+no other film of the seru and enemy sets moves, the Cort, Rogue and Evil Seru Magic films
+among them (none is a gate film, and no other state holds an overlapping retired rect). A
+harness seat.
 
 The driver builds `legaia-engine` with `engine-shell`'s `oracles` feature:
 `cast-sequence-score` and the recorder's frame shots exist only in that build,
