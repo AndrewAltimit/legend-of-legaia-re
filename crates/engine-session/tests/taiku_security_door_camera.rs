@@ -195,13 +195,19 @@ fn a_camera_less_record_after_the_beat_keeps_the_follow_camera() {
         return;
     };
     play_the_beat(&mut session);
+    // The toggles are witnessed by the flag they flip: P2[1] sets `0x3C5`,
+    // P2[0] clears it. Each runs to its idle loop inside the frame its
+    // crossing spawns it on (the compare is the player tick's, once a game
+    // frame), so its timeline need not still be up when a step returns.
     let mut fired = 0;
+    let mut door = session.host.world.system_flag_test(0x3C5);
     for (tx, tz) in [(111, 34), (110, 34), (111, 34), (111, 32), (110, 32)] {
         seat(&mut session, tx, tz);
         for _ in 0..20 {
             step(&mut session, 0);
             let w = &session.host.world;
-            if w.cutscene_timeline_active() {
+            if w.system_flag_test(0x3C5) != door {
+                door = !door;
                 fired += 1;
             }
             assert!(

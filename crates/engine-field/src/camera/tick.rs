@@ -199,7 +199,30 @@ impl Camera {
         // distinct focus values across the whole scene, so a writeback gated
         // only on `!gliding` re-pins the focus to the player on every settled
         // frame and turns those two values into ~1000.
-        let scripted = gliding || self.script_owns_focus || world.cutscene_timeline_holds_camera();
+        // A cutscene timeline holds the shot from the frame after the one
+        // that spawned it. Retail spawns a walk-on record inside the player
+        // tick's settle (`FUN_801D1BA0` -> `FUN_801D1EC4`), ahead of the
+        // tick's follow ease (`0x801D1834`), which runs on the lock the tick
+        // read before its pad step (`s3`): on the spawn frame a player free at
+        // that read still eases, and the settle's conform counts as a move,
+        // so the focus pins onto the player where the record took him
+        // (`korb3` `P2[2]`). From the next frame the record's engaged bit
+        // closes the ease.
+        let timeline = world.cutscene_timeline_holds_camera();
+        // The tick's settle test reads the player as the tick left him
+        // against the pair copied at the top of the pass, so only a move the
+        // walk or the settle made (not a probe's seat between passes, not the
+        // record's own first moves) eases.
+        let live = world.player_world_pos().map(|(x, y, z)| [x, y, z]);
+        let moved_at_tick = world
+            .player_pos_at_player_tick()
+            .is_some_and(|p| Some(p) == live && Some(p) != self.zone.prev_player);
+        let spawn_frame = timeline
+            && !self.zone.prev_timeline
+            && !world.field_player_locked_at_walk_gate()
+            && moved_at_tick;
+        self.zone.prev_timeline = world.cutscene_timeline_active();
+        let scripted = gliding || self.script_owns_focus || (timeline && !spawn_frame);
         // A player arc whose release watcher runs the follow camera
         // (`FUN_801D5D60` calling `FUN_801DB510(player)` + `FUN_801DAA50`
         // every frame the arc flies) hands a cutscene's shot back to the

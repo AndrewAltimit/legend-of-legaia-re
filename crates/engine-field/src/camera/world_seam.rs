@@ -154,6 +154,11 @@ pub trait CameraWorld {
     fn field_player_locked_at_walk_gate(&self) -> bool {
         self.field_player_movement_locked()
     }
+    /// The player's position as this frame's player tick left it, ahead of
+    /// the record slices; `None` on a vsync no player tick ran.
+    fn player_pos_at_player_tick(&self) -> Option<[i32; 3]> {
+        None
+    }
     /// Whether scratchpad `0x1F800394 & 0x10000` (the let-through of a
     /// locked player's ease) was up when the player's field tick read it
     /// (`0x801D1704..0x801D1714`). A record slice later in the same pass

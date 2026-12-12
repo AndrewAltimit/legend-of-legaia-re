@@ -130,10 +130,13 @@ impl Camera {
         // grid, or the camera closes `frame_step` times too fast
         // (`kor_field_route_walk`'s film holds eye Y `681, 703, 720, 733`
         // two vsyncs apart). The arrival actor counts on the same grid.
-        zone.ease_credit += dt.clamp(1, 8);
-        let step = i32::from(world.camera_frame_step().max(1));
-        let passes = zone.ease_credit / step;
-        zone.ease_credit %= step;
+        // The pass is the player tick's: it runs on the vsync a game frame
+        // opens on (the world credits the frame's step there), so the ease
+        // lands on the frame the tick moved the player on.
+        let _ = dt;
+        let credited = world.credited_frames();
+        let passes = i32::from(credited != zone.pass_credited);
+        zone.pass_credited = credited;
         // The arrival actor's retail leg (`FUN_801DBE9C`, `0x801DBFF8..
         // 0x801DC0A4`): an unengaged player is snapped on its first tick; an
         // engaged one (`+0x10 & 0x80000`, `0x801DC014`) only counts `+0x54`

@@ -244,6 +244,19 @@ impl SceneHost {
             }
             return;
         }
+        // A crossing is the player tick's: retail calls the dispatcher
+        // from one place, the settle `FUN_801D1BA0` (`jal 0x801D1EC4` at
+        // `0x801D1D80`), which the player's tick runs once a game frame
+        // (`jal` at `0x801D1744`). A position written on a vsync that opens
+        // no frame (a probe's seat between two passes) is compared on the
+        // next frame; compared at once, its record engaged the player a
+        // vsync before the frame retail's settle spawns it on.
+        // The scene-entry arrival compare (no stored tile yet) stays on the
+        // entry's first tick, where the port seats the arrival, and the
+        // re-poll above keeps the port's per-tick rerun.
+        if !self.world.clock.game_tick_fired && self.last_trigger_tile.is_some() {
+            return;
+        }
         self.last_trigger_tile = Some(tile);
         // A crossing drops the re-poll bit before anything else
         // (`0x801D2110..0x801D2120`), so a poll never outlives its tile.

@@ -125,6 +125,7 @@ impl World {
             self.flags.story_flags & legaia_engine_field::camera::CAMERA_LOCKED_EASE_FLAG != 0;
         // Only the field arm's player tick re-queries the camera zone.
         self.camera.zone_requery_tile = None;
+        self.locomotion.player_pos_at_tick = None;
         let outcome = self.tick_modes();
         // The script runner's release: a conversation that showed a box and
         // has just let the player go leaves the pad hold
@@ -908,6 +909,18 @@ impl World {
                 // scratchpad bit 22 raised, the zone re-query at the tile the
                 // walk and the settle left, ahead of every record slice.
                 self.requery_region_mask_per_frame();
+                if self.clock.game_tick_fired {
+                    self.locomotion.player_pos_at_tick = self
+                        .player_actor_slot
+                        .and_then(|s| self.actors.get(usize::from(s)))
+                        .map(|a| {
+                            [
+                                i32::from(a.move_state.world_x),
+                                i32::from(a.move_state.world_y),
+                                i32::from(a.move_state.world_z),
+                            ]
+                        });
+                }
                 // Motion detection: diff every tracked actor's position
                 // against the last tick's, so a body a script or a leg moved
                 // (since the last tick) reads as moving for the clip pick.

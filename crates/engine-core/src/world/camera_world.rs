@@ -224,6 +224,10 @@ impl CameraWorld for World {
         self.locomotion.locked_at_walk_gate
     }
 
+    fn player_pos_at_player_tick(&self) -> Option<[i32; 3]> {
+        self.locomotion.player_pos_at_tick
+    }
+
     fn camera_let_through_at_player_tick(&self) -> bool {
         self.locomotion.let_through_at_player_tick
     }

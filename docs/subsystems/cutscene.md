@@ -1059,7 +1059,11 @@ An exec-breakpoint on the record dispatcher `FUN_8003BDE0` across the whole open
   (and its `+0x12000` fallback window - see
   [`field-locomotion.md`](field-locomotion.md#trigger-block-0x10000---four-kind-sub-tables)).
   The scene-entry seat lands *on* the trigger tile, and the stale last-tile compare fires the
-  same tick, so an arrival spawns the opening record immediately. `gate = 1` spawns the P2
+  same tick, so an arrival spawns the opening record immediately. Past the arrival the compare
+  is the player tick's: retail calls `FUN_801D1EC4` only from the settle `FUN_801D1BA0`
+  (`0x801D1D80`), once a game frame and ahead of the tick's follow ease (`0x801D1834`), so a
+  crossing spawns its record on a frame, and that frame still eases on the lock the tick read
+  before its pad step (the walk-on frame's pin in `korb3` `P2[2]`). `gate = 1` spawns the P2
   record; `gate = 0` records are object-binds consumed at scene init (`FUN_8003A55C`) and never
   spawn. Engine:
   [`field_regions::TileTrigger` / `parse_tile_triggers` / `lookup_tile_trigger`](../../crates/engine-field/src/field_regions.rs),
