@@ -378,6 +378,34 @@ fn kemaro_arm_eight_ramps_its_wash_behind_the_countdown() {
     );
 }
 
+/// PROT 0928's arm 3 arms its starfield wash only once its word `0x801FA0D0`
+/// reaches `scalar * 160` (`slt` / `bne` at `0x801F6F34..0x801F6F38`), off
+/// bases loaded ahead of two forward `if` branches the fold runs back across.
+#[test]
+fn palma_arm_three_arms_its_starfield_behind_its_word() {
+    use cast_presentation::{WordGuard, WordTest};
+    let Some(dir) = extracted_dir() else {
+        eprintln!("[skip] cast presentation: no LEGAIA_DISC_BIN / extracted/");
+        return;
+    };
+    let mut archive =
+        legaia_prot::archive::Archive::open(&dir.join("PROT.DAT")).expect("open PROT.DAT");
+    let bytes = read_entry(&mut archive, 928);
+    let p = cast_presentation::decode(&bytes, content_end(&bytes, SLOT_B_LINK_BASE));
+    let want = Some(WordGuard {
+        word: 0x801F_A0D0,
+        test: WordTest::AtLeast(cast_presentation::SPEED_SCALAR * 160),
+    });
+    let wash: Vec<_> = p
+        .arm_sites(None, 3)
+        .filter(|s| matches!(s.call, PresentationCall::WashField { .. }))
+        .collect();
+    assert_eq!(wash.len(), 6, "{}", dump(&p));
+    for s in &wash {
+        assert_eq!(s.guard, want, "{:08X}", s.va);
+    }
+}
+
 /// PROT 0933's table points arm `0xD` at the phase bump every other arm jumps
 /// to (`0x801F8614`). That bump is no arm of its own: arm `0x13`'s two kills
 /// run on its pass, on retail's `0x801F81BC` / `0x801F81D4`.
