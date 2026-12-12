@@ -355,7 +355,7 @@ shapes inside one routine.
 
 All three call `FUN_801DD0AC` with `a1 = 7`. The third sweeps
 `actor_table[3 ..= 6]` skipping the primary victim. Clamp shapes:
-[`cast-module.md`](../../subsystems/cast-module.md#the-three-clamp-shapes).
+[`cast-module.md`](../../subsystems/cast-module/damage.md#the-three-clamp-shapes).
 
 #### PROT 0909's rendezvous phases
 

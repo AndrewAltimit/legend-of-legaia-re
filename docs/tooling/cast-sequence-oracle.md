@@ -1568,7 +1568,7 @@ shared one says how many draws the two frames made. A `--watch 0x80009010` recor
 the same cast names each draw's `ra`. Read that way, the plain films part at pool
 spawns a tick body makes, at a selector stored behind the
 installer, and at draws due on a pass the film makes them late or not at all
-([the draws a recording names](../subsystems/cast-module.md#the-draws-a-recording-names)).
+([the draws a recording names](../subsystems/cast-module/damage-draws.md#the-draws-a-recording-names)).
 With them, the plain seat over the 29 films:
 
 | Film | Without | With | Stream holds to (without) |
@@ -2034,7 +2034,7 @@ recordings leave with the caster mid-clip, parked or frozen; without the wait th
 park, and each was a store the port did not make: Koru's Ultra Charge clip wraps
 through its arm, Medusa stands on the keyframe Glare's cut hid her on, and Earthquake,
 Hyper Crush and Rolling Flare release their park on the pass that stages the idle
-([cast module](../subsystems/cast-module.md#a-staged-caster-clip-between-its-stage-and-its-idle)).
+([cast module](../subsystems/cast-module/damage-draws.md#a-staged-caster-clip-between-its-stage-and-its-idle)).
 The position column found Divide's and Clone's halves on one side of the old seat
 ([the split](../subsystems/cast-module.md#fourteen-trampoline-arm-bodies)). A dead
 monster's clip `4` against the engine's `0` is bookkeeping, and so is seat 7 reading

@@ -534,5 +534,5 @@ In the three exemplars every apply site loads `actor_table[0]`
 Retail never notices, because a boss cinematic's victim is the party's seat 0.
 Any reuse that points the cast at a monster inherits friendly fire from these
 sites. The finale has the same assumption: a dead-victim arm declares game
-over on the spot. It is not a band-wide rule: the [AoE sweeps](../cast-module.md#the-two-aoe-sweeps)
+over on the spot. It is not a band-wide rule: the [AoE sweeps](damage.md#the-two-aoe-sweeps)
 index the table by their own loop counter and pass that seat as `a2`.
