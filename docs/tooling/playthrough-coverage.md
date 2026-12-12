@@ -321,7 +321,7 @@ The first battle segment (`trace_scenario.sh s5_tetsu_battle CROSS:30`, all hits
 
 | Function | Role |
 |---|---|
-| `FUN_801E2524` + `FUN_801E2650` | The Arts announcement banner (`ctx+0x28B` selector, `ctx+0x28C` slide clock). Not a full-screen flash: [falsified](../reference/re-do-not-re-walk.md#the-flash-ramp-is-the-arts-announcement-banner). |
+| `FUN_801E2524` + `FUN_801E2650` | The Arts announcement banner (`ctx+0x28B` selector, `ctx+0x28C` slide clock). Not a full-screen flash: [falsified](../reference/re-do-not-re-walk/battle-presentation.md#the-flash-ramp-is-the-arts-announcement-banner). |
 | `FUN_801DF6B8` | Per-actor draw / position loop - the top consumer of the SCUS element helpers. |
 | `FUN_801D829C` | Camera-state per-actor transform builder off `DAT_8007B790/2/4`. |
 | `FUN_801D71B8` | Attack-phase actor sub-handler. |

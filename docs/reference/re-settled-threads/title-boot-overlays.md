@@ -129,8 +129,8 @@ from a cold boot.
   pre-attract hold, not an active-submenu index.
 
 Falsified readings:
-[the sub-mode word's address](../re-do-not-re-walk.md#the-title-sub-mode-word-lives-at-0x801dd920-and-0x02-is-a-screen-a-player-can-see),
-[the slider clamp](../re-do-not-re-walk.md#the-title-slider-state-0xeb4-is-clamped-to-0-0x2c).
+[the sub-mode word's address](../re-do-not-re-walk/title-boot-overlays.md#the-title-sub-mode-word-lives-at-0x801dd920-and-0x02-is-a-screen-a-player-can-see),
+[the slider clamp](../re-do-not-re-walk/title-boot-overlays.md#the-title-slider-state-0xeb4-is-clamped-to-0-0x2c).
 Owning page: [`boot.md`](../../subsystems/boot.md#a-cold-boot-always-shows-sub-mode-0x10-never-0x02).
 
 ### `_DAT_8007B98F` is byte +3 of the debug-mode word `_DAT_8007B98C`
@@ -333,7 +333,7 @@ takes, bounded by AP.
 Port: `engine-world-views::muscle_dome` (`parse_course_ladder`, `course_score_cell`, `resolve_turn`
 playing whole strings per actor, `DomeDamageModel` - the one retail damage kernel both hosts
 resolve through). Falsified readings:
-[`re-do-not-re-walk.md`](../re-do-not-re-walk.md#muscle-dome-was-never-a-card-battle).
+[`re-do-not-re-walk.md`](../re-do-not-re-walk/battle-presentation.md#muscle-dome-was-never-a-card-battle).
 Owning page:
 [`minigame-muscle-dome.md § Course ladder`](../../subsystems/minigame-muscle-dome.md#course-ladder-the-opponent-per-course-round).
 

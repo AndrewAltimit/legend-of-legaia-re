@@ -187,7 +187,7 @@ mirror list; of the 133 X-open shells, 98 are. Sweep:
 `0007_town01` (stage id 4) is on the list: the Tetsu arena is completed by a
 reflection. A half turn there plants a second village wall across the open sea
 side (see
-[`re-do-not-re-walk.md`](../../reference/re-do-not-re-walk.md#the-backdrop-shell-is-drawn-once-so-no-completion-exists)).
+[`re-do-not-re-walk.md`](../../reference/re-do-not-re-walk/containers.md#the-backdrop-shell-is-drawn-once-so-no-completion-exists)).
 
 Beyond that constraint the table is hand-maintained per-stage data and cannot
 be inferred from the mesh. 39 backdrop meshes are carried byte for byte by more

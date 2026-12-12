@@ -594,20 +594,40 @@ def _read(rel: str) -> str:
     return (REPO / rel).read_text(encoding="utf-8")
 
 
-def settled_area_pages() -> list[tuple[str, str, str]]:
-    """(area slug, area title, area page repo path) from the index's area table."""
-    md = _read(SETTLED_DOC)
+AREA_INDEX = {"settled": SETTLED_DOC, "falsified": FALSIFIED_DOC}
+
+
+def area_pages(kind: str) -> list[tuple[str, str, list[str]]]:
+    """(area slug, area title, area page repo paths) from an index's area table.
+    An area may list several pages; they render as one area, in order."""
+    md = _read(AREA_INDEX[kind])
     out = []
     for line in md.splitlines():
-        m = re.match(r"^\|\s*\[([^\]]+)\]\(#([^)]+)\)\s*\|\s*\[[^\]]*\]\(([^)]+)\)", line)
+        m = re.match(r"^\|\s*\[([^\]]+)\]\(#([^)]+)\)\s*\|([^|]*)\|", line)
         if m:
-            out.append((m.group(2), m.group(1), "docs/reference/" + m.group(3)))
+            docs = re.findall(r"\]\(([^)#]+\.md)\)", m.group(3))
+            if docs:
+                out.append((m.group(2), m.group(1), ["docs/reference/" + d for d in docs]))
     return out
+
+
+def settled_area_pages() -> list[tuple[str, str, str]]:
+    """(area slug, area title, area page repo path), one row per page."""
+    return [(s, t, d) for s, t, docs in area_pages("settled") for d in docs]
+
+
+def area_hub(area_doc: str) -> str | None:
+    """`x.md` beside a topic page `x/<page>.md`: the hub of a split area page."""
+    hub = str(Path(area_doc).parent) + ".md"
+    return hub if (REPO / hub).is_file() and hub not in AREA_INDEX.values() else None
 
 
 def source_files() -> list[str]:
     files = [OPEN_DOC, SETTLED_DOC, FALSIFIED_DOC]
-    files += [p for _, _, p in settled_area_pages()]
+    for kind in AREA_INDEX:
+        for _, _, docs in area_pages(kind):
+            files += docs
+            files += [h for h in {area_hub(d) for d in docs} if h]
     return files
 
 
@@ -626,32 +646,38 @@ def build_anchors() -> dict:
     anchors: dict = {}
     for kind, (page, doc) in PAGE.items():
         anchors[(doc, "")] = (page, "")
-    # open + falsified: areas and their ### write-ups on one page each
-    for kind in ("open", "falsified"):
+    # open: areas and their ### write-ups on one page
+    page, doc = PAGE["open"]
+    ids = Ids()
+    for title, lines in split_sections(_read(doc), 2)[1:]:
+        s = slug(title)
+        if s in HAND_SECTIONS["open"]:
+            continue
+        aid = AREA_IDS["open"].get(s, s)
+        ids.reserve(aid)
+        anchors[(doc, s)] = (page, aid)
+        for sub, _ in split_sections("\n".join(lines), 3)[1:]:
+            anchors[(doc, slug(sub))] = (page, ids.make("w-", sub))
+    # settled + falsified: index areas + every area page's ### write-ups
+    for kind in AREA_INDEX:
         page, doc = PAGE[kind]
         ids = Ids()
-        for title, lines in split_sections(_read(doc), 2)[1:]:
-            s = slug(title)
-            if s in HAND_SECTIONS[kind]:
-                continue
-            aid = AREA_IDS[kind].get(s, s)
+        for area_slug, _title, area_docs in area_pages(kind):
+            aid = AREA_IDS[kind].get(area_slug, area_slug)
             ids.reserve(aid)
-            anchors[(doc, s)] = (page, aid)
-            for sub, _ in split_sections("\n".join(lines), 3)[1:]:
-                anchors[(doc, slug(sub))] = (page, ids.make("w-", sub))
-    # settled: index areas + every area page's ### write-ups
-    page, doc = PAGE["settled"]
-    ids = Ids()
-    for area_slug, _title, area_doc in settled_area_pages():
-        aid = AREA_IDS["settled"].get(area_slug, area_slug)
-        ids.reserve(aid)
-        anchors[(doc, area_slug)] = (page, aid)
-        anchors[(area_doc, "")] = (page, aid)
-        for title, lines in split_sections(_read(area_doc), 2)[1:]:
-            for sub, _ in split_sections("\n".join(lines), 3)[1:]:
-                ident = ids.make("w-", sub)
-                anchors[(area_doc, slug(sub))] = (page, ident)
-                anchors[(doc, slug(sub))] = (page, ident)
+            anchors[(doc, area_slug)] = (page, aid)
+            for area_doc in area_docs:
+                anchors[(area_doc, "")] = (page, aid)
+                hub = area_hub(area_doc)
+                if hub:
+                    anchors[(hub, "")] = (page, aid)
+                for title, lines in split_sections(_read(area_doc), 2)[1:]:
+                    for sub, _ in split_sections("\n".join(lines), 3)[1:]:
+                        ident = ids.make("w-", sub)
+                        anchors[(area_doc, slug(sub))] = (page, ident)
+                        anchors[(doc, slug(sub))] = (page, ident)
+                        if hub:
+                            anchors[(hub, slug(sub))] = (page, ident)
     return anchors
 
 
@@ -768,23 +794,26 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str]:
     counter_src = 0
     nav, sections = [], []
 
-    def area(area_slug: str, title_md: str, ctx: Ctx, intro: str, body_md: list[str],
-             writeups: list, src_doc: str, extra: str = "") -> None:
+    def area(area_slug: str, title_md: str, parts: list, intro: str, extra: str = "") -> None:
+        """One area section; `parts` is [(ctx, body lines, ### write-ups, source doc)]."""
         aid = AREA_IDS[kind].get(area_slug, area_slug)
-        hook = _thread_table_hook(kind, ctx, ids, counter)
         nonlocal counter_src
-        counter_src += _count_thread_rows("\n".join(body_md))
-        body = render_blocks(parse_blocks(body_md), ctx, hook)
+        body = ""
+        for ctx, body_md, writeups, src_doc in parts:
+            hook = _thread_table_hook(kind, ctx, ids, counter)
+            counter_src += _count_thread_rows("\n".join(body_md))
+            body += render_blocks(parse_blocks(body_md), ctx, hook) + "\n" + _writeups(writeups, ctx, anchors, src_doc)
         cls = "doc-section reg-area" if kind != "open" else "doc-section"
+        ctx0 = parts[0][0]
         nav.append(f'<a href="#{aid}">{html.escape(plain(title_md))}</a>')
         sections.append(
             f'<section class="{cls}" id="{aid}" data-doc="{area_slug}">\n'
-            f"  <h2>{inline(title_md, ctx)}</h2>\n"
+            f"  <h2>{inline(title_md, ctx0)}</h2>\n"
             + (f"  <p>{intro}</p>\n" if intro else "")
-            + body + "\n" + _writeups(writeups, ctx, anchors, src_doc) + extra
+            + body + extra
             + "\n</section>")
 
-    if kind in ("open", "falsified"):
+    if kind == "open":
         md = _read(doc)
         for title, lines in split_sections(md, 2)[1:]:
             s = slug(title)
@@ -793,34 +822,40 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str]:
             ctx = Ctx(doc, page, anchors, site_pages)
             subs = split_sections("\n".join(lines), 3)
             extra = ""
-            if kind == "open" and s in OPEN_SEE_ALSO:
+            if s in OPEN_SEE_ALSO:
                 links = " ".join(f'<a href="{h}">{t}</a>' for h, t in OPEN_SEE_ALSO[s])
                 extra = ('\n  <div class="see-also"><span class="see-also-label">Reference</span> '
                          + links + "</div>")
-            area(s, title, ctx, BLURBS.get(kind, {}).get(s, ""), subs[0][1], subs[1:], doc, extra)
+            area(s, title, [(ctx, subs[0][1], subs[1:], doc)], BLURBS.get(kind, {}).get(s, ""), extra)
     else:
-        for area_slug, title, area_doc in settled_area_pages():
-            amd = _read(area_doc)
-            ctx = Ctx(area_doc, page, anchors, site_pages)
-            top = split_sections(amd, 2)
-            # Intro: the area page's own description, past the register boilerplate.
-            intro_paras = [b for b in parse_blocks(top[0][1]) if b[0] == "p"
-                           and not b[1].startswith("# ")
-                           and not b[1].startswith("One area of")
-                           and not b[1].startswith("The evidence grades")]
-            intro = " ".join(inline(b[1], ctx) for b in intro_paras[:1])
-            body_lines: list[str] = []
-            writeups: list = []
-            for t, lines in top[1:]:
-                if slug(t) == "detailed-write-ups":
-                    continue
-                subs = split_sections("\n".join(lines), 3)
-                if slug(t) != "threads":
-                    body_lines += ["", f"### {t}", ""]
-                body_lines += subs[0][1]
-                writeups += subs[1:]
-            src = f'<p class="reg-src">Source: <a href="{REPO_BLOB}/{area_doc}" target="_blank" rel="noopener"><code>{area_doc}</code></a></p>'
-            area(area_slug, title, ctx, intro, body_lines, writeups, area_doc, "\n" + src)
+        for area_slug, title, area_docs in area_pages(kind):
+            parts, intro = [], BLURBS.get(kind, {}).get(area_slug, "")
+            for area_doc in area_docs:
+                amd = _read(area_doc)
+                ctx = Ctx(area_doc, page, anchors, site_pages)
+                top = split_sections(amd, 2)
+                if not intro:
+                    # Intro: the area page's own description, past the register boilerplate.
+                    intro_paras = [b for b in parse_blocks(top[0][1]) if b[0] == "p"
+                                   and not b[1].startswith("# ")
+                                   and not b[1].startswith("One area of")
+                                   and not b[1].startswith("The evidence grades")]
+                    intro = " ".join(inline(b[1], ctx) for b in intro_paras[:1])
+                body_lines: list[str] = []
+                writeups: list = []
+                for t, lines in top[1:]:
+                    if slug(t) == "detailed-write-ups":
+                        continue
+                    subs = split_sections("\n".join(lines), 3)
+                    if slug(t) != "threads":
+                        body_lines += ["", f"### {t}", ""]
+                    body_lines += subs[0][1]
+                    writeups += subs[1:]
+                parts.append((ctx, body_lines, writeups, area_doc))
+            srcs = ", ".join(f'<a href="{REPO_BLOB}/{d}" target="_blank" rel="noopener"><code>{d}</code></a>'
+                             for d in area_docs)
+            src = f'<p class="reg-src">Source: {srcs}</p>'
+            area(area_slug, title, parts, intro, "\n" + src)
 
     if counter.rendered != counter_src:
         raise RuntimeError(

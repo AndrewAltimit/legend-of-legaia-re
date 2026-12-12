@@ -39,7 +39,7 @@ rejoining at `0x801D645C`), which reads `actor[+0x1DB]` over the win-pose band
 `ActionFraming::battle_over`, raised only by the battle-end sequence
 ([the victory camera](../battle-round-loop.md#the-victory-camera)). `0xFE` is not
 the in-battle state; see
-[re-do-not-re-walk.md](../../reference/re-do-not-re-walk.md#the-case-6-party-arm-is-the-battle-over-framing).
+[re-do-not-re-walk.md](../../reference/re-do-not-re-walk/battle-presentation.md#the-case-6-party-arm-is-the-battle-over-framing).
 
 **The yaw counter `ctx[+0x6DA]` is a per-action ladder:**
 

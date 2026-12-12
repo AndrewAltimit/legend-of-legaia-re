@@ -332,7 +332,7 @@ entry script, carry a door, and can be walked out by pad alone.
 - The closure is a reachability partition over `0x3F` only. Scenes reached by the sibling `0x3E` door
   warp (a scene-type selector, not a name) are outside it.
 - `urudre2` walks out once op `0x45` CAMERA APPLY is decoded correctly
-  ([falsified reading](../re-do-not-re-walk.md#field-vm-op-0x45-sub-0xc0-returns-the-operand-s16-as-the-next-pc)).
+  ([falsified reading](../re-do-not-re-walk/field-scripts.md#field-vm-op-0x45-sub-0xc0-returns-the-operand-s16-as-the-next-pc)).
 
 Door shapes, from three decoders over the same MAN (the clean per-partition fall-through walk, the
 recovering destination-table pass, and the `.MAP` gate-1 trigger -> partition-2 record -> `0x3F` join):
