@@ -18,7 +18,7 @@ a `rand()` spread (seated at the spread's centre) and a height off the victim's
 `+0x3E` (Barra arm `0xB`, seated at `z = 0`). Mule arm 17's five calls stand
 on the live camera focus at the TR z global as the scale
 (`SpawnAnchor::CameraFocusTrZScaled`), whose `0x380` sphere draws on the
-wrapped halfword lanes of [the camera-relative node matrix](../renderer.md#camera-relative-nodes-fun_8001cf50). The records only a module's
+wrapped halfword lanes of [the camera-relative node matrix](../renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50). The records only a module's
 own stager seats (reached through a part's op-`0x20` call) are seated whole on
 the stager's first tick, except where the stager is ported and runs off those
 calls.

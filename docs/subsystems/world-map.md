@@ -421,7 +421,7 @@ off. Both curvature rebuilds run under the frame's `OFY = 114`, so from mode
 `1` on the overworld draws six rows higher, through the display and on the
 walk frame after it until the next scene load
 (`World::overworld_curve_bias`;
-[renderer](renderer.md#the-overworld-curvature-table-fun_800271a8)). The
+[renderer](renderer/frame-setup.md#the-overworld-curvature-table-fun_800271a8)). The
 scene load installs the table
 (`World::install_world_map_locations`). `engine-screens::world_map_labels`
 gates and projects the labels and builds the panel's primitives, which ride
@@ -3466,7 +3466,7 @@ per-frame render context:
 | `+0x90`  | Z shift exponent (controls how aggressively far-plane Z compresses). |
 
 The `-0x2bc` table is the curvature buffer `FUN_800271A8` builds
-([renderer](renderer.md#the-overworld-curvature-table-fun_800271a8)), not a
+([renderer](renderer/frame-setup.md#the-overworld-curvature-table-fun_800271a8)), not a
 fog ramp. How the walk view feeds `IR0` is under
 [ground texturing](#ground-texturing); the world-overview page's stand-in for
 that cue is in [`world-overview-viewer.md`](world-overview-viewer.md#distance-haze).
@@ -3592,7 +3592,7 @@ overworld test.
   - `FUN_8002735C` - the 60-GTE table-driven TMD renderer, when
     `actor[+0x42] != 0` (`bne $s7` at `0x8001B454`). No sampled state's drawn
     actor has that word set, though the disc ships writers of it
-    ([renderer.md](renderer.md#the-disc-does-ship-writers-of-0x42)).
+    ([renderer.md](renderer/mesh-leaf.md#the-disc-does-ship-writers-of-0x42)).
   - `FUN_80029888` - environment-mapped TMD, when `+0x42 == 0` and
     `actor[+0x7A] != 0`. Also unentered in every sampled state.
   - `FUN_80043390(mesh, color, tpage)` - the fall-through, and the leaf every

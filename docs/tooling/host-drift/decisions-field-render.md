@@ -23,7 +23,7 @@ Part of [host drift](../host-drift.md): where the field scene and actor decision
 | lighting mood, fog-bank tint | `engine-screens::field_frame::lighting_mood`, `fog_volume_color` |
 | clear colour | `engine-screens::field_frame::frame_clear_color`, `battle_stage_clear::scene_clear` |
 | prologue grade | `World::frame_grade` |
-| object-effect clip (field-VM `4C C2 1`) | `World::object_effect_mesh_clip` ([`renderer.md`](../../subsystems/renderer.md#what-a-raised-0x42-draws)) |
+| object-effect clip (field-VM `4C C2 1`) | `World::object_effect_mesh_clip` ([`renderer.md`](../../subsystems/renderer/mesh-leaf.md#what-a-raised-0x42-draws)) |
 | world-map markers | `legaia_engine_world_views::world_map_markers` + `screen_prim::world_map_marker_prim` |
 | narration crawl, title card | `cutscene_text_stage_draws` (stage pixels) |
 | dialog reading box (snapshot, layout, both halves) | `engine-screens::dialog_screens`; box height off the pager's row word `_DAT_801F2740` |
@@ -131,7 +131,7 @@ has 45, all in `juui1` (`crates/web-play/tests/play_npc_tilt_parity.rs`).
 Every screen-space effect retail draws is a PSX primitive: a quad whose texels
 come out of VRAM through a per-primitive CLUT / texpage pair, blended by one of
 four ABR equations, ordered by an ordering-table bucket
-([`renderer.md`](../../subsystems/renderer.md#screen-space-ordering-table-pass)).
+([`renderer.md`](../../subsystems/renderer/vram-passes.md#screen-space-ordering-table-pass)).
 `engine-ui`'s `SpriteDraw` cannot express that - it is an alias of `TextDraw`
 (a rect, an atlas rect, one tint) - so the model is `screen_prim`, the
 wgpu-free leaf both hosts link:
@@ -172,7 +172,7 @@ the dialogue, the party readout and the menu at full brightness.
 |---|---|---|
 | append order, under / over the HUD | `engine-screens::screen_layers::compose_screen_prims` over `HostScreenPrims` | A tie inside a bucket breaks by append order. Both hosts draw `under` (fog, move strips, light pools) before the text layer, so the HUD stays bright under a subtractive light mask, as retail's does, and `over` after it. |
 | battle transition (confetti, shatter, curtain, swirl, ring, backdrop, fade) | `render-kernels::battle_intro` | Per host: turning the drawn frame into RGBA (`Renderer::capture_rgba`; `gl.readPixels` into `play_intro_land_capture`). The page has one VRAM texture, so `field_vram_bytes` returns the captured clone while one is live. |
-| field fog sheets | `BootSession::step_field_fog` (per sim tick, over `World::fog_render_step`) + `screen_prim::fog_puff_prim` | Retail's `FUN_8003F348` ages and emits in the render pass, once per game frame with the frame step as `dt` ([`renderer.md`](../../subsystems/renderer.md#field-fog-sheets-fun_8003f348)). Both resolve the camera without the cutscene view; gate `World::fog.gate`. Depth through `World::field_fx_view` ([`field-ambient-fx.md`](../../subsystems/field-ambient-fx.md#the-fog-pool-spawner-records-render-pass)). |
+| field fog sheets | `BootSession::step_field_fog` (per sim tick, over `World::fog_render_step`) + `screen_prim::fog_puff_prim` | Retail's `FUN_8003F348` ages and emits in the render pass, once per game frame with the frame step as `dt` ([`renderer.md`](../../subsystems/renderer/vram-passes.md#field-fog-sheets-fun_8003f348)). Both resolve the camera without the cutscene view; gate `World::fog.gate`. Depth through `World::field_fx_view` ([`field-ambient-fx.md`](../../subsystems/field-ambient-fx.md#the-fog-pool-spawner-records-render-pass)). |
 | screen-effect wash (op `0x34` sub-0) | `screen_prim::screen_effect_push_prims`, `_split` | `FUN_80024EE4(a0, a1, packed)`: `a0` is an OT bucket, `a1` an ABR equation, `packed` a GP0 colour word with red in the low byte. Glyphs sit at bucket `1`; a push at bucket `0` draws over them ([`cutscene/tint-sepia.md`](../../subsystems/cutscene/tint-sepia.md#a-push-in-front-of-the-text-or-behind-it)). |
 | fog sheets (draw), drop shadow, move strips, attached lights, world-map markers, sky band | `engine-world-views::screen_passes::HostView` | One method each over the host seam (`World` + scene camera + scene box): the mode gate, the frame on the box's centre, the kernel and its prim wrap. The drop shadow, move strips and attached lights take the host's glided scripted shot and project through the frame the scene draws, as retail's GTE camera does; the other passes keep the non-scripted frame. A host adds only what it holds alone - the window's boot-title gate on the overworld pair, each host's "is the leader's mesh resident" answer for the player marker. The scene camera (`HostView::frame`), the overworld curve scale and the move-VM part camera resolve through the same seam. |
 | weapon trail, move-FX streak, clip ribbon, Theeder beam | `engine-screens::battle_fx` (`battle_fx_prims`, `theeder_prims`, `battle_fx_vp`) over `screen_passes::weapon_trail_prims` / `move_fx_streak_quads` | The camera, the world scale and the prim wrap are one function; a host passes only the `World`. Pinned by a tier-3 row and a tier-7 rule (a surface reading the raw seams must be the one that builds `battle_fx_vp`). |

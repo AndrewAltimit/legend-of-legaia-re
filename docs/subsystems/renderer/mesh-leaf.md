@@ -1,0 +1,212 @@
+# Renderer: which mesh leaf a frame enters
+
+Part of [the renderer](../renderer.md): the mesh leaves, the `+0x42` writers and what a raised `+0x42` draws.
+
+The mesh-chain walk is a **three-way** choice, opened by the same test at
+every site. `FUN_8002735C` has exactly three `jal` sites in `SCUS_942.54`
+(and one in the dev image PROT 0973); each is the far arm of a test on the
+drawn actor's `+0x42` halfword:
+
+| Bracket | Gate | Far arm (`+0x42 != 0`) | Near arm |
+|---|---|---|---|
+| `FUN_8001ADA4` | `lh $s7,0x42($s0)` at `0x8001B220`, `bne` at `0x8001B454` | `jal 0x8002735C` at `0x8001B594` | `+0x7A != 0` &rarr; `FUN_80029888`, else `FUN_80043390` |
+| `FUN_8001B964` | `lhu $s2,0x42($s0)` at `0x8001B9E0` (copied to `$s7` at `0x8001BB00`), `bne` at `0x8001BC64` | `jal 0x8002735C` at `0x8001BD88` | same |
+| `FUN_80048A08` | `lh $v0,0x42($s0)` at `0x80048E9C`, `bne` at `0x80048EA4` | `jal 0x8002735C` at `0x80048FE4` | same |
+
+```mermaid
+flowchart TD
+    A["Actor draw bracket<br/>8001ADA4 / 8001B964 / 80048A08"] --> B{"actor +0x42 != 0"}
+    B -- yes --> C["FUN_8001C204<br/>object-effect transform + clip bound"]
+    C --> D["FUN_8002735C<br/>table-driven renderer"]
+    B -- no --> E{"actor +0x7A != 0"}
+    E -- yes --> F["FUN_80029888<br/>light-source sibling"]
+    E -- no --> G["FUN_80043390<br/>per-prim dispatcher"]
+    G --> H["20 kinds x 4 alpha banks<br/>RTPT, NCLIP, AVSZ, packet"]
+    D --> I["Ordering table"]
+    F --> I
+    H --> I
+```
+
+The gate is a property of the actor, not of the mode. In ordinary play the
+near arm's dispatcher is the leaf.
+`scripts/pcsx-redux/autorun_w4c_mesh_path_census.lua` taps the three renderer
+entries and the three gates over four save states, 180 vsyncs each - a
+`town01` battle (mode `21`), a `map03` world map (mode `3`), a `nilboa`
+in-engine cutscene (mode `3`) and the casino slot machine (mode `3` &rarr;
+`24`):
+
+- `FUN_8002735C` entries: **0** of 720 vsyncs; `FUN_80029888` entries: **0**.
+- Gate hits: 5089 actor draws, every one with `+0x42 == 0` (and so
+  `+0x7A == 0`).
+- `FUN_80043390` entries: 10621.
+
+The battle state enters none of the three brackets (zero gate hits, 1710
+`FUN_80043390` entries). It sits at the command menu; the third bracket
+`FUN_80048A08` is what the arts after-image renderer `FUN_80049348` draws each
+motion-trail ghost through, so a swing is the frame that exercises it. On
+`map03` the world map's case-5 landmark gate fired 756 times in 180 vsyncs
+and took the near arm every time ([`world-map.md`](../world-map.md)).
+
+## The disc does ship writers of `+0x42`
+
+The census is a statement about the sampled states, not about the disc.
+Four writer families put a non-zero value in that halfword:
+
+- **The actor allocator (dev-reachable only).** `FUN_80020DE0` clears `+0x42`
+  at `0x80020EAC` and, when `_DAT_8007B6D0 & 2`, writes `2` at `0x80020EC0`
+  (`lui v1,0x8008` / `lw v1,-0x4930(v1)` at `0x80020E88..0x80020E8C`,
+  `andi 2` / `beq` at `0x80020EB0..0x80020EB4`). The global is the dev
+  counter: `sw zero,0x3b8(gp)` at `0x80015F64` boots it clear, and its only
+  non-zero writers disc-wide are the debug menu's store at `0x801CED54`
+  (PROT 0971) and the pad-driven 12-bit ring at `0x801EA00C` / `0x801EA030`
+  in the field overlay (increments on pad bit `0x2000`, decrements on
+  `0x8000`).
+- **A move program.** Move-VM opcode `0x10` writes its u16 operand straight
+  into the field: `lhu $v0,2($s0)` / `sh $v0,0x42($s2)` at
+  `0x80023420..0x8002342C` ([`move-vm.md`](../move-vm.md)). A cast or summon
+  record that issues it non-zero raises the gate for its own actor.
+- **A field script.** Field-VM `4C C2 <b>` stores its operand byte into the
+  executing (or `0x80`-prefix targeted) actor's `+0x42`: `lbu v0,0x1(s6)` /
+  `sh v0,0x42(s5)` at `0x801E26F0..0x801E26FC` in `FUN_801DE840`, `s5` being
+  the actor the prologue resolved (`0x801DE898..0x801DE8B0`). The disc-wide
+  [field-op census](../../tooling/field-op-census.md) finds 50 clean occurrences
+  in nine scenes - `garmel`, `rikuroa`, `station`, `uru`, `uru2`, `kor5`,
+  `jou`, `rugi`, `noaru` - every operand `0` or `1`, raised and lowered
+  around a scripted beat; several targets are the player (`F8`). Placed field
+  actors are drawn by `FUN_8001ADA4` / `FUN_8001B964`, so these actors are
+  drawn through the far arm while the byte is up.
+- **The battle defeat sink.** The tint SM `FUN_80050120`'s defeat-fade arm
+  sinks a killed monster (`+0x36 += (record[+0x1F] * step) >> 2`) and
+  stores `1` into its render node's `+0x42` beside the height
+  (`sh s4,0x42(a0)` at `0x800504AC`, `a0 = actor[+0x22C]`). The per-actor
+  battle draw `FUN_80048A08` then takes its far arm for every object of the
+  body, under row 0 as battle setup seeds it (`lo = -0x7FFF`, `hi = 0`):
+  the half space at and above the stage floor, so the body goes down
+  through the floor and leaves no packet once it is under it
+  (`player_steal_skeleton_banner`, skeleton `183` down). Port:
+  `engine-world-views::battle_draws::battle_actor_floor_clip`, staged as a per-draw clip on both hosts.
+
+The `sh $v0, 0x42(...)` pairs inside the brackets themselves (`0x8001B4C8`,
+`0x80048F24`) are not writers: their base register is the scratchpad packet
+block at `0x1F80xxxx`, a different struct that reuses the displacement.
+
+## What a raised `+0x42` draws
+
+The far arm is not only a different leaf. `FUN_8001ADA4` zeroes two scratch
+triples at `0x1F8002C0` (`0x8001B570..0x8001B588`), calls `FUN_8001C204`, and
+only then hands the object to `FUN_8002735C`.
+
+`FUN_8001C204` reads `+0x42 - 1` as a row of the **object-effect parameter
+table** at `0x80083FF8` (stride `0x14`). It saves the GTE rotation, loads the
+base matrix, rotates it by the row's three angles (`+4`, `+2`, `+0`),
+transforms the actor's position through that, folds in the actor's own Euler
+`+0x24..+0x28`, and stores the working transform at `0x1F800314` with its
+translation at `0x1F800328..0x1F800330`. It also copies the row's `+0x10` /
+`+0x12` to `0x1F800380` / `0x1F800382` - the bound `FUN_80027F00`'s clip loop
+reads as `[0x1F800314]+0x6C`, a word nothing else reads disc-wide besides a
+store in the dev image PROT 0973.
+
+So a raised `+0x42` gives the actor a group rotation about the row's frame
+plus a per-actor clip bound. The row is written by move-VM ext sub-ops
+`0x17..0x1A`
+([`move-vm-overlay-ext.md`](../move-vm-overlay-ext.md#0x170x1a-write-the-object-effect-parameter-table))
+and seeded at boot as angles `0` with clip words `(-100, -20)`.
+
+Every shipped `4C C2` writes `1`, so every field use selects row 0, and each
+of the nine scenes' prescripts writes row 0 through ext `0x17` / `0x18` /
+`0x1A`. The clip keeps the slab `lo <= y_eff <= hi`: `FUN_80027F00` drops a
+vertex below `[0x1F800314]+0x6C` (`lo`) or above `+0x6E` (`hi`) and
+synthesises the crossing on each edge. The effect point is
+`s * Rrow * (Ractor * v + pos)` - world space turned by the row, because the
+base `FUN_8001ADA4` stores at `0x1F8002F4` is the identity (`FUN_8003D178`,
+`0x8001B230..0x8001B238`). A zero-angle row (`garmel`'s `0x17`, `lo = -4096`,
+`hi = 0`) keeps an actor above the floor plane; the `0x1A` yaw seat
+(`+4 = 0x400`) turns the slab into a vertical plane, so the actor appears as
+it steps through a doorway - `rugi` and `noaru` seat theirs a few units in
+front of the two NPCs their beat raises.
+
+### The clip reads the posed vertex
+
+`FUN_8002735C` copies each prim's
+object-local vertices to the stack and `MVMVA`s them through `0x1F800314`
+(`0x800275A8..0x800275D0`); what that transform holds depends on the bracket:
+
+| Bracket | Actors | Effect point |
+|---|---|---|
+| `FUN_8001ADA4` | static: placed objects, unanimated props | `s * Rrow * (Ractor * v + pos)` - the keyframe triples at `0x1F8002C0` / `0x1F8002C8` are zeroed |
+| `FUN_8001B964` | animated: NPCs, the player | `s * Rrow * (Ractor * (Rkey * v + Tkey) + pos)` - the posed vertex |
+
+For the animated bracket `FUN_8001C204` runs per object after `FUN_8001BE80`
+has left that object's interpolated keyframe translation at `0x1F8002C0` and
+its angles at `0x1F8002C8..0x1F8002CC`. It transforms the translation through
+`Rrow * Ractor` (`FUN_8003D344` at `0x8001C2B8`), adds the transformed actor
+position (`0x8001C2C8..0x8001C300`), and turns the matrix by the keyframe's
+`RotZ` / `RotY` / `RotX` (`0x8001C2FC..0x8001C328`).
+
+### Port
+
+`engine-effects::object_effect` holds the table (boot seed, battle
+re-seed, the four ext writes through the field `MoveHost`) and the clip
+math. `World::object_effect_clips` lists every raised context and
+`World::object_effect_mesh_clip` turns one into a mesh-space slab for a
+draw's model matrix. Both hosts discard outside that slab per draw: the
+native mesh shaders through `EFFECT_CLIP_WGSL` (three half-float lanes of the
+draw's uniform, staged by `Renderer::set_draw_clips`), the play page through
+`u_eclip_m` / `u_eclip_b` (`play_effect_clip`). A fragment discard keeps the
+same pixels as retail's per-edge clip, and since each draw clips in its own
+mesh space - the posed mesh for an animated actor - both brackets agree with
+retail.
+
+### A raised actor's quads are two triangles from the first corner
+
+The
+renderer's quad arm hands every primitive to the clip as the ring
+`(v0, v1, v3, v2)` (`a0 = 4` at `0x80027864`), and the packet call
+`FUN_80027C6C` fans whatever the clip keeps from its first corner: one `GT3`
+(or `FT3`) per triangle, each linked at its own `AVSZ3`
+(`jal 0x80027C6C` at `0x80027894`; the packet stores at `0x80027CD8` /
+`0x80027E68`). A kept quad is therefore cut along `v0 - v3`, where the
+dispatcher's leaves link a `GT4` that the GPU cuts along `v1 - v2`. A `--watch`
+on a packet of Ozma's (`0xA0`) creature finds both stores under `0x8002789C`,
+and drawn by `ot-soft`, that frame's table reproduces retail's frame to the
+pixel: `169` of the creature's quads stand as `GT3` pairs on `v0 - v3`, in
+buckets of their own, and so do all `46` kept quads of Gola Gola's (`0x8C`)
+flat quads. A raised battle body (`battle_draws::battle_actor_table_rendered`,
+the creature of a cast that raises `+0x42` and a body the defeat fade sinks)
+is re-cut that way on both hosts (`legaia_tmd::mesh::fan_quads_from_first_corner`),
+the second triangle on corners of its own so each is its own primitive to
+the per-primitive plan; cut along `v1 - v2`, every such quad mapped its texels
+over the other pair of triangles. The field's raised actors are not re-cut yet.
+
+### A raised effect part
+
+Move-VM op `0x10` raises `+0x42` on a part as well,
+and the far arm then replaces more than the clip. `FUN_8002735C` runs `NCLIP`
+on a quad's first three corners and drops it on a negative area
+(`0x80027548..0x8002755C`): there is no double-sided mask, the word's `0x08000000`
+is ignored, and the second triangle is never tested. So a quad whose `v0` and `v2`
+coincide has an area of exactly zero and stays while the planar quads around it go.
+The colour word's `0x20000000` does not reach the sixteen-way leaf either. PROT
+0946's arm 6 raises the sheet `0x801F7A50` (word `0xC9000000`, mode `0x300`) and its
+sibling: of `20 x 4` packets the far arm links the innermost band alone, the fan
+whose corners meet at the centre, and the floor row cuts that to the half above the
+stage. `autorun_cast_sequence.lua`'s `LEGAIA_PRIM_CALLS` shows neither record
+entering the dispatcher, and its `parts.csv` holds `+0x42 = 1` on those two alone.
+
+Port: `engine-effects::object_effect::far_arm_mesh`, a CPU clip of the node's mesh
+through `engine-world-views::effect_draws`, so both hosts read one list. Off retail's
+camera every face stays.
+
+A `4C C2` aimed at the player (`CC F8 C2`, five of the 50 sites, in `uru2`,
+`rugi` and `noaru`) runs on the same player stand-in context the `CC F8 40`
+scale op uses (`field_step_routed`) and lands in
+`FieldVmState::player_field_42`, so the player's draws clip on both hosts
+too. Disc-gated test: `crates/engine-scene-host/tests/object_effect_row_disc.rs`.
+
+One known difference: the effect transform leaves out the side buffer's look
+turn (`4C 45`,
+[`script-vm-menuctrl.md`](../script-vm-menuctrl.md#4c-45-the-11-byte-form)).
+`FUN_8001B964` applies it to the drawn object (`0x8001BB40..0x8001BB88`) but
+`FUN_8001C204` never reads `+0x94..+0x9A`, so retail clips the unturned head
+and the port clips the turned one. It shows only on an actor carrying both
+at once.

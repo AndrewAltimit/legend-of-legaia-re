@@ -1088,7 +1088,7 @@ Remaining gaps, by prerequisite:
   `0x8001CF9C` / `0x8001CFC0` / `0x8001CFE4` call them. The draw record carries
   the `+0x52` word (`flags_52`), and both hosts reach it through
   `camera_relative_model_prefix`
-  ([`renderer.md`](../subsystems/renderer.md#camera-relative-nodes-fun_8001cf50)).
+  ([`renderer.md`](../subsystems/renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50)).
 - The afterimage streak's projection inputs are battle-context words
   (`ctx[+0x1144]`, `ctx[+0x6C6]`) written by `FUN_801DEA50`, ported as
   `engine-effects::action_effect_script`. Its caller `FUN_80047430` is ported and

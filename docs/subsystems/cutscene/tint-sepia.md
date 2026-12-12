@@ -281,7 +281,7 @@ un-darkened **neutral** packets in the sampled region:
   un-graded.
 - The same guard leaves an authored word of exactly `(0x80, 0x80, 0x80)` neutral, which retail's
   rewrite takes to `(98, 94, 42)`; the renderer cannot tell the two apart at the shader.
-- Retail draws those lit prims as [light-source rows](../renderer.md#the-light-source-rows):
+- Retail draws those lit prims as [light-source rows](../renderer/lighting.md#the-light-source-rows):
   `NCCS` / `NCCT` against the GTE back colour, which the per-prim dispatcher `FUN_80043390`
   loads from `_DAT_8007B788` (`ctc2` to `RBK`/`GBK`/`BBK` at `0x80043464..0x8004346C`).
   `opdeene`'s `0x00202020` is unusually dim, which is why the prologue shows the gap, and the

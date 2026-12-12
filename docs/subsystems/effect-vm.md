@@ -663,7 +663,7 @@ previous draw's.
 
 Besides move-VM op `0x13`, three callers reach it directly: the battle ground
 shadow, the field battle-intro ring and Baka Fighter's floor disc
-([renderer.md](renderer.md#the-ground-shadow)).
+([renderer.md](renderer/battle-actor.md#the-ground-shadow)).
 
 **Arguments.** `count = packed & 0xFF`, `phase = packed >> 8` (a logical
 shift). From `src`:

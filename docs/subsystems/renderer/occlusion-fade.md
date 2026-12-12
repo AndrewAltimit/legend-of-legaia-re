@@ -1,0 +1,178 @@
+# Renderer: the camera-occlusion fade
+
+Part of [the renderer](../renderer.md): the see-through walls knob.
+
+Retail keeps the player visible with authored camera placement. The port's
+one field follow camera regularly puts walls, roofs and cliff faces between
+the lens and the player, so `Renderer::set_occlusion_fade` dissolves the
+scene fragments that would bury the character to a screen-door dither. The
+renderer default is **off, and off is retail** (pixel-identical); both play
+hosts turn it on by default.
+
+The fade has three parts: a per-frame **visibility gate** deciding whether to
+fade at all, a per-frame **mesh set** naming the draws that may dissolve, and
+a per-fragment rule deciding which of their pixels do.
+
+**The visibility gate** (`legaia_engine_scene::field_occlusion`, one kernel:
+the native window calls it directly, the play page through the wasm export
+`field_player_occluded`). `FieldOccluders::fully_occluded` ray-casts a 5-point body cross (centre, head,
+hips, both shoulders) from the camera eye to the character against the
+scene's **static occluder set**, in retail Y-down world coordinates. The fade
+arms only when **every** sample is blocked, so geometry merely near the
+eye-player corridor never dithers while the player is plainly on screen.
+
+- The occluder set is built per scene load from the resolved terrain +
+  placement draw lists. It excludes everything that draws see-through:
+  semi-transparent (ABE) prims (the `keikoku` canyon's mist veils), prims
+  dropped by the VRAM-coverage filter, and prims below the
+  `OCCLUDER_MIN_OPACITY` texel floor (cutout foliage, grates, tile skirts).
+  Animated draws join the set at their rest pose but never arm the gate.
+- The ray-cast is **one-sided**. The field pass culls back faces
+  (`camera_frame::nclip_cull_mode`; a double-sided prim is a pair of opposed
+  copies), so a triangle counts only when the eye is on its drawn side,
+  `-cross(e1, e2)` of the emitted winding. A triangle seen from behind is not
+  drawn and hides nothing: with the follow camera orbited out past `town01`'s
+  sky panels the eye looks at their culled backs, and counted double-sided
+  they armed the gate over a character in plain view.
+- The native eye is the follow camera's analytic position
+  (`field_follow_camera_eye`, the exact inverse of the camera composition);
+  the web passes its orbit camera's `_eye()` with the draw-frame Y negated.
+- The verdict drives an eased **strength ramp** (`field_occlusion::FadeRamp`:
+  a quarter of the gap per frame, snapped and unstaged inside `0.01`), so the
+  screen-door dissolves in and out.
+- `keikoku_corridor_walk_does_not_arm_the_gate` (disc-gated) pins the mist
+  veil case, `town01_sky_panels_seen_from_behind_do_not_arm_the_gate` the
+  sky panels.
+
+**The mesh set** (`FieldOccluders::occluding_draws_where`, the same kernel
+on both hosts). When the gate arms it also answers every static draw with a
+triangle on one of the five eye-to-body segments (`field_occlusion::FadeDraws`),
+keyed by its list (terrain or placements) and object-grid cell - the key
+each host's own baked draw lists keep - plus its object key for posed props.
+Only those draws may dissolve: the hosts stage every other environment draw
+**solid** (`Renderer::set_occlusion_fade_draws` to the
+`OCCL_WORD_ENV_SOLID` word on `flags[2]`; the page's `u_occl_allow == 2`),
+the walk ground included. The circle and the depth test cannot make this
+cut on their own: a cliff beside the character projects inside the circle
+and stands nearer the lens than the character, exactly as the wall in front
+does, so before the set every mesh around the character dissolved once
+anything hid them. The set rides the strength ramp (`FadeFrame`): it holds
+while the fade eases out and empties at zero.
+`town01_cliff_seat_fades_only_the_draws_that_hide_the_character` (disc) and
+`only_the_walls_between_the_eye_and_the_player_may_fade` pin it.
+
+**Arming** (`legaia_engine_screens::field_occlusion::host_fade_arming`, both
+hosts). The fade is a field free-roam feature: off with the host's toggle,
+under a boot, pause or menu-runtime screen, a name-entry prompt, a debug
+vantage, and outside field mode, where the ramp resets. It also stands down
+while a **script owns the camera** (`World::script_holds_camera`): the
+player's engaged bit as retail's field tick reads it. `FUN_801D1344` tests
+`+0x10 & 0x80000` at `0x801D1694` and runs the pad controller and the
+free-roam follow tail (`0x801D17DC`) only with it down, so for the whole
+span a record holds the player the shot is the record's - the gaps between
+its op-`0x45` beats and an APPLY's ease back included, where nothing is
+staged. The modal timeline counts once it has taken a slice, as the camera
+ease reads the bit, so a stand-and-press walk-on beat that re-spawns and ends
+inside one slice keeps the fade along its band. A plain talk keeps the follow
+framing and the fade unless it stages a shot of its own.
+
+`town01`'s measuring beat (`P2[5]`) is the case that needs the engaged bit
+rather than the cutscene arm: Vahn's front door (`P0[29]`, `44 5E`) spawns
+it as a concurrent record, so the modal-timeline cutscene arm never takes the
+frame and its shots reach the screen through the follow arm. Its walk-in
+(`C7 F8 ..` legs under the `45 07 ..` shot at `+0x471`) puts the entrance
+hallway's wall between Vahn and the lens, and without this term the hallway
+dissolves there. Under a script hold the gate does not run and the ramp eases
+out from where it stood, a quarter of the gap per frame - a shot that opens
+with the player behind a wall releases the screen-door the way walking out
+from cover does, one that opens at rest never touches the scene - and when
+the script lets go the ramp eases back in on the gate's verdict.
+`town01_measuring_beat_never_dissolves_the_hallway` (disc-gated, the page's
+runtime) walks into the door and pins it.
+
+**The per-fragment rule** (`occl_keep` in the scene-lights WGSL layer; CPU
+mirror and tunables in `crates/engine-render/src/occlusion_fade.rs`). A
+fragment fades only when all four hold:
+
+- **Its draw is in the mesh set.** The host stages a per-frame draw
+  watermark (`Renderer::set_occlusion_env_draws` to `MeshUniforms.flags[2]`)
+  splitting the scene lists into environment (terrain, placements, posed
+  props) and actors (the player, NPCs - never faded), and of the
+  environment only the mesh set's draws fade.
+- **It is nearer the camera than the player** by more than the depth margin
+  (16 view units, enough to shield the floor tier and coplanar decals at the
+  focus depth). Because actors are exempt per draw, an occluder hugging the
+  character still opens, and stacked occluders open together since the Bayer
+  pattern is screen-aligned.
+- **It lies within the fade circle** around the player's projected centre.
+- **It lies above the player's feet** on screen.
+
+## The feet-line rule
+
+The host stages a second point: the floor under the
+character (`field_occlusion::player_feet`, the floor-tier sample lowered half
+a character height). The screen vector from the projected feet to the
+projected centre is the character's up axis on screen
+(`occlusion_fade::lift_axis`, JS twin `occlLiftAxis`), so a rolled camera or
+the page's mirrored screen X needs no special case. A fragment's fade is
+scaled by how far along that axis it sits (`lift_factor`): zero at and below
+the feet line, full from `OCCL_LIFT_FEATHER_FRAC` (0.5, about knee height).
+A ray from the lens through a fragment below the line meets the player's
+depth under their feet, so it cannot be hiding them; fading it would open a
+black band from the feet to the bottom of the circle, since nothing is
+modelled under a floor tile or inside a rock. The cost is that the shins of
+a character behind a wall stay partly behind it.
+`flat_floor_in_front_of_the_player_never_fades` and
+`wall_between_camera_and_player_still_fades` pin both halves against a real
+perspective camera at several pitches.
+
+**The circle is sized in world units** (`OCCL_RADIUS_WORLD` = 625, about five
+character heights) and projected to pixels per frame at the focus's own view
+depth (`occlusion_fade::radius_px`, JS twin `occlRadiusPx`), so the hole
+covers the same share of the character at every camera distance - about 4.8x
+the character's on-screen height across the play page's zoom range. A
+fraction of the viewport is zoom-invariant by construction and cannot serve
+two framings. The projection needs the frame camera's vertical scale
+`P[1][1]`, which each host recovers from the view-projection it already
+holds: `view_proj = P * V` with `V` rigid, so the length of the product's
+second row is the scale (`view_proj_scale_y` / `occlProjScaleY`). The radius
+clamps (`OCCL_RADIUS_MIN_FRAC` 0.04, `OCCL_RADIUS_MAX_FRAC` 2.25 of the
+viewport height) are guards on that `1/z`, not tuning; the upper one sits
+far above the tightest play-page zoom (about 1.43) so it never caps the
+close-up hole.
+
+**The fade is a screen-door discard** against a 4x4 Bayer threshold
+(`occl_bayer` in the shader prelude). Keep probability ramps from 1.0 at the
+circle's rim down to 0.25 at the centre over a feather band, then blends
+toward the identity by the gate's strength. Discarding in the opaque pass
+(and identically in the semi-blend entries) needs no new pipelines, blend
+state or CPU sorting, and depth writes stay intact. The focus and strength
+ride the per-frame group-2 scene uniform (`SceneLightsUniform`); the
+single-mesh pipelines compile a `return 1.0` stub. Nothing is ever culled,
+so there is no neighbour-blink failure mode.
+
+## Staging
+
+The host stages the focus (`Renderer::set_occlusion_focus`) in
+field free-roam only - the player's floor tier lifted half a character
+height - and clears it for cutscenes (an occluded player there is a
+directorial choice), battle, world map and the boot UI. The arming terms
+combine in `field_occlusion::host_fade_arming`: the host's toggle, a debug or
+VR first-person eye, a boot or menu-runtime screen owning the frame, plus the
+world's field mode and name-entry prompt; a scripted shot or a script holding
+the player answers `ScriptHeld`, which skips the visibility gate and eases
+the ramp out.
+
+## The browser play page ships the same fade
+
+`occl_keep` / `occl_bayer`
+have GLSL twins in `site/js/webgl-shaders.js` (tunables mirrored at the top
+of that file, in lockstep with `occlusion_fade.rs`), staged through
+`TmdRenderer.setOcclusionFocus(world_pos, strength, feet_pos)` with strength
+and both points from the engine's `play_occlusion_fade` export.
+`renderAssembled` projects the focus with the view-projection it builds for
+the scene draws, and the per-draw word rides the `u_occl_allow` uniform:
+`0` on the player / NPC placements (`noOccl`), `2` on environment outside
+this frame's mesh set (`occlSolid`, from the engine's
+`field_occlusion_fade_draws` mask), `1` on the rest. The other WebGL pages
+never stage a focus.

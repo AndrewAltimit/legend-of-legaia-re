@@ -430,7 +430,7 @@ impl SceneHost {
     /// whole visit, which ends in `0x3F` to `MAP03`. The scene reuses
     /// `taiku`'s map, but its own pack replaces every room mesh the beat
     /// never frames with a three-vertex stub, so a free roam there walks
-    /// floors with no walls ([`renderer.md`](../../../../../docs/subsystems/renderer.md#a-cutscene-scenes-stub-meshes)).
+    /// floors with no walls ([`renderer.md`](../../../../../docs/subsystems/renderer/culling.md#a-cutscene-scenes-stub-meshes)).
     // REF: FUN_801D1EC4, FUN_801D5630, FUN_8003BDE0
     pub(super) fn picker_pass_through(&self, ranked: &[SceneArrival]) -> bool {
         // Only the inbound arrivals: a scene's own seats are no door.

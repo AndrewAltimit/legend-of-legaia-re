@@ -647,7 +647,7 @@ Worked example, battle command-menu state (`TR = (0, 1280, 7680)`, pitch
 `Ez = 6260`, so Vahn's 425 units project to 70 px. The framebuffer agrees -
 soles on row 169, hair near 106, and 169 is where the seat projects under the
 retail screen centre `OFY = 114`
-([`renderer.md`](../subsystems/renderer.md#the-screen-the-gte-projects-onto-is-320x224-not-320x240)).
+([`renderer.md`](../subsystems/renderer/frame-setup.md#the-screen-the-gte-projects-onto-is-320x224-not-320x240)).
 A party member is just under a third of the frame in the resting menu
 framing.
 

@@ -758,7 +758,7 @@ A landed catch is drawn twice over, by two actors that carry the same body: scen
 
 1. the first tick seats the height `+0x16 = 0x7D0 - hang`; each tick adds `4 * step` to the plate counter `+0x1A` and takes `18 * step` off the height, held at `-hang` (`0x801D52CC..0x801D5388`), so the fish rises into the frame from below and settles;
 2. it links one Gouraud line (`0x50` packet, `0x801D538C..0x801D53E8`) from `(x, 0)` in colour `0x30` down to `(x, y)` in colour `0x80`, `(x, y)` being the tie vertex's projection `DAT_801D9154` from the previous frame's draw;
-3. `FUN_801d67bc` draws the body. Bit `0x400` of `+0x52` sends the node through `FUN_8001CF50`'s camera-lock arm ([renderer](renderer.md#camera-relative-nodes-fun_8001cf50)): the position `(0, y, 0x3E8)` is taken in eye space, times the base scale. The matrix is the base `6 * I` turned by the angles, multiplied by the base once more through `MVMVA` with the 16-bit `IR` saturating, so an axis-aligned pose - every disc pose is one - draws at eight times, not six or thirty-six, then the render scale.
+3. `FUN_801d67bc` draws the body. Bit `0x400` of `+0x52` sends the node through `FUN_8001CF50`'s camera-lock arm ([renderer](renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50)): the position `(0, y, 0x3E8)` is taken in eye space, times the base scale. The matrix is the base `6 * I` turned by the angles, multiplied by the base once more through `MVMVA` with the 16-bit `IR` saturating, so an axis-aligned pose - every disc pose is one - draws at eight times, not six or thirty-six, then the render scale.
 
 The retail film holds the tie at `(159, 92)` once the fish settles; the port's kernel lands it at `(160, 93)`.
 

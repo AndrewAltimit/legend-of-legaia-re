@@ -21,7 +21,7 @@ field's [draw order](#the-field-sorts-by-each-primitives-link). The hosts run PS
   quotient, the screen point floored, and the `IR` / `SZ` / `SX` / `SY` limits
   (`gte_place_prim`, from `camera_frame::gte_saturation`'s `H` and `sz_per_w`,
   on the field, the overworld and in battle)
-  ([renderer](renderer.md#whole-units-inside-the-limits)).
+  ([renderer](renderer/limits.md#whole-units-inside-the-limits)).
 - **Sub-pixel vertex snap ("vertex jitter").** Clip-space `x`/`y` are
   truncated onto the 320 x 240 stage's pixel grid (rows top-down), whatever
   scale the host draws the stage at - the GTE's `SX` / `SY` are an
@@ -95,7 +95,7 @@ one fixed-function pipeline per mode, each with its own fragment entry
 mode `F` times the mode's factor (`0.5` over a `0.5` background constant for
 mode 0, `0.25` for mode 3; mode 2 is reverse-subtract), in PSX mode the term
 that lands the GPU's truncating 5-bit result
-([renderer](renderer.md#psx-mode-blends-at-the-gpus-5-bit-precision)). Blend draws depth-test (`LessEqual`) but don't write
+([renderer](renderer/knobs-faithful.md#psx-mode-blends-at-the-gpus-5-bit-precision)). Blend draws depth-test (`LessEqual`) but don't write
 depth, and run after all opaque scene draws. `blend_apply` is the CPU
 mirror the blend-state mapping is unit-tested against.
 
@@ -689,7 +689,7 @@ Every rule above reads the primitive's corner record, and the record comes from
 the primitive plan (`prim_near_reject::prim_corner_plan`), which takes two
 triangles sharing an edge as one `GT4` in packet order: corners `v0 v1 v2 v3`,
 halves `(v0, v1, v2)` and `(v1, v3, v2)`. The far arm (`FUN_8002735C`, a raised
-`+0x42` node, [what a raised node draws](renderer.md#what-a-raised-0x42-draws))
+`+0x42` node, [what a raised node draws](renderer/mesh-leaf.md#what-a-raised-0x42-draws))
 links a kept quad as two `GT3` packets fanned on `v0`-`v3`, each in its own
 bucket, and `object_effect::far_arm_mesh` emits that fan on shared corners, so
 the plan records it in outline order. The console rule (`prim_tri_at`) tests
@@ -973,7 +973,7 @@ In PSX mode the field pass draws each primitive at the depth of its ordering-tab
 link rather than per pixel (`Renderer::set_field_prim_order`, `prim_mean_depth` on
 the vertex stage), wherever the ground keeps retail's buckets: a frame whose ground
 takes the dropped floor depth-tests its meshes per pixel instead
-([renderer](renderer.md#off-retails-vantage-the-floor-is-depth-tested-a-few-units-lower)).
+([renderer](renderer/field-ground.md#off-retails-vantage-the-floor-is-depth-tested-a-few-units-lower)).
 Retail has no depth buffer, and three rules set the link:
 
 - A primitive links at the mean `SZ` of its corners (`mfc2 s2, OTZ` / `andi s2,
@@ -982,7 +982,7 @@ Retail has no depth buffer, and three rules set the link:
 - A primitive of a draw whose colour word carries `0x10000000` links at its
   farthest corner, the banks' max of `SZ0..SZ3` (`FUN_80045194` at
   `0x800452AC..0x800452F8`). The word comes from an object record's flag `0x800`
-  ([renderer](renderer.md#a-decoration-cell-with-record-flag-0x800-sorts-at-its-farthest-corner)),
+  ([renderer](renderer/field-ground.md#a-decoration-cell-with-record-flag-0x800-sorts-at-its-farthest-corner)),
   on a decoration cell and on a placed object alike (`FUN_8003A55C` at `0x8003A754`).
 - An actor whose `+0x10` carries a bit of `0x80800000` draws with the table base
   `0x28` lower, ten buckets nearer (`FUN_8001ADA4` at `0x8001B204..0x8001B21C`,
@@ -1332,7 +1332,7 @@ This crate keeps the WGSL twin (`dyn_light` / `scene_point_gain` in
 part only wgpu has: `scene_lights::light_view_proj` and the per-light PCF
 shadow pass (`set_dyn_shadows`, default on; `--no-dyn-shadows` / the `Y`
 key). The full model is on
-[renderer.md](renderer.md#enhanced-lighting-enhancement-default-on).
+[renderer.md](renderer/enhanced-lighting.md).
 
 ## Camera-occlusion fade (enhancement, NOT retail)
 
@@ -1414,7 +1414,7 @@ nothing and, if the pass was never built, costs nothing. The pass
 against the scene and reading its depth for a soft intersection. The browser
 play page draws the same frame through `site/js/webgl-fog-volume.js`, a GLSL
 transcription. The simulation, the scene styles and the shading recipe are
-on [renderer.md](renderer.md#volumetric-ground-fog-enhancement).
+on [renderer.md](renderer/ground-fog.md).
 
 **Ground field.** Each field scene's `FogGround`
 (`engine-scene::fog_ground::source_for_scene`, captured at scene load by both
@@ -1445,7 +1445,7 @@ with gaps - a pour mask along the rim, eroded tendrils, puffs - spread
 outward as a slab, with the constants in the frame header
 (`FOG_SPILL_CONSTANTS`, `FOG_HAZE_CONSTANTS`). A frame without a field binds
 one full-coverage texel, which is the bank as it was before. The recipe is
-on [renderer.md](renderer.md#volumetric-ground-fog-enhancement).
+on [renderer.md](renderer/ground-fog.md).
 
 **Battle profile.** `fog_volume::BATTLE_FOG` sets a battle's bank to a third
 of the field opacity and an ankle-high depth, so the stage floor stays

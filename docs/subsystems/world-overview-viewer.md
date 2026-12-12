@@ -593,7 +593,7 @@ alpha for the PSX word-0 cutout rule). The per-vertex packet-colour
 stream goes with the buffers - the same `pack_mesh_flat_rgba()` the page
 hands the shader - and lands as `COLOR_0`, so the file carries the
 `texel * colour / 128` shading rather than the raw texels
-([renderer](renderer.md#the-same-shading-in-an-exported-glb)). The
+([renderer](renderer/lighting.md#the-same-shading-in-an-exported-glb)). The
 continent ground is a synthesized heightfield with no packet stream on
 either path, so it exports exactly as the canvas draws it. The animated
 ocean backdrop is a screen effect, not geometry, and is excluded. The asset-viewer page's

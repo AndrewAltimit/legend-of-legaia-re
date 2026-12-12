@@ -278,7 +278,7 @@ engine's. Its texture page and CLUT rows are byte-identical to retail's,
 and the rest was the bowl's six screen-sized `POLY_FT4`s (corners up to
 `216` px off screen), whose corners are where the GTE's saturated `IR` and
 `SZ` put them, not a pinhole projection
-([renderer](../../subsystems/renderer.md#the-gtes-register-limits)). With the
+([renderer](../../subsystems/renderer/limits.md#the-gtes-register-limits)). With the
 limits applied under PSX mode `noaru_field_card_walk` reads `.907`
 (`.822` before).
 
@@ -575,7 +575,7 @@ brown, and the semi-transparent sea (`(B + F) / 2`) blended into it.
 So is the overworld curvature table's build offset. Opening the map
 display rebuilds the table under the running frame's `OFY`, which lifts
 every bent overworld draw six rows until the next scene load
-([renderer](../../subsystems/renderer.md#the-overworld-curvature-table-fun_800271a8)),
+([renderer](../../subsystems/renderer/frame-setup.md#the-overworld-curvature-table-fun_800271a8)),
 and that is pad history: `sebucus_overworld_resident`'s player had opened
 the map, its table's entry `0` reads `-6`, and a seat drawn from the
 fresh load sat six rows under retail's frame. The entry goes to the child

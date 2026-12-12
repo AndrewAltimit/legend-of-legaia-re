@@ -480,7 +480,7 @@ Arm 5's spawns all sit behind its countdown's expiry (`bgtz t0,0x801F74B0` at
 records are radius-`0x800` cylinders textured off page `0x9` / `0x8A` (op `0x1F`
 ORs texture mode `2` into `+0x9E`): `0x801F8D44` with word `0xC1000000`, which
 keeps the dispatcher's winding test, and `0x801F8DA8` with `0xC9000000`,
-which draws both sides ([renderer](../renderer.md#the-field-pass-culls-back-faces)).
+which draws both sides ([renderer](../renderer/culling.md#the-field-pass-culls-back-faces)).
 
 <a id="prot-0965-doomsday"></a>
 

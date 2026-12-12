@@ -554,7 +554,7 @@ an orbit clock. `evil_medallion_rage_battle` is one.
   `0x3C3C3C`, sunk `183` - and the frame's ordering table carries no packet
   for it. Its render node's `+0x42` reads `1`: the defeat sink raises it
   beside the height (`0x800504AC`), and the battle draw clips such a body at
-  the stage floor ([renderer](../../subsystems/renderer.md#the-disc-does-ship-writers-of-0x42)),
+  the stage floor ([renderer](../../subsystems/renderer/mesh-leaf.md#the-disc-does-ship-writers-of-0x42)),
   so a lying body `183` down is wholly under it. Both hosts clip it now; the
   engine's body had also been drawn **raised** by its sink, its height going
   into the placement unflipped.

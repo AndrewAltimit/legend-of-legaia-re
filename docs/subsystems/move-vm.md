@@ -225,7 +225,7 @@ subsection under the table.
 | `0x12` | - | 2 | `+0x7A = v1` (scale Z) |
 | `0x13` | - | 0x10 | Draw-kind-4 node, default emitter - [below](#draw-kind-4-setup-ops-0x13-0x23-0x42) |
 | `0x14` | - | 5 | `+0xC0/+0xC2/+0xC4/+0xC6 = v1..v4 << 3` (duration + colour channels) |
-| `0x15` | - | 2 | `+0x52 = v1`; `v1 & 0x400` also clears flag bit `0x80`. Bits `0x780` make the node [camera-relative](renderer.md#camera-relative-nodes-fun_8001cf50) |
+| `0x15` | - | 2 | `+0x52 = v1`; `v1 & 0x400` also clears flag bit `0x80`. Bits `0x780` make the node [camera-relative](renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50) |
 | `0x16` | `STUB` | 2 | Calls `FUN_80024C80(actor, v1)`, a bare `jr ra` (`ghidra/scripts/funcs/80024c80.txt`) |
 | `0x17` | - | 2 | Battle-overlay escape `FUN_801F30C4(actor, v1)` - [below](#0x17---battle-overlay-escape) |
 | `0x18` | - | 2 | Loop-open A: `+0x88 = PC`, `+0x8C = v1` - [below](#loop-pairs-0x18--0x19-and-0x1a--0x1b) |
@@ -721,7 +721,7 @@ undrawn.
 `0x394` of the scene's stager bundle, `model_sel 0x4C` (pack slot `71`, an
 additive `GT4` fan on texture page `0x37`), word `0xC9000000`. That word's
 `0x08000000` makes the dispatcher draw it both-sided
-([renderer](renderer.md#the-field-pass-culls-back-faces)), and its
+([renderer](renderer/culling.md#the-field-pass-culls-back-faces)), and its
 render-mode-4 sibling at the same seat scrolls the fan's texture.
 `new_game_cutscene_intro_a` reads `1.000` with the part drawn.
 

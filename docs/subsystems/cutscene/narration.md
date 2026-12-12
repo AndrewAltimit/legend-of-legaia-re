@@ -288,7 +288,7 @@ textured quad.
 Two move-VM stager parts, records 21 and 22 of `opdeene`'s stager bundle,
 spawned as children (`25 15`, `25 16`) of record 20, itself a child (`25 14`) of record 4, which
 the opening timeline `P2[18]` installs at `+0x65D` (`34 30 03`). Both programs open
-`07 (0, 0, 792)` / `(1, 1, 792)`, `15 0400` (camera-locked, [renderer](../renderer.md#camera-relative-nodes-fun_8001cf50)),
+`07 (0, 0, 792)` / `(1, 1, 792)`, `15 0400` (camera-locked, [renderer](../renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50)),
 `23` (the draw-kind-4 sprite arm: the 112x32 rect at tpage `6`, CLUT `0x40` = `(0, 1)`), then
 `0C` with colour word `0xC9..` / `0xCA..` - ABR `1` for the face, ABR `2` for the shadow one
 pixel down-right - and level `0xFFF` (fully cued to black), and `0D FFBC` ramps the level to `0`:

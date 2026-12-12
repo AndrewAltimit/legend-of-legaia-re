@@ -78,7 +78,7 @@ is `tr_eye.z` (slot 5). See
 calls `RotMatrixX` / `RotMatrixY` / `RotMatrixZ` (`0x800461A4` / `0x8004629C` / `0x8004638C`)
 over the same globals, is the per-node camera-relative variant, reached only for a node whose
 `+0x52` carries a bit of `0x780`
-([`renderer.md`](../renderer.md#camera-relative-nodes-fun_8001cf50)).
+([`renderer.md`](../renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50)).
 
 ### Snap or glide
 

@@ -500,7 +500,7 @@ kill-capable hit at arm 26: the band folds the cast once.
 **Puera's glow and crystals.** The yellow glow at the screen's edge through
 arms 13..19 is arm 12's record `0x801F939C`, a camera-locked additive ring
 that only the GTE's divide cap brings on screen
-([renderer](../renderer.md#the-gtes-register-limits)); arm 13's `0x801F93E8`,
+([renderer](../renderer/limits.md#the-gtes-register-limits)); arm 13's `0x801F93E8`,
 an additive polar-textured disc of radius `0x680` on the stage, is a
 separate part. Arm 18 seats twenty-three spikes (`0x801F989C`, effect-library
 mesh `0x19`) on a standing ring before the creature; arm 19's pass

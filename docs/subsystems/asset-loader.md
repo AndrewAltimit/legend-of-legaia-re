@@ -189,7 +189,7 @@ Engines that drive a from-scratch scene loop call [`SceneResources::build_target
 2. Collects the union of all prim-target rectangles (CLUT rows + texture-page UV bboxes the meshes will sample).
 3. Walks every TIM and decides per-block whether to upload it, suppressing the image block when it would land on a CLUT row another mesh references and vice-versa.
 
-This matches what the retail field loader does (DMA only the texture bytes the current scene's meshes need) and avoids the 4bpp-vs-256-wide CLUT collisions an unfiltered upload produces, which drop most textured prims through the prim filter. See [`renderer.md`](renderer.md#engine-side-targeted-upload--shared-blocks) for the engine-side wiring.
+This matches what the retail field loader does (DMA only the texture bytes the current scene's meshes need) and avoids the 4bpp-vs-256-wide CLUT collisions an unfiltered upload produces, which drop most textured prims through the prim filter. See [`renderer.md`](renderer/vram.md#engine-side-targeted-upload--shared-blocks) for the engine-side wiring.
 
 ### Field-shared CDNAME blocks
 

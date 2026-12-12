@@ -4,7 +4,7 @@ Part of the [retail comparison corpus](../retail-compare.md): how retail's displ
 
 Retail's drawing area is `320 x 224` at draw offset `(0, 4)` / `(0, 244)`,
 and the display scans out from the same origin
-([renderer](../../subsystems/renderer.md#the-screen-the-gte-projects-onto-is-320x224-not-320x240)),
+([renderer](../../subsystems/renderer/frame-setup.md#the-screen-the-gte-projects-onto-is-320x224-not-320x240)),
 so the compared frame is the top `224` rows of the display crop - the rows
 below are never drawn. A state whose display is not `320` wide is not
 scored; every seeded corpus state's is. The port keeps a
@@ -156,7 +156,7 @@ catches a flood and not a mild over-brightness.
 The clean and enhanced frames do not run the console's polygon-size limit:
 they skip an oversize primitive only when the projection garbles one of its
 corners or PCSX-Redux's limit rejects it
-([renderer](../../subsystems/renderer.md#the-gpu-polygon-size-limit)).
+([renderer](../../subsystems/renderer/limits.md#the-gpu-polygon-size-limit)).
 A primitive the console skips and a PCSX-Redux capture draws, such as the
 Genesis Tree burst's long rays in `vozz_tree_burst`, is drawn by both the
 smoke frame and that state's accuracy frame.

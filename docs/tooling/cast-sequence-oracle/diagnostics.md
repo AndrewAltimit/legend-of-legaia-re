@@ -34,7 +34,7 @@ children (tick, slot, frame count, cursor, position, anim id), and
 `+0x21C`, the tint pass's `+0x74` / `+0x78`, whether the draw takes that cue,
 and its view depth: the engine half of a RAM image's node words. It is how Neo
 Star Slash's arm-6 excess was traced to one cylinder's back faces
-([renderer](../../subsystems/renderer.md#the-field-pass-culls-back-faces)).
+([renderer](../../subsystems/renderer/culling.md#the-field-pass-culls-back-faces)).
 
 `LEGAIA_DIAG_CAST_BODIES=1` (also through `--engine-env`) adds `bodies.csv`, a row a
 body a tick with no header: tick, actor slot, monster flag, drawn flag, triangles (a

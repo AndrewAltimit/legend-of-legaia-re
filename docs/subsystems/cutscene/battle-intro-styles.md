@@ -128,7 +128,7 @@ outer bands stop being circular and become the screen rectangle.
   bound.
 - **Inbound bands are cut by the GPU, not by a clip.** The prim leaves hand the GPU the GTE's
   saturated `SXY`, and the GPU skips either triangle of a quad whose corners lie more than `1023`
-  pixels apart across or `511` down ([renderer](../renderer.md#the-gpu-polygon-size-limit)). A band
+  pixels apart across or `511` down ([renderer](../renderer/limits.md#the-gpu-polygon-size-limit)). A band
   flying at the lens carries the clamped screen-rectangle corners, so its quads saturate and
   vanish on the console well before the `> 0x80` gate drops the band. The port applies the same
   per-triangle rule to every intro quad (`battle_intro::gpu_span_cut`, shared with the tile

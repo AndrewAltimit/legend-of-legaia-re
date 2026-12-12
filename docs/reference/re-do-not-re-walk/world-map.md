@@ -80,4 +80,4 @@ a GTE-opcode census that finds the light handlers but not who reaches them. The 
 flags `0x10..=0x17` goes through `NCCS` / `NCCT`; `cave01`'s walls are all such
 groups, and its retail frame is the light's. A white back colour (`town01`'s
 op `4C 8A`) makes the town's lit rows look baked. See
-[`renderer.md`](../../subsystems/renderer.md#the-light-source-rows).
+[`renderer.md`](../../subsystems/renderer/lighting.md#the-light-source-rows).

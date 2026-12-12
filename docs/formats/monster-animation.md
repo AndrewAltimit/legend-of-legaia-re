@@ -761,7 +761,7 @@ and the action entries carry steps up to several hundred units
 - **Nodes.** The rigid-per-object model maps directly onto glTF node animation: each TMD object becomes a node, and the keyframe stream drives its `translation` / `rotation` channels (the `Rz·Ry·Rx` order recomposed as a quaternion).
 - **Axes.** A root node rotates the rig 180° about X to convert the PSX `+Y`-down space to glTF's `+Y`-up.
 - **Palettes.** The per-prim CLUTs (`cba & 0x3F`) that one glTF material cannot index are baked into a vertical palette atlas, with each vertex's `V` remapped into its palette band.
-- **Shading.** A `COLOR_0` attribute carries the prim's packet word as the `texel * colour / 128` blend factor, over a material marked `KHR_materials_unlit`. Retail applies no light source, so a lit material would invent one; see [the renderer page](../subsystems/renderer.md#the-same-shading-in-an-exported-glb).
+- **Shading.** A `COLOR_0` attribute carries the prim's packet word as the `texel * colour / 128` blend factor, over a material marked `KHR_materials_unlit`. Retail applies no light source, so a lit material would invent one; see [the renderer page](../subsystems/renderer/lighting.md#the-same-shading-in-an-exported-glb).
 
 ## See also
 

@@ -27,7 +27,7 @@ or cpal, so it builds for native and `wasm32` alike.
   samples and light clustering, the nearest-to-player pick and prop light
   sets that follow the actor, `LightingMood` / `TimeOfDay`, the glow
   sprites, and `shade` - the CPU mirror of both shader twins. Not retail; see
-  [renderer.md](../../docs/subsystems/renderer.md#enhanced-lighting-enhancement-default-on).
+  [renderer.md](../../docs/subsystems/renderer/enhanced-lighting.md).
 - `screen_prim` - screen-space PSX primitives (`ScreenPrim` / `ScreenQuad` /
   `FlatQuad`), the four ABR blend classes, and `build_geometry`, the one
   ordering-table walk either host consumes.

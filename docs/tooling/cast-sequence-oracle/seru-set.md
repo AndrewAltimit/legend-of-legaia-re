@@ -22,7 +22,7 @@ classes found there are each a few lines of the director:
   which on retail's steps add turn for turn with the recording (arm 16 `.690` to
   `.724`, film `.865` to `.881`);
 - the ground shadow's pitch / roll gate, which reads the battle body's `+0x44` /
-  `+0x48` ([renderer](../../subsystems/renderer.md#the-ground-shadow)): Kemaro's frozen
+  `+0x48` ([renderer](../../subsystems/renderer/battle-actor.md#the-ground-shadow)): Kemaro's frozen
   victim casts none (arm `0x12` `.820` to `.825`).
 
 The step track has a seat's own trap: a pass that applies the recording's step after

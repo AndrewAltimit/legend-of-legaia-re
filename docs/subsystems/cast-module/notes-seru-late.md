@@ -180,7 +180,7 @@ pass (`0x801F7B40..0x801F7B88`, `0x801F8184..0x801F81B0`), the pull-back the
 shards fly in.
 
 The creature's render node `+0x42` (the floor clip, see
-[renderer.md](../renderer.md#what-a-raised-0x42-draws)) goes up as arm 4 seats
+[renderer.md](../renderer/mesh-leaf.md#what-a-raised-0x42-draws)) goes up as arm 4 seats
 it (`0x801F7094`) and down on arm 5's exit (`0x801F7254`): its appear clip
 starts under the floor and climbs out through the summoning beams, so nothing
 of it shows while the beams stand. Arm 11's hit raises it again
@@ -340,7 +340,7 @@ the stage floor, the ring (`0x3E`, colour `(8, 246, 8)`, ABR `3`), and the stage
 additive fade (`0x2B`, `(0x73, 0x73, 0x9B)`, ABR `1`) over them. The recorded pixel is that sum
 with the ring's modulate unsaturated, `texel * 246 / 128` quartered (`G` `27` against `27`
 predicted, `31` where it saturates): that emulator clamps only the sum, where the console
-clamps the foreground first ([renderer](../renderer.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
+clamps the foreground first ([renderer](../renderer/knobs-faithful.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
 With the instrument blending the raw modulate, arm 12 reads `.978` against `.881` and the
 `0x87` film `.986` against `.964` on `--rand-track`. Grade `capture`.
 

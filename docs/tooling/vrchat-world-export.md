@@ -252,7 +252,7 @@ those as they always built; see [its frame note](../../scripts/vrchat-world/READ
 
 `SceneMesh::indices` keep retail's order, and a field mesh's front face runs
 clockwise on the Y-down screen (the positive `NCLIP` retail's handlers keep,
-[`renderer.md`](../subsystems/renderer.md#the-field-pass-culls-back-faces)).
+[`renderer.md`](../subsystems/renderer/culling.md#the-field-pass-culls-back-faces)).
 glTF's front face runs counter-clockwise and a rotation leaves on-screen order
 alone, so the bake reverses every triangle. A viewer that honours winding then
 keeps what retail's cull keeps: town01 culled by glTF's rule from three retail

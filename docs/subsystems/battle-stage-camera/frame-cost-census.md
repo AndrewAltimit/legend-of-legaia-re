@@ -96,7 +96,7 @@ Grade `disassembly` for the walk's place ahead of the draw, `capture` for the fi
 A sinking body costs more than it links. The defeat fade's sink raises the body's `+0x42`
 (`0x800504AC`), and `FUN_80048A08` then sends every object of it through `FUN_8001C204` and
 the TMD renderer `FUN_8002735C` instead of the dispatcher's leaves
-([a raised `+0x42`](../renderer.md#what-a-raised-0x42-draws)), which runs its GTE work on every
+([a raised `+0x42`](../renderer/mesh-leaf.md#what-a-raised-0x42-draws)), which runs its GTE work on every
 primitive of the object. A `--gpu-cost` recording of `battle_jou_party_vahn_chain_open`, one
 PC sample a vsync, finds the pass inside `0x8002735C..0x80028098` and `0x8001C2xx` through the
 target's sink in state `0x20` and nowhere else, its table's polygon count level with the

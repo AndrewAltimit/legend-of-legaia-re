@@ -408,13 +408,13 @@ GTE light against its normal. Under the scene-load light (back colour
 `0x202020`) the right wall, whose faces turn from the light, falls to an eighth
 of its texel and the left wall rises past neutral. Drawing the lit rows at the
 neutral `0x80` paints both walls at their raw texel
-([`renderer.md`](../../subsystems/renderer.md#the-light-source-rows)).
+([`renderer.md`](../../subsystems/renderer/lighting.md#the-light-source-rows)).
 
 ## A floor follower stands on the floor where it stands
 
 A placed object whose bind raised the floor-follow class bit (`31 11`) takes
 its height from the floor under its actor on every tick it is in view
-([renderer](../../subsystems/renderer.md#field-static-object-placement-town01)),
+([renderer](../../subsystems/renderer/vram.md#field-static-object-placement-town01)),
 and a script that walks the actor off its `.MAP` seat carries it onto the
 floor at its new place. `town01`'s record 8, the cliff-top sky strip
 (pack 25), is seated at `(3648, 32)`, where the floor reads `16`, and stands

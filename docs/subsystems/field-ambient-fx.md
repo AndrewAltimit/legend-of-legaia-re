@@ -1005,7 +1005,7 @@ byte layout):
 The walk runs once per game frame, and the update ages each record by
 `rate * [0x1F800393]`, the frame step the pacer `FUN_80016B6C` measured in
 VSyncs (grade: disassembly; the chain is in
-[`renderer.md`](renderer.md#field-fog-sheets-fun_8003f348)). The walk draws
+[`renderer.md`](renderer/vram-passes.md#field-fog-sheets-fun_8003f348)). The walk draws
 nothing from `rand()`; only the spawner does. The port walks it on the game
 pass alone: the pass banks its frame step as the walk's `dt`, and a vsync
 between passes walks nothing (grade: capture - a PCSX-Redux film of the pool on
@@ -1330,7 +1330,7 @@ oscillators.
   `rand()` through `engine-system::rand::bios_rand_shape`. The
   effect-texture pool is underlaid beneath each scene build on unwritten
   cells only. A separate non-retail volumetric ground fog never touches this
-  pool ([renderer](renderer.md#volumetric-ground-fog-enhancement)).
+  pool ([renderer](renderer/ground-fog.md)).
 
 ## Evidence
 

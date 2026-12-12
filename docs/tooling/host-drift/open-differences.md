@@ -91,7 +91,7 @@ brighter floor came from. At the same camera globals the window's glow disc has
 retail's packets to the pixel: centre `(170, 220)`, the near rim at `(605, 286)`,
 `(592, 327)` and `(575, 253)`, centre colour red `191`, green `159`, blue `127` and rim `6`
 on both sides. Rows `224..239` are frame the
-hardware never shows ([renderer](../../subsystems/renderer.md#the-screen-the-gte-projects-onto-is-320x224-not-320x240)).
+hardware never shows ([renderer](../../subsystems/renderer/frame-setup.md#the-screen-the-gte-projects-onto-is-320x224-not-320x240)).
 
 The round HUD now waits for the spin as retail's does: the spin is cabinet state
 `0x35`'s body, which holds until the yaw passes a full turn, and the HUD is drawn
