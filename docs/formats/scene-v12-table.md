@@ -41,7 +41,7 @@ The suffix pool is in `SCUS_942.54`: `0x8007B3BC` `.MAP`, `0x8007B3C4` `.PCH`, `
 | Extraction file | Really is | Evidence |
 |---|---|---|
 | `0093_map01.BIN` | **garmel**'s table | raw `95 = 94 + 1` |
-| `0084_suimon.BIN` | Drake `map01`'s table | raw `86 = 85 + 1`; it alone carries `b2 = 0x26`, the `P2[38]` fly-in record [`cutscene.md`](../subsystems/cutscene.md#record-spawn-mechanisms-live-probe-pinned) pins to `map01` |
+| `0084_suimon.BIN` | Drake `map01`'s table | raw `86 = 85 + 1`; it alone carries `b2 = 0x26`, the `P2[38]` fly-in record [`cutscene/opening.md`](../subsystems/cutscene/opening.md#record-spawn-mechanisms-live-probe-pinned) pins to `map01` |
 | `0002_gameover_data.BIN` | `town01`'s table | raw `4`; carries the opening trigger record `(0x1D, 0x5B, 0x03)` = P2[3] at the arrival tile |
 
 ## On-disc layout
@@ -73,7 +73,7 @@ The header is the same four-kind directory the per-tile lookup reads for the `.M
 | `+2` | `p2_record` (`b2`) | MAN **partition-2 record index** spawned on step-on. |
 | `+3` | `gate` (`flag`) | `0x01` in all 97 entries: "spawn on walk-on". The `.MAP` block's gate-0 object-bind class never appears in a `.PCH`. |
 
-`(b0, b1)` are tile coordinates on every scene class; `b0` is not a scene-local resource index. Records sharing a `b2` are **multi-tile strips of one trigger** - a gate several tiles wide gets one record per tile. The record's own C1 / C2 story-flag gates still apply at spawn time (`FUN_8003BDE0` vs `DAT_80085758`; see [`cutscene.md`](../subsystems/cutscene.md#record-spawn-mechanisms-live-probe-pinned)).
+`(b0, b1)` are tile coordinates on every scene class; `b0` is not a scene-local resource index. Records sharing a `b2` are **multi-tile strips of one trigger** - a gate several tiles wide gets one record per tile. The record's own C1 / C2 story-flag gates still apply at spawn time (`FUN_8003BDE0` vs `DAT_80085758`; see [`cutscene/opening.md`](../subsystems/cutscene/opening.md#record-spawn-mechanisms-live-probe-pinned)).
 
 Example, garmel's table (`0093_map01.BIN`, `param = 12`):
 
@@ -247,4 +247,4 @@ No question on this format is open. Readings that do not hold, each with the ins
 - [Scene bundles overview](scene-bundles.md) - the other scene-prefixed asset layouts.
 - [Field/event script VM](../subsystems/script-vm.md) - `FUN_801DE840`, the runtime that executes the spawned partition-2 records.
 - [Field locomotion](../subsystems/field-locomotion.md#trigger-block-0x10000---four-kind-sub-tables) - the `.MAP` `+0x10000` trigger block this file extends, and the engine's `field_regions` port of the lookup.
-- [Cutscene routing](../subsystems/cutscene.md#record-spawn-mechanisms-live-probe-pinned) - the walk-on trigger → `FUN_8003BDE0` record-spawn chain (the `map01` / `town01` opening legs fire from these records).
+- [Cutscene routing](../subsystems/cutscene/opening.md#record-spawn-mechanisms-live-probe-pinned) - the walk-on trigger → `FUN_8003BDE0` record-spawn chain (the `map01` / `town01` opening legs fire from these records).

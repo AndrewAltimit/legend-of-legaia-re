@@ -374,7 +374,7 @@ they halt two that run `2B 38 80 00` (hue `+0x38`, saturation `+0x80`). Those
 capture the grey rows, tint them on two uploads and halt in turn. A halted part
 uploads nothing more and its buffer is freed, so the last tint stays in VRAM
 for the rest of the scene: the opening's sepia
-([cutscene](cutscene.md#full-scene-sepia-grade-the-gold-prologue-look)). A PCSX-Redux stamp of
+([cutscene](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look)). A PCSX-Redux stamp of
 `FUN_80019D50`'s arguments off `s1_newgame_field` reads the tint parts'
 buffers grey where the grey parts' read the disc colours (`(13, 10, 9)` became
 `(13, 13, 13)`), and the uploads on `opstati`'s game frames 1, 3 and 4 and

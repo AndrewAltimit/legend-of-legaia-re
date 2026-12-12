@@ -328,7 +328,7 @@ not after it. The engine plays the walk the same way. Its legs once
 stepped one unit a vsync and freed the next op on the vsync after a landing,
 which put Vahn about a dozen vsyncs ahead of the glide over the record's five
 walks and turns; on the game-frame grid
-([cutscene](../../subsystems/cutscene.md#record-pacing---the-60-hz-sub-clock))
+([cutscene](../../subsystems/cutscene/record-pacing.md))
 the gated state stands `8` units from retail's player.
 
 The frame matches once the overworld scales about the right point. The

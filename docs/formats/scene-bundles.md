@@ -292,7 +292,7 @@ Rules that follow:
 
 Per-mesh world placement and mesh selection come from the field map's object table (`FUN_8003a55c`; parser `legaia_scene_formats::field_objects`, which resolves each object's `pack_index` into this pack) - see [`field-locomotion.md`](../subsystems/field-locomotion.md#object-record-format-0x0000-0x20-byte-stride). Field rendering uploads every TIM (`upload_all_tims`, matching the retail field loader).
 
-`opdeene`'s entry 0749 holds 72 TMDs + 51 TIMs. One of the TIMs is the baked **112×32 caption strip *"It was the Seru."*** (LZS offset `0x01EC30`, two CLUT palettes for the fade), drawn between the two narration crawls: the reveal is a scene texture, not a font string ([`cutscene.md`](../subsystems/cutscene.md#narration-playback---the-crawl-roller-fun_80037174)).
+`opdeene`'s entry 0749 holds 72 TMDs + 51 TIMs. One of the TIMs is the baked **112×32 caption strip *"It was the Seru."*** (LZS offset `0x01EC30`, two CLUT palettes for the fade), drawn between the two narration crawls: the reveal is a scene texture, not a font string ([`cutscene/narration.md`](../subsystems/cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174)).
 
 ### A `Flag` descriptor streams an extra file
 

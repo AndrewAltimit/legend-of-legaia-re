@@ -104,7 +104,7 @@ A score that starts late is late in every second after it, and each second is re
 | `new_game_cutscene_intro_a` | `1.00` | `0.10` s | the prologue |
 | `vahn_walks_out`, `rim_elm_zoom_intro` | `1.00`, `1.00` | `0.05`, `0.15` s | Rim Elm's opening: the river alone, then the town's track over it |
 
-A battle end is read from its score's ramp on, because a replay stands anywhere in the fight's score. Both returns' fields open within `0.1` s of mednafen's, on the [seeking drive's reads](../cutscene.md#a-return-on-a-seeking-drive).
+A battle end is read from its score's ramp on, because a replay stands anywhere in the fight's score. Both returns' fields open within `0.1` s of mednafen's, on the [seeking drive's reads](../cutscene/credits-hold.md#a-return-on-a-seeking-drive).
 Three seconds at the Gimard field's head (`17` to `19`) fit best alone, at `+1.40`, `-0.15` and `-1.25` s; every second from `20` on fits at `0.05` s, and at the shared lag `18` and `19` stand within `1.9` dB.
 
 Seconds `16` and `17` are out of it for one cue the replay plays and retail does not, `0x24B` on the first field frames. `town0b` `P1[7]` calls it (`36 00 80 4B 02`), commits the fight (`3E 00 02`) and then parks its actor off the map (`23 7F 7F`); a state taken inside the fight holds no such record to resume, so the replay's Gimard still stands by the player and speaks again.

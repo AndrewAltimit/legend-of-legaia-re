@@ -1139,7 +1139,7 @@ the opening): **op `0x44` SPAWN_RECORD** in the scene's P1[0] entry script
 (`opdeene` / `opstati` / `opurud`), or the **walk-on tile trigger** at the
 arrival tile (`map01` / `town01`; `FUN_801D1EC4` → `FUN_801D5630` →
 `FUN_8003BDE0`). See
-[`cutscene.md`](cutscene.md#record-spawn-mechanisms-live-probe-pinned).
+[`cutscene/opening.md`](cutscene/opening.md#record-spawn-mechanisms-live-probe-pinned).
 
 **The intro skip.** A held Select at any time after `opdeene`'s timeline arms
 bit 26 fires a name-based scene-change packet straight to `town01`. The press is
@@ -1213,7 +1213,7 @@ runs `BootSession::enter_field_live` on it.
   [`CutsceneNarration`](../../crates/engine-field/src/cutscene_narration.rs)) as
   a child context, so the parent timeline and its camera cuts keep running under
   the scroll. Mechanics:
-  [`cutscene.md`](cutscene.md#narration-playback---the-crawl-roller-fun_80037174).
+  [`cutscene/narration.md`](cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174).
 
 ### Name-entry overlay
 

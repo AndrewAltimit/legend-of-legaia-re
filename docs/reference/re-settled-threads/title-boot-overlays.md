@@ -238,9 +238,9 @@ mode-4 beats bit-exact); `Renderer::set_palette_grade` (`palette_law_word` /
 tableau ground `G/R` 0.890 against retail 0.88); `play-window` renders through `psx_camera_mvp`.
 
 Owning page: [`cutscene.md`](../../subsystems/cutscene.md#in-engine-3d-opening-the-five-scene-new-game-chain) -
-[crawl roller](../../subsystems/cutscene.md#narration-playback---the-crawl-roller-fun_80037174),
-[roller operands](../../subsystems/cutscene.md#roller-op-operands-ghidra-traced),
-[sepia grade](../../subsystems/cutscene.md#full-scene-sepia-grade-the-gold-prologue-look).
+[crawl roller](../../subsystems/cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174),
+[roller operands](../../subsystems/cutscene/narration.md#roller-op-operands-ghidra-traced),
+[sepia grade](../../subsystems/cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look).
 
 ### Overlay-loader index off-by-2 - remaining ripple
 

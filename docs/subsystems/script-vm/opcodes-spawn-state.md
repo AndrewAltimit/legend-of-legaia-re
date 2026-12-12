@@ -28,7 +28,7 @@ the dispatcher itself. The record's own C1/C2 story-flag gates still apply.
 
 Live-probe-pinned: the opening chain's `opdeene` / `opstati` / `opurud` entry
 scripts launch their prologue timelines this way (`44 23` / `44 21` / `44 32`). See
-[`cutscene.md`](../cutscene.md#record-spawn-mechanisms-live-probe-pinned).
+[`cutscene/opening.md`](../cutscene/opening.md#record-spawn-mechanisms-live-probe-pinned).
 
 The opcode is not a counter.
 

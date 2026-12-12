@@ -45,7 +45,7 @@ an armed fight), and the `WorldMap` tick (which drains into
 **Duration.** The session's `Transition` length is the intro's own
 `DAT_801D2458`: 132 display frames, 252 for the swirl
 (`battle_intro_styles::intro_duration_frames`,
-[`cutscene.md`](../cutscene.md#how-long-a-transition-runs-dat_801d2458)). The
+[`cutscene/battle-intro.md`](../cutscene/battle-intro.md#how-long-a-transition-runs-dat_801d2458)). The
 entity clock counts up to the number the session counts down from. The session
 arms before the style is known, so `World::tick_battle_intro` resolves the style
 on the transition's first frame (`World::battle_intro_style_inputs`, the same
@@ -141,7 +141,7 @@ as a band of garbage across its last rows on every shatter frame;
 
 Per-style packet detail - what each emitter builds, the dispatcher flag decode,
 and the two nuances the port leaves un-carried - is on
-[`cutscene.md`](../cutscene.md#per-style-emitters-render-track-gtegpu).
+[`cutscene/battle-intro.md`](../cutscene/battle-intro.md#per-style-emitters-render-track-gtegpu).
 `crates/engine-render/src/tests/battle_intro_emitter.rs` pins per-style packet
 counts, geometry and OT linkage, and
 `crates/render-kernels/tests/battle_intro_chain.rs` the working-set arithmetic.
@@ -246,7 +246,7 @@ skipped, the default, the fight opens on the tick after the intro.
 Retail's transition init writes game mode `9`, and the field renderer does not
 run again until the completion arm hands over (details, including the capture
 chain and the per-style fade blend modes, on
-[`cutscene.md`](../cutscene.md#the-transition-owns-the-whole-frame)). The port has
+[`cutscene/battle-intro.md`](../cutscene/battle-intro.md#the-transition-owns-the-whole-frame)). The port has
 no such mode: it composites the transition's primitives over a live scene.
 
 `battle_intro::backdrop_prim` stands in for the absent mode: an opaque

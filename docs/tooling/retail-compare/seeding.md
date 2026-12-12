@@ -92,7 +92,7 @@ more than two fields. Many of the field captures do - `koin1`,
 `koin3`, `kor5`, `teien`, `jouine`, the overworld - and the engine, whose tick
 is scheduled rather than measured, keeps the floor. That is load history like
 the camera block, and it decides which sums a script's `0x4A` wait can hold
-([cutscene](../../subsystems/cutscene.md#record-pacing---the-60-hz-sub-clock)): a
+([cutscene](../../subsystems/cutscene/record-pacing.md)): a
 gate on a wait of `15` is never met on a step of `2`. The seeded step never
 goes under the engine's own floor.
 

@@ -160,8 +160,8 @@ Frame-stepped ([`drive-timeline.py`](../../scripts/mednafen/drive-timeline.py)),
 every read of two battle ends and returns and of five summons within `0.35` of a vsync. The
 console timing a player's session runs on takes it, as Mednafen's does; a PCSX-Redux film
 keeps the flat law. Four places read it: a battle's return
-([cutscene](../subsystems/cutscene.md#a-return-on-a-seeking-drive)), a door
-([cutscene](../subsystems/cutscene.md#a-door-on-a-seeking-drive)), a battle's load
+([cutscene](../subsystems/cutscene/credits-hold.md#a-return-on-a-seeking-drive)), a door
+([cutscene](../subsystems/cutscene/credits-hold.md#a-door-on-a-seeking-drive)), a battle's load
 ([battle-stage-camera](../subsystems/battle-stage-camera/intro.md#the-battle-load)) and the side-band
 slots ([cast-module](../subsystems/cast-module/cast-voice.md#the-side-band-token)). A party wipe's
 hold is PCSX-Redux's on either timing.

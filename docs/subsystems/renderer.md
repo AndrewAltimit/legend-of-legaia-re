@@ -2506,7 +2506,7 @@ per-style fade. It is wgpu-free (`render-kernels`).
 
 **All five styles draw**, each through its own retail packet builder, so
 every battle opens with the transition retail gives it
-([`cutscene.md`](cutscene.md#which-style-a-battle-gets) has the selection):
+([`cutscene/battle-intro.md`](cutscene/battle-intro.md#which-style-a-battle-gets) has the selection):
 
 | Style | Retail builder | Shape |
 |---|---|---|
@@ -2572,12 +2572,12 @@ and [`World::scene_depth_cue`](../../crates/engine-core/src/world/narration.rs)
 on the prologue gate, with the calibration in
 [`fade::DepthCueRamp`](../../crates/engine-system/src/fade.rs). Captures,
 calibration and the per-node residual:
-[`cutscene.md`](cutscene.md#full-scene-sepia-grade-the-gold-prologue-look).
+[`cutscene/tint-sepia.md`](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look).
 
 The field-VM op `0x4C 0x12` tint is **not** staged here: its one reader
 disc-wide is the fog particle update `FUN_8003F3FC`, so it never multiplies
 the frame
-([`cutscene.md`](cutscene.md#the-op-0x4c-0x12-tint-op-0x4c-0x12--the-effect-colour-op-0x34-sub-0)).
+([`cutscene/tint-sepia.md`](cutscene/tint-sepia.md#the-op-0x4c-0x12-tint-op-0x4c-0x12--the-effect-colour-op-0x34-sub-0)).
 
 ### Colour space: PSX framebuffer values end to end
 

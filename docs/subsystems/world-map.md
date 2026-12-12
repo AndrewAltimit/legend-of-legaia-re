@@ -1724,7 +1724,7 @@ slow too (`0x801D05B8..0x801D05E8`).
 params owns the overworld, the walk cameras stand down and the hosts render
 the cutscene GTE camera the field prologue scenes use (`compute_scene_camera`'s
 cutscene branch;
-[`cutscene.md`](cutscene.md#timeline-execution-engine-port)). Retail's Rim Elm
+[`cutscene/timeline-port.md`](cutscene/timeline-port.md)). Retail's Rim Elm
 aerial fly-in is three camera beats in `map01`'s opening record `P2[38]`: a
 snap to the high aerial shot (pitch `735`, H `368`, eye trio
 `(-1268, -3756, 18784)`, focus `(12162, ?, 3510)`), then a

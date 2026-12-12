@@ -113,15 +113,6 @@ files the row, audio.md explains it as the second shout trigger.
 """
 
 [[waiver]]
-key = "dual-label:801cf5bc"
-reason = """
-One dump, overlay_field_battle_intro_801cf5bc.txt, 382 instructions. Both
-carriers describe the same phase counter at +0x22 sequencing the battle
-handoff; battle.md files it under the field->battle transition overlay,
-cutscene.md under the transition tick. Same routine, same phases.
-"""
-
-[[waiver]]
 key = "dual-label:801cfc40"
 reason = """
 Corrected. The body's only stores are the probe point into scratchpad

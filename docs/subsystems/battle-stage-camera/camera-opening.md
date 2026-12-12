@@ -58,7 +58,7 @@ else `2`. The intro overlay's init stores it beside each style's seeder
 (jump table `0x801CE840`): set on the spin-up and swirl arms and on the
 scatter arm when `DAT_801D2464 >= 2` (`0x801CF114`), cleared on the others
 (`0x801CED70`, `0x801CEFE8`) - exactly the styles whose
-[tail ramp](../cutscene.md#the-fades-second-argument-is-a-blend-mode-not-a-depth)
+[tail ramp](../cutscene/battle-intro.md#the-fades-second-argument-is-a-blend-mode-not-a-depth)
 is additive. Kind `1` is `B + F` and kind `2` `B - F`, so a fight after a
 white-out holds white and fades in from white, and every other fight does
 the same from black. The loader clears the word after its spawn

@@ -2133,7 +2133,7 @@ too. Each exception leaves the world stream's position short by its draws; none
 decides anything a battle channel reads. The battle intro's seeders are on the
 world stream: the world steps past their draws on the transition's first frame
 and the emitter replays them from the word it left
-([`cutscene.md`](cutscene.md#the-inits-draws)).
+([`cutscene/battle-intro.md`](cutscene/battle-intro.md#the-inits-draws)).
 
 Every battle-side consumer draws through `World::next_rand`: the battle-action
 host's `rng`, the damage kernels, initiative, escape and flee, the monster

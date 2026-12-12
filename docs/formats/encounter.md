@@ -211,7 +211,7 @@ Consumers of bit `0x80`:
 | Consumer | Effect when the bit is set |
 |---|---|
 | Battle-intro style selector (`FUN_801CE8CC`) | Selects `SpinUpParticles` instead of the `TileShatter` default (or `TileShatter` sub-style 1 for slot-0 ids `0x13..=0x15`). |
-| Intro transition phase 0 (`FUN_801CF5BC`) | Overwrites the battle-start cue `0x1F` with `0x4D` in SFX-ring slot 0 ([`cutscene.md`](../subsystems/cutscene.md#transition-tick--battle-handoff---fun_801cf5bc)). |
+| Intro transition phase 0 (`FUN_801CF5BC`) | Overwrites the battle-start cue `0x1F` with `0x4D` in SFX-ring slot 0 ([`cutscene/battle-intro.md`](../subsystems/cutscene/battle-intro.md#transition-tick--battle-handoff---fun_801cf5bc)). |
 | Enemy stat-boost profile (`FUN_80054CB0` via `ctx[+0x287]`) | Picks the boost profile; see [`legaia_actor_formats::monster_archive`](../../crates/actor-formats/src/monster_archive.rs). |
 | Seru-magic side-effect stager (`FUN_801F3D3C` via `ctx[+0x287]`) | Enables the 80% suppression roll and the base-vs-record compare that keeps ATK / DEF / INT debuffs off a boss ([battle-formulas.md](../subsystems/battle-formulas.md#seru-magic-side-effects---the-element-debuffs-fun_801f3d3c--the-finisher-switch)). |
 | Escape roll (`FUN_801E791C` via `ctx[+0x287]`) | Blocks the party's escape ([battle-action.md](../subsystems/battle-action.md)). |
@@ -461,7 +461,7 @@ The four conditions own 16 regions each: four story-state variants of one overwo
 
 ## MAN section 3: the camera-region table
 
-Section 3 is `[u8 count]` then `count × 18-byte` records. Each record is a per-region camera preset in the same parameter space as the script-VM Camera Configure op `0x45` ([`cutscene.md`](../subsystems/cutscene.md#timeline-execution-model-ghidra-traced)).
+Section 3 is `[u8 count]` then `count × 18-byte` records. Each record is a per-region camera preset in the same parameter space as the script-VM Camera Configure op `0x45` ([`cutscene/timeline-model.md`](../subsystems/cutscene/timeline-model.md)).
 
 | Offset | Size | Field | Meaning | Confidence |
 |---|---|---|---|---|

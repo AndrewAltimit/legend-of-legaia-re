@@ -169,7 +169,7 @@ the rider on the lap's `MoveTo` seat with the region roll live again. Disc test
 A scene's NPC arrangement can change **mid-visit** without a scene reload. The mechanism is always a
 partition-2 beat record re-seating the partition-1 placement actors through three cross-context
 primitives (all in `overlay_0897_801de840.txt`; channel id = partition-0 count + placement index,
-per [cutscene.md § per-actor channels](../cutscene.md#per-actor-channels---the-vignette-actors)):
+per [cutscene.md § per-actor channels](../cutscene/vignette-actors.md)):
 
 - **Position-copy teleport `CC <dst> E3 <src>`** (op `0x4C` nE sub-3, asm `0x801E3108`): copies the
   resolved `src` actor's `+0x14/+0x16/+0x18` position and `+0x26` facing into the `dst` context -

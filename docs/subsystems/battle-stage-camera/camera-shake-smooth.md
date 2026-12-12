@@ -27,7 +27,7 @@ camera, and the anim tick `FUN_80047430` moves every body and its parts, two to
 four vsyncs at a time: an entry sweep or a summon's fly-round draws 15 to 30
 poses a second and holds between them. The port's default draws every vsync
 (`WorldToggles::smooth_camera`, the same knob as the field's
-[smooth camera](../cutscene.md#the-smooth-camera-enhancement); off under
+[smooth camera](../cutscene/timeline-model.md#the-smooth-camera-enhancement); off under
 `pin_retail` / `--retail`, and on the per-vsync battle cadence, where nothing
 holds). It is one knob rather than a battle twin because it makes one promise,
 a camera drawn every vsync along the path retail steps, and both halves are

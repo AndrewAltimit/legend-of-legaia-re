@@ -156,7 +156,7 @@ The shade page is a resident field asset, not a transition upload.
   first frame draws no tiles (`_DAT_8007B6CC`, the "not the first frame" flag). The FT4 near cutoff
   `0x1F80037E` reads `0x10`; `ZSF4` is `0x400`, so OT depth is the plain four-corner SZ average.
 
-Owning page: [`cutscene.md`](../../../subsystems/cutscene.md#what-style-2s-emitter-builds).
+Owning page: [`cutscene/battle-intro-styles.md`](../../../subsystems/cutscene/battle-intro-styles.md#what-style-2s-emitter-builds).
 
 ### Battle-intro transition length - `DAT_801D2458`
 
@@ -175,7 +175,7 @@ Owning page: [`cutscene.md`](../../../subsystems/cutscene.md#what-style-2s-emitt
   to finish starting.
 
 Port: `render-kernels::battle_intro_styles::intro_duration_frames`. Owning page:
-[`cutscene.md`](../../../subsystems/cutscene.md#how-long-a-transition-runs-dat_801d2458).
+[`cutscene/battle-intro.md`](../../../subsystems/cutscene/battle-intro.md#how-long-a-transition-runs-dat_801d2458).
 
 ### Battle ground grid depth cue - the far colour
 

@@ -544,11 +544,11 @@ the six regions sum to the run exactly:
 | VA | bytes | what addresses it |
 |---|---:|---|
 | `0x801D199C` | 4 | alignment below the descriptor |
-| `0x801D19A0` | `0x50` | the play loop's decode context: `801cf10c addiu a0,v0,0x19a0` is the argument to the ring/rect init `FUN_801CF8B0`, and every play-loop helper takes the same pointer - this is the `ctx` whose fields [`cutscene.md`](../subsystems/cutscene.md#play-loop---fun_801cf098-overlay) tabulates |
+| `0x801D19A0` | `0x50` | the play loop's decode context: `801cf10c addiu a0,v0,0x19a0` is the argument to the ring/rect init `FUN_801CF8B0`, and every play-loop helper takes the same pointer - this is the `ctx` whose fields [`cutscene/playback-engine.md`](../subsystems/cutscene/playback-engine.md#play-loop---fun_801cf098-overlay) tabulates |
 | `0x801D19F0` | `0x7800` | slice staging buffer 0, stored to `ctx+0x0C` by `801cf904 addiu v0,v0,0x19f0` |
 | `0x801D91F0` | `0x7800` | slice staging buffer 1, stored to `ctx+0x10` by `801cf910 addiu v0,v0,-0x6e10`; the pair ping-pongs on `ctx+0x14` (`801cf344 lw a0,0xc(a2)`) |
 | `0x801E09F0` | `0x10` | four overlay globals, among them the demuxer's end-frame latch `DAT_801E09F8` and the decoder selector `DAT_801E09FC` |
-| `0x801E0A00` | `0x11000` | the [STRv2 VLC lookup table](../subsystems/cutscene.md#strv2-vlc-lookup-table-fun_801f1a00) destination, ending flush against the unpacker `FUN_801F1A00` |
+| `0x801E0A00` | `0x11000` | the [STRv2 VLC lookup table](../subsystems/cutscene/playback-engine.md#strv2-vlc-lookup-table-fun_801f1a00) destination, ending flush against the unpacker `FUN_801F1A00` |
 
 Two other zero runs in the same entry are **refused**: the 1827-byte tail past
 the compressed blob (claimed instead as last-sector slack) and a 256-byte hole

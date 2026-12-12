@@ -223,7 +223,7 @@ unchanged). Scenes that do use it:
 
 - **The opening prologue** stages a view-depth `IR0` ramp that crushes far
   blue ([`renderer.md`](renderer.md#full-scene-colour-grade),
-  [`cutscene.md`](cutscene.md#full-scene-sepia-grade-the-gold-prologue-look)).
+  [`cutscene/tint-sepia.md`](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look)).
 - **The world map** cues the walk-view ground toward `0x100` and each
   decoration toward `0xD0` by depth
   ([`world-map.md`](world-map.md#ground-texturing)).

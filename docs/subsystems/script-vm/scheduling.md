@@ -152,7 +152,7 @@ Three consequences:
   context for `s * (ceil(N / s) - 1)` display frames: `N` to within one game
   frame, and never more. An engine that steps a context every vsync credits
   the step on the vsyncs that are game frames and nothing between them (see
-  [`cutscene.md`](../cutscene.md#record-pacing---the-60-hz-sub-clock)).
+  [`cutscene/record-pacing.md`](../cutscene/record-pacing.md)).
 
 ## A touch's first slice
 

@@ -98,7 +98,7 @@ An engine that credits a `0x4A` wait one unit per vsync reaches the walk at
 missing there: every wait between the glide's start and the walk holds up to
 two vsyncs longer than retail's, because retail credits the three-vsync game
 frame that reaches the op as well
-([cutscene](../../subsystems/cutscene.md#record-pacing---the-60-hz-sub-clock)).
+([cutscene](../../subsystems/cutscene/record-pacing.md)).
 With the wait sum moved on the game-frame grid the engine's record stands on
 retail's vsync at every wait up to the last vignette (`+0x67A`, `675` vsyncs
 into the glide on both sides), reaches the walk at `896`, and the turn has
