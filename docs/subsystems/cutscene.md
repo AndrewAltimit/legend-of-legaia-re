@@ -1894,6 +1894,16 @@ do not carry (`22` hblanks, `62` priced), so with the fade's vblank charge on to
 frames run five vsyncs where retail's run four, and the music stop lands three vsyncs late.
 Grade `disassembly` + `capture`.
 
+A vblank for each vsync the polls add does not replace that `+ 263`. Priced as the work plus
+PCSX-Redux's `11.6`-hblank vblank interrupt (`VBLANK_IRQ_CYCLES`) for each vsync past the
+work's own span, at `263 / (263 - 169)`, the inn's loaded frames cost `837` and run four vsyncs
+(`inn_stay`'s widest music offset `3` to `1`, `noaru_p2_31`'s camera rows off `1173` to `587`),
+but Zeto's appearance runs five where retail's run six (`garmel_zeto`'s cue and music offsets
+`0` and `3` to `24` and `30` vsyncs). The engine prices Zeto's frames as retail's unloaded
+neighbours cost (`388..400` against `380..403` before the line), and retail's loaded frames work
+`516` inside their window: four vblanks explain `46` of the `120` between them, and the other
+`70` or so, which the inn's frames do not carry, is not traced.
+
 The rest of those rows were two defects in the record's timing and the frame's price. The
 record fades flat `29`'s CLUT cells twice in a row, `CC 1D 61 .. 08 00` at `+0x2EC` and again at `+0x2FD`: the
 extended form with a frame count raises `0x400` on its target and hands that context to the
