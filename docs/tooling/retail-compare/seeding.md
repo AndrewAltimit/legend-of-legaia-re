@@ -146,7 +146,7 @@ engine verdict:
 
 - **Script progress outside a running record.** A state inside a running
   field record is run to that record's phase
-  ([mid-script states](../retail-compare.md#mid-script-states)). What the phase gate does not reach - a
+  ([mid-script states](mid-script.md)). What the phase gate does not reach - a
   record the engine never gets to, or progress held only in actor state
   (a camera aimed by a script that has since returned) - is the entry
   prologue's, not the retail script's.
