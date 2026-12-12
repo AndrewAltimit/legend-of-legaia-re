@@ -5626,6 +5626,29 @@ cast's voice. A shout or a melee line takes the parked figure: the battle select
 drive timings, and PCSX-Redux models no seek at all (`54.6` ms flat, `xa_start.csv`); no console has been
 timed. The browser's output queue adds about `55` ms on the page.
 
+<a id="a-shout-sounds-where-the-drive-reads-it"></a>
+**A shout on Mednafen's drive sounds where the drive reads it.** An arts shout's `CdlSetloc` goes out
+at a known point of its pass (the commit and its `"ME"` decode, `83` hblanks on the steal), and the
+port already times the seek from there ([a shout loads its own pass](battle-stage-camera.md)).
+Frame-stepped from `player_steal_skeleton_pre` (`captures/film-retail/_w78-s3/rec`, the drive's
+`SeekTarget` and `DriveStatus` per vsync beside the recording), both shouts read `XA2` from the
+parked `XA1` bank, and their channels (`9`, `14`, the stream at the gate) sound `7.24` and `9.19`
+vsyncs past their passes' opening: `1901` and `1871` SPU samples past the seek's completion once
+each channel's place is off, where the read restart from a paused drive and one sector
+(`1237952` and `225792` cycles, `psx/cdc.cpp`) read `1906`. The parked figure, counted from the
+end of the requesting tick, put both a vsync late (`52.22` and `165.21` against `51.24` and
+`164.19`). On Mednafen's CD timing (`World::time_mednafen_shout`) a shout now starts at the
+seek's completion plus `battle_cd_drive::MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES` (the two shouts' mean),
+handed to the director with the clip (`AudioState::battle_xa_start_cycles`,
+`AudioDirector::set_xa_start_cycles`), and both land within `0.1` vsync of the recording. A
+console's timing and PCSX-Redux's keep the parked figure. Grade `capture`.
+
+The steal's cast-core recording (`<label>.castcore.wav`) parts from its plain recording two
+vsyncs into the second shout: from vsync `210` on its cues and the voice's tail sit two vsyncs
+later than the plain recording's, whose own cue key-ons the cast run matches to the sample. The
+silenced copy runs its own frames there, so the `cast_core` rows of the steal score that
+recording's clock past `210`, not the engine's. Grade `capture`.
+
 **The tempo offset.** Onsets drift against mednafen at `0.29 %`: its vsync is `59.8261` Hz,
 an NTSC frame of 263 lines of 3413 video clocks at 53.693175 MHz, `737.1365` samples, where
 the drift zeroes (a rounder `737.13` left `20` samples of it across a recording). The port's

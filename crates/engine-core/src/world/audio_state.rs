@@ -81,6 +81,13 @@ pub struct AudioState {
     /// (`FUN_8003EAE4(0, slot)`), `None` outside one. A clip in another file
     /// takes the seek before it sounds.
     pub xa_parked_clip: Option<u32>,
+    /// CPU cycles from the opening of the pass that raised the last clip of
+    /// [`Self::battle_xa_cues`] to its file's first sector at the CD input,
+    /// for a clip whose drive the port times on Mednafen's law (an arts
+    /// shout, `World::time_mednafen_shout`). `None` for every other clip,
+    /// which takes `legaia_engine_audio::xa_start_delay`'s parked or seeking
+    /// figure. Drained with the clip by the host's audio route.
+    pub battle_xa_start_cycles: Option<u64>,
     /// Cast voices this round's committed spells **may** raise, listed at the
     /// round's start so a host whose clip decode is asynchronous can have
     /// them resident before the cast arms
@@ -515,6 +522,7 @@ impl AudioState {
             battle_sfx_cues: Vec::new(),
             battle_xa_cues: Vec::new(),
             xa_parked_clip: None,
+            battle_xa_start_cycles: None,
             battle_xa_prestage: Vec::new(),
             battle_xa_busy_frames: 0,
             battle_xa_frame_load: false,

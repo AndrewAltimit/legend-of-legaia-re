@@ -327,6 +327,17 @@ pub const MEDNAFEN_CLIP_SEEK_CYCLES: u64 = 320_000;
 /// same vsync.
 pub const MEDNAFEN_CLIP_READ_CYCLES: u64 = 2_550_000;
 
+/// Mednafen's cycles from a clip's `CdlSeekL` completion to its file's first
+/// sector sounding at the CD input. The `CdlReadS` restart from a paused drive
+/// ([`READ_RESTART_CYCLES`], `psx/cdc.cpp`) and one sector ([`SECTOR_CYCLES`])
+/// read `1_463_744`; the steal's two shouts (`XA2` channels `9` and `14`,
+/// frame-stepped from `player_steal_skeleton_pre`, each channel `n` sounding
+/// `n` sectors later) sound `1901` and `1871` SPU samples past their seeks'
+/// completion ([`mednafen_clip_open_cycles`] after the `CdlSetloc`), and this
+/// is their mean. The two stand apart by about the drive's random seek term
+/// (`0..25_000` cycles).
+pub const MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES: u64 = 1_448_500;
+
 /// Mednafen's cycles from a clip's `CdlSetloc` to the first of the commands
 /// that run back to back until its `Pause`. The sequencer `FUN_8003D764` sends
 /// nothing while the `CdlSeekL` runs (state `1`); from its completion on each
@@ -500,6 +511,21 @@ mod tests {
         assert!((open - 200.5).abs() < 3.0, "{open}");
         let load = mednafen_clip_load_cycles(75) as f64 / VSYNC_CYCLES;
         assert!((load - 79.5).abs() < 0.2, "{load}");
+    }
+
+    /// The same shouts sound where their channels' first sectors reach the
+    /// CD input: channel `9` `7.24` vsyncs and channel `14` `9.19` past the
+    /// opening of the pass whose `CdlSetloc` sits `83` hblanks in (the commit
+    /// and its `"ME"` decode), each within a tenth of a vsync.
+    #[test]
+    fn a_shout_sounds_where_mednafen_reads_its_channel() {
+        let spu = |cycles: f64| cycles * 44_100.0 / CPU_HZ as f64;
+        let open = 83.0 * 2152.6 + mednafen_clip_open_cycles(XA_FILE_LBA[0], XA_FILE_LBA[1]) as f64;
+        let start = spu(open + MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES as f64);
+        for (channel, vsyncs) in [(9.0, 7.24), (14.0, 9.19)] {
+            let at = (start + channel * 294.0) / 737.1365;
+            assert!((at - vsyncs).abs() < 0.1, "channel {channel}: {at}");
+        }
     }
 
     /// The capture band's seek from the module's head to the two voice files

@@ -340,6 +340,9 @@ impl<S: AudioSink> BootSession<S> {
         } else {
             world.audio.xa_parked_clip.take()
         };
+        // A clip whose drive the port times on Mednafen's law (an arts shout)
+        // starts where that law delivers its first sector: the tick's last clip.
+        let xa_start = world.audio.battle_xa_start_cycles.take();
         let xa_prestage = world.drain_battle_xa_prestage();
         let queued = cues.len() as u32;
         let Some(bgm) = self.bgm.as_mut() else {
@@ -364,8 +367,14 @@ impl<S: AudioSink> BootSession<S> {
         for xa in &xa_prestage {
             bgm.prestage_xa_clip(xa.clip, xa.channel, xa.duration_sectors);
         }
-        for xa in &xa_cues {
+        let last = xa_cues.len().saturating_sub(1);
+        for (i, xa) in xa_cues.iter().enumerate() {
             bgm.set_xa_seeking(xa_parked.is_some_and(|parked| parked != xa.clip));
+            if i == last
+                && let Some(cycles) = xa_start
+            {
+                bgm.set_xa_start_cycles(cycles);
+            }
             let fired = bgm
                 .play_xa_clip(xa.clip, xa.channel, xa.duration_sectors)
                 .is_some();
