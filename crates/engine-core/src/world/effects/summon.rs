@@ -147,6 +147,18 @@ impl World {
             }
             return;
         }
+        // PROT 0949's stager arms are two stores on the victim and nothing
+        // else (`FUN_801F75BC`: `+0x0C = (n + 1) * 0x200`, `+0x21D = 7 - n`),
+        // made inside the calling part's step. Run on the caller's frame, the
+        // freeze ramp lands on the pass retail's does: queued until the
+        // module's next tick, the victim's rate and tint blend trailed
+        // retail's by a pass all the way up (the `--retail-parts` recording of
+        // `battle_doman_freed_water_crystals_mid_cast` steps the rate `7 -> 6`
+        // on the pass its clip commit lands, which drew rate `4` on the engine).
+        if entry == 949 {
+            self.run_water_crystals_stager_now();
+            return;
+        }
         // PROT 0923's arm 2 seats its ring on the caller and touches nothing
         // else (`lhu a3,0x72(v1)` at `0x801F8C94`): seated here, on the caller's frame,
         // the ring takes this frame's part tick as retail's does. Arms 0 and
