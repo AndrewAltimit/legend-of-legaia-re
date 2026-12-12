@@ -41,6 +41,11 @@ impl Camera {
         let Some((x, y, z)) = world.player_world_pos() else {
             return;
         };
+        let (x, z) = self
+            .zone
+            .spawn_pass_player
+            .take()
+            .map_or((x, z), |[tx, _, tz]| (tx, tz));
         // The player's tile as the seat path and every `0x4C` arm take it:
         // `(coord - 0x40) >> 7`, the exact inverse of the tile-centre seat
         // `tile * 0x80 + 0x40`. The per-frame re-query takes `(coord + 0x40)

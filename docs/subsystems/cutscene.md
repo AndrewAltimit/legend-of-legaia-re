@@ -1063,7 +1063,10 @@ An exec-breakpoint on the record dispatcher `FUN_8003BDE0` across the whole open
   is the player tick's: retail calls `FUN_801D1EC4` only from the settle `FUN_801D1BA0`
   (`0x801D1D80`), once a game frame and ahead of the tick's follow ease (`0x801D1834`), so a
   crossing spawns its record on a frame, and that frame still eases on the lock the tick read
-  before its pad step (the walk-on frame's pin in `korb3` `P2[2]`). `gate = 1` spawns the P2
+  before its pad step (the walk-on frame's pin in `korb3` `P2[2]`). The pass reads the player
+  where the tick left him, before any record slice: `garmel` `P2[0]`'s record moves Vahn from its
+  first slice, and retail's focus holds the tick's `z` (`8000`) under the new zone's pitch while
+  he stands at `8016`. `gate = 1` spawns the P2
   record; `gate = 0` records are object-binds consumed at scene init (`FUN_8003A55C`) and never
   spawn. Engine:
   [`field_regions::TileTrigger` / `parse_tile_triggers` / `lookup_tile_trigger`](../../crates/engine-field/src/field_regions.rs),

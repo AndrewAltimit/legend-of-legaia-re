@@ -204,24 +204,26 @@ impl Camera {
         // tick's settle (`FUN_801D1BA0` -> `FUN_801D1EC4`), ahead of the
         // tick's follow ease (`0x801D1834`), which runs on the lock the tick
         // read before its pad step (`s3`): on the spawn frame a player free at
-        // that read still eases, and the settle's conform counts as a move,
-        // so the focus pins onto the player where the record took him
-        // (`korb3` `P2[2]`). From the next frame the record's engaged bit
-        // closes the ease.
+        // that read still eases, so the focus pins onto the player where the
+        // tick left him (`korb3` `P2[2]`, the settle's conform; `garmel`
+        // `P2[0]`, whose record moves him from its first slice, after the
+        // pass: retail's focus holds the tick's `z` `8000`, the player
+        // `8016`). From the next frame the record's engaged bit closes the
+        // ease.
         let timeline = world.cutscene_timeline_holds_camera();
-        // The tick's settle test reads the player as the tick left him
-        // against the pair copied at the top of the pass, so only a move the
-        // walk or the settle made (not a probe's seat between passes, not the
-        // record's own first moves) eases.
-        let live = world.player_world_pos().map(|(x, y, z)| [x, y, z]);
-        let moved_at_tick = world
-            .player_pos_at_player_tick()
-            .is_some_and(|p| Some(p) == live && Some(p) != self.zone.prev_player);
+        // The settle test reads the player as the tick left him against the
+        // pair copied at the top of the previous pass, so a move since that
+        // pass eases whoever made it.
+        let at_tick = world.player_pos_at_player_tick();
+        let moved_at_tick = at_tick.is_some_and(|p| Some(p) != self.zone.prev_player);
         let spawn_frame = timeline
             && !self.zone.prev_timeline
             && !world.field_player_locked_at_walk_gate()
             && moved_at_tick;
         self.zone.prev_timeline = world.cutscene_timeline_active();
+        // The pass reads the tick's ground position; the height is the live
+        // one, which the port's conform writes after the latch.
+        self.zone.spawn_pass_player = at_tick.filter(|_| spawn_frame);
         let scripted = gliding || self.script_owns_focus || (timeline && !spawn_frame);
         // A player arc whose release watcher runs the follow camera
         // (`FUN_801D5D60` calling `FUN_801DB510(player)` + `FUN_801DAA50`
