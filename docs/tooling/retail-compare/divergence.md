@@ -112,8 +112,8 @@ bodies still on their previous clips. The gate meets the record's PC on the
 bind pass, a pass after the displayed one. Gated on Noa's latch cursor
 ([a capture parked on an end latch gates on the clip cursor](divergence-arrival.md#a-capture-parked-on-an-end-latch-gates-on-the-clip-cursor)), the
 engine meets it a pass after the bind and the frame is taken the lag back,
-on the displayed pass: `.999`, as `LEGAIA_DIAG_CAPTURE_TICK` four ticks
-before the old gate read.
+on the displayed pass: `.999`, the score `LEGAIA_DIAG_CAPTURE_TICK` reads four
+ticks before the PC gate's tick.
 
 ## A PCSX-Redux frame keeps what the console floors
 
@@ -226,7 +226,7 @@ texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):
   stacked layer keeps the half step the console floors. `jagaroom`'s tall
   curtains are additive layers three deep, and Big Wave's water sheet is two
   (`B / 2 + F / 2` and `B + F / 4`); both read `5` to `15` levels darker in
-  the engine before this rule and match after it;
+  the engine without this rule;
 - a flat-shaded textured polygon is cut to 5 bits with no dither, as that
   emulator's `getTextureTransColShade` draws it. The test is the packet
   colour's screen derivative (zero across a flat polygon), which alone also

@@ -110,9 +110,8 @@ increments `1`, the live yaw eight units behind its endpoint) and the yaw
 counter had drifted to `0x9AC`. The engine walks the approach out instead,
 and the drive takes the first `0x19` tick whose accumulator reads retail's
 `72` - nine frames in, while the ease is still closing on the monster's
-seat (pitch `34`, TR z `5017` against `5324`). Under the old linear glide
-the camera had landed by frame twelve, so the frame scored better against
-a pose retail reached only by parking. Reproducing the park would mean
+seat (pitch `34`, TR z `5017` against `5324`). A linear glide lands by frame
+twelve and so scores better against a pose retail reached only by parking. Reproducing the park would mean
 reproducing the defect that froze it. The framing itself is exact: case 6
 on the state's own inputs (Gaza at `(-785, 39)` facing `1056`, yaw base
 `2476`, depth `3328`) gives the step table's yaw `1420`, TR `(0, 0x500,

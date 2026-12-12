@@ -149,10 +149,7 @@ the RAM's pair, the image child armed its framing `40` units off retail's endpoi
 and the alignment carried that gap into the focus (`(159, -70)` on screen where the
 walk back read `(115, -41)`). The capture stands the acting seat on the framed
 pair when that pair, and not the RAM's, is the one the endpoint names
-(`camera_align::strike_framed_body`): `image` `.749` to `.919`,
-`battle_ropeway_party_vahn_slash_kick_mid` `.676` to `.722`,
-`battle_jou_party_vahn_chain_late` `.919` to `.961`, four strike `camera` channels
-to `1.0`, and no state of the 396 strike and party states lower. The walk back
+(`camera_align::strike_framed_body`). The walk back
 itself holds: decoded on the ring, the endpoints the two passes behind the RAM's
 chased are `(43, -14)` and `(53, -16)`, so the focus target did not follow Vahn's
 moving body there, and a forward probe from the state (re-arm, then a step of

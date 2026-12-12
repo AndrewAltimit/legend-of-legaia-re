@@ -67,7 +67,7 @@ retail's was, so the scene's track has started.
   setup latched, `ctx[+0x287]`, not from `0x8007BD60 & 0x80` it was latched
   from: the action SM's `0x5A` wipe scans clear that bit at the end of an
   action, so a state saved past the first action reads it clear on a scripted
-  fight (115 of 460 library battle states). Read from the bit, a Muscle Dome leg
+  fight. Read from the bit, a Muscle Dome leg
   entered as an ordinary fight, and its Hyper Art film's camera stood `78` px
   off retail's through the return (`.748`; `.868` on the latched byte)
   ([`FormationCell`](../../../crates/engine-capture/src/formation_cell.rs)).
