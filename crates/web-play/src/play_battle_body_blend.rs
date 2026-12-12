@@ -27,36 +27,16 @@ impl LegaiaRuntime {
             .actor_colour_stream(i as usize)?;
         self.battle_draw_plan(actor_idx)
     }
-
-    /// Whether battle mesh `i`'s body draws through the table renderer this
-    /// frame (`battle_draws::battle_actor_table_rendered`), which sets each
-    /// page's rule from the colour word rather than ORing it.
-    pub(crate) fn body_blend_table(&self, i: u32) -> bool {
-        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
-            return false;
-        };
-        br.actor_colour_stream(i as usize)
-            .is_some_and(|(actor_idx, _, _)| {
-                legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
-                    &host.world,
-                    actor_idx,
-                )
-            })
-    }
 }
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
-    /// A key for battle mesh `i`'s blend: `0` for an opaque body on the
-    /// dispatcher, `1 + abr` for one whose colour word raises
-    /// semi-transparency, with `8` added while the body draws through the
-    /// table renderer (whose page rule differs even for an opaque word).
+    /// A key for battle mesh `i`'s blend: `0` for an opaque body, `1 + abr`
+    /// for one whose colour word raises semi-transparency.
     pub fn play_battle_actor_blend_key(&self, i: u32) -> u32 {
-        let semi = self
-            .body_blend_plan(i)
+        self.body_blend_plan(i)
             .and_then(|p| p.semi_mode())
-            .map_or(0, |m| 1 + u32::from(m));
-        semi + if self.body_blend_table(i) { 8 } else { 0 }
+            .map_or(0, |m| 1 + u32::from(m))
     }
 
     /// Battle mesh `i`'s `[cba, tsb]` stream with the body's blend applied
@@ -66,7 +46,7 @@ impl LegaiaRuntime {
         let flat = self.play_battle_actor_cba_tsb(i);
         let mut pairs: Vec<[u16; 2]> = flat.as_chunks::<2>().0.to_vec();
         if let Some(plan) = self.body_blend_plan(i) {
-            plan.apply_body_blend_on(&mut pairs, self.body_blend_table(i));
+            plan.apply_body_blend(&mut pairs);
         }
         pairs.into_iter().flatten().collect()
     }

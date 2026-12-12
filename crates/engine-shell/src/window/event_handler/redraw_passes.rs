@@ -517,15 +517,12 @@ impl PlayWindowApp {
             let Some(mut mesh) = mesh else {
                 continue;
             };
-            // A raised `+0x42` draws through the table renderer, which sets
-            // each page's rule from the word and fans each quad from its
-            // first corner.
-            let fans =
-                legaia_engine_world_views::battle_draws::battle_actor_table_rendered(world, ai);
             if let Some(plan) = plan.as_ref() {
-                plan.apply_body_blend_color_on(&mut mesh, fans);
+                plan.apply_body_blend_color(&mut mesh);
             }
-            if fans {
+            // A raised `+0x42` draws through the table renderer, which fans
+            // each quad from its first corner.
+            if legaia_engine_world_views::battle_draws::battle_actor_table_rendered(world, ai) {
                 mesh.fan_quads_from_first_corner();
             }
             match r.upload_color_mesh_blended(
@@ -606,10 +603,8 @@ impl PlayWindowApp {
                     && let Some(rest) = self.battle_rest_vmesh.get(&tmd_idx)
                 {
                     let mut mesh = rest.clone();
-                    plan.apply_body_blend_on(&mut mesh.cba_tsb, fans);
-                    if !fans {
-                        plan.apply_flat_bank_colours(&mut mesh.colors, &mesh.indices);
-                    }
+                    plan.apply_body_blend(&mut mesh.cba_tsb);
+                    plan.apply_flat_bank_colours(&mut mesh.colors, &mesh.indices);
                     if fans {
                         mesh.fan_quads_from_first_corner();
                     }
@@ -907,21 +902,17 @@ impl PlayWindowApp {
             // word's ABE + ABR onto every prim's TSB, as `FUN_80043390` ORs
             // them into each packet. The browser play page's twin is
             // `web-play::play_battle_body_blend`.
+            if let Some(plan) = self.body_draw_plan(ai) {
+                plan.apply_body_blend(&mut vmesh.cba_tsb);
+                plan.apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
+            }
             // A raised `+0x42` sends the body through the table renderer,
-            // which sets each page's rule from the word (in place of the
-            // dispatcher's OR) and fans each quad from its first corner
+            // which fans each quad from its first corner
             // (`battle_draws::battle_actor_table_rendered`).
-            let fans = legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
+            if legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
                 &self.session.host.world,
                 ai,
-            );
-            if let Some(plan) = self.body_draw_plan(ai) {
-                plan.apply_body_blend_on(&mut vmesh.cba_tsb, fans);
-                if !fans {
-                    plan.apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
-                }
-            }
-            if fans {
+            ) {
                 vmesh.fan_quads_from_first_corner();
             }
             if std::env::var_os("LEGAIA_DIAG_POSE").is_some() {

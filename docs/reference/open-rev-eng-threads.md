@@ -242,6 +242,7 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 | What step do a summon's opening states run on Mednafen? | open (narrowed to Theeder's close-up tail) | The interpreter reads Mednafen's `0x34` CPU words to a few hblanks, and the census links retail's counts under the flash once the state's place in `0x34` is read off the caster's clip. Census-priced on the console clock (the default), the opening runs retail's steps on Nighto and Swordie; Theeder's flash falls to step `2` thirty vsyncs early, its close-up tail short by the `summon.dat` read's sectors and the slot's last pass. Grade `capture`. | What the slot's last pass costs retail, which differs between the two slots ([write-up](#a-summons-opening-on-mednafen)). |
 | What does the `"ME"` reader cost on a console's timing? | partial (rate modelled) | On PCSX-Redux the reader runs `2.275` cycles an instruction; on a console's and Mednafen's timing it runs out of the instruction cache at `1.165`, the retail interpreter's console clock (Mednafen's cache and load model) over every `readef.DAT` entry. A commit pass over that decode is one more blank, or its own shout's polls. Grade `capture`. | A real console's commit pass ([write-up](#the-me-readers-rate-on-a-consoles-timing)). |
 | Which floors place most battle effects' corners? | open | The placement's camera words are retail's and its projector law reproduces a recorded ribbon run, yet drawing its own eye points (`LEGAIA_DIAG_FX_EYE=1`) fixes Death Game's cards and loses every Seru film and 190 of 581 battle stills; the camera's float read lands nearer retail. Grade `capture`. | A part's packets in a RAM image against its node's eye points ([write-up](#the-floors-of-a-battle-effects-corners)). |
+| Why does Thunder Needle's creature read worse on the clipping renderer's page rule? | open | `FUN_8002735C` replaces each page's ABR with the word's rule, or `0` on an opaque word, and its differential holds every packet to `battle_body_blend::table_page_word`; drawn so, `koru_thunder_needle_mid_cast` falls `.9754` to `.9326` over the creature, so the hosts keep the dispatcher's OR. Grade `disassembly` + `capture`. | The creature's colour word and pages on that frame in a RAM image ([write-up](#thunder-needles-creature-on-the-page-rule)). |
 
 ### The frame step's per-fight offset
 
@@ -505,6 +506,14 @@ The probe `LEGAIA_DIAG_FX_EYE=1` draws those eye points themselves ([renderer po
 Under the probe `taiku_puera_death_game` rises `.9643` to `.9943`, but every Seru film falls (net `-.29`; `-.16` with camera-relative nodes left on the float read) and 190 of 581 battle stills fall (net `-.76`; parts alone `-.028`, the summon rays of `freed_summon_mid_cast` and `swordie_summon_mid_cast` `.9999` to `.989`). Grade `capture`.
 
 **Next step.** Read one summon ray's and one Death Game card's packets out of a state's ordering table beside the node words (`+0x14`, `+0x24`, `+0x52`, `+0x72`) and the camera, and find the chain whose floors give both: the camera-relative arm (`FUN_8001CF50`), the render scale's place in the product, or a matrix the cast loads that is not the camera's.
+
+### Thunder Needle's creature on the page rule
+
+**Known.** A body whose node raises `+0x42` draws through `FUN_8002735C`. Its packet command is the group's mode byte `& 0xF6`, with `0x02` raised on the colour word's bit 31 (`0x80027480..0x800274B0`), and its clip `FUN_80027F00` writes each page word as `(page & 0x19F) | rule << 5` (`0x8002810C..0x80028124`), the rule the word's bits 24/25 under bit 31 and `0` otherwise ([battle actor rendering](../subsystems/battle-actor-rendering.md#tint-and-blend)). The `tmd_render` differential holds the command and page word of every packet to `table_packet_code` / `table_page_word` under a varied word; the dispatcher's OR fails it on `2079` packets. Grade `disassembly` + `capture`.
+
+Applied on both hosts to every table-rendered body, the battle stills with a sinking body or a raised creature hold their scores but `koru_thunder_needle_mid_cast`, which falls `.9754` to `.9326` with its difference spread over the creature's body. Grade `capture`.
+
+**Next step.** Read the creature's node `+0x74` and `+0x42` and its packets' page words out of a RAM image of the frame: a word raising bit 31 on that frame, a `+0x42` already lowered, or pages the port's mesh carries apart from the TMD's would each explain it.
 
 ## Audio / BGM
 
