@@ -1195,6 +1195,10 @@ down to `0` after the stair warp with Up held. `World::tick_camera_offset_ease` 
 the actor game tick with the held pad; it had run once a vsync with the pad word zero,
 which crept one unit a vsync there.
 
+The entity tick's node sits behind the player's in the actor walk and ahead of every record slice, so "stand still" means the player's `+0x16` / `+0x18` as the player's tick left them still equal `+0x1E` / `+0x20`, the pair as the previous pass ended.
+A record that walks the player is never motion to the ease: `deroa` `P2[9]`'s retail film creeps one a pass while a record walks the player 8 a pass along Z, and takes the footing's 24-a-pass fall on the passes it lands.
+The port runs the field's ease behind the player's tick and copies the pair at each pass's tail. Ahead of the tick, against its own previous reading, it eased a frame late and stepped twelve a pass under the walk, which lifted the fog sheets' height offset until the spawner kept a sheet retail frees and the `rand()` stream parted.
+
 #### The texture blend is 5-bit
 
 A fog half is a texture-blended `POLY_FT4` (command `0x2E`) on an additive
