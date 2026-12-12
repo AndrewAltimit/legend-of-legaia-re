@@ -129,6 +129,14 @@ impl World {
         self.camera.zone_requery_tile = None;
         self.locomotion.player_pos_at_tick = None;
         let outcome = self.tick_modes();
+        // The player's `+0x1E` / `+0x20` for the next pass's offset ease:
+        // the footing as this pass's records left it.
+        if self.mode == SceneMode::Field
+            && self.clock.game_tick_fired
+            && let Some(top) = self.player_footing_yz()
+        {
+            self.camera.ease_prev_yz = Some(top);
+        }
         // The script runner's release: a conversation that showed a box and
         // has just let the player go leaves the pad hold
         // (`World::tick_script_release_hold`). Field-run modes only - the
@@ -708,7 +716,9 @@ impl World {
         // Its caller is a field-list handler, so it stands still while a
         // fight or a minigame holds the lists; the field init re-seeds the
         // accumulator on the way back (`World::seat_warp_field_return`).
-        if actor_tick_fired && self.field_lists_walk() {
+        // In the field it runs behind the player's tick instead (the Field
+        // arm below).
+        if actor_tick_fired && self.field_lists_walk() && self.mode != SceneMode::Field {
             self.tick_camera_offset_ease();
         }
         // The three frame-delta timer templates (`0x801F2858` bars,
@@ -952,6 +962,25 @@ impl World {
                                 i32::from(a.move_state.world_z),
                             ]
                         });
+                }
+                // The camera vertical-offset ease `FUN_801DA390`, at the head
+                // of the system channel's tick `FUN_801DA51C`: behind the
+                // player's node, ahead of every record slice. It reads the
+                // player as the tick just left him (the walk and the
+                // settle) and calls him settled when `+0x16` / `+0x18`
+                // still equal `+0x1E` / `+0x20`, the pair the top of the pass
+                // copied (`0x801DA3E8..0x801DA40C`), so a record's move
+                // later in the pass is never seen as motion: `deroa`
+                // `P2[9]`'s retail film creeps one a pass while a record
+                // walks the player, and the footing's fall from vsync `32`
+                // eases on the pass it lands, not the next. The port takes
+                // the copy where the last pass ended
+                // (at the tail of [`Self::tick`]), so a move the
+                // port lands on a vsync between passes (`doman` `P2[1]`'s
+                // carried lift) still counts on the next one.
+                // REF: FUN_801DA51C, FUN_801DA390
+                if actor_tick_fired && self.field_lists_walk() {
+                    self.tick_camera_offset_ease();
                 }
                 // Motion detection: diff every tracked actor's position
                 // against the last tick's, so a body a script or a leg moved

@@ -203,6 +203,14 @@ impl World {
     /// The result is observable engine state, not a camera input:
     /// [`crate::world::camera_world`] still drives the rendered view from its float
     /// controller, and choosing between them is a fidelity-mode decision.
+    /// The player's footing `+0x16` and `+0x18`, as the offset ease reads
+    /// them; `None` with no live player.
+    pub(crate) fn player_footing_yz(&self) -> Option<(i16, i16)> {
+        let slot = usize::from(self.player_actor_slot?);
+        let a = self.actors.get(slot).filter(|a| a.active)?;
+        Some((a.move_state.world_y, a.move_state.world_z))
+    }
+
     pub fn tick_camera_offset_ease(&mut self) {
         let (y, z) = match self
             .player_actor_slot
@@ -237,7 +245,10 @@ impl World {
                 current: self.camera.offset_ease,
             },
         );
-        self.camera.ease_prev_yz = Some((y, z));
+        // In the field the copy is the pass tail's (`World::tick`).
+        if self.mode != legaia_engine_mode::mode::SceneMode::Field {
+            self.camera.ease_prev_yz = Some((y, z));
+        }
     }
 
     pub fn tick_field_timer_actors(&mut self, frame_delta: u8) {
