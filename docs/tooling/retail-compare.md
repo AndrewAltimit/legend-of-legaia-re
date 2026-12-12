@@ -2171,12 +2171,19 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   `FUN_8004A908` weights the body by it instead of the distance fade
   (`0x8004AA04`), and with neutral lanes that is the body's own colour, so a far
   body draws undimmed. When the flash fired is the replay's own timing, so a
-  party seat in that phase (`+0x21C == 0`, `+0x04` neutral) takes its blend,
-  less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend[:lanes]`,
+  seat in that phase (`+0x21C == 0`, `+0x04` neutral), party or monster, takes
+  its blend, less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend[:lanes]`,
   `World::seat_battle_tint_blend`). Before that the lanes ease home by `8` a
   vsync under the stamped blend, and a seat still easing takes them taken back
-  the same way: `battle_menu_rugi_barra_retail`'s Vahn glows yellow at
-  `743 / 743 / 280` of a stamp `1023 / 1023 / 0`. `taiku_topaz_pre_hyper_heal` holds `0x17C0`
+  the same way, over the replay's own ease where its flash fired at another
+  time: `battle_menu_rugi_barra_retail`'s Vahn glows yellow at
+  `743 / 743 / 280` of a stamp `1023 / 1023 / 0`, and Koru after Gala's
+  Lightning Storm holds `0x1A8 / 0x1A8 / 0x357` where the screen, six vsyncs
+  back, drew `0x178 / 0x178 / 0x387` (the replay stood at `0x190`;
+  `koru_pre_*` `.9196` to `.9988`, a sweep of the lag reading `.9274`, `.9988`
+  and `.9470` at `4`, `6` and `8`). Monster seats draining a hit's blend take
+  it the same way (`battle_jou_zenoir_v3_strike` `.9119` to `.9996`,
+  `koru_*_mid_cast` `.925` to `.975`..`.987`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
   on all three seats and reads `.991` to `1.0`, `rugi_berserker_3_pre_spore_gas`
   `.994` to `1.0`. On `battle_taiku_topaz_hyper_heal_mid_cast` (`.988` to `.977`)
   retail draws far Vahn with the near-camera ghost's mode bits, which the
