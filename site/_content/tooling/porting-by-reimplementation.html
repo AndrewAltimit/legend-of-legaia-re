@@ -348,7 +348,7 @@
     <dt>Does the Rust compute the same thing?</dt><dd>The <a href="retail-kernel-differential.html">retail kernel differential</a> runs the routine off the user's disc in an R3000 interpreter beside its kernel, on generated inputs and one scripted <code>rand()</code> stream, and compares the whole regions both wrote.</dd>
   </dl>
   <p>Each differential test declares the routines it runs and fails unless the run entered exactly those bytes, and <code>differential-coverage.py --check</code> ratchets how many tagged routines a differential runs. A differential settles provenance for the addresses it runs; the rest stay on the ranked worklist (<a href="verification-ladder.html">the verification ladder</a>).</p>
-  <p>The interpreter is user-mode: a <code>syscall</code>, an undefined GTE command or a COP0 operation beyond register moves stops the run. A test that runs no retail routine says so with <code>not_a_differential!</code> and its reason, so it is never counted as coverage.</p>
+  <p>The interpreter runs every GTE command the hardware defines and COP0's register moves and <code>rfe</code>; in a differential test a <code>syscall</code>, an undefined GTE command or any other COP0 operation stops the run (<a href="retail-kernel-differential.html#what-it-can-run">what it can run</a>). A test that runs no retail routine says so with <code>not_a_differential!</code> and its reason, so it is never counted as coverage.</p>
 
   <h3 id="arms">How much of each routine is driven</h3>
   <p>Once a differential runs nearly every tagged routine, the count of routines entered stops saying anything new, since a test that walks one arm of a routine enters it.</p>

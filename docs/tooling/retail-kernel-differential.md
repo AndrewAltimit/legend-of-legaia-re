@@ -22,10 +22,15 @@ cargo test -p psx-retail-exec --profile dev-fast --test integration
 
 Integer instructions, `hi` / `lo`, unaligned loads and stores, RAM and the
 scratchpad. `Cpu::hardware_zero_div` runs a `div` by zero as the chip does, for a
-routine with no `break` guard, where that result is what ships. COP0 carries
-`mfc0` / `mtc0` as register moves and `rfe` as the status-stack pop; any other
-COP0 operation, `syscall` or an undefined GTE command stops with
-`Stop::Unsupported`. A call can be
+routine with no `break` guard, where that result is what ships. The GTE runs
+every command the hardware defines ([below](#the-gte)). COP0 carries `mfc0` /
+`mtc0` as register moves and `rfe` as the status-stack pop. In a differential
+test's call any other COP0 operation, a `syscall` or an undefined GTE command
+stops with `Stop::Unsupported`. A run resumed from a save state (the
+[frame runner](retail-frame-cost.md), the [execution census](execution-census.md))
+can also take a `syscall` (`Cpu::syscall_exceptions`) and the vblank, CD and modelled
+DMA interrupts (`Cpu::vblank_irq`) through the exception vector `0x80000080` into
+the kernel the state holds, writing `EPC`, `Cause` and `SR` as the CPU does. A call can be
 replaced with a `Cpu::hook`, which is how `rand()` is scripted so both sides
 draw one stream. `Cpu::calls` records the calls made, which is how a test proves
 it reached the arm it claims.

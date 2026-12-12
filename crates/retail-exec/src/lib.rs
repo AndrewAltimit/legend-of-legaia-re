@@ -9,10 +9,13 @@
 //! The GTE is the [`gte`] module, written from the hardware documentation and
 //! independent of the engine's own GTE. COP0 carries `mfc0` / `mtc0` as plain
 //! register moves and `rfe` as the status-stack pop; anything else on it stops
-//! with [`Stop::Unsupported`]. Calls can be replaced by a [`Hook`], which is
+//! with [`Stop::Unsupported`], as does a `syscall` unless
+//! [`Cpu::syscall_exceptions`] takes it through the exception vector. Calls can be replaced by a [`Hook`], which is
 //! how `rand()` is scripted. Load-delay slots are not modelled; the retail
 //! compiler never reads a register in the slot after loading it (or after an
-//! `mfc2` / `cfc2`), and GTE command latency is not modelled either.
+//! `mfc2` / `cfc2`). A GTE command's results are ready at once, as on the
+//! PCSX-Redux clock [`Memory::clock`] charges; [`console_clock`] prices its
+//! latency on a console's scale.
 
 pub mod gte;
 
