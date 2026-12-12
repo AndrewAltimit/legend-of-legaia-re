@@ -176,8 +176,8 @@ arm falls into the same model draw (`case 4` runs its emitter and falls
 through into `case 5`), so a ring-builder node takes the same lanes. Port:
 `gte::wrapped_node_basis`, applied by both hosts through
 `effect_draws::effect_model_draws` only when a lane leaves the halfword, so
-every other node draws exactly as before. Grade `disassembly` + `capture`
-(`s9B` arm 18 `.959` to `.969` on both seats, the sphere at retail's size).
+every other node draws as it would without it. Grade `disassembly` + `capture`
+(`s9B` arm 18, the sphere at retail's size).
 
 ### Who carries the flags
 

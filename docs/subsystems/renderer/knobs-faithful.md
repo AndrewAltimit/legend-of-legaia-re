@@ -102,28 +102,21 @@ rasteriser does not divide by `1/w`.
   entries (`shaders::with_affine_emulation`, applied where the module is
   made). On the desktop the emulated build draws the same picture to within
   a handful of pixels a frame; the desktop and browser builds compile the
-  source as written. The town and field corruption that outlived the
-  emulation on the phone (a saturated colour per primitive, ground texels
-  smeared along rows) was not the driver: it was the widened stage
-  ([renderer-port.md](../renderer-port.md#widescreen-enhancement-not-retail)),
-  which any widened desktop window draws the same way. Whether the
-  emulation is still needed on the Adreno 830 has not been re-measured.
+  source as written. A saturated colour per primitive with ground texels
+  smeared along rows is the widened stage's, not the driver's
+  ([renderer-port.md](../renderer-port.md#widescreen-enhancement-not-retail)).
+  Whether the Adreno 830 still needs the emulation is unmeasured.
 - **Android, the Adreno vertex-stage miscompile:** on the same GPU the
   battle ground's packet colour came out of the VRAM-mesh vertex stage
   wrong per vertex, though every corner of the grid carries one word: dark
   wedges fanning to the vanishing point and sliding with the camera once
   interpolated, a black and white checkerboard of triangles when taken
-  from the provoking vertex. A diagnostic cycle drawing single values
-  through a flat varying on the ground alone (`ground_diag_mode`) placed
-  it: the colour attribute's bytes and a constant both arrived even, the
-  colour after the vertex stage's arithmetic arrived checkered, and that
-  arithmetic is the identity in the clean frame (the overworld cue and the
-  per-corner cue are both gated off the battle). Adding branches that read
-  each stage's colour back into a local and write the flat varying from
-  uniform-gated branches made every stage, and the normal frame, draw
-  correctly, so the fault is the driver's compilation of the stage, not the
-  data. `vs_main` keeps that structure on every build as the workaround;
-  the desktop compiles the same values either way.
+  from the provoking vertex. The colour attribute's bytes arrive intact and
+  the stage's arithmetic is the identity in the clean frame (a diagnostic
+  flat varying, `ground_diag_mode`, shows it), so the fault is the driver's
+  compilation of the stage. `vs_main` reads each stage's colour back into a
+  local and writes the varying from uniform-gated branches on every build as
+  the workaround; the desktop compiles the same values either way.
 - **Android, the Adreno 730 compiler crash:** on an Adreno 730 (driver
   `0615.98`) creating the VRAM-mesh pipeline kills the process inside the
   driver's compiler (`SIGSEGV` under `CreateQGLCShader`, in

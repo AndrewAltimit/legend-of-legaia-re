@@ -141,9 +141,7 @@ patch. Drawn both-sided, each crystal added its far wall over its near one
 and saturated white; with the back faces dropped it is pink, as retail's.
 Neo Star Slash's arm-5 caster cylinder (PROT 0960 record `0x801F8D44`, word
 `0xC1000000`, a textured radius-`0x800` wall) is one: drawn both-sided its far
-wall added a second orange layer over the whole arm-6 frame, and the
-cast-sequence oracle's arm 6 read `0.641` against `0.783` with the back faces
-dropped. The ribbon emitter's nodes keep both sides; its route to the
+wall adds a second orange layer over the whole arm-6 frame. The ribbon emitter's nodes keep both sides; its route to the
 dispatcher is not traced.
 
 Battle bodies go through the same dispatcher with their render node's colour

@@ -141,7 +141,7 @@ over it, as it does in retail's table. `conc3_ceremony_mist_monsters` shows
 it: the light shaft over the fountain (CLUT `0x7F84`, page `0x1F`, ABR `0`,
 bucket `151`) averages the sheets behind it (buckets `156..261`), and
 composited after the 3D pass every sheet stood over the shaft at full
-strength, a white haze retail lacks (image `.935` to `.953`). The overworld
+strength, a white haze retail lacks. The overworld
 keeps its own bucket rule.
 
 ## The field-to-battle transition emitter

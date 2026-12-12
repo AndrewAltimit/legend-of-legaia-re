@@ -101,8 +101,7 @@ planet (PROT 0953 record `0x801F7A3C`, a textured default-arm disc on Xain's
 side-band page) sets row 3 to flags `7` before its `+0x7A` ramp: no spin, no
 push, a shrink of `0x1000 - v`, so the disc holds whole on screen. Drawn on
 the zero row it burst into spinning wedges with the backdrop showing through
-them; on its row the `battle_tunnelc_xain_terio_punch_mid_cast` film's arm 6
-reads `.577` to `.683`, the whole film `.770` to `.785` (`.838` to `.861` with the rand stream held). PROT
+them (`battle_tunnelc_xain_terio_punch_mid_cast`'s arm 6). PROT
 0959 carries the same pair of writes. Port: `SummonScene::part_draws_with`,
 `default_arm_draws_with`, `sprite_arm_draws_with` and `ribbon_draws_with`,
 which `World` hands `World::shatter_row`. Grade `disassembly` + `capture`.
@@ -115,7 +114,7 @@ at `0x801F74A4`). With the crystal on the zero row the port burst it whole,
 spinning shards spread over the screen the frame its `+0x7A` ramp began; on its
 row the front climbs the crystal from below and its first shards stay on the
 sphere's rim, as retail's table holds them (`summon_body_writes::apply_palma_writes`,
-`capture_spawn_pokes`). The film's arm 5 reads `.947` to `.993`.
+`capture_spawn_pokes`).
 
 ## Port
 

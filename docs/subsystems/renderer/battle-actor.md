@@ -110,10 +110,8 @@ and its centroid offset shrink with the body. Terra's and Meta's casts seat the
 monster row at half scale and halve each monster's `+0x58` beside it
 (`0x801F6C38..0x801F6C68` in PROT 0933, `0x801F6C14..0x801F6C44` in 0932,
 doubled back on the restore arm), so the row's discs are a quarter of their
-size. Drawn at the full radius, Terra's victim cast a disc four times retail's
-through the whirl, and the `0x9F` film's arm 10 read `.976` on retail's steps
-against `.999` scaled; Mule's (`0x9B`) arms 12 and 14 and Iota's (`0x93`) arm 9, whose
-bodies a module also rescales, read `1.000` from `.987` / `.984` / `.997`. The port
+size (Terra's victim through the whirl; Mule's arms 12 and 14 and Iota's arm 9, whose
+bodies a module also rescales). The port
 scales the disc and the offset by the body's render scale
 (`battle_draws::battle_ground_shadow`).
 

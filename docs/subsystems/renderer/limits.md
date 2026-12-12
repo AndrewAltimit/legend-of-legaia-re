@@ -31,8 +31,7 @@ top stands at `IR2 = -40216`, which unsaturated would put it `527` rows over its
 foot, past both the console's limit and PCSX-Redux's. The GTE writes `-0x8000`
 and the corner lands at `y = -303`, `432` rows up, and both GPUs draw it: retail's
 tables hold it at `-278` and `-280` on the RAM's two poses. Read unsaturated, the
-port dropped the trunk (`image` `.987` to `1.000`; `battle_vozz_viguro_strike`
-`.983` to `.999`). Grade `disassembly` (the GTE's limits, the GPU's) + `capture`
+trunk is dropped. Grade `disassembly` (the GTE's limits, the GPU's) + `capture`
 (the tables).
 
 A PCSX-Redux capture runs its own limit instead, which drops both more and
@@ -124,9 +123,8 @@ rotation as q3.12 words from a truncated sine table; `MulMatrix` floors the prod
 with an object's own matrix to q3.12; `MVMVA` floors the translation it carries
 through; `RTPS` floors the eye-space sum, divides through a reciprocal table, and
 floors the screen point. The rounding is always down, so it does not average out:
-against a real-number projection it moves whole outlines a pixel up and left, and
-it was the largest share of the pixels that differed between a port frame and
-retail's.
+against a real-number projection it moves whole outlines a pixel up and left, the
+largest single share of the pixels a float projection gets wrong against retail's.
 
 PSX mode repeats it. `psx_camera::camera_rotation` is then the q3.12 matrix at every
 whole angle, blended between them so that a frame drawn between two ticks does not
@@ -167,8 +165,7 @@ unclamped projection mapped the floor's texture across the wrong quads.
 The overworld reaches the limits on its near hills. `map01_tree_revival_cutscene`
 frames the revived tree over two mountain quads whose near corners sit far
 past the screen's edge; under the limits their lower edges land where
-retail's frame draws them (`image` `.966` to `.971`, and the two overworld
-door hops `map02` / `map03` to `.999` / `1.000`).
+retail's frame draws them (as on the `map02` / `map03` door hops).
 
 In battle the limit that shows is the divide's. The battle camera's `H` is
 `256`, so a corner nearer the eye than `SZ = 128` lands at twice its
