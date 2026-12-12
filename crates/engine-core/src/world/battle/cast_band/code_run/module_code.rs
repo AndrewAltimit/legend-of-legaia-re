@@ -3340,6 +3340,11 @@ impl World {
         if entry == 928 {
             self.palma_sky(phase_in, ctx.phase != phase_in);
         }
+        // PROT 0949's arm 2 seats a record whose program opens on its
+        // stager's arm 0, inside this pass.
+        if entry == 949 && phase_in == 2 && ctx.phase == 3 {
+            self.run_water_crystals_seat_call();
+        }
         Some(run)
     }
 }
