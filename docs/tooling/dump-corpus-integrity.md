@@ -804,7 +804,7 @@ difference as drift; the counts are parsed with strict thousands grouping.
 The gate cannot run in CI: the corpus is gitignored and disc-derived, so CI has
 nothing to compare against. It runs from the local pre-commit set beside
 `check-shell-observer-traps.py`, under the hook-only exemption stated in
-[`host-drift.md`](host-drift.md#the-one-class-of-gate-allowed-to-be-hook-only).
+[`host-drift.md`](host-drift/gates.md#the-one-class-of-gate-allowed-to-be-hook-only).
 
 **A claim that quotes a count without citing its dump is not checkable by any
 tool.** `--uncited` lists those; they are prose to fix by hand, and the durable

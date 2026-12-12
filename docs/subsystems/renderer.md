@@ -1461,7 +1461,7 @@ mesh frame's clip `w`, the scale the blended primitives are keyed on), and the n
 renderer draws it inside its semi-transparency pass, sorted far to near with
 the blended 3D primitives, instead of after the 3D pass. The play page joins
 each cell to its blend merge the same way
-([host drift](../tooling/host-drift.md#the-cross-mesh-blend-merge)).
+([host drift](../tooling/host-drift/host-pair-findings.md#the-cross-mesh-blend-merge)).
 
 Each cell stages as a run of its own, so the pass can place it, but cells
 the pass draws back to back go out as one draw where the picture allows
@@ -2430,7 +2430,7 @@ cannot disagree about a sort neither performs.
 Both hosts draw this list - the page's WebGL2 pass runs the same fragment
 decode and the same four ABR equations as its 3D blend pass - and both
 produce it from the shared emitters. See
-[`host-drift.md`](../tooling/host-drift.md#screen-space-psx-primitives-across-the-two-hosts).
+[`host-drift.md`](../tooling/host-drift/decisions-field-render.md#screen-space-psx-primitives-across-the-two-hosts).
 
 #### Field fog sheets (`FUN_8003F348`)
 
@@ -3312,7 +3312,7 @@ So the two halves of the render law are policed differently: the draw-list
 half is one kernel, and a checker can ask "does this surface call it"; the
 fragment half is one law written in two shading languages, and only a
 rendered frame from each host compares those
-([host-drift.md](../tooling/host-drift.md#the-two-hosts-do-not-share-a-shading-law)).
+([host-drift.md](../tooling/host-drift/decisions-field-render.md#the-two-hosts-do-not-share-a-shading-law)).
 
 ### Kernels expressed twice by intent
 

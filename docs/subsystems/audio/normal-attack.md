@@ -84,7 +84,7 @@ Seru cast's own voice also sounds on both hosts
 ([the cast voice in the engine](voice-clips.md#the-cast-voice-in-the-engine));
 both decline the cast-audio dispatcher's separate cue band, which no measured
 retail cast raises
-([`host-drift.md`](../../tooling/host-drift.md#the-cast-voice-leg)).
+([`host-drift.md`](../../tooling/host-drift/decisions-battle-audio.md#the-cast-voice-leg)).
 
 `FUN_8004DA00`, the resident per-frame selector `battle_voice` ports, hands
 its clip to `FUN_8003EAE4`, which seeks the drive to the clip file

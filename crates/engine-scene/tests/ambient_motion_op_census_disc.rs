@@ -110,7 +110,8 @@ fn census() -> Option<(Census, WalkStats)> {
 /// mesh in `play_npc_mesh` - so a swap target that is *also* some placement's
 /// spawn model is already resident and a swap target that is not has no mesh
 /// anywhere on either host. That split is the denominator for the
-/// "per-placement mesh re-bind" gap in `docs/tooling/host-drift.md`.
+/// scripted mesh re-bind gap in
+/// `docs/tooling/host-drift/decisions-field-render.md`.
 ///
 /// The **resolvability** half is settled: every operand resolves. An earlier
 /// version of this test measured the operand against
@@ -234,7 +235,7 @@ fn model_swap_operands_against_the_placement_model_set_or_skip() {
     // NO swap target is a model some placement in the same scene binds at
     // spawn, so the mechanism both hosts use to get an NPC a mesh reaches
     // none of these. If this ever goes non-zero, re-measure the gap in
-    // `docs/tooling/host-drift.md` before quoting it again.
+    // `docs/tooling/host-drift/decisions-field-render.md` before quoting it again.
     assert_eq!(
         total_resident, 0,
         "a swap target is now a spawn model - re-measure the host-drift gap"

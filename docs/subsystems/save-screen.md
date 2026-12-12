@@ -1151,7 +1151,7 @@ with the rest of the `0x1A18`-byte window (`FUN_8001DCF8`'s byte loop at
 `0x8001DE6C..0x8001DE88`); the `sw zero` at `0x8001DD58` in the same routine
 is `0x8007BA90` (`lui 0x8008` with offset `-0x4570`), not this counter. The
 port counts one per claimed sim tick
-([`host-drift.md`](../tooling/host-drift.md#the-play-clock-counts-ticks)). The engine keeps whole
+([`host-drift.md`](../tooling/host-drift/decisions-frame-loop.md#the-play-clock-counts-ticks)). The engine keeps whole
 seconds (`SaveExtV2::play_time_seconds`): the lift takes `counter / 60` and the
 composer writes `seconds * 60`. An engine-authored block's `LGXE` tail carries
 the same seconds and wins on the lift.

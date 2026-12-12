@@ -2,7 +2,7 @@
 //! decision both play hosts read: armed only in field free roam, and never
 //! without a player actor to aim at.
 //!
-//! See `docs/tooling/host-drift.md` - "One decision, two inputs".
+//! See `docs/tooling/host-drift/shapes.md` - "One decision, two inputs".
 
 use legaia_engine_core::world::World;
 use legaia_engine_mode::mode::SceneMode;

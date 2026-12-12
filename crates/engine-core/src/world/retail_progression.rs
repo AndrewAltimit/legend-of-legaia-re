@@ -9,7 +9,7 @@
 //! that never level, accessories with no passives, silent melee grunts and
 //! cast voices (a zero XA cue duration), and a victory pose pick that skipped
 //! its `rand()` so the RNG stream diverged from native after every battle.
-//! See `docs/tooling/host-drift.md#a-boot-install-only-one-host-ran`.
+//! See `docs/tooling/host-drift/tiers-8-17.md#a-boot-install-only-one-host-ran`.
 
 use crate::world::World;
 

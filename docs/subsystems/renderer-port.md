@@ -545,7 +545,7 @@ The clean frame truncates its UV past the same bias. There a primitive whose
 corners share one `V` (an effect beam sampling a two-texel strip) puts every
 fragment on the tie, and the page's `uv * w / w` landed a hair under it where
 the window's `linear` varying holds the corners' value: the page read the row
-above on part of the primitive ([host drift](../tooling/host-drift.md#a-texel-tie-in-the-clean-frame)).
+above on part of the primitive ([host drift](../tooling/host-drift/open-differences.md#a-texel-tie-in-the-clean-frame)).
 
 The composited screen primitives take the same pixel centre and texel bias
 on the native target: a sprite drawn one texel per pixel samples the same
@@ -1247,7 +1247,7 @@ the opaque pass tests depth strictly on both hosts (`Greater` on the window's
 reversed-Z buffer, `LESS` on the page), and each blend pass keeps the equal
 test. The page bakes those nodes into one stream in the window's draw order,
 so the tie lands on the same node on both
-([host drift](../tooling/host-drift.md#what-it-has-found)).
+([host drift](../tooling/host-drift/host-pair-findings.md#what-it-has-found)).
 
 A backdrop wall authored once a side, two faces over one outline with opposite windings, ties the same way, and the mirrored copy draws both. Its colour word `0x48000000` lowers the dispatcher's winding mask to `0x7FFFFFFF` (`0x80043520..0x80043540`), which every leaf's two-half `NCLIP` test then cannot fail (`0x80044E68..0x80044EAC` in `FUN_80044DC8`), so both faces reach one bucket and the one linked first paints last, whichever way it winds (a bucket draws its newest link first).
 `backdrop_shell_mesh` carries that copy once per winding and draws it under the cull, so each face's surviving twin has to stand at its face's own place in the list: it runs each primitive's reversed twin directly after it (a quad's two triangles together, the pairing its corners are read from), and the face first in the TMD keeps the tie. With the reversed run appended whole, a face that winds away in the forward run reached the frame after every forward face and lost; on `garmel`'s stage the wall band (`POLY_GT4`, CLUT `0x7643`) then drew its lit face (top colour `87` or `127`) over the `47` face retail's table draws last (`battle_garmel_party_vahn_tornado_flame_open` `.993` to `.997`, `battle_garmel_party_gala_flying_knee_mid` `.989` to `.994`). Grade `disassembly` + `capture`.

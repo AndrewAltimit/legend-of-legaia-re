@@ -50,7 +50,7 @@ the disc image (`AudioDirector::set_xa_lazy_source`), the play page's
 director by deferring the request (`XaStageRequest`) until the page serves it
 through a `play_xa_stage_requests_json` / `play_xa_install_span` round trip
 over the disc bytes it holds. Per-host wiring:
-[`host-drift.md`](../../tooling/host-drift.md#the-cast-voice-leg).
+[`host-drift.md`](../../tooling/host-drift/decisions-battle-audio.md#the-cast-voice-leg).
 
 ## The clip-table writer - `FUN_801CFA78` (PROT 0895 `init.pak`)
 

@@ -79,7 +79,7 @@ field in the texture pages each style's packets name (`Renderer::capture_scene_r
 over the scene: through `RenderTarget::SceneWithScreenPrims` natively, through
 the page's screen-prim pass in the browser. The hosts differ only in how the
 captured frame is read back
-([`host-drift.md`](../../tooling/host-drift.md#screen-space-psx-primitives-across-the-two-hosts)).
+([`host-drift.md`](../../tooling/host-drift/decisions-field-render.md#screen-space-psx-primitives-across-the-two-hosts)).
 
 ## What the capture holds
 
