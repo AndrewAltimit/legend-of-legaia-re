@@ -86,6 +86,10 @@ pub(crate) struct DanceEnv {
     cba_tsb: Vec<u32>,
     flat: Vec<u8>,
     indices: Vec<u32>,
+    /// The first vertex of the records that link at their farthest corner
+    /// (`EnvDraw::far_corner_order`, record flag `0x800`), baked last: every
+    /// vertex from here on belongs to one. The vertex count with none.
+    far_vertex_start: u32,
 }
 
 impl DanceBodies {
@@ -213,30 +217,43 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
     let mut out = DanceEnv::default();
     type Built = (VramMesh, Vec<u8>, Vec<Option<legaia_tmd::mesh::LitVertex>>);
     let mut built: HashMap<(usize, u8), Built> = HashMap::new();
-    for vd in &venue.draws {
-        let draw = &vd.draw;
-        let Some(rtmd) = res.tmds.get(draw.res_tmd) else {
-            continue;
-        };
-        let key = (draw.env_slot, draw.anim_id);
-        let entry = built.entry(key).or_insert_with(|| {
-            let offsets = (draw.anim_id != 0)
-                .then(|| venue.frame0_bone_offsets(draw.anim_id, rtmd.tmd.objects.len()))
-                .flatten();
-            match &offsets {
-                Some(o) => {
-                    legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_posed_lit(rtmd, o)
+    // The records that link at their corners' mean, then (after the walk
+    // ground) the ones that link at their farthest corner, so the page can
+    // draw the second run under its own link word as the native window
+    // draws its second hall half.
+    let mut bake = |out: &mut DanceEnv, far: bool| {
+        for vd in venue
+            .draws
+            .iter()
+            .filter(|vd| vd.draw.far_corner_order == far)
+        {
+            let draw = &vd.draw;
+            let Some(rtmd) = res.tmds.get(draw.res_tmd) else {
+                continue;
+            };
+            let key = (draw.env_slot, draw.anim_id);
+            let entry = built.entry(key).or_insert_with(|| {
+                let offsets = (draw.anim_id != 0)
+                    .then(|| venue.frame0_bone_offsets(draw.anim_id, rtmd.tmd.objects.len()))
+                    .flatten();
+                match &offsets {
+                    Some(o) => {
+                        legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_posed_lit(
+                            rtmd, o,
+                        )
+                    }
+                    None => legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_lit(
+                        rtmd, &res.vram,
+                    ),
                 }
-                None => {
-                    legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_lit(rtmd, &res.vram)
-                }
-            }
-        });
-        let (mesh, lit) = (&entry.0, &entry.2);
-        let mut flat = entry.1.clone();
-        venue_shade_flat(&mut flat, lit, vd);
-        out.append_draw(mesh, &flat, draw, origin, vd.lift);
-    }
+            });
+            let (mesh, lit) = (&entry.0, &entry.2);
+            let mut flat = entry.1.clone();
+            venue_shade_flat(&mut flat, lit, vd);
+            out.append_draw(mesh, &flat, draw, origin, vd.lift);
+        }
+    };
+    bake(&mut out, false);
 
     // The walk-ground heightfield: already world-space (Y-down), so only the
     // origin re-base applies.
@@ -272,6 +289,8 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
         }
         out.indices.extend(hf.indices.iter().map(|i| i + base));
     }
+    out.far_vertex_start = (out.positions.len() / 3) as u32;
+    bake(&mut out, true);
     out
 }
 

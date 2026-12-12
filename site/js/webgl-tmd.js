@@ -612,6 +612,16 @@ class TmdRenderer {
     this.gteSat = [0, 0, 0, 0];
     /* A widened PSX stage's width (PlayView._psxWideStage), 0 for 4:3. */
     this.psxWideStage = 0;
+    /* The single-mesh path's link order (the dance hall's frame, as the
+     * native window's prim_link_order for SceneMode::Dance): under PSX mode
+     * and an engine view-projection each primitive takes its corners' mean
+     * depth, so a beam linked nearer than the sign behind it draws over it. */
+    this.singlePrimLink = false;
+    /* Under that link order, the run of the single mesh's original index
+     * list `[start, count]` whose records link at their farthest corner
+     * (record flag 0x800, the native window's second hall draw), or null. */
+    this.singleFarRange = null;
+    this._singleLinkOn = false;
     this.gteCamWords = null;
     this.gteDrawMatrix = null;
     this._gteDrawOn = false;
@@ -1010,6 +1020,39 @@ class TmdRenderer {
     this.single.cpuPositions = positions;
     this.single.cpuIndices = indices;
     this.single.normalsDirty = true;
+    this._singlePrimRefs();
+  }
+
+  /* The single mesh's original index range, with its farthest-corner run
+   * (`singleFarRange`) under link word 2 where the link order is on: the
+   * native window draws those records as a draw of their own with
+   * DRAW_ORDER_FAR_CORNER. The uniform goes back to word 1 after. */
+  _drawSingleOpaque() {
+    const gl = this.gl;
+    const far = this.singleFarRange;
+    const n = this.indexCount;
+    if (!this._singleLinkOn || !far || !(far[1] > 0) || !this.locPrimMeanDepth) {
+      gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, 0);
+      return;
+    }
+    const start = Math.min(far[0], n);
+    const end = Math.min(far[0] + far[1], n);
+    if (start > 0) gl.drawElements(gl.TRIANGLES, start, gl.UNSIGNED_INT, 0);
+    gl.uniform1f(this.locPrimMeanDepth, 2);
+    if (end > start) gl.drawElements(gl.TRIANGLES, end - start, gl.UNSIGNED_INT, start * 4);
+    gl.uniform1f(this.locPrimMeanDepth, 1);
+    if (n > end) gl.drawElements(gl.TRIANGLES, n - end, gl.UNSIGNED_INT, end * 4);
+  }
+
+  /* Rebuild the single mesh's primitive-corner stream (`_bindPrimRefs`) for
+   * its link order; a no-op unless `singlePrimLink` is on. */
+  _singlePrimRefs() {
+    const m = this.single;
+    if (!this.singlePrimLink || !m || !m.cpuPositions || !m.cpuIndices) return;
+    const gl = this.gl;
+    gl.bindVertexArray(this.vao);
+    this._bindPrimRefs(m, m.cpuPositions, m.cpuIndices);
+    gl.bindVertexArray(null);
   }
 
   /* GL blend state for one PSX ABR semi-transparency mode (B = backbuffer,
@@ -1056,6 +1099,7 @@ class TmdRenderer {
       this.single.cpuPositions = positions;
       this.single.normalsDirty = true;
     }
+    this._singlePrimRefs();
   }
 
   /* Replace just the index buffer of the last `uploadMesh` (the vertex
@@ -1076,6 +1120,7 @@ class TmdRenderer {
       this.single.cpuIndices = indices;
       this.single.normalsDirty = true;
     }
+    this._singlePrimRefs();
   }
 
   /* center: [cx, cy, cz]; radius: bounding-sphere half-extent;
@@ -1128,6 +1173,16 @@ class TmdRenderer {
     /* Nor near-reject: another scene-pass word on the shared program. */
     if (this.locPrimNear) gl.uniform4f(this.locPrimNear, 0, 0, 0, 0);
     if (this.locGroundDrop) gl.uniform1f(this.locGroundDrop, 0);
+    /* The link order (`singlePrimLink`): the corners' mean, word 1, only
+     * under PSX mode and an engine view-projection, on a mesh whose corner
+     * stream is bound; per-pixel depth otherwise (the uniform persists on
+     * the shared program). */
+    if (this.locPrimMeanDepth) {
+      const link = this.singlePrimLink && !!this.psxMode && !!this.mvpOverride
+        && !!(this.single && this.single.hasPrimRefs);
+      gl.uniform1f(this.locPrimMeanDepth, link ? 1 : 0);
+      this._singleLinkOn = link;
+    }
     /* The GTE's register limits (the same scene-pass staging): only a draw
      * under an engine view-projection takes the frame's word - the play
      * page's dance hall and Baka duel, whose frame stages it from the shared
@@ -1192,7 +1247,7 @@ class TmdRenderer {
       /* Pass 0: opaque prims only. */
       gl.uniform1i(this.locSemiPass, 0);
       gl.disable(gl.BLEND);
-      gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0);
+      this._drawSingleOpaque();
       /* Pass 1: each ABR mode's run of ABE prims under that mode's blend
        * equation, depth-tested but not depth-written - engine-render's
        * per-mode blend pipelines (`psx_blend::blend_state`). */
@@ -1242,7 +1297,7 @@ class TmdRenderer {
       gl.uniform1i(this.locSemiPass, -1);
     } else {
       gl.uniform1i(this.locSemiPass, -1);
-      gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0);
+      this._drawSingleOpaque();
     }
 
     /* After-image trail: re-draw the mesh at each delayed pose, tinted and

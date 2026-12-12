@@ -1320,6 +1320,14 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The first vertex of the baked hall's farthest-corner records
+    /// (`LegaiaMinigames::dance_env_far_vertex_start`).
+    pub fn play_mg_dance_env_far_vertex_start(&self) -> u32 {
+        self.minigame_art()
+            .map(|a| a.dance_env_far_vertex_start())
+            .unwrap_or_default()
+    }
+
     pub fn play_mg_dance_env_indices(&self) -> Vec<u32> {
         self.minigame_art()
             .map(|a| a.dance_env_indices())
