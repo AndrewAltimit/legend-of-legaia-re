@@ -102,7 +102,7 @@ The strike plays on a black stage, and no store of the body's makes it so.
 Entry `0x0A` carries the solo byte `+0x87 = 2`; the commit `FUN_8004E13C`
 writes it to `ctx[+0x243]` (`0x8004E2C0`), and the stage ramp of
 `FUN_80050120` then lifts the backdrop pair's ceiling from `0x800` to `0x1000`
-([the stage meshes](../battle-stage-camera.md#near-colour-and-depth-cue)). A
+([the stage meshes](../battle-stage-camera/background.md#near-colour-and-depth-cue)). A
 retail film with the pair's `+0x78` words watched reads the weight held at
 `0x800` through the walk, climbing `step << 6` a pass from arm 2's commit to
 `0x1000`, where the pair leaves the draw, and falling back from the `0x71`

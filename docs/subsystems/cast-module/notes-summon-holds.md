@@ -434,7 +434,7 @@ not clip `5`'s lunge toward the camera.
 
 `ctx[+0x278]` bit 0 with the stage ambient on its floor also takes the
 ground grid off the screen
-([battle-stage-camera.md](../battle-stage-camera.md#near-colour-and-depth-cue)),
+([battle-stage-camera.md](../battle-stage-camera/background.md#near-colour-and-depth-cue)),
 which is the black stage of Juggernaut's summoning.
 
 **Puera's clips.** Arm 5 stages clip `1` bare at rate `8`

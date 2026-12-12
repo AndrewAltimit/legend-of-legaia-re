@@ -302,7 +302,7 @@ the decoder finds in `0903..=0966`.
 the ambient pass drives the backdrop pair's depth cue to black once the byte
 is `2` or more with the close-up latch `ctx[+0x243]` up, and with bit 0 set it
 freezes the ambient on its floor and takes the ground grid off the screen
-([battle-stage-camera.md](../battle-stage-camera.md#near-colour-and-depth-cue)).
+([battle-stage-camera.md](../battle-stage-camera/background.md#near-colour-and-depth-cue)).
 The decoder reads each arm's `sb <literal>,0x278(ctx)` (`StageByte`) and the
 hook stores it on the arm's own timing, paced or not: it is state, not a
 draw. Mystic Circle's arm 0 stores `3` (`0x801F6BA0`) and Horn's arm 0 `2`

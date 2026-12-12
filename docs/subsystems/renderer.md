@@ -3065,7 +3065,7 @@ single owner and a corner in front of the eye (`gte_saturate_prim`, the GLSL
 primitives weld, keeps the near-plane clip and its own depth, since the
 clip's crossing point depends on that depth. The battle ground grid's cells
 behind the eye are the emitter's own cull
-([`battle-stage-camera.md`](battle-stage-camera.md#the-two-culls)).
+([`battle-stage-camera.md`](battle-stage-camera/background.md#the-two-culls)).
 
 The port applies the limits in the mesh vertex stage under PSX mode only
 (`Renderer::set_psx_mode`): `prim_near_reject::gte_saturated_clip` on the

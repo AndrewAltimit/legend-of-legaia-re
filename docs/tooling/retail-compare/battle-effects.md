@@ -96,7 +96,7 @@ so a growing length channel that rewinds below zero is seated at `0` (it was
 restarted inside the lag). `zeto_call_wave_mid_cast` holds two volleys of
 eight; seeded, the whole fan lands on retail's rays, the lower half over the
 floor that both retail and the port paint first
-([battle-stage-camera](../../subsystems/battle-stage-camera.md#where-the-grid-sorts)).
+([battle-stage-camera](../../subsystems/battle-stage-camera/background.md#where-the-grid-sorts)).
 
 A rotation bank `+0x24/+0x26/+0x28` is taken back pass by pass: the motion block
 adds `(rate * delta) >> 6` a pass, `delta` the pass's step times the game-speed
