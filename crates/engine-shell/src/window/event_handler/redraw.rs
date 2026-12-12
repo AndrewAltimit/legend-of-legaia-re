@@ -949,6 +949,21 @@ impl PlayWindowApp {
         cam: Mat4,
     ) -> Option<legaia_engine_screens::battle_value_readout::ValueReadoutLayout> {
         let world = &self.session.host.world;
+        // PSX mode projects the numerals as the console does, through the
+        // frame's battle matrix (`popup_square_gte`), as the bodies are
+        // placed; a widened stage keeps the float square.
+        let gte = self
+            .win
+            .renderer
+            .as_ref()
+            .is_some_and(|r| r.psx_mode())
+            .then_some(())
+            .filter(|_| self.view_widen() == 1.0)
+            .map(|_| {
+                legaia_render_kernels::gte::FieldGteView::from_battle_pose(
+                    &world.battle_draw_pose(),
+                )
+            });
         // A retail frame two passes behind its RAM: the renderer's own law
         // under this frame's camera, from the trios and timers the capture
         // held (`LEGAIA_SEAT_POPUP_LAW`).
@@ -960,7 +975,13 @@ impl PlayWindowApp {
                     .iter()
                     .flat_map(|&(trio, value, age, step)| {
                         legaia_engine_ui::battle_numerals::popup_value_cells_at_step(
-                            &vp, scale, trio, value, age, step,
+                            &vp,
+                            scale,
+                            trio,
+                            value,
+                            age,
+                            step,
+                            gte.as_ref(),
                         )
                     })
                     .collect::<Vec<_>>()
@@ -993,6 +1014,7 @@ impl PlayWindowApp {
                     &self.battle_hud,
                     &cam.to_cols_array(),
                     self.battle_stage_scale(),
+                    gte.as_ref(),
                 )
                 .unwrap_or((None, Vec::new()));
             // Retail's own cells, seated off a capture: always the sheet's
@@ -1006,6 +1028,7 @@ impl PlayWindowApp {
             &self.battle_hud,
             &cam.to_cols_array(),
             self.battle_stage_scale(),
+            gte.as_ref(),
         )
     }
 }

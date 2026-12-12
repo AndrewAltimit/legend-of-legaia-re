@@ -59,17 +59,22 @@ pub struct ValueRun {
 /// scales the anchor and keeps the square's half-extent in view units, as
 /// retail's projection does). An actor with no display trio, or a popup past
 /// its live window, contributes no run.
+///
+/// `gte` is the frame's battle matrix where the host projects as the console
+/// does (PSX mode; [`legaia_engine_ui::battle_numerals::popup_square_gte`]),
+/// `None` for the float projection.
 pub fn battle_value_readout_layout(
     world: &World,
     hud: &BattleHud,
     vp: &[f32; 16],
     world_scale: f32,
+    gte: Option<&legaia_render_kernels::gte::FieldGteView>,
 ) -> Option<ValueReadoutLayout> {
     // The anchor rides its body on the drawn phase
     // (`World::battle_draw_readout_trio`, the smooth battle camera's frame;
     // the live trio off), so a numeral keeps the place over the drawn body
     // it holds over the live one.
-    battle_value_readout_layout_with(world, hud, vp, world_scale, |slot| {
+    battle_value_readout_layout_with(world, hud, vp, world_scale, gte, |slot| {
         world.battle_draw_readout_trio(usize::from(slot))
     })
 }
@@ -81,6 +86,7 @@ pub fn battle_value_readout_layout_with(
     hud: &BattleHud,
     vp: &[f32; 16],
     world_scale: f32,
+    gte: Option<&legaia_render_kernels::gte::FieldGteView>,
     trio_of: impl Fn(u8) -> Option<[f32; 3]>,
 ) -> Option<ValueReadoutLayout> {
     if world.mode != SceneMode::Battle {
@@ -136,6 +142,7 @@ pub fn battle_value_readout_layout_with(
             step,
             p.rise_step,
             world.battle_draw_lag(),
+            gte,
         );
         if !cells.is_empty() {
             runs.push(ValueRun {
@@ -252,7 +259,7 @@ mod tests {
         hud.push_heal(0, 200);
         hud.push_damage(3, 326);
         hud.tick_frame(Some(2));
-        battle_value_readout_layout_with(&world, &hud, &far_vp(), 1.0, |_| Some([0.0; 3]))
+        battle_value_readout_layout_with(&world, &hud, &far_vp(), 1.0, None, |_| Some([0.0; 3]))
             .expect("two live numerals")
     }
 
