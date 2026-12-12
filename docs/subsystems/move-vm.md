@@ -776,7 +776,7 @@ ported on the field path (table above); on the `SummonScene` path
 `special_render_nodes` surfaces them (with the `0x4000` nodes), and no host
 consumes them there. `World::spawn_field_stager` is a
 thinner `SummonScene`-backed port of the same `FUN_800252EC` chain with
-neither render tail. It is the `play-window` `J`-key debug exerciser (one
+neither render tail. It is the `play-window` `Ctrl+J` debug exerciser (one
 prescript stager per press, cycling the table) and is on no retail path.
 
 ## Summon part interpolation

@@ -754,7 +754,7 @@ fishing arm), exactly as natively. `LegaiaRuntime::play_fishing_start` is the
 export-level launcher kept for drivers; it lifts the fishing overlay (PROT 0972)
 through the static-overlay map and hands it to
 `SceneHost::enter_fishing_from_overlay` - the door warp's own entry, which the
-native window's `L` launcher calls too. That decodes the species, spawn and
+native window's `Ctrl+L` launcher calls too. That decodes the species, spawn and
 cadence tables, runs the rod and lure ownership scans, and installs a
 `legaia_engine_fishing::fishing::PondSession` seeded from the persistent fishing
 words on `World::minigames` - the same mode-suspend contract the native window

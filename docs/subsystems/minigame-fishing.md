@@ -628,7 +628,7 @@ The hosts' own exchange keys (`engine-core::fishing_exchange_input`) are the pad
 
 The patcher edits prices in place (`--fishing-price`, [`randomizer.md`](../tooling/randomizer.md)).
 
-In the port the exchange opens from the hub's row 3 (or the native window's `P`) and owns the pad while open: on the list Up / Down move, Cross or L1 opens the quantity picker, Circle or L2 closes back to the hub, and Left / Right switch the venue page (a port affordance); the picker and the confirm take the pad as retail's do. The native window's keys are the same screens' keys: the arrows, Enter to confirm and Backspace to back out; the play page's panel offers a row's Trade, then the picker's `-` / `+` / Trade / Back and the confirm's Yes / No.
+In the port the exchange opens from the hub's row 3 (or the native window's `Ctrl+P`) and owns the pad while open: on the list Up / Down move, Cross or L1 opens the quantity picker, Circle or L2 closes back to the hub, and Left / Right switch the venue page (a port affordance); the picker and the confirm take the pad as retail's do. The native window's keys are the same screens' keys: the arrows, Enter to confirm and Backspace to back out; the play page's panel offers a row's Trade, then the picker's `-` / `+` / Trade / Back and the confirm's Yes / No.
 
 ## Fishing actors and scene render
 

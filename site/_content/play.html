@@ -1034,8 +1034,8 @@ div.play-vis-head { cursor: default; }
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-psx-render"> <span class="play-vis-name">PlayStation pixel look</span>
                 <span class="play-vis-tag is-retail">Retail look</span></label>
-              <p class="play-vis-desc">The PS1&rsquo;s own 320&times;240 picture: chunky pixels, wobbling vertices and 15-bit colour dither. Off draws a clean image.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>PlayStation pixel look: draw the whole frame at the PS1's own 320x240 and magnify it with square pixels, snap every vertex to that pixel grid (the PS1's integer screen coordinates - the vertex jitter) and dither each shaded pixel down to 15-bit colour with the PSX 4x4 matrix (the native window's --psx-render). Off draws the clean render at the canvas resolution; presentation only.</p></details>
+              <p class="play-vis-desc">The PS1&rsquo;s own 240-line picture (320&times;240, wider in widescreen): chunky pixels, wobbling vertices and 15-bit colour dither. Off draws a clean image.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>PlayStation pixel look: draw the whole frame on the PS1's own 240 lines (320x240 at 4:3, 426x240 at 16:9) and magnify it with square pixels, snap every vertex to that pixel grid (the PS1's integer screen coordinates - the vertex jitter) and dither each shaded pixel down to 15-bit colour with the PSX 4x4 matrix (the native window's --psx-render). Off draws the clean render at the canvas resolution; presentation only.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-integer-scale"> <span class="play-vis-name">Pixel-exact scaling</span>
@@ -4713,14 +4713,14 @@ div.play-vis-head { cursor: default; }
     showQualitySteps(view.qualitySteps());
     fitPixelExact();
   }
-  /* PlayStation pixel look draws the frame at the native 320 x 240 and the browser
+  /* PlayStation pixel look draws the frame on the native 240 lines and the browser
    * magnifies it with square pixels. Stretched to whatever width the layout
    * gives the stage, that magnification is a non-whole number of device pixels
    * per stage pixel, so stage pixels come out one or two device pixels apart in
    * size. The window presents its native target at the largest whole scale it
    * holds, black around it (`Renderer::set_native_resolution`); the page does
-   * the same here: the wrap takes the largest whole multiple of 320 device
-   * pixels that fits the width its layout offers (which the layout already
+   * the same here: the wrap takes the largest whole multiple of the stage row's
+   * device pixels that fits the width its layout offers (which the layout already
    * caps by the window's height), and what is left over stays page or, in
    * fullscreen, black letterbox. The canvas border goes while it is on: the
    * picture is the canvas's content box, and the overlay canvas spans the wrap.

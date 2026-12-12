@@ -45,7 +45,7 @@
   <table class="compact">
     <thead><tr><th>Option</th><th>What it does</th><th>Default</th><th>In game</th><th>Flag</th></tr></thead>
     <tbody>
-      <tr><td>PlayStation pixel look</td><td>The PlayStation's own 320x240 picture, magnified, with its wobbling vertices and dithering. Off draws clean edges.</td><td>off</td><td>-</td><td><code>--psx-render</code></td></tr>
+      <tr><td>PlayStation pixel look</td><td>The PlayStation's own 240-line picture (320x240, wider in widescreen), magnified, with its wobbling vertices and dithering. Off draws clean edges.</td><td>off</td><td>-</td><td><code>--psx-render</code></td></tr>
       <tr><td>Texture filter</td><td>Smooth the 3D scene&rsquo;s textures: Bilinear blends them softly, xBR keeps them crisp and smooths their staircase edges. Text stays sharp.</td><td>Nearest</td><td>-</td><td><code>--texture-filter</code></td></tr>
       <tr><td>Temporal AA</td><td>Smooths edges, fences and foliage by blending slightly shifted frames: TAA, or NVIDIA DLSS on a build made with it and an RTX card.</td><td>off</td><td><kbd>Insert</kbd></td><td><code>--temporal-aa</code></td></tr>
       <tr><td>Upscale quality</td><td>How many pixels temporal AA draws the 3D with before it upsamples: Native down to a third per axis. Desktop only.</td><td>Native</td><td>-</td><td><code>--temporal-aa-quality</code></td></tr>
@@ -191,7 +191,7 @@
   <p>Two switches bring the original back, one for how the game plays and one for how it is drawn. Both are off by default, and <em>Look and feel: Original</em> turns both on:</p>
   <dl class="kv">
     <dt><em>No enhancements</em></dt><dd>The game plays as the original does: the port's lighting, camera, widescreen, smooth motion, shortcuts and tweaks are all off. The picture stays sharp at your window's size.</dd>
-    <dt><em>PlayStation pixel look</em></dt><dd>The picture is drawn as a PlayStation draws it: 320x240, magnified, with its wobbling corners and dithered colours. How the game plays does not change.</dd>
+    <dt><em>PlayStation pixel look</em></dt><dd>The picture is drawn as a PlayStation draws it: 240 lines (320x240 at 4:3, wider in widescreen), magnified, with its wobbling corners and dithered colours. How the game plays does not change.</dd>
   </dl>
   <p><em>No enhancements</em> is <code>--retail</code> from a terminal and a box in the play page's <em>Visual enhancements</em> panel. Your saved options are kept for when you turn it off, and the rows it overrides read <em>Original</em> while it is on. The New Game rules screen and quick saves are the port's own, so they are off too.</p>
   <p>Beyond the enhancement rows, it restores the original's pacing. Each row below is something the default mode changes without changing the game's speed:</p>

@@ -320,6 +320,13 @@ the screen in fullscreen, stays letterbox (`fitPixelExact` in
 [`play.html`](../../site/_content/play.html)). Stretched to the layout's width,
 a stage pixel would come out two or three device pixels wide by turns.
 
+In widescreen the target keeps the display's `240` lines and widens to the
+view's ratio (`widescreen::psx_target`: `320 x 240` at 4:3, `426 x 240` at
+16:9), so the vertex snap, fill rule and dither stay retail's at stage scale 1
+while the horizontal-plus view shows more of the scene. The vertex stages read
+the stage's real width, not the console's `320`. A 4:3 view is the retail frame
+the image channel scores.
+
 The target follows the display retail runs. The slot machine runs a 640-wide
 display ([`minigame-slot-machine.md`](minigame-slot-machine.md#the-display-is-640-wide)),
 so while it is up the window's PSX frame is `640 x 240`
