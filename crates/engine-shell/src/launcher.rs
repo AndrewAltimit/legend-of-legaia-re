@@ -623,6 +623,34 @@ pub fn find_disc(
         .find_map(|p| validate(p).ok())
 }
 
+/// The remembered disc `missing` under its own file name in `dirs` (each
+/// folder, then each one's direct subfolders), passing `validate`: a dump
+/// moved from Downloads into Documents, or into a folder of its own, is
+/// offered back without a hunt. A renamed file is left to [`find_disc`].
+pub fn find_moved_disc(
+    missing: &Path,
+    dirs: &[PathBuf],
+    validate: impl Fn(&Path) -> std::result::Result<DiscInfo, DiscProblem>,
+) -> Option<DiscInfo> {
+    let name = missing.file_name()?;
+    let try_in = |d: &Path| {
+        let p = d.join(name);
+        (p != missing && p.is_file())
+            .then(|| validate(&p).ok())
+            .flatten()
+    };
+    dirs.iter().find_map(|d| {
+        try_in(d).or_else(|| {
+            std::fs::read_dir(d)
+                .ok()?
+                .flatten()
+                .take(FIND_DISC_ENTRY_LIMIT)
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                .find_map(|e| try_in(&e.path()))
+        })
+    })
+}
+
 /// What one row of the disc finder's folder listing is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FolderEntryKind {
@@ -3447,6 +3475,36 @@ mod tests {
         });
         assert_eq!(none, None);
         assert_eq!(find_disc(&[Pb::from("/does/not/exist")], accept_all), None);
+    }
+
+    /// A remembered disc that moved turns up under its own name in a
+    /// searched folder or one of its subfolders, whatever it is called.
+    #[test]
+    fn find_moved_disc_looks_for_the_same_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let sub = root.join("games");
+        std::fs::create_dir(&sub).unwrap();
+        std::fs::write(sub.join("my dump.bin"), b"x").unwrap();
+        let accept_all = |p: &Path| {
+            Ok(DiscInfo {
+                path: p.to_path_buf(),
+                bin: p.to_path_buf(),
+                executable: USA_EXECUTABLE.into(),
+            })
+        };
+        let missing = Pb::from("/gone/my dump.bin");
+        let found = find_moved_disc(&missing, &[root.to_path_buf()], accept_all).expect("found");
+        assert_eq!(found.path, sub.join("my dump.bin"));
+        let other = Pb::from("/gone/other.bin");
+        assert_eq!(
+            find_moved_disc(&other, &[root.to_path_buf()], accept_all),
+            None
+        );
+        let refused = find_moved_disc(&missing, &[root.to_path_buf()], |p| {
+            Err(DiscProblem::Missing(p.to_path_buf()))
+        });
+        assert_eq!(refused, None);
     }
 
     #[test]

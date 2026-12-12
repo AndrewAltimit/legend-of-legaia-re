@@ -1028,21 +1028,30 @@ impl LauncherApp {
         app.refresh_recent_offer();
         app.refresh_saves();
         app.recheck_pack_set();
-        // The first run only: a player who already has the dump need not
-        // hunt for it. A disc used before is offered instead when one is
-        // remembered, and a remembered disc that broke keeps its reason.
+        // The first run, or a remembered disc that is no longer where it
+        // was: a player who already has the dump need not hunt for it. A
+        // disc used before is offered instead when one is remembered, and a
+        // remembered disc that broke (not a disc, another region) keeps its
+        // reason.
+        let moved = match &app.problem {
+            Some(DiscProblem::Missing(p) | DiscProblem::Moved(p)) => Some(p.clone()),
+            _ => None,
+        };
         if app.disc.is_none()
             && app.recent_offer.is_none()
-            && matches!(app.problem, Some(DiscProblem::NotSet) | None)
+            && (moved.is_some() || matches!(app.problem, Some(DiscProblem::NotSet) | None))
         {
-            // A disc opened in Legaia Explorer first, whatever its file is
-            // called; then a dump named for the game in the usual folders.
+            // The moved disc under its own name first; then a disc opened in
+            // Legaia Explorer, whatever its file is called; then a dump named
+            // for the game in the usual folders.
             let explorer =
                 launcher::explorer_settings_path().and_then(|f| std::fs::read_to_string(f).ok());
-            app.found_disc = launcher::explorer_disc(explorer.as_deref(), launcher::validate_disc)
-                .or_else(|| {
-                    launcher::find_disc(&launcher::disc_search_dirs(), launcher::validate_disc)
-                });
+            let dirs = launcher::disc_search_dirs();
+            app.found_disc = moved
+                .as_deref()
+                .and_then(|m| launcher::find_moved_disc(m, &dirs, launcher::validate_disc))
+                .or_else(|| launcher::explorer_disc(explorer.as_deref(), launcher::validate_disc))
+                .or_else(|| launcher::find_disc(&dirs, launcher::validate_disc));
             if let Some(found) = &app.found_disc {
                 log::info!("launcher: found a disc image at {}", found.path.display());
                 // Play takes the found disc and starts: the first run is one
@@ -1073,6 +1082,13 @@ impl LauncherApp {
             .then_some(app.recent_offer.as_ref())
             .flatten();
         app.status = match (&app.problem, offer) {
+            // The moved disc turned up: the help box explains Play on it
+            // (the focused row), not the path that is gone.
+            (Some(DiscProblem::Missing(_) | DiscProblem::Moved(_)), None)
+                if app.found_disc.is_some() =>
+            {
+                None
+            }
             (Some(p), _) => Some(problem_status(p, offer)),
             (None, Some(o)) => Some(vec![(recent_offer_line(o), GOOD)]),
             (None, None) => None,
@@ -4278,6 +4294,15 @@ impl LauncherApp {
             (None, Some(p)) => (WARN, problem_headline(p).into()),
         };
         let (accent, head) = match (&self.disc, &self.found_disc) {
+            // The disc used last time moved, and turned up elsewhere.
+            (None, Some(_))
+                if matches!(
+                    self.problem,
+                    Some(DiscProblem::Missing(_) | DiscProblem::Moved(_))
+                ) =>
+            {
+                (GOLD, "Found your disc in another folder".to_string())
+            }
             (None, Some(_)) => (GOLD, "Found your disc image".to_string()),
             _ => (accent, head),
         };

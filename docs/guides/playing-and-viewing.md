@@ -178,6 +178,12 @@ leaves out the streamed movie and voice sectors), a compressed `.chd`, an
 EBOOT `.pbp`, an ECM image, an archive, a patch file, or a `.cue` whose `.bin`
 was renamed - in which case the one `.bin` beside it is named.
 
+A remembered disc that is no longer where it was is looked for before the
+launcher asks: under its own file name in the folders the first run searches
+and their direct subfolders, then as the first run looks. A dump moved from
+Downloads into Documents reads *Found your disc in another folder*, with
+*Play* on it.
+
 On a first run the launcher looks for a dump before asking for one: first the
 discs Legaia Explorer opened (its `settings.json`, whatever the files are
 called), then in its own

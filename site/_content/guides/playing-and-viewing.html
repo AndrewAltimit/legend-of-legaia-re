@@ -92,6 +92,7 @@
     <li><code>PROT.DAT</code>, the game's main archive, is present.</li>
   </ul>
   <p>The check reads the file table and a few sectors, not the whole image. It is not the SHA-256 fingerprint <code>disc-extract verify</code> computes.</p>
+  <p>A remembered disc that is no longer where it was is looked for before the launcher asks: under its own file name in the folders the first run searches and their direct subfolders, then as the first run looks. A dump moved from Downloads into Documents reads <em>Found your disc in another folder</em>, with <em>Play</em> on it.</p>
   <p>When a file fails, the disc card says what is wrong in one line (the file moved, is not a disc image, is another region's disc) and the help box gives the reason and the fix:</p>
   <div class="table-wrap">
   <table class="compact">
