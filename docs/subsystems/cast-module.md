@@ -4770,7 +4770,14 @@ by their own shares of `p`. It stores `(u & 0xFF) + sin(yaw) / 16 +
 sin(turn) / 64` into `ctx[+0x285]`, `(v & 0xFF) + sin(pitch) / 16 +
 cos(turn) / 64 - TR y / 64` into `ctx[+0x286]`, unclamped, and turns arm 2's
 planet record (handle `0x801FA0E0`) by a roll `+0x28` built off the same
-angles (`cast_module_camera::PalmaSky`). Mule's arm 14 seats its last four parts on
+angles (`cast_module_camera::PalmaSky`). The epilogue reads the camera after the
+pass's whole `k * delta` of moves, so the port stores the origin again once
+`World::module_pass` has run the pass's last tick; six RAM reads of a Meteor
+Cluster recording hold the stored bytes exactly, and the two per-line arrays
+`ctx[+0x32E]` / `+0x4EE` read zero in each. Arm 3 stores the amplitude
+`ctx[+0x27B]` from `t0`, the `2` the dispatch tree loads in a branch delay slot
+on the way into the low arms (`li t0,0x2` at `0x801F6A9C`), which the decoder's
+arm seed does not carry; the hook stores it by hand. Mule's arm 14 seats its last four parts on
 the creature's display trio `+0x3C` (`SpawnAnchor::CreatureBody`), and arms
 15 and 16 copy that trio over two of them on every pass
 (`MULE_CREATURE_RIDERS`), so the two camera-facing domes ride with the
@@ -8197,7 +8204,18 @@ carries (`summon_holds::countdown_word`, read as the pass opened on it).
 Fired on every held pass, the ramp took the wash off a few frames into the
 arm and the creature's sky drew dark and warm where retail's is lavender:
 the `0x90` cast-sequence oracle's arm-8 segment scores `0.507` without the
-guard and `0.922` with it. The two Kemaro sites are the only guarded ones
+guard and `0.922` with it.
+
+The fold runs back over straight-line code and on past a forward branch that
+lands inside the run (an `if` with no `else`), forgetting the registers and
+memory the skipped code writes. PROT 0928's arm 3 needs it: it arms its
+starfield wash (alpha ramp, mode `1`, band `0xE0`, rate `1`) only once its word
+`0x801FA0D0`, after the pass's own add, reaches `scalar * 160` (`slt` / `bne` at
+`0x801F6F34..0x801F6F38`), off bases it loaded ahead of two such branches. The
+hook reads that word as the whole pass reaches it, and a guarded `Set` store
+runs on every pass the word admits. Armed on the arm's first tick instead, the
+wash showed about 80 vsyncs early and its scroll ran 65 lines off retail's for
+the rest of the cast. These and the two Kemaro sites are the only guarded ones
 the decoder finds in `0903..=0966`.
 
 **The stage byte.** `ctx[+0x278]` is what darkens the stage under a cast:
