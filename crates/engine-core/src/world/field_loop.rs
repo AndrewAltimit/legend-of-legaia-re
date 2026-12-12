@@ -81,8 +81,8 @@ impl World {
             let tile = (actor.move_state.world_x >> 7, actor.move_state.world_z >> 7);
             // No region refresh on a tile crossing: retail's walk never
             // rewrites the region-type mask. Its per-frame writer is gated on
-            // scratchpad bit 22 (`Self::requery_region_mask_per_frame`).
-            self.requery_region_mask_per_frame();
+            // scratchpad bit 22 and runs in the player's tick
+            // (`Self::requery_region_mask_per_frame`, from the field arm).
             // The encounter step is sampled on the actor game tick only.
             // Retail reaches the region reader from an actor handler
             // (`FUN_801DA51C` state 0, `jal 0x801D9E1C` at `0x801DA5B0`), so

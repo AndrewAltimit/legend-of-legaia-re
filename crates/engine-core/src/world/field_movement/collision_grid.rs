@@ -282,14 +282,28 @@ impl World {
     /// units a frame (`docs/subsystems/field-locomotion.md`, "The region-type
     /// mask is a latch").
     ///
+    ///
+    /// The same branch loads the camera block at that tile, and with it the
+    /// visible-tile window: the tile is latched on the camera rig
+    /// ([`legaia_engine_field::camera_rig::CameraRig::zone_requery_tile`])
+    /// for the camera to load ahead of the frame's script events. It runs in
+    /// the player's tick, ahead of the record slices, and keys on the lock
+    /// that tick read before its pad step (`s3`, the walk gate's latch): a
+    /// walk-on the step dispatches does not stop this frame's query. Run
+    /// behind the record slices, a beat that seats the player off its
+    /// walk-on tile queried nothing (`nilboa` `P2[11]`: retail loads the
+    /// walk-on tile's block, window `[-20, -9, 14, 16]`, on the frame of the
+    /// seat; the port kept the start tile's `[-8, -11, 7, 14]`).
+    ///
     /// REF: FUN_801D1344, FUN_801DE234, FUN_801DE3E0, FUN_80017DD4, FUN_80017EC8
     pub fn requery_region_mask_per_frame(&mut self) {
+        self.camera.zone_requery_tile = None;
         if !self.camera_zone_requery_per_frame() || self.terrain.map_region_block.is_empty() {
             return;
         }
         let story = self.flags.story_flags;
-        let eases = story & legaia_engine_field::camera::CAMERA_LOCKED_EASE_FLAG != 0
-            || (!self.field_player_movement_locked()
+        let eases = self.locomotion.let_through_at_player_tick
+            || (!self.locomotion.locked_at_walk_gate
                 && story & legaia_engine_field::camera::CAMERA_HOLD_FLAG == 0);
         if !eases {
             return;
@@ -302,6 +316,7 @@ impl World {
         };
         let tx = (i32::from(a.move_state.world_x) + 0x40) >> 7;
         let tz = (i32::from(a.move_state.world_z) + 0x40) >> 7;
+        self.camera.zone_requery_tile = Some((tx, tz));
         let table =
             legaia_engine_field::field_regions::RegionTable::parse(&self.terrain.map_region_block);
         // `FUN_801DE3E0`'s own rewrite at the same tile is the same mask.

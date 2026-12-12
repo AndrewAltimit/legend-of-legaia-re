@@ -10,6 +10,15 @@ impl Camera {
         // `World` while these globals live here. Both hosts call this right
         // before `tick`, so this is the one drain point.
         self.zone.pending.extend(world.take_camera_zone_requests());
+        // The player tick's per-frame zone re-query leads the frame, so its
+        // block (and visible-tile window) lands before the frame's script
+        // events: a record's Configure, op `0x46` or LOAD overwrites it, as
+        // retail's do.
+        if let Some((tx, tz)) = world.camera_zone_requery_tile()
+            && zone_camera_scene(world)
+        {
+            self.requery_zone_block(world, tx, tz);
+        }
         let mut applied = 0usize;
         let mut leftover = Vec::new();
         for ev in world.drain_field_events() {

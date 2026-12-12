@@ -143,8 +143,9 @@ pub trait CameraWorld {
     }
     /// Whether a scripted arc drives the follow camera.
     fn script_arc_follow_camera(&self) -> bool;
-    /// Whether the per-frame camera-zone re-query flag is raised.
-    fn camera_zone_requery_per_frame(&self) -> bool;
+    /// The tile this frame's player tick re-queried the camera zone at
+    /// (`CameraRig::zone_requery_tile`), `None` when it did not.
+    fn camera_zone_requery_tile(&self) -> Option<(i32, i32)>;
     /// Whether the player's movement is locked.
     fn field_player_movement_locked(&self) -> bool;
     /// Whether the player's movement was locked when this frame's walk gate

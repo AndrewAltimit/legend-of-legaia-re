@@ -212,8 +212,8 @@ impl CameraWorld for World {
         World::script_arc_follow_camera(self)
     }
 
-    fn camera_zone_requery_per_frame(&self) -> bool {
-        World::camera_zone_requery_per_frame(self)
+    fn camera_zone_requery_tile(&self) -> Option<(i32, i32)> {
+        self.camera.zone_requery_tile
     }
 
     fn field_player_movement_locked(&self) -> bool {

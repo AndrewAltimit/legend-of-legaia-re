@@ -244,6 +244,10 @@ fn walking_holds_the_block_while_the_arms_reload_it() {
     // latched the walk region's box; the kind-0 records test that box.
     host.world.refresh_region_attributes_at_player();
     host.world.flags.story_flags |= ZONE_REQUERY_FLAG;
+    // The re-query is the player tick's: it latches the tile, and the camera
+    // loads it ahead of the frame's events.
+    host.world.requery_region_mask_per_frame();
+    cam.route_camera_events(&mut host.world);
     cam.tick(&host.world);
     assert_ne!(
         cam.zone.config, hit_block,
