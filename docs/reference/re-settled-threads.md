@@ -15,7 +15,7 @@ This page is the index. The threads themselves live in one page per area under
 |---|---|---|
 | [World map / kingdom bundles](#world-map--kingdom-bundles) | [`world-map.md`](re-settled-threads/world-map.md) | Overworld ground, fog and decoration rendering; kingdom bundle slots |
 | [Battle / arts / level-up](#battle--arts--level-up) | [`actions`](re-settled-threads/battle/actions.md), [`damage-status`](re-settled-threads/battle/damage-status.md), [`arts`](re-settled-threads/battle/arts.md), [`records`](re-settled-threads/battle/records.md), [`hud`](re-settled-threads/battle/hud.md), [`camera-stage`](re-settled-threads/battle/camera-stage.md), [`timing`](re-settled-threads/battle/timing.md), [`casts`](re-settled-threads/battle/casts.md), [`casts-films`](re-settled-threads/battle/casts-films.md), [`casts-films-arts`](re-settled-threads/battle/casts-films-arts.md), [`scripts`](re-settled-threads/battle/scripts.md) | Battle flow, HUD, camera, damage and status rules, arts, casts and summons, spoils |
-| [Field / locomotion](#field--locomotion) | [`field.md`](re-settled-threads/field.md) | Movement, collision, doors, scene scripts and story flags, field camera, menus, shops, minigames |
+| [Field / locomotion](#field--locomotion) | [`menus-minigames`](re-settled-threads/field/menus-minigames.md), [`scenes-assets`](re-settled-threads/field/scenes-assets.md), [`camera-render`](re-settled-threads/field/camera-render.md), [`movement-doors`](re-settled-threads/field/movement-doors.md), [`story-flags`](re-settled-threads/field/story-flags.md), [`scripts`](re-settled-threads/field/scripts.md) | Movement, collision, doors, scene scripts and story flags, field camera, menus, shops, minigames |
 | [Text / fonts / dialog](#text--fonts--dialog) | [`text-dialog.md`](re-settled-threads/text-dialog.md) | Dialog boxes, pickers, fonts, the pause Items / Magic screens |
 | [Animation](#animation) | [`animation.md`](re-settled-threads/animation.md) | ANM records, clip playback, move-VM animation ops |
 | [Audio](#audio) | [`audio.md`](re-settled-threads/audio.md) | BGM sequencing, SFX bank routing, SPU pitch and reverb, XA streams |
@@ -123,13 +123,8 @@ Threads: [`re-settled-threads/battle.md`](re-settled-threads/battle.md).
 | <a id="character-record-hpmpap-pair-order"></a>[Character-record HP/MP/AP pair order](re-settled-threads/battle/arts.md#character-record-hpmpap-pair-order) |
 | <a id="effect-vm-pass-1-state-token-algebra-fun_801e0088"></a>[Effect-VM pass-1 "state token algebra" (`FUN_801E0088`)](re-settled-threads/battle/timing.md#effect-vm-pass-1-state-token-algebra-fun_801e0088) |
 | <a id="battle-face-stamp-issuing-site"></a>[Battle face-stamp issuing site](re-settled-threads/battle/hud.md#battle-face-stamp-issuing-site) |
-| <a id="spine-flag-0x482-drake-mist-wall-writer"></a>[Spine flag `0x482` (Drake mist-wall) writer](re-settled-threads/battle/scripts.md#spine-flag-0x482-drake-mist-wall-writer) |
-| <a id="flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer"></a>[Flag `0x63A` - the vell/vozz `P2[7]` gate with NO script writer](re-settled-threads/battle/scripts.md#flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer) |
 | <a id="spine-flag-0x142-caruban-beat--dolk-dolk2-switch-writer"></a>[Spine flag `0x142` (Caruban beat / dolk-dolk2 switch) writer](re-settled-threads/battle/casts-films-arts.md#spine-flag-0x142-caruban-beat--dolk-dolk2-switch-writer) |
 | <a id="drake-castle-deep-interiors-jouincjouind-depth-decode"></a>[Drake Castle deep interiors (`jouinc`/`jouind`) depth decode](re-settled-threads/battle/casts-films-arts.md#drake-castle-deep-interiors-jouincjouind-depth-decode) |
-| <a id="cave01-p216-spawner---the-slot-counted-interact-chain"></a>[cave01 P2[16] spawner - the slot-counted interact chain](re-settled-threads/battle/scripts.md#cave01-p216-spawner---the-slot-counted-interact-chain) |
-| <a id="npc-dynamic-facing---two-laws-and-an-execution-order"></a>[NPC dynamic facing - two laws and an execution order](re-settled-threads/battle/scripts.md#npc-dynamic-facing---two-laws-and-an-execution-order) |
-| <a id="0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis"></a>[0x4C 0x51 byte +3 reconcile - facing wins; no motion-bytecode synthesis](re-settled-threads/battle/scripts.md#0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis) |
 | <a id="kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker"></a>[kor-family op-0x49 flag window [0x138..0x13F] - Uru Mais warp-pad picker](re-settled-threads/battle/scripts.md#kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker) |
 | <a id="encounter-man-sub-section-layout"></a>[Encounter MAN sub-section layout](re-settled-threads/battle/scripts.md#encounter-man-sub-section-layout) |
 | <a id="seru-magic-summon-visual-eg-tail-fire"></a>[Seru-magic summon visual (e.g. Tail Fire)](re-settled-threads/battle/casts-films.md#seru-magic-summon-visual-eg-tail-fire) |
@@ -172,33 +167,38 @@ Threads: [`re-settled-threads/field.md`](re-settled-threads/field.md).
 
 | Detailed write-up |
 |---|
-| <a id="opdeene-runs-long-after-its-apply-4800-camera-move"></a>[`opdeene` runs long after its `apply 4800` camera move](re-settled-threads/field.md#opdeene-runs-long-after-its-apply-4800-camera-move) |
-| <a id="the-field-follow-cameras-pose-chain"></a>[The field follow camera's pose chain](re-settled-threads/field.md#the-field-follow-cameras-pose-chain) |
-| <a id="chapter-1-scene-frontier"></a>[Chapter-1 scene frontier](re-settled-threads/field.md#chapter-1-scene-frontier) |
-| <a id="the-uru-mais-chain-and-jouine-exits"></a>[The Uru Mais chain and jouine exits](re-settled-threads/field.md#the-uru-mais-chain-and-jouine-exits) |
-| <a id="the-upper-case-destination-fold"></a>[The upper-case destination fold](re-settled-threads/field.md#the-upper-case-destination-fold) |
-| <a id="the-count-5-asset-tables"></a>[The count-5 asset tables](re-settled-threads/field.md#the-count-5-asset-tables) |
-| <a id="the-ledge-hop-lock-leak"></a>[The ledge-hop lock leak](re-settled-threads/field.md#the-ledge-hop-lock-leak) |
-| <a id="clip-end-latch-for-cross-context-clip-pokes"></a>[Clip-end latch for cross-context clip pokes](re-settled-threads/field.md#clip-end-latch-for-cross-context-clip-pokes) |
-| <a id="ambient-render-mode-4---the-vram-rect-scroller"></a>[Ambient render-mode 4 - the VRAM-rect scroller](re-settled-threads/field.md#ambient-render-mode-4---the-vram-rect-scroller) |
-| <a id="which-op-0x34-sub-3-installs-fire-at-scene-entry"></a>[Which op-`0x34` sub-3 installs fire at scene entry](re-settled-threads/field.md#which-op-0x34-sub-3-installs-fire-at-scene-entry) |
-| <a id="master-ambient-record-0---the-per-scene-sfx-descriptor-bank"></a>[Master ambient record 0 - the per-scene SFX descriptor bank](re-settled-threads/field.md#master-ambient-record-0---the-per-scene-sfx-descriptor-bank) |
-| <a id="rim-elms-south-gate"></a>[Rim Elm's south gate](re-settled-threads/field.md#rim-elms-south-gate) |
-| <a id="townfield-free-movement-locomotion"></a>[Town/field free-movement locomotion](re-settled-threads/field.md#townfield-free-movement-locomotion) |
-| <a id="field-collision-map-source"></a>[Field collision-map source](re-settled-threads/field.md#field-collision-map-source) |
-| <a id="field-map-prot-resolution---define--2-universal"></a>[Field `.MAP` PROT resolution - `define − 2`, universal](re-settled-threads/field.md#field-map-prot-resolution---define--2-universal) |
-| <a id="game_mode-0x03--fieldtown-gameplay"></a>[game_mode 0x03 = field/town gameplay](re-settled-threads/field.md#game_mode-0x03--fieldtown-gameplay) |
-| <a id="engine-vram-byte-exactness-for-town01"></a>[Engine VRAM byte-exactness for town01](re-settled-threads/field.md#engine-vram-byte-exactness-for-town01) |
-| <a id="world-map-clut-cycling-beyond-the-ocean-head---closed-operand-table--emitter--cadence-all-pinned"></a>[World-map CLUT cycling beyond the ocean head - CLOSED (operand table + emitter + cadence all pinned)](re-settled-threads/field.md#world-map-clut-cycling-beyond-the-ocean-head---closed-operand-table--emitter--cadence-all-pinned) |
-| <a id="init_data-ui-tile-pages---journey-dependent-residency-resolved-map03-texture-column-resolved---not-uploaded-premise-falsified"></a>[`init_data` UI-tile pages - journey-dependent residency (resolved); map03 texture column (resolved - "not uploaded" premise falsified)](re-settled-threads/field.md#init_data-ui-tile-pages---journey-dependent-residency-resolved-map03-texture-column-resolved---not-uploaded-premise-falsified) |
-| <a id="clut-row-510-population-boot-resident-system-ui-strip-band"></a>[CLUT row 510 population (boot-resident system-UI strip band)](re-settled-threads/field.md#clut-row-510-population-boot-resident-system-ui-strip-band) |
-| <a id="scene-transition-0x3f-door-destination-indexing"></a>[Scene-transition (`0x3F` door) destination indexing](re-settled-threads/field.md#scene-transition-0x3f-door-destination-indexing) |
-| <a id="intra-town-house--interior-door-mechanism"></a>[Intra-town (house / interior) door mechanism](re-settled-threads/field.md#intra-town-house--interior-door-mechanism) |
-| <a id="fieldtown-environment-geometry-placement"></a>[Field/town environment-geometry placement](re-settled-threads/field.md#fieldtown-environment-geometry-placement) |
-| <a id="region-story-flag-gate-families"></a>[Region story-flag gate families](re-settled-threads/field.md#region-story-flag-gate-families) |
-| <a id="the-play-order-residual"></a>[The play-order residual](re-settled-threads/field.md#the-play-order-residual) |
-| <a id="extraction-0874-2-playerlzs-f-variant-pixels---a-one-shot-opening-face-frame-stamp-not-a-menu-writer"></a>[Extraction-0874 §2 (`player.lzs`) F-variant pixels - a one-shot opening face-frame stamp, not a menu writer](re-settled-threads/field.md#extraction-0874-2-playerlzs-f-variant-pixels---a-one-shot-opening-face-frame-stamp-not-a-menu-writer) |
-| <a id="what-the-op-0x49-entry-context-kind-byte-is-and-which-screens-it-selects"></a>[What the op-`0x49` entry-context kind byte is, and which screens it selects](re-settled-threads/field.md#what-the-op-0x49-entry-context-kind-byte-is-and-which-screens-it-selects) |
+| <a id="opdeene-runs-long-after-its-apply-4800-camera-move"></a>[`opdeene` runs long after its `apply 4800` camera move](re-settled-threads/field/camera-render.md#opdeene-runs-long-after-its-apply-4800-camera-move) |
+| <a id="the-field-follow-cameras-pose-chain"></a>[The field follow camera's pose chain](re-settled-threads/field/camera-render.md#the-field-follow-cameras-pose-chain) |
+| <a id="chapter-1-scene-frontier"></a>[Chapter-1 scene frontier](re-settled-threads/field/scenes-assets.md#chapter-1-scene-frontier) |
+| <a id="the-uru-mais-chain-and-jouine-exits"></a>[The Uru Mais chain and jouine exits](re-settled-threads/field/scenes-assets.md#the-uru-mais-chain-and-jouine-exits) |
+| <a id="the-upper-case-destination-fold"></a>[The upper-case destination fold](re-settled-threads/field/scenes-assets.md#the-upper-case-destination-fold) |
+| <a id="the-count-5-asset-tables"></a>[The count-5 asset tables](re-settled-threads/field/scenes-assets.md#the-count-5-asset-tables) |
+| <a id="the-ledge-hop-lock-leak"></a>[The ledge-hop lock leak](re-settled-threads/field/scenes-assets.md#the-ledge-hop-lock-leak) |
+| <a id="clip-end-latch-for-cross-context-clip-pokes"></a>[Clip-end latch for cross-context clip pokes](re-settled-threads/field/movement-doors.md#clip-end-latch-for-cross-context-clip-pokes) |
+| <a id="ambient-render-mode-4---the-vram-rect-scroller"></a>[Ambient render-mode 4 - the VRAM-rect scroller](re-settled-threads/field/camera-render.md#ambient-render-mode-4---the-vram-rect-scroller) |
+| <a id="which-op-0x34-sub-3-installs-fire-at-scene-entry"></a>[Which op-`0x34` sub-3 installs fire at scene entry](re-settled-threads/field/scripts.md#which-op-0x34-sub-3-installs-fire-at-scene-entry) |
+| <a id="master-ambient-record-0---the-per-scene-sfx-descriptor-bank"></a>[Master ambient record 0 - the per-scene SFX descriptor bank](re-settled-threads/field/camera-render.md#master-ambient-record-0---the-per-scene-sfx-descriptor-bank) |
+| <a id="rim-elms-south-gate"></a>[Rim Elm's south gate](re-settled-threads/field/movement-doors.md#rim-elms-south-gate) |
+| <a id="townfield-free-movement-locomotion"></a>[Town/field free-movement locomotion](re-settled-threads/field/movement-doors.md#townfield-free-movement-locomotion) |
+| <a id="field-collision-map-source"></a>[Field collision-map source](re-settled-threads/field/movement-doors.md#field-collision-map-source) |
+| <a id="field-map-prot-resolution---define--2-universal"></a>[Field `.MAP` PROT resolution - `define − 2`, universal](re-settled-threads/field/scenes-assets.md#field-map-prot-resolution---define--2-universal) |
+| <a id="game_mode-0x03--fieldtown-gameplay"></a>[game_mode 0x03 = field/town gameplay](re-settled-threads/field/scenes-assets.md#game_mode-0x03--fieldtown-gameplay) |
+| <a id="engine-vram-byte-exactness-for-town01"></a>[Engine VRAM byte-exactness for town01](re-settled-threads/field/scenes-assets.md#engine-vram-byte-exactness-for-town01) |
+| <a id="world-map-clut-cycling-beyond-the-ocean-head---closed-operand-table--emitter--cadence-all-pinned"></a>[World-map CLUT cycling beyond the ocean head - CLOSED (operand table + emitter + cadence all pinned)](re-settled-threads/field/scenes-assets.md#world-map-clut-cycling-beyond-the-ocean-head---closed-operand-table--emitter--cadence-all-pinned) |
+| <a id="init_data-ui-tile-pages---journey-dependent-residency-resolved-map03-texture-column-resolved---not-uploaded-premise-falsified"></a>[`init_data` UI-tile pages - journey-dependent residency (resolved); map03 texture column (resolved - "not uploaded" premise falsified)](re-settled-threads/field/scenes-assets.md#init_data-ui-tile-pages---journey-dependent-residency-resolved-map03-texture-column-resolved---not-uploaded-premise-falsified) |
+| <a id="clut-row-510-population-boot-resident-system-ui-strip-band"></a>[CLUT row 510 population (boot-resident system-UI strip band)](re-settled-threads/field/scenes-assets.md#clut-row-510-population-boot-resident-system-ui-strip-band) |
+| <a id="scene-transition-0x3f-door-destination-indexing"></a>[Scene-transition (`0x3F` door) destination indexing](re-settled-threads/field/scenes-assets.md#scene-transition-0x3f-door-destination-indexing) |
+| <a id="intra-town-house--interior-door-mechanism"></a>[Intra-town (house / interior) door mechanism](re-settled-threads/field/movement-doors.md#intra-town-house--interior-door-mechanism) |
+| <a id="fieldtown-environment-geometry-placement"></a>[Field/town environment-geometry placement](re-settled-threads/field/movement-doors.md#fieldtown-environment-geometry-placement) |
+| <a id="region-story-flag-gate-families"></a>[Region story-flag gate families](re-settled-threads/field/story-flags.md#region-story-flag-gate-families) |
+| <a id="the-play-order-residual"></a>[The play-order residual](re-settled-threads/field/story-flags.md#the-play-order-residual) |
+| <a id="extraction-0874-2-playerlzs-f-variant-pixels---a-one-shot-opening-face-frame-stamp-not-a-menu-writer"></a>[Extraction-0874 §2 (`player.lzs`) F-variant pixels - a one-shot opening face-frame stamp, not a menu writer](re-settled-threads/field/scenes-assets.md#extraction-0874-2-playerlzs-f-variant-pixels---a-one-shot-opening-face-frame-stamp-not-a-menu-writer) |
+| <a id="what-the-op-0x49-entry-context-kind-byte-is-and-which-screens-it-selects"></a>[What the op-`0x49` entry-context kind byte is, and which screens it selects](re-settled-threads/field/scripts.md#what-the-op-0x49-entry-context-kind-byte-is-and-which-screens-it-selects) |
+| <a id="spine-flag-0x482-drake-mist-wall-writer"></a>[Spine flag `0x482` (Drake mist-wall) writer](re-settled-threads/field/story-flags.md#spine-flag-0x482-drake-mist-wall-writer) |
+| <a id="flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer"></a>[Flag `0x63A` - the vell/vozz `P2[7]` gate with NO script writer](re-settled-threads/field/story-flags.md#flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer) |
+| <a id="cave01-p216-spawner---the-slot-counted-interact-chain"></a>[cave01 P2[16] spawner - the slot-counted interact chain](re-settled-threads/field/story-flags.md#cave01-p216-spawner---the-slot-counted-interact-chain) |
+| <a id="npc-dynamic-facing---two-laws-and-an-execution-order"></a>[NPC dynamic facing - two laws and an execution order](re-settled-threads/field/movement-doors.md#npc-dynamic-facing---two-laws-and-an-execution-order) |
+| <a id="0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis"></a>[0x4C 0x51 byte +3 reconcile - facing wins; no motion-bytecode synthesis](re-settled-threads/field/story-flags.md#0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis) |
 
 ## Text / fonts / dialog
 

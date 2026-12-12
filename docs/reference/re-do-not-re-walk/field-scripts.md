@@ -144,7 +144,7 @@ bodies reach no scene change. Three instruments agree that the five scenes are s
 **What is true.** All five scenes have exits, carried by the scene's `.PCH` sidecar; `uru`'s fires
 live. `jouine` has no `0x3F` because its exit is the FMV hand-off `4C E2 08`, on the FMV dispatch
 table. Ask the `.PCH` before calling a scene sealed. See
-[the uru / mais chain and jouine exits](../re-settled-threads/field.md#the-uru-mais-chain-and-jouine-exits).
+[the uru / mais chain and jouine exits](../re-settled-threads/field/scenes-assets.md#the-uru-mais-chain-and-jouine-exits).
 
 ### Field-VM op `0x45` sub `0xC0` returns the operand `s16` as the next PC
 

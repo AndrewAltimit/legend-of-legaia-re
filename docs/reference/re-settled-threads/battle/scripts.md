@@ -10,11 +10,6 @@ How a fight is set up from the field: encounter records, scripted fights and tut
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [Spine flag `0x482` (Drake mist-wall) writer](#spine-flag-0x482-drake-mist-wall-writer)
-- [Flag `0x63A` - the vell/vozz `P2[7]` gate with NO script writer](#flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer)
-- [cave01 P2[16] spawner - the slot-counted interact chain](#cave01-p216-spawner---the-slot-counted-interact-chain)
-- [NPC dynamic facing - two laws and an execution order](#npc-dynamic-facing---two-laws-and-an-execution-order)
-- [0x4C 0x51 byte +3 reconcile - facing wins; no motion-bytecode synthesis](#0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis)
 - [kor-family op-0x49 flag window [0x138..0x13F] - Uru Mais warp-pad picker](#kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker)
 - [Encounter MAN sub-section layout](#encounter-man-sub-section-layout)
 - [Scripted Tetsu encounter → Battle (v0.1 oracle Battle leg)](#scripted-tetsu-encounter--battle-v01-oracle-battle-leg)
@@ -32,126 +27,13 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Encounter MAN sub-section layout | resolved (header shape corrected) | `disassembly` | [details ↓](#encounter-man-sub-section-layout) |
 | First boss trigger → Battle | resolved | `disassembly` | The scripted-battle arm is the field-VM op `3E FF <formation_row>` ([battle.md](../../../subsystems/battle.md#scripted-battle-entry-3e-ff-row)): Zeto = garmel `P2[12]` row 9 (lone `0x4B`), Caruban = rikuroa stager `P1[3]` row 17 (lone `0x49`, `World::run_boss_stager_record`). `DAT_8007b7fc` is writer-less across `SCUS_942.54` + every static overlay (absolute, gp-relative and materialisation sweep); readers pin it as the debug forced-battle formation id - battle init `FUN_80055b6c` (`0x80055BF8..0x80055C24`) → `FUN_8005567c` seeds the formation cells `DAT_8007BD0C+` from it (`sb` at `0x80055698..0x800556A8`), and `FUN_80046A20` routes a nonzero value to its mode-0 debug-menu exit (`0x80046DDC`). Retail never sets it. |
 | Scripted Tetsu encounter → Battle (v0.1 oracle Battle leg) | resolved | `capture` | All three inputs are disc bytes: the formation row is the scripted-battle op `3E FF 04` in `P1[10]` (row 4 = lone Tetsu), the partner's reposition is `P1[10]`'s `4C 51 15 0E 07 22` NpcRun to tile `(21,14)` = `RIM_ELM_SPARRING_CARRIER_TUTORIAL_POS`, and the Yes/No is a MES-embedded option picker (handler `FUN_80038050`), not a field-VM opcode. [details ↓](#scripted-tetsu-encounter--battle-v01-oracle-battle-leg) |
-| Spine flag `0x482` (Drake mist-wall) writer | resolved (writer-less; "direct code path" presumption falsified) | `capture` | [details ↓](#spine-flag-0x482-drake-mist-wall-writer) |
 | CDNAME scene-window frame (`raw = extraction + 2`) in `Scene::load` | resolved (engine converts; misattributions corrected) | `capture` | A raw-TOC define used as an extraction index lands two entries late, dropping each block's first two retail entries and bleeding in the next block's; `Scene::load` converts. In the right frame the `.MAP` is the retail block's FIRST entry (not "two below"); "suimon == dolk2 MAN" and "rikuroa MAN = [18,70,20]" are next-block sidecars under the wrong label; "urudre1 tests 0x15E" and "0x63A has no writer" are false; "0x1BE = rikuroa Zeto gate" is geremi's arrival one-shot. Head blocks (defines 0/1, inside the TOC header rows) keep legacy windows. See [cdname.md](../../../formats/cdname.md#numbering-space). |
 | Motion-VM (`FUN_80038158`) bytecode carrier + flag census | resolved (carrier pinned; spine flags negative) | `capture` | The second motion VM's bytecode source is **MAN tail-section 1** (installer `FUN_8003A9D4`; parser `legaia_scene_formats::man_motion`; layout + op table in [`motion-vm.md`](../../../subsystems/motion-vm.md#the-second-motion-vm---fun_80038158)). Disc-wide op-7/op-8 census (`--motion-flag-census`): overworld walking-band choreography + one `town0b` clear; `0x142`/`0x482`/`0x1BE` and `549` appear in NO stream - the "549 set by op-7 bytecode" carrier claim is **falsified**. Anchor test `motion_flag_census_disc.rs`. |
 | Debug-menu "STR trigger teleports + sets flags" mechanism | resolved (no per-FMV event table; dev-menu tools explain it) | `disassembly` | [details ↓](#the-_dat_8007ba78-census-is-closed) |
 | Spawned-record player-channel (`0xF8`) ExecMove/HaltAcquire handshake | resolved (retail machine traced; the port's model diverges) | `disassembly` | [details ↓](#the-0xf8-halt-acquire-handshake) |
-| Flag `0x63A` - the vell/vozz `P2[7]` gate with NO script writer | resolved (script writers exist; the "no writer" premise was the CDNAME +2 skew) | `capture` | [details ↓](#flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer) |
-| cave01 `P2[16]` (the `0x15D` entry-key setter) - what spawns it | resolved (slot-counted spawn chain) | `capture` | [details ↓](#cave01-p216-spawner---the-slot-counted-interact-chain) |
 | `scene_destinations` P1-table scan misses P2-only door names | resolved (P2 pass folded in) | `capture` | The P2-only class is the town/dungeon **exit door** (a P2 door-choreography record): `town01`→`map01` (Rim Elm's overworld exit; the P1 pass alone sees *zero* town01 destinations), `retockin`→`retona`, `geremi`→`map02`/`tower` - 13 scenes / 14 destinations disc-wide. `jouinb`→`jouina` is not in the class: it is P1-visible (the over-walk resyncs across that record). Merged kernel `legaia_scene_formats::man_edit::scene_destinations` (P1 pass as prefix + clean-gated P2 pass, `(name, index)` dedupe); the engine delegates to it; disc pins `scene_destinations_p2_disc.rs`. |
-| `0x4C 0x51` byte `+3` = `[bit7 special-model \| facing nibble]` vs the glide-speed interim `depth & 7` reading | resolved (facing wins; the two readings were two different ops) | `disassembly` | [details ↓](#0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis) |
-| How an NPC's facing changes **after** spawn - snap vs ramp, and which writer wins | resolved (two laws; order-of-execution priority) | `disassembly` | [details ↓](#npc-dynamic-facing---two-laws-and-an-execution-order) |
 | dolk2/rikuroa MAN source (the "v12-embedded MAN" was an over-read) | resolved (streaming carrier) | `capture` | Their own `base+3` bundles are the MAN-less count=4 form `[1,2,6,0x14]`; the "embedded MAN at 0x1000" inside their SceneV12Table entries is an over-read onto the next scene's bundle (suimon's / geremi's; [scene-v12-table.md](../../../formats/scene-v12-table.md) § over-read). Retail sources their partition scripts from the block's standalone `data_field_streaming` entry's type-3 chunk (`dolk2` ext 70 `[29,73,17]`, `rikuroa` ext 157 `[13,29,64]`; live script-heap byte-match at the Caruban beat). Engine: `field_man_payload` streaming fallback (`streaming_man_payloads`) + retail-frame `Scene::load` windows; pins `v12_bundle_man_disc.rs`. |
 | kor-family op-0x49 flag window `[0x138..0x13F]` - what the 8 flags gate | resolved (Uru Mais warp-pad destination memory) | `disassembly` | [details ↓](#kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker) |
-
-### Spine flag `0x482` (Drake mist-wall) writer
-
-*Status:* resolved - writer-less. Evidence: `capture`.
-
-**No writer ever fires**: the `map01` P2[34..36] C1 spawn-block never latches, and wall despawn is not
-flag-driven.
-
-- Byte write-watch on `0x800857E8` (`autorun_flag_writer_watch.lua`) across the whole post-Zeto beat
-  (battle exit, mist-clear FMV, `map01` arrival): the only write to the byte is the SET helper
-  re-latching `0x484` (store `FUN_8003CE08+0x28`, `ra 0x801E3598`); `0x482` never flips.
-- Every catalogued state through the Karisto era holds it clear (neighbours `0x484..0x487` at `0x0F`),
-  and all 37 census sites stay `DESYNCED`.
-- Only an engine-side C1-latch-on-fire (pad-walk into a wall) could give the flag a role.
-
-### Flag `0x63A` - the vell/vozz `P2[7]` gate with NO script writer
-
-*Status:* resolved - script writers exist. Evidence: `capture`.
-
-- Under the retail-frame scene windows the census shows eight **clean** sites: Set / Clear pairs in
-  the rikuroa post-Caruban variant MAN (PROT 0157 P2[29]/[30], op `0x56`/`0x66`), rikuroa2 (PROT 0122
-  variant), retockin (PROT 0281 P2[7]/[8]) and edretoin (PROT 0800 P2[7]/[8]).
-- These are late-game beats, so the vell/vozz `C1=[0x63A, 0x7]` spawn-block passes for the whole first
-  visit.
-- Retail states corroborate: `0x63A` reads clear through the Karisto era while its bank byte already
-  holds `0x0C` (`0x63C`/`0x63D` set).
-- The byte for `0x63A` is `0x80085758 + (0x63A >> 3) = 0x8008581F` (not `0x800858C7`).
-
-### cave01 P2[16] spawner - the slot-counted interact chain
-
-*Status:* resolved. Evidence: `capture`.
-
-The ungated `0x15D` setter `P2[16]` is spawned by `P2[12]` once a slot counter reaches 8, and each
-creature interaction bumps the counter. PROT cites are the extraction frame (cave01 = PROT extraction
-38).
-
-| Record | Role | Bytes / offsets |
-|---|---|---|
-| `P2[16]` (global `0x1E`) | sets `0x15D`, ungated | `51 5D` at body `+0x22`, MAN `0x3C10` |
-| `P2[12]` (global `0x1A`) | bumps slot 0, gates and spawns `P2[16]` | opens `4C CB 00 01 00` (slot 0 += 1); gate `4E 00 50 08 00 06 00` at `+0x15`; `44 1E` at body `+0x1C`, MAN `0x35B9` |
-| `P1[3..7]` | the five creature-interact scripts; each spawns `P2[12]` once per interaction | `44 1A` at the first-interact branch tail: `P1[3]` `+0x2CC` = MAN `0x1CE4`, siblings at `0x1FCC` / `0x22B6` / `0x259E` / `0x2888` |
-| `P1[2]` | lead-NPC ladder record testing `0x15E`/`0x15D`/…/`0x157`; zeroes slot 0 | `4C CA 00 00 00` at `+0x0C` |
-
-- **The gate** is an op-`0x4E` **sub-5 slot-table compare**: while slot `0x801C6460[0]` < 8 it skips
-  forward past the spawn (to the `0x166`→`0x167`→`0x168` progressive counter at `+0x20`); at 8 it
-  falls into the `44 1E`.
-- **Why the count reaches 8.** The per-NPC talked latches `0x161..0x165` are re-cleared inside the
-  interact scripts (`P1[3]` `+0x82..+0x8A`), so interactions repeat.
-- Every op-`0x4E` sub-op `0..9` is a compare:
-  [the 0x4E details](../../re-do-not-re-walk/battle.md#op-0x4e-sub-op-family---every-sub-op-09-is-a-compare).
-
-### NPC dynamic facing - two laws and an execution order
-
-*Status:* resolved. Evidence: `disassembly`.
-
-How a facing changes after spawn (the spawn heading itself:
-[below](#0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis)).
-
-- **Walking snaps.** Every walk kernel - the `0x47` tail in `FUN_8003774C` and the directional /
-  wander steps in `FUN_80038158` - quantises the frame's step to the eight-entry compass LUT at
-  `0x80073F04` (eight entries, not sixteen of `0x100`: `entry[i] = i * 0x200`, `0` = -Z) and writes
-  `+0x26` outright, with no walk-turn interpolation.
-- **Rotate ops ramp.** The four dedicated rotate ops (`0x38` / `0x4C`, `0x04` / `0x0D`) step
-  `arc * speed / frames_remaining` off the live heading over a budget the op carries, with an exact
-  snap on the terminal frame.
-- **Priority is execution order, not a field.** `FUN_8003BC08` runs the dialog SM, then
-  `FUN_8003774C`, then `FUN_80038158`, then the anim consumer; an actor running both a scripted leg
-  and an ambient stream ends the frame facing wherever the ambient stream put it.
-- **Case bodies.** Op `0x38`'s case body is `0x800379FC`; only `0x4C` lives at `0x80037DE0`. The jump
-  table at `0x80010EE0` settles all 22 slots.
-- **`0x4C` sub-modes** `0x85` / `0x8E` / `0x8F` all take one arm; `0x8F` alone forces the direction.
-- **`+0x16`** is the terrain-conform angle sampled from the scene grid by `FUN_80019278`, not a
-  facing. The yaw is always `+0x26`.
-- **Live.** In a cold-boot `town01` sample off the static recompilation every field actor's `+0x26`
-  is a multiple of `0x200`, all eight points present, except actors parked on the `(0x7F, 0x7F)`
-  sentinel tile.
-
-Owning pages: [field-locomotion.md](../../../subsystems/field-locomotion.md#npc-dynamic-facing) +
-[motion-vm.md](../../../subsystems/motion-vm.md#how-an-actors-facing-changes).
-
-### 0x4C 0x51 byte +3 reconcile - facing wins; no motion-bytecode synthesis
-
-*Status:* resolved. Evidence: `disassembly`.
-
-- **`4C 51` case-1** (dispatcher `overlay_0897_801de840.txt`, case 5 sub 1) consumes byte `+3`
-  **only** as `[bit7 -> actor render flag 0x1000000 (special model) | low nibble -> +0x26 =
-  heading LUT 0x80073F04[b & 0xF]]`. The op carries **no speed operand**: byte `+4` is the
-  move-anim id written to `+0x5C` (consumed by the anim-stream stepper `FUN_800204F8`);
-  non-player targets also get the `+0x8C/+0x8D` current-tile bookkeeping, and the trailing
-  `FUN_801D81E0` is an active-list relink (the unlink/relink pair `FUN_800204A4` /
-  `FUN_80020454`), not a bytecode builder.
-- The `depth & 7` base-step selector belongs to the **walk-kernel op `0x47`'s own third
-  operand**: `FUN_8003774C` case `0x47` computes `4 << (b & 7)` (per-frame step
-  `0x80 * dt / that`) with the high nibble an approach-mode selector; ops `0x37`/`0x41` encode
-  their base step as `(op0 >> 5 & 4) | (op1 >> 6)` of their own two operand bytes
-  (`ghidra/scripts/funcs/8003774c.txt`).
-- There is **no motion-bytecode synthesis step**: the field-VM yield-class ops
-  `0x37`/`0x41`/`0x47` (and `0x38` with a nonzero duration) park the current instruction
-  pointer at actor `+0x94`, zero the progress cursor `+0x54` and set actor flag `0x400`
-  (dispatcher cases `0x37/0x41`, `0x38`, `0x47`), and `FUN_8003774C` interprets the record
-  bytes **in place** - it even resolves the field VM's `0x80` extended-target convention
-  (`0xF8` player / `0xFB` world-map entity / placement id vs actor `+0x50`).
-
-Port: `placement_glide_speed` derives the base step from the real `0x37`/`0x41`/`0x47` yield operands
-(`placement_yield_step`) and the tail-section-1 wander ops (`placement_wander_step`), with the
-facing-nibble reading kept only as a documented last-resort heuristic; `4C 51` byte `+3` sets facing +
-the special-model flag only (`placement_initial_facing`). Owning page:
-[field-locomotion.md](../../../subsystems/field-locomotion.md) § NPC initial facing / § NPC glide speed.
 
 ### kor-family op-0x49 flag window [0x138..0x13F] - Uru Mais warp-pad picker
 

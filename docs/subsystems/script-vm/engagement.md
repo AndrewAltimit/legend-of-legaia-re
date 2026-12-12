@@ -117,7 +117,7 @@ held to the probe and its caller's rule by `retail-exec`'s `interact_probe`).
 A walked retail press against `retock`'s shop counter captures it: the post lands on the
 counter, a touch-class object boxed after the shopkeeper `P1[26]`, and the counter's record hands
 the touch on to him through op `0x31`
-([the press](../../reference/re-settled-threads/field.md#the-press-and-the-object-behind-it)).
+([the press](../../reference/re-settled-threads/field/movement-doors.md#the-press-and-the-object-behind-it)).
 A walk of every scene's placements finds six people a solid object's box
 shadows this way from at least one standing spot, three of them from every
 spot: `jagaroom` `P1[17]` and `koin3` `P1[6]` / `P1[10]`, each standing on an

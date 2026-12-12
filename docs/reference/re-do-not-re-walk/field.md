@@ -125,7 +125,7 @@ stops it.
 
 **What is true.** The `0x3F` lives in record 0, on the other band, and that band is opened by a
 collision paint rather than crossed by a scripted walk - see
-[Rim Elm's south gate](../re-settled-threads/field.md#rim-elms-south-gate). A timeline that ends
+[Rim Elm's south gate](../re-settled-threads/field/movement-doors.md#rim-elms-south-gate). A timeline that ends
 without doing the thing is evidence about the runner only if the record contains the thing:
 disassemble the record first.
 

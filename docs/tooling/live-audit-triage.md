@@ -440,7 +440,7 @@ inside a box, `P2[29]` (to `urudre1`) and `P2[33]` (to `urudre2`), each run
 `P2[29]` spawns and `(0, 0)` once it reaches the op
 (`autorun_uru_exit_probe.lua` with `LEGAIA_SEAT_X` / `LEGAIA_SEAT_Z`). The
 port runs the same records, so it clears at the same op
-([settled](../reference/re-settled-threads/field.md#threads)).
+([settled](../reference/re-settled-threads/field.md)).
 
 ### Host hooks nothing implements
 
