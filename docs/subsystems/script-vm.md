@@ -1726,6 +1726,38 @@ the drop's `C3 0C 0A`; a later one (`credits_edson_panel_pcsx`) has it on
 an overlap the later arc writes last; which helper retail ticks last there is
 not measured.
 
+**The pair is first visited a frame late, and outlives its landing.**
+`FUN_801D25EC` links the helper and the watcher on list `0`
+(`FUN_80020DE0` with `_DAT_8007C34C`), at its tail (`FUN_80020454`). The
+walk `FUN_8002519C` reads a node's next pointer before it runs the node
+(`0x800251D8`), so a pair a record context links while nothing stands behind
+it is past the walk's end: its first step is on the next game frame. A
+placement's or a talk's record runs on list `2`, after list `0`, and its pair
+waits the same way. On the landing frame the helper and the watcher both set
+their dead bit `8`; the next walk marks each freed (`0x2000000`) and the one
+after unlinks it (`0x800251E8..0x800252A8`), so for those two frames, as for
+the whole flight, the pair is a node behind the records and a node a record
+links then (a camera mover, `FUN_801DD310`) is reached on the frame that
+links it. A node the same slice linked ahead of it does not count: the walk
+read the record's next pointer before the record ran.
+
+Breakpoint films of the walk show each case. `tunnelc_field_route_walk`'s
+`P2[6]` arcs the player (`C3 F8 01 17 2F 19 00 1C 00`) on the pass that shows
+vsync `44`, and the player and the follow camera first move on `46`.
+`jouinb_field_door_hop`'s `P2[6]` arms a glide on the pass after its player
+arc landed and the mover `FUN_801DC0BC` runs on that pass, behind the dead
+pair. `deroa_field_route_walk`'s `P2[9]` arms a glide with flat `23`'s arc
+in flight and the mover runs behind the helper and the watcher on the arming
+pass. The engine keeps the rule in `World::arc_pair_waits_a_frame`
+(`FieldScriptArc::fresh`), `World::glide_armed_after_walk` and
+`FieldVmState::dead_arc_slices`.
+
+The watcher calls the follow ease ahead of its retire test
+(`0x801D5D70..0x801D5DA0`, then `0x801D5DB4`), so the camera also follows on
+the landing frame (`FieldScriptActorState::follow_landed`). The port's camera
+still holds the landing frame's focus a step short on `tunnelc` `P2[6]`
+(focus X `-3007` where retail's is `-3008`); what holds it is not traced.
+
 **Retail capture of a player arc.** `town01`'s walk-on tiles `(30..32, 19)`
 spawn `P2[12..14]`, each a player arc `C3 F8 01 <x> 10 60 00 18 00` (sub-`1`,
 apex `0x60`, frames `0x18`) behind a pad-direction test. From
