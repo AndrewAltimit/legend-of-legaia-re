@@ -211,7 +211,10 @@ the same file), or maximized when it closed that way; a size that no longer
 fits the monitor it reopens on is held to that monitor, and moving the
 launcher's *Window size* row (or `--window-scale`) asks for that size instead.
 A saved size that is exactly one of the step's own shapes counts as never
-dragged, so a new *Aspect* reshapes it.
+dragged, so a new *Aspect* reshapes it. The same holds while the game runs:
+changing *Aspect* on the `F12` panel (or *Look and feel*, which pins 4:3)
+reshapes a window still at its step's shape at once; a dragged, maximized or
+fullscreen window keeps its size.
 
 A `launcher.toml` that does not parse (a hand edit gone wrong, a write cut off
 by a crash) is never overwritten with the defaults: the launcher renames it to
