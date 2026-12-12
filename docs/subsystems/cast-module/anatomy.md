@@ -384,7 +384,7 @@ PROT 0940's `0x50` drains the same word `0x801F864C` by two expressions in two
 arms. The frame step is adaptive and changes inside a cast (the audio frame
 driver rewrites `DAT_1F800393` per frame, see [`audio.md`](../audio.md)), so a
 dwell is the seed divided by the *sum* of per-pass drains. Measured dwells are
-in [measured arm timing](../cast-module.md#measured-arm-timing).
+in [measured arm timing](timing.md#measured-arm-timing).
 
 A pass takes the whole drain before its test. The arm subtracts the product in
 one `subu`, tests the word, and an add-form re-arm keeps what is left, so a
@@ -410,7 +410,7 @@ a pass.
 ### Worked example: PROT 0903 (Gimard)
 
 Thirteen arms and `0xFF`. Dwell is in module ticks from one driven cast at a
-frame step of `4` (see [measured arm timing](../cast-module.md#measured-arm-timing)).
+frame step of `4` (see [measured arm timing](timing.md#measured-arm-timing)).
 
 | Arm | What it does | Dwell |
 |---:|---|---:|

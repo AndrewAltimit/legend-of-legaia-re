@@ -116,7 +116,7 @@ pub fn cast_audio_cue(
 // ---------------------------------------------------------------------------
 
 /// `jal FUN_8004FCC8` - the cue dispatcher every slot-B module raises its own
-/// voice through (`docs/subsystems/cast-module.md`, "The cast's own CD-XA
+/// voice through (`docs/subsystems/cast-module/cast-voice.md`, "The cast's own CD-XA
 /// voice").
 const JAL_CUE_DISPATCH: u32 = jal_word(0x8004_FCC8);
 /// `jal FUN_8004FE5C` - the battle sound funnel a few modules reach instead;

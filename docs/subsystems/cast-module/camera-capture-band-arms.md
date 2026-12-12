@@ -549,6 +549,6 @@ The rest of the measured set carries its gate as a countdown table with no camer
 re-arm store): PROT 0940's `0x50` / `0xAE`, 0941's `0x51` and `0xB9`, 0943's
 `0x40` and `0xB5`, 0944's `0x53`, 0950's `0x5A` and `0xAB`, and 0956's `0x71`.
 Dividing each seed by the capture's per-tick drain reproduces the
-[measured dwells](../cast-module.md#capture-class-walks) arm for arm. PROT 0962's `0xA2` /
+[measured dwells](timing.md#capture-class-walks) arm for arm. PROT 0962's `0xA2` /
 `0xA3` / `0xA4` drain no module word: their gates are the caster's cursor and
 the victim's settle, which their directors carry.

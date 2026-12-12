@@ -93,7 +93,7 @@ fourteen trampoline-reached arms. Two of them, PROT 0943's `0x40` and PROT
 0944's `0x53`, read as faulting before their first tick until the caster was
 changed: the body does tick, and the unmapped read is SCUS walking a caster
 whose spell-entry array is shorter than the clip the arm stages. Tables in
-[`cast-module.md`](cast-module.md#frame-gating-measured).
+[`cast-module.md`](cast-module/timing.md#frame-gating-measured).
 
 ## The effect VM has no opcode space
 

@@ -53,7 +53,7 @@ Reading rules:
   phase number and the baked power are one constant.
 
 Measured rolls (`capture`, one driven cast each; see
-[measured arm timing](../cast-module.md#measured-arm-timing)):
+[measured arm timing](timing.md#measured-arm-timing)):
 
 | PROT | Call site | `a0` | Wrapper return | HP lost |
 |---|---|---|---|---|

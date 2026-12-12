@@ -131,7 +131,7 @@ Notes on individual arms:
   both stages clip `0x0B` on the caster (`sb 0x0B, 0x1DA(s1)` at
   `0x801F6FBC`; Curse All's at `0x801F758C`), which only a monster record
   with twelve or more spell entries can resolve; both casters carry twelve
-  (see [measured arm timing](../cast-module.md#clip-index-overrun)).
+  (see [measured arm timing](timing.md#clip-index-overrun)).
 
 ## Fourteen phase-chain bodies
 
