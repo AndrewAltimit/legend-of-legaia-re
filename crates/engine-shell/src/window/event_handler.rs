@@ -121,6 +121,7 @@ impl ApplicationHandler for PlayWindowApp {
                 r.set_psx_texel_rule(legaia_engine_render::PsxTexelRule::PcsxRedux);
                 legaia_render_kernels::ui_tint::set_truncated_rows(true);
                 psx_mdec::set_pcsx_arithmetic(true);
+                legaia_engine_effects::object_effect::set_fan_triangles_apart(true);
             }
             log::info!("play-window: PSX-faithful render mode enabled (native 320x240)");
         }

@@ -218,3 +218,143 @@ fn a_panel_on_the_size_limit_is_measured_in_whole_rows() {
     assert!(src.contains("pcsx_quad_rejected(q0, q1, q2, packet_sxy("));
     assert!(src.contains("span_too_big(q0, q1, q2)"));
 }
+
+/// Abutting Gouraud quads under the PCSX-Redux instrument, each drawn as the
+/// host draws a packet: its halves `(v0, v1, v2)` and `(v1, v3, v2)`, their
+/// corners widened by `pcsx_edge_margin`, offering every pixel whose span
+/// point (`x + 1` a hair short, the row itself) lies inside. The emulator
+/// draws each quad as two triangle walks, so a semi-transparent pixel blends
+/// once per walk that holds it. Kept by `pcsx_prim_covers`, the widened halves
+/// draw each pixel exactly that many times, shared edges and diagonals alike,
+/// though a half is sometimes offered a pixel only the other half's walk holds;
+/// unwidened, pixels on the shared edges go undrawn. The record must name the
+/// host's halves for this to hold, which a fan does not
+/// (`legaia_engine_effects::object_effect::set_fan_triangles_apart`).
+#[test]
+fn abutting_quads_draw_each_pixel_once_per_walk() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    type Quad = [(i32, i32); 4];
+    // The outer crystal's rows at Freed's arm 4 (`0x8A`, engine tick `677`),
+    // and a pair with long diagonals sharing a slanted edge.
+    let mut pairs: Vec<Vec<Quad>> = vec![
+        vec![
+            [(147, 115), (147, 97), (118, 115), (118, 99)],
+            [(147, 132), (147, 115), (118, 130), (118, 115)],
+        ],
+        vec![
+            [(10, 10), (40, 12), (8, 30), (42, 33)],
+            [(8, 30), (42, 33), (11, 52), (39, 49)],
+        ],
+    ];
+    // And a spread of lone quads, convex and wound as their first half.
+    let mut s = 0x6A09_u32;
+    let mut r = |n: u32| {
+        s = s.wrapping_mul(0x41C6_4E6D).wrapping_add(12345);
+        ((s >> 16) % n) as i32
+    };
+    while pairs.len() < 40 {
+        let q: Quad = [
+            (r(8), r(8)),
+            (20 + r(8), r(8)),
+            (r(8), 20 + r(8)),
+            (20 + r(8), 20 + r(8)),
+        ];
+        let turn = |a: (i32, i32), b: (i32, i32), c: (i32, i32)| {
+            (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+        };
+        if turn(q[0], q[1], q[2]) * turn(q[1], q[3], q[2]) > 0 {
+            pairs.push(vec![q]);
+        }
+    }
+    let lanes = |q: &Quad| {
+        (
+            Val::f(&q.map(|c| c.0 as f32)),
+            Val::f(&q.map(|c| c.1 as f32)),
+        )
+    };
+    let mut gaps = 0;
+    for pair in pairs {
+        let (x0, y0, x1, y1) = pair
+            .iter()
+            .flatten()
+            .fold((i32::MAX, i32::MAX, i32::MIN, i32::MIN), |a, c| {
+                (a.0.min(c.0), a.1.min(c.1), a.2.max(c.0), a.3.max(c.1))
+            });
+        let mut want = std::collections::HashMap::<(i32, i32), i32>::new();
+        for q in &pair {
+            for t in [[q[0], q[1], q[2]], [q[1], q[2], q[3]]] {
+                for (y, l, r) in walk(t) {
+                    for x in l..r {
+                        *want.entry((x, y)).or_default() += 1;
+                    }
+                }
+            }
+        }
+        let mut kept = std::collections::HashMap::<(i32, i32), i32>::new();
+        let mut bare = std::collections::HashMap::<(i32, i32), i32>::new();
+        for q in &pair {
+            let (qx, qy) = lanes(q);
+            let margin: Vec<(f32, f32)> = (0..4)
+                .map(|k| {
+                    let f = m.function("pcsx_edge_margin");
+                    let o = m
+                        .call(
+                            f,
+                            vec![qx.clone(), qy.clone(), Val::u(&[4]), Val::I(vec![k])],
+                        )
+                        .expect("no discard")
+                        .expect("a margin");
+                    (o.floats()[0], o.floats()[1])
+                })
+                .collect();
+            for slots in [[0usize, 1, 2], [1, 3, 2]] {
+                let corner = |k: usize, widened: bool| {
+                    let (dx, dy) = if widened { margin[k] } else { (0.0, 0.0) };
+                    (q[k].0 as f64 + dx as f64, q[k].1 as f64 + dy as f64)
+                };
+                for y in y0 - 2..=y1 + 2 {
+                    for x in x0 - 2..=x1 + 2 {
+                        let s = (x as f64 + 1.0 - 1.0 / 256.0, y as f64);
+                        // `PCSX_SPAN_EPS`.
+                        let weights = |widened: bool| {
+                            let [a, b, c] = slots.map(|k| corner(k, widened));
+                            let area = (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
+                            let w = |p: (f64, f64), q: (f64, f64)| {
+                                ((q.0 - p.0) * (s.1 - p.1) - (q.1 - p.1) * (s.0 - p.0)) / area
+                            };
+                            [w(b, c), w(c, a), w(a, b)]
+                        };
+                        let inside = |w: [f64; 3]| w.iter().all(|&v| v >= 0.0);
+                        let wide = weights(true);
+                        if inside(weights(false)) {
+                            *bare.entry((x, y)).or_default() += 1;
+                        }
+                        if !inside(wide) {
+                            continue;
+                        }
+                        let p = Val::I(vec![x, y]);
+                        let f = m.function("pcsx_prim_covers");
+                        let either = m
+                            .call(f, vec![qx.clone(), qy.clone(), Val::u(&[4]), p])
+                            .expect("no discard");
+                        if matches!(either, Some(Val::B(ref b)) if b[0]) {
+                            *kept.entry((x, y)).or_default() += 1;
+                        }
+                    }
+                }
+            }
+        }
+        for y in y0 - 2..=y1 + 2 {
+            for x in x0 - 2..=x1 + 2 {
+                let w = want.get(&(x, y)).copied().unwrap_or(0);
+                let k = kept.get(&(x, y)).copied().unwrap_or(0);
+                assert_eq!(k, w, "{pair:?} pixel ({x}, {y})");
+                gaps += i32::from(bare.get(&(x, y)).copied().unwrap_or(0) < w);
+            }
+        }
+    }
+    assert!(gaps > 0, "the unwidened halves miss nothing");
+}
