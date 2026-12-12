@@ -97,6 +97,8 @@
     </svg>
     <figcaption>The <code>rand()</code> draws of a shaken field camera, as <code>jouind</code> <code>P2[4]</code>'s retail film reads them. The step is counted in game frames, not vsyncs, so a draw taken on the vsync inside a frame re-deals every later shake pair.</figcaption>
   </figure>
+  <p>The player is the first live node of the actor walk, so its step comes ahead of every record slice and every other draw of the frame. A record's <code>4C 84</code> that raises the amplitude draws nothing from the player's step on its own pass (<code>jouind</code> <code>P2[4]</code>: raised on vsync <code>806</code>, <code>rand()</code> first moves on <code>808</code>), and the pair leads the frame's other draws (<code>deroa</code> <code>P2[9]</code>: the pair, then eighty-nine more).</p>
+  <p>A record that snaps a shot after the step overwrites eye X and Y, so the snap's eye stands and only the drawn pair is kept, to come back out on the next frame; a glide armed after it starts from the eye the step left (<code>FUN_801DD310</code> copies the live globals), which on <code>jouind</code>'s five-frame glide at vsync <code>1110</code> is <code>(-9, -2)</code> off an arm taken before the step. The port's camera runs after the world tick, so the world latches the amplitude and draws the pair at the head of the frame (<code>FieldLocomotion::player_shake_draws</code>) and lends it to the camera, which keeps a snapped axis and arms a glide through the step it is about to take.</p>
 </section>
 
 <section class="doc-section" id="touch-probe-order">

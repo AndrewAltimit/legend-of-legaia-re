@@ -33,6 +33,11 @@ The whole field frame lives inside that pass. `FUN_80016444` runs the actor-pool
 Whichever camera leg runs, the frame takes one shake step (`FUN_801D9D30`, or its copy at the ease's tail): the last jitter pair comes back out of eye X / Y and, with the amplitude `_DAT_8007B630` up, two `rand()` draws put the next one in. It runs under a scripted shot too, so a shot snapped while the screen shook loses the pair live at the snap on its next frame and stands that far off the script's eye until the next shot (`conc3_ceremony_noa_box`: `(2, -4)`).
 
 The step is the game frame's, not the vsync's: a pass under a glide draws four values (the player's pair, then the mover's tail, which the actor walk reaches after the player) and two once the glide lands, as `jouind` `P2[4]`'s retail film reads `rand()`, and a vsync inside the frame draws none. The port's follow ease takes the step on a pass it runs, `Camera::held_shake` takes it under a scripted shot, and the mover stores only on the vsync that opens a frame.
+The player is the first live node of the actor walk, so its step comes ahead of every record slice and every other draw of the frame. A record's `4C 84` that raises the amplitude draws nothing from the player's step on its own pass (`jouind` `P2[4]`: raised on vsync `806`, `rand()` first moves on `808`), and the pair leads the frame's other draws (`deroa` `P2[9]`: the pair, then eighty-nine more).
+
+A record that snaps a shot after the step overwrites eye X / Y, so the snap's eye stands and only the drawn pair is kept, to come back out on the next frame; a glide armed after it starts from the eye the step left (`FUN_801DD310` copies the live globals), which on `jouind`'s five-frame glide at vsync `1110` is `(-9, -2)` off an arm taken before the step.
+The port's camera runs after the world tick, so the world latches the amplitude and draws the pair at the head of the frame (`FieldLocomotion::player_shake_draws`) and lends it to the camera, which keeps a snapped axis and arms a glide through the step it is about to take.
+
 
 Between the HUD and the gate the tick drains the pad hold `_DAT_8007B6B4` by the frame step, clamped at zero, and counts the control byte `+0x62` of the scene block down the same way. With both locks clear it also drops bit `8` of the player's own `+0x62`, whatever the warp pair says.
 
