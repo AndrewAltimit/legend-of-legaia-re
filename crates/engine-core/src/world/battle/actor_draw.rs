@@ -644,8 +644,12 @@ impl World {
     /// that is the body's own colour, so a far body a replay has drained
     /// draws darker than retail's. When the flash fired is a replay's own
     /// timing, which the capture names. `lanes` is the colour word `+0x04` of
-    /// a flash that has not eased home yet.
-    // REF: FUN_8004A908, FUN_801E22C8
+    /// a flash that has not eased home yet; it is seated over the replay's
+    /// own ease as well, which set out from the replay's flash and stands
+    /// off retail's by however far the two flashes were apart
+    /// (`koru_pre_thunder_needle`: Koru's lanes `0x190` against the
+    /// displayed `0x178`).
+    // REF: FUN_8004A908, FUN_801E22C8, FUN_80050120
     pub fn seat_battle_tint_blend(&mut self, slot: u8, blend: u32, lanes: Option<u32>) {
         let Some(idx) = self.retail_table_actor(usize::from(slot)) else {
             return;
@@ -655,7 +659,7 @@ impl World {
             b.render_color,
             0 | legaia_engine_battle_vm::battle_impact_fx::IMPACT_NEUTRAL_STATE
         );
-        if b.render_flag == 0 && neutral {
+        if b.render_flag == 0 && (neutral || lanes.is_some()) {
             b.render_blend = blend;
             if let Some(lanes) = lanes {
                 b.render_color = lanes;

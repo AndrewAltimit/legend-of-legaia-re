@@ -901,7 +901,7 @@ pub(super) fn displayed_cast_begin_heading(ram: &[u8], ctx: u32) -> Option<u16> 
 /// `0x80049460`).
 const GHOST_RING_ID_MIN: u8 = 0x11;
 
-/// Party pool slot `slot`'s tint blend `+0x0C` on the displayed frame, when
+/// Pool slot `slot`'s tint blend `+0x0C` on the displayed frame, when
 /// its tint state machine sits in the decay arm (`+0x21C == 0`), else `None`,
 /// with the colour lanes `+0x04` beside it while they still ease home.
 ///
@@ -1867,7 +1867,7 @@ impl RetailBattle {
                 })
                 .collect(),
             action_fx_parts_ram: ram_action_fx_parts(ram),
-            party_tint_blends: (0..u32::from(party_count))
+            tint_blends: (0..7u32)
                 .map(|s| displayed_tint_blend(ram, s, display_lag_vsyncs(ram)))
                 .collect(),
             dim_lanes: (0..7u32)

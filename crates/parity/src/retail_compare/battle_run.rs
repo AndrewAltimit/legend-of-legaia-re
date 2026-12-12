@@ -1339,10 +1339,10 @@ pub(super) fn battle_image(
     if battle.camera_behind_commit() {
         env.push(("LEGAIA_SEAT_CAM_BEHIND_COMMIT", "1".to_string()));
     }
-    // A flash's blend and lanes still draining on a party seat:
+    // A flash's blend and lanes still draining on any seat:
     // time since the flash, which no replay keeps (`displayed_tint_blend`).
     let blends: Vec<String> = battle
-        .party_tint_blends
+        .tint_blends
         .iter()
         .enumerate()
         .filter_map(|(s, b)| {
