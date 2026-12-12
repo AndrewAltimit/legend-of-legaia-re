@@ -18,9 +18,22 @@ use winit::platform::android::activity::AndroidApp;
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
     crate_log::install();
+    // The event loop, the platform and the launcher's state are one per
+    // process, so a second activity on a process that already ran one cannot
+    // start the game (winit answers "EventLoop can't be recreated" and the
+    // splash screen never clears). The activity ends the process when it is
+    // destroyed, so this is the fallback: end the process now, and the next
+    // launch starts clean, rather than hang.
+    static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if STARTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        log::warn!("a second activity on a process that already ran the game: ending the process");
+        std::process::exit(0);
+    }
     if let Err(e) = run(app) {
         log::error!("{e:#}");
     }
+    // Whatever ended the run, nothing in this process can start it again.
+    call("finish", "");
 }
 
 fn run(app: AndroidApp) -> Result<()> {
@@ -75,7 +88,6 @@ fn run(app: AndroidApp) -> Result<()> {
     let event_loop = EventLoop::builder().with_android_app(app).build()?;
     platform::provide_event_loop(event_loop);
     legaia_engine_shell::app::run_on_platform()?;
-    call("finish", "");
     Ok(())
 }
 
