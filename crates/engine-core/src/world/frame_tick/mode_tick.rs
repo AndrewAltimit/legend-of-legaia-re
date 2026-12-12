@@ -123,6 +123,8 @@ impl World {
         self.locomotion.locked_at_walk_gate = self.field_player_movement_locked();
         self.locomotion.let_through_at_player_tick =
             self.flags.story_flags & legaia_engine_field::camera::CAMERA_LOCKED_EASE_FLAG != 0;
+        self.locomotion.shake_amplitude_at_player_tick = self.camera.shake_amplitude;
+        self.locomotion.player_shake_draws = None;
         // Only the field arm's player tick re-queries the camera zone.
         self.camera.zone_requery_tile = None;
         self.locomotion.player_pos_at_tick = None;
@@ -168,6 +170,33 @@ impl World {
         // (`World::observe_field_present`); presentation-only.
         self.observe_field_present();
         outcome
+    }
+
+    /// The player tick's shake draws, at the head of the game frame:
+    /// whichever camera leg `FUN_801D1344` takes, it ends on one
+    /// `FUN_801D9D30` (the held leg at `0x801D184C`, or the follow ease's
+    /// tail copy), which with the amplitude `_DAT_8007B630` up draws two
+    /// `rand()` values. The player is the first live node of the actor
+    /// walk, so the pair leads every other draw of the frame, the ambient
+    /// emitter's and the record slices' among them (`deroa` `P2[9]`'s retail
+    /// film draws the pair, then eighty-nine more). The port's camera runs
+    /// after the world tick, so the pair is drawn here and lent to it
+    /// ([`crate::world::FieldLocomotion::player_shake_draws`]).
+    ///
+    /// REF: FUN_801D1344, FUN_801D9D30
+    fn draw_player_shake_pair(&mut self) {
+        use legaia_engine_field::camera::CameraWorld;
+        let opens = !self.clock.game_tick_live || self.clock.game_tick_fired;
+        if !opens
+            || self.locomotion.shake_amplitude_at_player_tick == 0
+            || !legaia_engine_field::camera::zone_camera_scene(self)
+            || self.player_world_pos().is_none()
+        {
+            return;
+        }
+        let r0 = self.next_rand();
+        let r1 = self.next_rand();
+        self.locomotion.player_shake_draws = Some([r0, r1]);
     }
 
     fn tick_modes(&mut self) -> Option<StepOutcome> {
@@ -505,6 +534,9 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
+        if self.mode == SceneMode::Field {
+            self.draw_player_shake_pair();
+        }
         // The swap poller's second slot, behind the BGM slot's and ahead of
         // the frame's scripts: a script waiting on the acknowledge runs on in
         // the frame that writes it.

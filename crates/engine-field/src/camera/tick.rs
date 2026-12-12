@@ -9,9 +9,11 @@ impl Camera {
     /// `crate::frame_step::camera_after_world_tick` runs this one.
     pub fn tick_on_stream<W: CameraWorld + ?Sized>(&mut self, world: &mut W) {
         self.release_unheld_shot(world);
+        self.zone.player_shake_draws = world.take_player_shake_draws();
         self.zone.shake_seed = world.rng_state();
         self.tick(world);
         world.set_rng_state(self.zone.shake_seed);
+        self.zone.player_shake_draws = None;
     }
 
     /// Hand a staged shot nobody holds back to the follow ease.
@@ -455,11 +457,9 @@ impl Camera {
             return;
         }
         let mut eye = [self.globals.0[3], self.globals.0[4]];
-        legaia_engine_camera::battle_camera::apply_shake(
+        self.zone.player_shake_step(
             &mut eye,
-            &mut self.zone.shake_offset,
-            u32::from(world.camera_shake_amplitude()),
-            &mut self.zone.shake_seed,
+            u32::from(world.camera_shake_amplitude_at_player_tick()),
         );
         self.globals.0[3] = eye[0];
         self.globals.0[4] = eye[1];

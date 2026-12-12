@@ -320,11 +320,9 @@ impl Camera {
         //     game frame: a vsync that runs no pass draws nothing.
         if passes > 0 {
             let mut eye = [g[3], g[4]];
-            legaia_engine_camera::battle_camera::apply_shake(
+            zone.player_shake_step(
                 &mut eye,
-                &mut zone.shake_offset,
-                u32::from(world.camera_shake_amplitude()),
-                &mut zone.shake_seed,
+                u32::from(world.camera_shake_amplitude_at_player_tick()),
             );
             g[3] = eye[0];
             g[4] = eye[1];
@@ -641,6 +639,7 @@ impl Camera {
         if std::mem::replace(&mut self.zone.snap_pending, armed) {
             self.snap_to_follow_shot(world);
             self.zone.script_snapped = true;
+            self.zone.script_eye_written = [true; 2];
         }
     }
 

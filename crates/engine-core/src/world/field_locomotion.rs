@@ -173,6 +173,22 @@ pub struct FieldLocomotion {
     /// `215` with the focus already on the landing). Refreshed with
     /// [`Self::locked_at_walk_gate`].
     pub let_through_at_player_tick: bool,
+    /// The screen-shake amplitude `_DAT_8007B630` as the player's field tick
+    /// read it: its camera leg's shake step (`FUN_801D9D30`, or the copy at
+    /// the follow ease's tail) runs ahead of the objects' record slices, so
+    /// a record's `4C 84` that raises the amplitude draws nothing on its own
+    /// pass from the player's step (`jouind` `P2[4]`'s retail film: the
+    /// record raises it at vsync `806` and `rand()` first moves at `808`).
+    /// Refreshed with [`Self::let_through_at_player_tick`].
+    pub shake_amplitude_at_player_tick: u8,
+    /// The two `rand()` values the player tick's shake step draws, taken at
+    /// the tick's seat in the frame (ahead of the record slices and every
+    /// object that draws after it) and handed to the camera, which runs
+    /// after the world tick (`CameraWorld::take_player_shake_draws`).
+    /// Drawn only on a frame-opening vsync with the amplitude up: `deroa`
+    /// `P2[9]`'s retail film shows the pair a record's `4C 84` raises on the
+    /// next frame, drawn ahead of that frame's other eighty-nine values.
+    pub player_shake_draws: Option<[u32; 2]>,
     /// The player's `(x, y, z)` as the player's tick left it on the frame's
     /// camera leg (`0x801D17DC`): after the walk and the settle, before any
     /// record slice moves him. `None` on a vsync the tick did not run.
@@ -428,6 +444,8 @@ impl FieldLocomotion {
             camera_mode_byte: None,
             locked_at_walk_gate: false,
             let_through_at_player_tick: false,
+            shake_amplitude_at_player_tick: 0,
+            player_shake_draws: None,
             player_pos_at_tick: None,
             precise_move_carry: (0.0, 0.0),
             player_scale_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),

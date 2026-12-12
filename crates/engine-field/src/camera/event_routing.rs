@@ -11,6 +11,7 @@ impl Camera {
         // before `tick`, so this is the one drain point.
         self.zone.pending.extend(world.take_camera_zone_requests());
         self.zone.script_snapped = false;
+        self.zone.script_eye_written = [false; 2];
         // The player tick's per-frame zone re-query leads the frame, so its
         // block (and visible-tile window) lands before the frame's script
         // events: a record's Configure, op `0x46` or LOAD overwrites it, as
@@ -116,6 +117,9 @@ impl Camera {
                     if apply_trigger == 0 {
                         self.globals = target;
                         self.mover = None;
+                        for (axis, written) in self.zone.script_eye_written.iter_mut().enumerate() {
+                            *written |= params.iter().any(|p| usize::from(p.slot) == 3 + axis);
+                        }
                     } else {
                         // A fresh mover linked behind the walk's last node
                         // steps from the next frame; a live one keeps its

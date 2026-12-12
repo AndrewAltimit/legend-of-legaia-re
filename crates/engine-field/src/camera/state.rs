@@ -274,6 +274,16 @@ pub struct ZoneFollow {
     /// only a bare [`Camera::tick`] (a test, a preview) draws on this copy
     /// alone. A rest shake (`amplitude == 0`) draws nothing.
     pub(super) shake_seed: u32,
+    /// The player tick's shake pair, drawn where its step sits in the frame
+    /// (ahead of the record slices) and lent in for the tick by
+    /// [`Camera::tick_on_stream`] ([`CameraWorld::take_player_shake_draws`]);
+    /// `None` draws live from [`Self::shake_seed`].
+    pub(super) player_shake_draws: Option<[u32; 2]>,
+    /// Eye X / Y a script snap wrote this frame. Retail's player tick takes
+    /// its shake step ahead of the record that snaps, so the snap's value
+    /// stands on screen and only the pair the step drew is kept, to come
+    /// back out on the next frame (`deroa` `P2[9]`'s shot at vsync `42`).
+    pub(super) script_eye_written: [bool; 2],
     /// The focus pair (`_DAT_80089118` / `_DAT_80089120`) this follow
     /// camera left at the end of its previous tick. A mode-5 fixed shot
     /// eases its focus from here - retail's `FUN_801DB510` pins the focus
@@ -357,6 +367,8 @@ impl Default for ZoneFollow {
             },
             shake_offset: [0, 0],
             shake_seed: 1,
+            player_shake_draws: None,
+            script_eye_written: [false; 2],
             focus_held: None,
             ease_credit: 0,
             pass_credited: 0,
@@ -376,6 +388,25 @@ impl Default for ZoneFollow {
 pub const ARRIVAL_COUNTDOWN: i16 = 0xF;
 
 impl ZoneFollow {
+    /// The player tick's shake step (`FUN_801D9D30`, or the copy at the
+    /// follow ease's tail) on eye X / Y: the pair the world drew at the
+    /// player tick when it lent one, else two live draws.
+    /// An axis a script snap wrote this frame keeps the snap's value
+    /// ([`Self::script_eye_written`]).
+    pub(super) fn player_shake_step(&mut self, eye: &mut [i32; 2], amplitude: u32) {
+        use legaia_engine_camera::battle_camera::{apply_shake, apply_shake_drawn};
+        let snapped = *eye;
+        match self.player_shake_draws.take() {
+            Some(draws) => apply_shake_drawn(eye, &mut self.shake_offset, amplitude, draws),
+            None => apply_shake(eye, &mut self.shake_offset, amplitude, &mut self.shake_seed),
+        }
+        for axis in 0..2 {
+            if self.script_eye_written[axis] {
+                eye[axis] = snapped[axis];
+            }
+        }
+    }
+
     /// Whether a scene-entry arrival snap is still waiting to run.
     pub fn arrival_pending(&self) -> bool {
         self.arrival.is_some()

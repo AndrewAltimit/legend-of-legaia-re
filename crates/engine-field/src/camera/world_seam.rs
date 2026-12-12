@@ -167,6 +167,21 @@ pub trait CameraWorld {
     fn camera_let_through_at_player_tick(&self) -> bool {
         self.story_flags() & crate::camera::CAMERA_LOCKED_EASE_FLAG != 0
     }
+    /// The screen-shake amplitude `_DAT_8007B630` as the player's field tick
+    /// read it for its camera leg's shake step (`FUN_801D9D30`), ahead of
+    /// the record slices that may raise or drop it later in the pass. The
+    /// default is the live word.
+    fn camera_shake_amplitude_at_player_tick(&self) -> u8 {
+        self.camera_shake_amplitude()
+    }
+    /// The two `rand()` values the player's field tick drew for its camera
+    /// leg's shake step, taken once per tick. Retail's step sits at the head
+    /// of the frame's actor walk, ahead of every record slice and object
+    /// that draws; a world that runs the camera after them draws the pair
+    /// at the player tick and lends it here. The default draws live.
+    fn take_player_shake_draws(&mut self) -> Option<[u32; 2]> {
+        None
+    }
     /// Whether a ledge hop is in flight.
     fn ledge_hop_active(&self) -> bool;
     /// Whether the player's scripted arc is live.

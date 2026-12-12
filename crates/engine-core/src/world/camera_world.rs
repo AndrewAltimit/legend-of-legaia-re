@@ -254,6 +254,14 @@ impl CameraWorld for World {
         self.locomotion.let_through_at_player_tick
     }
 
+    fn camera_shake_amplitude_at_player_tick(&self) -> u8 {
+        self.locomotion.shake_amplitude_at_player_tick
+    }
+
+    fn take_player_shake_draws(&mut self) -> Option<[u32; 2]> {
+        self.locomotion.player_shake_draws.take()
+    }
+
     fn scripted_shot_holds_camera(&self) -> bool {
         World::scripted_shot_holds_camera(self)
     }

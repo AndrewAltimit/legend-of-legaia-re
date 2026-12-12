@@ -247,15 +247,39 @@ pub fn build_camera_angle_tween(
 /// through the engine host. The action SM's magic-exit camera snap is **not**
 /// a caller of this routine; see the module note for why.
 pub fn apply_shake(accum: &mut [i32; 2], offset: &mut [i32; 2], amplitude: u32, seed: &mut u32) {
+    shake_with(accum, offset, amplitude, || {
+        [world_rand(seed), world_rand(seed)]
+    });
+}
+
+/// [`apply_shake`] on a pair of `rand()` values its caller drew earlier in
+/// the frame: a step whose draws sit at another place in the stream than
+/// the arithmetic that shows them (the field player tick's, which draws
+/// ahead of the record slices while the port's camera runs after them).
+/// Only the draws move; a zero amplitude ignores them.
+pub fn apply_shake_drawn(
+    accum: &mut [i32; 2],
+    offset: &mut [i32; 2],
+    amplitude: u32,
+    draws: [u32; 2],
+) {
+    shake_with(accum, offset, amplitude, || draws);
+}
+
+fn shake_with(
+    accum: &mut [i32; 2],
+    offset: &mut [i32; 2],
+    amplitude: u32,
+    draw: impl FnOnce() -> [u32; 2],
+) {
     accum[0] -= offset[0];
     accum[1] -= offset[1];
     offset[0] = 0;
     offset[1] = 0;
     if amplitude != 0 {
         let mask = 0xFF_FFFFu32 >> (0x15u32.wrapping_sub(amplitude) & 0x1F);
-        let r0 = world_rand(seed);
+        let [r0, r1] = draw();
         offset[0] = (r0 & mask) as i32 - ((mask as i32 + 1) >> 1);
-        let r1 = world_rand(seed);
         offset[1] = -((r1 & (mask >> 1)) as i32);
     }
     accum[0] += offset[0];
