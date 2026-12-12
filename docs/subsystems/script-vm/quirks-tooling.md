@@ -112,7 +112,7 @@ The library is `legaia_scene_formats::field_disasm::{decode, LinearWalker, find_
 > structure.** The `0xFFFF 0x0000` lead is the stager-record header
 > (`model_sel = -1`), and the `scene-event-scripts` mode skips it before
 > walking the record body - but those records are **move-VM stager records**,
-> not field-VM bytecode (see the "On-disc form" note above), so the field-VM
+> not field-VM bytecode (see [the scene MAN on disc](man-format.md)), so the field-VM
 > disassembly is mostly `decode error` with coincidental matches. Any
 > `0x4C 0xE2` FMV trigger these modes report inside a prescript record is a
 > **false positive** (a stager-record byte that equals `0x4C` followed by one

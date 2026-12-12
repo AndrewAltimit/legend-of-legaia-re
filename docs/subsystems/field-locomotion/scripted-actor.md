@@ -4,7 +4,7 @@ Part of [field locomotion](../field-locomotion.md): the field-VM placement and m
 
 ## Field-VM actor-placement + motion opcodes
 
-The field / event VM (`FUN_801DE840`, [`script-vm.md`](../script-vm.md)) reaches a family of small field-overlay handlers that write the actor motion state the paths above read. Each is a leaf of the VM dispatch: it consumes inline operand bytes off the script cursor (`s6`) against the current actor (`s5`) and exits through the VM return idiom `j 0x801e3624` / `0x801e3628` (advancing `s8`). Dumps: `ghidra/scripts/funcs/overlay_0897[_xxx_dat]_<addr>.txt`.
+The field / event VM (`FUN_801DE840`, [`script-vm.md`](../script-vm.md)) reaches a family of small field-overlay handlers that write the actor motion state the locomotion paths read. Each is a leaf of the VM dispatch: it consumes inline operand bytes off the script cursor (`s6`) against the current actor (`s5`) and exits through the VM return idiom `j 0x801e3624` / `0x801e3628` (advancing `s8`). Dumps: `ghidra/scripts/funcs/overlay_0897[_xxx_dat]_<addr>.txt`.
 
 | Handler | Role |
 |---|---|

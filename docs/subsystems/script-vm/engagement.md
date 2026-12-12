@@ -4,7 +4,7 @@ Part of [the field script VM](../script-vm.md): how a touch or a talk engages a 
 
 A context runs only while its `+0x10 & 0x100` (engaged) bit is up: the
 per-actor tick `FUN_8003BC08` hands it to the runner `FUN_80039B7C`, which
-steps opcodes until one of the three slice stops above. The runner is also
+steps opcodes until one of the three slice stops ([scheduling](scheduling.md)). The runner is also
 what ends an engagement. When the op it just executed is a raw `0x21`
 (`0x80039E20`), it clears `0x100` and drops the frame count at
 `*(0x801C6EA4)+0xA` (`0x80039E68..0x80039EE4`); when that count reaches zero

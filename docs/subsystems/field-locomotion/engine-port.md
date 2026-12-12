@@ -2,7 +2,7 @@
 
 Part of [field locomotion](../field-locomotion.md): the port's grid, shared controller, geometry, entry script, encounters, input locks and the movement compass.
 
-The sections above name the port routine beside each retail one. This section covers what the port needs around them: loading the grid, the scene-entry script, encounters, and the camera-relative pad.
+Each topic page names the port routine beside each retail one. This page covers what the port needs around them: loading the grid, the scene-entry script, encounters, and the camera-relative pad.
 
 ## Base grid
 

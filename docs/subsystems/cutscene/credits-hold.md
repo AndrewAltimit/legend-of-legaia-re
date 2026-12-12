@@ -211,7 +211,7 @@ the overworld.
 The last vignette, `edlast` `P2[1]`, ends on a press, not a timer: `4A 08 00` then `42 01 08` /
 `42 01 09` (Circle / Cross held, [op `0x42` mode 1](../script-vm.md)) and a `26` back to the wait.
 The timeline's natural-termination rule reads a backward jump onto an executed PC as a wrapped
-choreography; a loop whose body polls the held pad is exempt (`loop_polls_held_pad` in
+choreography; a loop that waits on the player (a held-pad poll or a picker) is exempt (`loop_waits_on_player` in
 `narration.rs`), so the record keeps the pad until the press. The record needs roughly 14100
 vsyncs to reach that poll.
 

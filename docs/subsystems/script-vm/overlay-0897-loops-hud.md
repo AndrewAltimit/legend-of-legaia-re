@@ -77,7 +77,7 @@ Everything the dump lists after the jump is **0898's** code at 0898's own
 `0x801D3FC0`. In PROT 0897 itself `0x801EA7AC` is a shared continuation label a
 dozen arms of the enclosing routine branch to, and the two fragments above do
 nothing but step a scratchpad byte before jumping to it: `0x1F8003E8` /
-`0x1F8003E9`, two cells of the camera's visible-tile window (op `0x46` above),
+`0x1F8003E9`, two cells of the camera's visible-tile window (op `0x46`, [opcode table](../script-vm.md#opcode-table)),
 not a table pointer.
 
 ### The seeding loop, and what it really seeds
@@ -121,7 +121,7 @@ captured value by `-0x140` instead of re-parking.
 ## Party-roster panel renderers
 
 `801D0D38` (387 insn) is a per-frame panel builder in the op-`0x49`
-subsystem-actor family (sibling of `801F1278` / `801F159C` above). It
+subsystem-actor family (sibling of `801F1278` / `801F159C`, [the op-`0x49` subsystem actor](overlay-0897.md#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c)). It
 walks the live roster - member count `DAT_80084594`, records `DAT_800845C4`,
 player context `_DAT_8007C364` - and the cursor context `DAT_801F3488..348C`,
 drawing per-member numerics through `func_0x80034B78` and screen-projecting

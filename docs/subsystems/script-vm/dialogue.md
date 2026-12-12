@@ -27,7 +27,7 @@ NPC is the **interaction pipeline**, not a text-carrying instruction:
    `&DAT_801f3540[line]`, line count `_DAT_801f2740`). `FUN_80039b7c` runs per
    frame, per entity, from the entity SM `FUN_801DA51C`'s interaction tail.
 
-   The engine ports this SM as `engine_field::inline_dialogue` /
+   The engine ports this SM as `legaia_engine_field::inline_dialogue` /
    `World::step_inline_dialogue` (PORT `FUN_80039b7c`): it drives the actor's
    inline interaction script through the **real field VM** (`vm::field::step`),
    executing the control bytecode between text segments (story-flag tests,
@@ -322,8 +322,8 @@ cursor past the text, clears `+0x9C`, raises the box-close byte `+0x62 = 0x20` a
 whose op loop runs at once because `+0x9C` now reads `0`. A chest's item-get cue `0x2C`
 behind its first box therefore keys on the confirm's own frame, the same vsync the close
 byte reads `0x20` (walk film from `chest_open_trace_pcsx`). Both port runners do the same
-(`World::step_prop_interaction`, `World::drive_inline_dialogue`); they had waited a game frame,
-and the cue keyed two vsyncs late. A key-on census from the same state
+(`World::step_prop_interaction`, `World::drive_inline_dialogue`); waiting a game frame keys the
+cue two vsyncs late. A key-on census from the same state
 (`autorun_keyon_census.lua`, Cross every `30` vsyncs) reads the opening press's ring push `0x2D`
 (the lid, op `0x36` at `0x801E0350`) a vsync after the press and its one voice keyed the vsync
 after that, then the confirm's `0x2C` on two voices the same way; the field track plays on at

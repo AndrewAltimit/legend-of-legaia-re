@@ -33,7 +33,7 @@ With the clip keyed, the `town01` walk bench (`cost-ratchet.py`) stays within it
 
 ## Action movement (enhancement)
 
-Not retail. `WorldToggles::action_movement` (default off, off under `pin_retail` and `--retail`) swaps the walk controller and its settle for a platformer-style body: momentum, a sprint, a jump with a double jump, a dash, air control, coyote time and jump buffering, with gravity onto the scene's floor levels. It exists for the expansion modes that want a faster, more responsive player (prop hunt, racing, co-op roaming) and as a play enhancement. Off, `World::step_field_locomotion` and `World::step_field_vertical` run exactly the code above; `field_action_movement.rs` pins a digest of the walk over a scripted pad stream, the action buttons included, with and without the vertical settle.
+Not retail. `WorldToggles::action_movement` (default off, off under `pin_retail` and `--retail`) swaps the walk controller and its settle for a platformer-style body: momentum, a sprint, a jump with a double jump, a dash, air control, coyote time and jump buffering, with gravity onto the scene's floor levels. It exists for the expansion modes that want a faster, more responsive player (prop hunt, racing, co-op roaming) and as a play enhancement. Off, `World::step_field_locomotion` and `World::step_field_vertical` run exactly the retail-shaped code ([per-frame flow](per-frame-flow.md), [settle and hop](settle-hop.md)); `field_action_movement.rs` pins a digest of the walk over a scripted pad stream, the action buttons included, with and without the vertical settle.
 
 ### Where it takes over
 

@@ -109,8 +109,6 @@ One row per opcode byte. "Enc" is the non-extended encoding (the cross-context f
 
 Two stream elements are not opcodes but sit between them: a `0x1F` text segment and a `0x27..0x2A` picker - see [text segments and pickers](script-vm/man-format.md#text-segments-and-pickers-are-strides-of-the-stream).
 
-The rest of the page, in order: [on-disc form](#on-disc-form-the-scene-man---not-scene_event_scripts), [scheduling](#per-frame-scheduling), [dispatch](#top-level-dispatch) and [context struct](#context-struct), the [opcode reference](#opcode-reference), the [branch encodings](#branch-encodings), the [story-flag bank](#default-case-extension-opcodes---the-fourth-flag-bank) and its census, [BGM lookup](#bgm-lookup-table), [helpers](#helper-functions), [overlay support functions](#overlay-0897-command--submenu-support-functions), [field dialogue](#field-dialogue-has-no-opcode), [decompile quirks](#decompile-quirks-worth-knowing), the [disassembler](#disassembler-tool-asset-field-disasm) and [FMV triggers](#fmv-trigger-sites---exhaustive-backward-sweep).
-
 ## On-disc form: the scene MAN - NOT `scene_event_scripts`
 
 The scripts live in the scene MAN (per-scene script and actor-placement asset), not in the `scene_event_scripts` entries.
@@ -127,7 +125,7 @@ int FUN_801DE840(int buffer_base, int pc_offset, int ctx_ptr);
 - `pc_offset` - current program counter, byte offset into the buffer. The function returns the new PC offset (caller advances).
 - `ctx_ptr` - script execution context (see "Context struct" below).
 
-The VM is **not** a step-and-yield loop - each call executes from `pc_offset` until something forces a return (instruction halt, branch back into the caller, target script done). The host calls back in at the next frame (or when an external event fires) with the returned PC.
+Each call executes one instruction and returns the next PC (the same PC when the instruction waits); the runner re-enters until its slice stops, and resumes the context from the returned PC next frame ([dispatch at a glance](#dispatch-at-a-glance)).
 
 ## Per-frame scheduling
 
@@ -172,9 +170,7 @@ The halt test reads the **caller** for its exemption (`lhu v1,0x50(s1)` at `0x80
 
 A target with no context is not skipped: the op waits on its own pc. At scene load that includes every placement spawned after the poker and every `.MAP` object (the object sweep `FUN_8003A55C` runs after the placement loop), so a spawn prologue that pokes one ends its pre-run there. Port: the placement channel stepper in `World::pre_run_field_channel_prologues`.
 
-The high bit (0x80) of an opcode means "this instruction targets a different script context" - `*(pbVar43+1)` is the script ID, resolved through `func_0x8003C83C` to a context pointer. The original (caller's) context is preserved; the dispatch operates on the resolved one.
-
-`func_0x8003C83C` itself special-cases two IDs:
+The caller's context is preserved; the op acts on the resolved one. The resolver `func_0x8003C83C` special-cases two IDs:
 - `id == 0xF8` → returns the cached pointer at `_DAT_8007C364` (one of the standard non-script channels).
 - `id == 0xFB` → walks the linked list at `_DAT_8007C34C`, looking for the entry whose `+0xC` slot holds `0x801DA51C` (the system-channel handler in the 0897 town overlay). So `0xFB` is the "system" channel.
 - otherwise → ID is a regular script-table index.
@@ -183,7 +179,7 @@ The port lifts this lookup into the host layer: the caller reads the target id w
 
 ## Context struct
 
-Per-script state, passed as `ctx_ptr`. Offsets identified so far:
+Per-script state, passed as `ctx_ptr`. The offsets the dispatcher touches:
 
 | Offset | Type | Meaning |
 |---|---|---|
@@ -209,7 +205,7 @@ Per-script state, passed as `ctx_ptr`. Offsets identified so far:
 | +0x78 | u16 | Tint blend (`0x1000` = full), the draw's `IR0`. Written / tweened by op 0x4C nibble-8 sub-1. |
 | +0x8B | u8 | Cleared by op 0x23 NPC path. |
 | +0x8C | u8 | NPC X tile, `x_byte & 0x7F` (op 0x23). |
-| +0x8D | u8 | NPC Z tile, `z_byte & 0x7F` (op 0x23); the port's field is named `npc_facing`. |
+| +0x8D | u8 | NPC Z tile, `z_byte & 0x7F` (op 0x23); the port names it `npc_facing`, though it holds the Z tile. |
 | +0x8E | i16 | Inverted-Y mirror slot. Written / ramped by op 0x4C nibble-4 sub-2 (which also conditionally writes `world_y = -value` when `flags & 0x20000000` is set). |
 | +0x90 | u32 | Opaque actor-handle field. |
 | +0x94 | u32 | Saved PC (set by YIELD; the dispatcher reads this on resume). |

@@ -134,7 +134,7 @@ at body `+0x5B`/`+0x15D`/`+0x8F9` and its siblings):
 
 The conc-family entry scripts keep an adjacent private slot in the same style (`0x522`: set at entry,
 conditionally cleared on `0x3E5`/`0x4EE`). Treat any census row in `0x522..0x531` as this band's
-mechanism traffic - like the `0x00F` door busy-mutex above, it lives in the story-numbered space without
+mechanism traffic - like the [`0x00F` door busy-mutex](flag-writers.md#the-0x00f-busy-mutex-family), it lives in the story-numbered space without
 being story progress.
 
 ## Drake-castle interior beat band: jouinb `0x44E..0x450` + the `0x461` record-state flag
