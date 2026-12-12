@@ -4643,7 +4643,7 @@ on its own row).
 | State, `cast_core` | `at_offset` | `corr` | `shift` |
 |---|---:|---:|---:|
 | `evil_medallion_rage_battle` | `.0671` | `.9922` | `1.45` |
-| the same, [console twin](battle-stage-camera.md#the-console-twin) | `.0357` | `.9931` | `.80` |
+| the same, [console twin](battle-stage-camera/frame-cost-console.md#the-console-twin) | `.0357` | `.9931` | `.80` |
 | `player_steal_skeleton_pre` | `.0219` | `.9036` | `1.61` |
 | `cort_mystic_circle_mid_cast` | `.9674` | `.9770` | `.47` |
 
@@ -4659,7 +4659,7 @@ cursor `+0x1F6` at `1`, on the next game frame: `3` vsyncs on
 Thunder Break, `7` on Gaza's Astral Wave, the [cast-sequence](../tooling/cast-sequence-oracle.md#the-sound-channel)
 films' `0x4A` / `0x56` and `0x4A` / `0x62` pairs. The cause is the battle frame order: the cast tick
 `FUN_801E09F8` runs from the draw, after every node's tick, so the victim's node commits the reaction
-a pass later ([the order inside the pass](battle-stage-camera.md#the-frame-step)). The port runs the cast tick at the
+a pass later ([the order inside the pass](battle-stage-camera/frame-step.md)). The port runs the cast tick at the
 tail of its anim pass (`World::tick_battle_anim_pass`), and the next pass's walk sounds the reaction's first cue.
 Over the harvested enemy-cast films (`<scene>_<monster>_pre_<spell>`), the landing cues `0x48..0x4B` pair a median of one
 tick off retail's on that order and all inside the six-tick tolerance, where the head-of-pass seat rang every one late, a
@@ -4827,7 +4827,7 @@ about four vsyncs ahead of retail's, two of them the arm's own lead, and the voi
 vsyncs late against the track. Which emulator a console agrees with is
 [open](../reference/open-rev-eng-threads.md): PCSX-Redux's entry is the CPU's alone, and mednafen's adds
 a GPU wait on a CPU that costs less. The GPU wait is the table's drawing, and what moves Guilty Cross's
-arms is PCSX-Redux's CD command wait ([a real console's frame cost](battle-stage-camera.md#what-a-real-consoles-frame-costs)).
+arms is PCSX-Redux's CD command wait ([a real console's frame cost](battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)).
 
 <a id="guilty-cross-runs-its-capture-arms-at-mednafens-cost"></a>
 **Guilty Cross runs its capture arms at Mednafen's cost.** The capture band has no Mednafen table, so

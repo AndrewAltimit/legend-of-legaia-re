@@ -75,7 +75,7 @@ turn at yaw `1205` with the endpoint `0x800 + 2 - facing`, `0x800` away, and the
 tween builder adds the full turn only past `0x800` (`build_camera_angle_tween`),
 so retail turns the positive way. The `2` is the `0x28` pass's drift at step
 `2`: the garmel fight's frames cost about `355` hblanks there, under the
-full-party rows of [the frame step](../battle-stage-camera.md#the-frame-step), and a pass at step `3`
+full-party rows of [the frame step](frame-step.md), and a pass at step `3`
 adds `4` and turns the camera the other way.
 
 Port: `BattleCamera::observe_action_state` applies the state-edge rungs. It

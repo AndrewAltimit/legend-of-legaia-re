@@ -2,7 +2,7 @@
 
 Every frame-cost figure the port is fitted or scored on is an emulator's. The pacer
 `FUN_80016B6C` stores `max(CPU, GPU of the previous table)` in hblanks
-([battle-stage-camera](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)),
+([battle-stage-camera](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)),
 and the two emulators the library's states come from time both halves differently. This
 page states each one's rules as its source code applies them, so a cost model can be
 derived on either scale instead of fitted. The port's reference scale is PCSX-Redux's:
@@ -99,7 +99,7 @@ CPU work.
 So a `GetStat` or `GetlocL` answers `20815..23815` cycles after it, `22315` on average,
 against PCSX-Redux's `0x800` (`2048`) and a console's `0xC4E1` (`50401`, psx-spx). The
 voice clip's stop watch `FUN_8003D764` issues the next poll from inside each completion
-([the CD stop watch](../subsystems/battle-stage-camera.md#the-cd-stop-watch)), so the
+([the CD stop watch](../subsystems/battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)), so the
 share of the CPU the polls take is their interrupt work over that interval.
 
 That share is measured, not derived. [`frame-cost-film.py`](../../scripts/mednafen/frame-cost-film.py)
@@ -130,7 +130,7 @@ capture's comparison child runs it. The summon bands a Mednafen recording covers
 end read that recording's steps (Theeder, Zenoir, Swordie: `MEDNAFEN_ARM_STEPS`). A frame
 priced from its own work runs on the console clock, under the polls at the `.22` share and
 behind the GPU's wait where the drawn table outlasts the CPU
-([the console's clock](../subsystems/battle-stage-camera.md#the-consoles-clock)).
+([the console's clock](../subsystems/battle-stage-camera/frame-cost-console.md#the-consoles-clock)).
 
 A frame priced off a PCSX-Redux table (an arm's step, the action-state table) keeps the
 console's factor. Read there, the tables agree with Mednafen's own per-arm steps on `.64` of
@@ -170,7 +170,7 @@ hold is PCSX-Redux's on either timing.
 
 [`gpu_cost.py`](../../scripts/mednafen/gpu_cost.py) carries two prices of a retail table.
 `ot_cost` is DuckStation's measured v2 GPU costs (its row in
-[battle-stage-camera](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs));
+[battle-stage-camera](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs));
 `med_ot_cost` is Mednafen's rules above, walked in the table's order with the texture and
 CLUT caches simulated and the drawing and DMA in series. Where they part:
 

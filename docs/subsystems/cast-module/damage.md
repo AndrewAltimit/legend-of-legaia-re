@@ -377,5 +377,5 @@ the arm's first pass. The port holds the stage to the clip's end
 (`CLIP_GATED_MODULES`, the capture band's spell naming the module), and a creature the
 `k = 5` pass takes off draws no ghosts from the history it keeps
 (`battle_ghost_draws`). The engine's clip still ends sooner in the arm than retail's,
-which is the arm's [frame span](../battle-stage-camera.md#a-frames-span). Grade
+which is the arm's [frame span](../battle-stage-camera/frame-step.md#a-frames-span). Grade
 `disassembly` + `capture`.

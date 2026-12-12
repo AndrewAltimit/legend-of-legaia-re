@@ -181,7 +181,7 @@ Which column a player gets depends on the frame step. The frame driver `FUN_8001
 draw time of the last sixteen frames, in scanlines, and takes the slowest: under `0xF1` is step 1,
 under `0x1FF` step 2, under `0x2D1` step 3, and 4 only when the newest frame alone ran past that
 (`0x80017098..0x8001715C`). A per-mode floor is then applied, and the battle's floor is 1
-([battle-stage-camera.md](../../subsystems/battle-stage-camera.md#the-frame-step)).
+([battle-stage-camera.md](../../subsystems/battle-stage-camera/frame-step.md)).
 
 Battle save states from a timing-accurate emulator show what a console holds. Of 76 states that
 are in a battle, 57 hold step 2, 18 hold step 3, one (a loading frame) holds 1 and none holds 4.

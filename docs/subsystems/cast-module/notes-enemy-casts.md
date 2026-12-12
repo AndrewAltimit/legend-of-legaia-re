@@ -24,7 +24,7 @@ two sides, `96` units across its heading, around it: once on arm 2 and on
 **every pass** of arms 3 and 4, held or not. The director only names those calls;
 the host seats them once a battle frame, the way PROT 0962's
 rays are seated, so the trail's density follows the frame step, and retail's
-recording runs these arms at step `4` ([the capture table](../battle-stage-camera.md#what-the-arm-step-table-is)). Arm 3's shot closes on the
+recording runs these arms at step `4` ([the capture table](../battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)). Arm 3's shot closes on the
 victim as the countdown falls.
 
 Arm 3 drains the word by the whole pass's `scalar * delta` in one `subu` and only
@@ -204,7 +204,7 @@ every pass at `4` gave `32` passes, the coin two draws early, and the miss. The 
 arm to `3` after `27` passes (`CAPTURE_ARM_READ_TAILS`); `26` to `28` roll retail's hit on both
 recordings, and both films read cue `1.000` ([the oracle](../../tooling/cast-sequence-oracle.md#what-each-side-records)).
 Grade `capture` for the count, `disassembly` for the drain and the coin.
-This is the step table's per-arm reading ([the frame step](../battle-stage-camera.md#the-frame-step)), not the
+This is the step table's per-arm reading ([the frame step](../battle-stage-camera/frame-step.md)), not the
 roll. Grade `capture` + `disassembly`.
 
 The lips sample the side-band page, not the module image: record `0x801F9440`'s

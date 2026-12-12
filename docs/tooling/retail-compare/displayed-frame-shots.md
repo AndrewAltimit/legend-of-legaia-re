@@ -233,7 +233,7 @@ step-`3` passes, the clip's cursor reads `32` for retail's `36`, and two
 passes back is already on the shot.
 
 The step can rise inside `0x2B`. A pass runs on the step the frames before it
-left in the ring ([the frame step](../../subsystems/battle-stage-camera.md#a-pass-runs-on-the-step-the-frames-before-it-left)),
+left in the ring ([the frame step](../../subsystems/battle-stage-camera/frame-cost-lead-in.md#a-pass-runs-on-the-step-the-frames-before-it-left)),
 so the first `0x2B` pass, which draws the breath and arms the shot, runs on the
 `0x29` frames' step and only the passes after it pay for it. Caruban's Fire
 Breath on a full party (`battle_rugi_caruban_2_` / `_3_fire_breath_mid_cast`)

@@ -112,7 +112,7 @@ step-`1` advance (`4`, `8` against `4`). PROT 0903 and 0906 poll the same way
 (`module_seat_arm::SEATS_ON_PASS`); Gimard's first rows read `2`, `8` and
 Zenoir's `4`, `16`, `32`, retail's. What still differs is the seat pass's
 length: retail's overruns to three vsyncs, the engine's runs one, which is the
-[frame span](../battle-stage-camera.md#a-frames-span)'s. Grade `disassembly` +
+[frame span](../battle-stage-camera/frame-step.md#a-frames-span)'s. Grade `disassembly` +
 `capture`.
 
 **The slam clears the caption.** Arm 11's exit, the pass the creature lands on
@@ -253,7 +253,7 @@ stood a battle frame (one `+0xC0` step of radius) behind retail's, and arm 12 re
 the two rendezvous arms, phase step and all (`World::run_viguro_rendezvous_now`). The
 frame that makes arm 0's call already runs arm 4 on retail: the recorder's first row
 behind it reads phase `4` and a cost of `246` hblanks, the step-`2` rung of arm 4's
-[table](../battle-stage-camera.md#what-the-arm-step-table-is) entry, so the next pass opens
+[table](../battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is) entry, so the next pass opens
 on step `2` and sheds the creature's first spark (`0x8004A634..0x8004A884`, six words).
 Queued to the module's next tick, the step stayed with arm 3, that pass ran on step `1`
 and shed none, and the film's `rand()` stream parted from retail's there. The engine's

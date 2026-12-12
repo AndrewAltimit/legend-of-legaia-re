@@ -1813,7 +1813,7 @@ ticks.
 
 A voice line breaks the "duration in 60 Hz frames" rule. The field's CD-XA one-shot
 `FUN_8003D53C` installs the same stop watch the battle's clips run
-([battle-stage-camera](battle-stage-camera.md#the-cd-stop-watch)): `FUN_8003D764` polls the
+([battle-stage-camera](battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)): `FUN_8003D764` polls the
 head from the CD interrupt, back to back, until it passes the clip's end sector, so the frame's
 work runs in what the polls leave of the CPU and the frame outlasts the step it credits. On
 PCSX-Redux the polls take about two thirds of it. `garmel` `P2[12]` (Zeto's appearance, from

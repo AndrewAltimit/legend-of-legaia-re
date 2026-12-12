@@ -354,7 +354,7 @@ frames of two trajectories.
 
 `retail-exec battle-cost --mode console` runs each pass from the frame end's `VSync(n)`
 return (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), the window the ring entry
-measures ([what a real console's frame costs](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)),
+measures ([what a real console's frame costs](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)),
 and prints its cycles on PCSX-Redux's clock and on the console clock (`console_clock`,
 Mednafen's CPU model). `--mode irq` takes the vblank interrupt (`FrameRunner::take_interrupts`)
 and lists each interrupt's cycles, vector to `rfe` (`Cpu::irq_log`), with the calls it reached.
@@ -377,7 +377,7 @@ and `9.3` on one-blank passes, sd about one over the `74` strike and arts films:
 `5.9` a blank, the pad exchange, over a pass level of about `3.5`
 ([the pad exchange](#the-pad-exchange)). Why the count of DMA interrupts differs
 between fights is in
-[the three strikes against the runner](../subsystems/battle-stage-camera.md#the-three-strikes-against-the-runner).
+[the three strikes against the runner](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner).
 Each pass's transfers are listed as `cycle:words`. Grade `capture` (runner and recordings).
 
 #### The pad exchange
@@ -665,7 +665,7 @@ with the party. The worst states read `7%` under (`battle_tunnelc_xain_bull_char
 and `5.7%` under (`battle_jou_party_noa_chain_mid`), and the Seru summon close-up
 `gimard_summon_visible` (`54` hblanks, no stage) `23%` over, whose base the
 fight's own does not fit. How the table stands beside the fitted census line is
-in [the census](../subsystems/battle-stage-camera.md#the-census).
+in [the census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census).
 
 ### States from inside a film
 

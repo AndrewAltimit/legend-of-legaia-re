@@ -187,7 +187,7 @@ pass after its frame cost leaves the XA stream's clamp (`700` from vsync `37`,
 capture-3 opening, `519` ticks, the rings would run a step long for about forty
 vsyncs; the arm prices its own work once the line's read ends, and the step
 falls within four vsyncs of retail's (the film `.970`, `.941` held at the table,
-[where a line's clamp ends](battle-stage-camera.md#where-a-lines-clamp-ends)).
+[where a line's clamp ends](battle-stage-camera/frame-cost-cd.md#where-a-lines-clamp-ends)).
 
 **A draw can force semi-transparency on every prim.** Retail's prim
 dispatcher `FUN_80043390` reads the actor's colour word (`+0x74`) top byte as
@@ -2614,7 +2614,7 @@ before, and twice its own span read the frame before last on its closing vsync. 
 Storm's arms 4 to 6 showed the previous frame's white burst there
 (`battle_chitei2_gilium_thunder_storm_mid_cast` `.849` with the law and priced frames, `.960`
 read by the starts, `.965` by default). Grade `disassembly` for the flip, `capture` for the
-films. The frame step itself is [a table read off a recording](battle-stage-camera.md#what-the-arm-step-table-is), not a
+films. The frame step itself is [a table read off a recording](battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is), not a
 measurement of the running frame's cost.
 
 The ring is kept from the moment a cast module is resident, not from the first

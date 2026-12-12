@@ -76,7 +76,7 @@ pin Mystic Circle read `.717` against `.852` without it. Over the strike and ene
 cast films the drop lifts most (`ropeway_curry_devil` `.63` to `.90`,
 `geremi_ogre_strike` `.72` to `.93`); the two Death Game films and
 `jou_cort_181_strike` read lower off the pin, which had held them on the step their
-bodies were tuned to ([the frame step](../subsystems/battle-stage-camera.md#the-capture-band-against-the-films)).
+bodies were tuned to ([the frame step](../subsystems/battle-stage-camera/frame-cost-gpu.md#the-capture-band-against-the-films)).
 
 The drop has one fallback. A `--physical` film replays the round the seed found, and
 the seed found it on the pin: on the party's step the walk up to the gate draws other
@@ -202,10 +202,10 @@ Flags worth knowing:
 | `--gte-at <va,..>` | Retail: the GTE control registers each time one of these routines is entered, to `retail/gte.csv` (breakpoint core): the matrix a routine projects through when it loads none of its own |
 | `--rand-callers` | Retail: a breakpoint on the `rand()` thunk `FUN_80056798`, each draw's `ra` and the seed word it steps from to `retail/randcall.csv` (breakpoint core); engine: each draw's call site to `engine-randcall.csv` (`LEGAIA_DIAG_RAND_CALLERS`). Matched by seed word, they name the consumer that took each word ([below](#rand-callers)) |
 | `--sfx-callers` | Retail: breakpoints on the cue producers `FUN_80035B50` / `FUN_80035BD0`, the battle router `FUN_8004FE5C` and the dispatcher `FUN_8004FCC8`, each call's `a0` / `a1` / `ra` to `retail/sfxcall.csv` (breakpoint core): who fired a cue |
-| `--gpu-cost` | Retail: `gpu.csv`, per vsync the frame-cost words `gp+0x3A8` / `gp+0x3AC`, the ring's newest entry, the GPU draw-time model of the table the GPU was handed last (`lib/probe/gpu_cost.lua`, draw and DMA in hblanks, polygons) and the PC and `ra` at the vsync; [`frame-cost-agreement.py`](../../scripts/ci/frame-cost-agreement.py) scores it ([a real console's frame cost](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)) |
-| `--cd-trace` | Retail: `cd.csv` (breakpoint core), each libcd command call (`FUN_8005CF80` / `FUN_8005D0B8` / `FUN_8005CCB4`, the command, its first parameter byte, `ra`), CdSync's entry and return, the response dispatcher `FUN_8005DAB0`'s entry, interrupt causes, callbacks and exit, every exception at `0x80000080`, and the frame's `VSync(n)` return and CPU-done marks, each with the CPU cycle; `LEGAIA_CD_MARKS=hex,...` adds a `mark` row at each listed instruction, to split a frame between routines. [`cd-poll-steps.py`](../../scripts/ci/cd-poll-steps.py) prices each frame's CD interrupt time ([the CD stop watch](../subsystems/battle-stage-camera.md#the-cd-stop-watch)) |
-| `--console-cd` | Engine: price a voice clip's CD stop watch at a console's response time (`LEGAIA_BATTLE_CD_TIMING=console`, the players' timing). Without it the film runs the engine's default PCSX-Redux timing, the machine the recordings ran on ([the CD stop watch](../subsystems/battle-stage-camera.md#the-cd-stop-watch)) |
-| `--gpu-cost-step` | Engine: a battle pass's ring entry is `max(cpu, gpu)`, the GPU half priced over the frame the window drew last (`LEGAIA_BATTLE_GPU_COST=1`, `WorldToggles::battle_gpu_cost_step`, opt-in). Not a harness seat: it changes the engine's own clock ([the engine's GPU source](../subsystems/battle-stage-camera.md#the-engines-gpu-frame-step-source)) |
+| `--gpu-cost` | Retail: `gpu.csv`, per vsync the frame-cost words `gp+0x3A8` / `gp+0x3AC`, the ring's newest entry, the GPU draw-time model of the table the GPU was handed last (`lib/probe/gpu_cost.lua`, draw and DMA in hblanks, polygons) and the PC and `ra` at the vsync; [`frame-cost-agreement.py`](../../scripts/ci/frame-cost-agreement.py) scores it ([a real console's frame cost](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)) |
+| `--cd-trace` | Retail: `cd.csv` (breakpoint core), each libcd command call (`FUN_8005CF80` / `FUN_8005D0B8` / `FUN_8005CCB4`, the command, its first parameter byte, `ra`), CdSync's entry and return, the response dispatcher `FUN_8005DAB0`'s entry, interrupt causes, callbacks and exit, every exception at `0x80000080`, and the frame's `VSync(n)` return and CPU-done marks, each with the CPU cycle; `LEGAIA_CD_MARKS=hex,...` adds a `mark` row at each listed instruction, to split a frame between routines. [`cd-poll-steps.py`](../../scripts/ci/cd-poll-steps.py) prices each frame's CD interrupt time ([the CD stop watch](../subsystems/battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)) |
+| `--console-cd` | Engine: price a voice clip's CD stop watch at a console's response time (`LEGAIA_BATTLE_CD_TIMING=console`, the players' timing). Without it the film runs the engine's default PCSX-Redux timing, the machine the recordings ran on ([the CD stop watch](../subsystems/battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)) |
+| `--gpu-cost-step` | Engine: a battle pass's ring entry is `max(cpu, gpu)`, the GPU half priced over the frame the window drew last (`LEGAIA_BATTLE_GPU_COST=1`, `WorldToggles::battle_gpu_cost_step`, opt-in). Not a harness seat: it changes the engine's own clock ([the engine's GPU source](../subsystems/battle-stage-camera/frame-cost-gpu.md#the-engines-gpu-frame-step-source)) |
 | `--retail-parts` | Retail: `parts.csv`, every live move-VM part per vsync (`+0x10`, colour word, level, draw kind, `+0x5A`, `+0x9E`, packed colours, `+0xB4..+0xBA`, the position halfwords `+0x14..+0x18`, scale, `+0x52`, `+0x9C`, UV / tpage / CLUT, H / S / V adds, view depth `+0x34`, `+0x7A`, `+0x6D`, `+0x42`, the rotation banks `+0x24..+0x28`, the draw-kind-4 phase `+0xC8` and its rate `+0xCA`): the retail half of `LEGAIA_DIAG_CAST_PARTS`. Beside it `fxpool.csv`, every live child of the effect pool `_DAT_8007BD30` (slot, frame count, cursor, position `>> 8`): where the 2D sprites, a burning body's puffs among them, sit; and `tint.csv`, each pool slot's tint words (`+0x04`, `+0x0C`, `+0x21C`, `+0x21F`) and the Arts banner's `ctx[+0x28B]` / `+0x28C` |
 | `--fx-spawns` | Retail: `fxspawn.csv` (breakpoint core), every call into the effect pool's entry `FUN_801DFDF0`, its spawn API `FUN_801DFDF8` and the prototype seat `FUN_80050ED4`, in call order, with `a0..a3`, `ra` and the `rand()` seed word: which caller seated which effect, and in what order the pool took them |
 | `--pose-objects` | Retail: `pose.csv` (breakpoint core), at each burning-body emit (`0x8004A61C`) on the summon creature, its cursor, live pair, facing and decoded object table; `LEGAIA_DIAG_CAST_PARTS` writes the engine's `pose.csv` from `stream_pose` |
@@ -217,14 +217,14 @@ Flags worth knowing:
 | `--monster-pick` | Retail: with `--caster 3..7`, the cast is written where the monster AI's pick returns (a breakpoint on `0x801DAF50`, see [below](#a-monster-cast-from-any-battle-state)), so any battle state that reaches the monster's turn records any spell the monster owns a clip for. Runs on the breakpoint core, several times slower |
 | `--cast-queue <hex,..>` | Retail, with `--monster-pick`: the bytes behind the spell at `+0x1E0` (clip, shot, `ff`). A pick that was not a cast leaves no terminator there and `0x2A` parks on it; read the bytes off a capture of the same cast (`battle_korb2_aluru_cannon_mid_cast` holds `3F 09 0E FF`) |
 | `LEGAIA_BATTLE_MONSTER_CAST=seat,spell,p,t<target>` (engine child) | The driver passes `--target` as `t<seat>`, so a single-target cast lands on retail's victim; a group target (`t8` the party, `t9` the enemy row) is carried as the group code (`BattleState::forced_monster_group`) |
-| `LEGAIA_LEADIN_TABLE_COST=1` (engine child, beside `LEGAIA_BATTLE_POLY_COST=1`) | Engine: price the replay's lead-in on the action-state table, with the command surfaces' frames unpriced, and raise the polygon census and the surfaces' pricing where the film starts (the capture's gate, or the cast begin), so a census-priced film reaches its gate on the round a table-priced one does. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
-| `LEGAIA_FILM_COST_RING=e0,..,e15;cursor` (engine child) | The recording state's frame-cost ring, which the driver reads off the state for a film no `LEGAIA_BATTLE_COST_RING` seeds; under `LEGAIA_LEADIN_TABLE_COST` the film's opening pass is priced again on the census from it. A `--physical` film whose save stands on a frame boundary takes it with the cursor a push back ([below](#a-save-on-a-frame-boundary)). A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
+| `LEGAIA_LEADIN_TABLE_COST=1` (engine child, beside `LEGAIA_BATTLE_POLY_COST=1`) | Engine: price the replay's lead-in on the action-state table, with the command surfaces' frames unpriced, and raise the polygon census and the surfaces' pricing where the film starts (the capture's gate, or the cast begin), so a census-priced film reaches its gate on the round a table-priced one does. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera/frame-cost-census.md#the-census)) |
+| `LEGAIA_FILM_COST_RING=e0,..,e15;cursor` (engine child) | The recording state's frame-cost ring, which the driver reads off the state for a film no `LEGAIA_BATTLE_COST_RING` seeds; under `LEGAIA_LEADIN_TABLE_COST` the film's opening pass is priced again on the census from it. A `--physical` film whose save stands on a frame boundary takes it with the cursor a push back ([below](#a-save-on-a-frame-boundary)). A harness seat ([the film's lead-in](../subsystems/battle-stage-camera/frame-cost-census.md#the-census)) |
 | `LEGAIA_FILM_COIN=coin@vsync,..` (engine child) | The attack camera's track coin `ctx[+0x26D]` through the recording, dealt from the gate on a film no `--strike-deal` carries; the driver sets it whenever the recording has the `coin` column ([the track coin](#the-track-coin-on-a-film)). A harness seat |
 | `LEGAIA_FILM_YAW=<counter>` (engine child) | A `--physical` film's action yaw counter `ctx[+0x6DA]`, read off the state and stood on the camera at the gate (`--no-state-yaw` leaves the replay's own) ([the yaw counter](#the-yaw-counter-on-a-physical-film)). A harness seat |
 | `LEGAIA_DIAG_FILM_APPROACH=<attack>,<guard>` (engine child) | A `--physical` film's block-roll approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]`, read off the state and stood on the battle at the gate (`--no-state-approach` leaves the replay's own) ([the approach terms](#the-approach-terms-on-a-physical-film)). A harness seat |
 | `LEGAIA_DIAG_FILM_TARGET_RING=<four slots>` (engine child) | A `--physical` film's recent-target ring `0x8007BDBC`, read off the state and stood on the battle at the gate: the monster picker redraws a target the ring holds, so state `0x50`'s draws follow it. A harness seat |
 | `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (engine child, from the still) | The state's ring, which the gate seats after its own pass has pushed; the driver adds the push of the frame the state was saved inside, read off the recording (its first frame-counter bump past the state's, `0x8007B798`, and that row's `cost`), since the seat overwrote the engine's gate push and every entry aged out a pass after retail's: Ironhead's step fell `3` to `2` a pass late and its clip cursors ran `8` short to the Super commit (`.884` to `.909`). A harness seat |
-| `LEGAIA_LEADIN_SPAN_LAW=1` (engine child) | Engine: run the replay's lead-in on the default one-vsync overrun and raise the span law where the film starts, the same hold for the law's longer frames: under the law in the lead-in `battle_korb2_warhalf_strike`'s replay won its fight in round 3 and never met its gate, as Gilium, Slippery and Topaz did. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
+| `LEGAIA_LEADIN_SPAN_LAW=1` (engine child) | Engine: run the replay's lead-in on the default one-vsync overrun and raise the span law where the film starts, the same hold for the law's longer frames: under the law in the lead-in `battle_korb2_warhalf_strike`'s replay won its fight in round 3 and never met its gate, as Gilium, Slippery and Topaz did. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera/frame-cost-census.md#the-census)) |
 | `--rand-track` | Engine: seat every module-band pass on the `rand()` word retail's frame before it ended on (`LEGAIA_CAST_RAND_TRACK`, [below](#the-rand-stream)). A harness seat |
 | `--rand-force` | Engine: open every pass of the film on the `rand()` word retail's pass opened on ([the rand ledger](#the-rand-ledger)). A harness seat |
 | `--retail-steps` | Engine: run on the recording's own frame steps (`LEGAIA_CAST_STEP_TRACK`, `RetailStepTrack`), frame by frame under each key. A harness seat: what remains in the film is the law's, with the frame's cost taken out ([below](#the-camera-against-the-step)). Each pass is still priced and the push undone (`BattleState::shadow_cost`), so the engine's `meta.csv` holds both pricings of each pass beside the recording's steps: `pushes`, `p_leaf`, `p_derived`, the derived terms in cycles (`d_units`, `d_parts`, `d_walker`, `d_extra`, `d_irqs`) and `p_pushed` |
@@ -297,7 +297,7 @@ radius and HP. With `cam.csv`'s pose it is what a frame-cost term can read of a 
 action state, whether the roster panels are up, the readout bar's seat (`-1` none), the
 multi readout's rows, and the glyphs of the move name, the acting and target plaques, the
 message bar and the banner (`-1` none): the surfaces the battle template's tick links, which
-the leaves price ([the HUD a frame shows](../subsystems/battle-stage-camera.md#the-hud-a-frame-shows)).
+the leaves price ([the HUD a frame shows](../subsystems/battle-stage-camera/frame-cost-hud.md#the-hud-a-frame-shows)).
 
 `LEGAIA_DIAG_CAST_HIDE=<va>,..` (also through `--engine-env`) leaves the cast
 scene's parts seated from those record addresses out of the draw lists while
@@ -443,7 +443,7 @@ after `28` passes at `4`. Run every pass at `4` the engine's arm took `32` passe
 early and missed where retail's hit (cues `3 / 3` and `5 / 5` to `0`). Held on a step track, `26`,
 `27` or `28` passes at `4` roll retail's hit on both films and `25` or `29` up the miss, so the arm
 table carries the drop at `27` passes (`CAPTURE_ARM_READ_TAILS`, [the arm's
-cost](../subsystems/battle-stage-camera.md#the-frame-step)): both films read cue `1.000`, Lip King's
+cost](../subsystems/battle-stage-camera/frame-step.md)): both films read cue `1.000`, Lip King's
 image `.945` to `.982`.
 
 A monster's AI counter `0x801C8FE4` travels with the state
@@ -581,7 +581,7 @@ side, `engine_tick` on the engine's) is the camera's error frame by frame. Set
 `--retail-steps` beside the plain run and the two together split it: what the seated
 run closes is the frame step's, what it leaves is the framing law's or the seat's. On
 `balden_swordie_v2_pre_vacuum_slicer` the seated run leaves `.3` px of the plain run's
-`4`, and the whole of that gap is the step ([the frame step](../subsystems/battle-stage-camera.md#the-frame-step)).
+`4`, and the whole of that gap is the step ([the frame step](../subsystems/battle-stage-camera/frame-step.md)).
 
 The party Tactical Arts chains in `jou` are the same shape. Retail's frame cost (`cost`,
 the ring's newest entry) climbs over the strike loop from `551` to `699` hblanks and
@@ -801,7 +801,7 @@ headings). `battle_balden_devil_pump_strike` (`.898`, `.842`, `.920`) had its wh
 up to `168` units off. `battle_vell_nighto_49_strike` (`.741`, `.697`, `.688`) is the
 case where the heading was right and the frame step was not: its films read low until
 the frame's draw load drove the step
-([the frame step](../subsystems/battle-stage-camera.md#a-frames-draw-load)).
+([the frame step](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-frames-draw-load)).
 
 <a id="the-frames-after-the-gate-run-on-the-captures-ring"></a>
 
@@ -814,7 +814,7 @@ the child the capture's ring `0x80084098` and cursor (`LEGAIA_BATTLE_COST_RING`,
 `frame_cost_ring`). At the gate release the child stands the engine's `FrameCostRing`
 there and lifts the pin (`World::seed_frame_cost_ring`), so the frames after it take
 the ring's step and then the measured costs
-([the frame step](../subsystems/battle-stage-camera.md#what-the-ring-holds)). It is a
+([the frame step](../subsystems/battle-stage-camera/frame-cost-lead-in.md#what-the-ring-holds)). It is a
 harness seat: the walk up to the gate is unchanged and no play path reads it. Over the 81 strike films step agreement with retail reads `.90` with it, `.80` without, and the mean `within` `.842`
 against `.838`; Cort 181's strike reads `.860` against `.763` (yaw error `5` against `86`). Only a capture in the strike loop `0x1E..=0x20` takes the ring; a cast keeps its
 pin past the gate: its module arms run on their own step tables, and the Death Game films lost `.05` of `image` off the pin while
@@ -1056,7 +1056,7 @@ burst comes in retail's order draw for draw, retail spreading it over more passe
 the light column reaches the floor's red ring on retail's pass. Seeded at the cast's
 begin it parts again (`.847`): the engine's `0x6E` runs one pass fewer and so one
 frame-driver draw short (`7` against `8`), which is the
-[frame span](../subsystems/battle-stage-camera.md#a-frames-span)'s.
+[frame span](../subsystems/battle-stage-camera/frame-step.md#a-frames-span)'s.
 
 Seeded at the cast's begin (`--rand-at 0x28:0`), the stream is also a probe of
 the engine's frame pacing: the battle frame driver draws once a pass
@@ -1064,7 +1064,7 @@ the engine's frame pacing: the battle frame driver draws once a pass
 pass where its frames part from retail's. On the lone-caster
 `party_basic_attack_vs_gobu_gobu` films that is how the summon close-up's
 step drop and the ring's one-pass lag were found
-([the frame step](../subsystems/battle-stage-camera.md#what-the-ring-holds));
+([the frame step](../subsystems/battle-stage-camera/frame-cost-lead-in.md#what-the-ring-holds));
 with both in, the draws hold word for word through `0x34` and part at the
 module's CD-seek hold.
 
@@ -1168,7 +1168,7 @@ retail's bolt for bolt. So are its volleys: the part that calls the stager
 part's `+0xB6` channel gains `40` there and `80` a frame after), the ring's
 step before arm 5's clamped frames, and the engine ran it on the arm's `4`, so
 every volley landed a frame early, on another frame's words. With an arm's step
-opening on its second pass ([the frame step](../subsystems/battle-stage-camera.md#a-pass-runs-on-the-step-the-frames-before-it-left))
+opening on its second pass ([the frame step](../subsystems/battle-stage-camera/frame-cost-lead-in.md#a-pass-runs-on-the-step-the-frames-before-it-left))
 the volleys fall on frames `24`, `32`, `40`, `48`, `56` and `64` of arm 5 on both
 sides, and the per-frame draw counts agree for its first seventy frames.
 
@@ -1438,11 +1438,11 @@ so the two sides' passes compare without a seat. They part at four kinds of plac
   for `99`, Ozma's arm 21 `64` for `78`, Nova's arm 16 `65` for `84`, Meta's arm 15 `80`
   for `102`, Terra's arm 3 `64` for `73`);
 - a frame that overruns its step (`+N` under `slow frames`) is the
-  [frame span](../subsystems/battle-stage-camera.md#a-frames-span)'s and moves no count.
+  [frame span](../subsystems/battle-stage-camera/frame-step.md#a-frames-span)'s and moves no count.
 
 The first three are carried: the hold reads the module's length, the opening arms cost
 the band's own frame, and the arm table holds a row wherever a recording's frames change
-rung ([the arm step table](../subsystems/battle-stage-camera.md#what-the-arm-step-table-is)).
+rung ([the arm step table](../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)).
 A pass count is a draw count, so with them the plain film's stream stays on retail's
 words for as long as the counts hold. Gimard's holds through the whole cast: every state
 and arm of the `0x81` film ends on the recording's seed word, on no seat but the cast
@@ -1511,7 +1511,7 @@ Iota's film shows the arm table's first-row trap: `.860` plain against `.984` on
 `.75`. The plain stream holds retail's words through arm 3 and its state change and arm
 end land a pass late: the arm runs `43` passes for retail's `42`, one more at step `1`
 at its head. The arm's first frame overruns its vsync, so the cost rows can read it on the
-frame before's entry ([the arm step table](../subsystems/battle-stage-camera.md#what-the-arm-step-table-is));
+frame before's entry ([the arm step table](../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is));
 read on its own, the arm opens on step `2` as retail's does. Barra's arm 3 opens on the
 same kind of frame. Over the set, the plain seat:
 
@@ -1584,7 +1584,7 @@ With them, the plain seat over the 29 films:
 
 No cue moves. Mushura's stream holds through the creature's seat, and its arm-12 chase reads the same either way: the chase's residue is not the stream's. Iota's stager caller lives to late in arm 9, as retail's does (`0x93` `.995`, `.986` without), and the
 arm cost rows read a stale first row at any step, not only at step `1`
-([the arm step table](../subsystems/battle-stage-camera.md#what-the-arm-step-table-is)):
+([the arm step table](../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)):
 Gilium's `0x95` reads `.9864` for `.9639`, and the 29 films `.9649` for `.9641`. Open:
 Viguro's first sparks land a frame after retail's (the creature takes its selector on the stager call's frame, as retail's does, but the engine's frame grid around the
 call sits a vsync off the recording's); Orb's arm-9 pool effects fall on the arm's own pass and Juggernaut's row sweeps on the stager call's frame (`0x89` and `0x99` hold
@@ -1637,7 +1637,7 @@ over vsyncs `3789..3790` on `0x9D`), so `0x37` runs one step-`2` pass and walks 
 fresh tween two vsyncs at once, where the port runs that pass at step `1` and walks one.
 The `1.4x` first `0x38` pass is the second pass's re-arm off the walked pose. The
 overrun is the handing pass's cost, which the band's tail keeps on its measured table
-([`push_frame_cost`](../subsystems/battle-stage-camera.md#a-frames-span)); on `0x86` and
+([`push_frame_cost`](../subsystems/battle-stage-camera/frame-step.md#a-frames-span)); on `0x86` and
 `0x9A` the same pass does not overrun.
 
 Read arm by arm on retail's steps against a `--retail-parts` or a `--watch` recording,
@@ -1998,7 +1998,7 @@ most of it:
   `4` in some thirty films. `0x51` is the largest shared loss on the plain seat (`.902`
   over `2760` pairs).
 
-None of the three is a cast's code ([the frame step](../subsystems/battle-stage-camera.md#the-frame-step)).
+None of the three is a cast's code ([the frame step](../subsystems/battle-stage-camera/frame-step.md)).
 What the steps seat still lists is, and two films move on both seats when their defects
 are fixed: Water Crystals `.767` to `.964` plain (`.782` to `.981` on the steps, the sea
 disc's seat) and Final Crisis `.738` to `.791` (`.894` to `.957`, the caster's rate),
@@ -2170,7 +2170,7 @@ by its step, not by its length. The pairing
 measures retail's offset into a segment on that clock, and the engine's on its
 own ticks less the ones its frames overran. The engine overruns a frame the XA stream
 loads by one vsync, or every frame by retail's `VSync` law under the opt-in
-([a frame's span](../subsystems/battle-stage-camera.md#a-frames-span)), and the recorder marks each
+([a frame's span](../subsystems/battle-stage-camera/frame-step.md#a-frames-span)), and the recorder marks each
 such tick in `meta.csv`'s `over` column (`Side::live_clock`). Counted as game
 time, those ticks left a voiced cast's magic band a pass behind retail's for
 every four it ran: Gaza's Astral Wave read its `0x2B` burst some `45` ticks
@@ -2597,7 +2597,7 @@ scripts/ci/cast-sequence.py --physical --state battle_jou_nova_v3_strike --strik
 A strike film scored without the deal is also a statement about every round the engine played up to
 the gate: a change to battle timing moves how many passes those rounds take, each pass draws, and the
 strike is dealt another hand. Moving the cast tick behind the node ticks
-([the order inside the pass](../subsystems/battle-stage-camera.md#the-frame-step)) took six caster fights'
+([the order inside the pass](../subsystems/battle-stage-camera/frame-step.md)) took six caster fights'
 strike films down on the engine's own stream (`battle_jou_orb_v3_strike` `.896` to `.830`, cues `1.000`
 to `.333`: its swings blocked where retail's landed). Dealt, the same six read alike on either order,
 within `.008`, and every cue pairs on both. Compare an engine change across strike films with
@@ -2680,7 +2680,7 @@ defender's `+0x1F7` window, which the anim tick derives from the flinch's cursor
 `(step * speed * rate) >> 1` a pass ([the juggle window](../subsystems/battle-formulas.md#the-juggle-window---what-makes-a-monster-juggleable)).
 `battle_jou_party_vahn_tri_somersault_super_open` leaves the Super Art's slow motion on a step-`4` pass,
 whose cost the slow motion's two ghosts carry over `0x2D0`
-([a party member's ghosts](../subsystems/battle-stage-camera.md#a-party-members-ghosts)). Costed at a
+([a party member's ghosts](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-party-members-ghosts)). Costed at a
 flat `36` a ghost the engine ran that pass at `3`, so Theeder's flinch read cursor `252` (frame `15`,
 window still up) on the seventh hit where retail's reads `256`: juggle `3` for `1`, and the last four
 hits rolled `425` / `401` / `444` / `435` for retail's `409` / `376` / `419` / `409`. With the ghosts
@@ -2880,7 +2880,7 @@ adds its reaction-channel entry). What the recordings on
   game time where the engine's run their step, so the engine's drive is still busy when the clip
   commits. Unseeded, the same film deals other damage, Noa lives, and the clip's `0x10` reads
   missing. The frame cost's, not a cue rule: with the frames priced from what they link
-  ([a frame's work](../subsystems/battle-stage-camera.md#a-frames-work-is-what-it-links)) the
+  ([a frame's work](../subsystems/battle-stage-camera/frame-step.md#a-frames-work-is-what-it-links)) the
   capture arms run retail's long frames, the word clears in time and the clip plays.
 - **A projectile state on a light step.** Tail Flare's `0x15` / `0x17` and `0x62` / `0x5C`
   pairs land on one retail frame and three ticks apart in the engine
@@ -3026,7 +3026,7 @@ is what the cue channel's recording digest is for.
 ### A plain film's low arm can be the recording's
 
 A plain Seru film runs its arms on the arm cost rows
-([the arm step table](../subsystems/battle-stage-camera.md#what-the-arm-step-table-is)), which
+([the arm step table](../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)), which
 are read off one recording, and two recordings of one cast do not hold the same rows. Read
 with `cast-arm-cost-rows.py`, two recordings of the Gobu Gobu set made minutes apart part on
 every arm whose frames sit on a rung's edge:
@@ -3338,7 +3338,7 @@ Three things the table and the recordings behind it say about the frame-cost mod
   whose line starts late in the action. The port counts the line a second time on
   retail's frames and loads the Done band only with what that count has left, which
   is the table's `.783`
-  ([the frame step](../subsystems/battle-stage-camera.md#a-voice-line-loads-no-done-band-frame)).
+  ([the frame step](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-voice-line-loads-no-done-band-frame)).
 - **A frame's cost follows the polygons it links, shot by shot.** Against the
   polygons the engine's window links on the paired tick (`LEGAIA_DIAG_GPU_COST`),
   retail's unloaded frames on the arts and strike films read `35 + .181` a polygon
@@ -3364,7 +3364,7 @@ Three things the table and the recordings behind it say about the frame-cost mod
   shot to shot in the window's count). What holds is counting the primitives
   themselves from world state through the dispatcher's rules, which
   `legaia_engine_scene_host::battle_link_census` does on every host
-  ([the census](../subsystems/battle-stage-camera.md#the-census)); with
+  ([the census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census)); with
   `LEGAIA_DIAG_GPU_COST=<path>` the window logs it by class beside its own count.
 
 **How much of the image gap is the step.** Filming the enemy set with
@@ -3395,7 +3395,7 @@ frame cost and is scored, and those are the frames on the `0x2D1` rung. The same
 not their toggles are up (`p_hud`, the HUD's packets; `p_builds`, the effect nodes' ring
 builds in hblanks; `p_trail`, a weapon trail's sweep over its fitted unit), so one set of
 `--retail-steps` films prices every combination of them. The
-[grounded table](../subsystems/battle-stage-camera.md#the-grounded-table)'s price of the
+[grounded table](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-grounded-table)'s price of the
 census rides beside them whichever pricing the push takes: `p_grounded` in hblanks,
 `g_terms` its fifteen terms in cycles (`grounded_cost::GroundedTerms::columns`) and
 `g_world` the world's counts behind them (the seated actors, party seats, live parts, HUD
@@ -3413,7 +3413,7 @@ scripts/ci/film-step-model.py captures/films/enemy --plain      # a plain run, f
 
 Three pairing facts the tool holds to. A push row (where `pushes` changes) is the push of the
 pass that opened on the push row before it: the scene host closes a pass at the head of the next
-tick ([the census](../subsystems/battle-stage-camera.md#the-census)). The step on the push row
+tick ([the census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census)). The step on the push row
 (`cam.csv`) is already the next pass's, the one the push decided, so a pass's own step is the one
 on the row it opened on. And a pass pairs with the retail frame that ran its step and left its
 state (a frame's last row): engine pass `arm + i` runs the track's frame `i`, `arm` the offset
@@ -3429,7 +3429,7 @@ the pairing allows.
 
 Scored with the raw entries over `0x2BC` in, the strike and arts sets (`87` films, `6135` passes)
 read retail's step on `.988` of passes on the census line, `.989` on the derived pricing and
-`.992` on the [grounded table](../subsystems/battle-stage-camera.md#the-grounded-table)
+`.992` on the [grounded table](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-grounded-table)
 (`p_grounded`): the line misses `40` strike and `27` arts passes, the grounded table `29` and
 `13`, most of its misses frames retail ran over `0x2D0` that it prices a few hblanks under.
 Scored with those entries left out, as the tool once did, the sets below read
@@ -3440,7 +3440,7 @@ edge on `60` and within `20` on `75`; of the derived pricing's `88`, on `41` and
 PCSX-Redux recordings of the same arts films agree on `.9993` of steps and their frame costs on
 `1.3` hblanks rms, so a frame within a few hblanks of an edge is the cost model's to read, but
 only to the interpreter's precision (`4.6` hblanks rms with the interrupts,
-[the derived pricing](../subsystems/battle-stage-camera.md#the-derived-pricing)). What the rest
+[the derived pricing](../subsystems/battle-stage-camera/frame-cost-census.md#the-derived-pricing)). What the rest
 miss by is larger. Zenoir's Fire Claw prices its first nineteen `0x2B` frames `15` to `22` over
 retail's `495..510`, a level offset through the opening shot, and the step-`2` frames among them
 read `3`; Caruban's Fire Breath carries the same offset over its `0x28..0x2B` opening (`+13` to
