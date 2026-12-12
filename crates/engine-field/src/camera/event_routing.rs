@@ -105,7 +105,13 @@ impl Camera {
                         }
                     }
                     let target = RetailCamGlobals::commit_staged(staged);
-                    let after_walk = world.take_glide_arm_after_walk();
+                    // The flag is the slice's last glide arm's: a snap
+                    // staged ahead of it in the same slice (`uru` `P2[34]`'s
+                    // `45 07 .. 00 00` then `45 07 .. 30 02` at `+0x1A1`)
+                    // must leave it to the glide, or the fresh mover steps
+                    // on its arming frame and reads a step ahead of retail's
+                    // for the whole glide.
+                    let after_walk = apply_trigger != 0 && world.take_glide_arm_after_walk();
                     if apply_trigger == 0 {
                         self.globals = target;
                         self.mover = None;
@@ -150,7 +156,7 @@ impl Camera {
                     apply_trigger,
                     mode,
                 } => {
-                    let after_walk = world.take_glide_arm_after_walk();
+                    let after_walk = apply_trigger > 0 && world.take_glide_arm_after_walk();
                     let fresh = self.mover.is_none();
                     self.apply_follow_shot(world, apply_trigger, mode);
                     self.mover_first_step_waits = after_walk && fresh && self.mover.is_some();
