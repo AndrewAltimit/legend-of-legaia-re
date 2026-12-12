@@ -33,7 +33,14 @@
 --                         player tick `0x801D1344`, its settle `0x801D1BA0`
 --                         and its follow ease `0x801D1834`, in order, into
 --                         walk_film_writes.csv (`vsync` is the last row logged
---                         before the store; `value` the stored register).
+--                         before the store; `value` the stored register;
+--                         `cycle` the CPU cycle).
+--      LEGAIA_EXECS       comma list of hex addresses: in the LEGAIA_WRITES
+--                         window, also log every entry of each, with its
+--                         `a0` / `a1` / `a2` (`value` is `a0`; the row ends
+--                         on `a1;a2`).
+--      LEGAIA_STORES      comma list of `ADDR:WIDTH` (hex address, 1/2/4):
+--                         in the same window, log every store to each.
 --
 -- Outputs: walk_film.csv (one row a vsync), walk_film_actors.csv (one row per
 -- placement per vsync; its last four columns are the draw walk's inputs: the
@@ -143,18 +150,22 @@ WRITES_FROM, WRITES_TO = tonumber(WRITES_FROM), tonumber(WRITES_TO)
 local writes_fh, writes_el = nil, 0
 local function arm_writes(pl)
     writes_fh = assert(io.open(probe.out_path("walk_film_writes.csv"), "w"))
-    writes_fh:write("vsync,label,addr,pc,ra,value\n")
+    writes_fh:write("vsync,label,addr,pc,ra,value,args,cycle\n")
     local function log(label, addr, store)
         return function()
             local r = PCSX.getRegisters()
             local pc = bit.band(tonumber(r.pc), 0xFFFFFFFF)
-            local value = 0
-            if store then
+            local value, args = 0, ""
+            if store == "args" then
+                local g = function(i) return bit.band(tonumber(r.GPR.r[i]), 0xFFFFFFFF) end
+                value = g(4)
+                args = string.format("%d;%d", g(5), g(6))
+            elseif store then
                 local ins = probe.read_u32(pc) or 0
                 value = bit.band(tonumber(r.GPR.r[bit.band(bit.rshift(ins, 16), 31)]), 0xFFFFFFFF)
             end
-            writes_fh:write(string.format("%d,%s,0x%08X,0x%08X,0x%08X,%d\n", writes_el, label, addr, pc,
-                bit.band(tonumber(r.GPR.n.ra), 0xFFFFFFFF), value))
+            writes_fh:write(string.format("%d,%s,0x%08X,0x%08X,0x%08X,%d,%s,%.0f\n", writes_el, label, addr, pc,
+                bit.band(tonumber(r.GPR.n.ra), 0xFFFFFFFF), value, args, tonumber(PCSX.getCPUCycles())))
         end
     end
     for _, w in ipairs({ { pl + 0x14, 2, "x" }, { pl + 0x16, 2, "y" }, { pl + 0x18, 2, "z" },
@@ -164,6 +175,18 @@ local function arm_writes(pl)
     end
     for _, e in ipairs({ { 0x801D1344, "player_tick" }, { 0x801D1BA0, "settle" }, { 0x801D1834, "follow_ease" } }) do
         probe.arm_breakpoint(e[1], "Exec", 4, "writes_" .. e[2], log(e[2], e[1], false))
+    end
+    for a, w in string.gmatch(probe.getenv("LEGAIA_STORES", ""), "(%x+):(%d)") do
+        local addr = tonumber(a, 16)
+        local label = string.format("store_%08X", addr)
+        probe.arm_breakpoint(addr, "Write", tonumber(w), "writes_" .. label, log(label, addr, true))
+    end
+    for a in string.gmatch(probe.getenv("LEGAIA_EXECS", ""), "[^,]+") do
+        local addr = tonumber(a, 16)
+        if addr then
+            local label = string.format("exec_%08X", addr)
+            probe.arm_breakpoint(addr, "Exec", 4, "writes_" .. label, log(label, addr, "args"))
+        end
     end
 end
 
