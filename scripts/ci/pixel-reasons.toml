@@ -84,17 +84,49 @@ how = "A computed region: the pixels the state's own ordering table (ot-soft, re
 evidence = "ot-soft draws those packets' pixels as retail shows them at 31629 of 31793 (select) and 31706 of 31865 (right); the engine differs from retail at 5919 and 5909 of them, 58% and 55% of each still's differing pixels, the rest on the three fighters' poses. Floor pixels outside the fan match ot-soft at 98.5%; the fan's differences carry no 4 x 4 dither phase (per-phase mean -0.04 .. -0.09) and grow from the apex to mid radius, so the dither bit is not the cause."
 
 [[cause]]
-id = "shadow-break-yaw-one-unit-round"
-kind = "test-setup"
-method = "correct"
-what = "battle_deroa_jette_shadow_break_mid_cast (step 3, display lag two passes) seats the camera on the pose the walker tasks chain two passes back: pitch 17, yaw 16, TR (0, 1206, 4593), focus (665, 714). The frame on screen stands one yaw unit round from it, and the backdrop and Jette's body sit a fraction of a pixel off with the turn."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=17,15,0,1206,4593,665,0,714,0,0,3889,0,1280,4761,665,-0,969,0': the seated pose with yaw 15."
-evidence = "The pool's tasks chain the yaw exactly at step 3 (scratchpad step bytes 3 / 3): the live task (end 3889, increment -14, arc 124) left the RAM's 4013 and set out from 4055, where the halted task (end 3885, -19, arc 170) left it; that one set out from 16, where the task before it (end 3881, -26, arc 231) left it, the endpoints moving 4 a pass with the counter's drift. TR y and TR z chain to the seat on the builder's 0xC (ceil(105 / 12) = 9, ceil(245 / 12) = 21). A sweep of the seated yaw reads exact .5743 / .6665 / .7717 / .8541 / .7261 / .5252 / .4443 at 12 / 13 / 14 / 15 / 16 / 18 / 20; pitch 15 / 19 read .5384 / .5366, TR z 4580 / 4605 (yaw 14) .7334 / .7703, focus z 705 / 723 .6948 / .6990. No step-3 walk reaches 4055 from 15 (it would take an increment of 56 / 3), so the frame is not a pass of the chain; what turns it the unit is open. The frame's order does not split a pass: the actor lists tick (the walker among them) before the view build at 0x80016670 and draw after it, every component stepped by 0x1F800393. The state is in Shadow Break's arm 0 (ctx[+0x279] = 0), which stores no drift; arm 1's TR z store (0x801F6B84, +0x20 a pass) is the only module writer a write watch sees, from the next arm on."
-
-[[cause]]
 id = "fog-sheets-newest-offset-word"
 kind = "test-setup"
 method = "correct"
 what = "A field state's fog sheets are seated rewound to the displayed pass (retail_fog_displayed), but stood against the camera's eased vertical offset _DAT_8007BCAC as the RAM holds it on its newest pass (LEGAIA_SEAT_FOG_OFFSET). The displayed frame's sheets stood on an older value of the ease, which the RAM no longer holds, so every sheet sits a few units high and its blend edges land on other pixels."
-how = "concnow_field_door_hop (RAM word 163, rising toward its gap 226 = target 6 less footing -220): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG_OFFSET=157', the best of a sweep over 130..171."
+how = "concnow_field_door_hop (RAM word 163, rising toward its gap 226 = target 6 less footing -220), with its fog tint seated (LEGAIA_SEAT_FOG_TINT, 106): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG_OFFSET=157', the best of a sweep over 130..171; .7834 seated, .9425 corrected."
 evidence = "92% of the still's differing pixels (14583 of 15817) lie where the engine's frame changes when the sheets are dropped (LEGAIA_SEAT_FOG=x), and nearly all differ by one or two 5-bit steps in grey. The sweep reads 163 .7793 (seated), 160 .8170, 158 .8366, 157 .8791, 156 .8676, 155 .8608, 154 .8452, 150 .7955, 145 .7629, 140 .7390: one basin below the RAM's word, on the side the ease rises from. The ease steps by the gap over 16 while the player moves and by one once he stands (FUN_801DA390), so the passes between the displayed table and the save leave the older word unknown; the RAM's player stands settled on the save's pass (+0x16 == +0x1E, +0x18 == +0x20)."
+
+[[cause]]
+id = "killer-wolf-tr-z-landed-before-live"
+kind = "unrecoverable"
+method = "correct"
+what = "battle_doman_killer_wolf_terror_scream_mid_cast (step 3, display lag two passes) stands its camera TR z on 4838, where the walker task before the live one landed it; the live task then walked it -7 a vsync to the RAM's 4817. The frame on screen stands on 4837, one unit short of that landing, and the backdrop and the Killer Wolf sit a fraction of a pixel off with it."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=12,1227,0,1206,4837,-755,0,-305,0,0,1227,0,1280,4761,-1023,-0,-495,0': the seated pose with TR z 4837."
+evidence = "The pool chains 0x80081934 (TR z +9 toward 4915) -> 0x80081A0C (+1 toward 4838, landed) -> the live 0x80082AEC (-7 toward 4761), yaw 1227 -> 1224 -> 1227 on the builder's 0xC. 0x80081A0C's landing pass set out from 4835..4837 (each walks +3 onto 4838), and no older task stands in the pool to pin which; the sweep reads exact .9902 / .9991 / .9930 / .9867 / .9748 at 4836 / 4837 / 4838 / 4839 / 4840. The mid-range rule takes only a word the live task landed (walker_tasks::stand_open_words_mid_range), so it leaves this one on the walk back's 4838."
+
+[[cause]]
+id = "spirit-band-backdrop-weight-on-ceiling"
+kind = "unrecoverable"
+method = "correct"
+what = "battle_taiku_topaz_hyper_heal_mid_cast (a monster's Hyper Heal in the Spirit / Item band, state 0x3E) holds the backdrop weight on its indoor ceiling 0x800 and the ambient base on its floor 0x20, so the image child seats the weight as read; the displayed frame drew it still climbing, 27 vsyncs into the ramp, and the cave wall and the mist sit one 5-bit step darker than retail's across the frame."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=1728': the weight 64 a vsync for 27 vsyncs."
+evidence = "FUN_80050120 raises the weight 64 a vsync from the pass the latch ctx[+0x243] rose (0x80050600..0x80050714) and stops on the ceiling; the band's 0x3D hold waits out the caster's idle, so how long ago the latch rose is not in RAM once both the weight and the base sit on their stops (close-up accumulator 80, ten vsyncs into 0x3E). A sweep of the seated weight reads exact .6779 / .7220 / .8641 / .9409 / .9980 / .9301 / .8418 / .7657 at 0 / 1024 / 1600 / 1664 / 1728 / 1792 / 1920 / 2048: one peak at 27 vsyncs."
+
+[[cause]]
+id = "summon-backdrop-weight-reached-ceiling-inside-lag"
+kind = "test-setup"
+method = "correct"
+what = "gizam_summon_mid_cast (Gizam's close-up, summon state 0x34) holds the backdrop pair's weight on its ceiling 0x800; the displayed frame drew it 29 vsyncs into the ramp (1856), the RAM's pass being the one that climbed onto the ceiling, while the replayed cast drew it a vsync further on (1920), so the backdrop under the close-up sits a 5-bit step darker than retail's at a sixth of its pixels."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=1856': the weight 64 a vsync for 29 vsyncs."
+evidence = "FUN_80050120 raises the weight 64 a vsync from the pass the latch ctx[+0x243] rose and stops on the ceiling (0x80050600..0x80050714); a weight on its stop does not date the rise, and the replay sets out from the seed rather than from retail's pass history. Every differing pixel is the engine's darker (3626 of 3630), red 1..7 drawn one below retail's at about one pixel in seven, with no 4 x 4 phase (not dither). A sweep of the seated weight reads exact .9282 / .9494 / .9999 / .9738 / .8541 at 1984 / 1920 / 1856 / 1792 / 1536: one peak at 29 vsyncs; 1920 draws the unseated frame to the pixel."
+
+[[cause]]
+id = "opening-displayed-record-one-pass-back"
+kind = "test-setup"
+method = "correct"
+what = "s5_tetsu_battle (the sparring fight's opening, entry counter 0xAD) shows the frame built one pass before the RAM's, not two: Tetsu's idle on screen stands at cursor 304 (the history ring's slot 1), where the seat walks the ring two slots back to 288, so every face of the body sits a pose off retail's."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_BATTLE_CLIPS=0:0:104,1:0:304'."
+evidence = "The state's record 1 drawn by ot-soft reproduces retail's frame to the pixel; Tetsu's history ring +0x17A reads 320 / 304 / 288 with the node cursor on 320. Packets whose corners the engine places exactly render exact (7 of 302 pixels differ once the tint matches), so what is left is the pose. A sweep of the seated cursor reads exact .9948 / .9970 / .9978 / .9999 / .9992 at 272 / 280 / 288 / 304 / 296. gaza2_card_battle_init, also an opening, prefers the two-slot walk (.9933 against .9873 at slot 1), so the one-pass lag is not a rule of the opening."
+
+[[cause]]
+id = "bystander-dim-commit-inside-lag"
+kind = "unrecoverable"
+method = "correct"
+what = "battle_bubu2_spoon_heal_mid_cast and battle_jou_spoon_v3_hyper_heal_mid_cast hold their bystanders in the dim arm (+0x21C = 1) with lanes that walk back to the neutral 0x200 inside the display lag, so the heal's commit, which raised the dim, fell inside the lag and the image child seats no dim lanes (ram_read::displayed_dim_lanes). The displayed frame drew the dim on its first pass on one (Spoon's Heal: the lanes on neutral under weight 0x1000) and a pass in on the other, and the bystanders and the ghosted members draw at another colour than retail's."
+how = "battle_bubu2_spoon_heal_mid_cast: LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_DIM_LANES=0:4096:537395712,4:4096:537395712' (lanes 0x200). battle_jou_spoon_v3_hyper_heal_mid_cast: LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_DIM_LANES=0:4096:503808480,1:4096:503808480,2:4096:503808480,5:4096:503808480' (lanes 0x1E0)."
+evidence = "FUN_80050120's arm 1 eases the lanes 32 units a vsync toward 0x80 under weight 0x1000; Spoon's Heal holds 0x180 four vsyncs after its displayed frame and Spoon Lv3's Hyper Heal 0x140 six after, each exactly the walk from neutral, where Orb's Heal (0xC0, seven vsyncs back 0x1A0) is seated and reads .8850 -> .9917. Seated on neutral Spoon's Heal reads .9991 (.9671 unseated) and Spoon Lv3's .8634 (.9291 unseated); Spoon Lv3's reads .9494 on any of 0x1A0 / 0x1C0 / 0x1E0, so its displayed frame stood off neutral by a pass the lag does not date."

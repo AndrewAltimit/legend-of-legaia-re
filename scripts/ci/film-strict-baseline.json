@@ -108,11 +108,11 @@
   "worst": 0.046
  },
  "chitei2_cort_pre_mystic_circle__AD": {
-  "exact": 0.9769,
+  "exact": 0.9789,
   "identical": 24,
   "pairs": 2388,
   "rand": "forced",
-  "step": 0.9872,
+  "step": 0.9881,
   "steps": "retail",
   "worst": 1.129
  },
@@ -486,13 +486,13 @@
   "worst": 0.04
  },
  "jou_nightmare_forced_fatal_decision": {
-  "exact": 0.9985,
+  "exact": 0.9996,
   "identical": 62,
   "pairs": 1167,
   "rand": "forced",
-  "step": 0.999,
+  "step": 0.9998,
   "steps": "retail",
-  "worst": 0.482
+  "worst": 0.032
  },
  "jou_nighto_v3_eye_beam": {
   "exact": 0.9856,
@@ -900,13 +900,13 @@
   "worst": 0.0
  },
  "nilboa_koru_pre_thunder_needle__A3": {
-  "exact": 0.976,
+  "exact": 0.9837,
   "identical": 0,
   "pairs": 357,
   "rand": "forced",
-  "step": 0.9867,
+  "step": 0.9926,
   "steps": "retail",
-  "worst": 0.113
+  "worst": 0.112
  },
  "nilboa_koru_pre_ultra_charge__A5": {
   "exact": 0.9955,
@@ -1233,13 +1233,13 @@
   "worst": 0.0
  },
  "rugi_rogue_pre_rogue_thunder__B1": {
-  "exact": 0.974,
-  "identical": 15,
+  "exact": 0.9911,
+  "identical": 25,
   "pairs": 827,
   "rand": "forced",
-  "step": 0.9911,
+  "step": 0.9937,
   "steps": "retail",
-  "worst": 0.44
+  "worst": 0.35
  },
  "rugi_rogue_pre_rogue_wind__B0": {
   "exact": 0.9974,
@@ -1260,11 +1260,11 @@
   "worst": 0.077
  },
  "s81": {
-  "exact": 0.9915,
-  "identical": 33,
+  "exact": 0.992,
+  "identical": 35,
   "pairs": 467,
   "rand": "forced",
-  "step": 0.9959,
+  "step": 0.9963,
   "steps": "retail",
   "worst": 0.281
  },
@@ -1287,13 +1287,13 @@
   "worst": 0.0
  },
  "s84": {
-  "exact": 0.972,
+  "exact": 0.9846,
   "identical": 6,
   "pairs": 773,
   "rand": "forced",
-  "step": 0.9883,
+  "step": 0.9929,
   "steps": "retail",
-  "worst": 1.33
+  "worst": 0.176
  },
  "s85": {
   "exact": 0.996,
@@ -1305,11 +1305,11 @@
   "worst": 0.091
  },
  "s86": {
-  "exact": 0.984,
+  "exact": 0.9845,
   "identical": 0,
   "pairs": 662,
   "rand": "forced",
-  "step": 0.9926,
+  "step": 0.9928,
   "steps": "retail",
   "worst": 1.017
  },
@@ -1350,31 +1350,31 @@
   "worst": 0.733
  },
  "s8B": {
-  "exact": 0.991,
+  "exact": 0.9957,
   "identical": 13,
   "pairs": 1082,
   "rand": "forced",
-  "step": 0.9949,
+  "step": 0.9978,
   "steps": "retail",
   "worst": 0.307
  },
  "s8C": {
-  "exact": 0.9948,
+  "exact": 0.9964,
   "identical": 91,
   "pairs": 824,
   "rand": "forced",
-  "step": 0.9971,
+  "step": 0.9987,
   "steps": "retail",
-  "worst": 0.163
+  "worst": 0.15
  },
  "s8D": {
-  "exact": 0.9846,
+  "exact": 0.996,
   "identical": 0,
   "pairs": 752,
   "rand": "forced",
-  "step": 0.9906,
+  "step": 0.9975,
   "steps": "retail",
-  "worst": 0.391
+  "worst": 0.094
  },
  "s8E": {
   "exact": 0.9824,
@@ -1395,20 +1395,20 @@
   "worst": 0.124
  },
  "s90": {
-  "exact": 0.9636,
+  "exact": 0.9676,
   "identical": 22,
   "pairs": 1119,
   "rand": "forced",
-  "step": 0.9893,
+  "step": 0.9915,
   "steps": "retail",
-  "worst": 1.075
+  "worst": 0.505
  },
  "s91": {
-  "exact": 0.9949,
+  "exact": 0.9956,
   "identical": 0,
   "pairs": 629,
   "rand": "forced",
-  "step": 0.997,
+  "step": 0.9976,
   "steps": "retail",
   "worst": 0.065
  },
@@ -1449,13 +1449,13 @@
   "worst": 0.623
  },
  "s99": {
-  "exact": 0.9876,
+  "exact": 0.9909,
   "identical": 0,
   "pairs": 1332,
   "rand": "forced",
-  "step": 0.9951,
+  "step": 0.9966,
   "steps": "retail",
-  "worst": 0.375
+  "worst": 0.11
  },
  "s9A": {
   "exact": 0.9733,
@@ -1485,7 +1485,7 @@
   "worst": 0.58
  },
  "s9D": {
-  "exact": 0.9961,
+  "exact": 0.9967,
   "identical": 9,
   "pairs": 1404,
   "rand": "forced",
@@ -1494,13 +1494,13 @@
   "worst": 0.286
  },
  "s9E": {
-  "exact": 0.984,
-  "identical": 0,
+  "exact": 0.9977,
+  "identical": 12,
   "pairs": 1383,
   "rand": "forced",
-  "step": 0.9924,
+  "step": 0.9983,
   "steps": "retail",
-  "worst": 0.992
+  "worst": 0.235
  },
  "s9F": {
   "exact": 0.9978,
@@ -1512,13 +1512,13 @@
   "worst": 0.351
  },
  "sA0": {
-  "exact": 0.9735,
+  "exact": 0.9967,
   "identical": 47,
   "pairs": 1414,
   "rand": "forced",
-  "step": 0.98,
+  "step": 0.998,
   "steps": "retail",
-  "worst": 2.167
+  "worst": 0.173
  },
  "stone_gizam_v2_water_column": {
   "exact": 0.9984,
@@ -1602,13 +1602,13 @@
   "worst": 0.044
  },
  "teien_berserker_pre_stone_circle__B9": {
-  "exact": 0.9685,
+  "exact": 0.9744,
   "identical": 6,
   "pairs": 690,
   "rand": "forced",
-  "step": 0.9801,
+  "step": 0.9845,
   "steps": "retail",
-  "worst": 2.07
+  "worst": 0.681
  },
  "tower_guardian_v_windhash": {
   "exact": 0.9949,

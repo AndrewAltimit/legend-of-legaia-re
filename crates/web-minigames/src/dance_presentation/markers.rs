@@ -149,17 +149,18 @@ fn bake_dance_props(venue: &DanceVenue, origin: (f32, f32, f32), out: &mut Dance
                 hold_at_end: false,
             };
             let o = venue.prop_offsets_at(draw, key)?;
-            Some(legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_posed(rtmd, &o))
+            Some(legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_posed_lit(rtmd, &o))
         };
-        let Some((rest, flat)) = posed(0) else {
+        let Some((rest, mut flat, lit)) = posed(0) else {
             continue;
         };
+        super::venue_shade_flat(&mut flat, &lit, vd);
         if rest.positions.is_empty() {
             continue;
         }
         let frames: Vec<Vec<f32>> = (0..clip.frame_count.max(1))
             .map(|f| match posed(f) {
-                Some((m, _)) if m.positions.len() == rest.positions.len() => place(&m, vd),
+                Some((m, _, _)) if m.positions.len() == rest.positions.len() => place(&m, vd),
                 _ => place(&rest, vd),
             })
             .collect();
@@ -239,7 +240,8 @@ fn bake_dance_marker_tiles(
         floor,
         ..Default::default()
     };
-    let mut built: HashMap<usize, (VramMesh, Vec<u8>)> = HashMap::new();
+    type Built = (VramMesh, Vec<u8>, Vec<Option<legaia_tmd::mesh::LitVertex>>);
+    let mut built: HashMap<usize, Built> = HashMap::new();
     let tiles: Vec<_> = out.floor.tiles().to_vec();
     for (ti, tile) in tiles.iter().enumerate() {
         // Every distinct mesh the tile's class row can stage, in row order.
@@ -262,9 +264,28 @@ fn bake_dance_marker_tiles(
                 continue;
             };
             let entry = built.entry(res_tmd).or_insert_with(|| {
-                legaia_engine_scene::scene_assembly::build_hybrid_env_mesh(rtmd, &res.vram)
+                legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_lit(rtmd, &res.vram)
             });
-            let (vm, flat) = (&entry.0, &entry.1);
+            let vm = &entry.0;
+            // A marker tile is a placed actor: its light-source rows fold
+            // the light by the tile's own rotation, as the native window's
+            // marker bake does (`dance_venue::venue_light_matrix`).
+            let mut flat = entry.1.clone();
+            {
+                use legaia_engine_field::field_lit_mesh as flm;
+                let light = legaia_render_kernels::field_light::FieldLight::MODE_INIT;
+                let folded = flm::placed_light_matrix(
+                    &light,
+                    &flm::draw_rotation(tile.rot[0], tile.rot[1], tile.rot[2]),
+                );
+                let mut colors: Vec<[u8; 3]> = flat
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|c| [c[0], c[1], c[2]])
+                    .collect();
+                flm::shade_lit_rows_rgba_folded(&mut colors, &mut flat, &entry.2, &light, &folded);
+            }
             if vm.positions.is_empty() {
                 continue;
             }
@@ -294,7 +315,7 @@ fn bake_dance_marker_tiles(
                 out.flat
                     .extend(std::iter::repeat_n(neutral, vm.positions.len()).flatten());
             } else {
-                out.flat.extend_from_slice(flat);
+                out.flat.extend_from_slice(&flat);
             }
             let base = start as u32;
             out.indices.extend(vm.indices.iter().map(|i| i + base));

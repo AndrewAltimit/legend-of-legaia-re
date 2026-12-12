@@ -49,6 +49,16 @@ impl SceneHost {
             .world
             .install_gated_p2_record(&man_file, &man_bytes, trigger.record as usize)
         {
+            // The spawn is retail's tile compare in the player's node
+            // (`FUN_801D1344` -> `FUN_801D1EC4`) on the first post-arrival
+            // frame, the same spawn the per-frame dispatch makes, so the record
+            // takes its first slice behind that frame's system pass as a
+            // dispatched walk-on does
+            // ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::tile_dispatch_spawn`]).
+            // REF: FUN_801D1EC4, FUN_8003BDE0
+            if let Some(tl) = self.world.cutscene.timeline.as_mut() {
+                tl.tile_dispatch_spawn = true;
+            }
             log::info!(
                 "opening: walk-on trigger at ({tile_x:#x},{tile_z:#x}) spawned P2[{}]",
                 trigger.record,

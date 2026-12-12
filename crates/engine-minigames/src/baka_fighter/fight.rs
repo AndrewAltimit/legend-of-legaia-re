@@ -221,9 +221,18 @@ pub struct BakaFight {
     /// store and the round SM decays, which the cabinet hands to the rumble
     /// words every frame (`0x801CF3E8..0x801CF3F4`).
     pub(super) rumble: [i32; 2],
+    /// The round SM retired itself on a teardown phase
+    /// ([`super::RoundSmHead::Retire`]); the next match spawns a new one.
+    pub(super) round_sm_retired: bool,
     /// `DAT_801DBEC0`: what the damage kernel's push has left for the
     /// camera focus to follow (`0x801D1FEC..0x801D2070`).
     pub(super) push_ease: i32,
+    /// The facing words, block `+0x28` per seat (`DAT_801DBFE4` /
+    /// `DAT_801DC08C`): the round setup clears the player's and sets the
+    /// opponent's (`0x801CFFF8` / `0x801CFFFC`), and the round SM's body
+    /// re-derives both from the actors' X every duel frame
+    /// ([`super::facing_flags`]).
+    pub(super) facing: [bool; 2],
     /// Both actors' X off the round setup's stand: the kernel's `+/-0x20`.
     pub(super) push_x: i32,
     /// Actor `+0x6A` before its `>> 3`: `speed * divisor`.
@@ -340,7 +349,9 @@ impl BakaFight {
             pause_gate: true,
             pad_attack: [None; 2],
             rumble: [0; 2],
+            round_sm_retired: false,
             push_ease: 0,
+            facing: super::ROUND_SETUP_FACING,
             push_x: 0,
             clip_rate: [0; 2],
             clips_stepped: false,
@@ -548,9 +559,24 @@ impl BakaFight {
     /// A seat's yaw: the combat tick writes `+0x26 = 0x400` while the block's
     /// facing word `+0x28` is clear and `-0x400` while it is set
     /// (`0x801D4070..0x801D4084`); the round setup clears it for the player
-    /// and sets it for the opponent (`0x801CFFF8` / `0x801CFFFC`).
+    /// and sets it for the opponent (`0x801CFFF8` / `0x801CFFFC`), and the
+    /// round SM re-derives it from the actors' X ([`super::facing_flags`]).
     pub fn fighter_yaw(&self, slot: usize) -> i32 {
-        if slot & 1 == 0 { 0x400 } else { -0x400 }
+        if self.facing[slot & 1] { -0x400 } else { 0x400 }
+    }
+
+    /// A seat's facing word, block `+0x28` ([`super::facing_flags`]).
+    pub fn facing(&self, slot: usize) -> bool {
+        self.facing[slot & 1]
+    }
+
+    /// A seat's world X as the actor's `+0x14` halfword holds it: the round
+    /// setup's stand ([`Self::fighter_position`]) plus the pushes the damage
+    /// kernel steps both actors by, wrapped to 16 bits as the `sh` stores it.
+    pub fn fighter_x(&self, slot: usize) -> i16 {
+        let x = self.stand_off[slot & 1] + 200;
+        let x = if slot & 1 == 0 { -x } else { x };
+        x.wrapping_add(self.push_x) as i16
     }
 
     /// The afterimages the last tick drew: `(owner slot, frame)` per live

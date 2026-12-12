@@ -98,7 +98,7 @@
     <figcaption>Two independent chains meet at the per-actor draw tick: <em>what</em> is drawn (assembled mesh, relocated textures) and <em>how it is posed</em> (one staged clip byte, committed and ticked). Every colour effect is a pair of words the tint pass hands to the <a href="../reference/glossary.html#t-gte">GTE</a> <a href="../reference/glossary.html#t-depth-cue">depth cue</a>, so a hit flash is the actor&rsquo;s own texture pushed toward a colour, never a flat silhouette.</figcaption>
   </figure>
   <h3 id="model-table">The model table: which object each channel draws</h3>
-  <p>Retail draws a party body channel by channel: <code>FUN_80048A08</code> draws as many channels as the playing stream has parts, each with the object the render node's per-channel table (<code>*(node+0x44)+4</code>) holds. The table is the identity at registration; every anim tick the mesh-variant swap <code>FUN_8004CCD4</code> writes each attach-bone channel's default or <code>0xFF</code> variant from the entry's <code>+0xA4</code> windows (<a href="../formats/battle-data-pack.html">battle data pack</a>).</p>
+  <p>Retail draws a party body channel by channel: <code>FUN_80048A08</code> draws as many channels as the playing stream has parts, each with the object the render node's per-channel table (<code>*(node+0x44)+4</code>) holds. The table is the identity at registration; every anim tick the mesh-variant swap <code>FUN_8004CCD4</code> writes each attach-bone channel's default or <code>0xFF</code> variant from the entry's <code>+0xA4</code> windows (<a href="../formats/battle-data-pack-animations.html#equipment-variant-track">battle data pack</a>).</p>
   <ul class="bullets">
     <li>The port keeps the table per party seat (<code>Actor::battle_model_table</code>, kernel <code>engine-battle::battle_attach_swap</code>) and steps it with every battle pose; <code>engine-world-views::battle_draws::battle_live_drawn_objects</code> is the drawn set, folded with the after-image walk's per-ghost re-runs.</li>
     <li>The native window masks the TMD before the posed rebuild (<code>battle_attach_swap::mask_tmd</code>); the browser page collapses the hidden objects' vertices after posing (<code>play_battle_actor_hidden</code>, <code>play_battle_actor_ghost_hidden</code>).</li>
@@ -235,7 +235,7 @@
   </div>
 
   <h3 id="the-after-image-ghost-walk-fun_80049348">The after-images are two ghost copies of the mesh</h3>
-  <p>The mesh after-images behind an art are two ghost copies drawn from the actor&rsquo;s pose-history rings (<code>FUN_80049348</code>), additive, only while the ring id marks an art.</p>
+  <p id="arts-presentation-slow-motion-and-after-image-ghosts">The mesh after-images behind an art are two ghost copies drawn from the actor&rsquo;s pose-history rings (<code>FUN_80049348</code>), additive, only while the ring id marks an art.</p>
   <ul class="bullets">
     <li><strong>What a ghost costs.</strong> Each ghost re-runs the body&rsquo;s whole object draw, so it costs the frame about what the body does: about <code>90</code> hblanks (horizontal blanks, the unit a frame's cost is counted in) for a party member. That puts a Super Art&rsquo;s two-ghost passes on retail&rsquo;s step 4 and its one-ghost passes on step 3 (<a href="battle-frame.html#pacing">what paces a battle frame</a>).</li>
     <li><strong>When a ghost appears.</strong> The pass that commits a clip stamps the ring with that clip, since the commit runs ahead of the ring shift inside the animation tick. An art&rsquo;s first ghost therefore draws two passes after its install at half rate, and the trail shuts one pass after the swing that follows it commits.</li>
@@ -253,6 +253,7 @@
   <ul class="bullets">
     <li><strong>No blend weight set:</strong> the same word is derived from depth instead - the distance fade.</li>
     <li><strong>A colour word of zero</strong> is the summon-hide&rsquo;s &ldquo;not drawn&rdquo; value, not a black tint.</li>
+    <li><strong>The stage load seats the words:</strong> the party lit, each monster at half, which the tint pass then eases up to neutral over the fight&rsquo;s first second.</li>
   </ul>
   <p>Four effects are built on that pair of words:</p>
   <ul class="bullets">

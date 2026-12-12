@@ -71,8 +71,11 @@ unsafe impl GlobalAlloc for CountingAlloc {
 }
 
 /// One allocation in every this many has its call stack kept, past the skip
-/// (`LEGAIA_PROFILE_ALLOC_SITES=1`).
-const SITE_SAMPLE: u64 = 97;
+/// (`LEGAIA_PROFILE_ALLOC_SITES=1`); `LEGAIA_DIAG_ALLOC_SITE_EVERY=N` takes
+/// one in every `N` instead (`1` keeps them all, for diffing a few
+/// allocations a frame between two builds) and prints eight frames a stack.
+static SITE_SAMPLE: AtomicU64 = AtomicU64::new(97);
+static SITE_DEPTH: AtomicU64 = AtomicU64::new(4);
 static SITES_ARMED: AtomicBool = AtomicBool::new(false);
 static SITES: Mutex<Vec<std::backtrace::Backtrace>> = Mutex::new(Vec::new());
 thread_local! {
@@ -84,7 +87,8 @@ thread_local! {
 fn note_alloc(size: usize) {
     let n = ALLOCS.fetch_add(1, Ordering::Relaxed);
     ALLOC_BYTES.fetch_add(size as u64, Ordering::Relaxed);
-    if SITES_ARMED.load(Ordering::Relaxed) && n.is_multiple_of(SITE_SAMPLE) {
+    if SITES_ARMED.load(Ordering::Relaxed) && n.is_multiple_of(SITE_SAMPLE.load(Ordering::Relaxed))
+    {
         take_site();
     }
 }
@@ -124,14 +128,17 @@ fn print_alloc_sites() {
                 .any(|p| f.starts_with(p))
                     && !f.contains("::profile::")
             })
-            .take(4)
+            .take(SITE_DEPTH.load(Ordering::Relaxed) as usize)
             .collect();
         *by_site.entry(site.join(" < ")).or_default() += 1;
     }
     let mut rows: Vec<_> = by_site.into_iter().collect();
     rows.sort_by_key(|r| std::cmp::Reverse(r.1));
-    for (site, n) in rows.into_iter().take(40) {
-        eprintln!("[alloc-site] {:7} {site}", n * SITE_SAMPLE);
+    for (site, n) in rows.into_iter().take(120) {
+        eprintln!(
+            "[alloc-site] {:7} {site}",
+            n * SITE_SAMPLE.load(Ordering::Relaxed)
+        );
     }
 }
 
@@ -344,6 +351,14 @@ pub fn end_frame() {
         if st.total_frames == skip_frames()
             && std::env::var_os("LEGAIA_PROFILE_ALLOC_SITES").is_some()
         {
+            if let Some(every) = std::env::var("LEGAIA_DIAG_ALLOC_SITE_EVERY")
+                .ok()
+                .and_then(|v| v.parse::<u64>().ok())
+                .filter(|&n| n > 0)
+            {
+                SITE_SAMPLE.store(every, Ordering::Relaxed);
+                SITE_DEPTH.store(8, Ordering::Relaxed);
+            }
             SITES_ARMED.store(true, Ordering::Relaxed);
         }
         if st.total_frames > skip_frames() {

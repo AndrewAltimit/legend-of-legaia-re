@@ -70,6 +70,10 @@ const SCENES = {
    * 550 and the round plays out (strikes, hits, the combo total) by frame 900. */
   battle: { scene: 'map01', frames: 900, force: true, settle: 10, tapFrom: 160, tapEvery: 20, tapHold: 6 },
   cast: { scene: 'map01', frames: 900, force: true, settle: 10, cast: [0, 138, 3] },
+  /* By name only: north from Rim Elm's door to the river, whose mist is 32 field-FX parts
+   * drawn through their own GTE registers in the PlayStation look (on screen from about frame
+   * 250). The plain world_map walk never has them on screen. */
+  world_mist: { scene: 'map01', frames: 800, pad: [[30, 790, 'ArrowUp']], optional: true },
   /* By name only: a scene whose morphs run every tick, for a change to them. */
   bio_castle: { scene: 'jouina', frames: 300, pad: walk, optional: true },
   /* The overlay's own screens, by name only. Each has to show the screen it is named for,
@@ -236,6 +240,7 @@ async function stepRun(cfg) {
   let inFight = false, fightsDone = 0, nextForce = -1;
   let movieEnd = -1;
   for (let n = 0; n < cfg.frames; n++) {
+    if (n === 0 && sc.seat && !rt.debug_seat_player(sc.seat[0], sc.seat[1])) throw new Error('debug_seat_player refused');
     if (n === 0) B.firstState = rt.state_json();
     if (sc.force && n === sc.settle) {
       if (sc.cast) rt.debug_seed_inflight_cast(...sc.cast);

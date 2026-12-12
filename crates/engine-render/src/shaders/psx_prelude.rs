@@ -103,7 +103,14 @@ fn psx_dither(rgb: vec3<f32>, frag: vec2<f32>, dither_on: f32) -> vec3<f32> {
 }
 
 // The PSX screen the GTE projects onto, in stage pixels: the vertex snap's
-// grid, whatever scale the host draws the stage at.
+// grid, whatever scale the host draws the stage at. A widened view
+// (widescreen) is wider than the screen at the same pixel scale, and every
+// stage-pixel step reads its width off `psx_stage_w()`: the snap, the native
+// target's pixel centre and the corners the fragment stage rebuilds its UVs
+// and colours from are then all on the target's own pixels. On a 320-wide
+// grid stretched over a wider target those corners stood a third of the way
+// off the pixels they were rebuilt at, and the extrapolated bytes clamped:
+// one saturated colour per primitive, texels smeared along rows.
 const PSX_STAGE_W: f32 = 320.0;
 const PSX_STAGE_H: f32 = 240.0;
 
@@ -154,6 +161,24 @@ fn psx_snap_clip(clip: vec4<f32>, vp_w: f32, vp_h: f32) -> vec4<f32> {
     let ny = 1.0 - (snapped_y / vp_h) * 2.0;
     // Re-multiply by w to rebuild clip space.
     return vec4<f32>(nx * clip.w, ny * clip.w, clip.z, clip.w);
+}
+
+// `psx_snap_clip` on the stage (`psx_stage_w`): the literal `320 x 240` on a
+// 4:3 stage, as every caller always passed it, so a driver that folds the
+// constant draws the 4:3 frame bit for bit as before.
+fn psx_snap_stage(clip: vec4<f32>) -> vec4<f32> {
+    if psx_stage_w() > PSX_STAGE_W {
+        return psx_snap_clip(clip, psx_stage_w(), PSX_STAGE_H);
+    }
+    return psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
+}
+
+// `psx_native_centre_rule` on the stage, the same way.
+fn psx_native_centre_stage(clip: vec4<f32>, z: f32) -> vec4<f32> {
+    if psx_stage_w() > PSX_STAGE_W {
+        return psx_native_centre_rule(clip, psx_stage_w(), PSX_STAGE_H, z);
+    }
+    return psx_native_centre_rule(clip, PSX_STAGE_W, PSX_STAGE_H, z);
 }
 
 // The native target's pixel centre (`Renderer::set_native_resolution`, PSX

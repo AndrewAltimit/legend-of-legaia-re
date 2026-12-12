@@ -929,11 +929,12 @@ pub struct OptionsScreenView<'a> {
     pub rebind: Option<KeyRebindView<'a>>,
 }
 
-/// The key-rebind sub-screen's model: one `(button label, bound key)` pair
-/// per row, plus which row the cursor is on and whether it is waiting for a
-/// keypress (`legaia_engine_menus::key_rebind::KeyRebindSession`).
+/// The key-rebind sub-screen's model: one `(button label, bound key's
+/// label, controller button's label)` triple per row, plus which row the
+/// cursor is on and whether it is waiting for a keypress
+/// (`legaia_engine_menus::key_rebind::KeyRebindSession`).
 pub struct KeyRebindView<'a> {
-    pub rows: &'a [(&'a str, &'a str)],
+    pub rows: &'a [(&'a str, &'a str, &'a str)],
     pub cursor: u8,
     pub awaiting: bool,
 }

@@ -653,6 +653,19 @@ pub fn key_label(name: &str) -> &str {
     }
 }
 
+/// The [`Mapping`] key name a person typed as `typed`, in the table's own
+/// spelling: any case of a name (`"z"`, `"rshift"` read `Z`, `RShift`), or
+/// the key's W3C code (`"KeyZ"`, `"NumpadEnter"`). `None` for a key no host
+/// can bind - a name the binding file would keep and no key press would
+/// ever reach.
+pub fn canonical_key_name(typed: &str) -> Option<&'static str> {
+    let typed = typed.trim();
+    KEY_NAME_DOM_CODES
+        .iter()
+        .find(|(name, code)| name.eq_ignore_ascii_case(typed) || code.eq_ignore_ascii_case(typed))
+        .map(|(name, _)| *name)
+}
+
 /// Browser `KeyboardEvent.code` for a [`Mapping`] key name, if one exists.
 pub fn dom_code_for_key_name(key_name: &str) -> Option<&'static str> {
     KEY_NAME_DOM_CODES
@@ -1132,6 +1145,23 @@ mod tests {
     /// The retail pump carries state the packed path cannot: a button held
     /// for the whole 32-vsync window pulses the auto-repeat, and the window
     /// is counted in VSYNCS, so a cadence of 2 reaches it in half the ticks.
+    #[test]
+    fn a_typed_key_name_reads_in_the_tables_spelling() {
+        assert_eq!(canonical_key_name("z"), Some("Z"));
+        assert_eq!(canonical_key_name(" rshift "), Some("RShift"));
+        assert_eq!(canonical_key_name("NumpadEnter"), Some("NumEnter"));
+        assert_eq!(canonical_key_name("KeyQ"), Some("Q"));
+        assert_eq!(canonical_key_name("Tab"), None);
+        assert_eq!(
+            canonical_key_name("T"),
+            None,
+            "an option hotkey is not bindable"
+        );
+        for (name, _) in KEY_NAME_DOM_CODES {
+            assert_eq!(canonical_key_name(name), Some(name));
+        }
+    }
+
     #[test]
     fn the_auto_repeat_window_is_counted_in_vsyncs() {
         let up = PadReport::digital(PadButton::Up.mask());

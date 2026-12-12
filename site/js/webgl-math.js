@@ -422,6 +422,20 @@ function sameWords(a, b) {
   return true;
 }
 
+/* Whether two position streams hold the same bits word for word (a sign of
+ * zero or a NaN payload counts as a difference). */
+function sameFloats(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  if (a instanceof Float32Array && b instanceof Float32Array && !(a.byteOffset & 3) && !(b.byteOffset & 3)) {
+    const ua = new Uint32Array(a.buffer, a.byteOffset, a.length);
+    const ub = new Uint32Array(b.buffer, b.byteOffset, b.length);
+    for (let i = 0; i < ua.length; i++) if (ua[i] !== ub[i]) return false;
+    return true;
+  }
+  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
+  return true;
+}
+
 /* `prim_near_reject::prim_link_ordinals`: each vertex's primitive's place in
  * its mesh's link order, off the plan of the same indices, and the mesh's
  * primitive count. */

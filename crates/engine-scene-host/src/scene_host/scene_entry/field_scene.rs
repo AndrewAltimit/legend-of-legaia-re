@@ -1792,8 +1792,51 @@ pub fn field_cost_table(
                 })
             });
     }
+    // Each placement's model and the player's, posed each frame at the live
+    // clip (`PosedGeom`): their clips are the world's, not a rest key's. A
+    // party / savepoint head (model `0xF0 + i`) draws its first live objects;
+    // a scene mesh all of them. Keyed `(head, index)` so each mesh is built
+    // once.
+    let mut posed_geoms = Vec::new();
+    let mut posed_of = std::collections::HashMap::new();
+    let mut posed = |head: bool, i: usize| -> Option<u32> {
+        let (tmd, raw, live) = if head {
+            let g = head_pool.get(i)?.as_ref()?;
+            (&g.tmd, &g.raw[..], live(i))
+        } else {
+            let t = res.tmds.get(i)?;
+            (&t.tmd, &t.raw[..], usize::MAX)
+        };
+        Some(*posed_of.entry((head, i)).or_insert_with(|| {
+            posed_geoms.push(
+                legaia_engine_core::world::field_deco_outcomes::PosedGeom::from_tmd(tmd, raw, live),
+            );
+            (posed_geoms.len() - 1) as u32
+        }))
+    };
+    let npc_posed = {
+        let placements = legaia_engine_scene::npc_catalog::live_scene_placements(index, scene);
+        let n = placements.iter().map(|p| p.index + 1).max().unwrap_or(0);
+        let mut v = vec![u32::MAX; n];
+        for p in &placements {
+            let model = usize::from(p.model_index);
+            let pi = if p.special_model {
+                model.checked_sub(0xF0).and_then(|i| posed(true, i))
+            } else {
+                posed(false, model)
+            };
+            if let Some(pi) = pi {
+                v[p.index] = pi;
+            }
+        }
+        v
+    };
+    let player_posed = posed(true, 0);
     Some(FieldCostTable {
         decoration_geoms,
+        posed_geoms,
+        npc_posed,
+        player_posed,
         decorations: terrain
             .iter()
             .map(|d| {
@@ -1840,6 +1883,7 @@ pub fn field_cost_table(
                     lit: clamp16(l),
                     mesh: mesh(d.res_tmd),
                     angles: [d.rot_x, d.rot_y, d.rot_z],
+                    far: d.far_corner_order,
                     geom: if d.anim_id != 0 {
                         posed_geom_of
                             .get(&(d.res_tmd, d.anim_id))

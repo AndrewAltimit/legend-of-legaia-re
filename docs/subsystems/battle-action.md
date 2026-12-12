@@ -1633,7 +1633,7 @@ Three behaviours that look like port gaps and are not (falsified-hypothesis inde
 
 - **The latched anim id `+0x1DB` is written on the ordinary Attack path.** Driving `town01 --battle 4` to a swing reads `+0x1DB` taking `0x01` (the approach walk), then `0x0D`, then `0x0C`, the two rolled arm swings the [no-directional-input queue](battle-action-queue.md#the-no-directional-input-attack-queue) writes. A retail mid-swing Attack state reads the same band (`+0x1D9 = 0x0D`, `+0x1DA = 0x0C`, `+0x1DB = 0x0D`, `+0x1DE = 3`). The per-art attack camera not arming for that swing is retail behaviour: its `0x1A..=0x2D` band is reached by action-constant queue bytes (a retail state reading `+0x1DB = 0x27` runs the arts chain `0f 0e 19 27 0f 19 1f 0e 1a 2b 2b 2b`).
 - **The `0x51` fade-down countdown is bounded.** `DoneCleanup` seeds `ctx[+0x6D8] = 0x3C`, `done_fade_down` decrements it, and the turn pick's side-band stage holds its floor of `0xC` until the stage drops: `76` vsyncs an action at frame step `2`, on both sides.
-- **The command cursor walks in the sparring tutorial.** Stepping the live loop with Down after the prompt boxes are acknowledged moves it `0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 0`. A *waiting* prompt box (`waits_for_input`) parks the whole battle tick until Cross - retail's own `ctx[+0x6B2]` guard. `open_battle_command` runs only on a rejected resolution.
+- **The command cursor walks in the sparring tutorial.** Stepping the live loop with Down moves it `0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 0`, under the standing prompts: no 967 prompt holds the battle ([what a prompt holds](battle-command-flow.md#what-a-prompt-holds)). `open_battle_command` runs only on a rejected resolution.
 
 ## The per-action effect script (`FUN_801DEA50`)
 

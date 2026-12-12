@@ -169,7 +169,8 @@ of what a desktop can stand in for. Read it with `--vsync`: uncapped, the page q
 work until a backpressure block of over a second, and frame-function p99 and dry audio read
 that queue, which no capped page builds.
 
-`--uncheck id,id` clears those option boxes once the disc is up, `--no-msaa` asks for a
+`--uncheck id,id` clears those option boxes once the disc is up (`--check id,id` sets them:
+`--check play-retail-mode,play-psx-render` times the PlayStation look), `--no-msaa` asks for a
 context without MSAA, and `--canvas-scale s` draws the GL canvas at `s` of its size. With
 `--gl swiftshader --vsync` they read what one rung of quality costs on a GPU that is short of
 it; the shape holds for a software rasteriser, and a tiler may rank them differently.

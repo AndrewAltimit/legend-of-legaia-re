@@ -116,6 +116,19 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/widest", "down"),
         ("films/*/engine_only", "down"),
     ],
+    # A cutscene film: the stops the engine makes and whether it visits
+    # retail's scenes rise; the widest lag and the camera's off vsyncs fall; the
+    # lag on the last op is signed, best at zero. The op and vsync counts are
+    # the recording's.
+    "scripts/ci/cutscene-baseline.json": [
+        ("films/*/ops", "skip"),
+        ("films/*/vsyncs", "skip"),
+        ("films/*/made", "up"),
+        ("films/*/scenes", "up"),
+        ("films/*/last", "absdown"),
+        ("films/*/widest", "down"),
+        ("films/*/camera", "down"),
+    ],
     # The PCM channels: a correlation is better higher, the core residual
     # (dB below the recording) lower, and a level is the engine's dB off
     # retail's, signed, best at zero.
@@ -359,6 +372,16 @@ def self_test() -> int:
         got = [k for k, _, _ in loosenings(sound, base, new)[0]]
         if got != want:
             print(f"self-test: field-sound {change} -> {got}, want {want}")
+            failures += 1
+    cut = "scripts/ci/cutscene-baseline.json"
+    row = {"recording": "x", "ops": 9, "made": 8, "last": -3, "widest": 5, "camera": 10, "vsyncs": 99, "scenes": 1}
+    base = {"films": {"f": row}}
+    for change, want in (({"last": 2, "ops": 4, "vsyncs": 50}, []), ({"last": 4}, ["films/f/last"]),
+                         ({"made": 7, "camera": 11}, ["films/f/camera", "films/f/made"])):
+        new = {"films": {"f": {**row, **change}}}
+        got = sorted(k for k, _, _ in loosenings(cut, base, new)[0])
+        if got != want:
+            print(f"self-test: cutscene {change} -> {got}, want {want}")
             failures += 1
     unclassified = loosenings(path, old, {**old, "extra": 1})[1]
     if unclassified != ["extra"]:

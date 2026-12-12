@@ -351,6 +351,18 @@ these on NPCs and as many again on the Noa / Gala placements - "Noa turns to
 Vahn" is `CC <noa> 85 <budget> F8`. The port arms the leg as
 `CutsceneTimeline::npc_faces`.
 
+The leg runs on the turner's own node of the actor list `FUN_8002519C` walks,
+and reads the bind's live `+0x14` / `+0x18`, so a bind that walks in the same
+frame is read where it stood after its own node's last visit: this frame's
+step when the bind ticks ahead of the turner, last frame's when it ticks
+behind. A seat op relinks its placement to the list's tail
+([motion-vm](motion-vm.md#the-draws-are-the-worlds-stream)). `tunnelc`
+`P2[14]` seats flat 15 (`A3 0F 17 32`), walks it (`B7 0F 00 81`) and turns
+flat 16 onto it (`CC 10 85 12 00 0F`): flat 16 ticks first and its turn lands
+on `0x2D2`, where the walker's new position each frame overshot to `0x25D`.
+The port steps a record's compass walks and face-at legs together in list
+order (`World::actor_list_key`, `FieldNpcState::tail_relinks`).
+
 A placement's own spawn section can aim the cross-context form at itself.
 `kor3` `P1[11]` (flat 20) runs `CC 14 85 00 00 13` and `P1[6]` (flat 15)
 `CC 0F 85 00 00 10` in the load-frame slice: each halts its own context,

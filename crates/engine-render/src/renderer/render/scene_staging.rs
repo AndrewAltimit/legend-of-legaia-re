@@ -102,6 +102,7 @@ impl Renderer {
         u.gte_sat[2] = self
             .link_bases(scene)
             .map_or(0.0, |b| b.total.max(1) as f32);
+        u.gte_sat[3] = self.psx_stage_width();
         if let Some(c) = self.active_gte_camera() {
             let [fx, fy, fz] = c.focus.map(|v| v as f32);
             let [ex, ey, ez] = c.eye.map(|v| v as f32);
@@ -110,6 +111,11 @@ impl Renderer {
         }
         u.ground_drop = self.ground_drop.get();
         u.ground_drop[1] = self.dither_cut.get().map_or(0.0, |(_, depth)| depth);
+        // The stage's origin in the target (`psx_stage_origin`).
+        if let Some((x, y, _, _)) = self.drawn_scene_viewport() {
+            u.ground_drop[2] = x as f32;
+            u.ground_drop[3] = y as f32;
+        }
         // A temporal frame's jitter: the textured entries undo it on the
         // texel lookup so a magnified texel keeps its footprint frame to
         // frame (zero, and so inert, whenever the temporal pass is off).

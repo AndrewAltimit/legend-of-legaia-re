@@ -1793,6 +1793,47 @@ pub fn retail_fog_displayed(
     retail_fog_stepped_back(ram, back)
 }
 
+/// The fog tint `_DAT_8007BCB8..BA` (op `4C 12`, `0x80` neutral) the frame on
+/// screen lit its sheets with.
+///
+/// The op ramps each byte through its own slot of the generic ramp pool
+/// (`FUN_8003C5F0`; pool `0x801C66A0`, stride `0x20`: `+0x04` destination,
+/// `+0x08` start, `+0x0C` end, `+0x10` total, `+0x14` remaining, `+0x1E`
+/// busy). The pool's ticker `FUN_80036D80` runs on the actor walk, ahead of
+/// the frame's render pass, subtracts the frame step from `remaining` and
+/// stores `end + (start - end) * remaining / total`. The RAM word is the
+/// newest frame's; the frame on screen is two game frames older, so a byte
+/// still ramping is taken back two frame steps. A byte with no slot holds.
+/// `retona_field_card_boot` holds `27` (`0x80 -> 0` over `46`, `10` left) and
+/// `concnow_field_door_hop` `105` (`0x80 -> 90` over `240`, `99` left).
+// REF: FUN_8003C5F0, FUN_80036D80, FUN_8003F3FC
+pub fn retail_fog_tint(ram: &[u8]) -> [u8; 3] {
+    const TINT: u32 = 0x8007_BCB8;
+    const POOL: u32 = 0x801C_66A0;
+    let back = 2 * i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
+    std::array::from_fn(|k| {
+        let dest = TINT + k as u32;
+        let live = game_anchors::u8_at(ram, dest);
+        (1..64u32)
+            .map(|i| POOL + i * 0x20)
+            .find(|&slot| {
+                game_anchors::u16_at(ram, slot + 0x1E) != 0
+                    && game_anchors::u32_at(ram, slot + 0x04) == dest
+            })
+            .and_then(|slot| {
+                let start = game_anchors::u32_at(ram, slot + 0x08) as i32;
+                let end = game_anchors::u32_at(ram, slot + 0x0C) as i32;
+                let total = game_anchors::u32_at(ram, slot + 0x10) as i32;
+                let left = game_anchors::u32_at(ram, slot + 0x14) as i32;
+                (total > 0 && left > 0).then(|| {
+                    let rem = (left + back).min(total);
+                    (end + (start - end) * rem / total).clamp(0, 255) as u8
+                })
+            })
+            .unwrap_or(live)
+    })
+}
+
 /// Pool passes between a retail state's fog pool and the fog table still in
 /// its RAM, per emulator: `(emulator, passes)`. Measured on the five fog
 /// states of the corpus (`keikoku_chest_preload` on Mednafen, the three

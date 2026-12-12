@@ -1,0 +1,122 @@
+# Baka Fighter's round SM (PROT 0976) arms its own answers rule out, the
+# window close-all's zero-duration skip no window on the disc can reach, the
+# bearing's sign-ruled zero tests and the sprite arm's constant packet count.
+
+[[arm]]
+entry = "0x801D3468"
+image = "613d4f378a07af65"
+range = "0x801D36C4..0x801D36C8"
+verdict = "unreachable"
+reason = "PROT 0976 round SM: s0 is the resolver FUN_801D3A14's answer, which is -1, 0, 1 or 3 (the jr ra delay slots at 0x801D3A78 / 0x801D3AAC / 0x801D3ADC / 0x801D3AEC, and 0x801D3B10 with v0 from 0x801D3AF4 / 0x801D3AF8 / 0x801D3B08 / 0x801D3B0C), never 2; 0x801D36A0 takes 1 and 0x801D36AC takes everything below 2, so s0 here is 3 and the beq always takes"
+
+[[arm]]
+entry = "0x801D3468"
+image = "613d4f378a07af65"
+range = "0x801D38C8..0x801D38CC"
+verdict = "unreachable"
+reason = "PROT 0976 banner tail: reached only past 0x801D3884 falling through (the player's HP, block +0x08, at or below zero), and the calls between, the announcer XA player FUN_8003D53C and the screen-centre spawn FUN_801D6E04 (a FUN_80021B04 actor spawn), write no fighter block, so the reread HP is still not above zero"
+
+[[arm]]
+entry = "0x801D3468"
+image = "613d4f378a07af65"
+range = "0x801D393C..0x801D3940"
+verdict = "unreachable"
+reason = "PROT 0976 banner tail: every path to 0x801D3934 runs through 0x801D38C8 falling through (see that row), with only the XA player and the spawn wrapper called since, so the player's HP is at or below zero and the blez always takes"
+
+[[arm]]
+entry = "0x80035A4C"
+image = "0f9ee4e124547a4d"
+range = "0x80035AE8..0x80035AEC"
+verdict = "unreachable"
+reason = "close-all's skip of a node whose motion sub-object has a zero duration (+0): the sub-object's only two creators write a non-zero one. FUN_800326AC stores 0xC (0x800329FC, every menu window) and FUN_80032434 copies its config's +0x14 (0x80032664), whose six callers (all in PROT 0897) index the 0x1C-stride panel records at 0x801F2B98, every one of the 17 holding 0x0C; nothing else allocates the 0xE-byte sub-object (no other alloc(0, 0xE) site), and the slide, snap, close, close-all, destroy and motion walker (FUN_800357FC / 80035874 / 800358C0 / 80035978 / 80035A4C / 800319A8 / 80031AE4) store no halfword to it at +0"
+
+[[arm]]
+entry = "0x80019B28"
+image = "fea7c705efda0d8a"
+range = "0x80019B60..0x80019B64"
+verdict = "unreachable"
+reason = "the bearing's quadrant dispatch: v1 is 0..3 (2 for a negative dx at 0x80019B3C, plus 1 for a negative dy at 0x80019B4C); past v1 == 1 (0x80019B50) and v1 < 2 (0x80019B58) it is 0, so the beq v1,zero always takes"
+
+[[arm]]
+entry = "0x80019B28"
+image = "fea7c705efda0d8a"
+range = "0x80019B78..0x80019B7C"
+verdict = "unreachable"
+reason = "the bearing's quadrant dispatch: past v1 >= 2 (0x80019B58) and v1 != 2 (0x80019B70) the quadrant is 3, so the beq v1,3 always takes"
+
+[[arm]]
+entry = "0x80019B28"
+image = "fea7c705efda0d8a"
+range = "0x80019BFC..0x80019C00"
+verdict = "unreachable"
+reason = "the bearing's quadrant 1 (dy below zero, dx not): |dy| is the negation of a non-zero value (0x80019B48), so the zero test on it never takes"
+
+[[arm]]
+entry = "0x80019B28"
+image = "fea7c705efda0d8a"
+range = "0x80019C9C..0x80019CA0"
+verdict = "unreachable"
+reason = "the bearing's quadrant 2 (dx below zero, dy not): |dx| is the negation of a non-zero value (0x80019B38), so the zero test on it never takes"
+
+[[arm]]
+entry = "0x80019B28"
+image = "fea7c705efda0d8a"
+range = "0x80019CDC..0x80019CE0"
+verdict = "unreachable"
+reason = "the bearing's quadrant 3 (both below zero): |dy| is the negation of a non-zero value (0x80019B48), so the zero test on it never takes"
+
+[[arm]]
+entry = "0x80019B28"
+image = "fea7c705efda0d8a"
+range = "0x80019D10..0x80019D14"
+verdict = "unreachable"
+reason = "the bearing's quadrant 3 (both below zero): |dx| is the negation of a non-zero value (0x80019B38), so the zero test on it never takes"
+
+[[arm]]
+entry = "0x8002A5A4"
+image = "aba4d9e29c26ae41"
+range = "0x8002A71C..0x8002A720"
+verdict = "unreachable"
+reason = "the sprite arm's packet count, object +0x20: the routine stores 1 there (0x8002A5D0, a0 = 1) and its only stores before the read land on the header words +0..+0x1C and the vertex block from +0x28, so the count is 1 and the empty-object exit never takes"
+
+[[arm]]
+entry = "0x8002A5A4"
+image = "aba4d9e29c26ae41"
+range = "0x8002A798..0x8002A79C"
+verdict = "unreachable"
+reason = "the sprite arm's Gouraud packet loop (code 0x3C, mode bits 3..5 clear): the count +0x20 is 1 (see 0x8002A71C) and the loop's stores land from +0x54 on, so it runs once and the back edge never takes"
+
+[[arm]]
+entry = "0x8002A5A4"
+image = "aba4d9e29c26ae41"
+range = "0x8002A7E0..0x8002A7E4"
+verdict = "unreachable"
+reason = "the sprite arm's packet count on the flat path (code 0x2C): 1, as at 0x8002A71C"
+
+[[arm]]
+entry = "0x8002A5A4"
+image = "aba4d9e29c26ae41"
+range = "0x8002A850..0x8002A854"
+verdict = "unreachable"
+reason = "the sprite arm's flat packet loop (code 0x2C): the count +0x20 is 1 (see 0x8002A71C) and the loop's stores land from +0x54 on, so it runs once and the back edge never takes"
+
+[[arm]]
+entry = "0x801E0080"
+image = "1d3b1de1660f1cdb"
+range = "0x801E0148..0x801E014C"
+verdict = "unreachable"
+reason = "PROT 0898 effect walker, a master slot's hold byte +3: every store to it is a multiple of 8 (record delay << 3 at 0x801E03E8 / 0x801E0440 / 0x801E05B0, 8 at 0x801E0454, 0 at 0x801DFED0 / 0x801E015C / 0x801E04C4 / 0x801E05C8, and the step down by 8 only from 8 or more), and the init clears the block, so a non-zero hold below 8 never occurs"
+
+[[arm]]
+entry = "0x801E0080"
+image = "1d3b1de1660f1cdb"
+range = "0x801E04B4..0x801E04B8"
+verdict = "unreachable"
+reason = "PROT 0898 effect walker, a child's hold byte +3: a multiple of 8 for the same stores as the master's (see 0x801E0148), so a non-zero hold below 8 never occurs"
+
+[[arm]]
+entry = "0x801E0080"
+image = "1d3b1de1660f1cdb"
+range = "0x801E01E8..0x801E01EC"
+verdict = "unreachable"
+reason = "PROT 0898 effect walker: the sign fix-up of rand() % 4; rand (FUN_80056798) returns (seed >> 16) & 0x7FFF, never negative"

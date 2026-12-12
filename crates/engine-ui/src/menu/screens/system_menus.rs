@@ -201,17 +201,24 @@ pub fn options_hand_cursor_sprite(
 }
 
 /// Build [`TextDraw`]s for the key-rebind panel. Each row shows a button
-/// label paired with the currently-bound key string.
+/// label paired with its bound key and controller button
+/// ([`key_rebind_value`]).
 ///
 /// The panel shares the settings window (content `(24,40,256,148)`), which
 /// holds ten 14-px rows - not the sixteen buttons in one column, which ran
 /// off the bottom of the screen. The buttons sit in two columns of
 /// [`KEY_REBIND_COLUMN_ROWS`] (face buttons + D-pad, then shoulders +
-/// Start / Select / sticks), each [`KEY_REBIND_COLUMN_W`] wide, so the
-/// header, the rows and the footer hint all land inside the frame.
+/// Start / Select / sticks), placed by [`key_rebind_columns`] from the
+/// font's own widths, so the header, the rows and the footer hint all land
+/// inside the frame and no value runs into a label.
+///
+/// A key and controller button too wide for their column together
+/// (`Num Enter Triangle`) would run into the next column, or past the
+/// window's right edge. Such a row shows the key alone, marked `+`, and the
+/// cursor's row spells its whole binding out at the header's right.
 pub fn key_rebind_draws_for(
     font: &legaia_font::Font,
-    rows: &[(&str, &str)],
+    rows: &[(&str, &str, &str)],
     cursor: u8,
     awaiting: bool,
     pen: (i32, i32),
@@ -227,10 +234,11 @@ pub fn key_rebind_draws_for(
     let mut out = Vec::new();
     out.extend(text_draws_for(&font.layout_ascii("KEY REBIND"), pen, gold));
 
+    let columns = key_rebind_columns(font, rows);
     let per_col = KEY_REBIND_COLUMN_ROWS;
-    for (i, (button, key)) in rows.iter().enumerate() {
-        let col = (i / per_col) as i32;
-        let x = pen.0 + col * KEY_REBIND_COLUMN_W;
+    for (i, (button, key, pad)) in rows.iter().enumerate() {
+        let c = columns[(i / per_col).min(1)];
+        let x = pen.0 + c.x;
         let y = pen.1 + HEADER_H + (i % per_col) as i32 * LINE_H;
         let selected = i as u8 == cursor;
         let color = if selected { gold } else { white };
@@ -239,15 +247,32 @@ pub fn key_rebind_draws_for(
         }
         out.extend(text_draws_for(
             &font.layout_ascii(button),
-            (x + 10, y),
+            (x + KEY_REBIND_LABEL_X, y),
             color,
         ));
-        let value = if selected && awaiting { "..." } else { *key };
+        let whole = key_rebind_value(key, pad);
+        let fits = font.layout_ascii(&whole).advance_x as i32 <= c.room;
+        let value = if selected && awaiting {
+            "...".to_string()
+        } else if fits {
+            whole.clone()
+        } else {
+            key_rebind_clipped(font, key, c.room.max(0) as u32)
+        };
         out.extend(text_draws_for(
-            &font.layout_ascii(value),
-            (x + KEY_REBIND_KEY_X, y),
+            &font.layout_ascii(&value),
+            (x + c.key_x, y),
             color,
         ));
+        if selected && !fits {
+            // Right-aligned against the content edge, after the title.
+            let full = font.layout_ascii(&whole);
+            out.extend(text_draws_for(
+                &full,
+                (pen.0 + KEY_REBIND_CONTENT_W - full.advance_x as i32, pen.1),
+                dim,
+            ));
+        }
     }
     let shown = rows.len().min(per_col) as i32;
     let hint_y = pen.1 + HEADER_H + shown * LINE_H + 2;
@@ -271,14 +296,95 @@ pub fn key_rebind_draws_for(
     out
 }
 
+/// One column of the key-rebind panel, in pixels from the panel's pen:
+/// where it starts, where its values start, and how wide a value may be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyRebindColumn {
+    pub x: i32,
+    pub key_x: i32,
+    pub room: i32,
+}
+
+/// Place the key-rebind panel's two columns for `rows` in `font`.
+///
+/// A column's values start [`KEY_REBIND_GAP`] past its widest button label
+/// (`Triangle` in the first, `Select` in the second). The second column
+/// starts past the first's widest value, but never before the panel's
+/// middle - so a rebind does not move it unless the first column outgrows
+/// that - and never so far right that its own widest label leaves its
+/// values no room.
+pub fn key_rebind_columns(
+    font: &legaia_font::Font,
+    rows: &[(&str, &str, &str)],
+) -> [KeyRebindColumn; 2] {
+    let per_col = KEY_REBIND_COLUMN_ROWS;
+    let width = |s: &str| font.layout_ascii(s).advance_x as i32;
+    let col = |c: usize| rows.iter().skip(c * per_col).take(per_col);
+    let key_x = |c: usize| {
+        KEY_REBIND_LABEL_X + col(c).map(|(b, ..)| width(b)).max().unwrap_or(0) + KEY_REBIND_GAP
+    };
+    let widest_value = |c: usize| {
+        col(c)
+            .map(|(_, k, p)| width(&key_rebind_value(k, p)))
+            .max()
+            .unwrap_or(0)
+    };
+    let (k0, k1) = (key_x(0), key_x(1));
+    let x1 = (k0 + widest_value(0) + KEY_REBIND_GAP)
+        .max(KEY_REBIND_CONTENT_W / 2)
+        .min(KEY_REBIND_CONTENT_W - k1 - KEY_REBIND_MIN_ROOM);
+    [
+        KeyRebindColumn {
+            x: 0,
+            key_x: k0,
+            room: x1 - KEY_REBIND_GAP - k0,
+        },
+        KeyRebindColumn {
+            x: x1,
+            key_x: k1,
+            room: KEY_REBIND_CONTENT_W - x1 - k1,
+        },
+    ]
+}
+
+/// A key-rebind row's value when the whole pair does not fit in `room`
+/// pixels: the key, marked `+` for the controller button left out, losing
+/// characters off its end only if it is still too wide (no key label of the
+/// retail font's widths is).
+fn key_rebind_clipped(font: &legaia_font::Font, key: &str, room: u32) -> String {
+    let key = if key.is_empty() { "-" } else { key };
+    let mut end = key.len();
+    loop {
+        let v = format!("{}+", &key[..end]);
+        if end <= 1 || font.layout_ascii(&v).advance_x <= room {
+            return v;
+        }
+        end = key[..end].char_indices().last().map_or(0, |(i, _)| i);
+    }
+}
+
+/// What a key-rebind row shows for its bound key's label `key` and
+/// controller button's label `pad` (either empty when unbound): `"Z A"`,
+/// `"Z"` with no controller binding, `"- A"` with no key.
+pub fn key_rebind_value(key: &str, pad: &str) -> String {
+    match (key.is_empty(), pad.is_empty()) {
+        (_, true) => key.to_string(),
+        (true, false) => format!("- {pad}"),
+        (false, false) => format!("{key} {pad}"),
+    }
+}
+
 /// Buttons per column of the key-rebind panel.
 pub const KEY_REBIND_COLUMN_ROWS: usize = 8;
-/// Column pitch of the key-rebind panel (half the settings window's width).
-pub const KEY_REBIND_COLUMN_W: i32 = 128;
-/// Key-name inset inside a key-rebind column. The value is the key and the
-/// controller button (`"RShift Back"`), so it starts just past the longest
-/// button name (`Triangle`).
-pub const KEY_REBIND_KEY_X: i32 = 56;
+/// Width of the key-rebind panel: the settings window's content.
+pub const KEY_REBIND_CONTENT_W: i32 = 256;
+/// Button-label inset inside a key-rebind column, past the `>` marker.
+pub const KEY_REBIND_LABEL_X: i32 = 10;
+/// Space between a key-rebind label and its value, and between a value and
+/// the next column.
+pub const KEY_REBIND_GAP: i32 = 4;
+/// The least value room [`key_rebind_columns`] leaves the second column.
+pub const KEY_REBIND_MIN_ROOM: i32 = 40;
 
 /// Menu ink 5 - the teal the confirm-prompt option rows stage
 /// (`DAT_8007B454 = 5` before each option string).
@@ -506,14 +612,134 @@ mod options_window_fit_tests {
         assert!(draws.iter().any(|d| !inside(d, 0)));
     }
 
+    const BUTTONS: [&str; 16] = [
+        "Cross", "Circle", "Triangle", "Square", "Up", "Down", "Left", "Right", "L1", "R1", "L2",
+        "R2", "Start", "Select", "L3", "R3",
+    ];
+
+    /// Every glyph of a rebind row stays in its own column: the label ends
+    /// before the value starts (`Triangle` once ran into its key), and the
+    /// value ends before the next column (or the window's right edge).
+    fn assert_rows_keep_their_columns(
+        font: &legaia_font::Font,
+        rows: &[(&str, &str, &str)],
+        draws: &[TextDraw],
+    ) {
+        let cols = key_rebind_columns(font, rows);
+        let row_top = WIN.1 + 16;
+        let rows_end = row_top + 13 * KEY_REBIND_COLUMN_ROWS as i32;
+        for d in draws {
+            let (x, y, ..) = (d.dst.0 - WIN.0, d.dst.1, ());
+            if y < row_top || y >= rows_end {
+                continue; // the header and the full-width hint lines
+            }
+            let c = if x >= cols[1].x { cols[1] } else { cols[0] };
+            let right = c.x + c.key_x + c.room;
+            assert!(x < right, "glyph at {x},{y} past its column's edge {right}");
+            assert!(right <= KEY_REBIND_CONTENT_W, "{right}");
+        }
+        for (i, (button, ..)) in rows.iter().enumerate() {
+            let c = cols[(i / KEY_REBIND_COLUMN_ROWS).min(1)];
+            let end = KEY_REBIND_LABEL_X + font.layout_ascii(button).advance_x as i32;
+            assert!(
+                end + KEY_REBIND_GAP <= c.key_x,
+                "{button} runs into its key"
+            );
+        }
+        assert!(cols[0].key_x + cols[0].room + KEY_REBIND_GAP <= cols[1].x);
+    }
+
+    /// A key and controller button wider than their column together - a
+    /// keypad key on a PlayStation pad's Triangle - would cross into the
+    /// next column, or past the window's right edge in the second. The row
+    /// shows the key alone, marked, and the cursor row's whole binding sits
+    /// at the header's right, clear of the title.
+    #[test]
+    fn a_rebind_row_too_wide_for_its_column_shows_its_key_alone() {
+        let font = legaia_font::synthetic_for_tests();
+        let rows: Vec<(&str, &str, &str)> = BUTTONS
+            .iter()
+            .map(|n| (*n, "Num Enter", "Triangle"))
+            .collect();
+        let cols = key_rebind_columns(&font, &rows);
+        let wide = font
+            .layout_ascii(&key_rebind_value("Num Enter", "Triangle"))
+            .advance_x;
+        assert!(
+            wide as i32 > cols[1].room,
+            "the pair is wider than the column"
+        );
+        let cursor = 13;
+        let draws = key_rebind_draws_for(&font, &rows, cursor, false, (WIN.0, WIN.1));
+        let bad: Vec<_> = draws
+            .iter()
+            .filter(|d| !inside(d, 0))
+            .map(|d| d.dst)
+            .collect();
+        assert!(bad.is_empty(), "{bad:?}");
+        assert_rows_keep_their_columns(&font, &rows, &draws);
+        // The cursor row spells the whole binding out on the header line,
+        // clear of the title.
+        let title = font.layout_ascii("KEY REBIND");
+        let header: Vec<_> = draws.iter().filter(|d| d.dst.1 == WIN.1).collect();
+        let whole = font.layout_ascii("Num Enter Triangle").glyphs.len();
+        assert_eq!(header.len(), title.glyphs.len() + whole);
+        assert!(
+            header[title.glyphs.len()].dst.0 > WIN.0 + title.advance_x as i32,
+            "the binding starts past the title"
+        );
+        // A pair that fits is shown whole, with nothing on the header.
+        let short: Vec<(&str, &str, &str)> = BUTTONS.iter().map(|n| (*n, "Z", "A")).collect();
+        let draws = key_rebind_draws_for(&font, &short, cursor, false, (WIN.0, WIN.1));
+        let on_header = draws.iter().filter(|d| d.dst.1 == WIN.1).count();
+        assert_eq!(on_header, title.glyphs.len());
+        assert_rows_keep_their_columns(&font, &short, &draws);
+    }
+
+    /// The default table with a controller's labels (`Right D-Right`,
+    /// `RShift Back`) keeps every label clear of its key and every value
+    /// inside its column.
+    #[test]
+    fn the_default_rebind_rows_keep_their_columns() {
+        let font = legaia_font::synthetic_for_tests();
+        let rows: Vec<(&str, &str, &str)> = BUTTONS
+            .iter()
+            .zip([
+                ("Z", "A"),
+                ("S", "B"),
+                ("A", "Y"),
+                ("X", "X"),
+                ("Up", "D-Up"),
+                ("Down", "D-Down"),
+                ("Left", "D-Left"),
+                ("Right", "D-Right"),
+                ("Q", "LB"),
+                ("W", "RB"),
+                ("1", "LT"),
+                ("2", "RT"),
+                ("Enter", "Menu"),
+                ("RShift", "Back"),
+                ("", "LS"),
+                ("", "RS"),
+            ])
+            .map(|(b, (k, p))| (*b, k, p))
+            .collect();
+        for cursor in [0, 7, 13] {
+            let draws = key_rebind_draws_for(&font, &rows, cursor, false, (WIN.0, WIN.1));
+            let bad: Vec<_> = draws
+                .iter()
+                .filter(|d| !inside(d, 0))
+                .map(|d| d.dst)
+                .collect();
+            assert!(bad.is_empty(), "{bad:?}");
+            assert_rows_keep_their_columns(&font, &rows, &draws);
+        }
+    }
+
     #[test]
     fn sixteen_button_rebind_panel_fits_the_settings_window() {
         let font = legaia_font::synthetic_for_tests();
-        let names = [
-            "Cross", "Circle", "Triangle", "Square", "Up", "Down", "Left", "Right", "L1", "R1",
-            "L2", "R2", "Start", "Select", "L3", "R3",
-        ];
-        let rows: Vec<(&str, &str)> = names.iter().map(|n| (*n, "RShift")).collect();
+        let rows: Vec<(&str, &str, &str)> = BUTTONS.iter().map(|n| (*n, "RShift", "")).collect();
         let draws = key_rebind_draws_for(&font, &rows, 15, false, (WIN.0, WIN.1));
         let bad: Vec<_> = draws
             .iter()

@@ -191,12 +191,18 @@ impl KeyRebindSession {
     }
 
     fn rebuild_row(&mut self, button: PadButton) {
+        // A button on two keys (Start: Enter and Space) shows the one the
+        // prompts name (`Mapping::key_label_for_button`'s least name), not
+        // whichever the table's hash order reaches first - which differs
+        // from one run to the next.
         let key = self
             .mapping
             .bindings
             .iter()
-            .find(|(_, v)| PadButton::from_name(v) == Some(button))
-            .map(|(k, _)| k.clone())
+            .filter(|(_, v)| PadButton::from_name(v) == Some(button))
+            .map(|(k, _)| k)
+            .min()
+            .cloned()
             .unwrap_or_default();
         let pad = self
             .mapping
@@ -340,6 +346,26 @@ impl KeyRebindSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A button on two keys names the same one every run: the default
+    /// Start is on Enter and Space, and the row reads `Enter` as the prompts
+    /// do, whatever order the table's hash map holds them in.
+    #[test]
+    fn a_button_on_two_keys_names_the_least_one() {
+        for _ in 0..16 {
+            let s = KeyRebindSession::new(Mapping::default());
+            let start = s
+                .rows()
+                .iter()
+                .find(|r| r.button == PadButton::Start)
+                .unwrap();
+            assert_eq!(start.key, "Enter");
+            assert_eq!(
+                Mapping::default().key_label_for_button("Start"),
+                Some(start.key.as_str())
+            );
+        }
+    }
 
     #[test]
     fn rows_match_default_mapping() {

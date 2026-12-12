@@ -79,7 +79,7 @@
   <table class="data-table">
     <thead><tr><th>Layer</th><th>Routine</th><th>Job</th></tr></thead>
     <tbody>
-      <tr><td>Outer dispatcher</td><td><code>FUN_801DC6B4</code></td><td>State 0 decodes the entry context into a sub-screen id and starts the fade; state 2 calls the sub-screen through the table at <code>0x801E4F40</code>; states 3..5 fade out; 6+ returns.</td></tr>
+      <tr id="outer-dispatcher-fun_801dc6b4"><td>Outer dispatcher</td><td><code>FUN_801DC6B4</code></td><td>State 0 decodes the entry context into a sub-screen id and starts the fade; state 2 calls the sub-screen through the table at <code>0x801E4F40</code>; states 3..5 fade out; 6+ returns.</td></tr>
       <tr><td>Sub-screens</td><td>table <code>0x801E4F40</code></td><td>33 small step machines sharing one shape: run a display script, wait for it to go idle, take input, write the next screen id. The save flow uses about a third of them; the rest are the pause menu, shop and casino exchange.</td></tr>
       <tr><td>Card I/O</td><td><code>FUN_801E3294</code></td><td>Five states over the BIOS card calls (<code>_card_info</code>, <code>_card_load</code>, then <code>_new_card</code> + <code>_card_write</code>) with a 5-try retry budget; result codes <code>1</code> ok, <code>-1</code> no card, <code>-2</code> stray event, <code>-3</code> abort / timeout.</td></tr>
     </tbody>
@@ -387,7 +387,7 @@ li   s0, 0x2            ; else force status 2</code></pre>
       <tr><td><code>0x05C8</code></td><td><code>0x414</code> &times; 4</td><td><a href="../formats/save-record.html">Character records</a> Vahn, Noa, Gala, Terra (RAM <code>0x80084708</code>)</td></tr>
       <tr><td><code>0x14C0</code></td><td><code>0x358</code></td><td>Story-flag window (RAM <code>0x80085600..0x80085958</code>), including the <code>0x200</code>-byte system-flag bank from <code>0x80085758</code>; overlaps Terra's tail</td></tr>
       <tr><td><code>0x1818</code></td><td><code>0x200</code></td><td>The <a href="inventory.html">item bag</a>, 256 &times; <code>(id, count)</code> (RAM <code>0x80085958</code>); ends the live-state copy at <code>0x1A18</code></td></tr>
-      <tr><td><code>0x1A18</code></td><td><code>0x5E4</code></td><td>Unread tail: zero on a retail card; a card the engine writes keeps its <code>LGXE</code> extension here (party composition, chain library), which retail never reads</td></tr>
+      <tr id="the-engine-ext-blob-in-the-unread-tail"><td><code>0x1A18</code></td><td><code>0x5E4</code></td><td>Unread tail: zero on a retail card; a card the engine writes keeps its <code>LGXE</code> extension here (party composition, chain library), which retail never reads</td></tr>
       <tr><td><code>0x1FFC</code></td><td>4</td><td>Additive checksum of words <code>0..0x7FE</code></td></tr>
     </tbody>
   </table>

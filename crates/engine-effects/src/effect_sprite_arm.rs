@@ -98,6 +98,9 @@ pub fn sprite_arm_image_into(
     m.clear();
     // 0x8002A5C4..0x8002A5F0: the header, one primitive over four vertices.
     let (vtop, prims) = (0x28u32, 0x48u32);
+    // The largest image: a `GT4` packet after the group header, then the
+    // twenty zero words.
+    m.reserve((prims + 8 + 0x24 + 0x50) as usize);
     m.sw(0, 0);
     m.sw(4, 0);
     m.sw(8, 0);

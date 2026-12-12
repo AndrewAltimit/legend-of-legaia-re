@@ -181,6 +181,25 @@ pub(crate) fn dance_venue_vp_in_frame(
     m
 }
 
+/// One hall draw's packet colours as the native window stages them
+/// (`dance_venue::venue_draw_flat_rgba`): its light-source rows through
+/// `NCCS` under the mode initialiser's field light
+/// (`FieldLight::MODE_INIT`). The weight-1 raised cue is a PSX-mode step on
+/// the native window, as it is for the field, and the pages bake without it.
+pub(super) fn venue_shade_flat(
+    flat: &mut [u8],
+    lit: &[Option<legaia_tmd::mesh::LitVertex>],
+    vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw,
+) {
+    legaia_engine_minigame_scenes::dance_venue::venue_draw_flat_rgba(
+        flat,
+        lit,
+        vd,
+        &legaia_render_kernels::field_light::FieldLight::MODE_INIT,
+        false,
+    );
+}
+
 /// Bake the venue's full static map into one [`DanceEnv`] mesh: the
 /// kernel's ranked terrain + placement draw list
 /// ([`legaia_engine_minigame_scenes::dance_venue::DanceVenue::draws`], the same
@@ -192,7 +211,8 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
     let scene = &venue.scene;
     let res = &venue.resources;
     let mut out = DanceEnv::default();
-    let mut built: HashMap<(usize, u8), (VramMesh, Vec<u8>)> = HashMap::new();
+    type Built = (VramMesh, Vec<u8>, Vec<Option<legaia_tmd::mesh::LitVertex>>);
+    let mut built: HashMap<(usize, u8), Built> = HashMap::new();
     for vd in &venue.draws {
         let draw = &vd.draw;
         let Some(rtmd) = res.tmds.get(draw.res_tmd) else {
@@ -205,13 +225,17 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
                 .flatten();
             match &offsets {
                 Some(o) => {
-                    legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_posed(rtmd, o)
+                    legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_posed_lit(rtmd, o)
                 }
-                None => legaia_engine_scene::scene_assembly::build_hybrid_env_mesh(rtmd, &res.vram),
+                None => {
+                    legaia_engine_scene::scene_assembly::build_hybrid_env_mesh_lit(rtmd, &res.vram)
+                }
             }
         });
-        let (mesh, flat) = (&entry.0, &entry.1);
-        out.append_draw(mesh, flat, draw, origin, vd.lift);
+        let (mesh, lit) = (&entry.0, &entry.2);
+        let mut flat = entry.1.clone();
+        venue_shade_flat(&mut flat, lit, vd);
+        out.append_draw(mesh, &flat, draw, origin, vd.lift);
     }
 
     // The walk-ground heightfield: already world-space (Y-down), so only the

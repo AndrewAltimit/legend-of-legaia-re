@@ -1418,6 +1418,12 @@ pub struct BattleState {
     /// its own arm's passes, not the arms ahead of it, which keep the band's
     /// own step (the ring and the arm tables). Not a retail field.
     pub frame_step_seed_phase: Option<u8>,
+    /// The last module arm a capture-band step seed speaks for: the
+    /// capture's own arm. The ring a capture holds is its arm's passes, so
+    /// once the module leaves it the band's arm tables and the ring own the
+    /// step again (Mystic Circle's arm 3 runs step `3` where the capture's
+    /// arm 1 ran `4`). Not a retail field.
+    pub frame_step_seed_until: Option<u8>,
     /// Whether the last pass ran inside the seeded step's state, so the pass
     /// that leaves it hands the frame back to the ordinary step once and the
     /// passes after it to the arm tables and the ring. Not a retail field.
@@ -1534,20 +1540,33 @@ pub struct BattleState {
     /// (`World::raise_battle_open_banner`) rides it too.
     pub tutorial_boxes:
         std::collections::VecDeque<legaia_engine_battle_menus::battle_flow::ActiveTutorialBox>,
-    /// The sparring tutorial's **standing prompt**: the last self-dismissing
-    /// box to leave [`Self::tutorial_boxes`]. Retail registers such a prompt
-    /// as a text actor under sort key `1` (`FUN_801F747C` -> `FUN_8003541C`
-    /// with `a0 = 1`) and never times it out - the next key-`1` registration
-    /// reuses the node (the compare at `0x80035520`), and the only removals
-    /// are the hook's `FUN_800319A8(0)` / `(1)` pair under a waiting box at
-    /// flow `0x5A` (`0x801F71BC..0x801F71D8`) and the drain `FUN_800355F0`
-    /// (the round's `0xFE` hand-off through `FUN_801D99BC`, and the
-    /// teardown) - so it stays on screen over the surface it named
-    /// (`v0_1_battle_command_submenu`: the `[Begin]` arm's prompt over the
-    /// category ring). It holds nothing: the battle loop parks on the queue
-    /// alone. Hosts draw it with the queue's front group
+    /// The sparring tutorial's **standing prompts**, by text-actor key: the
+    /// self-dismissing styles register under key `1`, the dark-skinned
+    /// "waiting" styles under key `2` ([`Self::tutorial_standing_wait`])
+    /// (`FUN_801F747C` -> `FUN_8003541C(1 + waits, 0xD, ..)`). Both kinds
+    /// are the same widget kind `0x0D`, which the list walker `FUN_80031D00`
+    /// draws and never waits on (its jump table `0x80010DC0` sends `0x0D` to
+    /// `0x800322E0`, which only the typewriter's kind `0x11` leaves on a
+    /// press), so neither holds the battle: the pad goes to the menu under
+    /// it. A prompt stands until the next registration under its key reuses
+    /// the node (the compare at `0x80035520`), a sub-draw step whose anim
+    /// byte drains the list (`FUN_801D388C` -> `FUN_801D99BC` ->
+    /// `FUN_800355F0` for anim `1` / `3`), the target cursor's unregister of
+    /// key `1` (`0x801F71BC..0x801F71D8`), the round's `0xFE` hand-off or the
+    /// teardown. Hosts draw both with the queue's front group
     /// ([`BattleState::battle_tutorial_boxes_on_screen`]).
     pub tutorial_standing: Option<legaia_engine_battle_menus::battle_flow::ActiveTutorialBox>,
+    /// The key-`2` standing prompt (a "waiting" style, `2..=7`); see
+    /// [`Self::tutorial_standing`].
+    pub tutorial_standing_wait: Option<legaia_engine_battle_menus::battle_flow::ActiveTutorialBox>,
+    /// The boxes the last hook dispatch emitted, not yet registered: the
+    /// hook is suppressed while the glide stepper's return `ctx[+0x6B2]` is
+    /// non-zero (`bnez` at `0x801F6BB4`), so a state's prompts appear on the
+    /// first pass after its sub-draw step's glide has landed, not on the
+    /// flow edge (`s5_tetsu_battle`: `0x1E`'s pair registers one pass after
+    /// the round prompt's glide returns `0`). A later edge replaces them -
+    /// the hook then dispatches the state the flow has moved to.
+    pub tutorial_boxes_due: Vec<legaia_engine_battle_menus::battle_flow::ActiveTutorialBox>,
     /// The battle screen's chip / banner labels, read off the user's own disc
     /// ([`legaia_ui_formats::battle_ui_strings`]). Empty when the host had no disc
     /// to read - the port's own wording is used then, so the surfaces still
@@ -2381,6 +2400,7 @@ impl BattleState {
             frame_step_seed_after_accum: None,
             frame_step_seed_phase: None,
             frame_step_seed_in_state: false,
+            frame_step_seed_until: None,
             sm_ran_state: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,
@@ -2403,6 +2423,8 @@ impl BattleState {
             tutorial_script: legaia_engine_battle::battle_tutorial::BattleTutorialScript::default(),
             tutorial_boxes: std::collections::VecDeque::new(),
             tutorial_standing: None,
+            tutorial_standing_wait: None,
+            tutorial_boxes_due: Vec::new(),
             ui_strings: legaia_ui_formats::battle_ui_strings::BattleUiStrings::default(),
             spell_anim_pairs: legaia_game_tables::spell_anim_pairs::SpellAnimPairs::default(),
             spell_cam: None,

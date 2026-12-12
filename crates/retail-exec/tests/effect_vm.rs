@@ -186,7 +186,7 @@ fn the_effect_pool_matches_retail() {
 
     let mut rng = Rng(0x4546_4658);
     let (mut spawned, mut seeded_max, mut drawn, mut side) = (0usize, 0usize, 0usize, 0usize);
-    let mut ended = 0;
+    let (mut ended, mut unready) = (0, 0);
     for run in 0..40 {
         // A fresh pool each run, from the retail init's cleared block.
         assert_eq!(cpu.call(INIT, &[0x1000, 0xA00]), Stop::Returned);
@@ -240,6 +240,22 @@ fn the_effect_pool_matches_retail() {
                 assert_eq!((*desc, *rp, *ra), (want, *pp, *pa), "{label}: side call");
             }
             side = side.max(host.parts.len());
+
+            // Before the init raises the ready byte the walker returns at
+            // once (`0x801E00B0`): the port's pool exists only from its
+            // init, so there is no walk to skip on its side.
+            if frame % 16 == 7 {
+                let before = cpu.mem.read(POOL, 0x1390);
+                cpu.mem.wr8(READY, 0);
+                cpu.mem.wr8(DT, 1);
+                cpu.mem.wr32(PRIM_PTR, PRIMS);
+                stream.borrow_mut().clear();
+                assert_eq!(cpu.call(WALK, &[]), Stop::Returned);
+                assert_eq!(cpu.mem.read(POOL, 0x1390), before, "{label}: not ready");
+                assert_eq!(cpu.mem.rd32(PRIM_PTR), PRIMS, "{label}: not ready, drawn");
+                cpu.mem.wr8(READY, 1);
+                unready += 1;
+            }
 
             // With the battle-end byte down, neither entry touches the pool.
             if frame % 16 == 15 {
@@ -313,7 +329,12 @@ fn the_effect_pool_matches_retail() {
         }
     }
     assert!(
-        spawned > 2000 && seeded_max > 60 && drawn > 50_000 && side > 0 && ended > 100,
+        spawned > 2000
+            && seeded_max > 60
+            && drawn > 50_000
+            && side > 0
+            && ended > 100
+            && unready > 100,
         "spawned {spawned} children {seeded_max} drawn {drawn} side {side}"
     );
 }

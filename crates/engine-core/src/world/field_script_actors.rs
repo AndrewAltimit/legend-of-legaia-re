@@ -451,7 +451,19 @@ impl World {
         if self.script_actors.arcs.is_empty() {
             return;
         }
-        let scalar = self.move_vm.ramp_ratio.max(1);
+        // The arc helper and its watcher are pool actors the actor walk
+        // visits once a game frame, and the helper steps its cursor by
+        // `DAT_1F800393` (`FUN_801D5C08`): the frame step on the vsync that
+        // opens a game frame, nothing on the vsyncs between
+        // ([`Self::ramp_pool_step`]). Stepped one a vsync, a `25`-frame arc
+        // (step `0x1000 / 25 = 163`) landed on its twenty-sixth vsync where
+        // retail's lands on the first frame past `0x1000`: `kor5` `P2[3]`'s
+        // `C3 17 0A` jump (twenty-five units by vsync `1470`, landed at
+        // `1473`) came down a frame early.
+        let scalar = self.ramp_pool_step();
+        if scalar == 0 {
+            return;
+        }
         let mut arcs = std::mem::take(&mut self.script_actors.arcs);
         arcs.retain_mut(|a| {
             let tick = hop_arc::advance_hop_arc(&mut a.arc, scalar);

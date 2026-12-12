@@ -264,16 +264,19 @@
           || rt.play_battle_ground_drawn();
         if (groundDrawn) {
           /* The grid stands off the origin by the camera focus rounded up
-           * to a whole cell, the translation retail's render pass gives it
-           * alone (`World::battle_ground_grid_shift`, in scaled world units).
-           * Guarded against a cached WASM without the export. */
+           * to a whole cell, and at the focus height: the translation
+           * retail's render pass gives it alone
+           * (`World::battle_ground_grid_shift`, in scaled world units).
+           * Guarded against a cached WASM without the exports. */
           const shift = (typeof rt.play_battle_ground_shift_x === 'function')
             ? [rt.play_battle_ground_shift_x(), rt.play_battle_ground_shift_z()] : null;
+          const lift = (typeof rt.play_battle_ground_shift_y === 'function')
+            ? rt.play_battle_ground_shift_y() : 0;
           /* Retail links every grid quad into one far ordering-table entry
            * (`0x3FEC >> otshift`): the floor never hides what is drawn after
            * it - the native host's `pin_to_far_bucket`. */
           draws.push({
-            meshId: b.ground, x: shift ? shift[0] : 0, y: 0, z: shift ? shift[1] : 0,
+            meshId: b.ground, x: shift ? shift[0] : 0, y: lift, z: shift ? shift[1] : 0,
             rotY: 0, scale: 1.0, cue: b.groundCue, farBucket: true,
           });
         }
@@ -494,6 +497,41 @@
               this.renderer.updateSceneMeshPositions(a.shard.meshId, sp);
             }
             drawMeshId = a.shard.meshId;
+          }
+        }
+        /* A body whose node's `+0x42` is raised draws through the table
+         * renderer, which links each quad as two triangles fanned from its
+         * first corner, each its own primitive
+         * (`play_battle_actor_table_rendered`, the native window's re-cut
+         * posed mesh). The page draws a companion broken into those
+         * triangles over the corners the body mesh holds this frame.
+         * Guarded against a cached WASM without the exports. */
+        if (drawMeshId === a.meshId && typeof rt.play_battle_actor_table_rendered === 'function'
+            && rt.play_battle_actor_table_rendered(i)) {
+          const body = this.renderer.sceneMeshes && this.renderer.sceneMeshes.get(a.meshId);
+          const now = body && body.cpuPositions;
+          if (now) {
+            const fanKey = (a.limbKey || 0) + ':' + (a.blendKey || 0);
+            if (!a.fan || a.fan.key !== fanKey) {
+              const fidx = rt.play_battle_actor_fan_indices(i);
+              const ct = (a.blendKey && typeof rt.play_battle_actor_blend_cba_tsb === 'function')
+                ? rt.play_battle_actor_blend_cba_tsb(i) : rt.play_battle_actor_cba_tsb(i);
+              const fl = (a.limbKey && typeof rt.play_battle_actor_limb_rgba === 'function')
+                ? rt.play_battle_actor_limb_rgba(i)
+                : ((typeof rt.play_battle_actor_flat_rgba === 'function')
+                  ? rt.play_battle_actor_flat_rgba(i) : null);
+              a.fan = window.LegaiaFieldActors.shardMesh(this.renderer,
+                BATTLE_MESH_BASE + 192 + i, fidx, rt.play_battle_actor_uvs(i), ct, fl, a.objectIds);
+              a.fan.idx = fidx;
+              a.fan.key = fanKey;
+            }
+            const fi = a.fan.idx;
+            for (let k = 0; k < fi.length; k++) {
+              const v = fi[k] * 3;
+              a.fan.out[k * 3] = now[v]; a.fan.out[k * 3 + 1] = now[v + 1]; a.fan.out[k * 3 + 2] = now[v + 2];
+            }
+            this.renderer.updateSceneMeshPositions(a.fan.meshId, a.fan.out);
+            drawMeshId = a.fan.meshId;
           }
         }
         const c = (cursor && cursor.length >= (i + 1) * 6) ? i * 6 : -1;

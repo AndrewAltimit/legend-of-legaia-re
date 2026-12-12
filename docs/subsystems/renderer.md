@@ -239,6 +239,25 @@ same pixels as retail's per-edge clip, and since each draw clips in its own
 mesh space - the posed mesh for an animated actor - both brackets agree with
 retail.
 
+**A raised actor's quads are two triangles from the first corner.** The
+renderer's quad arm hands every primitive to the clip as the ring
+`(v0, v1, v3, v2)` (`a0 = 4` at `0x80027864`), and the packet call
+`FUN_80027C6C` fans whatever the clip keeps from its first corner: one `GT3`
+(or `FT3`) per triangle, each linked at its own `AVSZ3`
+(`jal 0x80027C6C` at `0x80027894`; the packet stores at `0x80027CD8` /
+`0x80027E68`). A kept quad is therefore cut along `v0 - v3`, where the
+dispatcher's leaves link a `GT4` that the GPU cuts along `v1 - v2`. A `--watch`
+on a packet of Ozma's (`0xA0`) creature finds both stores under `0x8002789C`,
+and drawn by `ot-soft`, that frame's table reproduces retail's frame to the
+pixel: `169` of the creature's quads stand as `GT3` pairs on `v0 - v3`, in
+buckets of their own, and so do all `46` kept quads of Gola Gola's (`0x8C`)
+flat quads. A raised battle body (`battle_draws::battle_actor_table_rendered`,
+the creature of a cast that raises `+0x42` and a body the defeat fade sinks)
+is re-cut that way on both hosts (`legaia_tmd::mesh::fan_quads_from_first_corner`),
+the second triangle on corners of its own so each is its own primitive to
+the per-primitive plan; cut along `v1 - v2`, every such quad mapped its texels
+over the other pair of triangles. The field's raised actors are not re-cut yet.
+
 **A raised effect part.** Move-VM op `0x10` raises `+0x42` on a part as well,
 and the far arm then replaces more than the clip. `FUN_8002735C` runs `NCLIP`
 on a quad's first three corners and drops it on a negative area
@@ -1031,7 +1050,7 @@ The two buckets are faithful only under retail's camera. They let every
 primitive outside the bucket paint over the floor, nearer or not, and the
 scenes keep meshes below the floor plane that retail's steep follow camera
 frames, at most, as slivers at their seams. A camera swung, tilted toward the
-horizon or pulled back sees those faces whole, painted over the ground:
+horizon or wheeled in sees those faces whole, painted over the ground:
 
 - `taiku2`: the sky shell's lower half lies under the throne room floor.
   Swung (drag orbit `4.8` from the entry spot), the sky covers most of the
@@ -1056,12 +1075,12 @@ mode, like retail, draws it flush.
 
 So both hosts stage a per-frame word through one kernel,
 `engine-world-views::field_view_window::field_ground_drop`: `None` at
-retail's vantage (`retail_vantage`: `F3` off, and a battle frame, a scripted
-shot, or the follow camera at `CameraDistance::Retail` with the knobs at
-identity) under PSX rasterisation, and off the field;
-`Some(FREE_VANTAGE_FLOOR_DROP)` (`8` units, `engine-scene::field_ground`) on
-any other field frame - the default `Far` preset and every clean-raster frame
-included. Under a drop:
+retail's angles under PSX rasterisation - `F3` off, and a battle frame, a
+scripted shot, or the follow camera with the drag / tilt / zoom knobs at
+identity, at any distance preset (`crop_framing` other than `Free`) - and off
+the field; `Some(FREE_VANTAGE_FLOOR_DROP)` (`8` units,
+`engine-scene::field_ground`) on any other field frame, every clean-raster
+frame included. Under a drop:
 
 - a **flat** far-bucket or sorted cell is depth-tested as the plane `8` units
   below it, along each pixel's own ray (`field_ground::dropped_floor_w`): an
@@ -1087,6 +1106,28 @@ the beach 192 units below it - its flat cell `(35, 17)` and the rock pile on
 it - as a pale quad with a dark hole beside the player whenever the camera
 looked past it toward the sea (player at `(30, 22)`, orbit `2.7`, tilt
 `-0.5`).
+
+The default `Far` preset keeps the buckets under PSX mode because PSX mode
+links the meshes per primitive there too, and a dropped floor does not mix
+with a linked mesh: the floor is tested per pixel, the primitive at its one
+link depth, so wherever the floor's pixel stands nearer than the primitive's
+mean the floor wins. A flat sheet lying on far-bucket ground then shows the
+ground over its near half. `town01`'s tide is the case: placed objects on the
+beach's far-bucket cells (object words `0x102C` / `0x103C`, no sort bit),
+drawn as stripes of sand across the sea, one per tide strip, as the tide
+rolled; `jou`'s water did the same. Retail paints the sea whole over the
+beach, as the far bucket says (a PCSX-Redux walk from
+`town01_tetsu_topic_prompt` frames the tide edge as one wavy line).
+
+The pairing holds the other way too: a PSX field frame that takes the drop (a
+swung, tilted or wheeled camera, `F3`) does not link its meshes, and they
+depth-test per pixel as a clean frame's do
+(`field_view_window::field_prim_link_order_under`, which both hosts read for
+`Renderer::set_field_prim_order` and the page's `meanDepth` words). The clean
+near shift then rides through PSX mode: natively the `flags.w = -32` word,
+which no link word equals (a draw's own word is `-1..=-16`, an entry-linked
+one below `-64`); on the page the near word marked with bit `16`
+(`meanDepth` `23`), which no link word carries.
 
 Natively the word rides the scene-lights block (`Renderer::set_field_ground_drop`,
 `ground_drop_param` in the WGSL); the play page stages it as `u_ground_drop`
@@ -3404,7 +3445,12 @@ rasteriser does not divide by `1/w`.
   entries (`shaders::with_affine_emulation`, applied where the module is
   made). On the desktop the emulated build draws the same picture to within
   a handful of pixels a frame; the desktop and browser builds compile the
-  source as written.
+  source as written. The town and field corruption that outlived the
+  emulation on the phone (a saturated colour per primitive, ground texels
+  smeared along rows) was not the driver: it was the widened stage
+  ([renderer-port.md](renderer-port.md#widescreen-enhancement-not-retail)),
+  which any widened desktop window draws the same way. Whether the
+  emulation is still needed on the Adreno 830 has not been re-measured.
 - **Android, the Adreno vertex-stage miscompile:** on the same GPU the
   battle ground's packet colour came out of the VRAM-mesh vertex stage
   wrong per vertex, though every corner of the grid carries one word: dark
@@ -3441,25 +3487,48 @@ rasteriser does not divide by `1/w`.
   applies to the VRAM-mesh modules the game then creates. An Android build
   runs it only when made with `LEGAIA_DIAG_PIPELINE_PROBE` set or with the
   system property `debug.legaia.pipeline_probe` at `1` (`reset` starts over).
+  On that phone the GPU-driver guard's level 2 (no matrix passed by value)
+  clears the crash and the field renders; level 1 (runtime checks off) dies
+  at the same fault address as the modules as written.
 - **Android, the GPU-driver guard:** every Android build names each
   pipeline in a marker file under the pipeline-cache directory while it
   creates it (`renderer/gpu_guard.rs`). A marker left at start-up is a
   launch that died in the driver creating that pipeline, and raises the
-  guard one level for every module created after it: level 1 turns wgpu's
-  runtime checks off (no index clamps, no loop bounding); level 2 also
-  rewrites every helper that took the projection matrix by value to read
-  `u.mvp` itself, as Dawn does for every Qualcomm driver. The level never
-  falls on the same driver, a death at the top level is logged rather than
+  guard for every module created after it: level 1 turns wgpu's runtime
+  checks off (no index clamps, no loop bounding); level 2 also rewrites
+  every helper that took the projection matrix by value to read `u.mvp`
+  itself, as Dawn does for every Qualcomm driver. The level never falls on
+  the same driver, a death at the top level is logged rather than
   escalated, and a new driver starts over, so the guard cannot loop. Each
   level draws the picture of the one below (a desktop PSX town and battle
-  frame are identical at all three), so a launch the user killed mid-build
-  costs nothing visible. The launcher shows one line while a level is in
-  force; `LEGAIA_DIAG_GPU_GUARD` forces a level on any host. An Adreno 8xx
-  stops at level 1, because the matrix rewrite changes the vertex stage its
-  compiler once miscompiled. Builds under way when the app leaves the
-  foreground drop their markers, so a process ended in the background is
-  not counted as a crash. A phone whose driver never crashed, such as the
-  Adreno 830, builds the modules as written.
+  frame are identical at all three, and
+  `every_gpu_guard_level_draws_level_zeros_picture` holds the VRAM-mesh
+  cells' colour and depth bit-identical), so a launch the user killed
+  mid-build costs nothing visible. The launcher shows one line while a
+  level is in force; `LEGAIA_DIAG_GPU_GUARD` forces a level on any host.
+  Builds under way when the app leaves the foreground drop their markers,
+  so a process ended in the background is not counted as a crash. A phone
+  whose driver never crashed, such as the Adreno 830, builds the modules as
+  written.
+- **The guard's driver key:** the guard keeps the adapter's pipeline-cache
+  key (`name vendor:device driver driver_info`) folded to one line, every
+  run of whitespace one space (`driver_key`). An Adreno's `driver_info`
+  spans four lines, the last an empty `Driver Branch:` field, and the
+  record is line-based, so an unfolded key reads back as its first line,
+  never matches the adapter again, and the guard starts over at level 0 on
+  every launch. A record written before the fold (no `format 2` line) names
+  the same driver when its key is a whole-word prefix of the folded one, so
+  its last crash still counts.
+- **How the guard climbs, by GPU family:** most GPUs go up one level per
+  launch that died. An Adreno 7xx goes from level 0 straight to level 2:
+  on the Adreno 730 creating the VRAM-mesh pipeline crashes at level 1 at
+  the same fault address as at level 0, and builds and renders at level 2,
+  so the step through level 1 is a crash the phone does not need. An
+  Adreno 8xx goes to level 1 on any death, but on to level 2 only when a
+  pipeline that raised it to level 1 ends a launch again at level 1
+  (`raised-by` in the record): the matrix rewrite changes the vertex stage
+  that GPU's compiler once miscompiled, and a compiler crash repeats on its
+  pipeline where an unrelated end of the process does not.
 - Texture page (`tsb`) and CLUT base address (`cba`) stay
   `@interpolate(flat)`: they are per-primitive in retail.
 

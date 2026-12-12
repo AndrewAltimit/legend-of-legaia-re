@@ -230,7 +230,10 @@
   <p>On Windows, unpack the <code>.zip</code> with <em>Extract All...</em> first; a program run from inside the zip window cannot find the engine. A <em>Windows protected your PC</em> or <em>Apple could not verify</em> warning is the first start of a program that is not signed by Microsoft or notarised by Apple; <a href="desktop-apps.html#windows">Windows</a> and <a href="desktop-apps.html#macos">macOS</a> say how to let it run. On Linux the game needs ALSA for sound and udev for controllers (<a href="desktop-apps.html#linux">Linux</a>).</p>
 
   <h3 id="stopped">The game stopped with an error.</h3>
-  <p>Started from the launcher, the launcher comes back and says how the game ended and why; the whole log is <code>legaia-engine-game.log</code> in the saves folder. Copy the report from there for an issue.</p>
+  <p>Started from the launcher, the launcher comes back and says how the game ended and why; the whole log is <code>legaia-engine-game.log</code> in the saves folder. Copy the report from there for an issue. A crash keeps your place: the launcher says <em>Play continues from just before it stopped</em>, and <em>Play</em> takes you back there (<a href="desktop-apps.html#port-launcher">the launcher</a>).</p>
+
+  <h3 id="android-closes">The Android app closes every time a game starts.</h3>
+  <p>Some phone GPU drivers crash while preparing the game's graphics. Open the app again: each start that ended that way is remembered and the next one uses a workaround, which draws the same picture. The launcher says in one line while one is in force. If it says none is left, send the report from its message box (<a href="android.html#trouble">if something goes wrong</a>).</p>
 
   <h3 id="no-sound">The play page has no sound.</h3>
   <p>A browser opens no audio until you click or press a key on the page; the sound starts with that press. Check the page's own volume slider and <kbd>F2</kbd> (mute) as well.</p>

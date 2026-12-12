@@ -1620,9 +1620,33 @@ pub const CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     (0xB7, 4, 14, 4),
 ];
 
+/// [`CAPTURE_ARM_COST_TAILS`] on Mednafen ([`CdTiming::Mednafen`]): each
+/// frame's cost rung, run-length coded per arm, off the frame-stepped Mednafen
+/// recording beside an `audio-pcm` cast WAV (`scripts/mednafen/drive-timeline.py`,
+/// the `frame_cost` column the next frame's first row shows). The capture band
+/// has no Mednafen table of its own, so an arm with no row reads the console's
+/// ([`CONSOLE_CAPTURE_ARM_STEPS`]).
+///
+/// Guilty Cross (`cort_guilty_cross_mid_cast`): arms 1 and 2 run `3` as the
+/// table does, but arm 3's frames cost `2` (`332..335` hblanks) from its first,
+/// arm 4's `2` for its first `27` passes and `3` after, and arm 5's `3` for `21`
+/// passes and `2` after (the table leaves arm 5 to the ordinary step, which
+/// runs it at `3`). Read on the table's `3` throughout, every frame of arm
+/// 4's front ran a vsync longer than Mednafen's: its cues keyed two vsyncs into
+/// their pass (the ring drain at a step-`3` frame's work) where Mednafen keys
+/// them one in, and the countdown's lattice moved under them.
+pub const MEDNAFEN_CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
+    // cort_guilty_cross_mid_cast
+    (0x37, 3, 0, 2),
+    (0x37, 4, 0, 2),
+    (0x37, 4, 27, 3),
+    (0x37, 5, 21, 2),
+];
+
 /// [`capture_arm_frame_step`] on the `pass`-th pass (from `0`) of the arm,
 /// with a line's read ending inside it ([`CAPTURE_ARM_READ_TAILS`]) or the
-/// arm's own cost changing class ([`CAPTURE_ARM_COST_TAILS`]).
+/// arm's own cost changing class ([`CAPTURE_ARM_COST_TAILS`],
+/// [`MEDNAFEN_CAPTURE_ARM_COST_TAILS`]).
 pub fn capture_arm_frame_step_on_pass(
     spell: u8,
     phase: u8,
@@ -1645,6 +1669,15 @@ pub fn capture_arm_frame_step_on_pass(
             })
             .flatten()
     });
+    let tail = tail.or_else(|| {
+        (timing == CdTiming::Mednafen)
+            .then(|| {
+                MEDNAFEN_CAPTURE_ARM_COST_TAILS
+                    .iter()
+                    .rfind(|&&(s, p, n, _)| s == spell && p == phase && pass >= n)
+            })
+            .flatten()
+    });
     tail.map(|&(.., step)| step)
         .or_else(|| capture_arm_frame_step(spell, phase, timing))
 }
@@ -1652,6 +1685,28 @@ pub fn capture_arm_frame_step_on_pass(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mednafen_capture_arm_reads_its_own_recordings_rows() {
+        let med = CdTiming::Mednafen;
+        // Guilty Cross: arms 1 and 2 keep the table's `3`, arm 3 costs `2`,
+        // arm 4 `2` then `3`, arm 5 its ordinary step then `2`.
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 1, 10, med), Some(3));
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 3, 0, med), Some(2));
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 4, 26, med), Some(2));
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 4, 27, med), Some(3));
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 5, 20, med), None);
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 5, 21, med), Some(2));
+        // The rows are Mednafen's alone: a console reads its table.
+        assert_eq!(
+            capture_arm_frame_step_on_pass(0x37, 3, 0, CdTiming::Console),
+            capture_arm_frame_step(0x37, 3, CdTiming::Console)
+        );
+        for w in MEDNAFEN_CAPTURE_ARM_COST_TAILS.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            assert!((a.0, a.1, a.2) < (b.0, b.1, b.2), "{a:?} {b:?}");
+        }
+    }
 
     #[test]
     fn a_line_clamped_arm_is_named_on_pcsx_redux_alone() {

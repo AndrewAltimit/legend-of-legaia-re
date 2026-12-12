@@ -953,6 +953,50 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
     Some((blend as u16, Some(lanes)))
 }
 
+/// A seat's bystander dim as the displayed frame drew it: the blend `+0x0C`
+/// and the colour lanes `+0x04` walked back `lag` vsyncs, for a seat whose
+/// tint state machine sits in the dim arm (`+0x21C == 1`), else `None`.
+///
+/// A clip commit whose header byte `+0x87` is set raises the arm on every
+/// live body but the actor and its target (`FUN_8004E13C`), and
+/// `FUN_80050120`'s arm 1 eases the lanes toward `0x20` a channel (`0x80` in
+/// the ten-bit lanes) at scale `4` under weight `0x1000`: `32` lane units a
+/// vsync (`FUN_80050F30`, `8 * scale`). The RAM's lanes are the newest pass's;
+/// the frame on screen stood `32 * lag` units nearer the neutral `0x200` the
+/// dim set out from. A walk back that reaches neutral puts the commit inside
+/// the lag, where the displayed frame may predate the dim, so it seats
+/// nothing (`battle_jou_spoon_v3_hyper_heal_mid_cast`: `0x140` six vsyncs
+/// back reads `.8634` seated on neutral against `.9291` left alone).
+/// `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party seats
+/// (colour `0x30`); its displayed table ghosts Vahn and Gala in a flat
+/// `0x4F`, and seated seven vsyncs back (`0x1A0`) the still reads `.9917`
+/// against `.8850`.
+pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u16, u32)> {
+    const DIM_HOME: i32 = 0x80;
+    const NEUTRAL_LANE: i32 = 0x200;
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+    if !in_ram(p) || game_anchors::u8_at(ram, p + 0x21C) != 1 {
+        return None;
+    }
+    let blend = game_anchors::u32_at(ram, p + 0x0C);
+    let word = game_anchors::u32_at(ram, p + 0x04);
+    let walk = 32 * i32::from(lag);
+    let mut lanes = 0u32;
+    for i in 0..3 {
+        let lane = (word >> (10 * i) & 0x3FF) as i32;
+        let back = match lane.cmp(&DIM_HOME) {
+            std::cmp::Ordering::Greater if lane < NEUTRAL_LANE => lane + walk,
+            std::cmp::Ordering::Less => (lane - walk).max(0),
+            _ => lane,
+        };
+        if lane < NEUTRAL_LANE && back >= NEUTRAL_LANE {
+            return None;
+        }
+        lanes |= (back as u32) << (10 * i);
+    }
+    Some((blend.min(0xFFFF) as u16, lanes | (word & 0xC000_0000)))
+}
+
 /// Every after-image ghost the **displayed** frame drew, as the history
 /// ring holds it ([`legaia_engine_capture::ghost_ring`]).
 ///
@@ -1826,6 +1870,12 @@ impl RetailBattle {
             party_tint_blends: (0..u32::from(party_count))
                 .map(|s| displayed_tint_blend(ram, s, display_lag_vsyncs(ram)))
                 .collect(),
+            dim_lanes: (0..7u32)
+                .filter_map(|s| {
+                    displayed_dim_lanes(ram, s, display_lag_vsyncs(ram))
+                        .map(|(b, l)| (s as u8, b, l))
+                })
+                .collect(),
             monsters: (0..u32::from(monster_count))
                 .map(|m| combatant(ram, 3 + m))
                 .collect(),
@@ -2578,14 +2628,28 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
     // neither. A RAM cursor is never negative - the tick only adds, and the
     // commit, the battle set-up's `rand() % frames << 4` (`0x80051574`) and
     // the loop window store none below zero - so a walk back below zero is
-    // the arithmetic crossing a commit. `battle_jou_gala_finisher_results_retail`'s
-    // Gala holds node `0` (the ring's slot 3) over ring `36, 24, 12`: the walk
-    // back read `-24`, the screen shows `12` (`image` `.977` to `.988`).
-    let ring_shown = (0..=DISPLAYED_FRAMES_BACK)
+    // the arithmetic crossing a commit (`battle_jou_gala_finisher_results_retail`'s
+    // Gala, below: the walk back reads `-24`).
+    //
+    // A node cursor off the ring's newest stamp marks a state saved inside
+    // the pass that body's tick or draw is running in: the tick stamps after
+    // its commit (`jal 0x8004AD80` at `0x80047A3C` / `0x80047B54`, the stamp
+    // at `0x80047EF8..0x80047F0C`), and the draw tick swaps a ghost's ring
+    // cursor into the node word (`0x8004950C`). There the displayed cursor
+    // sits a slot nearer (`battle_jou_gala_finisher_results_retail`'s Gala:
+    // node `0` over ring `36, 24, 12`, the screen shows `24`, `image` `.8828`
+    // to `.9992`, while Vahn and Noa, node on ring, show the displayed slot).
+    // Grade capture: which of the two left the node word is not pinned.
+    let back_slots = if std::env::var_os("LEGAIA_DIAG_S4_NO_RING_STALE").is_none()
+        && cursor != i32::from(game_anchors::u16_at(ram, p + RING_CURSOR))
+    {
+        DISPLAYED_FRAMES_BACK - 1
+    } else {
+        DISPLAYED_FRAMES_BACK
+    };
+    let ring_shown = (0..=back_slots)
         .all(|k| game_anchors::u32_at(ram, p + RING_RECORD + k * 4) == entry)
-        .then(|| {
-            i32::from(game_anchors::u16_at(ram, p + RING_CURSOR + DISPLAYED_FRAMES_BACK * 2) as i16)
-        });
+        .then(|| i32::from(game_anchors::u16_at(ram, p + RING_CURSOR + back_slots * 2) as i16));
     let shown = match ring_shown {
         Some(c) if in_ram(entry) => c,
         _ => cursor - back,

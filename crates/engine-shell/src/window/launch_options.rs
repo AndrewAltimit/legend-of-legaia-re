@@ -546,6 +546,11 @@ pub struct ScreenshotConfig {
     /// (`World::seat_battle_tint_blend`). Time since the flash, which a
     /// replay does not keep. Set by the retail-compare image channel.
     pub seat_tint_blends: Vec<(u8, u32, Option<u32>)>,
+    /// `LEGAIA_SEAT_DIM_LANES=slot:blend:lanes,...`: a seat in the bystander
+    /// dim arm (`+0x21C == 1`) with the blend and colour lanes the capture's
+    /// displayed frame drew (`World::seat_battle_dim`). Set by the
+    /// retail-compare image channel.
+    pub seat_dim_lanes: Vec<(u8, u32, u32)>,
     /// `LEGAIA_SEAT_COMBO_CLOSE=hits:total`: the combo cluster's values
     /// while its anchor glides back out (the glide itself rides
     /// `LEGAIA_SEAT_HUD_GLIDES`, target `(328, 168)`). Set by the
@@ -794,6 +799,10 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_SEAT_FOG_OFFSET`: the camera's eased vertical offset the seated
     /// sheets stand against (`_DAT_8007BCAC`).
     pub seat_fog_offset: Option<i32>,
+    /// `LEGAIA_SEAT_FOG_TINT=r,g,b`: the fog tint `_DAT_8007BCB8..BA` the
+    /// seated sheets are lit by (op `4C 12`, `0x80` neutral), held on the
+    /// capture frame.
+    pub seat_fog_tint: Option<[u8; 3]>,
     /// Raised on the capture frame by the seating pass and taken by the
     /// frame's fog draw, which installs `seat_fog` and re-runs the frame's
     /// render step over it (`BootSession::seat_field_fog`) where the draw
@@ -1736,6 +1745,20 @@ impl ScreenshotConfig {
                         .collect()
                 })
                 .unwrap_or_default(),
+            seat_dim_lanes: std::env::var("LEGAIA_SEAT_DIM_LANES")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let mut f = e.split(':').map(str::trim);
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             seat_sideband_seek: std::env::var("LEGAIA_SEAT_SIDEBAND_SEEK")
                 .ok()
                 .and_then(|v| v.parse().ok()),
@@ -1830,6 +1853,10 @@ impl ScreenshotConfig {
             seat_fog_offset: std::env::var("LEGAIA_SEAT_FOG_OFFSET")
                 .ok()
                 .and_then(|v| v.parse().ok()),
+            seat_fog_tint: std::env::var("LEGAIA_SEAT_FOG_TINT").ok().and_then(|v| {
+                let c: Vec<u8> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                <[u8; 3]>::try_from(c).ok()
+            }),
             script_gate: std::env::var("LEGAIA_SCRIPT_GATE")
                 .ok()
                 .and_then(|v| legaia_engine_capture::script_gate::ScriptGate::from_env(&v)),

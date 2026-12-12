@@ -306,7 +306,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
   </ul>
   <h3>How fast a frame runs</h3>
   <p>The game does not run one game frame per display refresh. The <strong>frame step</strong> is how many <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> (display refreshes, a sixtieth of a second each) one game frame lasts.</p>
-  <p>The cabinet runs on the same measured frame step as the field and the battle: the frame driver times each frame and steps the game by the slowest of its last sixteen. A duel frame&rsquo;s own work fits in one vsync, so a quiet duel runs a game frame every vsync.</p>
+  <p id="frame-pacing">The cabinet runs on the same measured frame step as the field and the battle: the frame driver times each frame and steps the game by the slowest of its last sixteen. A duel frame&rsquo;s own work fits in one vsync, so a quiet duel runs a game frame every vsync.</p>
   <p>What slows it is the announcer. Every line plays through the CD clip player, whose drive polls take about two thirds of the CPU on PCSX-Redux, so:</p>
   <table class="data-table compact narrow">
     <thead><tr><th>While this plays</th><th>One game frame every</th></tr></thead>

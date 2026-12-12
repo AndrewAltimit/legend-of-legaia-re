@@ -294,8 +294,12 @@ fn the_render_pass_stands_the_grid_where_the_focus_shift_does() {
             assert_eq!(half(k), *want, "n {n} rotation {k} {ang:?}");
         }
         let focus = stored.map(|w| -f32::from(w));
-        let (sx, sz) = grid_focus_shift(focus);
-        let v = [sx + i32::from(stored[0]), 0, sz + i32::from(stored[2])];
+        let (sx, sy, sz) = grid_focus_shift(focus);
+        let v = [
+            sx + i32::from(stored[0]),
+            sy + i32::from(stored[1]),
+            sz + i32::from(stored[2]),
+        ];
         for k in 0..3 {
             let turned: i64 = (0..3).map(|c| i64::from(rot[k][c]) * i64::from(v[c])).sum();
             let want = ((i64::from(eye[k]) << 12) + turned) >> 12;

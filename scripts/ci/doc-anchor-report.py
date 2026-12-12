@@ -36,6 +36,11 @@ page - more bare links to it than the doc has. With one, the link is BARE
 (shown with --all): the site sentence was written without the link, which is
 a rewording and not a lost fragment.
 
+Why it stays a report. The pairing is by count, not by sentence, so a generic
+bare link (a breadcrumb, a See also row, a Used by entry) is as likely to be
+the spare one as the sentence that restates the doc link. Read each finding
+against its site sentence; a link that is about something else stays bare.
+
 Usage:
     scripts/ci/doc-anchor-report.py              # counts per page + totals
     scripts/ci/doc-anchor-report.py --list       # also each finding

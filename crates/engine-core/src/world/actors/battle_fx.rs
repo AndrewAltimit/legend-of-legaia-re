@@ -779,7 +779,7 @@ impl World {
     ///   the hide PROT 0968's phase 1 lifts when it drops him in.
     ///
     /// REF: FUN_800513F0, FUN_80046A20
-    fn run_battle_stage_load(&mut self) {
+    pub(in crate::world) fn run_battle_stage_load(&mut self) {
         let kind = if self.battle.entry_fade_white { 1 } else { 2 };
         self.battle.entry_fade_white = false;
         let fade = legaia_engine_system::fade::FadeState::load(
@@ -796,6 +796,26 @@ impl World {
         // which is the passes from `0x85` alone (six on a step of `3`, nine
         // on a step of `2`): the loader's own pass leaves the counter there.
         self.battle.entry_fade = Some(fade);
+        // The loader seats every occupied slot's colour word: the party's
+        // neutral (`0x800515F4`), each monster's half-lit
+        // `MONSTER_SEAT_LANES` (`0x80051874`). The tint pass's decay arm
+        // then eases the monsters up to neutral; a word left at zero eased
+        // every body up from black over twice that span.
+        // PORT: FUN_800513F0 (the `+0x04` stamps)
+        if std::env::var_os("LEGAIA_DIAG_S4_NO_SEAT_LANES").is_none() {
+            use legaia_engine_battle_vm::battle_formulas::{MONSTER_SEAT_LANES, TINT_NEUTRAL};
+            let party = usize::from(self.party.party_count);
+            for (i, a) in self.actors.iter_mut().enumerate() {
+                if !a.active || a.battle.render_flag != 0 {
+                    continue;
+                }
+                if i < party && a.battle_monster_id.is_none() {
+                    a.battle.render_color = TINT_NEUTRAL;
+                } else if a.battle_monster_id.is_some() && i < party + 5 {
+                    a.battle.render_color = MONSTER_SEAT_LANES;
+                }
+            }
+        }
         let first = self
             .actors
             .get(usize::from(self.party.party_count.clamp(1, 3)))
@@ -846,11 +866,12 @@ impl World {
     }
 
     /// Where the ground grid stands this frame, raw battle units off the
-    /// world origin along X and Z: the draw pose's focus rounded up to a
-    /// whole cell, the translation retail's render pass gives the grid alone
+    /// world origin as `(x, y, z)`: the draw pose's focus rounded up to a
+    /// whole cell along X and Z and the focus height along Y, the
+    /// translation retail's render pass gives the grid alone
     /// (`battle_ground_grid::grid_focus_shift`). Both battle hosts draw the
     /// grid under it.
-    pub fn battle_ground_grid_shift(&self) -> (i32, i32) {
+    pub fn battle_ground_grid_shift(&self) -> (i32, i32, i32) {
         legaia_engine_battle_vm::battle_ground_grid::grid_focus_shift(self.battle_draw_pose().focus)
     }
 

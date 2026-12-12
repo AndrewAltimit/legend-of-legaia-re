@@ -316,6 +316,13 @@ uniform mat4 u_gte_mvp;
  * u_mvp * model, a placement off the grid). The run draws as one call, as it
  * does off the camera. */
 uniform highp sampler2D u_gte_inst;
+/* A merged run of field-FX parts (u_gte_draw 3): one mesh of several parts,
+ * each u_part_verts vertices long, every part with registers and a model of
+ * its own. Vertex v is part v / u_part_verts: its row of u_gte_inst holds the
+ * whole-register matrix (texels 0..3, texel 4's x 1 when it has registers, as
+ * an instanced run's) and its model (texels 5..8), in place of u_gte_mvp and
+ * u_model. The parts draw as one call, in part order. */
+uniform int u_part_verts;
 uniform vec4 u_gte_focus;
 uniform vec4 u_gte_eye;
 /* An instanced run of one mesh's placements (renderAssembled's opaque pass):
@@ -368,6 +375,43 @@ uniform int u_fog_enable;    /* 0 off, 1 per-vertex, 2 per-draw */
 uniform float u_curve;
 uniform float u_curve_bias;
 
+/* PSX rasterisation (opt-in, NON-default - the GLSL twin of the native
+ * renderer's psx_params, Renderer::set_psx_mode / LEGAIA_PSX_RENDER):
+ * x, y = framebuffer width and height in pixels (staged on every draw, since
+ * the dynamic light's screen pool reads them too), z = vertex snap on,
+ * w = 15-bit dither on. All zeros - the GL default - is off, so every draw
+ * that never stages it renders exactly as before. Shared by both stages. */
+uniform vec4 u_psx;
+
+/* The GTE's register limits and the stage: (sz_per_w, H, the frame's
+ * primitive count, the stage's width) - see gteSaturateClip. */
+uniform vec4 u_gte_sat;
+
+/* The stage's width in stage pixels (engine-render's psx_stage_w):
+ * u_gte_sat.w, the frame's own width when PSX mode draws a widened view on
+ * the native 240-line canvas (PlayView._psxWideStage), or the PSX screen's
+ * 320 where that is 0. The snap, the native pixel centre and the corners the fragment
+ * stage rebuilds its UVs and colours from all step on this grid; the GTE's
+ * own arithmetic stays on the 320-wide screen it projects onto. */
+float psxStageW() {
+  return u_gte_sat.w > 0.0 ? u_gte_sat.w : 320.0;
+}
+
+/* How many stage pixels one unit of clip x / w spans from the screen's
+ * centre (engine-render's gte_stage_half_w): 160, or half a widened stage.
+ * It reads the eye-space x back as retail's IR1, so SX, the GTE's limits and
+ * the polygon-size limit measure what the console measures. */
+float gteStageHalfW() {
+  return psxStageW() * 0.5;
+}
+
+/* An SX back on clip x / w: a 4:3 stage divides by the literal 160, as the
+ * shader always did, so a compiler that folds the constant draws the 4:3
+ * frame bit for bit as before. */
+float gteStageNdcX(float sx) {
+  return u_gte_sat.w > 0.0 ? (sx - 160.0) / (u_gte_sat.w * 0.5) : (sx - 160.0) / 160.0;
+}
+
 /* Retail's per-primitive near reject - the GLSL twin of engine-render's
  * PRIM_NEAR_WGSL (legaia_render_kernels::prim_near_reject). Every TMD prim
  * handler behind FUN_80043390 drops a primitive whose OTZ (AVSZ3 / AVSZ4 of
@@ -398,7 +442,7 @@ vec2 primSxy(mat4 m, vec3 c) {
   float h = u_prim_near.x;
   float s = u_prim_near.y;
   vec2 half_ = vec2(160.0, 120.0);
-  vec2 ir = clamp(vec2(cl.x * half_.x, -(cl.y - 0.05 * cl.w) * half_.y) * s / h,
+  vec2 ir = clamp(vec2(cl.x * gteStageHalfW(), -(cl.y - 0.05 * cl.w) * half_.y) * s / h,
                   vec2(-32768.0), vec2(32767.0));
   float d = max(clamp(cl.w * s, 0.0, 65535.0), h * 0.5);
   float sx = clamp(half_.x + h * ir.x / d, -1024.0, 1023.0);
@@ -418,7 +462,6 @@ vec2 primSxy(mat4 m, vec3 c) {
  * lands at OF + 2 * IR, the capped divide's real screen point, returned at
  * the cap's depth (w = H / 2 / sz_per_w) so no near-plane clip trims the
  * primitive there; its depth word stays when in range, else the nearest. */
-uniform vec4 u_gte_sat;
 const float GTE_OFY_BIAS = 0.05;
 /* How far above its exact value an eye-space coordinate, and a matrix entry in
  * 4096ths, is read before its floor (GTE_FLOAT_SLACK / GTE_MATRIX_SLACK). */
@@ -471,7 +514,7 @@ bool gteWholeRegisters(vec4 row, vec3 v) {
 vec3 gteEyePoint(mat4 m, vec3 v, bool ground) {
   float s = u_gte_sat.x / u_gte_sat.y;
   vec4 rw = vec4(m[0].w, m[1].w, m[2].w, m[3].w);
-  vec4 rx = vec4(m[0].x, m[1].x, m[2].x, m[3].x) * (160.0 * s);
+  vec4 rx = vec4(m[0].x, m[1].x, m[2].x, m[3].x) * (gteStageHalfW() * s);
   vec4 ry = (rw * GTE_OFY_BIAS - vec4(m[0].y, m[1].y, m[2].y, m[3].y)) * (120.0 * s);
   vec4 rz = rw * u_gte_sat.x;
   /* Whole registers (u_gte_mvp): the product in integers, and a ground cell
@@ -540,9 +583,9 @@ vec4 gteSaturateClip(vec4 clip, vec3 e) {
     float wc = d / u_gte_sat.x;
     float z = -1.0;
     if (w < 0.0 && abs(clip.z / w) <= 1.0) z = clip.z / w;
-    return vec4((sc.x - 160.0) / 160.0 * wc, (120.0 - sc.y) / 120.0 * wc, z * wc, wc);
+    return vec4(gteStageNdcX(sc.x) * wc, (120.0 - sc.y) / 120.0 * wc, z * wc, wc);
   }
-  return vec4((sc.x - 160.0) / 160.0 * w, (120.0 - sc.y) / 120.0 * w, clip.z, w);
+  return vec4(gteStageNdcX(sc.x) * w, (120.0 - sc.y) / 120.0 * w, clip.z, w);
 }
 
 /* Whether the GTE garbles this corner's screen point (engine-render's
@@ -553,7 +596,7 @@ bool primCornerGarbled(mat4 m, vec3 c) {
   float sz = cl.w * u_prim_near.y;
   if (sz < u_prim_near.x * 0.5) return true;
   vec2 half_ = vec2(160.0, 120.0);
-  vec2 off = cl.xy * half_ * u_prim_near.y / sz;
+  vec2 off = cl.xy * vec2(gteStageHalfW(), half_.y) * u_prim_near.y / sz;
   float sx = half_.x + off.x;
   float sy = half_.y - off.y;
   return sx < -1024.0 || sx > 1023.0 || sy < -1024.0 || sy > 1023.0;
@@ -640,13 +683,6 @@ bool primNearRejected(mat4 m, bool clean) {
   return true;
 }
 
-/* PSX rasterisation (opt-in, NON-default - the GLSL twin of the native
- * renderer's psx_params, Renderer::set_psx_mode / LEGAIA_PSX_RENDER):
- * x, y = framebuffer width and height in pixels (staged on every draw, since
- * the dynamic light's screen pool reads them too), z = vertex snap on,
- * w = 15-bit dither on. All zeros - the GL default - is off, so every draw
- * that never stages it renders exactly as before. Shared by both stages. */
-uniform vec4 u_psx;
 /* 1 while the scene pass draws upside down into a copy of the frame that is
  * flipped back after (TmdRenderer.sceneFlip, the play page's PSX native
  * target): the rasteriser's tie rule then reads the window's way on every
@@ -668,6 +704,12 @@ vec4 psxSnapClip(vec4 clip, float vp_w, float vp_h) {
   float nx = (floor(px + ${glslFloat(PSX_SNAP_TIE_BIAS)}) / vp_w) * 2.0 - 1.0;
   float ny = 1.0 - (floor(py + ${glslFloat(PSX_SNAP_TIE_BIAS)}) / vp_h) * 2.0;
   return vec4(nx * clip.w, ny * clip.w, clip.z, clip.w);
+}
+
+/* psxSnapClip on the stage (psxStageW): the literal 320 on a 4:3 stage, as
+ * the shader always passed it. */
+vec4 psxSnapStage(vec4 clip) {
+  return u_gte_sat.w > 0.0 ? psxSnapClip(clip, u_gte_sat.w, 240.0) : psxSnapClip(clip, 320.0, 240.0);
 }
 
 int overworldCurveEntry(int i) {
@@ -744,8 +786,10 @@ float primMeanW(mat4 m, float vw) {
   int word = full % 64 - 1;
   /* A clean frame keeps per-pixel depth but for DRAW_ORDER_NEAR_CLEAN (bit 2,
    * engine-render's clean arm of prim_mean_depth): each vertex tests depth ten
-   * buckets nearer, so a seated NPC paints over the furniture it sits in. */
-  if (u_psx.z < 0.5) {
+   * buckets nearer, so a seated NPC paints over the furniture it sits in. A
+   * PSX frame whose meshes do not link (the dropped floor's frames) marks
+   * the word with bit 16, which no link word carries, and takes this arm. */
+  if (u_psx.z < 0.5 || (word & 16) != 0) {
     if (u_curve > 0.0 || (word & 4) == 0) return -1.0;
     return vw > 0.0 ? max(vw - 320.0 / 6.0, 1.0) : -1.0;
   }
@@ -990,7 +1034,7 @@ vec3 unbentCornerNdc(mat4 m, vec3 c) {
   vec4 clip = m * vec4(c, 1.0);
   if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) clip = gteSaturateClip(clip, gteEyePoint(m, c, false));
   if (clip.w <= 0.0) return vec3(0.0, 0.0, -1.0);
-  if (u_psx.z >= 0.5) clip = psxSnapClip(clip, 320.0, 240.0);
+  if (u_psx.z >= 0.5) clip = psxSnapStage(clip);
   return vec3(clip.xy / clip.w, 1.0);
 }
 
@@ -1036,8 +1080,8 @@ vec3 cornerStage(mat4 m, vec3 c, bool ground) {
     clip = overworldCurve(clip);
   }
   if (clip.w <= 0.0) return vec3(0.0, 0.0, -1.0);
-  vec4 s = psxSnapClip(clip, 320.0, 240.0);
-  return vec3(floor((s.x / s.w * 0.5 + 0.5) * 320.0 + 0.5), floor((0.5 - s.y / s.w * 0.5) * 240.0 + 0.5), 1.0);
+  vec4 s = psxSnapStage(clip);
+  return vec3(floor((s.x / s.w * 0.5 + 0.5) * psxStageW() + 0.5), floor((0.5 - s.y / s.w * 0.5) * 240.0 + 0.5), 1.0);
 }
 
 /* engine-render's overworld_ground_dropped (legaia_engine_field::
@@ -1105,6 +1149,17 @@ void main() {
   mat4 model = inst
     ? mat4(vec4(a_inst_m0.xyz, 0.0), vec4(a_inst_m1.xyz, 0.0), vec4(a_inst_m2.xyz, 0.0), vec4(a_inst_m3.xyz, 1.0))
     : u_model;
+  /* A merged part run's part and model (u_gte_draw 3); nothing is fetched on
+   * any other draw. */
+  bool partRun = u_gte_draw == 3;
+  int partRow = 0;
+  if (partRun) {
+    partRow = gl_VertexID / max(u_part_verts, 1);
+    model = mat4(texelFetch(u_gte_inst, ivec2(5, partRow), 0),
+                 texelFetch(u_gte_inst, ivec2(6, partRow), 0),
+                 texelFetch(u_gte_inst, ivec2(7, partRow), 0),
+                 texelFetch(u_gte_inst, ivec2(8, partRow), 0));
+  }
   /* The draw's clip matrix: its whole registers under a GTE camera
    * (u_gte_draw), the f32 product otherwise - engine-render's staged mvp. */
   mat4 drawMvp = u_gte_draw == 1 ? u_gte_mvp : u_mvp * model;
@@ -1118,6 +1173,15 @@ void main() {
                      texelFetch(u_gte_inst, ivec2(1, gl_InstanceID), 0),
                      texelFetch(u_gte_inst, ivec2(2, gl_InstanceID), 0),
                      texelFetch(u_gte_inst, ivec2(3, gl_InstanceID), 0));
+      gteDraw = true;
+    }
+  }
+  if (partRun) {
+    if (texelFetch(u_gte_inst, ivec2(4, partRow), 0).x > 0.5) {
+      drawMvp = mat4(texelFetch(u_gte_inst, ivec2(0, partRow), 0),
+                     texelFetch(u_gte_inst, ivec2(1, partRow), 0),
+                     texelFetch(u_gte_inst, ivec2(2, partRow), 0),
+                     texelFetch(u_gte_inst, ivec2(3, partRow), 0));
       gteDraw = true;
     }
   }
@@ -1156,7 +1220,13 @@ void main() {
    * draw outside the palette law, textured or not; the fragment stage cues the
    * rest. */
   v_cued = 0;
-  if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
+  /* A light-source row (TSB bit 0x200, field_lit_mesh::tag_lit_rows) under
+   * the dispatcher's raised weight alone (no ramp, IR0 1: v_cue.w 2) keeps the
+   * lit colour as its leaf writes it: engine-render's raised_cue_skipped. */
+  bool raisedSkip = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5 && (a_cba_tsb.y & 0x0200u) != 0u;
+  if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5 && raisedSkip) {
+    v_cued = 1;
+  } else if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
     mat4 m = drawMvp;
     float z = (m * vec4(a_position, 1.0)).w;
     if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) z = gteEyePoint(m, a_position, false).z / u_gte_sat.x;
@@ -1190,13 +1260,13 @@ void main() {
           * (2.0 / 240.0) * gl_Position.w;
       }
     }
-    gl_Position = psxSnapClip(gl_Position, 320.0, 240.0);
+    gl_Position = psxSnapStage(gl_Position);
   }
   /* The native target's pixel centre (engine-render's psx_native_centre):
    * half a stage pixel down and right, so this rasteriser's pixel centre is
    * the GPU's integer sample point. */
   if (u_psx.z >= 1.5 && gl_Position.w > 0.0) {
-    gl_Position.x += gl_Position.w / 320.0;
+    gl_Position.x += u_gte_sat.w > 0.0 ? gl_Position.w / u_gte_sat.w : gl_Position.w / 320.0;
     gl_Position.y -= gl_Position.w / 240.0;
     /* The fill rule's tie, a fraction of a row up (PSX_NATIVE_TIE_ROWS):
      * only on a frame drawn the right way up, where the tie needs it. */

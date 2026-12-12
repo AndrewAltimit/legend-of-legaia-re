@@ -555,3 +555,25 @@ fn a_fill_groups_blend_word_names_its_packet_kind() {
     }
     assert!(flat > 0 && gouraud > 0);
 }
+
+/// The table renderer's fan re-cuts each quad along `v0 - v3`, the second
+/// triangle on corners of its own, and leaves the triangles around it alone.
+#[test]
+fn a_quad_fans_from_its_first_corner() {
+    // A triangle, a quad, a triangle over ten corners.
+    let mut idx = vec![0, 1, 2, 3, 4, 5, 4, 6, 5, 7, 8, 9];
+    let mut next = 10;
+    let mut copies = Vec::new();
+    let n = fan_quads_from_first_corner(&mut idx, |v| {
+        copies.push(v);
+        next += 1;
+        next - 1
+    });
+    assert_eq!(n, 1);
+    assert_eq!(copies, vec![3, 6]);
+    assert_eq!(idx, vec![0, 1, 2, 3, 4, 6, 10, 11, 5, 7, 8, 9]);
+    // Two triangles that each push their own corners are not a quad.
+    let mut own = vec![0, 1, 2, 3, 4, 5];
+    assert_eq!(fan_quads_from_first_corner(&mut own, |v| v), 0);
+    assert_eq!(own, vec![0, 1, 2, 3, 4, 5]);
+}

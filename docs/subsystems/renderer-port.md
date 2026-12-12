@@ -247,6 +247,16 @@ pair's `cast` scene at a 4-level threshold the share of pixels apart is under 3%
 through the readout against about 17% read raw. The instrument stays the window's alone: the page scores
 no PCSX-Redux capture.
 
+The page's readout samples the frame through a `highp` sampler and takes each
+channel back to its whole byte before the cut. A fragment shader's `sampler2D`
+defaults to `lowp`, and a driver that answers that at half precision hands
+`136 / 255` back as `0.5332`, which a cut by eight took for 5-bit `16`: every
+fade on the page ran one level dark at 5-bit `17`, `21`, `25` and `29`, where the
+window's `f32` read is exact. Made exact, the host pair under `--mode retail` at
+a zero threshold went from `4.34%` of pixels apart to `0.07%` on `cast` (its worst
+frame from `50.49%` to `0.66%`), `0.92%` to `0.01%` on `cave_walk` and `0.82%` to
+`0.05%` on `lamp_walk`.
+
 **The screen-space pass dithers its polygons too.** The GPU dithers a
 `POLY_G4` and a `POLY_GT4` as it writes them, opaque or not. The console dithers a
 `POLY_FT4` as well, so a flat textured quad linked behind the 2D chrome (a fog
@@ -697,6 +707,10 @@ vertex stage reads as `u_gte_mvp` with the integer `MVMVA` (`gteMvmva`) and the
 focus and eye words (`u_gte_focus`, `u_gte_eye`). A draw under the camera takes
 registers of its own: an instanced run carries them per instance (`u_gte_inst`, an
 RGBA32F row an instance, read by `gl_InstanceID`), so it still draws as one call.
+Consecutive field-FX parts of one shape merge the same way into one mesh: each
+part's registers and model ride its row (`u_gte_draw` 3, the row
+`gl_VertexID / u_part_verts`), so the overworld's river mist, 32 parts, draws as
+one opaque and one blend call.
 A field move-VM part or draw-kind-4 node, which the page otherwise bakes into
 its world-space effect stream, keeps its own frame and model under the camera
 (`play_field_fx_part_*`), as the window's field-FX pass draws each part through
@@ -719,7 +733,13 @@ radius (`+0x1E`) or its flag `+0x12 & 0x800`. A script's 24-bit colour write cle
 it (`World::object_colour_word_cleared`), and a light-source row takes no part
 (`TSB_LIT_ROW_BIT`). An overworld decoration cues toward `0xD0D0D0` instead, by its
 `TR` z with the same bit raised. `DRAW_ORDER_CUE_RAISED` carries it in PSX mode on
-the window; the page does not draw it.
+the window. The page reads the same words per placed object and terrain cell
+(`field_placement_cue_words`, `field_terrain_cue_words`), stages the cue the same
+way (`_placementCue`: `RAISED_CUE` with no ramp, or a constant weight with its low
+bit set), passes over a lit row in its vertex stage (the lit copy carries
+`TSB_LIT_ROW_BIT`, as the window's does), and takes a decoration's cue off its
+cell's registers (`play_decoration_cue_ir0`). On the host pair's `lamp_walk`
+under `--mode retail` this took the mean pixels apart from `1.21%` to `0.82%`.
 
 ### What the clean rasteriser leaves on a retail frame
 
@@ -878,7 +898,10 @@ The clean picture takes none of this.
 
 In PSX mode the field pass draws each primitive at the depth of its ordering-table
 link rather than per pixel (`Renderer::set_field_prim_order`, `prim_mean_depth` on
-the vertex stage). Retail has no depth buffer, and three rules set the link:
+the vertex stage), wherever the ground keeps retail's buckets: a frame whose ground
+takes the dropped floor depth-tests its meshes per pixel instead
+([renderer](renderer.md#off-retails-vantage-the-floor-is-depth-tested-a-few-units-lower)).
+Retail has no depth buffer, and three rules set the link:
 
 - A primitive links at the mean `SZ` of its corners (`mfc2 s2, OTZ` / `andi s2,
   s2, 0xFFFC` / `addu s2, s2, t0` in `FUN_80043B58`), a corner behind the eye
@@ -1926,6 +1949,46 @@ window's size. PSX mode draws its native 240 lines at the view's ratio
 at stage scale 1, and the GTE register limits clamp at `-1024..1023`, wider
 than any widened display, so PSX mode and widescreen compose rather than one
 forcing the other off.
+
+**The widened stage.** On that target a stage pixel is a target pixel, so
+the stage is as wide as the target: `426` pixels at 16:9, not the PSX
+screen's `320`. The renderer stages the width
+(`prim_near_reject::psx_stage_width`, the fourth word of the scene-lights
+block's `gte_sat`, `0` for a 4:3 view) and the scene viewport's origin in
+the target (`ground_drop.zw`, non-zero for a pillarboxed shot), and every
+stage-pixel step in the mesh vertex stages reads them through
+`psx_stage_w()` and `psx_stage_origin()`: the vertex snap, the native
+target's pixel centre, and the primitive corners the fragment stage
+rebuilds its UVs and colours from ([the GPU's own
+interpolation](#the-gpus-own-interpolation)), which are written on the
+target's own pixels.
+
+The GTE's arithmetic stays retail's. The widened projection narrows clip
+`x` by `320` over the stage's width, and `gte_stage_half_w()` (half the
+stage) reads it back as the eye-space `x`, so `IR1`, `SX` with its centre
+`160`, the register limits and the GPU's polygon-size limit (`packet_sxy`,
+`prim_sxy`) are the values the console computes for the same point; only
+the step back to clip space spreads the screen over the wider stage. A
+corner lands on the 4:3 stage's pixel plus the widening's half, whole
+pixels throughout (`a_widened_stage_keeps_retails_screen_points_on_both_hosts`).
+Read on the 4:3 screen, a widened frame's spans came out narrowed by the
+same factor, so a primitive the console skips as past `1023` pixels drew.
+
+With the 320-wide grid stretched over the wider target, or the stage left
+at the target's corner under a pillarboxed shot, the corners stood up to a
+third of the frame off the pixels rebuilt from them and the extrapolated
+bytes clamped: field and town models drew a saturated colour per
+primitive, ground texels smeared along rows, and a battle body lost its
+texture detail to flat patches (Tetsu's face without its eyes). A phone's
+screen is always wider than 4:3, so the Android build showed it on every
+frame of PSX mode; the desktop showed it only in a widened window.
+
+The play page draws a widened PSX frame the same way: its 240-line canvas
+at the view's ratio is a native target (`PlayView._psxWideStage`, staged as
+the renderer's `psxWideStage` into `u_gte_sat.w` and `u_psx.z = 2`), with
+the screen primitives' native centre and the flipped scene pass of the
+320 x 240 canvas. Its pillarbox draws bars over a full-width frame, so it
+has no inset stage.
 
 **Culls.** Retail rejects what falls outside the 4:3 screen. A cull that
 only decides what is drawn widens with the view; one that feeds game state,

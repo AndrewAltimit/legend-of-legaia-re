@@ -267,23 +267,24 @@ pub fn flow_state_for(phase: Option<&CommandPhase>, menu: BattleMenuKind) -> Bat
     }
 }
 
-/// A tutorial box the World has resolved to text and queued for display.
-///
-/// The queue is the engine's re-host of retail's single on-screen message box
-/// plus its `ctx[+0x6B2]` busy flag: while any box is queued the battle loop is
-/// parked, exactly as `FUN_801D0748` returns early when `FUN_801D9BBC` reports
-/// a box up.
+/// A battle message box the World has resolved to text: an overlay-967
+/// sparring prompt (a standing text actor that holds nothing), or one of
+/// the two boxes the battle's box queue parks the loop on - the sparring
+/// caption and the battle-open formation banner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveTutorialBox {
     /// The prompt text, disc-sourced. `'|'` hard breaks are already newlines.
     pub text: String,
     /// Raw style index `0..=9` as passed to the retail emitter `FUN_801F747C`.
     pub style: u8,
-    /// Styles `2..=7` wait for the player to acknowledge; `0`, `1`, `8`, `9`
-    /// dismiss on their own.
+    /// Styles `2..=7`: the emitter's `s4` (`FUN_801F747C`), which picks the
+    /// prompt's text-actor key (`2`, not `1`) and its dark frame skin. The
+    /// name is the emitter's own reading; the prompt does not wait - kind
+    /// `0x0D` is drawn and never waited on (`FUN_80031D00`). On a queued box
+    /// it means Cross dismisses it.
     pub waits_for_input: bool,
-    /// Frames left before a non-waiting box dismisses itself. Unused when
-    /// [`Self::waits_for_input`].
+    /// Frames left before a queued box dismisses itself (the sparring
+    /// caption's hold). Unused by a standing prompt.
     pub frames_remaining: u16,
     /// Dispatch group: every box one hook dispatch registered shares a
     /// value, and the whole front group is on screen at once (each box is
@@ -298,14 +299,10 @@ pub struct ActiveTutorialBox {
     /// [`legaia_engine_battle::battle_tutorial::SPARRING_CAPTION_RECT`]). `None` for every
     /// `FUN_801F747C` emission.
     pub placed: Option<(i16, i16, i16, i16)>,
-    /// A self-dismissing prompt of the 967 emitter - the text actor it
-    /// registers under sort key `1`. Retail never times that node out: it
-    /// stands until the next key-`1` registration reuses it or the hook
-    /// unregisters it, so when this box leaves the queue it becomes the
-    /// world's standing prompt
-    /// (`legaia_engine_battle_loop::battle_state::BattleState::tutorial_standing`). `false` for a
-    /// waiting box (key `2`), the sparring caption and the battle-open
-    /// banner, which are other actors.
+    /// A prompt of the 967 emitter: a standing text actor
+    /// (`legaia_engine_battle_loop::battle_state::BattleState::tutorial_standing`),
+    /// never queued. `false` for the sparring caption and the battle-open
+    /// banner.
     pub stands: bool,
 }
 
@@ -344,16 +341,6 @@ impl ActiveTutorialBox {
             .map(|s| s.box_rect(text_width, self.lines()))
     }
 }
-
-/// How long a non-waiting tutorial box holds the battle loop, in frames.
-///
-/// Retail's self-dismissing prompt holds nothing and is never timed out: its
-/// text actor stands until the next one replaces it. The engine's box queue
-/// parks the loop on every box, so a non-waiting one needs a duration - the
-/// dialog layer's standard auto-advance dwell - after which it leaves the
-/// queue and stands on screen as retail's does
-/// ([`ActiveTutorialBox::stands`]).
-pub const TUTORIAL_BOX_AUTO_FRAMES: u16 = 150;
 
 #[cfg(test)]
 mod tests {

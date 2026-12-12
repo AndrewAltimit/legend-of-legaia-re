@@ -615,7 +615,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>The port keeps a <code>320 &times; 240</code> logical screen whose row <code>y</code> is retail&rsquo;s draw row <code>y</code>: the <code>OFY = 114</code> bias puts the GTE origin on the same row in both.</p>
 
   <h4 id="img-accuracy-mode">The child draws the way the GPU does</h4>
-  <p>Because the channel is the accuracy metric, the child runs with <code>--retail --psx-render</code>: PSX mode on the <a href="../subsystems/renderer-port.html">native target</a>. Every pass is drawn at the display&rsquo;s own <code>320 &times; 240</code>, with retail&rsquo;s vertex snap, fill rule, texel rounding and dither. Its capture is the native frame, compared pixel for pixel with the crop.</p>
+  <p>Because the channel is the accuracy metric, the child runs with <code>--retail --psx-render</code>: PSX mode on the <a href="../subsystems/renderer-port.html#the-native-target">native target</a>. Every pass is drawn at the display&rsquo;s own <code>320 &times; 240</code>, with retail&rsquo;s vertex snap, fill rule, texel rounding and dither. Its capture is the native frame, compared pixel for pixel with the crop.</p>
   <p>A state made in PCSX-Redux is the one exception to the console&rsquo;s rules. That emulator&rsquo;s software GPU differs from the console in three ways (<a href="retail-compare-divergence.html#a-pcsx-redux-frame-keeps-what-the-console-floors">a PCSX-Redux frame keeps what the console floors</a>):</p>
   <ul class="bullets">
     <li>it takes the texel without the console&rsquo;s half-texel bias;</li>

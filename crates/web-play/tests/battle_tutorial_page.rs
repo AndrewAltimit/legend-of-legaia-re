@@ -234,15 +234,21 @@ fn the_play_page_shows_the_sparring_tutorial_under_the_disc_condition() {
         "the first box is the disc's sparring caption, not port wording"
     );
     assert_ne!(norm(&first), norm(intro), "the caption precedes lesson 0");
-    // Any press ends the caption; the lesson-0 intro follows it.
+    // Any press ends the caption; the lesson-0 intro follows it. Only the
+    // caption is pressed: a 967 prompt holds nothing, so a press past it
+    // would reach the menu under it.
     let mut t = None;
+    let mut caption_up = true;
     for i in 0..900u32 {
-        if i.is_multiple_of(6) {
+        if caption_up && i.is_multiple_of(6) {
             tap(&mut rt, PadButton::Cross.mask());
         } else {
             step(&mut rt);
         }
         let j = json(&rt.play_battle_tutorial_json());
+        caption_up = j["box"]["text"]
+            .as_str()
+            .is_some_and(|x| norm(x) == norm(&caption));
         if j["box"].is_object()
             && j["box"]["text"]
                 .as_str()

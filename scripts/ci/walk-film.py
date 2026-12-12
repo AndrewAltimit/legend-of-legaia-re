@@ -244,7 +244,14 @@ def music_events(rows, key, retail, until=None):
             await_key = True
         keyed = (r["mk"] > 0) if not retail else bool(cur["mv"] & ~prev["mv"])
         if await_key and keyed and cur["open"]:
-            ev.append(("key", v, ""))
+            # Both sides on the vsync the KON is written at. Retail's calc
+            # stages the note-on (the voice record's `+0x6` rises) and its
+            # next calc's head flush writes the KON (`jal 0x80065BAC` at
+            # `0x80062FDC`); the film samples ahead of each vsync's calc, so
+            # the record shows on the flush's vsync. The port writes its KON
+            # at the end of the vsync the note-on fired in, which is that same
+            # flush, a row on from the key-ons it counts.
+            ev.append(("key", v if retail else v + 1, ""))
             await_key = False
         if cur["side"] and not prev["side"]:
             ev.append(("side", v, cur["sreq"]))

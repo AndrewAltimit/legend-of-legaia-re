@@ -350,7 +350,7 @@ of `FUN_801DC0A0` stores `0xFD`, and nothing increments it.
 | `SceneTransitionInput::start_gate`, `stream_busy` | `_DAT_8007BC20` and `FUN_8003DE7C(1)` are CD-stream busy words (writers `0x8003D65C`, `0x8003EB78`); the port reads whole entries synchronously |
 | `WorldMapController::horizon_alt_band` | `_DAT_8007B74C` is the back-buffer page flag the frame flip toggles (`0x80017284`, `0x800176D8`); the port composes one frame, so the first band is the right one |
 | `HubEnv::progress_a`, `progress_b` | `_DAT_8007B868` is the dual-mode word (`dual_mode_gate` above) and `_DAT_8007B98C` the debug-mode word ([`boot.md`](../subsystems/boot.md)); a retail boot leaves both clear |
-| `BattleTutorial::box_up` | the engine parks the whole battle tick while a box is up, so the dispatcher never runs under one (`tutorial_flow::set_battle_flow`) |
+| `BattleTutorial::box_up` | retail's `ctx[+0x6B2]` is the glide stepper's return; the engine stages each edge's emission until the menu reads its pad (`BattleState::tutorial_boxes_due`) instead of suppressing the dispatch |
 | `RecipientWindowRects::party_compare` | the picker script `0x801E4E84` opens window 36 alone; window 41 is the whole buy flow's and draws through `shop_screen_draws` |
 | `SubScreenInput::sellable_items_available`, `spinner_result` | the shop's mode select runs in the shop session (`shop_cues::shop_root_labels` greys Sell on the same bag scan); the save screen machine opens only the card contexts |
 | `StatusModifiers::immobilised_eva_mult`, `FieldLocomotion::action_params` | tuning defaults written by `Default`, which the tool reads as a zero; the values are the intended ones |
@@ -2076,6 +2076,7 @@ base was in doubt.
 | `801E380C` `step`, `801E3C90` `read_file`, `801E3D68` `write_file`, `801E435C` `poll_events_a` | full | read from the menu image (PROT 0899, base `0x801CE818`); the phase stores `read_file` / `write_file` fold in are their caller's (`0x801E1618`, `0x801E15B4`) |
 | `801E13B8` `CardWriteMachine` | partial | the dispatch, delays and format retry match; the format arm's closing stores `0x801E164C..0x801E1660` are not modelled |
 | `80024190` field save actor `tick` | full | the jump table at `0x80010898` matches the state arms |
+| `801DBB8C` `LabelState::opened` | partial | read from the battle-action image (the 4-instruction PROT 0897 dump is another overlay's bytes at the same VA): the block stores `+0x00..+0x0A`, the handle at `0x801F4E0C` and the selector at `0x8007BB8C` match (`open_selector`); the clear of `_DAT_8007B458` (`0x801DBBA8`) is held in no port field, and the differential checks it |
 | `801F1278` `MaskedBytes` | `REF` | the `+0x8E` / `+0x8F` save-force-restore (`0x801F12D8..0x801F1314`) writes nothing the engine models; the routine stays ported through its other slices |
 
 **Every permissive edge in the set is a name collision, so every tag stands.**
@@ -2084,8 +2085,10 @@ each anchor ends, in one hop, on a host function that calls a same-named method
 of some other type. And no non-test source outside the anchor's own file names
 its type (`SceneNameEntry`, `ActorNodePool`, `FieldSaveScreenActor`,
 `StreamLoadQueue`, `StreamFileHost`, `StreamSlotSm`, `CardIoState`,
-`CardWriteMachine`) or its free function (`poll_events_a`, `sync_scene_name`),
-so no host could hold a receiver for the call. The colliding edges:
+`CardWriteMachine`, `LabelState`) or its free function (`poll_events_a`,
+`sync_scene_name`), so no host could hold a receiver for the call. Which
+parent the BFS reports moves as the tree grows (any caller of a same-named
+method will do); the collision does not. The colliding edges:
 
 | anchor | permissive parent | the call it actually makes |
 |---|---|---|
@@ -2097,6 +2100,7 @@ so no host could hold a receiver for the call. The colliding edges:
 | `arm`, `801F17F8` `step` | the Muscle Dome first-visit rows, the asset browser's `window_event` | other `arm` / `step` methods |
 | `reset`, `step`, `read_file`, `write_file`, `poll_events_a` | the play window's `window_event`, `RecordLog::flush`, `asset` `disc_map_cmd`, the asset browser | other types' methods of those names; `poll_events_a` hangs off `CardIoState::step` |
 | `CardWriteMachine` `tick` | `asset-viewer` `WorldApp::window_event` | the viewer's own `tick` calls |
+| `801DBB8C` `opened` | `CastPace::ticked` | `Picture::opened`, the cast pacer's own picture latch |
 
 ## The permissive-graph rows
 
@@ -2104,7 +2108,7 @@ The audit's "tagged, live on the permissive graph only" section lists tagged
 `REPLACED-BY` symbols with an edge on the permissive graph alone. Each of those
 rows has been read: its type or module is named by nothing outside its own file,
 and the edge is a method name shared with something else (`new`, `free`, `read`,
-`close`, `tick`, `step`, `arm`, `reset`, `read_file`, `write_file`). The
+`close`, `tick`, `step`, `arm`, `reset`, `read_file`, `write_file`, `opened`). The
 disclosures stand; none of them is a wiring gap. A new row is worth the same
 check: grep the type's name outside its module before believing either graph.
 

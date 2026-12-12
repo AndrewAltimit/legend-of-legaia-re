@@ -2261,7 +2261,7 @@ side, so they pair by call rather than by step name:
 | `effect_draws::effect_billboards` (effect-pool billboards) | `build_effect_billboards` | `build_battle_fx` / `build_field_fx` |
 | `effect_draws::effect_model_draws` (effect models, parts, kind-4 nodes, shadows, field stager parts) | `build_effect_draws` | `build_battle_fx` / `build_field_fx` |
 | `BootSession::step_overlay_sfx` | `tick_menu_sfx`, in the arms that freeze the field | the export `play_tick_overlay_sfx`, from the page's frame loop |
-| `session::step_npc_clip_players` | `drain_anim_cues`, after the tick's re-targets | `drive_npc_clips` (`FieldActors::drive`), after the same |
+| `World::run_field_npc_clips` (cue drain, re-target, step of the world's clip players) | `drain_anim_cues` | `drive_npc_clips` (`FieldActors::drive`) |
 | `BootSession::step_name_entry_frame` | `BootSession::claim_tick`, from `sim_tick` | `BootSession::claim_tick`, from `frame_ticks` |
 | `BootSession::step_field_fog` | `tick_frame_tail_effects` | `tick_field_fog_prims`, inside `tick_frame` |
 
@@ -2279,7 +2279,7 @@ the rumble actuator both hosts read through `BootSession::rumble_frame`. Under
 a screen that freezes the field neither host reaches the audio frame;
 `step_overlay_sfx` steps the scheduler alone there.
 
-`step_npc_clip_players` asks `World::field_npc_clips_advance` **per tick**.
+The clip players are the world's (`World::npc_clip_players`), not each host's: both draw from one set, and the headless frame tail steps it too, so a walk film's frame-cost model reads the pose a host draws. The step asks `World::field_npc_clips_advance` **per tick**.
 Retail reaches the per-actor anim tick (`FUN_800204F8`) once per field frame,
 so a display frame that drains several ticks across a mode edge advances the
 clips for exactly the ticks the field owned. The window used to ask once per
@@ -2860,7 +2860,7 @@ Three more surfaces sit outside every tier:
 | ground shadow, default draw-kind-4 arm | `engine-effects::effect_default_arm` (`FUN_80028158`), `World::active_effect_kind4_draws`, `engine-world-views::battle_draws::battle_ground_shadows` ([`effect-vm.md`](../subsystems/effect-vm.md#the-default-arms-draw)) |
 | move-FX spawn to sound | `BootSession::step_effect_scene_graphs`, over `engine-session::battle_fx::spawn_pending_move_fx` |
 | scene matrix for FX passes | `battle_scene_mvp`, at the stage's 4:3 |
-| ground grid placement and culls | `World::battle_ground_grid_shift` (the focus rounded up to a whole cell, `battle_ground_grid::grid_focus_shift`) and `World::battle_ground_cell_mask` (`cell_mask_shifted` under the draw pose), over `build_ground_grid_rgbc_retail_plane` ([`battle-stage-camera.md`](../subsystems/battle-stage-camera.md#the-grid-follows-the-focus)) |
+| ground grid placement and culls | `World::battle_ground_grid_shift` (the focus rounded up to a whole cell along X and Z, the focus height along Y, `battle_ground_grid::grid_focus_shift`) and `World::battle_ground_cell_mask` (`cell_mask_shifted` under the draw pose), over `build_ground_grid_rgbc_retail_plane` ([`battle-stage-camera.md`](../subsystems/battle-stage-camera.md#the-grid-follows-the-focus)) |
 | labels | `engine-scene::battle_overlay_readers::battle_ui_strings_for_disc`; `SCUS_LABELS` and `OVERLAY_LABELS` share no key |
 | party wipe | `GameOverOutcome::ReturnToTitle`; the whole overlay list is empty for the hold |
 | spoils leader | `engine-battle-hud::battle_spoils_leader` |

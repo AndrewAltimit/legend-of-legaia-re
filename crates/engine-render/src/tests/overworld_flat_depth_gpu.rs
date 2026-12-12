@@ -7,11 +7,16 @@
 //! vacuously) with no GPU adapter.
 
 use super::screen_overlay_gpu::headless_device;
-use crate::renderer::VRAM_VERTEX_STRIDE;
+use crate::renderer::{GuardLevel, VRAM_VERTEX_STRIDE};
 use crate::shaders::{VRAM_MESH_SHADER_SRC, compose_psx_shader};
 use wgpu::util::DeviceExt;
 
 const SIDE: u32 = 16;
+
+thread_local! {
+    /// The GPU-driver guard level the cells' module is built at.
+    static GUARD_LEVEL: std::cell::Cell<GuardLevel> = const { std::cell::Cell::new(GuardLevel::Off) };
+}
 const NEAR: f32 = 1.0;
 const FAR: f32 = 10_000.0;
 
@@ -125,10 +130,19 @@ fn render_cell_flags(
     uniforms[16 + 4 * 4 + 3] = sz_scale;
     uniforms[16 + 4 * 4 + 2] = flags_z;
 
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("flat depth test shader"),
-        source: wgpu::ShaderSource::Wgsl(compose_psx_shader(VRAM_MESH_SHADER_SRC).into()),
-    });
+    // The module as the GPU-driver guard's level builds it (`gpu_guard`).
+    let level = GUARD_LEVEL.with(std::cell::Cell::get);
+    let shader = crate::renderer::pipes::create_module(
+        device,
+        wgpu::ShaderModuleDescriptor {
+            label: Some("flat depth test shader"),
+            source: wgpu::ShaderSource::Wgsl(
+                crate::renderer::guarded_source(compose_psx_shader(VRAM_MESH_SHADER_SRC), level)
+                    .into(),
+            ),
+        },
+        level >= GuardLevel::Unchecked,
+    );
     let ubgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: None,
         entries: &[wgpu::BindGroupLayoutEntry {
@@ -705,4 +719,43 @@ fn a_clean_near_word_shifts_every_pixel_ten_buckets_nearer() {
         checked += 1;
     }
     assert!(checked > 0);
+}
+
+/// Every GPU-driver guard level draws the VRAM-mesh picture of level 0, bit
+/// for bit: colour and depth, over the flat, sorted, mean-corner and plain
+/// cells (`renderer/gpu_guard.rs`; an Adreno 7xx jumps to level 2 on its
+/// first crash on the strength of this).
+#[test]
+fn every_gpu_guard_level_draws_level_zeros_picture() {
+    let Some((device, queue)) = headless_device() else {
+        return;
+    };
+    let draw = |level: GuardLevel| {
+        GUARD_LEVEL.with(|l| l.set(level));
+        let out: Vec<_> = [
+            (1.0, 0.0, true, FarBucket::None),
+            (0.5, 0.0, false, FarBucket::None),
+            (1.0, 0.0, true, FarBucket::Sloped),
+            (1.0, 0.0, true, FarBucket::Flat),
+            (1.0, 0.0, true, FarBucket::MeanPrim),
+        ]
+        .into_iter()
+        .map(|(sz, z, refs, far)| render_cell_flags(&device, &queue, sz, z, refs, 0x7FFF, far))
+        .collect();
+        GUARD_LEVEL.with(|l| l.set(GuardLevel::Off));
+        out
+    };
+    let base = draw(GuardLevel::Off);
+    for level in [GuardLevel::Unchecked, GuardLevel::MatrixByUniform] {
+        let got = draw(level);
+        for (i, ((bd, bc), (gd, gc))) in base.iter().zip(&got).enumerate() {
+            assert!(bc.iter().any(|p| *p != [0; 4]), "case {i} drew nothing");
+            assert_eq!(bc, gc, "{level:?} case {i}: colour");
+            let (bd, gd): (Vec<u32>, Vec<u32>) = (
+                bd.iter().map(|d| d.to_bits()).collect(),
+                gd.iter().map(|d| d.to_bits()).collect(),
+            );
+            assert_eq!(bd, gd, "{level:?} case {i}: depth");
+        }
+    }
 }

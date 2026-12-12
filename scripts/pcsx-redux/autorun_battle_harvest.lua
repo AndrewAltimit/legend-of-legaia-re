@@ -79,6 +79,16 @@
 --                    nobody to heal
 --   LEGAIA_FINISH    1 = once the Spirit rounds are over, write every monster's
 --                    HP to 1 at the prompt, so the party's attacks end the fight
+--   LEGAIA_ROUNDS_START / LEGAIA_RING_START  resume from one of the harvest's
+--                    own mid-fight states: the round count and the Attack-arm
+--                    cursor (presses at the ring after the Spirit rounds, mod 4)
+--                    the run had there, so the rest of the fight takes the same
+--                    pad and pokes (a --fast run from the state then replays the
+--                    original run; check the rand() seed 0x80009010 at a later
+--                    state of it)
+--   LEGAIA_HOLD_EXTRA  `,`-separated vsyncs into a monster's action band to
+--                    save as well (<key>_..._h<hold>_v<vsync>), outside the
+--                    per-key count: the earlier passes of a held capture
 --   LEGAIA_HOLD_MODULE / LEGAIA_HOLD_MAGIC  vsyncs into a module / cast band
 --                    before its capture (default LEGAIA_HOLD)
 --   LEGAIA_SAVE_PRE  1 = also keep a pre-cast state for each cast captured: the
@@ -370,7 +380,15 @@ local function round_pokes(round)
     end
 end
 
-local ring_i = 0
+local ring_i = probe.getenv_num("LEGAIA_RING_START", 0)
+-- Resuming a harvest from one of its own mid-fight states: the round count it
+-- had there (the source state starts in battle, which would reset it to 0).
+P.ROUNDS_START = probe.getenv_num("LEGAIA_ROUNDS_START", 0)
+-- Extra saves inside a monster's action band, at these vsyncs into it
+-- (`,`-separated), beside the LEGAIA_HOLD capture: the passes a held still
+-- displays (its displayed_source state).
+P.HOLD_EXTRA, P.extra_done = {}, {}
+for h in string.gmatch(os.getenv("LEGAIA_HOLD_EXTRA") or "", "%d+") do P.HOLD_EXTRA[tonumber(h)] = true end
 P.art = {}
 P.input_i = 1
 P.held_pre = nil
@@ -612,7 +630,7 @@ probe.run({
             if mode == 0x14 or mode == 0x15 then
                 if last_mode ~= 0x14 and last_mode ~= 0x15 then
                     battles = battles + 1
-                    rounds = 0
+                    rounds = last_mode == nil and P.ROUNDS_START or 0
                     if want_armed == want_i then want_i = want_i + 1 end
                 end
             end
@@ -783,6 +801,10 @@ probe.run({
                         fh:close()
                         P.held_pre = nil
                         logf("CKPT %s vsync=%d", name, vsync)
+                    elseif P.HOLD_EXTRA[vsync - band_since] and not P.extra_done[key .. (vsync - band_since)] then
+                        P.extra_done[key .. (vsync - band_since)] = true
+                        save_checkpoint(string.format("%s_%s_%s_st%02x_h%d_v%d",
+                            PREFIX, key, scene_name(), st, vsync - band_since, vsync), vsync)
                     elseif vsync - band_since >= (b == "module" and HOLD_MODULE > 0 and HOLD_MODULE
                             or b == "magic" and HOLD_MAGIC > 0 and HOLD_MAGIC or HOLD)
                         and (per_key[key] or 0) < PER_KEY and caps < MAX_CAPS then

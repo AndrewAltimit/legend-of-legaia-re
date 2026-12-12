@@ -6270,9 +6270,9 @@ const CONTROLS_NOTES: [&str; 1] = ["Each row: keys | controller button."];
 
 /// Why a pressed key was refused, and which ones work: the names
 /// `keycode_to_name` knows. The rest are the game window's own shortcuts.
-const UNBINDABLE_KEY: &str = "That key is one of the game window's shortcuts: I R T Y, the \
-                              function keys, Tab, Ctrl, Alt, Home / End. Any other key works. \
-                              Esc cancels.";
+const UNBINDABLE_KEY: &str = "That key is a game-window shortcut: I R T Y, F1-F12, Tab, \
+                              Backspace, Ctrl, Alt, Home, End, Insert, Delete, PgUp, PgDn, \
+                              / \\ `. Other keys work; Esc cancels.";
 
 /// The help line while a row waits for its key.
 fn waiting_message(button: &str) -> String {
@@ -7730,11 +7730,36 @@ mod tests {
             K::ControlLeft,
             K::AltLeft,
             K::Home,
+            K::End,
+            K::Insert,
+            K::Delete,
+            K::PageUp,
+            K::PageDown,
             K::Slash,
             K::Backslash,
             K::Backquote,
         ] {
             assert!(crate::window::keycode_to_name(k).is_empty(), "{k:?}");
+        }
+        // The refusal names the same keys the playing guide lists, so the
+        // line a player reads and the page they look it up on agree.
+        for name in [
+            "Tab",
+            "Backspace",
+            "Ctrl",
+            "Alt",
+            "Home",
+            "End",
+            "Insert",
+            "Delete",
+            "PgUp",
+            "PgDn",
+            "F1-F12",
+            " / ",
+            "\\",
+            "`",
+        ] {
+            assert!(UNBINDABLE_KEY.contains(name), "refusal omits {name:?}");
         }
     }
 

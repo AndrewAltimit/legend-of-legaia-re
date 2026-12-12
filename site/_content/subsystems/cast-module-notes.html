@@ -418,6 +418,7 @@
     <li><strong>Stager arm 2</strong> is the release: it steps the phase out of the hole.</li>
   </ol>
   <p>The engine runs all of the stager's arms off the part's own calls (<a href="cast-module-port.html#spawn-reports">spawn reports</a>): the record is seated by arm 4, and its three state calls reach the module's next tick (<code>World::run_gizam_record_calls</code>), where arm 2 steps the phase.</p>
+  <p><strong>The release prices the pass it ends.</strong> Retail makes the release inside the caller's step, so the frame that makes it already runs arm 6: on the <code>0x84</code> recording that frame runs at step <code>3</code> where the hole's frames ran <code>4</code>. The engine prices that pass again on the phase it leaves on, as it does for Viguro's rendezvous. Priced under arm 5, the yaw counter drifted one unit over retail's, and the closing camera's pan ended a few units off for the rest of the film.</p>
   <p><strong>How long the hole lasts.</strong> The hole's length is the record's own. Each wait is <code>v &lt;&lt; 3</code>, drained <code>scalar * step</code> a pass until it runs out, so a wait that does not divide by the pass's step runs a pass over, and the hole lasts as many passes as the step history gives it. On one recording retail's hole lasts 309 vsyncs, its frames running past their step.</p>
   <p><code>cast_module_camera::gizam_direct</code> keeps the same program as one 256-vsync clock (a wait <code>v</code> lasting <code>v + 1</code> frames, arms 0 and 1 on ticks 191 and 192) for a host that seats no record. Counted on that clock where the record runs, arm 5 runs <code>65</code> passes on a recording's own steps for retail's <code>66</code>, one frame-driver <code>rand()</code> short for the rest of the cast. Off the record, the <code>0x84</code> film reads <code>.965</code> both plain and on <code>--retail-steps</code>, for <code>.899</code> on both.</p>
 
@@ -692,7 +693,7 @@
 
   <h4 id="what-the-stagers-two-rendezvous-arms-also-do">What the stager's two rendezvous arms also do</h4>
   <p><strong>Stager arm 0</strong> also zeroes the creature's colour word and gives it impact selector <code>2</code>, which arm 1 clears (<code>viguro_stager</code>). The burning-body emitter then sheds effect-<code>0x10</code> sparks off the creature through arms 4..7: the blue crackle round it in the close-ups. A <code>--retail-parts</code> film holds the same number of live effect-pool children on both sides at every sampled pair (fifteen through arm 5).</p>
-  <p>The sparks draw at 0.6 of the default size. The tick's arm 0 stores the effect pool's sprite scale <code>0x600</code> (<code>0x801F6BC4..0x801F6BCC</code>) and arm <code>0xFF</code> restores <code>0xA00</code> (<code>0x801F7908..0x801F7910</code>) (<a href="effect-vm.html">effect VM</a>, pass 2, the render). At the default scale the sparks cover about three times retail's pixel area; at the module's, the <code>0x87</code> film's arm 5 reads <code>.946</code> and arm 8 <code>.948</code>.</p>
+  <p>The sparks draw at 0.6 of the default size. The tick's arm 0 stores the effect pool's sprite scale <code>0x600</code> (<code>0x801F6BC4..0x801F6BCC</code>) and arm <code>0xFF</code> restores <code>0xA00</code> (<code>0x801F7908..0x801F7910</code>) (<a href="effect-vm.html#render">effect VM</a>, pass 2, the render). At the default scale the sparks cover about three times retail's pixel area; at the module's, the <code>0x87</code> film's arm 5 reads <code>.946</code> and arm 8 <code>.948</code>.</p>
   <p><strong>Stager arm 1</strong> also spawns a held additive fade, black to <code>(0xC0, 0xC0, 0xFF)</code> over <code>0x1E</code> frames, and parks it at <code>ctx[+0x102C]</code> (<code>0x801F7BFC..0x801F7C4C</code>). It is the pale blue the screen rises to while arm 9 counts down, which arm 9's pass kills before its own fade-out.</p>
 
   <h4 id="the-ticks-gates">The tick's gates</h4>
@@ -737,7 +738,7 @@ lane  = table * (w/2 + 0x200) &gt;&gt; 11</pre>
   <div class="callout callout-limit">
     <div class="callout-title">The recorded green floor is the emulator's arithmetic, not a second layer</div>
     <p>A RAM image of an arm-12 frame, its ordering table walked over the frame's VRAM, puts four layers on a floor pixel: the stage floor, the ring (<code>0x3E</code>, colour <code>(8, 246, 8)</code>, ABR <code>3</code>), and the stager's held additive fade (<code>0x2B</code>, <code>(0x73, 0x73, 0x9B)</code>, ABR <code>1</code>) over them.</p>
-    <p>The recorded pixel is that sum with the ring's modulate unsaturated, <code>texel * 246 / 128</code> quartered (<code>G</code> <code>27</code> against <code>27</code> predicted, <code>31</code> where it saturates). The PCSX-Redux instrument clamps only the sum, where the console clamps the foreground first (<a href="renderer.html">renderer</a>, PSX mode blends at the GPU's 5-bit precision).</p>
+    <p>The recorded pixel is that sum with the ring's modulate unsaturated, <code>texel * 246 / 128</code> quartered (<code>G</code> <code>27</code> against <code>27</code> predicted, <code>31</code> where it saturates). The PCSX-Redux instrument clamps only the sum, where the console clamps the foreground first (<a href="renderer.html#psx-blend">renderer</a>, PSX mode blends at the GPU's 5-bit precision).</p>
     <p>With the instrument blending the raw modulate, arm 12 reads <code>.978</code> against <code>.881</code> and the <code>0x87</code> film <code>.986</code> against <code>.964</code> on <code>--rand-track</code>.</p>
   </div>
   <p class="provenance">Grade <code>capture</code>.</p>
@@ -846,7 +847,7 @@ lane  = table * (w/2 + 0x200) &gt;&gt; 11</pre>
   <div class="callout callout-limit">
     <div class="callout-title">Retail's heavy arms run longer in vsyncs, and the port does not copy that</div>
     <p>Retail's measured dwell runs longer than these figures on the arms that draw the heavy effects: Swordie's wind-up takes 347 vsyncs for 64 passes, and Freed's shatter arms three times their pass count. The frame step stays at <code>4</code> while a frame takes longer, so the drain per pass undercounts the vsyncs.</p>
-    <p>The port matches the pass count. The overrun is the emulated frame cost, which no game state the engine carries decides. The cast-sequence oracle measures retail on its <a href="../tooling/cast-sequence-oracle.html">game clock</a> so the overrun does not score as engine error.</p>
+    <p>The port matches the pass count. The overrun is the emulated frame cost, which no game state the engine carries decides. The cast-sequence oracle measures retail on its <a href="../tooling/cast-sequence-oracle.html#pairing">game clock</a> so the overrun does not score as engine error.</p>
   </div>
 
   <h4 id="port">Port</h4>

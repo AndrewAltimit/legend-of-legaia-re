@@ -401,14 +401,36 @@ pub fn battle_hud_draws_for(
     // displayed `1`, status `0`, and the frame draws her HP in the low tier
     // and her full MP in the normal colour; both turn red with the readout's
     // last step to `0`.
-    let tints = |slot: &HudSlotView<'_>| -> ([f32; 4], [f32; 4], [f32; 4]) {
+    //
+    // The figures are the four number records the readout spawner registers
+    // (`crate::battle_chrome::readout_records_inked`): a shown readout's
+    // records sit in the gauge cells `0x801C8FA0` names, which the frame
+    // driver re-inks from the whole-gauge law every frame (`FUN_80046A20`,
+    // `0x80046C10..0x80046CB0`, a status overriding to tier `3`); a hidden
+    // one's never reach a cell and keep the spawn ink `7`. The `/`
+    // separators are not records: the sheet sprite draws untinted and its
+    // font fallback takes the gauge tier, hidden or not.
+    type Ink = [f32; 4];
+    let tints = |slot: &HudSlotView<'_>,
+                 surface: crate::battle_chrome::ReadoutSurface|
+     -> (Ink, Ink, Ink, Ink, Ink) {
         let base = READOUT_NORMAL;
-        // The battle numerals' widgets take their palette from the whole-gauge
-        // law (`FUN_80046A20` stores into the widgets `0x801C8FA0` names,
-        // `0x80046C10..0x80046CB0`), which a status overrides to tier `3`.
         let hp = tint(slot.hp_fill, READOUT_NORMAL);
         let mp = tint(slot.mp_fill, READOUT_NORMAL);
-        (base, hp, mp)
+        let records = crate::battle_chrome::readout_records_inked(
+            surface,
+            slot.hidden_readout,
+            (slot.hp_fill, slot.mp_fill),
+        );
+        let ink = |field| {
+            records
+                .iter()
+                .find(|r| r.field == field)
+                .map_or(base, |r| tint(r.tier, READOUT_NORMAL))
+        };
+        let hp_figures = ink(crate::battle_chrome::ReadoutField::Hp);
+        let mp_figures = ink(crate::battle_chrome::ReadoutField::Mp);
+        (base, hp, mp, hp_figures, mp_figures)
     };
 
     // The member whose readout takes the full-width bar, if any. Retail's two
@@ -494,7 +516,8 @@ pub fn battle_hud_draws_for(
             // The open glide ([`BattleHudFrame::panels_dy`]) moves the whole
             // panel, content and all.
             let py = PANEL_Y + frame.panels_dy;
-            let (base, hp_tint, mp_tint) = tints(slot);
+            let (base, hp_tint, mp_tint, hp_figures, mp_figures) =
+                tints(slot, crate::battle_chrome::ReadoutSurface::Panel);
             panel_plate(&mut text, &mut sprites, (px, py, PANEL_W, PANEL_H));
 
             // The name pen is retail's per-party-size anchor
@@ -601,7 +624,7 @@ pub fn battle_hud_draws_for(
                         HIDDEN_HP_CELLS,
                         px + right,
                         py + PANEL_HP_DIGIT_Y,
-                        base,
+                        hp_figures,
                     );
                 }
             } else {
@@ -611,7 +634,7 @@ pub fn battle_hud_draws_for(
                     u32::from(slot.hp),
                     (px + PANEL_CUR_RIGHT, HP_FIELD_CELLS),
                     py + PANEL_HP_DIGIT_Y,
-                    hp_tint,
+                    hp_figures,
                 );
             }
             if !slot.hidden_readout {
@@ -621,7 +644,7 @@ pub fn battle_hud_draws_for(
                     u32::from(slot.hp_max),
                     (px + PANEL_MAX_RIGHT, HP_FIELD_CELLS),
                     py + PANEL_HP_DIGIT_Y,
-                    hp_tint,
+                    hp_figures,
                 );
             }
 
@@ -651,7 +674,7 @@ pub fn battle_hud_draws_for(
                             HIDDEN_MP_CELLS,
                             px + right,
                             py + PANEL_MP_DIGIT_Y,
-                            base,
+                            mp_figures,
                         );
                     }
                 } else {
@@ -661,7 +684,7 @@ pub fn battle_hud_draws_for(
                         u32::from(slot.mp),
                         (px + PANEL_CUR_RIGHT, MP_FIELD_CELLS),
                         py + PANEL_MP_DIGIT_Y,
-                        mp_tint,
+                        mp_figures,
                     );
                     numerals(
                         &mut sprites,
@@ -669,7 +692,7 @@ pub fn battle_hud_draws_for(
                         u32::from(slot.mp_max),
                         (px + PANEL_MAX_RIGHT, MP_FIELD_CELLS),
                         py + PANEL_MP_DIGIT_Y,
-                        mp_tint,
+                        mp_figures,
                     );
                 }
             }
@@ -693,7 +716,8 @@ pub fn battle_hud_draws_for(
     // MP. Retail draws **no gauge bar** here - the packet run carries no bar
     // primitive in either readout, and neither reference frame shows one.
     if let Some((i, slot)) = bar_member.filter(|_| !bar_covered) {
-        let (base, hp_tint, mp_tint) = tints(slot);
+        let (base, hp_tint, mp_tint, hp_figures, mp_figures) =
+            tints(slot, crate::battle_chrome::ReadoutSurface::Bar);
         // The raise glide ([`BattleHudFrame::bar_dy`]) moves the whole plate.
         let dy = frame.bar_dy;
         let (text_from, sprites_from) = (text.len(), sprites.len());
@@ -729,7 +753,13 @@ pub fn battle_hud_draws_for(
         );
         if slot.hidden_readout {
             for right in [BAR_HP_CUR_RIGHT, BAR_HP_MAX_RIGHT] {
-                question_cells(&mut text, HIDDEN_HP_CELLS, right, BAR_DIGIT_Y + dy, base);
+                question_cells(
+                    &mut text,
+                    HIDDEN_HP_CELLS,
+                    right,
+                    BAR_DIGIT_Y + dy,
+                    hp_figures,
+                );
             }
         } else {
             numerals(
@@ -738,7 +768,7 @@ pub fn battle_hud_draws_for(
                 u32::from(slot.hp),
                 (BAR_HP_CUR_RIGHT, HP_FIELD_CELLS),
                 BAR_DIGIT_Y + dy,
-                hp_tint,
+                hp_figures,
             );
             numerals(
                 &mut sprites,
@@ -746,7 +776,7 @@ pub fn battle_hud_draws_for(
                 u32::from(slot.hp_max),
                 (BAR_HP_MAX_RIGHT, HP_FIELD_CELLS),
                 BAR_DIGIT_Y + dy,
-                hp_tint,
+                hp_figures,
             );
         }
         if slot.is_party || slot.mp_max > 0 {
@@ -766,7 +796,13 @@ pub fn battle_hud_draws_for(
             );
             if slot.hidden_readout {
                 for right in [BAR_MP_CUR_RIGHT, BAR_MP_MAX_RIGHT] {
-                    question_cells(&mut text, HIDDEN_MP_CELLS, right, BAR_DIGIT_Y + dy, base);
+                    question_cells(
+                        &mut text,
+                        HIDDEN_MP_CELLS,
+                        right,
+                        BAR_DIGIT_Y + dy,
+                        mp_figures,
+                    );
                 }
             } else {
                 numerals(
@@ -775,7 +811,7 @@ pub fn battle_hud_draws_for(
                     u32::from(slot.mp),
                     (BAR_MP_CUR_RIGHT, MP_FIELD_CELLS),
                     BAR_DIGIT_Y + dy,
-                    mp_tint,
+                    mp_figures,
                 );
                 numerals(
                     &mut sprites,
@@ -783,7 +819,7 @@ pub fn battle_hud_draws_for(
                     u32::from(slot.mp_max),
                     (BAR_MP_MAX_RIGHT, MP_FIELD_CELLS),
                     BAR_DIGIT_Y + dy,
-                    mp_tint,
+                    mp_figures,
                 );
             }
         }

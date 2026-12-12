@@ -122,6 +122,24 @@ pub enum RoundResult {
     Draw,
 }
 
+/// Which result the banner tail raises off the two seats' HP (block `+0x08`)
+/// and the untouched flag `DAT_801DBF24`, or `None` while both stand
+/// (`0x801D3878..0x801D39B8`): the player down with the foe down too is the
+/// draw, the player down alone the loss; the player standing with the foe
+/// down is the win, PERFECT!! while the flag is still up. HP is tested
+/// signed (`bgtz` / `blez`), so a seat below zero is down.
+///
+/// PORT: FUN_801d3468 (`0x801D3878..0x801D39B8`, the result the tail reads)
+pub fn round_result(hp: [i32; 2], untouched: bool) -> Option<RoundResult> {
+    match (hp[0] <= 0, hp[1] <= 0) {
+        (true, true) => Some(RoundResult::Draw),
+        (true, false) => Some(RoundResult::Lose),
+        (false, true) if untouched => Some(RoundResult::Perfect),
+        (false, true) => Some(RoundResult::Win),
+        (false, false) => None,
+    }
+}
+
 /// Widget ids the result banners spawn (`FUN_801D6E04`'s first argument):
 /// the duel's own sheet cells "YOU" / "WIN!" / "LOSE..." / "DRAW" /
 /// "PERFECT!!".

@@ -307,6 +307,64 @@ cpal's Windows backend is WASAPI, so there is no ALSA dependency to satisfy.
 The MSVC ABI would need `cargo-xwin` and a downloaded Microsoft SDK; the gnu
 ABI produces working `.exe`s with a toolchain the runner already has.
 
+### The engine's main-thread stack
+
+The play window's event loop runs on the main thread, and its first scene
+load needs more than 1 MiB of stack. An MSVC link reserves 1 MiB, mingw
+2 MiB, and Linux and macOS give the main thread 8 MiB, so an MSVC build
+overflowed on the first scene while the shipped mingw build sat one
+doubling above the failure. `crates/engine-shell/build.rs` reserves 8 MiB
+for `legaia-engine` on every Windows link (`/STACK` for msvc,
+`-Wl,--stack` for gnu); `objdump -p` on the cross-built exe reads
+`SizeOfStackReserve 0x800000`.
+
+### Checking a Windows build on a desktop
+
+An MSVC build on a Windows machine (`cargo build --release -p
+legaia-engine-shell --bin legaia-engine`) is the quickest check of a change
+to the desktop host there. Two traps:
+
+- **A program started over SSH runs in session 0**, which has no visible
+  desktop: the window opens but never receives a redraw, so a
+  `--screenshot` run builds its pipelines and then waits for ever. Start it
+  in the logged-on user's session instead, through a scheduled task with an
+  interactive principal (`New-ScheduledTaskPrincipal -LogonType
+  Interactive`).
+- **A DPI-unaware script reads scaled coordinates.** PowerShell's
+  `GetWindowRect` on a monitor at 125 % reports 2048 x 1152 where the engine
+  (DPI-aware) and `window-placement.toml` hold 2560 x 1440 physical pixels.
+
+`--key-script` and `--pad-script` drive the game in such a run (a
+`Ctrl+N` opens the name entry, a pad route reaches the Key Config screen,
+a key press binds there), but they inject keys past winit. Windows' own
+key path is reached by posting `WM_KEYDOWN` / `WM_KEYUP` to the game
+window with the key's scan code (and the extended bit for the arrows and
+keypad `Enter`) in `lParam`: winit maps the scan code to its physical key
+exactly as for a keyboard, and nothing reaches whatever window the person
+at the desk is using. That covers the bound keys, the option hotkeys and a
+whole Key Config rebind (keypad `Enter` onto Cross, written to
+`legaia-input.toml`, then pressed as Cross). It does not cover `Ctrl`
+chords: winit reads modifiers with `GetKeyState`, which a posted message
+never changes, so they need `SendInput` and the keyboard focus - a check
+for a desktop nobody else is using.
+
+Taking the picture with `PrintWindow` (flag `PW_RENDERFULLCONTENT`)
+rather than a screen copy captures the game window even while another
+window covers it.
+
+**Fullscreen on a second monitor** is checked by a script, not a test: it
+needs two monitors under a real window manager. With
+`LEGAIA_ENGINE_CONFIG_DIR` pointing at a scratch folder, a
+`window-placement.toml` saved on the second monitor and a non-scripted
+`play-window --fullscreen`, the window must open filling that monitor; moved
+to the other monitor (`SetWindowPos`) and closed with two `WM_CLOSE`s (the
+first only asks), the saved corner must move onto it, and the next start
+must open there. Linux has no automated twin: winit enumerates X11 monitors
+by RandR CRTC, Xvfb has one, and it refuses virtual monitors
+(`xrandr --setmonitor`), so the rule itself is held by unit tests
+(`legaia_app_theme::placement::fullscreen_close_position`) and the window
+plumbing by the Windows script.
+
 ### Why x86_64 Linux needs an ALSA sysroot
 
 `legaia-engine` and `asset-viewer` reach cpal, whose Linux backend binds

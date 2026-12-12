@@ -59,9 +59,19 @@ pub fn restore_physical(saved_px: Option<[i32; 2]>, monitors: &[Monitor]) -> Opt
 /// The monitor that holds enough of a window whose outer corner is `x, y`
 /// to grab its title bar.
 fn monitor_under(x: i32, y: i32, monitors: &[Monitor]) -> Option<&Monitor> {
+    monitor_index_under([x, y], monitors).map(|i| &monitors[i])
+}
+
+/// Which of `monitors` a window whose outer corner is `at` (physical
+/// pixels) opens on: the one holding enough of it to grab its title bar, the
+/// test [`restore_physical`] keeps a saved position by. The play window's
+/// opener picks its fullscreen monitor with it too, so the two never
+/// disagree about a corner near a monitor's edge.
+pub fn monitor_index_under(at: [i32; 2], monitors: &[Monitor]) -> Option<usize> {
+    let [x, y] = at;
     monitors
         .iter()
-        .find(|m| m.contains(x, y) && m.contains(x + GRAB.0, y + GRAB.1))
+        .position(|m| m.contains(x, y) && m.contains(x + GRAB.0, y + GRAB.1))
 }
 
 /// The room a title bar and a desktop panel take off a monitor's height, in
@@ -93,9 +103,61 @@ pub fn restore_size(
     Some([w.min(room_w).max(min[0]), h.min(room_h).max(min[1])])
 }
 
+/// The position to remember for a window closing fullscreen on monitor
+/// `on`, given the one saved before (`saved`, physical pixels).
+///
+/// A fullscreen window's own corner is its monitor's, not the window a
+/// player would get back, so the saved windowed corner is kept - while it
+/// is on `on`. A window that went fullscreen on another monitor (dragged
+/// there first, or moved across with the desktop's own shortcut) leaves a
+/// corner on `on` instead, a tenth of the way in, so the next start opens
+/// on the monitor the game was last shown on.
+pub fn fullscreen_close_position(saved: Option<[i32; 2]>, on: &Monitor) -> [i32; 2] {
+    match saved {
+        Some(at) if monitor_under(at[0], at[1], std::slice::from_ref(on)).is_some() => at,
+        _ => [
+            on.x + (on.width / 10) as i32,
+            on.y + (on.height / 10) as i32,
+        ],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The opener's fullscreen monitor and the restore test agree: a corner
+    /// too near a monitor's right edge to grab the title bar is on no
+    /// monitor for either, not on the one its single pixel touches.
+    #[test]
+    fn a_corner_is_on_a_monitor_only_with_its_title_bar() {
+        assert_eq!(monitor_index_under([100, 100], &[LEFT, RIGHT]), Some(0));
+        assert_eq!(monitor_index_under([2000, 100], &[LEFT, RIGHT]), Some(1));
+        assert_eq!(monitor_index_under([1900, 100], &[LEFT, RIGHT]), None);
+        assert_eq!(restore_physical(Some([1900, 100]), &[LEFT, RIGHT]), None);
+        assert_eq!(monitor_index_under([100, 100], &[]), None);
+    }
+
+    #[test]
+    fn a_fullscreen_close_remembers_the_monitor_it_was_on() {
+        // Saved on the monitor it closed fullscreen on: kept.
+        assert_eq!(
+            fullscreen_close_position(Some([2000, 100]), &RIGHT),
+            [2000, 100]
+        );
+        // Saved on the other one (it went fullscreen after a drag): a
+        // corner on the monitor it was shown on, which reopens there.
+        let at = fullscreen_close_position(Some([100, 100]), &RIGHT);
+        assert_eq!(at, [1920 + 256, 144]);
+        assert_eq!(restore_physical(Some(at), &[LEFT, RIGHT]), Some(at));
+        // Nothing saved: the same.
+        assert_eq!(fullscreen_close_position(None, &LEFT), [192, 108]);
+        // A corner too close to the edge to grab the title bar is not kept.
+        assert_eq!(
+            fullscreen_close_position(Some([4470, 100]), &RIGHT),
+            [2176, 144]
+        );
+    }
 
     #[test]
     fn a_size_is_held_to_the_monitor_it_reopens_on() {

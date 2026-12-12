@@ -48,6 +48,34 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// Whether bound actor `i` draws through the table renderer this frame
+    /// (`battle_draws::battle_actor_table_rendered`, its node's `+0x42`
+    /// raised): the page then binds [`Self::play_battle_actor_fan_indices`]
+    /// in place of [`Self::play_battle_actor_indices`], as the native window
+    /// re-cuts the posed mesh.
+    pub fn play_battle_actor_table_rendered(&self, i: u32) -> bool {
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return false;
+        };
+        br.actors.get(i as usize).is_some_and(|a| {
+            legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
+                &host.world,
+                a.actor_idx,
+            )
+        })
+    }
+
+    /// [`Self::play_battle_actor_indices`] with every quad fanned from its
+    /// first corner, as the table renderer `FUN_8002735C` links it
+    /// (`legaia_tmd::mesh::fan_quads_from_first_corner`): one entry per
+    /// corner, naming the bound mesh's vertex. The page draws the corners
+    /// de-indexed, so each triangle stands as its own primitive.
+    pub fn play_battle_actor_fan_indices(&self, i: u32) -> Vec<u32> {
+        let mut idx = self.play_battle_actor_indices(i);
+        legaia_tmd::mesh::fan_quads_from_first_corner(&mut idx, |v| v);
+        idx
+    }
+
     /// Per-vertex `[r, g, b, 255]` packet colours of one bound actor mesh.
     /// Without this the combatants drew at the raw texel while the backdrop
     /// carried its modulation, so the party read brighter than the arena.

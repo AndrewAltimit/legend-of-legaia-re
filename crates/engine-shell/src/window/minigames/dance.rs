@@ -236,11 +236,22 @@ impl PlayWindowApp {
             .upload_vram(&res.vram)
             .map_err(|e| log::warn!("dance venue: vram upload: {e:#}"))
             .ok()?;
+        let shade = VenueShade {
+            light: legaia_render_kernels::field_light::FieldLight::MODE_INIT,
+            psx: r.psx_mode(),
+        };
         let mut built = VenueMeshCache::new();
         let mut textured = VenueTexturedBake::default();
         let mut untextured = VenueColorBake::default();
         for vd in &venue.draws {
-            append_venue_draw(&venue, &mut built, vd, &mut textured, &mut untextured);
+            append_venue_draw(
+                &venue,
+                &mut built,
+                vd,
+                shade,
+                &mut textured,
+                &mut untextured,
+            );
         }
         // The walk-ground heightfield, already in world space.
         if let Some(hf) = venue
@@ -259,7 +270,7 @@ impl PlayWindowApp {
             textured.colors.extend_from_slice(&v.colors);
             textured.indices.extend(v.indices.iter().map(|i| i + base));
         }
-        let markers = bake_venue_markers(&venue, &mut built);
+        let markers = bake_venue_markers(&venue, &mut built, shade);
         let props = venue
             .props
             .iter()
@@ -273,6 +284,7 @@ impl PlayWindowApp {
             .collect();
         Some(DanceVenueGpu {
             generation,
+            shade,
             vram,
             cpu_vram: venue.resources.vram.clone(),
             hud_staged: venue.hud_staged,
@@ -390,6 +402,7 @@ impl PlayWindowApp {
         let Some(venue) = g.venue.as_ref() else {
             return;
         };
+        let shade = g.shade;
         for p in &mut g.props {
             let key = legaia_engine_minigame_scenes::dance_venue::prop_pose_key(
                 p.venue_draw.draw.anim_id,
@@ -397,7 +410,7 @@ impl PlayWindowApp {
             );
             let (t, c) = p.baked.entry(key).or_insert_with(|| {
                 let (mut t, mut c) = Default::default();
-                append_venue_prop(venue, &p.venue_draw, key, &mut t, &mut c);
+                append_venue_prop(venue, &p.venue_draw, key, shade, &mut t, &mut c);
                 (t, c)
             });
             let kept_t = psx_gpu_visible_indices(&camera, &t.positions, [0.0; 3], &t.indices);
@@ -430,6 +443,47 @@ impl PlayWindowApp {
                 })
                 .flatten();
             p.shown = Some((key, kept_t, kept_c));
+        }
+        // `LEGAIA_DIAG_DANCE_TRIS=<path>`: every textured triangle of the
+        // hall and its props the GPU keeps this frame, one per line with its
+        // screen corners, texels, colours and CLUT / page words, rewritten
+        // every frame so the file holds the captured one.
+        if let Some(path) = std::env::var_os("LEGAIA_DIAG_DANCE_TRIS") {
+            use legaia_engine_minigame_scenes::dance_venue::psx_screen_points;
+            let mut out = String::new();
+            let mut dump = |tag: String, t: &super::VenueTexturedBake, kept: &[u32]| {
+                let sxy = psx_screen_points(&camera, &t.positions, [0.0; 3]);
+                for tri in kept.as_chunks::<3>().0 {
+                    out.push_str(&tag);
+                    for &i in tri {
+                        let i = i as usize;
+                        let (Some(s), Some(uv), Some(c)) =
+                            (sxy.get(i), t.uvs.get(i), t.colors.get(i))
+                        else {
+                            continue;
+                        };
+                        out.push_str(&format!(
+                            " {},{},{},{},{:02x}{:02x}{:02x}",
+                            s[0], s[1], uv[0], uv[1], c[0], c[1], c[2]
+                        ));
+                    }
+                    if let Some(w) = t.cba_tsb.get(tri[0] as usize) {
+                        out.push_str(&format!(" cba{:04x} tsb{:04x}", w[0], w[1]));
+                    }
+                    out.push('\n');
+                }
+            };
+            if let Some(k) = g.textured_kept.as_ref() {
+                dump("hall".into(), &g.textured, k);
+            }
+            for p in &g.props {
+                if let Some((key, kt, _)) = p.shown.as_ref()
+                    && let Some((t, _)) = p.baked.get(key)
+                {
+                    dump(format!("prop{}", p.venue_draw.draw.anim_id), t, kt);
+                }
+            }
+            let _ = std::fs::write(path, out);
         }
     }
 
@@ -504,10 +558,25 @@ impl PlayWindowApp {
 
 /// One mesh build per `(mesh, clip)`: a bound prop is baked at frame 0 of its
 /// clip, the rest pose every host draws it in.
-type VenueMeshCache = std::collections::HashMap<
-    (usize, u8),
-    (legaia_tmd::mesh::VramMesh, legaia_tmd::mesh::ColorMesh),
->;
+type VenueMeshCache = std::collections::HashMap<(usize, u8), VenueMeshes>;
+
+/// One draw's two halves and its textured half's light-source row vertices.
+type VenueMeshes = (
+    legaia_tmd::mesh::VramMesh,
+    legaia_tmd::mesh::ColorMesh,
+    Vec<Option<legaia_tmd::mesh::LitVertex>>,
+);
+
+/// How the hall's packet colours are staged
+/// (`dance_venue::venue_draw_colours`): the mode initialiser's field light
+/// (`FieldLight::MODE_INIT`) and whether
+/// the frame is PSX mode, where the raised cue applies as the field's
+/// `DRAW_ORDER_CUE_RAISED` does.
+#[derive(Clone, Copy)]
+pub(in crate::window) struct VenueShade {
+    pub(in crate::window) light: legaia_render_kernels::field_light::FieldLight,
+    pub(in crate::window) psx: bool,
+}
 
 /// Bake one of the venue's draws into world space. Raw retail Y-down
 /// transform; the camera's `FIELD_WORLD_FLIP` is the single net negation, as for
@@ -518,6 +587,7 @@ fn append_venue_draw(
     venue: &legaia_engine_minigame_scenes::dance_venue::DanceVenue,
     built: &mut VenueMeshCache,
     vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw,
+    shade: VenueShade,
     textured: &mut VenueTexturedBake,
     untextured: &mut VenueColorBake,
 ) {
@@ -526,33 +596,34 @@ fn append_venue_draw(
     let Some(rtmd) = res.tmds.get(d.res_tmd) else {
         return;
     };
-    let (vmesh, cmesh) = built.entry((d.res_tmd, d.anim_id)).or_insert_with(|| {
+    let (vmesh, cmesh, lit) = built.entry((d.res_tmd, d.anim_id)).or_insert_with(|| {
         let offsets = (d.anim_id != 0)
             .then(|| venue.frame0_bone_offsets(d.anim_id, rtmd.tmd.objects.len()))
             .flatten();
         venue_draw_meshes(res, rtmd, offsets.as_deref())
     });
-    place_venue_meshes(vmesh, cmesh, vd, textured, untextured);
+    place_venue_meshes(vmesh, cmesh, lit, vd, shade, textured, untextured);
 }
 
-/// One draw's two halves, posed by `offsets` when it has them.
+/// One draw's two halves, posed by `offsets` when it has them, with the
+/// textured half's light-source row vertices.
 fn venue_draw_meshes(
     res: &legaia_engine_scene::scene_resources::SceneResources,
     rtmd: &legaia_engine_scene::scene_resources::ResolvedTmd,
     offsets: Option<&[([i16; 3], [i16; 3])]>,
-) -> (legaia_tmd::mesh::VramMesh, legaia_tmd::mesh::ColorMesh) {
-    let (mut vmesh, mut cmesh) = match offsets {
+) -> VenueMeshes {
+    let ((mut vmesh, lit), mut cmesh) = match offsets {
         Some(o) => (
-            legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(&rtmd.tmd, &rtmd.raw, o),
+            legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot_lit(&rtmd.tmd, &rtmd.raw, o),
             legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(&rtmd.tmd, &rtmd.raw, o),
         ),
         None => (
-            rtmd.build_filtered_vram_mesh_lit(&res.vram).0,
+            rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram),
             legaia_tmd::mesh::tmd_to_color_mesh(&rtmd.tmd, &rtmd.raw),
         ),
     };
     legaia_tmd::mesh::resolve_hybrid(&mut vmesh, &mut cmesh);
-    (vmesh, cmesh)
+    (vmesh, cmesh, lit)
 }
 
 /// Bake one animated hall prop at its place, posed at `key`
@@ -561,6 +632,7 @@ fn append_venue_prop(
     venue: &legaia_engine_minigame_scenes::dance_venue::DanceVenue,
     vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw,
     key: legaia_engine_scene::field_env::PropPoseKey,
+    shade: VenueShade,
     textured: &mut VenueTexturedBake,
     untextured: &mut VenueColorBake,
 ) {
@@ -569,15 +641,17 @@ fn append_venue_prop(
         return;
     };
     let offsets = venue.prop_offsets_at(&vd.draw, key);
-    let (vmesh, cmesh) = venue_draw_meshes(res, rtmd, offsets.as_deref());
-    place_venue_meshes(&vmesh, &cmesh, vd, textured, untextured);
+    let (vmesh, cmesh, lit) = venue_draw_meshes(res, rtmd, offsets.as_deref());
+    place_venue_meshes(&vmesh, &cmesh, &lit, vd, shade, textured, untextured);
 }
 
 /// Append one draw's posed halves at its place.
 fn place_venue_meshes(
     vmesh: &legaia_tmd::mesh::VramMesh,
     cmesh: &legaia_tmd::mesh::ColorMesh,
+    lit: &[Option<legaia_tmd::mesh::LitVertex>],
     vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw,
+    shade: VenueShade,
     textured: &mut VenueTexturedBake,
     untextured: &mut VenueColorBake,
 ) {
@@ -594,7 +668,17 @@ fn place_venue_meshes(
     );
     textured.uvs.extend_from_slice(&vmesh.uvs);
     textured.cba_tsb.extend_from_slice(&vmesh.cba_tsb);
-    textured.colors.extend_from_slice(&vmesh.colors);
+    let mut colors = vmesh.colors.clone();
+    if std::env::var_os("LEGAIA_DIAG_DANCE_NO_SHADE").is_none() {
+        legaia_engine_minigame_scenes::dance_venue::venue_draw_colours(
+            &mut colors,
+            lit,
+            vd,
+            &shade.light,
+            shade.psx,
+        );
+    }
+    textured.colors.extend_from_slice(&colors);
     textured
         .indices
         .extend(vmesh.indices.iter().map(|i| i + base));
@@ -602,7 +686,17 @@ fn place_venue_meshes(
     untextured
         .positions
         .extend(cmesh.positions.iter().map(|p| d.place_point(*p, vd.lift)));
-    untextured.colors.extend_from_slice(&cmesh.colors);
+    let mut ccolors = cmesh.colors.clone();
+    if std::env::var_os("LEGAIA_DIAG_DANCE_NO_SHADE").is_none() {
+        legaia_engine_minigame_scenes::dance_venue::venue_draw_colours(
+            &mut ccolors,
+            &[],
+            vd,
+            &shade.light,
+            shade.psx,
+        );
+    }
+    untextured.colors.extend_from_slice(&ccolors);
     untextured.blend.extend_from_slice(&cmesh.blend);
     untextured
         .indices
@@ -614,6 +708,7 @@ fn place_venue_meshes(
 fn bake_venue_markers(
     venue: &legaia_engine_minigame_scenes::dance_venue::DanceVenue,
     built: &mut VenueMeshCache,
+    shade: VenueShade,
 ) -> Vec<VenueMarkerGpu> {
     let env_tmds =
         legaia_engine_scene::field_env::env_pack_tmd_indices(&venue.scene, &venue.resources);
@@ -636,7 +731,7 @@ fn bake_venue_markers(
                     vd.draw.env_slot = slot as usize;
                     vd.draw.res_tmd = res_tmd;
                     let (mut t, mut c) = Default::default();
-                    append_venue_draw(venue, built, &vd, &mut t, &mut c);
+                    append_venue_draw(venue, built, &vd, shade, &mut t, &mut c);
                     (t, c)
                 });
             }

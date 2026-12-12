@@ -642,6 +642,24 @@ pub struct WorldToggles {
     /// native session takes `LEGAIA_FIELD_COST_PLACED_OUTCOMES=1` / `=0`
     /// over the default.
     pub field_cost_placed_outcomes: bool,
+    /// Under [`Self::derived_frame_cost`] and [`Self::field_cost_prim_outcomes`],
+    /// price a field model's depth-cued primitives by what their leaf does
+    /// with them under the frame's camera (linked, rejected, off-screen
+    /// tested), as the decoration's are, instead of at the kind's pooled mix,
+    /// on the shape the frame draws: each placement's spawn mesh cut to its
+    /// clip's bone count, moved by its op-`0x4B` morph and posed at the live
+    /// clip (the world's clip player), and the player's model at the pose its
+    /// clip emitted, at the actor's position and heading. On `bubu2`'s state
+    /// at vsync `2500` the player, the two party heads and the three
+    /// morphing bodies each price within `3%` of retail's own figure
+    /// (`retail-exec actor-draws`; the bodies' rest shapes read `14k`
+    /// cycles under each), and the actor pass `1.1%` under retail's, the
+    /// four placed meshes short. Off: the frames stay under the second
+    /// vblank, and with or without the box term
+    /// ([`Self::field_cost_box`]) `bubu2` `P2[2]` meets its `AD 17 08` a
+    /// clip loop late (`+100`). The native session takes
+    /// `LEGAIA_FIELD_COST_ACTOR_OUTCOMES=1` / `=0` over the default.
+    pub field_cost_actor_outcomes: bool,
     /// Under [`Self::derived_frame_cost`], price the field ripple's band
     /// emitter `FUN_801D7EA0` on a frame it draws (`World::field_ripple`):
     /// `56` hblanks, which `ropeway` `P2[31]`'s frames carry from vsync `38`
@@ -1256,6 +1274,7 @@ impl WorldToggles {
             field_cost_shatter: true,
             field_cost_tint_bank: true,
             field_cost_placed_outcomes: false,
+            field_cost_actor_outcomes: false,
             field_cost_ripple: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,

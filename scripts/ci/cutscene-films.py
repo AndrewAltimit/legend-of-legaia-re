@@ -21,6 +21,22 @@ record run. Per film this reports:
 The retail side is kept under `captures/film-retail/cutscene/<film>/`
 (`--cache`). The engine side needs `target/release-test/legaia-engine` built
 with `--features oracles`. Exit 0 with a `[skip]` line when a side is missing.
+
+The set is also a ratchet, held to `scripts/ci/cutscene-baseline.json`:
+
+    scripts/ci/cutscene-films.py --check --out target/cutscene   # engine side, then the baseline
+    scripts/ci/cutscene-films.py --propose /tmp/cs.json          # a candidate baseline
+    scripts/ci/cutscene-films.py --bless                         # write the committed baseline
+
+A film's row holds the stops the engine makes (`made`, which may not fall),
+the lag on the last op both made (`last`, whose magnitude may not rise), the
+widest lag (`widest`) and the vsyncs the camera is off (`camera`), which may
+not rise, and whether both sides visit the same scenes (`scenes`). `--check`
+never records and owes every film of the set: a film with no cached
+recording, no engine film, no op made, or one scored against another
+recording than the baseline's (a digest of the retail `walk_film_actors.csv`)
+fails. A looser value needs a `scripts/ci/baseline-loosenings.toml` entry,
+which `check-baseline-loosening.py` enforces.
 """
 
 import argparse
@@ -28,6 +44,7 @@ import bisect
 import concurrent.futures
 import contextlib
 import csv
+import hashlib
 import importlib.util
 import io
 import json
@@ -40,6 +57,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SET = REPO / "scripts/ci/film-sets/cutscene.txt"
 CACHE = REPO / "captures/film-retail/cutscene"
+BASELINE = REPO / "scripts/ci/cutscene-baseline.json"
 CAMERA = ("pitch", "yaw", "h", "eye_x", "eye_y", "eye_z", "focus_x", "focus_z")
 POKE_AT, PAGE_AFTER = 30, 16
 NEAR, TURN = 32, 64
@@ -191,6 +209,69 @@ def record(a, film):
             cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT, check=False)
 
 
+def ratchet_row(r, cache):
+    """One film's ratcheted row, or `None` when the engine made no stop."""
+    if r["last"] is None:
+        return None
+    return {
+        "recording": hashlib.sha1((cache / "walk_film_actors.csv").read_bytes()).hexdigest()[:12],
+        "ops": r["ops"], "made": r["made"], "last": r["last"], "widest": r["widest"],
+        "camera": r["camera"], "vsyncs": r["vsyncs"], "scenes": int(r["scenes"]),
+    }
+
+
+# Each ratcheted key: (better, key) where better compares (new, old).
+RATCHET = (
+    ("made", lambda new, old: new >= old),
+    ("last", lambda new, old: abs(new) <= abs(old)),
+    ("widest", lambda new, old: new <= old),
+    ("camera", lambda new, old: new <= old),
+    ("scenes", lambda new, old: new >= old),
+)
+
+
+def compare(base, got, errors, names):
+    """`(failures, rises)` of the measured films against the baseline; every film of the set is owed."""
+    failures, rises = [], []
+    for name in names:
+        g, w = got.get(name), base.get(name)
+        if g is None:
+            failures.append(f"{name}: {errors.get(name, 'not measured')}")
+            continue
+        if w is None:
+            failures.append(f"{name}: no baseline row")
+            continue
+        if g["recording"] != w["recording"]:
+            failures.append(f"{name}: scored against recording {g['recording']}, the baseline holds {w['recording']}")
+            continue
+        for key, ok in RATCHET:
+            if g[key] == w[key]:
+                continue
+            line = f"{name}: {key} {w[key]} -> {g[key]}"
+            (rises if ok(g[key], w[key]) else failures).append(line)
+    return failures, rises
+
+
+def propose(base, got):
+    out = json.loads(json.dumps(base))
+    for name, g in got.items():
+        w = out.get(name)
+        if w is None or w.get("recording") != g["recording"]:
+            out[name] = dict(g)
+            continue
+        for key, ok in RATCHET:
+            if ok(g[key], w[key]):
+                w[key] = g[key]
+        w["ops"], w["vsyncs"] = g["ops"], g["vsyncs"]
+    return dict(sorted(out.items()))
+
+
+def totals(rows):
+    """The set's sums: |last|, widest, camera-off vsyncs over all vsyncs."""
+    cam, vs = sum(r["camera"] for r in rows), sum(r["vsyncs"] for r in rows)
+    return sum(abs(r["last"]) for r in rows), sum(r["widest"] for r in rows), cam, vs
+
+
 def self_test():
     r = [(10, 1), (20, 2), (30, 1), (40, 3)]
     assert align(r, [(10, 1), (21, 2), (32, 1), (42, 3)]) == [(10, 1, 0), (20, 2, 1), (30, 1, 2), (40, 3, 2)]
@@ -202,6 +283,13 @@ def self_test():
     m = actor_misses(retail, [dict(base, tick="14", flat="4", x="100")], lags, 50)
     assert (m["rows"], m["place"], m["heading"]) == (1, 1, 0)
     assert len({f["name"] for f in films()}) == len(list(films())), "a film name repeats"
+    row = {"recording": "x", "ops": 9, "made": 8, "last": -3, "widest": 5, "camera": 10, "vsyncs": 99, "scenes": 1}
+    for change, worse in (({"last": 2}, False), ({"last": 4}, True), ({"last": -4}, True), ({"made": 7}, True),
+                          ({"widest": 4, "camera": 9}, False), ({"scenes": 0}, True), ({"recording": "y"}, True)):
+        f, _ = compare({"f": row}, {"f": {**row, **change}}, {}, ["f"])
+        assert bool(f) == worse, (change, f)
+    assert compare({}, {}, {"f": "no engine film"}, ["f"])[0] == ["f: no engine film"]
+    assert propose({"f": row}, {"f": {**row, "last": 1, "widest": 7}})["f"] == {**row, "last": 1}
     print("[cutscene-films] self-test ok")
     return 0
 
@@ -218,16 +306,28 @@ def main():
     ap.add_argument("--no-engine", action="store_true", help="score the engine sides already under --out")
     ap.add_argument("--ops", action="store_true", help="list each op the lag changes on")
     ap.add_argument("--json", help="write every film's figures here")
+    ap.add_argument("--check", action="store_true", help="never record; fail below the baseline or on an owed film")
+    ap.add_argument("--propose", metavar="PATH", help="write a candidate baseline (never the committed one)")
+    ap.add_argument("--bless", action="store_true", help="write the committed baseline (the better of it and the measurement)")
+    ap.add_argument("--no-build", action="store_true", help="accepted for the gate's command shape; this never builds")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
+    if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
+        sys.exit("--propose writes a candidate; --bless writes the committed baseline")
+    ratchet = a.check or a.propose or a.bless
+    if ratchet:
+        a.record = False
     only = set(a.only.split(",")) if a.only else None
     todo = [f for f in films() if only is None or f["name"] in only]
 
     def held(f):
         return (Path(a.cache) / f["name"] / "walk_film_actors.csv").exists()
 
+    if ratchet and not any(held(f) for f in todo):
+        print(f"[skip] none of the set's {len(todo)} recordings is on this machine ({a.cache})")
+        return 0
     if a.record:
         if not a.iso:
             print("[skip] --record needs --iso or LEGAIA_DISC_BIN")
@@ -236,20 +336,38 @@ def main():
             list(pool.map(lambda f: record(a, f), [f for f in todo if not held(f)]))
     missing = [f["name"] for f in todo if not held(f)]
     todo = [f for f in todo if held(f)]
-    if missing:
+    if missing and not ratchet:
         print(f"[skip] no retail side for {len(missing)}: {', '.join(missing[:6])}" + (" ..." if len(missing) > 6 else ""))
     if not todo:
         return 0
+    errors = {name: "no cached recording" for name in missing}
+
+    def engine(f):
+        try:
+            run_engine(a, f)
+        except subprocess.CalledProcessError as e:
+            errors[f["name"]] = f"engine exited {e.returncode} (see {Path(a.out) / f['name'] / 'engine.log'})"
+
     if not a.no_engine:
         with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
-            list(pool.map(lambda f: run_engine(a, f), todo))
+            list(pool.map(engine, todo))
+    todo = [f for f in todo if f["name"] not in errors]
     cue_report = walk_film()
     print(f'{"film":<16}{"ops":>9}{"last":>6}{"widest":>7}{"camera off":>12}'
           f'{"actor rows":>11}{"place":>7}{"turn":>6}{"clip":>6}  cues R/pair/E-only')
     results = {}
+    rows_by = {}
     for f in todo:
         cache, out = Path(a.cache) / f["name"], Path(a.out) / f["name"]
+        if not (out / "engine.records.csv").is_file():
+            errors[f["name"]] = f"no engine film (see {out / 'engine.log'})"
+            continue
         r = results[f["name"]] = measure(f, cache, out)
+        row = ratchet_row(r, cache)
+        if row is None:
+            errors[f["name"]] = "the engine makes none of retail's stops"
+        else:
+            rows_by[f["name"]] = row
         r["cues"] = cue_counts(cue_report, cache, out)
         m, c = r["actors"], r["cues"]
         print(f'{f["name"]:<16}{r["made"]:>4}/{r["ops"]:<4}{r["last"]!s:>6}{r["widest"]!s:>7}'
@@ -268,9 +386,29 @@ def main():
     cam, vs = sum(r["camera"] for r in done), sum(r["vsyncs"] for r in done)
     print(f"[cutscene-films] {len(results)} films; {within} end within 4 vsyncs of retail; "
           f"camera off on {cam} of {vs} vsyncs ({cam / max(vs, 1):.1%})")
+    t = totals(list(rows_by.values()))
+    print(f"[cutscene-films] set totals: |last| {t[0]}, widest {t[1]}, camera off {t[2]}/{t[3]} ({t[2] / max(t[3], 1):.1%})")
     if a.json:
         Path(a.json).write_text(json.dumps(results, indent=1) + "\n")
-    return 0
+    if not ratchet:
+        return 0
+    names = [f["name"] for f in films() if only is None or f["name"] in only]
+    full = json.loads(BASELINE.read_text())["films"] if BASELINE.exists() else {}
+    base = {k: v for k, v in full.items() if k in names}
+    failures, rises = compare(base, rows_by, errors, names)
+    bt = totals([base[n] for n in names if n in base])
+    print(f"[cutscene-films] {len(rows_by)} of {len(names)} films measured, {len(base)} baselined; "
+          f"{len(failures)} below baseline or owed, {len(rises)} above; baseline totals |last| {bt[0]}, "
+          f"widest {bt[1]}, camera off {bt[2]}/{bt[3]}")
+    for line in failures:
+        print(f"  [below] {line}")
+    for line in rises:
+        print(f"  [above] {line}")
+    if a.propose or a.bless:
+        target = BASELINE if a.bless else Path(a.propose)
+        target.write_text(json.dumps({"films": propose(full, rows_by)}, indent=2) + "\n")
+        print(f"[{'bless' if a.bless else 'propose'}] {target}")
+    return 1 if (a.check and failures) else 0
 
 
 if __name__ == "__main__":

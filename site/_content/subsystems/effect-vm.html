@@ -206,7 +206,7 @@
   </ul>
   <p>Every packet samples one fixed 2&times;2 texel patch, so the colour words carry the look. In play the ribbon is Gilium's summon; the other carriers are not staged as scenes by the engine.</p>
   <h3 id="sprite-arm">The sprite arm</h3>
-  <p>The sprite arm builds one textured quad and falls into the ordinary model draw. The quad is scaled by the part's render scale <code>+0x72 / 0x1000</code>, turned by the rotation banks, and handed to the prim dispatcher with the colour word <code>+0x74</code> and level <code>+0x78</code>.</p>
+  <p id="the-sprite-arms-draw">The sprite arm builds one textured quad and falls into the ordinary model draw. The quad is scaled by the part's render scale <code>+0x72 / 0x1000</code>, turned by the rotation banks, and handed to the prim dispatcher with the colour word <code>+0x74</code> and level <code>+0x78</code>.</p>
   <p>The scale is seated by the spawn call, not the record. Nearly every seater passes <code>0x1000</code>, and the engine seats a staged part at that value unless a cast module reports the call with its own scale. The calls that do are PROT 0911&rsquo;s group-extent calls, PROT 0913&rsquo;s depth-scaled ones and the stager arms that forward a parent&rsquo;s scale (<code>SummonScene::push_parts_scaled</code>).</p>
   <p>The sprite arm&rsquo;s builder is main-executable code, so unlike the ribbon it draws in every mode; Baka Fighter's impact flash uses the same quad kernel.</p>
   <h4 id="sixteen-triangles">Large quads are cut into sixteen triangles</h4>

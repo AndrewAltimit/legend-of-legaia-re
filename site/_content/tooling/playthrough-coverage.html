@@ -155,7 +155,7 @@
   </table></div>
   <p>Three of the segments needed a driver of their own:</p>
   <dl class="kv terms">
-    <dt>S3: name entry</dt><dd>The opening script suspends on a <code>STATE_RESUME</code> op that hands off to the name-entry state machine, which holds the player with no dialog box until a name is confirmed. Mashing Cross only appends letters; the driver holds the accept option and pulses Cross. The port's mirror of the screen is <code>legaia_engine_menus::name_entry</code>.</dd>
+    <dt id="s3-captured-the-town01-opening-is-the-name-entry-screen">S3: name entry</dt><dd>The opening script suspends on a <code>STATE_RESUME</code> op that hands off to the name-entry state machine, which holds the player with no dialog box until a name is confirmed. Mashing Cross only appends letters; the driver holds the accept option and pulses Cross. The port's mirror of the screen is <code>legaia_engine_menus::name_entry</code>.</dd>
     <dt>S4: door navigation</dt><dd>The controller reads the scene's walkability grid, runs a BFS from the player's tile, visits the boundary tiles where door triggers live nearest first, and learns the pad-to-world mapping online. Read struct fields at their real width: the player's X and Z are 16-bit, and a 32-bit read folds the facing word into the coordinate.</dd>
     <dt>S5: the first battle</dt><dd>Rim Elm has no random encounters at that point in the story. The first fight is the sparring tutorial, started by choosing the third entry of Tetsu's four-item list - which a mash-only driver never selects - so it was captured by recording a person's pad input and replaying it.</dd>
   </dl>

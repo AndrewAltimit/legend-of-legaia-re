@@ -132,6 +132,10 @@ pub struct CostPlaced {
     /// [`FieldCostTable::decoration_geoms`] (`None` for none).
     pub angles: [u16; 3],
     pub geom: Option<u32>,
+    /// The record's `+0x12 & 0x800`: the colour word's far-corner sort bit
+    /// (`0x10000000`), which also sends its primitives through the
+    /// depth-cued leaves.
+    pub far: bool,
 }
 
 /// A field scene's static cost inputs, built once at scene entry.
@@ -170,6 +174,15 @@ pub struct FieldCostTable {
     /// The decoration and placed draws' pack meshes as their leaves walk
     /// them, one per distinct mesh ([`CostCell::geom`], [`CostPlaced::geom`]).
     pub decoration_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
+    /// The field models as the leaves walk them, posed each frame at the live
+    /// clip and morph: each placement's spawn mesh ([`Self::npc_posed`]) and
+    /// the player's ([`Self::player_posed`]).
+    pub posed_geoms: Vec<super::field_deco_outcomes::PosedGeom>,
+    /// Each placement slot's spawn mesh in [`Self::posed_geoms`], by slot,
+    /// `u32::MAX` where the slot has none.
+    pub npc_posed: Vec<u32>,
+    /// The player's model in [`Self::posed_geoms`].
+    pub player_posed: Option<u32>,
     /// A kingdom overworld's table (`map01..map03`): its decoration cells
     /// are the field sweep's, run by PROT 0901's clone of it
     /// (`FUN_801F69D8`), and its ground is the overworld emitter
@@ -550,6 +563,11 @@ pub struct FieldFrameFeatures {
     pub placed_outcome_kinds: [u32; 12],
     pub placed_offtest_outcome_kinds: [u32; 12],
     pub placed_outcome_cycles_x10: u64,
+    /// The field models' depth-cued primitives priced by their leaf outcome
+    /// ([`WorldToggles::field_cost_actor_outcomes`](super::WorldToggles::field_cost_actor_outcomes)),
+    /// by kind, and what their paths cost, x 10.
+    pub npc_cued_outcome_kinds: [u32; 12],
+    pub npc_outcome_cycles_x10: u64,
     /// The placements whose meshes the hosts draw this frame (the derived
     /// model's count; [`Self::npcs`] is the fitted model's).
     pub npc_models: u32,
@@ -660,6 +678,12 @@ pub struct FieldFrameFeatures {
     /// [`WorldToggles::field_cost_tint_bank`](super::WorldToggles::field_cost_tint_bank).
     pub player_cued: bool,
     pub player: Option<MeshCost>,
+    /// The player's depth-cued primitives priced by their leaf outcome at
+    /// its live pose
+    /// ([`WorldToggles::field_cost_actor_outcomes`](super::WorldToggles::field_cost_actor_outcomes)),
+    /// by kind, and what their paths cost, x 10.
+    pub player_outcome_kinds: [u32; 12],
+    pub player_outcome_cycles_x10: u64,
     /// The player's `+0x42` is raised: its model takes the clip arm.
     pub player_clipped: bool,
     /// The draw walk's near reject drops the player's model (view depth
@@ -1393,8 +1417,15 @@ impl World {
         ];
         let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles);
         let offtest = p.radius != 0;
-        let (c, k) =
-            super::field_deco_outcomes::price_decoration(geom, &t, offtest, offtest, None, scratch);
+        let cued = offtest || p.far;
+        let (c, k) = super::field_deco_outcomes::price_decoration(
+            geom,
+            &t,
+            cued,
+            offtest,
+            self.toggles.field_cost_exact_paths.then_some(p.far),
+            scratch,
+        );
         f.placed_outcome_cycles_x10 += c as u64;
         let bank = if offtest {
             &mut f.placed_offtest_outcome_kinds
@@ -1496,6 +1527,7 @@ impl World {
             .then(|| self.npcs.cull_camera.as_ref().map(placed_cull_gte))
             .flatten();
         let mut scratch = std::mem::take(&mut *self.field_cost_scratch.borrow_mut());
+        let mut posed_verts = Vec::new();
         for d in &table.decorations {
             if cells.decoration_visible(i32::from(d.col), i32::from(d.row), d.radius) {
                 if let (Some(g), Some(geom)) = (
@@ -1619,7 +1651,25 @@ impl World {
             });
         let sw = &self.terrain.static_window;
         for p in &table.placed {
-            if self.field_actor_culled_at(p.x, p.z, i16::from(p.radius)) {
+            // Under the placed outcomes the draw walk's tests read the actor
+            // where it stands: a script that moved it (`43 xx` moves,
+            // `World::object_draw_displacements`) carries its tile cull and
+            // its near reject with it, as `FUN_8001ADA4` reads the actor's
+            // own `+0x14..+0x18` and view depth `+0x34`. `nilboa` `P2[11]`
+            // stands six of its rock pieces behind the camera at vsync
+            // `605` (view depth `-2458` / `-6273`), which retail's walk
+            // drops for `61` cycles each.
+            let moved = placed_outcomes
+                .as_ref()
+                .and_then(|v| p.object.and_then(|k| v.moves.get(&k).copied()));
+            let c = |v: i16, d: i32| (i32::from(v) + d).clamp(-0x8000, 0x7FFF) as i16;
+            let at = moved.map_or(*p, |d| CostPlaced {
+                x: c(p.x, d[0]),
+                y: c(p.y, d[1]),
+                z: c(p.z, d[2]),
+                ..*p
+            });
+            if self.field_actor_culled_at(at.x, at.z, i16::from(p.radius)) {
                 continue;
             }
             // Which of retail's reasons, if any, keeps the draw walk off
@@ -1637,7 +1687,7 @@ impl World {
                 f.placed_unlisted_draws += 1;
                 f.placed_unlisted_prims += u32::from(p.prims);
                 f.placed_parked_draws += u32::from(is_parked);
-            } else if gte.as_ref().is_some_and(|g| placed_near_rejected(p, g)) {
+            } else if gte.as_ref().is_some_and(|g| placed_near_rejected(&at, g)) {
                 f.placed_near_draws += 1;
                 f.placed_near_prims += u32::from(p.prims);
             } else {
@@ -1792,6 +1842,52 @@ impl World {
             for (k, n) in bank.iter_mut().zip(m.kinds) {
                 *k += u32::from(n);
             }
+            if cued
+                && self.toggles.field_cost_actor_outcomes
+                && let Some(g) = outcome_gte.as_ref()
+                && let Some(geom) = table
+                    .npc_posed
+                    .get(i)
+                    .and_then(|&pi| table.posed_geoms.get(pi as usize))
+            {
+                // The model arm draws the actor at its position and its
+                // `+0x24..+0x28` angles (`FUN_8001B964`); the engine's
+                // heading reads `0x800` where retail's `+0x26` reads `0`.
+                let yaw = (i32::from(self.npcs.heading(slot)) - 0x800) as u16 & 0xFFF;
+                let t = super::field_deco_outcomes::DecoTransform::new(
+                    g,
+                    [x as i32, y as i32, z as i32],
+                    [0, yaw, 0],
+                );
+                // The mesh as the hosts draw it: cut to its clip's bone
+                // count, each object posed at the live clip (the world's clip
+                // player, `World::run_field_npc_clips`), its vertices moved
+                // by the op-`0x4B` morph first (`FUN_8001C604` substitutes
+                // them ahead of the object's matrix).
+                let bones = self
+                    .npcs
+                    .clip_players
+                    .get(&slot)
+                    .map(|c| c.current_pose().bone_outputs)
+                    .unwrap_or_default();
+                let lanes = self.live_morph_lanes(MorphOwner::Placement(slot));
+                let (c, k) = geom.price(
+                    self.npcs.clip_bones.get(&slot).copied(),
+                    &bones,
+                    |o, n| {
+                        lanes
+                            .as_ref()
+                            .map(|l| self.morph_deltas_for(l, o as u32, n))
+                    },
+                    &t,
+                    &mut posed_verts,
+                    &mut scratch,
+                );
+                f.npc_outcome_cycles_x10 += c as u64;
+                for (a, b) in f.npc_cued_outcome_kinds.iter_mut().zip(k) {
+                    *a += b;
+                }
+            }
         }
         // Each live clone draws its source's body again (`FUN_801D835C`
         // copies `src[+0x4C]`), through the same model arm.
@@ -1821,7 +1917,18 @@ impl World {
                 f.npc_models += 1;
                 f.npc_objects += u32::from(m.objects);
                 f.npc_groups += u32::from(m.groups);
-                for (k, n) in f.npc_kinds.iter_mut().zip(m.kinds) {
+                // The clone's fade fraction is its `+0x78` (the tick
+                // `FUN_801D820C` adds the rate to it every frame), which the
+                // model arm hands the dispatcher as its blend (`lhu a2,0x78(s0)`
+                // at `0x8001BC80`): a clone past its first tick draws every
+                // primitive through the depth-cued leaves, as a tinted body does.
+                let cued = self.toggles.field_cost_tint_bank && a.physics.focal_envelope != 0;
+                let bank = if cued {
+                    &mut f.npc_cued_kinds
+                } else {
+                    &mut f.npc_kinds
+                };
+                for (k, n) in bank.iter_mut().zip(m.kinds) {
                     *k += u32::from(n);
                 }
             }
@@ -1897,6 +2004,45 @@ impl World {
                         [m.world_x, m.world_y, m.world_z].map(f32::from),
                     )
                 });
+        // The player's tinted primitives by their leaf outcome at its live
+        // pose (the pose its clip emitted this tick, `Actor::pose_frame`),
+        // drawn at its position and its `+0x26` heading.
+        if f.player_cued
+            && self.toggles.field_cost_actor_outcomes
+            && !f.player_clipped
+            && !f.player_near_rejected
+            && !f.player_scale0
+            && let Some(g) = outcome_gte.as_ref()
+            && let Some(geom) = table
+                .player_posed
+                .and_then(|pi| table.posed_geoms.get(pi as usize))
+            && let Some(actor) = self
+                .player_actor_slot
+                .and_then(|s| self.actors.get(usize::from(s)))
+            && let Some(pose) = actor.pose_frame.as_ref()
+        {
+            let m = &actor.move_state;
+            let yaw = (i32::from(m.render_26) - 0x800) as u16 & 0xFFF;
+            let t = super::field_deco_outcomes::DecoTransform::new(
+                g,
+                [
+                    i32::from(m.world_x),
+                    i32::from(m.world_y),
+                    i32::from(m.world_z),
+                ],
+                [0, yaw, 0],
+            );
+            let (c, k) = geom.price(
+                None,
+                &pose.bone_outputs,
+                |_, _| None,
+                &t,
+                &mut posed_verts,
+                &mut scratch,
+            );
+            f.player_outcome_cycles_x10 = c as u64;
+            f.player_outcome_kinds = k;
+        }
         f.system_ops = self
             .toggles
             .field_cost_exact_paths
@@ -2157,6 +2303,9 @@ mod tests {
             player: None,
             part_meshes: Vec::new(),
             decoration_geoms: Vec::new(),
+            posed_geoms: Vec::new(),
+            npc_posed: Vec::new(),
+            player_posed: None,
             overworld: false,
         }));
         assert_eq!(w.field_frame_features(), None, "no view published");

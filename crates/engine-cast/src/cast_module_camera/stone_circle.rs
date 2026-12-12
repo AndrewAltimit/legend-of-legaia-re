@@ -164,4 +164,15 @@ mod tests {
         let mut st = ModuleCamState::default();
         assert!(!stone_circle_camera(&mut st, 2, ModuleCamSeats::default()).flushes_pool);
     }
+
+    /// Arm 2's pass spawns two fades after its six records (`0x801F70E4`,
+    /// `0x801F7120`), so the emitter it seats last is not the walk's tail;
+    /// the Steal body's arm 2 is another arm.
+    #[test]
+    fn arm_two_links_its_fades_behind_the_records() {
+        use super::super::capture_arm_fades_behind;
+        assert!(capture_arm_fades_behind(941, 2, 0xB9));
+        assert!(!capture_arm_fades_behind(941, 2, 0x51));
+        assert!(!capture_arm_fades_behind(941, 3, 0xB9));
+    }
 }

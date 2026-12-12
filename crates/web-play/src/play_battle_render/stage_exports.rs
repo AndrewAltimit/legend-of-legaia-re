@@ -261,9 +261,15 @@ impl LegaiaRuntime {
         self.battle_ground_shift().0
     }
 
+    /// [`Self::play_battle_ground_shift_x`] along Y: the focus height, which
+    /// the render pass leaves out of the grid's translation.
+    pub fn play_battle_ground_shift_y(&self) -> f32 {
+        self.battle_ground_shift().1
+    }
+
     /// [`Self::play_battle_ground_shift_x`] along Z.
     pub fn play_battle_ground_shift_z(&self) -> f32 {
-        self.battle_ground_shift().1
+        self.battle_ground_shift().2
     }
 
     /// The cells of the ground grid the emitter draws this frame
@@ -281,16 +287,20 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
-    /// `World::battle_ground_grid_shift` in scaled world units, `(0, 0)`
+    /// `World::battle_ground_grid_shift` in scaled world units, `(0, 0, 0)`
     /// outside a battle.
-    fn battle_ground_shift(&self) -> (f32, f32) {
-        let (x, z) = self
+    fn battle_ground_shift(&self) -> (f32, f32, f32) {
+        let (x, y, z) = self
             .scene_host
             .host()
             .filter(|_| self.play_battle_active())
             .map(|h| h.world.battle_ground_grid_shift())
             .unwrap_or_default();
-        (x as f32 * BATTLE_WORLD_SCALE, z as f32 * BATTLE_WORLD_SCALE)
+        (
+            x as f32 * BATTLE_WORLD_SCALE,
+            y as f32 * BATTLE_WORLD_SCALE,
+            z as f32 * BATTLE_WORLD_SCALE,
+        )
     }
 
     /// A change key for [`Self::play_battle_ground_cull_mask`]: `0`

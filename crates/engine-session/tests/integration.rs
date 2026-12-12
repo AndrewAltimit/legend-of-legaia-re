@@ -90,6 +90,7 @@ mod sfx_shared_region;
 mod shot_hand_back_knob_ease_disc;
 mod smooth_actor_motion_disc;
 mod smooth_follow_camera_disc;
+mod spar_hyper_arts_chip_slide_disc;
 mod summon_texture_slot_disc;
 mod taiku_escape_clock_expiry_disc;
 mod taiku_security_door_camera;

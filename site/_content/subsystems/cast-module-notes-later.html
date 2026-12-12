@@ -241,7 +241,7 @@
   <p>PROT 0966 keeps the same copy at <code>0x801F8AF0..0x801F8D30</code> (<code>World::evil_seru_ride_lead</code>, records <code>EVIL_SERU_ARM23_LEAD</code> and <code>EVIL_SERU_ARM23_RIDERS</code>), until arm 26 flushes the pool and zeroes the lead's handle.</p>
 
   <h4 id="juggernaut-bare-clip-stores">Juggernaut: bare clip stores</h4>
-  <p>0927's clip stores of arms 19 and 24 are bare (<code>sb v0,0x1da(s3)</code> at <code>0x801F7524</code> and <code>0x801F7AD4</code>, no <code>+0x1DC</code> bump), so they commit at the playing clip's natural end, as on the other <a href="battle-actor-rendering.html">clip-gated creatures</a>. Arm 23 commits clip <code>4</code> at rate <code>2</code> and the head holds it through arm 24, not clip <code>5</code>'s lunge toward the camera.</p>
+  <p>0927's clip stores of arms 19 and 24 are bare (<code>sb v0,0x1da(s3)</code> at <code>0x801F7524</code> and <code>0x801F7AD4</code>, no <code>+0x1DC</code> bump), so they commit at the playing clip's natural end, as on the other <a href="battle-actor-rendering.html#clips">clip-gated creatures</a>. Arm 23 commits clip <code>4</code> at rate <code>2</code> and the head holds it through arm 24, not clip <code>5</code>'s lunge toward the camera.</p>
 
   <h4 id="the-tr-y-shakes-are-a-frames">The TR y shakes are a frame's</h4>
   <p>Three of these casts shake the camera's TR y off a word the tick bumps once a pass. The shake is therefore one step per battle frame, whatever the frame step.</p>
@@ -316,7 +316,7 @@
   <p class="provenance">Port: <code>World::step_module_rain</code> makes the call once a battle frame through <code>legaia_render_kernels::cast_rain</code> on the world's <code>rand()</code> stream, at that frame's step; both hosts draw <code>World::module_rain_lines</code> through <code>engine-screens</code>. <code>CastFxState::slippery_rain_words</code> writes the budget and colour words around it.</p>
 
   <h4 id="arm-6-the-storm-clouds">Arm 6: the storm clouds</h4>
-  <p>Arm <code>6</code> builds the storm under the stage byte <code>2</code> that hides the backdrop. Every fourth pass one of the four cloud records <code>0x801F8244..0x801F8304</code>, picked by <code>rand() % 4</code>, stands a quarter of the trig table behind the creature at <code>y = -0x280</code>, and the arm's exit halts them all (<code>World::slippery_storm_clouds</code>). The clouds are bank-3 quads (<a href="effect-vm.html">effect VM</a>, the sprite arms' draw).</p>
+  <p>Arm <code>6</code> builds the storm under the stage byte <code>2</code> that hides the backdrop. Every fourth pass one of the four cloud records <code>0x801F8244..0x801F8304</code>, picked by <code>rand() % 4</code>, stands a quarter of the trig table behind the creature at <code>y = -0x280</code>, and the arm's exit halts them all (<code>World::slippery_storm_clouds</code>). The clouds are bank-3 quads (<a href="effect-vm.html#the-sprite-arms-draw">effect VM</a>, the sprite arms' draw).</p>
   <div class="callout callout-trap">
     <div class="callout-title">The pass that leaves seats no cloud</div>
     <p>The exit is the arm's opening test: the pass's whole drain is subtracted and <code>bgtz</code> at <code>0x801F70D8</code> either holds on to the spawn counter (<code>0x801F7194..</code>) or takes the halting loop (<code>0x801F715C..0x801F7184</code>). So a pass that leaves seats no cloud.</p>

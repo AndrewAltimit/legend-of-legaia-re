@@ -65,6 +65,9 @@ pub(super) struct Frame {
     /// A frame drawn by entry: the primitives linked ahead of the draw and
     /// the frame's total (`Renderer::set_link_entries`).
     pub(super) link: Option<(u32, u32)>,
+    /// A widened PSX stage's width (`Renderer::psx_stage_width`, the page's
+    /// `psxWideStage`), both hosts' `gte_sat.w`; `0` = the 4:3 stage.
+    pub(super) stage_w: f32,
 }
 
 /// One vertex of one primitive.
@@ -100,6 +103,12 @@ fn w_of_ndc(m: &[f32; 16], ndc: f32) -> f32 {
     b / (ndc - a)
 }
 
+/// Both hosts' PSX word for a frame: the stage's size under the snap alone.
+fn psx_word(f: &Frame) -> [f32; 4] {
+    let w = if f.stage_w > 0.0 { f.stage_w } else { STAGE_W };
+    [w, STAGE_H, if f.snap { 1.0 } else { 0.0 }, 0.0]
+}
+
 fn rejected(clip: &[f32]) -> bool {
     clip == [2.0, 2.0, 2.0, 1.0]
 }
@@ -126,11 +135,11 @@ pub(super) fn run_native(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
     }
     let total = f.link.map_or(0.0, |l| l.1 as f32);
     m.set_uniform("flags", Val::f(&flags));
-    m.set_uniform("gte_sat", Val::f(&[f.gte_sat[0], f.gte_sat[1], total, 0.0]));
     m.set_uniform(
-        "psx_params",
-        Val::f(&[STAGE_W, STAGE_H, if f.snap { 1.0 } else { 0.0 }, 0.0]),
+        "gte_sat",
+        Val::f(&[f.gte_sat[0], f.gte_sat[1], total, f.stage_w]),
     );
+    m.set_uniform("psx_params", Val::f(&psx_word(f)));
     m.set_uniform("prim_near", Val::f(&f.prim_near));
     m.set_uniform("ground_drop", Val::f(&[f.ground_drop, 0.0, 0.0, 0.0]));
     let main = m.function("vs_main");
@@ -197,10 +206,7 @@ pub(super) fn run_page(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
     m.set_uniform("u_model", mat(&IDENTITY));
     m.set_uniform("u_curve", Val::f(&[f.curve]));
     m.set_uniform("u_curve_bias", Val::f(&[0.0]));
-    m.set_uniform(
-        "u_psx",
-        Val::f(&[STAGE_W, STAGE_H, if f.snap { 1.0 } else { 0.0 }, 0.0]),
-    );
+    m.set_uniform("u_psx", Val::f(&psx_word(f)));
     m.set_uniform("u_prim_near", Val::f(&f.prim_near));
     m.set_uniform("u_ground_drop", Val::f(&[f.ground_drop]));
     m.set_uniform(
@@ -218,7 +224,7 @@ pub(super) fn run_page(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
             f.gte_sat[0],
             f.gte_sat[1],
             f.link.map_or(0.0, |l| l.1 as f32),
-            0.0,
+            f.stage_w,
         ]),
     );
     m.set_global("a_position", Val::f(&v.pos));
@@ -299,6 +305,7 @@ fn frames() -> Vec<Frame> {
                             order,
                             gte_sat: [0.0; 2],
                             link: None,
+                            stage_w: 0.0,
                         });
                     }
                 }
@@ -524,6 +531,7 @@ fn the_psx_snap_truncates_onto_the_stage_grid() {
             order: None,
             gte_sat: [0.0; 2],
             link: None,
+            stage_w: 0.0,
         };
         let (exact, rej, _, _) = run_native(&mut m, &frame(false), &v);
         let (snapped, _, _, _) = run_native(&mut m, &frame(true), &v);
@@ -616,6 +624,7 @@ fn the_dropped_floor_depth_agrees_on_both_hosts() {
                 order: None,
                 gte_sat: [0.0; 2],
                 link: None,
+                stage_w: 0.0,
             };
             let plain = run_native(
                 &mut mn,
@@ -709,6 +718,7 @@ fn saturating_frames() -> Vec<Frame> {
                 order,
                 gte_sat,
                 link: None,
+                stage_w: 0.0,
             });
         }
     }
@@ -747,6 +757,7 @@ fn the_gte_register_limits_agree_on_both_hosts() {
             let off = Frame {
                 gte_sat: [0.0; 2],
                 link: None,
+                stage_w: 0.0,
                 ..on
             };
             run_native(&mut m, &on, v).0 != run_native(&mut m, &off, v).0
@@ -805,6 +816,7 @@ fn a_linked_prim_keys_inside_its_entry_on_both_hosts() {
                 order: Some(order),
                 gte_sat: [0.0; 2],
                 link: Some((linked, total)),
+                stage_w: 0.0,
             };
             let mut corners = base.map(|c| [c[0], c[1], c[2], 1.0]);
             corners[0][3] = pnr::prim_ref_count_lane(n as f32, ordinal);
@@ -910,6 +922,7 @@ fn the_whole_register_path_agrees_on_both_hosts() {
         order: None,
         gte_sat: [6.0, view.h],
         link: None,
+        stage_w: 0.0,
     };
     let float_frame = Frame {
         mvp: (vp * model).to_cols_array(),
@@ -986,5 +999,95 @@ fn the_whole_register_path_agrees_on_both_hosts() {
     assert!(
         moved > 0,
         "the whole registers moved no corner off the f32 matrix's"
+    );
+}
+
+/// A widened PSX stage (`psx_stage_w`): the projection narrows clip `x` by
+/// `320` over the stage's width and both hosts read the GTE's `SX` back as
+/// retail's, so every corner lands on the 4:3 stage's pixel plus the
+/// widening's half - whole pixels, through the snap and the register limits
+/// - and the page draws each corner where the window does.
+#[test]
+fn a_widened_stage_keeps_retails_screen_points_on_both_hosts() {
+    let narrowed = |m: [f32; 16], w: f32| {
+        let mut m = m;
+        for c in 0..4 {
+            m[c * 4] *= STAGE_W / w;
+        }
+        m
+    };
+    let mut verts = saturating_vertices();
+    verts.extend(vertices());
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let mut mn = Machine::new(&native, no_fetch());
+    let stage_x = |clip: [f32; 3], w: f32| (clip[0] / clip[2] * 0.5 + 0.5) * w;
+    let (mut checked, mut off) = (0, Vec::new());
+    for gte_sat in [[0.0, 0.0], [1.0, 352.0], [6.0, 352.0]] {
+        let base = Frame {
+            mvp: camera(0.3, 2400.0),
+            curve: 0.0,
+            snap: true,
+            prim_near: [0.0; 4],
+            ground_drop: 0.0,
+            order: None,
+            gte_sat,
+            link: None,
+            stage_w: 0.0,
+        };
+        // 640 narrows by exactly a half, so the two frames' matrices are the
+        // same numbers and any difference is the stage's.
+        let wide = Frame {
+            mvp: narrowed(base.mvp, 640.0),
+            stage_w: 640.0,
+            ..base
+        };
+        for v in &verts {
+            let a = run_native(&mut mn, &base, v);
+            let b = run_native(&mut mn, &wide, v);
+            if a.1 || b.1 || a.0[2] <= 0.0 {
+                continue;
+            }
+            checked += 1;
+            let (xa, xb) = (stage_x(a.0, STAGE_W), stage_x(b.0, 640.0));
+            if (xb - xa - 160.0).abs() > 1e-3 || (a.0[1] / a.0[2] - b.0[1] / b.0[2]).abs() > 1e-6 {
+                off.push(format!("{gte_sat:?} {:?}: 4:3 {xa} widened {xb}", v.pos));
+            }
+        }
+    }
+    for d in off.iter().take(8) {
+        eprintln!("{d}");
+    }
+    assert!(checked > 40, "only {checked} corners on screen");
+    assert!(off.is_empty(), "{} corners left retail's pixel", off.len());
+    // The page agrees at an uneven widening too.
+    let mut frames = Vec::new();
+    for gte_sat in [[0.0, 0.0], [1.0, 352.0], [6.0, 352.0]] {
+        for w in [426.0, 640.0] {
+            frames.push(Frame {
+                mvp: narrowed(camera(0.3, 2400.0), w),
+                curve: 0.0,
+                snap: true,
+                prim_near: [0.0; 4],
+                ground_drop: 0.0,
+                order: None,
+                gte_sat,
+                link: None,
+                stage_w: w,
+            });
+        }
+    }
+    let (_, _, diffs) = compare_frames(
+        &compose_scene_lit_shader(VRAM_MESH_SHADER_SRC),
+        &page_vertex_glsl(),
+        &verts,
+        &frames,
+    );
+    for d in diffs.iter().take(8) {
+        eprintln!("{d}");
+    }
+    assert!(
+        diffs.is_empty(),
+        "{} widened corners land apart",
+        diffs.len()
     );
 }

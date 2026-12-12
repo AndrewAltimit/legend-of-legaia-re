@@ -325,6 +325,32 @@ def parse_blocks(lines: list[str]) -> list[tuple]:
 # Rendering
 # ---------------------------------------------------------------------------
 
+_MIRROR_IDS: dict[str, dict[str, str]] = {}
+
+
+def mirror_section(site: str, frag: str) -> str | None:
+    """The id on site page `site` that stands for its `docs/` source's anchor
+    `frag`: the first section claiming that heading through `data-doc` (the
+    mirror gate's own claim), else an element carrying `frag` as its id. None
+    when the mirror has no such place, and the link stays on the repo."""
+    if site not in _MIRROR_IDS:
+        ids: dict[str, str] = {}
+        path = REPO / "site" / "_content" / site
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        for m in re.finditer(r'<section\b[^>]*>', text):
+            tag = m.group(0)
+            ident = re.search(r'\bid="([^"]+)"', tag)
+            claims = re.search(r'\bdata-doc="([^"]+)"', tag)
+            if ident and claims:
+                for c in claims.group(1).split(","):
+                    ids.setdefault(c.strip(), ident.group(1))
+        for m in re.finditer(r'\bid="([^"]+)"', text):
+            ids.setdefault(m.group(1), m.group(1))
+        ids.pop("-", None)
+        _MIRROR_IDS[site] = ids
+    return _MIRROR_IDS[site].get(frag)
+
+
 class Ctx:
     """Link resolution for one source doc rendered onto one site page."""
 
@@ -365,10 +391,14 @@ class Ctx:
             if page == self.page and ident:
                 return f"#{ident}", False
             return self.rel(page) + (f"#{ident}" if ident else ""), False
-        if not frag and repo_path.startswith("docs/") and repo_path.endswith(".md"):
+        if repo_path.startswith("docs/") and repo_path.endswith(".md"):
             site = repo_path[len("docs/"):-3] + ".html"
             if site in self.site_pages:
-                return self.rel(site), False
+                if not frag:
+                    return self.rel(site), False
+                ident = mirror_section(site, frag.lower())
+                if ident:
+                    return self.rel(site) + f"#{ident}", False
         url = f"{REPO_BLOB}/{repo_path}"
         if frag:
             url += f"#{frag}"

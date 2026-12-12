@@ -20,7 +20,9 @@
    * +4 the FX batch's far-corner stream (the baked parts and nodes whose
    * colour word links each primitive at its farthest corner),
    * +16+i actor meshes, +128+i an actor's shatter companion (the body
-   * broken into its triangles, LegaiaFieldActors.shardMesh), +256+tmd the
+   * broken into its triangles, LegaiaFieldActors.shardMesh), +160+2i+g an
+   * actor's ghost shards, +192+i an actor's table-renderer fan (each quad
+   * as two triangles from its first corner), +256+tmd the
    * 3D FX model cache
    * (keyed by the engine's global-TMD-pool index, so one upload per distinct
    * effect mesh per fight). */
@@ -37,6 +39,9 @@
   /* A field-FX part drawn in its own frame under PSX mode's GTE draw camera
    * (`play_field_fx_part_*`), by its index in the frame's part list. */
   const FIELD_FX_PART_MESH_BASE = 1250000;
+  /* A run of those parts merged into one mesh and drawn as one call
+   * (`TmdRenderer.stageFxPartRun`), by the run's place in the frame. */
+  const FIELD_FX_PART_RUN_BASE = 1290000;
   const DYN_ACTOR_MESH_BASE = 1300000;
   /* Identity model matrix for draws whose transform the engine already folded
    * into the vertex stream (the FX billboard batch). */
@@ -128,8 +133,8 @@
     A2R, PLAYER_MESH_ID, NPC_MESH_BASE, TILE_MESH_BASE, BATTLE_MESH_BASE,
     BATTLE_FX_BILLBOARD_MESH, BATTLE_BACKDROP_SPUN_MESH, BATTLE_FX_FAR_MESH,
     BATTLE_FX_SHADOW_MESH,
-    BATTLE_FX_MODEL_BASE, FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, DYN_ACTOR_MESH_BASE,
-    IDENTITY_MODEL, VR_UNITS_PER_METER, VAHN_HEIGHT_M, VR_FP_EYE_HEIGHT_M,
+    BATTLE_FX_MODEL_BASE, FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, FIELD_FX_PART_RUN_BASE,
+    DYN_ACTOR_MESH_BASE, IDENTITY_MODEL, VR_UNITS_PER_METER, VAHN_HEIGHT_M, VR_FP_EYE_HEIGHT_M,
     VR_FP_FALLBACK_MESH_HEIGHT, adoptPadBindings, padMaskOf, padTable,
     azimuthUnits, poseInto, fxNormals, uploadFxStream,
   };

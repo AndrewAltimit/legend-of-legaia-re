@@ -499,6 +499,10 @@ pub struct LegaiaRuntime {
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
+    /// The page's `F3` vantage as its last frame staged it
+    /// (`play_field_prim_order_at`), for the drop-shadow pass, which the
+    /// tick builds without the flag.
+    pub(crate) page_debug_camera: std::cell::Cell<bool>,
     /// The launch switches last written to the page's store
     /// (`crate::play_toggles::SWITCHES_STORAGE_KEY`), so a scene entry that
     /// re-asserts unchanged switches writes nothing.
@@ -640,6 +644,7 @@ impl LegaiaRuntime {
             page_output_on: true,
             bgm_handoff_pending: false,
             page_toggles: Default::default(),
+            page_debug_camera: std::cell::Cell::new(false),
             persisted_switches: Default::default(),
         };
         rt.restore_persisted_switches(crate::play_toggles::load_persisted_switches());

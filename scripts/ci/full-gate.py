@@ -692,6 +692,18 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "cutscene-films",
+            "retail",
+            f"python3 scripts/ci/cutscene-films.py --check --no-build --jobs {a.jobs} --out \"{drop('cutscene-films')}\"",
+            env=engine_env,
+            cpu=a.jobs,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:cutscene-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
             "capture-coverage",
             "retail",
             f"python3 scripts/ci/capture-coverage.py --no-build --summary --jobs {a.jobs} --out \"{drop('capture-coverage')}\"",

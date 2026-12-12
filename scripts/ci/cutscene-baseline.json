@@ -1,0 +1,634 @@
+{
+  "films": {
+    "bubu1_p2_1": {
+      "recording": "969ea9c087e8",
+      "ops": 38,
+      "made": 37,
+      "last": -2,
+      "widest": 2,
+      "camera": 164,
+      "vsyncs": 1124,
+      "scenes": 1
+    },
+    "bubu2_p2_2": {
+      "recording": "0dce4c0597a9",
+      "ops": 214,
+      "made": 213,
+      "last": 0,
+      "widest": 5,
+      "camera": 1177,
+      "vsyncs": 7999,
+      "scenes": 1
+    },
+    "bylon_p2_17": {
+      "recording": "b3e0bf4181f6",
+      "ops": 79,
+      "made": 67,
+      "last": 12,
+      "widest": 12,
+      "camera": 591,
+      "vsyncs": 6486,
+      "scenes": 1
+    },
+    "chitei2_p2_13": {
+      "recording": "66545bbc363d",
+      "ops": 160,
+      "made": 150,
+      "last": 0,
+      "widest": 1,
+      "camera": 586,
+      "vsyncs": 6052,
+      "scenes": 1
+    },
+    "conc2_p2_11": {
+      "recording": "a5a7483813d2",
+      "ops": 108,
+      "made": 100,
+      "last": -2,
+      "widest": 3,
+      "camera": 1673,
+      "vsyncs": 5969,
+      "scenes": 1
+    },
+    "conc2_p2_12": {
+      "recording": "d253b91d6aa6",
+      "ops": 60,
+      "made": 56,
+      "last": -5,
+      "widest": 5,
+      "camera": 515,
+      "vsyncs": 3076,
+      "scenes": 1
+    },
+    "conc2_p2_13": {
+      "recording": "142442d2a392",
+      "ops": 6,
+      "made": 5,
+      "last": 0,
+      "widest": 0,
+      "camera": 2,
+      "vsyncs": 6631,
+      "scenes": 1
+    },
+    "conc2_p2_19": {
+      "recording": "bd16c64cba5e",
+      "ops": 91,
+      "made": 83,
+      "last": 0,
+      "widest": 1,
+      "camera": 0,
+      "vsyncs": 6052,
+      "scenes": 1
+    },
+    "conc2_p2_9": {
+      "recording": "67ce21d6c205",
+      "ops": 29,
+      "made": 28,
+      "last": -2,
+      "widest": 2,
+      "camera": 108,
+      "vsyncs": 1079,
+      "scenes": 1
+    },
+    "conc3_p2_12": {
+      "recording": "8ca5722c53a3",
+      "ops": 6,
+      "made": 5,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 974,
+      "scenes": 1
+    },
+    "conc3_p2_9": {
+      "recording": "1bf040378f9c",
+      "ops": 7,
+      "made": 6,
+      "last": -3,
+      "widest": 5,
+      "camera": 214,
+      "vsyncs": 979,
+      "scenes": 1
+    },
+    "conc_p2_12": {
+      "recording": "30f2022d6579",
+      "ops": 6,
+      "made": 5,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 974,
+      "scenes": 1
+    },
+    "conc_p2_16": {
+      "recording": "c9894c5afcae",
+      "ops": 11,
+      "made": 10,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 999,
+      "scenes": 1
+    },
+    "deroa_p2_9": {
+      "recording": "46bd53ccc38a",
+      "ops": 215,
+      "made": 211,
+      "last": 0,
+      "widest": 12,
+      "camera": 1609,
+      "vsyncs": 7999,
+      "scenes": 1
+    },
+    "dohaty_p2_10": {
+      "recording": "743d96ab930b",
+      "ops": 43,
+      "made": 36,
+      "last": 0,
+      "widest": 1,
+      "camera": 0,
+      "vsyncs": 1655,
+      "scenes": 1
+    },
+    "dohaty_p2_9": {
+      "recording": "1eff08298a73",
+      "ops": 15,
+      "made": 13,
+      "last": 0,
+      "widest": 0,
+      "camera": 420,
+      "vsyncs": 1201,
+      "scenes": 1
+    },
+    "dolk_p2_9": {
+      "recording": "3585b5a0c107",
+      "ops": 36,
+      "made": 24,
+      "last": 0,
+      "widest": 1,
+      "camera": 1,
+      "vsyncs": 4469,
+      "scenes": 1
+    },
+    "doman_p2_1": {
+      "recording": "cda487fb111c",
+      "ops": 13,
+      "made": 11,
+      "last": 0,
+      "widest": 1,
+      "camera": 68,
+      "vsyncs": 1169,
+      "scenes": 1
+    },
+    "doman_p2_7": {
+      "recording": "26de6e45c7af",
+      "ops": 10,
+      "made": 9,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 1516,
+      "scenes": 1
+    },
+    "garmel_p2_0": {
+      "recording": "a9d17f8270a9",
+      "ops": 13,
+      "made": 12,
+      "last": 0,
+      "widest": 0,
+      "camera": 54,
+      "vsyncs": 859,
+      "scenes": 1
+    },
+    "jiji_p2_10": {
+      "recording": "9870b790cc1e",
+      "ops": 30,
+      "made": 29,
+      "last": 0,
+      "widest": 0,
+      "camera": 420,
+      "vsyncs": 1219,
+      "scenes": 1
+    },
+    "jiji_p2_7": {
+      "recording": "00f030c8e8e4",
+      "ops": 81,
+      "made": 79,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 2845,
+      "scenes": 1
+    },
+    "jouinb_p2_6": {
+      "recording": "7470481f9dd2",
+      "ops": 23,
+      "made": 23,
+      "last": -2,
+      "widest": 2,
+      "camera": 324,
+      "vsyncs": 1051,
+      "scenes": 1
+    },
+    "jouinb_p2_7": {
+      "recording": "5646e5331c69",
+      "ops": 19,
+      "made": 19,
+      "last": -2,
+      "widest": 2,
+      "camera": 182,
+      "vsyncs": 1014,
+      "scenes": 1
+    },
+    "jouinb_p2_8": {
+      "recording": "756f0f5f0fda",
+      "ops": 25,
+      "made": 25,
+      "last": -2,
+      "widest": 2,
+      "camera": 660,
+      "vsyncs": 1489,
+      "scenes": 1
+    },
+    "jouind_p2_4": {
+      "recording": "bde91e06ef6e",
+      "ops": 71,
+      "made": 68,
+      "last": 0,
+      "widest": 1,
+      "camera": 841,
+      "vsyncs": 3167,
+      "scenes": 1
+    },
+    "koin1b_p2_5": {
+      "recording": "8232cc77c90f",
+      "ops": 186,
+      "made": 180,
+      "last": -11,
+      "widest": 11,
+      "camera": 433,
+      "vsyncs": 7757,
+      "scenes": 1
+    },
+    "kor5_p2_3": {
+      "recording": "824e5fabfdf3",
+      "ops": 145,
+      "made": 139,
+      "last": -6,
+      "widest": 6,
+      "camera": 806,
+      "vsyncs": 6685,
+      "scenes": 1
+    },
+    "kor_p2_8": {
+      "recording": "baa6bd701a24",
+      "ops": 3,
+      "made": 2,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 2557,
+      "scenes": 1
+    },
+    "korb3_p2_2": {
+      "recording": "7329b7d06a8b",
+      "ops": 156,
+      "made": 152,
+      "last": -9,
+      "widest": 10,
+      "camera": 574,
+      "vsyncs": 5500,
+      "scenes": 1
+    },
+    "nilboa_p2_0": {
+      "recording": "008d15d01300",
+      "ops": 58,
+      "made": 56,
+      "last": 4,
+      "widest": 4,
+      "camera": 404,
+      "vsyncs": 3515,
+      "scenes": 1
+    },
+    "nilboa_p2_1": {
+      "recording": "167b997d7d89",
+      "ops": 14,
+      "made": 12,
+      "last": 0,
+      "widest": 0,
+      "camera": 522,
+      "vsyncs": 2274,
+      "scenes": 1
+    },
+    "nilboa_p2_11": {
+      "recording": "84cbd1f6ab56",
+      "ops": 206,
+      "made": 200,
+      "last": -12,
+      "widest": 12,
+      "camera": 716,
+      "vsyncs": 7396,
+      "scenes": 1
+    },
+    "nilboa_p2_2": {
+      "recording": "014eebe6ce1e",
+      "ops": 12,
+      "made": 11,
+      "last": 0,
+      "widest": 0,
+      "camera": 384,
+      "vsyncs": 2074,
+      "scenes": 1
+    },
+    "nilboa_p2_20": {
+      "recording": "58e65b1b36f0",
+      "ops": 7,
+      "made": 6,
+      "last": 0,
+      "widest": 0,
+      "camera": 967,
+      "vsyncs": 997,
+      "scenes": 1
+    },
+    "nilboa_p2_33": {
+      "recording": "3e2e0b0e6f59",
+      "ops": 138,
+      "made": 138,
+      "last": 0,
+      "widest": 0,
+      "camera": 10,
+      "vsyncs": 3626,
+      "scenes": 1
+    },
+    "noaru_p2_29": {
+      "recording": "1e26c8887410",
+      "ops": 52,
+      "made": 50,
+      "last": 0,
+      "widest": 0,
+      "camera": 958,
+      "vsyncs": 3060,
+      "scenes": 1
+    },
+    "noaru_p2_30": {
+      "recording": "01f65ed0c729",
+      "ops": 103,
+      "made": 97,
+      "last": -2,
+      "widest": 3,
+      "camera": 667,
+      "vsyncs": 4685,
+      "scenes": 1
+    },
+    "noaru_p2_31": {
+      "recording": "f84f22317c69",
+      "ops": 149,
+      "made": 145,
+      "last": 14,
+      "widest": 14,
+      "camera": 1177,
+      "vsyncs": 7999,
+      "scenes": 1
+    },
+    "rayman_p2_14": {
+      "recording": "b32abf9cedf9",
+      "ops": 9,
+      "made": 8,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 1085,
+      "scenes": 1
+    },
+    "retock_p2_17": {
+      "recording": "eaaf48f86f3b",
+      "ops": 18,
+      "made": 17,
+      "last": 0,
+      "widest": 0,
+      "camera": 240,
+      "vsyncs": 1275,
+      "scenes": 1
+    },
+    "retona_p2_10": {
+      "recording": "a92207030890",
+      "ops": 32,
+      "made": 31,
+      "last": 0,
+      "widest": 1,
+      "camera": 211,
+      "vsyncs": 1317,
+      "scenes": 1
+    },
+    "ropeway_p2_31": {
+      "recording": "faca71bd2619",
+      "ops": 69,
+      "made": 68,
+      "last": -1,
+      "widest": 1,
+      "camera": 673,
+      "vsyncs": 3772,
+      "scenes": 1
+    },
+    "taiku_p2_13": {
+      "recording": "4d3d77e2ac65",
+      "ops": 35,
+      "made": 35,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 1121,
+      "scenes": 1
+    },
+    "taiku_p2_18": {
+      "recording": "33afd80d35f0",
+      "ops": 59,
+      "made": 56,
+      "last": 0,
+      "widest": 0,
+      "camera": 306,
+      "vsyncs": 2666,
+      "scenes": 1
+    },
+    "taiku_p2_24": {
+      "recording": "b6ad206aab46",
+      "ops": 147,
+      "made": 144,
+      "last": 2,
+      "widest": 4,
+      "camera": 764,
+      "vsyncs": 4847,
+      "scenes": 1
+    },
+    "teien_p2_1": {
+      "recording": "76141c12f242",
+      "ops": 54,
+      "made": 51,
+      "last": 0,
+      "widest": 3,
+      "camera": 18,
+      "vsyncs": 1679,
+      "scenes": 1
+    },
+    "town01_p2_20": {
+      "recording": "57ff663f3d28",
+      "ops": 44,
+      "made": 41,
+      "last": 2,
+      "widest": 2,
+      "camera": 70,
+      "vsyncs": 2640,
+      "scenes": 1
+    },
+    "town01_p2_4": {
+      "recording": "028590519ca5",
+      "ops": 46,
+      "made": 43,
+      "last": 2,
+      "widest": 2,
+      "camera": 726,
+      "vsyncs": 3001,
+      "scenes": 1
+    },
+    "town0b_p2_19": {
+      "recording": "180e4e9a1799",
+      "ops": 34,
+      "made": 25,
+      "last": 2,
+      "widest": 2,
+      "camera": 534,
+      "vsyncs": 3469,
+      "scenes": 1
+    },
+    "town0b_p2_28": {
+      "recording": "4ba43e7844c3",
+      "ops": 24,
+      "made": 22,
+      "last": 0,
+      "widest": 0,
+      "camera": 2,
+      "vsyncs": 1404,
+      "scenes": 1
+    },
+    "town0e_p2_6": {
+      "recording": "3f08ad910499",
+      "ops": 28,
+      "made": 27,
+      "last": 0,
+      "widest": 1,
+      "camera": 277,
+      "vsyncs": 1300,
+      "scenes": 1
+    },
+    "tunnelc_p2_14": {
+      "recording": "e57cd6272877",
+      "ops": 63,
+      "made": 62,
+      "last": -4,
+      "widest": 6,
+      "camera": 258,
+      "vsyncs": 2482,
+      "scenes": 1
+    },
+    "tunnelc_p2_5": {
+      "recording": "7aa8ecd78b5e",
+      "ops": 53,
+      "made": 52,
+      "last": -2,
+      "widest": 2,
+      "camera": 494,
+      "vsyncs": 1247,
+      "scenes": 1
+    },
+    "tunnelc_p2_6": {
+      "recording": "fb2ca78e12e2",
+      "ops": 31,
+      "made": 13,
+      "last": -2,
+      "widest": 2,
+      "camera": 1496,
+      "vsyncs": 2592,
+      "scenes": 1
+    },
+    "uru_p2_29": {
+      "recording": "bed9518c6bf7",
+      "ops": 65,
+      "made": 63,
+      "last": 0,
+      "widest": 0,
+      "camera": 8,
+      "vsyncs": 3461,
+      "scenes": 1
+    },
+    "uru_p2_30": {
+      "recording": "9dd37e1b83d7",
+      "ops": 37,
+      "made": 35,
+      "last": -3,
+      "widest": 4,
+      "camera": 1352,
+      "vsyncs": 2199,
+      "scenes": 1
+    },
+    "uru_p2_31": {
+      "recording": "3a95b2d7a28f",
+      "ops": 63,
+      "made": 62,
+      "last": 0,
+      "widest": 0,
+      "camera": 394,
+      "vsyncs": 2918,
+      "scenes": 1
+    },
+    "uru_p2_32": {
+      "recording": "524b3ba5426b",
+      "ops": 35,
+      "made": 33,
+      "last": -17,
+      "widest": 19,
+      "camera": 1490,
+      "vsyncs": 2169,
+      "scenes": 1
+    },
+    "uru_p2_33": {
+      "recording": "8d5da9b19f2e",
+      "ops": 60,
+      "made": 58,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 2824,
+      "scenes": 1
+    },
+    "uru_p2_34": {
+      "recording": "430312a2fc2b",
+      "ops": 40,
+      "made": 38,
+      "last": -7,
+      "widest": 7,
+      "camera": 1350,
+      "vsyncs": 2336,
+      "scenes": 1
+    },
+    "urudre1_p2_1": {
+      "recording": "675631b6f8ad",
+      "ops": 74,
+      "made": 70,
+      "last": 4,
+      "widest": 4,
+      "camera": 4,
+      "vsyncs": 4992,
+      "scenes": 1
+    },
+    "urudre1_p2_2": {
+      "recording": "37e9159dc550",
+      "ops": 13,
+      "made": 13,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 1639,
+      "scenes": 1
+    }
+  }
+}

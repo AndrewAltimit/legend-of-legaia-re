@@ -28,9 +28,8 @@ impl BakaFight {
         };
         let p = self.fighter_position(slot);
         let pos = (p[0] as i16, p[1] as i16, p[2] as i16);
-        // The block's facing word `+0x28`: clear for the player's seat, set
-        // for the opponent's (the round setup's `0x801CFFF8` / `0x801CFFFC`).
-        let facing = slot & 1 == 1;
+        // The block's facing word `+0x28` (`&DAT_801DBFE4[slot]`).
+        let facing = self.facing[slot & 1];
         let spawns = crate::baka_fighter_chrome::impact_effect_pair(
             slot,
             pos,
@@ -344,11 +343,18 @@ impl BakaFight {
         if !std::mem::take(&mut self.clips_stepped)
             && let Some(st) = self.strike.as_ref()
         {
+            // Off the duel state the combat tick runs only the clip
+            // selector, so no idle reset (`0x801D4098..0x801D40BC`).
+            let duel = self.cabinet.state() == crate::baka_cabinet::ST_DUEL;
             for (m, t) in self.motion.iter_mut().zip(st.iter()) {
                 let r = m
                     .record
                     .min(legaia_minigame_formats::baka_opponents::ACTIONS_PER_FIGHTER - 1);
-                m.step(t.speed[r], self.rate_divisor, t.clips[r], frame_step);
+                if duel {
+                    m.step(t.speed[r], self.rate_divisor, t.clips[r], frame_step);
+                } else {
+                    m.step_selector(t.speed[r], self.rate_divisor, t.clips[r], frame_step);
+                }
             }
         }
         self.ease_push(frame_step);
@@ -424,7 +430,6 @@ impl BakaFight {
     /// PORT: FUN_801d3468 (`0x801D3864..0x801D39F0`)
     pub(super) fn tick_result_banner(&mut self) {
         use crate::baka_cabinet::{ST_DUEL, ST_GAME_OVER, ST_LOSE, ST_PERFECT};
-        use crate::baka_fighter_chrome::RoundResult;
         // Past the decided match (the tally, the sheet, the next rung) the
         // cabinet's own screens own the frame.
         if matches!(self.phase, MatchPhase::MatchOver(_))
@@ -439,12 +444,11 @@ impl BakaFight {
         if self.result_latch || self.cabinet.front_end() {
             return;
         }
-        let result = match (self.f[0].hp <= 0, self.f[1].hp <= 0) {
-            (true, true) => RoundResult::Draw,
-            (true, false) => RoundResult::Lose,
-            (false, true) if self.player_untouched => RoundResult::Perfect,
-            (false, true) => RoundResult::Win,
-            (false, false) => return,
+        let Some(result) = crate::baka_fighter_chrome::round_result(
+            [self.f[0].hp, self.f[1].hp],
+            self.player_untouched,
+        ) else {
+            return;
         };
         self.chrome.raise_result(result);
         self.result_latch = true;
@@ -485,8 +489,11 @@ impl BakaFight {
         }
         if crate::baka_cabinet::fight_on_hold(self.cabinet.state()) {
             // The pool walk goes on (`FUN_8002519C`), so the impact parts run
-            // out; the round SM and the combat tick's rules do not.
+            // out; the combat tick's rules do not, and the round SM gets no
+            // further than its head - which still runs the rumble levels out,
+            // the pause leaving the match phase at `2`.
             self.tick_pool_actors(frame_step);
+            self.round_sm_prologue(frame_step);
             return;
         }
         if !matches!(self.phase, MatchPhase::Fighting) {
@@ -499,7 +506,7 @@ impl BakaFight {
             MatchPhase::MatchOver(_) => {
                 // The round SM's prologue runs the rumble levels out ahead of
                 // its duel-state gate, until the match phase is torn down.
-                self.decay_rumble(frame_step);
+                self.round_sm_prologue(frame_step);
                 // The match is decided: the tally screen runs (FUN_801d239c).
                 if let Some(t) = self.tally.as_mut() {
                     t.tick(frame_step, face_button);
@@ -533,12 +540,12 @@ impl BakaFight {
                         if self.f[0].hp == 0 && self.f[1].hp == 0 {
                             self.round_sm(frame_step);
                         } else {
-                            self.decay_rumble(frame_step);
+                            self.round_sm_prologue(frame_step);
                         }
                         self.combat_tick(1, frame_step);
                         self.clips_stepped = true;
                     } else {
-                        self.decay_rumble(frame_step);
+                        self.round_sm_prologue(frame_step);
                     }
                     return;
                 }
@@ -559,6 +566,7 @@ impl BakaFight {
                 self.pad_attack = [None; 2];
                 self.push_x = 0;
                 self.push_ease = 0;
+                self.facing = super::ROUND_SETUP_FACING;
                 self.camera.round_setup();
                 self.setup_pending = true;
                 self.phase = MatchPhase::Fighting;

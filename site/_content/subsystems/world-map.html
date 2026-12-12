@@ -208,7 +208,7 @@
     </tbody>
   </table>
   </div>
-  <p><strong>The Bio Castle door.</strong> Once flag <code>0x3BA</code> is up, <code>map01</code>'s system script does three things:</p>
+  <p id="the-bio-castle-door"><strong>The Bio Castle door.</strong> Once flag <code>0x3BA</code> is up, <code>map01</code>'s system script does three things:</p>
   <ul class="bullets">
     <li>it paints the castle's body into the collision grid (tiles <code>(94..98, 25)</code>, <code>(95..97, 24..27)</code> and <code>(97, 23)</code>);</li>
     <li>Rim Elm's landmark moves to tile <code>(96, 25)</code> wearing the castle;</li>
@@ -336,7 +336,7 @@
   <p>That is why a breakpoint sweep of the executable's own handlers sees nothing on a kingdom overworld. Per-slot table on <a href="world-map-internals.html#overlay-leaves">internals</a>; the <a href="world-overview-viewer.html">world-overview viewer</a> draws its own stand-in for the distance cue.</p>
 </section>
 
-<section class="doc-section" id="map-display" data-doc="overlay-structure">
+<section class="doc-section" id="map-display" data-doc="overlay-structure" data-doc-sub="the-map-display---prot-0981">
   <h2>The map on L1</h2>
   <p>Press L1 on a kingdom map and the view lifts into a top-down survey with the names of the places you have found. That is not a camera trick inside the walk frame: it is a separate game mode with its own small code image (PROT 0981, a <code>0x1000</code>-byte module of one function and three leaves) swapped in over the head of the field overlay.</p>
   <p>While it is up the walk frame does not run - the player, the field VM and the encounter roll all stand still.</p>

@@ -305,6 +305,10 @@ impl LegaiaRuntime {
                     )
                 };
                 flm::shade_lit_rows_rgba_folded(&mut mesh.colors, &mut flat, &lit, &light, &folded);
+                // The lit rows' TSB mark, which the depth cue's raised weight
+                // passes over (engine-render's `raised_cue_skipped`), as the
+                // native window tags its lit copy.
+                flm::tag_lit_rows(&mut mesh.cba_tsb, &lit);
             }
             legaia_render_kernels::scene_lighting::tag_emissive_hybrid(
                 &rtmd.raw, &mut mesh, &flat, &res.vram,

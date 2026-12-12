@@ -142,11 +142,13 @@ The report pairs edges, each retail edge with the engine's nearest of the same k
 | `swap` | requested and loaded part | the swap walk opens |
 | `close` | the source's open word falls | the attached track goes |
 | `attach` | the source open with its sequence's play flag up | the attached track changes |
-| `key` | the first new score voice after an attach | the first key-on on the score's bus after one |
+| `key` | the first new score voice after an attach, on the vsync its KON is flushed | the first key-on on the score's bus after one, a row on |
 | `stop` | the source stays open and its sequence stops | the attached track stops playing |
 | `side` / `ack` | the side-band pair parts and levels | the same pair |
 | `amb_on` / `amb_off` | any of cue voices `16..21` sounding for six vsyncs, a placed emitter's loop | the same voices on the cue bus |
 | `cuekey` | a cue-slot voice record newly sounding | key-ons on the cue bus |
+
+The two `key` columns name one flush. Retail's calc stages the note-on, raising the voice record's `+0x6`, and the next calc's head flush writes the KON (`jal 0x80065BAC` at `0x80062FDC`); the film samples ahead of each vsync's calc, so the record shows on the flush's vsync. The port writes its KON at the end of the vsync the note-on fired in, the same flush, so its key-on row is a vsync before it ([open threads](../reference/open-rev-eng-threads.md)).
 
 Retail's attach is the play flag and not the open word: the poller opens the source on its install pass and plays it on the next ([audio](../subsystems/audio.md#the-swap-takes-a-settle-and-a-read)), and pairing the open with the engine's attach hides a frame. A cue-slot record drops for a vsync and returns inside one cue, so a bit that was up within the last three rows is the same key. A retail cue with no ring push on the engine's side pairs with the scheduler's key of that id, and the cue column is read sixteen vsyncs past the field's end, where the battle-start cue lands.
 
@@ -158,9 +160,9 @@ A film paged with a Cross mash reads a dialogue's pace as well as its sound: a b
 
 What the set shows:
 
-- **A committed swap plays three passes after its commit.** `kor5` `P2[5]` closes the old track on vsync `41`, opens the source on `47` and plays on `50` at frame step `3`; `garmel`'s pre-Songi commit closes on `32` and plays on `38` at step `2`. The engine's attach reads `0` on both and its first key-on `-1`.
+- **A committed swap plays three passes after its commit.** `kor5` `P2[5]` closes the old track on vsync `41`, opens the source on `47` and plays on `50` at frame step `3`; `garmel`'s pre-Songi commit closes on `32` and plays on `38` at step `2`. The engine's attach and its first key-on read `0` on both.
 - **A mid-scene side-band load is counted in game frames.** `nilboa`'s Delilas intro requests `2093` on vsync `313`: its opening passes fall on frames of `4`, `3` and `3` vsyncs, the read runs `323..379`, and the acknowledge lands on `383`, `70` vsyncs after the store. The record behind its barrier then stores the track word on `395` and rings its hop cues on `603` and `605`; the engine reads `-1`, `0`, `0` and `0`.
-- **A walked door that restarts the music fades it under the load.** `korout` into `kor`: mode `2` on `105`, the sequence's volume stepping `107 -> 1` from `108` to `214`, the source closed on `235`, the new track playing on `291`, its first key on `307`, the side-band bank acknowledged on `345` and mode `3` on `346`. The engine's volume walks the same steps; its close and attach read `-2` and its first key `-3`, the door's own walk-out. `korb2` into `doman`, `juui1` into `rugi` and `dolk` into `map01` hold the same `55` vsyncs from the attach to mode `3`, and the engine's attach is within three of each.
+- **A walked door that restarts the music fades it under the load.** `korout` into `kor`: mode `2` on `105`, the sequence's volume stepping `107 -> 1` from `108` to `214`, the source closed on `235`, the new track playing on `291`, its first key on `307`, the side-band bank acknowledged on `345` and mode `3` on `346`. The engine's volume walks the same steps; its close, attach and first key read `-2`, the door's own walk-out. `korb2` into `doman`, `juui1` into `rugi` and `dolk` into `map01` hold the same `55` vsyncs from the attach to mode `3`, and the engine's attach is within three of each.
 - **A door behind sub-op 6 changes no sound.** `map01`'s Genesis Tree record into `vozz` and `koin2`'s door into `kor` cross their load with the source open and playing on both sides, and neither side closes, attaches or keys.
 - **A boxed beat keeps the pager's pace.** With the pager's rest and press laws ([mes](../formats/mes.md#between-two-boxes-the-collapse-and-the-rest)) `garmel`'s pre-Zeto cue rings on retail's vsync and its commit three off, `kor5`'s late cues on it too, and a three-page town talk reaches every page wait within a vsync over three talks. A mash amplifies any frame of phase ahead of a box, so these films also hold the field frame-cost model to retail: `nilboa`'s intro pairs its thirteen cues within two vsyncs.
 - **An inn stay stops and replays its track.** `retock`'s stay arms the timed release on vsync `142`: the volume walks `107 -> 16`, the sequence stops on `240`, replays on `356` and keys its first chord on `372`. The engine's stop and replay read `-6` and `-5` (retail's last five frames before the stop run four vsyncs each under the rest cue's CD seek, and the release counts the step) and its first chord `-6`, the header's lead-in.
@@ -343,7 +345,28 @@ film:
 
 A lag that grows through a record is the [frame cost](../subsystems/engine.md#the-derived-field-frame-cost-model):
 retail runs the frame at step `3` where the model prices `2`. A lag that jumps
-on one op is that op. The report gates nothing.
+on one op is that op.
+
+The set is held to
+[`cutscene-baseline.json`](../../scripts/ci/cutscene-baseline.json), and the
+[full gate](build-and-test-speed.md#the-full-gate) runs it as `cutscene-films`:
+
+```bash
+scripts/ci/cutscene-films.py --check --out target/cutscene   # engine side against the cache, then the baseline
+scripts/ci/cutscene-films.py --propose /tmp/cs.json          # a candidate baseline
+scripts/ci/cutscene-films.py --self-test
+```
+
+A film's row holds the stops the engine makes (`made`, which may not fall),
+the lag on the last op both made (`last`, whose magnitude may not rise), the
+widest lag and the camera's off vsyncs (which may not rise), and whether both
+sides visit the same scenes. `--check` never records and owes every film: one
+with no cached recording, no engine film or no op made fails, and so does one
+scored against another recording than the baseline's (a digest of the retail
+`walk_film_actors.csv`). A looser value needs a
+[`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry.
+The run prints the set's totals: the summed `|last|`, the summed widest and the
+camera's share of off vsyncs.
 
 The beat's first vsyncs carry the poke: a player stood on another floor height
 glides to it, and retail's follow ease takes one step from the old shot before

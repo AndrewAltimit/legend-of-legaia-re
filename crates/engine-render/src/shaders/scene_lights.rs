@@ -57,8 +57,9 @@ struct SceneLightsU {
     // vertex stage; all-zero (the default) never rejects.
     prim_near: vec4<f32>,
     // The GTE's register limits (`prim_near_reject::gte_saturated_clip`):
-    // (sz_per_w, H, 0, 0). Read by the vertex stage under PSX mode; all-zero
-    // (the default) leaves every corner where it projects.
+    // (sz_per_w, H, primitive total, stage width). Read by the vertex stage
+    // under PSX mode; all-zero (the default) leaves every corner where it
+    // projects on a 320-wide stage (`psx_stage_w`).
     gte_sat: vec4<f32>,
     // The frame's camera words for the ground emitters
     // (`Renderer::set_gte_camera`): the focus point, `w` set while the draws'
@@ -66,8 +67,9 @@ struct SceneLightsU {
     gte_focus: vec4<f32>,
     gte_eye: vec4<f32>,
     // The field ground's depth rule (`Renderer::set_field_ground_drop`) and
-    // the frame's dither cut (`Renderer::set_dither_cut`): (drop, cut depth,
-    // 0, 0). All-zero (the default) keeps retail's buckets and dither.
+    // the frame's dither cut (`Renderer::set_dither_cut`), then the stage's
+    // origin in the target (`psx_stage_origin`): (drop, cut depth, x, y).
+    // All-zero (the default) keeps retail's buckets and dither.
     ground_drop: vec4<f32>,
     // The temporal frame's jitter in internal pixels (xy, +y down; zw = 0).
     // All-zero while the temporal pass is off.
@@ -83,6 +85,20 @@ fn prim_near_params() -> vec4<f32> {
 
 fn gte_sat_params() -> vec4<f32> {
     return sl.gte_sat;
+}
+
+// The stage's width in stage pixels (`Renderer::set_scene_viewport`): the
+// 240-line display at the scene viewport's ratio, `gte_sat.w`, or the PSX
+// screen's `320` where that is `0` (a 4:3 view).
+fn psx_stage_w() -> f32 {
+    return select(PSX_STAGE_W, sl.gte_sat.w, sl.gte_sat.w > 0.0);
+}
+
+// Where the stage's top-left pixel sits in the target
+// (`Renderer::set_scene_viewport`): `ground_drop.zw`, zero unless the scene
+// viewport is inset in its target (a pillarboxed shot on a widened one).
+fn psx_stage_origin() -> vec2<f32> {
+    return sl.ground_drop.zw;
 }
 
 fn gte_focus_word() -> vec4<f32> {
@@ -280,6 +296,16 @@ fn prim_near_params() -> vec4<f32> {
 
 fn gte_sat_params() -> vec4<f32> {
     return vec4<f32>(0.0);
+}
+
+// Stage width stub: the single-mesh pipelines draw a 4:3 stage.
+fn psx_stage_w() -> f32 {
+    return PSX_STAGE_W;
+}
+
+// Stage origin stub: the single-mesh pipelines draw from the target's corner.
+fn psx_stage_origin() -> vec2<f32> {
+    return vec2<f32>(0.0);
 }
 
 fn gte_focus_word() -> vec4<f32> {

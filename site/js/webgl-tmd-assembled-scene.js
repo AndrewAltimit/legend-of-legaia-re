@@ -49,6 +49,12 @@ const INSTANCED_CUE = Object.freeze({ instanced: true });
 /* The most instances one run carries under the GTE draw camera: the rows of
  * its `u_gte_inst` texture, well under any texture height. */
 const GTE_INST_MAX = 1024;
+/* The depth cue of a draw whose weight is the dispatcher's raised bit alone:
+ * IR0 = 1 toward 0x808080, with no ramp (engine-render's RAISED_CUE). The
+ * vertex stage reads `noRamp` (v_cue.w 2) for the lit-row skip. */
+const RAISED_CUE = Object.freeze({
+  far: Object.freeze([128 / 255, 128 / 255, 128 / 255]), nearZ: -1, farZ: 0, maxIr0: 1 / 4096, noRamp: true,
+});
 /* Whether a column-major model's last row is (0, 0, 0, 1), the shape an
  * instanced run's words carry (`_instanceRun`). */
 function affineModel(m) {
@@ -322,6 +328,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * change to one of its streams clears it. */
     m.meshKey = key || null;
     m.positionsKey = null;
+    /* updateSceneMeshPositions's last upload: none since this one. */
+    m.lastPositions = null;
   }
 
   /* What the cross-mesh blend merge needs of a mesh's semi tail: the tail's
@@ -661,6 +669,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (!m || !positions || positions.length === 0) return;
     m.positionsKey = key || null;
     m.meshKey = null;
+    /* A pose that lands every corner where the last upload put it (a body
+     * resting on a held frame) sends nothing: the buffers, the box, the
+     * corner stream and the normals already hold its answer. The last
+     * upload is a copy, since a caller may pose into the array it handed
+     * over. */
+    const last = m.lastPositions;
+    if (last && last.length === positions.length && m.cpuPositions && sameFloats(last, positions)) {
+      m.cpuPositions = positions;
+      return;
+    }
+    if (!last || last.length !== positions.length) m.lastPositions = new Float32Array(positions.length);
+    m.lastPositions.set(positions);
     gl.bindBuffer(gl.ARRAY_BUFFER, m.posBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
     m.aabb = computeAabb(positions);
@@ -691,11 +711,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   }
 
   /* Stand for an updateSceneMeshPositions of the positions the mesh holds
-   * (the caller's key matched): nothing is sent, and the normals re-derive
-   * from the kept CPU copy as they would after an upload. */
+   * (the caller's key matched): nothing is sent and nothing re-derives. */
   keepSceneMeshPositions(meshId) {
-    const m = this.sceneMeshes.get(meshId);
-    if (m) m.normalsDirty = true;
+    /* The normals are a function of the positions and indices the mesh
+     * already holds: whatever the last upload left (computed, or dirty
+     * since) still stands. */
   }
 
   /* Re-upload just the per-vertex packet colours of an already-registered
@@ -1168,7 +1188,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* The GTE's register limits (off unless the play page staged them). */
     /* Its third word: the frame's primitive count when it draws by entry. */
     const linkTotal = this._linkFrame(placements);
-    if (this.locGteSat) gl.uniform4f(this.locGteSat, this.gteSat[0], this.gteSat[1], linkTotal, 0);
+    /* Its fourth: a widened PSX stage's width (`psxWideStage`, 0 for 4:3). */
+    if (this.locGteSat) {
+      gl.uniform4f(this.locGteSat, this.gteSat[0], this.gteSat[1], linkTotal, this.psxWideStage || 0);
+    }
     /* The frame's GTE draw camera (`setGteCamera`): its focus and eye words,
      * and each draw below its whole-register clip matrix (`_stageGteDraw`). */
     this._stageGteFrame(!!this.gteDrawMatrix);
@@ -1340,9 +1363,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           const p = list[i];
           const model = this._liftedModel(p, this._placementModel(p, m));
           depthLift = this._stageDepthLift(p, depthLift);
-          const wantCue = p.cue
-            || (p.decoCue && overworldDecorationCue(vp, model, this.overworldCurve))
-            || this.cueParams;
+          const wantCue = this._placementCue(vp, model, p);
           /* The placements after this one that draw under every uniform it
            * stages but its model and cue word go in one instanced draw. */
           /* Under a GTE draw camera each placement still takes registers of
@@ -1354,7 +1375,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           } else {
             if (wantCue !== cueOn) { this._setCue(wantCue); cueOn = wantCue; }
             gl.uniformMatrix4fv(this.locModel, false, model);
-            this._stageGteDraw(vp, model, p.gteCell);
+            this._stagePlacementGte(vp, p, model);
           }
           if (p.hazeDeco || hazeOn) {
             this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
@@ -1450,9 +1471,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const stagePlacement = (p, m) => {
       const model = this._liftedModel(p, this._placementModel(p, m));
       depthLift = this._stageDepthLift(p, depthLift);
-      const wantCue = p.cue
-        || (p.decoCue && overworldDecorationCue(vp, model, this.overworldCurve))
-        || this.cueParams;
+      const wantCue = this._placementCue(vp, model, p);
       if (wantCue !== cueOn) { this._setCue(wantCue); cueOn = wantCue; }
       /* Strictly-nearer depth test for placements that ask for it (the
        * arts after-image ghosts): at LEQUAL a ghost pose coincident with
@@ -1466,7 +1485,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         strictOn = wantStrict;
       }
       gl.uniformMatrix4fv(this.locModel, false, model);
-      this._stageGteDraw(vp, model, p.gteCell);
+      this._stagePlacementGte(vp, p, model);
       if (p.hazeDeco || hazeOn) {
         this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
         hazeOn = !!p.hazeDeco;
@@ -1827,7 +1846,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (this._runKey(q) !== key) break;
         qModel = this._placementModel(q, m);
         if (!affineModel(qModel)) break;
-        qCue = q.cue || (q.decoCue && overworldDecorationCue(vp, qModel, curve)) || this.cueParams;
+        qCue = this._placementCue(vp, qModel, q);
       }
       const on = !!(qCue && qCue.far && qCue.maxIr0 > 0);
       if (on) {
@@ -1847,7 +1866,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       words[o + 3] = on ? qCue.nearZ : 0;
       words[o + 7] = on ? qCue.farZ : 0;
       words[o + 11] = on ? qCue.maxIr0 : 0;
-      words[o + 15] = on ? 1 : 0;
+      words[o + 15] = on ? (qCue.noRamp ? 2 : 1) : 0;
       if (gte) {
         if ((n + 1) * 20 > gteWords.length) {
           const grown = new Float32Array(gteWords.length * 2);
@@ -1869,6 +1888,119 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     return n >= 2 ? { count: n, far, gte: !!gte } : null;
   }
 
+  /* A placement's depth-cue record: its own (`p.cue`, an overworld
+   * decoration's sweep cue), else the frame's (`cueParams`), with the raised
+   * low bit of the weight in PSX mode (`p.cueRaised`, `_stageCueWords`). The
+   * twin of engine-render's scene staging: a draw with no cue of its own on a
+   * frame with none, or an own cue of weight 0, takes weight 1 toward
+   * 0x808080 (RAISED_CUE, no ramp); an own constant weight takes its low bit
+   * raised; a ramp keeps its own. */
+  _placementCue(vp, model, p) {
+    let own = p.cue || (p.decoCue && this._decoCue(vp, model, p)) || null;
+    const raised = p.cueRaised && this.psxMode;
+    if (!raised) return own || this.cueParams;
+    const on = (c) => !!(c && c.far && c.maxIr0 > 0);
+    if (!own) return on(this.cueParams) ? this.cueParams : RAISED_CUE;
+    if (!on(own)) return RAISED_CUE;
+    if (own.nearZ < 0 && own.farZ === 0) {
+      const w = (Math.round(own.maxIr0 * 4096) | 1) / 4096;
+      if (w !== own.maxIr0) {
+        if (p._raisedFrom !== own) {
+          p._raisedFrom = own;
+          p._raisedCue = Object.assign({}, own, { maxIr0: w });
+        }
+        own = p._raisedCue;
+      }
+    }
+    return own;
+  }
+
+  /* An overworld decoration's cue: in PSX mode under the GTE camera off its
+   * cell's whole registers (`decoCueExact`, the engine's
+   * decoration_draw_cue_exact, its low bit raised for a flagged record), else
+   * off the f32 origin depth (overworldDecorationCue). */
+  _decoCue(vp, model, p) {
+    if (!(this.overworldCurve > 0)) return null;
+    let c;
+    const exact = this.psxMode && this.gteDrawMatrix && this.decoCueExact ? this.decoCueExact : null;
+    let ir0 = -1;
+    if (exact) {
+      try { ir0 = exact(mulMat4(vp, model), !!p.cueFlagged); } catch (_) { ir0 = -1; }
+    }
+    if (ir0 >= 0) {
+      const far = 0xD0 / 255;
+      c = ir0 > 0 ? { far: [far, far, far], nearZ: -1, farZ: 0, maxIr0: ir0 / 4096 } : null;
+    } else {
+      c = overworldDecorationCue(vp, model, this.overworldCurve);
+    }
+    return c;
+  }
+
+  /* Whether this renderer draws a merged field-FX part run (u_gte_draw 3):
+   * the vertex stage reads each part's registers and model off u_gte_inst.
+   * Not under the dynamic light, whose normals and shadow casters take one
+   * model a placement. */
+  canMergeFxParts() {
+    return !!(this.locGteInst && this.gteInstTex && this.locPartVerts && this.locGteDraw && !this.dynLighting);
+  }
+
+  /* A merged part run's mesh (uploadSceneMesh, the parts' own streams back to
+   * back) takes `world`, the same corners through each part's model, as its
+   * CPU copy: every CPU reader (the off-screen cull, the blend pass's order
+   * and its cross-mesh merge, the link count) then reads the run through
+   * the placement's identity model. The GPU keeps each part's own corners,
+   * which the vertex stage takes through that part's registers. `true` when
+   * the run's blends commute among themselves (semiCommute), so its parts'
+   * order within the one draw cannot show; `false` leaves the caller to
+   * draw the parts on their own. */
+  setFxPartRunWorld(meshId, world) {
+    const m = this.sceneMeshes.get(meshId);
+    if (!m) return false;
+    m.cpuPositions = world;
+    m.aabb = computeAabb(world);
+    return !m.semiBits || semiCommute(m.semiBits, m.semiBits);
+  }
+
+  /* A placement's GTE draw words: a merged part run's rows (`partModels`,
+   * 16 words a part, `partVerts` vertices a part) up as u_gte_inst, each
+   * part's whole-register matrix (`play_gte_draw_matrix`, the call a lone
+   * part made) and its model; any other placement's lone matrix. */
+  _stagePlacementGte(vp, p, model) {
+    if (!p.partModels) {
+      this._stageGteDraw(vp, model, p.gteCell);
+      return;
+    }
+    const gl = this.gl;
+    const count = (p.partModels.length / 16) | 0;
+    let words = p._partWords;
+    if (!words || p._partVp !== vp) {
+      words = p._partWords = new Float32Array(count * 36);
+      p._partVp = vp;
+      const gte = this.gteDrawMatrix;
+      for (let j = 0; j < count; j++) {
+        const pm = p.partModels.subarray(j * 16, j * 16 + 16);
+        let r = null;
+        if (gte && vp) {
+          try { r = gte(mulMat4(vp, pm), false); } catch (_) { r = null; }
+        }
+        const o = j * 36;
+        if (r && r.length === 16) {
+          words.set(r, o);
+          words[o + 16] = 1;
+        }
+        words.set(pm, o + 20);
+      }
+    }
+    gl.activeTexture(gl.TEXTURE0 + GTE_INST_TEX_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, this.gteInstTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 9, count, 0, gl.RGBA, gl.FLOAT, words);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(this.locPartVerts, p.partVerts | 0);
+    gl.uniform1i(this.locGteDraw, 3);
+    /* Neither on nor off: the next lone draw stages its own word. */
+    this._gteDrawOn = null;
+  }
+
   /* Everything the opaque pass stages per placement but its model and cue
    * word, as one string; null for a placement that never joins a run (a
    * lifted draw, a haze decoration, an object-effect clip each stage a
@@ -1885,7 +2017,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * step with `_setCue`'s record of what the program holds. */
   _stageCueFar(far) {
     if (!this.locCueFar) return;
-    const s = this._cueStaged || (this._cueStaged = [NaN, NaN, NaN, NaN, NaN, NaN]);
+    const s = this._cueStaged || (this._cueStaged = [NaN, NaN, NaN, NaN, NaN, NaN, NaN]);
     const r = far ? far[0] : 0, g = far ? far[1] : 0, b = far ? far[2] : 0;
     if (r !== s[3] || g !== s[4] || b !== s[5]) {
       this.gl.uniform3f(this.locCueFar, r, g, b);
@@ -1911,11 +2043,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (!this._instBuf) this._instBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this._instBuf);
     gl.bufferData(gl.ARRAY_BUFFER, this._instWords.subarray(0, count * 16), gl.STREAM_DRAW);
-    const locs = this.locInstM;
-    for (let k = 0; k < 4; k++) {
-      gl.enableVertexAttribArray(locs[k]);
-      gl.vertexAttribPointer(locs[k], 4, gl.FLOAT, false, 64, k * 16);
-      gl.vertexAttribDivisor(locs[k], 1);
+    /* The instance arrays are the mesh's VAO state: pointed at the run
+     * buffer once, they stay enabled at divisor 1. A plain draw of the mesh
+     * reads its first instance's words and ignores them (u_instanced 0); the
+     * buffer always holds two instances or more, since a run is two
+     * placements at least. */
+    if (m.instVao !== m.vao) {
+      const locs = this.locInstM;
+      for (let k = 0; k < 4; k++) {
+        gl.enableVertexAttribArray(locs[k]);
+        gl.vertexAttribPointer(locs[k], 4, gl.FLOAT, false, 64, k * 16);
+        gl.vertexAttribDivisor(locs[k], 1);
+      }
+      m.instVao = m.vao;
     }
     gl.uniform1i(this.locInstanced, 1);
     gl.drawElementsInstanced(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0, count);
@@ -1923,10 +2063,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (gte) {
       gl.uniform1i(this.locGteDraw, 0);
       this._gteDrawOn = false;
-    }
-    for (let k = 0; k < 4; k++) {
-      gl.vertexAttribDivisor(locs[k], 0);
-      gl.disableVertexAttribArray(locs[k]);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }

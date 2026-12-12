@@ -212,7 +212,6 @@ impl PlayWindowApp {
             tile_slots_queued: std::collections::HashSet::new(),
             player_color_draw: None,
             field_npc_draws: Vec::new(),
-            npc_clip_players: std::collections::HashMap::new(),
             npc_anim_srcs: std::collections::HashMap::new(),
             npc_rest_srcs: std::collections::HashMap::new(),
             npc_morph_static: std::collections::HashMap::new(),

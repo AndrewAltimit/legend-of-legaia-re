@@ -108,7 +108,7 @@
   </figure>
 
   <h3 id="arming-detail">The reader: the entity tick's confirm state</h3>
-  <p><code>FUN_801DA51C</code> is the world-map / field entity tick (<a href="../subsystems/world-map.html">world map</a>). Its confirm state tests the predicate byte, clears the cell and copies the ids. Afterwards it clears <code>entity[+0x94]</code> and advances the entity's 5-state machine (<code>entity[+0x8A]++</code>), which is why the copy fires exactly once per arm.</p>
+  <p><code>FUN_801DA51C</code> is the world-map / field entity tick (<a href="../subsystems/world-map.html#entity-sm">world map</a>). Its confirm state tests the predicate byte, clears the cell and copies the ids. Afterwards it clears <code>entity[+0x94]</code> and advances the entity's 5-state machine (<code>entity[+0x8A]++</code>), which is why the copy fires exactly once per arm.</p>
   <details class="disclosure">
     <summary>Disassembly: the predicate test and the copy loop (<code>0x801DA5F8..0x801DA678</code>)</summary>
     <div class="disclosure-body">

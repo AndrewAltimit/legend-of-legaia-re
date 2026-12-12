@@ -25,6 +25,11 @@ from ui_host_drift.roots import REPO
 # the env name on both sides.
 DIAG_GATES: list[dict[str, object]] = [
     {
+        "env": "LEGAIA_DIAG_ALLOC_SITE_EVERY",
+        "additive": False,
+        "note": "bench-alloc builds: the allocation-site sampler keeps one stack in N (1 = all), eight frames deep; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_FIELD_RIPPLE",
         "additive": False,
         "note": "field ripple: logs each scene write of its three words; draws nothing",
@@ -125,6 +130,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_PASS_LEFT", "additive": False, "note": "cast-sequence harness seat: start the recording on its frame phase (vsyncs left in the pass, step) at the gate; draws nothing"},
     {"env": "LEGAIA_DIAG_RAND_CALLERS", "additive": False, "note": "cast-film diagnostic: log each world rand() draw with its call site to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_TICK_DIGEST", "additive": False, "note": "append one line per session tick (pad word, mode, digest) to the named file for host-trace / walk-film comparisons; draws nothing"},
+    {"env": "LEGAIA_DIAG_FRAME_STEP_SEED_ARM", "additive": False, "note": "retail-compare child: the capture arm a 0x70 step seed speaks for; past it the band's arm tables price the passes; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_STEP_ARM", "additive": False, "note": "audio-pcm cast_steps: open the retail step track on the state's own instant (state,phase,band word) instead of cast begin; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_RING_AT_FRAME_END", "additive": False, "note": "audio-pcm cast_steps: key battle ring cues at the end of their frame step, as retail's frame driver does; sound timing of a harness channel, draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_RING_AT_FRAME_COST", "additive": False, "note": "audio-pcm cast_steps: key a held ring cue floor(cost / 263) vsyncs into its frame off the step track's frame time; sound timing of a harness channel, draws nothing"},
@@ -234,6 +240,41 @@ DIAG_GATES: list[dict[str, object]] = [
         "env": "LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT",
         "additive": False,
         "note": "retail-compare A/B: the walker-task chain leaves open eye words on the walk back instead of the displayed task's endpoint; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_DANCE_TRIS",
+        "additive": False,
+        "note": "writes the dance hall's and its props' kept textured triangles (screen corners, texels, colours, CLUT / page words) to a file each frame; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_BATTLE_EYE",
+        "additive": False,
+        "note": "appends each placed battle body's textured triangles with their GTE eye-space corners, texels, colours and tint to a file each redraw; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S4_NO_SEAT_LANES",
+        "additive": False,
+        "note": "leaves the battle stage load's seat colour words unwritten (bodies ease up from black), for before/after frames",
+    },
+    {
+        "env": "LEGAIA_DIAG_DANCE_NO_SHADE",
+        "additive": False,
+        "note": "bakes the dance hall with its TMD colour words alone: no light-source row shading, no raised cue (before/after frames)",
+    },
+    {
+        "env": "LEGAIA_DIAG_S4_NO_MID_RANGE",
+        "additive": False,
+        "note": "retail-compare A/B: a walker word the live task landed keeps the walk back's value instead of the middle of its admitted run; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S4_NO_DIM_LANES",
+        "additive": False,
+        "note": "retail-compare A/B: the image child seats no bystander dim lanes from the capture; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S4_NO_RING_STALE",
+        "additive": False,
+        "note": "retail-compare A/B: a body saved inside its own anim tick reads the cursor ring's displayed slot instead of the slot nearer; draws nothing",
     },
     {
         "env": "LEGAIA_DIAG_UPDATE_SERVER",

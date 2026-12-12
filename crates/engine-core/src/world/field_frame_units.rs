@@ -733,7 +733,12 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                     + i64::from(m.objects) * NPC_OBJECT_CYCLES
                     + i64::from(m.groups) * GROUP_CYCLES
                     + if f.player_cued {
-                        kinds(&k, &ACTOR_OFFTEST_PRIM_CYCLES)
+                        // The primitives priced by their leaf outcome at the
+                        // player's live pose, the rest at the pooled mix.
+                        kinds(
+                            &std::array::from_fn(|i| k[i].saturating_sub(f.player_outcome_kinds[i])),
+                            &ACTOR_OFFTEST_PRIM_CYCLES,
+                        ) + (f.player_outcome_cycles_x10 / 10) as i64
                     } else {
                         kinds(&k, &ACTOR_PRIM_CYCLES)
                     }
@@ -769,7 +774,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.npc_objects) * NPC_OBJECT_CYCLES
         + n(f.npc_groups) * GROUP_CYCLES
         + kinds(&f.npc_kinds, &ACTOR_PRIM_CYCLES)
-        + kinds(&f.npc_cued_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
+        + kinds(
+            &std::array::from_fn(|i| f.npc_cued_kinds[i].saturating_sub(f.npc_cued_outcome_kinds[i])),
+            &ACTOR_OFFTEST_PRIM_CYCLES,
+        )
+        + (f.npc_outcome_cycles_x10 / 10) as i64
         + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
         + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
         + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES

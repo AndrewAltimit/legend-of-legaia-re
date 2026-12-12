@@ -204,7 +204,7 @@
     <li>958&rsquo;s <code>$s1</code> holds the victim only until an arm reuses it, and its finale arm burns <code>$s1/$s3/$s4</code> (and <code>$s2</code>) as GPU-packet constants.</li>
   </ul>
   <h4 id="abi-staging">Staging</h4>
-  <p>The module drives clips through the actor anim channel (<a href="battle-actor-rendering.html">the battle actor rendering page</a>): store the action id to <code>+0x1DA</code> and bump <code>+0x1DC</code>.</p>
+  <p>The module drives clips through the actor anim channel (<a href="battle-actor-rendering.html#clips">the battle actor rendering page</a>): store the action id to <code>+0x1DA</code> and bump <code>+0x1DC</code>.</p>
   <p>Victim reactions are staged from the victim&rsquo;s own reaction map (<code>lbu +0x1F1</code> stored back to its <code>+0x1DA</code>), with Block (<code>+0x1F3</code>'s id) held through build-up phases.</p>
   <p>Two caster idioms appear, literal (<code>li &lt;id&gt;</code>) and stepper (<code>lbu +0x1DA; addiu; sb</code>).</p>
   <p>The per-module walks are on <a href="../formats/monster-animation.html#chain">the monster animation page</a>.</p>

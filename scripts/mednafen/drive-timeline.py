@@ -19,6 +19,11 @@ Steps the emulator with mednafen's advance-frame and save-state keys through xdo
 `--steps-out` also writes the recording's own frame steps as a `LEGAIA_CAST_STEP_TRACK`
 (`state phase step cost`, one line per game frame, keyed off the frame counter `gp+0x480`;
 `cost` is the frame's measured time, the pacer's sample the next frame shows): the `cast_steps` channel of `scripts/ci/audio-pcm.py` runs the engine's cast on them.
+`--wav-out` records the emulator's sound from the state's instant in the same session
+(`-soundrecord`), so a re-recorded step track and the WAV it is scored against share one run of
+the emulator: mednafen's CD timing carries a random term, and two sessions of a summon whose
+module reads the disc part after its first reads. `--keys-out` writes the cue key-ons
+(`vsync sample voice` from the state) off the key-on accumulator `0x801CDB48` each image holds.
 `--seats-out` writes, per row, the drainer's sustained-cue latch `gp+0x40C` and held count
 `gp+0x5D0` beside every seat's anim bytes `+0x1D9..+0x1DC`: which commit released a sustained run;
 then the BIOS `rand()` seed word `0x80009010` and every seat's HP `+0x14C`, which place a hit's rolls.
@@ -48,6 +53,7 @@ RING_IDS = 0x7B6D8  # DAT_8007B6D8[4], the cue ring's ids (i16)
 RING_TIMERS = 0x7C338  # DAT_8007C338[4], their countdowns (u32)
 FRAME_STEP = 0x393  # 0x1F800393 in the scratchpad, the frame step
 FRAME_COUNT = 0x7B798  # gp+0x480, the main loop's frame counter
+KEY_ON = 0x1CDB48  # _DAT_801CDB48/4A, the 24-voice key-on accumulator the vblank's flush clears
 SILENT_INDEX = 0x1CE204  # _DAT_801CE204, the libsnd flush's history index: +1 a calc
 COST_RING = 0x84098  # DAT_80084098[16], each frame's time in hblanks (clamped to 0x2BC)
 COST_CURSOR = 0x7B758  # gp+0x440, the slot the next frame stores to
@@ -62,6 +68,9 @@ spec = importlib.util.spec_from_file_location("audio_pcm", REPO / "scripts" / "c
 audio_pcm = importlib.util.module_from_spec(spec)
 sys.modules["audio_pcm"] = audio_pcm
 spec.loader.exec_module(audio_pcm)
+spec = importlib.util.spec_from_file_location("vsync_steps", Path(__file__).with_name("vsync-step-track.py"))
+vsync_steps = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(vsync_steps)
 
 
 def var(b: bytes, name: str, after: int = 0) -> int | None:
@@ -80,6 +89,8 @@ _last_ram = [None]
 _seat_rows: list[list] = []
 _end_rows: list[list] = []
 _returns: list[int] = []
+_key_rows: list[list] = []
+_vsync_rows: list[dict] = []
 
 
 def seat_row(ram: bytes) -> list:
@@ -131,6 +142,22 @@ def row(path: Path) -> list | None:
     anims = [seat] + [ram[actor + o] if actor else -1 for o in (0x1D9, 0x1DA, 0x1DC)] + [ram[ctx + 0x15]]
     _seat_rows.append(seat_row(ram))
     _returns.append(struct.unpack_from("<I", ram, VSYNC_RETURN)[0])
+    # `--vsync-steps-out`: the row as `vsync-step-track.py` reads an image.
+    if sp >= 0:
+        _vsync_rows.append(dict(
+            vsync=struct.unpack_from("<I", ram, VCOUNT)[0],
+            start=struct.unpack_from("<I", ram, VSYNC_RETURN)[0],
+            state=ram[ctx + 7],
+            phase=ram[ctx + 0x279] if ram[ctx + 7] in ACTION_BANDS else 0,
+            step=b[sp + 16 + 4 + vsync_steps.WAIT_STEP],
+            cost=struct.unpack_from("<I", ram, vsync_steps.FRAME_TIME)[0]))
+    # `--keys-out`: the voices staged for the next blank's flush. The cue
+    # key-on `FUN_80065034` ORs a voice's bit into the accumulator and the
+    # sound tick's head flushes and clears it once a vertical blank, so an
+    # image a vsync in holds the voices that blank keys.
+    _key_rows.append([struct.unpack_from("<I", ram, VCOUNT)[0],
+                      struct.unpack_from("<I", ram, KEY_ON)[0] & 0xFFFFFF]
+                     + [struct.unpack_from("<h", ram, RING_IDS + 2 * n)[0] for n in range(4)])
     # `--end-out`: the results sequencer's words (`FUN_8004E568`) beside the
     # drive: the end signal, its cause / load-phase word, the phase halfword
     # `ctx[+0x6CE]`, the results hold, the side-band request `ctx[+0x26B]`.
@@ -221,6 +248,16 @@ def main() -> int:
     ap.add_argument("--seats-out", help="also write the sustained-cue latch and every seat's anim bytes here")
     ap.add_argument("--end-out", help="also write the results sequencer's words per frame here: the end "
                                       "signal, its cause word, the phase halfword, the hold, the side-band request")
+    ap.add_argument("--vsync-steps-out", help="also write the step track cut on `VSync`'s return word, as "
+                                              "`vsync-step-track.py` writes it off a RAM film: the track to score "
+                                              "beside --wav-out (the counter-keyed --steps-out splits an overrunning frame)")
+    ap.add_argument("--keys-out", help="also write each vsync's key-on accumulator `0x801CDB48` here, "
+                                       "one line per voice keyed: `vsync sample voice` from the state")
+    ap.add_argument("--wav-out", help="also record the emulator's sound from the state's instant here "
+                                      "(`-soundrecord`), in the same session as the stepped rows, so the WAV "
+                                      "and the step track share one clock; after the last stepped frame the "
+                                      "emulator runs on until the WAV holds --wav-seconds")
+    ap.add_argument("--wav-seconds", type=int, default=40)
     ap.add_argument("--display", type=int, default=278)
     ap.add_argument("--settle", type=float, default=0.6,
                     help="seconds between launch and pausing; the game runs meanwhile, so a "
@@ -260,10 +297,16 @@ def main() -> int:
         server = subprocess.Popen(["Xvfb", f":{a.display}", "-screen", "0", "800x600x24"],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1)
+        # `-autosave` loads the state before the first frame runs, so the
+        # recording's sample 0 is the state, as `audio-pcm.py --capture`'s is.
+        partial = Path(a.wav_out).with_suffix(".partial.wav") if a.wav_out else None
+        if partial:
+            partial.unlink(missing_ok=True)
+        record = ["-sound.rate", "44100", "-soundrecord", str(partial)] if partial else []
         emu = subprocess.Popen(
             ["mednafen", "-autosave", "1", "-filesys.fname_state", "state.%X", "-sound.driver",
              "sdl", "-video.driver", "softfb", "-video.fs", "0", "-psx.input.port1", "gamepad",
-             str(stage / disc.with_suffix(".cue").name)],
+             *record, str(stage / disc.with_suffix(".cue").name)],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(a.settle)
         key = lambda k: subprocess.run(["xdotool", "key", k], env=env, capture_output=True)
@@ -292,6 +335,14 @@ def main() -> int:
                             seen = saved.stat().st_mtime_ns
                             rows.append(r)
                             break
+            if partial:
+                # Unpause and let the emulator run the WAV out.
+                key("Pause")
+                want = a.wav_seconds * 44100 * 4 + 44
+                for _ in range(a.wav_seconds * 80):
+                    time.sleep(0.25)
+                    if partial.exists() and partial.stat().st_size >= want:
+                        break
         finally:
             emu.terminate()
             time.sleep(0.5)
@@ -311,6 +362,28 @@ def main() -> int:
                 "drive_status", "cur_sector", "pose"]
         Path(a.end_out).write_text("\n".join(",".join(str(v) for v in r) for r in [head, *_end_rows]) + "\n")
         print(f"{a.state}: end sequencer -> {a.end_out}")
+    if partial:
+        if not partial.exists() or partial.stat().st_size < a.wav_seconds * 44100 * 4 + 44:
+            print(f"{a.state}: mednafen wrote too little sound")
+            return 1
+        partial.replace(a.wav_out)
+        print(f"{a.state}: sound -> {a.wav_out}")
+    if a.keys_out:
+        # The state image's row is vsync 0 of the WAV; a repeated vsync is a
+        # dropped frame-advance key.
+        v0, seen, lines = _key_rows[0][0], set(), []
+        for v, mask, *_ in _key_rows:
+            if v in seen:
+                continue
+            seen.add(v)
+            for voice in range(24):
+                if mask >> voice & 1:
+                    lines.append(f"{v - v0} {round((v - v0) * 44100 / audio_pcm.VSYNC_HZ)} {voice}\n")
+        Path(a.keys_out).write_text("".join(lines))
+        print(f"{a.state}: key-ons -> {a.keys_out}")
+    if a.vsync_steps_out:
+        Path(a.vsync_steps_out).write_text(vsync_steps.track(_vsync_rows))
+        print(f"{a.state}: VSync-return frame steps -> {a.vsync_steps_out}")
     if a.steps_out:
         Path(a.steps_out).write_text(step_track(rows[1:], _returns))
         print(f"{a.state}: frame steps -> {a.steps_out}")

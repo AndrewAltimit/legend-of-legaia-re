@@ -365,15 +365,42 @@ fn the_backdrop_is_cued_with_the_low_bit_raised() {
 /// Z, none along X.
 #[test]
 fn the_grid_follows_the_focus_a_whole_cell_at_a_time() {
-    assert_eq!(grid_focus_shift([-35.0, 0.0, 63.0]), (0, 512));
-    assert_eq!(grid_focus_shift([-38.0, 0.0, 64.0]), (0, 512));
-    assert_eq!(grid_focus_shift([0.0, 0.0, 0.0]), (0, 0));
-    assert_eq!(grid_focus_shift([600.0, 0.0, -600.0]), (1024, -512));
+    assert_eq!(grid_focus_shift([-35.0, 0.0, 63.0]), (0, 0, 512));
+    assert_eq!(grid_focus_shift([-38.0, 0.0, 64.0]), (0, 0, 512));
+    assert_eq!(grid_focus_shift([0.0, 0.0, 0.0]), (0, 0, 0));
+    assert_eq!(grid_focus_shift([600.0, 0.0, -600.0]), (1024, 0, -512));
     // The stored word's low bits plus the focus are the shift exactly.
     for f in [-1000i32, -513, -512, -1, 1, 511, 512, 1500] {
-        let (s, _) = grid_focus_shift([f as f32, 0.0, 0.0]);
+        let (s, _, _) = grid_focus_shift([f as f32, 0.0, 0.0]);
         assert_eq!(s, ((-f) & 0x1FF) + f, "focus {f}");
     }
+}
+
+/// The render pass's focus vector carries no Y (`sh zero,0x66(s1)` at
+/// `0x800270CC`), so the grid stands at the focus height: the whole stored
+/// word, not a cell of it, and the mask follows it.
+#[test]
+fn the_grid_stands_at_the_focus_height() {
+    assert_eq!(grid_focus_shift([0.0, -12.0, 0.0]), (0, -12, 0));
+    assert_eq!(grid_focus_shift([63.0, 700.0, -638.0]), (512, 700, -512));
+    // A floor lifted with the focus is the unlifted floor under a camera
+    // whose focus is lowered by as much.
+    let pose = settled_pose(0.3);
+    for lift in [-1500, -12, 700, 3000] {
+        let lowered = legaia_engine_camera::projection::BattleCamPose {
+            focus: [pose.focus[0], pose.focus[1] - lift as f32, pose.focus[2]],
+            ..pose
+        };
+        assert_eq!(
+            cell_mask_shifted(&pose, 4.0, 28, 28, 0, (0, lift, 0)),
+            cell_mask(&lowered, 4.0, 28, 28),
+            "lift {lift}"
+        );
+    }
+    assert_ne!(
+        cell_mask_shifted(&pose, 4.0, 28, 28, 0, (0, 3000, 0)),
+        cell_mask(&pose, 4.0, 28, 28)
+    );
 }
 
 /// A zero shift is the unshifted mask, and a whole-cell shift along the
@@ -382,11 +409,11 @@ fn the_grid_follows_the_focus_a_whole_cell_at_a_time() {
 fn the_shifted_mask_projects_the_shifted_cells() {
     let pose = settled_pose(0.0);
     assert_eq!(
-        cell_mask_shifted(&pose, 4.0, 28, 28, 0, (0, 0)),
+        cell_mask_shifted(&pose, 4.0, 28, 28, 0, (0, 0, 0)),
         cell_mask(&pose, 4.0, 28, 28)
     );
     assert_ne!(
-        cell_mask_shifted(&pose, 4.0, 28, 28, 0, (0, 2048)),
+        cell_mask_shifted(&pose, 4.0, 28, 28, 0, (0, 0, 2048)),
         cell_mask(&pose, 4.0, 28, 28)
     );
 }

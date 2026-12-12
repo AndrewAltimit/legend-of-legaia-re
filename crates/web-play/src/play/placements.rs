@@ -212,6 +212,37 @@ impl LegaiaRuntime {
             .collect()
     }
 
+    /// Per-placement depth-cue word (parallel to
+    /// [`Self::field_placement_slots`]): `1` the raised low bit of the cue
+    /// weight, `2` the record's colour word carries a flag
+    /// ([`legaia_engine_scene::field_view_window::CellKey::colour_word_flagged`]).
+    ///
+    /// `FUN_80043390` raises the bit for an object whose colour word's top
+    /// byte is set (`ori a2,a2,1` at `0x800433CC`); a script's 24-bit colour
+    /// write clears that byte ([`legaia_engine_core::World::object_colour_word_cleared`]).
+    /// The native window's `DRAW_ORDER_CUE_RAISED` mark: a field placement or
+    /// an overworld landmark takes `1`; an overworld decoration takes its
+    /// cue from its own sweep, which reads `2`
+    /// ([`legaia_engine_field::overworld_ground_cue::decoration_draw_cue_exact`]).
+    pub fn field_placement_cue_words(&self) -> Vec<u8> {
+        let (Some(f), Some(h)) = (self.field.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let cleared = h.world.object_colour_word_cleared();
+        f.placements
+            .iter()
+            .zip(&f.placement_keys)
+            .enumerate()
+            .map(|(i, (d, r))| {
+                let flagged = legaia_engine_scene::field_view_window::CellKey::of_draw(d)
+                    .colour_word_flagged();
+                let raised =
+                    flagged && i < f.decoration_start && !r.is_some_and(|r| cleared.contains(&r));
+                u8::from(raised) + 2 * u8::from(flagged)
+            })
+            .collect()
+    }
+
     /// The partition-1 placements drawing ten buckets nearer
     /// (`World::near_bucket_npcs`).
     pub fn play_npc_near_slots(&self) -> Vec<u32> {

@@ -13,7 +13,8 @@
   const {
     padMaskOf, azimuthUnits, PLAYER_MESH_ID, A2R, TILE_MESH_BASE,
     DYN_ACTOR_MESH_BASE, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
-    FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, BATTLE_FX_MODEL_BASE, uploadFxStream,
+    FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, FIELD_FX_PART_RUN_BASE, BATTLE_FX_MODEL_BASE,
+    uploadFxStream,
   } = window.LegaiaPlayShared;
   const ScreenPrimPass = window.LegaiaScreenPrimPass;
 
@@ -675,6 +676,10 @@
         }
         const on = !!(words && words.length === 8);
         this.renderer.setGteCamera(on ? words : null, on ? (mvp, cell) => rt.play_gte_draw_matrix(mvp, cell) : null);
+        /* An overworld decoration's cue off its cell's registers
+         * (`play_decoration_cue_ir0`), the native window's PSX-mode `deco_cue`. */
+        this.renderer.decoCueExact = on && typeof rt.play_decoration_cue_ir0 === 'function'
+          ? (mvp, flagged) => rt.play_decoration_cue_ir0(mvp, flagged) : null;
       }
 
       /* This frame's field view-projection, built exactly as the renderer
@@ -804,6 +809,7 @@
        * NPCs drawn by link, and no field effect model took its far-corner
        * word. */
       this._stageFieldPrimOrder(rt, draws);
+      this._stageCueWords(rt, draws);
       this._applyEffectClips(rt, draws);
       this._applySceneClear(rt);
       this._draws = draws;
@@ -1008,21 +1014,53 @@
      * testing depth (renderer-port.md, "The field sorts by each primitive's
      * link"). PSX mode only; the engine's words, as the native window's
      * `set_draw_order` marks. */
+    /* Each placed object's and terrain cell's depth-cue word
+     * (`field_placement_cue_words`, `field_terrain_cue_words`): the raised low
+     * bit of the cue weight that `FUN_80043390` sets for a colour word with a
+     * flag (`ori a2,a2,1` at `0x800433CC`), and the flag itself, which an
+     * overworld decoration's own cue reads. The native window's
+     * `DRAW_ORDER_CUE_RAISED` mark; the renderer reads both in PSX mode only
+     * (`_placementCue`). */
+    _stageCueWords(rt, draws) {
+      if (!this.psxRender || typeof rt.field_placement_cue_words !== 'function') return;
+      const placed = rt.field_placement_cue_words();
+      const terrain = rt.field_terrain_cue_words();
+      for (const d of draws) {
+        let w = 0;
+        if (d.placeIdx !== undefined) w = placed[d.placeIdx] | 0;
+        else if (d.terrainIdx !== undefined) w = terrain[d.terrainIdx] | 0;
+        d.cueRaised = (w & 1) !== 0;
+        d.cueFlagged = (w & 2) !== 0;
+      }
+    }
+
     _stageFieldPrimOrder(rt, draws) {
       if (typeof rt.play_field_prim_order !== 'function'
           || !rt.play_field_prim_order()) return;
+      /* Under the PSX look the meshes link per primitive only where the
+       * ground keeps retail's buckets (field_prim_link_order_under): a
+       * swung, tilted or wheeled camera or F3 takes the dropped floor, and
+       * its meshes depth-test per pixel as a clean frame's do. Guarded
+       * against a cached WASM. */
+      const linked = this.psxRender
+        && (typeof rt.play_field_prim_order_at !== 'function'
+          || rt.play_field_prim_order_at(!!this.debugCamera));
       /* A clean frame keeps per-pixel depth, but an actor carrying the
        * near-bucket bit (an NPC, or the player on a cell without object-grid
        * bit 0x1000) still tests depth ten buckets nearer per vertex
        * (DRAW_ORDER_NEAR_CLEAN, word 4): it paints over the placed object
-       * it stands on or sits in, as the native window draws it. */
-      if (!this.psxRender) {
+       * it stands on or sits in, as the native window draws it. An unlinked
+       * PSX frame marks the word with bit 16, which no link word carries, so
+       * the shader reads it as that shift and not as a link. */
+      if (!linked) {
         if (typeof rt.play_npc_near_slots !== 'function') return;
+        const nearWord = this.psxRender ? 1 + 6 + 16 : 1 + 6;
         const near = rt.play_npc_near_slots();
-        const playerNear = rt.play_player_near_buckets() ? 1 + 6 : 0;
+        const playerNear = rt.play_player_near_buckets() ? nearWord : 0;
         for (const d of draws) {
-          if (d.npcSlot !== undefined) d.meanDepth = near.includes(d.npcSlot) ? 1 + 6 : 0;
+          if (d.npcSlot !== undefined) d.meanDepth = near.includes(d.npcSlot) ? nearWord : 0;
           else if (d.effectPlayer) d.meanDepth = playerNear;
+          else if (this.psxRender) d.meanDepth = 0;
         }
         return;
       }
@@ -1273,11 +1311,24 @@
     }
 
     /* Whether screen primitives draw as PSX rasterisation's on the native
-     * canvas (a pass's `psxNative`): 320 x 240, or the slot machine's
-     * 640-wide display (`play_screen_display_width`). */
+     * canvas (a pass's `psxNative`): 320 x 240, a widened view's 240-line
+     * canvas (`_psxWideStage`), or the slot machine's 640-wide display
+     * (`play_screen_display_width`). */
     _psxNativePrims() {
       return !!(this.psxRender && this.canvas && this.canvas.width === (this.displayW || 320)
-        && this.canvas.height === (this.displayH || 240));
+        && this.canvas.height === (this.displayH || 240)) || this._psxWideStage() > 0;
+    }
+
+    /* The widened stage's width under PSX rasterisation: the canvas's own,
+     * when a widened view draws the 320 x 240 display's 240 lines wider
+     * (`applyViewShape`), and 0 otherwise. The native window draws such a
+     * frame on its native target with every native rule and a stage as wide
+     * as the target (engine-render's `psx_stage_w`); the renderer stages it
+     * (`_applyRenderToggles`) and the shader reads it off `u_psx`. */
+    _psxWideStage() {
+      const c = this.canvas;
+      return this.psxRender && c && (this.displayW || 320) === 320 && (this.displayH || 240) === 240
+        && c.height === 240 && c.width > 320 ? c.width : 0;
     }
 
     /* The backdrops, from inside the 3D pass (`preSceneHook`). */
@@ -1722,10 +1773,10 @@
         this.renderer.setLinkEntries(on);
       }
       /* The field ground's depth rule (field_view_window::field_ground_drop):
-       * retail's ordering-table buckets at retail's vantage, and off it a
-       * flat bucketed cell depth-tested as the floor a few units lower, so a
-       * face buried under it stays hidden from a swung or pulled-back
-       * camera. */
+       * retail's ordering-table buckets at retail's angles under the PSX
+       * look (any distance preset), and otherwise a flat bucketed cell
+       * depth-tested as the floor a few units lower, so a face buried under
+       * it stays hidden from a swung, tilted or wheeled camera. */
       if (this.renderer.setGroundDrop && typeof rt.play_render_ground_drop === 'function') {
         let d = 0;
         try { d = rt.play_render_ground_drop(!!this.debugCamera); } catch (_) { d = 0; }
@@ -1788,22 +1839,119 @@
       if (typeof rt.play_field_fx_part_count !== 'function') return;
       const n = rt.play_field_fx_part_count();
       const r = this.renderer;
+      if (n > 1 && r.canMergeFxParts && r.canMergeFxParts() && this._fieldFx) {
+        this._fieldFxPartRuns(rt, draws, n);
+        return;
+      }
+      for (let i = 0; i < n; i++) this._fieldFxPartDraw(rt, draws, i);
+    }
+
+    /* One part as a draw of its own. */
+    _fieldFxPartDraw(rt, draws, i) {
+      const r = this.renderer;
+      const meshId = FIELD_FX_PART_MESH_BASE + i;
+      const stamp = rt.play_field_fx_part_stamp(i);
+      if (!stamp) return;
+      const key = stamp + (r.dynLighting ? 'n' : '');
+      if (r.sceneMeshKey(meshId) === key) {
+        r.keepSceneMeshPositions(meshId);
+      } else {
+        r.uploadSceneMesh(meshId, rt.play_field_fx_part_positions(i), rt.play_field_fx_part_uvs(i),
+          rt.play_field_fx_part_cba_tsb(i), rt.play_field_fx_part_indices(i),
+          rt.play_field_fx_part_flat_rgba(i), r.dynLighting ? rt.play_field_fx_part_normals(i) : null, key);
+      }
+      const far = rt.play_field_fx_part_far_corner(i);
+      draws.push(Object.assign({ meshId, model: Float32Array.from(rt.play_field_fx_part_model(i)),
+        noOccl: true, nclip: 0 }, far ? { meanDepth: 2, fxFarCorner: true } : {}));
+    }
+
+    /* The parts as merged runs: consecutive parts of one vertex count, one
+     * link rule and one colour-stream shape go into one mesh, their streams
+     * back to back, and draw as one call that takes each part's registers
+     * and model off a texture (`stageFxPartRun`'s u_gte_draw 3). The run
+     * keeps the parts' order, so their opaque prims and their link ordinals
+     * are what the lone draws had; the renderer refuses a run whose blends
+     * do not commute (`setFxPartRunWorld`), and its parts then draw alone.
+     * Every draw is the same picture: the world map's river mist, 32 parts,
+     * drew 0 of 231 frames different with its parts reversed. */
+    _fieldFxPartRuns(rt, draws, n) {
+      const r = this.renderer;
+      const cache = this._fieldFx.partStreams || (this._fieldFx.partStreams = new Map());
+      const parts = [];
       for (let i = 0; i < n; i++) {
-        const meshId = FIELD_FX_PART_MESH_BASE + i;
         const stamp = rt.play_field_fx_part_stamp(i);
         if (!stamp) continue;
-        const key = stamp + (r.dynLighting ? 'n' : '');
-        if (r.sceneMeshKey(meshId) === key) {
-          r.keepSceneMeshPositions(meshId);
-        } else {
-          r.uploadSceneMesh(meshId, rt.play_field_fx_part_positions(i), rt.play_field_fx_part_uvs(i),
-            rt.play_field_fx_part_cba_tsb(i), rt.play_field_fx_part_indices(i),
-            rt.play_field_fx_part_flat_rgba(i), r.dynLighting ? rt.play_field_fx_part_normals(i) : null, key);
+        let c = cache.get(i);
+        if (!c || c.stamp !== stamp) {
+          c = {
+            stamp, pos: rt.play_field_fx_part_positions(i), uv: rt.play_field_fx_part_uvs(i),
+            ct: rt.play_field_fx_part_cba_tsb(i), idx: rt.play_field_fx_part_indices(i),
+            flat: rt.play_field_fx_part_flat_rgba(i),
+          };
+          cache.set(i, c);
         }
-        const far = rt.play_field_fx_part_far_corner(i);
-        draws.push(Object.assign({ meshId, model: Float32Array.from(rt.play_field_fx_part_model(i)),
-          noOccl: true, nclip: 0 }, far ? { meanDepth: 2, fxFarCorner: true } : {}));
+        const verts = (c.pos.length / 3) | 0;
+        const far = !!rt.play_field_fx_part_far_corner(i);
+        /* Streams a run can lay back to back: one uv pair, one CBA/TSB pair
+         * and no colour or one colour a vertex. */
+        const whole = verts > 0 && c.uv.length === verts * 2 && c.ct.length === verts * 2
+          && (c.flat.length === 0 || c.flat.length === verts * 4);
+        const shape = whole ? verts + ',' + (far ? 1 : 0) + ',' + (c.flat.length ? 1 : 0) : null;
+        parts.push({ i, c, verts, far, shape, model: rt.play_field_fx_part_model(i) });
       }
+      let runIdx = 0;
+      for (let a = 0; a < parts.length;) {
+        let b = a + 1;
+        while (parts[a].shape !== null && b < parts.length && parts[b].shape === parts[a].shape) b++;
+        if (b - a < 2 || !this._fieldFxPartRun(draws, parts.slice(a, b), FIELD_FX_PART_RUN_BASE + runIdx++)) {
+          for (let k = a; k < b; k++) this._fieldFxPartDraw(rt, draws, parts[k].i);
+        }
+        a = b;
+      }
+    }
+
+    /* One run of `_fieldFxPartRuns` as one draw; `false` when the renderer
+     * refuses it. */
+    _fieldFxPartRun(draws, run, meshId) {
+      const r = this.renderer;
+      const verts = run[0].verts;
+      const count = run.length;
+      const key = run.map((p) => p.c.stamp).join(',');
+      const models = new Float32Array(count * 16);
+      const world = new Float32Array(count * verts * 3);
+      for (let k = 0; k < count; k++) {
+        const m = run[k].model;
+        models.set(m, k * 16);
+        const pos = run[k].c.pos;
+        for (let v = 0; v < verts; v++) {
+          const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+          const o = (k * verts + v) * 3;
+          world[o] = m[0] * x + m[4] * y + m[8] * z + m[12];
+          world[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+          world[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+        }
+      }
+      if (r.sceneMeshKey(meshId) !== key) {
+        const cat = (field, Ctor, per) => {
+          const out = new Ctor(count * verts * per);
+          for (let k = 0; k < count; k++) out.set(run[k].c[field], k * verts * per);
+          return out;
+        };
+        let idxLen = 0;
+        for (const p of run) idxLen += p.c.idx.length;
+        const idx = new Uint32Array(idxLen);
+        let at = 0;
+        for (let k = 0; k < count; k++) {
+          const src = run[k].c.idx;
+          for (let j = 0; j < src.length; j++) idx[at++] = src[j] + k * verts;
+        }
+        r.uploadSceneMesh(meshId, cat('pos', Float32Array, 3), cat('uv', Uint8Array, 2),
+          cat('ct', Uint16Array, 2), idx, run[0].c.flat.length ? cat('flat', Uint8Array, 4) : null, null, key);
+      }
+      if (!r.setFxPartRunWorld(meshId, world)) return false;
+      draws.push(Object.assign({ meshId, model: IDENTITY_MODEL, partModels: models, partVerts: verts,
+        noOccl: true, nclip: 0 }, run[0].far ? { meanDepth: 2, fxFarCorner: true } : {}));
+      return true;
     }
 
     _fieldFxDraws(rt, vp, draws) {

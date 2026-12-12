@@ -3897,8 +3897,9 @@ comparison honest:
   The engine writes a key-on at the flush of the vsync its note fires in;
   on `rugi` the census's KON rows trail that by up to three vsyncs, enough on a
   sparse score to put a strict alignment on the wrong bar. The window is the
-  alignment's tolerance, not a mechanism: retail's KON is written inside the
-  calc that staged it ([below](#a-key-on-is-never-deferred)).
+  alignment's tolerance, not a mechanism: retail's KON is written by the head
+  flush of the calc after the one that read the note, never later
+  ([below](#a-key-on-is-never-deferred)).
   Matching key-ons rather than the census's `note` rows keeps a layered
   program, one note keying two voices on both sides, from penalising the
   right offset.
@@ -3943,9 +3944,16 @@ PCSX-Redux run agrees
 on `rugi_field_card_boot` (1200 vsyncs) and across `s4_rimelm_door_transition`'s
 scene load (900 vsyncs) the calc `FUN_80062F98` runs exactly once a vsync, and
 every KON (168 and 102 of them) comes from the flush (`ra = 0x80065F7C`) within
-`17300` cycles of its calc's entry, under a twentieth of a vsync. The port's
-key-on at its own flush is therefore retail's, and no residual of a key-on
-census or of the cast channel is a parked mask.
+`17300` cycles of its calc's entry, under a twentieth of a vsync. That flush
+runs at the head of the calc (`jal 0x80065BAC` at `0x80062FDC`), ahead of the
+calc's own event read, so it keys what the previous calc staged: on
+`kor5_post_436_organic`
+([`autorun_score_first_key.lua`](../../scripts/pcsx-redux/autorun_score_first_key.lua))
+calc `24` reads the score's first note (read offset `118 -> 148`, the voice
+records' `+0x6` up) and calc `25`'s flush writes its KON. The port stages the
+note in the vsync it fires in and writes the KON at that vsync's end, the same
+instant, so its key-on is retail's, and no residual of a key-on census or of
+the cast channel is a parked mask.
 
 The sequencer rules the census pins, each of which moves the count when
 broken: every tone layered over a key keys a voice
@@ -4782,6 +4790,11 @@ thirty-two step-`2` frames drain it to `0` exactly. Armed at the cast's begin, t
 arm 3's entry at `112`: the step-`2` frames carried the odd remainder past `0`, the SM left `0x35` for
 `0x36` during arm 3, and arms 5 to 10 ran in a state the track never recorded. Armed on the word, every
 arm from 4 to the module's `0xFF` lands within `2` vsyncs of mednafen's frame-stepped run.
+A `0x70` capture gated on its module's arm word names its pass the same way: the gate is met on the
+pass that lands the state's word, and the recording opens the state's frame phase behind it
+(`arm_word_gate` in `audio-pcm.py`). `cort_guilty_cross_mid_cast` stands two vsyncs into that frame;
+opened on the pass, its recording ran two vsyncs ahead (arm `2` at `57` against `55`) and the cast
+offset fit took it up at `-1391` samples, where it now fits at `+83`.
 
 <a id="a-ring-cue-keys-at-its-frames-end"></a>
 **A ring cue keys at its frame's end.** On retail's steps the channel also holds each battle ring batch
@@ -4815,6 +4828,23 @@ vsyncs late against the track. Which emulator a console agrees with is
 [open](../reference/open-rev-eng-threads.md): PCSX-Redux's entry is the CPU's alone, and mednafen's adds
 a GPU wait on a CPU that costs less. The GPU wait is the table's drawing, and what moves Guilty Cross's
 arms is PCSX-Redux's CD command wait ([a real console's frame cost](battle-stage-camera.md#what-a-real-consoles-frame-costs)).
+
+<a id="guilty-cross-runs-its-capture-arms-at-mednafens-cost"></a>
+**Guilty Cross runs its capture arms at Mednafen's cost.** The capture band has no Mednafen table, so
+the Mednafen-timed child read Guilty Cross's arms `1` to `4` off the console's, all at `3`. The
+frame-stepped recording of the state, its WAV and its key-ons taken in the same session
+(`scripts/mednafen/drive-timeline.py --wav-out --keys-out`), runs arms `1` and `2` at `3`, but arm `3`'s
+frames cost rung `2` (`332..335` hblanks) from its first, arm `4`'s `2` for `27` passes and `3` after,
+and arm `5`'s `3` for `21` passes and `2` after; the ring's sixteen entries hold the step on `3` until
+vsync `233` and drop it back at `371`. Every cue of the cast keys in arm `4`, and the key-on
+accumulator `0x801CDB48` in the recording's images shows each one keyed a vsync into its pass
+(vsyncs `314`, `362`, `383`, `488`, `500`), where the engine's step-`3` frames keyed it two in (the ring
+drains behind the frame's work, [`World::battle_ring_drain_vsyncs`](#a-ring-cue-keys-at-its-frames-end)).
+`MEDNAFEN_CAPTURE_ARM_COST_TAILS` (`crates/engine-cast/src/cast_module_frame_step.rs`) holds those rows,
+Mednafen only: the child's band drops to `2` at vsync `232`, enters arm `4` at `312` and returns to `3`
+at `368`, and `cast` reads `0.9813` from `0.9718`, what `cast_steps` reads on the recording's own steps.
+`cast_core` reads `0.9904` from `0.9921`: arm `4`'s cues now key a vsync early where they keyed a vsync
+late, the pass arm `3`'s countdown lands on at step `2`. Grade `capture`.
 
 Swordie's loss is the step as well, and it sits in the kill. The finish's three ring cues (`0x18`
 twice, then `0x27A`, at `839`, `875` and `917` vsyncs from the state) fit `4.6` to `7.6` vsyncs behind
@@ -4945,8 +4975,12 @@ of Big Wave (`5.75` to `7` s) and Mystic Circle (`4.5` to `6.75` s) fit best `4.
 the frame's end ([settled](../reference/re-settled-threads/audio.md#when-does-a-ring-cue-sound-against-the-frame-that-pushed-it)).
 And the voices that fit at their best lag still read `0.8` to `0.9` with the band levels equal, which is
 phase: the clip's start or the converter's phase a fraction of a sample apart. Glare's `cast` row is the
-score, not the cast: under the cast its notes key `13` to `31` samples off the render's on the vsync,
-which costs a cymbal's window most of its correlation, while the cast alone reads `0.996`.
+score, not the cast, while the cast alone reads `0.996`. Fitted note by note against the recording
+(`scripts/ci/audio-note-fit.py`), its `537` notes key on the render's sample: the per-flush offset reads
+`-0.04 + 0.063` a staged voice with a scatter of `0.62` samples, and `0.156 / ratio` against pitch. What
+the render loses (`0.975` as rendered, `0.996` with every note at its own offset) is five of its `193`
+flushes, which land a whole vsync off (`-800`, `-382`, `+701`, `+506`, `-622` samples): the tick
+stream's phase on those calcs, not the SPU's.
 
 What it found on Call Wave, both from the disassembly and both confirmed by the recording:
 
@@ -5173,6 +5207,41 @@ frame before stored); what parts its strings from retail's is the step each art'
 ([below](#rages-frame-cost-parts-art-by-art)). Harness-only, as the track is. Grade `disassembly` +
 `capture`.
 
+<a id="a-track-and-its-wav-from-one-session"></a>
+**A track and its WAV from one session.** Recorded with its WAV in one stepping session
+(`drive-timeline.py --wav-out`), a whole re-recorded track still does not stand in for the installed one
+on most states, and the clock is not why. Guilty Cross's, Zenoir's, the steal's, Swordie's and Blazing
+Slash's WAVs come out sample-equal or within `0.99` second by second of the installed ones; Theeder's
+part after fifteen seconds (Mednafen's CD timing). Scored on the new WAV and track: Zenoir's `cast_steps`
+reads `0.998` from `0.9977` (its level `+0.08` from `-0.03`), Guilty Cross's `0.9798` from `0.9813`,
+Blazing Slash's `0.9931` from `0.9952`, Swordie's `0.9898` from `0.9901` with its two CD-load overruns
+(`19` and `21` vsyncs) dropped, and the steal's `0.509` from `0.837`: its track carries one frame more
+ahead of the overrun at line `38`, where the installed track's carried word stands on line `37`. Theeder's
+reads `0.9656` from `0.9644` with every `over=` dropped and `0.9675` with only the CD-load ones dropped
+(`cast_core_steps` `0.9924` from `0.9937`); spanned whole it falls to `0.436`, as above. On the Rage track
+the `cast_steps` run keys every cue on the vsync Mednafen's key-on accumulator `0x801CDB48` names in
+the frame-stepped recording (`_w76-s4b`'s images, the `28` cue-voice key-ons to vsync `431`), through all three
+overrunning frames. On the engine's own clock the same string keys `+1`
+to `-6` vsyncs off by its end, the census of [each art](#rages-frame-cost-parts-art-by-art). Grade `capture`.
+
+<a id="the-other-arm-word-casts-hold-the-stills-step"></a>
+**The other arm-word casts hold the still's step.** Mystic Circle, Big Wave, Mystic Shield, Ultra Charge
+and Final Crisis replay with the still's seeded step (`LEGAIA_BATTLE_FRAME_STEP`, `4,112` on Mystic
+Circle, `2,112` from arm `5` on Big Wave), which holds every `0x70` pass after the gate, so no capture
+arm table reaches their `cast` rows. Their one-session Mednafen recordings
+(`captures/film-retail/_w78-s3/rec`) run Big Wave's arm `6` at `3` then `4` (vsyncs `66`, `167`) where
+the held child runs `2` throughout, and Mystic Circle's arm `3` at `3`. Released on the recording's first
+tick, the children's bands follow those steps to a few vsyncs, and the rows stay where they were
+(Big Wave `0.9863`, Mystic Shield `0.995`, the rest within `0.0001`) but Mystic Circle's, which falls to
+`0.9594` from `0.962`. Its arm `2` opens by vsync `12` on Mednafen as on the child (a run paused at once,
+`--settle 0`, shows it on its first image): a longer settle leaves the first image at `18`, and the
+gap's frames are filled in at the state's step, so a track's opening frames stand only as far as the
+first image. The steal's
+re-recorded track, cut either way (`--steps-out` or `--vsync-steps-out`), carries `37` step-`2` frames
+ahead of its overrun where the installed one carries `36`. Dropping every `over=` leaves `cast_steps` at
+`0.424`, and dropping that one frame gives back the installed track's `0.837` exactly, so where the track
+opens is at issue, not the overrun. Grade `capture`.
+
 <a id="what-the-drain-does-to-the-cast-rows"></a>
 **What the engine's own drain does to the cast rows.** With each batch keyed where its pass's priced work ends
 (`World::battle_ring_drain_vsyncs`, Mednafen's timing), the tail cues close on the recording: Viguro's `cast_core`
@@ -5213,26 +5282,21 @@ recording's level, all at about `1.9` vsyncs: the offset is the tail's time agai
 rest of the cast sets, not how the voices sum. Grade `capture` + `disassembly`.
 
 <a id="rages-frame-cost-parts-art-by-art"></a>
-**Rage's frame cost parts art by art.** On the engine's own clock Rage's `cast_core` reads `0.829`
-against `0.977` on the recording's steps, so what is left is the step, not the cue. Stepped frame by
-frame (`drive-timeline.py --seats-out`), retail commits the string's arts `0x22`, `0x26` and `0x25` at
-`+66`, `+131` and `+244` vsyncs from the state, and the engine at `+66`, `+130` and `+245`. Both seat
-every art on dynamic slot `0x11`, so both draw the ghosts. The engine's states span retail's to a
-vsync (`0x1E` `287` against `288`, `0x1F` `64` against `65`). Where the vsyncs go inside the string
-parts by art:
-
-| Art | Retail's frames | The engine's frames |
-|---|---|---|
-| `0x22` | step `4` (the ring's clamp) | step `4` |
-| `0x26` | step `3` (`607..700` hblanks), four at `4` | step `4` |
-| `0x25` | step `3`, then `4` for its last fifteen | step `3`; its body census falls from about `1280` to `930` polygons a frame partway in |
-
-The cues therefore drift against the frame they key on, and no single offset holds the string. A
-step-`4` frame is a raw time over `0x2D0` hblanks; the engine prices `0x26`'s frames over it and the
-end of `0x25`'s under it, so the census per art (the camera's framing of the body, the ghosts' pose)
-is where to look, not the sound. The rows this channel ledgered fell with the replay's move to retail's
-target (seat `5`, where the first measure struck seat `3`) and not with any change to the sound. Grade
-`capture`.
+**Rage's frame cost now runs with Mednafen's.** Retail commits the string's arts `0x22`, `0x26` and
+`0x25` at `+66`, `+131` and `+244` vsyncs from the state, and the engine at `+66`, `+130` and `+245`;
+both seat every art on dynamic slot `0x11`, so both draw the ghosts. Each frame's priced cost on the
+engine's own clock against the frame time `gp+0x3AC` of the frame-stepped Mednafen recording
+(`captures/film-retail/_w76-s4b/rage_medfilm`, `frame-cost-film.py`) reads within about ten hblanks
+across the whole of `0x1E`. That includes `0x25`'s last fifteen frames, which both price over `0x2D0`
+(retail `824..861`, the engine `831..860`), so both go to step `4` at vsync `286`. Retail's census
+there, read in the interpreter on the recording's own images (`retail-exec battle-cost --frame-image
+--console-clock --mode fates`), adds a `416`-polygon body draw at the frame of vsync `282`: the party
+member the string had left off its draw list since `+85`, which the engine's census restores at `392`
+polygons on the same frame. What still parts the own clock from retail's is `0x1F`'s two frames with
+one ghost up: the engine prices them `726` where Mednafen's run `708` and `709`, over the step-`4` edge
+by six hblanks, so the engine goes to `4` at `348` where retail's stays on `3` to `356`. From the
+landing pair at `352` on, every cue keys four to six vsyncs early (`364` at `359`, `384` at `379`, `423`
+at `417`), and `cast` reads `0.8493` where the recording's steps read `0.9918`. Grade `capture`.
 
 The port runs the selector on every battle frame (`World::tick_voice_seek_selector`, over
 `legaia_engine_battle_vm::battle_voice`) and its `0x0A` waits on the seek. The seek leaves from where

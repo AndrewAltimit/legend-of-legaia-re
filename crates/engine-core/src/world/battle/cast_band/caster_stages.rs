@@ -386,7 +386,7 @@ impl World {
                 );
                 if !spawns.is_empty() {
                     self.stage_module_arm_spawns(run.prot_entry, spawns, run.camera_shot, None);
-                    if cmc::capture_arm_fades_behind(run.prot_entry, arm)
+                    if cmc::capture_arm_fades_behind(run.prot_entry, arm, spell_id)
                         && let Some(scene) = self.casting.active_summon.as_mut()
                     {
                         scene.tail_followed = true;
@@ -434,6 +434,11 @@ impl World {
                 self.casting.module_debris_with_hit = false;
                 if !debris.is_empty() {
                     self.stage_module_arm_spawns(run.prot_entry, &debris, run.camera_shot, None);
+                    if cmc::capture_arm_fades_behind(run.prot_entry, arm, spell_id)
+                        && let Some(scene) = self.casting.active_summon.as_mut()
+                    {
+                        scene.tail_followed = true;
+                    }
                 }
                 self.casting.module_spawn_caster_y = None;
             } else if !self.casting.module_debris.is_empty() {

@@ -575,35 +575,59 @@ pub const fn readout_panel_element(seat: u8, party_count: u8) -> Option<u8> {
     }
 }
 
-/// The four number records `FUN_801D8DE8` registers for a member's readout.
+/// The four number records `FUN_801D8DE8` registers for a member's readout,
+/// inked from the gauge's tier pair `(hp_tier, mp_tier)`.
 ///
 /// A hidden readout (character id `4`) registers kind-`5` records in ink
-/// `7`. Otherwise HP and MP share one tier pick, the gauge's
-/// ([`legaia_engine_battle_vm::battle_gauge::gauge_colors`]): `2` for a
-/// member at `0` displayed HP, `3` for any bit of the status word `+0x16E`,
-/// else each figure's own half / quarter tier (`7` / `6` / `9`). The frame
-/// driver re-inks the records every frame afterwards (`FUN_80046A20`).
+/// `7`. Otherwise the HP records take `hp_tier` and the MP records
+/// `mp_tier`: the spawn inks them with the gauge's own pick
+/// ([`legaia_engine_battle_vm::battle_gauge::gauge_colors`], see
+/// [`status_readout_records`]), and the frame driver re-inks them every
+/// frame afterwards with the same pick (`FUN_80046A20`).
 ///
-/// PORT: FUN_801D8DE8 (`0x801D9488..0x801D9714` the panel tail, `0x801D9718..0x801D9974` the bar tail)
+/// The two inks differ in which records they reach, and that is what this
+/// function carries for the hosts, which call it per frame with the
+/// re-ink's tier pair (`BattleSlotHud::gauge_fill_indices`):
 ///
-/// NOT WIRED: the hosts draw what this returns without calling it. They take
-/// the layout from [`readout_layout`] and the ink per frame:
-///
-/// - A shown readout's spawn stores its four record pointers in the gauge
-///   cells `0x801C8FA0 + seat * 0x10` (`0x801D95BC..0x801D9660` the panel,
-///   `0x801D9854..0x801D98CC` the bar), and the frame driver re-inks those
-///   cells every frame with the same tier pick (`FUN_80046A20`,
-///   `0x80046A80..0x80046D28`, `gauge_colors`). The re-ink runs at the top
-///   of the frame and the spawn later in it, so the spawn frame shows the
-///   spawn ink - the same tier the hosts' gauge pass
-///   (`BattleSlotHud::gauge_fill_indices`) draws.
+/// - A shown readout's spawn stores its four record pointers in a row of the
+///   gauge cells `0x801C8FA0`: row `seat + 1` for a panel
+///   (`0x801D95BC..0x801D9660`), row `0` for the bar
+///   (`0x801D9854..0x801D98CC`, the seat it follows in `gp+0xA49`), and the
+///   frame driver re-inks those
+///   cells every frame (`0x80046A80..0x80046D28`). The re-ink runs at the
+///   top of the frame and the spawn later in it, so the spawn frame shows
+///   the spawn ink and every later frame the re-ink - both the gauge pick.
 /// - A hidden readout's spawn stores no cell pointers (the panel arm
 ///   `0x801D9664..0x801D9714` and the bar arm `0x801D98D0..0x801D9974` make
 ///   their four record calls and nothing else), so the re-ink never reaches
-///   it and its spawn ink `7` stands: the hosts draw its `?` cells in
-///   `READOUT_NORMAL`.
+///   it and its spawn ink `7` stands whatever the gauge reads.
 ///
-/// Only the retail kernel differential calls it.
+/// PORT: FUN_801D8DE8 (`0x801D9488..0x801D9714` the panel tail, `0x801D9718..0x801D9974` the bar tail)
+pub const fn readout_records_inked(
+    surface: ReadoutSurface,
+    hidden: bool,
+    (hp_tier, mp_tier): (u8, u8),
+) -> [ReadoutRecord; 4] {
+    let mut rows = readout_layout(surface, hidden);
+    if !hidden {
+        let mut i = 0;
+        while i < rows.len() {
+            rows[i].tier = match rows[i].field {
+                ReadoutField::Hp | ReadoutField::HpMax => hp_tier,
+                ReadoutField::Mp | ReadoutField::MpMax => mp_tier,
+            };
+            i += 1;
+        }
+    }
+    rows
+}
+
+/// The records `FUN_801D8DE8` registers on its spawn frame: the member's
+/// figures picked through the gauge law
+/// ([`legaia_engine_battle_vm::battle_gauge::gauge_colors`]: `2` for `0`
+/// displayed HP, `3` for any bit of the status word `+0x16E`, else each
+/// figure's own half / quarter tier `7` / `6` / `9`), inked by
+/// [`readout_records_inked`].
 pub fn status_readout_records(
     surface: ReadoutSurface,
     hidden: bool,
@@ -611,18 +635,11 @@ pub fn status_readout_records(
     (mp, mp_max): (u16, u16),
     status: u16,
 ) -> [ReadoutRecord; 4] {
-    let mut rows = readout_layout(surface, hidden);
-    if !hidden {
-        let (hp_tier, mp_tier) =
-            legaia_engine_battle_vm::battle_gauge::gauge_colors(hp, hp_max, mp, mp_max, status);
-        for r in &mut rows {
-            r.tier = match r.field {
-                ReadoutField::Hp | ReadoutField::HpMax => hp_tier,
-                ReadoutField::Mp | ReadoutField::MpMax => mp_tier,
-            };
-        }
-    }
-    rows
+    readout_records_inked(
+        surface,
+        hidden,
+        legaia_engine_battle_vm::battle_gauge::gauge_colors(hp, hp_max, mp, mp_max, status),
+    )
 }
 
 /// The window origin the active-actor bar's records are placed from: their

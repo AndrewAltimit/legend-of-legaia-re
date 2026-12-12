@@ -319,6 +319,17 @@ impl World {
     /// the Numb bit cleared (`andi 0xFBFF`), the reaction clip staged - the
     /// knockdown `+0x1F1` when `+0x1F2` is set or the victim is down, else
     /// the flinch `+0x1EF`, or `+0x1F0` when that is zero.
+    ///
+    /// Staged, not committed: the arm stores the entry in `+0x1DA` and the
+    /// commit bit `+0x1DC = 1` (`0x801F83E8..0x801F83F0`), and the victim's
+    /// own anim tick commits it (`0x8004BDE0`). The arm's case-8 framing
+    /// (`jal 0x801D5854` at `0x801F8438`) runs between the two, so it reads
+    /// the clip the victim still plays: a `--watch` on the
+    /// `jou_nightmare_forced_fatal_decision` victim holds `+0x1D9 = 0` until
+    /// the tick behind the arm, and case 8's live-target arm takes its
+    /// idle height (`height[char] - 0x140`, TR y `640`). Committed at once,
+    /// the arm read the flinch and sized TR y off the display height
+    /// (`-4 * +0x3E`, `745`).
     fn fatal_victim_reacts(&mut self, victim: u8) {
         use legaia_engine_battle_vm::status_effects::StatusKind;
         self.battle.status_effects.cure(victim, StatusKind::Numb);
@@ -340,7 +351,7 @@ impl World {
         } else {
             map[1]
         };
-        self.commit_battle_reaction_entry(usize::from(victim), entry);
+        self.stage_battle_reaction_entry(usize::from(victim), entry, 1);
     }
 
     /// One outcome on the victim (arm 10's jump table `0x801F6A18`).

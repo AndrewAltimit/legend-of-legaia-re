@@ -335,6 +335,28 @@ def band_instant(state: Path) -> str | None:
     return f"{ram[ctx + 0x07]},{ram[ctx + 0x279]},{word}" if word >= 0 else None
 
 
+def arm_word_gate(drive: str) -> bool:
+    """Whether a capture's drive gates on a directed module's arm word.
+
+    A `0x70` capture whose body gates on a module countdown
+    (`SpanGate::CaptureFade` with an arm word, the drive's kind `5` value
+    `height/accum/phase/countdown`) is met on the replay's pass that lands the
+    state's word: the pass the state stands behind, as the band word names a
+    summon state's. `cort_guilty_cross_mid_cast` stands two vsyncs into that
+    pass's frame; opened on the pass, the recording ran two vsyncs ahead of
+    the state (arm 2 at `57` against the recording's `55`), which the cast
+    offset fit took up (`-1391` samples, now `+83`).
+    """
+    f = drive.split(",")
+    if len(f) < 9 or f[0] != "action" or f[7] != "5":
+        return False
+    parts = [p for p in f[8].split("/") if not p.startswith("y")]
+    return len(parts) == 4 and parts[3] != str(PHASE_ONLY)
+
+
+PHASE_ONLY = 2**31 - 1  # battle_drive::PHASE_ONLY: a capture placed by its arm alone
+
+
 def close_up_lag(ram: bytes, gate: str) -> int | None:
     """Vsyncs from the still's gate to a state inside a summon's close-up.
 
@@ -811,8 +833,11 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
             env["LEGAIA_DIAG_AUDIO_WAV_ARM"] = at
         elif lag is not None:
             env["LEGAIA_DIAG_AUDIO_WAV_LAG"] = str(lag)
-    if st and (at or lag is not None):
-        # Either clock names the state's pass, and the state stands this far
+    # A `0x70` capture gated on its module's arm word is met on the pass that
+    # lands the state's word, so that gate names the state's pass too.
+    arm_word = arm_word_gate(env.get("LEGAIA_BATTLE_DRIVE", ""))
+    if st and (at or lag is not None or arm_word):
+        # Each clock names the state's pass, and the state stands this far
         # behind it, on this history of frame times.
         env["LEGAIA_DIAG_AUDIO_WAV_PHASE"] = str(frame_phase(ram))
         env["LEGAIA_DIAG_GATE_COST_RING"] = cost_ring(ram)

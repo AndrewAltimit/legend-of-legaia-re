@@ -2182,6 +2182,21 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   retail draws far Vahn with the near-camera ghost's mode bits, which the
   engine's frame does not raise, and undimmed he stands out brighter than the
   dimmed body did. This is a harness seat.
+- **A bystander dim still easing.** A clip commit whose header byte `+0x87` is
+  set raises the dim arm (`+0x21C = 1`) on every live body but the actor and
+  its target (`FUN_8004E13C`), and `FUN_80050120`'s arm 1 eases the lanes
+  toward `0x20` a channel at scale `4` under weight `0x1000`: `32` lane units a
+  vsync. How long ago that commit ran is the replay's own timing, so a seat in
+  the arm takes its lanes walked back the display lag toward the neutral
+  `0x200` (`LEGAIA_SEAT_DIM_LANES=slot:blend:lanes`, `World::seat_battle_dim`,
+  `ram_read::displayed_dim_lanes`). A walk that reaches neutral puts the
+  commit inside the lag, where the frame may predate the dim, and seats
+  nothing. `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party
+  seats and its displayed table ghosts Vahn and Gala in a flat `0x4F`: seated
+  seven vsyncs back (`0x1A0`) it reads `exact` `.8850` to `.9917`,
+  `battle_cave01_theeder_thunderbolt_mid_cast` `.9649` to `.9999`,
+  `battle_dolk_drake_ghost_windhash_mid_cast` `.9909` to `.9993`, and no other
+  battle still moves. `LEGAIA_DIAG_S4_NO_DIM_LANES` turns it off.
 
 ### HUD glides the capture had landed
 
@@ -3173,9 +3188,17 @@ node word holds a ghost's older ring cursor (`0x8004950C`, restored at
 commit, the set-up's random idle phase (`rand() % frames << 4` at
 `0x80051574`) and the loop window store none - so a walked-back cursor below
 zero is the arithmetic crossing a commit, never a state of the clip player.
-`battle_jou_gala_finisher_results_retail`'s Gala holds node `0` (the ring's
-slot 3) over ring `36, 24, 12`: walked back `-24`, wrapped onto the idle's
-tail, the still read `image` `.977`; on the ring's `12`, `.988`. The image
+A node cursor off the ring's newest stamp marks a state saved inside the pass
+that body's tick or draw is running in: the tick stamps after its commit (`jal
+0x8004AD80` at `0x80047A3C` and `0x80047B54`, the stamp at
+`0x80047EF8..0x80047F0C`), and the draw tick swaps a ghost's ring cursor into
+the node word (above). There the frame on screen shows the cursor a slot nearer.
+`battle_jou_gala_finisher_results_retail`'s Gala holds node `0` over ring `36,
+24, 12` while Vahn and Noa hold node and ring alike: walked back Gala reads
+`-24`, on the ring's displayed slot `12` (`exact` `.8828`), on the slot nearer
+`24` (`.9992`), and Vahn and Noa a slot nearer read `.983`. No other battle
+still holds such a node. Grade `capture`: which of the two left the node word
+is not pinned (`LEGAIA_DIAG_S4_NO_RING_STALE` turns the rule off). The image
 child lands each slot on that cursor on the capture frame
 (`LEGAIA_SEAT_BATTLE_CLIPS`, `World::seat_battle_clip_cursor`) when it plays
 the same clip and the clip loops. Left on the replay's clock: a one-shot,
@@ -3648,6 +3671,15 @@ one pass nearer the gate (`exact` `.4869`, `.9838` with the gate moved a pass on
 recording's own steps the gate is retail's and the still reads `.9838`; on the engine's
 priced band it reads the same, and `zeto_call_wave_mid_cast` `.4953` to `.9916`, while
 `zeto_big_wave_mid_cast`, whose frame is the camera alone, holds `1.0`.
+
+The seed speaks for the capture arm alone. The child names that arm
+(`LEGAIA_DIAG_FRAME_STEP_SEED_ARM`, `BattleState::frame_step_seed_until`), and once the
+module leaves it the band's arm tables and the ring price the passes again, while the
+state's exit still hands the frame back to the ordinary step. Held over the whole band, a
+cast channel that runs on from the gate ran every later arm on the capture arm's step:
+`cort_mystic_circle_mid_cast`'s seed is arm 1's `4`, its recording runs arm 3 on step `3`,
+and pinned to `4` the replay opened arm 4 two vsyncs early, so every ray cue keyed early
+(`cast_core` `.9674`, `.9770` released).
 
 ### Battle channels
 
@@ -5843,6 +5875,38 @@ to `.921`, `balden_orb_v2_pre_jewel_beam` `.894` to `1.000`,
 `LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT` turns it off. Open words the arms do
 not admit there keep the walk back's value.
 
+A word the live task landed on its own pass (armed off its endpoint, and the
+RAM on the endpoint)
+inside the lag is open in another way: it walked `step * |increment|` a pass
+until its last, which the endpoint cut short, and the RAM keeps only the
+endpoint, so the chain admits one value a unit apart for each place the
+landing pass could have set out from. Where the endpoint rule leaves such
+words open, each stands on the middle of its admitted run (all of them or
+none, each run odd; `walker_tasks::stand_open_words_mid_range`).
+`battle_deroa_jette_shadow_break_mid_cast`'s focus x, walked `+1` a vsync at
+step 3 toward `-665` and admitted on `-671..=-669`, stands on `-670`: the
+still reads `exact` `.7261` to `1.0000`. A run of the same fight resumed from
+`battle_deroa_jette_strike` ([capture coverage](capture-coverage.md#filling-the-worklist))
+reaches Shadow Break on the same `rand()` seed word with its yaw one unit off,
+and its own still behaves the same way: `.7619` on the chain, `1.0000` with its
+displayed-pass state as `displayed_source`, which holds `-670` in RAM. The
+yaw-15 fit the still once read (`.8541`) leaned the camera to stand in for
+the focus. `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z
+(`53..=55`) stands on `54` (`.8065` to `.9995`). Over the battle stills it
+moves nineteen, all up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
+`.816` to `.990`, `battle_map02_high_gomboo_steal_mid_cast` `.829` to `.977`,
+`cort_evil_seru_magic_mid_cast` `.799` to `.940`, `battle_deene_lapis_strike`
+`.916` to `.999`). A word an older task landed keeps its value, whether the
+live task then held it (increment `0`) or walked it on: the middle there loses
+as often as it wins (`battle_stone_zenoir_v2_strike`'s TR z reads `.9904` on
+the endpoint and `.9721` on the middle,
+`battle_balden_devil_pump_multi_cutter_mid_cast` the other way;
+`battle_doman_killer_wolf_terror_scream_mid_cast`'s TR z, landed on `4838` by
+the task before the live one, reads `.9930` on the walk back's `4838`, `.9902`
+on the middle `4836` and `.9991` on `4837`). The middle is a best guess and
+not a law: the two `displayed_source` states hold the far end of their
+ranges. Grade `capture`. `LEGAIA_DIAG_S4_NO_MID_RANGE` turns it off.
+
 The chain lands on every value a sweep or a film pinned:
 `battle_kor_shade_strike` yaw `2548` (the walk back read `2539`, a sweep
 `2547..2549`), `battle_vozz_mushrin_strike` `700`, `battle_dohaty_dohati_strike`
@@ -7290,9 +7354,15 @@ a compose the port gets wrong:
   the fog pool holds 27 particles whose ages are all under half of the
   `0x400` brightness ramp. The particles' colour is
   `grey * tint * brightness >> 15`, so retail's sheets are nearly black; the
-  port, past its settle, draws them at full strength over the cave's holes.
+  port, past its settle, drew them at full strength over the cave's holes.
   The same frame shows the scene geometry at full brightness while the word
   reads `27`, so the word is not a multiply on the whole field frame there.
+  The image child seats the tint the frame on screen lit its sheets with
+  (`retail_fog_tint`, `LEGAIA_SEAT_FOG_TINT`): each byte ramps through its
+  own slot of the ramp pool `0x801C66A0`, so a byte still ramping is taken
+  back the two frame steps between the newest frame and the screen
+  (`retona` `27 -> 38`, `.9386` to `.9906`; `concnow_field_door_hop`, ramping
+  `0x80 -> 90`, `105 -> 106`).
 - `keikoku_chest_open` shows the party HP readout over a chest whose record
   is already running: the chest actor (`P1`, `+0x50 = 19`) is engaged
   (`+0x10 & 0x100`), stepping (`+0x9C = 0`) and parked on its lid's end-latch

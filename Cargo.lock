@@ -2438,6 +2438,7 @@ dependencies = [
  "bytemuck",
  "dlss_wgpu",
  "glam",
+ "legaia-app-theme",
  "legaia-engine-battle-vm",
  "legaia-engine-camera",
  "legaia-engine-scene",

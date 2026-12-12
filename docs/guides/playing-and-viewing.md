@@ -198,9 +198,12 @@ start shows it ready, with *Play* focused, so `Enter` starts the game.
 The launcher and the game window each reopen where they last closed
 (`window-placement.toml` beside `launcher.toml`), as Explorer does, unless
 that spot is no longer on a connected monitor; then the desktop places them.
-A fullscreen game keeps the spot it had before it went fullscreen and
-reopens fullscreen on that spot's monitor, and a desktop that does not report window positions (Wayland) leaves placement to
-the desktop.
+A fullscreen game reopens fullscreen on the monitor it was last shown on:
+it keeps the spot it had before it went fullscreen while that spot is on
+the same monitor, and takes a spot on its monitor when it went fullscreen
+somewhere else (dragged across first, or moved with the desktop's own
+shortcut). A desktop that does not report window positions (Wayland) leaves
+placement to the desktop.
 
 The game window also comes back at the size it was dragged to (`game_size` in
 the same file), or maximized when it closed that way; a size that no longer
@@ -305,7 +308,7 @@ applies.
 | Graphics | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |
 | Graphics | Texture filter: Nearest, Bilinear, xBR (`--texture-filter`) | `legaia-options.toml` | - | Nearest |
 | Graphics | Temporal AA: off, TAA or DLSS (`--temporal-aa`) | `legaia-options.toml` | `Insert` | off |
-| Graphics | Upscale quality: Native (DLAA), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
+| Graphics | Upscale quality: Native (read Native (DLAA) on a DLSS build), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
 | Graphics | Anti-aliasing (off, FXAA, SMAA; `--spatial-aa`) | `legaia-options.toml` | - | off |
 | Graphics | Sharpening (0-100%; `--sharpen`) | `legaia-options.toml` | - | off |
 | Graphics | Colour grade (off, vivid, warm, cool, CRT gamma; `--color-grade`) | `legaia-options.toml` | - | off |
@@ -314,7 +317,7 @@ applies.
 | Lighting | Time of day (auto, day, dusk, night) | `legaia-options.toml` | `F8` | auto |
 | Lighting | Lamp shadows | `legaia-options.toml` | `Y` | on |
 | Lighting | Bloom | `legaia-options.toml` | `F10` | off |
-| Lighting | Ambient occlusion | `legaia-options.toml` | `Home` | on |
+| Lighting | Ambient occlusion | `legaia-options.toml` | `Home` | on (off on Android) |
 | Lighting | Ground fog | `legaia-options.toml` | `F9` | off |
 | Camera and motion | Camera distance (retail, far, farther) | `legaia-options.toml` | `T` | far |
 | Camera and motion | See-through walls | `legaia-options.toml` | `F4` | on |
@@ -438,7 +441,7 @@ to `legaia-input.toml`, the same file the in-game *Key Config* screen and
 keypad key can carry a button, and either `Shift`; the keys the game window
 keeps for its own shortcuts are refused, with a line naming them: `I`, `R`,
 `T`, `Y`, the function keys, `Tab`, `Backspace`, `Ctrl`, `Alt`, the
-`Home` / `End` / `Insert` / `Page Up` / `Page Down` block, `/`, `\` and `` ` ``.
+`Home` / `End` / `Insert` / `Delete` / `Page Up` / `Page Down` block, `/`, `\` and `` ` ``.
 *All keys and buttons back to default* at the bottom of the table restores the
 first-start layout of both.
 
@@ -990,7 +993,7 @@ can be exercised without the script that normally fires them.
 No window key sits on a key the pad table can bind, and that is not
 cosmetic: a window key arm runs **before** the pad lookup, so one parked on a
 bindable key deletes that button from the keyboard entirely. The window's
-keys are the function keys, the `Home` / `End` / `Insert` / `Page Up` /
+keys are the function keys, the `Home` / `End` / `Insert` / `Delete` / `Page Up` /
 `Page Down` block, `Tab`, `Backspace`, `/`, `\`, `` ` `` and four letters for
 the toggles above (`I`, `R`, `T`, `Y`); the development triggers and the
 minigame entries below are `Ctrl` chords, so their letters stay free. Every
@@ -1348,7 +1351,9 @@ Rebind keys with `config`:
 ```
 
 `KEY=BUTTON` uses friendly key names (`Z`, `Up`, `Enter`, `RShift`) and PSX
-pad button names (`Cross`, `Circle`, `Start`, `L1`).
+pad button names (`Cross`, `Circle`, `Start`, `L1`). A key name is read in any
+case, or as its browser code (`KeyZ`, `NumpadEnter`); a key the game cannot
+bind (`Tab`, `T`) is refused with the list of names that work.
 
 ## 7. Record and replay a session
 

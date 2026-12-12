@@ -216,17 +216,27 @@ impl BakaFight {
         self.f[slot].clock.cursor = m.cursor;
     }
 
-    /// The round SM's prologue: both rumble levels fall by `frame step << 4`,
-    /// floored at `0`, on every call while the match phase is live - ahead of
-    /// the duel-state gate, so a decided round's hold runs them out too.
-    ///
-    /// PORT: FUN_801d3468 (`0x801D34B0..0x801D352C`)
-    pub(super) fn decay_rumble(&mut self, frame_step: i32) {
-        for r in &mut self.rumble {
-            if *r > 0 {
-                *r -= frame_step << 4;
+    /// The round SM's head for this frame ([`round_sm_head`]) on the port's
+    /// rumble levels and the cabinet's match phase and state: `true` when
+    /// the body runs. A teardown retires the SM for the rest of the match
+    /// (the pool drops an actor whose `+0x10` carries `8`), so nothing after
+    /// it decays the levels, until the next match spawns a new one.
+    pub(super) fn round_sm_prologue(&mut self, frame_step: i32) -> bool {
+        if self.round_sm_retired {
+            return false;
+        }
+        match round_sm_head(
+            self.cabinet.match_phase(),
+            self.cabinet.state(),
+            &mut self.rumble,
+            frame_step,
+        ) {
+            RoundSmHead::Retire => {
+                self.round_sm_retired = true;
+                false
             }
-            *r = (*r).max(0);
+            RoundSmHead::Idle => false,
+            RoundSmHead::Body => true,
         }
     }
 
@@ -237,10 +247,10 @@ impl BakaFight {
     ///
     /// PORT: FUN_801d3468
     pub(super) fn round_sm(&mut self, frame_step: i32) {
-        self.decay_rumble(frame_step);
-        if self.cabinet.state() != crate::baka_cabinet::ST_DUEL {
+        if !self.round_sm_prologue(frame_step) {
             return;
         }
+        self.facing = facing_flags([self.fighter_x(0), self.fighter_x(1)]);
         match self.resolve(frame_step) {
             ExchangeOutcome::FighterWins(w) if self.f[w].clock.state == StrikeState::Landed => {
                 let l = w ^ 1;
@@ -262,9 +272,14 @@ impl BakaFight {
                     critical,
                     special_round_win,
                 });
+                // A KO with no finisher to throw ends the round here - but a
+                // winner already at 0 HP is a double KO's hold, where the
+                // round SM goes on booking exchanges and credits none (the
+                // round stays the draw it was).
+                let standing = self.f[w].hp > 0 || self.strike.is_none();
                 if special_round_win {
                     self.end_round(w, true);
-                } else if self.f[l].hp == 0 && !self.has_finisher(w) {
+                } else if self.f[l].hp == 0 && standing && !self.has_finisher(w) {
                     self.end_round(w, false);
                 }
             }
@@ -689,4 +704,84 @@ impl BakaFight {
     pub fn hits_taken(&self, slot: usize) -> u32 {
         self.f[slot].hits_taken
     }
+}
+
+/// What the round SM's head leaves the frame to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoundSmHead {
+    /// Match phase `0`, teardown: the SM raises its own retire bit (actor
+    /// `+0x10 |= 8`, `0x801D3490..0x801D34A0`) and returns.
+    Retire,
+    /// Match phase `1`, or a cabinet state other than the duel's `0x64`:
+    /// nothing more this frame.
+    Idle,
+    /// The duel: the resolution body runs.
+    Body,
+}
+
+/// The head of the round SM: the match-phase gate on `DAT_801DBF78`
+/// (`0x801D3468..0x801D34AC`), then, for any phase but `0` and `1`, the
+/// prologue that runs both rumble levels down by `frame step << 4`, floored
+/// at `0` (`0x801D34B0..0x801D352C`), and only then the duel-state gate on
+/// `DAT_801DBF44 == 0x64` (`0x801D352C..0x801D3534`). The prologue sits
+/// ahead of the duel gate, so a decided round's hold and the pause menu
+/// (`0xBF`, which leaves the phase at `2`) run the levels out too.
+///
+/// PORT: FUN_801d3468 (`0x801D3468..0x801D3534`, the phase gate and the prologue)
+pub fn round_sm_head(
+    match_phase: i32,
+    cabinet_state: u32,
+    rumble: &mut [i32; 2],
+    frame_step: i32,
+) -> RoundSmHead {
+    match match_phase {
+        0 => return RoundSmHead::Retire,
+        1 => return RoundSmHead::Idle,
+        _ => {}
+    }
+    for r in rumble.iter_mut() {
+        if *r > 0 {
+            *r -= frame_step << 4;
+        }
+        *r = (*r).max(0);
+    }
+    if cabinet_state == crate::baka_cabinet::ST_DUEL {
+        RoundSmHead::Body
+    } else {
+        RoundSmHead::Idle
+    }
+}
+
+/// The facing words the round setup leaves (`0x801CFFF8` / `0x801CFFFC`):
+/// the player's clear, the opponent's set.
+pub const ROUND_SETUP_FACING: [bool; 2] = [false, true];
+
+/// The round SM's facing order (`0x801D353C..0x801D357C`), the first thing
+/// its body does each duel frame: the seat standing at the smaller world X
+/// (actor `+0x14`, compared as signed halfwords with `slt`) faces right and
+/// clears its facing word, the other sets its own. On equal X the player's
+/// word is set and the opponent's clear. The duel's stand-offs and its
+/// paired pushes keep the player on the left, so play only ever takes the
+/// first answer; the rule is what the combat tick's yaw
+/// (`0x801D4070..0x801D4084`) and the impact spawn's X sign read.
+///
+/// PORT: FUN_801d3468 (`0x801D353C..0x801D357C`, the facing order)
+pub fn facing_flags(x: [i16; 2]) -> [bool; 2] {
+    if x[0] < x[1] {
+        [false, true]
+    } else {
+        [true, false]
+    }
+}
+
+/// Whether the round SM steps the round timer `DAT_801DBF88` by the frame
+/// step this duel frame (`0x801D3614..0x801D3668`): either seat's finisher /
+/// knockdown latch `+0x2C` up, or both HPs at exactly zero. The test runs
+/// ahead of the frame's resolution, on the latches and HP the last frame
+/// left, and the body floors a negative HP to zero at its end
+/// (`0x801D3824..0x801D3838`), so "exactly zero" is "down".
+///
+/// PORT: FUN_801d3468 (`0x801D3614..0x801D3668`, the round clock)
+pub fn round_clock_steps(latched: [bool; 2], hp: [i32; 2]) -> bool {
+    latched[0] || latched[1] || (hp[0] == 0 && hp[1] == 0)
 }

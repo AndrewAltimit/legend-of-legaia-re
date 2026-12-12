@@ -260,6 +260,15 @@ pub struct FieldNpcState {
     /// (`FUN_801D81E0`) - see `World::relink_placement_for_seat`.
     /// A retired slot keeps its place but skips its tick until `4C D2` moves it.
     pub ambient_order: Vec<u8>,
+    /// The placements a seat op or a `4C D2` re-seat linked back to the
+    /// actor list's tail since the scene's spawn, oldest first, whether or
+    /// not they carry an ambient stream. A placement not named here still
+    /// sits where the spawn loop put it, in partition (slot) order ahead of
+    /// every relinked one. The walk kernel runs on each actor's own node
+    /// (`FUN_8003BC08` under `FUN_8002519C`), so this is the order the legs
+    /// a record armed on different placements step in
+    /// ([`crate::world::World::actor_list_key`]).
+    pub tail_relinks: Vec<u8>,
     /// A separate `rand()` stream for the ambient channels' draws while it
     /// is `Some`, taking them off `World::rng_state`. Only the retail
     /// comparison's warm-up sets it: that loop re-asserts the capture's seed
@@ -343,16 +352,25 @@ pub struct FieldNpcState {
     /// what then plays is not one move. Cleared with the cue queue.
     pub clip_current: std::collections::HashMap<u8, u8>,
     /// Each animated NPC actor's live clip cursor (`actor+0x68`) under its
-    /// own `+0x62` control word, keyed by placement slot. The hosts own the
-    /// decoded clip frames ([`legaia_engine_field::field_anim::FieldClipPlayer`]) but not
-    /// the playhead: [`crate::world::World::tick_npc_clips`] advances these
-    /// through the retail anim tick once per field frame, reading and writing
+    /// own `+0x62` control word, keyed by placement slot. The decoded clip
+    /// frames are [`Self::clip_players`]; the playhead is this:
+    /// [`crate::world::World::tick_npc_clips`] advances these through the
+    /// retail anim tick once per field frame, reading and writing
     /// the slot's channel `ctx.local_flags`, so an actor whose script holds
     /// or one-shots its clip - a treasure chest's `4C 35` closed hold, its
     /// touch's play-once-and-clamp lid, the `4C 36` already-opened snap -
     /// poses that way instead of looping. Bound by
     /// [`crate::world::World::bind_npc_clip_cursor`].
     pub clip_cursors: std::collections::BTreeMap<u8, legaia_engine_scene::field_env::PropAnim>,
+    /// Each animated NPC's decoded clip, keyed by placement slot: the pose
+    /// source both hosts draw from and the frame-cost model poses by. Bound
+    /// at scene entry ([`crate::world::World::set_npc_clip_players`]), swapped
+    /// by each ANIMATE re-target and stepped once a sim tick
+    /// ([`crate::world::World::run_field_npc_clips`]); a slot with a
+    /// [`Self::clip_cursors`] entry poses off that cursor, any other
+    /// free-runs.
+    pub clip_players:
+        std::collections::BTreeMap<u8, legaia_engine_field::field_anim::FieldClipPlayer>,
     /// Clip-phase `rand()` draws not yet seated, keyed by placement slot:
     /// `(draw, clip)`, the clip the draw was taken for. Retail seats
     /// `+0x68 = (rand() % frames) << 4` on the clip bound at the draw (op
@@ -444,6 +462,7 @@ impl FieldNpcState {
             models: std::collections::BTreeMap::new(),
             ambient: std::collections::BTreeMap::new(),
             ambient_order: Vec::new(),
+            tail_relinks: Vec::new(),
             ambient_rng_detour: None,
             ambient_engaged: false,
             ambient_engage_owner: None,
@@ -459,6 +478,7 @@ impl FieldNpcState {
             object_morph_dirty: std::collections::BTreeSet::new(),
             clip_current: std::collections::HashMap::new(),
             clip_cursors: std::collections::BTreeMap::new(),
+            clip_players: std::collections::BTreeMap::new(),
             phase_draws: std::collections::HashMap::new(),
             clip_rate_live: std::collections::BTreeSet::new(),
             clip_bones: std::collections::HashMap::new(),

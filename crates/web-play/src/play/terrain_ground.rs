@@ -198,6 +198,29 @@ impl LegaiaRuntime {
         })
     }
 
+    /// Whether this field frame's meshes link per primitive under the page's
+    /// PSX look (`field_view_window::field_prim_link_order_under`, the native
+    /// window's `Renderer::set_field_prim_order` gate): not under a swung,
+    /// tilted or wheeled camera or the page's `F3` vantage (`debug_camera`),
+    /// where the ground takes the dropped floor and the meshes depth-test
+    /// per pixel. The page takes the clean frame's near shift then.
+    pub fn play_field_prim_order_at(&self, debug_camera: bool) -> bool {
+        self.page_debug_camera.set(debug_camera);
+        self.scene_host.host().is_some_and(|h| {
+            let draw_mode = self
+                .scene_host
+                .session()
+                .map_or(h.world.mode, |s| s.frame_draw_mode());
+            legaia_engine_world_views::field_view_window::field_prim_link_order_under(
+                &h.world,
+                draw_mode,
+                self.scene_host.camera(),
+                debug_camera,
+                self.page_toggles.psx_render,
+            )
+        })
+    }
+
     /// Whether this frame draws each ordering-table entry in link order
     /// (`camera_frame::prim_link_entries`, the native window's
     /// `Renderer::set_link_entries` gate); PSX mode only.
@@ -216,6 +239,28 @@ impl LegaiaRuntime {
                 f.terrain
                     .iter()
                     .map(|d| u8::from(d.far_corner_order))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Per-terrain-draw depth-cue word, parallel to
+    /// [`Self::field_terrain_slots`]: `1` the raised low bit of the cue
+    /// weight (the cell's colour word carries a flag,
+    /// [`legaia_engine_scene::field_view_window::CellKey::colour_word_flagged`]),
+    /// `2` the flag itself; the word of [`Self::field_placement_cue_words`].
+    /// The overworld's draws are its placements, so its terrain never raises.
+    pub fn field_terrain_cue_words(&self) -> Vec<u8> {
+        self.field
+            .as_ref()
+            .map(|f| {
+                f.terrain
+                    .iter()
+                    .map(|d| {
+                        let flagged = legaia_engine_scene::field_view_window::CellKey::of_draw(d)
+                            .colour_word_flagged();
+                        u8::from(flagged && !f.is_world_map) + 2 * u8::from(flagged)
+                    })
                     .collect()
             })
             .unwrap_or_default()

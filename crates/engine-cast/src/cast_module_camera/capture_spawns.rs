@@ -935,9 +935,15 @@ pub fn capture_arm_resets_pass_counter(prot_entry: u32, spell: u8, phase: u8) ->
 /// (eleven records to `0x801F728C`, then `jal 0x80024E80` at `0x801F72D8` and
 /// `0x801F7320`). Its last record calls the stager for a ring pair from its
 /// first step, and a recording holds that pair one step along on the pass it
-/// is seated.
-pub fn capture_arm_fades_behind(prot_entry: u32, phase: u8) -> bool {
-    (prot_entry, phase) == (961, 3)
+/// is seated. PROT 0941's arm 2 (Stone Circle) is the same shape: its six
+/// records to `0x801F8154` (`jal 0x80050ED4` at `0x801F6ECC..0x801F6F44`),
+/// then two fades (`jal 0x80024E80` at `0x801F70E4` and `0x801F7120`) on the
+/// same pass, so the emitter `0x801F8154`'s first stager calls (a ring and a
+/// ray burst) are reached on that walk and a `--retail-parts` recording
+/// first shows them one level step along. The cell's Steal body (`0x51`)
+/// runs other arms under the same numbers.
+pub fn capture_arm_fades_behind(prot_entry: u32, phase: u8, action: u8) -> bool {
+    matches!((prot_entry, phase, action), (961, 3, _) | (941, 2, 0xB9))
 }
 
 /// The action PROT 0940's counted body runs: Cort's Mystic Shield.

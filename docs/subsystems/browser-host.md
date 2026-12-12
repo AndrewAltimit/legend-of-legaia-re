@@ -101,11 +101,12 @@ pinned by the disc-gated parity test `crates/web-play/tests/play_parity.rs`:
   into the town (story-placed NPCs appear from frame one), and any slot whose
   **live** position is the off-map hide box (`field_offmap_hide_xz`) is
   skipped at draw time (story-parked actors never render);
-- NPC clip playback runs in **sim-tick time**: `LegaiaRuntime` hosts one
-  `FieldClipPlayer` per placed slot (the native `npc_clip_players` twin),
-  advances it once per `tick_frame` (60 Hz ticks, 2 per clip frame - the
-  retail cadence), re-targets it on channel op-`0x4B` ANIMATE cues, and
-  serves the current frame (`play_npc_clip_states` / `play_npc_live_bones`)
+- NPC clip playback runs in **sim-tick time**: the world holds one
+  `FieldClipPlayer` per placed slot (`World::npc_clip_players`, the set the
+  native window draws from too), and `FieldActors::drive` steps it once per
+  `tick_frame` (60 Hz ticks, 2 per clip frame - the retail cadence) through
+  `World::run_field_npc_clips`, which re-targets it on channel op-`0x4B`
+  ANIMATE cues; the page serves the current frame (`play_npc_clip_states` / `play_npc_live_bones`)
   without moving the playhead - so clip cadence is refresh-rate-independent
   and scripted actors perform their cued beats. Each actor's clip state carries
   the native pose-cache key's fields (`field_anim::NpcPoseKey`: pose, clip,
@@ -489,6 +490,7 @@ pins that in both modes.
 |---|---|---|
 | A draw in `renderAssembled`'s opaque, SSAO and blend passes (`boxOffScreen`, `boxOffScreenGte`) | The body's box lies past one side of the clip volume, under PSX mode by a margin and clear of the GTE's limits | Skipping leaves the others' order alone: the mesh keeps its seat in the grouping map even with no placement on screen, since depth ties and blend runs read that order. The depth planes are not tested, because depth writes move them. A curved overworld frame tests Y past the most and the least the curvature lowers the box (its rows at the box's nearest and farthest depth), and X alone for a box reaching behind the eye. |
 | A draw per placement in `renderAssembled`'s opaque and SSAO passes (`_instanceRun`) | Placements of one mesh that follow each other in its list and stage the same uniforms but their model and depth-cue word: one instanced draw takes them all | The instances draw in list order inside the one draw, so depth ties go as before. Each instance's affine model and cue word reach the vertex stage as `u_model` and `u_cue` did. The run shares one cue far colour, which an uncued instance (IR0 0) never reads. A lifted draw, a haze decoration or an effect clip draws alone. |
+| A draw per field-FX part under the GTE camera (`_fieldFxPartRuns`, `u_gte_draw` 3) | Consecutive parts of one vertex count, link rule and colour-stream shape whose blends commute: one mesh, one call | The run keeps the parts' order, so opaque depth ties and each prim's link ordinal are what the lone draws had. Each part's whole-register matrix and model ride a row of `u_gte_inst`, picked by `gl_VertexID`. The CPU readers take the run's corners through each part's model. Off under the dynamic light, whose normals and shadows take one model a placement. |
 | Re-sending the scene VRAM (`field_vram_take_rows`, `uploadVramRows`) | Outside the rows a write touched since the field's last re-upload | Every write to a `Vram` widens its touched span. The whole image goes when the shown page swaps (the battle intro's captured page in or out) or when another upload went through the texture since. |
 | Re-sending the battle VRAM (`play_battle_vram_take_rows`) | Outside the rows written by the ticks whose re-stamps moved a texel | A tick that re-issues the same face set writes rows and moves nothing, so it adds none. A battle scene's upload sends the whole image. |
 | The battle ground's colour stream (`play_battle_ground_colour`) | Always: the page fills the stream it holds with the one colour | Every vertex of the grid carries the battle ambient. |
@@ -500,6 +502,7 @@ pins that in both modes.
 | The overlay canvas's clear, parse and blits (`_overlayPainted`) | The pause menu's answer, or the shop and dialog answers, are the strings last painted | The canvas keeps its pixels. Every other painter on it (the other layers, the developer menu, a stopped view's boot screens) drops the key. |
 | The kernel over a whole atlas for a new ink (`AtlasBlitter._tintThroughPalette`) | Always: the kernel sees the atlas's distinct texels, and the answer goes to the texels with coverage | `tint_texel` reads one texel and the colour, and a transparent texel stays transparent under every tint. The index is built with the blitter, during scene entry. The menu chrome takes dozens of tints over a few rects (its window bands), so a tinted copy fills only the rects asked for, on a canvas of the same size at the same coordinates. |
 | Reading the overlay back for a text wash (`_applyTextWash`, `_washHeld`) | Past the quads this paint made, on every frame of a fade but its first, and on any frame whose over-text primitives the GL pass draws over the composited canvas (`_screenOver`), which is every frame the pass works | Outside the quads the canvas is empty, and the wash leaves alpha 0 alone. A fade is the same quads under another wash, so the unwashed pixels of its first frame stand for the rest; a readback waits on the GPU. A shop's black backdrop reads the whole canvas. A frame with no wash paints. |
+| A write-mask or viewport read off the context (`shadowGlWriteState`) | Always: the renderer answers `COLOR_WRITEMASK`, `DEPTH_WRITEMASK` and `VIEWPORT` from a copy its setters keep | Chromium answers those reads by a synchronous round trip to the GPU process, which waits out every queued command. The PSX target's frame flips read the masks on every blit, and that wait was most of a PSX frame's main thread. |
 | A HUD readout's DOM write (`setText` in `play.html`) | The string is the one shown | Assigning `textContent` replaces the text node even when equal, and that sends the page through style, layout and paint. |
 
 The pose and morph decisions wait for `renderer.settleHook`, a one-shot that

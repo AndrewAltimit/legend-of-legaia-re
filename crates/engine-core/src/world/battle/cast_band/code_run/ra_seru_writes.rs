@@ -644,24 +644,31 @@ impl World {
         self.meta_tail(phase, passed, creature);
     }
 
-    /// PROT 0932's per-pass tail once arm 4 has seated the creature
-    /// (`0x801F8384..0x801F8420`, behind the word `0x801F8F50`): on its idle
+    /// PROT 0932's per-pass tail once arm 4 has seated the creature - from
+    /// the pass that leaves arm 4 on (`0x801F8384..0x801F8420`, behind the
+    /// word `0x801F8F50` that pass stores): on its idle
     /// clip it rides `(cursor - 800) * 16` above its seat, on any other clip
     /// at `0`; below arm `0x16` a playing clip sheds two effect-`0xB` puffs
     /// every other pass, at `(word, -0x280, -0x1E3 - word / 2)` and `(-0x96,
-    /// -0x380, -0x240)`, the word `-0x96` until arm `0xF` makes it `-0xD6`.
+    /// -0x380, -0x240)`, the word `-0x96` but on arm `0xF`'s passes, `-0xD6`.
     ///
     /// The pass word `0x801F8F1C` is read for its low bit and bumped once a
     /// pass (`lw` / `andi` / `addiu` / `sw` at `0x801F83EC..0x801F8400`), so
-    /// the puffs follow the pass count at any frame step: the tick that opens
-    /// the pass reads and bumps it. Counted in vsyncs at a fixed step of `4`,
+    /// the puffs follow the pass count at any frame step: the tick that ends
+    /// the pass reads and bumps it - the leaving tick on a pass that leaves
+    /// its arm, which on a step-2 pass can be the second, so the leave from
+    /// arm `0x15` sheds nothing. Counted in vsyncs at a fixed step of `4`,
     /// a step-`3` or step-`2` pass shed them a frame or more off retail's.
     ///
     /// The tail runs behind the arm's phase store and reloads the phase
     /// (`lbu v0,0x0(s6)` at `0x801F83C8`), so the pass that leaves arm `0x15`
     /// sheds nothing.
     fn meta_tail(&mut self, phase: u8, passed: bool, creature: u8) {
-        if phase <= 4 {
+        // Arm 4 stores the word on the pass that leaves it
+        // (`0x801F6F5C..0x801F6F94`, once its countdown has run out) and
+        // that pass falls through to the tail.
+        self.casting.module_meta_lift = None;
+        if phase < 4 || (phase == 4 && !passed) {
             self.casting.module_meta_tail = 0;
             return;
         }
@@ -673,13 +680,21 @@ impl World {
             Some(p) if clip == 0 => ((i32::from(p.cursor_sixteenths()) - 800) * 16) as i16,
             _ => 0,
         };
-        if phase + u8::from(passed) >= 0x16 || clip == 0 || !self.module_tick_opens_pass() {
+        self.casting.module_meta_lift = Some(a.move_state.world_y);
+        // Once a pass, on the tick that ends it: a pass that leaves its arm
+        // ends on the leaving tick, whose phase the tail reloads, and the
+        // pass's ticks run back to back with no effect sweep between them.
+        let pass_ends = passed || self.module_tick_closes_pass();
+        if phase + u8::from(passed) >= 0x16 || clip == 0 || !pass_ends {
             return;
         }
         let pass = self.casting.module_meta_tail;
         self.casting.module_meta_tail = pass.wrapping_add(1);
         if pass & 1 == 0 {
-            let word: i16 = if phase >= 0xF { -0xD6 } else { -0x96 };
+            // The tick's head stores `-0x96` on every call (`0x801F6A38..
+            // 0x801F6A40`) and arm `0xF` alone `-0xD6`, at its own top
+            // (`0x801F78E4..0x801F78F4`), so only that arm's passes read it.
+            let word: i16 = if phase == 0xF { -0xD6 } else { -0x96 };
             self.try_spawn_effect(0xB, [word, -0x280, -0x1E3 - word / 2], 0);
             self.try_spawn_effect(0xB, [-0x96, -0x380, -0x240], 0);
         }

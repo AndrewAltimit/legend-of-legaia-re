@@ -6,7 +6,7 @@ use legaia_engine_world_views::minigame_caption::WorldMinigameCaption;
 #[path = "minigames/baka_fighter.rs"]
 mod baka_fighter;
 #[path = "minigames/dance.rs"]
-mod dance;
+pub(super) mod dance;
 #[path = "minigames/fishing.rs"]
 mod fishing;
 #[path = "minigames/muscle_dome.rs"]
@@ -49,6 +49,9 @@ pub(super) struct BakaDuelGpu {
 pub(super) struct DanceVenueGpu {
     /// The staging generation this copy was built for.
     pub(super) generation: u32,
+    /// How the hall's packet colours were staged, which the props' later
+    /// bakes reuse.
+    pub(super) shade: dance::VenueShade,
     pub(super) vram: UploadedVram,
     /// The CPU copy the hall's ambient tree repaints; re-uploaded when it wrote.
     pub(super) cpu_vram: psx_tim::Vram,

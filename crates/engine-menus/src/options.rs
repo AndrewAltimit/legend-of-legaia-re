@@ -1255,12 +1255,15 @@ pub fn options_popup_content_rect(
     (popup_x, y, popup_w, h)
 }
 
-/// The Key Config sub-screen's model: one `(button label, bound key and
-/// controller button)` per row (`"Z A"`: key `Z`, the pad's `A`), the cursor,
-/// and whether the session waits for a keypress or a controller press.
+/// The Key Config sub-screen's model: one `(button label, bound key's
+/// label, controller button's label)` per row (`("Cross", "Z", "A")`: key
+/// `Z`, the pad's `A`; either label is empty when nothing is bound), the
+/// cursor, and whether the session waits for a keypress or a controller
+/// press. The key and the controller button stay apart so the drawer can fit
+/// a row whose pair is wider than its column.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyRebindModel {
-    pub rows: Vec<(String, String)>,
+    pub rows: Vec<(String, String, String)>,
     pub cursor: u8,
     pub awaiting: bool,
 }
@@ -1429,13 +1432,11 @@ impl OptionsSession {
                 .rows()
                 .iter()
                 .map(|r| {
-                    let key = legaia_engine_system::input::key_label(&r.key);
-                    let value = match (r.key.is_empty(), r.pad.is_empty()) {
-                        (_, true) => key.to_string(),
-                        (true, false) => format!("- {}", r.pad),
-                        (false, false) => format!("{key} {}", r.pad),
-                    };
-                    (r.button.name().to_string(), value)
+                    (
+                        r.button.name().to_string(),
+                        legaia_engine_system::input::key_label(&r.key).to_string(),
+                        r.pad.clone(),
+                    )
                 })
                 .collect(),
             cursor: k.cursor(),

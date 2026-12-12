@@ -716,7 +716,7 @@ impl SummonScene {
             .filter(|(_, p)| self.drawn(p))
             .filter_map(|(i, p)| {
                 if !crate::effect_default_arm::is_default_arm(&p.state) {
-                    let _ = scratch.walk_node(&p.state, ribbons);
+                    scratch.walk(&p.state, ribbons);
                     return None;
                 }
                 crate::effect_default_arm::default_arm_draw_row_in(
@@ -740,7 +740,7 @@ impl SummonScene {
         ribbons: bool,
     ) {
         for p in self.parts.iter().filter(|p| self.drawn(p)) {
-            let _ = scratch.walk_node(&p.state, ribbons);
+            scratch.walk(&p.state, ribbons);
         }
     }
 

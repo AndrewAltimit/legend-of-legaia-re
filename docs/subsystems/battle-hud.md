@@ -2537,6 +2537,16 @@ ramp `FUN_80047430` so damage drains over frames:
   The readout pair `FUN_800349EC` / `FUN_80035EA8` (`hp_bar_color_index` /
   `mp_bar_color_index`) has no battle caller; it tints the menus and the field
   party HUD, where a status folds into the caution tier instead.
+- **A hidden readout keeps its spawn ink.** The widgets the re-ink reaches are
+  the four number records the readout spawner `FUN_801D8DE8` stores into a
+  row of `0x801C8FA0`: row `seat + 1` for a panel (`0x801D95BC..0x801D9660`),
+  row `0` for the bar (`0x801D9854..0x801D98CC`, which follows the seat in
+  `gp+0xA49`). Terra's readout (character id `4`)
+  registers its kind-`5` `?` records in ink `7` and stores no cell pointer
+  (`0x801D9664..0x801D9714`, `0x801D98D0..0x801D9974`), so her `?` cells stay
+  in the normal ink whatever her gauge reads. Port:
+  `battle_chrome::readout_records_inked`, which both hosts ink the figures from
+  every frame.
 - **A restore counts up from the figure it found.** The applier's seed is an
   assignment of `-delta` to `+0x10` with `+0x172` untouched, and `+0x172` is
   seeded at battle load, so the ramp climbs from the pre-restore figure: a

@@ -426,7 +426,7 @@
       <tr><td><a href="engine-knobs.html#knob-lamp-shadows">Lamp shadows</a></td><td>Shadow maps for the lamp lights</td><td>on</td><td><code>Y</code>; <code>--no-dyn-shadows</code></td><td>off</td></tr>
       <tr><td><a href="engine-knobs.html#knob-time-of-day">Time of day</a></td><td>Which mood enhanced lighting uses</td><td><code>auto</code></td><td><code>F8</code> cycles</td><td>inert (lighting off)</td></tr>
       <tr><td><a href="engine-knobs.html#knob-see-through-walls">See-through walls</a></td><td>Geometry hiding the player dissolves around them</td><td><strong>on</strong></td><td><code>F4</code>; <code>--no-occlusion-fade</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-ambient-occlusion">Ambient occlusion</a></td><td>Contact shadows from a depth + normal pre-pass</td><td><strong>on</strong></td><td><code>Home</code>; <code>--no-ssao</code></td><td>off</td></tr>
+      <tr><td><a href="engine-knobs.html#knob-ambient-occlusion">Ambient occlusion</a></td><td>Contact shadows from a depth + normal pre-pass</td><td><strong>on</strong> (off on Android)</td><td><code>Home</code>; <code>--no-ssao</code></td><td>off</td></tr>
       <tr><td><a href="engine-knobs.html#knob-ground-fog">Ground fog</a></td><td>A drifting mist bank characters part</td><td>off (maturing)</td><td><code>F9</code>; <code>--no-volumetric-fog</code></td><td>off</td></tr>
       <tr><td><a href="engine-knobs.html#knob-bloom">Bloom</a></td><td>Bright pixels bleed a soft glow</td><td>off</td><td><code>F10</code></td><td>off</td></tr>
       <tr><td><a href="engine-knobs.html#knob-aspect">Aspect</a> (widescreen)</td><td>The 3D view widens; menus stay in the 4:3 column</td><td><strong>Match window</strong></td><td><code>--aspect</code>, <code>--no-widescreen</code></td><td>4:3</td></tr>
@@ -701,12 +701,12 @@
       <tr><td><code>LGXC</code> trailer (optional)</td><td>The previous scene's label.</td></tr>
       <tr><td><code>LGXD</code> trailer (optional)</td><td>One expansion pack's progress, an opaque <code>LXP1</code> block (<a href="../formats/expansion-pack-quests.html#saves">expansion pack quests: saves</a>).</td></tr>
       <tr><td><code>LGXF</code> trailer (optional)</td><td>The run's rules, Boss Rush and ironman run id, versioned JSON (<a href="run-rules.html#saves-and-replays">run rules: saves and replays</a>).</td></tr>
-      <tr><td><code>LGXG</code> trailer (optional)</td><td>The records screen's battle and escape tallies (<code>u32 battles</code>, <code>u32 escapes</code>; <a href="save-screen.html">save screen: the records tallies</a>).</td></tr>
-      <tr><td><code>LGXH</code> trailer (optional)</td><td>An armed field-VM <code>4C D3</code> escape countdown (<code>i32 remaining</code>, <code>i32 duration</code>, <code>i32 threshold</code>, <code>u32 flags</code>; <a href="script-vm-menuctrl.html">field VM menu control: <code>4C D3</code>, the timed flag scheduler</a>); a card block carries the same four words at <code>+0x460..+0x484</code>.</td></tr>
+      <tr><td><code>LGXG</code> trailer (optional)</td><td>The records screen's battle and escape tallies (<code>u32 battles</code>, <code>u32 escapes</code>; <a href="save-screen.html#the-records-tallies">save screen: the records tallies</a>).</td></tr>
+      <tr><td><code>LGXH</code> trailer (optional)</td><td>An armed field-VM <code>4C D3</code> escape countdown (<code>i32 remaining</code>, <code>i32 duration</code>, <code>i32 threshold</code>, <code>u32 flags</code>; <a href="script-vm-menuctrl.html#4c-d3-the-timed-flag-scheduler">field VM menu control: <code>4C D3</code>, the timed flag scheduler</a>); a card block carries the same four words at <code>+0x460..+0x484</code>.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Each optional trailer is emitted only when it has something to carry, so a save without one is the same bytes as before the trailer existed. The writer emits the highest version any populated field requires; readers accept every earlier one. The retail-card bridge carries the same engine-only state in the unread tail of the memory-card save block (the SC block; <code>LGXE</code>, <a href="save-screen.html">save screen: the engine ext blob in the unread tail</a>).</p>
+  <p>Each optional trailer is emitted only when it has something to carry, so a save without one is the same bytes as before the trailer existed. The writer emits the highest version any populated field requires; readers accept every earlier one. The retail-card bridge carries the same engine-only state in the unread tail of the memory-card save block (the SC block; <code>LGXE</code>, <a href="save-screen.html#the-engine-ext-blob-in-the-unread-tail">save screen: the engine ext blob in the unread tail</a>).</p>
 </section>
 
 <section class="doc-section" id="render-audio">

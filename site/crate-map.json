@@ -408,6 +408,7 @@
    "scope": "The desktop programs' one palette (dark and light) and spacing values: Explorer's egui theme, the game launcher, the play window's own chrome; plus the failed-game wording (<code>game_exit</code>) the launcher and Explorer share. No dependencies.",
    "dependents": [
     "asset-viewer",
+    "engine-render",
     "engine-shell",
     "explorer",
     "updater",
@@ -2353,6 +2354,7 @@
   "engine-render": {
    "package": "legaia-engine-render",
    "deps": [
+    "app-theme",
     "engine-camera",
     "engine-ui",
     "font",

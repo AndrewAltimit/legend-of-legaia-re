@@ -173,6 +173,88 @@ pub fn rot_zyx(v: [f32; 3], cx: f32, sx: f32, cy: f32, sy: f32, cz: f32, sz: f32
 /// SVECTOR table land in the same bin. Returns the zero vector for
 /// positions in singleton-face bins (which the renderer treats as "fall
 /// back to screen-space derivatives").
+/// Re-cut every quad of a mesh the builders emitted (`[i0, i1, i2, i1, i3,
+/// i2]` over four corners the quad pushed in a row) as the table renderer
+/// `FUN_8002735C` links it: two triangles fanned from the first corner,
+/// `(v0, v1, v3)` + `(v0, v3, v2)`, each its own primitive. The renderer's
+/// quad arm hands every primitive to the ring clip `FUN_80027F00` as the loop
+/// `(v0, v1, v3, v2)` (`a0 = 4` at `0x80027864`) and the packet call
+/// `FUN_80027C6C` fans the clipped loop from its first corner, one `GT3` a
+/// triangle under its own `AVSZ3`. The dispatcher's leaves link a `GT4`, which
+/// the GPU cuts along `v1 - v2` as the builders do.
+///
+/// The second triangle takes its own copies of `v0` and `v3` (`dup` appends a
+/// copy of a vertex to every per-vertex stream and returns its index), so no
+/// corner is shared and each triangle stands as its own three-corner
+/// primitive to the per-primitive plan (`prim_corner_plan`), its link and its
+/// interpolation. Returns how many quads it re-cut; triangles and any other
+/// index shape are left as they are.
+///
+/// REF: FUN_8002735C, FUN_80027C6C
+pub fn fan_quads_from_first_corner(indices: &mut [u32], mut dup: impl FnMut(u32) -> u32) -> usize {
+    let mut k = 0;
+    let mut n = 0;
+    while k + 3 <= indices.len() {
+        if k + 6 <= indices.len() {
+            let a = indices[k];
+            let q = [a, a + 1, a + 2, a + 1, a + 3, a + 2];
+            if indices[k..k + 6] == q {
+                let (b0, b3) = (dup(a), dup(a + 3));
+                indices[k..k + 6].copy_from_slice(&[a, a + 1, a + 3, b0, b3, a + 2]);
+                n += 1;
+                k += 6;
+                continue;
+            }
+        }
+        k += 3;
+    }
+    n
+}
+
+impl VramMesh {
+    /// [`fan_quads_from_first_corner`] over this mesh, every per-vertex
+    /// stream copied for the second triangle's corners.
+    pub fn fan_quads_from_first_corner(&mut self) -> usize {
+        let mut indices = std::mem::take(&mut self.indices);
+        let n = fan_quads_from_first_corner(&mut indices, |v| {
+            let v = v as usize;
+            let i = self.positions.len() as u32;
+            self.positions.push(self.positions[v]);
+            self.uvs.push(self.uvs[v]);
+            self.cba_tsb.push(self.cba_tsb[v]);
+            if let Some(&nrm) = self.normals.get(v) {
+                self.normals.push(nrm);
+            }
+            if let Some(&c) = self.colors.get(v) {
+                self.colors.push(c);
+            }
+            i
+        });
+        self.indices = indices;
+        n
+    }
+}
+
+impl ColorMesh {
+    /// [`fan_quads_from_first_corner`] over this mesh, every per-vertex
+    /// stream copied for the second triangle's corners.
+    pub fn fan_quads_from_first_corner(&mut self) -> usize {
+        let mut indices = std::mem::take(&mut self.indices);
+        let n = fan_quads_from_first_corner(&mut indices, |v| {
+            let v = v as usize;
+            let i = self.positions.len() as u32;
+            self.positions.push(self.positions[v]);
+            self.colors.push(self.colors[v]);
+            if let Some(&b) = self.blend.get(v) {
+                self.blend.push(b);
+            }
+            i
+        });
+        self.indices = indices;
+        n
+    }
+}
+
 pub(crate) fn compute_smooth_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
     let mut out = Vec::new();
     smooth_normals_into(positions, indices, &mut NormalBins::default(), &mut out);

@@ -520,6 +520,11 @@ impl PlayWindowApp {
             if let Some(plan) = plan.as_ref() {
                 plan.apply_body_blend_color(&mut mesh);
             }
+            // A raised `+0x42` draws through the table renderer, which fans
+            // each quad from its first corner.
+            if legaia_engine_world_views::battle_draws::battle_actor_table_rendered(world, ai) {
+                mesh.fan_quads_from_first_corner();
+            }
             match r.upload_color_mesh_blended(
                 &mesh.positions,
                 &mesh.colors,
@@ -589,21 +594,27 @@ impl PlayWindowApp {
                 // near-camera ghost): retail's dispatcher ORs it into every
                 // packet whatever the pose. Only a blended body needs the
                 // re-upload; an opaque one draws the resident rest mesh.
+                let fans = legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
+                    &self.session.host.world,
+                    ai,
+                );
                 if let Some(plan) = self.body_draw_plan(ai)
-                    && plan.semi_mode().is_some()
+                    && (plan.semi_mode().is_some() || fans)
                     && let Some(rest) = self.battle_rest_vmesh.get(&tmd_idx)
                 {
-                    let mut cba_tsb = rest.cba_tsb.clone();
-                    plan.apply_body_blend(&mut cba_tsb);
-                    let mut colors = rest.colors.clone();
-                    plan.apply_flat_bank_colours(&mut colors, &rest.indices);
+                    let mut mesh = rest.clone();
+                    plan.apply_body_blend(&mut mesh.cba_tsb);
+                    plan.apply_flat_bank_colours(&mut mesh.colors, &mesh.indices);
+                    if fans {
+                        mesh.fan_quads_from_first_corner();
+                    }
                     match r.upload_vram_mesh(
-                        &rest.positions,
-                        &rest.uvs,
-                        &cba_tsb,
-                        &rest.normals,
-                        &colors,
-                        &rest.indices,
+                        &mesh.positions,
+                        &mesh.uvs,
+                        &mesh.cba_tsb,
+                        &mesh.normals,
+                        &mesh.colors,
+                        &mesh.indices,
                     ) {
                         Ok(m) => posed_overrides[ai] = Some(m),
                         Err(e) => log::warn!("blended rest mesh upload: {e:#}"),
@@ -743,8 +754,28 @@ impl PlayWindowApp {
             if player_place.is_some() || battle_bones.is_some() {
                 mark_exact(&mut posed_exact, ai, self.session.host.world.actors.len());
             }
+            // `LEGAIA_DIAG_BATTLE_EYE=<path>`: each placed battle body's
+            // textured triangles with their GTE eye-space corners, written
+            // after the mesh is built (a trace of corner placement against a
+            // state's packets).
+            let eye_log: std::cell::RefCell<Vec<(usize, [i32; 3])>> = Default::default();
+            let eye_diag =
+                std::env::var_os("LEGAIA_DIAG_BATTLE_EYE").filter(|_| battle_bones.is_some());
+            let at_logged = |o: usize, v: [i16; 3]| {
+                if eye_diag.is_some()
+                    && let Some(b) = battle_bones.and_then(|b| b.get(o))
+                {
+                    eye_log.borrow_mut().push((o, b.eye_point(v)));
+                }
+                at(o, v)
+            };
             let mut vmesh = if player_place.is_some() || battle_bones.is_some() {
-                legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(tmd, raw, &pose.bone_outputs, &at)
+                legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(
+                    tmd,
+                    raw,
+                    &pose.bone_outputs,
+                    &at_logged,
+                )
             } else if actor.battle_animation.is_some() || player_slot == Some(ai as u8) {
                 legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(tmd, raw, &pose.bone_outputs)
             } else {
@@ -786,6 +817,72 @@ impl PlayWindowApp {
                     ct[1] = legaia_actor_formats::monster_archive::relocate_tsb(ct[1], slot);
                 }
             }
+            if let Some(path) = eye_diag.as_ref() {
+                use std::io::Write as _;
+                let eyes = eye_log.borrow();
+                let h = battle_place.as_ref().map_or(0, |p| p.gte_h());
+                if let Ok(mut f) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                {
+                    let plan = self.body_draw_plan(ai);
+                    let _ = writeln!(
+                        f,
+                        "body {ai} h {h} verts {} eyes {} tint {:x?} view_z {:?} draw_colour {:x?}",
+                        vmesh.positions.len(),
+                        eyes.len(),
+                        plan.as_ref().map(|p| (p.tint.colour, p.tint.weight)),
+                        plan.as_ref().map(|p| p.view_z),
+                        plan.as_ref().map(|p| p.draw_colour)
+                    );
+                    let lit = legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot_lit(
+                        tmd,
+                        raw,
+                        &pose.bone_outputs,
+                    )
+                    .1;
+                    if eyes.len() == vmesh.positions.len() {
+                        for t in vmesh.indices.as_chunks::<3>().0 {
+                            let c: Vec<String> = t
+                                .iter()
+                                .map(|&i| {
+                                    let i = i as usize;
+                                    let (o, e) = eyes[i];
+                                    let uv = vmesh.uvs[i];
+                                    let col = vmesh.colors[i];
+                                    format!(
+                                        "{},{},{},{},{},{:02x}{:02x}{:02x},{o},{}",
+                                        e[0],
+                                        e[1],
+                                        e[2],
+                                        uv[0],
+                                        uv[1],
+                                        col[0],
+                                        col[1],
+                                        col[2],
+                                        lit.get(i).copied().flatten().map_or(
+                                            String::from("-"),
+                                            |l| format!(
+                                                "{}/{}/{}/{:02x}{:02x}{:02x}",
+                                                l.normal[0],
+                                                l.normal[1],
+                                                l.normal[2],
+                                                l.object_rgb[0],
+                                                l.object_rgb[1],
+                                                l.object_rgb[2]
+                                            )
+                                        )
+                                    )
+                                })
+                                .collect();
+                            let ct = vmesh.cba_tsb[t[0] as usize];
+                            let _ =
+                                writeln!(f, "{} cba{:04x} tsb{:04x}", c.join(" "), ct[0], ct[1]);
+                        }
+                    }
+                }
+            }
             if vmesh.indices.is_empty() {
                 continue;
             }
@@ -808,6 +905,15 @@ impl PlayWindowApp {
             if let Some(plan) = self.body_draw_plan(ai) {
                 plan.apply_body_blend(&mut vmesh.cba_tsb);
                 plan.apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
+            }
+            // A raised `+0x42` sends the body through the table renderer,
+            // which fans each quad from its first corner
+            // (`battle_draws::battle_actor_table_rendered`).
+            if legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
+                &self.session.host.world,
+                ai,
+            ) {
+                vmesh.fan_quads_from_first_corner();
             }
             if std::env::var_os("LEGAIA_DIAG_POSE").is_some() {
                 let (lo, hi) = vmesh.aabb();
@@ -1205,6 +1311,17 @@ impl PlayWindowApp {
             if let Some(offset) = sc.seat_fog_offset {
                 self.session.host.world.camera.offset_ease = offset;
             }
+            // The tint the state's sheets are lit by: a state caught inside an
+            // arrival holds the `4C 12` ramp part way, which the card load's
+            // replay has run to its end.
+            if let Some(tint) = sc.seat_fog_tint {
+                self.session.host.world.presentation.tint =
+                    Some(legaia_engine_system::fade::SceneTintRamp::to_target(
+                        None,
+                        tint.map(|c| f32::from(c) / 128.0),
+                        0,
+                    ));
+            }
             self.session.seat_field_fog(&fog, centre);
         }
         let view = self.host_view();
@@ -1230,9 +1347,17 @@ impl PlayWindowApp {
         &self,
     ) -> Vec<legaia_render_kernels::screen_prim::ScreenPrim> {
         // `set_field_prim_order`'s gate under the renderer's PSX-mode one.
-        let link_order = self.session.frame_draw_mode()
-            == legaia_engine_mode::mode::SceneMode::Field
-            && self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());
+        let draw_mode = self.session.frame_draw_mode();
+        let psx = self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());
+        let link_order = draw_mode == legaia_engine_mode::mode::SceneMode::Field
+            && psx
+            && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
+                &self.session.host.world,
+                draw_mode,
+                &self.session.camera,
+                self.field_debug_camera,
+                psx,
+            );
         self.host_view()
             .drop_shadow_prims(self.frame_cutscene_view, link_order)
     }

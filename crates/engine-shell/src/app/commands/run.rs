@@ -308,7 +308,20 @@ pub(crate) fn cmd_config(cmd: ConfigCmd) -> Result<()> {
             let Some((key, btn)) = binding.split_once('=') else {
                 anyhow::bail!("--binding must be KEY=BUTTON (e.g. Z=Cross)");
             };
-            let key = key.trim().to_string();
+            // A name no key press reaches (`Tab`, a lower-case `z`) would be
+            // saved and then never work: refuse it, naming the keys that do.
+            let Some(key) = legaia_engine_system::input::canonical_key_name(key) else {
+                let names: Vec<&str> = legaia_engine_system::input::KEY_NAME_DOM_CODES
+                    .iter()
+                    .map(|(n, _)| *n)
+                    .collect();
+                anyhow::bail!(
+                    "'{}' is not a key the game can bind; valid names: {}",
+                    key.trim(),
+                    names.join(" ")
+                );
+            };
+            let key = key.to_string();
             let btn = btn.trim().to_string();
             // Validate that the button name is known.
             if legaia_engine_system::input::PadButton::from_name(&btn).is_none() {

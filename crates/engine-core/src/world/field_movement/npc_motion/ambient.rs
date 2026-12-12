@@ -218,6 +218,8 @@ impl World {
     ///
     /// [`FieldNpcState::ambient_order`]: crate::world::FieldNpcState::ambient_order
     pub(crate) fn relink_ambient_at_tail(&mut self, slot: u8) {
+        self.npcs.tail_relinks.retain(|&s| s != slot);
+        self.npcs.tail_relinks.push(slot);
         self.npcs.ambient_order.retain(|&s| s != slot);
         if self.npcs.ambient.contains_key(&slot) {
             self.npcs.ambient_order.push(slot);
@@ -541,6 +543,21 @@ impl World {
         // Spawn order: `FUN_8003AEB0` seats the placements in partition
         // order and each new node links at the list's tail.
         self.npcs.ambient_order = self.npcs.ambient.keys().copied().collect();
+    }
+
+    /// Where placement `slot` sits in the actor list `FUN_8002519C` walks:
+    /// after every placement still in spawn (slot) order when a seat op or a
+    /// re-seat moved it to the tail ([`FieldNpcState::tail_relinks`]), in
+    /// slot order otherwise. Sorting by it puts legs on different actors in
+    /// the order their walk kernels run in one frame.
+    ///
+    /// [`FieldNpcState::tail_relinks`]: crate::world::FieldNpcState::tail_relinks
+    /// REF: FUN_8002519C, FUN_80020454, FUN_801D81E0
+    pub(crate) fn actor_list_key(&self, slot: u8) -> (bool, usize) {
+        match self.npcs.tail_relinks.iter().position(|&s| s == slot) {
+            Some(i) => (true, i),
+            None => (false, usize::from(slot)),
+        }
     }
 
     /// The ambient channels in tick order: [`FieldNpcState::ambient_order`],

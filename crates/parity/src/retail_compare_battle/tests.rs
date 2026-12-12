@@ -3988,8 +3988,8 @@ fn seat_targets_map_bystanders_onto_engine_slots() {
 }
 
 /// The displayed cursor comes off the history ring while the record ring
-/// holds the node's own record back to the displayed slot: a state saved in
-/// the draw tick holds a ghost's ring cursor in the node word
+/// holds the node's own record back to the displayed slot, a slot nearer
+/// where the node cursor is off the newest stamp
 /// (`battle_jou_gala_finisher_results_retail`'s Gala: node `0`, ring `36, 24,
 /// 12, 0`). With another record in the window the walk back stands.
 #[test]
@@ -4008,9 +4008,15 @@ fn the_displayed_clip_cursor_reads_the_history_ring() {
         put16(&mut ram, gala + 0x17A + 2 * k as u32, c);
         put32(&mut ram, gala + 0x234 + 4 * k as u32, entry);
     }
+    // The node cursor off the ring's newest stamp: a state saved inside the
+    // pass, whose displayed cursor sits a slot nearer.
+    assert_eq!(ram_read::displayed_clip_cursor(&ram, 2), Some((2, 0, 24)));
+    // A whole pass (node cursor on the newest stamp) reads the displayed slot.
+    put16(&mut ram, node + 0x68, 36);
     assert_eq!(ram_read::displayed_clip_cursor(&ram, 2), Some((2, 0, 12)));
+    put16(&mut ram, node + 0x68, 0);
     // A clip committed inside the window: the ring's cursor is another clip's.
-    put32(&mut ram, gala + 0x234 + 4 * 2, entry + 0x100);
+    put32(&mut ram, gala + 0x234 + 4, entry + 0x100);
     let (_, _, walked) = ram_read::displayed_clip_cursor(&ram, 2).expect("seat");
     assert!(walked < 0, "the node cursor walked back the lag: {walked}");
 }
@@ -4258,6 +4264,29 @@ fn a_draining_flash_is_read_back_the_display_lag() {
     put32(&mut ram, base + 0x04, 0x2008_0200);
     put8(&mut ram, base + 0x21C, 1);
     assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+}
+
+/// A bystander dim comes out walked back toward neutral at `32` lane units
+/// a vsync (`battle_ropeway_orb_heal_mid_cast`'s `0xC0`, seven vsyncs back
+/// `0x1A0`), and not at all where the walk reaches neutral or the arm is
+/// another.
+#[test]
+fn a_bystander_dim_is_read_back_the_display_lag() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let base = 0x800E_C9E8;
+    put32(&mut ram, ACTOR_TABLE, base);
+    put8(&mut ram, base + 0x21C, 1);
+    put32(&mut ram, base + 0x0C, 0x1000);
+    put32(&mut ram, base + 0x04, 0xC0 | 0xC0 << 10 | 0xC0 << 20);
+    assert_eq!(
+        displayed_dim_lanes(&ram, 0, 7),
+        Some((0x1000, 0x1A0 | 0x1A0 << 10 | 0x1A0 << 20))
+    );
+    // `0x140` six vsyncs back is the neutral the dim set out from.
+    put32(&mut ram, base + 0x04, 0x140 | 0x140 << 10 | 0x140 << 20);
+    assert_eq!(displayed_dim_lanes(&ram, 0, 6), None);
+    put8(&mut ram, base + 0x21C, 0);
+    assert_eq!(displayed_dim_lanes(&ram, 0, 1), None);
 }
 
 /// The combo cluster's values come out only while its anchor glides back

@@ -55,6 +55,17 @@ impl FieldLight {
         back: [0x20, 0x20, 0x20],
     };
 
+    /// What the mode initialiser `FUN_8001DCF8` leaves on every mode switch:
+    /// the angle trio `(0x994, 0x8B4, -0x62C)` (`0x8001E0A4..0x8001E0C4`) and
+    /// the back colour `0x202020` (`lui a0,0x20` / `ori a0,a0,0x2020`, stored
+    /// at `0x8001DE60`). The dance hall shades under it: a retail
+    /// `minigame_dance_retail_go_out` capture reads exactly these words at
+    /// `_DAT_8007B780..88`, not the host scene's own `4C 8A` light.
+    pub const MODE_INIT: FieldLight = FieldLight {
+        angles: [0x994, 0x8B4, -0x62C],
+        back: [0x20, 0x20, 0x20],
+    };
+
     /// Field-VM op `4C 8A`: three `i16` angles and the packed back-colour
     /// word (`R` in the low byte, as `FUN_80043390` unpacks it).
     pub fn from_op_4c_8a(angles: [i16; 3], packed: u32) -> Self {

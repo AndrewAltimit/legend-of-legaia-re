@@ -426,7 +426,7 @@
 
 <section class="doc-section" id="hub-screens" data-doc="hub-screens">
   <h2>The hub screens and their timing</h2>
-  <p>Each hub screen is a fade-in at its own rate, a hold, and a fade-out. Every step is scaled by the adaptive frame-skip factor, so the figures are ticks: frames at the normal cadence. Brightness climbs to <code>0x80</code>, a PSX textured primitive&rsquo;s neutral level.</p>
+  <p id="screen-envelopes">Each hub screen is a fade-in at its own rate, a hold, and a fade-out. Every step is scaled by the adaptive frame-skip factor, so the figures are ticks: frames at the normal cadence. Brightness climbs to <code>0x80</code>, a PSX textured primitive&rsquo;s neutral level.</p>
   <p>The hub&rsquo;s screen routine also stores <code>2</code> to the game&rsquo;s frame-step floor on every call. The <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> is how many vsyncs (display refreshes, a sixtieth of a second each) one game frame lasts, so retail runs the hub at a game tick every two vsyncs or slower, and both parked hub captures read that step.</p>
   <p>The port&rsquo;s hub timers run on the same step on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page). The arms tick once every two vsyncs on a step of <code>2</code>, so every fade moves at 30 frames a second as retail&rsquo;s does, the tally&rsquo;s rows come as often as retail draws them, and a press between two ticks waits for the next.</p>
   <p>The <a href="../minigames.html#play">minigames page</a>&rsquo;s dome panel steps its hub on the same cadence kernel, so its first visit holds each arm for the vsyncs retail&rsquo;s does.</p>

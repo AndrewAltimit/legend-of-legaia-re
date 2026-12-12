@@ -165,9 +165,21 @@ fn scripted_shot(world: &World) -> bool {
 /// the floor as spikes under the grate in the dialogue shot at the east fan
 /// room, a grate that read as raised off the floor.
 ///
-/// Off that vantage - the default `Far` preset, the drag / tilt / zoom
-/// knobs, `F3` - the camera sees under-floor faces retail's camera never
-/// frames, which the buckets would paint over the ground, in either mode.
+/// Under PSX rasterisation the buckets also hold at retail's angles from
+/// further back: the `Far` / `Farther` preset with the drag / tilt / zoom
+/// knobs at identity ([`CropFraming::Widened`]), the interactive default.
+/// There the meshes link per primitive too, and a dropped floor tested per
+/// pixel against a primitive drawn at its one link depth loses the floor
+/// wherever the floor's pixel stands nearer than the primitive's mean: a
+/// flat sheet lying on far-bucket ground shows the ground over its near
+/// half. `town01`'s tide (placed objects on far-bucket beach cells, object
+/// words `0x102C` / `0x103C`) drew as stripes of sand across the sea, one
+/// per tide strip, and `jou`'s water the same; retail paints the sea whole
+/// over the beach, as the far bucket says.
+///
+/// Off retail's angles - the drag / tilt / zoom knobs, `F3` - the camera
+/// sees under-floor faces retail's camera never frames, which the buckets
+/// would paint over the ground, in either mode.
 pub fn field_ground_drop(
     world: &World,
     camera: &Camera,
@@ -188,8 +200,40 @@ pub fn field_ground_drop_under(
     debug_camera: bool,
     psx_raster: bool,
 ) -> Option<f32> {
-    (draw_mode == SceneMode::Field && !(psx_raster && retail_vantage(world, camera, debug_camera)))
+    let retail_angles = crop_framing(world, camera, debug_camera) != CropFraming::Free;
+    (draw_mode == SceneMode::Field && !(psx_raster && retail_angles))
         .then_some(legaia_engine_scene::field_ground::FREE_VANTAGE_FLOOR_DROP)
+}
+
+/// Whether this frame's mesh primitives draw at their ordering-table link
+/// (`Renderer::set_field_prim_order`, the play page's `meanDepth` word):
+/// [`legaia_engine_field::camera_frame::prim_link_order`] for the frame's
+/// mode, except a PSX-mode field frame whose ground takes the dropped floor
+/// ([`field_ground_drop_under`]), whose meshes depth-test per pixel as a
+/// clean frame's do.
+///
+/// The link order belongs with retail's ground buckets, the dropped floor
+/// with per-pixel meshes. Mixed, the floor is tested per pixel and a mesh
+/// primitive at its one link depth, so the floor wins wherever its pixel
+/// stands nearer than the primitive's mean: under a swung, tilted or
+/// wheeled camera `town01`'s tide drew as stripes of sand across the sea,
+/// one per tide strip, and `jou`'s water the same. Per pixel, the sea lies
+/// whole over the dropped beach and a face buried under the floor stays
+/// hidden, the two things the drop is for.
+///
+/// A clean frame answers the mode's gate unchanged: the renderer reads the
+/// word only under PSX mode, and the hosts stage the clean near shift from it.
+pub fn field_prim_link_order_under(
+    world: &World,
+    draw_mode: SceneMode,
+    camera: &Camera,
+    debug_camera: bool,
+    psx_raster: bool,
+) -> bool {
+    legaia_engine_field::camera_frame::prim_link_order(draw_mode)
+        && !(psx_raster
+            && field_ground_drop_under(world, draw_mode, camera, debug_camera, psx_raster)
+                .is_some())
 }
 
 /// This frame's cell rectangle, or `None` when the host should draw the whole
@@ -514,9 +558,10 @@ mod tests {
         }
     }
 
-    /// The ground keeps retail's buckets at retail's vantage under PSX
-    /// rasterisation and off the field, and takes the dropped floor on any
-    /// other field frame - the clean rasteriser's retail vantage included.
+    /// The ground keeps retail's buckets at retail's angles (its vantage, or
+    /// a distance preset alone) under PSX rasterisation and off the field,
+    /// and takes the dropped floor on any other field frame - the clean
+    /// rasteriser's retail vantage included.
     #[test]
     fn the_ground_drops_only_off_retail_vantage_on_the_field() {
         use legaia_engine_camera::camera_distance::CameraDistance;
@@ -533,12 +578,66 @@ mod tests {
         assert_eq!(field_ground_drop(&world, &retail, true, true), drop, "F3");
         let mut far = Camera::default();
         far.distance = CameraDistance::Far;
-        assert_eq!(field_ground_drop(&world, &far, false, true), drop);
+        assert_eq!(
+            field_ground_drop(&world, &far, false, true),
+            None,
+            "retail's angles from further back keep the buckets under PSX mode"
+        );
+        assert_eq!(field_ground_drop(&world, &far, false, false), drop);
+        assert_eq!(field_ground_drop(&world, &far, true, true), drop, "F3");
+        let mut swung = far.clone();
+        swung.manual_orbit = 0.5;
+        assert_eq!(
+            field_ground_drop(&world, &swung, false, true),
+            drop,
+            "orbit"
+        );
+        let mut zoomed = Camera::default();
+        zoomed.manual_zoom = 0.8;
+        assert_eq!(
+            field_ground_drop(&world, &zoomed, false, true),
+            drop,
+            "zoom"
+        );
         world.mode = SceneMode::Battle;
         assert_eq!(field_ground_drop(&world, &far, false, true), None);
         assert_eq!(field_ground_drop(&world, &far, false, false), None);
         world.mode = SceneMode::WorldMap;
         assert_eq!(field_ground_drop(&world, &far, false, false), None);
+    }
+
+    /// PSX mode links the meshes exactly where the ground keeps its buckets;
+    /// a clean frame keeps the mode's gate.
+    #[test]
+    fn psx_meshes_link_only_where_the_ground_keeps_its_buckets() {
+        use legaia_engine_camera::camera_distance::CameraDistance;
+        let mut world = World::new();
+        world.mode = SceneMode::Field;
+        let link = |w: &World, c: &Camera, debug: bool, psx: bool| {
+            field_prim_link_order_under(w, w.mode, c, debug, psx)
+        };
+        let retail = Camera::default();
+        let mut far = Camera::default();
+        far.distance = CameraDistance::Far;
+        let mut swung = far.clone();
+        swung.manual_orbit = 0.5;
+        let mut zoomed = Camera::default();
+        zoomed.manual_zoom = 0.8;
+        assert!(link(&world, &retail, false, true));
+        assert!(link(&world, &far, false, true));
+        assert!(!link(&world, &swung, false, true), "orbit");
+        assert!(!link(&world, &zoomed, false, true), "zoom");
+        assert!(!link(&world, &retail, true, true), "F3");
+        for c in [&retail, &far, &swung, &zoomed] {
+            assert!(link(&world, c, false, false), "clean keeps the gate");
+            assert!(link(&world, c, true, false));
+        }
+        world.mode = SceneMode::Battle;
+        assert!(link(&world, &swung, true, true));
+        world.mode = SceneMode::WorldMap;
+        assert!(link(&world, &swung, true, true));
+        world.mode = SceneMode::Dance;
+        assert!(!link(&world, &retail, false, true));
     }
 
     #[test]

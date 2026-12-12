@@ -9,7 +9,8 @@
 //! simulation), and the browser page wrote it from its own render rebuild.
 //! [`bind_scene_actors`] writes all of it once, from the scene and its
 //! resources alone, and hands back what a host's draw half reads (the two ANM
-//! banks, the NPC catalog and the per-placement clip players).
+//! banks and the NPC catalog). The per-placement clip players are the
+//! world's (`World::set_npc_clip_players`).
 //!
 //! The registered scene actors' own bindings (actor `K` -> scene TMD `K` and
 //! its idle clip, the retail `0x8007C018` table) are the scene host's, written
@@ -37,10 +38,6 @@ pub struct SceneActorBinding {
     /// The scene's NPC catalog (the play shape, global-pool specials
     /// included), or why it could not be built.
     pub catalog: Result<NpcCatalog, String>,
-    /// One clip player per catalogued placement whose live clip id names a
-    /// record, keyed by placement slot. The world's cursor for each is bound
-    /// (`World::bind_npc_clip_cursor`).
-    pub clip_players: BTreeMap<u8, FieldClipPlayer>,
     /// Every catalogued placement slot, with whether it is a global-pool
     /// special: the clip targets a host's cue drain re-targets
     /// (`World::drain_field_anim_cues`).
@@ -63,7 +60,8 @@ pub fn locomotion_bundle(host: &SceneHost) -> Option<PlayerAnmBundle> {
 /// 2. **Placed NPCs.** Each catalogued placement whose live clip id (actor
 ///    `+0x5C` after the spawn prologue, else the header byte) names a record
 ///    of its bank (`World::npc_clip_party_bank`) gets a clip player and the
-///    world's cursor for it.
+///    world's cursor for it; the players replace the world's set
+///    (`World::set_npc_clip_players`).
 /// 3. **Floor snap** ([`snap_bound_actors_to_floor`]).
 pub fn bind_scene_actors(host: &mut SceneHost) -> SceneActorBinding {
     let scene_anm = host.scene.as_ref().and_then(scene_anm_bundle);
@@ -107,6 +105,7 @@ pub fn bind_scene_actors(host: &mut SceneHost) -> SceneActorBinding {
         }
     }
 
+    host.world.set_npc_clip_players(clip_players);
     snap_bound_actors_to_floor(host);
     // The same banks for a headless driver's frame tail, which drains the
     // clip cues where a play host's own tail would.
@@ -120,7 +119,6 @@ pub fn bind_scene_actors(host: &mut SceneHost) -> SceneActorBinding {
         scene_anm,
         locomotion_anm,
         catalog,
-        clip_players,
         clip_targets,
     }
 }

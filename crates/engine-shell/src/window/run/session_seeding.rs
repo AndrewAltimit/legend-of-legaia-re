@@ -369,6 +369,15 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
     {
         world.battle.frame_step_seed_after_accum = Some(hold);
     }
+    // `LEGAIA_DIAG_FRAME_STEP_SEED_ARM=<arm>` (the retail-compare child):
+    // the seeded step speaks for the capture module's arms up to this one,
+    // the capture's own (`BattleState::frame_step_seed_until`).
+    if let Some(arm) = std::env::var("LEGAIA_DIAG_FRAME_STEP_SEED_ARM")
+        .ok()
+        .and_then(|v| v.trim().parse::<u8>().ok())
+    {
+        world.battle.frame_step_seed_until = Some(arm);
+    }
     // `LEGAIA_BATTLE_FRAME_STEP_PHASE=<arm>` (the retail-compare image
     // channel): hold that seeded step until the capture module reaches the
     // arm (`BattleState::frame_step_seed_phase`).

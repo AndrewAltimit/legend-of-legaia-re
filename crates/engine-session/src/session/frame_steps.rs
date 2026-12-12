@@ -21,38 +21,15 @@ use legaia_engine_save_state::WorldSaveState;
 use super::BootSession;
 use crate::audio_director::SfxFrameReport;
 
-/// One sim tick of the hosts' field-NPC clip players.
-///
-/// The players are host-side - each host keys its pose cache or its JSON on
-/// them - but the step is one rule: while the field owns the frame
-/// (`World::field_npc_clips_advance`), a slot the world drives is posed off
-/// the world's cursor (`World::sync_npc_clip`, the actor's `+0x62` word as
-/// `World::tick_npc_clips` left it this tick) and any other slot free-runs
-/// one frame. Returns whether the players ran.
-///
-/// The gate is asked **per tick**, as retail's per-actor anim tick is
-/// reached per field frame: a display frame that drains several ticks
-/// across a mode edge (the tick that enters a battle, the one that returns
-/// from it) advances the clips for exactly the ticks the field owned. A
-/// host that asked once per redraw and advanced by the frame's tick count
-/// ran the whole batch under whichever mode the last tick left.
-///
-/// A host calls it from its clip-cue step, after the tick's `A2` / `4C 51`
-/// re-targets, so a clip bound this tick takes its first step this tick.
-// REF: FUN_800204F8 (advance half; the world-driven cursor is `World::tick_npc_clips`)
+/// One sim tick of a set of field-NPC clip players, under the world's rule
+/// (`World::step_clip_players`). The play hosts step the world's own set
+/// (`World::run_field_npc_clips`); this is that rule for a set held
+/// elsewhere.
 pub fn step_npc_clip_players<'a>(
     world: &legaia_engine_core::world::World,
     players: impl IntoIterator<Item = (u8, &'a mut FieldClipPlayer)>,
 ) -> bool {
-    if !world.field_npc_clips_advance() {
-        return false;
-    }
-    for (slot, player) in players {
-        if !world.sync_npc_clip(slot, player) {
-            player.advance(1);
-        }
-    }
-    true
+    world.step_clip_players(players)
 }
 
 impl<S: AudioSink> BootSession<S> {

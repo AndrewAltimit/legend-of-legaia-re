@@ -346,7 +346,7 @@ line    = text 0x21                  no menu: the talk ends
   </ol>
   <h3 id="notices-and-toasts">Notices, the journal and toasts</h3>
   <p>The tracker queues <code>QuestNotice</code>s for the host (started, objective updated, completed, challenge armed, cleared, failed; <code>World::take_expansion_notices</code>) and <code>Grant</code>s the <code>World</code> applies at once.</p>
-  <p><code>QuestRuntime::journal</code> lists the started quests with each objective's progress and target; the pause menu's Journal is built on it (<code>legaia_engine_expansion::journal</code>, <a href="../subsystems/field-menu.html">field menu</a>).</p>
+  <p><code>QuestRuntime::journal</code> lists the started quests with each objective's progress and target; the pause menu's Journal is built on it (<code>legaia_engine_expansion::journal</code>, <a href="../subsystems/field-menu.html#expansion-pack-journal-engine-extension">field menu</a>).</p>
   <p>Each notice also becomes a <strong>toast</strong> both hosts draw on the banner rows (<code>legaia_engine_expansion::toast</code>, <code>World::expansion_toast</code>):</p>
   <ul class="bullets">
     <li><code>Quest started: &lt;title&gt;</code></li>
