@@ -951,15 +951,22 @@ impl PlayWindowApp {
         )
     }
 
-    /// PSX mode's placement of a battle frame's effects on the GTE's own
-    /// corners, as the bodies are placed; `None` in any other frame.
+    /// PSX mode's placement of a frame's effects on the GTE's own corners, as
+    /// the bodies are placed: the battle's drawn camera, or a field or
+    /// overworld frame's camera ([`Self::exact_actor_place`]), whose parts and
+    /// draw-kind-4 nodes run the same dispatcher `FUN_8001ADA4`. `None` in any
+    /// other frame.
     fn battle_gte_place(
         &self,
         r: &legaia_engine_render::Renderer,
     ) -> Option<legaia_render_kernels::gte::ActorGtePlace> {
         let world = &self.session.host.world;
-        (r.psx_mode() && world.mode == SceneMode::Battle)
-            .then(|| legaia_render_kernels::gte::ActorGtePlace::battle(&world.battle_draw_pose()))
+        if r.psx_mode() && world.mode == SceneMode::Battle {
+            return Some(legaia_render_kernels::gte::ActorGtePlace::battle(
+                &world.battle_draw_pose(),
+            ));
+        }
+        self.exact_actor_place(r, true).map(|p| p.0)
     }
 
     /// `view_scale` is the uniform scale `cam` composes ahead of the

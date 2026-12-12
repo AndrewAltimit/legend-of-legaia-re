@@ -892,6 +892,17 @@ floored centre (`FUN_800195A8`, `0x800195C8..0x8001961C`). The backdrop's turn i
 three `MVMVA`s over the composed matrix (`FUN_8004629C`), so its floors are not
 those of a camera times a turn. Grade `disassembly` + `capture` (the packets).
 
+The field and the overworld place their effect parts and draw-kind-4 nodes the
+same way, through the frame's field camera (`ActorGtePlace::new`, both hosts'
+`exact_actor_place`): the render dispatcher `FUN_8001ADA4` is one routine for
+every mode. A node's `f32` matrix carries its render scale and turn, which no
+whole register reads, so its draw kept the host's projection, and a corner on a
+whole pixel could land on either side of it. The Genesis Tree's burst fans and
+walls (`vozz_tree_burst`, `vozz_tree_grown`) all meet at a hub retail draws on
+column `159` and the `f32` matrix put on `160`; every additive fan's gradient
+then read a step off across part of its span, a sparse speckle over the whole
+frame (`vozz_tree_burst` exact `.864` to `.995`).
+
 A body's tint reads its view depth off the same floored chain
 (`projection::battle_view_depth`). The depth over sixteen sets the cue weight and,
 at `0x180`, whether the body takes the flat prim bank, so one unit redraws a whole

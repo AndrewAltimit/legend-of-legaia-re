@@ -1257,7 +1257,9 @@ const NPC_POSE_CACHE_CAP: usize = 4096;
 /// A posed field actor's vertices placed through the GTE's integer pipeline
 /// (`legaia_render_kernels::gte::ActorGtePlace`, the placement the play page
 /// takes too).
-pub(in crate::window) struct ExactActorPlace(legaia_render_kernels::gte::ActorGtePlace);
+pub(in crate::window) struct ExactActorPlace(
+    pub(in crate::window) legaia_render_kernels::gte::ActorGtePlace,
+);
 
 impl PlayWindowApp {
     /// The GTE placement this redraw's field bodies take: PSX mode, a field
