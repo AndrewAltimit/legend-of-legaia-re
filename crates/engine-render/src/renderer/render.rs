@@ -173,6 +173,7 @@ impl Renderer {
                 );
             }
             RenderTarget::Scene(scene) => {
+                self.stage_link_bases(scene);
                 self.stage_scene_uniforms(scene);
                 self.stage_scene_lights_and_shadows(scene);
                 let mut overlays: Vec<&TextOverlay<'_>> = Vec::with_capacity(4);
@@ -633,7 +634,7 @@ impl Renderer {
                         // Drawn by entry, each draw's semi prims key at their
                         // integer entry and their place in the link order,
                         // as the vertex stage keys every prim.
-                        let links = self.link_bases(scene);
+                        let links = self.link_bases();
                         let near = self.prim_near.get();
                         let link_draw = |color: bool, i: usize| -> Option<psx_blend::LinkDraw> {
                             let links = links.as_ref()?;

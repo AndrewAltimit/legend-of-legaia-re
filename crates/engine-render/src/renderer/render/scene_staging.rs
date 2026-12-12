@@ -100,7 +100,8 @@ impl Renderer {
         // The frame's primitive count, when it draws by entry
         // (`prim_mean_depth`).
         u.gte_sat[2] = self
-            .link_bases(scene)
+            .link_bases()
+            .as_ref()
             .map_or(0.0, |b| b.total.max(1) as f32);
         u.gte_sat[3] = self.psx_stage_width();
         if let Some(c) = self.active_gte_camera() {
@@ -388,7 +389,7 @@ impl Renderer {
         let nclip_textured = self.draw_nclip.borrow().clone();
         let nclip_color = self.color_draw_nclip.borrow().clone();
         let (order_textured, order_color) = self.draw_order.borrow().clone();
-        let links = self.link_bases(scene);
+        let links = self.link_bases();
         let field_prim_order = self.field_prim_order.get() && psx_params[2] >= 0.5;
         let grade = self.color_grade.get();
         // flags[2] is set per draw below: the occlusion word

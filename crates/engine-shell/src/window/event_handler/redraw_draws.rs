@@ -172,6 +172,11 @@ impl<'m> DrawCtx<'_, 'm> {
             .world
             .player_draw_tint()
             .and_then(tint_draw_cue);
+        // Last frame's link-rank buffers, emptied (`ExactScratch::link_marks`).
+        let (mut link_rank_marks, mut color_link_rank_marks) =
+            std::mem::take(&mut app.exact_scratch.borrow_mut().link_marks);
+        link_rank_marks.clear();
+        color_link_rank_marks.clear();
         let mut out = DrawLists {
             draws: Vec::new(),
             color_draws: Vec::new(),
@@ -185,8 +190,8 @@ impl<'m> DrawCtx<'_, 'm> {
             color_occl_fade_marks: Vec::new(),
             body_marks: Vec::new(),
             color_body_marks: Vec::new(),
-            link_rank_marks: Vec::new(),
-            color_link_rank_marks: Vec::new(),
+            link_rank_marks,
+            color_link_rank_marks,
         };
         // Object-effect clips (a raised `+0x42`, field-VM `4C C2`): the
         // draw indices that carry one, staged on the renderer below.

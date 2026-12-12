@@ -29,6 +29,10 @@ pub(super) struct ShadowScratch {
     pub(super) slots: Vec<(u32, u32)>,
 }
 
+/// One draw in [`Renderer::stage_link_bases`]'s sort: its rank, whether it
+/// is a colour draw, its index and its primitive count.
+pub(super) type LinkSortKey = (u32, bool, usize, u32);
+
 /// [`Renderer::link_bases`]'s answer.
 pub(super) struct LinkBases {
     pub(super) textured: Vec<u32>,
@@ -390,6 +394,9 @@ pub struct Renderer {
     pub(super) link_entries: std::cell::Cell<bool>,
     /// [`Self::set_draw_link_rank`]: textured, colour.
     pub(super) draw_link_rank: std::cell::RefCell<(Vec<u32>, Vec<u32>)>,
+    /// [`Self::stage_link_bases`]: the sort's scratch and the scene's
+    /// answer, kept so a frame reuses their buffers.
+    pub(super) link_bases: std::cell::RefCell<(Vec<LinkSortKey>, Option<LinkBases>)>,
     /// Derived per-scene point lights (world space), staged by the host
     /// via [`Self::set_scene_lights`]. Cleared on scene change.
     pub(super) scene_lights:
@@ -1059,34 +1066,69 @@ impl Renderer {
         *self.draw_link_rank.borrow_mut() = (textured, color);
     }
 
-    /// The number of primitives linked ahead of each draw of `scene`
-    /// (textured, colour) and the frame's total, when it draws by entry.
-    pub(super) fn link_bases(&self, scene: &crate::Scene<'_>) -> Option<LinkBases> {
+    /// [`Self::set_draw_link_rank`] from marks, into the last frame's
+    /// buffers: `textured.0` draws ranked `fill` but for each `(draw, rank)`
+    /// of `textured.1` (a mark past the draws is dropped), the same for
+    /// `color`.
+    pub fn set_draw_link_rank_marks(
+        &self,
+        fill: u32,
+        textured: (usize, &[(usize, u32)]),
+        color: (usize, &[(usize, u32)]),
+    ) {
+        let mut ranks = self.draw_link_rank.borrow_mut();
+        let (t, c) = &mut *ranks;
+        for (v, (n, marks)) in [(t, textured), (c, color)] {
+            v.clear();
+            v.resize(n, fill);
+            for &(i, rank) in marks {
+                if let Some(slot) = v.get_mut(i) {
+                    *slot = rank;
+                }
+            }
+        }
+    }
+
+    /// Stage the number of primitives linked ahead of each draw of `scene`
+    /// (textured, colour) and the frame's total, when it draws by entry:
+    /// the render's one reckoning of it, which [`Self::link_bases`] then
+    /// reads for every pass of the scene. Reuses the last scene's buffers.
+    pub(super) fn stage_link_bases(&self, scene: &crate::Scene<'_>) {
+        let mut cache = self.link_bases.borrow_mut();
+        let (order, slot) = &mut *cache;
         if !self.link_entries_active() {
-            return None;
+            *slot = None;
+            return;
         }
         let ranks = self.draw_link_rank.borrow();
         let rank = |v: &[u32], i: usize| v.get(i).copied().unwrap_or(0);
-        let mut order: Vec<(u32, bool, usize, u32)> = scene
-            .draws
-            .iter()
-            .enumerate()
-            .map(|(i, d)| (rank(&ranks.0, i), false, i, d.mesh.prim_count))
-            .chain(
-                scene
-                    .color_draws
-                    .iter()
-                    .enumerate()
-                    .map(|(i, d)| (rank(&ranks.1, i), true, i, d.mesh.prim_count)),
-            )
-            .collect();
+        order.clear();
+        order.extend(
+            scene
+                .draws
+                .iter()
+                .enumerate()
+                .map(|(i, d)| (rank(&ranks.0, i), false, i, d.mesh.prim_count))
+                .chain(
+                    scene
+                        .color_draws
+                        .iter()
+                        .enumerate()
+                        .map(|(i, d)| (rank(&ranks.1, i), true, i, d.mesh.prim_count)),
+                ),
+        );
         order.sort_unstable();
-        let mut out = LinkBases {
-            textured: vec![0; scene.draws.len()],
-            color: vec![0; scene.color_draws.len()],
+        let out = slot.get_or_insert_with(|| LinkBases {
+            textured: Vec::new(),
+            color: Vec::new(),
             total: 0,
-        };
-        for (_, color, i, n) in order {
+        });
+        out.textured.clear();
+        out.textured.resize(scene.draws.len(), 0);
+        out.color.clear();
+        out.color.resize(scene.color_draws.len(), 0);
+        out.total = 0;
+        for &(_, color, i, n) in order.iter() {
             let slot = if color {
                 &mut out.color[i]
             } else {
@@ -1095,7 +1137,12 @@ impl Renderer {
             *slot = out.total;
             out.total += n;
         }
-        Some(out)
+    }
+
+    /// The scene's link bases [`Self::stage_link_bases`] reckoned, `None`
+    /// when it does not draw by entry.
+    pub(super) fn link_bases(&self) -> std::cell::Ref<'_, Option<LinkBases>> {
+        std::cell::Ref::map(self.link_bases.borrow(), |c| &c.1)
     }
 
     /// Keep a CPU copy of every mesh uploaded from here on

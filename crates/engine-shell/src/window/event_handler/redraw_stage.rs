@@ -1344,6 +1344,9 @@ impl ExactActorPlace {
 
 /// The buffers a redraw's GTE body placement reuses between frames: the
 /// pose a body shows, its objects' GTE state, and the NPC slots placed.
+/// One draw's place in the overworld's link order: `(draw index, rank)`.
+pub(crate) type LinkMark = (usize, u32);
+
 #[derive(Default)]
 pub(crate) struct ExactScratch {
     pub(super) pose: Vec<([i16; 3], [i16; 3])>,
@@ -1352,6 +1355,10 @@ pub(crate) struct ExactScratch {
     /// posed-override pass.
     pub(super) battle_gte: Vec<legaia_render_kernels::gte::ActorGteBone>,
     pub(super) placed: Vec<u8>,
+    /// The overworld's link-rank marks (`DrawLists::link_rank_marks`,
+    /// textured then colour), handed back after the frame stages them so
+    /// the next frame's marks reuse the buffers.
+    pub(super) link_marks: (Vec<LinkMark>, Vec<LinkMark>),
 }
 
 /// One GTE-placed NPC's recorded mesh halves (`npc_exact_place`), with the

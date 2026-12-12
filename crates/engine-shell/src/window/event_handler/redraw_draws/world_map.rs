@@ -38,6 +38,13 @@ impl<'m> DrawCtx<'_, 'm> {
         // the sweep's order, the ground last.
         use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
         let actor_rank = overworld_link_rank(Link::Actor, (0, 0));
+        // Only a PSX frame links by entry (`Renderer::prim_link_order_active`),
+        // so only it marks; room for every terrain draw's mark at once.
+        let link_marks = self.r.psx_mode();
+        if link_marks {
+            link_rank_marks.reserve(app.world_map_terrain_draws.len() + 4);
+            color_link_rank_marks.reserve(app.world_map_terrain_color_draws.len() + 4);
+        }
         // World-map continent = two layers, both in the shared
         // player / entity-marker world frame:
         //
@@ -72,7 +79,9 @@ impl<'m> DrawCtx<'_, 'm> {
             None => store.ground_heightfield.as_ref(),
         };
         if let Some(hf_mesh) = ground {
-            link_rank_marks.push((draws.len(), overworld_link_rank(Link::Ground, (0, 0))));
+            if link_marks {
+                link_rank_marks.push((draws.len(), overworld_link_rank(Link::Ground, (0, 0))));
+            }
             draws.push(SceneDraw {
                 mesh: hf_mesh,
                 mvp: cam,
@@ -249,19 +258,21 @@ impl<'m> DrawCtx<'_, 'm> {
                     .is_some_and(|k| k.colour_word_flagged())
                     && i < deco_start
                     && !word_cleared(app.world_map_terrain_keys.get(i));
-                link_rank_marks.push((
-                    draws.len(),
-                    if i < deco_start {
-                        actor_rank
-                    } else {
-                        overworld_link_rank(
-                            Link::Decoration,
-                            app.world_map_terrain_cells
-                                .get(i)
-                                .map_or((0, 0), |k| k.cell),
-                        )
-                    },
-                ));
+                if link_marks {
+                    link_rank_marks.push((
+                        draws.len(),
+                        if i < deco_start {
+                            actor_rank
+                        } else {
+                            overworld_link_rank(
+                                Link::Decoration,
+                                app.world_map_terrain_cells
+                                    .get(i)
+                                    .map_or((0, 0), |k| k.cell),
+                            )
+                        },
+                    ));
+                }
                 order_marks.push((
                     draws.len(),
                     u8::from(far) * DRAW_ORDER_FAR_CORNER
@@ -318,19 +329,21 @@ impl<'m> DrawCtx<'_, 'm> {
                     .is_some_and(|k| k.colour_word_flagged())
                     && i < color_deco_start
                     && !word_cleared(app.world_map_terrain_color_keys.get(i));
-                color_link_rank_marks.push((
-                    color_draws.len(),
-                    if i < color_deco_start {
-                        actor_rank
-                    } else {
-                        overworld_link_rank(
-                            Link::Decoration,
-                            app.world_map_terrain_color_cells
-                                .get(i)
-                                .map_or((0, 0), |k| k.cell),
-                        )
-                    },
-                ));
+                if link_marks {
+                    color_link_rank_marks.push((
+                        color_draws.len(),
+                        if i < color_deco_start {
+                            actor_rank
+                        } else {
+                            overworld_link_rank(
+                                Link::Decoration,
+                                app.world_map_terrain_color_cells
+                                    .get(i)
+                                    .map_or((0, 0), |k| k.cell),
+                            )
+                        },
+                    ));
+                }
                 color_order_marks.push((
                     color_draws.len(),
                     u8::from(far) * DRAW_ORDER_FAR_CORNER
@@ -365,7 +378,9 @@ impl<'m> DrawCtx<'_, 'm> {
                 store.meshes.get(*mesh_idx)
             };
             if let Some(mesh) = baked {
-                link_rank_marks.push((draws.len(), actor_rank));
+                if link_marks {
+                    link_rank_marks.push((draws.len(), actor_rank));
+                }
                 order_marks.push((draws.len(), record_order(Some(&p.key))));
                 draws.push(SceneDraw {
                     mesh,
@@ -376,7 +391,9 @@ impl<'m> DrawCtx<'_, 'm> {
         }
         for p in &store.posed.posed_prop_live_v {
             let mesh = &p.mesh;
-            link_rank_marks.push((draws.len(), actor_rank));
+            if link_marks {
+                link_rank_marks.push((draws.len(), actor_rank));
+            }
             order_marks.push((draws.len(), record_order(Some(&p.key))));
             draws.push(SceneDraw {
                 mesh,
@@ -387,7 +404,9 @@ impl<'m> DrawCtx<'_, 'm> {
         for p in &store.posed.posed_prop_baked_c {
             let mesh_idx = &p.mesh;
             if let Some(mesh) = store.color_meshes.get(*mesh_idx) {
-                color_link_rank_marks.push((color_draws.len(), actor_rank));
+                if link_marks {
+                    color_link_rank_marks.push((color_draws.len(), actor_rank));
+                }
                 color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
                 color_draws.push(ColorSceneDraw {
                     mesh,
@@ -398,7 +417,9 @@ impl<'m> DrawCtx<'_, 'm> {
         }
         for p in &store.posed.posed_prop_live_c {
             let mesh = &p.mesh;
-            color_link_rank_marks.push((color_draws.len(), actor_rank));
+            if link_marks {
+                color_link_rank_marks.push((color_draws.len(), actor_rank));
+            }
             color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
             color_draws.push(ColorSceneDraw {
                 mesh,
@@ -464,7 +485,10 @@ impl<'m> DrawCtx<'_, 'm> {
                     ) {
                         clip_marks.push((draws.len(), c));
                     }
-                    link_rank_marks.push((draws.len(), overworld_link_rank(Link::Player, (0, 0))));
+                    if link_marks {
+                        link_rank_marks
+                            .push((draws.len(), overworld_link_rank(Link::Player, (0, 0))));
+                    }
                     draws.push(SceneDraw {
                         mesh,
                         mvp: cam * model,

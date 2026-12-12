@@ -375,19 +375,13 @@ impl PlayWindowApp {
             // The overworld: the marks its pass staged, the effect nodes'
             // place for any draw it left out.
             use legaia_engine_field::camera_frame::{OverworldLinkClass, overworld_link_rank};
-            let fill = |n: usize, marks: &[(usize, u32)]| {
-                let mut v = vec![overworld_link_rank(OverworldLinkClass::Effect, (0, 0)); n];
-                for &(i, rank) in marks {
-                    if let Some(slot) = v.get_mut(i) {
-                        *slot = rank;
-                    }
-                }
-                v
-            };
-            r.set_draw_link_rank(
-                fill(draws.len(), &link_rank_marks),
-                fill(color_draws.len(), &color_link_rank_marks),
+            r.set_draw_link_rank_marks(
+                overworld_link_rank(OverworldLinkClass::Effect, (0, 0)),
+                (draws.len(), &link_rank_marks),
+                (color_draws.len(), &color_link_rank_marks),
             );
+            // The buffers back for the next frame's marks.
+            self.exact_scratch.borrow_mut().link_marks = (link_rank_marks, color_link_rank_marks);
         } else if r.link_entries_active() {
             use legaia_engine_field::camera_frame::BattleLinkClass as Link;
             let stage = r.occlusion_env_draws();
