@@ -148,8 +148,14 @@ impl PlayWindowApp {
             Some(g) => {
                 log::info!(
                     "dance venue: {} textured + {} untextured triangles, hud page {}",
-                    g.textured.indices.len() / 3,
-                    g.untextured.indices.len() / 3,
+                    g.hall
+                        .iter()
+                        .map(|h| h.textured.indices.len() / 3)
+                        .sum::<usize>(),
+                    g.hall
+                        .iter()
+                        .map(|h| h.untextured.indices.len() / 3)
+                        .sum::<usize>(),
                     g.hud_staged
                 );
                 self.dance_cast_surface.set_assets(g.cast_assets.clone());
@@ -241,18 +247,22 @@ impl PlayWindowApp {
             psx: r.psx_mode(),
         };
         let mut built = VenueMeshCache::new();
-        let mut textured = VenueTexturedBake::default();
-        let mut untextured = VenueColorBake::default();
+        // Each record into the half of its link rule: a record with flag
+        // `0x800` links at its farthest corner (`FUN_80045194`), the rest at
+        // their corners' mean.
+        let mut hall: [super::VenueHallHalf; 2] = Default::default();
         for vd in &venue.draws {
+            let h = &mut hall[usize::from(vd.draw.far_corner_order)];
             append_venue_draw(
                 &venue,
                 &mut built,
                 vd,
                 shade,
-                &mut textured,
-                &mut untextured,
+                &mut h.textured,
+                &mut h.untextured,
             );
         }
+        let textured = &mut hall[0].textured;
         // The walk-ground heightfield, already in world space.
         if let Some(hf) = venue
             .scene
@@ -288,12 +298,7 @@ impl PlayWindowApp {
             vram,
             cpu_vram: venue.resources.vram.clone(),
             hud_staged: venue.hud_staged,
-            textured,
-            untextured,
-            textured_gpu: None,
-            textured_kept: None,
-            untextured_gpu: None,
-            untextured_kept: None,
+            hall,
             markers,
             props,
             venue: Some(venue),
@@ -322,36 +327,38 @@ impl PlayWindowApp {
         let (Some(r), Some(g)) = (self.win.renderer.as_ref(), self.dance_venue_gpu.as_mut()) else {
             return;
         };
-        let t = &g.textured;
-        let kept = psx_gpu_visible_indices(&camera, &t.positions, [0.0; 3], &t.indices);
-        if g.textured_kept.as_ref() != Some(&kept) {
-            g.textured_gpu = (!kept.is_empty())
-                .then(|| {
-                    r.upload_vram_mesh(
-                        &t.positions,
-                        &t.uvs,
-                        &t.cba_tsb,
-                        &t.normals,
-                        &t.colors,
-                        &kept,
-                    )
-                    .map_err(|e| log::warn!("dance venue: textured upload failed: {e:#}"))
-                    .ok()
-                })
-                .flatten();
-            g.textured_kept = Some(kept);
-        }
-        let c = &g.untextured;
-        let kept = psx_gpu_visible_indices(&camera, &c.positions, [0.0; 3], &c.indices);
-        if g.untextured_kept.as_ref() != Some(&kept) {
-            g.untextured_gpu = (!kept.is_empty())
-                .then(|| {
-                    r.upload_color_mesh_blended(&c.positions, &c.colors, &kept, &c.blend)
-                        .map_err(|e| log::warn!("dance venue: untextured upload failed: {e:#}"))
+        for h in &mut g.hall {
+            let t = &h.textured;
+            let kept = psx_gpu_visible_indices(&camera, &t.positions, [0.0; 3], &t.indices);
+            if h.textured_kept.as_ref() != Some(&kept) {
+                h.textured_gpu = (!kept.is_empty())
+                    .then(|| {
+                        r.upload_vram_mesh(
+                            &t.positions,
+                            &t.uvs,
+                            &t.cba_tsb,
+                            &t.normals,
+                            &t.colors,
+                            &kept,
+                        )
+                        .map_err(|e| log::warn!("dance venue: textured upload failed: {e:#}"))
                         .ok()
-                })
-                .flatten();
-            g.untextured_kept = Some(kept);
+                    })
+                    .flatten();
+                h.textured_kept = Some(kept);
+            }
+            let c = &h.untextured;
+            let kept = psx_gpu_visible_indices(&camera, &c.positions, [0.0; 3], &c.indices);
+            if h.untextured_kept.as_ref() != Some(&kept) {
+                h.untextured_gpu = (!kept.is_empty())
+                    .then(|| {
+                        r.upload_color_mesh_blended(&c.positions, &c.colors, &kept, &c.blend)
+                            .map_err(|e| log::warn!("dance venue: untextured upload failed: {e:#}"))
+                            .ok()
+                    })
+                    .flatten();
+                h.untextured_kept = Some(kept);
+            }
         }
         // The step-marker tiles, on the mesh each one's flipbook staged.
         let game = self.session.host.world.minigames.dance.as_ref();
@@ -473,8 +480,10 @@ impl PlayWindowApp {
                     out.push('\n');
                 }
             };
-            if let Some(k) = g.textured_kept.as_ref() {
-                dump("hall".into(), &g.textured, k);
+            for h in &g.hall {
+                if let Some(k) = h.textured_kept.as_ref() {
+                    dump("hall".into(), &h.textured, k);
+                }
             }
             for p in &g.props {
                 if let Some((key, kt, _)) = p.shown.as_ref()

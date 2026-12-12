@@ -250,8 +250,13 @@ impl<'m> DrawCtx<'_, 'm> {
             // mode `0x18` with no 3D scene - the ringside still and the
             // INTERVAL / ROUND screens are the whole frame.
         } else if let Some(g) = store.dance_venue_gpu.as_ref() {
+            use legaia_engine_render::DRAW_ORDER_FAR_CORNER;
             let DrawLists {
-                draws, color_draws, ..
+                draws,
+                color_draws,
+                order_marks,
+                color_order_marks,
+                ..
             } = &mut out;
             // The dance venue owns the 3D frame: the `other7` hall the
             // dance entry loads, under the venue camera the frame
@@ -260,20 +265,31 @@ impl<'m> DrawCtx<'_, 'm> {
             // is a scene of its own.
             // The hall, baked in raw world coordinates and cut to the
             // triangles the PSX GPU draws from this eye
-            // (`refresh_dance_venue_view`).
-            if let Some(mesh) = g.textured_gpu.as_ref() {
-                draws.push(SceneDraw {
-                    mesh,
-                    mvp: cam,
-                    cue: None,
-                });
-            }
-            if let Some(mesh) = g.untextured_gpu.as_ref() {
-                color_draws.push(ColorSceneDraw {
-                    mesh,
-                    mvp: cam,
-                    cue: None,
-                });
+            // (`refresh_dance_venue_view`), one draw per link rule: the
+            // records carrying flag `0x800` link at their farthest corner,
+            // as a field cell's do (`FUN_80045194`).
+            for (far, h) in g.hall.iter().enumerate() {
+                let order = if far == 1 { DRAW_ORDER_FAR_CORNER } else { 0 };
+                if let Some(mesh) = h.textured_gpu.as_ref() {
+                    if order != 0 {
+                        order_marks.push((draws.len(), order));
+                    }
+                    draws.push(SceneDraw {
+                        mesh,
+                        mvp: cam,
+                        cue: None,
+                    });
+                }
+                if let Some(mesh) = h.untextured_gpu.as_ref() {
+                    if order != 0 {
+                        color_order_marks.push((color_draws.len(), order));
+                    }
+                    color_draws.push(ColorSceneDraw {
+                        mesh,
+                        mvp: cam,
+                        cue: None,
+                    });
+                }
             }
             // The step-marker tiles: the wall panels and stage screens.
             for m in &g.markers {
@@ -292,9 +308,14 @@ impl<'m> DrawCtx<'_, 'm> {
                     });
                 }
             }
-            // The animated props: the spotlight beams and their fixtures.
+            // The animated props: the spotlight beams and their fixtures,
+            // each on its own record's link rule.
             for p in &g.props {
+                let order = u8::from(p.venue_draw.draw.far_corner_order) * DRAW_ORDER_FAR_CORNER;
                 if let Some(mesh) = p.textured_gpu.as_ref() {
+                    if order != 0 {
+                        order_marks.push((draws.len(), order));
+                    }
                     draws.push(SceneDraw {
                         mesh,
                         mvp: cam,
@@ -302,6 +323,9 @@ impl<'m> DrawCtx<'_, 'm> {
                     });
                 }
                 if let Some(mesh) = p.untextured_gpu.as_ref() {
+                    if order != 0 {
+                        color_order_marks.push((color_draws.len(), order));
+                    }
                     color_draws.push(ColorSceneDraw {
                         mesh,
                         mvp: cam,
