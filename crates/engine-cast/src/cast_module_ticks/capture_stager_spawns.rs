@@ -314,8 +314,12 @@ pub fn call_wave_folds(action_id: u8) -> bool {
 /// PROT 0946's wave record the stager's arm 1 seats.
 pub const CALL_WAVE_WAVE_RECORD: u32 = 0x801F_7BF8;
 /// The handle table `0x801F7F30` arm 1 fills: sixteen slots, and arm 1 seats
-/// only into a null one (`0x801F7894..0x801F78A8`). Nothing in the body
-/// clears a slot as its part dies, so a cast seats sixteen waves at most.
+/// only into a null one (`0x801F7894..0x801F78A8`). The module's epilogue
+/// frees, on every pass, each slot whose part has ended (`lw v0,0x10(v0)` /
+/// `andi v0,v0,0x8` / `sw zero,0x0(v1)` at `0x801F7660..0x801F7684`), so
+/// sixteen waves live at most and the caller keeps seating new ones as old
+/// ones end: a recording of `garmel_zeto_pre_big_wave` seats twenty-nine
+/// over the cast, eight or nine alive at a time.
 pub const CALL_WAVE_WAVE_SLOTS: usize = 16;
 
 /// PROT 0946's stager `FUN_801F76C4`, reached through `gp[+0x714]` from its
@@ -324,7 +328,7 @@ pub const CALL_WAVE_WAVE_SLOTS: usize = 16;
 /// | Arm | Caller | Seats |
 /// |---:|---|---|
 /// | 0 | `0x801F78CC`, every eleven frames (Call Wave) | `0x801F7928`, `0x801F79C0`, `0x801F7A08` on the caller (`0x801F76F8..0x801F7744`), then eight rays `0x801F7970`, ray `k` stored after its seat `+0x54 = k + r % 3`, `+0x84 = r % 256 - 0x80`, `+0xBA = r % 128`, `+0xB6 = r % 256 + 0x1000`, `+0x28 = 0x200 k + r % 512 - 0x100`, one `rand()` each in that order (`0x801F774C..0x801F7840`) |
-/// | 1 | `0x801F7C44`, every five frames (Big Wave) | while the phase `ctx[+0x279]` is below `7`, one wave `0x801F7BF8` into the first null slot of the handle table ([`CALL_WAVE_WAVE_SLOTS`]), none once it is full (`0x801F7870..0x801F78AC`) |
+/// | 1 | `0x801F7C44`, every five frames (Big Wave) | while the phase `ctx[+0x279]` is below `7`, one wave `0x801F7BF8` into the first null slot of the handle table ([`CALL_WAVE_WAVE_SLOTS`]), none while all sixteen hold a live wave (`0x801F7870..0x801F78AC`) |
 ///
 /// Every call is `FUN_80021B04(caller + 0x14, caller + 0x24, record, 0x1000)`.
 /// `rand()` is `FUN_80056798`, never negative, so each `%` is the plain
@@ -335,7 +339,7 @@ pub fn call_wave_stager_spawns(
     arm: u8,
     caller: StagerCaller,
     phase: u8,
-    waves_seated: usize,
+    waves_live: usize,
     rand: &mut dyn FnMut() -> u32,
 ) -> Vec<StagerSpawn> {
     match arm {
@@ -362,7 +366,7 @@ pub fn call_wave_stager_spawns(
             }
             out
         }
-        1 if phase < 7 && waves_seated < CALL_WAVE_WAVE_SLOTS => {
+        1 if phase < 7 && waves_live < CALL_WAVE_WAVE_SLOTS => {
             vec![on_caller(CALL_WAVE_WAVE_RECORD, caller, 0x1000)]
         }
         _ => Vec::new(),

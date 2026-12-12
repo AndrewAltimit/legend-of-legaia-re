@@ -265,12 +265,14 @@ impl World {
             {
                 glow.state.world_y = legaia_engine_cast::cast_module_ticks::VERA_SPARK_HEIGHT;
             }
-            // PROT 0946's arm 1 fills a sixteen-slot handle table nothing
-            // empties during the cast: the waves this cast has seated.
+            // PROT 0946's arm 1 fills a sixteen-slot handle table, and the
+            // module's epilogue frees every slot whose part has ended, on
+            // every pass (`+0x10 & 8` -> `sw zero`, `0x801F7654..0x801F7690`):
+            // the waves still live.
             let waves = self.casting.active_summon.as_ref().map_or(0, |sc| {
                 sc.parts
                     .iter()
-                    .filter(|p| p.tag == Some(CALL_WAVE_WAVE_RECORD))
+                    .filter(|p| p.tag == Some(CALL_WAVE_WAVE_RECORD) && !p.finished)
                     .count()
             });
             // PROT 0963's arms 1 and 3 aim off battle slot 3
