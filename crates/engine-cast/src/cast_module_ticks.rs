@@ -30,7 +30,7 @@
 //! dump prints at the VA: a band image ends in a byte-identical copy of a
 //! sibling's tail, so seven of these addresses were catalogued against an
 //! image that only holds the residue
-//! (`docs/subsystems/cast-module.md#a-module-image-ends-in-another-images-bytes`).
+//! (`docs/subsystems/cast-module/anatomy.md#a-module-image-ends-in-another-images-bytes`).
 //!
 //! ## What is ported, and what is not
 //!

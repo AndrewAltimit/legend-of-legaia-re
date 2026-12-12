@@ -58,7 +58,7 @@ mechanical - no judgement, no dump filename ([why a filename is not evidence:
    shorter image's own length - build residue, not shared library code. Nine
    images end in PROT 0899's (the menu overlay, slot A, a different base),
    which is what settles the direction. Full argument:
-   [`cast-module.md`](../../subsystems/cast-module.md#a-module-image-ends-in-another-images-bytes).
+   [`cast-module.md`](../../subsystems/cast-module/anatomy.md#a-module-image-ends-in-another-images-bytes).
 
 ## Worklist runs that own no dump
 
