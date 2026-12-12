@@ -5293,7 +5293,7 @@ retail's closer than it was; the full mix scores those seconds at one lag on a h
 three, and the engine's recording held two sounds retail's never does: at `+17.3` s and `+18.8..19.5` s,
 each fallen member's clip-`7` cues (the thud `0x12` and a cry, `0x56` / `0x62` / `0x5C`). Retail commits
 the clip and never reaches the cue frames, because PROT 0961's arm 5 freezes the fallen and ends the
-fight on its last pass ([the wipe freezes the fallen](cast-module.md#the-fourteen-phase-chain-bodies)). With the
+fight on its last pass ([the wipe freezes the fallen](cast-module/routine-catalogue-bodies.md#the-fourteen-phase-chain-bodies)). With the
 freeze and the end in, `cast` reads `0.997` at `+0.01` dB (from `0.994` at `-0.10`) and `cast_core`
 `0.999` at `0.00` dB (from `-0.11`). Grade `disassembly` + `capture`.
 

@@ -342,7 +342,7 @@ Filmed on retail's own steps and `rand()` words (the strict films), the step is 
 
 Each fix was a framing order inside a cast module, read from its disassembly:
 
-- PROT 0941's Steal calls case 6 before each arm turns the thief, so a pass frames the heading the pass before left; its `0xFF` arm frames nothing ([its notes](../subsystems/cast-module.md#fourteen-trampoline-arm-bodies)).
+- PROT 0941's Steal calls case 6 before each arm turns the thief, so a pass frames the heading the pass before left; its `0xFF` arm frames nothing ([its notes](../subsystems/cast-module/routine-catalogue-bodies.md#fourteen-trampoline-arm-bodies)).
 - A pass whose last gate returns `0` spends its drift for the whole pass, in the capture band's `0x70` and the summon band's `0x36` (Glare, Dark Typhoon, Big Wave, Lapis Wave, Iota).
 - PROT 0917's climb gates on the TR y global, which the walker that lands arm 0's cut has already reset.
 - PROT 0903's `0xFF` arm frames case 8 once more.

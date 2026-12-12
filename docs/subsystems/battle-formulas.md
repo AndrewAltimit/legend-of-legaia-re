@@ -982,7 +982,7 @@ Orb  (PROT 0911):  heal = (level << 6) + 0x1C0,  across the party row (unsigned 
 `level` is the caster's [magic level](#scale---fun_801dd864-and-the-element-matrix)
 for the cast spell (`1..9`). Recovery summons skip the roll entirely.
 **Port.** `heal_summon_amount` is Vera's formula; Orb's lives with its tick body
-([cast-module.md](cast-module.md#the-player-seru-bands-tick-bodies-are-code-not-data)).
+([cast-module.md](cast-module/routine-catalogue.md#the-player-seru-bands-tick-bodies-are-code-not-data)).
 
 ### Summon spell XP + magic level-up
 

@@ -772,7 +772,7 @@ dispatched.
 
 So a monster's whole-party move still lands on the standing member's seat, and any move whose module waits for the
 party to settle (Neo Star Slash, Chaos Breath, Doomsday's arm `0x0C`, the
-[same walk](../../subsystems/cast-module.md#twelve-capture-class-bodies-with-full-ports)) hangs
+[same walk](../../subsystems/cast-module/routine-catalogue.md#twelve-capture-class-bodies-with-full-ports)) hangs
 the battle. A single-target move never lands there. The picker `FUN_801E9FD4` draws a party seat as
 `rand() % ctx[+0]` with no HP test (`0x801EA1A8..0x801EA1F8`, `0x801EA8CC..0x801EA918`), so it can name the
 standing seat, but the redirect `FUN_801DB124` runs on every monster pick straight after it (`0x801DAF48..0x801DAF50`)

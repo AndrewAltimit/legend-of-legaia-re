@@ -2027,7 +2027,7 @@ The same pass reads more than the rate. Both `seats.csv` files carry each seat's
 a cursor apart on the same non-idle clip, the acting seat's live pair apart, and the arm
 in which each seat's HP first moves. Over the enemy set the HP arms agree on every film,
 which is how Water Hazard's missing numerals read as a popup the sweep never raised
-rather than a hit landing late ([the popup push](../subsystems/cast-module.md#tick-bodies)).
+rather than a hit landing late ([the popup push](../subsystems/cast-module/routine-catalogue.md#tick-bodies)).
 The clip column found the band's close: six films ran their last arm `15` to `45` ticks
 past retail's while the engine waited for the caster's clip to end, where retail's
 recordings leave with the caster mid-clip, parked or frozen; without the wait their Done band reads `.95` to `.99`, with it `.77` to `.89`. The clip column then listed each body's own
@@ -2036,7 +2036,7 @@ through its arm, Medusa stands on the keyframe Glare's cut hid her on, and Earth
 Hyper Crush and Rolling Flare release their park on the pass that stages the idle
 ([cast module](../subsystems/cast-module/damage-draws.md#a-staged-caster-clip-between-its-stage-and-its-idle)).
 The position column found Divide's and Clone's halves on one side of the old seat
-([the split](../subsystems/cast-module.md#fourteen-trampoline-arm-bodies)). A dead
+([the split](../subsystems/cast-module/routine-catalogue-bodies.md#fourteen-trampoline-arm-bodies)). A dead
 monster's clip `4` against the engine's `0` is bookkeeping, and so is seat 7 reading
 live on retail's side outside a strike: the bare seat keeps its last creature's bytes.
 

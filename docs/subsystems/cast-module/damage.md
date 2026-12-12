@@ -33,7 +33,7 @@ Read off the `a0` set at each `jal` into `0x801DD0AC` / `0x801DD4B0` /
 | 966 stager `0x801F8D64` | `FUN_801DD4B0` | `0x100` |
 | 966 tick body | `FUN_801DD4B0` at `0x801F8610` | `0x327` |
 
-Further constants are in the [tick-body tables](../cast-module.md#tick-bodies).
+Further constants are in the [tick-body tables](routine-catalogue.md#tick-bodies).
 `World::baked_module_power` seeds the engine's wrappers from these
 (`cast_module_ticks::baked_power_for`, `CAPTURE_SITE_POWERS`), feeding
 `capture_bypass_predamage` / `capture_respect_predamage`.

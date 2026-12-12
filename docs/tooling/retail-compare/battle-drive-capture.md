@@ -475,11 +475,11 @@ an orbit clock. `evil_medallion_rage_battle` is one.
   forced cast included, which is how the Cort and Delilas captures reach `0x6F`
   / `0x70`. Three behaviours sit behind it: Dohati's Chaos Breath arm 3 spends
   the caster's `+0x170` gauge the pick is gated on
-  ([cast module](../../subsystems/cast-module.md#the-twelve-bodies-the-trampoline-map-names));
+  ([cast module](../../subsystems/cast-module/routine-catalogue.md#the-twelve-bodies-the-trampoline-map-names));
   Mystic Circle and Doomsday report done so the band leaves `0x70`; and Cort's
   Mystic Shield halves the party's damage until he is at half HP and keeps his
   Evil Seru Magic shut until then
-  ([cast module](../../subsystems/cast-module.md#the-fourteen-trampoline-arms-that-are-the-bands-other-tick-bodies)).
+  ([cast module](../../subsystems/cast-module/routine-catalogue-bodies.md#the-fourteen-trampoline-arms-that-are-the-bands-other-tick-bodies)).
   Neither boss fight involved is a scripted loss: no story flag 0 latch precedes
   `dohaty` P2[10]'s `3E FF 0A` (Dohati, monster `0x8A`) or `chitei2` P2[13]'s
   `3E FF 0D` (Cort, `0xB4`).
