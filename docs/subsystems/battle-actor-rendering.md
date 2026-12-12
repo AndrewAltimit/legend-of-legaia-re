@@ -470,6 +470,10 @@ The near-camera ghost pass writes the same top byte: it clears `0x83000000` on e
 
 A killed monster also **sinks** while it fades: the same arm adds `(record[+0x1F] * step) >> 2` to its height `+0x36` each pass and stores `1` into its render node's `+0x42` (`0x800504AC`). That halfword sends every object of the body through `FUN_80048A08`'s clipping arm (`FUN_8001C204` then `FUN_8002735C`, `0x80048E84..0x80048FE4`) under object-effect row 0, which battle setup seeds as the floor's half space (`lo = -0x7FFF`, `hi = 0`; [renderer](renderer/mesh-leaf.md#what-a-raised-0x42-draws)). So the body goes down through the stage floor and is gone once it is wholly below.
 
+The clipping renderer sets the blend its own way. The dispatcher ORs the word's ABR over each page's, but `FUN_8002735C` builds each packet's command from the group's mode byte `& 0xF6`, raising `0x02` on the word's bit 31 (`0x80027480..0x800274B0`), and its clip `FUN_80027F00` writes each page word as `(page & 0x19F) | rule << 5` (`0x8002810C..0x80028124`), the rule being the word's bits 24/25 under bit 31 and `0` otherwise.
+
+So a sinking body's semi-transparent groups blend at the fade's `B + F` whatever their own rule, and a raised summon creature's opaque word draws them at `B/2 + F/2`. The hosts apply it to every body drawn this way (`battle_body_blend::apply_table_body_blend`, `BattleActorDrawPlan::apply_body_blend_on`), and `retail-exec`'s `tmd_render` differential holds every packet's command and page word to it under a varied word.
+
 Both hosts stage the clip per draw from `engine-world-views::battle_draws::battle_actor_floor_clip` (the page through `play_battle_actor_floor_clips`), and both place a body's height with the frame flip (`T(F pos)`), so the sink lowers it.
 
 #### The distance fade
