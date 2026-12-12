@@ -15,7 +15,8 @@
  *
  * Global API (`window.LegaiaTouchPad`):
  *   install(wrap, opts)  build the pad inside `wrap` (positioned); returns
- *                        { setShown(bool), shown(), setCastOffer(text) }.
+ *                        { setShown(bool), shown(), setCastOffer(text),
+ *                          setLook({ opacity, size, vibrate }) }.
  *                        `opts.onPress()` runs
  *                        on every first touch (the page takes focus and
  *                        unlocks audio there, as a canvas click does).
@@ -168,10 +169,61 @@
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     wrap.appendChild(root);
 
+    /* How the player holds the device, the native touch rows' three that a
+     * page can honour: opacity, size (each cluster grows from the corner it
+     * is anchored to, so nothing moves off the picture) and a short motor
+     * tick under each press where the browser has one. */
+    let tick = false;
+    let want = 1;
+    /* A size over 100% grows the D-pad and the face buttons only as far as
+     * every button stays clear of the ones it was clear of at 100% and
+     * inside the pad: a phone held upright has little room. */
+    const fit = () => {
+      const scale = (z) => root.style.setProperty('--tp-scale', String(z));
+      scale(want);
+      if (want <= 1 || !shown) return;
+      const rect = (n) => n.getBoundingClientRect();
+      const meet = (a, b) => a.left < b.right + 4 && b.left < a.right + 4 && a.top < b.bottom + 4 && b.top < a.bottom + 4;
+      const grown = [dpad, face];
+      const fixed = [...shoulders.children, middle];
+      scale(1);
+      const box = rect(root);
+      /* Every pair clear at 100%: the shoulders over the D-pad and the face
+       * buttons move up with them in the layout that stacks them. */
+      const all = [...grown, ...fixed];
+      const clear = [];
+      for (let i = 0; i < all.length; i++) {
+        for (let j = i + 1; j < all.length; j++) {
+          if (!meet(rect(all[i]), rect(all[j]))) clear.push([all[i], all[j]]);
+        }
+      }
+      for (let z = want; z > 1; z = Math.round((z - 0.05) * 100) / 100) {
+        scale(z);
+        const out = all.some((g) => {
+          const r = rect(g);
+          return r.left < box.left - 1 || r.top < box.top - 1 || r.right > box.right + 1 || r.bottom > box.bottom + 1;
+        });
+        if (!out && !clear.some(([g, o]) => meet(rect(g), rect(o)))) return;
+      }
+      scale(1);
+    };
+    const setLook = (look) => {
+      const o = Math.min(100, Math.max(20, +look.opacity || 100));
+      want = Math.min(150, Math.max(60, +look.size || 100)) / 100;
+      root.style.opacity = o === 100 ? '' : String(o / 100);
+      tick = !!look.vibrate && typeof navigator.vibrate === 'function';
+      fit();
+    };
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => fit()).observe(root);
+    root.addEventListener('pointerdown', (e) => {
+      if (tick && e.target !== root) { try { navigator.vibrate(12); } catch (_) {} }
+    }, true);
+
     let shown = false;
     const setShown = (on) => {
       shown = !!on;
       root.classList.toggle('is-hidden', !shown);
+      fit();
       /* Hiding the pad under a held thumb must not leave the button held. */
       if (!shown) for (const r of releases) r();
     };
@@ -189,7 +241,7 @@
         b.node.classList.toggle('is-word', !!text);
       }
     };
-    return { setShown, shown: () => shown, setCastOffer };
+    return { setShown, shown: () => shown, setCastOffer, setLook };
   }
 
   window.LegaiaTouchPad = { install, wantedByDefault };

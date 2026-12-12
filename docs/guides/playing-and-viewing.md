@@ -661,7 +661,9 @@ the pad sits under the picture rather than over it, so the HUD and the scene
 stay clear; a phone turned sideways has it beside the picture, and a tablet or
 fullscreen over it. The title and the screens it opens (the New Game rules, Continue, Options)
 keep it clear of the picture where the screen has room, so their tabs, help line
-and key hint stay readable.
+and key hint stay readable. The **Controls** panel sets how see-through and how
+big the pad is, and a short vibration under each press where the browser offers
+one; the choices are remembered.
 
 **Camera.** Left-mouse drag orbits the camera around your character
 (horizontal) and tilts it (vertical), the wheel zooms in and out, and a

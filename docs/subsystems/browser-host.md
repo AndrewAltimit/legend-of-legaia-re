@@ -279,6 +279,17 @@ choice is stored under `legaia.touch-pad`. Hiding it releases whatever it held. 
 one of its buttons is pressed, prompts name the pad's buttons instead of keys
 (`pad_note_touch`), until a key or a controller is pressed.
 
+The Controls card carries the native touch rows a page can honour: *On-screen
+opacity* (20 to 100%), *On-screen size* (60 to 150%) and *Vibrate on touch*
+(`navigator.vibrate`, a 12 ms tick under each press; the box is disabled where the
+browser has no motor API), stored under `legaia.touch-look` and handed to the pad's
+`setLook`. Size scales the D-pad from its bottom left and the face buttons from
+their bottom right, and the shoulders stacked above them move up with them. A
+size over 100% grows only as far as every button stays clear of the ones it was
+clear of at 100% and inside the pad, re-fitted on a resize: a phone held upright,
+whose band has no spare width, keeps 100%; a phone on its side reaches about
+125%.
+
 On a phone held
 upright (portrait, at most 620px wide) and out of fullscreen the pad sits in a
 band under the picture instead, START and SELECT between the shoulders: over a

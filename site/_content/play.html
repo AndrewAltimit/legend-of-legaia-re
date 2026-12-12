@@ -212,6 +212,11 @@ body.xw-preview .touch-pad { display: none; }
   border-radius: 6px; font-size: 0.75rem; }
 .touch-pad .tp-l2 { left: 3%; } .touch-pad .tp-l1 { left: calc(4% + clamp(44px, 10%, 72px)); }
 .touch-pad .tp-r2 { right: 3%; } .touch-pad .tp-r1 { right: calc(4% + clamp(44px, 10%, 72px)); }
+/* The Controls card's size row (touch-pad.js setLook): the D-pad and the face
+   buttons grow from the corner each is anchored to, no further than keeps them
+   clear of each other and of the other buttons. */
+.touch-pad .tp-dpad { transform: scale(var(--tp-scale, 1)); transform-origin: left bottom; }
+.touch-pad .tp-face { transform: scale(var(--tp-scale, 1)); transform-origin: right bottom; }
 /* Over the picture the shoulders sit on top of the D-pad and the face buttons,
    not in the picture's top corners: there they covered the party's names on the
    field and the pause menu's and the battle's top row. Where the pad has a band
@@ -219,8 +224,8 @@ body.xw-preview .touch-pad { display: none; }
 @supports (width: 1cqw) {
   .touch-pad { container-type: size; }
   .play-canvas-wrap:not(.pad-band) > .touch-pad .tp-shoulder { top: auto; }
-  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-l1, .tp-l2) { bottom: calc(5% + clamp(96px, 24cqw, 170px) + 8px); }
-  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-r1, .tp-r2) { bottom: calc(5% + clamp(110px, 26cqw, 180px) + 8px); }
+  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-l1, .tp-l2) { bottom: calc(5% + clamp(96px, 24cqw, 170px) * var(--tp-scale, 1) + 8px); transform-origin: left bottom; }
+  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-r1, .tp-r2) { bottom: calc(5% + clamp(110px, 26cqw, 180px) * var(--tp-scale, 1) + 8px); transform-origin: right bottom; }
 }
 /* A phone on its side leaves room beside the picture; the pad reaches out into
    it, off the scene, SELECT and START to its top corners. */
@@ -761,6 +766,14 @@ div.play-vis-head { cursor: default; }
             Stick dead zone <input type="range" id="play-stick-dead-zone" min="20" max="80" step="10" value="50">
             <span id="play-stick-dead-zone-value">50%</span>
           </label>
+        </div>
+        <div class="play-btn-row play-touch-look" id="play-touch-look"
+             title="The on-screen controls of a touch screen (the native launcher's touch rows): how see-through and how big they are, and a short vibration under each press where the browser offers one. Remembered for your next visit.">
+          <label class="play-volume">On-screen opacity <input type="range" id="play-touch-opacity" min="20" max="100" step="10" value="100">
+            <span id="play-touch-opacity-value">100%</span></label>
+          <label class="play-volume">On-screen size <input type="range" id="play-touch-size" min="60" max="150" step="10" value="100">
+            <span id="play-touch-size-value">100%</span></label>
+          <label><input type="checkbox" id="play-touch-vibrate"> Vibrate on touch</label>
         </div>
         <p class="play-pad-line">Controller: <span id="play-pad-status">No controller (press a button on one)</span></p>
         <details class="play-rebind" id="play-rebind">
@@ -4453,8 +4466,37 @@ div.play-vis-head { cursor: default; }
         target.addEventListener('pointerdown', onTouch, true);
       }
       touchBtn.addEventListener('click', () => show(!touchPad.shown(), true));
+      /* Opacity, size and the press vibration (the Controls card), kept
+       * beside the pad's own switch. */
+      const LOOK_KEY = 'legaia.touch-look';
+      let look = { opacity: 100, size: 100, vibrate: false };
+      try { look = Object.assign(look, JSON.parse(localStorage.getItem(LOOK_KEY) || '{}')); } catch (_) {}
+      const rows = [['opacity', 'play-touch-opacity'], ['size', 'play-touch-size']];
+      const vib = document.getElementById('play-touch-vibrate');
+      const applyLook = (remember) => {
+        touchPad.setLook(look);
+        for (const [k, id] of rows) {
+          const out = document.getElementById(id + '-value');
+          if (out) out.textContent = look[k] + '%';
+        }
+        if (remember) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (_) {} }
+      };
+      for (const [k, id] of rows) {
+        const input = document.getElementById(id);
+        if (!input) continue;
+        input.value = String(look[k]);
+        input.addEventListener('input', () => { look[k] = +input.value; applyLook(true); });
+      }
+      if (vib) {
+        vib.checked = !!look.vibrate;
+        if (typeof navigator.vibrate !== 'function') vib.disabled = true;
+        vib.addEventListener('change', () => { look.vibrate = vib.checked; applyLook(true); });
+      }
+      applyLook(false);
     } else if (touchBtn) {
       touchBtn.hidden = true;
+      const lookRow = document.getElementById('play-touch-look');
+      if (lookRow) lookRow.hidden = true;
     }
   }
 
