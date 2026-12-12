@@ -585,13 +585,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   }
 
   /* Number the frame's placements in link order, when it draws by entry
-   * (setLinkEntries, PSX mode, the near reject's parameters staged): each
+   * (setLinkEntries, PSX mode, an entry scale staged in u_prim_near.yz -
+   * the near reject's, or the overworld's with the reject off): each
    * takes `_linkBase`, the primitives linked ahead of it, by its `linkClass`
    * and then its place in the list. `Renderer::link_bases`. Returns the
    * frame's primitive count, 0 when it keeps the exact means. */
   _linkFrame(placements) {
     this._linkTotal = 0;
-    if (!this.linkEntries || !this.psxMode || !(this.primNear[0] >= 0.5) || !(this.primNear[1] > 0)) return 0;
+    if (!this.linkEntries || !this.psxMode || !(this.primNear[1] > 0)) return 0;
     const list = placements.map((p, i) => [Number(p.linkClass) || 0, i, p]);
     list.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
     let total = 0;

@@ -265,18 +265,29 @@ impl LegaiaRuntime {
     /// [`camera_frame::prim_near_cut`] the native window's
     /// `Renderer::set_prim_near_reject` call also reads. `retail_camera` is
     /// `false` under the page's debug camera, which retail never had.
-    pub fn play_render_prim_near(&self, retail_camera: bool) -> Vec<f32> {
+    ///
+    /// On the overworld, which runs no near reject there, the word carries
+    /// the entry scale alone (`enable` `0`): the frame links by entry on it
+    /// ([`camera_frame::prim_link_scale`], the native window's
+    /// `Renderer::set_prim_near_reject_linked`).
+    pub fn play_render_prim_near(&mut self, retail_camera: bool) -> Vec<f32> {
         let mode = self
             .scene_host
             .host()
             .map_or(SceneMode::Title, |h| h.world.draw_mode());
-        legaia_render_kernels::prim_near_reject::shader_params(
+        let curve_scale = if mode == SceneMode::WorldMap {
+            self.play_render_curve_scale()
+        } else {
+            0.0
+        };
+        legaia_render_kernels::prim_near_reject::shader_params_linked(
             camera_frame::prim_near_cut(mode, retail_camera),
             camera_frame::prim_gpu_span_h(
                 mode,
                 retail_camera,
                 self.scene_host.camera().globals.0[9] as f32,
             ),
+            camera_frame::prim_link_scale(mode, retail_camera, curve_scale),
         )
         .to_vec()
     }

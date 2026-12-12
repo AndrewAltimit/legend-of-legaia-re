@@ -1077,6 +1077,22 @@
         else if (d.fxFarCorner) order = 1;
         d.meanDepth = 1 + order;
       }
+      /* The overworld draws each ordering-table entry in link order
+       * (camera_frame::prim_link_entries): the lead first, then the
+       * landmarks, then the decorations in the sweep's order
+       * (field_placement_link_ranks, camera_frame::overworld_link_rank, the
+       * native window's link_rank_marks), anything else with the effect
+       * nodes. Guarded against a cached WASM. */
+      if (typeof rt.field_placement_link_ranks !== 'function'
+          || typeof rt.play_render_link_entries !== 'function'
+          || !rt.play_render_link_entries()) return;
+      const ranks = rt.field_placement_link_ranks();
+      const EFFECT_RANK = 1 << 16;
+      for (const d of draws) {
+        if (d.placeIdx !== undefined) d.linkClass = ranks[d.placeIdx] | 0;
+        else if (d.effectPlayer) d.linkClass = 0;
+        else d.linkClass = EFFECT_RANK;
+      }
     }
 
     _settleDraws(rt, placements, vp) {

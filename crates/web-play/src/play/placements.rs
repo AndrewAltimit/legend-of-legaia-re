@@ -212,6 +212,30 @@ impl LegaiaRuntime {
             .collect()
     }
 
+    /// Per-placement place in the overworld's link order (parallel to
+    /// [`Self::field_placement_slots`], the page's `linkClass`): a landmark
+    /// links with the actors, a decoration after `decoration_start` in the
+    /// sweep's order by its cell (`camera_frame::overworld_link_rank`, the
+    /// native world-map branch's `link_rank_marks`). Read only while the
+    /// frame links by entry (`play_render_link_entries`).
+    pub fn field_placement_link_ranks(&self) -> Vec<u32> {
+        use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
+        let Some(f) = self.field.as_ref() else {
+            return Vec::new();
+        };
+        f.placements
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                if i < f.decoration_start {
+                    overworld_link_rank(Link::Actor, (0, 0))
+                } else {
+                    overworld_link_rank(Link::Decoration, d.cell)
+                }
+            })
+            .collect()
+    }
+
     /// Per-placement depth-cue word (parallel to
     /// [`Self::field_placement_slots`]): `1` the raised low bit of the cue
     /// weight, `2` the record's colour word carries a flag
