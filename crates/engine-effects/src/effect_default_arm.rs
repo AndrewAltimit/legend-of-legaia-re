@@ -1375,11 +1375,24 @@ pub fn default_arm_vram_mesh_in(
 /// rectangle). The field frame-cost model prices the node by them.
 // REF: FUN_80028158
 pub fn default_arm_packet_count(s: &ActorState) -> (u32, bool) {
+    let (n, _, textured) = default_arm_build_counts(s);
+    (n, textured)
+}
+
+/// [`default_arm_packet_count`] with the columns the build's vertex loop
+/// runs over on shape `0` (an inner and an outer vertex each), `0` on any
+/// other shape. An arc's vertex loop runs over the whole ring it is cut from
+/// (`count + 1` columns, `0x800285E8..0x8002886C`) while its packet loop
+/// writes only the arc's quads (`0x800282E4..0x800282F4`), so its work is
+/// its columns, not its packets.
+// REF: FUN_80028158
+pub fn default_arm_build_counts(s: &ActorState) -> (u32, u32, bool) {
     let Some((mode, packed, src)) = call_args(s) else {
-        return (0, false);
+        return (0, 0, false);
     };
-    let textured = (mode >> 3) & 0xF == 0 && mode >> 8 != 0;
-    let n = build(
+    let shape = (mode >> 3) & 0xF;
+    let textured = shape == 0 && mode >> 8 != 0;
+    let Some(b) = build(
         0x8000_0000 + SCRATCH_OFFSET,
         mode,
         packed,
@@ -1387,9 +1400,16 @@ pub fn default_arm_packet_count(s: &ActorState) -> (u32, bool) {
         &crate::effect_ribbon::RetailTrig,
         bios_rand(s.draw_rand_seed),
         0,
-    )
-    .map_or(0, |b| decode(&b).packets.len() as u32);
-    (n, textured)
+    ) else {
+        return (0, 0, textured);
+    };
+    let d = decode(&b);
+    let columns = if shape == 0 {
+        d.verts.len() as u32 / 2
+    } else {
+        0
+    };
+    (d.packets.len() as u32, columns, textured)
 }
 
 /// How many `rand()` words the node's default-arm build draws: three a column

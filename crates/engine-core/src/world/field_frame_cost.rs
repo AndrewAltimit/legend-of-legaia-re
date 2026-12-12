@@ -671,6 +671,12 @@ pub struct FieldFrameFeatures {
     pub default_arm_near_packets: u32,
     pub default_arm_near_shape3_packets: u32,
     pub default_arm_near_textured_packets: u32,
+    /// Of [`Self::default_arm_parts`]: the drawn plain shape-`0` builds,
+    /// priced by the columns their vertex loop runs over and the packets
+    /// they write (`effect_default_arm::default_arm_build_counts`).
+    pub default_arm_column_parts: u32,
+    pub default_arm_column_packets: u32,
+    pub default_arm_columns: u32,
     /// The live move-VM parts on the static-mesh draw kind `5` (a library
     /// mesh record, `SpawnSubmode::draw_kind_and_mode`), with their meshes'
     /// objects, groups and primitives by leaf kind: the walk's case `5`
@@ -2269,8 +2275,8 @@ impl World {
         for p in self.ambient.fx.iter().filter(|p| {
             !p.finished && legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
         }) {
-            let (n, textured) =
-                legaia_engine_effects::effect_default_arm::default_arm_packet_count(&p.state);
+            let (n, columns, textured) =
+                legaia_engine_effects::effect_default_arm::default_arm_build_counts(&p.state);
             f.default_arm_parts += 1;
             f.default_arm_packets += n;
             let shape3 = (p.state.field_9e >> 3) & 0xF == 3;
@@ -2293,6 +2299,11 @@ impl World {
                         let st = &p.state;
                         (g.rtps([st.world_x, st.world_y, st.world_z]).mac[2] as f32) < floor
                     });
+            if !near && !textured && columns > 0 {
+                f.default_arm_column_parts += 1;
+                f.default_arm_column_packets += n;
+                f.default_arm_columns += columns;
+            }
             if near {
                 f.default_arm_near_parts += 1;
                 f.default_arm_near_packets += n;

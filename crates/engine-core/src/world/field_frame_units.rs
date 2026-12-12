@@ -353,6 +353,14 @@ const DEFAULT_ARM_SHAPE3_PACKET_CYCLES: i64 = 715;
 /// `uru` `P2[34]`'s `6881` over `15` past the same set-up; a textured
 /// build's is priced as a plain one's (unmeasured).
 const DEFAULT_ARM_NEAR_PART_CYCLES: i64 = 233 + 788;
+/// A drawn plain shape-`0` build by its columns: `2260` a part, `233` a
+/// column the vertex loop runs over and `381` a packet, which land
+/// `garmel_zeto_appears_rising`'s eight arcs (`65..95` columns, one packet
+/// each, `17799..24793` cycles) and seven rings, and `rugi` `P2[72]`'s plain
+/// rings, within a few cycles of retail's draw walk.
+const DEFAULT_ARM_COLUMN_PART_CYCLES: i64 = 2260;
+const DEFAULT_ARM_COLUMN_CYCLES: i64 = 233;
+const DEFAULT_ARM_COLUMN_PACKET_CYCLES: i64 = 381;
 const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
 const DEFAULT_ARM_SHAPE3_BUILD_PACKET_CYCLES: i64 = (6881 - 788) / 15;
 /// A fog record, its half-sheets kept (`233`) and culled (`149`); each
@@ -886,8 +894,12 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         }
         // The drawn parts at their whole price, the near-rejected ones at
         // their builds.
-        + (n(f.default_arm_parts) - n(f.default_arm_near_parts)) * DEFAULT_ARM_PART_CYCLES
-        + (n(f.default_arm_packets) - n(f.default_arm_near_packets))
+        + (n(f.default_arm_parts) - n(f.default_arm_near_parts) - n(f.default_arm_column_parts))
+            * DEFAULT_ARM_PART_CYCLES
+        + n(f.default_arm_column_parts) * DEFAULT_ARM_COLUMN_PART_CYCLES
+        + n(f.default_arm_columns) * DEFAULT_ARM_COLUMN_CYCLES
+        + n(f.default_arm_column_packets) * DEFAULT_ARM_COLUMN_PACKET_CYCLES
+        + (n(f.default_arm_packets) - n(f.default_arm_near_packets) - n(f.default_arm_column_packets))
             .saturating_sub(n(f.default_arm_textured_packets) - n(f.default_arm_near_textured_packets))
             * DEFAULT_ARM_PACKET_CYCLES
         + (n(f.default_arm_textured_packets) - n(f.default_arm_near_textured_packets))
@@ -1319,6 +1331,34 @@ mod tests {
             cycles(&part(true)) - base
         );
         assert!(cycles(&part(false)) < cycles(&part(true)));
+    }
+
+    /// An arc costs the ring it is cut from: one packet over `84` columns is
+    /// about `22k` cycles (`garmel_zeto_appears_rising`'s `65..95`-column
+    /// arcs run `17799..24793`), where its packet alone priced `3059`; a
+    /// plain ring lands where its packets did.
+    #[test]
+    fn an_arc_prices_its_columns() {
+        let arm = |packets, columns| -> i64 {
+            let f = FieldFrameFeatures {
+                sprite_parts: 1,
+                default_arm_parts: 1,
+                default_arm_packets: packets,
+                default_arm_column_parts: 1,
+                default_arm_column_packets: packets,
+                default_arm_columns: columns,
+                ..FieldFrameFeatures::default()
+            };
+            i64::from(derived_field_frame_parts(&f)[2])
+        };
+        let base = i64::from(derived_field_frame_parts(&FieldFrameFeatures::default())[2]);
+        let arc = (arm(1, 84) - base) * 2146;
+        assert!((20_000..24_000).contains(&arc), "{arc}");
+        let ring = (arm(24, 24) - base) * 2146;
+        assert!(
+            (ring - (DEFAULT_ARM_PART_CYCLES + 24 * DEFAULT_ARM_PACKET_CYCLES)).abs() < 2200,
+            "{ring}"
+        );
     }
 
     /// `ropeway` `P2[31]`'s rings at vsync `3226`: the drawn one's `32`
