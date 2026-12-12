@@ -46,8 +46,17 @@ impl World {
     ///
     /// REF: FUN_801DD310, FUN_8003CF04, FUN_8002519C
     pub(crate) fn armed_glide_frames(&self, apply: i32) -> i32 {
+        // A fresh mover behind a reached arc pair (live, or landed and still
+        // linked) steps on the arming walk as one behind a dead mover does:
+        // `deroa_field_route_walk`'s `P2[9]` arms a `220`-frame glide at pass
+        // `7028` with flat `23` arcing, and its `4C CD` lets the record on at
+        // `7249`, the pass after the mover's last step.
+        let arc_behind =
+            self.field_vm.dead_arc_slices > 0 || self.script_actors.arcs.iter().any(|a| !a.fresh);
         let rearm_on_frame = apply > 0
-            && (self.camera.state.glide_frames > 0 || self.field_vm.dead_mover_slices > 0)
+            && (self.camera.state.glide_frames > 0
+                || self.field_vm.dead_mover_slices > 0
+                || arc_behind)
             && self.field_vm.in_spawned_record_slice;
         if rearm_on_frame {
             apply - 1
@@ -67,6 +76,15 @@ impl World {
         if apply <= 0 && (self.camera.state.glide_frames > 0 || self.field_vm.glide_lands_next_walk)
         {
             self.field_vm.dead_mover_slices = 2;
+        }
+        // A fresh mover node (none live, none dead and still linked) is
+        // linked on this tick; a re-armed one keeps the place it had.
+        if apply > 0
+            && self.camera.state.glide_frames <= 0
+            && self.field_vm.dead_mover_slices == 0
+            && !self.field_vm.glide_lands_next_walk
+        {
+            self.field_vm.mover_linked_tick = self.frame;
         }
         let frames = self.armed_glide_frames(apply);
         self.field_vm.glide_count_trails_mover = frames > 0 && frames == apply;

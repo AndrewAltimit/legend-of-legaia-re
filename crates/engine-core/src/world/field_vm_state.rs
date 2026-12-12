@@ -217,6 +217,11 @@ pub struct FieldVmState {
     /// glide was armed, and its `apply`: the mover's own progress, which
     /// the count can trail ([`crate::world::World::step_spawned_record_contexts`]).
     pub glide_arm_credited: u64,
+    /// The world tick ([`crate::world::World::frame`]) a fresh camera
+    /// mover node was linked on (`FUN_801DD310` allocating, not re-arming).
+    /// A mover linked in the arming slice itself is past the walk's end with
+    /// anything else that slice links.
+    pub mover_linked_tick: u64,
     pub glide_apply: u32,
     /// The held pad a record's first slice reads
     /// ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::touch_pad`]),
@@ -382,6 +387,7 @@ impl FieldVmState {
             dead_arc_slices: 0,
             glide_count_trails_mover: false,
             glide_arm_credited: 0,
+            mover_linked_tick: u64::MAX,
             glide_apply: 0,
             glide_lands_next_walk: false,
             slice_pad: None,

@@ -402,8 +402,15 @@ impl World {
     ///
     /// REF: FUN_801D25EC, FUN_80020DE0, FUN_80020454, FUN_8002519C
     pub(crate) fn arc_pair_waits_a_frame(&self) -> bool {
-        let mover_behind_records =
-            self.field_vm.in_spawned_record_slice && self.camera.state.glide_frames > 0;
+        // Only a mover linked on an earlier frame: one the same slice armed
+        // ahead of the arc sits past the walk's end with the pair.
+        // `deroa_field_route_walk`'s `P2[9]` arms `45 0B .. 45 00` and arcs
+        // flat `23` (`C3 17 0A ..`) in one slice, and the record, parked on
+        // the arced flat, moves on at retail's `6537` only with the arc's
+        // first step a frame late.
+        let mover_behind_records = self.field_vm.in_spawned_record_slice
+            && self.camera.state.glide_frames > 0
+            && self.field_vm.mover_linked_tick != self.frame;
         self.glide_armed_after_walk() && !mover_behind_records
     }
 
