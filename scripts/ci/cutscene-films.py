@@ -7,7 +7,9 @@ record run. Per film this reports:
 
     ops       the record's program counter: how many of retail's stops the
               engine makes, and how many vsyncs off the last and the widest are
-    camera    vsyncs on which any of the eight camera words differs
+    camera    vsyncs on which any of the eight camera words differs; a line
+              under each film names the first such vsync, the retail op
+              running then, and the vsyncs each word differs on
     actors    the cast at the same op: rows more than a step (32 units) off in
               X / Z, more than 64 of 4096 off in heading, or on another clip
     cues      field cue-ring pushes: retail's, those the engine pairs, and the
@@ -161,15 +163,45 @@ def measure(film, cache, out):
     shown = [(r, by_tick[int(r["vsync"])]) for r in wr if r["mode"] == "3" and int(r["vsync"]) in by_tick]
     off = sum(any(r[c] != e[c] for c in CAMERA) for r, e in shown)
     end = made[-1][0] if made else 0
+    words, first = camera_words(shown, ops)
     return {
         "ops": len(ops), "made": len(made),
         "last": made[-1][1] if made else None,
         "widest": max((abs(lag) for _, lag in made), default=None),
         "camera": off, "vsyncs": len(shown),
+        "camera_words": words, "camera_first": first,
         "actors": actor_misses(ra, rows(out / "engine.actors.csv"), made, end),
         "scenes": visited(wr) == visited(we),
         "steps": ops,
     }
+
+
+def camera_words(shown, ops):
+    """Per camera word, the vsyncs it differs on; and the first vsync any
+    differs, with the retail op running then (`index` into `ops`, its `pc`,
+    and the engine's lag there, `None` where the engine never made it)."""
+    words, first = {c: 0 for c in CAMERA}, None
+    marks = [v for v, _, _ in ops]
+    for r, e in shown:
+        bad = [c for c in CAMERA if r[c] != e[c]]
+        for c in bad:
+            words[c] += 1
+        if bad and first is None:
+            v = int(r["vsync"])
+            k = bisect.bisect_right(marks, v) - 1
+            first = {"vsync": v, "op": k, "pc": ops[k][1] if k >= 0 else None,
+                     "lag": ops[k][2] if k >= 0 else None, "words": bad}
+    return words, first
+
+
+def camera_line(r):
+    """The camera's first divergence and the words that differ, worst first."""
+    f = r["camera_first"]
+    if f is None:
+        return "    camera: never off"
+    at = "before the first op" if f["op"] < 0 else f"op {f['op']} ({f['pc']:#06x}, lag {f['lag']!s})"
+    words = ", ".join(f"{c} {n}" for c, n in sorted(r["camera_words"].items(), key=lambda kv: -kv[1]) if n)
+    return f"    camera first off at vsync {f['vsync']}, {at}: {'/'.join(f['words'])}; off per word: {words}"
 
 
 def run_engine(a, film):
@@ -290,6 +322,12 @@ def self_test():
         assert bool(f) == worse, (change, f)
     assert compare({}, {}, {"f": "no engine film"}, ["f"])[0] == ["f: no engine film"]
     assert propose({"f": row}, {"f": {**row, "last": 1, "widest": 7}})["f"] == {**row, "last": 1}
+    shown = [({"vsync": str(v), **dict.fromkeys(CAMERA, "0")}, dict.fromkeys(CAMERA, "0")) for v in (5, 15, 25)]
+    shown[1][1]["yaw"] = shown[2][1]["yaw"] = shown[2][1]["h"] = "1"
+    words, first = camera_words(shown, [(10, 1, 0), (20, 2, None)])
+    assert (words["yaw"], words["h"], words["pitch"]) == (2, 1, 0)
+    assert first == {"vsync": 15, "op": 0, "pc": 1, "lag": 0, "words": ["yaw"]}
+    assert camera_words(shown[:1], [])[1] is None
     print("[cutscene-films] self-test ok")
     return 0
 
@@ -305,6 +343,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--no-engine", action="store_true", help="score the engine sides already under --out")
     ap.add_argument("--ops", action="store_true", help="list each op the lag changes on")
+    ap.add_argument("--brief", action="store_true", help="omit each film's camera divergence line")
     ap.add_argument("--json", help="write every film's figures here")
     ap.add_argument("--check", action="store_true", help="never record; fail below the baseline or on an owed film")
     ap.add_argument("--propose", metavar="PATH", help="write a candidate baseline (never the committed one)")
@@ -373,6 +412,8 @@ def main():
         print(f'{f["name"]:<16}{r["made"]:>4}/{r["ops"]:<4}{r["last"]!s:>6}{r["widest"]!s:>7}'
               f'{r["camera"]:>6}/{r["vsyncs"]:<5}{m["rows"]:>11}{m["place"]:>7}{m["heading"]:>6}{m["clip"]:>6}'
               f'  {c[0]}/{c[1]}/{c[2]}' + ("" if r["scenes"] else "  SCENES DIFFER"))
+        if not a.brief:
+            print(camera_line(r))
         if a.ops:
             lag = 0
             for v, pc, d in r["steps"]:
