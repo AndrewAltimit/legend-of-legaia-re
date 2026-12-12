@@ -31,7 +31,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Why does the Tetsu spar never open on a back attack? | resolved (the battle-stage id skips the formation roll) | `disassembly` | Its `3E FF` row (`town01` row 4) carries header byte 0, but `FUN_80051D84` also skips the roll on `DAT_8007B64A` at `0x80051DB8`, which the tutorial arm sets. |
 | Encounter MAN sub-section layout | resolved (header shape corrected) | `disassembly` | [details ↓](#encounter-man-sub-section-layout) |
 | First boss trigger → Battle | resolved | `disassembly` | The scripted-battle arm is the field-VM op `3E FF <formation_row>` ([battle.md](../../../subsystems/battle.md#scripted-battle-entry-3e-ff-row)): Zeto = garmel `P2[12]` row 9 (lone `0x4B`), Caruban = rikuroa stager `P1[3]` row 17 (lone `0x49`, `World::run_boss_stager_record`). `DAT_8007b7fc` is writer-less across `SCUS_942.54` + every static overlay (absolute, gp-relative and materialisation sweep); readers pin it as the debug forced-battle formation id - battle init `FUN_80055b6c` (`0x80055BF8..0x80055C24`) → `FUN_8005567c` seeds the formation cells `DAT_8007BD0C+` from it (`sb` at `0x80055698..0x800556A8`), and `FUN_80046A20` routes a nonzero value to its mode-0 debug-menu exit (`0x80046DDC`). Retail never sets it. |
-| Scripted Tetsu encounter → Battle (v0.1 oracle Battle leg) | resolved | `capture` | All three inputs derive from disc bytes: the formation-row selection is the standard scripted-battle op `3E FF 04` in `P1[10]` (same case-`0x3E` install arm as Zeto/Caruban; row 4 = lone Tetsu), the sparring-partner reposition is `P1[10]`'s `4C 51 15 0E 07 22` NpcRun→tile `(21,14)` = `RIM_ELM_SPARRING_CARRIER_TUTORIAL_POS` exactly, and the spar Yes/No is a MES-embedded option picker (`0x29` open + N×2 signed relative-jump table, handler `FUN_80038050`; port `legaia_mes::Picker::jump_target` + `InlineDialogue::last_choice`), not a field-VM opcode. [details ↓](#scripted-tetsu-encounter--battle-v01-oracle-battle-leg) |
+| Scripted Tetsu encounter → Battle (v0.1 oracle Battle leg) | resolved | `capture` | All three inputs are disc bytes: the formation row is the scripted-battle op `3E FF 04` in `P1[10]` (row 4 = lone Tetsu), the partner's reposition is `P1[10]`'s `4C 51 15 0E 07 22` NpcRun to tile `(21,14)` = `RIM_ELM_SPARRING_CARRIER_TUTORIAL_POS`, and the Yes/No is a MES-embedded option picker (handler `FUN_80038050`), not a field-VM opcode. [details ↓](#scripted-tetsu-encounter--battle-v01-oracle-battle-leg) |
 | Spine flag `0x482` (Drake mist-wall) writer | resolved (writer-less; "direct code path" presumption falsified) | `capture` | [details ↓](#spine-flag-0x482-drake-mist-wall-writer) |
 | CDNAME scene-window frame (`raw = extraction + 2`) in `Scene::load` | resolved (engine converts; misattributions corrected) | `capture` | A raw-TOC define used as an extraction index lands two entries late, dropping each block's first two retail entries and bleeding in the next block's; `Scene::load` converts. In the right frame the `.MAP` is the retail block's FIRST entry (not "two below"); "suimon == dolk2 MAN" and "rikuroa MAN = [18,70,20]" are next-block sidecars under the wrong label; "urudre1 tests 0x15E" and "0x63A has no writer" are false; "0x1BE = rikuroa Zeto gate" is geremi's arrival one-shot. Head blocks (defines 0/1, inside the TOC header rows) keep legacy windows. See [cdname.md](../../../formats/cdname.md#numbering-space). |
 | Motion-VM (`FUN_80038158`) bytecode carrier + flag census | resolved (carrier pinned; spine flags negative) | `capture` | The second motion VM's bytecode source is **MAN tail-section 1** (installer `FUN_8003A9D4`; parser `legaia_scene_formats::man_motion`; layout + op table in [`motion-vm.md`](../../../subsystems/motion-vm.md#the-second-motion-vm---fun_80038158)). Disc-wide op-7/op-8 census (`--motion-flag-census`): overworld walking-band choreography + one `town0b` clear; `0x142`/`0x482`/`0x1BE` and `549` appear in NO stream - the "549 set by op-7 bytecode" carrier claim is **falsified**. Anchor test `motion_flag_census_disc.rs`. |
@@ -104,8 +104,8 @@ How a facing changes after spawn (the spawn heading itself:
 
 - **Walking snaps.** Every walk kernel - the `0x47` tail in `FUN_8003774C` and the directional /
   wander steps in `FUN_80038158` - quantises the frame's step to the eight-entry compass LUT at
-  `0x80073F04` (`entry[i] = i * 0x200`, `0` = -Z) and writes `+0x26` outright. Retail has no walk-turn
-  interpolation.
+  `0x80073F04` (eight entries, not sixteen of `0x100`: `entry[i] = i * 0x200`, `0` = -Z) and writes
+  `+0x26` outright, with no walk-turn interpolation.
 - **Rotate ops ramp.** The four dedicated rotate ops (`0x38` / `0x4C`, `0x04` / `0x0D`) step
   `arc * speed / frames_remaining` off the live heading over a budget the op carries, with an exact
   snap on the terminal frame.
@@ -114,13 +114,12 @@ How a facing changes after spawn (the spawn heading itself:
   and an ambient stream ends the frame facing wherever the ambient stream put it.
 - **Case bodies.** Op `0x38`'s case body is `0x800379FC`; only `0x4C` lives at `0x80037DE0`. The jump
   table at `0x80010EE0` settles all 22 slots.
-- **The LUT** is eight entries of `0x200`, not sixteen of `0x100`.
 - **`0x4C` sub-modes** `0x85` / `0x8E` / `0x8F` all take one arm; `0x8F` alone forces the direction.
 - **`+0x16`** is the terrain-conform angle sampled from the scene grid by `FUN_80019278`, not a
   facing. The yaw is always `+0x26`.
-- **Live.** A cold-boot `town01` sample off the static recompilation reads every field actor's
-  `+0x26`: all on-field headings are multiples of `0x200` with all eight points present, the only
-  exceptions being actors parked on the `(0x7F, 0x7F)` sentinel tile.
+- **Live.** In a cold-boot `town01` sample off the static recompilation every field actor's `+0x26`
+  is a multiple of `0x200`, all eight points present, except actors parked on the `(0x7F, 0x7F)`
+  sentinel tile.
 
 Owning pages: [field-locomotion.md](../../../subsystems/field-locomotion.md#npc-dynamic-facing) +
 [motion-vm.md](../../../subsystems/motion-vm.md#how-an-actors-facing-changes).
@@ -172,16 +171,16 @@ Each flag is one destination row of the Uru Mais dream-shrine **teleport-pad pic
 | 4..5 | `KOR3` entries `(0x70,0x25)` / `(0x0D,0x36)` |
 | 6..7 | `KOR4` entries `(0x27,0x27)` / `(0x1E,0x3E)` |
 
-- **Picker behaviour.** State 0 cursors to the pre-set bit (= "you are here") and clears the window;
-  confirming a **different** row sets `base + selection`; picking the current row or cancelling sets
-  nothing, so the test ladder falls through to the stay-put arm (`+0x1C9`: clear `0x136`/`0x137`, fade
+- **Picker behaviour.** State 0 cursors to the pre-set bit ("you are here") and clears the window;
+  confirming a **different** row sets `base + selection`; the current row or a cancel sets nothing,
+  so the test ladder falls through to the stay-put arm (`+0x1C9`: clear `0x136`/`0x137`, fade
   back, park).
 - **Widget semantics** (`ghidra/scripts/funcs/801ef014.txt`): descriptor `+2` `default` = **first
   visible row**, `+3` `rows` = visible row count. The paired descriptors are the full 8-row menu
   (selected by state flag `0x136`) vs the rows-4..7 chambers-only menu (`0x137`; kor3/kor4 carry
   per-pad record pairs, one per variant).
-- **`0x137` and the kor pads.** The kor `P2[17..20]` records set `0x136` exclusively and never
-  `0x137`; neither flag should be read as reachable from any pad.
+- **`0x137` and the kor pads.** The kor `P2[17..20]` records set `0x136` only, never `0x137`;
+  neither flag reads as reachable from any pad.
 - **Menu pixel height `rows * 16` reaches the renderer as a height.** The `sll v0,v0,0x4` at
   `0x801EF160` stores to `0x801F2B98 + 0x196` = record 14, field `+0xE`, of the `0x1C`-stride
   window-descriptor array (stride from `FUN_801E9B3C`'s `sll 3 / subu / sll 2`); the picker's command
@@ -200,8 +199,8 @@ hosts.
 
 *Status:* resolved
 
-`FUN_8003AEB0` is fully decoded: the MAN header chains **six** sections, and the per-scene encounter
-section is read straight from disc bytes.
+`FUN_8003AEB0` is decoded: the MAN header chains **six** sections, and the per-scene encounter
+section reads straight from disc bytes.
 
 - Header: `+0x22`, `+0x24`, `+0x26` are signed-16 **record counts** of 3-byte records (assembled from
   `lbu` pairs then `sll 16` / `sra 16` at `0x8003B04C..0x8003B098`); `+0x28` is a **u24**
@@ -219,8 +218,7 @@ section is read straight from disc bytes.
   resolves through `find_bundle`); `legaia_engine_field::field_regions::zone_query` (`FUN_801dba20`,
   with the `FUN_80017fbc` `.MAP` region scan + `FUN_800180ec` attribute refresh) drives
   `World::refresh_field_regions` per tile crossing.
-- Outside this thread: the world-overview actor-placement section consumed by `FUN_8003A1E4`
-  (world-overview threads).
+- The world-overview actor-placement section (`FUN_8003A1E4`) belongs to the world-overview threads.
 
 Owning page: [`encounter.md`](../../../formats/encounter.md#man-section-3-the-camera-region-table).
 
@@ -229,9 +227,9 @@ Owning page: [`encounter.md`](../../../formats/encounter.md#man-section-3-the-ca
 *Status:* mostly
 
 The opening Tetsu fight is launched by a **dedicated MAN-placed field entity** (the sparring
-partner), dialogue-driven, and the engine reaches Battle from a new-game cold boot by walking to the
-partner, talking and accepting. One step is staged by the test rather than played: the cold boot
-skips the opening sequence's carrier reposition.
+partner), dialogue-driven; the engine reaches Battle from a new-game cold boot by walking to the
+partner, talking and accepting. The test stages one step: the cold boot skips the opening sequence's
+carrier reposition.
 
 - **Launch** (`FUN_801DA51C` + corpus RAM): on reaching SM state 1 the carrier copies its
   `entity[+0x94]` formation into cell `0x8007BD0C` and, via the `case 2/3` fall-through, writes
@@ -239,10 +237,10 @@ skips the opening sequence's carrier reposition.
   opcode-aware walk of town01's partition-1 scripts finds zero `[1][0x4F]` arm sites.
 - **Formation install:** the standard field-VM scripted-battle op `3E FF 04` in `P1[10]` at record
   offset `+0x7F7` (MAN body `0x01B67`) points `actor[+0x94]` at town01 MAN formation index 4 = the
-  lone monster archive id `0x4F` (Tetsu), `EncounterRecord::rim_elm_training()`. Same case-`0x3E`
-  direct-install arm as garmel's Zeto (`3E FF 09`) and rikuroa's Caruban (`3E FF 11`). It sits in the
-  post-"Come at me!" branch (`WaitFrames 16` + flag sets ahead of it; the adjacent `Test 0x227` /
-  `JmpRel` targets land on op boundaries). Test
+  lone monster archive id `0x4F` (Tetsu), `EncounterRecord::rim_elm_training()`; the same case-`0x3E`
+  arm as garmel's Zeto (`3E FF 09`) and rikuroa's Caruban (`3E FF 11`), in the post-"Come at me!"
+  branch (`WaitFrames 16` + flag sets ahead; the adjacent `Test 0x227` / `JmpRel` targets land on op
+  boundaries). Test
   `rim_elm_sparring_carrier.rs::town01_p1_10_carries_the_tetsu_3e_ff_04_install`.
 - **Carrier placement:** town01 P1 placement at tile (76, 65), model `0x6A` - its post-tutorial
   village spot, in a sub-area not walk-reachable from the spawn (BFS: 2855 reachable sub-cells,
@@ -251,30 +249,27 @@ skips the opening sequence's carrier reposition.
   `+0x28` (MAN body `0x0138D` / `0x01398`), the op `4C 51 15 0E 07 22` = `MenuCtrl` nibble-5
   `NpcRun { x_enc: 21, z_enc: 14, depth: 7, move_id: 0x22 }` (`field_disasm`
   `MenuCtrlKind::Nibble5NpcRun`). Tile `(21,14)` → world `(21*128+64, 14*128+64)` = `(2752, 1856)` =
-  `RIM_ELM_SPARRING_CARRIER_TUTORIAL_POS`; `P1[10]` is the unique record NpcRun-ing there. The two
-  identical ops are the story-flag two-branch scene-entry prologue. The dialogue-accept capture's
-  `actor[+0x90]` resolves to the `(76,65)` / `0x6A` record. Not op `0x23 MOVE_TO`: its only hits are
-  false decodes in the desyncing dialog region.
+  `RIM_ELM_SPARRING_CARRIER_TUTORIAL_POS`, and no other record NpcRuns there. The two identical ops
+  are the story-flag two-branch scene-entry prologue; the dialogue-accept capture's `actor[+0x90]`
+  resolves to the `(76,65)` / `0x6A` record. Not op `0x23 MOVE_TO`: its only hits are false decodes
+  in the desyncing dialog region.
 - **Frames:** the runtime actor frame equals the MAN placement frame - `FUN_8003A1E4` spawns at
   `tile*128 + 0x40` via `FUN_80024C88` with no anchor, and the player cold-spawn `0xA40` is
   `tile 20*128 + 0x40`.
 - **Talk and Yes / No:** talking is a button press, not a field-VM opcode (op `0x3E` with
   `op0 < 100` is the scripted-battle install). The Yes / No is an MES-embedded option picker inside
-  the NPC's inline `0x1F` dialog segment: a `0x29` menu-open followed by an `N*2`-byte signed
-  relative-jump table (handler `FUN_80038050`, the `FUN_80039B7C` dialog-SM family), with
-  `new_pc = (open + 1 + index*2) + i16_LE(entry[index])`. There is no read-and-compare opcode, which
-  is why these records desync under linear disassembly. Port `legaia_mes::Picker::jump_target` +
+  the NPC's inline `0x1F` dialog segment: a `0x29` menu-open and an `N*2`-byte signed relative-jump
+  table (handler `FUN_80038050`, the `FUN_80039B7C` dialog-SM family),
+  `new_pc = (open + 1 + index*2) + i16_LE(entry[index])`; with no read-and-compare opcode, these
+  records desync under linear disassembly. Port `legaia_mes::Picker::jump_target` +
   `InlineDialogue::last_choice` (`crates/engine-field/src/inline_dialogue.rs`).
-- **Engine:**
-  - Carriers derive from the scene MAN (`man_field_scripts::derive_field_carriers` +
-    `World::install_field_carriers_from_man`) and tick through `tick_field_carriers`.
-  - `World::tick_field_interaction_probe` (`FUN_801cf9f4`) runs the `DAT_801f2254` facing probe: a
-    radius-64 compass point ahead of the player's facing, box-tested at +/-72 against the talkable
-    NPCs' placement positions (`World::npcs.positions`). On the action button it talks to the match
-    and turns the player toward it.
-  - Talking arms the engage (`World::carriers.slots` → `World::carriers.pending_engage`); accepting
-    the prompt (the `0x4C` n5 sub-4 dialog dismiss) engages it.
-  - `World::nav_step_toward` walks a BFS route over the real collision grid.
+- **Engine:** carriers derive from the scene MAN (`man_field_scripts::derive_field_carriers` +
+  `World::install_field_carriers_from_man`) and tick through `tick_field_carriers`.
+  `World::tick_field_interaction_probe` (`FUN_801cf9f4`) runs the `DAT_801f2254` facing probe: a
+  radius-64 compass point ahead of the player, box-tested at +/-72 against the talkable NPCs'
+  placements (`World::npcs.positions`). Talking arms the engage (`World::carriers.slots` →
+  `World::carriers.pending_engage`) and accepting the prompt (the `0x4C` n5 sub-4 dialog dismiss)
+  engages it; `World::nav_step_toward` walks a BFS route over the collision grid.
 - **Tests:** `training_battle.rs` (formation index, carrier SM, dialogue-accept,
   `training_reaches_battle_via_interaction_probe`);
   `v0_1_playthrough.rs::v0_1_battle_leg_reaches_battle_from_new_game` (`BootSession::begin_new_game`
@@ -286,8 +281,7 @@ skips the opening sequence's carrier reposition.
 
 *Status:* resolved. Evidence: `disassembly`
 
-A sweep in every reference form over SCUS, all 1233 PROT entries and the overlay images finds every
-reference to `_DAT_8007BA78`:
+A sweep in every reference form over SCUS, all 1233 PROT entries and the overlay images finds these references:
 
 - two stores: `0x801E30F4` = PROT 0897 `+0x148DC` (the `4C E2` op) and `0x801DDCE8` = PROT 0899
   `+0xF4D0` (the title tick);

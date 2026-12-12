@@ -24,26 +24,26 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 
 | Thread | Verdict | Why |
 |---|---|---|
-| The title-screen overlay capture interleaves PROT 0899 options data, PROT 0897 menu helpers and a separate title overlay over `0x0E818..0x25000` | falsified (one image: PROT 0899 at `0x801CE818`) | Plausible: the capture is genuinely mixed content, and 0897 and 0899 share slot A's base, so short fingerprints and address ranges placed overlapping regions. Comparing every 256-byte block of `overlay_title.bin` with the PROT entries: `0x0E818..0x33818` equals PROT 0899 over its whole `0x25000` bytes except 33 runtime-written data bytes, no block matches 0897, and the other two sources are the tail of PROT 1053's stream at `0x00000..0x00D88` and PROT 0891's head at `0x08980..0x09180` ([`overlay-capture.md`](../../tooling/overlay-capture.md#caveat-overlay-buffer-captures-are-mixed-content)). |
+| The title-screen overlay capture interleaves PROT 0899 options data, PROT 0897 menu helpers and a separate title overlay over `0x0E818..0x25000` | falsified (one image: PROT 0899 at `0x801CE818`) | Plausible: the capture is mixed content, and 0897 and 0899 share slot A's base, so short fingerprints place overlapping regions. Block by block (256 bytes) against the PROT entries: `0x0E818..0x33818` equals PROT 0899 over its whole `0x25000` bytes except 33 runtime-written data bytes, no block matches 0897, and the other two sources are the tail of PROT 1053's stream at `0x00000..0x00D88` and PROT 0891's head at `0x08980..0x09180` ([`overlay-capture.md`](../../tooling/overlay-capture.md#caveat-overlay-buffer-captures-are-mixed-content)). |
 | `FUN_801D362C` is a cutscene dialogue routine | falsified (the move VM's `0x2F` extension dispatcher) | Plausible: it sits among routines a cutscene exercises. Its only reference is the move VM's op-`0x2F` arm; sub-op `0x2F` (`0x801D45D4`) stores the frame-step floor, which is how `opdeene`'s prescript installs its cadence of 3 ([`actor-vm.md`](../../subsystems/actor-vm.md)). |
 | The narration crawl's geometry is a per-scene table, with 18 px line spacing in `opdeene` | falsified (a config block seeded by the script; pitch fixed at 16) | Plausible: a pixel capture fits each scene's window and speed, and `opdeene`'s lines measure about 18 px apart. The roller reads `*0x801C6EA4` `+0x4C..+0x52`, which `FUN_8003A024` resets and a `CC F8 E8` op seeds before each block; the pitch is `addiu s3,s3,0x10`, and no retail store produces 18. |
 | The title menu's third row opens Options | falsified (the title menu has two rows) | Plausible: the port's `TitleOutcome` enum carries an `Options` arm. The tick wraps the cursor with `andi v1,v1,0x1` at `0x801DDC00` and the confirm branches on row 0 against everything else; retail reaches Options from the pause menu. |
-| The native window draws the boot Options screen twice, and its tests read the unframed copy | falsified (it drew once, unframed; no test read it) | Plausible: two copies of one screen is a common host-drift shape. The defect is a single unframed draw: a bare session painted at a fixed pen that never reaches the framed screen. |
-| Mode 18 has no hand-off store, so the front-end chain skips it | falsified (`0x801CE8DC` in PROT 0902) | Plausible: a three-form scan for stores to the mode word finds one for every other INIT handler and none for this one. The store is `li v0,0x13` at `0x801CE8D4` and the store at `0x801CE8DC`, inside `0x801CE844`; the scan's corpus has to reach PROT 0902 to see it. |
-| The retail title screen runs under game mode `0x10`, which leads load / new-game -> field | falsified (the title's own mode is the **card** mode `0x17`) | Plausible: `0x10` is a real mode on the path from boot to the title, so a trace that samples the mode word early sees it. `0x10` is one frame of logo INIT. The chain is six stores, each written by the handler that hands off rather than by any table's `next` field: `0x8001D5B8` -> `0x10`, `0x801CEC94` -> `0x11`, `0x801CF4D4` -> `0x16`, `0x80025974` -> `0x17`, `0x801DFC00` -> `0x02`, `0x80025E50` -> `0x03`. |
+| The native window draws the boot Options screen twice, and its tests read the unframed copy | falsified (it drew once, unframed; no test read it) | Plausible: two copies of one screen is a common host-drift shape. The defect is a single unframed draw, a bare session painting at a fixed pen. |
+| Mode 18 has no hand-off store, so the front-end chain skips it | falsified (`0x801CE8DC` in PROT 0902) | Plausible: a three-form scan for stores to the mode word finds one for every other INIT handler and none for this one. The store is `li v0,0x13` at `0x801CE8D4` then the store at `0x801CE8DC`, inside `0x801CE844`; a scan must cover PROT 0902 to see it. |
+| The retail title screen runs under game mode `0x10`, which leads load / new-game -> field | falsified (the title's own mode is the **card** mode `0x17`) | Plausible: `0x10` is a real mode on the path to the title, so an early sample of the mode word sees it; it is one frame of logo INIT. The chain is six stores, each by the handler that hands off, not a table's `next` field: `0x8001D5B8` -> `0x10`, `0x801CEC94` -> `0x11`, `0x801CF4D4` -> `0x16`, `0x80025974` -> `0x17`, `0x801DFC00` -> `0x02`, `0x80025E50` -> `0x03`. |
 | The Muscle Dome is not an OTHER-game mode | falsified for the **hub**, true for a round | Plausible: a dome fight is an ordinary battle under the battle mode. The dome *hub* - the contest screen between fights - is PROT 0977, sub-id 5, game mode 24, the OTHER-game mode. |
-| A mode-change edge clears three `gp` words | falsified (four) | Plausible: three of the four sit adjacent at `gp+0x538` and `gp+0x55C` and read as one cleared block. The edge at `0x800161F4` also clears `0x8007B938`; `gp+0x564` and `gp+0x494` are mode **copies** and are not cleared. |
+| A mode-change edge clears three `gp` words | falsified (four) | Plausible: three of the four sit together at `gp+0x538` and `gp+0x55C`. The edge at `0x800161F4` also clears `0x8007B938`; `gp+0x564` and `gp+0x494` are mode **copies** and are not cleared. |
 | The system-UI TIMs sit in an unindexed gap ahead of `init_data`, loaded by a SCUS boot routine through `FUN_8005D9A0`, and both halves stay resident | falsified (they are raw TOC entry 0, `init_data` itself; `init.pak`'s `FUN_801CECD0` loads it; raw entry 1 is the GAME OVER overlay's) | Plausible: the extraction index starts at raw entry 2, which the +2 label shift files as `0000_init_data`, so the region looks unnamed. Raw entries 0 and 1 are CDNAME's `init_data 0` / `gameover_data 1`. Arm 2 of PROT 0895's `FUN_801CECD0` reads raw 0 (`0x801CEDA8` / `0x801CEEF8`); PROT 0902 reads raw 1 (`0x801CE94C`), and 98 retail field / battle / menu states hold none of raw 1's CLUT ([`boot.md`](../../subsystems/boot.md#the-loader-fun_801cecd0)). |
 | `init.pak`'s `title.pak` string is only a debug-print referent | falsified (a dev-branch load operand; its retail twin is extraction entry 0) | Plausible: `SCUS_942.54` never names `title.pak`, and the title art the overlay draws is fingerprinted to PROT 0890 / 0899. The string is `FUN_8003E6BC`'s operand at `0x801CEED8` in arm 6 of `FUN_801CECD0`, on the dev side of the gate whose retail side calls `FUN_8003EB98(2, ..)`; raw 2 is extraction 0. |
-| Title sub-mode `0x10` selects between a prompt and a menu | falsified (it is one state) | Plausible: the screen visibly changes between a "press start" prompt and a two-row menu. Retail's `0x10` is a single state that polls the card, polls Start and runs the cursor; the prompt-vs-menu split is a port-side phase and is not retail's. |
+| Title sub-mode `0x10` selects between a prompt and a menu | falsified (it is one state) | Plausible: the screen visibly changes between a "press start" prompt and a two-row menu. Retail's `0x10` is one state that polls the card, polls Start and runs the cursor; the prompt-vs-menu split is a port-side phase. |
 
 ### The title sub-mode word lives at `0x801DD920`, and `0x02` is a screen a player can see
 
 *Falsified by disassembly, with a cold-boot capture agreeing.*
 
 **Tempting reading.** `FUN_801DD35C`'s init writes sub-mode `0x02`, so `0x02`
-is the cold-boot screen, and the word it writes is at `0x801DD920`, the address
-the dump prints on that line. `0x02` really is a complete two-row menu (rows at
+is the cold-boot screen, and the word is at `0x801DD920`, the address the dump
+prints on that line. `0x02` really is a complete two-row menu (rows at
 y 107 and 120, confirm mask `0x44`, advancing to `0x14`).
 
 **Why it is wrong.** `0x801DD920` is the **instruction** address of the
@@ -68,10 +68,9 @@ sub-mode lets a global timer fire.
 `_DAT_8007B83C = 0x1A`, only inside the extent `0x801DDB0C..0x801DDD94`; every
 other arm reaches the shared epilogue without touching it.
 
-**What is true.** That extent is sub-mode `0x10` `AttractIdle` and nothing
-else. The preceding sub-mode `0x11` spends a *different* accumulator
-(`_DAT_8007BAB4`) and hands to `0x10`, which makes the two look like one timer
-in a capture.
+**What is true.** That extent is sub-mode `0x10` `AttractIdle` alone. The
+preceding sub-mode `0x11` spends a different accumulator (`_DAT_8007BAB4`) and
+hands to `0x10`, so in a capture the two look like one timer.
 
 ### There is exactly one master-mode-`2` writer, at `0x801DFC00`
 
@@ -84,29 +83,25 @@ mode graph suggests.
 **Why it is wrong.** `LaunchFade` (`0x16`) writes the same master mode at
 `0x801DFAFC` on the **load** route (`state[-0xEA8] == 1`).
 
-**What is true.** There are two writers, one per route, and both arms clear
-`_DAT_8007BB00` as they go. The second is the CONTINUE path - the one a
-save-file boot takes.
+**What is true.** There are two writers, one per route (the second is
+CONTINUE, a save-file boot), and both clear `_DAT_8007BB00`.
 
 ### The title slider `state[-0xEB4]` is clamped to `[0, 0x2C]`
 
 *Falsified by disassembly.*
 
 **Tempting reading.** `0x2C` appears as a bound in both of the slider's arms,
-and a value bounded above by `0x2C` with a natural floor of `0` reads as a
-range.
+and with a natural floor of `0` it reads as a range.
 
 **Why it is wrong.** The decreasing arm subtracts `frame_scalar << 3`, then
 `slti v0,v0,0x2c` / `beqz`: a result **below** `0x2C` is forced back **up** to
 `0x2C` (`0x801DFC78..0x801DFC98`). The increasing arm adds the same step and
 forces anything at or above `0x2D` back **down** to `0x2C`
-(`0x801DFCA4..0x801DFCC4`). There is no `0` floor, and the seeds the graph
-writes are `0x100` (`0x801DD88C`, `0x801DE094`) and `-0x16` (`0x801DECB8`) -
-both outside the supposed range.
+(`0x801DFCA4..0x801DFCC4`). There is no `0` floor, and the graph's seeds
+`0x100` (`0x801DD88C`, `0x801DE094`) and `-0x16` (`0x801DECB8`) lie outside it.
 
-**What is true.** Both arms converge on the single value `0x2C` from their own
-side: the cell is a settling animation parameter, not a bounded slider
-position.
+**What is true.** Both arms converge on `0x2C` from their own side: the cell
+is a settling animation parameter, not a slider position.
 
 ### The title screen is loaded before the mode table is consulted
 
@@ -134,7 +129,7 @@ and before 900 begins, so they occupy a gap the TOC does not index.
 
 **Why it is wrong.** An entry's size is the sector span to the next, so the TOC
 partitions `PROT.DAT` without gaps (899 ends at sector 47301, where 900
-begins). The coordinate comes from the superseded entry-size expression.
+begins); the coordinate comes from the superseded entry-size expression.
 
 **What is true.** The tick's 48-byte prologue occurs exactly once on the disc,
 inside entry **0899** at file `+0xEB44`.
@@ -160,8 +155,8 @@ gate. See
 *Falsified by disassembly.*
 
 **Tempting reading.** SCUS `FUN_8002612C` (mode 16) jumps to `0x801CE9C0`,
-which sits mid-way through the debug-menu overlay's `FUN_801CE97C`, so the mode
-is a retail-stripped path jumping into slot A blind.
+mid-way through the debug-menu overlay's `FUN_801CE97C`, so the mode is a
+stripped path jumping into slot A blind.
 
 **Why it is wrong.** It is VA aliasing at the shared slot-A base: the debug
 menu is only one tenant of that address.
@@ -202,11 +197,11 @@ emits.
 
 *Falsified by disassembly.*
 
-**Tempting reading.** The worklist row classifies it as a tail exiting
+**Tempting reading.** A worklist row classifies it as a tail exiting
 `j 0x801dee50`, which is what the address holds in another slot-A tenant.
 
-**Why it is wrong.** Same cause as the `0x801CE9C0` entry above: the address
-is read in the wrong image at the shared base.
+**Why it is wrong.** As with `0x801CE9C0` above, the address is read in the
+wrong image at the shared base.
 
 **What is true.** In PROT 0895 at the same base it is a 22-instruction leaf
 with its own `addiu sp,sp,-0x18` frame, four `TestEvent` calls and its own

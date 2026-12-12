@@ -21,13 +21,13 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 | Thread | Status | Evidence | Answer |
 |---|---|---|---|
-| What actually breaks a rebuilt PROT 0874 container at battle load? | resolved (a truncated pack) | `disassembly` + `capture` | `FUN_8001E890` does check integrity in its own frame, on one arm of three: with `gp+0x6AC` at `2` it reads the raw container back out of VRAM (`0x8005842C`, four rects from `(0x180, 0)`), re-sums every word at `0x8001E9C4..0x8001E9F4` against the boot sum at `gp+0x6B8`, and reloads on a mismatch. That guard is on the decompress **source**; the register-only arm (`bne v1, v0` at `0x8001E974`) skips it, so the gate's writers stay the reason nothing walks a clobbered pack. The "header size word" and the "decoded length" are one descriptor field, so a rebuild cannot vary one alone. [`character-mesh.md`](../../../formats/character-mesh.md). |
+| What actually breaks a rebuilt PROT 0874 container at battle load? | resolved (a truncated pack) | `disassembly` + `capture` | `FUN_8001E890` does check integrity in its own frame, on one arm of three: with `gp+0x6AC` at `2` it reads the raw container back out of VRAM (`0x8005842C`, four rects from `(0x180, 0)`), re-sums every word at `0x8001E9C4..0x8001E9F4` against the boot sum at `gp+0x6B8`, and reloads on a mismatch. The guard covers the decompress **source** and the register-only arm (`bne v1, v0` at `0x8001E974`) skips it, so the gate's writers are what keep a clobbered pack unwalked. The "header size word" and the "decoded length" are one descriptor field; a rebuild cannot vary one alone. [`character-mesh.md`](../../../formats/character-mesh.md). |
 | Which entry does the battle loader's VDF registration walk? | resolved (raw TOC 874 = extraction 872, `vdf`) | `disassembly` | It reads raw entries `873`+`874` (`etmd`+`vdf`) in one contiguous transfer, keeps the **second** half's base in `_DAT_8007B878`, and walks a flat `[u32 count][u32 offsets[count]]` pack there, handing each `base + offsets[i]` to `FUN_8001FBCC` at `0x80052584`. Its four constants `0x368..0x36B` are raw TOC `872..875` = extraction `870..873`, the whole `befect_data` block. The player-character pack is extraction 874 = raw `0x36C`, a *different* entry. Body in [`battle.md`](../../../subsystems/battle.md#battle-scene-loader-fun_800520f0). |
 | `FUN_80043264` - how many equipment slots does it scan? | resolved (three, not eight) | `disassembly` | The counter starts at `li v1,0x5` (`0x80043284`) and runs while `slti v1,0x8`, so it walks `char +0x19B..+0x19D` - the three accessory ("Goods") slots of the `+0x196..0x19D` block. Row on [`functions/battle.md`](../../functions/battle.md). |
 | Is the monster record's `+0x20` a per-monster death-immunity byte? | resolved (**no** - a double-width texture-page flag) | `disassembly` | `lbu a2,0x20(v0)` at `0x801F1D0C` hands it to `FUN_80055468`, which widens the model's VRAM rect from `0x20` to `0x40` halfwords at `0x800554E0..0x800554F4`; 37 of 186 records set it. PROT 0907 / 0908 / 0916 read the same byte as a "big model" resist proxy under the scripted-fight flag; it is not an immunity list ([falsified](../../re-do-not-re-walk.md#battle--arts--level-up)). |
-| How large is the item bag, and what bounds a reader? | resolved (256 slots behind an **active window**) | `disassembly` | One 256-slot array at `0x80085958`, reached through five SCUS helpers that each check the window pair `gp[+0x2D2]` (start) / `gp[+0x2D4]` (end), with `gp[+0x2D6]` the count. `FUN_8004313C` is the sole writer of that pair: a page flag at `0x80084594`, a fourth-bank flag test and the party-id byte at `0x80084598` choose start `0` or `0x80` against end `0x100`, which is the "split bag" a lone character sees. A real three-member memory-card block carries items up to index 159, so a 72-slot bound drops 88 of them - that figure is a cheat page's display page, not a capacity. |
+| How large is the item bag, and what bounds a reader? | resolved (256 slots behind an **active window**) | `disassembly` | One 256-slot array at `0x80085958`, reached through five SCUS helpers that each check the window pair `gp[+0x2D2]` (start) / `gp[+0x2D4]` (end), with `gp[+0x2D6]` the count. `FUN_8004313C` is the sole writer of that pair: a page flag at `0x80084594`, a fourth-bank flag test and the party-id byte at `0x80084598` choose start `0` or `0x80` against end `0x100`, which is the "split bag" a lone character sees. A real three-member memory-card block carries items up to index 159; a 72-slot bound (a cheat page's display page, not a capacity) drops 88 of them. |
 | Does the spell record's `+0x00` class byte reach the action seed? | resolved (yes - it moves the fold by 21 frames) | `capture` | The action seeder's Magic arm compares the byte against `0x14`, and flipping it moves the damage fold 21 frames in a driven cast. |
-| Is the battle loader's model-pack pointer `*(gp+0x6BC)` sane at battle time? | resolved (**no** - the battle load reuses the block) | `capture` | Across the catalogued state population the pointer names the same heap block in 97 of 98 states; it is sane in 37 of 37 field states and garbage in 61 of 61 battle states. The unclamped registrar inside `FUN_8001E890` - `lw a0,0x6BC(gp)` at `0x8001EAFC`, count off `+0x00` at `0x8001EB10`, `jal 0x80026B4C` per entry at `0x8001EB4C` - is reached on all three arms of the `gp+0x6AC` fork, so nothing in its **own frame** keeps it away from such a block. The gate's writers do: over six measured routes it is never entered over one (see the registrar-entry row). |
+| Is the battle loader's model-pack pointer `*(gp+0x6BC)` sane at battle time? | resolved (**no** - the battle load reuses the block) | `capture` | Across the catalogued state population the pointer names the same heap block in 97 of 98 states; it is sane in 37 of 37 field states and garbage in 61 of 61 battle states. The unclamped registrar inside `FUN_8001E890` - `lw a0,0x6BC(gp)` at `0x8001EAFC`, count off `+0x00` at `0x8001EB10`, `jal 0x80026B4C` per entry at `0x8001EB4C` - is reached on all three arms of the `gp+0x6AC` fork, so nothing in its **own frame** keeps it away from such a block; the gate's writers do (the registrar-entry row). |
 | How does the character-pack loader size its section buffers? | resolved (from the container header, so a rebuild cannot change the decoded size) | `disassembly` | `FUN_8001ED60` takes the section-0 and section-1 buffer sizes from the container header words held at `gp+0x69C` and `gp+0x6C8`, and the LZS decode is length-driven by the descriptor. A header-byte-exact rebuild whose decoded size differs therefore gets a **truncated** pack rather than a larger one. The battle loader itself reads neither: `*0x8007B878` is the `vdf` pack and `gp+0xA8C` the `etmd` pack. |
 | What are PROT 1221 and 1222? | resolved (the party's ringside **reaction pair**) | `capture` + `disassembly` | Two headerless BGR555 stills, `0x28000` bytes each, uploaded as four 320x64 bands to VRAM `(384, 0)`; one is the cheering party and the other the dejected one, which is what the loader's index rule encodes - the variant is chosen from the lead character's live HP (`u16 0x8008480E < u16 0x80084824 >> 1`). See [`ringside-still.md`](../../../formats/ringside-still.md). |
 | Is the model-pack registrar ever entered while `*(gp+0x6BC)` holds a reused block? | resolved (**no** - six routes, five entries, count 5 every time) | `capture` | Breakpointing `FUN_8001E890`'s entry, its gate, the registrar at `0x8001EAFC` and every `jal 0x80026B4C`, and write-watching both words, over a door warp, a boss fight resolving to the field, a field walk into an encounter, a cold boot into NEW GAME and a cold boot through CONTINUE into a card load: the routine is entered five times, always over `0x8014D53C`, and the registrar reads count 5 every time. The field-to-battle route enters it zero times. State `1` (register only) occurs solely with the field pack intact; states `0` and `2` always have the file read and the decompress between the gate and the registrar. |
@@ -37,7 +37,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Stat growth-rate source | resolved (validated + wired; core + opt-in jitter) | `capture` | [details ↓](#stat-growth-rate-source) |
 | Monster stat-record archive source | resolved | `capture` | [details ↓](#monster-stat-record-archive-source) |
 | Monster mesh + texture pool | resolved | `capture` | [details ↓](#monster-mesh--texture-pool) |
-| Equipment stat-bonus table - slot model | resolved (slot model + passives) | `disassembly` | The stat-bonus table (`DAT_80074F68`, 8-byte stride) is decoded from `FUN_801CF650`/`FUN_801CF5D0` (`legaia_game_tables::equip_stats`): `+0`=INT, `+1`=ATK, `+2`=UDF, `+3`=LDF, `+4`=SPD (not AGL / evasion). Five `lbu`/add pairs at `0x801CF6C0..0x801CF72C`; note the asymmetry that rules out a linearised-C reading - `equip+0` lands on the *last* accumulator, out of sequence with `+1..+4`. AGL takes no equipment add at all. The four `+7` categories are Legaia's four weapon/armour slots (body/head/footwear exact by name; none of the 77 accessories appear in this table). Wired: `DiscEquipInfo` gates `EquipSession`'s per-character list. |
+| Equipment stat-bonus table - slot model | resolved (slot model + passives) | `disassembly` | The stat-bonus table (`DAT_80074F68`, 8-byte stride) is decoded from `FUN_801CF650`/`FUN_801CF5D0` (`legaia_game_tables::equip_stats`): `+0`=INT, `+1`=ATK, `+2`=UDF, `+3`=LDF, `+4`=SPD (not AGL / evasion). Five `lbu`/add pairs at `0x801CF6C0..0x801CF72C`; `equip+0` lands on the *last* accumulator, out of sequence with `+1..+4`, which a linearised-C reading misses. AGL takes no equipment add at all. The four `+7` categories are Legaia's four weapon/armour slots (body/head/footwear exact by name; none of the 77 accessories appear in this table). Wired: `DiscEquipInfo` gates `EquipSession`'s per-character list. |
 | What is per-character record `+0x131`, the second byte the new-game seed inits to 1? | resolved (nothing - it is write-only) | `disassembly` | `sb $v0, 0x6f9($s0)` at `0x800561C8` is its only writer on the disc; an opcode-decoding sweep for `lb` / `lbu` / `sb` at displacement `0x131` and at the four slots' block-relative `0x6f9` / `0xb0d` / `0xf21` / `0x1335` over SCUS + 80 based overlay images finds no reader, and no wider access spans `+0x130..+0x131`. Nor is `+0x9C` a rank counter: it is the Monsters Defeated word ([save-record.md](../../../formats/save-record.md#the-battle-records-words)). |
 | What does item-effect flag bit `0x40` mean? | resolved (the descriptor's target side - set = the enemy party) | `disassembly` | Read once, at `0x801D18E0` in `FUN_801D0748` (PROT 0898), forked with `andi 0x20` at `0x801D18E8` into phases `0x5B` / `0x5D` / `0x64` / `0x66` (one enemy / all enemies / one ally / all allies); the spell table's `+2` byte runs the same ladder at `0x801D1C50` / `0x801D1C58`. The five carriers are the Point Card and the two summon-flute pairs. `FUN_801D0F1C` never reads the bit (see the falsified row). |
 | What are PROT 1221 / 1222 (`other5` / `other6`)? | resolved (`int.tim` / `int2.tim` - the Muscle Dome's two ringside panel stills) | `disassembly` | [details ↓](#dome-ringside-panel-stills-prot-1221-and-1222) |
@@ -62,16 +62,16 @@ The per-character stat-grant source is static `SCUS_942.54` tables read by the l
   `max-start` by L99), for every stat but AGL, whose block divides by `0x18C0` (its own `0xA57EB503`
   magic at `0x801E993C`); AGL meets its `0x118` cap well before L99.
 - Capture: a single-level step (Noa L2 → L3, the `noa_levelup_*` saves) has all 8 deltas within the
-  core +/- jitter band. Multi-level corpus observations (`noa/gala_4_level_jump`) are unreliable for
-  this check. Not the "Seru struct `+0x74`".
+  core +/- jitter band; the `noa/gala_4_level_jump` observations are not usable for this check. Not
+  the "Seru struct `+0x74`".
 - Parser `legaia_game_tables::level_up_tables::GrowthTables::{char_params,level_gain_core}` (disc-gated).
 - Engine: `StatGain` carries HP / MP + the six battle stats; `LevelUpTracker::with_growth_tables` +
   `BootSession` install per-character curves from the user's SCUS, and `apply_to_record` grows the
-  record-side window then mirrors to live (disc-gated boot test pins Noa's L2 → L3 core).
-  `LevelUpTracker::with_level_up_jitter(seed)` drives a PSX BIOS-rand LCG (`BiosRand`), one `rand()`
-  per stat per level on the unfloored core before the `max(1, ...)` floor; it is off by default so
-  determinism oracles stay bit-identical (bit-exactness needs the runtime BIOS-rand seed).
-- The slots-1/2 XP-threshold correction is documented on the owning page.
+  record-side window then mirrors to live (a disc-gated boot test pins Noa's L2 → L3 core).
+  `LevelUpTracker::with_level_up_jitter(seed)` draws one `BiosRand` `rand()` per stat per level on the
+  unfloored core; it is off by default so determinism oracles stay bit-identical (bit-exactness
+  needs the runtime BIOS-rand seed).
+- The slots-1/2 XP-threshold correction is on the owning page.
 
 Owning page: [`level-up.md`](../../../subsystems/level-up.md#stat-gains).
 
@@ -108,8 +108,8 @@ archive block at the offset in stat record `+0x04`; its texture / CLUT pool is a
 - Pool layout (from the battle loader `FUN_80055468`): a `0x1E0`-byte region of fifteen 16-colour
   CLUTs, then a 4bpp page (always 256 rows tall, 128 or 256 texels wide; palette = `cba & 0x3F`).
   Byte-exact against pool sizes.
-- The on-disc CBA / TSB are nominal defaults the loader relocates per slot, so the raw pool does not
-  appear verbatim in a battle VRAM dump; the loader layout is the ground truth.
+- The on-disc CBA / TSB are nominal defaults the loader relocates per slot, so the raw pool is not
+  verbatim in a battle VRAM dump.
 - Parser `legaia_actor_formats::monster_archive::{mesh, MonsterMesh::texture}`; CLI `--obj` +
   `--texture-png`; WASM `monster_mesh_*` + `monster_texture_*` accessors drive the enemy-table site
   page's per-row WebGL viewer.
@@ -127,8 +127,8 @@ Monster record `+0x1C` is the readef animation-group index, and no shipped recor
   20, 21 or 23; group 0 is the default.
 - Second reader: the AI spell picker `FUN_801E9FD4` (`0x801EBB90`) compares the first enemy seat's
   byte against `0x17`; no shipped record satisfies it.
-- Groups 19..21's duplicated actor records are therefore unreachable through the enemy path (slots
-  58 / 59 / 71 and 64 / 65 / 68 are byte-identical).
+- Groups 19..21's duplicated actor records (slots 58 / 59 / 71 and 64 / 65 / 68 are byte-identical)
+  are unreachable through the enemy path.
 - Parser field `readef_group` in `legaia_actor_formats::monster_archive`.
 
 Owning page: [`summon-readef.md`](../../../formats/summon-readef.md#which-monsters-name-which-readef-group).
@@ -154,13 +154,13 @@ Owning page:
 
 *Status:* resolved. Evidence: `disassembly`
 
-Two 320x256 BGR555 stills in the dome's `other6` bundle; the pair is picked by a computed index, so
-no literal names them.
+Two 320x256 BGR555 stills in the dome's `other6` bundle, picked by a computed index that no literal
+names.
 
 - Streamed in four `0xA000` strips by `FUN_801F6B24` (PROT 0978) into VRAM `(384, 0)` (rect
   `0x801F735C`); `320*256*2` is the entry size exactly, the first five sectors a 16-line top pad.
 - Selection: `addiu a0,s0,0x4c7` at `0x801F6C3C` with `s0 = (party slot 0 current HP < max / 2)`, so
-  `int2.tim` is the below-half-HP variant. A literal sweep cannot see a computed index.
+  `int2.tim` is the below-half-HP variant.
 - Corroboration: the overlay's dev path strings `h:\prot\field\other6\tim\int.tim` / `int2.tim`,
   selected by the same `s0`.
 
