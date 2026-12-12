@@ -330,7 +330,7 @@ op-`0x35` run at the taken target of that flag's other test in the same
 record). The Lu and Gi duels replay `4096` and then their own sound set, and
 `nivora_duel_pre_plasma_strike` and `nivora_duel_mid_blazing_slash` hold
 retail's word. See
-[audio](../../subsystems/audio.md#the-battle-sound-set-picks-the-fights-track).
+[audio](../../subsystems/audio/bgm-scene-entry.md#the-battle-sound-set-picks-the-fights-track).
 
 **What the replay cannot reach** is a word chosen by a beat no flag test ties
 to the fight's record: a track an earlier record started that a later one,

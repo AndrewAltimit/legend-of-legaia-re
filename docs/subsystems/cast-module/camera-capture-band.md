@@ -251,7 +251,7 @@ and the whole film `.976`, cues `1.000` (one pass an arm, `.331`). Grade
   (`cast_module_ticks::call_wave_folds`, and its baked power `0x120` is Big Wave's alone in
   `CAPTURE_SITE_POWERS`); folded as a hit it would land on its own
   target, Zeto himself, whose knockback cues would sound where retail is silent
-  ([real retail PCM](../audio.md#the-cast-channel)).
+  ([real retail PCM](../audio/pcm.md#the-cast-channel)).
 - **0953** arm 0 forks on the caster's battle-scoped latch word
   `0x801C8FE0 + (ctx[+0x13] + 1) * 4` (the monster AI's cooldown
   `dat[m + 4]`). Zero takes the **charge**: the body sets the latch and leaves

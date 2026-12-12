@@ -1175,7 +1175,7 @@ Nothing of the original executes in the port, so its fidelity is measured rather
 |---|---|---|
 | Retail comparison corpus | Engine RAM and VRAM against every walkable and battle library state, worst first. | [retail-compare](../tooling/retail-compare.md) |
 | Cast-sequence oracle | One spell, summon or monster cast on both sides, scored frame by frame on the action-SM clock. | [cast-sequence-oracle](../tooling/cast-sequence-oracle.md) |
-| Audio sweep + real PCM | Music and cues against the emulator's state and its recorded output. | [audio](audio.md#the-audio-state-sweep) |
+| Audio sweep + real PCM | Music and cues against the emulator's state and its recorded output. | [audio](audio/state-sweep.md) |
 | Retail kernel differential | A retail routine run off the disc in `crates/retail-exec` beside its Rust port, on generated inputs; coverage ratcheted. | [retail-kernel-differential](../tooling/retail-kernel-differential.md) |
 | Record / replay | Same input file twice gives bit-identical state traces. | [determinism-replay](../tooling/determinism-replay.md) |
 | Full-game ladder | New Game to credits, per story segment. | [full-game-ladder](../tooling/full-game-ladder.md) |

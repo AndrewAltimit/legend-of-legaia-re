@@ -2,7 +2,7 @@
 --
 -- Who writes the live audio level _DAT_8007B910 between the Continue
 -- grid's confirm and the loaded field, and what the title theme's sequence
--- volume does meanwhile (docs/subsystems/audio.md, "The load fades the
+-- volume does meanwhile (docs/subsystems/audio/state-sweep.md, "The load fades the
 -- title theme").
 --
 -- From load_grid_endgame_card (the title's Continue grid, cursor on cell 0)

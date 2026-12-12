@@ -270,7 +270,7 @@ Two things then happen to the preseed, both in the entry arm:
 
 The engine's named chain library `World::party.saved_chains` is separate data. The chain editor writes it, the save round-trip carries it, and the legacy saved-chain list (`WorldToggles::arts_saved_list`) reads it, but nothing preseeds from it.
 
-Because a turn performs however many arts the pool paid for, the shout cue and the learn-on-use check are per art, not per turn. See [audio.md](audio.md#battle-arts-voice-shout-path-engine).
+Because a turn performs however many arts the pool paid for, the shout cue and the learn-on-use check are per art, not per turn. See [audio.md](audio/voice-shouts.md#battle-arts-voice-shout-path-engine).
 
 ## Status limb gating
 

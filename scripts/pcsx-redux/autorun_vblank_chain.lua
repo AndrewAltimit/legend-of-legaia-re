@@ -7,7 +7,7 @@
 -- the cue key-on FUN_80065034, the CD callback FUN_8005DAB0, the DMA callback
 -- FUN_80060670 and each KON write FUN_8006B854(1, mask). A chain with no
 -- exception between it and its vsync row was taken by a dispatcher already
--- looping on another interrupt (docs/subsystems/audio.md, "The calc's place
+-- looping on another interrupt (docs/subsystems/audio/pcm-cast-core.md, "The calc's place
 -- in the vblank").
 --
 -- Output CSV: kind,cycle,a,b   (kon: a = mask, b = ra; cue: a = ra)

@@ -1936,12 +1936,12 @@ pub(crate) enum Cmd {
     #[cfg(feature = "oracles")]
     CastSequenceRandTrack(legaia_parity::cast_sequence_strict::RandTrackArgs),
     /// Music and sound state of every retail library state against the
-    /// seeded engine (`docs/subsystems/audio.md`, "The audio state sweep").
+    /// seeded engine (`docs/subsystems/audio/state-sweep.md`, "The audio state sweep").
     #[command(display_order = 31)]
     #[cfg(feature = "oracles")]
     AudioSweep(legaia_parity::audio_sweep::AudioSweepArgs),
     /// The engine's mix against mednafen's own output from a library state
-    /// (`docs/subsystems/audio.md`, "Real retail PCM").
+    /// (`docs/subsystems/audio/pcm.md`, "Real retail PCM").
     #[command(display_order = 32)]
     #[cfg(feature = "oracles")]
     PcmRetail(legaia_parity::pcm_retail::PcmRetailArgs),

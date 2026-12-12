@@ -206,7 +206,7 @@ whose actor committed nothing since its cast clip reads it far past retail's.
 **A monster's capture-class cast mid-load (`SpanGate::CaptureFade`).** The
 capture band's `0x6E` and `0x6F` wait on the disc: `0x6E` on the CD-ready poll
 `FUN_8003DE7C(1)` (`0x801E4F08`), `0x6F` on `FUN_8003F2B8(1)` (`0x801E5024`)
-while the drive seeks the monster's voice file ([audio](../../subsystems/audio.md#the-capture-bands-seek)). A seed inside them stands on an idle drive (its
+while the drive seeks the monster's voice file ([audio](../../subsystems/audio/pcm-drive.md#the-capture-bands-seek)). A seed inside them stands on an idle drive (its
 progress is not in RAM), so unheld it crosses both in a tick each. Retail's own words say how long the
 reads took:
 

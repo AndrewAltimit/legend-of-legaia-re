@@ -74,6 +74,6 @@ implements the global-pool start hook - because each of those three is on its
 own enough to leave the trace silent. What that silence is *not* evidence of,
 and why `converged` on a `.mc` comparand is a statement about the comparand
 rather than about playback, is in
-[`docs/subsystems/audio.md`](../../docs/subsystems/audio.md#why-converged-is-not-the-audio-oracles-fidelity-measure).
+[`docs/subsystems/audio.md`](../../docs/subsystems/audio/trace-oracle.md#why-converged-is-not-the-audio-oracles-fidelity-measure).
 The assertion the `.mc` axis does carry is the floor: where retail had voices,
 the engine's own mask must be non-empty.

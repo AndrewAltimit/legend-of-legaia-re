@@ -477,7 +477,7 @@ tail), and the ring answers a refused arm with the cancel cue: `Item` under
 the special word's `0x100`, the magic arm for a member with no Ra-Seru marker
 (`ctx[+0x25F + member]`, `0x801D1420`), under Curse or under the word's
 `0x200`, and `Attack` with all three limbs rotted. The press-by-press table
-and the port: [`audio.md`](audio.md#every-press-surface-by-surface).
+and the port: [`audio/sfx-battle-blips.md`](audio/sfx-battle-blips.md#every-press-surface-by-surface).
 
 ### The flow reads the pad once a battle frame
 

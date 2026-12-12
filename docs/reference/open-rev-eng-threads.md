@@ -145,11 +145,11 @@ Three of the old jumps were not ops. `noaru` `P2[31]`'s `95` vsyncs at `+0xC00` 
 
 `uru` `P2[32]`'s `18` at `+0x2E0` is a side-band load. The record stores request `0x806` at `+0x1D8` (op `36` sub `1`) and parks on its sub `2` gate at `+0x1E0`. Retail's slot walk stands at stage `0` for `20` vsyncs before its read and acknowledges `84` vsyncs after the store. Stage `0` waits on `FUN_8003DE7C(1)`, which on the retail path answers the stream queue's read in flight (`gp+0x988`); its countdown `gp+0x91C` is the development path's and rests at `120` on the film.
 
-A film with the stream words watched (`LEGAIA_WATCH`) holds `gp+0x988` up from `364` to `382` under a `16`-sector read, the battle pre-stage's `PLAYER` head, issued on the frame of the store. The port's walk now waits on the pre-stage's read ([the side-band slot's walk](../subsystems/audio.md#the-side-band-slots-walk)) and acknowledges in `76`. The `8` left is where the port's pre-stage read stands against retail's. Grade `disassembly` + `capture`.
+A film with the stream words watched (`LEGAIA_WATCH`) holds `gp+0x988` up from `364` to `382` under a `16`-sector read, the battle pre-stage's `PLAYER` head, issued on the frame of the store. The port's walk now waits on the pre-stage's read ([the side-band slot's walk](../subsystems/audio/bgm-swap.md#the-side-band-slots-walk)) and acknowledges in `76`. The `8` left is where the port's pre-stage read stands against retail's. Grade `disassembly` + `capture`.
 
 `uru`'s three records are live a vsync early: their spawner, the scene's system script `P1[0]` (`44 50`, `44 52`, `44 4E`), is the last node of the actor list, so retail's walk passes the new record over until the next frame ([op `0x44`](../subsystems/script-vm.md#0x44-spawn_record)). `edkorout`'s system script spawns on the same frame, so the spawner's kind does not tell the cases apart. The list order does, and the port keeps none. It costs the films no time: the port's row shows each record a vsync before retail's first, and each record's first stop lands on retail's vsync (`32` on `P2[30]`, `[32]` and `[34]`). Grade `capture`.
 
-`ropeway` `P2[31]`'s `-3` from vsync `96` was its BGM commit. The record selects at `+0x9D`..`+0xA9` and parks on the sub-op `0xA` commit; retail's stage word reads `4` on vsync `93`, bit 3 rises on the stage-4 pass at `95`, and the commit lands on that frame ([a script-owned swap's commit](../subsystems/audio.md#the-swap-takes-a-settle-and-a-read)). The port raised bit 3 with the word, a frame early. Its install also ran unpriced in every film (no director routes the start there): retail's install frame costs `554` hblanks, past the `0x1FF` rung, and the ring holds step `3` for sixteen frames. Both are fixed; the film ends `2` vsyncs early (was `4`) and its camera is off on `1279` vsyncs (was `2615`). Grade `disassembly` + `capture`.
+`ropeway` `P2[31]`'s `-3` from vsync `96` was its BGM commit. The record selects at `+0x9D`..`+0xA9` and parks on the sub-op `0xA` commit; retail's stage word reads `4` on vsync `93`, bit 3 rises on the stage-4 pass at `95`, and the commit lands on that frame ([a script-owned swap's commit](../subsystems/audio/bgm-swap.md#the-swap-takes-a-settle-and-a-read)). The port raised bit 3 with the word, a frame early. Its install also ran unpriced in every film (no director routes the start there): retail's install frame costs `554` hblanks, past the `0x1FF` rung, and the ring holds step `3` for sixteen frames. Both are fixed; the film ends `2` vsyncs early (was `4`) and its camera is off on `1279` vsyncs (was `2615`). Grade `disassembly` + `capture`.
 
 The ripple's cost was the rest of `ropeway`'s gap ([the field ripple](../subsystems/engine.md#the-derived-field-frame-cost-model)): priced, the film holds retail's camera on all but `3` of its first `1500` vsyncs. It is on now, beside two terms read off walk-film states of `uru` `P2[34]` (`captures/film-retail/_w77-s2`). Grade `capture`.
 
@@ -515,8 +515,8 @@ Answered questions: [settled audio](re-settled-threads/audio.md); falsified read
 
 ### Why does Theeder's score not subtract out of its recording?
 
-**Known.** `theeder_summon_mid_cast` reads `0.71` on the [cast channel](../subsystems/audio.md#the-cast-channel)
-with the state's [Monaural](../subsystems/audio.md#the-monaural-states) seated and its cast offset free
+**Known.** `theeder_summon_mid_cast` reads `0.71` on the [cast channel](../subsystems/audio/pcm.md#the-cast-channel)
+with the state's [Monaural](../subsystems/audio/pcm-cast.md#the-monaural-states) seated and its cast offset free
 to a frame step. What is left is the score's held notes, not its keying and not its sound:
 
 - The score keys alike from its top: `seq-differential` on track `2013` reads `3354` of `3354`
@@ -541,7 +541,7 @@ not kept. Three readings are ruled out. The tone's loop hiding a vsync on the ot
 `75`, `113` and `169` samples at pitches `0x1A2`, `0x272` and `0x3AB`, so a one-vsync shift shows
 on every voice (read off the state's SPU RAM and voice registers). The silent history's phase: seated on the state's index,
 the keying differential reads no `key` or `voice` row on `2013` and the cast row does not move. A
-parked KON: the KON path never defers ([a key-on is never deferred](../subsystems/audio.md#a-key-on-is-never-deferred)).
+parked KON: the KON path never defers ([a key-on is never deferred](../subsystems/audio/trace-oracle.md#a-key-on-is-never-deferred)).
 
 **The measured mechanism.** Watched over this cast, the calc is not once a vsync: mednafen loses two of `1079`, the vsyncs
 whose vblank lands inside the drainer's cue key-on, which holds the calc's lock

@@ -31,7 +31,7 @@ use psx_xa::demux::ChannelStream;
 /// `XA1.XA` channel 0. `26` also carries the melee kernel's `0x10C` sting
 /// and `0x1D` = `XA30.XA` the per-character block grunt. Slot `i` is
 /// `XA<i+1>.XA` by the boot-built clip table's own construction
-/// (`docs/subsystems/audio.md`).
+/// (`docs/subsystems/audio/voice-clips.md`).
 pub const BATTLE_XA_CLIP_SLOTS: &[(u8, &str)] = &[
     (0, "XA1.XA"),
     (2, "XA3.XA"),

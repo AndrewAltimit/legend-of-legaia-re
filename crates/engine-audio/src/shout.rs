@@ -16,7 +16,7 @@
 //! The clip files are per character: Vahn=`XA2.XA`, Noa=`XA4.XA`,
 //! Gala=`XA6.XA` - 16-channel short-mono shout banks (see
 //! `crates/art::arts_voice` for the SCUS cue-table parser and
-//! `docs/subsystems/audio.md` for the full path).
+//! `docs/subsystems/audio/voice-shouts.md` for the full path).
 //!
 //! REF: FUN_8003D53C (CD-XA clip play - the engine equivalent is
 //! [`crate::AudioOut::play_xa_shout`] / [`crate::OfflineMixer`], which mix the

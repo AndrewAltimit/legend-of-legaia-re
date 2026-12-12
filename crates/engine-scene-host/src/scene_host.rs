@@ -74,7 +74,7 @@ pub trait BgmDirector {
     /// sets its volume to `level`. In every captured state that record names
     /// a sequence with no stream or is inactive, so retail sounds nothing,
     /// and the default no-op is the faithful behaviour
-    /// (`docs/subsystems/audio.md`, "Sub-op 8 replays an empty record").
+    /// (`docs/subsystems/audio/bgm-control.md`, "Sub-op 8 replays an empty record").
     fn reattach_volume(&mut self, level: i16) {
         let _ = level;
     }

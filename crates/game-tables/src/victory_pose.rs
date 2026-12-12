@@ -15,7 +15,7 @@
 //!
 //! Every entry is an action id in `0x11..=0x18`: `id - 0x11` is the entry
 //! index in the character's base "ME" win-pose archive (readef slot
-//! `3*char + 2`; `docs/subsystems/audio.md` § "Hero victory voices"), and in
+//! `3*char + 2`; `docs/subsystems/audio/loading.md` § "Hero victory voices"), and in
 //! the engine that same id stages through the ordinary art-bank ladder
 //! (`legaia_engine_vm::anim_vm::resolve_staged_anim`, records `1..=8` =
 //! the eight base-archive records). The tier arithmetic that picks a column

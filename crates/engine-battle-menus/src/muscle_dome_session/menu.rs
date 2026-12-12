@@ -69,7 +69,7 @@ impl Default for DomeMenu {
 /// [`Self::Refused`] and [`Self::Back`]; the Ra-Seru list is a kind-4 list
 /// window whose kernel `FUN_80032A44` writes its own words
 /// ([`Self::ListStep`], [`Self::Buzz`], [`Self::ListCancel`]). The press table
-/// is `docs/subsystems/audio.md`, "Every press, surface by surface".
+/// is `docs/subsystems/audio/sfx-battle-blips.md`, "Every press, surface by surface".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DomeMenuEvent {
     /// Nothing changed, or a change retail sounds nothing for (the Triangle

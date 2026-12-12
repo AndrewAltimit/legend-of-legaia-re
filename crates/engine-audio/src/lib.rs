@@ -494,7 +494,7 @@ impl StreamResampler {
     fn new(device_rate: u32) -> Self {
         let step = SPU_INTERNAL_RATE as f64 / device_rate as f64;
         // Match retail: the SPU runs Studio C reverb globally with most voices
-        // routed (see Spu::set_retail_reverb / docs/subsystems/audio.md).
+        // routed (see Spu::set_retail_reverb / docs/subsystems/audio/libspu.md).
         let mut spu = Spu::new();
         spu.set_retail_reverb();
         Self {

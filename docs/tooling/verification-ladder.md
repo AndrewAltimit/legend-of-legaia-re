@@ -218,7 +218,7 @@ rung below it.
 
 | Question | Instrument | Held against | Blind to |
 |---|---|---|---|
-| Is the engine playing the same sound? | [Audio state sweep](../subsystems/audio.md#the-audio-state-sweep), [real retail PCM](../subsystems/audio.md#real-retail-pcm) | libsnd's records in a state's RAM; the emulator's recorded output | States with no recording |
+| Is the engine playing the same sound? | [Audio state sweep](../subsystems/audio/state-sweep.md), [real retail PCM](../subsystems/audio/pcm.md) | libsnd's records in a state's RAM; the emulator's recorded output | States with no recording |
 | Does a run stay with retail between two states? | [Gate replay](gate-replay.md), [recomp differential](recomp-differential.md) | The engine's pad on retail, beat by beat; a recomp's trace | Report only |
 | Does the page draw what the window draws? | [Host drift](host-drift.md) gates, the [host pair run](host-drift.md#the-host-pair-run) | The other host, on the same pad script | Retail |
 | Does the same input give the same run? | [Determinism replay](determinism-replay.md#determinism-gate), [frame hash](frame-hash.md) | The same run, twice | Whether the run is right |

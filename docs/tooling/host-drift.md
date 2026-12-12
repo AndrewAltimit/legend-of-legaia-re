@@ -2016,7 +2016,7 @@ reverse-engineering questions, so they are not on
 | cheats | One `WorldCheats::apply_cheat` call each, from one constructor (`PlayerCheat::from_key`). Every listed cheat is a runtime control on both hosts: the page's Cheats panel, the window's `F12` Cheats page (worked as `CheatControl` says, with no text field), and natively a launch switch too. GameShark codes are pasted text on the page (`cheat_apply_codes`) and a file natively, by launch switch or the `F12` Tools row, both through `apply_text`. |
 | launch switches | See [launch switches](#launch-switches-against-page-settings). |
 | fishing wander readout | Native dev-menu aid for `FUN_801d2050`'s tracked points; no page twin by choice. |
-| op `0x35` sub-op `8` | Open on purpose: `FUN_80019898` replays the record at `0x8007057C` through `FUN_80026478`, which in every captured state is silent, so the default no-op is faithful ([`audio.md`](../subsystems/audio.md#sub-op-8-replays-an-empty-record)). |
+| op `0x35` sub-op `8` | Open on purpose: `FUN_80019898` replays the record at `0x8007057C` through `FUN_80026478`, which in every captured state is silent, so the default no-op is faithful ([`audio/bgm-control.md`](../subsystems/audio/bgm-control.md#sub-op-8-replays-an-empty-record)). |
 | default key layout | Two named layouts in the engine, on purpose: `Mapping::default` natively (`X` Square, `A` Triangle, `S` Circle, `W` R1) and `Mapping::web_default` on the page (`WASD` walks, `X` Circle, `C` Triangle, `V` Square, `E` R1). A map holds one button per key, so the desktop layout and `WASD` walking cannot share a table; Key Config edits either. |
 | output level | Closed: both hosts keep `OptionsState::master_volume` (`0..=100` percent, default `25`) in their options store and sound the finished mix at `pct / 100`; the page folds its site trim into the gain it parks on the output node (`play_page_gain`), and its site-wide sound switch zeroes that node over it. |
 | look-and-feel preset | Closed: the page's *Look and feel* selector is the launcher's row over the same kernel ([above](#the-look-and-feel-preset)). The page keeps No enhancements and PlayStation pixel look as boxes too, which the window's `F12` panel also carries live (*No enhancements*, *PlayStation pixel look*). |
@@ -2191,7 +2191,7 @@ retail runs those screens at game mode `0x17` with the field overlay swapped
 out for the menu overlay (PROT 0899). The SFX scheduler still steps once per
 sim tick under the pause menu and a shop - mode `0x17`'s handler `FUN_80025F74`
 runs the cue drainer `FUN_80016B6C`
-([`audio.md`](../subsystems/audio.md#the-scheduler-under-a-menu-overlay-screen)).
+([`audio/sfx.md`](../subsystems/audio/sfx.md#the-scheduler-under-a-menu-overlay-screen)).
 A suppressed `FieldPartyHud::tick` stores nothing but its cached decision, so
 stepping it under an overlay or not leaves the same picture
 (`a_suppressed_tick_changes_no_state`).
@@ -2899,10 +2899,10 @@ output, and lay SPU RAM out through `legaia_engine_audio::spu_layout`.
 | field SFX ring | `AudioDirector::route_world_sfx` replaying `SfxRingOp`s; `World::side_band_bank`, `runtime_sfx_descriptor_in` |
 | slot-2 / slot-6 region | `World::sync_sfx_residency`, `AudioDirector::sync_shared_region`, `sfx_table::resolve_sfx_slot`, `World::release_field_audio` |
 | SPU layout | `upload_owned_bank`, `upload_resident_sfx`, `upload_shared_region`; `SFX_BANK_SPU_BYTES`, `SPU_RESERVED_BYTES` |
-| BGM tail banks | `legaia_engine_audio::bgm_tail::BgmTail` ([`audio.md`](../subsystems/audio.md#the-banks-that-borrow-the-bgm-regions-tail)) |
+| BGM tail banks | `legaia_engine_audio::bgm_tail::BgmTail` ([`audio/sfx.md`](../subsystems/audio/sfx.md#the-banks-that-borrow-the-bgm-regions-tail)) |
 | scene-local BGM id | `SceneHost::route_bgm_events` -> `start_owned_vab` on `SCENE_LOCAL_BGM_FALLBACK_ID` |
 | battle duck | `legaia_engine_audio::duck::duck_apply` |
-| movies and the score | `legaia_engine_system::movie::movie_audio::MovieScore` ([`audio.md`](../subsystems/audio.md#movies-and-the-score)) |
+| movies and the score | `legaia_engine_system::movie::movie_audio::MovieScore` ([`audio/bgm-control.md`](../subsystems/audio/bgm-control.md#movies-and-the-score)) |
 | pause latch | the output gate (`AudioOut::sequencer_paused`); the script's bit is mirrored as `AudioState::bgm_script_paused` |
 | direct entry restage | `BootSession::restage_audio_for_direct_entry` |
 | field CD-XA lines | `World::push_field_xa_cue`, `World::queue_xa_prestage`, `field_xa::scene_minigame_door_xa_prestage`; the scripted-scene voice line is listed at its program's seek-ahead (`FUN_80019794`), at least `0x28` vsyncs before the one-shot (`World::tick_scene_programs`) |
@@ -2923,18 +2923,18 @@ Retail facts the audio rows rest on:
   sub `3` releases.
 - **No scene bank.** Retail loads a bank only with its track; a scene-local id
   plays a global fallback track
-  ([`audio.md`](../subsystems/audio.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank)).
+  ([`audio/bgm-dispatch.md`](../subsystems/audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank)).
 - **The credits bank** (`0x631B0` bytes of bodies) is laid across the SFX
   region, as retail opens VAB 10 at slot 0's base; while it is resident the
   director keys no cue against it (`AudioDirector::reclaim_sfx_region`)
-  ([`audio.md`](../subsystems/audio.md#where-the-credits-bank-lands-in-spu-ram)).
+  ([`audio/bgm-music-01.md`](../subsystems/audio/bgm-music-01.md#where-the-credits-bank-lands-in-spu-ram)).
 - **Op `0x35` timed release.** Its expiry arm is `FUN_800266E0`'s body on the
   field-BGM slot - sub-op `2`'s pause
-  ([`audio.md`](../subsystems/audio.md#the-timed-release-is-a-scheduled-bgm-pause)).
+  ([`audio/bgm-control.md`](../subsystems/audio/bgm-control.md#the-timed-release-is-a-scheduled-bgm-pause)).
 - **Scene-program XA.** Field-VM op `0x36`'s XA arm and the scripted-scene
   voice state both start `FUN_8003D53C` one-shots; the programs' other leg
   (`FUN_80019794`) is a seek-ahead that plays nothing
-  ([`audio.md`](../subsystems/audio.md#streamed-cue-census-fun_8003eae4--fun_80019794)).
+  ([`audio/voice-clips.md`](../subsystems/audio/voice-clips.md#streamed-cue-census-fun_8003eae4--fun_80019794)).
 - **The dome tally voice** names no cue id: `FUN_801D1288` resolves a whole
   `(voice, VAB id, program, tone, note, fine, vol_l, vol_r)` set, which is why
   `SfxBank::play_one_shot` cannot sound it. A slot at or above `NUM_VOICES`

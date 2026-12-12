@@ -4,7 +4,7 @@
 mednafen plays on from a library state while `-soundrecord` writes its output
 to a WAV (`--capture`, needs mednafen and xvfb; the WAVs are Sony-derived and
 stay under the gitignored `captures/audio-pcm/`). `legaia-engine pcm-retail`
-then renders the same bars and scores them. See `docs/subsystems/audio.md`,
+then renders the same bars and scores them. See `docs/subsystems/audio/pcm.md`,
 "Real retail PCM".
 
 Two channels per state:
@@ -54,7 +54,7 @@ Two channels per state:
     piece_<channel>_*  each cast channel refitted half a second at a time within four
            vsyncs of its one offset: the windows' correlation at that offset and
            at their own shift, and the mean shift in vsyncs. Report-only, never a
-           drop (`docs/subsystems/audio.md`, "The piecewise cast fit")
+           drop (`docs/subsystems/audio/pcm-cast.md`, "The piecewise cast fit")
 
     mix    what the player hears: the engine's whole mix, both buses, from a state
            that plays on with no input into something that changes the sound (a

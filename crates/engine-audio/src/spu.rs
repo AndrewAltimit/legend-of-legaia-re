@@ -24,7 +24,7 @@
 //! opt a voice into the wet signal (libspu `SpuSetVoiceReverb` analogue).
 //! The network runs at 22.05 kHz behind the hardware's half-band FIR resampler; see the [`reverb`] module.
 //!
-//! See `docs/subsystems/audio.md` "engine-audio model" for the consumer.
+//! See `docs/subsystems/audio/port-spu-output.md` "engine-audio model" for the consumer.
 
 pub mod adpcm;
 pub mod adsr;
@@ -223,7 +223,7 @@ impl Spu {
     /// per-voice **send** is not. Retail sets or clears a voice's `EON` bit
     /// at every key-on from the keyed tone's `mode & 4` (`FUN_80067550`), so
     /// this installs no routing: [`crate::VabBank`]'s key-on does, per tone.
-    /// See `docs/subsystems/audio.md`.
+    /// See `docs/subsystems/audio/libspu.md`.
     pub fn set_retail_reverb(&mut self) {
         self.reverb_mode_raw = 4; // libspu SPU_REV_MODE_STUDIO_C
         self.set_reverb_mode(ReverbMode::StudioC);

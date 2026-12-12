@@ -917,7 +917,7 @@ pub fn cast_drive_wait(drive: &str) -> Option<(usize, usize)> {
 }
 
 /// The voice after a cast's CD-seek wait, aligned within the seek window
-/// (`docs/subsystems/audio.md`, "The cast channel's seek window"): retail's
+/// (`docs/subsystems/audio/pcm-drive-late.md`, "The cast channel's seek window"): retail's
 /// wait may run anywhere from no extra vsync to the engine's `held` plus
 /// [`crate::cast_sequence::drive_window_margin`], so the recording from the
 /// wait's end on (`split`, a cast sample) is fitted to what is left of

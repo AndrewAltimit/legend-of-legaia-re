@@ -458,7 +458,7 @@ The fields are a render-mode-5 part's: `+0xAC` the cue id, `+0xB0` the
 first SPU voice, `+0x90` / `+0x92` the left / right level, and `+0x9C` /
 `+0xA0` / `+0xA4` / `+0xA8` the box the emitter is heard in. The part tick's
 mode-5 arm reads exactly these
-([`audio.md`](audio.md#positional-sound-emitters)); the record that issues the
+([`audio/loading.md`](audio/loading.md#positional-sound-emitters)); the record that issues the
 op is a `model_sel = 0x4001` part, which the seater gives `+0x5A = 5`.
 
 Nothing here touches `+0xAE..+0xC8` beyond `+0xAC`'s own sign half. Not a

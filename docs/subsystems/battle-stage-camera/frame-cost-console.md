@@ -116,7 +116,7 @@ Three parts of a Mednafen pass fall elsewhere than at its edges, each read off
   frame's before that (`BattleState::waited_table_cost`). As the steal's ghosts leave, the CPU word
   falls `495`, `416`, `346` and the entry `520`, `516`, `467`.
 - **A cue keys where the work ends.** The frame end drains the sound ring before it waits
-  ([the drain's vsync](../audio.md#a-ring-cue-keys-at-its-frames-end)).
+  ([the drain's vsync](../audio/pcm-cast.md#a-ring-cue-keys-at-its-frames-end)).
 
 With all three the steal's passes run retail's state, step and vsync through both shouts. Rage's
 entries ride the `0x2D1` rung, so its whole-mix row still moves with a hblank of the price (`.71` to

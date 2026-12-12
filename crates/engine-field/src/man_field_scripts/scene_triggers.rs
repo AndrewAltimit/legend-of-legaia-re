@@ -241,7 +241,7 @@ impl RecordPathTrace {
 /// runs. A door record raises sub-op 6 right before its `0x3F` (`map03`
 /// P2[13], the overworld entrance into `son`), and that bit decides whether
 /// the destination's field init keeps the overworld's track
-/// (`docs/subsystems/audio.md`, "A door keeps its music only behind sub-op 6").
+/// (`docs/subsystems/audio/bgm-swap.md`, "A door keeps its music only behind sub-op 6").
 // REF: FUN_801DE840 (op 0x35, sub-op 6 arm 0x801E01D8)
 pub fn record_path_trace(
     body: &[u8],

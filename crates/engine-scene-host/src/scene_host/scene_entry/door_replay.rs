@@ -2,7 +2,7 @@
 //! whose `0x3F` scene change lands in a named scene, entered the way the
 //! player enters it. A capture-seeding instrument - a state reached through
 //! a door carries history a card load does not replay (the music the door
-//! kept, `docs/subsystems/audio.md` "A door keeps its music only behind
+//! kept, `docs/subsystems/audio/bgm-swap.md` "A door keeps its music only behind
 //! sub-op 6"), and entering through the door lets the engine's own door
 //! logic produce it.
 

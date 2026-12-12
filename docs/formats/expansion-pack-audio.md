@@ -146,7 +146,7 @@ Each tick on a pack map the world recomputes every ambient source's level from t
 | Source | Driven by |
 |---|---|
 | A pack sound | `World::expansion_ambient_levels`, a looping bus voice per source keyed by map and index; the session keeps each at its level (eased over ~10 ms) and fades out (100 ms) the ones that left range |
-| A retail cue | The positional-emitter path ([audio.md](../subsystems/audio.md#positional-sound-emitters)): an `EmitterOp::Key` on entering range, `Volume` (the raw `0..=0x3F80` voice level) each tick in range, `Release` on leaving it, a battle or the map. Each cue source holds one of the voices `23, 22, 21, 20`, by its rank among the map's cue sources; the cue loops if its sample does |
+| A retail cue | The positional-emitter path ([audio.md](../subsystems/audio/loading.md#positional-sound-emitters)): an `EmitterOp::Key` on entering range, `Volume` (the raw `0..=0x3F80` voice level) each tick in range, `Release` on leaving it, a battle or the map. Each cue source holds one of the voices `23, 22, 21, 20`, by its rank among the map's cue sources; the cue loops if its sample does |
 
 ## Levels
 

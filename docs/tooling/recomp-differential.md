@@ -599,7 +599,7 @@ earlier reading that field BGM is scene-bundle-resident (and therefore
 unmatchable against the `music_01` corpus) is **falsified**: every scene
 that starts BGM selects a global-pool id, so every track a capture can
 contain is a `music_01` entry and `note-trace --track` can reproduce it.
-See [`subsystems/audio.md`](../subsystems/audio.md#which-track-a-scene-plays).
+See [`subsystems/audio.md`](../subsystems/audio/bgm-dispatch.md#which-track-a-scene-plays).
 
 Pick the track without guessing by reading the resolver's own globals out of
 the running recomp - `0x8007BAC8` is the live BGM id and `0x8007BAB8` the

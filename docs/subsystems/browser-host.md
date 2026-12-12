@@ -828,7 +828,7 @@ are the game's.
 Walking is silent on the page, as it is in retail: a capture of every cue path
 while walking fires no footstep ([`sfx-table.md`](../formats/sfx-table.md)). The
 per-frame kernel once wired here as a footstep cadence, `FUN_80018db0`, is the
-controller's rumble actuator ([`audio.md`](audio.md#not-ssapi-the-0x801ce628-cluster-is-libpad)).
+controller's rumble actuator ([`audio/libpad-rumble.md`](audio/libpad-rumble.md#not-ssapi-the-0x801ce628-cluster-is-libpad)).
 
 `play_sfx_probe_peak` is the measurement that keeps this honest: it renders a cue
 through a throwaway SPU and reports its peak sample, so "wired but every cue is

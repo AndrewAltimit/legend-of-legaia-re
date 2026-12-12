@@ -7,7 +7,7 @@ engine, and places the clip by correlating what is left against the decoded chan
 (`extracted/XA_WAV/`). It then steps the same run frame by frame (mednafen's advance-frame and
 save-state keys through xdotool), reading the drive-state word `0x8007BC20` out of each
 saved state, until the clip starter has run. Both times count from the state as sample `0`.
-Numbers only: it changes nothing and gates nothing. See `docs/subsystems/audio.md`,
+Numbers only: it changes nothing and gates nothing. See `docs/subsystems/audio/pcm-residuals.md`,
 "A clip's start".
 
     scripts/mednafen/xa-start.py XA7 6 theeder_summon_mid_cast     # file, channel, state

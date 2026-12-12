@@ -39,7 +39,7 @@
 //!   PCSX-Redux state only the looping cues count, against the engine's
 //!   looping SFX voices ([`RetailAudio::cue_loop_sounds`]).
 //!
-//! `docs/subsystems/audio.md` ("The audio state sweep") records what it
+//! `docs/subsystems/audio/state-sweep.md` ("The audio state sweep") records what it
 //! measures; `scripts/ci/audio-sweep.py` drives it.
 
 use std::collections::{BTreeMap, BTreeSet};

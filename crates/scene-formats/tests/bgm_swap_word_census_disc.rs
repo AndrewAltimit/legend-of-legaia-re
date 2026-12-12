@@ -4,7 +4,7 @@
 //! (`0x800247B4..0x800247C4`), so a second op-`0x35` sub-op `1` that changes
 //! the word after stage 2's read plays the old score and reports the new one
 //! loaded. Measured on retail the read runs from about `+6` to `+66` vsyncs
-//! after the op (`docs/subsystems/audio.md`, "The swap takes a settle and a
+//! after the op (`docs/subsystems/audio/bgm-swap.md`, "The swap takes a settle and a
 //! read"). Sub-op `9` re-runs its own PC while a swap is in flight
 //! (`0x801E0238`), so only a second sub-op `1` reaches the window.
 //!

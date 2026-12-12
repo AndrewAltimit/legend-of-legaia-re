@@ -1009,7 +1009,7 @@ poke), and no `FUN_801E4470` actor sat in the lists.
 | 1 | Start field BGM - sets `_DAT_8007BAC8 = signed16(operand0, operand1)` and clears flag bit 1 (`0x801E0104`), then debug-prints `"Field BGM %d"`. The BGM-id-to-PROT mapping is asynchronous in `FUN_800243F0` (see [BGM lookup](#bgm-lookup-table)). |
 | 2 | **Stop** - sets flag bit 1 and hands slot `0x8007052C` to `FUN_800266E0` (arm `0x801E0138`, `jal` at `0x801E014C`): the notes are killed and the read cursor goes back to the sequence start. |
 | 3 | **Pause** - sets flag bit 1 and calls `FUN_80026740` (arm `0x801E015C`, `jal` at `0x801E0170`): the next calc keys the notes off and the cursor is left where it is. |
-| 4 | **Replay** - clears flag bit 1 (`li v1,-0x3; and` at `0x801E0190`) and calls `FUN_80026478` (arm `0x801E0180`, `jal` at `0x801E0198`), whose libsnd leaf resets the read cursor to the sequence start before raising the play flag. Not a mid-phrase resume: see [`audio.md` § the control words](audio.md#the-control-words-stop-pause-replay). |
+| 4 | **Replay** - clears flag bit 1 (`li v1,-0x3; and` at `0x801E0190`) and calls `FUN_80026478` (arm `0x801E0180`, `jal` at `0x801E0198`), whose libsnd leaf resets the read cursor to the sequence start before raising the play flag. Not a mid-phrase resume: see [`audio.md` § the control words](audio/bgm-control.md#the-control-words-stop-pause-replay). |
 | 5 | **Arm the timed sound-source auto-release** for `signed16(operand0, operand1)` vsyncs: `func_0x800267A8(0, operand)` at `0x801E01B4`, whose tick half `FUN_800267FC` runs from the frame-begin driver. Not a volume set - the volume the arm applies is a *side effect* of the libsnd wrapper it tail-calls, and the operand is a deadline. Port: `engine-core::World::arm_sound_release`. |
 | 6 | **Keep the audio across the next field init** - raises sound-flag bit 2 (`0x801E01D8`), which makes `FUN_801D6704` skip its BGM level ramp and its key-off of voices `0x10..0x17`; the init clears it. Port: `World::release_field_init_voices`. |
 | 7 | Target-sound-set (`_DAT_8007B880`). |
@@ -1091,7 +1091,7 @@ bit 4 is not (`0x800246E0..E8`) - so under a scripted swap the old, paused
 track holds the slot until this op releases it. That is the whole design:
 the cutscene decides the exact beat the outgoing score dies on. The full
 protocol, the flag word's bit map, and the `FUN_800266E0`-vs-`FUN_80026520`
-split live in [`audio.md`](audio.md#the-track-swap-handshake-fun_800243f0--op-0x35-sub-op-0xa).
+split live in [`audio/bgm-swap.md`](audio/bgm-swap.md#the-track-swap-handshake-fun_800243f0--op-0x35-sub-op-0xa).
 
 The `_DAT_8007B868` early-return mirrors the callees: the entire actor-sound
 family no-ops behind the same gate, and no static writer ever sets that word
@@ -1181,7 +1181,7 @@ gate covers subs `0`/`1`/`2`, leaves sub `3` ungated, and also sits on the
 bit-15-**clear** arm.
 
 `_DAT_8007BABC` / `_DAT_8007BAA0` are a **request / acknowledge pair** for the
-variable `vab_01` side-band bank ([audio.md](audio.md#vab-slots---one-installer-twelve-records)
+variable `vab_01` side-band bank ([audio.md](audio/loading.md#vab-slots---one-installer-twelve-records)
 slot `3`, installed by `FUN_800243F0`, which is also the routine that latches the
 acknowledge cell from the request at `0x8002448C` / `0x800244F0`). `-1` on the
 acknowledge cell is the *idle* sentinel: the field overlay seeds the pair `(8, -1)`
@@ -1212,7 +1212,7 @@ the field host's op-`0x36` handler and the gates are covered by
 (`World::request_side_band`); the acknowledge is the swap poller's, a CD read later,
 and until it lands the pair reads apart, so a sub-`0` or sub-`2` behind the request
 holds its script as retail's does
-([`audio.md`](audio.md#the-side-band-slots-walk)).
+([`audio/bgm-swap.md`](audio/bgm-swap.md#the-side-band-slots-walk)).
 
 ### 0x37-0x42 (yield, sound, RPG state, dialog, jump)
 
@@ -2872,7 +2872,7 @@ There isn't really a "BGM → file" lookup table - a global BGM id is an offset 
 So:
 - `bgm_id ≥ 2000`: global - lives at PROT `_DAT_8007BC64 + bgm_id - 2000`, extraction `988 + (bgm_id - 2000)`, one linear run over the **`music_01` bank**. `2000 + i` is sound-test track `i` (`town01` starts `2016` = "Rim Elm theme"); the field overlay's debug sound test pairs each id with its row's `M` code, `2068..=2071` included.
   `2068` loads the VAB-only `1056` and `jouine`'s `2071` loads `1059`, which a retail state shows loaded (raw `1061`); the curated row-to-entry map, which steps two entries past `1055`, disagrees from row `68` on ([music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order)). The resolver `legaia_engine_system::music_labels::prot_entry_for_bgm_id` is held to the poller by the retail kernel differential (`bgm_resolver`). See [music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order).
-- `bgm_id < 2000`: **not** a scene-block entry. The block index `current_scene + 6 + id` is only the change-test index; the load arm replaces it with `*(0x8007BC64) + 2` - extraction `990`, global slot `2`, the track id `2002` plays - and parks the id in `gp+0x728`, whose only reader is the `WARNING BGM NO %d` debug print. Retail stages no scene bank. Engine: `SCENE_LOCAL_BGM_FALLBACK_ID`. Detail and captures: [`audio.md`](audio.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank).
+- `bgm_id < 2000`: **not** a scene-block entry. The block index `current_scene + 6 + id` is only the change-test index; the load arm replaces it with `*(0x8007BC64) + 2` - extraction `990`, global slot `2`, the track id `2002` plays - and parks the id in `gp+0x728`, whose only reader is the `WARNING BGM NO %d` debug print. Retail stages no scene bank. Engine: `SCENE_LOCAL_BGM_FALLBACK_ID`. Detail and captures: [`audio/bgm-dispatch.md`](audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank).
 
 The stored index is not the loaded one: a scene-local id does **not** load PROT `current_scene + 6 + id` from the scene's own block. There is no separate BGM index in `SCUS_942.54`.
 

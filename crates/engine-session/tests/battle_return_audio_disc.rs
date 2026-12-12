@@ -1,6 +1,6 @@
 //! The battle's score is silent before the field's track starts again.
 //!
-//! Retail's return from a fight (`docs/subsystems/audio.md`, "The battle
+//! Retail's return from a fight (`docs/subsystems/audio/bgm-scene-entry.md`, "The battle
 //! music timeline"): the battle sequence plays on past the exit fade, the
 //! field init ramps it down over `0xB4` ticks while the map reads
 //! (`FUN_80062004` at `0x801D6B7C`, `129` vsyncs measured), the poller's

@@ -30,7 +30,7 @@
 //!
 //! Set per-voice routing with [`crate::spu::voice::Voice::set_reverb_send`]
 //! (libspu `SpuSetVoiceReverb` analogue) and select the active mode via
-//! [`super::Spu::set_reverb_mode`]. See `docs/subsystems/audio.md`.
+//! [`super::Spu::set_reverb_mode`]. See `docs/subsystems/audio/libspu.md`.
 
 /// Standard PSX SPU reverb modes. Names + ordering match libspu's
 /// `SpuReverbAttr.mode` byte (`SPU_REV_MODE_*`).

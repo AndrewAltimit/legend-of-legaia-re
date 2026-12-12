@@ -182,7 +182,7 @@ fn xa_file_number(path: &str) -> Option<u8> {
 }
 
 /// What each XA file holds, where the game's cue tables say
-/// (`docs/subsystems/audio.md`, the one-shot and streamed cue censuses):
+/// (`docs/subsystems/audio/voice-clips.md`, the one-shot and streamed cue censuses):
 /// file `XA<n>` is clip slot `n - 1` of the table at `0x801C6ED8`.
 const XA_FILES: &[(u8, &str)] = &[
     (

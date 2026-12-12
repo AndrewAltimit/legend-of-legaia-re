@@ -231,17 +231,17 @@ cannot disagree about.
 - **The sound driver's state.** Read the driver's own records out of each
   captured state (the track, its play flag, volume, tempo, the cue voices) and
   ask whether the seeded engine is playing the same thing
-  ([the audio state sweep](../subsystems/audio.md#the-audio-state-sweep)). It
+  ([the audio state sweep](../subsystems/audio/state-sweep.md)). It
   runs over the whole corpus and sees no waveform.
 - **Registers and notes.** Compare what the sound chip's voices are
   programmed with, and count the notes a score keys
-  ([audio-trace oracle](../subsystems/audio.md#audio-trace-parity-oracle)).
+  ([audio-trace oracle](../subsystems/audio/trace-oracle.md)).
   The original's sequencer can also be run in the routine interpreter beside
   the port's, voice by voice
-  ([the keying differential](../subsystems/audio.md#the-keying-differential)).
+  ([the keying differential](../subsystems/audio/differentials.md#the-keying-differential)).
 - **The recorded output.** Record the emulator's audio while it plays on from
   a state, and compare waveforms with the engine's mix of the same bars
-  ([real retail PCM](../subsystems/audio.md#real-retail-pcm)).
+  ([real retail PCM](../subsystems/audio/pcm.md)).
 
 The last level exists because of a trap in the others: a "retail" waveform
 rendered by the engine's own mixer from a snapshot has no way to disagree with

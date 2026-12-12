@@ -2242,7 +2242,7 @@ arm and polls the seek on a later one (`module_drive_arms` reads the pair off
 the image): the seek arm's `CdlSetloc` blocks the game loop while the drive
 finishes the battle selector's seek before it, and the poll arm returns busy
 until the module's own seek completes, with the rest of the frame running
-([the drive holds a summon's voice](../subsystems/audio.md#the-drive-holds-a-summons-voice)).
+([the drive holds a summon's voice](../subsystems/audio/pcm-drive.md#the-drive-holds-a-summons-voice)).
 How long either takes is the drive's seek time, and that is not one number:
 it varies across drives, and across emulators. The engine keeps one model
 (`battle_cd_drive`, fitted to mednafen: `0.3` s plus a full-disc traverse a
@@ -2777,7 +2777,7 @@ skipped or doubled across a cast's blocking arms reads as a cycle gap of `0` or 
 also carries the calc's lock word `0x801CD2B4` and the flush's history index `_DAT_801CE204` as they
 stand, and the cue key-on `FUN_80065034`'s lock and free stores (`0x800650A4`, `0x80065288` /
 `0x80065388`) are rows `lock` and `free`: a calc entered with `lock` at `1` returns at once and runs no
-flush ([the calc's lock](../subsystems/audio.md#seq-internals)).
+flush ([the calc's lock](../subsystems/audio/sequencer.md#seq-internals)).
 
 `rates.csv` (retail only) holds each seat's rate `+0x21D` and node cursor `+0x68`
 per vsync: a same-id timing miss on a reaction is usually the rate, read straight off it.
@@ -2875,7 +2875,7 @@ adds its reaction-channel entry). What the recordings on
   `--rand-track`, which deals retail's `92` / `0` / `330` HP) plays her death clip's shout as the
   ring fallback `0x62` in the engine and as nothing on retail's ring: the shout takes the CD-XA
   leg while the drive word `0x8007BC20` is clear and the ring cue `0x62` only while it is up
-  ([the shout band](../subsystems/audio.md#the-second-shout-trigger---the-animation-cue-track-fun_800508dc)). The cast's own
+  ([the shout band](../subsystems/audio/voice-shouts.md#the-second-shout-trigger---the-animation-cue-track-fun_800508dc)). The cast's own
   line clears the word on the wall clock, and retail's capture arms ran `583` vsyncs for `192` of
   game time where the engine's run their step, so the engine's drive is still busy when the clip
   commits. Unseeded, the same film deals other damage, Noa lives, and the clip's `0x10` reads
@@ -2891,7 +2891,7 @@ adds its reaction-channel entry). What the recordings on
   links, the state reads `4` from its first frame and both pairs land together.
 - **The hit reactions' cues sit on the clip, not on the hit.** The party's reaction cues
   (`0x11`, `0x15..0x17`) come off the reaction clip's cue track
-  ([`FUN_800508DC`](../subsystems/audio.md#the-second-shout-trigger---the-animation-cue-track-fun_800508dc)):
+  ([`FUN_800508DC`](../subsystems/audio/voice-shouts.md#the-second-shout-trigger---the-animation-cue-track-fun_800508dc)):
   `seats.csv` and `rates.csv` read the seat's cue index `+0x1F6` and node cursor `+0x68` on both sides,
   and over the enemy set the cue fires at the same cursor in 340 of 468 reactions (`80`, `96`,
   `192`, `112`, `128`, `272` on Rogue Wind, Stone Circle and Terio Punch, whose cues all pair `+5`
@@ -3781,7 +3781,7 @@ on `ctx[+0x6D0]` lands at another depth. The engine holds `0x6E` `14` ticks
 and the walk then matches retail to the unit through it.
 
 `0x6F` takes the modelled drive's seek from the module's head to the voice file
-([`battle_cd_drive::capture_seek_vsyncs`](../subsystems/audio.md#the-capture-bands-seek)),
+([`battle_cd_drive::capture_seek_vsyncs`](../subsystems/audio/pcm-drive.md#the-capture-bands-seek)),
 the law the summon band's seeks take: `33` vsyncs for Glare's `XA23`, `32` for Evil Seru
 Magic's `XA22`. A capture child (a film, the retail comparison's image child, the real-PCM cast channel's) keeps
 PCSX-Redux's `4` (`CastFxState::capture_seek_recorded`), the hold the films' recordings measure and

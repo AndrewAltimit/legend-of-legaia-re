@@ -16,7 +16,7 @@
 //! the one shift here, which is what mednafen's recordings measure: with the
 //! decoder's per-weight prediction ([`super::adpcm`]) a resumed state's SPU
 //! matches the recording sample for sample once the resume's own transient has
-//! passed (`docs/subsystems/audio.md`, "The SPU core is mednafen's to the
+//! passed (`docs/subsystems/audio/pcm-residuals.md`, "The SPU core is mednafen's to the
 //! sample"). Four floors bias every sample low by up to three LSBs. Each 4-coefficient
 //! set sums to `0x7F7F..=0x7F81` (the documented hardware table is slightly
 //! under unity), so interpolation can never overflow i16.

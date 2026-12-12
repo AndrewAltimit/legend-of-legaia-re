@@ -342,7 +342,7 @@ With `--ram-out DIR` it keeps each vsync's main RAM and scratchpad, and
 [`vsync-step-track.py`](../../scripts/mednafen/vsync-step-track.py) writes a cast step track
 off them, each frame cut on the count `VSync` stores as it returns (`0x800797D4`) rather than
 on the frame counter's rows: the frame's step, its raw time and, where it ran past its step,
-`over=n` ([a frame's length](../subsystems/audio.md#a-frames-length-is-timed-off-vsyncs-return)).
+`over=n` ([a frame's length](../subsystems/audio/pcm-drive.md#a-frames-length-is-timed-off-vsyncs-return)).
 The images are Sony-derived and stay in a gitignored folder.
 
 ```bash

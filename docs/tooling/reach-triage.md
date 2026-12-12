@@ -782,11 +782,11 @@ that word halved (`parity/tests/mednafen_voice_parity.rs`). The writer that
 sweep missed is `gp`-relative: `FUN_8001698C` stores the live duck cell into it
 each frame the cell changes (`sw a0,0x3d4(gp)` at `0x80016A30`) and applies it
 halved through `FUN_8002614C`
-([`audio.md`](../subsystems/audio.md#a-sequence-volume-change-re-volumes-the-held-notes)).
+([`audio/port-sequencer.md`](../subsystems/audio/port-sequencer.md#a-sequence-volume-change-re-volumes-the-held-notes)).
 
 The proof that does hold is on the record, not the level: the sound-source
 record sub-op 8 replays carries no stream in any captured state
-([`audio.md`](../subsystems/audio.md#sub-op-8-replays-an-empty-record)), so the
+([`audio/bgm-control.md`](../subsystems/audio/bgm-control.md#sub-op-8-replays-an-empty-record)), so the
 volume it re-applies lands on a sequence that sounds nothing, and the
 default no-op is the faithful director behaviour.
 

@@ -504,11 +504,11 @@ The per-body anim decode `FUN_8004998C` ends in a second spawn loop (`0x8004A5FC
 | Selector `+0x21F` | Effect | Condition |
 |---|---|---|
 | `1` | `0x0B` (fire) | once the node colour's red lane reaches `0xB0` |
-| `2` | `0x10` | also rumbles the controller ([audio.md](audio.md#battle-side-rumble)) |
+| `2` | `0x10` | also rumbles the controller ([audio.md](audio/libpad-rumble.md#battle-side-rumble)) |
 
 This is the fire the `gimard_burning_attack` state shows at the creature's mouth: two effect-`0x0B` masters live at `(127, -317, -1732)` / `(133, -404, -1730)` beside the red creature at `(143, -1606)`. It is also the fire a Tail-Fire-struck body sheds.
 
-Port: `World::emit_battle_burn_sprites` over `engine-battle-vm::battle_impact_fx`'s `burn_effect` / `burn_emit_point`, gated on the draw plan's `drawn` verdict, each ghost's draw tested on its own ghost colour. Selector `2`'s puff also rumbles the controller, with two more `rand()` draws while the Battles vibration row is on ([audio.md](audio.md#battle-side-rumble)).
+Port: `World::emit_battle_burn_sprites` over `engine-battle-vm::battle_impact_fx`'s `burn_effect` / `burn_emit_point`, gated on the draw plan's `drawn` verdict, each ghost's draw tested on its own ghost colour. Selector `2`'s puff also rumbles the controller, with two more `rand()` draws while the Battles vibration row is on ([audio.md](audio/libpad-rumble.md#battle-side-rumble)).
 
 ### Seru-magic summon-overlay dispatch
 
@@ -954,7 +954,7 @@ Every reader of the cell is a volume setter. Across the dumped corpus it has 26 
 |---|---|
 | `FUN_800267A8` | halves it (`<< 15`, then arithmetic `>> 16`) into `FUN_80062004`, which is `SsSeqSetVol(slot, channel 0, vol, ...)` via `FUN_80061EDC` |
 | `FUN_80026478` | hands the same halved value to `FUN_8002657C`, which writes it as **both** channels of `FUN_80064890(slot, vol_l, vol_r)` (symmetric, so not a pan) |
-| the minigame overlays' `SpuSetCommonAttr` sites (`FUN_8006BCB4`) | stack the cell in the `cd.volume` pair under mask `0x300`, which applies only CD reverb and CD mix, so the volume is not written ([`audio.md`](audio.md#the-cd-input-enable-volume-and-reverb-send)) |
+| the minigame overlays' `SpuSetCommonAttr` sites (`FUN_8006BCB4`) | stack the cell in the `cd.volume` pair under mask `0x300`, which applies only CD reverb and CD mix, so the volume is not written ([`audio/libspu.md`](audio/libspu.md#the-cd-input-enable-volume-and-reverb-send)) |
 | cold reset `FUN_8001FFA4` | seeds it `0xD7` beside its persistent reference, then calls the audio-context volume re-apply `FUN_8002614C(0)` |
 
 The **screen fade is a different scalar**: `_DAT_8007B440`, drawn each frame by the wipe / curtain emitter `FUN_8003479C` (clamped `0xF2`). It is ramped by the function at VA `0x801ED308` in the menu / cutscene overlay family (see `ghidra/scripts/funcs/801ed308.txt`: own prologue, `jal 0x8003479c` at `0x801ED3F0` / `0x801ED4BC` / `0x801ED510`). Name the overlay when citing that VA: in the **battle** image `0x801ED308` is interior to `FUN_801EC3E4` (the underdog-rewrite arm's power-scalar read), which touches `_DAT_8007B440` nowhere. The two scalars ramp together, because a summon dims the screen and ducks the music.
@@ -1055,7 +1055,7 @@ The latch is the committed clip's `+0x87` byte (`FUN_8004E13C`), not a property 
 
 Parser: `legaia_art::arts_voice`; the capture-witnessed per-art picks are `arts_voice::CAPTURED_ART_CHANNELS`; the raw bytes the selector reads, for a byte-exact port, are `arts_voice::ArtsVoiceSelectorTables`.
 
-**Port.** `legaia_engine_battle::arts_voice_cue` holds both decisions: `shout_call_args` (the call site), `select_arts_voice` (`FUN_8004C140`), `starter_commit_voice_ids` (the `0x1A` block). The world runs them from the commit body on the world `rand()` stream (`World::emit_commit_arts_shout`, `World::emit_starter_commit_voice`). A shout clip goes onto the `(clip, channel, dur)` queue both hosts play and arms the read-span busy count. A second-half sound cue goes through the dispatcher or the funnel. With no SCUS tables (a disc-free build) the call is still recorded, unresolved, and the host's bank picks the channel. Mixing: [audio.md](audio.md#battle-arts-voice-shout-path-engine).
+**Port.** `legaia_engine_battle::arts_voice_cue` holds both decisions: `shout_call_args` (the call site), `select_arts_voice` (`FUN_8004C140`), `starter_commit_voice_ids` (the `0x1A` block). The world runs them from the commit body on the world `rand()` stream (`World::emit_commit_arts_shout`, `World::emit_starter_commit_voice`). A shout clip goes onto the `(clip, channel, dur)` queue both hosts play and arms the read-span busy count. A second-half sound cue goes through the dispatcher or the funnel. With no SCUS tables (a disc-free build) the call is still recorded, unresolved, and the host's bank picks the channel. Mixing: [audio.md](audio/voice-shouts.md#battle-arts-voice-shout-path-engine).
 
 The arts shout is **not** in the art record ([art-data](../formats/art-data.md)). The record's Hit Effect Cue `0x1A` low half is an SPU SFX-descriptor id ([sfx-table](../formats/sfx-table.md)), a separate subsystem.
 

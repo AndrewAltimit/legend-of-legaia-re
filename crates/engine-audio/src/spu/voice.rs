@@ -76,7 +76,7 @@ pub struct VoiceResume {
 /// sample the KON write falls in, which still plays the old note, and the
 /// decoder's start delay (`Voices[n].DecodePlayDelay`, `4` at a key-on) with the
 /// tick that takes the envelope and the pitch counter's first step. See
-/// `docs/subsystems/audio.md`, "The key-on's start".
+/// `docs/subsystems/audio/pcm-residuals.md`, "The key-on's start".
 pub const KEY_ON_START_DELAY: u8 = 6;
 
 #[derive(Debug, Clone)]

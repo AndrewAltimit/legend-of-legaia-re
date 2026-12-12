@@ -30,7 +30,7 @@ use super::World;
 const MODE_FADE_FRAMES: u16 = 30;
 
 /// A full-volume raw SPU voice level, the emitter law's clamp
-/// (`docs/subsystems/audio.md`, "Positional sound emitters").
+/// (`docs/subsystems/audio/loading.md`, "Positional sound emitters").
 const CUE_FULL_VOLUME: f32 = 0x3F80 as f32;
 
 /// The `[music.modes]` key of a mode kind.

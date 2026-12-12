@@ -296,7 +296,7 @@ resume.
 
 A swap in flight is the shape the word misreads most. Op `0x35` sub-op `9`
 stores the new id at once, but the old track keeps the slot until the script's
-sub-op `0xA` commit ([audio](../../subsystems/audio.md#the-track-swap-handshake-fun_800243f0--op-0x35-sub-op-0xa)):
+sub-op `0xA` commit ([audio](../../subsystems/audio/bgm-swap.md#the-track-swap-handshake-fun_800243f0--op-0x35-sub-op-0xa)):
 `chapter2_garmel_pre_songi` and `_pre_zeto` hold `_DAT_8007B750 = 0x9`
 (start pending, load settled), the word naming `2033` / `2052` while the
 loaded barrier `0x8007BA9C` still names `2043` and the slot is silent. The

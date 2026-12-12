@@ -389,7 +389,7 @@ second project knows what it takes and what it writes.
 | [Routine differential](retail-kernel-differential.md) | `psx-retail-exec` as a crate: the R3000 interpreter, its GTE, call hooks and the entry ledger | The image loaders for `SCUS_942.54` and the PROT overlays, the `differential!` macro in the crate's tests, every comparison |
 | [State corpus](retail-compare.md) | The state readers, the manifest (`psx_ram_image::scenarios`), the seed-and-score method | `legaia-parity`: every observable's address, the seeding, the channels |
 | [Films](cast-sequence-oracle.md) | The probe library, the pairing-on-the-game's-clock idea, the per-vsync seed log | The probes' addresses, the action-state and module-phase keys, the cue ring |
-| [Sound](../subsystems/audio.md#the-audio-state-sweep) | The SPU and sequencer models, the state readers' SPU side, recording the emulator's output | The libsnd record addresses, the keying and cue differentials |
+| [Sound](../subsystems/audio/state-sweep.md) | The SPU and sequencer models, the state readers' SPU side, recording the emulator's output | The libsnd record addresses, the keying and cue differentials |
 | [Ratchet integrity](ratchet-integrity.md) | `check-baseline-loosening.py`'s mechanism and ledger, `disc-test-tally.py`'s skip count | The `RULES` table of this repository's baselines, the `LEGAIA_*` variable names |
 | [Revert scan](build-and-test-speed.md#the-full-gate) | `revert-scan.py` as it stands: it reads git and nothing else | Nothing |
 | [Disc denominators](disc-coverage.md) | The counting method, `psx-iso` for the walk | The PROT archive, the overlay map, the format classes |

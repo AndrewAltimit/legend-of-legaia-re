@@ -715,7 +715,7 @@ from three sites - `0x8004E65C`, `0x8004F82C`, and `0x80056428` in
 ### `8004DA00`
 
 The SCUS half of the battle voice-stream census in
-[`audio.md`](../../subsystems/audio.md#streamed-cue-census-fun_8003eae4--fun_80019794).
+[`audio/voice-clips.md`](../../subsystems/audio/voice-clips.md#streamed-cue-census-fun_8003eae4--fun_80019794).
 It is a per-frame tick, not a call: its address is the `+0x08` word of the
 [static actor template](runtime-libs.md#static-actor-templates) at
 `0x800767F4`, and every path through it ends in the actor-maintenance pass

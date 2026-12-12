@@ -12,7 +12,7 @@
 //! sequencer entirely.
 //!
 //! The retail engine routes BGM through SsAPI seq-context callbacks (see
-//! `docs/subsystems/audio.md` "PsyQ libsnd SsAPI" + the `_DAT_801CE564`
+//! `docs/subsystems/audio/sequencer.md` "PsyQ libsnd SsAPI" + the `_DAT_801CE564`
 //! seq-context resolver). We don't need that level of indirection in the
 //! port - the field VM's BGM events arrive pre-resolved with the right SEQ
 //! bytes and the active VAB is staged once per scene. This adapter is the

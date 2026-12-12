@@ -1,7 +1,7 @@
 -- autorun_audio_level_watch.lua
 --
 -- Who writes the applied audio level DAT_8007B6EC, and how it follows the
--- duck cell _DAT_8007B910 under a summon (docs/subsystems/audio.md, "The
+-- duck cell _DAT_8007B910 under a summon (docs/subsystems/audio/port-sequencer.md, "The
 -- duck's volume is the level halved").
 --
 -- From a PRE-cast battle state, rewrite the acting seat's queued action into

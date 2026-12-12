@@ -998,7 +998,7 @@ and the video is paced off the audio cursor; from an **extracted root** it plays
 extract truncates the audio). What the movie does to the BGM - retail's movie path never touches
 the sequencer, the title attract releases the title theme and `CARD INIT` restarts it - is one
 engine policy both hosts consult (`legaia_engine_system::movie::movie_audio`), described in
-[`audio.md`](audio.md#movies-and-the-score).
+[`audio/bgm-control.md`](audio/bgm-control.md#movies-and-the-score).
 
 ## In-engine 3D opening (the five-scene New-Game chain)
 
@@ -1938,7 +1938,7 @@ place in its vsync. That holds on 90 of the 92 loaded frames, the other two at t
 and on every unloaded one. The offset is the vblank's path: `11.6..12.6` hblanks on every unloaded
 frame and on 70 loaded ones, where the vblank enters through the exception vector, and `5` on 22
 loaded ones, where the dispatcher is already looping on a CD interrupt and takes it there
-([the calc's place in the vblank](audio.md#the-calcs-place-in-the-vblank)). No loaded frame
+([the calc's place in the vblank](audio/pcm-cast-core.md#the-calcs-place-in-the-vblank)). No loaded frame
 stands within `7.9` hblanks of a rung. So the span rule is not what Zeto's line misses: priced on
 its own work (above), the engine's first loaded frames start within two vsyncs of retail's, but
 from the line's second half retail's frames run `1407..1484` hblanks (own work about `425..447`)
@@ -3167,7 +3167,7 @@ the `FUN_801CF5BC` row of [`functions.md`](../reference/functions.md).
 
 | Effect | Engine handling |
 |---|---|
-| phase-2 `LoadBattleBgm` | nothing: retail's phase 2 prints `battle bgm %d` and reads the bundle. The track attaches at completion ([timeline](audio.md#the-battle-music-timeline)) |
+| phase-2 `LoadBattleBgm` | nothing: retail's phase 2 prints `battle bgm %d` and reads the bundle. The track attaches at completion ([timeline](audio/bgm-scene-entry.md#the-battle-music-timeline)) |
 | phase-0 `SetAudioCue` | pushed to `World::audio.battle_sfx_cues`, the queue both hosts drain into their SFX scheduler each frame; the last cue of the tick (retail's slot-0 overwrite) plays on the spin's first frame |
 | `ReapplyBgmLevel` | a no-op: the BGM director already plays at its configured level and the world models no field-mode duck |
 | mesh assembly, bundle read, load waits | surfaced on `World::battle.intro_effects` for a host that owns those reads |
@@ -3404,7 +3404,7 @@ the roll: `karisto_sol_pre_encounter`, a world-map roll at step `3` through the 
 vsync `36`, reads mode `8` from `39` and stores the battle-start cue on `46`, which the port matches
 by counting the lead on fired game ticks only. On the window's minimum the port then keys the field off at
 `T + 3`, ticks the entity first at `T + 7` and attaches the battle theme at `T + 139`, the order
-of [the battle music timeline](audio.md#the-battle-music-timeline). A scripted fight's op `3E` takes the same lead: its arm points the SYSTEM entity's `+0x94` at the row and advances the entity SM, whose state-`1` arm stores mode `8` on the next frame, and the field's lists run on that frame (`vozz_genesis_tree_songi`'s ambient emitter draws its `84` words there). A fight armed between ticks
+of [the battle music timeline](audio/bgm-scene-entry.md#the-battle-music-timeline). A scripted fight's op `3E` takes the same lead: its arm points the SYSTEM entity's `+0x94` at the row and advances the entity SM, whose state-`1` arm stores mode `8` on the next frame, and the field's lists run on that frame (`vozz_genesis_tree_songi`'s ambient emitter draws its `84` words there). A fight armed between ticks
 (`World::force_encounter`, a tool's direct battle) has no roll frame and opens the window at once.
 
 The swirl draws over the same never-cleared display. Its bands cover it early; past
@@ -3911,7 +3911,7 @@ Three details of these bodies are visible only in the disassembly; the port
 
 Answered elsewhere: the XA clip-table writer is `FUN_801CFA78` in PROT 0895 and the
 `(clip_id, chan)` cue census is complete over `SCUS_942.54` and the static overlay corpus
-([`audio.md`](audio.md#cd-xa-voice-clip-dispatchers-and-static-cue-census),
+([`audio/voice-clips.md`](audio/voice-clips.md),
 [settled](../reference/re-settled-threads/audio.md#xa-clip-table-writer--clip_id-chan-cue-census));
 the field-VM opcode's own literals are per-scene MAN data, named by their decode rule there.
 `MOV15.STR` and `MV1A.STR` are dev path strings in the STR overlay that do not ship

@@ -94,7 +94,7 @@ pub const DUR_TABLE_VA: u32 = 0x8007_7A8C;
 /// runtime pool pick), the Miracle/summon jingle queue (`FUN_8004FCC8` /
 /// `FUN_8004FE5C`, channel from a sound-event id), and the field-VM XA opcode
 /// (operands are per-scene MAN script literals, disc-sourced). See
-/// `docs/subsystems/audio.md` and `ghidra/scripts/funcs/8003d53c.txt`.
+/// `docs/subsystems/audio/voice-clips.md` and `ghidra/scripts/funcs/8003d53c.txt`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StaticXaCue {
     /// Descriptor-table slot (`0x801C6ED8 + clip_id*8`).
@@ -114,7 +114,7 @@ pub struct StaticXaCue {
 /// The static `(clip_id, channel)` voice-clip cues recovered by a byte-level
 /// `jal FUN_8003D53C` census over `SCUS_942.54` + the static-overlay corpus
 /// (deduplicated against PROT-entry over-read; see
-/// `docs/subsystems/audio.md` "One-shot cue census") - only the sites whose
+/// `docs/subsystems/audio/voice-clips.md` "One-shot cue census") - only the sites whose
 /// `(clip_id, channel)` are compile-time immediates. The Baka Fighter duel
 /// (`clip_id 0x20` = `XA33.XA`, PROT 0976) supplies the bulk; the three `0x1D`
 /// (`XA30.XA`) cues are the battle normal-move grunt, and `0x10` (`XA17.XA`)

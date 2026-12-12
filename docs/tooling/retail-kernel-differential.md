@@ -486,7 +486,7 @@ nothing in battle.
 The action validator's kernel matches over every arm. Its battle host read the raw
 word alone, so a member poisoned by a hit had nothing a cure could target.
 
-The sound driver runs through [its own harness](../subsystems/audio.md#the-keying-differential),
+The sound driver runs through [its own harness](../subsystems/audio/differentials.md#the-keying-differential),
 because a track takes minutes of vsyncs and the SPU has to feed `ENVX` back: libsnd's `FUN_80062F98`
 over a state's RAM, its registers applied to the port's `Spu`. It found the note-off keyed on channel
 where `FUN_8006688C` keys on program, a pan or volume event missing voices already released, the
