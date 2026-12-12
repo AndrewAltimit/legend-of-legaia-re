@@ -1670,6 +1670,19 @@ impl World {
             let a = &mut self.actors[i];
             a.battle.current_anim = 0;
             a.battle_staged_anim = None;
+            // Counted like any other install, so an idle the SM's pass
+            // committed ahead of the seat's slice skips that slice's advance
+            // ([`Self::tick_battle_animations_walk_of`]'s `fresh_from_hit`):
+            // in retail the module's bump only stages `+0x1DA = 0`, the
+            // node tick advances the outgoing clip and then commits, zeroing
+            // the cursor (`sh zero,0x68` at `0x8004B068`), so the idle starts
+            // the next pass on keyframe 0. `nivora_duel_pre_megaton_press`:
+            // PROT 0959's arm `0x0F` stages Che's idle with the bump
+            // (`0x801F7FDC`) and the recording holds clip `0` at cursor `0`
+            // for the pass that enters arm `0x10`; uncounted, the engine's
+            // stood one step (`12`) ahead through the rest of the cast.
+            // PORT: FUN_80047430 (`0x800478EC..0x80047A44`, the commit behind the advance)
+            a.battle_clip_commits = a.battle_clip_commits.wrapping_add(1);
             let was_idle = a.battle_pose == Some(idle);
             self.apply_battle_pose(i, idle);
             // The idle install is a commit like any other: `FUN_8004AD80`
