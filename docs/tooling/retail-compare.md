@@ -882,11 +882,20 @@ engine verdict:
 
   The seat is the displayed frame's, not the RAM's: the state's RAM stands the
   display lag past the frame on screen (`display_lag_vsyncs`, two passes), so
-  each sheet's position is taken back along its heading and speed, and a
+  each sheet's position is taken back along its heading and speed, its
+  depth-cue level `+0x78` along its rate `+0x90` (the part tick's motion block
+  moves a sheet's level as it moves a ring's, `FUN_80021DF4`
+  `0x80022B4C..0x80022B7C`), and a
   keyframe-pose node's packed entries are re-blended from the block's keyframe
   records at the cursor `+0x22` less `+0xD0` a vsync
   (`displayed_pose_entries`; at no lag the re-blend reproduces the block's own
   entries on every pose node of `map01_tree_revival_cutscene`).
+  `garmel`'s cave mist fades in at `-26` a vsync: the RAM's level `3939` packs
+  colour `4`, and the frame on screen, six vsyncs back at `4095`, draws `0`.
+  Seated on the RAM's level, each dithered additive sheet lit the high
+  dither cells a step brighter than retail's frame (`garmel_zeto_appears_taunt`
+  exact `.866` to `.942`), and the revival's puff sheets over `map01`'s ridge
+  stood a pass bright (`map01_tree_revival_cutscene` `.755` to `.914`).
 
   The other draw-kind-4 parts (no sprite-arm bit) are the default arm's
   rings, walls and crowns. They take the same seat by placement, and also
