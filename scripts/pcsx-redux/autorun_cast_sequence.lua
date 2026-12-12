@@ -382,7 +382,11 @@ function probe.cast_parts_row(cast_seen, elapsed, st7, cx)
             end
         end
     end
-    for k = 0, 8 do
+    -- The lists the frame driver walks (FUN_80016444: slots 0, 1, 2..5 and
+    -- 8, 0x800165A4..0x8001663C). Slots 6 and 7 are not list headers: in
+    -- battle slot 6 holds a part node, and walked as a header it listed a
+    -- freed node's stale chain as live parts until the slot was rewritten.
+    for _, k in ipairs({0, 1, 2, 3, 4, 5, 8}) do
         local n = u32(0x8007C34C + 4 * k)
         local guard = 0
         while n >= 0x80000000 and n < 0x80200000 and guard < 512 do

@@ -58,6 +58,12 @@ off `parts.csv` and read with `asset move-disasm slot-b`
 Retail `parts.csv` recordings older than the probe's `s16` position columns
 hold `s32(+0x14)`, `s32(+0x18)`, `s32(+0x1C)` under `x`, `y`, `z`: their `y`
 is `+0x18`.
+The probe walks the lists the frame driver walks (`FUN_80016444`: slots `0` to `5` of
+`0x8007C34C` and `0x8007C36C`). Slots `6` and `7` are not list headers: in a battle slot `6`
+holds a part node, and older recordings that walked it list that node's chain a second
+time, its freed nodes included (`battle_doman_freed_water_crystals_mid_cast`'s
+`0x80083794`, `0x800821A4` and `0x80081D6C`, dead and marked from arm 2 to the cast's end,
+are no longer on any walked list).
 
 Set against a retail recording made with `--retail-parts`, the file reads a mechanism
 off directly: Spoon's fans stood at scale `0x400` beside retail's `0x666`, Barra's cone
