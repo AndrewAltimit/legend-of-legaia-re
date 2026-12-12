@@ -2339,43 +2339,36 @@ impl World {
     }
 }
 
-/// The CD interrupt time a field vsync takes on PCSX-Redux while a clip's
-/// one-shot read runs, in hblanks. `autorun_field_cd_trace.lua` recordings
-/// (breakpoint core) price each frame from the frame end's `VSync(n)` return
-/// (`0x800171C8`) to the CPU-done `VSync(1)` (`0x800174CC`) and every CD
-/// interrupt inside that window from the exception vector to the response
-/// dispatcher's exit (`0x8005DB74`): `garmel` `P2[12]` (Zeto's appearance,
-/// from `chapter2_garmel_pre_zeto`), record 14 (his defeat, from
-/// `garmel_zeto_defeat_pre_line`), `rugi` `P2[72]` (the flight in, from
-/// `juui1_vortex_exit_flash`) and `retock`'s inn stay all read `168..170` a
-/// vsync of the frame's CPU time, whatever the frame's work.
-pub const FIELD_XA_CD_HBLANKS_PER_VSYNC: u32 = 167;
+/// The interrupt time a field vsync takes on PCSX-Redux while a clip's
+/// one-shot read runs, every interrupt counted (the CD's, the vblank's and the
+/// DMA's), in hblanks: what is left of the vsync, `263 - 184 = 79`, is what
+/// the frame's own work runs in. Profiled with
+/// `autorun_field_frame_profile.lua` (the frame driver `FUN_80016444`'s
+/// inclusive cycles against the interrupts inside it), a loaded frame's time
+/// is its interrupt-free work times `3.316` over Zeto's appearance (from
+/// `chapter2_garmel_pre_zeto`, 33 frames of `390..490` hblanks of work),
+/// `3.347` over `retock`'s inn stay (34 frames of `248`) and `3.369` over
+/// `rugi` `P2[72]`'s flight in (from `juui1_vortex_exit_flash`, 24 frames of
+/// `576..660`): one ratio, `263 / 79`, whatever the work.
+pub const FIELD_XA_CD_HBLANKS_PER_VSYNC: u32 = 184;
 
-/// What a loaded frame works past its unloaded price, priced through the CD
-/// share, in hblanks. Inside the window the traces' CPU time is the frame's
-/// own work times `263 / (263 - 169)` and nothing more (`2.77..2.82`), but a
-/// loaded frame works more than its unloaded neighbours (each extra vsync's
-/// vblank among it): Zeto's lines `40..80` hblanks, which this prices at about
-/// a vsync; the inn stay's light frames only `22` (`301` against `278`), which
-/// this overprices (`1019` against the trace's `851`).
-pub const FIELD_XA_CD_FRAME_HBLANKS: u32 = 263;
-
-/// What a field frame of `work` hblanks costs while the clip's polls load it
-/// on PCSX-Redux: the work runs in the `263 - 167` hblanks each vsync leaves
-/// it ([`FIELD_XA_CD_HBLANKS_PER_VSYNC`]), plus
-/// [`FIELD_XA_CD_FRAME_HBLANKS`]. No floor: the battle's
-/// ([`legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST`], `1063`)
-/// ran `retock`'s inn stay, whose loaded frames work `276` hblanks, at `5`
-/// vsyncs a frame where retail's run `4` (the clamped `700`); the law prices
-/// them `1019`.
-pub const fn field_xa_loaded_frame_cost(work: u16) -> u16 {
-    let free = 263 - FIELD_XA_CD_HBLANKS_PER_VSYNC;
-    let c = (work as u32 * 263 + free / 2) / free + FIELD_XA_CD_FRAME_HBLANKS;
-    if c > u16::MAX as u32 {
-        u16::MAX
-    } else {
-        c as u16
-    }
+/// What a field frame priced at `work` hblanks (interrupts in) costs while
+/// the clip's polls load it on PCSX-Redux: its own work, the interrupts the
+/// unloaded price carries taken out
+/// ([`super::field_frame_units::frame_interrupt_in_x100`]), runs in the
+/// `263 - 184` hblanks each vsync leaves it
+/// ([`FIELD_XA_CD_HBLANKS_PER_VSYNC`]). No floor and no remainder: the
+/// battle's floor ([`legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST`],
+/// `1063`) ran `retock`'s inn stay, whose loaded frames are priced `276`, at
+/// `5` vsyncs where retail's run `4` (`829..879` hblanks); the law prices them
+/// `872`.
+pub fn field_xa_loaded_frame_cost(work: u16) -> u16 {
+    let total_x100 = i64::from(work) * 100;
+    let own_x100 =
+        (total_x100 - super::field_frame_units::frame_interrupt_in_x100(total_x100)).max(0);
+    let free = i64::from(263 - FIELD_XA_CD_HBLANKS_PER_VSYNC);
+    let c = (own_x100 * 263 + free * 50) / (free * 100);
+    c.clamp(0, i64::from(u16::MAX)) as u16
 }
 
 #[cfg(test)]

@@ -545,11 +545,11 @@ mod tests {
         // A head the seek-ahead parked on the file: the polls run at once.
         w.audio.field_xa_seek_parked = true;
         w.push_field_xa_cue(0x07, 1, 0x216);
-        // The field's own law (`field_xa_loaded_frame_cost`): `167` hblanks
-        // of every vsync go to the CD, so the work stretches by `263 / 96`
-        // and a vsync's worth past it; `garmel` `P2[12]`'s `440`-hblank
-        // frames span six vsyncs and more.
-        assert_eq!(w.field_xa_polled_cost(400), 1359);
+        // The field's own law (`field_xa_loaded_frame_cost`): the CD and the
+        // other interrupts take `184` hblanks of every vsync, so the frame's
+        // own work stretches by `263 / 79`; `garmel` `P2[12]`'s `440`-hblank
+        // frames span six vsyncs.
+        assert_eq!(w.field_xa_polled_cost(400), 1286);
         assert_eq!(
             legaia_engine_battle_loop::frame_clock::frame_span(
                 super::super::field_frame_cost::field_xa_loaded_frame_cost(440),
@@ -560,7 +560,7 @@ mod tests {
         // No battle floor: `retock`'s inn stay works `276` hblanks a loaded
         // frame and runs it four vsyncs, as retail's do.
         let inn = super::super::field_frame_cost::field_xa_loaded_frame_cost(276);
-        assert_eq!(inn, 1019);
+        assert_eq!(inn, 873);
         assert_eq!(
             legaia_engine_battle_loop::frame_clock::frame_span(inn, 4),
             4
@@ -586,9 +586,9 @@ mod tests {
         w.tick();
         w.tick();
         let partial = w.field_xa_polled_cost(276);
-        assert!(partial > 276 && partial < 1019, "{partial}");
+        assert!(partial > 276 && partial < 873, "{partial}");
         w.tick();
-        assert_eq!(w.field_xa_polled_cost(276), 1019, "loaded whole");
+        assert_eq!(w.field_xa_polled_cost(276), 873, "loaded whole");
     }
 
     /// The seek raises the drive word to `1` on its seek stage, and a clip

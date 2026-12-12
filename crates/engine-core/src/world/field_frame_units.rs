@@ -548,6 +548,18 @@ const OVERWORLD_ACTOR_PRIM_CYCLES: i64 = 244;
 const FRAME_INTERRUPT_X100: [i64; 3] = [215, 1376, 2262];
 const VBLANK_HANDLER_X100: i64 = 1100;
 
+/// The interrupt time, in hblanks x 100, inside a field frame whose time
+/// (interrupts in) is `total_x100`: [`frame_interrupt_x100`] read the other
+/// way, by the vblanks the time spans. What a priced frame's own work is,
+/// interrupts out, is `total - frame_interrupt_in_x100(total)`.
+pub fn frame_interrupt_in_x100(total_x100: i64) -> i64 {
+    let n = (total_x100 / (263 * 100)).clamp(0, 8);
+    match n {
+        0..=2 => FRAME_INTERRUPT_X100[n as usize],
+        _ => FRAME_INTERRUPT_X100[2] + (n - 2) * VBLANK_HANDLER_X100,
+    }
+}
+
 /// The score calc's price of one note-on, on PCSX-Redux's scale: the
 /// vblank handler runs `FUN_80062F98` every vsync (`8068` cycles a call
 /// over its sequence slots and volume slides), and each note the vsync keys
