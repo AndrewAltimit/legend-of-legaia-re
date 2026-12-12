@@ -282,19 +282,24 @@ static FAN_TRIANGLES_APART: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 /// Whether [`far_arm_mesh`] gives each triangle of its fans corners of its
-/// own, an instrument setting the PCSX-Redux scoring raster turns on
-/// (`LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux`). The far arm links a kept quad as
-/// two `GT3` packets fanned on `v0`-`v3`, each in its own bucket, and that
-/// emulator walks and size-limits each triangle by itself. Sharing corners,
-/// the fan `[b, b+1, b+2]` + `[b, b+2, b+3]` reads to the primitive plan
+/// own, a setting the hosts raise with PSX mode (the native window's
+/// `--psx-render` and its settings row, the page's PSX box). The far arm
+/// links a kept quad as two `GT3` packets fanned on `v0`-`v3`, each in its own
+/// bucket. Sharing corners, the fan `[b, b+1, b+2]` + `[b, b+2, b+3]` reads to
+/// the primitive plan
 /// (`legaia_render_kernels::prim_near_reject::prim_corner_plan`) as one `GT4`
 /// recorded in outline order where it reads packet order (halves `[0, 1, 2]`
-/// and `[1, 3, 2]`): the instrument took every such quad as folded, its
-/// widening margins pointed inward, and the shared edges of abutting quads
-/// opened into one-pixel gaps and double rows (Freed's crystals, `0x8A`
-/// arm 4). Apart, each triangle records as the packet it is. The console
-/// rule reads the record too (`prim_tri_at`, the link depth), so it stays off
-/// there and the play output is unchanged.
+/// and `[1, 3, 2]`), and every PSX raster rule reads that record. The
+/// console's (`prim_tri_at`) tests the point against the outline edge
+/// `v1`-`v2`, so it interpolates the fan's second triangle over the first
+/// one's corners, its third corner's UV and colour extrapolated and clamped to
+/// a byte, and links the pair at one `AVSZ4` depth. The PCSX-Redux instrument
+/// took every such quad as folded: its widening margins pointed inward, and
+/// the shared edges of abutting quads opened into one-pixel gaps and double
+/// rows (Freed's crystals, `0x8A` arm 4). Apart, each triangle records as the
+/// packet it is. Off PSX mode the fan keeps its corners shared, so the clean
+/// output (whose near reject and mean-depth order read the record too) is
+/// unchanged.
 pub fn set_fan_triangles_apart(on: bool) {
     FAN_TRIANGLES_APART.store(on, std::sync::atomic::Ordering::Relaxed);
 }

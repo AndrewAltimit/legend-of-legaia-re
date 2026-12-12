@@ -996,9 +996,12 @@ impl LegaiaRuntime {
 
     /// Turn the cameras by the GTE's fixed-point matrix while the page draws
     /// PSX mode (`legaia_engine_camera::psx_camera::set_fixed_point`, which the
-    /// native window sets beside its own PSX mode).
+    /// native window sets beside its own PSX mode), and draw a raised node's
+    /// far-arm fans as the two `GT3`s retail links
+    /// (`legaia_engine_effects::object_effect::set_fan_triangles_apart`).
     pub fn play_set_psx_camera(&self, on: bool) {
         legaia_engine_camera::psx_camera::set_fixed_point(on);
+        legaia_engine_effects::object_effect::set_fan_triangles_apart(on);
     }
 
     /// Whether [`Self::set_psx_render`] is on - remembered from the last

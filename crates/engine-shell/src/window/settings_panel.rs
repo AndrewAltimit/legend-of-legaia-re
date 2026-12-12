@@ -1006,6 +1006,7 @@ impl PlayWindowApp {
             r.set_psx_mode(on);
             legaia_render_kernels::ui_tint::set_fill_rows(on);
             legaia_engine_camera::psx_camera::set_fixed_point(on);
+            legaia_engine_effects::object_effect::set_fan_triangles_apart(on);
         }
         self.fit_frame_target();
         self.remember_switch(|s| s.psx_render = on);

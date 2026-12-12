@@ -692,15 +692,19 @@ halves `(v0, v1, v2)` and `(v1, v3, v2)`. The far arm (`FUN_8002735C`, a raised
 `+0x42` node, [what a raised node draws](renderer.md#what-a-raised-0x42-draws))
 links a kept quad as two `GT3` packets fanned on `v0`-`v3`, each in its own
 bucket, and `object_effect::far_arm_mesh` emits that fan on shared corners, so
-the plan records it in outline order. Under the PCSX-Redux instrument the quad
-then reads as folded, the widening margins (`pcsx_edge_margin`) point inward,
+the plan records it in outline order. The console rule (`prim_tri_at`) tests
+a point against the outline edge `v1`-`v2`, so it interpolates the fan's second
+triangle over the first one's corners, its third corner's UV and colour
+extrapolated and clamped to a byte, and links the pair at one `AVSZ4` depth.
+Under the PCSX-Redux instrument the quad then reads as folded, the widening margins (`pcsx_edge_margin`) point inward,
 and the shared edges of abutting quads open into one-pixel gaps and double rows.
 Re-led into a packet-ordered `GT4`, the seams close but that emulator's quad size
-limit, which retail's two `GT3`s never meet, drops a floor slab. The instrument
+limit, which retail's two `GT3`s never meet, drops a floor slab. PSX mode
 therefore gives each fan triangle corners of its own
-(`object_effect::set_fan_triangles_apart`), so each walks, size-limits and widens
-as the `GT3` it is. The console rule reads the same record, so the setting stays
-off outside the instrument and the play output is unchanged.
+(`object_effect::set_fan_triangles_apart`, which both hosts raise with the mode),
+so each interpolates, links, walks, size-limits and widens as the `GT3` it is.
+Clean output keeps the shared fan, whose near reject and mean-depth order also
+read the record.
 
 ### An object's registers are floored on the CPU
 
