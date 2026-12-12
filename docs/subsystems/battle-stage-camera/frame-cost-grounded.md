@@ -78,12 +78,11 @@ kinds of count, none a price, and each is now held or named:
   first passes. Songi's held a master too: retail's pool grows `27`, `31`, `35`, `39` past
   the state with no call of the spawn API `FUN_801DFDF0` (`retail-exec battle-cost --mode
   series`), the walker seeding a master's remaining records, and the replay reached the
-  gate with no master live and `22` children falling. A `--physical` film now seats the
+  gate with no master live and `22` children falling. A `--physical` film seats the
   RAM's children and masters where it lets go of the drive
   ([a monster's physical attack](../../tooling/cast-sequence-oracle.md#a-monsters-physical-attack)):
   Songi's passes draw `31`, `35`, `39`, `38`, `37`, `36`, `32`, retail's count frame for
-  frame, and Cort's walk on from `128`. Four of the hundred physical film states hold a
-  master.
+  frame, and Cort's walk on from `128`. Few physical film states hold a master.
 - **A part on the morph stage.** A move-VM part whose `+0x10 & 0x1000` gate is up is drawn
   through the model draw's morph stage (`FUN_8001C604` an object, `FUN_8005B038` over each
   armed lane's records), which both hosts run (`World::morphed_part_tmd`) and the list walk
