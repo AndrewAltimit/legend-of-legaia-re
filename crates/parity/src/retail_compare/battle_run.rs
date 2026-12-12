@@ -1365,6 +1365,16 @@ pub(super) fn battle_image(
             .collect();
         env.push(("LEGAIA_SEAT_DIM_LANES", dims.join(",")));
     }
+    // A fixed-colour arm still easing: the lanes the displayed frame drew
+    // (`displayed_arm_lanes`).
+    if !battle.arm_lanes.is_empty() {
+        let arms: Vec<String> = battle
+            .arm_lanes
+            .iter()
+            .map(|(s, l)| format!("{s}:{l}"))
+            .collect();
+        env.push(("LEGAIA_SEAT_ARM_LANES", arms.join(",")));
+    }
     // Glides still in flight: each seated on the elapsed the displayed
     // frame shows (`HudGlideSeat`).
     if !battle.hud_glides.is_empty() && !displayed_menu {

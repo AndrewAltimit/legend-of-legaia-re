@@ -551,6 +551,11 @@ pub struct ScreenshotConfig {
     /// displayed frame drew (`World::seat_battle_dim`). Set by the
     /// retail-compare image channel.
     pub seat_dim_lanes: Vec<(u8, u32, u32)>,
+    /// `LEGAIA_SEAT_ARM_LANES=slot:lanes,...`: a seat in one of the tint
+    /// state machine's fixed-colour arms with the colour lanes the capture's
+    /// displayed frame drew (`World::seat_battle_arm_lanes`). Set by the
+    /// retail-compare image channel.
+    pub seat_arm_lanes: Vec<(u8, u32)>,
     /// `LEGAIA_SEAT_COMBO_CLOSE=hits:total`: the combo cluster's values
     /// while its anchor glides back out (the glide itself rides
     /// `LEGAIA_SEAT_HUD_GLIDES`, target `(328, 168)`). Set by the
@@ -1755,6 +1760,16 @@ impl ScreenshotConfig {
                                 f.next()?.parse().ok()?,
                                 f.next()?.parse().ok()?,
                             ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            seat_arm_lanes: std::env::var("LEGAIA_SEAT_ARM_LANES")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let (slot, lanes) = e.split_once(':')?;
+                            Some((slot.trim().parse().ok()?, lanes.trim().parse().ok()?))
                         })
                         .collect()
                 })

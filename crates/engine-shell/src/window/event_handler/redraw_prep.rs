@@ -253,6 +253,9 @@ impl PlayWindowApp {
                 for &(slot, blend, lanes) in &sc.seat_dim_lanes {
                     self.session.host.world.seat_battle_dim(slot, blend, lanes);
                 }
+                for &(slot, lanes) in &sc.seat_arm_lanes {
+                    self.session.host.world.seat_battle_arm_lanes(slot, lanes);
+                }
             }
             if due && sc.seat_hud_glides_landed {
                 self.session.host.world.battle.land_battle_hud_glides();

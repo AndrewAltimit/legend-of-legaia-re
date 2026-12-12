@@ -1013,6 +1013,46 @@ pub(super) fn displayed_dim_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<(u1
     Some((blend.min(0xFFFF) as u16, lanes | (word & 0xC000_0000)))
 }
 
+/// A seat's colour lanes `+0x04` as the displayed frame drew them, for a
+/// seat whose tint state machine sits in one of its fixed-colour arms
+/// (`+0x21C` of `3`, `4` or `6..=10`), else `None`.
+///
+/// Those arms ease each ten-bit lane toward the arm's target (`colour << 2`)
+/// by `8 * scale` a vsync (`FUN_80050F30`, the scales of
+/// [`legaia_engine_battle_vm::battle_formulas::colour_arm`]) under weight
+/// `0x1000`, so the RAM's lanes are the newest pass's and the frame on
+/// screen stood `8 * scale * lag` units further from the target. A lane on
+/// its target says nothing of when it got there and stays. When the arm was
+/// raised is a module's timing, which a replay does not keep: Power Up's
+/// arm 1 raises `7` on the caster (`0x801F7EB8`), and
+/// `battle_nilboa_neo_grude_power_up_mid_cast` holds Neo Grude's lanes at
+/// `928 / 96 / 96` where the displayed frame drew `864 / 160 / 160`, eight
+/// vsyncs of the soft red's ease back.
+pub(super) fn displayed_arm_lanes(ram: &[u8], slot: u32, lag: u16) -> Option<u32> {
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+    if !in_ram(p) {
+        return None;
+    }
+    let state = game_anchors::u8_at(ram, p + 0x21C);
+    if state == legaia_engine_battle_vm::battle_formulas::STATE_DIM {
+        return None;
+    }
+    let (target, scale) = legaia_engine_battle_vm::battle_formulas::colour_arm(state)?;
+    let word = game_anchors::u32_at(ram, p + 0x04);
+    let walk = 8 * i32::from(scale) * i32::from(lag);
+    let lanes = (0..3).fold(0u32, |out, i| {
+        let lane = (word >> (10 * i) & 0x3FF) as i32;
+        let goal = i32::from(target[i]) << 2;
+        let back = match lane.cmp(&goal) {
+            std::cmp::Ordering::Less => (lane - walk).max(0),
+            std::cmp::Ordering::Greater => (lane + walk).min(0x3FF),
+            std::cmp::Ordering::Equal => lane,
+        };
+        out | (back as u32) << (10 * i)
+    });
+    Some(lanes | (word & 0xC000_0000))
+}
+
 /// Every after-image ghost the **displayed** frame drew, as the history
 /// ring holds it ([`legaia_engine_capture::ghost_ring`]).
 ///
@@ -1890,6 +1930,11 @@ impl RetailBattle {
                 .filter_map(|s| {
                     displayed_dim_lanes(ram, s, display_lag_vsyncs(ram))
                         .map(|(b, l)| (s as u8, b, l))
+                })
+                .collect(),
+            arm_lanes: (0..7u32)
+                .filter_map(|s| {
+                    displayed_arm_lanes(ram, s, display_lag_vsyncs(ram)).map(|l| (s as u8, l))
                 })
                 .collect(),
             monsters: (0..u32::from(monster_count))

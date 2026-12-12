@@ -497,6 +497,11 @@ pub struct RetailBattle {
     /// lanes `+0x04` as the displayed frame drew them
     /// (`ram_read::displayed_dim_lanes`), seated as `LEGAIA_SEAT_DIM_LANES`.
     pub dim_lanes: Vec<(u8, u16, u32)>,
+    /// Each seat (pool slots `0..7`) whose tint state machine sits in a
+    /// fixed-colour arm (`+0x21C` of `3`, `4` or `6..=10`): the colour lanes
+    /// `+0x04` as the displayed frame drew them
+    /// (`ram_read::displayed_arm_lanes`), seated as `LEGAIA_SEAT_ARM_LANES`.
+    pub arm_lanes: Vec<(u8, u32)>,
     /// Monster seats (pool slots `3..3 + monster_count`).
     pub monsters: Vec<Option<Combatant>>,
     /// `ctx[+0x13]` - the seat the action SM is running; ahead of the seed

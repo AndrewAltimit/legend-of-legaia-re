@@ -209,6 +209,18 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   `battle_cave01_theeder_thunderbolt_mid_cast` `.9649` to `.9999`,
   `battle_dolk_drake_ghost_windhash_mid_cast` `.9909` to `.9993`, and no other
   battle still moves. `LEGAIA_DIAG_S4_NO_DIM_LANES` turns it off.
+- **A fixed-colour arm still easing.** The arms `3`, `4` and `6..=10` of
+  `+0x21C` ease each lane toward the arm's colour at `8 * scale` lane units a
+  vsync (the scales of `battle_formulas::colour_arm`) under weight `0x1000`,
+  and when a module raised the arm is its own timing. A seat in one of them
+  takes its lanes walked back the display lag away from the arm's colour, a
+  lane already on it staying (`LEGAIA_SEAT_ARM_LANES=slot:lanes`,
+  `World::seat_battle_arm_lanes`, `ram_read::displayed_arm_lanes`). Power Up's
+  arm 1 raises the soft red `7` on its caster: `battle_nilboa_neo_grude_power_up_mid_cast`
+  holds `928 / 96 / 96`, the screen drew `864 / 160 / 160` eight vsyncs back
+  (a sweep of the red lane in steps of `8` peaks there alone, `.9457` at
+  `856`, `.9995` at `864`, `.9359` at `872`), where the replay stood at
+  `832`: `exact` `.9995`, and no other battle still moves.
 
 ## HUD glides the capture had landed
 

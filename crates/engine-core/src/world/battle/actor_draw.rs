@@ -692,6 +692,25 @@ impl World {
         b.render_color = lanes;
     }
 
+    /// Seat retail table slot `slot`'s colour lanes `+0x04` while its tint
+    /// state machine sits in a fixed-colour arm (`+0x21C` of `3`, `4` or
+    /// `6..=10`), with the lanes a capture's displayed frame drew
+    /// (`LEGAIA_SEAT_ARM_LANES`): how far the ease had come is time since the
+    /// module raised the arm, which a replay does not keep. A seat on any
+    /// other arm is left alone.
+    // REF: FUN_80050120 (the fixed-colour arms), FUN_80050F30
+    pub fn seat_battle_arm_lanes(&mut self, slot: u8, lanes: u32) {
+        let Some(idx) = self.retail_table_actor(usize::from(slot)) else {
+            return;
+        };
+        let b = &mut self.actors[idx].battle;
+        if b.render_flag != legaia_engine_battle_vm::battle_formulas::STATE_DIM
+            && legaia_engine_battle_vm::battle_formulas::colour_arm(b.render_flag).is_some()
+        {
+            b.render_color = lanes;
+        }
+    }
+
     /// Whether the tint pass leaves actor `actor_idx`'s node colour word `+0x74`
     /// at zero in its low 24 bits: the hide, or a defeat fade (`+0x21C = 2`)
     /// that has drained `+0x04` to nothing, since `FUN_8004A908` packs the

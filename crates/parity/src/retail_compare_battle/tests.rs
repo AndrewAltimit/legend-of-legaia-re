@@ -4289,6 +4289,37 @@ fn a_bystander_dim_is_read_back_the_display_lag() {
     assert_eq!(displayed_dim_lanes(&ram, 0, 1), None);
 }
 
+/// A fixed-colour arm's lanes come out walked back away from the arm's
+/// target at `8 * scale` a vsync (`battle_nilboa_neo_grude_power_up_mid_cast`:
+/// the soft red's `928 / 96 / 96` eight vsyncs back is `864 / 160 / 160`),
+/// a lane on its target stays, and the decay and dim arms are not read.
+#[test]
+fn a_colour_arm_is_read_back_the_display_lag() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let base = 0x800E_D538;
+    put32(&mut ram, ACTOR_TABLE + 4 * 4, base);
+    put8(&mut ram, base + 0x21C, 7);
+    put32(&mut ram, base + 0x04, 928 | 96 << 10 | 96 << 20);
+    assert_eq!(
+        displayed_arm_lanes(&ram, 4, 8),
+        Some(864 | 160 << 10 | 160 << 20)
+    );
+    // On the target: every lane stays.
+    put32(&mut ram, base + 0x04, 960);
+    assert_eq!(displayed_arm_lanes(&ram, 4, 8), Some(960));
+    // The red arm eases at scale 2, so a vsync walks 16.
+    put8(&mut ram, base + 0x21C, 3);
+    put32(&mut ram, base + 0x04, 1000 | 20 << 10 | 20 << 20);
+    assert_eq!(
+        displayed_arm_lanes(&ram, 4, 2),
+        Some(968 | 52 << 10 | 52 << 20)
+    );
+    for arm in [0, 1, 2, 5, 0xFF] {
+        put8(&mut ram, base + 0x21C, arm);
+        assert_eq!(displayed_arm_lanes(&ram, 4, 8), None, "arm {arm}");
+    }
+}
+
 /// The combo cluster's values come out only while its anchor glides back
 /// out to seat A with the cluster still drawn (`ctx[+0x271]`).
 #[test]
