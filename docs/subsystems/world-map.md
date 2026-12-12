@@ -2768,7 +2768,13 @@ the coast leaves the top of the frame open.
 Port: `legaia_render_kernels::world_map_sky` (the packets),
 `legaia_engine_world_views::world_map_sky` (the gate both hosts call), and
 `legaia_render_kernels::screen_prim::sky_band_prims`, which depth-tests each quad
-at the far plane so it lands only where the scene drew nothing.
+at the far plane so it lands only where the scene drew nothing. A sprite on the
+second tile reads down to the page's last row, so its `v + h` is `256`, one past
+a `u8` corner. One quad held at `255` squeezed its rows into one texel fewer and
+every row but the first read a texel short of retail's
+(`map01_tree_revival_cutscene`'s middle sprite, `v = 167` over `89` rows), so
+such a sprite goes out as two quads: its rows but the last ending on texel row
+`255`, and the last row on `255` alone.
 `engine_screens::screen_layers::compose_screen_prims` puts the band first in
 the under-text list, so the party HUD draws over it.
 
