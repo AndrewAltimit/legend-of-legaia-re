@@ -6771,14 +6771,30 @@ sign; per-pixel depth cut each beam where the sign stands in front of its far
 end, and `462` of the still's `901` pixels off by more than `32` sat in that
 band. The hall is drawn by the field path (the decoration pass under game mode
 `0x19`, its props through `FUN_80043390`), so PSX mode links its primitives as
-the field's (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the
-still reads `.998` (exact `.933` to `.947`), the other four retail dance stills
-within `.004` exact of where they stood, the losses one 5-bit step on the
-dancers' drop shadows. One beam on the table's buckets `423..425` stands in
-another pose than the port's (whose copy lands off screen), unlit on this pass,
-so it costs this still nothing. Not modelled: a hall record's farthest-corner
-flag (the bake carries no per-record order word), and the play page, whose
-dance hall still draws per pixel.
+the field's (`camera_frame::prim_link_order` takes `SceneMode::Dance`).
+
+Linked by the mean alone, the dancers' drop shadows lost to the floor under
+them. On `minigame_dance_retail_dancing`'s table the blob cells (CLUT `0x7F86`)
+link at buckets `285..302` and the floor quad under the middle dancer (`0x7E80`)
+at `321`, deeper than its corners' mean puts it: the floor's records carry flag
+`0x800` (`EnvDraw::far_corner_order`), which links a cell at its farthest
+corner (`FUN_80045194`), and the blob's slot (`(sum SZ + 0xA0) >> 4 >> 2`)
+reads the engine's own `SZ` to the slot. So the hall bakes in two halves by
+that flag and draws the second at its farthest corner, as the field pass
+does per draw; a prop takes its own record's flag. Every retail dance still
+then reads `1.000` within tolerance but `dancing` (`.989`), and its exact
+share rises over the per-pixel frame: `ready` `.958` to `.960`, `dancing`
+`.958` to `.959`, `judged` `.982` to `.985`, `go_in` `.969` to `.972`,
+`go_out` `.933` to `.949`. One beam on the go-out table's buckets `423..425`
+stands in another pose than the port's (whose copy lands off screen), unlit
+on this pass, so it costs that still nothing.
+
+The play page draws the hall as one mesh: under the PSX look its draw takes
+the link word (`TmdRenderer.singlePrimLink`), and the hall's farthest-corner
+records, which the page's bake puts last
+(`play_mg_dance_env_far_vertex_start`), draw as a run of their own under the
+far-corner word (`singleFarRange`). Its semi-transparent pass keys every
+primitive at its mean.
 
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
 texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):

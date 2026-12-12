@@ -981,7 +981,11 @@ too (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the spotlight
 beams link nearer than the stage sign behind them and draw over it, where
 per-pixel depth cut them at the sign
 ([retail-compare](../tooling/retail-compare.md#the-dance-halls-top-band)). The
-play page's dance hall still draws per pixel.
+hall's records with flag `0x800` link at their farthest corner, as a field
+cell's do: the hall bakes in two halves by the flag and draws the second with
+`DRAW_ORDER_FAR_CORNER`, which keeps the dancers' drop shadows over the floor.
+The play page links its one hall mesh the same way (`singlePrimLink`, with
+the far-corner records as a run of their own).
 
 Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket
 (retail's last-linked-first).

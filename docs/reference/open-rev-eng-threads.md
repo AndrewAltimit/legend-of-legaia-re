@@ -77,7 +77,8 @@ stays short: an older correction leaves it and keeps its row in the
   stand on its corners; the table links them nearer than the sign's letters
   and draws them over it, where the port's per-pixel depth cut them at the sign.
   The hall goes through the field's per-prim leaves (`FUN_80043390`), so PSX
-  mode links it per primitive and `minigame_dance_retail_go_out` reads `.998`
+  mode links it per primitive (its floor records at their farthest corner) and
+  `minigame_dance_retail_go_out` reads `1.000`
   ([settled](re-settled-threads/rendering-camera.md#threads)).
 - **The pad exchange is half a blank's interrupt, not a small part of it.**
   The interpreter's notes read the SIO exchange it skips as small beside the
