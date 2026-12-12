@@ -1436,7 +1436,6 @@ mod help_panel_tests {
             .filter(|&&(hk, _)| hk != left_out && !hk.is_quick_save())
             .map(|&(hk, _)| {
                 let state = match hk {
-                    HostHotkey::AudioMute => "muted",
                     HostHotkey::TimeOfDay => "night",
                     HostHotkey::CameraDistance => "farther",
                     _ => "off",
