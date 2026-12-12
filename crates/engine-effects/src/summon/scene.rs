@@ -752,11 +752,11 @@ impl SummonScene {
             .count()
     }
 
-    /// The live special render-mode nodes (`0x4000` particle / `0x4001` sound),
+    /// The live special render-mode nodes (`0x4000` HSV recolour / `0x4001` sound),
     /// classified for the renderer / audio host. These carry a sentinel
     /// `model_sel`, so they are absent from [`Self::part_draws`] (which only emits
     /// `is_mesh_sel` parts); this is the channel a host consumes them through -
-    /// e.g. spawning a particle for [`RenderMode::Particle`] or a positional SE
+    /// e.g. recolouring a CLUT cell for [`RenderMode::Particle`] or a positional SE
     /// for [`RenderMode::SoundEmitter`]. Mirrors the `FUN_80021DF4` `+0x5A`
     /// dispatch's split of these nodes away from the mesh draw path.
     pub fn special_render_nodes(&self) -> Vec<SpecialRenderNode> {
