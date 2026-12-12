@@ -1361,6 +1361,7 @@ Background for this group: [`cast-module.md`](../subsystems/cast-module.md).
 | Probe | Captures | Run | Output / answer |
 |---|---|---|---|
 | [`autorun_audio_trace.lua`](../../scripts/pcsx-redux/autorun_audio_trace.lua) | Multi-frame retail trace for the audio-trace parity oracle | see detail | [detail](#autorun_audio_tracelua) | |
+| [`autorun_frame_span.lua`](../../scripts/pcsx-redux/autorun_frame_span.lua) | Cycle of each frame end's `VSync(n)` return, each CPU-done and each vsync: a field frame's span against its CPU time ([a loaded frame's span](../subsystems/cutscene.md#a-loaded-frames-span)). |
 | [`autorun_kon_cycle_watch.lua`](../../scripts/pcsx-redux/autorun_kon_cycle_watch.lua) | CPU cycle of each per-frame flush and each KON write: where inside a vsync a sequence's key-ons reach the SPU. |
 | [`autorun_ring_drain_kon.lua`](../../scripts/pcsx-redux/autorun_ring_drain_kon.lua) | A battle ring cue's drain, the next sound-tick flush and its KON write, with the frame's open and cost: which vblank a drained cue keys on. |
 | [`autorun_seq_calc_clock.lua`](../../scripts/pcsx-redux/autorun_seq_calc_clock.lua) | Cycle and vsync of each libsnd calc `FUN_80062F98` and each KON write: a skipped or doubled calc, or a KON outside its calc ([a key-on is never deferred](../subsystems/audio.md#a-key-on-is-never-deferred)). |

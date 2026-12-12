@@ -1923,6 +1923,23 @@ with the priced work taken whole. Retail runs that line's first loaded frames fi
 rest six or seven, and its frames straddle the six-vsync rung by a few hblanks, so the line's length
 rides on a price error of about `5` per cent. Not landed.
 
+<a id="a-loaded-frames-span"></a>
+**A loaded frame's span.** Timed on Zeto's line
+([`autorun_frame_span.lua`](../../scripts/pcsx-redux/autorun_frame_span.lua), Cross every 8
+vsyncs, `1000` vsyncs), a frame spans `floor((offset + cpu) / 263) + 1` vsyncs, the step its floor:
+`cpu` from the frame end's `VSync(n)` return to the CPU-done `VSync(1)`, and `offset` the return's
+place in its vsync. That holds on 90 of the 92 loaded frames, the other two at the step's floor,
+and on every unloaded one. The offset is the vblank's path: `11.6..12.6` hblanks on every unloaded
+frame and on 70 loaded ones, where the vblank enters through the exception vector, and `5` on 22
+loaded ones, where the dispatcher is already looping on a CD interrupt and takes it there
+([the calc's place in the vblank](audio.md#the-calcs-place-in-the-vblank)). No loaded frame
+stands within `7.9` hblanks of a rung. So the span rule is not what Zeto's line misses: priced on
+its own work (above), the engine's first loaded frames start within two vsyncs of retail's, but
+from the line's second half retail's frames run `1407..1484` hblanks (own work about `425..447`)
+where the engine prices `1253..1286` (about `380..390`), six vsyncs against five, and the line
+ends `30` vsyncs early. The engine's unloaded price for the frames Zeto stands in, past his rise,
+is that much short of retail's, which the law's old `+ 263` covered.
+
 The rest of those rows were two defects in the record's timing and the frame's price. The
 record fades flat `29`'s CLUT cells twice in a row, `CC 1D 61 .. 08 00` at `+0x2EC` and again at `+0x2FD`: the
 extended form with a frame count raises `0x400` on its target and hands that context to the
