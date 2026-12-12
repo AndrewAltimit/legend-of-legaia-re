@@ -438,7 +438,7 @@ value the host installed ahead of the tick (`BattleCamera::set_action_depth_raw`
 
 The run from arm 1 to the hit is about 500 display frames, so the module, not
 a fixed stager script, sets how long battle state `0x36` lasts. Arm details
-are under [spawn reports](../cast-module.md#a-module-that-reports-its-spawns) and
+are under [spawn reports](port-spawns.md#a-module-that-reports-its-spawns) and
 [the summon-band camera](camera.md#summon-band-camera).
 
 ## Tick ABI: caster, victim, staging
@@ -522,7 +522,7 @@ Retail seats monster `k` at pool slot `3 + k` whatever the party size, and
 leaves a small party's seats `1..2` empty (`FUN_800513F0`,
 `addiu s0,s2,0x3` at `0x8005185C`). In the Tetsu tutorial's solo capture those
 two slots are zeroed structs: HP `0`, `+0x16E` flags `0`, prim word `+0x04`
-`0`. The port's seat mapping is under [what the port runs](../cast-module.md#retail-seats-in-the-engine).
+`0`. The port's seat mapping is under [what the port runs](port.md#retail-seats-in-the-engine).
 
 ### The seat-0 hardcode
 

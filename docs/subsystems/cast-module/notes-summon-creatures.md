@@ -340,7 +340,7 @@ Mule's wave and Ozma's ladder all roll through `World::summon_module_roll`, and
 the band's fold banks their XP beside its own hits'.
 
 The fades are the presentation hook's, fired off the image's decoded sites
-on the arm timing the director paces ([Presentation calls](../cast-module.md#presentation-calls)).
+on the arm timing the director paces ([Presentation calls](port-presentation.md)).
 Arms that wait on the creature read what the host feeds: its playing clip,
 its node cursor `+0x68` (Gola Gola arms 4..6 and 8 until it reaches
 `0x100` / `0x200` / `0x300` / `0x200`, Jedo arm 22 until `0x120` - an

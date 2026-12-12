@@ -36,7 +36,7 @@ to 6 and the engine's default is `2`, so the engine seats twice retail's sparks 
 vsync ([the frame step](../battle-stage-camera.md#the-battle-frame-step-is-the-frames-own-cost)).
 
 Arms 4 to 6 each arm the wash every pass: `0x202020` on arm 4 (its high half
-set in the switch's delay slot, [presentation calls](../cast-module.md#presentation-calls)), `0x102010` on
+set in the switch's delay slot, [presentation calls](port-presentation.md)), `0x102010` on
 arms 5 and 6 (`0x801F7324`, `0x801F76C4`). The farthest bucket then holds the
 subtractive quad, not the opaque clear, and the frames build on each other: a
 retail ordering table of arm 4 rasterised on black shows thin ribbons on a dark

@@ -58,7 +58,7 @@ frame product and holds while it reads non-negative; the director
 | 14 | the victim's colour word `+0x04` reaching `0`; a resisted kill also lets go once the countdown is spent | - |
 
 Arm 10's `+0x21B` is the clip's loop counter
-([the loop counter](../cast-module.md#the-creatures-loop-counter-0x21b)): the commit of clip 2,
+([the loop counter](port.md#the-creatures-loop-counter-0x21b)): the commit of clip 2,
 which arm 8 staged with the `+0x1DC` cut, seeds it with the count `0xFF`, and
 it leaves the sentinel when the clip reaches its park on frame 19. The port
 also waits for clip 2's commit, so its own pass order cannot let clip 1's
@@ -352,7 +352,7 @@ Arm 2 seats the creature and stages clip `1` with the bump on one pass
 (`sb s8,0x1DA` / `sb s8,0x1DC`, `0x801F6DB0..0x801F6DB4`, right behind the
 installer); the host seats after the tick, so `World::run_cast_module_code` holds a
 store made while a seat is owed or pending, as a director's is, and the seat lands it
-behind the installer's resets on the same pass ([the seat pass](../cast-module.md#the-seat-pass-ticks-the-new-node)).
+behind the installer's resets on the same pass ([the seat pass](port.md#the-seat-pass-ticks-the-new-node)).
 Arm 3's bare clip `0` then waits for clip `1`'s natural end (the clip-gated list).
 Arm 3 also stores the creature's cursor (`0x70`) and radius (`0x2A0`) on every pass
 (`0x801F6EC0..0x801F6EDC`), so clip `1`'s first seven frames never show. Grade `disassembly`.
@@ -494,5 +494,5 @@ creature walks nowhere the module does not move it (the stager's generic walk
 otherwise drove Swordie's root-motion clip off the stage and parked the band
 in phase `0xFF`). Nova's victim lift, spin and landing and its handle writes
 are ported beside the tick
-([module stagers and spawn reports](../cast-module.md#module-stagers-and-spawn-reports)). The
+([module stagers and spawn reports](port-spawns.md#module-stagers-and-spawn-reports)). The
 camera arms are the [body-paced directors](notes-directors.md#body-paced-directors).

@@ -404,7 +404,7 @@ that makes the call rather than all at once on the stager's first tick.
 Every anchor is a literal stack trio or a seat: Puera's arm 13 seats two
 rings and its arm 18 a standing ring of 23, each point off the trig table the
 arm indexes. The fades are the presentation hook's, decoded off the image
-([Presentation calls](../cast-module.md#presentation-calls)); the captions are the arms' own
+([Presentation calls](port-presentation.md)); the captions are the arms' own
 (`ModuleCaption::ModuleString` prints the string at the head of 0927's
 image, its attack name).
 

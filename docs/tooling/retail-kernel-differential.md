@@ -1115,7 +1115,7 @@ reach the shadow as they reach retail, and every seat `0..7`'s `+0x04` and `+0x2
 found the seven-seat walk the band did not keep, the roster-byte and HP-less walks, Guilty Cross's and Mystic
 Circle's hides, Void Accessories' show a pass early, the hit tints of Chaos Breath, Mystic Circle and Element
 Strike's Wind loop, and party-row tints that missed a seat the hit felled
-([the seat walks](../subsystems/cast-module.md#the-seat-walks)). Two things stay outside it, each named in the
+([the seat walks](../subsystems/cast-module/port.md#the-seat-walks)). Two things stay outside it, each named in the
 test: the creature seat of PROT 0964 and 0966, which a stubbed `FUN_801F19EC` seats, and Death Game past its spin,
 whose pad reaches retail alone. A cast whose band leaves retail's phase walk stops being compared at that pass;
 most of those are a band holding an arm one pass longer on a clip settle the harness does not stage.
@@ -1139,7 +1139,7 @@ Gilium's arm `0x11` leaving the row hidden and its row strike an arm early, Slip
 row the band had hidden and its hit tint relighting dead and Stoned seats, Jedo's kill arms missing the dissolve
 state, the defeat fade and the spell XP, Aluru's last arm hiding only a dead victim, Ultimate Rave's row loop (it
 tests `actor_table[3 + i]` and stores through `actor_table[i]`), and the row hits of Viguro, Gola Gola, Gilium,
-Palma and Mule that lit a Stoned seat ([the seat walks](../subsystems/cast-module.md#the-seat-walks)).
+Palma and Mule that lit a Stoned seat ([the seat walks](../subsystems/cast-module/port.md#the-seat-walks)).
 
 The shadow also compares HP and each monster's staged reaction `+0x1DA`. The damage wrapper `FUN_801DD0AC`
 answers each seat's calls with a scripted run of rolls (small, middling, past HP) and the shadow's module rolls

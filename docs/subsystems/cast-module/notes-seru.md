@@ -80,7 +80,7 @@ trio, and the module's stager `0x801F8EAC` seats `0x801F90B0` on its caller
 (arm 0 only). Ports: the director's `THEEDER_RISE_SPAWNS` and
 `theeder_bolt_hold`, the host's arm-7 pass (`THEEDER_ATTACK_SPAWNS`),
 `theeder_stager_spawns`; the two fades fire as
-[presentation calls](../cast-module.md#presentation-calls).
+[presentation calls](port-presentation.md).
 
 The creature comes down white. Arm 4 stores the tint arm `+0x21C = 4` behind the
 installer (`sb v0,0x21c(s4)` at `0x801F6ED0`) and no colour word, so the blue arm
@@ -246,7 +246,7 @@ slot 7, so the port keeps one seat: the body's pin is the director's creature
 (`ModuleCamState::creature`), and the director's own placement stands only
 where nothing has seated slot 7. Clip 1 parks
 on frame 17, so arm 7 holds about 140 vsyncs
-([the loop counter](../cast-module.md#the-creatures-loop-counter-0x21b)).
+([the loop counter](port.md#the-creatures-loop-counter-0x21b)).
 
 Theeder's stager `0x801F8EAC` seats its one record `0x801F90B0` (a cyan pulse that fades
 in over fourteen vsyncs and out over fourteen more) on its caller. Record `0x801F9014`
@@ -315,7 +315,7 @@ op `0x20`, from record `0x801F7B80`, one of the three parts arm 4 spawns. Its
 program runs `WAIT 95, WAIT 63, WAIT 30, op20(0), WAIT 0, op20(1), WAIT 63,
 op20(2)`: the white and blue flash pair, the creature shown (`+0x21C = 0`,
 `+0x0C = 0x1000`), then the release. The engine runs all of the stager's
-arms off the part's own calls ([spawn reports](../cast-module.md#a-module-that-reports-its-spawns)):
+arms off the part's own calls ([spawn reports](port-spawns.md#a-module-that-reports-its-spawns)):
 the record is seated by arm 4 and its three state calls reach the module's next
 tick (`World::run_gizam_record_calls`), where arm 2 steps the phase. Retail makes
 the release inside the caller's move-VM step, so the frame that makes it already
@@ -382,7 +382,7 @@ three times the group's extent; on a single target the victim, pitch `0x40`,
 TR y `0x600` and TR z two thirds of `ctx[+0x6D0]`
 (`cast_module_camera::gizam_sweep_exit_shot`). No arm moves the creature: it
 stays where `FUN_801F19EC` leaves it, on the caster
-([the creature seat](../cast-module.md#the-creature-seat)).
+([the creature seat](port.md#the-creature-seat)).
 
 The record's first call (stager arm 0, `0x801F7788..0x801F7804`) spawns the white
 and blue flash pair from inside the part walk, which runs after the pass has ticked

@@ -402,7 +402,7 @@ seed: `orb_summon_mid_cast` holds `ctx[+0x18] = 0` with Orb's `+0x1DD` at
 `FUN_801D8DE8(6, 0)`, then `(0x4E + i, 0)` for each further member, and
 stores `ctx[+0x18] = 6` (`0x801F7E64..0x801F7ED4`): the panels glide up under
 the heal, in place of the readout bar, and the HP readout counts up in them;
-the Done hold closes them like the openers' ([cast-module.md](cast-module.md#module-stagers-and-spawn-reports)).
+the Done hold closes them like the openers' ([cast-module.md](cast-module/port-spawns.md#module-stagers-and-spawn-reports)).
 PROT 0919 (Spoon) and PROT 0930 (Horn) make the same calls on their heal arms
 (`0x801F83E4..0x801F8450`, Horn's arm `0xA` at `0x801F7BF0..0x801F7C5C`): Horn's film
 holds the panel through arm `0xB`, its HP tally counting up.
@@ -1813,7 +1813,7 @@ store a pointer into the module image at `0x800774AC` and call
 turn!" (`0x801F7EF4`, PROT 0946 arm 0, `0x801F6CAC..0x801F6CE0`), Power Up's
 "Agility increased!", 0945's "All status increased.", Xain's "Xain is saving up
 his strength." and the PROT 0955 cell's outcome lines among them. The
-[presentation decode](cast-module.md#presentation-calls) reads each as a
+[presentation decode](cast-module/port-presentation.md) reads each as a
 `HudElement` site with the line's VA and the phase the code after the call
 stores, and the engine raises the bar on the pass that leaves the arm that way
 (Big Wave leaves Call Wave's arm 0 for arm 4 without the raise). A site whose

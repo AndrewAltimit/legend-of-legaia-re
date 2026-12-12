@@ -98,7 +98,7 @@ fan packet is a thin spike, one corner on the eye axis and one `0x2000` out,
 and the crowns' and the `0x801F8964` ring's corners land where retail's do.
 What dimmed them was the arm's armed wash (`FUN_8004695C(0x202020)` every
 pass), composited over the finished frame instead of under it
-([the armed wash](../cast-module.md#presentation-calls)). Retail's fans also hold a
+([the armed wash](port-presentation.md)). Retail's fans also hold a
 non-zero `+0x22` (the keyframe cursor, `0x1BC0`) that no renderer reads:
 the node matrix is `FUN_80026988` of `+0x24..+0x28` alone, so the port's
 node rotation takes the banks and nothing else
@@ -141,7 +141,7 @@ caller, and run off the same calls
   `0x801F809C`; arm 7's pass halts every one of them. The arm writes into
   its caller, so the engine runs it inside the caller's op-`0x20` step and
   seats what it returns right after that part tick, as every part-called
-  stager's seats are ([below](../cast-module.md#part-called-stager-arms)).
+  stager's seats are ([below](port-spawns.md#part-called-stager-arms)).
 - **PROT 0934 (Ozma)**: arm 0 seats three records on the caller's `+0x3C`
   trio. Arms 1..3 scatter sparks `0x801F9E28` and bolts `0x801F9F2C` off
   `rand()`, each with a random wait `+0x54`; arms 1 and 2 grow their volley
@@ -312,7 +312,7 @@ grey the beam's flash leaves over arm 11, which a retail RAM read in that
 arm holds as the one live fade beside arm 10's two still-delayed ones. Arm 0 parks the
 bowl's handle in slot 22 of the module's handle table `0x801FA478`
 (`0x801FA4D0`), which arm `0xB`'s halt loop walks with the tick body's own
-parked parts ([presentation calls](../cast-module.md#presentation-calls)), so the bowl goes
+parked parts ([presentation calls](port-presentation.md)), so the bowl goes
 with the ring and the arm-8 and arm-`0xA` parts and the frame returns to the
 stage. Its stage
 byte is carried by hand (`cast_module_camera::gilium_stage_byte`): `0` in
@@ -393,7 +393,7 @@ decrement leaves clip `0` to the swim-in's natural end, deep in arm 11. The
 host seats the creature after the tick that asks for it, so the director's
 creature writes wait for the seat rather than land on the installer's resets
 (`World::apply_seru_seat_writes`), and the seat applies them on the pass that asked
-([the seat pass](../cast-module.md#the-seat-pass-ticks-the-new-node)). Arm 15's `0x801F9398` is a VRAM-rect
+([the seat pass](port.md#the-seat-pass-ticks-the-new-node)). Arm 15's `0x801F9398` is a VRAM-rect
 scroller (op `0x1E`, rect `(0x2C0, 0, 0x3F, 0xFF)`, one halfword a step):
 it rolls page `0x2B`, the swirl texture the caustic nodes sample. Through arm 15
 the replay's rect matches retail VRAM reads exactly. In arm 16, where retail's

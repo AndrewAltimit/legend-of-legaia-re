@@ -436,7 +436,7 @@ the same state by name:
 
 One teardown is earlier than the mode switch. The engine stages a cast
 module's spawn records as data and runs its tick body separately
-([`cast-module.md`](cast-module.md#staged-records-end-with-their-action)), so
+([`cast-module.md`](cast-module/port-spawns.md#staged-records-end-with-their-action)), so
 nothing halts a record the module code would have halted, and many records are
 infinite loops. `World::step_battle` retires that scene when the action SM
 opens the next action (state `0x00`).
