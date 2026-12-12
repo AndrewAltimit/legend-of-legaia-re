@@ -915,6 +915,35 @@ floored centre (`FUN_800195A8`, `0x800195C8..0x8001961C`). The backdrop's turn i
 three `MVMVA`s over the composed matrix (`FUN_8004629C`), so its floors are not
 those of a camera times a turn. Grade `disassembly` + `capture` (the packets).
 
+The battle has no whole-register camera (`frame_gte_camera` is the field's), so a
+placed corner handed back in world space reaches the divide through the vertex
+stage's float read (`gte_eye_point`): the camera's `f32` rows floored to q3.12,
+which read the placement's eye point one to three units off it (mostly low in `Y`
+and `Z` under a cast camera). The probe `LEGAIA_DIAG_FX_EYE=1` (native window)
+hands the stage the eye points themselves: each corner the whole `MAC1..3`
+`ActorGtePlace::place_node_eye` / `billboard_eye` computes, drawn under the
+camera's projection alone (`ActorGtePlace::eye_projection`,
+`FxPlacement::apply_eye`), whose rows the stage reads back as the identity. The
+placement's camera words are retail's (the matrix and translation the scratchpad
+saves at `0x1F8003C8` in `battle_retona_viguro_lv2_thunder_break_mid_cast`), and
+the projector law reproduces every corner of a recorded ribbon run
+(`FUN_801E1D98`'s `FUN_800195A8` calls). Even so the probe is off by default:
+
+- Death Game's face cards (PROT 0957's stager parts) take it: their outer edges
+  stand on retail's columns and their texel rows on retail's lines
+  (`taiku_puera_death_game` strict `.9643` to `.9943`, its card frames `.84` to
+  `.999`).
+- Nearly everything else loses: every Seru film (29 of 29, net `-.29`), 190 of
+  581 battle stills (net `-.76`; the camera-relative nodes of
+  `battle_kor_shade_fatal_decision_mid_cast` `.984` to `.734`, the summon rays of
+  `freed_summon_mid_cast` `.9999` to `.989`). Parts alone still lose the summon
+  rays.
+
+So for most battle effects the float read lands nearer retail's packets than the
+placement's own eye points: the node chain `ActorGtePlace::node` ports
+(`FUN_8001ADA4`) is not yet the one those draws take, and its floors are open. Grade
+`capture` (the films and stills above).
+
 The field and the overworld place their effect parts and draw-kind-4 nodes the
 same way, through the frame's field camera (`ActorGtePlace::new`, both hosts'
 `exact_actor_place`): the render dispatcher `FUN_8001ADA4` is one routine for

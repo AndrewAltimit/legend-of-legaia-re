@@ -242,4 +242,53 @@ mod tests {
                 .is_none()
         );
     }
+
+    /// The PSX vertex stage's float eye read (`gte_eye_point` off whole
+    /// registers), in `f32` as the shader runs it: rows scaled by the stage's
+    /// `160` / `120` over `H`, entries floored to q3.12 a sixteenth past them.
+    fn stage_eye_read(mvp: &Mat4, h: f32, sz_per_w: f32, v: [f32; 3]) -> [i32; 3] {
+        use glam::{Vec3, Vec4};
+        let m = mvp.to_cols_array_2d();
+        let row = |r: usize| Vec4::new(m[0][r], m[1][r], m[2][r], m[3][r]);
+        let s = sz_per_w / h;
+        let rw = row(3);
+        let rows = [
+            row(0) * (160.0 * s),
+            (rw * 0.05 - row(1)) * (120.0 * s),
+            rw * sz_per_w,
+        ];
+        let v = Vec3::from(v);
+        rows.map(|r| {
+            let q = (r.truncate() * 4096.0 + Vec3::splat(0.0625)).floor() / 4096.0;
+            ((q.dot(v) + 0.015625).floor() + (r.w + 0.015625).floor()) as i32
+        })
+    }
+
+    /// A battle camera's projection alone over eye-space corners: the stage
+    /// reads each corner back as itself.
+    #[test]
+    fn the_eye_projection_reads_corners_as_themselves() {
+        use legaia_engine_camera::projection::{BattleCamPose, battle_vp};
+        let pose = BattleCamPose {
+            pitch: 300.0,
+            yaw: 1500.0,
+            roll: 0.0,
+            tr: [12.0, 900.0, 6000.0],
+            focus: [200.0, -50.0, -300.0],
+        };
+        let place = super::super::ActorGtePlace::battle(&pose);
+        let fx = Mat4::from_cols_array(&battle_vp(&pose, 4.0, 4.0 / 3.0))
+            * Mat4::from_scale(glam::Vec3::splat(4.0));
+        let p = Mat4::from_cols_array(&place.eye_projection(&fx.to_cols_array()).unwrap());
+        for e in [[0, 0, 3000], [-1777, 905, 4123], [2500, -1300, 6100]] {
+            assert_eq!(stage_eye_read(&p, 256.0, 1.0, e.map(|c| c as f32)), e);
+            // And it is the camera's own projection: the eye point's GTE
+            // world point lands where the corner does, to a fraction of a unit.
+            let w = place.world_of_eye(e).map(|c| c * place.placed_model()[0]);
+            let a = fx * glam::Vec4::new(w[0], w[1], w[2], 1.0);
+            let b = p * glam::Vec4::new(e[0] as f32, e[1] as f32, e[2] as f32, 1.0);
+            assert!(((a.x / a.w) - (b.x / b.w)).abs() < 1e-3);
+            assert!(((a.y / a.w) - (b.y / b.w)).abs() < 1e-3);
+        }
+    }
 }

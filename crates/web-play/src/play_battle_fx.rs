@@ -1508,6 +1508,7 @@ mod tests {
             uv: legaia_engine_world_views::effect_draws::sprite_corner_uvs(&sprite),
             cba_tsb: [sprite.clut, sprite.packet_tsb()],
             placed: None,
+            eye: None,
         };
         let [tl, tr, bl, br] = b.corners(right, up);
         for k in 0..3 {

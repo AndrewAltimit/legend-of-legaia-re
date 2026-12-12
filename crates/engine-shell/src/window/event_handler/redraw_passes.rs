@@ -981,28 +981,35 @@ impl PlayWindowApp {
     ) -> (
         Option<UploadedVramMesh>,
         Option<legaia_engine_render::UploadedLines>,
+        Mat4,
     ) {
         if self.boot_ui.is_active() {
-            (None, None)
+            (None, None, cam)
         } else {
             // The billboard list both hosts draw
             // (`legaia_engine_world_views::effect_draws`): centres in the
             // camera's frame (flipped in battle), half-extents out of the
             // view scale, texel corners mirrored, the TSB semi bit set.
+            let place = self.battle_gte_place(r);
             let sprites = legaia_engine_world_views::effect_draws::effect_billboards(
                 &self.session.host.world,
                 view_scale,
-                self.battle_gte_place(r).as_ref(),
+                place.as_ref(),
             );
+            // The eye-space probe (`battle_eye_projection`): the quads'
+            // eye-space corners under the camera's projection alone.
+            let eye_mvp = self
+                .battle_eye_projection(place.as_ref(), cam)
+                .filter(|_| sprites.iter().all(|b| b.eye.is_some()));
             if sprites.is_empty() {
-                (None, None)
+                (None, None, cam)
             } else {
                 // Camera right/up in world space (clip-space basis
                 // dirs mapped back through the inverse MVP).
                 let inv = cam.inverse();
                 let right = inv.transform_vector3(Vec3::X).normalize_or_zero();
                 let up = inv.transform_vector3(Vec3::Y).normalize_or_zero();
-                let mesh = effect_billboard_mesh(r, &sprites, right, up);
+                let mesh = effect_billboard_mesh(r, &sprites, right, up, eye_mvp.is_some());
                 // The wireframe outline is a **diagnostic**, off by default
                 // (`LEGAIA_DIAG_FX=1`). It exists to make a spawn readable
                 // when its texels are not resident, and it predates the
@@ -1021,9 +1028,33 @@ impl PlayWindowApp {
                 } else {
                     None
                 };
-                (mesh, lines)
+                (mesh, lines, eye_mvp.unwrap_or(cam))
             }
         }
+    }
+
+    /// The probe `LEGAIA_DIAG_FX_EYE=1`: the clip matrix a PSX-mode battle
+    /// frame's GTE-placed effect corners draw under when they are handed to
+    /// the stage as the eye points `ActorGtePlace` computes, `cam`'s
+    /// projection alone (`ActorGtePlace::eye_projection`), in place of world
+    /// points read back through the camera's float rows. Off by default: the
+    /// float read loses to it on Death Game's face cards and beats it on
+    /// nearly every other battle effect (docs/subsystems/renderer-port.md,
+    /// "What else a battle places"). `None` off the battle, outside PSX mode
+    /// and without the probe.
+    fn battle_eye_projection(
+        &self,
+        place: Option<&legaia_render_kernels::gte::ActorGtePlace>,
+        cam: Mat4,
+    ) -> Option<Mat4> {
+        if self.session.host.world.mode != SceneMode::Battle
+            || std::env::var_os("LEGAIA_DIAG_FX_EYE").is_none()
+        {
+            return None;
+        }
+        place?
+            .eye_projection(&cam.to_cols_array())
+            .map(|m| Mat4::from_cols_array(&m))
     }
 
     /// The env-gated slot-4 inspection wireframe (`LEGAIA_WORLDMAP_SLOT4`),
@@ -1125,6 +1156,11 @@ impl PlayWindowApp {
         }
         let world = &self.session.host.world;
         let place = self.battle_gte_place(r);
+        // The eye-space probe (`battle_eye_projection`): GTE-placed parts and
+        // nodes in eye space under the camera's projection alone.
+        let eye_cam = self
+            .battle_eye_projection(place.as_ref(), fx_cam)
+            .map(|_| fx_cam.to_cols_array());
         let lists = legaia_engine_world_views::effect_draws::effect_model_draws_drawn(
             world,
             part_cam,
@@ -1174,9 +1210,17 @@ impl PlayWindowApp {
                     p,
                     Some(&fx_cam.to_cols_array()),
                 )?;
-                let model = p.gte.map_or(p.model, |g| g.apply(&mut vmesh.positions));
-                let model = Mat4::from_cols_array(&model);
-                Some((upload(&vmesh, "summon/move-FX part")?, model, p.far_corner))
+                let mvp = match (p.gte, eye_cam) {
+                    (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
+                    _ => None,
+                };
+                let mvp = mvp.map(|m| Mat4::from_cols_array(&m)).unwrap_or_else(|| {
+                    fx_cam
+                        * Mat4::from_cols_array(
+                            &p.gte.map_or(p.model, |g| g.apply(&mut vmesh.positions)),
+                        )
+                });
+                Some((upload(&vmesh, "summon/move-FX part")?, mvp, p.far_corner))
             })
             .collect();
         // `LEGAIA_DIAG_KIND4_TRIS=<path>`: this frame's draw-kind-4 and
@@ -1191,9 +1235,10 @@ impl PlayWindowApp {
                 .iter()
                 .map(|n| (n, "battle ground shadow", true)),
         ) {
-            let mut model = Mat4::from_cols_array(&n.model);
+            let model = Mat4::from_cols_array(&n.model);
+            let mut mvp = fx_cam * model;
             if let Some(out) = kind4_tris.as_mut() {
-                append_kind4_tris(out, what, &(fx_cam * model), &n.mesh);
+                append_kind4_tris(out, what, &mvp, &n.mesh);
             }
             // A single-sided node keeps retail's front faces only, the
             // faces the browser page bakes too
@@ -1208,7 +1253,10 @@ impl PlayWindowApp {
                     );
                 }
                 if let Some(g) = n.gte {
-                    model = Mat4::from_cols_array(&g.apply(&mut m.positions));
+                    mvp = match eye_cam.and_then(|cam| g.apply_eye(&mut m.positions, &cam)) {
+                        Some(p) => Mat4::from_cols_array(&p),
+                        None => fx_cam * Mat4::from_cols_array(&g.apply(&mut m.positions)),
+                    };
                 }
                 culled = m;
                 &culled
@@ -1216,7 +1264,7 @@ impl PlayWindowApp {
                 &n.mesh
             };
             if let Some(m) = upload(mesh, what) {
-                part_draws.push((m, model, n.far_corner));
+                part_draws.push((m, mvp, n.far_corner));
                 shadow_draws += usize::from(shadow);
             }
         }
