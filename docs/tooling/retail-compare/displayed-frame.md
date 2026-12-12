@@ -514,7 +514,7 @@ A walk-in body's walk that began inside the display lag crosses two such
 arms. The walk-in bodies store the yaw counter's `0x200` rung on arm 0 and
 frame case 6 there on a style arm 0 rolls (`ctx[+0xD] = rand() % 4`), where
 every later `0x70` pass stores `1` and frames half a turn round
-([cast-module](../../subsystems/cast-module.md#capture-walk-in-bodies)). A
+([cast-module](../../subsystems/cast-module/camera-capture-band-arms.md#capture-walk-in-bodies)). A
 capture whose counter stands within a rung of `0x200` is one pass past arm 0,
 so its frame on screen was drawn on the band entry's table: the walk back
 undoes the RAM's pass exactly, then runs on along the half-turned table where

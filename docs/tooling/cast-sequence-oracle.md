@@ -1220,7 +1220,7 @@ chains up the screen, so its count is where its anchor projects under the GTE vi
 pass inherits. A `--ribbon-trace` recording of `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
 held each call's seed, anchor and corners against the engine's: the anchors stood three
 ring words short, the heights were another modulus's, and the hit rolled ahead of the
-scatter ([Thunder Storm](../subsystems/cast-module.md#prot-0957-thunder-storm)). With
+scatter ([Thunder Storm](../subsystems/cast-module/camera-capture-band.md#prot-0957-thunder-storm)). With
 those three ported the seeds agree call for call, and `--retail-steps --rand-track`
 deals retail's damage on both recordings. On `--retail-steps` alone the stream enters
 the cast on the engine's own words, so the numbers there are a deal, not a defect.
@@ -1278,7 +1278,7 @@ passes. Over the 29 films the step seat's mean reads `.909` with the hand-on aga
 arms 9..11 with it, and the lookahead is not the cause there: it moves arm 8's handing-over
 tick one tick earlier, onto a pass that has two laws of its own. The rest of the pass's
 camera drift is not re-applied after the passing arm's cut,
-which retail builds from the drifted globals ([cast module](../subsystems/cast-module.md#the-rest-of-a-handing-over-pass)),
+which retail builds from the drifted globals ([cast module](../subsystems/cast-module/camera.md#the-rest-of-a-handing-over-pass)),
 and Terra's whirl parts and its row's orbit step once a pass, not a vsync at a time.
 With both carried, the arm-7 whirl heights match a
 `--retail-parts` recording part for part, the victim's live pair matches the
@@ -1545,7 +1545,7 @@ from the first. Mushura's and Viguro's part on yaw (`256` against `3008`, `3670`
 `18`). The pose `0x37` arms from is the done arm's: Aluru, Theeder and Viguro end on an
 arm that frames the caster through case 8 and returns done on the same pass, and retail's
 walker steps that tween before `0x37`'s case 6 rebuilds from it on the next pass
-([summon-band camera](../subsystems/cast-module.md#summon-band-camera)). Dropping
+([summon-band camera](../subsystems/cast-module/camera.md#summon-band-camera)). Dropping
 the module's shot on the state change before stepping it loses that step. The band's exit is also easy to frame a
 state early twice over: `0x37` stores the exit depth `0x800` behind its own case-6 call, so
 that pass still frames on the route depth (Aluru's TR z endpoint holds `4915` through `0x38`),
@@ -1728,7 +1728,7 @@ retail's opens white. With those the film reads `.899`: arms 11 to 21 `.94..1.00
 `.86` to `.96`, arm 26 `.65` to `.80`, arm 27 `.50` to `.81`, arm 28 `.997`.
 
 Arm 22's sphere is not the cast's. The state holds Cort's
-[Mystic Shield](../subsystems/cast-module.md#the-mystic-shield-effect) from an earlier turn,
+[Mystic Shield](../subsystems/cast-module/camera.md#the-mystic-shield-effect) from an earlier turn,
 and the actor pass copies the seat's render scale onto it every frame; arm 21 halves the
 caster, so retail's sphere stands at half size through arm 27, where the port's kept
 `0x1000` and arm 22's dolly passed through it some forty ticks early (`.58`). With the
@@ -2004,7 +2004,7 @@ are fixed: Water Crystals `.767` to `.964` plain (`.782` to `.981` on the steps,
 disc's seat) and Final Crisis `.738` to `.791` (`.894` to `.957`, the caster's rate),
 with the set at `.9310` and no cue moved
 ([Water Crystals](../subsystems/cast-module/notes-enemy-casts.md#prot-0943-0945-0949-and-0956-a-director-the-arm-tables-and-a-stager),
-[the capture-band cameras](../subsystems/cast-module.md#capture-band-camera)).
+[the capture-band cameras](../subsystems/cast-module/camera-capture-band.md)).
 
 <a id="a-rate-audit-over-a-film-set"></a>
 

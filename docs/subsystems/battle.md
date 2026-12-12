@@ -522,7 +522,7 @@ ORed onto every non-zero colour, to row `0x1E5` (485), whatever the TIM's own
 header says. Cort's two forms are the ids that sample it: `0xB4` stages slot
 `0xBC`, `0xB5` slot `0xBD`, each byte-matched against the captured battle VRAM
 of its fight. The Mystic Shield's sphere draws from it
-([cast-module](cast-module.md#the-mystic-shield-effect)).
+([cast-module](cast-module/camera.md#the-mystic-shield-effect)).
 
 Port: `legaia_actor_formats::monster_archive::write_boss_effect_page`, called by
 both hosts beside each monster's `battle_render_mesh`.

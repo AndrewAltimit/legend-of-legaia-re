@@ -9,7 +9,7 @@ that call draws nothing itself: PROT 0942's Power Up glow and PROT 0941's column
 from `FUN_801F8118` and `FUN_801F7DB0`, not from the record the arm seats. The table at
 `0x801F6734` names one stager per image; `enemy_cast_stager_spawns` carries PROT 0935,
 0941, 0942, 0951 and 0964, `blazing_slash_stager_spawns` carries PROT 0958's
-([Blazing Slash](../cast-module.md#prot-0958-blazing-slash)), and `rolling_flare_stager_spawns` /
+([Blazing Slash](camera-capture-band-arms.md#prot-0958-blazing-slash)), and `rolling_flare_stager_spawns` /
 `genocidal_cannon_stager_spawns` carry PROT 0950's and 0963's;
 `World::runs_part_stager_calls` names every image whose calls run. A cell's calls run
 only under a body directed arm by arm; under a body the pager seats whole they are

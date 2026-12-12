@@ -328,7 +328,7 @@ own endpoint ([the walker's camera](#a-recentre-the-capture-already-holds)), it 
 
 Cort raises his Mystic Shield on an earlier turn (PROT 0940's arm 4), and the
 sphere it seats stays on him for the rest of the fight
-([cast-module](../../subsystems/cast-module.md#the-mystic-shield-effect)). A
+([cast-module](../../subsystems/cast-module/camera.md#the-mystic-shield-effect)). A
 capture whose shield word `_DAT_8007BD84` is non-null holds it; the replayed
 fight casts no shield before the captured phase. `RetailBattle::mystic_shield`
 reads the word and the seed raises the shield on the first battle tick, beside

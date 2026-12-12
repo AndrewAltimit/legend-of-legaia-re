@@ -15,7 +15,7 @@ inside its state by retail's own clocks (`SpanGate`):
 | Done band `0x51` / `0x52` | `SpanGate::DoneHold` | countdown `ctx[+0x6D8]` |
 | Capture band `0x6E` / `0x6F` / `0x70` | `SpanGate::CaptureFade`, `BattleDrive::steer` | `ctx[+0x87C]`, `ctx[+0x6D0]`, `ctx[+0x6DA]` |
 | `0x00` / `0x0A` / `0x0B` | `SpanGate::Landed` | tween table `ctx[+0x118C]`, seat from `ctx[+0x274]` |
-| `0x70` under a directed module | module arm + countdown, or the arm alone (`PHASE_ONLY`) for a body that gates on no module word | `ctx[+0x279]`, [`capture_countdown_va`](../../subsystems/cast-module.md#a-capture-class-module-owns-the-camera-in-0x70) |
+| `0x70` under a directed module | module arm + countdown, or the arm alone (`PHASE_ONLY`) for a body that gates on no module word | `ctx[+0x279]`, [`capture_countdown_va`](../../subsystems/cast-module/camera-capture-band.md#a-capture-class-module-owns-the-camera-in-0x70) |
 
 **The Attack arm's seed pass.** A `0x14` capture with the yaw counter still
 on the seed's `0x200` rung is the one pass after the seed, which the rung

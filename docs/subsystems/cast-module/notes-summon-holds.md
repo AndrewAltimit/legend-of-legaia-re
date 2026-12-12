@@ -77,7 +77,7 @@ band leaves for `0x36` on arm 4's first pass, which also puts arm 4 under anothe
 the recording's: on the recording's own steps it runs a vsync a pass where retail runs
 step `3`, and its white flare (`0x801F8B3C`) stops at level `4096` where retail's last
 pass lands `4864` and draws on. PROT 0916 shares the word
-(`BAND_WORD_MODULES`, [the band word](../cast-module.md#summon-band-camera)), and arm 5 reads `.979` against
+(`BAND_WORD_MODULES`, [the band word](camera.md#summon-band-camera)), and arm 5 reads `.979` against
 `.662` on the director's countdown on `--retail-steps --rand-track`, the film `.978` against `.930` (plain `.965` against
 `.942`). Grade `disassembly` + `capture`.
 

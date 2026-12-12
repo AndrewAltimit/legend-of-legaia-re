@@ -243,7 +243,7 @@ gives each exactly one owner:
   - PROT 0966's arm-11 stager hit and PROT 0960's burst, which raise
     `module_skips_fold`.
   - PROT 0959's eleven wrapper hits, which its director names one by one
-    ([above](../cast-module.md#prot-0959-megaton-press)) and which waive the fold for the
+    ([above](camera-capture-band-arms.md#prot-0959-megaton-press)) and which waive the fold for the
     whole cast. The waiver holds through the chain arm that opens the fold
     (arm 7, the first with a wrapper site): that arm's own skip computation
     ORs into it rather than replacing it. Replaced, it opened the fold on a

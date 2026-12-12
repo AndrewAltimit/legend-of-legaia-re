@@ -5020,7 +5020,7 @@ What it found on Call Wave, both from the disassembly and both confirmed by the 
 - **Call Wave folded as a hit.** The port landed it on its target, Zeto himself, for `289`, and his
   knockback's cues (`0x23B`, three of `0x18`) sounded `5.8` s in, `12` dB over a recording that holds
   the score alone there. Call Wave's branch never reaches the module's one damage site
-  ([cast module](cast-module.md#capture-band-camera)).
+  ([cast module](cast-module/camera-capture-band.md)).
 
 Over the six seconds the per-second levels sit within `0.15` dB, and second six at `-0.4` dB. The first second keeps `+0.65` dB in
 its first `100` ms, which is the recorder's start: the track channel skips that window for the same

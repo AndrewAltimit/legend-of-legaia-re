@@ -439,7 +439,7 @@ value the host installed ahead of the tick (`BattleCamera::set_action_depth_raw`
 The run from arm 1 to the hit is about 500 display frames, so the module, not
 a fixed stager script, sets how long battle state `0x36` lasts. Arm details
 are under [spawn reports](../cast-module.md#a-module-that-reports-its-spawns) and
-[the summon-band camera](../cast-module.md#summon-band-camera).
+[the summon-band camera](camera.md#summon-band-camera).
 
 ## Tick ABI: caster, victim, staging
 

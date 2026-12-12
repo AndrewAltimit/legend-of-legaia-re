@@ -143,7 +143,7 @@ shows.
 | States | Owner | Engine |
 |---|---|---|
 | `0x33` / `0x34` | the band: a low camera pitched up at the caster (`FUN_801DC0A0` case `0x12`), so the upper, darker half of the backdrop fills the frame. There is no separate darkening pass | `battle_cam_script::summon_cast_framing` |
-| `0x35` / `0x36` | the slot-B module, which frames the **creature** (actor slot 7) and paces its arms on its own countdown ([`cast-module.md`](../../subsystems/cast-module.md#the-module-owns-the-camera-and-the-bands-length)) | per module, below |
+| `0x35` / `0x36` | the slot-B module, which frames the **creature** (actor slot 7) and paces its arms on its own countdown ([`cast-module.md`](../../subsystems/cast-module/camera.md#the-module-owns-the-camera-and-the-bands-length)) | per module, below |
 
 - **Pacing director ported (PROT 0903, 0905, 0908).** The band's length is the
   module's, so the capture is gated on `ctx[+0x279]` too. A walk arm is gated on

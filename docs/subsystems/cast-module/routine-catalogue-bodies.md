@@ -112,7 +112,7 @@ Notes on individual arms:
   clears the word. Engine: `MonsterAiState::flag_bd84`,
   `World::raise_mystic_shield`, `World::tick_mystic_shield`. It is the one
   module effect retail keeps alive across actions
-  ([the Mystic Shield effect](../cast-module.md#the-mystic-shield-effect)). The blanked reaction
+  ([the Mystic Shield effect](camera.md#the-mystic-shield-effect)). The blanked reaction
   run has a second consequence: Mushura (PROT 0915, lockout load `0x801F7870`)
   and Theeder (PROT 0904, `0x801F7CF0`) use `+0x1D9 == 0` as their only re-hit
   lockout, a hit stages clip `0`, and the lockout never engages. Captured on a

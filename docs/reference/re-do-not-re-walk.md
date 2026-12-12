@@ -1012,7 +1012,7 @@ Reading: two records on one camera-relative plane fight in the depth buffer and 
 ### Thunder Storm's bright centre as a ribbon drawn several times
 
 Reading: the render dispatcher stores the built ribbon into every slot of the node's model list (`0x8001B08C..0x8001B0B4`), so a list longer than one would draw each ray that many times, which would explain retail's centre standing about `40` of luma above the engine's through PROT 0957's arms 4 to 6. A RAM image of arm 4 (`LEGAIA_RAM_AT`, `battle_noaru_gilium_lv2_thunder_storm_mid_cast`) holds a count word of `1` in all six `0x801FA194` nodes' `+0x44` lists, one slot each.
-The centre is the arm's armed wash: arm 4 arms it every pass, so its frames build on each other and the ribbons of each pass's seed pile up to white, where a cleared engine frame held one pass's ribbons ([Thunder Storm](../subsystems/cast-module.md#prot-0957-thunder-storm)). A retail ordering table of the arm rasterised on black looks like the cleared engine frame, not like the screen.
+The centre is the arm's armed wash: arm 4 arms it every pass, so its frames build on each other and the ribbons of each pass's seed pile up to white, where a cleared engine frame held one pass's ribbons ([Thunder Storm](../subsystems/cast-module/camera-capture-band.md#prot-0957-thunder-storm)). A retail ordering table of the arm rasterised on black looks like the cleared engine frame, not like the screen.
 
 ## Audio / sound driver
 
