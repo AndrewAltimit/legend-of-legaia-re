@@ -1907,6 +1907,22 @@ neighbours cost (`388..400` against `380..403` before the line), and retail's lo
 `516` inside their window: four vblanks explain `46` of the `120` between them, and the other
 `70` or so, which the inn's frames do not carry, is not traced.
 
+The `120` is interrupt accounting, not work. Profiled pass by pass
+([`autorun_field_frame_profile.lua`](../../scripts/pcsx-redux/autorun_field_frame_profile.lua):
+the frame driver `FUN_80016444`'s inclusive cycles against every interrupt that lands inside it), a
+loaded frame's own work, interrupts out, is what its passes cost unloaded, and the frame's time is
+that work times one ratio: `3.316` over Zeto's appearance (33 frames, own work `390..490` rising as
+his model draws, the actor render pass `FUN_8001D140` from `209` to `353`), `3.347` over the inn
+(34 frames of `248`) and `3.369` over the flight into `rugi` (24 frames of `576..660`). The CD's
+interrupts and the vblanks taken inside them leave the work `79` hblanks a vsync. The field-CD trace's
+`516` counted the vblanks as work; no dialogue, typewriter or XA-driven pass grows in the loaded
+frames. Priced as the frame's work less the interrupts its unloaded price carries, times
+`263 / 79`, `rugi`'s flight holds clip `7` `712` vsyncs and starts the leg at `398`, retail's own
+figures, and `inn_stay` reads `1` vsync; but Zeto's line still closes `30` vsyncs early, and `11`
+with the priced work taken whole. Retail runs that line's first loaded frames five vsyncs and the
+rest six or seven, and its frames straddle the six-vsync rung by a few hblanks, so the line's length
+rides on a price error of about `5` per cent. Not landed.
+
 The rest of those rows were two defects in the record's timing and the frame's price. The
 record fades flat `29`'s CLUT cells twice in a row, `CC 1D 61 .. 08 00` at `+0x2EC` and again at `+0x2FD`: the
 extended form with a frame count raises `0x400` on its target and hands that context to the
