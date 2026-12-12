@@ -279,7 +279,7 @@ different files and do not conflict ([branch coverage](tooling/retail-kernel-dif
 wall-clock fields stripped must match line for line, and a patcher feature's `.ppf` from a fixed
 seed must hash the same ([profiling](tooling/build-and-test-speed.md#profiling-without-perf)). A
 cache has to key on everything its result depends on: the corpus's [result
-cache](tooling/retail-compare.md#parallel-states-and-the-result-cache) hashes the binary, disc,
+cache](tooling/retail-compare/running.md#parallel-states-and-the-result-cache) hashes the binary, disc,
 state, memory card, manifest row, frame mode and environment, and a bless or a check never reads it.
 In the browser, the [frame hash](tooling/frame-hash.md) steps the play page tick by tick on a
 scripted pad and compares two bundles frame for frame. A rise in a ratcheted count is a loosening
