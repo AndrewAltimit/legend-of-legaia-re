@@ -191,7 +191,7 @@ things make it one.
    in a state's memory, redraw them under the rules of the GPU that drew them,
    and compare with the frame on screen. If that reproduces it to the last
    pixel, there is no rasteriser noise to forgive and every difference has a
-   cause ([the pixel scores](retail-compare.md#the-pixel-scores)).
+   cause ([the pixel scores](retail-compare/image.md#the-pixel-scores)).
 2. **Pin one configuration, and read it back.** Native resolution, the
    console's raster rules, every enhancement off, and the rules of the emulator that
    made the recording: two faithful emulators round and dither differently.

@@ -3197,7 +3197,7 @@ pairs, and leaves `within` and its baselines alone.
 
 **Pixels.** Each pair carries `exact` (pixels identical to retail's as 15-bit words) and
 `step` (every channel within one 5-bit step), the
-[stills' pixel scores](retail-compare.md#the-pixel-scores), and `moved`: the pixels past
+[stills' pixel scores](retail-compare/image.md#the-pixel-scores), and `moved`: the pixels past
 one step whose retail colour stands on a neighbouring engine pixel, an edge or a texel
 out of place. Loss then splits three ways: `step - exact` is colour arithmetic, `moved`
 is placement, and the rest is a colour the engine does not draw there.

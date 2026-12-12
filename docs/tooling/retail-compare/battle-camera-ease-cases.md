@@ -88,7 +88,7 @@ the table's walk put it at `126`, the backdrop eight pixels across
 (`image` `.824` to `.916`; `battle_bubu2_wailing_bird_power_up_mid_cast`
 `.927` to `.940`; `zora_glare_petrify_pre` holds `.999`).
 The yaw endpoint walks with the counter's drift as well
-([a case-6 framing's yaw walks with the counter](../retail-compare.md#a-case-6-framings-yaw-walks-with-the-counter)). And a capture
+([a case-6 framing's yaw walks with the counter](displayed-frame-shots.md#a-case-6-framings-yaw-walks-with-the-counter)). And a capture
 that reads `0x70` may be this pass still: once the load is done `0x6F`
 stores `0x70` and module arm `0` in the pass that ramped and re-armed
 (`0x801E5024..0x801E5048`), and every `0x70` pass pins the style
@@ -134,7 +134,7 @@ step table's increments put retail's start near `1720`, a shortest arc
 the camera before the cast, so the start is a seeding limit. The frame is
 another matter: the display shows the pose two passes short of the RAM's,
 which the image child is aligned to
-([a drive's frame is the one the display showed](../retail-compare.md#a-drives-frame-is-the-one-the-display-showed)).
+([a drive's frame is the one the display showed](displayed-frame.md)).
 ## A yaw base the settle arm zeroes
 
 `shiny_refactor_gimard_levelup` is
@@ -290,7 +290,7 @@ arena drew is matched to its ring slot (a live slot by its value, a slot
 the newest draw retired by the leftover run), its timer stood the two
 newest passes' steps back, and its anchor taken as the struck body's
 display trio off the actor's ring slot behind the displayed pass (the
-framing's slot, [a shot armed after the displayed frame](../retail-compare.md#a-shot-armed-after-the-displayed-frame)); the
+framing's slot, [a shot armed after the displayed frame](displayed-frame-shots.md#a-shot-armed-after-the-displayed-frame)); the
 image child projects it under its own camera, which stands on the
 displayed pass's walked-back pose. `battle_jou_party_vahn_chain_late`
 reads `.967` to `.984`, `battle_garmel_party_vahn_hyper_elbow_mid` `.988`

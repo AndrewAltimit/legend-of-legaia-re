@@ -110,7 +110,7 @@ the step scales moves with it: the tree revival's rings and mist `.926` to
 `.961`, the Karisto vignette's walking cranes onto their displayed seat. A
 battle state keeps the longest entry, its lag confirmed against the older
 ordering table's floor or the pacer's step bytes
-([a drive's frame is the one the display showed](../retail-compare.md#a-drives-frame-is-the-one-the-display-showed)).
+([a drive's frame is the one the display showed](displayed-frame.md)).
 
 On a field or overworld state that holds the scratchpad, the newest-entry
 rule is only the fallback: the seed takes the pacer's step byte `0x1F800393`

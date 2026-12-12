@@ -24,7 +24,7 @@ measured channels.
 | `menu` | menu states only: 1 when the engine's pause menu holds retail's sub-screen ([menu states](other-states.md#menu-states)) |
 | `minigame` | minigame states only: fraction of the session's words equal - the slot machine's state word and balance, the coin bank, and on a fishing exchange screen its screen, cursor, quantity and confirm row ([minigame states](other-states.md#minigame-states)) |
 | `card_panel` | card-screen states only: fraction of the info panel's pixels within tolerance ([card screens](other-states.md#card-screens)) |
-| `image` | fraction of `8 x 8` blocks within tolerance ([the image channel](../retail-compare.md#the-image-channel)) |
+| `image` | fraction of `8 x 8` blocks within tolerance ([the image channel](image.md)) |
 
 `party` and `inventory` are seeded straight from the retail window, so on
 their own they check the seeding and whatever the settle window changes (an

@@ -123,7 +123,7 @@ column retires the replay's on the capture frame (`LEGAIA_SEAT_ARRIVAL_GONE`,
 `World::retire_arrival_spawns`).
 
 The frame under the sweep is the one two passes older than the RAM, as
-everywhere ([a drive's frame](../retail-compare.md#a-drives-frame-is-the-one-the-display-showed)),
+everywhere ([a drive's frame](displayed-frame.md)),
 and the counter is part of what moved: the frame driver adds the frame step
 to it every pass. The image child takes an opening at the RAM's counter less
 the double buffer's own lag (`displayed_lag_vsyncs`, `RetailBattle::image_drive`):

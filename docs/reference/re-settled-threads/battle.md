@@ -466,7 +466,7 @@ Grade: `capture` + `disassembly`. A write watch on `ctx[+0xD]` (`autorun_battle_
 
 One Spirit of the recording drew `0` and framed at pitch `0`, TR y `1280`; the next drew `2` and framed at pitch `128`, TR y `1024`, the style-`2` body of [the style fork](../../subsystems/battle-action.md#ctx0xd---the-per-action-camera-angle-variant). Each held its byte through `0x48`, `0x50`, `0x51`, `0x5A`, `0x0A` and `0x0C`, and the next actor's seed rolled over it on the `0x0C` pass. So once a later action has seeded, the style of the Spirit before it stands in no word of RAM: what carries it is the camera's live pose, which the later action's walk eases away from.
 
-A capture taken inside that walk shows a frame two passes older than its RAM. The walker tasks the actor pool still holds name that frame's pose, the style's pitch and TR y included ([the walker tasks](../../tooling/retail-compare.md#the-walker-tasks-name-the-root)), so the style needs no word of its own.
+A capture taken inside that walk shows a frame two passes older than its RAM. The walker tasks the actor pool still holds name that frame's pose, the style's pitch and TR y included ([the walker tasks](../../tooling/retail-compare/displayed-frame.md#the-walker-tasks-name-the-root)), so the style needs no word of its own.
 
 ### The battle hit tint - what a landing hit writes and how it reaches the pixel
 
@@ -2618,7 +2618,7 @@ Owning page: [`battle-stage-camera.md`](../../subsystems/battle-stage-camera.md#
 
 Grade: capture. Noa stood `60` px off retail's in `battle_jou_nova_v3_scythe_wind_mid_cast` because the frame was on the replay's camera. PROT 0951's arms `3..=5` re-aim every pass, so the child's alignment agreed on no component and dropped the pose it was given, which is also why a yaw scan of that frame moved nothing. Standing on the walked-back pose reads `.691` to `.942`, and the two other Scythe Wind states rise with it.
 
-Owning page: [`retail-compare.md`](../../tooling/retail-compare.md#a-shot-that-re-aims-every-pass).
+Owning page: [`retail-compare.md`](../../tooling/retail-compare/displayed-frame-shots.md#a-shot-that-re-aims-every-pass).
 
 ### Why a monster's strike gate read a short age
 
@@ -2647,7 +2647,7 @@ Grade `capture`, with the walk `disassembly`. Both Windcutter frames show the ca
 
 The walk's focus closes on the caster from that seat's framing, and the residue left after ten step-`3` passes stands the eye `94` units nearer Gala on the shot's axis. She then clears the near gate `0xA1` (`0x8001AEE8`) and fills the frame. From seat 1 she falls under the gate and the frame matches, with the walk's TR z untouched; the earlier continuous search that wanted TR z `4569` was compensating for this. `FUN_8004DC68` keeping her solid is correct and plays no part.
 
-`battle_rugi_barra_windcutter_mid_cast` is the same walk from the round's first action, so it starts on the prompt's far framing. That framing's orbit is a clock the RAM does not date, and the yaw is read off the frame. Which of two Spirit seats went last is also not read from the RAM: the actor records of the seats differ in their idle clip's phase, and no rule over that has been tested. Each capture carries a [walk pin](../../tooling/retail-compare.md#a-shot-armed-after-the-displayed-frame), which moves no game state.
+`battle_rugi_barra_windcutter_mid_cast` is the same walk from the round's first action, so it starts on the prompt's far framing. That framing's orbit is a clock the RAM does not date, and the yaw is read off the frame. Which of two Spirit seats went last is also not read from the RAM: the actor records of the seats differ in their idle clip's phase, and no rule over that has been tested. Each capture carries a [walk pin](../../tooling/retail-compare/displayed-frame-shots.md#a-shot-armed-after-the-displayed-frame), which moves no game state.
 
 Owning pages: [`retail-compare.md`](../../tooling/retail-compare.md), [`battle-action.md`](../../subsystems/battle-action.md).
 
@@ -2687,7 +2687,7 @@ The same film shows the return's held passes arming case 8 on the knocked-back t
 
 `walker_end_shift` reads the return state too, taking case 8's whole target step there and case 7's half step as on the strike loop ([retail-compare](../../tooling/retail-compare.md#battle-states)); of the corpus's four `0x20` captures `battle_melee_hit_spark` reads `image` `.919` to `.954` and `rim_elm_gimard_seru_capture_before` `.994` to `.984`, the other two do not move. Grade `capture`.
 
-A case-6 framing re-armed every pass chases a yaw endpoint that walks with the counter's prologue drift too, a pass's own drift short on each pass back; walked back against it, `battle_taiku_topaz_hyper_heal_mid_cast`'s ghost pose lands on retail's ghost bits, a one-unit edge on Vahn ([retail-compare](../../tooling/retail-compare.md#a-case-6-framings-yaw-walks-with-the-counter), `.974` to `1.000`). Grade `disassembly`.
+A case-6 framing re-armed every pass chases a yaw endpoint that walks with the counter's prologue drift too, a pass's own drift short on each pass back; walked back against it, `battle_taiku_topaz_hyper_heal_mid_cast`'s ghost pose lands on retail's ghost bits, a one-unit edge on Vahn ([retail-compare](../../tooling/retail-compare/displayed-frame-shots.md#a-case-6-framings-yaw-walks-with-the-counter), `.974` to `1.000`). Grade `disassembly`.
 
 **The near-camera ghosts of two overworld strikes.** On `battle_map02_lip_kid_strike` and `battle_map02_death_wings_strike` the near body sits about `500` world units from the eye, so the eye's position, not its yaw, placed the ghost wrong. The term that was off is the focus endpoint of the two passes the walk back undoes. Both captures sit on the arrival pass, where the poll's case 6 arms ahead of the pass's anim tick and re-face, so each earlier pass framed the walker's live pair one position-ring slot further back (`arrival_end_shift`). A walk back that holds the RAM's endpoint stands short of a camera that was chasing the walk: Lip Kid draws focus `(255, 687)` on it, `(243, 657)` on the walker's slots.
 On the walker's slots the near ghost sits on retail's: `image` `.890` to `.999` on Lip Kid and `.888` to `.994` on Death Wings, `camera` `1.000` on both ([retail-compare](../../tooling/retail-compare/battle-walks.md#the-walk-phase)). No pre-strike film was needed. Grade `disassembly` for the arm order, `capture` for the stills.
@@ -2705,7 +2705,7 @@ The same cue costs 27 non-overworld captures one block each (`battle_jou_vera_v3
 
 The dimmed floor no longer parts: on the current image child `battle_jou_vera_v3_heal_mid_cast` draws on the Spirit / Item band's displayed base (`56`, the RAM's word `96`; the [seat](../../tooling/retail-compare/battle-drive-capture.md#placing-a-capture-inside-a-state) runs the dim from the latch on the replay's own band), every 16-row band of the frame reads within `1` luma of retail's, the floor's within `.5`, and the still reads `.997`. No film from ahead of the dim was needed. Grade `capture`.
 
-A walk-in body's capture one pass past arm 0 walks back across arm 0 on the same law, once per style arm 0 may have rolled, and the replay names the style: both Bloody Horns stills read `1.000` there ([retail-compare](../../tooling/retail-compare.md#a-drives-frame-is-the-one-the-display-showed)). Grade `capture`.
+A walk-in body's capture one pass past arm 0 walks back across arm 0 on the same law, once per style arm 0 may have rolled, and the replay names the style: both Bloody Horns stills read `1.000` there ([retail-compare](../../tooling/retail-compare/displayed-frame.md)). Grade `capture`.
 
 `battle_map02_poisonous_worm_strike` and `battle_nilboa_aluru_v2_strike` peak on the law's yaw, so their residue is not the camera; Aluru's is the readout bar and actor plaque one pass short of landing on screen ([retail-compare](../../tooling/retail-compare/battle-standing.md#hud-glides-the-capture-had-landed), `0.865` to `0.988`). Grade `capture`.
 

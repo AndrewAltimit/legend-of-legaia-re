@@ -48,7 +48,7 @@ The part seeds are taken back over the two passes' **own** steps
 (`pass_steps`), not twice the history's step. Ultra Charge's capture holds
 sixteen clamped `0x2BC` entries: the largest entry names step `3`, but every
 pass whose entry is the clamp ran step `4`
-([a drive's frame is the one the display showed](../retail-compare.md#a-drives-frame-is-the-one-the-display-showed)), and its consecutive
+([a drive's frame is the one the display showed](displayed-frame.md)), and its consecutive
 rays stand four vsyncs apart. Taken back six vsyncs the rays read `.894`,
 eight `.901`.
 

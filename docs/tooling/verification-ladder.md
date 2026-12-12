@@ -114,7 +114,7 @@ raster rules or, for a state made in PCSX-Redux, that emulator's
 of score. `image` is the share of `8 x 8` blocks whose mean colour is within a
 tolerance of retail's: `1.000` means nothing on the picture is visibly wrong, not
 that the picture is identical, and it serves as an alarm. `exact` is the share of
-[identical pixels](retail-compare.md#the-pixel-scores), and only a frame at `1.000`
+[identical pixels](retail-compare/image.md#the-pixel-scores), and only a frame at `1.000`
 on it is a match. Each frame's `exact` is ratcheted on its own: it may not fall
 by more than a small cross-GPU margin, and a frame that was identical may not lose
 a pixel.
