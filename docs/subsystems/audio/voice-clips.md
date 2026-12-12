@@ -2,7 +2,7 @@
 
 Part of [audio](../audio.md): the clip dispatchers, the cast voice, the clip-table writer and the one-shot and streamed cue census.
 
-Two SCUS entry points drive CD-XA voice/clip playback off the clip descriptor
+Two SCUS entry points (and one wrapper) drive CD-XA voice/clip playback off the clip descriptor
 table at `0x801C6ED8` (stride 8; `[+4]` = slot-valid flag, `[+0]` = the
 descriptor word copied into the CD-read staging window):
 
@@ -21,33 +21,35 @@ descriptor word copied into the CD-read staging window):
   so nothing plays: it parks the head on the file a following one-shot will
   read. `gp+0x890` has no reader on the disc. Its first argument is unused
   (see `ghidra/scripts/funcs/8003eae4.txt`). Most callsites pass a
-  compile-time literal `clip_id` - see the streamed-cue census below, which is a census of seeks.
+  compile-time literal `clip_id` ([the streamed-cue census](#streamed-cue-census-fun_8003eae4--fun_80019794)).
 - `FUN_80019794(clip_id)` - SCUS wrapper around `FUN_8003EAE4`: a resumable
   five-state starter SM (state word `0x8007B9C8`, jump table `0x800103E4`) that
   arms the CD-busy byte, stops any in-flight read (`FUN_8003DE7C`), issues
   `FUN_8003EAE4(0, clip_id)` and finishes via the `CdSync`-shaped wait
   `FUN_8003F2B8(1)`. Returns 1 while in progress, 0 once the seek has
-  settled. The field overlay is its only caller (both sites below).
+  settled. The field overlay is its only caller (both sites are in the
+  streamed census).
 
 ## The cast voice in the engine
 
 A Seru cast's voice is the paged slot-B module's own `FUN_8004FCC8` head cue
-([`cast-module.md`](../cast-module/cast-voice.md#the-casts-own-cd-xa-voice)). The engine
-scans it off the module's bytes at the arming seam
-(`legaia_engine_battle_vm::battle_cast_cue::module_head_cue`), runs the dispatcher's
-CD-XA arm with its two gates (`admit_voice_cue`; the `ctx[+0x276]` side-band
-stage is `0` on a resident side-band, and `FUN_8003DE7C(1)` is a data stream
-read in flight, which the port has only for the side-band read's stand-in:
-[a sounding clip does not hold it](../cast-module/cast-voice.md#the-casts-own-cd-xa-voice)) and raises the starter triple on
-`battle_xa_cues`. Neither host decodes the seventeen voice files up front: a
-`(slot, channel)` the clip bank lacks is read from the file's first sector to
-the starter's stop point and that one channel decoded
-(`XaClipBank::decode_channel_span`, `read_span_sectors`), kept under
-`LAZY_CLIP_CAP` - the native director off the disc image
-(`AudioDirector::set_xa_lazy_source`), the play page's director by deferring
-the request (`XaStageRequest`) until the page has served it through a
-`play_xa_stage_requests_json` / `play_xa_install_span` round trip over the disc
-bytes it holds. The per-host wiring is on
+([`cast-voice.md`](../cast-module/cast-voice.md#the-casts-own-cd-xa-voice)).
+The engine scans it off the module's bytes at the arming seam
+(`legaia_engine_battle_vm::battle_cast_cue::module_head_cue`), runs the
+dispatcher's CD-XA arm with its two gates (`admit_voice_cue`: the
+`ctx[+0x276]` side-band stage is `0` on a resident side-band, and
+`FUN_8003DE7C(1)` is a data stream read in flight, which the port has only
+for the side-band read's stand-in - a sounding clip does not hold it) and
+raises the starter triple on `battle_xa_cues`.
+
+Neither host decodes the seventeen voice files up front: a `(slot, channel)`
+the clip bank lacks is read from the file's first sector to the starter's
+stop point and that one channel decoded (`XaClipBank::decode_channel_span`,
+`read_span_sectors`), kept under `LAZY_CLIP_CAP` - the native director off
+the disc image (`AudioDirector::set_xa_lazy_source`), the play page's
+director by deferring the request (`XaStageRequest`) until the page serves it
+through a `play_xa_stage_requests_json` / `play_xa_install_span` round trip
+over the disc bytes it holds. Per-host wiring:
 [`host-drift.md`](../../tooling/host-drift.md#the-cast-voice-leg).
 
 ## The clip-table writer - `FUN_801CFA78` (PROT 0895 `init.pak`)
@@ -78,15 +80,14 @@ resolves in-file under that base.
    path that misses on the retail layout; it only re-targets the directory
    cache.
 
-Caller: the init overlay's boot tick at `0x801CF500` (phase word == 3, one-shot
-guarded by `_DAT_8007B868`), followed by `FUN_8003F120`. Three consequences:
-the table is byte-exact against the disc's `XA/XA1.XA..XA34.XA` in a title
-capture because it is *built from* the ISO directory at boot (slot `i` = file
+Caller: the init overlay's boot tick at `0x801CF500` (phase word == 3,
+one-shot guarded by `_DAT_8007B868`), followed by `FUN_8003F120`. So the
+table matches the disc's `XA/XA1.XA..XA34.XA` byte-exact in a title capture
+because it is *built from* the ISO directory at boot (slot `i` = file
 `XA<i+1>.XA` by constructed name, not directory order - the raw directory is
-alphabetical: `XA1, XA10, XA11, ...`); no `XA` filename exists anywhere in
-SCUS because the names are `sprintf`-generated inside the overlay; and a disc
-relayout stays safe because no absolute XA LBA is stored anywhere on the disc
-(see [`formats/disc.md`](../../formats/disc.md)).
+alphabetical: `XA1, XA10, XA11, ...`); no `XA` filename exists in SCUS; and a
+disc relayout stays safe because no absolute XA LBA is stored anywhere on the
+disc (see [`formats/disc.md`](../../formats/disc.md)).
 
 ## One-shot cue census (`FUN_8003D53C`)
 
@@ -100,9 +101,9 @@ file carries PROT 0898's bytes from `+0x25000`, the slot-machine file carries
 PROT 0976's from `+0x6000` - see
 [`dump-corpus-integrity.md`](../../tooling/dump-corpus-integrity.md)). Every
 "field" hit above `+0x25000` and every "slot machine" `FUN_8003D53C` hit is
-such an alias. The per-character-voice site sometimes cited as `0x8020a264` is
-the same double-shift (PROT 0897 file `+0x4A264` mapped at `0x801C0000`); it is
-battle-overlay VA `0x801F3A7C`.
+such an alias. So is `0x8020a264` for the per-character-voice site (PROT 0897
+file `+0x4A264` mapped at `0x801C0000`); its true address is battle-overlay
+VA `0x801F3A7C`.
 
 **Literal `(clip_id, chan, dur)` cues** (`clip_id` = `0x801C6ED8` slot; slot
 `i` = `XA<i+1>.XA`):
@@ -143,19 +144,18 @@ rule):
 | per-character voice | `char_byte + 0x19` = `0x1A`..`0x1C` (XA27..29) | `0` | dur `0x5A`; battle 0898 `0x801F3A7C` |
 | debug sound-test | menu variable | menu variable | site `0x801CEF48` (overlay 0971) |
 
-The field-VM opcode operands (`op>>3`, `op&7`) live in the per-scene MAN
-scripts, which are disc-sourced and outside the committed dump corpus, so those
-cues stay named by their decode rule. The arts-shout channel is a runtime pool
-pick; the Hyper-fanfare channel pair and the Super/Miracle generic ids are
-compile-time immediates of `FUN_8004AD80` (Confirmed - disassembly + recomp cue
-captures; the full per-art table lives in
+The field-VM opcode operands live in the per-scene MAN scripts, outside the
+committed dump corpus, so those cues are named by their decode rule. The
+Hyper-fanfare channel pair and the Super/Miracle generic ids are compile-time
+immediates of `FUN_8004AD80` (Confirmed - disassembly + recomp cue captures;
+per-art table in
 [battle-action.md](../battle-action.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
 
 ## Streamed cue census (`FUN_8003EAE4` / `FUN_80019794`)
 
-Same sweep + dedupe. None of these rows plays audio: command `0x15` is
-`CdlSeekL`, not a play command, so each row parks the drive on the file named
-and the voice itself is a later `FUN_8003D53C` one-shot on the same slot. The
+Same sweep and dedupe. None of these rows plays audio: command `0x15` is
+`CdlSeekL`, so each row parks the drive on the file named and the voice is a
+later `FUN_8003D53C` one-shot on the same slot. The
 scripted-scene program shows the pairing in two consecutive states -
 `FUN_80019794(0x10)` in state `0x16`, then `FUN_8003D53C(0x10, 7, 0x135)` in
 state `0x17` - and the battle selector and the summon modules both store `0`
@@ -179,8 +179,8 @@ never reads as a clip in flight. The world-map-render (0901) and gameover
 | `0x11` (XA18) | attack-art stager file | stagers 0924/0925/0926 | 0924 `0x801F6C80`; 0925/0926 file `+0x240` |
 | `0xE` (XA15) | high-summon / evil-god file | summons 0927..0934 | each at its own `0x801F6Cxx`-`0x801F6Dxx` site |
 
-The three SCUS rows all belong to one resident selector, and it is not called
-from anywhere: `FUN_8004DA00` is the `+0x08` tick of the
+The three SCUS rows belong to one resident selector with no caller:
+`FUN_8004DA00` is the `+0x08` tick of the
 [static actor template](../../reference/functions/runtime-libs.md#static-actor-templates)
 at `0x800767F4`, which the battle scene-loader `FUN_800513F0` spawns into the
 system actor pool as its last act (`0x80051D3C`). So the party seek selector
@@ -188,15 +188,17 @@ is a per-frame pass that goes resident when the battle loads and stays up for
 its duration, seeking at most once per action behind the `_DAT_8007BDB0`
 latch. Its side-band gate declines while the context's `+0x276` stage byte is
 **non-zero** (`beq v0,zero` at `0x8004DA50` continues on zero), the same
-polarity as `FUN_8004FCC8`. The port keeps the choice
-(`legaia_engine_audio::battle_voice`) as `REPLACED-BY` the pre-decoded clip
-bank: with no drive there is no seek latency to hide.
+polarity as `FUN_8004FCC8`. The port runs the selector every battle frame
+(`legaia_engine_battle_vm::battle_voice::battle_voice_step`, from
+`engine-core::world::battle::voice_seek`) and issues its seeks on a modelled
+drive (`legaia_engine_battle_vm::battle_cd_drive`), which state `0x0A`'s poll
+`FUN_8003F2B8(1)` waits on; the clips themselves play from the clip bank.
 
 The field-VM XA opcode thus has **two shapes**: a non-zero third operand plays
 one channel one-shot (`FUN_8003D53C(op>>3, op&7, dur)`); a zero operand seeks
 ahead to the clip (`FUN_80019794(op>>3)`) and plays nothing. The engine queues
 the first shape on the field XA queue both hosts drain in their field SFX
-routing (`World::push_field_xa_cue`, `engine-core::world::field_xa`), the same
-queue the scripted-scene programs' voice state feeds. The seek reads nothing in
-the engine, but its starter's stepping still holds the script
+routing (`World::push_field_xa_cue`, `engine-core::world::field_xa`), which
+the scripted-scene programs' voice state also feeds. The seek reads nothing
+in the engine, but its starter's stepping still holds the script
 ([script-vm](../script-vm.md#the-seek-ahead-holds-the-script)).
