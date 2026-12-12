@@ -164,7 +164,17 @@ impl<'a> FieldPartyInventoryHost for FieldHostImpl<'a> {
             .push(FieldEvent::SetPartyLeader { leader_id });
     }
 
+    /// The arm's tail stores `DAT_8007B648 = 0` (`0x801E0F78..0x801E0F80`):
+    /// the battle pre-stage's loader restarts from the new roster's first
+    /// file. `uru` `P2[32]`'s `4C 33` stores it on the pass of vsync `31`
+    /// and the loader reads `PLAYER1`'s head from `35` to `55`, the read its
+    /// side-band request at `46` stands behind (breakpoint film of
+    /// `uru_field_run`).
+    // PORT: FUN_801DE840 (op 0x4C nibble-3 sub-3 arm, 0x801E0F70..0x801E0F80)
     fn rebuild_party_roster(&mut self) {
+        if self.world.toggles.field_battle_prestage {
+            self.world.restart_battle_prestage_loader();
+        }
         self.world
             .pending_field_events
             .push(FieldEvent::MenuRefresh);

@@ -130,7 +130,12 @@ impl Camera {
         let locked = engaged
             && world.field_player_locked_at_walk_gate()
             && !world.ledge_hop_active()
-            && !world.player_script_arc_live();
+            && !world.player_script_arc_live()
+            // The landing frame's ease is the arc watcher's own call
+            // (`FUN_801D5D60` runs `FUN_801DB510` ahead of its retire test),
+            // not the locked player tick's: it pins the focus on the landed
+            // player (`tunnelc` `P2[6]`: focus X `-3008` on vsync `74`).
+            && !world.script_arc_follow_camera();
         // Retail eases once a game pass, with no frame-step term in the shift
         // (`0x801DB5AC..0x801DB724`; the player tick `FUN_801D1344` calls
         // it), and the world ticks once a vsync: the steps land on the pass
