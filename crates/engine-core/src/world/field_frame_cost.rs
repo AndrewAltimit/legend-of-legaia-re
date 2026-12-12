@@ -1650,18 +1650,19 @@ impl World {
                 scales: self.object_render_scales(),
             });
         let sw = &self.terrain.static_window;
+        // The draw walk's tests read the actor where it stands: a script
+        // that moved it (`43 xx` moves, `World::object_draw_displacements`)
+        // carries its tile cull and its near reject with it, as
+        // `FUN_8001ADA4` reads the actor's own `+0x14..+0x18` and view depth
+        // `+0x34`, whatever prices its primitives. `nilboa` `P2[11]` stands
+        // six of its rock pieces behind the camera at vsync `605` (view depth
+        // `-2458` / `-6273`), which retail's walk drops for `61` cycles each;
+        // priced at their record seats they read `26` hblanks a frame.
+        let moves = (!table.overworld).then(|| self.object_draw_displacements());
         for p in &table.placed {
-            // Under the placed outcomes the draw walk's tests read the actor
-            // where it stands: a script that moved it (`43 xx` moves,
-            // `World::object_draw_displacements`) carries its tile cull and
-            // its near reject with it, as `FUN_8001ADA4` reads the actor's
-            // own `+0x14..+0x18` and view depth `+0x34`. `nilboa` `P2[11]`
-            // stands six of its rock pieces behind the camera at vsync
-            // `605` (view depth `-2458` / `-6273`), which retail's walk
-            // drops for `61` cycles each.
-            let moved = placed_outcomes
+            let moved = moves
                 .as_ref()
-                .and_then(|v| p.object.and_then(|k| v.moves.get(&k).copied()));
+                .and_then(|m| p.object.and_then(|k| m.get(&k).copied()));
             let c = |v: i16, d: i32| (i32::from(v) + d).clamp(-0x8000, 0x7FFF) as i16;
             let at = moved.map_or(*p, |d| CostPlaced {
                 x: c(p.x, d[0]),
