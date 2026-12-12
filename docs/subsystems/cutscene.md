@@ -1066,7 +1066,13 @@ An exec-breakpoint on the record dispatcher `FUN_8003BDE0` across the whole open
   before its pad step (the walk-on frame's pin in `korb3` `P2[2]`). The pass reads the player
   where the tick left him, before any record slice: `garmel` `P2[0]`'s record moves Vahn from its
   first slice, and retail's focus holds the tick's `z` (`8000`) under the new zone's pitch while
-  he stands at `8016`. `gate = 1` spawns the P2
+  he stands at `8016`. A snap arm in the record's first slice composes after that pass and is the
+  frame that shows: in `tunnelc` `P2[5]` the tick's settle leaves Vahn at `y` `-24` and the ease
+  composes there (eye Y `569`), then the record's `[4C 39]` stores the floor `-608` into `+0x16`
+  (`0x801E10B8`) and snaps on it (eye Y `3671`), a store-and-entry breakpoint film of the player
+  words, the eye and the tick's entries (`autorun_field_walk_film.lua`'s `LEGAIA_WRITES`). The port
+  routes a slice's snap before its follow pass, so the pass stands down on a frame a snap already
+  wrote. `gate = 1` spawns the P2
   record; `gate = 0` records are object-binds consumed at scene init (`FUN_8003A55C`) and never
   spawn. Engine:
   [`field_regions::TileTrigger` / `parse_tile_triggers` / `lookup_tile_trigger`](../../crates/engine-field/src/field_regions.rs),

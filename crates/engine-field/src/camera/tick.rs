@@ -216,13 +216,20 @@ impl Camera {
         // pass eases whoever made it.
         let at_tick = world.player_pos_at_player_tick();
         let moved_at_tick = at_tick.is_some_and(|p| Some(p) != self.zone.prev_player);
+        // The tick's ease runs ahead of the record's first slice, so a snap
+        // arm that slice runs writes over it: `tunnelc` `P2[5]`'s tick leaves
+        // the player at `y` `-24` and eases there (eye Y `569`), then the
+        // record's `[4C 39]` stores the floor `-608` into `+0x16`
+        // (`0x801E10B8`) and snaps on it (eye Y `3671`, the frame that
+        // shows). The port routes that snap before this pass, so the pass
+        // stands down behind it.
         let spawn_frame = timeline
             && !self.zone.prev_timeline
             && !world.field_player_locked_at_walk_gate()
-            && moved_at_tick;
+            && moved_at_tick
+            && !self.zone.script_snapped;
         self.zone.prev_timeline = world.cutscene_timeline_active();
-        // The pass reads the tick's ground position; the height is the live
-        // one, which the port's conform writes after the latch.
+        // The pass reads the player as the tick left him.
         self.zone.spawn_pass_player = at_tick.filter(|_| spawn_frame);
         let scripted = gliding || self.script_owns_focus || (timeline && !spawn_frame);
         // A player arc whose release watcher runs the follow camera

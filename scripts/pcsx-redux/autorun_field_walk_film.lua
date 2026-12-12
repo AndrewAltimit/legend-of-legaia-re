@@ -27,6 +27,13 @@
 --      LEGAIA_SHOT_FROM / LEGAIA_SHOT_TO  the vsync window the shots cover.
 --      LEGAIA_WATCH       comma list of RAM words (hex addresses) to log
 --                         once a vsync as u32, into walk_film_watch.csv.
+--      LEGAIA_WRITES      `A-B`: from vsync A to B, log every store to the
+--                         player's `+0x14` / `+0x16` / `+0x18`, the eye and
+--                         focus words and the pitch, and every entry of the
+--                         player tick `0x801D1344`, its settle `0x801D1BA0`
+--                         and its follow ease `0x801D1834`, in order, into
+--                         walk_film_writes.csv (`vsync` is the last row logged
+--                         before the store; `value` the stored register).
 --
 -- Outputs: walk_film.csv (one row a vsync), walk_film_actors.csv (one row per
 -- placement per vsync; its last four columns are the draw walk's inputs: the
@@ -129,6 +136,35 @@ end
 local pokes = {}
 for v, x, z in string.gmatch(probe.getenv("LEGAIA_POKE", ""), "(%d+):(%-?%d+):(%-?%d+)") do
     pokes[tonumber(v)] = { tonumber(x), tonumber(z) }
+end
+
+local WRITES_FROM, WRITES_TO = string.match(probe.getenv("LEGAIA_WRITES", ""), "^(%d+)-(%d+)$")
+WRITES_FROM, WRITES_TO = tonumber(WRITES_FROM), tonumber(WRITES_TO)
+local writes_fh, writes_el = nil, 0
+local function arm_writes(pl)
+    writes_fh = assert(io.open(probe.out_path("walk_film_writes.csv"), "w"))
+    writes_fh:write("vsync,label,addr,pc,ra,value\n")
+    local function log(label, addr, store)
+        return function()
+            local r = PCSX.getRegisters()
+            local pc = bit.band(tonumber(r.pc), 0xFFFFFFFF)
+            local value = 0
+            if store then
+                local ins = probe.read_u32(pc) or 0
+                value = bit.band(tonumber(r.GPR.r[bit.band(bit.rshift(ins, 16), 31)]), 0xFFFFFFFF)
+            end
+            writes_fh:write(string.format("%d,%s,0x%08X,0x%08X,0x%08X,%d\n", writes_el, label, addr, pc,
+                bit.band(tonumber(r.GPR.n.ra), 0xFFFFFFFF), value))
+        end
+    end
+    for _, w in ipairs({ { pl + 0x14, 2, "x" }, { pl + 0x16, 2, "y" }, { pl + 0x18, 2, "z" },
+        { EYE, 4, "eye_x" }, { EYE + 4, 4, "eye_y" }, { EYE + 8, 4, "eye_z" },
+        { FOCUS_X, 4, "focus_x" }, { FOCUS_Z, 4, "focus_z" }, { PITCH, 2, "pitch" } }) do
+        probe.arm_breakpoint(w[1], "Write", w[2], "writes_" .. w[3], log(w[3], w[1], true))
+    end
+    for _, e in ipairs({ { 0x801D1344, "player_tick" }, { 0x801D1BA0, "settle" }, { 0x801D1834, "follow_ease" } }) do
+        probe.arm_breakpoint(e[1], "Exec", 4, "writes_" .. e[2], log(e[2], e[1], false))
+    end
 end
 
 local held = {}
@@ -248,6 +284,14 @@ probe.run({
         return {}
     end,
     on_capture = function(_, el)
+        writes_el = el
+        if WRITES_FROM and el == WRITES_FROM then
+            local pl = probe.read_u32(PLAYER_PTR)
+            if probe.in_ram(pl) then arm_writes(pl) end
+        end
+        if writes_fh and el == WRITES_TO then
+            probe.bp.disarm(); writes_fh:close(); writes_fh = nil
+        end
         local want = {}
         for _, s in ipairs(spans) do
             if el >= s.from and el < s.to then want[s.btn] = true end

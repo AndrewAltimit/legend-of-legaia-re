@@ -245,6 +245,9 @@ pub struct ZoneFollow {
     /// The player as the player tick left him, for a pass on the frame a
     /// timeline spawned on (the records' slices run behind that pass).
     pub(super) spawn_pass_player: Option<[i32; 3]>,
+    /// Whether a script's snap arm (`[4C 39]` / `[4C 3E]`) wrote the globals
+    /// in this frame's event routing, after the frame's player tick.
+    pub(super) script_snapped: bool,
     /// Camera-zone arms the field VM ran, moved off the world by
     /// [`Camera::route_camera_events`] and applied by the next
     /// [`Camera::zone_follow_tick`]. See
@@ -346,6 +349,7 @@ impl Default for ZoneFollow {
             prev_scripted: false,
             prev_timeline: false,
             spawn_pass_player: None,
+            script_snapped: false,
             pending: Vec::new(),
             view_window: {
                 let (a, b, c, d) = legaia_engine_system::mode_entry_init::FIELD_DEFAULT_VIEW_WINDOW;

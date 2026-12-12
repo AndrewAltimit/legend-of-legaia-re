@@ -41,11 +41,7 @@ impl Camera {
         let Some((x, y, z)) = world.player_world_pos() else {
             return;
         };
-        let (x, z) = self
-            .zone
-            .spawn_pass_player
-            .take()
-            .map_or((x, z), |[tx, _, tz]| (tx, tz));
+        let spawn_pass = self.zone.spawn_pass_player.take();
         // The player's tile as the seat path and every `0x4C` arm take it:
         // `(coord - 0x40) >> 7`, the exact inverse of the tile-centre seat
         // `tile * 0x80 + 0x40`. The per-frame re-query takes `(coord + 0x40)
@@ -81,6 +77,12 @@ impl Camera {
             zone.reload_pending = false;
         }
         apply_zone_requests(zone, world, pending, tile, load_at);
+
+        // On the frame a walk-on record spawned, the ease is the player
+        // tick's and reads the player where the tick left him, ahead of
+        // every record slice (`garmel` `P2[0]`: focus at the tick's `z`
+        // `8000`, the record's first slice moves him to `8016`).
+        let (x, y, z) = spawn_pass.map_or((x, y, z), |[tx, ty, tz]| (tx, ty, tz));
 
         // 3. Ramp registers (`FUN_80037018` stores through `+0x94`) land in
         //    the block's own cells.
@@ -638,6 +640,7 @@ impl Camera {
         self.run_zone_requests(world, vec![req]);
         if std::mem::replace(&mut self.zone.snap_pending, armed) {
             self.snap_to_follow_shot(world);
+            self.zone.script_snapped = true;
         }
     }
 

@@ -10,6 +10,7 @@ impl Camera {
         // `World` while these globals live here. Both hosts call this right
         // before `tick`, so this is the one drain point.
         self.zone.pending.extend(world.take_camera_zone_requests());
+        self.zone.script_snapped = false;
         // The player tick's per-frame zone re-query leads the frame, so its
         // block (and visible-tile window) lands before the frame's script
         // events: a record's Configure, op `0x46` or LOAD overwrites it, as
