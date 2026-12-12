@@ -4,7 +4,7 @@
 //! Retail's battle pass sends every primitive of every drawn object through
 //! the dispatcher `FUN_80043390`, whose per-group handlers transform, cull and
 //! link each one, so a frame's CPU work follows the polygons it links
-//! (`docs/subsystems/battle-stage-camera.md`, "a frame's work is what it
+//! (`docs/subsystems/battle-stage-camera/frame-step.md`, "a frame's work is what it
 //! links"). The frame-cost model prices from that count
 //! (`World::note_linked_polys`). This module counts it with no renderer: the
 //! geometry is the disc's (the stage TMD, each body's TMD), built once a
@@ -508,7 +508,7 @@ fn gte_corner(c: [f32; 3]) -> (i32, i32, i32) {
 }
 
 /// The leaf a primitive kind runs through on the battle's depth-cued banks,
-/// by its cull rules (`docs/subsystems/battle-stage-camera.md`, "The
+/// by its cull rules (`docs/subsystems/battle-stage-camera/frame-cost-census.md`, "The
 /// census").
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum RetailLeaf {

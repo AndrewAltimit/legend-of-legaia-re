@@ -201,7 +201,7 @@ fn off_test_cycles(c: [(i32, i32); 4]) -> (i64, bool) {
 }
 
 /// The leaf's cull shape, by kind and topology (the depth-cued handlers'
-/// rules, `battle-stage-camera.md`, "The census"; the opaque handlers keep
+/// rules, `battle-stage-camera/frame-cost-census.md`, "The census"; the opaque handlers keep
 /// the same winding and near tests and run no off-screen test).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Leaf {

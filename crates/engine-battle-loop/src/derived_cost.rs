@@ -7,7 +7,7 @@
 //! ([`crate::frame_clock::linked_frame_work`]) stays the model the engine
 //! prices with. `docs/tooling/retail-frame-cost.md` ("Battle frames by
 //! unit") has the method and the residual check, and
-//! `docs/subsystems/battle-stage-camera.md` ("The census") sets these beside
+//! `docs/subsystems/battle-stage-camera/frame-cost-census.md` ("The census") sets these beside
 //! the fitted terms.
 //!
 //! Every price is in CPU cycles on PCSX-Redux's clock, interrupts out: the

@@ -249,7 +249,8 @@ pub const fn step_of_cost(cost: u16) -> u8 {
 /// model of a frame's work: Mednafen reads a full party's action about `100` lower.
 /// That gap is the CPU's (PCSX-Redux charges two cycles an instruction), not the GPU's,
 /// whose wait only ever adds; the GPU's share of a real console's frame is modelled in
-/// `docs/subsystems/battle-stage-camera.md` ("What a real console's frame costs") and
+/// `docs/subsystems/battle-stage-camera/frame-cost-console.md` ("What a real
+/// console's frame costs") and
 /// rarely passes this table's CPU figure. No real hardware has been measured.
 ///
 /// The strike states `0x1E..=0x20` of a lone member and a full party are the
@@ -570,7 +571,7 @@ pub const LINKED_BACKDROP_WORK: u16 = 42;
 /// against the census on the paired engine tick: scored on the other half, rms
 /// `82` hblanks and the step read right on `.80` of frames, where the
 /// action-state table reads rms `137` and `.75`
-/// (`docs/subsystems/battle-stage-camera.md`, "The census").
+/// (`docs/subsystems/battle-stage-camera/frame-cost-census.md`, "The census").
 pub const LINKED_WORK_MILLI: u32 = 200;
 
 /// Hblanks of CPU work PROT 0898's colour wash adds to a frame in its scanline
@@ -1044,7 +1045,7 @@ pub const fn leaf_units(u: &crate::derived_cost::DerivedUnits, shadows: u32) -> 
 /// primitives of the GPU table's (`--gpu-cost`). Each set held out of the fit
 /// reads rms `24` / `14` / `30` hblanks against the one-price line's `30` /
 /// `27` / `39`, and the step right on `.96` / `.98` / `.92` of frames against
-/// `.93` / `.97` / `.91` (`docs/subsystems/battle-stage-camera.md`, "Priced
+/// `.93` / `.97` / `.91` (`docs/subsystems/battle-stage-camera/frame-cost-leaves.md`, "Priced
 /// unit by unit").
 pub const fn leaf_frame_work(
     u: &crate::derived_cost::DerivedUnits,

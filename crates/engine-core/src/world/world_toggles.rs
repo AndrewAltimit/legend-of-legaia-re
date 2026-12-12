@@ -135,7 +135,7 @@ pub struct WorldToggles {
     /// cadence ([`crate::world::World::battle_sm_pass_due`]), instead of once
     /// a vsync. The faithful model and the default
     /// ([`DEFAULT_BATTLE_SM_FRAME_CADENCE`]); clearing it runs the per-vsync
-    /// SM (see `docs/subsystems/battle-stage-camera.md`, the frame step).
+    /// SM (see `docs/subsystems/battle-stage-camera/frame-step.md`, the frame step).
     /// The engine never reads the process environment for it: the native
     /// session sets it from `LEGAIA_BATTLE_FRAME_CADENCE` (`0` lowers it)
     /// (`legaia_engine_session::native::apply_env_world_toggles`, which a
@@ -241,7 +241,8 @@ pub struct WorldToggles {
     /// into its battle frame (`frame_clock::me_decode_work`; `FUN_8002B28C`
     /// from `FUN_8004AD80`), the retail work of the commit pass. It carries
     /// the Super Arts' voiced commit passes over the step-`4` edge as
-    /// retail's are (`battle-stage-camera.md`, an art's keyframe decode).
+    /// retail's are (`battle-stage-camera/frame-cost-gpu.md`, an art's keyframe
+    /// decode).
     /// It also prices the results sequencer's two heavy passes, the pose
     /// pick's and the results frame's (`frame_clock::VICTORY_PICK_PASS_WORK`),
     /// so the win pose's commit pass crosses the step-`4` edge as retail's.
@@ -292,7 +293,7 @@ pub struct WorldToggles {
     /// (`legaia_engine_battle_loop::derived_cost::DerivedUnits`) are priced
     /// with the table, the move-VM part ticks, the walker's branches and the
     /// `"ME"` decodes beside them, with the vblank interrupts the work spans
-    /// (`docs/subsystems/battle-stage-camera.md`, "The derived table"). A
+    /// (`docs/subsystems/battle-stage-camera/frame-cost-census.md`, "The derived table"). A
     /// timing model, so [`Self::pin_retail`] leaves it alone; the native
     /// session raises it from `LEGAIA_BATTLE_DERIVED_FRAME_COST=1`.
     pub battle_derived_frame_cost: bool,
@@ -303,7 +304,7 @@ pub struct WorldToggles {
     /// draw's objects, angles, clip morph and decode path, the fixed
     /// routines by the actors they walk, the HUD's packets, and the
     /// interrupts as a step at each vertical blank
-    /// (`docs/subsystems/battle-stage-camera.md`, "The grounded table").
+    /// (`docs/subsystems/battle-stage-camera/frame-cost-grounded.md`, "The grounded table").
     /// Takes the census on the leaves' own rules, and stands ahead of
     /// [`Self::battle_derived_frame_cost`] when both are raised. A timing
     /// model, so [`Self::pin_retail`] leaves it alone; the native session
@@ -417,7 +418,7 @@ pub struct WorldToggles {
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
     /// frames reach step `4`, or a console's, where the same polls take a
-    /// sixteenth of it (`docs/subsystems/battle-stage-camera.md`, "The CD stop
+    /// sixteenth of it (`docs/subsystems/battle-stage-camera/frame-cost-cd.md`, "The CD stop
     /// watch"). PCSX-Redux's here, so every harness, film and comparison child
     /// prices a battle frame the way the recordings it scores against ran; the
     /// play hosts seat [`PLAY_BATTLE_CD_TIMING`], a console's, through
@@ -432,7 +433,7 @@ pub struct WorldToggles {
     /// (`XA_READ_TAIL_VSYNCS`): the CD stop watch's wait. Off, an ordinary
     /// frame runs its step and a loaded one a single vsync past it. With the
     /// census ([`Self::battle_poly_frame_cost`]) it raises all four film sets
-    /// and drops no cue (`docs/subsystems/battle-stage-camera.md`, "The
+    /// and drops no cue (`docs/subsystems/battle-stage-camera/frame-cost-census.md`, "The
     /// census"). A timing model, not a fidelity knob, so [`Self::pin_retail`]
     /// leaves it alone; the native session takes `LEGAIA_BATTLE_FRAME_SPAN=0`
     /// / `=1` over the default.

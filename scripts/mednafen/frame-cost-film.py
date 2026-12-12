@@ -15,7 +15,7 @@ keys through xdotool on a private Xvfb).
 
     scripts/mednafen/frame-cost-film.py zenoir_summon_mid_cast --frames 500 --out zenoir.csv
 
-`scripts/ci/frame-cost-agreement.py` reads the CSV. See docs/subsystems/battle-stage-camera.md,
+`scripts/ci/frame-cost-agreement.py` reads the CSV. See docs/subsystems/battle-stage-camera/frame-cost-console.md,
 "What a real console's frame costs".
 """
 import argparse, gzip, os, shutil, struct, subprocess, sys, tempfile, time, tomllib, csv

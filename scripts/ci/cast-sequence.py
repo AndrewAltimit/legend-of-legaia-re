@@ -2246,7 +2246,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_BATTLE_GPU_COST"] = "1"
     # The recordings are PCSX-Redux's, and so is the engine's default CD
     # timing; `--console-cd` opts in to a console's response time
-    # (docs/subsystems/battle-stage-camera.md, "The CD stop watch").
+    # (docs/subsystems/battle-stage-camera/frame-cost-cd.md, "The CD stop watch").
     env["LEGAIA_BATTLE_CD_TIMING"] = "console" if a.console_cd else "pcsx-redux"
     # What the shell or `--engine-env` put in the child beside the seat: the
     # strict score holds only without either (`StrictConfig`).

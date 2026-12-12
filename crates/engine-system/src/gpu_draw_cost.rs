@@ -11,7 +11,7 @@
 //! fitted to a capture.
 //!
 //! Retail's frame-cost entry is `max(cpu, dma + draw of the previous pass's
-//! table)` from one vsync (`docs/subsystems/battle-stage-camera.md`, "What a
+//! table)` from one vsync (`docs/subsystems/battle-stage-camera/frame-cost-console.md`, "What a
 //! real console's frame costs"). The engine's CPU term is a table read off
 //! PCSX-Redux, whose GPU is free; this module prices the GPU half off the
 //! frame the host drew, for the opt-in frame-step source

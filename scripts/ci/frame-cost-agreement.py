@@ -19,7 +19,7 @@ column is a prediction of what the GPU's share would move.
 
 Mednafen CSVs come from `scripts/mednafen/frame-cost-film.py`, PCSX-Redux ones from a
 cast-sequence film run with `--gpu-cost` (`gpu.csv`). Report only: it gates nothing. See
-docs/subsystems/battle-stage-camera.md, "What a real console's frame costs".
+docs/subsystems/battle-stage-camera/frame-cost-console.md, "What a real console's frame costs".
 """
 
 import argparse

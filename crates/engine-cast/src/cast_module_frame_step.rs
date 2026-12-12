@@ -3,7 +3,7 @@
 //! This table is a measurement, not game data, and it does not model the cause.
 //! The frame driver `FUN_80016B6C` sets `DAT_1F800393` from the slowest of the
 //! last sixteen frames, capped at `4`
-//! (`docs/subsystems/battle-stage-camera.md`, "The frame step"), and nothing on
+//! (`docs/subsystems/battle-stage-camera/frame-step.md`, "The frame step"), and nothing on
 //! the disc says what a frame costs. Each entry is the step one recording
 //! (`scripts/ci/cast-sequence.py`, `meta.csv`'s `step`, the Gobu Gobu fight, the
 //! value the arm spends the most vsyncs on) on the emulator's cost model. Some
@@ -162,7 +162,7 @@ const ARM_STEPS: &[(u32, &[u8])] = &[
 /// polls take whatever share of the CPU the drive's response time leaves them,
 /// and the frame stretches by it. The two machines this table and the films
 /// were read on differ there by an order of magnitude
-/// (`docs/subsystems/battle-stage-camera.md`, "The CD stop watch").
+/// (`docs/subsystems/battle-stage-camera/frame-cost-cd.md`, "The CD stop watch").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CdTiming {
     /// A console's: `GetStat` answers in `0xC4E1` cycles on average (psx-spx,

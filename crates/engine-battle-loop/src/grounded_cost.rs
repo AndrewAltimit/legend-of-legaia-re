@@ -15,7 +15,7 @@
 //!
 //! Every price is in CPU cycles on PCSX-Redux's clock (two an instruction,
 //! one a data access), interrupts out; [`with_interrupts`] adds those.
-//! `docs/subsystems/battle-stage-camera.md` ("The grounded table") has the
+//! `docs/subsystems/battle-stage-camera/frame-cost-grounded.md` ("The grounded table") has the
 //! per-term error against the interpreter.
 //!
 //! REF: FUN_80043390, FUN_80044798, FUN_80048A08, FUN_8004998C, FUN_800495C8

@@ -209,7 +209,7 @@ pub struct FormationDef {
 /// A retail battle stage named by coordinate: the `index`-th battle-stage
 /// stream (`scene_tmd_stream`) of CDNAME block `scene`, in bundle-slot
 /// order - the backdrop shell and the ground-grid tile the fight is fought
-/// on. See `docs/subsystems/battle-stage-camera.md`, "Stage stream
+/// on. See `docs/subsystems/battle-stage-camera/background-backdrop.md`, "Stage stream
 /// selection".
 ///
 /// ```toml
