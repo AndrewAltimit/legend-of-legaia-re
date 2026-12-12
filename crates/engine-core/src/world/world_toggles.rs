@@ -595,10 +595,11 @@ pub struct WorldToggles {
     /// the skin, the rows and their glyphs). A timing model like
     /// [`Self::field_cost_hud`], so [`Self::pin_retail`] leaves it alone; the
     /// native session takes `LEGAIA_FIELD_COST_BOX=0` / `=1` over the default.
-    /// Off: a state saved with a box up anchors its ring on the boxed price,
-    /// so the term lowers every frame after the box closes, and the boxed
-    /// field-sound films' drift is not the box's (docs/subsystems/engine.md,
-    /// "The dialogue box").
+    /// On by default, with the actor and placed outcomes and the object
+    /// paths ([`Self::field_cost_actor_outcomes`]): the four together take
+    /// the cutscene films' camera rows off from `21536` to `19618` vsyncs
+    /// and land `garmel`'s Zeto line on retail's frames under the loaded
+    /// frames' own law (docs/subsystems/engine.md, "The dialogue box").
     pub field_cost_box: bool,
     /// Under [`Self::derived_frame_cost`], price each live field clone
     /// (`4C 14`, the after-image a record bursts behind an actor) as a draw
@@ -636,12 +637,13 @@ pub struct WorldToggles {
     /// takes the same off-screen-tested depth-cued leaves. The opening's
     /// `town01` links `275` of its `513` kind-`17` placed quads on its first
     /// frame (`316` cycles each) where the pool prices `188`, and its actor
-    /// pass reads `274` hblanks against retail's `289` (`257` pooled). Off
-    /// by default: it moves `bubu2` `P2[2]` onto retail's step `3` where the
-    /// pool ran `2`, and the lag that step had been hiding sends the record
-    /// past an actor-flag window (`AD 17 08` at `+0x080D`) a loop late. The
-    /// native session takes `LEGAIA_FIELD_COST_PLACED_OUTCOMES=1` / `=0`
-    /// over the default.
+    /// pass reads `274` hblanks against retail's `289` (`257` pooled). On
+    /// by default with the box term and the actor outcomes: alone it moves
+    /// `bubu2` `P2[2]` onto retail's step `3` where the pool ran `2`, and
+    /// the lag that step had been hiding sends the record past an
+    /// actor-flag window (`AD 17 08` at `+0x080D`) a loop late. The native
+    /// session takes `LEGAIA_FIELD_COST_PLACED_OUTCOMES=0` / `=1` over the
+    /// default.
     pub field_cost_placed_outcomes: bool,
     /// Under [`Self::derived_frame_cost`] and [`Self::field_cost_prim_outcomes`],
     /// price a field model's depth-cued primitives by what their leaf does
@@ -655,11 +657,12 @@ pub struct WorldToggles {
     /// morphing bodies each price within `3%` of retail's own figure
     /// (`retail-exec actor-draws`; the bodies' rest shapes read `14k`
     /// cycles under each), and the actor pass `1.1%` under retail's, the
-    /// four placed meshes short. Off: the frames stay under the second
-    /// vblank, and with or without the box term
-    /// ([`Self::field_cost_box`]) `bubu2` `P2[2]` meets its `AD 17 08` a
-    /// clip loop late (`+100`). The native session takes
-    /// `LEGAIA_FIELD_COST_ACTOR_OUTCOMES=1` / `=0` over the default.
+    /// four placed meshes short. On by default with the box term
+    /// ([`Self::field_cost_box`]), the placed outcomes and the object paths:
+    /// without the placed meshes' outcomes `bubu2` `P2[2]`'s frames stay
+    /// under the second vblank and it meets its `AD 17 08` a clip loop late
+    /// (`+100`). The native session takes
+    /// `LEGAIA_FIELD_COST_ACTOR_OUTCOMES=0` / `=1` over the default.
     pub field_cost_actor_outcomes: bool,
     /// Under [`Self::derived_frame_cost`], price each posed model object by
     /// the path the model draw `FUN_8001B964` takes on it rather than at the
@@ -670,9 +673,9 @@ pub struct WorldToggles {
     /// 0x8001BBE8`: `+135` / `+125` / `+141` for x / y / z), the
     /// `retail-exec field-units` object classes. `nilboa` `P2[11]`'s player
     /// and party bodies run `1228` an object at vsync `430`, forty of them.
-    /// Off by default: alone it moves `bubu2` `P2[2]` a clip loop late; the
-    /// native session takes `LEGAIA_FIELD_COST_OBJECT_PATHS=1` / `=0` over
-    /// the default.
+    /// On by default with the outcome terms (alone it moves `bubu2` `P2[2]`
+    /// a clip loop late); the native session takes
+    /// `LEGAIA_FIELD_COST_OBJECT_PATHS=0` / `=1` over the default.
     pub field_cost_object_paths: bool,
     /// Under [`Self::derived_frame_cost`], price the field ripple's band
     /// emitter `FUN_801D7EA0` on a frame it draws (`World::field_ripple`):
@@ -1283,13 +1286,13 @@ impl WorldToggles {
             field_cost_prim_outcomes: true,
             field_cost_exact_paths: true,
             field_cost_hud: true,
-            field_cost_box: false,
+            field_cost_box: true,
             field_cost_clones: true,
             field_cost_shatter: true,
             field_cost_tint_bank: true,
-            field_cost_placed_outcomes: false,
-            field_cost_actor_outcomes: false,
-            field_cost_object_paths: false,
+            field_cost_placed_outcomes: true,
+            field_cost_actor_outcomes: true,
+            field_cost_object_paths: true,
             field_cost_ripple: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,

@@ -85,9 +85,9 @@ CPU-done included; that read the work short (`443`, `410`, `737`, `181`), left a
 a vsync on the Zeto and rugi frames (`258`, `251`, `280`) and read the inn's share as `210`.
 What the remainder stood for is that a loaded frame works more than its unloaded neighbours
 (each extra vsync's vblank among it): the inn's `301` against `278`, Zeto's lines `40` to `80`
-over the unloaded frames after them. The engine prices a voiced field frame at `work * 263 / 96 + 263`
-(`FIELD_XA_CD_HBLANKS_PER_VSYNC`, `FIELD_XA_CD_FRAME_HBLANKS`, `field_xa_loaded_frame_cost`) on
-its unloaded work estimate, the `+ 263` standing for that extra work at Zeto's size. Filmed on both sides
+over the unloaded frames after them. The engine priced a voiced field frame at `work * 263 / 96 + 263`
+on its unloaded work estimate, the `+ 263` standing for that extra work at Zeto's size; it now prices
+it by the own law below (`field_xa_loaded_frame_cost`). Filmed on both sides under the old law
 (`LEGAIA_RC_WALK_COST=1`), counting the frames past `4` vsyncs:
 
 | Beat | Retail | Engine |
@@ -162,7 +162,9 @@ frames. Priced as the frame's work less the interrupts its unloaded price carrie
 figures, and `inn_stay` reads `1` vsync; but Zeto's line still closes `30` vsyncs early, and `11`
 with the priced work taken whole. Retail runs that line's first loaded frames five vsyncs and the
 rest six or seven, and its frames straddle the six-vsync rung by a few hblanks, so the line's length
-rides on a price error of about `5` per cent. Not landed.
+rides on a price error of about `5` per cent. The engine prices by this law
+(`FIELD_XA_CD_HBLANKS_PER_VSYNC` `184`, `field_xa_loaded_frame_cost`, `frame_interrupt_in_x100`)
+since that error was found (below).
 
 ## A loaded frame's span
 
@@ -180,7 +182,12 @@ its own work (above), the engine's first loaded frames start within two vsyncs o
 from the line's second half retail's frames run `1407..1484` hblanks (own work about `425..447`)
 where the engine prices `1253..1286` (about `380..390`), six vsyncs against five, and the line
 ends `30` vsyncs early. The engine's unloaded price for the frames Zeto stands in, past his rise,
-is that much short of retail's, which the law's old `+ 263` covered.
+is that much short of retail's, which the law's old `+ 263` covered. On a retail state at vsync `700`
+of the line (`captures/film-retail/_w80-s3/garmel_zeto_states`) the actor render pass runs `267.7`
+hblanks against the engine's `233`: its eight one-packet arcs cost their rings' columns, which the
+packet price left out, and the field cost terms price the frame's models and placed meshes by their
+outcomes ([the terms together](../engine.md#the-field-cost-terms-together)). With both, the line's cue
+and music land on retail's vsyncs (`garmel_zeto`'s heard offset `2`, its cue `0`).
 
 The rest of those rows were two defects in the record's timing and the frame's price. The
 record fades flat `29`'s CLUT cells twice in a row, `CC 1D 61 .. 08 00` at `+0x2EC` and again at `+0x2FD`: the
