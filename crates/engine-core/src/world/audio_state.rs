@@ -205,6 +205,11 @@ pub struct AudioState {
     /// ([`crate::world::FIELD_XA_SEEK_SETTLE_VSYNCS`]): stage `3`'s
     /// `FUN_8003F2B8(1)` reads the seek still running until then.
     pub(crate) field_xa_seek_settle: u16,
+    /// Hblanks left of the `CdlSeekL` a field one-shot issued with the head
+    /// not parked on its file ([`crate::world::FIELD_XA_ONESHOT_SEEK_HBLANKS`]):
+    /// the stop watch's polls start once it completes, so the frames before
+    /// run unloaded. `0` once the seek has completed or the head was parked.
+    pub(crate) field_xa_seek_left: u32,
     /// The static `SCUS_942.54` XA cue duration table (`DAT_800788B8`) the
     /// voice legs read (`legaia_game_tables::xa_cue_table`); installed at boot,
     /// `None` on a disc-free build (a voice cue then requests no span and
@@ -539,6 +544,7 @@ impl AudioState {
             field_xa_seek_stage: 0,
             field_xa_seek_parked: false,
             field_xa_seek_settle: 0,
+            field_xa_seek_left: 0,
             xa_cue_durations: None,
             arts_voice_tables: None,
             arts_voice_last_channel: 0,

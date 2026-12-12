@@ -1218,10 +1218,26 @@ impl World {
     ///
     /// REF: FUN_8003D53C, FUN_8003D764
     pub(in crate::world) fn field_xa_polled_cost(&self, cost: i32) -> i32 {
-        use legaia_engine_battle_loop::frame_clock::CdTiming;
         if !self.toggles.field_frame_span_law || !self.field_xa_reading() {
             return cost;
         }
+        // The one-shot's own seek runs first, and its polls start once it
+        // completes: the work before that runs unloaded.
+        let seek = self.audio.field_xa_seek_left;
+        if seek > 0 {
+            let seek = i32::try_from(seek).unwrap_or(i32::MAX);
+            if cost <= seek {
+                return cost;
+            }
+            return seek.saturating_add(self.field_xa_loaded_cost(cost - seek));
+        }
+        self.field_xa_loaded_cost(cost)
+    }
+
+    /// [`Self::field_xa_polled_cost`] on a frame the polls load from its
+    /// opening.
+    fn field_xa_loaded_cost(&self, cost: i32) -> i32 {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
         let work = cost.clamp(0, i32::from(u16::MAX)) as u16;
         let loaded = match self.toggles.field_cd_timing {
             CdTiming::PcsxRedux => field_xa_loaded_frame_cost(work),

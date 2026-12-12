@@ -1865,6 +1865,28 @@ step stays `2`, and every loaded frame of the line runs on another grid than ret
 camera rows off retail read `204` with the stretch against `531` without it over Zeto's defeat (`700` vsyncs), `38` against `281`
 over the shorter defeat film and `48` against `112` over the approach.
 
+<a id="a-one-shot-off-a-parked-head-seeks-first"></a>
+That holds for a head a seek-ahead parked on the clip's file (`garmel`'s lines run `36` with
+selector `0` first). Any other one-shot seeks before it reads: the starter hands the sequencer
+`FUN_8003D764` a `CdlSetloc`, whose completion issues `CdlSeekL` (`li a0,0x15` at `0x8003D7DC`),
+and only the seek's completion sends the commands up to `CdlReadS` and the polls. `retock`'s inn
+stay is one. Its breakpoint trace (`autorun_field_cd_trace.lua` from `retock_inn_stay_prompt`,
+`captures/film-retail/_w79-s2/inn_stay_cd`) issues the `CdlSeekL` `22` hblanks into the one-shot's
+frame and the next command `1811532` cycles later, PCSX-Redux's four sector times
+(`FIELD_XA_SEEK_SETTLE_VSYNCS`); the one-shot's frame and the one after it cost
+`285` and `276` hblanks and run two vsyncs each, and the polls load every frame from the third
+(`836..890` hblanks, four vsyncs). The port seeks first the same way (`World::push_field_xa_cue`,
+`FIELD_XA_ONESHOT_SEEK_HBLANKS`, `AudioState::field_xa_seek_left`): a frame prices its work before
+the seek's completion unloaded and the rest loaded, and the drive word holds through the seek.
+It had stretched the inn's one-shot frame to five vsyncs and ended the drive word's hold before
+the read's end, so on the `inn_stay` film the score came back five and six vsyncs early; with the
+seek in, the attach and the first chord read one and two vsyncs early and the widest music offset
+falls from `7` vsyncs to `3`. What is left is the loaded frames' price: the law reads `1019`
+hblanks for the inn's `276`-hblank work where the trace's frames cost `851` (`888..890` while
+the score's fade runs), so with the fade's vblank charge on top the port's first three loaded
+frames run five vsyncs where retail's run four, and the music stop lands three vsyncs late.
+Grade `disassembly` + `capture`.
+
 The rest of those rows were two defects in the record's timing and the frame's price. The
 record fades flat `29`'s CLUT cells twice in a row, `CC 1D 61 .. 08 00` at `+0x2EC` and again at `+0x2FD`: the
 extended form with a frame count raises `0x400` on its target and hands that context to the

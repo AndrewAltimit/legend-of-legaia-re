@@ -41,6 +41,22 @@ use super::*;
 // REF: FUN_8003F2B8, FUN_8003EAE4
 pub const FIELD_XA_SEEK_SETTLE_VSYNCS: u16 = 4;
 
+/// Hblanks a field one-shot's own `CdlSeekL` runs when no seek-ahead parked
+/// the head on its file: the clip starter `FUN_8003D53C` hands the
+/// sequencer `FUN_8003D764` a `CdlSetloc`, whose completion issues
+/// `CdlSeekL` (`li a0,0x15` at `0x8003D7DC`), and only that seek's
+/// completion sends the commands up to `CdlReadS` and the stop watch's polls.
+/// Under PCSX-Redux's CD timing the seek is the same four sector times as a
+/// seek-ahead's ([`FIELD_XA_SEEK_SETTLE_VSYNCS`], `1806336` cycles): a
+/// breakpoint trace of `retock`'s inn stay (`autorun_field_cd_trace.lua`,
+/// `captures/film-retail/_w79-s2/inn_stay_cd`) issues the `CdlSeekL` inside
+/// the one-shot's frame and the next command `1811532` cycles later, so the
+/// one-shot's frame and the one after it run two vsyncs each and the polls
+/// load the frames from the third. A parked head (`36` with selector `0`
+/// first, `garmel`'s lines) reads at once.
+// REF: FUN_8003D53C, FUN_8003D764
+pub const FIELD_XA_ONESHOT_SEEK_HBLANKS: u32 = 842;
+
 /// Every CD-XA one-shot the field scripts in `man` can start: each op `0x36`
 /// whose first operand has bit 15 clear and a non-zero selector - the arm
 /// that calls `FUN_8003D53C(arg >> 3, arg & 7, sel)` (`0x801E0420`) - over
@@ -199,6 +215,17 @@ impl World {
         if dur == 0 {
             return;
         }
+        // A head the seek-ahead parked reads at once; any other seeks first
+        // (`FIELD_XA_ONESHOT_SEEK_HBLANKS`), and the drive word holds through
+        // the seek as through the read.
+        let seek = if self.audio.field_xa_seek_parked || !self.toggles.field_frame_span_law {
+            0
+        } else {
+            FIELD_XA_ONESHOT_SEEK_HBLANKS
+        };
+        // The world tick that runs this op counts its own vsync down before
+        // the next frame is priced, so the seek's hblanks start one vsync on.
+        self.audio.field_xa_seek_left = if seek > 0 { seek + 263 } else { 0 };
         // The starter zeroes the seek-ahead's state word (`0x8003D5C0`) and
         // the drive word before it raises it to `2` (`0x8003D5D8`).
         self.audio.field_xa_seek_stage = 0;
@@ -219,7 +246,8 @@ impl World {
         } else {
             0
         };
-        self.audio.field_xa_busy_frames = dur.saturating_add(tail);
+        let seek_vsyncs = seek.div_ceil(263) as u16;
+        self.audio.field_xa_busy_frames = dur.saturating_add(tail).saturating_add(seek_vsyncs);
         self.audio
             .field_xa_cues
             .push(legaia_engine_system::sound_state::XaVoiceClip {
@@ -271,6 +299,7 @@ impl World {
     pub fn seat_field_xa_drive(&mut self, vsyncs_left: u16, seek_parked: bool) {
         self.audio.field_xa_busy_frames = vsyncs_left;
         self.audio.field_xa_seek_parked = seek_parked;
+        self.audio.field_xa_seek_left = 0;
     }
 
     /// The seek-ahead starter's stage (`0x8007B9C8`, `0..=4`), as a film
@@ -289,6 +318,7 @@ impl World {
         // The mode init clears the drive word too (`0x8001DD9C`).
         self.audio.field_xa_seek_parked = false;
         self.audio.field_xa_seek_settle = 0;
+        self.audio.field_xa_seek_left = 0;
     }
 
     /// Take this tick's field CD-XA clip requests, oldest first. Both hosts
@@ -329,6 +359,7 @@ impl World {
     pub(in crate::world) fn tick_field_xa_busy(&mut self) {
         self.audio.field_xa_busy_frames = self.audio.field_xa_busy_frames.saturating_sub(1);
         self.audio.field_xa_seek_settle = self.audio.field_xa_seek_settle.saturating_sub(1);
+        self.audio.field_xa_seek_left = self.audio.field_xa_seek_left.saturating_sub(263);
     }
 }
 
@@ -463,10 +494,12 @@ mod tests {
                 duration_sectors: 3
             }]
         );
-        // The span, then the read tail the frame-span law holds the drive
-        // word for (`xa_read_tail_vsyncs`, `13` past a short span).
+        // The one-shot's own seek (no seek-ahead parked the head), the span,
+        // then the read tail the frame-span law holds the drive word for
+        // (`xa_read_tail_vsyncs`, `13` past a short span).
+        let seek = FIELD_XA_ONESHOT_SEEK_HBLANKS.div_ceil(263) as u16;
         let tail = legaia_engine_battle_loop::frame_clock::xa_read_tail_vsyncs(3);
-        for _ in 0..3 + tail - 1 {
+        for _ in 0..seek + 3 + tail - 1 {
             w.tick();
         }
         assert!(w.field_xa_busy(), "held through the read tail");
@@ -487,7 +520,7 @@ mod tests {
         let mut w = World::default();
         w.toggles.field_cd_timing = crate::world::PLAY_FIELD_CD_TIMING;
         w.push_field_xa_cue(0x10, 7, 3);
-        for _ in 0..3 {
+        for _ in 0..seek + 3 {
             w.tick();
         }
         assert!(!w.field_xa_busy(), "no tail under a console's timing");
@@ -509,6 +542,8 @@ mod tests {
         use legaia_engine_battle_loop::frame_clock::CdTiming;
         let mut w = World::default();
         assert_eq!(w.field_xa_polled_cost(400), 400, "no clip reading");
+        // A head the seek-ahead parked on the file: the polls run at once.
+        w.audio.field_xa_seek_parked = true;
         w.push_field_xa_cue(0x07, 1, 0x216);
         // The field's own law (`field_xa_loaded_frame_cost`): `167` hblanks
         // of every vsync go to the CD, so the work stretches by `263 / 96`
@@ -534,6 +569,26 @@ mod tests {
         assert_eq!(w.field_xa_polled_cost(400), 427);
         w.toggles.field_frame_span_law = false;
         assert_eq!(w.field_xa_polled_cost(400), 400);
+    }
+
+    /// A one-shot off an unparked head seeks first: the frames its seek
+    /// spans run unloaded, the frame it completes in loads past it, and the
+    /// frames after load whole (`retock`'s inn stay, PCSX-Redux).
+    #[test]
+    fn an_unparked_one_shot_loads_its_frames_once_its_seek_completes() {
+        let mut w = World::default();
+        w.push_field_xa_cue(0x10, 7, 0x78);
+        // The op's own tick counts its vsync down; the next frame opens two
+        // vsyncs into the seek.
+        w.tick();
+        w.tick();
+        assert_eq!(w.field_xa_polled_cost(276), 276, "inside the seek");
+        w.tick();
+        w.tick();
+        let partial = w.field_xa_polled_cost(276);
+        assert!(partial > 276 && partial < 1019, "{partial}");
+        w.tick();
+        assert_eq!(w.field_xa_polled_cost(276), 1019, "loaded whole");
     }
 
     /// The seek raises the drive word to `1` on its seek stage, and a clip
