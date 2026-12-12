@@ -182,6 +182,10 @@ pub trait CameraWorld {
     fn take_player_shake_draws(&mut self) -> Option<[u32; 2]> {
         None
     }
+    /// The pair [`Self::take_player_shake_draws`] will lend, left in place.
+    fn peek_player_shake_draws(&self) -> Option<[u32; 2]> {
+        None
+    }
     /// Whether a ledge hop is in flight.
     fn ledge_hop_active(&self) -> bool;
     /// Whether the player's scripted arc is live.

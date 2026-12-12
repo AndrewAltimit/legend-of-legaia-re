@@ -262,6 +262,10 @@ impl CameraWorld for World {
         self.locomotion.player_shake_draws.take()
     }
 
+    fn peek_player_shake_draws(&self) -> Option<[u32; 2]> {
+        self.locomotion.player_shake_draws
+    }
+
     fn scripted_shot_holds_camera(&self) -> bool {
         World::scripted_shot_holds_camera(self)
     }

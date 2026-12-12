@@ -3,6 +3,48 @@
 use super::*;
 
 impl Camera {
+    /// Eye X / Y as a record reads them this frame: the player tick has
+    /// already taken its shake step (`FUN_801D9D30`, ahead of every record
+    /// slice), which the port's camera takes after routing the frame's
+    /// script events. A glide arms from the live globals (`FUN_801DD310`
+    /// copies them into its pair block), so it starts from the eye with
+    /// the last pair taken out and this frame's put in: `jouind` `P2[4]`'s
+    /// glide at vsync `1110` runs `(-9, -2)` off retail's first pose armed
+    /// from the eye before the step. An axis a snap wrote earlier in the
+    /// frame holds the snap's value (`deroa` `P2[9]` at vsync `1416` snaps,
+    /// then glides the focus), and nothing changes where the pair the tick
+    /// will draw is not known yet.
+    ///
+    /// REF: FUN_801D1344, FUN_801DD310
+    fn eye_after_player_shake<W: CameraWorld + ?Sized>(&self, world: &W) -> [i32; 2] {
+        let mut eye = [self.globals.0[3], self.globals.0[4]];
+        // No player, no tick: [`Self::held_shake`] stands down the same way.
+        if world.player_world_pos().is_none() {
+            return eye;
+        }
+        let amplitude = u32::from(world.camera_shake_amplitude_at_player_tick());
+        let draws = match world.peek_player_shake_draws() {
+            Some(draws) => draws,
+            None if amplitude == 0 => [0, 0],
+            None => return eye,
+        };
+        let snapped = eye;
+        let mut offset = self.zone.shake_offset;
+        legaia_engine_camera::battle_camera::apply_shake_drawn(
+            &mut eye,
+            &mut offset,
+            amplitude,
+            draws,
+        );
+        // An axis a snap earlier in the frame wrote holds the snap's value.
+        for axis in 0..2 {
+            if self.zone.script_eye_written[axis] {
+                eye[axis] = snapped[axis];
+            }
+        }
+        eye
+    }
+
     /// REF: FUN_801DE084
     pub fn route_camera_events<W: CameraWorld + ?Sized>(&mut self, world: &mut W) -> usize {
         // The camera-zone arms of op `0x4C` (nibble-3 sub-8/9/D/E and
@@ -126,7 +168,9 @@ impl Camera {
                         // node and steps this frame.
                         self.mover_first_step_waits = after_walk && self.mover.is_none();
                         let mut mv = self.mover.take().unwrap_or_default();
-                        mv.arm(self.globals.0, target.0, apply_trigger, mode);
+                        let mut live = self.globals.0;
+                        [live[3], live[4]] = self.eye_after_player_shake(world);
+                        mv.arm(live, target.0, apply_trigger, mode);
                         self.mover = Some(mv);
                     }
                     if std::env::var_os("LEGAIA_DIAG_CAMERA").is_some() {
