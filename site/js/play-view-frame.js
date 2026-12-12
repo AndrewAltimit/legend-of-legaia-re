@@ -542,9 +542,25 @@
       const exactProps = this.psxRender && !window.__psxFloatActors
         && typeof rt.field_prop_exact_positions === 'function';
       if ((advance || exactProps) && this.animProps.length) {
-        const pf = rt.field_placement_frames();
-        for (const p of this.animProps) {
-          const f = (p.i < pf.length) ? pf[p.i] : -1;
+        /* The animated props' keys alone (`field_placement_frames_at`, in
+         * animProps order), not every placement's; a cached WASM without it
+         * takes the whole list. */
+        let at = null, pf = null;
+        if (typeof rt.field_placement_frames_at === 'function') {
+          let ix = this._animPropIdx;
+          if (!ix || ix.props !== this.animProps || ix.n !== this.animProps.length) {
+            ix = this._animPropIdx = {
+              props: this.animProps, n: this.animProps.length,
+              idx: Uint32Array.from(this.animProps, (p) => p.i),
+            };
+          }
+          at = rt.field_placement_frames_at(ix.idx);
+        } else {
+          pf = rt.field_placement_frames();
+        }
+        for (let k = 0; k < this.animProps.length; k++) {
+          const p = this.animProps[k];
+          const f = at ? (k < at.length ? at[k] : -1) : (p.i < pf.length) ? pf[p.i] : -1;
           if (exactProps && f >= 0) {
             const stamp = rt.field_prop_exact_stamp(p.i, p.slot, p.anim, f);
             const key = stamp ? 'x' + stamp : null;
@@ -1086,7 +1102,14 @@
       if (typeof rt.field_placement_link_ranks !== 'function'
           || typeof rt.play_render_link_entries !== 'function'
           || !rt.play_render_link_entries()) return;
-      const ranks = rt.field_placement_link_ranks();
+      /* The ranks are the field build's (its placements and where the
+       * decorations start), so they are read once per scene build: the
+       * build hands the frame a new staticDraws list. */
+      let rc = this._linkRanks;
+      if (!rc || rc.draws !== this.staticDraws) {
+        rc = this._linkRanks = { draws: this.staticDraws, ranks: rt.field_placement_link_ranks() };
+      }
+      const ranks = rc.ranks;
       const EFFECT_RANK = 1 << 16;
       for (const d of draws) {
         if (d.placeIdx !== undefined) d.linkClass = ranks[d.placeIdx] | 0;

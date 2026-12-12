@@ -538,19 +538,40 @@ impl LegaiaRuntime {
         };
         f.placements
             .iter()
-            .map(|d| {
-                if d.anim_id == 0 {
-                    return -1;
-                }
-                h.world
-                    .props
-                    .bank
-                    .pose_key(d.anchor)
-                    .map(PropPoseKey::to_i32)
-                    .unwrap_or(-1)
+            .map(|d| placement_pose_key(h, d))
+            .collect()
+    }
+
+    /// [`Self::field_placement_frames`] for the placements `indices` names
+    /// alone, in that order (`-1` for an index past the list): the page asks
+    /// only for its animated props, the few the key moves on, rather than
+    /// taking every placement's word back each frame.
+    pub fn field_placement_frames_at(&self, indices: &[u32]) -> Vec<i32> {
+        let (Some(f), Some(h)) = (self.field.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        indices
+            .iter()
+            .map(|&i| {
+                f.placements
+                    .get(i as usize)
+                    .map_or(-1, |d| placement_pose_key(h, d))
             })
             .collect()
     }
+}
+
+/// One placement's live pose key ([`LegaiaRuntime::field_placement_frames`]).
+fn placement_pose_key(h: &legaia_engine_scene_host::scene_host::SceneHost, d: &EnvDraw) -> i32 {
+    if d.anim_id == 0 {
+        return -1;
+    }
+    h.world
+        .props
+        .bank
+        .pose_key(d.anchor)
+        .map(PropPoseKey::to_i32)
+        .unwrap_or(-1)
 }
 
 /// A retail-frame (Y-down) column-major model in the page's Y-up world:
