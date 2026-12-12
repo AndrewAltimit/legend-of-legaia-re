@@ -784,7 +784,7 @@ These sections live on sibling pages; the anchors remain so existing links resol
 - <a id="the-commit-confirm-screen-0x6e"></a>[The commit-confirm screen (`0x6E`)](battle-command-flow.md#the-commit-confirm-screen-0x6e)
 - <a id="the-commit-log"></a>[The commit log](battle-command-flow.md#the-commit-log)
 - <a id="the-commits-clip-tag-ladder"></a>[The commit's clip-tag ladder](battle-actor-rendering.md#the-commits-clip-tag-ladder)
-- <a id="the-curtain-is-a-render-to-texture-and-only-its-row-pass-is-on-screen"></a>[The curtain is a render-to-texture, and only its row pass is on screen](battle-stage-camera.md#the-curtain-is-a-render-to-texture-and-only-its-row-pass-is-on-screen)
+- <a id="the-curtain-is-a-render-to-texture-and-only-its-row-pass-is-on-screen"></a>[The curtain is a render-to-texture, and only its row pass is on screen](battle-stage-camera/intro.md#the-curtain-is-a-render-to-texture-and-only-its-row-pass-is-on-screen)
 - <a id="the-distance-fade"></a>[The distance fade](battle-actor-rendering.md#the-distance-fade)
 - <a id="the-drawn-surface"></a>[The drawn surface](battle-hud.md#the-drawn-surface)
 - <a id="the-full-width-message-banner"></a>[The full-width message banner](battle-hud.md#the-full-width-message-banner)

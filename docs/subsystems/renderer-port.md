@@ -2712,7 +2712,7 @@ Inside the columns page the frame lands four rows down
 (`FIELD_CAPTURE_LAND`, retail's drawn-row-to-`v` offset) and the rows around
 it are cleared to transparent (`FIELD_CAPTURE_CLEARS`), as the transition
 init does
-([where the capture lands](battle-stage-camera.md#where-the-capture-lands-in-the-page)).
+([where the capture lands](battle-stage-camera/intro.md#where-the-capture-lands-in-the-page)).
 
 ## The field ripple
 
@@ -2753,7 +2753,7 @@ one renderer-bound wrapper, `update_field_capture`, which turns
 `refresh_captured_page` calls. The target it reads back is the caller's: the
 play window hands it the frame it presents, screen layers and enhancement
 passes included, less the transition's own primitives
-([what the capture holds](battle-stage-camera.md#what-the-capture-holds)).
+([what the capture holds](battle-stage-camera/intro.md#what-the-capture-holds)).
 
 All five styles tick and all five emit: `emit_particle_field` (both particle
 arms) plus `emit_spinup_ring`, `emit_tile`, `emit_swirl_band`, and
