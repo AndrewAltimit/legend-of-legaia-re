@@ -114,6 +114,20 @@ def find_dual_labels(by_addr: dict[str, list[Dump]]) -> list[Finding]:
     docs = REPO / "docs"
     if not docs.is_dir():
         return []
+
+    def _name_tokens(p: str) -> set[str]:
+        """The page's name tokens. A page inside a hub's topic directory
+        (`battle-stage-camera/background.md` beside `battle-stage-camera.md`)
+        is part of that hub's page, so the hub's name counts as its own. The
+        function directory's per-area pages are each their own claim, so
+        `functions.md` lends them nothing."""
+        names = [Path(p).stem]
+        hub = (REPO / p).parent.with_suffix(".md")
+        if hub.is_file() and "reference/functions/" not in p:
+            names.append(hub.stem)
+        return {t for n in names for t in re.split(r"[^a-z0-9]+", n.lower())
+                if len(t) >= 3}
+
     head_re = re.compile(r"^#{2,4}\s+(.*)$")
     row_re = re.compile(r"^\|\s*`?(?:FUN_)?([0-9a-fA-F]{8})`?\s*\|")
     # {addr: {page: [(site label, pages this site links to)]}}
@@ -151,8 +165,7 @@ def find_dual_labels(by_addr: dict[str, list[Dump]]) -> list[Finding]:
         pages = sorted(per_page)
         if len(pages) < 2:
             continue
-        toks = {p: {t for t in re.split(r"[^a-z0-9]+", Path(p).stem.lower())
-                    if len(t) >= 3} for p in pages}
+        toks = {p: _name_tokens(p) for p in pages}
 
         def points_at(src: str, dst: str) -> bool:
             """Every one of `src`'s sites for this address links to `dst`."""
