@@ -112,7 +112,7 @@ impl World {
         if !scene.finished() {
             self.casting.active_summon = Some(scene);
         }
-        self.run_summon_part_stager_calls();
+        self.run_summon_part_stager_calls(channel_delta);
         if let Some((ahead, behind, slots)) = walker {
             if self.rng_state == ahead {
                 self.rng_state = behind;
@@ -134,7 +134,7 @@ impl World {
     /// (`SummonScene::seat_walk`). Queued until the module's next tick
     /// instead, PROT 0964's first rays were born a battle frame after its
     /// emitter's opening call, and every later fan with them.
-    fn run_summon_part_stager_calls(&mut self) {
+    fn run_summon_part_stager_calls(&mut self, channel_delta: u16) {
         let Some(entry) = self.casting.module_running_entry else {
             return;
         };
@@ -143,7 +143,7 @@ impl World {
             // (`FUN_801F7AF4`, `0x801F7B2C..0x801F7BA8`), phase step and all.
             self.run_viguro_rendezvous_now();
             if self.seat_viguro_stager_spawns_now() {
-                self.seat_walk_active_summon();
+                self.seat_walk_active_summon(channel_delta);
             }
             return;
         }
@@ -197,7 +197,7 @@ impl World {
                 }
             }
             if seated {
-                self.seat_walk_active_summon();
+                self.seat_walk_active_summon(channel_delta);
             }
             if entry == 927 {
                 let arms: Vec<u8> = now.iter().map(|(a, _)| *a).collect();
@@ -234,7 +234,7 @@ impl World {
         const NESTED_CALLS: usize = 8;
         for _ in 0..NESTED_CALLS {
             self.run_part_stager_calls(entry, walked);
-            self.seat_walk_active_summon();
+            self.seat_walk_active_summon(channel_delta);
             if self.casting.module_stager_calls.is_empty() {
                 break;
             }
@@ -244,10 +244,22 @@ impl World {
     /// Give the parts a stager call just seated the seater's own move-VM run
     /// and, where the walk reaches them, this frame's part tick
     /// (`SummonScene::seat_walk`).
-    fn seat_walk_active_summon(&mut self) {
+    ///
+    /// The tick is this pass's part tick, so it runs on the pass's channel
+    /// scale `channel_delta`, the one [`Self::tick_summon`] gave the walk: the
+    /// scene's own word may have been put back to one vsync's since
+    /// (`World::seat_run_battle_fx` seats on the unscaled delta). Death
+    /// Game's stager arm 0 (PROT 0957, `0x801F9A30..0x801F9A84`) turns each
+    /// face card to its back record `0x801F9E54`, whose spin `+0x82 = 512`
+    /// takes the walk's step on the seating pass: a `--retail-parts`
+    /// recording of `taiku_puera_death_game` holds the back at `-1024 + 192`
+    /// on that pass at step 3; ticked on one vsync's delta it stood at
+    /// `-960` and turned `128` behind for the rest of the flip.
+    fn seat_walk_active_summon(&mut self, channel_delta: u16) {
         let Some(mut scene) = self.casting.active_summon.take() else {
             return;
         };
+        scene.channel_delta = channel_delta;
         {
             let mut host = MoveVmHostImpl {
                 world: self,
