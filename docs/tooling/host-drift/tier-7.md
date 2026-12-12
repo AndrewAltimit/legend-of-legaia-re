@@ -162,17 +162,12 @@ A rule is what you write when two surfaces each assemble the list. When there
 is only **one** assembler, the question this tier asks cannot be posed - and
 that is the cheaper fix wherever the surfaces are genuinely the same screen.
 
-The pause menu went that way. Its draw-list assembly used to live twice: in
-`engine-shell`'s `window/menu_draws.rs` + `window/title_save_draws.rs` and in
-`web-play`'s `play_menu.rs`. Two of the divergences that had already grown
-there are exactly this tier's shape - one host resolved a title tab through
-the descriptor painter and the other through a pinned-pen label builder, and
-the Items screen's Use-route confirm framed before the screen's window set on
-one host and after it on the other. Neither is expressible as a `requires`
-rule, because both are *ordering and choice* inside one assembly rather than a
-kernel a file does or does not name.
+The pause menu went that way: two assemblies can diverge in *ordering and
+choice* inside one assembly (which painter resolves a title tab, whether a
+confirm frames before or after the screen's window set), which no `requires`
+rule can express, since neither is a kernel a file does or does not name.
 
-The assembly now lives once, in `engine-ui::pause_menu`, with each host
+The assembly lives once, in `engine-ui::pause_menu`, with each host
 resolving its own rects and projecting its own model into the shared view
 structs. Two `CONSTANT_PAIRS` rows retired with it (see
 [tier 2](tiers-1-6.md#a-deleted-pair-is-not-always-lost-coverage)), and the composition

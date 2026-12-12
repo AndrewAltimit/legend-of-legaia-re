@@ -12,15 +12,13 @@ variant's `Debug` name is the `KeyboardEvent.code` string); the page's
 keydown asks `play_host_hotkey(event.code)`. Both refuse the field-only keys
 (`F3`, `T`, `R`) under a front-end screen through one rule,
 `HostHotkey::refused` over a `FrontEndScreens` each host fills field by field
-(logos, title, save select, pause menu, game over) - the page used to test
-the shared predicate against its title and logos alone, so `T` / `R` edited
-and persisted options behind its pause menu. Both make an options key's edit
+(logos, title, save select, pause menu, game over), so `T` / `R` never edit
+options behind a pause menu. Both make an options key's edit
 through `apply_options_hotkey` before persisting, so `I`, `F8`, `F9`, `T`,
 `R` and `F2` are one code path. A persisted write goes through
 `OptionsPins::persistable` on both hosts: the knobs a session pins (`--retail`
 or the page's retail box, `--no-volumetric-fog`) persist as they were before
-the pin, every other row with the session's edits. The window used to save its
-fog override; the page dropped every edit made under its retail box. What a
+the pin, every other row with the session's edits. What a
 host adds is only what it holds alone: the window's renderer toggles, its
 diagnostic text rows and debug vantage; the page's checkboxes (mirrored from
 the stored option, or clicked for the keys that stand for a page control) and
@@ -30,10 +28,9 @@ to the shared calls.
 
 A press also owes the player a word. The native window shows a notice line
 after every hotkey (`toggle_notice`: `Ground fog: off`) and the refusal
-(`refused_notice`: `Camera distance: only while walking around`); the page
-showed neither, so `F2`, `F7` and a refused `T` were dead keys there - the
-mute and the encounter switch change nothing else on screen. The page now
-asks `play_host_hotkey_notice(id, page_state)` after the action (the options
+(`refused_notice`: `Camera distance: only while walking around`), which is
+all `F2`, `F7` and a refused `T` show, since the mute and the encounter switch
+change nothing else on screen. The page asks `play_host_hotkey_notice(id, page_state)` after the action (the options
 state read engine-side, the HUD bar, debug vantage and encounter box passed
 from the page) and `play_host_hotkey_refusal(code)` when the press was
 refused, and draws the line over the canvas's bottom-left corner as the

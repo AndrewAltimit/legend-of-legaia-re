@@ -211,10 +211,8 @@ boundary may land one step apart, because the native law divides the colour
 byte by 128 and the page multiplies the normalised colour by 255 / 128, and
 those flips are counted and bounded. The page's ABR table
 (`_setSemiBlend`) is pinned as text beside the arithmetic the test gives it.
-The first run of it found one real difference: the native blend pass applied
-mode 3's quarter before the target saturated the foreground, so an over-unity
-graded colour added more than `0.25`; it now saturates first, as the page's
-constant-alpha factor does.
+Both hosts saturate the foreground before mode 3's quarter, as the page's
+constant-alpha factor does, so an over-unity graded colour adds at most `0.25`.
 
 `a_flat_rgba` means the prim's packet colour everywhere, with alpha as the job:
 

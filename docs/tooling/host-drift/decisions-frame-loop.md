@@ -134,19 +134,17 @@ a screen that freezes the field neither host reaches the audio frame;
 The clip players are the world's (`World::npc_clip_players`), not each host's: both draw from one set, and the headless frame tail steps it too, so a walk film's frame-cost model reads the pose a host draws. The step asks `World::field_npc_clips_advance` **per tick**.
 Retail reaches the per-actor anim tick (`FUN_800204F8`) once per field frame,
 so a display frame that drains several ticks across a mode edge advances the
-clips for exactly the ticks the field owned. The window used to ask once per
-redraw, in its draw pass, and advance by the frame's tick count - the whole
-batch under whichever mode the last tick left - so the redraw that entered a
-battle dropped its field ticks and the one that returned from it ran its
-battle ticks as clip frames. Its draw pass now only reads the playheads.
+clips for exactly the ticks the field owned. Asked once per redraw by the
+frame's tick count instead, the whole batch would run under whichever mode the
+last tick left (the redraw that enters a battle dropping its field ticks). A
+host's draw pass only reads the playheads.
 
 `pass_name_entry_frames` runs the camera's half once per **sim step** under
 the naming prompt. The name-entry actor holds the frame-step floor at `1`
 while it is up (`FUN_801F03F0`), so a retail frame there is one vsync and the
-field frame around the prompt steps the camera mover once per vsync. The page
-used to pass the frame's steps in one call and run the camera half once per
-display frame - never on a 30 Hz frame's second step, and once too many on a
-redraw that owed no step - which also moved its draws of the shake stream.
+field frame around the prompt steps the camera mover once per vsync, never once
+per display frame (which would skip a 30 Hz frame's second step and move the
+shake stream's draws).
 
 ### The field tick's order on each host
 
