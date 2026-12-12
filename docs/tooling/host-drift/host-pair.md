@@ -23,14 +23,17 @@ compares the two images row by row after every display frame outside a fight
 | `map03` into `bubu2` and back | a scene that ships its own cells where the field's resident texture pool lies, and an entry into a scene with a walker of its own |
 | `map01` through a fight | the field image each host puts back on the way out |
 
-The headless window installs its CLUT-walk animator with the image it steps
-against, as a windowed run does; without one it held an image no window
-holds and nothing compared the two hosts across a door.
+The headless window installs its CLUT-walk animator with the image it steps against, as a
+windowed run does. Two rules the image check holds the hosts to:
 
-| What it found | What it looked like |
-|---|---|
-| A layer written over on one host, under on the other | The window wrote the field-character atlas over its scene build after underlaying the texture pool that already carries it; the scene host only underlays. Frozen Buma (`bubu2`) ships its own party palettes on CLUT row 478 (45 cells) and `other4` its own texels on the atlas pages at `(832, 256)`, and the window replaced both. A PCSX-Redux field state of `bubu2` holds the scene's words there. Both hosts and a pack map's occupancy image now call `scene::underlay_field_texture_pool` |
-| A rebuild after the steps that read it | The page rebuilt its render state at the end of the entry tick, so the tail between ran the old scene's CLUT-walk animator against the new scene's image: its 16x1 copies came out of an image its source strips were never parked in and blanked the palettes the new scene keeps on those cells (the walk ground of `izumi` and `town0c` drew black until the scene was left). With the animator retired on the entry tick the entered scene's own animator still started a tick behind the window's, so every walker cell changed a tick late for the whole stay. The page now rebuilds right after the session tick, where the window does |
+- **The field-character atlas is an underlay, never an overlay.** Both hosts and a pack map's
+  occupancy image call `scene::underlay_field_texture_pool`: Frozen Buma (`bubu2`) ships its own
+  party palettes on CLUT row 478 (45 cells) and `other4` its own texels on the atlas pages at
+  `(832, 256)`, which a PCSX-Redux field state of `bubu2` holds as the scene's words.
+- **Render state is rebuilt right after the session tick**, on both hosts. Rebuilt at the end of
+  the entry tick instead, the old scene's CLUT-walk animator runs against the new scene's image in
+  the tail between (its 16x1 copies blank the palettes the new scene keeps on those cells), and the
+  entered scene's animator starts a tick behind.
 
 Two narrower pairs ride beside it.
 [`movie_play_clock_host_parity.rs`](../../../crates/engine-shell/tests/movie_play_clock_host_parity.rs)
@@ -148,9 +151,7 @@ A save carries no `rand()` state, so the page's world reaches the landing with h
 draws its first scene took and the window's with a cold boot's. Every card scene and every
 scene the page enters from town01's seeds one stream on both, ahead of the entry (whose draws
 set the props' start phases) and again after it (`LEGAIA_RNG_SEED` natively, `debug_seed_rng`
-on the page). Unseeded, `late_fight` parted on its first frame's `rng` line and drew a
-different fight (`44%` of every frame off), and `ed_korout`'s props started out of phase and
-its shots parted (`34%`); seeded, they read `0.70%` and `0.13%` with the trace agreeing.
+on the page). Unseeded, a card scene draws a different fight or starts its props out of phase.
 
 A scene can agree perfectly and test nothing: a pause press in the first second
 of a door entry reaches no accept, so a menu scene keyed there pairs two hosts
@@ -183,23 +184,14 @@ screen primitives read level on both:
 Both hosts draw the field and the overworld through the GTE's whole registers
 ([an object's registers are floored on the
 CPU](../../subsystems/renderer-port.md#an-objects-registers-are-floored-on-the-cpu)),
-the page through the same kernel call per draw. On the real GPU under `--mode retail`,
-with the page's registers against its `f32` matrix (`--page-init
-"window.__psxGteCamera=false"`): `prizes` `0.00%` mean against `0.80%`,
-`ed_korout` `0.00%` against `0.15%`, `grass629` `0.01%` against `0.13%`,
-`summit582` `0.02%` against `0.12%`, `door_beat` `0.00%` against `0.08%`, the town
-walk, menu and dialog scenes `0.00%` against `0.03%` to `0.04%`. `ed_korout`'s
-window frame and the wall beside it read a pixel apart until an NPC's rotation
-became retail's table pair on the window too: its float yaw sat between the
-table's entries, so the window kept that draw's `f32` matrix while the page took
-registers. `lamp_walk` reads `0.00%`: the landing tunnel's rings are field-FX
-parts, which the page now draws in their own frame under the camera instead of
-baked into its world-space effect stream. The dance hall and the Baka duel, which
-the page draws through `TmdRenderer.render` under the engine's view-projection,
-take the frame's register limits (`u_gte_sat`) and its whole registers there as
-the window does, the hall in raw world coordinates: `dance` `0.16%` mean (`0.74%`
-with neither, `0.58%` with the limits alone), `baka` `0.09%`, whose duel camera's
-registers equal the `f32` matrix's floors.
+the page through the same kernel call per draw (`--page-init "window.__psxGteCamera=false"`
+draws the page's `f32` matrix instead, for a comparison). An NPC's rotation is retail's table pair
+on both hosts, so no draw keeps a float yaw between the table's entries. The landing tunnel's rings
+in `lamp_walk` are field-FX parts, which the page draws in their own frame under the camera rather
+than baked into its world-space effect stream. The dance hall and the Baka duel, which the page
+draws through `TmdRenderer.render` under the engine's view-projection, take the frame's register
+limits (`u_gte_sat`) and its whole registers there as the window does, the hall in raw world
+coordinates.
 
 PSX mode's row rule (`ui_tint::set_fill_rows`: the font CLUT's inks, the class-0
 window fill a row at a time, the save screen's panel and darkening quad) is on for
@@ -207,47 +199,27 @@ the native window's whole PSX session; the page raises it around each compositio
 the window draws under it (`PsxRows`: the pause menu and its save screens, the
 Continue screen, the overlay with the shop family, the prize list and the battle
 chrome; the dialogue, the fishing HUD and the dome hub). Its differences sit under
-the pair's `32` threshold; at `--threshold 4`, `shop` reads `0.00%` against
-`0.20%` and `battle_menus` `0.10%` against `0.17%`.
+the pair's `32` threshold.
 
-The page's picture is copied at its GL canvas's own size. The slot machine's PSX
-frame is `640 x 240` on both hosts, while its scene's first frame is `320 x 240`; a
-copy at the first frame's size dropped every other column the native frame then
-averaged down, and `slots` read `7.80%` mean (`0.07%` with the copy at the canvas's
-size).
+The page's picture is copied at its GL canvas's own size: the slot machine's PSX frame is
+`640 x 240` on both hosts while its scene's first frame is `320 x 240`, and a copy at the first
+frame's size would drop every other column.
 
 The tie rows have one cause: the fill rule, read upside down. A corner snapped to the
 GPU's sample point puts an edge exactly through pixel centres. The window's target
 runs top-down and the page's framebuffer bottom-up, so the rasteriser's tie rule
-handed those pixels the other way. On a flat edge that is a row, which a nudge of
-a fraction of a row gave back, on a real GPU at least. On a slanted edge, and on
-the seam between a rotated quad's two triangles, no nudge serves both slants: the
-battle intro's shards would draw in hairlines (`cast_cannon`, every tick of the intro).
-The page therefore draws its screen primitives upside
-down into a copy of the frame and flips the copy back
-(`ScreenPrimPass.drawRuns`), so every edge has the window's rule and the nudge is
-only the fallback for a framebuffer that cannot be copied. `--page-init
-"window.__psxFlipPrims=false"` draws them unflipped for a comparison.
-
-The 3D pass on the native target read the same rule upside down, which a nudge of
-its own (`PSX_NATIVE_TIE_ROWS`) settled on flat edges only: a cast's rotated shards
-drew in hairlines (`cast`, ticks `890..915`, up to `1.22%` of a frame on SwiftShader,
-`1.06%` at tick `901` on the GPU), and every sloped 3D edge left a few tenths of a
-percent. The scene pass (`renderAssembled`) and the minigame venues' single-mesh draw
-(`render`) now draw upside down into a copy too (`TmdRenderer.sceneFlip`, the
-`FrameFlip` the screen primitives use), mirroring y last in the vertex stage and
-reading the window position, the facing and the dither row the right way up
-(`u_flip_y`, `fragCoord`, `frontFacing`); the nudge is the fallback for a frame
-drawn the right way up. `--page-init "window.__psxFlipScene=false"` draws the old
-way for a comparison:
-
-| Scene (retail mode, SwiftShader) | Mean, worst frame, right way up | Mean, worst frame, flipped |
-|---|---|---|
-| `cast` ticks `880..915`, every frame | `0.74%`, `1.22%` | `0.00%`, `0.01%` |
-| `cast` (GPU, `--gl egl`) | `0.19%`, `1.06%` | `0.01%`, `0.10%` |
-| `town_walk`, `lamp_walk`, `battle` | `0.20%`, `0.25%`, `0.26%` | `0.00%`, `0.00%`, `0.01%` |
-| `arts`, `dolk2_audience`, `pack_tower` | `0.29%`, `0.29%`, `0.37%` | `0.01%`, `0.01%`, `0.04%` |
-| `baka`, `dance`, `fishing` | `0.21%`, `0.33%`, `0.13%` | `0.09%`, `0.11%`, `0.01%` |
+handed those pixels the other way. A nudge of a fraction of a row settles a flat edge, on a real
+GPU at least (finer than SwiftShader's sub-pixel grid it is no nudge), but no nudge serves both
+slants of a slanted edge or the seam between a rotated quad's two triangles (the battle intro's
+shards draw in hairlines). The page therefore draws its screen primitives upside down into a copy of
+the frame and flips the copy back (`ScreenPrimPass.drawRuns`), so every edge has the window's rule
+and the nudge is only the fallback for a framebuffer that cannot be copied. The scene pass
+(`renderAssembled`) and the minigame venues' single-mesh draw (`render`) draw upside down into a
+copy too (`TmdRenderer.sceneFlip`, the `FrameFlip` the screen primitives use), mirroring y last in
+the vertex stage and reading the window position, the facing and the dither row the right way up
+(`u_flip_y`, `fragCoord`, `frontFacing`); the 3D nudge (`PSX_NATIVE_TIE_ROWS`) is the fallback for a
+frame drawn the right way up. `--page-init "window.__psxFlipPrims=false"` and
+`"window.__psxFlipScene=false"` draw them unflipped for a comparison.
 
 The run prints; it asserts nothing and is not a CI gate, since it needs a disc, a
 built bundle and a display.
@@ -257,8 +229,7 @@ built bundle and a display.
 On a real GPU (ANGLE over an NVIDIA driver) a multisampled canvas copied
 straight after its draws - `drawImage`, which is how the pair and a frame
 recorder take a frame - comes back all black on a share of frames: 112 of 330
-in a fight, on a regular beat of the fight's own frames, and one in eleven on
-a walk. It is the copy, not the picture:
+in a fight, on a regular beat of the fight's own frames. It is the copy, not the picture:
 
 | Check | Black frames |
 |---|---|
@@ -274,15 +245,9 @@ finishes and reads ahead of its copy, which brings `--gl egl` with
 multisampling back to the SwiftShader figures, short of one black copy in a
 few hundred frames that still gets through (`results`, one frame of 61 on each
 of two runs). Without multisampling there is none, so the pair asks for its
-context without it by default; `--msaa` keeps the page's own. On an enhanced run
-on the GPU the multisampled copies came back black or stale on five frames in
-about a thousand (`cave_walk` tick `301`, `ed_korout` `481`, `level_up` `601`,
-`901`, `1201`), each `0.00%` to `0.23%` with multisampling off.
+context without it by default; `--msaa` keeps the page's own.
 
 The player's `Print Screen` on the page copies the canvas the same way, straight
-after the frame's draws, so it reads one pixel ahead of the copy too. Over
-about 1,600 shots taken every frame of a fight's entry and first seconds at
-4:3, 16:9 and 21:9 (multisampled, `--gl egl`), no copy came back black where
-the drawing buffer was not, with or without the read: the black shots were the
-transition's own black frames. A browser automation's element screenshot is a
+after the frame's draws, so it reads one pixel ahead of the copy too; shots taken every frame of a
+fight's entry at 4:3, 16:9 and 21:9 show no black copy where the drawing buffer was not black. A browser automation's element screenshot is a
 third copy path, and the black frames a gate sees there are that path's.
