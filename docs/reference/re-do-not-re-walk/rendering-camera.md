@@ -216,7 +216,7 @@ in three passes where retail runs two). The engine keeps it: battle setup
 seats each body's idle at the phase it drew (`World::seat_battle_setup_idle`),
 so the SM's requests find the loop playing, and the film re-shot on that
 seat runs the opening as retail does ([below](#the-engines-big-wave-opening-is-not-a-pass-longer))
-([settled](../re-settled-threads/battle.md#the-action-sms-idle-request-keeps-a-playing-idle)).
+([settled](../re-settled-threads/battle/actions.md#the-action-sms-idle-request-keeps-a-playing-idle)).
 Grade `capture` (the film) and `disassembly` (`FUN_801D5854`'s stores, see
 `ghidra/scripts/funcs/overlay_battle_action_801d5854.txt`).
 

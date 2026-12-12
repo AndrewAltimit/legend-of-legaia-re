@@ -84,7 +84,7 @@ words - a frameless leaf, an early `jr ra`, or a `jr ra` word in a data tail bre
 | Battle `ctx[+0xD]` is two independent bits, and bit 1 drops `TR.y` by `0x100` | falsified (a compare ladder over `1` / `2` / `3`, and a literal `0x400`) | Plausible: the arms compose exactly as two bits would for the values the game writes, and `0x400` is `0x100` below the default the reading assumed. `FUN_801D5854` tests equality (`0x801D6510..0x801D6540`), so a value above `3` does nothing, and the arm stores `TR.y = 0x400` outright (`0x801D6564..0x801D6568`). |
 | `_DAT_801F69D0` is the counter-attack flag, and its reader hands out the round's turns | falsified (a turns-begun counter with one cosmetic reader) | Plausible: it sits beside the counter latch `_DAT_801F6970` and moves once per turn. `FUN_801E295C` zeroes it at `0x801E2ABC` and `0x801E2E08` and increments it in the turn-seed arm (`0x801E2C24..0x801E2C38`); its one read in the dumped corpus (`0x801E2B9C`) is a zero test that picks a camera yaw step. |
 | The Spirit **halving** flag is a battle-actor `+0x16E` bit | falsified (it is the character record's `+0xF8` bit `0x800`) | `+0x16E` is where every other per-battle affliction bit lives, so a "Spirit is halved" bit reads as belonging there. It does not: the halving is passive `0x2B` (*AP Used Down*), an accessory bit in the persistent per-character ability bitfield at record `+0xF8`, tested at `0x801EF364` in the queue builder and again by the status panel at `0x801D4520`. A per-battle bit could not survive the save, and this one does. |
-| `FUN_801DBF9C` (the `0x29` party trigger) applies the spell's outcome | falsified (it stages the anim stream and the summon sub-route) | No store in it reaches HP, MP or a target; it writes `+0x1E0..+0x1E2` (`9`, `0x12`, `0xFF`) for any id `>= 0x25` and copies an overlay anim-pair list below that. The outcome is the streamed module's - the summon stager's strike for a Seru id. [details](../re-settled-threads/battle.md#the-party-cast-trigger-is-a-params-stager) |
+| `FUN_801DBF9C` (the `0x29` party trigger) applies the spell's outcome | falsified (it stages the anim stream and the summon sub-route) | No store in it reaches HP, MP or a target; it writes `+0x1E0..+0x1E2` (`9`, `0x12`, `0xFF`) for any id `>= 0x25` and copies an overlay anim-pair list below that. The outcome is the streamed module's - the summon stager's strike for a Seru id. [details](../re-settled-threads/battle/casts.md#the-party-cast-trigger-is-a-params-stager) |
 | "The port never latches the art id, so `actor[+0x1DB]` reads `0x00` all fight" | falsified (it latches `0x01`, then `0x0D`, then `0x0C`) | Those are the rolled arm swings a basic Attack queues, and a retail mid-swing Attack state reads the same band. `0x1A..=0x2D` - the per-art camera's band - is reached by action-constant queue bytes, i.e. an arts chain, so the camera not arming on two arm swings is retail. [details](../../subsystems/battle-action.md#three-readings-the-port-already-satisfied) |
 | "The port's `0x51` Done-band residency is unbounded" | falsified (bounded at `ctx[+0x6D8] = 0x3C`, as retail) | The 60-70 frames a sample shows is **one** action's countdown plus the HP-bar settle freeze; a multi-action sample sums several of them. Counting frames in a band without splitting them by action reads a per-action budget as a park. [details](../../subsystems/battle-action.md#three-readings-the-port-already-satisfied) |
 | "The sparring tutorial reopens the command session, so the cursor cannot move" | falsified (the cursor walks `0..5`) | The session is reopened only on a rejected resolution. No 967 prompt parks the tick either: `ctx[+0x6B2]` is the glide stepper's return, not a box guard ([what a prompt holds](../../subsystems/battle-command-flow.md#what-a-prompt-holds)). [details](../../subsystems/battle-action.md#three-readings-the-port-already-satisfied) |
@@ -281,7 +281,7 @@ exemplar.
 
 Two "ordinary play" generators of the `0x51` HP-readout desync, both falsified. What is true instead
 is in
-[re-settled-threads.md](../re-settled-threads/battle.md#endless-camera-orbit---the-0x19-attack-approach-park).
+[re-settled-threads.md](../re-settled-threads/battle/camera-stage.md#endless-camera-orbit---the-0x19-attack-approach-park).
 
 **Clamp asymmetry as a standalone generator.**
 
@@ -368,7 +368,7 @@ only assignment anywhere is `0x65`, the level-up banner. `ctx[+0xD]` has three r
 
 **What is true.** `ctx[+0x26]` is a UI element id; `ctx[+0xD]` is the per-action camera angle
 variant. Both in
-[`re-settled-threads.md`](../re-settled-threads/battle.md#two-battle-context-bytes-read-wrong).
+[`re-settled-threads.md`](../re-settled-threads/battle/actions.md#two-battle-context-bytes-read-wrong).
 
 ### `0x801E3A20..0x801E3A64` is the Miracle continuation
 

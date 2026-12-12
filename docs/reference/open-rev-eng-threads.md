@@ -98,13 +98,13 @@ stays short: an older correction leaves it and keeps its row in the
   510-unit stride. `FUN_8004E2F0(7, victim)` also sums the creature's size, read
   off its cast record through `0x801C9348[4]` (`30` for Zenoir), so the window is
   `(30 + 14) * 3 / 5 * 16 = 416` either side, and arm 8 exits on every walk
-  ([settled battle](re-settled-threads/battle.md#threads)).
+  ([settled battle](re-settled-threads/battle.md)).
 - **The member who finished the fight strikes the victory pose, not the leader.**
   The action SM's victory arm writes the acting slot `ctx[+0x13]` last:
   `FUN_801E295C`'s `s5` is `ctx + 0x11` (`0x801E2994`), so its `sb v1,0x2(s5)`
   stores (`0x801E66EC`, `0x801E6740`, `0x801E6760`) are `ctx[+0x13]` stores. A
   search for `0x13(` offsets missed them and read the leader as the poser
-  ([settled](re-settled-threads/battle.md#battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose)).
+  ([settled](re-settled-threads/battle/actions.md#battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose)).
 - **Worn gear teaches a summon, and the port never ran it.** The stat aggregator's
   grant and revoke scans were documented and tagged, but no code wrote the spell
   list: a Talisman taught nothing and a final-form Ra-Seru no Meta, Terra or Ozma.
@@ -249,7 +249,7 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 On the step's edge (Neo Grude, King Frog, Mush Mush) the residue is a per-fight offset that no count reads: on the census's pricing it is the price ([a fight's offset](../subsystems/battle-stage-camera/frame-cost-leaves.md#a-fights-offset-is-the-price)), the fit's triangles priced over their leaves and its quads under ([what the fitted prices trade](../subsystems/battle-stage-camera/frame-cost-leaves.md#what-the-fitted-prices-trade)). Grade `capture`.
 
 On retail's trajectory, with retail's raw `701..0x2CF` entries scored (`film-step-model.py`, which had kept retail's entry for every frame at or over `0x2BC` and read `1.0` on Neo Grude's and the Mage's strikes), the strike and arts sets read retail's step on `.988` of their census-priced passes on the line, `.989` on the derived pricing and `.992` on the grounded table: `67`, `66` and `42` passes off. The Mage's plain miss is that rung: its `0x1F` and `0x20` frames cost retail `706..715`, and the line prices two of them `721` and `727`.
-The interrupts are not the offset: with the pad exchange charged the interpreter's run of a pass stands `1` to `6` hblanks under its recording, interrupts and all ([settled battle](re-settled-threads/battle.md#threads)), and on Gobu Gobu's state every routine is the recording's to `10` cycles, the ring's last `2` hblanks the counter's reading ([the pad exchange](../tooling/retail-frame-cost.md#the-pad-exchange)). Grade `capture`.
+The interrupts are not the offset: with the pad exchange charged the interpreter's run of a pass stands `1` to `6` hblanks under its recording, interrupts and all ([settled battle](re-settled-threads/battle.md)), and on Gobu Gobu's state every routine is the recording's to `10` cycles, the ring's last `2` hblanks the counter's reading ([the pad exchange](../tooling/retail-frame-cost.md#the-pad-exchange)). Grade `capture`.
 
 Filmed plain, the grounded table gains `.152` over the arts and `.233` over the enemy casts, does not move the Seru casts and loses `.024` over the strikes; seven films fall past `.01`, Frog's and Neo Grude's strikes among them. Pass by pass on the recordings' steps its decodes, walker and grid are the retail runner's to a fraction of a hblank, and the interrupts' level that moved between fights is the GPU DMA's, which the table counts ([the three strikes against the runner](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner)). Grade `capture`.
 
@@ -377,7 +377,7 @@ The recording's frames show what that order makes of the cut: the last charge pa
 Landing Theeder's module shots a pass late in the engine (a trial over every shot of `0x82`) dropped the film `.998` to `.988`, since every other frame of the film pairs on the cut as the engine lands it; the residual is the pairing of that one frame, not the module. Grade `disassembly` + `capture`.
 An arm low on the plain seat alone is the recording's pacing, not the director ([the image table](../tooling/cast-sequence-oracle.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
 
-The arms that closed are in the settled register ([battle](re-settled-threads/battle.md#threads)) and on the [cast module](../subsystems/cast-module/notes-summon-creatures.md) page.
+The arms that closed are in the settled register ([battle](re-settled-threads/battle.md)) and on the [cast module](../subsystems/cast-module/notes-summon-creatures.md) page.
 
 Freed's arm 4 (`0x8A` film, `.906` at its lowest, retail vsync `653`, engine tick `677`) was the scoring instrument, not the arm. Under the PCSX-Redux instrument (`LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux`) the engine drew one-pixel dark and bright lines along the crystals' quad seams that neither the recording nor the engine's console-rule frame shows (`(2, 2, 2)` in 5-bit where retail reads `(24, 31, 31)`).
 The crystals are a raised node's far-arm mesh, which retail links as two `GT3` packets fanned on `v0`-`v3`. Emitted as a fan on shared corners, the primitive plan read each pair as one `GT4` in packet order, the instrument took the quad as folded, and its widening margins pointed inward ([the fan's record](../subsystems/renderer-port.md#a-far-arm-fan-is-two-triangles)).

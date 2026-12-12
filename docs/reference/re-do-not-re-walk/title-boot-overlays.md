@@ -153,7 +153,7 @@ or the 1233 PROT entries - every access is a store.
 none of the three cells; it dispatches on `gp+0x928`, which only
 `FUN_8003D53C` writes and which `FUN_8003EAE4` merely reads as a no-op entry
 gate. See
-[`re-settled-threads.md`](../re-settled-threads/battle.md#fun_8003eae4-is-a-seek-plus-bookkeeping---and-the-driver-is-not-untraced).
+[`re-settled-threads.md`](../re-settled-threads/battle/timing.md#fun_8003eae4-is-a-seek-plus-bookkeeping---and-the-driver-is-not-untraced).
 
 ### `0x801CE9C0` is an entry point in no image, so mode 16 is a stripped dev path
 

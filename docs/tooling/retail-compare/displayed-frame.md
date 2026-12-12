@@ -46,7 +46,7 @@ still shows the frame before, the party HUD up and the target plaque over it.
   pass along the results table, each read off its one capture.
 
 With the label the Done band's list wipe removes
-([settled](../../reference/re-settled-threads/battle.md#threads)), the wipe reads
+([settled](../../reference/re-settled-threads/battle.md)), the wipe reads
 `1.000` and the Gala finisher `.623` to `.976` (`camera` `.955` to `.976`:
 the engine's opening tick has already stepped the results table once). The
 rest keep the gate's own frame:

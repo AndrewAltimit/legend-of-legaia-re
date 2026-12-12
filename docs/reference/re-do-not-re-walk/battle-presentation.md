@@ -128,7 +128,7 @@ same pixels, and no further capture can either.
 
 **What is true.** The kind is a table index: `0x800732A4 + kind * 0x0C` (`FUN_8002C69C` at
 `0x8002C7A0`). The other seat names survive the decode. Resolution:
-[`re-settled-threads.md`](../re-settled-threads/battle.md#the-chrome-kind-byte-is-an-index-into-the-widget-class-table).
+[`re-settled-threads.md`](../re-settled-threads/battle/hud.md#the-chrome-kind-byte-is-an-index-into-the-widget-class-table).
 
 ### `FUN_801DBC30` is not the battle name plate
 
@@ -254,7 +254,7 @@ over a dead target -> case 8, else case 6, re-armed every pass. `zora_glare_petr
 (`ctx[7] == 0x51`) reads case 6's pose on the caster and `evil_medallion_rage_battle`
 (`ctx[7] == 0x0A`, a round's first actor) reads the prompt's far framing. See
 [battle.md](../../subsystems/battle.md#battle-camera-exact) and
-[re-settled-threads.md](../re-settled-threads/battle.md#the-done-band-framing-and-the-two-orbit-writers).
+[re-settled-threads.md](../re-settled-threads/battle/camera-stage.md#the-done-band-framing-and-the-two-orbit-writers).
 
 ### The battle-intro banner is raised from a top-seated `0x0303` placement record
 
@@ -273,7 +273,7 @@ the table.
 **What is true.** The width is a call argument, not a table write, and there is no slide: the labels
 appear and vanish at one seat. See
 [`battle.md`](../../subsystems/battle.md#the-battle-intro-enemy-name-banner) and
-[`re-settled-threads.md`](../re-settled-threads/battle.md#the-battle-intro-enemy-name-banner).
+[`re-settled-threads.md`](../re-settled-threads/battle/hud.md#the-battle-intro-enemy-name-banner).
 
 ### `_DAT_8007BD84` is a mode word the melee kernel branches on
 
@@ -290,7 +290,7 @@ definitions loads it.
 
 **What is true.** It is an **effect-instance handle**; callers that read it as a flag are testing the
 handle for null. See
-[`re-settled-threads.md`](../re-settled-threads/battle.md#what-a-normal-party-attack-sounds-like).
+[`re-settled-threads.md`](../re-settled-threads/battle/camera-stage.md#what-a-normal-party-attack-sounds-like).
 
 ### A phase-gated effect draw is the candidate for the arena's object-1 dust decal
 

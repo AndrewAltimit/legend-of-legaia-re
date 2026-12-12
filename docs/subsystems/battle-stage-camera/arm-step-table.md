@@ -156,7 +156,7 @@ retail's (`--retail-steps`), with the burn puffs in other places: their jitter i
 `rand()` deal, and the stream reaches the arm on another word. With the invoke state and
 the arms ahead running retail's pass counts the film ends every arm on retail's seed
 word and reads `.982`, `.984` and `.975`
-([settled](../../reference/re-settled-threads/battle.md#threads)).
+([settled](../../reference/re-settled-threads/battle.md)).
 
 ## A cheap arm runs the ring's step until it empties
 

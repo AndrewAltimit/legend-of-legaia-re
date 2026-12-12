@@ -14,7 +14,7 @@ This page is the index. The threads themselves live in one page per area under
 | Area | Page | Covers |
 |---|---|---|
 | [World map / kingdom bundles](#world-map--kingdom-bundles) | [`world-map.md`](re-settled-threads/world-map.md) | Overworld ground, fog and decoration rendering; kingdom bundle slots |
-| [Battle / arts / level-up](#battle--arts--level-up) | [`battle.md`](re-settled-threads/battle.md) | Battle flow, HUD, camera, damage and status rules, arts, casts and summons, spoils |
+| [Battle / arts / level-up](#battle--arts--level-up) | [`actions`](re-settled-threads/battle/actions.md), [`damage-status`](re-settled-threads/battle/damage-status.md), [`arts`](re-settled-threads/battle/arts.md), [`records`](re-settled-threads/battle/records.md), [`hud`](re-settled-threads/battle/hud.md), [`camera-stage`](re-settled-threads/battle/camera-stage.md), [`timing`](re-settled-threads/battle/timing.md), [`casts`](re-settled-threads/battle/casts.md), [`casts-films`](re-settled-threads/battle/casts-films.md), [`casts-films-arts`](re-settled-threads/battle/casts-films-arts.md), [`scripts`](re-settled-threads/battle/scripts.md) | Battle flow, HUD, camera, damage and status rules, arts, casts and summons, spoils |
 | [Field / locomotion](#field--locomotion) | [`field.md`](re-settled-threads/field.md) | Movement, collision, doors, scene scripts and story flags, field camera, menus, shops, minigames |
 | [Text / fonts / dialog](#text--fonts--dialog) | [`text-dialog.md`](re-settled-threads/text-dialog.md) | Dialog boxes, pickers, fonts, the pause Items / Magic screens |
 | [Animation](#animation) | [`animation.md`](re-settled-threads/animation.md) | ANM records, clip playback, move-VM animation ops |
@@ -96,75 +96,75 @@ Threads: [`re-settled-threads/battle.md`](re-settled-threads/battle.md).
 
 | Detailed write-up |
 |---|
-| <a id="the-battle-hit-tint---what-a-landing-hit-writes-and-how-it-reaches-the-pixel"></a>[The battle hit tint - what a landing hit writes and how it reaches the pixel](re-settled-threads/battle.md#the-battle-hit-tint---what-a-landing-hit-writes-and-how-it-reaches-the-pixel) |
-| <a id="battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose"></a>[Battle end - the results sequencer's timeline, and who strikes the pose](re-settled-threads/battle.md#battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose) |
-| <a id="what-a-normal-party-attack-sounds-like"></a>[What a normal party attack sounds like](re-settled-threads/battle.md#what-a-normal-party-attack-sounds-like) |
-| <a id="fun_8003eae4-is-a-seek-plus-bookkeeping---and-the-driver-is-not-untraced"></a>[`FUN_8003EAE4` is a seek plus bookkeeping - and the driver is not untraced](re-settled-threads/battle.md#fun_8003eae4-is-a-seek-plus-bookkeeping---and-the-driver-is-not-untraced) |
-| <a id="formation-species-limit---what-the-battle-setup-does-with-3-distinct-monster-ids"></a>[Formation species limit - what the battle setup does with 3 distinct monster ids](re-settled-threads/battle.md#formation-species-limit---what-the-battle-setup-does-with-3-distinct-monster-ids) |
-| <a id="attack-band-damage-pacing---the-hit-event-model"></a>[Attack-band damage pacing - the hit-event model](re-settled-threads/battle.md#attack-band-damage-pacing---the-hit-event-model) |
-| <a id="the-battle-huds-per-phase-surfaces-are-the-sub-draw-script-table"></a>[The battle HUD's per-phase surfaces are the sub-draw script table](re-settled-threads/battle.md#the-battle-huds-per-phase-surfaces-are-the-sub-draw-script-table) |
-| <a id="the-rings-element-chip-reads---or-the-ra-seru-and-the-gate-is-the-equipment-byte"></a>[The ring's element chip reads `-` or the Ra-Seru, and the gate is the equipment byte](re-settled-threads/battle.md#the-rings-element-chip-reads---or-the-ra-seru-and-the-gate-is-the-equipment-byte) |
-| <a id="the-combo-counters-glide-is-placement-record-80s"></a>[The combo counter's glide is placement record 80's](re-settled-threads/battle.md#the-combo-counters-glide-is-placement-record-80s) |
-| <a id="the-chrome-kind-byte-is-an-index-into-the-widget-class-table"></a>[The chrome `kind` byte is an index into the widget-class table](re-settled-threads/battle.md#the-chrome-kind-byte-is-an-index-into-the-widget-class-table) |
-| <a id="the-element-badge-palette-selector"></a>[The element-badge palette selector](re-settled-threads/battle.md#the-element-badge-palette-selector) |
-| <a id="the-status-element-badge-sheet-0x180x20"></a>[The status-element badge sheet (`0x18..=0x20`)](re-settled-threads/battle.md#the-status-element-badge-sheet-0x180x20) |
-| <a id="battle-intro-tile-shatter---the-side-face-shade-page"></a>[Battle-intro tile shatter - the side-face shade page](re-settled-threads/battle.md#battle-intro-tile-shatter---the-side-face-shade-page) |
-| <a id="battle-intro-transition-length---dat_801d2458"></a>[Battle-intro transition length - `DAT_801D2458`](re-settled-threads/battle.md#battle-intro-transition-length---dat_801d2458) |
-| <a id="battle-ground-grid-depth-cue---the-far-colour"></a>[Battle ground grid depth cue - the far colour](re-settled-threads/battle.md#battle-ground-grid-depth-cue---the-far-colour) |
-| <a id="who-calls-the-battle-on-screen-test-fun_8005126c"></a>[Who calls the battle on-screen test `FUN_8005126C`?](re-settled-threads/battle.md#who-calls-the-battle-on-screen-test-fun_8005126c) |
-| <a id="action-sm-state-0xff-treated-as-battle-end-by-the-port"></a>[Action-SM state `0xFF` treated as battle end by the port](re-settled-threads/battle.md#action-sm-state-0xff-treated-as-battle-end-by-the-port) |
-| <a id="endless-camera-orbit---the-0x19-attack-approach-park"></a>[Endless camera orbit - the `0x19` attack-approach park](re-settled-threads/battle.md#endless-camera-orbit---the-0x19-attack-approach-park) |
-| <a id="the-in-fight-action-framing-and-the-yaw-counter-ladder"></a>[The in-fight action framing and the yaw-counter ladder](re-settled-threads/battle.md#the-in-fight-action-framing-and-the-yaw-counter-ladder) |
-| <a id="the-done-band-framing-and-the-two-orbit-writers"></a>[The Done band framing and the two orbit writers](re-settled-threads/battle.md#the-done-band-framing-and-the-two-orbit-writers) |
-| <a id="the-summon-then-melee-park-trigger---the-stale-field-is-0x1dc-bit-2"></a>[The summon-then-melee park trigger - the stale field is `+0x1DC` bit 2](re-settled-threads/battle.md#the-summon-then-melee-park-trigger---the-stale-field-is-0x1dc-bit-2) |
-| <a id="super--miracle-arts-trigger-chain"></a>[Super / Miracle Arts trigger chain](re-settled-threads/battle.md#super--miracle-arts-trigger-chain) |
-| <a id="super-art-connectors-and-physical-inputs---the-tokenizer-keeps-the-leading-arrows"></a>[Super Art connectors and physical inputs - the tokenizer keeps the leading arrows](re-settled-threads/battle.md#super-art-connectors-and-physical-inputs---the-tokenizer-keeps-the-leading-arrows) |
-| <a id="the-runtime-art-record-chase---the-4-and-the---0x10-grid-origin"></a>[The runtime art-record chase - the `+4` and the `- 0x10` grid origin](re-settled-threads/battle.md#the-runtime-art-record-chase---the-4-and-the---0x10-grid-origin) |
-| <a id="character-record-hpmpap-pair-order"></a>[Character-record HP/MP/AP pair order](re-settled-threads/battle.md#character-record-hpmpap-pair-order) |
-| <a id="effect-vm-pass-1-state-token-algebra-fun_801e0088"></a>[Effect-VM pass-1 "state token algebra" (`FUN_801E0088`)](re-settled-threads/battle.md#effect-vm-pass-1-state-token-algebra-fun_801e0088) |
-| <a id="battle-face-stamp-issuing-site"></a>[Battle face-stamp issuing site](re-settled-threads/battle.md#battle-face-stamp-issuing-site) |
-| <a id="spine-flag-0x482-drake-mist-wall-writer"></a>[Spine flag `0x482` (Drake mist-wall) writer](re-settled-threads/battle.md#spine-flag-0x482-drake-mist-wall-writer) |
-| <a id="flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer"></a>[Flag `0x63A` - the vell/vozz `P2[7]` gate with NO script writer](re-settled-threads/battle.md#flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer) |
-| <a id="spine-flag-0x142-caruban-beat--dolk-dolk2-switch-writer"></a>[Spine flag `0x142` (Caruban beat / dolk-dolk2 switch) writer](re-settled-threads/battle.md#spine-flag-0x142-caruban-beat--dolk-dolk2-switch-writer) |
-| <a id="drake-castle-deep-interiors-jouincjouind-depth-decode"></a>[Drake Castle deep interiors (`jouinc`/`jouind`) depth decode](re-settled-threads/battle.md#drake-castle-deep-interiors-jouincjouind-depth-decode) |
-| <a id="cave01-p216-spawner---the-slot-counted-interact-chain"></a>[cave01 P2[16] spawner - the slot-counted interact chain](re-settled-threads/battle.md#cave01-p216-spawner---the-slot-counted-interact-chain) |
-| <a id="npc-dynamic-facing---two-laws-and-an-execution-order"></a>[NPC dynamic facing - two laws and an execution order](re-settled-threads/battle.md#npc-dynamic-facing---two-laws-and-an-execution-order) |
-| <a id="0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis"></a>[0x4C 0x51 byte +3 reconcile - facing wins; no motion-bytecode synthesis](re-settled-threads/battle.md#0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis) |
-| <a id="kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker"></a>[kor-family op-0x49 flag window [0x138..0x13F] - Uru Mais warp-pad picker](re-settled-threads/battle.md#kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker) |
-| <a id="encounter-man-sub-section-layout"></a>[Encounter MAN sub-section layout](re-settled-threads/battle.md#encounter-man-sub-section-layout) |
-| <a id="seru-magic-summon-visual-eg-tail-fire"></a>[Seru-magic summon visual (e.g. Tail Fire)](re-settled-threads/battle.md#seru-magic-summon-visual-eg-tail-fire) |
-| <a id="the-party-cast-trigger-is-a-params-stager"></a>[The party cast trigger is a params stager](re-settled-threads/battle.md#the-party-cast-trigger-is-a-params-stager) |
-| <a id="player-summon-presentation"></a>[Player-summon presentation](re-settled-threads/battle.md#player-summon-presentation) |
-| <a id="the-fade-actors-hold-word"></a>[The fade actor's hold word](re-settled-threads/battle.md#the-fade-actors-hold-word) |
-| <a id="summondat--readefdat-side-band-streaming"></a>[`summon.dat` / `readef.DAT` side-band streaming](re-settled-threads/battle.md#summondat--readefdat-side-band-streaming) |
-| <a id="monster-steal-item-evil-god-icon"></a>[Monster steal item (Evil God Icon)](re-settled-threads/battle.md#monster-steal-item-evil-god-icon) |
-| <a id="per-spell-magic-power--multiplier"></a>[Per-spell magic power / multiplier](re-settled-threads/battle.md#per-spell-magic-power--multiplier) |
-| <a id="stat-growth-rate-source"></a>[Stat growth-rate source](re-settled-threads/battle.md#stat-growth-rate-source) |
-| <a id="monster-stat-record-archive-source"></a>[Monster stat-record archive source](re-settled-threads/battle.md#monster-stat-record-archive-source) |
-| <a id="monster-mesh--texture-pool"></a>[Monster mesh + texture pool](re-settled-threads/battle.md#monster-mesh--texture-pool) |
-| <a id="terra-slot-3--story-flag-overlap"></a>[Terra slot-3 / story-flag overlap](re-settled-threads/battle.md#terra-slot-3--story-flag-overlap) |
-| <a id="battle-party-meshes--assembled-from-the-player-battle-files-prot-1204--baka-fighter--default-equipment-sibling"></a>[Battle party meshes = **assembled from the player battle files** (PROT 1204 = Baka Fighter / default-equipment sibling)](re-settled-threads/battle.md#battle-party-meshes--assembled-from-the-player-battle-files-prot-1204--baka-fighter--default-equipment-sibling) |
-| <a id="mp-cost-ability-bit-priority-half-vs-quarter"></a>[MP-cost ability-bit priority (half vs quarter)](re-settled-threads/battle.md#mp-cost-ability-bit-priority-half-vs-quarter) |
-| <a id="scripted-tetsu-encounter--battle-v01-oracle-battle-leg"></a>[Scripted Tetsu encounter → Battle (v0.1 oracle Battle leg)](re-settled-threads/battle.md#scripted-tetsu-encounter--battle-v01-oracle-battle-leg) |
-| <a id="the-battle-intro-enemy-name-banner"></a>[The battle-intro enemy-name banner](re-settled-threads/battle.md#the-battle-intro-enemy-name-banner) |
-| <a id="what-a-port-owes-the-slot-b-module-band"></a>[What a port owes the slot-B module band](re-settled-threads/battle.md#what-a-port-owes-the-slot-b-module-band) |
-| <a id="readef-groups-1921-and-monster-record-0x1c"></a>[readef groups 19..21 and monster record `+0x1C`](re-settled-threads/battle.md#readef-groups-1921-and-monster-record-0x1c) |
-| <a id="the-dome-panel-still-arming"></a>[The dome panel-still arming](re-settled-threads/battle.md#the-dome-panel-still-arming) |
-| <a id="the-miracle-marker-is-an-equipment-byte"></a>[The Miracle marker is an equipment byte](re-settled-threads/battle.md#the-miracle-marker-is-an-equipment-byte) |
-| <a id="two-battle-context-bytes-read-wrong"></a>[Two battle-context bytes read wrong](re-settled-threads/battle.md#two-battle-context-bytes-read-wrong) |
-| <a id="stone-and-curse-in-the-scus-effect-applier"></a>[Stone and Curse in the SCUS effect applier](re-settled-threads/battle.md#stone-and-curse-in-the-scus-effect-applier) |
-| <a id="attack-x2-the-swing-class-and-the-apply-mode-arms"></a>[Attack x2, the swing class and the apply-mode arms](re-settled-threads/battle.md#attack-x2-the-swing-class-and-the-apply-mode-arms) |
-| <a id="how-a-cast-reaches-its-slot-b-module"></a>[How a cast reaches its slot-B module](re-settled-threads/battle.md#how-a-cast-reaches-its-slot-b-module) |
-| <a id="what-an-art-body-costs-in-ap"></a>[What an art body costs in AP](re-settled-threads/battle.md#what-an-art-body-costs-in-ap) |
-| <a id="tutorial-prompt-machine-exclusivity"></a>[Tutorial prompt machine exclusivity](re-settled-threads/battle.md#tutorial-prompt-machine-exclusivity) |
-| <a id="the-_dat_8007ba78-census-is-closed"></a>[The _DAT_8007BA78 census is closed](re-settled-threads/battle.md#the-_dat_8007ba78-census-is-closed) |
-| <a id="the-0xf8-halt-acquire-handshake"></a>[The 0xF8 halt-acquire handshake](re-settled-threads/battle.md#the-0xf8-halt-acquire-handshake) |
-| <a id="growing-a-scene-tmd-pack-member"></a>[Growing a scene TMD pack member](re-settled-threads/battle.md#growing-a-scene-tmd-pack-member) |
-| <a id="what-of-a-signature-cast-is-data"></a>[What of a signature cast is data](re-settled-threads/battle.md#what-of-a-signature-cast-is-data) |
-| <a id="op-0x23-move_to-keys-on-ctx-identity"></a>[Op `0x23` MOVE_TO keys on ctx identity](re-settled-threads/battle.md#op-0x23-move_to-keys-on-ctx-identity) |
-| <a id="dome-ringside-panel-stills-prot-1221-and-1222"></a>[Dome ringside panel stills PROT 1221 and 1222](re-settled-threads/battle.md#dome-ringside-panel-stills-prot-1221-and-1222) |
-| <a id="the-display-objects-sound-bank-category"></a>[The display object's sound-bank category](re-settled-threads/battle.md#the-display-objects-sound-bank-category) |
-| <a id="the-evolved-cort-flow-park"></a>[The evolved-Cort flow park](re-settled-threads/battle.md#the-evolved-cort-flow-park) |
+| <a id="the-battle-hit-tint---what-a-landing-hit-writes-and-how-it-reaches-the-pixel"></a>[The battle hit tint - what a landing hit writes and how it reaches the pixel](re-settled-threads/battle/camera-stage.md#the-battle-hit-tint---what-a-landing-hit-writes-and-how-it-reaches-the-pixel) |
+| <a id="battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose"></a>[Battle end - the results sequencer's timeline, and who strikes the pose](re-settled-threads/battle/actions.md#battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose) |
+| <a id="what-a-normal-party-attack-sounds-like"></a>[What a normal party attack sounds like](re-settled-threads/battle/camera-stage.md#what-a-normal-party-attack-sounds-like) |
+| <a id="fun_8003eae4-is-a-seek-plus-bookkeeping---and-the-driver-is-not-untraced"></a>[`FUN_8003EAE4` is a seek plus bookkeeping - and the driver is not untraced](re-settled-threads/battle/timing.md#fun_8003eae4-is-a-seek-plus-bookkeeping---and-the-driver-is-not-untraced) |
+| <a id="formation-species-limit---what-the-battle-setup-does-with-3-distinct-monster-ids"></a>[Formation species limit - what the battle setup does with 3 distinct monster ids](re-settled-threads/battle/actions.md#formation-species-limit---what-the-battle-setup-does-with-3-distinct-monster-ids) |
+| <a id="attack-band-damage-pacing---the-hit-event-model"></a>[Attack-band damage pacing - the hit-event model](re-settled-threads/battle/damage-status.md#attack-band-damage-pacing---the-hit-event-model) |
+| <a id="the-battle-huds-per-phase-surfaces-are-the-sub-draw-script-table"></a>[The battle HUD's per-phase surfaces are the sub-draw script table](re-settled-threads/battle/hud.md#the-battle-huds-per-phase-surfaces-are-the-sub-draw-script-table) |
+| <a id="the-rings-element-chip-reads---or-the-ra-seru-and-the-gate-is-the-equipment-byte"></a>[The ring's element chip reads `-` or the Ra-Seru, and the gate is the equipment byte](re-settled-threads/battle/casts.md#the-rings-element-chip-reads---or-the-ra-seru-and-the-gate-is-the-equipment-byte) |
+| <a id="the-combo-counters-glide-is-placement-record-80s"></a>[The combo counter's glide is placement record 80's](re-settled-threads/battle/hud.md#the-combo-counters-glide-is-placement-record-80s) |
+| <a id="the-chrome-kind-byte-is-an-index-into-the-widget-class-table"></a>[The chrome `kind` byte is an index into the widget-class table](re-settled-threads/battle/hud.md#the-chrome-kind-byte-is-an-index-into-the-widget-class-table) |
+| <a id="the-element-badge-palette-selector"></a>[The element-badge palette selector](re-settled-threads/battle/hud.md#the-element-badge-palette-selector) |
+| <a id="the-status-element-badge-sheet-0x180x20"></a>[The status-element badge sheet (`0x18..=0x20`)](re-settled-threads/battle/hud.md#the-status-element-badge-sheet-0x180x20) |
+| <a id="battle-intro-tile-shatter---the-side-face-shade-page"></a>[Battle-intro tile shatter - the side-face shade page](re-settled-threads/battle/camera-stage.md#battle-intro-tile-shatter---the-side-face-shade-page) |
+| <a id="battle-intro-transition-length---dat_801d2458"></a>[Battle-intro transition length - `DAT_801D2458`](re-settled-threads/battle/camera-stage.md#battle-intro-transition-length---dat_801d2458) |
+| <a id="battle-ground-grid-depth-cue---the-far-colour"></a>[Battle ground grid depth cue - the far colour](re-settled-threads/battle/camera-stage.md#battle-ground-grid-depth-cue---the-far-colour) |
+| <a id="who-calls-the-battle-on-screen-test-fun_8005126c"></a>[Who calls the battle on-screen test `FUN_8005126C`?](re-settled-threads/battle/actions.md#who-calls-the-battle-on-screen-test-fun_8005126c) |
+| <a id="action-sm-state-0xff-treated-as-battle-end-by-the-port"></a>[Action-SM state `0xFF` treated as battle end by the port](re-settled-threads/battle/actions.md#action-sm-state-0xff-treated-as-battle-end-by-the-port) |
+| <a id="endless-camera-orbit---the-0x19-attack-approach-park"></a>[Endless camera orbit - the `0x19` attack-approach park](re-settled-threads/battle/camera-stage.md#endless-camera-orbit---the-0x19-attack-approach-park) |
+| <a id="the-in-fight-action-framing-and-the-yaw-counter-ladder"></a>[The in-fight action framing and the yaw-counter ladder](re-settled-threads/battle/actions.md#the-in-fight-action-framing-and-the-yaw-counter-ladder) |
+| <a id="the-done-band-framing-and-the-two-orbit-writers"></a>[The Done band framing and the two orbit writers](re-settled-threads/battle/camera-stage.md#the-done-band-framing-and-the-two-orbit-writers) |
+| <a id="the-summon-then-melee-park-trigger---the-stale-field-is-0x1dc-bit-2"></a>[The summon-then-melee park trigger - the stale field is `+0x1DC` bit 2](re-settled-threads/battle/casts.md#the-summon-then-melee-park-trigger---the-stale-field-is-0x1dc-bit-2) |
+| <a id="super--miracle-arts-trigger-chain"></a>[Super / Miracle Arts trigger chain](re-settled-threads/battle/arts.md#super--miracle-arts-trigger-chain) |
+| <a id="super-art-connectors-and-physical-inputs---the-tokenizer-keeps-the-leading-arrows"></a>[Super Art connectors and physical inputs - the tokenizer keeps the leading arrows](re-settled-threads/battle/arts.md#super-art-connectors-and-physical-inputs---the-tokenizer-keeps-the-leading-arrows) |
+| <a id="the-runtime-art-record-chase---the-4-and-the---0x10-grid-origin"></a>[The runtime art-record chase - the `+4` and the `- 0x10` grid origin](re-settled-threads/battle/arts.md#the-runtime-art-record-chase---the-4-and-the---0x10-grid-origin) |
+| <a id="character-record-hpmpap-pair-order"></a>[Character-record HP/MP/AP pair order](re-settled-threads/battle/arts.md#character-record-hpmpap-pair-order) |
+| <a id="effect-vm-pass-1-state-token-algebra-fun_801e0088"></a>[Effect-VM pass-1 "state token algebra" (`FUN_801E0088`)](re-settled-threads/battle/timing.md#effect-vm-pass-1-state-token-algebra-fun_801e0088) |
+| <a id="battle-face-stamp-issuing-site"></a>[Battle face-stamp issuing site](re-settled-threads/battle/hud.md#battle-face-stamp-issuing-site) |
+| <a id="spine-flag-0x482-drake-mist-wall-writer"></a>[Spine flag `0x482` (Drake mist-wall) writer](re-settled-threads/battle/scripts.md#spine-flag-0x482-drake-mist-wall-writer) |
+| <a id="flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer"></a>[Flag `0x63A` - the vell/vozz `P2[7]` gate with NO script writer](re-settled-threads/battle/scripts.md#flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer) |
+| <a id="spine-flag-0x142-caruban-beat--dolk-dolk2-switch-writer"></a>[Spine flag `0x142` (Caruban beat / dolk-dolk2 switch) writer](re-settled-threads/battle/casts-films-arts.md#spine-flag-0x142-caruban-beat--dolk-dolk2-switch-writer) |
+| <a id="drake-castle-deep-interiors-jouincjouind-depth-decode"></a>[Drake Castle deep interiors (`jouinc`/`jouind`) depth decode](re-settled-threads/battle/casts-films-arts.md#drake-castle-deep-interiors-jouincjouind-depth-decode) |
+| <a id="cave01-p216-spawner---the-slot-counted-interact-chain"></a>[cave01 P2[16] spawner - the slot-counted interact chain](re-settled-threads/battle/scripts.md#cave01-p216-spawner---the-slot-counted-interact-chain) |
+| <a id="npc-dynamic-facing---two-laws-and-an-execution-order"></a>[NPC dynamic facing - two laws and an execution order](re-settled-threads/battle/scripts.md#npc-dynamic-facing---two-laws-and-an-execution-order) |
+| <a id="0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis"></a>[0x4C 0x51 byte +3 reconcile - facing wins; no motion-bytecode synthesis](re-settled-threads/battle/scripts.md#0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis) |
+| <a id="kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker"></a>[kor-family op-0x49 flag window [0x138..0x13F] - Uru Mais warp-pad picker](re-settled-threads/battle/scripts.md#kor-family-op-0x49-flag-window-0x1380x13f---uru-mais-warp-pad-picker) |
+| <a id="encounter-man-sub-section-layout"></a>[Encounter MAN sub-section layout](re-settled-threads/battle/scripts.md#encounter-man-sub-section-layout) |
+| <a id="seru-magic-summon-visual-eg-tail-fire"></a>[Seru-magic summon visual (e.g. Tail Fire)](re-settled-threads/battle/casts-films.md#seru-magic-summon-visual-eg-tail-fire) |
+| <a id="the-party-cast-trigger-is-a-params-stager"></a>[The party cast trigger is a params stager](re-settled-threads/battle/casts.md#the-party-cast-trigger-is-a-params-stager) |
+| <a id="player-summon-presentation"></a>[Player-summon presentation](re-settled-threads/battle/casts.md#player-summon-presentation) |
+| <a id="the-fade-actors-hold-word"></a>[The fade actor's hold word](re-settled-threads/battle/actions.md#the-fade-actors-hold-word) |
+| <a id="summondat--readefdat-side-band-streaming"></a>[`summon.dat` / `readef.DAT` side-band streaming](re-settled-threads/battle/casts.md#summondat--readefdat-side-band-streaming) |
+| <a id="monster-steal-item-evil-god-icon"></a>[Monster steal item (Evil God Icon)](re-settled-threads/battle/casts-films.md#monster-steal-item-evil-god-icon) |
+| <a id="per-spell-magic-power--multiplier"></a>[Per-spell magic power / multiplier](re-settled-threads/battle/actions.md#per-spell-magic-power--multiplier) |
+| <a id="stat-growth-rate-source"></a>[Stat growth-rate source](re-settled-threads/battle/records.md#stat-growth-rate-source) |
+| <a id="monster-stat-record-archive-source"></a>[Monster stat-record archive source](re-settled-threads/battle/records.md#monster-stat-record-archive-source) |
+| <a id="monster-mesh--texture-pool"></a>[Monster mesh + texture pool](re-settled-threads/battle/records.md#monster-mesh--texture-pool) |
+| <a id="terra-slot-3--story-flag-overlap"></a>[Terra slot-3 / story-flag overlap](re-settled-threads/battle/casts-films.md#terra-slot-3--story-flag-overlap) |
+| <a id="battle-party-meshes--assembled-from-the-player-battle-files-prot-1204--baka-fighter--default-equipment-sibling"></a>[Battle party meshes = **assembled from the player battle files** (PROT 1204 = Baka Fighter / default-equipment sibling)](re-settled-threads/battle/hud.md#battle-party-meshes--assembled-from-the-player-battle-files-prot-1204--baka-fighter--default-equipment-sibling) |
+| <a id="mp-cost-ability-bit-priority-half-vs-quarter"></a>[MP-cost ability-bit priority (half vs quarter)](re-settled-threads/battle/actions.md#mp-cost-ability-bit-priority-half-vs-quarter) |
+| <a id="scripted-tetsu-encounter--battle-v01-oracle-battle-leg"></a>[Scripted Tetsu encounter → Battle (v0.1 oracle Battle leg)](re-settled-threads/battle/scripts.md#scripted-tetsu-encounter--battle-v01-oracle-battle-leg) |
+| <a id="the-battle-intro-enemy-name-banner"></a>[The battle-intro enemy-name banner](re-settled-threads/battle/hud.md#the-battle-intro-enemy-name-banner) |
+| <a id="what-a-port-owes-the-slot-b-module-band"></a>[What a port owes the slot-B module band](re-settled-threads/battle/casts.md#what-a-port-owes-the-slot-b-module-band) |
+| <a id="readef-groups-1921-and-monster-record-0x1c"></a>[readef groups 19..21 and monster record `+0x1C`](re-settled-threads/battle/records.md#readef-groups-1921-and-monster-record-0x1c) |
+| <a id="the-dome-panel-still-arming"></a>[The dome panel-still arming](re-settled-threads/battle/hud.md#the-dome-panel-still-arming) |
+| <a id="the-miracle-marker-is-an-equipment-byte"></a>[The Miracle marker is an equipment byte](re-settled-threads/battle/arts.md#the-miracle-marker-is-an-equipment-byte) |
+| <a id="two-battle-context-bytes-read-wrong"></a>[Two battle-context bytes read wrong](re-settled-threads/battle/actions.md#two-battle-context-bytes-read-wrong) |
+| <a id="stone-and-curse-in-the-scus-effect-applier"></a>[Stone and Curse in the SCUS effect applier](re-settled-threads/battle/damage-status.md#stone-and-curse-in-the-scus-effect-applier) |
+| <a id="attack-x2-the-swing-class-and-the-apply-mode-arms"></a>[Attack x2, the swing class and the apply-mode arms](re-settled-threads/battle/arts.md#attack-x2-the-swing-class-and-the-apply-mode-arms) |
+| <a id="how-a-cast-reaches-its-slot-b-module"></a>[How a cast reaches its slot-B module](re-settled-threads/battle/casts.md#how-a-cast-reaches-its-slot-b-module) |
+| <a id="what-an-art-body-costs-in-ap"></a>[What an art body costs in AP](re-settled-threads/battle/arts.md#what-an-art-body-costs-in-ap) |
+| <a id="tutorial-prompt-machine-exclusivity"></a>[Tutorial prompt machine exclusivity](re-settled-threads/battle/camera-stage.md#tutorial-prompt-machine-exclusivity) |
+| <a id="the-_dat_8007ba78-census-is-closed"></a>[The _DAT_8007BA78 census is closed](re-settled-threads/battle/scripts.md#the-_dat_8007ba78-census-is-closed) |
+| <a id="the-0xf8-halt-acquire-handshake"></a>[The 0xF8 halt-acquire handshake](re-settled-threads/battle/scripts.md#the-0xf8-halt-acquire-handshake) |
+| <a id="growing-a-scene-tmd-pack-member"></a>[Growing a scene TMD pack member](re-settled-threads/battle/records.md#growing-a-scene-tmd-pack-member) |
+| <a id="what-of-a-signature-cast-is-data"></a>[What of a signature cast is data](re-settled-threads/battle/casts.md#what-of-a-signature-cast-is-data) |
+| <a id="op-0x23-move_to-keys-on-ctx-identity"></a>[Op `0x23` MOVE_TO keys on ctx identity](re-settled-threads/battle/scripts.md#op-0x23-move_to-keys-on-ctx-identity) |
+| <a id="dome-ringside-panel-stills-prot-1221-and-1222"></a>[Dome ringside panel stills PROT 1221 and 1222](re-settled-threads/battle/records.md#dome-ringside-panel-stills-prot-1221-and-1222) |
+| <a id="the-display-objects-sound-bank-category"></a>[The display object's sound-bank category](re-settled-threads/battle/camera-stage.md#the-display-objects-sound-bank-category) |
+| <a id="the-evolved-cort-flow-park"></a>[The evolved-Cort flow park](re-settled-threads/battle/casts-films-arts.md#the-evolved-cort-flow-park) |
 
 ## Field / locomotion
 

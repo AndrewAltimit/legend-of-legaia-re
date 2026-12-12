@@ -295,7 +295,7 @@ is byte-identical. The Battle leg follows: a New Game cold boot reaches
 `SceneMode::Battle` for the opening Rim Elm training fight and converges on
 the retail anchors that bracket the transition (the derivation is the
 "Scripted Tetsu encounter → Battle" row in
-[`re-settled-threads.md`](../reference/re-settled-threads/battle.md#scripted-tetsu-encounter--battle-v01-oracle-battle-leg)).
+[`re-settled-threads.md`](../reference/re-settled-threads/battle/scripts.md#scripted-tetsu-encounter--battle-v01-oracle-battle-leg)).
 
 ## Critical-path replay: the game-denominated sibling
 

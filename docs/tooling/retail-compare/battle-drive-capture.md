@@ -26,7 +26,7 @@ anim commit zeroes the word at every re-commit of the looping idle
 battle setup drew under a stream a pinned replay does not share. Gated on
 the word, the `super_queue_replace_*` drives met `96` only while the engine
 restarted the seat's idle at the seed, which retail never does
-([settled](../../reference/re-settled-threads/battle.md#the-action-sms-idle-request-keeps-a-playing-idle)).
+([settled](../../reference/re-settled-threads/battle/actions.md#the-action-sms-idle-request-keeps-a-playing-idle)).
 
 **A caster idling into the capture band.** The image child seats a body
 idling in the band `0x6F..=0x71` on the capture's own cursor, since the band

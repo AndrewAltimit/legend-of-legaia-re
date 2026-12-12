@@ -265,7 +265,7 @@ cycle of his 12-keyframe clip in retail, five stomps with the last (gate `13`,
 read on the crossing's frame `12`) on the pass he arrives: the arrival's idle,
 staged under `+0x1DC` bit 0, is cut in ahead of the natural-end test, so the
 walk is not re-committed and the new cycle's gate `1` does not fire
-([settled](../../reference/re-settled-threads/battle.md#a-walk-that-arrives-on-its-crossing-stomps-once)).
+([settled](../../reference/re-settled-threads/battle/actions.md#a-walk-that-arrives-on-its-crossing-stomps-once)).
 The replay starts its walk where the yaw counter places it, on its own step,
 so seated on distance alone its cycle crossed a pass short of the arrival and
 stomped gates `13` and `1` together. A capture past its arrival therefore

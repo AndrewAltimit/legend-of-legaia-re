@@ -1685,10 +1685,10 @@ Its inputs resolve entirely out of state this page already names:
   approach holds that stomp on frame `12`, on the pass he arrives: the arrival's
   staged idle cuts the walk there (`+0x1DC` bit 0, `0x800478F4`), so the commit
   is the idle's and the walk's gate `1` does not fire beside it
-  ([settled](../reference/re-settled-threads/battle.md#which-frame-the-effect-script-walk-reads-as-a-loop-ends)).
+  ([settled](../reference/re-settled-threads/battle/actions.md#which-frame-the-effect-script-walk-reads-as-a-loop-ends)).
   Port: a loop's natural end in `World::tick_battle_animations_walk` re-commits
   only when no bit-0 cut is staged
-  ([a walk that arrives on its crossing stomps once](../reference/re-settled-threads/battle.md#a-walk-that-arrives-on-its-crossing-stomps-once)). Party reaction entries carry the same
+  ([a walk that arrives on its crossing stomps once](../reference/re-settled-threads/battle/actions.md#a-walk-that-arrives-on-its-crossing-stomps-once)). Party reaction entries carry the same
   shape: the get-up (entry 5) spawns a direct effect `7` (`0x87`) on its
   crossing (frame 28), and the flinches (entries 2 and 3) one on theirs (frame 9). Port:
   `MonsterAnimPlayer::crossing_frame`, census
@@ -1835,7 +1835,7 @@ The state byte dispatches through a 256-entry `jr` jump table at `0x801CED44` wi
 
 Every other value (`0x07`, `0x21`-`0x27`, `0x39`-`0x3B`, `0x41`-`0x45`, `0x49`-`0x4F`, `0x53`-`0x59`, `0x5B`-`0x63`, `0x6C`-`0x6D`, `0x72`-`0xFC`, and the low-band gaps) has no case body: its table slot is the shared post-switch epilogue (the knockback / shove settle at `0x801E6814`), a safe no-op. No path in the dumped battle-overlay corpus writes any of them into `ctx[7]`, with one exception: `0x67` is written by case `0x66` and has no body - the terminal hold after a successful escape.
 
-Still open: every `0x51` park captured so far needed an external HP write to set up; the live-caught retail park is the `0x19` class. Both are written up in [`battle-action-exit-gates.md`](battle-action-exit-gates.md), with the settled thread in [`re-settled-threads.md`](../reference/re-settled-threads/battle.md#endless-camera-orbit---the-0x19-attack-approach-park).
+Still open: every `0x51` park captured so far needed an external HP write to set up; the live-caught retail park is the `0x19` class. Both are written up in [`battle-action-exit-gates.md`](battle-action-exit-gates.md), with the settled thread in [`re-settled-threads.md`](../reference/re-settled-threads/battle/camera-stage.md#endless-camera-orbit---the-0x19-attack-approach-park).
 
 `FUN_801E7250` (the `0x51` HP-bar settle check: it freezes the `ctx[+0x6D8]` countdown while any relevant actor's live HP `+0x14C` differs from its displayed value `+0x172`) and `FUN_801E7824` (the `0x68` captured-monster takedown: queued anim from the monster record, HP pair and facing zeroed, retarget to `8`, run-UI banner opened) are both ported in `crates/engine-battle-vm/src/battle_action/`.
 
