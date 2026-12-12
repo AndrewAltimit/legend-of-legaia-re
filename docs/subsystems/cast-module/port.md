@@ -170,7 +170,7 @@ level retail never displays, and the cast's film reads arm 3 `.857` (`.960` step
 Juggernaut's read right unstepped, and a part tick can fall after the fade's in the walk.
 Theeder's arm 11 flash read a step ahead under the rule while the film's pairing counted
 counter runs; counted in wait ends it does not
-([cast-sequence oracle](../../tooling/cast-sequence-oracle.md#the-flip-on-a-wait-end)).
+([cast-sequence oracle](../../tooling/cast-sequence-oracle/pairing.md#the-flip-on-a-wait-end)).
 
 ## The creature seat
 

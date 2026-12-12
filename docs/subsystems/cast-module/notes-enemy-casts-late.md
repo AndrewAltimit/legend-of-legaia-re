@@ -629,7 +629,7 @@ close to a minute. It is ported whole.
   `.983` / `.992` with it). Grade
   `disassembly`, each arm held to the module image by the
   [differential](../../tooling/retail-kernel-differential.md); the cast's
-  [film](../../tooling/cast-sequence-oracle.md#evil-seru-magic) reads `.788` with
+  [film](../../tooling/cast-sequence-oracle/seru-set.md#evil-seru-magic) reads `.788` with
   the calls run, against `.672` without.
 - **The last hit is the tick's.** Arm 26 walks `actor_table[0 .. ctx[+0]]`,
   skips a dead or non-targetable seat, and calls

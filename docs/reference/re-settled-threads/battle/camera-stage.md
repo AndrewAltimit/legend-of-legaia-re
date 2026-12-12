@@ -324,7 +324,7 @@ Owning page: [`battle-stage-camera.md`](../../../subsystems/battle-stage-camera/
 
 Grade `disassembly`. The draw tick `FUN_800480D8` reaches the after-image walk only past its word-zero test (`0x800481CC`), so a hide takes the ghosts too. A body hidden with its ghosts left walking reads as a pink double of the caster on V-Windhash's far shot and, as the camera passes it, an olive wash over the frame.
 
-Owning pages: [`cast-sequence-oracle.md`](../../../tooling/cast-sequence-oracle.md#the-capture-bands-reads), [`battle-actor-rendering.md`](../../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348).
+Owning pages: [`cast-sequence-oracle.md`](../../../tooling/cast-sequence-oracle/clock-and-waits.md#the-capture-bands-reads), [`battle-actor-rendering.md`](../../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348).
 
 ### A walked-back pose about twenty units of yaw off
 

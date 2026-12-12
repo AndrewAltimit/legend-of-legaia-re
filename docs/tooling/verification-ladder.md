@@ -160,7 +160,7 @@ Three film sets are ratcheted whole. `battle-end-films.py --gate` films the
 battle-end set against its cached recordings and holds each film's cues and
 each battle-end state's reach, length gap and `rand()` word at open to
 `scripts/ci/battle-end-baseline.json`, with the image mean held inside a small
-tolerance ([the battle-end ratchet](cast-sequence-oracle.md#the-battle-end-ratchet)).
+tolerance ([the battle-end ratchet](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet)).
 `field-sound-films.py --check` holds the field sound set's paired cue and
 music edges, their widest offset and the edges the engine makes alone to
 `scripts/ci/field-sound-baseline.json`
@@ -178,7 +178,7 @@ A film also separates a wrong routine from a different deal: it logs retail's
 named phase ([the rand stream](cast-sequence-oracle.md#the-rand-stream)).
 
 A film is read on up to three seats, and each takes one cause out of its score
-([the probe's options](cast-sequence-oracle.md#running-it), [the Seru set on three seats](cast-sequence-oracle.md#the-seru-set-on-three-seats)). A plain run
+([the probe's options](cast-sequence-oracle.md#running-it), [the Seru set on three seats](cast-sequence-oracle/seru-set.md#the-seru-set-on-three-seats)). A plain run
 paces itself: the engine's own frame-cost model decides how many vsyncs each
 frame takes. `--retail-steps` runs each engine frame on the recording's own frame
 step, so what is left is the game's law with the frame's cost taken out.

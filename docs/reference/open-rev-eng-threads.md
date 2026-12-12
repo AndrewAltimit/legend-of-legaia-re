@@ -334,7 +334,7 @@ Rounded up on the port's own prices (`LEGAIA_DIAG_RING_DRAIN_ROUND_UP`), the cas
 
 ### The battle camera against retail
 
-**Known.** Ranked by `cast-camera-rank.py` over the strike, arts, Seru and enemy film sets, the residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit (`kor_shade_pre_fatal_decision`'s `0x6E` chase). What sets the pass is the frame step ([a heavy fight's hit frames](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-heavy-fights-hit-frames)) and, in the harness, where a film opens. The player summons, filmed per arm on retail's steps, hold no sustained error over `5` px: what is left there is the exit band's pass a vsync apart ([the image table](../tooling/cast-sequence-oracle.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
+**Known.** Ranked by `cast-camera-rank.py` over the strike, arts, Seru and enemy film sets, the residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit (`kor_shade_pre_fatal_decision`'s `0x6E` chase). What sets the pass is the frame step ([a heavy fight's hit frames](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-heavy-fights-hit-frames)) and, in the harness, where a film opens. The player summons, filmed per arm on retail's steps, hold no sustained error over `5` px: what is left there is the exit band's pass a vsync apart ([the image table](../tooling/cast-sequence-oracle/image-table.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
 
 Ranked again over the strike set (`65` films) the mean sustained error is `0.24` px, every film but `retona_king_frog_strike` (`2.9`) and `jou_nova_v3_strike` (`2.4`) under `1.5`; over the arts set (`22` films) it is `0.74`, Dragon Fangs' super open (`7.3`) and Heaven's Drop at `h6` (`4.9`) the two over `1`, both parting late in a string the step paces. Grade `capture`.
 
@@ -375,7 +375,7 @@ Theeder's first sweep frame, where retail holds a screen-wide wedge ([its notes]
 The disassembly settles which pass draws what. Arm 11's exit pass arms the instant cut to arm 12's framing (`FUN_801D829C`, frame count `1`, at `0x801F7814`) and then calls the fan routine on the rest tip (`0x801F792C`), which finds the count arm 10 zeroed (`0x801F7760`) and draws the core alone; the pass stores the next arm (`0x801F7F04`) and returns, so nothing of arm 12 runs on it. Arm 12's first pass draws the one pair. Both project through `FUN_800195A8`'s `RotTrans` on whatever matrix the GTE holds.
 The recording's frames show what that order makes of the cut: the last charge pass (`244`) is on screen at vsyncs `1141` / `1143` in arm 11's close shot, and the next two shots already hold arm 12's scene with the pair; the exit pass's core-alone frame is never captured. Read so, the cut a module arms shows on the following pass's scene, whose packets project through the view the exit pass drew: retail's paired frame is the first sweep pass, the engine's tick (`1193`) the exit pass, whose scene already shows the cut.
 Landing Theeder's module shots a pass late in the engine (a trial over every shot of `0x82`) dropped the film `.998` to `.988`, since every other frame of the film pairs on the cut as the engine lands it; the residual is the pairing of that one frame, not the module. Grade `disassembly` + `capture`.
-An arm low on the plain seat alone is the recording's pacing, not the director ([the image table](../tooling/cast-sequence-oracle.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
+An arm low on the plain seat alone is the recording's pacing, not the director ([the image table](../tooling/cast-sequence-oracle/image-table.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
 
 The arms that closed are in the settled register ([battle](re-settled-threads/battle.md)) and on the [cast module](../subsystems/cast-module/notes-summon-creatures.md) page.
 
@@ -394,7 +394,7 @@ Ozma's body close-up (`sA0` arms 7 and 8, `.82` a pair) was the creature's quads
 A RAM image of the arm, drawn by `ot-soft`, reproduces retail's frame to the pixel and holds `169` of the creature's quads as such pairs, and a `--watch` on one packet finds the fan's stores (`0x80027CD8`, `0x80027E68`).
 Re-cut on both hosts, every Seru film whose creature raises `+0x42` rises and no film falls: `sA0` `.9735` to `.9967`, `s9E` `.9840` to `.9977`, `s8D` `.9846` to `.9960`, `s8B` `.9910` to `.9957`, `s99` `.9876` to `.9909`, Thunder Needle `.9760` to `.9837`. Grade `disassembly` + `capture`.
 
-**Next step.** A primitive read of Zenoir's arm 7 against a RAM image. For Kemaro, a `--retail-parts` recording of arm 13: which pass first adds to the spear's node, against the port's first step of it ([where a film leaves retail's words](../tooling/cast-sequence-oracle.md#where-a-plain-film-leaves-retails-words)).
+**Next step.** A primitive read of Zenoir's arm 7 against a RAM image. For Kemaro, a `--retail-parts` recording of arm 13: which pass first adds to the spear's node, against the port's first step of it ([where a film leaves retail's words](../tooling/cast-sequence-oracle/seru-set.md#where-a-plain-film-leaves-retails-words)).
 
 ### The party arts' frame cost
 

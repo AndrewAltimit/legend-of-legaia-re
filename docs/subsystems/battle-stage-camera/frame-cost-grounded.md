@@ -280,7 +280,7 @@ her weapon's two morph lanes and ran step `2` for fourteen passes retail ran on 
 the party's lanes linked it reads `.998`. Zenoir's Fire Claw (`.896`) was no price and no
 late effect: its save stands on a frame boundary, the film's ring held the gate pass twice,
 and the step fell `3` to `2` a pass early
-([a save on a frame boundary](../../tooling/cast-sequence-oracle.md#a-save-on-a-frame-boundary));
+([a save on a frame boundary](../../tooling/cast-sequence-oracle/rand-stream.md#a-save-on-a-frame-boundary));
 seated, it reads `.997` where the fitted leaves, which never leave step `3` there, read
 `.922`. Thunder Burst reads `.993` by the same seat. Theeder's Thunder Blast's bolt is no late
 onset: on `--retail-steps` the census links the bolt on retail's own frame (`2253`

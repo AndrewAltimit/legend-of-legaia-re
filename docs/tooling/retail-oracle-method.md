@@ -197,13 +197,13 @@ things make it one.
    made the recording: two faithful emulators round and dither differently.
    Record what the run really used instead of what it was asked for, and
    refuse to call any other score strict
-   ([the one configuration](cast-sequence-oracle.md#the-one-configuration)).
+   ([the one configuration](cast-sequence-oracle/strict-score.md#the-one-configuration)).
 3. **Hold the random numbers, and also let them go.** A forced run opens every
    pass on the original's random word, so what differs is drawing and timing.
    A free run draws its own. Both are needed, because forcing hides a routine
    that takes the wrong number of draws; on the free run, the first pass that
    closes on another word names that fault
-   ([the rand ledger](cast-sequence-oracle.md#the-rand-ledger)).
+   ([the rand ledger](cast-sequence-oracle/strict-score.md#the-rand-ledger)).
 4. **Prove the pair before judging it.** Two frames one pass apart look like a
    drawing fault. A matching random word, or a neighbouring frame that fits
    better, tells a clock offset from a wrong picture.

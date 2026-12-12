@@ -206,7 +206,7 @@ read one way by the flat price and the other by the walker's own.
 ## A fight's offset is the price, not the count
 
 On retail's own frame steps (`--retail-steps`,
-[the cost model on retail's trajectory](../../tooling/cast-sequence-oracle.md#the-cost-model-on-retails-trajectory))
+[the cost model on retail's trajectory](../../tooling/cast-sequence-oracle/strict-score.md#the-cost-model-on-retails-trajectory))
 the leaves' pricing reads `34` enemy films' unloaded census frames at rms `13.7` hblanks (each film
 weighted alike, Death Game's capture band left out), and that splits into an offset per fight
 (rms `8.8`, from `-12` to `+26`) and the frame-to-frame spread inside one (rms `10.4`). No census

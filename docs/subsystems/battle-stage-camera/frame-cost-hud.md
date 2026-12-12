@@ -323,7 +323,7 @@ With the stage rebuilt, the derived pricing reads at or over the line on every s
 mean (party arts `.9665` / `.9653`, monster strikes `.9903` / `.9901`, Seru casts `.9807` /
 `.9804`, enemy casts `.9733` / `.9727`), with the cues the same (off by a tick or more on
 `.241`, `.043`, `.088` and `.383` of matched cues on both). It does not win on the step:
-frame by frame ([the cost model on retail's trajectory](../../tooling/cast-sequence-oracle.md#the-cost-model-on-retails-trajectory))
+frame by frame ([the cost model on retail's trajectory](../../tooling/cast-sequence-oracle/strict-score.md#the-cost-model-on-retails-trajectory))
 a plain film reads retail's step on `.968` of the arts frames against the line's `.971` and on
 `.990` of the strikes' against `.991`, the enemy casts' on `.943` against `.942` and the Seru films'
 on `.983` on both. So it stays opt-in: what
