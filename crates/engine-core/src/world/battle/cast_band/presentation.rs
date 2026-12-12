@@ -73,6 +73,11 @@ use legaia_overlay_images::cast_presentation::{
 
 /// The context word the summon band and the modules park a fade actor in
 /// (`ctx[+0x102C]`).
+/// PROT 0928's arm-3 amplitude store (`sb t0,0x27b(v1)`).
+const PALMA_AMPLITUDE_SITE: u32 = 0x801F_6F8C;
+/// The value `t0` holds there (`li t0,0x2` at `0x801F6A9C`).
+const PALMA_WASH_AMPLITUDE: i32 = 2;
+
 const BAND_FADE_SLOT: HandleSlot = HandleSlot::Ctx(0x102C);
 
 /// Modules whose tick ports hold every arm retail holds, so an arm the
@@ -527,12 +532,31 @@ impl World {
                 PresentationCall::ArmedWash { rgb: Some(rgb) } if each => {
                     self.casting.module_pres.armed_wash = Some(rgb);
                 }
+                // A store behind the module's word runs on every pass the
+                // word admits (the guard test above), not on the arm's first
+                // tick alone: PROT 0928's arm 3 sets its starfield's mode,
+                // band and rate on each pass from `word >= scalar * 160`.
                 PresentationCall::WashField {
                     field,
                     store: Some(WashStore::Set(v)),
                     ..
-                } if once => {
+                } if once || (s.guard.is_some() && each) => {
                     self.casting.module_pres.wash.store(field, v);
+                }
+                // PROT 0928's arm 3 stores the amplitude from `t0`, the `2`
+                // the dispatch tree loads in a branch delay slot on the way
+                // into the low arms (`li t0,0x2` at `0x801F6A9C`, `sb
+                // t0,0x27b(v1)` at `0x801F6F8C`); the decoder's arm seed does
+                // not carry it. A recording's RAM reads `2` there.
+                PresentationCall::WashField {
+                    field: 0x27B,
+                    store: None,
+                    ..
+                } if entry == 928 && s.va == PALMA_AMPLITUDE_SITE && each => {
+                    self.casting
+                        .module_pres
+                        .wash
+                        .store(0x27B, PALMA_WASH_AMPLITUDE);
                 }
                 PresentationCall::WashField {
                     field,

@@ -385,9 +385,15 @@ impl PalmaSky {
     /// Each angle is taken on its 12 bits and each divide truncates; both
     /// bytes wrap, unclamped.
     pub fn epilogue(&mut self, p: i32, pitch: i32, yaw: i32, tr_y: i32) -> PalmaSkyOrigin {
+        self.turn += p / 4;
+        self.origin(pitch, yaw, tr_y)
+    }
+
+    /// The epilogue's stores off the words as they stand, the turn already
+    /// stepped ([`Self::epilogue`]).
+    pub fn origin(&self, pitch: i32, yaw: i32, tr_y: i32) -> PalmaSkyOrigin {
         let sin = |a: i32| i32::from(legaia_engine_system::trig::sin12((a & 0xFFF) as u16));
         let cos = |a: i32| sin(a + 0x400);
-        self.turn += p / 4;
         let u = (self.u & 0xFF) + sin(yaw) / 16 + sin(self.turn) / 64;
         let v = (self.v & 0xFF) + sin(pitch) / 16 + cos(self.turn) / 64 - tr_y / 64;
         let roll = (sin(yaw) + sin(pitch)) / 12 + sin(self.turn) / 16

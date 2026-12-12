@@ -313,6 +313,10 @@ pub struct CastFxState {
     /// epilogue turns into the scanline wash's sample origin and the planet's
     /// roll on every pass ([`legaia_engine_cast::cast_module_camera::PalmaSky`]).
     pub module_palma_sky: legaia_engine_cast::cast_module_camera::PalmaSky,
+    /// Whether PROT 0928's tick opened this module pass, so the pass's end
+    /// stores the sky's origin off the camera it leaves
+    /// (`World::store_palma_sky_origin`).
+    pub module_palma_pass: bool,
     /// Ticks the current arm has held on its settle wait
     /// (`cast_module_ticks::ChainSettle`), bounded by
     /// `cast_fatal_decision::SETTLE_TICK_LIMIT`.
@@ -787,6 +791,7 @@ impl CastFxState {
             module_debris_with_hit: false,
             module_spawn_caster_y: None,
             module_palma_sky: Default::default(),
+            module_palma_pass: false,
             module_rumble_alternate: 0,
             module_mule_backdrop_follow: false,
             module_settle_ticks: 0,

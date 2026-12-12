@@ -2957,6 +2957,9 @@ impl World {
         if live && self.casting.module_phase == phase_in {
             self.store_mule_backdrop_origin();
         }
+        if std::mem::take(&mut self.casting.module_palma_pass) {
+            self.store_palma_sky_origin();
+        }
         live
     }
 
