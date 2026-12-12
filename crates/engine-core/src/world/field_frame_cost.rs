@@ -679,6 +679,10 @@ pub struct FieldFrameFeatures {
     pub mesh_part_objects: u32,
     pub mesh_part_groups: u32,
     pub mesh_part_kinds: [u32; 12],
+    /// Of [`Self::mesh_part_kinds`]: a part whose colour word `+0x74` has a
+    /// non-zero high byte, which sends its primitives through the depth-cued
+    /// leaves with the off-screen test, as a placed mesh's cull radius does.
+    pub mesh_part_cued_kinds: [u32; 12],
     /// The draws' morph substitution: `FUN_8001C604` calls, the vertices
     /// they copy, and the vertices `FUN_8005B038` blends.
     pub morph_calls: u32,
@@ -2230,11 +2234,16 @@ impl World {
                 }
             }
         }
+        // The walk's first gate passes over a static-mesh part as it does a
+        // sprite part (`andi v0,v0,0xa` at `0x8001AE54`): `kor5` `P2[3]`'s
+        // model-45 part draws its `128` primitives at the film's seat
+        // (`+0x10 = 0x08044880`, `28954` cycles) and by vsync `2800` reads
+        // `0x08044882` and costs its `61`-cycle entry.
         for p in self
             .ambient
             .fx
             .iter()
-            .filter(|p| !p.finished && p.state.move_substate == 5)
+            .filter(|p| !p.finished && p.state.move_substate == 5 && p.state.flags & 0xA == 0)
         {
             let Some(m) = super::ambient::pack_slot_of_model_sel(p.model_sel)
                 .and_then(|i| table.part_meshes.get(i))
@@ -2244,7 +2253,16 @@ impl World {
             f.mesh_parts += 1;
             f.mesh_part_objects += u32::from(m.objects);
             f.mesh_part_groups += u32::from(m.groups);
-            for (k, n) in f.mesh_part_kinds.iter_mut().zip(m.kinds) {
+            // `kor5` `P2[3]`'s model-45 part (`+0x74 = 0x40905010`) runs
+            // `28954` cycles at the film's seat on retail's walk: its `32`
+            // kind-`18` and `96` kind-`19` quads at the depth-cued leaves'
+            // figures, where the opaque ones read `22289`.
+            let bank = if p.state.field_74 & 0xFF00_0000 != 0 {
+                &mut f.mesh_part_cued_kinds
+            } else {
+                &mut f.mesh_part_kinds
+            };
+            for (k, n) in bank.iter_mut().zip(m.kinds) {
                 *k += u32::from(n);
             }
         }

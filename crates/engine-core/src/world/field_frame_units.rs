@@ -828,6 +828,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.mesh_parts) * MESH_PART_CYCLES
         + n(f.mesh_part_groups) * GROUP_CYCLES
         + kinds(&f.mesh_part_kinds, &ACTOR_PRIM_CYCLES)
+        + kinds(&f.mesh_part_cued_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
         + n(f.placed_draws) * PLACED_CYCLES
         + n(f.placed_objects) * PLACED_MESH_CYCLES
         + n(f.placed_groups) * GROUP_CYCLES
@@ -1292,6 +1293,32 @@ mod tests {
         let cycles = (derived_field_frame_cost(&rings) - derived_field_frame_cost(&flat)) * 2146
             + 5 * SPRITE_PART_CYCLES as i32;
         assert!((240_000..=275_000).contains(&cycles), "{cycles}");
+    }
+
+    /// `kor5` `P2[3]`'s model-45 part at the film's seat: its `32` kind-`18`
+    /// and `96` kind-`19` quads through the depth-cued leaves (`+0x74 =
+    /// 0x40905010`), `28954` cycles on retail's walk.
+    #[test]
+    fn a_cued_mesh_part_prices_on_the_tested_leaves() {
+        let mut k = [0u32; 12];
+        k[10] = 32;
+        k[11] = 96;
+        let part = |cued: bool| FieldFrameFeatures {
+            mesh_parts: 1,
+            mesh_part_objects: 1,
+            mesh_part_groups: 2,
+            mesh_part_kinds: if cued { [0; 12] } else { k },
+            mesh_part_cued_kinds: if cued { k } else { [0; 12] },
+            ..FieldFrameFeatures::default()
+        };
+        let cycles = |f: &FieldFrameFeatures| i64::from(derived_field_frame_parts(f)[2]) * 2146;
+        let base = cycles(&FieldFrameFeatures::default());
+        assert!(
+            (cycles(&part(true)) - base - 28954).abs() < 2200,
+            "{}",
+            cycles(&part(true)) - base
+        );
+        assert!(cycles(&part(false)) < cycles(&part(true)));
     }
 
     /// `ropeway` `P2[31]`'s rings at vsync `3226`: the drawn one's `32`
