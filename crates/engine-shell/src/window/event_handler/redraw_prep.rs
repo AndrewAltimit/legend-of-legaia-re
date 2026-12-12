@@ -1201,6 +1201,22 @@ impl PlayWindowApp {
                 world.battle.film_begins_on(world.battle_ctx.action_state)
             }
         };
+        // A gate film's scroller seed lands on the recording's opening frame
+        // (`World::land_vram_rect_seed_at_opening`), before the frame draws.
+        if on_gate
+            && seat_now
+            && let Some(vram) = self.battle_vram.as_mut()
+            && self.session.host.world.land_vram_rect_seed_at_opening(vram)
+            && let Some(r) = self.win.renderer.as_ref()
+        {
+            match r.upload_vram(vram) {
+                Ok(v) => {
+                    self.battle_vram_generation = Some(v.generation());
+                    self.uploaded_vram = Some(v);
+                }
+                Err(e) => log::error!("play-window: seed landing VRAM re-upload: {e:#}"),
+            }
+        }
         if let Some(sc) = self.screenshot.as_ref() {
             let world = &mut self.session.host.world;
             if seat_now

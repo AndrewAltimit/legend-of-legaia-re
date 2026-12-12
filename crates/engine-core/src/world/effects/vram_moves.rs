@@ -64,7 +64,9 @@ impl World {
         // ahead of the rolls of the first frame in the state it was taken in
         // (`AmbientFxState::vram_rect_seed_until_state`), and rolls on.
         let mut seeded = false;
-        if self.ambient.vram_rect_seed_until_state == Some(self.battle_ctx.action_state) {
+        if self.ambient.vram_rect_seed_until_state == Some(self.battle_ctx.action_state)
+            && !self.ambient.vram_rect_seed_on_opening
+        {
             seeded = self.apply_vram_rect_seed(vram);
             seeded |= self.roll_seeded_rects_on(vram);
             self.ambient.vram_rect_seed.clear();
@@ -92,6 +94,32 @@ impl World {
             self.ambient.vram_rect_seed_until_action = false;
         }
         moved || loaded || scrolled || recoloured || seeded
+    }
+
+    /// Land a seed that waits for its opening
+    /// ([`crate::world::AmbientFxState::vram_rect_seed_on_opening`]) on the
+    /// frame the host names the recording's opening, as the state's own
+    /// instant: a gate film's frame stands on the capture's gate, so the
+    /// driver takes its rects back by nothing (`LEGAIA_RC_SCROLL_LAG=0`) and
+    /// the opening pass's own rolls, which the hold wrote over, stay
+    /// overwritten. Returns whether any texel moved; a no-op once landed.
+    ///
+    /// A cast film's state can stand far into its action state: Genocidal
+    /// Cannon's is saved `40` vsyncs into `0x70`, and landed on the engine's
+    /// first pass in `0x70` the sphere's star page rolled `23` rows before
+    /// the frame paired with the saved instant, then stood `20` rows on from
+    /// retail's through arm 3.
+    pub fn land_vram_rect_seed_at_opening(&mut self, vram: &mut psx_tim::Vram) -> bool {
+        if !self.ambient.vram_rect_seed_on_opening || self.ambient.vram_rect_seed.is_empty() {
+            return false;
+        }
+        let wrote = self.apply_vram_rect_seed(vram);
+        self.ambient.vram_rect_seed.clear();
+        self.ambient.vram_rect_seed_until_state = None;
+        self.ambient.vram_rect_seed_until_action = false;
+        self.ambient.vram_rect_seed_on_opening = false;
+        self.ambient.vram_rect_seed_lead = 0;
+        wrote
     }
 
     /// Roll each seeded rect a live every-pass stage scroller animates by the

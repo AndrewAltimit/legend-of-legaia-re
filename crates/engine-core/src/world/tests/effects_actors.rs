@@ -609,3 +609,38 @@ fn a_part_stager_pool_spawn_takes_the_walkers_sweeps() {
     assert_eq!(ahead.effect_pool.active_count(), 1);
     assert_eq!(ahead.effect_pool.active_child_count(), 0);
 }
+
+/// A gate film's seed waits for the recording's opening: until then each
+/// battle pass writes it back after the pass's own work, past the first pass
+/// in its state, and the host's landing on the opening frame writes it once
+/// and lets the rect roll on from there.
+#[test]
+fn a_seed_on_opening_holds_to_the_opening_and_lands_there() {
+    let mut world = World::new();
+    world.battle_ctx.action_state = 0x70;
+    let rect = (0x200u16, 0u16, 2u16, 2u16);
+    world.ambient.vram_rect_seed = vec![(rect, vec![7, 7, 7, 7])];
+    world.ambient.vram_rect_seed_until_action = true;
+    world.ambient.vram_rect_seed_until_state = Some(0x70);
+    world.ambient.vram_rect_seed_on_opening = true;
+    let mut vram = psx_tim::Vram::new();
+    // The first pass in the state does not land it: it holds.
+    assert!(world.apply_battle_vram_moves(&mut vram));
+    assert_eq!(vram.pixel(0x200, 0), 7);
+    assert_eq!(world.ambient.vram_rect_seed_until_state, Some(0x70));
+    vram.write_block(0x200, 0, 1, 1, &9u16.to_le_bytes());
+    assert!(
+        world.apply_battle_vram_moves(&mut vram),
+        "held over the next pass"
+    );
+    assert_eq!(vram.pixel(0x200, 0), 7);
+    // The opening lands it once; the rect is the engine's from then on.
+    vram.write_block(0x200, 0, 1, 1, &9u16.to_le_bytes());
+    assert!(world.land_vram_rect_seed_at_opening(&mut vram));
+    assert_eq!(vram.pixel(0x200, 0), 7);
+    assert!(world.ambient.vram_rect_seed.is_empty());
+    assert!(!world.land_vram_rect_seed_at_opening(&mut vram), "once");
+    vram.write_block(0x200, 0, 1, 1, &9u16.to_le_bytes());
+    world.apply_battle_vram_moves(&mut vram);
+    assert_eq!(vram.pixel(0x200, 0), 9, "no longer held");
+}

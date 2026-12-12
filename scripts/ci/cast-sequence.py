@@ -369,8 +369,10 @@ def child_cmd(a, out: Path) -> Path | None:
     # its displayed frame, two (`retail_scroll_rects_lagged`).
     # The rects the state's fight scrolled with parts since retired, which the
     # replay's fresh fight never runs (`retail_retired_scroll_rects`).
-    env = dict(os.environ, LEGAIA_RC_CHILD_LOG="1", RUST_LOG="error", LEGAIA_RC_SCROLL_LAG="1",
-               LEGAIA_RC_RETIRED_SCROLLS="1")
+    # A `--physical` film lands them on its gate frame instead, which shows
+    # the state's own instant: not taken back at all.
+    env = dict(os.environ, LEGAIA_RC_CHILD_LOG="1", RUST_LOG="error",
+               LEGAIA_RC_SCROLL_LAG="0" if a.physical else "1", LEGAIA_RC_RETIRED_SCROLLS="1")
     if pin:
         # The film's own stream, tried ahead of the search list
         # (`LEGAIA_RC_PIN_SEED`, retail-compare's pin): the first stream that
@@ -1943,6 +1945,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # (`AmbientFxState::vram_rect_seed_lead`). A harness seat.
         if (lead := recording_first_vsync(out)) is not None and lead > 0:
             env["LEGAIA_SEAT_VRAM_RECTS_LEAD"] = str(lead)
+        # A `--physical` film opens on the capture's gate, the frame paired
+        # with the recording's first row, which a state saved partway into its
+        # action state reaches many passes after the engine's first pass in
+        # it: the seed holds to the gate and lands there
+        # (`AmbientFxState::vram_rect_seed_on_opening`). A harness seat.
+        if a.physical:
+            env["LEGAIA_SEAT_VRAM_RECTS_ON_OPENING"] = "1"
     # A `--physical` film opens on the state's own instant, so the frame
     # driver's burning-puff accumulator `ctx[+0x328]` is the state's: its low
     # nibble is the phase of the one or two puffs a step-3 pass sheds, which
