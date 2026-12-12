@@ -82,6 +82,29 @@ pub fn monitors(evl: &ActiveEventLoop) -> Vec<Monitor> {
         .collect()
 }
 
+/// The shape (width over height) of the monitor a window opening at
+/// `position` (physical pixels) lands on: the one holding that corner, else
+/// the primary monitor, else the first. `None` when the desktop reports no
+/// monitor size (the window then keeps the 4:3 step).
+pub fn screen_ratio(position: Option<[i32; 2]>, evl: &ActiveEventLoop) -> Option<f64> {
+    let all = monitors(evl);
+    let holds = |m: &&Monitor| {
+        position.is_some_and(|[x, y]| {
+            x >= m.x && y >= m.y && x < m.x + m.width as i32 && y < m.y + m.height as i32
+        })
+    };
+    let m = all
+        .iter()
+        .find(holds)
+        .copied()
+        .or_else(|| {
+            evl.primary_monitor()
+                .map(|m| legaia_engine_render::window::placement_monitor(&m))
+        })
+        .or_else(|| all.first().copied())?;
+    (m.width > 0 && m.height > 0).then(|| f64::from(m.width) / f64::from(m.height))
+}
+
 /// Where `which` last closed, when that is still on a connected monitor.
 pub fn restore(which: Which, evl: &ActiveEventLoop) -> Option<[i32; 2]> {
     restore_physical(*load().slot(which), &monitors(evl))

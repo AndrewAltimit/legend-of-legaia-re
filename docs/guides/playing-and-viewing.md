@@ -209,6 +209,8 @@ The game window also comes back at the size it was dragged to (`game_size` in
 the same file), or maximized when it closed that way; a size that no longer
 fits the monitor it reopens on is held to that monitor, and moving the
 launcher's *Window size* row (or `--window-scale`) asks for that size instead.
+A saved size that is exactly one of the step's own shapes counts as never
+dragged, so a new *Aspect* reshapes it.
 
 A `launcher.toml` that does not parse (a hand edit gone wrong, a write cut off
 by a crash) is never overwritten with the defaults: the launcher renames it to
@@ -298,7 +300,7 @@ applies.
 | Start here | Look and feel (Enhanced, Original, Custom) | both | - | Enhanced |
 | Start here | Picture (Crisp, Smooth, Scanlines, CRT, LCD, Custom) | `legaia-options.toml` | - | Crisp |
 | Window | Fullscreen (borderless) | `legaia-options.toml` | `F11`, `Alt+Enter` | off |
-| Window | Window size (640x480 .. 1920x1440, steps of 320x240) | `legaia-options.toml` | - | 960x720 |
+| Window | Window size (480 .. 1440 lines in steps of 240, as wide as *Aspect*) | `legaia-options.toml` | - | 720 lines (1280x720 on a 16:9 screen) |
 | Window | Pixel-exact scaling: whole steps of 320x240 only | `legaia-options.toml` | - | off |
 | Window | Aspect: 4:3, 16:9, 16:10, 21:9, Match window (`--aspect`) | `legaia-options.toml` | - | Match window |
 | Window | Resolution: Window, Native 240p, 2x, 3x, 4x (`--render-scale`) | `legaia-options.toml` | - | Window |
@@ -855,10 +857,13 @@ game draws; `--screenshot-chrome` keeps them (for a documentation shot - they
 are timed by the wall clock, so such a capture is not frame-exact). A scripted
 capture's panel does not hold the game, whose frame it is counting ticks to.
 
-**Window size.** The windowed size is a multiple of the PlayStation's
-320x240 picture, `--window-scale 2..6` (3 = 960x720, the default), stored as
-`window_scale` with the fullscreen state in `legaia-options.toml`; the
-launcher's *Window size* row edits it. Both are window chrome: the frame is
+**Window size.** The windowed size is a whole number of the PlayStation's
+240 lines tall, `--window-scale 2..6` (3 = 720 lines, the default), and as
+wide as *Aspect* draws the picture: 960x720 at 4:3, 1280x720 at 16:9, and
+under the default *Match window* the shape of the screen it opens on (held
+between 4:3 and 21:9), so the widescreen default shows in a window too. It is
+stored as `window_scale` with the fullscreen state in `legaia-options.toml`;
+the launcher's *Window size* row edits it and names the size it opens at. Both are window chrome: the frame is
 drawn the same at any surface, and a `--screenshot` run ignores the stored
 pair so a capture never depends on what a player last chose. The picture
 keeps whole steps of 320x240 so text and sprites stay sharp; a window a
@@ -921,7 +926,8 @@ skips this screen.
 
 The view is widescreen by default: *Aspect* starts on *Match window*, so the
 picture fills the window's (or the browser window's) own shape, and a 4:3
-window shows the original 4:3 picture. `4:3` is the original picture; `16:9`,
+window shows the original 4:3 picture. The desktop window opens at the
+screen's shape for that reason (*Window size*). `4:3` is the original picture; `16:9`,
 `16:10` and `21:9` fix the shape (`--aspect`; `--no-widescreen` plays 4:3 for
 one session). The widening is horizontal-plus - the same
 height of the world, more of it at the sides - in the field, in battle, on

@@ -2222,6 +2222,13 @@ impl LauncherApp {
         // screenshot run opens where the desktop puts it.
         if self.screenshot.is_none() {
             setup.position = window_placement::restore(window_placement::Which::Launcher, evl);
+            // The screen the game window opens on, for the *Window size*
+            // row's value (its width follows *Aspect*); a screenshot keeps
+            // the 4:3 value whatever desktop it runs on.
+            let game_at = window_placement::restore(window_placement::Which::Game, evl);
+            if let Some(r) = window_placement::screen_ratio(game_at, evl) {
+                launcher::set_screen_ratio((r * 1000.0).round() as u32, 1000);
+            }
         }
         if let Some((w, h)) = std::env::var(SIZE_ENV)
             .ok()

@@ -28,7 +28,7 @@
     <thead><tr><th>Option</th><th>What it does</th><th>Default</th><th>In game</th></tr></thead>
     <tbody>
       <tr><td>Fullscreen</td><td>Fill the screen with a borderless window.</td><td>off</td><td><kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>Enter</kbd></td></tr>
-      <tr><td>Window size</td><td>The game window's size when not fullscreen: 640x480 to 1920x1440, in steps of the PlayStation's 320x240 picture. Dragging its edge still resizes it.</td><td>960x720</td><td>-</td></tr>
+      <tr><td>Window size</td><td>The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as <em>Aspect</em> draws the picture. Dragging its edge still resizes it.</td><td>720 lines (1280x720 on a 16:9 screen)</td><td>-</td></tr>
       <tr><td>Pixel-exact scaling</td><td>Keep the picture at a whole multiple of 320x240, so every pixel is one size. Off: a window just short of a step shows that step shrunk to fit.</td><td>off</td><td>-</td></tr>
       <tr><td>Aspect</td><td>Widescreen: more of the world at the sides; UI layout places the HUD and menus. Match window fills the window.</td><td>Match window</td><td>-</td></tr>
       <tr><td>Resolution</td><td>Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it.</td><td>Window</td><td>-</td></tr>
@@ -224,7 +224,7 @@
   <p>It is one choice with Explorer's <em>View</em> &gt; <em>Menu colours</em>: either program's change is the other's next time it opens, and Explorer also picks it up when a game it started closes. The Multiplayer screen and the game-mode picker follow it too. A mode in play keeps its own colours, because its text sits on the field and on its table, not on a plate.</p>
 
   <h3 id="window-size">Window size and scaling</h3>
-  <p>The windowed size is a multiple of the PlayStation's 320x240 picture: <code>--window-scale 2..6</code>, where 3 is 960x720, the default. It is stored as <code>window_scale</code>, with the fullscreen state, in <code>legaia-options.toml</code>, and the launcher's <em>Window size</em> row edits it.</p>
+  <p>The windowed size is a whole number of the PlayStation's 240 lines tall: <code>--window-scale 2..6</code>, where 3 (720 lines) is the default. Its width follows <em>Aspect</em>: 960x720 at 4:3, 1280x720 at 16:9, and under the default <em>Match window</em> the shape of the screen it opens on (held between 4:3 and 21:9), so the widescreen default shows in a window too. The row names the size it opens at. It is stored as <code>window_scale</code>, with the fullscreen state, in <code>legaia-options.toml</code>, and the launcher's <em>Window size</em> row edits it.</p>
   <p>The picture keeps whole steps of 320x240 so text and sprites stay sharp. A window a little short of a step draws the frame at that step and shows it shrunk by a few percent to fit, rather than dropping to the step below with black around it. A 960x720 window that a 768-pixel-tall screen hands back at about 960x699 is the usual case.</p>
   <p>The <em>Pixel-exact scaling</em> row (<code>integer_scale</code>) turns that shrink off, for a player who wants every stage pixel the same size at the cost of the black border. Two modes always scale in whole steps:</p>
   <ul class="bullets">
@@ -234,7 +234,7 @@
   <p>Both the size and the fullscreen state are window chrome: the frame is drawn the same at any surface, and a <code>--screenshot</code> run ignores the stored pair so a capture never depends on what a player last chose.</p>
 
   <h3 id="widescreen">Widescreen</h3>
-  <p>The view is widescreen by default: <em>Aspect</em> starts on <em>Match window</em>, so the picture fills the window's own shape, and a 4:3 window shows the original 4:3 picture. <code>4:3</code> is the original picture; <code>16:9</code>, <code>16:10</code> and <code>21:9</code> fix the shape (<code>--aspect</code>, <code>--no-widescreen</code>). It is horizontal-plus - the same height of the world, more of it at the sides - in the field, in battle, on the world map and in the 3D minigames, cutscenes included.</p>
+  <p>The view is widescreen by default: <em>Aspect</em> starts on <em>Match window</em>, so the picture fills the window's own shape, and a 4:3 window shows the original 4:3 picture; the desktop window opens at the screen's shape for that reason (<a href="#window-size">window size</a>). <code>4:3</code> is the original picture; <code>16:9</code>, <code>16:10</code> and <code>21:9</code> fix the shape (<code>--aspect</code>, <code>--no-widescreen</code>). It is horizontal-plus - the same height of the world, more of it at the sides - in the field, in battle, on the world map and in the 3D minigames, cutscenes included.</p>
   <figure class="screenshot wipe-compare">
     <div class="wipe-stage">
       <video class="wipe-video" loop muted playsinline preload="none" width="1280" height="720"
