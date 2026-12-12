@@ -370,7 +370,7 @@ vsyncs more swollen than the frame on the TV.
 ## Walkers, the player and placed objects' clips
 
 The ambient walkers are clocks too - every placement the facing channel counts as
-`ambient` ([the facing channel](../retail-compare.md#the-facing-channel)). Where a wanderer stands and which
+`ambient` ([the facing channel](channels.md#the-facing-channel)). Where a wanderer stands and which
 way it faces is its `rand()` picks since the entry, so the state's seat
 (heading `+0x26`, `retail_walkers`) goes to the child as
 `LEGAIA_SEAT_WALKERS` and stands the walker there on the frame it

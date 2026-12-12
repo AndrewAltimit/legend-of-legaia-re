@@ -174,7 +174,7 @@ engine verdict:
   parks (`A3 <flat> 7F 7F`, or the run-to-tile `CC <flat> 51 7F 7F`), is
   stood on retail's park coordinates with retail's heading, which the beat's
   last walk turned and nothing draws there
-  ([the npcs channel](../retail-compare.md#the-npcs-channel)). The heading is seated also where
+  ([the npcs channel](channels.md#the-npcs-channel)). The heading is seated also where
   the card load already parks the placement: `garmel` `P2[10]` parks Noa and
   Gala with `CC 1B 51 7F 7F 84 09` / `CC 1C 51 7F 7F 84 10` (compass index
   `4`, `0x800`), and a load past it hides them facing their spawn's `0`
