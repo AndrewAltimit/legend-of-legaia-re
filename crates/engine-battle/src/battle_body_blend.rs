@@ -17,6 +17,10 @@
 //! rule where retail does, to the prims: [`apply_body_blend`] rewrites the
 //! body's TSB words, and the ordinary opaque / blend passes do the rest.
 //!
+//! A body whose node raises `+0x42` draws through the table renderer
+//! `FUN_8002735C` instead, which replaces the page's rule rather than ORing
+//! it ([`table_page_word`], [`apply_table_body_blend`]).
+//!
 //! REF: FUN_80043390 (the ABE / ABR OR into each packet), FUN_8004DC68
 
 /// The `IR0` the prim leaves cue with for a draw's colour word and weight
@@ -62,6 +66,69 @@ pub fn apply_body_blend_words(blend: &mut [u16], mode: Option<u8>) {
     for b in blend {
         *b |= legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT | (u16::from(abr & 3) << 5);
     }
+}
+
+/// The command byte the table renderer `FUN_8002735C` gives every packet of
+/// a body drawn under colour word `word`: the group's mode byte (header byte
+/// `7`) with bits `0` and `3` dropped (`andi 0xf6`, modulated triangles: the
+/// renderer fans each quad into two), and the semi-transparency bit `0x02`
+/// raised when the word's bit 31 is (`bgez` at `0x80027490`, `ori 0x2` at
+/// `0x80027498`).
+// PORT: FUN_8002735C (0x80027480..0x800274B0, the packet command)
+pub fn table_packet_code(mode: u8, word: u32) -> u8 {
+    (mode & 0xF6) | if word & 0x8000_0000 != 0 { 2 } else { 0 }
+}
+
+/// The page word the table renderer's packets carry. Unlike the dispatcher,
+/// which ORs the word's ABR over the primitive's, the table renderer
+/// **replaces** it: the clip `FUN_80027F00` keeps the primitive's page bits
+/// `0x19F` (`andi v1,v1,0x19f` at `0x80028114`) and ORs the row's halfword
+/// `+6` over them (`0x80028118..0x80028124`), which the renderer sets to the
+/// word's `((word >> 24) & 3) << 5` under bit 31 and to `0` otherwise
+/// (`0x800274A0..0x800274B0`). So a semi-transparent group drawn this way
+/// blends at `B/2 + F/2` unless the word names another rule.
+// PORT: FUN_80027F00 (0x8002810C..0x80028124, the page word), FUN_8002735C (0x800274A0..0x800274B0)
+pub fn table_page_word(tpage: u16, word: u32) -> u16 {
+    (tpage & 0x19F) | table_abr(word) << 5
+}
+
+fn table_abr(word: u32) -> u16 {
+    if word & 0x8000_0000 != 0 {
+        ((word >> 24) & 3) as u16
+    } else {
+        0
+    }
+}
+
+/// [`table_packet_code`] and [`table_page_word`] on a body's per-vertex
+/// `[cba, tsb]` words, for a body drawn through the table renderer (its node's
+/// `+0x42` raised): the ABR field takes the word's rule or `0`, and the word's
+/// bit 31 raises the ABE (bit 15) over the group's. The port's tag bits
+/// above the page (`0x0200..0x4000`) stay; they carry no GPU state.
+pub fn apply_table_body_blend(cba_tsb: &mut [[u16; 2]], word: u32) {
+    for ct in cba_tsb {
+        ct[1] = table_blend_word(ct[1], word);
+    }
+}
+
+/// [`apply_table_body_blend`] for an untextured colour mesh's blend words:
+/// its packets take the ABE the same way, and draw under the texpage the
+/// body's textured packets left, whose ABR the table renderer set.
+pub fn apply_table_body_blend_words(blend: &mut [u16], word: u32) {
+    for b in blend {
+        *b = table_blend_word(*b, word);
+    }
+}
+
+fn table_blend_word(tsb: u16, word: u32) -> u16 {
+    let abe = word & 0x8000_0000 != 0;
+    (tsb & !(3 << 5))
+        | table_abr(word) << 5
+        | if abe {
+            legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT
+        } else {
+            0
+        }
 }
 
 /// Whether the colour word selects handler bank 2 (bit `0x04000000`,
@@ -175,6 +242,22 @@ mod tests {
         assert_eq!(draw_colour_semi_mode(0x8100_4020), Some(1));
         assert_eq!(draw_colour_semi_mode(0x0300_0000), None, "no ABE");
         assert_eq!(draw_colour_semi_mode(0x2008_0200), None, "neutral");
+    }
+
+    #[test]
+    fn the_table_renderer_replaces_the_pages_rule() {
+        // A semi group's page with ABR 2: opaque word -> ABR 0, the fade's
+        // `0x81` -> ABR 1, the ghost's `0x83` -> ABR 3; ABE from the group
+        // or the word.
+        let mut ct = [[0x7DC0, 0x8055], [0x7DC1, 0x0015]];
+        apply_table_body_blend(&mut ct, 0x0000_4020);
+        assert_eq!(ct, [[0x7DC0, 0x8015], [0x7DC1, 0x0015]]);
+        apply_table_body_blend(&mut ct, 0x8100_4020);
+        assert_eq!(ct, [[0x7DC0, 0x8035], [0x7DC1, 0x8035]]);
+        assert_eq!(table_page_word(0x0255, 0x8300_0000), 0x0075);
+        assert_eq!(table_page_word(0x0255, 0x0300_0000), 0x0015);
+        assert_eq!(table_packet_code(0x3E, 0), 0x36);
+        assert_eq!(table_packet_code(0x3C, 0x8000_0000), 0x36);
     }
 
     #[test]

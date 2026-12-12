@@ -213,8 +213,15 @@ struct Corner {
 /// (`the_renderer_loads_the_corners_the_port_decodes`); a primitive retail
 /// culls is not compared. The light-source rows' quads, whose corners this
 /// renderer reads off the normal block, are skipped as there.
+///
+/// Each object is drawn under a body colour word (`a1`) whose mode byte
+/// varies: the packet's command byte (the row's byte 2, `0x80027E68`) and its
+/// page word (the ring's `+0x1E`, `0x80027E38`) are held against
+/// `battle_body_blend::table_packet_code` / `table_page_word`, the rule the
+/// hosts give a body drawn through this renderer.
 #[test]
 fn the_renderer_clips_and_shades_what_the_port_draws() {
+    use legaia_engine_battle::battle_body_blend::{table_packet_code, table_page_word};
     use legaia_engine_effects::object_effect::{MeshClip, far_arm_mesh};
     differential!(scus(RENDER), scus(CLIP), scus(0x8002_9724));
     let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
@@ -226,9 +233,13 @@ fn the_renderer_clips_and_shades_what_the_port_draws() {
     cpu.watched.insert(0x8002_9724);
     cpu.stub(0x8003_D1A4, 0);
     let emitted: Rc<RefCell<BTreeMap<u32, Vec<Corner>>>> = Rc::default();
+    let modes: Rc<RefCell<BTreeMap<u32, (u8, u16)>>> = Rc::default();
     {
         let e = emitted.clone();
+        let md = modes.clone();
         cpu.hook(EMIT, move |r, m| {
+            md.borrow_mut()
+                .insert(r.r[7] - TMD, (m.rd8(r.r[5] + 2), m.rd16(r.r[6] + 0x1E)));
             let ring = (0..r.r[4])
                 .map(|k| {
                     let at = r.r[6] + 0x10 * k;
@@ -265,6 +276,7 @@ fn the_renderer_clips_and_shades_what_the_port_draws() {
     cpu.step_budget = 50_000_000;
     let mut rng = crate::common::Rng(0x544D_4443);
     let (mut compared, mut cut, mut empty) = (0usize, 0usize, 0usize);
+    let (mut semi, mut modes_checked) = (0usize, 0usize);
     let mut shapes = [0usize; 4];
     let mut failures = Vec::new();
     for entry in (0..1233).step_by(3) {
@@ -304,8 +316,18 @@ fn the_renderer_clips_and_shades_what_the_port_draws() {
                 cpu.gte.write_ctrl(27, 0);
                 cpu.gte.write_ctrl(28, 0);
                 emitted.borrow_mut().clear();
+                modes.borrow_mut().clear();
                 counts.borrow_mut().clear();
-                let stop = cpu.call(RENDER, &[obj, 0, 0]);
+                // The colour word's mode byte: opaque, or bit 31 with any
+                // rule (the fade's `0x81`, the ghost's `0x83`); its colour
+                // bytes stay zero, as the cue weight `a2` does.
+                let word = match rng.below(4) {
+                    0 => 0,
+                    1 => rng.below(4) << 24,
+                    _ => 0x8000_0000 | rng.below(4) << 24,
+                };
+                semi += usize::from(word != 0 && word & 0x8000_0000 != 0);
+                let stop = cpu.call(RENDER, &[obj, word, 0]);
                 assert_eq!(stop, Stop::Returned, "entry {entry} object {k}");
                 let groups = iter_groups_lenient(
                     bytes,
@@ -383,6 +405,19 @@ fn the_renderer_clips_and_shades_what_the_port_draws() {
                             failures.push(format!("{ctx}: {count} corners, no packet call"));
                             continue;
                         };
+                        let (code, page) = modes.borrow()[&at];
+                        let want_code = table_packet_code(g.header.mode, word);
+                        let page_ok = !textured || page == table_page_word(p.tsb, word);
+                        if code != want_code || !page_ok {
+                            failures.push(format!(
+                                "{ctx} word {word:#010x}: retail code {code:#04x} page {page:#06x}, \
+                                 port code {want_code:#04x} page {:#06x} (prim page {:#06x})",
+                                table_page_word(p.tsb, word),
+                                p.tsb
+                            ));
+                            continue;
+                        }
+                        modes_checked += 1;
                         if out.positions.len() != got.len() {
                             failures.push(format!(
                                 "{ctx}: retail {} corners {got:?}, port {}",
@@ -428,12 +463,20 @@ fn the_renderer_clips_and_shades_what_the_port_draws() {
             }
         }
     }
-    eprintln!("{compared} compared, {cut} cut, {empty} emptied, shapes {shapes:?}");
+    eprintln!(
+        "{compared} compared, {cut} cut, {empty} emptied, shapes {shapes:?}, \
+         {semi} semi words, {modes_checked} packet modes"
+    );
     let n = failures.len();
     failures.truncate(12);
     assert!(n == 0, "{n} mismatches:\n{}", failures.join("\n"));
     assert!(
-        compared > 10_000 && cut > 200 && empty > 1_000 && shapes.iter().all(|&s| s > 100),
-        "{compared} {cut} {empty} {shapes:?}"
+        compared > 10_000
+            && cut > 200
+            && empty > 1_000
+            && shapes.iter().all(|&s| s > 100)
+            && semi > 100
+            && modes_checked > 5_000,
+        "{compared} {cut} {empty} {shapes:?} {semi} {modes_checked}"
     );
 }

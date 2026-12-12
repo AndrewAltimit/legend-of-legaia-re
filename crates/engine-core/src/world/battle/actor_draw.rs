@@ -145,6 +145,35 @@ impl BattleActorDrawPlan {
         }
     }
 
+    /// [`Self::apply_body_blend`] for a body drawn through the table
+    /// renderer `FUN_8002735C` (`table` true: its node's `+0x42` raised,
+    /// `battle_draws::battle_actor_table_rendered`). That renderer replaces
+    /// each page's ABR with the word's rule, or `0` while the word lacks bit
+    /// 31, where the dispatcher ORs it
+    /// ([`legaia_engine_battle::battle_body_blend::apply_table_body_blend`]).
+    /// Both hosts call this on a body's textured stream.
+    pub fn apply_body_blend_on(&self, cba_tsb: &mut [[u16; 2]], table: bool) {
+        use legaia_engine_battle::battle_body_blend as bb;
+        if table {
+            // The renderer has no handler banks: bank 2's flat packets are
+            // the dispatcher's.
+            bb::apply_table_body_blend(cba_tsb, self.draw_colour);
+        } else {
+            self.apply_body_blend(cba_tsb);
+        }
+    }
+
+    /// [`Self::apply_body_blend_color`] with the table renderer's rule when
+    /// `table` is set ([`Self::apply_body_blend_on`]).
+    pub fn apply_body_blend_color_on(&self, mesh: &mut legaia_tmd::mesh::ColorMesh, table: bool) {
+        use legaia_engine_battle::battle_body_blend as bb;
+        if table {
+            bb::apply_table_body_blend_words(&mut mesh.blend, self.draw_colour);
+        } else {
+            self.apply_body_blend_color(mesh);
+        }
+    }
+
     /// Whether the body's colour word takes handler bank 2 (flat packets).
     pub fn flat_bank(&self) -> bool {
         legaia_engine_battle::battle_body_blend::draw_colour_flat_bank(self.draw_colour)
