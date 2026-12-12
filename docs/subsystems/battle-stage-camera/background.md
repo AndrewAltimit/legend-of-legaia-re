@@ -242,7 +242,7 @@ outside a cast holds `0x8007B7B0 = 0xC0C0C0`. The stage loader `FUN_800513F0`
 seeds the floor value (`0x80051C84`), so every fight's floor fades in over 48
 vsyncs from the stage load. The frame driver calls that loader on its first
 pass at entry counter `gp+0x330 >= 0x84` (`0x80046F04`, `jal 0x800513F0` at
-`0x80046F74`), four units into the [entry sweep](../battle-stage-camera.md#the-battle-entry-sweep),
+`0x80046F74`), four units into the [entry sweep](camera-framing.md#the-battle-entry-sweep),
 and runs `FUN_80050120` later in the same pass, so the load pass already
 ramps once: `s5_tetsu_battle`, at counter `0xAF`, holds base `0x76` - 43 units
 of ramp - and near colour `0xB6`. The port holds the floor until its sweep

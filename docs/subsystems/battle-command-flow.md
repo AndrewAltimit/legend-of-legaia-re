@@ -1567,10 +1567,10 @@ back sooner than this capture's about 3400 vsyncs from mode `0x15`.
 **The arrival starts after the entry sweep.** The flow byte reaches `0x0C`
 only in state `0x0A`'s `0xB5` arm, and the frame driver calls the battle tick
 only once its entry counter has parked at `0xFF`
-([the entry sweep](battle-stage-camera.md#the-battle-entry-sweep)); until
+([the entry sweep](battle-stage-camera/camera-framing.md#the-battle-entry-sweep)); until
 then the stage-2 arm has neither its ramp mode nor the module. Through the
 sweep the boss seat stays as the stage loader left it, blanked
-([the entry fade](battle-stage-camera.md#the-battle-entry-fade)).
+([the entry fade](battle-stage-camera/camera-opening.md#the-battle-entry-fade)).
 `cort_evolved_card_battle_init` (flow `0x00`, counter `0x97`) shows exactly
 that: the sweep's own camera, the bare flesh wall, the party's backs and no
 Cort. The engine's loader is synchronous, so its side-band pass holds the

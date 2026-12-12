@@ -129,7 +129,7 @@ the double buffer's own lag (`displayed_lag_vsyncs`, `RetailBattle::image_drive`
 two passes for the PCSX-Redux boss openings, one for `s5_tetsu_battle`, saved
 after the flip. The headless channels read the RAM's own counter. The two
 differ most in the
-[battle-entry fade](../../subsystems/battle-stage-camera.md#the-battle-entry-fade),
+[battle-entry fade](../../subsystems/battle-stage-camera/camera-opening.md#the-battle-entry-fade),
 which falls `0xFF / 0x14` a vsync: the two PCSX-Redux boss openings hold its
 block at `25` and show `102` (step `3`) and `76` (step `2`). The opening
 also waits for a monster body only while it is drawable or hidden

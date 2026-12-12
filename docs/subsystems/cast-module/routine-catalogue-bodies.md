@@ -72,7 +72,7 @@ Notes on individual arms:
   ahead of arm 0's case 6 (`jal 0x801D5854` at `0x801F7450`), so the walk's first table already
   heads for the halved depth (TR z `4792`, `4189`, `3736` toward `2380`), and arm 1's way out
   doubles it back after its own case 6 (`0x801F7B24`). Each case 6 call builds the table on the
-  walker's per-frame increments, as [a module's case 8](../battle-stage-camera.md#a-modules-call-into-case-8)
+  walker's per-frame increments, as [a module's case 8](../battle-stage-camera/camera-action-shots.md#a-modules-call-into-case-8)
   does. On `--retail-steps` the film reads `.9962` against `.9773`. Grade `disassembly` + `capture`.
 - **PROT 0941 `0x51` (enemy Steal) reaches no damage wrapper.** Its ten
   distinct `jal` targets are `0x80019B28`, `0x8003CA78`, `0x8003CAC4`,
@@ -341,7 +341,7 @@ the caster keeps the band's hide on every pass the arm holds. The retail kernel 
 (`capture_cameras`, band seats) reads it there; a port that wrote on the first unheld-looking pass
 showed the caster `(0x20080200, 0)` where retail's executed routine leaves `(0, 0xFF)`.
 The arm calls case 8 on the caster every pass ahead of that test
-([the module's end frame](../battle-stage-camera.md#a-modules-call-into-case-8)), and the shot
+([the module's end frame](../battle-stage-camera/camera-action-shots.md#a-modules-call-into-case-8)), and the shot
 frames the victim's body pair through her knockdown. On `--retail-steps`
 `vozz_gizam_water_column` reads `.9935` with the three (arm 7 `.990`, `0x51` `.984`). Grade
 `disassembly` + `capture`.

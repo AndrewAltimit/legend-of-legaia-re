@@ -33,7 +33,7 @@ reads `.855` against `.772` on `chitei2_gilium_thunder_storm`. Grade `disassembl
 
 The scatter's density follows the frame step: retail reads step `4` through arms 4
 to 6 and the engine's default is `2`, so the engine seats twice retail's sparks a
-vsync ([the frame step](../battle-stage-camera.md#the-battle-frame-step-is-the-frames-own-cost)).
+vsync ([the frame step](../battle-stage-camera/camera-action-shots.md#the-battle-frame-step-is-the-frames-own-cost)).
 
 Arms 4 to 6 each arm the wash every pass: `0x202020` on arm 4 (its high half
 set in the switch's delay slot, [presentation calls](port-presentation.md)), `0x102010` on

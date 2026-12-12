@@ -243,7 +243,7 @@ the HP bar in the frame now read retail's.
 ## The shot an earlier actor left
 
 A pre-cast capture parks in `0x0A` behind whoever acted before the caster, and
-the camera still [frames that actor](../../subsystems/battle-stage-camera.md#how-a-frames-camera-is-chosen),
+the camera still [frames that actor](../../subsystems/battle-stage-camera/camera-framing.md#how-a-frames-camera-is-chosen),
 landed. The drive runs a spent party member's Spirit ahead of the caster in its
 own key order and sits a spent monster out, so its last actor is often not
 retail's and sometimes cannot be. When the seat `ctx[+0x13]` reads a spent key

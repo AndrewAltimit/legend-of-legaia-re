@@ -255,7 +255,7 @@ Resets ctx counters at `+0x6DA..+0x6DB`; seeds the [turn cursor](#the-turn-curso
 
 #### State `0x0A` - Pre-action wait
 
-Calls `func_0x8003F2B8(1)`, the `CdSync(1)` poll of the drive's last command, and stays while it answers busy: the command in flight is the `CdlSeekL` the battle seek-ahead selector `FUN_8004DA00` issues for the acting seat's voice file ([audio](audio.md#the-pre-action-wait-polls-the-selectors-seek)). Arms no camera framing; while it waits the yaw turns, by the orbit's `-2 * step` on the round's first turn (`0x801E5BE4..0x801E5C04`) and by the yaw counter's `4 * step / 3` behind an earlier one, the fork on the turns-begun counter `0x801F69D0` at `0x801E2B9C` ([battle-stage-camera](battle-stage-camera.md#how-a-frames-camera-is-chosen)). Port: `World::tick_voice_seek_selector` runs the selector every battle frame and `World::voice_seek_busy` answers this poll.
+Calls `func_0x8003F2B8(1)`, the `CdSync(1)` poll of the drive's last command, and stays while it answers busy: the command in flight is the `CdlSeekL` the battle seek-ahead selector `FUN_8004DA00` issues for the acting seat's voice file ([audio](audio.md#the-pre-action-wait-polls-the-selectors-seek)). Arms no camera framing; while it waits the yaw turns, by the orbit's `-2 * step` on the round's first turn (`0x801E5BE4..0x801E5C04`) and by the yaw counter's `4 * step / 3` behind an earlier one, the fork on the turns-begun counter `0x801F69D0` at `0x801E2B9C` ([battle-stage-camera](battle-stage-camera/camera-framing.md#how-a-frames-camera-is-chosen)). Port: `World::tick_voice_seek_selector` runs the selector every battle frame and `World::voice_seek_busy` answers this poll.
 
 **Next:** `0x0C` when ready, else stays.
 
@@ -476,7 +476,7 @@ The call does not test the actor's side: a monster's heal or buff (a spell recor
 #### State `0x40` - Spirit - post-damage
 
 `FUN_801D5854(target, 6)`. For a gauge extension (class `5`) it grows the bar at `ctx[+0x1080]+0xE` one frame step toward `ctx[+0x6DC] - 6` and, on the same passes, steps the AP plate `_DAT_801F6968+0x10` toward `ctx[+0x6DE]` (`0x801E415C..0x801E4204`). The countdown is tested before it steps: a `ctx[+0x6D8]` at or above `0` loses a frame step and the pass ends (`0x801E4210` into `0x801E53E8`), so the band leaves on the pass after it goes negative. Then a target in a table seat (`+0x1DD < 7`) that is alive, on a non-idle clip and lit (`+0x04 != 0`) holds the band; otherwise it sets `actor[+0x1DE] = 0`, frames a party caster at `0x800` and leaves (`0x801E4268..0x801E4294`).
-The head's framing call runs on that last pass too, so the camera turns from the patient to the caster only on the Done band's pass ([the band's exit](battle-stage-camera.md#the-done-band-0x500x52)). Port: `spirit::spirit_post_damage`.
+The head's framing call runs on that last pass too, so the camera turns from the patient to the caster only on the Done band's pass ([the band's exit](battle-stage-camera/camera-action-shots.md#the-done-band-0x500x52)). Port: `spirit::spirit_post_damage`.
 
 **Next:** `0x50`.
 
@@ -520,7 +520,7 @@ Entered from `0x51` only when the killing blow absorbed a Seru (`ctx[+0x269]` no
 
 #### State `0x5A` - End-of-action gate
 
-Arms the finished actor's framing first (`0x801E6428..0x801E6470`): [case 8 for an Attack, nothing for a Run, case 6 otherwise](battle-stage-camera.md#how-a-frames-camera-is-chosen). It stands through the next actor's setup.
+Arms the finished actor's framing first (`0x801E6428..0x801E6470`): [case 8 for an Attack, nothing for a Run, case 6 otherwise](battle-stage-camera/camera-framing.md#how-a-frames-camera-is-chosen). It stands through the next actor's setup.
 
 Iterates the first seven actor-table slots clearing per-actor anim flag bits (`+0x8 &= 0x7CFFFFFF`, `+0x21F = 0`). On a slot that is alive (`+0x14C != 0`) or a party seat (`s < ctx[+0x00]`) it also clears `+0x36`, `+0x21C` and `+0x225` (`0x801E64E4..0x801E64FC`), so a dead monster keeps its defeat fade while a living actor's render flag and capture byte reset at every action's end.
 

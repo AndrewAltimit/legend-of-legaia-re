@@ -2153,7 +2153,7 @@ Grade `capture`.
 
 Retail's frames do not all last their step. The frame driver `FUN_80016B6C`
 sets the step from the slowest of the last sixteen frames, capped at `4`
-([the frame step](../subsystems/battle-stage-camera.md#the-battle-frame-step-is-the-frames-own-cost)),
+([the frame step](../subsystems/battle-stage-camera/camera-action-shots.md#the-battle-frame-step-is-the-frames-own-cost)),
 and paces the loop with `VSync(step)`. A frame that costs more than `4`
 vsyncs, or more than the step the ring has not caught up to yet, takes longer:
 its timers still drain one step, so on wall vsyncs retail's arm runs long
@@ -3106,7 +3106,7 @@ the top of the frame and the engine's stops at a diagonal), Doomsday's `0x51` (`
 `.638`: Cort walks `+5` / `+5` a pass back to `(-117, 698)` after the capture band, the engine's
 stands) and the rand stream's sparks (Thunder Punch, Tornado Flame). Two shared content
 causes were found this way: the Spirit / Item band's exit framing
-([battle-stage-camera](../subsystems/battle-stage-camera.md#the-done-band-0x500x52)) and the
+([battle-stage-camera](../subsystems/battle-stage-camera/camera-action-shots.md#the-done-band-0x500x52)) and the
 `DAMAGE` cluster's open two battle frames after a cast's hit
 ([battle-hud](../subsystems/battle-hud.md)).
 

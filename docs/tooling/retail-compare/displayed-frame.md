@@ -78,7 +78,7 @@ A camera still closing on its framing draws the displayed
 frame well short of the RAM's pose, and the ease is fastest at its start.
 The walker `FUN_8002149C` steps each component by `increment * frame_step`
 a pass and the re-arm sets `ceil((gap + frame_step * increment) / 0xC)`
-([battle-stage-camera](../../subsystems/battle-stage-camera.md#the-tween-is-an-ease-out)),
+([battle-stage-camera](../../subsystems/battle-stage-camera/camera-framing.md#the-tween-is-an-ease-out)),
 so the pass before stood one step back and each earlier one
 `gap / (0xC - frame_step)` further again (`displayed_cam_live`, the divisor
 read off the table's largest increment). That read is held to the divisors
@@ -111,7 +111,7 @@ at step `3`, twelve units, where a fixed eight left the close-up on the
 leader's back a few pixels round. A landed pre-seed capture
 (flow `0xFF`, action `0x0A`) sits in the wait arm, whose yaw store forks on the
 round's turns-begun counter `0x801F69D0` (`0x801E2B9C`,
-[battle-stage-camera](../../subsystems/battle-stage-camera.md#how-a-frames-camera-is-chosen)).
+[battle-stage-camera](../../subsystems/battle-stage-camera/camera-framing.md#how-a-frames-camera-is-chosen)).
 Behind an earlier turn the arm drifts the yaw forward by the counter's `4 * step / 3`
 a pass, so the displayed frame stood that much short of the RAM's, each pass on its
 own step (`RetailBattle::display_wait_yaw_back`): `noaru_songi_pre_genocidal_cannon`
