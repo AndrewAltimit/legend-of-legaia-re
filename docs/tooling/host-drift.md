@@ -2954,7 +2954,7 @@ channel. The cast-audio dispatcher `FUN_801F3990`
 (`engine-battle-vm::battle_cast_cue::cast_audio_cue`) emits a cue band - player leg
 `char_kind * 0x10 + 0xF8 ..`, enemy leg `0x20C..0x20E` - that neither measured
 retail cast raised (`capture`, N = 2;
-[`cast-module.md`](../subsystems/cast-module.md#the-casts-own-cd-xa-voice)), so
+[`cast-module.md`](../subsystems/cast-module/cast-voice.md#the-casts-own-cd-xa-voice)), so
 both hosts decline it (`voice_declined`).
 
 The voice is a property of the spell's **module**. Each of the 64 slot-B cast
@@ -3006,7 +3006,7 @@ The gates around it:
   (`side_band_streaming`).
 - `FUN_8003DE7C(1)` is a data stream read in flight, not the last clip: a
   voice inside a sounding clip's span replaces it
-  ([cast module](../subsystems/cast-module.md#the-casts-own-cd-xa-voice);
+  ([cast module](../subsystems/cast-module/cast-voice.md#the-casts-own-cd-xa-voice);
   `World::battle_stream_read_in_flight`).
 
 Not this path: the arts shout (`FUN_8004C140`, `XA2` / `XA4` / `XA6`) plays on

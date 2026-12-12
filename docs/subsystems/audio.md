@@ -3364,13 +3364,13 @@ descriptor word copied into the CD-read staging window):
 #### The cast voice in the engine
 
 A Seru cast's voice is the paged slot-B module's own `FUN_8004FCC8` head cue
-([`cast-module.md`](cast-module.md#the-casts-own-cd-xa-voice)). The engine
+([`cast-module.md`](cast-module/cast-voice.md#the-casts-own-cd-xa-voice)). The engine
 scans it off the module's bytes at the arming seam
 (`legaia_engine_battle_vm::battle_cast_cue::module_head_cue`), runs the dispatcher's
 CD-XA arm with its two gates (`admit_voice_cue`; the `ctx[+0x276]` side-band
 stage is `0` on a resident side-band, and `FUN_8003DE7C(1)` is a data stream
 read in flight, which the port has only for the side-band read's stand-in:
-[a sounding clip does not hold it](cast-module.md#the-casts-own-cd-xa-voice)) and raises the starter triple on
+[a sounding clip does not hold it](cast-module/cast-voice.md#the-casts-own-cd-xa-voice)) and raises the starter triple on
 `battle_xa_cues`. Neither host decodes the seventeen voice files up front: a
 `(slot, channel)` the clip bank lacks is read from the file's first sector to
 the starter's stop point and that one channel decoded

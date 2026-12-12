@@ -468,7 +468,7 @@ A shout's commands load its own pass from its seek's end, and the port times the
 
 ### A summon's opening on Mednafen
 
-**Known.** Priced on a seeking drive, the side-band stage drops `-1` to `5` vsyncs past the module's arm 1 on Orb, Theeder, Nighto and Swordie, where retail drops it `-1` to `9` past ([the side-band token](../subsystems/cast-module.md#the-side-band-token)). Grade `capture`.
+**Known.** Priced on a seeking drive, the side-band stage drops `-1` to `5` vsyncs past the module's arm 1 on Orb, Theeder, Nighto and Swordie, where retail drops it `-1` to `9` past ([the side-band token](../subsystems/cast-module/cast-voice.md#the-side-band-token)). Grade `capture`.
 
 The flash's frames are retail's ring law over frames the interpreter reproduces. Frame-stepped Mednafen recordings of both states (`frame-cost-film.py --ram-out`, `captures/film-retail/_w76-s4c/mednafen-0x34/`),
 each frame's image seated in the retail interpreter (`battle-cost --frame-image --console-clock --mode irq`), read Mednafen's CPU word `gp+0x3A8` through `0x34` to within `5` hblanks on one-blank frames and `20` under on two-blank ones, the eighteen hblanks a blank Mednafen adds ([a Mednafen frame](../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)). Theeder's flash costs `371` falling to `149`, Nighto's `202` falling to `86`. Theeder's ring holds step `3` sixteen passes past the close-up's last `531`, then `2`; Nighto's opens on `3` for a pass, runs `2`, and ends on `1`. Grade `capture`.

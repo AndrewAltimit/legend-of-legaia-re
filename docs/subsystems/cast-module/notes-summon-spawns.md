@@ -170,7 +170,7 @@ retail frame and an engine frame of these arms is where the volleys fall,
 which is `rand()`.
 
 Palma's arm 1 holds on the side-band token `ctx[+0x276]`
-(`0x801F6D58..0x801F6D60`, [The side-band token](../cast-module.md#the-side-band-token)): its
+(`0x801F6D58..0x801F6D60`, [The side-band token](cast-voice.md#the-side-band-token)): its
 four-slot read outlasts most of the sustain, and with the stage cleared at
 once the arm-3 / 4 sweep ran a sustain early. Palma's arm 7 holds until the
 creature plays clip `2`, which arm 6 stages bare (`sb v0,0x1da(s4)` at
@@ -351,7 +351,7 @@ pass; without it the row filled the screen where retail frames it small in
 the distance. Mule's arm 1 waits on the side-band applier stage
 `ctx[+0x276]` and arm 2 on the band timer; the stage stays up for the
 engine's stand-in for the applier's reads
-([The side-band token](../cast-module.md#the-side-band-token)), so the two arms split their
+([The side-band token](cast-voice.md#the-side-band-token)), so the two arms split their
 sum as retail's do. Mule's part kills are carried by their parked handles
 (`cast_module_camera::mule_arm_kills`): arm 12 halts arm 3's bubble volley,
 arm 14 arm 12's three creature-borne parts, arm 16 arm 15's far parts and
