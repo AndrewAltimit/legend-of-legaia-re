@@ -308,7 +308,7 @@ at the stepped-back seat for the pass it lands on, and the knockdown slides from
 last restore left, holding `-207` where the port slid to `-343` without it. The port restores on
 the pass head only (`CastFxState::spore_gas_pin`): Vahn's live and display pairs then read
 retail's to the unit through the knockdown, and the film reads `.9918` against `.9842` on
-`--retail-steps` (arm 4 `.941` to `.962`), `.9828` against `.9762` plain. Grade `disassembly` +
+`--retail-steps`, `.9828` against `.9762` plain. Grade `disassembly` +
 `capture`.
 
 **Spore Gas's four hits** are not a fold. Arm 3's pass seeds a beat word at `scalar <<

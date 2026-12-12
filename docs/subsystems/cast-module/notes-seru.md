@@ -91,8 +91,7 @@ reaches blue as arm 5 ends, whose exit stores the arm `0` back (`0x801F70A4`).
 The host carries a seat-pass store of the colour word or the flag only where the
 tick made it (`ModuleCamState::creature_tint`); with the pair carried whole, a
 flag-only store wrote the seat's stale neutral word over the installer's and the
-creature stood flat blue from its first frame (`0x82`'s arm 5 `.960` to `.999` on
-`--retail-steps`). Grade `disassembly` + `capture`.
+creature stood flat blue from its first frame. Grade `disassembly` + `capture`.
 
 The module prints its own line: the spell name on arm 5's exit (measured at
 `0x801F7024`, printed at `0x801F707C` on centre `0xA6`), cleared on arm 6's

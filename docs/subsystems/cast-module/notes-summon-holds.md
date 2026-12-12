@@ -186,7 +186,7 @@ tick runs behind the module's whole pass, so the routine reads the budget the pa
 `0x92` recording draws `1033` words on the frame that leaves arm 5 and `1031`, `1025`,
 `1024` on the next three, one roll a free record and four words a seeded drop; called on
 every tick the port drew about `4100`. With the one call the plain film holds retail's
-words through arm 9 (`.9964` for `.9859`, arm 6 `1.000` for `.957`). Grade `capture`. Arm `3`'s exit
+words through arm 9. Grade `capture`. Arm `3`'s exit
 prints the spell name at the label's place and arm `5`'s exit the attack name over it
 (`0x801F6E08..0x801F6E94`, `0x801F6F70..0x801F6FC0`). Arm `8`'s exit frames the cast's target off the creature's
 target byte `+0x1DD` (the caster's, copied by the installer at

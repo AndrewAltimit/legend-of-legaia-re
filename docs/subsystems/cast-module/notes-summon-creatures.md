@@ -170,8 +170,7 @@ Each pass of the chase seats a trail disc on the creature it has just banked
 trio `+0x44..+0x48`, so every disc keeps that pass's bank for its life: a
 `--retail-parts` recording holds each at `+0x28 = 0x100` or `0xF00` through the turns.
 Seated on the facing alone the discs lay flat and the fire trail stood wider and
-brighter than retail's (`0x8D`'s arm `0xC` `.955` to `.998`, arm `0xD` `.977` to `.997`
-on retail's steps). Any record a module seats on `creature + 0x34` / `creature + 0x44`
+brighter than retail's. Any record a module seats on `creature + 0x34` / `creature + 0x44`
 takes the pitch and roll with the facing (`World::stage_module_arm_spawns`).
 The chase is one call a pass: the hit loop, the trade and the turn run once on the
 pass's opening tick, the turn by the pass's own frame step. A `--watch` of the target
@@ -465,16 +464,15 @@ The port issued the seek as arm 1 opened, as it does for a module whose seek arm
 call, so the drive was long done and the poll never held, four passes and four `rand()` words
 short of retail's from arm 2 on, on every seat. Issued on the pass that leaves arm 1
 (`World::module_seek_on_arm_exit`, as PROT 0905's), the film's seek seat settles and the
-`0x8F` film holds retail's words to the end of the cast on retail's steps (`.9868` for
-`.9828`, arm 8 `1.000` for `.974`). Grade `disassembly` + `capture`.
+`0x8F` film holds retail's words to the end of the cast on retail's steps. Grade `disassembly` + `capture`.
 
 The climb's gate reads the TR y global itself (`lw a1,0x4(0x800840B8)` at `0x801F6CF0`).
 Arm 1's first climb lands on the pass whose walker stores arm 0's one-frame cut back on its
 endpoint, so that climb is spent and the arm climbs `128` more times, leaving at TR y `2048`
-and pitch `3584`. The port's module-side mirror (`ModuleCamState::tr_y`) kept the spent climb
-and let the arm go a vsync early at `2040` / `3588`, an offset the rest of the cast held; the
-mirror now reads the battle camera's TR y on every tick, and the `0x8F` film's camera holds
-retail's pose on every paired row. Grade `disassembly` + `capture`.
+and pitch `3584`. The port's module-side mirror (`ModuleCamState::tr_y`) reads the battle
+camera's TR y on every tick: a mirror that keeps the spent climb lets the arm go a vsync early
+at `2040` / `3588`, an offset the rest of the cast holds. On the real word the `0x8F` film's
+camera holds retail's pose on every paired row. Grade `disassembly` + `capture`.
 
 Barra's dive parts ride on the seats, not the poses. Arm `0xB` seats five records at
 `z = -2 * word` (`0x801F7998..0x801F79B8`), and the word is the creature seat's own `z`,

@@ -304,7 +304,7 @@ steps `0x0D` stands at cursor `608` when the arm turns, so the port's natural en
 close two passes late and every after-image of arm `0xF` trailed a pose two passes old
 (Lu's ring of `8` and `16`: `--ghost-trace` against `LEGAIA_DIAG_CAST_GHOSTS`). With the cut
 (`CaptureSeatWrite::cut`) the close opens with the arm, and the film reads `.9893` against
-`.9798` on `--retail-steps` (arm `0xF` `.904` to `1.000`, arm `0x10` `.991` to `1.000`); the
+`.9798` on `--retail-steps`; the
 plain seat is unchanged (`.9293`), its `0x0D` already at its end when the arm turns. Grade
 `disassembly` + `capture`.
 
