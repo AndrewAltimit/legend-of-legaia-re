@@ -2196,9 +2196,18 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   vsync. How long ago that commit ran is the replay's own timing, so a seat in
   the arm takes its lanes walked back the display lag toward the neutral
   `0x200` (`LEGAIA_SEAT_DIM_LANES=slot:blend:lanes`, `World::seat_battle_dim`,
-  `ram_read::displayed_dim_lanes`). A walk that reaches neutral puts the
-  commit inside the lag, where the frame may predate the dim, and seats
-  nothing. `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party
+  `ram_read::displayed_dim_lanes`). A walk that reaches neutral exactly puts the
+  commit on the lag's edge, where the frame may predate the dim, and seats
+  nothing. A walk that runs past it puts the commit after the displayed frame,
+  which drew the body undimmed: the seat stands it in the decay arm with its
+  lanes home and no blend (`DIM_PREDATES_BLEND`).
+  `battle_nilboa_aluru_v2_aluru_cannon_mid_cast` holds its two ghost Alurus at
+  `0x180`, four vsyncs of dim, behind a longer lag; the state's older ordering
+  table (`ot-soft`, record 1) draws their packets in their own colours
+  (`0x808080`, `0x4F794F`, `0x497949`: the green-lit ribbons) where the RAM's
+  record 0 draws the dim's flat `0x606060`, which the replay had drawn too.
+  Seated undimmed it reads `exact` `.8741` to `.9634` and
+  `battle_map01_frog_strike` `.9728` to `.9956`. `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party
   seats and its displayed table ghosts Vahn and Gala in a flat `0x4F`: seated
   seven vsyncs back (`0x1A0`) it reads `exact` `.8850` to `.9917`,
   `battle_cave01_theeder_thunderbolt_mid_cast` `.9649` to `.9999`,

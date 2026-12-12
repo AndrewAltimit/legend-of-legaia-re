@@ -671,11 +671,22 @@ impl World {
     /// blend and colour lanes a capture's displayed frame drew
     /// (`LEGAIA_SEAT_DIM_LANES`): how far the dim had eased is time since
     /// the commit that raised it, which a replay does not keep.
+    ///
+    /// [`DIM_PREDATES_BLEND`](legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND)
+    /// names a displayed frame drawn before the dim's commit: the seat
+    /// stands in the decay arm with its lanes home and no blend, as it stood
+    /// before the clip commit raised the arm (`FUN_8004E13C`).
     pub fn seat_battle_dim(&mut self, slot: u8, blend: u32, lanes: u32) {
         let Some(idx) = self.retail_table_actor(usize::from(slot)) else {
             return;
         };
         let b = &mut self.actors[idx].battle;
+        if blend == legaia_engine_battle_vm::battle_formulas::DIM_PREDATES_BLEND {
+            b.render_flag = legaia_engine_battle_vm::battle_formulas::STATE_DECAY;
+            b.render_blend = 0;
+            b.render_color = legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL;
+            return;
+        }
         b.render_flag = legaia_engine_battle_vm::battle_formulas::STATE_DIM;
         b.render_blend = blend;
         b.render_color = lanes;
