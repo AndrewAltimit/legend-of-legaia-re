@@ -1303,7 +1303,7 @@ draw over it at its own depth. The shared effect-draw list drops such quads from
 draw-kind-4 node's mesh while the band wash covers the far bucket
 (`effect_draws::drop_far_bucket_quads`, `World::cast_wash_covers_far_bucket`), in clean
 and PSX mode alike, since retail shows none of it either way. Kemaro's arm-17 discs
-are the case ([cast module](cast-module.md#summon-creature-directors)): a retail
+are the case ([cast module](cast-module/notes-summon-creatures.md)): a retail
 table of arm `0x12` rasterised with and without their `32` packets is the same picture.
 
 Not modelled: a mesh part's quads in that bucket (no shipped part is known to reach

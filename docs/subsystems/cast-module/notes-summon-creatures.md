@@ -1,0 +1,531 @@
+# Module notes: summon-creature directors
+
+Part of [cast modules](../cast-module.md): the evolved and high summons whose creature the module directs.
+
+<a id="summon-creature-directors"></a>
+
+Two modules write the creature's per-channel model table
+(`*(node + 0x44) + 4 + channel * 4`), the one [the draw pass](../battle-actor-rendering.md#model-table)
+reads. PROT 0932 saves channels 14 and 16 on arm 4 and stores the second into the
+first on arm `0xC` (`0x801F7738..0x801F7758`): object 16, which no stream's part count
+reaches on its own channel, is drawn on channel 14 from then on. PROT 0931 saves
+channels 6 and 22 on arm 4, and the tail of every pass stores object 22 into channel
+6 while the creature plays clip 4 or later (`0x801F89A0..0x801F89F0`). The port
+carries the store as `CastFxState::creature_channel_object`, set from
+`engine-effects::summon::creature_channel_object` (the same rule the Seru-magic
+page's Model only view applies to the clips it plays on their own); the anim pass
+poses the object on the channel, and `battle_drawn_objects` swaps which of the two draws. Both
+weapons sit past every clip's part count (Jedo's clips have 22 parts over 23 objects,
+Meta's 15 or 16 over 17), so the anim pass grows the pose to reach the object before it
+copies the channel's entry there. Without the entry the native window drew the weapon
+unposed at the body's origin and the browser page, which poses an object only from its
+own entry, drew nothing (`web-play` `summon_channel_object_page`).
+
+PROT 0914..0917, 0921, 0923 and 0928..0934 (with 0920 above) are ported as
+directors rather than as tick bodies: each director carries the body's whole
+phase chain, read off its own disassembly (`gola_gola_direct`,
+`mushura_direct`, `barra_direct`, `aluru_direct`, `iota_direct`,
+`gilium_direct`, `palma_direct`, `mule_direct`, `horn_direct`, `jedo_direct`,
+`meta_direct`, `terra_direct`, `ozma_direct` in
+`cast_module_camera::gola_mushura_barra`, `aluru`, `jedo_iota_mule`,
+`gilium_palma_horn` and `meta_terra_ozma`). The other summon modules run a
+ported tick body (`seru_magic_ticks` for 0903..0913, `cast_module_ticks` for
+0918, 0919, 0922, 0924, 0925 and 0927) beside their hold tables; 0926 is a
+null stub. Every arm is a gate on the
+module's countdown word plus writes, so the director is the phase chain: it
+drains the word by the module's own product (the delta alone, `8 * delta`, or
+the scalar times the delta), holds `0x36` while the gate holds, stores the
+arm's literal phase where it has one, and lands each shot, per-pass drift of
+the camera globals and caption on the pass retail makes it. A module whose
+last arm returns `0` without storing a phase (Iota, Horn, Jedo, Meta, Terra,
+Ozma) has the director stand at `0xFF` for it, so the band lets go. The band
+folds the cast's outcome once the phase passes the hit arm:
+
+| PROT | Hit arm | Outcome there |
+|---|---|---|
+| 0914 Gola Gola | `0xD` | the living row, `FUN_801DD0AC(0x12, 7)` |
+| 0915 Mushura | `0xC` | the rampage; arm 7 lands a quarter pre-hit on the victim first |
+| 0917 Barra | `0xD` | the dropped target, on landing |
+| 0921 Iota | `10` | the living row |
+| 0923 Gilium | `0x15` | the living row |
+| 0928 Palma | `0x13` | the living row; arm `0xF` sweeps it once with a pre-hit first |
+| 0929 Mule | `18` | the living row; arm 16's wave strikes each monster it passes first |
+| 0930 Horn | `0xA` | the party's full heal and status clear (no damage call) |
+| 0931 Jedo | `29` | a scripted fight's row hit; any other fight's kill of every living monster at arm 30's exit |
+| 0932 Meta | `0x15` | the row; arm `0x12` sweeps it with a pre-hit first |
+| 0933 Terra | `0x13` | the row; arm `0xC` sweeps it with a pre-hit first |
+| 0934 Ozma | `0x18` | the row; the hit ladder strikes it three times first |
+
+The stores Meta, Terra and Ozma make on other seats are
+`World::apply_meta_writes`, `apply_terra_writes` and `apply_ozma_writes`, tabled
+on each: the monster row re-seated in front of the creature and put back, hidden
+and shown, the creature's animation rate arm by arm (which is what keeps its
+clips on retail's frames), Terra's orbit of the row and the whirl its arms 6 and 7
+walk (each pooled part's `+0x7A` and height climbing, killed at a level of `0xA00`
+or under, so four stand where twenty have been seated). Both of Terra's walks are a pass's,
+by the frame step byte `0x1F800393`, not a vsync's: the whirl `+0x7A += step`,
+`+0x16 += 4 * step` ahead of the gate (`0x801F70FC..0x801F7124`), and the orbit
+`speed += 3 * step`, then `angle += speed` and the row's facing `+= speed` once
+(`0x801F75D4..0x801F7790`). The port takes each on the tick that opens the pass; a
+`--retail-parts` recording of the Gobu Gobu cast holds the arm-7 whirl at the
+heights it gives (`96`, `192`, `288`, `+0x7A` `24` / `48` / `72`), and its `body.csv`
+holds the victim on the orbit's points through arms `0xA` and `0xB`.
+
+The part stagers of Jedo, Meta and Terra seat every record through the pool wrapper
+`FUN_80050ED4` (Terra's arms share the call at `0x801F8800`), so a pool flush halts
+them too (`creature_stager_pool_records`): on arm `0xB`'s pass (`0x801F78CC`) a
+`--retail-parts` recording holds the halt bit on all six of Terra's green rays.
+
+Meta's and Terra's
+re-seat halves each living monster's node radius `+0x58` beside its half scale, and the
+restore arm doubles it back, which shrinks the row's ground shadows to a quarter
+([the ground shadow](../renderer.md#the-ground-shadow)). Then Ozma's blue ease
+(`+0x21C = 4`, `FUN_80050120`'s arm 4) and the loop window its arm `0x12` writes
+into clip `3`'s entry. The rate stores the Ra-Seru modules (Meta, Terra, Ozma) and Spoon make on their creature's `+0x21D` land as the module returns, ahead of the frame's anim tick, so the pass that stores a rate already advances the clip at it (`World::ra_seru_creature_rate`). Held for the next pass's seat writes, every store lands a pass late: Ozma's cursor reads `4` ahead of the recording from arm 9 and `4` behind from arm 19, which moves arm 10's clip commit and the stream words behind it; on the recording's cursors the `0xA0` film reads `.9325` against `.9164` held (arms 11..15 `.99` against `.73..97`, arm 20 `.980` against `.862`), Meta `.9506` against `.9505` and Terra `.9852` against `.9841`. Ozma's arms 5..9 also store TR y straight, a rise word with
+a shake on the low bit of a pass word, and draw eight streak ribbons on a ring,
+whose `rand()` words the pass deals ahead of its two rumble words
+([effect VM](../effect-vm.md)); the rumble words are drawn once a battle frame.
+Meta's closing arms keep the creature on its idle clip and raise it
+(`y = (cursor - 800) * 16`) with two effect-`0xB` puffs per pair of retail frames:
+the tail reads the pass word `0x801F8F1C` for its low bit and bumps it once a pass
+(`0x801F83EC..0x801F8400`), so the puffs follow the pass count at any frame step.
+Counted in vsyncs at a fixed step of `4`, the puffs drift off retail's on the
+step-`3` and step-`2` frames of arms `9..0xF`, and the `0x9E` film reads `.951`; on the
+pass count it reads `.978` (arms `0xA`, `0xE` and `0xF` `.98` against `.88..93`). Grade
+`disassembly` + `capture`.
+Ozma's arm `0x18` hits four times on its way down: the word falling to a threshold
+that arm `0x17` leaves at `0x60` and each hit lowers by `0x20` hits every living,
+targetable monster for a quartered roll plus `0x40 + rand() % 0x40`, clamped to
+`HP - 1`, with a flinch and a `0x10`-frame flash; the fourth, at threshold `0`, is
+the band's fold. Every pass of arms `0x15..0x18` first draws the spray's six offsets
+(`rand() % 0x101 - 0x80`, x then y for each of three records, `0x801F8B74..0x801F8CD4`
+on arm `0x18`), so a hit pass rolls its ladder after them; the band seats the records
+after the module's tick, so `World::draw_ozma_spray` takes the draws ahead of it. Its arm `0x19` flushes the pool only when its countdown runs out
+(`0x801F91D0`), so the rays stay up through the closing fade
+(`summon_holds::gate_va`).
+Gola Gola's closing arms tint the creature (`+0x21C = 7`, arm `0xB`), blank the row
+(colour `0`, `+0x21C = 7`, arm `0xC`), show the row turned away from the caster and
+park the creature on `0x3FF` (arm `0xD`), and hide the creature (arm `0xE`):
+`World::apply_gola_gola_writes`.
+Arm `0xB`'s pass also gives the attack clip its after-images: it stores the solo
+byte `1` into the creature record's fourth part entry, clip `3` (`lw v0,0x58(v0)` off
+the record `0x801C9358`, `sb s7,0x87(v0)` at `0x801F72FC`), over the disc's `0`, and a
+`--ghost-trace` recording of `s8C` holds seat 7's ghosts at depths `2` and `4` from
+arm `0xC`'s rate ramp to the cast's end (`GOLA_GOLA_SOLO_FLAG`). Arm `0xE` shatters
+the creature, and its ghosts shatter with it
+([a shattering body's ghosts](../battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)):
+drawn whole, they would stand across arm `0xE`'s shot as an olive copy of the body:
+the arm reads `.953` with them shattered and `.897` with them drawn whole. With both, `s8C` reads `.9605` against `.9601`. Grade `disassembly` + `capture`.
+Ten bodies re-run the target-size framing `FUN_801F0348` at the head of an arm whose
+shot then reads `ctx[+0x6D0]`: 0903, 0906, 0907, 0910, 0913, 0914, 0916, 0917, 0918
+and 0920. Without that call the shot reads the band's `0x600` and frames at half
+retail's depth or less.
+Mushura's seat arm bumps the creature's `+0x1DC` right behind its installer call
+(`0x801F6E64..0x801F6E70`), over the clip bytes the installer zeroed, so the new node's
+first tick commits idle `0` at once and the commit's decay lifts the installer's rate `2`
+to `4`, as a bump an earlier cast left on the seat does. A retail recording holds seat
+7's `+0x21D` at `4` from arm 6 on, the walk clip's cursor climbing `32` a pass; at the
+installer's `2` the walk's effect frames (`FUN_801DEA50`'s pool spawns, `ra 0x801DEEA4` on a
+write watch of the master slots) shed half the dust, and the cast's `rand()` stream
+parted from retail's at arm 6. With the bump the stream stands within a word or two of
+retail's at the start of arms 7, 8 and 9. The bump is bit 0 over the playing clip's own id, so the
+node's first tick advances and then re-commits idle `0` (the re-commit's cursor zero at
+`0x8004B064..0x8004B068`): the seat pass ends on cursor `0`, as the recording's first
+creature row reads, where a commit path that takes no staged byte equal to the
+playing clip stands the walk a pass ahead (`World::run_seat_pass_node_tick` makes the
+rewind). With both the `0x8D` film reads `.934` against `.931` (arms 6..8 `.98` to
+`.999`). Grade `disassembly` + `capture`.
+
+Mushura's creature runs: `World::apply_mushura_run` carries its fall and spin
+down the victim's lane (arms 6..8), the victim stepped back a sixth of its body radius on
+arm 6's pass (`*(+0x22C)[+0x58] / 6` into `+0x38`, the `0x2AAAAAAB` divide at
+`0x801F6FB0..0x801F7000`: `112` on Gobu Gobu's `672`) and turned down the lane by arm
+7's pre-hit (`+0x46 = 0x800` at `0x801F7254`, whatever it staged), so the reaction
+staged there (clip 4, then 5) slides it straight back to `z = 426` before arm 9's
+`+0xCA`, as a retail RAM image holds it, the heading on its target and the soft-red word
+(arm 9's pass), the parked-red word with the additive mode word `+0x08 = 0x81000000`
+(arm `0xA`, cleared on arm `0xB`'s pass) and arm `0xC`'s chase, in which each monster in reach with no clip playing takes a
+quartered roll and the creature closes on a target, trading it
+for another once in reach: `do t = rand() % 4 + 3 while t == old` (`0x801F7ABC..0x801F7AE8`),
+over the four monster seats whether a monster stands there or not. The turn is a pass's
+law: the bearing reads the target's body pair `+0x3C` / `+0x40` (`0x801F7B18`), the
+facing moves `(step * scalar) << 3` and holds inside that of the bearing rather than
+snapping (`0x801F7B8C..0x801F7C24`), and the creature banks `+0x48` by `step * scalar`
+toward the turn, clamped at `-0x100` / `0x100` and levelled on the bearing
+(`0x801F7BC4..0x801F7D10`); arm `0xD` levels it (`0x801F7DBC..0x801F7E64`). The fall
+of arms 7 and 8 banks it too, `-sin(word * 32) / 8` (`0x801F70A8..0x801F70D4`), level
+on arm 8's pass. Those hits clamp to live HP and are what kills: the module
+has no other hit, so the band folds nothing for it.
+The reach is `FUN_8004E2F0(7, seat)`, whose attacker size is seat 7's record
+`0x801C9348[4]`, the cast record the seat arm copied in (`32` for Mushura in a
+retail RAM image), so a monster is in reach under `3 * (32 + size) / 5 * 16`.
+A chase target on an empty seat reads its body pair as `(0, 0)` and, through
+the seat's null record pointer, its size from RAM `0x1F`, which holds `0x81`
+in every retail image: in reach from anywhere near the field, so it is traded
+again on the next pass and the creature keeps after the row
+(`World::mushura_chase`). Grade `disassembly` + `capture`.
+Each pass of the chase seats a trail disc on the creature it has just banked
+(`sh v0,0x48(s4)` at `0x801F7D10`, then `addiu a1,s4,0x44` / `jal 0x80021B04` at
+`0x801F7D68..0x801F7D74`), and the creature anchor's `a1` is the seat's whole angle
+trio `+0x44..+0x48`, so every disc keeps that pass's bank for its life: a
+`--retail-parts` recording holds each at `+0x28 = 0x100` or `0xF00` through the turns.
+Seated on the facing alone the discs lay flat and the fire trail stood wider and
+brighter than retail's (`0x8D`'s arm `0xC` `.955` to `.998`, arm `0xD` `.977` to `.997`
+on retail's steps). Any record a module seats on `creature + 0x34` / `creature + 0x44`
+takes the pitch and roll with the facing (`World::stage_module_arm_spawns`).
+The chase is one call a pass: the hit loop, the trade and the turn run once on the
+pass's opening tick, the turn by the pass's own frame step. A `--watch` of the target
+word `0x801F8154` reads one store a pass, the traded seats `5, 3, 5, 4` and then `3`
+held for ten passes; traded on each of a pass's one-vsync ticks, an empty seat came up
+several times a pass and the creature turned toward whichever was left. The struck
+body turns a quarter off the creature by the bearing onto its **body** pair
+`+0x3C` / `+0x40` (`0x801F79F8`), and a body dead ahead (`bne a0,s1` at `0x801F7A40`
+not taken) draws one `rand()` it never reads and takes `+0xC00`, the side a bearing
+past the creature's own takes (`0x801F7A48..0x801F7A60`); a `--range-trace` recording
+reads Gobu Gobu's facing `0xC00` off the first hit, which finds it straight down the
+creature's line. The port draws the `rand()` and takes `+0xC00` too; turned `0x400` without the draw, its knock-back
+would walk it the other way and the chase read it in reach on passes retail reads it out.
+Arm 8's pass also writes `3` into the rate byte `+0x78` of the entry the creature's
+cast record `0x801C9348[4]` points at from `+0x4C` (`0x801F7324..0x801F7338`), idle
+`0`'s. The entry is archive RAM, so every later commit keeps the byte, and from arm 9 on
+the idle advances `24` a pass where it otherwise runs `32`, as the recording's cursors read; its
+walk dust (`FUN_801DEA50`) falls with it. Without the store the cast sheds seven dust
+spawns more in arm 9, `19` `rand()` words, and every later deal of the cast stands off
+retail's. With the three the `0x8D` film holds retail's stream to the end of the cast
+and reads `.978` against `.934` (arm 9 `1.000` against `.975`, arm `0xC` `.954` against `.797`).
+Grade `disassembly` + `capture`.
+Spoon's director (`spoon_direct`) carries the camera, captions and the spawns of arms
+2 and 7 over its holds. Arm 4's pass stores rate `1` beside the clip it stages, and the commit lifts it to
+`4` (`0x8004B080`), so arm 5 runs at `4` until arm 6 stores `1` again: the eye close-up
+sits on that cursor. The twenty parts of arm 4 ride the creature's decoded pose
+objects `ctx+0x6F4`, which no director can read, so the band seats them on arms 5..7
+(`seat_spoon_eye_parts`) from the same pool the creature's own draw reads.
+Its arm 7 pass raises the roster panels as Orb's arm 9 does (`0x801F83E4..0x801F8450`). Both arms pass the healed
+group's extent as their records' scale with `lh a3,0x2C(sp)`, which reads the stack TR z
+after the tween builder `FUN_801D829C` rewrote it in place (`(z << 8) / 0xA0`), so an
+extent of `0x400` seats Spoon's column and fans at `0x666`. Arm 7 turns those records to
+the arm's shot yaw, `0x800 - creature[+0x46]` (`0x801F7DF8..0x801F7E14`), and adds `0x400`
+after the second (`0x801F7E78..0x801F7E88`): the creature's facing is **subtracted**, where
+Orb's arm 9 adds it (`0x801F7984..0x801F7998`). The two share the shot-point anchor but not
+its turn (`SpawnAnchor::ShotPointAgainstFacing` for Spoon). Turned the Orb way, every fan
+and column of the heal, and every part they spawn, stood twice the facing off retail's
+yaw (`68` units on the Gobu Gobu cast, a constant offset part for part in a
+`--retail-parts` recording), and the spinning heal of arm 8 read `.737` frame by frame;
+turned the Spoon way it reads `.980`. Grade `disassembly` + `capture`.
+Jedo's creature advances `+0x38 += step << 2` on every pass of arms 5 and 6
+(`0x801F70A0`, `0x801F7214`), from `-0x800` to `-0x400`, which is where arm 10's
+framing expects it. Arm 23's pass stands it at `y = 0x400`, facing `0x200`, and shows the row
+frozen under the neutral word (`0x801F7DC4..0x801F7E28`), which arm 0 parked at
+half its reach (`World::apply_jedo_writes`). Arm 26's cut takes its TR y off the
+living row, `-4 * +0x3E` averaged (`0x801F80C8..0x801F812C`). Terra's arm `0xC` cut takes the same
+middle (`0x801F7C70..0x801F7DA4`), which is what keeps the orbiting row in the
+whirl's centre through arm `0xE`. A retail recording's
+`creature.csv` reads these directly. Jedo's arm 7 shrinks its three rings every pass, the drained word `<< 12` over `192` into each part's scale `+0x72` (`0x801F7354..0x801F73B0`), and its pass halts them (`JEDO_ARM7_RING_RECORDS`, `World::apply_jedo_writes`). Jedo's arm 4 pass raises the creature node's `+0x42 = 2` over object-effect row 1, `[-0x400, 0, 0, -0x600, 0x7FFF]` (`0x801F6E98..0x801F6EC8`), and arm 6's pass clears it as it shows the creature (`0x801F7244`): the store pair Meta makes, so both go through `World::ra_seru_creature_clip`.
+
+Kemaro's arm 16 is a dark tint on the victim, not a hide (`+0x04 = 0x401004`, `+0x21C = 0xC8`, `0x801F81E0..0x801F825C`): the reaction arm 15 staged has to tick, and its cue reaches the screen on arm 17.
+The flag is the tint pass's cursor-dim arm (colour `0x010101` at weight `0x1000`, [battle actor rendering](../battle-actor-rendering.md)), so the victim draws as a dark silhouette through arms 16 to 19. Arms 16 and 17 focus on the first arm-9 part's height, which arm `0xE`'s pass sets to `trunc(victim[+0x3E] * 4 / 3)` (`0x801F7F5C..0x801F7F7C`, read back at `0x801F8280` / `0x801F83A8`):
+`228` above the floor on Gobu Gobu (a retail RAM image of arm `0x12` holds the focus word).
+With both, arm `0x12` reads `.820` and arm `0x13` `.736` on the Gobu Gobu film, against `.638` and `.570`; the spear's walk below takes them further. Grade `disassembly` + `capture`.
+
+Arm 17's first two records, `0x801F911C` and `0x801F9160`, are static discs
+(`ROT_ADD` roll `-0x400`, op `0x13` radius `0` to `0x1800` / `0x2800`, both heights
+`-0x8000`) seated on the victim's position but on the stack's angle trio, not the
+victim's (`a0 = victim + 0x34`, `a1 = sp+0x20` at `0x801F85CC..0x801F8630`, the shot's
+yaw `0xC00` with its pitch zeroed): a `--retail-parts` recording holds them at
+rotation `(0, 0xC00, -0x400)` (`SpawnAnchor::VictimRot`). Turned that way each disc
+stands `0x8000` units out along the view axis, four times that in the battle's eye
+space, so every corner saturates `SZ` and `AVSZ4` links the `GT4`s in the table's last
+word. The band wash the dispatchers' tail linked there first is drawn after them and
+covers the screen: a retail table of arm `0x12` holds the `32` packets in bucket `4095`
+between the fill and the wash's two `G4`s, and its raster with or without them is the
+same picture ([the far bucket under the wash](../renderer-port.md#the-far-bucket-under-the-cast-wash)).
+Grade `disassembly` + `capture`.
+
+The streak that crosses the screen is the spear arm 9 seats on the creature
+(`0x801F8ED8`, `0x801F8F48`, `0x801F8FB8`, handles at `0x801F92CC..0x801F92D4`), which
+arms 13 to 17 walk by handle (`World::kemaro_spear_writes`): arm 13 walks its `z` down
+`(scalar * step) << 5` a pass while the word, read ahead of the pass's drain
+(`0x801F7C2C`, the drain from `0x801F7D40`), is at or under `scalar << 5` and the first
+record stands at or past `-0x7FF`, and its pass sets `z = 0x1400`; arm `0xE` sets
+`z = word * 32 - 0xA00` each pass and on its pass `z = ctx[+0x6D0] / 8 + 0x800` at four
+thirds of the victim's height; arms 15 and 16 walk it down again, arm 16's pass stands it
+at `z = -0xB00` and arm 7's record at `y = 0x200`; arm 17 sets its height off the
+victim's `+0x3E` by monster id (`5 h / 4`, or `7 h / 8`, `h`, `9 h / 4`, `3 h / 4` for
+the ids the jump table at the slot-B base names, `0x801F8408..0x801F8524`). Unwalked,
+the spear stood at the creature through arms `0x12` and `0x13`, and the port's streak
+was a stub. With the walk and the discs under the wash the Gobu Gobu film reads arm
+`0x12` `.982` and arm `0x13` `.973` on every seat, against `.825` and `.741`, and its
+meta, body and camera channels are the same tick for tick. Grade `disassembly` + `capture`.
+
+Slippery's creature comes up out of the floor: arm 2's exit seats it at
+`y = -(scalar << 8)` and stages clip 1 bare, arm 3 lifts it `4 p` a pass and stands
+it on the floor (`0x801F6D18..0x801F6DE0`, `World::apply_slippery_writes`), and arm 7's
+exit bumps clip 2.
+Spoon and Mushura raise their creature's `+0x42 = 2` over object-effect row 1, as
+Juggernaut does: Spoon's top starts at `-0x280` and climbs a frame product a pass on arm
+3, so the creature rises through it; Mushura's is tilted `-0x400` and cut at the
+victim's plane less `0x800`.
+Iota hides its creature until arm 3's seat and again from arm 8, and shrinks the row
+into the eye of its vortex on arm 9 (`World::apply_iota_writes`).
+
+The directors' camera and rumble writes are held to the images pass by pass by
+the [retail kernel differential](../../tooling/retail-kernel-differential.md)
+(`crates/retail-exec/tests/summon_cameras.rs`): every image above runs off its
+slot-B base from arm 0 to its Done, and each pass compares the hold, the phase,
+the tween's length and where the camera globals are headed after the pass with
+the director's shot, stores and drifts in the band's order. Several of the
+writes it pins sit where a reading of the arm misses them. Jedo's arm 30 exit
+lifts a TR y under `0x400` onto it (`0x801F8884..0x801F88A0`). Barra's arm
+`0xF` exit stores the focus words and the yaw onto the victim's saved seat
+after its last shot (`0x801F81B4..0x801F8204`), and its straight TR z stores
+land as stored, not through the builder's prescale. Palma's arm 3 stores the
+globals on its exit pass too; its arm 6 exit shot keeps the arm-5 shot's TR x
+`0x240`, which the exit leaves on the stack (`0x801F77C0..0x801F77F8`); its
+arm `0xD` pass jolts the controller through arm 18's tail (`j 0x801F880C` at
+`0x801F7E8C`). Ozma's arm 5 stores its shake on the exit pass as well. Vera's
+arm 8 and Slippery's arm 9 push the camera ahead of the gate, so an exit with
+a cut carries no push and one without carries it. Mushura's arm `0xC` turns
+the creature before it frames it, so the host runs the chase ahead of the
+director (`World::mushura_chase_ahead`). Ozma's arm `0x15` aims its exit cut
+at its spray's last point: the loop leaves the third record's `rand()` pair at
+`sp+0x30` / `sp+0x32`, the exit stores `z = 0x400` over the third word
+(`0x801F8534`) and hands `sp+0x30` to `FUN_801D829C` as the focus, which arms
+`0x16..0x19` keep (`ModuleCamState::ozma_spray_point`).
+
+Palma's sweep also rolls the camera. Arms 3 and 4 store the roll global
+`0x8007B794` beside the others: `sin(2 t) / 64` in arm 3 below `t = 160 S`
+(`0x801F7208`), `sin(2 t) / 32` above it (`0x801F70B4`) and in arm 4
+(`0x801F73B4`), each rounded toward zero, up to `0x80` either way. The camera
+matrix build `FUN_800172C0` reads it as the third angle (`FUN_80026988`,
+`Rx * Ry * Rz`), so the roll turns the lifted row about the world's Z axis rather
+than the screen. Left out, the lifted Gobu Gobu draws `10..25` pixels off retail's
+with the camera and its seat matching. The tween builder `FUN_801D829C` walks the
+roll as a third angle lane, but every battle shot hands it `0` and both arms end on
+`sin(0x1000) = 0`, so the port holds the global beside the pose and lands only the
+module's stores (`ArmDirection::roll_store`, `BattleCamera::store_module_roll`,
+`BattleCamPose::roll`). Each exit pass clamps its word onto the arm's end before
+its stores (`0x801F6EE8`, `0x801F72DC`). The `0x9A` film reads arms 3 and 4 `1.000`
+against `.949` and `.863` without the roll on retail's steps. Grade `disassembly` + `capture`.
+
+Palma's arm 3 lifts the monster row and frames on the first seat's height. Below
+`T = scalar * 160` each pass raises every monster with HP by `2 p` (`+0x36 -= 2 p`
+behind a `+0x14C` test, `0x801F7108..0x801F7138`), then stores TR y as
+`0x200 - 4 * actor_table[3].y` (`0x801F714C..0x801F7170`). With the first
+monster seat down, nothing lifts it and the camera holds at `0x200` while the
+sweep runs. The director's TR y climbs `8 p` a pass while the lead monster stands and
+holds while `ModuleCamState::lead_monster_down` is set (`feed_seru_cam`).
+The summon-camera differential runs every director on three seatings: the walk's
+own row, and retail's stage seats with the caster on a wing and the victim across
+a three- and a four-monster row, each also with a fallen seat. Only Palma's arm 3
+then disagreed, on the four-monster row with seat 3 fallen. Grade `disassembly`.
+
+A **pre-hit** is the module's own non-lethal hit ahead of the fold: the
+summon branch of `FUN_801DD0AC` rolled per target, clamped to `HP - 1`, with
+the reaction staged in the `OR` form (`World::apply_summon_pre_hits`,
+`seru_magic_ticks::summon_pre_hit`). Mushura's is quartered and floored at
+`1`. Each of Mushura's and Zenoir's rolls also adds to the readout's value
+window `0x801F6980` through the finisher, and the module trades the raw roll
+there for the amount it applied; every Mushura roll keeps the readout flag down
+until arm `0xC`'s pass raises it, which opens the [value rows](../battle-hud.md). PROT 0933's pre-hit stages no reaction
+(`0x801F7D2C..0x801F7D3C`), and PROT 0928's stages a flinch at rate `0`
+(`0x801F81C8`) whose cues arm `0xF`'s pass then skips, running the row's cue cursor
+`+0x1F6` off its eight-slot track (`0x801F8360`), so neither sounds a cue before
+the kill. The `0x10` / `0x12` mode the wrapper is called with is read only on
+the monster branch, so a summon roll ignores it.
+
+Every one of these rolls is a whole `FUN_801DD0AC`, which calls the finisher
+`FUN_801DDB30` on the way out (`0x801DD478`): the spell XP tail and the victim's
+spirit gauge run on the raw roll, whatever the module then lands. The pre-hits,
+Mule's wave and Ozma's ladder all roll through `World::summon_module_roll`, and
+the band's fold banks their XP beside its own hits'.
+
+The fades are the presentation hook's, fired off the image's decoded sites
+on the arm timing the director paces ([Presentation calls](../cast-module.md#presentation-calls)).
+Arms that wait on the creature read what the host feeds: its playing clip,
+its node cursor `+0x68` (Gola Gola arms 4..6 and 8 until it reaches
+`0x100` / `0x200` / `0x300` / `0x200`, Jedo arm 22 until `0x120` - an
+equality in retail, a reach in the port, since the engine's cursor steps in
+its own increments), and its loop counter `+0x21B` off the `0xFF` sentinel
+(Gola Gola arm `0xB`, Palma arms 8..`0xA`: the clip has reached its park).
+The arms that write those words are carried too: the park re-armed (`+0x21B
+= 0xFF`, `+0x176 = 0xFF0`; Gola Gola arms `0xC` and `0xE`, Gilium arms
+9..`0xB`, Palma arms 8 and 9), Palma's cursor put back on keyframe 15
+(`+0x68 = 0xF0`), and Gola Gola's rate ramp (`+0x21D = word >> 4 + 2`). Every
+such wait is bounded (`HOST_WAIT_CAP` passes), so a creature the host stops
+animating cannot hold the band; with no clip fed the wait passes. Mushura
+arm `0xD`'s wait on the creature's tint word `+0x04` passes: the writer that
+drains it is not identified.
+
+Mushura's arm `0xD` re-arms its framing every pass on the focus pair
+`0x80089118` / `0x80089120` itself, the camera's own focus, so the focus holds
+where arm `0xC`'s last glide left it. Framed on the creature, the focus
+walks from `(720, 262)` to `(817, 520)` through the arm while retail's holds:
+held, the `0x8D` film's camera error reads `0` px against `21.0` framed on the creature, image `.984` against `.978`.
+Port: `ModuleCamState::live_focus`. Grade `capture` + docs (the focus trio,
+[battle action helpers](../battle-action-helpers.md)).
+
+Arms that store the camera globals straight (Barra arms 3..6 and `0xC`, Palma
+arms 3 and 4) land each store as a one-frame cut on the origin, the TR z
+through the inverse of the tween's prescale. The builder keeps its endpoints in
+halfwords, so a stored word past `0x7FFF` lands as a word store beside the cut
+(`ArmDirection::tr_z_store`): Barra's arms 3 and 4 store `0xFFFF` (`sw` at
+`0x801F6E68` / `0x801F6F3C`), which arms 4 and 5 pull in to `0x800` and `0xC00`,
+and as a halfword endpoint it wrapped to `-13109` and the pull ran on past
+`-68000`; Meta's arm-6 and Ozma's arms 5..9
+TR y stores are not carried. Palma's arm 4 exit stores before it pans: the
+pass runs its per-pass stores at the word it reached, then TR x `-0x2000` and
+TR z `0x2000` straight (`0x801F7418..0x801F7424`), and only then arms its
+`0x160`-frame shot, whose tween sets out from those globals. The director
+lands the stores as a drift off the live pose
+(`ModuleCamState::live_pitch_tr`), applied ahead of the shot; armed off the
+sweep's last pose instead, the pan set out a fifth of the way to the planet
+and arm 5's frames filled the screen with it. Two module words are modelled on the director's
+`ramp`: Barra's TR z pull and its victim's fall, and Mule's world-anchor Z
+`0x80089120`, which the port otherwise keeps no twin of (from `0`).
+
+## A pass's own sums
+
+A director arm's per-pass arithmetic is one store over the
+whole pass, and the port runs a pass as one-vsync ticks (`World::module_pass`), so
+two shapes need the pass, not the tick. A test on a word the arm has just added to
+reads the pass's sum: Barra's arm 6 adds `(p + 7) >> 3` and tests the sum against
+`0xA1` (`0x801F70D4..0x801F7104`), so every vsync of the pass that carries the word
+across the line climbs. Tested tick by tick, the `0x8F` film's turn-round pass sinks a
+vsync first, and every later pass of the arc stands `352` TR z units short (camera
+`2.7` px against `15.2` tick by tick on `--retail-steps`). And a one-shot store beside a rate is not repeated over
+the rest of a handing-over pass: Gilium's arm `0xF` exit drops TR y by `0x100` once
+(`addiu v0,v0,-0x100` at `0x801F81A8`) beside its `yaw += 4 delta`
+(`ArmDirection::rest_drift`); repeated, arm `0x10` opens at TR y `-512` where the
+`0x95` film's retail camera reads `-256` (image `.986` against `.966` repeated, on `--retail-steps`).
+Grade `disassembly` + `capture`.
+
+<a id="barra-seat-writes"></a>
+
+## Barra's seats
+
+PROT 0917 carries its victim through the cast, and the
+engine applies those writes beside the director (`World::apply_barra_writes`;
+`s3` the victim, `s4` the creature, `w` the module word `0x801F934C`). Arm 4's
+pass saves the victim's pose and facing and stands it on the stage origin;
+arm 5's stores the drop word `0x801F935E = trunc(victim[+0x3E] * 4 / 3)` and
+shows the creature at `(0, drop - 0x1000, -0x2000)`. Arm 6 flies the creature
+on an arc (`sin((w << 11) / 160) - 0x1000` up, `(w << 14) / 160 - 0x2000`
+out) while `w <= 0xA0`, the victim on it from `0x51`, and its pass sets the
+victim `drop` under the creature. Arm 9 turns both round a circle,
+`z = 2 sin 8w`, `y = cos 8w - 0x1000`, the victim `drop` off it along the
+radius, both pitched `+0x44 = 8w`, and its pass leaves them at `y = -0x800`,
+pitched `0xC00` into the dive. Arm `0xC`'s pass doubles the creature's rate
+`+0x21D` (`sll v1,v1,1` at `0x801F7B84`), so clip `3` runs out into clip `4`
+in time; arm 6's pass halves the victim's rate (`0x801F7338`) and arm `0xD`'s
+landing gives it back (`0x801F7EA4`). Arm `0xB` lowers both `8 p` a pass and its
+pass tints both green (`+0x21C = 8`, the presentation tick's arm 8) and cuts
+onto the creature (focus `z = 2 drop`); arm `0xC`'s pass hangs both at
+`y = -0x2000` and takes the tint off. Arm `0xD` drops the victim `16 p` a
+pass to the ground and flies the creature on `y = trunc(15 sin 12w / 8) -
+0x2000`, `z = 0x1000 - 2 drop - cos 12w`, pitch `12w + 0xC00`, which arm
+`0xE` continues; arm `0xF` re-runs the target-size framing `FUN_801F0348`
+on every pass (`jal` at `0x801F805C`) before its shot reads `ctx[+0x6D0]`
+and frames the victim's display pair, draws the creature off, and on its pass puts the victim back on its saved
+seat and facing. The pitch is `BattleActor::render_pitch`, composed by both
+hosts as `Rx(-pitch)` outside the facing (the frame flip conjugates it).
+
+<a id="barras-sky"></a>
+
+## Barra's sky
+
+Arm 6's pass arms the colour wash in scanline mode `1`
+(`0x801F73D0..0x801F7400`, height `8`, no wobble, alpha `0x80`), so from arm 7 on
+the sky is the uploaded page resampled line by line. Its sample origin moves. The
+tick keeps two words, `u` at `0x801F9360` and `v` at `0x801F9362`, which arm 0 zeroes
+and the arms slide with `p` the pass's scalar times its frame step:
+
+| Arm | Every pass | On the pass |
+|---:|---|---|
+| 7 | `v += 4p`, `u -= p` (`0x801F7484..0x801F74A8`) | |
+| 8 | `u -= p` (`0x801F75A0`) | `v = 0x2000`, `u -= 0x6000` (`0x801F7650..0x801F7664`) |
+| 9 | `v -= 4p` (`0x801F76A8..0x801F76BC`) | |
+| `0xA` | `v -= 2p` (`0x801F7800..0x801F7818`) | |
+| `0xB` | `v -= p` (`0x801F78B0..0x801F78BC`) | `v = 0`, `u -= 0x6000` (`0x801F793C..0x801F794C`) |
+| `0xC` | `v += 8p` while the wash alpha it ramps down lasts (`0x801F7AEC..0x801F7AFC`) | |
+
+The tick epilogue (`0x801F8230..0x801F82A0`) stores `u >> 8` as the wash's start
+`u` `ctx[+0x285]` and `v >> 8`, clamped to `0..=0x20`, as its start row `ctx[+0x286]`
+on every busy pass, and the Done arm stores both `0`. The words are register
+arithmetic the presentation decode cannot fold, so the port carries them by hand
+(`cast_module_camera::barra_backdrop_scroll`). Drawn from `(0, 0)` throughout, the
+sky stands still while retail's slides down and back, and arms 7 to `0xB` of the Gobu
+Gobu film (`0x8F`) read `.75` to `.92` on retail's steps; with the scroll they read
+`.97` to `1.00`.
+
+Barra's seek leaves on arm 1's way out. The arm climbs TR y to `0x800` over some hundred
+and thirty passes (`slti` at `0x801F6CF8`), then tests the side-band stage `ctx[+0x276]` and
+seeks (`jal 0x8003EAE4` at `0x801F6D5C`), and arm 2 polls the read (`jal 0x8003F2B8` at
+`0x801F6D7C`) before it seats its three records: a `0x8F` recording holds arm 2 four frames.
+The port issued the seek as arm 1 opened, as it does for a module whose seek arm opens on the
+call, so the drive was long done and the poll never held, four passes and four `rand()` words
+short of retail's from arm 2 on, on every seat. Issued on the pass that leaves arm 1
+(`World::module_seek_on_arm_exit`, as PROT 0905's), the film's seek seat settles and the
+`0x8F` film holds retail's words to the end of the cast on retail's steps (`.9868` for
+`.9828`, arm 8 `1.000` for `.974`). Grade `disassembly` + `capture`.
+
+The climb's gate reads the TR y global itself (`lw a1,0x4(0x800840B8)` at `0x801F6CF0`).
+Arm 1's first climb lands on the pass whose walker stores arm 0's one-frame cut back on its
+endpoint, so that climb is spent and the arm climbs `128` more times, leaving at TR y `2048`
+and pitch `3584`. The port's module-side mirror (`ModuleCamState::tr_y`) kept the spent climb
+and let the arm go a vsync early at `2040` / `3588`, an offset the rest of the cast held; the
+mirror now reads the battle camera's TR y on every tick, and the `0x8F` film's camera holds
+retail's pose on every paired row. Grade `disassembly` + `capture`.
+
+Barra's dive parts ride on the seats, not the poses. Arm `0xB` seats five records at
+`z = -2 * word` (`0x801F7998..0x801F79B8`), and the word is the creature seat's own `z`,
+which arm 6 walked back by it: a `--retail-parts` recording holds the five, and the
+streak rings the fifth's stager calls seat through arm `0xC`, at the seat's `456` where
+the display pair, carried ahead by the flying clip's root, reads `503`. The port read the
+pair, and every streak of the dive stood `47` units off retail's round a camera that
+sits among them (arm `0xC` `.961` on retail's steps, `1.000` on the seat). The first
+four of those records are kept in the handle block `0x801F932C`, and arm `0xC`'s pass
+and every pass of arm `0xD` copy the victim's position trio `+0x34..+0x3B` over each
+(`lwl` / `lwr` off the victim, `swl` / `swr` to the handle's `+0x14`,
+`0x801F7BA0..0x801F7C30` and `0x801F7D34..0x801F7DC4`): the cone falls with the victim
+from `-8192` and stands round it on the floor. Left on their seat the four hung in
+the sky over the creature (`World::barra_dive_parts_on_victim`; arms `0xD` to `0xF`
+`.956` / `.946` / `.983` to `1.000` / `.990` / `.999`, the `0x8F` film `.987` to `.999`).
+Grade `disassembly` + `capture`.
+
+The module's stage byte `ctx[+0x278]` is ported by hand too
+(`cast_module_camera::barra_stage_byte`): `2` on the passes of arms 2, 4 and `0xC`,
+`3` on arm 3's, and `3` in arm 6 only on the passes whose arc word has reached
+`0xA1` (`slti` at `0x801F7100`, the store at `0x801F71F4`). Fired at arm 6's entry,
+as a decoded store is, it took away the dimmed ground retail keeps through the
+first half of the arc.
+
+The white pulses over arm 7 are the clouds. The emitter `0x801F8B18` calls stager
+arm 1 once a pass (`SLOT_B_HOOK` then `WAIT 1`), and arm 1 seats one of four records
+`0x801F8B40` / `0x801F8B78` / `0x801F8BB0` / `0x801F8BE8` by the module word
+`0x801F9364`, stepping it `(w + 1) & 3` (`0x801F83DC..0x801F848C`). The four are one
+record but for their texture band: each draws a quarter of the cloud page (`v`
+`0..63`, `64..127`, `128..191`, `192..255`) as a `0x800`-wide sprite flying at the lens
+for `31` vsyncs. The frame whitens as a sprite of the cycle reaches the lens, so the
+pulse comes once every four passes: twelve vsyncs at step `3`, sixteen at `4`, and
+irregular because retail's arm-7 frames run a mix of the two. Its phase is the pass
+count since arm 6's pass seated the emitter, which is why it follows the frame step
+and not the `rand()` stream: on the engine's own steps the pulses drift a frame or
+two off retail's and arm 7 reads `.75`; on `--retail-steps` they land pair for pair
+and it reads `.995`.
+
+<a id="the-victims-display-pair"></a>
+
+## The victim's display pair
+
+A few summon shots focus on the victim's display pair
+`+0x3C` / `+0x40`, the live pair plus the pose's facing-rotated centroid, rather than on
+the live pair `+0x34` / `+0x38` the walks and headings read: Barra's arm `0xF`
+(`0x801F8068`), Aluru's damage-path framing of arms `0x13` / `0x14` (`0x801F873C`,
+`0x801F87D4`), Swordie's arm 9 and settle arm (`0x801F7980`, `0x801F7A9C`), and Zenoir's
+arms 9 and 10 (`0x801F7874`, `0x801F7984`; arm 10 also stands the creature on the pair).
+The two part ways when a clip carries the body off its seat. Barra's knocked-down victim
+lies about `370` units from its live pair in arm `0xF`, and framed on the live pair the
+camera stood inside the body: the arm read `.630` on the Gobu Gobu film, `.941` on the
+display pair. The directors take the pair as `ModuleCamState::victim_body`, which the
+host feeds every summon director as it does the capture directors. Grade `disassembly` +
+`capture`.

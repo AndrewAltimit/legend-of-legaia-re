@@ -286,7 +286,7 @@ is the exception: the table the RAM holds was built on the RAM's own pass, so
 each pass before it stood the re-arm's wider share back, as a framing re-armed
 every pass does (`capture_shot_rearms_every_pass`: Scythe Wind's arms 3 to 5,
 Bloody Horns' 3 to 6, each with its `FUN_801D829C` call ahead of the hold;
-[cast-module](../../subsystems/cast-module.md#prot-0951-scythe-wind)).
+[cast-module](../../subsystems/cast-module/notes-enemy-casts-late.md#prot-0951-scythe-wind)).
 `battle_dohaty_nova_v2_scythe_wind_mid_cast` sits in arm 4 at step `4`, TR z
 `2940` with `80` to go at `10` a unit: two passes back on the table's own
 increments it stands at `2860`, on the re-arm's share at `2840`, and the image

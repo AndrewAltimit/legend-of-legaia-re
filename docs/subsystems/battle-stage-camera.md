@@ -3581,7 +3581,7 @@ The capture band reads a second table of the same measurement
 (`capture_arm_frame_step`), keyed on the action id because one module's bodies differ,
 off harvest-state casts: its arms read `3` or `4` on the emulator's cost model where the
 default is `2`, and an arm that seats a record every pass seats half as many at `4`
-(V-Windhash's blade trail; [cast-module](cast-module.md#prot-0947-v-windhash-and-neo-windhash)).
+(V-Windhash's blade trail; [cast-module](cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash)).
 The enemy cast films add the casts the harvest states never reached, and a cast no
 recording names runs its arms past the setup at `4`
 ([the capture band against the films](#the-capture-band-against-the-films)).

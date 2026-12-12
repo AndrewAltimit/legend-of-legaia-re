@@ -234,7 +234,7 @@ Flags worth knowing:
 | `--allow-patched` | Measure a state whose manifest entry carries `resident_patch` (refused by default: retail states only) |
 | `--save-inject` | Retail: keep the whole emulator state one vsync past the inject (`retail/state_inject.rawsstate`), a pre-cast state that replays the cast on the fast core with a plain `--caster` |
 | `LEGAIA_SEAT_DRIVE_SEEK=<vsyncs>` (engine child) | Every seek of the cast drive takes this many vsyncs in place of the modelled law; the driver passes `2` ([the drive seek seat](#the-drive-seek-seat)) |
-| `LEGAIA_SEAT_CREATURE_RESTAGE=1` (engine child) | The state's bare creature seat holds a stage bump an earlier cast of its battle left (`+0x1DC` bit 0 of seat 7), which the next creature's first tick commits on ([the golem's rate](../subsystems/cast-module.md#prot-0964-element-change-rogue-wind--thunder--flame)). The driver reads the byte off the recording's state and sets it; the replay's fresh fight has played no such cast |
+| `LEGAIA_SEAT_CREATURE_RESTAGE=1` (engine child) | The state's bare creature seat holds a stage bump an earlier cast of its battle left (`+0x1DC` bit 0 of seat 7), which the next creature's first tick commits on ([the golem's rate](../subsystems/cast-module/notes-enemy-casts.md#prot-0964-element-change-rogue-wind--thunder--flame)). The driver reads the byte off the recording's state and sets it; the replay's fresh fight has played no such cast |
 | `LEGAIA_SEAT_VRAM_RECTS_LEAD=<vsyncs>` (engine child) | The vsyncs from the state's instant to the recording's first row, where the seeded VRAM rects land: each seeded rect a live every-pass stage scroller animates is rolled on by them ([Doomsday's backdrop](#a-low-part-shared-by-many-films-is-the-steps)) |
 | `LEGAIA_SEAT_BODY_PAIRS=slot:x:z[:y],..` (engine child) | A `--physical` film's body pairs `+0x3C` / `+0x40` as the state's RAM holds them, with the display height `+0x3E`, on engine slots, seated on the gate: the pass the gate opens reads them before the draw decodes the seated poses ([the Ogre's shot](#a-capture-modules-arm-frames-on-the-states-body-pair)) |
 | `LEGAIA_SEAT_STAGE_CYCLERS=x:y:w:h:H:S:V:rH:rS:rV:gate:pc:wait:l88:l8a:c8c:c8e:lead[:texels][,..]` (engine child) | The mode-3 HSV cyclers the state holds armed, read off the nine move-VM lists at `0x8007C34C`: rect, adds, rates, gate, the program's place, the vsyncs to the cast begin and the inline capture ([Doomsday's backdrop](#a-low-part-shared-by-many-films-is-the-steps)) |
@@ -335,7 +335,7 @@ is the one the GPU's texpage register carries to it, from the last `E1` or textu
 polygon ([renderer](../subsystems/renderer-port.md#the-gpu-carries-its-draw-mode)), and
 the line names which set it. `LEGAIA_RAM_AT` counts vsyncs
 past the cast's begin. Viguro's arm-12 green floor was read this way
-([cast module](../subsystems/cast-module.md#prot-0909-viguro)).
+([cast module](../subsystems/cast-module/notes-seru-late.md#prot-0909-viguro)).
 
 ### A capture-class roll against retail's
 
@@ -432,7 +432,7 @@ A `--physical` film keeps the state's drive, which commits Spirit for the whole 
 The film therefore stands the party in the recording's stance exactly on its gate tick (`LEGAIA_FILM_GUARD`: the recording's `guard=`, else the state's own `+0x1DE`), a member out of the stance included, and sets the world `rand()` stream to the state's own seed word `0x80009010` there (`LEGAIA_FILM_RAND`; `--no-state-rand` leaves it, `--rand-at` replaces it, `--rand-track` keeps it for the key the track leaves out, and a `--strike-deal` film, which seats every hit on its own word, does without it: on top of the deal it moved `battle_map02_mad_ogre_strike`'s landed hit onto the other swing).
 The gate is the state's instant, so both are the state's, and the replay's draws and commits before it stop mattering.
 `battle_chitei2_gilium_thunder_storm_mid_cast` had landed `147` / `157` / `130` on a guarded party against retail's unguarded `583` / `745` / `544`; seated it lands `583` / `745` / `544`, and its film reads `.893` to `.963`. `battle_tunnelc_xain_terio_punch_mid_cast` lands retail's `366` / `362` / `347` and reads `.857` to `.958`.
-`battle_korb2_ghost_knight_neo_windhash_mid_cast` reads `.893` to `.967`. Harness seats. Seated, its two streams agreed draw for draw through module phase 3, and the hit pass drew five `rand()` in retail and four in the engine: the engine lacked Neo Windhash's Curse roll ahead of the damage call ([cast module](../subsystems/cast-module.md#prot-0947-v-windhash-and-neo-windhash)). With it the hit lands retail's `771` (not `807`) and the film reads `.971`.
+`battle_korb2_ghost_knight_neo_windhash_mid_cast` reads `.893` to `.967`. Harness seats. Seated, its two streams agreed draw for draw through module phase 3, and the hit pass drew five `rand()` in retail and four in the engine: the engine lacked Neo Windhash's Curse roll ahead of the damage call ([cast module](../subsystems/cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash)). With it the hit lands retail's `771` (not `807`) and the film reads `.971`.
 Seated, the stream also names an arm's pass count. `battle_retona_lip_king_kiss_of_death_mid_cast`'s
 two streams agree draw for draw until its hit roll, and the roll is arm 4's coin: arm 3 arms the
 countdown `scalar << 7`, arm 4 drains `scalar * step` a pass (`0x801F8C6C..0x801F8CA4`), and the
@@ -858,7 +858,7 @@ pairing artefact as well. These are read off the film, not the score.
 A tween whose engine column reads retail's previous row on every pass, from the arm's
 first row to its last, is a shot armed a pass late: the body-paced Seru directors made
 an arm's pass shot on the next arm's first tick until the host called them again behind
-the body ([cast module](../subsystems/cast-module.md#body-paced-directors)), and the
+the body ([cast module](../subsystems/cast-module/notes-directors.md#body-paced-directors)), and the
 `0x88`, `0x8A` and `0x8B` films read `.04` higher with it.
 
 ## The pairing rule
@@ -1228,7 +1228,7 @@ the cast on the engine's own words, so the numbers there are a deal, not a defec
 It does not help every film. A draw that replays the words on another input parts with
 the words right: the streak ribbons drew other bolts on retail's seeds while the hosts
 re-ran each call on the drawn camera, until they drew the packets the dealing call built
-([PROT 0909](../subsystems/cast-module.md#prot-0909-viguro)). The words are retail's frame
+([PROT 0909](../subsystems/cast-module/notes-seru-late.md#prot-0909-viguro)). The words are retail's frame
 ends, so an engine pass that draws in another order than retail's inside the frame still parts: Fatal Decision gains
 five extra cues. Read it as a harness seat that takes the stream out, not as a score.
 
@@ -1256,12 +1256,12 @@ its best seat, the held arms are the place to read the disassembly, and the came
 classes found there are each a few lines of the director:
 
 - a shot that frames the victim's or the creature's display pair `+0x3C` / `+0x40`
-  where a read of the seat frames another point ([cast module](../subsystems/cast-module.md#the-victims-display-pair)):
+  where a read of the seat frames another point ([cast module](../subsystems/cast-module/notes-summon-creatures.md#the-victims-display-pair)):
   Barra's arm `0xF` `.630` to `.941`, Gizam's arm-9 cut `.845` to `.997`;
 - Kemaro's victim under the tint pass's cursor-dim arm, and its shots on the arm-9
   part's height (arm `0x12` `.638` to `.820`).
 - an arm step that is a fixed amount a **pass**, not a frame product: Nova's arm-16
-  victim turn and camera yaw ([cast module](../subsystems/cast-module.md#body-paced-directors)),
+  victim turn and camera yaw ([cast module](../subsystems/cast-module/notes-directors.md#body-paced-directors)),
   which on retail's steps add turn for turn with the recording (arm 16 `.690` to
   `.724`, film `.865` to `.881`);
 - the ground shadow's pitch / roll gate, which reads the battle body's `+0x44` /
@@ -1305,7 +1305,7 @@ trades, the hits that knock the row about) is the chase's own to read. Gilium's 
 Kemaro's arms `0x12` and `0x13` are held by the draw: the spear that arm 9 seats and arms
 13..17 walk by handle has to move with them, and arm 17's two discs, seated on retail's trio,
 lie under the band wash that covers them in retail
-([cast module](../subsystems/cast-module.md#summon-creature-directors)). With both, arm
+([cast module](../subsystems/cast-module/notes-summon-creatures.md)). With both, arm
 `0x12` reads `.982` and arm `0x13` `.973` on every seat, against `.825` and `.741` without, and no
 other film of the set moves:
 
@@ -1318,9 +1318,9 @@ other film of the set moves:
 Barra's arms 6..0xB and Gizam's arm 5 are the module's own stores. Barra's sky is a
 scanline wash whose sample origin two module words slide every pass, and its arm 6
 takes the ground away only from the arc's second half
-([cast module](../subsystems/cast-module.md#barras-sky)); Gizam's arm 4 hides its
+([cast module](../subsystems/cast-module/notes-summon-creatures.md#barras-sky)); Gizam's arm 4 hides its
 creature by its colour word as well as its flag, so it does not stand at the caster
-through the phase-5 hole ([cast module](../subsystems/cast-module.md#prot-0906-gizam));
+through the phase-5 hole ([cast module](../subsystems/cast-module/notes-seru.md#prot-0906-gizam));
 and Theeder prints its own captions. No other film of the set moves:
 
 | Seat | Without | With | Moved |
@@ -1335,7 +1335,7 @@ frame cadence, not the module.
 The camera's TR y shakes are another class, each a module word the tick body steps
 once a battle frame: Kemaro's arm-4 parity halfword, Puera's arms-14 / 15 alternation
 word and Juggernaut's epilogue shake word, none of them stepped on every vsync of the
-pass ([cast module](../subsystems/cast-module.md#the-tr-y-shakes-are-a-frames)).
+pass ([cast module](../subsystems/cast-module/notes-summon-holds.md#the-tr-y-shakes-are-a-frames)).
 Kemaro's arm 4 drifts the pitch, not the yaw. With the three in,
 `camera.csv` holds retail's pitch and TR y pass for pass through those arms. Aluru's
 film takes its kill verdict on retail's word ([the rand stream](#the-rand-stream)), a
@@ -1366,7 +1366,7 @@ in another place; a `--watch 0x80009010` recording names each draw's caller (`ra
   With both, every pass of those arms draws retail's words in retail's order, and what
   is left in arm 12 is the bolts' and the floor's brightness.
 - **Nova's arm 16** draws `32` words a pass for the whirlwind rings' jitter
-  ([cast module](../subsystems/cast-module.md#body-paced-directors)).
+  ([cast module](../subsystems/cast-module/notes-directors.md#body-paced-directors)).
 - **Spoon's arm 8** spawns effect `0x14` every sixth pass, `24` children with two leg
   words each (`0x801DFF6C` / `0x801DFFD4`), and the walker draws one mirror word a child
   as it seeds them (`0x801E01D4`), `6, 3, 3, 6, 3, 3` over the six passes. The spawn is the calling part's stager call; run behind the walker, it walks the master a pass late and draws the same `78` words a cycle as `3, 6, 3, 3, 6, 3`. The engine takes the walker's sweeps
@@ -1375,7 +1375,7 @@ in another place; a `--watch 0x80009010` recording names each draw's caller (`ra
   arm-7 fan and column, and every part they spawn, `68` yaw units short of the engine's
   through the whole arm, twice the creature's facing. Arm 7 turns them to
   `0x800 - facing`, where Orb's arm 9 adds the facing
-  ([cast module](../subsystems/cast-module.md#summon-creature-directors)); turned
+  ([cast module](../subsystems/cast-module/notes-summon-creatures.md)); turned
   retail's way, arm 8 reads `.980` against `.737`.
 - **Ozma's arm 21** draws retail's words with the walker's sweeps and its image does not move: its
   residue is the step's fall partway through the arm
@@ -1397,7 +1397,7 @@ word, each found by holding a `--retail-parts` recording against `LEGAIA_DIAG_CA
 on the rand track, where the parts' own `rand()` words already match: Spoon's heal turns
 against the creature's facing (arm 8), Zenoir's rays stand on the creature's display trio
 (arm 7, and Gizam's stager spawns with them), and Horn re-seats the party for its cast
-(arm `0xB`) ([cast module](../subsystems/cast-module.md#summon-creature-directors)). Over
+(arm `0xB`) ([cast module](../subsystems/cast-module/notes-summon-creatures.md)). Over
 the 29 films, no sound cue moving:
 
 | Seat | Without | With | Moved |
@@ -1408,7 +1408,7 @@ the 29 films, no sound cue moving:
 
 Gilium's and Juggernaut's stager calls seat their records inside the calling part's step,
 not a battle frame later on the module's next tick
-([cast module](../subsystems/cast-module.md#summon-creature-directors)). Seated on the
+([cast module](../subsystems/cast-module/notes-summon-creatures.md)). Seated on the
 caller's frame, no cue moving:
 
 | Seat | Without | With | Moved |
@@ -1485,13 +1485,13 @@ score, re-films once on `2 - shift` and keeps the seat only if the shift moved, 
 beside the film under the recording's id (`drive-seek.txt`). It settles the same seats
 the lines name (`4` on `0x87`..`0x8D`, `0x90` and `0x99`, `8` on `0x9A`), and `4` on
 Vera's `0x83` once its seek leaves on the arm's exit
-([the module's voice](../subsystems/cast-module.md#prot-0905-vera)). Harness.
+([the module's voice](../subsystems/cast-module/notes-seru.md#prot-0905-vera)). Harness.
 
 Three more places part the stream, each a pass or a deal a frame off:
 
 - Gizam's hole (arm 5) is not a 256-vsync clock: the module's own record
   drains its waits by the pass's step, and the clock reads `65` passes for retail's `66`. Run off the record's
-  calls the arm runs retail's count ([PROT 0906](../subsystems/cast-module.md#prot-0906-gizam)).
+  calls the arm runs retail's count ([PROT 0906](../subsystems/cast-module/notes-seru.md#prot-0906-gizam)).
 - Vera's poll arm runs `2` passes on retail and `1` where the seek is not issued at the seek arm's way out, which is where its call sits.
 - Ozma's arm 15 seats its ring of `32` jittered columns on its passing pass and retail
   draws their `96` words on that same frame (callers `0x800289FC`, `0x80028A80`,
@@ -1595,7 +1595,7 @@ its `30` stager words and the effect's `64` seeding words on one tick where reta
 them a frame apart; Meta's arm-7 mirror words land a frame early).
 
 Six more places part from retail on a pass, each read off a film's frames and settled
-in the module's disassembly ([cast module](../subsystems/cast-module.md#prot-0905-vera)):
+in the module's disassembly ([cast module](../subsystems/cast-module/notes-seru.md#prot-0905-vera)):
 director fades that take a step on their spawn pass (Vera's rise and cut flashes, Gizam's
 and Juggernaut's stager flashes), a director's camera nudge in the rest
 of a handing-over pass, Vera's arm-10 rise, Swordie's and Theeder's readout flag kept down
@@ -1616,7 +1616,7 @@ the flag at the next pass's head and its records glide from the pass after
 ([battle HUD](../subsystems/battle-hud.md#action-phase-records)). Two camera arms frame
 a point that is easy to misread: Juggernaut's exit band leaves the body's yaw ladder, and Mushura's arm
 `0xD` re-arms on the camera's own focus, not on the creature
-([cast module](../subsystems/cast-module.md#summon-creature-directors)). Over the 29 films, no cue
+([cast module](../subsystems/cast-module/notes-summon-creatures.md)). Over the 29 films, no cue
 moving, the image mean reads `.9762` for `.9759` (`0x8D` `.978` to `.984`, `0x86` `.965`
 to `.967`) and the camera channel's sustained error `2.44` px for `4.77` (`0x99` `46.8`
 to `0.1`, `0x8D` `21.0` to `0`).
@@ -1643,7 +1643,7 @@ overrun is the handing pass's cost, which the band's tail keeps on its measured 
 Read arm by arm on retail's steps against a `--retail-parts` or a `--watch` recording,
 the arms that stay low are each a store or a seat on the wrong word:
 Theeder's creature colour, ring and packet view
-([cast module](../subsystems/cast-module.md#prot-0904-theeder)), the bank on Mushura's
+([cast module](../subsystems/cast-module/notes-seru.md#prot-0904-theeder)), the bank on Mushura's
 trail discs, the depth and the handle copies of Barra's dive parts, the display trio
 under Viguro's charge ball and the tint arm Nova's landing clears. No film of the set
 falls on either seat, and no arm's `rand()` agreement moves:
@@ -1666,7 +1666,7 @@ The recording's HP columns drop on three frames (vsyncs `865`, `1437` and `4218`
 11's last frame, arm 14's first and arm 26's pass) and its `rates.csv` walks the party's
 knockdown through arm 27 at rate `2`. The engine landed one sweep, seated none of the
 stager's records and held the struck party frozen through arm 27
-([cast module](../subsystems/cast-module.md#prot-0966-evil-seru-magic)). With the stager's
+([cast module](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0966-evil-seru-magic)). With the stager's
 calls run off its seated records and arm 27's rate store read off the disassembly, the
 film reads `.672` to `.788` plain and `.705` to `.824` on `--retail-steps`, and the cue
 score `.528` to `1.000` (`14` of retail's `33` cues to all `33`: the second sweep's hit
@@ -1697,13 +1697,13 @@ second record waits for. The anim tick is not the cause: its natural end is exac
 second sweep's get-ups end on it (`398`, `446`, `239`). Arms 12..15 cut the get-ups: each
 opens on a walk that stages idle with the `+0x1DC` bump on a seat whose cursor has reached
 `frames - 2`, and the same pass's anim tick advances once more and cuts
-([PROT 0966](../subsystems/cast-module.md#prot-0966-evil-seru-magic)). A watch on the
+([PROT 0966](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0966-evil-seru-magic)). A watch on the
 seats' `+0x1DA` / `+0x1DC` names the stores (`0x801F765C`, `0x801F7674`) and the cut
 (`0x80047A40`) on one pass. With the release the engine's get-ups end on retail's
 cursors in both of sweep 1's passes. The film's image falls `.819` to `.803` (arms 15,
 16 and 26): the members stand up where the battle seated them, near the lens, where
 retail's stand small at arm 0's row. With arm 0's row, the arms 12..15 slide and arm 21's
-caster seat in ([PROT 0966](../subsystems/cast-module.md#prot-0966-evil-seru-magic)) the
+caster seat in ([PROT 0966](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0966-evil-seru-magic)) the
 film reads `.8035` to `.8191` plain and `.8059` to `.8215` on retail's steps. Without the
 release every word after arm 13 followed from the fourth child: the next sweep's evade
 roll fell on another target, and arms 22, 23 and 27 (`.51`, `.76`, `.52`) stood on the
@@ -1716,7 +1716,7 @@ passes draw the same bursts.
 From arm 10 the recording's frames hold Juggernaut, seat 7, and the arms from 11 on frame the creature. Seated and
 driven through its clip, rate and walk stores, with the arms 12..15 slide and arm 19's
 walk paced by the frame delta and the caster on arm 21's `z = 0x400`
-([PROT 0966](../subsystems/cast-module.md#prot-0966-evil-seru-magic)), the film reads
+([PROT 0966](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0966-evil-seru-magic)), the film reads
 `.819` to `.864` plain. A recording with `LEGAIA_RAM_AT` dumps on arms 10, 12, 14, 19, 22
 and 26 then read the seats the frames could not: the row stands at a sixth of the
 formation column, not a third; arm 18 moves it to `z = -1024` in front of Juggernaut; its
@@ -1778,14 +1778,14 @@ frame-end words, name an arm that draws a constant number short or a pass late:
 
 - **Rogue Thunder's arm `0x69`** drew two words a pass short (`57` against `59`, `27` against
   `29`) on every pass: its spray loop runs two rounds, the port ran one
-  ([cast module](../subsystems/cast-module.md#prot-0964-element-change-rogue-wind--thunder--flame)).
+  ([cast module](../subsystems/cast-module/notes-enemy-casts.md#prot-0964-element-change-rogue-wind--thunder--flame)).
 - **Glare's arm 2** drew one word where retail draws two on the pass that counts it out: the
   Stone roll had moved to the next pass's head, on another word, and missed the landing
   retail's recording holds ([cast module](../subsystems/cast-module.md#the-cast-voice-cd-xa)).
 - **Chaos Flare's arms 5..8** drew retail's words and still read `.60`: the recording's
   `body.csv` holds Songi's charge clip cycling the loop window arms 2 and 6 move, and the
   engine's ran the clip through to idle
-  ([cast module](../subsystems/cast-module.md#prot-0951-chaos-flare)).
+  ([cast module](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0951-chaos-flare)).
 
 Over 107 of the set's films (all but the two Genocidal Cannon films), the three move
 and no other film does, no cue is lost:
@@ -2003,7 +2003,7 @@ What the steps seat still lists is, and two films move on both seats when their 
 are fixed: Water Crystals `.767` to `.964` plain (`.782` to `.981` on the steps, the sea
 disc's seat) and Final Crisis `.738` to `.791` (`.894` to `.957`, the caster's rate),
 with the set at `.9310` and no cue moved
-([Water Crystals](../subsystems/cast-module.md#prot-0943-0945-0949-and-0956-a-director-the-arm-tables-and-a-stager),
+([Water Crystals](../subsystems/cast-module/notes-enemy-casts.md#prot-0943-0945-0949-and-0956-a-director-the-arm-tables-and-a-stager),
 [the capture-band cameras](../subsystems/cast-module.md#capture-band-camera)).
 
 <a id="a-rate-audit-over-a-film-set"></a>
@@ -2075,7 +2075,7 @@ Fatal Decision's film reads low on the plain seat for another reason again: reta
 the wheel's hold on step `1` for `986` of its `1202` vsyncs, and the replay's own roll
 lands another outcome, so arm 11 and the settle run where the recording skips them.
 On `--retail-steps --rand-track` the wheel, the prompt and the Done band read `.92`
-to `.997` ([the body](../subsystems/cast-module.md#prot-0954-fatal-decision)).
+to `.997` ([the body](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0954-fatal-decision)).
 
 ### A recording that opens inside an arm
 
@@ -2819,7 +2819,7 @@ adds its reaction-channel entry). What the recordings on
   `battle_kor_spoon_strike` and `battle_tower_swordie_strike` were the second
   monster's reaction: the port read the module's victim off the caster's
   `+0x1DD`, which arm 8 turns to `9`, where retail reads the word arm 0 latched
-  ([PROT 0908](../subsystems/cast-module.md#prot-0908-zenoir)). The film's HP
+  ([PROT 0908](../subsystems/cast-module/notes-seru-late.md#prot-0908-zenoir)). The film's HP
   columns showed it first: retail's seat `4` holds its HP through arm 12.
 - **Theeder's reaction.** The module's sweep stages the victim's reaction when
   the ray reaches the seat, about 33 ticks into arm 12 (`0x801F7D38`). The fold
@@ -3052,10 +3052,10 @@ on retail's steps without it and `.9897` with). Grade `capture`.
 
 On one recording of each of the 29 films, with the arms that held on both seats read in
 their modules ([Mule](../subsystems/move-vm.md#a-part-seated-during-the-walk),
-[Kemaro](../subsystems/cast-module.md#the-tr-y-shakes-are-a-frames),
-[Slippery](../subsystems/cast-module.md#prot-0920-slippery),
-[Theeder](../subsystems/cast-module.md#prot-0904-theeder),
-[Barra](../subsystems/cast-module.md#barras-sky)), no film falling on either seat and the
+[Kemaro](../subsystems/cast-module/notes-summon-holds.md#the-tr-y-shakes-are-a-frames),
+[Slippery](../subsystems/cast-module/notes-summon-holds.md#prot-0920-slippery),
+[Theeder](../subsystems/cast-module/notes-seru.md#prot-0904-theeder),
+[Barra](../subsystems/cast-module/notes-summon-creatures.md#barras-sky)), no film falling on either seat and the
 cue score `1.000` throughout:
 
 | Seat | Without | With | Moved |
@@ -3737,7 +3737,7 @@ still through the whole band in these casts, so the `0x32` wait is the
 pending read, not a voice clip's span.
 
 Every summon module `0903..=0934` polls `ctx[+0x276]` once, on one arm
-([cast-module.md](../subsystems/cast-module.md#the-side-band-poll-arm)), so
+([cast-module.md](../subsystems/cast-module/notes-summon-holds.md#the-side-band-poll-arm)), so
 in retail that arm holds while the applier runs on past the band head.
 Horn's arm 2 ends on the pass the byte drops. Jedo's band flash-out reads
 about `25` vsyncs younger in the engine at the same arm, which is most of

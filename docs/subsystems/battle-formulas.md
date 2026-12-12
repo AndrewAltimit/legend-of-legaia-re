@@ -2213,7 +2213,7 @@ The ability bitfield at record `+0xF4` / `+0xF8` is fully catalogued as the
 ([settled](../reference/re-settled-threads/battle.md)).
 
 Jedo's non-scripted effect on the monster seats is carried by its summon
-director ([cast-module.md](cast-module.md#summon-creature-directors)); the Slow initiative halving and the
+director ([cast-module.md](cast-module/notes-summon-creatures.md)); the Slow initiative halving and the
 scripted-fight one-tick DoT clear are modelled.
 
 Not open: "`FUN_801F3894`" (`overlay_0897_801f3894`) is not a fourth caller of the damage chain. Its

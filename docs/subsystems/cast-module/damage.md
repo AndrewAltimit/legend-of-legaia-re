@@ -223,7 +223,7 @@ slow motion. Four **tick** bodies sweep the party row
 | 938 `0x4E` Chaos Breath | phase `2` | `0x801F7750` |
 | 938 `0xB7` Mystic Circle | phase `3` (table word 3 at `0x801F69E4`) | tests only `+0x14C == 0` (`0x801F70D0`): **no Stone guard**, it hits a petrified seat |
 | 965 `0xB6` Doomsday | phase `0x0B` (the `beq v1,0x0C` / `slt` pair at `0x801F6AE8` sends it to `0x801F7648`) | |
-| 966 tick | arm 26 | power `0x327`, see [PROT 0966](../cast-module.md#prot-0966-evil-seru-magic) |
+| 966 tick | arm 26 | power `0x327`, see [PROT 0966](notes-enemy-casts-late.md#prot-0966-evil-seru-magic) |
 
 **Only Chaos Breath draws between seats.** Its seat body follows the wrapper with two
 `rand()` calls for Venom and Toxic (`jal 0x80056798` at `0x801F7888` / `0x801F78B0`).

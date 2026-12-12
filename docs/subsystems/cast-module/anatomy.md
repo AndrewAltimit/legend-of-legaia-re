@@ -272,7 +272,7 @@ Measurements (`capture`):
 
 So the routine is a per-frame tick of the module while its effect drains:
 it is the rain itself, spawning, moving, projecting and drawing up to
-`0x400` streaks a call ([PROT 0920 below](../cast-module.md#prot-0920-slippery)).
+`0x400` streaks a call ([PROT 0920 below](notes-summon-holds.md#prot-0920-slippery)).
 
 ## The module phase machine (`ctx + 0x279`)
 

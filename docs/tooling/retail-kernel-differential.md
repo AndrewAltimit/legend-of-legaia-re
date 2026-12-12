@@ -1398,7 +1398,7 @@ retail's pass, where a fixed count of four ticks a pass held the walk's one-vsyn
 paces apart on purpose and is walked through: Theeder's arm-12 cone is tested on the port's step-4 ticks, so which pass strikes a seat is not compared, only that each
 seat the port strikes retail strikes and that both store the same. Over the summon and Seru bodies whose strikes
 turn their seats (PROT 0905, 0908, 0916, 0920, 0921, 0923, 0927, 0930, 0932, 0934) it compares every pass's facing
-([the cast-module page's table](../subsystems/cast-module.md#a-strike-turns-the-seat-it-hits)), on runs the summon
+([the cast-module page's table](../subsystems/cast-module/notes-seru.md#a-strike-turns-the-seat-it-hits)), on runs the summon
 walk's fold does not make, and found Zenoir's arm 6 turning neither its creature nor its victim and PROT 0920's arm
 10 ending on its countdown where retail waits for the row.
 

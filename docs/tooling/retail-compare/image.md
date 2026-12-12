@@ -324,7 +324,7 @@ moved `step` and `2 * step` ticks past the capture tick. On those frames the
 census's bucket is retail's to the entry. On `battle_rugi_rogue_element_change_mid_cast`
 the two frames match the two tables cone for cone, which is what put the
 still's residual in the cones' yaw clock
-([cast-module](../../subsystems/cast-module.md#prot-0964-element-change-rogue-wind--thunder--flame)).
+([cast-module](../../subsystems/cast-module/notes-enemy-casts.md#prot-0964-element-change-rogue-wind--thunder--flame)).
 
 A battle frame's residual is read against the state the child captured, not
 the one the headless seed scored. `LEGAIA_DIAG_CAPTURE_STATE=1` in a kept

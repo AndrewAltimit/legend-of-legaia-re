@@ -462,7 +462,7 @@ under the recording. The port runs the show loop
 (`zenoir_bump_in_reach`), and the cast channel's level reads `+0.09` dB (`+1.38` without it). The cues
 land a few vsyncs later than retail's because the module's arms run on the port's frame step
 `4` where retail's alternates `3` and `4`. See
-[the cast module page](../../subsystems/cast-module.md#prot-0908-zenoir).
+[the cast module page](../../subsystems/cast-module/notes-seru-late.md#prot-0908-zenoir).
 
 ### When does a ring cue sound against the frame that pushed it?
 

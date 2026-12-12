@@ -1826,7 +1826,7 @@ the victim's name followed by the module's tail ("... has been annihilated.",
 "... is confused.", or Nighto's "No effect." alone). Aluru's goes up only on
 a kill, on its last arm, and is the window a retail Done band shows under the
 magic-level banner; Nighto's goes up on its arm 13 for every outcome. Where
-each is composed and raised: [cast-module.md](cast-module.md#instant-kills-records-and-result-lines).
+each is composed and raised: [cast-module.md](cast-module/notes-directors.md#instant-kills-records-and-result-lines).
 The caption carries its subject's slot rather than the name
 (`StealCaption::subject`), and `battle_message_bar` prints the name the
 plaques print, twin letter included, ahead of the tail. Both hosts draw it

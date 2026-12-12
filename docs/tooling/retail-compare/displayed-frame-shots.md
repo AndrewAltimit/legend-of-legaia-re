@@ -173,7 +173,7 @@ the replay's framing agrees on names them: arm 1 drifts pitch, TR y and TR z
 for Terror Face (`0x7F`) and pitch, yaw and TR y for the other casters, and arms
 2 to 4 drift TR z (`+= 2 * step * scalar` into `0x800840C0`,
 `0x801F7C0C..0x801F7C4C`, PROT 0955;
-[cast-module](../../subsystems/cast-module.md#prot-0955-terror-scream)).
+[cast-module](../../subsystems/cast-module/notes-enemy-casts-late.md#prot-0955-terror-scream)).
 `battle_taiku_terror_face_terror_scream_mid_cast` reads `.609` on the agreeing
 components and `.9999` on the displayed pose.
 

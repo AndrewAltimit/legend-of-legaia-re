@@ -192,7 +192,7 @@ One record per combatant, reached through `DAT_801C9370[slot]`. **Pool slots are
 | `+0x164` / `+0x166` | u16 | SPD. |
 | `+0x168` / `+0x16A` | u16 | INT. |
 | `+0x16E` | u16 | Status halfword ([bit map](battle-round-loop.md#the-0x16e-status-halfword---retail-writer-inventory)). |
-| `+0x1BA` | u16 | Shatter amount: copied to the draw node's `+0x7A`, where non-zero draws the body as flying triangles ([shatter renderer](renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)). Written by the Jette hook and the cast modules ([`cast-module.md`](cast-module.md#the-shatter-effect-on-monsters)). |
+| `+0x1BA` | u16 | Shatter amount: copied to the draw node's `+0x7A`, where non-zero draws the body as flying triangles ([shatter renderer](renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)). Written by the Jette hook and the cast modules ([`cast-module.md`](cast-module/notes-directors.md#the-shatter-effect-on-monsters)). |
 | `+0x1BC..+0x1BE` | u8 x 3 | Damage-display bytes (monster init also stores the name length at `+0x1BC`). |
 | `+0x1DA` | u8 | Staged-animation channel ([`battle-actor-rendering.md`](battle-actor-rendering.md#one-staged-anim-channel-actor0x1da)). |
 | `+0x1DD` | u8 | Target slot of the committed action. |

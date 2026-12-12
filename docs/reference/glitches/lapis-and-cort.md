@@ -278,7 +278,7 @@ Two monster moves lower a party member's current MP during the round:
   round pays from 0. This is the case the earlier entry leaves open: a restored caster who acts
   *before* Lapis casts normally, and one who acts after it casts anyway and wraps.
 - **Fatal Decision** (spell `0x5F`, cast by Evil Shadow, Shade and Nightmare) has two outcomes on
-  its target's MP pair: halved, and zeroed ([cast-module.md](../../subsystems/cast-module.md#prot-0954-fatal-decision)).
+  its target's MP pair: halved, and zeroed ([cast-module.md](../../subsystems/cast-module/notes-enemy-casts-late.md#prot-0954-fatal-decision)).
   A victim whose next spell costs more than the MP left pays into the wrap.
 
 The wrapped value is ordinary MP to the rest of the battle. The menu's test is `current >= price`,

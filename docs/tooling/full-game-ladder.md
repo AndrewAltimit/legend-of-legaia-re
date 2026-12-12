@@ -1028,7 +1028,7 @@ onto it. The pointer reads the pad once a pass, one tick of each two- or
 three-tick battle frame, so the fighter holds each press for four ticks: the
 one-tick press it gives a command window could miss that tick every frame. It
 did, until the engine built the pass's press from the held pad (see
-[the Death Game pad](../subsystems/cast-module.md#prot-0957-death-game)):
+[the Death Game pad](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0957-death-game)):
 read as the per-tick edge, a press that did not begin on the pass's own tick
 was lost, the pointer stood still, and the timer took the leftmost card.
 

@@ -199,7 +199,7 @@ caster's per-character record in the `0x80084140 + n * 0x414` block
 
 The summon ticks of PROT 0914..0917, 0920, 0921, 0923, 0928..0934 are ported
 as directors, not as tick bodies: a director carries each one's whole phase
-chain ([summon-creature directors](../cast-module.md#summon-creature-directors)), and the band
+chain ([summon-creature directors](notes-summon-creatures.md)), and the band
 folds the damage on the director's hit arm.
 
 ### Twelve capture-class bodies with full ports

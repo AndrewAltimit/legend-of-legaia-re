@@ -385,7 +385,7 @@ Structural facts, read from the raw table:
   four quads that run from the blade's edge to tips past the screen, and drawn
   as two triangles each its texture smeared across the frame (arm 3 `.686`
   whole, `.730` split; `.901` with the pairs seated on the pass's drained focus,
-  [cast module](cast-module.md#prot-0947-v-windhash-and-neo-windhash)). Against a
+  [cast module](cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash)). Against a
   retail table of the arm, the newest pair already landed on
   retail's sub-triangle corners, and the colours (corners `0` / `0x80` cued by the
   level) matched packet for packet: the split was right, the older pairs' seat was not.
@@ -595,7 +595,7 @@ The field's `43 07` script op writes the row and ramps `+0x7A` from `0` to
 In battle the writers are the cast modules: six summons raise their own
 creature's `+0x1BA` (seat 7) to break it up or assemble it, and Zenoir and
 Jedo raise it on monsters
-([`cast-module.md`](cast-module.md#the-shatter-effect-on-monsters)).
+([`cast-module.md`](cast-module/notes-directors.md#the-shatter-effect-on-monsters)).
 Effect parts reach the same gate: `FUN_8001ADA4`'s model loop tests a
 part's `+0x7A` while its `+0x42` is down (`0x8001B454..0x8001B464`), for a
 library mesh and for the draw-kind-4 emitters' scratch model alike, and

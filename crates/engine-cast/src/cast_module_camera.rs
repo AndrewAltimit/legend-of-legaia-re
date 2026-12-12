@@ -2105,7 +2105,7 @@ pub const fn creature_poll_arm(prot_entry: u32) -> Option<u8> {
 /// (`0x801F6D58..0x801F6D60`), and PROT 0931's arm 2
 /// (`0x801F6D18..0x801F6D20`): `jedo_summon_mid_cast` holds that arm one
 /// pass into the sustain with the byte at `8`. Every summon image makes this
-/// read once ([the table](../../docs/subsystems/cast-module.md#the-side-band-poll-arm)).
+/// read once ([the table](../../docs/subsystems/cast-module/notes-summon-holds.md#the-side-band-poll-arm)).
 /// PROT 0923's sits on arm 1 behind that arm's drain (`lbu v0,0x276(v0)` /
 /// `bne v0,zero` at `0x801F6C38..0x801F6C40`, then its seek
 /// `FUN_8003EAE4(0, 0xD)`): `gilium_summon_mid_cast` stands there with the
