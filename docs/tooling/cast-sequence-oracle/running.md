@@ -19,7 +19,7 @@ Several casts go through
 engine runs one at a time. A retail recording is a
 [headless](../pcsx-redux-automation.md#headless-runs) emulator at 1x (`--window` opens
 one) and holds no display lock. Two recordings of one cast are not byte-identical,
-in a window or not ([why, and what does hold](../pcsx-redux-automation.md#a-recording-is-not-byte-repeatable-at-any-speed)),
+in a window or not ([why, and what does hold](../pcsx-redux-automation/setup.md#a-recording-is-not-byte-repeatable-at-any-speed)),
 so a residual smaller than the gap between two retail runs is noise. A
 `--monster-pick` run's approach is not pinned either: a one-vsync slip moves where
 the blind CROSS taps land before the pick, so the inject can come a round later. The

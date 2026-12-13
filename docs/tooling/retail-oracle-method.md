@@ -48,7 +48,7 @@ overwrite is not evidence; a copy named by the hash of its contents is. This
 project keeps immutable copies under a fingerprint name and a manifest that
 maps a human label to the fingerprint, the scene it shows, how it was made and
 anything done to it
-([save-state library](pcsx-redux-automation.md#save-state-library-immutable-backups),
+([save-state library](pcsx-redux-automation/setup.md#save-state-library-immutable-backups),
 the manifest schema in `psx_ram_image::scenarios`).
 
 **Record what was done to the machine.** A state made after a debugger poke,

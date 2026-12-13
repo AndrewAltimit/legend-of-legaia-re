@@ -25,7 +25,7 @@ The retail side has two capture shapes with one `AudioTraceFrame` JSONL wire for
    (24 voice records, master volume sweep, voice-on/-off masks, reverb registers, 512 KiB SPU RAM). One
    `.mc{slot}` save → one retail `AudioTraceFrame`.
 2. **Multi-frame trace** captured by
-   [`autorun_audio_trace.lua`](../../tooling/pcsx-redux-automation.md#runtime-probes-lua-autorun) inside
+   [`autorun_audio_trace.lua`](../../tooling/pcsx-redux-automation/catalogue-coverage.md) inside
    PCSX-Redux and decoded offline into JSONL by
    [`extract_audio_trace_from_sstates.py`](../../../scripts/pcsx-redux/extract_audio_trace_from_sstates.py),
    compared frame by frame via

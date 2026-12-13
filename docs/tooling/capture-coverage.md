@@ -138,7 +138,7 @@ The report closes with every held item and the states that hold it.
 
 The enemy-attack rows are filled by
 [`autorun_battle_harvest.lua`](../../scripts/pcsx-redux/autorun_battle_harvest.lua)
-([catalogue](pcsx-redux-automation.md#battle-flow-camera-ui-and-animation)):
+([catalogue](pcsx-redux-automation/catalogue-battle.md#battle-flow-camera-ui-and-animation)):
 from a retail field state it walks until an encounter, plays the rounds with
 Spirit so the monsters act, and saves a raw state whenever a monster's action
 is mid-way. A dungeon state the worklist names (its "where to capture"

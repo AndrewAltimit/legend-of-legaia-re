@@ -844,7 +844,7 @@ Kill the Rikuroa Golem with Zenoir: the shards should still be on screen, lit, a
 cleared. Break on `0x801F8254` to watch the store, and read `+0x74` of the Golem's draw node for
 `0x00808080`. In a Berserker fight the same breakpoint never fires.
 
-The Puera row was captured with the [forced-formation battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+The Puera row was captured with the [forced-formation battle probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe)
 on `rim_elm_queen_bee_battle` (fingerprint `3d22fa5f...`): `forced_battle.py --row
 1,0,0,1,0x9C,0,0,0 --inject 0:2:0x86:3 --inject-poke s3+0x14C/2=1 --learn 0:0x86:9`, with
 breakpoints on the list test, the store and the stamp, and frames saved through the fade. A Golem
@@ -911,7 +911,7 @@ every scene MAN, split by the row's header byte (`asset formation-census`).
 ### What was captured
 
 A level-9 Aluru on a lone Evil Fly, in a running game (PCSX-Redux, USA disc): the
-[forced-formation battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+[forced-formation battle probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe)
 on `rim_elm_queen_bee_battle` (fingerprint `3d22fa5f...`) rewrote the formation row to an
 unscripted Evil Fly row (`00 00 00 01 01`, the header byte every random encounter row carries) and
 Vahn's queued action to Aluru: `forced_battle.py --row 0,0,0,1,1,0,0,0 --inject 0:2:0x8E:3

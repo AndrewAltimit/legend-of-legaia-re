@@ -564,7 +564,7 @@ where retail runs `2`), so `battle_tunnelc_xain_terio_punch_2_mid_cast` (`.998`)
 names none.
 
 A recording is not byte-repeatable
-([PCSX-Redux](../pcsx-redux-automation.md#a-recording-is-not-byte-repeatable-at-any-speed)),
+([PCSX-Redux](../pcsx-redux-automation/setup.md#a-recording-is-not-byte-repeatable-at-any-speed)),
 so a still with no pre-cast state of its own run cannot be given its own. A
 near twin can stand in. `battle_tunnelc_xain_bloody_horns_mid_cast` is an
 earlier harvest of the same fight, and its RAM stands where the twin's does:

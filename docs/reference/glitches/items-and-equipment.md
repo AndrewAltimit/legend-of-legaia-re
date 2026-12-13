@@ -305,7 +305,7 @@ Intelligence), so it counts toward the same total as the Speed Elixir. The Power
 
 ### The freeze: a fallen enemy's replayed attack
 
-Captured with the [forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe) on
+Captured with the [forced-battle probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe) on
 `battle_rugi_barra_strike` (fingerprint `0ec4d555...`, a random `rugi` fight against two Barra and a
 Slippery reached in play, three party members). Poked: party HP restored at each round prompt; the second Barra (seat
 4) set to 1 HP and killed by an injected Aluru on round 3, after it had attacked on rounds 1 and 2; seat 2's Speed
@@ -756,7 +756,7 @@ the round's first fighter (seat 1 in that state) and once with a user who is not
 
 The Lippian kill on a living ally that is not the last one standing leaves that member on their feet at 0 HP, and
 the rest of the fight was then run with the
-[forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe) on
+[forced-battle probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe) on
 `gaza2_card_first_menu` (fingerprint `40d6a9ac...`, the retail executable at the Gaza 2 fight's first command input,
 three members). Poked: party Speed held so the order is seat 0, seat 1, Gaza, seat 2; living members' HP restored at
 each round prompt; seat 0's queue rewritten to the Lippian Flute on seat 2 and the kill roll forced at `0x801F6B18`
@@ -1183,7 +1183,7 @@ PCSX-Redux on the USA disc, from the catalogued state `menu_equip_candidates_con
 the pause menu's Equip candidate list over `conc`, Vahn, reached by pad from a memory-card boot). Poked: Vahn's first
 accessory byte (`0x800848A3`, record `+0x19B`) written to the Life Armband (`0xC1`, max HP +25%), and his current HP to
 9999 so that the next aggregator pass clamps it to the boosted maximum, which made him 2008 / 2008. The rest is pad
-input through the [forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)'s
+input through the [forced-battle probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe)'s
 `--pad` drive: Circle out of the weapon list, Down four times to the accessory row, Cross into its list, Up onto
 Remove, Circle twice to back out. Command: `forced_battle.py --state menu_equip_candidates_conc_retail --poke-at
 5:0x800848A3=0xC1 --poke-at 30:0x8008480E/2=9999 --pad 60:CIRCLE --pad 100:DOWN --pad 130:DOWN --pad 160:DOWN --pad

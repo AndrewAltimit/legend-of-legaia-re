@@ -514,7 +514,7 @@ Observed in a fight forced from the disc row's bytes ([capture pedigree](#captur
 
 - Run escapes. Vahn's queued action was rewritten to Run (category `5`) in the same forced fight
   ([capture pedigree](#capture-pedigree)), with the
-  [forced-formation battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+  [forced-formation battle probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe)
   on `rim_elm_queen_bee_battle` (fingerprint `3d22fa5f...`): `forced_battle.py --row
   0,0,0,1,0xA7,0,0,0 --inject 0:5:0:3:6`. On his first turn the escape routine `FUN_801E791C`
   ran its roll (`0x801E7AFC`), the flag test at `0x801E7B14` read `ctx[+0x287] = 0`, the success

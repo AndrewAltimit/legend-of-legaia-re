@@ -237,7 +237,7 @@ holds 0. A state taken mid Ultra Charge holds the charge word at 1, one taken mi
 holds 0. States taken during Zeto's Call Wave and Big Wave hold his latch at 1 and 0.
 
 Both other directions were then captured with the
-[forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe),
+[forced-battle probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe),
 on retail states of the real fights: party speed held so that the order is seat 0, seat 1, the
 boss, seat 2, party HP restored at each round prompt, and seat 1's queued action rewritten to the
 Spikefish cast on one chosen round. No AI draw needed forcing.
@@ -581,7 +581,7 @@ the wearer. Against Gaza with three attackers every start was far out of reach (
 of 800 to 2260). A monster can start in reach as well and skip the clear, which was seen twice.
 
 **Gala as the wearer, nothing nudged.** The
-[forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+[forced-battle probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe)
 ran the Gaza 2 fight from `gaza2_card_first_menu` (fingerprint `40d6a9ac...`, the retail executable
 at the first command input, Vahn, Noa and Gala). Poked: the Icon bit on Gala's record
 (`0x80085024`, `0x121000` to `0x123000`; `0x12B000` adds Counterattack), the Speed pairs held so

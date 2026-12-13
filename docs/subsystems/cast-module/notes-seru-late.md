@@ -129,7 +129,7 @@ installs, so the window is `(creature + victim) * 3 / 5 * 16` units either
 side: Zenoir's record reads `30`, and against a Theeder (`+0x1F = 14`) the
 compare's sum reads `26`, a window of `416` either side, which a 510-unit
 stride cannot clear. Captured with the [forced-battle
-probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe)
 on `battle_jou_theeder_v3_strike` against each of the three Theeders and
 against one moved between two stride points: the poll returned `1254`, `744`,
 then `0` at `235`, and arm 8 exits every time. The port reads the same size

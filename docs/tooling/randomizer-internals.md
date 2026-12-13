@@ -1400,7 +1400,7 @@ conflict anyway: it detours the same applier.
   `scripts/pcsx-redux/autorun_super_arts_pack_load.lua` walks a save state on
   the patched disc into a random encounter and reads `0x801FD000` at the stub's
   return, having first checked that address was clear (catalogued in
-  [pcsx-redux-automation.md](pcsx-redux-automation.md#runtime-probes-lua-autorun)).
+  [pcsx-redux-automation.md](pcsx-redux-automation/catalogue-coverage.md)).
 
 ### Arts AP override
 
