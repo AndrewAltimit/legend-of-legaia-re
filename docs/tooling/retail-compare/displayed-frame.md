@@ -454,7 +454,13 @@ newest steps. `battle_map01_lippian_kiss_of_death_mid_cast` (bytes `2` / `4`,
 one clamp) shows it: its record-0 ground grid stands one step-`2` pass of
 the module shot behind the RAM's pose, and on step-`2` passes the displayed
 camera reads exact `.564` to `.9998` (on the rung's `3` it stood yaw `2` and
-TR z `55` off).
+TR z `55` off). The wait byte outranks the floor: the walker read that step
+when the RAM's pass ran, so a floor that fits the clamp's `4` does not move it.
+`battle_uru2_nurga_heal_mid_cast` (bytes `2` / `4`, a floor fitting `4`) holds
+walker tasks two vsyncs apart with endpoints two counter units apart, the
+drift of step `2`; on step-`2` passes its chain names yaw `228` over TR
+`(1274, 4843)` and the frame reads `.9994`, against `.649` on the floor's
+`4, 2`.
 `battle_jou_party_vahn_chain_late` walks back two step-`4` passes this way,
 yaw `3203` where the history's rung put `3198`;
 `battle_tunnelb_nova_scythe_wind_mid_cast` `.985` to `.992`,
