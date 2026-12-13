@@ -269,7 +269,8 @@ nodes either way.
 Walked list by list (`0x8007C34C`, `0x8007C350`, `0x8007C354`, `0x8007C36C`;
 `0x8007C364` is the player pointer, not a list), five `garmel` states give the
 same breakdown: live is list `0`'s nine handler nodes (the player tick
-`FUN_801D1344`, the two followers, the camera and scene handlers) plus one
+`FUN_801D1344`, the two morph-weight actors `FUN_8002174C`, the camera and
+scene handlers) plus one
 `FUN_8003BC08` node for a running record context, list `1`'s parts, list
 `2`'s placement contexts, list `8`'s window objects (the static objects of the window sweep
 `FUN_801D7B50`) and seven nodes on no list. The Zeto line's states carry a record context and six window objects
@@ -282,7 +283,8 @@ The port's count is `World::actor_pool_top`: its world actors, parts, script
 arcs and lights, plus in a field scene its live field-VM channels, its running
 record contexts (the cutscene timeline and helpers), the window sweep's
 spawns and a constant `11` for list `0`'s handler nodes and the unlinked ones
-less the five world actors that stand for the player and followers.
+less the engine's five world actors, which stand for some of them (the
+morph-weight actors among them).
 
 An op-`0x25` operand of **0** cannot be authored: table entry 0 is the
 [SFX descriptor bank](#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank),

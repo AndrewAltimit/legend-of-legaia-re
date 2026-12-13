@@ -7,9 +7,10 @@ mod battle_fx;
 mod mode_entry;
 
 /// The field actor-pool nodes no engine population stands for: list `0`'s
-/// handler nodes (the player tick, the followers, the camera, the ambient
-/// emitter and the scene handlers) and the allocations linked on no list,
-/// less the engine's world actors that stand for the player and followers.
+/// handler nodes (the player tick, the two morph-weight actors
+/// `FUN_8002174C`, the camera, the ambient emitter and the scene handlers)
+/// and the allocations linked on no list, less the engine's world actors,
+/// which stand for some of them (the morph-weight actors among them).
 /// Measured on five `garmel` states (`0x8007C34C..0x8007C36C` walked list by
 /// list): live is always list `0`'s nine handler nodes, its record contexts,
 /// list `1`'s parts, list `2`'s placements, list `8`'s window objects and
