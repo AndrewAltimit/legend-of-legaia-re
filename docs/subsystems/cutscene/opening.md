@@ -72,7 +72,11 @@ An exec-breakpoint on the record dispatcher `FUN_8003BDE0` across the whole open
   (`0x801E10B8`) and snaps on it (eye Y `3671`), a store-and-entry breakpoint film of the player
   words, the eye and the tick's entries (`autorun_field_walk_film.lua`'s `LEGAIA_WRITES`). The port
   routes a slice's snap before its follow pass, so the pass stands down on a frame a snap already
-  wrote. `gate = 1` spawns the P2
+  wrote. A glide in the first slice seeds its pairs from the eased globals (`FUN_801DD310` reads
+  the live pose), so the port runs the spawn frame's ease as the slice's first camera beat routes
+  (`Camera::ease_ahead_of_spawn_slice`): `town0e` `P2[6]` opens on a `45` glide, and retail's
+  spawn frame shows the focus on the player under the composer's pitch `470` and yaw `0` before
+  the glide's first step leaves from there. `gate = 1` spawns the P2
   record; `gate = 0` records are object-binds consumed at scene init (`FUN_8003A55C`) and never
   spawn. Engine:
   [`field_regions::TileTrigger` / `parse_tile_triggers` / `lookup_tile_trigger`](../../../crates/engine-field/src/field_regions.rs),
