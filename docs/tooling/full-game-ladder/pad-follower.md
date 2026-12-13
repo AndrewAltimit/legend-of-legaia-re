@@ -4,21 +4,21 @@ Part of [the full-game ladder](../full-game-ladder.md): the follower, pad beats,
 
 ## The follower
 
-- **A walk after a fight is judged afresh.** The stall test counts a frame as progress only on a new cell or a nearer one, and the route re-planned from where a fight left the walker can run back over its own cells. After a fight the walk forgets the cells it crossed and measures from where it stands: `jouinc`'s corridor to `jouind` after two fights in a row walked west round the P1[16] plug at eight units a frame and read as a stall.
+- **A walk after a fight is judged afresh.** The stall test counts a frame as progress only on a new cell or a nearer one, and the route re-planned from where a fight left the walker can run back over its own cells. After a fight the walk forgets the cells it crossed and measures from where it stands (`jouinc`'s corridor to `jouind` runs west round the P1[16] plug after a fight).
 - **Every fight hands the walk back under the post-load hold.** The return runs the map install's tail, and the pad is off for `0x28` vsyncs ([the post-load hold](../../subsystems/field-locomotion/timed-warp.md#the-post-load-hold)): a walk pressing through it stands for 39 ticks, fewer when a heal or a repel in the field menu came first. It is retail, not a wedge; the stall test's 300-frame window clears it.
 - **Cross-axis offset.** The follower leaves a cross-axis offset of a few units alone while the other axis still has ground to cover. Chasing its own overshoot flips the diagonal every frame, and along a terrace edge the side-step toward the drop is a ledge hop (`tunnela`'s corridor at (89, 79) drops the party to (89, 80), a one-way hop it cannot climb back).
 - **A script that fires and changes no flag** more than a couple of dozen times on one walk makes that walk a stall. `retock` P2[26], the Mt. Letona checkpoint, turns the party back every time it is crossed without Lord Saryu's key. The count is per record as well as per park site: `jouinc`'s camera bands P2[3..57], one every three tiles of the way to `jouind`, all park at the same `pc` and op, and are distinct records, not one script firing repeatedly.
 - **A script that carries the walker to a landing it has carried it to before**, leaving the same flags, is a loop after the third time, even when the flags it toggles keep the first count from building. `chitei2`'s transport rides between (98, 102) and (94, 22), each ride flipping the car's flags (met on a walk to P2[9]).
-- **A ride a touch sets going.** A touch's prop record takes its first slice in the tick that posted it, so a record that spawns a ride and ends (`chitei2`'s lift P0[5], `44 56` then `21`) is over before the follower looks, and the ride is a helper context installed at the tick's end that has not stepped yet. The follower lets go of the pad for it as for any script it sets off. Pressing on through the ride, the walk landed on the far lift and touched it straight back, ten rides a stretch, until the frame budget ran out.
-- **Teleports and notches.** The follower presses a teleport waypoint until the jump lands, from the waypoint's cell or the cell beside it: a lattice cell can straddle the tile edge (`conc3`'s inn exit (21, 95), whose waypoint cell is centred on the tile's west edge), and pressed toward the cell centre from beside it, the room's slanted wall slid the walker on and off the cell without ever entering the tile. It also backs out of a diagonal-wall notch where all four lattice steps read blocked. The lattice cannot say which neighbouring cell the free movement reaches, so each second the walk stays wedged it heads for the next open cell in turn: on `retona`'s stair landing at (16, 99) the nearest one lies west, and the slide toward it carries the player straight back.
-- **The action button.** Held against something for a second, the follower tries the action button. In a field the tap waits for a frame the player did not move: the stall counter also counts a run step that stays inside one cell, and a tap there would stand the player still one frame in every few. A tap that opens the same talk twice on one walk without changing a flag ends the tapping for that walk: `jiji`'s inn counter (P0[8..10], the witch's "Want to stay?") opened on every tap of the walk past it, two thousand frames each, and spent a stretch's budget on the walk to P1[19]'s pickup.
+- **A ride a touch sets going.** A touch's prop record takes its first slice in the tick that posted it, so a record that spawns a ride and ends (`chitei2`'s lift P0[5], `44 56` then `21`) is over before the follower looks, and the ride is a helper context installed at the tick's end that has not stepped yet. The follower lets go of the pad for it as for any script it sets off; pressing on through the ride lands the walk on the far lift and touches it straight back.
+- **Teleports and notches.** The follower presses a teleport waypoint until the jump lands, from the waypoint's cell or the cell beside it: a lattice cell can straddle the tile edge (`conc3`'s inn exit (21, 95), whose waypoint cell is centred on the tile's west edge), and pressed toward the cell centre from beside it, the room's slanted wall slides the walker on and off the cell without entering the tile. It also backs out of a diagonal-wall notch where all four lattice steps read blocked. The lattice cannot say which neighbouring cell the free movement reaches, so each second the walk stays wedged it heads for the next open cell in turn: on `retona`'s stair landing at (16, 99) the nearest one lies west, and the slide toward it carries the player straight back.
+- **The action button.** Held against something for a second, the follower tries the action button. In a field the tap waits for a frame the player did not move: the stall counter also counts a run step that stays inside one cell, and a tap there would stand the player still one frame in every few. A tap that opens the same talk twice on one walk without changing a flag ends the tapping for that walk (`jiji`'s inn counter, P0[8..10], the witch's "Want to stay?", sits on the walk to P1[19]'s pickup).
   Walking its props (the default), beside an interact-class door with the probe on nothing, it first leans toward the door until the probe lands on it: a walk along the north face of `dolk`'s Lightning Gate (P0[16]) stops at the box's corner, where the probe of the walk's own facing falls past the box.
 - **A notice nobody scripted.** The walk tick that drains the Incense window's last count locks the player's movement and shows a one-line panel, and the panel waits for a confirm or cancel edge (retail `FUN_801D0B90`'s zero edge and `FUN_801F1E48`; [`field-menu.md`](../../subsystems/field-menu.md)). No script runs under it, so none of the pad holders the hand pages is up. The walk and the lean answer it as a player does - pad released, Cross, until it is gone (`answer_notice`).
-  A walk that only held its direction stood there for good: the idle tap above used to close the panel by accident, a second into the stall, and that tap is withheld beside a person. `kor3`'s resident P1[9] stands at (18, 38) in the stair doorway, and a notice that came up within reach of the body stopped every walk through the doorway until the stretch gave up.
+  The idle tap above is withheld beside a person, so it cannot be relied on to close the panel: `kor3`'s resident P1[9] stands at (18, 38) in the stair doorway, where a notice can come up within reach of the body.
 - **A held player is not leaning on anybody.** With the engaged bit (`+0x10 & 0x80000`) up and no script running, no press moves the player and the interact probe is shut, so a body in reach of the probes is not what stops the walk and the idle tap is not withheld for it. The stall line names the hold (`the player is held ... with no script running`).
-- **Minigame cabinets.** The tap is never pressed at a minigame cabinet, a talk record that runs the minigame door-warp (`3E` with `op0 >= 100`) itself or through a record it spawns. `koin1`'s slot machines (P1[51..56]) are props the interact probe reaches but no NPC slot carries; a tap beside one on the walk to the Prize Counter (P1[5]) asked to play, the scripted-sequence hand answered, and the session sat at the slot machine. A session that lands in a minigame anyway leaves it with Start, the engine's shared minigame exit, which also closes the door-warp's round trip back to the field.
+- **Minigame cabinets.** The tap is never pressed at a minigame cabinet, a talk record that runs the minigame door-warp (`3E` with `op0 >= 100`) itself or through a record it spawns. `koin1`'s slot machines (P1[51..56]) are props the interact probe reaches but no NPC slot carries, beside the walk to the Prize Counter (P1[5]). A session that lands in a minigame anyway leaves it with Start, the engine's shared minigame exit, which also closes the door-warp's round trip back to the field.
 - **A script that runs on the way and changes nothing** - no flag, no cell, no scene (an examined prop with nothing to say) - leaves the route as it was rather than re-planning the walk component.
-- **Walk-on bands.** Walks avoid the live walk-on bands unless one is the only way through. A band whose record's story gates shut it is walkable, and so is an inert band that only sets the camera, the view or an object's draw flags, such as `retona` P2[0] across the summit's passes and `chitei2`'s pillar bands (P2[0] / P2[1] / P2[9] / P2[10], `CC <ch> D6` alone), which once sealed a walk into the pocket east of (108..109, 115..117). A band that turns the party back (`retona` P2[24], until `0x367`) stays avoided.
+- **Walk-on bands.** Walks avoid the live walk-on bands unless one is the only way through. A band whose record's story gates shut it is walkable, and so is an inert band that only sets the camera, the view or an object's draw flags, such as `retona` P2[0] across the summit's passes and `chitei2`'s pillar bands (P2[0] / P2[1] / P2[9] / P2[10], `CC <ch> D6` alone), which would otherwise seal the pocket east of (108..109, 115..117). A band that turns the party back (`retona` P2[24], until `0x367`) stays avoided.
 
 A door tile whose centre is wall is aimed at through its open sub-cell, which
 says the side a player steps in from (`teien`'s way down at (42..43, 29) is
@@ -35,8 +35,7 @@ goal, except into a walk-on band that leaves the scene: the plan keeps those
 clear, and once a live one closes the only corridor the goal is behind it
 (`deene` P2[13] at (16..18, 23), the cutscene out to `map03`, live on some
 streams by the time the hand walks to P1[12]). The walk reports no path
-instead of stepping onto it, and the beat pass moves on - on those streams
-the talk lay behind the band and the walk left the town without it.
+instead of stepping onto it, and the beat pass moves on.
 
 ## Pad beats
 
@@ -108,13 +107,10 @@ cannot press toward: the player's own cell (aimed at its own centre, nothing
 is left past the dead band) or a cell one diagonal step away (a diagonal
 pressed into a wall corner pins the player). The walk onto `nilboa`'s Koru
 ledge (P2[20]) stalls that way at (12634, 13762) aiming at (12608, 13792),
-and a re-plan from the stall reaches the band. Every form of that remedy
-tried moved measured stretches: inserting the open corner cell or dropping
-the head on every frame cost two seeded segments their pad tier and
-stranded a continuous run in `ropeway`, and re-planning on the stall alone
-sent the Three Tunnels' walks down a costlier way that spent a dozen
-Healing Berries before the Delilas duels, which then lost on every stream.
-A walk across a teleport maze has the opposite failure: a fresh plan from
+and a re-plan from the stall reaches the band. A general remedy in the
+follower (inserting the open corner cell, dropping the head, re-planning on
+every stall) moves other measured stretches, so the remedy sits in the beats
+pass (below). A walk across a teleport maze has the opposite failure: a fresh plan from
 every cell the walker is carried to chooses between routes of nearly equal
 cost from wherever it stands, and the walk can alternate between them for
 good (`taiku`'s escape, [route notes](route-joins.md)). The
@@ -127,17 +123,13 @@ named: the ride's walk-off can leave it a cell or two off the plan, and
 aimed at again the ride is behind the walker. A band teleport does not
 count that way, since it sets the walker where its record says, and one
 that set it elsewhere refused the route (`nilboa`'s split-party bands send
-the wrong member back). `tower`'s lift at (32, 41) lands on (32, 14),
-and the leg back to (32, 41) took the rapid lift down to (14, 70) and the
-circuit of lifts round to (32, 41) again, lap after lap, until the
-stretch's budget ran out on the way to Sky Gardens.
+the wrong member back). `tower`'s lift at (32, 41) lands on (32, 14), and
+a walk that re-aims at it rides the circuit of lifts round to (32, 41) again.
 
-The follower keeps the plain rejoin, and the remedy sits in the beats pass
-instead, scoped to the one shape: when the walk onto a band whose record
+The beats-pass remedy for the stalled rejoin is scoped to one shape: when the walk onto a band whose record
 stages a fight stalls up to three tiles short (two for every other band),
 the continuous hand, outside a split party, tries the band's other tiles,
-and P2[20] is entered from its south side. The Three Tunnels' walks and
-the duels after them are left as they were.
+and P2[20] is entered from its south side.
 
 ## Overworld diagonals
 
@@ -170,10 +162,8 @@ its own `0x3F`s back (a town with two gates has two landings). Only the
 partition-2 door records' `0x3F`s count as landings: those are the exits a
 walk-on band or a played beat leaves by, and a talk record's `0x3F` is that
 conversation's own exit on its own story gate. `dolk2` P1[47], the castle's
-old machine, lands on `map01` `(65, 50)`; read as a landing, it made `dolk2`
-the way to `vell`'s side while both of `dolk2`'s gate bands land where the
-party came in, and the planner spent its crossings there. The playthrough
-drains `suimon` instead (`0x27B` is set, P1[47]'s other write `0x17D` is
+old machine, lands on `map01` `(65, 50)`, but the playthrough never takes it:
+it drains `suimon` instead (`0x27B` is set, P1[47]'s other write `0x17D` is
 not, in every card save from `PRO-01` on). A
 breadth-first search over those joins names the first crossing of the
 shortest chain to the component of the wanted door, and the chain is walked

@@ -65,8 +65,8 @@ to Nivora set four rules the continuous hand plays by:
   was leaned on from without reaching it waits as well: under the players'
   footprint those seats face it through a wall (`korb3`'s ring stones stand
   in the ring corridor, and the hall's seats face them through the inner
-  wall's diagonal runs), and a placement there pressed the stone through the
-  wall. A stone whose walls are all clear already is left alone: it would only arm
+  wall's diagonal runs), and a placement there would press the stone through
+  the wall. A stone whose walls are all clear already is left alone: it would only arm
   the band on the near side, which walls the gate up in front of a party
   walking through. A walk that a prop's box holds a few units off the
   corridor's centre line, where the tile's centre is clear, steps back onto
@@ -94,11 +94,9 @@ to Nivora set four rules the continuous hand plays by:
   the south door P0[16] as the party walks in, so the switch P0[12] is
   pressed from inside the wing. The pad hand walks to each lever before it
   pulls it, nearest first, skips one it cannot walk to, and hands back to
-  the crossing at the first press that opened or shut a door. Pressed from
-  wherever the walk had stalled, P0[12] worked the airlock from outside:
-  it shut P0[19], and the walk in through P0[19] shut P0[16] again; walked
-  to, it is reached through P0[19] and opens P0[16] with the party inside,
-  and the walk to the next lever does not carry the party back out.
+  the crossing at the first press that opened or shut a door. Walked to,
+  P0[12] is reached through P0[19] and opens P0[16] with the party inside;
+  pressed from outside, it works the airlock the wrong way round.
 - **A door that opens itself on its own channel.** A door's touch may aim
   its `31 00` at its own id (`B1 <own> 00`): `bylon` P0[19] opens that way
   once `0x2A0` is up, and the planner counts it open like a bare `31 00`.
@@ -114,30 +112,23 @@ to Nivora set four rules the continuous hand plays by:
   source tile is played only at the end of a round that gained nothing
   else. `taiku`'s Mist Generator door P0[5] plays its one-shot "locked"
   scene (P2[25], latch `0x518`) and leaves the party north of the lift
-  lever P0[7]; played first, the escape that the talks then start began
-  where no walk reaches the lift before its clock (`0x396`) ran out.
+  lever P0[7]; played first, it starts the escape where no walk reaches the
+  lift before its clock (`0x396`) runs out.
 - **A leaf with an idle touch opens nothing.** A prop whose touch body is
   only `21` and jumps is not counted open over the teleport it stands on:
   `cave01`'s rock P0[0] opens from P2[13] (`B1 00 00`), not from contact.
   Nor is one whose touch only puts up a line (`1F` text pages and the
   one-byte no-ops): night Conkram's house doors (`conc3` P0[2..=9]) say
   so on every touch and never run `31 00`. Counted open, the route to
-  `conc2`'s door (29, 66) ran through P0[3]'s box, which takes the street
-  at (20, 35), and the walk leaned on the door reading its line until the
-  stretch gave up: the stretch to Rogue Tower took a second attempt on
-  every stream.
+  `conc2`'s door (29, 66) would run through P0[3]'s box, which takes the
+  street at (20, 35).
 - **NPC bodies never seal a pocket on their own.** The same probe test
   around a standing NPC is coarser than the locomotion, which slides past
   a body at sub-cell offsets the lattice does not hold. `deene`'s entry
   corridor reads sealed by P1[4] and P1[5] at (18, 46) / (17, 46), yet the
   player leaves it between them at (17, 47). A plan the NPC bodies alone
   keep from its goal is searched again without them, and the follower's
-  stall handling answers a body that does block. Without it the hand left
-  the corridor only when a talk's step-away happened to cross the gap,
-  which the run's timing decides: from the same tile, with the same NPCs,
-  the lean onto P1[4] faced it on one display-frame parity and P1[5] on
-  the other, so a fight that ran an odd number of ticks longer stranded
-  the party there.
+  stall handling answers a body that does block.
 - **A closer is no beat and no obstacle.** A walk-on record that raises no
   system flag, lowers one the next anchor carries and walls tiles up
   (`4C 71`; `korb3` P2[4..13]) is never walked as a beat, and a walk may
@@ -158,20 +149,15 @@ to Nivora set four rules the continuous hand plays by:
   steps eight a frame, so a lean that starts at z `10448` lands on
   `10488`, then `10496`, outside. The hand then backs off one step at the
   other speed (R1 inverts Field Move, twelve a frame) and leans again,
-  which moves the landing by four. Without it the lift's `0x371` came up
-  only when the walk into the box happened to leave the lean on the
-  right step, and a run that left `doman` short of Dr. Usha's `0x370`
-  reached `nilboa` barred ([Nivora](route-notes.md#nivora)).
+  which moves the landing by four. A run that leaves `doman` short of
+  Dr. Usha's `0x370` reaches `nilboa` barred ([Nivora](route-notes.md#nivora)).
 - **A lean that misses leans again from the box's other stands.** Which
   stand's lean lands the facing probe on the actor turns on where the walk
-  left the player and on the frame the step lands in. `jouinc` P1[8]
-  (box (3..4, 9..10)) answered the lean from its first stand only while
-  the player's tick ran after the field scripts; with retail's order the
-  lean from (4, 9) missed on two streams and the placement it fell back
-  on released the talk with no flag. The hand now walks to each other
-  stand and leans from there before it places anyone, and the placement
-  still starts from where the first lean began, so the intercom above
-  keeps its one placement.
+  left the player and on the frame the step lands in. With retail's tick order, the
+  lean on `jouinc` P1[8] (box (3..4, 9..10)) from (4, 9) misses on some
+  streams, and a placement there releases the talk with no flag. The hand
+  walks to each other stand and leans from there before it places anyone,
+  and the placement starts from where the first lean began.
 - **A box held by a member.** When the entry script tests a named member's
   actor on the same box as the leader's (`nilboa`'s `CD 31`), that member
   takes control and walks in, and control passes on until a leader stands
@@ -184,6 +170,6 @@ to Nivora set four rules the continuous hand plays by:
   bands, handing control on with Square until a member can walk to the
   stone. `nilboa`'s Shield Control Panel (P0[6], `0x458`) and the snowball
   over the gap (P0[10], `0x475`) stand in the Wind Ravine member's tunnel and
-  clear the walls in the other two; walked after that member's tunnel end
-  P2[2], neither was reached again and P2[1] / P2[3] lay outside every
+  clear the walls in the other two; left until after that member's tunnel
+  end P2[2], neither is reached again and P2[1] / P2[3] lie outside every
   member's walk component.

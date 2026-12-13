@@ -2,7 +2,7 @@
 
 Part of [the full-game ladder](../full-game-ladder.md): what a cold New Game run exercises, its budget, the carried-state diff and later starts.
 
-Every segment above starts from the retail save taken at its milestone, so
+Every segment starts from the retail save taken at its milestone, so
 it plays with the party, bag and gold a retail player had there. That scores
 each stretch's doors and scripts. It does not say whether the engine's own
 run *arrives* at a stretch able to clear it - with the levels it earned,
@@ -42,8 +42,8 @@ continuous run is the only pass in which those writes are load-bearing:
 - **Scripted grants.** A flag, an item or an equipment change an earlier
   scene's script makes is in every later anchor, whether or not the port
   runs the op correctly. Op `0x3B` (`SET_EQUIP_SLOT`, how a Ra-Seru is put
-  on and grows a stage) is the case in point: a port that mis-applied it
-  still passed every segment, because each seed already wore the Ra-Seru.
+  on and grows a stage) is the case: every seed already wears the Ra-Seru,
+  so only this run asks the port to put it on.
 - **Joins after a reload.** A member who joins takes a level-1 record from
   the SCUS starting-party template. A seeded segment's save already carries
   all four records (retail's New Game seeds them), so the join never reads
@@ -106,8 +106,8 @@ A milestone can be reached between a record's `3E FF` and the fight it
 commits: `jouine` P2[5] is the arrival cutscene, it commits Cort, and the
 milestone (`cort_chamber`, reached on arrival) holds while the battle
 intro has yet to run (`World::field_scripts_held_for_battle`). A save there
-carries the flags the record set past the op but not the fight, and a
-reload of it seated the party on the epilogue's walk-on band
+carries the flags the record set past the op but not the fight, so a
+reload of it would seat the party on the epilogue's walk-on band
 (`jouine` P2[2]) with Cort unbeaten. No retail player saves on that frame,
 so the run keeps the save it already had, and a wipe after it reloads that
 earlier save and plays the stretches between again, each as itself, with
@@ -119,15 +119,9 @@ waypoints, so the first visit is ready too - and a hop into it goes through read
 HP and MP from the bag, since the fight starts as the door lands.
 
 Cort is the case. Its first turn of party-wide damage is about 2500 a member
-(a `0x70` hit on all three seats; its MP falls 100 a cast and 255 for
-Doomsday, as the boss table lists), and a party that walks in from
-`jouind`'s fights at three fifths loses two members to it. The hand then
-spends every turn reviving one member at a quarter HP into Cort's next
-strike, and wipes. The reload walks in full: the same cast (2700..3100 a
-member on that stream, the guard against Cort's element byte `7` worn or
-not) leaves every member standing, and the bag heals between casts. That
-is the hand's first sight of the fight, not an engine fault the trace
-shows.
+(a `0x70` hit on all three seats), so a party that walks in at three fifths
+loses two members and wipes reviving them one at a time; the same cast
+leaves a full party standing.
 
 The stretch that starts at such a milestone is a **boss-door stretch**, and
 it counts its reloads apart. A wipe before the boss falls draws on the
@@ -144,52 +138,41 @@ leaves the rest of the run's allowance alone. The split only moves the
 limits: the re-deal on each reload is still salted by the stretch's total
 attempt count, so a run that never reaches a limit plays the same frames.
 
-Most of what re-deals at that door is the walk to it, not the boss. The
-stretch that ends at `cort_chamber` starts from the `jouind` save with the
-party as it arrived, and `jouind`'s Puera triples (F19, three 2000-HP
-casters) wiped a party at seven tenths of its HP and left a member at 1 HP
-from full; each wipe reloaded the stretch before Cort was met. A stretch
+Most of what re-deals at that door is the walk to it, not the boss:
+`jouind`'s Puera triples (F19, three 2000-HP casters) can wipe a party at
+seven tenths of its HP before Cort is met. A stretch
 whose milestone is a boss door (`BOSS_LEAD_IN`) therefore runs from the
 random encounters on the way, as a scene with a staged fight of its own
 does (`SAVING_FOR_BOSS`), and the party meets the door with what the walk
 left it, which `pad_ready` then tops up. It sets out healed to full, from the
 restoratives the bag holds beyond the boss's reserve and with no field cast
-(`lead_in_heal`): the top-up at the door spends the reserve and the MP, and a
-heal that spent them before the walk traded fewer walk-in reloads for more
-of Cort's.
+(`lead_in_heal`): the top-up at the door spends the reserve and the MP.
 
 A party with nothing left to heal with, in the bag or in MP for a group heal, and short of nine tenths of its HP runs from
-random foes that hold more HP than it does (`worth_fighting`). `concnow` after Zora is where that bites: its F4 (3600 and
-2000 HP) took such a party from 3670 HP to 1063 in one round, and the wipe replayed Zora's castle with it.
+random foes that hold more HP than it does (`worth_fighting`): `concnow`'s F4 after Zora (3600 and
+2000 HP) can take such a party to a quarter of its HP in one round.
 
 On the road the bag spends only what it holds above that reserve, and so does
 any scene whose rests no longer work, except for a member under a quarter of
-its HP: the reserve is for a fight the party still has to reach. `concnow`
-after Zora held its last nine heals while the road's fights took Vahn to 380
-of 1973 and Noa to 200 of 1757, and the party wiped with five Healing Fruits
-in the bag.
+its HP: the reserve is for a fight the party still has to reach, and the
+quarter-HP exception keeps a party from wiping with its heals in the bag.
 
 The triples' cast is Death Game, and their deal is stacked: three of the four
 cards are "the victim falls". The player steers the pick whoever cast it, and
 the fighter follows the one good card through the shuffle and walks the pointer
 onto it. The pointer reads the pad once a pass, one tick of each two- or
 three-tick battle frame, so the fighter holds each press for four ticks: the
-one-tick press it gives a command window could miss that tick every frame. It
-did, until the engine built the pass's press from the held pad (see
-[the Death Game pad](../../subsystems/cast-module/notes-enemy-casts-late.md#prot-0957-death-game)):
-read as the per-tick edge, a press that did not begin on the pass's own tick
-was lost, the pointer stood still, and the timer took the leftmost card.
+one-tick press it gives a command window could miss that tick every frame.
+The engine builds the pass's press from the held pad
+([the Death Game pad](../../subsystems/cast-module/notes-enemy-casts-late.md#prot-0957-death-game)),
+so a held press lands whichever tick of the frame it began on.
 
 Running is not free: the escape roll is retail's (`FUN_801E791C`, party
-`1.5 x SPD` against the foes' `SPD`, both raised by missing HP), and one
-deal met a Puera triple with a string of failed runs that wiped a full
-party it never struck back at. The policy was
-chosen by measurement, resuming the stretch from each seed's own
-`bio_castle` save on three deals apiece and playing it to the credits:
-fighting as before, running, and healing to full at the stretch's start
-and fighting. Running cost the fewest reloads and the smallest worst case.
-Fighting lost to Cort himself the most often; healing first lost the most
-often on the walk.
+`1.5 x SPD` against the foes' `SPD`, both raised by missing HP), so a
+string of failed runs can wipe a full party. Running on the lead-in is
+still the measured choice: played to the credits from each seed's own
+`bio_castle` save on three deals apiece, it cost fewer reloads, and a
+smaller worst case, than fighting or healing to full first.
 
 ## A later start
 
