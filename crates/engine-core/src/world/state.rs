@@ -139,6 +139,12 @@ pub struct World {
     /// What the host's sequencer counted for the vsync about to tick
     /// (`World::note_score_vsync`).
     pub score_vsync_pending: u8,
+    /// The score calc's cycles for the channel volume / pan changes and
+    /// pitch bends of the vblank that opens the next vsync
+    /// (`World::note_score_vsync_events`), taken as the tick starts.
+    pub score_vsync_events_pending: u32,
+    /// [`Self::score_vsync_events_pending`] of the vsync in progress.
+    pub score_vsync_event_cycles: u32,
     /// The hblanks the game frame in flight's opening vblank held its start
     /// back by: the score's note-ons that vblank keyed
     /// (`World::delay_frame_for_opening_score`). Its wall length counts
@@ -583,6 +589,8 @@ impl World {
             field_cost_hud_drawn: false,
             score_vsync_note_ons: 0,
             score_vsync_pending: 0,
+            score_vsync_events_pending: 0,
+            score_vsync_event_cycles: 0,
             field_cost_open_delay: 0,
             default_arm_scratch: Default::default(),
             field_cost_work: 0,

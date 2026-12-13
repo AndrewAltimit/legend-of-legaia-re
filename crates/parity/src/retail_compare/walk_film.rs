@@ -720,6 +720,9 @@ impl WalkFilm {
                 score_handover.is_none() || score_seat_starts.is_none_or(|n| score_mark == n);
             if score.is_some() && seat_live {
                 session.host.world.note_score_vsync(u32::from(score_fed));
+                // The seat counts note-ons only; the shadow's own events
+                // are of a score it started from the top.
+                session.host.world.note_score_vsync_events(0, 0);
             }
             if t < 8
                 && let Some(cd) = depart_seat

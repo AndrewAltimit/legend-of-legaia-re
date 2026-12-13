@@ -109,6 +109,18 @@ impl SoundReleaseTimer {
 /// (`0x80024880..0x80024894`). The stage-4 pass waits for it to reach zero.
 pub const BGM_SWAP_SETTLE_VSYNCS: u16 = 0x1E;
 
+/// Vsyncs the swap's payload read delivers sectors: `104` double-speed
+/// sectors, one every `0.4` vsyncs. PCSX-Redux profiles of the data-ready
+/// interrupts (`autorun_field_frame_profile.lua`, the response dispatcher
+/// `FUN_8005DAB0`) read `korb3` `P2[2]`'s read of `1023` streaming `104`
+/// sectors from `11` vsyncs into stage `3` to `3` vsyncs before stage `4`,
+/// and `koin1b` `P2[5]`'s of `1047` ending a vsync before its stage `4`.
+pub const BGM_SWAP_STREAM_VSYNCS: u16 = 42;
+
+/// Vsyncs between the swap read's last sector and the read clock's end
+/// (bit 3), [`BGM_SWAP_STREAM_VSYNCS`]'s profiles.
+pub const BGM_SWAP_STREAM_TAIL_VSYNCS: u16 = 2;
+
 /// The track word that parks the BGM slot: a request for it loads nothing.
 pub const BGM_PARK_WORD: u16 = 0x1000;
 
@@ -241,6 +253,20 @@ impl BgmSwapPoller {
     /// re-runs its PC on (`0x801E0238`).
     pub fn in_flight(&self) -> bool {
         self.state != BgmSwapState::Idle
+    }
+
+    /// The payload read is delivering sectors: stage `2` has kicked it
+    /// (both drive passes of stages `0` and `1` ran) and the read clock
+    /// stands in the [`BGM_SWAP_STREAM_VSYNCS`] that end
+    /// [`BGM_SWAP_STREAM_TAIL_VSYNCS`] short of bit 3. Each sector raises a
+    /// data-ready interrupt.
+    pub fn reading(&self) -> bool {
+        matches!(
+            self.state,
+            BgmSwapState::Loading { read, kick: 0, .. }
+                if read > BGM_SWAP_STREAM_TAIL_VSYNCS
+                    && read <= BGM_SWAP_STREAM_TAIL_VSYNCS + BGM_SWAP_STREAM_VSYNCS
+        )
     }
 
     /// Stages `4..=6` after bit 3: the walk counts down to the re-attach.

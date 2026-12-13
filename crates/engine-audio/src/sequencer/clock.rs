@@ -81,6 +81,8 @@ impl Sequencer {
     /// staged.
     pub(super) fn flush_period(&mut self, spu: &mut Spu) {
         self.vsync_note_ons = 0;
+        self.vsync_mixes = 0;
+        self.vsync_bends = 0;
         self.read_envelopes(spu);
         if !self.exact_tempo {
             self.pump_vsync(spu);

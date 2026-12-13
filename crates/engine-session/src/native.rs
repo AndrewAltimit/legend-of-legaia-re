@@ -524,6 +524,18 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_SCORE_OPENING",
             &mut toggles.field_cost_score_opening,
         ),
+        // A streaming CD read's sector interrupts in its frames' price
+        // (`WorldToggles::field_cost_cd_sectors`).
+        (
+            "LEGAIA_FIELD_COST_CD_SECTORS",
+            &mut toggles.field_cost_cd_sectors,
+        ),
+        // The score calc's volume / pan changes and bends in their frames'
+        // price (`WorldToggles::field_cost_score_events`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_EVENTS",
+            &mut toggles.field_cost_score_events,
+        ),
         // Field clones priced as draws of their source's body
         // (`WorldToggles::field_cost_clones`).
         ("LEGAIA_FIELD_COST_CLONES", &mut toggles.field_cost_clones),

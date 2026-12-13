@@ -625,6 +625,20 @@ pub struct WorldToggles {
     /// session takes `LEGAIA_FIELD_COST_SCORE_OPENING=0` / `=1` over the
     /// default.
     pub field_cost_score_opening: bool,
+    /// Under [`Self::derived_frame_cost`], charge a field frame the sector
+    /// interrupts of a CD data read streaming through it (the BGM swap's
+    /// payload read): one data-ready interrupt a
+    /// double-speed sector (`World::field_cd_read_streaming`). A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_CD_SECTORS=0` / `=1` over the default.
+    pub field_cost_cd_sectors: bool,
+    /// Under [`Self::field_cost_score_notes`], charge a field frame the
+    /// score calc's channel volume / pan changes and pitch bends of each
+    /// vblank its time spans, beside its note-ons
+    /// (`World::note_score_vsync_events`). A timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_SCORE_EVENTS=0` / `=1` over the default.
+    pub field_cost_score_events: bool,
     /// Under [`Self::derived_frame_cost`], price each live field clone
     /// (`4C 14`, the after-image a record bursts behind an actor) as a draw
     /// of the body it copied: the clone keeps the source's record pointer
@@ -1330,6 +1344,8 @@ impl WorldToggles {
             field_cost_box: true,
             field_cost_crawl: true,
             field_cost_score_opening: true,
+            field_cost_cd_sectors: true,
+            field_cost_score_events: true,
             field_cost_clones: true,
             field_cost_shatter: true,
             field_cost_tint_bank: true,

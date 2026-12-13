@@ -151,7 +151,7 @@ use super::field_frame_cost::{
 };
 
 /// PCSX-Redux cycles a scanline, x 100 (`33868800 / 60 / 263`).
-const CYCLES_PER_HBLANK_X100: i64 = 214_631;
+pub(crate) const CYCLES_PER_HBLANK_X100: i64 = 214_631;
 
 /// What a primitive costs through its leaf, by kind (`flags >> 1`, index
 /// `kind - 8`), pooled over the outcomes (back face, off screen, linked)
@@ -607,6 +607,31 @@ pub fn frame_interrupt_in_x100(total_x100: i64) -> i64 {
 /// vblank handler.
 pub const SCORE_NOTE_ON_CYCLES: i64 = 4_935;
 
+/// The score calc's price of a channel volume or pan change (controls
+/// `0x07` and `0x0A`), inclusive of its event decode: the controller
+/// dispatch `FUN_8006171C` hands it to `FUN_80060EBC` / `FUN_80060F8C`, whose
+/// `FUN_8006861C` walks the voice records and re-mixes every voice of the
+/// channel's program. On `koin1b` `P2[5]`'s burst at vsync `3746` (walk-film
+/// state at vsync `3744`, `captures/film-retail/_w80-s2x11/koin1b_p2_5_states`,
+/// `retail-exec frame-cost --interrupts --calls --funcs 80063CEC,...`) the
+/// calc runs `99440` cycles against `7545` quiet: eight note-ons, two
+/// note-offs, sixteen such changes at `1957..3743` cycles each (`2294`
+/// mean; the dear ones re-mix more voices) and three bends.
+pub const SCORE_MIX_CYCLES: i64 = 2_294;
+
+/// The score calc's price of a pitch bend, inclusive of its decode
+/// (`FUN_8006166C` into `FUN_80067C1C`, which re-pitches each voice of the
+/// channel through `FUN_80067A1C`): `3353..4265` cycles on the same burst,
+/// `3657` mean.
+pub const SCORE_BEND_CYCLES: i64 = 3_657;
+
+/// The calc's cycles for a vblank's `mixes` volume / pan changes and
+/// `bends` pitch bends ([`SCORE_MIX_CYCLES`], [`SCORE_BEND_CYCLES`]).
+pub fn score_event_cycles(mixes: u32, bends: u32) -> u32 {
+    (i64::from(mixes) * SCORE_MIX_CYCLES + i64::from(bends) * SCORE_BEND_CYCLES)
+        .clamp(0, i64::from(u32::MAX)) as u32
+}
+
 /// What a note-on costs a PCSX-Redux film's frame past
 /// [`SCORE_NOTE_ON_CYCLES`], the interpreter's price of its calls. Read off
 /// the frame-cost films (`13,428` game frames under the `0x2D0` rung): each
@@ -709,6 +734,28 @@ pub fn frame_interrupt_x100(work_x100: i64, from_return: bool) -> i64 {
         n += 1;
     }
     irq(n)
+}
+
+/// A data-ready interrupt of a streaming CD read, on PCSX-Redux's clock:
+/// the response dispatcher `FUN_8005DAB0` into the driver's poller
+/// `FUN_8003EF14`, through the exception vector. A cycle-stamped
+/// PCSX-Redux profile (`autorun_field_frame_profile.lua`) of `koin1b`
+/// `P2[5]`'s BGM swap read (walk-film state at vsync `3736`,
+/// `captures/film-retail/_w80-s2x11/koin1b_p2_5_states`) reads one every
+/// `0.4` vsyncs, a double-speed sector
+/// ([`READ_SECTOR_CYCLES`](legaia_engine_field::scene_transition_actor::READ_SECTOR_CYCLES)),
+/// each `3771` cycles, until the read's last sector; the vsync's other
+/// interrupts stand as they do with no read. `kor4`'s pre-stage read
+/// measures the same `3771`.
+pub const CD_SECTOR_IRQ_CYCLES: i64 = 3_771;
+
+/// The sector interrupts a frame's time takes while a CD read streams, in
+/// hblanks x 100: a share of the time, since a sector lands every
+/// `READ_SECTOR_CYCLES` whatever the frame does, and the interrupts lengthen
+/// the time they land in.
+pub fn cd_sector_irq_x100(total_x100: i64) -> i64 {
+    let period = legaia_engine_field::scene_transition_actor::READ_SECTOR_CYCLES as i64;
+    total_x100 * CD_SECTOR_IRQ_CYCLES / (period - CD_SECTOR_IRQ_CYCLES)
 }
 
 /// Fitted, not derived: the frame driver's work outside the priced passes
@@ -1097,6 +1144,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         work_x100 + frame_interrupt_x100(work_x100, f.irq_from_return)
     } else {
         work_x100 + work_x100 * irq * 100 / (263 * CYCLES_PER_HBLANK_X100)
+    };
+    let total_x100 = if f.cd_sector_stream {
+        total_x100 + cd_sector_irq_x100(total_x100)
+    } else {
+        total_x100
     };
     let hb = |c: i64| (c * 100 / CYCLES_PER_HBLANK_X100) as i32;
     [
@@ -1519,6 +1571,25 @@ mod tests {
     /// Ten note-ons in one vblank: `korout_field_door_hop`'s burst, about
     /// `23` hblanks of score calc on the interpreter's scale and `4.5` more
     /// on the films'.
+    /// `koin1b` `P2[5]`'s BGM swap read: a sector interrupt of `3771`
+    /// cycles every `0.4` vsyncs lifts a two-vsync frame of `460` hblanks
+    /// by about `8`, the PCSX-Redux profile's `9428` cycles a vsync.
+    #[test]
+    fn a_streaming_read_prices_its_sector_interrupts() {
+        assert_eq!(cd_sector_irq_x100(0), 0);
+        let add = cd_sector_irq_x100(460 * 100);
+        assert!((770..=800).contains(&add), "{add}");
+    }
+
+    /// The same burst's sixteen volume / pan changes and three bends: the
+    /// `47.7k` cycles of the calc's `91.9k` rise the note-ons leave.
+    #[test]
+    fn a_burst_prices_its_mixes_and_bends() {
+        assert_eq!(score_event_cycles(0, 0), 0);
+        let c = score_event_cycles(16, 3);
+        assert!((47_000..=48_200).contains(&c), "{c}");
+    }
+
     #[test]
     fn a_note_burst_prices_its_note_ons() {
         assert_eq!(score_note_ons_x100(0), 0);

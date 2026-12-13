@@ -38,6 +38,8 @@ impl Sequencer {
             external_staged: 0,
             last_flush_staged: 0,
             vsync_note_ons: 0,
+            vsync_mixes: 0,
+            vsync_bends: 0,
             channels: [ChannelState::default(); CHANNELS],
             active: Vec::new(),
             master_vol: 127,
@@ -215,6 +217,24 @@ impl Sequencer {
     /// REF: FUN_80062F98, FUN_80066308
     pub fn vsync_note_ons(&self) -> u32 {
         self.vsync_note_ons
+    }
+
+    /// The channel volume and pan changes the last vsync's pump fired: the
+    /// calc's controller dispatch `FUN_8006171C` sends each through
+    /// `FUN_80060EBC` / `FUN_80060F8C` to `FUN_8006861C`, which walks the
+    /// voice records and re-mixes every voice the channel's program sounds.
+    ///
+    /// REF: FUN_8006171C, FUN_80060EBC, FUN_80060F8C, FUN_8006861C
+    pub fn vsync_mixes(&self) -> u32 {
+        self.vsync_mixes
+    }
+
+    /// The pitch-bend events the last vsync's pump fired (`FUN_8006166C`
+    /// into `FUN_80067C1C`, which re-pitches each of the channel's voices).
+    ///
+    /// REF: FUN_8006166C, FUN_80067C1C
+    pub fn vsync_bends(&self) -> u32 {
+        self.vsync_bends
     }
 
     /// How many voices the last flush with a key-on wrote registers for: what

@@ -34,10 +34,12 @@ impl Sequencer {
             }
             ChannelMessage::ControlChange { control, value } => match control {
                 0x07 => {
+                    self.vsync_mixes += 1;
                     self.channels[ch].volume = value;
                     self.remix_program(spu, ch);
                 }
                 0x0A => {
+                    self.vsync_mixes += 1;
                     self.channels[ch].pan = value;
                     // `FUN_8006861C` writes a channel volume of zero back as one
                     // once a record matched; `FUN_80060EBC`'s own store follows
@@ -95,6 +97,7 @@ impl Sequencer {
                 self.note_off(spu, ch as u8, key);
             }
             ChannelMessage::PitchBend { value } => {
+                self.vsync_bends += 1;
                 // The decoder skips the first operand unread; the handler's
                 // one byte is the wheel's high seven bits.
                 self.bend_program(spu, ch, (value >> 7) as u8);

@@ -778,6 +778,10 @@ pub struct FieldFrameFeatures {
     /// The vblanks counted from the frame's `VSync` return
     /// ([`WorldToggles::field_cost_vsync_return`](super::WorldToggles::field_cost_vsync_return)).
     pub irq_from_return: bool,
+    /// A CD data read streams through the frame
+    /// ([`WorldToggles::field_cost_cd_sectors`](super::WorldToggles::field_cost_cd_sectors)):
+    /// its sector interrupts land in the frame's time.
+    pub cd_sector_stream: bool,
 }
 
 /// The swap poller's stage-6 pass on PCSX-Redux's scale, the re-attach
@@ -806,6 +810,21 @@ pub const CLUT_CROSS_FADE_CALL_CYCLES: u32 = 3_409;
 pub const BGM_REATTACH_CYCLES: u32 = 22_879;
 
 impl World {
+    /// A CD data read streams sectors this frame: the BGM swap poller's
+    /// payload read (stage `3`, [`BgmSwapPoller::reading`]). Each sector
+    /// raises a data-ready interrupt ([`field_frame_units::CD_SECTOR_IRQ_CYCLES`]).
+    /// The side-band slot's read and the battle pre-stage's are not
+    /// profiled, and stay out.
+    ///
+    /// [`BgmSwapPoller::reading`]: legaia_engine_system::sound_state::BgmSwapPoller::reading
+    ///
+    /// [`field_frame_units::CD_SECTOR_IRQ_CYCLES`]: super::field_frame_units::CD_SECTOR_IRQ_CYCLES
+    ///
+    /// REF: FUN_800243F0, FUN_8001FC00, FUN_8005DAB0
+    pub fn field_cd_read_streaming(&self) -> bool {
+        self.audio.bgm_swap.reading()
+    }
+
     /// Install the scene's static cost inputs (a scene entry's), or drop them.
     /// The pacer's ring starts the scene empty: the mode transition
     /// `FUN_80016230` zeroes all sixteen entries (`0x80016234..0x80016274`)
@@ -1170,6 +1189,23 @@ impl World {
         self.score_vsync_pending = note_ons.min(u32::from(u8::MAX)) as u8;
     }
 
+    /// The host's sequencer fired `mixes` channel volume / pan changes and
+    /// `bends` pitch bends in the vblank that opens the vsync about to tick
+    /// (`Sequencer::vsync_mixes`, `Sequencer::vsync_bends`). Hosts call it
+    /// beside [`Self::note_score_vsync`]; the field model charges the calc's
+    /// cycles for them with its note-ons ([`Self::charge_score_vblank`],
+    /// [`super::field_frame_units::score_event_cycles`]) under
+    /// [`WorldToggles::field_cost_score_events`](super::WorldToggles::field_cost_score_events).
+    ///
+    /// REF: FUN_80062F98, FUN_8006861C, FUN_80067C1C
+    pub fn note_score_vsync_events(&mut self, mixes: u32, bends: u32) {
+        self.score_vsync_events_pending = if self.toggles.field_cost_score_events {
+            super::field_frame_units::score_event_cycles(mixes, bends)
+        } else {
+            0
+        };
+    }
+
     /// The note-ons of the vblank that opened the vsync in progress, as
     /// [`Self::note_score_vsync`] handed them over before the tick (`0` when
     /// the host handed none). A frame model prices them with
@@ -1199,8 +1235,9 @@ impl World {
     /// REF: FUN_80062F98, FUN_80066308, FUN_80016B6C
     pub(in crate::world) fn charge_score_vblank(&mut self) {
         let n = self.score_vsync_note_ons;
+        let events = self.score_vsync_event_cycles;
         let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
-        if (n == 0 && !fade)
+        if (n == 0 && events == 0 && !fade)
             || !self.field_cost_priced
             || !self.toggles.field_frame_cost
             || !self.toggles.derived_frame_cost
@@ -1216,6 +1253,7 @@ impl World {
             return;
         }
         let add = (super::field_frame_units::score_note_ons_x100(u32::from(n))
+            + i64::from(events) * 10_000 / super::field_frame_units::CYCLES_PER_HBLANK_X100
             + if fade {
                 super::field_frame_units::SCORE_FADE_X100
             } else {
@@ -1658,6 +1696,7 @@ impl World {
             morph_weight_deltas: morph_weights[2],
             irq_by_vblank: self.toggles.field_cost_irq_count,
             irq_from_return: self.toggles.field_cost_vsync_return,
+            cd_sector_stream: self.toggles.field_cost_cd_sectors && self.field_cd_read_streaming(),
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             floor_scan_cycles: if self.toggles.field_cost_exact_paths {
                 self.field_floor_scan_cycles()

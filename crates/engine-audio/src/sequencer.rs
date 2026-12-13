@@ -277,6 +277,13 @@ pub struct Sequencer {
     /// fired: each is one call of libsnd's note trigger `FUN_80066308` inside
     /// the vblank's score calc ([`Self::vsync_note_ons`]).
     vsync_note_ons: u32,
+    /// Channel volume and pan changes (control `0x07`, `0x0A`) the last
+    /// vsync's pump fired: each re-mixes the channel's sounding voices
+    /// through `FUN_8006861C` ([`Self::vsync_mixes`]).
+    vsync_mixes: u32,
+    /// Pitch-bend events the last vsync's pump fired: each re-pitches the
+    /// channel's voices through `FUN_80067C1C` ([`Self::vsync_bends`]).
+    vsync_bends: u32,
 
     channels: [ChannelState; CHANNELS],
     /// Active note → voice mappings. Linear search; bounded by SPU voice
