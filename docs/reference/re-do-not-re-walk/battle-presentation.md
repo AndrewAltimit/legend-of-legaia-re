@@ -198,7 +198,7 @@ nothing to scale, and the move is a **swap** of two slots inside one character's
 the set of live arms unchanged and the borrowed arm reachable from exactly one slot, so re-timing it
 is safe. The arms differ in shot count and agree on clip length, so the choice of arm is orthogonal
 to the defect. Full account in
-[`randomizer.md`](../../tooling/randomizer.md#delilas-party-swap).
+[`randomizer/added-mechanics.md`](../../tooling/randomizer/added-mechanics.md#delilas-party-swap).
 
 ### The case-6 party arm is the battle-over framing
 

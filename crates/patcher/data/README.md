@@ -9,7 +9,7 @@ Third-party mod payloads the patcher installs verbatim. Everything here is
 authored it, loaded at virtual address `0x801FD000`. It carries, in one block,
 the pack's data tables, its fifteen Super Art names, four MIPS routines and
 seventeen animation edit-lists; the layout is tabulated in
-[`docs/tooling/randomizer.md`](../../../docs/tooling/randomizer.md#super-arts-pack-by-zetaphoenix).
+[`docs/tooling/randomizer/equipment-arts.md`](../../../docs/tooling/randomizer/equipment-arts.md#super-arts-pack-by-zetaphoenix).
 
 The bytes are installed **unmodified** - the patcher parks this file in the
 disc's `DMY.DAT` annex and streams it to `0x801FD000` at battle load, then

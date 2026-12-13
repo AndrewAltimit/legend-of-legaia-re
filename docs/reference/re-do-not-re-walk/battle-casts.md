@@ -112,7 +112,7 @@ single clip's root-motion field.
 - The damage call and both HP writes are hardcoded to actor slot 0, not the chosen target.
 
 Full account in
-[`randomizer.md`](../../tooling/randomizer.md#casting-a-sibling-signature-attack-from-a-party-slot).
+[`randomizer/added-mechanics.md`](../../tooling/randomizer/added-mechanics.md#casting-a-sibling-signature-attack-from-a-party-slot).
 
 ### The slot-B module band shares a library tail
 

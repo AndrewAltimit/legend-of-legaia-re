@@ -13,7 +13,7 @@ write applies.
 
 The `tim` crate can encode a PNG back to a TIM, so a byte-identical-footprint
 swap is mechanically possible (the texture-replacement flow in the
-[randomizer reference](../randomizer.md#texture-replacement)). The blocker is
+[randomizer reference](../randomizer/content-art.md#texture-replacement)). The blocker is
 art authoring (and, for logos, rights), not the pipeline. Before repainting a
 multi-palette sheet, read [shading and palettes](../../subsystems/shading.md#for-modders-editing-a-texture):
 each palette recolours the whole image, and the game draws each sprite through

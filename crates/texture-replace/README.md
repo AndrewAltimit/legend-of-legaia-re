@@ -28,7 +28,7 @@ sections.
 
 ## See also
 
-- [`docs/tooling/randomizer.md`](../../docs/tooling/randomizer.md#texture-replacement) -
+- [`docs/tooling/randomizer/content-art.md`](../../docs/tooling/randomizer/content-art.md#texture-replacement) -
   the user-facing texture replacement reference.
 - [`docs/formats/tim.md`](../../docs/formats/tim.md) - the TIM format and the
   PNG-to-TIM encoder.

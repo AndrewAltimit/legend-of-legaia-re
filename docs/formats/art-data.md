@@ -518,7 +518,7 @@ Each Super Art has its own art record, addressed by its finisher constant
 `+0x10` and power bytes at `+0x24`. It has no input combo and no row in the
 [arts-name table](#arts-name-table-dat_80075ec4), so it carries no AP number
 and no menu command string. Patcher knob: `--super-art-power`
-([randomizer.md](../tooling/randomizer.md#super-art-damage-power)).
+([randomizer.md](../tooling/randomizer/equipment-arts.md#super-art-damage-power)).
 
 ### The connectors come from the tokenizer
 

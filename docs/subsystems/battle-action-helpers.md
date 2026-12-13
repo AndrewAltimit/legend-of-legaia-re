@@ -378,7 +378,7 @@ The monster AI picker queues **more than one action per turn** out of an AGL-sca
 
 So an agile enemy takes several strikes per turn, the same "wide gauge = more commands" mechanic the party's arm width drives ([arts-command-gauge.md § How the gauge consumes it](arts-command-gauge.md#how-the-gauge-consumes-it)).
 
-Both sides of the budget are disc data: the AGL seed is the record's `+0x0E` halfword and each candidate's price is its entry's `+0x74` byte in the monster archive (PROT 867). The per-turn hit count is therefore a randomizer target. The patcher's `--enemy-attack-count` multiplier rescales the affordable attack entries' cost bytes in place ([randomizer.md § Enemy attack count](../tooling/randomizer.md#enemy-attack-count)).
+Both sides of the budget are disc data: the AGL seed is the record's `+0x0E` halfword and each candidate's price is its entry's `+0x74` byte in the monster archive (PROT 867). The per-turn hit count is therefore a randomizer target. The patcher's `--enemy-attack-count` multiplier rescales the affordable attack entries' cost bytes in place ([randomizer.md § Enemy attack count](../tooling/randomizer/battle-tuning.md#enemy-attack-count)).
 
 Port: `engine-battle::monster_ai`.
 

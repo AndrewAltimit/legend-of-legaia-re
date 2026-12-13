@@ -1353,7 +1353,7 @@ compared in the post-STP frame the runtime samples (`FUN_80053B9C` ORs `0x8000` 
 non-zero entry as it uploads, so `0x1234` and `0x9234` are one colour), and an unchanged slot
 keeps its stored bytes verbatim - retail stores most entries with STP clear.
 
-The site's [ROM-patcher page](../tooling/randomizer.md#texture-replacement) lists the same blocks
+The site's [ROM-patcher page](../tooling/randomizer/content-art.md#texture-replacement) lists the same blocks
 as the texture family `battle-equip`, folding the two slot spaces into its
 `(entry, section, offset)` coordinate: a descriptor index in `section`, `record[0]` block `n` as
 `-1 - n`. Palette 0 is the convention there for viewing, exporting and re-encoding, so an exported

@@ -194,7 +194,7 @@ not in the dialog reading box's translucent gradient (record `0x61`, class
 
 A marker's label, position and visibility are one record. Renaming a place is
 a same-size overwrite of its 24-byte name field, which the
-[randomizer](../../tooling/randomizer.md#location-names) does in all three
+[randomizer](../../tooling/randomizer/navigation.md#location-names) does in all three
 kingdom MANs at once. See
 `ghidra/scripts/funcs/overlay_monster_test_0981_801ce850.txt`.
 

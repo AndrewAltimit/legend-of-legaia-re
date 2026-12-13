@@ -257,4 +257,4 @@ live RAM on a patched disc.
 - [`worldmap-menu`](../subsystems/field-menu.md) / `legaia_game_tables::worldmap_menu` - site 1's table and its placement records.
 - [`man_section`](../../crates/scene-formats/src/man_section.rs) - the section chain both MAN-resident carriers hang off.
 - [`world-map.md`](../subsystems/world-map.md) - the world-map band the label pass belongs to.
-- [`randomizer.md`](../tooling/randomizer.md#location-names) - the `--rename-location` editor.
+- [`randomizer/navigation.md`](../tooling/randomizer/navigation.md#location-names) - the `--rename-location` editor.

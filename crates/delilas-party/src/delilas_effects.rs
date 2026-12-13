@@ -7,7 +7,7 @@
 //!
 //! Running the cast module itself is closed - it stores into PSX kernel RAM and
 //! battle state `0x70` polls it with no bail-out (see
-//! `docs/tooling/randomizer.md` § "Casting a sibling signature attack from a
+//! `docs/tooling/randomizer-delilas.md` § "Casting a sibling signature attack from a
 //! party slot"). What that module *provides* is separable: its 24
 //! `FUN_80050ED4` calls each hand the spawner a **move-VM part record** in the
 //! summon part format (`[i16 model_sel][u16 reserved][bytecode]`) - byte-for-byte

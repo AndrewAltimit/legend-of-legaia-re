@@ -872,7 +872,7 @@ Copy B's shift/add chain starts in a branch delay slot (the `beq` at
 count is exactly two: the `andi v0,v0,0x200` / `andi v0,v0,0x100` tests and the
 `sltiu rX,v0,0x1` min-one floor co-occur at `0x801DE1F8` and `0x801EDBB0` and
 nowhere else. The `100` scale is a shift/add chain, not an immediate, which is
-why the patcher's [`--damage-ap`](../tooling/randomizer.md#enemy-damage-ap)
+why the patcher's [`--damage-ap`](../tooling/randomizer/equipment-arts.md#enemy-damage-ap)
 restates it as a multiply - and why an edit must touch both copies.
 
 **Port.** `spirit_gauge_fill`, one function with two call sites.

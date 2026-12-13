@@ -426,7 +426,7 @@ grant is silent (no victory-screen "received" line).
 
 **Body.** The routine + id table go in the 1028-byte preserved rodata gap at
 `0x8007AB38` - the loaded-and-preserved padding the
-[name injection](randomizer.md#unused-content) also uses, at a non-overlapping
+[name injection](randomizer/content-art.md#unused-content) also uses, at a non-overlapping
 offset clear of the Seru-Bell string. On PSX all resident RAM is executable.
 The planner guards on the two detour-site words matching the US build and on
 the routine region being all-zero.
@@ -771,7 +771,7 @@ minutes) and the full schedule cycles in ~9.6 h. The kernel's seconds-based
 - **Composition.** Nothing lands in the SCUS rodata gap, so it composes with
   every gap feature ([equipment drops](#equipment-drops),
   [flee-EXP](#run-away-exp), the Seru-Bell
-  [name](randomizer.md#unused-content)).
+  [name](randomizer/content-art.md#unused-content)).
 
 **Engine mirror.** The same kernel feeds the engine's own trade UI:
 `World::install_seru_trade_config` reads a 24-byte `SeruTradeConfig` blob

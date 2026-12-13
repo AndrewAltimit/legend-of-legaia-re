@@ -93,7 +93,7 @@ pub const FIELD_OVERLAY: usize = 897;
 pub const BATTLE_OVERLAY: usize = 898;
 
 /// The ledger. Mod regions carry the flags that claim them; see
-/// `docs/tooling/randomizer.md` ("The injected-code arena budget") and each
+/// `docs/tooling/randomizer-internals.md` ("The injected-code arena budget") and each
 /// module's constants.
 pub const REGIONS: &[Region] = &[
     Region {

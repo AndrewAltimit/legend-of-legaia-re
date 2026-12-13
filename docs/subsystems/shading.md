@@ -436,7 +436,7 @@ table on a dithered frame and is flat on one that is not.
   nothing unless that other texture is left out.
 - **Animated palettes overwrite the file's colours** in the cells they walk.
 
-Replacing a texture on the disc: [`randomizer.md`](../tooling/randomizer.md#texture-replacement)
+Replacing a texture on the disc: [`randomizer/content-art.md`](../tooling/randomizer/content-art.md#texture-replacement)
 and [`textures-and-fonts.md`](../tooling/translation/textures-and-fonts.md).
 
 ## Port

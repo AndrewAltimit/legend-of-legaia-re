@@ -48,7 +48,7 @@ Related pages:
 - The damage wrappers and their per-module call census: [battle-formulas.md](battle-formulas.md).
 - Per-arm behaviour rows and non-entry addresses: [functions/battle.md](../reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966),
   [functions/cast-modules.md](../reference/functions/cast-modules.md).
-- What a player-caster port of a module has to change: [randomizer.md](../tooling/randomizer.md#the-retail-cast-route).
+- What a player-caster port of a module has to change: [randomizer.md](../tooling/randomizer/added-mechanics.md#the-retail-cast-route).
 
 ## At a glance
 

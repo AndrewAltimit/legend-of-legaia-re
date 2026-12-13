@@ -90,7 +90,7 @@ slot.
   `MonsterPage::rgba()` decodes the page through that map - a texel no
   primitive samples is transparent, because no palette is the truth about a
   texel nothing reads. Decoding a whole page through one palette instead is a
-  plausible-looking wrong image; see [`docs/tooling/randomizer.md`](../../docs/tooling/randomizer.md#texture-replacement).
+  plausible-looking wrong image; see [`docs/tooling/randomizer/content-art.md`](../../docs/tooling/randomizer/content-art.md#texture-replacement).
 - `animations(entry, id)` / `idle_animation(entry, id)` decode the per-action
   transform-keyframe streams (one `MonsterAnimation` per action entry: `part_count`
   objects × `frame_count` `PartPose` translation+rotation keyframes; action 0 =

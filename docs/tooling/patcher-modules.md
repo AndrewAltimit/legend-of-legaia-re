@@ -317,7 +317,7 @@ checked first; an unrecognized or already-patched image is refused). NB the
 neighbouring `09xx` extents overlap on disc (e.g. entry 953 starts `0x1800`
 into 952's window); every site lies in its module's own extent, so each
 physical word is written exactly once. See
-[`docs/tooling/randomizer.md` § Jewel fix](randomizer.md#jewel-fix).
+[`docs/tooling/randomizer.md` § Jewel fix](randomizer/added-mechanics.md#jewel-fix).
 
 ## Approach-softlock fix (`approach_fix` module)
 
@@ -330,7 +330,7 @@ fix rewrites nine words of the poll's redundant facing recompute to re-stage
 the dead clip through the game's own staging state, so the monster resumes
 walking. Same-size word edits in the overlay, checked against the stock words
 first. See
-[`docs/tooling/randomizer.md` § Approach-softlock fix](randomizer.md#approach-softlock-fix).
+[`docs/tooling/randomizer.md` § Approach-softlock fix](randomizer/added-mechanics.md#approach-softlock-fix).
 
 ## Fortress encounter fix (`fortress_encounter_fix` module)
 
@@ -344,7 +344,7 @@ single region row to a copy of that group's whole-map row - 14 decoded bytes,
 same size - then LZS re-packs the MAN into its own footprint. `locate` accepts
 the retail shape and the fixed shape and refuses anything else; the `apply`
 entry plans and re-packs both scenes before it writes either. See
-[`docs/tooling/randomizer.md` § Fortress encounter fix](randomizer.md#fortress-encounter-fix).
+[`docs/tooling/randomizer.md` § Fortress encounter fix](randomizer/added-mechanics.md#fortress-encounter-fix).
 
 ## Conkram freeze fix (`conkram_freeze_fix` module)
 
@@ -362,7 +362,7 @@ block rewritten to install a shared stand-in node in free RAM at `0x801FAA00`.
 Each site and its surroundings are checked first; an unrecognized or partly
 patched build is refused and a fixed image is a no-op.
 `apply::apply_conkram_freeze_fix` writes it. See
-[`docs/tooling/randomizer.md` § Conkram freeze fix](randomizer.md#conkram-freeze-fix).
+[`docs/tooling/randomizer.md` § Conkram freeze fix](randomizer/added-mechanics.md#conkram-freeze-fix).
 
 ## Fishing prize prices (`fishing_price` module)
 
@@ -779,7 +779,7 @@ Manual, seedless equipment edits (`apply::equipment_edit`), applied after
 - `legaia-patcher equipment --input disc.bin` lists every equippable item with
   its owners and per-character command costs, plus each file's default records.
 
-Full reference: [`docs/tooling/randomizer.md`](randomizer.md#equipment-editor-command-costs-and-equip-owners).
+Full reference: [`docs/tooling/randomizer/equipment-arts.md`](randomizer/equipment-arts.md#equipment-editor-command-costs-and-equip-owners).
 
 ## Arts
 
@@ -925,7 +925,7 @@ so the toggle is **mutually exclusive** with `--shiny-seru`, `--arts-ap-grant` /
 `--arts-ap-cost` and `--delilas-challenge`. The Triangle caption's own page
 thresholds stay retail, so on a later page it can still read "View Hyper Arts
 list" - a known cosmetic gap. Full design:
-[`docs/tooling/randomizer.md`](randomizer.md#show-super-arts-on-the-in-battle-move-list).
+[`docs/tooling/randomizer/equipment-arts.md`](randomizer/equipment-arts.md#show-super-arts-on-the-in-battle-move-list).
 
 ## Super Arts Pack, by ZetaPhoenix (`super_arts_pack` module)
 
@@ -957,7 +957,7 @@ pack's stub re-measures the name actually installed.
 Mutually exclusive with `--shiny-seru`, `--show-super-arts`, the arts AP
 overrides and `--delilas-challenge` (same arena; the move list also detours the
 same applier). Full reference, including what is reconstruction rather than his:
-[randomizer.md](randomizer.md#super-arts-pack-by-zetaphoenix).
+[randomizer.md](randomizer/equipment-arts.md#super-arts-pack-by-zetaphoenix).
 
 ## Arts AP override (`arts_ap_grant` module)
 
@@ -1016,7 +1016,7 @@ arena. Build fingerprint-verified before writing; re-applying re-targets
 (including across the sign), and `32` restores stock bytes. Disc oracle
 `crates/patcher/tests/spirit_ap_real.rs`. The mechanism is written up under
 [Enemy-damage AP](#enemy-damage-ap-damage_ap-module) and in
-[`docs/tooling/randomizer.md`](randomizer.md#the-signed-accrual-tail).
+[`docs/tooling/randomizer/equipment-arts.md`](randomizer/equipment-arts.md#the-signed-accrual-tail).
 
 ## Enemy-damage AP (`damage_ap` module)
 
@@ -1302,7 +1302,7 @@ duels field Vahn / Noa / Gala. One orchestrator plus support modules, including 
 [`legaia-delilas-party`](../../crates/delilas-party/README.md), except `party_swap`
 ([`legaia-party-swap`](../../crates/party-swap/README.md)) and `mips_sim`
 ([`legaia-code-hooks`](../../crates/code-hooks/README.md)); this table is the map, the full mechanism reference is
-[`docs/tooling/randomizer.md` § Delilas party swap](randomizer.md#delilas-party-swap):
+[`docs/tooling/randomizer.md` § Delilas party swap](randomizer/added-mechanics.md#delilas-party-swap):
 
 | Module | Carries |
 |---|---|
@@ -1362,7 +1362,7 @@ shapes (composite, palette strip, indexed PNG, per-region in-game view), and
 sheet (`legaia_ui_formats::tim_palette_context::texel_palettes`, the same kernel
 the asset viewer's in-game view reads) into this texture's palette numbers
 (`tim-palette-map` prints it). Full reference:
-[`docs/tooling/randomizer.md`](randomizer.md#texture-replacement);
+[`docs/tooling/randomizer/content-art.md`](randomizer/content-art.md#texture-replacement);
 encoder rules (alpha -> STP, palette reuse, byte-exact round trips):
 [`docs/formats/tim.md`](../formats/tim.md#encoding-png---tim-texture-replacement).
 
