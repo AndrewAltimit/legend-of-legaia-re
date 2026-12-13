@@ -50,10 +50,9 @@ The credit is per host, not per crate: a host that stops calling the entry
 loses every builder behind it, so a one-host composition still reads as
 `DRIFT`.
 
-Every orphan is named on stdout, waived or not. A bare count cannot tell "the
-same six as yesterday" from "a builder's last caller was deleted this
-morning", which is how deleting `RecipientWindowRects::active_compare`
-orphaned window 25's entire painter chain without a line of output changing.
+Every orphan is named on stdout, waived or not: a bare count cannot tell a
+standing orphan from a builder whose last caller was just deleted (deleting
+one rect accessor can orphan a whole painter chain without the count moving).
 
 **Waivers** live in
 [`scripts/ci/ui-host-drift-waivers.toml`](../../../scripts/ci/ui-host-drift-waivers.toml)
@@ -134,8 +133,8 @@ A pair exists because a value exists twice. The better outcome is that it
 exists **once**, in a crate both hosts already depend on - at which point the
 row comes out of `CONSTANT_PAIRS` and nothing is left to check. The pinned
 menu window-descriptor rect table and the near-fullscreen sub-screen rect went
-that way: both are now single constants in `engine-ui::pause_menu`, read by
-the shared pause-menu composition.
+that way: both are single constants in `engine-ui::pause_menu`, read by the
+shared pause-menu composition.
 
 So a missing pair reads two ways, and they are opposites. Before restoring
 one, look at where the constant went: a *shared* constant needs no pair, a
@@ -218,18 +217,16 @@ the test out locally. That predicate carries both halves - the scene mode, and
 the locomotion controller's engaged bit, which is why Start is inert while the
 player is talking (see
 [`field-menu/pause-and-status.md`](../../subsystems/field-menu/pause-and-status.md#the-menu-does-not-open-at-all-while-a-dialogue-is-up)).
-Three hosts each wrote their own copy and all three said `mode == Field`, which
-is how the overworld lost the pause menu: retail runs one locomotion controller
-across the field and the kingdom overworlds, and the port splits that one retail
-mode into `Field` + `WorldMap`.
+A local copy is easy to get wrong: retail runs one locomotion controller across
+the field and the kingdom overworlds, and the port splits that one retail mode
+into `Field` + `WorldMap`, so a host testing `mode == Field` loses the pause
+menu on the overworld.
 
 #### Party wipe
 
 The pairing is on the *routing* sites, not the draw sites,
 because retail's wipe arm has exactly one exit store - so a host that offers the
-player a row here has invented a destination. The panel that used to sit in this
-slot was exactly that, drawn from a pinned literal pair on one host and from a
-live cursor on the other: two pictures of a menu retail never shows.
+player a row here has invented a destination.
 
 #### Play clock
 

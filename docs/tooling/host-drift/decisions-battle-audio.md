@@ -184,15 +184,13 @@ dropped at the `BattleActionHost` trait default. Oracles:
 
 The native minigame chords (`Ctrl+K`, `Ctrl+O`, `Ctrl+M`, `Ctrl+B`) arm the mode-24 door warp
 (`World::request_minigame_warp`; page `play_mg_debug_warp`), so a launcher and
-a walked door reach one session through `SceneHost::drain_minigame_warp`. `Ctrl+K`
-built a Qualifier floor of its own until it took the warp, so the dance it
-opened ignored the story flags the hall's floor is read from. Two launchers
+a walked door reach one session through `SceneHost::drain_minigame_warp`, and
+the dance `Ctrl+K` opens reads the story flags the hall's floor comes from. Two launchers
 stay direct on purpose: `Ctrl+U` (the how-to floor, which no flag state in a
 launcher reaches) and fishing (`Ctrl+L`, and the page picker's Fishing row through
 `play_fishing_start`, alike: both open the pond through
 `SceneHost::enter_fishing_from_disc`, the overlay read the door warp makes). The picker offers every playable slot
-(`play_minigames::tests::the_page_picker_offers_every_playable_minigame`); it
-lacked fishing, whose export no page control called.
+(`play_minigames::tests::the_page_picker_offers_every_playable_minigame`).
 
 ## The minigame side-channel step is paired; its contents are not
 

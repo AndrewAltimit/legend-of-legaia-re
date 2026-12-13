@@ -125,9 +125,9 @@ of the field-event drain, so a zero-delay cue sounds on its own tick on either
 host. The battle's audio - the duck target, the strike / cast cues, the
 cast-voice prestage, the CD-XA clips and the arts shouts - is routed in the
 battle-event step, ahead of it, by `BootSession::route_battle_audio`. Walking
-queues no cue: retail fires no footstep ([`sfx-table.md`](../../formats/sfx-table.md)),
-and the per-frame kernel once ported as a footstep cadence, `FUN_80018db0`, is
-the rumble actuator both hosts read through `BootSession::rumble_frame`. Under
+queues no cue: retail fires no footstep ([`sfx-table.md`](../../formats/sfx-table.md));
+the per-frame kernel `FUN_80018db0` is the rumble actuator, which both hosts
+read through `BootSession::rumble_frame`. Under
 a screen that freezes the field neither host reaches the audio frame;
 `step_overlay_sfx` steps the scheduler alone there.
 

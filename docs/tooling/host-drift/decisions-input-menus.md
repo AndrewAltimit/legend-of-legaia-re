@@ -105,9 +105,9 @@ were keyboard-only until they took it:
 
 ## Camera
 
-The page once held no `Camera` at all (the case behind tier 8): one absence
-produced a projection difference, a simulation difference and two missing
-screens.
+One camera owner serves both hosts; a host without it differs at once in
+projection, in simulation and in the screens it can show (the case behind
+tier 8).
 
 | Decision | Kernel |
 |---|---|
@@ -136,16 +136,9 @@ confirmed block is read off its card (one that will not read raises
 `CardReadFailed` over a fresh screen). It reports `Running`, `BackedOut` or
 `Loaded` with the frame's blip.
 
-The shapes it replaced, each a one-host reading:
-
-- **Two frame orders.** The window ran the grid filter before the refusal
-  notice, so the press that dismissed a notice also moved the grid; the
-  page's sub-screen took the notice first.
-- **Blips on one host.** The window's standalone screen fired no menu cues
-  (its cue pass ran only under the pause menu); the page's sub-screen did.
-- **Two hosting shapes.** The window held a bare `SaveSelectSession` beside
-  its pause-menu `save_flow`; the page stood a pause menu up (`PlayMenu` with
-  a Load sub-session) that the title opened and its close tore down.
+One step means one frame order (the refusal notice takes the press before the
+grid sees it), one cue pass (the screen's menu cues sound on both hosts) and
+one hosting shape, where per-host copies each read the screen differently.
 
 What stays a host's: the ports it mounts (the window's `memcard1.mcr` and
 `--card`, the page's card rack), sounding the blip, and the landing - the

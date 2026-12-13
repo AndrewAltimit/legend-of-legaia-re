@@ -46,11 +46,11 @@ the type still exists. It proves nothing about how either host drives it.
 
 `ENUM_COVERAGE` in [`rows/enum_coverage.py`](../../../scripts/ci/ui_host_drift/rows/enum_coverage.py).
 
-A shared enum's variant can be **entered on both hosts and answered on one**.
-Four minigame `SceneMode`s shipped that way: the shared scene host drains the
-mode-24 door warp for either host, and the browser landed in each with a frozen
-field and no screen, because their native presentation is text lines and a
-hand-rolled 3D scene rather than an `engine-ui` builder tier 1 enumerates.
+A shared enum's variant can be **entered on both hosts and answered on one**:
+the shared scene host drains the mode-24 door warp into a minigame `SceneMode`
+for either host, and a host with no arm for it lands on a frozen field with no
+screen. A minigame's presentation (text lines and a hand-rolled 3D scene) is no
+`engine-ui` builder tier 1 enumerates, so only this tier sees the gap.
 
 The variant list is **derived from the enum's own source**, so a variant added
 tomorrow is measured; what is declared is the enum and the per-(variant, host)
@@ -106,8 +106,7 @@ Both take a waiver naming the ARM or the mechanism. What neither may say is
 "not wired yet" - that is the third answer, a phase whose shared caller is
 genuinely **missing**, and it belongs in `HOTKEY_ONLY_BLOCKED`, which is
 validated like every other pending marker here: an entry that goes clean fails.
-The dict ships empty, because both rows drafted for it turned out to have a
-live replacement. "The shared caller is elsewhere" is not "the shared caller is
+The dict is empty: every candidate has had a live replacement. "The shared caller is elsewhere" is not "the shared caller is
 missing", and collapsing the two is how a superseded probe acquires a wiring
 task nobody owes.
 
@@ -213,9 +212,9 @@ the new step belongs there.
 An arm's waiver says the frame may draw without those kernels. It does not
 say the frame may draw their *stale answers*, and for a decision kernel the
 two are different claims. The page's guard is the page's field freeze and
-cannot move; what moved instead is the reader. Both hosts' field-party-readout
-and passive-badge draw builders now ask the suppress gate on the **draw** path
-as well as on the tick, so a decision that went stale on a guarded frame
+cannot move, so the reader carries the gate: both hosts' field-party-readout
+and passive-badge draw builders ask the suppress gate on the **draw** path as
+well as on the tick, so a decision that went stale on a guarded frame
 cannot reach the screen whichever host skipped the step.
 
 The predicate they ask is one kernel,
@@ -226,7 +225,7 @@ over every dialog box, every cutscene beat and every fight). Retail reaches the 
 `FUN_801d095c` from exactly one place, `FUN_801D0D38`'s `jal` at `0x801D130C`,
 eight bytes above the epilogue the suppress arm jumps to, so the badges carry
 the readout's suppression exactly (see `ghidra/scripts/funcs/overlay_0897_801d0d38.txt`).
-Each host now answers only the term the world cannot: whether a host-side panel
+Each host answers only the term the world cannot: whether a host-side panel
 with no `World` state behind it owns the frame.
 
 ## Tier 12 - content: do two paired kernels call the same engine?
@@ -238,18 +237,13 @@ with no `World` state behind it owns the frame.
 Tier 11 pairs a frame path's kernels by **name** (or by an alias row). That
 answers "does each host take this step", and it is silent on what the step
 does on each side - which is exactly the question the pairing invites a reader
-to assume it answered. The case that proves the point was on the surface the
-whole time: the native window's `tick_field_prop_anims` was an **empty body**,
-`pub(super) fn tick_field_prop_anims(&mut self) {}`, aliased to the browser's
-`drive_npc_clips`, which drains the op-`0x4B` ANIMATE cues, advances every NPC
-clip player and drains the player move cues. A `{}` body pairs perfectly with
-anything, and the alias row's reason asserted that both sides "advance the
-scene's posed actors" - a sentence no line of native code supported. The
-window does that work; it does it inline in its own tick loop, which is a
-different claim, and the one the row made next. Both hosts now name the
-step (`drain_anim_cues` natively) and both bodies call the one engine kernel
-`World::drain_field_anim_cues`; the `[[frame_content]]` row carries the one
-remaining difference, the page advancing its clip players inside the step.
+to assume it answered: an empty native body aliased to a browser step that
+does real work pairs perfectly by name. The field cue step is the worked case:
+the native `drain_anim_cues` and the page's `drive_npc_clips` (which drains the
+op-`0x4B` ANIMATE cues, advances every NPC clip player and drains the player
+move cues) both call the one engine kernel `World::drain_field_anim_cues`, and
+the `[[frame_content]]` row carries the one remaining difference, the page
+advancing its clip players inside the step.
 
 This tier asks the next question with the only evidence a source scan carries:
 for each paired kernel, the set of **engine functions** each host's body
@@ -297,21 +291,20 @@ The tier takes every `world.install_*` / `world.set_*` call in
 `crates/engine-session/src/session.rs` and requires a shipped `crates/web-play`
 source to call the same method, or a waiver.
 
-The case it exists for: the native boot installed six static-SCUS progression
-tables one read at a time (the XP curve and the Noa / Gala threshold divisors,
-the stat-growth curves, the victory-pose table, the XA cue durations, the
-magic-XP thresholds, the accessory passives) and the page's `load_disc`
-installed none. Every consumer has a disc-free fallback, so nothing failed: the
-page levelled on the placeholder growth, never levelled a summon, granted no
-accessory passive, played no melee grunt or cast voice (a zero cue duration),
-and skipped the victory pose's `rand()` - so its RNG stream left the native
-one's after every battle. Both boots now call one entry,
+The failure it guards against is silent: every consumer of a static-SCUS
+progression table (the XP curve and the Noa / Gala threshold divisors, the
+stat-growth curves, the victory-pose table, the XA cue durations, the
+magic-XP thresholds, the accessory passives) has a disc-free fallback, so a
+boot that skips one still plays - on placeholder growth, with no summon levels,
+accessory passives, melee grunt or cast voice, and without the victory pose's
+`rand()`, so its RNG stream parts from the other host's after every battle.
+Both boots install them through one entry,
 `World::install_retail_progression_tables`
 (`crates/web-play/tests/play_boot_tables_parity.rs`).
 
-Blind spot: a table the boot writes as a **field assignment**. Four of the six
-were, which is the argument for the single entry - a table installed through a
-method both boots must call is one the tier can pair.
+Blind spot: a table the boot writes as a **field assignment**, which is the
+argument for the single entry - a table installed through a method both boots
+must call is one the tier can pair.
 
 ## Tier 14 - save routing: does every save go through the retail screen?
 
@@ -364,9 +357,8 @@ the native window from `apply_launch_toggles` (the environment's raises, its
 `apply_page_toggles`. `apply` is where retail-faithful mode becomes the whole
 `WorldToggles::pin_retail` - the port-only switches, the hop landing guard and
 the retail battle kernels - so the two hosts' retail modes cannot disagree. A tier-3 row pins both sites to the
-full set, so a switch the native window reads inline in its launch code -
-where `LEGAIA_SMART_MONSTERS` and `LEGAIA_WORLD_MAP_MARKERS` once sat - shows
-as a field one site lacks.
+full set, so a switch the native window reads inline in its launch code
+shows as a field one site lacks.
 
 The tier scans every `crates/engine-*` crate a browser host links, plus
 `render-kernels`, for `env::var` / `var_os` / `vars` / `vars_os` (comments

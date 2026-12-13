@@ -6,8 +6,8 @@ Part of [host drift](../host-drift.md): the render-kernel rules, their kinds, `b
 [`rows/render_kernels.py`](../../../scripts/ci/ui_host_drift/rows/render_kernels.py).
 
 Every tier above measures a UI screen, a constant, a simulation injection
-site, a trait hook or a keyboard table. None of them asks the question that has
-shipped every bug in the table below: two surfaces assemble the same kind of
+site, a trait hook or a keyboard table. None of them asks the question behind
+every defect in the table below: two surfaces assemble the same kind of
 draw list and only one runs the kernel that makes it correct.
 
 | what shipped | who missed it |
@@ -40,14 +40,12 @@ first three, and the tier-3 coplanar rows named three of the five. So here the
 surface is **derived**: every non-test source under the render roots. A new
 surface joins the measurement by existing.
 
-That holds only while the roots name where the surfaces live. The native
-window moved out of the binary's `src/bin` into the library's `src/window`
-(`HeadlessPlayWindow` needs it importable), and the root kept pointing at
-`src/bin`: every rule went on reporting green while counting the browser
-surfaces alone - one surface each for the value readout, the markers and the
-lights, two for the coplanar lifts. The roots are now the whole
-`engine-shell/src`, plus `engine-world-views` and `engine-screens`, where the
-single assemblers live (a rule there checks the one copy every host calls).
+That holds only while the roots name where the surfaces live. The roots are
+the whole `engine-shell/src` (the native window lives in the library's
+`src/window`, so `HeadlessPlayWindow` can import it), plus `engine-world-views`
+and `engine-screens`, where the single assemblers live (a rule there checks
+the one copy every host calls). A root left on a directory the surfaces moved
+out of keeps every rule green while it counts the browser surfaces alone.
 A rule whose surface count drops to the shared crate's `1` is the
 [single-assembler](#the-version-of-this-tier-that-needs-no-rule) form, not a
 lost surface; a count that drops to `0` is a rule pointed at a directory
@@ -89,11 +87,11 @@ unanchored form re-scans the file from every position.
 
 ### The heightfield rule triggers on the emitter, not the type
 
-An early draft
-keyed on `WalkHeightfield` / `walk_heightfield` and reported four files that
-only pass the struct on - one of them a log line reading `hf.positions.len()`.
-The trigger is the vertex walk (`for p in &hf.positions`, `.clone()`), which is
-what "this file is a render site for the ground" actually looks like.
+Keying on
+`WalkHeightfield` / `walk_heightfield` would report files that only pass the
+struct on (one of them a log line reading `hf.positions.len()`). The trigger is
+the vertex walk (`for p in &hf.positions`, `.clone()`), which is what a render
+site for the ground looks like.
 
 ### The white-fill rule is a prohibition because there is no legal case
 
@@ -107,32 +105,29 @@ suite pins both.
 
 ### A retired rule is worth one line: the fade quad
 
-The rule "resolving the
-intro fade ramp requires `fade_prim`" existed while two surfaces each resolved
-`intro_fade(...)` and could each hand-roll the packet. The whole transition
-emission - fade included - is single-assembler now (`engine-ui`'s
-`battle_intro`, ticked by both hosts), so the question the rule asked can no
-longer be posed and the rule is deleted rather than left matching nothing.
-See [the section below](#the-version-of-this-tier-that-needs-no-rule).
+No rule covers the
+intro fade ramp. The whole transition emission, fade included, has one
+assembler (`engine-ui`'s `battle_intro`, ticked by both hosts), so no surface
+can hand-roll the packet and a rule would match nothing. See
+[the section below](#the-version-of-this-tier-that-needs-no-rule).
 
 ### A shared layout is not a shared draw
 
 The battle damage numerals and the
-`N HIT` / `TOTAL` counter resolved through one kernel
-(`engine-battle-vm::battle_value_readout`) on both hosts - and the native window
-sampled retail's 24x24 cells out of VRAM while the browser restyled the same
-digits in the dialog font. Every tier saw one model, because both hosts named
-the kernel; what differed was the record family the resolved cells became. The
-rule closes the gap the layout kernel left: a surface that resolves the layout
-must also reach `engine-ui::battle_numerals` and one of its prim builders, so a
-font path is an explicit before-the-atlas fallback rather than the draw.
+`N HIT` / `TOTAL` counter resolve through one kernel
+(`engine-battle-vm::battle_value_readout`) on both hosts, but the layout kernel
+does not fix the record family the resolved cells become: one host can sample
+retail's 24x24 cells out of VRAM while the other restyles the same digits in
+the dialog font, and every other tier sees one model. The rule closes that gap:
+a surface that resolves the layout must also reach `engine-ui::battle_numerals`
+and one of its prim builders, so a font path is an explicit before-the-atlas
+fallback rather than the draw.
 
 ### The tilt rule earns its place on measured data, not on plausibility
 
-The
-comment it replaced said "the handful of disc placements carrying a real X/Z
-tilt". Over 49 field scenes that is 94 of 1667 placements - and `juui1` tilts
-all nine of its by a quarter turn about X.
+Over 49 field
+scenes, 94 of 1667 placements carry a real X/Z tilt, and `juui1` tilts all nine
+of its by a quarter turn about X.
 
 ## `blocked_on` and `exempt`
 
