@@ -236,33 +236,36 @@ impl Pipes {
         let source = crate::shaders::platform_source(source.into());
         Module(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
-            let m = match super::pipeline_probe::workaround_source(&source) {
-                // A driver workaround the pipeline probe found
-                // (`pipeline_probe`): the VRAM-mesh family only.
-                Some((module, unchecked)) => {
-                    log::info!("shader module {label}: with the probe's workaround");
-                    let desc = wgpu::ShaderModuleDescriptor {
-                        label: Some(label),
-                        source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module)),
-                    };
-                    create_module(&device, desc, unchecked)
+            // A one-time build, not a frame's cost (`profile::uncounted`).
+            let m = crate::profile::uncounted(|| {
+                match super::pipeline_probe::workaround_source(&source) {
+                    // A driver workaround the pipeline probe found
+                    // (`pipeline_probe`): the VRAM-mesh family only.
+                    Some((module, unchecked)) => {
+                        log::info!("shader module {label}: with the probe's workaround");
+                        let desc = wgpu::ShaderModuleDescriptor {
+                            label: Some(label),
+                            source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module)),
+                        };
+                        create_module(&device, desc, unchecked)
+                    }
+                    None => {
+                        // The GPU-driver guard (`gpu_guard`): off unless an earlier
+                        // launch died in the driver creating a pipeline.
+                        let level = super::gpu_guard::gpu_guard_level();
+                        let source = super::gpu_guard::guarded_source(source, level);
+                        let desc = wgpu::ShaderModuleDescriptor {
+                            label: Some(label),
+                            source: wgpu::ShaderSource::Wgsl(source.into()),
+                        };
+                        create_module(
+                            &device,
+                            desc,
+                            level >= super::gpu_guard::GuardLevel::Unchecked,
+                        )
+                    }
                 }
-                None => {
-                    // The GPU-driver guard (`gpu_guard`): off unless an earlier
-                    // launch died in the driver creating a pipeline.
-                    let level = super::gpu_guard::gpu_guard_level();
-                    let source = super::gpu_guard::guarded_source(source, level);
-                    let desc = wgpu::ShaderModuleDescriptor {
-                        label: Some(label),
-                        source: wgpu::ShaderSource::Wgsl(source.into()),
-                    };
-                    create_module(
-                        &device,
-                        desc,
-                        level >= super::gpu_guard::GuardLevel::Unchecked,
-                    )
-                }
-            };
+            });
             log::debug!(
                 "shader module {label}: {:.1} ms",
                 t.elapsed().as_secs_f64() * 1e3
@@ -290,7 +293,8 @@ impl Pipes {
         let pipe = Pipe(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
             let marker = super::gpu_guard::marker_dir().map(|d| BuildMarker::set(&d, label));
-            let p = build(&device, cache.as_ref().map(|c| &c.cache));
+            // A one-time build, not a frame's cost (`profile::uncounted`).
+            let p = crate::profile::uncounted(|| build(&device, cache.as_ref().map(|c| &c.cache)));
             drop(marker);
             log::debug!(
                 "pipeline {label}: {:.1} ms on {}",
@@ -339,7 +343,7 @@ impl Pipes {
                         t.elapsed().as_secs_f64() * 1e3
                     );
                     if let Some(c) = cache {
-                        c.save();
+                        crate::profile::uncounted(|| c.save());
                     }
                 });
             if let Err(e) = spawned {
