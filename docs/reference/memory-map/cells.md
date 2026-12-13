@@ -139,8 +139,7 @@ A record is a **content box**, and the chrome around it is derived rather than s
 
 ## `0x8007B8C2` - build-mode (dev/retail) loader selector
 
-This halfword is the single most-consulted build-mode switch in the executable.
-Every one of its 40 read sites is an `lh` (signed halfword) at `0x8007B8C2`, and
+This halfword is the executable's most-consulted build-mode switch. Every one of its 40 read sites is an `lh` (signed halfword) at `0x8007B8C2`, and
 every one splits the same way:
 
 - **`!= 0` - retail.** Open by PROT-TOC index from the in-RAM table at
@@ -168,14 +167,14 @@ once during cold-boot init:
 
 `FUN_8003F084` is a two-instruction leaf that returns the constant `1`
 unconditionally, and `0x80015F00` is its only caller - a stubbed-out build-mode
-predicate the dev build presumably returned `0` from. The store is **gp-relative**,
+predicate. The store is **gp-relative**,
 so a sweep for only the absolute `lui 0x8008` / `-0x473e` form finds no writer (see
 [`tooling/ghidra.md`](../../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims)).
 
 The flag is **not** established by BSS zero-init: `SCUS_942.54`'s PS-X EXE header
 carries `b_addr = 0, b_size = 0`, so the BIOS clears no BSS for this executable
 at all (see [Static work area](gp-globals.md)). The boot-time store is the only thing that sets it. Live save states
-agree: the halfword reads `1` in all 60 captured states, across field, battle,
+agree: the halfword reads `1` in every captured state, across field, battle,
 world-map, stock-disc and randomized runs.
 
 The companion in-game debug-menu enable `0x8007B98F` is **not** stripped. It has no *byte-granular* reader because
@@ -184,7 +183,7 @@ and that word is the consumer surface - statically pinned at `FUN_8001822C` plus
 resident field-overlay gates. Poking `_DAT_8007B98F = 1` brings up the debug menu on
 SELECT+triangle in the NA retail build. See
 [`re-settled-threads.md`](../re-settled-threads/title-boot-overlays.md#_dat_8007b98f-is-byte-3-of-the-debug-mode-word-_dat_8007b98c).
-None of the 557 catalogued GameShark / Pro-Action-Replay codes in
+None of the catalogued GameShark / Pro-Action-Replay codes in
 [`legaia-cheats`](../cheats.md) target `0x8007B8C2` or `0x8007B98F`.
 
 **Not reachable from the script-VM flag ops.** The field-VM SET/CLEAR/TEST flag
@@ -204,7 +203,7 @@ constants and keep its flag-bank writes bounded.
 
 `ResetCallback` (`FUN_8005FF20`) clears `0x800797D8..0x8007A83F` word by word at boot and points the PsyQ interrupt-callback stack at its top, `0x8007A7F0`.
 
-- The stack is `0xFDC` bytes. The lowest non-zero byte in 274 of 275 library states is `0x8007A570`, about 640 bytes of use.
+- The stack is `0xFDC` bytes. The lowest non-zero byte in all but one library state is `0x8007A570`, about 640 bytes of use.
 - The floor below that is zero on the disc and in every state. Because the block is cleared at boot, code placed there has to be copied in at run time, after `ResetCallback`; bytes patched into the image do not survive.
 - The cheat-derived `0x8007A6BC` row (the acting character's HP/MP scratch) falls inside the used part of this stack.
 
@@ -232,7 +231,7 @@ Writers: `FUN_80020118` (field-load entry; resets to 0) and `FUN_8001E890` / `FU
 
 The pointer to the decoded character pack. Its readers are `FUN_8001E890`'s decode arms and the model-pack registrar at `0x8001EAFC`, which takes the pack count off `+0x00` with no clamp and `jal`s `FUN_80026B4C` once per word offset.
 
-It names the same heap block in 97 of 98 catalogued states. In the battle states it reads as another allocation, because the battle load reuses the block - but the registrar is never *entered* over a reused block, because its `gp+0x6AC` gate (`0x8007B9C4`) is reset first ([settled](../re-settled-threads/battle.md)).
+It names the same heap block in every catalogued state but one. In the battle states it reads as another allocation, because the battle load reuses the block - but the registrar is never *entered* over a reused block, because its `gp+0x6AC` gate (`0x8007B9C4`) is reset first ([settled](../re-settled-threads/battle.md)).
 
 ## `0x8007BAC0` - the special-battle restriction word
 

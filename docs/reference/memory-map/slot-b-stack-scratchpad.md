@@ -113,7 +113,7 @@ Per-actor fields cited elsewhere in this map. Battle actors live in the pool at 
 
 ### Field actor `+0x72` / `+0x74` / `+0x78` - scale, tint, draw mode
 
-Three per-actor fields that sit side by side and are easy to mis-assign:
+Three per-actor fields that sit side by side:
 
 - **`+0x72`** is the **render scale** `FUN_8001B964` reads, written by the scripted motion VM's op `0x14`. The field locomotion code reads the same halfword as a speed multiplier.
 - **`+0x74`** is a packed `[R][G][B][mode]` word - **byte 0 is red**, split low byte first by `FUN_80043390` into `cr21/22/23` at `0x800434C8`. Motion op `0x0C` fades it through scheduler kind 3.
