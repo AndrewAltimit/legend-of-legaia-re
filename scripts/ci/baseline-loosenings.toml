@@ -3089,3 +3089,13 @@ reason = "A re-staged placed object now prices the mesh it draws, as retail's fr
 changes = [
   ["films/korb3_p2_2/camera", 457, 472],
 ]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The hand now counts only the rounds a Run was caught on, and the wave's frame-cost and field changes re-deal every seed. On the new deal seed 9 loses its first attempt at zora_castle -> conkram_past and reaches it on the second; every other seed crosses that stretch on attempt one. The stretch's known exposure is the concnow -> conc2 hop, which stalls two tiles short of its exit on every attempt, so the fallback walks the visions and their random fights; seed 9's first-attempt loss there is not traced further. The reload replays the stretch's shortcut set once more (one attempt alone stays inside the old row: 12/12/3/12 on seed 8's like case). The seed still reaches 35/35."
+changes = [
+  ["shortcuts/walked/seed_9/examine_face", 13, 16],
+  ["shortcuts/walked/seed_9/examine_far", 13, 18],
+  ["shortcuts/walked/seed_9/examine_seat", 3, 4],
+  ["shortcuts/walked/seed_9/restore_xz", 13, 16],
+]
