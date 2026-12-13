@@ -149,7 +149,12 @@ impl Camera {
         // values a frame under its glide (the player's pair, then the
         // mover's) and two once it lands.
         let frame_open = dt > 0;
+        // The spawn frame's ease ran ahead of the record's camera beat
+        // ([`Self::ease_ahead_of_spawn_slice`]) and took the tick's shake
+        // step with it.
+        let spawn_eased = std::mem::take(&mut self.zone.spawn_eased);
         if frame_open
+            && !spawn_eased
             && self.mover.is_some()
             && world.scene_mode() != legaia_engine_mode::mode::SceneMode::Menu
             && zone_camera_scene(world)
@@ -202,34 +207,10 @@ impl Camera {
         // only on `!gliding` re-pins the focus to the player on every settled
         // frame and turns those two values into ~1000.
         // A cutscene timeline holds the shot from the frame after the one
-        // that spawned it. Retail spawns a walk-on record inside the player
-        // tick's settle (`FUN_801D1BA0` -> `FUN_801D1EC4`), ahead of the
-        // tick's follow ease (`0x801D1834`), which runs on the lock the tick
-        // read before its pad step (`s3`): on the spawn frame a player free at
-        // that read still eases, so the focus pins onto the player where the
-        // tick left him (`korb3` `P2[2]`, the settle's conform; `garmel`
-        // `P2[0]`, whose record moves him from its first slice, after the
-        // pass: retail's focus holds the tick's `z` `8000`, the player
-        // `8016`). From the next frame the record's engaged bit closes the
-        // ease.
+        // that spawned it ([`Self::walk_on_spawn_frame`]).
         let timeline = world.cutscene_timeline_holds_camera();
-        // The settle test reads the player as the tick left him against the
-        // pair copied at the top of the previous pass, so a move since that
-        // pass eases whoever made it.
         let at_tick = world.player_pos_at_player_tick();
-        let moved_at_tick = at_tick.is_some_and(|p| Some(p) != self.zone.prev_player);
-        // The tick's ease runs ahead of the record's first slice, so a snap
-        // arm that slice runs writes over it: `tunnelc` `P2[5]`'s tick leaves
-        // the player at `y` `-24` and eases there (eye Y `569`), then the
-        // record's `[4C 39]` stores the floor `-608` into `+0x16`
-        // (`0x801E10B8`) and snaps on it (eye Y `3671`, the frame that
-        // shows). The port routes that snap before this pass, so the pass
-        // stands down behind it.
-        let spawn_frame = timeline
-            && !self.zone.prev_timeline
-            && !world.field_player_locked_at_walk_gate()
-            && moved_at_tick
-            && !self.zone.script_snapped;
+        let spawn_frame = self.walk_on_spawn_frame(world);
         self.zone.prev_timeline = world.cutscene_timeline_active();
         // The pass reads the player as the tick left him.
         self.zone.spawn_pass_player = at_tick.filter(|_| spawn_frame);
@@ -437,6 +418,75 @@ impl Camera {
     /// and a vsync that opens no game frame takes none (`skip`).
     ///
     /// REF: FUN_801D1344, FUN_801D9D30
+    /// Whether this frame is the one a walk-on record spawned on, with the
+    /// player tick's follow ease still to run ahead of the record's first
+    /// slice. Retail spawns a walk-on record inside the player tick's settle
+    /// (`FUN_801D1BA0` -> `FUN_801D1EC4`), ahead of the tick's follow ease
+    /// (`0x801D1834`), which runs on the lock the tick read before its pad
+    /// step: on the spawn frame a player free at that read still eases, so
+    /// the focus pins onto the player where the tick left him (`korb3`
+    /// `P2[2]`, the settle's conform; `garmel` `P2[0]`, whose record moves
+    /// him from its first slice, after the pass: retail's focus holds the
+    /// tick's `z` `8000`, the player `8016`). From the next frame the
+    /// record's engaged bit closes the ease.
+    ///
+    /// The settle test reads the player as the tick left him against the
+    /// pair copied at the top of the previous pass, so a move since that
+    /// pass eases whoever made it. The tick's ease runs ahead of the
+    /// record's first slice, so a snap arm that slice runs writes over it:
+    /// `tunnelc` `P2[5]`'s tick leaves the player at `y` `-24` and eases
+    /// there (eye Y `569`), then the record's `[4C 39]` stores the floor
+    /// `-608` into `+0x16` (`0x801E10B8`) and snaps on it (eye Y `3671`, the
+    /// frame that shows). The port routes that snap before the pass, so the
+    /// pass stands down behind it.
+    ///
+    /// REF: FUN_801D1BA0, FUN_801D1EC4, FUN_801D1344, FUN_801DB510
+    pub(super) fn walk_on_spawn_frame<W: CameraWorld + ?Sized>(&self, world: &W) -> bool {
+        let at_tick = world.player_pos_at_player_tick();
+        let moved_at_tick = at_tick.is_some_and(|p| Some(p) != self.zone.prev_player);
+        world.cutscene_timeline_holds_camera()
+            && !self.zone.prev_timeline
+            && !world.field_player_locked_at_walk_gate()
+            && moved_at_tick
+            && !self.zone.script_snapped
+    }
+
+    /// Run the spawn frame's follow ease ([`Self::walk_on_spawn_frame`]) as
+    /// the record's first camera beat routes, so the beat stages from the
+    /// pose the ease left: the player tick's pass runs ahead of the record's
+    /// slice, and a glide the slice arms (`FUN_801DD310`) seeds its pairs
+    /// from the live globals the ease just wrote. `town0e` `P2[6]`'s walk-on
+    /// record opens on a `45` glide; retail's frame shows the focus on the
+    /// player and the follow composer's angles (pitch `470`, yaw `0`), and
+    /// the glide's first step leaves from there.
+    ///
+    /// The ease's shake step is the tick's, so it draws on the world's
+    /// stream here, where the tick's draws lie.
+    ///
+    /// REF: FUN_801DB510, FUN_801DD310, FUN_801D1344
+    pub(super) fn ease_ahead_of_spawn_slice<W: CameraWorld + ?Sized>(&mut self, world: &mut W) {
+        if self.zone.spawn_eased
+            || self.mover.is_some()
+            || self.script_owns_focus
+            || self.mode != CameraMode::Follow
+            || world.scene_mode() == legaia_engine_mode::mode::SceneMode::Menu
+            || !zone_camera_scene(world)
+            || !self.walk_on_spawn_frame(world)
+        {
+            return;
+        }
+        let ease_dt = world
+            .display_frames()
+            .saturating_sub(self.last_display_frame) as i32;
+        self.zone.spawn_pass_player = world.player_pos_at_player_tick();
+        self.zone.player_shake_draws = world.take_player_shake_draws();
+        self.zone.shake_seed = world.rng_state();
+        self.zone_follow_tick(world, ease_dt);
+        world.set_rng_state(self.zone.shake_seed);
+        self.zone.player_shake_draws = None;
+        self.zone.spawn_eased = true;
+    }
+
     fn held_shake_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W, skip: bool) {
         if !skip {
             self.held_shake(world);

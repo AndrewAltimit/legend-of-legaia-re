@@ -133,6 +133,9 @@ impl Camera {
                     // eye-space translation trio (slots 3/4/5) had no engine
                     // representation at all, so every scripted shot rendered
                     // and traced from the follow orbit's fixed height.
+                    // The spawn frame's ease is the player tick's, ahead
+                    // of the record's first beat.
+                    self.ease_ahead_of_spawn_slice(world);
                     self.script_owns_focus = true;
                     // The Configure arm (`0x801DF0F0..0x801DF1F4`) stages
                     // the LIVE globals (`FUN_801DDFE4` -> `FUN_801DE004`,
