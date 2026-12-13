@@ -107,6 +107,12 @@ pub trait CameraWorld {
     fn take_glide_arm_after_walk(&mut self) -> bool {
         false
     }
+    /// Take where the player stood when the op-`0x45` Apply being routed
+    /// ran ([`crate::camera_rig::CameraRig::apply_players`]); `None` reads
+    /// the live position.
+    fn take_apply_player(&mut self) -> Option<[i32; 3]> {
+        None
+    }
     /// Display frames so far, one a world tick
     /// (`FrameClock::display_frames`): the vsync clock the follow ease
     /// banks toward its next pass on.

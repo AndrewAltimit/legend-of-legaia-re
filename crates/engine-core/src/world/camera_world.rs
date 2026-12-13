@@ -266,6 +266,10 @@ impl CameraWorld for World {
         std::mem::take(&mut self.camera.glide_arm_after_walk)
     }
 
+    fn take_apply_player(&mut self) -> Option<[i32; 3]> {
+        (!self.camera.apply_players.is_empty()).then(|| self.camera.apply_players.remove(0))
+    }
+
     fn display_frames(&self) -> u64 {
         self.clock.display_frames
     }

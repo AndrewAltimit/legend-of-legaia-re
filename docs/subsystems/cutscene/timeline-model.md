@@ -100,6 +100,11 @@ The field VM calls `FUN_801DE084(0x801C6EA8, apply, op0 >> 2 & 0xF)`, reading
 `0x1F800384..87` as they stand at that op, and is spent there; a shot staged behind it in the same
 slice holds. The snap arms `4C 39` and `4C 3E` (`FUN_801DB8EC`) are the same. `garmel`'s teleporters
 move the player across the map, apply, and glide on in one record.
+A leg the slice arms after the op moves the player behind the script (the walk kernel runs from the
+actor tick, `FUN_8003BC08`), so the compose reads him on the tile he leaves: `retock` `P2[17]`
+applies a 70-frame glide and then walks the player (`45 C0 46 00`, `C1 F8 04 45`), and retail's
+focus holds `-13376` on Z for the whole walk. The port drains the op's event behind the tick and
+composes from the position the op latched (`CameraRig::apply_players`).
 
 ### A record can hand the camera back while it holds the player
 

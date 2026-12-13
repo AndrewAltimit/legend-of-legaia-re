@@ -79,6 +79,21 @@ impl<'a> FieldCameraHost for FieldHostImpl<'a> {
         // back up.
         // REF: FUN_801DE840 (`0x801DF210..0x801DF288`), FUN_801DAB90
         self.world.camera.state.params.clear();
+        // The compose reads the player as the op finds him: a leg the slice
+        // armed takes its first step behind the script (`FUN_8003BC08`).
+        // `retock` `P2[17]` applies a 70-frame glide and then walks the
+        // player (`45 C0 46 00`, `C1 F8 04 45`): retail's glide holds the
+        // focus on the tile he left.
+        // REF: FUN_801DAB90, FUN_8003BC08
+        if let Some((x, y, z)) =
+            legaia_engine_field::camera::CameraWorld::player_world_pos(&*self.world)
+        {
+            let q = &mut self.world.camera.apply_players;
+            if q.len() >= 8 {
+                q.remove(0);
+            }
+            q.push([x, y, z]);
+        }
         self.world
             .pending_field_events
             .push(FieldEvent::CameraApply {

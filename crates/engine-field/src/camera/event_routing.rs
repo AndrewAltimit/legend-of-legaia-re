@@ -206,8 +206,9 @@ impl Camera {
                     mode,
                 } => {
                     let after_walk = apply_trigger > 0 && world.take_glide_arm_after_walk();
+                    let at = world.take_apply_player();
                     let fresh = self.mover.is_none();
-                    self.apply_follow_shot(world, apply_trigger, mode);
+                    self.apply_follow_shot(world, apply_trigger, mode, at);
                     self.mover_first_step_waits = after_walk && fresh && self.mover.is_some();
                     applied += 1;
                 }

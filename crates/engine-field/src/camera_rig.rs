@@ -115,6 +115,12 @@ pub struct CameraRig {
     /// camera takes it with the glide it arms
     /// ([`crate::camera::CameraWorld::take_glide_arm_after_walk`]).
     pub glide_arm_after_walk: bool,
+    /// The player's position as each op-`0x45` Apply staged in this tick
+    /// found it, oldest first: the arm composes the follow shot inside the
+    /// op (`FUN_801DAB90` at `0x801DF228`), before the walk kernel steps a
+    /// leg the same slice armed, where the field camera drains the event
+    /// behind the tick ([`crate::camera::CameraWorld::take_apply_player`]).
+    pub apply_players: Vec<[i32; 3]>,
 }
 
 impl CameraRig {
@@ -133,6 +139,7 @@ impl CameraRig {
             script_focus: [0, 0],
             focus_stored: [0, 0],
             glide_arm_after_walk: false,
+            apply_players: Vec::new(),
         }
     }
 }

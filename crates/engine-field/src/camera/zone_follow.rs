@@ -447,6 +447,7 @@ impl Camera {
         world: &W,
         apply_trigger: i16,
         mode: u8,
+        at: Option<[i32; 3]>,
     ) {
         self.mode = CameraMode::Follow;
         self.script_owns_focus = false;
@@ -458,13 +459,13 @@ impl Camera {
         if apply_trigger == 0 {
             self.mover = None;
             self.prime_zone_before_script(world);
-            self.snap_to_follow_shot(world);
+            self.snap_to_follow_shot(world, at);
             return;
         }
         // Bring the block up to date (an arrival still pending re-queries the
         // tile) before composing from it.
         self.prime_zone_before_script(world);
-        let Some((target, live_yaw)) = self.compose_follow_globals(world) else {
+        let Some((target, live_yaw)) = self.compose_follow_globals(world, at) else {
             self.mover = None;
             self.zone.snap_pending = true;
             return;
@@ -482,8 +483,8 @@ impl Camera {
     /// tick when there is no player to compose for.
     ///
     /// REF: FUN_801DB8EC, FUN_801DAA50
-    fn snap_to_follow_shot<W: CameraWorld + ?Sized>(&mut self, world: &W) {
-        let Some((target, _)) = self.compose_follow_globals(world) else {
+    fn snap_to_follow_shot<W: CameraWorld + ?Sized>(&mut self, world: &W, at: Option<[i32; 3]>) {
+        let Some((target, _)) = self.compose_follow_globals(world, at) else {
             self.zone.snap_pending = true;
             return;
         };
@@ -525,9 +526,11 @@ impl Camera {
     fn compose_follow_globals<W: CameraWorld + ?Sized>(
         &self,
         world: &W,
+        at: Option<[i32; 3]>,
     ) -> Option<([i32; AXIS_COUNT], Option<i16>)> {
         use crate::camera_zone::{ComposeInputs, compose, snap};
-        let (x, y, z) = world.player_world_pos()?;
+        let live = world.player_world_pos()?;
+        let (x, y, z) = at.map_or(live, |[x, y, z]| (x, y, z));
         let zone = &self.zone;
         // The box the composer and the clamp read is the scratchpad latch
         // `0x1F800384..87` as it stands, which the record's own player move
@@ -642,7 +645,7 @@ impl Camera {
         let armed = std::mem::take(&mut self.zone.snap_pending);
         self.run_zone_requests(world, vec![req]);
         if std::mem::replace(&mut self.zone.snap_pending, armed) {
-            self.snap_to_follow_shot(world);
+            self.snap_to_follow_shot(world, None);
             self.zone.script_snapped = true;
             self.zone.script_eye_written = [true; 2];
         }
