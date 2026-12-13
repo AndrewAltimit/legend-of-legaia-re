@@ -117,7 +117,7 @@ effect is gone - then waits for a confirm or cancel edge and hands back. Its
 real caller is not a script: the walk tick `FUN_801D0B90` stores the static
 record `0x801F2278`, whose first byte is `0x0B`, into `_DAT_8007B450` on the
 tick the Incense window reaches zero, so the enter half's table read lands on
-this row ([field-menu.md](../field-menu.md#command-sub-flows-use--throw-out--arrange)). The "sub-menu"
+this row ([field-menu.md](../field-menu/items.md#command-sub-flows-use--throw-out--arrange)). The "sub-menu"
 name described the state machine's shape, not what it draws. Port: `legaia_engine_field::submode_hub_actors::OP49_SUBOP_SLOTS`, with
 the disc pin in `crates/engine-scene-host/tests/hub_tables_disc.rs`.
 

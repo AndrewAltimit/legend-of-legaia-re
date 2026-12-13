@@ -174,7 +174,7 @@ pub struct EquipScreenView<'a> {
 /// `party_pen` / `list_pen` / `main_pen` are the content origins of the
 /// id-21 / id-23 / id-22 descriptor windows (`legaia_game_tables::menu_windows`).
 /// Offsets inside each window are the traced retail placements
-/// (docs/subsystems/field-menu.md "Equip screen"):
+/// (docs/subsystems/field-menu/equip.md "Equip screen"):
 ///
 /// - party window: member name at `X+6`, rows every `0xE` px
 ///   (PORT: FUN_801d2094);

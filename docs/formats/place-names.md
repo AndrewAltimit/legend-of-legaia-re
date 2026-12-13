@@ -128,7 +128,7 @@ with the spawner `FUN_8003C764` inlined, one difference apart: the parent-link
 word `+0x94` is stored zero. With no link, the balloon's handshake reads a new
 engagement as its cue to end early, so talking to someone during the banner
 dismisses it, and so does opening the pause menu: the menu accept raises the
-same engaged bit ([`field-menu.md`](../subsystems/field-menu.md#the-party-readout-under-the-pause-wipe)),
+same engaged bit ([`field-menu/pause-and-status.md`](../subsystems/field-menu/pause-and-status.md#the-party-readout-under-the-pause-wipe)),
 so the banner is gone under the wipe and does not come back when the menu
 closes (`World::end_unlinked_balloon_on_engage`, called from the session's
 `open_field_menu`). See [`cutscene.md`](../subsystems/cutscene.md) and

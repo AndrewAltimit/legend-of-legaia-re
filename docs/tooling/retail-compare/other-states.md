@@ -15,7 +15,7 @@ menu is driven through its own pad path - `Start`, `Down` onto the row,
 `Cross`; one more `Cross` past the character picker for `0x13`, and for
 `0x14` a `Down` past Best Equipment and a `Cross` into the first slot's
 candidates, one edge every `MENU_PRESS_GAP` ticks (fourteen: a screen change holds the pad
-for thirteen, [`field-menu.md`](../../subsystems/field-menu.md#the-window-slide-input-lock)). The headless side
+for thirteen, [`field-menu/submenus.md`](../../subsystems/field-menu/submenus.md#the-window-slide-input-lock)). The headless side
 presses them into `BootSession`'s menu; the image side hands the same edges to
 `play-window` as a `--pad-script` after the card-load resume.
 
@@ -162,7 +162,7 @@ Only a phase the warp itself reaches is seeded:
   balance; a balance off the bank is a played machine.
 - The slot machine runs in the 640-wide video mode (its init sets `0x280`).
   The PSX-mode child draws the same display, `640 x 240`
-  ([`renderer-port.md`](../../subsystems/renderer-port/native-target.md)),
+  ([`renderer-port/native-target.md`](../../subsystems/renderer-port/native-target.md)),
   and `exact`, `step` and `moved` compare the two displays pixel for pixel in
   their 15-bit words (`Frame::from_vram_display_hires`,
   `Frame::from_engine_capture`, `retail_compare_image::pixel_view`): a

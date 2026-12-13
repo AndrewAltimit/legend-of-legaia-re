@@ -315,7 +315,7 @@ set on the three kingdom world maps (`map01` / `map02` / `map03`) and clear on
 every town, field and dungeon. A field save is reached the other way: a save
 point's script issues `49 01`, a scripted menu-button press whose kind byte
 `0x01` opens `0x19` directly
-([field-menu.md](field-menu.md#which-screen-opens-a-window)).
+([field-menu.md](field-menu/windows.md#which-screen-opens-a-window)).
 
 Port: `engine-menus::pause_screens::{root_menu_confirm_route,
 root_menu_cancel_route}`, live under the pause menu - called once per row for
@@ -367,7 +367,7 @@ the op selector. Each step calls `func_0x80031D00()` before returning.
 
 Both display scripts are the bare close-all `[05]`, so step 1 waits out the
 pause menu's windows sliding off before the card screen starts: twelve frames
-of the [window-slide lock](field-menu.md#the-window-slide-input-lock), which
+of the [window-slide lock](field-menu/submenus.md#the-window-slide-input-lock), which
 the port's Load / Save rows wait out too.
 
 Three independent readings fix the direction (the pair reads naturally the

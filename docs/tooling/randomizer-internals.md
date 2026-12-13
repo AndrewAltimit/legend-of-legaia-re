@@ -510,7 +510,7 @@ disc's own emitters).
 
 **What is drawn.** The `HP` label chip (system-UI icon table `0x800732A4`
 record `0x07`, the roster panel's own -
-[`field-menu.md`](../subsystems/field-menu.md#status-page-submenu-0-or-5))
+[`field-menu/pause-and-status.md`](../subsystems/field-menu/pause-and-status.md#status-page-submenu-0-or-5))
 through the icon sprite emitter `FUN_8002C488`. Then the meter and numeral from
 retail's gauge-content primitive `FUN_8002C0B0(x, y, value)`, called with the
 monster's HP percentage (`shown * 100 / max`, capped at 100, floored at 1 so a

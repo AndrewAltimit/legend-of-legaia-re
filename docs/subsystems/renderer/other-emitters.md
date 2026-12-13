@@ -164,7 +164,7 @@ keyed on `[character, art-id]`, then draws:
 
 It is the SCUS-resident sibling of the overlay "Moves" submenu (same arts
 table, same name / AP / command-arrow layout) in
-[`field-menu.md`](../field-menu.md#moves-list-submenu-3); the two differ in row
+[`field-menu/pause-and-status.md`](../field-menu/pause-and-status.md#moves-list-submenu-3); the two differ in row
 pitch and host screen. See `ghidra/scripts/funcs/80034358.txt`.
 
 Its one caller is the per-frame widget walker `FUN_80031D00`, for a kind-`0xC`

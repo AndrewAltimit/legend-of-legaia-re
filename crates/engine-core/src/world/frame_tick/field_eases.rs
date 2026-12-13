@@ -31,7 +31,7 @@ impl World {
     /// parent link ends on it.
     ///
     /// Retail's menu-open accept in `FUN_801D01B0` raises the player's engaged
-    /// bit (`+0x10 & 0x80000`, the capture in `field-menu.md`'s *party
+    /// bit (`+0x10 & 0x80000`, the capture in `field-menu/pause-and-status.md`'s *party
     /// readout under the pause wipe*), and the balloon handler's handshake
     /// fast-forwards a balloon with no parent link to its end on that bit
     /// (`FUN_801DA7F0`, `0x801DA838..0x801DA88C`): the place-name banner is

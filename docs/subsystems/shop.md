@@ -106,7 +106,7 @@ whole buy flow, not only beside the recipient picker; an accessory the member
 already wears prints the "Equipped" note in the green pen (ink 4).
 
 Both lists are pages of the kind-4 kernel's geometry
-([field-menu.md](field-menu.md#the-kind-4-list-kernel-scus-fun_80032a44)):
+([field-menu.md](field-menu/submenus.md#the-kind-4-list-kernel-scus-fun_80032a44)):
 window 40 pages 7 rows (name `WX + 0x18`, a 5-digit price at `WX + 0x80`),
 window 38 pages 11 (name `WX + 0xC`, a 3-cell count at `WX + 0x6C`), each
 under a PAGE header, with the hand at `WX - 6`; Up / Down wrap inside the
@@ -433,7 +433,7 @@ kernel from row words the builder emits. Its geometry is therefore the
 kernel's, not the prize list's - the strides below do not carry over. See
 [the buy-list builder](#the-buy-list-builder-fun_80030628-case-0x0b) for the
 row words themselves and
-[field-menu.md](field-menu.md#the-kind-4-list-kernel-scus-fun_80032a44) for
+[field-menu.md](field-menu/submenus.md#the-kind-4-list-kernel-scus-fun_80032a44) for
 the pens the kernel draws them at.
 
 The prize list iterates up to 8 visible rows (scroll managed by
@@ -480,7 +480,7 @@ program `0x801E4F18` slides the exchange set in, an affordable row's confirm
 slides window 46 in (`0x801DC41C`), and No, a cancel or the commit slides it
 back out (`0x801DC4B0`, `0x801DC674`). The port's counter waits the same way,
 through `MenuRuntime::step_field_session`
-([field-menu.md](field-menu.md#the-window-slide-input-lock)).
+([field-menu.md](field-menu/submenus.md#the-window-slide-input-lock)).
 
 ### The buy-list builder (`FUN_80030628` case `0x0B`)
 
@@ -693,7 +693,7 @@ stepper first (`0x801E4ED4` is `04 23`), so the toast rides over windows 33,
 press (capture-confirmed; `shop_screen_windows(BuyQuantity, true)`). Window 31's renderer
 `FUN_801DCE20` prints the counter as an 8-digit field between a heading and
 a "point(s)" unit label; see
-[field-menu.md](field-menu.md#ported-painters).
+[field-menu.md](field-menu/windows.md#ported-painters).
 
 The counter has a second, non-shop reader: the shared item-info panel
 `FUN_801D0F1C` branches on the staged item id being `0xFE` and prints the

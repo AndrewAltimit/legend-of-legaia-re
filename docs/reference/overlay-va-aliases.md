@@ -231,7 +231,7 @@ none: `0x801E5AE8` is this routine's own inline placer at `+0xE0`. The only
 dump answering for that VA is a four-instruction stub in the mis-based
 `overlay_0896_bat_back_dat` image, which is why the classifier flags it
 PHANTOM - a second mis-based image answering for a VA neither owns.
-Decoded in [`field-menu.md`](../subsystems/field-menu.md#manual-equip-applier-fun_801e5a08).
+Decoded in [`field-menu/equip.md`](../subsystems/field-menu/equip.md#manual-equip-applier-fun_801e5a08).
 
 ### `0x8020D05C`
 

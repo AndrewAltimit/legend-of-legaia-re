@@ -78,7 +78,7 @@ A character record holds three accessories ("Goods"), equipment bytes 5 to 7 at 
 
 **In a save, the extra accessories are in the bag.** A save has no byte for them either, so the writer puts each one in the save's own bag and notes who wore it in the run block (`RunSave::worn_extra`); the load takes it out again and puts it on before any stat is read. A card with such a save opened in the original game, or in the save editor, therefore shows every accessory: three worn, the rest in the bag. One sold there stays sold. An extra accessory whose stack was full at the save is the one case the block alone holds, and the original game would not show that hundredth copy. A run at three slots writes none of this.
 
-The [Equip screen](field-menu.md#the-equip-screen-at-other-accessory-counts) and the Status page lay themselves out for the count.
+The [Equip screen](field-menu/equip.md#the-equip-screen-at-other-accessory-counts) and the Status page lay themselves out for the count.
 
 ## The start of the run
 

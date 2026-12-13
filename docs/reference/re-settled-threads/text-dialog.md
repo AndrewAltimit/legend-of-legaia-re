@@ -78,7 +78,7 @@ The `0x800` dim bit is set at **build time**, never on focus:
   capture shows the row words bit-identical across focus states.
 
 Owning page: [field-menu.md](../../subsystems/field-menu.md#items-screen); the row build is at
-[field-menu.md](../../subsystems/field-menu.md#use-list-row-build-content-id-3-fun_80030628).
+[field-menu.md](../../subsystems/field-menu/submenus.md#use-list-row-build-content-id-3-fun_80030628).
 
 ### Inline dialog-box format (`0x1F`-lead segments)
 

@@ -672,7 +672,7 @@ The actor draw passes the whole `+0x74` word to the prim dispatcher
 `FUN_80043390` (`lw a1,0x74(s0)` at `0x8001B46C`). Its low 24 bits are the
 depth cue's far colour; its top byte is ORed into every packet the dispatcher
 builds - bit 31 into the command's semi-transparency bit, bits 24..=25 into
-each textured packet's texpage ABR ([`renderer-port.md`](renderer-port/psx-rendering.md#semi-transparency)).
+each textured packet's texpage ABR ([`renderer-port/psx-rendering.md`](renderer-port/psx-rendering.md#semi-transparency)).
 A non-zero top byte also engages the cue with `IR0 = +0x78 | 1`
 (`0x800433C0..0x800433CC`), which at a zero `+0x78` is the identity.
 

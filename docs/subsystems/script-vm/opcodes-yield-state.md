@@ -187,7 +187,7 @@ placement 28) at the top of the shrine stairs and `B7 3F 00 84` walks her
 
 `[39, item_id]` - adds one of inline item `item_id` to the inventory: `func_0x8004313C()` (select the active inventory window/page bounds) then `func_0x800421D4(item_id, 1)` (the capacity-checked add-item-by-id primitive). PC advances by 2 (`addiu s8,s8,0x2` at `0x801E044C`; `lbu a0,0(s6)` reads the inline id at `0x801E0450`). This is the **treasure-chest item-give** path: the granted item is this single inline operand byte, not a per-scene table, and the op is not a sound op.
 
-`FUN_801D71F0` is not a second add-item site: that VA is a mis-based print of the equip applier [`FUN_801E5A08`](../field-menu.md#manual-equip-applier-fun_801e5a08), whose `FUN_800421D4` call is a refund.
+`FUN_801D71F0` is not a second add-item site: that VA is a mis-based print of the equip applier [`FUN_801E5A08`](../field-menu/equip.md#manual-equip-applier-fun_801e5a08), whose `FUN_800421D4` call is a refund.
 
 Two record shapes carry it. A **chest** grants after its "now has" box (`48`, `39 <item>`, `50 <flag>`, `21`) and a **pickup spot** grants before it (`51 <flag>`, `39 <item>`, `36 00 80 2C 00`, box); both sound the item-get SFX cue `0x2C` through op `0x36`, and both rely on the talk resuming the record's cursor so a second touch reaches the "empty" / silent tail ([the interaction cursor](dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts)).
 

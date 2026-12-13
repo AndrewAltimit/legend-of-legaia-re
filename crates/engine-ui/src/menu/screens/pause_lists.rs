@@ -28,7 +28,7 @@
 //! page triangles (ICO `0x27`/`0x28`). This module keeps the
 //! capture-pinned pen positions; the kernel's navigation half is ported at
 //! `engine-menus::pause_screens::list_kernel_navigate`. See
-//! `docs/subsystems/field-menu.md` for the traced kernel.
+//! `docs/subsystems/field-menu/submenus.md` for the traced kernel.
 
 use super::{MENU_TEXT_GOLD, MENU_TEXT_WHITE, menu_ink_color, menu_mp_ink, num_field_draws};
 use crate::*;

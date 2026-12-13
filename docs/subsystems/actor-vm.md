@@ -95,7 +95,7 @@ interpreter and the seven helpers against it. The per-frame motion pass that
 animates the slides, `FUN_80031AE4`, is `MenuWidgetState::step_motion`, and
 the count of windows it moved is the latch `_DAT_8007BB80` every menu
 sub-screen waits on before it reads the pad
-([field-menu.md](field-menu.md#the-window-slide-input-lock)). The world-map panel interpreter `FUN_801E9B3C` calls the same helpers
+([field-menu.md](field-menu/submenus.md#the-window-slide-input-lock)). The world-map panel interpreter `FUN_801E9B3C` calls the same helpers
 from the same arm layout (ops `1` / `2` slide, `9` / `10` snap;
 [`world-map.md`](world-map.md)).
 

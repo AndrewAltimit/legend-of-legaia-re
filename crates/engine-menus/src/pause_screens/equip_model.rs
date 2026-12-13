@@ -79,7 +79,7 @@ pub struct EquipScreenModel {
     /// `0x12` picks the character and `0x13` browses the slot rows over the
     /// capture-pinned set `2 / 21 / 22 / 23`, and `0x14` - the candidate
     /// list - adds windows `24` and `25` on top through open script
-    /// `0x801E4DC8` (`docs/subsystems/field-menu.md`). Window 24's renderer
+    /// `0x801E4DC8` (`docs/subsystems/field-menu/equip.md`). Window 24's renderer
     /// `FUN_801DCC20` calls the **shared item-info panel** `FUN_801D0F1C`,
     /// the same one window 17 draws on the Items screen - which is why the
     /// two descriptors carry byte-identical rects `(14, 108, 144, 40)`.

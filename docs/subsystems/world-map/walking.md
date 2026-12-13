@@ -28,7 +28,7 @@ notice handler are byte-identical to the PROT 0897 image in the
 same fill (`walk_regen_steps`, bumped on a committed step),
 `World::tick_field_walk_regen`, `World::tick_incense_notice` and the Incense
 gate in `World::live_world_map_tick`
-([field-menu.md](../field-menu.md#command-sub-flows-use--throw-out--arrange)).
+([field-menu.md](../field-menu/items.md#command-sub-flows-use--throw-out--arrange)).
 
 **Diagonals.** The field controller's diagonal cut (`speed -= speed >> 2`)
 is gated on the camera block's mode nibble (`0x8007B607 >> 4 == 4`,

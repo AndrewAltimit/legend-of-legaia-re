@@ -17,7 +17,7 @@
 //! Without the chrome atlas the frames and sprites are absent and the hand /
 //! pictograms fall back to ASCII glyphs, so a disc-less run keeps the layout.
 //!
-//! The list geometry is the kernel's (`docs/subsystems/field-menu.md`, "The
+//! The list geometry is the kernel's (`docs/subsystems/field-menu/submenus.md`, "The
 //! kind-4 list kernel"): `visible = (content_h - 4) / 0xE` rows, the block
 //! vertically centred at `row0 = WY + (content_h - visible * 0xE) / 2 + 5`;
 //! the hand at `WX - 6`; the page triangles at `WX + w + 4` / `WX - 0xC`,
@@ -730,7 +730,7 @@ pub fn prize_screen_draws(
 /// Where two windows cross, the lower id is on top: the window list is
 /// sorted by id (`FUN_80032434`) and every window's primitives are linked
 /// into one ordering-table slot, which draws the last linked first
-/// (`docs/subsystems/field-menu.md`, "Overlap order").
+/// (`docs/subsystems/field-menu/windows.md`, "Overlap order").
 /// The hosts draw every text after every sprite, so each draw keeps only
 /// what no lower window's frame, where it stands this frame, covers: the
 /// party column (41) sliding in covers the picker (42) sliding out.

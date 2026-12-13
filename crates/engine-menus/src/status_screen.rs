@@ -122,7 +122,7 @@ pub struct StatusMoveRow {
 
 /// The retail derived-stat grid labels, in the panel's draw order (left
 /// column top-to-bottom, then right column): the same six stats the
-/// `FUN_801D33D8` status page prints (docs/subsystems/field-menu.md).
+/// `FUN_801D33D8` status page prints (docs/subsystems/field-menu/pause-and-status.md).
 pub const RETAIL_STAT_LABELS: [&str; 6] = ["ATK", "UDF", "LDF", "SPD", "INT", "AGL"];
 
 impl StatusSnapshot {

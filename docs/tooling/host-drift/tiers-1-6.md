@@ -217,7 +217,7 @@ into an open menu must ask `World::field_menu_open_allowed` rather than spell
 the test out locally. That predicate carries both halves - the scene mode, and
 the locomotion controller's engaged bit, which is why Start is inert while the
 player is talking (see
-[`field-menu.md`](../../subsystems/field-menu.md#the-menu-does-not-open-at-all-while-a-dialogue-is-up)).
+[`field-menu/pause-and-status.md`](../../subsystems/field-menu/pause-and-status.md#the-menu-does-not-open-at-all-while-a-dialogue-is-up)).
 Three hosts each wrote their own copy and all three said `mode == Field`, which
 is how the overworld lost the pause menu: retail runs one locomotion controller
 across the field and the kingdom overworlds, and the port splits that one retail
