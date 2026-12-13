@@ -1182,8 +1182,23 @@ impl World {
             _ => cost,
         };
         self.field_cost_work = cost;
-        self.field_cost_xa_loaded = self.field_xa_reading();
-        Some(self.field_xa_polled_cost(cost).clamp(0, 0x7FFF))
+        // A read that ends inside the frame ends where it stood as the frame
+        // opened. The re-price runs a vsync on, with the drive's count a
+        // vsync lower: read there, `retock`'s inn stay priced the frame its
+        // rest clip's `Pause` falls in `621` where the opening price read
+        // `804` and retail's frame costs `734` (`--cd-trace`, the `Pause`
+        // `2.5` vsyncs in), so the frame behind it ran three vsyncs to
+        // retail's four and the stay's replay keyed a vsync early.
+        if !reprice {
+            self.field_cost_open_xa_left = self.audio.field_xa_busy_frames;
+        }
+        self.field_cost_xa_left_open =
+            (reprice && self.field_cost_open_xa_left > 0).then_some(self.field_cost_open_xa_left);
+        self.field_cost_xa_loaded =
+            self.field_cost_xa_left_open.is_some() || self.field_xa_reading();
+        let priced = self.field_xa_polled_cost(cost).clamp(0, 0x7FFF);
+        self.field_cost_xa_left_open = None;
+        Some(priced)
     }
 
     /// Re-price the game frame in flight off its own draw, on the vsync after
@@ -1494,7 +1509,9 @@ impl World {
     ///
     /// REF: FUN_8003D53C, FUN_8003D764
     pub(in crate::world) fn field_xa_polled_cost(&self, cost: i32) -> i32 {
-        if !self.toggles.field_frame_span_law || !self.field_xa_reading() {
+        if !self.toggles.field_frame_span_law
+            || !(self.field_xa_reading() || self.field_cost_xa_left_open.is_some())
+        {
             return cost;
         }
         // The one-shot's own seek runs first, and its polls start once it
@@ -1527,7 +1544,10 @@ impl World {
         // line (Zeto's defeat) clears the drive word `3.4` vsyncs into the
         // frame that opens `378` vsyncs after its one-shot, and that frame
         // runs `5` vsyncs where a frame loaded throughout runs `6`.
-        let left = u32::from(self.audio.field_xa_busy_frames);
+        let left = u32::from(
+            self.field_cost_xa_left_open
+                .unwrap_or(self.audio.field_xa_busy_frames),
+        );
         i32::from(legaia_engine_battle_loop::frame_clock::xa_poll_tail_cost(
             left, work, loaded,
         ))

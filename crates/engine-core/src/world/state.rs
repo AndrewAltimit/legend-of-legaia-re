@@ -130,6 +130,14 @@ pub struct World {
     /// it opened (calls, texels, zero texels): a count of what the frame's
     /// own tick uploads, which the re-price keeps.
     pub field_cost_open_cyclers: (u32, u32, u32),
+    /// The CD-XA read's vsyncs left as the field frame in flight opened
+    /// (`AudioState::field_xa_busy_frames` at its opening price), and that
+    /// count while the frame is re-priced a vsync on
+    /// (`World::reprice_field_frame_in_flight`): the stop watch's `Pause`
+    /// falls that far into the frame, whichever vsync prices it.
+    pub field_cost_open_xa_left: u16,
+    /// See [`Self::field_cost_open_xa_left`]; `Some` only inside a re-price.
+    pub field_cost_xa_left_open: Option<u16>,
     /// The cycles of the one-off tick work owed to the frame in flight's
     /// price (`FieldFrameFeatures::event_cycles`): the mid-scene camera
     /// re-centres its scripts ran (`World::note_field_recentre`) and the BGM
@@ -601,6 +609,8 @@ impl World {
             field_cost_xa_loaded: false,
             field_cost_reprice_due: false,
             field_cost_open_cyclers: (0, 0, 0),
+            field_cost_open_xa_left: 0,
+            field_cost_xa_left_open: None,
             field_cost_event_cycles: 0,
             field_cost_vsync_wait: false,
             field_cost_hud_drawn: false,
