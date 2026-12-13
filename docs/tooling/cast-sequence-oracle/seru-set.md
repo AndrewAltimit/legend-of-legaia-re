@@ -78,7 +78,7 @@ another place; a `--watch 0x80009010` recording names each draw's caller (`ra`).
   seek seat one (`retail_live_wait` `6`). The seek is the recording drive's, so the film set
   carries `LEGAIA_SEAT_DRIVE_SEEK=5` for this cast. A harness seat.
 - **Horn's arm `0xB`** shows the roster panel its heal raises
-  ([battle HUD](../../subsystems/battle-hud.md#the-party-status-readout---and-it-has-no-gauge)),
+  ([battle HUD](../../subsystems/battle-hud/chrome.md#the-party-status-readout---and-it-has-no-gauge)),
   and Horn re-seats the party for its cast.
 - **Viguro's arms 10..14** keep the target plaque when the module writes the every-enemy code
   back: retail's record keeps the lone survivor's name. Its arm 12 parts by two words a pass
@@ -184,7 +184,7 @@ row reads.
 
 The Done band of every Seru film whose cast levels its spell carries the magic-level banner.
 Its record glides down from above the top edge over sixteen frames as every spawner element
-does ([battle HUD](../../subsystems/battle-hud.md#the-full-width-message-banner)).
+does ([battle HUD](../../subsystems/battle-hud/banners.md#the-full-width-message-banner)).
 
 The full-party Gimard film's numeral reads `170` where retail's reads `181`; on `--rand-track`
 it reads `181`. The roll draws retail's words once each pass is seated on them, so the
@@ -224,7 +224,7 @@ module's disassembly ([cast module](../../subsystems/cast-module/notes-seru.md#p
 director fades that take a step on their spawn pass (Vera's rise and cut flashes, Gizam's and
 Juggernaut's stager flashes), a director's camera nudge in the rest of a handing-over pass,
 Vera's arm-10 rise, Swordie's and Theeder's readout flag kept down past the fold
-([battle HUD](../../subsystems/battle-hud.md#action-phase-records)), and Zenoir's caption
+([battle HUD](../../subsystems/battle-hud/action-phase.md#action-phase-records)), and Zenoir's caption
 cleared on the slam. The row readouts open two passes after the flag: the readout pass answers
 the flag at the next pass's head and its records glide from the pass after. Two camera arms
 frame a point that is easy to misread: Juggernaut's exit band leaves the body's yaw ladder,

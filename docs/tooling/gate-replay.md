@@ -160,7 +160,7 @@ own `gap`).
   is why a widened press keeps its released tick.
 
 With every surface gated the fight replays to its end. Every surface holds the pad for its
-glide on both sides ([the stepper's return](../subsystems/battle-hud.md#the-steppers-return-holds-the-pad)):
+glide on both sides ([the stepper's return](../subsystems/battle-hud/round-glides.md#the-steppers-return-holds-the-pad)):
 the engine dispatches on the eighteenth tick after the flow byte moves and retail about two
 vsyncs later, on its two-vsync pass.
 

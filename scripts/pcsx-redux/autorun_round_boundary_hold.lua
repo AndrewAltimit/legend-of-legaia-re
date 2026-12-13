@@ -1,7 +1,7 @@
 -- autorun_round_boundary_hold.lua
 --
 -- How long the Done band's closing glides hold the next round prompt
--- (docs/subsystems/battle-hud.md, "The stepper's return holds the pad").
+-- (docs/subsystems/battle-hud/round-glides.md, "The stepper's return holds the pad").
 --
 -- From a battle state inside a round's action phase, log one row per battle
 -- pass for each of the two state machines the frame driver FUN_80046A20 runs

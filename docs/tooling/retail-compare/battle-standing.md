@@ -244,7 +244,7 @@ engine's plates still mid-rise while retail's had long since landed
 - **Closing.** The Done band's closing glides land off screen: `(16, -26)` the
   actor plaque, `(16, 234)` the bar (or the AP bar beside an AP plate on
   `(328, 172)`), another `x` on row `234` the roster panels
-  ([battle-hud](../../subsystems/battle-hud.md#action-phase-records)). They
+  ([battle-hud](../../subsystems/battle-hud/action-phase.md#action-phase-records)). They
   belong to the action before the capture's, which the replay reached on its
   own history, so the child also names what they carry
   (`LEGAIA_SEAT_HUD_CLOSE`, `World::seat_battle_hud_close`): the finished actor
@@ -267,7 +267,7 @@ engine's plates still mid-rise while retail's had long since landed
 proof the frame on screen shows them landed: the displayed frame is two frame
 steps older than the RAM. The stepper retires a record by clearing `total`
 alone and never writes the snap's `elapsed`
-([battle-hud](../../subsystems/battle-hud.md#a-retired-record-keeps-its-last-elapsed)),
+([battle-hud](../../subsystems/battle-hud/round-glides.md#a-retired-record-keeps-its-last-elapsed)),
 so a retired record still names its target, its start and the `elapsed` of
 its last in-flight pass. The two ordering tables decide whether that pass is
 the older table's: the table being built draws the widget at rest, the older

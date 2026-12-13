@@ -67,7 +67,7 @@ drive holds until then.
 prompt's first frames walk the case-9 table the round's opening armed, from
 the close-up the entry sweep (or the arrival module) left: the menu SM leaves
 before its state arm, which is what re-arms case 9, while the chips unfold
-([battle-hud](../../subsystems/battle-hud.md#the-round-prompt-opens-on-a-glide)).
+([battle-hud](../../subsystems/battle-hud/round-glides.md#the-round-prompt-opens-on-a-glide)).
 That table is linear - `FUN_801D829C` gives each component `ceil(|gap| /
 0xE)` a frame, once - so `gap / inc` on any component still short of its
 endpoint is the frames it had left. `gaza2_card_first_menu` reads TR z `6750`

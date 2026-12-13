@@ -76,7 +76,7 @@ of the Magic band's debit at `0x28`, and that debit is a halfword `subu` with no
 (`0x801E4584..0x801E4594`): Vahn's `27` MP in `party_basic_attack_vs_gobu_gobu` pays a
 `45`-MP Seru as `65518`, and a film whose readout box opens on the caster (Spoon,
 Horn and the other ally-target casts) shows `65518` over the MP field's `/`
-([battle HUD](../../subsystems/battle-hud.md#a-figure-field)). A still's replay of
+([battle HUD](../../subsystems/battle-hud/chrome.md#a-figure-field)). A still's replay of
 a mid-cast state credits the price back, because its capture has paid; a film's
 must not, so the driver sets `LEGAIA_SEAT_SEED_MP_UNPAID` and the engine's own debit,
 which wraps as retail's does, lands on the state's figure. A harness seat for the

@@ -294,7 +294,7 @@ The battle command UI is **not one menu**. `FUN_801D0748` walks the flow byte
 plate chips around a D-pad glyph, and none of them is a scrolling list.
 The whole sequence is readable off the disc: the dispatcher's state chain is a
 binary-search `beq` ladder at `0x801D0C84`, and every chip's seat and label
-comes from the [screen-element placement table](battle-hud.md#the-widget-class-table---where-every-chrome-sprite-comes-from)
+comes from the [screen-element placement table](battle-hud/chrome.md#the-widget-class-table---where-every-chrome-sprite-comes-from)
 plus the two string pools below.
 
 ### Each surface is a D-pad map
@@ -695,7 +695,7 @@ no launch clones; step `0x24`'s own pairs (`2B/1 2C/1 2D/1`) and its tail
 (records `0x2E + k` for `k < 3 * ctx[+0x1F]` in mode `1`,
 `0x801D56A0..0x801D56E4`) slide every row one display width left beside the
 confirm's chips
-([the confirm's exit](battle-hud.md#the-rounds-confirm-leaves-on-a-glide)).
+([the confirm's exit](battle-hud/round-glides.md#the-rounds-confirm-leaves-on-a-glide)).
 The step moves only seat A's `x` for every row (`0x801D4AE0..0x801D4B08`) and
 rewrites the latest row's `y` onto its rest row (the block `ctx[+0x1F]`
 names, `0x801D4B34..0x801D4B98`); the older rows keep the seat A their
@@ -790,7 +790,7 @@ passes the line to `FUN_8003541C` with immediates, never through the record, and
 the same string is re-raised from record 67 proper once the intro is over. The
 whole intro surface - the enemy-name labels this line sits above, their seats
 and their lifetime - is
-[the battle-intro enemy-name banner](battle-hud.md#the-battle-intro-enemy-name-banner).
+[the battle-intro enemy-name banner](battle-hud/banners.md#the-battle-intro-enemy-name-banner).
 The line has no timer of its own: `0x0B`'s expiry pass sweeps it with the names
 (`jal 0x800355F0` at `0x801D0E7C` / `0x801D0EB4`), so it leaves on the pass the
 intro timer reaches zero, a frame step at a time. The port's box rides that
@@ -926,7 +926,7 @@ No overlay-967 prompt parks the battle; see
 [what a prompt holds](#what-a-prompt-holds). The menu SM's stepper-return
 exit holds the pad while a tracked widget glide is in flight - the round
 prompt unfolding, the ring's arms sliding in - and parks one late press for
-the first dispatched pass; see [the stepper's return](battle-hud.md#the-steppers-return-holds-the-pad).
+the first dispatched pass; see [the stepper's return](battle-hud/round-glides.md#the-steppers-return-holds-the-pad).
 The glide stepper itself is never parked: `FUN_801D0748` calls
 `FUN_801D9BBC` at `0x801D0B2C`, ahead of the stepper-return exit and the
 hook's `ctx[+0x6B0]` exit at `0x801D0BDC`, so the arts entry's chips,

@@ -163,7 +163,7 @@ The `actor[+0x1F9]` Spirit-shield branch of state `0x47` is set by the applier `
 
 These sections live on sibling pages; the anchors remain so existing links resolve.
 
-- <a id="0x0e0x0f-is-the-frame-style-and-0x10-is-the-kind"></a>[`+0x0E`/`+0x0F` is the frame style, and `+0x10` is the kind](battle-hud.md#0x0e0x0f-is-the-frame-style-and-0x10-is-the-kind)
+- <a id="0x0e0x0f-is-the-frame-style-and-0x10-is-the-kind"></a>[`+0x0E`/`+0x0F` is the frame style, and `+0x10` is the kind](battle-hud/placement-arts-banner.md#0x0e0x0f-is-the-frame-style-and-0x10-is-the-kind)
 - <a id="3-damage-is-one-power-byte-per-animation-hit-event"></a>[3. Damage is one power byte per animation hit event](battle-action-queue.md#3-damage-is-one-power-byte-per-animation-hit-event)
 - <a id="a-tactical-art-is-an-ordinary-attack-band-action"></a>[A Tactical Art is an ordinary attack-band action](battle-action-queue.md#a-tactical-art-is-an-ordinary-attack-band-action)
 - <a id="action-validator-fun_8003fb10"></a>[Action validator (`FUN_8003FB10`)](battle-action-queue.md#action-validator-fun_8003fb10)
@@ -190,10 +190,10 @@ These sections live on sibling pages; the anchors remain so existing links resol
 - <a id="the-battle-message-banner-elements-0x59-and-0x65"></a>[The battle message banner (elements `0x59` and `0x65`)](battle-action-helpers.md#the-battle-message-banner-elements-0x59-and-0x65)
 - <a id="the-escape-roll-fun_801e791c"></a>[The escape roll (`FUN_801E791C`)](battle-action-helpers.md#the-escape-roll-fun_801e791c)
 - <a id="the-one-caller-is-state-0x3d-and-it-is-an-item--spirit-state"></a>[The one caller is state `0x3D`, and it is an **Item / Spirit** state](battle-action-helpers.md#the-one-caller-is-state-0x3d-and-it-is-an-item--spirit-state)
-- <a id="the-raiser-and-why-its-three-writes-are-not-alternatives"></a>[The raiser, and why its three writes are not alternatives](battle-hud.md#the-raiser-and-why-its-three-writes-are-not-alternatives)
+- <a id="the-raiser-and-why-its-three-writes-are-not-alternatives"></a>[The raiser, and why its three writes are not alternatives](battle-hud/placement-arts-banner.md#the-raiser-and-why-its-three-writes-are-not-alternatives)
 - <a id="the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4"></a>[The retail queue-builder (`FUN_801EED1C`) and Super applier (`FUN_801EF9E4`)](battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4)
 - <a id="the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag"></a>[The stale field: `+0x1DC` bit 2, the exit-to-idle anim event flag](battle-action-exit-gates.md#the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag)
-- <a id="the-target-select-plaque-record-0x29"></a>[The target-select plaque (record `0x29`)](battle-hud.md#the-target-select-plaque-record-0x29)
-- <a id="the-three-movers"></a>[The three movers](battle-hud.md#the-three-movers)
+- <a id="the-target-select-plaque-record-0x29"></a>[The target-select plaque (record `0x29`)](battle-hud/chrome.md#the-target-select-plaque-record-0x29)
+- <a id="the-three-movers"></a>[The three movers](battle-hud/placement-arts-banner.md#the-three-movers)
 - <a id="the-war-god-icons-per-stage-bump"></a>[The War God Icon's per-stage bump](battle-action-queue.md#the-war-god-icons-per-stage-bump)
-- <a id="what-each-halfword-is-read-off-the-draw-site"></a>[What each halfword is, read off the draw site](battle-hud.md#what-each-halfword-is-read-off-the-draw-site)
+- <a id="what-each-halfword-is-read-off-the-draw-site"></a>[What each halfword is, read off the draw site](battle-hud/placement-arts-banner.md#what-each-halfword-is-read-off-the-draw-site)

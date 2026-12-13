@@ -41,7 +41,7 @@ out only: Call Wave's arm 0 raises the message bar and bumps the phase to `1`,
 Big Wave leaves the same arm for `4` without it. The engine raises the bar
 (`World::raise_module_message_bar`) on the pass whose phase change matches,
 for a line the image holds, and leaves PROT 0940, 0941 and 0954 to their hand
-ports ([battle-hud.md](../battle-hud.md#the-bottom-message-bar-record-0x5b)).
+ports ([battle-hud.md](../battle-hud/banners.md#the-bottom-message-bar-record-0x5b)).
 
 `World::fire_cast_presentation` fires them after `World::run_cast_module_code`
 has run the tick, keyed by `(module, tick body, phase)`. A call that leaves

@@ -273,7 +273,7 @@ zero HP, so its kill also reaches the death arm and counts twice (`inference`
 from the disassembly; no capture of the one-in-128 kill).
 
 Two of them compose a result line at run time and raise it on the message
-bar (element `0x5B`, [battle-hud.md](../battle-hud.md#the-bottom-message-bar-record-0x5b)):
+bar (element `0x5B`, [battle-hud.md](../battle-hud/banners.md#the-bottom-message-bar-record-0x5b)):
 the victim's name copied into a module buffer (`FUN_8003CA78`) with the
 module's tail appended (`FUN_8003CAC4`). The same sweep for `FUN_8003CAC4`
 calls finds these two besides PROT 0941's and 0954's.
