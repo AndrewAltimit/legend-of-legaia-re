@@ -138,7 +138,7 @@ stays short: an older correction leaves it and keeps its row in the
 | `noaru` `P2[31]` | `+11` | `+2` at most text boxes from `+0xC1F` on |
 | `uru` `P2[32]`, `[30]`, `[34]` | `-16`, `-9`, `-7` | `[32]`: `+0xE9` (`-8`), `+0x2E0` (`-8`) |
 
-`nilboa` `P2[11]` and `bylon` `P2[17]` paged their boxes a frame late while the model counted a frame's vblanks from the vblank rather than from the `VSync` return a handler after it: their box frames priced `253..259` against retail's `269..286`, under the rung the pad sample needs. Counted from the return both land every op ([a frame's interrupts](../subsystems/engine.md#a-frames-interrupts)). Grade `capture`.
+`nilboa` `P2[11]` and `bylon` `P2[17]` paged their boxes a frame late while the model counted a frame's vblanks from the vblank rather than from the `VSync` return a handler after it: their box frames priced `253..259` against retail's `269..286`, under the rung the pad sample needs. Counted from the return both land every op ([a frame's interrupts](../subsystems/engine/frame-cost-terms.md#a-frames-interrupts)). Grade `capture`.
 
 Three of the old jumps were not ops. `noaru` `P2[31]`'s `95` vsyncs at `+0xC00` are the `WaitFrames 380` at `+0xB5D`: `94` frames on both sides, of `6` vsyncs on retail and `5` in the port. The frame draws Songi's tree through the shatter renderer and runs under a voiced line's CD polls; the model priced the shatter as a plain draw ([a shattering model](../subsystems/engine/derived-frame-cost.md)).
 
