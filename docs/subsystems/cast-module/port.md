@@ -149,12 +149,12 @@ negated camera focus (PROT 0920) and the creature (PROT 0928, and PROT 0908's
 splash but not its victim). Aluru's damage path turns its victim onto the creature with no half
 turn, and only out of Stone (`0x801F8644..0x801F867C`). The fold-hit shadow
 checks every one ([retail-kernel
-differential](../../tooling/retail-kernel-differential.md#the-fold-on-the-hit-arm)).
+differential](../../tooling/retail-kernel-differential/cast-walks.md#the-fold-on-the-hit-arm)).
 
 The capture-camera differential checks all of it: each cast runs on an engine
 `World` beside the module image, and every seat's word and flag must agree on
 every pass while the two walk one phase
-([retail-kernel differential](../../tooling/retail-kernel-differential.md#the-band-shadow)).
+([retail-kernel differential](../../tooling/retail-kernel-differential/cast-walks.md#the-band-shadow)).
 
 ## A fade takes its spawning frame's step
 

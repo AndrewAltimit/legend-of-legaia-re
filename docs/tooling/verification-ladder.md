@@ -85,8 +85,8 @@ reason. Whether a test then compares what a taken arm did is
 [checked arms](retail-kernel-differential.md#checked-arms), a mutation
 measurement that flips one branch on retail's side and asks whether a test
 fails; it is a measurement, not a gate. One form of the rung reaches further up: the shadow walks
-([the summon band shadow](retail-kernel-differential.md#the-summon-band-shadow),
-[the tick-body walk](retail-kernel-differential.md#the-tick-body-walk)) run a
+([the summon band shadow](retail-kernel-differential/cast-walks.md#the-summon-band-shadow),
+[the tick-body walk](retail-kernel-differential/frame-steps.md#the-tick-body-walk)) run a
 whole cast module beside the engine's own `World` and compare every pass, which
 sees the engine's call order inside that module.
 

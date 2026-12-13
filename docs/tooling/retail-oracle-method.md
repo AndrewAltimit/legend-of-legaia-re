@@ -362,8 +362,8 @@ state, seated off the same records, runs the engine's code for it on the
 original's phase. After every pass, compare what both sides wrote: each seat's
 colour, status and health, animation rates, the row it hid or showed, what a
 poll answered
-([the summon band shadow](retail-kernel-differential.md#the-summon-band-shadow),
-[the tick-body walk](retail-kernel-differential.md#the-tick-body-walk)).
+([the summon band shadow](retail-kernel-differential/cast-walks.md#the-summon-band-shadow),
+[the tick-body walk](retail-kernel-differential/frame-steps.md#the-tick-body-walk)).
 
 A shadow finds what per-routine coverage cannot, because its defects are in
 composition: the order in which the engine calls its kernels, and the state it

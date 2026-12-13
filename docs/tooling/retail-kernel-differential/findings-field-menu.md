@@ -1,0 +1,226 @@
+# Kernel differential findings: field, menu and motion kernels
+
+Part of [the retail kernel differential](../retail-kernel-differential.md): the bearing, the Use list, the floor sampler, the turn picker, the motion VMs, the walk-on dispatcher and the object sweep.
+
+The bearing `FUN_80019B28`, run over the `i16` plane against `bearing_12bit_approx`, disagreed on
+about half of all inputs by one unit: the port computed the arctan table at `0x8006F4C8` by rounding
+where the retail table truncates, so 1037 of its 2049 entries stood one high. Every battle facing,
+approach and separation nudge read through it, and the motion VM's face-target ramp and the field
+NPC facings used a rounded `f32` `atan2` with the same error. The one table and the one integer
+bearing now sit in `legaia_engine_system::trig`, and the separation pair `FUN_80050BB8` matches
+`push_apart` over it. Reading the bearing's callers found the move VM's sub-op `0x3A` measuring from
+`+X` (`atan2(dz, dx)`), which mirrored every angle it wrote.
+
+The take-item fallback `FUN_800430AC` walks the present-party list at `0x80084598`; the port walked
+the whole roster, so a script could take an accessory off a member who was not in the party. The
+shout selector `FUN_8004C140` matches over every roster id and action constant.
+
+The Use list's applicability probe `FUN_8003043C`, run with the validator live beneath it over every
+field-usable item, found the port answering it from the catalog's effect where retail asks the validator.
+An MP restore lit for a fallen member, a stat seed for a member already at the stat's cap, and an arts
+book for a party without its reader (classes `0x0B..0x0D` match one roster id); the Doors never read
+system flags `5` / `6`. The Items screen's confirm used the same stand-in, so it could use a row the list
+had greyed. The probe runs the ported validator over the roster records, and the party heal's walk
+reads a present id of `3` as the dead quad: out of battle the validator's pointer arrays stop at three,
+so that read is stale stack in retail. The spell twin `FUN_8003053C`, which greys a Magic row and refuses
+its cast, matches over the same seeding.
+
+The floor sampler `FUN_80019278`, with the kind-2 lookup `FUN_801D5630` live beneath it, matches on every
+tile of the grid, ramps and stairs included. Off it the port called the floor `0`, where retail halves the
+sub-cell toward zero (a position in `-64..0` stands on tile `0`), wraps the object cell through its masks
+and reads the corner block on into the descriptor table or the object map.
+
+The Arrange kernel `FUN_801D64A8` matches the port's sort over every window. Reading its caller for the
+differential found the port sorting only the screen's rows: the bag never moved, so the next Items screen,
+the battle window and the save all kept the old order.
+
+The menu's stat block, the seeder `FUN_801CF5D0` and the summer `FUN_801CF650` the Status page, the Equip
+compare columns and the shop preview draw, matches `menu_stat_block` over the disc's equipment table.
+
+The whole turn picker `FUN_801DABA4`, with the monster picker, the redirect and the Counterattack roll live
+beneath it, found four defects. The picker's Numb tail had no port: a Numbed monster cast or struck where
+retail's turn arms nothing. A walk that matched nothing stored category `3` in the port, so the redirect
+re-rolled and the Counterattack coin was flipped where retail's stale `0` does neither, and the roll never
+read the stored category at all. The side scans counted a seat down only on a Stone the status tracker held,
+so a cast-written Stone left a petrified side's monster deciding a turn. The sweep, the tie pick and the
+item refund match. The Confirm-path sale `ShopSession::try_sell` priced per unit off the shop's stock; it
+now pays the stepper's `(item-table price * qty) >> 1`.
+
+The round end's waker `FUN_801F45A4` read only the raw half of the port's status word, so a Numb the
+status tracker held drew no `rand()` and never woke; it also wore off on a three-round count retail does
+not have. The waker reads and clears both halves, and Numb lasts until it or a hit's strip clears it.
+
+The partition-2 record dispatcher `FUN_8003BDE0` matches over every such record of every scene MAN on the
+disc: the record it locates, its C1-any and C2-all story-flag gates, and the script entry it installs.
+
+Comparing the monster picker's stored category itself, rather than reading a stored `0` as a strike, found two
+more. A pass whose later cast entry fails its MP test keeps what an earlier entry of the same walk stored
+(`0x801EA51C` sits ahead of the `+0x1DE` store at `0x801EA528`); the port dropped it, so the retry's empty walk
+left the seat without the cast retail plays. And monsters `0x97` / `0x98` under a `0x380` status clear a stored
+cast to `0` and keep the ring, or keep any other category and skip the ring (`0x801EAD58..0x801EAD80`); the
+port ran neither.
+
+The round tick run over six rounds with an ailment the port's status tracker holds, beside the same bits in
+retail's word, found Sleep (`0x800`) and the `0x380` group wearing off after three rounds in the port, where
+retail's tick never clears them: like Numb they last until a hit's `0x0F80` strip, a cure or the battle's end.
+The port's hit strip also left a tracked Confuse standing; it now clears the whole family.
+
+The camera-register zone ramp's handler `FUN_80037018`, read from its disassembly, matches
+`zone_ramp_tick` over every gate, store width, the retire arm and the zero-span trap.
+
+The party walk of the per-frame actor pass `FUN_8004CE2C` (`0x8004CE6C..0x8004D018`), which the battle
+template's tick `FUN_8004DA00` tail-calls on every battle frame, had no port. Retail's melee status arms,
+an enemy special's Venom and Toxic and a cast's raw bits are written whatever the target wears, and this
+walk takes off each bit the wearer's guards cover, fallen or not; so in the port a Poison, Curse or Numb
+Guard stopped nothing that reached the word that way, and Master Guard only stopped Rot. Maximum AP, which
+the same walk uses to hold a living wearer's gauge at 100, did nothing. `World::tick_battle_passive_sweep`
+runs the walk at the head of each battle frame and matches it over every guard combination, with the
+word split between the port's raw half and its tracker. The infliction-time guard tests the port keeps
+(Glare, the Rot arms) are retail's own: PROT 0940 tests Stone and Master Guard before it writes the bit
+(`0x801F7054..0x801F7070`), and the Rot arms read both guards ahead of their draw.
+
+The motion VM `FUN_8003774C`, run leg by leg frame by frame over all six ops, found the tile walk `0x47`
+taking one step of the whole frame's distance where the arm takes the frame step's count of steps, each
+re-reading the deltas: a frame that closed the dominant axis stopped there instead of starting the
+diagonal, and an approach mode's second axis waited a frame. It also ended a leg on the frame that landed
+on the target, where retail ends it on the next frame's first iteration, so every scripted walk and the
+script parked on it resumed a frame early. The compass walks, the compass ramp, the hold and the
+face-target ramp match.
+
+The tile board's walk machine `FUN_801EF2B0` reads the cell under the player flat, `row * width + col`
+with no column bound, in its arrival, its pad-octant read and its exit fade's event-tile test. A board
+under five columns seats the player off its east edge, where the port's bounded lookup found nothing:
+it skipped the arrival and faded the event tile retail keeps. Water Hazard's arm 3
+(`FUN_801F7298` in PROT 0956) holds after its countdown until every seat its target code names has
+settled, a live seat idle and a dead one on its down clip or faded out; the port's director passed
+on the countdown alone, so the band could end while a hit seat still played its reaction.
+
+Holding the Stone and Curse arms to the module images found that no cast module calls the applier
+`FUN_800402F4`. Stone Circle (PROT 0941) writes no status at all and is a damage cast, where the port
+rolled Stone on every party seat and drew a `rand()` for each; Curse and Curse All write `ori 0x1000`
+with no roll and no guard test, where the port rolled for them. Glare repeats the class-9 roll inline,
+guard test first, as the port had it.
+
+The ambient motion VM `FUN_80038158`, run tick by tick over generated streams of every op that stays
+off the GPU, the model loader, the floor sampler and the ramp pool, with the two overlay probes and
+`rand()` answered alike on both sides, found two defects. A restamp of the requested move from the
+default-move record left the pair `+0x88` / `+0x5C` an earlier `0x02` had written, where retail stores
+the record's byte to both, so the height pass and the ambient lifetime read a stale word. And the
+directional steps probed the player even with the VM's own flag bit `0` set, where the arm skips the
+call (`0x80038484..0x80038490`). The wander, the home step, the facing ramp, the touch-woken wait and
+the flag, cue and bit ops match.
+
+The battle frame's gauge loop `FUN_80046A20` (`0x80046A80..0x80046D28`), against the rows both hosts sync
+each battle frame, found the HUD reading the tracker's statuses where the loop and the status element
+`FUN_8002C2E4` read the whole `+0x16E` word: a Curse a cast wrote, an enemy special's Venom or a rotted limb
+greyed no gauge and drew no element. The rows now carry `World::raw_status_word`. The range metric
+`FUN_8004E2F0` matches `range_metric` over every seat pairing, reach and size class.
+
+Seating the port's half of each `+0x16E` word the way a game reaches it, the tracked kinds in the tracker
+and the rest in the raw half (`common::seat_status`), turned the monster picker, the turn picker and the Auto
+delegation differentials red: a Confuse the tracker held was invisible to the picker's own `0x380` arms and to
+the Counterattack roll, and a Stone or Numb it held did not veto the Auto fill (`0x801F04FC`). The same split
+reader sat in the seed's retarget gate (`0x801E2C8C`), the victory re-pick's `0x404` test and the win pose's
+status tier (`0x8004E828`). All of them now read `World::raw_status_word` or the host's `status_word`. Reading
+the seed's gate whole showed the engine running the retarget `FUN_801E7320` twice for a raw Confuse, once where
+it arms the monster's turn and again at the seed; retail calls it once (`0x801E2CA0`), so the seed hook no
+longer repeats it. The cast modules' seat view had the same split: a module's Stone test and its cure masks
+(Vera's `+0x16E` mask) saw the raw half alone, so a cure left a Venom a hit had dealt. The view now carries
+the whole word, and a tracked ailment whose bits a module clears leaves the tracker.
+
+The shop's quantity steppers, buy `FUN_801DB7F4` and sell `FUN_801DBD94`, match the port's sessions and the
+runtime's purse and bag writes over generated pad scripts, bounds and stacks. One arm differs by choice: at 99
+held retail opens the buy stepper with a bound of `0`, buys the one copy it starts on and takes the gold for a
+copy the add then trims, where the port's runtime refuses the buy. In play the list refuses a row built at 99 before
+the stepper opens ([shop.md](../../subsystems/shop.md#screen-composition)), so the arm is latent.
+
+The field interact probe `FUN_801CF9F4`, run over crowds of actors around the probe point, confirms the port's
+box and finds the pick differ: every hit overwrites the caller's `+0x98` link, so the last actor in list order
+is talked to, where the port takes the nearest. Switching to slot order changed the casino's `koin1` door
+`P1[56]` into a talk with `P1[63]`, so the port keeps the nearest until a capture reads that scene's spawn
+order.
+
+The text-width measurer `FUN_80035F04`, with its expander, matches `Font::measure` over strings with author
+escapes, colour codes, accent cells and newlines at both glyph pads, and disagrees with `Font::layout` on most of
+them: the layout draws `0x5E X` and `0xFF X` as glyphs and gives `0xCE` its sprite's advance or none. The balloon
+spawner's and the world-map labels' widths read the layout and now read the measure. The battle-intro name
+banner `FUN_801D9D3C` matches `enemy_menu_rows` and `layout_enemy_menu_rows` over the measure. On four labels that
+cannot sit side by side inside `6..0x13A`, retail's relax-and-clamp loop never settles and spins for ever, where the
+port stops at its bound.
+
+The SFX cue ring, run frame by frame - the enqueue trio `FUN_80035B50` / `FUN_80035BAC` /
+`FUN_80035BD0`, the aging loop of `FUN_8001698C` (`0x80016AF4..0x80016B58`) and the drainer
+`FUN_80016B6C` up to its loop's exit, with the libsnd key calls logged - against `SfxScheduler`
+and the `SfxBank` voice choice, found one defect: a sustained runtime row with no voices keyed
+nothing in the port, where the drainer releases the held run before it tests the count
+(`0x80016DC4..0x80016E00`). The ring, the one-shot cursor, the sustained run and its latch match.
+The drainer goes on past the ring into the frame's vsync pacing, which rewrites the frame step,
+so the test stops it at `0x80016EA4`.
+
+A spell cast from the pause Magic screen, the single-target and group commits of `FUN_801D9594` /
+`FUN_801D9280` against the Magic sub-session and `apply_spell_outcome`, found the port healing a
+catalog placeholder (`MP * 8`, `MP * 6`) where the applier `FUN_800402F4` caps the heal at its
+level-scaled amount, so 122 of 125 casts wrote different records. The port also charged MP for a
+cast on a member already at full HP, which retail's confirm refuses through the validator.
+
+The field walk-regen tick `FUN_801D0B90` (PROT 0897) matches `tick_walk_regen` over the present party's
+records: the step counter, the HP / MP / AP Walk bumps with their clamps (a current above its cap snaps
+down), a fallen member's bump, and the Incense window's wear-off edge with its event pointer and flag.
+
+The cast arms whose host draws `rand()` for them, each run through its arm off the module image, found four
+draw-order defects. PROT 0941's Steal (`FUN_801F730C`) opens a party victim's draw with a `rand()` gate
+(`0x801F779C`) the port skipped, and a monster robbing a monster raises a line (`"`" + name + the module's
+`0x801F83E0` text) the port left blank. PROT 0940's split (`FUN_801F78B8`) throws its coin only for `0xAE`,
+where the host drew for `0x50` too; it copies the clone's HP off the caster before the coin (`0x801F8090`), so
+a weakened caster left both halves on 1 HP in the port, and it zeroes the weakened caster's MP. PROT 0964's
+Element Change (`FUN_801F88EC`) re-draws only while the draw repeats the last, where the host pre-drew 33. PROT
+0956's Water Hazard (`FUN_801F7298`) draws each seat's damage and then its Venom before the next seat, where the
+host rolled the whole row's damage first. The attack ring's builder `FUN_801D8A88` and step `FUN_801D8D00`
+match.
+
+A second pass over the same hosts found three more. Water Hazard's monster leg sweeps the whole monster row
+whatever single seat the code names, where the port struck the one seat and rolled neither damage nor Venom on
+that leg. PROT 0915's Mushura chase trades its target with `rand() % 4 + 3` redrawn on a repeat, over all four
+monster seats, where the port drew once from the other living seats. PROT 0907's Nighto skips the resist throw
+for an immune target (`0x801F6C20`), where the host drew it anyway. PROT 0922's crystal deal and PROT 0955's
+Void Accessories and PROT 0957's Death Game deals match (the first by test, the other two by their disassembly).
+
+PROT 0934's Ozma, arm `0x18` run pass by pass against `World::summon_stager_tick` with `FUN_801DD0AC`
+live beneath both sides (`ozma_ladder`), found the arm drawing its spray's six `rand()`s at its head
+where the port seated the spray after the module's tick, so every ladder hit rolled off different draws;
+and each ladder roll going without the finisher's spell XP and spirit, where every `FUN_801DD0AC` call
+runs `FUN_801DDB30`. The same bare roll sat in Mule's wave, and the fold threw away what the pre-hits had
+banked: it took `module_hit_xp` and then overwrote it with the inline grant. Kiss of Death's arm 4
+(`kiss_of_death`) matches `kiss_of_death_tick` on both legs, the refund and a Stoned victim's skip.
+
+Mule's arm 16 against the same seat (`mule_wave`) found the wave walking every monster seat to `ctx[+1]` and
+testing HP inside the loop (`0x801F7DEC`), so a fallen seat takes the skip path, losing its staged clip
+(`0x801F80A0`) and riding the lift; the port walked the living row only. Its draws and rolls match. A sweep of
+the slot-B images (`summon_roll_sites`) finds every `jal FUN_801DD0AC` in `0903..0966`, thirty-two in the
+images' own code and two in inherited tails, and holds each to the port routine that rolls it through the
+finisher. The encounter counter's scene-entry top-up (`0x8003AC78..0x8003ACB4`, `encounter_top_up`) matches.
+
+The walk-on dispatcher `FUN_801D1EC4`, idle half, over every field scene's real `.MAP` and fallback window
+with the grid-mark refresh `FUN_80017BEC` run first (`walk_on`), found the map init's fallback stamp
+(`FUN_8003AEB0`, `0x8003AFA8..0x8003B018`) with no port: it ORs `0x400` into every `.PCH` kind-1 tile, 2317
+cells over the disc that the `.MAP` and the refresh leave clear. The sub-area window sweep reads that bit as
+"owned by the init sweep", though no spawnable object's anchor is among those cells. The port's dispatch had
+skipped the `cell & 0x600` filter in its place, which only held while those cells went unstamped; with both
+stamps in, the filter stops no table tile on the disc. The kind-1 arm spawns on any non-zero gate (`0x8003BDF0`), where the port
+spawned on gate `1` only, and resets the clip base on every hit, gate `0` included. The crossing and re-poll
+arms now run as `walk_on_crossing` / `walk_on_repoll` and match over every trigger tile in both lock states.
+The timer half (`0x801D1EEC..0x801D2064`), from a running warp to its landing, matches `tick_warp_timer` and
+the landing the World applies: the balloon tag every frame, the post-warp hold, the lock drop, the step counter
+re-rolled only when spent, the seat, the crossing tile and the landing tile's record.
+
+The scene-init object sweep `FUN_8003A55C` (`object_spawn`), over the same scenes with the kind-1 lookup live
+beneath it, matches `parse_map_objects` joined with the lookup on all 2291 binds: which objects spawn, the seat,
+the floor rung, the angles and the record. It also holds the port's own bind list
+(`object_script_bind_objects`: seat, height, angles, record) and the object contexts `World::seed_object_channels`
+spawns from it over the scene's real MAN against the sweep, in order: one context per bound object, script id
+`+0x50`, 855 of them on a record an earlier object binds, and the five `edbalden` objects whose record lies past
+the MAN's count on the default record (see [one context per object](../../subsystems/field-locomotion/trigger-block.md#one-context-per-object)).
+The region scan `FUN_80017FBC` under the attribute refresh `FUN_800180EC`, and the camera zone query
+`FUN_801DBA20` over the box the refresh latched (`region_scan`), match `refresh_region_attributes` and
+`zone_query` on every field scene's region table, at tiles on and around every record edge, off the grid and in
+world-map mode.

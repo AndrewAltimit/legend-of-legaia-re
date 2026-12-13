@@ -32,8 +32,8 @@ prologue's zeros (`0x801F6A58..0x801F6A60`): the arm that stores the negated
 camera focus there (`0x801F8548..0x801F856C`) leaves through the epilogue
 (`j 0x801F8B0C` at `0x801F85D8`), so the hit arm, entered at `0x801F85E0`,
 never sees it. The point form is `seru_magic_ticks::struck_seat_facing`. Grade
-`disassembly`; [the summon shadow's fold](../../tooling/retail-kernel-differential.md#the-fold-on-the-hit-arm)
-and [the tick-body walk](../../tooling/retail-kernel-differential.md#the-tick-body-walk)
+`disassembly`; [the summon shadow's fold](../../tooling/retail-kernel-differential/cast-walks.md#the-fold-on-the-hit-arm)
+and [the tick-body walk](../../tooling/retail-kernel-differential/frame-steps.md#the-tick-body-walk)
 compare them.
 
 ## PROT 0904 (Theeder)

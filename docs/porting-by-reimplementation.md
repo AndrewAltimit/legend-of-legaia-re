@@ -171,7 +171,7 @@ Branch coverage is a measurement, not a ratchet, and it has blind spots of its o
 takes it, whether or not the test compares that arm's output with its port. The walk does not follow calls, so a
 routine's figure says nothing about its callees, and a routine no differential enters has no branches to count.
 An arm whose effect the engine's host code carries, rather than the ported kernel, shows as covered on retail's
-side whatever the host does with it ([host-owned arms](tooling/retail-kernel-differential.md#host-owned-summon-arms));
+side whatever the host does with it ([host-owned arms](tooling/retail-kernel-differential/cast-walks-host.md#host-owned-summon-arms));
 the shadow walks in step 6 are where that half is checked.
 
 **An example.** A sweep for writers of `_DAT_8007B8C2` searched the absolute `lui` + offset form and found none, which was read as "BSS zero-init sets the value", then as "retail runs with the flag at 0", inverting the flag's documented polarity. Its writer is `0x80015F08 sh v0,0x5aa(gp)`, a gp-relative store that scan could not see, and the executable's header clears no BSS at all. The chain is in [`ghidra.md`](tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims), and it is why a negative result is held to the same evidence bar as a positive one.
@@ -249,8 +249,8 @@ the engine around the kernel; a save state sees the whole engine, at the one ins
 sits between the two. A whole retail module runs in the interpreter across a walk, a cast from its first pass to
 its end, while an engine `World` seated off the same records runs the engine's own code for it on retail's phase.
 After every pass, the seats, rates, rows and polls each side wrote are compared
-([the summon band shadow](tooling/retail-kernel-differential.md#the-summon-band-shadow),
-[the tick-body walk](tooling/retail-kernel-differential.md#the-tick-body-walk)).
+([the summon band shadow](tooling/retail-kernel-differential/cast-walks.md#the-summon-band-shadow),
+[the tick-body walk](tooling/retail-kernel-differential/frame-steps.md#the-tick-body-walk)).
 
 It finds defects that per-routine coverage misses, because those defects live in the order the engine calls
 things and in what it carries from one pass to the next, not inside any one routine. An arm that misses its step
@@ -365,7 +365,7 @@ Each step's gate closes one kind of gap and is blind to another. The tables belo
 | A tag naming the wrong routine | [Port provenance](tooling/port-provenance.md) | The bytes at the tagged address | The arithmetic under a correct tag | Ratchet |
 | A routine that computes something else | [Retail kernel differential](tooling/retail-kernel-differential.md) | The routine itself, run off the disc in an R3000 interpreter | When, and with what, the engine calls it | Test, coverage ratchet |
 | An arm of a routine that no test drives | [Branch coverage](tooling/retail-kernel-differential.md#branch-coverage) and its scope rows | The directions retail's branches take as the suite runs | Whether the test compares the arm; whether a scope row's reason is true | Report |
-| A defect in the engine's call order, or in state carried between passes | [Shadow walks](tooling/retail-kernel-differential.md#the-summon-band-shadow): the band shadow, the summon walk, the tick-body walk | A whole retail module run beside the engine's `World`, pass by pass | What the walk stubs or does not stage | Test |
+| A defect in the engine's call order, or in state carried between passes | [Shadow walks](tooling/retail-kernel-differential/cast-walks.md#the-summon-band-shadow): the band shadow, the summon walk, the tick-body walk | A whole retail module run beside the engine's `World`, pass by pass | What the walk stubs or does not stage | Test |
 | A reference GTE that shares the port's defect | The interpreter's [own GTE](tooling/retail-kernel-differential.md#the-gte) | The hardware documentation, not the port | Hardware the documentation gets wrong | Test |
 
 ### Does it look, move and sound like retail?
