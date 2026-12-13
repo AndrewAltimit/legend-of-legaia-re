@@ -24,7 +24,7 @@ frustum. Under the play-window's default `CameraDistance::Far` (a preset
 alone) the crop and the actor cull walk the window widened to the preset's
 scale; under the drag / tilt / zoom knobs or `F3` the map is drawn whole and
 the actor cull goes off with the crop
-([engine.md](../engine.md#the-visible-tile-crop-follows-the-framing)).
+([engine.md](../engine/fidelity.md#the-visible-tile-crop-follows-the-framing)).
 
 ## The clip volume holds the whole scene
 
@@ -81,7 +81,7 @@ A scene that only ever plays a cutscene can ship a map whose rooms have nothing 
 `taiku2` reuses `taiku`'s whole `.MAP` (the same object grid, terrain cells and teleports, the save statue at tile `(76, 12)` included), but its own pack (PROT 426) replaces 78 of the 123 room meshes `taiku`'s pack carries with a three-vertex, `32`-unit stub - the rooms its arrival beat never frames. The tower round the save room is pack slots `48..=51` in `taiku` and stubs in `taiku2`; the throne room the beat plays in keeps its meshes.
 
 The port draws what the disc holds, so a free roam in `taiku2` shows the rooms' floors (the ground layer, which comes from the walk grid) with no walls, and `taiku` draws the same room whole.
-Retail never shows those rooms in `taiku2`: the scene is a [pass-through](../engine.md#pass-through-scenes), and the scene picker plays it as one. A retail capture of the save room (`taiku_field_card_walk`, the player poked onto the `(71, 34)` teleport into it) matches the port's `taiku` frame.
+Retail never shows those rooms in `taiku2`: the scene is a [pass-through](../engine/picker-arrivals.md#pass-through-scenes), and the scene picker plays it as one. A retail capture of the save room (`taiku_field_card_walk`, the player poked onto the `(71, 34)` teleport into it) matches the port's `taiku` frame.
 
 The arrival beat's first dialogue line pans the camera low past the throne-room stair block at tile `(48, 20)`, and black slabs cover up to 85% of the lower three quarters of the frame for about a thousand frames. Retail draws the same slabs.
 The block is pack slot 63 (PROT 426 `+0xC0B0`), one object of two groups: four textured treads (mode `0x3D`) and six untextured flat quads (group mode `0x29`, every colour word `0x28000000`, flat black) for the block's inner risers and walls. They face the eye on that pan, sit well clear of the near cut, and are not stubs, so nothing rejects them.

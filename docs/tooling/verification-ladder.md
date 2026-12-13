@@ -191,7 +191,7 @@ Two report-only tables read a film's pace rather than its picture.
 `film-step-agreement.py` says, band by band, on how many frames the engine ran
 retail's frame step ([the step agreement table](cast-sequence-oracle.md#the-step-agreement-table)),
 and a walk film records retail's frame time beside the engine's
-[field frame-cost model](../subsystems/engine.md#the-field-frame-cost-model)
+[field frame-cost model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model)
 counts and price (`LEGAIA_RC_WALK_COST=1`), which is what that model is fitted
 and held out on. The [minigame film](minigame-film.md) does for a minigame what
 the walk film does for a field: the dance, the Muscle Dome hub, the fishing pond

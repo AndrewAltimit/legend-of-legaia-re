@@ -186,7 +186,7 @@ is that much short of retail's, which the law's old `+ 263` covered. On a retail
 of the line (`captures/film-retail/_w80-s3/garmel_zeto_states`) the actor render pass runs `267.7`
 hblanks against the engine's `233`: its eight one-packet arcs cost their rings' columns, which the
 packet price left out, and the field cost terms price the frame's models and placed meshes by their
-outcomes ([the terms together](../engine.md#the-field-cost-terms-together)). With both, the line's cue
+outcomes ([the terms together](../engine/frame-cost-terms.md#the-field-cost-terms-together)). With both, the line's cue
 and music land on retail's vsyncs (`garmel_zeto`'s heard offset `2`, its cue `0`).
 
 The rest of those rows were two defects in the record's timing and the frame's price. The
@@ -198,7 +198,7 @@ prologue until the first has run its frames. Retail's record parks there three f
 (`+0x9E` reads `0x2FD` from vsync `167` to `182`); the port ran through it and every later op ran
 two frames early, the swap of flats `29` and `30` and the morph arm with them (`World::spawn_held_clut_cell_fx`,
 `ClutFadeHolder`). And the frame that arms flat `30`'s morph pays for it on its own draw
-([engine](../engine.md#the-field-frame-cost-model)). With both, the record's ops land on
+([engine](../engine/field-frame-cost.md#the-field-frame-cost-model)). With both, the record's ops land on
 retail's vsyncs and the line's `545` vsyncs run on retail's frame grid; camera rows off fall
 from `193` to `122` and placements off from `20` to `0`, the other `garmel` defeat film from
 `38` to `0`. The line's end is the read's. The stop watch polls until the head passes the
@@ -238,7 +238,7 @@ What the work model missed is Zeto's clip arm. His actor's `+0x42` is up while h
 of the teleport pad, so each of his six objects goes through `FUN_8001C204` and the TMD
 renderer `FUN_8002735C` (`0x8001BC34..0x8001BD88`), `90356..121407` cycles a frame, where the
 model had priced him through the dispatcher at about a third of that. Priced by its own units
-([engine](../engine.md#the-derived-field-frame-cost-model)), the engine's step-`4` frames over the
+([engine](../engine/derived-frame-cost.md)), the engine's step-`4` frames over the
 line cost a median `435` (retail `444`) and run `91` frames at `6.09` vsyncs (retail `90`,
 `6.12`). Grade `capture` for the depths and the frames, `disassembly` for the arm.
 

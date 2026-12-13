@@ -14,7 +14,7 @@ runtime ([`engine-menu-runtime`](../engine-menu-runtime/README.md)).
 - **`World` and its state.** The VM contexts, the actor table and the
   scene-flow latches are direct fields; everything else is one plain-data
   sub-struct per subsystem, reached as `world.<group>.<field>`
-  ([layout](../../docs/subsystems/engine.md#how-world-is-laid-out)).
+  ([layout](../../docs/subsystems/engine/runtime.md#how-world-is-laid-out)).
 - **The tick.** `World::tick` is one retail vsync: the effect pool, the
   per-actor move-VM pass, then the scene mode's own step. The rules that
   turn a host's display frames into ticks are `legaia_engine_field::frame_step`,

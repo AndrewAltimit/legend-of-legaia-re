@@ -1178,7 +1178,7 @@ passage. Zora's Floating Castle's second form (`taiku2`) is one: arriving from
 Sol Tower plays the throne-room scene with Songi and Zora, which ends on the
 overworld. The disc has no walkable version of it - its rooms other than the
 throne room are drawn as bare floors - so the castle to explore is `taiku`
-([why](../subsystems/engine.md#pass-through-scenes)).
+([why](../subsystems/engine/picker-arrivals.md#pass-through-scenes)).
 
 ### Cheats
 

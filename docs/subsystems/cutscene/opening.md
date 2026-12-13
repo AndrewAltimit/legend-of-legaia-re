@@ -108,7 +108,7 @@ The order is visible in `town01`. `P1[0]` sets the walking tile window `46 24 F6
 (`(-10, -6, 8, 14)`), and the opening record `P2[3]` then sets `46 24 EF F3 0A 1F`
 (`(-17, -13, 10, 31)`), the window the `rim_elm_zoom_intro` capture holds through the
 establishing pan. With the record stepped first, the walking window stood for the whole pan,
-and the [crop and the actor cull](../engine.md#the-crop-and-the-cull-hold-under-a-scripted-shot)
+and the [crop and the actor cull](../engine/fidelity.md#the-crop-and-the-cull-hold-under-a-scripted-shot)
 hid most of Rim Elm while the camera closed on Vahn's house. Pinned by
 `crates/engine-session/tests/town01_opening_view_window_disc.rs`.
 

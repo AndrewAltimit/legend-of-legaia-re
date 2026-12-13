@@ -247,7 +247,7 @@ the battle step has. All three are off by default and touch nothing while off.
 ## Where the two CPUs part
 
 The Mednafen / PCSX-Redux ratio on the same frame is content-dependent, `1.0` on light
-field frames and `0.86..0.90` on heavy ones ([the field model](../subsystems/engine.md#the-field-frame-cost-model)),
+field frames and `0.86..0.90` on heavy ones ([the field model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model)),
 because the rules above move it both ways. Against PCSX-Redux's flat `2` an instruction
 and `+1` an access:
 

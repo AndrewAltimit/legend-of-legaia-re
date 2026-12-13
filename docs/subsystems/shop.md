@@ -1141,7 +1141,7 @@ Key methods:
 Gold is stored at `_DAT_8008459C` in retail RAM and in `World::party.money` in the
 engine. Inventory is the `ItemBag` over retail's 256 slots in `World::party.inventory`
 ([inventory.md](inventory.md)). `SaveFile` / `SaveExt` round-trip both through
-LGSF ([engine.md](engine.md#the-lgsf-save-format)).
+LGSF ([engine.md](engine/gameplay-systems.md#the-lgsf-save-format)).
 
 ## See also
 

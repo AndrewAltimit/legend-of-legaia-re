@@ -1,6 +1,6 @@
 # The browser host, module by module
 
-What the site's wasm bundle exports, one section per module family: the play runtime, the minigames page, the viewer pages and the ROM patcher. The architecture the browser host shares with the native window is in [`engine.md`](engine.md#the-browser-host); the gates that keep the two in step are in [`host-drift.md`](../tooling/host-drift.md).
+What the site's wasm bundle exports, one section per module family: the play runtime, the minigames page, the viewer pages and the ROM patcher. The architecture the browser host shares with the native window is in [`engine.md`](engine/hosts.md#the-browser-host); the gates that keep the two in step are in [`host-drift.md`](../tooling/host-drift.md).
 
 ## Five crates, one bundle
 
@@ -389,7 +389,7 @@ Two things the browser host has to do that the native one gets for free:
   no door, so `enter_field` arms the engine's picker seat
   (`SceneHost::arm_picker_entry_seat`, shared with the native `--scene` entry):
   the party lands where another scene's door or the overworld entrance would
-  put it ([picker door arrivals](engine.md#picker-door-arrivals)). Only when no
+  put it ([picker door arrivals](engine/picker-arrivals.md#picker-door-arrivals)). Only when no
   arrival qualifies does `LegaiaRuntime::seat_player` relocate the cold spawn:
   it keeps it when it has floor under it and otherwise seats the player on the
   walk-ground heightfield, never on a walk-on trigger tile (which would fire on

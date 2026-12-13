@@ -234,7 +234,7 @@ not a finding by itself; a placement off retail from the first row is.
 - A door's arrival opens on retail's vsync and pass. In the retail-faithful mode the field init holds the mode-`2` vsyncs it reads ([cutscene](../subsystems/cutscene/credits-hold.md)), the first tick after it opens a game frame, and a walk-on record spawned from that frame takes its first slice in it.
   `juui1_vortex_exit_flash` holds flats `9..=11` on retail's seats under the closing flash: their compass walks run on past the record's `3F`, which the port ends the record on ([script-vm](../subsystems/script-vm/opcodes-yield-state.md#0x37--0x41--0x47-yield-family-motion-ops)).
   `rugi_flyin3` (`juui1_vortex_exit_flash` into `rugi`) resumes at retail's `337` with the turners (flats `40..=43`) on retail's heading to vsync `782`, and the seek-ahead in its arrival record `P2[72]` holds for the drive's seek, so the party is seated at retail's `348`. `son_arrival_from_doman` takes the arrival record's seat on the first mode-`3` vsync, as retail does.
-  Retail's first two frames there run `4` vsyncs, the first past the `0x2D0` rung on the arrival record's camera re-centre, which the model prices ([engine](../subsystems/engine.md#one-off-work-a-frames-tick-runs)); the film's position rows agree from the arrival on.
+  Retail's first two frames there run `4` vsyncs, the first past the `0x2D0` rung on the arrival record's camera re-centre, which the model prices ([engine](../subsystems/engine/field-frame-cost.md#one-off-work-a-frames-tick-runs)); the film's position rows agree from the arrival on.
 
 ## The game frame's phase
 
@@ -251,7 +251,7 @@ An install the seed's replay runs while the model is off arms no price either (`
 
 What the seat cannot know is a cost that changes after the save. `doman_field_card_boot` (`432..449` hblanks at the save) and `korout_field_door_hop` (`471..496`) sit under the `0x1FE` rung and cross it inside their films, retail stepping `3` from there on; `field_walled_collision_pin` (`700..718`) crosses `0x2D0` and steps `4`.
 
-The engine prices a field frame off what it draws ([the field frame-cost model](../subsystems/engine.md#the-field-frame-cost-model)), and a film anchors that price on the state's measured cost (`World::anchor_field_frame_cost`): each frame costs the ring's level plus the change the model prices since the seat, so the model carries the film's changes and the ring its level.
+The engine prices a field frame off what it draws ([the field frame-cost model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model)), and a film anchors that price on the state's measured cost (`World::anchor_field_frame_cost`): each frame costs the ring's level plus the change the model prices since the seat, so the model carries the film's changes and the ring its level.
 The level is the median of the ring's newest eight samples under the clamp, not the newest alone: one frame's time carries its own interrupts (a score's note burst, a CD completion), which the model prices as they come, and `kor4_field_route_walk`'s newest reads `485` where the frames after the save measure `471..480`.
 Anchored on the newest, `doman_field_card_boot`'s `rand()` run read `102` of `139`; on the median `118`. A harness seat; `LEGAIA_RC_ANCHOR_SAMPLES=1` takes the newest sample.
 Under the score's note term (below) the model prices every burst itself, so the anchor is the frame that carried the fewest: the second lowest of the eight. Interrupts only lengthen a frame, and `kor4`'s median `483` stands `11` hblanks over the `472` its frames settle at once the save's CD read ends; on it the six-note vblank at vsync `167` crossed the `0x1FE` rung retail's stays under. `LEGAIA_RC_ANCHOR_RANK=<n>` takes another rank, a probe. No film's step moves under the anchor: the model's change over `doman_field_card_boot` and `korout_field_door_hop` stays under the `0x1FE` rung that retail's crosses.
@@ -345,7 +345,7 @@ film:
 | place, turn, clip | rows of the cast, at the same op, more than `32` units or `64` of `4096` off, or on another clip |
 | cues | the cue ring's pushes: retail's, paired, the engine's own |
 
-A lag that grows through a record is the [frame cost](../subsystems/engine.md#the-derived-field-frame-cost-model):
+A lag that grows through a record is the [frame cost](../subsystems/engine/derived-frame-cost.md):
 retail runs the frame at step `3` where the model prices `2`. A lag that jumps
 on one op is that op.
 
@@ -475,7 +475,7 @@ as a fall on every film that draws through it.
 
 ## The frame-cost gates
 
-The [field frame-cost model](../subsystems/engine.md#the-field-frame-cost-model) is
+The [field frame-cost model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model) is
 scored on the pacer columns of its own idle films, and
 [`field-cost-films.py`](../../scripts/ci/field-cost-films.py) runs every gate:
 

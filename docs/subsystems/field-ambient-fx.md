@@ -382,7 +382,7 @@ buffers grey where the grey parts' read the disc colours (`(13, 10, 9)` became
 
 Each wide upload converts `4066` non-zero texels and costs `1150..1316`
 hblanks, which is what makes those frames run past their step
-([engine](engine.md#the-field-frame-cost-model)).
+([engine](engine/field-frame-cost.md#the-field-frame-cost-model)).
 
 The tint parts' frames also show that the walk reaches a child on the pass
 that spawns it. A grey part halts on frame 1 and spawns its tint part, whose

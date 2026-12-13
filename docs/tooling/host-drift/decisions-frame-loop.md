@@ -15,7 +15,7 @@ frame, the camera's half before the world tick, the world tick, the tick's BGM
 events, the camera's half after it, the SFX queue dropped on a door, the field
 SFX routing, and the mode word adopted. What stays host-side is the display
 loop (winit's redraw, `requestAnimationFrame`) and the steps around the tick.
-The frame model is in [`engine.md`](../../subsystems/engine.md#the-frame-model).
+The frame model is in [`engine.md`](../../subsystems/engine/runtime.md#the-frame-model).
 
 | Decision | Kernel |
 |---|---|

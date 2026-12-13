@@ -177,7 +177,7 @@ The pooled means over ten library field states (`son`, `stone`, `jou`,
 `retona`, `bubu2`, `kor3`, `uru`, `town01`, `doman`, `korb2`) are the table in
 [`field_frame_units.rs`](../../crates/engine-core/src/world/field_frame_units.rs),
 which the derived frame-cost model (the field default) prices with
-([engine](../subsystems/engine.md#the-derived-field-frame-cost-model)). A path that does not depend on the data costs the same
+([engine](../subsystems/engine/derived-frame-cost.md)). A path that does not depend on the data costs the same
 on every state to the cycle; the rest vary by what the path computes:
 
 | Unit | Cycles | hblanks | Engine count it needs |
@@ -198,7 +198,7 @@ on every state to the cycle; the rest vary by what the path computes:
 | ... dropped by the near test | `221` | `0.103` | those whose `(col, row + 1)` corner transforms nearer than `SZ 0x40` (`0x801F6F6C`) |
 | actor list entry | `50..61` | `0.025` | every entry of the five lists |
 | model actor | `148 + 1297` | `0.67` | each NPC / skinned actor drawn |
-| model object | `919` / `1252` on the morph stage | `0.43` / `0.58` | each object of a drawn model; by its path `429`, `+400` blended, `+125..141` a non-zero posed angle ([engine](../subsystems/engine.md#the-derived-field-frame-cost-model)) |
+| model object | `919` / `1252` on the morph stage | `0.43` / `0.58` | each object of a drawn model; by its path `429`, `+400` blended, `+125..141` a non-zero posed angle ([engine](../subsystems/engine/derived-frame-cost.md)) |
 | morph stage | `235..404` + `22` a vertex copied | `0.11..0.19` | each object of an actor whose `+0x10 & 0x1000` is up (`FUN_8001C604`), its vertices |
 | morph vertex | `61` | `0.028` | each vertex of an armed lane's VDF records (`FUN_8005B038`), whatever the lane's weight |
 | placed actor | `1202` | `0.56` | each placed object drawn |
@@ -241,7 +241,7 @@ The derived model takes the decoration share per primitive
 frame's camera, each primitive down its leaf's path, priced at that path's row.
 On `conc3_ceremony_mist_pillar`, which rejects `224` of `240` kind-15 quads, the
 pass prices `187` hblanks against the runner's `190`, where the pooled mix
-priced `205` ([engine](../subsystems/engine.md#the-derived-field-frame-cost-model)).
+priced `205` ([engine](../subsystems/engine/derived-frame-cost.md)).
 
 Priced from the table off each state's own counts, every pass lands within
 `4%` of what it ran (`crates/retail-exec/tests/field_units.rs` holds `5%`, and
