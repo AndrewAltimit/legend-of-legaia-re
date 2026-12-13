@@ -325,6 +325,25 @@ pub(super) fn displayed_raw_pose_on(
             // The oldest pass back with its predecessor gone: its own arcs.
             return (consumed + 1 == steps.len()).then(|| before(&task, &pose, rest));
         };
+        // An older pass's step is a floor: the history entry it read its
+        // step off may be the one the newest pass overwrote
+        // ([`super::frame_step::recent_pass_steps`]). So a walk of the oldest
+        // pass that runs past the lag by less than a pass of that floor is
+        // no pass and a part of another: it is that one pass on a longer
+        // step, and the frame stands where it set out.
+        // `nivora_duel_pre_plasma_strike`: a history of step `2`, the RAM's
+        // task two vsyncs from yaw `2324`, and the task before it three from
+        // `2318`, which is the frame on screen.
+        let rest = if consumed > 0
+            && consumed + 1 == steps.len()
+            && t > rest
+            && t <= 4
+            && t - rest < steps[consumed].min(rest)
+        {
+            t
+        } else {
+            rest
+        };
         if t >= rest {
             // The displayed pass is inside this task's walk: its arm, walked
             // on by what it ran before the lag. Every predecessor left must

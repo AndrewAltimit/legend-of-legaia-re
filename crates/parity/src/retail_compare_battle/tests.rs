@@ -4646,6 +4646,51 @@ fn put_walker_task(
     }
 }
 
+/// `nivora_duel_pre_plasma_strike`: a duration history of step `2`
+/// throughout, yet the task before the live one walked three vsyncs (yaw
+/// `2318` to `2324` by `2`): the entry that pass read its step off is the one
+/// the newest pass overwrote. The frame stands where that task set out, not
+/// a vsync into its walk.
+#[test]
+fn an_older_pass_may_have_run_a_longer_step_than_the_history_keeps() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let table = |yaw: (i16, i16)| {
+        [
+            (0, 0),
+            yaw,
+            (0, 0),
+            (0, 0),
+            (0, 1280),
+            (0, 3276),
+            (0, -169),
+            (0, 0),
+            (0, 1023),
+        ]
+    };
+    let live = table((1, 2333));
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B792, 2326);
+    put32(&mut ram, 0x8008_40BC, 1280);
+    put32(&mut ram, 0x8008_40C0, 3276);
+    put32(&mut ram, 0x8008_9118, (-169i32) as u32);
+    put32(&mut ram, 0x8008_9120, 1023);
+    put_walker_task(&mut ram, ctx, 126, false, live, [0, 7, 0]);
+    put_walker_task(&mut ram, ctx, 123, true, table((2, 2331)), [0, 7, 0]);
+    put_walker_task(&mut ram, ctx, 101, true, table((1, 2327)), [0, 9, 0]);
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[2, 2]).expect("a chain");
+    assert_eq!(pose[1], Some(2318));
+    // The newest pass's step is the history's own: a walk a vsync past it
+    // stays a pose inside the walk.
+    let one = walker_tasks::displayed_raw_pose(&ram, ctx, &[1]).expect("a chain");
+    assert_eq!(one[1], Some(2325));
+}
+
 /// `battle_jou_party_wipe_results_retail`: the wipe's last action pass armed
 /// its case 6 on the drifted counter (yaw to `910` by `2`, arc `13`) and the
 /// results frame behind it armed the results table in the same pass, so that

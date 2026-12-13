@@ -356,6 +356,25 @@ the results table's arc is its whole `369`: the frame stands on yaw `3100` with
 that focus, `image` `.570` to `.883`. Grade `disassembly` for the tasks,
 `capture` for the still.
 
+## An older pass on a longer step than the history keeps
+
+A pass reads its step off the largest of the sixteen durations the history held
+when it ran, and the newest pass has since overwritten one of them. So the
+history names the newest pass's step outright and only bounds the one before it
+from below (`frame_step::recent_pass_steps`). The walker tasks keep the walk
+itself: where the task of the oldest displayed pass walked more vsyncs than the
+history gives that pass, and the excess is less than a pass, the pass ran on the
+longer step and the frame stands where the task set out
+(`walker_tasks::displayed_raw_pose_on`). Read the other way, as a pass and part
+of the one before, the frame lands inside a walk, where no frame is drawn.
+
+`nivora_duel_pre_plasma_strike` holds sixteen durations of step `2`. Its live
+task walked two vsyncs from yaw `2324`, and the task before it three, by `2`
+from `2318`. The frame stands on `2318`: a sweep of the displayed yaw reads
+`.625` / `.9994` / `.860` / `.672` / `.536` at `2316` / `2318` / `2319` /
+`2320` / `2321`. Grade `disassembly` for the tasks and the step's source,
+`capture` for the sweep.
+
 ## An arm halted inside its pass
 
 A wipe's last action pass arms case 6 on the drifted yaw counter as every
@@ -492,7 +511,8 @@ Grade `disassembly` + `capture`. An older table that fits a large
 step is not proof of the step either: `nivora_duel_pre_plasma_strike` and
 `rim_elm_gimard_seru_capture_before` have unclamped histories of step `2`, yet
 their floor fits the one-pass walk-back best at `4`, so the table moved more
-than its increment says on those passes.
+than its increment says on those passes. On the first the walker tasks say why:
+[the pass before the RAM's ran step `3`](#an-older-pass-on-a-longer-step-than-the-history-keeps).
 
 ## Module shots and the endpoint test
 
