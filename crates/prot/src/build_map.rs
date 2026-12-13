@@ -62,6 +62,12 @@ pub struct BlobMap {
     /// Ranges copied over the laid-out view afterwards: a USA table whose
     /// *role* is played by a different table on the other build.
     pub aliases: Vec<Seg>,
+    /// Address the USA image loads at (`0` for the executable's body, whose
+    /// load address is [`EXE_LOAD_VA`] on every build).
+    pub usa_base: u32,
+    /// Address the other build loads its image at, measured from the
+    /// addresses the two images form; `0` when nothing in it names itself.
+    pub other_base: u32,
 }
 
 impl BlobMap {
@@ -80,6 +86,15 @@ impl BlobMap {
             .chain(&self.segs)
             .find(|s| (s.usa..s.usa + s.len).contains(&usa))
             .map(|s| s.other + (usa - s.usa))
+    }
+
+    /// Where the other build's offset `other` sits in the USA image, when a
+    /// run covers it.
+    pub fn to_usa(&self, other: u32) -> Option<u32> {
+        self.segs
+            .iter()
+            .find(|s| (s.other..s.other + s.len).contains(&other))
+            .map(|s| s.usa + (other - s.other))
     }
 
     /// The other build's image laid out at USA offsets. Bytes no run covers
@@ -114,8 +129,9 @@ pub struct BuildMap {
     pub usa_data_start: u32,
     /// The same boundary in the other build.
     pub other_data_start: u32,
-    /// `PROT.DAT` entries whose layout differs, by extraction index. An entry
-    /// that is absent reads the same at USA offsets on both builds.
+    /// The code overlays among the `PROT.DAT` entries that differ, by
+    /// extraction index. An entry that is absent is data the build owns and
+    /// reads as it is.
     pub entries: BTreeMap<u32, BlobMap>,
 }
 
@@ -170,9 +186,27 @@ impl BuildMap {
             entries: BTreeMap::new(),
         };
         for (idx, u, o) in entries {
-            let m = align(u, o);
-            if !m.is_identity() {
-                map.entries.insert(idx, m);
+            let mut m = align(u, o);
+            m.usa_base = usa_overlay_base(idx);
+            m.other_base = measure_other_base(&m, u, o).unwrap_or(0);
+            map.entries.insert(idx, m);
+        }
+        // Overlays of one slot load at one address: an entry that names no
+        // address of its own takes its slot's.
+        let mut slot: HashMap<u32, HashMap<u32, u32>> = HashMap::new();
+        for m in map.entries.values().filter(|m| m.other_base != 0) {
+            *slot
+                .entry(m.usa_base)
+                .or_default()
+                .entry(m.other_base)
+                .or_default() += 1;
+        }
+        for m in map.entries.values_mut().filter(|m| m.other_base == 0) {
+            if let Some(votes) = slot.get(&m.usa_base) {
+                m.other_base = votes
+                    .iter()
+                    .max_by_key(|(base, n)| (**n, **base))
+                    .map_or(0, |(b, _)| *b);
             }
         }
         Ok(map)
@@ -199,7 +233,11 @@ impl BuildMap {
         );
         blob(&mut t, &self.exe);
         for (idx, b) in &self.entries {
-            let _ = writeln!(t, "entry {idx} {:x} {:x}", b.usa_len, b.other_len);
+            let _ = writeln!(
+                t,
+                "entry {idx} {:x} {:x} {:x} {:x}",
+                b.usa_len, b.other_len, b.usa_base, b.other_base
+            );
             blob(&mut t, b);
         }
         t
@@ -229,7 +267,7 @@ impl BuildMap {
                     map.other_data_start = hex(f[4])?;
                     current = Some(None);
                 }
-                ("entry", 4) => {
+                ("entry", 6) => {
                     let idx: u32 = f[1]
                         .parse()
                         .with_context(|| format!("bad index `{}`", f[1]))?;
@@ -238,6 +276,8 @@ impl BuildMap {
                         BlobMap {
                             usa_len: hex(f[2])?,
                             other_len: hex(f[3])?,
+                            usa_base: hex(f[4])?,
+                            other_base: hex(f[5])?,
                             ..Default::default()
                         },
                     );
@@ -321,12 +361,237 @@ impl BuildMap {
         self.exe.usa_len
     }
 
-    /// `PROT.DAT` entry `idx` laid out at USA offsets, when its layout differs
-    /// on this build. `None` for an entry to read as it is.
+    /// `PROT.DAT` entry `idx` in USA coordinates, when it is one of the mapped
+    /// overlays: laid out at the USA offsets, with the addresses its code and
+    /// pointer tables form moved to where the USA build has the same thing
+    /// ([`Self::rebase`]). When some address names bytes only this build has
+    /// (a re-packed string pool), the entry as it is follows the USA-shaped
+    /// half and those addresses point into it.
+    ///
+    /// `None` for an entry to read as it is, or one that is not the image
+    /// the map was measured from (by length).
     pub fn usa_view_of_entry(&self, idx: u32, other: &[u8]) -> Option<Vec<u8>> {
         let m = self.entries.get(&idx)?;
-        (other.len() == m.other_len as usize).then(|| m.lay_out(other))
+        if other.len() != m.other_len as usize {
+            return None;
+        }
+        let mut out = m.lay_out(other);
+        if self.rebase(idx, m, &mut out) {
+            out.extend_from_slice(other);
+        }
+        Some(out)
     }
+
+    /// Where the address `va`, formed on the other build by overlay `idx`,
+    /// points in USA coordinates, and whether that is into the entry's own
+    /// trailing copy. `None` for an address outside every mapped image (a
+    /// RAM cell, another slot's overlay).
+    fn translate(&self, idx: u32, m: &BlobMap, va: u32) -> Option<(u32, bool)> {
+        let within = |b: &BlobMap| {
+            b.other_base != 0 && (b.other_base..b.other_base + b.other_len).contains(&va)
+        };
+        if within(m) {
+            let off = va - m.other_base;
+            return Some(match m.to_usa(off) {
+                Some(u) => (m.usa_base + u, false),
+                None => (m.usa_base + m.usa_len + off, true),
+            });
+        }
+        // A cast module runs beside the battle overlay and calls into it.
+        if let Some(r) = resident_overlay(idx).and_then(|r| self.entries.get(&r))
+            && within(r)
+        {
+            return r.to_usa(va - r.other_base).map(|u| (r.usa_base + u, false));
+        }
+        if (EXE_LOAD_VA..EXE_LOAD_VA + self.exe.other_len).contains(&va) {
+            let off = va - EXE_LOAD_VA;
+            return Some(match self.exe.to_usa(off) {
+                Some(u) => (EXE_LOAD_VA + u, false),
+                None => (va + self.pointer_shift(), false),
+            });
+        }
+        None
+    }
+
+    /// Move every address the laid-out overlay forms into USA coordinates:
+    /// jump targets, pointer words, and `lui` + low-half pairs. A `lui` whose
+    /// users would need different high halves afterwards is left alone, as is
+    /// any address [`Self::translate`] cannot place. Returns whether some
+    /// address now points into the entry's trailing copy.
+    fn rebase(&self, idx: u32, m: &BlobMap, out: &mut [u8]) -> bool {
+        let n = out.len() / 4;
+        let get = |out: &[u8], i: usize| {
+            u32::from_le_bytes([out[i * 4], out[i * 4 + 1], out[i * 4 + 2], out[i * 4 + 3]])
+        };
+        let put = |out: &mut [u8], i: usize, w: u32| {
+            out[i * 4..i * 4 + 4].copy_from_slice(&w.to_le_bytes());
+        };
+        let mut needs_copy = false;
+        // `lui` index -> (register high half, users as (index, is `ori`, address)).
+        let mut groups: BTreeMap<usize, (u32, Vec<LowHalf>)> = BTreeMap::new();
+        let mut last_lui: [Option<(usize, u32)>; 32] = [None; 32];
+        for i in 0..n {
+            let w = get(out, i);
+            let (op, rs, rt) = (
+                w >> 26,
+                ((w >> 21) & 31) as usize,
+                ((w >> 16) & 31) as usize,
+            );
+            let imm = w & 0xFFFF;
+            if is_address_high(w >> 16) {
+                // A pointer word.
+                if let Some((to, copy)) = self.translate(idx, m, w) {
+                    put(out, i, to);
+                    needs_copy |= copy;
+                }
+                continue;
+            }
+            match op {
+                2 | 3 => {
+                    let target = 0x8000_0000 | ((w & 0x03FF_FFFF) << 2);
+                    if let Some((to, _)) = self.translate(idx, m, target) {
+                        put(out, i, (op << 26) | ((to >> 2) & 0x03FF_FFFF));
+                    }
+                }
+                15 => {
+                    last_lui[rt] = is_address_high(imm)
+                        .then_some((i, imm))
+                        .or_else(|| is_address_high(imm.wrapping_sub(1)).then_some((i, imm)));
+                    continue;
+                }
+                9 | 13 | 32..=46 => {
+                    if let Some((li, hi)) = last_lui[rs]
+                        && i - li <= LUI_WINDOW
+                    {
+                        let addr = if op == 13 {
+                            (hi << 16) | imm
+                        } else {
+                            (hi << 16).wrapping_add(imm as i16 as i32 as u32)
+                        };
+                        groups
+                            .entry(li)
+                            .or_insert((hi, Vec::new()))
+                            .1
+                            .push((i, op == 13, addr));
+                    }
+                }
+                _ => {}
+            }
+            // The register an instruction writes no longer holds the `lui`.
+            let dest = match op {
+                0 => ((w >> 11) & 31) as usize,
+                3 => 31,
+                8..=14 | 32..=38 => rt,
+                _ => 0,
+            };
+            if dest != 0 {
+                last_lui[dest] = None;
+            }
+        }
+        for (li, (hi, users)) in groups {
+            let moved: Vec<Option<(u32, bool)>> =
+                users.iter().map(|u| self.translate(idx, m, u.2)).collect();
+            let halves = |to: u32, ori: bool| -> (u32, u32) {
+                if ori {
+                    (to >> 16, to & 0xFFFF)
+                } else {
+                    let lo = to & 0xFFFF;
+                    (to.wrapping_sub(lo as i16 as i32 as u32) >> 16, lo)
+                }
+            };
+            // The high half every user needs after the move; a user that
+            // stays put needs the one it has.
+            let mut need = users.iter().zip(&moved).map(|(u, mv)| match mv {
+                Some((to, _)) => halves(*to, u.1).0,
+                None => hi,
+            });
+            let Some(new_hi) = need.next() else { continue };
+            if need.any(|h| h != new_hi) {
+                continue;
+            }
+            put(out, li, (get(out, li) & 0xFFFF_0000) | new_hi);
+            for (u, mv) in users.iter().zip(&moved) {
+                if let Some((to, copy)) = mv {
+                    put(out, u.0, (get(out, u.0) & 0xFFFF_0000) | halves(*to, u.1).1);
+                    needs_copy |= copy;
+                }
+            }
+        }
+        needs_copy
+    }
+}
+
+/// A user of a `lui`: its word index, whether it is an `ori`, and the address
+/// the pair forms.
+type LowHalf = (usize, bool, u32);
+
+/// How many instructions past its `lui` a low half is still paired with it.
+const LUI_WINDOW: usize = 16;
+
+/// `true` for the high half of an address inside the executable or the
+/// overlay window.
+fn is_address_high(hi: u32) -> bool {
+    (0x8001..=0x8008).contains(&hi) || (0x801C..=0x801F).contains(&hi)
+}
+
+/// Address the USA build loads overlay entry `idx` at
+/// (`crates/asset/data/static-overlays.toml`): the resident slot for the
+/// field, battle, menu and minigame programs, the slot above it for the
+/// summon and cast modules.
+pub fn usa_overlay_base(idx: u32) -> u32 {
+    match idx {
+        896 => 0x801D_4DF0,
+        900 | 901 | 903..=969 | 978 => 0x801F_69D8,
+        _ => 0x801C_E818,
+    }
+}
+
+/// The overlay resident beside entry `idx`, whose routines it calls: the
+/// battle overlay for the summon and cast modules.
+fn resident_overlay(idx: u32) -> Option<u32> {
+    matches!(idx, 903..=969).then_some(898)
+}
+
+/// The other build's load address for an overlay, from the addresses the two
+/// images form at aligned words: a jump or pointer the USA image aims at its
+/// own offset `x` is aimed by the other build at its base plus where `x`
+/// went. The most-voted base wins; `None` when the image names none of its
+/// own addresses.
+fn measure_other_base(m: &BlobMap, usa: &[u8], other: &[u8]) -> Option<u32> {
+    let word = |b: &[u8], off: u32| -> Option<u32> {
+        let o = off as usize;
+        Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?))
+    };
+    let target = |w: u32| -> Option<u32> {
+        match w >> 26 {
+            2 | 3 => Some(0x8000_0000 | ((w & 0x03FF_FFFF) << 2)),
+            _ => ((0x801C..=0x801F).contains(&(w >> 16))).then_some(w),
+        }
+    };
+    let mut votes: HashMap<u32, u32> = HashMap::new();
+    for s in &m.segs {
+        for k in (0..s.len).step_by(4) {
+            let (Some(wu), Some(wo)) = (word(usa, s.usa + k), word(other, s.other + k)) else {
+                continue;
+            };
+            let (Some(tu), Some(to)) = (target(wu), target(wo)) else {
+                continue;
+            };
+            if (wu >> 26) != (wo >> 26) || !(m.usa_base..m.usa_base + m.usa_len).contains(&tu) {
+                continue;
+            }
+            if let Some(there) = m.to_other(tu - m.usa_base)
+                && let Some(base) = to.checked_sub(there)
+            {
+                *votes.entry(base).or_default() += 1;
+            }
+        }
+    }
+    votes
+        .into_iter()
+        .filter(|(_, n)| *n >= 2)
+        .max_by_key(|(base, n)| (*n, *base))
+        .map(|(base, _)| base)
 }
 
 /// The executable a `SCUS_942.54` reader should be handed for the disc whose
@@ -590,10 +855,85 @@ mod tests {
             other: 0,
         });
         assert_eq!(map.entries.len(), 1);
+        assert_eq!(map.entries[&7].usa_base, 0x801C_E818);
         let back = BuildMap::parse(&map.to_text()).unwrap();
         assert_eq!(back, map);
         assert!(BuildMap::parse("nonsense").is_err());
         assert!(BuildMap::parse("legaia-build-map 1\nexe 10 10 0 0\ns 8 10 0\n").is_err());
+    }
+
+    /// An overlay that moved and grew: a call into itself, a pointer word and
+    /// a `lui` pair all come back naming the USA address of the same thing,
+    /// and a pair naming bytes only the other build has points past the
+    /// USA-shaped half.
+    #[test]
+    fn an_overlay_view_names_usa_addresses() {
+        const USA: u32 = 0x801C_E818;
+        const OTHER: u32 = USA + 0x890;
+        let usa = image(1, 400);
+        let mut other = usa[..800].to_vec();
+        other.extend_from_slice(&image(2, 20)); // 80 bytes only the other build has
+        other.extend_from_slice(&usa[800..]);
+        let m = BlobMap {
+            usa_len: usa.len() as u32,
+            other_len: other.len() as u32,
+            segs: vec![
+                Seg {
+                    usa: 0,
+                    len: 800,
+                    other: 0,
+                },
+                Seg {
+                    usa: 800,
+                    len: 800,
+                    other: 880,
+                },
+            ],
+            usa_base: USA,
+            other_base: OTHER,
+            ..Default::default()
+        };
+        let put = |img: &mut [u8], off: usize, w: u32| {
+            img[off..off + 4].copy_from_slice(&w.to_le_bytes())
+        };
+        // In the other build, at offsets inside the first run:
+        //   jal  -> its offset 0x380 (USA offset 0x330)
+        //   word -> its offset 0x10
+        //   lui/addiu -> its offset 0x388 (USA 0x338)
+        //   lui/addiu -> its offset 0x330 (the inserted bytes)
+        put(
+            &mut other,
+            0x40,
+            0x0C00_0000 | (((OTHER + 0x380) >> 2) & 0x03FF_FFFF),
+        );
+        put(&mut other, 0x48, OTHER + 0x10);
+        let pair = |img: &mut [u8], off: usize, to: u32| {
+            let lo = to & 0xFFFF;
+            let hi = to.wrapping_sub(lo as i16 as i32 as u32) >> 16;
+            put(img, off, 0x3C04_0000 | hi);
+            put(img, off + 4, 0x2484_0000 | lo);
+        };
+        pair(&mut other, 0x50, OTHER + 0x388);
+        pair(&mut other, 0x60, OTHER + 0x330);
+        let mut map = BuildMap::default();
+        map.exe.usa_len = 0x1000;
+        map.entries.insert(897, m);
+        let view = map.usa_view_of_entry(897, &other).unwrap();
+        let get = |off: usize| u32::from_le_bytes(view[off..off + 4].try_into().unwrap());
+        let formed = |off: usize| {
+            (get(off) << 16).wrapping_add((get(off + 4) & 0xFFFF) as i16 as i32 as u32)
+        };
+        assert_eq!(0x8000_0000 | ((get(0x40) & 0x03FF_FFFF) << 2), USA + 0x330);
+        assert_eq!(get(0x48), USA + 0x10);
+        assert_eq!(formed(0x50), USA + 0x338);
+        // Into the trailing copy, which is the other build's entry as it is.
+        assert_eq!(view.len(), usa.len() + other.len());
+        assert_eq!(formed(0x60), USA + usa.len() as u32 + 0x330);
+        let at = (formed(0x60) - USA) as usize;
+        assert_eq!(view[at..at + 80], other[0x330..0x330 + 80]);
+        // Another image: not viewed.
+        assert!(map.usa_view_of_entry(897, &usa).is_none());
+        assert!(map.usa_view_of_entry(5, &other).is_none());
     }
 
     /// A data pointer follows the build's own bytes into the trailing copy.

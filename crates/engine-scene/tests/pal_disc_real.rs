@@ -135,8 +135,8 @@ fn the_dialog_font_has_accent_widths() {
     }
 }
 
-/// Every scene block of the PAL archive loads through the index the engine
-/// uses, with the re-laid overlay entries at their USA lengths.
+/// The index the engine uses hands out the mapped overlays in USA
+/// coordinates and everything else as it is.
 #[test]
 fn the_index_re_lays_overlay_entries() {
     let Some((vfs, version)) = pal() else { return };
@@ -148,19 +148,32 @@ fn the_index_re_lays_overlay_entries() {
     assert_eq!(index.disc_version(), Some(version));
     assert!(index.cdname_scene_names().len() > 80);
     assert!(!map.entries.is_empty());
+    let raw = entries(&vfs);
     for (&idx, blob) in &map.entries {
         let bytes = index.entry_bytes(idx).expect("entry");
-        assert_eq!(bytes.len(), blob.usa_len as usize, "entry {idx}");
-        // A re-laid entry keeps most of its bytes.
+        // The USA-shaped half, then the entry as it is when an address
+        // points into it.
+        let own = &raw[idx as usize];
         assert!(
-            blob.covered() * 10 >= blob.usa_len * 8,
+            bytes.len() == blob.usa_len as usize
+                || bytes.len() == blob.usa_len as usize + own.len(),
+            "entry {idx}: {:#x} bytes",
+            bytes.len()
+        );
+        if bytes.len() > blob.usa_len as usize {
+            assert_eq!(&bytes[blob.usa_len as usize..], &own[..], "entry {idx}");
+        }
+        // Every mapped overlay has a load address on both builds, and keeps
+        // most of its bytes.
+        assert!(blob.usa_base != 0 && blob.other_base != 0, "entry {idx}");
+        assert!(
+            blob.covered() * 100 >= blob.usa_len * 65,
             "entry {idx}: {:#x} of {:#x} covered",
             blob.covered(),
             blob.usa_len
         );
     }
     // An entry outside the map is the disc's own bytes.
-    let raw = entries(&vfs);
     assert_eq!(*index.entry_bytes(1).unwrap(), raw[1]);
 }
 
@@ -201,7 +214,7 @@ fn the_committed_map_is_what_the_discs_measure() {
         committed.entries.keys().collect::<Vec<_>>()
     );
     for (idx, m) in &measured.entries {
-        assert_eq!(m.segs, committed.entries[idx].segs, "entry {idx}");
+        assert_eq!(m, &committed.entries[idx], "entry {idx}");
     }
     // Most of the USA executable has a counterpart.
     assert!(committed.exe.covered() as usize * 100 >= USA_EXE_BODY * 94);

@@ -238,12 +238,19 @@ fn build_map(
         EXE_LOAD_VA + map.other_data_start,
         EXE_LOAD_VA + map.usa_data_start,
     );
+    let relaid = map.entries.values().filter(|m| !m.is_identity()).count();
     println!(
-        "  entries re-laid: {} ({} read as they are)",
-        map.entries.len(),
-        pairs.len() - map.entries.len()
+        "  overlays: {} mapped, {relaid} of them re-laid",
+        map.entries.len()
     );
-    for (idx, m) in &map.entries {
+    let mut bases: std::collections::BTreeMap<(u32, u32), u32> = Default::default();
+    for m in map.entries.values() {
+        *bases.entry((m.usa_base, m.other_base)).or_default() += 1;
+    }
+    for ((usa_base, other_base), n) in bases {
+        println!("    load address {usa_base:#x} -> {other_base:#x}: {n} entries");
+    }
+    for (idx, m) in map.entries.iter().filter(|(_, m)| !m.is_identity()) {
         println!(
             "    {idx:04}: {} runs cover {:#x} of {:#x} bytes (length {:+#x})",
             m.segs.len(),
