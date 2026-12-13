@@ -207,6 +207,7 @@ pass had just seated, two ticks after they went in, where retail draws them
 through the arm's `192` vsyncs; Mystic Shield's arm 7 (PROT 0940, flush
 `0x801F7870` past `0x801F7868`) is the same.
 
+<a id="sites-on-an-arms-way-out"></a>
 **Sites on an arm's way out.** The general form of that gate: the decoder
 marks a site `conditional` when its arm can return, or run out of its own code,
 without running it (`PresentationSite::conditional`, a walk of the arm that
