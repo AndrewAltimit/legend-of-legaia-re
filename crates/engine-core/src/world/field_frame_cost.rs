@@ -1114,7 +1114,25 @@ impl World {
         {
             return;
         }
-        let Some(cost) = self.field_frame_price_now(true) else {
+        // The frame draws through the camera its own tick moved, which the
+        // camera published after the world tick it opened on.
+        let routed = match self
+            .npcs
+            .frame_view
+            .filter(|_| self.toggles.field_cost_frame_view)
+        {
+            Some((view, globals)) => Some((
+                std::mem::replace(&mut self.npcs.cull_view, view),
+                std::mem::replace(&mut self.npcs.cull_camera, globals),
+            )),
+            None => None,
+        };
+        let priced = self.field_frame_price_now(true);
+        if let Some((view, globals)) = routed {
+            self.npcs.cull_view = view;
+            self.npcs.cull_camera = globals;
+        }
+        let Some(cost) = priced else {
             return;
         };
         self.field_cost_event_cycles = 0;

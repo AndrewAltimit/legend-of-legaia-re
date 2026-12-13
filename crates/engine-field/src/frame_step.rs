@@ -295,6 +295,7 @@ pub fn camera_after_world_tick<W: FrameStepWorld + ?Sized>(
     }
     camera.route_camera_events(world);
     camera.tick_on_stream(world);
+    camera.publish_frame_view(world);
     if scene_entered {
         camera.reset_globals_for_scene_entry();
     }

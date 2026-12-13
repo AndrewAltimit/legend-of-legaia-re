@@ -491,6 +491,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_OWN_DRAW",
             &mut toggles.field_cost_own_draw,
         ),
+        // The re-price reads the view the camera's tick left
+        // (`WorldToggles::field_cost_frame_view`).
+        (
+            "LEGAIA_FIELD_COST_FRAME_VIEW",
+            &mut toggles.field_cost_frame_view,
+        ),
         // Decoration primitives priced by their leaf outcome
         // (`WorldToggles::field_cost_prim_outcomes`).
         (

@@ -292,4 +292,34 @@ impl Camera {
         world.set_fog_view_window(self.zone.view_window);
         applied
     }
+
+    /// Publish the view the camera's tick leaves this vsync, under the same
+    /// ownership [`Self::route_camera_events`] publishes the cull's by.
+    ///
+    /// Retail's player tick runs the follow ease at the head of the frame
+    /// (`FUN_801DB510` at `0x801D1834`) and builds the view at its tail
+    /// (`FUN_800172C0`), and the draw walk `FUN_8001ADA4` runs after every
+    /// actor's tick: a frame draws through the camera its own tick moved. The
+    /// port's camera ticks after the world, so the cull view routed at the
+    /// head of the next tick still holds the camera from before this one;
+    /// the frame-cost re-price on the vsync after a frame opens reads this
+    /// one instead. `korb3` `P2[2]`'s walk-on frame pins the focus on the
+    /// seated player (`(4938, 4718)` to `(4800, 2880)`), and its draw takes
+    /// in the larger window there: retail's frame costs `559` hblanks and
+    /// runs `3` vsyncs where the port priced the old view at `427` and ran
+    /// `2`, putting the walker's steps on another grid for the beat.
+    ///
+    /// REF: FUN_801D1344, FUN_801DB510, FUN_800172C0, FUN_8001ADA4
+    pub fn publish_frame_view<W: CameraWorld + ?Sized>(&self, world: &mut W) {
+        let owned = self.zone.active || self.zone.prev_scripted;
+        let attr_box = world.region_attributes().box_bytes;
+        world.set_frame_view(
+            owned.then(|| FieldCullView {
+                focus_stored: [self.globals.0[6], self.globals.0[8]],
+                attr_box,
+                window: self.zone.view_window,
+            }),
+            owned.then_some(self.globals),
+        );
+    }
 }

@@ -354,6 +354,13 @@ impl CameraWorld for World {
     ) {
         self.npcs.cull_camera = globals;
     }
+    fn set_frame_view(
+        &mut self,
+        view: Option<FieldCullView>,
+        globals: Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
+    ) {
+        self.npcs.frame_view = Some((view, globals));
+    }
 
     fn drop_staged_camera_shot(&mut self) {
         self.camera.state.params.clear();

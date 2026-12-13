@@ -565,6 +565,15 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_OWN_DRAW=0` / `=1`
     /// over the default.
     pub field_cost_own_draw: bool,
+    /// Under [`Self::field_cost_own_draw`], re-price the frame in flight
+    /// through the view the camera's tick left on the vsync the frame opened
+    /// (`legaia_engine_field::camera::Camera::publish_frame_view`) rather
+    /// than the cull's view routed before it: retail's frame draws through
+    /// the camera its own player tick moved. On by default; a timing model
+    /// like [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves
+    /// it alone; the native session takes `LEGAIA_FIELD_COST_FRAME_VIEW=0` /
+    /// `=1` over the default.
+    pub field_cost_frame_view: bool,
     /// Under [`Self::derived_frame_cost`], price each decoration primitive by
     /// what its leaf does with it under the frame's camera (back face, near,
     /// off screen, linked) rather than at its kind's pooled outcome mix
@@ -1314,6 +1323,7 @@ impl WorldToggles {
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             field_cost_placed_walk: true,
             field_cost_own_draw: true,
+            field_cost_frame_view: true,
             field_cost_prim_outcomes: true,
             field_cost_exact_paths: true,
             field_cost_hud: true,

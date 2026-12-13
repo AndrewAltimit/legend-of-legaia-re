@@ -439,6 +439,14 @@ pub struct FieldNpcState {
     /// `FUN_8001ADA4` transforms each actor's origin through, which the field
     /// frame-cost model's placed-object near reject reads.
     pub cull_camera: Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
+    /// The cull view and camera globals as the camera's tick left them on
+    /// the last vsync (`CameraWorld::set_frame_view`): what the frame in
+    /// flight draws through, which the frame-cost re-price reads
+    /// ([`crate::world::World::reprice_field_frame_in_flight`]).
+    pub frame_view: Option<(
+        Option<legaia_engine_field::camera::FieldCullView>,
+        Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
+    )>,
 }
 
 /// The heading a placement stands in before anything turns it, in the
@@ -517,6 +525,7 @@ impl FieldNpcState {
             glide_y: std::collections::HashMap::new(),
             cull_view: None,
             cull_camera: None,
+            frame_view: None,
         }
     }
 }

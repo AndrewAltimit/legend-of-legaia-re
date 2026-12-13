@@ -214,6 +214,18 @@ pub trait CameraWorld {
         _globals: Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
     ) {
     }
+    /// Publish the cull view and camera globals as the camera's tick left
+    /// them this vsync ([`crate::camera::Camera::publish_frame_view`]): the
+    /// view the frame's own draw walk reads, which the field frame-cost
+    /// model's re-price of the frame in flight takes. [`Self::set_npc_cull_view`]
+    /// and [`Self::set_cull_camera`] publish the view the next world tick's
+    /// cull reads, before the camera's tick.
+    fn set_frame_view(
+        &mut self,
+        _view: Option<FieldCullView>,
+        _globals: Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
+    ) {
+    }
     /// Publish the parameter block's mode byte `0x8007B607` the walk step reads
     /// for its diagonal cut; `None` while the follow camera is not composing.
     fn set_camera_mode_byte(&mut self, _mode: Option<u8>) {}
