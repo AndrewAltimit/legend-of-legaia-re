@@ -237,10 +237,42 @@ impl FxPlacement {
 /// 3's split leaf (`FUN_80045BB4`) keeps the camera's read, which already puts
 /// its sixteen pieces on the same pixels (Bubble Crush's bubbles, `s84`).
 fn sprite_quad_on_pixels(rb: &legaia_engine_effects::effect_ribbon::RibbonDraw) -> bool {
-    rb.builder == legaia_engine_effects::effect_ribbon::Kind4Builder::Sprite
-        && !rb.tessellated
-        && !rb.shattered
-        && rb.object_effect_kind == 0
+    use legaia_engine_effects::effect_ribbon::Kind4Builder as B;
+    let plain = !rb.tessellated && !rb.shattered && rb.object_effect_kind == 0;
+    if rb.builder == B::Sprite && plain {
+        return true;
+    }
+    let kind = match rb.builder {
+        B::Sprite => "spriteother",
+        B::Ring if plain && rb.flags_52 & 0x780 != 0 => "ringrel",
+        B::Ring if plain => "ring",
+        B::Ring => "ringother",
+        B::Ribbon if plain => "ribbon",
+        B::Ribbon => "ribbonother",
+    };
+    fx_pixels_wants(kind)
+}
+
+/// `LEGAIA_DIAG_FX_PIXELS`: a comma list of further draw kinds whose corners
+/// go on retail's pixels ([`FxPlacement::on_pixels`]), a probe - `ring`,
+/// `ribbon` (unsplit, unshattered), `ringrel` (a camera-relative ring),
+/// `ringother`, `ribbonother`, `spriteother`, `parts`, `partssplit`,
+/// `partsrel`, `shadows`, `fieldparts`; `all` every one. Every kind falls
+/// into the same model draw as the sprite arm (`0x8001B160`), but none
+/// lands by default: the plain rings gain on ground discs (`s91` arm 8) and
+/// lose on ray fans (`s82` arm 9, `s91` arm 6), and the parts, ribbons and
+/// shadows move the Seru films by nothing and the enemy films by a few
+/// ten-thousandths either way.
+fn fx_pixels_wants(kind: &str) -> bool {
+    static KINDS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    KINDS
+        .get_or_init(|| {
+            std::env::var("LEGAIA_DIAG_FX_PIXELS")
+                .map(|v| v.split(',').map(|k| k.trim().to_string()).collect())
+                .unwrap_or_default()
+        })
+        .iter()
+        .any(|k| k == kind || k == "all")
 }
 
 /// A model drawn from a mesh library by index, with its placement.
@@ -678,8 +710,15 @@ fn effect_model_draws_at(
                     single_sided: per_word_cull
                         && (!draw.colour.double_sided || draw.object_effect_kind != 0),
                     far_corner: draw.colour.links_at_far_corner(),
-                    gte: place.map(|g| {
-                        FxPlacement::new(g, draw.flags_52, draw.world_pos, draw.rot, draw.scale)
+                    gte: place.map(|g| FxPlacement {
+                        on_pixels: fx_pixels_wants(if draw.flags_52 & 0x780 != 0 {
+                            "partsrel"
+                        } else if draw.colour.split_quads {
+                            "partssplit"
+                        } else {
+                            "parts"
+                        }),
+                        ..FxPlacement::new(g, draw.flags_52, draw.world_pos, draw.rot, draw.scale)
                     }),
                     draw,
                 }
@@ -781,7 +820,7 @@ fn effect_model_draws_at(
                 place: *g,
                 node,
                 scale: 0x1000,
-                on_pixels: false,
+                on_pixels: fx_pixels_wants("shadows"),
             }),
             builder: None,
             tessellated: false,
@@ -806,8 +845,10 @@ fn effect_model_draws_at(
                 // play page bakes them, so it drops the back faces itself.
                 single_sided: per_word_cull && !fp.colour.double_sided,
                 far_corner: fp.colour.links_at_far_corner(),
-                gte: place
-                    .map(|g| FxPlacement::new(g, fp.flags_52, fp.world_pos, fp.rot, fp.scale)),
+                gte: place.map(|g| FxPlacement {
+                    on_pixels: fx_pixels_wants("fieldparts"),
+                    ..FxPlacement::new(g, fp.flags_52, fp.world_pos, fp.rot, fp.scale)
+                }),
                 draw: fp,
             }
         })
