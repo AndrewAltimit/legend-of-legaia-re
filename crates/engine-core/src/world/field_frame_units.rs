@@ -1148,7 +1148,12 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         } else {
             n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_CYCLES
         }
-        + n(f.default_arm_parts) * TICK_DEFAULT_ARM_PART_CYCLES
+        + if f.default_arm_vm_split {
+            n(f.default_arm_parts) * TICK_SPRITE_PART_WAIT_CYCLES
+                + n(f.default_arm_vm_ops) * MOVE_VM_PASS_CYCLES
+        } else {
+            n(f.default_arm_parts) * TICK_DEFAULT_ARM_PART_CYCLES
+        }
         + n(f.static_parts) * TICK_STATIC_PART_CYCLES
         + n(f.cycler_parts) * TICK_PART_CYCLES
         + n(f.scroll_parts) * TICK_SCROLL_PART_CYCLES

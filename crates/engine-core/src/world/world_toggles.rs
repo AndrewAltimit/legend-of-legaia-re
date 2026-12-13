@@ -736,6 +736,13 @@ pub struct WorldToggles {
     /// ([`super::field_frame_cost::CLUT_CROSS_FADE_CALL_CYCLES`]). The native
     /// session takes `LEGAIA_FIELD_COST_CLUT_FADES=0` / `=1` over the default.
     pub field_cost_clut_fades: bool,
+    /// Under [`Self::field_cost_clut_fades`], price a cross-fade's first
+    /// frame at the stepper's set-up arm
+    /// ([`super::field_frame_cost::CLUT_CROSS_FADE_ARM_CYCLES`]): the two
+    /// `StoreImage` reads and the delta build it runs once. On by default;
+    /// the native session takes `LEGAIA_FIELD_COST_CLUT_FADE_ARM=0` / `=1`
+    /// over the default.
+    pub field_cost_clut_fade_arm: bool,
     /// The dialog pager's calls run on the game frames
     /// ([`crate::world::narration::pager_call_on_game_frame`]). On by
     /// default: over the cutscene films the summed last-op lag falls `155`
@@ -812,6 +819,21 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_VM=0` /
     /// `=1` over the default.
     pub field_cost_sprite_vm: bool,
+    /// Under [`Self::derived_frame_cost`], price a default-arm part's tick
+    /// (draw kind `4`, `+0x9E & 0x6000` clear) as [`Self::field_cost_sprite_vm`]
+    /// prices a sprite-arm part's: the waiting tick plus a price a pass of
+    /// the move-VM dispatch loop, since both run the one part tick
+    /// `FUN_80021DF4`. On by default; a timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_DEFAULT_ARM_VM=0` / `=1` over the default.
+    pub field_cost_default_arm_vm: bool,
+    /// Under [`Self::field_cost_vsync_return`], count a field frame's length
+    /// from the `VSync` return too: a frame whose price plus the return's
+    /// offset reaches the vblank that ends its step runs a vsync longer.
+    /// On by default; a timing model, so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_WALL_FROM_RETURN=0`
+    /// / `=1` over the default.
+    pub field_cost_wall_from_return: bool,
     /// Price a kingdom overworld's frames (`map01..map03`) under the field
     /// model's law, off the overworld's own cost table: PROT 0901's sweep
     /// and ground emitter, the actor passes and the fog walk. On by default;
@@ -1355,6 +1377,7 @@ impl WorldToggles {
             field_cost_ripple: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,
+            field_cost_clut_fade_arm: true,
             pager_frame_phase: true,
             field_cost_irq_count: true,
             field_cost_vsync_return: true,
@@ -1363,6 +1386,8 @@ impl WorldToggles {
             field_cost_score_fade: true,
             field_cost_sprite_near: true,
             field_cost_sprite_vm: true,
+            field_cost_default_arm_vm: false,
+            field_cost_wall_from_return: true,
             world_map_frame_cost: true,
             fishing_frame_cost: true,
             battle_poly_window_count: false,

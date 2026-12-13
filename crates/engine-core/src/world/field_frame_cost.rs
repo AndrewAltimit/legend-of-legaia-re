@@ -680,6 +680,15 @@ pub struct FieldFrameFeatures {
     /// Of [`Self::sprite_parts`] off the default arm: the move-VM dispatch
     /// passes their last ticks ran (`AmbientPart::last_vm_ops`).
     pub sprite_vm_ops: u32,
+    /// Of [`Self::default_arm_parts`]: the parts whose tick enters the move
+    /// VM this frame, and the dispatch passes their last ticks ran
+    /// (`AmbientPart::last_vm_ops`), under
+    /// [`Self::default_arm_vm_split`].
+    pub default_arm_vm_ops: u32,
+    /// The default-arm parts' ticks are priced by their move-VM passes
+    /// ([`Self::default_arm_vm_ops`]) rather than at the waiting tick's
+    /// price.
+    pub default_arm_vm_split: bool,
     /// Of [`Self::sprite_parts`]: sprite-arm parts the draw walk builds and
     /// then drops at its near reject (`0x8001B160..0x8001B1DC`, the view
     /// depth under `0xA0`, or `0xA1` on a keyframe-sheet part), whose model
@@ -844,6 +853,20 @@ pub const BGM_STAGE6_PASS_CYCLES: u32 = 34_483;
 ///
 /// REF: FUN_801E4794, FUN_800583C8
 pub const CLUT_CROSS_FADE_CALL_CYCLES: u32 = 3_409;
+/// A `4C 61` cross-fade's first frame: with its counter `+0x54` at zero
+/// (`bne v1,zero,0x801e49fc` at `0x801E47D0`) the stepper allocates its
+/// `0xE0`-byte scratch (`FUN_80017888`), reads both cells back
+/// (`StoreImage`, `FUN_8005842C` at `0x801E4820` and `0x801E4860`), waits out
+/// the queue (`DrawSync`, `FUN_80058104`) and builds each channel's delta
+/// (`0x801E4884..0x801E49F4`) before the step it runs every frame.
+/// `retail-exec frame-cost --funcs 801E4794 --calls` on an `uru` `P2[34]`
+/// walk-film state at vsync `808`
+/// (`captures/film-retail/_w81-s3/uru_p2_34_states`) reads the twelve calls
+/// of the frame the record arms its second run of fades on at
+/// `10663..10667` cycles each, and `3409` on the frame after.
+///
+/// REF: FUN_801E4794
+pub const CLUT_CROSS_FADE_ARM_CYCLES: u32 = 10_664;
 
 /// [`BGM_STAGE6_PASS_CYCLES`]'s re-attach, which a paused slot (sound-flag
 /// bit 1, `0x8002479C`) skips.
@@ -974,6 +997,26 @@ impl World {
         let cycles = super::field_frame_units::RECENTRE_CYCLES
             + super::field_frame_units::window_sweep_cycles(paths, freed);
         self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
+    }
+
+    /// A `4C 61` cross-fade was spawned on this frame's tick: retail's fade
+    /// actor runs its stepper's set-up arm on the frame the op spawns it
+    /// ([`CLUT_CROSS_FADE_ARM_CYCLES`]; the film state's arming frame runs
+    /// the record's ops and the twelve set-up calls in one tick pass), so the
+    /// frame in flight pays it
+    /// ([`WorldToggles::field_cost_clut_fade_arm`](super::WorldToggles::field_cost_clut_fade_arm)).
+    ///
+    /// REF: FUN_801E4794, FUN_801E4C58
+    pub(in crate::world) fn note_field_clut_fade_armed(&mut self) {
+        if !self.toggles.field_frame_cost
+            || !self.toggles.field_cost_clut_fades
+            || !self.toggles.field_cost_clut_fade_arm
+        {
+            return;
+        }
+        self.field_cost_event_cycles = self
+            .field_cost_event_cycles
+            .saturating_add(CLUT_CROSS_FADE_ARM_CYCLES);
     }
 
     /// A spawned record's slice ran on to the op at `code`: its dispatch
@@ -1205,7 +1248,7 @@ impl World {
         self.clock.pass_wait = Some(
             legaia_engine_vm::frame_clock::frame_wall_vsyncs(
                 step,
-                cost + self.field_cost_open_delay,
+                cost + self.field_cost_open_delay + self.field_wall_return_offset(cost),
             ) + wait,
         );
         let floor = self.clock.frame_step_floor;
@@ -1310,7 +1353,7 @@ impl World {
         self.clock.pass_wait = Some(
             legaia_engine_vm::frame_clock::frame_wall_vsyncs(
                 step,
-                cost + self.field_cost_open_delay,
+                cost + self.field_cost_open_delay + self.field_wall_return_offset(cost),
             ) + wait,
         );
         let floor = self.clock.frame_step_floor;
@@ -1320,6 +1363,25 @@ impl World {
                 .revise_last(cost, true, floor)
                 .vsyncs_per_tick(),
         );
+    }
+
+    /// What a frame's length counts past its price, in hblanks, under
+    /// [`WorldToggles::field_cost_wall_from_return`](super::WorldToggles::field_cost_wall_from_return):
+    /// the pacer's `VSync(step)` returns once the vblank's handler has run,
+    /// so the frame's work starts
+    /// [`VSYNC_RETURN_OFFSET_X100`](super::field_frame_units::VSYNC_RETURN_OFFSET_X100)
+    /// into its first vsync and reaches the vblank that ends its step that
+    /// much sooner than its time says. A frame priced `515..525` at step `2`
+    /// is past that vblank and runs three vsyncs, the band retail's ring
+    /// never reads (`514`, then nothing before `526`).
+    ///
+    /// REF: FUN_8005FB84, FUN_800173BC
+    fn field_wall_return_offset(&self, cost: i32) -> i32 {
+        if !self.toggles.field_cost_wall_from_return || !self.toggles.field_cost_vsync_return {
+            return 0;
+        }
+        let x100 = i64::from(cost) * 100 + super::field_frame_units::VSYNC_RETURN_OFFSET_X100;
+        (x100 / 100) as i32 - cost
     }
 
     /// Hold the game frame just opened for the score's note-ons of the
@@ -1343,7 +1405,17 @@ impl World {
     pub(in crate::world) fn delay_frame_for_opening_score(&mut self) {
         self.field_cost_open_delay = 0;
         let n = self.score_vsync_note_ons;
-        if n == 0
+        let from_return =
+            self.toggles.field_cost_wall_from_return && self.toggles.field_cost_vsync_return;
+        // Counted from the return, the hold is the handler's whole calc:
+        // the vblank's other events come before the return as its key-ons
+        // do.
+        let events = if from_return {
+            self.score_vsync_event_cycles
+        } else {
+            0
+        };
+        if (n == 0 && events == 0)
             || !self.field_cost_priced
             || !self.toggles.field_frame_cost
             || !self.toggles.derived_frame_cost
@@ -1356,12 +1428,19 @@ impl World {
         let Some(cost) = self.clock.frame_cost else {
             return;
         };
-        self.field_cost_open_delay =
-            (i64::from(n) * super::field_frame_units::SCORE_OPENING_NOTE_X100 / 100) as i32;
+        // The fitted figure stood in for the return's offset too; with the
+        // length counted from the return the hold is the calc's own price.
+        self.field_cost_open_delay = if from_return {
+            ((super::field_frame_units::score_vblank_x100(u32::from(n), 0)
+                + i64::from(events) * 10_000 / super::field_frame_units::CYCLES_PER_HBLANK_X100)
+                / 100) as i32
+        } else {
+            (i64::from(n) * super::field_frame_units::SCORE_OPENING_NOTE_X100 / 100) as i32
+        };
         let step = self.clock.frame_step;
         let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(
             step,
-            cost + self.field_cost_open_delay,
+            cost + self.field_cost_open_delay + self.field_wall_return_offset(cost),
         ) + u8::from(self.field_cost_vsync_wait);
         self.clock.pass_wait = Some(self.clock.pass_wait.unwrap_or(step).max(wall));
     }
@@ -2526,6 +2605,24 @@ impl World {
         // each on retail's walk, against `3432` drawn later in the walk.
         f.sprite_split = self.toggles.field_cost_sprite_near;
         f.sprite_vm_split = self.toggles.field_cost_sprite_vm;
+        // The same tick on a default-arm part: `uru` `P2[34]`'s emitter
+        // parts run their VM on every frame (`1118..1124` cycles a tick on
+        // the film state at vsync `790`), its six columns wait (`888`).
+        f.default_arm_vm_split = self.toggles.field_cost_default_arm_vm;
+        if f.default_arm_vm_split {
+            f.default_arm_vm_ops = self
+                .ambient
+                .fx
+                .iter()
+                .filter(|p| {
+                    !p.finished
+                        && p.state.move_substate == 4
+                        && legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
+                        && i32::from(p.state.wait_timer) - drain < 0
+                })
+                .map(|p| u32::from(p.last_vm_ops.max(1)))
+                .sum();
+        }
         if f.sprite_split {
             for p in self.ambient.fx.iter().filter(|p| {
                 !p.finished

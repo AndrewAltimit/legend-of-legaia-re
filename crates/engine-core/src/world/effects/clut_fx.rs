@@ -121,6 +121,9 @@ impl World {
             ClutCellFxPhase::Pending
         };
         let holder = holder.filter(|_| op.frames != 0);
+        if op.frames != 0 {
+            self.note_field_clut_fade_armed();
+        }
         self.ambient.clut_fx.push(ClutCellFx { op, phase, holder });
     }
 
