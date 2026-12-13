@@ -552,6 +552,14 @@ impl<S: AudioSink> AudioDirector<S> {
             // picture's order, which it keeps; the oracle's render holds each
             // batch the step instead. No play path sets it.
             let now = world.clock.display_frames;
+            // A batch left for its pass's price: the census closed that pass
+            // at the head of this tick, so the drain it names is the pushing
+            // pass's own.
+            if let Some((at, step, batch)) = self.ring_unpriced.take() {
+                let due = at + drain.map_or(step, u64::from).clamp(1, step);
+                let i = self.ring_held.partition_point(|(d, _)| *d <= due);
+                self.ring_held.insert(i, (due, batch));
+            }
             if !ops.is_empty() {
                 let step = u64::from(world.battle_frame_step().max(1));
                 // A film's step track that carries retail's frame times keys
@@ -567,19 +575,39 @@ impl<S: AudioSink> AudioDirector<S> {
                         } else {
                             u64::from(cost) / HBLANKS_PER_VSYNC
                         };
-                        into.clamp(1, step)
+                        Some(into.clamp(1, step))
                     }
-                    _ if ring_at_frame_end() => step,
-                    _ => drain.map_or(step, u64::from),
+                    _ if ring_at_frame_end() => Some(step),
+                    // The pushing pass is priced behind the census of the
+                    // frame it drew, at the head of the next tick
+                    // (`World::close_pass_after_census`): until then the
+                    // world's CPU price is the pass before's, and a cue
+                    // pushed by a dear pass behind a cheap one keyed a vsync
+                    // early (the steal's first swing after each art commit,
+                    // `81` and `192` against retail's `82` and `193`).
+                    _ if world.battle.pass_close_deferred => None,
+                    _ => Some(drain.map_or(step, u64::from)),
                 };
-                let due = now + hold;
-                self.ring_held.push((due, std::mem::take(&mut ops)));
+                match hold {
+                    Some(hold) => {
+                        let due = now + hold;
+                        let i = self.ring_held.partition_point(|(d, _)| *d <= due);
+                        self.ring_held.insert(i, (due, std::mem::take(&mut ops)));
+                    }
+                    None => self.ring_unpriced = Some((now, step, std::mem::take(&mut ops))),
+                }
             }
             while self.ring_held.first().is_some_and(|(due, _)| *due <= now) {
                 ops.extend(self.ring_held.remove(0).1);
             }
-        } else if !self.ring_held.is_empty() {
+        } else if !self.ring_held.is_empty() || self.ring_unpriced.is_some() {
             let mut held: Vec<SfxRingOp> = self.ring_held.drain(..).flat_map(|(_, b)| b).collect();
+            held.extend(
+                self.ring_unpriced
+                    .take()
+                    .into_iter()
+                    .flat_map(|(_, _, b)| b),
+            );
             held.append(&mut ops);
             ops = held;
         }
