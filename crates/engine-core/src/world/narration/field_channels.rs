@@ -1188,6 +1188,8 @@ impl World {
         self.field_vm.retired_objects.clear();
         self.npcs.anim_cues.clear();
         self.npcs.clip_current.clear();
+        self.npcs.clip_held.clear();
+        self.npcs.clip_tick_undo.clear();
         self.npcs.clip_cursors.clear();
         self.npcs.phase_draws.clear();
         self.npcs.faces.clear();

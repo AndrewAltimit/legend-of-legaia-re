@@ -37,6 +37,9 @@ impl FieldHostImpl<'_> {
             self.world.object_model_swapped(record);
         } else if let Some(slot) = self.world.field_vm.executing_channel {
             self.world.set_field_npc_live_model(slot, value);
+            // `+0x5C = 0`: the clip consumer steps nothing until a script
+            // writes the next move (`FieldNpcState::clip_held`).
+            self.world.hold_npc_clip(slot);
         }
     }
 

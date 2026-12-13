@@ -263,6 +263,8 @@ impl World {
         let poke_flags = std::mem::take(&mut self.npcs.poke_flags);
         let mut cues: Vec<(u8, u8)> = Vec::with_capacity(drained.len());
         for (slot, (count, base_id, frames)) in drained {
+            // A move write releases a clip a model re-stage froze.
+            self.npcs.clip_held.remove(&slot);
             // Retail's `+0x5E` latch: a single-move cue is a `+0x5C` write,
             // and the consumer latches it as the playing move; a sequence
             // cue is not one move, so nothing is latched for the slot.
@@ -579,6 +581,9 @@ impl World {
         flags: u16,
         rate: i16,
     ) -> Option<u16> {
+        if anim_id != 0 {
+            self.npcs.clip_held.remove(&slot);
+        }
         if party_bank || anim_id == 0 {
             return None;
         }
@@ -699,6 +704,9 @@ impl World {
     /// keeps: the step a poke's own consumer call took before the record's
     /// later ops changed the word.
     fn tick_npc_clip_slot_under(&mut self, slot: u8, scale: u16, flags: u16) {
+        if self.npcs.clip_held.contains(&slot) {
+            return;
+        }
         self.adopt_live_clip_rate(slot);
         let live_rate = self
             .npcs
@@ -718,7 +726,32 @@ impl World {
         c.flags = keep;
     }
 
+    /// A model re-stage (`FUN_80024E08`) on NPC `slot`: `+0x5C = 0`, so the
+    /// clip consumer steps nothing until a script writes the next move
+    /// ([`FieldNpcState::clip_held`]). The actor's clip consumer runs after
+    /// the record contexts and after its own stream, so a step this frame's
+    /// anim tick already took is taken back: `uru` `P2[35]` re-models its
+    /// eight bodies (`CC 1C..23 50 4B 00`) at vsync `1377` and the retail
+    /// film holds each body's cursor where the frame before left it (flat
+    /// `33` at `608`) until `P2[35]` binds a clip again.
+    ///
+    /// PORT: FUN_800204F8 (`blez a0,0x80020730` at `0x8002052C`)
+    pub fn hold_npc_clip(&mut self, slot: u8) {
+        self.npcs.clip_held.insert(slot);
+        if let Some(&(frame, before)) = self.npcs.clip_tick_undo.get(&slot)
+            && frame == self.frame
+            && let Some(c) = self.npcs.clip_cursors.get_mut(&slot)
+        {
+            *c = before;
+        }
+    }
+
     pub(crate) fn tick_npc_clip_slot(&mut self, slot: u8, scale: u16) {
+        // A model re-stage left `+0x5C = 0`: the consumer leaves the cursor
+        // where it stood (`blez a0,0x80020730` at `0x8002052C`).
+        if self.npcs.clip_held.contains(&slot) {
+            return;
+        }
         self.adopt_live_clip_rate(slot);
         let flags = self.npc_channel_local_flags(slot);
         let live_rate = self
@@ -727,9 +760,11 @@ impl World {
             .contains(&slot)
             .then(|| self.npc_channel_clip_rate(slot))
             .flatten();
+        let frame = self.frame;
         let Some(c) = self.npcs.clip_cursors.get_mut(&slot) else {
             return;
         };
+        self.npcs.clip_tick_undo.insert(slot, (frame, *c));
         if let Some(f) = flags {
             c.flags = f;
         }
@@ -884,7 +919,7 @@ impl World {
             return false;
         }
         for (slot, player) in players {
-            if !self.sync_npc_clip(slot, player) {
+            if !self.sync_npc_clip(slot, player) && !self.npcs.clip_held.contains(&slot) {
                 player.advance(1);
             }
         }
@@ -1133,6 +1168,41 @@ mod tests {
         let c = w.npcs.clip_cursors[&3];
         assert_eq!(c.cursor, ((draw % u32::from(c.frames)) << 4) as i16);
         assert!(w.npcs.phase_draws.is_empty());
+    }
+
+    /// A model re-stage freezes the clip where the frame before left it, the
+    /// frame's own step taken back (`FUN_800204F8` reads `+0x5C = 0` behind
+    /// the re-stage), and the next move write lets it run again.
+    #[test]
+    fn a_model_restage_holds_the_clip_until_the_next_move() {
+        let scene = legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 30)]);
+        let player = FieldClipPlayer::from_record(&scene, 0).unwrap();
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.bind_npc_clip_cursor(3, 1, &player);
+        w.tick_npc_clips();
+        let before = w.npcs.clip_cursors[&3].cursor;
+        w.frame += 1;
+        w.tick_npc_clips();
+        assert_ne!(w.npcs.clip_cursors[&3].cursor, before);
+        w.hold_npc_clip(3);
+        assert_eq!(
+            w.npcs.clip_cursors[&3].cursor, before,
+            "the frame's step taken back"
+        );
+        for _ in 0..4 {
+            w.frame += 1;
+            w.tick_npc_clips();
+        }
+        assert_eq!(w.npcs.clip_cursors[&3].cursor, before, "held");
+        w.npcs.anim_cues.insert(3, (1, 1, Vec::new()));
+        let _ = w.drain_field_anim_cues(None, None, |_| None);
+        w.frame += 1;
+        w.tick_npc_clips();
+        assert_ne!(
+            w.npcs.clip_cursors[&3].cursor, before,
+            "a move write releases it"
+        );
     }
 
     /// A header clip the host bound steps at the actor's own `+0x6A` once a

@@ -1133,7 +1133,24 @@ next poses the new mesh's parts, whatever the old model's count was. `dolk`
 seven-part monster into four-part people (`CC 24 50 85 00` then `A2 24 1B`,
 `CC 25 50 86 00` then `A2 25 1C`); the port drops the slot's bound bone count
 on a new model (`World::set_field_npc_live_model`), which had refused the
-four-bone clips and drawn each person under the monster's pose. The census counts hundreds of
+four-bone clips and drawn each person under the monster's pose.
+
+The cleared `+0x5C` freezes the actor's clip until a script writes the next move.
+The clip consumer `FUN_800204F8` steps nothing while `+0x5C` reads `<= 0`
+(`blez a0,0x80020730` at `0x8002052C`), and the re-stage keeps the clip pointer
+`+0x4C` and the cursor `+0x68` (it zeroes `+0x7C` and the render node's
+`+0x94..+0x98`, and sets its `+0x9A` to `-1`, at `0x800211B4..0x800211EC`), so the
+model draw `FUN_8001B964` poses the mesh off the old clip at the frozen cursor
+(`lhu v0,0x68(s0)` / `lw s8,0x4c(s0)` at `0x8001BAC0`). `uru` `P2[35]` re-models
+its eight bodies to the model they already wear (`CC 1C..23 50 4B 00`) at vsync
+`1377` of `uru_p2_32`, and the retail film holds every body's cursor there (flat
+`33` at `608`) until the record binds clip `65` again at `1811`. The re-stage runs
+from a record context on list `0` or from the actor's own stream, both ahead of the
+actor's consumer, so the frame's step is already lost; the port's anim tick runs
+ahead of the field VM and takes that step back (`World::hold_npc_clip`,
+`FieldNpcState::clip_held`), on both hosts.
+
+The census counts hundreds of
 clean sites across most field scenes. Aimed at the player (`CC F8 50 ..`, four
 sites: `jagaroom` twice with `0x26`, `urudre1` with `0x5D` and then `0xF0`) it
 resolves through `FUN_8003C83C` to the player object, so the party-bank bit and

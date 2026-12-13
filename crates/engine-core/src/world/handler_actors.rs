@@ -609,6 +609,7 @@ impl World {
                 if id == 0 {
                     return;
                 }
+                self.npcs.clip_held.remove(&p);
                 match self.npcs.clip_cursors.get_mut(&p) {
                     Some(c) if c.anim_id == id => {
                         let span = i32::from(c.frames.max(1)) * 16;
