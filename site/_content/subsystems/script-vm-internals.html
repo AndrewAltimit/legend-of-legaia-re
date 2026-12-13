@@ -339,6 +339,11 @@ switch (*pbVar43 &amp; 0x7f) {
     <dt class="rpe-retail">Retail</dt><dd>The player's tick posts a touch, and the touched record's context runs later in the same walk of the actor lists. Its first slice therefore reads the pass's own held word <code>_DAT_8007B850</code>. <code>town01</code> P2[12] tests it first (<code>42 01 00 05 00</code>, Down, and hops off the ledge).</dd>
     <dt class="rpe-port">Port</dt><dd>The port runs that slice a tick after the touch, when the pad can have changed, so the record carries the touch tick's pad (<code>CutsceneTimeline::touch_pad</code>) into its first slice.</dd>
   </dl>
+  <h3 id="a-touchs-first-slice-actors">The actors that slice touches tick behind it</h3>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>A spawned record links into list <code>0x8007C34C</code>, which the walk runs ahead of the placements (<code>_DAT_8007C354</code>) and the placed objects, so every actor the first slice binds or starts still takes its own tick in that pass. The clip consumer <code>FUN_800204F8</code> re-points a new clip and steps it in the same call (<code>0x80020584..0x80020690</code>); the <code>4C 51</code> seat calls it (<code>0x801E1A98</code>) before <code>FUN_801D81E0</code> relinks the actor to the list's tail, so a seated actor's first frame shows two steps of its new clip. <code>town01</code> P2[4]'s <code>CC 46 51 ..</code> reads cursor <code>32</code> on retail's first frame, and its release of Vahn's front door puts the door's first step in the same pass, which times the record's <code>AD 00 08</code> spin on the door's end latch.</dd>
+    <dt class="rpe-port">Port</dt><dd>The walk-on record's first slice runs after the world's frame, past its clip ticks, so a bind there steps twice (<code>World::npc_clip_bind_steps</code>; any seat does, for the relink), and a placed object the slice releases or binds takes its tick when the slice ends (<code>World::tick_late_started_props</code>).</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="engagement-and-the-system-script">

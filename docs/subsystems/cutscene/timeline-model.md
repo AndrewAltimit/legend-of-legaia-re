@@ -107,6 +107,11 @@ Scratchpad bit `0x10000` (`2E 10`,
 cleared by `2F 10`) makes an engaged player's tick pin the focus on him and run the follow ease
 (`0x801D1704..0x801D1740`). `conc2` `P2[13]` raises it around a walk, and the camera walks with the
 party.
+The ease still runs only on a pass the carried player's footing moved, read against his own pass
+copy: `town01` `P2[4]` raises the bit and walks Vahn west from vsync `91`, and the retail ease waits
+for the floor to fall at `109`. The port's settle pair is a reading of its own, so a shot handed
+back this way takes it fresh (`Camera::tick`), or a reading from before the shot eases the walk's
+first pass.
 
 Two structural consequences:
 

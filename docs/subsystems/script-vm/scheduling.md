@@ -158,6 +158,12 @@ Three consequences:
 
 The player's tick posts a touch and the touched record's context runs later in the same walk of the actor lists, so its first slice reads the pass's own held word `_DAT_8007B850`. `town01` P2[12] tests it first (`42 01 00 05 00`, Down, and hops off the ledge). The port runs that slice a tick after the touch, when the pad can have changed, so the record carries the touch tick's pad (`CutsceneTimeline::touch_pad`) into its first slice.
 
+The same walk puts the placements and the placed objects behind that slice. A spawned record links into list `0x8007C34C`, ahead of the placements' list `_DAT_8007C354` and the objects the scene init links behind them, so every actor the first slice binds or starts still takes its own tick in that pass.
+The clip consumer `FUN_800204F8` re-points a new clip and steps it in the same call (`0x80020584..0x80020690`), and the `4C 51` seat calls it (`0x801E1A98`) before `FUN_801D81E0` relinks the actor to the list's tail, so a seated actor's first frame shows two steps of its new clip.
+`town01` P2[4] opens on a walk-on: its `CC 46 51 ..` seat reads cursor `32` on retail's first frame (rate `8`, step `2`), and its release of Vahn's front door (`AC 00 01`) puts the door's first step in the same pass, which times the record's `AD 00 08` spin on the door's end latch.
+
+The port runs a walk-on record's first slice after the world's frame, past the frame's clip ticks, so a bind there steps twice (`World::npc_clip_bind_steps`; any seat does, for the relink), and a placed object the slice releases or binds takes its tick when the slice ends (`World::tick_late_started_props`).
+
 ## Which context an op runs on
 
 Retail has one rule for every runner. The context runner hands the
