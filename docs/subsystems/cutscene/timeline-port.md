@@ -207,7 +207,9 @@ between the head and the first section. Its arms: a field entry (`FUN_801D6704`)
 the settle counter and the loader; a swap or side-band walk zeroes the stage and parks the loader,
 and its landing re-arms both (`0x800247E4`, `0x80024ACC`); the mode switch parks it at stage `0`
 and restarts the loader at stage `2` on a return to `0`, as the settled `4C 54` does
-(`0x801E1B24`); a departure's state `0` parks it (`0x800219A0`). The scene host builds the read
+(`0x801E1B24`); a departure's state `0` parks it (`0x800219A0`); the field leader swap
+(`FUN_801D27E0`) writes the new leader into the party list's head, rebuilds the battle party table
+from it and restarts the loader (`0x801D2B08..0x801D2B3C`). The scene host builds the read
 plan at a field entry (`select_sections` over PROT 863..866) and rebuilds it when a member's
 equipment changes, since case 4 selects from the live roster bytes as it walks each head. In the retail-faithful load holds the
 switch's stage `1` and a departure's state `1` wait out the read in flight, and the engine's Nivora
