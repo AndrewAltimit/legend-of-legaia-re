@@ -654,6 +654,9 @@ pub(super) fn pad_reach(
         {
             return Reach::Entered(s);
         }
+        if let Some(s) = straight_leans(session, target, hits) {
+            return Reach::Entered(s);
+        }
         // An encounter that rolled on the walk's last step, or on the lean's,
         // holds the player through its lead-in, and the lean moved nobody: the
         // fight first, then the seat again.
@@ -674,6 +677,55 @@ pub(super) fn pad_reach(
             player_xz(session)
         ))
     }
+}
+
+/// After a diagonal lean that left the probe short, lean along each axis
+/// alone, the longer leg first, as a player squares up to a prop. A diagonal
+/// press slides along the first body it meets and stops there: `dolk2`'s
+/// prop at (91, 81), leaned on from (93, 81), has the solid prop at (93, 82)
+/// under the seat's south-west corner, and the diagonal lean pinned the
+/// player against it 14 units short of tile (92, 81), from where a lean due
+/// west reaches it. Each lean ends as soon as the probe lands. Some scene the
+/// lean carried the party into.
+fn straight_leans(
+    session: &mut NativeSession,
+    target: (i16, i16),
+    hits: &dyn Fn(&legaia_engine_core::world::World) -> bool,
+) -> Option<String> {
+    let (px, pz) = player_xz(session);
+    let (dx, dz) = (i32::from(target.0 - px), i32::from(target.1 - pz));
+    let mut axes = [(true, dx.abs()), (false, dz.abs())];
+    axes.sort_by_key(|&(_, d)| std::cmp::Reverse(d));
+    for (along_x, d) in axes {
+        if d <= 16 || hits(&session.host.world) || !walking(session) {
+            continue;
+        }
+        let lean = move |s: &NativeSession| {
+            let (x, z) = player_xz(s);
+            Some(if along_x {
+                (target.0, z)
+            } else {
+                (x, target.1)
+            })
+        };
+        let from = player_xz(session);
+        if let Some(s) = pad_lean(session, lean, 48, |s| hits(&s.host.world)) {
+            return Some(s);
+        }
+        if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
+            eprintln!(
+                "      [lean] {} toward {target:?} from {from:?} to {:?}: probe {}",
+                if along_x { "x" } else { "z" },
+                player_xz(session),
+                if hits(&session.host.world) {
+                    "lands"
+                } else {
+                    "short"
+                }
+            );
+        }
+    }
+    None
 }
 
 /// The tiles [`interact_at`] stands on to reach the target at `(nx, nz)`:
