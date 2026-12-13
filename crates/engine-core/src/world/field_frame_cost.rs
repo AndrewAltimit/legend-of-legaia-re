@@ -1275,9 +1275,10 @@ impl World {
     /// REF: FUN_80062F98, FUN_80066308, FUN_80016B6C
     pub(in crate::world) fn charge_score_vblank(&mut self) {
         let n = self.score_vsync_note_ons;
+        let flushed = self.score_prev_vsync_note_ons;
         let events = self.score_vsync_event_cycles;
         let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
-        if (n == 0 && events == 0 && !fade)
+        if (n == 0 && flushed == 0 && events == 0 && !fade)
             || !self.field_cost_priced
             || !self.toggles.field_frame_cost
             || !self.toggles.derived_frame_cost
@@ -1292,7 +1293,7 @@ impl World {
         if k == 0 || i64::from(cost) < 263 * i64::from(k) {
             return;
         }
-        let add = (super::field_frame_units::score_note_ons_x100(u32::from(n))
+        let add = (super::field_frame_units::score_vblank_x100(u32::from(n), u32::from(flushed))
             + i64::from(events) * 10_000 / super::field_frame_units::CYCLES_PER_HBLANK_X100
             + if fade {
                 super::field_frame_units::SCORE_FADE_X100
@@ -3110,9 +3111,10 @@ mod tests {
         assert_eq!(w.score_vsync_note_ons(), 0, "the count is the next tick's");
         w.score_vsync_note_ons = std::mem::take(&mut w.score_vsync_pending);
         w.charge_score_vblank();
+        // The keys alone: the flush lands in the next vblank's calc.
         let burst = w.clock.frame_cost.unwrap();
-        assert!((515..=517).contains(&burst), "{burst}");
-        // The second vblank lies past a `516`-hblank frame's time.
+        assert!((510..=512).contains(&burst), "{burst}");
+        // The second vblank lies past a `511`-hblank frame's time.
         w.clock.actor_vsync_accum = 2;
         w.charge_score_vblank();
         assert_eq!(w.clock.frame_cost, Some(burst));

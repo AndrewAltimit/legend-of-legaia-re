@@ -145,6 +145,10 @@ pub struct World {
     /// in progress (`World::score_vsync_note_ons`), taken off
     /// [`Self::score_vsync_pending`] as the tick starts.
     pub score_vsync_note_ons: u8,
+    /// The note-ons of the vblank before ([`Self::score_vsync_note_ons`] of
+    /// the last tick): their voices are flushed to the SPU in this one's calc
+    /// (`FUN_80065BAC`).
+    pub score_prev_vsync_note_ons: u8,
     /// What the host's sequencer counted for the vsync about to tick
     /// (`World::note_score_vsync`).
     pub score_vsync_pending: u8,
@@ -598,6 +602,7 @@ impl World {
             field_cost_vsync_wait: false,
             field_cost_hud_drawn: false,
             score_vsync_note_ons: 0,
+            score_prev_vsync_note_ons: 0,
             score_vsync_pending: 0,
             score_vsync_events_pending: 0,
             score_vsync_event_cycles: 0,

@@ -632,6 +632,24 @@ pub fn score_event_cycles(mixes: u32, bends: u32) -> u32 {
         .clamp(0, i64::from(u32::MAX)) as u32
 }
 
+/// The note-on's price split by the vblank that pays it. The calc keys the
+/// note in its own vblank (the trigger `FUN_80066308`, the voice scan
+/// `FUN_80066B00`); the flush `FUN_80065BAC` that writes the keyed voice to
+/// the SPU runs at the head of the next vblank's calc, one
+/// `SpuSetVoiceAttr` (`FUN_8006C048`) and one `_SpuAddrAlign`
+/// (`FUN_80069EE0`) a flagged voice, the KON after them. On a `ropeway`
+/// `P2[31]` film state at vsync `2234` (`retail-exec frame-cost
+/// --interrupts --marks 80062F98,80066B00,8006C048`, recording
+/// `_w80-s3x8/ropeway_p2_31_states`) the vblank that keys nine notes runs
+/// the calc `44909` cycles against `9119` on a quiet one (`3977` a note),
+/// and the next one `16591` against `7465`, nine attribute writes (`1014` a
+/// note); the twelve-note vblank at vsync `2184` trails `13202` into the
+/// next (`1015`). A frame whose time takes the keying vblank but not the
+/// next (its flush falls in the pacer's wait) pays the first part only:
+/// `ropeway`'s nine-note frame measures `505` hblanks against `488`.
+pub const SCORE_KEY_ON_CYCLES: i64 = 3_977;
+pub const SCORE_KEY_ON_FLUSH_CYCLES: i64 = 1_014;
+
 /// What a note-on costs a PCSX-Redux film's frame past
 /// [`SCORE_NOTE_ON_CYCLES`], the interpreter's price of its calls. Read off
 /// the frame-cost films (`13,428` game frames under the `0x2D0` rung): each
@@ -695,6 +713,18 @@ pub const SCORE_OPENING_NOTE_X100: i64 = 350;
 /// [`SCORE_NOTE_ON_FILM_EXCESS_CYCLES`]).
 pub fn score_note_ons_x100(n: u32) -> i64 {
     i64::from(n) * (SCORE_NOTE_ON_CYCLES + SCORE_NOTE_ON_FILM_EXCESS_CYCLES) * 10_000
+        / CYCLES_PER_HBLANK_X100
+}
+
+/// What one vblank's score calc adds to the frame that spans it, in
+/// hblanks x 100: the `keyed` note-ons it keys ([`SCORE_KEY_ON_CYCLES`]
+/// and the films' [`SCORE_NOTE_ON_FILM_EXCESS_CYCLES`]) and the `flushed`
+/// ones the vblank before keyed, whose voices its flush writes
+/// ([`SCORE_KEY_ON_FLUSH_CYCLES`]).
+pub fn score_vblank_x100(keyed: u32, flushed: u32) -> i64 {
+    (i64::from(keyed) * (SCORE_KEY_ON_CYCLES + SCORE_NOTE_ON_FILM_EXCESS_CYCLES)
+        + i64::from(flushed) * SCORE_KEY_ON_FLUSH_CYCLES)
+        * 10_000
         / CYCLES_PER_HBLANK_X100
 }
 
@@ -1568,9 +1598,6 @@ mod tests {
         assert!((9_000..=12_500).contains(&(one - tick)), "{one}");
     }
 
-    /// Ten note-ons in one vblank: `korout_field_door_hop`'s burst, about
-    /// `23` hblanks of score calc on the interpreter's scale and `4.5` more
-    /// on the films'.
     /// `koin1b` `P2[5]`'s BGM swap read: a sector interrupt of `3771`
     /// cycles every `0.4` vsyncs lifts a two-vsync frame of `460` hblanks
     /// by about `8`, the PCSX-Redux profile's `9428` cycles a vsync.
@@ -1590,6 +1617,21 @@ mod tests {
         assert!((47_000..=48_200).contains(&c), "{c}");
     }
 
+    /// `ropeway` `P2[31]`'s nine-note vblank: the keys in the frame that
+    /// spans it, the flush in the frame that spans the next.
+    #[test]
+    fn a_vblank_prices_its_keys_and_the_flush_before() {
+        assert_eq!(score_vblank_x100(0, 0), 0);
+        let keys = score_vblank_x100(9, 0);
+        assert!((2_000..=2_100).contains(&keys), "{keys}");
+        let flush = score_vblank_x100(0, 9);
+        assert!((420..=430).contains(&flush), "{flush}");
+        assert!(keys + flush <= score_note_ons_x100(9) + 50);
+    }
+
+    /// Ten note-ons in one vblank: `korout_field_door_hop`'s burst, about
+    /// `23` hblanks of score calc on the interpreter's scale and `4.5` more
+    /// on the films'.
     #[test]
     fn a_note_burst_prices_its_note_ons() {
         assert_eq!(score_note_ons_x100(0), 0);
