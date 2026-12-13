@@ -125,13 +125,12 @@ Two gotchas these encode:
 - **Watch *width* matters as much as address.** A `Write` BP only matches
   accesses overlapping `[addr, addr+width)`, and PCSX supports width 1/2/4 only
   - a width-2 watch at exactly `+0x14` **misses** a wider/offset store into the
-  same struct. `find_writer` covers a range by arming a unit BP per slot. (This
-  is what hid the Mei's-house door reposition behind a 2-byte no-op re-store;
-  the range watch found the real writer - a field-VM `0x23 MOVE_TO` - in one run.)
+  same struct. `find_writer` covers a range by arming a unit BP per slot (the
+  Mei's-house door reposition hides behind a 2-byte no-op re-store; its real
+  writer is a field-VM `0x23 MOVE_TO`).
 - **A Write BP fires *at* the store with live registers** (not after the
-  function returns); read `getRegisters()` directly. The earlier "stale
-  registers" symptom was a misread - the store instruction simply didn't use the
-  register in question.
+  function returns); read `getRegisters()` directly. A register that looks
+  stale there is one the store does not use.
 
 ## Early-quit signal
 

@@ -38,12 +38,12 @@ voice) goes to zero when the voice does. Over a town-scene capture the four
 give, per frame: `on || stop` 18-23 of 24 voices, `state != Stopped` 13-24,
 `on` alone 7-22, and the envelope 3-19.
 
-The same question has the same answer on the mednafen side, and it used to
-have a different one there: `ADSR.Phase` in a mednafen PSX state is
-`0 = Attack` .. `3 = Release` with **no** `Off` member, so a `phase != 0` test
-calls every drained voice audible. Both readers now key on the envelope, which
-is also where the engine mixer's own trace draws the line (`Phase::Off`), so
-all three sides of the audio-trace oracle mean the same thing by "active".
+The mednafen side answers it the same way. `ADSR.Phase` in a mednafen PSX
+state is `0 = Attack` .. `3 = Release` with **no** `Off` member, so a
+`phase != 0` test would call every drained voice audible; both readers key on
+the envelope, which is also where the engine mixer's own trace draws the line
+(`Phase::Off`), so all three sides of the audio-trace oracle mean the same
+thing by "active".
 
 ## One-shot wrappers
 

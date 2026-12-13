@@ -8,11 +8,9 @@ image. Two routes carry a patch in, and they fail differently:
 - **The image route.** PCSX-Redux applies `<image stem>.ppf` from beside the
   image it loads (logged only as `[+ppf]` on the `Loaded CD Image` line), and
   `legaia-patcher randomize` writes its `.ppf` beside its **input** disc unless
-  `--patch` names another path. Every probe that handed the emulator the
-  retail path while a randomizer run had left a `.ppf` there read patched
-  sectors - including runs that passed no `--iso` at all, because the
-  runner's default `--iso` was that path until [the harness](setup.md#the-harness)
-  started staging.
+  `--patch` names another path. A probe that hands the emulator the retail
+  path while a randomizer run has left a `.ppf` there reads patched sectors;
+  [the harness](setup.md#the-harness) stages every image to prevent it.
 - **The state route.** `SCUS_942.54` is read from the disc once, at boot. A
   save state made on a patched disc carries the patched executable in RAM
   forever, whatever disc it is later loaded onto, and so does every state
