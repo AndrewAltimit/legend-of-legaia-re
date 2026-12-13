@@ -237,7 +237,7 @@ space, so every corner saturates `SZ` and `AVSZ4` links the `GT4`s in the table'
 word. The band wash the dispatchers' tail linked there first is drawn after them and
 covers the screen: a retail table of arm `0x12` holds the `32` packets in bucket `4095`
 between the fill and the wash's two `G4`s, and its raster with or without them is the
-same picture ([the far bucket under the wash](../renderer-port.md#the-far-bucket-under-the-cast-wash)).
+same picture ([the far bucket under the wash](../renderer-port/link-order.md#the-far-bucket-under-the-cast-wash)).
 Grade `disassembly` + `capture`.
 
 The streak that crosses the screen is the spear arm 9 seats on the creature

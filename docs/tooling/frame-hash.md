@@ -102,7 +102,7 @@ the fast form, on a context that differs from a player's by that one
 attribute. Plain `--gl egl` warns. Both forms are repeatable: no tolerance is applied to either.
 
 PSX mode draws into a single-sample framebuffer of its own on either form, so its frames do not
-depend on the context's MSAA ([the native target](../subsystems/renderer-port.md#the-native-target)):
+depend on the context's MSAA ([the native target](../subsystems/renderer-port/native-target.md)):
 a retail run with `--no-msaa` and one without agree.
 
 **A 2D canvas's raster.** Read back every frame, the browser moves the overlay from GPU to

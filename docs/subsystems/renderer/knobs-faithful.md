@@ -210,7 +210,7 @@ pass discards ABE prims and a per-ABR-mode blend pass
 (`psx_blend::append_semi_tail_words`) re-draws them with the prim colour as
 `F`. Untextured TMD prims carry no texpage: the GPU blends them in the ABR its
 texpage register holds, which the last `E1` or the last textured polygon set
-([renderer-port](../renderer-port.md#the-gpu-carries-its-draw-mode)). For every
+([renderer-port](../renderer-port/psx-rendering.md#the-gpu-carries-its-draw-mode)). For every
 untextured semi prim the port draws that is mode 0. `upload_color_mesh`
 without blend words keeps every prim opaque.
 

@@ -24,7 +24,7 @@ culling, the port's render passes and knobs. How a pixel gets its colour is
   through the GTE light. The port does both by default on both hosts
   ([Lighting](#lighting)).
 - **Rasterisation defaults to clean.** `Renderer::set_psx_mode` is opt-in and
-  gates the retail vertex snap (truncated onto the 320×240 grid, with its scanline texel row), the GTE's [register limits](renderer/limits.md#the-gtes-register-limits) and [whole units](renderer/limits.md#whole-units-inside-the-limits), the GPU's [integer interpolation](renderer-port.md#the-gpus-own-interpolation), each field and battle primitive's draw at its ordering-table link, 15-bit dither and the GPU's 5-bit blend arithmetic only. Affine UVs are unconditional, and
+  gates the retail vertex snap (truncated onto the 320×240 grid, with its scanline texel row), the GTE's [register limits](renderer/limits.md#the-gtes-register-limits) and [whole units](renderer/limits.md#whole-units-inside-the-limits), the GPU's [integer interpolation](renderer-port/gpu-rules.md#the-gpus-own-interpolation), each field and battle primitive's draw at its ordering-table link, 15-bit dither and the GPU's 5-bit blend arithmetic only. Affine UVs are unconditional, and
   they are the faithful behaviour
   ([knobs](#rendering-knobs-what-is-faithful-what-is-a-choice)).
 - **Simulation is faithful with no opt-out.**

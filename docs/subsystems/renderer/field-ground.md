@@ -135,7 +135,7 @@ The buckets are also faithful only beside retail's mesh links. A bucket is
 a whole-primitive rule: retail links each mesh primitive at its own slot and
 the floor cell two slots behind its farthest corner, so a face buried under
 the floor loses to the cell or beats it whole. PSX mode links the meshes the
-same way ([the field sorts by each primitive's link](../renderer-port.md#the-field-sorts-by-each-primitives-link));
+same way ([the field sorts by each primitive's link](../renderer-port/link-order.md#the-field-sorts-by-each-primitives-link));
 the clean rasteriser depth-tests a mesh per pixel, so the near edge of a
 buried face wins against the bucket even where retail's slot for the whole
 face loses. `bylon`'s fan pits are the case: pack mesh `82` is a box whose
@@ -265,4 +265,4 @@ The flagged cells are mostly large slabs: `koin1`'s overhead boards over the
 Sol Tower lobby (meshes `96` and `106`, records `0x813` / `0x817`),
 `taiku2`'s throne dais and steps (`0x812`), cells in `town01` and `teien`.
 
-The port takes the rule in PSX mode through `DRAW_ORDER_FAR_CORNER`, with the rest of the field's linking ([renderer-port](../renderer-port.md#the-field-sorts-by-each-primitives-link)).
+The port takes the rule in PSX mode through `DRAW_ORDER_FAR_CORNER`, with the rest of the field's linking ([renderer-port](../renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)).

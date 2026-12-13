@@ -147,7 +147,7 @@ the line it is on, and left out. The same file works for a single session with
 unknown key inside a group or a rule does not stop the file loading: it has
 no effect, and the load log, `legaia-mod validate` and `asset expansion
 validate` name it as a warning (`wide_large.battle.rules[0].scal`). How the presets use the rules is in
-[the renderer notes](../subsystems/renderer-port.md#ui-layout-presets).
+[the renderer notes](../subsystems/renderer-port/ui-layout-presets.md).
 
 | Key | Where | Default | Meaning |
 |---|---|---|---|

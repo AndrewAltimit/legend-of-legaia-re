@@ -130,7 +130,7 @@ missing effect, a wrong palette, a mesh drawn that the original culled. Two
 rules make it a measurement rather than an impression. Render the engine's
 side the way the console did, at its native resolution with its rasterisation
 rules, so the comparison is not scored against an upscale
-([the native target](../subsystems/renderer-port.md#the-native-target),
+([the native target](../subsystems/renderer-port/native-target.md),
 [the image channel](retail-compare.md#the-image-channel)). And keep two
 scores: a forgiving one that says something is badly wrong, and a strict one
 that says whether the frames are the same

@@ -92,7 +92,7 @@ stays short: an older correction leaves it and keeps its row in the
   table bins on"; the quad leaf `FUN_80043C6C` runs `AVSZ4` over all four
   saturated `SZ` (`0x80043D58`), so a split quad's halves share one key. On
   Mystic Shield's degenerate fan quads the centroid sorted the pit over the smoke
-  ([renderer port](../subsystems/renderer-port.md#the-battle-sorts-by-each-primitives-link)).
+  ([renderer port](../subsystems/renderer-port/link-order.md#the-battle-sorts-by-each-primitives-link)).
 - **Zenoir's creature cannot step over its victim.** The step-over reading took
   the range window as the victim's size alone (`14 * 16`, 448 across) against a
   510-unit stride. `FUN_8004E2F0(7, victim)` also sums the creature's size, read
@@ -382,7 +382,7 @@ An arm low on the plain seat alone is the recording's pacing, not the director (
 The arms that closed are in the settled register ([battle](re-settled-threads/battle.md)) and on the [cast module](../subsystems/cast-module/notes-summon-creatures.md) page.
 
 Freed's arm 4 (`0x8A` film, `.906` at its lowest, retail vsync `653`, engine tick `677`) was the scoring instrument, not the arm. Under the PCSX-Redux instrument (`LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux`) the engine drew one-pixel dark and bright lines along the crystals' quad seams that neither the recording nor the engine's console-rule frame shows (`(2, 2, 2)` in 5-bit where retail reads `(24, 31, 31)`).
-The crystals are a raised node's far-arm mesh, which retail links as two `GT3` packets fanned on `v0`-`v3`. Emitted as a fan on shared corners, the primitive plan read each pair as one `GT4` in packet order, the instrument took the quad as folded, and its widening margins pointed inward ([the fan's record](../subsystems/renderer-port.md#a-far-arm-fan-is-two-triangles)).
+The crystals are a raised node's far-arm mesh, which retail links as two `GT3` packets fanned on `v0`-`v3`. Emitted as a fan on shared corners, the primitive plan read each pair as one `GT4` in packet order, the instrument took the quad as folded, and its widening margins pointed inward ([the fan's record](../subsystems/renderer-port/gpu-rules.md#a-far-arm-fan-is-two-triangles)).
 Drawn as two triangles under the instrument, the seams close; the `0x8A` film reads `.9643` to `.9660`, the `0x90` film, whose creature and floor slab take the same arm, `.9676` to `.9831`, and the enemy set's `teien_berserker_pre_stone_circle__B9` `.9747` to `.9910`. No film and no battle still falls. Grade `disassembly` + `capture`.
 
 Kemaro's bite (PROT 0918) parts by one pass. On the `0x90` film (retail vsync `2303`, engine tick `2204`, `.977`) the frame that first shows the bite's ring and cross still holds the spear in retail, on its way out of the right edge, and the port's spear is gone; the frame before it, retail's spear stands at rest and the port's has started (`.988`). The arm's close stands at `.999`. Arm 19 is the film's other low run (`.973`). Grade `capture`.
@@ -502,7 +502,7 @@ Answered questions: [settled battle / arts / level-up](re-settled-threads/battle
 ### The floors of a battle effect's corners
 
 **Known.** A PSX-mode battle frame hands its placed parts, draw-kind-4 nodes, ground shadows and billboards to the vertex stage as world points, which the stage reads back through the camera's `f32` rows floored to q3.12: one to three units off the eye point `ActorGtePlace` computed, mostly low in `Y` and `Z`.
-The probe `LEGAIA_DIAG_FX_EYE=1` draws those eye points themselves ([renderer port](../subsystems/renderer-port.md#what-else-a-battle-places)). The placement's camera words match the scratchpad's saved matrix and translation (`0x1F8003C8`) in `battle_retona_viguro_lv2_thunder_break_mid_cast`, and `FUN_800195A8`'s law reproduces all 400 corners of a recorded ribbon run (`captures/w59-F/s87_ribbon`).
+The probe `LEGAIA_DIAG_FX_EYE=1` draws those eye points themselves ([renderer port](../subsystems/renderer-port/posed-bodies.md#what-else-a-battle-places)). The placement's camera words match the scratchpad's saved matrix and translation (`0x1F8003C8`) in `battle_retona_viguro_lv2_thunder_break_mid_cast`, and `FUN_800195A8`'s law reproduces all 400 corners of a recorded ribbon run (`captures/w59-F/s87_ribbon`).
 Under the probe `taiku_puera_death_game` rises `.9643` to `.9943`, but every Seru film falls (net `-.29`; `-.16` with camera-relative nodes left on the float read) and 190 of 581 battle stills fall (net `-.76`; parts alone `-.028`, the summon rays of `freed_summon_mid_cast` and `swordie_summon_mid_cast` `.9999` to `.989`). Grade `capture`.
 
 **Next step.** Read one summon ray's and one Death Game card's packets out of a state's ordering table beside the node words (`+0x14`, `+0x24`, `+0x52`, `+0x72`) and the camera, and find the chain whose floors give both: the camera-relative arm (`FUN_8001CF50`), the render scale's place in the product, or a matrix the cast loads that is not the camera's.

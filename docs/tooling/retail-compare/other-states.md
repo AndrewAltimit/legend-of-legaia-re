@@ -162,7 +162,7 @@ Only a phase the warp itself reaches is seeded:
   balance; a balance off the bank is a played machine.
 - The slot machine runs in the 640-wide video mode (its init sets `0x280`).
   The PSX-mode child draws the same display, `640 x 240`
-  ([`renderer-port.md`](../../subsystems/renderer-port.md#the-native-target)),
+  ([`renderer-port.md`](../../subsystems/renderer-port/native-target.md)),
   and `exact`, `step` and `moved` compare the two displays pixel for pixel in
   their 15-bit words (`Frame::from_vram_display_hires`,
   `Frame::from_engine_capture`, `retail_compare_image::pixel_view`): a

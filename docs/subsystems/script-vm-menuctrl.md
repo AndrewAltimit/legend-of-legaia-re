@@ -672,7 +672,7 @@ The actor draw passes the whole `+0x74` word to the prim dispatcher
 `FUN_80043390` (`lw a1,0x74(s0)` at `0x8001B46C`). Its low 24 bits are the
 depth cue's far colour; its top byte is ORed into every packet the dispatcher
 builds - bit 31 into the command's semi-transparency bit, bits 24..=25 into
-each textured packet's texpage ABR ([`renderer-port.md`](renderer-port.md#semi-transparency)).
+each textured packet's texpage ABR ([`renderer-port.md`](renderer-port/psx-rendering.md#semi-transparency)).
 A non-zero top byte also engages the cue with `IR0 = +0x78 | 1`
 (`0x800433C0..0x800433CC`), which at a zero `+0x78` is the identity.
 
@@ -1189,7 +1189,7 @@ executing context, or the `CC <t> 51` target):
    The sampler also rewrites the actor's near-bucket bit `0x800000` from the new
    tile's object-grid cell (set without `0x1000`, `0x800192F8..0x80019350`), so an
    actor seated on a placed object's floor draws ten ordering-table buckets nearer
-   ([renderer-port.md](renderer-port.md#the-field-sorts-by-each-primitives-link)):
+   ([renderer-port.md](renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)):
    `dolk2` `P2[7]`'s `CC 46 51 49 78 00 0C` puts King Drake in his throne, in front
    of its back.
    The parked-sentinel tile `(0x7F, 0x7F)` seats the player in the hide box like

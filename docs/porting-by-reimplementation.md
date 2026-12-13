@@ -211,7 +211,7 @@ The line is not simply where a library ends. It depends on what a player can obs
 
 **What it produces.** A foundation that runs on hosts the original never knew, with instruction-level reference kernels (such as `seq_calc`) kept beside the practical implementation to pin the behaviour.
 
-**The gate.** [The layering gate](subsystems/engine.md#the-layering-gate) keeps kernel crates from reaching the session, renderer or a host, and a `wasm32` type-check holds the shared session free of native dependencies. What the replacement *does* is measured in step 6: the [image channel](tooling/retail-compare.md#the-image-channel) at the [native target](subsystems/renderer-port.md#the-native-target), and audio through the [audio-trace oracle](subsystems/audio/trace-oracle.md) and [real retail PCM](subsystems/audio/pcm.md).
+**The gate.** [The layering gate](subsystems/engine.md#the-layering-gate) keeps kernel crates from reaching the session, renderer or a host, and a `wasm32` type-check holds the shared session free of native dependencies. What the replacement *does* is measured in step 6: the [image channel](tooling/retail-compare.md#the-image-channel) at the [native target](subsystems/renderer-port/native-target.md), and audio through the [audio-trace oracle](subsystems/audio/trace-oracle.md) and [real retail PCM](subsystems/audio/pcm.md).
 
 **An example.** The audio stack runs both hosts from one core, with only the output differing. Its scene-entry behaviour is a sequence every host owes, and the docs record [what each missing step sounds like](subsystems/audio/bgm-scene-entry.md#the-cold-scene-entry-sequence-and-what-each-missing-step-sounds-like).
 

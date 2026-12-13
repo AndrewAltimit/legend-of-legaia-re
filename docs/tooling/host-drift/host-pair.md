@@ -183,7 +183,7 @@ screen primitives read level on both:
 
 Both hosts draw the field and the overworld through the GTE's whole registers
 ([an object's registers are floored on the
-CPU](../../subsystems/renderer-port.md#an-objects-registers-are-floored-on-the-cpu)),
+CPU](../../subsystems/renderer-port/gpu-rules.md#an-objects-registers-are-floored-on-the-cpu)),
 the page through the same kernel call per draw (`--page-init "window.__psxGteCamera=false"`
 draws the page's `f32` matrix instead, for a comparison). An NPC's rotation is retail's table pair
 on both hosts, so no draw keeps a float yaw between the table's entries. The landing tunnel's rings

@@ -334,7 +334,7 @@ impl SummonPartDraw {
     /// which is mode `0` for every part the hosts draw this way: the map
     /// display's pointer (`0xC9000000`, ABR `1`) follows the ground's ABR-0
     /// packets in retail's table, an average, not an add
-    /// (`docs/subsystems/renderer-port.md`, "The GPU carries its draw mode").
+    /// (`docs/subsystems/renderer-port/psx-rendering.md`, "The GPU carries its draw mode").
     ///
     /// The shatter word is not applied here: no shipped part that carries
     /// one draws untextured prims, and the shatter kernel splits a

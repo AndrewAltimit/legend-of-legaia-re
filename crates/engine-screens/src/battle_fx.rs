@@ -58,7 +58,7 @@ pub fn battle_fx_prims(world: &World) -> Vec<ScreenPrim> {
 /// [`battle_fx_prims`], with the weapon-trail bands, the afterimage streak
 /// and the clip-tag ribbon depth-tested at their own ordering-table links
 /// when `by_link` - the PSX-mode battle frame, whose bodies and effect parts
-/// draw by link too (`docs/subsystems/renderer-port.md`, "The battle sorts by
+/// draw by link too (`docs/subsystems/renderer-port/link-order.md`, "The battle sorts by
 /// each primitive's link"). Retail links each packet among the scene's
 /// (`FUN_800485BC` at its band's averaged entry, `FUN_801E1AB0` /
 /// `FUN_801E1D98` at the anchor's projector depth), so a body nearer the
@@ -123,7 +123,7 @@ pub fn theeder_prims(world: &World) -> Vec<ScreenPrim> {
 
 /// The battle view depth of ordering-table entry `ot`: a battle leaf links
 /// at its corners' mean `SZ` over sixteen (`AVSZ3` / `AVSZ4` under the
-/// battle shift `2`, `docs/subsystems/renderer-port.md`), and in the battle
+/// battle shift `2`, `docs/subsystems/renderer-port/link-order.md`), and in the battle
 /// units the port draws `SZ` is the clip `w`, so the entry's near edge is
 /// `w = ot * 16`, mapped through the shared projection's depth
 /// (`psx_camera::psx_projection`: `z/w = a + b/w`).

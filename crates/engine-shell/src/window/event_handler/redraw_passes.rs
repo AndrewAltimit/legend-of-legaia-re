@@ -1039,7 +1039,7 @@ impl PlayWindowApp {
     /// projection alone (`ActorGtePlace::eye_projection`), in place of world
     /// points read back through the camera's float rows. Off by default: the
     /// float read loses to it on Death Game's face cards and beats it on
-    /// nearly every other battle effect (docs/subsystems/renderer-port.md,
+    /// nearly every other battle effect (docs/subsystems/renderer-port/posed-bodies.md,
     /// "What else a battle places"). `None` off the battle, outside PSX mode
     /// and without the probe.
     fn battle_eye_projection(

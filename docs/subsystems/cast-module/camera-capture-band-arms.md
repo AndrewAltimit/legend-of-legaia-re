@@ -50,7 +50,7 @@ alternate, the page arm 3's exit drew white and the other one dark. Read off
 `noaru_lv2`'s left edge, retail's passes go `208`, `144`, `160`, `52`, and the
 engine's held `214`, `231`, `165`, `136` while its frame ring was seeded from the
 last frame; with the ring kept from the module's residency
-([renderer-port](../renderer-port.md#a-casts-frames-build-on-earlier-ones)) the
+([renderer-port](../renderer-port/overlay.md#a-casts-frames-build-on-earlier-ones)) the
 early pairs read `159` against `160` of luma and arm 4 `.862`. Grade `disassembly` +
 `capture`.
 

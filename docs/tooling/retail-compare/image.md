@@ -13,12 +13,12 @@ scored; every seeded corpus state's is. The port keeps a
 
 The channel is the accuracy metric, so the child draws the frame the way the
 GPU does: `--retail --psx-render`, PSX mode on the
-[native target](../../subsystems/renderer-port.md#the-native-target) - every
+[native target](../../subsystems/renderer-port/native-target.md) - every
 pass at the display's own `320 x 240`, with retail's vertex snap, fill rule,
 texel rounding and dither. Its capture is the native frame, compared pixel
 for pixel with the crop. A state made in PCSX-Redux is the one exception to
 the console's rules: that emulator's software GPU takes the texel without the
-console's half-texel bias, [walks a flat-shaded quad along its outline](../../subsystems/renderer-port.md#the-native-target)
+console's half-texel bias, [walks a flat-shaded quad along its outline](../../subsystems/renderer-port/native-target.md)
 instead of splitting it, starts and ends a row's span on a slanted edge a
 pixel further left, and dithers on its own table
 ([a PCSX-Redux frame keeps what the console floors](divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)), so its child runs with

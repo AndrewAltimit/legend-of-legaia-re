@@ -1,0 +1,278 @@
+# Port renderer: the native target
+
+Part of [the port's wgpu renderer](../renderer-port.md): drawing every pass at the display's own 320 x 240 and magnifying it.
+
+`Renderer::set_native_resolution(Some((320, 240)))` draws every pass of a
+frame - the 3D scene, the composited screen primitives, the text and sprite
+overlays, the fades - into an offscreen texture the size of the PSX display
+([`native_target`](../../../crates/engine-render/src/renderer/native_target.rs)),
+and presents it with a nearest-neighbour blit at the largest whole scale the
+window holds, black around it. While it is on, `Renderer::surface_size` is
+the native size, so every host lays its 2D out at stage scale 1 without
+knowing the window is larger (`Renderer::presented_size` is the window's), and
+`capture_rgba` reads back the native frame itself. The browser page does the
+same with its canvases: PSX rasterisation gives the GL canvas and the overlay
+canvas a `320 x 240` backing store and lets the browser magnify them with
+`image-rendering: pixelated`. The page also takes the window's whole step: its
+stage takes the largest whole multiple of `320` device pixels (`devicePixelRatio`
+times the CSS width) that the layout offers, and the rest of the column, or of
+the screen in fullscreen, stays letterbox (`fitPixelExact` in
+[`play.html`](../../../site/_content/play.html)). Stretched to the layout's width,
+a stage pixel would come out two or three device pixels wide by turns.
+
+In widescreen the target keeps the display's `240` lines and widens to the
+view's ratio (`widescreen::psx_target`: `320 x 240` at 4:3, `426 x 240` at
+16:9), so the vertex snap, fill rule and dither stay retail's at stage scale 1
+while the horizontal-plus view shows more of the scene. The vertex stages read
+the stage's real width, not the console's `320`. A 4:3 view is the retail frame
+the image channel scores.
+
+The target follows the display retail runs. The slot machine runs a 640-wide
+display ([`minigame-slot-machine.md`](../minigame-slot-machine.md#the-display-is-640-wide)),
+so while it is up the window's PSX frame is `640 x 240`
+(`minigame_hud::display_width`, `Renderer::set_screen_display_width`): the screen
+primitives are authored in its pixels, the stage and scene rects stand down, and
+the blit lays the frame out as the 4:3 picture the display shows, each pixel half
+as wide as it is tall. The play page sizes its canvas the same way
+(`play_screen_display_width`). Off PSX mode the stage stays 320 wide.
+
+A display filter replaces the nearest-neighbour blit and fills the window at
+the frame's aspect ([display filter](enhancements-filters.md#display-filter-enhancement-not-retail));
+the capture still reads the native frame itself.
+
+Off PSX mode the same target serves one presentation case
+(`fill_target_for`): a window just short of a whole step of the stage - at
+least `FILL_MIN_RATIO` (0.95) of the next one, as a 960x720 window that a
+768-pixel-tall screen clamps to 960x699 - draws the whole frame at that step
+(960x720) and the blit's fit branch shrinks it onto the window. Text and
+sprites keep their whole-step grid and stay lined up with the 3D, where the
+window-sized frame would fall a whole step (640x480) with black around it.
+The *Pixel-exact scaling* option (`OptionsState::integer_scale`) skips this
+case, so the stage stays on the whole step below and every stage pixel covers
+the same number of window pixels.
+Retail's persisting battle frames (`set_frame_persist`) stay a PSX-mode
+behaviour: the clean mode's fill target clears every frame as its window
+frame does.
+
+The page's context has MSAA, which cannot change after creation and which WebGL
+cannot turn off on the canvas's framebuffer. So a PSX frame on the page draws into
+a single-sample framebuffer of its own
+([`webgl-psx-target.js`](../../../site/js/webgl-psx-target.js)) and is copied to the
+canvas once: "the screen" is that framebuffer until the frame ends, reads inside
+the frame included. On the canvas itself the fill rule below would not hold, since
+a polygon edge resolves to a blend of partly covered samples. The native renderer
+is single-sample throughout, and the page's enhanced mode keeps its MSAA.
+The scene program samples its UV, Gouraud colour and corner weights at the
+centroid (`centroid` on `v_uv_pw`, `v_affine_w`, `v_flat_rgba_pw`,
+`v_prim_bary_pw` in [`webgl-shaders.js`](../../../site/js/webgl-shaders.js)): an
+edge pixel the primitive only partly covers is otherwise shaded at the pixel
+centre outside it, and the UV extrapolated there reads past the primitive's
+texels. On the battle ground grid that is the VRAM round the tile's
+`(192..=255)²` window, palette entry `0`, so every grid seam would draw as a dashed
+bright line, green on `map01` (`map01` battle frames: hundreds of such pixels
+per frame shaded at the centre, none at the centroid). A single-sample target shades at the centre
+either way, so the PSX frame is unchanged.
+That framebuffer runs bottom-up, so where a snapped edge lies exactly on a row
+of pixel centres its rasteriser hands the tie to the other side from the window's
+top-left rule: every flat 3D edge would draw a row low, and a slanted edge through pixel
+centres, or the seam of a rotated quad's two triangles, would give its pixels to the
+other triangle (a cast's shards in hairlines). So both PSX passes on the native
+target draw upside down into a copy of the frame and flip the copy back, which
+gives every edge the window's rule: the screen primitives
+(`ScreenPrimPass.drawRuns` in [`play-app.js`](../../../site/js/play-app.js)) and the
+scene pass (`TmdRenderer.sceneFlip` in
+[`webgl-tmd-assembled-scene.js`](../../../site/js/webgl-tmd-assembled-scene.js), a
+`FrameFlip` from [`webgl-psx-target.js`](../../../site/js/webgl-psx-target.js)). The
+scene pass's vertex stage mirrors y after every rule that places a corner
+(`u_flip_y` in [`webgl-shaders.js`](../../../site/js/webgl-shaders.js)), and its
+fragment stage reads the window position, the facing and the dither row the right
+way up (`fragCoord`, `frontFacing`); the copy carries depth both ways, so the
+passes after it test against the scene's depth. Ambient occlusion resolves onto
+the frame between two flipped halves. A frame drawn the right way up (a copy the
+driver refuses, or `window.__psxFlipScene=false` for a comparison) falls back to
+lifting the primitive a sixteenth of a row (`PSX_NATIVE_TIE_ROWS`), the smallest
+step its sub-pixel grid keeps, with the UV and the Gouraud colour read that much
+lower again; that settles flat edges only
+([host drift](../../tooling/host-drift.md#the-host-pair-run)).
+
+At stage scale 1 PSX mode rasterises the GPU's way, which no fragment trick
+at a window-sized target could. The snapped vertices move half a stage pixel
+down and right (`psx_native_centre`, PSX mode's `psx_params.z = 2`), so the
+host's pixel centre is the integer point the GPU tests a pixel at, and the
+host's top-left rule there is the GPU's fill rule: coverage is whole stage
+pixels, each owned by one primitive, and a sliver thinner than a pixel lands
+on the pixels the GPU gives it. The UV interpolated at that point is the GPU's,
+and the texel is that UV plus half a texel on both axes (`psx_texel_uv`) - the
+GPU's interpolators start from the vertex value plus one half, so the texel is
+the UV rounded. The half-row texel move of the window-sized mode is not used
+there: the sample point is already the row's.
+
+On a texture drawn at one texel per pixel the rounding and the
+window-sized mode's reading (the texel at the pixel centre along the row and
+at the row itself) pick the same texel; they part on scaled texturing, and
+there the rounding is what Mednafen captures show: drawn the other way,
+`ending_vignette_fullscreen`'s mean pixel error is three times what the
+rounding leaves. PCSX-Redux captures are drawn by its software GPU, which
+takes the texel with no bias - at the pixel centre along the row and at the
+row itself - so scored against the console's rule a scaled texture on a
+PCSX-Redux state reads as a miss that is the capture's rasteriser, not the
+engine. `Renderer::set_psx_texel_rule(PsxTexelRule::PcsxRedux)` samples that
+rule instead; it is an instrument, not a player mode
+([retail-compare](../../tooling/retail-compare.md#the-image-channel)).
+
+That GPU's rows also cover other pixels than the console's. It walks each
+edge in 16.16 from the corner's whole `x` and fills `[left >> 16, (right >>
+16) - 1]` on every row (`src/gpu/soft/soft.cc`, the `drawPoly*` row loops:
+`xmin = m_leftX >> 16`, `xmax = (m_rightX >> 16) - 1`), so pixel `j` is drawn
+when `left < j + 1 <= right` - the console's test at the integer point
+`j + 1`, with the tie on the other side. An edge on a whole pixel (a snapped
+corner's own column) covers the same pixels either way; a slanted edge's row
+starts and ends one pixel further left. Its rows are the console's
+(`m_yMin = y1`, `m_yMax = y3 - 1`). Under the rule the snapped vertex moves a
+hair under half a stage pixel left instead of half a pixel right
+(`psx_native_centre_rule`), which puts the host's pixel centre on that point.
+The span also starts from the left edge's own `U` / `V` and steps a whole
+pixel per pixel (`posX = m_leftU`, `posX += difX`), so pixel `j` takes the
+value at `j + fract(left)`: the fragment finds its row's left edge back along
+the row from its barycentric weights (`PCSX_SPAN_PROBE`) and samples there,
+stopping `PSX_ROW_EDGE_MARGIN` inside the triangle, so a left-edge pixel
+reads the edge's own texel. `koin3_disco_king_points_box` shows it: a dance-hall
+beam's left edge maps the bright first row of its strip texture
+(`V = 0x40`), which the capture draws as a solid one-pixel line one column
+left of where the console's rule puts the beam's first pixel.
+
+One row loop keeps a pixel the rule drops: an opaque flat-shaded textured
+triangle on a 4- or 8-bit page (`drawPoly3TEx4` / `drawPoly3TEx8`, the path
+without semi-transparency or the mask test) fills `xmax = right >> 16`, less
+one only where that leaves a pixel, so a row whose edges meet in one pixel
+paints it. A body's edge-on triangles show as hairlines. Every other polygon
+path - flat, Gouraud, textured or not, semi-transparent or not, the 15-bit
+pages, the outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and
+fills are whole rectangles.
+
+No sample point draws that row, nor the pixel a truncated edge quotient adds where
+the exact edge meets a whole pixel. A battle or field frame under the instrument
+therefore draws each primitive a hair wide (`pcsx_edge_margin`, an opaque `FT3` over its
+whole box) and the fragment keeps the pixels the integer walk fills
+(`pcsx_tri_span`, `quad_walk_span`). A field frame links each primitive at its own
+entry as a battle frame does, and the host's sample point drew a slanted wall
+seam a pixel off its walk every few rows: `rayman2_field_door_hop` reads `.9945`
+without the walk's spans and `.9998` with them.
+
+The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
+a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half
+`(v0, v1, v2)` over it (`drawPoly4TGEx4`, `drawPolyShade4`), and each half's
+truncated walk puts the shared edge a hair off the exact one. A pixel the first
+half's walk fills takes that half's texel and colour, whichever side of the exact
+edge its sample point lies (`prim_tri_walked`): on a battle ground cell or a body's
+quad the other half's plane read a texel or a colour step apart, an isolated pixel
+on the diagonal.
+
+The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
+pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
+in the 15-bit word, so mode 3's shift and mode 2's subtraction keep fractions the pair
+routine drops, and its mode 0 halves the texel ahead of the modulate
+(`pcsx_odd_pixel_foreground`). The composited screen quads a field frame links
+into the same table take the rule too (`blend_out` in the screen overlay): an
+actor's drop shadow is four mode-0 `POLY_FT4` cells, and the last pixel of each
+odd row read a step brighter than the capture where the pair's average stood in
+for `(B >> 1) + ((t5 >> 1) * c8 >> 7)`.
+
+The same emulator draws a `POLY_FT4` whole. The console splits every quad into
+two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but
+its `drawPoly4TEx8` walks the flat-shaded quad's left and right outline chains
+(`setupSectionsFlatTextured4`) and steps `U` and `V` linearly along each row
+between them. Where the four corners lie on no one UV plane the two laws map the
+texture differently, by many texels on a large quad. Under the rule, the upload
+hands the vertex stage the quad's four UVs on the normal lane, and
+`quad_walk_uv` repeats the walk per fragment. Only the TMD builders know a
+primitive's kind (`TSB_FLAT_QUAD_BIT`): a Gouraud quad of four equal colours is
+common, and it splits. `noaru_field_card_walk`'s ice floor shows it largest: a
+raster of the state's own table reads `.921` against its frame by triangles and
+`.996` by the walk, and the port's frame reads `.998` by the walk (`.913` by triangles).
+
+The walk also decides which pixels the quad covers. Its chains bound the
+polygon from the top corner down the right chain to the bottom corner and back
+up the left; the console's triangles cover the outline `0 -> 1 -> 3 -> 2`. The
+two agree until the GTE's `SX` / `SY` clamp folds a quad: two corners pinned at
+the screen limits can twist the outline into a bow-tie, whose triangles overlap
+where the walk fills the corners' hull. `balden_devil_pump_pre_multi_cutter`'s
+far shot (state `0x2E`, the camera's `TR.z` `13715`) holds the stage's grass
+panel as a `POLY_FT4` with corners `(-1024, -146)`, `(1023, 147)`, `(291, 66)`
+and `(636, 46)` in both buffers' tables. Raster by triangles, the table draws
+the panel's top edge from the first corner to the second with sky above it,
+which is the port's frame to the pixel; the capture's walk fills `0 -> 3 -> 1 ->
+2` and the grass covers the top tenth of the screen. Under the rule each corner
+of a flat quad stands in for the one whose slot it takes in the walk's outline,
+wound as the packet's first triangle is (`quad_walk_outline_corner`), so the
+two triangles cover the walk's polygon and the fragment reads the walk's UV.
+The film's state `0x2E` reads `.895` by triangles and `1.000` by the walk on the
+film's block score (`within`). Pixel for pixel it reads `.826`: the panel's top
+band, where the capture draws one dark texel a row (green `1` of `31`) and the
+port the panel's textured grass two to three steps brighter, the walk's UV or
+cue across the folded corners not carried yet. The
+console draws neither: its first triangle spans `2047` columns and the
+polygon-size limit skips it. The stand-in runs in battle frames only. On the
+field it lifts `map03_field_door_hop` (`.997` to `1.000`) but opens black holes
+in `concend_field_door_hop` and `vozz_field_card_boot` that the captures do not
+show, on passes that test the per-face winding; how the walk meets the field's
+winding test is not read yet.
+
+Taking the row itself puts a fragment on its triangle's top edge exactly on
+that edge, whose `V` is the corner's own value. The host's interpolation lands
+a hair either side of it, and truncated, the outside value reads the texel row
+above the primitive's UVs. On the battle ground grid that row lies outside the
+tile's `(192..=255)²` window: VRAM zeros, CLUT index `0` (`0x0220`), which the
+stage colour brightens to a pure-green line along every grid row whose top
+edge is on screen. Under this rule a fragment on a top edge moves down to
+`PSX_ROW_EDGE_MARGIN` inside its triangle (`psx_row_inset`), the same margin
+the window-sized mode's row move stops at; a fragment inside its triangle
+keeps its row. The console's rule needs no move: its half-texel bias already
+rounds the edge value onto the corner's row.
+
+Under the console's rule the snapped corners and the byte UVs put a texel
+boundary exactly on many pixel centres: on a battle ground grid tile, whole
+rows of them. The float interpolation lands a hair either side, differently
+on each host, and the window and the play page sampled those rows a texel
+apart (`0.4%` of a battle frame, the largest share of the hosts' remaining
+difference). Both read `PSX_TEXEL_TIE_BIAS` (a 256th of a texel) past the half
+texel, so such a tie takes the texel the exact UV rounds to on both. Against
+the mednafen states' frames the bias moves as many states up as down; the
+same bias taken below the boundary reads sixteen of eighteen moved states
+worse.
+
+The clean frame truncates its UV past the same bias. There a primitive whose
+corners share one `V` (an effect beam sampling a two-texel strip) puts every
+fragment on the tie, and the page's `uv * w / w` landed a hair under it where
+the window's `linear` varying holds the corners' value: the page read the row
+above on part of the primitive ([host drift](../../tooling/host-drift/open-differences.md#a-texel-tie-in-the-clean-frame)).
+
+The composited screen primitives take the same pixel centre and texel bias
+on the native target: a sprite drawn one texel per pixel samples the same
+texels either way, and a scaled quad - an ending vignette's photo shrunk to
+a corner - samples the GPU's.
+Under the PCSX-Redux rule they take no half-texel bias. That emulator walks a
+flat `POLY_FT4` whole from the left edge's `U` / `V` at the first column and
+the row's own `V` (`SoftRenderer::drawPoly4TEx4`, `posX = m_leftU`), and splits
+a `POLY_GT4` into triangles that read the texel at the pixel centre along the
+row (the 3D pass's rule); `screen_prim::FLAG_GOURAUD` tells the two apart. A
+quad drawn one texel per pixel reads the same texel under every rule; a scaled
+one - a fog sheet - reads its emulator's. Taking the console's bias there had
+put every fog sheet on a PCSX-Redux state half a texel off its capture.
+
+The Gouraud colour is rounded as the UV is: the console's interpolators start
+half a unit up for both. Drawn from its own packets, `keikoku_chest_pre`'s frame
+matches on `.945` of its pixels with a truncated colour and `.995` with a rounded
+one.
+
+Where along the row it is interpolated is the PCSX-Redux rule's, as the
+texel's is. That GPU's row loops start the Gouraud `R` / `G` / `B` from the
+left edge's own values beside `U` / `V` (`cR1 = m_leftR`, `cR1 += difR`), so
+pixel `j` takes the colour at `j + fract(left)` too, and under the rule the
+fragment's packet colour moves back along its row by the texel's distance
+(`pcsx_span_colour`, `pcsx_span_back`). On a steep ramp the host's own
+centre is a whole step of colour further right. Rogue Flame's rays are the
+case: each is two `GT4`s bright on their shared edge and black on the outer
+ones, under an additive blend, and at the host's centre every ray drew one
+to two pixels off along both sides
+(`battle_rugi_rogue_rogue_flame_mid_cast` `.988` against `.996`).

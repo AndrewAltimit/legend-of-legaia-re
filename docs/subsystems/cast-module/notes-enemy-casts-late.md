@@ -88,7 +88,7 @@ build on the page two frames back, and the white the arms before it raised decay
 those pages. The arm's passes run under the cast's streaming clip at span `5`, a vsync
 past the step, and a page read a fixed eight vsyncs back is one
 frame newer than retail's, so the white brightens and falls a frame ahead. Read two
-spans back ([renderer-port](../renderer-port.md#a-casts-frames-build-on-earlier-ones)), the mid-cast
+spans back ([renderer-port](../renderer-port/overlay.md#a-casts-frames-build-on-earlier-ones)), the mid-cast
 film's arm 6 reads `.993` against `.975` eight vsyncs back and arm 3 `.998` against `.995`, mean `.990` against `.987`.
 Grade `disassembly` (the arm), `capture` (the film).
 
