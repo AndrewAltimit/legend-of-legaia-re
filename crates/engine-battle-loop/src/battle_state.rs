@@ -1142,7 +1142,9 @@ pub struct BattleState {
     pub me_decode_work: u16,
     /// The hblanks the results sequencer's own work adds to the pass in
     /// flight on its two heavy passes (`frame_clock::VICTORY_PICK_PASS_WORK`,
-    /// `frame_clock::VICTORY_RESULTS_PASS_WORK`), taken by the pass's push.
+    /// `frame_clock::VICTORY_RESULTS_PASS_WORK`) and an art commit's own work
+    /// beside its decode (`frame_clock::ART_COMMIT_OWN_HBLANKS`), taken by
+    /// the pass's push.
     pub sequencer_work: u16,
     /// The same decodes in PCSX-Redux cycles
     /// (`derived_cost::me_decode_cycles`), for the derived pricing.

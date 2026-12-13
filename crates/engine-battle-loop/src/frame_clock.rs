@@ -836,6 +836,19 @@ pub const fn me_decode_steps_work(steps: u32, timing: CdTiming) -> u16 {
     }
 }
 
+/// Hblanks a party art's anim commit spends outside its `"ME"` decode on a
+/// console's and Mednafen's timing: the commit `FUN_8004AD80`'s own work under
+/// the member's tick `FUN_8002519C` and the seek-ahead selector's longer pass
+/// (`FUN_8004DA00`). The retail interpreter's console clock on the two `0x11`
+/// commit frames of a Mednafen film of `player_steal_skeleton_pre`
+/// (`retail-exec battle-cost --frame-image --console-clock --mode parts`)
+/// reads the tick's own cycles `39755` and `38781` where the frames before
+/// read `22066` and `26327`, and the selector's `10466` against `8236` and
+/// `8243`: `7.0` and `1.0` hblanks. With the decode's `61.2` the commit pass
+/// costs `411` where its neighbour costs `337`, and under a shout's polls
+/// that is the frame's third vsync at step `2`.
+pub const ART_COMMIT_OWN_HBLANKS: u16 = 8;
+
 /// A pass's census-priced `work` with `added` hblanks of work the census does
 /// not count (an art commit's decode, the results sequencer's own passes) and
 /// the vblank interrupts the added work carries the frame across: one
@@ -2164,6 +2177,21 @@ mod tests {
 
     /// A late pass counts once the pass behind it opens, and a rekeyed pass
     /// hands its own back.
+    /// The steal's first `0x11` commit under its shout's polls: the pass
+    /// before costs the port `343` hblanks of work and the decode `59`, which
+    /// Mednafen's poll share carries to `515`, a two-vsync frame at step `2`.
+    /// With the commit's own work the frame runs its third vsync, as
+    /// retail's `541` does.
+    #[test]
+    fn an_art_commits_own_work_carries_its_polled_pass_a_vsync() {
+        use legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost;
+        let (work, decode) = (343u16, 59u16);
+        assert_eq!(frame_span(mednafen_poll_cost(work + decode), 2), 2);
+        let with = mednafen_poll_cost(work + decode + ART_COMMIT_OWN_HBLANKS);
+        assert!((520..=541).contains(&with), "{with}");
+        assert_eq!(frame_span(with, 2), 3);
+    }
+
     #[test]
     fn a_step_track_counts_the_passes_that_ran_late() {
         let mut t = RetailStepTrack::parse("53 2 1\n53 2 1 late=1\n53 2 2\n53 3 2\n");

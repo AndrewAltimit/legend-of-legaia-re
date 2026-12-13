@@ -1786,7 +1786,18 @@ impl World {
                         self.toggles.battle_cd_timing,
                     ),
                 };
+                // The commit's own work beside the decode, which the console
+                // clock reads off the same frames
+                // (`frame_clock::ART_COMMIT_OWN_HBLANKS`). PCSX-Redux's
+                // decode rate was fitted on whole commit passes and holds it.
+                let own = match self.toggles.battle_cd_timing {
+                    legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux => 0,
+                    _ => legaia_engine_battle_loop::frame_clock::ART_COMMIT_OWN_HBLANKS,
+                };
                 self.battle.me_decode_work = self.battle.me_decode_work.saturating_add(w);
+                // Beside the decode, not in it: a shout's `CdlSetloc` is timed
+                // off the decode alone (`World::time_mednafen_shout`).
+                self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(own);
             }
             // The derived pricing's own term, at the reader's measured
             // cycles a part-frame.
