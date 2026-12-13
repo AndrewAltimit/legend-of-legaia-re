@@ -354,6 +354,7 @@ impl World {
         self.tick_field_xa_busy();
         // The BGM swap poller's clock (`FUN_800243F0`, once a game frame,
         // its settle and install counted in vsyncs).
+        self.audio.bgm_swap_held_call = self.audio.bgm_swap.in_flight();
         self.tick_bgm_swap(self.clock.display_frame_step.clamp(1, 255));
         // The drive under the poller's battle pre-stage: its read in flight
         // runs every vsync; the poller's pass is below, on the frame's clock.

@@ -364,6 +364,10 @@ pub struct AudioState {
     /// The poller's stage 6 ran: the host attaches the held track
     /// ([`crate::world::World::take_bgm_install_due`]).
     pub(crate) bgm_install_due: bool,
+    /// The BGM slot's walk was in flight as this tick's poller call opened:
+    /// the call runs that branch (to its stage 6), not the battle
+    /// pre-stage's ([`crate::world::World::tick_battle_prestage`]).
+    pub(crate) bgm_swap_held_call: bool,
     /// What the poller's stage 5 install of the track in flight costs the
     /// CPU (`legaia_engine_system::chunk_install::install_cycles` of its
     /// stream), which the host hands over with the start
@@ -575,6 +579,7 @@ impl AudioState {
             bgm_reattach_price_due: false,
             bgm_install_price_frames: 0,
             bgm_install_due: false,
+            bgm_swap_held_call: false,
             sound_arm: None,
             levels: legaia_save::card::RetailAudioLevels::COLD_RESET,
             field_duck_pct: None,

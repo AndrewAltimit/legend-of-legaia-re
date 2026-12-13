@@ -368,7 +368,16 @@ impl World {
             p.loader = LOADER_PARKED;
             return;
         }
-        if !game_frame || !matches!(self.mode, SceneMode::Field | SceneMode::WorldMap) {
+        // The call is one branch of three: the one that runs the BGM slot's
+        // stage 6 (`0x80024790`, which re-arms this machine) returns from
+        // the poller there, and the pre-stage's stage `0` waits for the next
+        // frame's call. `nilboa`'s Delilas intro attaches its track on
+        // vsync `838` and the battle effect file's read starts on `840`
+        // (watch of `gp+0x988` and `_DAT_8007BA98`).
+        if !game_frame
+            || self.audio.bgm_swap_held_call
+            || !matches!(self.mode, SceneMode::Field | SceneMode::WorldMap)
+        {
             return;
         }
         let p = &mut self.audio.battle_prestage;
