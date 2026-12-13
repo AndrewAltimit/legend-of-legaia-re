@@ -1713,6 +1713,11 @@ impl World {
         // `-2458` / `-6273`), which retail's walk drops for `61` cycles each;
         // priced at their record seats they read `26` hblanks a frame.
         let moves = (!table.overworld).then(|| self.object_draw_displacements());
+        // A bound object at render scale `0` skips the static arm's depth
+        // test (`0x8001B1A8..0x8001B1E0`): `uru`'s hidden one-primitive
+        // props (`+0x72 = 0`) behind the camera at vsync `1394` of
+        // `uru_p2_32` each cost `2524` cycles on retail's walk.
+        let zero_scale = self.object_zero_scale_keys();
         for p in &table.placed {
             let moved = moves
                 .as_ref()
@@ -1742,7 +1747,9 @@ impl World {
                 f.placed_unlisted_draws += 1;
                 f.placed_unlisted_prims += u32::from(p.prims);
                 f.placed_parked_draws += u32::from(is_parked);
-            } else if gte.as_ref().is_some_and(|g| placed_near_rejected(&at, g)) {
+            } else if !(!p.posed && p.object.is_some_and(|k| zero_scale.contains(&k)))
+                && gte.as_ref().is_some_and(|g| placed_near_rejected(&at, g))
+            {
                 f.placed_near_draws += 1;
                 f.placed_near_prims += u32::from(p.prims);
             } else {

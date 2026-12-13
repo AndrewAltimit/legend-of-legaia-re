@@ -239,6 +239,22 @@ impl World {
             .collect()
     }
 
+    /// The placed-object draw keys whose bound actor stands at render scale
+    /// `0` (an object-bind channel's `+0x72`, a `4C 40 00` prologue write).
+    /// The draw walk's static arm takes its depth test only on a scaled
+    /// actor (`lhu v0,0x72(s0)` / `beq v0,zero,0x8001B1E0` at `0x8001B1A8`),
+    /// so such an object goes on to the screen-box probe and the dispatcher
+    /// however near or behind the camera it stands.
+    // REF: FUN_8001ADA4 (0x8001B1A8..0x8001B1E0)
+    pub fn object_zero_scale_keys(&self) -> std::collections::HashSet<usize> {
+        self.field_vm
+            .channels
+            .iter()
+            .filter(|c| c.object_bind && c.ctx.field_72 == 0)
+            .flat_map(|c| self.object_draw_keys(c.placement_index))
+            .collect()
+    }
+
     /// Flat partition-0 record indices whose **object-bind channel** carries
     /// the actor tick's floor-follow law: `+0x10 & 0x20200` up and
     /// `0x20000000` down. The field actor tick `FUN_8003BC08` rewrites such an
