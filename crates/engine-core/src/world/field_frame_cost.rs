@@ -1652,8 +1652,14 @@ impl World {
             && self.toggles.field_cost_prim_outcomes)
             .then(|| self.npcs.cull_camera.as_ref().map(placed_cull_gte))
             .flatten();
-        let mut scratch = std::mem::take(&mut *self.field_cost_scratch.borrow_mut());
-        let mut posed_verts = Vec::new();
+        let (mut scratch, mut posed_verts, mut bones) = {
+            let mut s = self.field_cost_scratch.borrow_mut();
+            (
+                std::mem::take(&mut s.projected),
+                std::mem::take(&mut s.posed_verts),
+                std::mem::take(&mut s.bones),
+            )
+        };
         for d in &table.decorations {
             if cells.decoration_visible(i32::from(d.col), i32::from(d.row), d.radius) {
                 if let (Some(g), Some(geom)) = (
@@ -1968,11 +1974,11 @@ impl World {
             if self.toggles.field_cost_object_paths
                 && let Some(c) = self.npcs.clip_players.get(&slot)
             {
-                let pose = c.current_pose();
+                c.drawn_pose_into(None, &mut bones);
                 f.npc_path_objects += u32::from(m.objects);
                 f.npc_object_path_cycles += super::field_frame_units::object_path_cycles(
                     c.step_gate().0,
-                    &pose.bone_outputs,
+                    &bones,
                     usize::from(m.objects),
                 );
             }
@@ -2025,12 +2031,10 @@ impl World {
                 // player, `World::run_field_npc_clips`), its vertices moved
                 // by the op-`0x4B` morph first (`FUN_8001C604` substitutes
                 // them ahead of the object's matrix).
-                let bones = self
-                    .npcs
-                    .clip_players
-                    .get(&slot)
-                    .map(|c| c.current_pose().bone_outputs)
-                    .unwrap_or_default();
+                match self.npcs.clip_players.get(&slot) {
+                    Some(c) => c.drawn_pose_into(None, &mut bones),
+                    None => bones.clear(),
+                }
                 let lanes = self.live_morph_lanes(MorphOwner::Placement(slot));
                 let (c, k) = geom.price(
                     cued,
@@ -2430,9 +2434,23 @@ impl World {
                 }
             }
         }
-        *self.field_cost_scratch.borrow_mut() = scratch;
+        *self.field_cost_scratch.borrow_mut() = FieldCostScratch {
+            projected: scratch,
+            posed_verts,
+            bones,
+        };
         Some(f)
     }
+}
+
+/// [`World::field_frame_features`]' buffers, kept on the world between
+/// frames so the outcome pricing allocates nothing once they have grown:
+/// the projected corners, the posed vertices and a clip's bone outputs.
+#[derive(Debug, Default, Clone)]
+pub struct FieldCostScratch {
+    pub projected: Vec<(i32, i32, i64)>,
+    pub posed_verts: Vec<[i16; 3]>,
+    pub bones: Vec<([i16; 3], [i16; 3])>,
 }
 
 /// The interrupt time a field vsync takes on PCSX-Redux while a clip's

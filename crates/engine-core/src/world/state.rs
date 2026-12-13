@@ -98,9 +98,10 @@ pub struct World {
     /// What a harness anchored the field frame-cost model by
     /// (`World::anchor_field_frame_cost`); `0` in play.
     pub field_cost_offset: i32,
-    /// The decoration outcome pricing's projected corners, reused frame to
-    /// frame so the pricing allocates nothing (`field_deco_outcomes`).
-    pub field_cost_scratch: std::cell::RefCell<Vec<(i32, i32, i64)>>,
+    /// The outcome pricing's buffers (projected corners, posed vertices, a
+    /// clip's bone outputs), reused frame to frame so the pricing allocates
+    /// nothing (`field_deco_outcomes`).
+    pub field_cost_scratch: std::cell::RefCell<super::field_frame_cost::FieldCostScratch>,
     /// The field frame cost in force is the model's (`World::price_field_frame`),
     /// so a mode it does not price drops it.
     pub field_cost_priced: bool,
@@ -571,7 +572,7 @@ impl World {
             fog: legaia_engine_field::fog_particles::FogPool::new(),
             field_cost_table: None,
             field_cost_offset: 0,
-            field_cost_scratch: std::cell::RefCell::new(Vec::new()),
+            field_cost_scratch: Default::default(),
             field_drawn_table_cost: None,
             field_cost_priced: false,
             field_cost_xa_loaded: false,
