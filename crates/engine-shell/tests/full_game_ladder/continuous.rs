@@ -1059,7 +1059,7 @@ fn part_c_continuous_run() {
 ///
 /// A build that only moves code (a dead function, a line shift, an inlining
 /// change) deals the same hand too; that takes two builds, so it is the
-/// procedure in `docs/tooling/full-game-ladder.md#what-re-deals-a-seed`, not a test.
+/// procedure in `docs/tooling/full-game-ladder/running.md#what-re-deals-a-seed`, not a test.
 #[test]
 fn the_opening_deals_alike_in_two_processes() {
     const CHILD: &str = "LEGAIA_FGL_DEAL_CHILD";
