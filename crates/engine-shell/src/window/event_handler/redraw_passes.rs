@@ -1009,6 +1009,7 @@ impl PlayWindowApp {
             // eye-space corners under the camera's projection alone.
             let eye_mvp = self
                 .battle_eye_projection(place.as_ref(), cam)
+                .filter(|_| fx_eye_wants("billboard"))
                 .filter(|_| sprites.iter().all(|b| b.eye.is_some()));
             if sprites.is_empty() {
                 (None, None, cam)
@@ -1225,7 +1226,12 @@ impl PlayWindowApp {
                     p,
                     Some(&fx_cam.to_cols_array()),
                 )?;
-                let mvp = match (p.gte, eye_cam) {
+                let want = if p.draw.flags_52 & 0x780 != 0 {
+                    "partsrel"
+                } else {
+                    "parts"
+                };
+                let mvp = match (p.gte, eye_cam.filter(|_| fx_eye_wants(want))) {
                     (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
                     _ => None,
                 };
@@ -1278,7 +1284,18 @@ impl PlayWindowApp {
             if let Some(g) = n.gte {
                 gte_positions.clear();
                 gte_positions.extend_from_slice(&mesh.positions);
-                mvp = match eye_cam.and_then(|cam| g.apply_eye(&mut gte_positions, &cam)) {
+                use legaia_engine_effects::effect_ribbon::Kind4Builder as B;
+                let want = match n.builder {
+                    None => "shadows",
+                    Some(B::Sprite) if n.tessellated => "k4spritesplit",
+                    Some(B::Sprite) => "k4sprite",
+                    Some(B::Ribbon) => "k4ribbon",
+                    Some(B::Ring) => "k4ring",
+                };
+                mvp = match eye_cam
+                    .filter(|_| fx_eye_wants(want) || (!shadow && fx_eye_wants("kind4")))
+                    .and_then(|cam| g.apply_eye(&mut gte_positions, &cam))
+                {
                     Some(p) => Mat4::from_cols_array(&p),
                     None => fx_cam * Mat4::from_cols_array(&g.apply(&mut gte_positions)),
                 };
@@ -1699,4 +1716,12 @@ fn append_kind4_tris(out: &mut String, what: &str, mvp: &Mat4, mesh: &legaia_tmd
         }
         out.push('\n');
     }
+}
+
+/// `LEGAIA_DIAG_FX_EYE`'s filter: `1` hands every GTE-placed kind to the
+/// eye-space probe, a comma list only the kinds it names (`billboard`,
+/// `parts`, `partsrel` for camera-relative parts, `kind4`, `shadows`).
+fn fx_eye_wants(kind: &str) -> bool {
+    std::env::var("LEGAIA_DIAG_FX_EYE")
+        .is_ok_and(|v| v.trim() == "1" || v.split(',').any(|k| k.trim() == kind))
 }

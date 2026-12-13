@@ -180,6 +180,9 @@ pub struct FxPlacement {
     place: ActorGtePlace,
     node: ActorGteBone,
     scale: u16,
+    /// [`Self::apply`] aims each corner at the middle of the pixel retail's
+    /// `RTPS` writes ([`ActorGtePlace::place_node_on_pixels`]).
+    on_pixels: bool,
 }
 
 impl FxPlacement {
@@ -194,6 +197,7 @@ impl FxPlacement {
             place: *place,
             node: place.node(flags, pos, rot, scale),
             scale,
+            on_pixels: false,
         }
     }
 
@@ -201,7 +205,12 @@ impl FxPlacement {
     /// matrix it then draws under. The winding tests read the mesh before
     /// this, through the node's own model matrix.
     pub fn apply(&self, positions: &mut [[f32; 3]]) -> [f32; 16] {
-        self.place.place_node(&self.node, self.scale, positions);
+        if self.on_pixels {
+            self.place
+                .place_node_on_pixels(&self.node, self.scale, positions);
+        } else {
+            self.place.place_node(&self.node, self.scale, positions);
+        }
         self.place.placed_model()
     }
 
@@ -215,6 +224,24 @@ impl FxPlacement {
         self.place.place_node_eye(&self.node, self.scale, positions);
         Some(p)
     }
+}
+
+/// Whether a draw-kind-4 node's corners go on retail's pixels
+/// ([`FxPlacement::on_pixels`]): the sprite arm's one quad. `FUN_8002A5A4`
+/// writes its four corners as whole halfwords, the half-extents `+0x18` /
+/// `+0x1A` halved toward zero (`0x8002A674..0x8002A6C8`); case 4 falls into the
+/// model draw (`0x8001B160`), which loads the camera times the node's scaled
+/// rotation and the translation its `MVMVA` stored (`0x8001B240..0x8001B408`),
+/// and the quad leaf runs `RTPT` on those corners. Death Game's face cards are
+/// such quads (`taiku_puera_death_game`). A quad the colour word sends to bank
+/// 3's split leaf (`FUN_80045BB4`) keeps the camera's read: its sixteen pieces
+/// do not land on the pixels these corners' law gives (Bubble Crush's
+/// bubbles, `s84`).
+fn sprite_quad_on_pixels(rb: &legaia_engine_effects::effect_ribbon::RibbonDraw) -> bool {
+    rb.builder == legaia_engine_effects::effect_ribbon::Kind4Builder::Sprite
+        && !rb.tessellated
+        && !rb.shattered
+        && rb.object_effect_kind == 0
 }
 
 /// A model drawn from a mesh library by index, with its placement.
@@ -276,6 +303,12 @@ pub struct FxMeshModel {
     pub far_corner: bool,
     /// The GTE's own placement, in PSX mode ([`FxPlacement`]).
     pub gte: Option<FxPlacement>,
+    /// The draw-kind-4 emitter that built the mesh; `None` for a ground
+    /// shadow.
+    pub builder: Option<legaia_engine_effects::effect_ribbon::Kind4Builder>,
+    /// The quads go through handler bank 3's split leaf
+    /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::tessellated`]).
+    pub tessellated: bool,
 }
 
 /// Drop the triangles of `mesh` that retail's `NCLIP` winding test rejects
@@ -722,8 +755,13 @@ fn effect_model_draws_at(
                 far_corner: rb.far_corner,
                 gte: place.map(|g| {
                     let scale = (rb.object_effect_scale * 4096.0).round() as u16;
-                    FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale)
+                    FxPlacement {
+                        on_pixels: sprite_quad_on_pixels(&rb),
+                        ..FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale)
+                    }
                 }),
+                builder: Some(rb.builder),
+                tessellated: rb.tessellated,
                 mesh: rb.mesh,
             }
         })
@@ -744,7 +782,10 @@ fn effect_model_draws_at(
                 place: *g,
                 node,
                 scale: 0x1000,
+                on_pixels: false,
             }),
+            builder: None,
+            tessellated: false,
             mesh: rb.mesh,
         })
         .collect();

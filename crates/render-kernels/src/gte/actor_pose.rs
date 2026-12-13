@@ -400,6 +400,49 @@ impl ActorGtePlace {
         }
     }
 
+    /// [`Self::place_node`] with each corner aimed at the middle of the
+    /// screen pixel retail's `RTPS` writes for it: the whole `MAC1..3` of
+    /// [`Self::place_node_eye`], divided as the GTE divides (`H / SZ` through
+    /// [`super::gte_divide`], the product's arithmetic shift), and taken back
+    /// to host space at that pixel's centre on the corner's own depth. A
+    /// host's float camera then floors onto retail's `SX` / `SY` however its
+    /// rows round, where the eye point itself, read back through them, can
+    /// stand a unit off and cross a pixel edge. A corner whose divide
+    /// overflows (`2 SZ <= H`) or past `SZ 0xFFFF` keeps its eye point.
+    pub fn place_node_on_pixels(
+        &self,
+        node: &ActorGteBone,
+        scale: u16,
+        positions: &mut [[f32; 3]],
+    ) {
+        self.place_node_eye(node, scale, positions);
+        let h = i32::from(self.gte.h);
+        for p in positions {
+            let e = p.map(|c| c as i32);
+            if 2 * e[2] <= h || e[2] > 0xFFFF {
+                *p = self.world_of_eye(e);
+                continue;
+            }
+            let q = super::gte_divide(self.gte.h, e[2] as u16).0;
+            let at = |c: i32| {
+                let s = (i64::from(c.clamp(-0x8000, 0x7FFF)) * q) >> 16;
+                (s as f64 + 0.5) * f64::from(e[2]) / f64::from(h)
+            };
+            *p = self.world_of_eye_f([at(e[0]), at(e[1]), f64::from(e[2])]);
+        }
+    }
+
+    /// [`Self::world_of_eye`] of an eye point between whole units.
+    pub fn world_of_eye_f(&self, e: [f64; 3]) -> [f32; 3] {
+        let e = e.map(|c| (c * f64::from(self.eye_scale)) as f32);
+        let w = self.view_inv * glam::Vec4::new(e[0], e[1], e[2], 1.0);
+        if self.raw_out {
+            [w.x, -w.y, w.z]
+        } else {
+            [w.x, w.y, w.z]
+        }
+    }
+
     /// [`Self::place_node`] left in eye space: each corner the whole `MAC1..3`
     /// the node's `RTPS` holds, for a draw under [`eye_projection`], whose
     /// vertex stage then reads the registers back with no camera matrix
