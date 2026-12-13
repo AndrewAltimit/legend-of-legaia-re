@@ -105,7 +105,7 @@ An `A2 <id> <clip>` ExecMove, a clip-control `AB` / `AC` / `AD <id> <bit>` and a
 
 `koin3`'s dance-hall door is the case that shows it. The door object (`P0[3]`) tests `0x428` / `0x42F`: either set, it swings itself open (`2C 07`, `2C 01`, `2B 03`, `31 00`) and the doorman (`P1[2]`, id `0x26`) steps aside; both clear, the doorman steps into the doorway (`A2 26 35`), the player is glided back (`C1 F8 00 C1`), the doorman steps back (`A2 26 33`), and the door does not move.
 
-That arm carries no text: the Gold Card exchange is the doorman's own talk, whose Yes arm checks the bag for item `0x9C` (`4C DC 9C ..`) and raises `0x42F`. Stepped on the door's own context, the doorman's `AC 26 01` (hold off) and `AC 26 03` (clamp off) landed on the door's clip, so without the card the door swung open and looped its swing for the rest of the visit while the doorman stood still.
+That arm carries no text: the Gold Card exchange is the doorman's own talk, whose Yes arm checks the bag for item `0x9C` (`4C DC 9C ..`) and raises `0x42F`. The doorman's `AC 26 01` (hold off) and `AC 26 03` (clamp off) must land on the doorman: stepped on the door's own context they would land on the door's clip, and without the card the door would swing open and loop its swing while the doorman stood still.
 
 The same shape - an object record driving a placement's clip or legs - is in `dolk`, `jiji`, `nilboa`, `stone`, `taiku` / `taiku2`, `vell` and Rim Elm's `P0[1]` (census: `engine-scene/tests/object_record_placement_ops_disc.rs`). Disc-gated: `engine-scene-host/tests/koin3_gold_card_door_disc.rs`, with and without the card.
 
