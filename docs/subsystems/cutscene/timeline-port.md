@@ -214,6 +214,24 @@ switch's stage `1` and a departure's state `1` wait out the read in flight, and 
 switch holds from vsync `930` to `940`, as retail's does. The walk film seats the
 machine and its read off the state (`seat_battle_prestage`).
 
+The poller is called once a game frame from the field's frame (`0x801DA548`), after the player
+tick and ahead of the field VM, and the pre-stage block is its third branch, taken only when the
+BGM slot and the side-band slot are both settled. The port spends the read in flight every vsync at
+the top of the world tick (`World::tick_battle_prestage_drive`) and runs the poller's pass on the
+frame's own clock, ahead of the second slot's pass (`World::tick_battle_prestage`): a loader
+restart a script stores (`4C 33`'s `DAT_8007B648 = 0`, `uru` `P2[32]` at vsync `31`) meets its
+first pass on the next frame and the head read issues on `35`, as retail's does. Every consumer of
+`FUN_8003DE7C(1)` reads that one drive: the mode switch, a departure's state `1`, the side-band
+slot's stages `0` and `1`, and the BGM slot's ([bgm-swap](../audio/bgm-swap.md)).
+
+The seat reads the read's age off the driver's timeout `gp+0x958` (`0x8007BC70`): the response
+dispatcher stores `0xF0` as the read command starts (`0x8003DC54` in `FUN_8003DAA8`) and the word
+falls by one a vsync until the read ends (a watch of the word under `noaru`'s pre-stage). The read
+has its whole time less those vsyncs left. The sector count `gp+0x968` cannot say it: it reads one
+less than the sectors asked for from the issue until the second sector lands, `12` vsyncs on.
+`noaru`'s save stands `3` vsyncs into a `9`-sector section and its poll finds it done on row `13`;
+`conc2`'s stands `12` into a `PLAYER` head and is done on row `8`.
+
 ## The glide wait releases a pass after the mover's last step
 
 The camera mover `FUN_801DC0BC`

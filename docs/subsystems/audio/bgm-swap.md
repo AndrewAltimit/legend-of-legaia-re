@@ -63,6 +63,10 @@ Stage 4's commit also closes battle source 5 (`0x80024750..0x80024760`) and rest
 A script-owned swap holds its commit one frame past the stage word's `4`. The stage-3 pass that finds the read done writes the word; bit 3 rises on the stage-4 pass a game frame on (`0x800246D0`), and a sub-op `0xA` waiting on it commits in that frame, after the poller's call. The pass that reads the commit's bit 4 is the next frame's, so the attach is three passes behind the commit where a plain start's is two behind bit 3.
 `ropeway` `P2[31]`'s walk film reads its select at vsync `31` (bit 0), the word at `4` on `93`, bit 3 on `95` and the commit's bit 4 on `96`, its `VSync(0)` close holding that frame a vblank (the `sflags` and `stage` columns, PCSX-Redux). The port's walk runs the read plus a frame step to bit 3 (`BgmSwapPoller`, `World::tick_bgm_swap`).
 
+Stages `0` and `1` poll the drive (`FUN_8003DE7C(1)`, `0x800245F0`, `0x80024818`), and a pass that finds it busy stays on its stage, so the settle stage `0` arms and the read stage `2` kicks both run a frame later.
+`noaru` `P2[30]`'s `35 00 00 09` meets the battle pre-stage's `PLAYER` head read on its first pass: stage `0` reads the drive busy on row `33` and goes on at `35`, and its `0A` commit passes on `98` (a watch of `gp+0x744`, `gp+0x988` and the driver state `gp+0x980`).
+The port tests the same drive on each game frame's poller pass (`BgmSwapPoller::drive_pass`, `World::bgm_swap_drive_pass`), the battle pre-stage's read in flight as the second slot's walk and the mode switch read it.
+
 A scene's entry start does not take this time on screen. The field init calls the poller in a loop with no `VSync` until requested and loaded agree (`0x801D72D4..0x801D7320`), so the settle runs down in microseconds and the read is part of the load; the first field frame comes after the install.
 
 Measured on retail with [`autorun_bgm_swap_latency.lua`](../../../scripts/pcsx-redux/autorun_bgm_swap_latency.lua), which makes sub-op 1's store into the track word from a field state and logs the poller every vsync (frame step 2 throughout):
