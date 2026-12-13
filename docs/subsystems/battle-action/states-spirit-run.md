@@ -4,7 +4,7 @@ Part of [the battle action state machine](../battle-action.md): states `0x3C` to
 
 ## State `0x3C` - Spirit / Item - pre-arm
 
-A party caster is framed at the near depth first (`ctx[+0x6D0] = 0x800`, `0x801E3B34..0x801E3B3C`). `FUN_801D5854(actor, 6)`. Sets `actor[+0x1DA] = actor[+0x1E7]` (queued anim), the ring commit's [clip](../battle-action-helpers.md#the-commit-clip-actor0x1e7) (`9` for Item). Sets `ctx[+0x243] = 1` ("action in progress" marker). **Seeds the `(class, tier)` pair `actor[+0x1E8]` / `+0x1E9`** ([below](../battle-action-exit-gates.md#the-class-tier-seed-at-state-0x3c)). 
+A party caster is framed at the near depth first (`ctx[+0x6D0] = 0x800`, `0x801E3B34..0x801E3B3C`). `FUN_801D5854(actor, 6)`. Sets `actor[+0x1DA] = actor[+0x1E7]` (queued anim), the ring commit's [clip](../battle-action-helpers.md#the-commit-clip-actor0x1e7) (`9` for Item). Sets `ctx[+0x243] = 1` ("action in progress" marker). **Seeds the `(class, tier)` pair `actor[+0x1E8]` / `+0x1E9`** ([below](../battle-action-exit-gates.md#the-class-tier-seed-at-state-0x3c)).
 
 Item leg also writes HUD via `_DAT_80077332..+0x35C`; `actor[+0x1DF] == 0xFE` (the Point Card) → label = `s_Points_returned_801CED34`. Non-Item computes MP cost (with ability-bit half/quarter, read off a party member's record only - a monster caster pays the record price), subtracts from `actor[+0x150]` with a bare `subu`; for party_id < 3 fires `FUN_801D8DE8(7, 0)` (UI element). Always fires `FUN_801D8DE8(0x4C, 0)` (HUD label).
 
@@ -109,7 +109,7 @@ The monsters are off the stage by then. The escape raises the survived bit `0x80
 
 ## State `0x66` - Run - successful-escape teardown
 
-Writes the fade template at `DAT_801C9070` - kind 2, time `0x40`, start `(0,0,0)` → end `(0xFF,0xFF,0xFF)` (a black→white ramp drawn with kind 2 = ABR `B - F`, i.e. a fade to **black**; ramped by the `FUN_80020B00` fade-state loader) - and spawns it via `func_0x80024E80(&DAT_801C9070, 0)`. Sets `DAT_8007BD71 = 0xFE` - the **battle-end signal**, the same byte the `0x5A` wipe gate sets - so the party leaves the battle. (The earlier "run failed, battle continues" reading of this state is falsified by that signal byte; the failed-run path is `0x65 → 0x50`.) Engine: `ActionState::RunEscape` → `BattleEndCause::Escaped`; the fade is the `engine_system::fade` kernel.
+Writes the fade template at `DAT_801C9070` - kind 2, time `0x40`, start `(0,0,0)` → end `(0xFF,0xFF,0xFF)` (a black→white ramp drawn with kind 2 = ABR `B - F`, i.e. a fade to **black**; ramped by the `FUN_80020B00` fade-state loader) - and spawns it via `func_0x80024E80(&DAT_801C9070, 0)`. Sets `DAT_8007BD71 = 0xFE` - the **battle-end signal**, the same byte the `0x5A` wipe gate sets - so the party leaves the battle (the failed-run path is `0x65 → 0x50`). Engine: `ActionState::RunEscape` → `BattleEndCause::Escaped`; the fade is the `engine_system::fade` kernel.
 
 **Next:** `0x67` (terminal hold; no case body - falls through to default no-op).
 
@@ -167,7 +167,6 @@ Ported as `magic::magic_capture_phase2` over `BattleActionHost::capture_stager_t
 Once settled: re-runs the target-size framing `FUN_801F0348` (`jal` at `0x801E520C`, as `0x70`'s exit did), stores `0x50`, clears `ctx[+0x243]` / `ctx[+0x278]`, writes the 4-byte fade sentinel (`84 10 42 08`) to `ctx[+0x890]`, and walks seats `0..7` clearing `+0x21C` on every live seat and every party seat (`0x801E5254..0x801E526C`) and setting `+0x8 = 0x81000000` where `+0x04` is zero. A dead monster keeps its defeat-fade `+0x21C`.
 
 **Port.** `magic::magic_capture_finalize` over `capture_finalize_settled` and `BattleActionHost::capture_settle_view`. The engine holds a downed party seat on its defeat pose, not on entry `8`, so `World`'s view reads a dead party seat with no reaction left to play as clip `8`. Retail's wait has no bound; the port lets go after `CAPTURE_SETTLE_PASS_LIMIT` passes, as the cast band's settle waits do. The `+0x8 = 0x81000000` store is not ported: the engine's colour word rests at `0` where retail's rests at the neutral `0x20080200`, so it cannot carry the `+0x04 == 0` test, and an additive mode word on a resting seat would draw it full-bright.
-The port does not wait for every live seat to leave clip `8`, which would hold each of Cort's capture-class casts here for the length of his own cast clip.
 
 **Next:** `0x50`.
 

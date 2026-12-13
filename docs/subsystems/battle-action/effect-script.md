@@ -7,8 +7,8 @@ walker that is **not** part of this state machine: `FUN_801DEA50`, called
 only from the per-frame anim-node tick `FUN_80047430` (`jal` sites
 `0x800478B8` / `0x80047C08`, both gated on the effect-VM ready byte
 `DAT_8007BD71 == 0xFF` and paired with `FUN_801EC3E4` on the same
-arguments). A five-form reference scan finds no other caller in the corpus -
-in particular none inside the battle-action overlay itself.
+arguments). A five-form reference scan finds no other caller in the corpus,
+the battle-action overlay included.
 
 The two sites are two walks of one tick, not alternatives. The first runs
 after the cursor advance, over the clip that was playing. The tick then takes
@@ -26,9 +26,7 @@ timer `0x120`, both six step-`3` passes old). A reaction staged on a seat
 whose tick already ran waits for that seat's next tick. Port:
 `World::tick_battle_anim_pass` walks every actor that committed inside its
 own tick again at its new clip's frame (the advance's commits, and the hit
-walk's in seat order, `World::tick_battle_hit_events`); before it, the
-reaction's burst seated a pass late and drew some three vsyncs short of
-retail's growth.
+walk's in seat order, `World::tick_battle_hit_events`).
 
 Its inputs resolve entirely out of state this page already names:
 
@@ -79,7 +77,7 @@ keyed by `0x801F6418[effect]`
 ([`move-power.md`](../../formats/move-power.md) documents both tables). No sound
 is submitted on either arm - see
 [what `0x801F6418` really is](#0x801f6418-is-a-clut-row-map-not-an-sfx-map).
-The two arms carry per-code behaviour worth pinning:
+Per-code behaviour of the two arms:
 
 - **Table arm** (bit `0x80` clear, `0x801defa0..0x801df234`). The
   `0x801F6418` read is gated `code < 0x32` (`sltiu` at `0x801df0d8`) - a code
@@ -158,8 +156,8 @@ What the handle carries is a cast clip's ray burst. Songi's Hyper Wave seats
 code `0xA` (record `0x801F55F8`) and steps forward through its clip, and a
 PCSX-Redux recording of `battle_garmel_songi_hyper_wave_mid_cast` reads the
 burst node moving with Songi's `+0x34` pair, `(-32, +160)` over the cast;
-seated once and left there, the burst stands behind a caster that has walked
-on (the film reads `.960` without the re-seat, `.985` with it). Port:
+seated once and left there, the burst would stand behind a caster that has
+walked on (the film reads `.985`). Port:
 `World::reseat_effect_follow_handle` runs ahead of every stepper call
 (`action_effect_script::follow_reseat` on the scene whose `follow_legs` the
 route set for a follow code, `FOLLOW_HANDLE_CODES`); the differential
@@ -189,5 +187,3 @@ terminator maths, `RetailRotationLut`), driven per battle frame by
 `World::tick_battle_animations`; spawn requests drain via
 `World::drain_battle_effect_spawns` and route into the effect pool (direct
 form) / `World::spawn_action_table_effect` (table form), and the drain queues the table arm's `0x801F6418` CLUT stage under the retail `< 0x32` gate. The table spawn carries the arm's pose and its running scale (`action_effect_script::table_effect_scale`, computed in record order by `step_effect_script`) and the two twin records for codes `4..=6` (`engine-core` `world/effects/move_fx.rs`). The terminator's `ctx[+0x1014]` / `+0x1144` block is consumed by the afterimage streak (`action_effect_script::MoveFxStreak`) and the homing slots.
-
-Not modelled: the prologue's follow-the-actor re-seat (`BattleEffectSpawn` carries no raw-offset channel, and a staged scene is not identified back to its record).

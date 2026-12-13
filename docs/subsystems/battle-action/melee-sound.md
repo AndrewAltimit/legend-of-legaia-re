@@ -23,7 +23,7 @@ Neither site is what an ordinary swing sounds like. The whoosh, the impact and t
 `_DAT_8007BC20 < 2` (`0x801EEAB8`) and on a per-strike equality rather than a latch: `s7` must
 be non-zero **and** equal the `s4` actor's `+0x1F3` (`0x801EEA88` / `0x801EEAA0`). `s7` is the
 staged pose byte this routine commits to `+0x1DA` at `0x801EEC6C`; of the fourteen definitions
-that reach the compare only `0x801EC884` loads `+0x1F3`, so the condition really can fail. The
+that reach the compare only `0x801EC884` loads `+0x1F3`, so the condition can fail, and the
 re-read at `0x801EEB60` then skips the cue. While the word is
 non-zero, `bne v0,zero,0x801EEB70` at `0x801EEAC8` jumps over the grunt into the `0x10C` cue,
 gated on the attacker clip test and, inside the funnel, on no data stream read
@@ -33,7 +33,7 @@ unflagged leg and the `XA27` channel-4 sting is the flagged case.
 
 **Which arm an ordinary swing takes.** The per-strike equality usually fails. `scripts/pcsx-redux/autorun_w4d_melee_grunt_gate.lua` breakpoints every `s7` definition, the gate, both emission sites and the `+0x1DA` commit. Across `party_basic_attack_vs_gobu_gobu`, `battle_gaza2_prompt` and `arts_bar_astral_sword_vahn`, four party-seat visits to `0x801EEA88` all skipped at the `+0x1F3` compare: `s7` read `0x04` / `0x02` / `0x03` / `0x03` against a defender whose `+0x1F3` read `0x06` three times and `0x00` once. The live reaching definition was `0x801EDE5C` / `0x801EDEA8` / `0x801EDE78` (`+0x1EF` / `+0x1F0`) or `0x801EE374` / `0x801EE3B4` (`+0x1F1`), never `0x801EC884`. Neither `FUN_8003D53C` nor `FUN_8004FE5C` was reached.
 
-So `+0x1EF`, `+0x1F0`, `+0x1F1` and `+0x1F3` are four reaction-pose ids on the **defender**, and this routine commits one of them to the defender's `+0x1DA`. The `+0x1EF` / `+0x1F0` pair is picked by the mod-10 test at `0x801EDE40` over the queue byte the per-clip hit index `+0x1F4` selects; the `+0x1F3` load at `0x801EC884` sits behind `sltu s0,s1` at `0x801EC878`, with the `+0x16E & 0x400` guard-disable bit forcing `s0 = s1` first. The grunt goes out exactly when a strike commits the `+0x1F3` (block) reaction; an ordinary directional swing is silent. The four captures do not pin the `s0` / `s1` threshold that opens the `+0x1F3` arm.
+So `+0x1EF`, `+0x1F0`, `+0x1F1` and `+0x1F3` are four reaction-pose ids on the **defender**, and this routine commits one of them to the defender's `+0x1DA`. The `+0x1EF` / `+0x1F0` pair is picked by the mod-10 test at `0x801EDE40` over the queue byte the per-clip hit index `+0x1F4` selects; the `+0x1F3` load at `0x801EC884` sits behind `sltu s0,s1` at `0x801EC878`, with the `+0x16E & 0x400` guard-disable bit forcing `s0 = s1` first. The grunt goes out exactly when a strike commits the `+0x1F3` (block) reaction; an ordinary directional swing is silent. The `s0` / `s1` contest that opens the `+0x1F3` arm is the block roll below.
 
 **The block roll.** The `+0x1F3` arm is a contest between the two actors, run
 before any damage (`0x801EC5A8..0x801EC878`) and only when the defender has a
@@ -98,7 +98,7 @@ his live pair `(-195, -214)` to the skeleton's body pair `(20, 20)`.
 
 Port: `battle_action::attack`'s `update_strike_facing`, called by the
 `AttackChain` and `AttackRecovery` arms through
-`BattleActionHost::actor_anchor`. 
+`BattleActionHost::actor_anchor`.
 
 **The commit turns the defender.** The commit itself (`0x801EEC34..0x801EECBC`)
 skips a zero `s7` and a Stoned defender (`+0x16E & 0x4`), stores `s7` into the
@@ -126,9 +126,7 @@ flinch it got through, on every hit of a string. In `jou_theeder_v3_strike` Vahn
 is guarding: each of Theeder's swings re-commits his block at keyframe 6, and
 his live pair steps `(-39, -134)` three times. Theeder's walk, which measures his
 body pair, follows him down the stage, and the strike camera's yaw climbs with
-it. Without the cut the block's pose snapped back over the guard's feet, the
-range law read Theeder in reach, and the back-off and reach snap walked him back
-each swing. Port: `World::commit_melee_reaction` stages the reaction
+it. Port: `World::commit_melee_reaction` stages the reaction
 (`Actor::battle_reaction_stage`) and turns the defender; the defender's own
 slice of the anim walk makes the cut after its advance
 (`World::commit_staged_battle_reaction`). Off retail's frame cadence the
@@ -149,21 +147,18 @@ pair moves by the block's `+0x0E` end step alone that pass, `(-1, -1)`, then
 `(-4, -12)` a pass from the next. Gilium's own root motion stands behind the range
 poll, so it holds one pass as well. Port: `BattleState::anim_slice_roots`, the
 term each seat's slice of the anim walk left, which `drive_playing_root_motion`
-steps for a seat whose clip was committed after that slice; installed whole, the
-reaction slid a pass early and every blocked swing left both bodies `12` units
-further down the stage.
+steps for a seat whose clip was committed after that slice.
 
 The heading is the slice's too. The hit walk turns its defender to face the
 attacker (`0x801EEC34..0x801EECBC`), and on a party seat it does so after that
 seat's root motion has stepped along the heading it held, so the turn steers the
 slide from the next pass. `drive_playing_root_motion` steps every seat along the
 heading its own slice left (`BattleState::anim_slice_roots`), whether or not a
-clip was committed after it. Turned first, Vahn slid `-8` units in x on the pass
-Neo Grude's swing turned him where retail's slid `-7`, his later re-faces read off
-the drifted pairs, and the camera, which frames those pairs, stood `6` to `9` units
-off from `0x1F` to the Done band (`battle_nilboa_neo_grude_strike` `.9936` to
-`.9960` on `--retail-steps`, its camera then on retail's every row, as are
-`korb2_mage`'s and `tunnelb_mush_mush`'s).
+clip was committed after it. On the pass Neo Grude's swing turns Vahn, retail slides
+him `-7` units in x (turning ahead of the slide would make it `-8`, and every later
+re-face and camera row would read off the drift). `battle_nilboa_neo_grude_strike`
+reads `.9960` on `--retail-steps` with its camera on retail's every row, as do
+`korb2_mage` and `tunnelb_mush_mush`.
 
 **The third gate is not a character level.** `slti v0,v0,0x2` at `0x801EEAB8` reads
 `_DAT_8007BC20`, which the executable itself prints as the **`xa_flag`** debug

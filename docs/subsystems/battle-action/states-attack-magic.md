@@ -48,7 +48,7 @@ Same idle pose + facing update; waits until the staged `actor[+0x1DA]` matches t
 
 ## State `0x16` - Attack - advance
 
-Pose + facing recompute; range recheck. Out of range → stalls (`0x801E35D0`) - **no attacker movement here**; the walk is the clip's root motion in the anim tick (`FUN_80047430` `0x80047D20..0x80047E18`, gated on the same range check). On range 0: stages the tag-`0x21` close-in, then the **arrival shove** (`0x801E33EC..0x801E3490`): steps the *target's* live `+0x34`/`+0x38` **and** body `+0x3C`/`+0x40` pairs along the attacker's facing by `sin/cos >> 9`, looping while still in range - pushing the target back out to the range boundary. (An earlier revision read this as the attacker's advance loop; all four stores go through `s8`, the target.)
+Pose + facing recompute; range recheck. Out of range → stalls (`0x801E35D0`) - **no attacker movement here**; the walk is the clip's root motion in the anim tick (`FUN_80047430` `0x80047D20..0x80047E18`, gated on the same range check). On range 0: stages the tag-`0x21` close-in, then the **arrival shove** (`0x801E33EC..0x801E3490`): steps the *target's* live `+0x34`/`+0x38` **and** body `+0x3C`/`+0x40` pairs along the attacker's facing by `sin/cos >> 9`, looping while still in range - pushing the target back out to the range boundary (all four stores go through `s8`, the target).
 
 **Next:** `0x17`.
 
@@ -142,9 +142,9 @@ Gated on `ctx[+0x249] == 0`, so a victim's knockdown and get-up clips hold the b
 
 `FUN_801D5854(actor, 6)` + waits on `func_0x8003DE7C(1)` (sound bank ready). When ready, computes summon-frame index `bVar5` from `actor[+0x1DF]` (if < 0x9A: `(actor[+0x1DF] + 0x7F) * 3 + 0x80`, else `actor[+0x1DF] * 4 + 99`); writes `ctx[+0x277] = bVar5`, `ctx[+0x276] = 1`, `ctx[+0x278] = 1`, and the caster's target byte to `ctx[+0x6DC]` (`0x801E4A10`). Sets `actor[+0x1DA] = 9`, `actor[+0x1DC] |= 1`, `actor[+0x1FA]++`.
 
-The poll holds while the drive's read is in flight (`gp+0x988`, `0x8003DF70`), and the framing call above keeps walking: `14` or `16` vsyncs on every party summon recorded from `party_basic_attack_vs_gobu_gobu` (step `2`), and `15` on the full-party recordings from `battle_kor_spoon_strike` and `battle_tower_swordie_strike` (step `3`, five passes). The read runs on the wall clock, not on passes. The port has no read, so `SUMMON_INVOKE_DRIVE_VSYNCS` holds the arm until its passes have waited out `15` vsyncs, a constant fitted to those recordings; without it `0x33`'s close-up cuts in on a shorter walk, and counted as eight passes it ran a full party's arm `24` vsyncs.
+The poll holds while the drive's read is in flight (`gp+0x988`, `0x8003DF70`), and the framing call above keeps walking: `14` or `16` vsyncs on every party summon recorded from `party_basic_attack_vs_gobu_gobu` (step `2`), and `15` on the full-party recordings from `battle_kor_spoon_strike` and `battle_tower_swordie_strike` (step `3`, five passes). The read runs on the wall clock, not on passes.
 
-The read is the cast's own module, which loader B pages a few states earlier, and its length splits the recordings: the nine summons whose PROT entry is `4096`, `6144` or `8192` bytes hold `14` vsyncs and the twenty of `10240` bytes or more hold `16`, with no exception over the 29. The port reads the module image's length off the disc and holds `13` vsyncs for one of four sectors or fewer (`summon_invoke_drive_vsyncs`), seven passes at step `2` and still five at step `3`. Grade `capture` (the read time is PCSX-Redux's CD model).
+The read is the cast's own module, which loader B pages a few states earlier, and its length splits the recordings: the nine summons whose PROT entry is `4096`, `6144` or `8192` bytes hold `14` vsyncs and the twenty of `10240` bytes or more hold `16`, with no exception over the 29. The port has no read: it holds the arm until its passes have waited out a vsync count taken from the module image's length off the disc (`summon_invoke_drive_vsyncs`: `13` for four sectors or fewer, seven passes at step `2` and still five at step `3`; `SUMMON_INVOKE_DRIVE_VSYNCS = 15` otherwise and disc-free). Grade `capture` (the read time is PCSX-Redux's CD model).
 
 **Next:** `0x33`.
 
@@ -176,7 +176,7 @@ The re-read is what holds the band. PROT 0904 (Theeder), 0907 (Nighto), 0908 (Ze
 
 Runs `func_0x801F1ED4` and **holds while it returns non-zero** (`bne v0,zero,<exit>` at `0x801E4CB0`) - the stager's own phase machine paces this state. Calls `FUN_801F3C34` at `0x801E4CB8` - the [queued-magic follow-up guard](../battle-action-helpers.md#the-queued-magic-follow-up-guard-fun_801f3c34). Then iterates 8-actor table clearing `+0x21C = 0` and resetting `+0x8 = 0x81000000` for actors with `+0x4 == 0`. Calls `FUN_801E70BC` (the summon-magic level-up check - see [`reference/functions.md`](../../reference/functions.md); engine `World::accrue_summon_spell_xp` + `battle_formulas::summon_magic_levels_up`).
 The check runs only after the stager has returned, so the "magic level increased" banner rises after the module's last arm, not on the pass its hit banked the XP.
-The engine holds a band hit's XP (`CastFxState::pending_level_check`) and runs the check from this state's host call (`BattleActionHost::summon_magic_level_check`); banked at the hit, the banner covered the last arms of every film that levels.
+The engine holds a band hit's XP (`CastFxState::pending_level_check`) and runs the check from this state's host call (`BattleActionHost::summon_magic_level_check`).
 Finally cuts the timed message's hold `*(0x801F6964)` (the Seru side-effect line, `0xB4`; the counter line, `0x78`) to `1` when it is non-zero, so no line outlives the summon (port: `BattleActionHost::cut_timed_message_hold`, `World`'s message banner).
 
 **Next:** `0x37`.

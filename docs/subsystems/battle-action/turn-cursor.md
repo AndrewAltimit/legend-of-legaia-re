@@ -25,7 +25,7 @@ count) and `2` at `ctx[+0x01]` (the monster count), so an ambushed side starts
 its round partway down. Any other byte value jumps clear of all three stores
 and leaves the cursor where it was.
 
-The end-of-action bound is what settles the reading. `0x801E67B4..0x801E67C8`
+The end-of-action bound confirms it. `0x801E67B4..0x801E67C8`
 loads `ctx[+0x00]` and `ctx[+0x01]`, adds them, subtracts `ctx[+0x25]` and
 compares the freshly bumped `+0x1A` against the result - a seated-combatant
 count less a skipped tail. The quantity being compared is a position in an
@@ -198,9 +198,9 @@ monsters). The target-group walk reads the `+0x21C` twin. The two are **not** in
 reads `+0x21C == 0` where retail rejects it on `+0x4`, and a monster that dies
 mid-fade keeps `0xFF` forever because the `0x36` clear is gated on liveness.
 The cast's re-face therefore rejects an empty seat on its own test (a monster
-seat with no max HP was never stood on): counted, it sits at the origin and
-pulls a three-monster centroid a quarter of the way there - Noa's group cast
-faced `3828` where `gizam_summon_mid_cast` and `terra_summon_mid_cast` hold
+seat with no max HP was never stood on); counted, it would sit at the origin
+and pull a three-monster centroid a quarter of the way there.
+`gizam_summon_mid_cast` and `terra_summon_mid_cast` hold Noa's group cast at
 `3859`, the bearing to the three seated monsters.
 `engine-vm`'s `battle_target_group` module doc carries the full comparison and
 why seeding `+0x4` without also porting the tween would be worse than the twin.
@@ -243,7 +243,7 @@ arms `render_flag = 2` from the neutral word in the same arm
 
 The corpus stores mid-function citations as their own `<addr>.txt` files whose
 whole body is a pointer at the enclosing dump. Three land in this overlay's
-documented functions, and none of the three is even a basic-block head - each
+documented functions, and none of the three is a basic-block head - each
 is a single instruction in the middle of an expression, which is why no
 prologue and no `jr ra` appears anywhere near it.
 
@@ -253,6 +253,6 @@ prologue and no `jr ra` appears anywhere near it.
 | `0x801EC784` | `FUN_801EC3E4` (the [physical-attack damage kernel](../battle-formulas.md#physical-attack-damage---overlay_battle_action_801ec3e4)) | `addiu a0,a0,0x4140` - the low half of the `lui/addiu` pair forming the character-record base `0x80084140`, immediately before the `slot * 0x414` stride multiply. |
 | `0x801EF228` | `FUN_801EED1C` (the [arts queue-builder](../battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4)) | `addu v0,v0,v1` - the second step of that same `x*0x414` stride idiom (`((x<<6)+x)<<2 + x)<<2`), here indexing `+0x6BC` of the resolved record. |
 
-The stride idiom is worth recognising on sight: any dump opening inside
+The stride idiom: any dump opening inside
 `sll/addu/sll/addu` over a small integer, followed by an add of `0x80084140`,
 is in the middle of a character-record lookup and is not a function.

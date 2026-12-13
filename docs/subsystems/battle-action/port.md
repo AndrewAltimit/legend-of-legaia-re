@@ -15,8 +15,7 @@ Part of [the battle action state machine](../battle-action.md): staged-anim play
 
 ## Staged-anim playback (the attack band plays in-engine)
 
-The ids the SM stages into `actor.queued_anim` actually play on the battle
-actors. The id → slot/record ladder of the retail commit `FUN_8004AD80` is
+The ids the SM stages into `actor.queued_anim` play on the battle actors. The id → slot/record ladder of the retail commit `FUN_8004AD80` is
 `legaia_engine_vm::anim_vm::resolve_staged_anim`: ids `< 0x10` play their
 action-table entry directly (`0` idle, `1` walk/approach, `0xC..0xF` the
 equipment-spliced weapon swings); ids `>= 0x10` materialize **art-bank record
@@ -38,13 +37,12 @@ Four retail strike captures read `0x1E` on clip `1` (`battle_retona_king_frog_st
 
 "A byte behind the clip" is the latch, not the id pair. A monster stream that repeats a byte (`[5, 5, 0]`) stages the second `5` while the first swing plays, so `+0x1DA == +0x1D9` already; retail's natural end calls `FUN_8004AD80` regardless (`0x80047B30..0x80047B58`), and with the pair equal that is the re-commit - the clip replays from its first keyframe with its hit index zeroed.
 
-The replay matters beyond the animation: the strike loop has left for `0x1F` / `0x20` by then, so its hit is the one that lands with the cursor parked and subtracts the accumulated total from live HP.  An actor with no usable clip for a staged id releases the latch at once (a zero-length swing), so clip-less hosts keep the pre-animation pacing.
+The replay matters beyond the animation: the strike loop has left for `0x1F` / `0x20` by then, so its hit is the one that lands with the cursor parked and subtracts the accumulated total from live HP. An actor with no usable clip for a staged id releases the latch at once (a zero-length swing), so clip-less hosts keep the pre-animation pacing.
 
 Clip sources, decoded at battle entry next to the mesh assembly (`play-window`): the record[0] action streams + `swing_battle_animations` (per equipped item, runtime slots `0xC..0xF`) feed `World::set_actor_battle_action_clips`; the art bank (`art_animation_bank`, streams resolved through the `readef.DAT` `"ME"` archives via `art_me_archive`/`art_animation`) feeds `World::set_actor_battle_art_bank`.
 Monsters install no bank, so their staged ids stay plain archive entry indices across the whole range. Playback *stepping* follows the `+0x78` rate like every other entry (see [battle-data-pack.md § Art-animation bank](../../formats/battle-data-pack.md#art-animation-bank-record0-0x58)).
 
-**`+0x84` is the clip's loop count, not a second rate** - which matters here
-because it is exactly the loop-vs-once channel this section's port approximates.
+**`+0x84` is the clip's loop count, not a second rate.**
 
 The commit `FUN_8004AD80` copies the byte into both `actor+0x21B` and
 `actor+0x176 << 4` (`0x8004BDEC..0x8004BE0C`). The animation tick
@@ -58,8 +56,7 @@ same 12.4 units as the cursor, so one rewind costs it exactly one whole
 unit. The stream therefore cycles frames `[+0x85, +0x86]` that many times.
 
 The sentinel `0xFF` additionally marks the eight base-archive records
-(`ArtAnimRecord::uses_base_archive`). The parser's field is still spelled
-`rate_alt`, and its doc comment carries the correction. See
+(`ArtAnimRecord::uses_base_archive`); the parser names the byte `rate_alt`. See
 `ghidra/scripts/funcs/8004ad80.txt` and `ghidra/scripts/funcs/80047430.txt`.
 
 The port reads it: `MonsterAnimPlayer::new` seeds `loop_budget = count << 4` and the `[+0x85, +0x86]` window from the entry head (`MonsterAnimation::entry_loop_window`), and `apply_loop_window` runs the window test before the natural-end test exactly as the tick does - a `start == end` window parks the cursor and spends the overshoot, a real window rewinds by the span once per whole unit. `release_loop_window` is the `+0x176` / `+0x21B` clear a cast module performs to end an authored park early.
@@ -111,12 +108,13 @@ his `+0x21C` (`0x801E526C`), so the walk starts on the `0x50` pass after it
 (`BattleState::separation_tint_zero`). And the Done band's case 8 frames the pairs the SM read,
 one `jal` ahead of the separation, so the focus trails the walk by a pass
 (`World::battle_pre_separation_live`). On `--retail-steps` evolved Cort walks
-`(-167, 648)` to `(-117, 698)` on retail's passes, the focus on retail's words, and the
-Done band's segment reads `.638` to `.809`.
+`(-167, 648)` to `(-117, 698)` on retail's passes, with the focus on retail's words.
 
 (`sin` = `*0x8007B81C`, `cos` = `*0x8007B7F8`; a non-zero pitch `+0x44` re-derives `z` through a longer arm, `0x8004A534..0x8004A5F8`.) Everything that measures an actor from outside reads this pair: the target side of the range law `FUN_8004E2F0` and both sides of the separation pass `FUN_80050BB8`. Because it follows the live pair, an overlap the separation nudge resolves stays resolved, and the next attacker walks at where its target actually stands.
 
-The part count is the playing stream's own, the byte at `*(entry + 0x88)` (`lbu v1,0x0(s4)` before each `div`), so the average runs over the stream's channels only. A party clip the port expands per assembled object carries equipment channels past them that copy their attach bone's translation; averaged in, they held Vahn's invoke-clip centroid some nine units short in `x` on keyframes 2..5 (`30` against the stream's `39`), which the summon close-up's focus reads. The melee streams take the same count: recomputed from `battle_melee_hit_spark`'s RAM, Vahn's Somersault (`+0x1D9 = 0x11`, a 15-part stream the port draws over 17 channels) at cursor `128` and Gimard's reaction (an 11-part stream) at cursor `60` both reproduce the stored body pairs to the unit, `(-24, 95)` and `(-2, 492)`.
+The part count is the playing stream's own, the byte at `*(entry + 0x88)` (`lbu v1,0x0(s4)` before each `div`), so the average runs over the stream's channels only. A party clip the port expands per assembled object carries equipment channels past them that copy their attach bone's translation; they stay out of the average (counted in, they would put Vahn's invoke-clip centroid at `x = 30` against the stream's `39` on keyframes 2..5, which the summon close-up's focus reads).
+
+The melee streams take the same count: recomputed from `battle_melee_hit_spark`'s RAM, Vahn's Somersault (`+0x1D9 = 0x11`, a 15-part stream the port draws over 17 channels) at cursor `128` and Gimard's reaction (an 11-part stream) at cursor `60` both reproduce the stored body pairs to the unit, `(-24, 95)` and `(-2, 492)`.
 
 The port's `World::refresh_battle_body_pairs` makes the same store at the head of the locomotion pass, from the stream's channels of the pose the actor's clip player last produced (a zero centroid for an actor with no clip player, so its pair is its live pair). The live pairs it reads are the ones retail's draw reads - nothing moves them between the draw and the next anim tick - so only the pose is one frame newer; the render scale is the allocator's `0x1000`, and the pitch arm is not taken (no battle actor the port models carries a pitch).
 
