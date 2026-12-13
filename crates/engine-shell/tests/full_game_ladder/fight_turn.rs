@@ -943,6 +943,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
     BIGGEST_HIT.with(|b| b.set(0));
     ROUND_LOSS.with(|r| r.set([0; 3]));
     ROUND_HISTORY.with(|h| h.borrow_mut().clear());
+    RUNS_CAUGHT.with(|r| r.set(0));
     AOE_HIT.with(|a| a.set(0));
     CHARGE_SEEN.with(|c| c.set(false));
     AOE_GUARDED.with(|g| g.set([None; 3]));
@@ -999,6 +1000,8 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
     };
     let mut mp_mark = mp_of(session);
     let mut guarded = [false; 3];
+    // Whether a member's commit this round was Run ([`RUNS_CAUGHT`]).
+    let mut fled = false;
     let mut was_window = false;
     ITEM_TARGET.with(|t| *t.borrow_mut() = [None; 3]);
     let party_hp = |s: &NativeSession| -> Vec<u16> {
@@ -1234,6 +1237,10 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             ) {
                 guarded[i] = true;
             }
+            fled |= matches!(
+                p,
+                Some(legaia_engine_battle_loop::round_flow::PendingPartyAction::Run)
+            );
         }
         if window && !was_window {
             duel_round(
@@ -1295,6 +1302,10 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
                 })
             });
             ROUND_HISTORY.with(|h| h.borrow_mut().push(run.iter().sum()));
+            // A round that ran and is still in the fight was caught.
+            if fled {
+                RUNS_CAUGHT.with(|r| r.set(r.get() + 1));
+            }
             FIGHT_ROUNDS.with(|r| {
                 let mut r = r.borrow_mut();
                 if r.len() < 6 {
@@ -1360,6 +1371,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
         if window {
             run = [0; 3];
             guarded = [false; 3];
+            fled = false;
         }
         for (i, (a, b)) in party_prev.iter().zip(&party_now).enumerate().take(3) {
             run[i] += u32::from(a.saturating_sub(*b));
