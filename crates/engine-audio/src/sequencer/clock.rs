@@ -83,6 +83,10 @@ impl Sequencer {
         self.vsync_note_ons = 0;
         self.vsync_mixes = 0;
         self.vsync_bends = 0;
+        self.vsync_note_offs = 0;
+        self.vsync_programs = 0;
+        self.vsync_controls = 0;
+        self.vsync_extra_layers = 0;
         self.read_envelopes(spu);
         if !self.exact_tempo {
             self.pump_vsync(spu);

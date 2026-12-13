@@ -22,6 +22,7 @@
 //! REF: FUN_80062F98, FUN_800243F0
 
 use legaia_engine_audio::{Sequencer, Spu, VabBank};
+use legaia_engine_core::world::field_frame_units::ScoreEvents;
 use legaia_engine_core::world::{BGM_PARK_SENTINEL, World};
 use legaia_engine_scene_host::scene_host::{SceneHost, bgm_bank_id};
 
@@ -45,8 +46,8 @@ pub struct ScoreShadow {
     stops: u32,
     /// The slot's occupant was stopped and no start has installed since.
     stopped: bool,
-    /// The last step's channel volume / pan changes and pitch bends.
-    events: (u32, u32),
+    /// The last step's events besides its note-ons.
+    events: ScoreEvents,
 }
 
 impl ScoreShadow {
@@ -81,7 +82,7 @@ impl ScoreShadow {
     /// One vsync of the world's score: follow the world's track and pause
     /// word, step the calc once, and return its note-ons.
     pub fn step(&mut self, host: &SceneHost) -> u32 {
-        self.events = (0, 0);
+        self.events = ScoreEvents::default();
         let world = &host.world;
         let wanted = Self::wanted(world, self.track);
         let paused = world.audio.bgm_script_paused();
@@ -118,14 +119,21 @@ impl ScoreShadow {
         };
         let spu = self.spu.get_or_insert_with(Spu::new);
         seq.step_vsync(spu);
-        self.events = (seq.vsync_mixes(), seq.vsync_bends());
+        self.events = ScoreEvents {
+            mixes: seq.vsync_mixes(),
+            bends: seq.vsync_bends(),
+            note_offs: seq.vsync_note_offs(),
+            programs: seq.vsync_programs(),
+            controls: seq.vsync_controls(),
+            extra_layers: seq.vsync_extra_layers(),
+        };
         seq.vsync_note_ons()
     }
 
-    /// The last step's channel volume and pan changes and its pitch bends
-    /// (`Sequencer::vsync_mixes`, `Sequencer::vsync_bends`), the calc's
-    /// other dear events beside its note-ons (`World::note_score_vsync_events`).
-    pub fn last_events(&self) -> (u32, u32) {
+    /// The last step's events besides its note-ons (`Sequencer::vsync_mixes`,
+    /// `Sequencer::vsync_bends` and the rest), which the calc prices beside
+    /// them (`World::note_score_vsync_events`).
+    pub fn last_events(&self) -> ScoreEvents {
         self.events
     }
 

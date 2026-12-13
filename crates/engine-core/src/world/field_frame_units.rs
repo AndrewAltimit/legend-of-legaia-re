@@ -608,16 +608,20 @@ pub fn frame_interrupt_in_x100(total_x100: i64) -> i64 {
 pub const SCORE_NOTE_ON_CYCLES: i64 = 4_935;
 
 /// The score calc's price of a channel volume or pan change (controls
-/// `0x07` and `0x0A`), inclusive of its event decode: the controller
-/// dispatch `FUN_8006171C` hands it to `FUN_80060EBC` / `FUN_80060F8C`, whose
-/// `FUN_8006861C` walks the voice records and re-mixes every voice of the
-/// channel's program. On `koin1b` `P2[5]`'s burst at vsync `3746` (walk-film
-/// state at vsync `3744`, `captures/film-retail/_w80-s2x11/koin1b_p2_5_states`,
-/// `retail-exec frame-cost --interrupts --calls --funcs 80063CEC,...`) the
-/// calc runs `99440` cycles against `7545` quiet: eight note-ons, two
-/// note-offs, sixteen such changes at `1957..3743` cycles each (`2294`
-/// mean; the dear ones re-mix more voices) and three bends.
-pub const SCORE_MIX_CYCLES: i64 = 2_294;
+/// `0x07` and `0x0A`), inclusive of its event decode `FUN_80063CEC`: the
+/// controller dispatch `FUN_8006171C` hands it to `FUN_80060EBC` /
+/// `FUN_80060F8C`, whose `FUN_8006861C` walks the voice records and re-mixes
+/// every voice of the channel's program. On `koin1b` `P2[5]`'s section start
+/// at vsync `3746` (walk-film state at vsync `3744`,
+/// `captures/film-retail/_w80-s2x11/koin1b_p2_5_states`, `retail-exec
+/// frame-cost --interrupts --calls --funcs 80062F98,80063CEC,...`) the calc
+/// runs `99440` cycles against `7605` quiet, every cycle of the rise in one
+/// decode or another: eight note-ons keying nine tones (`36659`), sixteen
+/// such changes at `1957..3743` cycles each (`35812`, `2238` mean; the dear
+/// ones re-mix more voices), three bends (`10971`), two note-offs (`3268`),
+/// eight program changes (`2272`), two other controls (`1171`), the flush of
+/// the vblank before's one key-on (`1134`) and the loop's own `548`.
+pub const SCORE_MIX_CYCLES: i64 = 2_238;
 
 /// The score calc's price of a pitch bend, inclusive of its decode
 /// (`FUN_8006166C` into `FUN_80067C1C`, which re-pitches each voice of the
@@ -625,10 +629,59 @@ pub const SCORE_MIX_CYCLES: i64 = 2_294;
 /// `3657` mean.
 pub const SCORE_BEND_CYCLES: i64 = 3_657;
 
-/// The calc's cycles for a vblank's `mixes` volume / pan changes and
-/// `bends` pitch bends ([`SCORE_MIX_CYCLES`], [`SCORE_BEND_CYCLES`]).
-pub fn score_event_cycles(mixes: u32, bends: u32) -> u32 {
-    (i64::from(mixes) * SCORE_MIX_CYCLES + i64::from(bends) * SCORE_BEND_CYCLES)
+/// The score calc's price of a note-off (a note-off event or a note-on of
+/// velocity zero), inclusive of its decode: the note handler `FUN_80061B24`
+/// keys off every voice holding the key through `FUN_80067480`. `1726`
+/// (two voices) and `1542` cycles on `koin1b` `P2[5]`'s burst, `1580` on
+/// `ropeway` `P2[31]`'s vsync-`2238` state (`_w80-s3x8/ropeway_p2_31_states`):
+/// `1616` mean.
+pub const SCORE_NOTE_OFF_CYCLES: i64 = 1_616;
+
+/// The score calc's price of a program change, inclusive of its decode
+/// (`FUN_80061BF8`, `118` cycles of its own): `284` cycles each, all eight of
+/// `koin1b` `P2[5]`'s section start.
+pub const SCORE_PROGRAM_CYCLES: i64 = 284;
+
+/// The score calc's price of a control change other than channel volume and
+/// pan, inclusive of its decode (`FUN_8006171C`'s other arms store a value
+/// and return): `413` and `758` cycles on `koin1b` `P2[5]`'s burst, `586`
+/// mean.
+pub const SCORE_CONTROL_CYCLES: i64 = 586;
+
+/// The score calc's price of a note's second and later tones: the note
+/// trigger `FUN_80066308` runs the allocation scan `FUN_80066B00` and the
+/// key-on `FUN_80065978` once for each tone of the program that covers the
+/// key (`0x800664F0..0x8006684C`). `koin1b` `P2[5]`'s burst keys nine tones
+/// from eight notes; the two-tone note's trigger runs `6902` cycles against
+/// `3844` for the seven one-tone ones (`3321..3999`), `3058` a tone more.
+pub const SCORE_EXTRA_LAYER_CYCLES: i64 = 3_058;
+
+/// The score calc's events of one vblank besides its note-ons, as the host's
+/// sequencer counts them (`Sequencer::vsync_mixes` and the rest).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScoreEvents {
+    /// Channel volume and pan changes ([`SCORE_MIX_CYCLES`]).
+    pub mixes: u32,
+    /// Pitch bends ([`SCORE_BEND_CYCLES`]).
+    pub bends: u32,
+    /// Note-offs ([`SCORE_NOTE_OFF_CYCLES`]).
+    pub note_offs: u32,
+    /// Program changes ([`SCORE_PROGRAM_CYCLES`]).
+    pub programs: u32,
+    /// Other control changes ([`SCORE_CONTROL_CYCLES`]).
+    pub controls: u32,
+    /// Tones keyed past each note-on's first ([`SCORE_EXTRA_LAYER_CYCLES`]).
+    pub extra_layers: u32,
+}
+
+/// The calc's cycles for a vblank's events besides its note-ons.
+pub fn score_event_cycles(ev: ScoreEvents) -> u32 {
+    (i64::from(ev.mixes) * SCORE_MIX_CYCLES
+        + i64::from(ev.bends) * SCORE_BEND_CYCLES
+        + i64::from(ev.note_offs) * SCORE_NOTE_OFF_CYCLES
+        + i64::from(ev.programs) * SCORE_PROGRAM_CYCLES
+        + i64::from(ev.controls) * SCORE_CONTROL_CYCLES
+        + i64::from(ev.extra_layers) * SCORE_EXTRA_LAYER_CYCLES)
         .clamp(0, i64::from(u32::MAX)) as u32
 }
 
@@ -1608,13 +1661,22 @@ mod tests {
         assert!((770..=800).contains(&add), "{add}");
     }
 
-    /// The same burst's sixteen volume / pan changes and three bends: the
-    /// `47.7k` cycles of the calc's `91.9k` rise the note-ons leave.
+    /// The same burst's events besides its note-ons: sixteen volume / pan
+    /// changes, three bends, two note-offs, eight program changes, two other
+    /// controls and a second tone: `56.5k` cycles, the `56.6k` their decodes
+    /// measure.
     #[test]
-    fn a_burst_prices_its_mixes_and_bends() {
-        assert_eq!(score_event_cycles(0, 0), 0);
-        let c = score_event_cycles(16, 3);
-        assert!((47_000..=48_200).contains(&c), "{c}");
+    fn a_burst_prices_its_events() {
+        assert_eq!(score_event_cycles(ScoreEvents::default()), 0);
+        let c = score_event_cycles(ScoreEvents {
+            mixes: 16,
+            bends: 3,
+            note_offs: 2,
+            programs: 8,
+            controls: 2,
+            extra_layers: 1,
+        });
+        assert!((56_300..=56_700).contains(&c), "{c}");
     }
 
     /// `ropeway` `P2[31]`'s nine-note vblank: the keys in the frame that

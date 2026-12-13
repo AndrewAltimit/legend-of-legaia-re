@@ -1229,18 +1229,19 @@ impl World {
         self.score_vsync_pending = note_ons.min(u32::from(u8::MAX)) as u8;
     }
 
-    /// The host's sequencer fired `mixes` channel volume / pan changes and
-    /// `bends` pitch bends in the vblank that opens the vsync about to tick
-    /// (`Sequencer::vsync_mixes`, `Sequencer::vsync_bends`). Hosts call it
-    /// beside [`Self::note_score_vsync`]; the field model charges the calc's
-    /// cycles for them with its note-ons ([`Self::charge_score_vblank`],
+    /// The host's sequencer's events besides its note-ons in the vblank that
+    /// opens the vsync about to tick: channel volume / pan changes, pitch
+    /// bends, note-offs, program changes, other controls and the extra tones
+    /// of layered notes (`Sequencer::vsync_mixes` and the rest). Hosts call
+    /// it beside [`Self::note_score_vsync`]; the field model charges the
+    /// calc's cycles for them with its note-ons ([`Self::charge_score_vblank`],
     /// [`super::field_frame_units::score_event_cycles`]) under
     /// [`WorldToggles::field_cost_score_events`](super::WorldToggles::field_cost_score_events).
     ///
-    /// REF: FUN_80062F98, FUN_8006861C, FUN_80067C1C
-    pub fn note_score_vsync_events(&mut self, mixes: u32, bends: u32) {
+    /// REF: FUN_80062F98, FUN_80063CEC, FUN_8006861C, FUN_80067C1C, FUN_80067480
+    pub fn note_score_vsync_events(&mut self, events: super::field_frame_units::ScoreEvents) {
         self.score_vsync_events_pending = if self.toggles.field_cost_score_events {
-            super::field_frame_units::score_event_cycles(mixes, bends)
+            super::field_frame_units::score_event_cycles(events)
         } else {
             0
         };

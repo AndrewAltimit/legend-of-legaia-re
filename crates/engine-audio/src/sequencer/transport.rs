@@ -40,6 +40,10 @@ impl Sequencer {
             vsync_note_ons: 0,
             vsync_mixes: 0,
             vsync_bends: 0,
+            vsync_note_offs: 0,
+            vsync_programs: 0,
+            vsync_controls: 0,
+            vsync_extra_layers: 0,
             channels: [ChannelState::default(); CHANNELS],
             active: Vec::new(),
             master_vol: 127,
@@ -235,6 +239,40 @@ impl Sequencer {
     /// REF: FUN_8006166C, FUN_80067C1C
     pub fn vsync_bends(&self) -> u32 {
         self.vsync_bends
+    }
+
+    /// The note-offs the last vsync's pump fired, a note-on of velocity zero
+    /// among them: the note handler `FUN_80061B24` hands each to the key-off
+    /// `FUN_80067480` for every voice holding the key.
+    ///
+    /// REF: FUN_80061B24, FUN_80067480
+    pub fn vsync_note_offs(&self) -> u32 {
+        self.vsync_note_offs
+    }
+
+    /// The program changes the last vsync's pump fired (`FUN_80061BF8`).
+    ///
+    /// REF: FUN_80061BF8
+    pub fn vsync_programs(&self) -> u32 {
+        self.vsync_programs
+    }
+
+    /// The control changes other than channel volume and pan the last
+    /// vsync's pump fired (`FUN_8006171C`'s other arms).
+    ///
+    /// REF: FUN_8006171C
+    pub fn vsync_controls(&self) -> u32 {
+        self.vsync_controls
+    }
+
+    /// The tones the last vsync's note-ons keyed past each note's first: the
+    /// note trigger `FUN_80066308` runs the allocation scan `FUN_80066B00`
+    /// and the key-on `FUN_80065978` once for every tone of the program that
+    /// covers the key (`0x800664F0..0x8006684C`).
+    ///
+    /// REF: FUN_80066308, FUN_80066B00, FUN_80065978
+    pub fn vsync_extra_layers(&self) -> u32 {
+        self.vsync_extra_layers
     }
 
     /// How many voices the last flush with a key-on wrote registers for: what
