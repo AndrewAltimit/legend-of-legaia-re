@@ -734,6 +734,18 @@ impl World {
     /// the channel is released, and the idle's own entry (clip, effect
     /// script, cue track) goes back in. A downed seat keeps the pose it fell
     /// to, and a seat with no reaction playing is left alone.
+    ///
+    /// The cut is counted as a commit, so the seat's slice skips that pass's
+    /// advance ([`Self::tick_battle_animations_walk_of`]'s `fresh_from_hit`):
+    /// retail's module only stages the byte, and the node tick advances the
+    /// outgoing clip, takes the bit-0 cut (`0x800478EC..0x800478F8`) and
+    /// commits (`0x80047A3C`), whose `FUN_8004AD80` zeroes the cursor, so the
+    /// idle stands on keyframe 0 for the pass and advances from the next.
+    /// `chitei2_cort_pre_mystic_circle`'s party: the recording holds each
+    /// seat's idle at cursor `0` for the pass after its reaction's `368`;
+    /// uncounted, the engine's idles stood a pass ahead through the rest of
+    /// the cast.
+    // PORT: FUN_80047430 (`0x800478EC..0x80047A44`, the bit-0 cut behind the advance)
     pub(in crate::world) fn cut_battle_reaction_to_idle(&mut self, slot: usize) {
         let Some(a) = self.actors.get_mut(slot) else {
             return;
@@ -743,6 +755,7 @@ impl World {
         }
         Self::end_battle_reaction(a);
         a.battle_pose = None;
+        a.battle_clip_commits = a.battle_clip_commits.wrapping_add(1);
         self.commit_sustained_teardown(slot, 0);
         if self.actors[slot].battle_action_clips.is_some() {
             self.apply_battle_pose(
