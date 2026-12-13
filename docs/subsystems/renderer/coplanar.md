@@ -86,8 +86,8 @@ kernel the placed objects ahead of the terrain cells
 `0x80016784`). `koin1`'s prize-counter banner, a placed additive sign on its
 terrain cell's brick panel, is that tie: retail's display list holds the
 banner's packets at lower addresses than the panel's and draws them after
-the panel, and ranked terrain-first the panel lifted over the banner and hid
-it. A lift never points down: a plane visible from below (a fallen
+the panel (ranked terrain-first, the panel would lift over the banner and
+hide it). A lift never points down: a plane visible from below (a fallen
 log's underside) moves up, because a downward lift can sink it past the
 ground heightfield's `GROUND_SINK` (`vell`'s log). All three hosts that
 assemble field scenes apply the same map - the native play-window in its

@@ -140,15 +140,15 @@ resident before the scene loads, so the build hands them to
 `build_vram_targeted_layered` / `build_vram_full_layered` as a lower layer. A
 scene CLUT block replaces every lower-layer word it covers, `0x0000` entries
 included, as `LoadImage` does; scene CLUT blocks still merge among themselves,
-and a zero never overwrites a cell the scene layer already owns. Without the
-split, `init_data`'s 256-wide row-484 CLUT survived under the scene palettes'
-transparent entries: in `tower` (Sky Gardens Tower) the foliage CLUTs at
-`(192, 484)` and `(208, 484)` kept `0x8023` and the vine and grass cutouts drew
-on dark-brown cards. The same row-484 class reached about thirty field scenes
+and a zero never overwrites a cell the scene layer already owns. The split
+keeps `init_data`'s 256-wide row-484 CLUT from surviving under the scene
+palettes' transparent entries (merged, `tower`'s foliage CLUTs at `(192, 484)`
+and `(208, 484)` would keep `0x8023` and draw the vine and grass cutouts on
+dark-brown cards). The row-484 class covers about thirty field scenes
 (`town01`, `cave01`, `tunnelb`, `rayman`, `nilboa`, `bylon` among them, and
 row 485 on `dolk` / `ropeway`). On the four with a retail state in the library
-(`town01`, `dolk2`, `tunnelb`, `cave01`) every word the split changes now
-equals retail's VRAM and none did before. Both hosts build field VRAM through
+(`town01`, `dolk2`, `tunnelb`, `cave01`) every word the split changes equals
+retail's VRAM. Both hosts build field VRAM through
 this kernel. Test: `engine-core/tests/scene_clut_over_shared_layer.rs`.
 
 ### The merge is one rect's race, not a row's
@@ -160,8 +160,8 @@ laid inside another scene TIM's wider CLUT block is a palette of its own, and
 the same rect, or of a slot the later block leaves empty, keeps the earlier
 word. `retockin` (Ratayu) uploads an 8bpp TIM whose 256-entry CLUT covers
 `(64..320, 485)` with `0x8021` at `x = 80`, then the plants' 4bpp TIM with its
-palette at `(80, 485)`, entry 0 `0x0000`: retail's VRAM holds the zero, and
-under the row-wide merge the fronds' cutouts drew as near-black wedges. Test:
+palette at `(80, 485)`, entry 0 `0x0000`: retail's VRAM holds the zero (a
+row-wide merge would draw the fronds' cutouts as near-black wedges). Test:
 `legaia_tmd::vram_targeted`'s `a_palette_inside_another_scene_block_lands_its_zero`.
 
 ### Field static-object placement (town01)

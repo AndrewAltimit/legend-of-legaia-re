@@ -48,8 +48,8 @@ shard links only while `0x155 * sum SZ >> 12` lies in `0xA1..0x4000`: a mean
 depth of about `645` in battle, ten times the plain near floor. Palma's
 (PROT 0928) arm 6 is the case: the four shell nodes it breaks on the zero row
 fly toward the lens, and from `v = 48` retail's frame holds none of the near
-ones, where a port without the window painted them as an orange sheet across
-half the screen (film pair `.571`, `.999` with it).
+ones (without the window they paint an orange sheet across half the screen;
+the film reads `.999`).
 
 A quad is two triangles, `(v0, v1, v2)` and `(v1, v2, v3)`, each with its own
 centroid (the quad's second centroid is summed at `0x80029E4C..0x80029EC4`

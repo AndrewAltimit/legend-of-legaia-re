@@ -115,9 +115,9 @@ anchor) and clustered greedily (`CLUSTER_MERGE_DIST`; clusters wider than
 `CLUSTER_MAX_EXTENT` are dropped as sheets). A light sits `LIGHT_LIFT` above
 its geometry so it pools onto the floor. A prop's set is read from its mesh
 posed on the first frame of its clip (`field_anim::record_frame_pose`), the
-pose the window draws before the clip player runs: unposed, a clip prop's
-parts all sit at its origin, and a lamp its clip lifts onto a post or a roof
-lit the ground under it. The set follows the actor's
+pose the window draws before the clip player runs (unposed, a clip prop's
+parts all sit at its origin, so a lamp its clip lifts onto a post or a roof
+would light the ground under it). The set follows the actor's
 live anchor every frame (`World::field_npc_live_anchor`). The
 `MAX_SCENE_LIGHTS` (8) lights nearest the player shade each frame, scaled by
 the mood's lamp strength; attenuation is `(1 - (d/r)^2)^2` with a

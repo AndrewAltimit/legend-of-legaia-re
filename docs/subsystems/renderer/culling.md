@@ -190,7 +190,7 @@ native window via each placed draw's `CellKey`, the play page by the
 draw's `placeIdx`). `edkorout`'s two sky shells at `(8512, 8000)` carry it:
 in the credits' window shot their origin sits beside the eye, and a retail
 film of that shot shows the sky through the window (`+0x52 = 0x20` on both
-in its RAM) where the port, rejecting them, drew black.
+in its RAM), not the black a near reject would leave.
 
 The draw-kind-`4` arm makes the same test after its emitter has built the node's
 geometry (`0x8001B160..0x8001B1DC`): a node on render mode `6` (`+0x5A`) is skipped
@@ -199,15 +199,15 @@ under view depth `0xA1`, any other with a non-zero `+0x72` under `0xA0`, unless
 carries `0x80` (`0x8001AE00`); any other stores `+0x34 = 0x7D0` (`0x8001AE40`) and
 always draws. Move-VM op `0x15` clears the bit with a `+0x52` that sets `0x400`, so
 a camera-relative node (`+0x52 & 0x780`) is never skipped: Gimard's camera-locked
-fans read `0x00044800` beside `+0x52 = 0x780` in a `--retail-parts` recording, and
-taking them by their camera-space origin dropped them and read Gimard's film `.774`
-for `.985`. The depth is the world position's under the camera
+fans read `0x00044800` beside `+0x52 = 0x780` in a `--retail-parts` recording
+(taken by their camera-space origin they would be dropped; Gimard's film reads
+`.985`). The depth is the world position's under the camera
 (`0x8001AE0C..0x8001AE34`), not the draw's camera-relative placement. So a cast's ring, fan or tube whose origin the camera
 passes is dropped whole, in battle as on the field. Nova's whirlwind wall (PROT
 0913, records `0x801F87F0` / `0x801F8790`, a cloud-textured tube) is the case: a
 `--retail-parts` recording reads the wall's `+0x34` falling through `129` and on to
 `-1089` as arm 16's camera rises up the tube, and a RAM image of that arm holds
-no packet of it, where the port drew the tube's far side over the black. Both hosts
+no packet of it. Both hosts
 drop such a node from the shared draw-kind-`4` list
 (`effect_ribbon::node_near_reject_depth`, tested in `effect_draws::effect_model_draws`
 on the node origin's `SZ`). Grade `disassembly` + `capture`.
@@ -274,5 +274,5 @@ Retail's `SZ` is an integer the GTE computes from integer inputs; the port's
 is a float composed through the camera's matrices and carries a few
 thousandths of error. Puera's arm-12 glow ring is locked in view space at
 `SZ = 64`, its mean `OTZ` in battle exactly the floor `0x10`: floored
-without the slack, a corner that came out at `63.999` dropped the whole ring
-on about one frame in ten, and the glow flickered.
+without the slack, a corner at `63.999` would drop the whole ring on about
+one frame in ten.

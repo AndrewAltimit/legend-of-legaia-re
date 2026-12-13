@@ -18,7 +18,7 @@ axes, so each knob states both:
 Replays and `retail-compare` captures force the enhancements off, so recorded
 sessions and the parity oracles stay on the faithful render.
 
-Two things are routinely mis-stated about this table:
+Two clarifications about this table:
 
 - **Lighting is not a `psx_mode` knob, and the default is already
   faithful.** The game's meshes go through the VRAM-mesh and vertex-colour
