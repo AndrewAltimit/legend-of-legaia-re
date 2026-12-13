@@ -3445,16 +3445,20 @@ pub fn disc_font(bin: &Path) -> Option<legaia_font::Font> {
             .map(|(_, rec)| rec.clone())
     };
     let prot = find("PROT.DAT")?;
-    let scus_rec = find(USA_EXECUTABLE)?;
     let sector = psx_iso::raw::USER_DATA_SIZE as u64;
-    let mut scus = Vec::new();
-    raw.read_user_data(
-        scus_rec.lba,
-        scus_rec.size.div_ceil(sector as u32),
-        &mut scus,
-    )
+    // The executable in USA coordinates: a mapped PAL build's width table is
+    // then read at the address the font reader knows.
+    let raw = std::cell::RefCell::new(raw);
+    let scus = legaia_prot::build_map::usa_executable(&|name| {
+        let rec = find(name).ok_or_else(|| anyhow::anyhow!("{name} is not on the disc"))?;
+        let mut out = Vec::new();
+        raw.borrow_mut()
+            .read_user_data(rec.lba, rec.size.div_ceil(sector as u32), &mut out)?;
+        out.truncate(rec.size as usize);
+        Ok(out)
+    })
     .ok()?;
-    scus.truncate(scus_rec.size as usize);
+    let mut raw = raw.into_inner();
     let start = legaia_font::FONT_TIM_PROT_DAT_OFFSET;
     let end = start + legaia_font::FONT_TIM_LEN as u64;
     let first = start / sector;
@@ -5150,8 +5154,10 @@ mod tests {
         assert_eq!(info.executable, USA_EXECUTABLE);
         assert_eq!(info.bin, disc);
         eprintln!("[ran] {} validates ({})", disc.display(), info.executable);
-        // Sibling dumps, when present: the USA `.cue` resolves to its `.bin`;
-        // another region's disc reads fine but is refused as the wrong disc.
+        // Sibling dumps, when present: a `.cue` resolves to its `.bin`. The
+        // USA disc and a mapped PAL build validate, each under its own
+        // executable; any other release reads fine but is refused as the
+        // wrong disc.
         let Some(dir) = disc.parent() else { return };
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let p = entry.path();
@@ -5161,12 +5167,39 @@ mod tests {
             match validate_disc(&p) {
                 Ok(i) => {
                     assert_eq!(i.path, p);
-                    assert_eq!(i.executable, USA_EXECUTABLE);
+                    assert_eq!(i.version().executable(), i.executable);
+                    assert_eq!(i.is_experimental(), i.executable != USA_EXECUTABLE);
                     eprintln!("[ran] {} -> {}", p.display(), i.bin.display());
                 }
                 Err(e @ DiscProblem::WrongDisc { .. }) => eprintln!("[ran] refused: {e}"),
                 Err(e) => panic!("{}: unexpected {e:?}", p.display()),
             }
         }
+    }
+
+    /// A French, German or Italian disc validates as an experimental build,
+    /// its dialog font builds, and it is no base for a USA disc patch
+    /// (disc-gated: skips and passes without `LEGAIA_PAL_DISC_BIN`).
+    #[test]
+    fn a_mapped_pal_disc_validates_as_experimental() {
+        let Some(disc) = std::env::var_os("LEGAIA_PAL_DISC_BIN")
+            .map(PathBuf::from)
+            .filter(|p| p.is_file())
+        else {
+            eprintln!("[skip] LEGAIA_PAL_DISC_BIN unset");
+            return;
+        };
+        let info = validate_disc(&disc).expect("a mapped PAL disc validates");
+        assert_ne!(info.executable, USA_EXECUTABLE);
+        assert!(info.is_experimental());
+        assert!(info.version().is_pal());
+        assert!(info.version().support_note().contains(&info.executable));
+        let font = disc_font(&disc).expect("the PAL dialog font builds from the disc");
+        assert!(font.advance_of(b'i') < font.advance_of(b'M'));
+        // e-acute: a cell the USA width table leaves empty.
+        assert!(font.advance_of(0x82) > 1);
+        let refused = apply_disc_patch(&info, Path::new("unused.ppf"), Path::new("unused"))
+            .expect_err("no USA patch on a PAL base");
+        assert!(refused.contains(&info.executable), "{refused}");
     }
 }

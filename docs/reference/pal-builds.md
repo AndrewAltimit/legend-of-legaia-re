@@ -35,15 +35,17 @@ The text encoding, the accent cells and the route that lifts an official transla
 | Recognised by name (`legaia-extract`, launcher, play page) | yes | yes | yes |
 | `legaia-extract`, all eight steps | yes | yes | yes |
 | Scene assets load (`legaia-engine info`) | yes | yes | yes |
-| Desktop engine: title, New Game, opening, first town | yes | not run past the first town | not run past the first town |
+| Desktop engine: title, New Game, the opening cutscene, the first town | yes | yes | yes |
+| A battle: a round of commands, a spell, damage | yes | not run | not run |
 | Dialog in the disc's language, accents drawn | yes | yes | yes |
 | Item names and descriptions, pause-menu labels in the disc's language | yes | yes | yes |
-| Battles, shops, minigames, the rest of the story | not verified | not verified | not verified |
+| Battle command labels in the disc's language | partly | not run | not run |
+| Shops, minigames, the rest of the story | not verified | not verified | not verified |
 | Browser play page | refused, by name | refused, by name | refused, by name |
 | Patcher, randomizer, translation import, disc patches | USA only | USA only | USA only |
 | PAL game rules (spoils, no stat boost) and 50 Hz timing | not modelled | not modelled | not modelled |
 
-"Yes" rows are backed by a run or a test: the disc-gated tests in `crates/engine-scene/tests/pal_disc_real.rs` (set `LEGAIA_PAL_DISC_BIN` to any of the three images) and a `play-window` run from the title screen into the opening and the first town. Nothing has been compared against the PAL game running in an emulator, so "yes" means *the engine shows this*, not *the engine matches retail PAL here*.
+"Yes" rows are backed by a run or a test: the disc-gated tests (set `LEGAIA_PAL_DISC_BIN` to any of the three images; `crates/engine-scene/tests/pal_disc_real.rs` holds most of them) and `play-window` runs from the title screen into the opening, of the first town with the pause menu open, and of one battle on the French disc. In that battle the spell name and the action banner are French, while the command ring keeps the engine's English labels and leaves one blank. Nothing has been compared against the PAL game running in an emulator, so "yes" means *the engine shows this*, not *the engine matches retail PAL here*.
 
 ## Disc layout
 
@@ -132,9 +134,10 @@ prot-extract build-map --usa extracted --other extracted-fr -o crates/prot/data/
 
 ## What remains
 
-- **Comparison with retail PAL.** Nothing here has been checked against the PAL game in an emulator: glyph spacing, the title's legal lines, the HUD badges and every screen past the first town are unverified.
+- **Comparison with retail PAL.** Nothing here has been checked against the PAL game in an emulator: glyph spacing (French and Italian lines draw with wide word gaps where German ones do not), the title's legal lines, the HUD badges and every screen past the first town are unverified.
 - **PAL rules and timing.** The engine applies the NTSC-U stat boost and spoils split on every disc, and runs its simulation at the NTSC rate. A PAL mode would need the two rule switches and a 50 Hz clock.
-- **Code-shaped readers.** A reader that recognises a routine by a `$gp`-relative offset, or by an instruction sequence the PAL build changed, does not match. The battle and cast decoders that read overlay code have not been run on a PAL disc.
+- **Battle labels.** The command ring's labels are read from fixed addresses in the battle overlay's string pool, which the PAL builds re-pack. They fall back to English, and one reads empty. They need the reference sites the menu labels already have ([`menu_string_refs`](../../crates/game-tables/src/menu_string_refs.rs)).
+- **Code-shaped readers.** A reader that recognises a routine by a `$gp`-relative offset, or by an instruction sequence the PAL build changed, does not match. The cast decoders that read overlay code have been run for one spell on one disc.
 - **RAM addresses.** Globals in the BSS sit at other addresses on PAL. The engine keeps its own state, so this matters only to tools that read a running PAL game.
 - **The browser play page** refuses a PAL disc by name; its bundle does not carry the map path.
 - **The patcher** writes USA addresses and refuses a PAL disc by name (`--allow-region-mismatch` overrides, and produces a corrupt image). The launcher does not offer disc patches on a PAL disc.

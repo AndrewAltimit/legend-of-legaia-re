@@ -4199,7 +4199,9 @@
    "lib": true,
    "modules": [
     "archive",
+    "build_map",
     "cdname",
+    "disc_version",
     "locate",
     "region",
     "runtime_toc",
@@ -4231,6 +4233,7 @@
     "ui-formats",
     "web-minigames",
     "web-patcher",
+    "web-play",
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/prot/README.md"
@@ -5160,6 +5163,7 @@
     "mdec",
     "minigame-formats",
     "netplay",
+    "prot",
     "render-kernels",
     "save",
     "scene-formats",
@@ -5176,7 +5180,6 @@
     "engine-run-rules",
     "overlay-images",
     "patcher",
-    "prot",
     "randomizer"
    ],
    "bins": [],

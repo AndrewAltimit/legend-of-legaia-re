@@ -33,10 +33,12 @@
       <tr><td>Recognised by name (<code>legaia-extract</code>, launcher, play page)</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td><code>legaia-extract</code>, all eight steps</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Scene assets load</td><td>yes</td><td>yes</td><td>yes</td></tr>
-      <tr><td>Desktop engine: title, New Game, opening, first town</td><td>yes</td><td>not run past the first town</td><td>not run past the first town</td></tr>
+      <tr><td>Desktop engine: title, New Game, the opening cutscene, the first town</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>A battle: a round of commands, a spell, damage</td><td>yes</td><td>not run</td><td>not run</td></tr>
       <tr><td>Dialog in the disc's language, accents drawn</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Item names, descriptions and pause-menu labels in the disc's language</td><td>yes</td><td>yes</td><td>yes</td></tr>
-      <tr><td>Battles, shops, minigames, the rest of the story</td><td>not verified</td><td>not verified</td><td>not verified</td></tr>
+      <tr><td>Battle command labels in the disc's language</td><td>partly</td><td>not run</td><td>not run</td></tr>
+      <tr><td>Shops, minigames, the rest of the story</td><td>not verified</td><td>not verified</td><td>not verified</td></tr>
       <tr><td>Browser play page</td><td>refused, by name</td><td>refused, by name</td><td>refused, by name</td></tr>
       <tr><td>Patcher, randomizer, translation import, disc patches</td><td>USA only</td><td>USA only</td><td>USA only</td></tr>
       <tr><td>PAL game rules and 50 Hz timing</td><td>not modelled</td><td>not modelled</td><td>not modelled</td></tr>
@@ -138,7 +140,8 @@
   <ul class="bullets">
     <li><strong>Comparison with retail PAL.</strong> Nothing has been checked against the PAL game in an emulator: glyph spacing, the title's legal lines, the HUD badges and every screen past the first town are unverified.</li>
     <li><strong>PAL rules and timing.</strong> The engine applies the NTSC-U stat boost and spoils split on every disc and runs its simulation at the NTSC rate.</li>
-    <li><strong>Code-shaped readers.</strong> The battle and cast decoders that read overlay code have not been run on a PAL disc.</li>
+    <li><strong>Battle labels.</strong> The command ring keeps the engine's English labels and leaves one blank; the spell name and the action banner are translated.</li>
+    <li><strong>Code-shaped readers.</strong> The cast decoders that read overlay code have been run for one spell on one disc.</li>
     <li><strong>The browser play page</strong> refuses a PAL disc by name.</li>
     <li><strong>The patcher</strong> writes USA addresses and refuses a PAL disc by name.</li>
     <li><strong>Spain and Europe-English.</strong> No image was available to measure; each needs one map.</li>
