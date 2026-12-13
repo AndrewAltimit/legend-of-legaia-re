@@ -432,7 +432,8 @@ stand `+0xC8 >> 3` apart, so its length channel is its width: the record's progr
 fades it in and widens it at `+0xCA = 96` for one wait of `248`, then narrows it at
 `-96` while it fades out, and halts (`0x0D -128`, `0x1C 12`, `0x09 31`, `0x1C -12`,
 `0x0D 128`, `0x09 31`, `0x08`). The arm's phase store sits behind the fork on the last roll, which the
-presentation decoder reads as `Every`; `summon_holds::gate_va` names the test.
+presentation decoder reads as `Every`; it marks the flush and the white past the countdown test
+conditional ([port-presentation.md](port-presentation.md#sites-on-an-arms-way-out)).
 
 ## PROT 0941 (Stone Circle, `0xB9`)
 

@@ -101,8 +101,8 @@ the band's fold. Every pass of arms `0x15..0x18` first draws the spray's six off
 (`rand() % 0x101 - 0x80`, x then y for each of three records, `0x801F8B74..0x801F8CD4`
 on arm `0x18`), so a hit pass rolls its ladder after them; the band seats the records
 after the module's tick, so `World::draw_ozma_spray` takes the draws ahead of it. Its arm `0x19` flushes the pool only when its countdown runs out
-(`0x801F91D0`), so the rays stay up through the closing fade
-(`summon_holds::gate_va`).
+(`0x801F91D0`), so the rays stay up through the closing fade (the decoder marks
+the flush conditional, [port-presentation.md](port-presentation.md#sites-on-an-arms-way-out)).
 Gola Gola's closing arms tint the creature (`+0x21C = 7`, arm `0xB`), blank the row
 (colour `0`, `+0x21C = 7`, arm `0xC`), show the row turned away from the caster and
 park the creature on `0x3FF` (arm `0xD`), and hide the creature (arm `0xE`):

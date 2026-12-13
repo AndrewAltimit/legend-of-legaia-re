@@ -1769,15 +1769,6 @@ fn guilty_cross_cut_hides_the_caster_and_releases_its_loop() {
     );
 }
 
-/// Cort's two terminal arms flush past their countdown test, so the decoded
-/// flush runs on the pass alone.
-#[test]
-fn cort_terminal_flushes_sit_past_their_gates() {
-    assert_eq!(super::summon_holds::gate_va(938, 4), Some(0x801F_7210));
-    assert!(0x801F_7220 > super::summon_holds::gate_va(938, 4).unwrap());
-    assert!(0x801F_7870 > super::summon_holds::gate_va(940, 7).unwrap());
-}
-
 /// A cell's pool flushes are each body's own `jal 0x80050E74`: PROT 0944's
 /// are Guilty Cross's (`0x801F6E50`, `0x801F7268`), and Curse All's body
 /// makes none.

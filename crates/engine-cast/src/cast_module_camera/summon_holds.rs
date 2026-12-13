@@ -584,52 +584,26 @@ pub fn summon_hold_profile(prot_entry: u32) -> Option<ModuleProfile> {
 }
 
 /// The countdown gate's `bgtz` of an arm whose decoded presentation sites
-/// the decoder could not split around it
-/// (`legaia_overlay_images::cast_presentation::SiteTiming::Every`): a site
-/// past this VA runs only on the tick the gate lets through, the way the
-/// `bgtz` to the epilogue leaves it. The arms are the ones in these modules
-/// with such a site past their gate: PROT 0919 arm 7 (`0x801F7C64`; its
-/// three fades, the kills and the CLUT loads), PROT 0922 arms 14
-/// (`0x801F7AA0`) and 15 (`0x801F7CAC`; the wash alpha store past the
-/// ramp), and PROT 0930's last arm 11 (`0x801F7CAC`): an arm with no phase
-/// write reads as `Every`, but its pool flush and fade-out run once the
-/// countdown lets the arm finish, and on the first tick they ended the two
-/// held whites arm 10 parked a whole arm early. PROT 0931's arm `0x1E`, 0932's
-/// arm `0x16` and 0934's arm `0x19` are last arms of the same shape: flushed on
-/// the first tick, they took the fire and the rays down for the whole closing arm.
+/// the decoder places on every pass (`SiteTiming::Every`) but which run only
+/// on the tick the gate lets through, the way the `bgtz` to the epilogue
+/// leaves them, and which the decoder's own rule does not reach.
+///
+/// A site some passes of its arm steer around is marked
+/// `PresentationSite::conditional`, and a conditional fade, pool flush,
+/// parked part, CLUT copy, wash field set or stage byte fires on the arm's
+/// pass (`World::fire_cast_presentation`): that covers the flushes, fades and
+/// stage clears past the countdown tests of PROT 0924, 0930, 0934, 0938, 0940
+/// and 0964's last arms. An actor kill is left out of that rule, since most
+/// kills sit behind a test of their own handle on every pass; the two arms
+/// whose kill loops sit past a countdown are listed here. PROT 0932's arm
+/// `0x16` kills its twenty-three parts past `0x801F8218` once its word is
+/// spent and the party has settled, and PROT 0942's Dark Typhoon kills its
+/// three past `0x801F7C20`: on the arm's first tick they took the rays and
+/// the arm-4 ring's columns down for the whole closing arm.
 pub fn gate_va(prot_entry: u32, arm: u8) -> Option<u32> {
     Some(match (prot_entry, arm) {
-        (919, 7) => 0x801F_7C64,
-        (930, 0x0B) => 0x801F_7CAC,
-        (922, 14) => 0x801F_7AA0,
-        (922, 15) => 0x801F_7CAC,
-        // Ultimate Rave's last arm: the stage byte's clear (`0x801F77E0`) sits
-        // past the countdown test. Cleared on the first tick, it lit the
-        // backdrop up behind the sinking creature for the arm's 190 vsyncs.
-        (924, 0x0B) => 0x801F_77C8,
-        // The last arms of the Ra-Seru and of Jedo: the flush and fades sit past
-        // the countdown test.
-        (931, 0x1E) => 0x801F_87B0,
         (932, 0x16) => 0x801F_8218,
-        (934, 0x19) => 0x801F_91D0,
-        // Terra's white rise and its fade-out leave through a shared tail.
-        (933, 3) => 0x801F_6E14,
-        (933, 4) => 0x801F_6EEC,
-        // Rogue Wind / Thunder / Flame's arm 1: its phase store sits behind the
-        // fork on the last roll, and the flush and white past the countdown
-        // test. Flushed on the first tick, the fork's rays ended as they spawned.
-        (964, 1) => 0x801F_6E2C,
-        // Dark Typhoon's last arm: its pool flush sits past the countdown's
-        // `bgtz` (`0x801F7C20`). Flushed on the arm's first tick, it took the
-        // arm-4 ring's columns down for the whole closing pull-out.
         (942, 6) => 0x801F_7C20,
-        // Cort's two last arms of the same shape: Mystic Circle's flush past
-        // its countdown test (`bgtz` at `0x801F7210`, flush `0x801F7220`) and
-        // Mystic Shield's (`0x801F7868`, flush `0x801F7870`). Flushed on the
-        // first tick, Mystic Circle's floor circle and light columns, seated
-        // by arm 3's pass, ended two ticks after they went in.
-        (938, 4) => 0x801F_7210,
-        (940, 7) => 0x801F_7868,
         _ => return None,
     })
 }
@@ -642,13 +616,6 @@ pub const JUGGERNAUT_DAMAGE_ARM: u8 = 26;
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn rogue_strike_arm_one_flushes_past_its_countdown() {
-        let gate = gate_va(964, 1).expect("the arm's countdown test");
-        assert!(0x801F_6E34 > gate, "flush");
-        assert!(0x801F_6E74 > gate, "white");
-    }
 
     /// Walk `table` one tick per call, the body advancing one arm per pass
     /// (or along `jumps`), and return each visited arm's dwell in ticks.

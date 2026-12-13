@@ -140,8 +140,9 @@ of the arm that spawns it, so a flush can also halt a record its own arm has yet
 seat: Paralyzing Wave's arm-1 records were halted by the same pass that should have
 seated them, until its director seated them per arm (`paralyzing_wave_camera`). The
 last arm has no phase write, so its
-sites read as `Every`; its countdown gate (`summon_holds::gate_va`,
-`0x801F7CAC`) keeps the flush on the pass that ends the module.
+sites read as `Every`, and the decoder marks the flush behind its countdown
+gate (`0x801F7CAC`) conditional, which keeps it on the pass that ends the
+module ([sites on an arm's way out](#sites-on-an-arms-way-out)).
 
 **Only where the port paces the arm.** A call is placed in time by its arm,
 so it is as right as the port's pacing of that arm, and many tick ports walk
@@ -197,16 +198,36 @@ of an arm's exit jump reads as running on every pass (PROT 0922 arm 11's
 `0x801F746C`, PROT 0918 arm 15's `0x801F8120`); on a held arm that put it on
 the first hold, before the pass that spawns the fade, and left the held fade
 unkillable - a solid yellow or white screen for the rest of the band.
-Where the decoder could not split an arm's sites around a ported countdown
-gate, the gate's `bgtz` VA (`summon_holds::gate_va`) does: a site past it
-fires on the pass alone, as in retail (PROT 0919 arm 7's three fades, which
-otherwise flashed white a countdown early). Cort's Mystic Circle (PROT 0938) has
-the same shape in its terminal arm 4: the flush `0x801F7220` sits past the
-countdown's `bgtz` at `0x801F7210`, and fired on the arm's first tick it halted
-the floor circle and light columns arm 3's pass had just seated, two ticks after
-they went in, where retail draws them through the arm's `192` vsyncs. Mystic
-Shield's arm 7 (PROT 0940, flush `0x801F7870` past `0x801F7868`) is listed for
-the same reason.
+A site past a countdown gate fires on the pass alone, as in retail (PROT
+0919 arm 7's three fades, which otherwise flashed white a countdown early).
+Cort's Mystic Circle (PROT 0938) has the same shape in its terminal arm 4: the
+flush `0x801F7220` sits past the countdown's `bgtz` at `0x801F7210`, and fired
+on the arm's first tick it halted the floor circle and light columns arm 3's
+pass had just seated, two ticks after they went in, where retail draws them
+through the arm's `192` vsyncs; Mystic Shield's arm 7 (PROT 0940, flush
+`0x801F7870` past `0x801F7868`) is the same.
+
+**Sites on an arm's way out.** The general form of that gate: the decoder
+marks a site `conditional` when its arm can return, or run out of its own code,
+without running it (`PresentationSite::conditional`, a walk of the arm that
+takes every branch both ways but the phase reloads, and counts a wash ramp's
+add and its clamp as one site). A conditional `Every` site that leaves state
+behind - a fade, a pool flush, a parked part, a CLUT copy, a wash field set, the
+stage byte - fires on the pass that leaves the arm, not on its first tick,
+unless it sits behind a word the engine carries. In the band these are the
+countdown and settle blocks ahead of an arm's way out: PROT 0932's arm `0x16`
+flushes its pool, fades to white and clears the stage byte only once its word
+is spent and the party has settled (`0x801F8208..0x801F8374`); PROT 0924's arm
+`0xB` clears the stage byte behind its countdown (`0x801F77C8..0x801F77E0`);
+PROT 0930's arm `0xB` and PROT 0964's arm 1 flush and fade out behind theirs
+(`0x801F7CAC`, `0x801F6E2C`); PROT 0934's arm `0x19` and PROT 0942's arm 6
+flush behind theirs (`0x801F91D0`, `0x801F7C20`); Cort's two terminal flushes
+above are two more. A ramp's add stays a per-pass step, an actor kill a walk
+over handles the arm tests one by one, and an armed wash a per-pass re-arm.
+The two arms whose kill loops sit past a countdown carry the gate's `bgtz` VA
+instead (`summon_holds::gate_va`): PROT 0932's arm `0x16` (`0x801F8218`) and
+PROT 0942's arm 6 (`0x801F7C20`), where a site past it fires on the pass
+alone. Grade `disassembly`.
 Arms that share their code fork on a reload of the phase byte: PROT 0918's
 arms 18 and 19 both enter at `0x801F8698`, and only arm 19 gets past
 `lbu v1,0x0(s6)` / `li v0,0x12` / `bne` (`0x801F878C..0x801F8794`) to the
