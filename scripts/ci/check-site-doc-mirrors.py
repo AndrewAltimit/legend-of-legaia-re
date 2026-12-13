@@ -104,6 +104,8 @@ MIRRORS = [
      "site/_content/tooling/execution-census.html"),
     ("docs/reference/builds.md",
      "site/_content/reference/builds.html"),
+    ("docs/reference/pal-builds.md",
+     "site/_content/reference/pal-builds.html"),
     ("docs/tooling/retail-compare.md",
      "site/_content/tooling/retail-compare.html"),
     ("docs/tooling/full-game-ladder.md",

@@ -109,7 +109,7 @@ impl DiscVersion {
     pub fn name(self) -> &'static str {
         match self {
             Self::Usa => "USA",
-            Self::EuropeEnglish => "Europe (English)",
+            Self::EuropeEnglish => "Europe",
             Self::France => "France",
             Self::Germany => "Germany",
             Self::Italy => "Italy",

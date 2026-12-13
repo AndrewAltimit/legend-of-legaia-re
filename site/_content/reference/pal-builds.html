@@ -1,0 +1,156 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">reference</a> &middot; PAL builds</div>
+  <h1>PAL builds</h1>
+  <p class="lede">The French, German and Italian discs of <em>Legend of Legaia</em> against the USA disc the project is written for: what is on them, where they differ, and how far each tool and the engine gets with one. Every figure is measured from the retail images. The Spanish and European-English discs are recognised but unmeasured.</p>
+</header>
+
+<section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
+  <h2>At a glance</h2>
+  <p>The three discs carry the USA archive with the text swapped and the USA program re-linked. Extraction and viewing work as they do on the USA disc. The desktop engine starts on them through a relocation map and shows the disc's own language; that path is experimental.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Build</th><th>Executable</th><th>Language</th><th>Support</th></tr></thead>
+    <tbody>
+      <tr><td>USA</td><td><code>SCUS_942.54</code></td><td>English</td><td>Full</td></tr>
+      <tr><td>France</td><td><code>SCES_019.44</code></td><td>French</td><td>Extract and view; engine experimental</td></tr>
+      <tr><td>Germany</td><td><code>SCES_019.45</code></td><td>German</td><td>Extract and view; engine experimental</td></tr>
+      <tr><td>Italy</td><td><code>SCES_019.46</code></td><td>Italian</td><td>Extract and view; engine experimental</td></tr>
+      <tr><td>Spain</td><td><code>SCES_019.47</code></td><td>Spanish</td><td>Recognised; no map measured</td></tr>
+      <tr><td>Europe</td><td><code>SCES_017.52</code></td><td>English</td><td>Recognised; no map measured</td></tr>
+      <tr><td>Japan</td><td><code>SCPS_100.59</code>, <code>SCPS_912.46</code></td><td>Japanese</td><td>Recognised; another text codec</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The build is read from the <code>BOOT=</code> line of <code>SYSTEM.CNF</code> wherever a disc is opened (<code>legaia_prot::DiscVersion</code>), and every host gives the same answer about it. The executable's own header is no guide: all three PAL programs carry the <em>North America</em> region string.</p>
+</section>
+
+<section class="doc-section" id="what-works" data-doc="what-works">
+  <h2>What works</h2>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Stage</th><th>France</th><th>Germany</th><th>Italy</th></tr></thead>
+    <tbody>
+      <tr><td>Recognised by name (<code>legaia-extract</code>, launcher, play page)</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td><code>legaia-extract</code>, all eight steps</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Scene assets load</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Desktop engine: title, New Game, opening, first town</td><td>yes</td><td>not run past the first town</td><td>not run past the first town</td></tr>
+      <tr><td>Dialog in the disc's language, accents drawn</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Item names, descriptions and pause-menu labels in the disc's language</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Battles, shops, minigames, the rest of the story</td><td>not verified</td><td>not verified</td><td>not verified</td></tr>
+      <tr><td>Browser play page</td><td>refused, by name</td><td>refused, by name</td><td>refused, by name</td></tr>
+      <tr><td>Patcher, randomizer, translation import, disc patches</td><td>USA only</td><td>USA only</td><td>USA only</td></tr>
+      <tr><td>PAL game rules and 50 Hz timing</td><td>not modelled</td><td>not modelled</td><td>not modelled</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">A "yes" is backed by a run or a disc-gated test. Nothing has been compared against the PAL game running in an emulator, so it means <em>the engine shows this</em>, not <em>the engine matches retail PAL here</em>.</p>
+</section>
+
+<section class="doc-section" id="disc-layout" data-doc="disc-layout">
+  <h2>Disc layout</h2>
+  <p>All four discs are one Mode 2 / 2352 data track with the same 45 files in the same tree: <code>SYSTEM.CNF</code>, the boot executable, <code>PROT.DAT</code>, <code>DMY.DAT</code>, <code>CDNAME.TXT</code>, six movies and 34 XA audio files.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th></th><th>USA</th><th>France</th><th>Germany</th><th>Italy</th></tr></thead>
+    <tbody>
+      <tr><td>Image sectors</td><td>198433</td><td>213206</td><td>213159</td><td>213219</td></tr>
+      <tr><td>Executable size</td><td>442368</td><td>444416</td><td>446464</td><td>446464</td></tr>
+      <tr><td>Executable entry point</td><td><code>0x80026C28</code></td><td><code>0x80027288</code></td><td><code>0x80027608</code></td><td><code>0x80027890</code></td></tr>
+      <tr><td><code>PROT.DAT</code> size</td><td>121253888</td><td>121409536</td><td>121409536</td><td>121401344</td></tr>
+      <tr><td><code>PROT.DAT</code> entries</td><td>1233</td><td>1233</td><td>1233</td><td>1233</td></tr>
+      <tr><td>XA audio total</td><td>162463744</td><td>192561152</td><td>192462848</td><td>192593920</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li>Every executable loads at <code>0x80010000</code>, and <code>SYSTEM.CNF</code> sets the same task, event and stack values.</li>
+    <li><code>DMY.DAT</code> is byte-identical on all four. <code>CDNAME.TXT</code> is byte-identical between USA and Germany.</li>
+    <li>The six movies carry the same picture and sound, sector for sector.</li>
+    <li>All 34 XA files differ and are about 18.5% longer, with the same coding. They account for nearly all of the 34 MB the PAL images gain.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="where-the-archive-differs" data-doc="where-the-archive-differs">
+  <h2>Where the archive differs</h2>
+  <p>Entry <em>i</em> of <code>PROT.DAT</code> is the same logical asset on every disc: nothing is added, removed or reordered. Of the 1233 entries, 1018 are byte-identical to USA on the French and German discs and 1019 on the Italian one.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Entries</th><th>What they are</th><th>How they differ</th></tr></thead>
+    <tbody>
+      <tr><td>One or two per scene block (about 105)</td><td>The scene's event scripts and dialog</td><td>Translated text; about twenty grow by one sector</td></tr>
+      <tr><td><code>0863..0865</code>, <code>0867</code>, <code>0870</code>, <code>0893</code></td><td>Battle and sound data, the monster archive among them</td><td>Same sizes; translated names</td></tr>
+      <tr><td><code>0874</code></td><td>An effect file</td><td>51 sectors on USA, 25 on every PAL disc</td></tr>
+      <tr><td><code>0890</code></td><td>A sound bank</td><td>73 sectors on USA, 146 on every PAL disc</td></tr>
+      <tr><td><code>0895..0987</code></td><td>The boot pack and every code overlay</td><td>Re-linked code, translated string pools</td></tr>
+      <tr><td>Nine entries in <code>1196..1230</code></td><td>Late data blocks</td><td>Translated text and art</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The dialog font sits at the same offset on every disc and is redrawn on the PAL ones for the accented alphabet. Eight of the differing entries are identical across the three PAL discs, so they are PAL changes rather than translations.</p>
+</section>
+
+<section class="doc-section" id="the-executables" data-doc="the-executables">
+  <h2>The executables</h2>
+  <p>Each PAL executable is the USA program re-linked, not moved by a constant. The same routines and tables appear in the same order with code and strings inserted along the way, so the distance from a USA address to its PAL counterpart grows in steps through the image. Aligning the two images word for word finds about fifty runs of constant distance that together cover 95% of the USA executable.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th></th><th>France</th><th>Germany</th><th>Italy</th></tr></thead>
+    <tbody>
+      <tr><td>Runs of constant distance</td><td>56</td><td>52</td><td>47</td></tr>
+      <tr><td>USA bytes with a counterpart</td><td>95.7%</td><td>95.5%</td><td>95.8%</td></tr>
+      <tr><td>Data segment starts (USA <code>0x8006F180</code>)</td><td><code>0x8006F97C</code></td><td><code>0x8006FEDC</code></td><td><code>0x8006FE60</code></td></tr>
+      <tr><td>Item table (USA <code>0x8007436C</code>)</td><td><code>0x80074C4C</code></td><td><code>0x80075360</code></td><td><code>0x80075130</code></td></tr>
+      <tr><td>Dialog width table (USA <code>0x80073F1C</code>)</td><td><code>0x80074718</code></td><td><code>0x80074C78</code></td><td><code>0x80074BFC</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The 5% without a counterpart is what was rewritten: the string pools, the text renderer, and the two routines whose rules differ. The PAL programs install an enemy's stats without the NTSC-U battle-load boost, and pay half the record's gold and its whole EXP where NTSC-U pays a quarter and three quarters (<a href="builds.html#regional-differences">builds</a>).</p>
+</section>
+
+<section class="doc-section" id="overlay-load-addresses" data-doc="overlay-load-addresses">
+  <h2>Overlay load addresses</h2>
+  <p>The code overlays in <code>PROT.DAT</code> entries <code>0896..0987</code> load higher on the PAL builds, because the executable ahead of them is longer.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Slot</th><th>USA</th><th>France</th><th>Germany</th><th>Italy</th></tr></thead>
+    <tbody>
+      <tr><td>Resident (field, battle, menu, minigames)</td><td><code>0x801CE818</code></td><td><code>0x801CF0A8</code></td><td><code>0x801CF800</code></td><td><code>0x801CF5B8</code></td></tr>
+      <tr><td>Summon and cast modules</td><td><code>0x801F69D8</code></td><td><code>0x801F7400</code></td><td><code>0x801F7D98</code></td><td><code>0x801F7AE8</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Of the 92 overlay entries that differ from USA, about 60 keep the USA layout exactly and differ only in the addresses they name. The rest are re-laid, the field, battle and menu overlays among them; the menu overlay is one sector longer and the most changed.</p>
+</section>
+
+<section class="doc-section" id="relocation-maps" data-doc="relocation-maps">
+  <h2>Relocation maps</h2>
+  <p>A relocation map is the measured alignment of one PAL build against USA, committed as addresses only: runs of the form "these bytes at this USA offset sit at that offset in this build", for the executable and each overlay, plus each overlay's load address on both builds. The engine's disc layer uses it to present a PAL disc in USA coordinates, so no table reader needs a second set of addresses.</p>
+  <ul class="bullets">
+    <li><strong>The executable.</strong> A read of <code>SCUS_942.54</code> on a mapped disc answers with the disc's own program laid out at the USA offsets, followed by the program as it is, with every data pointer moved into that trailing copy. A reader that takes the item table at its USA address reads the French item table, and its name pointers reach the French strings.</li>
+    <li><strong>The overlays.</strong> A mapped entry is laid out at the USA offsets, and the addresses it forms are moved to where the USA build has the same thing. The pause menu's labels are read where the overlay's own code loads them from, which is how they come out translated.</li>
+    <li><strong>Everything else</strong> is read as it is: scene scripts, dialog, fonts, textures, models and sound are the disc's own.</li>
+  </ul>
+  <p>The maps are measured with <code>prot-extract build-map</code> from two extracted discs, and a disc-gated test re-measures each one against the committed file.</p>
+</section>
+
+<section class="doc-section" id="what-remains" data-doc="what-remains">
+  <h2>What remains</h2>
+  <ul class="bullets">
+    <li><strong>Comparison with retail PAL.</strong> Nothing has been checked against the PAL game in an emulator: glyph spacing, the title's legal lines, the HUD badges and every screen past the first town are unverified.</li>
+    <li><strong>PAL rules and timing.</strong> The engine applies the NTSC-U stat boost and spoils split on every disc and runs its simulation at the NTSC rate.</li>
+    <li><strong>Code-shaped readers.</strong> The battle and cast decoders that read overlay code have not been run on a PAL disc.</li>
+    <li><strong>The browser play page</strong> refuses a PAL disc by name.</li>
+    <li><strong>The patcher</strong> writes USA addresses and refuses a PAL disc by name.</li>
+    <li><strong>Spain and Europe-English.</strong> No image was available to measure; each needs one map.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also" data-doc="-">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="builds.html">Builds and debug features</a>
+    <a href="../tooling/pal-localizations.html">Official PAL localizations</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/pal-builds.md" target="_blank" rel="noopener">Full doc</a>
+  </div>
+</section>
