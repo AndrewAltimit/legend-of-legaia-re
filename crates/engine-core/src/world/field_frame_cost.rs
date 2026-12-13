@@ -3308,8 +3308,10 @@ mod tests {
 
     /// A burst on the vblank a frame opens on holds the frame's end and
     /// leaves its price (the ring sample) alone: `ropeway` `P2[31]`'s
-    /// twelve notes under a `485`-hblank frame at step `2` run it `3`
-    /// vsyncs, and an eight-note vblank under a `481` stays two.
+    /// twelve notes under a `505`-hblank frame at step `2` run it `3`
+    /// vsyncs, and an eight-note vblank under a `494` stays two. The hold is
+    /// the calc's own price with the length counted from the `VSync`
+    /// return, and the fitted `3.5` hblanks a note without.
     #[test]
     fn a_burst_on_the_opening_vblank_holds_the_frame_out_of_its_sample() {
         let mut w = World::new();
@@ -3327,13 +3329,70 @@ mod tests {
             w.delay_frame_for_opening_score();
             (w.clock.pass_wait, w.clock.frame_cost)
         };
+        assert!(w.toggles.field_cost_wall_from_return);
+        assert_eq!(open(&mut w, 505, 12), (Some(3), Some(505)));
+        assert_eq!(w.field_cost_open_delay, 27);
+        assert_eq!(open(&mut w, 494, 8), (Some(2), Some(494)));
+        assert_eq!(w.field_cost_open_delay, 18);
+        assert_eq!(open(&mut w, 485, 0), (Some(2), Some(485)));
+        assert_eq!(w.field_cost_open_delay, 0, "a quiet opening holds nothing");
+        // The vblank's other events come before the return too.
+        w.score_vsync_event_cycles = 16 * 2_238;
+        assert_eq!(open(&mut w, 494, 8), (Some(3), Some(494)));
+        assert_eq!(w.field_cost_open_delay, 18 + 16);
+        w.score_vsync_event_cycles = 0;
+        w.toggles.field_cost_wall_from_return = false;
         assert_eq!(open(&mut w, 485, 12), (Some(3), Some(485)));
         assert_eq!(open(&mut w, 481, 8), (Some(2), Some(481)));
         assert_eq!(w.field_cost_open_delay, 28);
-        assert_eq!(open(&mut w, 485, 0), (Some(2), Some(485)));
-        assert_eq!(w.field_cost_open_delay, 0, "a quiet opening holds nothing");
         w.toggles.field_cost_score_opening = false;
         assert_eq!(open(&mut w, 485, 12), (Some(2), Some(485)));
+    }
+
+    /// A frame's length counts from the `VSync` return: a price inside the
+    /// return's offset of the vblank that ends its step runs a vsync longer
+    /// (`515..525` at step `2`, the band retail's ring never reads).
+    #[test]
+    fn a_frame_past_the_vblank_from_the_return_runs_a_vsync_longer() {
+        let mut w = World::new();
+        assert_eq!(w.field_wall_return_offset(514), 11);
+        let wall = |w: &World, step: u8, cost: i32| {
+            legaia_engine_vm::frame_clock::frame_wall_vsyncs(
+                step,
+                cost + w.field_wall_return_offset(cost),
+            )
+        };
+        assert_eq!(wall(&w, 2, 514), 2);
+        assert_eq!(wall(&w, 2, 515), 3);
+        assert_eq!(wall(&w, 2, 523), 3);
+        assert_eq!(wall(&w, 3, 777), 3);
+        assert_eq!(wall(&w, 3, 778), 4);
+        assert_eq!(wall(&w, 2, 250), 2, "the step is the floor");
+        w.toggles.field_cost_wall_from_return = false;
+        assert_eq!(wall(&w, 2, 523), 2);
+        w.toggles.field_cost_wall_from_return = true;
+        w.toggles.field_cost_vsync_return = false;
+        assert_eq!(wall(&w, 2, 523), 2, "only under the return's offset");
+    }
+
+    /// A cross-fade pays its stepper's set-up call on the frame the op
+    /// spawns it; a one-shot pays none.
+    #[test]
+    fn a_spawned_cross_fade_charges_its_set_up_to_the_frame_in_flight() {
+        let mut w = World::new();
+        w.toggles.field_frame_cost = true;
+        let mut payload = [0u8; 14];
+        w.spawn_clut_cell_fx(&payload);
+        assert_eq!(
+            w.field_cost_event_cycles, 0,
+            "a zero frame count is the one-shot"
+        );
+        payload[12] = 8;
+        w.spawn_clut_cell_fx(&payload);
+        assert_eq!(w.field_cost_event_cycles, CLUT_CROSS_FADE_ARM_CYCLES);
+        w.toggles.field_cost_clut_fade_arm = false;
+        w.spawn_clut_cell_fx(&payload);
+        assert_eq!(w.field_cost_event_cycles, CLUT_CROSS_FADE_ARM_CYCLES);
     }
 
     /// A mid-scene re-centre the frame's scripts run goes into its re-price

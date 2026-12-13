@@ -1351,6 +1351,38 @@ mod tests {
         assert!(tick(&typing) > tick(&page), "typing costs more");
     }
 
+    /// A default-arm part's tick is the same routine's: `uru` `P2[34]`'s
+    /// thirty emitter parts run two passes a tick (`1118..1124` cycles on
+    /// retail's tick pass) and its six rings wait (`888`), `38.9k` cycles
+    /// where the one figure prices the thirty-six `31.3k`.
+    #[test]
+    fn a_default_arm_part_tick_takes_its_vm_passes_under_its_toggle() {
+        let flat = FieldFrameFeatures {
+            sprite_parts: 36,
+            default_arm_parts: 36,
+            parts: 36,
+            sprite_vm_split: true,
+            ..FieldFrameFeatures::default()
+        };
+        let split = FieldFrameFeatures {
+            default_arm_vm_split: true,
+            default_arm_vm_ops: 60,
+            ..flat
+        };
+        let cycles = |f: &FieldFrameFeatures| {
+            i64::from(derived_field_frame_parts(f)[4]) * CYCLES_PER_HBLANK_X100 / 100
+        };
+        let d = cycles(&split) - cycles(&flat);
+        let want = 36 * (TICK_SPRITE_PART_WAIT_CYCLES - TICK_DEFAULT_ARM_PART_CYCLES)
+            + 60 * MOVE_VM_PASS_CYCLES;
+        // Whole hblanks: within one of the cycles' difference.
+        assert!(
+            (d - want).abs() <= CYCLES_PER_HBLANK_X100 / 100,
+            "{d} against {want}"
+        );
+        assert_eq!(want, 7_848);
+    }
+
     /// Under the sprite-VM split a sprite part's tick costs its waiting
     /// path plus a price a dispatch pass: `chapter2_garmel_pre_zeto`'s
     /// thirty-six waiting sparks (`888` cycles each on retail's tick pass,
