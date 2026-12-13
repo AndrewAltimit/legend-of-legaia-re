@@ -47,6 +47,7 @@ fn dump(p: &cast_presentation::CastPresentation) -> String {
             x.timing,
             x.call,
             x.guard.map_or(String::new(), |g| format!(" guard {g:?}"))
+                + if x.conditional { " COND" } else { "" }
         );
     }
     for x in &p.unplaced {
@@ -486,4 +487,52 @@ fn iota_kill_loop_spares_its_first_handle() {
         .collect();
     let want: Vec<u32> = (1..=10).map(|k| 0x801F_8C3C + 4 * k).collect();
     assert_eq!(kills, want, "{}", dump(&p));
+}
+
+/// A site some passes of its arm steer around is `conditional`: PROT 0932's
+/// arm `0x16` flushes its pool, fades to white and clears the stage byte only
+/// once its word is spent and the party has settled (`0x801F8208..0x801F8374`),
+/// and PROT 0946's arm 8 clears its wash behind its countdown and the settle
+/// (`0x801F7650`). A ramp's add and its clamp are the two sides of one test:
+/// PROT 0946's arm 6 runs one or the other on every pass (`0x801F7124`).
+#[test]
+fn a_site_behind_a_countdown_is_conditional() {
+    let Some(dir) = extracted_dir() else {
+        eprintln!("[skip] cast presentation: no LEGAIA_DISC_BIN / extracted/");
+        return;
+    };
+    let mut archive =
+        legaia_prot::archive::Archive::open(&dir.join("PROT.DAT")).expect("open PROT.DAT");
+    let decode = |archive: &mut legaia_prot::archive::Archive, idx| {
+        let bytes = read_entry(archive, idx);
+        cast_presentation::decode(&bytes, content_end(&bytes, SLOT_B_LINK_BASE))
+    };
+    let meta = decode(&mut archive, 932);
+    let gated: Vec<_> = meta
+        .arm_sites(None, 0x16)
+        .filter(|s| {
+            matches!(
+                s.call,
+                PresentationCall::PoolFlush
+                    | PresentationCall::Fade(_)
+                    | PresentationCall::StageByte { .. }
+            )
+        })
+        .collect();
+    assert_eq!(gated.len(), 3, "{}", dump(&meta));
+    assert!(
+        gated
+            .iter()
+            .all(|s| s.conditional && s.timing == SiteTiming::Every)
+    );
+
+    let wave = decode(&mut archive, 946);
+    let at = |arm: u8, va: u32| {
+        wave.arm_sites(None, arm)
+            .find(|s| s.va == va)
+            .unwrap_or_else(|| panic!("{va:08X}\n{}", dump(&wave)))
+            .conditional
+    };
+    assert!(at(8, 0x801F_7650));
+    assert!(!at(6, 0x801F_7124));
 }
