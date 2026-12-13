@@ -257,6 +257,20 @@ spawn-rate times lifetime - single digits to a few dozen, no scene near the
 still runs into the thousands. Read without the free path, those scenes look
 like enormous authored trees.
 
+A part can also refuse its own birth. Ext op `0x37` (`2F 37 <n> <delta>`)
+branches past the next word while fewer than `n` actors are live, reading the
+free stack's top `_DAT_8007C348` (`0x8E - top` live, `0x801D4764`), and the
+word it skips is a `HALT`. Every shipped `0x37` guards at `0x80..=0x87` live,
+so the guard counts the whole pool - placements, script handlers, parts - not
+the parts alone. `garmel`'s cave sparks (record `15`, `0x728`, four per
+spawner pass) open on `2F 37 0082`, and the Zeto line's states hold `124` live:
+`61` field actors, `16` handler nodes and the parts. A spark group born while
+Zeto's rising effect (records `10` and `13`) fills the pool halts at birth,
+so the states carry `25` live sparks where the spawn rate alone would stand
+`36` (grade: capture). The port's count is `World::actor_pool_top`: its world
+actors, parts, script arcs and lights, plus in a field scene its live field-VM
+channels and a constant `18` for the nodes no engine population stands for.
+
 An op-`0x25` operand of **0** cannot be authored: table entry 0 is the
 [SFX descriptor bank](#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank),
 not bytecode, and the install op always calls `FUN_800252EC` with `arg + 1`.

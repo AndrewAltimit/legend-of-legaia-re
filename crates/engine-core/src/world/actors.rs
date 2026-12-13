@@ -6,6 +6,14 @@ mod battle_anim;
 mod battle_fx;
 mod mode_entry;
 
+/// The field actor-pool nodes no engine population stands for: list `0`'s
+/// camera, ambient emitter and scene handlers, the singleton lists `3..=5`,
+/// the handler nodes of lists `1`, `2` and `8`, and the field actors the
+/// port's channels and world actors leave out. Measured on `garmel`'s Zeto
+/// state: `116` live against `38` parts and the engine's `55` live channels
+/// and `5` world actors (`0x8007C34C..0x8007C36C` walked list by list).
+const FIELD_POOL_SYSTEM_ACTORS: usize = 18;
+
 impl World {
     /// The actor allocator's free-stack top `_DAT_8007C348` as the move VM's
     /// ext sub-ops `0x36` / `0x37` read it: `0x8E` less the live actors.
@@ -14,13 +22,32 @@ impl World {
     /// parts - from one 143-entry pool, and the library states hold its top
     /// between 14 and 135 (7 to 128 live). The port has no single pool, so the
     /// count is the populations that stand for one: the active world actors,
-    /// the ambient effect parts and the script arcs / attached lights. What the
-    /// predicates need is the scale, not the exact figure - every shipped
-    /// `0x37` is a headroom guard at `0x80..=0x87` live, every `0x36` a
-    /// spin-wait until the count drops below `0x76..=0x78` - and before this
-    /// the port answered "pool full" for every scene, so all of them halted.
+    /// the ambient effect parts (a halted one until its slot is freed), the
+    /// script arcs / attached lights and, in a field scene, the live field-VM
+    /// channels (the placements and bound objects, list `2`'s `FUN_8003BC08`
+    /// nodes) plus [`FIELD_POOL_SYSTEM_ACTORS`] for the nodes no engine
+    /// population stands for. Every shipped `0x37` is a headroom guard at
+    /// `0x80..=0x87` live and every `0x36` a spin-wait until the count drops
+    /// below `0x76..=0x78`, so the guard fires only when the count carries
+    /// the placements: `garmel`'s Zeto states hold `124` live (top `18`) and
+    /// the spark record `0x728`'s guard (`2F 37 0082`, live below `130`)
+    /// halts most of each new group at birth, `25` sparks live where a count
+    /// without the placements let all `36` stand.
     pub fn actor_pool_top(&self) -> i16 {
-        let live = self.actors.iter().filter(|a| a.active).count()
+        let channels = self
+            .field_vm
+            .channels
+            .iter()
+            .filter(|c| c.is_live())
+            .count();
+        let system = if channels > 0 {
+            FIELD_POOL_SYSTEM_ACTORS
+        } else {
+            0
+        };
+        let live = system
+            + channels
+            + self.actors.iter().filter(|a| a.active).count()
             + self.ambient.fx.len()
             + self.script_actors.arcs.len()
             + self.script_actors.lights.len();
