@@ -88,6 +88,8 @@ stateDiagram-v2
   Arming raises the player's engaged bit `+0x10 & 0x80000` (`801d29b0..801d29c8`) before the
   fade-out spawns, so the player stands locked, and its follow ease idle, until state 4 lowers
   the bit (`801d2ce4..801d2cf8`). State 2's own `FUN_801DB8EC` snap is what moves the camera.
+- The controller is an actor, ticked once a game frame, so its two `0x20` holds add the frame step a frame. With the player's engaged bit already up - any stepping script context raises it - the gate arms on the leader's presence flag alone: `nilboa`'s Delilas intro clears Vahn's flag on vsync `281`, arms on `283`, swaps on `316` and its fade-in ends on `323` (a watch of `+0x54`, the flag bank and the player's `+0x10`).
+- The swap also rebuilds the battle party table `DAT_8007BD10` from the list (`FUN_801DE190` at `801d2b24`) and restarts the battle pre-stage's loader (`sb zero` to `DAT_8007B648` at `801d2b3c`), so the next leader's `PLAYER` file is what the field pre-loads.
 - State `2` performs the swap and re-anchors the camera and field grid on the incoming leader,
   then spawns the talk's own record: `FUN_8003BDE0(x, z, +0x72, 1)` at `801d2c58..801d2c78`.
   `+0x72` is the `43 02` instruction's record byte less the MAN header's first two partition
