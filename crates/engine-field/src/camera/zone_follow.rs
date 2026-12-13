@@ -405,6 +405,11 @@ impl Camera {
                     g[9] = hh;
                 }
             }
+            if let Some(block) = zone.seat_block.take() {
+                zone.config = block;
+                zone.loaded_record = None;
+                zone.ramp_seen = crate::register_ramp::CameraRegisterFile::DEFAULTS;
+            }
         }
         zone.focus_held = Some([g[6], g[8]]);
         zone.active = true;

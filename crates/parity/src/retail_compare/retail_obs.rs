@@ -114,6 +114,12 @@ pub struct RetailObs {
     /// walk history the save does not carry (`kor5`'s tile-X 26 / 28 band
     /// loads `P2[1]` / `P2[0]`).
     pub camera_block: Option<legaia_engine_field::camera_zone::CameraZoneConfig>,
+    /// The same block when the camera has not composed from it since it was
+    /// loaded ([`Self::camera_block`] is then `None`): the seat's snap
+    /// composes the pose from the tile re-query, which reproduces the
+    /// previous block's, and leaves this one loaded for the next compose
+    /// (`legaia_engine_field::camera::ZoneFollow::seat_block_after_snap`).
+    pub camera_block_after_snap: Option<legaia_engine_field::camera_zone::CameraZoneConfig>,
     /// The focus pair (`0x80089118` / `0x80089120`, stored form) on a
     /// walkable state, or a menu over one, whose focus is not on the player
     /// (the Retock shop captures poke the player beside the merchant, so the
@@ -639,6 +645,13 @@ impl RetailObs {
                     legaia_engine_field::camera_zone::CameraZoneConfig::from_retail_block(&b)
                 })
                 .filter(|b| camera_block_composed(ram, b)),
+            camera_block_after_snap: matches!(class, StateClass::Field | StateClass::WorldMap)
+                .then(|| camera_block_bytes(ram))
+                .flatten()
+                .and_then(|b| {
+                    legaia_engine_field::camera_zone::CameraZoneConfig::from_retail_block(&b)
+                })
+                .filter(|b| !camera_block_composed(ram, b)),
             seat_focus: match (class, player) {
                 (StateClass::Field | StateClass::WorldMap | StateClass::Menu, Some([x, _, z]))
                     if camera.focus != [-i32::from(x), -i32::from(z)] =>
@@ -1668,6 +1681,7 @@ impl RetailObs {
             self.hud_countdown = None;
             self.hud_cached = None;
             self.camera_block = None;
+            self.camera_block_after_snap = None;
             if self.class != StateClass::Menu {
                 self.seat_focus = None;
             }

@@ -564,6 +564,9 @@ fn seed_and_settle_cut(
             Some(block) => session.camera.zone.arm_arrival_over(block),
             None => session.camera.zone.arm_arrival(),
         }
+        if let Some(block) = retail.camera_block_after_snap {
+            session.camera.zone.seat_block_after_snap(block);
+        }
         // A focus retail left behind (a poked or script-carried player the
         // follow ease never ran for) is walk history like the block: the
         // snap lands it, as the image child's `LEGAIA_SEAT_FOCUS` does, and

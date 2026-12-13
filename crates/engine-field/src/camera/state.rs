@@ -322,6 +322,9 @@ pub struct ZoneFollow {
     /// A pitch / yaw / `H` the next snap lands instead of the composed
     /// ones - [`Self::seat_angles_after_snap`].
     pub(super) seat_angles: Option<[i32; 3]>,
+    /// A parameter block the next snap leaves loaded after composing from
+    /// the tile's - [`Self::seat_block_after_snap`].
+    pub(super) seat_block: Option<crate::camera_zone::CameraZoneConfig>,
     /// What the seat's snap landed ([`SeatHold`]), kept while the player
     /// stands on the seat.
     pub(super) seat_hold: Option<SeatHold>,
@@ -383,6 +386,7 @@ impl Default for ZoneFollow {
             seat_focus: None,
             seat_eye: None,
             seat_angles: None,
+            seat_block: None,
             seat_hold: None,
         }
     }
@@ -448,6 +452,20 @@ impl ZoneFollow {
         self.loaded_record = None;
         self.ramp_seen = crate::register_ramp::CameraRegisterFile::DEFAULTS;
         self.reload_pending = false;
+    }
+
+    /// Leave `config` loaded once the next snap has composed from the tile
+    /// re-query's block. For a seat on a retail state whose block was loaded
+    /// after the camera last composed (a walk-on band's `0x45` LOAD the
+    /// player arrived on and has not moved from: `kor5_field_card_boot`
+    /// holds `kor5`'s band record, pitch `700` / `H` `400`, under the pose
+    /// of the tile's own record, pitch `340` / `H` `448`). The pose is the
+    /// previous block's, which the tile re-query reproduces; the block the
+    /// next compose reads is the state's, so a script's `45 C0` hand-back
+    /// (`kor5` `P2[3]` at `+0x13DB`) glides to the band's shot as retail's
+    /// does.
+    pub fn seat_block_after_snap(&mut self, config: crate::camera_zone::CameraZoneConfig) {
+        self.seat_block = Some(config);
     }
 
     /// Land `focus` (stored form, X / Z negated) as the focus of the next

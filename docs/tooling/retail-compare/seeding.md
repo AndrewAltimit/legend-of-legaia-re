@@ -67,7 +67,12 @@ from it - a staging descriptor (`0x801F3580`, the follow ease's, or
 after the last compose leaves the live camera on the previous block until
 the player moves: `kor5_field_card_boot` arrives on `P2[0]`'s tile, so its
 block already reads `700` while the camera still shows the `340` shot the
-re-query reproduces.
+re-query reproduces. Such a block is not dropped: the snap composes the pose
+from the re-query and then leaves the state's block loaded
+(`ZoneFollow::seat_block_after_snap`), so the next compose reads what
+retail's reads. In that state `kor5` `P2[3]` hands the shot back with
+`45 C0 50 00` at `+0x13DB`, and its glide runs to the band's `700` / `0` /
+`400` pose, not back to the seat's `340` shot.
 
 The seat is a player **standing** on the tile, not one crossing onto it: the
 walk-on dispatcher's last-tile pair (`FUN_801D1EC4`) is stamped with the seat
