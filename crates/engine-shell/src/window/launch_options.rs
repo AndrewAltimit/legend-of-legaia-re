@@ -1065,6 +1065,10 @@ pub struct ScreenshotConfig {
     /// displayed frame shows on another clip than the RAM's, posed on it
     /// after the camera is aligned (`RetailBattle::engine_image_displayed_clips`).
     pub seat_displayed_clips: Vec<legaia_engine_capture::clip_cursors::ClipCursorSeed>,
+    /// `LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP=slot,...`: bodies the displayed
+    /// frame drew before their node's `+0x42` rose, drawn without the floor
+    /// clip (`RetailBattle::engine_image_displayed_floor_clips`).
+    pub seat_displayed_floor_clip: Vec<usize>,
     /// `LEGAIA_SEAT_GHOST_RING=slot:clip:depth:drawn:cursor:x:z,...`: each after-image
     /// ghost as the capture's history ring holds it, seated on the capture
     /// frame ([`legaia_engine_capture::ghost_ring`]); taken once.
@@ -2180,6 +2184,9 @@ impl ScreenshotConfig {
                 .unwrap_or_default(),
             seat_displayed_clips: std::env::var("LEGAIA_SEAT_DISPLAYED_CLIPS")
                 .map(|v| legaia_engine_capture::clip_cursors::clip_cursors_from_env(&v))
+                .unwrap_or_default(),
+            seat_displayed_floor_clip: std::env::var("LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP")
+                .map(|v| v.split(',').filter_map(|s| s.trim().parse().ok()).collect())
                 .unwrap_or_default(),
             battle_melee_hits: std::env::var("LEGAIA_BATTLE_MELEE_HITS")
                 .map(|v| legaia_engine_capture::melee_hits::melee_hits_from_env(&v))

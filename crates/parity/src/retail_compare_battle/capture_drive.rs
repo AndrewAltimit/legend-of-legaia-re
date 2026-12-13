@@ -1460,6 +1460,33 @@ impl RetailBattle {
             .unwrap_or_default()
     }
 
+    /// The engine slots whose body the **displayed** frame draws without the
+    /// floor clip the RAM's node `+0x42` holds
+    /// (`LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP`): Thunder Needle's walked-in
+    /// caster whose wind-up committed inside the display lag
+    /// ([`Self::engine_image_displayed_clips`]' walked cast).
+    ///
+    /// PROT 0962's arm 2 stages the wind-up clip `6` with the `+0x1DC` bump
+    /// and raises the caster's node `+0x42` on the same pass
+    /// (`sh s8,0x42(v1)` at `0x801F7760`), so a frame on screen that still
+    /// shows the walk-in's run clip predates the raise too: the frame
+    /// driver's node heads the walk list (`FUN_8002519C` follows `+0x00`),
+    /// so the store precedes that pass's draw, which the screen does not
+    /// show yet. `koru_thunder_needle_mid_cast`'s RAM holds phase `3`,
+    /// `+0x42 = 1` and clip `6` committed, while its displayed ordering
+    /// table draws Koru through the dispatcher's bank 2 (`POLY_FT4`
+    /// quads, which the table renderer `FUN_8002735C` never emits) and the
+    /// table in progress has drawn no body yet.
+    pub fn engine_image_displayed_floor_clips(&self) -> Vec<u8> {
+        if self.queued_action != 0xA3 || !self.walk_in_shot_aligned() {
+            return Vec::new();
+        }
+        self.displayed_strike_clip()
+            .filter(|(_, then)| then.is_some())
+            .map(|(seed, _)| vec![seed.slot])
+            .unwrap_or_default()
+    }
+
     /// [`Self::engine_image_displayed_clips`]' seed, with the displayed
     /// frame's live pair of the seat when the clip committed inside the
     /// lag (a walker's ring pair is the ground snap's already).

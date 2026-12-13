@@ -1032,6 +1032,19 @@ impl PlayWindowApp {
                     }
                 }
             }
+            // ... and drawn before its node's floor clip rose
+            // (`LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP`): through the dispatcher,
+            // not the table renderer.
+            let unclipped = self
+                .screenshot
+                .as_ref()
+                .map(|sc| sc.seat_displayed_floor_clip.clone())
+                .unwrap_or_default();
+            for slot in unclipped {
+                if let Some(a) = self.session.host.world.actors.get_mut(slot) {
+                    a.battle.floor_clip = false;
+                }
+            }
             // The frame on screen is the last actor's Done tail, whose ghost
             // bits the capture's setup state has since cleared.
             if let Some(legaia_engine_capture::battle_drive::BattleDrive::Action {
