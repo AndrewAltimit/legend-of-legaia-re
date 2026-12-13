@@ -328,15 +328,25 @@ pub const MEDNAFEN_CLIP_SEEK_CYCLES: u64 = 320_000;
 pub const MEDNAFEN_CLIP_READ_CYCLES: u64 = 2_550_000;
 
 /// Mednafen's cycles from a clip's `CdlSeekL` completion to its file's first
-/// sector sounding at the CD input. The `CdlReadS` restart from a paused drive
-/// ([`READ_RESTART_CYCLES`], `psx/cdc.cpp`) and one sector ([`SECTOR_CYCLES`])
-/// read `1_463_744`; the steal's two shouts (`XA2` channels `9` and `14`,
-/// frame-stepped from `player_steal_skeleton_pre`, each channel `n` sounding
-/// `n` sectors later) sound `1901` and `1871` SPU samples past their seeks'
-/// completion ([`mednafen_clip_open_cycles`] after the `CdlSetloc`), and this
-/// is their mean. The two stand apart by about the drive's random seek term
-/// (`0..25_000` cycles).
-pub const MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES: u64 = 1_448_500;
+/// sector sounding at the CD input, on the clock the cast's ring cues key on.
+/// The `CdlReadS` restart from a paused drive ([`READ_RESTART_CYCLES`],
+/// `psx/cdc.cpp`) and one sector ([`SECTOR_CYCLES`]) read `1_463_744`, and the
+/// steal's two shouts (`XA2` channels `9` and `14`, frame-stepped from
+/// `player_steal_skeleton_pre`, each channel `n` sounding `n` sectors later)
+/// sound `1901` and `1871` SPU samples past their seeks' completion
+/// ([`mednafen_clip_open_cycles`] after the `CdlSetloc`), mean `1_448_500`.
+///
+/// That mean is on the frame's clock, and the recording hears the voice
+/// against the cues beside it, which a vertical blank's sound tick keys
+/// (`FUN_80065BAC`). Held against the cue key-ons of the same cast, sample
+/// for sample (`audio-pcm.py`'s `cast_steps` run, the cues on retail's own
+/// vsyncs), the four shouts of the plain and the cast-core recordings stand
+/// `39`, `52`, `44` and `77` samples ahead of that mean, `53` at theirs:
+/// `40_700` cycles. A shout's waveform correlates only within a few samples
+/// (`0.94` on its own lag and `0.0` nine samples off), so the row reads which
+/// side of that spread a recording's shout fell on. The four stand apart by
+/// about the drive's random seek term (`0..25_000` cycles a seek).
+pub const MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES: u64 = 1_407_800;
 
 /// Mednafen's cycles from a clip's `CdlSetloc` to the first of the commands
 /// that run back to back until its `Pause`. The sequencer `FUN_8003D764` sends
@@ -516,7 +526,8 @@ mod tests {
     /// The same shouts sound where their channels' first sectors reach the
     /// CD input: channel `9` `7.24` vsyncs and channel `14` `9.19` past the
     /// opening of the pass whose `CdlSetloc` sits `83` hblanks in (the commit
-    /// and its `"ME"` decode), each within a tenth of a vsync.
+    /// and its `"ME"` decode), each within a tenth of a vsync on the frame's
+    /// clock, the constant standing `53` samples ahead of it for the cues'.
     #[test]
     fn a_shout_sounds_where_mednafen_reads_its_channel() {
         let spu = |cycles: f64| cycles * 44_100.0 / CPU_HZ as f64;
