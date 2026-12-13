@@ -72,7 +72,7 @@ The seated tracks pin two laws no library state reaches:
   `0x8006 >> 5 = 0x400` in retail. A cue keyed as far under its tone reaches the rest: `--cues`
   on `2006` keys one at index `-14`, the low half of timer 0's address `0x1F801100`, which
   sounds at `0x88`. Every index a key can reach (`-176..=-1`) is a libsnd or libapi word that
-  holds one value in all 498 PCSX-Redux library states, and the port reads that value
+  holds one value in every PCSX-Redux library state, and the port reads that value
   (`vab_bind::table_front_word`).
 
 Open: `2071`'s two single-vsync rows of a voice sounding on one side alone, and the dozen under

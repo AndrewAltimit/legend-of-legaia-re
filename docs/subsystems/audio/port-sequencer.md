@@ -65,7 +65,7 @@ A mid-note CC7 or CC10 re-runs the chain for every voice of the channel's progra
 ### What the voices measure
 
 `parity/tests/mednafen_voice_parity.rs` pairs every library mednafen state with a sounding sequence voice with the engine. The track is read off the state (the owner key's sequence record holds the score's start at `+0x04`; the `music_01` entry carrying those bytes under the VAB header in the note's slot names it - `2044` / `2063`, `2013` / `2071` and `2070` / `2074` share scores), as are the sequence volume (`+0x58`) and mono (`_DAT_801CE330`).
-Over 94 states - field, town, battle, summon, minigame, menu and ending - every sounding sequence voice's pitch, ADSR words, volumes and reverb send is one the engine programs for that track at that volume. Two conditions are load-bearing:
+Over every such state - field, town, battle, summon, minigame, menu and ending - every sounding sequence voice's pitch, ADSR words, volumes and reverb send is one the engine programs for that track at that volume. Two conditions are load-bearing:
 
 - **The engine trace covers the score twice.** Channel state - a pan, a CC7 - carries across the loop point, so a track's second pass keys notes its first never does (`2009` under `cort_evil_seru_magic_mid_cast`). `build_pinned_track_trace` stops two loops in.
 - **A ramping duck reads one step behind.** In a state captured mid-ramp the voices sit at the record's previous volume (`104` where `+0x58` already reads `103`): the SPU registers trail the staged shadow `FUN_80067E9C` writes by one flush. A ducked record accepts its neighbouring volume; an un-ducked one does not.

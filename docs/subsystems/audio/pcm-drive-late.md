@@ -12,8 +12,9 @@ Nor is it the voices. Cue `0x18` keys two voices (tones `4` and `5`), so three o
 Fitted at a free lag, the stacked onsets read `0.92`, `0.98` and `0.71` at the recording's level, all at about `1.9` vsyncs: the offset is the tail's time against the alignment the rest of the cast sets, not how the voices sum. Grade `capture` + `disassembly`.
 
 <a id="rages-frame-cost-parts-art-by-art"></a>
+<a id="rages-frame-cost-now-runs-with-mednafens"></a>
 
-## Rage's frame cost now runs with Mednafen's
+## Rage's frame cost runs with Mednafen's
 
 Retail commits the string's arts `0x22`, `0x26` and `0x25` at `+66`, `+131` and `+244` vsyncs from the state, and the engine at `+66`, `+130` and `+245`; both seat every art on dynamic slot `0x11`, so both draw the ghosts.
 Each frame's priced cost on the engine's own clock against the frame time `gp+0x3AC` of the frame-stepped Mednafen recording (`captures/film-retail/_w76-s4b/rage_medfilm`, `frame-cost-film.py`) reads within about ten hblanks across the whole of `0x1E`. That includes `0x25`'s last fifteen frames, which both price over `0x2D0` (retail `824..861`, the engine `831..860`), so both go to step `4` at vsync `286`.
