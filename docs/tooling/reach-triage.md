@@ -371,7 +371,7 @@ over one ladder (field entry, menu open, menu close) and asserts the chains
   word `_DAT_8007B98C`, zero on retail. It is a debug pause (R1 held, Start
   pressed), so the "a skipped frame runs no frame-end pass" law is unexercised
   by any retail playthrough, not by a missing wire
-  ([`live-audit-triage.md`](live-audit-triage.md#worldclockframe_begin_skip-has-no-producer-because-retail-has-none)).
+  ([`live-audit-triage/clusters-camera-indexed.md`](live-audit-triage/clusters-camera-indexed.md#worldclockframe_begin_skip-has-no-producer-because-retail-has-none)).
 
 **One of the laws in that unreached shape is a live gameplay divergence**, and
 it is the reason the family is worth more than its four rows. Mode 23 CARD is

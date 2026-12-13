@@ -52,7 +52,7 @@ sub-draw, composing `aggregate_slot_stats` (twice), `can_equip`,
 where the `jal` sits and splices its rows in as `HubDraw::EntrySubPanel`. The
 painter dispatch is `World::tick_submode_screen` -> `HubPainter::for_window`
 -> `EntryList`; which record index that dispatch gets is covered on
-[the triage page](../../tooling/live-audit-triage.md#what-still-chooses-which-painter-runs).
+[the triage page](../../tooling/live-audit-triage/clusters-world-battle-menu.md#what-still-chooses-which-painter-runs).
 
 #### Where the panel's data comes from
 

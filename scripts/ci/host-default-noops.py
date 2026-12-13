@@ -3,7 +3,7 @@
 
 A VM arm that calls such a method is `live` to port-catalog.py and does nothing
 in a running game: the audit sees the call, not that the callee is empty. Each
-row needs a verdict; docs/tooling/live-audit-triage.md carries the settled ones.
+row needs a verdict; docs/tooling/live-audit-triage/trait-default-hooks.md carries the settled ones.
 Prints only, asserts nothing. Run from the repo root.
 """
 

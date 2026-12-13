@@ -105,7 +105,7 @@ glide gate, and its frame-cost history began where the last fight ended rather t
 fight begins. A still seeds one fight from a state and cannot see it; the full-game ladder plays
 many fights and compares nothing with retail. It was found by listing what retail re-allocates or
 zeroes at each scene and mode entry and checking the engine field by field ([state a scene change
-carries](tooling/live-audit-triage.md#state-a-scene-change-carries)). A test now ends a fight by a
+carries](tooling/live-audit-triage/unset-state.md#state-a-scene-change-carries)). A test now ends a fight by a
 flee and by a win, enters a second, and holds every field of the battle state to a fresh first
 entry's, with each allowed difference named.
 
