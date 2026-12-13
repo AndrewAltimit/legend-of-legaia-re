@@ -1657,33 +1657,10 @@ pub fn field_cost_table(
         })
     };
     let clamp16 = |v: u32| v.min(u32::from(u16::MAX)) as u16;
-    // What one mesh hands the prim dispatcher: objects, groups and
-    // primitives by leaf kind (`flags >> 1`, kinds `8..=19`).
-    // `live` caps the objects the draw walks: a party head's list carries
-    // its first `PARTY_LIVE_GROUPS`, the two equipment templates past them
-    // never drawn.
-    let mesh_of = |tmd: &legaia_tmd::Tmd, raw: &[u8], live: usize| {
-        let objects = &tmd.objects[..tmd.objects.len().min(live)];
-        let mut m = legaia_engine_core::world::field_frame_cost::MeshCost {
-            objects: clamp16(objects.len() as u32),
-            verts: clamp16(objects.iter().map(|o| o.vertices.len() as u32).sum()),
-            ..Default::default()
-        };
-        for o in objects {
-            for g in legaia_tmd::legaia_prims::iter_groups_lenient(
-                raw,
-                o.primitives_byte_offset,
-                o.primitives_byte_size,
-            ) {
-                m.groups = m.groups.saturating_add(1);
-                let kind = usize::from(g.header.flags >> 1);
-                if (8..=19).contains(&kind) {
-                    m.kinds[kind - 8] = m.kinds[kind - 8].saturating_add(g.header.count);
-                }
-            }
-        }
-        m
-    };
+    // What one mesh hands the prim dispatcher. `live` caps the objects the
+    // draw walks: a party head's list carries its first `PARTY_LIVE_GROUPS`,
+    // the two equipment templates past them never drawn.
+    let mesh_of = legaia_engine_core::world::field_frame_cost::MeshCost::from_tmd;
     let mesh = |ti: usize| {
         res.tmds
             .get(ti)
@@ -1706,16 +1683,7 @@ pub fn field_cost_table(
             .and_then(|g| g.as_ref())
             .map(|g| mesh_of(&g.tmd, &g.raw, live(i)))
     };
-    // The primitives of a mesh's first `i + 1` objects, at `[i]`.
-    let prims_through = |tmd: &legaia_tmd::Tmd| {
-        tmd.objects
-            .iter()
-            .scan(0u32, |acc, o| {
-                *acc += o.header.n_primitive;
-                Some(clamp16(*acc))
-            })
-            .collect::<Vec<u16>>()
-    };
+    let prims_through = legaia_engine_core::world::field_frame_cost::MeshCost::prims_through;
     let prims_of = |m: &legaia_engine_core::world::field_frame_cost::MeshCost| {
         clamp16(m.kinds.iter().map(|&k| u32::from(k)).sum())
     };

@@ -102,6 +102,15 @@ pub struct World {
     /// clip's bone outputs), reused frame to frame so the pricing allocates
     /// nothing (`field_deco_outcomes`).
     pub field_cost_scratch: std::cell::RefCell<super::field_frame_cost::FieldCostScratch>,
+    /// The re-staged models the frame-cost model has walked, by live model
+    /// id (`World::field_live_model_cost`); emptied with the scene's bank and
+    /// cost table.
+    pub field_cost_live_models: std::cell::RefCell<
+        std::collections::BTreeMap<
+            i16,
+            Option<std::sync::Arc<super::field_frame_cost::LiveModelCost>>,
+        >,
+    >,
     /// The field frame cost in force is the model's (`World::price_field_frame`),
     /// so a mode it does not price drops it.
     pub field_cost_priced: bool,
@@ -579,6 +588,7 @@ impl World {
             field_cost_table: None,
             field_cost_offset: 0,
             field_cost_scratch: Default::default(),
+            field_cost_live_models: Default::default(),
             field_drawn_table_cost: None,
             field_cost_priced: false,
             field_cost_xa_loaded: false,

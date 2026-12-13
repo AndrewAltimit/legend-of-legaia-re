@@ -44,6 +44,45 @@ pub struct MeshCost {
 }
 
 impl MeshCost {
+    /// What one mesh hands the prim dispatcher: its first `live` objects,
+    /// their groups and their primitives by leaf kind (`flags >> 1`, kinds
+    /// `8..=19`).
+    pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8], live: usize) -> Self {
+        let clamp16 = |v: u32| v.min(u32::from(u16::MAX)) as u16;
+        let objects = &tmd.objects[..tmd.objects.len().min(live)];
+        let mut m = MeshCost {
+            objects: clamp16(objects.len() as u32),
+            verts: clamp16(objects.iter().map(|o| o.vertices.len() as u32).sum()),
+            ..Default::default()
+        };
+        for o in objects {
+            for g in legaia_tmd::legaia_prims::iter_groups_lenient(
+                raw,
+                o.primitives_byte_offset,
+                o.primitives_byte_size,
+            ) {
+                m.groups = m.groups.saturating_add(1);
+                let kind = usize::from(g.header.flags >> 1);
+                if (8..=19).contains(&kind) {
+                    m.kinds[kind - 8] = m.kinds[kind - 8].saturating_add(g.header.count);
+                }
+            }
+        }
+        m
+    }
+
+    /// The primitives of `tmd`'s first `i + 1` objects, at `[i]` (what
+    /// [`Self::cut_to`] reads).
+    pub fn prims_through(tmd: &legaia_tmd::Tmd) -> Vec<u16> {
+        tmd.objects
+            .iter()
+            .scan(0u32, |acc, o| {
+                *acc += o.header.n_primitive;
+                Some((*acc).min(u32::from(u16::MAX)) as u16)
+            })
+            .collect()
+    }
+
     /// The mesh as an actor whose clip binds `bones` objects draws it: the
     /// object loop runs over the clip's bone count (`FUN_8001B964`), so the
     /// objects past it are not drawn. Groups and primitives by kind scale by
@@ -832,6 +871,7 @@ impl World {
     /// `0` on the first field frame after one (`doman_arrival_from_korb2`,
     /// `son_arrival_from_doman`).
     pub fn install_field_cost_table(&mut self, table: Option<FieldCostTable>) {
+        self.field_cost_live_models.get_mut().clear();
         self.field_cost_offset = 0;
         self.field_drawn_table_cost = None;
         // A re-price owed to the departing scene's last frame is not the
@@ -1644,6 +1684,51 @@ impl World {
         [u32::from(mesh.objects), u32::from(mesh.verts), verts]
     }
 
+    /// The model a script re-staged onto placement `slot`
+    /// ([`Self::field_npc_live_model`]) as the frame-cost model walks it, or
+    /// `None` while the slot draws its spawn mesh. The id resolves as both
+    /// hosts resolve it for the draw: a scene-bank id through
+    /// [`Self::field_scene_bank`], a player-bank one (`0xF0 + i`) through
+    /// [`Self::field_head_pool`], a party head capped at its live objects
+    /// (`FUN_8001E890`).
+    ///
+    /// REF: FUN_80024E08 (the re-stage writes `+0x64` and reloads the mesh)
+    pub fn field_live_model_cost(&self, slot: u8) -> Option<std::sync::Arc<LiveModelCost>> {
+        let id = *self.npcs.models.get(&slot)?;
+        if let Some(c) = self.field_cost_live_models.borrow().get(&id) {
+            return c.clone();
+        }
+        let r = legaia_engine_scene::model_bank::resolve_model_id(id);
+        let index = usize::from(r.index);
+        let (g, live) = match r.bank {
+            legaia_engine_scene::model_bank::ModelBank::Scene => (
+                self.field_scene_bank.get(index).cloned().flatten(),
+                usize::MAX,
+            ),
+            legaia_engine_scene::model_bank::ModelBank::Player => (
+                self.field_head_pool.get(index).cloned().flatten(),
+                if index
+                    < legaia_actor_formats::character_pack::equipment_swap::ACTIVE_PARTY_SLOTS.len()
+                {
+                    legaia_actor_formats::character_pack::PARTY_LIVE_GROUPS
+                } else {
+                    usize::MAX
+                },
+            ),
+        };
+        let cost = g.map(|g| {
+            std::sync::Arc::new(LiveModelCost {
+                mesh: MeshCost::from_tmd(&g.tmd, &g.raw, live),
+                through: MeshCost::prims_through(&g.tmd),
+                posed: super::field_deco_outcomes::PosedGeom::from_tmd(&g.tmd, &g.raw, live),
+            })
+        });
+        self.field_cost_live_models
+            .borrow_mut()
+            .insert(id, cost.clone());
+        cost
+    }
+
     /// What the field frame about to run draws, counted through the retail
     /// gates against the cull view the follow camera last published. `None`
     /// without a cost table or a published view.
@@ -1921,6 +2006,24 @@ impl World {
             let (Ok(slot), Some(&spawn)) = (u8::try_from(i), table.npc_spawns.get(i)) else {
                 continue;
             };
+            // A model re-stage (op `4C 50`, motion-VM op `0x0E`) re-binds the
+            // actor's mesh (`FUN_80024E08` writes `+0x64` and reloads it), and
+            // the draw walks the new one: `uru` `P2[35]`'s eight bodies
+            // (`CC 1C..23 50 4B 00`) draw their textured mesh (group flags
+            // `0x20..0x26`, the leaves of kinds `16..19`) where the spawn mesh
+            // holds the untextured `0x18..0x1E`.
+            let live = self.field_live_model_cost(slot);
+            let (m, through, posed_geom) = match live.as_deref() {
+                Some(l) => (&l.mesh, &l.through[..], Some(&l.posed)),
+                None => (
+                    m,
+                    table.npc_prims_through.get(i).map_or(&[][..], |v| &v[..]),
+                    table
+                        .npc_posed
+                        .get(i)
+                        .and_then(|&pi| table.posed_geoms.get(pi as usize)),
+                ),
+            };
             if m.objects == 0 {
                 continue;
             }
@@ -1969,10 +2072,7 @@ impl World {
             let cut;
             let m = match self.npcs.clip_bones.get(&slot) {
                 Some(&bones) => {
-                    cut = m.cut_to(
-                        bones,
-                        table.npc_prims_through.get(i).map_or(&[][..], |v| &v[..]),
-                    );
+                    cut = m.cut_to(bones, through);
                     &cut
                 }
                 None => m,
@@ -2048,13 +2148,15 @@ impl World {
             // `0x50` at `0x800434E4`; `FUN_8001B964` passes `+0x78` at
             // `0x8001BC80`). `bubu2` `P2[2]`'s tinted bodies (`+0x78` of
             // `0x200`, `0xBB8`, `0x12C`) draw every primitive there.
+            let colour = self
+                .field_vm
+                .channels
+                .iter()
+                .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+                .map_or(0, |c| c.ctx.field_74);
             let cued = (self.toggles.field_cost_tint_bank
                 && self.field_npc_draw_tint(usize::from(slot)).is_some())
-                || self.field_vm.channels.iter().any(|c| {
-                    !c.object_bind
-                        && c.placement_index == usize::from(slot)
-                        && c.ctx.field_74 & 0xFF00_0000 != 0
-                });
+                || colour & 0xFF00_0000 != 0;
             let bank = if cued {
                 &mut f.npc_cued_kinds
             } else {
@@ -2069,10 +2171,7 @@ impl World {
             // bodies run `50166..60787` cycles at vsync `430`.
             if self.toggles.field_cost_actor_outcomes
                 && let Some(g) = outcome_gte.as_ref()
-                && let Some(geom) = table
-                    .npc_posed
-                    .get(i)
-                    .and_then(|&pi| table.posed_geoms.get(pi as usize))
+                && let Some(geom) = posed_geom
             {
                 // The model arm draws the actor at its position and its
                 // `+0x24..+0x28` angles (`FUN_8001B964`); the engine's
@@ -2093,8 +2192,15 @@ impl World {
                     None => bones.clear(),
                 }
                 let lanes = self.live_morph_lanes(MorphOwner::Placement(slot));
+                // The kind-`19` leaf runs the off-screen test only under the
+                // colour word's `0x40` bit (`lbu v1,-0x2d1(t2)`, the word's
+                // top byte the dispatcher stored at `0x800433D8`; `andi
+                // v1,v1,0x40` at `0x800456EC`); the other cued leaves test
+                // every kept primitive.
                 let (c, k) = geom.price(
                     cued,
+                    colour & 0x4000_0000 != 0,
+                    None,
                     self.npcs.clip_bones.get(&slot).copied(),
                     &bones,
                     |o, n| {
@@ -2123,9 +2229,12 @@ impl World {
             for a in self.actors.iter().filter(|a| a.active) {
                 let mesh = match a.clone_of {
                     Some(crate::world::EasedMoveTarget::Placement(slot)) => {
-                        table.npc_meshes.get(usize::from(slot))
+                        match self.field_live_model_cost(slot) {
+                            Some(l) => Some(l.mesh),
+                            None => table.npc_meshes.get(usize::from(slot)).copied(),
+                        }
                     }
-                    Some(crate::world::EasedMoveTarget::Player) => table.player.as_ref(),
+                    Some(crate::world::EasedMoveTarget::Player) => table.player,
                     _ => None,
                 };
                 let Some(m) = mesh.filter(|m| m.objects > 0) else {
@@ -2283,6 +2392,8 @@ impl World {
             );
             let (c, k) = geom.price(
                 true,
+                true,
+                None,
                 None,
                 &pose.bone_outputs,
                 |_, _| None,
@@ -2498,6 +2609,18 @@ impl World {
         };
         Some(f)
     }
+}
+
+/// The model a script re-staged onto a placement, as the frame-cost model
+/// walks it: the scene-bank or player-bank mesh the live id names
+/// (`World::field_npc_live_model`), its primitives through each object, and
+/// its leaf-walk geometry. Built the first frame a slot draws it and kept
+/// until the scene's bank or cost table is replaced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveModelCost {
+    pub mesh: MeshCost,
+    pub through: Vec<u16>,
+    pub posed: super::field_deco_outcomes::PosedGeom,
 }
 
 /// [`World::field_frame_features`]' buffers, kept on the world between

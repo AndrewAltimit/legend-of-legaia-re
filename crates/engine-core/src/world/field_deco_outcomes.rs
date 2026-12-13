@@ -589,6 +589,8 @@ impl PosedGeom {
     pub fn price(
         &self,
         cued: bool,
+        offtest: bool,
+        far: Option<bool>,
         objects: Option<usize>,
         bones: &[([i16; 3], [i16; 3])],
         morph: impl Fn(usize, usize) -> Option<Vec<[i16; 3]>>,
@@ -625,8 +627,8 @@ impl PosedGeom {
             &self.rest.prims[..n_prims],
             t,
             cued,
-            true,
-            None,
+            offtest,
+            far,
             scratch,
         )
     }
@@ -739,20 +741,70 @@ mod tests {
         let rest = price_decoration(&g.rest, &t, true, true, None, &mut scratch);
         let none = |_: usize, _: usize| None;
         assert_eq!(
-            g.price(true, None, &[], none, &t, &mut verts, &mut scratch),
+            g.price(
+                true,
+                true,
+                None,
+                None,
+                &[],
+                none,
+                &t,
+                &mut verts,
+                &mut scratch
+            ),
             rest
         );
-        let (c, k) = g.price(true, Some(1), &[], none, &t, &mut verts, &mut scratch);
+        let (c, k) = g.price(
+            true,
+            true,
+            None,
+            Some(1),
+            &[],
+            none,
+            &t,
+            &mut verts,
+            &mut scratch,
+        );
         assert_eq!((c, k[17 - 8]), (3022, 1));
         let turned = [([0, 0, 0], [0, 0x800, 0])];
-        let (c, _) = g.price(true, None, &turned, none, &t, &mut verts, &mut scratch);
+        let (c, _) = g.price(
+            true,
+            true,
+            None,
+            None,
+            &turned,
+            none,
+            &t,
+            &mut verts,
+            &mut scratch,
+        );
         assert_eq!(c, 966 + 3022);
         let away = |o: usize, n: usize| (o == 1).then(|| vec![[500, 0, 0]; n]);
-        let (c, _) = g.price(true, None, &[], away, &t, &mut verts, &mut scratch);
+        let (c, _) = g.price(
+            true,
+            true,
+            None,
+            None,
+            &[],
+            away,
+            &t,
+            &mut verts,
+            &mut scratch,
+        );
         assert_eq!(c, 3022 + 2165);
         // Untinted, the opaque leaves run no off-screen test: the pushed
         // object links as the other does.
-        let (c, k) = g.price(false, None, &[], away, &t, &mut verts, &mut scratch);
+        let (c, k) = g.price(
+            false,
+            true,
+            None,
+            None,
+            &[],
+            away,
+            &t,
+            &mut verts,
+            &mut scratch,
+        );
         assert_eq!((c, k[17 - 8]), (2 * 1672, 2));
     }
 }

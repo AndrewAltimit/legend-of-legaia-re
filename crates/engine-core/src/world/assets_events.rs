@@ -123,6 +123,7 @@ impl World {
     /// Install the field scene's model bank ([`Self::field_scene_bank`]).
     pub fn install_field_scene_bank(&mut self, bank: Vec<Option<Arc<GlobalTmd>>>) {
         self.field_scene_bank = bank;
+        self.field_cost_live_models.get_mut().clear();
     }
 
     /// Drain emitted field-VM events. Engines call once per frame after
