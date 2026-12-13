@@ -148,6 +148,24 @@ impl World {
         if self.field_vm.dead_pool_slices > 0 {
             return false;
         }
+        // So does a floor-ladder oscillator (`4C 90`, `FUN_801DDE34`) a
+        // record seated on an earlier frame: the pool links it at the tail
+        // of list `0` and it ticks there for good. `uru` `P2[31]` swings two
+        // rungs at `+0x4DB` and, two hundred frames on, arms its `45 0B ..
+        // 90 01` glide in the slice that ends at `+0x6C1`: retail's walk
+        // reaches both oscillators (`FUN_801DA930`) behind the walk-on
+        // record's driver and then the fresh mover `FUN_801DC0BC`
+        // (`retail-exec actor-ticks` on the film's state at vsync `2268`),
+        // and the camera first moves on the arming vsync `2270`.
+        // REF: FUN_801DDE34, FUN_8002519C
+        if !self.terrain.floor_tier_bobs.is_empty()
+            && self
+                .terrain
+                .floor_tier_bob_behind_records
+                .is_some_and(|f| f != self.frame)
+        {
+            return false;
+        }
         // A pool actor a record spawned (an op-`0x34` colour tween, say)
         // links at the tail of list `0` behind the records, so while one
         // lives the walk goes on past the record and reaches the new mover

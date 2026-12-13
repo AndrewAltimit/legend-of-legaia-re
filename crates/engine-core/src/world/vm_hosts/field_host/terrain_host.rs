@@ -88,6 +88,17 @@ impl<'a> FieldTerrainHost for FieldHostImpl<'a> {
             .get(b1 as usize)
             .copied()
             .unwrap_or(0);
+        // The pool links it at the tail of list `0`: one a record's slice
+        // seats stands behind the records (`FieldTerrain::floor_tier_bob_behind_records`).
+        let terrain = &mut self.world.terrain;
+        if terrain.floor_tier_bobs.is_empty() {
+            terrain.floor_tier_bob_behind_records = None;
+        }
+        if self.world.field_vm.in_spawned_record_slice
+            && self.world.terrain.floor_tier_bob_behind_records.is_none()
+        {
+            self.world.terrain.floor_tier_bob_behind_records = Some(self.world.frame);
+        }
         self.world.terrain.floor_tier_bobs.push(
             legaia_engine_field::field_actor_timers::FloorTierBob::spawn(
                 u16::from(b1),
