@@ -2765,6 +2765,7 @@
     "front_end",
     "host_trace",
     "hotkeys",
+    "key_hint",
     "look_and_feel",
     "mode_trace",
     "native",

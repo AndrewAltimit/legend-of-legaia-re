@@ -18,6 +18,9 @@ over its `AudioOut`); a `wasm32` build never links cpal.
   moment, the title tick and its row counter, and the attract hand-off with
   its skip edge. A host supplies its movie lane (`AttractLane`) and acts on
   the `FrontEndStep` it gets back.
+- [`key_hint`](src/key_hint.rs) - the key hint both play hosts lay over the
+  picture (title line with Start named, the 12-second walking line) and when
+  it shows.
 - [`title_continue`](src/title_continue.rs) - the title's Continue screen
   both play hosts and the soak harness step (`ContinueScreen`): the
   save-select, its `SaveScreenFlow` and the frame order over two
