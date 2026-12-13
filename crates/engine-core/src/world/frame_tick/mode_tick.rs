@@ -478,6 +478,7 @@ impl World {
             self.price_field_frame();
             self.clock.open_costed_game_frame();
             self.delay_frame_for_opening_score();
+            self.seat_field_pad_sample();
         }
         self.clock.game_tick_fired = actor_tick_fired;
         // Retail's frame-begin driver services the timed sound-source
