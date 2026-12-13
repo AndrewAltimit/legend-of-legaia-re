@@ -992,7 +992,16 @@ impl World {
                                 .world
                                 .step_player_walk_leg((tx, tz), speed, grid, b2 >> 4)
                         {
+                            // A leg that lands on the frame that armed it
+                            // clears the caller's halt and `+0x54` after the
+                            // slice, as any landing does: a `4A` the record
+                            // ran on into loses this frame's count.
+                            // `tunnelc` `P2[5]` walks the player onto the
+                            // tile he stands on (`C7 F8 37 11 33`) and its
+                            // `4A 2D` holds `46` vsyncs on retail, not `44`.
+                            // REF: FUN_8003774C (0x80037FF8..0x80038028)
                             tl.player_landed_hold = true;
+                            face_landed = true;
                         } else {
                             tl.walk_wait =
                                 Some(legaia_engine_field::cutscene_timeline::TimelineWalk {
