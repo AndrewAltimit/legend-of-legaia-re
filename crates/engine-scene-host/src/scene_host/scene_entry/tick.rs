@@ -163,6 +163,12 @@ impl SceneHost {
             source_open: departure.source_open,
             departure_step: departure.step,
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
+            decode_steps: self.entered_scene_decode_steps(),
+            // Loader B holds the field-menu overlay the outgoing scene's
+            // world-map byte picked; the init reads the other one where the
+            // door crosses a kingdom map's edge.
+            // REF: FUN_80025BA0
+            overlay_swap: departure.world_map != self.world.party.scene_save_allowed,
             player_pack_read: std::mem::take(&mut self.world.player_pack_dropped),
             seeking: self.field_drive_seeks(),
         };
@@ -215,7 +221,16 @@ impl SceneHost {
             keeps_music: self.world.keeps_audio_across_field_init(),
             source_open: self.world.field_bgm_source_open(),
             step: self.world.clock.frame_step,
+            world_map: self.world.party.scene_save_allowed,
         }
+    }
+
+    /// The LZS steps of the main entry of the scene just entered (the
+    /// block's `+3`), which its field init's descriptor walk decodes.
+    fn entered_scene_decode_steps(&self) -> u64 {
+        self.index
+            .block_range_extraction(&self.world.active_scene_label)
+            .map_or(0, |(start, _)| self.main_entry_decode_steps(start + 3))
     }
 
     /// [`super::streamed_pack_read_vsyncs`] of the scene just entered.
@@ -356,24 +371,9 @@ impl SceneHost {
         })
     }
 
-    /// The LZS decoder's instructions over every asset of a scene's main
-    /// entry, as the field init's descriptor walk (`FUN_80020224`) decodes
-    /// them (`psx_lzs::decode_steps`); `0` where the entry does not read as a
-    /// descriptor table.
-    // REF: FUN_80020224, FUN_8001A55C
+    /// [`super::main_entry_decode_steps`] of PROT entry `idx`.
     fn main_entry_decode_steps(&self, idx: u32) -> u64 {
-        let Ok(bytes) = self.index.entry_bytes(idx) else {
-            return 0;
-        };
-        let mut steps = 0u64;
-        let walked = legaia_container_formats::walk_descriptor_pairs(&bytes, |d| {
-            let src = bytes.get(d.data_offset as usize..).unwrap_or(&[]);
-            if d.size > 0 {
-                steps += psx_lzs::decode_steps(src, d.size as usize).unwrap_or(0);
-            }
-            0
-        });
-        if walked.is_ok() { steps } else { 0 }
+        super::main_entry_decode_steps(&self.index, idx)
     }
 
     /// Arm the field MAIN INIT hold of a battle's return to the field, in the
@@ -1078,4 +1078,7 @@ struct DoorDeparture {
     keeps_music: bool,
     source_open: bool,
     step: u8,
+    /// The outgoing scene's world-map byte (`_DAT_8007B6A8`, the save
+    /// permission bit): which field-menu overlay loader B holds.
+    world_map: bool,
 }

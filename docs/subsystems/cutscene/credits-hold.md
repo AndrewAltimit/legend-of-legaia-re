@@ -56,16 +56,34 @@ init returns inside a vsync and the main loop runs the field frame straight
 after it, so the first mode-`3` vsync already carries a frame's work. The
 default keeps the load instant.
 
-A destination that streams a pack the floor cannot hide holds longer. The
-init reads the block's `+4` entry when the scene's asset table carries a
-`Flag(0x14)` / `Flag(0x0A)` descriptor (`FUN_8002541C`, `0x801D6C18`),
-before the floor test. Cycle-stamped on PCSX-Redux with exec breakpoints
-through the init, `map01` -> `town01` (`s2_rimelm_town01`) spends
-`38.3..124.2` inside `FUN_8002541C(0x14)` reading town01's `180`-sector
-pack, reaches the floor test at `141`, past the floor, and stores mode `3`
-at `256`. The hold runs the floor's part to the end of those reads
-(`door_pack_overrun_vsyncs`, fit on this one door); `doman`'s and
-`balden2`'s smaller packs are read under the floor.
+A door whose loads outlast the floor holds longer. Ahead of the floor test
+the init reads a fixed `40` sectors at the counter zero with the descriptor
+walk of the scene's main entry beside it, then the block's `+4` entry when
+the scene's asset table carries a `Flag(0x14)` / `Flag(0x0A)` descriptor
+(`FUN_8002541C`, `0x801D6C18`), and, through `FUN_80025BA0` at `0x801D70D8`,
+loader B's field-menu overlay: `6` where the scene's world-map byte
+`_DAT_8007B6A8` is set, `5` where it is clear, read (PROT 0900 / 0901, five
+sectors, `14` vsyncs of first-sector latency) only when the resident one is
+the other, so only a door across a kingdom map's edge pays it. The flag
+descriptors decode nothing (the dispatcher's arms at `0x8001F60C` /
+`0x8001F658` only return `type << 8`), so the walk's length is the other
+descriptors' LZS decode.
+
+Cycle-stamped on PCSX-Redux with exec breakpoints through the init
+(`LEGAIA_EXECS` on `autorun_field_walk_film.lua`), from the counter zero:
+
+| Door | Fixed read paused | Pack entered | Pack read and walk | Overlay read | Floor test | Mode `2` |
+|---|---|---|---|---|---|---|
+| `map01` -> `town01` (`s2_rimelm_town01`) | `28.0` | `37.3` | `86.0`, `180` sectors | `14.0` | `140.0` | `256` |
+| `uru` -> `urudre1` (`uru_field_run`) | `28.0` | `31.6` | `80.3`, `168` sectors | none | `115.0` | `241` |
+
+`town01`'s walk decodes `27.7` vsyncs of LZS and runs past the fixed read;
+`urudre1`'s, its `343480`-byte `Flag(0x0A)` descriptor passed over, ends
+inside it. The hold prices the zero, the fixed read, the walk's idle behind
+it (`battle_return_decode_idle_vsyncs`, the battle return's law), the pack,
+three vsyncs of set-up and the overlay read, and runs past the floor by what
+they outlast it (`door_loads_overrun_vsyncs`): `town01` by `15`, `urudre1`
+not at all.
 
 The departure before the init has a CD wait of its own. The streaming
 actor `FUN_80021934` runs from the actor-list walk, once a game frame with

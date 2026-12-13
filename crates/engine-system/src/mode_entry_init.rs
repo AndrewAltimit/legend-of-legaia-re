@@ -267,9 +267,16 @@ pub struct DoorFieldInit {
     pub source_open: bool,
     /// The departing frame's step (`DAT_1F800393`).
     pub departure_step: u8,
-    /// The destination's streamed pack read ([`door_pack_overrun_vsyncs`]),
-    /// `0` for a scene that streams none.
+    /// The destination's streamed pack read and walk
+    /// ([`door_field_init_loads_vsyncs`]), `0` for a scene that streams none.
     pub pack_read_vsyncs: u32,
+    /// Instructions the LZS decoder runs over the destination's main entry
+    /// (as [`BattleReturnReads::decode_steps`]), `0` where it is not known.
+    pub decode_steps: u64,
+    /// The door crosses between a kingdom world map and any other scene, so
+    /// the init reads the other field-menu overlay
+    /// ([`DOOR_FIELD_INIT_OVERLAY_SWAP_VSYNCS`]).
+    pub overlay_swap: bool,
     /// The player pack is not resident ([`DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS`]).
     pub player_pack_read: bool,
     /// The drive takes time to seek (a console's, Mednafen's): the poll's
@@ -384,34 +391,70 @@ pub fn field_init_track_settled(hold: u16, side_band: u16) -> bool {
     hold < side_band
 }
 
-/// Vsyncs from a door's mode-`2` start to the end of the init's reads that
-/// come before its floor test when the destination streams a pack: the
-/// block's reads, the pack (`FUN_8002541C(0x14)`, entered `38.3` vsyncs in
-/// on `map01` -> `town01`) and the read after it, past which the floor test
-/// lets the init on at once. Fit on `map01` -> `town01`, the one door
-/// filmed whose pack outlasts the floor (mode `3` at `256`).
-pub const DOOR_FIELD_INIT_PACK_LOADS_VSYNCS: u32 = 58;
+/// Vsyncs the init spends from its streamed pack's return to the floor test,
+/// with the drive idle: its MAN install and the set-up between
+/// (`0x801D6C20..0x801D70E8`). Cycle-stamped on PCSX-Redux, `uru` ->
+/// `urudre1` reaches the test `3.2` vsyncs behind the pack and `map01` ->
+/// `town01` `2.7` behind it, the overlay read that door makes
+/// ([`DOOR_FIELD_INIT_OVERLAY_SWAP_VSYNCS`]) aside.
+pub const DOOR_FIELD_INIT_PAST_PACK_VSYNCS: u32 = 3;
 
-/// Vsyncs a door's field init runs past its floor reading the destination's
-/// streamed pack: `pack_read_vsyncs` is the read of the block's `+4` entry
-/// (`<scene>.pac`), which the init issues when the scene's asset table
-/// carries a `Flag(0x14)` / `Flag(0x0A)` descriptor (the status word's
-/// `>> 8`, `FUN_8002541C` at `0x801D6C18`, its `FUN_8003DE7C(0)` wait at
-/// `0x80025468`), before the floor test, and `floor_end` the vsync of mode
-/// `2` the floor alone would end on. A pack the floor hides costs nothing.
+/// Vsyncs of the field-menu overlay read a door's init makes when it crosses
+/// between a kingdom world map and any other scene: `FUN_80025BA0`
+/// (`0x801D70D8`) picks loader B's overlay `6` when the scene's world-map byte
+/// `_DAT_8007B6A8` is set and `5` when it is clear, and reads it
+/// (`FUN_8003EC70`, PROT 0900 / 0901, five sectors) only when loader B's
+/// resident id `gp+0x934` is the other one. `map01` -> `town01` on PCSX-Redux
+/// reads it from `0x801D70D8` to its pause in `14.0` vsyncs, the drive's
+/// first-sector latency most of it; `uru` -> `urudre1` reads nothing there.
 ///
-/// `map01` -> `town01` (`s2_rimelm_town01`, cycle-stamped on PCSX-Redux):
-/// the init enters `FUN_8002541C(0x14)` `38.3` vsyncs in and leaves it at
-/// `124.2` (town01's `180`-sector pack), reaches the floor test at `141`,
-/// past the floor, and stores mode `3` at `256`. The scenes whose packs are
-/// smaller (`doman` `56` sectors, `balden2` `63`) read them under the floor.
+/// REF: FUN_80025BA0, FUN_8003EC70
+pub const DOOR_FIELD_INIT_OVERLAY_SWAP_VSYNCS: u32 = 15;
+
+/// Vsyncs from a door's mode-`2` start to the end of the init's loads ahead
+/// of its floor test: the counter zero (`zero`), the fixed `40`-sector read
+/// the init issues there ([`BATTLE_RETURN_FIXED_READ_VSYNCS`]) with the
+/// descriptor walk of the scene's main entry beside it, the idle the walk
+/// leaves behind that read ([`battle_return_decode_idle_vsyncs`]), the
+/// streamed pack (`FUN_8002541C(status >> 8)` at `0x801D6C18`, its read and
+/// walk), the set-up past it ([`DOOR_FIELD_INIT_PAST_PACK_VSYNCS`]) and the
+/// field-menu overlay's read where the door crosses a world map's edge
+/// ([`DOOR_FIELD_INIT_OVERLAY_SWAP_VSYNCS`]).
 ///
-/// REF: FUN_801D6704 (`0x801D6BF8..0x801D6C20`), FUN_8002541C, FUN_800255B8
-pub fn door_pack_overrun_vsyncs(pack_read_vsyncs: u32, floor_end: u16) -> u16 {
-    if pack_read_vsyncs == 0 {
-        return 0;
-    }
-    let end = DOOR_FIELD_INIT_PACK_LOADS_VSYNCS.saturating_add(pack_read_vsyncs);
+/// Cycle-stamped on PCSX-Redux from the counter zero (`0x801D6A64`):
+/// `uru` -> `urudre1` (`uru_field_run`, the `uru_p2_29` film) pauses the
+/// fixed read at `28.0`, enters the pack read `3.6` behind it, reads
+/// `urudre1`'s `168` sectors and walks them in `80.3` and reaches the floor
+/// test at `115.0`, inside the floor; `map01` -> `town01`
+/// (`s2_rimelm_town01`) pauses at `28.0`, enters the pack `9.2` behind it,
+/// spends `86.0` on `town01`'s `180` sectors, reads the overlay and reaches
+/// the test at `140.0`, past it.
+///
+/// REF: FUN_801D6704 (`0x801D6A64..0x801D70E8`), FUN_80020224, FUN_8002541C, FUN_80025BA0
+pub fn door_field_init_loads_vsyncs(zero: u16, door: DoorFieldInit) -> u32 {
+    let swap = if door.overlay_swap {
+        DOOR_FIELD_INIT_OVERLAY_SWAP_VSYNCS
+    } else {
+        0
+    };
+    u32::from(zero)
+        + u32::from(BATTLE_RETURN_FIXED_READ_VSYNCS)
+        + battle_return_decode_idle_vsyncs(door.decode_steps)
+        + door.pack_read_vsyncs
+        + DOOR_FIELD_INIT_PAST_PACK_VSYNCS
+        + swap
+}
+
+/// Vsyncs a door's field init runs past its floor
+/// (`floor_end`, the vsync of mode `2` the floor alone would end on): the
+/// loads ahead of the floor test ([`door_field_init_loads_vsyncs`]) less the
+/// floor, `0` where the floor hides them. The scenes whose packs are small
+/// (`doman` `56` sectors, `balden2` `63`) and the doors that read no overlay
+/// (`urudre1`'s `168`-sector pack) load under the floor.
+///
+/// REF: FUN_801D6704 (`0x801D6BF8..0x801D6C20`, `0x801D70D8`, `0x801D7110`), FUN_8002541C, FUN_800255B8
+pub fn door_loads_overrun_vsyncs(zero: u16, door: DoorFieldInit, floor_end: u16) -> u16 {
+    let end = door_field_init_loads_vsyncs(zero, door);
     u16::try_from(end.saturating_sub(u32::from(floor_end))).unwrap_or(u16::MAX)
 }
 
@@ -419,8 +462,8 @@ pub fn door_pack_overrun_vsyncs(pack_read_vsyncs: u32, floor_end: u16) -> u16 {
 /// from the first vsync of the mode to the last before mode `3`: the
 /// departing frame's step and a vsync to the counter zero
 /// ([`DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS`]), the floor
-/// ([`FIELD_INIT_FLOOR_VSYNCS`]) or the pack read past it
-/// ([`door_pack_overrun_vsyncs`]), the source's close
+/// ([`FIELD_INIT_FLOOR_VSYNCS`]) or the loads past it
+/// ([`door_loads_overrun_vsyncs`]), the source's close
 /// ([`DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS`]) and the poll's reads
 /// ([`DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS`],
 /// [`DOOR_FIELD_INIT_KEPT_POLL_VSYNCS`]).
@@ -436,7 +479,7 @@ pub fn door_pack_overrun_vsyncs(pack_read_vsyncs: u32, floor_end: u16) -> u16 {
 pub fn door_field_init_mode2_vsyncs(door: DoorFieldInit) -> u16 {
     let zero = u16::from(door.departure_step.max(1)) + DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS;
     let floor_end = zero + FIELD_INIT_FLOOR_VSYNCS;
-    let floor_end = floor_end + door_pack_overrun_vsyncs(door.pack_read_vsyncs, floor_end);
+    let floor_end = floor_end + door_loads_overrun_vsyncs(zero, door, floor_end);
     let (poll, _) = door_poll_vsyncs(door.keeps_music, door.seeking);
     let close = if door.source_open && !door.keeps_music {
         DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS
@@ -1492,8 +1535,21 @@ mod tests {
             source_open,
             departure_step,
             pack_read_vsyncs,
+            decode_steps: 0,
+            overlay_swap: false,
             player_pack_read: false,
             seeking: false,
+        };
+        // The main entries' LZS steps: town01's and urudre1's, its
+        // `Flag(0x0A)` descriptor not decoded.
+        let town01 = |d: DoorFieldInit| DoorFieldInit {
+            decode_steps: 7_810_278,
+            overlay_swap: true,
+            ..d
+        };
+        let urudre1 = |d: DoorFieldInit| DoorFieldInit {
+            decode_steps: 5_181_504,
+            ..d
         };
         // korout -> kor, straight and behind a pause-menu visit.
         for (player_pack_read, measured) in [(false, 241), (true, 286)] {
@@ -1528,9 +1584,12 @@ mod tests {
             (door(false, false, 3, 0), 240), // juui1 -> rugi
             (door(false, true, 3, 36), 242), // korb2 -> doman, its pack under the floor
             (door(false, true, 2, 0), 241),  // retockin -> jagaroom, tunnela -> rayman2
-            (door(false, true, 2, 86), 256), // map01 -> town01, its pack past the floor
-            (door(true, true, 3, 0), 185),   // map03 -> son
-            (door(true, true, 2, 0), 184),   // kor -> koin2, balden -> balden2
+            // map01 -> town01: its pack and the overlay read past the floor.
+            (town01(door(false, true, 2, 86)), 256),
+            // uru -> urudre1: its pack under the floor.
+            (urudre1(door(false, true, 2, 81)), 241),
+            (door(true, true, 3, 0), 185), // map03 -> son
+            (door(true, true, 2, 0), 184), // kor -> koin2, balden -> balden2
         ] {
             assert_eq!(door_field_init_mode2_vsyncs(d), measured, "{d:?}");
             assert_eq!(field_init_hold_vsyncs(false, false, d), measured - 1);
