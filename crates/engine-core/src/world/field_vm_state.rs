@@ -201,6 +201,13 @@ pub struct FieldVmState {
     /// `0x800251E8..0x800252A8`), so the walk still goes on past the records
     /// to a node a record allocates on those two frames.
     pub dead_arc_slices: u8,
+    /// Record slices that still find a retired pool actor a record spawned
+    /// (a colour tween, [`crate::world::Actor::spawned_after_records`])
+    /// linked behind them on list `0`: the node marks itself dead
+    /// (`+0x10 |= 8`) on its last tick and the walk frees it over the next
+    /// two (`FUN_8002519C`, `0x800251E8..0x800252A8`), as
+    /// [`Self::dead_arc_slices`] counts for a landed arc's pair.
+    pub dead_pool_slices: u8,
     /// The live glide's mover took no step on the frame that armed it (a
     /// fresh mover with none linked behind the records,
     /// [`crate::world::World::armed_glide_frames`] keeping the whole count).
@@ -385,6 +392,7 @@ impl FieldVmState {
             glide_landed_on_frame: false,
             dead_mover_slices: 0,
             dead_arc_slices: 0,
+            dead_pool_slices: 0,
             glide_count_trails_mover: false,
             glide_arm_credited: 0,
             mover_linked_tick: u64::MAX,

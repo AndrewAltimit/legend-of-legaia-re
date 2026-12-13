@@ -236,6 +236,15 @@ pass. The engine keeps the rule in `World::arc_pair_waits_a_frame`
 (`FieldScriptArc::fresh`), `World::glide_armed_after_walk` and
 `FieldVmState::dead_arc_slices`.
 
+A pool actor a record spawned retires the same way: an op-`0x34` colour tween
+(`FUN_801DDC20`) that sets its dead bit stays linked behind the records for the
+two walks that free it, and a pair a record links then is reached on its arming
+frame. `nivora_cutscene_delilas_intro`'s flat-`85` record arcs flat `32` at
+vsync `1886` with its tween still linked dead (`+0x10 = 0x02000008` on the
+state at `1885`, `retail-exec actor-ticks`), and the one-step arc lands on the
+arming frame; the record moves on at `1888`
+(`FieldVmState::dead_pool_slices`).
+
 The watcher calls the follow ease ahead of its retire test
 (`0x801D5D70..0x801D5DA0`, then `0x801D5DB4`), so the camera also follows on
 the landing frame (`FieldScriptActorState::follow_landed`), the focus pinned

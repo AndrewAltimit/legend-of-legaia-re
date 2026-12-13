@@ -364,8 +364,10 @@ impl World {
     /// `active = false`. Returns how many went.
     pub fn retire_yielded_actors(&mut self) -> usize {
         let mut n = 0;
+        let mut behind_records = false;
         for a in self.actors.iter_mut() {
             if a.active && a.physics.status_flags & ACTOR_FLAG_YIELD != 0 {
+                behind_records |= a.spawned_after_records;
                 a.active = false;
                 a.colour_tween = None;
                 a.morph_weights = None;
@@ -373,6 +375,11 @@ impl World {
                 a.tint_push = None;
                 n += 1;
             }
+        }
+        // A record's pool actor stays linked behind the records for the two
+        // walks that free it (`FieldVmState::dead_pool_slices`).
+        if behind_records {
+            self.field_vm.dead_pool_slices = 2;
         }
         n
     }

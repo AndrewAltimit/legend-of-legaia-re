@@ -1155,4 +1155,23 @@ mod npc_draw_pose_tests {
         w.field_vm.dead_arc_slices = 0;
         assert!(w.glide_armed_after_walk());
     }
+
+    /// A pool actor a record spawned stays linked behind the records for the
+    /// two walks after it retires, so an arc armed then is reached at once.
+    #[test]
+    fn a_retired_record_pool_actor_carries_the_walk_on_for_two_slices() {
+        let mut w = World::new();
+        w.field_vm.in_spawned_record_slice = true;
+        let slot = w
+            .spawn_handler_actor(legaia_engine_field::actor_handler::ActorHandler::default())
+            .unwrap();
+        w.actors[slot].physics.status_flags |=
+            legaia_engine_field::scene_transition_sweep::ACTOR_FLAG_YIELD;
+        w.retire_yielded_actors();
+        assert!(!w.actors[slot].active);
+        assert_eq!(w.field_vm.dead_pool_slices, 2);
+        assert!(!w.glide_armed_after_walk());
+        w.field_vm.dead_pool_slices = 0;
+        assert!(w.glide_armed_after_walk());
+    }
 }

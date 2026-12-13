@@ -136,6 +136,18 @@ impl World {
         if self.field_vm.dead_arc_slices > 0 || self.script_actors.arcs.iter().any(|a| !a.fresh) {
             return false;
         }
+        // So does a pool actor a record spawned that retired on one of the
+        // last two walks: dead (`+0x10 & 8`), it stays linked until the walk
+        // frees it ([`crate::world::FieldVmState::dead_pool_slices`]).
+        // `nivora_cutscene_delilas_intro`'s flat-`85` record arcs flat `32`
+        // at vsync `1886` with a colour tween it spawned still linked dead
+        // (`FUN_801DDC20`, `+0x10 = 0x02000008` on the state at `1885`):
+        // retail's one-step arc lands on the arming frame and the record
+        // moves on at `1888`, where waiting a frame put it at `1890`.
+        // REF: FUN_8002519C, FUN_801DDC20
+        if self.field_vm.dead_pool_slices > 0 {
+            return false;
+        }
         // A pool actor a record spawned (an op-`0x34` colour tween, say)
         // links at the tail of list `0` behind the records, so while one
         // lives the walk goes on past the record and reaches the new mover
