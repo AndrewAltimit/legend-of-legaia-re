@@ -218,4 +218,42 @@ fn the_committed_map_is_what_the_discs_measure() {
     }
     // Most of the USA executable has a counterpart.
     assert!(committed.exe.covered() as usize * 100 >= USA_EXE_BODY * 94);
+
+    // The views name USA addresses: inside the mapped runs, the laid-out
+    // text of the executable and of the three big overlays is the USA text
+    // word for word, bar the words that name a RAM cell or a string the
+    // build re-packed.
+    let same_words = |usa: &[u8], view: &[u8], blob: &legaia_prot::build_map::BlobMap, end: u32| {
+        let (mut same, mut all) = (0u32, 0u32);
+        for seg in &blob.segs {
+            for off in (seg.usa..(seg.usa + seg.len).min(end)).step_by(4) {
+                let o = off as usize;
+                all += 1;
+                same += u32::from(usa[o..o + 4] == view[o..o + 4]);
+            }
+        }
+        (same, all)
+    };
+    let usa_exe = usa_vfs.read(USA_EXECUTABLE).unwrap();
+    let view = pal_vfs.read(USA_EXECUTABLE).unwrap();
+    let (same, all) = same_words(
+        &usa_exe[EXE_HEADER..],
+        &view[EXE_HEADER..],
+        &committed.exe,
+        committed.usa_data_start,
+    );
+    eprintln!("[ran] executable text: {same} of {all} mapped words equal USA");
+    assert!(same as u64 * 1000 >= all as u64 * 930, "{same} of {all}");
+    for idx in [897u32, 898, 899] {
+        let blob = &committed.entries[&idx];
+        let view = committed
+            .usa_view_of_entry(idx, &pe[idx as usize])
+            .expect("a mapped overlay");
+        let (same, all) = same_words(&ue[idx as usize], &view, blob, blob.usa_len);
+        eprintln!("[ran] overlay {idx}: {same} of {all} mapped words equal USA");
+        assert!(
+            same as u64 * 1000 >= all as u64 * 850,
+            "entry {idx}: {same} of {all}"
+        );
+    }
 }

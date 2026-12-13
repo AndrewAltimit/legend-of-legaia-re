@@ -122,6 +122,19 @@ The engine's disc layer uses a map to present a PAL disc in USA coordinates, so 
 - **The overlays.** A mapped entry is laid out at the USA offsets, and the addresses it forms are moved to where the USA build has the same thing: jump targets, pointer words, and `lui` pairs. An address naming bytes only the PAL build has, such as a re-packed string pool, points into a copy of the entry appended behind the USA-shaped half. The pause menu's labels are read where the overlay's own code loads them from, which is how they come out translated.
 - **Everything else** is read as it is. Scene scripts, dialog, fonts, textures, models and sound are the disc's own.
 
+The executable's laid-out text gets the same address treatment as an overlay's.
+
+How close a view comes to the USA image is measurable with both discs: inside the mapped runs, a word of the view either equals the USA word or names something the map cannot place.
+
+| Words equal to USA, inside mapped runs | France | Germany | Italy |
+|---|---|---|---|
+| Executable text | 94.5% | 94.3% | 94.0% |
+| Field overlay (`0897`) | 93.6% | 93.3% | 93.0% |
+| Battle overlay (`0898`) | 92.0% | 91.8% | 91.8% |
+| Menu overlay (`0899`) | 89.3% | 89.3% | 88.9% |
+
+Without the address moves the executable text stands at 87.1% on the French build. What still differs is mostly of three kinds: `$gp`-relative accesses (the small-data offsets differ per build), addresses of RAM cells past the end of the image, and data that was changed in place.
+
 Bytes the USA build has and the PAL build lacks read as zero. An address that points at a RAM cell, or from one overlay slot into another outside the battle overlay, is left naming the PAL address.
 
 To measure a map, extract both discs and run:
@@ -130,14 +143,14 @@ To measure a map, extract both discs and run:
 prot-extract build-map --usa extracted --other extracted-fr -o crates/prot/data/build-map/SCES_019.44.map
 ```
 
-`the_committed_map_is_what_the_discs_measure` re-measures the map from the two images and compares it with the committed file. `the_usa_view_reads_the_builds_own_tables` checks the view against the item-table base the translation lift pins independently.
+`the_committed_map_is_what_the_discs_measure` re-measures the map from the two images, compares it with the committed file, and holds the table above to a floor. `the_usa_view_reads_the_builds_own_tables` checks the view against the item-table base the translation lift pins independently.
 
 ## What remains
 
 - **Comparison with retail PAL.** Nothing here has been checked against the PAL game in an emulator: glyph spacing (French and Italian lines draw with wide word gaps where German ones do not), the title's legal lines, the HUD badges and every screen past the first town are unverified.
 - **PAL rules and timing.** The engine applies the NTSC-U stat boost and spoils split on every disc, and runs its simulation at the NTSC rate. A PAL mode would need the two rule switches and a 50 Hz clock.
 - **Battle labels.** The command ring's labels are read from fixed addresses in the battle overlay's string pool, which the PAL builds re-pack. They fall back to English, and one reads empty. They need the reference sites the menu labels already have ([`menu_string_refs`](../../crates/game-tables/src/menu_string_refs.rs)).
-- **Code-shaped readers.** A reader that recognises a routine by a `$gp`-relative offset, or by an instruction sequence the PAL build changed, does not match. The cast decoders that read overlay code have been run for one spell on one disc.
+- **Code-shaped readers.** A reader that recognises a routine by a `$gp`-relative offset, by the address of a RAM cell, or by an instruction sequence the PAL build changed, does not match. Moving the `$gp`-relative offsets needs each build's `$gp` and is the next step for the map. The cast decoders that read overlay code have been run for one spell on one disc.
 - **RAM addresses.** Globals in the BSS sit at other addresses on PAL. The engine keeps its own state, so this matters only to tools that read a running PAL game.
 - **The browser play page** refuses a PAL disc by name; its bundle does not carry the map path.
 - **The patcher** writes USA addresses and refuses a PAL disc by name (`--allow-region-mismatch` overrides, and produces a corrupt image). The launcher does not offer disc patches on a PAL disc.

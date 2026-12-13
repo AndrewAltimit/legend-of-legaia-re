@@ -325,7 +325,8 @@ impl BuildMap {
     /// offsets, then its body as it is. Data-segment
     /// pointers into the image are moved into that trailing copy
     /// ([`Self::pointer_shift`]), in both halves, so following one always
-    /// reads the build's own bytes.
+    /// reads the build's own bytes. The addresses the laid-out text forms
+    /// are moved into USA coordinates ([`Self::rebase`]).
     ///
     /// `None` when `other_exe` is not the image the map was measured from (by
     /// length).
@@ -346,7 +347,14 @@ impl BuildMap {
         }
         let mut out = Vec::with_capacity(EXE_HEADER + self.exe.usa_len as usize + body.len());
         out.extend_from_slice(&other_exe[..EXE_HEADER]);
-        out.extend_from_slice(&self.exe.lay_out(&body));
+        // The laid-out text names USA addresses, as a mapped overlay's does:
+        // a reader that finds a string through the `lui` pair that loads it
+        // gets the USA address of a mapped one and the trailing copy's
+        // address of a re-packed one.
+        let mut laid = self.exe.lay_out(&body);
+        let text = (self.usa_data_start as usize).min(laid.len()) & !3;
+        self.rebase(u32::MAX, &BlobMap::default(), &mut laid[..text]);
+        out.extend_from_slice(&laid);
         out.extend_from_slice(&body);
         // The header's `t_size` covers both halves: readers bound a pointer
         // by it before following one.
