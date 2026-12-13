@@ -146,6 +146,14 @@ pub struct FieldTerrain {
     /// sub-`0..2`, retail template `0x801F27EC` / tick `FUN_801DA930`). Each
     /// drives one rung of [`crate::world::FieldTerrain::floor_height_lut`].
     pub floor_tier_bobs: Vec<legaia_engine_field::field_actor_timers::FloorTierBob>,
+    /// The game frame a record's slice installed the first of
+    /// [`Self::floor_tier_bobs`] that a record installed, `None` while every
+    /// live oscillator came from the scene or the system script. The spawner
+    /// `FUN_801DDE34` allocates each from the actor pool `_DAT_8007C34C`
+    /// (template `0x801F27EC`), which links it at the tail of list `0`, so a
+    /// record's oscillator sits behind the records for as long as it lives
+    /// and the walk goes on past them to it (`World::glide_armed_after_walk`).
+    pub floor_tier_bob_behind_records: Option<u64>,
     /// Property ramps on rungs of [`Self::floor_height_lut`], installed by the
     /// move VM's overlay sub-op `0x29` with a non-zero duration: the arm hands
     /// the SCUS pool installer `FUN_8003C5F0` the rung's address
@@ -194,6 +202,7 @@ impl FieldTerrain {
             floor_cell_bit: legaia_scene_formats::field_objects::CELL_WALK_VISIBLE,
             elevation_overrides: Vec::new(),
             floor_tier_bobs: Vec::new(),
+            floor_tier_bob_behind_records: None,
             floor_ladder_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),
             step_tile: None,
             region_tracker: None,

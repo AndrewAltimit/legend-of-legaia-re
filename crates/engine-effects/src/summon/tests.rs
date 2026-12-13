@@ -421,7 +421,7 @@ fn op_0x15_reaches_the_part_draw_record() {
 
 #[test]
 fn render_mode_classifies_only_the_sentinel_nodes() {
-    // FUN_80021B04: 0x4000 -> +0x5A=3 (Particle), 0x4001 -> +0x5A=5 (Sound).
+    // FUN_80021B04: 0x4000 -> +0x5A=3 (Particle: HSV recolour), 0x4001 -> +0x5A=5 (Sound).
     assert_eq!(
         RenderMode::from_model_sel(0x4000),
         Some(RenderMode::Particle)

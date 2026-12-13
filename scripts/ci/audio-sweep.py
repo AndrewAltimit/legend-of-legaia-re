@@ -5,7 +5,7 @@ Thin driver over `legaia-engine audio-sweep` (`crates/parity/src/audio_sweep.rs`
 reads what libsnd is playing in every retail library state (the sounding
 track, its play flag, sequence volume and tempo, the cue voices beside it)
 and scores the engine seeded into the same state, plus the battle track rule
-against each battle state's own sound set. See `docs/subsystems/audio.md`,
+against each battle state's own sound set. See `docs/subsystems/audio/state-sweep.md`,
 "The audio state sweep".
 
     scripts/ci/audio-sweep.py                     # run, print the summary

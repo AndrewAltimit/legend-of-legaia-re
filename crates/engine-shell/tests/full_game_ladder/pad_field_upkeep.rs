@@ -2181,7 +2181,7 @@ pub(super) fn pad_ready(session: &mut NativeSession) -> Result<Option<String>, S
 /// the Incense row and the confirm's Yes commit one. Retail's class-`0x82`
 /// applier skips the whole region roll while the window is open, so one use
 /// buys `0x40` walk-regen ticks (`0x800` walking vsyncs) with no encounter at
-/// all, whatever the rand stream deals (see `field-menu.md`, the Incense
+/// all, whatever the rand stream deals (see `field-menu/items.md`, the Incense
 /// route `FUN_801D8D94`). Returns whether one was used.
 pub(super) fn pad_field_repel(session: &mut NativeSession, threshold: u32) -> bool {
     use legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession;

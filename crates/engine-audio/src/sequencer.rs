@@ -277,6 +277,27 @@ pub struct Sequencer {
     /// fired: each is one call of libsnd's note trigger `FUN_80066308` inside
     /// the vblank's score calc ([`Self::vsync_note_ons`]).
     vsync_note_ons: u32,
+    /// Channel volume and pan changes (control `0x07`, `0x0A`) the last
+    /// vsync's pump fired: each re-mixes the channel's sounding voices
+    /// through `FUN_8006861C` ([`Self::vsync_mixes`]).
+    vsync_mixes: u32,
+    /// Pitch-bend events the last vsync's pump fired: each re-pitches the
+    /// channel's voices through `FUN_80067C1C` ([`Self::vsync_bends`]).
+    vsync_bends: u32,
+    /// Note-offs (a note-off event, or a note-on of velocity zero) the last
+    /// vsync's pump fired: each keys off the voices holding the key through
+    /// `FUN_80067480` ([`Self::vsync_note_offs`]).
+    vsync_note_offs: u32,
+    /// Program changes the last vsync's pump fired (`FUN_80061BF8`,
+    /// [`Self::vsync_programs`]).
+    vsync_programs: u32,
+    /// Control changes other than volume and pan the last vsync's pump
+    /// fired (`FUN_8006171C`'s other arms, [`Self::vsync_controls`]).
+    vsync_controls: u32,
+    /// Tones the last vsync's note-ons keyed past each note's first: a
+    /// layered program runs the allocation scan and key-on once a covering
+    /// tone ([`Self::vsync_extra_layers`]).
+    vsync_extra_layers: u32,
 
     channels: [ChannelState; CHANNELS],
     /// Active note → voice mappings. Linear search; bounded by SPU voice

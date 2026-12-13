@@ -128,6 +128,9 @@ impl PlayWindowApp {
                 _ if self.netplay_menu.is_some() && self.boot_ui.is_active() => {
                     crate::window::app_state::online_hint_line(&key("Cross"))
                 }
+                None if self.boot_ui.title_session().is_some() => {
+                    crate::window::app_state::title_hint_line(&key("Start"), &key("Cross"))
+                }
                 None => crate::window::app_state::startup_hint_line(&key("Cross"), &key("Circle")),
                 Some(_) => crate::window::app_state::startup_hint_line_pad(
                     &key("Cross"),
@@ -138,6 +141,39 @@ impl PlayWindowApp {
             };
             rows.push((startup_line.as_str(), ink.heading));
         }
+        // The first steps of play: which keys walk, talk and open the menu,
+        // the play page's walking line from the same rule
+        // (`legaia_engine_session::key_hint`). Its budget counts only the
+        // frames that walk, so the opening and the first cutscene keep it.
+        let walk_line;
+        let walking = timed
+            && self.startup_hint.armed()
+            && !self.hotkey_help
+            && !self.multiplayer_screen_up()
+            && rows.is_empty()
+            && legaia_engine_session::key_hint::key_hint(&self.session.host.world)
+                == legaia_engine_session::key_hint::KeyHint::Walk;
+        let mut clock = self.walk_hint.get();
+        let now_ms = crate::window::app_state::hint_clock_ms();
+        if clock.shows(now_ms, walking) {
+            let key = |b| {
+                self.mapping
+                    .prompt_label(b, self.last_pad)
+                    .unwrap_or_else(|| b.to_string())
+            };
+            let arrows = if self.last_pad.is_some() {
+                "D-pad"
+            } else {
+                "Arrow keys"
+            };
+            walk_line = legaia_engine_session::key_hint::walk_hint_line(
+                arrows,
+                &key("Cross"),
+                &key("Start"),
+            );
+            rows.push((walk_line.as_str(), ink.heading));
+        }
+        self.walk_hint.set(clock);
         // The New Game opening takes no walking and retail says nothing of
         // its skip (a held Select, `FUN_801D1344`): name the bound key while
         // the press would work, as the play page's status line does. Timed

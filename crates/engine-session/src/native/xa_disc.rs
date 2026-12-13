@@ -194,7 +194,7 @@ impl<S: AudioSink> AudioDirector<S> {
     /// Point lazy staging at the disc image: walk its ISO once for every
     /// `XA<n>.XA` and keep `(slot, lba, sectors)`, the way the boot filler
     /// `FUN_801CFA78` builds the clip table at `0x801C6ED8` (slot `n - 1`
-    /// for `XA<n>.XA`; `docs/subsystems/audio.md`). Returns how many files
+    /// for `XA<n>.XA`; `docs/subsystems/audio/voice-clips.md`). Returns how many files
     /// resolved; `0` leaves lazy staging off.
     pub fn set_xa_lazy_source(&mut self, disc: &std::path::Path) -> usize {
         self.set_xa_lazy_source_with(disc, None)

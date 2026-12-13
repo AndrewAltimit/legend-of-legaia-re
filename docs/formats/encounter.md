@@ -93,7 +93,7 @@ Parsers: `legaia_scene_formats::man_section::FormationRecord` (the MAN row, keep
 
 ## Reader
 
-`FUN_801DA51C` is the world-map / field entity tick ([`subsystems/world-map.md`](../subsystems/world-map.md#fun_801da51c---world-map-entity-tick)). `s1` is the actor record. Its confirm state first tests the predicate byte:
+`FUN_801DA51C` is the world-map / field entity tick ([`subsystems/world-map.md`](../subsystems/world-map/entity-tick.md#fun_801da51c---world-map-entity-tick)). `s1` is the actor record. Its confirm state first tests the predicate byte:
 
 ```mips
 801da5f8  lw v0,0x94(s1)         ; v0 = encounter_record_ptr = actor[+0x94]
@@ -211,7 +211,7 @@ Consumers of bit `0x80`:
 | Consumer | Effect when the bit is set |
 |---|---|
 | Battle-intro style selector (`FUN_801CE8CC`) | Selects `SpinUpParticles` instead of the `TileShatter` default (or `TileShatter` sub-style 1 for slot-0 ids `0x13..=0x15`). |
-| Intro transition phase 0 (`FUN_801CF5BC`) | Overwrites the battle-start cue `0x1F` with `0x4D` in SFX-ring slot 0 ([`cutscene.md`](../subsystems/cutscene.md#transition-tick--battle-handoff---fun_801cf5bc)). |
+| Intro transition phase 0 (`FUN_801CF5BC`) | Overwrites the battle-start cue `0x1F` with `0x4D` in SFX-ring slot 0 ([`cutscene/battle-intro.md`](../subsystems/cutscene/battle-intro.md#transition-tick--battle-handoff---fun_801cf5bc)). |
 | Enemy stat-boost profile (`FUN_80054CB0` via `ctx[+0x287]`) | Picks the boost profile; see [`legaia_actor_formats::monster_archive`](../../crates/actor-formats/src/monster_archive.rs). |
 | Seru-magic side-effect stager (`FUN_801F3D3C` via `ctx[+0x287]`) | Enables the 80% suppression roll and the base-vs-record compare that keeps ATK / DEF / INT debuffs off a boss ([battle-formulas.md](../subsystems/battle-formulas.md#seru-magic-side-effects---the-element-debuffs-fun_801f3d3c--the-finisher-switch)). |
 | Escape roll (`FUN_801E791C` via `ctx[+0x287]`) | Blocks the party's escape ([battle-action.md](../subsystems/battle-action.md)). |
@@ -240,7 +240,7 @@ Not an inline `[count=1][0x4F]` operand: an opcode-aware walk of town01's partit
 
 The actor that installs this fight is the one town01 partition-1 placement at **tile (76, 65)** with **model byte `0x6A`**, mirrored as `RIM_ELM_SPARRING_CARRIER_TILE` / `RIM_ELM_SPARRING_CARRIER_MODEL` in [`encounter_record.rs`](../../crates/scene-formats/src/encounter_record.rs) and locked by `crates/engine-scene/tests/rim_elm_sparring_carrier.rs`.
 
-**The install is disc-visible.** The sparring prompt is an ordinary MES-embedded **option picker** (`legaia_mes::scan_pickers` / `Picker::jump_target`; runner in [`script-vm.md`](../subsystems/script-vm.md#the-interaction-cursor-one-record-two-consecutive-scripts)), four options wide. The fight option's branch runs `3E FF 04`: partition-1 **record 10**, offset `+0x07F7`, three instructions past the `4A 10 00` `WaitFrames 16` at `+0x07EE`. It is the only `3E FF` in the scene's talk records. The other three options run a talk reply and no fight.
+**The install is disc-visible.** The sparring prompt is an ordinary MES-embedded **option picker** (`legaia_mes::scan_pickers` / `Picker::jump_target`; runner in [`script-vm/dialogue.md`](../subsystems/script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts)), four options wide. The fight option's branch runs `3E FF 04`: partition-1 **record 10**, offset `+0x07F7`, three instructions past the `4A 10 00` `WaitFrames 16` at `+0x07EE`. It is the only `3E FF` in the scene's talk records. The other three options run a talk reply and no fight.
 
 Interaction records are mostly message text whose bytes alias opcodes (a literal `>` is `0x3E`), so a linear disassembly desyncs inside them. Dialog text is recovered structurally as `0x1F`-lead / `0x00`-terminated segments (`man_field_scripts::first_inline_dialog_offset`).
 
@@ -461,7 +461,7 @@ The four conditions own 16 regions each: four story-state variants of one overwo
 
 ## MAN section 3: the camera-region table
 
-Section 3 is `[u8 count]` then `count × 18-byte` records. Each record is a per-region camera preset in the same parameter space as the script-VM Camera Configure op `0x45` ([`cutscene.md`](../subsystems/cutscene.md#timeline-execution-model-ghidra-traced)).
+Section 3 is `[u8 count]` then `count × 18-byte` records. Each record is a per-region camera preset in the same parameter space as the script-VM Camera Configure op `0x45` ([`cutscene/timeline-model.md`](../subsystems/cutscene/timeline-model.md)).
 
 | Offset | Size | Field | Meaning | Confidence |
 |---|---|---|---|---|
@@ -565,7 +565,7 @@ Each value steps by `delta >> s` plus `sign(delta)`, where `s` comes from the 16
 - **Floor sampling** goes through the MAN-header ladder, so a scripted floor-tier bob never shakes the camera; a `4C 9E` whole-ladder install writes that copy too, so the camera does follow it.
 - The composed eye trio is divided by the base matrix's `6x` world scale ([`renderer.md`](../subsystems/renderer.md#the-field-view-matrix-where-tr-comes-from)).
 - The focus clamp `FUN_801DAA50` runs after the ease or snap. Its script override `_DAT_8007B628` / `_DAT_8007B62A` has no port-side writer.
-- **One divergence:** a scripted shot handing the camera back snaps, as a backstop for a script that ends a shot without a `[4C 39]` / `[4C 3E]` arm. A shot whose record has let the player go is the exception: it is not snapped but left for the ease, which takes it on the first pass the player moves, as retail's does ([script-vm.md](../subsystems/script-vm.md#0x45-camera-arm-widths)).
+- **One divergence:** a scripted shot handing the camera back snaps, as a backstop for a script that ends a shot without a `[4C 39]` / `[4C 3E]` arm. A shot whose record has let the player go is the exception: it is not snapped but left for the ease, which takes it on the first pass the player moves, as retail's does ([script-vm.md](../subsystems/script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths)).
 - **The visible tile window** follows retail's order: re-stamped from the field draw-context primer `FUN_801DE37C` (`mode_entry_init::field_draw_context`) on every field entry through `Camera::reset_globals_for_scene_entry`, then replaced by a mask-kind record's side-write or by op `0x46` (`Camera::route_camera_events` → `ZoneFollow::view_window`).
 
 Oracles: `crates/parity/tests/field_camera_zone_oracle.rs` grades the port per walkable save state in three tiers (zone selection, compose against retail's staging descriptor, live pose with mid-glide states classified separately). `crates/engine-scene-host/tests/field_camera_zone_arms_disc.rs` censuses the arms disc-wide and asserts the hold-across-a-walk rule on `edbylon`.
@@ -603,11 +603,11 @@ Consumers, all disassembly-traced:
 
 **Engine port.** `legaia_engine_scene::field_view_window`: `view_cells` is steps 1-2, `ViewCells::decoration_visible` step 3's gate over the terrain draw list, `ViewCells::ground_visible` step 4's loop, and `field_ground::crop_indices` applies it to the heightfield's index list. Both play hosts ask the one policy entry `field_view_cells` per frame ([host-drift](../tooling/host-drift.md)).
 
-The crop walks retail's window at retail framing and a widened one under a distance preset alone (knob in the [fidelity section](../subsystems/engine.md#fidelity-and-enhancements), policy in [engine.md](../subsystems/engine.md#the-visible-tile-crop-follows-the-framing)); it holds under a scripted shot as retail's does ([engine.md](../subsystems/engine.md#the-crop-and-the-cull-hold-under-a-scripted-shot)) and is lifted when a follow camera's focus tile falls outside the latched region box (a scripted shot keeps it there too).
+The crop walks retail's window at retail framing and a widened one under a distance preset alone (knob in the [fidelity section](../subsystems/engine.md#fidelity-and-enhancements), policy in [engine.md](../subsystems/engine/fidelity.md#the-visible-tile-crop-follows-the-framing)); it holds under a scripted shot as retail's does ([engine.md](../subsystems/engine/fidelity.md#the-crop-and-the-cull-hold-under-a-scripted-shot)) and is lifted when a follow camera's focus tile falls outside the latched region box (a scripted shot keeps it there too).
 
-**The walk-region AABB `0x1F800384..87`** is a different box with a different writer. `FUN_800180EC` latches it from the kind-3 `.MAP` region table ([`field-map.md`](field-map.md)). The camera re-centre pair `FUN_80017DD4` / `FUN_80017EC8` runs that latch, then hands the box to the sub-area window sweep `FUN_801D7B50`, which re-plans the scene's windowed static-object list ([`field-locomotion.md`](../subsystems/field-locomotion.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose)). One re-centre moves both the ground clamp and the set of window-owned props.
+**The walk-region AABB `0x1F800384..87`** is a different box with a different writer. `FUN_800180EC` latches it from the kind-3 `.MAP` region table ([`field-map.md`](field-map.md)). The camera re-centre pair `FUN_80017DD4` / `FUN_80017EC8` runs that latch, then hands the box to the sub-area window sweep `FUN_801D7B50`, which re-plans the scene's windowed static-object list ([`field-locomotion/object-records.md`](../subsystems/field-locomotion/object-records.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose)). One re-centre moves both the ground clamp and the set of window-owned props.
 
-The box is a latch like the region-type mask ([field-locomotion](../subsystems/field-locomotion.md#the-region-type-mask-is-a-latch)): `FUN_800180EC` is its only writer, reached from the re-centres, the MAN load and `[4C 3D]`, so a walk keeps the box of the last landing and the zone query `FUN_801DBA20` tests kind-0 records against that box, not the walked-to tile's. The render passes' stores at PROT 0900 `0x801F7A34` / 0901 `0x801F737C` put back the bytes they saved on entry. The port's camera reads the world's latch (`CameraWorld::region_attributes`) and does not re-latch on a tile crossing.
+The box is a latch like the region-type mask ([field-locomotion](../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)): `FUN_800180EC` is its only writer, reached from the re-centres, the MAN load and `[4C 3D]`, so a walk keeps the box of the last landing and the zone query `FUN_801DBA20` tests kind-0 records against that box, not the walked-to tile's. The render passes' stores at PROT 0900 `0x801F7A34` / 0901 `0x801F737C` put back the bytes they saved on entry. The port's camera reads the world's latch (`CameraWorld::region_attributes`) and does not re-latch on a tile crossing.
 
 **The mirror words `0x801F2778 / 7C / 80 / 84`** are `i32` copies with **no reader**. All three writers (the loader, and op `0x46`'s two arms) store the byte and the word from the same register. A sweep in every reference form over `SCUS_942.54` and 31 based overlay images returns those three store sites only.
 

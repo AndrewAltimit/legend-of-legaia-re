@@ -7,7 +7,7 @@
 -- RAM watches and breakpoint hits through to the fight's outcome.
 --
 -- Driver: scripts/pcsx-redux/forced_battle.py (docs/tooling/
--- pcsx-redux-automation.md#the-forced-formation-battle-probe). The driver
+-- pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe). The driver
 -- turns its flags into the LEGAIA_* variables below; the probe needs the
 -- breakpoint core (no --fast) for LEGAIA_FORCE_ROW / LEGAIA_EXEC /
 -- LEGAIA_SETREG / LEGAIA_WRITE.

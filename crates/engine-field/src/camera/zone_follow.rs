@@ -130,7 +130,12 @@ impl Camera {
         let locked = engaged
             && world.field_player_locked_at_walk_gate()
             && !world.ledge_hop_active()
-            && !world.player_script_arc_live();
+            && !world.player_script_arc_live()
+            // The landing frame's ease is the arc watcher's own call
+            // (`FUN_801D5D60` runs `FUN_801DB510` ahead of its retire test),
+            // not the locked player tick's: it pins the focus on the landed
+            // player (`tunnelc` `P2[6]`: focus X `-3008` on vsync `74`).
+            && !world.script_arc_follow_camera();
         // Retail eases once a game pass, with no frame-step term in the shift
         // (`0x801DB5AC..0x801DB724`; the player tick `FUN_801D1344` calls
         // it), and the world ticks once a vsync: the steps land on the pass
@@ -320,11 +325,9 @@ impl Camera {
         //     game frame: a vsync that runs no pass draws nothing.
         if passes > 0 {
             let mut eye = [g[3], g[4]];
-            legaia_engine_camera::battle_camera::apply_shake(
+            zone.player_shake_step(
                 &mut eye,
-                &mut zone.shake_offset,
-                u32::from(world.camera_shake_amplitude()),
-                &mut zone.shake_seed,
+                u32::from(world.camera_shake_amplitude_at_player_tick()),
             );
             g[3] = eye[0];
             g[4] = eye[1];
@@ -402,6 +405,11 @@ impl Camera {
                     g[9] = hh;
                 }
             }
+            if let Some(block) = zone.seat_block.take() {
+                zone.config = block;
+                zone.loaded_record = None;
+                zone.ramp_seen = crate::register_ramp::CameraRegisterFile::DEFAULTS;
+            }
         }
         zone.focus_held = Some([g[6], g[8]]);
         zone.active = true;
@@ -444,6 +452,7 @@ impl Camera {
         world: &W,
         apply_trigger: i16,
         mode: u8,
+        at: Option<[i32; 3]>,
     ) {
         self.mode = CameraMode::Follow;
         self.script_owns_focus = false;
@@ -455,13 +464,13 @@ impl Camera {
         if apply_trigger == 0 {
             self.mover = None;
             self.prime_zone_before_script(world);
-            self.snap_to_follow_shot(world);
+            self.snap_to_follow_shot(world, at);
             return;
         }
         // Bring the block up to date (an arrival still pending re-queries the
         // tile) before composing from it.
         self.prime_zone_before_script(world);
-        let Some((target, live_yaw)) = self.compose_follow_globals(world) else {
+        let Some((target, live_yaw)) = self.compose_follow_globals(world, at) else {
             self.mover = None;
             self.zone.snap_pending = true;
             return;
@@ -479,8 +488,8 @@ impl Camera {
     /// tick when there is no player to compose for.
     ///
     /// REF: FUN_801DB8EC, FUN_801DAA50
-    fn snap_to_follow_shot<W: CameraWorld + ?Sized>(&mut self, world: &W) {
-        let Some((target, _)) = self.compose_follow_globals(world) else {
+    fn snap_to_follow_shot<W: CameraWorld + ?Sized>(&mut self, world: &W, at: Option<[i32; 3]>) {
+        let Some((target, _)) = self.compose_follow_globals(world, at) else {
             self.zone.snap_pending = true;
             return;
         };
@@ -522,9 +531,11 @@ impl Camera {
     fn compose_follow_globals<W: CameraWorld + ?Sized>(
         &self,
         world: &W,
+        at: Option<[i32; 3]>,
     ) -> Option<([i32; AXIS_COUNT], Option<i16>)> {
         use crate::camera_zone::{ComposeInputs, compose, snap};
-        let (x, y, z) = world.player_world_pos()?;
+        let live = world.player_world_pos()?;
+        let (x, y, z) = at.map_or(live, |[x, y, z]| (x, y, z));
         let zone = &self.zone;
         // The box the composer and the clamp read is the scratchpad latch
         // `0x1F800384..87` as it stands, which the record's own player move
@@ -639,8 +650,9 @@ impl Camera {
         let armed = std::mem::take(&mut self.zone.snap_pending);
         self.run_zone_requests(world, vec![req]);
         if std::mem::replace(&mut self.zone.snap_pending, armed) {
-            self.snap_to_follow_shot(world);
+            self.snap_to_follow_shot(world, None);
             self.zone.script_snapped = true;
+            self.zone.script_eye_written = [true; 2];
         }
     }
 

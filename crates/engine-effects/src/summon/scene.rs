@@ -58,6 +58,11 @@ pub struct SummonScene {
     /// diagnostic recorder's per-part toggle (`LEGAIA_DIAG_CAST_HIDE`), for
     /// naming which part a film's frame shows. Empty in play.
     pub diag_hidden: Vec<u32>,
+    /// Parts whose seat run [`Self::seat_run_at_placement`] made in the
+    /// placing pass made an op-`0x20` call: what that call seats links
+    /// behind the part, so the frame's walk step is not the tail's
+    /// ([`Self::tick`] takes this in place of the seat run's own report).
+    pub seat_hooked: Vec<usize>,
 }
 
 impl SummonScene {
@@ -122,6 +127,7 @@ impl SummonScene {
             homing_slot: None,
             follow_legs: None,
             diag_hidden: Vec::new(),
+            seat_hooked: Vec::new(),
         }
     }
 
@@ -341,7 +347,8 @@ impl SummonScene {
             self.parts[i].state.seat_run = true;
             let seated = self.seat_part(i, host);
             self.parts[i].state.seat_run = false;
-            let seated_behind = seated && self.parts[i].state.hook_called;
+            let hooked_at_placement = self.seat_hooked.contains(&i);
+            let seated_behind = (seated && self.parts[i].state.hook_called) || hooked_at_placement;
             self.parts[i].state.walk_successor = behind || seated_behind;
             self.parts[i].walk_reached = false;
             if std::mem::take(&mut self.parts[i].after_walk) {
@@ -349,6 +356,40 @@ impl SummonScene {
             }
             self.tick_part(i, host, frame_delta);
         }
+        self.seat_hooked.clear();
+    }
+
+    /// The seater's own VM run for every part placed and not yet run, made
+    /// in the placing pass: `FUN_80021B04` ends on `jal 0x80023070` at
+    /// `0x80021DC0`, the placed node's first move-VM step, before it returns
+    /// to the code that placed it. A cast module's arms place from the action
+    /// SM `FUN_80046A20`, the first node of list 0, ahead of the battle
+    /// actors' node ticks (`FUN_80047430`) on the same list, so what a first
+    /// step stores on a seat - a stager's seat words through op `0x20` - is
+    /// there when that seat's node ticks. A part placed behind the walk
+    /// ([`SummonPartRuntime::after_walk`]) keeps its run for
+    /// [`Self::seat_run`]. Returns which parts ran.
+    pub fn seat_run_at_placement<H: MoveHost + ?Sized>(&mut self, host: &mut H) -> Vec<usize> {
+        let mut ran = Vec::new();
+        for i in 0..self.parts.len() {
+            if self.parts[i].after_walk {
+                continue;
+            }
+            let state = &mut self.parts[i].state;
+            let before = state.walk_successor;
+            (state.walk_successor, state.seat_run, state.hook_called) = (true, true, false);
+            let seated = self.seat_part(i, host);
+            let state = &mut self.parts[i].state;
+            state.seat_run = false;
+            state.walk_successor = before;
+            if seated {
+                if state.hook_called {
+                    self.seat_hooked.push(i);
+                }
+                ran.push(i);
+            }
+        }
+        ran
     }
 
     /// The seats made by op-`0x20` calls during this frame's [`Self::tick`]:
@@ -752,11 +793,11 @@ impl SummonScene {
             .count()
     }
 
-    /// The live special render-mode nodes (`0x4000` particle / `0x4001` sound),
+    /// The live special render-mode nodes (`0x4000` HSV recolour / `0x4001` sound),
     /// classified for the renderer / audio host. These carry a sentinel
     /// `model_sel`, so they are absent from [`Self::part_draws`] (which only emits
     /// `is_mesh_sel` parts); this is the channel a host consumes them through -
-    /// e.g. spawning a particle for [`RenderMode::Particle`] or a positional SE
+    /// e.g. recolouring a CLUT cell for [`RenderMode::Particle`] or a positional SE
     /// for [`RenderMode::SoundEmitter`]. Mirrors the `FUN_80021DF4` `+0x5A`
     /// dispatch's split of these nodes away from the mesh draw path.
     pub fn special_render_nodes(&self) -> Vec<SpecialRenderNode> {

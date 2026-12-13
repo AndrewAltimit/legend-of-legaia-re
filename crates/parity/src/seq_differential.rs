@@ -8,7 +8,7 @@
 //! back as `ENVX`, which is what the allocation scan reads. Both sides start the
 //! score from the top on an idle voice file, and every sounding voice's registers
 //! are compared at every vsync. See
-//! `docs/subsystems/audio.md`, "The keying differential".
+//! `docs/subsystems/audio/differentials.md`, "The keying differential".
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

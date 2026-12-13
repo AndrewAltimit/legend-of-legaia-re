@@ -300,3 +300,24 @@ fn kemaro_holds_arm_16s_wash_through_arm_19() {
     w.fire_cast_presentation(918, None, None, 19, 20, false);
     assert_eq!(w.casting.module_pres.wash.alpha, 0);
 }
+
+/// PROT 0924 (Ultimate Rave): its last arm `0xB` clears the stage byte
+/// (`sb zero,0x278` at `0x801F77E0`) only once its countdown is spent
+/// (`bgtz` at `0x801F77C8`). The decoder places the store on every pass but
+/// marks it conditional, so it lands on the pass that ends the arm: cleared
+/// on the first tick, it lit the backdrop up behind the sinking creature for
+/// the arm's 190 vsyncs.
+#[test]
+fn ultimate_rave_clears_the_stage_on_its_last_pass() {
+    let Some(mut w) = band_world() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ incomplete");
+        return;
+    };
+    w.casting.module_ctx_278 = 3;
+    for _ in 0..4 {
+        w.fire_cast_presentation(924, None, None, 0xB, 0xB, false);
+    }
+    assert_eq!(w.casting.module_ctx_278, 3, "held through the countdown");
+    w.fire_cast_presentation(924, None, None, 0xB, 0xB, true);
+    assert_eq!(w.casting.module_ctx_278, 0, "cleared as the arm ends");
+}

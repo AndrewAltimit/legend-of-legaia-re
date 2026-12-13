@@ -371,7 +371,7 @@ over one ladder (field entry, menu open, menu close) and asserts the chains
   word `_DAT_8007B98C`, zero on retail. It is a debug pause (R1 held, Start
   pressed), so the "a skipped frame runs no frame-end pass" law is unexercised
   by any retail playthrough, not by a missing wire
-  ([`live-audit-triage.md`](live-audit-triage.md#worldclockframe_begin_skip-has-no-producer-because-retail-has-none)).
+  ([`live-audit-triage/clusters-camera-indexed.md`](live-audit-triage/clusters-camera-indexed.md#worldclockframe_begin_skip-has-no-producer-because-retail-has-none)).
 
 **One of the laws in that unreached shape is a live gameplay divergence**, and
 it is the reason the family is worth more than its four rows. Mode 23 CARD is
@@ -782,11 +782,11 @@ that word halved (`parity/tests/mednafen_voice_parity.rs`). The writer that
 sweep missed is `gp`-relative: `FUN_8001698C` stores the live duck cell into it
 each frame the cell changes (`sw a0,0x3d4(gp)` at `0x80016A30`) and applies it
 halved through `FUN_8002614C`
-([`audio.md`](../subsystems/audio.md#a-sequence-volume-change-re-volumes-the-held-notes)).
+([`audio/port-sequencer.md`](../subsystems/audio/port-sequencer.md#a-sequence-volume-change-re-volumes-the-held-notes)).
 
 The proof that does hold is on the record, not the level: the sound-source
 record sub-op 8 replays carries no stream in any captured state
-([`audio.md`](../subsystems/audio.md#sub-op-8-replays-an-empty-record)), so the
+([`audio/bgm-control.md`](../subsystems/audio/bgm-control.md#sub-op-8-replays-an-empty-record)), so the
 volume it re-applies lands on a sequence that sounds nothing, and the
 default no-op is the faithful director behaviour.
 
@@ -1093,7 +1093,7 @@ Two of the three have since been settled from the bytes, neither by a host.
 reached. `ParticleBurst`'s tick is reached only through a template whose one
 materialising routine has no reference of any form on the disc, so it is filed
 under the ignore list's `unreferenced` rows and the port is removed
-([world-map.md](../subsystems/world-map.md#the-sparkle-burst-has-no-spawner)).
+([world-map.md](../subsystems/world-map/panel-subpanels.md#the-sparkle-burst-has-no-spawner)).
 `ClutBlendFade` closed by its spawner: field-VM `4C DB` installs it through
 `FUN_801E57F0` from descriptor `0x801F2930`, and `world::effects`' blend-fade
 arm (`ClutBlendFx`) drives the port on both hosts. The op has one carrier on
@@ -1139,7 +1139,7 @@ rule](#a-row-can-leave-this-page-without-a-ladder-reaching-it) allows.
 |---|---|---|---|---|
 | `battle_trail.rs` | 1 | (b), **converted** | the weapon-trail gate is the committed clip's `+0x77` identity byte, not the move-power record: `FUN_8005112C` fires only on four swing clips (Vahn `0x29`, Noa `0x1E` / `0x2A`, Gala `0x64`), and the earlier reading here borrowed `801e1ab0`'s `+0x0b` gate. On the disc, Vahn's `0x29` is his art-bank clip `0x2B`. `battle_render_ladder`'s rung 6 seats that clip in a forced fight through the page's `debug_stage_battle_anim` and requires the page to plan and compose the sweep, against the same fight before seating, which plans none. `weapon_trail_prims` is called on both hosts' battle render passes (`redraw_passes.rs`, `play_battle.rs`) | `800485bc` |
 | `menu/window_painters.rs` | 1 | (a), **converted** by `prize_confirm_page` | the casino prize-exchange Yes/No confirm (window 46). Not a disclosure: both hosts draw it through `engine-ui::prize_exchange::prize_exchange_draws_for` (`legaia_engine_screens::prize_window_draws`) whenever the session's confirm phase is up, so what enters it is a ladder that walks a prize past the coin and held-cap gates on the `koin1` counter. Its sibling `801d5510` (window 35, see below) is entered by the promoted `w4a_shop_quantity_compose` | `801d603c` |
-| `gte/math.rs` | 1 | (b), **converted** | `GteMat3::rot_y` runs inside `camera_view_rotation` (the `FUN_8001CF50` port) on both hosts' part passes, only for a part whose `+0x52` keeps yaw. One disc word does: `urudre1` stager record 14's `0x0080` ([`renderer.md`](../subsystems/renderer.md#camera-relative-nodes-fun_8001cf50)). `dream_yaw_part_page_ladder` walks the play page onto the dream's walk-on band at tile `(97, 10)`, pages cutscene record `P2[1]` to its `34 30 05`, and composes the sprite-arm quads record 14 spawns through `play_field_fx_sync` | `8004629c` |
+| `gte/math.rs` | 1 | (b), **converted** | `GteMat3::rot_y` runs inside `camera_view_rotation` (the `FUN_8001CF50` port) on both hosts' part passes, only for a part whose `+0x52` keeps yaw. One disc word does: `urudre1` stager record 14's `0x0080` ([`renderer.md`](../subsystems/renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50)). `dream_yaw_part_page_ladder` walks the play page onto the dream's walk-on band at tile `(97, 10)`, pages cutscene record `P2[1]` to its `34 30 05`, and composes the sprite-arm quads record 14 spawns through `play_field_fx_sync` | `8004629c` |
 
 With no rendering host in the union, every anchored builder of the crate would read never-entered at once, the largest one-reason cluster this page could hold. None does. The composition ladder took the
 pause-menu screens, field panels, window painters, name entry, dev-menu list,
@@ -1322,7 +1322,7 @@ op-`0x49` sub-op to a handler slot**, so `slot_for_op49_sub_op` answered
 "close tick" for all eleven non-dedicated sub-ops and every screen a script
 asked for closed itself on its first frame. The mapping is retail's own
 14-byte table at `0x801F33A4`
-([`script-vm.md`](../subsystems/script-vm.md#which-screen-a-sub-op-opens-the-table-at-0x801f33a4)),
+([`script-vm/overlay-0897.md`](../subsystems/script-vm/overlay-0897.md#which-screen-a-sub-op-opens-the-table-at-0x801f33a4)),
 now ported; `crates/engine-core/tests/submode_screen_ladder.rs` drives four of the
 screens from a field-VM instruction, by pad, through `World::tick`.
 
@@ -1673,7 +1673,7 @@ others are untagged host functions, which the report cannot key on:
 | Arts banner (`FUN_801E2524` tick, `FUN_801E2650` quads) | the tick, by every battle ladder (stage `0` every frame) | `flash_quads` (`801e2650`): entered by none, because no ladder's battle commits a SpecialStarter | `arts_banner_ladder` - the pad-typed Super drive, reading `battle_arts_banner_quads` per frame where both hosts read it |
 | live position anchor (`sync_field_ctx_player_anchor`) | every field ladder | not a draw - a flag that flips as the player crosses a `CD F8` box | `conc_flag_6de_position_latch_disc`, promoted: it walks the player across `conc`'s box both ways |
 | Baka digit strips (E11) | `native_minigame_ladder` (native) | page `baka_hud_text_draws`: entered by none in the union | `play_minigames_host`, promoted - its duel door-warp rung reads the page HUD |
-| fishing point exchange (E14) | `native_minigame_ladder` (native) | page `fishing_exchange_draws`: entered by two ladders, and until the page held the sub-mode open it **returned empty every time** - an entered function is not a drawn screen | `play_screen_parity_disc`: the page toggles the sub-screen through `play_fishing_exchange_input` and the rows join `play_fishing_hud_json` ([`host-drift.md`](host-drift.md#the-fishing-point-exchange-sub-screen-one-session-on-two-hosts-a-query-on-the-third)) |
+| fishing point exchange (E14) | `native_minigame_ladder` (native) | page `fishing_exchange_draws`: entered by two ladders, and until the page held the sub-mode open it **returned empty every time** - an entered function is not a drawn screen | `play_screen_parity_disc`: the page toggles the sub-screen through `play_fishing_exchange_input` and the rows join `play_fishing_hud_json` ([`host-drift.md`](host-drift/decisions-battle-audio.md#the-fishing-point-exchange-sub-screen-one-session-on-two-hosts-a-query-on-the-third)) |
 | save-commit refusal (C12) | `SaveScreenFlow::refusal` read by four ladders | `save_refusal_panel_draws_for` / `save_refusal_text_draws_for`: page side driven by `page_compose_ladder` rung 2b; native by none | the page rung pulls the card between the grid read and the Load commit - the only refusal a pad can reach, because the directory walk prices an unparseable save as an empty cell. The native half needs the same drive through a `--card` window session |
 | title art behind the boot save-select (C11) | - | page `boot_title_backdrop_draws_json`: entered by none | (a) a boot CONTINUE with a card inserted, which the page ladders never take (`page_compose_ladder` inserts cards from the pause menu, not from the title) |
 

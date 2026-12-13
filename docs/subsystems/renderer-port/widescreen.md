@@ -1,0 +1,170 @@
+# Port renderer: widescreen
+
+Part of [the port's wgpu renderer](../renderer-port.md): horizontal-plus widescreen, the cull widening and the window framing.
+
+The PlayStation projects onto a 320x240 display. The port keeps that display
+as the **stage** - the integer-scaled, centred 4:3 rect every 2D surface is
+laid out in (`engine-ui::pause_menu::stage_transform`) - and widens only the
+3D view around it (`legaia_engine_camera::widescreen`).
+
+**Horizontal-plus.** `widened_scene_rect` grows the stage rect about its
+centre at the stage's own height, to the chosen ratio or (*Match window*) to
+the surface's whole width. The projection is the one retail-shaped
+`psx_camera::psx_projection` at the rect's aspect: it scales clip X by
+`(4/3) / aspect`, so the pixel scale is the stage's and a world point lands on
+the same surface pixel at every aspect. That is what keeps every
+stage-anchored overlay - a damage number, a name plate, the HUD's projected
+row - on what it points at, and why a 4:3 view is the original matrix
+element for element (`the_widened_projection_keeps_every_points_pixel`).
+
+**The 2D layer stays 4:3** under the *Original* UI layout, and is placed
+into the wide frame by the other two ([UI layout presets](ui-layout-presets.md)). Text and
+sprite overlays are already in surface pixels on the stage. The screen-primitive pass draws in the widened viewport
+through `screen_prim::build_geometry_widened`: every primitive keeps its 4:3
+place (NDC `x` divided by the widening) except where an untextured primitive
+is drawn to the display's edge (`screen_prim::reaches_display_edge`), which
+reaches the widened frame's edge instead - a quad spanning the display
+(`0..=319` or `0..=320`: a fade, a wash, a flash, a tint, the cast wash's
+gradient bands) and a fill that runs out to column `0` or `320` (the lantern
+darkness mask's side fills, `FUN_801E3894`, in `jiji` and `cave01`). A
+projected shape's corner lands on those columns only by chance, so moving
+geometry keeps its place. A textured quad stays in the column, except the
+cast wash's scanline backdrop, a 256-texel row repeated across each line,
+which continues its pattern into the margins
+(`cast_colour_wash::scanline_margin_strips`). The scene viewport's
+clear-colour fill covers the widened rect. A frame grab into VRAM reads the
+4:3 column, which under horizontal-plus is the display.
+
+**The battle-entry shatter.** The intro captures the widened view
+(`Renderer::capture_view_rgba`, the page's canvas readback) and
+`BattleIntro::land_capture_rgba_widened` lands its centred 4:3 column where
+retail's capture lands, so every style samples the texels it samples at
+4:3. The tile shatter (the ordinary encounter's style) seeds up to twelve
+margin columns each side (`battle_intro_tiles::seed_margin_tiles`) by the
+retail grid's rules - column step, pivots, jitter, spin and delay per
+sub-style - from a stream of its own, so the retail grid and the
+transition's draw count are untouched; they sample two pages of the
+transition's private VRAM clone the shatter never reads
+(`margin_tpage`: `(704, 256)` and `(704, 0)`) and draw only in a widened
+view. The depth-cue off-screen reject and the particle styles' corner bound
+take the view's edges. The two particle fields (the scatter of a fight whose
+first monster is `0x4C`, `0x88` or `0xB3`, and the spin-up of a flags-`0x80`
+fight) seed up to thirty margin columns each side the same way
+(`battle_intro_particles::seed_margin_particles`: each cell's heading,
+velocity, delay and `v` by the retail grid's rules, its `texel_page` word
+pointing into the same two margin pages), integrate them on the retail
+grid's clock and draw them only in a widened view; they stay out of the
+display model the trails draw from, which is the 320-pixel page. The curtain
+and the swirl draw over the 4:3 column only.
+
+**The view, the resolution and the target.** The aspect (`4:3`, `16:9`,
+`16:10`, `21:9`, *Match window*) and the internal resolution (*Window*,
+*Native* 240 lines, `2x`, `3x`, `4x`) are separate settings. A fixed scale
+draws a `240 n`-line frame at the view's ratio (`widescreen::frame_target`:
+`426 x 240` at 16:9) and magnifies it to the window; *Window* draws at the
+window's size. PSX mode draws its native 240 lines at the view's ratio
+(`psx_target`): the vertex snap, the fill rule and the dither are retail's
+at stage scale 1, and the GTE register limits clamp at `-1024..1023`, wider
+than any widened display, so PSX mode and widescreen compose rather than one
+forcing the other off.
+
+**The widened stage.** On that target a stage pixel is a target pixel, so
+the stage is as wide as the target: `426` pixels at 16:9, not the PSX
+screen's `320`. The renderer stages the width
+(`prim_near_reject::psx_stage_width`, the fourth word of the scene-lights
+block's `gte_sat`, `0` for a 4:3 view) and the scene viewport's origin in
+the target (`ground_drop.zw`, non-zero for a pillarboxed shot), and every
+stage-pixel step in the mesh vertex stages reads them through
+`psx_stage_w()` and `psx_stage_origin()`: the vertex snap, the native
+target's pixel centre, and the primitive corners the fragment stage
+rebuilds its UVs and colours from ([the GPU's own
+interpolation](gpu-rules.md#the-gpus-own-interpolation)), which are written on the
+target's own pixels.
+
+The GTE's arithmetic stays retail's. The widened projection narrows clip
+`x` by `320` over the stage's width, and `gte_stage_half_w()` (half the
+stage) reads it back as the eye-space `x`, so `IR1`, `SX` with its centre
+`160`, the register limits and the GPU's polygon-size limit (`packet_sxy`,
+`prim_sxy`) are the values the console computes for the same point; only
+the step back to clip space spreads the screen over the wider stage. A
+corner lands on the 4:3 stage's pixel plus the widening's half, whole
+pixels throughout (`a_widened_stage_keeps_retails_screen_points_on_both_hosts`).
+Read on the 4:3 screen, a widened frame's spans came out narrowed by the
+same factor, so a primitive the console skips as past `1023` pixels drew.
+
+With the 320-wide grid stretched over the wider target, or the stage left
+at the target's corner under a pillarboxed shot, the corners stood up to a
+third of the frame off the pixels rebuilt from them and the extrapolated
+bytes clamped: field and town models drew a saturated colour per
+primitive, ground texels smeared along rows, and a battle body lost its
+texture detail to flat patches (Tetsu's face without its eyes). A phone's
+screen is always wider than 4:3, so the Android build showed it on every
+frame of PSX mode; the desktop showed it only in a widened window.
+
+The play page draws a widened PSX frame the same way: its 240-line canvas
+at the view's ratio is a native target (`PlayView._psxWideStage`, staged as
+the renderer's `psxWideStage` into `u_gte_sat.w` and `u_psx.z = 2`), with
+the screen primitives' native centre and the flipped scene pass of the
+320 x 240 canvas. Its pillarbox draws bars over a full-width frame, so it
+has no inset stage.
+
+**Culls.** Retail rejects what falls outside the 4:3 screen. A cull that
+only decides what is drawn widens with the view; one that feeds game state,
+rand order or the frame-cost model keeps its 4:3 answer. The draw culls take
+the widening quantised to a 1/64 step (`widescreen::cull_widen`), so the
+window's integer-stage rect and the page's even-width canvas crop alike:
+
+- **Widened (draw only):** the visible-tile window's draw copy
+  (`field_view_window::crop_framing_at`: terrain, decorations, the ground
+  crop, placed objects, NPC draws, occluders, lamp glows), the battle
+  move-FX whole-quad reject (`QuadView::rejects`, the draw copy of
+  `FUN_80044798`), the PSX-mode ground-grid mask (`cell_mask_spanning`),
+  the overworld sky band (`sky_band_sprites_spanning`, which continues the
+  band's 256-pixel tile period past both display edges), the battle
+  intro's tile and particle rejects, the expansion maps' particle and beam
+  screen boxes, and the Baka duel floor mask (`floor_cell_mask_spanning`).
+- **Kept at 4:3:** the published visible-tile window the NPC cull, the
+  collision candidates and the height hold read (`World::field_npc_culled`),
+  `quad_off_screen` itself, the battle link census and `grid_walk`
+  the frame-cost model prices, the field frame-cost culls, and the fog
+  pool's retire rule (its live count gates `rand()` in the spawner).
+- **Fog sheets past the old edge.** The pool still frees a sheet whose
+  halves both leave the 4:3 screen; a sheet freed for that reason alone
+  joins `FogPool::margin`, a draw-only list that drifts, ages and leaves by
+  the pool's own rules against a screen 320 stage pixels wider each side.
+  It holds no slot, draws no `rand()` and never reaches the quad count the
+  frame-cost model prices; a widened host draws its sheets beside the
+  pool's (`HostView::fog_prims_spanning`).
+
+**Rooms that end past the old edge.** Some interiors (`balden2`, `bylon`,
+`dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
+authored geometry that stops just past the 4:3 edge, so the margins show
+the clear colour beyond it. A fit computed from the scene box does not
+help: every one of those rooms ends inside its own box, so the projected
+box always reaches the view's edges. The margins stay as authored.
+
+**Pillarbox cutscenes** (off by default): while a script owns the field shot
+(`engine-screens::view_frame::cutscene_pillarboxed`, the occlusion fade's
+script terms) the 3D rect eases to the stage over ten frames
+(`widescreen::pillarbox_rect`) and back after. The play page eases black
+bars over the canvas's side margins instead; under horizontal-plus the
+column between them is the same 4:3 view.
+
+**Before a game starts.** The frame has the chosen shape from the first logo
+on, and a change to the Aspect or UI layout row, a resize or fullscreen shows
+on the next frame. The publisher logos, the title, the New Game rules screen
+and the movies have only 4:3 art: they stand whole in the stage, black beside
+them. PROKION's exit wash is a flat fill over the display, so a widened frame
+takes it edge to edge (`boot_logos::publisher_logo_wash_rect`). On the page
+these screens run before any `PlayView` exists; `legaiaFrontEndShape`
+(`play-app.js`) shapes the canvases for them by the view's own rule, so the
+canvas a game starts on is the one its title had.
+
+**The two hosts.** The page sizes its canvas through
+`widescreen::page_canvas` (the runtime's `view_canvas_size`), the rule the
+window's frame target follows; the host-parity test
+(`window::geometry::widescreen_host_parity`) pins the projection aspect, the
+cull widening, the screen-reject margin and the tile framing equal for every
+aspect. One framing differs by design: a fixed shape wider than the window
+stops at the window's edges natively and is letterboxed on the page.
+*Match window* stops at 32:9 on both.

@@ -87,7 +87,7 @@ cutscene-timeline record:
 - `parse_narration` / `narration_pages` decode the `0x1F`/`0x00`-framed ASCII
   subtitle pages introduced by a `0x4C` op whose operand declares the page count
   (the `opdeene` opening-prologue narration). See
-  [`cutscene.md`](../../docs/subsystems/cutscene.md#inline-narration-format).
+  [`cutscene/narration.md`](../../docs/subsystems/cutscene/narration.md#inline-narration-format).
 
 ### `man_section`
 

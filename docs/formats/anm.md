@@ -94,7 +94,7 @@ The field-form bundles carry 69-72 records. Other scenes either hold a smaller b
 
 ### Which clip an NPC plays
 
-- The MAN placement header's `anim_id` byte = bundle record index + 1 (`0` = no clip), installed into the actor's `+0x5C` halfword at spawn. See [`script-vm.md`](../subsystems/script-vm.md#placement-header-model--animation-resolution).
+- The MAN placement header's `anim_id` byte = bundle record index + 1 (`0` = no clip), installed into the actor's `+0x5C` halfword at spawn. See [`script-vm/man-format.md`](../subsystems/script-vm/man-format.md#placement-header-model--animation-resolution).
 - The header only seeds the word. The record's spawn prologue runs before the first drawn frame and can rewrite it. Every save crystal (`model 0xF3`) ships header anim `0` and its prologue sets `22`, the locomotion bundle's savepoint clip (record 21); a retail `conc_field_card_boot` capture shows that at the crystal actor's `+0x5C` with draw kind `1`.
 - Both play hosts pose a placement from the live word (`World::field_npc_live_anim`) and fall back to the header byte only when no channel owns the slot.
 - A placement whose live word is still `0` when the host binds it takes its first clip from a later ANIMATE cue (`rikuroa`'s party Noa, posed by a cutscene's `A2 10 18`). Both hosts keep every drawn placement as a clip target and cut its mesh to the cue's clip bone count then.
@@ -173,7 +173,7 @@ The cursor `actor+0x68` is in **1/16-frame units**: `FUN_8001B964` poses from `f
 | `0x0100` | End latch, set by the tick on reaching either end |
 | `0x0200` | Restart request, consumed by the next tick |
 
-Scripts drive all of it through the field-VM ops `0x22 <id>` (SET_ANIM), `0x2B` / `0x2C` / `0x2D` (set / clear / spin on a bit of `actor+0x62`), `0x4C` nibble-4 sub-1 (the rate) and `0x4C` nibble-3 sub-5 / sub-6 (the two pose snaps). This is what swings a town's house doors open; see [`field-locomotion.md`](../subsystems/field-locomotion.md#the-door-swing-how-a-bind-script-drives-the-clip). Engine port: `legaia_engine_scene::field_env::PropAnim`.
+Scripts drive all of it through the field-VM ops `0x22 <id>` (SET_ANIM), `0x2B` / `0x2C` / `0x2D` (set / clear / spin on a bit of `actor+0x62`), `0x4C` nibble-4 sub-1 (the rate) and `0x4C` nibble-3 sub-5 / sub-6 (the two pose snaps). This is what swings a town's house doors open; see [`field-locomotion/object-records.md`](../subsystems/field-locomotion/object-records.md#the-door-swing-how-a-bind-script-drives-the-clip). Engine port: `legaia_engine_scene::field_env::PropAnim`.
 
 The driver reads four header bytes (`ghidra/scripts/funcs/800204f8.txt`): the bone count at clip `+0`, the gate at `+1`, the frame count at `+2` and the divisor at `+6`.
 
@@ -213,7 +213,7 @@ A live capture on the Rim Elm free-roam state (`scripts/pcsx-redux/autorun_gated
 - `BoneTransform::decode` is the entry decode. `PlayerAnmBundle::sample_bone` / `sample_pose` is the two-frame sampler (next-entry rule, gate, fraction). `blend_bone_transform` is the blend including the flip retry. `lerp_angle_12` / `lerp_angle_12_journaled` are the angle interpolator, the latter returning the journal and counter as values. `PlayerAnmRecord::blends` reads the gate.
 - Both hosts pose a placed prop through one kernel, `legaia_engine_scene::field_env::prop_bone_offsets`, keyed on `PropAnim::pose_key` (the live cursor plus the clamp bit).
 - The cursor rules of the tick (restart, hold, reverse, the clamp's stop and the loop's wrap to `0`, the end latch) are one kernel, `actor_tick::clip_cursor_tick`. `PropAnim::tick` and the player's clips both advance through it, and `actor_tick::clip_step` picks the step from the record's gate and divisor.
-- The NPC / player clip player `FieldClipPlayer` walks the same cursor and blends a gated clip on the ticks that fall inside a frame. `FieldClipPlayer::tick_with` advances it under an actor's `+0x62`; the free-running `tick` loops. The player's picked clip runs under the player's own word ([`field-locomotion.md`](../subsystems/field-locomotion.md#the-players-clip-control-word)), so a clamped one-shot holds its last frame.
+- The NPC / player clip player `FieldClipPlayer` walks the same cursor and blends a gated clip on the ticks that fall inside a frame. `FieldClipPlayer::tick_with` advances it under an actor's `+0x62`; the free-running `tick` loops. The player's picked clip runs under the player's own word ([`field-locomotion/clip-base-settle.md`](../subsystems/field-locomotion/clip-base-settle.md#the-players-clip-control-word)), so a clamped one-shot holds its last frame.
 - `actor_tick::clip_end_ticks` is the bind-to-latch length the cutscene timeline times a player clip's end-latch spin with (`FieldLocomotion::scene_clip_ticks`).
 - Both hosts memoise a posed mesh on `FieldClipPlayer::pose_key` rather than on the frame index.
 

@@ -16,7 +16,7 @@ Fields are matched by name and receivers are not typed, so a field name another
 struct also carries counts every same-named write: the tool misses rows rather
 than inventing them, except that a value written through a `&mut` local or a
 reference handed to a function reads as no write. Prints only, asserts nothing;
-docs/tooling/live-audit-triage.md carries how a row is settled. Run from the
+docs/tooling/live-audit-triage/unset-state.md carries how a row is settled. Run from the
 repo root.
 """
 

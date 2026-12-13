@@ -694,3 +694,88 @@ pub fn actor_ticks_after(state: &PcsxState, skip: u32) -> Result<Vec<ActorTick>>
     }
     Ok(out)
 }
+
+/// One actor's iteration of the render lists on the whole frame after
+/// `skip` more whole frames, broken into the actor pass's units
+/// ([`loop_costs`] over its loops, [`leaf_units`] over its draws): the
+/// `n`-th list entry holding `actor` (`0` the first). `total` is the
+/// iteration's cycles, everything nested in.
+pub fn actor_units_after(state: &PcsxState, skip: u32, actor: u32, n: usize) -> Result<PassUnits> {
+    const HEAD: u32 = 0x8001_ADF4;
+    const EXIT: u32 = 0x8001_B70C;
+    const S6: usize = 22;
+    let run_to = |marks: BTreeSet<u32>, reg: usize| -> Result<Vec<(u32, u64, u32)>> {
+        let mut run = FrameRunner::with_routines(state, &[]);
+        run.settle()?;
+        for _ in 0..skip {
+            run.frame()?;
+        }
+        run.cpu.marks = marks.into_iter().collect();
+        run.cpu.mark_reg = reg;
+        run.frame()?;
+        Ok(std::mem::take(&mut run.cpu.mark_log))
+    };
+    // Which arrival at the list head is the actor's: the walk order is the
+    // same on both runs (the interpreter is deterministic).
+    let ids = run_to([HEAD, EXIT].into_iter().collect(), S6)?;
+    let heads: Vec<u32> = ids.iter().filter(|m| m.0 == HEAD).map(|m| m.2).collect();
+    let Some(k) = heads
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| **a == actor)
+        .map(|(i, _)| i)
+        .nth(n)
+    else {
+        bail!("actor {actor:08X} not walked");
+    };
+    let mut m = marks();
+    m.insert(HEAD);
+    m.insert(EXIT);
+    let log = run_to(m, T1)?;
+    let at: Vec<usize> = (0..log.len()).filter(|&i| log[i].0 == HEAD).collect();
+    let Some(&i) = at.get(k) else {
+        bail!("head arrival {k} missing");
+    };
+    let j = (i + 1..log.len())
+        .find(|&j| log[j].0 == HEAD || log[j].0 == EXIT)
+        .unwrap_or(log.len() - 1);
+    let slice = &log[i..=j];
+    let mut pu = PassUnits {
+        calls: 1,
+        total: slice[slice.len() - 1].1 - slice[0].1,
+        units: BTreeMap::new(),
+    };
+    let actor_pass = PASSES
+        .iter()
+        .find(|p| p.name == "actor")
+        .expect("actor pass");
+    for l in actor_pass.loops.iter().filter(|l| l.name != "actor") {
+        for (c, v) in loop_costs(slice, l) {
+            pu.units.insert(format!("actor.{}[{}]", l.name, c), v);
+        }
+    }
+    leaf_units(slice, &mut pu.units);
+    // Each group's header word as the dispatcher reads it (`lw s7,0x0(a1)`
+    // at `0x80043580`): its kind is `word >> 17`.
+    let words = run_to([HEAD, EXIT, GROUP_WORD].into_iter().collect(), S7)?;
+    let at: Vec<usize> = (0..words.len()).filter(|&i| words[i].0 == HEAD).collect();
+    if let Some(&i) = at.get(k) {
+        for w in words[i + 1..]
+            .iter()
+            .take_while(|w| w.0 != HEAD && w.0 != EXIT)
+            .filter(|w| w.0 == GROUP_WORD)
+        {
+            let e = pu
+                .units
+                .entry(format!("group word {:08X} k{}", w.2, w.2 >> 17))
+                .or_default();
+            e.0 += 1;
+        }
+    }
+    Ok(pu)
+}
+
+/// The group test's first instruction past the header load
+/// (`andi t3,s7,0xffff` at `0x80043588`): `s7` holds the header word.
+const GROUP_WORD: u32 = 0x8004_3588;
+const S7: usize = 23;

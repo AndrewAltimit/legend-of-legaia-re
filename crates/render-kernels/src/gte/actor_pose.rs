@@ -400,6 +400,49 @@ impl ActorGtePlace {
         }
     }
 
+    /// [`Self::place_node`] with each corner aimed at the middle of the
+    /// screen pixel retail's `RTPS` writes for it: the whole `MAC1..3` of
+    /// [`Self::place_node_eye`], divided as the GTE divides (`H / SZ` through
+    /// [`super::gte_divide`], the product's arithmetic shift), and taken back
+    /// to host space at that pixel's centre on the corner's own depth. A
+    /// host's float camera then floors onto retail's `SX` / `SY` however its
+    /// rows round, where the eye point itself, read back through them, can
+    /// stand a unit off and cross a pixel edge. A corner whose divide
+    /// overflows (`2 SZ <= H`) or past `SZ 0xFFFF` keeps its eye point.
+    pub fn place_node_on_pixels(
+        &self,
+        node: &ActorGteBone,
+        scale: u16,
+        positions: &mut [[f32; 3]],
+    ) {
+        self.place_node_eye(node, scale, positions);
+        let h = i32::from(self.gte.h);
+        for p in positions {
+            let e = p.map(|c| c as i32);
+            if 2 * e[2] <= h || e[2] > 0xFFFF {
+                *p = self.world_of_eye(e);
+                continue;
+            }
+            let q = super::gte_divide(self.gte.h, e[2] as u16).0;
+            let at = |c: i32| {
+                let s = (i64::from(c.clamp(-0x8000, 0x7FFF)) * q) >> 16;
+                (s as f64 + 0.5) * f64::from(e[2]) / f64::from(h)
+            };
+            *p = self.world_of_eye_f([at(e[0]), at(e[1]), f64::from(e[2])]);
+        }
+    }
+
+    /// [`Self::world_of_eye`] of an eye point between whole units.
+    pub fn world_of_eye_f(&self, e: [f64; 3]) -> [f32; 3] {
+        let e = e.map(|c| (c * f64::from(self.eye_scale)) as f32);
+        let w = self.view_inv * glam::Vec4::new(e[0], e[1], e[2], 1.0);
+        if self.raw_out {
+            [w.x, -w.y, w.z]
+        } else {
+            [w.x, w.y, w.z]
+        }
+    }
+
     /// [`Self::place_node`] left in eye space: each corner the whole `MAC1..3`
     /// the node's `RTPS` holds, for a draw under [`eye_projection`], whose
     /// vertex stage then reads the registers back with no camera matrix
@@ -747,6 +790,45 @@ mod tests {
                     / 4096.0
                     + f64::from(view.tr[r]);
                 assert!((e - f64::from(n.eye_point(v)[r])).abs() < 0.01, "{e}");
+            }
+        }
+    }
+
+    /// A corner on the pixels keeps its depth and stands at the middle of
+    /// the pixel the GTE's divide writes: half a pixel past `IR * (H / SZ)`
+    /// on each axis, so a camera that floors it lands on retail's `SX`.
+    #[test]
+    fn a_corner_on_the_pixels_stands_mid_pixel_on_its_depth() {
+        let pose = battle_pose();
+        let place = ActorGtePlace::battle(&pose);
+        let n = place.node(0, [200.0, -40.0, -300.0], [0.3, 1.1, 0.0], 0x1000);
+        let verts = [[37i16, -120, 5], [-64, 0, 64], [300, 200, -100]];
+        let mut p = verts.map(|v| v.map(f32::from));
+        place.place_node_on_pixels(&n, 0x1000, &mut p);
+        let view = FieldGteView::from_battle_pose(&pose);
+        let h = i32::from(view.h);
+        for (p, v) in p.iter().zip(verts) {
+            let e = n.eye_point(v);
+            let raw = [p[0] / 4.0, -p[1] / 4.0, p[2] / 4.0].map(f64::from);
+            let got: [f64; 3] = std::array::from_fn(|r| {
+                (0..3)
+                    .map(|c| f64::from(view.rot.m[r][c]) * raw[c])
+                    .sum::<f64>()
+                    / 4096.0
+                    + f64::from(view.tr[r])
+            });
+            assert!(
+                (got[2] - f64::from(e[2])).abs() < 0.01,
+                "depth {got:?} {e:?}"
+            );
+            let q = crate::gte::gte_divide(view.h, e[2] as u16).0;
+            for a in 0..2 {
+                let s = (i64::from(e[a]) * q) >> 16;
+                let px = got[a] * f64::from(h) / got[2];
+                assert!(
+                    (px - (s as f64 + 0.5)).abs() < 0.01,
+                    "axis {a}: {px} vs {s}"
+                );
             }
         }
     }

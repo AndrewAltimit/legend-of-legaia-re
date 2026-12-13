@@ -178,7 +178,7 @@ One record per combatant, reached through `DAT_801C9370[slot]`. **Pool slots are
 | `+0x0C` | u16 | Tint blend weight (`0x1000` = full). |
 | `+0x1F` | u8 | Hit radius / size byte, read by the range check `FUN_8004E2F0`. |
 | `+0x34` / `+0x38` | i16 | Live world X / Z (Y in the adjacent halfwords `+0x36` / `+0x3A`; `0` on the flat stage). |
-| `+0x3C` / `+0x40` | i16 | **Body pair**: stamped with the stage seat at setup, then rewritten every drawn frame by the pose decoder `FUN_8004998C` as the live pair plus the facing-rotated pose centroid ([`battle-action.md`](battle-action.md#where-an-action-leaves-its-combatants)). The b-actor position for `FUN_8004E2F0` and both sides of the separation pass. |
+| `+0x3C` / `+0x40` | i16 | **Body pair**: stamped with the stage seat at setup, then rewritten every drawn frame by the pose decoder `FUN_8004998C` as the live pair plus the facing-rotated pose centroid ([`battle-action/port.md`](battle-action/port.md#where-an-action-leaves-its-combatants)). The b-actor position for `FUN_8004E2F0` and both sides of the separation pass. |
 | `+0x4A` | u8 | Spell-entry count. |
 | `+0x4C` | ptr[] | Spell-entry pointers. Entry byte 0 = local spell / action id, entry `+0x74` = AGL (action) cost. |
 | `+0x50` | ptr | Party mesh descriptor (`+0x18` = the TMD registered at setup). |
@@ -192,7 +192,7 @@ One record per combatant, reached through `DAT_801C9370[slot]`. **Pool slots are
 | `+0x164` / `+0x166` | u16 | SPD. |
 | `+0x168` / `+0x16A` | u16 | INT. |
 | `+0x16E` | u16 | Status halfword ([bit map](battle-round-loop.md#the-0x16e-status-halfword---retail-writer-inventory)). |
-| `+0x1BA` | u16 | Shatter amount: copied to the draw node's `+0x7A`, where non-zero draws the body as flying triangles ([shatter renderer](renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)). Written by the Jette hook and the cast modules ([`cast-module.md`](cast-module.md#the-shatter-effect-on-monsters)). |
+| `+0x1BA` | u16 | Shatter amount: copied to the draw node's `+0x7A`, where non-zero draws the body as flying triangles ([shatter renderer](renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)). Written by the Jette hook and the cast modules ([`cast-module.md`](cast-module/notes-directors.md#the-shatter-effect-on-monsters)). |
 | `+0x1BC..+0x1BE` | u8 x 3 | Damage-display bytes (monster init also stores the name length at `+0x1BC`). |
 | `+0x1DA` | u8 | Staged-animation channel ([`battle-actor-rendering.md`](battle-actor-rendering.md#one-staged-anim-channel-actor0x1da)). |
 | `+0x1DD` | u8 | Target slot of the committed action. |
@@ -351,7 +351,7 @@ The six stat names match the game's own labels and are cross-checked against eac
 - EXP: summed `* 3/4`, split evenly among living members.
 - Drop: per dead enemy, `rand() % 100 < chance` grants the item (id added to the win banner at `ctx[+0xA9]` and to the bag through `FUN_800421D4`).
 
-Formula detail is in [`battle-formulas.md`](battle-formulas.md#victory-spoils-rewards). `FUN_80026018` is not part of this path: it is the mode-24 minigame exit handler and its `_DAT_800845A4 += _DAT_80084440` commit is the casino-coin bank ([`script-vm.md`](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+Formula detail is in [`battle-formulas.md`](battle-formulas.md#victory-spoils-rewards). `FUN_80026018` is not part of this path: it is the mode-24 minigame exit handler and its `_DAT_800845A4 += _DAT_80084440` commit is the casino-coin bank ([`script-vm/opcodes-yield-state.md`](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
 
 ### Battle-load stat boost
 
@@ -522,7 +522,7 @@ ORed onto every non-zero colour, to row `0x1E5` (485), whatever the TIM's own
 header says. Cort's two forms are the ids that sample it: `0xB4` stages slot
 `0xBC`, `0xB5` slot `0xBD`, each byte-matched against the captured battle VRAM
 of its fight. The Mystic Shield's sphere draws from it
-([cast-module](cast-module.md#the-mystic-shield-effect)).
+([cast-module](cast-module/camera.md#the-mystic-shield-effect)).
 
 Port: `legaia_actor_formats::monster_archive::write_boss_effect_page`, called by
 both hosts beside each monster's `battle_render_mesh`.
@@ -754,9 +754,9 @@ These sections live on sibling pages; the anchors remain so existing links resol
 
 - <a id="an-unseeded-party-reads-as-a-dead-one"></a>[An unseeded party reads as a dead one](battle-round-loop.md#an-unseeded-party-reads-as-a-dead-one)
 - <a id="auto-resolve-vs-player-driven"></a>[Auto-resolve vs player-driven](battle-round-loop.md#auto-resolve-vs-player-driven)
-- <a id="backdrop-ground---a-procedural-flat-grid-func_0x801d02c0"></a>[Backdrop ground - a procedural flat grid (`func_0x801d02c0`)](battle-stage-camera.md#backdrop-ground---a-procedural-flat-grid-func_0x801d02c0)
-- <a id="backdrop-shell---two-copies-of-one-mesh"></a>[Backdrop shell - two copies of one mesh](battle-stage-camera.md#backdrop-shell---two-copies-of-one-mesh)
-- <a id="battle-camera-exact"></a>[Battle camera (exact)](battle-stage-camera.md#battle-camera-exact)
+- <a id="backdrop-ground---a-procedural-flat-grid-func_0x801d02c0"></a>[Backdrop ground - a procedural flat grid (`func_0x801d02c0`)](battle-stage-camera/background.md#backdrop-ground---a-procedural-flat-grid-func_0x801d02c0)
+- <a id="backdrop-shell---two-copies-of-one-mesh"></a>[Backdrop shell - two copies of one mesh](battle-stage-camera/background-backdrop.md#backdrop-shell---two-copies-of-one-mesh)
+- <a id="battle-camera-exact"></a>[Battle camera (exact)](battle-stage-camera/background-backdrop.md#battle-camera-exact)
 - <a id="battle-end-retails-way---the-results-sequencer"></a>[Battle end, retail's way - the results sequencer](battle-round-loop.md#battle-end-retails-way---the-results-sequencer)
 - <a id="battle-party-meshes-assembled"></a>[Battle party meshes (assembled)](battle-actor-rendering.md#battle-party-meshes-assembled)
 - <a id="battle-screen-chrome-packet-pinned"></a>[Battle screen chrome (packet-pinned)](battle-hud.md#battle-screen-chrome-packet-pinned)
@@ -770,36 +770,36 @@ These sections live on sibling pages; the anchors remain so existing links resol
 - <a id="monster-ai-fun_801e9fd4-action-picker--fun_801e7320-target-resolver"></a>[Monster AI (`FUN_801E9FD4` action picker + `FUN_801E7320` target resolver)](battle-round-loop.md#monster-ai-fun_801e9fd4-action-picker--fun_801e7320-target-resolver)
 - <a id="monster-mesh-record-0x04"></a>[Monster mesh (record `+0x04`)](battle-actor-rendering.md#monster-mesh-record-0x04)
 - <a id="move-fx-streak-ribbon-fun_801e1d98"></a>[Move-FX streak ribbon (`FUN_801E1D98`)](battle-actor-rendering.md#move-fx-streak-ribbon-fun_801e1d98)
-- <a id="object-1-is-dropped"></a>[Object 1 is dropped](battle-stage-camera.md#object-1-is-dropped)
-- <a id="one-placement-record-derives-every-plate"></a>[One placement record derives every plate](battle-hud.md#one-placement-record-derives-every-plate)
+- <a id="object-1-is-dropped"></a>[Object 1 is dropped](battle-stage-camera/background-backdrop.md#object-1-is-dropped)
+- <a id="one-placement-record-derives-every-plate"></a>[One placement record derives every plate](battle-hud/chrome.md#one-placement-record-derives-every-plate)
 - <a id="one-staged-anim-channel-actor0x1da"></a>[One staged-anim channel: `actor+0x1DA`](battle-actor-rendering.md#one-staged-anim-channel-actor0x1da)
 - <a id="party-wipe--the-game-over-overlay"></a>[Party wipe + the game-over overlay](battle-round-loop.md#party-wipe--the-game-over-overlay)
 - <a id="scripted-battle-entry-3e-ff-row"></a>[Scripted-battle entry (`3E FF <row>`)](battle-round-loop.md#scripted-battle-entry-3e-ff-row)
 - <a id="the-0x16e-status-halfword---retail-writer-inventory"></a>[The `+0x16E` status halfword - retail writer inventory](battle-round-loop.md#the-0x16e-status-halfword---retail-writer-inventory)
-- <a id="the-battle-entry-sweep"></a>[The battle-entry sweep](battle-stage-camera.md#the-battle-entry-sweep)
-- <a id="the-battle-frame-step-is-the-frames-own-cost"></a>[The battle frame step is the frame's own cost](battle-stage-camera.md#the-battle-frame-step-is-the-frames-own-cost)
-- <a id="the-battle-intro-enemy-name-banner"></a>[The battle-intro enemy-name banner](battle-hud.md#the-battle-intro-enemy-name-banner)
+- <a id="the-battle-entry-sweep"></a>[The battle-entry sweep](battle-stage-camera/camera-framing.md#the-battle-entry-sweep)
+- <a id="the-battle-frame-step-is-the-frames-own-cost"></a>[The battle frame step is the frame's own cost](battle-stage-camera/camera-action-shots.md#the-battle-frame-step-is-the-frames-own-cost)
+- <a id="the-battle-intro-enemy-name-banner"></a>[The battle-intro enemy-name banner](battle-hud/banners.md#the-battle-intro-enemy-name-banner)
 - <a id="the-battle-open-flow---ctx0x06-from-the-intro-timer-to-the-first-swing"></a>[The battle open flow - `ctx+0x06` from the intro timer to the first swing](battle-command-flow.md#the-battle-open-flow---ctx0x06-from-the-intro-timer-to-the-first-swing)
 - <a id="the-command-flow-byte-ctx0x06---what-the-hook-table-indexes"></a>[The command-flow byte `ctx+0x06` - what the hook table indexes](battle-command-flow.md#the-command-flow-byte-ctx0x06---what-the-hook-table-indexes)
 - <a id="the-commit-confirm-screen-0x6e"></a>[The commit-confirm screen (`0x6E`)](battle-command-flow.md#the-commit-confirm-screen-0x6e)
 - <a id="the-commit-log"></a>[The commit log](battle-command-flow.md#the-commit-log)
 - <a id="the-commits-clip-tag-ladder"></a>[The commit's clip-tag ladder](battle-actor-rendering.md#the-commits-clip-tag-ladder)
-- <a id="the-curtain-is-a-render-to-texture-and-only-its-row-pass-is-on-screen"></a>[The curtain is a render-to-texture, and only its row pass is on screen](battle-stage-camera.md#the-curtain-is-a-render-to-texture-and-only-its-row-pass-is-on-screen)
+- <a id="the-curtain-is-a-render-to-texture-and-only-its-row-pass-is-on-screen"></a>[The curtain is a render-to-texture, and only its row pass is on screen](battle-stage-camera/intro.md#the-curtain-is-a-render-to-texture-and-only-its-row-pass-is-on-screen)
 - <a id="the-distance-fade"></a>[The distance fade](battle-actor-rendering.md#the-distance-fade)
-- <a id="the-drawn-surface"></a>[The drawn surface](battle-hud.md#the-drawn-surface)
-- <a id="the-full-width-message-banner"></a>[The full-width message banner](battle-hud.md#the-full-width-message-banner)
-- <a id="the-grids-near-colour-and-cue-depth"></a>[The grid's near colour and cue depth](battle-stage-camera.md#the-grids-near-colour-and-cue-depth)
-- <a id="the-grids-own-constants-read-off-the-emitter"></a>[The grid's own constants, read off the emitter](battle-stage-camera.md#the-grids-own-constants-read-off-the-emitter)
+- <a id="the-drawn-surface"></a>[The drawn surface](battle-hud/port.md#the-drawn-surface)
+- <a id="the-full-width-message-banner"></a>[The full-width message banner](battle-hud/banners.md#the-full-width-message-banner)
+- <a id="the-grids-near-colour-and-cue-depth"></a>[The grid's near colour and cue depth](battle-stage-camera/background.md#the-grids-near-colour-and-cue-depth)
+- <a id="the-grids-own-constants-read-off-the-emitter"></a>[The grid's own constants, read off the emitter](battle-stage-camera/background.md#the-grids-own-constants-read-off-the-emitter)
 - <a id="the-near-camera-ghost-pass-fun_8004dc68"></a>[The near-camera ghost pass (`FUN_8004DC68`)](battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)
-- <a id="the-party-status-readout---and-it-has-no-gauge"></a>[The party status readout - and it has no gauge](battle-hud.md#the-party-status-readout---and-it-has-no-gauge)
-- <a id="the-per-phase-rule---what-the-sub-draw-script-builds"></a>[The per-phase rule - what the sub-draw script builds](battle-hud.md#the-per-phase-rule---what-the-sub-draw-script-builds)
-- <a id="the-resting-yaw-is-the-orbit-and-battle-init-zeroes-it"></a>[The resting yaw is the orbit, and battle init zeroes it](battle-stage-camera.md#the-resting-yaw-is-the-orbit-and-battle-init-zeroes-it)
+- <a id="the-party-status-readout---and-it-has-no-gauge"></a>[The party status readout - and it has no gauge](battle-hud/chrome.md#the-party-status-readout---and-it-has-no-gauge)
+- <a id="the-per-phase-rule---what-the-sub-draw-script-builds"></a>[The per-phase rule - what the sub-draw script builds](battle-hud/round-glides.md)
+- <a id="the-resting-yaw-is-the-orbit-and-battle-init-zeroes-it"></a>[The resting yaw is the orbit, and battle init zeroes it](battle-stage-camera/camera-framing.md#the-resting-yaw-is-the-orbit-and-battle-init-zeroes-it)
 - <a id="the-retail-capture-roll-fun_801ec3e4"></a>[The retail capture roll (`FUN_801ec3e4`)](battle-round-loop.md#the-retail-capture-roll-fun_801ec3e4)
 - <a id="the-rings-cancel-steps-back-a-member"></a>[The ring's cancel steps back a member](battle-command-flow.md#the-rings-cancel-steps-back-a-member)
 - <a id="the-sparring-tutorial-prompt-machine-overlay-967"></a>[The sparring-tutorial prompt machine (overlay 967)](battle-command-flow.md#the-sparring-tutorial-prompt-machine-overlay-967)
 - <a id="the-victory-camera"></a>[The victory camera](battle-round-loop.md#the-victory-camera)
-- <a id="the-widget-class-table---where-every-chrome-sprite-comes-from"></a>[The widget-class table - where every chrome sprite comes from](battle-hud.md#the-widget-class-table---where-every-chrome-sprite-comes-from)
+- <a id="the-widget-class-table---where-every-chrome-sprite-comes-from"></a>[The widget-class table - where every chrome sprite comes from](battle-hud/chrome.md#the-widget-class-table---where-every-chrome-sprite-comes-from)
 - <a id="weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc"></a>[Weapon trail builder (`FUN_8005112C` + `FUN_80048310` + `FUN_800485BC`)](battle-actor-rendering.md#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc)
 - <a id="what-the-two-boss-stage-modules-do-overlays-968--969"></a>[What the two boss-stage modules do (overlays 968 / 969)](battle-command-flow.md#what-the-two-boss-stage-modules-do-overlays-968--969)
 - <a id="where-the-words-come-from"></a>[Where the words come from](battle-command-flow.md#where-the-words-come-from)
-- <a id="which-stage-stream-a-scene-fights-in"></a>[Which stage stream a scene fights in](battle-stage-camera.md#which-stage-stream-a-scene-fights-in)
+- <a id="which-stage-stream-a-scene-fights-in"></a>[Which stage stream a scene fights in](battle-stage-camera/background.md#which-stage-stream-a-scene-fights-in)

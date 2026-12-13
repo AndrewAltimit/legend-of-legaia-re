@@ -180,7 +180,7 @@ a fixed array because the third draw only happens once the score compare passes.
 
 The retail per-slot "target valid" predicate `FUN_8003fb10` (the 18-arm
 menu/UI gate documented in
-[`docs/subsystems/battle-action.md`](../../docs/subsystems/battle-action.md#action-validator-fun_8003fb10))
+[`docs/subsystems/battle-action-queue.md`](../../docs/subsystems/battle-action-queue.md#action-validator-fun_8003fb10))
 is ported whole as `battle_action::validate_action` over the
 `ActionValidatorHost` trait (per-slot HP/MP quads, record stats, party
 indirection, system flags, the `FUN_80046898` inventory leaf). The older

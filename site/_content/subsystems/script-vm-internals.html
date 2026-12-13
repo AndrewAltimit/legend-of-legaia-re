@@ -250,6 +250,12 @@ switch (*pbVar43 &amp; 0x7f) {
     <li>the dialog box, which reads the pad every vsync.</li>
   </ul>
   <p>A park a record sits in (a player arc, a walk leg, a halt-bit wait) resumes on the next game frame, not on a vsync between two.</p>
+  <p>A record the install slice spawns inside a held field init gets no first slice there.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>The spawner <code>FUN_8003BDE0</code> only links the record onto the actor list (<code>FUN_80020DE0</code>); its first slice is the actor walk <code>FUN_8002519C</code> reaching it. The field init <code>FUN_801D6704</code> runs the install slice from the MAN loader (<code>FUN_8003AEB0</code> -&gt; <code>FUN_8003AB2C</code>) and calls no actor walk, so the record first runs on the first mode-<code>3</code> frame.</dd>
+    <dt class="rpe-port">Port</dt><dd>The record is installed during the hold and stepped first on the field's first tick (<code>SceneHost::install_pending_record_spawns</code>). Its words land behind the install slice's, which the hold parks until that tick: <code>map01</code>'s system script sets the overworld window (<code>46 24 EE F4 12 20</code>) and the credits record widens it (<code>46 24 D7 F6 10 28</code>) for the walk-away, whose 4020-cell sweep runs every frame at step 4.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>PCSX-Redux films: the credits record behind <code>town0e</code> <code>P2[6]</code> leaves the player at <code>(16320, 16320)</code> through the black and teleports him on the first field frame; <code>uru</code> -&gt; <code>urudre1</code> holds him at <code>(8256, 8256)</code> until its first frame.</dd>
+  </dl>
 
   <h3 id="the-slice-loop">The slice is a run-until-yield loop</h3>
   <p>The slice itself is the loop inside <code>FUN_80039B7C</code>. Its run-to-<strong>text</strong> sibling is <code>FUN_8003CF7C</code>. Each turn of the loop:</p>
@@ -338,6 +344,11 @@ switch (*pbVar43 &amp; 0x7f) {
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>The player's tick posts a touch, and the touched record's context runs later in the same walk of the actor lists. Its first slice therefore reads the pass's own held word <code>_DAT_8007B850</code>. <code>town01</code> P2[12] tests it first (<code>42 01 00 05 00</code>, Down, and hops off the ledge).</dd>
     <dt class="rpe-port">Port</dt><dd>The port runs that slice a tick after the touch, when the pad can have changed, so the record carries the touch tick's pad (<code>CutsceneTimeline::touch_pad</code>) into its first slice.</dd>
+  </dl>
+  <h3 id="a-touchs-first-slice-actors">The actors that slice touches tick behind it</h3>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>A spawned record links into list <code>0x8007C34C</code>, which the walk runs ahead of the placements (<code>_DAT_8007C354</code>) and the placed objects, so every actor the first slice binds or starts still takes its own tick in that pass. The clip consumer <code>FUN_800204F8</code> re-points a new clip and steps it in the same call (<code>0x80020584..0x80020690</code>); the <code>4C 51</code> seat calls it (<code>0x801E1A98</code>) before <code>FUN_801D81E0</code> relinks the actor to the list's tail, so a seated actor's first frame shows two steps of its new clip. <code>town01</code> P2[4]'s <code>CC 46 51 ..</code> reads cursor <code>32</code> on retail's first frame, and its release of Vahn's front door puts the door's first step in the same pass, which times the record's <code>AD 00 08</code> spin on the door's end latch.</dd>
+    <dt class="rpe-port">Port</dt><dd>The walk-on record's first slice runs after the world's frame, past its clip ticks (<code>World::step_walk_on_first_slice</code>). A placement whose clip the slice binds takes the bind's step at the op and owes the frame's tick, which runs when the slice ends under the control word the slice left; a placed object the slice releases or binds takes its tick there too (<code>World::tick_late_started_props</code>).</dd>
   </dl>
 </section>
 

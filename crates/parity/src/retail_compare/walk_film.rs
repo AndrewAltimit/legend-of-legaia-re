@@ -412,12 +412,12 @@ impl WalkFilm {
                 && retail.game_mode == 0x03
                 && std::env::var_os("LEGAIA_RC_NO_COST_ANCHOR").is_none()
             {
-                anchor_cost = Some(anchor_level(
-                    &history,
-                    cursor,
-                    cost,
-                    world.toggles.field_cost_score_notes,
-                ));
+                let notes = world.toggles.field_cost_score_notes;
+                anchor_cost = Some(
+                    film_opening_costs()
+                        .and_then(|v| film_anchor_level(&v, notes))
+                        .unwrap_or_else(|| anchor_level(&history, cursor, cost, notes)),
+                );
             }
         }
         let hold_first = seat_frame_phase(&mut session.host.world, retail.vsync_phase);
@@ -720,6 +720,12 @@ impl WalkFilm {
                 score_handover.is_none() || score_seat_starts.is_none_or(|n| score_mark == n);
             if score.is_some() && seat_live {
                 session.host.world.note_score_vsync(u32::from(score_fed));
+                // The seat counts note-ons only; the shadow's own events
+                // are of a score it started from the top.
+                session
+                    .host
+                    .world
+                    .note_score_vsync_events(Default::default());
             }
             if t < 8
                 && let Some(cd) = depart_seat
@@ -1463,6 +1469,55 @@ fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32, score_notes: bo
     v[rank.min(v.len() - 1)]
 }
 
+/// The film's own opening frames, as its recording measured them
+/// (`LEGAIA_RC_ANCHOR_FILM`, the frame-time samples of the frames after the
+/// save, oldest first), or `None` when the caller passes none.
+///
+/// A state's ring was measured on whichever CPU core saved it, and a film
+/// is recorded on another. PCSX-Redux's interpreter charges a cycle for
+/// every data access (`Memory::read32`'s `cycle += 1` for a data read, and
+/// each write's), where the recompiler loads and stores a constant address
+/// through a direct pointer with no charge (`recompileLoad`'s
+/// `pointerRead` path in `DynaRec_aa64/instructions.cc`). The library's
+/// states that a breakpoint script saved ran on the interpreter (Lua
+/// breakpoints fire only there), and the walk films run on the recompiler
+/// (`run_probe.sh --fast`). Played from `korb3_field_walk` with the same
+/// script and pad, the interpreter (`--timing`) measures `436..438`
+/// hblanks a frame where the recompiler measures `430..433`, and the
+/// state's ring reads `438..447`: anchored on it, the film ran `7`
+/// hblanks over its recording's level and crossed the `0x1FE` rung through
+/// the record's BGM swap read where retail stays under. The film's own
+/// opening frames are on its recording's clock.
+fn film_opening_costs() -> Option<Vec<i32>> {
+    let v: Vec<i32> = std::env::var("LEGAIA_RC_ANCHOR_FILM")
+        .ok()?
+        .split(',')
+        .filter_map(|c| c.trim().parse().ok())
+        .collect();
+    (!v.is_empty()).then_some(v)
+}
+
+/// [`anchor_level`]'s rank over the film's opening frames
+/// ([`film_opening_costs`]): the first [`ANCHOR_SAMPLES`] under the clamp.
+fn film_anchor_level(costs: &[i32], score_notes: bool) -> Option<i32> {
+    let mut v: Vec<i32> = costs
+        .iter()
+        .copied()
+        .filter(|&c| c > 0 && c < 0x2BC)
+        .take(ANCHOR_SAMPLES)
+        .collect();
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_unstable();
+    let rank = if score_notes {
+        ANCHOR_NOTES_RANK
+    } else {
+        v.len() / 2
+    };
+    Some(v[rank.min(v.len() - 1)])
+}
+
 /// How many of the ring's newest samples [`anchor_level`] reads.
 const ANCHOR_SAMPLES: usize = 8;
 
@@ -1551,5 +1606,17 @@ mod tests {
             473, 465, 474, 471, 478, 483, 473, 483, 474, 480, 479, 483, 485, 480, 486, 480,
         ];
         assert_eq!(super::anchor_level(&history, 13, 485, true), 474);
+    }
+
+    /// The film's opening frames rank as the ring's newest do: the first
+    /// eight under the clamp, the second lowest under the note term.
+    /// `korb3_p2_2`'s recording reads `430..438` before its walk-on where
+    /// the state's ring reads `438..447`.
+    #[test]
+    fn the_film_anchor_ranks_the_opening_frames() {
+        let korb3 = [437, 438, 437, 433, 430, 432, 431, 441, 430, 431];
+        assert_eq!(super::film_anchor_level(&korb3, true), Some(431));
+        assert_eq!(super::film_anchor_level(&korb3, false), Some(437));
+        assert_eq!(super::film_anchor_level(&[0x2BC, 0], true), None);
     }
 }

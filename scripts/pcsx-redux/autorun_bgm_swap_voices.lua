@@ -16,7 +16,7 @@
 --
 -- A tail resurfaces when, after the second swap's stage 6, a record keyed
 -- by the old score still reads an envelope above zero and its shadow
--- volume rises from 0 (docs/subsystems/audio.md, "A tail still releasing
+-- volume rises from 0 (docs/subsystems/audio/bgm-scene-entry.md, "A tail still releasing
 -- at the next attach sounds again").
 --
 --   LEGAIA_TRIGGER_V=60 LEGAIA_BGM_ID=2020 LEGAIA_TRIGGER_V2=700 LEGAIA_BGM_ID2=2001 \

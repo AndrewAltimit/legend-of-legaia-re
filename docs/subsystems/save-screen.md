@@ -315,7 +315,7 @@ set on the three kingdom world maps (`map01` / `map02` / `map03`) and clear on
 every town, field and dungeon. A field save is reached the other way: a save
 point's script issues `49 01`, a scripted menu-button press whose kind byte
 `0x01` opens `0x19` directly
-([field-menu.md](field-menu.md#which-screen-opens-a-window)).
+([field-menu.md](field-menu/windows.md#which-screen-opens-a-window)).
 
 Port: `engine-menus::pause_screens::{root_menu_confirm_route,
 root_menu_cancel_route}`, live under the pause menu - called once per row for
@@ -367,7 +367,7 @@ the op selector. Each step calls `func_0x80031D00()` before returning.
 
 Both display scripts are the bare close-all `[05]`, so step 1 waits out the
 pause menu's windows sliding off before the card screen starts: twelve frames
-of the [window-slide lock](field-menu.md#the-window-slide-input-lock), which
+of the [window-slide lock](field-menu/submenus.md#the-window-slide-input-lock), which
 the port's Load / Save rows wait out too.
 
 Three independent readings fix the direction (the pair reads naturally the
@@ -523,7 +523,7 @@ stores cue `0x20` (`0x801DF91C`). A successful Load's line is the
 climbs `0x100` a frame and the load lands at `0x1200`, so the line stays up
 eighteen more frames, a press only starting the ramp early. Under the title's
 entry word the arm also fades the title theme out
-([audio](audio.md#the-load-fades-the-title-theme)). A clean write takes the
+([audio](audio/state-sweep.md#the-load-fades-the-title-theme)). A clean write takes the
 same line: the write arm leaves sub-mode `3` for `0x17` and then, with no
 retry pending, `0x16` (the dispatcher's tail, `0x801DFC40..`), so "Save
 successful." holds and ramps the same way, and `LaunchGame` (sub-mode `6`)
@@ -1151,7 +1151,7 @@ with the rest of the `0x1A18`-byte window (`FUN_8001DCF8`'s byte loop at
 `0x8001DE6C..0x8001DE88`); the `sw zero` at `0x8001DD58` in the same routine
 is `0x8007BA90` (`lui 0x8008` with offset `-0x4570`), not this counter. The
 port counts one per claimed sim tick
-([`host-drift.md`](../tooling/host-drift.md#the-play-clock-counts-ticks)). The engine keeps whole
+([`host-drift.md`](../tooling/host-drift/decisions-frame-loop.md#the-play-clock-counts-ticks)). The engine keeps whole
 seconds (`SaveExtV2::play_time_seconds`): the lift takes `counter / 60` and the
 composer writes `seconds * 60`. An engine-authored block's `LGXE` tail carries
 the same seconds and wins on the lift.
@@ -1347,7 +1347,7 @@ Two scene-scoped facts intersect at the overworld:
 The overworld is not a separate mode: all three kingdom overworlds are
 field-run scenes at `game_mode 0x03`, walked by the same `FUN_801D1344` ->
 `FUN_801D01B0` chain as a town (see
-[`world-map.md`](world-map.md#overworld-collision--walkability)). The
+[`world-map.md`](world-map/walking.md#overworld-collision--walkability)). The
 controller's base-step selector takes its `s4 = 5` arm at `0x801D0354` exactly
 when `_DAT_8007B6A8` is set. `FUN_801E76D4` is not a second controller needing
 a Start arm: it is the top-view debug renderer, its `DAT_801F2B94 == 0` branch

@@ -48,7 +48,7 @@ overwrite is not evidence; a copy named by the hash of its contents is. This
 project keeps immutable copies under a fingerprint name and a manifest that
 maps a human label to the fingerprint, the scene it shows, how it was made and
 anything done to it
-([save-state library](pcsx-redux-automation.md#save-state-library-immutable-backups),
+([save-state library](pcsx-redux-automation/setup.md#save-state-library-immutable-backups),
 the manifest schema in `psx_ram_image::scenarios`).
 
 **Record what was done to the machine.** A state made after a debugger poke,
@@ -130,7 +130,7 @@ missing effect, a wrong palette, a mesh drawn that the original culled. Two
 rules make it a measurement rather than an impression. Render the engine's
 side the way the console did, at its native resolution with its rasterisation
 rules, so the comparison is not scored against an upscale
-([the native target](../subsystems/renderer-port.md#the-native-target),
+([the native target](../subsystems/renderer-port/native-target.md),
 [the image channel](retail-compare.md#the-image-channel)). And keep two
 scores: a forgiving one that says something is badly wrong, and a strict one
 that says whether the frames are the same
@@ -191,19 +191,19 @@ things make it one.
    in a state's memory, redraw them under the rules of the GPU that drew them,
    and compare with the frame on screen. If that reproduces it to the last
    pixel, there is no rasteriser noise to forgive and every difference has a
-   cause ([the pixel scores](retail-compare.md#the-pixel-scores)).
+   cause ([the pixel scores](retail-compare/image.md#the-pixel-scores)).
 2. **Pin one configuration, and read it back.** Native resolution, the
    console's raster rules, every enhancement off, and the rules of the emulator that
    made the recording: two faithful emulators round and dither differently.
    Record what the run really used instead of what it was asked for, and
    refuse to call any other score strict
-   ([the one configuration](cast-sequence-oracle.md#the-one-configuration)).
+   ([the one configuration](cast-sequence-oracle/strict-score.md#the-one-configuration)).
 3. **Hold the random numbers, and also let them go.** A forced run opens every
    pass on the original's random word, so what differs is drawing and timing.
    A free run draws its own. Both are needed, because forcing hides a routine
    that takes the wrong number of draws; on the free run, the first pass that
    closes on another word names that fault
-   ([the rand ledger](cast-sequence-oracle.md#the-rand-ledger)).
+   ([the rand ledger](cast-sequence-oracle/strict-score.md#the-rand-ledger)).
 4. **Prove the pair before judging it.** Two frames one pass apart look like a
    drawing fault. A matching random word, or a neighbouring frame that fits
    better, tells a clock offset from a wrong picture.
@@ -231,17 +231,17 @@ cannot disagree about.
 - **The sound driver's state.** Read the driver's own records out of each
   captured state (the track, its play flag, volume, tempo, the cue voices) and
   ask whether the seeded engine is playing the same thing
-  ([the audio state sweep](../subsystems/audio.md#the-audio-state-sweep)). It
+  ([the audio state sweep](../subsystems/audio/state-sweep.md)). It
   runs over the whole corpus and sees no waveform.
 - **Registers and notes.** Compare what the sound chip's voices are
   programmed with, and count the notes a score keys
-  ([audio-trace oracle](../subsystems/audio.md#audio-trace-parity-oracle)).
+  ([audio-trace oracle](../subsystems/audio/trace-oracle.md)).
   The original's sequencer can also be run in the routine interpreter beside
   the port's, voice by voice
-  ([the keying differential](../subsystems/audio.md#the-keying-differential)).
+  ([the keying differential](../subsystems/audio/differentials.md#the-keying-differential)).
 - **The recorded output.** Record the emulator's audio while it plays on from
   a state, and compare waveforms with the engine's mix of the same bars
-  ([real retail PCM](../subsystems/audio.md#real-retail-pcm)).
+  ([real retail PCM](../subsystems/audio/pcm.md)).
 
 The last level exists because of a trap in the others: a "retail" waveform
 rendered by the engine's own mixer from a snapshot has no way to disagree with
@@ -362,8 +362,8 @@ state, seated off the same records, runs the engine's code for it on the
 original's phase. After every pass, compare what both sides wrote: each seat's
 colour, status and health, animation rates, the row it hid or showed, what a
 poll answered
-([the summon band shadow](retail-kernel-differential.md#the-summon-band-shadow),
-[the tick-body walk](retail-kernel-differential.md#the-tick-body-walk)).
+([the summon band shadow](retail-kernel-differential/cast-walks.md#the-summon-band-shadow),
+[the tick-body walk](retail-kernel-differential/frame-steps.md#the-tick-body-walk)).
 
 A shadow finds what per-routine coverage cannot, because its defects are in
 composition: the order in which the engine calls its kernels, and the state it

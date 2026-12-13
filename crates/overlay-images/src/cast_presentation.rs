@@ -300,6 +300,12 @@ pub struct PresentationSite {
     /// A test of one of the module's own words the site sits behind
     /// ([`site_guard`]), when the arm runs it only on part of its passes.
     pub guard: Option<WordGuard>,
+    /// The arm can leave its pass without running the site: a branch the
+    /// decoder does not evaluate (a countdown, a poll, a loop over the
+    /// party) steers some passes around it ([`site_skippable`]). A
+    /// [`SiteTiming::Every`] or [`SiteTiming::Hold`] site so placed is not
+    /// one the arm's first pass is known to run.
+    pub conditional: bool,
 }
 
 /// A conditional branch on one absolute word of the module against a literal
@@ -1076,6 +1082,56 @@ fn phase_reload_branch(
     Some((u16::from(phase) == k) == eq)
 }
 
+/// Whether arm `phase` (entered at `entry`, running the instructions in
+/// `reach`) can leave its pass - return, or run on out of its own code -
+/// without running any of `sites` (a site, or the sides of one test that
+/// each run an equivalent store). A branch on a reload of the phase byte
+/// is followed one way only, as [`arm_reach`] does; every other branch both
+/// ways, since the decoder does not know the words it tests. A site in a
+/// transfer's delay slot runs whenever the transfer does.
+#[allow(clippy::too_many_arguments)]
+fn site_skippable(
+    img: &Image,
+    entry: u32,
+    sites: &BTreeSet<u32>,
+    reach: &BTreeSet<u32>,
+    lo: u32,
+    hi: u32,
+    phase: u8,
+    alias: &BTreeSet<usize>,
+) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut todo = vec![entry];
+    while let Some(pc) = todo.pop() {
+        if sites.contains(&pc) || !seen.insert(pc) {
+            continue;
+        }
+        if !reach.contains(&pc) {
+            return true;
+        }
+        let Some(i) = img.ins(pc) else { continue };
+        let (mut next, delay) = succ(img, pc, lo, hi);
+        if delay.is_some_and(|d| sites.contains(&d)) {
+            continue;
+        }
+        // A return, or a branch or jump out of the function, leaves the arm.
+        if i.is_jr()
+            || (i.is_branch() && !(lo..hi).contains(&i.branch_target()))
+            || (i.is_j() && !(lo..hi).contains(&i.jump_target()))
+        {
+            return true;
+        }
+        if i.is_branch()
+            && let Some(taken) = phase_reload_branch(img, entry, pc, alias, phase)
+        {
+            let t = i.branch_target();
+            next.retain(|&n| if taken { n == t } else { n != t });
+        }
+        todo.extend(next);
+    }
+    false
+}
+
 /// Instructions reachable from `from` inside `within` without crossing a
 /// phase store; and whether a phase store / a `jr ra` was met.
 fn reach_from(
@@ -1739,6 +1795,8 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
     // Own-function calls made from a placed arm: callee entry -> (body, arm, timing).
     let mut callee_arm: BTreeMap<u32, Vec<(u32, u8, SiteTiming)>> = BTreeMap::new();
     let mut seeds: BTreeMap<u32, Tracker> = BTreeMap::new();
+    // Per `(body, arm)`: where its pass starts and what it reaches.
+    let mut arm_walks: BTreeMap<(u32, u8), (u32, BTreeSet<u32>)> = BTreeMap::new();
 
     for f in &fns {
         let lo = img.base + f.start as u32;
@@ -1882,6 +1940,10 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
                         })
                     })
             };
+            // From the arm's own first instruction: the chain's last `beq`
+            // falls through to the switch's default exit, which no pass of
+            // this phase takes.
+            arm_walks.insert((lo, phase), (exact.unwrap_or(entry), reach.clone()));
             for &s in cands.iter().filter(|s| reach.contains(s)) {
                 let arms = placed.entry(s).or_default();
                 // The first arm to reach a site keeps it; the arm laid out
@@ -1935,6 +1997,19 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
             {
                 seed.r[li.rt()] = V::C(u32::from(phase));
             }
+            // A chain narrowed to this phase one test short of its arm names
+            // that test as the entry; its taken side is the arm's first
+            // instruction (`PhaseDispatch::exact_arms`), entered through the
+            // test's delay slot below. PROT 0923's arms `0xD` and `0x10` load
+            // `lui a2,0x1f80` there (`0x801F6B30`, `0x801F6B4C`), the high
+            // half of the frame step `0x1F800393` their wash scrolls take off
+            // `ctx[+0x285]` / `+0x286` each pass; scanned from the test, the
+            // other arms' code between ran first and the scrolls decoded off
+            // its registers.
+            let entry = match (img.ins(entry), d.exact_arms.get(&phase)) {
+                (Some(i), Some(&exact)) if i.is_branch() && i.branch_target() == exact => exact,
+                _ => entry,
+            };
             // An arm the switch's chain branches into runs that branch's
             // delay slot on the way in: PROT 0957's Thunder Storm enters arm
             // 4 through `bne v0,zero,0x801F7048` with `lui a0,0x20` in its
@@ -1982,6 +2057,7 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
                     timing,
                     call,
                     guard: None,
+                    conditional: false,
                 });
             }
             // The sites that run left unresolved, again from the arm's own
@@ -2001,6 +2077,7 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
                         timing,
                         call,
                         guard: None,
+                        conditional: false,
                     });
                 }
             }
@@ -2035,6 +2112,7 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
                             timing,
                             call,
                             guard: None,
+                            conditional: false,
                         });
                     }
                 }
@@ -2074,6 +2152,49 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
         {
             *exit = site_exit_phase(&img, &phase_alias_regs(&img, f), site.va);
         }
+    }
+    // A site some passes of its arm steer around.
+    let conditional: Vec<bool> = out
+        .sites
+        .iter()
+        .map(|site| {
+            let Some((start, reach)) = arm_walks.get(&(site.body, site.arm)) else {
+                return false;
+            };
+            let Some(f) = fns.iter().find(|f| img.base + f.start as u32 == site.body) else {
+                return false;
+            };
+            let hi = img.base + f.end as u32;
+            // A colour-wash ramp's add and its clamp are the two sides of
+            // one test: a pass that skips the one runs the other.
+            let partners: BTreeSet<u32> = match site.call {
+                PresentationCall::WashField {
+                    field,
+                    store: Some(WashStore::Add(_) | WashStore::Clamp(_)),
+                    ..
+                } => out
+                    .sites
+                    .iter()
+                    .filter(|o| o.body == site.body && o.arm == site.arm)
+                    .filter(|o| {
+                        matches!(o.call, PresentationCall::WashField {
+                            field: g,
+                            store: Some(WashStore::Add(_) | WashStore::Clamp(_)),
+                            ..
+                        } if g == field)
+                    })
+                    .map(|o| o.va)
+                    .collect(),
+                _ => BTreeSet::from([site.va]),
+            };
+            let alias = phase_alias_regs(&img, f);
+            site_skippable(
+                &img, *start, &partners, reach, site.body, hi, site.arm, &alias,
+            )
+        })
+        .collect();
+    for (site, c) in out.sites.iter_mut().zip(conditional) {
+        site.conditional = c;
     }
     // A site behind a test of one of the module's own words.
     for site in &mut out.sites {

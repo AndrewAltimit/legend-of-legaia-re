@@ -25,7 +25,7 @@
 //!    (Noa inserts a 16th hair bone at channel 3); every Delilas mesh
 //!    orders its 15 parts `[head, torso, pelvis, armA x3, armB x3,
 //!    legA x3, legB x3]`. Measured from the rest-pose world centroids of
-//!    all six rigs - see `docs/tooling/randomizer.md` § Delilas party swap.
+//!    all six rigs - see `docs/tooling/randomizer/added-mechanics.md` § Delilas party swap.
 //! 2. **Extras merge.** The player's two equipment-visual objects ride
 //!    their attach bone's pose channel exactly, so merging their geometry
 //!    into the attach bone's object is pose-exact (same local frame).

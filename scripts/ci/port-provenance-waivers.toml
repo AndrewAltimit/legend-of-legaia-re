@@ -100,7 +100,7 @@ key = "dual-label:80046494"
 reason = """
 One SCUS routine, 213 instructions. script-vms.md's row states the interface
 (movement-direction + footprint collision resolver);
-field-locomotion.md#wall-slide-resolution states what the returned mask means
+field-locomotion/per-frame-flow.md#wall-slide-resolution states what the returned mask means
 when the held direction is blocked. Complementary, not competing.
 """
 
@@ -110,15 +110,6 @@ reason = """
 Both carriers describe the same cue walk over the playing action entry's
 (u16 frame, u16 cue) track at +0x54, resuming from actor +0x1F6. battle.md
 files the row, audio.md explains it as the second shout trigger.
-"""
-
-[[waiver]]
-key = "dual-label:801cf5bc"
-reason = """
-One dump, overlay_field_battle_intro_801cf5bc.txt, 382 instructions. Both
-carriers describe the same phase counter at +0x22 sequencing the battle
-handoff; battle.md files it under the field->battle transition overlay,
-cutscene.md under the transition tick. Same routine, same phases.
 """
 
 [[waiver]]

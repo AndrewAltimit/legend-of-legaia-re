@@ -56,6 +56,9 @@ thread_local! {
     /// The party's total HP loss in each finished round of this battle, in
     /// order - the record [`big_round_due`] reads a foe's cadence off.
     pub(super) static ROUND_HISTORY: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The finished rounds of this battle in which the party ran and was
+    /// caught ([`runs_failing`]).
+    pub(super) static RUNS_CAUGHT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     /// The largest per-member loss of a finished round in which two or more
     /// members lost HP: the size of the foe's party-wide hit (Van Saryu's
     /// Earthquake). See [`wanted_item`]'s backup heal.
@@ -583,11 +586,16 @@ pub(super) fn wants_evil_magic_guard(w: &legaia_engine_core::world::World, actor
 /// still holds: healing cannot keep pace with that, and fleeing can.
 /// Whether the hand has fled this fight twice and is still in it, against
 /// foes whose combined max HP the party's own outweighs by no more than four
-/// to one - a fight it can win by fighting. Every finished round of a fled
-/// fight is a failed run, since a run that lands ends the battle.
+/// to one - a fight it can win by fighting. The runs are the rounds a member
+/// committed Run in ([`RUNS_CAUGHT`]), not the rounds played: a random fight
+/// the hand took while it looked winnable, or a round it spent healing, is
+/// no failed run. Counted by rounds, `concnow`'s F8 (monsters 133 and 130)
+/// taken at three fifths and fled once after its first round read as fled
+/// twice, and Noa, left standing beside two fallen members with no revive in
+/// the bag, healed herself round after round into the pair's hits instead of
+/// running, until the party wiped.
 pub(super) fn runs_failing(w: &legaia_engine_core::world::World) -> bool {
-    let rounds = ROUND_HISTORY.with(|h| h.borrow().len());
-    if rounds < 3 {
+    if RUNS_CAUGHT.with(std::cell::Cell::get) < 2 {
         return false;
     }
     let n = w.party.party_count.clamp(1, 3) as usize;

@@ -612,7 +612,7 @@ pub struct UseListCtx<'a> {
 
 /// PORT: FUN_80030628 (content-id-3 case, `0x80030828..0x80030AA4` - the
 /// Items **Use** list row build; `see ghidra/scripts/funcs/80030628.txt`
-/// and `docs/subsystems/field-menu.md#use-list-row-build-content-id-3-fun_80030628`).
+/// and `docs/subsystems/field-menu/submenus.md#use-list-row-build-content-id-3-fun_80030628`).
 ///
 /// Wired through `WorldBagRows::bag_use_rows`, which supplies the window's slot
 /// array and the applicability probe;

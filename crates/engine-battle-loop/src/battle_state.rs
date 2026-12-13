@@ -45,7 +45,7 @@ pub struct InflightCastSeed {
     /// Where each combatant stands, by engine battle slot (party
     /// `0..party_count`, then the monsters): the capture's live `+0x34` /
     /// `+0x38` pair. Retail never walks a combatant home after an action
-    /// (`docs/subsystems/battle-action.md`, "Where an action leaves its
+    /// (`docs/subsystems/battle-action/port.md`, "Where an action leaves its
     /// combatants"), so a mid-fight capture's actors stand wherever earlier
     /// actions left them - the caster included - and a fresh entry's
     /// authored seats frame the cast somewhere else. `None` keeps the seat.
@@ -1345,10 +1345,11 @@ pub struct BattleState {
     /// retail's cadence the census and the effect-child drive run with the
     /// pass's draw, after the anim walk (`World::tick_battle_anim_pass`).
     pub cast_tick_due: bool,
-    /// What the cast tick spawned from the pass's draw: the effect children
-    /// and the screen flashes of a flight's lists. A node linked during the
-    /// draw first ticks, and so first shows, on the next pass, which hands
-    /// these on (`World::release_draw_spawns`).
+    /// The prototype spawns the cast tick made from the pass's draw (a
+    /// flight's lists). Each is linked at the tail of list 1 ahead of that
+    /// list's render, so the host's routing stages it on the same pass on its
+    /// seat run alone and its first part tick is the next pass's
+    /// (`World::stage_draw_spawn`).
     pub draw_spawns: Vec<legaia_engine_battle::battle_events::BattleEffectSpawn>,
     /// The landing flashes held beside [`Self::draw_spawns`].
     pub draw_flashes: u8,

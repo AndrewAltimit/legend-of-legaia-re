@@ -35,7 +35,7 @@ pub struct VoiceAllocationStats {
     /// writes the key-on register from the game's own vsync handler - so it
     /// survives a retail capture whose frames carry an uncontrolled amount
     /// of SPU time (see [`crate::audio_trace_oracle`] docs and
-    /// `docs/subsystems/audio.md`, "The envelope channel is not on emulated
+    /// `docs/subsystems/audio/trace-oracle.md`, "The envelope channel is not on emulated
     /// time").
     pub onsets: usize,
     /// [`Self::onsets`] over [`Self::frames`].

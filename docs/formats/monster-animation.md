@@ -280,7 +280,7 @@ it fires one hit on the first frame with `frame + 1 >= entry[+0x10 + idx]`
 of `+0x00..+0x03`, and bumps `+0x1F4` in its epilogue; every commit zeroes the
 index (`0x8004B064`). A swing entry's single beat is therefore its one hit and
 an art entry's ascending run its combo, paced by the clip rather than by the
-action stream ([battle-action.md](../subsystems/battle-action.md#3-damage-is-one-power-byte-per-animation-hit-event)).
+action stream ([battle-action-queue.md](../subsystems/battle-action-queue.md#3-damage-is-one-power-byte-per-animation-hit-event)).
 The frame is the cursor before the natural-end test, so on the tick a clip
 ends it is the frame count and a beat one past the count still lands. None of
 the four entries with a beat at or past their count is in that reach: each
@@ -531,7 +531,7 @@ count - the pose **centroid** - and writes the actor's body pair
 centroid rotated by the facing `+0x46` and scaled by the render scale `+0x72`
 (`0x8004A3DC..0x8004A5F8`). Every drawn frame re-takes it, so the pair is
 where the body is, not a seat; the range law and the separation pass measure
-actors by it ([battle-action.md](../subsystems/battle-action.md#where-an-action-leaves-its-combatants)).
+actors by it ([battle-action.md](../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)).
 
 ### The blend: short arcs, a per-part step sum, and the Euler-flip retry
 
@@ -611,7 +611,7 @@ phase += (frame_dt * actor[+0x21D] * entry[+0x78]) >> 1
 
 - `actor[+0x21D]` is the actor's speed scale: `8` in normal play (a live watch reads `8` on every actor of a plain Gobu Gobu fight), dropped to `4` / `2` on everyone by an Art's slow-motion arms.
 - `entry[+0x78]` is the **playback rate**, `1` or `2` across the retail corpus: `rate/4` keyframes per 60 Hz tick at scale `8`.
-- When the cursor passes the stream's frame count, or the `+0x1DC` event flags fire mid-clip, the tick calls the commit `FUN_8004AD80`. The natural end is `(+0x68 << 16 >> 20) < stream[1]` on the cursor the pass's advance already stored (`0x80047764`, then `0x80047A48..0x80047A60`, `stream` = `entry[+0x88]`): byte `1` of the packed stream, the frame count itself, not count minus one. The [differential](../tooling/retail-kernel-differential.md) pins it at advances `2`, `3`, `4`, `8` and `16` over every count to `40`. A clip that ends a pass earlier is cut by a stage, as Evil Seru Magic's arms 12..15 cut the party's get-ups ([PROT 0966](../subsystems/cast-module.md#prot-0966-evil-seru-magic)). The commit swaps the entry, zeroes the cursor, and converges `+0x1D9 = +0x1DA`.
+- When the cursor passes the stream's frame count, or the `+0x1DC` event flags fire mid-clip, the tick calls the commit `FUN_8004AD80`. The natural end is `(+0x68 << 16 >> 20) < stream[1]` on the cursor the pass's advance stored (`0x80047764`, then `0x80047A48..0x80047A60`, `stream` = `entry[+0x88]`): byte `1` of the packed stream, the frame count itself, not count minus one. The [differential](../tooling/retail-kernel-differential.md) pins it at advances `2`, `3`, `4`, `8` and `16` over counts to `40`. A clip that ends a pass earlier is cut by a stage, as Evil Seru Magic's arms 12..15 cut the party's get-ups ([PROT 0966](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0966-evil-seru-magic)). The commit swaps the entry, zeroes the cursor and converges `+0x1D9 = +0x1DA`.
 - On the last frame the decoder cross-blends toward frame 0 of the queued entry's stream (looked up by `+0x1DA`), so transitions tween rather than snap.
 
 #### Head bytes the tick and the commit read
@@ -620,7 +620,7 @@ phase += (frame_dt * actor[+0x21D] * entry[+0x78]) >> 1
 
 The seed is a **finite hold budget**, and a module can end a park early by clearing the actor's `+0x176` / `+0x21B` pair. Module 0960 releases Lu's strike from its authored `[15, 15]` park this way (file `+0x1638`), letting the cursor run frames 15..22 so the damage tick's `>= 0x160` test fires a fixed 28 ticks after the release. The park is timing choreography, not a terminal hold.
 
-**Solo / freeze (`+0x87`).** Not a sound cue. A non-zero value is passed to `FUN_8004E13C`, the solo / freeze dispatcher: it writes battle ctx `+0x243` and raises the other actors' pause flag `+0x21C` (the "everyone freezes during a special" spotlight). Value 2 additionally re-rolls a coin into ctx `+0x6DA` when a party member is acting. The anim tick reads the byte again when it stamps the after-image history ring: a monster record with `+0x87 == 1` gets ring id `0x11` (otherwise `+0x77 + 0x10`), which lets the ghost walk `FUN_80049348` trail that clip - see [battle-action.md](../subsystems/battle-action.md#the-after-image-ghost-walk-fun_80049348). Parser field `MonsterAnimation::solo_flag`.
+**Solo / freeze (`+0x87`).** Not a sound cue. A non-zero value is passed to `FUN_8004E13C`, the solo / freeze dispatcher: it writes battle ctx `+0x243` and raises the other actors' pause flag `+0x21C` (the "everyone freezes during a special" spotlight). Value 2 additionally re-rolls a coin into ctx `+0x6DA` when a party member is acting. The anim tick reads the byte again when it stamps the after-image history ring: a monster record with `+0x87 == 1` gets ring id `0x11` (otherwise `+0x77 + 0x10`), which lets the ghost walk `FUN_80049348` trail that clip - see [battle-actor-rendering.md](../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348). Parser field `MonsterAnimation::solo_flag`.
 
 **Status / impact selector (`+0x7A`).** The same enum space as a move-power record's `+0x0A`. When the action lands, the melee / arts routine `FUN_801EC3E4` acts on it:
 
@@ -659,7 +659,7 @@ Three consequences of that commit shape:
   only (`andi 0xFC`) while the natural-end path clears bits 0-2
   (`andi 0xF8`) - so a pending bit 2 survives an event-path commit onto
   the next clip, the race behind the summon-then-melee `0x19` park
-  ([battle-action.md](../subsystems/battle-action.md#the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag)).
+  ([battle-action-exit-gates.md](../subsystems/battle-action-exit-gates.md#the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag)).
 - **Approach root motion is the tick's, not the SM's**: while a clip plays
   (and `+0x1DC` bit 3 is clear), `0x80047D20..0x80047E18` advances the
   actor by `facing sin/cos × entry[+0xC] × frame_dt × actor[+0x21D] >>
@@ -761,7 +761,7 @@ and the action entries carry steps up to several hundred units
 - **Nodes.** The rigid-per-object model maps directly onto glTF node animation: each TMD object becomes a node, and the keyframe stream drives its `translation` / `rotation` channels (the `Rz·Ry·Rx` order recomposed as a quaternion).
 - **Axes.** A root node rotates the rig 180° about X to convert the PSX `+Y`-down space to glTF's `+Y`-up.
 - **Palettes.** The per-prim CLUTs (`cba & 0x3F`) that one glTF material cannot index are baked into a vertical palette atlas, with each vertex's `V` remapped into its palette band.
-- **Shading.** A `COLOR_0` attribute carries the prim's packet word as the `texel * colour / 128` blend factor, over a material marked `KHR_materials_unlit`. Retail applies no light source, so a lit material would invent one; see [the renderer page](../subsystems/renderer.md#the-same-shading-in-an-exported-glb).
+- **Shading.** A `COLOR_0` attribute carries the prim's packet word as the `texel * colour / 128` blend factor, over a material marked `KHR_materials_unlit`. Retail applies no light source, so a lit material would invent one; see [the renderer page](../subsystems/renderer/lighting.md#the-same-shading-in-an-exported-glb).
 
 ## See also
 

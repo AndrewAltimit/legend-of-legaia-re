@@ -5,7 +5,7 @@
 -- byte, the frame step and every live record of the glide table, beside a
 -- screenshot. The retail half of a frame-by-frame compare against
 -- play-window's `--screenshot-every 1` with `LEGAIA_DIAG_HUD_GLIDE=1`
--- (docs/subsystems/battle-hud.md#every-steps-glide).
+-- (docs/subsystems/battle-hud/step-glides.md#every-steps-glide).
 --
 -- The glide table is the stepper FUN_801D9BBC's: slot k at
 -- ctx[+0x11B4 + 0xC*k] = [total][elapsed][-][flag][target x][target y]

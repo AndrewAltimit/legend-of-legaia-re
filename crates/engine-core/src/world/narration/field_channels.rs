@@ -228,6 +228,17 @@ impl World {
     /// [`Self::hidden_object_records`]' business and are not listed here.
     // REF: FUN_8001ADA4 (scale-vector compose, disasm 8001b240..8001b28c)
     pub fn object_render_scales(&self) -> std::collections::HashMap<usize, u16> {
+        self.object_render_scale_pairs().collect()
+    }
+
+    /// [`Self::object_render_scales`]' draw keys alone, appended to `out` (a
+    /// key may repeat): what the frame-cost walk tests, in a buffer it
+    /// keeps between frames.
+    pub fn object_scaled_keys_into(&self, out: &mut Vec<usize>) {
+        out.extend(self.object_render_scale_pairs().map(|(k, _)| k));
+    }
+
+    fn object_render_scale_pairs(&self) -> impl Iterator<Item = (usize, u16)> + '_ {
         self.field_vm
             .channels
             .iter()
@@ -236,7 +247,24 @@ impl World {
                 self.object_draw_keys(c.placement_index)
                     .map(move |k| (k, c.ctx.field_72))
             })
-            .collect()
+    }
+
+    /// The placed-object draw keys whose bound actor stands at render scale
+    /// `0` (an object-bind channel's `+0x72`, a `4C 40 00` prologue write).
+    /// The draw walk's static arm takes its depth test only on a scaled
+    /// actor (`lhu v0,0x72(s0)` / `beq v0,zero,0x8001B1E0` at `0x8001B1A8`),
+    /// so such an object goes on to the screen-box probe and the dispatcher
+    /// however near or behind the camera it stands. Appended to `out`, a
+    /// buffer the frame-cost walk keeps between frames (a key may repeat).
+    // REF: FUN_8001ADA4 (0x8001B1A8..0x8001B1E0)
+    pub fn object_zero_scale_keys_into(&self, out: &mut Vec<usize>) {
+        out.extend(
+            self.field_vm
+                .channels
+                .iter()
+                .filter(|c| c.object_bind && c.ctx.field_72 == 0)
+                .flat_map(|c| self.object_draw_keys(c.placement_index)),
+        );
     }
 
     /// Flat partition-0 record indices whose **object-bind channel** carries
@@ -1172,6 +1200,8 @@ impl World {
         self.field_vm.retired_objects.clear();
         self.npcs.anim_cues.clear();
         self.npcs.clip_current.clear();
+        self.npcs.clip_held.clear();
+        self.npcs.clip_tick_undo.clear();
         self.npcs.clip_cursors.clear();
         self.npcs.phase_draws.clear();
         self.npcs.faces.clear();

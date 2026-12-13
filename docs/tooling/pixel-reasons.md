@@ -10,7 +10,7 @@ pixel by pixel, and reports the share that has an answer.
 | [`scripts/ci/pixel-reasons-baseline.json`](../../scripts/ci/pixel-reasons-baseline.json) | What was measured: each still's and film's loss, the claims, each set's share |
 | [`scripts/ci/pixel-reasons.py`](../../scripts/ci/pixel-reasons.py) | Measures, reports and checks |
 
-It reads the stills of a [retail-compare](retail-compare.md#the-pixel-scores) run and the
+It reads the stills of a [retail-compare](retail-compare/image.md#the-pixel-scores) run and the
 films of a [strict film run](cast-sequence-oracle.md#the-strict-film-score). It draws
 nothing itself and changes no score.
 

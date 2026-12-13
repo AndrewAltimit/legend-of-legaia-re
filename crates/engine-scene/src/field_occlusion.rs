@@ -15,7 +15,7 @@
 //! Per-TRIANGLE on purpose. The browser play page's abandoned occluder cull
 //! tested the same segment against per-placement AABBs, and whole-tile boxes
 //! made neighbouring bodies read as occluders (see
-//! `engine-render::occlusion_fade` and `docs/subsystems/renderer.md`). Here
+//! `engine-render::occlusion_fade` and `docs/subsystems/renderer/occlusion-fade.md`). Here
 //! the AABB is only a broad phase; the verdict is Möller-Trumbore against
 //! the instanced triangles - the geometry the renderers actually draw.
 //!

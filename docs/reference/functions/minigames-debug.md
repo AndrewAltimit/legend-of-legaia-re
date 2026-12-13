@@ -185,7 +185,7 @@ trailing run as mastering residue until its operands say otherwise.
 This is the **slot-A** case of the rule the slot-B module band already
 established: every module image ends in a byte-identical, same-file-offset run
 of another extracted image, ending exactly at the shorter image's length
-([`re-do-not-re-walk.md`](../re-do-not-re-walk.md#the-slot-b-module-band-shares-a-library-tail)).
+([`re-do-not-re-walk.md`](../re-do-not-re-walk/battle-casts.md#the-slot-b-module-band-shares-a-library-tail)).
 Both overlays here match that description exactly - `0x3104..0x3800` for 0974
 and `0x3C68..0x4000` for 0979, each ending at its own last byte.
 

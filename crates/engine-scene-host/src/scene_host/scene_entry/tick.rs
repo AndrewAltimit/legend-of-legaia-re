@@ -163,6 +163,12 @@ impl SceneHost {
             source_open: departure.source_open,
             departure_step: departure.step,
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
+            decode_steps: self.entered_scene_decode_steps(),
+            // Loader B holds the field-menu overlay the outgoing scene's
+            // world-map byte picked; the init reads the other one where the
+            // door crosses a kingdom map's edge.
+            // REF: FUN_80025BA0
+            overlay_swap: departure.world_map != self.world.party.scene_save_allowed,
             player_pack_read: std::mem::take(&mut self.world.player_pack_dropped),
             seeking: self.field_drive_seeks(),
         };
@@ -215,7 +221,16 @@ impl SceneHost {
             keeps_music: self.world.keeps_audio_across_field_init(),
             source_open: self.world.field_bgm_source_open(),
             step: self.world.clock.frame_step,
+            world_map: self.world.party.scene_save_allowed,
         }
+    }
+
+    /// The LZS steps of the main entry of the scene just entered (the
+    /// block's `+3`), which its field init's descriptor walk decodes.
+    fn entered_scene_decode_steps(&self) -> u64 {
+        self.index
+            .block_range_extraction(&self.world.active_scene_label)
+            .map_or(0, |(start, _)| self.main_entry_decode_steps(start + 3))
     }
 
     /// [`super::streamed_pack_read_vsyncs`] of the scene just entered.
@@ -356,24 +371,9 @@ impl SceneHost {
         })
     }
 
-    /// The LZS decoder's instructions over every asset of a scene's main
-    /// entry, as the field init's descriptor walk (`FUN_80020224`) decodes
-    /// them (`psx_lzs::decode_steps`); `0` where the entry does not read as a
-    /// descriptor table.
-    // REF: FUN_80020224, FUN_8001A55C
+    /// [`super::main_entry_decode_steps`] of PROT entry `idx`.
     fn main_entry_decode_steps(&self, idx: u32) -> u64 {
-        let Ok(bytes) = self.index.entry_bytes(idx) else {
-            return 0;
-        };
-        let mut steps = 0u64;
-        let walked = legaia_container_formats::walk_descriptor_pairs(&bytes, |d| {
-            let src = bytes.get(d.data_offset as usize..).unwrap_or(&[]);
-            if d.size > 0 {
-                steps += psx_lzs::decode_steps(src, d.size as usize).unwrap_or(0);
-            }
-            0
-        });
-        if walked.is_ok() { steps } else { 0 }
+        super::main_entry_decode_steps(&self.index, idx)
     }
 
     /// Arm the field MAIN INIT hold of a battle's return to the field, in the
@@ -513,7 +513,9 @@ impl SceneHost {
     /// ordinary scene's mid-play helper spawn installs as a concurrent
     /// helper context that leaves the camera alone but, like the timeline,
     /// holds the pad while it runs (`World::script_context_engages_player`).
-    fn install_pending_record_spawns(&mut self) {
+    /// `spawn_pass` runs a helper's first slice in the spawning frame's
+    /// actor walk ([`legaia_engine_core::world::World::step_last_helper_in_spawn_pass`]).
+    fn install_pending_record_spawns(&mut self, spawn_pass: bool) {
         let pending_spawns = std::mem::take(&mut self.world.field_vm.pending_record_spawns);
         if !pending_spawns.is_empty()
             && let Some(Ok(Some(man_bytes))) = self
@@ -549,7 +551,9 @@ impl SceneHost {
                     if let Some(tl) = self.world.field_vm.helper_contexts.last_mut() {
                         tl.held_from_install = true;
                     }
-                    self.world.step_last_helper_in_spawn_pass();
+                    if spawn_pass {
+                        self.world.step_last_helper_in_spawn_pass();
+                    }
                     log::info!(
                         "field: op-0x44 spawned P2 record (global index {global_index}) as a concurrent helper context",
                     );
@@ -614,8 +618,16 @@ impl SceneHost {
                 && self.world.run_install_slice_in_load()
             {
                 // A record the slice spawns is on the actor list when the
-                // field's first frame walks it.
-                self.install_pending_record_spawns();
+                // field's first frame walks it, and that walk is its first
+                // slice: the init runs the slice from the MAN loader, with
+                // no actor walk to reach the record in the spawning pass.
+                // Stepped here, the credits record ran its teleport and
+                // first walk step under the black, and its op `0x46` landed
+                // ahead of the slice's parked words, which then took it back
+                // on the first frame (`map01`: the overworld's narrow window
+                // in place of the record's wide one).
+                // REF: FUN_801D6704, FUN_8003AB2C, FUN_8002519C
+                self.install_pending_record_spawns(false);
             }
             if self.world.field_init_hold == 0
                 && std::mem::take(&mut self.world.field_init_hold_opens_frame)
@@ -724,7 +736,7 @@ impl SceneHost {
         }
         self.world
             .materialize_actor_spawns(legaia_engine_core::world::FIELD_SPAWN_START_SLOT);
-        self.install_pending_record_spawns();
+        self.install_pending_record_spawns(true);
         // Walk-on tile trigger: the per-frame tile compare that spawns a
         // gate-1 trigger's partition-2 record when the player crosses onto
         // its tile - town exits + walk-on story beats. Runs after the world
@@ -1066,4 +1078,7 @@ struct DoorDeparture {
     keeps_music: bool,
     source_open: bool,
     step: u8,
+    /// The outgoing scene's world-map byte (`_DAT_8007B6A8`, the save
+    /// permission bit): which field-menu overlay loader B holds.
+    world_map: bool,
 }

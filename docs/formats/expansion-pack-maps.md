@@ -86,7 +86,7 @@ A style is:
 The retail floor is a vertex grid, not a set of flat tiles. The sampler
 `FUN_80019278` reads a tile's tier as the height at its **low-X / low-Z
 corner** and interpolates across the cell from the four corner tiles' tiers
-([`field-locomotion.md`](../subsystems/field-locomotion.md#floor-height-two-models));
+([`field-locomotion/collision-grid.md`](../subsystems/field-locomotion/collision-grid.md#floor-height-two-models));
 the ground mesh is built the same way. A cell is flat only where its four
 corners agree, so a raised block of `N x N` tiles is flat over its first
 `(N-1) x (N-1)` cells and slopes down along its high-X and high-Z edges. The
@@ -109,7 +109,7 @@ and props draw.
 Many retail rooms raise no floor through the tier grid at all (the tower
 floors' bases `teien`, `taiku2`, `korb3` and `chitei2` hold tier `0` on every
 tile): their stairs, daises and terraces stand on cells flagged `0x800` whose kind-2 trigger records give the step
-([`field-locomotion.md`](../subsystems/field-locomotion.md#floor-height-two-models)).
+([`field-locomotion/collision-grid.md`](../subsystems/field-locomotion/collision-grid.md#floor-height-two-models)).
 The step is built into the room's own meshes, so a kept room
 (`geometry = "keep"`) walks right only with the records. The image keeps
 them: the base map's kind-2 records whose tile lies on the pack map go into
@@ -142,7 +142,7 @@ unchanged. The image is the modder's layout run through the documented format.
 | `+0x12000` fallback window | Zeros (no `.PCH` triggers). |
 
 The one-row shift of the wall nibble is the wall probe's `+2` Z bias
-([`field-locomotion.md`](../subsystems/field-locomotion.md#wall-probes)): the
+([`field-locomotion/collision.md`](../subsystems/field-locomotion/collision.md#wall-probes)): the
 probe reads a point's wall bits from the grid row below the one its floor
 nibble sits in, so a wall painted on tile row `r` is stored in byte row `r + 1`.
 That is why the map keeps one free grid row below it (`origin` row plus height

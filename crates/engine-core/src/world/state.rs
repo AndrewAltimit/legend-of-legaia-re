@@ -98,9 +98,21 @@ pub struct World {
     /// What a harness anchored the field frame-cost model by
     /// (`World::anchor_field_frame_cost`); `0` in play.
     pub field_cost_offset: i32,
-    /// The decoration outcome pricing's projected corners, reused frame to
-    /// frame so the pricing allocates nothing (`field_deco_outcomes`).
-    pub field_cost_scratch: std::cell::RefCell<Vec<(i32, i32, i64)>>,
+    /// The outcome pricing's buffers (projected corners, posed vertices, a
+    /// clip's bone outputs), reused frame to frame so the pricing allocates
+    /// nothing (`field_deco_outcomes`).
+    pub field_cost_scratch: std::cell::RefCell<super::field_frame_cost::FieldCostScratch>,
+    /// [`Self::tick_field_npc_heights`]' slot list, reused frame to frame.
+    pub field_npc_height_scratch: Vec<(u8, (i16, i16))>,
+    /// The re-staged models the frame-cost model has walked, by live model
+    /// id (`World::field_live_model_cost`); emptied with the scene's bank and
+    /// cost table.
+    pub field_cost_live_models: std::cell::RefCell<
+        std::collections::BTreeMap<
+            i16,
+            Option<std::sync::Arc<super::field_frame_cost::LiveModelCost>>,
+        >,
+    >,
     /// The field frame cost in force is the model's (`World::price_field_frame`),
     /// so a mode it does not price drops it.
     pub field_cost_priced: bool,
@@ -135,9 +147,24 @@ pub struct World {
     /// in progress (`World::score_vsync_note_ons`), taken off
     /// [`Self::score_vsync_pending`] as the tick starts.
     pub score_vsync_note_ons: u8,
+    /// The note-ons of the vblank before ([`Self::score_vsync_note_ons`] of
+    /// the last tick): their voices are flushed to the SPU in this one's calc
+    /// (`FUN_80065BAC`).
+    pub score_prev_vsync_note_ons: u8,
     /// What the host's sequencer counted for the vsync about to tick
     /// (`World::note_score_vsync`).
     pub score_vsync_pending: u8,
+    /// The score calc's cycles for the channel volume / pan changes and
+    /// pitch bends of the vblank that opens the next vsync
+    /// (`World::note_score_vsync_events`), taken as the tick starts.
+    pub score_vsync_events_pending: u32,
+    /// [`Self::score_vsync_events_pending`] of the vsync in progress.
+    pub score_vsync_event_cycles: u32,
+    /// The hblanks the game frame in flight's opening vblank held its start
+    /// back by: the score's note-ons that vblank keyed
+    /// (`World::delay_frame_for_opening_score`). Its wall length counts
+    /// them; its ring sample does not.
+    pub field_cost_open_delay: i32,
     /// The render dispatcher's scratch block `*(0x8007B85C) + 0x5DC00` as the
     /// last drawn frame's default-arm builds left it
     /// (`World::commit_default_arm_scratch`): a stale-UV texture mode reads
@@ -566,7 +593,9 @@ impl World {
             fog: legaia_engine_field::fog_particles::FogPool::new(),
             field_cost_table: None,
             field_cost_offset: 0,
-            field_cost_scratch: std::cell::RefCell::new(Vec::new()),
+            field_cost_scratch: Default::default(),
+            field_npc_height_scratch: Vec::new(),
+            field_cost_live_models: Default::default(),
             field_drawn_table_cost: None,
             field_cost_priced: false,
             field_cost_xa_loaded: false,
@@ -576,7 +605,11 @@ impl World {
             field_cost_vsync_wait: false,
             field_cost_hud_drawn: false,
             score_vsync_note_ons: 0,
+            score_prev_vsync_note_ons: 0,
             score_vsync_pending: 0,
+            score_vsync_events_pending: 0,
+            score_vsync_event_cycles: 0,
+            field_cost_open_delay: 0,
             default_arm_scratch: Default::default(),
             field_cost_work: 0,
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),

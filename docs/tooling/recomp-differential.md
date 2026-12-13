@@ -348,7 +348,7 @@ The minigames (fishing, casino slots, Baka Fighter, Muscle Dome, the Noa
 dance) are entered in retail by the field VM's op `0x3E` door-warp, whose
 warp arm performs no call and names no scene - it only writes SCUS globals
 and lets the mode dispatcher pick up mode `0x18`
-([`script-vm.md` § 0x3E WARP](../subsystems/script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+([`script-vm.md` § 0x3E WARP](../subsystems/script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
 `scripts/recomp/minigame_warp.py` replays exactly those writes over the
 debug server's `write_ram` from any live **field-mode** state, so a
 minigame no savestate covers is seconds away from any field slot - no
@@ -599,7 +599,7 @@ earlier reading that field BGM is scene-bundle-resident (and therefore
 unmatchable against the `music_01` corpus) is **falsified**: every scene
 that starts BGM selects a global-pool id, so every track a capture can
 contain is a `music_01` entry and `note-trace --track` can reproduce it.
-See [`subsystems/audio.md`](../subsystems/audio.md#which-track-a-scene-plays).
+See [`subsystems/audio.md`](../subsystems/audio/bgm-dispatch.md#which-track-a-scene-plays).
 
 Pick the track without guessing by reading the resolver's own globals out of
 the running recomp - `0x8007BAC8` is the live BGM id and `0x8007BAB8` the
@@ -688,7 +688,7 @@ the end-of-playback artifact the detector must gate out are in the module
 docstring; `test_xa_cue_capture.py` locks the edge semantics on synthetic
 fixtures. This is the instrument behind the arts-voice channel pins in
 `legaia_art::arts_voice::CAPTURED_ART_CHANNELS`
-(see [`battle-action.md`](../subsystems/battle-action.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
+(see [`battle-action-helpers.md`](../subsystems/battle-action-helpers.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
 
 ## See also
 

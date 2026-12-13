@@ -384,6 +384,8 @@ whatever the value's words: *PlayStation pixel look: Off* reads green,
 because the original's picture is the PlayStation's own, and *Smarter
 monsters: Off* reads dim. A row the original game has no setting for
 (window size, menu colours, time of day) draws a choice of words in gold.
+On the first run, with no disc chosen yet, the *Choose disc* help ends
+on this legend (*Green values: not in the original game.*).
 The help box names the original's value under a
 row that departs from it (*Not as in the original game (Off).*), and a
 changed row's default note carries it too (*Default: On (Delete). Original:
@@ -649,8 +651,8 @@ are read in the driver's own order, guessed to match the standard one, and its
 d-pad is read off its hat; the notice line says the buttons are guessed, and
 *Key Config* with that pad fixes whichever are wrong, in a table of their own.
 The play page's *Controls* card names what is connected, and so does the last
-line of the launcher's *Controls* page (*No controller: plug one in at any
-time.* until one is).
+line of the launcher's *Controls* page (*No controller yet: plug one in.*
+until one is).
 
 Once a controller was pressed last, the hints that name a key name its button
 instead - the window's start-up line (*A: confirm  B: back  Back+Menu:
@@ -864,9 +866,13 @@ players would stall on a held game, `F12` shows the Keys page alone and takes
 no pad input.
 
 The window's first twelve seconds say so at the bottom, with the keys Cross and
-Circle are on (*Z: confirm  S: back  F12: settings  Esc twice: quit*; with a
+Circle are on (*Z: confirm  S: back  F12: settings  Esc: quit*; with a
 controller pressed last, its own buttons and the Select+Start chord), until
-the panel is opened. A `--screenshot` capture leaves
+the panel is opened. Over the title, which asks for a button by name, the line
+names the key Start is on first (*Enter: Start  Z: confirm  F12: settings  Esc:
+quit*). The first twelve seconds of walking free name the walking keys
+(*Arrow keys: walk  Z: talk, confirm  Enter: menu*), as the browser play page
+does. A `--screenshot` capture leaves
 that line, the toggle notices and the quit prompt out, so it shows only what the
 game draws; `--screenshot-chrome` keeps them (for a documentation shot - they
 are timed by the wall clock, so such a capture is not frame-exact). A scripted
@@ -1178,7 +1184,7 @@ passage. Zora's Floating Castle's second form (`taiku2`) is one: arriving from
 Sol Tower plays the throne-room scene with Songi and Zora, which ends on the
 overworld. The disc has no walkable version of it - its rooms other than the
 throne room are drawn as bare floors - so the castle to explore is `taiku`
-([why](../subsystems/engine.md#pass-through-scenes)).
+([why](../subsystems/engine/picker-arrivals.md#pass-through-scenes)).
 
 ### Cheats
 

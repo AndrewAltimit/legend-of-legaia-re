@@ -154,7 +154,7 @@ The segments chain: each anchors on a start save state and produces an end state
 | S5 | first battle | `s5_tetsu_battle` (from the S4 end state) | [It is the scripted Tetsu spar, not a random encounter](#s5-the-first-battle-is-the-scripted-tetsu-spar-not-a-random-encounter) - reached by record-then-replay of a human playthrough. [Trace](#s5-battle-trace-the-on-screen-element-family--new-0898-draw-functions) |
 | S6 | first non-tutorial boss (Queen Bee ambush, `town01`) | `rim_elm_queen_bee_battle` (field mode `0x3`; the fight auto-starts into the trace) | [Command-menu persistence + the field->battle transition](#s6-first-non-tutorial-battle-command-menu-persistence--the-context-multiplexed-effect-overlay-slot) |
 
-**S1..S5 are retail captures.** Every anchor is shot on a staged, unpatched image, and the manifest labels point at those files. An anchor taken from a patched disc holds that build's SCUS (and overlay hook sites) in RAM, which is why this matters; the drivers and their traps are in [Re-shooting the S1..S5 anchors](pcsx-redux-automation.md#re-shooting-the-s1s5-anchors-on-an-unpatched-image). S2..S4 run on the recompiler (`autorun_chain_fast.lua`, `autorun_s3_fast.lua`); S1 and S5 keep the breakpoint drivers.
+**S1..S5 are retail captures.** Every anchor is shot on a staged, unpatched image, and the manifest labels point at those files. An anchor taken from a patched disc holds that build's SCUS (and overlay hook sites) in RAM, which is why this matters; the drivers and their traps are in [Re-shooting the S1..S5 anchors](pcsx-redux-automation/patched-disc.md#re-shooting-the-s1s5-anchors-on-an-unpatched-image). S2..S4 run on the recompiler (`autorun_chain_fast.lua`, `autorun_s3_fast.lua`); S1 and S5 keep the breakpoint drivers.
 
 How each segment chains from the last:
 
@@ -321,7 +321,7 @@ The first battle segment (`trace_scenario.sh s5_tetsu_battle CROSS:30`, all hits
 
 | Function | Role |
 |---|---|
-| `FUN_801E2524` + `FUN_801E2650` | The Arts announcement banner (`ctx+0x28B` selector, `ctx+0x28C` slide clock). Not a full-screen flash: [falsified](../reference/re-do-not-re-walk.md#the-flash-ramp-is-the-arts-announcement-banner). |
+| `FUN_801E2524` + `FUN_801E2650` | The Arts announcement banner (`ctx+0x28B` selector, `ctx+0x28C` slide clock). Not a full-screen flash: [falsified](../reference/re-do-not-re-walk/battle-presentation.md#the-flash-ramp-is-the-arts-announcement-banner). |
 | `FUN_801DF6B8` | Per-actor draw / position loop - the top consumer of the SCUS element helpers. |
 | `FUN_801D829C` | Camera-state per-actor transform builder off `DAT_8007B790/2/4`. |
 | `FUN_801D71B8` | Attack-phase actor sub-handler. |

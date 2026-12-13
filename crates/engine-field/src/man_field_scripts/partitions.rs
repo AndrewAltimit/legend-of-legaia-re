@@ -970,7 +970,7 @@ fn battle_entry_row_after(body: &[u8], pc: usize) -> Option<u8> {
 /// record starts `2028` with sub-op `9`, commits it, selects sound set `-1`
 /// (`35 FF FF 07`) and enters row `15`, so the fight plays on that theme and
 /// the track word `0x8007BAC8` names it for the whole battle
-/// (`docs/subsystems/audio.md`, "The battle sound set picks the fight's track").
+/// (`docs/subsystems/audio/bgm-scene-entry.md`, "The battle sound set picks the fight's track").
 /// A direct entry into the row (`--battle <row>`, the retail comparison
 /// corpus's battle seed) runs the entry without the record; these are the
 /// words it replays (`World::replay_scripted_battle_score`).

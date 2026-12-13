@@ -253,6 +253,9 @@ impl PlayWindowApp {
                 for &(slot, blend, lanes) in &sc.seat_dim_lanes {
                     self.session.host.world.seat_battle_dim(slot, blend, lanes);
                 }
+                for &(slot, lanes) in &sc.seat_arm_lanes {
+                    self.session.host.world.seat_battle_arm_lanes(slot, lanes);
+                }
             }
             if due && sc.seat_hud_glides_landed {
                 self.session.host.world.battle.land_battle_hud_glides();
@@ -1027,6 +1030,19 @@ impl PlayWindowApp {
                         Some(pose) => world.refresh_battle_camera_ghost_on(pose),
                         None => world.refresh_battle_camera_ghost(),
                     }
+                }
+            }
+            // ... and drawn before its node's floor clip rose
+            // (`LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP`): through the dispatcher,
+            // not the table renderer.
+            let unclipped = self
+                .screenshot
+                .as_ref()
+                .map(|sc| sc.seat_displayed_floor_clip.clone())
+                .unwrap_or_default();
+            for slot in unclipped {
+                if let Some(a) = self.session.host.world.actors.get_mut(slot) {
+                    a.battle.floor_clip = false;
                 }
             }
             // The frame on screen is the last actor's Done tail, whose ghost

@@ -96,7 +96,7 @@ def main() -> int:
 
     total_graded = 0
     total_found = 0
-    for path in sorted(PAGES.glob("*.md")):
+    for path in sorted(PAGES.rglob("*.md")):
         graded, found = uncited_rows(path)
         total_graded += graded
         total_found += len(found)

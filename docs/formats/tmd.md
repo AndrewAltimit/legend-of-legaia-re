@@ -241,7 +241,7 @@ from: flags `0x10..=0x17` select its `NCCS` / `NCCT` handlers, which shade each
 corner from the normal index in the packet - flat row 0 tri at `+0x0C` (before
 the vertices), flat row 0 quad at `+0x14` (after them), gouraud row 1 one per
 corner trailing the vertices. See
-[`subsystems/renderer.md`](../subsystems/renderer.md#the-light-source-rows). The
+[`subsystems/renderer.md`](../subsystems/renderer/lighting.md#the-light-source-rows). The
 engine's mesh builder keeps each lit corner's normal
 (`legaia_tmd::mesh::LitVertex`) for that shading.
 

@@ -74,7 +74,7 @@ Treat as known-empty:
 
 ## The stale-scratch hazard belongs to the next entry
 
-A pochi slot cannot put a texture page anywhere: it has one sector, and its tail is another entry's leftover bytes. The reading "a pochi slot holds stale scratch that parses as a TIM" is falsified; the full account is in [`re-do-not-re-walk.md`](../reference/re-do-not-re-walk.md#pochi-fill-slots-as-stale-mastering-scratch).
+A pochi slot cannot put a texture page anywhere: it has one sector, and its tail is another entry's leftover bytes. The reading "a pochi slot holds stale scratch that parses as a TIM" is falsified; the full account is in [`re-do-not-re-walk.md`](../reference/re-do-not-re-walk/containers.md#pochi-fill-slots-as-stale-mastering-scratch).
 
 The rendering hazard behind that reading is real, and belongs to the **`scene_tmd_stream` entry that follows the pochi slot**:
 

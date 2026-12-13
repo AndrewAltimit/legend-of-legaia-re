@@ -11,7 +11,7 @@
 //!
 //! The grid convention is the synthetic image's: a sub-cell's
 //! wall bit sits one byte row below its floor nibble (the wall probe's `+2`
-//! Z bias, [`field-locomotion.md`](../../../../docs/subsystems/field-locomotion.md#wall-probes)).
+//! Z bias, [`field-locomotion/collision.md`](../../../../docs/subsystems/field-locomotion/collision.md#wall-probes)).
 
 use legaia_scene_formats::field_objects::{COLLISION_GRID_OFFSET, GRID_DIM};
 

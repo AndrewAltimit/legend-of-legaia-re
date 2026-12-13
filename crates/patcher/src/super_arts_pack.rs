@@ -38,7 +38,7 @@
 //! deepest point is `0x801FE420`, 1388 bytes above the block's end, and only at
 //! boot (the `CDNAME.TXT` read under `FUN_8001D424`, before the block is ever
 //! streamed); after boot the deepest is `0x801FF138` during FMV playback, 4740
-//! bytes above it (`docs/reference/memory-map.md`, the measured table). It is
+//! bytes above it (`docs/reference/memory-map/slot-b-stack-scratchpad.md`, the measured table). It is
 //! not covered by any overlay: slot A ends at `0x801F7018` (PROT 0898's
 //! `0x28800` bytes from `0x801CE818`).
 //!

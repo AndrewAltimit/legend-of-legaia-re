@@ -252,7 +252,7 @@ The four arms address row `op[2]` of the **object-effect parameter table** at
 `0x80083FF8` (stride `0x14`): three rotation angles at `+0` / `+2` / `+4` and
 two clip words at `+0x10` / `+0x12`. `FUN_8001C204` composes the row into the
 transform of every actor whose `+0x42` is `row + 1`
-([`renderer.md`](renderer.md#what-a-raised-0x42-draws)). They are four
+([`renderer.md`](renderer/mesh-leaf.md#what-a-raised-0x42-draws)). They are four
 different writes:
 
 | Sub-op | Arm | Effect on the row |

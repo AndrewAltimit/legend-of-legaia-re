@@ -1,6 +1,6 @@
 # The browser host, module by module
 
-What the site's wasm bundle exports, one section per module family: the play runtime, the minigames page, the viewer pages and the ROM patcher. The architecture the browser host shares with the native window is in [`engine.md`](engine.md#the-browser-host); the gates that keep the two in step are in [`host-drift.md`](../tooling/host-drift.md).
+What the site's wasm bundle exports, one section per module family: the play runtime, the minigames page, the viewer pages and the ROM patcher. The architecture the browser host shares with the native window is in [`engine.md`](engine/hosts.md#the-browser-host); the gates that keep the two in step are in [`host-drift.md`](../tooling/host-drift.md).
 
 ## Five crates, one bundle
 
@@ -325,8 +325,10 @@ picture is in view. The page therefore lays a line of its own over the picture's
 foot (`#play-key-hint`), as the window's start-up hint does: the title's keys while
 the title card is up, *Hold Right Shift to skip the opening* while the skip would
 work, and the walking keys for the first seconds a visit walks free.
-`play_key_hint` says which of the last two applies; the names are the bound keys'
-or the controller's. A notice takes the line's place, and it is hidden with the
+`play_key_hint` says which of the last two applies, from the rule the window's
+own lines use (`legaia_engine_session::key_hint`); the names are the bound keys'
+or the controller's. The walking line shows for twelve seconds of frames that
+walk free, so the opening and a first cutscene do not spend it. A notice takes the line's place, and it is hidden with the
 on-screen pad up.
 
 A hidden tab gets no display frames, so the game stands still; the page holds the
@@ -389,7 +391,7 @@ Two things the browser host has to do that the native one gets for free:
   no door, so `enter_field` arms the engine's picker seat
   (`SceneHost::arm_picker_entry_seat`, shared with the native `--scene` entry):
   the party lands where another scene's door or the overworld entrance would
-  put it ([picker door arrivals](engine.md#picker-door-arrivals)). Only when no
+  put it ([picker door arrivals](engine/picker-arrivals.md#picker-door-arrivals)). Only when no
   arrival qualifies does `LegaiaRuntime::seat_player` relocate the cold spawn:
   it keeps it when it has floor under it and otherwise seats the player on the
   walk-ground heightfield, never on a walk-on trigger tile (which would fire on
@@ -828,7 +830,7 @@ are the game's.
 Walking is silent on the page, as it is in retail: a capture of every cue path
 while walking fires no footstep ([`sfx-table.md`](../formats/sfx-table.md)). The
 per-frame kernel once wired here as a footstep cadence, `FUN_80018db0`, is the
-controller's rumble actuator ([`audio.md`](audio.md#not-ssapi-the-0x801ce628-cluster-is-libpad)).
+controller's rumble actuator ([`audio/libpad-rumble.md`](audio/libpad-rumble.md#not-ssapi-the-0x801ce628-cluster-is-libpad)).
 
 `play_sfx_probe_peak` is the measurement that keeps this honest: it renders a cue
 through a throwaway SPU and reports its peak sample, so "wired but every cue is
@@ -915,9 +917,9 @@ gate:
 |---|---|
 | Seru-trade shop screens | Closed. Config + name table install at `load_disc`, and both hosts draw the trade screens through the one shared composition (`legaia_engine_screens`). |
 | Options screen | Closed. The page persists `OptionsState` to `localStorage` (`legaia.options`, `runtime/options.rs`) through the same serde impl the native window writes to `legaia-options.toml`, and both save `OptionsPins::persistable` on an Options close. |
-| Remembered launch switches | Closed. PSX rasterisation, retail-faithful, the entry pulse, smart monsters, the gameplay tweaks and the pacing rows persist to `localStorage` (`legaia.switches`, `play_toggles`) as `PersistedSwitches`, the type the native launcher flattens into its settings file ([`host-drift.md`](../tooling/host-drift.md#remembered-between-runs)). |
-| Look and feel preset | Closed. The page's *Look and feel* selector is the launcher's and the `F12` panel's first row over one kernel (`legaia_engine_session::look_and_feel`): Original is *No enhancements* plus PSX rasterisation, Enhanced resets every row the preset speaks for ([`host-drift.md`](../tooling/host-drift.md#the-look-and-feel-preset)). |
-| Picture preset | Closed. The page's *Picture* selector is the launcher's and the `F12` panel's second row over one kernel (`legaia_engine_session::picture_preset`): Crisp, Smooth, Scanlines, CRT, LCD or Custom over the six filter rows ([`host-drift.md`](../tooling/host-drift.md#the-picture-preset)). |
+| Remembered launch switches | Closed. PSX rasterisation, retail-faithful, the entry pulse, smart monsters, the gameplay tweaks and the pacing rows persist to `localStorage` (`legaia.switches`, `play_toggles`) as `PersistedSwitches`, the type the native launcher flattens into its settings file ([`host-drift.md`](../tooling/host-drift/frame-body-trace.md#remembered-between-runs)). |
+| Look and feel preset | Closed. The page's *Look and feel* selector is the launcher's and the `F12` panel's first row over one kernel (`legaia_engine_session::look_and_feel`): Original is *No enhancements* plus PSX rasterisation, Enhanced resets every row the preset speaks for ([`host-drift.md`](../tooling/host-drift/frame-body-trace.md#the-look-and-feel-preset)). |
+| Picture preset | Closed. The page's *Picture* selector is the launcher's and the `F12` panel's second row over one kernel (`legaia_engine_session::picture_preset`): Crisp, Smooth, Scanlines, CRT, LCD or Custom over the six filter rows ([`host-drift.md`](../tooling/host-drift/frame-body-trace.md#the-picture-preset)). |
 | Temporal upscale | Open, by platform cost. The window's *Upscale quality* row draws the 3D at a lower internal size under temporal AA. On the page every 3D pass (the scene, the ambient-occlusion G-buffer, the ground fog, bloom) draws at the WebGL2 canvas's drawing-buffer size, so an internal rect would have to reach each of them; the page draws temporal AA at its canvas size, and its *Resolution* row and quality step-down cover a slow GPU instead. DLSS is native-only (no NGX in a browser). |
 | Live launch switches | Closed. The page's boxes act mid-game; the window's `F12` panel carries the same launcher rows live (*PlayStation pixel look*, entry pulse, action movement, smarter monsters, the saved-chain Arts list, the gameplay tweaks and battle tuning, *No enhancements*) over the same `SessionSwitches::apply` and option pins, and writes each change to `launcher.toml` as the page writes `legaia.switches`. |
 | Scene picker | Closed. The page's *Scenes* list and the window's `F12` *Scenes* page offer the same rows (the scene-name table's towns, field areas and overworlds) and enter through the same picker rules (`World::stage_picker_entry`, `SceneHost::arm_picker_entry_seat`) and scene entry. The page's list also starts a game from the title; the window's page refuses under a front-end screen, where a New Game or Continue is the way in. |
@@ -927,8 +929,8 @@ gate:
 | Inn prompt | Closed. Neither host opens an inn session (the retail inn is an ordinary field-VM dialogue), and both draw the prompt when one is up: `play_shop`'s inn arm ports the native `window/hud.rs` arm. |
 | Load / Save rows | Closed. Both hosts browse the console's two memory-card ports, each a mounted card image (the page's port 1 in browser storage, the window's `memcard1.mcr` in its save directory), and every Save / Load goes through one card kernel (`write_save_into_card`, `save_at`); the slot is built from one `legaia_save` summary (leader name, level, HP/MP, resume scene + location), and the card block carries the engine ext (play clock, saved chains) in the tail retail never reads. |
 | Dance / Baka / Muscle / slots | Closed in-world. Both hosts enter them from the scene's own door warps; this host draws them through `play_minigames` (below) with the standalone page's renderers, and the standalone page stays as the free-play surface. |
-| PSX mode's posed props and the party readout's plate | Closed. The page poses each placed prop on the GTE's corners as the window does ([renderer-port](renderer-port.md#a-posed-body-stands-where-the-gte-puts-it)), and blends the field party readout's half-black plates into the GL frame by the GPU's mode-0 rule (`play_overlay_draws_json`'s `half_black`, the window's text shader's half-black arm) instead of on the canvas at 8 bits. The host pair's `pause_hud` under `--mode retail` went from `1.27%` of pixels apart to `0.12%`. |
-| PSX mode's 15-bit readout | Closed. The PSX target's copy to the canvas reads the frame out as the 15-bit framebuffer on the window's gate (SSAO and bloom off, no fog drawn), the window's `fs_scanout15`; the pair is evaluated byte for byte in `engine-render`'s tests and pinned by two tier-17 rows ([renderer-port](renderer-port.md#semi-transparency)). |
+| PSX mode's posed props and the party readout's plate | Closed. The page poses each placed prop on the GTE's corners as the window does ([renderer-port](renderer-port/posed-bodies.md)), and blends the field party readout's half-black plates into the GL frame by the GPU's mode-0 rule (`play_overlay_draws_json`'s `half_black`, the window's text shader's half-black arm) instead of on the canvas at 8 bits. The host pair's `pause_hud` under `--mode retail` went from `1.27%` of pixels apart to `0.12%`. |
+| PSX mode's 15-bit readout | Closed. The PSX target's copy to the canvas reads the frame out as the 15-bit framebuffer on the window's gate (SSAO and bloom off, no fog drawn), the window's `fs_scanout15`; the pair is evaluated byte for byte in `engine-render`'s tests and pinned by two tier-17 rows ([renderer-port](renderer-port/psx-rendering.md#semi-transparency)). |
 | Pixel-exact presentation | Closed. The window presents its `320 x 240` target at the largest whole scale it holds; the page takes the largest whole multiple of `320` device pixels its layout offers (`fitPixelExact`, re-fitted on a resize, fullscreen or a `devicePixelRatio` change) and leaves the rest as letterbox, under PSX rasterisation always and in the clean mode under *Pixel-exact scaling* (`OptionsState::integer_scale`, the window's launcher row). At a fractional ratio the overlay canvas can sit one device row off the 3D picture ([`host-drift.md`](../tooling/host-drift.md#open-differences)). |
 | Widescreen | Closed. Both hosts size the view through `widescreen::page_canvas` and draw every 2D layer in the centred 4:3 stage column; the host pair's `wide169` / `wide219` modes pair the two at a fixed shape ([`host-drift.md`](../tooling/host-drift.md#the-host-pair-run)). The one framing they do not share: a fixed shape wider than the window is cut at the window's edges natively and letterboxed on the page. |
 | PCSX-Redux instrument | Open, by design. The window's `PsxTexelRule::PcsxRedux` (texel rule, flat-quad walk, that emulator's dither table and blend terms) is set only by a retail-compare image child scoring a PCSX-Redux capture; the page scores no capture, draws the console's rules only, and carries no half of the instrument. |

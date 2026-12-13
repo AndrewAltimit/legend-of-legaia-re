@@ -147,11 +147,13 @@ impl World {
     pub fn spawn_handler_actor(&mut self, handler: ActorHandler) -> Option<usize> {
         let slot = self.actors.iter().rposition(|a| !a.active)?;
         let after_records = self.field_vm.in_spawned_record_slice;
+        let frame = self.frame;
         let a = &mut self.actors[slot];
         *a = Actor::new();
         a.active = true;
         a.handler = handler;
         a.spawned_after_records = after_records;
+        a.spawn_tick = frame;
         Some(slot)
     }
 
@@ -362,8 +364,10 @@ impl World {
     /// `active = false`. Returns how many went.
     pub fn retire_yielded_actors(&mut self) -> usize {
         let mut n = 0;
+        let mut behind_records = false;
         for a in self.actors.iter_mut() {
             if a.active && a.physics.status_flags & ACTOR_FLAG_YIELD != 0 {
+                behind_records |= a.spawned_after_records;
                 a.active = false;
                 a.colour_tween = None;
                 a.morph_weights = None;
@@ -371,6 +375,11 @@ impl World {
                 a.tint_push = None;
                 n += 1;
             }
+        }
+        // A record's pool actor stays linked behind the records for the two
+        // walks that free it (`FieldVmState::dead_pool_slices`).
+        if behind_records {
+            self.field_vm.dead_pool_slices = 2;
         }
         n
     }
@@ -600,6 +609,7 @@ impl World {
                 if id == 0 {
                     return;
                 }
+                self.npcs.clip_held.remove(&p);
                 match self.npcs.clip_cursors.get_mut(&p) {
                     Some(c) if c.anim_id == id => {
                         let span = i32::from(c.frames.max(1)) * 16;

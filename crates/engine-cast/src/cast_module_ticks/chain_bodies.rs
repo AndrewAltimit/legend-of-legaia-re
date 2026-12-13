@@ -24,7 +24,7 @@
 //! **Damage is the fold's.** Where a body calls `FUN_801DD0AC` /
 //! `FUN_801DD4B0` / `FUN_801DD6B4`, its baked power is already the fold's
 //! magnitude ([`super::CAPTURE_SITE_POWERS`]) and the band's generic fold is
-//! the hit's one owner (`docs/subsystems/cast-module.md`, "One owner per
+//! the hit's one owner (`docs/subsystems/cast-module/damage-draws.md`, "One owner per
 //! hit"). The runner writes no HP. A stage retail makes only beside the hit -
 //! the victim's or each swept seat's own `+0x1F1` reaction after the clamp -
 //! is recorded with [`ChainStage::on_hit`] and skipped, since the fold stages

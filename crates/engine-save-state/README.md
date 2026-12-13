@@ -36,5 +36,5 @@ block checksum, and the end-to-end gameplay loop. The memory-card variants key
 on a card image under `~/.mednafen/sav/`; the real-encounter variant on an
 `extracted/PROT.DAT`. Both skip when the data is absent.
 
-See [`docs/subsystems/engine.md`](../../docs/subsystems/engine.md#the-lgsf-save-format)
+See [`docs/subsystems/engine.md`](../../docs/subsystems/engine/gameplay-systems.md#the-lgsf-save-format)
 for the LGSF format.

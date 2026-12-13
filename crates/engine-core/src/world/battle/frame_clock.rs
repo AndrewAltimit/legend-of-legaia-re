@@ -2960,6 +2960,10 @@ impl World {
         if std::mem::take(&mut self.casting.module_palma_pass) {
             self.store_palma_sky_origin();
         }
+        // What the pass's arms placed takes its first step here, inside the
+        // module's pass and ahead of the actors' node ticks
+        // ([`Self::seat_run_module_placements`]).
+        self.seat_run_module_placements();
         live
     }
 

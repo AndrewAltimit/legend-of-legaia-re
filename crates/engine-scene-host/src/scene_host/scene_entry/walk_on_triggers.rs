@@ -377,7 +377,7 @@ impl SceneHost {
                 tl.tile_dispatch_spawn = true;
             }
             if self.world.clock.game_tick_fired {
-                self.world.step_cutscene_timeline();
+                self.world.step_walk_on_first_slice();
             }
             log::info!(
                 "{}: walk-on trigger at ({},{}) spawned P2[{}]",

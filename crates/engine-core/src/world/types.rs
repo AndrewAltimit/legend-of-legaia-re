@@ -461,6 +461,12 @@ pub struct Actor {
     /// record ([`crate::world::World::glide_armed_after_walk`]).
     pub spawned_after_records: bool,
 
+    /// The world tick ([`crate::world::World::frame`]) the actor was seated
+    /// on. A node a record links during its own slice lands behind a record
+    /// the walk has already read the next pointer of (`FUN_8002519C`,
+    /// `0x800251D8`), so it carries the walk on only from the next frame.
+    pub spawn_tick: u64,
+
     /// `+0x0C` - the actor's **per-frame handler**. Retail's actor identity:
     /// the allocator `FUN_80020DE0` stamps it from the spawn descriptor, the
     /// frame dispatcher `FUN_8002519C` calls it, and the find / retire

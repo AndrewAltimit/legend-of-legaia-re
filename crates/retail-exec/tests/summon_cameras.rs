@@ -1254,6 +1254,14 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
                     let mut scene = legaia_engine_effects::summon::SummonScene::spawn_parts_tagged(
                         &parts, &module, 0, [0; 3], BASE,
                     );
+                    // The whirls stand in the pool as the stager left them:
+                    // `FUN_80021B04` made each one's first move-VM step when
+                    // it placed it (`jal 0x80023070` at `0x80021DC0`), so
+                    // the port's placement run (`World::seat_run_module_placements`)
+                    // must not make it again in the arms' pass.
+                    struct Placed;
+                    impl legaia_engine_vm::move_vm::MoveHost for Placed {}
+                    assert_eq!(scene.seat_unrun(&mut Placed).len(), 2, "both whirls step");
                     for (p, &(_, _, level)) in scene.parts.iter_mut().zip(&TERRA_WHIRLS) {
                         p.state.field_78 = level;
                         p.state.field_7a = 0;

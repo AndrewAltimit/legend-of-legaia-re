@@ -223,7 +223,7 @@ the others ([`place-names.md`](../../formats/place-names.md)), and
 
 Mods need spare bytes too: every hand-assembled code hook in the randomizer
 writes a routine into a region the retail game never reads
-([`randomizer.md`](../randomizer.md#the-injected-code-arena-budget)). One table,
+([`randomizer/equipment-arts.md`](../randomizer/equipment-arts.md#the-injected-code-arena-budget)). One table,
 `legaia_disc_patch::space_ledger::REGIONS`, lists every such region once with its
 owner, and the two owners never share one:
 
@@ -346,7 +346,7 @@ Each place a larger text pool could live was measured:
 
 - **The SCUS mod arenas** are the only verified-dead executable bytes outside
   the live tables, and the code hooks already claim them; see
-  [`randomizer.md`](../randomizer.md#the-injected-code-arena-budget) for why
+  [`randomizer/equipment-arts.md`](../randomizer/equipment-arts.md#the-injected-code-arena-budget) for why
   there is no further region to grow into.
 - **An overlay's uninitialised data** is written at runtime. The menu
   overlay's two card buffers are the measured case

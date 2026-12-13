@@ -20,7 +20,7 @@
 //! dispatcher's `case 0x23` with operands `(0x61, 0x36)` - tile `(97, 54)`,
 //! world `(0x30C0, 0x1B40)` via `tile * 128 + 0x40`. On disc that op is the
 //! cross-context player MOVE_TO `0xA3 0xF8 0x61 0x36` in town01's partition-0
-//! record named "...IN" (see `docs/tooling/randomizer.md` § House doors).
+//! record named "...IN" (see `docs/tooling/randomizer/navigation.md` § House doors).
 //!
 //! So this test:
 //!   1. baselines the unpatched op: drives the door record's bytecode from the

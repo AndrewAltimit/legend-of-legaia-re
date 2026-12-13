@@ -1,6 +1,6 @@
 //! Disc-gated: what a forced fight does to the music, through the session.
 //!
-//! The retail timeline (`docs/subsystems/audio.md`, "The battle music
+//! The retail timeline (`docs/subsystems/audio/bgm-scene-entry.md`, "The battle music
 //! timeline"): the field track is keyed off on the intro's first frames, the
 //! spin plays under the battle-start cue alone, and the battle track attaches
 //! with the fight, `139` vsyncs after the mode-`8` store.

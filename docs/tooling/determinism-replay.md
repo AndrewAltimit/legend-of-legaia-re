@@ -295,7 +295,7 @@ is byte-identical. The Battle leg follows: a New Game cold boot reaches
 `SceneMode::Battle` for the opening Rim Elm training fight and converges on
 the retail anchors that bracket the transition (the derivation is the
 "Scripted Tetsu encounter → Battle" row in
-[`re-settled-threads.md`](../reference/re-settled-threads/battle.md#scripted-tetsu-encounter--battle-v01-oracle-battle-leg)).
+[`re-settled-threads.md`](../reference/re-settled-threads/battle/scripts.md#scripted-tetsu-encounter--battle-v01-oracle-battle-leg)).
 
 ## Critical-path replay: the game-denominated sibling
 
@@ -334,7 +334,7 @@ wall arms (`field_dir_blocked` and `field_actor_dir_blocked`) separately -
 "the player stopped here" and "the engine says every useful direction is a
 wall" are different findings and the bare tile cannot tell them apart. The
 first run's stall is written up as
-[Rim Elm's south gate](../reference/re-settled-threads/field.md#rim-elms-south-gate);
+[Rim Elm's south gate](../reference/re-settled-threads/field/movement-doors.md#rim-elms-south-gate);
 it found a defect every seated oracle is blind to, and its first two
 diagnoses were both wrong, which is the argument for making a stall
 self-describing rather than a bare failure.
@@ -472,7 +472,7 @@ Ordinary interiors have all three, and so do `uru` and the three dream rooms.
 because each of their exits sits `0x2DC` / `0x124C` / `0x2034` bytes into a
 partition-2 record behind kilobytes of inline `0x1F` text the clean walk could
 not cross; with a text segment decoded as one stride of the stream
-([`script-vm.md`](../subsystems/script-vm.md#text-segments-and-pickers-are-strides-of-the-stream))
+([`script-vm/man-format.md`](../subsystems/script-vm/man-format.md#text-segments-and-pickers-are-strides-of-the-stream))
 the walk reaches the same `0x3F` the table names. `jouine` has none of the
 three, because its exit is not a named scene change at all but the FMV
 hand-off `4C E2 08`.
@@ -496,9 +496,9 @@ sub-`0xC0` as an absolute jump to its operand `s16`; retail's arm is a
 four-byte fall-through and the `s16` is the apply trigger, so a trigger of zero
 restarted the record from byte 0 and the conversation replayed forever. With
 the arm corrected the room leaves like the other four. See
-[`script-vm.md`](../subsystems/script-vm.md#0x45-camera-arm-widths); layout and
+[`script-vm/opcodes-actor-ctrl.md`](../subsystems/script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths); layout and
 the live `uru` pin:
-[`world-map.md`](../subsystems/world-map.md#uru-mais-and-jouine-exits-carried-by-the-pch-sidecar).
+[`world-map.md`](../subsystems/world-map/hub-sweep.md#uru-mais-and-jouine-exits-carried-by-the-pch-sidecar).
 
 ## See also
 

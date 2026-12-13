@@ -20,7 +20,7 @@
 //! 3. stops early once no occupied slot remains - emptied / zero-count
 //!    slots sink behind the occupied run.
 //!
-//! See `docs/subsystems/field-menu.md` (Items screen - Arrange) and
+//! See `docs/subsystems/field-menu/items.md` (Items screen - Arrange) and
 //! `ghidra/scripts/funcs/overlay_menu_801d64a8.txt`.
 
 use anyhow::{Result, bail};

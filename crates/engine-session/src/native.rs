@@ -491,6 +491,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_OWN_DRAW",
             &mut toggles.field_cost_own_draw,
         ),
+        // The re-price reads the view the camera's tick left
+        // (`WorldToggles::field_cost_frame_view`).
+        (
+            "LEGAIA_FIELD_COST_FRAME_VIEW",
+            &mut toggles.field_cost_frame_view,
+        ),
         // Decoration primitives priced by their leaf outcome
         // (`WorldToggles::field_cost_prim_outcomes`).
         (
@@ -509,6 +515,27 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // The dialogue reading box in its frames' price
         // (`WorldToggles::field_cost_box`).
         ("LEGAIA_FIELD_COST_BOX", &mut toggles.field_cost_box),
+        // The narration crawl's roller in its frames' price
+        // (`WorldToggles::field_cost_crawl`).
+        ("LEGAIA_FIELD_COST_CRAWL", &mut toggles.field_cost_crawl),
+        // The score's opening-vblank burst holding its frame
+        // (`WorldToggles::field_cost_score_opening`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_OPENING",
+            &mut toggles.field_cost_score_opening,
+        ),
+        // A streaming CD read's sector interrupts in its frames' price
+        // (`WorldToggles::field_cost_cd_sectors`).
+        (
+            "LEGAIA_FIELD_COST_CD_SECTORS",
+            &mut toggles.field_cost_cd_sectors,
+        ),
+        // The score calc's volume / pan changes and bends in their frames'
+        // price (`WorldToggles::field_cost_score_events`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_EVENTS",
+            &mut toggles.field_cost_score_events,
+        ),
         // Field clones priced as draws of their source's body
         // (`WorldToggles::field_cost_clones`).
         ("LEGAIA_FIELD_COST_CLONES", &mut toggles.field_cost_clones),
@@ -562,6 +589,18 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_FIELD_COST_IRQ_COUNT",
             &mut toggles.field_cost_irq_count,
+        ),
+        // The vblanks counted from the frame's `VSync` return
+        // (`WorldToggles::field_cost_vsync_return`).
+        (
+            "LEGAIA_FIELD_COST_VSYNC_RETURN",
+            &mut toggles.field_cost_vsync_return,
+        ),
+        // A clip-arm model's quads priced apart
+        // (`WorldToggles::field_cost_clip_quads`).
+        (
+            "LEGAIA_FIELD_COST_CLIP_QUADS",
+            &mut toggles.field_cost_clip_quads,
         ),
         // The score's note-ons in the vblanks a frame spans
         // (`WorldToggles::field_cost_score_notes`).

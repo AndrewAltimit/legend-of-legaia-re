@@ -3,18 +3,24 @@
 //!
 //! The init reads the scene block's `+4` entry when the asset table carries a
 //! `Flag(0x14)` / `Flag(0x0A)` descriptor (`FUN_8002541C`, `0x801D6C18`),
-//! before its `0x7E`-vsync floor test. Cycle-stamped on PCSX-Redux, `map01`
-//! -> `town01` (`s2_rimelm_town01`) spends `86` vsyncs in that read
-//! (town01's `180`-sector pack) and holds mode `2` for `256` vsyncs, where
-//! `tunnela` -> `rayman2`, with no pack and the same step, holds `241`.
-//! `doman`'s and `balden2`'s packs are read under the floor.
+//! before its `0x7E`-vsync floor test, beside the walk of its main entry and,
+//! where the door crosses a kingdom world map's edge, a read of the other
+//! field-menu overlay (`FUN_80025BA0`). Cycle-stamped on PCSX-Redux, `map01`
+//! -> `town01` (`s2_rimelm_town01`) spends `86` vsyncs in the pack (town01's
+//! `180`-sector pack), reads the overlay and holds mode `2` for `256`
+//! vsyncs, where `uru` -> `urudre1` (`uru_field_run`), its `168`-sector pack
+//! read under the floor, and `tunnela` -> `rayman2`, with no pack, hold
+//! `241` on the same step. `doman`'s and `balden2`'s packs are read under
+//! the floor.
 //!
 //! Skips (and passes) when `LEGAIA_DISC_BIN` or `extracted/` is missing.
 
 use std::path::PathBuf;
 
 use legaia_engine_scene::scene::Scene;
-use legaia_engine_scene_host::scene_host::{SceneHost, streamed_pack_read_vsyncs};
+use legaia_engine_scene_host::scene_host::{
+    SceneHost, main_entry_decode_steps, streamed_pack_read_vsyncs,
+};
 use legaia_engine_system::mode_entry_init::{DoorFieldInit, door_field_init_mode2_vsyncs};
 
 fn extracted_dir() -> Option<PathBuf> {
@@ -39,22 +45,30 @@ fn the_door_hold_follows_the_destinations_streamed_pack() {
         let scene = Scene::load(&host.index, name).expect(name);
         streamed_pack_read_vsyncs(&host.index, &scene)
     };
+    let decode = |name: &str| {
+        let (start, _) = host.index.block_range_extraction(name).expect(name);
+        main_entry_decode_steps(&host.index, start + 3)
+    };
     // The measured mode-2 vsyncs (PCSX-Redux door hops, per vsync): the
-    // door's music, the outgoing source and the departing frame's step.
-    for (scene, keeps_music, source_open, step, measured) in [
-        ("town01", false, true, 2, 256),
-        ("rayman2", false, true, 2, 241),
-        ("jagaroom", false, true, 2, 241),
-        ("doman", false, true, 3, 242),
-        ("rugi", false, false, 3, 240),
-        ("balden2", true, true, 2, 184),
-        ("son", true, true, 3, 185),
+    // door's music, the outgoing source, the departing frame's step and
+    // whether it crosses a world map's edge.
+    for (scene, keeps_music, source_open, step, swap, measured) in [
+        ("town01", false, true, 2, true, 256),
+        ("urudre1", false, true, 2, false, 241),
+        ("rayman2", false, true, 2, false, 241),
+        ("jagaroom", false, true, 2, false, 241),
+        ("doman", false, true, 3, false, 242),
+        ("rugi", false, false, 3, false, 240),
+        ("balden2", true, true, 2, false, 184),
+        ("son", true, true, 3, true, 185),
     ] {
         let got = door_field_init_mode2_vsyncs(DoorFieldInit {
             keeps_music,
             source_open,
             departure_step: step,
             pack_read_vsyncs: pack(scene),
+            decode_steps: decode(scene),
+            overlay_swap: swap,
             player_pack_read: false,
             seeking: false,
         });

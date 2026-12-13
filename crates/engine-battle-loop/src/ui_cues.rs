@@ -18,7 +18,7 @@
 //!   refused arms through the shared tail `0x801D2968`; the arts entry's
 //!   taken arrows through `0x801D1F98` into the commit tail, its refused
 //!   directions at `0x801D1EA0..0x801D1F78` and its cancel at `0x801D2104`.
-//!   The press-by-press table is `docs/subsystems/audio.md`, "Every press,
+//!   The press-by-press table is `docs/subsystems/audio/sfx-battle-blips.md`, "Every press,
 //!   surface by surface".
 //! - The item and magic windows are pause-menu list windows paged by the
 //!   SCUS list kernel `FUN_80032A44`, which writes the ring itself: `0x21`

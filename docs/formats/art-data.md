@@ -284,7 +284,7 @@ raiser (port: `BattleActionHost::ui_element`), not a camera command; the
 routine's only camera-adjacent writes are the banner-width words
 `DAT_800773AA` / `DAT_800773B2`. The action state machine raises the plan at
 the tail of its `ActionSeed` state - see
-[`battle-action.md`](../subsystems/battle-action.md#actor-pool-leaf-helpers).
+[`battle-action-helpers.md`](../subsystems/battle-action-helpers.md#actor-pool-leaf-helpers).
 
 ### The cue tables
 
@@ -518,7 +518,7 @@ Each Super Art has its own art record, addressed by its finisher constant
 `+0x10` and power bytes at `+0x24`. It has no input combo and no row in the
 [arts-name table](#arts-name-table-dat_80075ec4), so it carries no AP number
 and no menu command string. Patcher knob: `--super-art-power`
-([randomizer.md](../tooling/randomizer.md#super-art-damage-power)).
+([randomizer.md](../tooling/randomizer/equipment-arts.md#super-art-damage-power)).
 
 ### The connectors come from the tokenizer
 
@@ -563,7 +563,7 @@ typed between the arts. They are what the retail tokenizer leaves behind:
 The live player-driven Arts submenu also matches a recognized art *ordering*
 against `SuperArt::art_sequence()` (`legaia_art::recognize_art_sequence` +
 `SuperMatcher::trigger_by_art_sequence`; see
-[`subsystems/battle-action.md`](../subsystems/battle-action.md#miracle--super-in-the-live-player-driven-arts-submenu)).
+[`subsystems/battle-action-queue.md`](../subsystems/battle-action-queue.md#miracle--super-in-the-live-player-driven-arts-submenu)).
 The live action queue is `actor[+0x1DF]`; `ctx[+0x274]` is the turn-order
 active-actor index, not the queue.
 

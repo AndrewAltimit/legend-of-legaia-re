@@ -33,8 +33,10 @@ pub(super) fn is_mesh_sel(model_sel: i16) -> bool {
 /// list and routed to the audio host instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RenderMode {
-    /// `0x4000` → `+0x5A = 3`: moving particle (position channels integrated by
-    /// frame-delta; retail draw `FUN_80019D50`).
+    /// `0x4000` → `+0x5A = 3`: CLUT-cell HSV cycler, not a moving particle. The
+    /// `(hue, sat, val)` channels `+0x90` / `+0x92` / `+0x94` integrate by frame
+    /// delta and `FUN_80019D50` recolours an image rect with them; it spawns and
+    /// moves nothing (`docs/subsystems/move-vm.md`, "Mode 3").
     Particle,
     /// `0x4001` → `+0x5A = 5`: 3D positional **sound** emitter - no mesh draw.
     SoundEmitter,
@@ -71,12 +73,12 @@ impl RenderMode {
 }
 
 /// A live special render-mode node (a `0x4000`/`0x4001` part), surfaced for the
-/// renderer (particle) / audio (positional SE) host. These carry no library mesh
+/// renderer (HSV recolour) / audio (positional SE) host. These carry no library mesh
 /// so they never appear in [`SummonScene::part_draws`]; this is the channel a
 /// host consumes them through instead.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpecialRenderNode {
-    /// Which non-visual / particle behaviour the node drives.
+    /// Which non-mesh behaviour the node drives (recolour or positional SE).
     pub mode: RenderMode,
     /// The node's current world position (move-VM `world_x/y/z`).
     pub world_pos: [f32; 3],
@@ -332,7 +334,7 @@ impl SummonPartDraw {
     /// which is mode `0` for every part the hosts draw this way: the map
     /// display's pointer (`0xC9000000`, ABR `1`) follows the ground's ABR-0
     /// packets in retail's table, an average, not an add
-    /// (`docs/subsystems/renderer-port.md`, "The GPU carries its draw mode").
+    /// (`docs/subsystems/renderer-port/psx-rendering.md`, "The GPU carries its draw mode").
     ///
     /// The shatter word is not applied here: no shipped part that carries
     /// one draws untextured prims, and the shatter kernel splits a

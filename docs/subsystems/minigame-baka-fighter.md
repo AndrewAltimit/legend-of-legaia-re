@@ -33,7 +33,7 @@ The field VM (`FUN_801DE840`), actor VM, move VM, world-map controller (`FUN_801
 
 ## Entry from the field
 
-The cabinet is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 104` (`sub_id 4`), which sets game mode `0x18` and loads PROT 0976. The mechanism, its `sub_id` -> overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId`.
+The cabinet is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 104` (`sub_id 4`), which sets game mode `0x18` and loads PROT 0976. The mechanism, its `sub_id` -> overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId`.
 
 A disc-wide walk of every scene MAN finds four sites: the three interchangeable cabinet placements in the Sol casino (`koin1` P1[51], P1[52], P1[53]) and one in `map03` P2[20]. The last is **dev residue** - a bare record with nothing but the warp, in a partition-2 slot no reachable script spawns. Census test: `crates/engine-scene/tests/minigame_entry_census_disc.rs`.
 
@@ -333,12 +333,12 @@ So a secret rung's whole fight runs under the wash, and so does the challenger's
 <a id="a-mid-run-defeat-really-does-forfeit-the-pot"></a>
 ### Frame pacing
 
-Mode `0x19` runs the master loop the field and the battle run, so the cabinet's frame step `DAT_1F800393` is the frame driver's measured one: `FUN_80016B6C` stores each frame's hblanks from the vertical blank to the CPU finishing into the sixteen-entry ring `0x80084098`, reads the next frame's step off the ring's longest entry (`1` under `0xF1`, `2` under `0x1FF`, `3` up to `0x2D0`, else `4`) and raises it to the floor `_DAT_8007B9D8`; the frame then waits `VSync` on the step it ran on, or past it when its own work ran longer ([engine](engine.md#the-frame-model)).
+Mode `0x19` runs the master loop the field and the battle run, so the cabinet's frame step `DAT_1F800393` is the frame driver's measured one: `FUN_80016B6C` stores each frame's hblanks from the vertical blank to the CPU finishing into the sixteen-entry ring `0x80084098`, reads the next frame's step off the ring's longest entry (`1` under `0xF1`, `2` under `0x1FF`, `3` up to `0x2D0`, else `4`) and raises it to the floor `_DAT_8007B9D8`; the frame then waits `VSync` on the step it ran on, or past it when its own work ran longer ([engine](engine/runtime.md#the-frame-model)).
 
 The cabinet writes the floor in two arms: the opponent install (`0x1E`) stores `1` (`0x801CFCB8..0x801CFCC4`), and the secret opponent's tally (`0x6D`) stores `4` on every frame it runs, with the rate divisor `DAT_1F80037D` back at `8` (`0x801D0FA0..0x801D0FB8`). The secret tally therefore runs a game tick every four vsyncs: its timer `DAT_801DBF88` adds the frame step (`0x801D1154..0x801D1164`), so the tally lasts as long, drawn at 15 frames a second *(disassembly)*.
 
 Over the floor of `1` the step is what the frames cost. A duel frame's own work is well under a vsync: the [frame runner](../tooling/retail-frame-cost.md#baka-fighter-frames) prices the first rung's duel at `162` hblanks with the vblank interrupt (the arena inside the cabinet arm `55`, the two fighter draws `88`, the combat tick `13`) and the spin's at `135..147`, where the camera turns the arena away. What lengthens the frames is the announcer.
-Every line goes through the clip player `FUN_8003D53C`, whose CdSync callback polls the drive from interrupt context until the head passes the clip's end sector (the [CD stop watch](battle-stage-camera.md#the-cd-stop-watch)), and on PCSX-Redux those polls leave a frame about a third of the CPU. A PCSX-Redux film of two rounds with the ring and the drive word `0x8007BC20` beside the cabinet state reads it frame by frame *(capture)*:
+Every line goes through the clip player `FUN_8003D53C`, whose CdSync callback polls the drive from interrupt context until the head passes the clip's end sector (the [CD stop watch](battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)), and on PCSX-Redux those polls leave a frame about a third of the CPU. A PCSX-Redux film of two rounds with the ring and the drive word `0x8007BC20` beside the cabinet state reads it frame by frame *(capture)*:
 
 | Stretch | Drive | Ring entry | Step |
 |---|---|---:|---:|
@@ -435,7 +435,7 @@ The head runs before any of that. Phase `0` raises the SM's own retire bit (acto
 
 Per frame, while active, the body:
 
-1. Decays the two rumble levels `DAT_801DBEA0` / `DAT_801DBEA4` by `frame step << 4`, clamped at 0. The damage arms store `200` in them (`0` in the first when the opponent took the hit), and the cabinet's frame copies them to the [motor words](audio.md#not-ssapi-the-0x801ce628-cluster-is-libpad) `_DAT_8007B92C` / `_DAT_8007B930` unless the Events vibration row is off (`0x801CF3CC..0x801CF3F4`). Nothing else reads them: they pace no attack.
+1. Decays the two rumble levels `DAT_801DBEA0` / `DAT_801DBEA4` by `frame step << 4`, clamped at 0. The damage arms store `200` in them (`0` in the first when the opponent took the hit), and the cabinet's frame copies them to the [motor words](audio/libpad-rumble.md#not-ssapi-the-0x801ce628-cluster-is-libpad) `_DAT_8007B92C` / `_DAT_8007B930` unless the Events vibration row is off (`0x801CF3CC..0x801CF3F4`). Nothing else reads them: they pace no attack.
 2. Records who is on the left into the facing words, block `+0x28` per seat (`DAT_801DBFE4` / `DAT_801DC08C`, `0x801D353C..0x801D357C`): while the player's actor X `+0x14` is below the opponent's (a signed `slt`) the player's word clears and the opponent's sets, otherwise (equal X included) the other way round. The stand-offs and the paired pushes keep the player on the left, so play only takes the first answer. Port: `baka_fighter::facing_flags`, which `BakaFight::fighter_yaw` and the impact spawn read.
 3. Steps the round clock (below), then calls `FUN_801D3A14` to resolve the current exchange. The resolver answers `-1` (undecided), `0`, `1` or `3` (draw), never `2`.
 4. On a decided exchange whose strike has landed: spawns the impact pair (`FUN_801D4DF8`), applies damage (`FUN_801D3B18`), rolls a critical (`FUN_801D6660`), and resets per-fighter exchange state. A draw does both sides. Round wins are counted in the per-fighter records (`&DAT_801DBFF0[...]`). A double KO's hold keeps resolving - neither seat is down, so both commit and strike on - but an exchange won there credits no round: the round stays the draw it was.
@@ -1235,7 +1235,7 @@ The statically extracted Baka Fighter overlay stops at `0x801DC818` and cannot h
   `overlay_0897_801f0adc.txt` carries the whole discontiguous 264-instruction body.
 - `field_subsystem_enter.rs` diagnoses the same artifact at `FUN_801F1278`.
 
-`FUN_801F159C` is the family's dispatcher: the resume / close half of the field VM's op-`0x49` submode, whose enter half is `FUN_801F1278` ([`script-vm.md`](script-vm.md#the-op-0x49-party-cursor-submode-fun_801f1278--fun_801f159c)). The family is ported as `engine-field::submode_hub_actors`, hosted by `engine-core::field_submode_screen`.
+`FUN_801F159C` is the family's dispatcher: the resume / close half of the field VM's op-`0x49` submode, whose enter half is `FUN_801F1278` ([`script-vm/overlay-0897.md`](script-vm/overlay-0897.md#the-op-0x49-party-cursor-submode-fun_801f1278--fun_801f159c)). The family is ported as `engine-field::submode_hub_actors`, hosted by `engine-core::field_submode_screen`.
 
 <a id="the-two-tables"></a>
 **Handler table.** `PTR_FUN_801F33B4` is the 52-slot table the dispatcher indexes by the actor's `+0x50` word:
@@ -1246,7 +1246,7 @@ The statically extracted Baka Fighter overlay stops at `0x801DC818` and cannot h
 | `0x13` | `FUN_801F1D90` | deactivate with a chosen re-arm state |
 | `0x1A` | `FUN_801F20B0` | draw tick - the hand-back re-arm target |
 | `0x25` | `FUN_801F0ADC` | casino coin counter |
-| `0x27` | `FUN_801F1138` | Genesis Tree notice ([`script-vm.md`](script-vm.md#sub-op-8-the-genesis-tree-notice)) |
+| `0x27` | `FUN_801F1138` | Genesis Tree notice ([`script-vm/overlay-0897.md`](script-vm/overlay-0897.md#sub-op-8-the-genesis-tree-notice)) |
 | `0x28` | `FUN_801F1FDC` | prompt |
 | `0x32` | `FUN_801F1E48` | Incense wear-off notice ([`script-vm.md`](script-vm.md)) |
 
@@ -1291,7 +1291,7 @@ Port `engine-field::submode_hub_actors::coin_exchange`, whose `HubAction::BuyCoi
 
 | Address | Role |
 |---|---|
-| `FUN_801F1138` | the [Genesis Tree notice](script-vm.md#sub-op-8-the-genesis-tree-notice)'s tick (2-state): counts its Ra-Seru rows from `_DAT_8007B450`, sizes the panel, waits a face button, then plays confirm cue `0x20` and re-arms |
+| `FUN_801F1138` | the [Genesis Tree notice](script-vm/overlay-0897.md#sub-op-8-the-genesis-tree-notice)'s tick (2-state): counts its Ra-Seru rows from `_DAT_8007B450`, sizes the panel, waits a face button, then plays confirm cue `0x20` and re-arms |
 | `FUN_801F16C0` | stacked per-entry label list over the `DAT_80084594` entries; publishes each code to `DAT_8007B469` first, draws only codes below `3`, restores `y` |
 | `FUN_801F17D8` | header string + a row of per-row sprite cells keyed by the grid actor's `+0x54` bytes (`_DAT_8007BB88` rows) |
 | `FUN_801F1890` | three-line panel draw + a cursor sprite positioned by `_DAT_8007BB98` |

@@ -344,7 +344,7 @@ in vec4 a_inst_m3;
 uniform float u_depth_lift;
 
 /* World-overview distance haze: the kingdom overworld's walk-view depth cue
- * (PROT 0901, docs/subsystems/world-map.md#ground-texturing) measured from a
+ * (PROT 0901, docs/subsystems/world-map/ground-texturing.md#ground-texturing) measured from a
  * virtual walk camera seated on u_fog_origin. Retail's cue is
  * IR0 = clamp((SZ - 0x5000) >> 3, 0, 0x1000); the page stands SZ in as
  * u_haze_eye_z + u_haze_scale * (XZ distance from the origin) - the walk

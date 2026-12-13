@@ -225,7 +225,7 @@ subsection under the table.
 | `0x12` | - | 2 | `+0x7A = v1` (scale Z) |
 | `0x13` | - | 0x10 | Draw-kind-4 node, default emitter - [below](#draw-kind-4-setup-ops-0x13-0x23-0x42) |
 | `0x14` | - | 5 | `+0xC0/+0xC2/+0xC4/+0xC6 = v1..v4 << 3` (duration + colour channels) |
-| `0x15` | - | 2 | `+0x52 = v1`; `v1 & 0x400` also clears flag bit `0x80`. Bits `0x780` make the node [camera-relative](renderer.md#camera-relative-nodes-fun_8001cf50) |
+| `0x15` | - | 2 | `+0x52 = v1`; `v1 & 0x400` also clears flag bit `0x80`. Bits `0x780` make the node [camera-relative](renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50) |
 | `0x16` | `STUB` | 2 | Calls `FUN_80024C80(actor, v1)`, a bare `jr ra` (`ghidra/scripts/funcs/80024c80.txt`) |
 | `0x17` | - | 2 | Battle-overlay escape `FUN_801F30C4(actor, v1)` - [below](#0x17---battle-overlay-escape) |
 | `0x18` | - | 2 | Loop-open A: `+0x88 = PC`, `+0x8C = v1` - [below](#loop-pairs-0x18--0x19-and-0x1a--0x1b) |
@@ -365,7 +365,7 @@ The arm at `0x8002377C..0x800237D4` computes `row = 0x8007BE60 + v1 * 0xC`,
 stores `v1` into the part's `+0x6D`, the four halfwords `v2..v5` at
 `row + 0..+6` and the sign-extended `v6` at `row + 8`. That is the same
 deformation table the field VM's `43 07` writes
-([`script-vm.md`](script-vm.md#0x43-sub-7--8---the-spin-and-shrink-deformation)):
+([`script-vm/opcodes-actor-ctrl.md`](script-vm/opcodes-actor-ctrl.md#0x43-sub-7--8---the-spin-and-shrink-deformation)):
 the burst offset, the sweep front and the flag word the shatter renderer reads
 while the part's `+0x7A` is non-zero
 ([renderer](renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)).
@@ -458,7 +458,7 @@ The fields are a render-mode-5 part's: `+0xAC` the cue id, `+0xB0` the
 first SPU voice, `+0x90` / `+0x92` the left / right level, and `+0x9C` /
 `+0xA0` / `+0xA4` / `+0xA8` the box the emitter is heard in. The part tick's
 mode-5 arm reads exactly these
-([`audio.md`](audio.md#positional-sound-emitters)); the record that issues the
+([`audio/loading.md`](audio/loading.md#positional-sound-emitters)); the record that issues the
 op is a `model_sel = 0x4001` part, which the seater gives `+0x5A = 5`.
 
 Nothing here touches `+0xAE..+0xC8` beyond `+0xAC`'s own sign half. Not a
@@ -542,7 +542,7 @@ sends a `+0x5A == 6` actor to the animated renderer `FUN_8001B964`
 (`0x8001B160`), which poses list slot `i` by entry `i`. On a draw-kind-4
 sprite-arm node every slot is the one built quad, so the pose places `count`
 copies of it - `map01`'s mist puffs
-([world-map.md](world-map.md#per-actor-render-dispatcher---fun_8001ada4)).
+([world-map.md](world-map/render-paths.md#per-actor-render-dispatcher---fun_8001ada4)).
 
 The port keeps the pose in `keyframe_pose`, a `Vec` rebuilt at each seat, not
 in the game's heap, so neither the NULL block nor the overrun has a
@@ -721,7 +721,7 @@ undrawn.
 `0x394` of the scene's stager bundle, `model_sel 0x4C` (pack slot `71`, an
 additive `GT4` fan on texture page `0x37`), word `0xC9000000`. That word's
 `0x08000000` makes the dispatcher draw it both-sided
-([renderer](renderer.md#the-field-pass-culls-back-faces)), and its
+([renderer](renderer/culling.md#the-field-pass-culls-back-faces)), and its
 render-mode-4 sibling at the same seat scrolls the fan's texture.
 `new_game_cutscene_intro_a` reads `1.000` with the part drawn.
 
@@ -936,7 +936,7 @@ iteratively from the moving current value, and latches exactly on
 ### Consumers
 
 The spawn / control APIs are called by **field-VM op `0x43` sub-ops**
-([script-vm.md](script-vm.md#0x43-actor_ctrl---sub-dispatcher)), dispatched
+([script-vm.md](script-vm/opcodes-actor-ctrl.md#0x43-actor_ctrl---sub-dispatcher)), dispatched
 through the 0x43 sub-op jump table at `0x801CEDA8`:
 
 | Sub-op | `jal` site in `FUN_801DE840` | Call |

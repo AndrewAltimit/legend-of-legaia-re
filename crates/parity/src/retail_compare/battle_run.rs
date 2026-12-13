@@ -883,6 +883,18 @@ pub(super) fn battle_image(
             legaia_engine_capture::clip_cursors::clip_cursors_to_env(&shown),
         ));
     }
+    // ... and a body that frame draws before its node's floor clip rose.
+    let unclipped = battle.engine_image_displayed_floor_clips();
+    if !unclipped.is_empty() {
+        env.push((
+            "LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP",
+            unclipped
+                .iter()
+                .map(u8::to_string)
+                .collect::<Vec<_>>()
+                .join(","),
+        ));
+    }
     // A party melee capture's landed hits, so the replayed combo deals
     // retail's amounts (`legaia_engine_capture::melee_hits`).
     let hits = battle.melee_hit_seeds();
@@ -1364,6 +1376,16 @@ pub(super) fn battle_image(
             .map(|(s, b, l)| format!("{s}:{b}:{l}"))
             .collect();
         env.push(("LEGAIA_SEAT_DIM_LANES", dims.join(",")));
+    }
+    // A fixed-colour arm still easing: the lanes the displayed frame drew
+    // (`displayed_arm_lanes`).
+    if !battle.arm_lanes.is_empty() {
+        let arms: Vec<String> = battle
+            .arm_lanes
+            .iter()
+            .map(|(s, l)| format!("{s}:{l}"))
+            .collect();
+        env.push(("LEGAIA_SEAT_ARM_LANES", arms.join(",")));
     }
     // Glides still in flight: each seated on the elapsed the displayed
     // frame shows (`HudGlideSeat`).

@@ -26,7 +26,7 @@
 //! the one region: on the Baka Fighter's path the warp leaves slot `6` open
 //! and the overlay loads PROT 0869 into slot `2`, and from then on slot `6`'s
 //! header (PROT 0876's) sits over slot `2`'s samples (retail capture,
-//! `docs/subsystems/audio.md`). [`SfxBankResidency::slot_open`] tracks each
+//! `docs/subsystems/audio/sfx.md`). [`SfxBankResidency::slot_open`] tracks each
 //! slot; [`SfxBankResidency::shared`] names the bank whose samples the region
 //! holds. The hosts stage that one bank under its own slot and leave the
 //! other slot unstaged, so a cue routed to a slot left open over a foreign

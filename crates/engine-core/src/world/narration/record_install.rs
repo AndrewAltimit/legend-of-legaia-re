@@ -333,6 +333,8 @@ impl World {
         }
         self.npcs.anim_cues.clear();
         self.npcs.clip_current.clear();
+        self.npcs.clip_held.clear();
+        self.npcs.clip_tick_undo.clear();
         true
     }
 }

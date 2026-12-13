@@ -67,6 +67,7 @@ impl Sequencer {
             log::trace!("sequencer: no tone for ch{channel} prog{program} key{key}");
             return;
         }
+        self.vsync_extra_layers += (layers.len() as u32).saturating_sub(1);
         for tone in layers {
             self.key_layer(spu, channel, key, velocity, program, tone);
         }

@@ -551,6 +551,11 @@ pub struct ScreenshotConfig {
     /// displayed frame drew (`World::seat_battle_dim`). Set by the
     /// retail-compare image channel.
     pub seat_dim_lanes: Vec<(u8, u32, u32)>,
+    /// `LEGAIA_SEAT_ARM_LANES=slot:lanes,...`: a seat in one of the tint
+    /// state machine's fixed-colour arms with the colour lanes the capture's
+    /// displayed frame drew (`World::seat_battle_arm_lanes`). Set by the
+    /// retail-compare image channel.
+    pub seat_arm_lanes: Vec<(u8, u32)>,
     /// `LEGAIA_SEAT_COMBO_CLOSE=hits:total`: the combo cluster's values
     /// while its anchor glides back out (the glide itself rides
     /// `LEGAIA_SEAT_HUD_GLIDES`, target `(328, 168)`). Set by the
@@ -1060,6 +1065,10 @@ pub struct ScreenshotConfig {
     /// displayed frame shows on another clip than the RAM's, posed on it
     /// after the camera is aligned (`RetailBattle::engine_image_displayed_clips`).
     pub seat_displayed_clips: Vec<legaia_engine_capture::clip_cursors::ClipCursorSeed>,
+    /// `LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP=slot,...`: bodies the displayed
+    /// frame drew before their node's `+0x42` rose, drawn without the floor
+    /// clip (`RetailBattle::engine_image_displayed_floor_clips`).
+    pub seat_displayed_floor_clip: Vec<usize>,
     /// `LEGAIA_SEAT_GHOST_RING=slot:clip:depth:drawn:cursor:x:z,...`: each after-image
     /// ghost as the capture's history ring holds it, seated on the capture
     /// frame ([`legaia_engine_capture::ghost_ring`]); taken once.
@@ -1759,6 +1768,16 @@ impl ScreenshotConfig {
                         .collect()
                 })
                 .unwrap_or_default(),
+            seat_arm_lanes: std::env::var("LEGAIA_SEAT_ARM_LANES")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let (slot, lanes) = e.split_once(':')?;
+                            Some((slot.trim().parse().ok()?, lanes.trim().parse().ok()?))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             seat_sideband_seek: std::env::var("LEGAIA_SEAT_SIDEBAND_SEEK")
                 .ok()
                 .and_then(|v| v.parse().ok()),
@@ -2165,6 +2184,9 @@ impl ScreenshotConfig {
                 .unwrap_or_default(),
             seat_displayed_clips: std::env::var("LEGAIA_SEAT_DISPLAYED_CLIPS")
                 .map(|v| legaia_engine_capture::clip_cursors::clip_cursors_from_env(&v))
+                .unwrap_or_default(),
+            seat_displayed_floor_clip: std::env::var("LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP")
+                .map(|v| v.split(',').filter_map(|s| s.trim().parse().ok()).collect())
                 .unwrap_or_default(),
             battle_melee_hits: std::env::var("LEGAIA_BATTLE_MELEE_HITS")
                 .map(|v| legaia_engine_capture::melee_hits::melee_hits_from_env(&v))

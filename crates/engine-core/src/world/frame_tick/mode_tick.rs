@@ -84,7 +84,9 @@ impl World {
     pub fn tick(&mut self) -> Option<StepOutcome> {
         // The score's note-ons of the vblank this vsync opens on
         // (`World::note_score_vsync`), read by the frame models this tick.
+        self.score_prev_vsync_note_ons = self.score_vsync_note_ons;
         self.score_vsync_note_ons = std::mem::take(&mut self.score_vsync_pending);
+        self.score_vsync_event_cycles = std::mem::take(&mut self.score_vsync_events_pending);
         // A close left for a census no host ran (`World::close_pass_after_census`).
         self.close_pass_after_census();
         // The CD drive runs on every vsync, held frame or not
@@ -123,10 +125,20 @@ impl World {
         self.locomotion.locked_at_walk_gate = self.field_player_movement_locked();
         self.locomotion.let_through_at_player_tick =
             self.flags.story_flags & legaia_engine_field::camera::CAMERA_LOCKED_EASE_FLAG != 0;
+        self.locomotion.shake_amplitude_at_player_tick = self.camera.shake_amplitude;
+        self.locomotion.player_shake_draws = None;
         // Only the field arm's player tick re-queries the camera zone.
         self.camera.zone_requery_tile = None;
         self.locomotion.player_pos_at_tick = None;
         let outcome = self.tick_modes();
+        // The player's `+0x1E` / `+0x20` for the next pass's offset ease:
+        // the footing as this pass's records left it.
+        if self.mode == SceneMode::Field
+            && self.clock.game_tick_fired
+            && let Some(top) = self.player_footing_yz()
+        {
+            self.camera.ease_prev_yz = Some(top);
+        }
         // The script runner's release: a conversation that showed a box and
         // has just let the player go leaves the pad hold
         // (`World::tick_script_release_hold`). Field-run modes only - the
@@ -168,6 +180,33 @@ impl World {
         // (`World::observe_field_present`); presentation-only.
         self.observe_field_present();
         outcome
+    }
+
+    /// The player tick's shake draws, at the head of the game frame:
+    /// whichever camera leg `FUN_801D1344` takes, it ends on one
+    /// `FUN_801D9D30` (the held leg at `0x801D184C`, or the follow ease's
+    /// tail copy), which with the amplitude `_DAT_8007B630` up draws two
+    /// `rand()` values. The player is the first live node of the actor
+    /// walk, so the pair leads every other draw of the frame, the ambient
+    /// emitter's and the record slices' among them (`deroa` `P2[9]`'s retail
+    /// film draws the pair, then eighty-nine more). The port's camera runs
+    /// after the world tick, so the pair is drawn here and lent to it
+    /// ([`crate::world::FieldLocomotion::player_shake_draws`]).
+    ///
+    /// REF: FUN_801D1344, FUN_801D9D30
+    fn draw_player_shake_pair(&mut self) {
+        use legaia_engine_field::camera::CameraWorld;
+        let opens = !self.clock.game_tick_live || self.clock.game_tick_fired;
+        if !opens
+            || self.locomotion.shake_amplitude_at_player_tick == 0
+            || !legaia_engine_field::camera::zone_camera_scene(self)
+            || self.player_world_pos().is_none()
+        {
+            return;
+        }
+        let r0 = self.next_rand();
+        let r1 = self.next_rand();
+        self.locomotion.player_shake_draws = Some([r0, r1]);
     }
 
     fn tick_modes(&mut self) -> Option<StepOutcome> {
@@ -317,9 +356,11 @@ impl World {
         self.tick_field_xa_busy();
         // The BGM swap poller's clock (`FUN_800243F0`, once a game frame,
         // its settle and install counted in vsyncs).
+        self.audio.bgm_swap_held_call = self.audio.bgm_swap.in_flight();
         self.tick_bgm_swap(self.clock.display_frame_step.clamp(1, 255));
-        // The poller's battle pre-stage, behind both slots.
-        self.tick_battle_prestage(self.clock.display_frame_step.clamp(1, 255));
+        // The drive under the poller's battle pre-stage: its read in flight
+        // runs every vsync; the poller's pass is below, on the frame's clock.
+        self.tick_battle_prestage_drive(self.clock.display_frame_step.clamp(1, 255));
         // Step the active full-screen fade. A template with a hold countdown
         // is dropped once the ramp lands (hosts stop drawing the overlay); one
         // whose hold word is `-1` - the battle-end / escape template - keeps
@@ -438,6 +479,8 @@ impl World {
             // (`FrameClock::open_costed_game_frame`).
             self.price_field_frame();
             self.clock.open_costed_game_frame();
+            self.delay_frame_for_opening_score();
+            self.seat_field_pad_sample();
         }
         self.clock.game_tick_fired = actor_tick_fired;
         // Retail's frame-begin driver services the timed sound-source
@@ -505,9 +548,18 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
+        if self.mode == SceneMode::Field {
+            self.draw_player_shake_pair();
+        }
         // The swap poller's second slot, behind the BGM slot's and ahead of
         // the frame's scripts: a script waiting on the acknowledge runs on in
-        // the frame that writes it.
+        // the frame that writes it. The poller's battle pre-stage block is
+        // the same call's third branch, taken only with both slots settled:
+        // it tests the slots as the call opens, ahead of the second slot's
+        // pass that may land it. The BGM slot's stages `0` and `1` test the
+        // drive first (`World::bgm_swap_drive_pass`).
+        self.bgm_swap_drive_pass();
+        self.tick_battle_prestage();
         self.tick_side_band_load(self.clock.display_frame_step.clamp(1, 255));
         // The pager's call of this game frame, while it collapses a closed
         // box or rests behind one: no box loads or types on such a call
@@ -676,7 +728,9 @@ impl World {
         // Its caller is a field-list handler, so it stands still while a
         // fight or a minigame holds the lists; the field init re-seeds the
         // accumulator on the way back (`World::seat_warp_field_return`).
-        if actor_tick_fired && self.field_lists_walk() {
+        // In the field it runs behind the player's tick instead (the Field
+        // arm below).
+        if actor_tick_fired && self.field_lists_walk() && self.mode != SceneMode::Field {
             self.tick_camera_offset_ease();
         }
         // The three frame-delta timer templates (`0x801F2858` bars,
@@ -920,6 +974,25 @@ impl World {
                                 i32::from(a.move_state.world_z),
                             ]
                         });
+                }
+                // The camera vertical-offset ease `FUN_801DA390`, at the head
+                // of the system channel's tick `FUN_801DA51C`: behind the
+                // player's node, ahead of every record slice. It reads the
+                // player as the tick just left him (the walk and the
+                // settle) and calls him settled when `+0x16` / `+0x18`
+                // still equal `+0x1E` / `+0x20`, the pair the top of the pass
+                // copied (`0x801DA3E8..0x801DA40C`), so a record's move
+                // later in the pass is never seen as motion: `deroa`
+                // `P2[9]`'s retail film creeps one a pass while a record
+                // walks the player, and the footing's fall from vsync `32`
+                // eases on the pass it lands, not the next. The port takes
+                // the copy where the last pass ended
+                // (at the tail of [`Self::tick`]), so a move the
+                // port lands on a vsync between passes (`doman` `P2[1]`'s
+                // carried lift) still counts on the next one.
+                // REF: FUN_801DA51C, FUN_801DA390
+                if actor_tick_fired && self.field_lists_walk() {
+                    self.tick_camera_offset_ease();
                 }
                 // Motion detection: diff every tracked actor's position
                 // against the last tick's, so a body a script or a leg moved

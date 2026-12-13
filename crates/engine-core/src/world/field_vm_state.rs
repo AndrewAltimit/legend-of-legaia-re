@@ -194,6 +194,20 @@ pub struct FieldVmState {
     /// a live link, the walk reaches it, and it steps on the arming frame
     /// ([`crate::world::World::glide_armed_after_walk`]).
     pub dead_mover_slices: u8,
+    /// Record slices that still find a landed arc's helper / watcher pair
+    /// linked behind them on list `0`: both mark themselves dead (`+0x10 |=
+    /// 8`) on the landing frame, the next walk marks them freed
+    /// (`0x2000000`) and the one after unlinks them (`FUN_8002519C`,
+    /// `0x800251E8..0x800252A8`), so the walk still goes on past the records
+    /// to a node a record allocates on those two frames.
+    pub dead_arc_slices: u8,
+    /// Record slices that still find a retired pool actor a record spawned
+    /// (a colour tween, [`crate::world::Actor::spawned_after_records`])
+    /// linked behind them on list `0`: the node marks itself dead
+    /// (`+0x10 |= 8`) on its last tick and the walk frees it over the next
+    /// two (`FUN_8002519C`, `0x800251E8..0x800252A8`), as
+    /// [`Self::dead_arc_slices`] counts for a landed arc's pair.
+    pub dead_pool_slices: u8,
     /// The live glide's mover took no step on the frame that armed it (a
     /// fresh mover with none linked behind the records,
     /// [`crate::world::World::armed_glide_frames`] keeping the whole count).
@@ -210,6 +224,11 @@ pub struct FieldVmState {
     /// glide was armed, and its `apply`: the mover's own progress, which
     /// the count can trail ([`crate::world::World::step_spawned_record_contexts`]).
     pub glide_arm_credited: u64,
+    /// The world tick ([`crate::world::World::frame`]) a fresh camera
+    /// mover node was linked on (`FUN_801DD310` allocating, not re-arming).
+    /// A mover linked in the arming slice itself is past the walk's end with
+    /// anything else that slice links.
+    pub mover_linked_tick: u64,
     pub glide_apply: u32,
     /// The held pad a record's first slice reads
     /// ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::touch_pad`]),
@@ -372,8 +391,11 @@ impl FieldVmState {
             in_spawned_record_slice: false,
             glide_landed_on_frame: false,
             dead_mover_slices: 0,
+            dead_arc_slices: 0,
+            dead_pool_slices: 0,
             glide_count_trails_mover: false,
             glide_arm_credited: 0,
+            mover_linked_tick: u64::MAX,
             glide_apply: 0,
             glide_lands_next_walk: false,
             slice_pad: None,

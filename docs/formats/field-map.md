@@ -55,7 +55,7 @@ every camera re-centre, together with the live collision grid (for the floor
 nibble) and the live object-index map (for the `0x400` ownership bit). The
 engine keeps the descriptor region on `FieldTerrain::static_window` beside the
 grids it already holds; see
-[the object bind](../subsystems/field-locomotion.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose).
+[the object bind](../subsystems/field-locomotion/object-records.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose).
 
 ## Trigger block (`+0x10000`)
 

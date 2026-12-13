@@ -7,7 +7,7 @@
 //! the tone. The engine's side keys the same ring id through its audio director
 //! (`AudioDirector::fire_ring_now`) and reads the SPU. A row that differs is a cue that
 //! sounds different: the wrong bank open, the wrong tone, the wrong level. See
-//! `docs/subsystems/audio.md`, "The cue differential".
+//! `docs/subsystems/audio/differentials.md`, "The cue differential".
 
 use std::collections::{BTreeMap, BTreeSet};
 

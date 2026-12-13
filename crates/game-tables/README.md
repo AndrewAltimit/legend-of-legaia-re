@@ -157,7 +157,7 @@ whichever character is acting.
   seat, so this is a per-model eye height rather than a per-position offset.
 
 PROT 0898, same link base as `move_power`. See
-[`battle-action.md`](../../docs/subsystems/battle-action.md#case-0---the-submenu-close-up-framing).
+[`battle-action-helpers.md`](../../docs/subsystems/battle-action-helpers.md#case-0---the-submenu-close-up-framing).
 
 ### `new_game`
 

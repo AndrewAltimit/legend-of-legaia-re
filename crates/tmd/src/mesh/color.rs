@@ -23,7 +23,7 @@ pub struct ColorMesh {
     /// no texpage/ABR field: the GPU blends one in the ABR its texpage
     /// register holds, which the last `E1` or textured polygon set. That is
     /// mode 0 (B/2+F/2) for every untextured semi prim the hosts draw
-    /// (`docs/subsystems/renderer-port.md`, "The GPU carries its draw
+    /// (`docs/subsystems/renderer-port/psx-rendering.md`, "The GPU carries its draw
     /// mode"), so ABR is 0 here; only the ABE enable varies. All corners of
     /// a prim share one word.
     ///
@@ -282,7 +282,7 @@ pub fn has_untextured_prims(tmd: &Tmd, buf: &[u8]) -> bool {
 /// The ABR the GPU's texpage register holds after `tmd`'s textured prims:
 /// the blend mode an untextured prim drawn among them takes. An untextured
 /// packet has no page of its own, and every textured polygon's page halfword
-/// rewrites the register's ABR (`docs/subsystems/renderer-port.md`, "The GPU
+/// rewrites the register's ABR (`docs/subsystems/renderer-port/psx-rendering.md`, "The GPU
 /// carries its draw mode"). The first textured prim's page names it; every
 /// battle body on the disc carries one ABR across its textured prims. `0`
 /// for a mesh with none.

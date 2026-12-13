@@ -27,7 +27,7 @@ Provenance: the dumps are `ghidra/scripts/funcs/overlay_slot_machine_<addr>.txt`
 
 ## Entry from the field
 
-The cabinet is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 103` (`sub_id 3`), which sets game mode `0x18` and loads PROT 0975 (`FUN_80025980` → `FUN_8003EBE4(0x50)`, init entry `0x801CEC94`). The mechanism, its `sub_id` -> overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `MinigameSubId` (`legaia_engine_mode::minigame_entry`).
+The cabinet is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 103` (`sub_id 3`), which sets game mode `0x18` and loads PROT 0975 (`FUN_80025980` → `FUN_8003EBE4(0x50)`, init entry `0x801CEC94`). The mechanism, its `sub_id` -> overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `MinigameSubId` (`legaia_engine_mode::minigame_entry`).
 
 The reel state machine `FUN_801CF0D8` and the payout `FUN_801D13E8` land on function prologues in PROT 975 at base `0x801CE818`, and the `"insert 3 coins"` / `"game_coin %d"` strings sit inside its runtime slice. Two sibling dev modules take sub-ids 1 / 2: PROT 973 `OTHER2`, a render-mode viewer, and PROT 974 `OTHER3`, a BGM sound test ([dev modules](../reference/functions/minigames-debug.md#dev-modules-other2--other3-prot-0973--0974)). Mode 0 loads the debug-menu overlay PROT 971, not this one.
 
@@ -35,7 +35,7 @@ A disc-wide walk of every scene MAN finds five slot doors: three in the Sol casi
 
 **The door gate is a coin-bank compare**, not an item check. The record's `0x4E` is sub-op `9`, whose value loader (`0x801E0B34`) reads the coin bank `_DAT_800845A4` and compares it `<` against the literal `1`. Taking the branch jumps past the warp to the record's refusal line. Falling through runs the casino-coin debit `0x4C 0xE5` (a sub-op only the two casino scenes' MANs use), a white fade, and then the `0x3E`.
 
-A player with no coins never reaches mode 24. The *first* `0x1F` text segment in a cabinet record is that refusal line, so a record must be entered at its [interaction cursor](script-vm.md#the-interaction-cursor-one-record-two-consecutive-scripts).
+A player with no coins never reaches mode 24. The *first* `0x1F` text segment in a cabinet record is that refusal line, so a record must be entered at its [interaction cursor](script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts).
 
 Each `koin1` slot record seats the player the way the Baka cabinets do: a walk onto the stool tile and a turn to the machine on the player before the sit clip, the white wash, the warp, and a second pass after the warp that the system script re-engages to clear the wash and stand the player up. The record bytes, the retail evidence and the port are in [`minigame-baka-fighter.md` § The seat and the return pass](minigame-baka-fighter.md#the-seat-and-the-return-pass). Every exit - the quit row, the empty-machine leave, the port's Start escape - lands in that return pass.
 
@@ -657,7 +657,7 @@ Retail links the packet at the OT bucket derived from the **second** endpoint's 
 Port: `slot_machine::payline_prims` + `payline_ot_depth`, with the geometry from the parsed table (`legaia_minigame_formats::minigame_slot_scene::SlotScene::paylines`). The projection runs once for every host, in `slot_machine::projected_paylines`, through `minigame_slot_scene::project`.
 
 - Both browser pages stroke the projected segments in the prim's colour, half-blended for the `0x43` code (`sa` / `sb` in `slot_payline_prims_json` / `play_mg_slot_payline_prims_json`).
-- The native window stages the geometry on the machine (`SlotMachine::with_paylines`) and draws the segments through `engine-ui::slot_paylines`, as the play page does whenever it draws the machine through the shared builder ([who draws the machine](#who-draws-the-machine)). On the 640-wide display each segment is the GPU's line walk between the truncated endpoints ([the GPU's line walk](renderer-port.md#the-gpus-line-walk)), linked by its depth among the machine's buckets; on the clean 320-wide stage, a one-pixel flat quad linked in the same bucket, so on both stages the medallions and lamps cover the lines' ends.
+- The native window stages the geometry on the machine (`SlotMachine::with_paylines`) and draws the segments through `engine-ui::slot_paylines`, as the play page does whenever it draws the machine through the shared builder ([who draws the machine](#who-draws-the-machine)). On the 640-wide display each segment is the GPU's line walk between the truncated endpoints ([the GPU's line walk](renderer-port/gpu-rules.md#the-gpus-line-walk)), linked by its depth among the machine's buckets; on the clean 320-wide stage, a one-pixel flat quad linked in the same bucket, so on both stages the medallions and lamps cover the lines' ends.
 - The packet's depth puts the lines behind the glass furniture: the reels state's table links them in bucket `693` and the medallions and lamps (`z = -800`) in `690`, so a line's ends run under the medallion and lamp it meets.
 
 ### The furniture is billboards - `FUN_801d08e4`
@@ -869,7 +869,7 @@ Port: `SlotMachine` (`take_sounds`, the `CUE_*` constants, `tick_payout`). The w
 
 The slot machine starts **no BGM**; it inherits the host scene's track, which is authored disc script. There are two hosts, so there are two answers.
 
-**Sol (`koin1`, PROT 543).** Sol Tower's minigame floor carries the mode-24 door-warps for all three cabinets: `0x3E` with `op0 = 103` (slot machine), `104` (Baka Fighter) and `105` (Muscle Dome), three sites each ([`script-vm.md` § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)). Its scene-entry script (partition 1, record 0) sets the track by where the player spawns:
+**Sol (`koin1`, PROT 543).** Sol Tower's minigame floor carries the mode-24 door-warps for all three cabinets: `0x3E` with `op0 = 103` (slot machine), `104` (Baka Fighter) and `105` (Muscle Dome), three sites each ([`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)). Its scene-entry script (partition 1, record 0) sets the track by where the player spawns:
 
 | record offset | op | picked when |
 |---|---|---|

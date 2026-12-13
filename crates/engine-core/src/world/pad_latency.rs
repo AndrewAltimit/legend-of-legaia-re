@@ -66,6 +66,9 @@ pub struct PadLatency {
     /// The sim tick the last battle frame opened on: a battle frame's sample
     /// point is read at the next open, once its cost is on the ring.
     battle_open: Option<u32>,
+    /// The sim tick the last field frame opened on: its sample point is
+    /// re-seated once the frame is priced ([`World::seat_field_pad_sample`]).
+    field_open: Option<u32>,
 }
 
 impl World {
@@ -93,6 +96,42 @@ impl World {
                 .pad_latency
                 .newest
                 .is_none_or(|n| n == self.clock.sim_ticks)
+    }
+
+    /// Seat the sample point of the field frame that opened on this tick on
+    /// where its own body ends, once the frame is priced: the pad builder
+    /// `FUN_8001822C` runs at the end of the frame's work, and that work
+    /// starts on the `VSync(step)` return, a vblank handler into the vsync
+    /// ([`VSYNC_RETURN_OFFSET_X100`](super::field_frame_units::VSYNC_RETURN_OFFSET_X100)),
+    /// later still when the opening vblank's score keyed notes
+    /// (`World::delay_frame_for_opening_score`). The open read the price of
+    /// the frame before; the frame's own decides its sample.
+    ///
+    /// `town0b` `P2[19]`'s picker (`0x801D941C`, state `0x12`) commits on
+    /// the frame after a Cross that went down on vsync `890`: the frame
+    /// before opened on a five-note vblank, its work of `250` hblanks ends
+    /// past the next vblank (its ring sample reads `264`, the next vblank's
+    /// handler inside it), and the builder latches the press a frame sooner
+    /// than at the frames around it (`250`, ending inside the vsync).
+    ///
+    /// REF: FUN_8001822C, FUN_80016B6C, FUN_8005FB84
+    pub(in crate::world) fn seat_field_pad_sample(&mut self) {
+        let tick = self.clock.sim_ticks;
+        if self.mode == SceneMode::Battle || self.pad_latency.field_open != Some(tick) {
+            return;
+        }
+        let Some(cost) = self.clock.frame_cost else {
+            return;
+        };
+        let offset = if self.toggles.field_cost_vsync_return {
+            (super::field_frame_units::VSYNC_RETURN_OFFSET_X100 / 100) as i32
+        } else {
+            0
+        };
+        let step = self.clock.frame_step.max(1);
+        let end = cost + self.field_cost_open_delay + offset;
+        let k = ((end.max(0) / 263) as u8).min(step - 1);
+        self.pad_latency.sample_tick = Some(tick.wrapping_sub(1).wrapping_add(u32::from(k)));
     }
 
     /// What [`Self::retail_frame_pad`] would hand game logic for the host's
@@ -131,7 +170,9 @@ impl World {
             _ => mask,
         };
         // This frame's body ends `k` whole vsyncs in; its sample is the
-        // buffer at that vblank, the host pad of tick `tick - 1 + k`.
+        // buffer at that vblank, the host pad of tick `tick - 1 + k`. The
+        // price of the frame before stands in until this frame's own is
+        // known (`World::seat_field_pad_sample`).
         let step = self.clock.frame_step.max(1);
         let k = match self.clock.frame_cost {
             Some(cost) => ((cost.max(0) / 263) as u8).min(step - 1),
@@ -215,6 +256,9 @@ impl World {
         let p = &mut self.pad_latency;
         if battle_opens {
             p.battle_open = Some(tick);
+        }
+        if sample.is_some() {
+            p.field_open = Some(tick);
         }
         p.hist[tick as usize % HISTORY] = mask;
         p.newest = Some(tick);
@@ -370,5 +414,35 @@ mod tests {
         let long: Vec<u32> = (40..44).map(|p| latency(350, p)).collect();
         assert_eq!(long.iter().min(), Some(&2));
         assert_eq!(long.iter().max(), Some(&3));
+    }
+
+    /// A field frame's own price places its sample, not the price of the
+    /// frame before it: a frame whose opening vblank keyed notes starts its
+    /// work later, and a body of `245` hblanks with a `17`-hblank opening
+    /// hold ends past the next vblank (`town0b` `P2[19]`'s picker commits a
+    /// frame sooner after one). The same body with no hold ends inside its
+    /// first vsync.
+    ///
+    /// REF: FUN_8001822C, FUN_8005FB84
+    #[test]
+    fn a_field_frames_own_end_places_its_pad_sample() {
+        let sample = |delay: i32| {
+            let mut w = World::new();
+            w.toggles.immediate_pad = false;
+            w.mode = SceneMode::Field;
+            w.clock.game_tick_live = true;
+            w.clock.frame_step = 2;
+            w.clock.frame_cost = Some(245);
+            w.clock.actor_vsync_accum = 1;
+            w.retail_frame_pad(0);
+            w.clock.sim_ticks += 1;
+            let open = w.clock.sim_ticks;
+            w.field_cost_open_delay = delay;
+            w.seat_field_pad_sample();
+            w.pad_latency.sample_tick.map(|s| s.wrapping_sub(open))
+        };
+        // `tick - 1 + k`, wrapped: `k = 0` lands a tick behind the open.
+        assert_eq!(sample(0), Some(u32::MAX));
+        assert_eq!(sample(17), Some(0));
     }
 }

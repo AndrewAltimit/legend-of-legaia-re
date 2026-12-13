@@ -10,7 +10,7 @@
 //! native renderer's ring (`Renderer::set_frame_persist_depth`) and the play
 //! page's (`webgl-psx-target.js`) are the same one; the size and the clamp
 //! live here so neither restates them. See
-//! `docs/subsystems/renderer-port.md`.
+//! `docs/subsystems/renderer-port/overlay.md`.
 
 /// The frames the ring keeps: the deepest read it serves, two pages of the
 /// longest battle frame a host asks for.

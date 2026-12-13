@@ -12,7 +12,7 @@ Slot 4 holds motion only. The geometry an animated actor poses is a TMD
 from the global pool `DAT_8007C018`, and the bulk continent terrain comes
 from the kingdom slot-1 TMD pack through `FUN_80043390`'s overlay dispatch
 table at `0x801F8968`
-([`subsystems/world-map.md`](../subsystems/world-map.md#top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers)).
+([`subsystems/world-map.md`](../subsystems/world-map/render-paths.md#top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers)).
 This page also documents that pool and the prim dispatcher, because the
 animated draw passes through both.
 
@@ -257,7 +257,7 @@ The kingdom maps set `_DAT_8007B6A8`, so the field pad step stores the
 scene-sentinel clip base `99` while a direction is held, and the settle
 binds clip `leader + 1` from this bank - body `leader` - in place of the
 party walk. Standing binds the party-bank idle as in a town
-([`field-locomotion.md`](../subsystems/field-locomotion.md#the-clip-base-and-the-settle-tail)).
+([`field-locomotion/clip-base-settle.md`](../subsystems/field-locomotion/clip-base-settle.md)).
 In the port, `World::field_settle_clip_tail` makes the pick and
 `FieldPlayerAnim::resolve_scene_clip` binds it against the bundle each play
 host passes to `World::drain_field_anim_cues`.
@@ -978,7 +978,7 @@ walkers.
 
 - [`subsystems/world-map.md`](../subsystems/world-map.md) - the world-map controller and render pipeline.
 - [`subsystems/world-overview-viewer.md`](../subsystems/world-overview-viewer.md) - the static-site WebGL viewer.
-- [`reference/memory-map.md`](../reference/memory-map.md#world-map-tmd-and-actor-tables) - the `DAT_8007C018` table and its counters.
+- [`reference/memory-map/work-area.md`](../reference/memory-map/work-area.md#world-map-tmd-and-actor-tables) - the `DAT_8007C018` table and its counters.
 - [ANM animation container](anm.md) - the same container, in its per-scene form.
 - [Player-character meshes](character-mesh.md) - the PROT 0874 container behind pool entries `[0..4]`.
 - [Legaia TMD](tmd.md) - the mesh format the posed objects are drawn from.

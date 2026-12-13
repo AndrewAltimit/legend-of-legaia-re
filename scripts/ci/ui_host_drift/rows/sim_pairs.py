@@ -80,7 +80,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "what": "a battle body's blend word, native vs play page - the native "
         "posed override was keyed by TMD index, so two bodies on one TMD shared "
         "one mesh and one blend. Each host re-uploads a body's own stream with "
-        "the one `apply_body_blend`",
+        "the one `apply_body_blend_on`",
         "sites": {
             "native": (
                 "crates/engine-shell/src/window/event_handler/redraw_passes.rs",
@@ -92,7 +92,7 @@ SIM_PAIRS: list[dict[str, object]] = [
             ),
         },
         "mode": "symbols_all",
-        "symbols": ["apply_body_blend"],
+        "symbols": ["apply_body_blend_on"],
     },
     {
         "what": "the Baka pause menu, native vs play page - both draw the "
@@ -686,7 +686,8 @@ SIM_PAIRS: list[dict[str, object]] = [
         "ABE + ABR into every prim. The native window applied it to posed "
         "meshes only, so a body drawn off its rest mesh stayed opaque there. "
         "Both hosts' stream builders must go through "
-        "`BattleActorDrawPlan::apply_body_blend`",
+        "`BattleActorDrawPlan::apply_body_blend_on`, which takes the table "
+        "renderer's page rule for a body whose node raises `+0x42`",
         "sites": {
             "native": (NATIVE_REDRAW_PASSES, "build_posed_actor_overrides"),
             "web": (
@@ -695,7 +696,7 @@ SIM_PAIRS: list[dict[str, object]] = [
             ),
         },
         "mode": "symbols_all",
-        "symbols": ["apply_body_blend"],
+        "symbols": ["apply_body_blend_on"],
     },
     {
         "what": "battle body tint-cue gate, native vs play page - which "

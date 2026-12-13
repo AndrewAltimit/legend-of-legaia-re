@@ -128,7 +128,7 @@ Inventory array at `0x80085958`, 2-byte stride alternating `(id, count)`. The
 `Have 99 Items` cheat stamps `0x63` into every count byte across its **72-slot
 general-item page** - the 72 is the cheat's span, not an engine bound; the live
 inventory window is 128 or 256 slots (see
-[memory-map](memory-map.md#0x80085958---item-inventory)). The `Have Max Items`
+[memory-map](memory-map/cells.md#0x80085958---item-inventory)). The `Have Max Items`
 cheat stamps `0xFF`; `Item Modifier` zeroes the ID byte.
 
 ### BattleActor
@@ -203,7 +203,7 @@ a `beq v0,zero,...` in the collision path of the player movement
 controller `FUN_801D01B0`; the cheat writes `0x06` over the low byte,
 which rewrites the branch displacement so the collision response is
 bypassed. It is a code patch, not a RAM cell - see
-[`memory-map.md`](memory-map.md#field--dialog--world-map-prot-0897).
+[`memory-map/overlay-slot-a.md`](memory-map/overlay-slot-a.md#field--dialog--world-map-prot-0897).
 
 ### ScratchActiveActor
 

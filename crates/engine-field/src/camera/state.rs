@@ -248,6 +248,10 @@ pub struct ZoneFollow {
     /// Whether a script's snap arm (`[4C 39]` / `[4C 3E]`) wrote the globals
     /// in this frame's event routing, after the frame's player tick.
     pub(super) script_snapped: bool,
+    /// Whether the walk-on spawn frame's ease already ran in this frame's
+    /// event routing, ahead of the record's first camera beat
+    /// ([`Camera::ease_ahead_of_spawn_slice`]).
+    pub(super) spawn_eased: bool,
     /// Camera-zone arms the field VM ran, moved off the world by
     /// [`Camera::route_camera_events`] and applied by the next
     /// [`Camera::zone_follow_tick`]. See
@@ -274,6 +278,16 @@ pub struct ZoneFollow {
     /// only a bare [`Camera::tick`] (a test, a preview) draws on this copy
     /// alone. A rest shake (`amplitude == 0`) draws nothing.
     pub(super) shake_seed: u32,
+    /// The player tick's shake pair, drawn where its step sits in the frame
+    /// (ahead of the record slices) and lent in for the tick by
+    /// [`Camera::tick_on_stream`] ([`CameraWorld::take_player_shake_draws`]);
+    /// `None` draws live from [`Self::shake_seed`].
+    pub(super) player_shake_draws: Option<[u32; 2]>,
+    /// Eye X / Y a script snap wrote this frame. Retail's player tick takes
+    /// its shake step ahead of the record that snaps, so the snap's value
+    /// stands on screen and only the pair the step drew is kept, to come
+    /// back out on the next frame (`deroa` `P2[9]`'s shot at vsync `42`).
+    pub(super) script_eye_written: [bool; 2],
     /// The focus pair (`_DAT_80089118` / `_DAT_80089120`) this follow
     /// camera left at the end of its previous tick. A mode-5 fixed shot
     /// eases its focus from here - retail's `FUN_801DB510` pins the focus
@@ -308,6 +322,9 @@ pub struct ZoneFollow {
     /// A pitch / yaw / `H` the next snap lands instead of the composed
     /// ones - [`Self::seat_angles_after_snap`].
     pub(super) seat_angles: Option<[i32; 3]>,
+    /// A parameter block the next snap leaves loaded after composing from
+    /// the tile's - [`Self::seat_block_after_snap`].
+    pub(super) seat_block: Option<crate::camera_zone::CameraZoneConfig>,
     /// What the seat's snap landed ([`SeatHold`]), kept while the player
     /// stands on the seat.
     pub(super) seat_hold: Option<SeatHold>,
@@ -350,6 +367,7 @@ impl Default for ZoneFollow {
             prev_timeline: false,
             spawn_pass_player: None,
             script_snapped: false,
+            spawn_eased: false,
             pending: Vec::new(),
             view_window: {
                 let (a, b, c, d) = legaia_engine_system::mode_entry_init::FIELD_DEFAULT_VIEW_WINDOW;
@@ -357,6 +375,8 @@ impl Default for ZoneFollow {
             },
             shake_offset: [0, 0],
             shake_seed: 1,
+            player_shake_draws: None,
+            script_eye_written: [false; 2],
             focus_held: None,
             ease_credit: 0,
             pass_credited: 0,
@@ -366,6 +386,7 @@ impl Default for ZoneFollow {
             seat_focus: None,
             seat_eye: None,
             seat_angles: None,
+            seat_block: None,
             seat_hold: None,
         }
     }
@@ -376,6 +397,25 @@ impl Default for ZoneFollow {
 pub const ARRIVAL_COUNTDOWN: i16 = 0xF;
 
 impl ZoneFollow {
+    /// The player tick's shake step (`FUN_801D9D30`, or the copy at the
+    /// follow ease's tail) on eye X / Y: the pair the world drew at the
+    /// player tick when it lent one, else two live draws.
+    /// An axis a script snap wrote this frame keeps the snap's value
+    /// ([`Self::script_eye_written`]).
+    pub(super) fn player_shake_step(&mut self, eye: &mut [i32; 2], amplitude: u32) {
+        use legaia_engine_camera::battle_camera::{apply_shake, apply_shake_drawn};
+        let snapped = *eye;
+        match self.player_shake_draws.take() {
+            Some(draws) => apply_shake_drawn(eye, &mut self.shake_offset, amplitude, draws),
+            None => apply_shake(eye, &mut self.shake_offset, amplitude, &mut self.shake_seed),
+        }
+        for axis in 0..2 {
+            if self.script_eye_written[axis] {
+                eye[axis] = snapped[axis];
+            }
+        }
+    }
+
     /// Whether a scene-entry arrival snap is still waiting to run.
     pub fn arrival_pending(&self) -> bool {
         self.arrival.is_some()
@@ -412,6 +452,20 @@ impl ZoneFollow {
         self.loaded_record = None;
         self.ramp_seen = crate::register_ramp::CameraRegisterFile::DEFAULTS;
         self.reload_pending = false;
+    }
+
+    /// Leave `config` loaded once the next snap has composed from the tile
+    /// re-query's block. For a seat on a retail state whose block was loaded
+    /// after the camera last composed (a walk-on band's `0x45` LOAD the
+    /// player arrived on and has not moved from: `kor5_field_card_boot`
+    /// holds `kor5`'s band record, pitch `700` / `H` `400`, under the pose
+    /// of the tile's own record, pitch `340` / `H` `448`). The pose is the
+    /// previous block's, which the tile re-query reproduces; the block the
+    /// next compose reads is the state's, so a script's `45 C0` hand-back
+    /// (`kor5` `P2[3]` at `+0x13DB`) glides to the band's shot as retail's
+    /// does.
+    pub fn seat_block_after_snap(&mut self, config: crate::camera_zone::CameraZoneConfig) {
+        self.seat_block = Some(config);
     }
 
     /// Land `focus` (stored form, X / Z negated) as the focus of the next

@@ -6,7 +6,7 @@
 -- Why: the per-vsync SPU capture (`autorun_audio_trace.lua`) can only see a
 -- key-on as a voice's envelope rising from zero. That edge is measured on
 -- PCSX-Redux's SPU thread, which runs on the host's audio clock rather than
--- the emulated one (docs/subsystems/audio.md, "The envelope channel is not on
+-- the emulated one (docs/subsystems/audio/trace-oracle.md, "The envelope channel is not on
 -- emulated time"): a short note can attack and drain between two captures and
 -- never be seen, and a note re-keyed while the voice still rings is no edge at
 -- all. A key-on itself is a call the score makes from the game's own vsync

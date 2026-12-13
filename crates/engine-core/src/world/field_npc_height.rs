@@ -60,13 +60,15 @@ impl World {
     /// REF: FUN_8003BC08 (the height arm), FUN_80019278, FUN_801D79E8 (ported
     /// as `field_actor_culled`)
     pub fn tick_field_npc_heights(&mut self) {
-        let slots = self.field_npc_height_slots();
+        let mut slots = std::mem::take(&mut self.field_npc_height_scratch);
+        self.field_npc_height_slots(&mut slots);
         if slots.is_empty() {
             self.npcs.glide_y.clear();
+            self.field_npc_height_scratch = slots;
             return;
         }
         let step = self.clock.frame_step.max(1);
-        for (slot, (x, z)) in slots {
+        for &(slot, (x, z)) in &slots {
             if self.script_actors.npc_heights.contains_key(&slot) {
                 continue;
             }
@@ -133,6 +135,7 @@ impl World {
                 }
             }
         }
+        self.field_npc_height_scratch = slots;
     }
 
     /// Cycles the frame's floor samples spend scanning the elevation table.
@@ -250,17 +253,20 @@ impl World {
     /// chasm floor 64 units above the ledges they span instead of level with
     /// them.
     // REF: FUN_8003BC08 (height arm, 0x8003BC50..0x8003BCF4)
-    fn field_npc_height_slots(&self) -> Vec<(u8, (i16, i16))> {
-        let mut slots: std::collections::BTreeMap<u8, (i16, i16)> =
-            self.npcs.positions.iter().map(|(&s, &p)| (s, p)).collect();
+    ///
+    /// Written into `slots` (cleared first), in slot order: an anchor wins
+    /// over a channel's seat, and the first channel on a slot over the rest.
+    fn field_npc_height_slots(&self, slots: &mut Vec<(u8, (i16, i16))>) {
+        slots.clear();
+        slots.extend(self.npcs.positions.iter().map(|(&s, &p)| (s, p)));
         for c in self.field_vm.channels.iter().filter(|c| !c.object_bind) {
-            if let Ok(slot) = u8::try_from(c.placement_index) {
-                slots
-                    .entry(slot)
-                    .or_insert((c.ctx.world_x as i16, c.ctx.world_z as i16));
+            if let Ok(slot) = u8::try_from(c.placement_index)
+                && !slots.iter().any(|&(s, _)| s == slot)
+            {
+                slots.push((slot, (c.ctx.world_x as i16, c.ctx.world_z as i16)));
             }
         }
-        slots.into_iter().collect()
+        slots.sort_unstable_by_key(|&(s, _)| s);
     }
 }
 

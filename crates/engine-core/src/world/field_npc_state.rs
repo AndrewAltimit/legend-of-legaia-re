@@ -351,6 +351,23 @@ pub struct FieldNpcState {
     /// cue to the hosts; an op-`0x4B` sequence cue removes the entry, since
     /// what then plays is not one move. Cleared with the cue queue.
     pub clip_current: std::collections::HashMap<u8, u8>,
+    /// The NPC slots whose clip stands frozen since a model re-stage. The
+    /// re-stage `FUN_80024E08` zeroes the move id `+0x5C`, and the clip
+    /// consumer `FUN_800204F8` steps nothing while it reads `<= 0`
+    /// (`blez a0,0x80020730` at `0x8002052C`), so the cursor `+0x68` and
+    /// the clip pointer `+0x4C` keep what they held and the model draw
+    /// `FUN_8001B964` poses the new mesh off them every frame
+    /// (`lhu v0,0x68(s0)` / `lw s8,0x4c(s0)` at `0x8001BAC0`). The next
+    /// move a script writes releases it.
+    pub clip_held: std::collections::BTreeSet<u8>,
+    /// Each NPC cursor as it stood before the anim tick of the frame in
+    /// [`Self::clip_cursors`] last stepped it, with that frame: the port
+    /// runs the actor anim tick ahead of the field VM, where retail's record
+    /// contexts (list `0`) and a placement's own stream run ahead of the
+    /// placement's clip consumer, so a re-stage in the same frame takes the
+    /// step back ([`crate::world::World::hold_npc_clip`]).
+    pub clip_tick_undo:
+        std::collections::BTreeMap<u8, (u64, legaia_engine_scene::field_env::PropAnim)>,
     /// Each animated NPC actor's live clip cursor (`actor+0x68`) under its
     /// own `+0x62` control word, keyed by placement slot. The decoded clip
     /// frames are [`Self::clip_players`]; the playhead is this:
@@ -388,6 +405,17 @@ pub struct FieldNpcState {
     /// `+0x6A` each tick, as retail's clip tick does. A host's bind (whose
     /// step is already folded at the template rate) drops the slot.
     pub(crate) clip_rate_live: std::collections::BTreeSet<u8>,
+    /// Open while a walk-on record takes its first slice behind the frame's
+    /// anim tick ([`crate::world::World::step_walk_on_first_slice`]): the
+    /// slots whose clip the slice bound, each still owing the frame's own
+    /// tick.
+    pub(crate) owed_frame_ticks: Option<std::collections::BTreeSet<u8>>,
+    /// The anim-control word `+0x62` an `A2` poke's own consumer call saw
+    /// (`jal 0x800204F8` at `0x801DEAB4`), per slot whose clip the hosts
+    /// bind at the cue drain: the bind's step runs under it, ahead of the
+    /// `AC` / `AB` ops the record runs after the poke
+    /// ([`crate::world::World::drain_field_anim_cues`]).
+    pub(crate) poke_flags: std::collections::BTreeMap<u8, u16>,
     /// The bone count each animated NPC's clip was first bound with, keyed
     /// by placement slot - the count the hosts cut its mesh to. A re-target
     /// to a clip of another count is refused
@@ -411,6 +439,14 @@ pub struct FieldNpcState {
     /// `FUN_8001ADA4` transforms each actor's origin through, which the field
     /// frame-cost model's placed-object near reject reads.
     pub cull_camera: Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
+    /// The cull view and camera globals as the camera's tick left them on
+    /// the last vsync (`CameraWorld::set_frame_view`): what the frame in
+    /// flight draws through, which the frame-cost re-price reads
+    /// ([`crate::world::World::reprice_field_frame_in_flight`]).
+    pub frame_view: Option<(
+        Option<legaia_engine_field::camera::FieldCullView>,
+        Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
+    )>,
 }
 
 /// The heading a placement stands in before anything turns it, in the
@@ -477,14 +513,19 @@ impl FieldNpcState {
             morph_dirty: std::collections::BTreeSet::new(),
             object_morph_dirty: std::collections::BTreeSet::new(),
             clip_current: std::collections::HashMap::new(),
+            clip_held: std::collections::BTreeSet::new(),
+            clip_tick_undo: std::collections::BTreeMap::new(),
             clip_cursors: std::collections::BTreeMap::new(),
             clip_players: std::collections::BTreeMap::new(),
             phase_draws: std::collections::HashMap::new(),
             clip_rate_live: std::collections::BTreeSet::new(),
+            owed_frame_ticks: None,
+            poke_flags: std::collections::BTreeMap::new(),
             clip_bones: std::collections::HashMap::new(),
             glide_y: std::collections::HashMap::new(),
             cull_view: None,
             cull_camera: None,
+            frame_view: None,
         }
     }
 }

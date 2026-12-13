@@ -254,7 +254,7 @@ back-pointer) and `actor[+0x54] = 0`. It does **not** write `+0x3C` / `+0x3E`
 explicit immediates.
 
 The records a script hands it are text pages, and the child is the narration
-roller `FUN_80037174`: the [crawl](cutscene.md#inline-narration-format), on
+roller `FUN_80037174`: the [crawl](cutscene/narration.md#inline-narration-format), on
 whatever context the op runs on.
 
 The plain form `4C 80 N` runs the crawl on the executing context, and only
@@ -325,7 +325,7 @@ in the delay slots at `0x801E20CC` / `0x801E2110`, so the lookup is the
 **kind-2 elevation-override** table, primary block then fallback. On a hit it
 writes `rec[+0x3] = 0; rec[+0x2] = value`: the record's whole-tile step becomes
 `value` and every sub-cell step clears
-([floor height](field-locomotion.md#floor-height-two-models)). A tile without a
+([floor height](field-locomotion/collision-grid.md#floor-height-two-models)). A tile without a
 record is left alone. The loop exits on `j 0x801e3624` with `addiu s8,s8,7` in
 its delay slot (`0x801E212C`) and writes nothing else.
 
@@ -485,11 +485,11 @@ On the disc:
 | 3 | `[4C C3]` | Script-table teleport + spawn-section re-run - [below](#4c-c3-script-table-teleport). |
 | 4 | `[4C C4 x z]` | Camera-zone query at an explicit tile: arm `0x801E2878`, `FUN_801DE3E0(x & 0x7F, z & 0x7F)`. Frames a shot from a region record the player is not standing in. |
 | 5 / 6 | `[4C C5\|C6 lo hi]` | Wait on system flag `lo hi` (`FUN_8003CE64`, the `0x7x` test): sub-5 holds until it is set (`0x801E2894` -> `0x801E2A10`), sub-6 until it is clear (`0x801E28B0` / `0x801E28C4`); then PC += 4. The shipped waits are on `0x0A`, `0x0B`, `0x556` and `0x557`, each flipped by a move-VM part the scene's stager table carries (`2F 1C` / `2F 1D`) - see [below](#the-system-flag-waits). |
-| 7 | `[4C C7 char art]` | **Teach a Hyper Art** (arm `0x801E28D4`): `FUN_800402F4(char + 0x0B, art, 0, 0)`, the applier's arts-book arm, inserting `art` into roster slot `char`'s displayed-skill list. PC += 4. Every carrier passes `char` 0..2 - the masters (`town0c`'s Tetsu behind a `4C 8D` test, `geremi`, `son`, `kor5`, ...) and Drake Castle's book (`dolk2`) - and follows it with the [`49 09` notice](script-vm.md#sub-op-9-the-art-learned-notice). Port: `World::teach_hyper_art`. |
+| 7 | `[4C C7 char art]` | **Teach a Hyper Art** (arm `0x801E28D4`): `FUN_800402F4(char + 0x0B, art, 0, 0)`, the applier's arts-book arm, inserting `art` into roster slot `char`'s displayed-skill list. PC += 4. Every carrier passes `char` 0..2 - the masters (`town0c`'s Tetsu behind a `4C 8D` test, `geremi`, `son`, `kor5`, ...) and Drake Castle's book (`dolk2`) - and follows it with the [`49 09` notice](script-vm/overlay-0897.md#sub-op-9-the-art-learned-notice). Port: `World::teach_hyper_art`. |
 | 9 | `[4C C9]` | PC += 2 unless `_DAT_8007BAB8 != _DAT_8007BA9C`, then halts. |
 | A / B / C | `[4C CN slot lo hi]` | Slot-table set / add / subtract - [below](#4c-ca--cb--cc-script-counters). |
 | D | `[4C CD]` | [Camera-glide wait](#4c-cd-waits-for-the-camera-glide). |
-| E | `[4C CE value]` | **Player clip override** (`0x801E2A20..0x801E2A30`): `_DAT_8007B6AC = value`, pointing a party-flagged player's walk, idle and run at scene-bank records `base + value - 1`. Scene entry zeroes it; used by `jagaroom`, `urudre1` ([`field-locomotion.md`](field-locomotion.md#the-clip-base-and-the-settle-tail)). |
+| E | `[4C CE value]` | **Player clip override** (`0x801E2A20..0x801E2A30`): `_DAT_8007B6AC = value`, pointing a party-flagged player's walk, idle and run at scene-bank records `base + value - 1`. Scene entry zeroes it; used by `jagaroom`, `urudre1` ([`field-locomotion/clip-base-settle.md`](field-locomotion/clip-base-settle.md)). |
 | F | `[4C CF x z]` | [Script camera-focus override](#4c-cf-is-the-script-camera-focus-override). |
 
 #### `4C C1`: fog-region enable reset
@@ -672,7 +672,7 @@ The actor draw passes the whole `+0x74` word to the prim dispatcher
 `FUN_80043390` (`lw a1,0x74(s0)` at `0x8001B46C`). Its low 24 bits are the
 depth cue's far colour; its top byte is ORed into every packet the dispatcher
 builds - bit 31 into the command's semi-transparency bit, bits 24..=25 into
-each textured packet's texpage ABR ([`renderer-port.md`](renderer-port.md#semi-transparency)).
+each textured packet's texpage ABR ([`renderer-port/psx-rendering.md`](renderer-port/psx-rendering.md#semi-transparency)).
 A non-zero top byte also engages the cue with `IR0 = +0x78 | 1`
 (`0x800433C0..0x800433CC`), which at a zero `+0x78` is the identity.
 
@@ -859,7 +859,7 @@ stride, walking successive `vdf_idx` values.
 | 5 | `[4C E5 lo mid hi]` | **Casino coin delta** - [below](#4c-e5-casino-coin-delta). |
 | 6 | 8 bytes | `FUN_801D8280`. |
 | 7 | 7 bytes | Camera animate: 24-bit LE target + 16-bit LE duration; `func_0x8003C5F0` tween, or an instant write when the duration is 0. |
-| 8 | 10 bytes | The crawl roller's control op ([cutscene.md](cutscene.md#narration-playback---the-crawl-roller-fun_80037174)): `w3 = 0` seeds the geometry words `+0x4C/+0x4E/+0x50`, `1` pauses the live roller or writes its release count `+0x52`, `2` resumes it, `3` kills it. Port `FieldHostImpl::configure_crawl_roller`. |
+| 8 | 10 bytes | The crawl roller's control op ([cutscene.md](cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174)): `w3 = 0` seeds the geometry words `+0x4C/+0x4E/+0x50`, `1` pauses the live roller or writes its release count `+0x52`, `2` resumes it, `3` kills it. Port `FieldHostImpl::configure_crawl_roller`. |
 | 9 | `[4C E9]` | Clear `_DAT_8007B9C4`; PC += 2. |
 | A | `[4C EA]` | Call `func_0x8003C7EC` and advance past the op. |
 | B | `[4C EB actor lo hi]` | Guard - [below](#4c-eb-actor-guard). |
@@ -873,7 +873,7 @@ Resolves `actor_id` via `FUN_8003C83C` and copies that actor's
 `+0x14`/`+0x16`/`+0x18` position and `+0x26` facing **into the executing
 context** - in the ext form `CC <target> E3 <src>` the target lands on the
 source's spot, the dolk2 market-swap seat primitive
-([script-vm § mid-visit re-arrangement](script-vm.md#mid-visit-npc-re-arrangement-beats-dolk2-market-swap--garmel-boss-staging)).
+([script-vm § mid-visit re-arrangement](script-vm/flag-actor-lists.md#mid-visit-npc-re-arrangement-beats-dolk2-market-swap--garmel-boss-staging)).
 A ctx with the inverted-Y bit `0x20000000` also gets `+0x8E = -src_y`, and
 only a **player** ctx refreshes the camera scroll (`0x801E3178..0x801E31AC`).
 Arm `0x801E3108..0x801E31B0`; PC += 3 (in the `j 0x801E00BC` delay slot on
@@ -1133,7 +1133,24 @@ next poses the new mesh's parts, whatever the old model's count was. `dolk`
 seven-part monster into four-part people (`CC 24 50 85 00` then `A2 24 1B`,
 `CC 25 50 86 00` then `A2 25 1C`); the port drops the slot's bound bone count
 on a new model (`World::set_field_npc_live_model`), which had refused the
-four-bone clips and drawn each person under the monster's pose. The census counts hundreds of
+four-bone clips and drawn each person under the monster's pose.
+
+The cleared `+0x5C` freezes the actor's clip until a script writes the next move.
+The clip consumer `FUN_800204F8` steps nothing while `+0x5C` reads `<= 0`
+(`blez a0,0x80020730` at `0x8002052C`), and the re-stage keeps the clip pointer
+`+0x4C` and the cursor `+0x68` (it zeroes `+0x7C` and the render node's
+`+0x94..+0x98`, and sets its `+0x9A` to `-1`, at `0x800211B4..0x800211EC`), so the
+model draw `FUN_8001B964` poses the mesh off the old clip at the frozen cursor
+(`lhu v0,0x68(s0)` / `lw s8,0x4c(s0)` at `0x8001BAC0`). `uru` `P2[35]` re-models
+its eight bodies to the model they already wear (`CC 1C..23 50 4B 00`) at vsync
+`1377` of `uru_p2_32`, and the retail film holds every body's cursor there (flat
+`33` at `608`) until the record binds clip `65` again at `1811`. The re-stage runs
+from a record context on list `0` or from the actor's own stream, both ahead of the
+actor's consumer, so the frame's step is already lost; the port's anim tick runs
+ahead of the field VM and takes that step back (`World::hold_npc_clip`,
+`FieldNpcState::clip_held`), on both hosts.
+
+The census counts hundreds of
 clean sites across most field scenes. Aimed at the player (`CC F8 50 ..`, four
 sites: `jagaroom` twice with `0x26`, `urudre1` with `0x5D` and then `0xF0`) it
 resolves through `FUN_8003C83C` to the player object, so the party-bank bit and
@@ -1189,7 +1206,7 @@ executing context, or the `CC <t> 51` target):
    The sampler also rewrites the actor's near-bucket bit `0x800000` from the new
    tile's object-grid cell (set without `0x1000`, `0x800192F8..0x80019350`), so an
    actor seated on a placed object's floor draws ten ordering-table buckets nearer
-   ([renderer-port.md](renderer-port.md#the-field-sorts-by-each-primitives-link)):
+   ([renderer-port.md](renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)):
    `dolk2` `P2[7]`'s `CC 46 51 49 78 00 0C` puts King Drake in his throne, in front
    of its back.
    The parked-sentinel tile `(0x7F, 0x7F)` seats the player in the hide box like
@@ -1198,7 +1215,7 @@ executing context, or the `CC <t> 51` target):
    re-centres on that tile.
 4. **Clip.** On the player (`0x801E1954..0x801E1A3C`) the `move_id` is the
    clip base `_DAT_8007BDD8`, picked and bound at once
-   ([`field-locomotion.md`](field-locomotion.md#the-clip-base-and-the-settle-tail)).
+   ([`field-locomotion/clip-base-settle.md`](field-locomotion/clip-base-settle.md)).
    On anyone else (`0x801E1A68..0x801E1AB4`) it records the tile in
    `+0x8C` / `+0x8D`, stores the byte into `+0x5C` with `+0x5E = -2` and
    calls `FUN_800204F8`, which re-binds and restarts the clip whatever was
@@ -1257,7 +1274,7 @@ an item the player is *wearing* still removes it.
 - **Both arms advance by 3.** The `addiu s8, s8, 0x3` rides the `jal 0x800430AC`
   delay slot, and the `bne` that skips that `jal` targets `0x801E00B8`, the
   shared advancing exit. There is no poll and no halt
-  ([`script-vm.md`](script-vm.md#intra-function-label-catalogue) explains the
+  ([`script-vm/quirks-tooling.md`](script-vm/quirks-tooling.md#intra-function-label-catalogue) explains the
   `switchD_801e00f4::default()` trap).
 
 63 sites (34 with a clean walker run-up) across 13 scenes, among them `balden`,
@@ -1309,20 +1326,20 @@ scheduled actor; **the script never waits on it**.
 
 | Sub | Slot | Notes |
 |---|---|---|
-| 0 | `ctx[+0x72]` | Plain s16 write or ramp. Speed multiplier and draw scale (`0` = not drawn); aimed at `0xF8` it lands on the player ([world-map.md](world-map.md#overworld-walk-speed-and-clip)). The ramp (`0x801E118C`) runs on whichever actor the op resolved, placements and objects included: `stone` P2[6] hides Gi Delilas with `CC 13 40 00 00 00 00` and grows him in with `CC 13 40 00 10 08 00`. |
+| 0 | `ctx[+0x72]` | Plain s16 write or ramp. Speed multiplier and draw scale (`0` = not drawn); aimed at `0xF8` it lands on the player ([world-map.md](world-map/walking.md#overworld-walk-speed-and-clip)). The ramp (`0x801E118C`) runs on whichever actor the op resolved, placements and objects included: `stone` P2[6] hides Gi Delilas with `CC 13 40 00 00 00 00` and grows him in with `CC 13 40 00 10 08 00`. |
 | 1 | `ctx[+0x6A]` | Input is `value >> 1` (signed halve), with a zero result replaced by `1` (`0x801E11B4..0x801E11C0`); a negative rate stays negative. The actor's clip rate - [below](#4c-41-the-clip-rate). |
 | 2 | `ctx[+0x8E]` | When ramp == 0 and `flags & 0x20000000`, also writes `world_y = -value`. |
 | 3 | `ctx[+0x24]` | Plain s16 write or ramp (`0x801E1234`). No jump. The actor's X Euler angle, which the actor draw composes. |
 | 4 | `ctx[+0x28]` | Plain s16 write or ramp (`0x801E126C`). No jump. The Z Euler angle. |
 | 5 | `actor[+0x44].{0x9A,0x94,0x96,0x98}` | 11-byte instruction - [below](#4c-45-the-11-byte-form). |
-| 6 | `_DAT_8007B92C` | Gated by `_DAT_800845A8 == 0`; when set, the gate clears both 6 and 7. The rumble pulse word (`gp+0x614`): port `World::rumble`, which both play hosts hand to the controller ([audio.md](audio.md#not-ssapi-the-0x801ce628-cluster-is-libpad)). |
+| 6 | `_DAT_8007B92C` | Gated by `_DAT_800845A8 == 0`; when set, the gate clears both 6 and 7. The rumble pulse word (`gp+0x614`): port `World::rumble`, which both play hosts hand to the controller ([audio.md](audio/libpad-rumble.md#not-ssapi-the-0x801ce628-cluster-is-libpad)). |
 | 7 | `_DAT_8007B930` | Sister of sub-6: the large motor's level (`gp+0x618`). |
 | 8 | `ctx[+0x26]` | Plain s16 write or ramp. The actor's drawn heading: nilboa's Delilas pair (`P1[4]` / `P1[5]`) stand at `0x300` from their spawn prologue's `4C 48 00 03 00 00`. Port: `FieldActorHost::set_actor_heading` and the sub-8 ramp into `World::npcs.heading_ramps`. |
 | 9 | `_DAT_801C6EA4 + 0x4A` *or* player-relative *or* delta-bank | Branched on two bits of `_DAT_1F800394` - see below. |
 | A | `_DAT_8007BCD0` | Plain global write or ramp. |
 | B | `_DAT_8007BCD4` | Sister of A. |
 | C | `_DAT_8007BCD8` | Sister of A. |
-| D | `_DAT_8007B910` | Value `(input * _DAT_8008457C) >> 12` - a fixed-point fraction of the configured **audio** level, so `0x1000` means 100% ([battle-action.md](battle-action.md#the-_dat_8007b910-ramps-are-an-audio-duck)). Port: the session's BGM duck (`World::take_field_audio_duck`, as a percentage), ramped one unit a frame rather than over `ticks`; the MAN load's reset restores it. |
+| D | `_DAT_8007B910` | Value `(input * _DAT_8008457C) >> 12` - a fixed-point fraction of the configured **audio** level, so `0x1000` means 100% ([battle-action-helpers.md](battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck)). Port: the session's BGM duck (`World::take_field_audio_duck`, as a percentage), ramped one unit a frame rather than over `ticks`; the MAN load's reset restores it. |
 | E / F | - | No `case` arm: the inner `default:` prints `"SUB_40_ERROR"` and returns the PC the head already advanced, so the op steps 6 bytes like the rest. |
 
 **Sub-3 and sub-4 do not jump.** Each arm either calls `FUN_8003CE9C` and
@@ -1339,7 +1356,7 @@ immediate arm's. An actor carrying `+0x10 & 0x20000000` takes
 (`FUN_8003BC08`, [motion-vm.md](motion-vm.md)) instead of the ground sample.
 A `.MAP` placed object is drawn at its actor, and the height is absolute (not
 an offset from the object's `.MAP` seat - see
-[renderer.md](renderer.md#field-static-object-placement-town01)), so this is how a script
+[renderer.md](renderer/vram.md#field-static-object-placement-town01)), so this is how a script
 lifts or drops scenery: `chitei2`'s boulder pieces (partition-0 records 28..30) raise
 the bit (`31 1D`) and park at `700` in their spawn prologue, and the collapse
 beat (P2[17]) seats them at the foot of the escape stairs with `A3` and tweens
@@ -1680,7 +1697,7 @@ the init sweep, the bound objects on those rungs stay where they spawned.
 The exception is an object whose bind prologue raises the floor-follow class
 (`31 11`): the actor tick re-samples its floor every tick it is in view, so it
 rides the ladder like the ground. `rikuroa`'s summit cliff is one
-([renderer.md](renderer.md#field-static-object-placement-town01)).
+([renderer.md](renderer/vram.md#field-static-object-placement-town01)).
 
 On `jouina` and `concnow` almost every moving vertex is ground: `concnow`'s
 animated rungs touch about 3500 ground vertices against about 120 translated
@@ -1762,7 +1779,7 @@ others. The census is `crates/engine-scene/tests/object_record_placement_ops_dis
 The cutscene timeline and the placement channels step every cross-context
 op on the resolved channel's context, and the system script steps these
 sub-ops there too (`step_on_resolved_channel`; the runner table is in
-[`script-vm.md`](script-vm.md#which-context-an-op-runs-on)). The prop runner
+[`script-vm/scheduling.md`](script-vm/scheduling.md#which-context-an-op-runs-on)). The prop runner
 (`World::step_prop_interaction`) and the talk runner
 (`World::drive_inline_dialogue`) run on a stand-in context of their own, so
 they route the resolved-actor sub-ops above (`is_resolved_actor_4c`) onto the

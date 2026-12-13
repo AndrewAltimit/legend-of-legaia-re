@@ -201,14 +201,32 @@ impl World {
                     // cleared, `0x10 + slot` set.
                     self.party.party_leader_slot = Some(slot);
                     self.party.party_actor_slots = vec![Some(slot)];
+                    // `sb v1,0x458(v0)` at `0x801D2B08` is the present-party
+                    // list's head (`0x80084598`), the list the battle party
+                    // table is rebuilt from: the incoming leader fights
+                    // first and the battle pre-stage reads their file.
+                    // The talk's arm collapsed the list to one (count `1`
+                    // at `0x80084594`), so the table holds the new leader
+                    // alone until the lock drops and the party comes back.
+                    self.set_active_party(vec![slot]);
                     self.system_flag_clear(0x10);
                     self.system_flag_clear(0x11);
                     self.system_flag_clear(0x12);
                     self.system_flag_set(0x10 + u16::from(slot));
                 }
                 LeaderSwapEffect::RefreshParty => {
-                    // Retail `FUN_801DE190` rebuilds the party display; the
-                    // engine's display derives from `party_actor_slots`.
+                    // Retail `FUN_801DE190` rebuilds the battle party table
+                    // `DAT_8007BD10` from the list (`0x801D2B24`); the
+                    // engine's display derives from `party_actor_slots` and
+                    // its table from `active_party`. Then `sb zero` to
+                    // `DAT_8007B648` (`0x801D2B3C`) restarts the battle
+                    // pre-stage's loader on the new table: `nilboa`'s Delilas
+                    // intro swaps Gala for Vahn on vsync `319` and the loader
+                    // reads `PLAYER1` (a store watch of `0x80084598` and
+                    // `0x8007BD10`).
+                    if self.toggles.field_battle_prestage {
+                        self.restart_battle_prestage_loader();
+                    }
                 }
                 LeaderSwapEffect::RecentreCamera { slot } => {
                     // The player takes the incoming participant's pose

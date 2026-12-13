@@ -32,7 +32,7 @@
       "cues": {
         "retail": 2,
         "paired": 2,
-        "widest": 2,
+        "widest": 8,
         "engine_only": 0
       },
       "heard": {
@@ -59,13 +59,13 @@
       "cues": {
         "retail": 1,
         "paired": 1,
-        "widest": 0,
+        "widest": 1,
         "engine_only": 0
       },
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 3,
+        "widest": 1,
         "engine_only": 0
       },
       "word": {
@@ -146,7 +146,7 @@
       "heard": {
         "retail": 6,
         "paired": 6,
-        "widest": 3,
+        "widest": 1,
         "engine_only": 0
       },
       "word": {
@@ -281,7 +281,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 2,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -320,7 +320,7 @@
       "emitter": {
         "retail": 1,
         "paired": 1,
-        "widest": 5,
+        "widest": 4,
         "engine_only": 0
       }
     },
@@ -329,7 +329,7 @@
       "cues": {
         "retail": 13,
         "paired": 13,
-        "widest": 2,
+        "widest": 0,
         "engine_only": 0
       },
       "heard": {
@@ -383,7 +383,7 @@
       "cues": {
         "retail": 1,
         "paired": 1,
-        "widest": 0,
+        "widest": 1,
         "engine_only": 0
       },
       "heard": {
@@ -401,7 +401,7 @@
       "emitter": {
         "retail": 1,
         "paired": 1,
-        "widest": 1,
+        "widest": 2,
         "engine_only": 0
       }
     },

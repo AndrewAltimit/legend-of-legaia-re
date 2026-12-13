@@ -436,7 +436,7 @@ the same state by name:
 
 One teardown is earlier than the mode switch. The engine stages a cast
 module's spawn records as data and runs its tick body separately
-([`cast-module.md`](cast-module.md#staged-records-end-with-their-action)), so
+([`cast-module.md`](cast-module/port-spawns.md#staged-records-end-with-their-action)), so
 nothing halts a record the module code would have halted, and many records are
 infinite loops. `World::step_battle` retires that scene when the action SM
 opens the next action (state `0x00`).
@@ -608,7 +608,7 @@ Its builder is SCUS code, so unlike the ribbon it draws in every mode.
 
 With a texture mode other than `0` the quad is an `FT4`, which PCSX-Redux walks
 whole where it splits a `GT4`. The arm tags it so (`TSB_FLAT_QUAD_BIT`) for the
-[capture rule](renderer-port.md#the-native-target). The Genesis Tree's revival
+[capture rule](renderer-port/native-target.md). The Genesis Tree's revival
 sheets (`map01_tree_revival_cutscene`, code `0x2E`, CLUT `0x774A`, up to `300`
 pixels wide) are the case: `.971` by triangles, `.986` by the walk.
 
@@ -663,7 +663,7 @@ previous draw's.
 
 Besides move-VM op `0x13`, three callers reach it directly: the battle ground
 shadow, the field battle-intro ring and Baka Fighter's floor disc
-([renderer.md](renderer.md#the-ground-shadow)).
+([renderer.md](renderer/battle-actor.md#the-ground-shadow)).
 
 **Arguments.** `count = packed & 0xFF`, `phase = packed >> 8` (a logical
 shift). From `src`:

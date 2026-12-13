@@ -3,6 +3,48 @@
 use super::*;
 
 impl Camera {
+    /// Eye X / Y as a record reads them this frame: the player tick has
+    /// already taken its shake step (`FUN_801D9D30`, ahead of every record
+    /// slice), which the port's camera takes after routing the frame's
+    /// script events. A glide arms from the live globals (`FUN_801DD310`
+    /// copies them into its pair block), so it starts from the eye with
+    /// the last pair taken out and this frame's put in: `jouind` `P2[4]`'s
+    /// glide at vsync `1110` runs `(-9, -2)` off retail's first pose armed
+    /// from the eye before the step. An axis a snap wrote earlier in the
+    /// frame holds the snap's value (`deroa` `P2[9]` at vsync `1416` snaps,
+    /// then glides the focus), and nothing changes where the pair the tick
+    /// will draw is not known yet.
+    ///
+    /// REF: FUN_801D1344, FUN_801DD310
+    fn eye_after_player_shake<W: CameraWorld + ?Sized>(&self, world: &W) -> [i32; 2] {
+        let mut eye = [self.globals.0[3], self.globals.0[4]];
+        // No player, no tick: [`Self::held_shake`] stands down the same way.
+        if world.player_world_pos().is_none() {
+            return eye;
+        }
+        let amplitude = u32::from(world.camera_shake_amplitude_at_player_tick());
+        let draws = match world.peek_player_shake_draws() {
+            Some(draws) => draws,
+            None if amplitude == 0 => [0, 0],
+            None => return eye,
+        };
+        let snapped = eye;
+        let mut offset = self.zone.shake_offset;
+        legaia_engine_camera::battle_camera::apply_shake_drawn(
+            &mut eye,
+            &mut offset,
+            amplitude,
+            draws,
+        );
+        // An axis a snap earlier in the frame wrote holds the snap's value.
+        for axis in 0..2 {
+            if self.zone.script_eye_written[axis] {
+                eye[axis] = snapped[axis];
+            }
+        }
+        eye
+    }
+
     /// REF: FUN_801DE084
     pub fn route_camera_events<W: CameraWorld + ?Sized>(&mut self, world: &mut W) -> usize {
         // The camera-zone arms of op `0x4C` (nibble-3 sub-8/9/D/E and
@@ -11,6 +53,7 @@ impl Camera {
         // before `tick`, so this is the one drain point.
         self.zone.pending.extend(world.take_camera_zone_requests());
         self.zone.script_snapped = false;
+        self.zone.script_eye_written = [false; 2];
         // The player tick's per-frame zone re-query leads the frame, so its
         // block (and visible-tile window) lands before the frame's script
         // events: a record's Configure, op `0x46` or LOAD overwrites it, as
@@ -90,6 +133,9 @@ impl Camera {
                     // eye-space translation trio (slots 3/4/5) had no engine
                     // representation at all, so every scripted shot rendered
                     // and traced from the follow orbit's fixed height.
+                    // The spawn frame's ease is the player tick's, ahead
+                    // of the record's first beat.
+                    self.ease_ahead_of_spawn_slice(world);
                     self.script_owns_focus = true;
                     // The Configure arm (`0x801DF0F0..0x801DF1F4`) stages
                     // the LIVE globals (`FUN_801DDFE4` -> `FUN_801DE004`,
@@ -116,13 +162,18 @@ impl Camera {
                     if apply_trigger == 0 {
                         self.globals = target;
                         self.mover = None;
+                        for (axis, written) in self.zone.script_eye_written.iter_mut().enumerate() {
+                            *written |= params.iter().any(|p| usize::from(p.slot) == 3 + axis);
+                        }
                     } else {
                         // A fresh mover linked behind the walk's last node
                         // steps from the next frame; a live one keeps its
                         // node and steps this frame.
                         self.mover_first_step_waits = after_walk && self.mover.is_none();
                         let mut mv = self.mover.take().unwrap_or_default();
-                        mv.arm(self.globals.0, target.0, apply_trigger, mode);
+                        let mut live = self.globals.0;
+                        [live[3], live[4]] = self.eye_after_player_shake(world);
+                        mv.arm(live, target.0, apply_trigger, mode);
                         self.mover = Some(mv);
                     }
                     if std::env::var_os("LEGAIA_DIAG_CAMERA").is_some() {
@@ -158,8 +209,9 @@ impl Camera {
                     mode,
                 } => {
                     let after_walk = apply_trigger > 0 && world.take_glide_arm_after_walk();
+                    let at = world.take_apply_player();
                     let fresh = self.mover.is_none();
-                    self.apply_follow_shot(world, apply_trigger, mode);
+                    self.apply_follow_shot(world, apply_trigger, mode, at);
                     self.mover_first_step_waits = after_walk && fresh && self.mover.is_some();
                     applied += 1;
                 }
@@ -239,5 +291,35 @@ impl Camera {
         // load in this frame's `tick` reaches the emitter one frame later.
         world.set_fog_view_window(self.zone.view_window);
         applied
+    }
+
+    /// Publish the view the camera's tick leaves this vsync, under the same
+    /// ownership [`Self::route_camera_events`] publishes the cull's by.
+    ///
+    /// Retail's player tick runs the follow ease at the head of the frame
+    /// (`FUN_801DB510` at `0x801D1834`) and builds the view at its tail
+    /// (`FUN_800172C0`), and the draw walk `FUN_8001ADA4` runs after every
+    /// actor's tick: a frame draws through the camera its own tick moved. The
+    /// port's camera ticks after the world, so the cull view routed at the
+    /// head of the next tick still holds the camera from before this one;
+    /// the frame-cost re-price on the vsync after a frame opens reads this
+    /// one instead. `korb3` `P2[2]`'s walk-on frame pins the focus on the
+    /// seated player (`(4938, 4718)` to `(4800, 2880)`), and its draw takes
+    /// in the larger window there: retail's frame costs `559` hblanks and
+    /// runs `3` vsyncs where the port priced the old view at `427` and ran
+    /// `2`, putting the walker's steps on another grid for the beat.
+    ///
+    /// REF: FUN_801D1344, FUN_801DB510, FUN_800172C0, FUN_8001ADA4
+    pub fn publish_frame_view<W: CameraWorld + ?Sized>(&self, world: &mut W) {
+        let owned = self.zone.active || self.zone.prev_scripted;
+        let attr_box = world.region_attributes().box_bytes;
+        world.set_frame_view(
+            owned.then(|| FieldCullView {
+                focus_stored: [self.globals.0[6], self.globals.0[8]],
+                attr_box,
+                window: self.zone.view_window,
+            }),
+            owned.then_some(self.globals),
+        );
     }
 }

@@ -4,9 +4,12 @@
 //! `FUN_80017BEC` and the map init's fallback-window stamp
 //! (`FUN_8003AEB0`, `0x8003AFA8..0x8003B018`) run first. Held against
 //! `walk_on_crossing` and `walk_on_repoll`, and the two stamps against
-//! `refresh_object_grid_marks` and `stamp_fallback_walk_on_cells`.
+//! `refresh_object_grid_marks` and `stamp_fallback_walk_on_cells`; the kind-1
+//! arm's clip reset under `_DAT_8007B6A8` against `field_walk_on_clip_reset`.
 
 use crate::common::{Rng, disc, scus_cpu};
+use legaia_engine_core::world::World;
+use legaia_engine_field::field_player_clip::BASE_IDLE;
 use legaia_engine_field::field_regions::{
     MAP_TRIGGER_FALLBACK_OFFSET, parse_intra_scene_teleports, parse_tile_triggers,
     refresh_object_grid_marks, stamp_fallback_walk_on_cells,
@@ -33,6 +36,10 @@ const LAST_Z: u32 = 0x8007_BDCC;
 const DEST_X: u32 = 0x8007_BDD0;
 const DEST_Z: u32 = 0x8007_BDD4;
 const CLIP_GATE: u32 = 0x8007_B6A8;
+const CLIP_BASE: u32 = 0x8007_BDD8;
+const PLAYER_PTR: u32 = 0x8007_C364;
+const PLAYER: u32 = 0x8013_8000;
+const PARTY_BANK: u32 = 0x0100_0000;
 const SCRATCH_FLAGS: u32 = 0x1F80_0394;
 const REPOLL: u32 = 0x0008_0000;
 const FALLBACK_LEN: usize = 0x2000;
@@ -92,6 +99,9 @@ struct Outcome {
     warp: Option<(u8, u8)>,
     /// The crossing tile left in `(_DAT_8007BDC8, _DAT_8007BDCC)`.
     last: (u32, u32),
+    /// The clip base back at idle and the player's party-bank bit raised
+    /// (`0x801D218C..0x801D21BC`, under `_DAT_8007B6A8`).
+    clip_reset: bool,
 }
 
 #[test]
@@ -114,6 +124,7 @@ fn the_walk_on_dispatch_runs_what_retail_runs() {
     cpu.stub(INIT_STAMP_END, 0);
     let mut rng = Rng(0x5741_4C4B);
     let (mut scenes, mut crossings, mut spawns, mut warps, mut filtered) = (0, 0, 0, 0, 0);
+    let mut resets = 0;
     let mut fallback_stamped = 0;
     let mut failures = Vec::new();
     for name in index.cdname_scene_names() {
@@ -189,7 +200,15 @@ fn the_walk_on_dispatch_runs_what_retail_runs() {
                 cpu.mem
                     .wr32(ACTOR + 0x10, if locked { MOVEMENT_LOCK } else { 0 });
                 cpu.mem.wr32(WARP_TIMER, 0);
-                cpu.mem.wr8(CLIP_GATE, 0);
+                // The per-scene flag `_DAT_8007B6A8` (the port's
+                // `scene_save_allowed`), with the clip base off idle and the
+                // player's party-bank bit down, so the kind-1 arm's reset
+                // shows.
+                let gate = rng.below(2) == 0;
+                cpu.mem.wr8(CLIP_GATE, u8::from(gate));
+                cpu.mem.wr32(CLIP_BASE, 3);
+                cpu.mem.wr32(PLAYER_PTR, PLAYER);
+                cpu.mem.wr32(PLAYER + 0x10, 0);
                 cpu.mem.wr32(SCRATCH_FLAGS, if repoll { REPOLL } else { 0 });
                 // A crossing from anywhere, or a step along one axis: the
                 // tile test compares x (`0x801D2088`) and z (`0x801D209C`)
@@ -215,6 +234,20 @@ fn the_walk_on_dispatch_runs_what_retail_runs() {
                     warp: (cpu.mem.rd32(WARP_TIMER) == 0x26)
                         .then(|| (cpu.mem.rd32(DEST_X) as u8, cpu.mem.rd32(DEST_Z) as u8)),
                     last: (cpu.mem.rd32(LAST_X), cpu.mem.rd32(LAST_Z)),
+                    clip_reset: cpu.mem.rd32(CLIP_BASE) == 2
+                        && cpu.mem.rd32(PLAYER + 0x10) & PARTY_BANK != 0,
+                };
+                // The port's reset, as the scene host calls it on the
+                // changed-tile arm's kind-1 hit.
+                let port_reset = |hit: bool| {
+                    let mut w = World::new();
+                    w.party.scene_save_allowed = gate;
+                    w.locomotion.clip_base = 3;
+                    w.locomotion.player_party_bank = false;
+                    if hit {
+                        w.field_walk_on_clip_reset();
+                    }
+                    w.locomotion.clip_base == BASE_IDLE && w.locomotion.player_party_bank
                 };
 
                 let tile = (tx, tz);
@@ -233,6 +266,7 @@ fn the_walk_on_dispatch_runs_what_retail_runs() {
                             }),
                         warp: None,
                         last,
+                        clip_reset: port_reset(false),
                     }
                 } else {
                     let c = walk_on_crossing(cell, locked, tile, &tables);
@@ -245,11 +279,13 @@ fn the_walk_on_dispatch_runs_what_retail_runs() {
                                 u32::from(t.gate),
                             )
                         }),
+                        clip_reset: port_reset(c.kind1.is_some()),
                         warp: c.warp,
                         last: (u32::from(tx), u32::from(tz)),
                     }
                 };
                 crossings += 1;
+                resets += usize::from(retail.clip_reset);
                 spawns += usize::from(retail.dispatch.is_some_and(|d| d.3 != 0));
                 warps += usize::from(retail.warp.is_some());
                 let any_table = tables
@@ -276,13 +312,13 @@ fn the_walk_on_dispatch_runs_what_retail_runs() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     eprintln!(
-        "{scenes} scenes, {crossings} crossings, {spawns} spawns, {warps} warps, \
+        "{scenes} scenes, {crossings} crossings, {spawns} spawns, {warps} warps, {resets} clip resets, \
          {filtered} table tiles the cell filter stops, {fallback_stamped} cells only the \
          fallback stamp marks"
     );
     assert!(
-        scenes > 100 && spawns > 100 && warps > 50,
-        "{scenes} {spawns} {warps}"
+        scenes > 100 && spawns > 100 && warps > 50 && resets > 100,
+        "{scenes} {spawns} {warps} {resets}"
     );
 }
 

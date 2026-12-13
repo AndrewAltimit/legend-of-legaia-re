@@ -1773,6 +1773,11 @@ def opening_pass_wind(out: Path, cast: int) -> int:
     short), so the angle is wound on for the pass and the pass taken back off as above:
     `kor_gaza_166_astral_wave` (step `4`, frame `268` in the RAM, `269` on five rows)
     read `.9482` with the pass left on and `.9841` with it off.
+
+    The first row need not hold the counter `step + 1` rows: `uru2_nurga_glare` (step `4`,
+    frame `145` in the RAM, `146` on three rows) holds the row's own seed word, so the
+    state stands ahead of the pass's head draw and its wind alike. With the pass left on
+    its horizon mist stood two units round and the film read `.9666`; taken off, `.9986`.
     """
     try:
         with open(out / "retail" / "meta.csv", newline="") as f:
@@ -1788,6 +1793,11 @@ def opening_pass_wind(out: Path, cast: int) -> int:
     # A state saved before the pass: the first row reads the turned counter a vsync ahead
     # of the pass's own `step`, and `wound_state_backdrop_yaw` has wound the pass on.
     if held == step + 1 and ram is not None and ram_u32(ram, 0x8007B798) + 1 == rows[0][1]:
+        return step >> 1
+    # Saved before the pass and ahead of its head draw too (the RAM's seed word still the
+    # row's): whatever the rows hold the counter for, the RAM has not wound the pass.
+    if ram is not None and ram_u32(ram, 0x8007B798) + 1 == rows[0][1] \
+            and ram_u32(ram, 0x80009010) == rows[0][3]:
         return step >> 1
     if held != step:
         return 0
@@ -2246,7 +2256,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_BATTLE_GPU_COST"] = "1"
     # The recordings are PCSX-Redux's, and so is the engine's default CD
     # timing; `--console-cd` opts in to a console's response time
-    # (docs/subsystems/battle-stage-camera.md, "The CD stop watch").
+    # (docs/subsystems/battle-stage-camera/frame-cost-cd.md, "The CD stop watch").
     env["LEGAIA_BATTLE_CD_TIMING"] = "console" if a.console_cd else "pcsx-redux"
     # What the shell or `--engine-env` put in the child beside the seat: the
     # strict score holds only without either (`StrictConfig`).

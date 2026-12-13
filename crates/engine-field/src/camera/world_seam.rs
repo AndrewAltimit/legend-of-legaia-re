@@ -107,6 +107,12 @@ pub trait CameraWorld {
     fn take_glide_arm_after_walk(&mut self) -> bool {
         false
     }
+    /// Take where the player stood when the op-`0x45` Apply being routed
+    /// ran ([`crate::camera_rig::CameraRig::apply_players`]); `None` reads
+    /// the live position.
+    fn take_apply_player(&mut self) -> Option<[i32; 3]> {
+        None
+    }
     /// Display frames so far, one a world tick
     /// (`FrameClock::display_frames`): the vsync clock the follow ease
     /// banks toward its next pass on.
@@ -167,6 +173,25 @@ pub trait CameraWorld {
     fn camera_let_through_at_player_tick(&self) -> bool {
         self.story_flags() & crate::camera::CAMERA_LOCKED_EASE_FLAG != 0
     }
+    /// The screen-shake amplitude `_DAT_8007B630` as the player's field tick
+    /// read it for its camera leg's shake step (`FUN_801D9D30`), ahead of
+    /// the record slices that may raise or drop it later in the pass. The
+    /// default is the live word.
+    fn camera_shake_amplitude_at_player_tick(&self) -> u8 {
+        self.camera_shake_amplitude()
+    }
+    /// The two `rand()` values the player's field tick drew for its camera
+    /// leg's shake step, taken once per tick. Retail's step sits at the head
+    /// of the frame's actor walk, ahead of every record slice and object
+    /// that draws; a world that runs the camera after them draws the pair
+    /// at the player tick and lends it here. The default draws live.
+    fn take_player_shake_draws(&mut self) -> Option<[u32; 2]> {
+        None
+    }
+    /// The pair [`Self::take_player_shake_draws`] will lend, left in place.
+    fn peek_player_shake_draws(&self) -> Option<[u32; 2]> {
+        None
+    }
     /// Whether a ledge hop is in flight.
     fn ledge_hop_active(&self) -> bool;
     /// Whether the player's scripted arc is live.
@@ -186,6 +211,18 @@ pub trait CameraWorld {
     /// origin through that matrix before its near reject.
     fn set_cull_camera(
         &mut self,
+        _globals: Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
+    ) {
+    }
+    /// Publish the cull view and camera globals as the camera's tick left
+    /// them this vsync ([`crate::camera::Camera::publish_frame_view`]): the
+    /// view the frame's own draw walk reads, which the field frame-cost
+    /// model's re-price of the frame in flight takes. [`Self::set_npc_cull_view`]
+    /// and [`Self::set_cull_camera`] publish the view the next world tick's
+    /// cull reads, before the camera's tick.
+    fn set_frame_view(
+        &mut self,
+        _view: Option<FieldCullView>,
         _globals: Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
     ) {
     }

@@ -609,7 +609,7 @@
 # Each entry is really a `j epilogue` target with an `addiu s8, s8, N` PC-delta
 # prelude; calling "into" the label just supplies the PC delta and falls
 # through to the dispatcher tail. The catalogue lives in
-# `docs/subsystems/script-vm.md#intra-function-label-catalogue`. The engine
+# `docs/subsystems/script-vm/quirks-tooling.md#intra-function-label-catalogue`. The engine
 # port models each label's PC delta directly inside its dispatcher (see
 # `crates/engine-vm/src/field.rs`), so there is no separate function to port.
 "8003ee7c" = "libspu SPU common-attr / reverb-depth setter shim used by the CD-XA clip path. Thin two-call wrapper: FUN_800643c4(0, depth, depth) (SpuSetCommonAttr-style master/reverb-depth set from the s16 arg) then FUN_80062a0c(0,0,1) (CD/reverb attribute apply). No game logic; REF-listed as out-of-scope in crates/engine-scene/src/cd_dma.rs. see ghidra/scripts/funcs/8003ee7c.txt"
@@ -1906,7 +1906,7 @@
 # Slot-B cast-module code (PROT 0903..0966, base 0x801F69D8). SCOPE claims, not
 # address claims: a routine really does begin at each of these VAs. The band's
 # per-address verdicts - PORT / DATA / SCOPE-IGNORE - are tabulated in
-# docs/subsystems/cast-module.md#the-band-as-a-port-worklist; only the
+# docs/subsystems/cast-module/routine-catalogue.md#the-band-as-a-port-worklist; only the
 # SCOPE-IGNORE rows are listed here.
 #
 # A module has exactly two callable routines, both named from PROT 0898: the
@@ -1984,7 +1984,7 @@
 # ported: the frame-matched extent in the OWNING image, the spawn count quoted
 # in each reason below, and zero calls to FUN_801DD0AC / FUN_801DD4B0 /
 # FUN_801DD6B4. Verdict table:
-# docs/subsystems/cast-module.md#the-band-as-a-port-worklist
+# docs/subsystems/cast-module/routine-catalogue.md#the-band-as-a-port-worklist
 [slot_b_spawn_stagers]
 "801f7ff0" = "PROT 0935 (`cast_earthquake`) move-VM spawn stager, the 0x801F6734 row for that entry. `bnez a1` skips the body, so only arm 0 acts and it is one jal FUN_80021B04(actor+0x14, actor+0x24, 0x801F81EC, 0x1000). No damage wrapper and no write to simulation state, so its whole output is spawn records - staged by legaia_overlay_images::cast_effect_pool through World::spawn_cast_module_fx."
 "801f8eac" = "PROT 0904 (`summon_theeder`) move-VM spawn stager, the 0x801F6734 row for that entry. 1 spawn call, no damage wrapper and no write to simulation state, so its whole output is spawn records - staged by legaia_overlay_images::cast_effect_pool through World::spawn_cast_module_fx. A byte-identical copy sits at the same VA in PROT 908, 910, inherited mastering residue rather than a second call site."

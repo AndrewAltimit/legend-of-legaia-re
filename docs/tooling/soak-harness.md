@@ -614,7 +614,7 @@ regression.
 | `town0b_boss_rush_intermission_unread` | `town01+rules=bossrush`: the party stood in `town0b` under the intermission for 1800 frames while the cursor moved and supplies were bought | harness: the progress digest reads the Boss Rush screen, and the policy confirms a planned row |
 
 The field-side fixes are described with their retail evidence in
-[`script-vm.md`](../subsystems/script-vm.md#engagement-and-the-system-script);
+[`script-vm/engagement.md`](../subsystems/script-vm/engagement.md);
 the stat-up item's in
 [`item-effect-table.md`](../formats/item-effect-table.md#stat-up--buff-items-class-567).
 

@@ -5,7 +5,7 @@
 //
 // The window blends every semi prim of a frame far to near as one list
 // (engine-render psx_blend::sort_blend_list). The page orders only where the order can
-// show (docs/tooling/host-drift.md#the-cross-mesh-blend-merge), so its two predicates must
+// show (docs/tooling/host-drift/host-pair-findings.md#the-cross-mesh-blend-merge), so its two predicates must
 // say "unordered" only for blends that land the same either way round:
 //
 // - `semiCommute`, over every pair of ABR modes, against the blend equations themselves:

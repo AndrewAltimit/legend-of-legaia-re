@@ -151,7 +151,7 @@ use super::field_frame_cost::{
 };
 
 /// PCSX-Redux cycles a scanline, x 100 (`33868800 / 60 / 263`).
-const CYCLES_PER_HBLANK_X100: i64 = 214_631;
+pub(crate) const CYCLES_PER_HBLANK_X100: i64 = 214_631;
 
 /// What a primitive costs through its leaf, by kind (`flags >> 1`, index
 /// `kind - 8`), pooled over the outcomes (back face, off screen, linked)
@@ -267,6 +267,17 @@ const NPC_CYCLES: i64 = 148 + 1297;
 /// [`World::effect_clip_keeps_anchor`]: crate::world::World::effect_clip_keeps_anchor
 const CLIP_OBJECT_CYCLES: i64 = 919 + 1610 + 600;
 const CLIP_PRIM_CYCLES: i64 = 462;
+/// A quad through the clip arm: its fourth corner through `FUN_80027F00`'s
+/// two slab tests and the renderer's walk. Fitted with the triangle at
+/// [`CLIP_PRIM_CYCLES`] on three bodies none of whose primitives the slab
+/// keeps or few: `kor5` `P2[5]`'s two raised models at vsync `77` of the
+/// raise (`retail-exec actor-draws`, `149014` cycles for `10` objects,
+/// `130` triangles and `95` quads; `50104` for one object, `79` and `16`)
+/// and Zeto at vsync `700` of his line (`102780` for `6` objects, `63` and
+/// `82`, `14` kept); each lands within `2%` (`607`, `655` and `629` a quad
+/// alone). Priced as triangles, `kor5`'s pair read `17000` cycles short and
+/// the raise's first clone frame missed the `0x2D0` rung retail's crosses.
+const CLIP_QUAD_CYCLES: i64 = 617;
 const CLIP_KEPT_PRIM_CYCLES: i64 = 236;
 /// A model object a non-zero `+0x7A` sends through the shatter renderer
 /// (`0x8001BC94..0x8001BD78`): the object path's own share (`919`), the
@@ -342,6 +353,27 @@ const DEFAULT_ARM_TEXTURED_PACKET_CYCLES: i64 = 724;
 /// alike), `715` a packet past [`DEFAULT_ARM_PART_CYCLES`]: the build
 /// `FUN_80028158` runs `6881` of it, `459` a packet.
 const DEFAULT_ARM_SHAPE3_PACKET_CYCLES: i64 = 715;
+/// A default-arm part the draw-kind-`4` tail drops at its near reject
+/// (`0x8001B1A8..0x8001B1DC`) after the build: its walk entry and the build
+/// `FUN_80028158` alone. On `ropeway` `P2[31]`'s state at vsync `3226`
+/// (`captures/film-retail/_w79-s3c/states_ropeway_p2_31`, `retail-exec
+/// frame-cost --funcs 80028158 --calls` and `actor-draws`) the three plain
+/// builds of `24`, `32` and `36` packets run `7772`, `10100` and `11264`
+/// cycles, `788 + 291` a packet to the cycle, and the two dropped rings'
+/// entries `233` past their builds. A shape-`3` build's packet is
+/// `uru` `P2[34]`'s `6881` over `15` past the same set-up; a textured
+/// build's is priced as a plain one's (unmeasured).
+const DEFAULT_ARM_NEAR_PART_CYCLES: i64 = 233 + 788;
+/// A drawn plain shape-`0` build by its columns: `2260` a part, `233` a
+/// column the vertex loop runs over and `381` a packet, which land
+/// `garmel_zeto_appears_rising`'s eight arcs (`65..95` columns, one packet
+/// each, `17799..24793` cycles) and seven rings, and `rugi` `P2[72]`'s plain
+/// rings, within a few cycles of retail's draw walk.
+const DEFAULT_ARM_COLUMN_PART_CYCLES: i64 = 2260;
+const DEFAULT_ARM_COLUMN_CYCLES: i64 = 233;
+const DEFAULT_ARM_COLUMN_PACKET_CYCLES: i64 = 381;
+const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
+const DEFAULT_ARM_SHAPE3_BUILD_PACKET_CYCLES: i64 = (6881 - 788) / 15;
 /// A fog record, its half-sheets kept (`233`) and culled (`149`); each
 /// record emits two.
 const FOG_RECORD_CYCLES: i64 = 655;
@@ -486,6 +518,25 @@ const BOX_TYPING_CYCLES: i64 = 1_957;
 const BOX_HIDDEN_GLYPH_CYCLES: i64 = 52;
 const BOX_MARK_CYCLES: i64 = 290;
 const HUD_MEMBER_CYCLES: i64 = 6_565;
+
+/// The narration crawl's roller `FUN_80037174`, an actor tick on every frame
+/// a crawl is up. Each pass walks the retired pages a byte at a time to find
+/// its first live one (`0x800374F8..0x80037540`: `10` instructions and a
+/// load a byte, `12` and a load a page, so `21` and `4` over a `21`-cycle
+/// byte), then draws every text slot: the width measure `FUN_80035F04`, the
+/// row printer `FUN_80036888` and a second byte walk of the page. Measured
+/// on the interpreter (`retail-exec actor-ticks`) over the `27` states of a
+/// PCSX-Redux film of `ropeway` `P2[31]`'s fourteen-page crawl
+/// (`ropeway_field_route_walk`, vsyncs `1500..2850` every `50`): less the
+/// exact walk past the retired pages, the pass fits `285` cycles, `3808` a
+/// drawn line and `323` a byte of its page within `1300` cycles but one
+/// state (`8909` over, a line-step frame); the full crawl is `106000`
+/// cycles, `49` hblanks.
+const CRAWL_PASS_CYCLES: i64 = 285;
+const CRAWL_LINE_CYCLES: i64 = 3_808;
+const CRAWL_LINE_BYTE_CYCLES: i64 = 323;
+const CRAWL_RETIRED_PAGE_CYCLES: i64 = 4;
+const CRAWL_RETIRED_BYTE_CYCLES: i64 = 21;
 const HUD_DIGIT_CYCLES: i64 = 330;
 
 /// A cell of the kingdom overworld's ground window (`FUN_801F89B8`): the
@@ -527,6 +578,18 @@ const OVERWORLD_ACTOR_PRIM_CYCLES: i64 = 244;
 const FRAME_INTERRUPT_X100: [i64; 3] = [215, 1376, 2262];
 const VBLANK_HANDLER_X100: i64 = 1100;
 
+/// The interrupt time, in hblanks x 100, inside a field frame whose time
+/// (interrupts in) is `total_x100`: [`frame_interrupt_x100`] read the other
+/// way, by the vblanks the time spans. What a priced frame's own work is,
+/// interrupts out, is `total - frame_interrupt_in_x100(total)`.
+pub fn frame_interrupt_in_x100(total_x100: i64) -> i64 {
+    let n = (total_x100 / (263 * 100)).clamp(0, 8);
+    match n {
+        0..=2 => FRAME_INTERRUPT_X100[n as usize],
+        _ => FRAME_INTERRUPT_X100[2] + (n - 2) * VBLANK_HANDLER_X100,
+    }
+}
+
 /// The score calc's price of one note-on, on PCSX-Redux's scale: the
 /// vblank handler runs `FUN_80062F98` every vsync (`8068` cycles a call
 /// over its sequence slots and volume slides), and each note the vsync keys
@@ -543,6 +606,102 @@ const VBLANK_HANDLER_X100: i64 = 1100;
 /// Shared by the field and battle models: both frames run on the same
 /// vblank handler.
 pub const SCORE_NOTE_ON_CYCLES: i64 = 4_935;
+
+/// The score calc's price of a channel volume or pan change (controls
+/// `0x07` and `0x0A`), inclusive of its event decode `FUN_80063CEC`: the
+/// controller dispatch `FUN_8006171C` hands it to `FUN_80060EBC` /
+/// `FUN_80060F8C`, whose `FUN_8006861C` walks the voice records and re-mixes
+/// every voice of the channel's program. On `koin1b` `P2[5]`'s section start
+/// at vsync `3746` (walk-film state at vsync `3744`,
+/// `captures/film-retail/_w80-s2x11/koin1b_p2_5_states`, `retail-exec
+/// frame-cost --interrupts --calls --funcs 80062F98,80063CEC,...`) the calc
+/// runs `99440` cycles against `7605` quiet, every cycle of the rise in one
+/// decode or another: eight note-ons keying nine tones (`36659`), sixteen
+/// such changes at `1957..3743` cycles each (`35812`, `2238` mean; the dear
+/// ones re-mix more voices), three bends (`10971`), two note-offs (`3268`),
+/// eight program changes (`2272`), two other controls (`1171`), the flush of
+/// the vblank before's one key-on (`1134`) and the loop's own `548`.
+pub const SCORE_MIX_CYCLES: i64 = 2_238;
+
+/// The score calc's price of a pitch bend, inclusive of its decode
+/// (`FUN_8006166C` into `FUN_80067C1C`, which re-pitches each voice of the
+/// channel through `FUN_80067A1C`): `3353..4265` cycles on the same burst,
+/// `3657` mean.
+pub const SCORE_BEND_CYCLES: i64 = 3_657;
+
+/// The score calc's price of a note-off (a note-off event or a note-on of
+/// velocity zero), inclusive of its decode: the note handler `FUN_80061B24`
+/// keys off every voice holding the key through `FUN_80067480`. `1726`
+/// (two voices) and `1542` cycles on `koin1b` `P2[5]`'s burst, `1580` on
+/// `ropeway` `P2[31]`'s vsync-`2238` state (`_w80-s3x8/ropeway_p2_31_states`):
+/// `1616` mean.
+pub const SCORE_NOTE_OFF_CYCLES: i64 = 1_616;
+
+/// The score calc's price of a program change, inclusive of its decode
+/// (`FUN_80061BF8`, `118` cycles of its own): `284` cycles each, all eight of
+/// `koin1b` `P2[5]`'s section start.
+pub const SCORE_PROGRAM_CYCLES: i64 = 284;
+
+/// The score calc's price of a control change other than channel volume and
+/// pan, inclusive of its decode (`FUN_8006171C`'s other arms store a value
+/// and return): `413` and `758` cycles on `koin1b` `P2[5]`'s burst, `586`
+/// mean.
+pub const SCORE_CONTROL_CYCLES: i64 = 586;
+
+/// The score calc's price of a note's second and later tones: the note
+/// trigger `FUN_80066308` runs the allocation scan `FUN_80066B00` and the
+/// key-on `FUN_80065978` once for each tone of the program that covers the
+/// key (`0x800664F0..0x8006684C`). `koin1b` `P2[5]`'s burst keys nine tones
+/// from eight notes; the two-tone note's trigger runs `6902` cycles against
+/// `3844` for the seven one-tone ones (`3321..3999`), `3058` a tone more.
+pub const SCORE_EXTRA_LAYER_CYCLES: i64 = 3_058;
+
+/// The score calc's events of one vblank besides its note-ons, as the host's
+/// sequencer counts them (`Sequencer::vsync_mixes` and the rest).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScoreEvents {
+    /// Channel volume and pan changes ([`SCORE_MIX_CYCLES`]).
+    pub mixes: u32,
+    /// Pitch bends ([`SCORE_BEND_CYCLES`]).
+    pub bends: u32,
+    /// Note-offs ([`SCORE_NOTE_OFF_CYCLES`]).
+    pub note_offs: u32,
+    /// Program changes ([`SCORE_PROGRAM_CYCLES`]).
+    pub programs: u32,
+    /// Other control changes ([`SCORE_CONTROL_CYCLES`]).
+    pub controls: u32,
+    /// Tones keyed past each note-on's first ([`SCORE_EXTRA_LAYER_CYCLES`]).
+    pub extra_layers: u32,
+}
+
+/// The calc's cycles for a vblank's events besides its note-ons.
+pub fn score_event_cycles(ev: ScoreEvents) -> u32 {
+    (i64::from(ev.mixes) * SCORE_MIX_CYCLES
+        + i64::from(ev.bends) * SCORE_BEND_CYCLES
+        + i64::from(ev.note_offs) * SCORE_NOTE_OFF_CYCLES
+        + i64::from(ev.programs) * SCORE_PROGRAM_CYCLES
+        + i64::from(ev.controls) * SCORE_CONTROL_CYCLES
+        + i64::from(ev.extra_layers) * SCORE_EXTRA_LAYER_CYCLES)
+        .clamp(0, i64::from(u32::MAX)) as u32
+}
+
+/// The note-on's price split by the vblank that pays it. The calc keys the
+/// note in its own vblank (the trigger `FUN_80066308`, the voice scan
+/// `FUN_80066B00`); the flush `FUN_80065BAC` that writes the keyed voice to
+/// the SPU runs at the head of the next vblank's calc, one
+/// `SpuSetVoiceAttr` (`FUN_8006C048`) and one `_SpuAddrAlign`
+/// (`FUN_80069EE0`) a flagged voice, the KON after them. On a `ropeway`
+/// `P2[31]` film state at vsync `2234` (`retail-exec frame-cost
+/// --interrupts --marks 80062F98,80066B00,8006C048`, recording
+/// `_w80-s3x8/ropeway_p2_31_states`) the vblank that keys nine notes runs
+/// the calc `44909` cycles against `9119` on a quiet one (`3977` a note),
+/// and the next one `16591` against `7465`, nine attribute writes (`1014` a
+/// note); the twelve-note vblank at vsync `2184` trails `13202` into the
+/// next (`1015`). A frame whose time takes the keying vblank but not the
+/// next (its flush falls in the pacer's wait) pays the first part only:
+/// `ropeway`'s nine-note frame measures `505` hblanks against `488`.
+pub const SCORE_KEY_ON_CYCLES: i64 = 3_977;
+pub const SCORE_KEY_ON_FLUSH_CYCLES: i64 = 1_014;
 
 /// What a note-on costs a PCSX-Redux film's frame past
 /// [`SCORE_NOTE_ON_CYCLES`], the interpreter's price of its calls. Read off
@@ -589,6 +748,19 @@ pub fn score_fade_vsyncs(deadline: i32, vol: i32) -> u16 {
     n.clamp(0, i32::from(u16::MAX)) as u16
 }
 
+/// What a note-on keyed in a frame's opening vblank holds the frame's start
+/// back by, in hblanks x 100 (`World::delay_frame_for_opening_score`): the
+/// handler's whole time on PCSX-Redux's clock, before the pacer's return,
+/// where [`score_note_ons_x100`] is the share a spanning frame's sample
+/// shows past its neighbours. The emulator's frames measure a note-on at
+/// `3.5..4.9` hblanks (`korout_field_door_hop`'s nine at `44`,
+/// `doman_field_card_boot`'s four and five at `10..22`), and the cutscene
+/// films bound the opening hold under `4.0` (an eight-note vblank opens a
+/// `494`-hblank frame at step `2` that stays two vsyncs, `ropeway` `P2[31]`
+/// vsync `2338`) and over `1.75` (a twelve-note one carries a `505`-hblank
+/// frame to three, vsync `2184`).
+pub const SCORE_OPENING_NOTE_X100: i64 = 350;
+
 /// What `n` note-ons in one vblank add to the frame that spans it, in
 /// hblanks x 100 ([`SCORE_NOTE_ON_CYCLES`] plus
 /// [`SCORE_NOTE_ON_FILM_EXCESS_CYCLES`]).
@@ -597,19 +769,76 @@ pub fn score_note_ons_x100(n: u32) -> i64 {
         / CYCLES_PER_HBLANK_X100
 }
 
+/// What one vblank's score calc adds to the frame that spans it, in
+/// hblanks x 100: the `keyed` note-ons it keys ([`SCORE_KEY_ON_CYCLES`]
+/// and the films' [`SCORE_NOTE_ON_FILM_EXCESS_CYCLES`]) and the `flushed`
+/// ones the vblank before keyed, whose voices its flush writes
+/// ([`SCORE_KEY_ON_FLUSH_CYCLES`]).
+pub fn score_vblank_x100(keyed: u32, flushed: u32) -> i64 {
+    (i64::from(keyed) * (SCORE_KEY_ON_CYCLES + SCORE_NOTE_ON_FILM_EXCESS_CYCLES)
+        + i64::from(flushed) * SCORE_KEY_ON_FLUSH_CYCLES)
+        * 10_000
+        / CYCLES_PER_HBLANK_X100
+}
+
+/// Where a frame's time starts in its vsync, in hblanks x 100: the pacer's
+/// `VSync(step)` returns once the vblank's handler has run, and the frame
+/// time `FUN_800173BC` reads (`VSync(1)`) counts from that return, so the
+/// next vblank lands `263` less this into the frame's work, not `263`.
+/// Read off the PCSX-Redux films' frame times (the cutscene, field-sound and
+/// lane walk films, every distinct ring sample): the times stand thick to
+/// `251` and resume at `263`, with `252..257` all but empty (`16`, `1`,
+/// `10`, `2`, `10`, `9` against `113` at `251`); a frame that crosses a
+/// second vblank does the same, `514` then nothing to `521` and none
+/// thick before `526`. A frame whose time with no vblank inside would pass
+/// `252` takes the vblank, so the return sits a vblank handler
+/// ([`VBLANK_HANDLER_X100`]) into its vsync. The frame-span trace on Zeto's
+/// line reads the same offset (`11.6..12.6`) for the vblank's entry
+/// through the exception vector.
+pub const VSYNC_RETURN_OFFSET_X100: i64 = VBLANK_HANDLER_X100;
+
 /// The interrupt time, in hblanks x 100, of a frame whose work is
 /// `work_x100`: the count of vblanks its time `work + interrupts` spans,
-/// solved upward from none.
-pub fn frame_interrupt_x100(work_x100: i64) -> i64 {
+/// solved upward from none. With `from_return` the time counts from the
+/// `VSync` return [`VSYNC_RETURN_OFFSET_X100`] into the vsync, so each
+/// vblank lands that much sooner in the work.
+pub fn frame_interrupt_x100(work_x100: i64, from_return: bool) -> i64 {
     let irq = |n: i64| match n {
         0..=2 => FRAME_INTERRUPT_X100[n as usize],
         _ => FRAME_INTERRUPT_X100[2] + (n - 2) * VBLANK_HANDLER_X100,
     };
+    let offset = if from_return {
+        VSYNC_RETURN_OFFSET_X100
+    } else {
+        0
+    };
     let mut n = 0;
-    while n < 8 && work_x100 + irq(n) >= 263 * 100 * (n + 1) {
+    while n < 8 && work_x100 + irq(n) + offset >= 263 * 100 * (n + 1) {
         n += 1;
     }
     irq(n)
+}
+
+/// A data-ready interrupt of a streaming CD read, on PCSX-Redux's clock:
+/// the response dispatcher `FUN_8005DAB0` into the driver's poller
+/// `FUN_8003EF14`, through the exception vector. A cycle-stamped
+/// PCSX-Redux profile (`autorun_field_frame_profile.lua`) of `koin1b`
+/// `P2[5]`'s BGM swap read (walk-film state at vsync `3736`,
+/// `captures/film-retail/_w80-s2x11/koin1b_p2_5_states`) reads one every
+/// `0.4` vsyncs, a double-speed sector
+/// ([`READ_SECTOR_CYCLES`](legaia_engine_field::scene_transition_actor::READ_SECTOR_CYCLES)),
+/// each `3771` cycles, until the read's last sector; the vsync's other
+/// interrupts stand as they do with no read. `kor4`'s pre-stage read
+/// measures the same `3771`.
+pub const CD_SECTOR_IRQ_CYCLES: i64 = 3_771;
+
+/// The sector interrupts a frame's time takes while a CD read streams, in
+/// hblanks x 100: a share of the time, since a sector lands every
+/// `READ_SECTOR_CYCLES` whatever the frame does, and the interrupts lengthen
+/// the time they land in.
+pub fn cd_sector_irq_x100(total_x100: i64) -> i64 {
+    let period = legaia_engine_field::scene_transition_actor::READ_SECTOR_CYCLES as i64;
+    total_x100 * CD_SECTOR_IRQ_CYCLES / (period - CD_SECTOR_IRQ_CYCLES)
 }
 
 /// Fitted, not derived: the frame driver's work outside the priced passes
@@ -815,6 +1044,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.mesh_parts) * MESH_PART_CYCLES
         + n(f.mesh_part_groups) * GROUP_CYCLES
         + kinds(&f.mesh_part_kinds, &ACTOR_PRIM_CYCLES)
+        + kinds(&f.mesh_part_cued_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
         + n(f.placed_draws) * PLACED_CYCLES
         + n(f.placed_objects) * PLACED_MESH_CYCLES
         + n(f.placed_groups) * GROUP_CYCLES
@@ -848,6 +1078,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + (f.npc_outcome_cycles_x10 / 10) as i64
         + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
         + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
+        + n(f.npc_clip_quads) * (CLIP_QUAD_CYCLES - CLIP_PRIM_CYCLES)
         + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
         + n(f.npc_shatter_objects) * SHATTER_OBJECT_CYCLES
         + n(f.npc_shatter_verts) * SHATTER_VERTEX_CYCLES
@@ -870,11 +1101,24 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                 + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)) * SHEET_PART_CYCLES
                 + n(f.sprite_sheets) * SHEET_CYCLES
         }
-        + n(f.default_arm_parts) * DEFAULT_ARM_PART_CYCLES
-        + n(f.default_arm_packets).saturating_sub(n(f.default_arm_textured_packets))
+        // The drawn parts at their whole price, the near-rejected ones at
+        // their builds.
+        + (n(f.default_arm_parts) - n(f.default_arm_near_parts) - n(f.default_arm_column_parts))
+            * DEFAULT_ARM_PART_CYCLES
+        + n(f.default_arm_column_parts) * DEFAULT_ARM_COLUMN_PART_CYCLES
+        + n(f.default_arm_columns) * DEFAULT_ARM_COLUMN_CYCLES
+        + n(f.default_arm_column_packets) * DEFAULT_ARM_COLUMN_PACKET_CYCLES
+        + (n(f.default_arm_packets) - n(f.default_arm_near_packets) - n(f.default_arm_column_packets))
+            .saturating_sub(n(f.default_arm_textured_packets) - n(f.default_arm_near_textured_packets))
             * DEFAULT_ARM_PACKET_CYCLES
-        + n(f.default_arm_textured_packets) * DEFAULT_ARM_TEXTURED_PACKET_CYCLES
-        + n(f.default_arm_shape3_packets) * (DEFAULT_ARM_SHAPE3_PACKET_CYCLES - DEFAULT_ARM_PACKET_CYCLES)
+        + (n(f.default_arm_textured_packets) - n(f.default_arm_near_textured_packets))
+            * DEFAULT_ARM_TEXTURED_PACKET_CYCLES
+        + (n(f.default_arm_shape3_packets) - n(f.default_arm_near_shape3_packets))
+            * (DEFAULT_ARM_SHAPE3_PACKET_CYCLES - DEFAULT_ARM_PACKET_CYCLES)
+        + n(f.default_arm_near_parts) * DEFAULT_ARM_NEAR_PART_CYCLES
+        + n(f.default_arm_near_packets) * DEFAULT_ARM_BUILD_PACKET_CYCLES
+        + n(f.default_arm_near_shape3_packets)
+            * (DEFAULT_ARM_SHAPE3_BUILD_PACKET_CYCLES - DEFAULT_ARM_BUILD_PACKET_CYCLES)
         + n(f.morph_calls) * MORPH_CALL_CYCLES
         + n(f.morph_copied) * MORPH_COPY_CYCLES
         + n(f.morph_vertices) * MORPH_VERTEX_CYCLES;
@@ -958,6 +1202,17 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         } else {
             0
         };
+    // The narration crawl's roller.
+    let tick = tick
+        + if f.crawl_live {
+            CRAWL_PASS_CYCLES
+                + n(f.crawl_lines) * CRAWL_LINE_CYCLES
+                + n(f.crawl_line_bytes) * CRAWL_LINE_BYTE_CYCLES
+                + n(f.crawl_retired_pages) * CRAWL_RETIRED_PAGE_CYCLES
+                + n(f.crawl_retired_bytes) * CRAWL_RETIRED_BYTE_CYCLES
+        } else {
+            0
+        };
     let cycles = decoration + ground + actors + fog + tick;
     // The cyclers' measured terms, in 1/1024 hblank.
     let ticked = n(f.cycler_calls) * COST_PER_CYCLER_CALL
@@ -969,9 +1224,14 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // others.
     let irq = i64::from(VBLANK_INTERRUPT_CYCLES + OTHER_INTERRUPT_CYCLES_PER_VSYNC);
     let total_x100 = if f.irq_by_vblank {
-        work_x100 + frame_interrupt_x100(work_x100)
+        work_x100 + frame_interrupt_x100(work_x100, f.irq_from_return)
     } else {
         work_x100 + work_x100 * irq * 100 / (263 * CYCLES_PER_HBLANK_X100)
+    };
+    let total_x100 = if f.cd_sector_stream {
+        total_x100 + cd_sector_irq_x100(total_x100)
+    } else {
+        total_x100
     };
     let hb = |c: i64| (c * 100 / CYCLES_PER_HBLANK_X100) as i32;
     [
@@ -1272,6 +1532,88 @@ mod tests {
         assert!((240_000..=275_000).contains(&cycles), "{cycles}");
     }
 
+    /// `kor5` `P2[3]`'s model-45 part at the film's seat: its `32` kind-`18`
+    /// and `96` kind-`19` quads through the depth-cued leaves (`+0x74 =
+    /// 0x40905010`), `28954` cycles on retail's walk.
+    #[test]
+    fn a_cued_mesh_part_prices_on_the_tested_leaves() {
+        let mut k = [0u32; 12];
+        k[10] = 32;
+        k[11] = 96;
+        let part = |cued: bool| FieldFrameFeatures {
+            mesh_parts: 1,
+            mesh_part_objects: 1,
+            mesh_part_groups: 2,
+            mesh_part_kinds: if cued { [0; 12] } else { k },
+            mesh_part_cued_kinds: if cued { k } else { [0; 12] },
+            ..FieldFrameFeatures::default()
+        };
+        let cycles = |f: &FieldFrameFeatures| i64::from(derived_field_frame_parts(f)[2]) * 2146;
+        let base = cycles(&FieldFrameFeatures::default());
+        assert!(
+            (cycles(&part(true)) - base - 28954).abs() < 2200,
+            "{}",
+            cycles(&part(true)) - base
+        );
+        assert!(cycles(&part(false)) < cycles(&part(true)));
+    }
+
+    /// An arc costs the ring it is cut from: one packet over `84` columns is
+    /// about `22k` cycles (`garmel_zeto_appears_rising`'s `65..95`-column
+    /// arcs run `17799..24793`), where its packet alone priced `3059`; a
+    /// plain ring lands where its packets did.
+    #[test]
+    fn an_arc_prices_its_columns() {
+        let arm = |packets, columns| -> i64 {
+            let f = FieldFrameFeatures {
+                sprite_parts: 1,
+                default_arm_parts: 1,
+                default_arm_packets: packets,
+                default_arm_column_parts: 1,
+                default_arm_column_packets: packets,
+                default_arm_columns: columns,
+                ..FieldFrameFeatures::default()
+            };
+            i64::from(derived_field_frame_parts(&f)[2])
+        };
+        let base = i64::from(derived_field_frame_parts(&FieldFrameFeatures::default())[2]);
+        let arc = (arm(1, 84) - base) * 2146;
+        assert!((20_000..24_000).contains(&arc), "{arc}");
+        let ring = (arm(24, 24) - base) * 2146;
+        assert!(
+            (ring - (DEFAULT_ARM_PART_CYCLES + 24 * DEFAULT_ARM_PACKET_CYCLES)).abs() < 2200,
+            "{ring}"
+        );
+    }
+
+    /// `ropeway` `P2[31]`'s rings at vsync `3226`: the drawn one's `32`
+    /// packets at the whole price, the two behind the camera (`24` and `36`)
+    /// at their builds, `8005` and `11497` cycles on retail's walk.
+    #[test]
+    fn a_near_rejected_ring_prices_its_build() {
+        let parts = |near_parts, near_packets| -> i64 {
+            let f = FieldFrameFeatures {
+                sprite_parts: 3,
+                default_arm_parts: 3,
+                default_arm_packets: 92,
+                default_arm_near_parts: near_parts,
+                default_arm_near_packets: near_packets,
+                ..FieldFrameFeatures::default()
+            };
+            i64::from(derived_field_frame_parts(&f)[2])
+        };
+        let rings = (DEFAULT_ARM_PART_CYCLES + 32 * DEFAULT_ARM_PACKET_CYCLES)
+            + 2 * DEFAULT_ARM_NEAR_PART_CYCLES
+            + 60 * DEFAULT_ARM_BUILD_PACKET_CYCLES;
+        assert!((22334 + 8005 + 11497 - rings).abs() < 600, "{rings}");
+        // The two dropped rings take about ten hblanks off the pass.
+        assert!(
+            (9..=11).contains(&(parts(0, 0) - parts(2, 60))),
+            "{}",
+            parts(0, 0) - parts(2, 60)
+        );
+    }
+
     /// A sprite part the walk drops at its near reject costs its build
     /// (`705` cycles on `map03_field_door_hop`), not a drawn quad's `3300`;
     /// a keyframe-sheet part its sheets.
@@ -1309,6 +1651,46 @@ mod tests {
         assert!((9_000..=12_500).contains(&(one - tick)), "{one}");
     }
 
+    /// `koin1b` `P2[5]`'s BGM swap read: a sector interrupt of `3771`
+    /// cycles every `0.4` vsyncs lifts a two-vsync frame of `460` hblanks
+    /// by about `8`, the PCSX-Redux profile's `9428` cycles a vsync.
+    #[test]
+    fn a_streaming_read_prices_its_sector_interrupts() {
+        assert_eq!(cd_sector_irq_x100(0), 0);
+        let add = cd_sector_irq_x100(460 * 100);
+        assert!((770..=800).contains(&add), "{add}");
+    }
+
+    /// The same burst's events besides its note-ons: sixteen volume / pan
+    /// changes, three bends, two note-offs, eight program changes, two other
+    /// controls and a second tone: `56.5k` cycles, the `56.6k` their decodes
+    /// measure.
+    #[test]
+    fn a_burst_prices_its_events() {
+        assert_eq!(score_event_cycles(ScoreEvents::default()), 0);
+        let c = score_event_cycles(ScoreEvents {
+            mixes: 16,
+            bends: 3,
+            note_offs: 2,
+            programs: 8,
+            controls: 2,
+            extra_layers: 1,
+        });
+        assert!((56_300..=56_700).contains(&c), "{c}");
+    }
+
+    /// `ropeway` `P2[31]`'s nine-note vblank: the keys in the frame that
+    /// spans it, the flush in the frame that spans the next.
+    #[test]
+    fn a_vblank_prices_its_keys_and_the_flush_before() {
+        assert_eq!(score_vblank_x100(0, 0), 0);
+        let keys = score_vblank_x100(9, 0);
+        assert!((2_000..=2_100).contains(&keys), "{keys}");
+        let flush = score_vblank_x100(0, 9);
+        assert!((420..=430).contains(&flush), "{flush}");
+        assert!(keys + flush <= score_note_ons_x100(9) + 50);
+    }
+
     /// Ten note-ons in one vblank: `korout_field_door_hop`'s burst, about
     /// `23` hblanks of score calc on the interpreter's scale and `4.5` more
     /// on the films'.
@@ -1317,6 +1699,34 @@ mod tests {
         assert_eq!(score_note_ons_x100(0), 0);
         let ten = score_note_ons_x100(10);
         assert!((2_700..=2_800).contains(&ten), "{ten}");
+    }
+
+    /// The crawl prices its pass, its drawn lines and their bytes, and the
+    /// retired pages each pass walks past: `ropeway` `P2[31]`'s nine full
+    /// slots (`217` bytes) with none retired are `104711` cycles on the fit,
+    /// against `103398` measured.
+    #[test]
+    fn the_crawl_prices_its_lines_and_the_pages_it_walks_past() {
+        let base = derived_field_frame_parts(&FieldFrameFeatures::default())[4];
+        let crawl = |lines, bytes, pages, retired| {
+            derived_field_frame_parts(&FieldFrameFeatures {
+                crawl_live: true,
+                crawl_lines: lines,
+                crawl_line_bytes: bytes,
+                crawl_retired_pages: pages,
+                crawl_retired_bytes: retired,
+                ..FieldFrameFeatures::default()
+            })[4]
+                - base
+        };
+        let full = crawl(9, 217, 0, 0);
+        let want = (285 + 9 * 3808 + 217 * 323) * 100 / CYCLES_PER_HBLANK_X100;
+        assert!((full - want as i32).abs() <= 1, "{full} vs {want}");
+        assert!(
+            crawl(9, 217, 13, 347) > full,
+            "the walk past retired pages costs"
+        );
+        assert!(crawl(0, 0, 0, 0) <= 1, "a bare pass is under an hblank");
     }
 
     /// A player behind the near reject draws nothing: `garmel`'s Zeto
@@ -1367,13 +1777,22 @@ mod tests {
     /// each boundary.
     #[test]
     fn a_frames_interrupts_step_by_the_vblanks_it_spans() {
-        assert_eq!(frame_interrupt_x100(200 * 100), 215);
+        assert_eq!(frame_interrupt_x100(200 * 100, false), 215);
         // `260 + 2.2` stays inside the first vblank; `261 + 2.2` crosses it.
-        assert_eq!(frame_interrupt_x100(260 * 100), 215);
-        assert_eq!(frame_interrupt_x100(261 * 100), 1376);
-        assert_eq!(frame_interrupt_x100(480 * 100), 1376);
-        assert_eq!(frame_interrupt_x100(662 * 100), 2262);
-        assert_eq!(frame_interrupt_x100(780 * 100), 2262 + 1100);
+        assert_eq!(frame_interrupt_x100(260 * 100, false), 215);
+        assert_eq!(frame_interrupt_x100(261 * 100, false), 1376);
+        assert_eq!(frame_interrupt_x100(480 * 100, false), 1376);
+        assert_eq!(frame_interrupt_x100(662 * 100, false), 2262);
+        assert_eq!(frame_interrupt_x100(780 * 100, false), 2262 + 1100);
+        // From the `VSync` return the first vblank lands `11` hblanks
+        // sooner: `249 + 2.2` stays inside it, `250 + 2.2` crosses, and so
+        // on past each rung (`nilboa` `P2[11]`'s box frames, about `257` of
+        // work, run `269..286` on retail).
+        assert_eq!(frame_interrupt_x100(249 * 100, true), 215);
+        assert_eq!(frame_interrupt_x100(250 * 100, true), 1376);
+        assert_eq!(frame_interrupt_x100(257 * 100, true), 1376);
+        assert_eq!(frame_interrupt_x100(500 * 100, true), 1376);
+        assert_eq!(frame_interrupt_x100(504 * 100, true), 2262);
     }
 
     /// The party HUD's panel costs its column per member and each printed

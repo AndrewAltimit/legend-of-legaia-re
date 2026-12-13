@@ -78,6 +78,7 @@ impl World {
         if move_id != 0 && self.npcs.clip_current.get(&slot) != Some(&move_id) {
             self.npcs.anim_cues.insert(slot, (1, move_id, Vec::new()));
             self.npcs.poked_cues.remove(&slot);
+            self.npcs.poke_flags.remove(&slot);
         }
     }
 
@@ -100,6 +101,7 @@ impl World {
         if move_id != 0 {
             self.npcs.anim_cues.insert(slot, (1, move_id, Vec::new()));
             self.npcs.poked_cues.insert(slot);
+            self.npcs.poke_flags.remove(&slot);
         }
     }
 

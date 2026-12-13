@@ -153,6 +153,47 @@ const STAGE_BYTES_PORTED_BY_HAND: [u32; 24] = [
 /// PROT 0916's test ahead of the wash's end (`beq v1,zero` at `0x801F86B0`).
 const ALURU_WASH_END_GATE: u32 = 0x801F_86B0;
 
+/// Whether a site the decoder placed on every pass of its arm sits behind a
+/// branch it cannot evaluate (`PresentationSite::conditional`), so that it
+/// runs on the pass that leaves the arm and not on the arm's first tick: a
+/// countdown or settle gate ahead of the arm's way out. PROT 0932's arm `0x16`
+/// flushes its pool, spawns its white fade and clears the stage byte only
+/// once its word is spent and the party has settled
+/// (`0x801F8208..0x801F8374`); PROT 0924's arm `0xB` clears the stage byte
+/// behind its countdown (`0x801F77C8..0x801F77E0`); PROT 0930's arm `0xB`
+/// and PROT 0964's arm 1 fade out behind theirs (`0x801F7CAC`,
+/// `0x801F6E2C`). Fired on the arm's first tick, each ended its cast's
+/// picture a whole arm early.
+///
+/// The rule covers the one-off calls and the stores of state (a fade, a
+/// pool flush, a parked part, a CLUT copy, a wash field set, the stage
+/// byte). A ramp's add stays a per-pass step, an actor kill a walk over
+/// handles the arm tests one by one, and an armed wash a per-pass re-arm. A
+/// site behind a test of a word the engine carries keeps that test.
+fn gated_on_the_way_out(s: &PresentationSite, word_in: Option<(u32, i32)>) -> bool {
+    if !s.conditional || s.timing != SiteTiming::Every {
+        return false;
+    }
+    if let (Some(g), Some((va, _))) = (s.guard, word_in)
+        && g.word == va
+    {
+        return false;
+    }
+    matches!(
+        s.call,
+        PresentationCall::Fade(_)
+            | PresentationCall::FadeStore { .. }
+            | PresentationCall::PoolFlush
+            | PresentationCall::PartStore { .. }
+            | PresentationCall::VramMove { .. }
+            | PresentationCall::StageByte { .. }
+            | PresentationCall::WashField {
+                store: Some(WashStore::Set(_)),
+                ..
+            }
+    )
+}
+
 impl World {
     /// Fire the presentation calls of module `entry`'s arm `phase_in` for
     /// the tick that just ran. `body` is the trampoline-selected tick body
@@ -271,6 +312,13 @@ impl World {
             if entry == 921 && s.va == IOTA_CALLER_KILL_SITE {
                 continue;
             }
+            // PROT 0946's arm 8 drains the wash behind its countdown
+            // (`World::drain_big_wave_wash`), which the decoder cannot place.
+            if entry == 946
+                && legaia_engine_cast::cast_module_camera::WAVE_ARM8_WASH_SITES.contains(&s.va)
+            {
+                continue;
+            }
             // A site behind a test of the module's own word runs only on
             // the passes the word admits; a word the engine does not carry
             // leaves the site to its timing.
@@ -296,6 +344,7 @@ impl World {
                 _ if entry == 916 && phase_in == 0x13 && s.va > ALURU_WASH_END_GATE => {
                     SiteTiming::Pass
                 }
+                _ if gated_on_the_way_out(s, self.casting.module_pres.word_in) => SiteTiming::Pass,
                 _ => s.timing,
             };
             let once = match timing {

@@ -83,8 +83,36 @@ thread_local! {
     static IN_SITE: Cell<bool> = const { Cell::new(false) };
 }
 
+thread_local! {
+    /// Set while [`uncounted`] runs: a one-time build whose allocations are no
+    /// frame's.
+    static UNCOUNTED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Run `f` with its allocations left out of [`CountingAlloc`]'s counts, on
+/// this thread. For one-time builds that land in the measured frames only
+/// by timing: the pipeline warm-up thread compiles every pipeline over the
+/// first seconds of a run, and how many of those compiles fall past
+/// `LEGAIA_PROFILE_SKIP` depends on how fast that thread and the frames run,
+/// which swung a scene's allocations per frame by more than half between
+/// runs of one binary on a busy box. A no-op outside a `bench-alloc` build
+/// but for one thread-local store each side.
+pub fn uncounted<R>(f: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let _ = UNCOUNTED.try_with(|c| c.set(self.0));
+        }
+    }
+    let _restore = Restore(UNCOUNTED.try_with(|c| c.replace(true)).unwrap_or(false));
+    f()
+}
+
 #[inline]
 fn note_alloc(size: usize) {
+    if UNCOUNTED.try_with(Cell::get).unwrap_or(false) {
+        return;
+    }
     let n = ALLOCS.fetch_add(1, Ordering::Relaxed);
     ALLOC_BYTES.fetch_add(size as u64, Ordering::Relaxed);
     if SITES_ARMED.load(Ordering::Relaxed) && n.is_multiple_of(SITE_SAMPLE.load(Ordering::Relaxed))

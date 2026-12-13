@@ -85,8 +85,8 @@ reason. Whether a test then compares what a taken arm did is
 [checked arms](retail-kernel-differential.md#checked-arms), a mutation
 measurement that flips one branch on retail's side and asks whether a test
 fails; it is a measurement, not a gate. One form of the rung reaches further up: the shadow walks
-([the summon band shadow](retail-kernel-differential.md#the-summon-band-shadow),
-[the tick-body walk](retail-kernel-differential.md#the-tick-body-walk)) run a
+([the summon band shadow](retail-kernel-differential/cast-walks.md#the-summon-band-shadow),
+[the tick-body walk](retail-kernel-differential/frame-steps.md#the-tick-body-walk)) run a
 whole cast module beside the engine's own `World` and compare every pass, which
 sees the engine's call order inside that module.
 
@@ -114,7 +114,7 @@ raster rules or, for a state made in PCSX-Redux, that emulator's
 of score. `image` is the share of `8 x 8` blocks whose mean colour is within a
 tolerance of retail's: `1.000` means nothing on the picture is visibly wrong, not
 that the picture is identical, and it serves as an alarm. `exact` is the share of
-[identical pixels](retail-compare.md#the-pixel-scores), and only a frame at `1.000`
+[identical pixels](retail-compare/image.md#the-pixel-scores), and only a frame at `1.000`
 on it is a match. Each frame's `exact` is ratcheted on its own: it may not fall
 by more than a small cross-GPU margin, and a frame that was identical may not lose
 a pixel.
@@ -160,7 +160,7 @@ Three film sets are ratcheted whole. `battle-end-films.py --gate` films the
 battle-end set against its cached recordings and holds each film's cues and
 each battle-end state's reach, length gap and `rand()` word at open to
 `scripts/ci/battle-end-baseline.json`, with the image mean held inside a small
-tolerance ([the battle-end ratchet](cast-sequence-oracle.md#the-battle-end-ratchet)).
+tolerance ([the battle-end ratchet](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet)).
 `field-sound-films.py --check` holds the field sound set's paired cue and
 music edges, their widest offset and the edges the engine makes alone to
 `scripts/ci/field-sound-baseline.json`
@@ -178,7 +178,7 @@ A film also separates a wrong routine from a different deal: it logs retail's
 named phase ([the rand stream](cast-sequence-oracle.md#the-rand-stream)).
 
 A film is read on up to three seats, and each takes one cause out of its score
-([the probe's options](cast-sequence-oracle.md#running-it), [the Seru set on three seats](cast-sequence-oracle.md#the-seru-set-on-three-seats)). A plain run
+([the probe's options](cast-sequence-oracle.md#running-it), [the Seru set on three seats](cast-sequence-oracle/seru-set.md#the-seru-set-on-three-seats)). A plain run
 paces itself: the engine's own frame-cost model decides how many vsyncs each
 frame takes. `--retail-steps` runs each engine frame on the recording's own frame
 step, so what is left is the game's law with the frame's cost taken out.
@@ -191,7 +191,7 @@ Two report-only tables read a film's pace rather than its picture.
 `film-step-agreement.py` says, band by band, on how many frames the engine ran
 retail's frame step ([the step agreement table](cast-sequence-oracle.md#the-step-agreement-table)),
 and a walk film records retail's frame time beside the engine's
-[field frame-cost model](../subsystems/engine.md#the-field-frame-cost-model)
+[field frame-cost model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model)
 counts and price (`LEGAIA_RC_WALK_COST=1`), which is what that model is fitted
 and held out on. The [minigame film](minigame-film.md) does for a minigame what
 the walk film does for a field: the dance, the Muscle Dome hub, the fishing pond
@@ -218,12 +218,12 @@ rung below it.
 
 | Question | Instrument | Held against | Blind to |
 |---|---|---|---|
-| Is the engine playing the same sound? | [Audio state sweep](../subsystems/audio.md#the-audio-state-sweep), [real retail PCM](../subsystems/audio.md#real-retail-pcm) | libsnd's records in a state's RAM; the emulator's recorded output | States with no recording |
+| Is the engine playing the same sound? | [Audio state sweep](../subsystems/audio/state-sweep.md), [real retail PCM](../subsystems/audio/pcm.md) | libsnd's records in a state's RAM; the emulator's recorded output | States with no recording |
 | Does a run stay with retail between two states? | [Gate replay](gate-replay.md), [recomp differential](recomp-differential.md) | The engine's pad on retail, beat by beat; a recomp's trace | Report only |
 | Does the page draw what the window draws? | [Host drift](host-drift.md) gates, the [host pair run](host-drift.md#the-host-pair-run) | The other host, on the same pad script | Retail |
 | Does the same input give the same run? | [Determinism replay](determinism-replay.md#determinism-gate), [frame hash](frame-hash.md) | The same run, twice | Whether the run is right |
-| Does a talker lose a line, or speak one retail does not? | [Talker sweep](../subsystems/script-vm.md#the-interaction-cursor-one-record-two-consecutive-scripts) (`field_talker_sweep_disc`) | Each silent record's own bytes, every scene from every standable tile | Talks gated on anything but position and story flags |
-| Does an op land on the actor it names, whichever runner steps it? | [Routing census](../subsystems/script-vm.md#which-context-an-op-runs-on) (`field_route_census_disc`) | The dispatcher's `s5` swap, op family by runner | Ops behind talks and touches the sweep does not reach |
+| Does a talker lose a line, or speak one retail does not? | [Talker sweep](../subsystems/script-vm/dialogue.md#the-interaction-cursor-one-record-two-consecutive-scripts) (`field_talker_sweep_disc`) | Each silent record's own bytes, every scene from every standable tile | Talks gated on anything but position and story flags |
+| Does an op land on the actor it names, whichever runner steps it? | [Routing census](../subsystems/script-vm/scheduling.md#which-context-an-op-runs-on) (`field_route_census_disc`) | The dispatcher's `s5` swap, op family by runner | Ops behind talks and touches the sweep does not reach |
 | Which retail routines does play run, and does the differential drive them as play does? | [Execution census](execution-census.md) | Every retail state resumed in the interpreter: entries, hits, branch directions | Code behind a CD read; leaves reached by jumps |
 | Does anything panic, stall or loop? | [Soak harness](soak-harness.md) | Its own detectors | Retail divergence |
 | Did a frame get more expensive? | [Cost ratchet](frame-bench.md#cost-ratchet) | Committed counts of draws, allocations, bundle bytes | Time |

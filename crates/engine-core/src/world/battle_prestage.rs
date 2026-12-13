@@ -333,16 +333,30 @@ impl World {
         }
     }
 
-    /// One tick of the pre-stage: the drive's read spends `vsyncs`, and on a
-    /// game frame the poller's pre-stage block runs.
-    ///
-    /// PORT: FUN_800243F0 (`0x80024B38..0x80024C64`)
-    pub(crate) fn tick_battle_prestage(&mut self, vsyncs: u16) {
+    /// The drive's side of the pre-stage: its read in flight spends
+    /// `vsyncs`, held frame or not. Runs at the top of the world tick, ahead
+    /// of the frame's poller pass ([`Self::tick_battle_prestage`]), so a poll
+    /// on the vsync a read's time runs out finds it done.
+    pub(crate) fn tick_battle_prestage_drive(&mut self, vsyncs: u16) {
         if !self.toggles.field_battle_prestage {
             return;
         }
         let p = &mut self.audio.battle_prestage;
         p.read_left = p.read_left.saturating_sub(vsyncs);
+    }
+
+    /// The swap poller's pre-stage block on this tick's game frame. The
+    /// poller `FUN_800243F0` is called once a game frame from the field's
+    /// frame (`0x801DA548`), after the player tick and ahead of the field
+    /// VM, so it runs on the vsync that opens the frame: a loader restart a
+    /// script stores (`4C 33`'s `DAT_8007B648 = 0`) meets its first pass on
+    /// the next frame, and the reads it issues start on a game frame.
+    ///
+    /// PORT: FUN_800243F0 (`0x80024B38..0x80024C64`)
+    pub(crate) fn tick_battle_prestage(&mut self) {
+        if !self.toggles.field_battle_prestage {
+            return;
+        }
         let game_frame = self.clock.game_tick_fired || !self.clock.game_tick_live;
         // A track swap or side-band load runs its own stage walk instead:
         // the swap's start zeroes the stage (`0x800245A0`, `0x800248D0`) and
@@ -354,7 +368,16 @@ impl World {
             p.loader = LOADER_PARKED;
             return;
         }
-        if !game_frame || !matches!(self.mode, SceneMode::Field | SceneMode::WorldMap) {
+        // The call is one branch of three: the one that runs the BGM slot's
+        // stage 6 (`0x80024790`, which re-arms this machine) returns from
+        // the poller there, and the pre-stage's stage `0` waits for the next
+        // frame's call. `nilboa`'s Delilas intro attaches its track on
+        // vsync `838` and the battle effect file's read starts on `840`
+        // (watch of `gp+0x988` and `_DAT_8007BA98`).
+        if !game_frame
+            || self.audio.bgm_swap_held_call
+            || !matches!(self.mode, SceneMode::Field | SceneMode::WorldMap)
+        {
             return;
         }
         let p = &mut self.audio.battle_prestage;
@@ -408,7 +431,8 @@ mod tests {
         let mut v = 0u32;
         let mut last_left = 0;
         for frame in 0..400 {
-            w.tick_battle_prestage(if frame == 0 { 0 } else { 2 });
+            w.tick_battle_prestage_drive(if frame == 0 { 0 } else { 2 });
+            w.tick_battle_prestage();
             v += 2;
             let left = w.audio.battle_prestage.read_left;
             if left > last_left {
@@ -436,7 +460,8 @@ mod tests {
         let mut held = 0;
         while w.dialog.mode_switch.stage == 1 && held < 20 {
             assert!(w.step_mode_switch(1));
-            w.tick_battle_prestage(2);
+            w.tick_battle_prestage_drive(2);
+            w.tick_battle_prestage();
             held += 1;
         }
         assert_eq!(held, 4, "busy for the read's six vsyncs, then on");

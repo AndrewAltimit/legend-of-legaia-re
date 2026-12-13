@@ -230,7 +230,7 @@ actor (`+0x14C != 0`) whose action category is the attack/arts band
 `legaia_save` exposes them as `CharacterRecord::auto_command_string` /
 `set_auto_command_string` over an `AutoCommandBand` that `for_gauge` selects,
 and `engine-core` runs both leaves from the live battle flow - see
-[battle-action.md](../subsystems/battle-action.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4).
+[battle-action-queue.md](../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4).
 
 ## The battle-records words
 
@@ -243,7 +243,7 @@ they do.
 | Offset | Page label | Writer |
 |---|---|---|
 | `+0x98` | Knockouts | The battle cue walker `FUN_800508DC`, once per character cry it reaches, ahead of the mute and CD gates (`0x800509BC..0x800509EC`). |
-| `+0x9C` | Monsters Defeated | A monster's death arm in `FUN_8004AD80`, for the seat holding the action when it is a party seat, behind the arm's own `+0x1DC` bit 3 (`0x8004B184..0x8004B1F4`); and the five instant-kill arms of the cast modules (Nighto, Aluru, Kemaro, Ultimate Rave, Jedo), whose victims never reach the death arm except Ultimate Rave's, which counts twice ([cast-module.md](../subsystems/cast-module.md#instant-kills-records-and-result-lines)). |
+| `+0x9C` | Monsters Defeated | A monster's death arm in `FUN_8004AD80`, for the seat holding the action when it is a party seat, behind the arm's own `+0x1DC` bit 3 (`0x8004B184..0x8004B1F4`); and the five instant-kill arms of the cast modules (Nighto, Aluru, Kemaro, Ultimate Rave, Jedo), whose victims never reach the death arm except Ultimate Rave's, which counts twice ([cast-module.md](../subsystems/cast-module/notes-directors.md#instant-kills-records-and-result-lines)). |
 | `+0xE8` | Max Damage | The combo readout pass `FUN_801E805C`, keeping the larger of the word and the string total `DAT_8007BD14` (`0x801E8964..0x801E897C`). |
 | `+0xEC` | Max Hits | The same pass, keeping the larger of the word and the hit count `ctx[+0x273]` (`0x801E89B8..0x801E89D0`), on a party seat's Attack only; the count's pushes are the melee body's, the effect children's and the cast modules' popups (`FUN_801F44A0`). |
 

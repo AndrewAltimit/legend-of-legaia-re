@@ -177,7 +177,7 @@ The pooled means over ten library field states (`son`, `stone`, `jou`,
 `retona`, `bubu2`, `kor3`, `uru`, `town01`, `doman`, `korb2`) are the table in
 [`field_frame_units.rs`](../../crates/engine-core/src/world/field_frame_units.rs),
 which the derived frame-cost model (the field default) prices with
-([engine](../subsystems/engine.md#the-derived-field-frame-cost-model)). A path that does not depend on the data costs the same
+([engine](../subsystems/engine/derived-frame-cost.md)). A path that does not depend on the data costs the same
 on every state to the cycle; the rest vary by what the path computes:
 
 | Unit | Cycles | hblanks | Engine count it needs |
@@ -198,7 +198,7 @@ on every state to the cycle; the rest vary by what the path computes:
 | ... dropped by the near test | `221` | `0.103` | those whose `(col, row + 1)` corner transforms nearer than `SZ 0x40` (`0x801F6F6C`) |
 | actor list entry | `50..61` | `0.025` | every entry of the five lists |
 | model actor | `148 + 1297` | `0.67` | each NPC / skinned actor drawn |
-| model object | `919` / `1252` on the morph stage | `0.43` / `0.58` | each object of a drawn model; by its path `429`, `+400` blended, `+125..141` a non-zero posed angle ([engine](../subsystems/engine.md#the-derived-field-frame-cost-model)) |
+| model object | `919` / `1252` on the morph stage | `0.43` / `0.58` | each object of a drawn model; by its path `429`, `+400` blended, `+125..141` a non-zero posed angle ([engine](../subsystems/engine/derived-frame-cost.md)) |
 | morph stage | `235..404` + `22` a vertex copied | `0.11..0.19` | each object of an actor whose `+0x10 & 0x1000` is up (`FUN_8001C604`), its vertices |
 | morph vertex | `61` | `0.028` | each vertex of an armed lane's VDF records (`FUN_8005B038`), whatever the lane's weight |
 | placed actor | `1202` | `0.56` | each placed object drawn |
@@ -241,7 +241,7 @@ The derived model takes the decoration share per primitive
 frame's camera, each primitive down its leaf's path, priced at that path's row.
 On `conc3_ceremony_mist_pillar`, which rejects `224` of `240` kind-15 quads, the
 pass prices `187` hblanks against the runner's `190`, where the pooled mix
-priced `205` ([engine](../subsystems/engine.md#the-derived-field-frame-cost-model)).
+priced `205` ([engine](../subsystems/engine/derived-frame-cost.md)).
 
 Priced from the table off each state's own counts, every pass lands within
 `4%` of what it ran (`crates/retail-exec/tests/field_units.rs` holds `5%`, and
@@ -270,6 +270,15 @@ render lists walk on the first whole frame: the record, its draw kind
 groups, primitives and cycles its drawing ran, the vertices the morph blend ran
 over, and its colour word. It is what the engine's model, placed, bank and
 morph counts are checked against.
+
+`retail-exec actor-units --state <state> --actor <record>` breaks one of those
+entries into the actor pass's units, as `field-units` does the whole pass: the
+model draw, the morph stage, each dispatcher draw and group decode, and each
+primitive by its leaf (kind and bank) and its fate (`linked`, `rejected`,
+`+offtest`), with the header word of each group the dispatcher read
+(`group word <word> k<kind>`, the kind `word >> 17`). `--entry N` takes the
+actor's `N`-th list entry, `--skip N` a later frame. It is what a model's
+priced leaf outcomes are checked against, primitive class by primitive class.
 
 `retail-exec actor-ticks --scenario <label>` lists every entry the five tick
 passes (`FUN_8002519C`) walk: the record, its tick handler (`+0x0C`), draw
@@ -354,7 +363,7 @@ frames of two trajectories.
 
 `retail-exec battle-cost --mode console` runs each pass from the frame end's `VSync(n)`
 return (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), the window the ring entry
-measures ([what a real console's frame costs](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)),
+measures ([what a real console's frame costs](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)),
 and prints its cycles on PCSX-Redux's clock and on the console clock (`console_clock`,
 Mednafen's CPU model). `--mode irq` takes the vblank interrupt (`FrameRunner::take_interrupts`)
 and lists each interrupt's cycles, vector to `rfe` (`Cpu::irq_log`), with the calls it reached.
@@ -377,7 +386,7 @@ and `9.3` on one-blank passes, sd about one over the `74` strike and arts films:
 `5.9` a blank, the pad exchange, over a pass level of about `3.5`
 ([the pad exchange](#the-pad-exchange)). Why the count of DMA interrupts differs
 between fights is in
-[the three strikes against the runner](../subsystems/battle-stage-camera.md#the-three-strikes-against-the-runner).
+[the three strikes against the runner](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner).
 Each pass's transfers are listed as `cycle:words`. Grade `capture` (runner and recordings).
 
 #### The pad exchange
@@ -665,7 +674,7 @@ with the party. The worst states read `7%` under (`battle_tunnelc_xain_bull_char
 and `5.7%` under (`battle_jou_party_noa_chain_mid`), and the Seru summon close-up
 `gimard_summon_visible` (`54` hblanks, no stage) `23%` over, whose base the
 fight's own does not fit. How the table stands beside the fitted census line is
-in [the census](../subsystems/battle-stage-camera.md#the-census).
+in [the census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census).
 
 ### States from inside a film
 

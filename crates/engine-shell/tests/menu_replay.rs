@@ -390,7 +390,7 @@ fn pad_driven_menu_ladder() {
     // The gate is **not** a browse filter. Retail's picker walks all seven
     // rows unconditionally and greys a blocked one; the refusal happens at
     // the confirm, where the row buzzes instead of advancing (see
-    // `docs/subsystems/field-menu.md`, "Top-level pause menu"). town01's MAN
+    // `docs/subsystems/field-menu/pause-and-status.md`, "Top-level pause menu"). town01's MAN
     // clears the save-allow bit, so this rung wants both halves: every row is
     // landed on, and Cross on Save opens nothing.
     if stall.is_none() {

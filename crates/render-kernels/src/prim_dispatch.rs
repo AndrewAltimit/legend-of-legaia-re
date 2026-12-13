@@ -40,7 +40,7 @@
 //! from packet length + the two handlers whose GP0 code byte is a clean
 //! immediate; treat those `PolyKind`s as topology-anchored inferences.
 //! Source-of-truth: [`docs/subsystems/renderer.md`] and
-//! [`docs/subsystems/world-map.md`](../../../docs/subsystems/world-map.md#per-slot-delta-vs-scus-sibling).
+//! [`docs/subsystems/world-map/render-paths.md`](../../../docs/subsystems/world-map/render-paths.md#per-slot-delta-vs-scus-sibling).
 //!
 //! The engine port mirrors this shape. Rather than emitting raw GPU
 //! packets, it returns a `RenderMode` enum that captures everything a

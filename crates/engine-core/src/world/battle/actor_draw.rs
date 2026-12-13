@@ -145,6 +145,35 @@ impl BattleActorDrawPlan {
         }
     }
 
+    /// [`Self::apply_body_blend`] for a body drawn through the table
+    /// renderer `FUN_8002735C` (`table` true: its node's `+0x42` raised,
+    /// `battle_draws::battle_actor_table_rendered`). That renderer replaces
+    /// each page's ABR with the word's rule, or `0` while the word lacks bit
+    /// 31, where the dispatcher ORs it
+    /// ([`legaia_engine_battle::battle_body_blend::apply_table_body_blend`]).
+    /// Both hosts call this on a body's textured stream.
+    pub fn apply_body_blend_on(&self, cba_tsb: &mut [[u16; 2]], table: bool) {
+        use legaia_engine_battle::battle_body_blend as bb;
+        if table {
+            // The renderer has no handler banks: bank 2's flat packets are
+            // the dispatcher's.
+            bb::apply_table_body_blend(cba_tsb, self.draw_colour);
+        } else {
+            self.apply_body_blend(cba_tsb);
+        }
+    }
+
+    /// [`Self::apply_body_blend_color`] with the table renderer's rule when
+    /// `table` is set ([`Self::apply_body_blend_on`]).
+    pub fn apply_body_blend_color_on(&self, mesh: &mut legaia_tmd::mesh::ColorMesh, table: bool) {
+        use legaia_engine_battle::battle_body_blend as bb;
+        if table {
+            bb::apply_table_body_blend_words(&mut mesh.blend, self.draw_colour);
+        } else {
+            self.apply_body_blend_color(mesh);
+        }
+    }
+
     /// Whether the body's colour word takes handler bank 2 (flat packets).
     pub fn flat_bank(&self) -> bool {
         legaia_engine_battle::battle_body_blend::draw_colour_flat_bank(self.draw_colour)
@@ -690,6 +719,25 @@ impl World {
         b.render_flag = legaia_engine_battle_vm::battle_formulas::STATE_DIM;
         b.render_blend = blend;
         b.render_color = lanes;
+    }
+
+    /// Seat retail table slot `slot`'s colour lanes `+0x04` while its tint
+    /// state machine sits in a fixed-colour arm (`+0x21C` of `3`, `4` or
+    /// `6..=10`), with the lanes a capture's displayed frame drew
+    /// (`LEGAIA_SEAT_ARM_LANES`): how far the ease had come is time since the
+    /// module raised the arm, which a replay does not keep. A seat on any
+    /// other arm is left alone.
+    // REF: FUN_80050120 (the fixed-colour arms), FUN_80050F30
+    pub fn seat_battle_arm_lanes(&mut self, slot: u8, lanes: u32) {
+        let Some(idx) = self.retail_table_actor(usize::from(slot)) else {
+            return;
+        };
+        let b = &mut self.actors[idx].battle;
+        if b.render_flag != legaia_engine_battle_vm::battle_formulas::STATE_DIM
+            && legaia_engine_battle_vm::battle_formulas::colour_arm(b.render_flag).is_some()
+        {
+            b.render_color = lanes;
+        }
     }
 
     /// Whether the tint pass leaves actor `actor_idx`'s node colour word `+0x74`

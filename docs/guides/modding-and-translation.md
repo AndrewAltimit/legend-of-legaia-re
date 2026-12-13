@@ -180,7 +180,7 @@ color), alpha becomes PSX transparency, and compressed (`lzs`-tier) textures
 apply only when the edit recompresses into the retail footprint. The same
 flow runs entirely in the browser on the site's ROM-patcher page (scan /
 thumbnails / preview). Full reference:
-[randomizer.md](../tooling/randomizer.md#texture-replacement); encoder rules:
+[randomizer.md](../tooling/randomizer/content-art.md#texture-replacement); encoder rules:
 [tim.md](../formats/tim.md#encoding-png---tim-texture-replacement).
 
 ## 5. Translate the game

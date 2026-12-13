@@ -298,6 +298,13 @@ always gets an entry. The browser counts cover the frame alone, because the page
 (the memory card's write-back, the XA banks landing) fire when they fire, between frames, and
 counted across them the bytes moved by a few dozen a run.
 
+The native counts leave out pipeline and shader-module builds (`profile::uncounted`). The
+pipeline warm-up thread compiles every pipeline over a run's first seconds, and how many of
+those compiles fall past the skip depends on how fast that thread and the frames run: counted,
+one binary's allocations per frame on a scene swung by more than half between runs on a busy
+box, and a loaded gate read that swing as a regression. A build is a one-time cost, which the
+frame times still carry.
+
 `--lane` is for a worktree that has no `site/wasm`, where a branch is worked before the
 bundle is built. It leaves the bundle and browser parts out and checks the native counts
 alone: the `bench-alloc` binary it builds and the play-window runs it drives need only the

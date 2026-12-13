@@ -56,7 +56,7 @@ const FRAMEBUFFER_H: i16 = 480;
 
 /// Where a host lands its drawn frame for a framebuffer copy: the front
 /// display page from its first drawn row. Retail's draw offset is `(0, 4)`
-/// (the `320 x 224` drawing area, `docs/subsystems/renderer.md`), and the
+/// (the `320 x 224` drawing area, `docs/subsystems/renderer/frame-setup.md`), and the
 /// port's logical row `y` is retail's draw row `y`, so the frame's rows land
 /// at VRAM rows `4..240` - a host passes its frame's top `236` rows.
 pub const FRAMEBUFFER_LAND_RECT: (u16, u16, u16, u16) = (0, 4, 320, 236);

@@ -25,7 +25,7 @@ the console's share, and with `--table` the Rust rows of the hardware arm table.
 `--mednafen DIR` scores both readings against mednafen's per-arm steps
 (`scripts/mednafen/frame-cost-film.py` CSVs named `<summon>_summon_mid_cast.csv`).
 Numbers only: it changes nothing and gates nothing. The recordings hold retail RAM and
-live under the gitignored `captures/`. See docs/subsystems/battle-stage-camera.md,
+live under the gitignored `captures/`. See docs/subsystems/battle-stage-camera/frame-cost-cd.md,
 "The CD stop watch".
 """
 

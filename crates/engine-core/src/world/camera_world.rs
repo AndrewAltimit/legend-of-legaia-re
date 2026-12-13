@@ -46,8 +46,17 @@ impl World {
     ///
     /// REF: FUN_801DD310, FUN_8003CF04, FUN_8002519C
     pub(crate) fn armed_glide_frames(&self, apply: i32) -> i32 {
+        // A fresh mover behind a reached arc pair (live, or landed and still
+        // linked) steps on the arming walk as one behind a dead mover does:
+        // `deroa_field_route_walk`'s `P2[9]` arms a `220`-frame glide at pass
+        // `7028` with flat `23` arcing, and its `4C CD` lets the record on at
+        // `7249`, the pass after the mover's last step.
+        let arc_behind =
+            self.field_vm.dead_arc_slices > 0 || self.script_actors.arcs.iter().any(|a| !a.fresh);
         let rearm_on_frame = apply > 0
-            && (self.camera.state.glide_frames > 0 || self.field_vm.dead_mover_slices > 0)
+            && (self.camera.state.glide_frames > 0
+                || self.field_vm.dead_mover_slices > 0
+                || arc_behind)
             && self.field_vm.in_spawned_record_slice;
         if rearm_on_frame {
             apply - 1
@@ -67,6 +76,15 @@ impl World {
         if apply <= 0 && (self.camera.state.glide_frames > 0 || self.field_vm.glide_lands_next_walk)
         {
             self.field_vm.dead_mover_slices = 2;
+        }
+        // A fresh mover node (none live, none dead and still linked) is
+        // linked on this tick; a re-armed one keeps the place it had.
+        if apply > 0
+            && self.camera.state.glide_frames <= 0
+            && self.field_vm.dead_mover_slices == 0
+            && !self.field_vm.glide_lands_next_walk
+        {
+            self.field_vm.mover_linked_tick = self.frame;
         }
         let frames = self.armed_glide_frames(apply);
         self.field_vm.glide_count_trails_mover = frames > 0 && frames == apply;
@@ -104,6 +122,50 @@ impl World {
         if self.field_vm.dead_mover_slices > 0 {
             return false;
         }
+        // So does an arc pair (`FUN_801D25EC` links its helper and watcher at
+        // the tail of list `0`) the walk has reached, live or dead and still
+        // linked ([`crate::world::FieldVmState::dead_arc_slices`]). Breakpoint
+        // films of the walk show both: `jouinb_field_door_hop`'s `P2[6]` arms
+        // its `45 07 .. 64 00` glide on the pass after its player arc landed
+        // (`FUN_801DD310` at `253`, the pair's last visit at `251`) and
+        // `FUN_801DC0BC` runs on that pass; `deroa_field_route_walk`'s `P2[9]`
+        // arms `45 13 .. DC 00` with flat `23`'s arc still flying and the
+        // mover runs behind the helper and watcher on the arming pass
+        // (`7028`).
+        // REF: FUN_801D25EC, FUN_8002519C
+        if self.field_vm.dead_arc_slices > 0 || self.script_actors.arcs.iter().any(|a| !a.fresh) {
+            return false;
+        }
+        // So does a pool actor a record spawned that retired on one of the
+        // last two walks: dead (`+0x10 & 8`), it stays linked until the walk
+        // frees it ([`crate::world::FieldVmState::dead_pool_slices`]).
+        // `nivora_cutscene_delilas_intro`'s flat-`85` record arcs flat `32`
+        // at vsync `1886` with a colour tween it spawned still linked dead
+        // (`FUN_801DDC20`, `+0x10 = 0x02000008` on the state at `1885`):
+        // retail's one-step arc lands on the arming frame and the record
+        // moves on at `1888`, where waiting a frame put it at `1890`.
+        // REF: FUN_8002519C, FUN_801DDC20
+        if self.field_vm.dead_pool_slices > 0 {
+            return false;
+        }
+        // So does a floor-ladder oscillator (`4C 90`, `FUN_801DDE34`) a
+        // record seated on an earlier frame: the pool links it at the tail
+        // of list `0` and it ticks there for good. `uru` `P2[31]` swings two
+        // rungs at `+0x4DB` and, two hundred frames on, arms its `45 0B ..
+        // 90 01` glide in the slice that ends at `+0x6C1`: retail's walk
+        // reaches both oscillators (`FUN_801DA930`) behind the walk-on
+        // record's driver and then the fresh mover `FUN_801DC0BC`
+        // (`retail-exec actor-ticks` on the film's state at vsync `2268`),
+        // and the camera first moves on the arming vsync `2270`.
+        // REF: FUN_801DDE34, FUN_8002519C
+        if !self.terrain.floor_tier_bobs.is_empty()
+            && self
+                .terrain
+                .floor_tier_bob_behind_records
+                .is_some_and(|f| f != self.frame)
+        {
+            return false;
+        }
         // A pool actor a record spawned (an op-`0x34` colour tween, say)
         // links at the tail of list `0` behind the records, so while one
         // lives the walk goes on past the record and reaches the new mover
@@ -112,10 +174,18 @@ impl World {
         // camera moving on `112`. One the scene or the system script spawned
         // sits ahead of the records and does not count
         // (`chapter2_garmel_pre_zeto`).
+        //
+        // Only a node linked on an earlier frame: the walk read the record's
+        // next pointer before the record ran, so a pool actor the same slice
+        // spawned ahead of the glide is past the walk's end with the mover.
+        // `uru` `P2[35]` raises four emitters and a colour tween (`4C 60` x4,
+        // `34 00`) and glides (`45 0B .. 90 01`) in one slice, and retail's
+        // camera first moves a game frame after the op
+        // (`uru_p2_34` vsync `1918` / `1922`).
         !self
             .actors
             .iter()
-            .any(|a| a.active && a.spawned_after_records)
+            .any(|a| a.active && a.spawned_after_records && a.spawn_tick != self.frame)
     }
 }
 
@@ -196,6 +266,10 @@ impl CameraWorld for World {
         std::mem::take(&mut self.camera.glide_arm_after_walk)
     }
 
+    fn take_apply_player(&mut self) -> Option<[i32; 3]> {
+        (!self.camera.apply_players.is_empty()).then(|| self.camera.apply_players.remove(0))
+    }
+
     fn display_frames(&self) -> u64 {
         self.clock.display_frames
     }
@@ -230,6 +304,18 @@ impl CameraWorld for World {
 
     fn camera_let_through_at_player_tick(&self) -> bool {
         self.locomotion.let_through_at_player_tick
+    }
+
+    fn camera_shake_amplitude_at_player_tick(&self) -> u8 {
+        self.locomotion.shake_amplitude_at_player_tick
+    }
+
+    fn take_player_shake_draws(&mut self) -> Option<[u32; 2]> {
+        self.locomotion.player_shake_draws.take()
+    }
+
+    fn peek_player_shake_draws(&self) -> Option<[u32; 2]> {
+        self.locomotion.player_shake_draws
     }
 
     fn scripted_shot_holds_camera(&self) -> bool {
@@ -267,6 +353,13 @@ impl CameraWorld for World {
         globals: Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
     ) {
         self.npcs.cull_camera = globals;
+    }
+    fn set_frame_view(
+        &mut self,
+        view: Option<FieldCullView>,
+        globals: Option<legaia_engine_camera::retail_cam::RetailCamGlobals>,
+    ) {
+        self.npcs.frame_view = Some((view, globals));
     }
 
     fn drop_staged_camera_shot(&mut self) {

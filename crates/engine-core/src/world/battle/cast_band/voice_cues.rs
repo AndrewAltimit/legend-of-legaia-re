@@ -6,7 +6,7 @@ use super::*;
 impl World {
     /// Schedule the paged module's **own** CD-XA voice - the head cue every
     /// slot-B image calls the dispatcher `FUN_8004FCC8` with near its head
-    /// (`docs/subsystems/cast-module.md`, "The cast's own CD-XA voice"). The
+    /// (`docs/subsystems/cast-module/cast-voice.md`, "The cast's own CD-XA voice"). The
     /// call sits on one arm of the phase byte, past the module's seek and its
     /// stream wait, so the cast is heard when that arm's pass runs
     /// ([`Self::raise_cast_voice_on_arm`]). An image whose call no arm holds

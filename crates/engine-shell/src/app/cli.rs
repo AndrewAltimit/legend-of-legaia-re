@@ -1936,12 +1936,12 @@ pub(crate) enum Cmd {
     #[cfg(feature = "oracles")]
     CastSequenceRandTrack(legaia_parity::cast_sequence_strict::RandTrackArgs),
     /// Music and sound state of every retail library state against the
-    /// seeded engine (`docs/subsystems/audio.md`, "The audio state sweep").
+    /// seeded engine (`docs/subsystems/audio/state-sweep.md`, "The audio state sweep").
     #[command(display_order = 31)]
     #[cfg(feature = "oracles")]
     AudioSweep(legaia_parity::audio_sweep::AudioSweepArgs),
     /// The engine's mix against mednafen's own output from a library state
-    /// (`docs/subsystems/audio.md`, "Real retail PCM").
+    /// (`docs/subsystems/audio/pcm.md`, "Real retail PCM").
     #[command(display_order = 32)]
     #[cfg(feature = "oracles")]
     PcmRetail(legaia_parity::pcm_retail::PcmRetailArgs),
@@ -2161,12 +2161,12 @@ mod launch_switch_table_tests {
     /// The `--flag` tokens of the host-drift page's "Launch switches against
     /// page settings" table: exact names, and `--prefix*` families.
     fn table_flags() -> (Vec<String>, Vec<String>) {
-        let page = include_str!("../../../../docs/tooling/host-drift.md");
+        let page = include_str!("../../../../docs/tooling/host-drift/frame-body-trace.md");
         let start = page
-            .find("### Launch switches against page settings")
+            .find("## Launch switches against page settings")
             .expect("the launch-switch section");
         let rest = &page[start..];
-        let end = rest[4..].find("\n### ").map_or(rest.len(), |i| i + 4);
+        let end = rest[3..].find("\n## ").map_or(rest.len(), |i| i + 3);
         let (mut exact, mut families) = (Vec::new(), Vec::new());
         for tok in rest[..end].split('`') {
             let Some(name) = tok.strip_prefix("--") else {
@@ -2185,7 +2185,7 @@ mod launch_switch_table_tests {
     }
 
     /// Every `play-window` switch has a row saying what the play page has in
-    /// its place (`docs/tooling/host-drift.md`), so a switch added to one host
+    /// its place (`docs/tooling/host-drift/frame-body-trace.md`), so a switch added to one host
     /// lands with its answer for the other.
     #[test]
     fn launch_switch_table_names_every_play_window_flag() {

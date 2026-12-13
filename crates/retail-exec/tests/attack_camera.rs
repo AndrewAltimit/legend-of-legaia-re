@@ -182,9 +182,12 @@ fn the_attack_camera_is_retails() {
 /// Party and monster seats act; targets are any seat, live or felled; the
 /// roster puts any character on a seat. The flow byte `ctx[+6] == 0xFF`
 /// (`0x801D7228`) is the port's camera phase gate (`Action` / `Recover` /
-/// `ActionEnd`), not the channels': it is held at `0xFF` here.
+/// `ActionEnd`), not the channels': those phases stand only in the execution
+/// band `battle_sideband::FLOW_EXECUTION`, the one band the frame driver runs
+/// the action SM from, so a round off it must leave the camera unarmed.
 #[test]
 fn the_attack_camera_gates_are_the_worlds() {
+    use legaia_engine_battle::battle_sideband::FLOW_EXECUTION;
     use legaia_engine_battle_vm::battle_slot::SeatMap;
     use legaia_engine_core::battle_cam_inputs::battle_attack_channels;
     use legaia_engine_core::world::World;
@@ -206,6 +209,7 @@ fn the_attack_camera_gates_are_the_worlds() {
     let mut rng = Rng(0x4741_5445);
     let (mut failures, mut armed_n, mut dead, mut not_attack, mut monster, mut terra) =
         (Vec::new(), 0, 0, 0, 0, 0);
+    let mut off_band = 0u32;
     for round in 0..20_000 {
         let party = 1 + rng.below(3) as u8;
         let monsters = 1 + rng.below(4) as u8;
@@ -241,7 +245,14 @@ fn the_attack_camera_gates_are_the_worlds() {
         }
         let r = u32::from(seats.retail(acting).get());
         cpu.mem.wr8(CTX + 0x13, r as u8);
-        cpu.mem.wr8(CTX + 6, 0xFF);
+        // Mostly the execution band; now and then any other flow byte
+        // (the command menus, the opening, the results).
+        let flow = if rng.below(8) == 0 {
+            rng.below(0xFF) as u8
+        } else {
+            FLOW_EXECUTION
+        };
+        cpu.mem.wr8(CTX + 6, flow);
         cpu.mem
             .wr8(seat_actor(r) + 0x1DD, seats.retail(target).get());
         cpu.mem.wr8(seat_actor(r) + 0x1DE, category);
@@ -252,11 +263,12 @@ fn the_attack_camera_gates_are_the_worlds() {
         }
         armed.set(false);
         assert_eq!(cpu.call(FRAMING, &[]), Stop::Returned, "round {round}");
-        let port = battle_attack_channels(&w, acting);
+        let port = battle_attack_channels(&w, acting).filter(|_| flow == FLOW_EXECUTION);
         if armed.get() != port.is_some() && failures.len() < 12 {
             failures.push(format!(
                 "round {round} party {party} monsters {monsters} acting {acting} target {target} \
-                 category {category} roster {roster:?} hp {}: retail armed {} port {port:?}",
+                 category {category} roster {roster:?} flow {flow:#04x} hp {}: retail armed {} \
+                 port {port:?}",
                 w.actors[usize::from(target)].battle.hp,
                 armed.get()
             ));
@@ -266,10 +278,16 @@ fn the_attack_camera_gates_are_the_worlds() {
         not_attack += u32::from(category != 3);
         monster += u32::from(acting >= party);
         terra += u32::from(acting < party && roster[usize::from(acting)] == 3);
+        off_band += u32::from(flow != FLOW_EXECUTION);
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert!(
-        armed_n > 2000 && dead > 3000 && not_attack > 3000 && monster > 3000 && terra > 500,
-        "{armed_n} {dead} {not_attack} {monster} {terra}"
+        armed_n > 2000
+            && dead > 3000
+            && not_attack > 3000
+            && monster > 3000
+            && terra > 500
+            && off_band > 1500,
+        "{armed_n} {dead} {not_attack} {monster} {terra} {off_band}"
     );
 }

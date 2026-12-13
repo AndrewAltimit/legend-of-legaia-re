@@ -56,7 +56,7 @@ The gate reads a `patched_states/<state>/<channel>` leaf under its
 no loosening and a fall on either list needs its ledger entry.
 
 The two audio baselines are read the same way. In
-[`audio-pcm-baseline.json`](../subsystems/audio.md#real-retail-pcm) a channel's `*_corr` takes `up`, the
+[`audio-pcm-baseline.json`](../subsystems/audio/pcm.md) a channel's `*_corr` takes `up`, the
 core channel's `*_residual` `down` and every `*_level` `absdown`: the level is the
 engine's dB off retail's, so `-0.10` to `+0.08` tightens and `-0.10` to `-0.12` or
 `+0.11` loosens. Every `audio-sweep-baseline.json` channel score takes `up`.

@@ -1999,11 +1999,10 @@ def _playability_tiles() -> list[str]:
     if scores:
         mean = 100.0 * sum(scores) / len(scores)
         identical = sum(1 for s in scores if s >= 1.0)
-        # The corpus is every catalogued retail capture (`scripts/scenarios.toml`),
-        # not just the states the baseline seeded; it rounds down to a stable
-        # "N00+" so the tile does not move with every state added, while the
-        # mean's own count stays exact. A scenario with a `resident_patch` was
-        # made on a patched disc (a mod state) and is not counted.
+        # The caption names only what the mean is taken over (the scored
+        # frames); the catalogue of retail saves is larger, since not every
+        # state is scored, so it stays out of the figure's line and
+        # is named, with that reason, in the long title only.
         try:
             manifest = ROOT.parent / "scripts" / "scenarios.toml"
             total = sum(1 for sc in tomllib.loads(manifest.read_text(encoding="utf-8"))
@@ -2011,20 +2010,19 @@ def _playability_tiles() -> list[str]:
         except (OSError, ValueError):
             total = 0
         total = max(total, len(states))
-        corpus = f"{total // 100 * 100}+" if total >= 100 else str(total)
         tiles.append(tile(
             f"{mean:.1f}<small>%</small>",
-            f"of pixels identical to retail's, across {corpus} captured states "
-            f"({identical} of {len(scores)} scored frames identical outright)",
+            f"of pixels identical to retail's, averaged over {len(scores)} scored frames "
+            f"({identical} identical outright)",
             mean,
             f"Retail compare: {mean:.1f} percent of pixels identical to retail on average "
             f"over {len(scores)} scored frames; {identical} frames identical outright",
-            f"Retail compare: {total} retail save states are catalogued; the engine is "
-            f"seeded from each it can stand in and its PSX-mode frame at the native "
-            f"320x240 is compared with retail's own, pixel for pixel. {len(scores)} carry "
-            f"a scored frame. The figure is the share of pixels identical to retail's, "
-            f"averaged over them; only a frame at 100% counts as a match, and "
-            f"{identical} are.",
+            f"Retail compare: the engine is seeded from a retail save state and its "
+            f"PSX-mode frame at the native 320x240 is compared with retail's own, pixel "
+            f"for pixel. {len(scores)} states carry a scored frame (of {total} catalogued "
+            f"retail saves; the rest are not scored). The figure is the share "
+            f"of pixels identical to retail's, averaged over the scored frames; only a "
+            f"frame at 100% counts as a match, and {identical} are.",
             DOCS_BLOB + "tooling/retail-compare.md"))
     return tiles
 

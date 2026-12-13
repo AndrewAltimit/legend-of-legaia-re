@@ -164,7 +164,7 @@ Across `music_01` that splits the scores like this:
 The three NRPN-LSB scores read as uncounted while the port took only CC 6 for the
 count: they played once and fell silent at their end, where retail loops them
 (`2057`, the requiem, about `99` s in). The keying differential with the tracks seated
-([audio](../subsystems/audio.md#the-keying-differential)) is what showed it.
+([audio](../subsystems/audio/differentials.md#the-keying-differential)) is what showed it.
 
 A jump touches no voice. Most looping scores hold notes across their loop end (54 of
 the 73 in `music_01`, up to 14 notes), and those keep sounding until the next pass's

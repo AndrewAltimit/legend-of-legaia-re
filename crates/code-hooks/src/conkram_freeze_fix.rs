@@ -55,7 +55,7 @@
 //! The stand-in lives at the bottom of the free RAM above the largest slot-B
 //! image: `0x801FA9D8..0x801FE000` reads all-zero in every library state, no
 //! instruction in any image forms an address there, and the deepest stack use
-//! stops at `0x801FE420` (`docs/reference/memory-map.md`). The Super Arts Pack
+//! stops at `0x801FE420` (`docs/reference/memory-map/slot-b-stack-scratchpad.md`). The Super Arts Pack
 //! block at `0x801FD000` is the only other tenant of that band.
 //!
 //! Every allocation that succeeds runs retail's instructions in retail's

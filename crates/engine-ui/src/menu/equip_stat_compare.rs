@@ -833,7 +833,7 @@ pub struct RecipientPickerView<'a> {
 /// `0x801E4DC8`, beside windows 2 and 24 - so no shop screen creates it and
 /// retail never draws its renderer here. Both hosts used to pass a rect for
 /// it and painted one panel more than retail; the field is gone, so neither
-/// can. See `docs/subsystems/field-menu.md` ("Which screen opens a window").
+/// can. See `docs/subsystems/field-menu/windows.md` ("Which screen opens a window").
 ///
 /// REF: FUN_801DB380 - the sub-screen this composition serves, **not** a
 /// routine any of this implements. `FUN_801DB380` draws nothing: it is a

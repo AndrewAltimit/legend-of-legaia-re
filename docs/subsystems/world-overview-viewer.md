@@ -244,7 +244,7 @@ queued per render (the headless-verification hook, like `__woCam`).
 A placed landmark whose object bind names a clip is a multi-object prop: the
 init sweep copies the bind header's anim byte into `+0x5C`, and the actor
 draws through `FUN_8001B964` (draw kind `1`) at its clip frame
-([`world-map.md`](world-map.md#placed-actors-and-the-mesh-resolver)). Drawn raw,
+([`world-map.md`](world-map/terrain-load.md#placed-actors-and-the-mesh-resolver)). Drawn raw,
 its objects sit at their object-local origins. Each kingdom has one family:
 
 | Kingdom | Landmark | Prologue | Flag clear | Flag set |
@@ -326,7 +326,7 @@ shows a prompt instead of a plot.
 
 **Only partition 1 is a placement.** The kingdom MAN's header counts are its
 three record partitions, and `FUN_8003AEB0` runs the placement walker over
-partition-1 records `1..N1` alone ([`world-map.md`](world-map.md#entity--actor-placement-table)):
+partition-1 records `1..N1` alone ([`world-map.md`](world-map/scenes.md#entity--actor-placement-table)):
 8 / 7 / 19 records for `map01` / `map02` / `map03`. Partition 2 is the scene's
 event scripts. Walking on into it reads field-VM script bytes as a placement
 header - a zero "tile X" on almost every record, which decodes to world
@@ -455,7 +455,7 @@ PROT 0901's ground emitter runs `DPCS` on each cell's packet colour with
 `IR0 = max(SZ1 - 0x5000, 0) >> 3` toward the far colour its caller sets with
 `SetFarColor(0x100, 0x100, 0x100)`; the decoration sweep cues each tree or
 prop by its object's `TRZ` toward `0xD0D0D0`; placed landmarks take no cue
-([world-map.md](world-map.md#ground-texturing)). A textured prim's colour is
+([world-map.md](world-map/ground-texturing.md#ground-texturing)). A textured prim's colour is
 `texel * packet / 128`, so the far ground climbs toward twice the texel and
 saturates where the packet word reaches `0xFF`.
 
@@ -469,7 +469,7 @@ IR0 = clamp((SZ - 0x5000) / 8, 0, 0x1000) / 0x1000
 ```
 
 `eyeZ` and `pitch` are the kingdom's walk-camera eye depth and pitch from the
-[resident overworld states](world-map.md#walk-view-camera-retail-model-ram-pinned)
+[resident overworld states](world-map/walk-camera.md#walk-view-camera-retail-model-ram-pinned)
 (`KINGDOM_WALK_EYE`), and `6` is the base matrix's world scale. The haze
 starts about 2300 world units from the centre on Drake and saturates near
 8800, so at the default framing the far half of the kingdom visibly pales.
@@ -495,7 +495,7 @@ toggle draws nothing visible. Retail has no per-kingdom haze colour to take
 instead: both far colours are fixed in PROT 0901's code. Not a haze source
 either, in case the reading recurs: `FUN_801E3E00` is the keyframe script of
 the field-VM's attached light, and its `+0x74` is the light pool's centre
-colour ([world-map.md](world-map.md#the-fog-rgb-script-is-the-attached-lights)).
+colour ([world-map.md](world-map/panel-subpanels.md#the-fog-rgb-script-is-the-attached-lights)).
 
 ## The Mist
 
@@ -593,7 +593,7 @@ alpha for the PSX word-0 cutout rule). The per-vertex packet-colour
 stream goes with the buffers - the same `pack_mesh_flat_rgba()` the page
 hands the shader - and lands as `COLOR_0`, so the file carries the
 `texel * colour / 128` shading rather than the raw texels
-([renderer](renderer.md#the-same-shading-in-an-exported-glb)). The
+([renderer](renderer/lighting.md#the-same-shading-in-an-exported-glb)). The
 continent ground is a synthesized heightfield with no packet stream on
 either path, so it exports exactly as the canvas draws it. The animated
 ocean backdrop is a screen effect, not geometry, and is excluded. The asset-viewer page's

@@ -517,12 +517,15 @@ impl PlayWindowApp {
             let Some(mut mesh) = mesh else {
                 continue;
             };
+            // A raised `+0x42` draws through the table renderer, which sets
+            // each page's rule from the word and fans each quad from its
+            // first corner.
+            let fans =
+                legaia_engine_world_views::battle_draws::battle_actor_table_rendered(world, ai);
             if let Some(plan) = plan.as_ref() {
-                plan.apply_body_blend_color(&mut mesh);
+                plan.apply_body_blend_color_on(&mut mesh, fans);
             }
-            // A raised `+0x42` draws through the table renderer, which fans
-            // each quad from its first corner.
-            if legaia_engine_world_views::battle_draws::battle_actor_table_rendered(world, ai) {
+            if fans {
                 mesh.fan_quads_from_first_corner();
             }
             match r.upload_color_mesh_blended(
@@ -603,8 +606,10 @@ impl PlayWindowApp {
                     && let Some(rest) = self.battle_rest_vmesh.get(&tmd_idx)
                 {
                     let mut mesh = rest.clone();
-                    plan.apply_body_blend(&mut mesh.cba_tsb);
-                    plan.apply_flat_bank_colours(&mut mesh.colors, &mesh.indices);
+                    plan.apply_body_blend_on(&mut mesh.cba_tsb, fans);
+                    if !fans {
+                        plan.apply_flat_bank_colours(&mut mesh.colors, &mesh.indices);
+                    }
                     if fans {
                         mesh.fan_quads_from_first_corner();
                     }
@@ -902,17 +907,21 @@ impl PlayWindowApp {
             // word's ABE + ABR onto every prim's TSB, as `FUN_80043390` ORs
             // them into each packet. The browser play page's twin is
             // `web-play::play_battle_body_blend`.
-            if let Some(plan) = self.body_draw_plan(ai) {
-                plan.apply_body_blend(&mut vmesh.cba_tsb);
-                plan.apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
-            }
             // A raised `+0x42` sends the body through the table renderer,
-            // which fans each quad from its first corner
+            // which sets each page's rule from the word (in place of the
+            // dispatcher's OR) and fans each quad from its first corner
             // (`battle_draws::battle_actor_table_rendered`).
-            if legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
+            let fans = legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
                 &self.session.host.world,
                 ai,
-            ) {
+            );
+            if let Some(plan) = self.body_draw_plan(ai) {
+                plan.apply_body_blend_on(&mut vmesh.cba_tsb, fans);
+                if !fans {
+                    plan.apply_flat_bank_colours(&mut vmesh.colors, &vmesh.indices);
+                }
+            }
+            if fans {
                 vmesh.fan_quads_from_first_corner();
             }
             if std::env::var_os("LEGAIA_DIAG_POSE").is_some() {
@@ -1000,6 +1009,7 @@ impl PlayWindowApp {
             // eye-space corners under the camera's projection alone.
             let eye_mvp = self
                 .battle_eye_projection(place.as_ref(), cam)
+                .filter(|_| fx_eye_wants("billboard"))
                 .filter(|_| sprites.iter().all(|b| b.eye.is_some()));
             if sprites.is_empty() {
                 (None, None, cam)
@@ -1039,7 +1049,7 @@ impl PlayWindowApp {
     /// projection alone (`ActorGtePlace::eye_projection`), in place of world
     /// points read back through the camera's float rows. Off by default: the
     /// float read loses to it on Death Game's face cards and beats it on
-    /// nearly every other battle effect (docs/subsystems/renderer-port.md,
+    /// nearly every other battle effect (docs/subsystems/renderer-port/posed-bodies.md,
     /// "What else a battle places"). `None` off the battle, outside PSX mode
     /// and without the probe.
     fn battle_eye_projection(
@@ -1216,7 +1226,12 @@ impl PlayWindowApp {
                     p,
                     Some(&fx_cam.to_cols_array()),
                 )?;
-                let mvp = match (p.gte, eye_cam) {
+                let want = if p.draw.flags_52 & 0x780 != 0 {
+                    "partsrel"
+                } else {
+                    "parts"
+                };
+                let mvp = match (p.gte, eye_cam.filter(|_| fx_eye_wants(want))) {
                     (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
                     _ => None,
                 };
@@ -1269,7 +1284,18 @@ impl PlayWindowApp {
             if let Some(g) = n.gte {
                 gte_positions.clear();
                 gte_positions.extend_from_slice(&mesh.positions);
-                mvp = match eye_cam.and_then(|cam| g.apply_eye(&mut gte_positions, &cam)) {
+                use legaia_engine_effects::effect_ribbon::Kind4Builder as B;
+                let want = match n.builder {
+                    None => "shadows",
+                    Some(B::Sprite) if n.tessellated => "k4spritesplit",
+                    Some(B::Sprite) => "k4sprite",
+                    Some(B::Ribbon) => "k4ribbon",
+                    Some(B::Ring) => "k4ring",
+                };
+                mvp = match eye_cam
+                    .filter(|_| fx_eye_wants(want) || (!shadow && fx_eye_wants("kind4")))
+                    .and_then(|cam| g.apply_eye(&mut gte_positions, &cam))
+                {
                     Some(p) => Mat4::from_cols_array(&p),
                     None => fx_cam * Mat4::from_cols_array(&g.apply(&mut gte_positions)),
                 };
@@ -1690,4 +1716,12 @@ fn append_kind4_tris(out: &mut String, what: &str, mvp: &Mat4, mesh: &legaia_tmd
         }
         out.push('\n');
     }
+}
+
+/// `LEGAIA_DIAG_FX_EYE`'s filter: `1` hands every GTE-placed kind to the
+/// eye-space probe, a comma list only the kinds it names (`billboard`,
+/// `parts`, `partsrel` for camera-relative parts, `kind4`, `shadows`).
+fn fx_eye_wants(kind: &str) -> bool {
+    std::env::var("LEGAIA_DIAG_FX_EYE")
+        .is_ok_and(|v| v.trim() == "1" || v.split(',').any(|k| k.trim() == kind))
 }

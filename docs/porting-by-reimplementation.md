@@ -86,7 +86,7 @@ A recomp is faithful as far as its hardware model is, because the original's cod
 
 - **Stills.** The [retail comparison corpus](tooling/retail-compare.md) seats the engine where each catalogued retail save state stood (the manifest is [`scripts/scenarios.toml`](../scripts/scenarios.toml)) and scores the frame, camera, player, placements, music, flags, party and enemies per state, in [`scripts/ci/retail-compare-baseline.json`](../scripts/ci/retail-compare-baseline.json).
 - **Film.** The [cast-sequence oracle](tooling/cast-sequence-oracle.md) records a spell, summon or monster cast on both sides and scores it frame by frame on the game's own state-machine clock, where a still would see one instant. The [walk film](tooling/walk-film.md) does the same for a field walk on a fixed pad schedule. Films carry retail pixels, so the recordings are never committed, only numbers read from them.
-- **Sound.** The [audio-state sweep and real retail PCM](subsystems/audio.md#the-audio-state-sweep) compare the music and cues against what the emulator actually played, in `scripts/ci/audio-sweep-baseline.json` and `scripts/ci/audio-pcm-baseline.json`. A film's sound cues have a ratchet of their own ([the cue ratchet](tooling/cast-sequence-oracle.md#the-cue-ratchet)).
+- **Sound.** The [audio-state sweep and real retail PCM](subsystems/audio/state-sweep.md) compare the music and cues against what the emulator actually played, in `scripts/ci/audio-sweep-baseline.json` and `scripts/ci/audio-pcm-baseline.json`. A film's sound cues have a ratchet of their own ([the cue ratchet](tooling/cast-sequence-oracle.md#the-cue-ratchet)).
 - **Routines.** The [retail kernel differential](tooling/retail-kernel-differential.md) runs a retail routine off the user's disc in the `crates/retail-exec` R3000 interpreter, GTE included, beside the Rust kernel that ports it, on generated inputs, with no hand reading between the two. The emulator-side instruments watch retail's code run on the inputs a capture happened to hold; this one runs a single routine on inputs it chooses, so it is the only one that reaches inputs no capture holds. Every test declares and proves the routines it runs, and the count of tagged routines it covers is a ratchet (`scripts/ci/differential-coverage-baseline.json`). What it cannot see is when, and with what, the engine calls the kernel.
 - **Modules across a walk.** The [shadow walks](#step-6-measure-against-a-retail-corpus) run a whole retail module in the same interpreter beside the engine's own state, from a cast's first pass to its end, and compare what both sides wrote after every pass. They see the engine's call order and what it carries between passes, which a single routine cannot show.
 - **The whole game.** The [full-game ladder](tooling/full-game-ladder.md) plays New Game to credits on pad input, segment by segment and as one continuous run.
@@ -171,7 +171,7 @@ Branch coverage is a measurement, not a ratchet, and it has blind spots of its o
 takes it, whether or not the test compares that arm's output with its port. The walk does not follow calls, so a
 routine's figure says nothing about its callees, and a routine no differential enters has no branches to count.
 An arm whose effect the engine's host code carries, rather than the ported kernel, shows as covered on retail's
-side whatever the host does with it ([host-owned arms](tooling/retail-kernel-differential.md#host-owned-summon-arms));
+side whatever the host does with it ([host-owned arms](tooling/retail-kernel-differential/cast-walks-host.md#host-owned-summon-arms));
 the shadow walks in step 6 are where that half is checked.
 
 **An example.** A sweep for writers of `_DAT_8007B8C2` searched the absolute `lui` + offset form and found none, which was read as "BSS zero-init sets the value", then as "retail runs with the flag at 0", inverting the flag's documented polarity. Its writer is `0x80015F08 sh v0,0x5aa(gp)`, a gp-relative store that scan could not see, and the executable's header clears no BSS at all. The chain is in [`ghidra.md`](tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims), and it is why a negative result is held to the same evidence bar as a positive one.
@@ -211,9 +211,9 @@ The line is not simply where a library ends. It depends on what a player can obs
 
 **What it produces.** A foundation that runs on hosts the original never knew, with instruction-level reference kernels (such as `seq_calc`) kept beside the practical implementation to pin the behaviour.
 
-**The gate.** [The layering gate](subsystems/engine.md#the-layering-gate) keeps kernel crates from reaching the session, renderer or a host, and a `wasm32` type-check holds the shared session free of native dependencies. What the replacement *does* is measured in step 6: the [image channel](tooling/retail-compare.md#the-image-channel) at the [native target](subsystems/renderer-port.md#the-native-target), and audio through the [audio-trace oracle](subsystems/audio.md#audio-trace-parity-oracle) and [real retail PCM](subsystems/audio.md#real-retail-pcm).
+**The gate.** [The layering gate](subsystems/engine.md#the-layering-gate) keeps kernel crates from reaching the session, renderer or a host, and a `wasm32` type-check holds the shared session free of native dependencies. What the replacement *does* is measured in step 6: the [image channel](tooling/retail-compare.md#the-image-channel) at the [native target](subsystems/renderer-port/native-target.md), and audio through the [audio-trace oracle](subsystems/audio/trace-oracle.md) and [real retail PCM](subsystems/audio/pcm.md).
 
-**An example.** The audio stack runs both hosts from one core, with only the output differing. Its scene-entry behaviour is a sequence every host owes, and the docs record [what each missing step sounds like](subsystems/audio.md#the-cold-scene-entry-sequence-and-what-each-missing-step-sounds-like).
+**An example.** The audio stack runs both hosts from one core, with only the output differing. Its scene-entry behaviour is a sequence every host owes, and the docs record [what each missing step sounds like](subsystems/audio/bgm-scene-entry.md#the-cold-scene-entry-sequence-and-what-each-missing-step-sounds-like).
 
 ## Step 5: play the whole game on pad input
 
@@ -221,7 +221,7 @@ The line is not simply where a library ends. It depends on what a player can obs
 
 **What it produces.** The [full-game ladder](tooling/full-game-ladder.md). The story is cut into segments between milestones anchored to retail saves, and each segment climbs the tiers `loads`, `enters`, `progresses` (the player is placed on doors) and `pad` (pad input only). The [continuous run](tooling/full-game-ladder.md#the-continuous-run) then plays one session from New Game with no re-seeding, so it has to arrive at each stretch with the levels it earned and the items it bought. Alongside it, the [soak harness](tooling/soak-harness.md) throws seeded, game-shaped random input at every scene and minigame.
 
-**The gate.** The tiers are ratcheted in a committed baseline, and a red run may not be turned green by lowering them. One random stream can hide a fight won only by the deal, since a change that shifts one draw re-deals every later encounter, so [the seed set](tooling/full-game-ladder.md#the-seed-set) repeats the whole run on other streams, and each asserts its own row. [Record and replay](tooling/determinism-replay.md) keeps it all reproducible: the same input gives bit-identical traces. The soak harness's fixed findings stay as hard-fail replays.
+**The gate.** The tiers are ratcheted in a committed baseline, and a red run may not be turned green by lowering them. One random stream can hide a fight won only by the deal, since a change that shifts one draw re-deals every later encounter, so [the seed set](tooling/full-game-ladder/running.md#the-seed-set) repeats the whole run on other streams, and each asserts its own row. [Record and replay](tooling/determinism-replay.md) keeps it all reproducible: the same input gives bit-identical traces. The soak harness's fixed findings stay as hard-fail replays.
 
 **What it cannot see.** Fidelity. The ladder proves the game can be finished and compares nothing with retail, and the soak harness's detectors are internal-consistency checks. [Gate replay](tooling/gate-replay.md) carries a ladder run across: it plays the engine's own pad on retail beat by beat, resynchronised at each state gate, and reports the gaps, positions and random draws per beat.
 
@@ -235,22 +235,22 @@ makes of that kind is a named, counted [shortcut](tooling/full-game-ladder.md#sh
 
 **What is done.** Capture moments of the original as emulator save states. For each, read what retail was doing out of the state's own memory, put the engine in the same situation through its own load path, and score the difference per channel, worst state first. The channels cover what a player notices: the frame on screen, player position, camera, NPC placement, facing, the music track, story flags, party, enemies and more ([channels](tooling/retail-compare.md#channels)). The method is written up engine-neutral in [the retail-oracle method](tooling/retail-oracle-method.md).
 
-**What it produces.** The [retail comparison corpus](tooling/retail-compare.md) and its siblings: the [cast-sequence oracle](tooling/cast-sequence-oracle.md) and the [walk film](tooling/walk-film.md) for what unfolds over time, the [audio sweep and real PCM comparison](subsystems/audio.md#the-audio-state-sweep) for sound, the [retail kernel differential](tooling/retail-kernel-differential.md) for single routines run off the disc, and the [recomp differential](tooling/recomp-differential.md) for continuous traces. Its reports are a worklist, with a [catalogue of divergence shapes](tooling/retail-compare.md#divergence-shapes) saying what each pattern usually means.
+**What it produces.** The [retail comparison corpus](tooling/retail-compare.md) and its siblings: the [cast-sequence oracle](tooling/cast-sequence-oracle.md) and the [walk film](tooling/walk-film.md) for what unfolds over time, the [audio sweep and real PCM comparison](subsystems/audio/state-sweep.md) for sound, the [retail kernel differential](tooling/retail-kernel-differential.md) for single routines run off the disc, and the [recomp differential](tooling/recomp-differential.md) for continuous traces. Its reports are a worklist, with a [catalogue of divergence shapes](tooling/retail-compare.md#divergence-shapes) saying what each pattern usually means.
 
 **The gate.** Per-state, per-channel [scores may only rise](tooling/retail-compare.md#the-ratchet). Two more gates protect the ratchet itself ([ratchet integrity](tooling/ratchet-integrity.md)): a baselined value that moved the wrong way needs a reasoned entry in a ledger that is never pruned, and a test that skipped for want of its data is not counted as passed.
 
 **Films.** A film's recordings carry retail pixels and are never committed, and its block score moves a little with every change, so that score is reported before and after on one command.
 Its discrete channels repeat exactly and are held to a baseline. A cast plays the cue retail plays, on the same clock, or it does not ([`film-cues.py`](tooling/cast-sequence-oracle.md#the-cue-ratchet)). Under one pinned configuration a pixel is retail's or it is not, so [`film-strict.py`](tooling/cast-sequence-oracle.md#the-strict-film-score) holds identical pixels and frames and ranks the worst moments. A walk film's `rand()` words, the battle-end set, the field sound set and the cutscene set are ratcheted the same way ([the films rung](tooling/verification-ladder.md#rung-5-films)). No instrument blesses itself: `--propose` writes a candidate baseline beside the committed one, for review.
 
-**Order and timing.** A film can score low with every routine right, because the engine reaches an arm after another number of `rand()` draws and the arm's look is its draws. The film logs retail's seed word every vsync and can seat the engine's stream on it at a named phase ([the rand stream](tooling/cast-sequence-oracle.md#the-rand-stream)), which separates a wrong routine from a different deal. A forced run goes further and opens every pass on retail's word; it is read beside the free run, because forcing hides a wrong number of draws ([the rand ledger](tooling/cast-sequence-oracle.md#the-rand-ledger)). Frames pair on the game's own clock, never on wall time ([the pairing rule](tooling/cast-sequence-oracle.md#the-pairing-rule)).
+**Order and timing.** A film can score low with every routine right, because the engine reaches an arm after another number of `rand()` draws and the arm's look is its draws. The film logs retail's seed word every vsync and can seat the engine's stream on it at a named phase ([the rand stream](tooling/cast-sequence-oracle.md#the-rand-stream)), which separates a wrong routine from a different deal. A forced run goes further and opens every pass on retail's word; it is read beside the free run, because forcing hides a wrong number of draws ([the rand ledger](tooling/cast-sequence-oracle/strict-score.md#the-rand-ledger)). Frames pair on the game's own clock, never on wall time ([the pairing rule](tooling/cast-sequence-oracle.md#the-pairing-rule)).
 
 **Between a routine and a state: the shadow walks.** A one-routine differential chooses its inputs and sees none of
 the engine around the kernel; a save state sees the whole engine, at the one instant it holds. The shadow pattern
 sits between the two. A whole retail module runs in the interpreter across a walk, a cast from its first pass to
 its end, while an engine `World` seated off the same records runs the engine's own code for it on retail's phase.
 After every pass, the seats, rates, rows and polls each side wrote are compared
-([the summon band shadow](tooling/retail-kernel-differential.md#the-summon-band-shadow),
-[the tick-body walk](tooling/retail-kernel-differential.md#the-tick-body-walk)).
+([the summon band shadow](tooling/retail-kernel-differential/cast-walks.md#the-summon-band-shadow),
+[the tick-body walk](tooling/retail-kernel-differential/frame-steps.md#the-tick-body-walk)).
 
 It finds defects that per-routine coverage misses, because those defects live in the order the engine calls
 things and in what it carries from one pass to the next, not inside any one routine. An arm that misses its step
@@ -279,7 +279,7 @@ different files and do not conflict ([branch coverage](tooling/retail-kernel-dif
 wall-clock fields stripped must match line for line, and a patcher feature's `.ppf` from a fixed
 seed must hash the same ([profiling](tooling/build-and-test-speed.md#profiling-without-perf)). A
 cache has to key on everything its result depends on: the corpus's [result
-cache](tooling/retail-compare.md#parallel-states-and-the-result-cache) hashes the binary, disc,
+cache](tooling/retail-compare/running.md#parallel-states-and-the-result-cache) hashes the binary, disc,
 state, memory card, manifest row, frame mode and environment, and a bless or a check never reads it.
 In the browser, the [frame hash](tooling/frame-hash.md) steps the play page tick by tick on a
 scripted pad and compares two bundles frame for frame. A rise in a ratcheted count is a loosening
@@ -365,7 +365,7 @@ Each step's gate closes one kind of gap and is blind to another. The tables belo
 | A tag naming the wrong routine | [Port provenance](tooling/port-provenance.md) | The bytes at the tagged address | The arithmetic under a correct tag | Ratchet |
 | A routine that computes something else | [Retail kernel differential](tooling/retail-kernel-differential.md) | The routine itself, run off the disc in an R3000 interpreter | When, and with what, the engine calls it | Test, coverage ratchet |
 | An arm of a routine that no test drives | [Branch coverage](tooling/retail-kernel-differential.md#branch-coverage) and its scope rows | The directions retail's branches take as the suite runs | Whether the test compares the arm; whether a scope row's reason is true | Report |
-| A defect in the engine's call order, or in state carried between passes | [Shadow walks](tooling/retail-kernel-differential.md#the-summon-band-shadow): the band shadow, the summon walk, the tick-body walk | A whole retail module run beside the engine's `World`, pass by pass | What the walk stubs or does not stage | Test |
+| A defect in the engine's call order, or in state carried between passes | [Shadow walks](tooling/retail-kernel-differential/cast-walks.md#the-summon-band-shadow): the band shadow, the summon walk, the tick-body walk | A whole retail module run beside the engine's `World`, pass by pass | What the walk stubs or does not stage | Test |
 | A reference GTE that shares the port's defect | The interpreter's [own GTE](tooling/retail-kernel-differential.md#the-gte) | The hardware documentation, not the port | Hardware the documentation gets wrong | Test |
 
 ### Does it look, move and sound like retail?
@@ -377,16 +377,16 @@ Each step's gate closes one kind of gap and is blind to another. The tables belo
 | A cast in the wrong order, length or timing | [Cast-sequence oracle](tooling/cast-sequence-oracle.md) | An emulator recording, a row a vsync, paired on the game's clock | The rest of the fight; residuals under retail's own spread | Report |
 | A pixel a film draws differently | [Strict film score](tooling/cast-sequence-oracle.md#the-strict-film-score) | The Seru and enemy films on retail's random words, pixel for pixel | Films outside the two sets | Ratchet |
 | A missed pixel with no known cause | [Register of pixel reasons](tooling/pixel-reasons.md) | The pixels each claimed cause corrects or masks, on the stills and the strict films | A cause nobody has measured | Ratchet |
-| A battle's end that parts from retail | [Battle-end ratchet](tooling/cast-sequence-oracle.md#the-battle-end-ratchet) | The battle-end set's recordings: cues, reach, length, `rand()` at open | Fights outside the set | Ratchet |
+| A battle's end that parts from retail | [Battle-end ratchet](tooling/cast-sequence-oracle/battle-end.md#the-battle-end-ratchet) | The battle-end set's recordings: cues, reach, length, `rand()` at open | Fights outside the set | Ratchet |
 | A random draw taken in another order | The film's [rand stream](tooling/cast-sequence-oracle.md#the-rand-stream) seat, the walk films' [rand ratchet](tooling/walk-film.md#the-rand-ratchet); the differential's scripted `rand()` | Retail's seed word, logged every vsync | Draws outside a recorded stretch | Ratchet |
 | A walk or camera ease that unfolds differently | [Walk film](tooling/walk-film.md) | Retail on the same state and pad schedule | Any other state or schedule | Report |
 | A cutscene or field sound off retail's clock | [Cutscene films](tooling/walk-film.md#cutscene-films), [field sound ratchet](tooling/walk-film.md#the-field-sound-ratchet) | Retail's record program counter, camera and sound edges, vsync by vsync | Beats and scenes outside the sets | Ratchet |
 | A run that parts from retail between two states | [Gate replay](tooling/gate-replay.md) | The engine's pad replayed on retail, beat by beat | What retail would have pressed instead | Report |
 | A divergence on a continuous run | [Recomp differential](tooling/recomp-differential.md) | A static recompilation's state trace | The recomp's own hardware model | Report |
-| A cue that stops playing or lands off the clock | [Film cue ratchet](tooling/cast-sequence-oracle.md#the-cue-ratchet), [cue differential](subsystems/audio.md#the-cue-differential) | Retail's cue ring, sampled every vsync; its drainer run off a state | Cues outside the committed film sets | Ratchet |
-| The wrong track, tempo or volume | [Audio state sweep](subsystems/audio.md#the-audio-state-sweep) | libsnd's records in every state's RAM | The waveform | Ratchet |
-| Wrong notes or voices | [Audio trace](subsystems/audio.md#audio-trace-parity-oracle), [keying differential](subsystems/audio.md#the-keying-differential) | SPU registers; retail's sequencer run in the interpreter | The mixed sound | Test |
-| A mix that sounds different | [Real retail PCM](subsystems/audio.md#real-retail-pcm) | The emulator's recorded output | States with no recording | Ratchet |
+| A cue that stops playing or lands off the clock | [Film cue ratchet](tooling/cast-sequence-oracle.md#the-cue-ratchet), [cue differential](subsystems/audio/differentials.md#the-cue-differential) | Retail's cue ring, sampled every vsync; its drainer run off a state | Cues outside the committed film sets | Ratchet |
+| The wrong track, tempo or volume | [Audio state sweep](subsystems/audio/state-sweep.md) | libsnd's records in every state's RAM | The waveform | Ratchet |
+| Wrong notes or voices | [Audio trace](subsystems/audio/trace-oracle.md), [keying differential](subsystems/audio/differentials.md#the-keying-differential) | SPU registers; retail's sequencer run in the interpreter | The mixed sound | Test |
+| A mix that sounds different | [Real retail PCM](subsystems/audio/pcm.md) | The emulator's recorded output | States with no recording | Ratchet |
 
 ### Does it hold together as a program?
 
@@ -394,7 +394,7 @@ Each step's gate closes one kind of gap and is blind to another. The tables belo
 |---|---|---|---|---|
 | A game that cannot be finished | [Full-game ladder](tooling/full-game-ladder.md): segments, continuous run | Retail saves at each story milestone | Fidelity: it compares nothing with retail; whatever its hand writes past the pad | Ratchet |
 | A state the harness reached that a player cannot | The hosts' [pad gate](tooling/full-game-ladder.md#input-conventions-in-both-passes) under the hand; the [shortcut census](tooling/full-game-ladder.md#shortcuts) | The hosts' own pad path (`BootSession::claim_tick`) | A world write nobody has named as a shortcut | Report |
-| A run won only by the deal | [The seed set](tooling/full-game-ladder.md#the-seed-set) | The same run on other random streams | Streams outside the set | Ratchet |
+| A run won only by the deal | [The seed set](tooling/full-game-ladder/running.md#the-seed-set) | The same run on other random streams | Streams outside the set | Ratchet |
 | A panic, softlock or endless battle | [Soak harness](tooling/soak-harness.md) | Nothing of retail: its own detectors | Retail divergence, a wrong picture or sound | Test |
 | A run that does not repeat | [Determinism replay](tooling/determinism-replay.md#determinism-gate) | The same input, run twice | Whether the repeated result is right | Test |
 | A feature wired into one host | [Host drift](tooling/host-drift.md) gates, the `wasm32` type-check | The other host's source | What the page draws | Test |
@@ -456,7 +456,7 @@ A docs page is not a grade of its own. A statement on one carries the grade of w
 
 ## Traps a newcomer hits
 
-**Green tests are not parity.** A test can only fail on what its author thought to check, and three quieter failures sit beside that one. A disc-gated test that finds its input missing reports `ok` ([a skipped test is not a passed test](tooling/ratchet-integrity.md#a-skipped-test-is-not-a-passed-test)). An oracle can have no way to disagree: `pcm_oracle`'s "retail" window is the engine's own mixer seeded from a snapshot, which is why [real retail PCM](subsystems/audio.md#real-retail-pcm) records the emulator's actual output. And a corpus channel may measure less than its name suggests: `party` and `inventory` are seeded from the retail window, so on their own they check the seeding ([channels](tooling/retail-compare.md#channels)).
+**Green tests are not parity.** A test can only fail on what its author thought to check, and three quieter failures sit beside that one. A disc-gated test that finds its input missing reports `ok` ([a skipped test is not a passed test](tooling/ratchet-integrity.md#a-skipped-test-is-not-a-passed-test)). An oracle can have no way to disagree: `pcm_oracle`'s "retail" window is the engine's own mixer seeded from a snapshot, which is why [real retail PCM](subsystems/audio/pcm.md) records the emulator's actual output. And a corpus channel may measure less than its name suggests: `party` and `inventory` are seeded from the retail window, so on their own they check the seeding ([channels](tooling/retail-compare.md#channels)).
 
 **A test is evidence only if it could have failed.** Two rules follow, one for each colour a test can show.
 

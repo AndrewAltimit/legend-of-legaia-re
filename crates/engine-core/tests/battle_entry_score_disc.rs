@@ -4,7 +4,7 @@
 //! `World::replay_scripted_battle_score`).
 //!
 //! The event picks the fight's music, not the formation
-//! (`docs/subsystems/audio.md`, "The battle sound set picks the fight's
+//! (`docs/subsystems/audio/bgm-scene-entry.md`, "The battle sound set picks the fight's
 //! track"): korb3's Gaza record starts `2028` and selects sound set `-1`
 //! before `3E FF 0F`; nilboa's first Nivora duel record does the same before
 //! `3E FF 1D`; jouine's evolved-Cort record starts `2071` and selects set `8`

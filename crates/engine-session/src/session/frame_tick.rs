@@ -492,6 +492,8 @@ impl<S: AudioSink> BootSession<S> {
         if self.host.world.toggles.field_cost_score_notes {
             let n = self.score_shadow.step(&self.host);
             self.host.world.note_score_vsync(n);
+            let events = self.score_shadow.last_events();
+            self.host.world.note_score_vsync_events(events);
         }
         // The camera's half after it: route this tick's op-0x45 events,
         // advance the globals, and reset them on a scene entry

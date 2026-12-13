@@ -1,7 +1,7 @@
 //! Disc-gated: a cold scene entry sounds the scene's own track.
 //!
 //! The audio-trace oracle's `.mc` comparand cannot decide this (see
-//! `docs/subsystems/audio.md`, "Why `converged` is not the audio oracle's
+//! `docs/subsystems/audio/trace-oracle.md`, "Why `converged` is not the audio oracle's
 //! fidelity measure"), and its convergence rule reports the same
 //! `NoFrameMatched` row whether the engine played the right track or played
 //! nothing at all. This test asks the question the rule cannot: entering a

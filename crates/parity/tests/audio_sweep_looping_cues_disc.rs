@@ -1,5 +1,5 @@
 //! Disc + library-gated: the audio sweep's `ambient` channel on PCSX-Redux
-//! states (`legaia_parity::audio_sweep`, `docs/subsystems/audio.md`, "A
+//! states (`legaia_parity::audio_sweep`, `docs/subsystems/audio/state-sweep.md`, "A
 //! PCSX-Redux state vouches only for its looping cues").
 //!
 //! - `garmel_zeto_defeat_pre_line` holds stager record 4's emitter (cue

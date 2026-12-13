@@ -880,7 +880,7 @@ pub(super) fn end_of_action<H: BattleActionHost + ?Sized>(
     // host's seated slots; a monster seat is one the battle loaded a
     // combatant into (`max_hp != 0`), since the host reports every slot above
     // the party as seated. The skip is `ctx.round_skip`. See
-    // `docs/subsystems/battle-action.md` § "The three bytes the bound is
+    // `docs/subsystems/battle-action/turn-cursor.md` § "The three bytes the bound is
     // built from".
     //
     // REF: FUN_801DABA4 (the round-skip bump this bound reads)

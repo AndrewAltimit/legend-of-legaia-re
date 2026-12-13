@@ -126,7 +126,7 @@ manufactures a second file asserting the same non-existent entry.
 ## Group 1 - re-keys into the field/event VM `FUN_801DE840`
 
 These printed VAs are Ghidra's promotion of the field VM's intra-function jump
-labels ([`script-vm.md`](../subsystems/script-vm.md#intra-function-label-catalogue))
+labels ([`script-vm/quirks-tooling.md`](../subsystems/script-vm/quirks-tooling.md#intra-function-label-catalogue))
 seen through a mis-based print. Neither the printed VA nor the resolved VA is an
 entry; the enclosing routine is the 43-opcode field/event VM, whose real entry is
 `0x801DE840` in PROT 0897.
@@ -170,7 +170,7 @@ tracked there.
 | `0x801CEAF8` | `0x801DD310` | field | camera-mover install, [`cutscene.md`](../subsystems/cutscene.md) |
 | `0x801D516C` | `0x801E3984` | field | world-map span draw, [`world-map.md`](../subsystems/world-map.md) |
 | `0x801D5C58` | `0x801E4470` | field | attached-sprite projection tick, [`actor-vm.md`](../subsystems/actor-vm.md) |
-| `0x801D71F0` | `0x801E5A08` | field | per-slot equip applier, [`field-menu.md`](../subsystems/field-menu.md#manual-equip-applier-fun_801e5a08); its `j 0x801e5ae8` arms are self-jumps, not a call |
+| `0x801D71F0` | `0x801E5A08` | field | per-slot equip applier, [`field-menu/equip.md`](../subsystems/field-menu/equip.md#manual-equip-applier-fun_801e5a08); its `j 0x801e5ae8` arms are self-jumps, not a call |
 | `0x801D886C` | `0x801DE084` | field | camera-param commit, [`cutscene.md`](../subsystems/cutscene.md) |
 | `0x801D8B24` | `0x801E733C` | field | two-field value panel, [`functions.md`](../reference/functions.md) |
 | `0x801DFB10` | `0x801EE328` | field | `ON RULA` travel-art actor, [`world-map.md`](../subsystems/world-map.md) |

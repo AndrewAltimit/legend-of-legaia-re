@@ -367,6 +367,9 @@ impl World {
         self.casting.module_pass_party = (self.battle_ctx.active_actor >= self.party.party_count)
             .then(|| self.standing_party_seats());
         let run = self.run_cast_module_code(spell_id, arm);
+        // The body's own placements step before the pass's later stores into
+        // them ([`Self::seat_run_module_placements`]).
+        self.seat_run_module_placements();
         self.turn_swept_seats(spell_id, party_hp);
         if std::mem::take(&mut self.casting.module_solo_commit) {
             self.sweep_solo_bystanders();

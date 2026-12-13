@@ -210,6 +210,20 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
         super.onStop();
     }
 
+    // The engine's event loop is one per process (winit refuses a second), and
+    // the system may keep the process after the activity is gone: swiped out
+    // of recents, finished by the game, or reclaimed in the background. A
+    // later launch would then start a new activity on a process whose loop
+    // can never run again, and sit on the splash screen until the app is
+    // force-stopped. Ending the process with its activity gives every launch
+    // a fresh one. A rotation does not come here (configChanges covers it).
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        Log.i("legaia", "activity destroyed: ending the process");
+        android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
     // --- Input -------------------------------------------------------------
 
     @Override

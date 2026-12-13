@@ -277,12 +277,10 @@ impl World {
         // position between spawns (`0x801E10CC..0x801E1108`). The handle is
         // the actor the slot's last table spawn made: the spawn stores it in
         // `ctx[+0x1018 + slot * 4]` as it links it (`sw v0,0x1018(v1)` at
-        // `0x801E1238`), so the pass after a spawn drags the new node. The
-        // port seats a draw's spawn a pass on (`release_draw_spawns`) and the
-        // host routes it after the tick, so on that pass the handle is the
-        // spawn still pending: its seat takes the drag. Dragging the scene
-        // before it moved the previous ring a step and left the new one a
-        // step short (`korb2_aluru_cannon`'s state `0x2B`, `.968` to `.997`).
+        // `0x801E1238`), so the pass after a spawn drags the new node, which
+        // the draw that spawned it already drew unmoved
+        // (`World::stage_draw_spawn`). A spawn the anim walk queued and the
+        // host has not routed yet is still pending: its seat takes the drag.
         for (slot, pos) in homing.follows.iter().enumerate() {
             let Some(p) = pos else {
                 continue;
@@ -386,9 +384,11 @@ impl World {
         // the `0x801F6324` prototype scene with its CLUT stage
         // (`0x801E1178..0x801E1238`).
         // From the draw, what a list spawns is a node linked behind the
-        // pass's tick walk: the fade actor and the effect children first
+        // pass's tick walk: the fade actor and the pool's children first
         // tick, and first show, on the next pass
-        // (`World::release_draw_spawns`).
+        // (`World::release_draw_spawns`); a prototype node is linked ahead
+        // of list 1's render and draws on this pass on its seat run alone
+        // (`World::stage_draw_spawn`).
         let from_draw = self.battle.in_draw_cast_tick;
         for s in spawns {
             // The landing list's `0x64` is a screen flash, not a spawn
@@ -524,14 +524,14 @@ impl World {
             .push(legaia_engine_system::fade::FadeState::load(&t));
     }
 
-    /// Hand on what the last pass's draw spawned (`BattleState::draw_spawns`):
-    /// the head of the pass that first ticks those nodes.
+    /// Hand on the landing flashes the last pass's draw raised
+    /// (`BattleState::draw_flashes`): the head of the pass that first ticks
+    /// their fade actors. The draw's prototype spawns are staged on their own
+    /// pass (`World::stage_draw_spawn`).
     pub(in crate::world) fn release_draw_spawns(&mut self) {
         for _ in 0..std::mem::take(&mut self.battle.draw_flashes) {
             self.push_homing_flash();
         }
-        let spawns = std::mem::take(&mut self.battle.draw_spawns);
-        self.battle.effect_spawns.extend(spawns);
     }
 }
 
@@ -628,7 +628,7 @@ mod tests {
     /// first ticks on the next pass: the draw's cast tick holds its spawns,
     /// and the next pass's head hands them on.
     #[test]
-    fn the_draws_cast_tick_holds_its_spawns_for_the_next_pass() {
+    fn the_draws_cast_tick_holds_its_flashes_and_routes_its_spawns_on_its_pass() {
         let landing = |from_draw: bool| {
             let mut world = world_with_a_landing_flight(0x49);
             let cat = world.tables.move_power.as_ref().expect("catalog");
@@ -659,9 +659,14 @@ mod tests {
         let mut held = landing(true);
         assert!(held.presentation.module_fades.is_empty());
         assert!(held.battle.effect_spawns.is_empty());
+        assert_eq!(held.battle.draw_spawns.len(), spawns);
         held.release_draw_spawns();
         assert_eq!(held.presentation.module_fades.len(), fades);
-        assert_eq!(held.battle.effect_spawns.len(), spawns);
+        assert!(held.battle.effect_spawns.is_empty());
+        // The draw's spawns route on their own pass, each as a table stage.
+        let routed = held.route_battle_effect_spawns();
+        assert_eq!(routed.len(), spawns);
+        assert!(routed.iter().all(|r| r.table_staged.is_some()));
         assert!(held.battle.draw_spawns.is_empty());
     }
 

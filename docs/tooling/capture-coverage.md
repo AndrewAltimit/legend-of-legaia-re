@@ -138,7 +138,7 @@ The report closes with every held item and the states that hold it.
 
 The enemy-attack rows are filled by
 [`autorun_battle_harvest.lua`](../../scripts/pcsx-redux/autorun_battle_harvest.lua)
-([catalogue](pcsx-redux-automation.md#battle-flow-camera-ui-and-animation)):
+([catalogue](pcsx-redux-automation/catalogue-battle.md#battle-flow-camera-ui-and-animation)):
 from a retail field state it walks until an encounter, plays the rounds with
 Spirit so the monsters act, and saves a raw state whenever a monster's action
 is mid-way. A dungeon state the worklist names (its "where to capture"
@@ -173,7 +173,7 @@ and it cannot stand in as that still's `displayed_source`.
 
 A one-swing monster sits in the strike loop `0x1E` for a single pass: the loop stages
 its last byte and leaves for `0x1F` together
-([battle-action](../subsystems/battle-action.md#attack-chain---strike-loop-0x1e)), so the
+([battle-action](../subsystems/battle-action/state-table.md#attack-chain---strike-loop-0x1e)), so the
 default `LEGAIA_HOLD` of 8 vsyncs never sees it held and the attack stays uncovered however
 often the monster swings. `LEGAIA_HOLD=1` saves it on the pass after the band opens
 (`battle_map01_hornet_strike`). The sparring tutorial's prompts take Attack and refuse

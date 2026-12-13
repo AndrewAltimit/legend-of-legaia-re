@@ -612,6 +612,39 @@ impl World {
         self.battle_playing_root_motion(usize::from(slot))
             .is_some_and(|(speed, _)| speed > 0)
     }
+
+    /// PROT 0949's op-`0x20` stager calls, run in their caller's step: each
+    /// arm stores the freeze ramp's tint blend `+0x0C` and animation rate
+    /// `+0x21D` on the victim (`actor_table[caster[+0x1DD]]`, the prologue at
+    /// `0x801F75BC..0x801F75F4`) and touches nothing else, so only those two
+    /// words are written back. Run after the part tick for the walk's calls,
+    /// and after the module pass's placement runs for the call a placed
+    /// record's first step makes ([`Self::seat_run_module_placements`]).
+    // REF: FUN_801F75BC (PROT 0949's stager, called from its parts' op 0x20)
+    pub(in crate::world) fn run_water_crystals_stager_now(&mut self) {
+        let calls = std::mem::take(&mut self.casting.module_stager_calls);
+        let arms: Vec<u8> = calls.iter().map(|(arm, _)| *arm).collect();
+        self.water_crystals_stager_on_victim(&arms);
+    }
+
+    fn water_crystals_stager_on_victim(&mut self, arms: &[u8]) {
+        use legaia_engine_battle_vm::battle_anim_rate::AnimRate;
+        if arms.is_empty() {
+            return;
+        }
+        let caster = usize::from(self.battle_ctx.active_actor);
+        let Some(victim) = self.actors.get(caster).map(|a| a.battle.active_target) else {
+            return;
+        };
+        let mut view = self.cast_view(victim);
+        for &arm in arms {
+            legaia_engine_cast::cast_module_ticks::water_crystals_stager(&mut view, arm);
+        }
+        if let Some(a) = self.actors.get_mut(usize::from(victim)) {
+            a.battle.render_blend = view.root_speed as u32;
+            a.battle.anim_rate = AnimRate(view.anim_rate);
+        }
+    }
 }
 
 /// The record PROT 0909's stager arm seats on its caller (`2`, `3`, `4`, `6`;

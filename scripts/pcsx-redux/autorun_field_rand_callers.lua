@@ -10,7 +10,8 @@
 --     --lua scripts/pcsx-redux/autorun_field_rand_callers.lua \
 --     --scenario garmel_field_card_boot --frames 120 --out-dir <dir>
 --
--- Env: LEGAIA_SSTATE, LEGAIA_FRAMES, LEGAIA_OUT_DIR; LEGAIA_PAD_SCRIPT holds
+-- Env: LEGAIA_SSTATE, LEGAIA_FRAMES, LEGAIA_OUT_DIR, LEGAIA_POKE (the walk
+-- film's player seat); LEGAIA_PAD_SCRIPT holds
 -- `A-B:BTN` spans in vsyncs from the load (the walk film's spans), so a
 -- state can be read under the same pad its film replays; LEGAIA_CTX_LOG=1
 -- also writes contexts.csv (`vsync,node,tick,id,flags,base,pc,wait,cursor,cursor8b,mailbox`:
@@ -88,7 +89,21 @@ for item in string.gmatch(probe.getenv("LEGAIA_PAD_SCRIPT", ""), "[^,]+") do
         spans[#spans + 1] = { from = tonumber(a), to = tonumber(b), btn = btn }
     end
 end
+-- LEGAIA_POKE `V:X:Z` entries: the walk film's player seat (its LEGAIA_POKE),
+-- so the counts are read on the hand the film's stream deals.
+local PLAYER_PTR = 0x8007C364
+local pokes = {}
+for v, x, z in string.gmatch(probe.getenv("LEGAIA_POKE", ""), "(%d+):(%-?%d+):(%-?%d+)") do
+    pokes[tonumber(v)] = { tonumber(x), tonumber(z) }
+end
 local function drive_pad(el)
+    if pokes[el] then
+        local pl = probe.read_u32(PLAYER_PTR)
+        if probe.in_ram(pl) then
+            probe.write_u16(pl + 0x14, pokes[el][1] % 0x10000)
+            probe.write_u16(pl + 0x18, pokes[el][2] % 0x10000)
+        end
+    end
     local want = {}
     for _, sp in ipairs(spans) do
         if el >= sp.from and el < sp.to then want[sp.btn] = true end

@@ -1134,6 +1134,8 @@ impl World {
         if self.clock.script_slice_due() {
             self.field_vm.glide_landed_on_frame = false;
             self.field_vm.dead_mover_slices = self.field_vm.dead_mover_slices.saturating_sub(1);
+            self.field_vm.dead_arc_slices = self.field_vm.dead_arc_slices.saturating_sub(1);
+            self.field_vm.dead_pool_slices = self.field_vm.dead_pool_slices.saturating_sub(1);
         }
         self.field_vm.slice_pad = None;
     }
@@ -1277,6 +1279,40 @@ impl World {
         for glide in std::mem::take(&mut tl.npc_glides) {
             self.npcs.glide_legs_handed.insert(glide.slot);
             self.npcs.glide_legs.insert(glide.slot, glide);
+        }
+    }
+
+    /// A walk-on record's first slice, run behind the world tick on the game
+    /// frame the tile dispatch spawned it.
+    ///
+    /// Retail runs that slice from the record's context node, which the
+    /// allocator links into list `_DAT_8007C34C`, ahead of the placements'
+    /// list `_DAT_8007C354` in the walk (`FUN_8002519C`), so every placement
+    /// the slice pokes takes the frame's anim tick (`FUN_800204F8` from
+    /// `FUN_8003BC08`) after the poke. The port's dispatch comes after that
+    /// tick, so a clip the slice binds (`A2 <id> <clip>`) takes the frame's
+    /// step behind the slice, under the control word the slice left, as
+    /// well as the bind's own. `uru` `P2[30..34]` open on `A2 2A
+    /// 2D` and spin on its end latch: the retail film reads flat 42's cursor
+    /// at `64` on the poke frame (rate `32`, the bind's step and the tick's),
+    /// and passes the latch a frame before a port that took only the bind's.
+    /// A placed object the slice releases or binds owes the frame's tick the
+    /// same way ([`Self::tick_late_started_props`]): the scene init links the
+    /// objects behind the placements (`0x8003B908`).
+    ///
+    /// REF: FUN_8002519C, FUN_800204F8, FUN_8003BDE0
+    pub fn step_walk_on_first_slice(&mut self) {
+        self.npcs.owed_frame_ticks = Some(Default::default());
+        self.props.late_slice = true;
+        self.step_cutscene_timeline();
+        self.props.late_slice = false;
+        self.tick_late_started_props();
+        let owed = self.npcs.owed_frame_ticks.take().unwrap_or_default();
+        let grid = self.clock.script_frame_delta();
+        if grid > 0 && self.field_npc_clips_advance() {
+            for slot in owed {
+                self.tick_npc_clip_slot(slot, grid);
+            }
         }
     }
 

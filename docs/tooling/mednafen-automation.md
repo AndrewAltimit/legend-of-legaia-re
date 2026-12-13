@@ -317,7 +317,7 @@ table was built from must match that table's raster: if it does, a residual
 against the displayed frame is a question of which inputs the screen stood
 on, not of rasterisation, draw order or a missing primitive.
 `zeto_big_wave_mid_cast` is the worked case: the port matches both of its
-tables at `1.000` ([do not re-walk](../reference/re-do-not-re-walk.md#zetos-big-wave-idle-is-not-a-pass-older)).
+tables at `1.000` ([do not re-walk](../reference/re-do-not-re-walk/rendering-camera.md#zetos-big-wave-idle-is-not-a-pass-older)).
 The output is a picture of retail's frame and stays out of the repository.
 
 ### Film what each battle frame cost
@@ -333,7 +333,7 @@ entry), the step, the action state and module phase, the GPU draw-time model
 ([`gpu_cost.py`](../../scripts/mednafen/gpu_cost.py)) of the table the GPU was handed last
 and of the one the CPU builds, and the PC at the frame boundary. The agreement script runs
 the step law over the CPU word alone, over `max(cpu, model)` and over the entry, against
-the step mednafen stored ([a real console's frame cost](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)).
+the step mednafen stored ([a real console's frame cost](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)).
 Each table is priced twice: on DuckStation's costs (`gpu_*` + `dma_*`) and on mednafen's own
 rules (`med_*`, the whole wait), which `--model mednafen` scores
 ([emulator timing](emulator-timing.md#the-gpu-model-against-these-rules)).
@@ -342,7 +342,7 @@ With `--ram-out DIR` it keeps each vsync's main RAM and scratchpad, and
 [`vsync-step-track.py`](../../scripts/mednafen/vsync-step-track.py) writes a cast step track
 off them, each frame cut on the count `VSync` stores as it returns (`0x800797D4`) rather than
 on the frame counter's rows: the frame's step, its raw time and, where it ran past its step,
-`over=n` ([a frame's length](../subsystems/audio.md#a-frames-length-is-timed-off-vsyncs-return)).
+`over=n` ([a frame's length](../subsystems/audio/pcm-drive.md#a-frames-length-is-timed-off-vsyncs-return)).
 The images are Sony-derived and stay in a gitignored folder.
 
 ```bash
@@ -400,7 +400,7 @@ top-view routes its TMD prims through. The overlay table reports as
 empty when the world-map overlay isn't paged in; pass
 `--overlay-targets-only` to pipe the eight addresses into a Ghidra
 `dump_funcs.py` `TARGETS` list. See
-[`docs/subsystems/world-map.md`](../subsystems/world-map.md#top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers)
+[`docs/subsystems/world-map.md`](../subsystems/world-map/render-paths.md#top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers)
 for the mechanism and
 [`crates/ram-image/src/prim_dispatch.rs`](../../crates/ram-image/src/prim_dispatch.rs)
 for the typed accessors.

@@ -988,7 +988,7 @@
          * all black on a share of frames on a real GPU (ANGLE over an NVIDIA
          * driver: a fight with anti-aliasing on). A one-pixel read first
          * settles the frame, and the copy is the picture
-         * (docs/tooling/host-drift.md#black-copies-of-a-multisampled-canvas). */
+         * (docs/tooling/host-drift/host-pair.md#black-copies-of-a-multisampled-canvas). */
         const gl = this.renderer && this.renderer.gl;
         if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         ctx.drawImage(src, 0, 0);

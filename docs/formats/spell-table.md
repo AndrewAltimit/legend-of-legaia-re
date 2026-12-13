@@ -125,7 +125,7 @@ The sub-id space covers the band `0935..=0966` exactly - every entry is some
 cast's module, so the band holds no orphan slots. The map agrees with every
 independently pinned leg: the six capture-pinned boss stagers (938 / 940 /
 944 / 961 / 962 / 966, mid-cast slot-B residency -
-[battle-action.md](../subsystems/battle-action.md#enemy-boss-stagers--the-record-table-trim)),
+[battle-action-helpers.md](../subsystems/battle-action-helpers.md#enemy-boss-stagers--the-record-table-trim)),
 the playtest-pinned Delilas trio (958 / 959 / 960) and Xain pair (952 / 953),
 and the per-module damage-wrapper census
 ([battle-formulas.md](../subsystems/battle-formulas.md)) - the status-only

@@ -48,7 +48,7 @@ Three mechanisms could take the census:
 
 | Mechanism | Entries | Cost | Repeatable |
 |---|---|---|---|
-| PCSX-Redux Lua, an exec breakpoint per known function start | Only the functions already known | A Lua callback per call; thousands of breakpoints | No: the SPU thread moves the frame step ([headless runs](pcsx-redux-automation.md#a-recording-is-not-byte-repeatable-at-any-speed)) |
+| PCSX-Redux Lua, an exec breakpoint per known function start | Only the functions already known | A Lua callback per call; thousands of breakpoints | No: the SPU thread moves the frame step ([headless runs](pcsx-redux-automation/setup.md#a-recording-is-not-byte-repeatable-at-any-speed)) |
 | PCSX-Redux PC sampling on the vsync callback | One PC a vsync | Cheap, and blind to anything short | No |
 | The `retail-exec` interpreter resumed from the state | Every `jal` / `jalr` target, exactly counted | A few seconds a state for a few hundred vsyncs | Yes: same state, same table |
 

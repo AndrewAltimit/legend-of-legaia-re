@@ -123,7 +123,7 @@ and ports the static data and the routing.
 The drain sits behind a gate the age does not: `FUN_80016B6C` walks no slot
 on a frame whose side-band request and acknowledge words differ
 (`bne v1,v0,0x80016EA4` at `0x80016BD4`), which is every frame of a side-band
-bank load ([`audio.md`](../subsystems/audio.md#the-side-band-slots-walk)). The
+bank load ([`audio/bgm-swap.md`](../subsystems/audio/bgm-swap.md#the-side-band-slots-walk)). The
 next frame's ager still clears a slot whose countdown reads zero, so a cue that
 comes due behind the gate is dropped, not deferred; one still counting down
 plays if the load ends first. Port: `SfxScheduler::hold_ring_drain`, raised
@@ -229,11 +229,11 @@ names, with no fallback bank. The ring ages by the vsyncs one host tick spans.
 - While `_DAT_8007BA88` is non-zero every cue is forced onto channel `6`. The
   swap poller raises it when a side-band load into slot 6 lands (`0x80024B04`),
   and only the side-band teardown lowers it
-  ([`audio.md`](../subsystems/audio.md#a-slot-6-side-band-bank-takes-every-cue)).
+  ([`audio/sfx.md`](../subsystems/audio/sfx.md#a-slot-6-side-band-bank-takes-every-cue)).
 - A sustained run loops until something keys it off: the next sustained cue,
   or the teardown `FUN_80017910`, which the mode init and the battle anim
   commit call
-  ([`audio.md`](../subsystems/audio.md#sustained-cues-loop-until-the-teardown-releases-them)).
+  ([`audio/sfx.md`](../subsystems/audio/sfx.md#sustained-cues-loop-until-the-teardown-releases-them)).
 
 <a id="a-held-sustained-cue-drops-its-repeat"></a>
 
@@ -254,7 +254,7 @@ So which pushes of a sustained cue sound depends on which commits fall between t
 summon that knocks down three monsters rings `0x27A` on each knockdown: the second push
 comes while the first still holds the word and is dropped, and the third comes after the
 first victim's hand-off to idle tore the run down, and keys
-([audio](../subsystems/audio.md#a-reactions-commits-release-the-run)).
+([audio](../subsystems/audio/sfx.md#a-reactions-commits-release-the-run)).
 
 Port: `legaia_engine_audio::SfxBank` carries the cursor, limit and held count
 (`set_field_family` selects the limit, called per tick from the world's mode);
@@ -399,7 +399,7 @@ Port: `legaia_engine_core::world::side_band_bank_for_request`. Both hosts stage
 the resolved bank in the free tail of the BGM region while the world is in a
 field-family mode, through the shared residency kernel
 `legaia_engine_audio::bgm_tail`
-([`audio.md`](../subsystems/audio.md#the-banks-that-borrow-the-bgm-regions-tail)).
+([`audio/sfx.md`](../subsystems/audio/sfx.md#the-banks-that-borrow-the-bgm-regions-tail)).
 A slot-6 side-band bank is staged in the shared slot-2 / slot-6 region instead.
 
 ## Slot residency
@@ -491,7 +491,7 @@ argument: `FUN_8001DCF8` reads `0x8007B83C` and runs the arm only when it holds
 the arm is skipped; after the overlay's own slot-2 load, both slots are enabled
 over the one region, with slot 6's header (PROT 0876's) over slot 2's samples.
 Retail captures pin this
-([audio.md](../subsystems/audio.md#retail-capture-of-the-slot-2--slot-6-residency)):
+([audio.md](../subsystems/audio/sfx.md#retail-capture-of-the-slot-2--slot-6-residency)):
 
 - Baka Fighter shows the stale-header state from the overlay's load on.
 - The Muscle Dome hub (mode `0x19`) holds slot 2 **closed** and slot 6 open over
@@ -565,7 +565,7 @@ is the exception (tone 5, note 64, window `[65,65]`).
 - **Retail pitches them down.** The pitch a cue keys at is
   `0x1000 * 2^((note - center + fine/128)/12)` - unity at `note == center`, no
   sample-rate factor
-  ([`audio.md`](../subsystems/audio.md#the-key-on-pitch-law---note-against-the-tones-center),
+  ([`audio/sequencer-voices.md`](../subsystems/audio/sequencer-voices.md#the-key-on-pitch-law---note-against-the-tones-center),
   confirmed against retail's staged pitch values in save-state RAM). 0869's
   program-0 `center` bytes are `79..=88` against notes `60..=69`, so `0x20`
   (note 60, center 83) plays at ×0.28. 0868's are spread `72..=90`, giving
@@ -608,7 +608,7 @@ shared region, and route each cue through
   is silent. The bank is dropped when a track's samples overrun it or the world
   returns to a field-family mode (whose init closes slot `11`), not on every
   track change
-  ([`audio.md`](../subsystems/audio.md#the-banks-that-borrow-the-bgm-regions-tail)).
+  ([`audio/sfx.md`](../subsystems/audio/sfx.md#the-banks-that-borrow-the-bgm-regions-tail)).
 - `SfxBank::from_descriptors` carries the playback fields (program, tone index,
   note, voice count) and `SfxTable::cue_slots` the routing;
   `SfxBank::play_one_shot(spu, vab)` fires via `VabBank::play_tone` across the
@@ -734,7 +734,7 @@ byte-identical to the disc bank, and the bank varies per scene.
 ## See also
 
 - [`subsystems/audio.md`](../subsystems/audio.md) - the SFX bank + scheduler and the per-actor SFX trigger.
-- [`subsystems/audio.md`](../subsystems/audio.md#cd-xa-voice-clip-dispatchers-and-static-cue-census) - `FUN_8004FCC8` / `FUN_8004FE5C` are dual-purpose: an id `< 0x100` queues this ring, an id `>= 0x100` routes to the CD-XA voice-clip player `FUN_8003D53C` (table `0x801C6ED8`).
+- [`subsystems/audio.md`](../subsystems/audio/voice-clips.md) - `FUN_8004FCC8` / `FUN_8004FE5C` are dual-purpose: an id `< 0x100` queues this ring, an id `>= 0x100` routes to the CD-XA voice-clip player `FUN_8003D53C` (table `0x801C6ED8`).
 - [Move-power table](move-power.md) - the `+0x0d` sound cue that feeds this table through `FUN_8004FCC8`.
 - [`bse.dat`](bse-dat.md) - the battle occupant of the runtime rows.
 - [VAB sound bank](vab.md) - the program / tone data the `p` / `t` fields index.

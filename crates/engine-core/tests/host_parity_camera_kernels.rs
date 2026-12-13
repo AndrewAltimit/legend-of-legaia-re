@@ -1,7 +1,7 @@
 //! Cross-host kernels the two shipped play hosts must both read, pinned here
 //! because each one replaced a decision a host had been making locally.
 //!
-//! See `docs/tooling/host-drift.md` - "One decision, two inputs", "A GL state
+//! See `docs/tooling/host-drift/shapes.md` - "One decision, two inputs", "A GL state
 //! word the engine does not own", and the two shapes a "the page is missing
 //! it" reading gets backwards.
 

@@ -278,7 +278,7 @@ Two monster moves lower a party member's current MP during the round:
   round pays from 0. This is the case the earlier entry leaves open: a restored caster who acts
   *before* Lapis casts normally, and one who acts after it casts anyway and wraps.
 - **Fatal Decision** (spell `0x5F`, cast by Evil Shadow, Shade and Nightmare) has two outcomes on
-  its target's MP pair: halved, and zeroed ([cast-module.md](../../subsystems/cast-module.md#prot-0954-fatal-decision)).
+  its target's MP pair: halved, and zeroed ([cast-module.md](../../subsystems/cast-module/notes-enemy-casts-late.md#prot-0954-fatal-decision)).
   A victim whose next spell costs more than the MP left pays into the wrap.
 
 The wrapped value is ordinary MP to the rest of the battle. The menu's test is `current >= price`,
@@ -514,7 +514,7 @@ Observed in a fight forced from the disc row's bytes ([capture pedigree](#captur
 
 - Run escapes. Vahn's queued action was rewritten to Run (category `5`) in the same forced fight
   ([capture pedigree](#capture-pedigree)), with the
-  [forced-formation battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+  [forced-formation battle probe](../../tooling/pcsx-redux-automation/probe-traps.md#the-forced-formation-battle-probe)
   on `rim_elm_queen_bee_battle` (fingerprint `3d22fa5f...`): `forced_battle.py --row
   0,0,0,1,0xA7,0,0,0 --inject 0:5:0:3:6`. On his first turn the escape routine `FUN_801E791C`
   ran its roll (`0x801E7AFC`), the flag test at `0x801E7B14` read `ctx[+0x287] = 0`, the success

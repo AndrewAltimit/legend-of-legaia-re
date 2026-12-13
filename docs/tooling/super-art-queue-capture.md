@@ -136,7 +136,7 @@ other 13 Supers' live queue effect - is closed by the injection probe below.
 [`autorun_super_art_queue_inject.lua`](../../scripts/pcsx-redux/autorun_super_art_queue_inject.lua)
 drives the **retail applier itself** over every Super in the trigger table,
 from a single battle state. The lever is the applier's calling convention
-(pinned in [`battle-action.md`](../subsystems/battle-action.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4)):
+(pinned in [`battle-action-queue.md`](../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4)):
 the queue-builder `FUN_801EED1C` ends with `jal 0x801EF9E4` (call site
 `0x801EF9AC`) passing `a0` = actor slot and `a1` = the party roster char id
 `0x8007BD10[slot]` minus 1 (the `-1` is in the delay slot; 0=Vahn 1=Noa

@@ -536,7 +536,7 @@ visit as they entered it. This is a reading of the scripts; the route was not wa
 #### The fix
 
 The patcher's `--fortress-encounter-fix`
-([`randomizer.md`](../../tooling/randomizer.md#fortress-encounter-fix)) closes it on the disc, and
+([`randomizer/added-mechanics.md`](../../tooling/randomizer/added-mechanics.md#fortress-encounter-fix)) closes it on the disc, and
 it heals a save that already carries the flag. In both Fortress scenes it rewrites the leading
 condition group - 14 bytes of each scene's MAN, same size - into a duplicate of the scene's own
 collapse group: condition 0 tests flag `0x521` instead of `0x15`, and its row becomes a copy of
@@ -1605,7 +1605,7 @@ NULL block to write through, and an allocation failure would abort the process.
 ### The fix
 
 The patcher's `--conkram-freeze-fix`
-([`randomizer.md`](../../tooling/randomizer.md#conkram-freeze-fix)) makes both of a part's
+([`randomizer/added-mechanics.md`](../../tooling/randomizer/added-mechanics.md#conkram-freeze-fix)) makes both of a part's
 allocations safe, with four same-size edits of `SCUS_942.54`:
 
 - **Op `0x3C`.** Nine words of the handler are rearranged in place so the word after the `jal`

@@ -285,7 +285,7 @@ pub fn framed_functions(bytes: &[u8]) -> Vec<FramedFn> {
 
 /// Leading run of words that are VAs inside the image, capped at the first
 /// framed function's prologue, with the lone zero word between two stacked
-/// tables inside it (`docs/subsystems/cast-module.md`, "Which routine owns a
+/// tables inside it (`docs/subsystems/cast-module/anatomy.md`, "Which routine owns a
 /// head table varies"). `None` when word 0 is not such a VA.
 fn head_table(bytes: &[u8], link_base: u32, functions: &[FramedFn]) -> Option<Range<usize>> {
     let cap = functions

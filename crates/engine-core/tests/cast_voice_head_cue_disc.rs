@@ -6,7 +6,7 @@
 //!
 //! 1. **Census.** `legaia_engine_battle_vm::battle_cast_cue::module_head_cue` over
 //!    all 64 images of PROT `0903..=0966` reproduces the per-module cue
-//!    column of `docs/subsystems/cast-module.md` ("Per-module cue census"):
+//!    column of `docs/subsystems/cast-module/cast-voice.md` ("Per-module cue census"):
 //!    62 literals and the two coin flips (`0936` base `0x1B0`, `0937` base
 //!    `0x1B2`, span 2). The table in this file is that doc's column.
 //! 2. **Ladder.** A `World` carrying the disc's cast-effect pool and the
@@ -28,7 +28,7 @@ use legaia_overlay_images::cast_effect_pool::{
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// `docs/subsystems/cast-module.md` "Per-module cue census": `(PROT, head cue)`
+/// `docs/subsystems/cast-module/cast-voice.md` "Per-module cue census": `(PROT, head cue)`
 /// for the 62 literal modules.
 const LITERAL_HEAD_CUES: [(u32, u16); 62] = [
     (903, 0x134),

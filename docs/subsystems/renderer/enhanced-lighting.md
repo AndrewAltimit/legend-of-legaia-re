@@ -1,0 +1,156 @@
+# Renderer: enhanced lighting
+
+Part of [the renderer](../renderer.md): the enhanced lighting knob.
+
+`Renderer::set_dynamic_lighting` is the one lighting knob, staged into
+`MeshUniforms.light_dir[3]`. **Off is retail**: the disabled path returns the
+baked colour before reading any lighting state. The renderer defaults off;
+`play-window` and the browser play page turn it on from the persisted
+`OptionsState::enhanced_lighting` option (default on).
+
+Both hosts light from `legaia_render_kernels::scene_lighting`
+(`crates/render-kernels`): the light list, the emissive set, the mood and the
+glow sprites are derived there, and the two shader twins (`dyn_light` in
+`shaders.rs`, its GLSL copy in `site/js/webgl-shaders.js`) are mirrored on
+the CPU by `scene_lighting::shade`.
+
+## The mood
+
+A frame is lit under one `LightingMood` - ambient floor, key
+light colour and direction, screen-pool weight, lamp strength, emissive gain,
+glow strength - picked by `TimeOfDay::mood`. `auto` (the default) follows the
+scene: daylight outdoors, a dim neutral mood for the enclosed scenes listed
+in `ENCLOSED_SCENE_PREFIXES`. `day` / `dusk` / `night` force a preset (`F8`
+in `play-window`, the page's selector; persisted as
+`OptionsState::lighting_time_of_day`). The shading law:
+
+```text
+base = ambient + (DIFFUSE * |N.L| + pool_w * pool(frag)) * key
+gain = min(min(base, MAX_GAIN) + point_gain, TOTAL_MAX_GAIN)
+out  = baked * gain                                  (ordinary prims)
+out  = baked * emissive_gain                         (emissive)
+```
+
+`|N.L|` reads the smoothed per-vertex normals (a screen-space-derivative
+facet normal for the normal-less colour-mesh prims); `abs` because the
+corpus' prim winding is mixed. The daylight mood is tuned to sit close to the
+baked brightness on average; night drops the ambient to a blue moonlight and
+lets the lamps carry the scene. The ambient word rides the per-frame
+scene-lights block, not `MeshUniforms`, which stays one 256-byte
+dynamic-offset slot; the single-mesh pipelines' stub reads the daylight mood.
+
+## Emissive surfaces
+
+A prim that glows draws at the emissive gain, ignoring
+the mood's darkening, so a lamp stays lit at night. It ignores the point lights
+too: a point light is derived from these prims and sits inside them, so adding
+it would light a glow with itself, and a save crystal's column went white that
+way. The tag is bit 13 of the
+per-vertex TSB word (textured prims) or blend word (untextured) - bits no
+retail word uses, masked out of every decode - set by
+`scene_lighting::tag_emissive_*` on every mesh build, including each
+per-frame rebuild (clip re-pose, op-`0x4B` morph, VDF terrain morph, posed
+props). Two rules set it:
+
+- **The blend rule** reads the authoring signal: a semi-transparent prim in
+  the PSX additive mode (ABR 1, `B + F`), or a semi-transparent prim whose
+  baked colour is bright (`EMIT_MIN_BRIGHT`) and warm (red above blue by
+  `EMIT_MIN_WARMTH`, which excludes water, glass and grey sky sheets).
+- **The curated table** (`EMISSIVE_MESHES`) lists what the art implies but no
+  blend mode carries, keyed by a content signature of the model (object
+  counts + parsed vertices, stable across scan slices, model-bank copies and
+  morphs). It holds the Genesis Tree in its two models; an entry tags every
+  prim or only its green-drawn prims (`CuratedTexels`). The disc-gated
+  `crates/web-viewer/tests/scene_lighting_real.rs` pins every entry.
+
+## Lit windows
+
+A glazed window is an opaque prim on a wall tile, painted in
+daylight, so neither rule finds it, and blue texels alone also match sky
+sheets, water and slate. The windows are curated by **art**: `LIT_WINDOWS`
+lists each glazed-window rectangle of a town atlas as its CLUT word, texture
+page, UV rectangle and an FNV-1a hash of the rectangle's decoded texels
+(`window_art_hash`) - coordinates and a hash, no disc bytes. A textured prim
+whose UVs sit inside an entry's rectangle on the same CLUT and page, with
+VRAM hashing to the entry's key, is tagged with TSB bit 12 (`WINDOW_BIT`).
+The content key makes the table scene-independent: Rim Elm's story revisits
+load the same art and match without entries of their own. The table covers
+Rim Elm's two glazed arts and Vidna's four (two outdoor, two interior).
+
+The shader lights only the **glass** of a tagged prim, per texel:
+
+```text
+glass = (texel.b - texel.r >= WINDOW_GLASS_MIN_BLUE && texel.b >= texel.g)
+     || max(texel) <= WINDOW_GLASS_BLACK_MAX
+pane  = WINDOW_RGB * (WINDOW_FLOOR + (1 - WINDOW_FLOOR) * texel.b)
+out   = glass ? mix(lit, pane, window_glow) : lit
+```
+
+The art paints panes as saturated blue or as near-black voids; frames,
+mullions, shutters and walls are greys, wood and plaster that fail both
+tests, as do the grey lower panes some art paints. `window_glow` is a mood
+field (0 by day and in the enclosed mood, 0.6 at dusk, 1 at night), staged as
+the scene-lights block's `params.w` natively and as the fourth mood word of
+the page's lighting packet; the single-mesh pipelines' stub reads 0. The CPU
+mirror is `scene_lighting::shade_window`. Windows cast no point light: the
+light list is derived once per scene, while the glow depends on the time of
+day.
+
+## Point lights
+
+Candles, lamps and the glowing tree are that same emissive
+geometry, so the lights come from it. Each glowing triangle small enough to
+be a prop (`EMIT_MAX_TRI_AREA`) is a sample at its centroid, coloured by its
+modulation word and as bright as that word's largest channel - or, with VRAM
+to read, by its own mean texel through its CLUT times the modulation, so a green
+glow casts green and a faint additive sheet casts faintly. The hue and the
+brightness cluster by weighted mean, and a light's colour is the one times the
+other. An additive prim is not always a lamp: `conc`'s floor patches of window
+light draw at about a fifth of full brightness and `keikoku`'s mist sheets under
+a tenth, and at full strength each blew out the surfaces around it. A curated mesh adds one
+strong sample at the centre of its glowing prims. Samples are instanced into
+world space by each host's own draw list (the `.MAP` placement + terrain
+layers through `placement_model`, the MAN scene-actor props at their spawn
+anchor) and clustered greedily (`CLUSTER_MERGE_DIST`; clusters wider than
+`CLUSTER_MAX_EXTENT` are dropped as sheets). A light sits `LIGHT_LIFT` above
+its geometry so it pools onto the floor. A prop's set is read from its mesh
+posed on the first frame of its clip (`field_anim::record_frame_pose`), the
+pose the window draws before the clip player runs (unposed, a clip prop's
+parts all sit at its origin, so a lamp its clip lifts onto a post or a roof
+would light the ground under it). The set follows the actor's
+live anchor every frame (`World::field_npc_live_anchor`). The
+`MAX_SCENE_LIGHTS` (8) lights nearest the player shade each frame, scaled by
+the mood's lamp strength; attenuation is `(1 - (d/r)^2)^2` with a
+half-Lambert wrap.
+
+## Shadows
+
+`Renderer::set_dyn_shadows` renders one depth layer per picked
+light into an 8-layer `Depth32Float` array (512x512) from a downward cone
+(`scene_lights::light_view_proj`, near plane clipping out the emitter
+itself), and the scene shaders take a 3x3 PCF comparison. Casters render
+opaque (cutout texels shadow solid), and the cone is a spot approximation:
+geometry above the light attenuates but is never shadowed. With the
+sub-toggle off the lamps keep shading unshadowed (each light's
+`color.w = 0`, no shadow pass). The browser page draws the same shadows into
+its own depth array. The window recovers each draw's model from its MVP
+(`view_proj^-1 * mvp`) for both the shading and the shadow pass, and both
+group the product the same way: regrouped as `(light_vp * view_proj^-1) *
+mvp`, the shadow pass rounded a ground draw under its own depth on some
+frames, and whole tiles under a lamp blinked dark.
+
+## Glow sprites (the bloom stand-in)
+
+Around each picked light the host
+draws an additive camera-facing halo and a soft vertical shaft falling from
+it (`scene_lighting::glow_sprites` / `glow_vertices`; radial `(1 - r^2)^2`
+and `(1 - x^2)^2 * (1 - y)` falloffs, `glow_falloff` is the CPU mirror),
+depth-tested against the scene with depth writes off, so a wall in front
+hides the halo. Their strength is the mood's `glow`: faint at noon, full at
+night. At retail framing a lamp on a cell the visible-tile crop leaves out keeps
+shading the cells that draw but has no sprites
+(`field_frame::field_glow_lights`, both hosts): with its geometry cropped, its
+halo would float over the clear colour. A glow pass costs one small vertex
+upload and one draw.
+
+<a id="camera-occlusion-fade-see-through-walls-opt-in-enhancement"></a>

@@ -1,0 +1,163 @@
+# Renderer: frame setup and present
+
+Part of [the renderer](../renderer.md): the overworld curvature table, the battle backdrop builders and the 320x224 projection screen.
+
+## The overworld curvature table (`FUN_800271A8`)
+
+`FUN_800271A8` is the overworld's scratch init and builds the **screen-Y
+curvature table**. It is gated on the overworld byte `_DAT_8007B6A8`; the MAN
+installer `FUN_8003AEB0` calls it as `(0x28, 0x2AB980)` (`0x8003AF90..9C`,
+the low half in the delay slot). It:
+
+1. sets the overworld bit `_DAT_1F800394 & 1`;
+2. allocates two `0x8000`-byte buffers (`FUN_80017888`, each
+   first-use-guarded) into `0x8007BB04` / `0x8007BB08`;
+3. fills the second with a `0x4000`-entry quadratic drop (`ramp[k] = s0 >>
+   18`, `s0` stepping by a running sum of `0x28`);
+4. sets `H = 0x3C0` (`FUN_8003D254`) and the base matrix (`FUN_8003D1A4`),
+   then `RTPS`es `(0, ramp[3n / 2], 2000)` to fill the first buffer with
+   `SY - 0x78`, two iterations behind the transform.
+
+The result is a `0x2000`-entry `i16` table, flat near the eye and growing
+with depth, that consumers index at `(SZ >> 5) + 1` and add to a vertex's
+`SY`:
+
+- The overworld mesh dispatch hands it to its prim leaves (`FUN_80043390`,
+  `0x800435E8..0x80043600`). The leaves bend **per vertex**: after the
+  `NCLIP` and the OT depth, each corner's `SY` takes the entry its own `SZ`
+  indexes (`0x801F7770..0x801F77E4` in the world-map leaf at `0x801F7644`).
+  Only the eight overlay leaves (kinds `12..19`) read the pointer; the four
+  SCUS lit kinds (`8..11`) never bend.
+- The fog emitter `FUN_8003F86C` and the drop-shadow emitter `FUN_8001C394`
+  add it themselves.
+
+No TMD in the three kingdom bundles' scene entries or in the party pack PROT
+0874 carries a `flags 0x10..=0x17` group, so no overworld draw reaches the
+lit kinds and every overworld mesh the disc ships bends. See
+`ghidra/scripts/funcs/800271a8.txt`.
+
+### The table carries the `OFY` of the frame that built it
+
+The builder sets
+`H` and the matrix but not the screen offset, and stores `SY - 0x78`, so
+every entry is offset by whatever `OFY` the GTE held at the call, less `120`.
+Two routines set `OFY` (`SetGeomOffset`, `FUN_8005B7F8`, has two callers
+disc-wide): the frame-begin pass `FUN_8001698C` sets half the draw height
+(`0x1F80038E >> 1`, `0x80016A3C..0x80016A50`), `114` on the field's
+`228`-row area, and the display-env setup `FUN_8001DAF8` ends on
+`(160, 0x78)` (`0x8001DCD0`). Three calls build the table disc-wide:
+
+| Call | Site | `OFY` | Entry `0` |
+|---|---|---|---|
+| MAN installer `FUN_8003AEB0` | `0x8003AF98`; its one caller, the field init `FUN_801D6704` (`0x801D6DA8`), runs `FUN_8001DAF8(0x140)` first (`0x801D6954`) | `120` | `0` |
+| map display mode `1`, flat `(0, 0)` | PROT 0981 `0x801CE958` | `114` | `-6` |
+| map display mode `3`, saved coefficients | PROT 0981 `0x801CEB88` | `114` | `-6` |
+
+The map display runs inside a mode-`0x0D` frame, after the frame-begin pass,
+so opening it lifts every bent overworld draw six rows: the display's own
+frame, and the walk frame after it until the next scene load rebuilds the
+table. Every overworld state in the retail comparison corpus holds an
+unbiased table except `sebucus_overworld_resident`, whose entry `0` is `-6`:
+its player had opened the map since the kingdom loaded.
+
+### Port
+
+`render-kernels::overworld_curvature`, pinned entry for entry against
+the `keikoku_chest_preload` capture. The fog sheets and the drop shadow add
+it on the CPU. The continent, its landmarks, the player mesh and the
+overworld markers bend in the hosts' mesh shaders, which evaluate the table
+in closed form (`OVERWORLD_CURVE_WGSL`, the page's `overworldCurve`, both
+pinned by `curvature_closed_form`) with a per-frame scale
+(`frame_curve_scale`): `1` under the walk camera, whose matrix carries the 6x
+world scale; `6` under a `1x` scripted shot; `0` under the top-view debug
+camera. The build offset is `World::overworld_curve_bias` - `0` from the
+scene load, `REBUILD_BIAS` from the display's mode `1` - and every consumer
+adds it at any scale: the fog sheets and the drop shadow beside the entry,
+the native renderer as a constant row offset folded into each scene draw's
+clip matrix (`Renderer::set_overworld_curve_bias`), the play page as the
+GLSL `u_curve_bias`.
+
+## `FUN_8003DAA8` is a CD driver, not a present driver
+
+Despite the counters it advances, `FUN_8003DAA8` is the CD load-kick /
+completion driver the asset queue drains through. The four routines it calls
+are **libcd**, not libgpu: `FUN_8005C42C` is the LBA to BCD-MSF conversion,
+`FUN_8005C034` the `CdControl` retry wrapper over `FUN_8005CF80`, and
+`FUN_8005BEE4` / `FUN_8005BECC` the ready / sync callback installers. The
+`gp+0x8E8` / `gp+0x964` pair are load counters, and `_DAT_8007B876 & 1` is
+the read-in-progress flag, not a display mode. Full contract in
+[`boot.md`](../boot.md) § the CD-read API; the `FUN_8005C034` identity is in
+[`re-settled-threads.md`](../../reference/re-settled-threads/audio.md#fun_80018db0-is-a-rumble-cadence-not-an-audio-one).
+See `ghidra/scripts/funcs/8003daa8.txt`.
+
+## The battle backdrop is built by a different mesh builder on each host
+
+One TMD and one second-copy transform go through two builders:
+
+| | native `play-window` | browser play page |
+|---|---|---|
+| Textured half | `tmd_to_vram_mesh` | `tmd_to_vram_mesh_field_hybrid` |
+| Untextured `F*`/`G*` half | `tmd_to_color_mesh`, uploaded through `upload_color_mesh_blended` with its per-prim `blend` channel, drawn on the colour pipeline | folded into the same mesh, surfaced as a per-vertex RGBA `flat` channel (alpha `0` = untextured) |
+| Draws per frame | two (one textured, one colour) | one |
+
+Both hosts append the second copy at build time (`VramMesh::append_scaled`
+under `SecondCopy`), so neither draws it as a second `SceneDraw`; the single
+`draws.push` in the battle branch is not evidence that the shell is drawn
+once. Retail draws it twice, and which transform the copy takes is per stage
+(`legaia_scene_formats::battle_backdrop`).
+
+The split is real, and the host-drift gate cannot see it because both hosts
+do reach a backdrop builder. It is not a shading divergence: both builders
+carry the same per-vertex colours and the same ABE bit, and both of
+`site/js/webgl-shaders.js`'s paths are retail (the untextured branch draws
+the packet colour, the textured branch applies `texel * colour / 128`). If
+the browser's sky and mountain arc show repeating lighter vertical bands,
+suspect a Lambert off the screen-space normal in the fragment shader, not the
+builder - a sky dome's panels sweep every azimuth
+([`host-drift.md`](../../tooling/host-drift.md)).
+
+Reproducing a backdrop on the browser host needs no encounter roll:
+`play_battle/session_exports.rs` exports a wasm `debug_force_battle(row)` mirroring native
+`--battle <ROW>`. Town stages roll no encounters and are otherwise
+unreachable in the browser.
+
+## The screen the GTE projects onto is 320x224, not 320x240
+
+| Quantity | Retail value | Where it is read |
+|---|---|---|
+| `OFX` | `160` (`160 << 16` in the control word) | GTE control file, save state |
+| `OFY` | `114` (`114 << 16`) | GTE control file, save state |
+| Drawing area | `320 x 224` | GPU `ClipX0/Y0/X1/Y1` |
+| Draw offset | `(0, 4)` / `(0, 244)` | GPU `OffsX/OffsY`, alternating buffers |
+| Display window | `320` x **228** scanlines | GPU `DisplayFB_*` + `DisplayVStart/End` = `(28, 256)` |
+
+All five hold across a nine-state corpus spanning field, battle, battle load
+and the dance minigame, on both halves of the double buffer. `H` does vary -
+it is written per phase (`256` in battle, `512` in the field) - so the
+constancy is a finding, not a property of the measurement. Oracle:
+`crates/mednafen/tests/gte_projection_real.rs` for the control file,
+`mednafen-state vram-dump --regs` for the GPU registers.
+
+`OFY = 114` is `228 / 2`: dead centre of the display window, two rows below
+the centre of the 224-row drawing area. It reads as "six pixels above centre"
+only against a 240-row frame, which retail never draws. `SetGeomOffset`
+writes `(width / 2, height / 2)`, and Legaia's height is 228.
+
+### Port
+
+Both hosts keep a 320x**240** logical screen, because every 2D rect
+the port draws is a retail draw-area coordinate copied verbatim (HUD panels,
+dialog boxes, menu windows), authored in the space `OFY = 114` lives in. The
+projection puts the GTE origin on row 114 of the port's frame as well, as a
+constant `w`-scaled term on clip `y`, `GTE_OFY_NDC_BIAS = (120 - OFY) / 120`,
+which survives the perspective divide:
+`legaia_engine_camera::projection::battle_vp` (shared by the play page)
+and `psx_camera_mvp` (native window). Guard:
+`the_projected_origin_lands_on_the_retail_screen_centre`, which reads the
+expected row from `GTE_OFY`, so a projection rebuilt on `240 / 2` fails it.
+
+The residual is the frame height: retail's picture occupies `224 / 240` of
+the port's vertical extent, so everything reads about 7% smaller relative to
+the window and the bottom 16 rows are frame the hardware never shows.
+Closing it moves every pinned 2D rect - a screen-convention change, not a
+projection one.

@@ -491,7 +491,7 @@ pub const FREE_ROAM_ENTRY_PAUSE_WINDOW: u64 = 300;
 /// azimuth `0` that camera is retail's identity frame: world `X+` = screen
 /// right, world `Z+` = screen up, so the unrotated d-pad is the identity
 /// (Up walks `Z+`, Right walks `X+`) - exactly retail's compass ring with
-/// zero octant offset (`docs/subsystems/world-map.md#overworld-axis-convention`).
+/// zero octant offset (`docs/subsystems/world-map/walking.md#overworld-axis-convention`).
 /// Non-zero azimuths apply the plain rotation (determinant `+1`).
 ///
 /// An earlier body compensated `world_map_camera_mvp` instead - the

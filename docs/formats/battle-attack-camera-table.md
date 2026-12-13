@@ -261,7 +261,7 @@ link is load-bearing:
 
 Steps 1-3 are documented in
 [battle-action.md § A Tactical Art is an ordinary attack-band
-action](../subsystems/battle-action.md#a-tactical-art-is-an-ordinary-attack-band-action).
+action](../subsystems/battle-action-queue.md#a-tactical-art-is-an-ordinary-attack-band-action).
 
 **An action whose stream holds only direction swings `0x0C..0x0F` therefore
 reaches no arm, and that is retail behaviour, not a defect.** A plain physical
@@ -283,5 +283,5 @@ dead code while being correctly ported.
 - [`move-power.md`](move-power.md) - the sibling PROT 0898 table, and the
   worked example of how an overlay table's file offset is pinned.
 - [`battle.md`](../subsystems/battle.md) - the battle camera the arms feed.
-- [`battle-action.md`](../subsystems/battle-action.md#a-tactical-art-is-an-ordinary-attack-band-action) -
+- [`battle-action-queue.md`](../subsystems/battle-action-queue.md#a-tactical-art-is-an-ordinary-attack-band-action) -
   how an art constant gets into the stream in the first place.

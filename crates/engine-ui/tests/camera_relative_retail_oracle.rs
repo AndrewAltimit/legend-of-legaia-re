@@ -9,7 +9,7 @@
 //!    camera (`0x1F8003C8`, rotation + translation) applied to `+0x14` for a
 //!    skip-bit node, and `S_b * (+0x14)` for a `0x400` node - so `+0x14` is a
 //!    world position on the skip arm and an eye-space offset on the locked arm,
-//!    as `FUN_8001CF50` reads (`docs/subsystems/renderer.md`).
+//!    as `FUN_8001CF50` reads (`docs/subsystems/renderer/view-matrix.md`).
 //! 2. **The host camera is retail's.** `S_b * camera_rotation(pitch, yaw,
 //!    roll)` over the angle trio `0x8007B790` reproduces the scratchpad camera
 //!    matrix, so the hosts' view-projection is the one a `0x780` prefix undoes.

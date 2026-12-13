@@ -50,7 +50,7 @@
 //! view. The third test pins the frame's handedness so a reflection cannot
 //! come back.)
 //!
-//! See `docs/subsystems/world-map.md#overworld-axis-convention`.
+//! See `docs/subsystems/world-map/walking.md#overworld-axis-convention`.
 
 use legaia_engine_core::world::{World, world_map_camera_relative_bits};
 use legaia_engine_mode::mode::SceneMode;

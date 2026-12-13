@@ -659,7 +659,7 @@ The two bits change only when a region record matches. On a tile no record cover
 whose region records are shorter than 12 bytes, the Door state is whatever the last match left.
 
 See [the encounter and region tables](../../formats/encounter.md) and
-[the region battle setup](../../subsystems/script-vm.md#the-region-battle-setup).
+[the region battle setup](../../subsystems/script-vm/opcodes-yield-state.md#the-region-battle-setup).
 
 ### Verifying it
 

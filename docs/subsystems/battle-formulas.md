@@ -872,7 +872,7 @@ Copy B's shift/add chain starts in a branch delay slot (the `beq` at
 count is exactly two: the `andi v0,v0,0x200` / `andi v0,v0,0x100` tests and the
 `sltiu rX,v0,0x1` min-one floor co-occur at `0x801DE1F8` and `0x801EDBB0` and
 nowhere else. The `100` scale is a shift/add chain, not an immediate, which is
-why the patcher's [`--damage-ap`](../tooling/randomizer.md#enemy-damage-ap)
+why the patcher's [`--damage-ap`](../tooling/randomizer/equipment-arts.md#enemy-damage-ap)
 restates it as a multiply - and why an edit must touch both copies.
 
 **Port.** `spirit_gauge_fill`, one function with two call sites.
@@ -982,7 +982,7 @@ Orb  (PROT 0911):  heal = (level << 6) + 0x1C0,  across the party row (unsigned 
 `level` is the caster's [magic level](#scale---fun_801dd864-and-the-element-matrix)
 for the cast spell (`1..9`). Recovery summons skip the roll entirely.
 **Port.** `heal_summon_amount` is Vera's formula; Orb's lives with its tick body
-([cast-module.md](cast-module.md#the-player-seru-bands-tick-bodies-are-code-not-data)).
+([cast-module.md](cast-module/routine-catalogue.md#the-player-seru-bands-tick-bodies-are-code-not-data)).
 
 ### Summon spell XP + magic level-up
 
@@ -1847,7 +1847,7 @@ A lone enemy is credited `h - (h >> 1)` with `h = gold >> 1`.
 `+0x48` = 119 at 10% is Healing Leaf in `legaia-gamedata`. EXP does **not**
 commit through `FUN_80026018`: that is the mode-24 minigame exit, and its
 `_DAT_800845A4 += _DAT_80084440` is the casino-coin bank
-([script-vm.md](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+([script-vm.md](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
 
 **Provenance.** `8004e568.txt`. **Port.** `victory_gold_per_monster` /
 `victory_gold_finalize` / `victory_exp_per_member`, called by
@@ -2133,7 +2133,7 @@ too. Each exception leaves the world stream's position short by its draws; none
 decides anything a battle channel reads. The battle intro's seeders are on the
 world stream: the world steps past their draws on the transition's first frame
 and the emitter replays them from the word it left
-([`cutscene.md`](cutscene.md#the-inits-draws)).
+([`cutscene/battle-intro.md`](cutscene/battle-intro.md#the-inits-draws)).
 
 Every battle-side consumer draws through `World::next_rand`: the battle-action
 host's `rng`, the damage kernels, initiative, escape and flee, the monster
@@ -2213,7 +2213,7 @@ The ability bitfield at record `+0xF4` / `+0xF8` is fully catalogued as the
 ([settled](../reference/re-settled-threads/battle.md)).
 
 Jedo's non-scripted effect on the monster seats is carried by its summon
-director ([cast-module.md](cast-module.md#summon-creature-directors)); the Slow initiative halving and the
+director ([cast-module.md](cast-module/notes-summon-creatures.md)); the Slow initiative halving and the
 scripted-fight one-tick DoT clear are modelled.
 
 Not open: "`FUN_801F3894`" (`overlay_0897_801f3894`) is not a fourth caller of the damage chain. Its

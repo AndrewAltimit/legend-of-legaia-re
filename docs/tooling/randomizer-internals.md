@@ -426,7 +426,7 @@ grant is silent (no victory-screen "received" line).
 
 **Body.** The routine + id table go in the 1028-byte preserved rodata gap at
 `0x8007AB38` - the loaded-and-preserved padding the
-[name injection](randomizer.md#unused-content) also uses, at a non-overlapping
+[name injection](randomizer/content-art.md#unused-content) also uses, at a non-overlapping
 offset clear of the Seru-Bell string. On PSX all resident RAM is executable.
 The planner guards on the two detour-site words matching the US build and on
 the routine region being all-zero.
@@ -510,7 +510,7 @@ disc's own emitters).
 
 **What is drawn.** The `HP` label chip (system-UI icon table `0x800732A4`
 record `0x07`, the roster panel's own -
-[`field-menu.md`](../subsystems/field-menu.md#status-page-submenu-0-or-5))
+[`field-menu/pause-and-status.md`](../subsystems/field-menu/pause-and-status.md#status-page-submenu-0-or-5))
 through the icon sprite emitter `FUN_8002C488`. Then the meter and numeral from
 retail's gauge-content primitive `FUN_8002C0B0(x, y, value)`, called with the
 monster's HP percentage (`shown * 100 / max`, capped at 100, floored at 1 so a
@@ -771,7 +771,7 @@ minutes) and the full schedule cycles in ~9.6 h. The kernel's seconds-based
 - **Composition.** Nothing lands in the SCUS rodata gap, so it composes with
   every gap feature ([equipment drops](#equipment-drops),
   [flee-EXP](#run-away-exp), the Seru-Bell
-  [name](randomizer.md#unused-content)).
+  [name](randomizer/content-art.md#unused-content)).
 
 **Engine mirror.** The same kernel feeds the engine's own trade UI:
 `World::install_seru_trade_config` reads a 24-byte `SeruTradeConfig` blob
@@ -839,7 +839,7 @@ casts to the port of `FUN_801DD4B0`
   trigger is Kemaro's put-back on the target directly before its melee),
   nothing re-stages it and the fight waits forever while the idle camera
   orbits. Full anatomy:
-  [battle-action.md](../subsystems/battle-action.md#root-cause-the-walk-tag-fallback-in-state-0x14).
+  [battle-action-exit-gates.md](../subsystems/battle-action-exit-gates.md#root-cause-the-walk-tag-fallback-in-state-0x14).
 - **The edit.** The poll's **redundant facing recompute** (nine words at
   `0x801E3568`; the target never moves during an approach, and both the staging
   state and the strike arm re-derive facing themselves) is rewritten into a
@@ -982,7 +982,7 @@ The four edits:
   slot-B image, reads all-zero in every library state; no instruction in any
   image forms an address there, and the stack never reaches it: the deepest
   use is `0x801FE420`, once at boot, and `0x801FF138` (the FMV decoder) after
-  ([memory map](../reference/memory-map.md#how-deep-it-goes)).
+  ([memory map](../reference/memory-map/slot-b-stack-scratchpad.md#how-deep-it-goes)).
   The Super Arts Pack's block at `0x801FD000` is the band's only other tenant.
   Nothing is written to the disc for it: RAM there is zero until a failure.
 - **The success path is retail's.** The same instructions run in the same
@@ -1273,7 +1273,7 @@ referencing it.
   state of this project's save library, battles included. After boot the
   stack's measured high-water mark is `0x801FF138` (FMV decoding), 4740 bytes
   above the block's end; it reaches `0x801FE420` (1388 bytes above) only during
-  the boot-time `CDNAME.TXT` load, before any battle has streamed the block ([memory map](../reference/memory-map.md#how-deep-it-goes)). No
+  the boot-time `CDNAME.TXT` load, before any battle has streamed the block ([memory map](../reference/memory-map/slot-b-stack-scratchpad.md#how-deep-it-goes)). No
   overlay covers it: slot A ends at `0x801F7018` (PROT 0898's `0x28800` bytes
   from `0x801CE818`).
 - **The source is the [`DMY.DAT`](../formats/dmy.md) annex**, where the block
@@ -1400,7 +1400,7 @@ conflict anyway: it detours the same applier.
   `scripts/pcsx-redux/autorun_super_arts_pack_load.lua` walks a save state on
   the patched disc into a random encounter and reads `0x801FD000` at the stub's
   return, having first checked that address was clear (catalogued in
-  [pcsx-redux-automation.md](pcsx-redux-automation.md#runtime-probes-lua-autorun)).
+  [pcsx-redux-automation.md](pcsx-redux-automation/catalogue-coverage.md)).
 
 ### Arts AP override
 

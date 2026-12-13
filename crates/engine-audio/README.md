@@ -159,7 +159,7 @@ verified across several extracted banks.
 
 ## See also
 
-- [`docs/subsystems/audio.md`](../../docs/subsystems/audio.md) - full byte-level audio reference + the `engine-audio model` section that documents this crate.
+- [`docs/subsystems/audio.md`](../../docs/subsystems/audio.md) - the audio hub; [the Sequencer port](../../docs/subsystems/audio/port-sequencer.md) and [the SPU port](../../docs/subsystems/audio/port-spu-output.md) document this crate.
 - [`docs/subsystems/engine.md`](../../docs/subsystems/engine.md)
 - [`psx-vab`](../vab) for the VAB parser this crate consumes.
 - [`psx-xa`](../xa) for the F0/F1 filter constants the ADPCM decoder

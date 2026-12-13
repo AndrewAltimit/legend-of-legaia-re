@@ -74,7 +74,7 @@ pub trait BgmDirector {
     /// sets its volume to `level`. In every captured state that record names
     /// a sequence with no stream or is inactive, so retail sounds nothing,
     /// and the default no-op is the faithful behaviour
-    /// (`docs/subsystems/audio.md`, "Sub-op 8 replays an empty record").
+    /// (`docs/subsystems/audio/bgm-control.md`, "Sub-op 8 replays an empty record").
     fn reattach_volume(&mut self, level: i16) {
         let _ = level;
     }
@@ -530,8 +530,8 @@ pub use minigame_warp::{
 pub use scene_entry::{
     BeatTrigger, DoorTaken, FmvHandoffOutcome, HeldReason, PICKER_BEATS_THAT_LEAVE,
     PICKER_ENTRY_BEATS, PICKER_ENTRY_BEATS_HELD, PICKER_SEAT_OVERRIDES, PickerEntryBeat,
-    PickerEntryBeatHeld, PickerSeat, PickerSeatRule, field_scene_build, picker_entry_beat,
-    picker_seat_override, streamed_pack_read_vsyncs,
+    PickerEntryBeatHeld, PickerSeat, PickerSeatRule, field_scene_build, main_entry_decode_steps,
+    picker_entry_beat, picker_seat_override, streamed_pack_read_vsyncs,
 };
 
 #[cfg(test)]

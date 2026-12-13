@@ -135,7 +135,7 @@ pub struct WorldToggles {
     /// cadence ([`crate::world::World::battle_sm_pass_due`]), instead of once
     /// a vsync. The faithful model and the default
     /// ([`DEFAULT_BATTLE_SM_FRAME_CADENCE`]); clearing it runs the per-vsync
-    /// SM (see `docs/subsystems/battle-stage-camera.md`, the frame step).
+    /// SM (see `docs/subsystems/battle-stage-camera/frame-step.md`, the frame step).
     /// The engine never reads the process environment for it: the native
     /// session sets it from `LEGAIA_BATTLE_FRAME_CADENCE` (`0` lowers it)
     /// (`legaia_engine_session::native::apply_env_world_toggles`, which a
@@ -241,7 +241,8 @@ pub struct WorldToggles {
     /// into its battle frame (`frame_clock::me_decode_work`; `FUN_8002B28C`
     /// from `FUN_8004AD80`), the retail work of the commit pass. It carries
     /// the Super Arts' voiced commit passes over the step-`4` edge as
-    /// retail's are (`battle-stage-camera.md`, an art's keyframe decode).
+    /// retail's are (`battle-stage-camera/frame-cost-gpu.md`, an art's keyframe
+    /// decode).
     /// It also prices the results sequencer's two heavy passes, the pose
     /// pick's and the results frame's (`frame_clock::VICTORY_PICK_PASS_WORK`),
     /// so the win pose's commit pass crosses the step-`4` edge as retail's.
@@ -292,7 +293,7 @@ pub struct WorldToggles {
     /// (`legaia_engine_battle_loop::derived_cost::DerivedUnits`) are priced
     /// with the table, the move-VM part ticks, the walker's branches and the
     /// `"ME"` decodes beside them, with the vblank interrupts the work spans
-    /// (`docs/subsystems/battle-stage-camera.md`, "The derived table"). A
+    /// (`docs/subsystems/battle-stage-camera/frame-cost-census.md`, "The derived table"). A
     /// timing model, so [`Self::pin_retail`] leaves it alone; the native
     /// session raises it from `LEGAIA_BATTLE_DERIVED_FRAME_COST=1`.
     pub battle_derived_frame_cost: bool,
@@ -303,7 +304,7 @@ pub struct WorldToggles {
     /// draw's objects, angles, clip morph and decode path, the fixed
     /// routines by the actors they walk, the HUD's packets, and the
     /// interrupts as a step at each vertical blank
-    /// (`docs/subsystems/battle-stage-camera.md`, "The grounded table").
+    /// (`docs/subsystems/battle-stage-camera/frame-cost-grounded.md`, "The grounded table").
     /// Takes the census on the leaves' own rules, and stands ahead of
     /// [`Self::battle_derived_frame_cost`] when both are raised. A timing
     /// model, so [`Self::pin_retail`] leaves it alone; the native session
@@ -417,7 +418,7 @@ pub struct WorldToggles {
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
     /// frames reach step `4`, or a console's, where the same polls take a
-    /// sixteenth of it (`docs/subsystems/battle-stage-camera.md`, "The CD stop
+    /// sixteenth of it (`docs/subsystems/battle-stage-camera/frame-cost-cd.md`, "The CD stop
     /// watch"). PCSX-Redux's here, so every harness, film and comparison child
     /// prices a battle frame the way the recordings it scores against ran; the
     /// play hosts seat [`PLAY_BATTLE_CD_TIMING`], a console's, through
@@ -432,7 +433,7 @@ pub struct WorldToggles {
     /// (`XA_READ_TAIL_VSYNCS`): the CD stop watch's wait. Off, an ordinary
     /// frame runs its step and a loaded one a single vsync past it. With the
     /// census ([`Self::battle_poly_frame_cost`]) it raises all four film sets
-    /// and drops no cue (`docs/subsystems/battle-stage-camera.md`, "The
+    /// and drops no cue (`docs/subsystems/battle-stage-camera/frame-cost-census.md`, "The
     /// census"). A timing model, not a fidelity knob, so [`Self::pin_retail`]
     /// leaves it alone; the native session takes `LEGAIA_BATTLE_FRAME_SPAN=0`
     /// / `=1` over the default.
@@ -564,6 +565,15 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_OWN_DRAW=0` / `=1`
     /// over the default.
     pub field_cost_own_draw: bool,
+    /// Under [`Self::field_cost_own_draw`], re-price the frame in flight
+    /// through the view the camera's tick left on the vsync the frame opened
+    /// (`legaia_engine_field::camera::Camera::publish_frame_view`) rather
+    /// than the cull's view routed before it: retail's frame draws through
+    /// the camera its own player tick moved. On by default; a timing model
+    /// like [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves
+    /// it alone; the native session takes `LEGAIA_FIELD_COST_FRAME_VIEW=0` /
+    /// `=1` over the default.
+    pub field_cost_frame_view: bool,
     /// Under [`Self::derived_frame_cost`], price each decoration primitive by
     /// what its leaf does with it under the frame's camera (back face, near,
     /// off screen, linked) rather than at its kind's pooled outcome mix
@@ -594,11 +604,41 @@ pub struct WorldToggles {
     /// the skin, the rows and their glyphs). A timing model like
     /// [`Self::field_cost_hud`], so [`Self::pin_retail`] leaves it alone; the
     /// native session takes `LEGAIA_FIELD_COST_BOX=0` / `=1` over the default.
-    /// Off: a state saved with a box up anchors its ring on the boxed price,
-    /// so the term lowers every frame after the box closes, and the boxed
-    /// field-sound films' drift is not the box's (docs/subsystems/engine.md,
-    /// "The dialogue box").
+    /// On by default, with the actor and placed outcomes and the object
+    /// paths ([`Self::field_cost_actor_outcomes`]): the four together take
+    /// the cutscene films' camera rows off from `21536` to `19618` vsyncs
+    /// and land `garmel`'s Zeto line on retail's frames under the loaded
+    /// frames' own law (docs/subsystems/engine.md, "The dialogue box").
     pub field_cost_box: bool,
+    /// Under [`Self::derived_frame_cost`], price the narration crawl's
+    /// roller (`FUN_80037174`, an actor tick) into every frame a crawl is
+    /// up: its drawn lines and their bytes, and the retired pages each pass
+    /// walks past. A timing model like [`Self::field_cost_box`], so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_CRAWL=0` / `=1` over the default.
+    pub field_cost_crawl: bool,
+    /// Under [`Self::field_cost_score_notes`], hold a field frame for the
+    /// note-ons of the vblank it opens on: the handler runs before the
+    /// pacer's `VSync(step)` returns, so the burst delays the frame's end
+    /// and stays out of its ring sample (`World::delay_frame_for_opening_score`).
+    /// A timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_COST_SCORE_OPENING=0` / `=1` over the
+    /// default.
+    pub field_cost_score_opening: bool,
+    /// Under [`Self::derived_frame_cost`], charge a field frame the sector
+    /// interrupts of a CD data read streaming through it (the BGM swap's
+    /// payload read): one data-ready interrupt a
+    /// double-speed sector (`World::field_cd_read_streaming`). A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_CD_SECTORS=0` / `=1` over the default.
+    pub field_cost_cd_sectors: bool,
+    /// Under [`Self::field_cost_score_notes`], charge a field frame the
+    /// score calc's channel volume / pan changes and pitch bends of each
+    /// vblank its time spans, beside its note-ons
+    /// (`World::note_score_vsync_events`). A timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_SCORE_EVENTS=0` / `=1` over the default.
+    pub field_cost_score_events: bool,
     /// Under [`Self::derived_frame_cost`], price each live field clone
     /// (`4C 14`, the after-image a record bursts behind an actor) as a draw
     /// of the body it copied: the clone keeps the source's record pointer
@@ -635,12 +675,13 @@ pub struct WorldToggles {
     /// takes the same off-screen-tested depth-cued leaves. The opening's
     /// `town01` links `275` of its `513` kind-`17` placed quads on its first
     /// frame (`316` cycles each) where the pool prices `188`, and its actor
-    /// pass reads `274` hblanks against retail's `289` (`257` pooled). Off
-    /// by default: it moves `bubu2` `P2[2]` onto retail's step `3` where the
-    /// pool ran `2`, and the lag that step had been hiding sends the record
-    /// past an actor-flag window (`AD 17 08` at `+0x080D`) a loop late. The
-    /// native session takes `LEGAIA_FIELD_COST_PLACED_OUTCOMES=1` / `=0`
-    /// over the default.
+    /// pass reads `274` hblanks against retail's `289` (`257` pooled). On
+    /// by default with the box term and the actor outcomes: alone it moves
+    /// `bubu2` `P2[2]` onto retail's step `3` where the pool ran `2`, and
+    /// the lag that step had been hiding sends the record past an
+    /// actor-flag window (`AD 17 08` at `+0x080D`) a loop late. The native
+    /// session takes `LEGAIA_FIELD_COST_PLACED_OUTCOMES=0` / `=1` over the
+    /// default.
     pub field_cost_placed_outcomes: bool,
     /// Under [`Self::derived_frame_cost`] and [`Self::field_cost_prim_outcomes`],
     /// price a field model's depth-cued primitives by what their leaf does
@@ -654,11 +695,12 @@ pub struct WorldToggles {
     /// morphing bodies each price within `3%` of retail's own figure
     /// (`retail-exec actor-draws`; the bodies' rest shapes read `14k`
     /// cycles under each), and the actor pass `1.1%` under retail's, the
-    /// four placed meshes short. Off: the frames stay under the second
-    /// vblank, and with or without the box term
-    /// ([`Self::field_cost_box`]) `bubu2` `P2[2]` meets its `AD 17 08` a
-    /// clip loop late (`+100`). The native session takes
-    /// `LEGAIA_FIELD_COST_ACTOR_OUTCOMES=1` / `=0` over the default.
+    /// four placed meshes short. On by default with the box term
+    /// ([`Self::field_cost_box`]), the placed outcomes and the object paths:
+    /// without the placed meshes' outcomes `bubu2` `P2[2]`'s frames stay
+    /// under the second vblank and it meets its `AD 17 08` a clip loop late
+    /// (`+100`). The native session takes
+    /// `LEGAIA_FIELD_COST_ACTOR_OUTCOMES=0` / `=1` over the default.
     pub field_cost_actor_outcomes: bool,
     /// Under [`Self::derived_frame_cost`], price each posed model object by
     /// the path the model draw `FUN_8001B964` takes on it rather than at the
@@ -669,9 +711,9 @@ pub struct WorldToggles {
     /// 0x8001BBE8`: `+135` / `+125` / `+141` for x / y / z), the
     /// `retail-exec field-units` object classes. `nilboa` `P2[11]`'s player
     /// and party bodies run `1228` an object at vsync `430`, forty of them.
-    /// Off by default: alone it moves `bubu2` `P2[2]` a clip loop late; the
-    /// native session takes `LEGAIA_FIELD_COST_OBJECT_PATHS=1` / `=0` over
-    /// the default.
+    /// On by default with the outcome terms (alone it moves `bubu2` `P2[2]`
+    /// a clip loop late); the native session takes
+    /// `LEGAIA_FIELD_COST_OBJECT_PATHS=0` / `=1` over the default.
     pub field_cost_object_paths: bool,
     /// Under [`Self::derived_frame_cost`], price the field ripple's band
     /// emitter `FUN_801D7EA0` on a frame it draws (`World::field_ripple`):
@@ -711,6 +753,22 @@ pub struct WorldToggles {
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_IRQ_COUNT=0` / `=1` over the default.
     pub field_cost_irq_count: bool,
+    /// Under [`Self::field_cost_irq_count`], count a frame's vblanks from
+    /// its `VSync` return, a vblank handler into the vsync
+    /// ([`field_frame_units::VSYNC_RETURN_OFFSET_X100`](super::field_frame_units::VSYNC_RETURN_OFFSET_X100)):
+    /// a frame takes the next vblank once its work passes about `250`
+    /// hblanks rather than `261`, as retail's frame times read. On by
+    /// default: the cutscene films' summed last op falls `61` to `44`,
+    /// widest `104` to `88`, camera vsyncs off `15461` to `12817`
+    /// (`nilboa` `P2[11]` and `bylon` `P2[17]` land every op). A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_VSYNC_RETURN=0` / `=1` over the default.
+    pub field_cost_vsync_return: bool,
+    /// Price a clip-arm model's quads apart from its triangles
+    /// (`field_frame_units::CLIP_QUAD_CYCLES`). On by default; a timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_CLIP_QUADS=0` / `=1` over the default.
+    pub field_cost_clip_quads: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the score's
     /// note-ons in the vblanks its time spans: the vblank handler runs the
     /// score calc `FUN_80062F98`, and each note it keys costs the note
@@ -1279,21 +1337,28 @@ impl WorldToggles {
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             field_cost_placed_walk: true,
             field_cost_own_draw: true,
+            field_cost_frame_view: true,
             field_cost_prim_outcomes: true,
             field_cost_exact_paths: true,
             field_cost_hud: true,
-            field_cost_box: false,
+            field_cost_box: true,
+            field_cost_crawl: true,
+            field_cost_score_opening: true,
+            field_cost_cd_sectors: true,
+            field_cost_score_events: true,
             field_cost_clones: true,
             field_cost_shatter: true,
             field_cost_tint_bank: true,
-            field_cost_placed_outcomes: false,
-            field_cost_actor_outcomes: false,
-            field_cost_object_paths: false,
+            field_cost_placed_outcomes: true,
+            field_cost_actor_outcomes: true,
+            field_cost_object_paths: true,
             field_cost_ripple: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,
             pager_frame_phase: true,
             field_cost_irq_count: true,
+            field_cost_vsync_return: true,
+            field_cost_clip_quads: true,
             field_cost_score_notes: true,
             field_cost_score_fade: true,
             field_cost_sprite_near: true,

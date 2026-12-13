@@ -233,7 +233,7 @@ bits are consumer-pinned in the run roll `FUN_801E791C` (battle-action state
 Great Escape forces the roll compare to a tie (assured escape - still blocked
 by the scripted no-escape flag `ctx+0x287`, hence "non-boss"); both fold only
 from *living* wearers. See
-[battle-action](../subsystems/battle-action.md#the-escape-roll-fun_801e791c).
+[battle-action](../subsystems/battle-action-helpers.md#the-escape-roll-fun_801e791c).
 
 ### Talisman spell grants (same function)
 

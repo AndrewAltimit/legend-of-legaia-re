@@ -63,7 +63,7 @@
 //! pre-increments to compensate. The two cancel, so the port models the whole
 //! thing as an in-order [`Vec::push`].
 //!
-//! See [`docs/subsystems/cutscene.md`](../../../../docs/subsystems/cutscene.md#bitstream-decode--mdec-feed-overlay).
+//! See [`docs/subsystems/cutscene.md`](../../../../docs/subsystems/cutscene/playback-engine.md#bitstream-decode--mdec-feed-overlay).
 //!
 //! # No host is owed
 //!

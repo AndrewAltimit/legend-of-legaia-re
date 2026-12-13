@@ -99,7 +99,7 @@ So the name is drawn **at the place's own map position**, gated on having
 discovered it, inside a class-0 window (opaque blue marble, gold border) as wide as the name. `see
 ghidra/scripts/funcs/overlay_monster_test_0981_801ce850.txt`. The screen
 around the loop, and the port, are on
-[`world-map.md`](../subsystems/world-map.md#the-map-display---prot-0981).
+[`world-map.md`](../subsystems/world-map/map-display.md#the-map-display---prot-0981).
 
 ## Site 3 - the scene display name
 
@@ -128,7 +128,7 @@ with the spawner `FUN_8003C764` inlined, one difference apart: the parent-link
 word `+0x94` is stored zero. With no link, the balloon's handshake reads a new
 engagement as its cue to end early, so talking to someone during the banner
 dismisses it, and so does opening the pause menu: the menu accept raises the
-same engaged bit ([`field-menu.md`](../subsystems/field-menu.md#the-party-readout-under-the-pause-wipe)),
+same engaged bit ([`field-menu/pause-and-status.md`](../subsystems/field-menu/pause-and-status.md#the-party-readout-under-the-pause-wipe)),
 so the banner is gone under the wipe and does not come back when the menu
 closes (`World::end_unlinked_balloon_on_engage`, called from the session's
 `open_field_menu`). See [`cutscene.md`](../subsystems/cutscene.md) and
@@ -257,4 +257,4 @@ live RAM on a patched disc.
 - [`worldmap-menu`](../subsystems/field-menu.md) / `legaia_game_tables::worldmap_menu` - site 1's table and its placement records.
 - [`man_section`](../../crates/scene-formats/src/man_section.rs) - the section chain both MAN-resident carriers hang off.
 - [`world-map.md`](../subsystems/world-map.md) - the world-map band the label pass belongs to.
-- [`randomizer.md`](../tooling/randomizer.md#location-names) - the `--rename-location` editor.
+- [`randomizer/navigation.md`](../tooling/randomizer/navigation.md#location-names) - the `--rename-location` editor.

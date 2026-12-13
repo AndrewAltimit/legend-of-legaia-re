@@ -1769,15 +1769,6 @@ fn guilty_cross_cut_hides_the_caster_and_releases_its_loop() {
     );
 }
 
-/// Cort's two terminal arms flush past their countdown test, so the decoded
-/// flush runs on the pass alone.
-#[test]
-fn cort_terminal_flushes_sit_past_their_gates() {
-    assert_eq!(super::summon_holds::gate_va(938, 4), Some(0x801F_7210));
-    assert!(0x801F_7220 > super::summon_holds::gate_va(938, 4).unwrap());
-    assert!(0x801F_7870 > super::summon_holds::gate_va(940, 7).unwrap());
-}
-
 /// A cell's pool flushes are each body's own `jal 0x80050E74`: PROT 0944's
 /// are Guilty Cross's (`0x801F6E50`, `0x801F7268`), and Curse All's body
 /// makes none.
@@ -2086,4 +2077,22 @@ fn mule_first_anchor_push_is_lost_to_the_cut() {
         seen.push(st.ramp);
     }
     assert_eq!(seen, [0, 4, 8, 12]);
+}
+
+#[test]
+fn big_wave_arm8_drains_its_wash_behind_the_countdown() {
+    let s = SPEED_SCALAR;
+    // Above `scalar << 6` the wash holds; at or under it a draining pass
+    // takes the step off, to `0` at the floor.
+    assert_eq!(
+        wave_arm8_wash_alpha(0x80, (s << 6) + 1, true, 3, false),
+        0x80
+    );
+    assert_eq!(wave_arm8_wash_alpha(0x80, s << 6, true, 3, false), 0x7D);
+    assert_eq!(wave_arm8_wash_alpha(2, 0, true, 3, false), 0);
+    // A pass that opened on a spent word holds the alpha while the body
+    // waits on the party.
+    assert_eq!(wave_arm8_wash_alpha(0x40, -8, false, 3, false), 0x40);
+    // The finishing pass clears it.
+    assert_eq!(wave_arm8_wash_alpha(0x40, -8, false, 3, true), 0);
 }

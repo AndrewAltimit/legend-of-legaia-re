@@ -12,7 +12,7 @@
 //! point.
 //!
 //! The bank is keyed on the **clip slot** (`XA<slot + 1>.XA`, the boot-built
-//! table at `0x801C6ED8` - `docs/subsystems/audio.md`) and the CD-XA channel
+//! table at `0x801C6ED8` - `docs/subsystems/audio/voice-clips.md`) and the CD-XA channel
 //! inside that file's interleave. Which slots a host stages is its own
 //! decision; the battle needs `26` (`XA27`, the eight stereo attack stings
 //! the melee kernel's `0x10C` cue lands on) and `0x1D` (`XA30`, the ten mono

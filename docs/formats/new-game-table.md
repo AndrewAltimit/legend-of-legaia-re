@@ -98,7 +98,7 @@ running past the first 72 slots to a `(0, 0)` terminator.) So a seeded slot can
 hold any item id regardless of category - the randomizer's starting-bag toggles
 seed the Door of Wind / Incense consumables and the Speed Chain / Chicken Heart /
 Good Luck Bell accessories through this same array (see
-[`randomizer.md`](../tooling/randomizer.md#starting-bag-convenience-toggles)).
+[`randomizer/new-game.md`](../tooling/randomizer/new-game.md#starting-bag-convenience-toggles)).
 
 `legaia_game_tables::new_game::StartingInventory` decodes this region by replaying its
 `$v0`-source byte/halfword stores into an `SC`-offset → byte map and reading

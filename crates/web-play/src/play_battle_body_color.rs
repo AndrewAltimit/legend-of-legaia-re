@@ -48,7 +48,14 @@ impl LegaiaRuntime {
             plan.apply_rgb(&mut mesh.colors, &ids);
         }
         if let Some(plan) = self.battle_draw_plan(actor_idx) {
-            plan.apply_body_blend_color(&mut mesh);
+            // A raised `+0x42` draws through the table renderer, which sets
+            // each page's rule from the word and has no handler banks
+            // (`battle_draws::battle_actor_table_rendered`).
+            let table = legaia_engine_world_views::battle_draws::battle_actor_table_rendered(
+                &host.world,
+                actor_idx,
+            );
+            plan.apply_body_blend_color_on(&mut mesh, table);
         }
         Some(mesh)
     }

@@ -236,7 +236,7 @@ Content anchors confirm it: param 2 → 0897 field, 3 → 0898 battle and 4 → 
 menu (both RAM-byte-verified), `0x4A` → 0969 STR-path table, `0x4B` → 0970
 cutscene/STR, `0x4C` → 0971 debug menu, `0x54` → 0979 (literal `"efect init"`
 strings), and the seven mode-24 minigame slots whose init VAs land on prologues
-([script-vm.md § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp)).
+([script-vm.md § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)).
 
 **The loader census is exhaustive for static SCUS**: a full-image scan for both
 loaders' `jal` sites, with the `a0` setup decoded, finds 16 call sites.
@@ -287,7 +287,7 @@ Per-row detail:
   globals; the body is a 21-state display SM reading the co-resident 0897 body
   (`0x801D5334`, beyond the swap window), so the world-map *controller* stays in
   0897 (`FUN_801E76D4`). See
-  [`world-map.md`](world-map.md#per-frame-dispatch-scus-resident).
+  [`world-map.md`](world-map/render-dispatch.md#per-frame-dispatch-scus-resident).
 - **Mode 18.** A party wipe routes to the CARD / CONTINUE title flow instead
   (mode 22 with `_DAT_8007BB00 = 1`, stored in `FUN_8003AEB0` at `0x8003B5D4`).
   Only the dev harness reaches 0902. See
@@ -297,7 +297,7 @@ Per-row detail:
   `0x80084548` → `0x8007BAE8` (and `_DAT_80084540` → `0x8007BAC4`), streams the
   minigame overlay into slot A over the field overlay, then calls its init
   entry; `FUN_80026018` restores both on exit and re-enters mode 2. Sub-id
-  table: [script-vm.md § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp).
+  table: [script-vm.md § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp).
   Capture-confirmed (Baka Fighter, sub-id `0x8007BA34 = 4` → PROT 0976). Mode 24
   does **not** load PROT 0896: its bytes appear nowhere in RAM across the entry
   window nor in any parked library state.
@@ -1139,7 +1139,7 @@ the opening): **op `0x44` SPAWN_RECORD** in the scene's P1[0] entry script
 (`opdeene` / `opstati` / `opurud`), or the **walk-on tile trigger** at the
 arrival tile (`map01` / `town01`; `FUN_801D1EC4` → `FUN_801D5630` →
 `FUN_8003BDE0`). See
-[`cutscene.md`](cutscene.md#record-spawn-mechanisms-live-probe-pinned).
+[`cutscene/opening.md`](cutscene/opening.md#record-spawn-mechanisms-live-probe-pinned).
 
 **The intro skip.** A held Select at any time after `opdeene`'s timeline arms
 bit 26 fires a name-based scene-change packet straight to `town01`. The press is
@@ -1213,7 +1213,7 @@ runs `BootSession::enter_field_live` on it.
   [`CutsceneNarration`](../../crates/engine-field/src/cutscene_narration.rs)) as
   a child context, so the parent timeline and its camera cuts keep running under
   the scroll. Mechanics:
-  [`cutscene.md`](cutscene.md#narration-playback---the-crawl-roller-fun_80037174).
+  [`cutscene/narration.md`](cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174).
 
 ### Name-entry overlay
 
@@ -1845,7 +1845,7 @@ TOC index), `== 0` is dev (host trap); retail boots with the halfword at `1`.
   60 captured save states.
 - **A `0` only arrives by external poke** (the published GameShark codes), and
   it selects the branch that traps.
-  ([memory map](../reference/memory-map.md#0x8007b8c2---build-mode-devretail-loader-selector))
+  ([memory map](../reference/memory-map/cells.md#0x8007b8c2---build-mode-devretail-loader-selector))
 
 **`_DAT_8007B98F` - the debug-mode byte.** It is the most-significant byte
 (offset +3) of the 32-bit debug-mode word `_DAT_8007B98C` (NA build offset; JP

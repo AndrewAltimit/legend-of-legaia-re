@@ -657,7 +657,7 @@ ships none, so his last `0x23` flourish stands in).
   `ArtAnimRecord::uses_base_archive` keys on).
 - Entries 4/5, the weak-victory actions (`0x15` / `0x16`) the sequencer also
   loops, take the idle as a whole cycle
-  ([`audio.md`](../subsystems/audio.md#hero-victory-voices---the-tail-clips-of-monstersnd)
+  ([`audio/loading.md`](../subsystems/audio/loading.md#hero-victory-voices---the-tail-clips-of-monstersnd)
   has the action / tier mechanism).
 
 ### Battle idle
@@ -752,7 +752,7 @@ Routing facts those rows rest on:
 - **Victory-pose voice.** It is none of the XA tiers: an SPU sample streamed
   from `monster.snd`'s own sector TOC (`FUN_8003E104`; pose action -> clip byte
   via SCUS `0x800788A0` / `0x80078867`, see
-  [`audio.md`](../subsystems/audio.md#hero-victory-voices---the-tail-clips-of-monstersnd)).
+  [`audio/loading.md`](../subsystems/audio/loading.md#hero-victory-voices---the-tail-clips-of-monstersnd)).
   The heroes' clip bands (Vahn `0xB8..=0xBC`, Gala `0xBD..=0xC3`, Noa
   `0xC4..=0xCB`) take verbatim SPU-ADPCM copies of the siblings' grunts out of
   the same file, END-flagged when truncated to the clip span.

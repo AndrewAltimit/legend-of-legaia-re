@@ -21,13 +21,13 @@
 //! The entry is the battle leaf's: `AVSZ3` / `AVSZ4` under `ZSF = 0x555 >> 2` /
 //! `0x400 >> 2` and the table's byte step put a primitive at its corners' mean
 //! `SZ / 16`, each `SZ` saturated at `0`, and in the battle units the port draws
-//! `SZ` is clip `w` ([`renderer-port.md`], "The battle sorts by each
+//! `SZ` is clip `w` ([`renderer-port/link-order.md`], "The battle sorts by each
 //! primitive's link"). A draw a host links by another rule (the ground grid's
 //! far bucket, a ghost's twenty buckets deeper, a far-corner word) carries its
 //! `DRAW_ORDER_*` word in `order` and keeps the mean in `ot`, so a reader can
 //! tell the two apart.
 //!
-//! [`renderer-port.md`]: ../../../docs/subsystems/renderer-port.md
+//! [`renderer-port/link-order.md`]: ../../../docs/subsystems/renderer-port/link-order.md
 
 use crate::gpu_draw_cost::{Faces, MeshStreams, drops_paired_copy, split_quad};
 use std::fmt::Write as _;

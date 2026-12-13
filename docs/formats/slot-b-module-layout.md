@@ -30,11 +30,11 @@ flowchart TD
 | head table | 0 to 256 words of in-image VAs - one to three jump tables, each owned by one routine | leading run of words inside `[base, base + len)`, stopping at the first framed function |
 | code | the tick's phase machine, the `0x801F6734` spawn stager, the capture-class trampolines | frame matching (below) |
 | spawn-record band | `[i16 model_sel][u16 reserved][move-VM bytecode]` records | the consumer's own pointer-forming instruction (below) |
-| inherited tail | a byte-identical, same-file-offset copy of another extracted image's bytes | out of scope here - see [cast-module.md](../subsystems/cast-module.md#a-module-image-ends-in-another-images-bytes) |
+| inherited tail | a byte-identical, same-file-offset copy of another extracted image's bytes | out of scope here - see [cast-module.md](../subsystems/cast-module/anatomy.md#a-module-image-ends-in-another-images-bytes) |
 
 Which routine owns a head table varies across the band, and the routine that
 forms the table's address and bounds it with `sltiu` settles it, per
-[cast-module.md](../subsystems/cast-module.md#image-anatomy-recovered-from-the-bytes):
+[cast-module.md](../subsystems/cast-module/anatomy.md#image-anatomy-recovered-from-the-bytes):
 39 heads hold 51 tables, eleven of them stacking two or three. The parser
 bounds the head without deciding its owners - the two questions are
 independent, and only the extent is a byte-accounting claim. Its run stops at
@@ -58,7 +58,7 @@ the image's own-content cut - 0943's own bytes end at file `+0x1037`
 byte-identical to PROT 0942 and PROT 0960 at the same file offsets. They are
 inherited residue, and a Ghidra dump prints at each of them under *both*
 images' names, so a dump is not evidence of ownership here. Read them at the
-donor: [`cast-module.md`](../subsystems/cast-module.md#a-module-image-ends-in-another-images-bytes)
+donor: [`cast-module.md`](../subsystems/cast-module/anatomy.md#a-module-image-ends-in-another-images-bytes)
 and `scripts/ghidra-analysis/inherited_tail.py`.
 
 So a record claim is cut at the next framed function's prologue, never run to

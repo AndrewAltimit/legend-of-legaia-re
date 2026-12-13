@@ -257,6 +257,35 @@ spawn-rate times lifetime - single digits to a few dozen, no scene near the
 still runs into the thousands. Read without the free path, those scenes look
 like enormous authored trees.
 
+A part can also refuse its own birth. Ext op `0x37` (`2F 37 <n> <delta>`)
+branches past the next word while fewer than `n` actors are live, reading the
+free stack's top `_DAT_8007C348` (`0x8E - top` live, `0x801D4764`), and the
+word it skips is a `HALT`. Every shipped `0x37` guards at `0x80..=0x87` live,
+so the guard counts the whole pool - placements, script handlers, parts - not
+the parts alone. `garmel`'s cave sparks (record `15`, `0x728`, four per
+spawner pass) open on `2F 37 0082`, so whether a group stands turns on a few
+nodes either way.
+
+Walked list by list (`0x8007C34C`, `0x8007C350`, `0x8007C354`, `0x8007C36C`;
+`0x8007C364` is the player pointer, not a list), five `garmel` states give the
+same breakdown: live is list `0`'s nine handler nodes (the player tick
+`FUN_801D1344`, the two morph-weight actors `FUN_8002174C`, the camera and
+scene handlers) plus one
+`FUN_8003BC08` node for a running record context, list `1`'s parts, list
+`2`'s placement contexts, list `8`'s window objects (the static objects of the window sweep
+`FUN_801D7B50`) and seven nodes on no list. The Zeto line's states carry a record context and six window objects
+(`116` to `129` live), so a spark group born while Zeto's rising effect
+(records `10` and `13`) fills the pool halts at birth and the states hold
+`25` live sparks where the spawn rate alone would stand `36`; the cave before
+Songi carries a record context and no window objects (`123` live), and the
+card-boot state neither (`114`), and their sparks all stand (grade: capture).
+The port's count is `World::actor_pool_top`: its world actors, parts, script
+arcs and lights, plus in a field scene its live field-VM channels, its running
+record contexts (the cutscene timeline and helpers), the window sweep's
+spawns and a constant `11` for list `0`'s handler nodes and the unlinked ones
+less the engine's five world actors, which stand for some of them (the
+morph-weight actors among them).
+
 An op-`0x25` operand of **0** cannot be authored: table entry 0 is the
 [SFX descriptor bank](#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank),
 not bytecode, and the install op always calls `FUN_800252EC` with `arg + 1`.
@@ -374,7 +403,7 @@ they halt two that run `2B 38 80 00` (hue `+0x38`, saturation `+0x80`). Those
 capture the grey rows, tint them on two uploads and halt in turn. A halted part
 uploads nothing more and its buffer is freed, so the last tint stays in VRAM
 for the rest of the scene: the opening's sepia
-([cutscene](cutscene.md#full-scene-sepia-grade-the-gold-prologue-look)). A PCSX-Redux stamp of
+([cutscene](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look)). A PCSX-Redux stamp of
 `FUN_80019D50`'s arguments off `s1_newgame_field` reads the tint parts'
 buffers grey where the grey parts' read the disc colours (`(13, 10, 9)` became
 `(13, 13, 13)`), and the uploads on `opstati`'s game frames 1, 3 and 4 and
@@ -382,7 +411,7 @@ buffers grey where the grey parts' read the disc colours (`(13, 10, 9)` became
 
 Each wide upload converts `4066` non-zero texels and costs `1150..1316`
 hblanks, which is what makes those frames run past their step
-([engine](engine.md#the-field-frame-cost-model)).
+([engine](engine/field-frame-cost.md#the-field-frame-cost-model)).
 
 The tint parts' frames also show that the walk reaches a child on the pass
 that spawns it. A grey part halts on frame 1 and spawns its tint part, whose
@@ -1005,7 +1034,7 @@ byte layout):
 The walk runs once per game frame, and the update ages each record by
 `rate * [0x1F800393]`, the frame step the pacer `FUN_80016B6C` measured in
 VSyncs (grade: disassembly; the chain is in
-[`renderer.md`](renderer.md#field-fog-sheets-fun_8003f348)). The walk draws
+[`renderer.md`](renderer/vram-passes.md#field-fog-sheets-fun_8003f348)). The walk draws
 nothing from `rand()`; only the spawner does. The port walks it on the game
 pass alone: the pass banks its frame step as the walk's `dt`, and a vsync
 between passes walks nothing (grade: capture - a PCSX-Redux film of the pool on
@@ -1195,6 +1224,10 @@ down to `0` after the stair warp with Up held. `World::tick_camera_offset_ease` 
 the actor game tick with the held pad; it had run once a vsync with the pad word zero,
 which crept one unit a vsync there.
 
+The entity tick's node sits behind the player's in the actor walk and ahead of every record slice, so "stand still" means the player's `+0x16` / `+0x18` as the player's tick left them still equal `+0x1E` / `+0x20`, the pair as the previous pass ended.
+A record that walks the player is never motion to the ease: `deroa` `P2[9]`'s retail film creeps one a pass while a record walks the player 8 a pass along Z, and takes the footing's 24-a-pass fall on the passes it lands.
+The port runs the field's ease behind the player's tick and copies the pair at each pass's tail. Ahead of the tick, against its own previous reading, it eased a frame late and stepped twelve a pass under the walk, which lifted the fog sheets' height offset until the spawner kept a sheet retail frees and the `rand()` stream parted.
+
 #### The texture blend is 5-bit
 
 A fog half is a texture-blended `POLY_FT4` (command `0x2E`) on an additive
@@ -1268,7 +1301,7 @@ the four (`0x801F8DC8..0x801F8E04`), and links the cell at bucket
 (`0x801F89E8..0x801F89F8`). The fog links at `(SZ - 0x10) >> 5` of the same
 base pointer, so the two keys are on one scale. The `gp - 0x2D1` bit-`0x10`
 choice between `max(SZ) >> shift` and `AVSZ` that
-[`world-map.md`](world-map.md#per-slot-delta-vs-scus-sibling) records is the
+[`world-map.md`](world-map/render-paths.md#per-slot-delta-vs-scus-sibling) records is the
 mesh leaves' (the landmarks'), not the ground's.
 
 ```text
@@ -1330,7 +1363,7 @@ oscillators.
   `rand()` through `engine-system::rand::bios_rand_shape`. The
   effect-texture pool is underlaid beneath each scene build on unwritten
   cells only. A separate non-retail volumetric ground fog never touches this
-  pool ([renderer](renderer.md#volumetric-ground-fog-enhancement)).
+  pool ([renderer](renderer/ground-fog.md)).
 
 ## Evidence
 

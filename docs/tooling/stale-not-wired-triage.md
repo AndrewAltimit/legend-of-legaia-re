@@ -407,5 +407,5 @@ the port is still inert, because the gate `run_horizon_emitter` consults is
 never armed: `EmitterGate::arm` has no non-test caller. That is a runtime fact
 the reachability pass does not model and cannot be expressed by the tag as the
 audit reads it. See
-[`live-audit-triage.md`](live-audit-triage.md#disclose-texts) for the `arm`
+[`live-audit-triage/settled-rows.md`](live-audit-triage/settled-rows.md#disclose-texts) for the `arm`
 disclosure that pins the other half.

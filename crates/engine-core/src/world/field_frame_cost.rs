@@ -44,6 +44,45 @@ pub struct MeshCost {
 }
 
 impl MeshCost {
+    /// What one mesh hands the prim dispatcher: its first `live` objects,
+    /// their groups and their primitives by leaf kind (`flags >> 1`, kinds
+    /// `8..=19`).
+    pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8], live: usize) -> Self {
+        let clamp16 = |v: u32| v.min(u32::from(u16::MAX)) as u16;
+        let objects = &tmd.objects[..tmd.objects.len().min(live)];
+        let mut m = MeshCost {
+            objects: clamp16(objects.len() as u32),
+            verts: clamp16(objects.iter().map(|o| o.vertices.len() as u32).sum()),
+            ..Default::default()
+        };
+        for o in objects {
+            for g in legaia_tmd::legaia_prims::iter_groups_lenient(
+                raw,
+                o.primitives_byte_offset,
+                o.primitives_byte_size,
+            ) {
+                m.groups = m.groups.saturating_add(1);
+                let kind = usize::from(g.header.flags >> 1);
+                if (8..=19).contains(&kind) {
+                    m.kinds[kind - 8] = m.kinds[kind - 8].saturating_add(g.header.count);
+                }
+            }
+        }
+        m
+    }
+
+    /// The primitives of `tmd`'s first `i + 1` objects, at `[i]` (what
+    /// [`Self::cut_to`] reads).
+    pub fn prims_through(tmd: &legaia_tmd::Tmd) -> Vec<u16> {
+        tmd.objects
+            .iter()
+            .scan(0u32, |acc, o| {
+                *acc += o.header.n_primitive;
+                Some((*acc).min(u32::from(u16::MAX)) as u16)
+            })
+            .collect()
+    }
+
     /// The mesh as an actor whose clip binds `bones` objects draws it: the
     /// object loop runs over the clip's bone count (`FUN_8001B964`), so the
     /// objects past it are not drawn. Groups and primitives by kind scale by
@@ -471,7 +510,8 @@ struct PlacedOutcomeView<'a> {
     gte: &'a legaia_render_kernels::gte::FieldGteView,
     turns: std::collections::HashMap<usize, [u16; 3]>,
     moves: std::collections::HashMap<usize, [i32; 3]>,
-    scales: std::collections::HashMap<usize, u16>,
+    /// The draw keys at a render scale other than `0` and `1.0`.
+    scales: &'a [usize],
 }
 
 /// What one field frame draws ([`World::field_frame_features`]).
@@ -607,6 +647,9 @@ pub struct FieldFrameFeatures {
     /// inside the row's slab, which the renderer keeps and links
     /// ([`World::effect_clip_keeps_anchor`]).
     pub npc_clip_kept_prims: u32,
+    /// Of [`Self::npc_clip_prims`]: the quads, priced apart under
+    /// [`WorldToggles::field_cost_clip_quads`](super::WorldToggles::field_cost_clip_quads).
+    pub npc_clip_quads: u32,
     pub list_actors: u32,
     /// The live script actors (field-VM channels: placements and bound
     /// objects), each an entry of the tick and render lists.
@@ -661,6 +704,22 @@ pub struct FieldFrameFeatures {
     pub default_arm_textured_packets: u32,
     /// [`Self::default_arm_packets`] a shape-`3` build wrote (`+0x9E >> 3 & 0xF`).
     pub default_arm_shape3_packets: u32,
+    /// Of [`Self::default_arm_parts`]: those the walk builds and then drops
+    /// at the draw-kind-`4` tail's near reject (`0x8001B1A8..0x8001B1DC`,
+    /// the view depth under `0xA0` with a render scale), whose model draw
+    /// never runs; with the packets their builds wrote, and of those the
+    /// shape-`3` and textured ones. Counted under
+    /// [`WorldToggles::field_cost_sprite_near`](super::WorldToggles::field_cost_sprite_near).
+    pub default_arm_near_parts: u32,
+    pub default_arm_near_packets: u32,
+    pub default_arm_near_shape3_packets: u32,
+    pub default_arm_near_textured_packets: u32,
+    /// Of [`Self::default_arm_parts`]: the drawn plain shape-`0` builds,
+    /// priced by the columns their vertex loop runs over and the packets
+    /// they write (`effect_default_arm::default_arm_build_counts`).
+    pub default_arm_column_parts: u32,
+    pub default_arm_column_packets: u32,
+    pub default_arm_columns: u32,
     /// The live move-VM parts on the static-mesh draw kind `5` (a library
     /// mesh record, `SpawnSubmode::draw_kind_and_mode`), with their meshes'
     /// objects, groups and primitives by leaf kind: the walk's case `5`
@@ -669,6 +728,10 @@ pub struct FieldFrameFeatures {
     pub mesh_part_objects: u32,
     pub mesh_part_groups: u32,
     pub mesh_part_kinds: [u32; 12],
+    /// Of [`Self::mesh_part_kinds`]: a part whose colour word `+0x74` has a
+    /// non-zero high byte, which sends its primitives through the depth-cued
+    /// leaves with the off-screen test, as a placed mesh's cull radius does.
+    pub mesh_part_cued_kinds: [u32; 12],
     /// The draws' morph substitution: `FUN_8001C604` calls, the vertices
     /// they copy, and the vertices `FUN_8005B038` blends.
     pub morph_calls: u32,
@@ -725,6 +788,15 @@ pub struct FieldFrameFeatures {
     /// The typing row's glyphs the typewriter has not shown yet: the row
     /// printer walks them without linking them.
     pub box_hidden_glyphs: u32,
+    /// The narration crawl's roller (`FUN_80037174`, an actor tick), live
+    /// this frame: the text slots it draws and their pages' bytes, and the
+    /// retired pages it walks past to reach them
+    /// (`legaia_engine_field::cutscene_narration::CrawlPassCensus`).
+    pub crawl_live: bool,
+    pub crawl_lines: u32,
+    pub crawl_line_bytes: u32,
+    pub crawl_retired_pages: u32,
+    pub crawl_retired_bytes: u32,
     /// The morph-weight actors (`4C D8`, tick handler `FUN_8002174C`): each
     /// restores its group's rest pose and blends its deltas every frame,
     /// whatever its weight. Their count, the rest-pose vertices they copy
@@ -743,6 +815,13 @@ pub struct FieldFrameFeatures {
     /// ([`WorldToggles::field_cost_irq_count`](super::WorldToggles::field_cost_irq_count))
     /// rather than a share per hblank of work.
     pub irq_by_vblank: bool,
+    /// The vblanks counted from the frame's `VSync` return
+    /// ([`WorldToggles::field_cost_vsync_return`](super::WorldToggles::field_cost_vsync_return)).
+    pub irq_from_return: bool,
+    /// A CD data read streams through the frame
+    /// ([`WorldToggles::field_cost_cd_sectors`](super::WorldToggles::field_cost_cd_sectors)):
+    /// its sector interrupts land in the frame's time.
+    pub cd_sector_stream: bool,
 }
 
 /// The swap poller's stage-6 pass on PCSX-Redux's scale, the re-attach
@@ -771,6 +850,21 @@ pub const CLUT_CROSS_FADE_CALL_CYCLES: u32 = 3_409;
 pub const BGM_REATTACH_CYCLES: u32 = 22_879;
 
 impl World {
+    /// A CD data read streams sectors this frame: the BGM swap poller's
+    /// payload read (stage `3`, [`BgmSwapPoller::reading`]). Each sector
+    /// raises a data-ready interrupt ([`field_frame_units::CD_SECTOR_IRQ_CYCLES`]).
+    /// The side-band slot's read and the battle pre-stage's are not
+    /// profiled, and stay out.
+    ///
+    /// [`BgmSwapPoller::reading`]: legaia_engine_system::sound_state::BgmSwapPoller::reading
+    ///
+    /// [`field_frame_units::CD_SECTOR_IRQ_CYCLES`]: super::field_frame_units::CD_SECTOR_IRQ_CYCLES
+    ///
+    /// REF: FUN_800243F0, FUN_8001FC00, FUN_8005DAB0
+    pub fn field_cd_read_streaming(&self) -> bool {
+        self.audio.bgm_swap.reading()
+    }
+
     /// Install the scene's static cost inputs (a scene entry's), or drop them.
     /// The pacer's ring starts the scene empty: the mode transition
     /// `FUN_80016230` zeroes all sixteen entries (`0x80016234..0x80016274`)
@@ -778,6 +872,7 @@ impl World {
     /// `0` on the first field frame after one (`doman_arrival_from_korb2`,
     /// `son_arrival_from_doman`).
     pub fn install_field_cost_table(&mut self, table: Option<FieldCostTable>) {
+        self.field_cost_live_models.get_mut().clear();
         self.field_cost_offset = 0;
         self.field_drawn_table_cost = None;
         // A re-price owed to the departing scene's last frame is not the
@@ -1079,7 +1174,25 @@ impl World {
         {
             return;
         }
-        let Some(cost) = self.field_frame_price_now(true) else {
+        // The frame draws through the camera its own tick moved, which the
+        // camera published after the world tick it opened on.
+        let routed = match self
+            .npcs
+            .frame_view
+            .filter(|_| self.toggles.field_cost_frame_view)
+        {
+            Some((view, globals)) => Some((
+                std::mem::replace(&mut self.npcs.cull_view, view),
+                std::mem::replace(&mut self.npcs.cull_camera, globals),
+            )),
+            None => None,
+        };
+        let priced = self.field_frame_price_now(true);
+        if let Some((view, globals)) = routed {
+            self.npcs.cull_view = view;
+            self.npcs.cull_camera = globals;
+        }
+        let Some(cost) = priced else {
             return;
         };
         self.field_cost_event_cycles = 0;
@@ -1089,8 +1202,12 @@ impl World {
         }
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
-        self.clock.pass_wait =
-            Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
+        self.clock.pass_wait = Some(
+            legaia_engine_vm::frame_clock::frame_wall_vsyncs(
+                step,
+                cost + self.field_cost_open_delay,
+            ) + wait,
+        );
         let floor = self.clock.frame_step_floor;
         self.clock.next_frame_step = Some(
             self.clock
@@ -1111,6 +1228,24 @@ impl World {
     /// REF: FUN_80062F98, FUN_80066308
     pub fn note_score_vsync(&mut self, note_ons: u32) {
         self.score_vsync_pending = note_ons.min(u32::from(u8::MAX)) as u8;
+    }
+
+    /// The host's sequencer's events besides its note-ons in the vblank that
+    /// opens the vsync about to tick: channel volume / pan changes, pitch
+    /// bends, note-offs, program changes, other controls and the extra tones
+    /// of layered notes (`Sequencer::vsync_mixes` and the rest). Hosts call
+    /// it beside [`Self::note_score_vsync`]; the field model charges the
+    /// calc's cycles for them with its note-ons ([`Self::charge_score_vblank`],
+    /// [`super::field_frame_units::score_event_cycles`]) under
+    /// [`WorldToggles::field_cost_score_events`](super::WorldToggles::field_cost_score_events).
+    ///
+    /// REF: FUN_80062F98, FUN_80063CEC, FUN_8006861C, FUN_80067C1C, FUN_80067480
+    pub fn note_score_vsync_events(&mut self, events: super::field_frame_units::ScoreEvents) {
+        self.score_vsync_events_pending = if self.toggles.field_cost_score_events {
+            super::field_frame_units::score_event_cycles(events)
+        } else {
+            0
+        };
     }
 
     /// The note-ons of the vblank that opened the vsync in progress, as
@@ -1142,8 +1277,10 @@ impl World {
     /// REF: FUN_80062F98, FUN_80066308, FUN_80016B6C
     pub(in crate::world) fn charge_score_vblank(&mut self) {
         let n = self.score_vsync_note_ons;
+        let flushed = self.score_prev_vsync_note_ons;
+        let events = self.score_vsync_event_cycles;
         let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
-        if (n == 0 && !fade)
+        if (n == 0 && flushed == 0 && events == 0 && !fade)
             || !self.field_cost_priced
             || !self.toggles.field_frame_cost
             || !self.toggles.derived_frame_cost
@@ -1158,7 +1295,8 @@ impl World {
         if k == 0 || i64::from(cost) < 263 * i64::from(k) {
             return;
         }
-        let add = (super::field_frame_units::score_note_ons_x100(u32::from(n))
+        let add = (super::field_frame_units::score_vblank_x100(u32::from(n), u32::from(flushed))
+            + i64::from(events) * 10_000 / super::field_frame_units::CYCLES_PER_HBLANK_X100
             + if fade {
                 super::field_frame_units::SCORE_FADE_X100
             } else {
@@ -1169,8 +1307,12 @@ impl World {
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
         let wait = u8::from(self.field_cost_vsync_wait);
-        self.clock.pass_wait =
-            Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
+        self.clock.pass_wait = Some(
+            legaia_engine_vm::frame_clock::frame_wall_vsyncs(
+                step,
+                cost + self.field_cost_open_delay,
+            ) + wait,
+        );
         let floor = self.clock.frame_step_floor;
         self.clock.next_frame_step = Some(
             self.clock
@@ -1178,6 +1320,50 @@ impl World {
                 .revise_last(cost, true, floor)
                 .vsyncs_per_tick(),
         );
+    }
+
+    /// Hold the game frame just opened for the score's note-ons of the
+    /// vblank it opened on, under
+    /// [`WorldToggles::field_cost_score_opening`](super::WorldToggles::field_cost_score_opening).
+    ///
+    /// The pacer's `VSync(step)` returns once that vblank's handler has run
+    /// (`0x8005FB84`, the counters stored on the return at
+    /// `0x8005FC9C..0x8005FCB0`), so the handler's score calc
+    /// `FUN_80062F98` and each note trigger `FUN_80066308` it calls come
+    /// before the frame's work starts: they push the frame's end later and
+    /// stay out of its ring sample, which `VSync(1)` in `FUN_800173BC`
+    /// measures from that return. `ropeway` `P2[31]`'s frame opened on a
+    /// twelve-note vblank (vsync `2184`) measures `505` hblanks at step `2`
+    /// and runs `3` vsyncs; over the cutscene films no frame opened on an
+    /// eight-note vblank under a `494`-hblank sample crosses its step, so
+    /// the hold lies between `1.75` and `4.0` hblanks a note
+    /// ([`super::field_frame_units::SCORE_OPENING_NOTE_X100`]).
+    ///
+    /// REF: FUN_80062F98, FUN_80066308, FUN_8005FB84, FUN_800173BC
+    pub(in crate::world) fn delay_frame_for_opening_score(&mut self) {
+        self.field_cost_open_delay = 0;
+        let n = self.score_vsync_note_ons;
+        if n == 0
+            || !self.field_cost_priced
+            || !self.toggles.field_frame_cost
+            || !self.toggles.derived_frame_cost
+            || !self.toggles.field_cost_score_notes
+            || !self.toggles.field_cost_score_opening
+            || !self.field_frame_priced_mode()
+        {
+            return;
+        }
+        let Some(cost) = self.clock.frame_cost else {
+            return;
+        };
+        self.field_cost_open_delay =
+            (i64::from(n) * super::field_frame_units::SCORE_OPENING_NOTE_X100 / 100) as i32;
+        let step = self.clock.frame_step;
+        let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(
+            step,
+            cost + self.field_cost_open_delay,
+        ) + u8::from(self.field_cost_vsync_wait);
+        self.clock.pass_wait = Some(self.clock.pass_wait.unwrap_or(step).max(wall));
     }
 
     /// Stretch the game frame in flight when its own scripts started a
@@ -1426,7 +1612,7 @@ impl World {
         geom: &super::field_deco_outcomes::DecoGeom,
         scratch: &mut Vec<(i32, i32, i64)>,
     ) {
-        if p.object.is_some_and(|k| view.scales.contains_key(&k)) {
+        if p.object.is_some_and(|k| view.scales.contains(&k)) {
             return;
         }
         let angles = p
@@ -1501,6 +1687,56 @@ impl World {
         [u32::from(mesh.objects), u32::from(mesh.verts), verts]
     }
 
+    /// The model a script re-staged onto placement `slot`
+    /// ([`Self::field_npc_live_model`]) as the frame-cost model walks it, or
+    /// `None` while the slot draws its spawn mesh. The id resolves as both
+    /// hosts resolve it for the draw: a scene-bank id through
+    /// [`Self::field_scene_bank`], a player-bank one (`0xF0 + i`) through
+    /// [`Self::field_head_pool`], a party head capped at its live objects
+    /// (`FUN_8001E890`).
+    ///
+    /// REF: FUN_80024E08 (the re-stage writes `+0x64` and reloads the mesh)
+    pub fn field_live_model_cost(&self, slot: u8) -> Option<std::sync::Arc<LiveModelCost>> {
+        self.field_model_id_cost(*self.npcs.models.get(&slot)?)
+    }
+
+    /// The mesh live model id `id` names, as the frame-cost model walks it
+    /// ([`Self::field_live_model_cost`]), cached per id.
+    pub fn field_model_id_cost(&self, id: i16) -> Option<std::sync::Arc<LiveModelCost>> {
+        if let Some(c) = self.field_cost_live_models.borrow().get(&id) {
+            return c.clone();
+        }
+        let r = legaia_engine_scene::model_bank::resolve_model_id(id);
+        let index = usize::from(r.index);
+        let (g, live) = match r.bank {
+            legaia_engine_scene::model_bank::ModelBank::Scene => (
+                self.field_scene_bank.get(index).cloned().flatten(),
+                usize::MAX,
+            ),
+            legaia_engine_scene::model_bank::ModelBank::Player => (
+                self.field_head_pool.get(index).cloned().flatten(),
+                if index
+                    < legaia_actor_formats::character_pack::equipment_swap::ACTIVE_PARTY_SLOTS.len()
+                {
+                    legaia_actor_formats::character_pack::PARTY_LIVE_GROUPS
+                } else {
+                    usize::MAX
+                },
+            ),
+        };
+        let cost = g.map(|g| {
+            std::sync::Arc::new(LiveModelCost {
+                mesh: MeshCost::from_tmd(&g.tmd, &g.raw, live),
+                through: MeshCost::prims_through(&g.tmd),
+                posed: super::field_deco_outcomes::PosedGeom::from_tmd(&g.tmd, &g.raw, live),
+            })
+        });
+        self.field_cost_live_models
+            .borrow_mut()
+            .insert(id, cost.clone());
+        cost
+    }
+
     /// What the field frame about to run draws, counted through the retail
     /// gates against the cull view the follow camera last published. `None`
     /// without a cost table or a published view.
@@ -1527,6 +1763,12 @@ impl World {
             morph_weights[2] += deltas.min(0xFFFF);
         }
         let dialog_box = self.field_cost_dialog_box();
+        let crawl = self
+            .cutscene
+            .narration
+            .as_ref()
+            .filter(|_| self.toggles.field_cost_crawl)
+            .and_then(|n| n.pass_census());
         let mut f = FieldFrameFeatures {
             event_cycles: self.field_cost_event_cycles,
             hud_members,
@@ -1537,10 +1779,17 @@ impl World {
             box_typing: dialog_box.is_some_and(|b| b.2),
             box_mark: dialog_box.is_some_and(|b| b.3),
             box_hidden_glyphs: dialog_box.map_or(0, |b| b.4),
+            crawl_live: crawl.is_some(),
+            crawl_lines: crawl.map_or(0, |c| c.lines),
+            crawl_line_bytes: crawl.map_or(0, |c| c.line_bytes),
+            crawl_retired_pages: crawl.map_or(0, |c| c.retired_pages),
+            crawl_retired_bytes: crawl.map_or(0, |c| c.retired_bytes),
             morph_weight_actors: morph_weights[0],
             morph_weight_rest_vertices: morph_weights[1],
             morph_weight_deltas: morph_weights[2],
             irq_by_vblank: self.toggles.field_cost_irq_count,
+            irq_from_return: self.toggles.field_cost_vsync_return,
+            cd_sector_stream: self.toggles.field_cost_cd_sectors && self.field_cd_read_streaming(),
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             floor_scan_cycles: if self.toggles.field_cost_exact_paths {
                 self.field_floor_scan_cycles()
@@ -1553,8 +1802,17 @@ impl World {
             && self.toggles.field_cost_prim_outcomes)
             .then(|| self.npcs.cull_camera.as_ref().map(placed_cull_gte))
             .flatten();
-        let mut scratch = std::mem::take(&mut *self.field_cost_scratch.borrow_mut());
-        let mut posed_verts = Vec::new();
+        let (mut scratch, mut posed_verts, mut bones, mut bound_seen, mut zero_scale, mut scaled) = {
+            let mut s = self.field_cost_scratch.borrow_mut();
+            (
+                std::mem::take(&mut s.projected),
+                std::mem::take(&mut s.posed_verts),
+                std::mem::take(&mut s.bones),
+                std::mem::take(&mut s.bound_seen),
+                std::mem::take(&mut s.zero_scale),
+                std::mem::take(&mut s.scaled),
+            )
+        };
         for d in &table.decorations {
             if cells.decoration_visible(i32::from(d.col), i32::from(d.row), d.radius) {
                 if let (Some(g), Some(geom)) = (
@@ -1667,14 +1925,19 @@ impl World {
             }
         }
         let gte = self.npcs.cull_camera.as_ref().map(placed_cull_gte);
+        scaled.clear();
+        let placed_outcomes_on = self.toggles.field_cost_placed_outcomes && !table.overworld;
+        if placed_outcomes_on && outcome_gte.is_some() {
+            self.object_scaled_keys_into(&mut scaled);
+        }
         let placed_outcomes = outcome_gte
             .as_ref()
-            .filter(|_| self.toggles.field_cost_placed_outcomes && !table.overworld)
+            .filter(|_| placed_outcomes_on)
             .map(|g| PlacedOutcomeView {
                 gte: g,
                 turns: self.object_draw_turns(),
                 moves: self.object_draw_displacements(),
-                scales: self.object_render_scales(),
+                scales: &scaled,
             });
         let sw = &self.terrain.static_window;
         // The draw walk's tests read the actor where it stands: a script
@@ -1686,7 +1949,45 @@ impl World {
         // `-2458` / `-6273`), which retail's walk drops for `61` cycles each;
         // priced at their record seats they read `26` hblanks a frame.
         let moves = (!table.overworld).then(|| self.object_draw_displacements());
+        // A bound object at render scale `0` skips the static arm's depth
+        // test (`0x8001B1A8..0x8001B1E0`): `uru`'s hidden one-primitive
+        // props (`+0x72 = 0`) behind the camera at vsync `1394` of
+        // `uru_p2_32` each cost `2524` cycles on retail's walk.
+        zero_scale.clear();
+        self.object_zero_scale_keys_into(&mut zero_scale);
+        // A re-staged placed object draws the mesh the re-stage loaded: op
+        // `4C 50` from the object's own script, or a bound stream's op
+        // `0x0E`, both through `FUN_80024E08`, which writes the id to `+0x64`,
+        // clears the clip (`sh zero,0x5c(s0)` at `0x80024E24`) and reloads
+        // the mesh (`FUN_80020F88`). With no clip the walk takes the static
+        // arm (draw kind `5`) over the new mesh's one transform. Only the
+        // first placement of a bind record carries the record's actor
+        // (`field_env::stream_bound_draws`), as the hosts draw it. `korb3`'s
+        // two far-corner panels at `(4800, 3520)` (records `0x11` / `0x13`)
+        // hold models `56` / `55` there, `48` primitives each, where their
+        // `.MAP` meshes carry `156`.
+        bound_seen.clear();
         for p in &table.placed {
+            let restaged = p
+                .bind
+                .filter(|&r| {
+                    let first = !bound_seen.contains(&r);
+                    if first {
+                        bound_seen.push(r);
+                    }
+                    first
+                })
+                .and_then(|r| self.npcs.object_models.get(&usize::from(r)).copied())
+                .filter(|id| (0..0xF0).contains(id))
+                .and_then(|id| self.field_model_id_cost(id));
+            let live_placed;
+            let (p, live_geom) = match restaged.as_deref() {
+                Some(l) => {
+                    live_placed = l.as_placed(p);
+                    (&live_placed, Some(&l.posed.rest))
+                }
+                None => (p, None),
+            };
             let moved = moves
                 .as_ref()
                 .and_then(|m| p.object.and_then(|k| m.get(&k).copied()));
@@ -1715,15 +2016,17 @@ impl World {
                 f.placed_unlisted_draws += 1;
                 f.placed_unlisted_prims += u32::from(p.prims);
                 f.placed_parked_draws += u32::from(is_parked);
-            } else if gte.as_ref().is_some_and(|g| placed_near_rejected(&at, g)) {
+            } else if !(!p.posed && p.object.is_some_and(|k| zero_scale.contains(&k)))
+                && gte.as_ref().is_some_and(|g| placed_near_rejected(&at, g))
+            {
                 f.placed_near_draws += 1;
                 f.placed_near_prims += u32::from(p.prims);
             } else {
                 f.add_placed(p);
-                if let Some((g, geom)) = placed_outcomes
-                    .as_ref()
-                    .zip(p.geom.and_then(|i| table.decoration_geoms.get(i as usize)))
-                {
+                if let Some((g, geom)) = placed_outcomes.as_ref().zip(
+                    live_geom
+                        .or_else(|| p.geom.and_then(|i| table.decoration_geoms.get(i as usize))),
+                ) {
                     self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch);
                 }
                 if let Some(r) = p.bind {
@@ -1751,6 +2054,24 @@ impl World {
         for (i, m) in table.npc_meshes.iter().enumerate() {
             let (Ok(slot), Some(&spawn)) = (u8::try_from(i), table.npc_spawns.get(i)) else {
                 continue;
+            };
+            // A model re-stage (op `4C 50`, motion-VM op `0x0E`) re-binds the
+            // actor's mesh (`FUN_80024E08` writes `+0x64` and reloads it), and
+            // the draw walks the new one: `uru` `P2[35]`'s eight bodies
+            // (`CC 1C..23 50 4B 00`) draw their textured mesh (group flags
+            // `0x20..0x26`, the leaves of kinds `16..19`) where the spawn mesh
+            // holds the untextured `0x18..0x1E`.
+            let live = self.field_live_model_cost(slot);
+            let (m, through, posed_geom) = match live.as_deref() {
+                Some(l) => (&l.mesh, &l.through[..], Some(&l.posed)),
+                None => (
+                    m,
+                    table.npc_prims_through.get(i).map_or(&[][..], |v| &v[..]),
+                    table
+                        .npc_posed
+                        .get(i)
+                        .and_then(|&pi| table.posed_geoms.get(pi as usize)),
+                ),
             };
             if m.objects == 0 {
                 continue;
@@ -1800,10 +2121,7 @@ impl World {
             let cut;
             let m = match self.npcs.clip_bones.get(&slot) {
                 Some(&bones) => {
-                    cut = m.cut_to(
-                        bones,
-                        table.npc_prims_through.get(i).map_or(&[][..], |v| &v[..]),
-                    );
+                    cut = m.cut_to(bones, through);
                     &cut
                 }
                 None => m,
@@ -1823,6 +2141,16 @@ impl World {
                 let prims = m.kinds.iter().map(|&k| u32::from(k)).sum::<u32>();
                 f.npc_clip_objects += u32::from(m.objects);
                 f.npc_clip_prims += prims;
+                if self.toggles.field_cost_clip_quads {
+                    // The TMD kinds alternate triangle and quad.
+                    f.npc_clip_quads += m
+                        .kinds
+                        .iter()
+                        .skip(1)
+                        .step_by(2)
+                        .map(|&k| u32::from(k))
+                        .sum::<u32>();
+                }
                 if self.effect_clip_keeps_anchor(c.ctx.field_42, c.ctx.field_72, [x, y, z]) {
                     f.npc_clip_kept_prims += prims;
                 }
@@ -1852,11 +2180,11 @@ impl World {
             if self.toggles.field_cost_object_paths
                 && let Some(c) = self.npcs.clip_players.get(&slot)
             {
-                let pose = c.current_pose();
+                c.drawn_pose_into(None, &mut bones);
                 f.npc_path_objects += u32::from(m.objects);
                 f.npc_object_path_cycles += super::field_frame_units::object_path_cycles(
                     c.step_gate().0,
-                    &pose.bone_outputs,
+                    &bones,
                     usize::from(m.objects),
                 );
             }
@@ -1869,13 +2197,15 @@ impl World {
             // `0x50` at `0x800434E4`; `FUN_8001B964` passes `+0x78` at
             // `0x8001BC80`). `bubu2` `P2[2]`'s tinted bodies (`+0x78` of
             // `0x200`, `0xBB8`, `0x12C`) draw every primitive there.
+            let colour = self
+                .field_vm
+                .channels
+                .iter()
+                .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+                .map_or(0, |c| c.ctx.field_74);
             let cued = (self.toggles.field_cost_tint_bank
                 && self.field_npc_draw_tint(usize::from(slot)).is_some())
-                || self.field_vm.channels.iter().any(|c| {
-                    !c.object_bind
-                        && c.placement_index == usize::from(slot)
-                        && c.ctx.field_74 & 0xFF00_0000 != 0
-                });
+                || colour & 0xFF00_0000 != 0;
             let bank = if cued {
                 &mut f.npc_cued_kinds
             } else {
@@ -1890,10 +2220,7 @@ impl World {
             // bodies run `50166..60787` cycles at vsync `430`.
             if self.toggles.field_cost_actor_outcomes
                 && let Some(g) = outcome_gte.as_ref()
-                && let Some(geom) = table
-                    .npc_posed
-                    .get(i)
-                    .and_then(|&pi| table.posed_geoms.get(pi as usize))
+                && let Some(geom) = posed_geom
             {
                 // The model arm draws the actor at its position and its
                 // `+0x24..+0x28` angles (`FUN_8001B964`); the engine's
@@ -1909,15 +2236,20 @@ impl World {
                 // player, `World::run_field_npc_clips`), its vertices moved
                 // by the op-`0x4B` morph first (`FUN_8001C604` substitutes
                 // them ahead of the object's matrix).
-                let bones = self
-                    .npcs
-                    .clip_players
-                    .get(&slot)
-                    .map(|c| c.current_pose().bone_outputs)
-                    .unwrap_or_default();
+                match self.npcs.clip_players.get(&slot) {
+                    Some(c) => c.drawn_pose_into(None, &mut bones),
+                    None => bones.clear(),
+                }
                 let lanes = self.live_morph_lanes(MorphOwner::Placement(slot));
+                // The kind-`19` leaf runs the off-screen test only under the
+                // colour word's `0x40` bit (`lbu v1,-0x2d1(t2)`, the word's
+                // top byte the dispatcher stored at `0x800433D8`; `andi
+                // v1,v1,0x40` at `0x800456EC`); the other cued leaves test
+                // every kept primitive.
                 let (c, k) = geom.price(
                     cued,
+                    colour & 0x4000_0000 != 0,
+                    None,
                     self.npcs.clip_bones.get(&slot).copied(),
                     &bones,
                     |o, n| {
@@ -1946,9 +2278,12 @@ impl World {
             for a in self.actors.iter().filter(|a| a.active) {
                 let mesh = match a.clone_of {
                     Some(crate::world::EasedMoveTarget::Placement(slot)) => {
-                        table.npc_meshes.get(usize::from(slot))
+                        match self.field_live_model_cost(slot) {
+                            Some(l) => Some(l.mesh),
+                            None => table.npc_meshes.get(usize::from(slot)).copied(),
+                        }
                     }
-                    Some(crate::world::EasedMoveTarget::Player) => table.player.as_ref(),
+                    Some(crate::world::EasedMoveTarget::Player) => table.player,
                     _ => None,
                 };
                 let Some(m) = mesh.filter(|m| m.objects > 0) else {
@@ -2106,6 +2441,8 @@ impl World {
             );
             let (c, k) = geom.price(
                 true,
+                true,
+                None,
                 None,
                 &pose.bone_outputs,
                 |_, _| None,
@@ -2220,11 +2557,16 @@ impl World {
                 }
             }
         }
+        // The walk's first gate passes over a static-mesh part as it does a
+        // sprite part (`andi v0,v0,0xa` at `0x8001AE54`): `kor5` `P2[3]`'s
+        // model-45 part draws its `128` primitives at the film's seat
+        // (`+0x10 = 0x08044880`, `28954` cycles) and by vsync `2800` reads
+        // `0x08044882` and costs its `61`-cycle entry.
         for p in self
             .ambient
             .fx
             .iter()
-            .filter(|p| !p.finished && p.state.move_substate == 5)
+            .filter(|p| !p.finished && p.state.move_substate == 5 && p.state.flags & 0xA == 0)
         {
             let Some(m) = super::ambient::pack_slot_of_model_sel(p.model_sel)
                 .and_then(|i| table.part_meshes.get(i))
@@ -2234,22 +2576,60 @@ impl World {
             f.mesh_parts += 1;
             f.mesh_part_objects += u32::from(m.objects);
             f.mesh_part_groups += u32::from(m.groups);
-            for (k, n) in f.mesh_part_kinds.iter_mut().zip(m.kinds) {
+            // `kor5` `P2[3]`'s model-45 part (`+0x74 = 0x40905010`) runs
+            // `28954` cycles at the film's seat on retail's walk: its `32`
+            // kind-`18` and `96` kind-`19` quads at the depth-cued leaves'
+            // figures, where the opaque ones read `22289`.
+            let bank = if p.state.field_74 & 0xFF00_0000 != 0 {
+                &mut f.mesh_part_cued_kinds
+            } else {
+                &mut f.mesh_part_kinds
+            };
+            for (k, n) in bank.iter_mut().zip(m.kinds) {
                 *k += u32::from(n);
             }
         }
         for p in self.ambient.fx.iter().filter(|p| {
             !p.finished && legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
         }) {
-            let (n, textured) =
-                legaia_engine_effects::effect_default_arm::default_arm_packet_count(&p.state);
+            let (n, columns, textured) =
+                legaia_engine_effects::effect_default_arm::default_arm_build_counts(&p.state);
             f.default_arm_parts += 1;
             f.default_arm_packets += n;
+            let shape3 = (p.state.field_9e >> 3) & 0xF == 3;
             if textured {
                 f.default_arm_textured_packets += n;
             }
-            if (p.state.field_9e >> 3) & 0xF == 3 {
+            if shape3 {
                 f.default_arm_shape3_packets += n;
+            }
+            // The tail's near reject runs after the build (`jal 0x80028158`
+            // at `0x8001B158`, then `0x8001B1A8..0x8001B1DC`), on the same
+            // test the sprite arm takes: `ropeway` `P2[31]`'s two rings behind
+            // the camera at vsync `3226` (view depth `-7505`, `24` and `36`
+            // packets) cost `8005` and `11497` cycles on retail's walk, the
+            // build and the entry, where a drawn ring's `32` cost `22334`.
+            let near = f.sprite_split
+                && legaia_engine_effects::effect_ribbon::node_near_reject_depth(&p.state)
+                    .zip(gte.as_ref())
+                    .is_some_and(|(floor, g)| {
+                        let st = &p.state;
+                        (g.rtps([st.world_x, st.world_y, st.world_z]).mac[2] as f32) < floor
+                    });
+            if !near && !textured && columns > 0 {
+                f.default_arm_column_parts += 1;
+                f.default_arm_column_packets += n;
+                f.default_arm_columns += columns;
+            }
+            if near {
+                f.default_arm_near_parts += 1;
+                f.default_arm_near_packets += n;
+                if textured {
+                    f.default_arm_near_textured_packets += n;
+                }
+                if shape3 {
+                    f.default_arm_near_shape3_packets += n;
+                }
             }
         }
         // The CLUT-cell cyclers that upload on this frame's tick: the arm runs
@@ -2271,48 +2651,104 @@ impl World {
                 }
             }
         }
-        *self.field_cost_scratch.borrow_mut() = scratch;
+        *self.field_cost_scratch.borrow_mut() = FieldCostScratch {
+            projected: scratch,
+            posed_verts,
+            bones,
+            bound_seen,
+            zero_scale,
+            scaled,
+        };
         Some(f)
     }
 }
 
-/// The CD interrupt time a field vsync takes on PCSX-Redux while a clip's
-/// one-shot read runs, in hblanks. `autorun_field_cd_trace.lua` recordings
-/// (breakpoint core) price each frame from the frame end's `VSync(n)` return
-/// (`0x800171C8`) to the CPU-done `VSync(1)` (`0x800174CC`) and every CD
-/// interrupt inside that window from the exception vector to the response
-/// dispatcher's exit (`0x8005DB74`): `garmel` `P2[12]` (Zeto's appearance,
-/// from `chapter2_garmel_pre_zeto`), record 14 (his defeat, from
-/// `garmel_zeto_defeat_pre_line`), `rugi` `P2[72]` (the flight in, from
-/// `juui1_vortex_exit_flash`) and `retock`'s inn stay all read `168..170` a
-/// vsync of the frame's CPU time, whatever the frame's work.
-pub const FIELD_XA_CD_HBLANKS_PER_VSYNC: u32 = 167;
+/// The model a script re-staged onto a placement, as the frame-cost model
+/// walks it: the scene-bank or player-bank mesh the live id names
+/// (`World::field_npc_live_model`), its primitives through each object, and
+/// its leaf-walk geometry. Built the first frame a slot draws it and kept
+/// until the scene's bank or cost table is replaced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveModelCost {
+    pub mesh: MeshCost,
+    pub through: Vec<u16>,
+    pub posed: super::field_deco_outcomes::PosedGeom,
+}
 
-/// What a loaded frame works past its unloaded price, priced through the CD
-/// share, in hblanks. Inside the window the traces' CPU time is the frame's
-/// own work times `263 / (263 - 169)` and nothing more (`2.77..2.82`), but a
-/// loaded frame works more than its unloaded neighbours (each extra vsync's
-/// vblank among it): Zeto's lines `40..80` hblanks, which this prices at about
-/// a vsync; the inn stay's light frames only `22` (`301` against `278`), which
-/// this overprices (`1019` against the trace's `851`).
-pub const FIELD_XA_CD_FRAME_HBLANKS: u32 = 263;
-
-/// What a field frame of `work` hblanks costs while the clip's polls load it
-/// on PCSX-Redux: the work runs in the `263 - 167` hblanks each vsync leaves
-/// it ([`FIELD_XA_CD_HBLANKS_PER_VSYNC`]), plus
-/// [`FIELD_XA_CD_FRAME_HBLANKS`]. No floor: the battle's
-/// ([`legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST`], `1063`)
-/// ran `retock`'s inn stay, whose loaded frames work `276` hblanks, at `5`
-/// vsyncs a frame where retail's run `4` (the clamped `700`); the law prices
-/// them `1019`.
-pub const fn field_xa_loaded_frame_cost(work: u16) -> u16 {
-    let free = 263 - FIELD_XA_CD_HBLANKS_PER_VSYNC;
-    let c = (work as u32 * 263 + free / 2) / free + FIELD_XA_CD_FRAME_HBLANKS;
-    if c > u16::MAX as u32 {
-        u16::MAX
-    } else {
-        c as u16
+impl LiveModelCost {
+    /// Placement `p` drawing this mesh on the static arm: the re-stage
+    /// cleared its clip, so its objects take the actor's one transform.
+    pub fn as_placed(&self, p: &CostPlaced) -> CostPlaced {
+        let m = &self.mesh;
+        let sum = |k: &[u16], skip: usize, step: usize| -> u16 {
+            let n: u32 = k
+                .iter()
+                .skip(skip)
+                .step_by(step)
+                .map(|&n| u32::from(n))
+                .sum();
+            n.min(u32::from(u16::MAX)) as u16
+        };
+        CostPlaced {
+            posed: false,
+            prims: sum(&m.kinds, 0, 1),
+            verts: m.verts,
+            // The kinds alternate triangle and quad; kinds `8..=11` are the
+            // light-source rows (group flags `0x10..=0x17`).
+            quads: sum(&m.kinds, 1, 2),
+            lit: sum(&m.kinds[..4], 0, 1),
+            mesh: *m,
+            geom: None,
+            ..*p
+        }
     }
+}
+
+/// [`World::field_frame_features`]' buffers, kept on the world between
+/// frames so the outcome pricing allocates nothing once they have grown:
+/// the projected corners, the posed vertices, a clip's bone outputs, the
+/// bind records whose first placement the walk has passed and the draw keys
+/// at render scale `0` and at any other but `1.0`.
+#[derive(Debug, Default, Clone)]
+pub struct FieldCostScratch {
+    pub projected: Vec<(i32, i32, i64)>,
+    pub posed_verts: Vec<[i16; 3]>,
+    pub bones: Vec<([i16; 3], [i16; 3])>,
+    pub bound_seen: Vec<u16>,
+    pub zero_scale: Vec<usize>,
+    pub scaled: Vec<usize>,
+}
+
+/// The interrupt time a field vsync takes on PCSX-Redux while a clip's
+/// one-shot read runs, every interrupt counted (the CD's, the vblank's and the
+/// DMA's), in hblanks: what is left of the vsync, `263 - 184 = 79`, is what
+/// the frame's own work runs in. Profiled with
+/// `autorun_field_frame_profile.lua` (the frame driver `FUN_80016444`'s
+/// inclusive cycles against the interrupts inside it), a loaded frame's time
+/// is its interrupt-free work times `3.316` over Zeto's appearance (from
+/// `chapter2_garmel_pre_zeto`, 33 frames of `390..490` hblanks of work),
+/// `3.347` over `retock`'s inn stay (34 frames of `248`) and `3.369` over
+/// `rugi` `P2[72]`'s flight in (from `juui1_vortex_exit_flash`, 24 frames of
+/// `576..660`): one ratio, `263 / 79`, whatever the work.
+pub const FIELD_XA_CD_HBLANKS_PER_VSYNC: u32 = 184;
+
+/// What a field frame priced at `work` hblanks (interrupts in) costs while
+/// the clip's polls load it on PCSX-Redux: its own work, the interrupts the
+/// unloaded price carries taken out
+/// ([`super::field_frame_units::frame_interrupt_in_x100`]), runs in the
+/// `263 - 184` hblanks each vsync leaves it
+/// ([`FIELD_XA_CD_HBLANKS_PER_VSYNC`]). No floor and no remainder: the
+/// battle's floor ([`legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST`],
+/// `1063`) ran `retock`'s inn stay, whose loaded frames are priced `276`, at
+/// `5` vsyncs where retail's run `4` (`829..879` hblanks); the law prices them
+/// `872`.
+pub fn field_xa_loaded_frame_cost(work: u16) -> u16 {
+    let total_x100 = i64::from(work) * 100;
+    let own_x100 =
+        (total_x100 - super::field_frame_units::frame_interrupt_in_x100(total_x100)).max(0);
+    let free = i64::from(263 - FIELD_XA_CD_HBLANKS_PER_VSYNC);
+    let c = (own_x100 * 263 + free * 50) / (free * 100);
+    c.clamp(0, i64::from(u16::MAX)) as u16
 }
 
 #[cfg(test)]
@@ -2760,9 +3196,10 @@ mod tests {
         assert_eq!(w.score_vsync_note_ons(), 0, "the count is the next tick's");
         w.score_vsync_note_ons = std::mem::take(&mut w.score_vsync_pending);
         w.charge_score_vblank();
+        // The keys alone: the flush lands in the next vblank's calc.
         let burst = w.clock.frame_cost.unwrap();
-        assert!((515..=517).contains(&burst), "{burst}");
-        // The second vblank lies past a `516`-hblank frame's time.
+        assert!((510..=512).contains(&burst), "{burst}");
+        // The second vblank lies past a `511`-hblank frame's time.
         w.clock.actor_vsync_accum = 2;
         w.charge_score_vblank();
         assert_eq!(w.clock.frame_cost, Some(burst));
@@ -2770,6 +3207,36 @@ mod tests {
         w.clock.actor_vsync_accum = 1;
         w.charge_score_vblank();
         assert_eq!(w.clock.frame_cost, Some(burst));
+    }
+
+    /// A burst on the vblank a frame opens on holds the frame's end and
+    /// leaves its price (the ring sample) alone: `ropeway` `P2[31]`'s
+    /// twelve notes under a `485`-hblank frame at step `2` run it `3`
+    /// vsyncs, and an eight-note vblank under a `481` stays two.
+    #[test]
+    fn a_burst_on_the_opening_vblank_holds_the_frame_out_of_its_sample() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_cost_score_notes = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        w.clock.frame_step = 2;
+        let open = |w: &mut World, cost: i32, notes: u8| {
+            w.clock.frame_cost = Some(cost);
+            w.clock.pass_wait = Some(2);
+            w.score_vsync_note_ons = notes;
+            w.delay_frame_for_opening_score();
+            (w.clock.pass_wait, w.clock.frame_cost)
+        };
+        assert_eq!(open(&mut w, 485, 12), (Some(3), Some(485)));
+        assert_eq!(open(&mut w, 481, 8), (Some(2), Some(481)));
+        assert_eq!(w.field_cost_open_delay, 28);
+        assert_eq!(open(&mut w, 485, 0), (Some(2), Some(485)));
+        assert_eq!(w.field_cost_open_delay, 0, "a quiet opening holds nothing");
+        w.toggles.field_cost_score_opening = false;
+        assert_eq!(open(&mut w, 485, 12), (Some(2), Some(485)));
     }
 
     /// A mid-scene re-centre the frame's scripts run goes into its re-price

@@ -69,7 +69,7 @@
 //!
 //! `ghidra/scripts/funcs/overlay_world_map_801d7ea0.txt` (the
 //! `overlay_0897_*_801c9688` dump is the same body at a phantom VA).
-//! See [`docs/subsystems/world-map.md`](../../../docs/subsystems/world-map.md#fun_801d7ea0---world-map-poly_ft4-batch-emitter-832-bytes).
+//! See [`docs/subsystems/world-map/render-dispatch.md`](../../../docs/subsystems/world-map/render-dispatch.md#fun_801d7ea0---world-map-poly_ft4-batch-emitter-832-bytes).
 
 /// First value of the retail row counter `iVar11`.
 const ROW_FIRST: i32 = 4;

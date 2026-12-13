@@ -175,7 +175,7 @@ into its own pools' compaction or the name pools' free runs.
 ### Battle command chips
 
 The battle command chips are text, not icon art: each is the payload string
-of a [screen-element placement record](../../reference/memory-map.md#0x80076c10---one-table-three-names)
+of a [screen-element placement record](../../reference/memory-map/cells.md#0x80076c10---one-table-three-names)
 (`Attack`, `Item`, `Run`, `Begin`, `Auto`, `Command` in the executable's
 small-data pool). The magic arm draws the character's Ra-Seru name from the
 battle pool instead (see

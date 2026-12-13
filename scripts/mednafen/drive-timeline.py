@@ -10,7 +10,7 @@ countdowns, and the frame pacer's ring cursor `gp+0x440` with the newest frame t
 (`DAT_80084098`, hblanks). It is how long a summon module's seek-then-wait arms hold in retail, and
 where the head stood before the seek. Numbers only: it changes nothing and gates nothing.
 Steps the emulator with mednafen's advance-frame and save-state keys through xdotool, as
-`scripts/mednafen/xa-start.py` does. See `docs/subsystems/audio.md`, "The cast channel".
+`scripts/mednafen/xa-start.py` does. See `docs/subsystems/audio/pcm-cast.md`, "The cast channel".
 
     scripts/mednafen/drive-timeline.py orb_summon_mid_cast --frames 120 --out orb.csv
     scripts/mednafen/drive-timeline.py zenoir_summon_mid_cast --frames 1650 --settle 0.15 \

@@ -12,7 +12,7 @@ mix's correlation cannot say whose timing is off; these offsets can:
     a whole flush a vsync off   the tick stream's phase, not the SPU
 
 Numbers only: it changes nothing and gates nothing. Needs numpy, the disc and a
-recording from `scripts/ci/audio-pcm.py --capture`. See `docs/subsystems/audio.md`,
+recording from `scripts/ci/audio-pcm.py --capture`. See `docs/subsystems/audio/pcm.md`,
 "Real retail PCM".
 
     scripts/ci/audio-note-fit.py menu_status_town --wav captures/audio-pcm/menu_status_town.wav

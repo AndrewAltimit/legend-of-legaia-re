@@ -8,7 +8,7 @@ a header read of 8, a block setup of 5, a cycle a word). Every figure is in CPU 
 (33.8688 MHz); one NTSC scanline is 3413 video cycles, 3413 * 7 / 11 CPU cycles
 (psx-spx: the video clock is the CPU's * 11 / 7). Nothing is fitted to a capture.
 `scripts/pcsx-redux/lib/probe/gpu_cost.lua` is the same model for PCSX-Redux probes.
-See docs/subsystems/battle-stage-camera.md, "What a real console's frame costs".
+See docs/subsystems/battle-stage-camera/frame-cost-console.md, "What a real console's frame costs".
 """
 import math, struct
 HBLANK_CPU = 3413 * 7 / 11  # one NTSC scanline in CPU cycles (video clock = CPU * 11/7)

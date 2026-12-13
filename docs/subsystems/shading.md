@@ -188,7 +188,7 @@ times the object colour. Under the scene-load light a face turned away keeps
 an eighth of its texel and a face square to the light a little over the whole
 of it. `cave01`'s rock walls are all such rows; most scene packs hold few or
 none. The formula, its inputs and the evidence are in
-[`renderer.md`](renderer.md#the-light-source-rows), and the colour-word
+[`renderer.md`](renderer/lighting.md#the-light-source-rows), and the colour-word
 encoding per primitive type in [`renderer.md`](renderer.md#lighting).
 
 The multiply runs on the texel's **5-bit** value: the GPU forms
@@ -222,16 +222,16 @@ town capture's GTE registers show the baked corner colours passing through
 unchanged). Scenes that do use it:
 
 - **The opening prologue** stages a view-depth `IR0` ramp that crushes far
-  blue ([`renderer.md`](renderer.md#full-scene-colour-grade),
-  [`cutscene.md`](cutscene.md#full-scene-sepia-grade-the-gold-prologue-look)).
+  blue ([`renderer.md`](renderer/vram-passes.md#full-scene-colour-grade),
+  [`cutscene/tint-sepia.md`](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look)).
 - **The world map** cues the walk-view ground toward `0x100` and each
   decoration toward `0xD0` by depth
-  ([`world-map.md`](world-map.md#ground-texturing)).
+  ([`world-map.md`](world-map/ground-texturing.md#ground-texturing)).
 - **Battles** cue the procedural ground grid and every actor
   (next section).
 - **The battle backdrop** is cued at `IR0 = 1` even at rest, and the op's
   floor turns its `0x80` words into `0x7F`, a 5-bit step under the texel
-  ([`battle-stage-camera.md`](battle-stage-camera.md#the-grids-near-colour-and-cue-depth)).
+  ([`battle-stage-camera.md`](battle-stage-camera/background.md#the-grids-near-colour-and-cue-depth)).
   The cue is integer arithmetic: `C' = floor((16C + floor((16FC - 16C) * IR0 / 4096)) / 16)`,
   so any `IR0 > 0` toward a darker far colour takes a whole unit off.
 
@@ -262,7 +262,7 @@ Battles add two runtime colour sources on top of the baked words.
   body (`0xFF2020`, `0xF020F0`, ...), and a rotted limb draws with red and
   green quartered and blue halved
   ([`battle.md`](battle.md#the-distance-fade),
-  [`renderer.md`](renderer.md#rotted-limbs-draw-dark)).
+  [`renderer.md`](renderer/battle-actor.md#rotted-limbs-draw-dark)).
 
 ## Palettes that change at runtime
 
@@ -274,7 +274,7 @@ shows the disc state - cannot match every frame:
 | CLUT walk (`MoveImage` of park strips) | water, waterfalls, the world-map ocean | [`field-ambient-fx.md`](field-ambient-fx.md#mechanism-1---the-scene-walker-table-bundle-type-6-slot) |
 | HSV cycler `FUN_80019D50` | "pulsating flesh", lightning flashes | [`field-ambient-fx.md`](field-ambient-fx.md#the-clut-cell-hsv-cycler-the-pulsating-flesh) |
 | Scripted CLUT family (field-VM `4C 61`) | fades and one-shot palette stamps | [`world-map.md`](world-map.md) |
-| Prologue palette collapse | every uploaded CLUT rewritten to gold sepia | [`renderer.md`](renderer.md#full-scene-colour-grade) |
+| Prologue palette collapse | every uploaded CLUT rewritten to gold sepia | [`renderer.md`](renderer/vram-passes.md#full-scene-colour-grade) |
 
 A palette that looks like a strip of unrelated colours, or a run of nearly
 identical ramps, is often a **park strip**: frames the CLUT walk copies into
@@ -307,7 +307,7 @@ floating point keeps the half step mode 0 drops and the fraction mode 3's
 `F / 4` drops; in PSX mode both hosts' blend passes
 write the term that lands the GPU's 5-bit result in the framebuffer, under
 the console's rule or, for a PCSX-Redux capture, that emulator's
-([renderer](renderer.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
+([renderer](renderer/knobs-faithful.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
 
 `F` for a textured
 polygon is the step-4 modulate cut to 5 bits: through the dither while the draw
@@ -330,7 +330,7 @@ builder emits a flat quad's colour that way on both hosts
 (`screen_prim::flat_gpu_color`); a Gouraud quad keeps its bytes.
 
 A PNG export cannot express this; the viewer notes when a palette carries STP
-entries. Port detail: [`renderer.md`](renderer.md#set_semi_blend---semi-transparency-blend-modes).
+entries. Port detail: [`renderer.md`](renderer/knobs-faithful.md#set_semi_blend---semi-transparency-blend-modes).
 
 ## Step 7: dither and the 15-bit framebuffer
 
@@ -342,16 +342,16 @@ closing `43 12` / `43 13` wipe and the next one's head raises it again. The
 credits panels stand with it down: the draw environment's `E1` word of `edbylon`,
 `edkorout`, `edretoin`, `edson` and `edstati3` is `0x41F`. The overworld draws
 undithered whatever the word says, from the draw-mode packet in its farthest
-bucket ([sky band](world-map.md#sky-band-fun_801f73e4)). `World::toggles.draw_dither` carries the word,
+bucket ([sky band](world-map/terrain-placing.md#sky-band-fun_801f73e4)). `World::toggles.draw_dither` carries the word,
 and both hosts gate PSX mode's dither on it. With dither on, a 4x4 ordered offset is added before each
 channel is cut to 5 bits, which is where the fine cross-hatch on gradients
 comes from. The offsets run `-4..3`, so a dithered channel averages half a
 step under its 8-bit value, the same mean a plain floor gives; an emulator
 whose table runs `0..7` (PCSX-Redux) averages half a step brighter
-([`retail-compare.md`](../tooling/retail-compare.md#a-pcsx-redux-frame-keeps-what-the-console-floors)).
+([`retail-compare.md`](../tooling/retail-compare/divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)).
 The port renders clean by default and reproduces the retail
 dither with `set_psx_mode`
-([`renderer.md`](renderer.md#retails-dither-law-stated-separately-from-the-ports-default)).
+([`renderer.md`](renderer/knobs-faithful.md#retails-dither-law-stated-separately-from-the-ports-default)).
 
 ### A battle frame can lose its dither
 
@@ -436,7 +436,7 @@ table on a dithered frame and is flat on one that is not.
   nothing unless that other texture is left out.
 - **Animated palettes overwrite the file's colours** in the cells they walk.
 
-Replacing a texture on the disc: [`randomizer.md`](../tooling/randomizer.md#texture-replacement)
+Replacing a texture on the disc: [`randomizer/content-art.md`](../tooling/randomizer/content-art.md#texture-replacement)
 and [`textures-and-fonts.md`](../tooling/translation/textures-and-fonts.md).
 
 ## Port
@@ -454,7 +454,7 @@ and [`textures-and-fonts.md`](../tooling/translation/textures-and-fonts.md).
 | Dither | `psx_dither` (`Renderer::set_psx_mode`, default off - the one step the port does not apply by default) |
 
 Colours stay PSX framebuffer values end to end - no sRGB conversion anywhere
-on the path ([`renderer.md`](renderer.md#colour-space-psx-framebuffer-values-end-to-end)).
+on the path ([`renderer.md`](renderer/vram-passes.md#colour-space-psx-framebuffer-values-end-to-end)).
 The enhancement layer (enhanced lighting, the occlusion fade, volumetric fog)
 sits on top of this chain and is pixel-identical when off
 ([`renderer.md`](renderer.md#rendering-knobs-what-is-faithful-what-is-a-choice)).

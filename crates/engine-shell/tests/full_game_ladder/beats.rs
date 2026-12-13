@@ -2162,9 +2162,17 @@ fn lean_after_encounter(session: &mut NativeSession, t: (u8, u8)) -> Result<(), 
 /// Play out an encounter that rolled on the last step, through both holds it
 /// puts on the player. Whether one had; `Err` when a scene change or the fight
 /// ended the beat.
+///
+/// A lean ends the step its encounter's battle opens on (`pad_lean` stops
+/// once the player is no longer walking), so the battle may already be up
+/// here: that is an encounter too. Read as none, `nilboa`'s Shield Control
+/// Panel (the prop at (37, 68)) was left with the party inside the fight's
+/// mode, the approach gave up from the battle's own player position, and the
+/// panel's `0x458` was never set on a deal whose lean rolled there.
 pub(super) fn fight_rolled_encounter(session: &mut NativeSession) -> Result<bool, Run> {
     let idle = |s: &NativeSession| encounter_roll_state(s).0;
-    if !walking(session) || idle(session) {
+    let in_battle = session.host.world.mode == SceneMode::Battle;
+    if !in_battle && (!walking(session) || idle(session)) {
         return Ok(false);
     }
     for _ in 0..ENCOUNTER_HOLD_TICKS {

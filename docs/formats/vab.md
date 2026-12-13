@@ -170,7 +170,7 @@ Each 32-byte tone (`VagAtr`) carries the standard Sony fields. A disc-wide censu
 `0x1000`, 44.1 kHz - and `shift` raises that by `shift/128` of a semitone
 (positive, quantised to 1/16 by the driver). The full law, both key-on paths and
 the table they index, is in
-[`subsystems/audio.md`](../subsystems/audio.md#the-key-on-pitch-law---note-against-the-tones-center).
+[`subsystems/audio.md`](../subsystems/audio/sequencer-voices.md#the-key-on-pitch-law---note-against-the-tones-center).
 
 The consequence worth stating on this page: **a VAG body's sample rate is
 encoded in `center`, not anywhere else.** The bank header carries no per-sample
