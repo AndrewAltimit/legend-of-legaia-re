@@ -74,6 +74,10 @@ pub fn apply_body_blend_words(blend: &mut [u16], mode: Option<u8>) {
 /// renderer fans each quad into two), and the semi-transparency bit `0x02`
 /// raised when the word's bit 31 is (`bgez` at `0x80027490`, `ori 0x2` at
 /// `0x80027498`).
+///
+/// NOT WIRED: the hosts draw a table-rendered body by the dispatcher's OR;
+/// applied there the rule drops `koru_thunder_needle_mid_cast`, an open
+/// thread. Held against retail by `retail-exec`'s `tmd_render`.
 // PORT: FUN_8002735C (0x80027480..0x800274B0, the packet command)
 pub fn table_packet_code(mode: u8, word: u32) -> u8 {
     (mode & 0xF6) | if word & 0x8000_0000 != 0 { 2 } else { 0 }
@@ -87,6 +91,8 @@ pub fn table_packet_code(mode: u8, word: u32) -> u8 {
 /// word's `((word >> 24) & 3) << 5` under bit 31 and to `0` otherwise
 /// (`0x800274A0..0x800274B0`). So a semi-transparent group drawn this way
 /// blends at `B/2 + F/2` unless the word names another rule.
+///
+/// NOT WIRED: as [`table_packet_code`].
 // PORT: FUN_80027F00 (0x8002810C..0x80028124, the page word), FUN_8002735C (0x800274A0..0x800274B0)
 pub fn table_page_word(tpage: u16, word: u32) -> u16 {
     (tpage & 0x19F) | table_abr(word) << 5
