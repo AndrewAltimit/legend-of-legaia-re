@@ -282,7 +282,7 @@ action cursor has passed every living actor. So the two bytes hand the round
 back and forth: the flow SM ends a round by arming `0xFE` -> `0xFF`, and the
 action SM ends it by arming `0x14`.
 
-`0x801E67E8` is reached only through the `jr v0` at `0x801E2AAC`, so decompiled C that does not resolve the table omits the round bump ([`battle-action.md`](battle-action.md#0xff-is-the-round-boundary-not-the-battles-end)). That `+0x28A` is the round index rather than some other
+`0x801E67E8` is reached only through the `jr v0` at `0x801E2AAC`, so decompiled C that does not resolve the table omits the round bump ([`battle-action/state-table.md`](battle-action/state-table.md#0xff-is-the-round-boundary-not-the-battles-end)). That `+0x28A` is the round index rather than some other
 counter is corroborated by `0x14`'s own second reader: under
 `_DAT_8007BD0C == 0xB6` (the Muscle Dome match) `0x801D0F94..0x801D0FA4` draws
 `4 - ctx[+0x28A]`, the rounds remaining.

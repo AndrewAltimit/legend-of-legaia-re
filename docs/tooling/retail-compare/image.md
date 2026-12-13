@@ -346,4 +346,4 @@ missing from it or only early or late. The child logs the tick it captured on
 every seed and drive still running. A strip of such frames around `N` is what
 showed Tail Fire's hit rays forty ticks ahead of the gate - the fold on the
 wrong edge, not a missing effect
-([battle-action](../../subsystems/battle-action.md#a-monsters-cast-lands-from-its-homing-flight)).
+([battle-action](../../subsystems/battle-action/inner-dispatch.md#a-monsters-cast-lands-from-its-homing-flight)).

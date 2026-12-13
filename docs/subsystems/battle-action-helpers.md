@@ -990,7 +990,7 @@ The battle-action overlay's handler around `0x801EEB44` (see `ghidra/scripts/fun
 | Noa | 4 | `0x2E` |
 | Gala | 6 | `0x1A` |
 
-Each XA30 hero channel is one clean ~0.4-0.7 s vocalization. Not every swing plays it: the cue is gated on the defender committing the `+0x1F3` reaction pose, and a swing that commits `+0x1EF` / `+0x1F0` / `+0x1F1` is silent. See [the sound a melee swing makes](battle-action.md#the-sound-a-melee-swing-makes-and-which-half-of-it-the-port-has).
+Each XA30 hero channel is one clean ~0.4-0.7 s vocalization. Not every swing plays it: the cue is gated on the defender committing the `+0x1F3` reaction pose, and a swing that commits `+0x1EF` / `+0x1F0` / `+0x1F1` is silent. See [the sound a melee swing makes](battle-action/melee-sound.md#the-sound-a-melee-swing-makes-and-which-half-of-it-the-port-has).
 
 #### Tactical-Arts shout (`XA2` / `XA4` / `XA6`)
 

@@ -970,7 +970,7 @@ floor arm.
 
 A clamp whose output is confined to `[3d/4, d]` cannot close the last quarter of
 an approach on its own, which is worth noting alongside the `0x19`
-[approach-park](../../subsystems/battle-action.md#state-table) thread.
+[approach-park](../../subsystems/battle-action/state-table.md#state-table) thread.
 
 Ported as `engine-battle-vm::battle_approach`. Read the mapped image, not a dump: the
 `overlay_0897` slice at this VA reports 94 instructions against the

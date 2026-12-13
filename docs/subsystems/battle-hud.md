@@ -1107,7 +1107,7 @@ nothing under it once its closing glide has landed
 The readout bar (record 7) follows the same wipe
 (`battle_readout_bar_slot`). On an item turn it names the member in `ctx[+0x20]`, the
 item's target, and a Fury Boost raises the AP bar and plate (`0x0F` / `0x52`) over that
-target in its place ([state `0x3E`](battle-action.md#state-0x3e---spirit---fire)). A retail recording across a turn handoff
+target in its place ([state `0x3E`](battle-action/states-spirit-run.md#state-0x3e---spirit---fire)). A retail recording across a turn handoff
 (map01's Gobu Gobu strike into Evil Fly's turn, every vsync) holds it so:
 the plaque slides out over twelve vsyncs, the band shows no plaque for
 twelve more (`0x0A`, the seed `0x0C`, `0x14`, `0x19`), and the next plaque

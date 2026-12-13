@@ -69,7 +69,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | What is action tag `0x22`? | resolved (a knockout taunt) | `disassembly` | `0x801E5594..0x801E5658`: a monster whose attack left its target at zero HP stages its tag-`0x22` entry (`+0x1DC \|= 2`) while a party member still stands, so the wiping blow plays none; 166 of 186 records carry no `0x22` entry ([`battle-action.md`](../../../subsystems/battle-action.md#the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag)). |
 | Which `FUN_801D5854` case-6 arm a running fight takes, and where `ctx[+0x6DA]` is seeded | resolved | `capture` + `disassembly` | [details ↓](#the-in-fight-action-framing-and-the-yaw-counter-ladder) |
 | Who calls the battle on-screen test `FUN_8005126C`? | resolved - exhaustive negative | `disassembly` | [details ↓](#who-calls-the-battle-on-screen-test-fun_8005126c) |
-| Why a disc-booted port fight never showed an enemy special | resolved (the boot catalog lacked the disc's monster-special ids) | `capture` | The picker rolls Gimard's `+0x21` Tail Fire (`0x27`, off the `battle_gimard_tail_fire_a` RAM) on half its turns, and `take_monster_turn` discards a spell its catalog lacks: `SpellCatalog::vanilla()` has no `0x27`, and its placeholders collide with real ids (`0x26` at 9 MP over Thunderbolt's 18). The boot catalog fills the block below `0x81` from the disc table; see [`battle-action.md`](../../../subsystems/battle-action.md#the-monsters-cast-is-only-as-real-as-the-catalog). |
+| Why a disc-booted port fight never showed an enemy special | resolved (the boot catalog lacked the disc's monster-special ids) | `capture` | The picker rolls Gimard's `+0x21` Tail Fire (`0x27`, off the `battle_gimard_tail_fire_a` RAM) on half its turns, and `take_monster_turn` discards a spell its catalog lacks: `SpellCatalog::vanilla()` has no `0x27`, and its placeholders collide with real ids (`0x26` at 9 MP over Thunderbolt's 18). The boot catalog fills the block below `0x81` from the disc table; see [`battle-action/inner-dispatch.md`](../../../subsystems/battle-action/inner-dispatch.md#the-monsters-cast-is-only-as-real-as-the-catalog). |
 | Fade-actor hold word `-1` - "no hold" or "hold until killed"? | resolved (hold until the actor is killed) | `disassembly` | [details ↓](#the-fade-actors-hold-word) |
 | Per-spell magic power / multiplier | resolved (mechanism + roll ported) | `disassembly` | [details ↓](#per-spell-magic-power--multiplier) |
 | MP-cost ability-bit priority (half vs quarter) | resolved (re-read against the instructions) | `disassembly` | [details ↓](#mp-cost-ability-bit-priority-half-vs-quarter) |
@@ -206,7 +206,7 @@ both sides standing.
   `round_boundary_state_is_not_a_spurious_victory`.
 
 Owning page:
-[battle-action.md](../../../subsystems/battle-action.md#0xff-is-the-round-boundary-not-the-battles-end).
+[battle-action.md](../../../subsystems/battle-action/state-table.md#0xff-is-the-round-boundary-not-the-battles-end).
 
 ### The in-fight action framing and the yaw-counter ladder
 

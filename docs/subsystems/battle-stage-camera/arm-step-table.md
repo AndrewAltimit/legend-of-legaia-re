@@ -376,7 +376,7 @@ against `.981`, `battle_gimard_tail_fire_b` `.910` against `.897`,
 and `camera` on `gimard_burning_attack` (`.999` against `.963`). The summon
 close-ups read the body pair the last pass drew, as retail's do, once the pair
 averages the stream's own parts
-([battle-action](../battle-action.md#where-an-action-leaves-its-combatants)).
+([battle-action](../battle-action/port.md#where-an-action-leaves-its-combatants)).
 Three alignments of the replay hold the rest on retail's frame:
 
 - **A capture-band module arm on retail's lattice.** A directed module's

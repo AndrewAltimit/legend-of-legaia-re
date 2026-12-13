@@ -5,7 +5,7 @@ Part of the [retail comparison corpus](../retail-compare.md): ground, heading, t
 ## Where the combatants stand
 
 Retail walks nobody home after an action
-([battle-action.md](../../subsystems/battle-action.md#where-an-action-leaves-its-combatants)),
+([battle-action.md](../../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)),
 so a capture of a running fight stands its combatants wherever earlier rounds
 left them: `zora_glare_petrify_pre`'s Zora casts from `(649, -47)`, beside the
 party, and the Delilas duels' monsters stand at the party's row. Every framing

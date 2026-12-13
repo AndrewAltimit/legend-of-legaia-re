@@ -26,7 +26,7 @@ two** emissions from one routine, selected by the `_DAT_8007BD84` word.
   so the grunt is the sound of a strike being blocked: a swing that commits
   the flinch or the knockdown is silent here, as a capture of ordinary swings
   measured
-  ([battle-action.md](../battle-action.md#the-sound-a-melee-swing-makes-and-which-half-of-it-the-port-has)).
+  ([battle-action.md](../battle-action/melee-sound.md#the-sound-a-melee-swing-makes-and-which-half-of-it-the-port-has)).
   Tabulated under the [one-shot cue census](voice-clips.md#one-shot-cue-census-fun_8003d53c).
 - `FUN_8004FE5C(0x10C, cat)` at `0x801EEBE8`, the cue router, with the
   **target's** index as `cat` (`s4`, the attacker's `+0x1DD`). `0x10C` is

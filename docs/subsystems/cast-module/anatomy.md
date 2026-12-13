@@ -403,7 +403,7 @@ player-Seru cast finds it at `120` (`0x78`) on its first tick and the sustain
 state `0x35` drains it by the frame step; a capture-class cast leaves it at
 `20` throughout (333 tick entries of PROT 0959). PROT 0904, 0907 and 0908 take
 it over as their own countdown, which holds the action SM in `0x35` until the
-module lets it go negative ([state `0x35`](../battle-action.md#state-0x35---summon---sustain)):
+module lets it go negative ([state `0x35`](../battle-action/states-attack-magic.md#state-0x35---summon---sustain)):
 their arms in `0x35` drain the module's `rate * speed` plus the SM's `rate`
 a pass.
 

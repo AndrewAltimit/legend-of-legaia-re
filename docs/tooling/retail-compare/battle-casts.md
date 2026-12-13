@@ -29,7 +29,7 @@ target byte `+0x1DD`), dispatched the moment the first command prompt opens:
 - the seed carries every combatant's live `+0x34` / `+0x38` pair
   (`InflightCastSeed::ground`, the `;x:z,...` tail of `LEGAIA_BATTLE_INFLIGHT`),
   applied at the dispatch. Retail walks nobody home after an action
-  ([battle-action.md](../../subsystems/battle-action.md#where-an-action-leaves-its-combatants)),
+  ([battle-action.md](../../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)),
   so the cast close-up frames wherever earlier actions left the caster. Nothing
   in the summon band itself moves the caster;
 - the headless seed seats the creature unrendered

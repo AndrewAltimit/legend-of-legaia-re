@@ -88,7 +88,7 @@ impl EffectCue {
 /// [`crate::parse::parse_record`] never fills [`ArtRecord::hit_cues`], so
 /// live records carry none; the type survives for host-installed /
 /// synthetic records. See
-/// `docs/subsystems/battle-action.md` § the per-action effect script.
+/// `docs/subsystems/battle-action/effect-script.md` § the per-action effect script.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct HitCue {
     pub timing_frames: u16,

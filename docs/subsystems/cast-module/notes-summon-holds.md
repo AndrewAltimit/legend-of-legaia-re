@@ -321,7 +321,7 @@ arm 11's countdown (`bgtz` at `0x801F77C8`) the module clears the stage byte
 the Done band frames the caster from yaw `0`.
 
 Both flutes keep the Item category while they cast: the seed arm swaps the queue head
-for the spell id ([the summon override](../battle-action.md#the-item-arms-summon-override)),
+for the spell id ([the summon override](../battle-action/inner-dispatch.md#the-item-arms-summon-override)),
 so a HUD that reads module captions for category `2` alone shows none of theirs.
 
 | PROT | word | drain | gate shapes beyond the plain countdown |

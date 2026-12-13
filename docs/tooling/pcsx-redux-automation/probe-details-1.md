@@ -41,7 +41,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
   the gate operands, the `s4` actor's `+0x1F3` / `+0x1DA` / `+0x1DB` / `+0x1DE`,
   `_DAT_8007BC20` and `_DAT_8007BD84`. `LEGAIA_ADVANCE=2` interleaves Cross and
   Left, which drives both the command ring and the directional arts screen. See
-  [`battle-action.md`](../../subsystems/battle-action.md#the-sound-a-melee-swing-makes-and-which-half-of-it-the-port-has).
+  [`battle-action/melee-sound.md`](../../subsystems/battle-action/melee-sound.md#the-sound-a-melee-swing-makes-and-which-half-of-it-the-port-has).
   Interpreter mode, battle states only - the addresses are slot-A overlay VAs.
 
 ## `autorun_w5b_field_watch.lua`

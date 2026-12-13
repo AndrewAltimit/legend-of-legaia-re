@@ -227,7 +227,7 @@ state's `(state, arm)` with `ctx[+0x6D8]` at or below the state's (`LEGAIA_DIAG_
 the state by `audio-pcm.py`). On Zenoir it matters because PROT 0908's arm 3 waits for that word to read
 exactly `0` (`lh v0,0x0(s8)` / `beq v0,zero` at `0x801F6E08..0x801F6E10`), and `0x35` re-reads it after
 the stager call and leaves once it is negative ([state
-`0x35`](../battle-action.md#state-0x35---summon---sustain)). `zenoir_summon_mid_cast` stands in arm 3
+`0x35`](../battle-action/states-attack-magic.md#state-0x35---summon---sustain)). `zenoir_summon_mid_cast` stands in arm 3
 with the word at `97`, and its eleven step-`3` frames and thirty-two step-`2` frames drain it to `0`
 exactly. Armed at the cast's begin, they would be spent from arm 3's entry at `112`, the step-`2` frames
 carrying the odd remainder past `0` and the SM leaving `0x35` for `0x36` during arm 3. Armed on the word,

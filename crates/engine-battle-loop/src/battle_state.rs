@@ -45,7 +45,7 @@ pub struct InflightCastSeed {
     /// Where each combatant stands, by engine battle slot (party
     /// `0..party_count`, then the monsters): the capture's live `+0x34` /
     /// `+0x38` pair. Retail never walks a combatant home after an action
-    /// (`docs/subsystems/battle-action.md`, "Where an action leaves its
+    /// (`docs/subsystems/battle-action/port.md`, "Where an action leaves its
     /// combatants"), so a mid-fight capture's actors stand wherever earlier
     /// actions left them - the caster included - and a fresh entry's
     /// authored seats frame the cast somewhere else. `None` keeps the seat.

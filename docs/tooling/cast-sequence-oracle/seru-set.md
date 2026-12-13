@@ -129,7 +129,7 @@ without a seat. They part at four kinds of place:
 
 - the invoke state `0x32` waits on the read of the cast's module; its hold reads the module's
   length, so the nine short modules' recordings run `7` passes where the others run `8`
-  ([state `0x32`](../../subsystems/battle-action.md#state-0x32---summon---invoke));
+  ([state `0x32`](../../subsystems/battle-action/states-attack-magic.md#state-0x32---summon---invoke));
 - the band's opening arms, which no table row prices, cost the band's own frame (every
   recording runs them at step `1`);
 - an arm whose frames change cost partway needs a table row wherever a recording's frames

@@ -13,7 +13,7 @@ focus pinned to the vacated seat would frame bare ground.)
 
 Case 6 forks on `DAT_8007BD71 == 0xFE && slot < 3`
 (`0x801D5CEC..0x801D5CFC`). `DAT_8007BD71` is the **battle-end signal**
-([battle-action.md](../battle-action.md#state-table)): the `0x5A` wipe scans and
+([battle-action.md](../battle-action/state-table.md#state-table)): the `0x5A` wipe scans and
 the `0x66` escape teardown raise `0xFE`, SCUS `0x80056014` zeroes it at battle
 init, and it reads `0xFF` for the whole of a running fight. Twelve battle save
 states (five Begin/Run prompts, two mid-strike frames, three mid-approach
@@ -90,7 +90,7 @@ swing-clip re-seed is drawn by the world at the clip commit
 `battle_cam_inputs::battle_action_framing`, which reads
 `World::battle_ctx.camera_variant` into `ActionFraming::style`. The action SM
 writes the byte at its seed and narrows it per category arm, per
-[`ctx[+0xD]`](battle-action.md#ctx0xd---the-per-action-camera-angle-variant).
+[`ctx[+0xD]`](battle-action/inner-dispatch.md#ctx0xd---the-per-action-camera-angle-variant).
 
 ## Post-strike shots (cases 7 and 8)
 

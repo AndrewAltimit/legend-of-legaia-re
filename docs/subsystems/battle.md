@@ -178,7 +178,7 @@ One record per combatant, reached through `DAT_801C9370[slot]`. **Pool slots are
 | `+0x0C` | u16 | Tint blend weight (`0x1000` = full). |
 | `+0x1F` | u8 | Hit radius / size byte, read by the range check `FUN_8004E2F0`. |
 | `+0x34` / `+0x38` | i16 | Live world X / Z (Y in the adjacent halfwords `+0x36` / `+0x3A`; `0` on the flat stage). |
-| `+0x3C` / `+0x40` | i16 | **Body pair**: stamped with the stage seat at setup, then rewritten every drawn frame by the pose decoder `FUN_8004998C` as the live pair plus the facing-rotated pose centroid ([`battle-action.md`](battle-action.md#where-an-action-leaves-its-combatants)). The b-actor position for `FUN_8004E2F0` and both sides of the separation pass. |
+| `+0x3C` / `+0x40` | i16 | **Body pair**: stamped with the stage seat at setup, then rewritten every drawn frame by the pose decoder `FUN_8004998C` as the live pair plus the facing-rotated pose centroid ([`battle-action/port.md`](battle-action/port.md#where-an-action-leaves-its-combatants)). The b-actor position for `FUN_8004E2F0` and both sides of the separation pass. |
 | `+0x4A` | u8 | Spell-entry count. |
 | `+0x4C` | ptr[] | Spell-entry pointers. Entry byte 0 = local spell / action id, entry `+0x74` = AGL (action) cost. |
 | `+0x50` | ptr | Party mesh descriptor (`+0x18` = the TMD registered at setup). |

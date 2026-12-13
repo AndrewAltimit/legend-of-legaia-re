@@ -116,7 +116,7 @@ harness seat.
 ## The body pairs and the voice line at a physical film's gate
 
 A strike's attacker re-faces every pass onto its target's body pair `+0x3C` / `+0x40`
-([battle action](../../subsystems/battle-action.md#the-strike-band-re-faces-the-attacker-every-pass)),
+([battle action](../../subsystems/battle-action/melee-sound.md#the-strike-band-re-faces-the-attacker-every-pass)),
 and the gate seats every other body's clip and cursor off the state's RAM. Pairs left on the
 poses the replay struck re-face the attacker onto a keyframe retail's bodies never held
 (`battle_ropeway_party_gala_flying_knee_mid`'s Killer Bee at `(-3, -32)` for retail's

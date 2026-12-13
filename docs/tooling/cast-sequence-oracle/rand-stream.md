@@ -60,7 +60,7 @@ fire.
 Two pass counts decide where a seated stream parts again. The summon invoke `0x32` waits on the read
 of the cast's own module, and its length follows the module's: `14` vsyncs for the nine modules of
 four sectors or fewer, `16` for the rest
-([state `0x32`](../../subsystems/battle-action.md#state-0x32---summon---invoke)), which the port reads
+([state `0x32`](../../subsystems/battle-action/states-attack-magic.md#state-0x32---summon---invoke)), which the port reads
 off the module image. And the band's opening arms must be priced on their own (`s85`'s arm 3 draws
 `117` in retail, `101` priced off the ordinary frame,
 [the band's pass count](seru-set.md#the-bands-pass-count)).

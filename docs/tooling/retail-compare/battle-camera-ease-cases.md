@@ -526,7 +526,7 @@ with the two at least nine units nearer - on another pose of the
 skeleton, or before the separation pass moved them - and the capture
 does not say which. The anim tick does re-test it: `FUN_80047430`'s
 in-range back-off (`0x80047C3C..0x80047D1C`,
-[battle-action](../../subsystems/battle-action.md#where-an-action-leaves-its-combatants))
+[battle-action](../../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants))
 steps the acting attacker of an Attack back along its facing for as long
 as the range law reads in range, which leaves a strike loop's attacker
 just outside its reach. The replay's Vahn stops `8` units off his
@@ -573,7 +573,7 @@ is the midpoint of two body pairs, and at the capture's accumulator
 `(318, -63)`, the pose the engine's clip shows between its sixth and
 seventh tick; the engine's ninth has lunged on to `(252, -67)`. Retail's
 pair is the one its draw stored the pass before
-([battle-action](../../subsystems/battle-action.md#where-an-action-leaves-its-combatants)),
+([battle-action](../../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)),
 so the SM reads a pose one pass old, where the port refreshes the pair
 from the newest pose at the head of each tick. One capture does not fix
 the lag to a frame, so the port's refresh stands.

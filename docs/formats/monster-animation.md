@@ -531,7 +531,7 @@ count - the pose **centroid** - and writes the actor's body pair
 centroid rotated by the facing `+0x46` and scaled by the render scale `+0x72`
 (`0x8004A3DC..0x8004A5F8`). Every drawn frame re-takes it, so the pair is
 where the body is, not a seat; the range law and the separation pass measure
-actors by it ([battle-action.md](../subsystems/battle-action.md#where-an-action-leaves-its-combatants)).
+actors by it ([battle-action.md](../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)).
 
 ### The blend: short arcs, a per-part step sum, and the Euler-flip retry
 
