@@ -62,6 +62,18 @@ stores `0x17` (`0x801EBB84..0x801EBC34`), so a cannon turn streams group `0x17`,
 the starfield, where the record's own group `0x16` holds another page; the body's arm `0x11`
 stores `0x16` back (`0x801F80F8`). The engine streams the latch (`monster_ai_state.b3_armed`).
 
+The page scrolls under the wash, and the body's pool flushes do not stop it. Arm 0 seats its
+two records through `FUN_80021B04` itself (`jal` at `0x801F6B48` and `0x801F6B60`), not through
+the pool wrapper `FUN_80050ED4`, so neither is in the table `0x801C90F0` that the flush
+`FUN_80050E74` walks. The first, `0x801F8490`, is a render-mode-`4` scroller with period `0`
+and a row a vsync over `(512, 0, 128, 256)`. Arms 2, 3 and 7 take the frame step off the
+wash's `v` base (twice on 2 and 7, `0x801F6D14`, `0x801F6F60`, `0x801F7224`), so the stars
+fall on arm 2, stand still through arm 3, and from arm 6 on, where nothing moves the base,
+rise by the step a pass. A retail RAM image of arm 6 holds the scroller live and off the
+table. The port's flush spares both records (`GENOCIDAL_CANNON_FLUSH_SPARES`); halted at the
+first flush, the page stood still from arm 6 and every later frame's stars were retail's a
+growing number of rows off. Grade `disassembly` + `capture`.
+
 Film from `noaru_songi_pre_genocidal_cannon`, per arm, with the records seated
 per arm, the latched stream and the loop bounds against the director alone: arm 3 `.995` against `.184`, arm 6 `.975` against `.484`,
 arm `0x0F` `.994` against `.201`, arm `0x10` `.996` against `.284`, arm 2 `1.000` against `.392`; mean `.975`

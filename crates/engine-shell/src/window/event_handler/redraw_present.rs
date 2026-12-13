@@ -1908,7 +1908,9 @@ impl PlayWindowApp {
         // `LEGAIA_DIAG_CAST_WASH=1`: `wash.csv`, the resident module's colour
         // wash block each tick (`ctx[+0x27A..+0x286]`, `+0x32A`, `+0x32C`):
         // tick, live, alpha, amplitude, height, mode, u base, v base, scroll,
-        // scroll rate. A retail RAM image reads the same bytes.
+        // scroll rate; then the stage's stored ambient (`0x8007B7B0`) and
+        // the backdrop pair's cue weight. A retail RAM image reads the same
+        // bytes.
         if std::env::var_os("LEGAIA_DIAG_CAST_WASH").is_some()
             && let Ok(mut f) = std::fs::OpenOptions::new()
                 .create(true)
@@ -1918,7 +1920,7 @@ impl PlayWindowApp {
             let p = &w.casting.module_pres;
             let _ = writeln!(
                 f,
-                "{tick},{},{},{},{},{},{},{},{},{}",
+                "{tick},{},{},{},{},{},{},{},{},{},{:02x}{:02x}{:02x},{}",
                 u8::from(p.wash_live),
                 p.wash.alpha,
                 p.wash.amplitude,
@@ -1928,6 +1930,10 @@ impl PlayWindowApp {
                 p.wash.v_base,
                 p.wash.scroll,
                 p.wash.scroll_rate,
+                w.battle.ambient_stored[0],
+                w.battle.ambient_stored[1],
+                w.battle.ambient_stored[2],
+                w.battle.backdrop_cue,
             );
         }
         // Beside it, `fxpool.csv`: every live child of the effect pool

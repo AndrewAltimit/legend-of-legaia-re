@@ -162,6 +162,18 @@ impl World {
                             ),
                             1,
                         );
+                        // The fade is on the screen on the pass of the call,
+                        // one frame step down its ramp: a retail ordering
+                        // table of the pass that halts the three parts
+                        // already holds the quad at `0x7C`, and each later
+                        // pass takes the step off it. Seated unstepped, the
+                        // grey stood a pass behind retail's through the rest
+                        // of arm 11, a 5-bit step too bright on every other
+                        // frame.
+                        let step = self.battle_frame_step().max(1);
+                        fade.iter_mut().for_each(|f| {
+                            f.step_vsyncs(step);
+                        });
                         self.presentation.module_fades.extend(fade);
                     }
                     for s in &ticks::gilium_stager_spawns(call_arm, caller) {
