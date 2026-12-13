@@ -513,7 +513,9 @@ impl SceneHost {
     /// ordinary scene's mid-play helper spawn installs as a concurrent
     /// helper context that leaves the camera alone but, like the timeline,
     /// holds the pad while it runs (`World::script_context_engages_player`).
-    fn install_pending_record_spawns(&mut self) {
+    /// `spawn_pass` runs a helper's first slice in the spawning frame's
+    /// actor walk ([`legaia_engine_core::world::World::step_last_helper_in_spawn_pass`]).
+    fn install_pending_record_spawns(&mut self, spawn_pass: bool) {
         let pending_spawns = std::mem::take(&mut self.world.field_vm.pending_record_spawns);
         if !pending_spawns.is_empty()
             && let Some(Ok(Some(man_bytes))) = self
@@ -549,7 +551,9 @@ impl SceneHost {
                     if let Some(tl) = self.world.field_vm.helper_contexts.last_mut() {
                         tl.held_from_install = true;
                     }
-                    self.world.step_last_helper_in_spawn_pass();
+                    if spawn_pass {
+                        self.world.step_last_helper_in_spawn_pass();
+                    }
                     log::info!(
                         "field: op-0x44 spawned P2 record (global index {global_index}) as a concurrent helper context",
                     );
@@ -614,8 +618,16 @@ impl SceneHost {
                 && self.world.run_install_slice_in_load()
             {
                 // A record the slice spawns is on the actor list when the
-                // field's first frame walks it.
-                self.install_pending_record_spawns();
+                // field's first frame walks it, and that walk is its first
+                // slice: the init runs the slice from the MAN loader, with
+                // no actor walk to reach the record in the spawning pass.
+                // Stepped here, the credits record ran its teleport and
+                // first walk step under the black, and its op `0x46` landed
+                // ahead of the slice's parked words, which then took it back
+                // on the first frame (`map01`: the overworld's narrow window
+                // in place of the record's wide one).
+                // REF: FUN_801D6704, FUN_8003AB2C, FUN_8002519C
+                self.install_pending_record_spawns(false);
             }
             if self.world.field_init_hold == 0
                 && std::mem::take(&mut self.world.field_init_hold_opens_frame)
@@ -724,7 +736,7 @@ impl SceneHost {
         }
         self.world
             .materialize_actor_spawns(legaia_engine_core::world::FIELD_SPAWN_START_SLOT);
-        self.install_pending_record_spawns();
+        self.install_pending_record_spawns(true);
         // Walk-on tile trigger: the per-frame tile compare that spawns a
         // gate-1 trigger's partition-2 record when the player crosses onto
         // its tile - town exits + walk-on story beats. Runs after the world

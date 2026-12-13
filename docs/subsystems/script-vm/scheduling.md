@@ -34,6 +34,25 @@ dialog box, which reads the pad every vsync. A park a record sits in (a
 player arc, a walk leg, a halt-bit wait) resumes on the next game frame, not
 on a vsync between two.
 
+A record the install slice spawns inside a held field init is the exception
+to the second: it gets no first slice there. The spawner `FUN_8003BDE0` only
+links the record onto the actor list (`FUN_80020DE0`), and the record's first
+slice is the actor walk `FUN_8002519C` reaching it; the field init
+`FUN_801D6704` runs the slice from the MAN loader (`FUN_8003AEB0` ->
+`FUN_8003AB2C`) and calls no actor walk, so the record first runs on the
+first mode-`3` frame. The films read it so: the credits record `map01`
+spawns behind `town0e` `P2[6]` leaves the player at `(16320, 16320)` through
+the black and teleports him to `(12352, 3264)` on the first field frame, and
+`uru` -> `urudre1` holds him at `(8256, 8256)` until its first frame. The port
+installs such a record during the hold and steps it first on the field's
+first tick (`SceneHost::install_pending_record_spawns`). Its words then land
+behind the install slice's, which the hold parks until that tick
+(`World::run_install_slice_in_load`), as retail's scratchpad writes land:
+`map01`'s system script sets the overworld window (`46 24 EE F4 12 20`) and
+the credits record widens it (`46 24 D7 F6 10 28`) for the walk-away, whose
+`4020`-cell sweep runs every frame at step `4`
+([a kingdom overworld's frame](../engine/frame-cost-terms.md#a-kingdom-overworlds-frame)).
+
 The slice itself is the run-until-yield loop inside `FUN_80039B7C` (its
 run-to-**text** sibling is `FUN_8003CF7C`): call `FUN_801DE840`, write the
 returned PC back to `ctx[+0x9E]`, and repeat while the opcode byte still has

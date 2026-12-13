@@ -267,6 +267,7 @@
     <li><strong>Port, loads held.</strong> In the retail-faithful mode the score plays on under the black, ramps down once the scene&rsquo;s main entry is read, and closes as the field&rsquo;s track attaches, 55 vsyncs ahead of the first field frame (<code>SceneHost::step_battle_return_bgm</code>).</li>
   </ul>
   <p>A fight on the park word <code>0x1000</code> ends the music: the return loads what the word names, which is nothing, and both are silent until a scene starts a track.</p>
+  <p>A park still writes an index: the resolver's pool arithmetic runs on the sentinel first, so the request and loaded words both read <code>990 + (0x1000 - 2000) = 3086</code>. It names no track and loads nothing. The credits' walk-away parks on <code>map01</code>, and the epilogue's track (<code>2001</code>) plays on through the scene change, in retail and in the port.</p>
   <p>A lost fight keeps the battle score longer. From a retail party wipe, counted in vsyncs from the battle's exit store:</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Vsyncs after the exit</th><th>What happens</th></tr></thead>

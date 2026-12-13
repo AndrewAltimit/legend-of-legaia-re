@@ -30,6 +30,8 @@ Both play hosts match: `SceneHost::route_bgm_events` plays a scene-local id thro
 
 Across the catalogued mednafen corpus the sentinel appears only in the ending states - three on the BGM slot and three on the side-band slot; every other state carries a `2000..=2068` id. The globals, not a state's scene, decide it.
 
+A park still writes an index: the resolver's pool arithmetic runs on the sentinel before the test, so `_DAT_8007BAB8` and `_DAT_8007BA9C` both read `990 + (0x1000 - 2000) = 3086`, the barrier pair the ending states hold. It names no track and loads nothing. The credits' walk-away is one: `map01`'s entry parks behind `town0e` `P2[6]`, the pair settles on `3086` under the black, and the track the epilogue started (`2001`) plays on through the scene change, its sequence offset advancing without a break (PCSX-Redux film `town0e_p2_6`). The port keeps the playing track there too.
+
 The port routes a sentinel start to no director, so the host keeps the word itself: `SceneHost::bgm_track_word` takes every sub-op `1` / `9` id as the start arm stores it, the sentinel included, and the retail comparison corpus compares it against a state's `0x8007BAC8` (`engine-scene-host/tests/bgm_track_word_disc.rs`).
 
 ### A park behind a start in the install slice sounds nothing

@@ -250,6 +250,12 @@ switch (*pbVar43 &amp; 0x7f) {
     <li>the dialog box, which reads the pad every vsync.</li>
   </ul>
   <p>A park a record sits in (a player arc, a walk leg, a halt-bit wait) resumes on the next game frame, not on a vsync between two.</p>
+  <p>A record the install slice spawns inside a held field init gets no first slice there.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>The spawner <code>FUN_8003BDE0</code> only links the record onto the actor list (<code>FUN_80020DE0</code>); its first slice is the actor walk <code>FUN_8002519C</code> reaching it. The field init <code>FUN_801D6704</code> runs the install slice from the MAN loader (<code>FUN_8003AEB0</code> -&gt; <code>FUN_8003AB2C</code>) and calls no actor walk, so the record first runs on the first mode-<code>3</code> frame.</dd>
+    <dt class="rpe-port">Port</dt><dd>The record is installed during the hold and stepped first on the field's first tick (<code>SceneHost::install_pending_record_spawns</code>). Its words land behind the install slice's, which the hold parks until that tick: <code>map01</code>'s system script sets the overworld window (<code>46 24 EE F4 12 20</code>) and the credits record widens it (<code>46 24 D7 F6 10 28</code>) for the walk-away, whose 4020-cell sweep runs every frame at step 4.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>PCSX-Redux films: the credits record behind <code>town0e</code> <code>P2[6]</code> leaves the player at <code>(16320, 16320)</code> through the black and teleports him on the first field frame; <code>uru</code> -&gt; <code>urudre1</code> holds him at <code>(8256, 8256)</code> until its first frame.</dd>
+  </dl>
 
   <h3 id="the-slice-loop">The slice is a run-until-yield loop</h3>
   <p>The slice itself is the loop inside <code>FUN_80039B7C</code>. Its run-to-<strong>text</strong> sibling is <code>FUN_8003CF7C</code>. Each turn of the loop:</p>
