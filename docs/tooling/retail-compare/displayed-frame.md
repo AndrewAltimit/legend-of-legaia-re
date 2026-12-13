@@ -354,6 +354,25 @@ the results table's arc is its whole `369`: the frame stands on yaw `3100` with
 that focus, `image` `.570` to `.883`. Grade `disassembly` for the tasks,
 `capture` for the still.
 
+## A wipe's hold turns with the sequencer's counter
+
+From the end signal on, the sequencer steps the yaw counter `ctx[+0x6DA]`
+itself, `max(1, step >> 1)` a pass (`0x8004E728..0x8004E758`), and the results
+frame's tail re-arms case 6 on its pose seat every pass
+(`0x8004FC80..0x8004FC90`). A wipe's pose seat is the killing monster, which
+takes the in-fight arm, yaw `counter - heading`. So once the results table's own
+sweep has landed, each pass arms a table one counter step wide, the walker
+closes it inside the pass, and the RAM reads a live yaw on its endpoint with the
+increment still set. Such a table holds no gap to walk back, but the frame a
+pass older stood one counter step short of it
+(`camera_align::results_counter_yaw_drift`).
+
+`battle_jou_party_wipe_hold_retail` holds yaw `544` on the table `(1, 544)`
+under counter `2044` at step `2`, and its frame stands on `542`: a sweep of the
+seated yaw reads `.676` / `.788` / `.922` / `.9999` / `.774` at `539` to `543`,
+against `.683` on the RAM's `544`. Grade `disassembly` for the counter step and
+the re-arm, `capture` for the sweep.
+
 ## Each pass on its own step
 
 The two passes the walk-back undoes need not

@@ -4398,6 +4398,57 @@ fn a_case_six_walk_back_runs_against_the_counters_drift() {
     assert_eq!(q.yaw, 3869.0);
 }
 
+/// `battle_jou_party_wipe_hold_retail`'s words: the results hold re-arms case
+/// 6 on the killing monster (heading `1500`) every pass under the
+/// sequencer's own counter step, `1` a pass at step `2`, and the walker lands
+/// each one-unit table inside its pass. The frame two passes back stood two
+/// units short of the RAM's yaw.
+#[test]
+fn a_wipe_hold_walk_back_runs_against_the_sequencers_counter_step() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let monster = 0x800E_D264u32;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x5A);
+    put8(&mut ram, ctx + 0x13, 5);
+    put16(&mut ram, ctx + 0x6CE, 1);
+    put32(&mut ram, seed_plan::END_PHASE_WORD, 5);
+    put16(&mut ram, ctx + 0x6DA, 2044);
+    put32(&mut ram, ACTOR_TABLE + 5 * 4, monster);
+    put16(&mut ram, monster + 0x46, 1500);
+    put8(&mut ram, RUN_STATE, 0xFE);
+    put16(&mut ram, 0x8007_B792, 544);
+    put16(&mut ram, rec(1), 1);
+    put16(&mut ram, rec(1) + 2, 544);
+    assert_eq!(
+        camera_align::results_counter_yaw_drift(&ram, ctx, &[2, 2]),
+        Some(2)
+    );
+    // Step 4 halves to two a pass; step 1 still steps one.
+    assert_eq!(
+        camera_align::results_counter_yaw_drift(&ram, ctx, &[4, 1]),
+        Some(3)
+    );
+    let p =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &[2, 2], true, [None; 9], [0; 9], false);
+    assert_eq!(p.yaw, 542.0);
+    // The arming pass's sweep still walks its own table.
+    put16(&mut ram, 0x8007_B792, 792);
+    put16(&mut ram, rec(1), 35);
+    put16(&mut ram, rec(1) + 2, 484);
+    put16(&mut ram, ctx + 0x6DA, 1984);
+    assert!(camera_align::results_counter_yaw_drift(&ram, ctx, &[3]).is_none());
+    // A party pose seat is the battle-over arm's.
+    put16(&mut ram, 0x8007_B792, 544);
+    put16(&mut ram, rec(1), 1);
+    put16(&mut ram, rec(1) + 2, 544);
+    put16(&mut ram, ctx + 0x6DA, 2044);
+    put8(&mut ram, ctx + 0x13, 1);
+    assert!(camera_align::results_counter_yaw_drift(&ram, ctx, &[2, 2]).is_none());
+}
+
 /// `battle_dohaty_dohati_strike`'s words: the strike loop `0x1E` re-arms case
 /// 7 every pass on counter `592` less the heading the pass before stored
 /// (`2055`, the RAM's re-faced `2057`), style `2`, at step `3`. The RAM's
