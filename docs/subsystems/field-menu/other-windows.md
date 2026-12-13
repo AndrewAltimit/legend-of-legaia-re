@@ -308,10 +308,9 @@ ink-staging id (`save_menu_atlas::atlas_rect_hud_digits_ink` for the HUD
 strips, `legaia_font::sprite_cell_ids::ink_numeral` / `ink_separator` for the
 menu cells) and draws a cell in the ink's own strip, unmodulated
 (`engine-ui::hud_numeral_cell` / `menu_numeral_cell`). Scaling the tier-7 cell
-onto another ink (`engine-ui::numeral_cell_tint`, now the fallback for an ink
-no font CLUT carries) landed the ink but drew the caution outline at
-`(33, 24, 0)`; multiplying the cell by the ink drew it a second time, at `166`
-over a `27` outline.
+onto another ink (`engine-ui::numeral_cell_tint`) is only the fallback for an
+ink no font CLUT carries: it lands entry 15 but not the ink's own outline (the
+caution outline comes out `(33, 24, 0)`).
 
 ### Status-element badge on the roster panel
 

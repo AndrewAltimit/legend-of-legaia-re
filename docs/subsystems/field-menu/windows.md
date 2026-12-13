@@ -102,22 +102,17 @@ the closing command window (13) covers the root list (50).
 
 **The typewriter kind has no producer.** The walker's kind-`1` arm
 (`0x800321F0..0x800322DC`) is a typewriter: it draws nothing while the total
-`+0x14` is zero or the slide word `+0x20` is non-zero, and otherwise the
-reveal counter `+0x1E` steps once a frame and is walked over the
-record string's length-prefixed segments, each segment drawn on its own row
-`0xE` px below the last and the segment the counter stops in drawn partly;
-when the counter reaches the total at `+0x14` the node turns to kind `0x11`,
-which a press under the record's masks turns to `0xD`
-(`0x80032340`). A static sweep finds nothing that registers a kind-`1` node.
-The `FUN_8003541C` call sites in `SCUS_942.54` and the mapped overlays pass
-the kind `0`, `0xC` or `0xD` as an immediate or a zeroed register, or (in
-`FUN_801D8DE8`) a record's default kind `0` / `13`, an id offset `3..6` or
-one of the literals `6` / `7` / `9` / `0x1E`. The menu window table's content
-ids are the list ids above, and field 0897's six `FUN_80032434` calls read
-kind `0` configs (`0x801F2B98`). The port therefore draws no kind-`1` node:
-`menu_list_rows::text_actor_arm` names the arm and nothing builds one. A
-node the game builds at run time could still reach it, and a capture of a
-`gp+0x148` list holding one would reopen the question.
+`+0x14` is zero or the slide word `+0x20` is non-zero; otherwise the reveal
+counter `+0x1E` steps once a frame over the record string's length-prefixed
+segments, one row `0xE` px below the last, the segment the counter stops in
+drawn partly. At the total the node turns to kind `0x11`, which a press under
+the record's masks turns to `0xD` (`0x80032340`). No static caller registers a
+kind-`1` node: the `FUN_8003541C` call sites in `SCUS_942.54` and the mapped
+overlays pass `0`, `0xC` or `0xD` (or, in `FUN_801D8DE8`, a record's default
+kind `0` / `13`, an id offset `3..6` or one of `6` / `7` / `9` / `0x1E`), and
+field 0897's six `FUN_80032434` calls read kind `0` configs (`0x801F2B98`). The
+port names the arm (`menu_list_rows::text_actor_arm`) and builds no node for
+it; a capture of a `gp+0x148` list holding a kind-`1` node would reopen this.
 
 ### Window-script runner (`FUN_801D6628`)
 
@@ -251,11 +246,9 @@ save point carries no text, so its interaction record is installed by
 
 The talk that reaches the press holds on it while the menu is up
 (`World::menu_press_park_live`), as retail's op `0x49` holds on any live park
-word, and takes the Done on the first step after the close. A talk that ended
-at the press instead left the Done standing with no context to take it, and
-the next talk to reach an op `0x49` read it as its own: `town0c`'s Variety
-Store merchant (P1[42]), talked to after the village save point (P1[44]),
-skipped his shop and went straight to the line after it.
+word, and takes the Done on the first step after the close, so no later op
+`0x49` (such as `town0c`'s Variety Store merchant, P1[42]) reads a stale Done
+as its own.
 
 ### Ported painters
 

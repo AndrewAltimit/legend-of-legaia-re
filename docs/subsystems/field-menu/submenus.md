@@ -131,7 +131,7 @@ family's frame floor, `1`. A session installs the overlay's programs at boot
 (`BootSession::from_host`), so headless drivers run the lock the hosts run;
 without the overlay there is no window list and the lock is open. A driver
 that presses into the menu waits on `BootSession::field_menu_settled` (the
-page's `play_menu_press`) rather than on a frame count. Not keyed yet: the
+page's `play_menu_press`) rather than on a frame count. Not keyed: the
 Options value popup (`[01 47]`), the shop's sub-screens (their own slide model,
 [shop.md](../shop.md)) and the save screen's inner card steps.
 
@@ -161,7 +161,7 @@ covers, a carried draw counting as its closing window's and a new draw as the
 lowest open window its corner stands in. Filmed against retail
 (`autorun_film.lua`, one shot a vsync), the slide frames of the Items screen's
 open and close agree at about `0.99` of pixels. It is a draw rule only: the
-pad reaches the screens on the frames it did. Both hosts
+pad still reaches each screen on retail's frames. Both hosts
 clip the menu's quads to the 320x240 stage (`pause_menu::clip_to_stage`), so
 a parked or sliding window never shows in a wide surface's margins. Under a
 widescreen UI layout the clip and the overlap order follow the placed windows
@@ -210,10 +210,9 @@ its vblank samples the buffer as of the vblank it opened on, so a press waits a 
 than under one that runs past it. The table's films (`town01_field_card_boot`,
 `conc_field_card_boot`) run frames of about `130` and `210` hblanks, under a vblank; on
 `kor_field_route_walk` (about `350`) the open lands two vsyncs after a press. The engine follows
-both through the field frame-cost model (`World::retail_frame_pad`). A frame with no cost to read
-falls back to a body that runs past one vblank, which is what the comparison corpus's image child
-gets, since it holds the model off (`LEGAIA_FIELD_FRAME_COST=0`): a press filmed there opens two
-vsyncs on, a reading of the harness and not of play.
+both through the field frame-cost model (`World::retail_frame_pad`). With no frame cost to read
+(the comparison corpus's image child runs `LEGAIA_FIELD_FRAME_COST=0`) it assumes a body past one
+vblank, so the open lands two vsyncs on there; that is the harness, not play.
 
 The four apply screens sound their own cue. As an item lands or a spell is cast,
 each overwrites the pick with `0` and pushes `0x25`: the single-target apply at
@@ -316,7 +315,7 @@ whatever the row above left (or the ink the caller staged, on a page's first
 row), so a verb row under a disabled row draws grey. `0x2000` / `0x5000`,
 `0x6000`, `0x7000`, `0x9000` and the shop arms stage 7, 0 when dim; `0xA000`
 then 5; and the kernel leaves 7 on its way out. A count draws in the row's ink
-through the CLUT `ink + 0x7F86`, the same place walk as `FUN_80034B78`.
+through the CLUT `ink + 0x7F86`, the same digit walk as `FUN_80034B78`.
 
 **Hand + page arrows** (`80032f5c..8003304c`): hand
 `FUN_8002B994(0, browsing, WX - 6, row_y)`, suppressed when parked and, in

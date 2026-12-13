@@ -177,7 +177,7 @@ equipment's stat line one row down (`ATK 97`). The bag count beside the name is
 
 The candidate step opens its windows through one script, `0x801E4DC8` =
 `[05 00] [01 02] [06 17] [0A 17] [01 18] [01 19]`: close-all, reopen the tab
-(2), snap and refresh the list (23, now drawn to its full height), open 24 and
+(2), snap and refresh the list (23, drawn to its full height), open 24 and
 25. The party (21) and main (22) windows are gone, and three panels stack in
 the left column on the rects they vacated. One frame per row is captured by
 `scripts/pcsx-redux/autorun_equip_item_panel_capture.lua`; all seven rows open

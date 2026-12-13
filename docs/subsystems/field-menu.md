@@ -1,6 +1,6 @@
 # Field Menu - Windows + Status Panel Renderer
 
-The pause menu is the screen the Start button opens in the field: Items,
+The pause menu is the screen the menu button (Triangle; the port adds Start) opens in the field: Items,
 Magic, Equip, Status, Options, Load and Save. Retail builds every one of its
 screens out of one pool of 52 bordered **windows**, each described by a
 16-byte record that gives the window's rectangle and names the routine that
@@ -66,7 +66,7 @@ stateDiagram-v2
     state "0x17 Options" as Options
     state "0x18 Load / 0x19 Save" as Card
 
-    [*] --> Root: Start
+    [*] --> Root: menu button
     Root --> ItemsCmd: Items
     Root --> Caster: Magic
     Root --> EqChar: Equip
@@ -267,11 +267,10 @@ lead pad only to a stand-in (`window_painters::pool_lead_pad`). Disc-gated
 oracle:
 `pause_learned_content_ladder::the_root_rows_tab_and_item_commands_are_the_overlay_pool_strings`.
 
-Where the port differs from retail today:
+Where the port differs from retail:
 
 | Area | Difference |
 |---|---|
-| Spell level-up notice | shown over the resumed menu |
 | AP gauge fill | linear per-row interpolation; retail's sub-pixel truncation unpinned |
 | `FUN_801E4140` | `guarded_box_rect` has no caller on either host (nothing produces an out-of-range `y`); waived in `scripts/ci/ui-host-drift-waivers.toml` |
 

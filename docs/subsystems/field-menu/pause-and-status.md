@@ -51,8 +51,7 @@ seconds pin 59), colon glyphs (`FUN_8003c1f8` code 9) at `+0x38` / `+0x50`,
 zero-padded 2-wide minutes / seconds (`FUN_80034e4c`) at `+0x40` / `+0x58`.
 The counter is read on every draw (`lw v1,0x430(s4)` at `0x801D0204`, `s4 =
 0x80084140`) and runs while the menu is open, so the clock ticks on the open
-menu; the port reads the world's live counter there, not the session's copy
-from the open.
+menu; the port reads the world's live counter, not a copy taken at the open.
 With the coin row the live window grows past its descriptor rect
 (`(24,166,104,38)` against `(24,178,104,24)`).
 
@@ -94,8 +93,8 @@ raises the player's engaged bit (`+0x10 & 0x80000`), and from the next field
 tick the scene-entry arm rearms the idle countdown to `0x28`, so every frame of
 the wipe (screen fade `_DAT_8007B440` from `20` up to `160`) has no readout.
 None of the suppress words (`_DAT_8007B868`, the D-pad, the menu lock) is
-raised. Both hosts draw none once the press opens the menu, the play page's
-overlay included: no last field frame's readout stays under the wipe quad.
+raised. Both hosts (the play page's overlay included) draw no readout from the
+press on.
 
 ### The menu does not open at all while a dialogue is up
 
@@ -151,9 +150,6 @@ every screen's composition with no disc, GPU or host. The host-drift row for
 the press is in
 [`host-drift.md`](../../tooling/host-drift.md#tier-3---simulation-do-both-hosts-feed-the-same-kernel).
 
-One difference from retail: the port draws no coin row in window 49; the time
-tag sits at the no-coin-row position whatever the casino bank holds.
-
 ## Tab banner
 
 The class-2 title-tab windows (ids 0..=4) draw no 9-slice frame. Their chrome
@@ -206,7 +202,7 @@ last draw, and moves each by its mode's bob. The hands are drawn at the
 position their call passes (a list hand at `X - 6`, `0x80032FB4`); the bob is
 added only there. Which list holds the pad (the `0x1000` bit's state) follows
 the screen's phase: the list being browsed animates, the one behind it stands
-still. The Status captures bear this out: `0x1000` stands over both
+still. In the Status captures `0x1000` stands over both
 `DAT_801E46C0` and `DAT_801E46C4` while a page's list holds the pad and is
 clear while the pager does.
 
