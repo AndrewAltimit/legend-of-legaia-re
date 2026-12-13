@@ -2161,12 +2161,12 @@ mod launch_switch_table_tests {
     /// The `--flag` tokens of the host-drift page's "Launch switches against
     /// page settings" table: exact names, and `--prefix*` families.
     fn table_flags() -> (Vec<String>, Vec<String>) {
-        let page = include_str!("../../../../docs/tooling/host-drift.md");
+        let page = include_str!("../../../../docs/tooling/host-drift/frame-body-trace.md");
         let start = page
-            .find("### Launch switches against page settings")
+            .find("## Launch switches against page settings")
             .expect("the launch-switch section");
         let rest = &page[start..];
-        let end = rest[4..].find("\n### ").map_or(rest.len(), |i| i + 4);
+        let end = rest[3..].find("\n## ").map_or(rest.len(), |i| i + 3);
         let (mut exact, mut families) = (Vec::new(), Vec::new());
         for tok in rest[..end].split('`') {
             let Some(name) = tok.strip_prefix("--") else {
@@ -2185,7 +2185,7 @@ mod launch_switch_table_tests {
     }
 
     /// Every `play-window` switch has a row saying what the play page has in
-    /// its place (`docs/tooling/host-drift.md`), so a switch added to one host
+    /// its place (`docs/tooling/host-drift/frame-body-trace.md`), so a switch added to one host
     /// lands with its answer for the other.
     #[test]
     fn launch_switch_table_names_every_play_window_flag() {
