@@ -174,8 +174,9 @@ pub struct BgmSwapPoller {
 enum BgmSwapState {
     #[default]
     Idle,
-    /// Stages `0..=4`: the settle and the read both counting.
-    Loading { settle: u16, read: u16 },
+    /// Stages `0..=4`: the settle and the read both counting. `kick` is the
+    /// passes of stages `0` and `1` still to run, each a wait on the drive.
+    Loading { settle: u16, read: u16, kick: u8 },
     /// Bit 3 up, the walk stalled on a commit (stage 4).
     Settled,
     /// Stages `4..=6` after bit 3: vsyncs to the re-attach.
@@ -203,7 +204,31 @@ impl BgmSwapPoller {
         self.state = BgmSwapState::Loading {
             settle: BGM_SWAP_SETTLE_VSYNCS,
             read: read_vsyncs,
+            kick: 2,
         };
+    }
+
+    /// One poller pass's drive test, on a game frame: stages `0` and `1`
+    /// each go on only when `FUN_8003DE7C(1)` reads the drive idle
+    /// (`0x800245F0`, `0x80024818`). A pass that finds it busy stays on its
+    /// stage, and the whole walk behind it - the settle stage `0` arms, the
+    /// read stage `2` kicks - runs a frame (`frame_vsyncs`) later. `noaru`
+    /// `P2[30]`'s `35 00 00 09` meets the battle pre-stage's `PLAYER` head
+    /// read on its first pass (stage `0` on row `33`, `1` on `35`; the read
+    /// ends on `33`).
+    ///
+    /// PORT: FUN_800243F0 (0x800245F0..0x80024618, 0x80024818..0x80024834)
+    pub fn drive_pass(&mut self, drive_busy: bool, frame_vsyncs: u16) {
+        if let BgmSwapState::Loading { settle, read, kick } = &mut self.state
+            && *kick > 0
+        {
+            if drive_busy {
+                *settle = settle.saturating_add(frame_vsyncs);
+                *read = read.saturating_add(frame_vsyncs);
+            } else {
+                *kick -= 1;
+            }
+        }
     }
 
     /// Drop the walk (the field init ran the poller to completion).
@@ -243,10 +268,10 @@ impl BgmSwapPoller {
     pub fn tick(&mut self, vsyncs: u16, commit_owed: bool, install_vsyncs: u16) -> BgmSwapTick {
         match self.state {
             BgmSwapState::Idle => BgmSwapTick::Idle,
-            BgmSwapState::Loading { settle, read } => {
+            BgmSwapState::Loading { settle, read, kick } => {
                 let (settle, read) = (settle.saturating_sub(vsyncs), read.saturating_sub(vsyncs));
                 if settle > 0 || read > 0 {
-                    self.state = BgmSwapState::Loading { settle, read };
+                    self.state = BgmSwapState::Loading { settle, read, kick };
                     return BgmSwapTick::Busy;
                 }
                 if commit_owed {
@@ -630,6 +655,38 @@ pub struct XaVoiceClip {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A busy drive on stage `0`'s or `1`'s pass holds the walk a frame a
+    /// pass; past the kick the drive no longer matters.
+    #[test]
+    fn bgm_swap_stages_0_and_1_wait_out_a_busy_drive() {
+        let install_at = |busy_passes: &[bool]| {
+            let mut p = BgmSwapPoller::default();
+            p.start(40);
+            let mut passes = busy_passes.iter();
+            for v in 1..=200u16 {
+                if v % 2 == 0 {
+                    p.drive_pass(passes.next().copied().unwrap_or(false), 2);
+                }
+                if p.tick(1, false, 4) == BgmSwapTick::Install {
+                    return v;
+                }
+            }
+            0
+        };
+        let idle = install_at(&[]);
+        assert_eq!(install_at(&[true]), idle + 2, "stage 0 held one pass");
+        assert_eq!(
+            install_at(&[true, true, false, true]),
+            idle + 6,
+            "stage 1 too"
+        );
+        assert_eq!(
+            install_at(&[false, false, true, true]),
+            idle,
+            "past the kick"
+        );
+    }
 
     /// A plain start: the settle, then two frames of install. A slower read
     /// pushes bit 3 past the settle.

@@ -111,6 +111,21 @@ impl World {
         }
     }
 
+    /// The BGM slot's drive test on this tick's game frame: stages `0` and
+    /// `1` of a swap in flight wait on `FUN_8003DE7C(1)`, which the battle
+    /// pre-stage's read in flight holds busy
+    /// ([`legaia_engine_system::sound_state::BgmSwapPoller::drive_pass`]).
+    /// The poller runs it ahead of the frame's scripts, from the same call
+    /// as the second slot and the pre-stage.
+    pub(crate) fn bgm_swap_drive_pass(&mut self) {
+        if self.clock.game_tick_live && !self.clock.game_tick_fired {
+            return;
+        }
+        let busy = self.battle_prestage_reading();
+        let step = u16::from(self.clock.frame_step.max(1));
+        self.audio.bgm_swap.drive_pass(busy, step);
+    }
+
     /// Disarm the timed release, as the BGM slot's stop `FUN_800266E0`
     /// (`sw zero,0x808(gp)` at `0x800266F4`, before its active test) and
     /// re-attach `FUN_80026478` (`0x800264A0`) both do: the deadline is a

@@ -293,6 +293,13 @@ pub struct RetailObs {
     /// `0x8007BC94`): equal to [`Self::cd_read_sectors_left`] while none has
     /// arrived, so the read still has its first-sector latency to run.
     pub cd_read_sectors: u32,
+    /// The CD driver's read timeout (`gp+0x958`, `0x8007BC70`): `0xF0` from
+    /// the read command's start (`0x8003DC54` in the response dispatcher
+    /// `FUN_8003DAA8`), one less each vsync after it, `0` once the read
+    /// ends. `0xF0` less it is the vsyncs the read in flight has run at the
+    /// save (a breakpoint-free watch of the word under `noaru`'s pre-stage:
+    /// `240` on the vsync a read issues, down by one a row).
+    pub cd_read_timeout: u32,
     /// The BGM swap poller has a track change in flight at the save: the
     /// requested and the loaded index differ (`_DAT_8007BAB8` /
     /// `_DAT_8007BA9C`, `FUN_800243F0`).
@@ -719,6 +726,7 @@ impl RetailObs {
             cd_read_sectors_left: (game_anchors::u32_at(ram, 0x8007_BCA0) != 0)
                 .then(|| game_anchors::u32_at(ram, 0x8007_BC80).min(0x1_0000)),
             cd_read_sectors: game_anchors::u32_at(ram, 0x8007_BC94).min(0x1_0000),
+            cd_read_timeout: game_anchors::u32_at(ram, 0x8007_BC70),
             battle_prestage: matches!(class, StateClass::Field | StateClass::WorldMap).then(|| {
                 [
                     game_anchors::u32_at(ram, 0x8007_BA98).min(2) as u8,
@@ -1061,10 +1069,41 @@ pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) ->
     session.host.world.seat_missing_emitters(&retail.emitters)
 }
 
+/// The CD driver's read timeout at its start (`li v0,0xF0` at `0x8003DC54`).
+pub const CD_READ_TIMEOUT_START: u32 = 0xF0;
+
+/// The issue's own timeout (`li v0,0xB4` at `0x8003F1C4`), which the read
+/// command's start overwrites with [`CD_READ_TIMEOUT_START`] within the
+/// vsync: a value at or under it does not count the read's vsyncs.
+pub const CD_READ_TIMEOUT_ISSUE: u32 = 0xB4;
+
+/// Vsyncs the battle pre-stage's read in flight at a save still holds its
+/// poll, as the engine's drive counts them ([`legaia_engine_core::world::World::seat_battle_prestage`]):
+/// the read's whole time ([`legaia_engine_core::world::prestage_read_vsyncs`]
+/// of the sectors it asked for) less the vsyncs its timeout has run, plus
+/// the save's own vsync, which the film's tick `0` spends. `noaru`'s save
+/// stands `3` vsyncs into a `9`-sector section (timeout `237`), the loader's
+/// poll finds it done on row `13`; `conc2`'s `12` into a `PLAYER` head
+/// (`228`), done on row `8`. With no timeout to read, the sectors still to
+/// arrive and the pause, plus two.
+pub fn prestage_read_left_at_save(retail: &RetailObs) -> u32 {
+    let Some(s) = retail.cd_read_sectors_left else {
+        return 0;
+    };
+    let t = retail.cd_read_timeout;
+    if s > 0 && t > CD_READ_TIMEOUT_ISSUE && t <= CD_READ_TIMEOUT_START {
+        let total = retail.cd_read_sectors.clamp(1, u32::from(u16::MAX)) as u16;
+        let whole = u32::from(legaia_engine_core::world::prestage_read_vsyncs(total));
+        return (whole + 1).saturating_sub(CD_READ_TIMEOUT_START - t).max(1);
+    }
+    legaia_engine_field::scene_transition_actor::chunk_read_left_vsyncs(s) + 2
+}
+
 /// Seat the battle pre-stage on the state's words, with the read in flight
 /// its own when the machine stands on a poll of it (stage `1`, or loader
-/// state `2`, `7` or `9`). A harness seat; `LEGAIA_RC_NO_PRESTAGE_SEAT=1`
-/// keeps the seed's, which its replayed field entry armed.
+/// state `2`, `7` or `9`): [`prestage_read_left_at_save`]. A harness seat;
+/// `LEGAIA_RC_NO_PRESTAGE_SEAT=1` keeps the seed's, which its replayed field
+/// entry armed.
 pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
     if std::env::var_os("LEGAIA_RC_NO_PRESTAGE_SEAT").is_some() {
         return;
@@ -1074,23 +1113,7 @@ pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
     };
     let polling = stage == 1 || (stage == 2 && matches!(loader, 2 | 7 | 9));
     let read_left = if polling {
-        retail.cd_read_sectors_left.map_or(0, |s| {
-            // A read none of whose sectors has arrived still runs its
-            // first-sector latency: take it as just issued.
-            let v = if s > 0 && s == retail.cd_read_sectors {
-                u32::from(legaia_engine_core::world::prestage_read_vsyncs(
-                    s.min(u32::from(u16::MAX)) as u16,
-                ))
-            } else {
-                // Tick `0` spends the state's own vblank: the sectors the
-                // state counts are still to arrive on the vsync after it
-                // (`ropeway_field_route_walk` reads `14` at the save and on
-                // the film's first row, and the poll finds the read done on
-                // the frame from vsync `8`).
-                legaia_engine_field::scene_transition_actor::chunk_read_left_vsyncs(s) + 1
-            };
-            v.min(0xFFFF) as u16
-        })
+        prestage_read_left_at_save(retail).min(0xFFFF) as u16
     } else {
         0
     };

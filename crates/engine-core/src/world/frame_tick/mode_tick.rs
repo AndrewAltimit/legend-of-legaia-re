@@ -355,8 +355,9 @@ impl World {
         // The BGM swap poller's clock (`FUN_800243F0`, once a game frame,
         // its settle and install counted in vsyncs).
         self.tick_bgm_swap(self.clock.display_frame_step.clamp(1, 255));
-        // The poller's battle pre-stage, behind both slots.
-        self.tick_battle_prestage(self.clock.display_frame_step.clamp(1, 255));
+        // The drive under the poller's battle pre-stage: its read in flight
+        // runs every vsync; the poller's pass is below, on the frame's clock.
+        self.tick_battle_prestage_drive(self.clock.display_frame_step.clamp(1, 255));
         // Step the active full-screen fade. A template with a hold countdown
         // is dropped once the ramp lands (hosts stop drawing the overlay); one
         // whose hold word is `-1` - the battle-end / escape template - keeps
@@ -547,7 +548,13 @@ impl World {
         }
         // The swap poller's second slot, behind the BGM slot's and ahead of
         // the frame's scripts: a script waiting on the acknowledge runs on in
-        // the frame that writes it.
+        // the frame that writes it. The poller's battle pre-stage block is
+        // the same call's third branch, taken only with both slots settled:
+        // it tests the slots as the call opens, ahead of the second slot's
+        // pass that may land it. The BGM slot's stages `0` and `1` test the
+        // drive first (`World::bgm_swap_drive_pass`).
+        self.bgm_swap_drive_pass();
+        self.tick_battle_prestage();
         self.tick_side_band_load(self.clock.display_frame_step.clamp(1, 255));
         // The pager's call of this game frame, while it collapses a closed
         // box or rests behind one: no box loads or types on such a call
