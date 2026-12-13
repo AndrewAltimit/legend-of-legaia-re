@@ -2700,10 +2700,12 @@ impl World {
             if arm.flushes_pool {
                 // PROT 0964's strike seats its two glows outside the pool
                 // (`ELEMENT_STRIKE_FLUSH_SPARES`), which its flushes leave.
-                let spare: &[u32] = if entry == 964 {
-                    &legaia_engine_cast::cast_module_camera::ELEMENT_STRIKE_FLUSH_SPARES
-                } else {
-                    &[]
+                // PROT 0963's arm 0 seats its two the same way
+                // (`GENOCIDAL_CANNON_FLUSH_SPARES`).
+                let spare: &[u32] = match entry {
+                    964 => &legaia_engine_cast::cast_module_camera::ELEMENT_STRIKE_FLUSH_SPARES,
+                    963 => &legaia_engine_cast::cast_module_camera::GENOCIDAL_CANNON_FLUSH_SPARES,
+                    _ => &[],
                 };
                 self.casting.flush_module_part_pool_sparing(spare);
             }

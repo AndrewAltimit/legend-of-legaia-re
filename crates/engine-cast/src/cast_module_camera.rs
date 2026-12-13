@@ -1570,7 +1570,9 @@ pub use element_change::{
 };
 pub use evil_seru_magic::*;
 pub use freed::*;
-pub use genocidal_cannon::{GENOCIDAL_CANNON_BODY, genocidal_cannon_camera};
+pub use genocidal_cannon::{
+    GENOCIDAL_CANNON_BODY, GENOCIDAL_CANNON_FLUSH_SPARES, genocidal_cannon_camera,
+};
 pub use gilium_palma_horn::*;
 pub use gola_mushura_barra::*;
 pub use hyper_crush::hyper_crush_camera;

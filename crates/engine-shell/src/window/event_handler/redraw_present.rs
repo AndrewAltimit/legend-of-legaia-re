@@ -1905,6 +1905,31 @@ impl PlayWindowApp {
         {
             let _ = std::fs::write(rec.dir.join(format!("vram_{tick}.bin")), v.as_bytes());
         }
+        // `LEGAIA_DIAG_CAST_WASH=1`: `wash.csv`, the resident module's colour
+        // wash block each tick (`ctx[+0x27A..+0x286]`, `+0x32A`, `+0x32C`):
+        // tick, live, alpha, amplitude, height, mode, u base, v base, scroll,
+        // scroll rate. A retail RAM image reads the same bytes.
+        if std::env::var_os("LEGAIA_DIAG_CAST_WASH").is_some()
+            && let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(rec.dir.join("wash.csv"))
+        {
+            let p = &w.casting.module_pres;
+            let _ = writeln!(
+                f,
+                "{tick},{},{},{},{},{},{},{},{},{}",
+                u8::from(p.wash_live),
+                p.wash.alpha,
+                p.wash.amplitude,
+                p.wash.height,
+                p.wash.mode,
+                p.wash.u_base,
+                p.wash.v_base,
+                p.wash.scroll,
+                p.wash.scroll_rate,
+            );
+        }
         // Beside it, `fxpool.csv`: every live child of the effect pool
         // (`_DAT_8007BD30`) each tick - slot, frame count and cursor, the
         // integer position - the engine half of the probe's file of the

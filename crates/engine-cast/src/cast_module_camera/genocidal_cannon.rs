@@ -22,6 +22,16 @@ pub const GENOCIDAL_CANNON_BODY: u32 = crate::cast_module_ticks::GENOCIDAL_CANNO
 /// `0x801F92A8`, which arm `0x0C` hides.
 const ARM0_RECORDS: [u32; 2] = [0x801F_8490, 0x801F_84AC];
 
+/// The records the body's pool flushes leave running: arm 0 seats its two
+/// through `FUN_80021B04` itself (`jal` at `0x801F6B48` and `0x801F6B60`), not
+/// through the pool wrapper `FUN_80050ED4`, so neither is in the table
+/// `0x801C90F0` the flush `FUN_80050E74` walks. The first is the starfield
+/// page's scroller (render mode `4`, a row a vsync over `(512, 0, 128, 256)`):
+/// a retail RAM image of arm 6, three flushes on, holds it live off the table
+/// with its rect still rolling, and the wash's stars drift up by the frame
+/// step a pass from arm 6 to arm `0x0C` because of it.
+pub const GENOCIDAL_CANNON_FLUSH_SPARES: [u32; 2] = ARM0_RECORDS;
+
 /// Arm 1's record at the origin (`0x801F6C9C..0x801F6CF0`).
 const ARM1_RECORD: u32 = 0x801F_864C;
 
