@@ -33,10 +33,7 @@ one upkeep pass, in this order:
    each round of the scene's beats: `doman`'s (P1[6]) stands in Dr.
    Usha's laboratory, a walk component the street does not join, which
    the intercom's cutscene (P1[18]) carries the party into and a later
-   walk-on of the same pass walks it back out of. Visited only on arrival,
-   the counter was reached only when a stalled walk's action tap beside
-   it happened to face it, and otherwise the duels were fought out of
-   what the bag already held.
+   walk-on of the same pass walks it back out of.
    A heal is ranked by HP restored per gold, and a full restore (the
    Healing Berry, "Restores maximum HP") counts as a present member's
    maximum HP: `doman`'s counter, the last before Nivora's three solo
@@ -45,21 +42,15 @@ one upkeep pass, in this order:
    joined (present or not) is better off wearing, whole stacks, as the
    errand rule below does for gold. On the way into Nivora's duels, which
    are fought out of `doman`'s heals alone, it also sells the accessories it
-   never wears (a Golden Book, a Zero Defense; guards are kept): a run that
-   came to the counter with 18329 gold bought six Healing Berries, and with
-   the Golden Book sold fourteen. A sale the screen does not complete is
-   struck off that visit's list rather than ending the visit: ending it
-   there left `rayman2`'s item counter with a purse of 20000 and two
-   Healing Flowers bought.
+   never wears (a Golden Book, a Zero Defense; guards are kept). A sale the
+   screen does not complete is struck off that visit's list rather than
+   ending the visit.
    A purse that pays for that stock twice over buys up to four stocks, and
    MP restoratives beside them, each out of a part of the purse so the next
-   town's armour keeps the rest: past Jette's fortress the run carried 650000
-   gold through `ropeway` and `station3` with its stock full, met no counter
-   after them, and fought Cort out of an empty bag with Vahn at 22 MP. What a
-   stock costs is counted in the heal on the counter, not at 800 HP a coin:
-   read that way `conc3`'s Healing Berries priced a stock at 135000 gold, and
-   a run left the counter holding 361508 and met Jette on 15% of its HP with
-   no MP.
+   town's armour keeps the rest (`ropeway` and `station3` are the last
+   counters before Cort). What a stock costs is counted in the heal on the
+   counter, not at 800 HP a coin, which would price `conc3`'s Healing Berries
+   at 135000 gold a stock.
 2. **Equipment.** Start, Equip, each member, the Best Equipment row. That row ranks only the four armament slots, so the hand then fills each member's empty Goods slots from the bag, best passive first (HP, attack and arts boosts ahead of guards), never two of one passive on a member and never Rage, Zero Defense, Last Attack or No Escape.
 
    Best Equipment (`FUN_801CF760`) ranks a weapon by its stats alone, and a weapon outside the wearer's class raises the arm command's AP cost ([`arts-command-gauge.md`](../../subsystems/arts-command-gauge.md)): the Astral Sword costs Vahn 54 a swing, his nine-command art no longer fits a turn, and Koru (`nilboa` P2[20]) outlasts him. So after the row the hand reads each member's arm cost off its player battle file, the way the battle loader does (`swing_command_costs`), and where a weapon in the bag swings cheaper than the one worn it puts that one on (Start, Equip, the member, the weapon row, the weapon, Yes), the best attack among equally cheap ones.
@@ -80,8 +71,7 @@ one upkeep pass, in this order:
    crossing a dungeon for one costs fights and buys nothing.
    The extra rounds past the segmented pass's three go on only while a
    round raises a flag the pass has not seen up before: a room marker
-   toggles with every walk across the scene (`bylon`'s `0x528` / `0x529`),
-   and a round that only moved those gained nothing.
+   toggles with every walk across the scene (`bylon`'s `0x528` / `0x529`).
    When a hop out of a scene skimmed this way fails, the scene is owed the
    segmented pass's full one: `retona`'s wall switches P2[4] / P2[5] raise
    only room markers and are the way down from the summit, and `doman`'s
@@ -103,21 +93,17 @@ one upkeep pass, in this order:
 
 **At a waypoint** the hand plays the waypoint's story, not this upkeep -
 except that a party walking in with under half its stock of heals (fewer
-than seven a member) stocks up and rests first. `retock`'s beats lead
-straight into the `jagaroom` fight (13245 HP); a party that arrived there
-with no heal, next to no MP and 36000 gold lost it six times. `son` is the
-dock the boat lands at on the way to `taiku`, the last counter before Zora
-(F9, 22422 HP, a party-wide breath every other round): a party that passed
-it with eight Healing Flowers and 52000 gold fought Zora out of an empty bag
-and lost three times in four.
+than seven a member) stocks up and rests first: `retock`'s beats lead
+straight into the `jagaroom` fight (13245 HP), and `son`, the dock on the way
+to `taiku`, is the last counter before Zora (F9, 22422 HP, a party-wide
+breath every other round).
 
 A talk or a stay that carries the party out of the scene (`dolk2`'s inn
 plays Noa's dream and brings it back) leaves the rest of the pass for the
 return: the scene's story and its training still follow. A stay taken
 during the training itself (a keeper whose rest plays the same dream)
 brings the party back to the training alone, without the arrival pass
-again; a party whose training ended at that dream walked on to Voz levels
-short and wiped on the Genesis Tree's fight.
+again, so the training does not end at the dream.
 
 The **level target** is the anchors' own curve: each character's level in
 the anchor six milestones ahead (`LEVEL_LOOKAHEAD`), read only as far as every later anchor
@@ -127,16 +113,14 @@ trained where the rests are, not inside the dungeon an anchor was saved in.
 Near the end of the spine the sixth milestone ahead carries no party (the
 ending's anchors are the debug credits), so the target is the furthest
 anchor within six that does: Biron's castle, levels 50..53, for the
-stretches from Jette's fortress on. Without it those stretches trained to
-nothing and the run met Songi in `noaru` at level 40.
+stretches from Jette's fortress on.
 
 A scene whose beats include a staged fight trains before them, since the
 beats walk into the boss, and so does a scene with a bed while a member is
 five or more levels below the target. `conc3` is the last bed before
 Rogue's tower, Jette's fortress and Cort (`chitei2`, 50000 HP), and its
-boss band is already down when the run arrives: a party that left it at
-level 35 lost to Cort six times, one trained there to 41 beat him first
-time.
+boss band is already down when the run arrives, so the party trains there
+for Cort.
 
 That makes `conkram_past -> rogue_tower` the longest stretch of a part C
 run by far, and the reason is the target, not the engine. The party reaches
@@ -177,8 +161,7 @@ the hand takes on larger groups as the party levels and gears up, and a
 fight that turns goes back to Run on the next prompt. A member under a
 quarter of its HP makes every encounter a run, whatever the sum says: the
 first round that finds it drops it, and a fight's revive sets the fallen at
-1 HP. Priced on the sum alone, `concnow` after Zora's fight was taken on
-1 + 1 + 1708 HP, and the next surprise round wiped the party.
+1 HP, so a party standing on one member is not priced on its sum.
 
 ## Its MP is for the fights it cannot run from
 
@@ -221,15 +204,11 @@ picking the cast that restores the most across the party's deficits. A
 caster spends only the MP above three fifths of its pool there - the line
 the bag tops MP up to before a staged fight, so a cast on the road is never
 paid for with a Magic Fruit at the boss's door - and all of it once the bag
-holds no restorative: the run met Koru (`nilboa`) with an empty bag, two
-members near death and every Spoon unspent. On the way to a boss an empty
-bag's MP is the boss's, except when a member is under a quarter of its HP:
-the Delilas duels hand `nivora_late` a party with Noa at 1 HP and no bed in
-`nilboa`, and a hand that kept the MP lost Koru's race five times running
-with her down from the first round. A rest is taken for low MP as
-well as low HP (the lower of the two gauges reads against the line): a run
-that reached Nivora's duels with Gala at 54 of 346 MP lost Che's on every
-stream. Before a staged fight it wears what the last chest
+holds no restorative. On the way to a boss an empty
+bag's MP is the boss's, except when a member is under a quarter of its HP
+(the Delilas duels hand `nivora_late` a party with Noa at 1 HP and no bed in
+`nilboa`). A rest is taken for low MP as
+well as low HP (the lower of the two gauges reads against the line). Before a staged fight it wears what the last chest
 held, takes a rest that is close by, and opens the bag only under three
 fifths - for HP, and for MP when the member lowest on it is under three
 fifths, since the casts are half of what a boss is beaten with.
@@ -240,9 +219,7 @@ In a scene whose story waits behind a
 staged fight on a walk-on band, the beats pass takes no random encounter
 (training outings excepted): the party's HP and bag are the boss's.
 Dohati (`dohaty` P2[10], 17200 HP, a party-wide breath every third round)
-is met at the end of a castle the hand had been fighting its way through:
-it arrived at a third of its HP with the Healing Flowers spent on the
-road, and lost six times.
+is the case: it waits at the end of a castle full of encounters.
 
 ## Its options travel with its saves
 
@@ -260,14 +237,12 @@ playthrough's player switched Field Move to Run by Mt. Rikuroa (every
 order-checked anchor from `mt_rikuroa` on holds `1` at SC `+0x58C`). The
 continuous player keeps walking until a stretch stalls short of a wipe in
 a stretch whose anchor runs; then it sets Run where it stands, once, and
-plays the stretch on in the same session and on what is left of its budget -
-the option is a pause-menu toggle, and the reload it once took cost the Cort
-stretch a second attempt on every dealt stream. It sets Run again on any
-reload of a save from before the switch. Running from Mt. Rikuroa on re-dealt the whole
-middle of the game, and a runner meets corners and stones differently: it
-wedged in `ropeway` at (24, 27), and Sol's lower floors closed off Gaza's
-second fight (`korb3` P2[2]). Held back, it first switches on at
-`jouind`'s switch pair.
+plays the stretch on in the same session and on what is left of its budget
+(the option is a pause-menu toggle, so no reload). It sets Run again on any
+reload of a save from before the switch. A runner meets corners and stones
+differently from a walker (`ropeway` at (24, 27), Sol's lower floors before
+Gaza's second fight), so the switch is held back to where walking stalls:
+it first switches on at `jouind`'s switch pair.
 
 ## It waits on a running clock
 

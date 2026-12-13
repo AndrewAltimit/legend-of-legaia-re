@@ -42,22 +42,19 @@ the bag is short of an errand's copies:
   record byte the piece's class names
   (`equip_session::record_byte_for_category`), and the hand walks each list
   by its own page: seven rows on the buy list, eleven on the sell list
-  (`shop_cues::shop_list_page_rows`). Paged by sevens, a sale past the sell
-  list's first page was struck off the visit, and the price the planner had
-  already counted never reached the purse.
+  (`shop_cues::shop_list_page_rows`), so a sale past the sell list's first
+  page reaches the purse the planner counted.
 - **It keeps the heal reserve.** Three heals a member are bought before the
   errand's items, and a purchase that does not complete the errand leaves
-  the reserve's price in the purse. Six of eight loaves bought out of 38225
-  left a run with no heal for Gaza (`korb3` P2[2]).
+  the reserve's price in the purse. Bought first, the loaves can leave no heal for Gaza (`korb3` P2[2]).
 - **It fights for the rest.** While the purse plus what the outgrown pieces
   sell for is short of the errands' price, it trains as it trains for
   levels, from a bed or, with no bed in reach and heals in the bag, from the
   bag; `kor` rolls the encounters the floors above it do not. The price it
   fights for includes refilling the bag to its fifteen heals a member, at
   the price of the heal that restores the most per gold: training from the
-  bag spends the heals the next boss is fought with, and a run that stopped
-  the moment the bread was paid for, then bought armour with the rest,
-  met Gaza's second fight (`korb3`) with one Healing Flower.
+  bag spends the heals the next boss (Gaza's second fight, `korb3`) is fought
+  with.
 - **It keeps the price back.** A counter sells it the errand's item first;
   heals and equipment come out of what is left over the price, and the
   item is never used as a heal (a Soru Bread restores HP). Equipment also
@@ -78,11 +75,7 @@ the bag is short of an errand's copies:
   in, and comes back the way it went. From a bed the fights cost the bag
   nothing, so it fights until the coin in hand pays for the items and the
   refill both. `kor5`'s keeper (P1[9]) is three doors above `kor`, the one
-  floor of Sol's stairs that rolls: a run that came to `koin2` with 42 083
-  gold and 7 480 of old gear went back up, fought four outings, and bought
-  the eight loaves and nine heals at `koin4` out of 53 747. Without the
-  walk back it bought seven loaves, the item counter having taken 3 600 for
-  the reserve first, and met the dogs one chest short.
+  floor of Sol's stairs that rolls.
 
 The waypoints put the stretch in order: `koin2` for the chests' first
 contact (and the gold), `koin4` for the bread, `koin2` again to feed them.
@@ -99,29 +92,27 @@ party still holds when it reaches the door, and what a reload hands back:
   first however far off it stands (no scene's clock running): the beats leave
   the party wherever the last talk stood, and `chitei2` has no rest past
   `deroa`'s keeper P1[7]. A lone member keeps to the rest's usual reach, since
-  for it the walk is the danger: Vahn alone at level 2 crossing mist-era `dolk`
-  for its bed wiped on most streams, on a stretch that walking straight out clears.
+  for it the walk is the danger (Vahn alone at level 2 crossing mist-era `dolk`
+  for its bed).
 - **A fight on the lean does not end the talk.** An encounter rolled on the lean toward a keeper does not end the lean: the hand plays the fight and takes the lean up again. Ending it there would read the failure to face as a rest that lifts nobody ([below](#a-rest-that-stops-resting)) and strike `deroa` P1[7] off for the run. A keeper no
-  walk reaches stays struck off: `bylon` P1[29] listed as a rest stops the
-  bag standing in for one, and a run left `bylon` with Gala at level 8 of 20
-  and 30000 gold poorer.
-- **A party with no group heal fights for one where it is caught.** The Seru absorb is a per-kill roll on the monster record's catch rate (`FUN_801EC3E4`, `World::roll_seru_absorb`), so a run can kill `kor`'s and `koin2`'s monster 120 ten times and never learn Spoon. Dealt stream 7 then met Zora healing from a two-Berry bag and lost all twelve attempts. A party of two or more that knows no party-wide heal, standing in a scene whose encounter table holds a monster whose Seru teaches one, takes up to eight outings there (once a scene, `pad_hunt_group_heal`) before it plays the scene on.
-  The hunt is the hand's own errand, as training is: it walks on its own frame budget, the stretch gets back the walking budget it had when the hunt began, and a walk that stalls ends the hunt rather than the stretch. A hunt that spent the stretch's budget once stalled the default stream at `rogue_tower -> jette_fortress`, its party low on MP, after it had learned the heal on its first outing.
-- **A wipe ends the talk it happened on.** A fight that wiped the party on the walk to a talk used to send the next side's walk into the same game-over screen, which the fight loop reported as a fresh wipe ("wiped after 0 ticks", `taiku` P1[35]); the talk now returns the wipe, and a standing game over is not fought again.
-- **Only a race walks for AP.** The walk for AP after a boss wipe
-  (`pad_charge_for_race`) spent every heal in the dungeon, and the attempts it
-  prepared left Zora higher than the attempt before it. Spirit turns earn the same
-  in the boss's own rounds, so only Koru's race takes the walk: that race is lost
-  on the rounds spent standing.
+  walk reaches stays struck off: `bylon` P1[29] listed as a rest would stop
+  the bag standing in for one.
+- **A party with no group heal fights for one where it is caught.** The Seru absorb is a per-kill roll on the monster record's catch rate (`FUN_801EC3E4`, `World::roll_seru_absorb`), so a run can kill `kor`'s and `koin2`'s monster 120 ten times and never learn Spoon. A party of two or more that knows no party-wide heal, standing in a scene whose encounter table holds a monster whose Seru teaches one, takes up to eight outings there (once a scene, `pad_hunt_group_heal`) before it plays the scene on.
+  The hunt is the hand's own errand, as training is: it walks on its own frame budget, the stretch gets back the walking budget it had when the hunt began, and a walk that stalls ends the hunt rather than the stretch.
+- **A wipe ends the talk it happened on.** The talk returns the wipe, so the next side's walk does not meet the same game-over screen as a fresh wipe; a standing game over is not fought again.
+- **Only a race walks for AP.** A walk for AP after a boss wipe
+  (`pad_charge_for_race`) spends heals the fight needs, and Spirit turns earn the
+  same in the boss's own rounds, so only Koru's race takes the walk: that race is
+  lost on the rounds spent standing.
 - **Every errand walks on its own budget.** The charge for a race, the heal hunt,
   training and the walk back to an errand's last bed (`pad_errand_from_rest`) each
   take a frame budget of their own (the charge's never shorter than what the
   stretch had left), and the stretch gets back what it had when the errand began.
   The race growing walks against a deadline a third short of the stretch's, and
   its fights draw on an allowance of their own. A walk that stalls or runs out of
-  time ends the errand, not the stretch; only a wipe is the stretch's. A
-  retail-correct engine change re-deals every later encounter, and on a shared
-  budget one errand that ran long on the new deal spent the stretch.
+  time ends the errand, not the stretch; only a wipe is the stretch's, since a
+  retail-correct engine change re-deals every later encounter and can run any
+  errand long.
 - **A doomed save is not reloaded for ever.** A milestone's save counts as fit
   when nobody is under two fifths of its HP, the party holds a third of its MP or
   the bag's MP reserve, and the bag holds its heal reserve; a scene whose rest
@@ -132,8 +123,7 @@ party still holds when it reaches the door, and what a reload hands back:
   fit one, and the stretches between are played again each as itself.
 - **A lone trainee goes back to the bed early.** A member alone with a working
   rest ends an outing under four fifths of its HP, not 55%: nothing shares the
-  hits, and a level-1 Noa who walked on at 90 of 150 from `cave01`'s Terra met
-  three foes she could neither beat nor outrun.
+  hits.
 
 ## A rest that stops resting
 
@@ -148,17 +138,10 @@ to it until one of those flags moves; a room marker or latch the record
 never reads does not reset it.
 
 Training from a home whose every rest is dry heals from the bag instead
-(the field menu, to nine tenths) and goes on while the bag lasts. Before
-this, Noa's training ended at the first outing that left her under three
-fifths, and how far she got was the rand stream's: on eight dealt streams
-from the run's own `snowdrift_cave` save she reached Caruban at level 5 or 6
-on six and at 8 (the target) on two, and only those two cleared him. With
-the bag standing in, all eight reach level 8, and seven clear him (six on
-the first try); the eighth stalled before the fight on the mountain's
-`P2[45]` / `P2[60]` terrace pair, which the planner reads as ledge hops
-([how the pad tier walks](pad-tier.md)). Caruban (1024 HP, about 150 a round on one member) outlasts a
-level-6 Noa and level-5 Vahn by one or two rounds; a level-8 Noa ends the
-fight first.
+(the field menu, to nine tenths) and goes on while the bag lasts. It is
+what brings Noa to Caruban at the target level 8: Caruban (1024 HP, about
+150 a round on one member) outlasts a level-6 Noa and level-5 Vahn by one or
+two rounds, and a level-8 Noa ends the fight first.
 
 Two fights stand in `rikuroa`, and only the second is Caruban. The party the
 continuous run carries in is Noa alone (`cave01` P1[0] removes every member
@@ -172,14 +155,11 @@ Vulture Blade and Frost Breath as well as Hurricane Kick, the bank walk's
 groups 1..3 - swing plain arrows, and the hand plans her normal arts only.
 Two hand rules carry row 16 across streams. A scene whose staging band is
 still ahead runs from its random fights even while another band's flag gates
-that band (P2[47]'s C2 is P2[46]'s `0x283`): fought, they took Noa to 272 of
-423 before row 16 on a stream whose bag held one heal. And a member who stands
+that band (P2[47]'s C2 is P2[46]'s `0x283`). And a member who stands
 alone trains to the target level itself rather than one under it
-(`pad_training::under_levelled`), since every hit lands on her; level 8 won
-row 16 only on streams whose drops had left heals in the bag. The level
-target looks six milestones ahead (`LEVEL_LOOKAHEAD`): at five, the stretch
-into `cave01` aimed Noa at the level-6 anchors while Terra's rest still
-worked, and the next stretch's level-9 target came after it had gone dry. And a
+(`pad_training::under_levelled`), since every hit lands on her. The level
+target looks six milestones ahead (`LEVEL_LOOKAHEAD`), so Noa trains to the
+level-9 target of the stretch after `cave01` while Terra's rest still works. And a
 shop buys a weapon for a member the coming stretches seat who has not
 joined yet, into the bag ahead of the present members' armour: retail's Noa
 fights row 16 with the Nail Glove `dolk` sells, and she joins in `cave01`
