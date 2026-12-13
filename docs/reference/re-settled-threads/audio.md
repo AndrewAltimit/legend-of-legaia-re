@@ -237,7 +237,7 @@ What the ramps are:
 
 Not brightness: a summon does dim the screen in step, but through a different scalar, `_DAT_8007B440`, ramped by `FUN_801ED308` and drawn by the wipe / curtain emitter `FUN_8003479C` (clamped `0xF2`).
 
-Port names: `BattleActionHost::duck_audio_level`, `BattleEvent::DuckAudioLevel`, `SubListEffect::ScaleAudioLevel`, `PanelActorHost::audio_level` (seeded `0xD7`). Owning page: [`battle-action.md`](../../subsystems/battle-action.md#the-_dat_8007b910-ramps-are-an-audio-duck).
+Port names: `BattleActionHost::duck_audio_level`, `BattleEvent::DuckAudioLevel`, `SubListEffect::ScaleAudioLevel`, `PanelActorHost::audio_level` (seeded `0xD7`). Owning page: [`battle-action-helpers.md`](../../subsystems/battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck).
 
 ### Key-on pitch: unity on centre
 

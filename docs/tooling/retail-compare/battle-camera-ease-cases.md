@@ -582,7 +582,7 @@ the lag to a frame, so the port's refresh stands.
 `player_steal_skeleton_banner` is saved in `0x20` with Vahn back on his
 idle clip, the skeleton dead and the steal caption up. A looping clip's
 natural end re-commits it, and the commit zeroes `ctx[+0x87C]` for the
-acting actor ([battle-action](../../subsystems/battle-action.md#the-animation-rate-byte-actor0x21d)),
+acting actor ([battle-action](../../subsystems/battle-actor-rendering.md#the-animation-rate-byte-actor0x21d)),
 so the capture's `176` counts from the idle's last **wrap**, not from its
 first commit: the history ring (`actor[+0x17A]` cursors, one a frame)
 holds Vahn's idle wrapping 22 vsyncs before the save and the idle's

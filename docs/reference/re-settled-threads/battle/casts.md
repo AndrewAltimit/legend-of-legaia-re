@@ -122,7 +122,7 @@ The field the summon staging leaves stale is the battle actor's anim event-flag 
   is only visible in flight.
 
 Owning pages:
-[battle-action.md](../../../subsystems/battle-action.md#the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag)
+[battle-action-exit-gates.md](../../../subsystems/battle-action-exit-gates.md#the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag)
 (mechanism); [monster-animation.md](../../../formats/monster-animation.md#playback) (driver + flag byte).
 
 ### The party cast trigger is a params stager

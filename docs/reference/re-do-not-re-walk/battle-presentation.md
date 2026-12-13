@@ -44,7 +44,7 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | An art whose attack camera films flat has the wrong **arm**, so the fix is to select a better-choreographed one | falsified (every arm is timed for a ~20-frame swing, and not one is spare) | [details ↓](#the-attack-camera-was-never-an-arm-choice) |
 | `FUN_801D5854` case 6's `0x801D5CFC` arm is the per-action **party** framing, gated on `DAT_8007BD71 == 0xFE` as "the in-battle state" | falsified (`0xFE` is the battle-END signal; a running fight takes the `0x801D64C4` arm for everyone) | [details ↓](#the-case-6-party-arm-is-the-battle-over-framing) |
 | The Done band (`0x50` / `0x51`) is idle for the camera - keep it on the far framing so the "per-action close-up" does not own half the fight | falsified (retail re-arms case `6` / `8` per category there; the close-up was the wrong arm) | [details ↓](#the-done-band-is-not-idle) |
-| A monster's after-image ghosts (`FUN_80049348`) fire on **any non-idle clip tag** | falsified (the gate is two record bytes, `+0x77` and `+0x87`) | Plausible: the party gate is committed slot `>= 0x11` ("an art is playing"), so "ring id = clip tag + 0x10" reads as the same idea. The anim tick stamps `record[+0x77] + 0x10` (`+0x87 == 1` forces `0x11`); `+0x77` is the attach-key byte, zero on almost every monster entry, and no idle entry on the disc qualifies; gating on "a clip is staged" ghosts every monster through its approach walk and idle loop ([battle-action.md](../../subsystems/battle-action.md#the-after-image-ghost-walk-fun_80049348)). |
+| A monster's after-image ghosts (`FUN_80049348`) fire on **any non-idle clip tag** | falsified (the gate is two record bytes, `+0x77` and `+0x87`) | Plausible: the party gate is committed slot `>= 0x11` ("an art is playing"), so "ring id = clip tag + 0x10" reads as the same idea. The anim tick stamps `record[+0x77] + 0x10` (`+0x87 == 1` forces `0x11`); `+0x77` is the attach-key byte, zero on almost every monster entry, and no idle entry on the disc qualifies; gating on "a clip is staged" ghosts every monster through its approach walk and idle loop ([battle-actor-rendering.md](../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)). |
 | Muscle Dome as a **card battle** with a per-fighter "score out of 108" | falsified (it is a 4-turn battle; the readout is the opponent's HP percentage) | [details ↓](#muscle-dome-was-never-a-card-battle) |
 | `FUN_801DBC30` blits the party panels' name plate | falsified (its page + CLUT resolve to the `etim` red cross-out X) | [details ↓](#fun_801dbc30-is-not-the-battle-name-plate) |
 | The retail party HUD carries HP / MP gauge bars | falsified (no bar primitive in either readout's packet run) | [details](../../subsystems/battle.md#the-party-status-readout---and-it-has-no-gauge) |
@@ -91,7 +91,7 @@ rows are the words `SUPER`, `HYPER`, and `MIRACLE` + `NEW`, directly above the `
 `MIRACLE ARTS!!` / `SUPER ARTS!!`, each as two halves sliding in from opposite screen sides to a
 per-banner seam. `ctx[+0x28C]` is the slide's clock, and the four "layers" are a ghost trail behind
 the moving word. Geometry:
-[`battle-action.md`](../../subsystems/battle-action.md#arts-announcement-banner-fun_801e2524--fun_801e2650);
+[`battle-hud.md`](../../subsystems/battle-hud.md#arts-announcement-banner-fun_801e2524--fun_801e2650);
 sheet layout: [`effect.md`](../../formats/effect.md#the-battle-value-readouts-glyph-sheet-lives-here-too).
 
 ### The battle message banner has no interior fill

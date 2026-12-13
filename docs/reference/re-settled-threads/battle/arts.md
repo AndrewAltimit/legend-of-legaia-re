@@ -40,7 +40,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Battle command-flow byte `ctx[+0x06]` | resolved | `disassembly` | The *other* battle SM - `FUN_801D0748`, the menu half, distinct from the action SM's `ctx[+0x07]` and overlapping its value space. Its dispatch is a compare tree (`0x801D0C84..0x801D0DC8`) whose selection band is decimal tens `30..120` (turn prompt / category menu / escape / item / magic / arts entry / target / target confirm / commit / attack-mode), which identifies it as the tutorial hook table's key: the nine live hook slots are that band minus the magic window. Engine mirror `engine-battle-menus::battle_flow`. [details ↓](../../../subsystems/battle.md#the-command-flow-byte-ctx0x06---what-the-hook-table-indexes) |
 | What is the arts-name table's `+4` halfword (`DAT_80075EC4`)? | resolved (an authored tier constant with no reader) | `disassembly` | Eight sites materialise the table base; a delta-tracked walk of every load off them reaches only `+0` / `+1` / `+2` / `+8` / `+0xC` / `+0x10`, and a five-form sweep of `0x80075EC8` finds no reference. The values are a per-art tier ladder keyed to list position (`60000` Miracle, `50000..30000` the elemental arts, `20000`, `15000..5000` by input count, `1` terminator) - neither AP nor input count. |
 | Where is the Spirit AP-halving flag? | resolved (character record `+0xF8`, bit `0x800`) | `disassembly` | It is accessory passive `0x2B` (*AP Used Down*) in the persistent per-character ability bitfield, tested by the queue builder `FUN_801EED1C` at `0x801EF364` and by the status panel `FUN_801D33D8` at `0x801D4520`. Not a per-battle actor bit ([falsified](../../re-do-not-re-walk.md#battle--arts--level-up)). |
-| Does an Attack x2 consume the Super Art starter? | resolved (no - the starter survives) | `disassembly` | The compare is `bne v0,a1` with `a1 = 1` at `0x801E3A4C`: the build loop marks an accepted art's starter `1` at `0x801EF788` and the Super tail-replace `FUN_801EF9E4` marks `4` at `0x801EFBA8`, so the doubling never matches a Super starter. See [`battle-action.md`](../../../subsystems/battle-action.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4). |
+| Does an Attack x2 consume the Super Art starter? | resolved (no - the starter survives) | `disassembly` | The compare is `bne v0,a1` with `a1 = 1` at `0x801E3A4C`: the build loop marks an accepted art's starter `1` at `0x801EF788` and the Super tail-replace `FUN_801EF9E4` marks `4` at `0x801EFBA8`, so the doubling never matches a Super starter. See [`battle-action-queue.md`](../../../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4). |
 | What is the spell-XP accrual's second skip `_DAT_8007BDB8`? | resolved (never raised) | `disassembly` | The accrual tail tests it after the spell-slot search (`lw v0,-0x4248(v0)` / `bne` at `0x801DE4E0..0x801DE4E8`). A sweep of `SCUS_942.54`, every overlay image and every PROT entry for the word (literal, `lui` pair, `$gp` displacement `0xAA0`, base plus displacement) finds one other reference, the battle init's `sw zero,0xAA0(gp)` (`0x80055BD0` in `FUN_80055B6C`): it reads `0` in every fight. [`battle-formulas.md`](../../../subsystems/battle-formulas.md#the-second-accrual-skip-is-never-raised) |
 
 ### Super / Miracle Arts trigger chain
@@ -65,7 +65,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
   character is re-checked by `crates/parity/tests/super_art_queue_replace.rs`.
 
 Owning page:
-[battle-action.md](../../../subsystems/battle-action.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4).
+[battle-action-queue.md](../../../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4).
 
 ### Super Art connectors and physical inputs - the tokenizer keeps the leading arrows
 
@@ -167,7 +167,7 @@ corroboration)
   - the stage site's tail bumps it at `0x801E37AC..0x801E37BC`, only when it is already non-zero
     (`beqz` at `0x801E37B4`), so the second pass's first stage lifts it to `2` - the value that ends
     the damage kernel's carry arm
-    ([`battle-action.md`](../../../subsystems/battle-action.md#the-war-god-icons-per-stage-bump)).
+    ([`battle-action-queue.md`](../../../subsystems/battle-action-queue.md#the-war-god-icons-per-stage-bump)).
 - Monster record `+0x1E` is the limb-vs-height **swing class**, read through `0x801C9348` by
   `FUN_801EED1C` (class `2` gets one low swing) and by `FUN_801EC3E4` twice: its head miss gate
   (`0x801EC488..0x801EC554`: a party hit of the wrong class does nothing but raise `ctx[+0x263]`) and

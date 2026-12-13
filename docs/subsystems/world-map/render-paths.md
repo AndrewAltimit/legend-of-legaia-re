@@ -212,7 +212,7 @@ overworld test.
     the **battle-action** overlay PROT 0898 and in no other image. It is the
     lightning effect-ribbon emitter the PROT 0973 dev harness labels
     `THERNDER1`, so the arm resolves only while the battle overlay is
-    resident ([`battle-action.md`](../battle-action.md#overlay-local-prng-fun_801d0290)).
+    resident ([`battle-action-helpers.md`](../battle-action-helpers.md#overlay-local-prng-fun_801d0290)).
   - else -> `FUN_80028158` (SCUS, `80028158.txt`, 1395 instructions; distinct from the motion
     VM `FUN_80038158`). The multi-primitive default shape: walks the source
     record and emits a batch of gouraud / textured `POLY` packets

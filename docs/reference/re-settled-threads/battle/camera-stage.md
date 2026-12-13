@@ -239,7 +239,7 @@ parked in state `0x19` while the idle camera azimuth sweep (`FUN_801D0748`) keep
   `0x51` park, and nothing observed requires one.
 
 Owning page (anatomy, fix, engine-port note):
-[battle-action.md](../../../subsystems/battle-action.md#the-0x19-attack-approach-park---a-second-distinct-softlock-class).
+[battle-action-exit-gates.md](../../../subsystems/battle-action-exit-gates.md#the-0x19-attack-approach-park---a-second-distinct-softlock-class).
 
 ### The Done band framing and the two orbit writers
 

@@ -839,7 +839,7 @@ casts to the port of `FUN_801DD4B0`
   trigger is Kemaro's put-back on the target directly before its melee),
   nothing re-stages it and the fight waits forever while the idle camera
   orbits. Full anatomy:
-  [battle-action.md](../subsystems/battle-action.md#root-cause-the-walk-tag-fallback-in-state-0x14).
+  [battle-action-exit-gates.md](../subsystems/battle-action-exit-gates.md#root-cause-the-walk-tag-fallback-in-state-0x14).
 - **The edit.** The poll's **redundant facing recompute** (nine words at
   `0x801E3568`; the target never moves during an approach, and both the staging
   state and the strike arm re-derive facing themselves) is rewritten into a

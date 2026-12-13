@@ -384,7 +384,7 @@ A live capture seats one: the enemy Gimard "Fire Tail" mid-cast holds a part
 actor whose `+0x48` record pointer is `0x801F5484` - proto entries `0` /
 `0x30` / `0x31` (`model_sel` 5), the record `move_fx_records_real` pins
 statically (`firetail_movefx_liveness`;
-[battle-action.md § Enemy "Fire Tail"](../subsystems/battle-action.md#enemy-fire-tail---move-vm-part-not-the-widget-path)).
+[battle-action.md § Enemy "Fire Tail"](../subsystems/battle-action-helpers.md#enemy-fire-tail---move-vm-part-not-the-widget-path)).
 
 ### The model base `gp[0x754]`
 
@@ -528,7 +528,7 @@ chain and reads only `+0x00`.
 prologue (`addiu sp,sp,-0x20`), reached by one `jal` at `0x801E3E04` inside
 `FUN_801E295C`. It reads `ctx[+0x13]` and the per-slot char-kind table
 `0x8007BD10`, and is the cast audio-cue dispatcher
-([battle-action.md](../subsystems/battle-action.md#battle-helper-functions)).
+([battle-action-helpers.md](../subsystems/battle-action-helpers.md#battle-helper-functions)).
 It reads no field of the move-power record.
 
 Not a second damage kernel: the dump `overlay_0897_801f3990.txt` holds

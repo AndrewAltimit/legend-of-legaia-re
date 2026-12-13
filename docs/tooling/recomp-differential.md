@@ -688,7 +688,7 @@ the end-of-playback artifact the detector must gate out are in the module
 docstring; `test_xa_cue_capture.py` locks the edge semantics on synthetic
 fixtures. This is the instrument behind the arts-voice channel pins in
 `legaia_art::arts_voice::CAPTURED_ART_CHANNELS`
-(see [`battle-action.md`](../subsystems/battle-action.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
+(see [`battle-action-helpers.md`](../subsystems/battle-action-helpers.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
 
 ## See also
 

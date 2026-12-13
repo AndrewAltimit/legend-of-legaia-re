@@ -337,7 +337,7 @@ returning "usable" if any call succeeds (`sltu v0,zero,s1` at `0x8003051C`).
 With the table installed the port runs exactly that:
 `menu_validator::item_affects_anyone` broadcasts the descriptor over the present
 party through the ported validator `FUN_8003fb10` (the 16-arm menu/UI validator
-documented in [`battle-action.md`](../subsystems/battle-action.md#action-validator-fun_8003fb10)),
+documented in [`battle-action-queue.md`](../subsystems/battle-action-queue.md#action-validator-fun_8003fb10)),
 and both the Use list's dim bit and the Items screen's confirm read it. So an MP
 restore refuses a fallen member, a stat seed a member already at the stat's cap,
 and an arts book (classes `0x0B..0x0D`, valid on roster id `class - 0x0B` alone)

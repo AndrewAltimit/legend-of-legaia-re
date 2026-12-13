@@ -72,7 +72,7 @@ INT rather than its ATK, so the hits change size as well as respecting guards.
 `--approach-softlock-fix` closes the retail "endless camera orbit" softlock: a
 monster whose approach animation dies mid-walk is re-staged and resumes walking
 instead of parking the battle forever. The anatomy of the defect is in
-[battle-action.md](../../subsystems/battle-action.md#root-cause-the-walk-tag-fallback-in-state-0x14);
+[battle-action-exit-gates.md](../../subsystems/battle-action-exit-gates.md#root-cause-the-walk-tag-fallback-in-state-0x14);
 the patch is under [internals](../randomizer-internals.md#approach-softlock-fix).
 
 ## Fortress encounter fix

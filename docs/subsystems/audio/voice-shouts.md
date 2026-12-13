@@ -86,7 +86,7 @@ recomp-runtime battle rounds instrumented by
 `FUN_8003D53C` cue globals), whose per-art witnessed picks are committed as
 `arts_voice::CAPTURED_ART_CHANNELS`. The captures also pin which first-half
 table variant a live battle uses
-([battle-action.md](../battle-action.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
+([battle-action-helpers.md](../battle-action-helpers.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
 
 The engine wires it end-to-end:
 

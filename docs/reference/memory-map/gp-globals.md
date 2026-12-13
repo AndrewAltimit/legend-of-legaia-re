@@ -32,7 +32,7 @@ Everything from the image's end to the heap base is uninitialised global storage
 | `0x8007B8CC` | u32 | Read at exactly one site and written at none. It is above `SCUS_942.54`'s loaded extent, so nothing the disc executes stores to it and the arm that reads it is dead in retail. |
 | `0x8007B8D0` | u32 | Sound subsystem current-bundle pointer (`gp+0x5B8`): `bse.dat`'s 0x1800-byte buffer during battle, repointed at the scene's prescript bundle on every field load (`FUN_8001F7C0` at `0x8001F864`). See [`bse-dat.md`](../../formats/bse-dat.md). |
 | `0x8007B8F8` | u16 | **Party leader** character id. `FUN_801E58A8` and `FUN_801D1BA0`'s tail step `_DAT_8007BDD8 + leader * 7` into the locomotion clip bank. |
-| `0x8007B910` | u32 | **Live audio level** (`0..255`), halved into libsnd's `0..0x7F` by every reader; persistent reference at `0x8008457C`. Not screen brightness - that is `0x8007B440`. See [`battle-action.md`](../../subsystems/battle-action.md#the-_dat_8007b910-ramps-are-an-audio-duck). |
+| `0x8007B910` | u32 | **Live audio level** (`0..255`), halved into libsnd's `0..0x7F` by every reader; persistent reference at `0x8008457C`. Not screen brightness - that is `0x8007B440`. See [`battle-action-helpers.md`](../../subsystems/battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck). |
 | `0x8007B938` | u32 | AND of the whole `0x80089128` ring (`gp+0x620`) - bits held for the full 32-vsync window. |
 | `0x8007B93C` | u32 | Auto-repeat pulse (`gp+0x624`): the AND-window mask on the frame the `0x8007B940` (`gp+0x628`) countdown underruns; rearms at `+8` vsyncs. Menu auto-repeat source. |
 | `0x8007B98F` | u8 | In-game debug menu enable - byte 3 of the debug-mode word `0x8007B98C`. JP retail moves it to `0x8007D51F` (+`0x1B90`). |

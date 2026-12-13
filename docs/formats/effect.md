@@ -277,7 +277,7 @@ solo-party capture they occupy `DAT_8007C018[3..32]`; the library base is
 ([move-power.md](move-power.md#the-model-base-gp0x754)).
 
 - Gimard's flame is `DAT_8007C018[26]` in that capture = pack entry 23
-  ([`battle-action.md`](../subsystems/battle-action.md#seru-magic-summon-overlay-dispatch)).
+  ([`battle-action-helpers.md`](../subsystems/battle-action-helpers.md#seru-magic-summon-overlay-dispatch)).
 - The engine loads the library at scene entry
   (`engine-scene-host::scene_host::seed_effect_model_library_from_etmd`) into
   `World::global_tmd_pool[3..=32]`, overwriting the two field-pack tail slots
@@ -333,7 +333,7 @@ logic.
 - **The enemy move differs.** *Tail Fire* (spell id `0x27`) seats the move-FX
   module PROT 0900 in slot B and renders as one move-VM part-actor in the pool
   `DAT_801C90F0`, ticked by `FUN_80021DF4` → `FUN_80023070`
-  ([`battle-action.md` § Enemy "Fire Tail"](../subsystems/battle-action.md#enemy-fire-tail---move-vm-part-not-the-widget-path)).
+  ([`battle-action.md` § Enemy "Fire Tail"](../subsystems/battle-action-helpers.md#enemy-fire-tail---move-vm-part-not-the-widget-path)).
   `FUN_80023070`'s per-frame hit count tracks the pool's live-slot count (13
   parts → 12-14 hits; pool drained → 0), with `FUN_80021DF4` 1:1 beside it.
   The engine renders the static flame mesh with the row-478 CLUT.

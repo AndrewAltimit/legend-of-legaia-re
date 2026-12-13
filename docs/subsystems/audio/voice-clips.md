@@ -149,7 +149,7 @@ committed dump corpus, so those cues are named by their decode rule. The
 Hyper-fanfare channel pair and the Super/Miracle generic ids are compile-time
 immediates of `FUN_8004AD80` (Confirmed - disassembly + recomp cue captures;
 per-art table in
-[battle-action.md](../battle-action.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
+[battle-action-helpers.md](../battle-action-helpers.md#battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout)).
 
 ## Streamed cue census (`FUN_8003EAE4` / `FUN_80019794`)
 

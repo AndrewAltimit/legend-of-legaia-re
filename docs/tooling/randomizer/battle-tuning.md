@@ -250,7 +250,7 @@ at entry `+0x74`) and appending each pick while the per-round **AGL gauge**
 attack-chain strike loop then resolves one hit per queued entry. Retail tunes
 hit counts exactly this way: a one-hit-per-turn enemy prices its attack at its
 whole AGL, a three-hit boss at a third of it. Full mechanism:
-[battle-action.md § Enemy AGL action-budget](../../subsystems/battle-action.md#enemy-agl-action-budget-fun_801e9fd4).
+[battle-action.md § Enemy AGL action-budget](../../subsystems/battle-action-helpers.md#enemy-agl-action-budget-fun_801e9fd4).
 
 The knob divides each **retail-affordable** attack entry's cost byte by the
 multiplier (round half up), so the unchanged AGL budget affords proportionally

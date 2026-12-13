@@ -14,7 +14,7 @@ and carried as a scope row in `scripts/ci/port-catalog-ignore.toml`:
 |---|---|---|
 | `FUN_80028158` | Procedural ring / crown / fan builder: a Legaia TMD object of `GT4` packets ([`effect-vm.md`](../effect-vm.md#the-default-arms-draw)) | **Ported and drawn** - `legaia_engine_effects::effect_default_arm`, a byte-exact builder behind every default-arm node and every battle ground shadow |
 | `FUN_8002A5A4` | One textured billboard quad into a caller buffer | **Ported** - `legaia_render_kernels::sprite_arm`, the dispatcher's sprite arm |
-| `FUN_801CFA48` | Lightning effect-ribbon random walk ([`battle-action.md`](../battle-action.md#overlay-local-prng-fun_801d0290)) | **Ported and drawn** - `legaia_engine_effects::effect_ribbon`, the geometry and the TMD packet chain it installs as the actor's model |
+| `FUN_801CFA48` | Lightning effect-ribbon random walk ([`battle-action-helpers.md`](../battle-action-helpers.md#overlay-local-prng-fun_801d0290)) | **Ported and drawn** - `legaia_engine_effects::effect_ribbon`, the geometry and the TMD packet chain it installs as the actor's model |
 | `FUN_80019D50` | CLUT-cell HSV cycler ([`field-ambient-fx.md`](../field-ambient-fx.md)) | **Ported** - `legaia_engine_field::clut_cell_fx`, live through `world::ambient` |
 | `FUN_800351C0` | Full-screen `320x224` backdrop quad (tag `0x08000000`) | Scope row (`render_pipeline`) |
 | `FUN_8001B73C` | On-screen visibility test, not an emitter ([probes](#on-screen-probes-two-tests-that-are-not-the-same-test)) | Scope row (`libgte`) |

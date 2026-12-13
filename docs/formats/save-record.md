@@ -230,7 +230,7 @@ actor (`+0x14C != 0`) whose action category is the attack/arts band
 `legaia_save` exposes them as `CharacterRecord::auto_command_string` /
 `set_auto_command_string` over an `AutoCommandBand` that `for_gauge` selects,
 and `engine-core` runs both leaves from the live battle flow - see
-[battle-action.md](../subsystems/battle-action.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4).
+[battle-action-queue.md](../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4).
 
 ## The battle-records words
 
