@@ -18,39 +18,39 @@ Anchors kept for inbound links:
 
 ## Enhanced lighting (enhancement, NOT retail)
 
-- [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md) - the lighting, camera-occlusion fade, ground fog and bloom enhancements.
+- [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md#enhanced-lighting-enhancement-not-retail) - the lighting, camera-occlusion fade, ground fog and bloom enhancements.
 
 ## Camera-occlusion fade (enhancement, NOT retail)
 
-- [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md) - the lighting, camera-occlusion fade, ground fog and bloom enhancements.
+See [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md#camera-occlusion-fade-enhancement-not-retail).
 
 ## Volumetric ground fog (enhancement, NOT retail)
 
-- [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md) - the lighting, camera-occlusion fade, ground fog and bloom enhancements.
+See [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md#volumetric-ground-fog-enhancement-not-retail).
 
 ## Bloom (enhancement, NOT retail)
 
-- [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md) - the lighting, camera-occlusion fade, ground fog and bloom enhancements.
+See [Port renderer: enhanced lighting, occlusion fade, fog and bloom](renderer-port/enhancements-lighting.md#bloom-enhancement-not-retail).
 
 ## Temporal anti-aliasing and upscaling (enhancement, NOT retail)
 
-- [Port renderer: anti-aliasing, upscaling and spatial post-processing](renderer-port/enhancements-aa.md) - temporal AA, DLSS, SMAA / FXAA, sharpening and the colour grade.
+- [Port renderer: anti-aliasing, upscaling and spatial post-processing](renderer-port/enhancements-aa.md#temporal-anti-aliasing-and-upscaling-enhancement-not-retail) - temporal AA, DLSS, SMAA / FXAA, sharpening and the colour grade.
 
 ## Spatial post-processing (enhancement, NOT retail)
 
-- [Port renderer: anti-aliasing, upscaling and spatial post-processing](renderer-port/enhancements-aa.md) - temporal AA, DLSS, SMAA / FXAA, sharpening and the colour grade.
+See [Port renderer: anti-aliasing, upscaling and spatial post-processing](renderer-port/enhancements-aa.md#spatial-post-processing-enhancement-not-retail).
 
 ## Display filter (enhancement, NOT retail)
 
-- [Port renderer: display filter, texture filtering and SSAO](renderer-port/enhancements-filters.md) - the CRT / scanline / LCD display filter, texture filtering and screen-space ambient occlusion.
+- [Port renderer: display filter, texture filtering and SSAO](renderer-port/enhancements-filters.md#display-filter-enhancement-not-retail) - the CRT / scanline / LCD display filter, texture filtering and screen-space ambient occlusion.
 
 ## Texture filtering (enhancement, NOT retail)
 
-- [Port renderer: display filter, texture filtering and SSAO](renderer-port/enhancements-filters.md) - the CRT / scanline / LCD display filter, texture filtering and screen-space ambient occlusion.
+See [Port renderer: display filter, texture filtering and SSAO](renderer-port/enhancements-filters.md#texture-filtering-enhancement-not-retail).
 
 ## Screen-space ambient occlusion (enhancement, NOT retail)
 
-- [Port renderer: display filter, texture filtering and SSAO](renderer-port/enhancements-filters.md) - the CRT / scanline / LCD display filter, texture filtering and screen-space ambient occlusion.
+See [Port renderer: display filter, texture filtering and SSAO](renderer-port/enhancements-filters.md#screen-space-ambient-occlusion-enhancement-not-retail).
 
 ## Widescreen (enhancement, NOT retail)
 
