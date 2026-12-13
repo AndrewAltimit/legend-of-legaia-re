@@ -140,14 +140,6 @@ how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=16,2107,0,1234,4572,184,0
 evidence = "Both stills share the walk-back's 4589 and peak on the same 4572 in a TR z sweep: lippian exact .8173 / .8782 / .9201 / .8055 at 4589 / 4580 / 4572 / 4564, spikefish .8146 / .8479 / .8801 / .8251. The re-arm step the 0x29 table took is not in RAM (the 0x32 pass overwrote the tween table, ctx+0x6D0 = 0x600 stored at 0x801E4604), so the walk-back's second pass is a stand-in. The tween law itself does not reach 4572: spikefish's 0x32 table (TR z increment 183 to 2457, live 4279) is one arm-then-walk pass of step 2 from 4645 (ceil(2188 / 12) = 183), every one of the capture's sixteen frame-history entries (319..329) prices step 2, and the 0x29 re-arm toward prescale(0xC00) = 4915 lands 4645 from 4589 alone (4589 + 2 * ceil(326 / 12)); no integer step and 0xC divisor walks there from 4572, so the 17 units are not the walk-back's rule; the yaw is not part of it (a sweep of spikefish's yaw peaks on the seated 2158: .3566 / .4465 / .8146 / .4362 / .3637 at 2150 / 2154 / 2158 / 2162 / 2166)."
 
 [[cause]]
-id = "death-game-card-eye-floors"
-kind = "engine-gap"
-method = "correct"
-what = "taiku_puera_death_game's face cards (PROT 0957's stager parts) stand a column narrower than retail's on their outer edges and their texel rows step on other lines: the vertex stage reads each placed corner back through the battle camera's f32 rows floored to q3.12, one to three units off the eye point ActorGtePlace::node computes, and the divide puts an edge on the other side of a pixel."
-how = "LEGAIA_DIAG_FX_EYE=1 (film-strict.py --gate --only taiku_puera_death_game --engine-env LEGAIA_DIAG_FX_EYE=1): the placed corners drawn as their eye points under the camera's projection alone."
-evidence = "The card frames go from about .84 exact to .999 (retail vsync 305 / engine tick 651: 11121 differing pixels to 22), the film .9643 to .9943. The placement's camera words match the scratchpad's saved matrix and translation (0x1F8003C8) in battle_retona_viguro_lv2_thunder_break_mid_cast. The cards are the sprite arm's unsplit quads (LEGAIA_DIAG_FX_EYE=k4sprite carries the whole gain; parts, partsrel and k4spritesplit none of it): FUN_8002A5A4 writes their corners as whole halfwords (0x8002A674..0x8002A6C8) and the model draw runs them through the camera times the node's scaled rotation with the MVMVA translation (0x8001B240..0x8001B408), the chain the placement computes. The engine places such a quad on retail's pixels by default (ActorGtePlace::place_node_on_pixels), the film reads .9942 plain, and the claim resolves. Bank 3's split quads keep the float read (s84 .9847 placed on their pixels or not; .9763 under the eye-space probe)."
-
-[[cause]]
 id = "ring-floor-disc-float-read"
 kind = "engine-gap"
 method = "correct"

@@ -3065,3 +3065,27 @@ changes = [
   ["shortcuts/walked/seed_6/examine_far", 13, 14],
   ["shortcuts/walked/seed_6/restore_xz", 13, 14],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The field cost model now prices more of each frame (CD sector interrupts, the score calc's events, re-staged meshes), which moves the frame's rand() draws under urudre2_dark_floor's glide and re-deals the shake pair the seat stands the shot on, the same pair the field-shake-displayed-pair claim covers. Re-measured on the new deal the claim holds (the pose plus (5, -9) still resolves the still); the image channel reads .948, the exact-pixel share rises .4002 to .4005."
+changes = [
+  ["states/urudre2_dark_floor/image", 0.949, 0.948],
+]
+
+[[loosening]]
+file = "scripts/ci/field-sound-baseline.json"
+reason = "The actor-pool count now carries the field-VM record contexts, helper contexts and window spawns, which brings the walk films back to their baseline and fires the spark guard on retail's frame. It moves these cues by the frame-cost model's own remaining error: garmel_songi's scene base price reads 3-4 hblanks short of retail (the text box's term is measured and correct), so its cue lands up to 8 vsyncs off; garmel_zeto's sparks retire later than retail's (36 actors against 25), a vsync; s2_town01's emitter starts two frames late under the near-reject and static-mesh terms, a vsync each on the cue and the emitter. Each is the model's pricing, not a fitted offset; none is closed by a constant."
+changes = [
+  ["films/garmel_songi/cues/widest", 2, 8],
+  ["films/garmel_zeto/cues/widest", 0, 1],
+  ["films/s2_town01/cues/widest", 0, 1],
+  ["films/s2_town01/emitter/widest", 1, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "A re-staged placed object now prices the mesh it draws, as retail's frame does. korb3_p2_2's anchor state was saved on PCSX-Redux's interpreter core, which charges about 5-7 hblanks a frame more than the recompiler core the film is recorded on, so the model anchored on the state reads that bias as the scene's base; pricing the extra mesh pushes a few frames across the 0x1FE rung retail's film does not cross. Anchored on the film's own opening frames (--film-anchor, opt-in) the bias goes. The set moves 111/152/22597 -> 13/50/3822 (|last| / widest / camera vsyncs off) over the same changes."
+changes = [
+  ["films/korb3_p2_2/camera", 457, 472],
+]
