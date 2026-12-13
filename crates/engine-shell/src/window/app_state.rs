@@ -281,7 +281,7 @@ pub(in crate::window) const STARTUP_HINT_DURATION: std::time::Duration =
 /// `F12` opens the settings, or how to leave. `cross` and `circle` are the
 /// keys those buttons are on now.
 pub(in crate::window) fn startup_hint_line(cross: &str, circle: &str) -> String {
-    format!("{cross}: confirm  {circle}: back  F12: settings  Esc twice: quit")
+    format!("{cross}: confirm  {circle}: back  F12: settings  Esc: quit")
 }
 
 /// [`startup_hint_line`] over the title, which asks for a button by name

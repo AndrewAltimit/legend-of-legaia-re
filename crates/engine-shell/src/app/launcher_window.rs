@@ -630,8 +630,13 @@ const FIRST_RUN_CARD: &str =
 
 /// The *Choose disc* help on the first run. The disc card above says how to
 /// choose.
-const FIRST_RUN_HELP: &str = "Pick your own disc image: a dump's .bin, or its .cue. It is checked and remembered; \
-     no game data comes with this program. Ctrl+O.";
+const FIRST_RUN_HELP: &str =
+    "Pick your own .bin or .cue disc image; no game data comes with this program. Ctrl+O.";
+
+/// The colour legend the first run's *Choose disc* help ends on, in the ink
+/// it names: the option list marks a value the original game does not have
+/// green, and nothing else on the screen says so.
+const FIRST_RUN_LEGEND: &str = "Green option values: not in the original game.";
 
 /// A focusable control.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -4786,6 +4791,13 @@ impl LauncherApp {
             return vec![(TYPED_PATH_HELP.into(), DIM)];
         }
         let mut lines = vec![(self.help_text(), DIM)];
+        if self.focus == Item::ChooseDisc
+            && self.pad_last.is_none()
+            && self.disc.is_none()
+            && self.recent_offer.is_none()
+        {
+            lines.push((FIRST_RUN_LEGEND.into(), GOOD));
+        }
         if let Item::Opt(row) = self.focus
             && self.panel == Panel::Options
         {
@@ -7206,6 +7218,13 @@ mod tests {
                 out.push((format!("{} (retail)", row.label()), one(&s)));
             }
         }
+        out.push((
+            "Choose disc (first run)".into(),
+            vec![
+                (FIRST_RUN_HELP.into(), DIM),
+                (FIRST_RUN_LEGEND.into(), GOOD),
+            ],
+        ));
         let path = PathBuf::from("/home/player/Games/Legend of Legaia (USA).bin");
         let problems = [
             DiscProblem::NotSet,

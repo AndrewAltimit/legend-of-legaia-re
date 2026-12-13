@@ -384,6 +384,8 @@ whatever the value's words: *PlayStation pixel look: Off* reads green,
 because the original's picture is the PlayStation's own, and *Smarter
 monsters: Off* reads dim. A row the original game has no setting for
 (window size, menu colours, time of day) draws a choice of words in gold.
+On the first run, with no disc chosen yet, the *Choose disc* help ends
+on this legend (*Green values: not in the original game.*).
 The help box names the original's value under a
 row that departs from it (*Not as in the original game (Off).*), and a
 changed row's default note carries it too (*Default: On (Delete). Original:
@@ -864,7 +866,7 @@ players would stall on a held game, `F12` shows the Keys page alone and takes
 no pad input.
 
 The window's first twelve seconds say so at the bottom, with the keys Cross and
-Circle are on (*Z: confirm  S: back  F12: settings  Esc twice: quit*; with a
+Circle are on (*Z: confirm  S: back  F12: settings  Esc: quit*; with a
 controller pressed last, its own buttons and the Select+Start chord), until
 the panel is opened. Over the title, which asks for a button by name, the line
 names the key Start is on first (*Enter: Start  Z: confirm  F12: settings  Esc:
