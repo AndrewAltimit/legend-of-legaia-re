@@ -138,9 +138,8 @@ window widened by its record's radius, as it drops a town's placed objects.
 
 On `sebucus_overworld_resident` the window is `(-18, -12, 18, 32)` around
 tile `(59, 24)`, and `map02`'s wall and causeway stamps at rows `58..84` lie
-past it. Drawn regardless, they rose over the horizon behind Jeremi's
-mountains as a bright line along the top of the frame, where retail shows the
-sky band.
+past it: retail shows the sky band behind Jeremi's mountains there (drawn
+anyway, the stamps would rise over the horizon as a bright line).
 
 Port: `engine-scene::field_view_window::overworld_view_cells` (the rectangle,
 `GroundEmitter::Overworld` for the first row) and
