@@ -102,6 +102,8 @@ pub struct World {
     /// clip's bone outputs), reused frame to frame so the pricing allocates
     /// nothing (`field_deco_outcomes`).
     pub field_cost_scratch: std::cell::RefCell<super::field_frame_cost::FieldCostScratch>,
+    /// [`Self::tick_field_npc_heights`]' slot list, reused frame to frame.
+    pub field_npc_height_scratch: Vec<(u8, (i16, i16))>,
     /// The re-staged models the frame-cost model has walked, by live model
     /// id (`World::field_live_model_cost`); emptied with the scene's bank and
     /// cost table.
@@ -592,6 +594,7 @@ impl World {
             field_cost_table: None,
             field_cost_offset: 0,
             field_cost_scratch: Default::default(),
+            field_npc_height_scratch: Vec::new(),
             field_cost_live_models: Default::default(),
             field_drawn_table_cost: None,
             field_cost_priced: false,

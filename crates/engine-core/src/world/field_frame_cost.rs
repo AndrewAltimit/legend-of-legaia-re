@@ -510,7 +510,8 @@ struct PlacedOutcomeView<'a> {
     gte: &'a legaia_render_kernels::gte::FieldGteView,
     turns: std::collections::HashMap<usize, [u16; 3]>,
     moves: std::collections::HashMap<usize, [i32; 3]>,
-    scales: std::collections::HashMap<usize, u16>,
+    /// The draw keys at a render scale other than `0` and `1.0`.
+    scales: &'a [usize],
 }
 
 /// What one field frame draws ([`World::field_frame_features`]).
@@ -1611,7 +1612,7 @@ impl World {
         geom: &super::field_deco_outcomes::DecoGeom,
         scratch: &mut Vec<(i32, i32, i64)>,
     ) {
-        if p.object.is_some_and(|k| view.scales.contains_key(&k)) {
+        if p.object.is_some_and(|k| view.scales.contains(&k)) {
             return;
         }
         let angles = p
@@ -1801,12 +1802,15 @@ impl World {
             && self.toggles.field_cost_prim_outcomes)
             .then(|| self.npcs.cull_camera.as_ref().map(placed_cull_gte))
             .flatten();
-        let (mut scratch, mut posed_verts, mut bones) = {
+        let (mut scratch, mut posed_verts, mut bones, mut bound_seen, mut zero_scale, mut scaled) = {
             let mut s = self.field_cost_scratch.borrow_mut();
             (
                 std::mem::take(&mut s.projected),
                 std::mem::take(&mut s.posed_verts),
                 std::mem::take(&mut s.bones),
+                std::mem::take(&mut s.bound_seen),
+                std::mem::take(&mut s.zero_scale),
+                std::mem::take(&mut s.scaled),
             )
         };
         for d in &table.decorations {
@@ -1921,14 +1925,19 @@ impl World {
             }
         }
         let gte = self.npcs.cull_camera.as_ref().map(placed_cull_gte);
+        scaled.clear();
+        let placed_outcomes_on = self.toggles.field_cost_placed_outcomes && !table.overworld;
+        if placed_outcomes_on && outcome_gte.is_some() {
+            self.object_scaled_keys_into(&mut scaled);
+        }
         let placed_outcomes = outcome_gte
             .as_ref()
-            .filter(|_| self.toggles.field_cost_placed_outcomes && !table.overworld)
+            .filter(|_| placed_outcomes_on)
             .map(|g| PlacedOutcomeView {
                 gte: g,
                 turns: self.object_draw_turns(),
                 moves: self.object_draw_displacements(),
-                scales: self.object_render_scales(),
+                scales: &scaled,
             });
         let sw = &self.terrain.static_window;
         // The draw walk's tests read the actor where it stands: a script
@@ -1944,7 +1953,8 @@ impl World {
         // test (`0x8001B1A8..0x8001B1E0`): `uru`'s hidden one-primitive
         // props (`+0x72 = 0`) behind the camera at vsync `1394` of
         // `uru_p2_32` each cost `2524` cycles on retail's walk.
-        let zero_scale = self.object_zero_scale_keys();
+        zero_scale.clear();
+        self.object_zero_scale_keys_into(&mut zero_scale);
         // A re-staged placed object draws the mesh the re-stage loaded: op
         // `4C 50` from the object's own script, or a bound stream's op
         // `0x0E`, both through `FUN_80024E08`, which writes the id to `+0x64`,
@@ -1956,11 +1966,17 @@ impl World {
         // two far-corner panels at `(4800, 3520)` (records `0x11` / `0x13`)
         // hold models `56` / `55` there, `48` primitives each, where their
         // `.MAP` meshes carry `156`.
-        let mut bound_seen = std::collections::BTreeSet::new();
+        bound_seen.clear();
         for p in &table.placed {
             let restaged = p
                 .bind
-                .filter(|&r| bound_seen.insert(r))
+                .filter(|&r| {
+                    let first = !bound_seen.contains(&r);
+                    if first {
+                        bound_seen.push(r);
+                    }
+                    first
+                })
                 .and_then(|r| self.npcs.object_models.get(&usize::from(r)).copied())
                 .filter(|id| (0..0xF0).contains(id))
                 .and_then(|id| self.field_model_id_cost(id));
@@ -2639,6 +2655,9 @@ impl World {
             projected: scratch,
             posed_verts,
             bones,
+            bound_seen,
+            zero_scale,
+            scaled,
         };
         Some(f)
     }
@@ -2687,12 +2706,17 @@ impl LiveModelCost {
 
 /// [`World::field_frame_features`]' buffers, kept on the world between
 /// frames so the outcome pricing allocates nothing once they have grown:
-/// the projected corners, the posed vertices and a clip's bone outputs.
+/// the projected corners, the posed vertices, a clip's bone outputs, the
+/// bind records whose first placement the walk has passed and the draw keys
+/// at render scale `0` and at any other but `1.0`.
 #[derive(Debug, Default, Clone)]
 pub struct FieldCostScratch {
     pub projected: Vec<(i32, i32, i64)>,
     pub posed_verts: Vec<[i16; 3]>,
     pub bones: Vec<([i16; 3], [i16; 3])>,
+    pub bound_seen: Vec<u16>,
+    pub zero_scale: Vec<usize>,
+    pub scaled: Vec<usize>,
 }
 
 /// The interrupt time a field vsync takes on PCSX-Redux while a clip's
