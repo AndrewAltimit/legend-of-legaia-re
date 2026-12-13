@@ -978,7 +978,7 @@ walkers.
 
 - [`subsystems/world-map.md`](../subsystems/world-map.md) - the world-map controller and render pipeline.
 - [`subsystems/world-overview-viewer.md`](../subsystems/world-overview-viewer.md) - the static-site WebGL viewer.
-- [`reference/memory-map.md`](../reference/memory-map.md#world-map-tmd-and-actor-tables) - the `DAT_8007C018` table and its counters.
+- [`reference/memory-map/work-area.md`](../reference/memory-map/work-area.md#world-map-tmd-and-actor-tables) - the `DAT_8007C018` table and its counters.
 - [ANM animation container](anm.md) - the same container, in its per-scene form.
 - [Player-character meshes](character-mesh.md) - the PROT 0874 container behind pool entries `[0..4]`.
 - [Legaia TMD](tmd.md) - the mesh format the posed objects are drawn from.

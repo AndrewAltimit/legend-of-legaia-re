@@ -1845,7 +1845,7 @@ TOC index), `== 0` is dev (host trap); retail boots with the halfword at `1`.
   60 captured save states.
 - **A `0` only arrives by external poke** (the published GameShark codes), and
   it selects the branch that traps.
-  ([memory map](../reference/memory-map.md#0x8007b8c2---build-mode-devretail-loader-selector))
+  ([memory map](../reference/memory-map/cells.md#0x8007b8c2---build-mode-devretail-loader-selector))
 
 **`_DAT_8007B98F` - the debug-mode byte.** It is the most-significant byte
 (offset +3) of the 32-bit debug-mode word `_DAT_8007B98C` (NA build offset; JP

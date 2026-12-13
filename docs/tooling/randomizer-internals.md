@@ -982,7 +982,7 @@ The four edits:
   slot-B image, reads all-zero in every library state; no instruction in any
   image forms an address there, and the stack never reaches it: the deepest
   use is `0x801FE420`, once at boot, and `0x801FF138` (the FMV decoder) after
-  ([memory map](../reference/memory-map.md#how-deep-it-goes)).
+  ([memory map](../reference/memory-map/slot-b-stack-scratchpad.md#how-deep-it-goes)).
   The Super Arts Pack's block at `0x801FD000` is the band's only other tenant.
   Nothing is written to the disc for it: RAM there is zero until a failure.
 - **The success path is retail's.** The same instructions run in the same
@@ -1273,7 +1273,7 @@ referencing it.
   state of this project's save library, battles included. After boot the
   stack's measured high-water mark is `0x801FF138` (FMV decoding), 4740 bytes
   above the block's end; it reaches `0x801FE420` (1388 bytes above) only during
-  the boot-time `CDNAME.TXT` load, before any battle has streamed the block ([memory map](../reference/memory-map.md#how-deep-it-goes)). No
+  the boot-time `CDNAME.TXT` load, before any battle has streamed the block ([memory map](../reference/memory-map/slot-b-stack-scratchpad.md#how-deep-it-goes)). No
   overlay covers it: slot A ends at `0x801F7018` (PROT 0898's `0x28800` bytes
   from `0x801CE818`).
 - **The source is the [`DMY.DAT`](../formats/dmy.md) annex**, where the block

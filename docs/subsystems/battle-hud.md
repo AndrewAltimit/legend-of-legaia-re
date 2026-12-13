@@ -2135,7 +2135,7 @@ plaque covers draws no port text line.
 A **24-byte-stride array based at `0x80076C10`** in `SCUS_942.54`, 103
 initialised records, indexed directly by `FUN_801D8DE8`'s record argument. It
 is one table that three subsystems name differently
-([`memory-map.md`](../reference/memory-map.md#0x80076c10---one-table-three-names));
+([`memory-map/cells.md`](../reference/memory-map/cells.md#0x80076c10---one-table-three-names));
 "pose-slot table" is not it - that name belongs to the actor's animation-pose
 index in [`battle.md`](battle.md). Parser `legaia_ui_formats::screen_elements`.
 

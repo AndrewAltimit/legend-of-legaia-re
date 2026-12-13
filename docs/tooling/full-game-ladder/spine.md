@@ -12,7 +12,7 @@ The ladder reads the anchor's **SC save window**: `0x2000` bytes from RAM
 `0x80084140`, the size of a memory-card save block
 (`block_offset = ram - 0x80084140`; [`save-record.md`](../../formats/save-record.md)).
 The game's save composer copies the first `0x1A18` of those bytes - the
-[save block](../../reference/memory-map.md#save-block-0x80084140-0x80085b57),
+[save block](../../reference/memory-map/work-area.md#save-block-0x80084140-0x80085b57),
 `0x80084140..0x80085B57` - to the front of the card block, and its loader
 copies only those bytes back, so a card save and a live state agree on that
 span, and everything the

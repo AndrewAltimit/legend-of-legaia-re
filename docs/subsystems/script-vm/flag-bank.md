@@ -56,7 +56,7 @@ confirms flags are cleared as well as set across the story (e.g. the
 `idx >> 3` shift is an `sra`, but every dispatcher-constructed index is positive
 (`(opcode & 0x8F) << 8 | operand`, max `0x8FFF`), so the arithmetic/logical
 distinction only matters for the move-VM's i16 wait-operand (see
-[memory-map.md](../../reference/memory-map.md#debug-flags)).
+[memory-map.md](../../reference/memory-map/gp-globals.md#debug-flags)).
 
 Not every flag a C1/C2 gate names ever gets written: `0x482` (the `map01`
 mist-wall C1 gate) has no writer that ever fires - a byte write-watch across the

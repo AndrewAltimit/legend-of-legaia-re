@@ -270,7 +270,7 @@ On the retail side `SaveFile::from_retail_sc_block` lifts the **whole** `0x200`-
 
 ## Provenance
 
-Ghidra-traced disassembly of `SCUS_942.54` plus live emulator cross-checks: a three-member mid-game battle state for the window read, and a menu-overlay sweep of all 129 functions (`dump_menu_inventory_refs.py`). Cheat-device names (*Have 99 Items*) are cited as third-party anchors, not as engine facts. The per-cell detail also lives in [`memory-map.md`](../reference/memory-map.md#0x80085958---item-inventory); this page is the mechanism-first view.
+Ghidra-traced disassembly of `SCUS_942.54` plus live emulator cross-checks: a three-member mid-game battle state for the window read, and a menu-overlay sweep of all 129 functions (`dump_menu_inventory_refs.py`). Cheat-device names (*Have 99 Items*) are cited as third-party anchors, not as engine facts. The per-cell detail also lives in [`memory-map/cells.md`](../reference/memory-map/cells.md#0x80085958---item-inventory); this page is the mechanism-first view.
 
 ## See also
 

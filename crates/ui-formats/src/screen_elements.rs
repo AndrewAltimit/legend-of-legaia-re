@@ -5,7 +5,7 @@
 //!
 //! Three subsystems index this array and each named it after itself; the record
 //! layout settles what it is
-//! ([`memory-map.md`](../../../docs/reference/memory-map.md#0x80076c10---one-table-three-names)).
+//! ([`memory-map/cells.md`](../../../docs/reference/memory-map/cells.md#0x80076c10---one-table-three-names)).
 //! What this module adds is that the table is **disc data**: it lives in the
 //! executable's data segment with every seat already filled in, and the runtime
 //! writes back only a handful of fields per record - the measured content width

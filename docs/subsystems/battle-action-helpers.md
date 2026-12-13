@@ -438,7 +438,7 @@ The callers of the pool spawner `FUN_801DFDF0` are the per-actor effect-script w
 
 **`FUN_801D8DE8(element, mode)`** is the hottest battle utility, called 30+ times across the state machine. It is a **screen-element spawner**, not an effect spawner:
 
-- `element` indexes the placement table `0x80076C10 + element * 0x18` ([`memory-map.md`](../reference/memory-map.md#0x80076c10---one-table-three-names)).
+- `element` indexes the placement table `0x80076C10 + element * 0x18` ([`memory-map/cells.md`](../reference/memory-map/cells.md#0x80076c10---one-table-three-names)).
 - The record is seated as a text / chrome widget through `FUN_8003541C`, and `FUN_801DB7B0` glides it between the record's two seats. `mode & 1` picks the spawn seat, `mode & 2` suppresses the glide.
 - Its only calls are `FUN_8003541C`, `FUN_801DB7B0`, `FUN_8003563C`, `FUN_80035F04` and the string helpers `FUN_8003CA78` / `FUN_8003CAC4` (see `ghidra/scripts/funcs/overlay_battle_action_801d8de8.txt`). None reaches the effect pool, so its argument is never an effect id.
 

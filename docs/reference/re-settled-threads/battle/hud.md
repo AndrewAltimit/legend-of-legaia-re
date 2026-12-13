@@ -109,7 +109,7 @@ Port: `engine-battle-vm::battle_value_readout::combo_slide`.
 
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 
-A [screen-element](../../memory-map.md#0x80076c10---one-table-three-names) record's `+0x0E` byte is a
+A [screen-element](../../memory-map/cells.md#0x80076c10---one-table-three-names) record's `+0x0E` byte is a
 **record index into the widget-class table** at `0x800732A4`; the record is the sprite the element is
 framed in.
 
