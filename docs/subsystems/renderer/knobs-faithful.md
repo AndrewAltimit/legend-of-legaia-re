@@ -84,10 +84,9 @@ rasteriser does not divide by `1/w`.
 - **Native:** WGSL `@interpolate(linear)`, a static qualifier on the
   vertex-output struct, not a uniform-driven branch. The baked per-prim
   colour carries the same qualifier - PSX gouraud interpolation is affine
-  too - on the VRAM mesh and on the untextured colour mesh alike. A
-  perspective-correct colour on the colour mesh shaded the Baka duel's
-  additive floor glow, a fan lying on the floor plane, darker toward the
-  camera than retail and the page draw it.
+  too - on the VRAM mesh and on the untextured colour mesh alike (a
+  perspective-correct colour darkens the Baka duel's additive floor glow,
+  a fan on the floor plane, toward the camera).
 - **Browser:** GLSL ES 3.00 lacks `noperspective`, so the vertex shader in
   `site/js/webgl-shaders.js` writes the UV and the gouraud colour
   premultiplied by clip `w`, alongside `w`, and the fragment shader divides.
@@ -107,25 +106,20 @@ rasteriser does not divide by `1/w`.
   ([renderer-port.md](../renderer-port.md#widescreen-enhancement-not-retail)).
   Whether the Adreno 830 still needs the emulation is unmeasured.
 - **Android, the Adreno vertex-stage miscompile:** on the same GPU the
-  battle ground's packet colour came out of the VRAM-mesh vertex stage
-  wrong per vertex, though every corner of the grid carries one word: dark
-  wedges fanning to the vanishing point and sliding with the camera once
-  interpolated, a black and white checkerboard of triangles when taken
-  from the provoking vertex. The colour attribute's bytes arrive intact and
-  the stage's arithmetic is the identity in the clean frame (a diagnostic
-  flat varying, `ground_diag_mode`, shows it), so the fault is the driver's
-  compilation of the stage. `vs_main` reads each stage's colour back into a
-  local and writes the varying from uniform-gated branches on every build as
-  the workaround; the desktop compiles the same values either way.
+  VRAM-mesh vertex stage puts out the battle ground's packet colour wrong
+  per vertex (dark wedges fanning to the vanishing point), though the
+  attribute's bytes arrive intact and the stage's arithmetic is the identity
+  (the diagnostic flat varying `ground_diag_mode` shows it): the driver
+  miscompiles the stage. As the workaround `vs_main` reads each stage's
+  colour back into a local and writes the varying from uniform-gated
+  branches on every build; the desktop compiles the same values either way.
 - **Android, the Adreno 730 compiler crash:** on an Adreno 730 (driver
   `0615.98`) creating the VRAM-mesh pipeline kills the process inside the
   driver's compiler (`SIGSEGV` under `CreateQGLCShader`, in
   `vkCreateGraphicsPipelines`), before the first frame; the textured-mesh
-  pipeline from the same prelude compiles. It is not the module's many entry
-  points: wgpu's Vulkan backend writes one SPIR-V module per pipeline stage
-  and compacts it to that entry's call tree, about 100 KB each for
-  `vs_main` and `fs_main` against 2 to 6 KB for the textured mesh. The
-  pipeline probe (`renderer/pipeline_probe.rs`, `run_pipeline_probe`) finds
+  pipeline from the same prelude compiles. (wgpu's Vulkan backend compacts
+  each stage's SPIR-V to its entry's call tree, so the module's many entry
+  points are not the cause.) The pipeline probe (`renderer/pipeline_probe.rs`, `run_pipeline_probe`) finds
   the trigger on the device: it names each pipeline it creates in a marker
   file first, so a launch that dies leaves the name for the next to record,
   and it replays one plan over the record - the full pipeline, the same
@@ -164,16 +158,13 @@ rasteriser does not divide by `1/w`.
   key (`name vendor:device driver driver_info`) folded to one line, every
   run of whitespace one space (`driver_key`). An Adreno's `driver_info`
   spans four lines, the last an empty `Driver Branch:` field, and the
-  record is line-based, so an unfolded key reads back as its first line,
-  never matches the adapter again, and the guard starts over at level 0 on
-  every launch. A record written before the fold (no `format 2` line) names
-  the same driver when its key is a whole-word prefix of the folded one, so
-  its last crash still counts.
+  record is line-based, so an unfolded key would never match the adapter
+  again. A record without the `format 2` line names the same driver when its
+  key is a whole-word prefix of the folded one.
 - **How the guard climbs, by GPU family:** most GPUs go up one level per
-  launch that died. An Adreno 7xx goes from level 0 straight to level 2:
-  on the Adreno 730 creating the VRAM-mesh pipeline crashes at level 1 at
-  the same fault address as at level 0, and builds and renders at level 2,
-  so the step through level 1 is a crash the phone does not need. An
+  launch that died. An Adreno 7xx goes from level 0 straight to level 2,
+  since the Adreno 730 crashes at level 1 at the same fault address as at
+  level 0. An
   Adreno 8xx goes to level 1 on any death, but on to level 2 only when a
   pipeline that raised it to level 1 ends a launch again at level 1
   (`raised-by` in the record): the matrix rewrite changes the vertex stage
@@ -262,11 +253,11 @@ Neither of its textured paths saturates the modulate before the blend: it
 clamps only the sum. A packet colour above `0x80` therefore reaches that
 emulator's blend at up to twice the texel (`m` up to `(31 * 255) >> 4 = 494`,
 `psx_blend::PCSX_MODULATE_MAX`), where the console saturates the foreground at
-`31` first. Viguro's arm-12 ground ring is the case that showed it: a mode-3
-`0x3E` at colour `(8, 246, 8)` over texel `G = 21..28` adds `10..13` levels of
-green in a PCSX-Redux recording's frame, not the `7` a saturated foreground
-allows; a RAM image's ordering table, walked layer by layer over that frame's
-VRAM, reproduces the recorded pixel only unsaturated. The instrument blends
+`31` first: Viguro's arm-12 ground ring (a mode-3 `0x3E` at colour
+`(8, 246, 8)` over texel `G = 21..28`) adds `10..13` levels of green in a
+PCSX-Redux recording's frame, not the `7` a saturated foreground allows, and
+that frame's ordering table, walked over its VRAM, reproduces the pixel only
+unsaturated. The instrument blends
 the raw modulate on both paths. Its halving `(B >> 1) + (F >> 1)` is the
 untextured flat polygon's (`getShadeTransCol`) and the sprite's
 (`getTextureTransColShadeSemi`); the text pass takes it, the 3D and

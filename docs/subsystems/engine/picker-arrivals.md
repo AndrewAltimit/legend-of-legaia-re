@@ -31,7 +31,7 @@ When every arrival is rejected, or nothing lands in the scene, the scene's own s
 
 Rim Elm (`town01`) is the exception: it is the one scene retail enters without a door, at the New Game seat in Vahn's yard, so a picked Rim Elm keeps the cold seat. The arm stands down when an entry operand is already armed (a door, a card load's saved seat), and while the opening chain or a cutscene timeline owns the entry. `SceneHost::picker_seat` reports the outcome: the arrival used (an own seat included), an override row, or the cold fallback. The browser's page-side relocation (`LegaiaRuntime::seat_player`) runs only on a fallback.
 
-The disc-gated sweep `crates/engine-scene-host/tests/picker_door_arrival_disc.rs` enters every scene the play page lists and holds every seat, whatever chose it, to one test: off the wall bits, not walled in, off every gate-1 trigger and kind-0 pad (`taiku2` and `rugi` seat on their beat's trigger by design; the selectors' [entry beats](#selector-entry-beats) are a separate arm the sweep does not take), still in the scene after the first ticks, and, for a seat away from its arrival's tile, not boxed into a pocket by walls and trigger rows. The last check is the one `garmel`'s former reviewed seat fails: two tiles of walled path north of its exit row. It prints the scenes that fall back to the cold seat.
+The disc-gated sweep `crates/engine-scene-host/tests/picker_door_arrival_disc.rs` enters every scene the play page lists and holds every seat, whatever chose it, to one test: off the wall bits, not walled in, off every gate-1 trigger and kind-0 pad (`taiku2` and `rugi` seat on their beat's trigger by design; the selectors' [entry beats](#selector-entry-beats) are a separate arm the sweep does not take), still in the scene after the first ticks, and, for a seat away from its arrival's tile, not boxed into a pocket by walls and trigger rows. (two tiles of walled path north of `garmel`'s exit row fail it). It prints the scenes that fall back to the cold seat.
 
 ## Reviewed picker seats
 
@@ -87,4 +87,4 @@ A scene can be a passage rather than a place: every arrival lands on a gate-1 wa
 
 Pinned by `crates/engine-scene-host/tests/picker_pass_through_disc.rs`: the seat is the arrival, `P2[0]` installs on the first tick, and the paged beat leaves for `MAP03`.
 
-A relocated picker seat is snapped onto its floor after the scene's floor-height ladder is installed, not before: sampled earlier, the grid's tier nibbles read through no ladder and a seat on a raised tier landed at the wrong height, gliding onto the floor over its first frames.
+A relocated picker seat is snapped onto its floor after the scene's floor-height ladder is installed, since the grid's tier nibbles read through no ladder before it.

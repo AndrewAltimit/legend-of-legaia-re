@@ -67,7 +67,7 @@ camera nor a light can reach is not built until something can
 ([browser host](../browser-host.md#settling-a-frames-draws)). The rule holds: the
 picture is the one every body drawn would give, and the frame-hash oracle pins
 that. PSX mode keeps every draw, because the GTE's register limits move a far
-corner from off screen to on. The per-body occluder cull it once carried is deleted. A per-body occlusion
+corner from off screen to on. A per-body occlusion
 cull (drop a body the eye-to-player segment pierces) is the wrong tool even
 in exact segment-vs-AABB form, because placement boxes are axis-aligned over
 whole terrain tiles, walls and buildings, so the segment sweeps through a
