@@ -332,10 +332,24 @@ uniform vec4 u_gte_eye;
  * GL default, every other draw) reads the uniforms. */
 uniform int u_instanced;
 uniform vec4 u_cue;
+/* LEGAIA_NO_INSTANCING (TmdRenderer's fallback when the full program will
+ * not link): a driver that counts gl_InstanceID against its sixteen vertex
+ * attributes has no room for the four instance columns, so the fallback
+ * drops them and the instance row with them; their locations read -1, so
+ * no instanced run forms and every placement draws on its own. */
+#ifdef LEGAIA_NO_INSTANCING
+const vec4 a_inst_m0 = vec4(0.0);
+const vec4 a_inst_m1 = vec4(0.0);
+const vec4 a_inst_m2 = vec4(0.0);
+const vec4 a_inst_m3 = vec4(0.0);
+#define LEGAIA_INST_ROW 0
+#else
 in vec4 a_inst_m0;
 in vec4 a_inst_m1;
 in vec4 a_inst_m2;
 in vec4 a_inst_m3;
+#define LEGAIA_INST_ROW gl_InstanceID
+#endif
 /* A coplanar-lifted draw (the play page's _stageDepthLift): how many world
  * units nearer the draw tests at, taken at its origin's view depth (the
  * fraction u_depth_lift / origin w of every point's own depth), drawn where it
@@ -1173,11 +1187,11 @@ void main() {
    * eagerly, and a draw that is not an instanced run under the GTE camera
    * fetches nothing from u_gte_inst. */
   if (inst && u_gte_draw == 2) {
-    if (texelFetch(u_gte_inst, ivec2(4, gl_InstanceID), 0).x > 0.5) {
-      drawMvp = mat4(texelFetch(u_gte_inst, ivec2(0, gl_InstanceID), 0),
-                     texelFetch(u_gte_inst, ivec2(1, gl_InstanceID), 0),
-                     texelFetch(u_gte_inst, ivec2(2, gl_InstanceID), 0),
-                     texelFetch(u_gte_inst, ivec2(3, gl_InstanceID), 0));
+    if (texelFetch(u_gte_inst, ivec2(4, LEGAIA_INST_ROW), 0).x > 0.5) {
+      drawMvp = mat4(texelFetch(u_gte_inst, ivec2(0, LEGAIA_INST_ROW), 0),
+                     texelFetch(u_gte_inst, ivec2(1, LEGAIA_INST_ROW), 0),
+                     texelFetch(u_gte_inst, ivec2(2, LEGAIA_INST_ROW), 0),
+                     texelFetch(u_gte_inst, ivec2(3, LEGAIA_INST_ROW), 0));
       gteDraw = true;
     }
   }

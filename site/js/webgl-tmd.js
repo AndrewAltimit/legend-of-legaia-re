@@ -434,7 +434,20 @@ class TmdRenderer {
     shadowGlWriteState(gl);
     elideSameUniforms(gl);
 
-    this.program = compileProgram(gl, VS_SRC, FS_SRC);
+    /* A driver that counts gl_InstanceID as a vertex attribute (Firefox on
+     * some GPUs: "Too many attributes (gl_InstanceID)") cannot link the full
+     * program at the sixteen-attribute minimum; the fallback drops the
+     * instanced runs' inputs and draws every placement on its own. */
+    try {
+      this.program = compileProgram(gl, VS_SRC, FS_SRC);
+    } catch (e) {
+      if (!/^link:/.test(e && e.message)) throw e;
+      console.warn('TmdRenderer: full program did not link (' + e.message
+        + '); drawing without instanced runs');
+      this.program = compileProgram(gl,
+        VS_SRC.replace(/^#version 300 es\n/, '#version 300 es\n#define LEGAIA_NO_INSTANCING\n'),
+        FS_SRC);
+    }
     this.locMvp     = gl.getUniformLocation(this.program, 'u_mvp');
     this.locModel   = gl.getUniformLocation(this.program, 'u_model');
     this.locVram    = gl.getUniformLocation(this.program, 'u_vram');
