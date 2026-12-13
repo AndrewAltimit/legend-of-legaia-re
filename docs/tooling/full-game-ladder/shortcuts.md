@@ -53,7 +53,13 @@ the speaker answers within 72 of its centre, so the straight lean lands,
 while a diagonal one walks the player along the other axis too. `rayman`'s
 gate guard P1[46] stands at z 9536, the first unit of its box row, and the
 diagonal lean from z 9556 left the row the step before the probe reached
-the guard, from every stand. A box talk a pad lean has opened is played,
+the guard, from every stand. An examine lean presses diagonally at the prop,
+and where that leaves the probe short it leans along each axis alone, the
+longer leg first, as a player squares up: a diagonal press slides along the
+first body it meets and stops there. `dolk2`'s prop at (91, 81), leaned on
+from (93, 81), has the solid prop at (93, 82) beside the seat, and the
+diagonal lean stops at (11918, 10418), out of the probe's reach; a lean due
+west from the seat reaches it. A box talk a pad lean has opened is played,
 flag or no flag: spoken to again after its password is given, `doman`'s
 intercom only replays the same conversation. A
 box stand reached on the step that rolls an encounter is leaned on only
