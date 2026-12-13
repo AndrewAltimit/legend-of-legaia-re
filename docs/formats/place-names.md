@@ -99,7 +99,7 @@ So the name is drawn **at the place's own map position**, gated on having
 discovered it, inside a class-0 window (opaque blue marble, gold border) as wide as the name. `see
 ghidra/scripts/funcs/overlay_monster_test_0981_801ce850.txt`. The screen
 around the loop, and the port, are on
-[`world-map.md`](../subsystems/world-map.md#the-map-display---prot-0981).
+[`world-map.md`](../subsystems/world-map/map-display.md#the-map-display---prot-0981).
 
 ## Site 3 - the scene display name
 

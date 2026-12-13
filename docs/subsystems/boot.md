@@ -287,7 +287,7 @@ Per-row detail:
   globals; the body is a 21-state display SM reading the co-resident 0897 body
   (`0x801D5334`, beyond the swap window), so the world-map *controller* stays in
   0897 (`FUN_801E76D4`). See
-  [`world-map.md`](world-map.md#per-frame-dispatch-scus-resident).
+  [`world-map.md`](world-map/render-dispatch.md#per-frame-dispatch-scus-resident).
 - **Mode 18.** A party wipe routes to the CARD / CONTINUE title flow instead
   (mode 22 with `_DAT_8007BB00 = 1`, stored in `FUN_8003AEB0` at `0x8003B5D4`).
   Only the dev harness reaches 0902. See

@@ -218,7 +218,7 @@ So nibble-7 deltas must be applied from the object-bind path as well as the
 entry script; an engine that applies them only from the entry script leaves
 `town01`'s south gate sealed in every story state. The paints themselves,
 their `327`/`321` branch and the resulting grid are in
-[`world-map.md`](../world-map.md#the-drake-round-trip-rim-elm---map01---cave01);
+[`world-map.md`](../world-map/scenes.md#the-drake-round-trip-rim-elm---map01---cave01);
 `engine-scene-host/tests/south_gate_disc.rs` pins all three states off the disc.
 
 #### None of the four paints ends the dispatch slice

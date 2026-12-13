@@ -90,7 +90,7 @@ The static anchor is live-verified against four catalogued captures (town01 reco
 
 The world-map overlay's `FUN_801cfe4c` is instruction-identical to the field overlay's (217 instructions, matching by VA; `ghidra/scripts/funcs/overlay_0897_801cfe4c.txt` and `overlay_world_map_top_801cfe4c.txt`), both tables it indexes are data in overlay 0897, and the world-map-walk `FUN_801d01b0` commits in the same 2-unit increments (`overlay_world_map_walk_801d01b0.txt`).
 
-A higher overworld speed buys more sub-steps per frame, not a longer reach. The three kingdom maps carry real wall data (about 7968 / 2283 / 3837 high-nibble wall sub-cells). See [`world-map.md`](../world-map.md#overworld-collision--walkability).
+A higher overworld speed buys more sub-steps per frame, not a longer reach. The three kingdom maps carry real wall data (about 7968 / 2283 / 3837 high-nibble wall sub-cells). See [`world-map.md`](../world-map/walking.md#overworld-collision--walkability).
 
 ### There is no second per-direction probe
 

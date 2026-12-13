@@ -266,7 +266,7 @@ the disassembly: the scene-entry arm's warp test is `_DAT_8007B6B0 != 0` (the
 holds the arm after a fight is `_DAT_8007B6B4`, the post-load hold every map
 install leaves (`FUN_8003ADAC`, `0x28`). Seating that hold also fed the pad
 controller and the encounter roll their retail gate
-([`world-map.md`](../subsystems/world-map.md#fun_801d0d38---the-field-party-hud)).
+([`world-map.md`](../subsystems/world-map/panel-actors.md#fun_801d0d38---the-field-party-hud)).
 
 `_DAT_8007B938` is the pad pump's AND over its 32-vsync ring of held words
 (`0x80018594..0x800185BC`), which the engine has always computed
@@ -796,7 +796,7 @@ section.
   stores `ctx[+0x50] = next_handler`. `ActorExit::apply` performs those stores
   and `PanelActorHost::retire` calls it.
 - The id dispatcher `FUN_801F159C` is ported as
-  [`submode_hub_actors::hub_dispatch`](../subsystems/world-map.md#the-panel-actor-state-machines).
+  [`submode_hub_actors::hub_dispatch`](../subsystems/world-map/panel-actors.md).
   It takes `PTR_FUN_801F33B4[state]` as a caller-supplied closure, and seven of
   the 52 slots are read out. The sub-list, text-box and flag-window exits hand
   back to `0x1A`, which is one of the seven; the fade / flash exits pick `0x29`
@@ -804,7 +804,7 @@ section.
 - The panel-window host all of `world_map_panel_actors.rs`,
   `world_map_overlay.rs`, `world_map_panel.rs` and `travel_art_actor.rs` named
   as missing is `legaia_engine_world_views::world_map_panel_host`
-  ([`world-map.md`](../subsystems/world-map.md#the-panel-actor-state-machines)).
+  ([`world-map.md`](../subsystems/world-map/panel-actors.md)).
 
 ### The battle-camera rows
 
@@ -1180,7 +1180,7 @@ and the routine's old name was for a reading of the bytes that the descriptor
 table falsifies. Wiring it also identified the actor's parking releaser: the
 menu overlay's save-side UI, which is the only other writer of the two globals
 the two halves share. Both are written up in
-[`world-map.md`](../subsystems/world-map.md#the-save-screen-hand-off).
+[`world-map.md`](../subsystems/world-map/panel-subpanels.md#the-save-screen-hand-off).
 
 ### The minigame cluster's disclosures were mostly wrong about *what* blocked
 

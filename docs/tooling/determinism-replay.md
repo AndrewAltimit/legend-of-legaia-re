@@ -498,7 +498,7 @@ restarted the record from byte 0 and the conversation replayed forever. With
 the arm corrected the room leaves like the other four. See
 [`script-vm/opcodes-actor-ctrl.md`](../subsystems/script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths); layout and
 the live `uru` pin:
-[`world-map.md`](../subsystems/world-map.md#uru-mais-and-jouine-exits-carried-by-the-pch-sidecar).
+[`world-map.md`](../subsystems/world-map/hub-sweep.md#uru-mais-and-jouine-exits-carried-by-the-pch-sidecar).
 
 ## See also
 

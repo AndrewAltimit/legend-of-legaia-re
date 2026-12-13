@@ -163,7 +163,7 @@ is the carried mode for each of them.
 `E2` (texture window) and `E6` (mask bits) occur in no table. An `E1` that lowers
 the dither bit comes ahead of the 2D chrome (the HUD's buckets `0..1`, the menu and
 shop windows) and, on the overworld, in the farthest bucket of all: the sky band
-[`FUN_801F73E4`](world-map.md#sky-band-fun_801f73e4) links its draw-mode packet
+[`FUN_801F73E4`](world-map/terrain-placing.md#sky-band-fun_801f73e4) links its draw-mode packet
 there with `dtd` clear, so every overworld frame draws undithered from its first
 primitive. `World::frame_dither` answers no while the overworld shows. A field
 table's `E3` / `E4` pair narrows the drawing area and puts it back before any
@@ -643,7 +643,7 @@ draw through the walk. The world map's scanline is a full-width horizontal
 line, where the two rules agree, and no host draws its emitter's batch: the
 scripts that arm it run in field scenes, where the port does not keep their
 words
-([`world-map.md`](world-map.md#fun_801d7ea0---world-map-poly_ft4-batch-emitter-832-bytes)).
+([`world-map.md`](world-map/render-dispatch.md#fun_801d7ea0---world-map-poly_ft4-batch-emitter-832-bytes)).
 The debug cross and the dev helpers have no live caller.
 
 ### The GPU's own interpolation
@@ -2723,7 +2723,7 @@ scratch row `(0, 1)` with a `MoveImage`, clears the row near-black with a
 over `x_a .. x_b` and `u 255 .. 319` over `x_b .. x_c`, all in the OT layer the
 script names (`2` at every site), so it warps whatever sorts deeper and leaves
 the text over it alone. The extents follow the sine table
-([world-map.md](world-map.md#gate-arm-chain---fun_801d1344---fun_801d8258),
+([world-map.md](world-map/render-dispatch.md#gate-arm-chain---fun_801d1344---fun_801d8258),
 `world_map_horizon::emit_horizon`); the scene scripts that raise it are three
 (`ropeway`, `rugi`, `uru`).
 

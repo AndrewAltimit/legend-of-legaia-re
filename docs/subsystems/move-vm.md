@@ -542,7 +542,7 @@ sends a `+0x5A == 6` actor to the animated renderer `FUN_8001B964`
 (`0x8001B160`), which poses list slot `i` by entry `i`. On a draw-kind-4
 sprite-arm node every slot is the one built quad, so the pose places `count`
 copies of it - `map01`'s mist puffs
-([world-map.md](world-map.md#per-actor-render-dispatcher---fun_8001ada4)).
+([world-map.md](world-map/render-paths.md#per-actor-render-dispatcher---fun_8001ada4)).
 
 The port keeps the pose in `keyframe_pose`, a `Vec` rebuilt at each seat, not
 in the game's heap, so neither the NULL block nor the overrun has a

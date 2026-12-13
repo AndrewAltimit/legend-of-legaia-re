@@ -1093,7 +1093,7 @@ Two of the three have since been settled from the bytes, neither by a host.
 reached. `ParticleBurst`'s tick is reached only through a template whose one
 materialising routine has no reference of any form on the disc, so it is filed
 under the ignore list's `unreferenced` rows and the port is removed
-([world-map.md](../subsystems/world-map.md#the-sparkle-burst-has-no-spawner)).
+([world-map.md](../subsystems/world-map/panel-subpanels.md#the-sparkle-burst-has-no-spawner)).
 `ClutBlendFade` closed by its spawner: field-VM `4C DB` installs it through
 `FUN_801E57F0` from descriptor `0x801F2930`, and `world::effects`' blend-fade
 arm (`ClutBlendFx`) drives the port on both hosts. The op has one carrier on

@@ -15,7 +15,7 @@ Disc-gated: `crates/engine-scene-host/tests/field_locomotion_disc.rs` (base grid
 
 ## Town and overworld share the controller
 
-The controller is selected by **game mode**: mode `0x03` loads the field overlay, which contains the single controller. It is runtime-pinned on `map03`; Rim Elm (`town01`) also runs at mode `0x03` (`scripts/scenarios.toml`, the `v0_1_pre_battle_tetsu` anchor). The scene-entry init `FUN_8003aeb0` has an explicit `town_mode` debug-string branch and configures the same player actor (speed `+0x72 = 0x1000`, `+0x6a = 8`) for both. The world-map-walk overlay's locomotion is the same `FUN_801d01b0` over the same grid format; see [`world-map.md`](../world-map.md#overworld-collision--walkability).
+The controller is selected by **game mode**: mode `0x03` loads the field overlay, which contains the single controller. It is runtime-pinned on `map03`; Rim Elm (`town01`) also runs at mode `0x03` (`scripts/scenarios.toml`, the `v0_1_pre_battle_tetsu` anchor). The scene-entry init `FUN_8003aeb0` has an explicit `town_mode` debug-string branch and configures the same player actor (speed `+0x72 = 0x1000`, `+0x6a = 8`) for both. The world-map-walk overlay's locomotion is the same `FUN_801d01b0` over the same grid format; see [`world-map.md`](../world-map/walking.md#overworld-collision--walkability).
 
 ## Environment geometry
 

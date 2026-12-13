@@ -12,7 +12,7 @@ Slot 4 holds motion only. The geometry an animated actor poses is a TMD
 from the global pool `DAT_8007C018`, and the bulk continent terrain comes
 from the kingdom slot-1 TMD pack through `FUN_80043390`'s overlay dispatch
 table at `0x801F8968`
-([`subsystems/world-map.md`](../subsystems/world-map.md#top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers)).
+([`subsystems/world-map.md`](../subsystems/world-map/render-paths.md#top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers)).
 This page also documents that pool and the prim dispatcher, because the
 animated draw passes through both.
 

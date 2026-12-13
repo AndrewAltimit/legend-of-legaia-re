@@ -47,7 +47,7 @@ The forced-slow arm is exclusive of run: `0x801D0350` `j`s to `0x801D03A4`, past
 
 `_DAT_8007B6A8` is the per-scene MAN flag `FUN_8003AEB0` copies from `MAN[1] & 1` - the byte the pause menu's save gate also reads - and it is set on exactly the three kingdom world maps. There the player always takes base step `5` and never runs.
 
-With the `0xC00` speed multiplier each kingdom's entry script gives the player (`CC F8 40 00 0C 00 00`), that is `(5 * 0xC00) >> 12 = 3` units per vsync; the overworld runs at cadence `3`, and the 2-unit stepper rounds the `9` up to the `10` units per tile-step the state-poll captures record. The port, ticking per vsync, pays that `10` out over three ticks; see [`world-map.md`](../world-map.md#overworld-walk-speed-and-clip).
+With the `0xC00` speed multiplier each kingdom's entry script gives the player (`CC F8 40 00 0C 00 00`), that is `(5 * 0xC00) >> 12 = 3` units per vsync; the overworld runs at cadence `3`, and the 2-unit stepper rounds the `9` up to the `10` units per tile-step the state-poll captures record. The port, ticking per vsync, pays that `10` out over three ticks; see [`world-map.md`](../world-map/walking.md#overworld-walk-speed-and-clip).
 
 ### Run is an exclusive or, not a button
 

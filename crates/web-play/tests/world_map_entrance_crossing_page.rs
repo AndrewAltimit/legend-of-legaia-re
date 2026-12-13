@@ -8,7 +8,7 @@
 //! `scripts/pcsx-redux/autorun_entrance_film.lua`) has the player at
 //! `z = 3198` from the crossing vsync to MAIN INIT, the colour tween's actor
 //! installed on that vsync and the frame black 33 vsyncs later
-//! (`docs/subsystems/world-map.md#the-crossing-frame`). The native session
+//! (`docs/subsystems/world-map/entity-tick.md#the-crossing-frame`). The native session
 //! is pinned by `scene_round_trip_disc.rs`; this is the page's half, through
 //! the runtime the browser runs.
 //!

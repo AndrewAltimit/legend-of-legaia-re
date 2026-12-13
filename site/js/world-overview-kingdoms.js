@@ -58,7 +58,7 @@
     unknown:    600,
   };
   /* The walk-view camera each kingdom's zone record composes, read off the
-   * resident overworld states (docs/subsystems/world-map.md#walk-view-camera-retail-model-ram-pinned):
+   * resident overworld states (docs/subsystems/world-map/walk-camera.md#walk-view-camera-retail-model-ram-pinned):
    * pitch (4096 = full turn) and the eye trio's Z (TRZ). The distance haze
    * stands SZ in as eyeZ + 6 * cos(pitch) * distance - the 6x world scale
    * of the base matrix DAT_8007BF10 times the pitch's forward component. */

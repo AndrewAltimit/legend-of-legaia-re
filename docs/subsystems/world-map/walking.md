@@ -1,0 +1,262 @@
+# World map: walking the overworld
+
+Part of [the world map subsystem](../world-map.md): overworld movement, walk speed and clip, collision, the walk components, the pad remap and the axis convention.
+
+## Overworld player movement + region-keyed encounters
+
+`tick_world_map` walks the player from the held d-pad
+(`World::step_world_map_locomotion`, camera-relative, at the field
+controller's [speed](#overworld-walk-speed-and-clip)). On each 128-unit tile
+crossed (`World::live_world_map_tick`) it rolls the scene's region-keyed
+encounter table (`World::set_world_map_regions`), the port of `FUN_801D9E1C`
+([`region_encounter`](../../formats/encounter.md#engine-port-region-keyed-roll)):
+the player's tile selects the first region whose AABB contains it, the
+region's rate increment depletes a step counter, and a `<= 0` counter rolls a
+formation from the region's `[base, base + count)` slice. The latched
+formation (`WorldMapState::pending_encounter`) resolves in the same tick into
+a `SceneMode::WorldMap -> SceneMode::Battle` transition that returns to the
+overworld.
+
+**Walk tick.** The frame driver `FUN_801D1344` calls the field overlay's walk
+tick `FUN_801D0B90` (`jal` at `0x801D16EC`) on the overworld as in a town. So
+the walk-regen passives restore on the continent, the **Incense** window
+(`_DAT_8007B600`) drains there, the region roll skips while it is open (the
+Incense test at `0x801DA174`; the step counter does not move), and its zero
+edge shows the wear-off notice. The tick, the driver, the region roll and the
+notice handler are byte-identical to the PROT 0897 image in the
+`sebucus_overworld_resident` state. Port: `World::tick_world_map` runs the
+same fill (`walk_regen_steps`, bumped on a committed step),
+`World::tick_field_walk_regen`, `World::tick_incense_notice` and the Incense
+gate in `World::live_world_map_tick`
+([field-menu.md](../field-menu.md#command-sub-flows-use--throw-out--arrange)).
+
+**Diagonals.** The field controller's diagonal cut (`speed -= speed >> 2`)
+is gated on the camera block's mode nibble (`0x8007B607 >> 4 == 4`,
+`0x801D05EC..0x801D0614`), and every kingdom camera record holds mode `1`
+(`0x8007B607 = 0x10` on the `map01`, `map02` and `map03` library states). So
+an overworld diagonal walks the cardinal step on each axis: a retail `map01`
+walk film held Up+Right steps `(+10, +10)` every three vsyncs.
+`step_world_map_locomotion` reads the same published mode byte as the field
+walk (`CameraWorld::set_camera_mode_byte`), and runs the controller's terrain
+slow too (`0x801D05B8..0x801D05E8`).
+
+**Heading.** `step_world_map_locomotion` records the heading into the actor's
+`render_26` field, the same field the field path stores.
+
+**Cutscene camera.** While a cutscene timeline that staged op-`0x45` camera
+params owns the overworld, the walk cameras stand down and the hosts render
+the cutscene GTE camera the field prologue scenes use (`compute_scene_camera`'s
+cutscene branch;
+[`cutscene/timeline-port.md`](../cutscene/timeline-port.md)). Retail's Rim Elm
+aerial fly-in is three camera beats in `map01`'s opening record `P2[38]`: a
+snap to the high aerial shot (pitch `735`, H `368`, eye trio
+`(-1268, -3756, 18784)`, focus `(12162, ?, 3510)`), then a
+`45 0B .. apply 900` beat - mode 2, quadratic ease-out on every component -
+descending to pitch `355` / eye trio `(412, -2336, 12384)`, confirmed against
+a per-frame RAM capture of the live camera globals. The player / entity marker
+overlay is hidden while it runs. A beat record without camera beats keeps the
+walk camera. Pin:
+`engine-scene-host/tests/map01_flyin_camera.rs`.
+
+## Overworld walk speed and clip
+
+The overworld's frame pump `FUN_801D1344` and pad controller `FUN_801D01B0`
+are the field overlay's, so the overworld player is the field player with two
+inputs changed:
+
+- **`+0x72 = 0xC00`.** Each kingdom's entry script (`P1[0]`) opens with
+  `CC F8 40 00 0C 00 00`, op `4C` nibble-4 sub-0 aimed at the player: the
+  speed multiplier the pad step folds in and the render scale the animated
+  renderer `FUN_8001B964` applies (`0x8001BA6C..0x8001BAA4`). Every retail
+  overworld state holds `0xC00`; a town holds `0x1000`. The overworld figure
+  is three quarters of its town size.
+- **`_DAT_8007B6A8 = 1`.** The per-scene MAN flag (the save-allow byte) is set
+  on the three kingdom maps only. The pad step's base-step selector then
+  forces the slow step `5` and skips the run test, and while a direction is
+  held it stores the scene-sentinel clip base `99`, which the settle
+  `FUN_801D1BA0` turns into clip `leader + 1` bound from the **scene** bank:
+  body `leader` of the kingdom's own ANM bundle
+  ([`world-map-overlay.md`](../../formats/world-map-overlay.md#per-kingdom-clip-inventory)).
+  Standing stores the idle base `2`, the party-bank idle.
+
+So the step is `(5 * 0xC00) >> 12 = 3` units per `dt`. Retail runs the
+overworld at `dt = 3`, and the 2-unit stepper rounds the `9` up to `10`:
+captured tile crossings on `map01` are `130` units every `39` vsyncs, against
+a town's `128` every `16`.
+
+**Port.** The world-map tick runs the controller's pieces: the base-step
+selector (`World::field_base_step`, reading `_DAT_8007B6A8` as
+`World::party.scene_save_allowed`), the clip-base store, the settle's clip
+tail, the system channel's idle store and the clip advance into the player's
+`pose_frame`. Both hosts draw the player at `World::player_render_scale`. Pin:
+`engine-scene-host/tests/world_map_player_anim_disc.rs` (130 units over 39 ticks).
+
+**Displacement over time.** The port ticks once per vsync. At `dt = 1` the
+3-unit step would round up to `4` every tick, 20% faster than retail's `10`
+every three vsyncs. So the overworld walk computes the step for one retail
+frame at `dt = 3` (`WORLD_MAP_FRAME_STEP`), rounds it to whole 2-unit
+sub-steps, and pays it out over three ticks through a carry
+(`WorldMapState::walk_carry`, cleared on release): `2, 4, 4` units. A town
+needs no carry (`8` walk, `12` run at `0x1000` are whole sub-steps). The
+payout is the port's default (`WorldToggles::smooth_walk`); the
+retail-faithful mode commits the whole `10` on the frame that opens, as
+retail does, so the player stops on a trigger tile and rolls an encounter
+with the frame's full step taken (`map01` walk films: the vozz crossing at
+`z 11654`, a fight rolled at `z 3328`, both on retail's vsync). The press
+that starts a walk reaches the controller two vsyncs late in that mode too
+([field-locomotion](../field-locomotion/frame-law.md#when-the-game-sees-a-press)). The walk
+clip needs no correction: `FUN_800204F8` multiplies its cursor step by the
+same `DAT_1F800393`.
+
+**Hiding and resizing the player.** `+0x72` is also how cutscenes hide the
+player: `FUN_8001B964` returns before drawing an actor whose word is `0`
+(`0x8001B9A0`). The disc carries `CC F8 40 00 00 00 00` throughout its
+cutscene and talk scripts, `CC F8 40 00 10 00 00` to restore, and a few
+tick-counted ramps (`CC F8 40 00 10 64 00`, back to full size over 100
+frames). The branch lands on the routine's shadow tail, so a hidden actor
+still casts its drop shadow. `FUN_8003C83C` resolves `0xF8` to the live player
+whichever script issues the op; the port routes it the same way from every
+runner (`field_step_routed`). A tick-counted form installs a kind-2 slot of
+the generic ramp pool (`FUN_8003C5F0`), which `World::tick_player_scale_ramp`
+lerps each frame; scene entry clears it. A `0` word is `World::player_hidden`
+and `player_render_scale` is `0.0`: the posed mesh collapses on both hosts and
+the drop shadow stays.
+
+## Overworld collision / walkability
+
+Overworld walkability is **not** a separate format. The controller is the
+field locomotion integrator `FUN_801D01B0`, colliding through `FUN_801CFE4C`
+against the per-scene walkability grid at `*(_DAT_1F8003EC) + 0x4000`
+([`field-locomotion.md`](../field-locomotion.md)). The kingdom scenes carry real
+wall data there: the `.MAP`'s `+0x4000..+0x8000` region holds thousands of
+wall sub-cells (high-nibble bits: `map01` about 7968, `map02` about 2283,
+`map03` about 3837). The engine loads it through
+[`Scene::field_collision_grid`](../../../crates/engine-scene/src/scene.rs) and
+steps the player through `World::advance_with_collision`, as on the field.
+
+The world-map capture's copy of `FUN_801CFE4C` matches the field overlay's
+across all 217 instructions (`overlay_0897_801cfe4c.txt`,
+`overlay_world_map_top_801cfe4c.txt`), and the probe offset tables it indexes
+(`DAT_801F21B4`, `DAT_801F2214`) are overlay 0897 data. `FUN_801D01B0` commits
+its axis steps in **2-unit** increments (`addiu v0, v0, 0x2` / `-0x2` on the
+actor's `+0x14` / `+0x18`;
+`overlay_world_map_walk_801d01b0.txt`), so a faster walk takes more sub-steps
+per frame, each re-probing at the same 47-48 unit reach.
+
+The controller runs the remapped pad mask through the wall-slide resolver
+`FUN_80046494` before anything reads it (`jal 0x80046494` at `0x801D03EC` in
+`overlay_world_map_walk_801d01b0.txt`), on the overworld as on the field
+([wall slide](../field-locomotion/per-frame-flow.md#wall-slide-resolution-fun_80046494)): a
+cardinal held into a wall gains the perpendicular bit of the open side and
+skids along it. A retail film of `map03_field_door_hop` with Left held into a
+ridge skids down-left for two frames (`x -20`, `z -20`) and walks on west;
+`World::step_world_map_locomotion` resolves the mask the same way, and the
+engine film holds retail's path to within two units on both legs of a
+Left-then-Down walk.
+
+## The overworld is not one walk component
+
+`map01`'s wall bits split the kingdom into **two** walk components joined by a
+scene. Flooding the grid from Rim Elm's arrival tile `(96, 25)` reaches
+roughly 850 tiles and none of the six `keikoku` (Ravine) mouths; the
+components are separated by at least four 64-unit wall sub-cells everywhere,
+the thinnest crossing near world `(7584, 7584..7776)`.
+
+`suimon` is the crossing. `map01` `P2[18]`, fired by the kind-1 gate-1 trigger
+tiles `(55, 62)` and `(56, 61)` on the northern component, changes scene to
+`suimon`. `suimon`'s records `0`/`1` return to `map01` tile `(54, 61)` on the
+northern side; its record `2` returns to `map01` tile `(59, 61)` on the
+**southern** one. Every `keikoku` mouth (`map01` `P2[21/23/25/27]`, tiles
+`(53, 93)`, `(53, 94)`, `(64, 68)`, `(77, 69)`, `(81, 82)`, `(81, 83)`) is on
+the southern side. So the chapter-1 approach to the Ravine is
+`map01 -> suimon -> map01 -> keikoku`.
+
+Neither `suimon` record carries a spawn gate. The `keikoku` records are gated
+`C1 = 0x193` (blocked *after* the Ravine is cleared), the mist-wall records
+`34`/`35`/`36` `C1 = 0x482`.
+
+**Which chamber of `suimon` the crossing lands in is flag `0x27B`.** `map01`
+`P2[18]` is a two-armed `0x3F`: a `SysFlag.Test 0x27B` at bytecode `+0x0E`
+branches to `+0x2D` when the flag is set, and the two arms name the same scene
+at different entry tiles - `(0x44, 0x2C)` = `(68, 44)` on the clear arm,
+`(0x15, 0x54)` = `(21, 84)` on the set one. Flooding `suimon`'s grid with its
+trigger tiles honoured, `(68, 44)` reaches a few thousand sub-cells and none
+of record `2`'s twenty southern-door tiles; `(21, 84)` reaches the whole scene
+and all twenty. With `0x27B` clear the crossing is a dead end: `suimon` is a
+sluice-gate puzzle, and its own entry script `P1[0]` sets the flag.
+
+[`man_field_scripts::partition2_scene_changes`](../../../crates/engine-field/src/man_field_scripts/scene_triggers.rs)
+recovers the second arm. Two arms differ when the whole destination differs,
+not just the name: a post-beat variant differs by name (`dolk` -> `dolk2`), a
+two-ended pass names one scene twice with different arrival tiles.
+
+## Camera-relative movement remap
+
+The held d-pad is remapped through the camera so "screen up" walks toward the
+top of the screen. Retail's remap is `FUN_800467E8`
+([axis convention](#overworld-axis-convention)).
+`World::world_map_camera_relative_bits(azimuth, sx, sy)` rotates the screen
+delta into world space. The native `play-window` feeds one controller azimuth
+to both the camera and the remap.
+
+The kingdom pack is drawn at raw retail Y-down coordinates and the world-map
+cameras compose a single world Y-negation (the field render's frame). The
+top-view debug camera
+([`window::world_map_camera_mvp`](../../../crates/engine-render/src/window.rs),
+`eye = center + (d cos a, +0.7d, d sin a)`) frames the negated Y range from
+positive Y.
+
+## Overworld axis convention
+
+Retail's overworld walk pins its axes in two places.
+
+**The compass ring.** `FUN_800467E8`, the pad remap, is not a trigonometric
+rotation: it looks the held direction nibble (`pad & 0xF000`) up in the
+eight-entry table at `DAT_800766FC`, adds the integer octant count at
+`gp + 0x2D8`, masks to `& 7`, and writes the ring entry back over the pad's
+direction bits.
+
+| ring index | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| pad bits | `0x1000` | `0x3000` | `0x2000` | `0x6000` | `0x4000` | `0xC000` | `0x8000` | `0x9000` |
+| world dir | Z+ | Z+X+ | X+ | X+Z− | Z− | Z−X− | X− | X−Z+ |
+
+The remap is a whole number of 45-degree steps around a compass turning from
+`+Z` toward `+X`. A rotation count of `0` is the identity: Up walks world
+`Z+`, Right walks world `X+`.
+
+**The step arms.** `FUN_801D01B0` consumes the post-remap bits and steps one
+axis per bit, each arm gated on `FUN_801CFE4C(dir)`:
+
+| bit | probe `dir` | store | world |
+|---|---|---|---|
+| `0x1000` | `2` | `actor[+0x18] += 2` | Z+ |
+| `0x4000` | `0` | `actor[+0x18] -= 2` | Z− |
+| `0x2000` | `3` | `actor[+0x14] += 2` | X+ |
+| `0x8000` | `1` | `actor[+0x14] -= 2` | X− |
+
+Those are the raw PSX d-pad bit positions. `World::advance_with_collision` is
+the port of this table. The routine also writes the facing angle
+`actor[+0x26]` from the ring index as `((index + 4) & 7) * 0x200`, so retail's
+heading `0` is world **Z-**. The engine's `render_26` puts `0` at world
+**Z+** and compensates at the animation-sector lookup
+(`(render_26 + 0x800) & 0xFFF`).
+
+**The port's walk frame is retail's.** Retail's yaw-`0` walk camera is a GTE
+`Rx(pitch)` frame looking down `+Z`: screen-up is `+Z`, screen-right is `+X`.
+`world_map_camera_relative_bits` at azimuth `0` is the identity, and non-zero
+azimuths apply a plain rotation (screen-up -> world `(-sin a, cos a)`,
+screen-right -> `(cos a, sin a)`, determinant `+1`).
+
+Locomotion never runs under the top-view debug camera
+(`step_world_map_locomotion` early-returns in top view), which frames azimuth
+`0` from `+X` with a reflected screen frame; a mover under that camera would
+need its own remap.
+
+Two tests pin this. `crates/engine-shell/tests/world_map_camera_remap.rs`
+projects the chosen world direction through the walk-view composition for
+every azimuth, and fails on a single-axis sign flip because a reflection and a
+rotation project differently.
+`crates/engine-core/tests/world_map_axis_convention.rs` pins the bit-to-axis
+table above, mover-follows-remap agreement, and the frame's handedness
+(`Up x Right = -1` in world XZ at every azimuth).

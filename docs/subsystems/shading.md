@@ -226,7 +226,7 @@ unchanged). Scenes that do use it:
   [`cutscene/tint-sepia.md`](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look)).
 - **The world map** cues the walk-view ground toward `0x100` and each
   decoration toward `0xD0` by depth
-  ([`world-map.md`](world-map.md#ground-texturing)).
+  ([`world-map.md`](world-map/ground-texturing.md#ground-texturing)).
 - **Battles** cue the procedural ground grid and every actor
   (next section).
 - **The battle backdrop** is cued at `IR0 = 1` even at rest, and the op's
@@ -342,7 +342,7 @@ closing `43 12` / `43 13` wipe and the next one's head raises it again. The
 credits panels stand with it down: the draw environment's `E1` word of `edbylon`,
 `edkorout`, `edretoin`, `edson` and `edstati3` is `0x41F`. The overworld draws
 undithered whatever the word says, from the draw-mode packet in its farthest
-bucket ([sky band](world-map.md#sky-band-fun_801f73e4)). `World::toggles.draw_dither` carries the word,
+bucket ([sky band](world-map/terrain-placing.md#sky-band-fun_801f73e4)). `World::toggles.draw_dither` carries the word,
 and both hosts gate PSX mode's dither on it. With dither on, a 4x4 ordered offset is added before each
 channel is cut to 5 bits, which is where the fine cross-hatch on gradients
 comes from. The offsets run `-4..3`, so a dithered channel averages half a

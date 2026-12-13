@@ -107,7 +107,7 @@ a dependent crate.
   Engine-core's `world_map_panel_host` holds the
   HUD queries that read the world (the suppress gate, the view mode, the
   rearm term, the present-party rows); see
-  [`docs/subsystems/world-map.md`](../../docs/subsystems/world-map.md#the-panel-actor-state-machines).
+  [`docs/subsystems/world-map/panel-actors.md`](../../docs/subsystems/world-map/panel-actors.md).
   `map_display` is the L1 map display (game mode `0x0D`, PROT 0981): the
   top-down survey screen with a label over every discovered place.
 

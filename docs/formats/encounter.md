@@ -93,7 +93,7 @@ Parsers: `legaia_scene_formats::man_section::FormationRecord` (the MAN row, keep
 
 ## Reader
 
-`FUN_801DA51C` is the world-map / field entity tick ([`subsystems/world-map.md`](../subsystems/world-map.md#fun_801da51c---world-map-entity-tick)). `s1` is the actor record. Its confirm state first tests the predicate byte:
+`FUN_801DA51C` is the world-map / field entity tick ([`subsystems/world-map.md`](../subsystems/world-map/entity-tick.md#fun_801da51c---world-map-entity-tick)). `s1` is the actor record. Its confirm state first tests the predicate byte:
 
 ```mips
 801da5f8  lw v0,0x94(s1)         ; v0 = encounter_record_ptr = actor[+0x94]

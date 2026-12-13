@@ -128,7 +128,7 @@ into the `.MAP`.
   kind-0 teleport row in the `.PCH`. The scripted-motion VM has no scene-change opcode.
 - Unexplained: `urudre2` returns to `map01` (Drake) while `uru` exits to `MAP03` (Karisto).
 
-Owning page: [`world-map.md`](../../../subsystems/world-map.md#uru-mais-and-jouine-exits-carried-by-the-pch-sidecar).
+Owning page: [`world-map.md`](../../../subsystems/world-map/hub-sweep.md#uru-mais-and-jouine-exits-carried-by-the-pch-sidecar).
 
 ### The upper-case destination fold
 

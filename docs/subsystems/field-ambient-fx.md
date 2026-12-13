@@ -1268,7 +1268,7 @@ the four (`0x801F8DC8..0x801F8E04`), and links the cell at bucket
 (`0x801F89E8..0x801F89F8`). The fog links at `(SZ - 0x10) >> 5` of the same
 base pointer, so the two keys are on one scale. The `gp - 0x2D1` bit-`0x10`
 choice between `max(SZ) >> shift` and `AVSZ` that
-[`world-map.md`](world-map.md#per-slot-delta-vs-scus-sibling) records is the
+[`world-map.md`](world-map/render-paths.md#per-slot-delta-vs-scus-sibling) records is the
 mesh leaves' (the landmarks'), not the ground's.
 
 ```text

@@ -27,7 +27,7 @@ Addresses in this neighbourhood that are **not** handlers:
 
 Read any of them with `scripts/ghidra-analysis/disasm-overlay-fn.py --base 0x801CE818`.
 
-**`FUN_801EE328`, the Rula travel-art handler,** is the actor that locks player input and scrolls the player's `+0x16` (also the dev-menu "ON RULA," MAP CHANGE warp applier; [`world-map.md`](../world-map.md#field-overlay-actor-state-machines-sparkle--travel-magic--dev), [`functions/world-map.md`](../../reference/functions/world-map.md)). A 5-state actor SM on `+0x54`, 171 instructions:
+**`FUN_801EE328`, the Rula travel-art handler,** is the actor that locks player input and scrolls the player's `+0x16` (also the dev-menu "ON RULA," MAP CHANGE warp applier; [`world-map.md`](../world-map/panel-subpanels.md#field-overlay-actor-state-machines-sparkle--travel-magic--dev), [`functions/world-map.md`](../../reference/functions/world-map.md)). A 5-state actor SM on `+0x54`, 171 instructions:
 
 | `+0x54` | What it does |
 |---|---|

@@ -337,14 +337,14 @@ player `(12194, 3550)`, and retail's 6x overworld scale, carried by the
 rotation matrix, scales the world about the focus; the port scaled it about
 the player, which slid the whole frame about 25 px sideways at that depth
 with every camera word on retail's
-([world-map](../../subsystems/world-map.md#walk-view-camera-retail-model-ram-pinned)).
+([world-map](../../subsystems/world-map/walk-camera.md#walk-view-camera-retail-model-ram-pinned)).
 
 The same record re-skins Rim Elm's landmark: `CC 08 50 20 00` puts record 8
 on model `32`, the village the frame's foreground shows. The engine had run
 the op without drawing it - the swap landed on no table a host read, and the
 landmark's context sat on its key tile two tiles north of the object, so the
 record's own `A3 08 60 17` read as a move - and drew the `.MAP` slot's mesh
-in its place ([world-map](../../subsystems/world-map.md#placed-actors-and-the-mesh-resolver)).
+in its place ([world-map](../../subsystems/world-map/terrain-load.md#placed-actors-and-the-mesh-resolver)).
 
 The `credits_*_pcsx` rows are the same vignettes captured on PCSX-Redux,
 played on from the ending's Rim Elm. Its south gate band (`town0e` `P2[6]`)

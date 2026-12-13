@@ -1347,7 +1347,7 @@ Two scene-scoped facts intersect at the overworld:
 The overworld is not a separate mode: all three kingdom overworlds are
 field-run scenes at `game_mode 0x03`, walked by the same `FUN_801D1344` ->
 `FUN_801D01B0` chain as a town (see
-[`world-map.md`](world-map.md#overworld-collision--walkability)). The
+[`world-map.md`](world-map/walking.md#overworld-collision--walkability)). The
 controller's base-step selector takes its `s4 = 5` arm at `0x801D0354` exactly
 when `_DAT_8007B6A8` is set. `FUN_801E76D4` is not a second controller needing
 a Start arm: it is the top-view debug renderer, its `DAT_801F2B94 == 0` branch

@@ -2000,7 +2000,7 @@ So the retail `+0x196` array is
 Goods x 3. The byte of the weapon pair a character does not use is the
 Ra-Seru byte; no row resolver names it, so the Equip screen neither shows nor
 changes a Ra-Seru. The hub's
-[equipment sub-panel](world-map.md#the-per-entry-equipment-sub-panel)
+[equipment sub-panel](world-map/panel-subpanels.md#the-per-entry-equipment-sub-panel)
 resolves `(+7 & 0x60) >> 5` to the same four destinations.
 
 `FUN_801CF760` uses the same indirection for its armament writes (`bne
@@ -2387,7 +2387,7 @@ libsnd's monaural fold (`AudioSink::set_mono`, per voice only - see
 field party HUD's idle delay (`WorldToggles::field_hp_display`, read through
 `world_map_panel_host::field_hud_view_mode`: `0x28` frames, `0xA0` frames, or
 no HUD - see
-[`world-map.md`](world-map.md#fun_801d0d38---the-field-party-hud)); the rest
+[`world-map.md`](world-map/panel-actors.md#fun_801d0d38---the-field-party-hud)); the rest
 persist in the engine's options config file.
 
 The settings window is retail's ten rows on every host. The port's one
