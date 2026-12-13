@@ -640,7 +640,7 @@ sides.
 
 ### Where in its vsync does the score's calc run?
 
-*Status:* resolved (the place; not which vsyncs) - grade `disassembly` (the chain) + `capture` (PCSX-Redux cycle stamps, mednafen recordings)
+*Status:* resolved (the place and which vsyncs' law; the vsyncs themselves are not predictable) - grade `disassembly` (the chain) + `capture` (PCSX-Redux cycle stamps, mednafen recordings)
 
 At one of two places. `SsSeqCalc` is chained onto interrupt `0` behind libetc's vsync handler
 (`FUN_80062D98`: `FUN_80060550`, then the word `0x8007A910`), and libetc's dispatcher
@@ -651,5 +651,9 @@ second happens only while a CD-XA clip plays, on about half its vsyncs in a Thee
 mednafen it keys that vsync's notes about `31` samples ahead: the nine early flushes of
 `zora_glare_petrify_pre`'s `cast` row, not a vsync of tick phase
 ([the calc's place in the vblank](../../subsystems/audio/pcm-cast-core.md#the-calcs-place-in-the-vblank)). Which
-vsyncs is the CD interrupt's timing against the vblank, which neither the port nor its oracle
-carries.
+vsyncs is whether the vblank asserts inside a CD poll's service: a mednafen state stepped frame
+by frame shows it on every early flush of Glare's and Theeder's casts and on none of the on-time
+ones. The polls' phase against the vblank is independent from one vsync to the next (about `.28`
+of a voiced span's vsyncs land in a poll), and even mednafen's own saved generator with a fitted
+service time misses the next frame's interrupt by a median `2`k cycles, so neither the port nor its
+oracle can say which vsyncs.

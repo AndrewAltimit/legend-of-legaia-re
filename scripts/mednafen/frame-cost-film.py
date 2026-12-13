@@ -9,7 +9,8 @@ the ring's newest entry, the GPU draw-time model (`gpu_cost.py`) of the table th
 was handed last (`*_drawn`) and of the one the CPU builds (`*_cur`), in hblanks (`gpu_*` +
 `dma_*` on DuckStation's costs, `med_*` the whole wait on mednafen's own rules), and the
 CPU's PC and `ra` at the frame boundary, with the clip sequencer's state word and the CD
-controller's counters (`PSRCounter`, the cycles its drive state has left). Numbers only: it changes nothing and gates
+controller's counters (`PSRCounter`, the cycles its drive state has left), and `in_irq`, whether
+the vblank asserts inside an interrupt's service (the score's calc runs early that vsync). Numbers only: it changes nothing and gates
 nothing. Steps the emulator as `drive-timeline.py` does (advance-frame and save-state
 keys through xdotool on a private Xvfb).
 
@@ -60,7 +61,16 @@ def row(path, image=None):
                 # The CD: the clip sequencer's state `gp+0x928` and the drive's own counters.
                 xa=u32(ram, 0x8007BC40), drive=s32(var('DriveStatus')), psr=s32(var('PSRCounter')),
                 cmd=var('PendingCommand'), cmd_phase=var('PendingCommandPhase'), cmd_left=s32(var('PendingCommandCounter')),
-                head=var('CurSector'), target=var('SeekTarget'), mode=var('Mode'))
+                head=var('CurSector'), target=var('SeekTarget'), mode=var('Mode'),
+                # In an exception at the boundary (the vblank's assertion): the CPU's status word has
+                # its interrupts held (`IEc` clear), so libetc's dispatcher, looping on the CD poll's
+                # interrupt, takes the vblank and runs the score's calc early that vsync.
+                in_irq=in_irq(b))
+
+def in_irq(b):
+    i = b.find(bytes([8]) + b'CP0.Regs')
+    if i < 0: return None
+    return int(not struct.unpack_from('<I', b, i + 9 + 4 + 12 * 4)[0] & 1)
 
 def main():
     ap = argparse.ArgumentParser()
