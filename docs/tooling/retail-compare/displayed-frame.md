@@ -43,7 +43,9 @@ still shows the frame before, the party HUD up and the target plaque over it.
 - **The walk back stops at the results table's origin**
   (`camera_align::results_passes_back`): the framing before the results stood
   still. The win's RAM still holds the load window's stand-off, the wipe's one
-  pass along the results table, each read off its one capture.
+  pass along the results table, each read off its one capture. Behind that
+  origin the walker tasks name the wipe's frame
+  ([an arm halted inside its pass](#an-arm-halted-inside-its-pass)).
 
 With the label the Done band's list wipe removes
 ([settled](../../reference/re-settled-threads/battle.md)), the wipe reads
@@ -353,6 +355,27 @@ stand-off's endpoint), the focus on `(681, -117)` and then `(679, -119)`, and
 the results table's arc is its whole `369`: the frame stands on yaw `3100` with
 that focus, `image` `.570` to `.883`. Grade `disassembly` for the tasks,
 `capture` for the still.
+
+## An arm halted inside its pass
+
+A wipe's last action pass arms case 6 on the drifted yaw counter as every
+action pass does, and the sequencer's results frame arms the results table
+behind it in the same pass (`0x8004FC80..0x8004FC90`). The action's task is
+halted before the walker runs it, so the pool holds two dead tasks standing on
+the same angles: the one the pass before walked there, and this one, armed from
+it with its whole gap still in its arc. The arcs alone do not tell them apart.
+The task that walked set out from where a third task stood, and the halted one
+has no such predecessor at the arc it holds, which is how the chain picks
+(`walker_tasks::displayed_raw_pose_on`); a wipe's results capture runs the chain
+across the whole display lag for it.
+
+`battle_jou_party_wipe_results_retail` holds the results table `(35, 484)` at
+yaw `792`, one pass from `897`, and dead tasks to `910` (by `2`, arc `13`),
+`906` (by `1`, arc `9`) and `902` (by `1`, arc `8`): the counter's `4` a pass at
+step `3`. The `906` task walked `894` to `897`, from where the `902` task left
+the yaw, and the `910` task never ran. The frame stands on yaw `894` over TR z
+`4923` and reads `.9991`, against `.619` on the arming pass's origin `897`.
+Grade `disassembly` for the tasks, `capture` for the still.
 
 ## A wipe's hold turns with the sequencer's counter
 

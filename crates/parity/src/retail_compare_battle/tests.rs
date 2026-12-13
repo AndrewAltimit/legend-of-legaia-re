@@ -4646,6 +4646,53 @@ fn put_walker_task(
     }
 }
 
+/// `battle_jou_party_wipe_results_retail`: the wipe's last action pass armed
+/// its case 6 on the drifted counter (yaw to `910` by `2`, arc `13`) and the
+/// results frame behind it armed the results table in the same pass, so that
+/// task never walked. Two dead tasks stand on yaw `897`: it, and the one the
+/// pass before walked there (to `906` by `1`, arc `9`), which set out from
+/// where the task before it stood (`902` less `8`). The frame two passes back
+/// is that one's, yaw `894` over TR z `4923`.
+#[test]
+fn an_arm_halted_inside_its_pass_is_not_the_task_that_walked() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let table = |yaw: (i16, i16), z: i16| {
+        [
+            (0, 0),
+            yaw,
+            (0, 0),
+            (0, 0),
+            (0, 1280),
+            (z, 4915),
+            (0, 870),
+            (0, 0),
+            (0, -850),
+        ]
+    };
+    let live = table((-35, 484), -1);
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B792, 792);
+    put32(&mut ram, 0x8008_40BC, 1280);
+    put32(&mut ram, 0x8008_40C0, 4917);
+    put32(&mut ram, 0x8008_9118, 870);
+    put32(&mut ram, 0x8008_9120, (-850i32) as u32);
+    put_walker_task(&mut ram, ctx, 103, false, live, [0, 308, 0]);
+    put_walker_task(&mut ram, ctx, 102, true, table((2, 910), -1), [0, 13, 0]);
+    put_walker_task(&mut ram, ctx, 100, true, table((1, 906), -1), [0, 9, 0]);
+    put_walker_task(&mut ram, ctx, 123, true, table((1, 902), -1), [0, 8, 0]);
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]).expect("a chain");
+    assert_eq!((pose[1], pose[5]), (Some(894), Some(4923)));
+    // Without the task the walker set out from, nothing tells the two apart.
+    put32(&mut ram, 0x8007_C5AC + 123 * 0xD8 + 0x0C, 0);
+    assert_eq!(walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]), None);
+}
+
 /// `battle_jou_gala_finisher_results_retail`: the results table (yaw to
 /// `2732` by `31`, arc `369`) was armed on a pass the state was saved inside,
 /// before the walker ran, so the live words are where the load window's last

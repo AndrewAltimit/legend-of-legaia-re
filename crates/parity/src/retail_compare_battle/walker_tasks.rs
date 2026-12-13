@@ -293,6 +293,34 @@ pub(super) fn displayed_raw_pose_on(
                 theirs.0.max(own.0) <= theirs.1.min(own.1)
             });
         }
+        // Still several, all left standing on the same angles: one walked
+        // there and the rest were armed from it and halted inside the same
+        // pass, before the walker ran (a wipe's last action pass arms its
+        // case 6 and the results frame behind it arms the results table,
+        // `0x8004FC80..0x8004FC90`). The one that walked set out from where
+        // yet another task stood; a task that never walked has no such
+        // predecessor at the arc it still holds.
+        if found.iter().any(|f| f.1 != found[0].1) {
+            let older = steps.get(consumed + 1).copied().unwrap_or(steps[consumed]);
+            let walked = |prior: &Task| {
+                dead.iter().any(|z| {
+                    **z != *prior
+                        && (0..2).any(|k| prior.inc[k] != 0)
+                        && (0..2).all(|k| {
+                            prior
+                                .angle_before(k, older)
+                                .is_some_and(|a| z.angle_after(k) == a)
+                        })
+                })
+            };
+            let n = found.iter().filter(|f| walked(f.1)).count();
+            let first = found.iter().find(|f| walked(f.1)).map(|f| f.1);
+            if first.is_some_and(|p| found.iter().filter(|f| walked(f.1)).all(|f| f.1 == p))
+                && n > 0
+            {
+                found.retain(|f| walked(f.1));
+            }
+        }
         let Some(&(t, prior, b, d)) = found.first() else {
             // The oldest pass back with its predecessor gone: its own arcs.
             return (consumed + 1 == steps.len()).then(|| before(&task, &pose, rest));

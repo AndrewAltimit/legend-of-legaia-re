@@ -1571,8 +1571,15 @@ impl RetailBattle {
             let confirmed = older.is_none() && steps != [frame_step(ram); 2];
             // The walker tasks' chain walks the whole display lag, across
             // whatever tables its passes ran (`walker_tasks`).
+            // A wipe's results table is armed behind the last action pass's
+            // own case 6, whose tasks the pool still holds, so its chain runs
+            // the whole lag across the arming pass where the table's own walk
+            // back stops on it (`battle_jou_party_wipe_results_retail`).
+            let wipe = game_anchors::u8_at(ram, ctx + 0x13) >= 3;
             let lag_steps: Vec<u8> = (0..usize::from(
-                results_passes_back(ram, ctx, DISPLAY_LAG_PASSES).unwrap_or(DISPLAY_LAG_PASSES),
+                results_passes_back(ram, ctx, DISPLAY_LAG_PASSES)
+                    .filter(|&n| !(wipe && n > 0))
+                    .unwrap_or(DISPLAY_LAG_PASSES),
             ))
                 .map(|n| steps.get(n).copied().unwrap_or(frame_step(ram)))
                 .collect();

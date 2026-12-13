@@ -189,7 +189,9 @@ pub(super) fn tween_passes_back(action_state: u8, yaw_counter: u16, passes: u16)
 ///   `battle_jou_party_wipe_results_retail` (hold `3`, yaw `792`, results
 ///   table to `484`) the live pose had walked one pass: a yaw sweep of the
 ///   frame's sky reads best one pass back, at `897` (sky error `3.2`,
-///   against `7.9` at `875`, `9.5` at `920`, and the two-pass `1035`).
+///   against `7.9` at `875`, `9.5` at `920`, and the two-pass `1035`). The
+///   pass behind that origin was the action's own, which the walker tasks
+///   name (`894`; the chain runs the whole lag on a wipe).
 ///
 /// Whether the live pose has walked the arming pass is read off the outcome,
 /// one capture each; a mid-pass save of the win's heavier results pass is the
