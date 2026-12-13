@@ -794,6 +794,45 @@ mod tests {
         }
     }
 
+    /// A corner on the pixels keeps its depth and stands at the middle of
+    /// the pixel the GTE's divide writes: half a pixel past `IR * (H / SZ)`
+    /// on each axis, so a camera that floors it lands on retail's `SX`.
+    #[test]
+    fn a_corner_on_the_pixels_stands_mid_pixel_on_its_depth() {
+        let pose = battle_pose();
+        let place = ActorGtePlace::battle(&pose);
+        let n = place.node(0, [200.0, -40.0, -300.0], [0.3, 1.1, 0.0], 0x1000);
+        let verts = [[37i16, -120, 5], [-64, 0, 64], [300, 200, -100]];
+        let mut p = verts.map(|v| v.map(f32::from));
+        place.place_node_on_pixels(&n, 0x1000, &mut p);
+        let view = FieldGteView::from_battle_pose(&pose);
+        let h = i32::from(view.h);
+        for (p, v) in p.iter().zip(verts) {
+            let e = n.eye_point(v);
+            let raw = [p[0] / 4.0, -p[1] / 4.0, p[2] / 4.0].map(f64::from);
+            let got: [f64; 3] = std::array::from_fn(|r| {
+                (0..3)
+                    .map(|c| f64::from(view.rot.m[r][c]) * raw[c])
+                    .sum::<f64>()
+                    / 4096.0
+                    + f64::from(view.tr[r])
+            });
+            assert!(
+                (got[2] - f64::from(e[2])).abs() < 0.01,
+                "depth {got:?} {e:?}"
+            );
+            let q = crate::gte::gte_divide(view.h, e[2] as u16).0;
+            for a in 0..2 {
+                let s = (i64::from(e[a]) * q) >> 16;
+                let px = got[a] * f64::from(h) / got[2];
+                assert!(
+                    (px - (s as f64 + 0.5)).abs() < 0.01,
+                    "axis {a}: {px} vs {s}"
+                );
+            }
+        }
+    }
+
     /// An effect quad's sides are its half-extents exactly, about a floored
     /// centre.
     #[test]
