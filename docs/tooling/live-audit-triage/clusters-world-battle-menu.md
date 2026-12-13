@@ -57,9 +57,9 @@ section.
 
 ## The battle cluster
 
-Six disclosures in the `engine-vm` battle band named the wrong blocker:
+Six rows in the `engine-vm` battle band, with the blocker their disclosure named and what holds:
 
-| Anchor | The clause that was wrong | What holds |
+| Anchor | Named blocker | What holds |
 |---|---|---|
 | `801dceac` `target_group_aim` | `bearing_12bit` is unwired for want of the arctan LUT | live on every enemy-cursor step, over `approx_arctan_lut` |
 | `80046a20` `gauge_colors` | the HUD's bar colour is a constant of the widget | a per-frame index, from the readout-tint siblings |
@@ -105,7 +105,7 @@ the target picker to an applier that heals one roster member.
 `root_menu_confirm_route` is `WIRE`: its seven sub-screen ids are distinct, so
 `FieldMenuSession` resolves the confirmed row through the id.
 
-Facts the re-read established, owned by
+Facts owned by
 [`save-screen.md`](../../subsystems/save-screen.md) and
 [`field-menu.md`](../../subsystems/field-menu.md#top-level-pause-menu):
 
@@ -331,12 +331,10 @@ Around forty-five disclosed-inert anchors spread over `engine-core`'s SCUS
 leaf kernels, overlay/CD/MDEC plumbing, mode entry, cutscene elements and
 effect ribbon; `engine-vm`'s SCUS helpers, VRAM rect copy, title primitives,
 panel backread and world-map overlay leaves; plus single anchors in `asset`,
-`mdec` and `engine-audio`. None is `FALSE INERT`. What the cluster produced
-instead is a **measurement**, because every anchor was put through the
+`mdec` and `engine-audio`. None is `FALSE INERT`. Every anchor is put through the
 five-form reference scan
 ([`address-reference-scan.md`](../address-reference-scan.md)) before its
-disclosure was read, and the scan disagreed with the disclosure often enough
-to be the point of the exercise.
+disclosure is read.
 
 ### Two anchors are retail-unreachable
 
@@ -345,19 +343,13 @@ to be the point of the exercise.
 **no reference of any form** across all 1234 images (SCUS and the 1233 PROT entries), including the raw bytes of
 every extracted PROT entry. The decode loop reaches the
 blocking waits through the DMA kick routines `FUN_801CFFDC` / `FUN_801D0070`
-instead, which call `FUN_801D0100` / `FUN_801D0198` directly. The module had
-described the wrappers as the entries "every decode step funnels its channel
-waits through"; that is now recorded the other way round, as code the game
-links and never calls. This is the bucket a wiring worklist has no slot for:
-the honest verdict is neither `WIRE` nor a prerequisite, but "no host call
-could correspond to anything".
+instead, which call `FUN_801D0100` / `FUN_801D0198` directly. The wrappers are
+code the game links and never calls: no host call could correspond to anything,
+so the verdict is neither `WIRE` nor a prerequisite.
 
-### Nine disclosures named a blocker that already exists
+### Disclosures whose blocker already exists
 
-Each of these read as a correct disclosure and would have survived another
-audit. They are listed with what the scan or a catalog lookup found instead.
-
-| Anchor | The reason said | The measurement says |
+| Anchor | The reason said | The scan or the catalog says |
 |---|---|---|
 | `801dea50` `action_effect_script` | the caller is the battle-action SM `FUN_801E295C` | no reference of any form inside that overlay image; both `jal`s are in the anim-node tick `FUN_80047430`, ported and live |
 | `800265e8` `seed_boot_offset_table` | nothing in the corpus indexes `0x800917B0` | `FUN_8002630C` indexes it by VAB slot for `SsVabOpenHead`; the words are the per-slot SPU bases, already ported |
@@ -365,17 +357,15 @@ audit. They are listed with what the scan or a catalog lookup found instead.
 | `80031ae4` `float_tween` | the label emitter `FUN_80032434` is not ported | it is ported; and the sibling draw pass `FUN_80031D00` named alongside it is ported **and live** |
 | `801d841c` `save_screen_spawn` | nothing wants a flash element at all | it is not a flash element - descriptor `0x800706BC` names the save/load screen driver; and `FUN_801ED308` calls it, ported and live |
 | `801d5e20` `shift_primitive_colours` | no caller | the field VM's op `0x4C` nibble-E sub-6 arm, whose host hook has an empty body |
-| `801e5b4c` `aggregate_slot_stats` | the engine's equip screen has its own aggregator | the retail consumer is the hub entry list's sub-draw; the marker its live port emitted is now the sub-draw itself |
-| `800468a4` `enqueue` | the field-VM hook has no renderer | that is one route; the actor tick's kind-7 draw arm is the other, and it is live. The hook has a body now - `World::apply_vram_rect_copies` over the software VRAM - so only the kind-7 arm is still open |
+| `801e5b4c` `aggregate_slot_stats` | the engine's equip screen has its own aggregator | the retail consumer is the hub entry list's sub-draw; its live port is the sub-draw itself |
+| `800468a4` `enqueue` | the field-VM hook has no renderer | that is one route; the actor tick's kind-7 draw arm is the other, and it is live. The hook's body is `World::apply_vram_rect_copies` over the software VRAM, so only the kind-7 arm is open |
 | `8001fa00` `init_identity_index_list` | the emitter that pops the list is unported | true, but the *seeder* is MAIN_INIT, which is ported |
 | `80035c00` `set_pair` | writing it from the menu host would invent state | the writers are three sites in the battle action resolver, not a menu |
 
-The shape worth generalising: **a disclosure is most often wrong about the
-half of the chain it did not have to look at.** Seven of the ten got the
-engine side right and the retail side wrong, and the retail side is the one a
-scan can settle mechanically.
+A disclosure is most often wrong about the retail half of the chain, the half a
+scan settles mechanically.
 
-### The rest measured honest
+### Disclosures the scan confirms
 
 `panel_backread_loader` (one reference, the unported `FUN_80025358`),
 `morph_weight_apply` (the template word at descriptor `0x8007068C + 8`, exactly
@@ -390,19 +380,13 @@ has **no `jal` anywhere**, and its one reference is the mode-table slot
 `mode_table[24] + 0x10` at `0x800709DC`, a table `legaia_game_tables::mode_table`
 already parses from the disc.
 
-### One `WIRE`, since closed
+### The save-screen hand-off
 
-`save_screen_spawn` (`801d841c`), whose call site is `PanelActorHost`'s handler
-for the fade/flash actor's phase-1 arm in
-`crates/engine-field/src/world_map_panel_host.rs`. The handler saved and cleared
-the tint triple and stopped, dropping the spawn.
-
-Reading the callee before wiring it changed what the wire *is*. `FUN_801D841C`
-allocates from descriptor `0x800706BC`, whose handler word is the in-field
+`save_screen_spawn` (`801d841c`) is wired from `PanelActorHost`'s handler for
+the fade/flash actor's phase-1 arm in
+`crates/engine-field/src/world_map_panel_host.rs`. `FUN_801D841C` allocates from descriptor `0x800706BC`, whose handler word is the in-field
 save/load screen driver, and writes `1` to `+0x5C` of the **returned** actor -
-that driver's save-vs-load discriminator. So the arm is a save-screen hand-off,
-and the routine's old name was for a reading of the bytes that the descriptor
-table falsifies. Wiring it also identified the actor's parking releaser: the
-menu overlay's save-side UI, which is the only other writer of the two globals
+that driver's save-vs-load discriminator. So the arm is a save-screen hand-off.
+The actor's parking releaser is the menu overlay's save-side UI, which is the only other writer of the two globals
 the two halves share. Both are written up in
 [`world-map.md`](../../subsystems/world-map/panel-subpanels.md#the-save-screen-hand-off).
