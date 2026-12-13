@@ -132,6 +132,24 @@ placement's own eye points: the node chain `ActorGtePlace::node` ports
 (`FUN_8001ADA4`) is not yet the one those draws take, and its floors are open. Grade
 `capture` (the films and stills above).
 
+The probe splits by kind (`LEGAIA_DIAG_FX_EYE=parts,partsrel,kind4,k4sprite,k4spritesplit,k4ribbon,k4ring,shadows,billboard`),
+and Death Game's whole gain is in one: its cards are the sprite arm's unsplit
+quads. `FUN_8002A5A4` writes the quad's corners as whole halfwords, each
+half-extent halved toward zero (`0x8002A674..0x8002A6C8`), and case 4 falls into
+the model draw, which loads the camera times the node's scaled rotation with the
+translation the dispatcher's `MVMVA` stored (`0x8001B240..0x8001B408`) before the
+quad leaf's `RTPT`: exactly the chain `ActorGtePlace::node` and
+`place_node_eye` compute. Such a quad is placed on retail's pixels by default
+(`FxPlacement`'s `on_pixels`, `ActorGtePlace::place_node_on_pixels`, both hosts):
+each corner is divided as the GTE divides (`H / SZ` through `gte_divide`) and
+handed back at the middle of that pixel on its own depth, so a float camera floors
+onto retail's `SX` / `SY` whichever way its rows round
+(`taiku_puera_death_game` strict `.9942`). A quad the colour word sends to bank
+3's split leaf (`FUN_80045BB4`, sixteen `GT3`s) keeps the float read: under the
+eye points Bubble Crush's split bubbles fall (`s84` `.9847` to `.9763`), so its
+pieces do not take the corners' law, and which floors they take is open. Grade
+`disassembly` + `capture`.
+
 The field and the overworld place their effect parts and draw-kind-4 nodes the
 same way, through the frame's field camera (`ActorGtePlace::new`, both hosts'
 `exact_actor_place`): the render dispatcher `FUN_8001ADA4` is one routine for
