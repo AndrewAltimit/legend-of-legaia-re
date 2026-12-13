@@ -206,6 +206,7 @@ mod rayman_bridge_collapse_disc;
 mod region_battle_setup_disc;
 mod region_encounter_disc;
 mod restaged_model_cost_disc;
+mod restaged_object_cost_disc;
 mod retock_counter_press_disc;
 mod rikuroa_summit_ladder_disc;
 mod rim_elm_ambush_disc;

@@ -1695,7 +1695,12 @@ impl World {
     ///
     /// REF: FUN_80024E08 (the re-stage writes `+0x64` and reloads the mesh)
     pub fn field_live_model_cost(&self, slot: u8) -> Option<std::sync::Arc<LiveModelCost>> {
-        let id = *self.npcs.models.get(&slot)?;
+        self.field_model_id_cost(*self.npcs.models.get(&slot)?)
+    }
+
+    /// The mesh live model id `id` names, as the frame-cost model walks it
+    /// ([`Self::field_live_model_cost`]), cached per id.
+    pub fn field_model_id_cost(&self, id: i16) -> Option<std::sync::Arc<LiveModelCost>> {
         if let Some(c) = self.field_cost_live_models.borrow().get(&id) {
             return c.clone();
         }
@@ -1939,7 +1944,33 @@ impl World {
         // props (`+0x72 = 0`) behind the camera at vsync `1394` of
         // `uru_p2_32` each cost `2524` cycles on retail's walk.
         let zero_scale = self.object_zero_scale_keys();
+        // A re-staged placed object draws the mesh the re-stage loaded: op
+        // `4C 50` from the object's own script, or a bound stream's op
+        // `0x0E`, both through `FUN_80024E08`, which writes the id to `+0x64`,
+        // clears the clip (`sh zero,0x5c(s0)` at `0x80024E24`) and reloads
+        // the mesh (`FUN_80020F88`). With no clip the walk takes the static
+        // arm (draw kind `5`) over the new mesh's one transform. Only the
+        // first placement of a bind record carries the record's actor
+        // (`field_env::stream_bound_draws`), as the hosts draw it. `korb3`'s
+        // two far-corner panels at `(4800, 3520)` (records `0x11` / `0x13`)
+        // hold models `56` / `55` there, `48` primitives each, where their
+        // `.MAP` meshes carry `156`.
+        let mut bound_seen = std::collections::BTreeSet::new();
         for p in &table.placed {
+            let restaged = p
+                .bind
+                .filter(|&r| bound_seen.insert(r))
+                .and_then(|r| self.npcs.object_models.get(&usize::from(r)).copied())
+                .filter(|id| (0..0xF0).contains(id))
+                .and_then(|id| self.field_model_id_cost(id));
+            let live_placed;
+            let (p, live_geom) = match restaged.as_deref() {
+                Some(l) => {
+                    live_placed = l.as_placed(p);
+                    (&live_placed, Some(&l.posed.rest))
+                }
+                None => (p, None),
+            };
             let moved = moves
                 .as_ref()
                 .and_then(|m| p.object.and_then(|k| m.get(&k).copied()));
@@ -1975,10 +2006,10 @@ impl World {
                 f.placed_near_prims += u32::from(p.prims);
             } else {
                 f.add_placed(p);
-                if let Some((g, geom)) = placed_outcomes
-                    .as_ref()
-                    .zip(p.geom.and_then(|i| table.decoration_geoms.get(i as usize)))
-                {
+                if let Some((g, geom)) = placed_outcomes.as_ref().zip(
+                    live_geom
+                        .or_else(|| p.geom.and_then(|i| table.decoration_geoms.get(i as usize))),
+                ) {
                     self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch);
                 }
                 if let Some(r) = p.bind {
@@ -2622,6 +2653,35 @@ pub struct LiveModelCost {
     pub mesh: MeshCost,
     pub through: Vec<u16>,
     pub posed: super::field_deco_outcomes::PosedGeom,
+}
+
+impl LiveModelCost {
+    /// Placement `p` drawing this mesh on the static arm: the re-stage
+    /// cleared its clip, so its objects take the actor's one transform.
+    pub fn as_placed(&self, p: &CostPlaced) -> CostPlaced {
+        let m = &self.mesh;
+        let sum = |k: &[u16], skip: usize, step: usize| -> u16 {
+            let n: u32 = k
+                .iter()
+                .skip(skip)
+                .step_by(step)
+                .map(|&n| u32::from(n))
+                .sum();
+            n.min(u32::from(u16::MAX)) as u16
+        };
+        CostPlaced {
+            posed: false,
+            prims: sum(&m.kinds, 0, 1),
+            verts: m.verts,
+            // The kinds alternate triangle and quad; kinds `8..=11` are the
+            // light-source rows (group flags `0x10..=0x17`).
+            quads: sum(&m.kinds, 1, 2),
+            lit: sum(&m.kinds[..4], 0, 1),
+            mesh: *m,
+            geom: None,
+            ..*p
+        }
+    }
 }
 
 /// [`World::field_frame_features`]' buffers, kept on the world between
