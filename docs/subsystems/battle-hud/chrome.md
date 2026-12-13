@@ -209,8 +209,8 @@ earlier in the pass, reads the bar the previous pass left. A Blade Breath film
 reads `9582` on Vahn's bar 42 vsyncs into the damage (`17` of `434` to go); on
 the per-pass ramp and the recording's own frame steps the engine reads `15` of
 `404` to go at the same pair. Port: `World::tick_battle_anim_pass` runs
-`tick_battle_hp_bars` once a pass on retail's cadence; the per-vsync cadence
-keeps it ahead of the SM. Port: `BattleActor::mp_display` carries `+0x174`,
+`tick_battle_hp_bars` once a pass on retail's cadence (the per-vsync cadence
+keeps it ahead of the SM); `BattleActor::mp_display` carries `+0x174`,
 `tick_mp_bar` runs `party_mp_step` beside the HP ramp, and the HUD rows draw it.
 
 **Terra's readout is `?` cells.** The readout spawner `FUN_801D8DE8` tests the

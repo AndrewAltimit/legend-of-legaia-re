@@ -272,10 +272,8 @@ see [Arts presentation](../battle-actor-rendering.md#arts-presentation-slow-moti
 step, as the draw tick does (`jal 0x801E2524` at `0x80048140` in `FUN_800480D8`,
 gated to the first body drawn), and `World::battle_arts_banner_quads` is the read
 both hosts draw through (`legaia_engine_ui::battle_numerals::arts_banner_prims`).
-Walked by the frame step on every vsync instead, the slide ran three times retail's
-speed on a step-`3` frame: the arts films' banner pixels landed in a dozen vsyncs
-where retail's take forty, and the Hyper Art films rise on the fix (Tornado Flame
-`.809` to `.838`, Thunder Punch `.849` to `.883`, Frost Breath `.880` to `.913`).
+Walked by the frame step on every vsync instead, the slide would run three times
+retail's speed on a step-`3` frame (retail's banner takes about forty vsyncs to land).
 Grade `disassembly` (the call site) and `capture` (the films).
 
 The emitter draws every layer before it walks the clock (`0x801E2560..0x801E25FC`, then

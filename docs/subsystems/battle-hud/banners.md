@@ -108,8 +108,7 @@ in view and a risen one hides it: films of Glare and Melt Spray hold the
 victim's readout through the first half of the glide, the frame's top edge
 climbing under it. The readout's numbers ride the text layer, so the builder
 drops the readout once the frame's top reaches the plate's bottom row
-(`battle_hud_draws_for`). Dropped on the raise, the plate went a half glide
-early. Grade `capture`.
+(`battle_hud_draws_for`). Grade `capture`.
 
 **It is queued after the target plaque.** The same capture's ordering table
 links the target plaque's sprites ahead of the bar's, so a bar risen over the

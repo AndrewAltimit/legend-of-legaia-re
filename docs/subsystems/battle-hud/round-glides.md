@@ -30,10 +30,9 @@ raise lasts sixteen vsyncs at any cadence. The records a host draws without a
 gate on them - the combo cluster, the multi-row value window and the
 target-select plaque pair - step as retail's do, by the frame step on the vsync
 that opens a battle frame and not between (`BattleHud::step_slides`, ahead of the
-tick's opens, so a record draws its spawn pass at `elapsed = 0`). Stepped by one
-a vsync, a slide drew between retail's pass positions on two vsyncs of every
-three at step `3`; on the pass seats every arts film rises (`.9646` to `.9652`
-over the set, none falls). Grade `disassembly` + `capture`.
+tick's opens, so a record draws its spawn pass at `elapsed = 0`; stepped by one
+a vsync, a slide would draw between retail's pass positions on two vsyncs of
+every three at step `3`). Grade `disassembly` + `capture`.
 
 The menu-side records step the same way: the plates, the round prompt, the
 ring, the surface hold, the Done band's closing glides and the result windows

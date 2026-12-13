@@ -204,8 +204,7 @@ A held cluster or row set opens on the battle frame after the pass that lets it 
 the readout pass answers the flag at the head of the next pass (`lbu v0,-0x49B4(s0)`
 at `0x801E8068`) and seats the records at seat A, and they take their first glide step
 on the pass after. On the `0x82` film, paired on retail's frame steps, the `DAMAGE`
-word stands at `x = 288` on the same pass of arm 13 on both sides. Opened a frame later,
-the port's stood there a pass behind retail's, and arm 13 read `.991` for `.998`.
+word stands at `x = 288` on the same pass of arm 13 on both sides (arm 13 reads `.998`).
 Port: `BattleHud::hold_combo_at`. Retail states: `0x8D` reads count `1`, window
 `2574` and `_DAT_8007BD14 = 0` in arm `0xC`; `0x82` and `0x86` read the same shape,
 `+0x1DD` staying `3` under `0x82`. Port: `BattleHud::multi_readout`,
