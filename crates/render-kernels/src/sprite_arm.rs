@@ -57,8 +57,20 @@ pub struct ColourWord {
 
 impl ColourWord {
     /// Decode the part's `+0x74` word and `+0x78` level.
+    ///
+    /// A node with `+0x42` raised does not reach the dispatcher: the model
+    /// draw hands it to the table renderer `FUN_8002735C` instead (`bne
+    /// s7,zero` at `0x8001B454`, the call at `0x8001B594`), which loads `IR0`
+    /// from its level argument as it came (`sw a2,0x160(sp)` at
+    /// `0x80027390`, `lwc2 IR0,0x160(sp)` at `0x80027564` and `0x80027934`).
+    /// The low-bit raise is the dispatcher's alone (`0x800433CC`), so such a
+    /// node at level `0` draws its baked colours uncued.
     pub fn of(st: &ActorState) -> Self {
-        Self::from_words(st.field_74, st.field_78)
+        let mut word = Self::from_words(st.field_74, st.field_78);
+        if st.field_42 != 0 {
+            word.ir0 = st.field_78;
+        }
+        word
     }
 
     /// Decode a raw `+0x74` colour word `w` and `+0x78` level `level` - for
