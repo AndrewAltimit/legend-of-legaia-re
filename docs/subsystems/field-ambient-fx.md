@@ -263,13 +263,26 @@ free stack's top `_DAT_8007C348` (`0x8E - top` live, `0x801D4764`), and the
 word it skips is a `HALT`. Every shipped `0x37` guards at `0x80..=0x87` live,
 so the guard counts the whole pool - placements, script handlers, parts - not
 the parts alone. `garmel`'s cave sparks (record `15`, `0x728`, four per
-spawner pass) open on `2F 37 0082`, and the Zeto line's states hold `124` live:
-`61` field actors, `16` handler nodes and the parts. A spark group born while
-Zeto's rising effect (records `10` and `13`) fills the pool halts at birth,
-so the states carry `25` live sparks where the spawn rate alone would stand
-`36` (grade: capture). The port's count is `World::actor_pool_top`: its world
-actors, parts, script arcs and lights, plus in a field scene its live field-VM
-channels and a constant `18` for the nodes no engine population stands for.
+spawner pass) open on `2F 37 0082`, so whether a group stands turns on a few
+nodes either way.
+
+Walked list by list (`0x8007C34C`, `0x8007C350`, `0x8007C354`, `0x8007C36C`;
+`0x8007C364` is the player pointer, not a list), five `garmel` states give the
+same breakdown: live is list `0`'s nine handler nodes (the player tick
+`FUN_801D1344`, the two followers, the camera and scene handlers) plus one
+`FUN_8003BC08` node for a running record context, list `1`'s parts, list
+`2`'s placement contexts, list `8`'s window objects (the static objects of the window sweep
+`FUN_801D7B50`) and seven nodes on no list. The Zeto line's states carry a record context and six window objects
+(`116` to `129` live), so a spark group born while Zeto's rising effect
+(records `10` and `13`) fills the pool halts at birth and the states hold
+`25` live sparks where the spawn rate alone would stand `36`; the cave before
+Songi carries a record context and no window objects (`123` live), and the
+card-boot state neither (`114`), and their sparks all stand (grade: capture).
+The port's count is `World::actor_pool_top`: its world actors, parts, script
+arcs and lights, plus in a field scene its live field-VM channels, its running
+record contexts (the cutscene timeline and helpers), the window sweep's
+spawns and a constant `11` for list `0`'s handler nodes and the unlinked ones
+less the five world actors that stand for the player and followers.
 
 An op-`0x25` operand of **0** cannot be authored: table entry 0 is the
 [SFX descriptor bank](#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank),

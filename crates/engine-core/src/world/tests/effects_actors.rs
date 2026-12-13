@@ -490,7 +490,8 @@ fn actor_pool_top_counts_live_actors() {
 
 /// In a field scene the pool count carries the placements: each live
 /// field-VM channel is a `FUN_8003BC08` node of list `2`, and the scene's
-/// system nodes stand beside them. A done channel is not counted.
+/// system nodes stand beside them, with the running record contexts and the
+/// window sweep's static objects. A done channel is not counted.
 #[test]
 fn actor_pool_top_counts_field_placements() {
     use legaia_engine_field::field_channels::FieldChannel;
@@ -504,9 +505,10 @@ fn actor_pool_top_counts_field_placements() {
         object_bind: false,
     };
     world.field_vm.channels = vec![channel(false), channel(false), channel(true)];
-    assert_eq!(world.actor_pool_top(), 0x8E - 18 - 2);
-    // `garmel`'s Zeto line: 55 placements and 5 world actors leave the spark
-    // guard (`2F 37 0082`: live below 130) room for 52 parts.
+    assert_eq!(world.actor_pool_top(), 0x8E - 11 - 2);
+    // `garmel`'s Zeto line: 55 placements, a record context, six window
+    // objects and 5 world actors leave the spark guard (`2F 37 0082`: live
+    // below 130) room for 52 parts.
     world.field_vm.channels = (0..55).map(|_| channel(false)).collect();
     for _ in 0..5 {
         world.actors.push(Actor {
@@ -514,6 +516,21 @@ fn actor_pool_top_counts_field_placements() {
             ..Default::default()
         });
     }
+    assert_eq!(0x8E - i32::from(world.actor_pool_top()), 71);
+    world.cutscene.timeline =
+        Some(legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(vec![], 0));
+    let spawn = legaia_engine_field::field_regions::WindowSpawn {
+        descriptor: 0,
+        tile: (0, 0),
+        anchor: (0, 0),
+        world: (0, 0, 0),
+        rotation: (0, 0, 0),
+        template_kind: 0,
+        flag_40000000: false,
+        flag_10000000: false,
+        flag_state_4: false,
+    };
+    world.terrain.static_window.spawns = vec![spawn; 6];
     assert_eq!(0x8E - i32::from(world.actor_pool_top()), 78);
 }
 
