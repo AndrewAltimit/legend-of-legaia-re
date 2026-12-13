@@ -271,6 +271,13 @@ impl World {
             if entry == 921 && s.va == IOTA_CALLER_KILL_SITE {
                 continue;
             }
+            // PROT 0946's arm 8 drains the wash behind its countdown
+            // (`World::drain_big_wave_wash`), which the decoder cannot place.
+            if entry == 946
+                && legaia_engine_cast::cast_module_camera::WAVE_ARM8_WASH_SITES.contains(&s.va)
+            {
+                continue;
+            }
             // A site behind a test of the module's own word runs only on
             // the passes the word admits; a word the engine does not carry
             // leaves the site to its timing.

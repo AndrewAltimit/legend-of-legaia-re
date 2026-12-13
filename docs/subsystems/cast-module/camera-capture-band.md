@@ -220,6 +220,14 @@ and the whole film `.976`, cues `1.000` (one pass an arm, `.331`). Grade
   arm `7` of the tint SM into `caster[+0x21C]` (`0x801F6D8C..0x801F6D98`), and arms 2
   and 3 store `0` on their passes (`0x801F6E44`, `0x801F6E7C`), after which arm 0 of
   the SM eases the body home. Big Wave's branch makes no such store.
+- **0946** Big Wave's arm 8 keeps the colour wash arm 6 ramped to `0x80` until its
+  countdown is nearly spent: a pass that opens on a positive word and drains it to
+  `scalar << 6` or under takes the frame step off the alpha `ctx[+0x27A]`
+  (`0x801F75B0..0x801F7610`), a pass on a spent word holds it while the body waits on
+  the party's clips, and the finishing pass clears it (`0x801F7650`). The port runs
+  that drain by hand (`cast_module_camera::wave_arm8_wash_alpha`); taken as the arm's
+  one-off stores, the clear blanked the wash on arm 8's first tick, a band of black
+  over the top of every frame through the spin.
 - **0946** arm 0 forks the two choreographies off a per-seat word retail
   toggles on every cast (the port keys on the action id). With
   `z = ctx[+0x6D0]`: Call Wave cuts to `(0, 0x600, 2z)` and pans to `z/2` then

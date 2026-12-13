@@ -456,6 +456,9 @@ pub struct ModuleCamState {
     /// PROT 0931's wash pulse on its way up: the module word `0x801F9604`,
     /// which arm 5's pass clears ([`jedo_wash_pulse`]).
     pub jedo_pulse_rising: bool,
+    /// PROT 0946 arm 8: the countdown word as the current pass opened on it
+    /// ([`wave_arm8_wash_alpha`]'s `drained` test).
+    pub wave_pass_open_word: Option<i32>,
 }
 
 /// `FUN_801D5854(7, 6)` out of a module arm: the action SM's own case-6

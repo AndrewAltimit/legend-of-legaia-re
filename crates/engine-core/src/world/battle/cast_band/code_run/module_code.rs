@@ -3310,6 +3310,29 @@ impl World {
             self.casting.module_pres.word_in =
                 Some((PALMA_WORD, cd.0 + SPEED_SCALAR * i32::from(cd.1)));
         }
+        // PROT 0946's arm 8 drains its wash on the countdown, once a pass,
+        // ahead of the dispatchers' tail that draws it.
+        if entry == 946 && phase_in == 8 {
+            let finished = run.tick_ported && !run.busy;
+            let cd = self.casting.module_cam.countdown;
+            let open = *self
+                .casting
+                .module_cam
+                .wave_pass_open_word
+                .get_or_insert(countdown_before);
+            if finished || ctx.phase != phase_in || cd.1 == 0 {
+                self.casting.module_cam.wave_pass_open_word = None;
+                let step = self.module_frame_step();
+                let w = &mut self.casting.module_pres.wash;
+                w.alpha = legaia_engine_cast::cast_module_camera::wave_arm8_wash_alpha(
+                    w.alpha,
+                    cd.0,
+                    open > 0,
+                    step,
+                    finished || ctx.phase != phase_in,
+                );
+            }
+        }
         self.fire_cast_presentation(
             entry,
             if has_trampoline { body } else { None },

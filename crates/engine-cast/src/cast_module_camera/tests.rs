@@ -2087,3 +2087,21 @@ fn mule_first_anchor_push_is_lost_to_the_cut() {
     }
     assert_eq!(seen, [0, 4, 8, 12]);
 }
+
+#[test]
+fn big_wave_arm8_drains_its_wash_behind_the_countdown() {
+    let s = SPEED_SCALAR;
+    // Above `scalar << 6` the wash holds; at or under it a draining pass
+    // takes the step off, to `0` at the floor.
+    assert_eq!(
+        wave_arm8_wash_alpha(0x80, (s << 6) + 1, true, 3, false),
+        0x80
+    );
+    assert_eq!(wave_arm8_wash_alpha(0x80, s << 6, true, 3, false), 0x7D);
+    assert_eq!(wave_arm8_wash_alpha(2, 0, true, 3, false), 0);
+    // A pass that opened on a spent word holds the alpha while the body
+    // waits on the party.
+    assert_eq!(wave_arm8_wash_alpha(0x40, -8, false, 3, false), 0x40);
+    // The finishing pass clears it.
+    assert_eq!(wave_arm8_wash_alpha(0x40, -8, false, 3, true), 0);
+}

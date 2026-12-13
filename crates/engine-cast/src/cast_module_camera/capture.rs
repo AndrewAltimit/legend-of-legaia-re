@@ -1323,6 +1323,35 @@ pub const WAVE_STAGE_RESTORE: u32 = 0x801F_7638;
 /// PROT 0946's countdown word (`lui 0x801F` / `+0x7F20`).
 pub const WAVE_COUNTDOWN: u32 = 0x801F_7F20;
 
+/// PROT 0946 arm 8's wash stores, which sit behind its countdown and the
+/// party's settle (`0x801F75A4..0x801F7650`): the alpha drain (`sb` at
+/// `0x801F760C` / `0x801F7610`) and the exit's clear (`0x801F7650`). The
+/// port runs them by hand ([`wave_arm8_wash_alpha`]).
+pub const WAVE_ARM8_WASH_SITES: std::ops::RangeInclusive<u32> = 0x801F_75A4..=0x801F_7654;
+
+/// PROT 0946 arm 8's colour-wash alpha `ctx[+0x27A]` after one pass, off the
+/// countdown word as the pass's drain left it (`end`), whether the pass
+/// drained it at all (`drained`: retail drains only a word still positive as
+/// the pass opens, `0 < word` at `0x801F75B0`), the frame step and whether the
+/// body finished this pass. A pass that drained the word to `scalar << 6` or
+/// under takes the step off the alpha, to `0` at the floor
+/// (`0x801F75C8..0x801F7610`); the finishing pass clears it (`sb zero,0x27a`
+/// at `0x801F7650`). Once the word is spent the alpha holds while the body
+/// waits on the party's clips.
+///
+/// PORT: FUN_801F69FC (PROT 0946; arm 8's wash drain, `0x801F75A4..0x801F7654`)
+pub fn wave_arm8_wash_alpha(alpha: u8, end: i32, drained: bool, step: u8, finished: bool) -> u8 {
+    if finished {
+        return 0;
+    }
+    let step = step.max(1);
+    if drained && end <= super::SPEED_SCALAR << 6 {
+        alpha.saturating_sub(step)
+    } else {
+        alpha
+    }
+}
+
 /// A Big Wave victim's animation rate: arm 7 halves `+0x21D` (`srl 1` at
 /// `0x801F7418..0x801F7424`) off the seat's full `8`.
 const WAVE_HIT_RATE: u8 = 4;
