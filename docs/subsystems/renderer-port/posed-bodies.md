@@ -42,8 +42,8 @@ without its coplanar lift, turned and moved by its actor, through
 (`engine-scene`'s `hybrid_env_positions_posed_placed`, the same two builders
 under one hook), keyed by `field_prop_exact_stamp`, and draws the answer under
 the frame flip alone with no depth lift (`psxPlaced` on the draw). On the host
-pair under `--mode retail` this took `town_walk` from `0.88%` to `0.20%` of
-pixels apart and `menu` from `1.52%` to `0.13%`.
+pair under `--mode retail`, `town_walk` sits `0.20%` of pixels apart and `menu`
+`0.13%`.
 
 Measured on `town0e_epilogue_mei_closeup` against the packets on the state's
 own ordering tables (`LEGAIA_DIAG_DRAW_TRIS` beside `mednafen-state
@@ -52,10 +52,10 @@ stage pixel right of retail's, while the floor's in the same frame matched
 across to `0.1`; placed through the GTE, every corner's `x` lands on retail's
 integer and all but one `y`. The image score reads `.998`, against
 `.968` with the `f32` skin. Across the corpus, against the same binary under
-`LEGAIA_DIAG_FLOAT_ACTORS=1`, the rises are the close-ups (`vozz_ozma_hatching_crawl`
-`.978` to `1`, `urudre2_king_nebular_dialog` `.980` to `.996`) and the largest
-fall is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands between
-the two ordering tables' turn phases either way). The overworld's player takes the same
+`LEGAIA_DIAG_FLOAT_ACTORS=1`, the close-ups gain most (`vozz_ozma_hatching_crawl`
+`1` against `.978`, `urudre2_king_nebular_dialog` `.996` against `.980`) and the
+largest loss is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands
+between the two ordering tables' turn phases either way). The overworld's player takes the same
 placement through the walk camera (`FieldCameraFrame::field_view` re-expresses
 its frame as a field view under the same `6x` base matrix), and so do the
 dance floor's bodies: the dancers are field actors the walk draws through

@@ -214,11 +214,11 @@ retail packets matches both emulators' frames with coverage on the integer
 pixel and the texel taken at the pixel centre along the row and at the row
 itself across it.
 
-PSX mode removes it. On the retail field states it was tried on the offset
-goes and the block score rises or holds within a block (`kor5_field_card_boot` `x +0.56` to `+0.04` stage pixels,
-`doman_field_card_boot` `+1.39` to `+0.23`, `conc_field_card_boot` `+1.00`
-to `+0.17`), and the battle states it was tried on score the same in both
-modes.
+PSX mode removes it: on the retail field states the offset falls to
+`+0.04` stage pixels on `kor5_field_card_boot` (`+0.56` clean), `+0.23` on
+`doman_field_card_boot` (`+1.39`) and `+0.17` on `conc_field_card_boot`
+(`+1.00`), the block score rising or holding, and the battle states score the
+same in both modes.
 
 ## What PSX mode still leaves
 

@@ -288,13 +288,10 @@ on the passes after, `32` a step-`4` pass.
 
 On retail's cadence the port steps the clock in the pass's draw, behind the cast tick
 (`World::tick_battle_anim_pass`), and draws the clock that draw read before its walk
-(`BattleState::arts_banner_drawn_level`). Stepped ahead of the node ticks, the raise
-pass walked nothing and the draw read the clock past the next walk: `32`, `64`, `96`
-where retail drew `24`, `56`, `88`, a raise step's `8` units (`16` pixels of travel) ahead
-for the whole slide. Drawing the pre-walk clock alone, without the raise pass's walk,
-put the draw a whole walk behind and scored worse still. The Hyper and Super Arts films
-rise by `.013` to `.022` (Thunder Punch `.952` to `.974`, Frost Breath `.958` to `.977`,
-Dragon Fangs `.899` to `.915`). Grade `disassembly` (the call order) and `capture` (the
+(`BattleState::arts_banner_drawn_level`). Stepping it ahead of the node ticks would
+draw `32`, `64`, `96` where retail draws `24`, `56`, `88`, a raise step's `8` units
+(`16` pixels of travel) ahead for the whole slide. The Hyper and Super Arts films score
+Thunder Punch `.974`, Frost Breath `.977` and Dragon Fangs `.915`. Grade `disassembly` (the call order) and `capture` (the
 clock words and the films).
 
 <a id="battle-hud-model"></a>
