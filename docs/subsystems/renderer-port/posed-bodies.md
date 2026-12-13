@@ -145,9 +145,13 @@ each corner is divided as the GTE divides (`H / SZ` through `gte_divide`) and
 handed back at the middle of that pixel on its own depth, so a float camera floors
 onto retail's `SX` / `SY` whichever way its rows round
 (`taiku_puera_death_game` strict `.9942`). A quad the colour word sends to bank
-3's split leaf (`FUN_80045BB4`, sixteen `GT3`s) keeps the float read: under the
-eye points Bubble Crush's split bubbles fall (`s84` `.9847` to `.9763`), so its
-pieces do not take the corners' law, and which floors they take is open. Grade
+3's split leaf (`FUN_80045BB4`, sixteen `GT3`s) keeps the float read. The leaf
+splits in model space, each midpoint and the centre floored (`sra` at
+`0x80045D3C..0x80045D44` and `0x80045F24..0x80045F2C`, as `subdivide_quad`
+does), and runs `RTPT` on them under the same matrix. Placed on their pixels,
+Bubble Crush's split bubbles read as they do on the float read (`s84` `.9847`
+either way), while the eye-space probe drops them to `.9763`: that fall is the
+probe's projection of those near, wide pieces, not their corners' law. Grade
 `disassembly` + `capture`.
 
 The field and the overworld place their effect parts and draw-kind-4 nodes the

@@ -234,9 +234,8 @@ impl FxPlacement {
 /// rotation and the translation its `MVMVA` stored (`0x8001B240..0x8001B408`),
 /// and the quad leaf runs `RTPT` on those corners. Death Game's face cards are
 /// such quads (`taiku_puera_death_game`). A quad the colour word sends to bank
-/// 3's split leaf (`FUN_80045BB4`) keeps the camera's read: its sixteen pieces
-/// do not land on the pixels these corners' law gives (Bubble Crush's
-/// bubbles, `s84`).
+/// 3's split leaf (`FUN_80045BB4`) keeps the camera's read, which already puts
+/// its sixteen pieces on the same pixels (Bubble Crush's bubbles, `s84`).
 fn sprite_quad_on_pixels(rb: &legaia_engine_effects::effect_ribbon::RibbonDraw) -> bool {
     rb.builder == legaia_engine_effects::effect_ribbon::Kind4Builder::Sprite
         && !rb.tessellated
