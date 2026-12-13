@@ -285,6 +285,19 @@ impl Camera {
             // the globals the shot left, and the settle test the spot the
             // player stands on now.
             // REF: FUN_801DB510, FUN_801DB8EC
+            // The settle pair is the player's own pass copy, not a reading
+            // the follow step keeps, so it is just as fresh when the
+            // hand-back is an arc follow or the `0x10000` let-through:
+            // `town01` `P2[4]` holds its shot from vsync `31`, raises the
+            // bit and walks Vahn west from `91`, and retail's ease waits for
+            // the floor to fall at `109`; a pair kept from before the shot
+            // read his footing at `-104` and eased the walk's first pass.
+            if self.zone.prev_scripted && !scripted && arc_follow {
+                self.zone.prev_player = world
+                    .active_actor_pos(self.follow_slot as usize)
+                    .map(|(x, y, z)| [x, y, z]);
+                self.zone.ease_moved = false;
+            }
             if self.zone.prev_scripted && !scripted && !arc_follow {
                 self.zone.focus_held = Some([self.globals.0[6], self.globals.0[8]]);
                 self.zone.prev_player = world
