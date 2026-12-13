@@ -125,7 +125,7 @@ own values.
 Nothing in a monster's `battle_data` record says whether it is a boss - the
 record is stats, rewards and AI, with no encounter context. So the split reads
 the classification off the thing that does know: each scene's formation table,
-and which of its formations a random-encounter roll can actually produce.
+and which of its formations a random-encounter roll can produce.
 
 `crate::encounter` already draws that line for the encounter randomizer - a
 formation is a random encounter iff some region with `rate_increment > 0` reaches
@@ -170,12 +170,11 @@ property the union cannot fake, and the signal that the region-rate heuristic ha
 started misreading a boss fight.
 
 The scan costs a walk of every PROT entry, so it is only run when the two halves
-of the profile actually differ. A whole-roster dial classifies nothing and writes
+of the profile differ. A whole-roster dial classifies nothing and writes
 byte-identical output to the pre-split pass.
 
-The classification is read **after** `--encounters` has already rewritten the
-formations, which is deliberate rather than incidental: it means the split
-describes the disc the player will actually receive. The boss set survives that
+The classification is read **after** `--encounters` has rewritten the
+formations, so the split describes the disc the player receives. The boss set survives that
 rewrite by construction - the encounter randomizer never touches a scripted
 formation and never donates a scripted-only id into a random one - so a
 randomized run classifies bosses exactly as a vanilla one does.

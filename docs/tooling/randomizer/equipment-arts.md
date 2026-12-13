@@ -315,7 +315,7 @@ name match, so an unrecognized build yields nothing instead of a wild write. The
 constant-to-row mapping is documented at
 [art-data.md § Art records are indexed by action constant](../../formats/art-data.md#art-records-are-indexed-by-action-constant).
 
-`legaia-patcher arts` now lists each character's Super Arts under its regular
+`legaia-patcher arts` lists each character's Super Arts under its regular
 arts, with the finisher constant, the current power tiers, and the chain of named
 arts that triggers it.
 

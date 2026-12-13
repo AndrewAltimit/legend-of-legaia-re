@@ -60,8 +60,7 @@ partition-1 per-actor interaction scripts (a chest is an interactable actor).
 
 `chest::give_item_sites` finds them with a **dialogue-skipping opcode-aware
 walk** - it walks each partition-1 record's interaction script from its true
-entry PC with the field-VM disassembler ([`legaia_scene_formats::field_disasm`], moved
-into Track 1 for exactly this reuse). A chest's give op almost always sits
+entry PC with the field-VM disassembler ([`legaia_scene_formats::field_disasm`]). A chest's give op almost always sits
 **after** the inline dialogue that announces it ("There is a {item} in the
 treasure chest!" → give → "{name} now has the {item}!"). That dialogue is a
 stream of `0x1F`-lead glyph segments, not bytecode, so a decode error **at a
@@ -73,10 +72,9 @@ inter-segment control bytes (`0x24`/`0x25`/`0x48` Nop, `0x26` `JMP_REL`, `0x36`
 post-dialogue `0x39`. Any **other** decode error stops the walk, and each
 record's walk is bounded to the next record's start offset, so it can never run
 off into unrelated data and mis-read a `0x39` data byte as an op - never a naive
-`0x39` byte scan. (An earlier walk stopped at the *first* `0x1F` instead of
-skipping it, which silently missed the post-announcement give in roughly 85% of
-sites - including every chest in a scene whose first interactable record opens
-with dialogue, such as `keikoku`.) Multi-`0x39` runs are genuine multi-item
+`0x39` byte scan. Stopping at the first `0x1F` instead would miss the
+post-announcement give in most sites, including every chest in a scene whose
+first interactable record opens with dialogue (`keikoku`). Multi-`0x39` runs are genuine multi-item
 gifts (a 10× consumable chest, the fishing starter kit of a rod + several lures,
 the Genesis-Tree Ra-Seru equipment sets), each `0x39 <id>` its own op.
 
@@ -84,10 +82,9 @@ the Genesis-Tree Ra-Seru equipment sets), each `0x39 <id>` its own op.
 chest's flavor text ("There is a {item} in the treasure chest!" / "{name} now has
 the {item}!") renders the item *name* from a dialogue **item-name token** `0xC2
 <id>`, which is a **separate byte** from the `0x39` give operand that actually
-adds the item to the bag. Patching only the give operand grants the new item but
-leaves the message reading the old one - verified in-game: the inventory receives
-the new item while the chest still *says* the original (an `0xC2 <old_id>` token
-sits resident in the loaded MAN right beside the patched `0x39 <new_id>`). Pinned
+adds the item to the bag. Patching only the give operand grants the new item while
+the chest still *says* the original (in game, an `0xC2 <old_id>` token sits
+resident in the loaded MAN beside the patched `0x39 <new_id>`). Pinned
 across the corpus: of every `0xC?` 2-byte dialogue escape in chest records, only
 `0xC2`'s argument matches the give operand (the other escapes are character-name /
 glyph controls), and 241 of 275 sites carry one (announcement + "now has"). So

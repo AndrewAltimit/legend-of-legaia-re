@@ -247,5 +247,5 @@ rigged to Lu Delilas's 15-part skeleton, used by the
 is the surgical variant: it appends twintails to the *retail* Lu's
 exported OBJ, harvesting UVs from her own hair faces so the texture page
 and palettes stay untouched (the output is disc-derived and stays
-local). CLI-only for now (the browser ROM-patcher page does not expose
-model replacement).
+local). Model replacement is CLI-only (the browser ROM-patcher page does
+not expose it).
