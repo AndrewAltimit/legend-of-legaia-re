@@ -1296,11 +1296,17 @@ impl World {
     /// 2D` and spin on its end latch: the retail film reads flat 42's cursor
     /// at `64` on the poke frame (rate `32`, the bind's step and the tick's),
     /// and passes the latch a frame before a port that took only the bind's.
+    /// A placed object the slice releases or binds owes the frame's tick the
+    /// same way ([`Self::tick_late_started_props`]): the scene init links the
+    /// objects behind the placements (`0x8003B908`).
     ///
     /// REF: FUN_8002519C, FUN_800204F8, FUN_8003BDE0
     pub fn step_walk_on_first_slice(&mut self) {
         self.npcs.owed_frame_ticks = Some(Default::default());
+        self.props.late_slice = true;
         self.step_cutscene_timeline();
+        self.props.late_slice = false;
+        self.tick_late_started_props();
         let owed = self.npcs.owed_frame_ticks.take().unwrap_or_default();
         let grid = self.clock.script_frame_delta();
         if grid > 0 && self.field_npc_clips_advance() {

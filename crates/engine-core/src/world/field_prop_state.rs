@@ -119,6 +119,15 @@ pub struct FieldPropState {
     /// in the chain lands from the record's own script bytes, nothing is
     /// engine-stamped).
     pub boss_stagers: std::collections::HashMap<u8, crate::world::FieldBossStager>,
+    /// Up while a walk-on record's first slice runs behind the frame's
+    /// placed-object clip tick
+    /// ([`crate::world::World::step_walk_on_first_slice`]).
+    pub late_slice: bool,
+    /// Placed objects a record slice set moving after that tick, in the same
+    /// game frame: each takes the step its own node gives it later in
+    /// retail's walk once the slice ends
+    /// ([`crate::world::World::tick_late_started_props`]).
+    pub late_ticks: Vec<u16>,
 }
 
 impl FieldPropState {
@@ -138,6 +147,8 @@ impl FieldPropState {
             stager_bytes: Vec::new(),
             active_fx: Vec::new(),
             boss_stagers: std::collections::HashMap::new(),
+            late_slice: false,
+            late_ticks: Vec::new(),
         }
     }
 }

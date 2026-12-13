@@ -107,6 +107,7 @@ impl World {
     /// REF: FUN_800204F8 (the re-point at `0x8002057C..0x800205A8`)
     pub(crate) fn play_object_prop_clip(&mut self, key: u16, clip: u8, flags: u16, rate: i16) {
         let meta = self.props.bank.clip_meta(clip);
+        let late = self.slice_after_prop_tick();
         if let Some(p) = self.object_prop_mut(key) {
             if p.anim.anim_id != clip {
                 let Some((frames, scaled, div)) = meta else {
@@ -121,6 +122,43 @@ impl World {
             p.anim.flags = flags;
             if rate != 0 {
                 p.anim.rate = rate;
+            }
+            if late {
+                self.props.late_ticks.push(key);
+            }
+        }
+    }
+
+    /// Whether a record slice runs after this game frame's placed-object
+    /// clip tick. Retail's walk `FUN_8002519C` reaches the record contexts
+    /// (list `0x8007C34C`) ahead of the placed objects, which the scene init
+    /// links behind the placements (`0x8003B908`, `FUN_80020454`), so an
+    /// object a record starts takes its tick in that pass. The port runs a
+    /// walk-on record's first slice after the world's frame
+    /// ([`Self::step_walk_on_first_slice`]), past that tick.
+    ///
+    /// REF: FUN_8002519C, FUN_800204F8
+    fn slice_after_prop_tick(&self) -> bool {
+        self.props.late_slice && self.field_vm.in_spawned_record_slice
+    }
+
+    /// The step a placed object a late slice started missed
+    /// ([`Self::slice_after_prop_tick`]): its clip tick, at the frame step,
+    /// after the slice so it reads the words the slice left. `town01`
+    /// `P2[4]`'s first slice releases Vahn's front door (`CC 00 41 10`,
+    /// `AC 00 01`, `AB 00 03`) and spins `AD 00 08` on its end latch: the
+    /// retail film leaves the spin two vsyncs ahead of a door that started
+    /// a game frame late.
+    ///
+    /// REF: FUN_800204F8, FUN_8002519C
+    pub(crate) fn tick_late_started_props(&mut self) {
+        let mut keys = std::mem::take(&mut self.props.late_ticks);
+        keys.sort_unstable();
+        keys.dedup();
+        let step = u16::from(self.clock.frame_step.max(1));
+        for key in keys {
+            if let Some(p) = self.object_prop_mut(key) {
+                p.anim.tick_scaled(step);
             }
         }
     }
@@ -151,7 +189,19 @@ impl World {
         if changed == 0 && new_rate.is_none() {
             return;
         }
+        let late = self.slice_after_prop_tick();
         if let Some(p) = self.object_prop_mut(key as u16) {
+            // A held clip's tick moved nothing this frame, so a release in
+            // a late slice still has the frame's step to take.
+            let released = p.anim.flags & legaia_engine_scene::field_env::ANIM_HOLD != 0
+                && changed & legaia_engine_scene::field_env::ANIM_HOLD != 0
+                && flags.1 & legaia_engine_scene::field_env::ANIM_HOLD == 0;
+            if late && released {
+                self.props.late_ticks.push(key as u16);
+            }
+            let Some(p) = self.object_prop_mut(key as u16) else {
+                return;
+            };
             p.anim.flags = (p.anim.flags & !changed) | (flags.1 & changed);
             if let Some(r) = new_rate {
                 p.anim.rate = r;
