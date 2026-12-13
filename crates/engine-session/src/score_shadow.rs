@@ -92,14 +92,22 @@ impl ScoreShadow {
             self.stops = stops;
             self.stopped = true;
         }
-        if wanted != self.track || replay {
+        let started = wanted != self.track || replay;
+        if started {
             self.track = wanted;
             self.sequencer = wanted.and_then(|w| Self::load(host, w));
             self.starts += 1;
             self.stopped = false;
         }
         self.paused = paused;
-        if paused || self.stopped {
+        // A score started on this tick runs no calc on it: its first calc
+        // is the next vblank's. Walk films of four mid-film starts
+        // (`ropeway` `P2[31]`, `teien` `P2[1]`, `koin1b` `P2[5]`, `uru`
+        // `P2[30]`, retail's voice masks against the engine's counts) key
+        // every note of the new score one vsync behind a shadow that
+        // stepped on the start's own tick, where the notes of a score the
+        // state already plays land on retail's vsyncs.
+        if paused || self.stopped || started {
             return 0;
         }
         let Some(seq) = self.sequencer.as_mut() else {

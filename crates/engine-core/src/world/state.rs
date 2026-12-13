@@ -138,6 +138,11 @@ pub struct World {
     /// What the host's sequencer counted for the vsync about to tick
     /// (`World::note_score_vsync`).
     pub score_vsync_pending: u8,
+    /// The hblanks the game frame in flight's opening vblank held its start
+    /// back by: the score's note-ons that vblank keyed
+    /// (`World::delay_frame_for_opening_score`). Its wall length counts
+    /// them; its ring sample does not.
+    pub field_cost_open_delay: i32,
     /// The render dispatcher's scratch block `*(0x8007B85C) + 0x5DC00` as the
     /// last drawn frame's default-arm builds left it
     /// (`World::commit_default_arm_scratch`): a stale-UV texture mode reads
@@ -577,6 +582,7 @@ impl World {
             field_cost_hud_drawn: false,
             score_vsync_note_ons: 0,
             score_vsync_pending: 0,
+            field_cost_open_delay: 0,
             default_arm_scratch: Default::default(),
             field_cost_work: 0,
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),

@@ -150,6 +150,20 @@ impl Default for RollerSeed {
     }
 }
 
+/// One pass of the roller, as its frame's price counts it
+/// ([`CutsceneNarration::pass_census`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CrawlPassCensus {
+    /// The text slots the pass draws.
+    pub lines: u32,
+    /// Their pages' bytes, the `0x1F` lead included.
+    pub line_bytes: u32,
+    /// The pages retired off the top, which the pass walks past.
+    pub retired_pages: u32,
+    /// Their bytes, lead and terminator included.
+    pub retired_bytes: u32,
+}
+
 /// One visible roller line: its current PSX-space Y (top of the 16px row) and
 /// the page text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -286,6 +300,35 @@ impl CutsceneNarration {
     /// force-finished).
     pub fn is_complete(&self) -> bool {
         self.complete
+    }
+
+    /// What the roller's next pass walks and draws, for its frame's price:
+    /// `None` once the block is complete. Every pass first walks the
+    /// retired pages' bytes to find its first live page
+    /// (`0x800374E4..0x80037540`, a byte at a time to the terminator), then
+    /// draws every text slot (`0x80037544..0x8003760C`): the width measure
+    /// `FUN_80035F04`, the row printer `FUN_80036888` and a second walk of
+    /// the page's bytes, whatever the clip window keeps of the row. A page
+    /// in memory is `0x1F`, its text, `0x00`.
+    ///
+    /// REF: FUN_80037174, FUN_80035F04, FUN_80036888
+    pub fn pass_census(&self) -> Option<CrawlPassCensus> {
+        if self.complete {
+            return None;
+        }
+        let len = |p: &String| p.chars().count() as u32;
+        let mut c = CrawlPassCensus::default();
+        if self.started {
+            for p in self.pages.iter().take(self.retired) {
+                c.retired_pages += 1;
+                c.retired_bytes += len(p) + 2;
+            }
+        }
+        for line in self.slot_lines() {
+            c.lines += 1;
+            c.line_bytes += line.text.chars().count() as u32 + 1;
+        }
+        Some(c)
     }
 
     /// The config block this roller runs.
@@ -511,6 +554,23 @@ mod tests {
         for _ in 0..count {
             n.frame();
         }
+    }
+
+    /// The pass walks past the retired pages and draws the text slots: a
+    /// page in memory is its `0x1F` lead, its text and the terminator.
+    #[test]
+    fn pass_census_counts_drawn_lines_and_retired_pages() {
+        let mut n = CutsceneNarration::with_seed(pages(4), RollerSeed::SCENE_RESET, 4);
+        assert_eq!(n.pass_census(), Some(CrawlPassCensus::default()));
+        while n.retired() == 0 {
+            n.frame();
+        }
+        let c = n.pass_census().unwrap();
+        assert_eq!((c.retired_pages, c.retired_bytes), (1, 6 + 2));
+        assert_eq!(c.lines, 3, "the three pages still up");
+        assert_eq!(c.line_bytes, 3 * (6 + 1));
+        n.force_finish();
+        assert_eq!(n.pass_census(), None);
     }
 
     #[test]

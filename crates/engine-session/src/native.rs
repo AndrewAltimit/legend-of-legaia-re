@@ -509,6 +509,15 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // The dialogue reading box in its frames' price
         // (`WorldToggles::field_cost_box`).
         ("LEGAIA_FIELD_COST_BOX", &mut toggles.field_cost_box),
+        // The narration crawl's roller in its frames' price
+        // (`WorldToggles::field_cost_crawl`).
+        ("LEGAIA_FIELD_COST_CRAWL", &mut toggles.field_cost_crawl),
+        // The score's opening-vblank burst holding its frame
+        // (`WorldToggles::field_cost_score_opening`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_OPENING",
+            &mut toggles.field_cost_score_opening,
+        ),
         // Field clones priced as draws of their source's body
         // (`WorldToggles::field_cost_clones`).
         ("LEGAIA_FIELD_COST_CLONES", &mut toggles.field_cost_clones),

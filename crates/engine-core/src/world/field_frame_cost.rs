@@ -748,6 +748,15 @@ pub struct FieldFrameFeatures {
     /// The typing row's glyphs the typewriter has not shown yet: the row
     /// printer walks them without linking them.
     pub box_hidden_glyphs: u32,
+    /// The narration crawl's roller (`FUN_80037174`, an actor tick), live
+    /// this frame: the text slots it draws and their pages' bytes, and the
+    /// retired pages it walks past to reach them
+    /// (`legaia_engine_field::cutscene_narration::CrawlPassCensus`).
+    pub crawl_live: bool,
+    pub crawl_lines: u32,
+    pub crawl_line_bytes: u32,
+    pub crawl_retired_pages: u32,
+    pub crawl_retired_bytes: u32,
     /// The morph-weight actors (`4C D8`, tick handler `FUN_8002174C`): each
     /// restores its group's rest pose and blends its deltas every frame,
     /// whatever its weight. Their count, the rest-pose vertices they copy
@@ -1115,8 +1124,12 @@ impl World {
         }
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
-        self.clock.pass_wait =
-            Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
+        self.clock.pass_wait = Some(
+            legaia_engine_vm::frame_clock::frame_wall_vsyncs(
+                step,
+                cost + self.field_cost_open_delay,
+            ) + wait,
+        );
         let floor = self.clock.frame_step_floor;
         self.clock.next_frame_step = Some(
             self.clock
@@ -1195,8 +1208,12 @@ impl World {
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
         let wait = u8::from(self.field_cost_vsync_wait);
-        self.clock.pass_wait =
-            Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
+        self.clock.pass_wait = Some(
+            legaia_engine_vm::frame_clock::frame_wall_vsyncs(
+                step,
+                cost + self.field_cost_open_delay,
+            ) + wait,
+        );
         let floor = self.clock.frame_step_floor;
         self.clock.next_frame_step = Some(
             self.clock
@@ -1204,6 +1221,50 @@ impl World {
                 .revise_last(cost, true, floor)
                 .vsyncs_per_tick(),
         );
+    }
+
+    /// Hold the game frame just opened for the score's note-ons of the
+    /// vblank it opened on, under
+    /// [`WorldToggles::field_cost_score_opening`](super::WorldToggles::field_cost_score_opening).
+    ///
+    /// The pacer's `VSync(step)` returns once that vblank's handler has run
+    /// (`0x8005FB84`, the counters stored on the return at
+    /// `0x8005FC9C..0x8005FCB0`), so the handler's score calc
+    /// `FUN_80062F98` and each note trigger `FUN_80066308` it calls come
+    /// before the frame's work starts: they push the frame's end later and
+    /// stay out of its ring sample, which `VSync(1)` in `FUN_800173BC`
+    /// measures from that return. `ropeway` `P2[31]`'s frame opened on a
+    /// twelve-note vblank (vsync `2184`) measures `505` hblanks at step `2`
+    /// and runs `3` vsyncs; over the cutscene films no frame opened on an
+    /// eight-note vblank under a `494`-hblank sample crosses its step, so
+    /// the hold lies between `1.75` and `4.0` hblanks a note
+    /// ([`super::field_frame_units::SCORE_OPENING_NOTE_X100`]).
+    ///
+    /// REF: FUN_80062F98, FUN_80066308, FUN_8005FB84, FUN_800173BC
+    pub(in crate::world) fn delay_frame_for_opening_score(&mut self) {
+        self.field_cost_open_delay = 0;
+        let n = self.score_vsync_note_ons;
+        if n == 0
+            || !self.field_cost_priced
+            || !self.toggles.field_frame_cost
+            || !self.toggles.derived_frame_cost
+            || !self.toggles.field_cost_score_notes
+            || !self.toggles.field_cost_score_opening
+            || !self.field_frame_priced_mode()
+        {
+            return;
+        }
+        let Some(cost) = self.clock.frame_cost else {
+            return;
+        };
+        self.field_cost_open_delay =
+            (i64::from(n) * super::field_frame_units::SCORE_OPENING_NOTE_X100 / 100) as i32;
+        let step = self.clock.frame_step;
+        let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(
+            step,
+            cost + self.field_cost_open_delay,
+        ) + u8::from(self.field_cost_vsync_wait);
+        self.clock.pass_wait = Some(self.clock.pass_wait.unwrap_or(step).max(wall));
     }
 
     /// Stretch the game frame in flight when its own scripts started a
@@ -1553,6 +1614,12 @@ impl World {
             morph_weights[2] += deltas.min(0xFFFF);
         }
         let dialog_box = self.field_cost_dialog_box();
+        let crawl = self
+            .cutscene
+            .narration
+            .as_ref()
+            .filter(|_| self.toggles.field_cost_crawl)
+            .and_then(|n| n.pass_census());
         let mut f = FieldFrameFeatures {
             event_cycles: self.field_cost_event_cycles,
             hud_members,
@@ -1563,6 +1630,11 @@ impl World {
             box_typing: dialog_box.is_some_and(|b| b.2),
             box_mark: dialog_box.is_some_and(|b| b.3),
             box_hidden_glyphs: dialog_box.map_or(0, |b| b.4),
+            crawl_live: crawl.is_some(),
+            crawl_lines: crawl.map_or(0, |c| c.lines),
+            crawl_line_bytes: crawl.map_or(0, |c| c.line_bytes),
+            crawl_retired_pages: crawl.map_or(0, |c| c.retired_pages),
+            crawl_retired_bytes: crawl.map_or(0, |c| c.retired_bytes),
             morph_weight_actors: morph_weights[0],
             morph_weight_rest_vertices: morph_weights[1],
             morph_weight_deltas: morph_weights[2],
@@ -2850,6 +2922,36 @@ mod tests {
         w.clock.actor_vsync_accum = 1;
         w.charge_score_vblank();
         assert_eq!(w.clock.frame_cost, Some(burst));
+    }
+
+    /// A burst on the vblank a frame opens on holds the frame's end and
+    /// leaves its price (the ring sample) alone: `ropeway` `P2[31]`'s
+    /// twelve notes under a `485`-hblank frame at step `2` run it `3`
+    /// vsyncs, and an eight-note vblank under a `481` stays two.
+    #[test]
+    fn a_burst_on_the_opening_vblank_holds_the_frame_out_of_its_sample() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_cost_score_notes = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        w.clock.frame_step = 2;
+        let open = |w: &mut World, cost: i32, notes: u8| {
+            w.clock.frame_cost = Some(cost);
+            w.clock.pass_wait = Some(2);
+            w.score_vsync_note_ons = notes;
+            w.delay_frame_for_opening_score();
+            (w.clock.pass_wait, w.clock.frame_cost)
+        };
+        assert_eq!(open(&mut w, 485, 12), (Some(3), Some(485)));
+        assert_eq!(open(&mut w, 481, 8), (Some(2), Some(481)));
+        assert_eq!(w.field_cost_open_delay, 28);
+        assert_eq!(open(&mut w, 485, 0), (Some(2), Some(485)));
+        assert_eq!(w.field_cost_open_delay, 0, "a quiet opening holds nothing");
+        w.toggles.field_cost_score_opening = false;
+        assert_eq!(open(&mut w, 485, 12), (Some(2), Some(485)));
     }
 
     /// A mid-scene re-centre the frame's scripts run goes into its re-price

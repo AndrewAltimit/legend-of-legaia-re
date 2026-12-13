@@ -518,6 +518,25 @@ const BOX_TYPING_CYCLES: i64 = 1_957;
 const BOX_HIDDEN_GLYPH_CYCLES: i64 = 52;
 const BOX_MARK_CYCLES: i64 = 290;
 const HUD_MEMBER_CYCLES: i64 = 6_565;
+
+/// The narration crawl's roller `FUN_80037174`, an actor tick on every frame
+/// a crawl is up. Each pass walks the retired pages a byte at a time to find
+/// its first live one (`0x800374F8..0x80037540`: `10` instructions and a
+/// load a byte, `12` and a load a page, so `21` and `4` over a `21`-cycle
+/// byte), then draws every text slot: the width measure `FUN_80035F04`, the
+/// row printer `FUN_80036888` and a second byte walk of the page. Measured
+/// on the interpreter (`retail-exec actor-ticks`) over the `27` states of a
+/// PCSX-Redux film of `ropeway` `P2[31]`'s fourteen-page crawl
+/// (`ropeway_field_route_walk`, vsyncs `1500..2850` every `50`): less the
+/// exact walk past the retired pages, the pass fits `285` cycles, `3808` a
+/// drawn line and `323` a byte of its page within `1300` cycles but one
+/// state (`8909` over, a line-step frame); the full crawl is `106000`
+/// cycles, `49` hblanks.
+const CRAWL_PASS_CYCLES: i64 = 285;
+const CRAWL_LINE_CYCLES: i64 = 3_808;
+const CRAWL_LINE_BYTE_CYCLES: i64 = 323;
+const CRAWL_RETIRED_PAGE_CYCLES: i64 = 4;
+const CRAWL_RETIRED_BYTE_CYCLES: i64 = 21;
 const HUD_DIGIT_CYCLES: i64 = 330;
 
 /// A cell of the kingdom overworld's ground window (`FUN_801F89B8`): the
@@ -632,6 +651,19 @@ pub fn score_fade_vsyncs(deadline: i32, vol: i32) -> u16 {
     };
     n.clamp(0, i32::from(u16::MAX)) as u16
 }
+
+/// What a note-on keyed in a frame's opening vblank holds the frame's start
+/// back by, in hblanks x 100 (`World::delay_frame_for_opening_score`): the
+/// handler's whole time on PCSX-Redux's clock, before the pacer's return,
+/// where [`score_note_ons_x100`] is the share a spanning frame's sample
+/// shows past its neighbours. The emulator's frames measure a note-on at
+/// `3.5..4.9` hblanks (`korout_field_door_hop`'s nine at `44`,
+/// `doman_field_card_boot`'s four and five at `10..22`), and the cutscene
+/// films bound the opening hold under `4.0` (an eight-note vblank opens a
+/// `494`-hblank frame at step `2` that stays two vsyncs, `ropeway` `P2[31]`
+/// vsync `2338`) and over `1.75` (a twelve-note one carries a `505`-hblank
+/// frame to three, vsync `2184`).
+pub const SCORE_OPENING_NOTE_X100: i64 = 350;
 
 /// What `n` note-ons in one vblank add to the frame that spans it, in
 /// hblanks x 100 ([`SCORE_NOTE_ON_CYCLES`] plus
@@ -1037,6 +1069,17 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                     0
                 }
                 + if f.box_mark { BOX_MARK_CYCLES } else { 0 }
+        } else {
+            0
+        };
+    // The narration crawl's roller.
+    let tick = tick
+        + if f.crawl_live {
+            CRAWL_PASS_CYCLES
+                + n(f.crawl_lines) * CRAWL_LINE_CYCLES
+                + n(f.crawl_line_bytes) * CRAWL_LINE_BYTE_CYCLES
+                + n(f.crawl_retired_pages) * CRAWL_RETIRED_PAGE_CYCLES
+                + n(f.crawl_retired_bytes) * CRAWL_RETIRED_BYTE_CYCLES
         } else {
             0
         };
@@ -1481,6 +1524,34 @@ mod tests {
         assert_eq!(score_note_ons_x100(0), 0);
         let ten = score_note_ons_x100(10);
         assert!((2_700..=2_800).contains(&ten), "{ten}");
+    }
+
+    /// The crawl prices its pass, its drawn lines and their bytes, and the
+    /// retired pages each pass walks past: `ropeway` `P2[31]`'s nine full
+    /// slots (`217` bytes) with none retired are `104711` cycles on the fit,
+    /// against `103398` measured.
+    #[test]
+    fn the_crawl_prices_its_lines_and_the_pages_it_walks_past() {
+        let base = derived_field_frame_parts(&FieldFrameFeatures::default())[4];
+        let crawl = |lines, bytes, pages, retired| {
+            derived_field_frame_parts(&FieldFrameFeatures {
+                crawl_live: true,
+                crawl_lines: lines,
+                crawl_line_bytes: bytes,
+                crawl_retired_pages: pages,
+                crawl_retired_bytes: retired,
+                ..FieldFrameFeatures::default()
+            })[4]
+                - base
+        };
+        let full = crawl(9, 217, 0, 0);
+        let want = (285 + 9 * 3808 + 217 * 323) * 100 / CYCLES_PER_HBLANK_X100;
+        assert!((full - want as i32).abs() <= 1, "{full} vs {want}");
+        assert!(
+            crawl(9, 217, 13, 347) > full,
+            "the walk past retired pages costs"
+        );
+        assert!(crawl(0, 0, 0, 0) <= 1, "a bare pass is under an hblank");
     }
 
     /// A player behind the near reject draws nothing: `garmel`'s Zeto

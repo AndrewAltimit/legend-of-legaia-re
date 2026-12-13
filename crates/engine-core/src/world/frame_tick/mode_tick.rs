@@ -476,6 +476,7 @@ impl World {
             // (`FrameClock::open_costed_game_frame`).
             self.price_field_frame();
             self.clock.open_costed_game_frame();
+            self.delay_frame_for_opening_score();
         }
         self.clock.game_tick_fired = actor_tick_fired;
         // Retail's frame-begin driver services the timed sound-source

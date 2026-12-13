@@ -601,6 +601,21 @@ pub struct WorldToggles {
     /// and land `garmel`'s Zeto line on retail's frames under the loaded
     /// frames' own law (docs/subsystems/engine.md, "The dialogue box").
     pub field_cost_box: bool,
+    /// Under [`Self::derived_frame_cost`], price the narration crawl's
+    /// roller (`FUN_80037174`, an actor tick) into every frame a crawl is
+    /// up: its drawn lines and their bytes, and the retired pages each pass
+    /// walks past. A timing model like [`Self::field_cost_box`], so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_CRAWL=0` / `=1` over the default.
+    pub field_cost_crawl: bool,
+    /// Under [`Self::field_cost_score_notes`], hold a field frame for the
+    /// note-ons of the vblank it opens on: the handler runs before the
+    /// pacer's `VSync(step)` returns, so the burst delays the frame's end
+    /// and stays out of its ring sample (`World::delay_frame_for_opening_score`).
+    /// A timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_COST_SCORE_OPENING=0` / `=1` over the
+    /// default.
+    pub field_cost_score_opening: bool,
     /// Under [`Self::derived_frame_cost`], price each live field clone
     /// (`4C 14`, the after-image a record bursts behind an actor) as a draw
     /// of the body it copied: the clone keeps the source's record pointer
@@ -1303,6 +1318,8 @@ impl WorldToggles {
             field_cost_exact_paths: true,
             field_cost_hud: true,
             field_cost_box: true,
+            field_cost_crawl: true,
+            field_cost_score_opening: true,
             field_cost_clones: true,
             field_cost_shatter: true,
             field_cost_tint_bank: true,
