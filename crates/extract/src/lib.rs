@@ -351,9 +351,13 @@ fn step_all_textures(
 /// (`Font::load_from_extracted`). Returns the font dir path.
 fn step_font_export(out: &Path) -> Result<PathBuf> {
     let prot = out.join("PROT.DAT");
-    let scus = out.join("SCUS_942.54");
     let prot_bytes = std::fs::read(&prot).with_context(|| format!("reading {}", prot.display()))?;
-    let scus_bytes = std::fs::read(&scus).with_context(|| format!("reading {}", scus.display()))?;
+    // A PAL build's executable is read in USA coordinates, so the width table
+    // comes from the address the font reader knows.
+    let scus_bytes = legaia_prot::build_map::usa_executable(&|name| {
+        let p = out.join(name);
+        std::fs::read(&p).with_context(|| format!("reading {}", p.display()))
+    })?;
     let off = legaia_font::FONT_TIM_PROT_DAT_OFFSET as usize;
     let end = off + legaia_font::FONT_TIM_LEN;
     let tim = prot_bytes
@@ -416,6 +420,17 @@ pub fn verify(bin: &Path, r: &dyn Reporter) -> Result<()> {
             d.executable,
             d.prefix
         ));
+        match legaia_prot::DiscVersion::from_executable(&d.executable) {
+            Some(v) => r.log(&format!(
+                "verify: build = {} - {}",
+                v.serial(),
+                v.support_note()
+            )),
+            None => r.log(&format!(
+                "verify: build = unknown ({} is not a retail Legend of Legaia executable)",
+                d.executable
+            )),
+        }
     }
     Ok(())
 }

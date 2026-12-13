@@ -1,0 +1,208 @@
+//! Disc-gated oracle for the PAL builds: recognition, the committed
+//! relocation maps, and the USA-coordinate views the engine reads through.
+//!
+//! `LEGAIA_PAL_DISC_BIN` names a French, German or Italian image; the
+//! map-measurement test also needs the USA disc in `LEGAIA_DISC_BIN`. Every
+//! test skips and passes when its disc is absent. Nothing here prints or
+//! pins disc text: counts, addresses and equalities only.
+
+use std::path::PathBuf;
+
+use legaia_game_tables::item_names::{self, ItemNameTable};
+use legaia_prot::archive::Archive;
+use legaia_prot::build_map::{BuildMap, EXE_HEADER, EXE_LOAD_VA, USA_EXE_BODY};
+use legaia_prot::disc_version::USA_EXECUTABLE;
+use legaia_prot::{DiscVersion, Support};
+
+use crate::scene::ProtIndex;
+use crate::vfs::{DiscVfs, Vfs, disc_version};
+
+fn disc(var: &str) -> Option<PathBuf> {
+    let p = PathBuf::from(std::env::var_os(var).filter(|v| !v.is_empty())?);
+    p.is_file().then_some(p)
+}
+
+fn pal() -> Option<(DiscVfs, DiscVersion)> {
+    let Some(path) = disc("LEGAIA_PAL_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_PAL_DISC_BIN unset");
+        return None;
+    };
+    let vfs = DiscVfs::open(&path).expect("open the PAL image");
+    let version = disc_version(&vfs).expect("a retail build in SYSTEM.CNF");
+    Some((vfs, version))
+}
+
+fn entries(vfs: &DiscVfs) -> Vec<Vec<u8>> {
+    let mut archive = Archive::from_bytes(vfs.read("PROT.DAT").expect("PROT.DAT")).expect("TOC");
+    let list = archive.entries.clone();
+    list.iter()
+        .map(|e| {
+            let mut out = Vec::new();
+            archive.read_entry(e, &mut out).expect("entry");
+            out
+        })
+        .collect()
+}
+
+#[test]
+fn the_pal_disc_names_its_build() {
+    let Some((vfs, version)) = pal() else { return };
+    assert!(version.is_pal(), "{version:?}");
+    assert!(vfs.exists(version.executable()));
+    assert!(!vfs.exists(USA_EXECUTABLE));
+    assert_eq!(version.support(), Support::Experimental);
+    assert!(BuildMap::for_version(version).is_some());
+}
+
+/// The container is the USA one: same file tree, same entry count.
+#[test]
+fn the_pal_archive_has_the_usa_shape() {
+    let Some((vfs, _)) = pal() else { return };
+    let archive = Archive::from_bytes(vfs.read("PROT.DAT").expect("PROT.DAT")).expect("TOC");
+    assert_eq!(archive.entries.len(), 1233);
+    for name in [
+        "CDNAME.TXT",
+        "DMY.DAT",
+        "MOV/MV1.STR",
+        "XA/XA1.XA",
+        "XA/XA34.XA",
+    ] {
+        assert!(vfs.exists(name), "{name}");
+    }
+    assert_eq!(vfs.file_count(), 45);
+}
+
+/// A request for the USA executable is answered in USA coordinates: the item
+/// table read at its USA address names the same items the table read at the
+/// build's own (independently pinned) address does.
+#[test]
+fn the_usa_view_reads_the_builds_own_tables() {
+    let Some((vfs, version)) = pal() else { return };
+    let own = vfs.read(version.executable()).expect("own executable");
+    let view = vfs.read(USA_EXECUTABLE).expect("the USA view");
+    assert_eq!(&view[..8], b"PS-X EXE");
+    assert_eq!(
+        view.len(),
+        EXE_HEADER + USA_EXE_BODY + own.len() - EXE_HEADER
+    );
+
+    let pinned = ItemNameTable::from_exe(&own, version.executable()).expect("pinned PAL table");
+    let viewed = ItemNameTable::from_exe(&view, USA_EXECUTABLE).expect("table through the view");
+    let mut named = 0;
+    for id in 0..=255u8 {
+        assert_eq!(
+            pinned.name(id).is_some(),
+            viewed.name(id).is_some(),
+            "item {id:#04x} populated on one side only"
+        );
+        let (Some(p), Some(v)) = (pinned.name(id), viewed.name(id)) else {
+            continue;
+        };
+        // The pinned read keeps accented letters; the USA-shaped read keeps
+        // the ASCII ones.
+        let ascii: String = p.chars().filter(char::is_ascii).collect();
+        if ascii == p {
+            assert_eq!(p, v, "item {id:#04x}");
+        }
+        named += 1;
+    }
+    assert!(named > 150, "only {named} items named");
+
+    // The map agrees with the pinned base on where the table is.
+    let map = BuildMap::for_version(version).unwrap();
+    let pinned_va = item_names::table_va_for_exe(version.executable()).unwrap();
+    assert_eq!(
+        map.exe.to_other(item_names::TABLE_VA - EXE_LOAD_VA),
+        Some(pinned_va - EXE_LOAD_VA)
+    );
+}
+
+/// The dialog font decodes from the PAL disc through the view: every ASCII
+/// letter has a width, and so do the accented cells PAL text writes.
+#[test]
+fn the_dialog_font_has_accent_widths() {
+    let Some((vfs, _)) = pal() else { return };
+    let view = vfs.read(USA_EXECUTABLE).expect("the USA view");
+    // The width table's USA address (`docs/formats/dialog-font.md`).
+    let at = (0x8007_3F1C - EXE_LOAD_VA) as usize + EXE_HEADER;
+    let widths = &view[at..at + 256];
+    for c in (b'A'..=b'Z').chain(b'a'..=b'z') {
+        assert!((2..=12).contains(&widths[c as usize]), "{c:#04x}");
+    }
+    // e-acute, a-grave, u-umlaut, n-tilde: cells the USA table leaves at 0.
+    for c in [0x82usize, 0x85, 0x81, 0xA4] {
+        assert!(widths[c] > 0, "{c:#04x} has no width");
+    }
+}
+
+/// Every scene block of the PAL archive loads through the index the engine
+/// uses, with the re-laid overlay entries at their USA lengths.
+#[test]
+fn the_index_re_lays_overlay_entries() {
+    let Some((vfs, version)) = pal() else { return };
+    let map = BuildMap::for_version(version).unwrap();
+    let cdname = String::from_utf8(vfs.read("CDNAME.TXT").expect("CDNAME.TXT")).unwrap();
+    let index = ProtIndex::from_bytes(vfs.read("PROT.DAT").unwrap(), Some(&cdname))
+        .expect("index")
+        .with_disc_version(Some(version));
+    assert_eq!(index.disc_version(), Some(version));
+    assert!(index.cdname_scene_names().len() > 80);
+    assert!(!map.entries.is_empty());
+    for (&idx, blob) in &map.entries {
+        let bytes = index.entry_bytes(idx).expect("entry");
+        assert_eq!(bytes.len(), blob.usa_len as usize, "entry {idx}");
+        // A re-laid entry keeps most of its bytes.
+        assert!(
+            blob.covered() * 10 >= blob.usa_len * 8,
+            "entry {idx}: {:#x} of {:#x} covered",
+            blob.covered(),
+            blob.usa_len
+        );
+    }
+    // An entry outside the map is the disc's own bytes.
+    let raw = entries(&vfs);
+    assert_eq!(*index.entry_bytes(1).unwrap(), raw[1]);
+}
+
+/// The committed map is what the two discs measure. Needs both images.
+#[test]
+fn the_committed_map_is_what_the_discs_measure() {
+    let Some((pal_vfs, version)) = pal() else {
+        return;
+    };
+    let Some(usa) = disc("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let usa_vfs = DiscVfs::open(&usa).expect("open the USA image");
+    if disc_version(&usa_vfs) != Some(DiscVersion::Usa) {
+        eprintln!("[skip] LEGAIA_DISC_BIN is not the USA build");
+        return;
+    }
+    let (ue, pe) = (entries(&usa_vfs), entries(&pal_vfs));
+    assert_eq!(ue.len(), pe.len());
+    let identical = ue.iter().zip(&pe).filter(|(a, b)| a == b).count();
+    assert!(identical > 1000, "{identical} identical entries");
+    let committed = BuildMap::for_version(version).unwrap();
+    let measured = BuildMap::measure(
+        version.executable(),
+        &usa_vfs.read(USA_EXECUTABLE).unwrap(),
+        &pal_vfs.read(version.executable()).unwrap(),
+        (896..=987u32)
+            .filter(|&i| ue[i as usize] != pe[i as usize])
+            .map(|i| (i, &ue[i as usize][..], &pe[i as usize][..])),
+    )
+    .expect("measure");
+    assert_eq!(measured.exe.segs, committed.exe.segs);
+    assert_eq!(measured.usa_data_start, committed.usa_data_start);
+    assert_eq!(measured.other_data_start, committed.other_data_start);
+    assert_eq!(
+        measured.entries.keys().collect::<Vec<_>>(),
+        committed.entries.keys().collect::<Vec<_>>()
+    );
+    for (idx, m) in &measured.entries {
+        assert_eq!(m.segs, committed.entries[idx].segs, "entry {idx}");
+    }
+    // Most of the USA executable has a counterpart.
+    assert!(committed.exe.covered() as usize * 100 >= USA_EXE_BODY * 94);
+}

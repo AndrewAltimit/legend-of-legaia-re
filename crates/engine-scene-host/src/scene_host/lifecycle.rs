@@ -124,7 +124,8 @@ impl SceneHost {
             Some(b) => Some(String::from_utf8(b).context("CDNAME.TXT is not valid UTF-8")?),
             None => None,
         };
-        let p = ProtIndex::from_bytes(prot_bytes, cdname_text.as_deref())?;
+        let p = ProtIndex::from_bytes(prot_bytes, cdname_text.as_deref())?
+            .with_disc_version(legaia_engine_scene::vfs::disc_version(&vfs));
         Ok(Self::new(Arc::new(p)))
     }
 

@@ -354,6 +354,21 @@ fn toml_error_summary(err: &toml::de::Error, text: &str) -> String {
     }
 }
 
+impl DiscInfo {
+    /// The disc's build. A disc that validated always names one; the USA
+    /// build answers for a hand-made value that does not.
+    pub fn version(&self) -> legaia_prot::DiscVersion {
+        legaia_prot::DiscVersion::from_executable(&self.executable)
+            .unwrap_or(legaia_prot::DiscVersion::Usa)
+    }
+
+    /// `true` for a build the engine runs through a relocation map rather
+    /// than natively: experimental, and not a base for USA disc patches.
+    pub fn is_experimental(&self) -> bool {
+        self.version().support() == legaia_prot::Support::Experimental
+    }
+}
+
 /// A disc image that passed [`validate_disc`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscInfo {
@@ -519,30 +534,65 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
             e.root_cause()
         ))
     })?;
-    if !detected.executable.eq_ignore_ascii_case(USA_EXECUTABLE) {
-        return Err(wrong(
-            format!(
-                "it is the {} release ({}), not the USA one ({USA_EXECUTABLE})",
-                detected.region.name(),
-                detected.executable,
+    // The build decides: the USA disc and a build with a measured relocation
+    // map play; any other is named for what it is.
+    let version = legaia_prot::DiscVersion::from_executable(&detected.executable);
+    let plays = version.is_some_and(|v| {
+        matches!(
+            v.support(),
+            legaia_prot::Support::Full | legaia_prot::Support::Experimental
+        )
+    });
+    if !plays {
+        return Err(match version {
+            Some(v) => wrong(
+                format!(
+                    "it is the {} release ({}), which the engine does not run",
+                    v.name(),
+                    v.executable()
+                ),
+                Some(match v.support() {
+                    legaia_prot::Support::ExtractOnly => {
+                        "Its files still extract and view. The USA, French, German and Italian \
+                         discs play."
+                    }
+                    _ => "The USA, French, German and Italian discs play.",
+                }),
             ),
-            Some("A randomized or translated copy of the USA disc works too."),
-        ));
+            None => wrong(
+                format!(
+                    "it is the {} release ({}), not a Legend of Legaia disc the engine knows",
+                    detected.region.name(),
+                    detected.executable,
+                ),
+                Some("A randomized or translated copy of the USA disc works too."),
+            ),
+        });
     }
     if !vfs.exists("PROT.DAT") {
         return Err(damaged(
             "PROT.DAT, the file that holds the game's data, is missing from it".into(),
         ));
     }
+    // A mapped build answers this read with its own program laid out at the
+    // USA addresses, which is what every table reader is then handed.
+    let program = &detected.executable;
     let exe = vfs.read(USA_EXECUTABLE).map_err(|e| {
-        damaged(format!(
-            "its game program {USA_EXECUTABLE} cannot be read ({})",
-            e.root_cause()
-        ))
+        if program.eq_ignore_ascii_case(USA_EXECUTABLE) {
+            damaged(format!(
+                "its game program {program} cannot be read ({})",
+                e.root_cause()
+            ))
+        } else {
+            damaged(format!(
+                "its game program {program} is not the retail one (a patched or damaged copy \
+                 of this release cannot be mapped)"
+            ))
+        }
     })?;
     if !exe.starts_with(b"PS-X EXE") {
         return Err(damaged(format!(
-            "its game program {USA_EXECUTABLE} is damaged (it is not a PlayStation program)"
+            "its game program {program} is damaged (it is not a PlayStation program)"
         )));
     }
     Ok(DiscInfo {
@@ -1743,6 +1793,14 @@ pub fn apply_disc_patch(
     ppf_path: &Path,
     out_dir: &Path,
 ) -> std::result::Result<DiscInfo, String> {
+    if base.is_experimental() {
+        return Err(format!(
+            "disc patches are made for the USA disc ({USA_EXECUTABLE}); this is the {} release \
+             ({})",
+            base.version().name(),
+            base.executable
+        ));
+    }
     let size = std::fs::metadata(ppf_path)
         .map_err(|e| format!("could not read {}: {e}", ppf_path.display()))?
         .len();

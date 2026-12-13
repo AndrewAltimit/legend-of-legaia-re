@@ -20,7 +20,7 @@ pub fn disc_problem_head_len() -> usize {
 const HEAD_SECTORS: usize = 128;
 
 /// The executable of the one disc the engine runs.
-const USA_EXECUTABLE: &str = "SCUS_942.54";
+const USA_EXECUTABLE: &str = legaia_prot::disc_version::USA_EXECUTABLE;
 
 /// [`problem`] for the page: two sentences for the player, empty when the file
 /// may be tried.
@@ -74,18 +74,35 @@ pub fn problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
                 .into(),
         );
     }
-    // The desktop programs refuse another region's disc the same way. A patched
+    // The page runs the USA disc only. Another build is named for what it is:
+    // the desktop engine reads the French, German and Italian discs through a
+    // relocation map, and this bundle does not carry that path. A patched
     // USA disc keeps its executable and passes.
     if let Some(cnf) = psx_iso::iso9660::read_file_in_source(head, "SYSTEM.CNF")
         && let Ok(detected) = psx_iso::region::parse(&cnf)
         && !detected.executable.eq_ignore_ascii_case(USA_EXECUTABLE)
     {
-        return Some(format!(
-            "This is the {} release ({}). The engine runs the USA disc ({USA_EXECUTABLE}): \
-             choose that one.",
-            detected.region.name(),
-            detected.executable,
-        ));
+        use legaia_prot::{DiscVersion, Support};
+        return Some(match DiscVersion::from_executable(&detected.executable) {
+            Some(v) if v.support() == Support::Experimental => format!(
+                "This is the {} release ({}). This page runs the USA disc ({USA_EXECUTABLE}) \
+                 only; the desktop engine plays this release, as an experiment.",
+                v.name(),
+                v.executable(),
+            ),
+            Some(v) => format!(
+                "This is the {} release ({}). The engine runs the USA disc ({USA_EXECUTABLE}): \
+                 choose that one.",
+                v.name(),
+                v.executable(),
+            ),
+            None => format!(
+                "This is the {} release ({}). The engine runs the USA disc ({USA_EXECUTABLE}): \
+                 choose that one.",
+                detected.region.name(),
+                detected.executable,
+            ),
+        });
     }
     None
 }
@@ -158,6 +175,7 @@ mod tests {
         head[at + 1..at + 12].copy_from_slice(b"SCES_019.44");
         let p = problem("disc.bin", &head, bytes.len() as u64).unwrap();
         assert!(p.contains("SCES_019.44"), "{p}");
+        assert!(p.contains("France"), "{p}");
     }
 
     /// The disc's own bytes: whole, it is fine; its first sectors alone read

@@ -93,6 +93,7 @@ fn open_index_from_args(
             .map(|b| String::from_utf8(b).context("CDNAME.TXT is not valid UTF-8"))
             .transpose()?;
         ProtIndex::from_bytes(prot_bytes, cdname_text.as_deref())
+            .map(|index| index.with_disc_version(legaia_engine_scene::vfs::disc_version(&vfs)))
             .with_context(|| format!("build ProtIndex from {}", disc_path.display()))
     } else {
         let prot = extracted_root.join("PROT.DAT");

@@ -1386,13 +1386,18 @@ impl LauncherApp {
                 }
                 self.problem = None;
                 self.typed.clear();
+                let note = info
+                    .is_experimental()
+                    .then(|| info.version().support_note());
                 self.set_disc(Some(info));
                 self.refresh_recent_offer();
                 self.focus = Item::Play;
-                self.status = Some(vec![(
+                let mut status = vec![(
                     format!("Disc ready. Press {} to play.", self.play_key()),
                     GOOD,
-                )]);
+                )];
+                status.extend(note.map(|n| (n, GOLD)));
+                self.status = Some(status);
             }
             Err(p) => {
                 log::warn!("launcher: {p}");
@@ -4285,7 +4290,13 @@ impl LauncherApp {
             (Some(d), _) => (
                 GOOD,
                 format!(
-                    "Legend of Legaia (USA) - ready{}",
+                    "Legend of Legaia ({}) - ready{}{}",
+                    d.version().name(),
+                    if d.is_experimental() {
+                        ", experimental"
+                    } else {
+                        ""
+                    },
                     if d.path != d.bin {
                         " (from the .cue)"
                     } else {
