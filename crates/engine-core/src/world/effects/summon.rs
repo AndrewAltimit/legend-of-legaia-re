@@ -267,6 +267,39 @@ impl World {
     /// recording of `taiku_puera_death_game` holds the back at `-1024 + 192`
     /// on that pass at step 3; ticked on one vsync's delta it stood at
     /// `-960` and turned `128` behind for the rest of the flip.
+    /// The first move-VM step of every part the module's pass just placed,
+    /// made in that pass ([`SummonScene::seat_run_at_placement`]):
+    /// `FUN_80021B04` runs it (`jal 0x80023070` at `0x80021DC0`) before it
+    /// returns to the arm, ahead of the battle actors' node ticks: the arms run
+    /// from the action SM `FUN_80046A20`, list 0's first node, and the
+    /// actors' `FUN_80047430` nodes follow it on that list.
+    // REF: FUN_80021B04
+    pub(in crate::world) fn seat_run_module_placements(&mut self) {
+        let Some(mut scene) = self.casting.active_summon.take() else {
+            return;
+        };
+        {
+            let mut host = MoveVmHostImpl {
+                world: self,
+                current_slot: None,
+                deferred_writes: std::collections::BTreeMap::new(),
+                field_record_words: None,
+                child_spawns: Vec::new(),
+            };
+            scene.seat_run_at_placement(&mut host);
+        }
+        self.casting.active_summon = Some(scene);
+        // A seat-state stager a first step calls stores before the node
+        // ticks too: PROT 0949's arm 2 places a record whose program opens on
+        // its stager's arm 0, the freeze ramp's first rung, and the
+        // `--retail-parts` recording of
+        // `battle_doman_freed_water_crystals_mid_cast` advances Gala's clip
+        // on that rung's rate (cursor `32 -> 46`, rate `7`) on that pass.
+        if self.casting.module_running_entry == Some(949) {
+            self.run_water_crystals_stager_now();
+        }
+    }
+
     fn seat_walk_active_summon(&mut self, channel_delta: u16) {
         let Some(mut scene) = self.casting.active_summon.take() else {
             return;

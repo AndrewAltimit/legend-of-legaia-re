@@ -141,6 +141,25 @@ own first step cannot overwrite it (`SummonPartRuntime::seat_pokes`); one
 that writes into a record's bytes before seating it writes into the seated
 copy.
 
+<a id="a-placed-part-steps-in-the-placing-pass"></a>
+
+**A placed part steps in the placing pass.** `FUN_80021B04` ends on the
+placed node's first move-VM step (`jal 0x80023070` at `0x80021DC0`) for every
+record, before it returns to whatever placed it. A module's arms place from
+the action SM `FUN_80046A20`, the first node of list `0`, and the battle actors'
+`FUN_80047430` nodes follow it on that list, so a first step's stores - a
+stager its op `0x20` calls included - stand before any actor's node tick. The
+band gives every part the module pass placed its seat run at the end of the
+body's code and again at the end of the pass, after the arm-table seats
+(`World::seat_run_module_placements`, `SummonScene::seat_run_at_placement`);
+an op-`0x20` call it makes marks the part as followed for that frame's walk
+step (`SummonScene::seat_hooked`). PROT 0949's arm 2 places a record whose
+program opens on stager arm `0`, the freeze ramp's first rung, and the
+`--retail-parts` recording of `battle_doman_freed_water_crystals_mid_cast`
+advances Gala's clip on that rung's rate (cursor `32 -> 46`, rate `7`); run in
+the part tick behind the node ticks, the cursor ran two ahead. Gilium's Thunder
+Storm films (PROT 0923) gain the same way. Grade `disassembly` + `capture`.
+
 PROT 0909, 0911, 0912 and 0913 close like 0903: each hit arm re-arms its
 countdown (`scalar << 7`, `scalar << 8` for Orb, plus a `scalar << 5` second
 hold in Freed's arm `0x12`) and the settle arm drains it before its row or

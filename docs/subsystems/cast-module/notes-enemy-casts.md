@@ -98,7 +98,7 @@ the cast. `water_crystals_camera`, `water_column_camera`, `lapis_wave_camera` an
   recording of `battle_doman_freed_water_crystals_mid_cast` advances Gala's cursor `32 -> 46`
   (rate `7`) on the arm-2 pass and steps the rate `7 -> 6` on the pass its clip commit lands.
   Queued to the module's next tick, the engine's ramp trailed by a pass and its cursor ran two
-  ahead (`World::run_water_crystals_seat_call`, `World::run_water_crystals_stager_now`).
+  ahead (`World::seat_run_module_placements`, `World::run_water_crystals_stager_now`; [a placed part steps in the placing pass](port-spawns.md#a-placed-part-steps-in-the-placing-pass)).
   Grade `disassembly` + `capture`.
 - PROT 0943's arm 2 seats two records on each party seat (`0x801F6C9C..0x801F6D30`),
   `capture_arm_party_records`. Its gate drains the bare step, its seeds are literals.

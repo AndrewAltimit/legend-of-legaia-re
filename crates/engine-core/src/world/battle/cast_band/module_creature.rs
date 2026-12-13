@@ -617,37 +617,14 @@ impl World {
     /// arm stores the freeze ramp's tint blend `+0x0C` and animation rate
     /// `+0x21D` on the victim (`actor_table[caster[+0x1DD]]`, the prologue at
     /// `0x801F75BC..0x801F75F4`) and touches nothing else, so only those two
-    /// words are written back.
-    ///
-    /// A call out of a part's seat run is left out: retail makes it inside
-    /// the seater (`FUN_80021B04`'s own VM run, `jal 0x80023070` at
-    /// `0x80021DC0`), in the module's arm-2 pass, which the band already ran
-    /// ([`Self::run_water_crystals_seat_call`]).
+    /// words are written back. Run after the part tick for the walk's calls,
+    /// and after the module pass's placement runs for the call a placed
+    /// record's first step makes ([`Self::seat_run_module_placements`]).
     // REF: FUN_801F75BC (PROT 0949's stager, called from its parts' op 0x20)
     pub(in crate::world) fn run_water_crystals_stager_now(&mut self) {
         let calls = std::mem::take(&mut self.casting.module_stager_calls);
-        let arms: Vec<u8> = calls
-            .iter()
-            .filter(|(_, c)| !c.seat_run)
-            .map(|(arm, _)| *arm)
-            .collect();
+        let arms: Vec<u8> = calls.iter().map(|(arm, _)| *arm).collect();
         self.water_crystals_stager_on_victim(&arms);
-    }
-
-    /// The stager call PROT 0949's arm 2 makes through its seats: one of the
-    /// sixteen records it seats on the victim (`0x801F7140..0x801F72A8`)
-    /// opens its program on op `0x20` arm `0`, and the seater runs that
-    /// program before it returns, so the freeze ramp's first rung (`+0x0C =
-    /// 0x200`, `+0x21D = 7`) lands in the module's pass, ahead of the node
-    /// ticks that advance the victim's clip. The engine gives a seated part
-    /// its seat run in the part tick behind those ticks, so the call is made
-    /// here. The `--retail-parts` recording of
-    /// `battle_doman_freed_water_crystals_mid_cast` advances Gala's cursor
-    /// `32 -> 46` (rate `7`) on that pass, where the seat run's call left the
-    /// engine's at `48` (rate `8`) until the next clip commit.
-    // REF: FUN_801F75BC, FUN_80021B04
-    pub(in crate::world) fn run_water_crystals_seat_call(&mut self) {
-        self.water_crystals_stager_on_victim(&[0]);
     }
 
     fn water_crystals_stager_on_victim(&mut self, arms: &[u8]) {
