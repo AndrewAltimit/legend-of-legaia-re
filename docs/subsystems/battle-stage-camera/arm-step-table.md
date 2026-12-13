@@ -264,10 +264,13 @@ tick between holds:
   measured, and a projectile that lands stages its victim's reaction after
   that seat's node tick has run ([when a staged clip commits](../battle-actor-rendering.md#the-animation-rate-byte-actor0x21d)).
   What the cast tick itself draws or stores shows on its own pass (the flight
-  ribbons, the victim's tint, the landing cue). A node it links - the landing
-  flash's fade actor, a list's effect children - first ticks on the next pass's
-  walk and first shows there: Astral Wave's recording brightens one frame after
-  the landing pass (`World::release_draw_spawns`). A bit-7 list byte is not a
+  ribbons, the victim's tint, the landing cue). The landing flash's fade actor
+  first ticks on the next pass's walk and first shows there: Astral Wave's
+  recording brightens one frame after the landing pass
+  (`World::release_draw_spawns`). A list's prototype part is linked at the tail
+  of list 1, whose render follows list 0's, so it draws on its own pass on its
+  seater's run and first ticks on the next (`World::stage_draw_spawn`,
+  [the flight's table spawns](../battle-action-helpers.md)). A bit-7 list byte is not a
   node: it seats an effect-pool master on the spot (`jal 0x801DFDF0` at
   `0x801E11A0` / `0x801E1434`), behind the pass's walker sweep (`0x80048128`)
   and ahead of the burning puffs the same draw sheds (`0x8004A820`), so its

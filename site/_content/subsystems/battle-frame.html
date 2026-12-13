@@ -150,11 +150,12 @@
       <tr><td>Draws or stores something itself: flight ribbons, the victim's tint, the landing cue</td><td>Pass N</td></tr>
       <tr><td>Recounts the census (bodies still mid-animation, live spell children, the sole-survivor latches)</td><td>The state machine reads it on pass N+1</td></tr>
       <tr><td>Stages the victim's reaction clip</td><td>Commits on that seat's anim tick in pass N+1, so the reaction cue rings a frame after the landing cue</td></tr>
-      <tr><td>Links a new node: the landing flash's fade actor, a list's effect children</td><td>First ticks on pass N+1's walk and first shows there</td></tr>
+      <tr><td>Links the landing flash's fade actor</td><td>First ticks on pass N+1's walk and first shows there</td></tr>
+      <tr><td>Links a list's prototype part at the tail of list 1</td><td>Drawn on pass N by list 1's render, on its seater's run alone; first ticks on pass N+1</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The port keeps the cast tick in the same place in the frame: <code>World::tick_battle_cast_drive</code> runs at the tail of the anim pass, and the nodes it links are handed on at the head of the next pass (<code>World::release_draw_spawns</code>). A cast-sequence film shows the difference directly: Astral Wave's recording brightens one frame after the landing pass.</p>
+  <p>The port keeps the cast tick in the same place in the frame: <code>World::tick_battle_cast_drive</code> runs at the tail of the anim pass, the fade actors it raises are handed on at the head of the next pass (<code>World::release_draw_spawns</code>), and its prototype parts are staged on their own pass with the seater's run alone (<code>World::stage_draw_spawn</code>). A cast-sequence film shows both: Astral Wave's recording brightens one frame after the landing pass, and Eye Beam's bolt shows as a ball at its spawn point before it streaks along the flight.</p>
 </section>
 
 <section class="doc-section" id="draw">
