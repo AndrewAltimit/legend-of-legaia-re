@@ -388,10 +388,17 @@ pub struct FieldNpcState {
     /// `+0x6A` each tick, as retail's clip tick does. A host's bind (whose
     /// step is already folded at the template rate) drops the slot.
     pub(crate) clip_rate_live: std::collections::BTreeSet<u8>,
-    /// Raised while a walk-on record takes its first slice behind the
-    /// frame's anim tick ([`crate::world::World::step_walk_on_first_slice`]):
-    /// a clip the slice binds still owes the frame's own tick.
-    pub(crate) bind_owes_frame_tick: bool,
+    /// Open while a walk-on record takes its first slice behind the frame's
+    /// anim tick ([`crate::world::World::step_walk_on_first_slice`]): the
+    /// slots whose clip the slice bound, each still owing the frame's own
+    /// tick.
+    pub(crate) owed_frame_ticks: Option<std::collections::BTreeSet<u8>>,
+    /// The anim-control word `+0x62` an `A2` poke's own consumer call saw
+    /// (`jal 0x800204F8` at `0x801DEAB4`), per slot whose clip the hosts
+    /// bind at the cue drain: the bind's step runs under it, ahead of the
+    /// `AC` / `AB` ops the record runs after the poke
+    /// ([`crate::world::World::drain_field_anim_cues`]).
+    pub(crate) poke_flags: std::collections::BTreeMap<u8, u16>,
     /// The bone count each animated NPC's clip was first bound with, keyed
     /// by placement slot - the count the hosts cut its mesh to. A re-target
     /// to a clip of another count is refused
@@ -485,7 +492,8 @@ impl FieldNpcState {
             clip_players: std::collections::BTreeMap::new(),
             phase_draws: std::collections::HashMap::new(),
             clip_rate_live: std::collections::BTreeSet::new(),
-            bind_owes_frame_tick: false,
+            owed_frame_ticks: None,
+            poke_flags: std::collections::BTreeMap::new(),
             clip_bones: std::collections::HashMap::new(),
             glide_y: std::collections::HashMap::new(),
             cull_view: None,

@@ -260,6 +260,7 @@ impl World {
         }
         let drained = std::mem::take(&mut self.npcs.anim_cues);
         let poked = std::mem::take(&mut self.npcs.poked_cues);
+        let poke_flags = std::mem::take(&mut self.npcs.poke_flags);
         let mut cues: Vec<(u8, u8)> = Vec::with_capacity(drained.len());
         for (slot, (count, base_id, frames)) in drained {
             // Retail's `+0x5E` latch: a single-move cue is a `+0x5C` write,
@@ -324,12 +325,22 @@ impl World {
                 // cursor `16`, two of the clip's `8` a pass, on the pass
                 // `P2[17]`'s `CC 07 51 7B 64 80 10` seats flat `7` on party
                 // clip `16`.
+                //
+                // The poke's step runs under the control word the op saw
+                // (`AC` / `AB` ops after the `A2` land before the drain):
+                // `taiku` `P2[24]` binds flat 60's clip `9` under the hold
+                // bit (`A2 3C 09`, then `AC 3C 07`), and the retail film
+                // reads cursor `8` on the poke frame, the frame tick's step
+                // alone.
                 let grid = self.clock.script_frame_delta();
                 if was != now && grid > 0 && self.field_npc_clips_advance() {
-                    self.tick_npc_clip_slot(slot, grid);
                     if poked.contains(&slot) {
-                        self.tick_npc_clip_slot(slot, grid);
+                        match poke_flags.get(&slot) {
+                            Some(&f) => self.tick_npc_clip_slot_under(slot, grid, f),
+                            None => self.tick_npc_clip_slot(slot, grid),
+                        }
                     }
+                    self.tick_npc_clip_slot(slot, grid);
                 }
                 r
             })
@@ -522,8 +533,8 @@ impl World {
             c.cursor = 0;
             if self.clock.game_tick_live {
                 c.tick_scaled(u16::from(self.clock.frame_step.max(1)));
-                if self.npcs.bind_owes_frame_tick {
-                    c.tick_scaled(u16::from(self.clock.frame_step.max(1)));
+                if let Some(owed) = self.npcs.owed_frame_ticks.as_mut() {
+                    owed.insert(slot);
                 }
             }
         }
@@ -593,8 +604,8 @@ impl World {
         cursor.flags = flags;
         if self.clock.game_tick_live {
             cursor.tick_scaled(u16::from(self.clock.frame_step.max(1)));
-            if self.npcs.bind_owes_frame_tick {
-                cursor.tick_scaled(u16::from(self.clock.frame_step.max(1)));
+            if let Some(owed) = self.npcs.owed_frame_ticks.as_mut() {
+                owed.insert(slot);
             }
         }
         let out = cursor.flags;
@@ -683,7 +694,31 @@ impl World {
     }
 
     /// One anim tick of NPC `slot`'s clip cursor ([`Self::tick_npc_clips_scaled`]).
-    fn tick_npc_clip_slot(&mut self, slot: u8, scale: u16) {
+    /// [`Self::tick_npc_clip_slot`] under the control word `flags` in place
+    /// of the channel's live one, which neither the cursor nor the channel
+    /// keeps: the step a poke's own consumer call took before the record's
+    /// later ops changed the word.
+    fn tick_npc_clip_slot_under(&mut self, slot: u8, scale: u16, flags: u16) {
+        self.adopt_live_clip_rate(slot);
+        let live_rate = self
+            .npcs
+            .clip_rate_live
+            .contains(&slot)
+            .then(|| self.npc_channel_clip_rate(slot))
+            .flatten();
+        let Some(c) = self.npcs.clip_cursors.get_mut(&slot) else {
+            return;
+        };
+        let keep = c.flags;
+        c.flags = flags;
+        if let Some(rate) = live_rate {
+            c.rate = rate;
+        }
+        c.tick_scaled(scale);
+        c.flags = keep;
+    }
+
+    pub(crate) fn tick_npc_clip_slot(&mut self, slot: u8, scale: u16) {
         self.adopt_live_clip_rate(slot);
         let flags = self.npc_channel_local_flags(slot);
         let live_rate = self

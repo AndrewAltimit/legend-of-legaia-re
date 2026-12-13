@@ -1291,16 +1291,23 @@ impl World {
     /// the slice pokes takes the frame's anim tick (`FUN_800204F8` from
     /// `FUN_8003BC08`) after the poke. The port's dispatch comes after that
     /// tick, so a clip the slice binds (`A2 <id> <clip>`) takes the frame's
-    /// step there as well as the bind's own. `uru` `P2[30..34]` open on `A2 2A
+    /// step behind the slice, under the control word the slice left, as
+    /// well as the bind's own. `uru` `P2[30..34]` open on `A2 2A
     /// 2D` and spin on its end latch: the retail film reads flat 42's cursor
     /// at `64` on the poke frame (rate `32`, the bind's step and the tick's),
     /// and passes the latch a frame before a port that took only the bind's.
     ///
     /// REF: FUN_8002519C, FUN_800204F8, FUN_8003BDE0
     pub fn step_walk_on_first_slice(&mut self) {
-        self.npcs.bind_owes_frame_tick = true;
+        self.npcs.owed_frame_ticks = Some(Default::default());
         self.step_cutscene_timeline();
-        self.npcs.bind_owes_frame_tick = false;
+        let owed = self.npcs.owed_frame_ticks.take().unwrap_or_default();
+        let grid = self.clock.script_frame_delta();
+        if grid > 0 && self.field_npc_clips_advance() {
+            for slot in owed {
+                self.tick_npc_clip_slot(slot, grid);
+            }
+        }
     }
 
     // REF: FUN_8003BDE0
