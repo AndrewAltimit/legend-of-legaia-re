@@ -377,6 +377,18 @@ mod tests {
         assert_eq!(a1.party_write.render_flag, Some(0xFF));
     }
 
+    /// The flushes spare exactly arm 0's two `FUN_80021B04` seats.
+    #[test]
+    fn the_pool_flushes_spare_arm_zeros_records() {
+        assert_eq!(GENOCIDAL_CANNON_FLUSH_SPARES, [0x801F_8490, 0x801F_84AC]);
+        let a0 = genocidal_cannon_camera(&mut ModuleCamState::default(), 0, seats());
+        let seated: Vec<SpawnRecord> = a0.pass_spawns.iter().flatten().map(|s| s.record).collect();
+        assert_eq!(
+            seated,
+            GENOCIDAL_CANNON_FLUSH_SPARES.map(SpawnRecord::Module)
+        );
+    }
+
     /// Arms 2 and 6 move clip 8's loop bounds; arm `0x11` spends the latch.
     #[test]
     fn the_charge_loop_moves_and_the_latch_is_spent() {
